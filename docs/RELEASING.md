@@ -55,11 +55,12 @@ procedure"). A normal release takes about an hour. The owner is asked once.
    changes only through a pull request, so a fast-forward push is refused). The merge commit has
    the tested head's tree, and the Release workflow and the agent take the head's `test` and
    `a11y` for it (`cd_logic.py merged-pr`). If main has moved, merge main into the branch and let
-   CI pass first. The Release workflow then builds the image and makes the tag by itself
+   CI pass first. The Release workflow then builds the api image, tests and builds the front end, and makes the tag by itself
    (`.github/workflows/release.yml`); nothing waits for approval in GitHub. It runs only on the
    push that bumps the version, so if that run fails, run it by hand (Actions, Release, Run
    workflow, on main).
-6. **Beta.** The agent deploys the tag on its next pass (about 10 minutes) and the release notes
+6. **Beta.** The agent deploys the tag on its next pass (about 10 minutes): it pulls what the
+   workflow built, and restarts the routers one at a time when the release needs it. The release notes
    post to Discord by themselves. If it holds the tag, its report names the one line to send the
    owner: `auto-release.sh ship-held vX.Y.Z` with `--map RUN_URL`, `--no-map` or `--accept` as it
    says. No dry run first: ship-held makes every check before it changes anything. No tmux
@@ -125,7 +126,8 @@ copyable box.
 
 - The owner's go before main: a tag is never moved, and a tag deploys to the beta he rides on.
 - The agent's database snapshot before a migration, with automatic rollback: protects beta's data.
-- The image provenance check: only an image the Release workflow built from the tagged commit runs.
+- The image provenance check: only an image, and only a front end, that the Release workflow built
+  from the tagged commit goes on the beta.
 - `test` and `a11y` green on the exact tree: it is the one full test of the release.
 - One reviewer on every pull request into the release branch, and the merge script.
 

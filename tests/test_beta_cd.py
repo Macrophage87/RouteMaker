@@ -710,13 +710,16 @@ case "$*" in
   "ps -q --status running valhalla-paved") [ -n "${STUB_PAVED_UP:-}" ] && echo paved1 ;;
   # STUB_ROUTERS_UP=1: every other router is running
   "ps -q --status running valhalla-"*) [ -n "${STUB_ROUTERS_UP:-}" ] && echo router1 ;;
-  # a router's container id: old-NAME, and new-NAME once `up -d photon ...` has run for each
-  # router named in STUB_RECREATED (the ones whose compose settings changed)
+  # a router's container id: old-NAME, and new-NAME once `up -d NAME` has run for each router named
+  # in STUB_RECREATED (the ones whose compose settings changed)
   "ps -q valhalla-"*) r=${*##* }
-    if grep -q "^up -d photon" "$STUB_LOG"; then
+    if grep -q "^up -d $r\\$" "$STUB_LOG"; then
       case " ${STUB_RECREATED:-} " in *" $r "*) echo "new-$r"; exit 0 ;; esac
     fi
     echo "old-$r" ;;
+  # STUB_SILENT: the routers that never answer /status after a restart
+  *"python3 -c"*"/status") r=${*##*http://}
+    case " ${STUB_SILENT:-} " in *" ${r%%:*} "*) exit 1 ;; esac ;;
   # STUB_LIVE_OLD=1: the last map update left live_old
   *"from pg_namespace where nspname = 'live_old'"*) echo "${STUB_LIVE_OLD:-0}" ;;
   # STUB_JUNCTION_OLD: the mark on the rated junctions the last switch set aside
@@ -774,10 +777,13 @@ STUB_DOCKER = """#!/bin/sh
 echo "docker $*" >> "$STUB_LOG"
 case "$*" in
   "image inspect"*) [ -n "${STUB_HAS_IMAGES:-}" ] && exit 0
-    [ -n "${STUB_PULLED:-}" ] && [ -f "$STUB_PULLED" ] && exit 0; exit 1 ;;
-  # STUB_PULLED: a file the pull writes, after which the image is on the host; STUB_PULL_RC fails it
-  pull*) [ -n "${STUB_PULL_RC:-}" ] && exit "$STUB_PULL_RC"
-    [ -n "${STUB_PULLED:-}" ] && : > "$STUB_PULLED"; exit 0 ;;
+    # on the host once `docker tag` has named it
+    grep -q "^docker tag .* ${*##* }\\$" "$STUB_LOG" && exit 0; exit 1 ;;
+  # STUB_PULL_RC: every pull fails
+  pull*) exit "${STUB_PULL_RC:-0}" ;;
+  # the front end's image, created and never started: `cp` copies STUB_FRONTEND_FILES out of it
+  create*) echo cid1; exit 0 ;;
+  "cp cid1:/frontend/. "*) cp -R "${STUB_FRONTEND_FILES:-/nonexistent}/." "${*##* }"; exit ;;
   "image ls"*) [ -n "${STUB_IMAGE_TAGS:-}" ] && printf '%s\n' $STUB_IMAGE_TAGS; exit 0 ;;
   build*)
     if [ -n "${STUB_BUILD_FAIL_ONCE:-}" ] && [ ! -f "$STUB_BUILD_FAIL_ONCE" ]; then
@@ -1911,6 +1917,10 @@ def test_the_runbook_documents_continuous_deployment() -> None:
 # --- revision 3: routers, gates, the front end, interruptions, pause, settings ---
 
 
+def _each(command: str, routers: str) -> list[str]:
+    return [f"{command} {router}" for router in routers.split()]
+
+
 def _restarts(calls: str) -> list[str]:
     return [line for line in calls.splitlines() if line.startswith("restart ")]
 
@@ -1921,9 +1931,62 @@ def test_a_valhalla_runtime_change_restarts_exactly_the_four_routers(beta: Beta)
     assert done.returncode == 0, done.stdout + done.stderr
     assert "deployed: v0.2.0" in beta.status()
     calls = beta.calls()
-    assert _restarts(calls) == [f"restart {ROUTERS}"]
+    assert _restarts(calls) == _each("restart", ROUTERS)
     assert "offroad" not in calls
-    _order(calls, "up -d api worker", f"restart {ROUTERS}", "smoke --local")
+    # one at a time: each answers its /status before the next goes
+    steps = []
+    for router in ROUTERS.split():
+        steps += [f"restart {router}\n", f"http://{router}:8002/status"]
+    _order(calls, "up -d api worker", *steps, "smoke --local")
+
+
+def test_a_router_that_never_answers_is_reported_and_the_smoke_tests_judge(beta: Beta) -> None:
+    beta.release("v0.2.0", {"valhalla/valhalla-standard.json": _vjson(logging__color=True)})
+    silent = {"STUB_SILENT": "valhalla-no-trail", "RM_CD_ROUTER_WAIT_S": "0"}
+    done = beta.agent("run", **UP, **silent)
+    assert done.returncode == 0, done.stdout + done.stderr
+    assert "deployed: v0.2.0" in beta.status()
+    assert done.stdout.count("WARNING: valhalla-no-trail did not answer within") == 1
+    assert "valhalla-standard did not answer" not in done.stdout
+    assert _restarts(beta.calls()) == _each("restart", ROUTERS)
+
+
+def test_silent_routers_hold_a_deploy_no_longer_than_the_pass_limit(beta: Beta) -> None:
+    beta.release("v0.2.0", {"valhalla/valhalla-standard.json": _vjson(logging__color=True)})
+    started = time.monotonic()
+    done = beta.agent("run", **UP, STUB_SILENT=ROUTERS, RM_CD_ROUTER_PASS_S="2")
+    assert time.monotonic() - started < 60  # one wait alone may take 120 s
+    assert done.stdout.count("did not answer within") == 4, done.stdout
+    assert "deployed: v0.2.0" in beta.status()
+
+
+def test_a_router_recreated_for_compose_is_not_restarted_again(beta: Beta) -> None:
+    beta.release(
+        "v0.2.0",
+        {
+            "valhalla/valhalla-standard.json": _vjson(logging__color=True),
+            "compose.beta.yaml": "services: {}\n",
+            "scripts/beta/warm-routers.sh": STUB_WARM,
+        },
+    )
+    done = beta.agent("run", **UP, STUB_RECREATED="valhalla-ebike")
+    assert "deployed: v0.2.0" in beta.status(), done.stdout + done.stderr
+    calls = beta.calls()
+    others = "valhalla-standard valhalla-no-trail valhalla-weekend"
+    assert _restarts(calls) == _each("restart", others)
+    # all four came up on the new settings, so all four are warmed
+    assert f"warm --data {beta.data} {ROUTERS}\n" in calls
+
+
+def test_an_api_that_does_not_come_up_rolls_back_before_any_router_pauses(beta: Beta) -> None:
+    beta.release("v0.2.0", {"valhalla/valhalla-standard.json": _vjson(logging__color=True)})
+    curl = beta.bin / "curl"
+    curl.write_text(STUB_CURL.replace("printf 200 ;;\nesac", "printf 503 ;;\nesac"))
+    (beta.bin / "sleep").write_text("#!/bin/sh\nexit 0\n")
+    (beta.bin / "sleep").chmod(0o755)
+    done = beta.agent("run", **UP)
+    assert "/healthz did not answer 200" in done.stdout
+    assert _restarts(beta.calls()) == []
 
 
 # A stand-in for scripts/beta/warm-routers.sh in the release: logs its call, then exits with
@@ -1950,7 +2013,7 @@ def test_restarted_routers_are_warmed_before_the_smoke_tests_and_never_fail_it(
     assert done.returncode == 0, done.stdout + done.stderr
     assert "deployed: v0.2.0" in beta.status()
     calls = beta.calls()
-    _order(calls, f"restart {ROUTERS}", f"warm --data {beta.data} {ROUTERS}", "smoke --local")
+    _order(calls, *_each("restart", ROUTERS), f"warm --data {beta.data} {ROUTERS}", "smoke --local")
     # its warnings are notes in the report, never a failure
     assert "note: warm-routers: WARNING: stub warning" in done.stdout
 
@@ -1967,7 +2030,18 @@ def test_a_compose_change_warms_only_the_routers_it_recreated(beta: Beta) -> Non
     assert done.returncode == 0, done.stdout + done.stderr
     assert "deployed: v0.2.0" in beta.status()
     calls = beta.calls()
-    _order(calls, f"up -d photon {ROUTERS}", f"warm --data {beta.data} valhalla-ebike\n")
+    _order(
+        calls,
+        "up -d photon\n",
+        *_each("up -d", ROUTERS),
+        f"warm --data {beta.data} valhalla-ebike\n",
+    )
+    # only the one with a new container is waited for: the others never paused
+    assert (
+        [line for line in calls.splitlines() if "/status" in line]
+        == [line for line in calls.splitlines() if "http://valhalla-ebike:8002/status" in line]
+        != []
+    )
     assert [line for line in calls.splitlines() if line.startswith("warm ")] == [
         f"warm --data {beta.data} valhalla-ebike"
     ]
@@ -2004,11 +2078,11 @@ def test_a_trail_router_without_its_tiles_is_never_named(beta: Beta) -> None:
     done = beta.agent("run", STUB_HAS_IMAGES="1", STUB_RUNNING="postgis")
     assert done.returncode == 0, done.stdout + done.stderr
     assert "deployed: v0.2.0" in beta.status()
-    assert _restarts(beta.calls()) == [f"restart {ROUTERS}"]
+    assert _restarts(beta.calls()) == _each("restart", ROUTERS)
     assert "valhalla-offroad" not in beta.calls() and "valhalla-mtb" not in beta.calls()
 
 
-def test_a_trail_router_with_its_tiles_restarts_beside_the_four(beta: Beta) -> None:
+def test_a_trail_router_just_started_is_not_restarted_beside_the_four(beta: Beta) -> None:
     # A promoted build on the host (`tiles/<variant>/current`) is what lets a trail router run.
     (beta.data / "tiles" / "offroad" / "b1").mkdir(parents=True)
     (beta.data / "tiles" / "offroad" / "current").symlink_to("b1")
@@ -2016,7 +2090,18 @@ def test_a_trail_router_with_its_tiles_restarts_beside_the_four(beta: Beta) -> N
     done = beta.agent("run", STUB_HAS_IMAGES="1", STUB_RUNNING="postgis")
     assert done.returncode == 0, done.stdout + done.stderr
     assert "deployed: v0.2.0" in beta.status()
-    assert _restarts(beta.calls()) == [f"restart {ROUTERS} valhalla-offroad"]
+    # it was not running, so this deploy started it, on the new file already
+    assert "up -d valhalla-offroad" in beta.calls()
+    assert _restarts(beta.calls()) == _each("restart", ROUTERS)
+
+
+def test_a_running_trail_router_restarts_beside_the_four(beta: Beta) -> None:
+    (beta.data / "tiles" / "offroad" / "b1").mkdir(parents=True)
+    (beta.data / "tiles" / "offroad" / "current").symlink_to("b1")
+    beta.release("v0.2.0", {"valhalla/valhalla-offroad.json": _vjson(logging__color=True)})
+    done = beta.agent("run", **UP, STUB_ROUTERS_UP="1")
+    assert "deployed: v0.2.0" in beta.status(), done.stdout + done.stderr
+    assert _restarts(beta.calls()) == _each("restart", f"{ROUTERS} valhalla-offroad")
     assert "valhalla-mtb" not in beta.calls()
 
 
@@ -2145,7 +2230,7 @@ def test_a_compose_change_on_a_short_host_recreates_the_routers_but_not_road_bik
     beta.release("v0.2.0", {"compose.beta.yaml": "services: {}\n"})
     done = beta.agent("run", **_paved_host(beta, 1000))
     assert "deployed: v0.2.0" in beta.status(), done.stdout
-    assert f"up -d photon {ROUTERS}\n" in beta.calls()
+    _order(beta.calls(), "up -d photon\n", *(f"{line}\n" for line in _each("up -d", ROUTERS)))
     assert not _paved_started(beta.calls())
 
 
@@ -2155,7 +2240,7 @@ def test_a_router_config_change_on_a_short_host_never_restarts_a_stopped_road_bi
     beta.release("v0.2.0", {"valhalla/valhalla-standard.json": _vjson(logging__color=True)})
     done = beta.agent("run", **_paved_host(beta, 1000))
     assert done.returncode == 0, done.stdout + done.stderr
-    assert _restarts(beta.calls()) == [f"restart {ROUTERS}"]
+    assert _restarts(beta.calls()) == _each("restart", ROUTERS)
 
 
 def test_a_running_road_bike_router_is_restarted_with_the_others_and_never_measured(
@@ -2165,7 +2250,7 @@ def test_a_running_road_bike_router_is_restarted_with_the_others_and_never_measu
     done = beta.agent("run", **_paved_host(beta, 1000, STUB_PAVED_UP="1"))
     assert done.returncode == 0, done.stdout + done.stderr
     assert "left stopped" not in done.stdout
-    assert _restarts(beta.calls()) == [f"restart {ROUTERS} valhalla-paved"]
+    assert _restarts(beta.calls()) == _each("restart", f"{ROUTERS} valhalla-paved")
     assert "docker stats" not in beta.calls()
 
 
@@ -2208,7 +2293,7 @@ def test_a_rollback_after_a_router_restart_restarts_the_same_four(beta: Beta) ->
     beta.agent("run", STUB_HAS_IMAGES="1", STUB_RUNNING="postgis")
     assert "rolled-back" in beta.status()
     # no trail router has tiles here or runs: the rollback asks, and names none
-    assert _restarts(beta.calls()) == [f"restart {ROUTERS}", f"restart {ROUTERS}"]
+    assert _restarts(beta.calls()) == _each("restart", ROUTERS) * 2
     assert "up -d valhalla-offroad" not in beta.calls()
 
 
@@ -2230,15 +2315,27 @@ def test_a_rollback_restarts_every_router_the_deploy_restarted(beta: Beta) -> No
     assert "rolled-back" in beta.status()
     every = f"{ROUTERS} valhalla-offroad valhalla-mtb valhalla-paved valhalla-paved-weekend"
     restarts = _restarts(beta.calls())
-    assert restarts[0] == f"restart {ROUTERS} valhalla-offroad valhalla-mtb"
-    assert restarts[1] == f"restart {every}"
+    assert restarts == _each("restart", f"{ROUTERS} valhalla-offroad valhalla-mtb {every}")
+
+
+def test_a_rollback_recreates_the_routers_one_at_a_time_and_once(beta: Beta) -> None:
+    beta.release(
+        "v0.2.0",
+        {"compose.beta.yaml": "services: {}\n", "scripts/beta/smoke-test.sh": STUB_SMOKE_FAILS},
+    )
+    beta.agent("run", **UP)
+    assert "rolled-back" in beta.status()
+    calls = beta.calls()
+    ups = [line for line in calls.splitlines() if line.startswith("up -d valhalla-")]
+    assert ups == _each("up -d", ROUTERS) * 2
+    _order(calls[calls.index("smoke-new") :], "up -d photon\n", *_each("up -d", ROUTERS))
 
 
 def test_a_compose_change_recreates_photon_and_the_four_routers(beta: Beta) -> None:
     beta.release("v0.2.0", {"compose.beta.yaml": "services: {}\n"})
     done = beta.agent("run", STUB_HAS_IMAGES="1", STUB_RUNNING="postgis")
     assert "deployed: v0.2.0" in beta.status(), done.stdout
-    assert f"up -d photon {ROUTERS}\n" in beta.calls()
+    _order(beta.calls(), "up -d photon\n", *(f"{line}\n" for line in _each("up -d", ROUTERS)))
     assert "offroad" not in beta.calls()
 
 
@@ -3243,7 +3340,7 @@ def test_rollback_map_still_goes_back_to_an_older_build(beta: Beta) -> None:
     done = beta.agent("rollback-map", **UP, STUB_ROUTERS_UP="1", STUB_LIVE_OLD="1")
     assert done.returncode == 0, done.stdout + done.stderr
     assert (std / "current").readlink() == Path(old) and "map-rolled-back" in beta.status()
-    assert "import" not in beta.calls()
+    assert "import-result" not in beta.calls() and "ogr2ogr" not in beta.calls()
 
 
 def test_rollback_map_says_when_the_rated_junctions_go_back_too(beta: Beta) -> None:
@@ -3447,12 +3544,9 @@ def _workflow_release(beta: Beta, files: dict[str, str]) -> str:
 
 def test_a_workflow_tag_pulls_its_image_and_deploys_a_dockerfile_change(beta: Beta) -> None:
     sha = _workflow_release(beta, {"docker/requirements.txt": "django==9\n"})
-    pulled = beta.tmp / "pulled"
     attest = beta.tmp / "attest.json"
     attest.write_text(json.dumps(_attestations(commit=sha)))
-    done = beta.agent(
-        "run", STUB_RUNNING="postgis", STUB_PULLED=str(pulled), STUB_ATTEST=str(attest)
-    )
+    done = beta.agent("run", STUB_RUNNING="postgis", STUB_ATTEST=str(attest))
     assert done.returncode == 0, done.stdout + done.stderr
     assert "deployed: v0.2.0" in beta.status()
     calls = beta.calls()
@@ -3487,6 +3581,235 @@ def test_a_pull_that_fails_waits_and_touches_nothing(beta: Beta) -> None:
     assert "up -d" not in calls and "docker build -f" not in calls and beta.head() == beta.v1
 
 
+# --- the front end the release workflow built (the owner, 2026-12-25: less downtime) ---
+
+FRONT = "ghcr.io/macrophage87/routemaker-api@sha256:" + "fe" * 32
+
+
+def test_the_tag_s_front_end_lines_are_read_exactly() -> None:
+    lines = f"frontend-image: {FRONT}\nfrontend-report-url: none\n"
+    message = f"Release v0.2.0\n\napi-image: {DIGEST}\n{lines}"
+    assert cd_logic.tag_frontend(message) == (FRONT, "none")
+    link = lines.replace("none", "https://example.org/r")
+    assert cd_logic.tag_frontend(link) == (FRONT, "https://example.org/r")
+    assert cd_logic.tag_frontend("Release v0.2.0\n") is None
+    assert cd_logic.tag_frontend(f"frontend-image: {FRONT}\n") is None  # no link line
+    assert cd_logic.tag_frontend(lines + lines) is None
+    assert cd_logic.tag_frontend(lines.replace("none", "http://example.org")) is None
+    assert cd_logic.tag_frontend(lines.replace("macrophage87", "someone")) is None
+
+
+def test_an_agent_from_before_the_front_end_lines_reads_the_tag_as_before() -> None:
+    """v0.50.0's own patterns, copied: the installed agent deploys the first tag that has them."""
+    message = (
+        f"Release v0.51.0\n\napi-image: {DIGEST}\nfrontend-image: {FRONT}\n"
+        "frontend-report-url: none\n\nship: code-first\n\nMade by the release workflow\n"
+    )
+    old_image = r"(?m)^api-image: (ghcr\.io/macrophage87/routemaker-api@sha256:[0-9a-f]{64})\s*$"
+    assert re.findall(old_image, message) == [DIGEST]
+    assert re.search(r"(?m)^ship: code-first\s*$", message)
+
+
+def _front_release(
+    beta: Beta,
+    link: str = "none",
+    record: dict[str, str] | None = None,
+    files: dict[str, str] | None = None,
+    front_commit: str | None = None,
+) -> dict[str, str]:
+    """v0.2.0 as the release workflow tags it, with its front end's image; the stubs' settings."""
+    sha = commit(beta.origin, {"frontend/src/x.ts": "export {}\n", **(files or {})})
+    lines = f"api-image: {DIGEST}\nfrontend-image: {FRONT}\nfrontend-report-url: {link}"
+    git(beta.origin, "tag", "-a", "v0.2.0", "-m", f"Release v0.2.0\n\n{lines}")
+    beta.sha = sha
+    beta.green()
+    both = _attestations(commit=sha)["attestations"]
+    both += _attestations(FRONT, commit=front_commit or sha)["attestations"]
+    attest = beta.tmp / "attest.json"
+    attest.write_text(json.dumps({"attestations": both}))
+    built = beta.tmp / "image"
+    (built / "assets").mkdir(parents=True)
+    (built / "index.html").write_text("<html>built on GitHub</html>\n")
+    (built / "assets" / "app-2.js").write_text("y\n")
+    fields = {"url": "" if link == "none" else link, "git": sha, **(record or {})}
+    (built / "beta-build.txt").write_text(
+        f"VITE_BETA=1\nVITE_BETA_REPORT_URL={fields['url']}\ngit={fields['git']}\n"
+    )
+    return {
+        "STUB_RUNNING": "postgis",
+        "STUB_ATTEST": str(attest),
+        "STUB_FRONTEND_FILES": str(built),
+    }
+
+
+def _page(beta: Beta) -> str:
+    return (beta.data / "frontend" / "index.html").read_text()
+
+
+def test_the_workflow_s_front_end_is_installed_with_nothing_built_here(beta: Beta) -> None:
+    """No node image and no node_modules on the server: neither is needed."""
+    env = _front_release(beta, files={"frontend/package-lock.json": '{"lockfileVersion": 3}\n'})
+    done = beta.agent("run", **env)
+    assert done.returncode == 0, done.stdout + done.stderr
+    assert "deployed: v0.2.0" in beta.status()
+    assert _page(beta) == "<html>built on GitHub</html>\n"
+    assert (beta.data / "frontend" / "assets" / "app-2.js").exists()
+    assert f"git={beta.sha}\n" in (beta.data / "frontend" / "beta-build.txt").read_text()
+    calls = beta.calls()
+    short = beta.sha[:12]
+    _order(
+        calls,
+        f"/attestations/sha256:{'fe' * 32}",
+        f"docker pull {FRONT}",
+        f"docker tag {FRONT} {API}:frontend-{short}",
+        f"docker create --pull never --network none {API}:frontend-{short}",
+        "docker cp cid1:/frontend/.",
+        "docker rm cid1",
+        "up -d api worker",
+    )
+    assert "/repo/frontend" not in calls and "docker start" not in calls
+    assert "node_modules" not in done.stdout
+
+
+@pytest.mark.parametrize("why", ["another commit", "no attestation"])
+def test_a_front_end_whose_provenance_fails_is_held_not_built_here(beta: Beta, why: str) -> None:
+    beta.node_modules(b"{}\n")  # it could be built here, and must not be
+    env = _front_release(beta, front_commit="d1" * 20)
+    if why == "no attestation":
+        api_only = _attestations(commit=beta.sha)
+        Path(env["STUB_ATTEST"]).write_text(json.dumps(api_only))
+    done = beta.agent("run", **env)
+    assert "held: v0.2.0" in beta.status(), done.stdout
+    calls = beta.calls()
+    assert f"docker pull {FRONT}" not in calls
+    assert "up -d" not in calls and "/repo/frontend" not in calls and beta.head() == beta.v1
+
+
+def test_a_front_end_that_cannot_be_pulled_waits(beta: Beta) -> None:
+    env = _front_release(beta)
+    beta.log.write_text(f"docker tag x {API}:{beta.sha[:12]}\n")  # the api image is here already
+    done = beta.agent("run", **env, STUB_PULL_RC="1")
+    assert done.returncode == 0, done.stdout
+    assert "waiting" in beta.status() and "could not check or pull the front end" in beta.status()
+    assert "up -d" not in beta.calls() and beta.head() == beta.v1
+
+
+@pytest.mark.parametrize(
+    "link, recorded", [("none", "https://example.org/r"), ("https://example.org/r", "")]
+)
+def test_a_front_end_with_another_report_link_is_built_here(
+    beta: Beta, link: str, recorded: str
+) -> None:
+    beta.node_modules(b"{}\n")
+    env = _front_release(beta, link=link)
+    (beta.cd / "report-url").write_text(recorded + "\n")
+    done = beta.agent("run", **{**env, "STUB_HAS_IMAGES": "1"})
+    assert "deployed: v0.2.0" in beta.status(), done.stdout + done.stderr
+    assert "built with the report link" in done.stdout
+    assert _page(beta) == "<html>new</html>\n"
+    assert f"docker pull {FRONT}" not in beta.calls()
+
+
+def test_a_front_end_with_the_recorded_report_link_is_taken(beta: Beta) -> None:
+    env = _front_release(beta, link="https://example.org/r")
+    (beta.cd / "report-url").write_text("https://example.org/r\n")
+    done = beta.agent("run", **env)
+    assert "deployed: v0.2.0" in beta.status(), done.stdout + done.stderr
+    assert _page(beta) == "<html>built on GitHub</html>\n"
+
+
+@pytest.mark.parametrize("wrong", [{"git": "e" * 40}, {"url": "https://example.org/other"}])
+def test_an_image_with_another_build_record_fails_before_the_stack_is_touched(
+    beta: Beta, wrong: dict[str, str]
+) -> None:
+    env = _front_release(beta, record=wrong)
+    done = beta.agent("run", **env)
+    assert done.returncode == 1
+    assert "does not carry this release's build record" in done.stdout
+    assert "failed: v0.2.0" in beta.status() and "was not touched" in beta.status()
+    assert "up -d" not in beta.calls() and _page(beta) == "<html>old</html>\n"
+
+
+@pytest.mark.parametrize("fault", ["link", "no page", "secret"])
+def test_a_front_end_image_with_a_link_no_page_or_a_secret_is_refused(
+    beta: Beta, fault: str
+) -> None:
+    env = _front_release(beta)
+    built = Path(env["STUB_FRONTEND_FILES"])
+    if fault == "link":
+        (built / "assets" / "x").symlink_to("/etc/passwd")
+    elif fault == "no page":
+        (built / "index.html").unlink()
+    else:
+        with (beta.src / ".env").open("a") as dotenv:
+            dotenv.write("DJANGO_SECRET_KEY=not-a-real-key-123\n")
+        (built / "assets" / "app-2.js").write_text("not-a-real-key-123")
+    done = beta.agent("run", **env)
+    assert "failed: v0.2.0" in beta.status(), done.stdout
+    said = {"link": "other than plain files", "no page": "no index.html", "secret": "refusing it"}
+    assert said[fault] in done.stdout and "not-a-real-key-123" not in done.stdout
+    assert "up -d" not in beta.calls() and _page(beta) == "<html>old</html>\n"
+
+
+def test_ship_held_takes_the_workflow_s_front_end_too(beta: Beta) -> None:
+    env = _front_release(beta, files={"lua/tags.lua": "-- new\n"})
+    dry = beta.agent("ship-held", "v0.2.0", "--no-map", "--dry-run", **env)
+    assert f"frontend_image={FRONT}" in dry.stdout, dry.stdout + dry.stderr
+    assert "docker pull" not in beta.calls()
+    done = beta.agent("ship-held", "v0.2.0", "--no-map", **env)
+    assert done.returncode == 0, done.stdout + done.stderr
+    assert _page(beta) == "<html>built on GitHub</html>\n"
+
+
+def test_ship_held_refuses_a_front_end_without_provenance(beta: Beta) -> None:
+    env = _front_release(beta, files={"lua/tags.lua": "-- new\n"}, front_commit="d1" * 20)
+    done = beta.agent("ship-held", "v0.2.0", "--no-map", **env)
+    assert done.returncode == 1 and "nothing was changed" in beta.status()
+    assert "up -d" not in beta.calls() and not (beta.cd / "PAUSED").exists()
+
+
+def _then_v3(beta: Beta, env: dict[str, str]) -> dict[str, str]:
+    """v0.2.0 (the workflow's front end) deployed, then v0.3.0, whose front end is built here."""
+    assert beta.agent("run", **env).returncode == 0, beta.status()
+    beta.node_modules(b"{}\n")
+    beta.release("v0.3.0", {"frontend/src/x.ts": "export const a = 1\n"})
+    assert beta.agent("run", **{**env, "STUB_HAS_IMAGES": "1"}).returncode == 0, beta.status()
+    assert _page(beta) == "<html>new</html>\n"
+    shutil.rmtree(beta.cd / "node_modules")
+    return env
+
+
+def test_rollback_takes_the_previous_release_s_front_end_from_its_kept_image(beta: Beta) -> None:
+    env = _then_v3(beta, _front_release(beta))
+    pulls = beta.calls().count(f"docker pull {FRONT}")
+    done = beta.agent("rollback", **env, STUB_PULL_RC="1", STUB_ATTEST_CODE="500")
+    assert done.returncode == 0, done.stdout + done.stderr
+    assert "deployed: v0.2.0" in beta.status()
+    assert _page(beta) == "<html>built on GitHub</html>\n"
+    assert beta.calls().count(f"docker pull {FRONT}") == pulls == 1
+
+
+def test_rollback_builds_here_when_github_is_silent_but_not_on_bad_provenance(beta: Beta) -> None:
+    env = _then_v3(beta, _front_release(beta))
+    # the kept image is gone from the host, the api's is not
+    api_only = re.sub(rf"docker tag .*:frontend-{'[0-9a-f]' * 12}\n", "", beta.calls())
+    beta.log.write_text(api_only)
+    bad = beta.agent("rollback", **env, STUB_ATTEST_CODE="404")
+    assert bad.returncode == 1 and "no matching attestation" in beta.status()
+    assert (beta.cd / "deployed-tag").read_text() == "v0.3.0\n"
+    beta.node_modules(b"{}\n")
+    # the node image is here for the build
+    beta.log.write_text(
+        api_only
+        + "docker tag x docker.io/library/node@sha256:"
+        + "363e1587494626837fa7f9a23bdb453d13b0ff3c67c705c2805cfc69c2d2fad7\n"
+    )
+    done = beta.agent("rollback", **env, STUB_ATTEST_CODE="500")
+    assert done.returncode == 0, done.stdout + done.stderr
+    assert "could not be checked or pulled, so it is tested and built here" in done.stdout
+    assert "deployed: v0.2.0" in beta.status() and _page(beta) == "<html>new</html>\n"
+
+
 def test_a_hand_made_tag_still_holds_a_dockerfile_change(beta: Beta) -> None:
     beta.release("v0.2.0", {"docker/api.Dockerfile": "FROM x\n"})
     beta.agent("run", **UP)
@@ -3503,25 +3826,35 @@ def test_the_release_workflow_runs_on_the_merge_and_tags_only_after_its_checks()
     triggers = wf.get("on", wf.get(True))
     assert triggers["push"] == {"branches": ["main"]} and "workflow_dispatch" in triggers
     jobs = wf["jobs"]
-    # the one job that publishes runs only for a release the check found, in the `release`
-    # environment, and the tag can only follow it
-    assert jobs["image"]["if"] == "needs.check.outputs.version != ''"
-    assert jobs["image"]["environment"] == "release"
-    assert jobs["image"]["permissions"] == {
-        "contents": "read",
-        "packages": "write",
-        "id-token": "write",
-        "attestations": "write",
+    # the jobs that publish run only for a release the check found, in the `release` environment,
+    # and the tag can only follow them
+    publishing = ("image", "frontend-image")
+    assert jobs["image"]["if"] == jobs["frontend"]["if"] == "needs.check.outputs.version != ''"
+    assert "frontend" in jobs["frontend-image"]["needs"]
+    for name in publishing:
+        assert jobs[name]["environment"] == "release"
+        assert jobs[name]["permissions"] == {
+            "contents": "read",
+            "packages": "write",
+            "id-token": "write",
+            "attestations": "write",
+        }
+        steps = jobs[name]["steps"]
+        attest = [st for st in steps if "attest-build-provenance" in st.get("uses", "")]
+        assert len(attest) == 1
+        # The push step logs out of ghcr.io, so the attestation must not try to push there
+        # (v0.27.2's first run failed on it); the agent reads it from GitHub's attestations API.
+        assert attest[0]["with"].get("push-to-registry") is False
+        assert name in jobs["tag"]["needs"]
+    # npm's packages run in the job that can publish nothing
+    assert jobs["frontend"]["permissions"] == {"contents": "read"}
+    runs = {
+        n: " ".join(st.get("run", "") for st in job.get("steps", [])) for n, job in jobs.items()
     }
-    steps = jobs["image"]["steps"]
-    attest = [st for st in steps if "attest-build-provenance" in st.get("uses", "")]
-    assert len(attest) == 1
-    # The push step logs out of ghcr.io, so the attestation must not try to push there (v0.27.2's
-    # first run failed on it); the agent reads it from GitHub's attestations API.
-    assert attest[0]["with"].get("push-to-registry") is False
-    assert "image" in jobs["tag"]["needs"] and jobs["tag"]["permissions"] == {"contents": "write"}
+    assert [n for n, run in runs.items() if "npm ci" in run] == ["frontend"]
+    assert jobs["tag"]["permissions"] == {"contents": "write"}
     for name, job in jobs.items():
-        if name != "image":
+        if name not in publishing:
             for scope in ("packages", "id-token", "attestations"):
                 assert scope not in job.get("permissions", {}), (name, scope)
         if name != "tag":

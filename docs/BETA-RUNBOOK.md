@@ -1314,7 +1314,13 @@ A tag is never moved or reused: a fix is the next patch number. The agent's scri
    build provenance for that digest, which must name this repository's release workflow on `main`
    and the tag's own commit, in both the statement and its signing certificate (if not, the tag is
    held), then pulls the image and tags it with the release's `TAG` instead of
-   building one (GitHub or the registry not answering waits for the next pass). Workflow tags are not
+   building one (GitHub or the registry not answering waits for the next pass). From v0.51.0 the
+   message also names the front end the workflow tested and built (`frontend-image: ...@sha256:...`)
+   and the report link compiled into it (`frontend-report-url: none`, or the link). When the
+   release changes `frontend/`, the agent checks and pulls that image exactly as it does the api's
+   (no matching provenance holds the tag, never a build here instead; silence waits), so nothing is
+   built on the server. A tag without those lines, or a report link other than the recorded one, has
+   its front end tested and built here as before, about half an hour. Workflow tags are not
    signed, so `RM_CD_REQUIRE_SIGNED_TAGS=1` holds every one of them.
 5. The gate, over `git diff <deployed>..<new>` (only a code release deploys by itself):
 
@@ -1323,8 +1329,8 @@ A tag is never moved or reused: a fix is the next patch number. The agent's scri
 | docs, reports, `*.md`, `.github/`, fixtures | nothing on the server | ignored |
 | `src/` (not the items below), `frontend/`, `scripts/` | a code release | deploys |
 | `src/*/migrations/` | a migration | deploys; migrate runs after the pre-release snapshot |
-| `valhalla/*.json`, only keys a router reads at start (`logging`, `loki`, `thor`, `service_limits`, `httpd`, `odin`, `meili`, `statsd`, mjolnir's cache keys) | a router setting | deploys, then restarts the routers: the four, and valhalla-offroad and valhalla-mtb once their tiles (`$RM_DATA/tiles/<variant>/current`) are on the host |
-| compose files, other than the lines below | a stack setting | deploys if the compose gate passes, then `up -d` photon and the routers (recreates only those whose settings changed) |
+| `valhalla/*.json`, only keys a router reads at start (`logging`, `loki`, `thor`, `service_limits`, `httpd`, `odin`, `meili`, `statsd`, mjolnir's cache keys) | a router setting | deploys, then restarts the routers one at a time, each answering before the next goes: the four, and valhalla-offroad and valhalla-mtb once their tiles (`$RM_DATA/tiles/<variant>/current`) are on the host |
+| compose files, other than the lines below | a stack setting | deploys if the compose gate passes, then `up -d` photon, and the routers one at a time (recreates only those whose settings changed) |
 | `deploy/beta/env.beta.template` | settings `.env` may want (nothing reads the template after `make-env.sh`) | deploys, with a note in the report: compare `.env` with it |
 | `deploy/`, anything else (the nginx template, the 401 and 502 pages) | owner steps with sudo | **stops** |
 | `scripts/prepare_data_root.sh`, a compose line adding a `DATA_ROOT` path | a data directory with sudo | **stops** |
@@ -1346,7 +1352,8 @@ A tag is never moved or reused: a fix is the next patch number. The agent's scri
    `$RM_STATE/cd/build`, then the builds while the beta still runs: the api image (`docker build`
    of that tree, tried 3 times a minute apart, since pip needs the network; skipped if
    `ghcr.io/macrophage87/routemaker-api:<TAG>` is already on the host because the owner loaded it
-   from home) and, if `frontend/` changed, the front end (`--memory 1536m` and
+   from home) and, if `frontend/` changed, the front end: copied out of the workflow's image, which
+   is never run and must carry this release's own `beta-build.txt`, or, for a tag that names none, built here (`--memory 1536m` and
    `--oom-score-adj 1000`, so a host short of memory kills it first; the api build runs in the
    daemon and is not capped). A build that fails leaves the running release alone and marks the
    tag failed (`retry <tag>`). **A release with no migration file** (most of them) then skips the
@@ -1369,10 +1376,13 @@ A tag is never moved or reused: a fix is the next patch number. The agent's scri
    compose gate (`check_beta_compose.py --env-file .env`); migrate in the migrate container, only if
    `migrate --check` says something is pending; install the front end (hashed files first, `index.html`
    last by rename, as the uid that owns `$RM_DATA/frontend`'s files, in the postgis image already on
-   the host, no network); `up -d api worker`; photon and the routers if the gate said so; `/healthz`;
+   the host, no network); `up -d api worker`; `/healthz`; photon and the routers if the gate said so;
    `migrate --check` and `collectstatic` in the api; `smoke-test.sh --local` (retried once after a
    minute; with `--local` a stress tile answered 503, cold after a tile format change, is drawn
-   by the worker and asked again once). The release is then recorded as deployed (`$RM_STATE/cd/deployed-tag`). If the gate saw a tile `FORMAT_VERSION` change (`core.stress_tiles` or `core.mass_tiles`), the
+   by the worker and asked again once). The routers go **one at a time**: the agent recreates or
+   restarts one, waits until it answers `/status`, and only then takes the next, so one ride type
+   pauses at a time. It waits at most `RM_CD_ROUTER_WAIT_S` for each and `RM_CD_ROUTER_PASS_S` for all of
+   them; a router that does not answer is a WARNING in the report, and the smoke tests decide. The release is then recorded as deployed (`$RM_STATE/cd/deployed-tag`). If the gate saw a tile `FORMAT_VERSION` change (`core.stress_tiles` or `core.mass_tiles`), the
    step 8 pre-draw (`predraw_stress_tiles`, both tile sets) then runs and the pass waits for it (log:
    `$RM_STATE/predraw.log`); the release is already live by then, so a pre-draw that fails or runs out
    of its budget is a WARNING in the report and not a rollback. Every log line is a step name, a commit id or a PASS/FAIL line; `.env` is never printed.
@@ -1380,8 +1390,8 @@ A tag is never moved or reused: a fix is the next patch number. The agent's scri
    api and worker, check out the previous release, `TAG` back, the compose gate; the database from
    the pre-release snapshot **only if a migration ran** (`restore-dump`, which keeps the database as
    it was beside it as `routemaker_before_<time>`, dropped by a later pass at 6½ days); `index.html` and `beta-build.txt` back only if
-   the new front end was installed; start the api and worker; the routers again if they were
-   restarted; the step 8 pre-draw after a database restore (a failure there is a warning); the smoke tests. The tag is then marked
+   the new front end was installed; start the api and worker; the routers again, one at a time, if they were
+   recreated or restarted; the step 8 pre-draw after a database restore (a failure there is a warning); the smoke tests. The tag is then marked
    failed (`$RM_STATE/cd/failed/<tag>`) and not tried again until `retry <tag>`. A failure before the
    stop (exporting the tag's tree, or a build) changes nothing and marks the tag failed the same way. If the rollback itself fails,
    the agent marks itself BROKEN, stops making passes, and waits for the owner.
@@ -1405,7 +1415,7 @@ What it never does: touch nginx, use sudo, receive or install a data bundle, tou
 the routing graphs, write outside the checkout, `$RM_DATA/frontend` and `$RM_STATE`, or remove the
 running or the previous release's api image (that one stays for rollback C).
 
-After each deploy it prunes (never failing the pass): api image tags of releases before the
+After each deploy it prunes (never failing the pass): api and front-end image tags of releases before the
 previous one (only commits the deployed one descends from, so an image loaded for a later release
 stays), Docker's build cache over a week old (`docker builder prune --filter until=168h`), and
 `node_modules` copies for neither the deployed nor the previous lockfile that are over 30 days old.
@@ -1455,10 +1465,13 @@ Optional settings, appended to `vars.sh` like any later decision (never a secret
 | `export RM_CD_REQUIRE_SIGNED_TAGS=1` | `0` | also require a good tag signature |
 | `export RM_CD_KEEP=5` | `3` | release snapshots kept in `$RM_STATE/cd/backups` (each about 200 MB, on `$HOME`'s disk) |
 | `export RM_CD_WAIT_ALERT_MIN=60` | `30` | minutes a release may wait for the same reason (CI not finished, no node_modules, no node image, a failed fetch) before it is posted to the owner (Alerts) |
+| `export RM_CD_ROUTER_WAIT_S=180` | `120` | seconds the agent waits for a recreated or restarted router to answer before it takes the next (our default, unmeasured) |
+| `export RM_CD_ROUTER_PASS_S=900` | `600` | seconds after which the rest go without a wait (our default, unmeasured) |
 | `export RM_CD_GITHUB_REPO=owner/name` | `Macrophage87/RouteMaker` | where the check runs are read |
 
-**Front-end releases need two things on the server**, neither of which the agent ever downloads
-(OWNER-DECISIONS 436). While either is missing, a release that changes `frontend/` waits (status says which):
+**A front end built on the server needs two things there**, neither of which the agent ever downloads
+(OWNER-DECISIONS 436). Only a tag that does not name the workflow's front end, or one built with another
+report link, needs them (step 4). While either is missing, such a release waits (status says which):
 
 - the pinned node image, `docker.io/library/node@sha256:363e1587494626837fa7f9a23bdb453d13b0ff3c67c705c2805cfc69c2d2fad7`
   (the one `ship-data.sh --build-frontend` uses at home). Once, from home, under a tag: `docker save` of the
@@ -1537,7 +1550,7 @@ changes the agent's files, rerun `install` after `mark-deployed`.
 
 **Disk.** `status` shows the free space on Docker's root and `$RM_STATE`, the number of api
 images, the `<db>_before_<time>` databases restores left, and the `node_modules` copies.
-Each deploy prunes old api images, build cache and `node_modules` copies (step 6), and the agent
+Each deploy prunes old api and front-end images, build cache and `node_modules` copies (step 6), and the agent
 keeps `RM_CD_KEEP` snapshots. Every pass (not a dry run; paused and BROKEN included) drops each
 `<db>_before_<time>` database more than 6½ days old, whether an automatic rollback or a restore by
 hand made it, as the privacy page promises for copies taken before an update; it reads the age from
@@ -1557,7 +1570,8 @@ removes the agent, its logs and its snapshots (owner's say-so: they hold databas
 
 **`rollback`** puts the release before the deployed one (`$RM_STATE/cd/previous-tag`; `mark-deployed`
 records it for a hand ship too) back on through the agent's own deploy: the api image (kept on the
-host for this), the front end rebuilt from that tag, photon and the routers if compose or a router
+host for this), that tag's front end (from the workflow's image, kept on the host too; built here if
+the tag names none, or if the image is gone and GitHub or the registry does not answer), photon and the routers if compose or a router
 setting changed, `/healthz`, the smoke tests. A failure puts the deployed release back by itself.
 The undone tag is held, so no pass deploys it again; a later tag is the way forward (or `retry
 <tag>`). If the release being undone carried a migration it asks which way the database goes:
@@ -1624,6 +1638,15 @@ the `code-first` label (or the run's input asks): the agent then ships a release
 the graph builders (`lua/`, `valhalla/vendor/`) by itself, as `ship-held --no-map` would, and the map follows by hand. The agent deploys
 the tag on its next pass as above, pulling that exact image. A tag pushed from the PC carries no
 image, so the agent builds the image itself and holds a change to the image's own files.
+
+It also tests and builds the front end, with the same `frontend-build.sh` the agent uses, in a job
+that can publish nothing (npm's packages run there). A second job puts the files, and nothing else,
+in an image, records its provenance and publishes it as
+`ghcr.io/macrophage87/routemaker-api:frontend-<the commit's first 12>`. A front-end test that fails
+there stops the tag: re-run the failed jobs, or fix it. The files are built from this public
+repository alone, so the image gives nothing away, unless a report link is set: it is in them. If you ever set a report link on the server (`set-report-url`), set the
+repository variable `BETA_REPORT_URL` to the same link (Settings, Secrets and variables, Actions,
+Variables); until the two match, the server builds each front end itself.
 
 Once, by the owner, before the first run:
 
