@@ -465,7 +465,8 @@ def private_kind(tags: dict[str, str]) -> str | None:
 
 
 def stop_kind(tags: dict[str, str]) -> str | None:
-    """One of STOP_KINDS for a place a rider could not just stop at; else None. A park or reserve is never one for its entry fee."""
+    """One of STOP_KINDS for a place a rider could not just stop at; else None. A park or reserve is
+    never one for its entry fee."""
     if tags.get("highway") in ("rest_area", "services"):
         return "motorway"
     if "highway" in tags or tags.get("amenity", "").startswith("parking"):
