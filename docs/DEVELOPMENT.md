@@ -1664,7 +1664,8 @@ curl -s -X POST http://localhost:8000/api/route -H 'Content-Type: application/js
   A condition it cannot read - a month range, `sunset` - closes nothing.
 - `carrying`: `cargo` or `people` ("Cargo with passengers", item 241), Cargo only
   (400 elsewhere); it sets the stress slider's start (70, Default's, or 80).
-- `assist`: boolean, Cargo only (400 elsewhere): electric assist. The ride
+- `assist`: boolean, Cargo and Own bike + transit only (400 elsewhere; on the second, "Transit
+  assist", E-bikes, below): electric assist. A Cargo ride
   routes on the e-bike graph (e-bike legality) at 18 km/h rather than 14; the
   hills slider keeps Cargo's start, since a heavy bike's motor rarely
   cancels a climb (the owner, 2026-09-27).
