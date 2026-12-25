@@ -414,11 +414,37 @@ def test_watch_stands_aside_while_a_deploy_pass_holds_the_lock(box: Box) -> None
             if subprocess.run(["flock", "-n", str(lock), "true"], check=False).returncode:
                 break
         for _ in range(3):
-            assert "deploy pass is running" in box.run("watch").stdout
+            assert "deploy pass is running" in box.run("watch", RM_ALERT_LOCK_WAIT_S="0").stdout
     finally:
         holder.kill()
         holder.wait()
     assert box.posts() == []
+
+
+def test_watch_waits_out_a_short_hold_of_the_lock(box: Box) -> None:
+    """The router check holds it for seconds: skipping for that left beta unchecked for up to
+    an hour and a half (2026-12-24)."""
+    cd = box.state / "cd"
+    cd.mkdir()
+    (cd / "lock").touch()
+    release = box.tmp / "release"
+    holder = _hold_lock(cd / "lock", release)
+    timer = threading.Timer(1.5, release.touch)
+    timer.start()
+    try:
+        done = box.run("watch")
+    finally:
+        timer.join()
+        holder.wait(timeout=30)
+    assert "skipped" not in done.stdout
+    events = (box.state / "alerts" / "events").read_text().split()
+    assert "watch" in events and "watch-waited" in events and "watch-skipped" not in events
+
+
+def test_a_mistyped_lock_wait_does_not_stop_the_checks(box: Box) -> None:
+    (box.state / "cd").mkdir()
+    (box.state / "cd" / "lock").touch()
+    assert "skipped" not in box.run("watch", RM_ALERT_LOCK_WAIT_S="60s").stdout
 
 
 def test_a_long_message_is_cut_to_what_discord_takes(box: Box) -> None:
@@ -658,6 +684,64 @@ def test_a_watch_run_is_what_keeps_the_heartbeat_pinging(box: Box) -> None:
     assert box.run("watch").returncode == 0
     beat(box)
     assert pings(box) == f'url = "{PING}"\n'
+
+
+def _events(box: Box, **minutes_ago: int) -> None:
+    """The events file: each kind (watch, watch_skipped) noted that many minutes ago."""
+    (box.state / "alerts").mkdir(exist_ok=True)
+    (box.state / "alerts" / "events").write_text(
+        "".join(
+            f"{int(time.time()) - ago * 60} {kind.replace('_', '-')} 1\n"
+            for kind, ago in sorted(minutes_ago.items(), key=lambda item: -item[1])
+        )
+    )
+
+
+def test_a_long_install_keeps_the_heartbeat_pinging(box: Box) -> None:
+    """v0.50.0's 49-minute install was mailed as a 50-minute outage (2026-12-25)."""
+    heartbeat_box(box, f"RM_BETA_HOST=beta.example\nHEALTHCHECK_PING_URL={PING}\n", 50 * 60)
+    (box.tmp / "healthz").write_text("ok\n")
+    beat(box)
+    assert pings(box) == "", "nothing says a deploy is why no watch finished"
+    lock, release = box.state / "cd" / "lock", box.tmp / "release"
+    lock.parent.mkdir(exist_ok=True)
+    lock.write_text("")
+    holder = _hold_lock(lock, release)
+    try:
+        stood_aside = box.run("watch", RM_ALERT_LOCK_WAIT_S="0")
+        assert "a deploy pass is running; skipped" in stood_aside.stdout
+        beat(box)
+    finally:
+        release.touch()
+        holder.wait(timeout=30)
+    assert pings(box) == f'url = "{PING}"\n'
+    # the api going down during the install still stops the pings
+    (box.tmp / "healthz").unlink()
+    assert "did not answer ok; not pinged" in beat(box).stdout
+    assert pings(box) == f'url = "{PING}"\n'
+
+
+@pytest.mark.parametrize(
+    ("events", "pinged"),
+    [
+        # the install has ended and the next watch has not finished yet
+        ({"watch": 60, "watch_skipped": 9}, True),
+        # a lock stuck for hours: the watch still stands aside, past the bound
+        ({"watch": 121, "watch_skipped": 1}, False),
+        # the watch's timer stopped, or no watch finishes, since a deploy's last skip
+        ({"watch": 60, "watch_skipped": 31}, False),
+        # no watch ever finished
+        ({"watch_skipped": 1}, False),
+    ],
+)
+def test_a_skipped_watch_excuses_the_heartbeat_only_briefly(
+    box: Box, events: dict[str, int], pinged: bool
+) -> None:
+    heartbeat_box(box, f"RM_BETA_HOST=beta.example\nHEALTHCHECK_PING_URL={PING}\n", None)
+    _events(box, **events)
+    (box.tmp / "healthz").write_text("ok\n")
+    done = beat(box)
+    assert (pings(box) != "") is pinged, done.stdout
 
 
 def test_without_a_ping_address_the_heartbeat_does_nothing(box: Box) -> None:
@@ -1153,7 +1237,7 @@ def test_the_daily_post_says_all_is_well_in_a_few_lines(box: Box) -> None:
 def test_the_daily_post_flags_kills_a_missing_backup_and_a_quiet_watch(box: Box) -> None:
     box.hook()
     events = (
-        "{now} watch 1\n{now} oom-worker 2\n{now} oom-api 3\n"
+        "{now} watch 1\n{now} watch-skipped 1\n{now} oom-worker 2\n{now} oom-api 3\n"
         "{now} api-kill 4\n{now} api-timeout 1\n"
     )
     env = daily_box(box, events, None)

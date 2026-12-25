@@ -311,7 +311,7 @@ ride the line, turns are still said for up to 30 seconds as estimates, such as "
 "About here: turn left", then pause until a good fix.</li>
 <li><strong>How much to say</strong>: <strong>Full</strong>, every turn, early and again close to it, and just past a turn onto a stretch of a
 mile [1.6 km] or more, how far it goes on: "Continue on Washington and Old Dominion Trail for 2 miles.";
-<strong>Turns only</strong>, each turn once ahead and as it happens, with busy crossings and stops, made for
+<strong>Turns only</strong>, each turn once ahead and as it happens, with busy crossings, steep downhills and stops, made for
 a blind stoker (the rear rider) on a tandem; <strong>Quiet</strong>, only arrival.</li>
 <li><strong>Walks and transit</strong> use the same voice and settings: a walk or run is said turn by turn, each crosswalk
 and busy crossing included, and on a train or bus "Next stop" is said one stop before yours, then "Get off here"
@@ -420,10 +420,10 @@ it to the map.</li>
 <ul>
 <li><strong>End ride</strong> is a slider, so it isn't ended by a stray tap; the arrow keys or End move
 it too.</li>
-<li><strong>End ride</strong> and <strong>Go round</strong> share the top row, with larger text. Where their
+<li><strong>End ride</strong> and <strong>Go round</strong> share the top row, with larger text, and <strong>End MTB</strong> joins them while a mountain-bike trail is ahead. Where their
 words do not fit on one line, they get up to a fifth smaller to stay on one line (our default, unmeasured); past
 that they go onto two lines inside each button at full size; where a single word is still too wide, the words get
-smaller, to half size at most; only where even that does not fit does one go under the other, at
+smaller, to half size at most; only where even that does not fit does End ride take a line of its own, the rest under it, at
 full size. Off the route, <strong>Reroute</strong> and <strong>Keep going</strong> sit just under them, at the
 same full size. The round buttons down the right edge have a word under each (Locate, Text, Share live, Dock on a bikeshare ride, Detour, 311, More, and Everyone above Locate while other riders' dots are on the map, shown pressed while its view is on) unless Icons only on ride buttons is on, and a
 screen reader hears each by its full name, such as "Go round: road closed ahead".</li>

@@ -478,8 +478,9 @@ MTB_NAME_COLUMN = "mtb_name"
 # `trailblazed:colour`, `osmc:symbol` or `colour`, else its route relation's. Written only where
 # the map labels a name (`trail_name` on a path, `mtb_name`) and on a way with no name, so a blaze
 # with neither column set is an unnamed way's (`routemaker.unnamed`: "Unnamed Trail"); null where
-# OSM records none or the relations disagree. Carried in a stress tile as `blaze` beside the name,
-# which the map colors.
+# OSM records none or the relations disagree, unless most of the connected trail of that name
+# records one color (`trail_routes.derive_blazes`). Carried in a stress tile as `blaze` beside the
+# name, which the map colors.
 TRAIL_BLAZE_COLUMN = "trail_blaze"
 BLAZE_COLORS = (
     "red",

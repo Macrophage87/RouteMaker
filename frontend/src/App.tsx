@@ -50,7 +50,7 @@ import { formatDistance, unitsFirstDeep } from "./lib/format.ts";
 import { chooseUnits, switchUnitsInRide, units, unitsReloadOwed } from "./lib/units.ts";
 import { RETURN_PARAM as GARMIN_RETURN_PARAM, garminReturnFrom, readGarmin, withoutReturn } from "./lib/garminLink.ts";
 import { RETURN_PARAM as WAHOO_RETURN_PARAM, readWahoo, wahooReturnFrom } from "./lib/wahooLink.ts";
-import { endsOnFoot, layersTurnedOn, presetNamesRide, presetSaid, runs, twoPointsOnly, usesBikeshare, type PresetId } from "./lib/presets.ts";
+import { endsOnFoot, layersTurnedOn, partsOf, presetNamesRide, presetSaid, rideIdOf, runs, twoPointsOnly, usesBikeshare, type PresetId, type RideId } from "./lib/presets.ts";
 import { RUN_PACE_EVENT, paceKmh, paceOf, readRunPace } from "./lib/runPace.ts";
 import { AT_ZOOM, atFromHash, decodePlan, encodePlan, hashAction } from "./lib/planHash.ts";
 import { DC_CENTRE, keepAreas, moveMap, readLastSpot, restoreAreas, writeLastSpot } from "./lib/openingView.ts";
@@ -150,7 +150,7 @@ import type { RideStats } from "./lib/rideStats.ts";
 import { readHeadingUp, readRidePrefs, readRideText, writeHeadingUp, writeRidePrefs, writeRideText, type RidePrefs, type RideTextSize } from "./lib/rideOutput.ts";
 import { activePins, chosenSaid, withStations, type NearbyStation, type Pins, type StationAction } from "./lib/stations.ts";
 import { bikeshareOf } from "./lib/bikeshare.ts";
-import { carries, easyMtbOn, fitTrailLevel, hillsWords, offersParty, partyOf, seeksClimbs, startDials, stressMax, stressWords, trailsAreOff, type Bike, type Dials } from "./lib/dials.ts";
+import { carries, easyMtbOn, fitTrailLevel, hillsWords, offersParty, partyOf, plainPreset, rideStart, seeksClimbs, stressMax, stressWords, trailsAreOff, type Bike, type Dials } from "./lib/dials.ts";
 import { PartySize } from "./PartySize.tsx";
 import { WeightStore, defaultSplit, withWeight, type StoredWeight } from "./lib/weight.ts";
 import { readSpeed, withSpeed, writeSpeed } from "./lib/ridingSpeed.ts";
@@ -361,15 +361,15 @@ import { nativeBridge, nativeShareNavigator, rideGeoEnv } from "./lib/nativeShel
 import { AVOID_STAIRS_EVENT, readAvoidStairs } from "./lib/avoidStairs.ts";
 import { firstTripOf, maxPointsFor, nextLegPoints, stopsAsTrips, stopsLeftOf, type StopsLeft } from "./lib/tripStops.ts";
 import { leftRideBike } from "./lib/rideResume.ts";
-import { backOnBike, movedPickup, pickupChangedSaid, type LeftBike, type WatchedDock } from "./lib/dockWatch.ts";
-import { TRIP_GONE_SAID, checkedTripOf, lateSaid, switchSaid, tripChecked, tripVerdict, type CheckedTrip } from "./lib/tripCheck.ts";
+import { backOnBike, movedPickup, nextDockSaid, pickupChangedSaid, type LeftBike, type WatchedDock } from "./lib/dockWatch.ts";
+import { TRIP_GONE_SAID, checkedTripOf, lateSaid, switchSaid, switchTo, tripChecked, tripVerdict, type CheckedTrip } from "./lib/tripCheck.ts";
 import { REST_ANYWAY_MS, RIDE_REST_FINDING, fixedRide, keepsLine, legDials, restClosedSaid, restRequest, rideLegOf, rideNowDials, shareBikeOf, rideTripOf, rideable as rideableRoute, walksLine, type RestAnswer, type RideTrip } from "./lib/rideTrip.ts";
 import { rideTooLong } from "./lib/navigate.ts";
 import { installState } from "./lib/installOffer.ts";
 import { fetchMe, NO_ME, type Me } from "./lib/stressEditor.ts";
 import { reloadFavorites, useFavoriteRides } from "./lib/favoriteRides.ts";
 import { parseRidePlaces, setRidePlaces, setRideSpot } from "./lib/ridePlaces.ts";
-import { matchingOwn, ownNow, ownSetup, reloadOwn, setGoOwn, useOwnRideTypes, type OwnRideType } from "./lib/ownRideTypes.ts";
+import { goRide, matchingOwn, ownNow, ownSetup, reloadOwn, setGoOwn, setGoRide, useOwnRideTypes, type OwnRideType } from "./lib/ownRideTypes.ts";
 import { takesGoDefault, type GoDefault } from "./lib/rideTypeCards.ts";
 import { ACCOUNT_SETTINGS_USED, applyToDevice, deviceSettings, fetchSettings, planFromSetting, retryUntil, sameSettings, saveSettings, saveUnitsUnsynced, SAVE_SETTLE_MS, setUnitsPending, signInLate, unitsPending, type SettingsDoc } from "./lib/accountSettings.ts";
 import { HOME_KEPT, HOME_MOVED, answerHomeOffer, deviceHome, homeOffer, type HomeOffer } from "./lib/homeMove.ts";
@@ -442,6 +442,7 @@ import { language, planLanguageAttributes } from "./lib/i18n.ts";
 import { PlanEnglish } from "./lib/planScope.ts";
 import { feedbackDetails } from "./lib/feedback.ts";
 import { mapDataDay } from "./lib/dataAge.ts";
+import { setAtvTrailsReady } from "./lib/atvTrails.ts";
 import { FeedbackBox } from "./FeedbackBox.tsx";
 import { findShell } from "./lib/nativeShell.ts";
 import { project as projectOnRoute, SAME_RIDE_EDITED_LEAD, editedFromNext, wasRideSent, BROADCAST_FOLLOWING, BROADCAST_NO_KEY, consentFor, followsWithoutKey, asksSameRide, forgetAnsweredHere, isOwnSecret, isRideLink, isRideLinkType, markOwnSecret, markRideSent, newRide, planSecrets, presetSecret, rideLeadFor, ridePlanKey, rideSecretOf, leadConsent, leaderKey, newToken, opensIntoRide, rideOf, sharedAfterRide, type PlanSecrets, type RideLinkType } from "./lib/rideGroup.ts";
@@ -484,7 +485,11 @@ interface Plan {
   transitPick?: TransitPick | null;
   /** Go (v0.7.0, "Faster routing"): the first good route at once, then its full plan (lib/progressive.ts). */
   quick?: boolean;
+  /** The rider's choice on the ice card as this was asked: `dials.ice` is that choice at the weather's level. */
+  iceMode?: IceMode;
 }
+/** The route on the screen, or left, standing in for its plan, with the ice card's choice it was asked with. */
+type Routed = StandIn<RouteResponse> & { iceMode?: IceMode };
 
 // The plan's fragment as opened: the address's, or the one kept over a sign-in or a visit to another page.
 const OPENED_HASH = planToOpen(tabSession(), window.location.hash);
@@ -515,18 +520,18 @@ const GO_EARLY_SETTLE_MS = 400;
 const MOVED_M = 25;
 const PLAN_LINK = hasPlanLink(window.location.hash) || initialPlan.points.length > 0;
 const OPENING = openingMode({ tab: readTabMode(), planLink: PLAN_LINK, wide: !window.matchMedia(NARROW).matches });
-// Go with nothing linked starts on My Go's ride type (the rider's saved settings, used as they are).
-const GO_START_RIDE = OPENING.mode === "go" && !PLAN_LINK && START_MY_GO.myGo.ride ? START_MY_GO.myGo.ride : null;
-// Or one of the rider's own ride types (lib/ownRideTypes.ts), made Go's from the ride type list: its ride type and
-// every slider.
-const GO_START_OWN = ((): { preset: PresetId; dials: Dials } | null => {
-  if (OPENING.mode !== "go" || PLAN_LINK) return null;
-  const { list, goOwn } = ownNow();
+// Go with nothing linked starts on My Go's ride type (the rider's saved settings, used as they are), or one of the
+// rider's own ride types (lib/ownRideTypes.ts), made Go's from the ride type list: its ride type and every slider.
+function goStartsWith(ride: PresetId | null): { preset: PresetId; dials: Dials } | null {
+  const { list, goOwn, goEbike } = ownNow();
   const own = list.find((o) => o.id === goOwn);
-  if (!own) return null;
   // Its own ride type, even where My Go's ride is another (it was saved again on another base since).
-  return ownSetup(own);
-})();
+  if (own) return ownSetup(own);
+  if (!ride) return null;
+  const id = goRide(ride, goEbike);
+  return { preset: partsOf(id).preset, dials: rideStart(id) };
+}
+const GO_START = OPENING.mode === "go" && !PLAN_LINK ? goStartsWith(START_MY_GO.myGo.ride) : null;
 // A spot link (`#at=lon,lat`, a rider suggestion's Discord post): the map opens there.
 const OPEN_AT = atFromHash(window.location.hash);
 // Without a spot in the link, the map opens near the rider's last location (lib/openingView.ts), with last visit's
@@ -618,8 +623,9 @@ export function App() {
     void RoadInfoDialog.load().catch(() => undefined);
   }, []);
   const [points, setPoints] = useState<LonLat[]>(initialPlan.points);
-  const [preset, setPreset] = useState<PresetId>(GO_START_OWN?.preset ?? GO_START_RIDE ?? initialPlan.preset);
-  const [dials, setDials] = useState<Dials>(() => GO_START_OWN?.dials ?? (GO_START_RIDE ? startDials(GO_START_RIDE) : initialPlan.dials));
+  const [preset, setPreset] = useState<PresetId>(GO_START?.preset ?? initialPlan.preset);
+  const [dials, setDials] = useState<Dials>(() => GO_START?.dials ?? initialPlan.dials);
+  const rideInUse = rideIdOf(preset, dials);
   // Go or Plan (lib/appMode.ts), and why it opened so (a later account My Go may still move it).
   const [mode, setModeState] = useState<AppMode>(OPENING.mode);
   const modeSwitched = useRef(false);
@@ -1551,9 +1557,13 @@ export function App() {
   // is still the fixed one (fixedLine): not once Update route, the ice card or another route has let its line go.
   const fixedStand = useRef<StandIn<RouteResponse> | null>(null);
   // The route on screen with the plan it answers: a ride type or ice level changed since with no signal is not in it.
-  const routedStand = useRef<StandIn<RouteResponse> | null>(null);
-  // The route a clear took away, for its Undo with no signal: answers its own plan, until any plan is answered.
-  const leftStand = useRef<StandIn<RouteResponse> | null>(null);
+  const routedStand = useRef<Routed | null>(null);
+  // The route a clear took away, for its Undo with no signal: answers its own plan, until any plan is answered. An ice
+  // level that moved by itself (the weather's reading, its hold run out) still brings it back, as it was on the screen;
+  // the rider's own Full, Reduced or Off since does not.
+  const leftStand = useRef<Routed | null>(null);
+  // Set while that route is the answer given (send, then onResult).
+  const leftBack = useRef<Routed | null>(null);
   // A saved route's quiet requests (today's directions, today's map; App's openSaved), for the scheduler's `after` once
   // its line answers the plan opened (`key`).
   const savedFollow = useRef<{ key: string; run: () => Promise<void> } | null>(null);
@@ -1624,8 +1634,9 @@ export function App() {
         if (sharedRevoked && (revokedPlan ??= sentPlanKey(plan.points, plan.preset, plan.dials)) === sentPlanKey(plan.points, plan.preset, plan.dials))
           return { ok: false, error: SHARED_REVOKED_ERROR };
         const planVias = viaIndices(plan.points, VIA_MARKS.isVia);
-        const standing = (stand: StandIn<RouteResponse> | null) =>
-          stand?.ice !== undefined && stand.ice !== (plan.dials.ice ?? null) ? null : standingIn(stand, keptPlanKey(plan.points, plan.preset, plan.dials, planVias), askedKey(plan.points, plan.preset, plan.dials, planVias, drawnLegs(plan.points)), plan.dials.startAt);
+        leftBack.current = null;
+        const standing = (stand: StandIn<RouteResponse> | null, anyLevel = false) =>
+          !anyLevel && stand?.ice !== undefined && stand.ice !== (plan.dials.ice ?? null) ? null : standingIn(stand, keptPlanKey(plan.points, plan.preset, plan.dials, planVias), askedKey(plan.points, plan.preset, plan.dials, planVias, drawnLegs(plan.points)), plan.dials.startAt);
         const fixed = fixedStand.current?.answer.geometry.coordinates === fixedLine.current ? fixedStand.current : null;
         const saved = standing(savedShown.current) ?? standing(fixed);
         if (saved) {
@@ -1680,8 +1691,11 @@ export function App() {
         keptShown.current = null;
         // A kept route is keyed by the plan alone, not the manual mode: none stands in for one followed exactly.
         if (result.ok || result.error.kind !== "network" || followExact) return result;
-        const back = standing(leftStand.current);
-        if (back) return { ok: true, route: back.answer };
+        const left = leftStand.current;
+        if (left && standing(left, left.iceMode === plan.iceMode)) {
+          leftBack.current = left;
+          return { ok: true, route: left.answer };
+        }
         const kept = await keptAnswerFor<RouteResponse>(keptPlanKey(plan.points, plan.preset, plan.dials, viaIndices(plan.points, VIA_MARKS.isVia))).catch(() => undefined);
         if (!kept) {
           // Go with no signal (lib/offlinePlan.ts; Stephen, 2026-12-03): the phone plans it over the kept map for no
@@ -1728,10 +1742,14 @@ export function App() {
           replanned(plan, result.route);
           const vias = viaIndices(plan.points, VIA_MARKS.isVia);
           routedKey.current = keptPlanKey(plan.points, plan.preset, plan.dials, vias);
-          routedStand.current = { key: routedKey.current, answer: result.route, asked: askedKey(plan.points, plan.preset, plan.dials, vias, drawnLegs(plan.points)), ice: plan.dials.ice ?? null };
+          routedStand.current = { key: routedKey.current, answer: result.route, asked: askedKey(plan.points, plan.preset, plan.dials, vias, drawnLegs(plan.points)), ice: plan.dials.ice ?? null, iceMode: plan.iceMode };
+          // Brought back at another ice level than the plan's: planned once the connection is back, as any change is.
+          const left = leftBack.current;
+          leftBack.current = null;
+          if (left) routedStand.current = { ...routedStand.current, ice: left.ice };
           leftStand.current = null;
           setStatus({ kind: "ok" });
-          setOfflineKept(false);
+          setOfflineKept(left !== null && left.ice !== (plan.dials.ice ?? null));
           // The planner answered: the kept map for no signal is let go (a phone with a signal never holds one).
           if (!result.route.offline) offlineLib?.releaseOfflinePack();
           const kept = keptShown.current;
@@ -2057,6 +2075,7 @@ export function App() {
       pressed: pressed && planFirst,
       pins: stationPins,
       transitPick,
+      iceMode,
       // Go shows the first good route at once and swaps in the full plan before Start (v0.7.0, "Faster routing");
       // Plan keeps the full search on its Route button.
       quick: mode === "go" && !riding,
@@ -2293,6 +2312,14 @@ export function App() {
   // what was changed here since (lib/accountSettings.ts signInLate).
   const settingsAtLoad = useRef<SettingsDoc | null>(null);
   if (settingsAtLoad.current === null) settingsAtLoad.current = deviceSettings({ preset, dials }, undefined, weightStore.current?.setting());
+  // The account's My Go, or which of the rider's own Go starts on, read after the page opened: Go's ride type follows.
+  const startGoOn = (ride: PresetId | null) => {
+    if (!laterMyGoApplies(OPENING.by, modeSwitched.current) || OPENING.mode !== "go" || PLAN_LINK || rideTouched.current || pointsRef.current.length > 0) return;
+    const start = goStartsWith(ride);
+    if (!start) return;
+    setPreset(start.preset);
+    setDials(start.dials);
+  };
   // True once the account's settings were read (whether this page then took them or not); false to try again
   // (retryUntil: a few times, then on the next focus or back online).
   const syncSettingsOnSignIn = async (origin: string, live: () => boolean): Promise<boolean> => {
@@ -2316,6 +2343,7 @@ export function App() {
       applyToDevice(step.doc);
       reloadFavorites();
       reloadOwn();
+      if (accountMyGoRead.current) startGoOn(myGoRef.current.ride);
       // The account's weight, or cleared when it was cleared elsewhere; an account from before it kept one
       // leaves this device's, which the save below then puts in the account.
       if (step.doc.weight === null) {
@@ -2392,10 +2420,7 @@ export function App() {
       // A Home kept on this device while signed out: offered to the account, never merged silently.
       setHomeAsk(homeOffer(deviceHome(), account.home));
       // The view stays the screen's; Go still takes the account's ride type if nothing has been touched.
-      if (laterMyGoApplies(OPENING.by, modeSwitched.current) && OPENING.mode === "go" && account.ride && !PLAN_LINK && !rideTouched.current && pointsRef.current.length === 0) {
-        setPreset(account.ride);
-        setDials(startDials(account.ride));
-      }
+      startGoOn(account.ride);
     });
     return () => {
       live = false;
@@ -3101,18 +3126,26 @@ export function App() {
       root.style.removeProperty("--go-sheet-h");
     };
   }, []);
-  // A location found before the map is ready is centred once it is (onReady).
-  const centreWhenReady = useRef<LonLat | null>(null);
+  // A location found before the map is ready is centred once it is (onReady): `asked`, by a press of the rider's.
+  const centreWhenReady = useRef<{ point: LonLat; asked: boolean } | null>(null);
   // `jump`: there at once, no flight (the map's first move to the rider: a flight from far away only costs time).
   const flyToInView = (point: LonLat, zoom: number, jump = false) => {
     const map = mapRef.current;
-    centreWhenReady.current = map ? null : point;
+    centreWhenReady.current = map ? null : { point, asked: !jump };
     if (!map) return;
     const bar = document.querySelector(".go-top")?.getBoundingClientRect().bottom ?? 0;
     const panel = panelRef.current?.getBoundingClientRect() ?? null;
     const offset = visibleCentreOffset(map.getContainer().getBoundingClientRect(), bar, panel, window.matchMedia(NARROW).matches);
     moveMap(map, { center: point, zoom: Math.max(map.getZoom(), zoom), offset }, jump);
   };
+  // The map's own first move to the rider, which nobody pressed for: not where there is already something to look at, a
+  // plan (a short link's comes after the location) or a spot link's place. Locate still goes to the rider.
+  const openOnRider = (point: LonLat) => {
+    if (pointsRef.current.length === 0 && !staysOnSpot()) flyToInView(point, 15, true);
+  };
+  // A spot link's place is kept until the rider presses Locate: no fix found later moves the map from it by itself.
+  const locatePressed = useRef(false);
+  const staysOnSpot = () => OPEN_AT !== null && !knownOutside(OPEN_AT) && !locatePressed.current;
   // A list's Show on map (Find food, Water, Restroom, Metro, Sights, Repair): the place in the part of the map the
   // sheet leaves (it was under a phone's sheet: Stephen 2026-10-29, "you should see a marker for the location"), its
   // named marker standing out (MapView letteredShown) until the list changes. Show all on map frames them all again.
@@ -3178,7 +3211,7 @@ export function App() {
         routeGoRef.current(result.fix.point, true, pending.dest, pending.name, !!pending.pressed && !pending.said, pending.vias);
       } else {
         // Go opens on the rider (the owner, 2026-10-17): the location, centred above the sheet, at once.
-        flyToInView(result.fix.point, 15, true);
+        openOnRider(result.fix.point);
         // A rough fix says how rough: the circle's edge is off the screen at this zoom (a11y review, finding 4).
         announce(goStartSaid(result.fix.accuracyM));
       }
@@ -3197,7 +3230,7 @@ export function App() {
     setHere(fix);
     setGoStart(goHereStart(fix.point));
     setNotice((now) => (now === LOCATION_OUTSIDE ? null : now));
-    flyToInView(fix.point, 15, true);
+    openOnRider(fix.point);
     announce(goStartSaid(fix.accuracyM));
     return true;
   };
@@ -3233,7 +3266,7 @@ export function App() {
       if (!result.ok || insideAfterOutside(result.fix) || !insideCoverage(result.fix.point)) return;
       const follows = rebalanceFollows.current();
       if (goStartRef.current.kind === "here" && (pointsRef.current.length === 0 || follows)) {
-        const fly = was.kind === "here" && goFollowTo(was, result.fix) !== null && !!mapRef.current?.getBounds().contains(was.point);
+        const fly = !staysOnSpot() && was.kind === "here" && goFollowTo(was, result.fix) !== null && !!mapRef.current?.getBounds().contains(was.point);
         setHere(result.fix);
         setGoStart(goHereStart(result.fix.point));
         if (follows) rebalanceFrom.current(result.fix.point);
@@ -3271,7 +3304,7 @@ export function App() {
         if (rebalanceFollows.current()) rebalanceFrom.current(result.fix.point);
         roughTries.current = goRoughTriesAfter(roughTries.current, result.fix.accuracyM);
         if (goRough(result.fix.accuracyM)) return;
-        if (mapRef.current?.getBounds().contains(was.point)) flyToInView(result.fix.point, 15);
+        if (!staysOnSpot() && mapRef.current?.getBounds().contains(was.point)) flyToInView(result.fix.point, 15);
       });
     }, GO_ROUGH_AGAIN_MS);
     return () => window.clearInterval(tick);
@@ -3661,6 +3694,7 @@ export function App() {
   }, [mode, riding, points.length, goStart.kind, goStart.kind === "here" ? goStart.point[0] : 0, goStart.kind === "here" ? goStart.point[1] : 0, homeEarly?.[0], homeEarly?.[1]]);
   // Go's Locate (the top bar): the map goes to the rider, and nothing is added to the plan.
   const goLocate = async () => {
+    locatePressed.current = true;
     const result = await locateForGo();
     if (result === null) return;
     // A destination pressed or picked while Locate looked: its answer is that destination's (routed, or the start
@@ -3686,16 +3720,17 @@ export function App() {
     flyToInView(result.fix.point, 15);
   };
   // A ride type from Go's popup: as the ride type dialog picks one.
-  const pickRide = (id: PresetId) => {
+  const pickRide = (id: RideId) => {
     // One of the rider's own in use: a press on the ride type it is made from is that ride type as it comes.
-    if (id === preset && !ownInUse) return;
-    choosePreset(id, mtbChosen(preset, id, chooseRideType(id, carries(id) ? "cargo" : null, dials)));
+    if (id === rideInUse && !ownInUse) return;
+    const to = partsOf(id).preset;
+    choosePreset(to, mtbChosen(preset, to, chooseRideType(id, carries(to) ? "cargo" : null, dials)));
     announceExtra(`${presetSaid(id)}.`);
     // Go's sheet back to its totals, where the new ride type's time shows (P3; Mass Ride's was off-screen).
     if (modeRef.current === "go" && viewNow.current === "planner") scrollPanelToTop();
   };
   // The Ride sheet's ride types: a pick closes the sheet; closing it scrolls Go's sheet to the totals (the view effect).
-  const pickRideAndClose = (id: PresetId) => {
+  const pickRideAndClose = (id: RideId) => {
     pickRide(id);
     if (modeRef.current === "go" && viewNow.current === "ride") backToPlanner();
   };
@@ -4037,8 +4072,8 @@ export function App() {
   // Try again (and a transit departure missed) is one press: sent at once, with no debounce (routing audit S26).
   // `dials`: the ice card's Full or Reduced on a loaded route (adjustForIce) passes its own, the mode's level, before the
   // mode's state has made planDials.
-  const planNow = (dials: Dials) =>
-    scheduler.current?.request({ points, preset, dials, confirmLong: sendsConfirmation(points, confirmedKm), ride: rideRef.current, dialsKey: planKey, pins: stationPins, transitPick }, { now: true });
+  const planNow = (dials: Dials, ice = iceMode) =>
+    scheduler.current?.request({ points, preset, dials, confirmLong: sendsConfirmation(points, confirmedKm), ride: rideRef.current, dialsKey: planKey, pins: stationPins, transitPick, iceMode: ice }, { now: true });
   const retry = () => planNow(planDials);
   // The Mountain Bike ride type's level (slice 6): the map draws the trails up to it as routable.
   // Every other ride type, and a Mountain Bike ride with trails off, draws them as not for routes.
@@ -4056,6 +4091,8 @@ export function App() {
     if (said) announce(said);
     setDials(next);
     noteReplan(preset, null);
+    // Account settings that arrive after this leave the rider's sliders alone.
+    rideTouched.current = true;
   };
   // A change of Go's ride settings or ride type with a route shown: the route to compare the new plan with (P3).
   const noteReplan = (next: PresetId, ride: string | null) => {
@@ -4073,7 +4110,8 @@ export function App() {
     const next = mode === "plan" && points.length === 0 ? planStartDials(id, chosen) : chosen;
     const loopSaid = loopChangeSaid({ preset, dials }, { preset: id, dials: next }, points.length);
     rideTouched.current = true;
-    noteReplan(id, id === preset ? null : presetSaid(id));
+    const ride = rideIdOf(id, next);
+    noteReplan(id, ride === rideInUse ? null : presetSaid(ride));
     // Mountain Bike and Gravel turn the mountain-bike trails and contour layers on, Mountain Goat the contours
     // and climbs (lib/presets.ts layersTurnedOn; the owner, 2026-10-19), not remembered as the rider's own
     // choice; Mountain Bike's loop is on in `next` (mtbChosen).
@@ -4135,7 +4173,7 @@ export function App() {
     setNotice(null);
     // Sent here as well as by the effect, which does not run again when the
     // confirmed span is unchanged; the debounce folds the two into one.
-    scheduler.current?.request({ points, preset, dials: planDials, confirmLong: true, ride: rideRef.current, dialsKey: planKey, pins: stationPins, transitPick });
+    scheduler.current?.request({ points, preset, dials: planDials, confirmLong: true, ride: rideRef.current, dialsKey: planKey, pins: stationPins, transitPick, iceMode });
     // The question goes away; the focus goes to where the answer will be.
     routeHeadingRef.current?.focus();
   };
@@ -4501,9 +4539,10 @@ export function App() {
     // A ride link carries its own leader's secret, never the plan's (a Group Ride's): one without a leader carries none.
     const link = again ? again.link : ride && kept ? (lead ? withSecret(asRideLink(now!.link, lead.key), lead.secret) : withoutSecret(asRideLink(now!.link))) : now!.link;
     const file = exact?.file ? gpxShareFile(exact.file.text, exact.file.fileName) : null;
+    const rideName = presetSaid(ownRide ? rideIdOf(ownRide.preset, ownRide.route.dials) : rideInUse);
     // A ride's link goes alone (2026-10-31, phone Chrome: "could not open the share sheet"): Chrome on Android shares
     // only some file types and may refuse the sheet over a GPX file; those who open it are offered the GPX there.
-    const content = ride ? shareContent(link, distanceM, presetSaid(ownRide?.preset ?? preset)) : withGpxFile(nav, shareContent(link, distanceM, presetSaid(ownRide?.preset ?? preset)), file);
+    const content = ride ? shareContent(link, distanceM, rideName) : withGpxFile(nav, shareContent(link, distanceM, rideName), file);
     const outcome = shareLink(nav, content);
     let said: string;
     try {
@@ -4583,6 +4622,8 @@ export function App() {
   const oldRouteNow = useRef(false);
   const rideLatest = useRef<{ begin: typeof beginRide; resume: typeof resumeLeft } | null>(null);
   const afterRideCode = useMemo(() => rideCodeWaiter<"start" | "resume">(() => RideMode.load(), { waiting: setRideOpening, announce, failed: RIDE_NEEDS_SIGNAL }), [announce]);
+  // The docks the rider found not working on this ride (newPickup), by id.
+  const brokenDocks = useRef<string[]>([]);
   const beginRide = (prefs: RidePrefs, unlocked = false, rest?: { route: RouteResponse; points: LonLat[]; roam?: boolean; station?: FromStation | null }) => {
     const asked = rest?.route ?? shown;
     // Nor from a press on a route since replaced: its closure check can outlast the new route's planning.
@@ -4597,6 +4638,7 @@ export function App() {
     const left = asked.transit || asked.bikeshare ? stopsLeftOf(asked, askedPoints, (asked.transit?.mode ?? asked.preset) as PresetId) : null;
     if (left) tripStopsLeft.current = left;
     else if (!rest || rest.roam) tripStopsLeft.current = null;
+    if (!rest || rest.roam) brokenDocks.current = [];
     const route = left ? firstTripOf(asked) : asked;
     const ridePoints = left ? askedPoints.slice(0, 2) : askedPoints;
     // Ride mode's code not in yet (a Start soon after the first open): the press unlocks the voice silently, as before
@@ -5210,7 +5252,7 @@ export function App() {
   const followedNoKey = () => followedLink() !== null && followsWithoutKey({ leading: false, secret: sharedOpenNow.current?.secret });
   // Answers whether it went, and what to say.
   const passOn = async (link: string, nav: ShareNavigator | undefined): Promise<{ sent: boolean; said: string }> => {
-    const done = await shareLink(nav, shareContent(link, null, presetSaid(preset)));
+    const done = await shareLink(nav, shareContent(link, null, presetSaid(rideInUse)));
     if (done !== "shared") return { sent: false, said: done === "failed" && !canShare ? BROADCAST_RIDE_COPY_FAILED : shareSaidFor(done) };
     return { sent: true, said: broadcastSaid("") };
   };
@@ -5368,7 +5410,7 @@ export function App() {
     // The last leg goes as a trip of two points, so it asks to keep the bike as the whole trip did.
     // A chosen pick-up station is the start's, not this stop's (Bikeshare, v0.22.0); a chosen drop-off is still the end's.
     const legDials = withStations(planDials, { dropoff: stationChoice.dropoff });
-    const result = await requestRoute(points, left.preset, { dials: rideNowDials(legDials), keepBike: true });
+    const result = await requestRoute(points, left.preset, { dials: { ...rideNowDials(legDials), avoidStations: brokenDocks.current }, keepBike: true });
     if (!stillOn()) return null;
     if (!result.ok) return `${result.error.title}. ${result.error.message}`;
     if (!rideableRoute(result.route)) return rideTooLong(installState().ios);
@@ -5385,7 +5427,7 @@ export function App() {
     const checking = tripCheck.current;
     const current = () => open() && ridingNow.current && rideNow.current.start?.route === checking?.route && tripCheck.current === checking;
     if (!checking || !current()) return null;
-    const ask = (key: string) => requestRoute([riderAt, checking.to], checking.preset, { dials: { ...rideNowDials(planDials), transitOption: key } });
+    const ask = (key: string) => requestRoute([riderAt, checking.to], checking.preset, { dials: { ...rideNowDials(planDials), avoidStations: brokenDocks.current, transitOption: key } });
     const result = await ask(checking.trip.key);
     if (!current() || !result.ok || !result.route.transit) return null;
     const verdict = tripVerdict(checking.trip, result.route.transit, Date.now());
@@ -5401,21 +5443,24 @@ export function App() {
       return verdict.kind === "late" ? lateSaid(verdict.arrivesAt) : null;
     }
     let route = result.route;
+    let change: ReturnType<typeof switchTo> = verdict;
     if (route.transit?.key !== verdict.key) {
       const again = await ask(verdict.key);
       if (!current() || !again.ok || !again.route.transit) return null;
       route = again.route;
+      change = switchTo(checking.trip, verdict, again.route.transit);
+      if (!change) return null;
     }
     const points = [riderAt, checking.to];
     // Planned at the stop itself, the new trip's line can be the ride after its train: not a trip to change to.
     const trip = rideTripOf(route, points);
-    if (!trip?.onward?.some((part) => part.kind === "transit") || !rideableRoute(route)) {
+    if (change.kind === "gone" || !trip?.onward?.some((part) => part.kind === "transit") || !rideableRoute(route)) {
       // Gone, and nothing to change to from here: said once, and the checks stop.
       if (verdict.savedS !== null) return null;
       tripCheck.current = null;
       return TRIP_GONE_SAID;
     }
-    rideNote.current = switchSaid(verdict);
+    rideNote.current = switchSaid(change);
     beginRide(ridePrefs, true, { route, points });
     return null;
   };
@@ -5424,7 +5469,9 @@ export function App() {
   // core/transit.py same_trip, which leaves its docks free), the drop-off pin kept as Ride the rest keeps it. Another
   // start found: that ride begins, the change said as it starts. True then; false where nothing changed.
   // `open`: the ride screen still walks to that dock (the bike not taken meanwhile), asked again at the answer.
-  const newPickup = async (riderAt: LonLat, was: WatchedDock, bike: Bike, open: () => boolean, left = 0): Promise<boolean> => {
+  // `broken`: the rider says the dock is not working, by its id: it is used no more on this ride.
+  const newPickup = async (riderAt: LonLat, was: WatchedDock, bike: Bike, open: () => boolean, left = 0, broken?: string): Promise<boolean> => {
+    if (broken && !brokenDocks.current.includes(broken)) brokenDocks.current = [...brokenDocks.current, broken].slice(-10);
     const start = rideNow.current.start;
     const whole = start?.whole;
     if (!start || !whole?.wholeTrip || whole.points.length < 2) return false;
@@ -5435,14 +5482,15 @@ export function App() {
     const offTrain = !!start.trip?.approach?.parts;
     const tripPreset = offTrain && !start.trip?.onward?.some((p) => p.kind === "transit") ? "bikeshare" : ((start.route.transit?.mode ?? start.route.preset) as PresetId);
     const checking = !offTrain && tripCheck.current?.route === start.route ? tripCheck.current : null;
-    const nowDials = rideNowDials(withStations(planDials, { dropoff: stationChoice.dropoff }));
+    // The ride's own kind of bike: after Resume, Plan's settings may be another plan's.
+    const nowDials = { ...rideNowDials(withStations(planDials, { dropoff: stationChoice.dropoff })), bike, avoidStations: brokenDocks.current };
     const dials = offTrain ? legDials(nowDials, tripPreset) : nowDials;
     const result = await requestRoute([riderAt, to], tripPreset, { dials: checking ? { ...dials, transitOption: checking.trip.key } : dials });
     if (!stillOn() || !result.ok || !rideableRoute(result.route)) return false;
     const points = [riderAt, to];
     const place = movedPickup(was, rideTripOf(result.route, points)?.approach);
     if (!place) return false;
-    rideNote.current = pickupChangedSaid(was.name, bike, place, left);
+    rideNote.current = broken ? nextDockSaid(place) : pickupChangedSaid(was.name, bike, place, left);
     beginRide(ridePrefs, true, { route: result.route, points });
     return true;
   };
@@ -5665,7 +5713,7 @@ export function App() {
     if (base) importBase.current = { ...base, unfollowed: true, exact: false };
     savedShown.current = null;
     setSavedNote(null);
-    planNow({ ...planDials, ice: iceLevelFor(winterHeld, to, points[0], Date.now()) });
+    planNow({ ...planDials, ice: iceLevelFor(winterHeld, to, points[0], Date.now()) }, to);
   };
   // The card's Off on a loaded route the card planned again: the loaded line back, asked as it was shown (its mode and
   // ice), so the card asks again with Off pressed; the other dials are today's (lib/iceUndo.ts iceOffDials). Any other
@@ -5678,7 +5726,7 @@ export function App() {
     fixedLine.current = was.fixed;
     if (importBase.current) importBase.current = { ...importBase.current, unfollowed: was.unfollowed, exact: was.exact };
     loadedIceMode(was.mode);
-    planNow(iceOffDials(planDials, was.ice));
+    planNow(iceOffDials(planDials, was.ice), was.mode);
   };
   const savedNoteShown = sharedNote ? (
     <p className="notice saved-note">{sharedNote}</p>
@@ -6186,9 +6234,9 @@ export function App() {
     // never a dock or a train to a water fountain.
     const plain = twoPointsOnly(preset);
     const detourDials: Dials = plain
-      ? rideNowDials({ ...planDials, bike: undefined, ending: undefined, pickupStation: undefined, dropoffStation: undefined })
+      ? rideNowDials(legDials(planDials, plainPreset(planDials, preset)))
       : rideNowDials(planDials);
-    const result = await requestRoute(asked, plain ? "default" : preset, { dials: detourDials, routeOnly: true });
+    const result = await requestRoute(asked, plain ? plainPreset(planDials, preset) : preset, { dials: detourDials, routeOnly: true });
     if (!roamingNow.current) return null;
     if (!result.ok) return `${result.error.title}. ${result.error.message}`;
     if (!rideableRoute(result.route)) return rideTooLong(installState().ios);
@@ -6458,13 +6506,16 @@ export function App() {
   // keeps what it started with.
   const winterNow = wxLib && leadSheet ? wxLib.winterLevel(leadSheet, shown?.winter_reports) : null;
   const winterArea = areaOf(points[0]);
+  // The weather is the route shown's: held for where that route starts, not for the plan's own start, which a clear or
+  // a new start moves while the route is still on the screen.
+  const winterHeldFor = areaOf(routedPoints[0]);
   const winterRide = String(startsMs ?? "now");
   // No weather for this plan (a time-of-week plan, a start past the forecast): nothing held, so nothing asked unseen.
   const noWeather = shown !== null && !riding && weatherKey === null;
   useEffect(() => {
     if (noWeather) setWinterHeld(null);
-    else if (wxLib && leadSheet) setWinterHeld((held) => wxLib.holdWinter(held, winterNow, winterArea, Date.now(), winterRide));
-  }, [wxLib, leadSheet, winterNow, winterArea, winterRide, noWeather]);
+    else if (wxLib && leadSheet) setWinterHeld((held) => wxLib.holdWinter(held, winterNow, winterHeldFor, Date.now(), winterRide));
+  }, [wxLib, leadSheet, winterNow, winterHeldFor, winterRide, noWeather]);
   // A saved route or assistant's draft shown as saved, on a day with possible ice or snow it was not planned for (the
   // owner, 2026-12-11: "ask if there's a winter penalty. It can use the same vias and adjust."): the ice card shows it
   // not adjusted, Off pressed (IceCard onAdjust), and its Full or Reduced plans it again with its own via points at that
@@ -7393,7 +7444,7 @@ export function App() {
 
   const announcement =
     status.kind === "loading"
-      ? planningSaid(presetSaid(preset))
+      ? planningSaid(presetSaid(rideInUse))
       : status.kind === "waiting"
         ? waitingSaid(status.seconds, status.queued === true)
         : status.kind === "ok" && route
@@ -7749,10 +7800,10 @@ export function App() {
     <PlanPanel
       key="plan"
       sentences={planSentences(points, VIA_MARKS.isVia, loopVias, (p) => namer.name(p)?.name, {
-        ride: presetSaid(preset),
+        ride: presetSaid(rideInUse),
         traffic: stressMax(preset) > 0 ? stressWords(dials.stress) : null,
         hills: hillsWords(dials.hills, seeksClimbs(preset)),
-        named: presetNamesRide(preset),
+        named: presetNamesRide(rideInUse),
       })}
       button={routeNow}
       onRoute={pressRoute}
@@ -7922,26 +7973,26 @@ export function App() {
   // Go's ride types: before a route under the place chips, with one under the route card (edit-route redesign).
   // P3: the ride type in use first, pressed, then the rider's own and starred ones, in one row that scrolls sideways.
   // Go's default from the ride type list (the owner, 2026-11-21): a built-in ride type is My Go's ride; one of the
-  // rider's own is My Go's ride set to its ride type, and Go starts on its sliders too (GO_START_OWN).
+  // rider's own is My Go's ride set to its ride type, and Go starts on its sliders too (GO_START).
   const goDefault: GoDefault = {
-    current: ownRides.goOwn ? `own:${ownRides.goOwn}` : (myGo.ride ?? "default"),
+    current: ownRides.goOwn ? `own:${ownRides.goOwn}` : goRide(myGo.ride, ownRides.goEbike),
     onSet: (key) => {
       const own = key.startsWith("own:") ? ownRides.list.find((o) => `own:${o.id}` === key) : undefined;
-      const ride: PresetId = own ? ownSetup(own).preset : (key as PresetId);
-      setGoOwn(own ? own.id : null);
-      saveMyGoNow({ ...myGoRef.current, ride: ride === "default" ? null : ride });
-      announceExtra(t("Go starts on {ride}.", { ride: own ? own.name : presetSaid(ride) }));
+      if (own) setGoOwn(own.id);
+      const base = own && ownSetup(own).preset;
+      saveMyGoNow({ ...myGoRef.current, ride: base ? (base === "default" ? null : base) : setGoRide(key as RideId) });
+      announceExtra(t("Go starts on {ride}.", { ride: own ? own.name : presetSaid(key as RideId) }));
     },
   };
   const ownInUse = matchingOwn(ownRides.list, preset, dials);
   // After a ride (the owner, 2026-11-21: "have the 'save as default' be an option after the ride is finished"): the ride
   // type ridden, a built-in one or one of the rider's own, where it is not already what Go starts on. A changed ride
   // type that is not one of the rider's own is not offered: it has no name to start on.
-  const endedGoKey = ownInUse ? `own:${ownInUse.id}` : isCustom(preset, dials) ? null : preset;
+  const endedGoKey = ownInUse ? `own:${ownInUse.id}` : isCustom(preset, dials) ? null : rideInUse;
   const endedGoDefault =
     rideEnded && endedGoKey && takesGoDefault(preset) && (goDefaultSetAfter === rideEnded.n || goDefault.current !== endedGoKey)
       ? {
-          name: ownInUse ? ownInUse.name : presetSaid(preset),
+          name: ownInUse ? ownInUse.name : presetSaid(rideInUse),
           set: goDefaultSetAfter === rideEnded.n,
           onSet: () => {
             goDefault.onSet(endedGoKey);
@@ -7950,7 +8001,7 @@ export function App() {
         }
       : null;
   const rideTypeButton = (
-    <RideTypeButton preset={preset} mine={ownInUse?.name ?? null} changed={isCustom(preset, dials)} onOpen={(opener) => openView("ride", opener)} />
+    <RideTypeButton ride={rideInUse} mine={ownInUse?.name ?? null} changed={isCustom(preset, dials)} onOpen={(opener) => openView("ride", opener)} />
   );
   // The party on the share-bike ride types (PartySize.tsx; Stephen, 2026-12-12), under the ride type button.
   const goRides = offersParty(preset) ? (
@@ -8361,12 +8412,16 @@ export function App() {
           mapRef.current = map;
           setMapReady(true);
           setStopCardFrame({ padding: framePadding, instant: () => window.matchMedia("(prefers-reduced-motion: reduce)").matches });
-          if (centreWhenReady.current) flyToInView(centreWhenReady.current, 15, true);
+          const found = centreWhenReady.current;
+          centreWhenReady.current = null;
+          if (found?.asked) flyToInView(found.point, 15, true);
+          else if (found) openOnRider(found.point);
           void fetchCoverage(window.location.origin).then((coverage) => {
             // Look-ups waiting on the answer go on once this has run.
             settleCoverage();
             if (coverage) {
               setMapDay(mapDataDay(coverage.properties));
+              setAtvTrailsReady(coverage.properties);
               // Where the bikeshare and transit ride types make sense, judged here on the device (the owner, 2026-12-23).
               setRidePlaces(parseRidePlaces(coverage.properties));
             }
@@ -8385,7 +8440,10 @@ export function App() {
                 [e + MAX_BOUNDS_PAD, n + MAX_BOUNDS_PAD],
               ]);
               // A spot link's place, now known to be off this map: the map opens as usual.
-              if (OPEN_AT && knownOutside(OPEN_AT)) map.jumpTo({ center: DC_CENTRE, zoom: OPENING_ZOOM });
+              if (OPEN_AT && knownOutside(OPEN_AT)) {
+                map.jumpTo({ center: DC_CENTRE, zoom: OPENING_ZOOM });
+                if (goStartRef.current.kind === "here") openOnRider(goStartRef.current.point);
+              }
               if (addCoverageMask(map, coverage)) setCoverageShown(true);
               judgeAgain();
             }

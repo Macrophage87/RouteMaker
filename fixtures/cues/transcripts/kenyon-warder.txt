@@ -18,7 +18,7 @@
   345 s   1234 m  #2 left Quebec Pl NW now (urgent): "Left now onto Quebec Place Northwest." -> said
   353 s   1262 m  #3 right Svc Rd now (urgent): "Right now onto the service road." -> said
   364 s   1302 m  #4 left Svc Rd now (urgent): "Left now." -> said
-  368 s   1316 m  #5 end arrive (urgent): "You have arrived at the end of the route." -> said
+  369 s   1320 m  #5 end arrive (urgent): "You have arrived at the end of the route." -> said
 
 ## kenyon-warder at 12 mph, steady
    37 s    198 m  #0 crossing Georgia Ave NW prepare: "In 170 feet, cross Georgia Avenue Northwest." -> said
@@ -30,7 +30,7 @@
   230 s   1234 m  #2 left Quebec Pl NW now (urgent): "Left now onto Quebec Place Northwest." -> said
   236 s   1266 m  #3 right Svc Rd now (urgent): "Right now onto the service road." -> said
   243 s   1304 m  #4 left Svc Rd now (urgent): "Left now." -> said
-  245 s   1314 m  #5 end arrive (urgent): "You have arrived at the end of the route." -> said
+  246 s   1320 m  #5 end arrive (urgent): "You have arrived at the end of the route." -> said
 
 ## kenyon-warder at 18 mph, steady
    21 s    169 m  #0 crossing Georgia Ave NW prepare: "In 250 feet, cross Georgia Avenue Northwest." -> said

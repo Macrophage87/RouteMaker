@@ -304,6 +304,23 @@ class TestRoutes:
             f'"saved_route"."{field}"' in sql for sql in read for field in ("gpx", "line", "answer")
         ), read
 
+    @pytest.mark.parametrize(
+        ("preset", "dials", "ebike"),
+        [
+            ("bike-transit", {"assist": True}, True),
+            ("bikeshare-transit", {"bike": "ebike"}, True),
+            ("bikeshare", {"bike": "classic"}, False),
+            ("bike-transit", {"assist": False}, False),
+        ],
+    )
+    def test_the_list_says_a_route_was_planned_on_an_ebike(self, preset, dials, ebike) -> None:
+        client, _user, csrf = signed_in()
+        inputs = {**INPUTS, "preset": preset, "dials": dials}
+        r = send(client, "post", "/api/me/routes", route_body(inputs=inputs), csrf)
+        assert r.status_code == 201, r.content
+        [row] = client.get("/api/me/routes", **addr()).json()["routes"]
+        assert (row["preset"], row["ebike"]) == (preset, ebike)
+
     def test_a_gpx_file_keeps_the_route_shown_for_it(self) -> None:
         # v0.9.0, "share the exact route": saved with the route shown for it, the file reopens
         # as that line (followed exactly here), not followed again.

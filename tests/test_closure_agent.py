@@ -187,6 +187,29 @@ def test_a_closure_is_entered_moved_on_while_listed_and_ended_when_dropped(live,
 
 
 @db
+def test_a_closure_only_for_the_winter_is_marked_so(live) -> None:
+    """The owner, 2026-12-25: winter closures get a sign of their own. The mark follows the page."""
+    assert "winter" in agent.SCHEMA["properties"]["closures"]["items"]["required"]
+    winter = dict(TREE, reason="winter closure", winter=True)
+    claude = Claude([winter])
+    agent.run(get=page("Tunnel closed for winter"), client=claude)
+    row = ReviewedClosure.objects.get()
+    assert row.winter
+    assert [z.winter for z in workzones.snapshot().zones] == [True]
+    # Now the page says it is shut for repairs: the same closure, an ordinary one again.
+    claude.closures = [dict(winter, reason="tunnel repair", winter=False)]
+    agent.run(get=page("Tunnel closed for repair"), client=claude)
+    row.refresh_from_db()
+    assert not row.winter and row.ended_at is None
+    # A drawing kept from before the mark says nothing of it: the closure keeps what it has.
+    ReviewedClosure.objects.update(winter=True)
+    old = {"key": "k", "lines": [LINE], "reason": "r", "first_day": "", "last_day": ""}
+    agent.apply(SOURCE, [old], timezone.now().astimezone(ridetime.ZONE).date())
+    row.refresh_from_db()
+    assert row.winter and row.ended_at is None
+
+
+@db
 def test_each_closure_the_agent_opens_or_ends_is_posted_once(live, monkeypatch) -> None:
     """The owner, 2026-12-03: "When a trail is automatically marked closed or open have it post
     in closure-feed". Moving one on a day posts nothing."""

@@ -175,6 +175,7 @@ export interface Said {
   /** A polite sentence built afresh as the voice comes to it, behind the one being said; null: past, not said. */
   again?: () => string | null;
   /** A safety warning (navigate.ts isWarning): never held back by the throttle, nor dropped for another cue. */
+  /** With `urgent`, a stop or the end reached: waits for the turn being said, and no later turn drops it. */
   keep?: boolean;
 }
 
@@ -230,10 +231,10 @@ export class Announcer {
    */
   say(text: string, urgent: boolean, after = false, again?: () => string | null, mark?: CueMark, keep = false): void {
     if (!text) return;
-    const marked = { ...(mark ? { mark } : {}), ...(again && !urgent ? { again } : {}) };
+    const marked = { ...(mark ? { mark } : {}), ...(again && (!urgent || (after && keep)) ? { again } : {}) };
     if (urgent) {
       this.drop();
-      this.deliver(after ? { text, urgent: true, after: true, ...marked } : { text, urgent: true, ...marked });
+      this.deliver(after ? { text, urgent: true, after: true, ...marked, ...(keep ? { keep } : {}) } : { text, urgent: true, ...marked });
       return;
     }
     const now = this.now();
@@ -406,6 +407,8 @@ interface Kept {
   /** A turn's, told with a closure: its tone, the first time it is said. */
   chime?: "turn" | "off";
   again?: () => string | null;
+  /** A stop or the end reached: before a turn's warning that waits too. */
+  first?: boolean;
 }
 
 /**
@@ -452,6 +455,12 @@ export class Voice {
     // Paused by the browser (a hidden page), speech would queue and never be heard.
     if (synth.paused) synth.resume?.();
     const busy = this.busy();
+    if (urgent && after && keep && busy) {
+      this.kept.push({ text, again, first: true });
+      this.env.trace?.("waits", text);
+      this.watch();
+      return;
+    }
     if (urgent && after && busy) {
       // A jog's next turn, or a group alert: straight after the sentence being said, not over it (no tone: the turn
       // before had it). Two such waiting are both said, in turn: neither replaces the other. Watched as a polite cue
@@ -591,10 +600,10 @@ export class Voice {
     this.current = null;
     this.saying = null;
     // A safety warning, unless a turn waits: its words as they are now, the next one where it is past.
-    while (this.kept.length && !(this.waiting !== null && (this.waitingAfter || this.waitingChime))) {
+    while (this.kept.length && !(this.waiting !== null && (this.waitingAfter || (this.waitingChime && !this.kept[0].first)))) {
       const kept = this.kept.shift()!;
       const text = kept.again ? kept.again() : kept.text;
-      if (text) return this.start(text, kept.chime, { text: kept.text, again: kept.again });
+      if (text) return this.start(text, kept.chime, { ...kept, chime: undefined });
       this.env.trace?.("dropped", kept.text);
     }
     const next = this.waiting;

@@ -76,6 +76,8 @@
 # (300 MiB available), RM_ALERT_DISK_MIB (2048 MiB free on /, Docker's disk,
 # DATA_ROOT and RM_STATE), RM_ALERT_API_KILLS (3 api workers killed or timed out in an hour),
 # RM_ALERT_WATCH_MIN (30: the heartbeat pings only if a watch finished this recently),
+# RM_ALERT_DEPLOY_MIN (120: that limit while a deploy pass makes the watch stand aside),
+# RM_ALERT_LOCK_WAIT_S (60: how long a watch waits for the lock; our default, unmeasured),
 # RM_ALERT_DAILY_RUNS (100 watch runs in a day; fewer makes the daily post say ATTENTION).
 set -uo pipefail
 export LC_ALL=C
@@ -271,13 +273,19 @@ failing() { # key id message
 }
 
 cmd_watch() {
-	local out rc fails backup transit ran=""
+	local out rc fails backup transit ran="" asked wait_s=${RM_ALERT_LOCK_WAIT_S:-60}
 	# A deploy stops the api on purpose: no alert for that (the agent reports its own result).
 	# The lock is held for the whole check, so a deploy cannot start under it (its pass waits
 	# for the next timer tick).
 	if [ -f "$cd_dir/lock" ]; then
 		exec 9<"$cd_dir/lock"
-		flock -n 9 || { echo "alert: a deploy pass is running; skipped"; return 0; }
+		# The router check (every 2 minutes) and an idle agent pass usually hold it for seconds:
+		# waited out, and the seconds noted. A longer hold (a deploy, a map swap, router restarts)
+		# is stood aside for, and noted, so the heartbeat can tell that from a watch that stopped.
+		case "$wait_s" in *[!0-9]*) wait_s=60 ;; esac # flock would fail on it, as if held
+		asked=$SECONDS
+		flock -w "$wait_s" 9 || { note_event watch-skipped 1; echo "alert: a deploy pass is running; skipped"; return 0; }
+		note_event watch-waited $((SECONDS - asked))
 	fi
 	local trails=--trails
 	[ "${RM_ALERT_TRAILS:-1}" = 1 ] || trails=""
@@ -468,6 +476,9 @@ note_event() { # kind count
 }
 events_since() { # seconds kind-regex: the total
 	awk -v since=$(($(date +%s) - $1)) -v kind="$2" '$1 >= since && $2 ~ kind { n += $3 } END { print n + 0 }' "$state/events" 2>/dev/null || echo 0
+}
+last_event() { # kind: when it was last noted, 0 for never
+	awk -v kind="$1" '$2 == kind { t = $1 } END { print t + 0 }' "$state/events" 2>/dev/null
 }
 prune_events() {
 	[ -f "$state/events" ] || return 0
@@ -702,10 +713,12 @@ env_value() {
 # nothing on this host can report (the host, Docker, the timers or the webhook gone). It pings
 # only while the api answers its own health check and a watch finished in the last
 # RM_ALERT_WATCH_MIN minutes, so a dead api, or a watch that stopped (its timer, a stuck lock),
-# stops the pings like a dead host. Exit 0 whether or not it pinged: a missing or odd setting is
+# stops the pings like a dead host. A watch that stood aside for a deploy pass that recently has not
+# stopped: then the last finished one may be RM_ALERT_DEPLOY_MIN minutes old, so a long install
+# (v0.50.0's took 49 minutes, 2026-12-25) is not reported as an outage, and a stuck lock still is. Exit 0 whether or not it pinged: a missing or odd setting is
 # a line in the journal, not a failure.
 cmd_heartbeat() {
-	local url port host answer code last
+	local url port host answer code now last skipped limit
 	url=$(env_value HEALTHCHECK_PING_URL)
 	[ -n "$url" ] || { echo "alert: no HEALTHCHECK_PING_URL in .env; not pinged"; return 0; }
 	good_webhook "$url" || { echo "alert: HEALTHCHECK_PING_URL is not a plain https:// address; not pinged" >&2; return 0; }
@@ -718,9 +731,13 @@ cmd_heartbeat() {
 		ok*) ;;
 		*) echo "alert: the api's /healthz did not answer ok; not pinged"; return 0 ;;
 	esac
-	last=$(awk '$2 == "watch" { t = $1 } END { print t + 0 }' "$state/events" 2>/dev/null)
-	if [ $(($(date +%s) - ${last:-0})) -gt $((${RM_ALERT_WATCH_MIN:-30} * 60)) ]; then
-		echo "alert: no watch has finished in ${RM_ALERT_WATCH_MIN:-30} minutes; not pinged"
+	now=$(date +%s)
+	limit=${RM_ALERT_WATCH_MIN:-30}
+	last=$(last_event watch)
+	skipped=$(last_event watch-skipped)
+	[ $((now - ${skipped:-0})) -gt $((limit * 60)) ] || limit=${RM_ALERT_DEPLOY_MIN:-120}
+	if [ $((now - ${last:-0})) -gt $((limit * 60)) ]; then
+		echo "alert: no watch has finished in $limit minutes; not pinged"
 		return 0
 	fi
 	# The address goes to curl as a config on standard input, like the webhook: never an argument.
