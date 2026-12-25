@@ -362,7 +362,7 @@ import { AVOID_STAIRS_EVENT, readAvoidStairs } from "./lib/avoidStairs.ts";
 import { firstTripOf, maxPointsFor, nextLegPoints, stopsAsTrips, stopsLeftOf, type StopsLeft } from "./lib/tripStops.ts";
 import { leftRideBike } from "./lib/rideResume.ts";
 import { backOnBike, movedPickup, pickupChangedSaid, type LeftBike, type WatchedDock } from "./lib/dockWatch.ts";
-import { TRIP_GONE_SAID, checkedTripOf, lateSaid, switchSaid, tripChecked, tripVerdict, type CheckedTrip } from "./lib/tripCheck.ts";
+import { TRIP_GONE_SAID, checkedTripOf, lateSaid, switchSaid, switchTo, tripChecked, tripVerdict, type CheckedTrip } from "./lib/tripCheck.ts";
 import { REST_ANYWAY_MS, RIDE_REST_FINDING, fixedRide, keepsLine, legDials, restClosedSaid, restRequest, rideLegOf, rideNowDials, shareBikeOf, rideTripOf, rideable as rideableRoute, walksLine, type RestAnswer, type RideTrip } from "./lib/rideTrip.ts";
 import { rideTooLong } from "./lib/navigate.ts";
 import { installState } from "./lib/installOffer.ts";
@@ -5436,21 +5436,24 @@ export function App() {
       return verdict.kind === "late" ? lateSaid(verdict.arrivesAt) : null;
     }
     let route = result.route;
+    let change: ReturnType<typeof switchTo> = verdict;
     if (route.transit?.key !== verdict.key) {
       const again = await ask(verdict.key);
       if (!current() || !again.ok || !again.route.transit) return null;
       route = again.route;
+      change = switchTo(checking.trip, verdict, again.route.transit);
+      if (!change) return null;
     }
     const points = [riderAt, checking.to];
     // Planned at the stop itself, the new trip's line can be the ride after its train: not a trip to change to.
     const trip = rideTripOf(route, points);
-    if (!trip?.onward?.some((part) => part.kind === "transit") || !rideableRoute(route)) {
+    if (change.kind === "gone" || !trip?.onward?.some((part) => part.kind === "transit") || !rideableRoute(route)) {
       // Gone, and nothing to change to from here: said once, and the checks stop.
       if (verdict.savedS !== null) return null;
       tripCheck.current = null;
       return TRIP_GONE_SAID;
     }
-    rideNote.current = switchSaid(verdict);
+    rideNote.current = switchSaid(change);
     beginRide(ridePrefs, true, { route, points });
     return null;
   };
