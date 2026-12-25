@@ -159,12 +159,17 @@ export function cueShort(text: string): string {
 
 /**
  * The turns, stops and end ahead of `progressM`, in order, each with the distance from the one before. A jog's
- * second turn has no row: the first's says it.
+ * second turn has no row: the first's says it. A crossing after a jog too long to say it (joinCrossings) keeps its own.
  */
 export function cueSheet(model: RideModel, progressM: number): CueSheetRow[] {
   let from = progressM;
+  let lead = "";
+  const said = model.cues.map((c) => {
+    if (!c.joined) lead = c.text;
+    return c.joined && !(c.cross && !lead.endsWith(lowerFirst(c.text)));
+  });
   return model.cues
-    .filter((c) => c.atM > progressM + 1 && !c.joined && (c.kind === "turn" || c.kind === "onto" || c.kind === "stop" || c.kind === "end"))
+    .filter((c, i) => c.atM > progressM + 1 && !said[i] && (c.kind === "turn" || c.kind === "onto" || c.kind === "stop" || c.kind === "end"))
     .slice(0, CUE_SHEET_ROWS)
     .map((c, i) => {
       const distance = formatDistance(c.atM - from);
