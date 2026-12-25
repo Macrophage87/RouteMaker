@@ -181,6 +181,12 @@ VOLUME_SOURCES = {
     "penndot": "PennDOT Roadway Management System traffic",
     "deldot": "DelDOT traffic counts",
     "wvdoh": "WVDOH traffic counts",
+    "njdot": "NJDOT traffic counts",
+    "nysdot": "NYSDOT traffic counts",
+    "ctdot": "CTDOT traffic counts",
+    "vtrans": "VTrans traffic counts",
+    "nhdot": "NHDOT traffic counts",
+    "mainedot": "MaineDOT traffic counts",
 }
 
 # Where a classifier input came from (`segment.attr_sources`).
@@ -195,6 +201,11 @@ ATTR_SOURCES = {
     "penndot-local": "PennDOT local roads",
     "deldot": "DelDOT road inventory",
     "wvdoh": "WVDOH road inventory",
+    "ctdot": "CTDOT speed limits",
+    "mainedot": "MaineDOT public roads",
+    "nysdot": "NYSDOT roadway inventory",
+    "vtrans": "VTrans speed limits",
+    "hpms": "State road records reported to FHWA (HPMS)",
     # Whether a park road is open to the public's cars, for 36 CFR 4.30 (`pipeline.nps_roads`).
     "nps-ncr-roads": "NCR Road Centerlines (National Park Service, National Capital Region)",
 }
@@ -1584,6 +1595,12 @@ VOLUME_SHORT = {
     "penndot": "PennDOT",
     "deldot": "DelDOT",
     "wvdoh": "WVDOH",
+    "njdot": "NJDOT",
+    "nysdot": "NYSDOT",
+    "ctdot": "CTDOT",
+    "vtrans": "VTrans",
+    "nhdot": "NHDOT",
+    "mainedot": "MaineDOT",
 }
 
 # Why a way is closed to bicycles, in a few words: "Not allowed, military area".
@@ -1895,6 +1912,11 @@ ATTR_SHORT = {
     "penndot-local": "PennDOT road record",
     "deldot": "DelDOT road record",
     "wvdoh": "WVDOH road record",
+    "ctdot": "CTDOT road record",
+    "mainedot": "MaineDOT road record",
+    "nysdot": "NYSDOT road record",
+    "vtrans": "VTrans road record",
+    "hpms": "State record in the federal HPMS file",
     "nps-ncr-roads": "National Park Service road record",
 }
 CENSUS_URBAN = "U.S. Census urban areas (2020)"

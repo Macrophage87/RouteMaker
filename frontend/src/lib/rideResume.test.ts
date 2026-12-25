@@ -62,7 +62,7 @@ test("a ride left too long ago, or unreadable, is not offered and is forgotten; 
 test("the page keeps the ride at Start, forgets it at End, and asks at load; nothing goes to the server", () => {
   const app = src("../App.tsx");
   assert.match(app, /if \(kept\) \{[\s\S]{0,500}?keepLeftRide\(\{ route, \.\.\.whole, dials: rideDialsNow, fixed, destination, passOn, follows, leads: ledLink, stopsLeft: tripStopsLeft\.current \}/);
-  assert.match(app, /const endRide = useCallback\(\(after: EndedPlan, stats: RideStats, docked\?: RebalanceDocked \| null, riding\?: EndedRiding \| null\) => \{\s*const \{ start, mode: endedIn \} = rideNow\.current;[\s\S]{0,200}?const past = start\?\.whole \? leftRidePast\(\) : null;\s*forgetLeftRide\(\);/);
+  assert.match(app, /const endRide = useCallback\(\(after: EndedPlan, stats: RideStats, docked\?: RebalanceDocked \| null, riding\?: EndedRiding \| null\) => \{\s*const \{ start, mode: endedIn \} = rideNow\.current;[\s\S]{0,200}?const past = start\?\.whole \? leftRidePast\(\) : null;[^;]*;\s*forgetLeftRide\(\);/);
   assert.match(app, /const \[leftAsk, setLeftAsk\] = useState\(\(\) => \(SHARED_RIDE && SHARED_LEAD \? null : leftRide\(VIA_MARKS, Date\.now\(\)\)\)\);/);
   assert.match(app, /<ResumeRideDialog\s+open=\{leftAsk !== null && !carryOn && !riding && !roaming\}/);
   assert.doesNotMatch(src("./rideResume.ts"), /fetch\(|origin/);
@@ -81,7 +81,7 @@ test("each new route of the ride is kept in its place, and the question holds th
   assert.match(app, /keepLeft=\{rideStart\.kept === true\}/);
   // Undo keeps it whole again with what End ride read of it (the walk or train followed, the stops left), never the
   // progress an earlier Resume started from.
-  assert.match(app, /const whole = start\.whole \? \{ \.\.\.start, \.\.\.start\.whole, \.\.\.\(docked \? \{ route: start\.planned!, docked \} : \{\}\) \} : start;\s*if \(start\.kept\) keepLeftRide\(\{ \.\.\.whole, past: ended\.past, stopsLeft: ended\.stopsLeft \}, VIA_MARKS, Date\.now\(\)\);/);
+  assert.match(app, /const whole = start\.whole \? \{ \.\.\.start, \.\.\.start\.whole, \.\.\.\(start\.planned \? \{ route: start\.planned \} : \{\}\), \.\.\.\(docked \? \{ docked \} : \{\}\) \} : start;\s*if \(start\.kept\) keepLeftRide\(\{ \.\.\.whole, past: ended\.past, bike: ended\.bike, stopsLeft: ended\.stopsLeft \}, VIA_MARKS, Date\.now\(\)\);/);
 });
 
 test("the ride's destination is kept with it, through its re-routes, to name it in the question (the UI review, 2026-10-28)", () => {
@@ -270,9 +270,9 @@ test("End ride reads the walk or train a trip was following, so Undo carries on 
 test("Undo after End ride past a trip's line rides on with the train or walk; Resume checks the trip again and keeps its stops", () => {
   const app = src("../App.tsx");
   const end = app.slice(app.indexOf("const endRide = useCallback("), app.indexOf("const undoEndRide = () => {"));
-  assert.match(end, /const past = start\?\.whole \? leftRidePast\(\) : null;\s*forgetLeftRide\(\);/);
+  assert.match(end, /const past = start\?\.whole \? leftRidePast\(\) : null;[^;]*;\s*forgetLeftRide\(\);/);
   const undo = app.slice(app.indexOf("const undoEndRide = () => {"), app.indexOf("const finishRide = () => {"));
-  assert.match(undo, /setRideStart\(\{ \.\.\.ended\.start, past: ended\.past \}\);/);
+  assert.match(undo, /setRideStart\(\{ \.\.\.ended\.start, [^;]*past: ended\.past \}\);/);
   assert.doesNotMatch(undo, /past: null/);
   const resume = app.slice(app.indexOf("const resumeLeft = ("), app.indexOf("const dropLeft = () => {"));
   assert.match(resume, /tripStopsLeft\.current = left\.stopsLeft \?\? null;\s*tripCheck\.current = checkTripOf\(left\.route, left\.points\);/);
@@ -349,7 +349,7 @@ test("a Rebalance Ride's chosen drop-off is kept with the trip, so Resume rides 
   const resume = app.slice(app.indexOf("const resumeLeft = ("), app.indexOf("const dropLeft = () => {"));
   assert.match(resume, /trip: leg\.trip \? \{ \.\.\.leg\.trip, approach: null, docked: docked\.name \} : null, planned: left\.route/);
   const undo = app.slice(app.indexOf("const undoEndRide = () => {"), app.indexOf("const finishRide = () => {"));
-  assert.match(undo, /route: start\.planned!, docked/);
+  assert.match(undo, /route: start\.planned \}/);
 });
 
 // The hunt, round 2, R2-4 and R2-5: before, a Resume began the ride's re-plans afresh, so a loop re-planned once (its

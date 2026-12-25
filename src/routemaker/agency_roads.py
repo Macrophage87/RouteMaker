@@ -86,6 +86,7 @@ is also kept for the reports and as a feature for the decimal stress model
 from __future__ import annotations
 
 import functools
+import gzip
 import json
 import re
 from collections import defaultdict
@@ -134,6 +135,17 @@ DELDOT_AGENCY = "deldot"
 # West Virginia DOH's linear referencing layers (`Publication_LRS` 63 speed limit, 74
 # through lanes, 70 surface type), for the West Virginia area: every state and county route.
 WVDOH_AGENCY = "wvdoh"
+# The states from Pennsylvania to Maine, read through one table (`routemaker.state_layers`):
+# each DOT's own layers, and what each state reports to the federal HPMS file.
+CTDOT_AGENCY = "ctdot"
+MAINEDOT_AGENCY = "mainedot"
+NYSDOT_AGENCY = "nysdot"
+VTRANS_AGENCY = "vtrans"
+HPMS_AGENCY = "hpms"
+# The speed label of a limit a state reported and nobody says is posted (HPMS): read only
+# where no agency layer gives the way a posted one, and only where OSM has none (`overlay`).
+# HPMS lanes are held to the same (`WayFacts.lanes_reported`).
+REPORTED = "reported"
 # PennDOT records 55, the statutory default, on a segment with no posted limit, so a 55 on an
 # in-town street that is not a through highway is no posted figure (South Main Street, Centre
 # Avenue, Beech Street in Pittsburgh). It is left out there and OSM's `maxspeed` or the state's
@@ -181,6 +193,11 @@ ADAPTERS: dict[str, Adapter] = {
         # classes as VDOT's are until a spot check against OSM says the streets match.
         Adapter(DELDOT_AGENCY, state_roads_only=True),
         Adapter(WVDOH_AGENCY, state_roads_only=True),
+        Adapter(CTDOT_AGENCY, state_roads_only=True),
+        Adapter(MAINEDOT_AGENCY, state_roads_only=True),
+        Adapter(NYSDOT_AGENCY, state_roads_only=True),
+        Adapter(VTRANS_AGENCY, state_roads_only=True),
+        Adapter(HPMS_AGENCY, state_roads_only=True),
         # Named streets, never a freeway: `classed` keeps a motorway or trunk way from
         # taking a differently named local road's record, and an unnamed way takes none.
         Adapter(PENNDOT_LOCAL_AGENCY, classed=True, name_required=True),
@@ -1453,7 +1470,8 @@ def iter_features(path: str | Path, chunk_bytes: int = 1 << 22) -> Iterator[dict
     decoder = json.JSONDecoder()
     buffer = ""
     started = False
-    with open(path, encoding="utf-8") as handle:
+    opener = gzip.open if Path(path).suffix == ".gz" else open
+    with opener(path, "rt", encoding="utf-8") as handle:
         while True:
             data = handle.read(chunk_bytes)
             buffer += data
@@ -1466,16 +1484,16 @@ def iter_features(path: str | Path, chunk_bytes: int = 1 << 22) -> Iterator[dict
                     continue
                 buffer = buffer[at + 1 :]
                 started = True
+            at = 0
             while True:
-                buffer = buffer.lstrip(" \n\r\t,")
-                if not buffer:
-                    break
+                while at < len(buffer) and buffer[at] in " \n\r\t,":
+                    at += 1
                 try:
-                    feature, end = decoder.raw_decode(buffer)
+                    feature, at = decoder.raw_decode(buffer, at)
                 except ValueError:
                     break  # the feature continues in the next chunk
                 yield feature
-                buffer = buffer[end:]
+            buffer = buffer[at:]
             if not data:
                 return
 
@@ -1644,6 +1662,8 @@ class WayFacts:
     # The busiest direction's through lanes on any block, direction unknown.
     lanes_per_direction: int | None = None
     lanes_by_direction: dict[str, int] = field(default_factory=dict)
+    # The lanes are the federal file's only (HPMS), so they fill a gap in OSM's.
+    lanes_reported: bool = False
     # Through lanes in the way's own digitising direction and against it, where
     # the matcher knows which way the way runs along each block; None where it
     # does not or a block records no lanes for that direction.
@@ -1883,7 +1903,11 @@ def composite_lanes(facts: WayFacts) -> int | None:
     `composite`), as recorded; None where any block records lanes by direction,
     by carriageway, or none. On a way OSM maps one-way with no opposite
     carriageway beside it, the way is the whole road and this is its lanes."""
-    counts = [f.lanes.get("composite") for f in facts.block_facts]
+    counts = [
+        f.lanes.get("composite")
+        for f in facts.block_facts
+        if (f.agency == HPMS_AGENCY) == facts.lanes_reported
+    ]
     if not counts or not all(counts):
         return None
     return max(counts)
@@ -2031,6 +2055,15 @@ def aggregate(
         for label, mph in f.speed_mph.items():
             speeds[label] = max(speeds.get(label, 0), mph)
 
+    # A reported speed speaks only where nothing posted does.
+    posted = {label: mph for label, mph in speeds.items() if label != REPORTED} or speeds
+
+    # So do the federal file's lanes, only where no agency's own record has any.
+    reported = [f for f in facts if f.agency == HPMS_AGENCY]
+    lanes_reported = bool(reported) and not any(f.lanes for f in facts if f not in reported)
+    if reported and not lanes_reported:
+        facts = [replace(f, lanes={}) if f.agency == HPMS_AGENCY else f for f in facts]
+
     lanes: dict[str, int] = {}
     for f in facts:
         for label, count in f.lanes.items():
@@ -2119,14 +2152,16 @@ def aggregate(
     )
 
     return WayFacts(
-        agency=facts[0].agency,
+        # The federal file only where no agency's own record lies along the way.
+        agency=next((f.agency for f in facts if f.agency != HPMS_AGENCY), HPMS_AGENCY),
         blocks=tuple(entry[0] for entry in blocks),
         alongs=tuple(alongs),
-        speed_mph=max(speeds.values()) if speeds else None,
+        speed_mph=max(posted.values()) if posted else None,
         speed_withheld_mph=max(withheld_speeds) if withheld_speeds else None,
-        speed_by_direction=speeds,
+        speed_by_direction=posted,
         lanes_per_direction=per_direction,
         lanes_by_direction=lanes,
+        lanes_reported=lanes_reported,
         lanes_forward=max(forward) if direction_known and forward else None,
         lanes_backward=max(backward) if direction_known and backward else None,
         one_way=one_way,
@@ -2674,9 +2709,11 @@ def overlay(
     ):
         agency_speed = None
         disagreements.append("maxspeed: PennDOT 55 read as its unposted default")
-    if agency_speed is not None and not (agency in SPEED_FILLS_ONLY and osm_speed):
+    reported = set(facts.speed_by_direction) == {REPORTED}
+    fills_only = agency in SPEED_FILLS_ONLY or reported
+    if agency_speed is not None and not (fills_only and osm_speed):
         out["maxspeed"] = f"{agency_speed} mph"
-        sources["maxspeed"] = agency
+        sources["maxspeed"] = HPMS_AGENCY if reported else agency
     else:
         sources["maxspeed"] = SOURCE_OSM if osm_speed else SOURCE_DEFAULT
         if agency_speed is not None and osm_speed != f"{agency_speed} mph":
@@ -2702,7 +2739,17 @@ def overlay(
     )
     # A side lane is an OSM one-way that C4 leaves one-way.
     side = side_lane
-    if facts.lanes_per_direction and not is_link(tags) and not one_direction_only and not side:
+    # The federal file's lanes fill a gap only, as its speeds do.
+    osm_lanes = facts.lanes_reported and any(
+        key in out for key in ("lanes", "lanes:forward", "lanes:backward")
+    )
+    if (
+        facts.lanes_per_direction
+        and not is_link(tags)
+        and not one_direction_only
+        and not side
+        and not osm_lanes
+    ):
         per = facts.lanes_per_direction
         for key in ("lanes", "lanes:forward", "lanes:backward"):
             out.pop(key, None)
@@ -2715,7 +2762,7 @@ def overlay(
         else:
             out["lanes:forward"] = str(facts.lanes_forward or per)
             out["lanes:backward"] = str(facts.lanes_backward or per)
-        sources["lanes"] = agency
+        sources["lanes"] = HPMS_AGENCY if facts.lanes_reported else agency
     else:
         has_lanes = any(key in out for key in ("lanes", "lanes:forward", "lanes:backward"))
         sources["lanes"] = SOURCE_OSM if has_lanes else SOURCE_DEFAULT

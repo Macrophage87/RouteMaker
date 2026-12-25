@@ -38,6 +38,7 @@ Contents:
 - [Joined areas: turning on Virginia](#joined-areas-turning-on-virginia)
 - [Joined areas: Western Maryland and Pittsburgh](#joined-areas-western-maryland-and-pittsburgh)
 - [Joined areas: all of Virginia, West Virginia and the Delmarva](#joined-areas-all-of-virginia-west-virginia-and-the-delmarva)
+- [Joined areas: Pennsylvania to Maine](#joined-areas-pennsylvania-to-maine)
 - [When the map grows to a new area](#when-the-map-grows-to-a-new-area)
 - [Map chunks (groundwork)](#map-chunks-groundwork)
 - [The beach path (Southwest Florida)](#the-beach-path-southwest-florida)
@@ -3814,7 +3815,6 @@ once the first rebuild with them has been promoted:
    or, for Rough pavement, a rough paved one (`segment_info.penalty_reprices`). The tile test (tests/test_tile_build_access.py,
    "a reviewer ... penalty") covers it against the real parser.
 
-
 ### Patched Valhalla (draft, not deployed)
 
 The owner approved, 2026-12-13, a small Valhalla patch so the bicycle costing can time
@@ -4572,6 +4572,177 @@ Spot-check a few divided roads' lanes against OSM before the first build. North 
 Tennessee, Kentucky and Ohio are left out, river towns too (Bristol TN, Ashland KY across from
 Huntington).
 
+## Joined areas: Pennsylvania to Maine
+
+Four areas (the owner, 2026-12-24), each off until its first map is built, turned on one after
+another, each with every one before it:
+
+1. `pennsylvania-south-jersey` (PA, NJ): Pennsylvania but Pittsburgh's nine counties and the
+   northeast, and South Jersey.
+2. `new-york-city` (NY, NJ): the city, Long Island, Westchester, Rockland, Putnam and North Jersey.
+3. `new-england` (CT, RI, MA, VT, NH, ME, NY): with Orange, Dutchess and Columbia Counties NY.
+4. `upstate-new-york` (NY, PA, NJ): with northeast Pennsylvania and Warren County NJ.
+
+They follow the three areas above, by name:
+`RM_COVERAGE_AREAS=dc-baltimore,virginia,western-md-pittsburgh,virginia-rest,west-virginia,maryland-delaware,pennsylvania-south-jersey`
+and so on. Each is whole counties, by `docs/chunked-build/pieces.json`; together with today's areas
+they leave no county out from the North Carolina line to Maine. The outlines are drawn by
+`scripts/areas/draw_north_outlines.py`, which stops them at the Canadian line. The boxes' corners
+still show Canada on the base map, with no roads to ride.
+
+Each has its 311 sites and trail land managers; docs/SOURCES.md lists the 311 pages to open by hand
+first. Still needed before the first goes on: its offline packs (`core.offline_packs`: none yet),
+its agency road layers and counts (below), and its place files.
+
+**New York's own wilderness is not closed yet.** The state bars bikes in the Adirondacks' wilderness
+areas (6 NYCRR 196.7(b)) and manages the Catskills' the same way; `wilderness.geojson` holds only
+the federal ones. DEC's layer of both ("NYS DEC Lands", `CLASS = 'WILDERNESS'`) says "Secondary
+Distribution of the data is not allowed", so it can't be committed here without DEC's permission.
+Settle this before `upstate-new-york` goes on.
+
+### Road data, Virginia to Maine
+
+The reference folder for all eleven areas (docs/SOURCES.md, "State road layers, Pennsylvania to
+Maine"). The nine new states' files are whole states, fetched 2026-12-24, so there is nothing to
+fetch per box. Measured on them that day; the older areas' files come on top.
+
+1. Copy the files in. They are in the project files, `/mnt/project-files/data/<state>-2026-12-24/`
+   (`va-to-maine-2026-12-24/INDEX.md` lists them); download the nine folders to
+   `~/rmdata/datasets/` on the host first. This copies the ones the reader knows, about 1.6 GB.
+   Packed files stay packed, and each keeps its name, which says what it is:
+
+   ```sh
+   export DATA_ROOT=/srv/routemaker/data   # the same value as DATA_ROOT in .env
+   for d in pa/penndot-{roadwaysegments,roadwayadmin,roadwayshoulder,roadwaytraffic,pennsylvanialocalroads} \
+       pa/penndot-signals-{live,dvrpc,2021} nj/njdot-aadt ct/ctdot-{speed,aadt,intersections} \
+       vt/vtrans-signals-{state,town} me/mainedot-signals {pa,nj,ny,ct,ri,ma,vt,nh,me}/hpms-; do
+     state=${d%%/*}; layer=${d#*/}; [ "$layer" = hpms- ] && layer=hpms-$state
+     sudo mkdir -p "$DATA_ROOT/reference/inputs/$layer"
+     sudo cp ~/rmdata/datasets/$state-2026-12-24/$layer/* "$DATA_ROOT/reference/inputs/$layer/" || echo "NOT COPIED: $layer"
+     sudo chown -R 10001:10001 "$DATA_ROOT/reference/inputs/$layer" && sudo chmod -R a+rX "$DATA_ROOT/reference/inputs/$layer"
+   done
+   ```
+
+2. Install every street layer, count, signal list and federal file in one run, the older areas'
+   too: `roadway.json`, `volume.json`, `signals.json` and `hpms-traffic.jsonl.gz` are each written
+   whole. Every path is the container's. Paste it all; if a file is not where it says, the
+   installer names it and writes nothing (check the VDOT folders first: no step above names
+   theirs). The nine `--hpms` files from `hpms-pa` on are the new states', for the estimates; all
+   but Pennsylvania's are given to `--state-layer` too, for their speeds and lanes.
+
+   ```sh
+   docker compose exec -T rebuild python3 scripts/install_reference_data.py --data-root /data \
+       --roadway-block /data/reference/inputs/dc-roadway-block/dc-roadway-block.geojson \
+       --baltimore-centerline /data/reference/inputs/baltimore-street-centerline/baltimore-street-centerline.geojson \
+       --alexandria-streets /data/reference/inputs/alexandria-transport-streets/alexandria-transport-streets.geojson \
+       --fdot /data/reference/inputs/fdot-max-speed.geojson \
+       --fdot /data/reference/inputs/fdot-lanes.geojson \
+       --vdot-speed /data/reference/inputs/vdot-speed-1/vdot-speed-1.geojson \
+       --vdot-lanes /data/reference/inputs/vdot-lanes-1/vdot-lanes-1.geojson \
+       --vdot-speed /data/reference/inputs/vdot-speed-2/vdot-speed-2.geojson \
+       --vdot-lanes /data/reference/inputs/vdot-lanes-2/vdot-lanes-2.geojson \
+       --vdot-speed /data/reference/inputs/vdot-speed-3/vdot-speed-3.geojson \
+       --vdot-lanes /data/reference/inputs/vdot-lanes-3/vdot-lanes-3.geojson \
+       --vdot-speed /data/reference/inputs/vdot-speed-4/vdot-speed-4.geojson \
+       --vdot-lanes /data/reference/inputs/vdot-lanes-4/vdot-lanes-4.geojson \
+       --vdot-speed /data/reference/inputs/vdot-speed-5/vdot-speed-5.geojson \
+       --vdot-lanes /data/reference/inputs/vdot-lanes-5/vdot-lanes-5.geojson \
+       --vdot-speed /data/reference/inputs/vdot-speed-6/vdot-speed-6.geojson \
+       --vdot-lanes /data/reference/inputs/vdot-lanes-6/vdot-lanes-6.geojson \
+       --deldot /data/reference/inputs/deldot/deldot-speed/deldot-speed.geojson \
+       --deldot /data/reference/inputs/deldot/deldot-lanes/deldot-lanes.geojson \
+       --wvdoh /data/reference/inputs/wvdoh/wvdoh-speed-1/wvdoh-speed-1.geojson \
+       --wvdoh /data/reference/inputs/wvdoh/wvdoh-speed-2/wvdoh-speed-2.geojson \
+       --wvdoh /data/reference/inputs/wvdoh/wvdoh-lanes-1/wvdoh-lanes-1.geojson \
+       --wvdoh /data/reference/inputs/wvdoh/wvdoh-lanes-2/wvdoh-lanes-2.geojson \
+       --wvdoh /data/reference/inputs/wvdoh/wvdoh-surface-1/wvdoh-surface-1.geojson \
+       --wvdoh /data/reference/inputs/wvdoh/wvdoh-surface-2/wvdoh-surface-2.geojson \
+       --volume /data/reference/inputs/vdot-aadt-2025.geojson \
+           --volume-source vdot --aadt-property ADT --volume-year 2025 \
+       --volume /data/reference/inputs/ddot-aadt-2024.geojson \
+           --volume-source ddot --aadt-property AADT --volume-year 2024 \
+       --volume /data/reference/inputs/mdot-sha-aadt/mdot-sha-aadt.geojson \
+           --volume-source mdot-sha --aadt-property AADT --volume-year 2024 \
+       --volume /data/reference/inputs/mdot-sha-aadt-new/mdot-sha-aadt-shore/mdot-sha-aadt-shore.geojson \
+           --volume-source mdot-sha --aadt-property AADT --volume-year 2024 \
+       --volume /data/reference/inputs/mdot-sha-aadt-new/mdot-sha-aadt-stmarys/mdot-sha-aadt-stmarys.geojson \
+           --volume-source mdot-sha --aadt-property AADT --volume-year 2024 \
+       --volume /data/reference/inputs/fdot-aadt.geojson \
+           --volume-source fdot --aadt-property AADT --volume-year 2025 \
+       --volume /data/reference/inputs/deldot/deldot-aadt/deldot-aadt.geojson \
+           --volume-source deldot --aadt-property CURRENT_AADT --volume-year 2025 \
+       --volume /data/reference/inputs/wvdoh/wvdoh-aadt-1/wvdoh-aadt-1.geojson \
+           --volume-source wvdoh --aadt-property AADT --volume-year 2025 \
+       --volume /data/reference/inputs/wvdoh/wvdoh-aadt-2/wvdoh-aadt-2.geojson \
+           --volume-source wvdoh --aadt-property AADT --volume-year 2025 \
+       --dc-signals /data/reference/inputs/dc-traffic-signals/dc-traffic-signals.geojson \
+       --md-signals /data/reference/inputs/md-traffic-signals/md-traffic-signals.geojson \
+       --va-signals /data/reference/inputs/va-traffic-signals/va-traffic-signals.geojson \
+       --alexandria-signals /data/reference/inputs/alexandria-signals/alexandria-signals.geojson \
+       --alexandria-hawks /data/reference/inputs/alexandria-hawks/alexandria-hawks.geojson \
+       --hpms /data/reference/inputs/hpms-dc/hpms-dc.jsonl.gz \
+       --hpms /data/reference/inputs/hpms-md/hpms-md.jsonl.gz \
+       --hpms /data/reference/inputs/hpms-va/hpms-va.jsonl.gz \
+       --hpms /data/reference/inputs/hpms-wv/hpms-wv.jsonl.gz \
+       --hpms /data/reference/inputs/hpms-de/hpms-de.jsonl.gz \
+       --hpms /data/reference/inputs/hpms-fl/hpms-fl.jsonl.gz \
+       --hpms /data/reference/inputs/hpms-pa/hpms-pa.jsonl.gz \
+       --hpms /data/reference/inputs/hpms-nj/hpms-nj.jsonl.gz \
+       --hpms /data/reference/inputs/hpms-ny/hpms-ny.jsonl.gz \
+       --hpms /data/reference/inputs/hpms-ct/hpms-ct.jsonl.gz \
+       --hpms /data/reference/inputs/hpms-ri/hpms-ri.jsonl.gz \
+       --hpms /data/reference/inputs/hpms-ma/hpms-ma.jsonl.gz \
+       --hpms /data/reference/inputs/hpms-vt/hpms-vt.jsonl.gz \
+       --hpms /data/reference/inputs/hpms-nh/hpms-nh.jsonl.gz \
+       --hpms /data/reference/inputs/hpms-me/hpms-me.jsonl.gz \
+       --state-layer \
+           /data/reference/inputs/penndot-roadwaysegments/penndot-roadwaysegments.geojson \
+           /data/reference/inputs/penndot-roadwayadmin/penndot-roadwayadmin.geojson \
+           /data/reference/inputs/penndot-roadwayshoulder/penndot-roadwayshoulder.geojson \
+           /data/reference/inputs/penndot-roadwaytraffic/penndot-roadwaytraffic.geojson \
+           /data/reference/inputs/penndot-pennsylvanialocalroads/penndot-pennsylvanialocalroads.geojson.gz \
+           /data/reference/inputs/penndot-signals-live/penndot-signals-live.geojson \
+           /data/reference/inputs/penndot-signals-dvrpc/penndot-signals-dvrpc.geojson \
+           /data/reference/inputs/penndot-signals-2021/penndot-signals-2021.geojson \
+           /data/reference/inputs/njdot-aadt/njdot-aadt.geojson \
+           /data/reference/inputs/ctdot-speed/ctdot-speed.geojson \
+           /data/reference/inputs/ctdot-aadt/ctdot-aadt.geojson \
+           /data/reference/inputs/ctdot-intersections/ctdot-intersections.geojson \
+           /data/reference/inputs/vtrans-signals-state/vtrans-signals-state.geojson \
+           /data/reference/inputs/vtrans-signals-town/vtrans-signals-town.geojson \
+           /data/reference/inputs/mainedot-signals/mainedot-signals.geojson \
+           /data/reference/inputs/hpms-nj/hpms-nj.jsonl.gz \
+           /data/reference/inputs/hpms-ny/hpms-ny.jsonl.gz \
+           /data/reference/inputs/hpms-ct/hpms-ct.jsonl.gz \
+           /data/reference/inputs/hpms-ri/hpms-ri.jsonl.gz \
+           /data/reference/inputs/hpms-ma/hpms-ma.jsonl.gz \
+           /data/reference/inputs/hpms-vt/hpms-vt.jsonl.gz \
+           /data/reference/inputs/hpms-nh/hpms-nh.jsonl.gz \
+           /data/reference/inputs/hpms-me/hpms-me.jsonl.gz </dev/null
+   ```
+
+   - The Pittsburgh box's options come off, since the whole-state files replace them, and the
+     installer refuses both together: `--penndot` (all four: `roadwaysegments`, `roadwayadmin`,
+     `roadwayshoulder`, `pennsylvanialocalroads`), and
+     `--volume /data/reference/inputs/penndot-roadwaytraffic.geojson` with its `--volume-source penndot`, `--aadt-property CUR_AADT` and `--volume-year`.
+   - Left out until the owner accepts their terms (docs/SOURCES.md): `vtrans-speed`,
+     `vtrans-aadt-other`, `vtrans-aadt-limited`, `nhdot-roads`, `mainedot-roads`, and New York's
+     `nysdot-roadway` and `nysdot-signals`. For each one accepted, add its folder to step 1, its
+     file under `--state-layer`, and `--accept-terms <name>` before that option. The signal lists
+     are installed but not read until their terms are (`agency_signals.LICENCE_CONFIRMED`).
+3. Check what it prints. The new states alone give `roadway.json` 924,050 blocks (557 MB),
+   `volume.json` 63,009 count lines (108 MB: PA 44,364, NJ 2,928, CT 15,717) and `signals.json`
+   19,232 signals, in 2 minutes; with the layers of Vermont, New Hampshire and Maine accepted,
+   977,892 blocks and 112,998 count lines (VT 3,288, NH 21,301, ME 25,400).
+   `hpms-traffic.jsonl.gz` has 652,056 lines (93 MB), in 2 minutes and 0.7 GB more. The whole
+   command took 7 minutes on 2026-12-25, with the DC, Baltimore and Alexandria files empty. The rebuild holds
+   about 5.7 GB more to load the blocks (measured with 980,905).
+4. Install the Census files for the new states too ("Install the urban areas once").
+
+Massachusetts, Rhode Island and, without their own layers, New York, Vermont, New Hampshire and
+Maine have no counts here, so the rebuild warns of uncounted squares there; their roads get the federal
+estimate, which no level reads.
+
 ## When the map grows to a new area
 
 The five levels of support (the owner, 2026-12-23), shown to riders on the help page Where it works:
@@ -4645,7 +4816,8 @@ can't tell when a box has grown or overlaps an area already listed:
 - Add each to `JURISDICTIONS` in `frontend/src/lib/report311Sites.ts`, under the same id as the
   server's: a state in `STATE_FALLBACK` and `STATE_NAMES`, a county in `COUNTIES`
   (`src/core/report_log.py`), a city or town in `TOWNS` in `scripts/build_report311_towns.py`,
-  which writes its outline.
+  which writes its outline. Add its id to `frontend/src/lib/report311Ids.ts` too: the checklist
+  itself loads only when it opens (`report311Checklist.ts`).
 - An area with no `src/config/areas/` file lists its states in `report_log.AREA_STATES`.
 
 ### What the build needs for a new area
@@ -4659,7 +4831,7 @@ wilderness area; it doesn't check the rest.
   (docs/SOURCES.md, "Default speed limits"). The quiet-residential rule stays off unless the owner turns it on.
 - **Bike law:** more fields on the same entry: `no_riding_business_sidewalks` closes the
   sidewalks in business districts, `no_riding_sidewalks` closes every one, and `stop_as_yield` makes a stop sign a yield, which needs the
-  state's outline in `src/core/geodata/state-outlines.geojson`.
+  state's outline in `src/core/geodata/state-outlines.geojson` (`scripts/build_state_outlines.py`).
 - **City signals:** add the state to `STATES` in `scripts/build_city_boundaries.py` and run it; its
   big, dense cities then take the cities' shorter waits.
 - **Census files:** reinstall the urban areas, counties and blocks with `RM_COVERAGE_AREAS` naming
@@ -4667,7 +4839,8 @@ wilderness area; it doesn't check the rest.
   beside an old one is the trap: the old file holds a strip of it.
 - **Roads:** each agency's speed and lane adapter (`agency_roads.ADAPTERS`), count file
   (`SOURCE_TIERS` in `scripts/install_reference_data.py`) and signal list
-  (`pipeline.agency_signals`). Without them OSM's tags stand.
+  (`pipeline.agency_signals`), or one entry in `routemaker.state_layers.ROADS`, which takes all
+  three. Without them OSM's tags stand.
 - **Closed sites:** bases and prisons (`amenity=prison`) close by rule. List by hand in
   `restricted_areas.SECURED_AREAS` only a fenced campus whose roads would look open;
   `landuse=government` closes by rule only with an `access` tag that shuts it. Read `military-closures.csv` and `secured-closures.csv` after the
@@ -4844,7 +5017,8 @@ largest single thing a rebuild puts on the data volume and it lands on the
 volume the gate measures, so a gate placed after the extract had been produced
 would be a gate on a volume the rebuild had already filled. With no extract on
 disk there is nothing to measure, so the gate is sized from
-`pipeline.source.ESTIMATED_BYTES` (2 GiB, which `check_disk_gate` multiplies by
+`pipeline.source.estimated_bytes` (2 GiB, and 0.5 GiB for each state from New Jersey to Maine, our
+default, unmeasured, which `check_disk_gate` multiplies by
 five for the build's own four variant extracts and its scratch); once there is
 one, its real size is what the gate charges. A rebuild refused by the gate has
 downloaded nothing.

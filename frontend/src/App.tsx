@@ -360,7 +360,8 @@ import { optionChosenSaid, transitOf, withTransitOption, type TransitPick } from
 import { nativeBridge, nativeShareNavigator, rideGeoEnv } from "./lib/nativeShell.ts";
 import { AVOID_STAIRS_EVENT, readAvoidStairs } from "./lib/avoidStairs.ts";
 import { firstTripOf, maxPointsFor, nextLegPoints, stopsAsTrips, stopsLeftOf, type StopsLeft } from "./lib/tripStops.ts";
-import { movedPickup, pickupChangedSaid, type WatchedDock } from "./lib/dockWatch.ts";
+import { leftRideBike } from "./lib/rideResume.ts";
+import { backOnBike, movedPickup, pickupChangedSaid, type LeftBike, type WatchedDock } from "./lib/dockWatch.ts";
 import { TRIP_GONE_SAID, checkedTripOf, lateSaid, switchSaid, tripChecked, tripVerdict, type CheckedTrip } from "./lib/tripCheck.ts";
 import { REST_ANYWAY_MS, RIDE_REST_FINDING, fixedRide, keepsLine, legDials, restClosedSaid, restRequest, rideLegOf, rideNowDials, shareBikeOf, rideTripOf, rideable as rideableRoute, walksLine, type RestAnswer, type RideTrip } from "./lib/rideTrip.ts";
 import { rideTooLong } from "./lib/navigate.ts";
@@ -1389,6 +1390,8 @@ export function App() {
     planned?: RouteResponse;
     /** A trip resumed past its line: the walk or train it was following (lib/rideResume.ts LeftRide.past). */
     past?: OnwardState | null;
+    /** Resumed or kept riding on a trip's share bike: when it was undocked (lib/rideResume.ts LeftRide.bike). */
+    undockedAt?: number | null;
     /** A trip's whole points, loop and ride type, as kept for Resume (lib/rideResume.ts LeftRide.wholeTrip); null otherwise. */
     whole?: { points: LonLat[]; loop: boolean; preset: PresetId; wholeTrip?: boolean } | null;
     /** The route everyone shares: never re-planned on its own during the ride (RideMode `fixed`). */
@@ -5428,9 +5431,12 @@ export function App() {
     const n = start.n;
     const stillOn = () => open() && ridingNow.current && rideNow.current.start?.n === n;
     const to = whole.points[whole.points.length - 1];
-    const tripPreset = (start.route.transit?.mode ?? start.route.preset) as PresetId;
-    const checking = tripCheck.current?.route === start.route ? tripCheck.current : null;
-    const dials = rideNowDials(withStations(planDials, { dropoff: stationChoice.dropoff }));
+    // Off the train that comes before the dock: the rest of the trip alone, by Bikeshare where no train comes after it.
+    const offTrain = !!start.trip?.approach?.parts;
+    const tripPreset = offTrain && !start.trip?.onward?.some((p) => p.kind === "transit") ? "bikeshare" : ((start.route.transit?.mode ?? start.route.preset) as PresetId);
+    const checking = !offTrain && tripCheck.current?.route === start.route ? tripCheck.current : null;
+    const nowDials = rideNowDials(withStations(planDials, { dropoff: stationChoice.dropoff }));
+    const dials = offTrain ? legDials(nowDials, tripPreset) : nowDials;
     const result = await requestRoute([riderAt, to], tripPreset, { dials: checking ? { ...dials, transitOption: checking.trip.key } : dials });
     if (!stillOn() || !result.ok || !rideableRoute(result.route)) return false;
     const points = [riderAt, to];
@@ -5704,6 +5710,8 @@ export function App() {
     linkSent: typeof rideLinkSent.current;
     /** A trip past its line: the walk or train it was following, so Undo carries on from it. */
     past: OnwardState | null;
+    /** On a trip's share bike, so Undo carries on on it. */
+    bike: LeftBike | null;
     stopsLeft: StopsLeft | null;
   } | null>(null);
   // Undo's ride carries on from the ended ride's figures (RideMode's resumeStats); a new Start begins from nought.
@@ -5763,6 +5771,7 @@ export function App() {
     const { start, mode: endedIn } = rideNow.current;
     // Past a trip's line, the walk or train followed (as kept for Resume), for Undo.
     const past = start?.whole ? leftRidePast() : null;
+    const bike = start?.whole ? leftRideBike() : null;
     forgetLeftRide();
     // A trip's stops left go with the ride: a later Ride the rest never offers them (review of #907); Undo puts them back.
     const stopsLeft = tripStopsLeft.current;
@@ -5798,7 +5807,7 @@ export function App() {
     // round 2, R2-6). Not a trip (its leg is the whole trip's), nor a shared ride, whose line is the one shared.
     const asRidden = start && riding && !docked && !start.trip && !start.whole && !sharedOpenNow.current ? { ...start, ...riding } : start;
     const kept = start && docked ? { ...start, planned: start.planned ?? start.route, route: docked.route, points: docked.points, trip: start.trip ? { ...start.trip, approach: null, docked: docked.name } : null } : asRidden;
-    endedRide.current = kept ? { start: kept, from, stats, shared: sharedOpenNow.current, linkSent: rideLinkSent.current, past, stopsLeft } : null;
+    endedRide.current = kept ? { start: kept, from, stats, shared: sharedOpenNow.current, linkSent: rideLinkSent.current, past, bike, stopsLeft } : null;
     setRiding(false);
     setRideStart(null);
     setRideView(null);
@@ -5884,6 +5893,14 @@ export function App() {
   // the rider is (the voice unlocked inside the press); its first fix past a stop asks which are done.
   // Not over a ride link opened to follow (Stephen 2026-10-30: "when a ride was in progress, it discarded the ride share
   // and asked to restart the ride"): the link is what the rider tapped, so it joins that ride; Resume would drop it.
+  // Resume and Keep riding on a trip's share bike: from the bike, not the walk to its dock again (lib/dockWatch.ts
+  // backOnBike). A Rebalance Ride with no dock chosen yet asks for it at its dock again.
+  const onShareBike = (start: Pick<NonNullable<typeof rideStart>, "route" | "points" | "trip" | "planned">, bike: LeftBike | null) => {
+    if (!bike || !start.trip) return {};
+    if (start.trip.docked) return { undockedAt: bike.undockAt };
+    if (!start.trip.shareDocks) return {};
+    return { ...backOnBike({ route: start.route, points: start.points, trip: start.trip }, bike), ...(bike.dock ? { planned: start.planned ?? start.route } : {}) };
+  };
   const [leftAsk, setLeftAsk] = useState(() => (SHARED_RIDE && SHARED_LEAD ? null : leftRide(VIA_MARKS, Date.now())));
   // A ride no press began (a broadcast's link, carryOn): kept until a click while riding or roaming unlocks the voice.
   const unlockVoiceOnTap = useRef(() => {
@@ -5929,7 +5946,7 @@ export function App() {
     // Its figures carry on too (distance, time, climb), not from 0.
     setResumeStats(quiet ? (left.stats ?? null) : null);
     const resumed = { ...legNow, knownClosures: quiet || left.follows ? null : [] };
-    setRideStart((before) => ({ ...left, ...resumed, kept: true, startFirst: false, quiet, n: (before?.n ?? 0) + 1 }));
+    setRideStart((before) => ({ ...left, ...resumed, ...onShareBike({ ...left, ...resumed }, left.bike ?? null), kept: true, startFirst: false, quiet, n: (before?.n ?? 0) + 1 }));
     keepLeftRide(left, VIA_MARKS, Date.now());
     // On a broadcast, followed or led: the ride is on it again, its dots, alerts and leader with it (lib/rideResume.ts).
     const on = resumedBroadcast(left);
@@ -5983,7 +6000,7 @@ export function App() {
     startRideGesture(ridePrefs);
     setResumeStats(ended.stats);
     // A trip past its line carries on with the walk or train it was following; else from its line.
-    setRideStart({ ...ended.start, past: ended.past });
+    setRideStart({ ...ended.start, ...onShareBike(ended.start, ended.bike), past: ended.past });
     tripStopsLeft.current = ended.stopsLeft;
     // The same shared ride, led under the same key: those following keep their leader.
     if (ended.shared) {
@@ -5998,8 +6015,8 @@ export function App() {
     // Kept riding to a Rebalance Ride's chosen dock: the plan kept whole as at Start, with the dock and its ride.
     const start = ended.start;
     const docked = start.planned && start.trip?.docked ? { name: start.trip.docked, route: start.route, points: start.points } : null;
-    const whole = start.whole ? { ...start, ...start.whole, ...(docked ? { route: start.planned!, docked } : {}) } : start;
-    if (start.kept) keepLeftRide({ ...whole, past: ended.past, stopsLeft: ended.stopsLeft }, VIA_MARKS, Date.now());
+    const whole = start.whole ? { ...start, ...start.whole, ...(start.planned ? { route: start.planned } : {}), ...(docked ? { docked } : {}) } : start;
+    if (start.kept) keepLeftRide({ ...whole, past: ended.past, bike: ended.bike, stopsLeft: ended.stopsLeft }, VIA_MARKS, Date.now());
     setFollow(true);
     setRideView(null);
     setRiding(true);
@@ -8887,6 +8904,7 @@ export function App() {
           trailMiles={trailMiles}
           keepLastRide={!sim && installedApp()}
           fixed={rideStart.fixed}
+          undockedAt={rideStart.undockedAt ?? null}
           onBroadcast={rideCanBroadcast ? broadcastFromRide : null}
           onBroadcastHold={rideCanBroadcast ? broadcastQrFromRide : null}
           passingOn={passesOn || !!rideStart.passOn}
