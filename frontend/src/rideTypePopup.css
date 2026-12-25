@@ -1,16 +1,16 @@
 /* Go's ride type popup (RideTypePopup.tsx), the owner's pick of 2026-12-23. The frame is the app's own popup sheet
    (styles.css dialog.popup-sheet). Heights are minimums, so large text and long names grow a tile. */
 /* On a phone it is the whole window, the tiles sharing its height: big targets for gloved hands (the owner, 2026-12-25). */
-@media (max-width: 720px) {
+@media (max-width: 720px), (max-height: 500px) {
   dialog#sheet-ride:modal,
   dialog.ride-types[open] {
     display: flex;
     flex-direction: column;
     width: 100%;
+    max-width: none;
     height: 100vh;
     height: 100dvh;
     max-height: none;
-    padding-top: env(safe-area-inset-top, 0px);
     border: 0;
     border-radius: 0;
   }
@@ -28,14 +28,14 @@
   flex-direction: column;
 }
 
-.ride-popup > ul,
+.ride-popup > .ride-tiles,
 .ride-popup > section {
   flex: var(--rows, 0) 0 auto;
 }
 
 /* Few types offered here: tall, not towering. */
-.ride-popup > ul {
-  max-height: calc(var(--rows, 1) * 14rem);
+.ride-popup > .ride-tiles {
+  max-height: calc(var(--rows) * 14rem);
 }
 
 .ride-popup > section {
@@ -255,6 +255,10 @@ dialog#sheet-ride:modal > .sheet-header,
   inset-inline-end: 0;
   justify-content: flex-end;
   padding: 7px;
+}
+
+.panel .ride-popup.more .ride-tile {
+  --ride-art: 38px;
 }
 
 .ride-popup .own-ride-removed {

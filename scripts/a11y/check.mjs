@@ -5074,7 +5074,7 @@ async function bare({ width = 390, height = 844, mobile = true, hash = "", sugge
   return p;
 }
 const modeNow = "(() => [...document.querySelectorAll('.mode-switch')].filter((g) => g.getClientRects().length).map((g) => [...g.querySelectorAll('.mode-button')].find((x) => x.getAttribute('aria-pressed') === 'true')?.textContent)[0] ?? null)()";
-if (mine(17)) {
+if (mine(18)) {
   // The owner's choice 1: a phone opens in Go.
   const p = await bare();
   const go = await p.eval(`(() => {
@@ -5194,6 +5194,13 @@ if (mine(17)) {
     rideSheet.shown && JSON.stringify(rideSheet.tiles) === JSON.stringify(["Everyday", "Calm", "Direct", "E-bike", "Cargo", "Bikeshare", "Bikeshare e-bike", "Walk", "My bike with transit", "My e-bike with transit", "Bikeshare with transit", "Bikeshare e-bike with transit", "Walk with transit"]) &&
       JSON.stringify(rideSheet.pressed) === JSON.stringify(["Everyday"]) && rideSheet.small.length === 0 && rideSheet.onScreen && rideSheet.focus === "H2", JSON.stringify(rideSheet));
   await p.shot(`${SHOTS}/go_390.png`);
+  await p.eval("document.querySelector('#sheet-ride .ride-popup-foot button').click(); true");
+  await p.eval("document.querySelector('#sheet-ride .ride-popup-search').click(); true");
+  await p.waitFor("document.activeElement?.type === 'search'", 5000);
+  await p.s("Input.insertText", { text: "bike" });
+  await p.waitFor("!!document.querySelector('#sheet-ride .ride-type-card')", 5000);
+  const found = await p.eval("({ last: [...document.querySelectorAll('#sheet-ride .ride-type-card')].at(-1).getBoundingClientRect().bottom, foot: document.querySelector('#sheet-ride .ride-popup-foot').getBoundingClientRect().top })");
+  check("go: a search in More rides lists every type found above the buttons under it", found.last <= found.foot, JSON.stringify(found));
   await p.close();
 }
 // Go's start line with the location blocked (P11, lib/appMode.ts GO_LOCATION_OFF).
