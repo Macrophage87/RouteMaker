@@ -4062,10 +4062,10 @@ export function App() {
   const commitDials = (next: Dials) => {
     const said = loopChangeSaid({ preset, dials }, { preset, dials: next }, points.length);
     if (said) announce(said);
-    // Account settings that arrive after this leave the rider's sliders alone.
-    rideTouched.current = true;
     setDials(next);
     noteReplan(preset, null);
+    // Account settings that arrive after this leave the rider's sliders alone.
+    rideTouched.current = true;
   };
   // A change of Go's ride settings or ride type with a route shown: the route to compare the new plan with (P3).
   const noteReplan = (next: PresetId, ride: string | null) => {
