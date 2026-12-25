@@ -18,6 +18,7 @@ Contents:
 - [Intersection costs and the calm search: what to watch](#intersection-costs-and-the-calm-search-what-to-watch)
 - [The stress tiles](#the-stress-tiles)
 - [Change LTS: an instance admin's stress edits (OWNER-DECISIONS 441g, 441h, 460)](#change-lts-an-instance-admins-stress-edits-owner-decisions-441g-441h-460)
+- [A mistake found in a finished map: stop, or spot fix](#a-mistake-found-in-a-finished-map-stop-or-spot-fix)
 - [Rider suggestions (OWNER-DECISIONS 441h, 460.4, 460.5; HALF-STEP-EDITOR phase 4)](#rider-suggestions-owner-decisions-441h-4604-4605-half-step-editor-phase-4)
 - [Mass Ride hazards (FOLLOWUP-MASSRIDE-MAP part 3, OWNER-DECISIONS 325-327)](#mass-ride-hazards-followup-massride-map-part-3-owner-decisions-325-327)
 - [My Go (UI-CLEANUP, v0.5.0)](#my-go-ui-cleanup-v050)
@@ -2171,6 +2172,53 @@ piece's row has been replaced since. The API takes the stretch only as the edito
 `osm_way_ids` must be exactly a named stretch (else 400), with the stretch's own token from the
 stretch endpoint (`stretch.expected`; a change to any piece in between is a 409). A single piece's
 token and request are as before.
+
+## A mistake found in a finished map: stop, or spot fix
+
+| What is wrong | Do |
+|---|---|
+| Closed or private land open to bikes | **Stop.** Keep the old map and build again |
+| A whole layer or area missing (an agency's counts, a county's ratings) | **Stop** |
+| Graphs, elevation or Lua broken, or rows absent | **Stop** |
+| Wrong levels on more than 500 ways (our default, unmeasured) | **Stop** |
+| Wrong levels on fewer ways | **Swap, then spot fix** |
+| Wrong traffic count on some roads | **Swap.** Fix the level now if the count made it wrong; the count waits for the next build |
+| Wrong name on some roads | **Swap.** Names wait for the next build |
+
+**A spot fix** (`core/spot_fix.py`) takes an override file as `load_overrides` does (rows with
+reasons; `retire` the row each one replaces), loads it, and puts the levels on the live map for
+just those roads. It prints each road, its miles, and its old and new level, and counts the ones
+that get CALMER: read those before the go. The dry run is the real run rolled back.
+
+```sh
+docker compose exec -T rebuild ./manage.py spot_fix - --actor <discord user id> < FILE.json
+docker compose exec -T rebuild ./manage.py spot_fix - --actor <discord user id> --confirm < FILE.json
+docker compose exec -T rebuild ./manage.py spot_fix /data/rebuild/spot-fix/<time>.json --undo --actor <discord user id> --confirm
+```
+
+It works on the live map, so swap first. The undo file is on disk before the change takes effect.
+It holds private reasons: keep it out of the repository. An undo is refused once any of the roads
+changed again or a new map was swapped in. Later swaps and rollbacks apply the fix again, as they
+do the road panel's edits. Commit the file under `fixtures/overrides/` like any other.
+
+**Until the next build:**
+
+- **Routes.** The routers still price the roads at the old level. A route can ride a road just
+  raised, or miss one just lowered. The map, the road panel and the ranking of the routes the
+  router offers use the new level, and the panel's "Routing" row says it is waiting.
+- **Roads beside them.** A side path's level, and whether a sidewalk is open and how it is priced,
+  come from the road beside it. They keep what the build gave them.
+- **Zoomed-out marks.** Calm-road runs, popular corridors and the bike network links stay as built.
+- **Copies.** The phone's offline packs, the climbs and the intervals keep the old level.
+
+**What it leaves alone, and says so:** sidewalks; a way not on the live map; a way whose level
+someone changed later; and a floor where the live map no longer has the level under it. Their rows
+are loaded, so the next build takes them.
+
+**What it refuses:** opening or closing a road (the routers obey access only after a build; use
+`load_overrides`), taking a row off with none in its place, and a road an admin changed in the road
+panel (change it there). A count has no override row, and the next build reads the agency's file
+again, so a wrong one is fixed in that file.
 
 ## Rider suggestions (OWNER-DECISIONS 441h, 460.4, 460.5; HALF-STEP-EDITOR phase 4)
 

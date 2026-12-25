@@ -111,6 +111,9 @@ ADJUSTMENT_COLUMNS = (
     "stress_adjustment_display",
 )
 EDIT_COLUMNS = (TIER_COLUMN, RULE_COLUMN, HALF_COLUMN, *ADJUSTMENT_COLUMNS)
+# What a spot fix (`core.spot_fix`) sets besides, where the live table has them: the other
+# columns the build writes from an override row.
+SPOT_FIX_COLUMNS = ("stress_unsmoothed_tier", "stress_ratings", "walkers")
 
 # pg_advisory_xact_lock key: one lock per way, so two edits of one road never interleave.
 _LOCK_BASE = 0x5354_0000_0000_0000
@@ -237,6 +240,13 @@ def edit_columns(schema: str) -> list[str]:
     return [c for c in EDIT_COLUMNS if c in have]
 
 
+def spot_fix_columns(schema: str) -> list[str]:
+    """`edit_columns` and SPOT_FIX_COLUMNS, those the table has; none where it has no levels."""
+    columns = edit_columns(schema)
+    have = segment_info.live_columns(schema)
+    return columns and [*columns, *(c for c in SPOT_FIX_COLUMNS if c in have)]
+
+
 def key_of(way_id: int, ordinal: int) -> str:
     return f"{way_id}:{ordinal}"
 
@@ -267,7 +277,7 @@ def _plain(value):
 def write_rows(schema: str, states: dict) -> int:
     """Set each row to its state where it differs; returns how many rows changed."""
     changed = 0
-    columns = edit_columns(schema)
+    columns = spot_fix_columns(schema)
     with connection.cursor() as cursor:
         for key, state in states.items():
             way, ordinal = (int(part) for part in key.split(":"))
@@ -301,17 +311,16 @@ def _lock_ways(way_ids: list[int]) -> None:
             cursor.execute("SELECT pg_advisory_xact_lock(%s)", [_LOCK_BASE + int(way)])
 
 
-def _bbox(schema: str, way_ids: list[int]) -> tuple[float, float, float, float] | None:
+def _boxes(schema: str, way_ids: list[int]) -> list[tuple[float, float, float, float]]:
+    """Each way's own box: one box round ways far apart would hold every tile between them."""
     with connection.cursor() as cursor:
         cursor.execute(
             f"SELECT ST_XMin(e), ST_YMin(e), ST_XMax(e), ST_YMax(e) FROM "
-            f"(SELECT ST_Extent(geometry) AS e FROM {schema}.segment WHERE osm_way_id = ANY(%s)) t",
+            f"(SELECT ST_Extent(geometry) AS e FROM {schema}.segment WHERE osm_way_id = ANY(%s) "
+            "GROUP BY osm_way_id) t",
             [way_ids],
         )
-        row = cursor.fetchone()
-    if not row or row[0] is None:
-        return None
-    return tuple(float(v) for v in row)  # type: ignore[return-value]
+        return [tuple(float(v) for v in row) for row in cursor.fetchall()]
 
 
 # --- What a row holds, and what an edit makes it hold --------------------------------
@@ -683,7 +692,7 @@ def bump_generation(schema: str, ways: list[int]) -> int:
     row.generation = new
     row.updated_at = timezone.now()
     row.save(update_fields=["generation", "updated_at"])
-    tile_cache.rekey_after_edit(_bbox(schema, ways), versions, keep_far=before)
+    tile_cache.rekey_after_edit(_boxes(schema, ways), versions, keep_far=before)
     return new
 
 
@@ -1031,10 +1040,18 @@ def routing_pending(way_id: int) -> bool:
     return _tier_of(edits[0].before, way_id) != _tier_of(edits[-1].after, way_id)
 
 
+def is_spot_fix(edit: StressEdit) -> bool:
+    """Whether `manage.py spot_fix` made it: its override rows are the loader's, which only its
+    undo file can put back."""
+    return any(pair.get("spot_fix") for pair in edit.override_rows or [])
+
+
 def can_undo(edit: StressEdit, now: datetime) -> bool:
     """Whether `edit` can be undone now: a change, within the window, not yet undone, and
     no later edit has touched its ways."""
     if edit.action != StressEdit.Action.SET or now - edit.at > UNDO_WINDOW:
+        return False
+    if is_spot_fix(edit):
         return False
     if StressEdit.objects.filter(undoes=edit).exists():
         return False
@@ -1070,6 +1087,12 @@ def undo(actor, edit_id: int, *, now: datetime | None = None) -> EditResult:
             raise NotFound("There is no such change.") from error
         if edit.action != StressEdit.Action.SET:
             raise Invalid("Only a change can be undone.", None, "not_a_change")
+        if is_spot_fix(edit):
+            raise Invalid(
+                "This change came from a file (spot_fix) and is undone with its undo file.",
+                None,
+                "spot_fix",
+            )
         way_ids = [int(w) for w in edit.osm_way_ids]
         _lock_ways(way_ids)
         if StressEdit.objects.filter(undoes=edit).exists():
