@@ -6552,7 +6552,8 @@ puts it, at most two presses away.
   pictures and styles, in `app/Sheets.tsx` `RideSheet`): the commute types on one screen, More rides
   (Favorites, Mine, Fun and training, Groups and work, search) and Settings (the Ride settings
   screen, with Go starts on). A pick closes it. The type in use, Go's own and starred ones that are
-  not commute types get one extra row. Ride types that make no sense where the trip starts are left
+  not commute types get rows of two. On a phone the popup is the whole window and its rows share the height (`--rows`),
+  every tile as tall, for gloved hands (the owner, 2026-12-25). Ride types that make no sense where the trip starts are left
   out here, in Plan's dialog, in the lists of what Go starts on and in Calm's transit offer (`lib/ridePlaces.ts`, from
   `GET /api/coverage`); the one in use never is.
 - **E-bike ride types** (the owner, 2026-12-25: "Those should be separate settings and icons in go"; `lib/presets.ts`

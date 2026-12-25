@@ -10,7 +10,7 @@
  *
  * Loaded on first use (app/Sheets.tsx RideSheet, RideTypePicker.tsx), with its pictures and styles.
  */
-import { useEffect, useRef, useState, type ReactNode } from "react";
+import { useEffect, useRef, useState, type CSSProperties, type ReactNode } from "react";
 import { Icon } from "./Icon.tsx";
 import { RideArt } from "./rideTypeArt.tsx";
 import { CARRYINGS, type Dials } from "./lib/dials.ts";
@@ -49,20 +49,23 @@ const PASSENGERS = "cargo:people";
 type Choice = { id: RideId; own?: undefined; people?: boolean } | { own: OwnRideType; id: PresetId; people?: undefined };
 const keyOf = (choice: Choice) => (choice.own ? `own:${choice.own.id}` : choice.people ? PASSENGERS : choice.id);
 
-/** The first view's smaller tiles: a row or two of two first, each with its name beside its picture, so a bike and its
- * e-bike sit side by side; then three across, the name under it. */
+/** How many of `n` tiles sit two across, for no gap in the rows of three. */
+const halvesOf = (n: number) => (n % 3 === 0 ? 0 : n % 3 === 2 ? 2 : 4);
+
+/** The first view: the rows of two first, so a bike and its e-bike sit side by side, then three across. */
 function firstShape(i: number, n: number): string {
-  if (n === 1) return "flat whole";
-  const halves = n % 3 === 0 ? 0 : n % 3 === 2 ? 2 : 4;
-  return i < halves ? "flat" : "third low";
+  return n === 1 ? "whole" : i < halvesOf(n) ? "half" : "third";
 }
 
 /** Three across; what is left over makes the last one or two rows two across, and one alone takes its row. */
 function shapeOf(i: number, n: number): string {
-  if (n === 1) return "flat whole";
-  const halves = n % 3 === 0 ? 0 : n % 3 === 2 ? 2 : 4;
-  return i >= n - halves ? "half" : "third";
+  return n === 1 ? "whole" : i >= n - halvesOf(n) ? "half" : "third";
 }
+
+/** Its rows' share of the window's height, so every tile is as tall (rideTypePopup.css; the owner, 2026-12-25: "Larger
+ * buttons are helpful, especially for use in the winter"). */
+const sharing = (rows: number) => ({ "--rows": rows }) as CSSProperties;
+const rowsOf = (n: number) => Math.ceil(n / 3);
 
 export interface RideTypePopupProps {
   preset: PresetId;
@@ -214,13 +217,13 @@ export const RideTypePopup = planScoped(function RideTypePopup({ preset, dials, 
     }
     return (
       <div ref={scope} className="ride-popup">
-        <ul className="ride-tiles">
+        <ul className="ride-tiles" style={sharing(1 + rowsOf(small.length) + Math.ceil(extra.length / 2))}>
           {BIG.map((id) => tile({ id }, "third"))}
           {small.map((id, i) => tile({ id }, firstShape(i, small.length)))}
-          {extra.map((choice, i) => tile(choice, extra.length % 2 === 1 && i === extra.length - 1 ? "flat whole" : "flat"))}
+          {extra.map((choice, i) => tile(choice, extra.length % 2 === 1 && i === extra.length - 1 ? "whole" : "half"))}
         </ul>
         {transit.length > 0 && (
-          <section aria-labelledby="ride-popup-transit">
+          <section aria-labelledby="ride-popup-transit" style={sharing(rowsOf(transit.length))}>
             <h3 id="ride-popup-transit">
               {t("With transit")}
               <span className="ride-popup-modes" aria-hidden="true">
@@ -239,9 +242,9 @@ export const RideTypePopup = planScoped(function RideTypePopup({ preset, dials, 
   const star = (id: RideId) => <FavoriteStar id={id} on={favorites.includes(id)} onToggle={(which) => toggleFromPicker(which, scope.current)} />;
   const section = (name: string, heading: string, ids: readonly RideId[], last?: Choice) =>
     ids.length > 0 && (
-      <section aria-labelledby={`ride-popup-${name}`}>
+      <section aria-labelledby={`ride-popup-${name}`} style={sharing(rowsOf(ids.length + (last ? 1 : 0)))}>
         <h3 id={`ride-popup-${name}`}>{heading}</h3>
-        <ul className="ride-tiles short">
+        <ul className="ride-tiles">
           {ids.map((id, i) => tile({ id }, shapeOf(i, ids.length + (last ? 1 : 0)), undefined, star(id), presetSummary(rideOption(id)!)))}
           {last && tile(last, shapeOf(ids.length, ids.length + 1), undefined, undefined, passengers.hint)}
         </ul>
@@ -281,7 +284,7 @@ const MyRides = planScoped(function MyRides({ own, tile, onCreate }: { own: read
     requestAnimationFrame(() => list.current?.querySelectorAll<HTMLElement>(".ride-tile")[at]?.focus());
   };
   return (
-    <section aria-labelledby="ride-popup-mine">
+    <section aria-labelledby="ride-popup-mine" style={sharing(own.length > 0 ? rowsOf(count) : 0)}>
       <h3 id="ride-popup-mine">{t("Mine")}</h3>
       {/* Always in the page, so it is heard. */}
       <p className="hint own-ride-removed" role="status">
@@ -294,7 +297,7 @@ const MyRides = planScoped(function MyRides({ own, tile, onCreate }: { own: read
           </>
         )}
       </p>
-      <ul ref={list} className="ride-tiles short">
+      <ul ref={list} className="ride-tiles">
         {own.map((one, i) =>
           tile(
             { own: one, id: ownSetup(one).preset },
@@ -306,7 +309,7 @@ const MyRides = planScoped(function MyRides({ own, tile, onCreate }: { own: read
             ownSummary(one),
           ),
         )}
-        <li className={`ride-tile-at ${shapeOf(count - 1, count)}`}>
+        <li className={`ride-tile-at ${count === 1 ? "flat whole" : shapeOf(count - 1, count)}`}>
           <button type="button" className="ride-tile ride-tile-new" onClick={onCreate}>
             <span className="ride-art" aria-hidden="true">
               <Icon name="plus" size={30} />
