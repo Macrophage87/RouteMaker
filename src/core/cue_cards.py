@@ -283,8 +283,8 @@ def _to_line(answer: dict, along: list[float]):
         for i, (v, end) in enumerate(zip(vias, ends, strict=False), start=1)
     ):
         for v, end in zip(vias, ends, strict=False):
-            if float(v["from_m"]) > anchors[-1][0] and along[end] >= anchors[-1][1]:
-                anchors.append((float(v["from_m"]), along[end]))
+            if float(v.get("from_m") or 0.0) > anchors[-1][0] and along[end] >= anchors[-1][1]:
+                anchors.append((float(v.get("from_m") or 0.0), along[end]))
     anchors.append((max(total, anchors[-1][0] + 1e-6), along[-1]))
 
     def to_line(m: float) -> float:

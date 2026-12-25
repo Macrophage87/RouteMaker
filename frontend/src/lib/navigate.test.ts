@@ -1802,6 +1802,24 @@ test("cueSheet: the turns, stops and end ahead in order, the next first, each di
   assert.deepEqual(cueSheet(model, model.lengthM), []);
 });
 
+test("cueSheet: a crossing just after a jog too long to say it keeps its row; one the turn before says has none", () => {
+  const stretch = (from_m: number, to_m: number, street: string, movement?: string, cross?: string) =>
+    ({ kind: "stretch", from_m, to_m, street, text: `${street}.`, facility: null, tier: 1, severity: null, turn: movement ? { movement, onto: street, ...(cross ? { cross } : {}) } : null });
+  const texts = (jog: boolean) => {
+    const description = [
+      stretch(0, 300, "First Street"),
+      ...(jog ? [stretch(300, 350, "A Trail", "right"), stretch(350, 400, "B Trail", "left")] : [stretch(300, 400, "First Street")]),
+      stretch(400, 420, "C Trail", "right"),
+      stretch(420, 430, "Crosswalk", "bear_right", "Main Street"),
+      stretch(430, 1112, "D Trail", "left"),
+    ];
+    const route = { ...twoLegs(), distance_m: 1112, geometry: { type: "LineString", coordinates: [[-77, 38.9], [-77, 38.91]] }, leg_ends: [1], description } as unknown as RouteResponse;
+    return cueSheet(rideModel(route), 100).map((r) => r.text).slice(0, -1);
+  };
+  assert.deepEqual(texts(true), ["Right onto A Trail, then left onto B Trail, then right onto C Trail.", "Cross Main Street, then left onto D Trail."]);
+  assert.deepEqual(texts(false), ["Right onto C Trail, then cross Main Street, then left onto D Trail."]);
+});
+
 test("the weak-GPS list: an end or stop whose side is known in the card's few words and arrow, never the long sentence (Stephen, 2026-12-16)", () => {
   const model = rideModel({ ...twoLegs(), arrival_side: "right", leg_arrival_sides: ["left", "right"] });
   const rows = cueSheet(model, 400);
