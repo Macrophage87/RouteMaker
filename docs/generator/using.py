@@ -928,6 +928,9 @@ ride</a>.</li>
 
 """
 
+# Beside the wilderness areas' line. A quoted text in an f-string of the same quotes needs Python 3.12; CI has 3.11.
+WILDERNESS_ROUTES = next_map("0.50.0", "\nUntil the next map update, a route can still use a trail inside one.", "")
+
 MAP_LAYERS = f"""<h2 id="layers">Layers and the road panel</h2>
 <p>Layers turns the map's extras on and off: traffic stress, water and restrooms, stations, bikeshare,
 sights and trails. Each has its own key. Press and hold a road (or right-click it) to see why it got its stress
@@ -1048,8 +1051,7 @@ communities are shaded warm brown from zoom 14, and a start, stop or end inside 
 moved to its gate. Every named green place is named on
 the map: big parks such as Rock Creek Park from further out, cemeteries, smaller parks and golf courses close in.</li>
 <li><strong>Wilderness areas</strong> are tinted green-gray with a dashed edge and named with "No bikes". Federal law
-bars bikes there, except on the few routes a national park opens, such as Old Ingraham Highway in the Everglades.{next_map("0.50.0", """
-Until the next map update, a route can still use a trail inside one.""", "")}</li>
+bars bikes there, except on the few routes a national park opens, such as Old Ingraham Highway in the Everglades.{WILDERNESS_ROUTES}</li>
 </ul>
 <h3>Finding things on the map</h3>
 <ul>
