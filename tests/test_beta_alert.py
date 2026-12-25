@@ -438,7 +438,13 @@ def test_watch_waits_out_a_short_hold_of_the_lock(box: Box) -> None:
         holder.wait(timeout=30)
     assert "skipped" not in done.stdout
     events = (box.state / "alerts" / "events").read_text().split()
-    assert "watch" in events and "watch-skipped" not in events
+    assert "watch" in events and "watch-waited" in events and "watch-skipped" not in events
+
+
+def test_a_mistyped_lock_wait_does_not_stop_the_checks(box: Box) -> None:
+    (box.state / "cd").mkdir()
+    (box.state / "cd" / "lock").touch()
+    assert "skipped" not in box.run("watch", RM_ALERT_LOCK_WAIT_S="60s").stdout
 
 
 def test_a_long_message_is_cut_to_what_discord_takes(box: Box) -> None:
