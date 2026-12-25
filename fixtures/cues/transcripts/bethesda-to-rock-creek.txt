@@ -183,7 +183,7 @@
    86 s    692 m  #4 bear_left Georgetown Branch Trl prepare: "In 250 feet, bear left onto Georgetown Branch Trail." -> said
    94 s    756 m  #4 bear_left Georgetown Branch Trl now (urgent): "Bear left now onto Georgetown Branch Trail." -> said
   108 s    869 m  #6 onto Willow Ln advance: "In 700 feet, continue onto Willow Lane." -> said
-  111 s    893 m  #5 crossing Wisconsin Ave prepare: "In 250 feet, cross Wisconsin Avenue." -> held 5.0 s, as "In 150 feet, cross Wisconsin Avenue."
+  111 s    893 m  #5 crossing Wisconsin Ave prepare: "In 250 feet, cross Wisconsin Avenue." -> held 0.1 s
   166 s   1336 m  #7 right Oakridge Ave advance: "In 700 feet, right onto Oakridge Avenue, then immediately left onto Leland Street." -> said
   183 s   1473 m  #7 right Oakridge Ave prepare: "In 250 feet, right, then immediately left." -> said
   191 s   1537 m  #7 right Oakridge Ave now (urgent): "Right now onto Oakridge Avenue." -> said

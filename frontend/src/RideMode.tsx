@@ -109,6 +109,7 @@ import { formatDistance, formatDistanceOneUnit, formatDuration, spokenDistance, 
 import { subscribeUnits, units } from "./lib/units.ts";
 import { arrivalClock, atPace, paceFactor, paceStart, paceStep, type PaceTrack } from "./lib/arrival.ts";
 import { cueParts, shortStreets } from "./lib/cueShown.ts";
+import { keptUntilSaid, walkBeside } from "./lib/rideCues.ts";
 import { blazeName, withBlaze } from "./BlazeChip.tsx";
 import { jogArrowPath } from "./lib/jogArrow.ts";
 import { rideLightCorner } from "./lib/lightTimes.ts";
@@ -130,7 +131,6 @@ import {
   REPLAN_FOUND,
   REPLAN_NO_AHEAD,
   isStartUTurn,
-  isWarning,
   saidLater,
   REPLAN_NO_SIGNAL,
   REPLAN_OFFLINE,
@@ -168,6 +168,7 @@ import {
   wayBack,
   wrongWay,
   closureAt,
+  END_HELD_MS,
   TURN_BACK,
   wayRidden,
   compassWord,
@@ -296,6 +297,7 @@ import { Icon } from "./Icon.tsx";
 import { TOPO_LINES_LABEL, setTopoLines, topoArchive, useTopoLines } from "./lib/topoLines.ts";
 import { TOPO_LINES_ROW_UNAVAILABLE } from "./lib/terrainSection.ts";
 import { DepartureTimer } from "./DepartureTimer.tsx";
+import { clockOf, vehicleName } from "./lib/departure.ts";
 import { NextVehicleLine } from "./NextVehicleLine.tsx";
 import type { VehicleMark } from "./lib/nextVehicle.ts";
 import { EASE_AT_END, EASE_NAME, EASE_SAME, EASE_SHOWN, easeFinding, eased, sameLine, type Ease } from "./lib/rideEase.ts";
@@ -1727,7 +1729,15 @@ export function RideMode({
           if (text) rideCueLog.alias(text, event.spoken);
           return text;
         });
-      announcer.current?.say(event.spoken, event.urgent, event.after, again, cueMark(event), !event.urgent && !!event.cue && (isWarning(event.cue) || !!event.warned));
+      announcer.current?.say(
+        event.spoken,
+        event.urgent,
+        // A walk after the line waits for the dock's or the stop's sentence, never cuts it off.
+        event.after || (onward && event.urgent),
+        again,
+        cueMark(event),
+        keptUntilSaid(event),
+      );
       // Which way to walk is on no card: shown too.
       if (event.kind === "way") showToast(event.spoken);
     }
@@ -2982,6 +2992,9 @@ export function RideMode({
       const beat = heartbeatFix(last, last?.at ?? 0, now);
       if (beat) onFixRef.current(beat, true);
     }
+    // Held near the end for a turn still ahead, and no fix since (indoors): the last one again, to arrive by (navigate.ts END_HELD_MS).
+    const held = rideRef.current;
+    if (lastRealFix.current && held.endHeldAt !== undefined && !held.arrived && !held.off && now - held.endHeldAt >= END_HELD_MS) onFixRef.current({ ...lastRealFix.current, at: now }, true);
     // Still at the light after a rough fix, and no fix since: no beat comes (the last fix was rough), so the weak-GPS
     // clock and the turn list's are kept here, up to STILL_MS after the last good fix (lib/gpsStill.ts).
     if (stillRef.current && stillAt.current && now - stillAt.current.at <= STILL_MS) gpsWeak.current = { goodAt: now, weak: false };
@@ -4191,6 +4204,10 @@ export function RideMode({
   const closureHere = cue ? closureAt(model, cue) : null;
   const cueShown = { ...cueWords, head: unitsFirst(cueWords.head), rest: unitsFirst(cueWords.rest) };
   if (closureHere) cueShown.rest ||= shortStreets(closureHere.text);
+  // "Walk your bike" by the turn, and till the walk's end in place of what follows the turn (lib/rideCues.ts walkBeside).
+  const walkHere = cue && progress !== null && !ride.off && cueSide?.on !== "rest" ? walkBeside(model, progress, cue) : null;
+  if (walkHere?.inside) cueShown.rest = walkHere.text;
+  else if (walkHere) cueShown.rest ||= walkHere.text;
   // A rider's snow or ice report on the route ahead (lib/iceAhead.ts): said once as a road hazard is, on the small line
   // where the turn leaves it free. Not in a simulated ride, as the weather is not.
   const iceAhead = useIceAhead({ model, ride, level: prefs.verbosity, on: !sim && !paused && !ride.arrived && !walking, onFoot: !!trip?.onFoot }, (said, shown, again) => {
@@ -4362,6 +4379,8 @@ export function RideMode({
   const boardingPart = following && waited?.kind === "transit" && !(waited === onwardPart && onward?.board?.boardedAt != null) ? waited : null;
   const boardingLeg = boardingPart?.leg ?? null;
   // The plan's timed departure, only where it is this boarding's (a later MARC's is not the Metro's next train).
+  const firstRidden = onwardParts.find((p) => p.kind === "transit");
+  const timedFirst = !following && !walking && trip?.departure && firstRidden?.kind === "transit" && firstRidden.step === trip.departure.step ? trip.departure : null;
   const boardingDeparture = trip?.departure && boardingPart?.step === trip.departure.step ? trip.departure : null;
   // Counted down there, and from the line's end on where it is a later train's.
   const departureAhead = trip?.departure && !before && toBoard && firstTransitPart?.kind === "transit" && trip.departure.step > (firstTransitPart.step ?? Infinity) ? trip.departure : null;
@@ -5328,6 +5347,7 @@ export function RideMode({
                 </span>
                 <span className="visually-hidden">{unitsFirst(cue.card?.said ?? cue.rideText ?? cue.text)}</span>
                 {closureHere && <span className="visually-hidden"> {closureHere.text}</span>}
+                {walkHere && <span className="visually-hidden"> {walkHere.text}</span>}
                 {iceAhead && <span className="visually-hidden"> {iceAhead}</span>}
                 {/* The blaze painted beside the trail's name (BlazeChip.tsx), named: the line above is shown only. */}
                 {cue.blaze && blazeName(cue.blaze) && <span className="visually-hidden"> {blazeName(cue.blaze)}.</span>}
@@ -5398,6 +5418,15 @@ export function RideMode({
                   <span aria-hidden="true">{formatDistanceOneUnit(togo.stop.metres)}</span>
                   <span className="visually-hidden">{formatDistance(togo.stop.metres)}</span>
                 </span>
+              </p>
+            )}
+            {/* On the way to the first station or stop, the train or bus the plan is for, and that none follows it soon. */}
+            {timedFirst && (
+              <p className="ride-togo-next ride-togo-plain" style={{ flexWrap: "nowrap", whiteSpace: "nowrap" }}>
+                <span className="ride-togo-figures">
+                  {vehicleName(timedFirst.vehicle)} {clockOf(timedFirst.departs_at)}
+                </span>
+                {!timedFirst.next_at && <span style={{ overflow: "hidden", textOverflow: "ellipsis" }}>{t("No later one within the hour.")}</span>}
               </p>
             )}
             <dl>

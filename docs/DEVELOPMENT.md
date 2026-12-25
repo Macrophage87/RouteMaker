@@ -10876,6 +10876,21 @@ added; every figure below is our default, unmeasured.
   it only once past. One within 30 m past a turn is said with the turn's "now" (`WARNING_WITH_TURN_M`), a
   flagged junction there by its junction alone (`junctionText`). The cue
   bench's `warning` rule lists one that was never said.
+- **Kept until said** (`rideCues.ts` `keptUntilSaid`): besides the warnings, a busy road a path crosses, and a stop or the
+  end reached, which waits for the turn being said and is said after the next one's "now", before a turn's warning.
+- **Walk your bike** (`rideCues.ts` `walkBeside`): the turn leads the card where a walk starts within 40 m of it
+  (`NOTE_AT_TURN_M`), the walk on the small line until its end. Its words, lost or late, are said inside it with what is left
+  ("Walk your bike for 200 feet."), to 10 m from its end; so is a walk the ride starts in.
+- **The card in the last metre** before a corner keeps the turn (`nextAction`), as for 5 m past it.
+- **Not arrived with a turn or a busy road ahead** (`RideState.endHeldAt`): within 20 m of the end the arrival waits until it
+  is made (3 m past it; a road crossed, 10 m past its near side), at most 45 s (`END_HELD_MS`), on rough fixes or none too; not for one
+  in the last 5 m. Our defaults, unmeasured.
+- **On foot** (`walkCues.ts`), a turn and a crossing within 10 m (`WITH_CROSSING_M`) are one cue: "Right, then cross M
+  Street at the signal." A walk after the line never cuts off the dock's or the stop's sentence. Off a bus, its cues wait
+  for walking pace at the stop, or 20 s at that pace (`OFF_BUS_MS`). Our defaults, unmeasured.
+- **End mountain biking** counts no trail piece the route walks (`mtbDone.ts`).
+- **The first timed train or bus** is a line on the card on the way to it ("Red Line 11:47 PM"), with "No later one within the
+  hour." where the plan has none.
 - **Snow or ice reported ahead** (`iceAhead.ts`, the owner, 2026-12-24): a rider's current report within 40 m of the
   line (`ICE_NEAR_M`, the server's `NEAR_M`) is said once, as a road hazard is, and the cold alone never; the reports are
   asked by the whole route's box, whatever the weather, at the start, every 5 min and after the rider's own report.
