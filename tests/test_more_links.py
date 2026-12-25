@@ -284,6 +284,22 @@ def test_a_pittsburgh_or_western_maryland_trail_links_its_land_manager() -> None
     assert more_links.link_for("Dirt Dealer", area=WMP, point=alameda)["system"] == "Alameda Park"
 
 
+def test_a_trail_from_pennsylvania_to_maine_links_its_land_manager() -> None:
+    for area, point, system, site in (
+        ("pennsylvania-south-jersey", (-75.216, 40.05), "Wissahickon Valley Park", "phila.gov"),
+        ("new-york-city", (-73.475, 40.835), "Stillwell Woods Preserve", "nassaucountyny.gov"),
+        ("new-england", (-70.992, 42.491), "Lynn Woods", "lynnma.gov"),
+        ("upstate-new-york", (-76.298, 42.76), "Bear Swamp State Forest", "dec.ny.gov"),
+    ):
+        link = more_links.link_for(None, area=area, point=point)
+        assert link is not None and link["system"] == system
+        assert site in link["url"]
+        assert more_links.link_for("Loop 3", area=area) is None
+    # New York has two Bear Swamp State Forests: the page is Cayuga County's.
+    otsego = (-74.68, 42.69)
+    assert more_links.link_for("Bear Swamp Trail", area="upstate-new-york", point=otsego) is None
+
+
 def test_the_trail_panel_never_gives_more_in_a_joined_area(settings) -> None:
     from config import settings as config_settings
     from core import segment_info

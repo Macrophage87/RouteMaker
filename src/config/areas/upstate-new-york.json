@@ -1,0 +1,12 @@
+{
+ "_about": "The rest of New York (Albany, Syracuse, Rochester, Buffalo, the Adirondacks, the Catskills), northeast Pennsylvania (Allentown, Bethlehem, Scranton, Wilkes-Barre, State College, Williamsport) and Warren County NJ, across from Easton: the last of the four parts from Pennsylvania to Maine. Part of the home map (config.settings.COVERAGE_JOINED), off until its first map is built. Whole counties, by the pieces of docs/chunked-build/pieces.json, so with the areas before it no county is left out. The boxes say where points are taken and which layers (base map, places, elevation) are fetched. The road clip takes the outline (US Census Bureau TIGER/Line 2023 counties, public domain, 2 km buffer, cut to the boxes, less the home box and the outlines before it, cut at the Canadian line), so the boxes' corners of Ontario and Quebec bring no roads in. Drawn by scripts/areas/draw_north_outlines.py.",
+ "states": ["NY", "PA", "NJ"],
+ "outline": "upstate-new-york-outline.geojson",
+ "boxes": [
+  [-79.78, 40.4, -73.28, 42.65],
+  [-79.09, 42.65, -73.22, 43.55],
+  [-76.47, 43.55, -73.23, 44.4],
+  [-75.86, 44.4, -73.27, 44.75],
+  [-75.43, 44.75, -73.31, 45.02]
+ ]
+}

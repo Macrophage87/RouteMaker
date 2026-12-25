@@ -86,7 +86,10 @@ item metadata, the licence texts verbatim) are in the fixture READMEs named belo
 - Also: **the outlines of Pennsylvania, West Virginia, Delaware and Virginia** (OSM relations 162109,
   162068, 162110 and 224042, ODbL), simplified together to about 0.001 degrees, read from
   polygons.openstreetmap.fr on 2026-12-23, in `src/core/geodata/state-outlines.geojson`: a ride is
-  told only of the closure sources of the states it enters (`core.workzones.SOURCE_STATES`).
+  told only of the closure sources of the states it enters (`core.workzones.SOURCE_STATES`). The
+  outlines of New Jersey, New York and the six New England states beside them are not OSM's: US Census
+  Bureau TIGER/Line 2023 states, public domain, to about 0.002 degrees, read 2026-12-24, by
+  `scripts/build_state_outlines.py`.
 - Also: **the Washington Monument grounds and Constitution Gardens** (v0.12.4,
   `src/routemaker/mallgrounds.py`): the grounds' two outlines and the six walk-only places
   (the Monument's plaza, the Vietnam Veterans Memorial, the Three Soldiers, the Vietnam Women's
@@ -652,7 +655,7 @@ item metadata, the licence texts verbatim) are in the fixture READMEs named belo
 - Credit: `Wilderness Connect, University of Montana`
 - Dataset: **Wilderness Areas in the United States**, ArcGIS item
   `52c7896cdfab4660a595e6f6a7ef0e4d`, redrawn yearly from the agencies' own boundaries. Fetched
-  2026-12-24 by `scripts/build_wilderness.py`: the 36 areas that touch the map's areas, simplified
+  2026-12-24 by `scripts/build_wilderness.py`: the 58 areas that touch the map's areas, simplified
   to about 5 m in `src/core/geodata/wilderness.geojson` (the rebuild's rule,
   `restricted_areas.wilderness_closures`; its `boxes` are the map boxes asked for) and about 10 m in
   `frontend/src/amenity-data/wilderness.json` (the map).
@@ -1014,14 +1017,18 @@ No credit: nothing from these is used.
   Washington and Westmoreland PA; Monongalia WV; v0.37.0, off until built), and the state file
   again for the rest of Virginia, the rest of West Virginia, and Delaware with the rest of Maryland
   (`virginia-rest`, `west-virginia`, `maryland-delaware`; v0.47.0, off until built; drawn by
-  `scripts/areas/draw_outlines.py`). Pennsylvania's
+  `scripts/areas/draw_outlines.py`). The four areas from Pennsylvania to Maine take the TIGER/Line
+  2023 counties and states instead (`tl_2023_us_county.zip`, `tl_2023_us_state.zip`, public domain,
+  from <https://www2.census.gov/geo/tiger/TIGER2023/>, read 2026-12-24), which run out over the water
+  and hold the Canadian line (`scripts/areas/draw_north_outlines.py`). Pennsylvania's
   OpenStreetMap extract comes from Geofabrik like the others when that area is on.
   The whole county file, simplified, also draws the maps on the help page Where it works
   (`docs/generator/coverage-map.json`, by `scripts/areas/draw_coverage_map.py`; 2026-12-23).
 - Dataset: **2023 cartographic boundary files, 1:500,000**: places for Delaware, Florida, Maryland,
   Virginia and West Virginia (`cb_2023_<10, 12, 24, 51, 54>_place_500k`; Delaware's added
   2026-12-22), county subdivisions for Pennsylvania
-  (`cb_2023_42_cousub_500k`). The outlines of the cities and towns with a 311 website of their own,
+  (`cb_2023_42_cousub_500k`), and, retrieved 2026-12-24, for New Jersey, New York and New England
+  (`cb_2023_<09, 23, 25, 33, 34, 36, 44, 50>_cousub_500k` and `cb_2023_36_place_500k`). The outlines of the cities and towns with a 311 website of their own,
   for the 311 log (`core.report_log.town`), in `src/core/geodata/report311-towns.geojson`, by
   `scripts/build_report311_towns.py`. Retrieved 2026-12-21 from
   <https://www2.census.gov/geo/tiger/GENZ2023/shp/>. The websites themselves are listed in
@@ -2458,6 +2465,13 @@ jurisdiction's own page that links it:
 - Maryland's numbered state roads, and Calvert County, which has no online form: MDOT SHA
   Customer Care (roads.maryland.gov, "Contact Us").
 
+Pennsylvania to Maine (four areas, off until built): eight more states and 96 places, the largest
+first, each linked in `frontend/src/lib/report311Sites.ts` and read 2026-12-24. NJDOT, MassDOT,
+NHDOT, Hartford, Syracuse and Buffalo refuse automated reading (403), so their pages were not opened; they and their
+numbers are from a web search of 2026-12: open them by hand before their area goes on. The
+SeeClickFix portals were not opened either: each address is the one the city's own site links.
+Everywhere else goes to the state's page.
+
 Which applies to a spot: inside DC from DC's boundary (core/geodata/dc-boundary.geojson); elsewhere
 from the county or city the self-hosted Photon names for the spot (OpenStreetMap's administrative
 boundaries; core/report_log.py).
@@ -2561,3 +2575,12 @@ boundaries; core/report_log.py).
   <https://dnr.maryland.gov/publiclands/Pages/eastern/tuckahoe.aspx>) for `maryland-delaware`,
   each read 2026-12-22 and placed by name; `LAND_MANAGERS` in `src/routemaker/more_links.py`.
   Links only.
+- **Pennsylvania to Maine trail land managers** (off until built): 285 entries in four areas (44
+  in `pennsylvania-south-jersey`, 24 in `new-york-city`, 104 in `new-england`, 113 in
+  `upstate-new-york`; a place on a border is in both), each linked to its manager's own page (state
+  parks and forests, NYS DEC, the National Park Service, counties, towns and land trusts), read
+  2026-12-24 and placed by OpenStreetMap outlines read the same day;
+  `src/core/geodata/land-managers-<area>.json`, written by `scripts/build_land_managers.py`. Not
+  listed, their pages refusing automated reading: Massachusetts DCR's parks, New Jersey's state
+  parks, the Allegheny, White Mountain and Green Mountain National Forests, Raystown Lake and New
+  York City's parks. Trails there get no link. Links only.
