@@ -498,6 +498,11 @@ export function offersAssist(preset: PresetId): boolean {
   return STARTS[preset].assist === true && !offersBike(preset);
 }
 
+/** The ride type a transit or share-bike plan's own detour or nearby search rides as: an own bike with a motor is an e-bike. */
+export function plainPreset(dials: Pick<Dials, "assist">, preset: PresetId): PresetId {
+  return preset === "bike-transit" && dials.assist ? "ebike" : "default";
+}
+
 /** Own bike + transit's hills start with electric assist: the E-bike ride type's (core.presets transit_hills). */
 export function assistHills(preset: PresetId, assist: boolean): number {
   return STARTS[assist && preset === "bike-transit" ? "ebike" : preset].hills;

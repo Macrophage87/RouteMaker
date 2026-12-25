@@ -14,6 +14,7 @@ import { writeGpx } from "./lib/gpx.ts";
 import { parseGpx } from "./lib/gpxParse.ts";
 import { planFromGpx } from "./lib/gpxPlan.ts";
 import { exportOf } from "./lib/gpxText.ts";
+import { requestNearest } from "./lib/nearest.ts";
 import { decodePlan, encodePlan } from "./lib/planHash.ts";
 import type { PresetId } from "./lib/presets.ts";
 import { approachWords, legDials, rideLegOf, rideNowDials, rideTripOf, shareBikeOf } from "./lib/rideTrip.ts";
@@ -180,4 +181,18 @@ test("a GPX file of an e-bike trip opens on the e-bike again", () => {
   const opened = (preset: PresetId) => planFromGpx(parseGpx(writeGpx(exportOf({ ...route(preset, [], true), climb_m: 0, descent_m: 0, attribution: [], dials: answered } as never, ENDS)))).dials;
   assert.deepEqual([opened("bikeshare-transit")?.bike, opened("bikeshare-transit")?.assist], ["ebike", undefined]);
   assert.deepEqual([opened("bike-transit")?.bike, opened("bike-transit")?.assist], [undefined, true]);
+});
+
+test("the way to the nearest water on an own e-bike is ridden as E-bike, else as Everyday", async () => {
+  const sent = async (assist: boolean) => {
+    let body: Record<string, unknown> = {};
+    const place = { id: "n1", kind: "water" as const, point: at(100, 0), title: "Water", details: [] };
+    await requestNearest(at(0, 0), [place], "bike-transit", startDials("bike-transit", null, null, assist), async (_url: string, init: RequestInit) => {
+      body = JSON.parse(String(init.body)) as Record<string, unknown>;
+      return new Response("{}", { status: 500 });
+    });
+    return [body.preset, body.assist, body.hills];
+  };
+  assert.deepEqual(await sent(true), ["ebike", undefined, startDials("ebike").hills]);
+  assert.deepEqual(await sent(false), ["default", undefined, 0]);
 });

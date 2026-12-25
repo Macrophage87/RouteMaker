@@ -71,7 +71,7 @@
       "dials": {"stress":60,"hills":0,"when":"weekend","carrying":null,"assist":true},
       "link": "#q=jol2OwkvtHj1B82C&preset=bike-transit&v=2&stress=60&hills=0&when=weekend&assist=1",
       "request": {"points":[[-77.0317,38.9076],[-77.0402,38.9215]],"preset":"bike-transit","stress":60,"hills":0,"when":"weekend","assist":true},
-      "nearest": {"points":[[-77.0317,38.9076],[-77.03,38.92]],"preset":"default","stress":60,"hills":0,"when":"weekend","assist":true}
+      "nearest": {"points":[[-77.0317,38.9076],[-77.03,38.92]],"preset":"ebike","stress":60,"hills":0,"when":"weekend"}
     },
     {
       "preset": "rebalance",

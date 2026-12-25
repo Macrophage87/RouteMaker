@@ -318,7 +318,7 @@ def test_a_share_bike_after_parking_an_own_e_bike_is_a_classic(monkeypatch) -> N
     moment = transit.moment_of(at(2026, 9, 30, 8))
     trip = transit.Plan(OWN_TYPE, [option], moment, [])
     dials = routing.Dials(assist=True, hills=presets.EBIKE_HILLS, cycling_speed_kmh=None)
-    for later in api._later_rides(trip, OWN_TYPE, dials, None).values():
+    for later in api._later_rides(trip, OWN_TYPE, 0.0, dials).values():
         later() if callable(later) else later.result()
     (used,) = seen
     classic = presets.BIKESHARE_BIKES["classic"]
