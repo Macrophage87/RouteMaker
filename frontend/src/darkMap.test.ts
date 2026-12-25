@@ -391,9 +391,8 @@ test("street and trail names on the dark map: light text on the Protomaps dark f
   for (const strong of STRENGTHS) {
     const paint = roadLabelPaint(strong, true);
     assert.equal(paint["text-halo-color"], ROAD_LABEL.darkHalo);
-    const [, , pathColour, street] = paint["text-color"] as [string, unknown, string, string];
-    // A trail name's own colour, where it has no blaze (blazeLabels.test.ts holds the blazes').
-    for (const colour of [street, pathColour, (trailLabelPaint(strong, true)["text-color"] as string[]).at(-1) as string]) {
+    // A trail name's own colour, where it has no blaze (blazeLabels.test.ts and lib/blazeNames.test.ts hold the blazes').
+    for (const colour of [paint["text-color"] as string, (trailLabelPaint(strong, true)["text-color"] as string[]).at(-1) as string]) {
       const ratio = contrastRatio(colour, ROAD_LABEL.darkHalo);
       assert.ok(ratio >= (strong ? 15 : 7), `${strong ? "strong" : "plain"} ${colour} ${ratio.toFixed(2)}:1 on the dark halo`);
     }

@@ -6804,6 +6804,7 @@ def build_handlers(
         trips = context.reference_dir / bikeshare_corridors.FILE_NAME
         steps = {
             "named trail runs": lambda: trail_routes.derive_trail_runs(schema),
+            "trail blazes carried along": lambda: trail_routes.derive_blazes(schema),
             "calm runs (paths, roads)": lambda: trail_routes.derive_calm_runs(schema),
             "trails beside a road": lambda: trail_routes.derive_roadside(schema),
             "major bike corridors, rows set": lambda: major_corridors.apply(schema, major),

@@ -53,7 +53,14 @@ def test_every_named_color_is_in_the_palette() -> None:
 def test_osmc_symbol_gives_its_way_color() -> None:
     assert trail_routes.osmc_blaze("red:white:red_bar") == "red"
     assert trail_routes.osmc_blaze("yellow:white:yellow_lower") == "yellow"
-    assert trail_routes.osmc_blaze(":white:blue_bar") is None
+    # The line's color is not the paint where the sign shows neither: the foreground is.
+    assert trail_routes.osmc_blaze("blue::white_stripe") == "white"
+    assert trail_routes.osmc_blaze("gray:gray:white_stripe") == "white"
+    assert trail_routes.osmc_blaze(":white:blue_bar") == "blue"
+    # The line's color wins where the sign shows it, and where the sign has no color.
+    assert trail_routes.osmc_blaze("red:red:white_arrow") == "red"
+    assert trail_routes.osmc_blaze("yellow:white:shell") == "yellow"
+    assert trail_routes.osmc_blaze("") is trail_routes.osmc_blaze(None) is None
     assert trail_routes.relation_blaze({"osmc:symbol": "blue:white", "colour": "red"}) == "blue"
     assert trail_routes.relation_blaze({"colour": "#ff8c00"}) == "orange"
     assert trail_routes.relation_blaze({"name": "Trail"}) is None
@@ -123,6 +130,14 @@ def test_relations_that_agree_give_their_color_and_disagreeing_ones_none() -> No
     disagree = [("Park Loop", "orange"), ("Long Walk", "white")]
     assert trail_routes.way_blaze({"highway": "path"}, "Connector", disagree) is None
     assert trail_routes.way_blaze({"highway": "path"}, "Connector", []) is None
+
+
+def test_a_name_that_says_a_color_takes_no_other_from_a_trail_sharing_its_way() -> None:
+    both = [("White Loop Trail", "white"), ("Orange Trail", "orange")]
+    assert trail_routes.way_blaze({}, "White Loop", both) == "white"
+    assert trail_routes.way_blaze({}, "Red Trail", [("Long Traverse", "white")]) is None
+    # The trail's own relation still settles it.
+    assert trail_routes.way_blaze({}, "Red Trail", [("Red Trail", "white")]) == "white"
 
 
 def test_the_extracts_route_relations_give_each_way_its_blazes(tmp_path) -> None:

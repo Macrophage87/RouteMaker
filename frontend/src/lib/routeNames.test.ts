@@ -5,7 +5,7 @@ import assert from "node:assert/strict";
 import type { DescriptionEntry, RouteResponse } from "./api.ts";
 import { ROUTE_NAME_LAYER_ID, ROUTE_NAME_MIN_M, ROUTE_NAME_SOURCE_ID, addRouteNames, setRouteNames, namedStretches, routeNameFeatures, routeNameLayer, routeNamePaint, sliceLine } from "./routeNames.ts";
 import { RIDE_LABEL_LAYERS } from "./rideLabelOrder.ts";
-import { ROAD_LABEL, TRAIL_LABEL } from "../stressStyle.js";
+import { BLAZE_LABEL, ROAD_LABEL, contrastRatio } from "../stressStyle.js";
 
 // A straight line east along the equator, about 1,113 m long (0.01 degrees), its vertices every 0.001 degrees.
 const LINE: [number, number][] = Array.from({ length: 11 }, (_, i) => [i / 1000, 0]);
@@ -62,15 +62,41 @@ test("sliceLine keeps the vertices inside and ends on the cut points", () => {
   assert.deepEqual(sliceLine(coords, along, 50, 250), [[0.5, 0], [1, 0], [2, 0], [2.5, 0]]);
 });
 
-test("the layer is in the street names' face, size and halo; the ride's size is theirs; a path is purple", () => {
+test("the layer is in the street names' face, size and halo; the ride's size is theirs", () => {
   const plan = routeNameLayer("src", false, false);
   assert.equal(plan.layout["symbol-placement"], "line");
   assert.deepEqual(plan.layout["text-font"], [ROAD_LABEL.font]);
   assert.equal(plan.layout["text-size"], ROAD_LABEL.size);
   assert.equal(routeNameLayer("src", true, false).layout["text-size"], ROAD_LABEL.rideSize);
   assert.equal(plan.paint["text-halo-width"], ROAD_LABEL.haloWidth);
-  assert.deepEqual(routeNamePaint(false)["text-color"], ["case", ["get", "path"], TRAIL_LABEL.color, ROAD_LABEL.color]);
-  assert.deepEqual(routeNamePaint(true)["text-color"], ["case", ["get", "path"], TRAIL_LABEL.strongColor, ROAD_LABEL.strongColor]);
+});
+
+test("a blazed trail on the route is named in its blaze, readable on its halo; any other name is the street names' grey", async () => {
+  // Stephen, 2026-12-25: the route's names were dark along a trail whose turn card showed an orange blaze.
+  const { expression, latest } = await import("@maplibre/maplibre-gl-style-spec");
+  for (const strong of [false, true]) {
+    const paint = routeNamePaint(strong);
+    const says = (property: "text-color" | "text-halo-color", properties: object) => {
+      const compiled = expression.createExpression(paint[property] as never, latest.paint_symbol[property] as never);
+      assert.equal(compiled.result, "success");
+      return String((compiled.value as unknown as { evaluate: (g: object, f: object) => unknown }).evaluate({ zoom: 14 }, { properties }));
+    };
+    for (const [blaze, color] of Object.entries(BLAZE_LABEL.light)) {
+      assert.equal(says("text-color", { path: true, blaze }), color);
+      assert.ok(contrastRatio(color, says("text-halo-color", { path: true, blaze })) >= 4.5, blaze);
+    }
+    assert.equal(says("text-halo-color", { path: true, blaze: "white" }), BLAZE_LABEL.darkHalo);
+    for (const path of [true, false]) assert.equal(says("text-color", { path }), strong ? ROAD_LABEL.strongColor : ROAD_LABEL.color);
+  }
+});
+
+test("a trail with its blaze on part of its way is one name in that color; two colors are two names", () => {
+  const blazed = (from: number, to: number, street: string, blaze?: string, onto?: string) => ({ ...stretch(from, to, street, "path"), blaze, ...(onto ? { turn: { onto } } : {}) }) as DescriptionEntry;
+  const names = (...entries: DescriptionEntry[]) => routeNameFeatures(route(entries)).features.map((f) => f.properties);
+  assert.deepEqual(names(blazed(0, 300, "Orange Trail"), blazed(300, 600, "Orange Trail", "orange"), blazed(600, 1000, "Orange Trail")), [{ name: "Orange Trail", path: true, blaze: "orange" }]);
+  assert.deepEqual(names(blazed(0, 500, "Ridge Trail", "orange"), blazed(500, 1000, "Ridge Trail", "white")).map((p) => p.blaze), ["orange", "white"]);
+  // The blaze is the turn's trail's, not this street's.
+  assert.deepEqual(names(blazed(0, 1000, "Park Road", "red", "Red Trail")), [{ name: "Park Road", path: true }]);
 });
 
 test("a street on the route is named short, as the other streets are; a path as written but in a ride", async () => {

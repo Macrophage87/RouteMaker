@@ -111,6 +111,7 @@ import { PENN_COLOUR, RAIL_STATIONS, stationById } from "./lib/railData.ts";
 import { ROUTE_NAME_LAYER_ID, addRouteNames, routeNameField, setRouteNames, type RouteNamesMap } from "./lib/routeNames.ts";
 import { ROUTE_MILES_SOURCE_ID, applyMileSizes, applyMileUnits, routeMileFeatures, routeMileLayers } from "./lib/routeMiles.ts";
 import { metricFirst, subscribeUnits } from "./lib/units.ts";
+import type { BlazeNamesMap } from "./lib/blazeNames.ts";
 import type { MtbAreaMap } from "./lib/mtbAreas.ts";
 import { addRailStations, setRailFlavour, LABEL_FONT, RAIL_LAYERS, RIDE_STATION_NAME_SIZE, ROUTE_BOTTOM_LAYER, setRailVisibility, stationNamesTarget } from "./lib/railLayer.ts";
 import { applyRideLabelOrder, climbsTarget, isNameLayer, raiseNames, type LabelHomes } from "./lib/rideLabelOrder.ts";
@@ -2683,6 +2684,23 @@ export function MapView(props: Props) {
           offUnits();
           areas.stop();
         };
+      })
+      .catch(() => {});
+    return () => {
+      gone = true;
+      stop();
+    };
+  }, []);
+
+  // The base map's trail names in their blaze (lib/blazeNames.ts), loaded after the first screen as the badges.
+  useEffect(() => {
+    const map = mapRef.current;
+    if (!map) return;
+    let stop = () => {};
+    let gone = false;
+    void import("./lib/blazeNames.ts")
+      .then(({ syncBlazeNames }) => {
+        if (!gone) stop = syncBlazeNames(map as unknown as BlazeNamesMap);
       })
       .catch(() => {});
     return () => {
