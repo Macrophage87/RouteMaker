@@ -42,6 +42,13 @@ procedure"). A normal release takes about an hour. The owner is asked once.
    what it cannot make fail. One agent builds the page and drives it in a browser: plan, open a
    link and a GPX file, save, load, start a ride. A crash, lost data or an unsafe route holds the
    release; the rest goes to the next one.
+   **Battery panel** (the owner, 2026-12-25: "another panel for each release would be battery
+   efficiency. It's pretty good, but i'm always looking for more efficiency there"). Two agents:
+   one reads the release's changes for anything that uses more of a phone's battery (GPS, map
+   redraws, timers, network calls, wake locks, animation); the other looks across the whole app
+   for savings, starting with Ride with the screen on. Each measures where it can: redraws, timers
+   or requests over the same simulated ride, on this version and the last. Unexplained extra drain
+   holds the release; savings go to the next one.
 3. **Local checks before each push** (for a pull request, `merge_pr.py` runs the quick ones): `ruff check src tests scripts mcp`, `ruff format --check src
    tests scripts mcp`, `npm test` and `npm run build` in `frontend/` if it changed, and pytest for
    the areas touched. The full suites, browser and a11y included, are CI's run on the release
@@ -55,19 +62,22 @@ procedure"). A normal release takes about an hour. The owner is asked once.
    changes only through a pull request, so a fast-forward push is refused). The merge commit has
    the tested head's tree, and the Release workflow and the agent take the head's `test` and
    `a11y` for it (`cd_logic.py merged-pr`). If main has moved, merge main into the branch and let
-   CI pass first. The Release workflow then builds the image and makes the tag by itself
+   CI pass first. The Release workflow then builds the api image, tests and builds the front end, and makes the tag by itself
    (`.github/workflows/release.yml`); nothing waits for approval in GitHub. It runs only on the
    push that bumps the version, so if that run fails, run it by hand (Actions, Release, Run
    workflow, on main).
-6. **Beta.** The agent deploys the tag on its next pass (about 10 minutes) and the release notes
+6. **Beta.** The agent deploys the tag on its next pass (about 10 minutes): it pulls what the
+   workflow built (v0.51.0's front end is still built on the server, about 45 minutes). The release notes
    post to Discord by themselves. If it holds the tag, its report names the one line to send the
    owner: `auto-release.sh ship-held vX.Y.Z` with `--map RUN_URL`, `--no-map` or `--accept` as it
    says. No dry run first: ship-held makes every check before it changes anything. No tmux
    needed, except with `--map`: a dropped connection never leaves the site down, but with `--map`
    it rolls the deploy back (docs/BETA-RUNBOOK.md, ship-held).
    **Then try it.** Once the beta serves the new version, one agent does "The try-out" below.
-7. **A map.** The data pull request that follows a map build adds the map's notes,
-   `docs/releases/maps/<build>.md` (docs/releases/README.md, "Map releases"). Once that release
+7. **A map.** A mistake on some of its roads does not stop it: spot fix it on the machine serving
+   the map, the home PC or the beta (docs/OPERATIONS.md, "A mistake found in a finished map: stop, or
+   spot fix"). The data pull request that follows a map build adds the
+   map's notes, `docs/releases/maps/<build>.md` (docs/releases/README.md, "Map releases"). Once that release
    is deployed and the map is live on the beta, the agent publishes the map's data release on
    GitHub and posts the notes to the changelog, linked to each other (docs/BETA-RUNBOOK.md, "Map
    releases").
@@ -125,7 +135,8 @@ copyable box.
 
 - The owner's go before main: a tag is never moved, and a tag deploys to the beta he rides on.
 - The agent's database snapshot before a migration, with automatic rollback: protects beta's data.
-- The image provenance check: only an image the Release workflow built from the tagged commit runs.
+- The image provenance check: only an image, and only a front end, that the Release workflow built
+  from the tagged commit goes on the beta.
 - `test` and `a11y` green on the exact tree: it is the one full test of the release.
 - One reviewer on every pull request into the release branch, and the merge script.
 

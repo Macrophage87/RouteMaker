@@ -24,7 +24,7 @@ NOT_A_SETTING = {
     "how the answer is made": "confirm_long quick candidates corridors options lang"
     " debug_junctions debug_timing",
     "a ride's re-plan": "blocked_lines left_line heading ride_replan dirt_ridden ahead_only"
-    " dirt_closed mtb_done keep_bike",
+    " dirt_closed mtb_done keep_bike avoid_stations",
     "an opened file's line": "follow follow_exact",
     "kept on the device, for every plan": "run_pace_kmh avoid_stairs",
     "retired": "avoid_gravel",

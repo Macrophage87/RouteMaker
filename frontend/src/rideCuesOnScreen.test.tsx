@@ -403,3 +403,92 @@ test("off a re-route just made, 'finding a new way' is said only when one is ask
     globalThis.fetch = real;
   }
 });
+
+test("walk your bike: with the turn on the card, then till its end", async () => {
+  const walk = { kind: "walk", from_m: 300, to_m: 400, from_mi: 0, to_mi: 0, street: null, tier: null, facility: null, text: "Walk your bike here.", turn: null };
+  const r = await riding(twoTurns([walk]));
+  for (let e = 200; e <= 295; e += 5) await r.go(at(e, 0), 5, 90);
+  assert.match(r.card(), /B Street.*Walk your bike for 330 ft/);
+  for (let n = 0; n <= 85; n += 5) await r.go(at(300, n), 5, 0);
+  assert.match(r.card(), /C Street.*Walk your bike for \d+ ft/);
+  for (let n = 90; n <= 120; n += 5) await r.go(at(300, n), 5, 0);
+  assert.doesNotMatch(r.card(), /Walk your bike/);
+  await r.done();
+  await r.screen.unmount();
+});
+
+test("a steep downhill is said and on the small line near it, never in the next turn's place", async () => {
+  const m = Array.from({ length: 21 }, (_, i) => i * 30);
+  const profile = { interval_m: 30, m, elevation_m: m.map((at) => 100 - 0.12 * Math.min(Math.max(at - 210, 0), 120)), grade_pct: m.map(() => 0), climbs: [] };
+  const r = await riding({ ...routeOf([at(0, 0), at(600, 0)]), profile } as never);
+  await r.go(at(5, 0), 5, 90);
+  assert.doesNotMatch(r.card(), /steep/i);
+  for (let e = 10; e <= 100; e += 5) await r.go(at(e, 0), 5, 90);
+  assert.match(r.card(), /In \d+ ft.*steep downhill\./);
+  await r.heard();
+  assert.equal(spoken.filter((s) => /steep downhill/.test(s)).length, 1, spoken.join(" | "));
+  for (let e = 105; e <= 350; e += 5) await r.go(at(e, 0), 5, 90);
+  assert.doesNotMatch(r.card(), /steep/i);
+  await r.done();
+  await r.screen.unmount();
+});
+
+/** 300 m on A Street, then left onto B Street for the last 12 m. */
+function shortLastTurn(): Record<string, unknown> {
+  const left = { movement: "left", onto: "B Street", control: null, severity: null };
+  const stretch = (from_m: number, to_m: number, street: string, turn: unknown, text: string) => ({ kind: "stretch", from_m, to_m, from_mi: 0, to_mi: 0, street, tier: 1, facility: null, text, turn });
+  return routeOf([at(0, 0), at(300, 0), at(300, 12)], [stretch(0, 300, "A Street", null, "A Street."), stretch(300, 312, "B Street", left, "Left onto B Street.")]);
+}
+
+test("stopped just short of a last turn with no fix since (the app sends none standing still): the ride still arrives, a walk from the dock after it or not", async () => {
+  const [{ bikeshareRoute }, { rideLegOf }] = [await import("./testSupport/shareRide.ts"), await import("./lib/rideTrip.ts")];
+  const end = at(300, 12);
+  const walk_end = { geometry: { type: "LineString", coordinates: [end, at(300, 200)] }, distance_m: 188, duration_s: 150, to: "the finish" };
+  const shared = { ...shortLastTurn(), preset: "bikeshare", bikeshare: { ...bikeshareRoute().bikeshare!, walk_start: null, walk_end } };
+  const leg = rideLegOf(shared as never, [at(0, 0), at(300, 200)], false);
+  assert.ok(leg.trip?.onward?.length, "a walk follows the dock");
+  for (const [route, over] of [[shortLastTurn(), {}], [shared, { trip: leg.trip, points: leg.points, preset: leg.preset }]] as const) {
+    await withTicks(async (silent) => {
+      const r = await riding(route, over as Partial<Props>);
+      for (let e = 0; e < 299; e += 5) await r.go(at(e, 0), 5, 90);
+      await r.go(at(299, 0), 0, 90);
+      await silent(r, 90);
+      await r.done();
+      const card = r.card();
+      await r.screen.unmount();
+      assert.doesNotMatch(card, /B Street/, spoken.join(" | "));
+    });
+  }
+});
+
+test("the dock's sentence is not cut off by the walk's first turn", async () => {
+  const synth = window.speechSynthesis as unknown as { speaking: boolean; speak: (u: { text: string }) => void; cancel: () => void };
+  const real = { speak: synth.speak, cancel: synth.cancel };
+  const words = "Dock at M Street. Walk 250 feet to the finish.";
+  const walk = walkPart({ coordinates: [at(200, 0), at(200, 80)], turns: [{ movement: "left", street: null, point: at(200, 3) }], to: null } as never)!;
+  const r = await riding(routeOf([at(0, 0), at(200, 0)]), { trip: { approach: null, finish: { shown: words, spoken: words }, rest: null, onward: [walk] } as never });
+  let cut = false;
+  // The dock's sentence goes on being said until the test ends it.
+  let end = () => {};
+  synth.speak = (u) => {
+    if (u.text !== words) return real.speak(u);
+    spoken.push(u.text);
+    synth.speaking = true;
+    end = () => ((synth.speaking = false), (u as { onend?: () => void }).onend?.());
+  };
+  synth.cancel = () => void (cut ||= synth.speaking);
+  try {
+    for (let e = 100; e <= 195; e += 5) await r.go(at(e, 0), 5, 90);
+    await r.go(at(200, 1), 1.3, 0);
+    await r.heard();
+    assert.equal(spoken.at(-1), words, spoken.join(" | "));
+    assert.equal(cut, false);
+    end();
+    await r.heard();
+    assert.equal(spoken.at(-1), "Left now.");
+  } finally {
+    Object.assign(synth, real, { speaking: false });
+    await r.done();
+    await r.screen.unmount();
+  }
+});

@@ -29,7 +29,7 @@ import { haversineM, knownOutside, type LonLat } from "./geo.ts";
 import { PLAN_TYPE_PREFIX, parseDialsComment, type GpxFile, type GpxPoint, type GpxRoute } from "./gpx.ts";
 import { fitMtbLevel, isMtb } from "./mtbMode.ts";
 import { DEFAULT_PRESET, resolvePreset, type PresetId } from "./presets.ts";
-import { fitSharpTurnWeight, fitWaitWeight, isCarrying, isWhen, fitTrailLevel, offersAtvTrails, offersEasyMtb, offersPaved, offersStopsAndTurns, type Dials } from "./dials.ts";
+import { fitSharpTurnWeight, fitWaitWeight, isCarrying, isWhen, fitTrailLevel, offersAtvTrails, offersBike, offersEasyMtb, offersPaved, offersStopsAndTurns, type Dials } from "./dials.ts";
 import { cumulative, dedupe, fidelity, placesAlong, refineVias, significantIndexes, viaPoints, type Fidelity } from "./trackMatch.ts";
 
 /** On the map, or not yet known to be off it (a file opened before the site has said which areas it serves). */
@@ -310,7 +310,8 @@ function rideOf(route: GpxRoute | undefined, notes: ImportNote[]): Pick<Imported
   if (fields.hills !== undefined && Number.isFinite(hills)) dials.hills = hills;
   if (isWhen(fields.when)) dials.when = fields.when;
   if (isCarrying(fields.carrying)) dials.carrying = fields.carrying;
-  if (fields.assist === "1") dials.assist = true;
+  // On a share-bike ride type the motor is its bike choice.
+  if (fields.assist === "1") Object.assign(dials, offersBike(id) ? { bike: "ebike" } : { assist: true });
   // A loop the rider chose (OWNER-DECISIONS 374): without it the last stop would open as the end.
   if (fields.loop === "1") dials.loop = true;
   // "Keep to roads, not trails" (OWNER-DECISIONS 463): without it the plan would reopen on trails.

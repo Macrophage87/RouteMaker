@@ -50,8 +50,14 @@
  {
   "turn": "Cross",
   "road": "Broad Branch Rd NW",
-  "then": "then bear right onto Rock Creek Trl, then right onto Beach Dr NW",
-  "arrow": "turn across bear_right,right"
+  "then": "then bear right onto Rock Creek Trl",
+  "arrow": "turn across bear_right"
+ },
+ {
+  "turn": "Right",
+  "road": "Beach Dr NW",
+  "then": "",
+  "arrow": "turn right"
  },
  {
   "turn": "Finish",

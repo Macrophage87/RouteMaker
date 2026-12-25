@@ -105,8 +105,8 @@ TRIES_FROM = "0.31.2"
 # Each page is read afresh once from this release on (the state row keeps it): its last reading
 # was asked under an older prompt (v0.33.1: one-place structures were left out; v0.44.0: a road
 # closed to motor vehicles counts unless the page lets bicycles through; v0.45.0: the GAP's
-# mileposts and tunnels).
-READ_AFRESH_FROM = "0.45.0"
+# mileposts and tunnels; v0.51.0: `winter`).
+READ_AFRESH_FROM = "0.51.0"
 # Nominatim's usage policy: at most one search a second.
 SEARCH_GAP_S = 1.1
 USER_AGENT = "RouteMaker-closures"
@@ -636,6 +636,10 @@ For each closure give:
   where it gives hours, the days they fall on.
   Use today's date (given below) to place a day the page writes without a year.
 - reason: why it is closed, in a few plain words ("tree down", "bridge repair").
+- winter: true only where the page says winter or the cold season is the whole reason, as for a
+  tunnel or a forest road shut every winter. false where work, damage, a slide, a flood, wildlife
+  or one storm's snow or ice closes it, also where winter is a second reason, or where the page
+  does not say.
 
 Leave out any closure whose last day is before today. A closure the page dated months ago with no
 last day is most likely over: leave it out unless the page says it is still in force. Use only what
@@ -664,6 +668,7 @@ SCHEMA = {
                     "first_day": {"type": "string"},
                     "last_day": {"type": "string"},
                     "reason": {"type": "string"},
+                    "winter": {"type": "boolean"},
                 },
                 "required": [
                     "way",
@@ -674,6 +679,7 @@ SCHEMA = {
                     "first_day",
                     "last_day",
                     "reason",
+                    "winter",
                 ],
                 "additionalProperties": False,
             },
@@ -1136,6 +1142,7 @@ def drawn(
                 "reason": f"{way} closed{': ' + why if why else ''} ({source.name})",
                 "first_day": _day(item.get("first_day")),
                 "last_day": _day(item.get("last_day")),
+                "winter": item.get("winter") is True,
             }
         )
     return out, missed, unread
@@ -1211,7 +1218,9 @@ def apply(
             try:
                 if key in live:
                     before = live[key]
-                    closure = rc.extend(rc.WORKER, before.pk, last or None, first or None)
+                    # None from a drawing kept from before v0.51.0: left as it is.
+                    winter = item.get("winter")
+                    closure = rc.extend(rc.WORKER, before.pk, last or None, first or None, winter)
                     counts["extended"] += (closure.start, closure.end) != (before.start, before.end)
                 elif not all(coverage.inside(p[0], p[1]) for p in line):
                     # Off the map: refused, not held, so far closures don't trip the brake.
@@ -1227,6 +1236,7 @@ def apply(
                         end=last or None,
                         url=source.page,
                         agent_key=key,
+                        winter=bool(item.get("winter")),
                     )
                     counts["entered"] += 1
                     feed.append((closure, True, not last))

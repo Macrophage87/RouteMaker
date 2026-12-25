@@ -3,7 +3,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
-import { BOARDING_MS, CHECKED_PRESETS, LATE_TOLD_S, SWITCH_MIN_S, TRIP_CHECK_MS, TRIP_GONE_SAID, checkedTripOf, lateSaid, switchSaid, tripChecked, tripVerdict } from "./tripCheck.ts";
+import { BOARDING_MS, CHECKED_PRESETS, LATE_TOLD_S, SWITCH_MIN_S, TRIP_CHECK_MS, TRIP_GONE_SAID, checkedTripOf, lateSaid, switchSaid, switchTo, tripChecked, tripVerdict } from "./tripCheck.ts";
 
 const ORANGE = "Ride, Metro to Federal Triangle (Orange Line), ride";
 const BLUE = "Ride, Metro to Federal Triangle (Blue Line), ride";
@@ -99,6 +99,39 @@ test("a delay on the trip still best is said once it is enough later than last s
   assert.deepEqual(late, { kind: "late", arrivesAt: NOW + (1800 + LATE_TOLD_S) * 1000, key: KEYED(ORANGE) });
   assert.equal(tripVerdict(trip, { options: [opt(ORANGE, 1900, true)] }, NOW)?.kind, "same");
   assert.equal(tripVerdict(trip, { options: [] }, NOW), null);
+});
+
+test("a quicker trip gone once asked for by its key is not changed to, check after check", () => {
+  // The Orange Line trip's ride as routed misses its train: only an answer asking for it knows.
+  const riding = { key: KEYED(BLUE), arrivesAt: null };
+  const first = { options: [opt(ORANGE, 1500), opt(BLUE, 2400, true)] };
+  const second = { options: [opt(BLUE, 2400, true)], asked_gone: true };
+  for (let check = 0; check < 3; check += 1) {
+    const verdict = tripVerdict(riding, first, NOW);
+    assert.ok(verdict?.kind === "switch" && verdict.key === KEYED(ORANGE));
+    assert.equal(switchTo(riding, verdict, second), null);
+  }
+});
+
+test("the quicker trip answered is changed to, under the key and name it has now", () => {
+  const riding = { key: KEYED(BLUE), arrivesAt: null };
+  const verdict = { kind: "switch", key: KEYED(ORANGE), label: ORANGE, savedS: 900 } as const;
+  assert.deepEqual(switchTo(riding, verdict, { options: [opt(ORANGE, 1500, true)], asked_gone: false }), verdict);
+  const renamed = { ...opt("Ride, Metro to Smithsonian (Orange Line), ride", 1500, true), key: "k-new" };
+  assert.deepEqual(switchTo(riding, verdict, { options: [renamed] }), { ...verdict, key: "k-new", label: renamed.label });
+});
+
+test("the rider's trip gone, and the one asked for in its place gone too: the trip answered is the one named", () => {
+  const riding = { key: "k-old", arrivesAt: null };
+  const verdict = { kind: "switch", key: KEYED(ORANGE), label: ORANGE, savedS: null } as const;
+  const got = switchTo(riding, verdict, { options: [opt(BLUE, 2400, true)], asked_gone: true });
+  assert.deepEqual(got, { kind: "switch", key: KEYED(BLUE), label: BLUE, savedS: null });
+  // Riding the whole way, or leaving the bike at a station, is not a trip to change to.
+  assert.deepEqual(switchTo(riding, verdict, { options: [opt(RIDE, 2400, true)], asked_gone: true }), { kind: "gone" });
+  assert.deepEqual(switchTo(riding, verdict, { options: [PARKED(2400, true)], asked_gone: true }), { kind: "gone" });
+  // Nor is the trip just found gone, offered again by its estimate.
+  assert.deepEqual(switchTo({ key: KEYED(BLUE), arrivesAt: null }, verdict, { options: [opt(BLUE, 2400, true)], asked_gone: true }), { kind: "gone" });
+  assert.equal(switchTo({ ...riding, parks: true }, verdict, { options: [PARKED(2400, true)], asked_gone: true })?.kind, "switch");
 });
 
 test("the change and the delay are said in words", () => {

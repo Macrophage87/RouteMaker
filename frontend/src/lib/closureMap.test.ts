@@ -9,6 +9,7 @@ import {
   areaClosuresAsk,
   areaClosuresPath,
   closuresKey,
+  drawnAtZoom,
   markerItems,
   viewInside,
   mergeClosures,
@@ -148,6 +149,25 @@ test("a closure whose source says only \"Closed\" says it once, on its card and 
   const bare = item({ title: "Closed", when_text: "Closed through Dec 28", effect: "none", can_bypass: false, effect_text: "Routes go round it." });
   assert.deepEqual([closureCard(bare).heading, closureCard(bare).what], ["Road closed through Dec 28", ""]);
   assert.equal(closureMarkerName(bare), "Road closed. Routes go round it");
+});
+
+test("a winter closure says so, and shows zoomed out only where it changes the route (Stephen, 2026-12-25)", () => {
+  const winter = item({ winter: true, title: "Closed", when_text: "Closed at least through Dec 26", effect: "none", effect_text: "Routes go round it.", can_bypass: false });
+  assert.equal(closureCard(winter).heading, "Closed for winter at least through Dec 26");
+  assert.equal(closureCard(winter).when, "");
+  assert.equal(closureMarkerName(winter), "Closed for winter. Routes go round it");
+  assert.equal(closureCard({ ...winter, bypassed: true }).heading, "Closure you route through");
+  const near = (i: ClosureItem) => closureFeatures([i]).features[0].properties.near;
+  assert.deepEqual([13.9, 14].map((z) => drawnAtZoom(winter, z)), [false, true]);
+  assert.equal(near(winter), 1);
+  for (const effect of ["on_route", "routed_round", "may_still_apply"] as const) {
+    assert.ok(drawnAtZoom({ ...winter, effect }, 9), effect);
+    assert.equal(near({ ...winter, effect }), 0, effect);
+  }
+  assert.ok(drawnAtZoom(item({ effect: "none" }), 9), "any other closure as before");
+  assert.notEqual(closuresKey([winter]), closuresKey([{ ...winter, winter: false }]), "a changed mark redraws");
+  const shut = item({ id: "shut", effect: "none" });
+  assert.deepEqual(closureGroups([winter, shut], 14).map((g) => g.map((i) => i.id)), [["shut", winter.id]], "an ordinary closure's sign stands for both");
 });
 
 test("a park notice shows the agency's whole text", () => {

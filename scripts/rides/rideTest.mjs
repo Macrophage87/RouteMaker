@@ -324,12 +324,14 @@ function inPage(startS, charsS) {
 
   const said = [];
   const words = (el) => (el?.textContent ?? "").replace(/\s+/g, " ").trim();
+  /** The same with each piece of text apart: a shown "Left" and the "Left, then ..." a screen reader gets are two words. */
+  const apart = (el) => { const parts = []; const walk = el && document.createTreeWalker(el, NodeFilter.SHOW_TEXT); while (walk?.nextNode()) parts.push(walk.currentNode.data); return parts.join(" ").replace(/\s+/g, " ").trim(); };
   /** The card: `full` with what only a screen reader gets (whole street names), `card` as seen. */
   const card = () => {
     const el = document.querySelector(".ride .cue-card .cue-next, .ride .cue-card .cue-off, .ride .cue-card .cue-sheet") ?? document.querySelector(".ride .cue-card .cue-text");
     const lines = [...(el?.querySelectorAll("p, li") ?? [])];
     const seenIn = (line) => { const copy = line.cloneNode(true); for (const hidden of copy.querySelectorAll(".visually-hidden")) hidden.remove(); return words(copy); };
-    return { card: (lines.length ? lines : el ? [el] : []).map(seenIn).filter(Boolean).join(" · "), full: words(el) };
+    return { card: (lines.length ? lines : el ? [el] : []).map(seenIn).filter(Boolean).join(" · "), full: apart(el) };
   };
   let speaking = null;
   const queue = [];

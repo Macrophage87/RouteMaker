@@ -774,10 +774,13 @@ STUB_DOCKER = """#!/bin/sh
 echo "docker $*" >> "$STUB_LOG"
 case "$*" in
   "image inspect"*) [ -n "${STUB_HAS_IMAGES:-}" ] && exit 0
-    [ -n "${STUB_PULLED:-}" ] && [ -f "$STUB_PULLED" ] && exit 0; exit 1 ;;
-  # STUB_PULLED: a file the pull writes, after which the image is on the host; STUB_PULL_RC fails it
-  pull*) [ -n "${STUB_PULL_RC:-}" ] && exit "$STUB_PULL_RC"
-    [ -n "${STUB_PULLED:-}" ] && : > "$STUB_PULLED"; exit 0 ;;
+    # on the host once `docker tag` has named it
+    grep -q "^docker tag .* ${*##* }\\$" "$STUB_LOG" && exit 0; exit 1 ;;
+  # STUB_PULL_RC: every pull fails
+  pull*) exit "${STUB_PULL_RC:-0}" ;;
+  # the front end's image, created and never started: `cp` copies STUB_FRONTEND_FILES out of it
+  create*) echo cid1; exit 0 ;;
+  "cp cid1:/frontend/. "*) cp -R "${STUB_FRONTEND_FILES:-/nonexistent}/." "${*##* }"; exit ;;
   "image ls"*) [ -n "${STUB_IMAGE_TAGS:-}" ] && printf '%s\n' $STUB_IMAGE_TAGS; exit 0 ;;
   build*)
     if [ -n "${STUB_BUILD_FAIL_ONCE:-}" ] && [ ! -f "$STUB_BUILD_FAIL_ONCE" ]; then
@@ -1430,12 +1433,17 @@ def test_a_deploy_prunes_old_images_and_node_modules_but_not_the_previous(beta: 
     fresh.mkdir()
     current = beta.node_modules(b"{}\n")
     later = "f" * 12  # an image loaded from home for a release still to come
-    tags = f"{beta.v1[:12]} {sha[:12]} {older[:12]} {later} latest"
+    # the front ends' images, frontend-<commit>, are kept and removed as the api's are
+    shorts = [beta.v1[:12], sha[:12], older[:12], later]
+    tags = " ".join([*shorts, *(f"frontend-{short}" for short in shorts), "latest"])
     done = beta.agent("run", STUB_HAS_IMAGES="1", STUB_RUNNING="postgis", STUB_IMAGE_TAGS=tags)
     assert done.returncode == 0, done.stdout + done.stderr
     assert "deployed: v0.2.0" in beta.status()
     removed = [line for line in beta.calls().splitlines() if line.startswith("docker image rm")]
-    assert removed == [f"docker image rm {API}:{older[:12]}"]
+    assert removed == [
+        f"docker image rm {API}:{older[:12]}",
+        f"docker image rm {API}:frontend-{older[:12]}",
+    ]
     assert "docker builder prune -f --filter until=168h" in beta.calls()
     assert not stale.exists() and fresh.exists() and current.exists()
 
@@ -3243,7 +3251,7 @@ def test_rollback_map_still_goes_back_to_an_older_build(beta: Beta) -> None:
     done = beta.agent("rollback-map", **UP, STUB_ROUTERS_UP="1", STUB_LIVE_OLD="1")
     assert done.returncode == 0, done.stdout + done.stderr
     assert (std / "current").readlink() == Path(old) and "map-rolled-back" in beta.status()
-    assert "import" not in beta.calls()
+    assert "import-result" not in beta.calls() and "ogr2ogr" not in beta.calls()
 
 
 def test_rollback_map_says_when_the_rated_junctions_go_back_too(beta: Beta) -> None:
@@ -3447,12 +3455,9 @@ def _workflow_release(beta: Beta, files: dict[str, str]) -> str:
 
 def test_a_workflow_tag_pulls_its_image_and_deploys_a_dockerfile_change(beta: Beta) -> None:
     sha = _workflow_release(beta, {"docker/requirements.txt": "django==9\n"})
-    pulled = beta.tmp / "pulled"
     attest = beta.tmp / "attest.json"
     attest.write_text(json.dumps(_attestations(commit=sha)))
-    done = beta.agent(
-        "run", STUB_RUNNING="postgis", STUB_PULLED=str(pulled), STUB_ATTEST=str(attest)
-    )
+    done = beta.agent("run", STUB_RUNNING="postgis", STUB_ATTEST=str(attest))
     assert done.returncode == 0, done.stdout + done.stderr
     assert "deployed: v0.2.0" in beta.status()
     calls = beta.calls()
@@ -3487,6 +3492,246 @@ def test_a_pull_that_fails_waits_and_touches_nothing(beta: Beta) -> None:
     assert "up -d" not in calls and "docker build -f" not in calls and beta.head() == beta.v1
 
 
+# --- the front end the release workflow built (the owner, 2026-12-25: less downtime) ---
+
+FRONT = "ghcr.io/macrophage87/routemaker-api@sha256:" + "fe" * 32
+
+
+def test_the_tag_s_front_end_lines_are_read_exactly() -> None:
+    lines = f"frontend-image: {FRONT}\nfrontend-report-url: none\n"
+    message = f"Release v0.2.0\n\napi-image: {DIGEST}\n{lines}"
+    assert cd_logic.tag_frontend(message) == (FRONT, "none")
+    link = lines.replace("none", "https://example.org/r")
+    assert cd_logic.tag_frontend(link) == (FRONT, "https://example.org/r")
+    assert cd_logic.tag_frontend("Release v0.2.0\n") is None
+    assert cd_logic.tag_frontend(f"frontend-image: {FRONT}\n") is None  # no link line
+    assert cd_logic.tag_frontend(lines + lines) is None
+    assert cd_logic.tag_frontend(lines.replace("none", "http://example.org")) is None
+    assert cd_logic.tag_frontend(lines.replace("macrophage87", "someone")) is None
+
+
+def test_an_agent_from_before_the_front_end_lines_reads_the_tag_as_before() -> None:
+    """v0.50.0's own patterns, copied: the installed agent deploys the first tag that has them."""
+    message = (
+        f"Release v0.51.0\n\napi-image: {DIGEST}\nfrontend-image: {FRONT}\n"
+        "frontend-report-url: none\n\nship: code-first\n\nMade by the release workflow\n"
+    )
+    old_image = r"(?m)^api-image: (ghcr\.io/macrophage87/routemaker-api@sha256:[0-9a-f]{64})\s*$"
+    assert re.findall(old_image, message) == [DIGEST]
+    assert re.search(r"(?m)^ship: code-first\s*$", message)
+
+
+def _front_release(
+    beta: Beta,
+    link: str = "none",
+    record: dict[str, str] | None = None,
+    files: dict[str, str] | None = None,
+    front_commit: str | None = None,
+) -> dict[str, str]:
+    """v0.2.0 as the release workflow tags it, with its front end's image; the stubs' settings."""
+    sha = commit(beta.origin, {"frontend/src/x.ts": "export {}\n", **(files or {})})
+    lines = f"api-image: {DIGEST}\nfrontend-image: {FRONT}\nfrontend-report-url: {link}"
+    git(beta.origin, "tag", "-a", "v0.2.0", "-m", f"Release v0.2.0\n\n{lines}")
+    beta.sha = sha
+    beta.green()
+    both = _attestations(commit=sha)["attestations"]
+    both += _attestations(FRONT, commit=front_commit or sha)["attestations"]
+    attest = beta.tmp / "attest.json"
+    attest.write_text(json.dumps({"attestations": both}))
+    built = beta.tmp / "image"
+    (built / "assets").mkdir(parents=True)
+    (built / "index.html").write_text("<html>built on GitHub</html>\n")
+    (built / "assets" / "app-2.js").write_text("y\n")
+    fields = {"url": "" if link == "none" else link, "git": sha, **(record or {})}
+    (built / "beta-build.txt").write_text(
+        f"VITE_BETA=1\nVITE_BETA_REPORT_URL={fields['url']}\ngit={fields['git']}\n"
+    )
+    return {
+        "STUB_RUNNING": "postgis",
+        "STUB_ATTEST": str(attest),
+        "STUB_FRONTEND_FILES": str(built),
+    }
+
+
+def _page(beta: Beta) -> str:
+    return (beta.data / "frontend" / "index.html").read_text()
+
+
+def test_the_workflow_s_front_end_is_installed_with_nothing_built_here(beta: Beta) -> None:
+    """No node image and no node_modules on the server: neither is needed."""
+    env = _front_release(beta, files={"frontend/package-lock.json": '{"lockfileVersion": 3}\n'})
+    done = beta.agent("run", **env)
+    assert done.returncode == 0, done.stdout + done.stderr
+    assert "deployed: v0.2.0" in beta.status()
+    assert _page(beta) == "<html>built on GitHub</html>\n"
+    assert (beta.data / "frontend" / "assets" / "app-2.js").exists()
+    assert f"git={beta.sha}\n" in (beta.data / "frontend" / "beta-build.txt").read_text()
+    calls = beta.calls()
+    short = beta.sha[:12]
+    _order(
+        calls,
+        f"/attestations/sha256:{'fe' * 32}",
+        f"docker pull {FRONT}",
+        f"docker tag {FRONT} {API}:frontend-{short}",
+        "docker rm -f routemaker-frontend-unpack",
+        "docker create --pull never --network none --name routemaker-frontend-unpack "
+        f"{API}:frontend-{short}",
+        "docker cp cid1:/frontend/.",
+        "docker rm cid1",
+        "up -d api worker",
+    )
+    assert "/repo/frontend" not in calls and "docker start" not in calls
+    assert "node_modules" not in done.stdout
+
+
+@pytest.mark.parametrize("why", ["another commit", "no attestation"])
+def test_a_front_end_whose_provenance_fails_is_held_not_built_here(beta: Beta, why: str) -> None:
+    beta.node_modules(b"{}\n")  # it could be built here, and must not be
+    env = _front_release(beta, front_commit="d1" * 20)
+    if why == "no attestation":
+        api_only = _attestations(commit=beta.sha)
+        Path(env["STUB_ATTEST"]).write_text(json.dumps(api_only))
+    done = beta.agent("run", **env)
+    assert "held: v0.2.0" in beta.status(), done.stdout
+    calls = beta.calls()
+    assert f"docker pull {FRONT}" not in calls
+    assert "up -d" not in calls and "/repo/frontend" not in calls and beta.head() == beta.v1
+
+
+def test_a_dry_run_pulls_no_front_end(beta: Beta) -> None:
+    env = _front_release(beta)
+    done = beta.agent("run", "--dry-run", **env)
+    assert f"would check the provenance of {FRONT}" in done.stdout, done.stdout + done.stderr
+    assert "docker pull" not in beta.calls()
+
+
+def test_a_front_end_that_cannot_be_pulled_waits(beta: Beta) -> None:
+    env = _front_release(beta)
+    beta.log.write_text(f"docker tag x {API}:{beta.sha[:12]}\n")  # the api image is here already
+    done = beta.agent("run", **env, STUB_PULL_RC="1")
+    assert done.returncode == 0, done.stdout
+    assert "waiting" in beta.status() and "could not check or pull the front end" in beta.status()
+    assert "up -d" not in beta.calls() and beta.head() == beta.v1
+
+
+@pytest.mark.parametrize(
+    "link, recorded", [("none", "https://example.org/r"), ("https://example.org/r", "")]
+)
+def test_a_front_end_with_another_report_link_is_built_here(
+    beta: Beta, link: str, recorded: str
+) -> None:
+    beta.node_modules(b"{}\n")
+    env = _front_release(beta, link=link)
+    (beta.cd / "report-url").write_text(recorded + "\n")
+    done = beta.agent("run", **{**env, "STUB_HAS_IMAGES": "1"})
+    assert "deployed: v0.2.0" in beta.status(), done.stdout + done.stderr
+    assert "built with the report link" in done.stdout
+    assert _page(beta) == "<html>new</html>\n"
+    assert f"docker pull {FRONT}" not in beta.calls()
+
+
+def test_a_front_end_with_the_recorded_report_link_is_taken(beta: Beta) -> None:
+    env = _front_release(beta, link="https://example.org/r")
+    (beta.cd / "report-url").write_text("https://example.org/r\n")
+    done = beta.agent("run", **env)
+    assert "deployed: v0.2.0" in beta.status(), done.stdout + done.stderr
+    assert _page(beta) == "<html>built on GitHub</html>\n"
+
+
+@pytest.mark.parametrize("wrong", [{"git": "e" * 40}, {"url": "https://example.org/other"}])
+def test_an_image_with_another_build_record_fails_before_the_stack_is_touched(
+    beta: Beta, wrong: dict[str, str]
+) -> None:
+    env = _front_release(beta, record=wrong)
+    done = beta.agent("run", **env)
+    assert done.returncode == 1
+    assert "does not carry this release's build record" in done.stdout
+    assert "failed: v0.2.0" in beta.status() and "was not touched" in beta.status()
+    assert "up -d" not in beta.calls() and _page(beta) == "<html>old</html>\n"
+
+
+@pytest.mark.parametrize("fault", ["link", "no page", "secret"])
+def test_a_front_end_image_with_a_link_no_page_or_a_secret_is_refused(
+    beta: Beta, fault: str
+) -> None:
+    env = _front_release(beta)
+    built = Path(env["STUB_FRONTEND_FILES"])
+    if fault == "link":
+        (built / "assets" / "x").symlink_to("/etc/passwd")
+    elif fault == "no page":
+        (built / "index.html").unlink()
+    else:
+        with (beta.src / ".env").open("a") as dotenv:
+            dotenv.write("DJANGO_SECRET_KEY=not-a-real-key-123\n")
+        (built / "assets" / "app-2.js").write_text("not-a-real-key-123")
+    done = beta.agent("run", **env)
+    assert "failed: v0.2.0" in beta.status(), done.stdout
+    said = {"link": "other than plain files", "no page": "no index.html", "secret": "refusing it"}
+    assert said[fault] in done.stdout and "not-a-real-key-123" not in done.stdout
+    assert "up -d" not in beta.calls() and _page(beta) == "<html>old</html>\n"
+
+
+def test_ship_held_takes_the_workflow_s_front_end_too(beta: Beta) -> None:
+    env = _front_release(beta, files={"lua/tags.lua": "-- new\n"})
+    dry = beta.agent("ship-held", "v0.2.0", "--no-map", "--dry-run", **env)
+    assert f"frontend_image={FRONT}" in dry.stdout, dry.stdout + dry.stderr
+    assert "docker pull" not in beta.calls()
+    done = beta.agent("ship-held", "v0.2.0", "--no-map", **env)
+    assert done.returncode == 0, done.stdout + done.stderr
+    assert _page(beta) == "<html>built on GitHub</html>\n"
+
+
+def test_ship_held_refuses_a_front_end_without_provenance(beta: Beta) -> None:
+    env = _front_release(beta, files={"lua/tags.lua": "-- new\n"}, front_commit="d1" * 20)
+    done = beta.agent("ship-held", "v0.2.0", "--no-map", **env)
+    assert done.returncode == 1 and "nothing was changed" in beta.status()
+    assert "up -d" not in beta.calls() and not (beta.cd / "PAUSED").exists()
+
+
+def _then_v3(beta: Beta, env: dict[str, str]) -> dict[str, str]:
+    """v0.2.0 (the workflow's front end) deployed, then v0.3.0, whose front end is built here."""
+    assert beta.agent("run", **env).returncode == 0, beta.status()
+    beta.node_modules(b"{}\n")
+    beta.release("v0.3.0", {"frontend/src/x.ts": "export const a = 1\n"})
+    assert beta.agent("run", **{**env, "STUB_HAS_IMAGES": "1"}).returncode == 0, beta.status()
+    assert _page(beta) == "<html>new</html>\n"
+    shutil.rmtree(beta.cd / "node_modules")
+    return env
+
+
+def test_rollback_takes_the_previous_release_s_front_end_from_its_kept_image(beta: Beta) -> None:
+    env = _then_v3(beta, _front_release(beta))
+    pulls = beta.calls().count(f"docker pull {FRONT}")
+    done = beta.agent("rollback", **env, STUB_PULL_RC="1", STUB_ATTEST_CODE="500")
+    assert done.returncode == 0, done.stdout + done.stderr
+    assert "deployed: v0.2.0" in beta.status()
+    assert _page(beta) == "<html>built on GitHub</html>\n"
+    assert beta.calls().count(f"docker pull {FRONT}") == pulls == 1
+
+
+def test_rollback_builds_here_when_github_is_silent_but_not_on_bad_provenance(beta: Beta) -> None:
+    env = _then_v3(beta, _front_release(beta))
+    # the kept image is gone from the host, the api's is not
+    api_only = re.sub(rf"docker tag .*:frontend-{'[0-9a-f]' * 12}\n", "", beta.calls())
+    beta.log.write_text(api_only)
+    beta.agent("rollback", "--dry-run", **env)
+    assert beta.calls().count("docker pull") == api_only.count("docker pull")
+    bad = beta.agent("rollback", **env, STUB_ATTEST_CODE="404")
+    assert bad.returncode == 1 and "no matching attestation" in beta.status()
+    assert (beta.cd / "deployed-tag").read_text() == "v0.3.0\n"
+    beta.node_modules(b"{}\n")
+    # the node image is here for the build
+    beta.log.write_text(
+        api_only
+        + "docker tag x docker.io/library/node@sha256:"
+        + "363e1587494626837fa7f9a23bdb453d13b0ff3c67c705c2805cfc69c2d2fad7\n"
+    )
+    done = beta.agent("rollback", **env, STUB_ATTEST_CODE="500")
+    assert done.returncode == 0, done.stdout + done.stderr
+    assert "could not be checked or pulled, so it is tested and built here" in done.stdout
+    assert "deployed: v0.2.0" in beta.status() and _page(beta) == "<html>new</html>\n"
+
+
 def test_a_hand_made_tag_still_holds_a_dockerfile_change(beta: Beta) -> None:
     beta.release("v0.2.0", {"docker/api.Dockerfile": "FROM x\n"})
     beta.agent("run", **UP)
@@ -3503,25 +3748,38 @@ def test_the_release_workflow_runs_on_the_merge_and_tags_only_after_its_checks()
     triggers = wf.get("on", wf.get(True))
     assert triggers["push"] == {"branches": ["main"]} and "workflow_dispatch" in triggers
     jobs = wf["jobs"]
-    # the one job that publishes runs only for a release the check found, in the `release`
-    # environment, and the tag can only follow it
-    assert jobs["image"]["if"] == "needs.check.outputs.version != ''"
-    assert jobs["image"]["environment"] == "release"
-    assert jobs["image"]["permissions"] == {
-        "contents": "read",
-        "packages": "write",
-        "id-token": "write",
-        "attestations": "write",
+    # the jobs that publish run only for a release the check found, in the `release` environment,
+    # and the tag can only follow them
+    publishing = ("image", "frontend-image")
+    assert jobs["image"]["if"] == jobs["frontend"]["if"] == "needs.check.outputs.version != ''"
+    assert "frontend" in jobs["frontend-image"]["needs"]
+    for name in publishing:
+        assert jobs[name]["environment"] == "release"
+        assert jobs[name]["permissions"] == {
+            "contents": "read",
+            "packages": "write",
+            "id-token": "write",
+            "attestations": "write",
+        }
+        steps = jobs[name]["steps"]
+        attest = [st for st in steps if "attest-build-provenance" in st.get("uses", "")]
+        assert len(attest) == 1
+        # The push step logs out of ghcr.io, so the attestation must not try to push there
+        # (v0.27.2's first run failed on it); the agent reads it from GitHub's attestations API.
+        assert attest[0]["with"].get("push-to-registry") is False
+        assert name in jobs["tag"]["needs"]
+    # every file the front end's build made goes in, dotfiles included
+    upload = [s for s in jobs["frontend"]["steps"] if "upload-artifact" in s.get("uses", "")]
+    assert upload[0]["with"]["include-hidden-files"] is True
+    # npm's packages run in the job that can publish nothing
+    assert jobs["frontend"]["permissions"] == {"contents": "read"}
+    runs = {
+        n: " ".join(st.get("run", "") for st in job.get("steps", [])) for n, job in jobs.items()
     }
-    steps = jobs["image"]["steps"]
-    attest = [st for st in steps if "attest-build-provenance" in st.get("uses", "")]
-    assert len(attest) == 1
-    # The push step logs out of ghcr.io, so the attestation must not try to push there (v0.27.2's
-    # first run failed on it); the agent reads it from GitHub's attestations API.
-    assert attest[0]["with"].get("push-to-registry") is False
-    assert "image" in jobs["tag"]["needs"] and jobs["tag"]["permissions"] == {"contents": "write"}
+    assert [n for n, run in runs.items() if "npm ci" in run] == ["frontend"]
+    assert jobs["tag"]["permissions"] == {"contents": "write"}
     for name, job in jobs.items():
-        if name != "image":
+        if name not in publishing:
             for scope in ("packages", "id-token", "attestations"):
                 assert scope not in job.get("permissions", {}), (name, scope)
         if name != "tag":
