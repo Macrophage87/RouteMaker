@@ -22,11 +22,11 @@ beforeEach(() => {
   online(true);
 });
 
-function Route({ line = LINE, fetcher, store }: { line?: LonLat[]; fetcher: typeof fetch; store?: PackStore }) {
+function Route({ line = LINE, place = "Union Market", fetcher, store }: { line?: LonLat[]; place?: string | null; fetcher: typeof fetch; store?: PackStore }) {
   const start = useRef<HTMLButtonElement>(null);
   return (
     <div>
-      <RouteMapOffer line={line} place="Union Market" after={start} fetcher={fetcher} store={store ?? memoryStore()} />
+      <RouteMapOffer line={line} place={place} after={start} fetcher={fetcher} store={store ?? memoryStore()} />
       <button type="button" ref={start}>
         Start ride
       </button>
@@ -73,10 +73,50 @@ test("closed, it is not offered again for that ground; another route is", async 
   await screen.rerender(<Route line={LINE.map(([lon, lat]) => [lon, lat + 0.001])} fetcher={now.fetcher} />);
   await settle();
   assert.equal(screen.text(), "Start ride");
-  await screen.rerender(<Route line={[[-77.4, 38.87], [-77.3, 38.87]]} fetcher={now.fetcher} />);
+  await screen.rerender(<Route line={[[-77.45, 38.87], [-77.26, 38.87]]} fetcher={now.fetcher} />);
   await settle();
-  assert.match(screen.text(), /Map for no signal along this route: 6 MB/);
+  assert.match(screen.text(), /Map for no signal along this route: 12 MB/);
 });
+
+/** Three routes about 21 miles long, each through other squares. */
+const ROUTES: LonLat[][] = [38.8, 39.05, 39.3].map((lat) => [[-77.4, lat], [-77.0, lat]]);
+
+test("closed on three routes with none added, it is not offered again; an Add starts the count over", async () => {
+  const now = squareServer({ files: FILES, list: listed() });
+  const store = memoryStore();
+  const screen = await render(<Route line={ROUTES[0]} fetcher={now.fetcher} store={store} />);
+  const show = async (line: LonLat[]) => {
+    await screen.rerender(<Route line={line} fetcher={now.fetcher} store={store} />);
+    await settle();
+  };
+  await settle();
+  await click(screen.button("Close"));
+  await show(ROUTES[1]);
+  await click(screen.button("Close"));
+  // The third: added, and its line closed after, which is no refusal.
+  await show(ROUTES[2]);
+  await click(screen.button("Add"));
+  await settle();
+  await click(screen.button("Close"));
+  for (const end of [[-76.7, 38.8], [-76.5, 38.8], [-76.9, 39.1]] as LonLat[]) {
+    await show([[-77.4, 38.8], end]);
+    await click(screen.button("Close"));
+  }
+  await show([[-77.4, 39.05], [-76.5, 39.05]]);
+  assert.equal(screen.text(), "Start ride");
+  assert.deepEqual(keptPacks().length, 1);
+});
+
+for (const place of [null, "39.1000, -77.3500"]) {
+  test(`a route whose end is ${place ?? "without a name"} is kept as Your route and its length, never coordinates`, async () => {
+    const now = squareServer({ files: FILES, list: listed() });
+    const screen = await render(<Route place={place} fetcher={now.fetcher} />);
+    await settle();
+    await click(screen.button("Add"));
+    await settle();
+    assert.deepEqual(keptPacks().map((k) => k.name), ["Your route, 27 mi"]);
+  });
+}
 
 test("a download that fails says so and Add tries again", async () => {
   const now = squareServer({ files: FILES, list: listed() });
@@ -102,10 +142,11 @@ test("left for the ride while it downloads, the map still comes in", async () =>
   assert.deepEqual(keptPacks().map((k) => k.name), ["Route to Union Market"]);
 });
 
-for (const { why, line, list, on } of [
+for (const { why, line, list, on, asks = on ? 1 : 0 } of [
   { why: "with no signal", line: LINE, list: listed(), on: false },
   { why: "where the server lists whole packs", line: LINE, list: { build_id: "x", level_factor: [1], packs: [] }, on: true },
-  { why: "where the map has none of the route's squares", line: [[-70, 41], [-70.1, 41]] as LonLat[], list: listed(), on: true },
+  { why: "for a route under 10 miles", line: [[-77.4, 38.87], [-77.22, 38.87]] as LonLat[], list: listed(), on: true, asks: 0 },
+  { why: "where the map has none of the route's squares", line: [[-70, 41], [-70.3, 41]] as LonLat[], list: listed(), on: true },
 ]) {
   test(`nothing is offered ${why}`, async () => {
     online(on);
@@ -113,6 +154,6 @@ for (const { why, line, list, on } of [
     const screen = await render(<Route line={line} fetcher={now.fetcher} />);
     await settle();
     assert.equal(screen.text(), "Start ride");
-    assert.equal(now.lists, on ? 1 : 0);
+    assert.equal(now.lists, asks);
   });
 }

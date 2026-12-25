@@ -8118,7 +8118,7 @@ export function App() {
         stale, routeHeadingRef, status, announcement, slow, preset, dials, points, cancelLong, planButtonRef,
         confirmLong, errorRef, retry, shown, answer: picked, choice, aroundAvoid, setAroundAvoid, routedPoints, federalRoute,
         narrow, setJunctionFocus, setScrubPoint, choose, startRide: pressStart, startChoice, startBusy: rideOpening === "start", startWaits: oldRoute ? (stale ? "planning" : "offline") : undefined, broadcastRide: { onPress: broadcastRide, onHold: broadcastQr, note: broadcastNote }, startRideRef, rideSize, setDials,
-        mapOffer: shown && !riding ? <RouteMapOffer line={shown.geometry.coordinates as LonLat[]} place={points.length >= 2 ? goPlaceName(namer.name(points[points.length - 1])?.name, points[points.length - 1]) : null} after={startRideRef} /> : null,
+        mapOffer: shown && !riding ? <RouteMapOffer line={shown.geometry.coordinates as LonLat[]} place={points.length >= 2 ? (namer.name(points[points.length - 1])?.name ?? null) : null} after={startRideRef} /> : null,
         waterStatus, waterAlong, addWaterStop, climbsAlong, light, beachText, arriveMs, weather, weatherLead, offline: offlineError,
         barrierAvoid: planDials.barrierAvoid,
         // Plan's card after an edit (intuitiveness review, 2026-11-21).

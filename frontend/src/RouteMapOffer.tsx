@@ -2,15 +2,17 @@
  * On a planned route, above Start in Go and Plan: its own map for no signal, where the phone lacks squares it passes
  * through (the owner, 2026-12-25: "maybe offer to add on the squares that would cover most of a planned route before
  * starting"). One line, Add and Close; the route's map is then kept as any other, under its name in Settings' Maps for no
- * signal. Not offered again for that ground once closed or added, never while riding or with no signal, and Start never
- * waits for it: a download under way goes on.
+ * signal. Only for a route of ROUTE_OFFER_MIN_MILES or more; not again for that ground once closed or added, nor at all once
+ * closed on ROUTE_OFFER_CLOSES routes with none added. Never while riding or with no signal, and Start never waits for it:
+ * a download under way goes on.
  *
  * role="status", so it is said politely; nothing takes the focus; each button is 44 px. On first use, as the rest of the
  * maps for no signal are, so the first load stays in its size budget.
  */
 import { useEffect, useId, useRef, useState, type RefObject } from "react";
 import { Icon } from "./Icon.tsx";
-import type { LonLat } from "./lib/geo.ts";
+import { METRES_PER_MILE, formatWholeMiles } from "./lib/format.ts";
+import { pathLengthM, type LonLat } from "./lib/geo.ts";
 import { t } from "./lib/i18n.ts";
 import { askPersist } from "./lib/offlineRouteStore.ts";
 import { sizeText } from "./lib/offlineRoutes.ts";
@@ -20,12 +22,15 @@ import {
   PACK_FAILED,
   PACK_KEPT,
   PACK_NO_ROOM,
+  ROUTE_OFFER_MIN_MILES,
   bytesToGet,
   downloadPack,
+  noteRouteAnswer,
   packListOnce,
   rememberRouteAsked,
   routeAsked,
   routeMap,
+  routeOffersStopped,
   type PackInfo,
   type PackStore,
 } from "./lib/regionPack.ts";
@@ -33,7 +38,12 @@ import "./routeMapOffer.css";
 
 const offerText = (size: string) => t("Map for no signal along this route: {size}", { size });
 const ADD = t("Add");
-const routeName = (place: string | null) => (place ? t("Route to {place}", { place }) : t("Your route"));
+const isCoordinates = (place: string) => /^-?[\d.]+\s*,\s*-?[\d.]+$/.test(place.trim());
+/** "Route to Union Market", or "Your route, 24 mi" where its end has no name: never its coordinates. */
+const routeName = (place: string | null, metres: number) =>
+  place && !isCoordinates(place)
+    ? t("Route to {place}", { place })
+    : t("Your route, {distance}", { distance: formatWholeMiles(metres) });
 
 export function RouteMapOffer({
   line,
@@ -43,7 +53,7 @@ export function RouteMapOffer({
   store,
 }: {
   line: readonly LonLat[];
-  /** Where the route goes, for its map's name. */
+  /** The name of where the route goes, for its map's; null where it has none. */
   place: string | null;
   /** Start: the focus goes there when the line is closed. */
   after?: RefObject<HTMLElement | null>;
@@ -66,10 +76,15 @@ export function RouteMapOffer({
   useEffect(() => {
     // The one being added stays shown until it is in, whatever the route does meanwhile.
     if (busy || navigator.onLine === false) return;
+    const metres = pathLengthM(line);
+    if (metres < ROUTE_OFFER_MIN_MILES * METRES_PER_MILE || routeOffersStopped()) {
+      setOffer(null);
+      return;
+    }
     let current = true;
     void packListOnce(fetcher).then((list) => {
       if (!current) return;
-      const map = list && routeMap(line, routeName(placeRef.current), list);
+      const map = list && routeMap(line, routeName(placeRef.current, metres), list);
       setOffer(map && !routeAsked(map.id) ? map : null);
       setState("");
     });
@@ -86,6 +101,7 @@ export function RouteMapOffer({
 
   const add = async () => {
     setState("busy");
+    noteRouteAnswer("add");
     void askPersist();
     // As the server has it now, where the list is old; the outcome is remembered whether this is still shown or not.
     const list = await packListOnce(fetcher, true);
@@ -99,6 +115,7 @@ export function RouteMapOffer({
   };
   const close = () => {
     rememberRouteAsked(offer.id);
+    if (state === "") noteRouteAnswer("close");
     setOffer(null);
     if (!busy) setState("");
     after?.current?.focus();

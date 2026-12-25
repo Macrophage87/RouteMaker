@@ -155,6 +155,11 @@ export function formatMilesCapped(metres: number): string {
   return metricFirst() ? `${kmFigure(metres)} km` : `${milesFigure(metres)} mi`;
 }
 
+/** Whole miles alone, "24 mi", in a name (a route's own map for no signal); "38 km" in metric mode. */
+export function formatWholeMiles(metres: number): string {
+  return metricFirst() ? `${Math.round(metres / 1000)} km` : `${Math.round(metres / METRES_PER_MILE)} mi`;
+}
+
 /**
  * What a rider may type, miles first, kilometres in brackets, as a rule says it:
  * "0.7 to 621 miles (1 to 1,000 km)" (the a11y review's N3).

@@ -275,6 +275,38 @@ def test_every_old_pack_has_maps_in_its_place(settings) -> None:
     assert stood == old
 
 
+def test_an_old_pack_is_replaced_by_one_or_two_maps() -> None:
+    """An update brings every map standing for a kept pack: never three times what the phone had."""
+    standing: dict[str, list[str]] = {}
+    for m in offline_packs.named_maps():
+        for old in m.replaces:
+            standing.setdefault(old, []).append(m.id)
+    washington, baltimore = ["washington"], ["baltimore"]
+    northwest = ["washington", "cumberland"]
+    central = ["richmond", "shenandoah-quiet-zone"]
+    assert standing == {
+        "dc-nova": washington,
+        "nova": washington,
+        "beltway": washington,
+        "baltimore-somd": baltimore,
+        "baltimore": baltimore,
+        "rest": washington + baltimore,
+        "all": washington + baltimore,
+        "frederick-cumberland": northwest,
+        "nw-exurbs": northwest,
+        "md-west": ["cumberland"],
+        "va-central-valley": central,
+        "va-central": central,
+        "va-valley": ["shenandoah-quiet-zone"],
+        "va-southwest": ["southwest-virginia"],
+        "hampton-roads": ["hampton-roads"],
+        "delmarva": ["delmarva"],
+        "west-virginia": ["west-virginia"],
+        "pittsburgh": ["pittsburgh"],
+        "southwest-florida": ["southwest-florida"],
+    }
+
+
 def test_a_map_is_listed_once_three_quarters_of_it_is_built(monkeypatch) -> None:
     squares = tuple(f"-300_{y}" for y in range(100, 120))
     found = offline_packs.NamedMap("m", "M", "area", squares)

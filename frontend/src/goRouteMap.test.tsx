@@ -4,7 +4,7 @@ import assert from "node:assert/strict";
 import { openApp, plannedRoute } from "./testSupport/openApp.ts";
 import { cutSquares, filesOf, listing, madeNetwork } from "./testSupport/squareMaps.ts";
 
-const LINK = "#p=-77.03000,38.91000;-77.02000,38.92000&preset=default&v=2";
+const LINK = "#p=-77.03000,38.91000;-77.23000,38.92000&preset=default&v=2";
 const FILES = filesOf(cutSquares(madeNetwork(60, 50)));
 const sizes = Object.fromEntries(Object.keys(FILES).map((id) => [id, 6 * 1024 * 1024]));
 const list = listing(FILES, [{ id: "west", name: "West", squares: Object.keys(FILES) }], undefined, sizes);

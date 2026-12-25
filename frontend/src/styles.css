@@ -13475,15 +13475,8 @@ button.route-note:focus-visible {
   cursor: not-allowed;
 }
 
-/* Settings > Riding's maps for no signal (RegionPackSetting.tsx): the line saying what is on this phone, Manage, and
-   the popout with the small map: the ground there is a map for, that on this phone darker (its rows say so too), and the
-   row pressed or focused outlined. */
-:root {
-  --pack-map-bg: #f3f4f6;
-}
-:root.theme-dark {
-  --pack-map-bg: #262a32;
-}
+/* Settings > Riding's maps for no signal (RegionPackSetting.tsx): the line saying what is on this phone, and Manage. The
+   popout's own styles come with it (regionPackDialog.css). */
 .region-pack-line {
   display: flex;
   flex-direction: column;
@@ -13496,93 +13489,6 @@ button.route-note:focus-visible {
   margin: 0;
 }
 .region-pack-row button.secondary {
-  min-height: 44px;
-}
-.region-pack-dialog .region-pack-onphone {
-  margin: 0 0 8px;
-}
-.region-pack-map {
-  display: block;
-  width: 100%;
-  height: auto;
-  max-height: min(240px, 46vh);
-  background: var(--pack-map-bg);
-  border: 1px solid var(--border);
-  border-radius: 8px;
-}
-.region-pack-map .ground {
-  fill: var(--text);
-  fill-opacity: 0.14;
-}
-.region-pack-map .kept {
-  fill: var(--accent);
-  fill-opacity: 0.55;
-}
-/* The row pressed or focused: an outline round its ground. */
-.region-pack-map .shown {
-  fill: none;
-  stroke: var(--text);
-  stroke-width: 4;
-}
-.region-pack-map .shown-inside {
-  fill: var(--pack-map-bg);
-}
-.region-pack-here {
-  fill: var(--accent);
-  stroke: var(--bg);
-  stroke-width: 2;
-}
-.region-pack-town circle {
-  fill: var(--text);
-}
-.region-pack-town text {
-  fill: var(--text);
-  font-size: 10px;
-  paint-order: stroke;
-  stroke: var(--pack-map-bg);
-  stroke-width: 3px;
-}
-.region-pack-list {
-  list-style: none;
-  padding: 0;
-  margin: 8px 0 0;
-}
-.region-pack-area {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  padding: 6px 0;
-  border-bottom: 1px solid var(--border);
-}
-.region-pack-area.on-map {
-  box-shadow: inset 3px 0 var(--accent);
-  padding-inline-start: 8px;
-}
-.region-pack-group {
-  margin: 12px 0 0;
-  font-size: 1rem;
-}
-.region-pack-group + .region-pack-list {
-  margin-top: 0;
-}
-.region-pack-more {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  width: 100%;
-  min-height: 44px;
-  margin-top: 12px;
-}
-.region-pack-words {
-  display: flex;
-  flex-direction: column;
-  flex: 1 1 auto;
-  min-width: 0;
-}
-.region-pack-words .hint {
-  margin: 0;
-}
-.region-pack-area button {
   min-height: 44px;
 }
 

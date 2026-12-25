@@ -12347,8 +12347,9 @@ until that deployment's next map.
   area is live. A changed `offline_maps.json` takes effect with the api's next release, with no
   rebuild.
 - **`replaces`** in that file names the old whole packs a map stands for: a phone deletes a kept one
-  once every listed map standing for it is in. Each old pack has the fewest areas that hold at least
-  99 percent of its ways.
+  once every listed map standing for it is in, and an update brings them all. So each old pack has
+  the one or two maps of the same ground (`dc-nova`: Washington alone), not every map that touches
+  it, or an update would triple what a phone keeps; the rest is there to pick (our default).
 - **Beta** runs no rebuild: `scripts/beta/ship-data.sh` sends the squares as their own part, `packs`
   (the manifest and the folder it names; it stops if a square the manifest names is missing), and
   `receive-data.sh files` installs the folder, then the manifest by rename, and keeps one build
@@ -12384,17 +12385,25 @@ until that deployment's next map.
 8. Before release, check that every square is in a map, every dead zone is whole in one, and no
    corridor has holes.
 
-- **On the phone** (`frontend/src/lib/regionPack.ts`, `RegionPackSetting.tsx`): Settings >
-  Riding, "Map for no signal", one line saying what is on the phone and Manage, which opens a
-  popout (Stephen, 2026-11-15: "download one or all, and delete one or all ... It should tell
-  you what's on it"): the size on the phone and the map's date, a small map of the numbered
-  areas (drawn from their outlines, so it shows with no signal), each area's Download or
-  Delete, Download all and Delete all. Downloads run one at a time, the rest waiting. Each is
-  checked against its SHA-256 and kept compressed in IndexedDB (`routemaker-region-pack`)
-  under its id; the same area's older map stays until the new one is stored. Download all
-  downloads every area, one after another. A kept area whose map was rebuilt says "older map"
-  and has Update (Update all for every one); Delete and Delete all also delete any bytes in
-  the database that no kept pack names. A pack kept from before 2026-12-20 (Inside the Beltway,
+- **On the phone** (`frontend/src/lib/regionPack.ts`, `RegionPackSetting.tsx`,
+  `RegionPackDialog.tsx`, `RegionPackMap.tsx`): Settings > Riding, "Map for no signal", one line
+  saying what is on the phone and Manage, which opens a popout whose map is the picker (the owner,
+  2026-12-25: "See what you can do to make the UI for selecting these intuitive"). It opens with the
+  area round the rider's spot picked: outlined, its size and its one button (Download, Update or
+  Delete) in a card under the map. A tap picks the area whose middle is nearest it, the same spot
+  again the next area there. Ground over 6 degrees wide opens on what is within 200 miles of the
+  rider, with Show all beside it (`WIDE_DEG`, `REACH_MILES`, our defaults). Under the card: what is
+  on the phone and its map's date, then Long routes and All areas, closed at first, with the same
+  rows, for a keyboard or a screen reader. The map is drawn from the squares, so it shows with no
+  signal too. Downloads run one map at a time, the rest waiting, each showing "12 of 27 MB". Each
+  square is checked against its SHA-256 and kept compressed in IndexedDB (`routemaker-region-pack`)
+  under it, once however many maps have it; a map's older copy stays until the new one is stored. A
+  kept map that was rebuilt says "Older map" and has Update (Update all for more than one); a delete
+  also deletes any bytes in the database that no kept map names.
+- **Above Start** (`RouteMapOffer.tsx`), a planned route the phone lacks squares for is offered its
+  own map: only for 10 miles or more (`ROUTE_OFFER_MIN_MILES`), and never again once closed on
+  three routes with none added (`ROUTE_OFFER_CLOSES`); both our defaults.
+- **Kept current**. A pack kept from before 2026-12-20 (Inside the Beltway,
   Everything, ...) stays, opened for a ride by its old area, until every listed pack that
   `replaces` it is in; then it is deleted. While Settings is open, and in the background when
   due (about twice a day, after the app opens, comes back online or to the front, or the

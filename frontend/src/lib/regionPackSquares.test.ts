@@ -59,7 +59,7 @@ test("two maps that overlap: the squares they share are fetched and kept once, f
   const got = await list();
   const store = memoryStore();
   const both = [downloadPack(map(got, "west"), got, now.fetcher, store), downloadPack(map(got, "east"), got, now.fetcher, store)];
-  assert.deepEqual(downloads(), { active: "west", waiting: ["east"] });
+  assert.deepEqual(downloads(), { active: "west", waiting: ["east"], got: 0, total: 0 });
   assert.deepEqual(await Promise.all(both), ["kept", "kept"]);
   assert.ok(SHARED.length >= 4);
   assert.deepEqual([...now.asked].sort(), IDS, "each once");

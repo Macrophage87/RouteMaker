@@ -16,10 +16,11 @@
  * localStorage, so Settings and a ride with no signal know them without opening the database. Map data only: nothing
  * about the rider, but the name and squares of a route whose map the rider added, on this device alone.
  */
-import type { LonLat } from "./geo.ts";
+import { haversineM, type LonLat } from "./geo.ts";
 import { t } from "./i18n.ts";
 import { keptDatabase, resultOf } from "./keptDatabase.ts";
 import { isIos } from "./installOffer.ts";
+import { sizeText } from "./offlineRoutes.ts";
 import { keepSquaresOnce } from "./keptSquares.ts";
 import { SQUARE_DEG, isSquareId, squareAt, squareXY, squaresAlong } from "./squares.ts";
 
@@ -53,9 +54,20 @@ export const PACK_KEPT = t("Kept on this phone.");
 /** What a map's row says where some of it, or all, is on the phone already, in another map. */
 export const moreText = (size: string) => t("{size} more", { size });
 export const PACK_ALL_HERE = t("Already on this phone");
-export const PACK_HERE = t("Here");
 export const PACK_CORRIDORS = t("Long routes");
-export const PACK_MORE_AREAS = t("More areas");
+export const PACK_ALL_AREAS = t("All areas");
+/** Under the popout's map: before the first tap, where another map covers the same spot, and where none does. */
+export const PACK_TAP = t("Tap where you ride.");
+export const tapAgainText = (name: string) => t("Tap again for {name}.", { name });
+export const PACK_NOT_THERE = t("No map there yet.");
+/** The map drawn whole, or the ground near the rider. */
+export const PACK_SHOW_ALL = t("Show all");
+export const PACK_NEAR_YOU = t("Near you");
+/** "12 of 27 MB", as a map downloads. */
+export function progressText(done: number, total: number): string {
+  const unit = total >= 1024 * 1024 ? 1024 * 1024 : 1024;
+  return t("{done} of {size}", { done: String(Math.min(Math.round(done / unit), Math.max(1, Math.round(total / unit)))), size: sizeText(total) });
+}
 export const PACK_FAILED = t("Could not download it. Try again with a signal.");
 export const PACK_NO_ROOM = t("Not enough room on this phone.");
 export const PACK_NO_LIST = t("Needs a signal to list the maps.");
@@ -475,10 +487,35 @@ function inRing([x, y]: LonLat, ring: readonly LonLat[]): boolean {
 }
 
 /** Whether a map made of squares has the one holding `here`, or a whole pack's area holds it. */
-export const mapHolds = (map: PackInfo, here: LonLat): boolean =>
-  map.squares ? Object.hasOwn(map.squares, squareAt(here)) : !!map.area && inArea(map.area, here);
+export const mapHolds = (map: PackInfo | KeptPack, here: LonLat): boolean =>
+  map.squares ? Object.hasOwn(map.squares, squareAt(here)) : "area" in map ? !!map.area && inArea(map.area, here) : covers(map.id, here);
 
 const inArea = (area: PackArea, here: LonLat): boolean => area.shape.some(([outer, ...holes]) => inRing(here, outer) && !holes.some((hole) => inRing(here, hole)));
+
+/** The middle of a map's ground: the mean of its squares, or of a whole pack's box. */
+export function middleOf(map: PackInfo | KeptPack): LonLat | null {
+  if (map.squares) {
+    const all = Object.keys(map.squares).map(squareXY);
+    return [(all.reduce((sum, [x]) => sum + x + 0.5, 0) / all.length) * SQUARE_DEG, (all.reduce((sum, [, y]) => sum + y + 0.5, 0) / all.length) * SQUARE_DEG];
+  }
+  const points = ("area" in map && map.area ? map.area.shape : []).flatMap((polygon) => polygon[0]);
+  if (!points.length) return null;
+  const mid = (axis: 0 | 1) => (Math.min(...points.map((p) => p[axis])) + Math.max(...points.map((p) => p[axis]))) / 2;
+  return [mid(0), mid(1)];
+}
+
+/** The areas (never a long route or a route's own map) that hold `here`, the one it is nearest the middle of first. */
+export function areasAt<T extends PackInfo | KeptPack>(here: LonLat, maps: readonly T[]): T[] {
+  const miles = (map: T) => {
+    const mid = middleOf(map);
+    return mid ? haversineM(here, mid) : Infinity;
+  };
+  return maps
+    .filter((map) => (map.kind ?? "area") === "area" && mapHolds(map, here))
+    .map((map) => ({ map, miles: miles(map) }))
+    .sort((a, b) => a.miles - b.miles)
+    .map(({ map }) => map);
+}
 
 /** Whether `id`'s area holds `here`, by the areas last listed: inside a polygon's outer ring and none of its holes. */
 export function covers(id: string, here: LonLat, found: Areas | null = storedAreas()): boolean {
@@ -551,21 +588,24 @@ interface Job {
   resolve: (outcome: DownloadOutcome) => void;
   /** Deleted while it downloaded: never kept when it lands. */
   cancelled: boolean;
+  /** Of the squares the phone did not have as it started: bytes in, and all of them. 0 of 0 for a whole pack. */
+  got: number;
+  total: number;
 }
 
 const jobs: Job[] = [];
 const listeners = new Set<() => void>();
 const tell = () => listeners.forEach((listen) => listen());
 
-/** Called whenever a download starts, ends or is added; the unsubscribe. */
+/** Called whenever a download starts, ends, is added or has one more square in; the unsubscribe. */
 export function onDownloads(listen: () => void): () => void {
   listeners.add(listen);
   return () => void listeners.delete(listen);
 }
 
-/** The pack downloading now and those waiting their turn, by id. */
-export function downloads(): { active: string | null; waiting: string[] } {
-  return { active: jobs[0]?.pack.id ?? null, waiting: jobs.slice(1).map((j) => j.pack.id) };
+/** The pack downloading now, how far it is (bytes; a total of 0 is not known), and those waiting their turn, by id. */
+export function downloads(): { active: string | null; waiting: string[]; got: number; total: number } {
+  return { active: jobs[0]?.pack.id ?? null, waiting: jobs.slice(1).map((j) => j.pack.id), got: jobs[0]?.got ?? 0, total: jobs[0]?.total ?? 0 };
 }
 
 /** Whether two maps, listed or kept, are of the same files. */
@@ -586,7 +626,7 @@ export function downloadPack(pack: PackInfo, list: PackList, fetcher: typeof fet
   if (same) return same.done;
   let resolve!: (outcome: DownloadOutcome) => void;
   const done = new Promise<DownloadOutcome>((r) => (resolve = r));
-  jobs.push({ pack, list, fetcher, store, done, resolve, cancelled: false });
+  jobs.push({ pack, list, fetcher, store, done, resolve, cancelled: false, got: 0, total: 0 });
   if (jobs.length === 1) void next();
   tell();
   return done;
@@ -613,6 +653,7 @@ interface Part {
   key: string;
   sha256: string;
   url: string;
+  bytes: number;
 }
 
 /** This many squares are fetched side by side. Our default. */
@@ -645,13 +686,15 @@ async function fetchPart(part: Part, tries: number, fetcher: typeof fetch, store
  */
 async function fetchAndKeep(job: Job): Promise<DownloadOutcome> {
   const { pack, list, fetcher, store } = job;
-  let parts: Part[] = [{ key: pack.id, sha256: pack.sha256, url: pack.url }];
+  let parts: Part[] = [{ key: pack.id, sha256: pack.sha256, url: pack.url, bytes: pack.bytes }];
   if (pack.squares) {
     const got = noteUnfinished(pack);
     const has = new Set(store.keys ? await store.keys().catch(() => []) : [...got, ...keptPacks().flatMap((k) => shasOf(k.squares))]);
     parts = Object.entries(pack.squares)
       .filter(([, [, sha256]]) => !has.has(sha256))
-      .map(([id, [, sha256]]) => ({ key: sha256, sha256, url: `${list.squaresDir ?? ""}sq-${id}.json.gz` }));
+      .map(([id, [bytes, sha256]]) => ({ key: sha256, sha256, url: `${list.squaresDir ?? ""}sq-${id}.json.gz`, bytes }));
+    job.total = parts.reduce((sum, part) => sum + part.bytes, 0);
+    tell();
   }
   let stopped: DownloadOutcome | null = null;
   let at = 0;
@@ -660,7 +703,11 @@ async function fetchAndKeep(job: Job): Promise<DownloadOutcome> {
       const part = parts[at++];
       const outcome = await fetchPart(part, pack.squares ? 2 : 1, fetcher, store);
       if (outcome !== "kept") stopped ??= outcome;
-      else if (pack.squares) noteUnfinished(pack, part.sha256);
+      else if (pack.squares) {
+        noteUnfinished(pack, part.sha256);
+        job.got += part.bytes;
+        tell();
+      }
     }
   };
   await Promise.all(Array.from({ length: AT_ONCE }, fetchNext));
@@ -805,6 +852,19 @@ export const routeAsked = (id: string): boolean => (read<string[]>(ROUTES_ASKED_
 
 export function rememberRouteAsked(id: string): void {
   write(ROUTES_ASKED_KEY, [id, ...(read<string[]>(ROUTES_ASKED_KEY) ?? []).filter((one) => one !== id)].slice(0, ROUTES_ASKED));
+}
+
+/** A shorter route is not offered its map: the mile kept with every route is enough of a net there. Our default. */
+export const ROUTE_OFFER_MIN_MILES = 10;
+/** Closed on this many routes with none added in between, the offer is not made again: Settings has the maps. Our default. */
+export const ROUTE_OFFER_CLOSES = 3;
+const ROUTES_CLOSED_KEY = "routemaker.regionPackRoutesClosed";
+
+export const routeOffersStopped = (): boolean => (read<number>(ROUTES_CLOSED_KEY) ?? 0) >= ROUTE_OFFER_CLOSES;
+
+/** The rider's answer to an offer: closed counts toward ROUTE_OFFER_CLOSES, Add starts the count over. */
+export function noteRouteAnswer(answer: "add" | "close"): void {
+  write(ROUTES_CLOSED_KEY, answer === "add" ? null : (read<number>(ROUTES_CLOSED_KEY) ?? 0) + 1);
 }
 
 // ---- Keeping the kept maps current, quietly ------------------------------------------------------------------------
