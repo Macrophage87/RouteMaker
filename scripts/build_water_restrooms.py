@@ -122,6 +122,8 @@ reading of it:
 - ticket: a theme or water park, and a zoo, museum, garden or sight with fee=yes, unless it
   is a reserve (Mount Vernon has restrooms outside its gate, at the trail's end). The
   restroom's own access=yes does not help here: it means anyone inside the gate.
+- a motorway rest area or service plaza (highway=rest_area or services): no bikes on the way in.
+  Its own access=yes does not help either.
 - closed to passers-by: schools, hospitals, hotels, resorts, stadiums, cinemas, police stations,
   churches, laboratories, industrial and building sites, and grounds with access=customers or
   permit.
@@ -130,10 +132,10 @@ reading of it:
 - a college restroom or fountain tagged as indoors (indoor, level or room). The rest of a campus
   is open.
 
-As above, a point's own public access tag wins, but for a ticket. Repair stands take only the
-ticket rule: they stand outdoors. Libraries, free museums, community and sports centers, shops and
-restaurants stay. Bike shops, and the food and places files, do not take this rule: a
-clubhouse restaurant is often open to all.
+As above, a point's own public access tag wins, but for those two. Repair stands take only the
+first two: they stand outdoors. Libraries, free museums, community and sports centers, shops and
+restaurants stay, unless marked customers only. Bike shops, and the food and places files, do
+not take this rule: a clubhouse restaurant is often open to all.
 <https://wiki.openstreetmap.org/wiki/Tag:leisure%3Dgolf_course>,
 <https://wiki.openstreetmap.org/wiki/Tag:residential%3Dgated>,
 <https://wiki.openstreetmap.org/wiki/Tag:leisure%3Dsummer_camp>.
@@ -289,7 +291,7 @@ PUBLIC = re.compile(
     re.I,
 )
 # Where a rider could not just stop; see the docstring.
-STOP_KINDS = ("campus", "closed", "guests", "ticket")
+STOP_KINDS = ("campus", "closed", "guests", "motorway", "ticket")
 CLOSED_TO_PASSERS_BY = {
     "amenity": {
         "school", "kindergarten", "hospital", "clinic", "cinema", "police", "place_of_worship",
@@ -306,6 +308,7 @@ SCOUTS = re.compile(r"\bscouts?\b|bsa\b|\bBCMSR\b|heart of virginia council", re
 PRIVATE_ACCESS = frozenset({"private", "no", "residents", "members"})
 # An area with none of these is neither secured, private nor a park.
 AREA_KEYS = (
+    "highway",
     "aeroway", "landuse", "military", "amenity", "access", "leisure", "residential", "boundary",
     "tourism",
 )  # fmt: skip
@@ -462,8 +465,9 @@ def private_kind(tags: dict[str, str]) -> str | None:
 
 
 def stop_kind(tags: dict[str, str]) -> str | None:
-    """'ticket', 'closed', 'guests' or 'campus' for a place a rider could not just stop at; else
-    None. A park or reserve is never one for its entry fee."""
+    """One of STOP_KINDS for a place a rider could not just stop at; else None. A park or reserve is never one for its entry fee."""
+    if tags.get("highway") in ("rest_area", "services"):
+        return "motorway"
     if "highway" in tags or tags.get("amenity", "").startswith("parking"):
         return None
     if tags.get("tourism") == "theme_park" or tags.get("leisure") == "water_park":
@@ -478,14 +482,14 @@ def stop_kind(tags: dict[str, str]) -> str | None:
         and not is_park(tags)
     ):
         return "ticket"
+    if any(tags.get(k) in values for k, values in GUESTS_ONLY.items()):
+        free = tags.get("fee") == "no" or run_by_the_public(tags)
+        return None if free or PUBLIC.search(tags.get("operator", "")) else "guests"
     # A picnic site's permit books its tables.
     if tags.get("access") in ("customers", "permit") and tags.get("tourism") != "picnic_site":
         return "closed"
     if any(tags.get(k) in values for k, values in CLOSED_TO_PASSERS_BY.items()):
         return "closed"
-    if any(tags.get(k) in values for k, values in GUESTS_ONLY.items()):
-        free = tags.get("fee") == "no" or run_by_the_public(tags)
-        return None if free or PUBLIC.search(tags.get("operator", "")) else "guests"
     if tags.get("amenity") in ("university", "college"):
         return "campus"
     return None
@@ -770,7 +774,7 @@ def leave_out_private(
             around = around - {"campus"}
         # Its own tag is nearer the truth than the ground's, but for a place with a gate.
         if e.tags.get("access") in PUBLIC_ACCESS:
-            around = around & {"ticket"}
+            around = around & {"motorway", "ticket"}
         if repair_of(e.tags) is not None:
             around = around - {"campus", "closed", "guests"}
         if not around or is_bike_shop(e.tags):  # a shop is for its customers
