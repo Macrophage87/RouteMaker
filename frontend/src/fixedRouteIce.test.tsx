@@ -194,3 +194,30 @@ test("the ice setting changed with no signal, then X and Undo: the route of the 
     await back();
   }
 });
+
+test("a long trip planned on Plan it, the signal lost before its plan for ice: X and Undo bring it back", async () => {
+  const long = () => new Response(JSON.stringify({ error: "confirm_long", code: "confirm_long", span_km: 160 }), { status: 409 });
+  // Asked twice: the second Plan it sends its own request alone, as nothing else has changed.
+  let asks = 2;
+  const { page, lose, back } = await iced((path, body) => {
+    if (path === "/api/route" && asks > 0) {
+      asks -= 1;
+      return long();
+    }
+    if (path === "/api/route" && body.ice) return new Promise(() => {});
+    return icy(path, body);
+  });
+  try {
+    await tap(page, "Plan it");
+    await page.until(() => asks === 0);
+    await page.wait(300);
+    await tap(page, "Plan it");
+    await page.until(() => plans(page).at(-1)?.body.ice);
+    await page.wait(300);
+    await lose();
+    await xThenUndo(page);
+    assert.ok(page.all("button", "Start ride")[0], "the route is back");
+  } finally {
+    await back();
+  }
+});

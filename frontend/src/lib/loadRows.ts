@@ -11,7 +11,8 @@ import { haversineM } from "./geo.ts";
 import type { Ends, SavedFigures, SavedSummary } from "./savedRoutes.ts";
 import { draftLeft, type DraftSummary } from "./drafts.ts";
 import type { KeptRoute } from "./offlineRoutes.ts";
-import { DEFAULT_PRESET, PRESETS, PRESET_ALIASES, isTransit, presetSaid, withMotor, type PresetId, type RideId } from "./presets.ts";
+import type { ImportedPlan } from "./gpxPlan.ts";
+import { DEFAULT_PRESET, PRESETS, PRESET_ALIASES, isTransit, presetSaid, twoPointsOnly, withMotor, type PresetId, type RideId } from "./presets.ts";
 import { fold } from "./routeSearch.ts";
 import { locale, t } from "./i18n.ts";
 import { metricFirst } from "./units.ts";
@@ -404,11 +405,18 @@ export function gpxRideTypes(): { id: PresetId; name: string }[] {
   return PRESETS.filter((p) => !isTransit(p.id)).map((p) => ({ id: p.id, name: presetSaid(p.id) }));
 }
 
-/** The ride type offered first: the one a file RouteMaker wrote names (`named`, one for each file; its own settings go
- * with it, lib/loadRoute.ts withGpxChoice), where all the files name the same one; else the page's own. Default for a
- * transit one. */
-export function gpxStartRide(now: PresetId, named: readonly (PresetId | null)[] = []): PresetId {
-  const [first = null] = named;
-  const ride = first !== null && named.every((id) => id === first) ? first : now;
+/** The ride type a file RouteMaker wrote names, where opening on it still follows the file's line. Null for a loop, a
+ * share-bike or transit ride (planned through their points: App's `follow`, lib/gpxMatch.ts followLine), a ride type no
+ * longer offered, and a file from elsewhere. */
+function fileRide({ preset, dials, notes }: Pick<ImportedPlan, "preset" | "dials" | "notes">): PresetId | null {
+  if (preset === null || twoPointsOnly(preset) || dials?.loop || notes.some((n) => n.kind === "preset-gone")) return null;
+  return preset;
+}
+
+/** The ride type offered first: the files' own (fileRide; its settings go with it, lib/loadRoute.ts withGpxChoice), where
+ * they all name the same one; else the page's. Default for a transit one. */
+export function gpxStartRide(now: PresetId, files: readonly Pick<ImportedPlan, "preset" | "dials" | "notes">[] = []): PresetId {
+  const [first = null, ...rest] = files.map(fileRide);
+  const ride = first !== null && rest.every((id) => id === first) ? first : now;
   return isTransit(ride) ? DEFAULT_PRESET : ride;
 }

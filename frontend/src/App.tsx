@@ -3141,8 +3141,11 @@ export function App() {
   // The map's own first move to the rider, which nobody pressed for: not where there is already something to look at, a
   // plan (a short link's comes after the location) or a spot link's place. Locate still goes to the rider.
   const openOnRider = (point: LonLat) => {
-    if (pointsRef.current.length === 0 && !(OPEN_AT && !knownOutside(OPEN_AT))) flyToInView(point, 15, true);
+    if (pointsRef.current.length === 0 && !staysOnSpot()) flyToInView(point, 15, true);
   };
+  // A spot link's place is kept until the rider presses Locate: no fix found later moves the map from it by itself.
+  const locatePressed = useRef(false);
+  const staysOnSpot = () => OPEN_AT !== null && !knownOutside(OPEN_AT) && !locatePressed.current;
   // A list's Show on map (Find food, Water, Restroom, Metro, Sights, Repair): the place in the part of the map the
   // sheet leaves (it was under a phone's sheet: Stephen 2026-10-29, "you should see a marker for the location"), its
   // named marker standing out (MapView letteredShown) until the list changes. Show all on map frames them all again.
@@ -3263,7 +3266,7 @@ export function App() {
       if (!result.ok || insideAfterOutside(result.fix) || !insideCoverage(result.fix.point)) return;
       const follows = rebalanceFollows.current();
       if (goStartRef.current.kind === "here" && (pointsRef.current.length === 0 || follows)) {
-        const fly = was.kind === "here" && goFollowTo(was, result.fix) !== null && !!mapRef.current?.getBounds().contains(was.point);
+        const fly = !staysOnSpot() && was.kind === "here" && goFollowTo(was, result.fix) !== null && !!mapRef.current?.getBounds().contains(was.point);
         setHere(result.fix);
         setGoStart(goHereStart(result.fix.point));
         if (follows) rebalanceFrom.current(result.fix.point);
@@ -3301,7 +3304,7 @@ export function App() {
         if (rebalanceFollows.current()) rebalanceFrom.current(result.fix.point);
         roughTries.current = goRoughTriesAfter(roughTries.current, result.fix.accuracyM);
         if (goRough(result.fix.accuracyM)) return;
-        if (mapRef.current?.getBounds().contains(was.point)) flyToInView(result.fix.point, 15);
+        if (!staysOnSpot() && mapRef.current?.getBounds().contains(was.point)) flyToInView(result.fix.point, 15);
       });
     }, GO_ROUGH_AGAIN_MS);
     return () => window.clearInterval(tick);
@@ -3691,6 +3694,7 @@ export function App() {
   }, [mode, riding, points.length, goStart.kind, goStart.kind === "here" ? goStart.point[0] : 0, goStart.kind === "here" ? goStart.point[1] : 0, homeEarly?.[0], homeEarly?.[1]]);
   // Go's Locate (the top bar): the map goes to the rider, and nothing is added to the plan.
   const goLocate = async () => {
+    locatePressed.current = true;
     const result = await locateForGo();
     if (result === null) return;
     // A destination pressed or picked while Locate looked: its answer is that destination's (routed, or the start
@@ -4169,7 +4173,7 @@ export function App() {
     setNotice(null);
     // Sent here as well as by the effect, which does not run again when the
     // confirmed span is unchanged; the debounce folds the two into one.
-    scheduler.current?.request({ points, preset, dials: planDials, confirmLong: true, ride: rideRef.current, dialsKey: planKey, pins: stationPins, transitPick });
+    scheduler.current?.request({ points, preset, dials: planDials, confirmLong: true, ride: rideRef.current, dialsKey: planKey, pins: stationPins, transitPick, iceMode });
     // The question goes away; the focus goes to where the answer will be.
     routeHeadingRef.current?.focus();
   };

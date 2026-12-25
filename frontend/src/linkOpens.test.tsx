@@ -1,6 +1,7 @@
 /** A plan link opened in the whole App, before and after the site has said which areas it serves. */
 import { test } from "node:test";
 import assert from "node:assert/strict";
+import { act } from "react";
 import { openApp, plannedRoute, type Page } from "./testSupport/openApp.ts";
 import { click } from "./testSupport/render.ts";
 
@@ -76,9 +77,9 @@ test("a Reach link opens the sheet with its heading in focus, and the rings' cho
 
 /** Runs `during` with the browser's location allowed, and the rider here. */
 const RIDER = [-77.2, 39.05];
-const located = async (during: () => Promise<void>) => {
+const located = async (during: () => Promise<void>, fix = () => ({ at: RIDER, accuracy: 10 })) => {
   const was = ([[navigator, "geolocation"], [window, "isSecureContext"]] as [object, string][]).map(([on, key]) => [on, key, Object.getOwnPropertyDescriptor(on, key)] as const);
-  const at = (ok: (p: unknown) => void) => void setTimeout(() => ok({ coords: { longitude: RIDER[0], latitude: RIDER[1], accuracy: 10 }, timestamp: Date.now() }), 20);
+  const at = (ok: (p: unknown) => void) => void setTimeout(() => ok({ coords: { longitude: fix().at[0], latitude: fix().at[1], accuracy: fix().accuracy }, timestamp: Date.now() }), 20);
   Object.defineProperty(navigator, "geolocation", { configurable: true, value: { getCurrentPosition: at, watchPosition: () => 1, clearWatch: () => {} } });
   Object.defineProperty(window, "isSecureContext", { configurable: true, value: true });
   try {
@@ -148,4 +149,48 @@ test("a short link whose route comes after the rider is found, and the map after
     assert.ok(!onRider(page), String(page.map.center));
     await locate(page);
   });
+});
+
+test("a spot link stays on its spot as surer fixes come, looked up again or back in the app; after Locate the map follows them", async () => {
+  // The rough look-up's 20 s pass at once.
+  const real = { now: Date.now, setInterval: window.setInterval };
+  let later = 0;
+  Date.now = () => real.now() + later;
+  window.setInterval = ((run: () => void, ms: number) => real.setInterval(run, ms === 20_000 ? 100 : ms)) as typeof window.setInterval;
+  // Near the spot, so the dot is on the map with it.
+  let fix = { at: [-77.03, 38.9], accuracy: 3000 };
+  const at = (page: Page) => [page.map.center.lng, page.map.center.lat];
+  const back = async (page: Page) => {
+    await act(async () => void document.dispatchEvent(new Event("visibilitychange")));
+    await page.wait(400);
+  };
+  try {
+    await located(async () => {
+      const spot = [-77.009, 38.8899];
+      const page = await openApp({ mode: "go", hash: "#at=-77.00900,38.88990", stored: TOP_BAR, answer: site(DC) });
+      await page.until(() => /Start: .*(about|within|rough)/i.test(page.text()));
+      fix = { at: [-77.031, 38.901], accuracy: 10 };
+      later += 21_000;
+      await page.until(() => /Start: your current location/i.test(page.text()));
+      await page.wait(300);
+      assert.deepEqual(at(page), spot, "a sure fix after a rough one");
+      fix = { at: [-77.035, 38.905], accuracy: 10 };
+      later += 3_600_000;
+      await back(page);
+      assert.deepEqual(at(page), spot, "back in the app");
+      fix = { at: [-77.034, 38.904], accuracy: 3000 };
+      await click(await page.until(() => page.all("button", "Locate")[0]));
+      await page.until(() => at(page)[0] === fix.at[0]);
+      fix = { at: [-77.031, 38.901], accuracy: 10 };
+      later += 21_000;
+      await page.until(() => at(page)[0] === fix.at[0]);
+      fix = { at: [-77.04, 38.91], accuracy: 10 };
+      later += 3_600_000;
+      await back(page);
+      assert.deepEqual(at(page), fix.at, "back in the app after Locate");
+    }, () => fix);
+  } finally {
+    Date.now = real.now;
+    window.setInterval = real.setInterval;
+  }
 });
