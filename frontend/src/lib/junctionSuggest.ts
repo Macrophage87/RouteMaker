@@ -44,8 +44,11 @@ export const DIRECTION_WORDS: Readonly<Record<Direction, string>> = {
   more: "More dangerous than shown",
   less: "Less dangerous than shown",
 };
-export const JUNCTION_PRIVACY =
-  "An admin reviews every suggestion before anything changes. The junction's location and your reason may be shared in a public poll to ask other riders, never your name or the spot you clicked.";
+export const JUNCTION_PRIVACY: readonly string[] = [
+  "An admin reviews it before anything changes.",
+  "A public poll may show the junction's location and your reason.",
+  "Never shared: your name or the spot you clicked.",
+];
 export const JUNCTION_REASON_MAX = 500;
 
 /**
@@ -129,20 +132,20 @@ export function junctionProblem(
   shown: Shown | null,
 ): { field: "level" | "direction" | "reason"; message: string } | null {
   if (level === null && direction === null) {
-    return { field: "level", message: "Choose a level, or say whether it is more or less dangerous than shown." };
+    return { field: "level", message: "Choose a level or a comparison." };
   }
   const current = SHOWN_LEVELS[shown ?? "none"];
   if (level !== null && direction === null && level === current) {
-    return { field: "level", message: "That is how the map shows it already." };
+    return { field: "level", message: "The map already shows that." };
   }
   if (level !== null && direction !== null && (direction === "more" ? level < current : level > current)) {
-    return { field: "direction", message: "The level and the comparison disagree. Choose one, or make them match." };
+    return { field: "direction", message: "The level and the comparison disagree. Change one." };
   }
   if (level === null && direction === "more" && current >= 5) {
-    return { field: "direction", message: "The map rates it Avoid already, the most dangerous level." };
+    return { field: "direction", message: "The map already rates it Avoid, the most dangerous level." };
   }
   if (level === null && direction === "less" && current <= 2) {
-    return { field: "direction", message: "The map shows it as easy already, the least dangerous level." };
+    return { field: "direction", message: "The map already shows it as easy, the least dangerous level." };
   }
   const text = reason.trim();
   if (!text) return { field: "reason", message: "Say why, in a sentence or two." };

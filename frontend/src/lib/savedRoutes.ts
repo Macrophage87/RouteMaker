@@ -15,7 +15,7 @@
  * link it shares (lib/sharedRoutes.ts).
  */
 import { PAGE_NOTES } from "./routeNotes.ts";
-import { FOLLOW_MAX_POINTS, type RouteResponse } from "./api.ts";
+import { FOLLOW_MAX_POINTS, type DescriptionEntry, type RouteResponse } from "./api.ts";
 import { FOLLOW_MAX_M, thinForMatch } from "./gpxMatch.ts";
 import { cumulative } from "./trackMatch.ts";
 import { locale, t } from "./i18n.ts";
@@ -127,11 +127,13 @@ export interface RoomProposal {
 
 export const FULL_HEADING = (): string => t("Your account is full");
 export const FULL_DELETE = (): string => t("Delete it and save");
-/** The question: which route would go, and when it was last opened (or saved, never opened). */
-export function fullAsk(p: RoomProposal, max = MAX_SAVED): string {
-  return p.opened_at
-    ? t("You have {max} saved routes. Delete \"{name}\" to save this one? You last opened it {date}.", { max: String(max), name: p.name, date: dateText(p.opened_at) })
-    : t("You have {max} saved routes. Delete \"{name}\" to save this one? It was saved {date} and never opened.", { max: String(max), name: p.name, date: dateText(p.created_at) });
+/** The question, a line each: which route would go, when it was last opened (or saved, never opened), and the limit. */
+export function fullAsk(p: RoomProposal, max = MAX_SAVED): string[] {
+  return [
+    t("Delete \"{name}\" to save this one?", { name: p.name }),
+    p.opened_at ? t("Last opened {date}.", { date: dateText(p.opened_at) }) : t("Saved {date}, never opened.", { date: dateText(p.created_at) }),
+    t("An account holds {max} saved routes.", { max: String(max) }),
+  ];
 }
 
 /** core.models.SavedRoute.TAGS_MAX and TAG_MAX. */
@@ -271,8 +273,9 @@ export const FIXED_ROUTE = (): string => t("Fixed route");
 export const FIXED_HINT = (): string => t("Keep this exact line. Never re-routed.");
 /** Plan's (i) behind the box: the two kinds side by side. */
 export const FIXED_ABOUT = (): string[] => [
-  t("Unticked (our default): the route keeps its via points, Update route is offered when the map changes, and off route a ride plans again through them."),
-  t("Ticked: the line never changes, like a GPX file, and off route a ride shows the way back to it."),
+  t("Unticked (default): keeps its via points. Off route, a ride plans again through them."),
+  t("Unticked: when the map changes, Update route is offered."),
+  t("Ticked: the line never changes. Off route, a ride shows the way back to it."),
 ];
 export const OPENED_FIXED_SAID = (name: string) => t('Opened "{name}", a fixed route: it stays as saved.', { name });
 export const SAVE_ROUTE = (): string => t("Save route");
@@ -291,7 +294,7 @@ export function savedLine(name: string, route: Pick<SavedSummary, "made_room">):
 }
 export const NONE_SAVED = (): string => t("No saved routes yet. Plan a route and press Save route.");
 export const OPENED_SAID = (name: string) => t('Opened "{name}", as it was saved.', { name });
-export const VERSION_SAID = (name: string) => `Saved a new version of "${name}"; the one before it is in its versions.`;
+export const VERSION_SAID = (name: string) => `Saved a new version of "${name}". The old one is in Versions.`;
 /** Saved again with nothing to keep: a file's own text unchanged (what a saved file keeps, whatever the plan on it), or the plan. */
 export const UNCHANGED_SAID = (name: string, source: SavedSource = "plan") =>
   source === "gpx" ? `"${name}" is saved as it was: this route's file hasn't changed.` : `"${name}" is saved as it is; nothing changed.`;
@@ -522,6 +525,15 @@ export function withTodaysDirections(saved: RouteResponse, today: RouteResponse)
   const stops = (route: RouteResponse) => (route.description ?? []).filter((e) => e.kind === "via").length;
   if (stops(today) !== stops(saved)) return null;
   return { ...saved, description: today.description, description_overview: today.description_overview ?? null };
+}
+
+/**
+ * A saved answer whose directions cannot be brought up to date (a loop, `directionsLine`): without the closures and
+ * work zones of the day it was saved. The closures of today are asked for apart, as it opens and at Start ride.
+ */
+export function withoutOldClosures(saved: RouteResponse): RouteResponse {
+  const kept = (entries: DescriptionEntry[]) => entries.filter((e) => !(e.kind === "workzone" && e.severity));
+  return { ...saved, description: saved.description && kept(saved.description), description_overview: saved.description_overview && kept(saved.description_overview) };
 }
 
 /**

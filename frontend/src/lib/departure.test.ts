@@ -12,6 +12,7 @@ import {
   mapLabel,
   milestone,
   milestoneSaid,
+  mayHaveLeftText,
   missedSaid,
   mmss,
   noteArrived,
@@ -80,7 +81,7 @@ test("in Spanish the timer, its milestones, its miss and the map's label are Spa
     assert.equal(sourceWord({ source: "live" }), "en tiempo real");
     assert.match(plain(milestoneSaid(DEPARTURE, 300)), /^El MARC 7:42 a\.\s?m\. \(según horario\) sale en 5 minutos\.$/u);
     assert.match(plain(missedSaid(DEPARTURE)), /^Puede que pierdas el MARC 7:42 a\.\s?m\. \(según horario\)\. Planeando la siguiente salida\.$/u);
-    assert.match(plain(mapLabel(DEPARTURE, at("07:01:30"))), /^MARC 7:42 a\.\s?m\. \(según horario\) · en 40:30 · 04:30 de sobra$/u);
+    assert.match(plain(mapLabel(DEPARTURE, at("07:01:30"))), /^MARC 7:42 a\.\s?m\. \(según horario\) · 04:30 de sobra$/u);
     assert.match(plain(departureText(DEPARTURE)), /^MARC Penn Line 7:42 a\.\s?m\. \(según horario\) desde Union Station\. Llegada: 7:36 a\.\s?m\. \(6 min de sobra\)\. La siguiente: 8:15 a\.\s?m\. \(según horario\)\.$/u);
     assert.doesNotMatch(departureText(DEPARTURE), /scheduled|You arrive|Next after/);
     // A bus is named in Spanish too, not the server's "bus B10" (the 2026-11-05 review).
@@ -108,6 +109,17 @@ test("the spare time counts down from the plan's moment; under 5 min is cutting 
   assert.equal(countdown(DEPARTURE, at("06:50:00")).spareS, 360);
 });
 
+test("riding, the time to the departure decides: on time at the stop is not missed, however long the way there took", () => {
+  // At the stop at 7:36, as planned: the 6 minutes to spare have gone on the way, the train leaves in 6.
+  const there = countdown(DEPARTURE, at("07:36:00"), true);
+  assert.equal(there.missed, false);
+  assert.equal(there.toDepartS, 360);
+  assert.equal(countdown(DEPARTURE, at("07:43:59"), true).missed, false, "not at once: a train may be late, and the rider on it");
+  assert.equal(countdown(DEPARTURE, at("07:44:00"), true).missed, true);
+  assert.equal(plain(mapLabel(DEPARTURE, at("07:37:00"), true)), "MARC 7:42 AM scheduled");
+  assert.equal(plain(mayHaveLeftText(DEPARTURE)), "The MARC 7:42 AM scheduled may have left.");
+});
+
 test("TB-6: the countdown runs from when the answer arrived, so a wrong phone clock neither misses nor overstates", () => {
   // A phone 10 minutes fast: the answer arrives at 7:10 by its clock. Fresh, the plan still has 6 min to spare.
   const fast = { ...DEPARTURE };
@@ -117,7 +129,7 @@ test("TB-6: the countdown runs from when the answer arrived, so a wrong phone cl
   assert.equal(fresh.missed, false, "not marked missed at once");
   assert.equal(fresh.toDepartS, 42 * 60);
   assert.equal(countdown(fast, at("07:11:30")).spareS, 270);
-  assert.equal(plain(mapLabel(fast, at("07:11:30"))), "MARC 7:42 AM scheduled · in 40:30 · 04:30 spare");
+  assert.equal(plain(mapLabel(fast, at("07:11:30"))), "MARC 7:42 AM scheduled · 04:30 spare");
   // A phone 10 minutes slow: 7 minutes after the answer it is missed, though the phone says 6:57.
   const slow = { ...DEPARTURE };
   noteArrived(slow, at("06:50:00"));
@@ -152,9 +164,9 @@ test("the timer reads mm:ss, never below zero", () => {
   assert.equal(mmss(3723), "1:02:03");
 });
 
-test("the map's label is the plan's words, and the countdown when cutting it close", () => {
+test("the map's label is the plan's words, its spare time counted down when cutting it close", () => {
   assert.equal(plain(mapLabel(DEPARTURE, at("07:00:00"))), "MARC 7:42 AM scheduled · 6 min spare");
-  assert.equal(plain(mapLabel(DEPARTURE, at("07:01:30"))), "MARC 7:42 AM scheduled · in 40:30 · 04:30 spare");
+  assert.equal(plain(mapLabel(DEPARTURE, at("07:01:30"))), "MARC 7:42 AM scheduled · 04:30 spare");
   assert.equal(plain(mapLabel(DEPARTURE, at("07:07:00"))), "MARC 7:42 AM scheduled · missed");
 });
 

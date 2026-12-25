@@ -160,7 +160,7 @@ def test_a_dismount_dirt_trail_is_never_the_mtb_class():
 
 def test_the_offroad_graph_keeps_only_the_mtb_class_open():
     assert tc.OFFROAD_KEEPS == {"mtb"}
-    assert tc.MTB_ONLY == {"mtb", "singletrack"}
+    assert tc.MTB_ONLY == {"mtb", "singletrack", "atv"}
     assert "zoo" not in tc.OFFROAD_KEEPS and "private" not in tc.OFFROAD_KEEPS
 
 

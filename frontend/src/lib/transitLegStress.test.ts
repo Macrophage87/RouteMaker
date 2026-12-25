@@ -11,7 +11,7 @@ import { readFileSync } from "node:fs";
 import type { RouteResponse, StressSpan, TransitPlan, TransitStep } from "./api.ts";
 import { routeAndRideSections, routeLineData } from "./mapGlue.ts";
 import { routeLegend, routeSections } from "./routeColours.ts";
-import { RIDES_LEGEND, rideSections, stepStressSaid, transitFeatures, transitRideLines, transitRideSections, tripStressSpans } from "./transit.ts";
+import { rideSections, stepStressSaid, transitFeatures, transitRideLines, transitRideSections, tripStressSpans } from "./transit.ts";
 
 const MAIN_SPANS: StressSpan[] = [
   { from_m: 0, to_m: 200, tier: 2, facility: "lane" },
@@ -129,8 +129,6 @@ test("a screen reader hears each ride's stress in the route chart's words, the f
   assert.equal(stepStressSaid(METRO, MAIN_SPANS), null);
   const summary = readFileSync(new URL("../TransitSummary.tsx", import.meta.url), "utf8");
   assert.match(summary, /stepStressSaid\(step, lineSpans\)/);
-  assert.match(summary, /\{RIDES_LEGEND\}/);
-  assert.match(RIDES_LEGEND, /Every ride is colored by traffic stress/);
   const panel = readFileSync(new URL("../app/RoutePanel.tsx", import.meta.url), "utf8");
   assert.match(panel, /lineSpans=\{route\.stress_spans\}/);
   const breakdown = readFileSync(new URL("../FacilityBreakdown.tsx", import.meta.url), "utf8");

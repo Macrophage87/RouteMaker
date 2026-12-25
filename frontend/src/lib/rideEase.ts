@@ -13,7 +13,7 @@
  *   undone, so the next press asks the same again. A route that keeps to the rider's line says so (EASE_SAME): on a
  *   ride with only gentle climbs a flatter step may change nothing (the hill cost prices grades past the rider's
  *   LT1 grade only, the "Hill stress above LT1" proposal).
- * - A press is not counted as riding past a U-turn (lib/navigate.ts uturnStep): presses come close together.
+ * - A press is not counted as riding past a U-turn (lib/replanning.ts uturnStep): presses come close together.
  * - Since 2026-10-24 the two are in the ride's More panel with the settings (and Skip this stop until Done replaced it, 2026-12-13) (Stephen: "Let's put
  *   options like skip a stop, lower traffic and hills in an expansion with settings"), not round side buttons.
  *

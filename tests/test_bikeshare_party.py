@@ -36,10 +36,12 @@ def three_classics():
 
 def test_a_dock_with_fewer_bikes_than_the_party_is_passed_over() -> None:
     # Three classic bikes at the nearest dock: enough for three, not for four.
-    assert plan_for(3, three_classics())["start"]["name"] == COLUMBUS.name
+    options = plan_for(3, three_classics())["options"]
+    assert COLUMBUS.name in {o["pickup"]["name"] for o in options}
     plan = plan_for(4, three_classics())
     assert plan["start"]["name"] != COLUMBUS.name
     assert plan["start"]["bikes_available"] >= 4
+    assert COLUMBUS.name not in {o["pickup"]["name"] for o in plan["options"]}
     assert any(
         n.startswith(f"The nearest dock, {COLUMBUS.name}")
         and "doesn't have a bike for everyone in your party" in n
@@ -89,14 +91,19 @@ def test_no_dock_with_enough_bikes_says_how_many() -> None:
 
 
 def test_bikeshare_transit_wants_a_bike_and_a_slot_for_each() -> None:
-    snap = three_classics()
-    pick = transit._nearest_dock(snap, UNION, 3000.0, taking=True, party=3)
-    assert pick is not None and pick.name == COLUMBUS.name
-    pick = transit._nearest_dock(snap, UNION, 3000.0, taking=True, party=4)
-    assert pick is not None and pick.name != COLUMBUS.name
-    snap = set_status(snapshot(), COLUMBUS, docks=1)
-    assert transit._nearest_dock(snap, UNION, 3000.0, taking=False).name == COLUMBUS.name
-    assert transit._nearest_dock(snap, UNION, 3000.0, taking=False, party=2).name != COLUMBUS.name
+    def docks(a, b, snap, party):
+        return transit._docks(a, b, snap, 3000.0, 3000.0, party)
+
+    # One dock with bikes, three of them: enough for three, not for four.
+    none = {k: replace(v, bikes=0, ebikes=0) for k, v in snapshot().status.items()}
+    three = set_status(snapshot(status=none), COLUMBUS, bikes=3)
+    assert docks(UNION, DUPONT, three, 3)[0].name == COLUMBUS.name
+    assert docks(UNION, DUPONT, three, 4) is None
+    # One dock with room, a single slot: enough for one, not for two.
+    full = {k: replace(v, docks=0) for k, v in snapshot().status.items()}
+    slot = set_status(snapshot(status=full), COLUMBUS, docks=1)
+    assert docks(DUPONT, UNION, slot, 1)[1].name == COLUMBUS.name
+    assert docks(DUPONT, UNION, slot, 2) is None
 
 
 def test_rebalance_wants_a_bike_for_each() -> None:

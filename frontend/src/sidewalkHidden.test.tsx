@@ -34,6 +34,13 @@ test("a sidewalk run the tiles do not mark (the only link between two trails) dr
   assert.ok(drawnBy({ ...link, tier: 3 }).includes("stress-3"));
 });
 
+// Key Bridge's sidewalks carry the bridge's trail name, and the map drew no line across the river (2026-12-24).
+test("a sidewalk that carries a trail's name draws as its level, half steps too", () => {
+  const bridge = { ...SIDEWALK, facility: "protected", trail_name: "Key Bridge" };
+  for (const tier of [1, 3]) assert.ok(drawnBy({ ...bridge, tier }).includes(`stress-${tier}`), `LTS ${tier}`);
+  assert.ok(drawnBy({ ...bridge, tier: 1, half: true }).includes("facility-protected"));
+});
+
 test("a road or path that is not a sidewalk is drawn as before", () => {
   for (const tier of [1, 3, 5]) assert.ok(drawnBy({ tier, facility: "none" }).includes(`stress-${tier}`));
   assert.ok(drawnBy({ tier: 1, trail: true, facility: "path", unpaved: false, roadside: true }).includes("stress-1"));

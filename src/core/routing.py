@@ -89,6 +89,7 @@ from pipeline.schema import (
     HAZARD_COLUMN,
     MASS_WIDTH_COLUMN,
     MTB_NAME_COLUMN,
+    MTB_ONLY_COLUMN,
     ROADSIDE_COLUMN,
     ROUGH_COLUMN,
     SCENIC_COLUMN,
@@ -297,6 +298,137 @@ def corridor_options(asked: bool) -> Iterator[None]:
         yield
     finally:
         _corridor_options.reset(token)
+
+
+# The rider's "ATV trails" switch (the owner, 2026-12-24: "Have a switch, by default off to add
+# atv trails too"). The Mountain Bike graph keeps the trails shared with ATVs and dirt bikes open
+# as its only toll edges (`pipeline.trail_closures.atv_switched`, lua/graph.lua); every other
+# graph closes them. Off, the default, every path search on that graph asks the router's hard
+# `exclude_tolls` and keeps its points off them (`_atv_closed`), so no ride enters one, not even
+# as a last resort; on, they may be ridden, and a route on one is warned
+# (`routemaker.hazards.ATV`). Set for a plan by `atv_trails`; anything planned outside one has
+# it off. On a map with no such trail marked, every search is sent as asked (`_atv_marked`): a
+# graph built before v0.50.0 marks none, and its toll edges are OpenStreetMap's real tolls.
+_atv_trails: contextvars.ContextVar[bool] = contextvars.ContextVar("atv_trails", default=False)
+# The graph that keeps them, and the router calls that search for a path on it (not a trace,
+# which follows a line it is given, nor a locate).
+ATV_GRAPH = "mtb"
+ATV_SEARCHES = frozenset({"route", "optimized_route", "sources_to_targets", "isochrone"})
+
+
+@contextmanager
+def atv_trails(on: bool) -> Iterator[None]:
+    """Plans made inside may ride the trails shared with ATVs where `on` (`_atv_trails`)."""
+    token = _atv_trails.set(bool(on))
+    try:
+        yield
+    finally:
+        _atv_trails.reset(token)
+
+
+# By schema: the live segment table's oid, and whether it has an ATV trail.
+_atv_tables: dict[str, tuple[int, bool]] = {}
+# The plan's own answer (`plan`), which its router calls on the pool read in place of the
+# database; None outside a plan.
+_plan_atv_marked: contextvars.ContextVar[bool | None] = contextvars.ContextVar(
+    "plan_atv_marked", default=None
+)
+# The longest the look for one may take, once a table: our default.
+ATV_LOOK_S = 2.0
+# No graph built before this can mark them (`pipeline.run.new_build_id`): lua/graph.lua's toll
+# edges came in just after (#2004).
+ATV_FIRST_BUILD = "20261225T010000Z"
+
+
+def _atv_marked() -> bool:
+    """Whether the live map marks ATV trails, so that its Mountain Bike graph's toll edges are
+    those trails and nothing else. The rebuild writes `bike_access_reason = 'atv'` from the same
+    closure that marks the way `rm:atv` for the graph (`trail_closures.atv_switched`), so a map
+    without such a row has no trail to keep off. Kept by the table's oid, which a swap or a
+    rollback changes.
+
+    The table is swapped before the routers restart: until they do, a new map's holds are sent
+    to the old graph.
+
+    Where the table cannot be read, the last answer for it, or else True: a detour round a toll
+    road is safer than an ATV trail the rider left off. Such a plan is not kept."""
+    schema = validate_schema_name(settings.SEGMENT_SCHEMA_LIVE)
+    try:
+        # In a context of its own: this is read before the plan's time and cancel watch are set.
+        return contextvars.Context().run(_read_atv_marked, schema)
+    except Exception:  # noqa: BLE001 - planned all the same
+        logger.warning("whether the map marks ATV trails could not be read", exc_info=True)
+        known = _atv_tables.get(schema)
+        if known is not None:
+            return known[1]
+        _skipped_for_time()
+        return True
+
+
+def _read_atv_marked(schema: str) -> bool:
+    with connection.cursor() as cursor:
+        cursor.execute(
+            "SELECT to_regclass(%s)::oid, "
+            "(SELECT build_id FROM valhalla_upstream WHERE variant = %s)",
+            [f"{schema}.segment", ATV_GRAPH],
+        )
+        oid, build = cursor.fetchone()
+    if oid is None:
+        return False
+    # The served graph's own age settles it with no look at the table, which could run out of time.
+    if build and build < ATV_FIRST_BUILD:
+        return False
+    known = _atv_tables.get(schema)
+    if known is not None and known[0] == oid:
+        return known[1]
+    marked = False
+    if segment_info.has_columns(schema, MTB_ONLY_COLUMN, "bike_access_reason"):
+        with plan_cursor(ATV_LOOK_S) as cursor:
+            # Every ATV trail is `mtb_only`, which the ride layer's partial index holds.
+            cursor.execute(
+                f"SELECT EXISTS (SELECT 1 FROM {schema}.segment "
+                f"WHERE {MTB_ONLY_COLUMN} AND bike_access_reason = 'atv')"
+            )
+            marked = bool(cursor.fetchone()[0])
+    _atv_tables[schema] = (oid, marked)
+    return marked
+
+
+# The request's point lists that the router snaps to the graph.
+_ATV_POINT_LISTS = ("locations", "sources", "targets")
+
+
+def _atv_closed(variant: str, endpoint: str, payload: dict) -> dict:
+    """The router call as sent: on the Mountain Bike graph with "ATV trails" off, a path search
+    that never enters a trail shared with ATVs (`_atv_trails`). Two holds, both needed:
+    Valhalla's `exclude_tolls` on the request's costing, which 3.9.1 checks only on a move from
+    a toll-free edge onto a toll edge (`CheckExclusions`), and `search_filter.exclude_toll` on
+    every point, so no start, stop or end is snapped onto one and follows it from there. Every
+    other call, and every call on a map that marks none (`_atv_marked`), is sent as it is."""
+    if variant != ATV_GRAPH or endpoint not in ATV_SEARCHES or _atv_trails.get():
+        return payload
+    costing = payload.get("costing")
+    if not isinstance(costing, str):
+        return payload
+    marked = _plan_atv_marked.get()
+    if not (_atv_marked() if marked is None else marked):
+        return payload
+    options = dict(payload.get("costing_options") or {})
+    options[costing] = {**(options.get(costing) or {}), "exclude_tolls": True}
+    sent = {**payload, "costing_options": options}
+    for key in _ATV_POINT_LISTS:
+        points = payload.get(key)
+        if isinstance(points, list):
+            sent[key] = [_off_atv(point) for point in points]
+    return sent
+
+
+def _off_atv(point):
+    """A point of a path search kept from snapping onto a trail shared with ATVs
+    (`_atv_closed`), with any search filter it already has."""
+    if not isinstance(point, dict):
+        return point
+    return {**point, "search_filter": {**(point.get("search_filter") or {}), "exclude_toll": True}}
 
 
 @dataclass
@@ -757,6 +889,7 @@ def _skipped_for_time() -> None:
 def _call(variant: str, endpoint: str, payload: dict, deadline: Deadline) -> dict:
     """One router call inside the request's budget."""
     url = f"{settings.VALHALLA_UPSTREAMS[variant]}/{endpoint}"
+    payload = _atv_closed(variant, endpoint, payload)
     began = timing.now()
     failed = True
     try:
@@ -5862,21 +5995,47 @@ STRETCH_UNTRACED = "untraced"
 STRETCH_OUTSIDE_DC = "outside_dc"
 
 
+@functools.lru_cache(maxsize=1)
+def _stop_as_yield_states() -> tuple[tuple[tuple[float, float, float, float], list], ...]:
+    """(box, polygons) of each outlined state whose law lets a rider take a stop sign as a
+    yield (`StateLaw.stop_as_yield`). The District has its own boundary."""
+    from routemaker import cbd, state_law
+
+    from .workzones import STATE_OUTLINES
+
+    found = []
+    for feature in json.loads(STATE_OUTLINES.read_text())["features"]:
+        law = state_law.law(feature["properties"]["state"])
+        if law is None or not law.stop_as_yield:
+            continue
+        polygons = cbd._polygons(feature["geometry"])
+        xs, ys = zip(*(p for polygon in polygons for p in polygon[0]), strict=True)
+        found.append(((min(xs), min(ys), max(xs), max(ys)), polygons))
+    return tuple(found)
+
+
 def stop_as_yield(lon: float, lat: float) -> bool:
     """Whether a rider may take a stop sign at this point as a yield sign: inside the
-    District, its border roads not included (`routemaker.junction_delay`)."""
+    District, its border roads not included, or a state whose law allows it
+    (`_stop_as_yield_states`). Delaware's asks for a road crossed of two lanes or fewer; the
+    junction model rolls only where that road is a neighborhood street
+    (`routemaker.junction_delay.ROLL_MAX_BUSY_RANK`), which is read as that."""
+    from routemaker.cbd import in_polygons
+
     from .mass_tiles import dc_boundary, inside_dc
 
     west, south, east, north = dc_boundary()[1]
-    if not (west <= lon <= east and south <= lat <= north):
-        return False
-    return inside_dc(lon, lat, tolerance_m=0.0)
+    if west <= lon <= east and south <= lat <= north:
+        return inside_dc(lon, lat, tolerance_m=0.0)
+    return any(
+        w <= lon <= e and s <= lat <= n and in_polygons((lon, lat), polygons)
+        for (w, s, e, n), polygons in _stop_as_yield_states()
+    )
 
 
 def suburban_signal(lon: float, lat: float) -> bool:
-    """Whether a signal at this point is timed as a suburban one: outside the District,
-    Baltimore City, Alexandria and Arlington (`core.city_limits`, `routemaker.junction_delay`;
-    the owner, 2026-11-08: "Not really needed for DC" "or the major cities")."""
+    """Whether a signal at this point is timed as a suburban one: outside the major
+    cities (`core.city_limits`, `routemaker.junction_delay`)."""
     from .city_limits import in_major_city
 
     return not in_major_city(lon, lat)
@@ -6089,7 +6248,7 @@ def junction_waits(
     beside: dict | None = None,
 ) -> list[junction_delay.Wait]:
     """A route's junction waits (`routemaker.junction_delay.waits`), read as `plan` and the
-    calm search read them: stop signs taken as yields in the District, the beacons, and the
+    calm search read them: stop signs taken as yields (`stop_as_yield`), the beacons, and the
     junction model's signals, big roads and (with `stop_s_per_ft`, the ranking's seconds of
     waiting a foot of the junction model's cost is worth) its stop-sign prices, where there
     are `events`; suburban signals by `suburban_signal`, the map's beg buttons by
@@ -6623,6 +6782,15 @@ def _way_names_of(pieces: list[Piece]) -> dict[int, str]:
     return names
 
 
+def crossed_roads_of(pieces: list[Piece]) -> dict[int, str]:
+    """The road each of the route's crosswalks crosses (`beside_roads.crossed_names`)."""
+    try:
+        return beside_roads.crossed_names(pieces)
+    except Exception:  # noqa: BLE001 - the crossing is then "the road"
+        logger.warning("the roads the route's crosswalks cross could not be read", exc_info=True)
+        return {}
+
+
 def unnamed_blazed_names(pieces: list[Piece], blazes: dict[int, str], names) -> dict[int, str]:
     """The name shown ("Unnamed Trail"; `routemaker.unnamed`, Stephen, 2026-12-22), with its blaze,
     for each of the route's blazed ways (`way_blazes_of`) with no name of its own, none in `names`
@@ -6674,6 +6842,7 @@ def describe_route(
     walks: list[tuple[float, float]] | None = None,
     side_names: dict[int, str] | None = None,
     through: tuple[int, ...] = (),
+    crossed: dict[int, str] | None = None,
 ) -> tuple[list[dict], list[dict]] | None:
     """The route as words, in full and as an overview (`routemaker.describe`,
     OWNER-DECISIONS 220 and 226): built
@@ -6684,7 +6853,8 @@ def describe_route(
     named only so is flagged `relation_name`. `through` are the leg boundaries that are
     via points, by the number of the leg each begins (`via_boundaries`): the description
     reads a turn there as anywhere else and numbers the stops among themselves (round-3
-    audit D29). None where it could not be built: the route is answered all the same."""
+    audit D29). `crossed` is the road each crosswalk piece crosses, by the piece's index
+    (`crossed_roads_of`). None where it could not be built: the route is answered all the same."""
     side_names = side_names or {}
     try:
         # A relation's name that no way of the route carries itself: only that is "by relation".
@@ -6718,6 +6888,7 @@ def describe_route(
                             oneway=getattr(classes[i], "oneway", None),
                             retrace=bool(getattr(pieces[i], "retrace", False)),
                             bridge=bool(getattr(pieces[i], "bridge", False)),
+                            crossed=(crossed or {}).get(i),
                         )
                         for i in range(run[0], run[1])
                     ]
@@ -9873,6 +10044,9 @@ def plan(
     # (`core.router_memo`): read once, here, on the plan's own thread, and put back when the
     # plan ends, so a later `/route` call on this thread outside a plan keeps nothing.
     memo_token = router_memo.begin_plan()
+    # Read here for the same reason; `_own_context` ends it with the plan.
+    if preset_name == mtb.PRESET or ride_variant(preset_name, dials) == ATV_GRAPH:
+        _plan_atv_marked.set(_atv_marked())
     try:
         return _plan_with_memo(points, preset_name, long_ride, started, dials, quick, candidates)
     finally:
@@ -12755,6 +12929,7 @@ def _plan(
             walks,
             way_names,
             via_boundaries(len(points), dials.vias, len(leg_runs)),
+            {} if over_budget else crossed_roads_of(pieces),
         )
         described_full, described_overview = described if described else (None, None)
         # A long service road or track of unknown surface under a road bike, which the fit round
@@ -13167,6 +13342,8 @@ def _plan(
                 "avoid_gravel": avoid_gravel,
                 "fewer_turns": dials.fewer_turns,
                 "paved": dials.paved,
+                # "ATV trails" (`atv_trails`): on only where asked, on Mountain Bike.
+                "atv_trails": _atv_trails.get(),
                 "wait_weight": presets.wait_weight_for(preset_name, dials.wait_weight),
                 "sharp_turn_weight": presets.sharp_turn_weight_for(
                     preset_name, dials.sharp_turn_weight

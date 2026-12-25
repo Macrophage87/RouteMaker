@@ -300,7 +300,8 @@ COVERAGE_AREA_LABELS = {
 # 2026-12-17: "go to the western tip of Maryland and all the way down to the current box": north
 # of 38.2 Virginia's west edge is -79.49, and West Virginia inside that rectangle joins the
 # western Maryland area. 2026-12-22: the rest of Virginia (its own area, as Virginia is served
-# already), West Virginia and the rest of Maryland with Delaware; see docs/OPERATIONS.md.
+# already), West Virginia and the rest of Maryland with Delaware; see docs/OPERATIONS.md. Then
+# Pennsylvania to Maine in four parts (the owner, 2026-12-24), turned on in the order listed.
 JOINED_AREAS_DIR = BASE_DIR / "src" / "config" / "areas"
 KNOWN_JOINED_AREAS = (
     "virginia",
@@ -308,6 +309,10 @@ KNOWN_JOINED_AREAS = (
     "virginia-rest",
     "west-virginia",
     "maryland-delaware",
+    "pennsylvania-south-jersey",
+    "new-york-city",
+    "new-england",
+    "upstate-new-york",
 )
 JOINED_AREA_LABELS = {
     "virginia": "Virginia",
@@ -315,6 +320,10 @@ JOINED_AREA_LABELS = {
     "virginia-rest": "Rest of Virginia",
     "west-virginia": "West Virginia",
     "maryland-delaware": "Maryland and Delaware",
+    "pennsylvania-south-jersey": "Pennsylvania and South Jersey",
+    "new-york-city": "New York City, Long Island and North Jersey",
+    "new-england": "New England and the lower Hudson Valley",
+    "upstate-new-york": "Upstate New York and northeast Pennsylvania",
 }
 _area_names = [
     n.strip()
@@ -550,6 +559,11 @@ WMATA_API_KEY = os.environ.get("WMATA_API_KEY", "").strip()
 # Swiftly's realtime API key (v0.46.0, core.live_arrivals): MDOT MTA's Light RailLink, Metro
 # SubwayLink, LocalLink and Commuter Bus and RTA Central Maryland's live arrivals. Empty: off.
 SWIFTLY_API_KEY = os.environ.get("SWIFTLY_API_KEY", "").strip()
+# New York's buses (MTA BusTime) and NJ TRANSIT (core.live_arrivals; NJ TRANSIT's name and
+# password log in for a daily token, core.njt_token). Empty: off.
+MTA_BUS_API_KEY = os.environ.get("MTA_BUS_API_KEY", "").strip()
+NJTRANSIT_USERNAME = os.environ.get("NJTRANSIT_USERNAME", "").strip()
+NJTRANSIT_PASSWORD = os.environ.get("NJTRANSIT_PASSWORD", "").strip()
 MAPILLARY_ACCESS_TOKEN = os.environ.get("MAPILLARY_ACCESS_TOKEN", "").strip()
 # The Census Bureau's ACS API key (free), for the connector's who_lives_along (the advocacy
 # toolkit, 2026-12-04; mcp/routemaker_mcp.py reads it from the environment, as on a rider's own
@@ -1048,6 +1062,11 @@ GARMIN_TOKEN_KEY = hmac.new(
 WAHOO_TOKEN_KEY_LABEL = b"routemaker/wahoo-token/v1"
 WAHOO_TOKEN_KEY = hmac.new(
     _key_encryption_key.encode(), WAHOO_TOKEN_KEY_LABEL, hashlib.sha256
+).digest()
+# NJ TRANSIT's daily tokens (core.njt_token), likewise: a fourth subkey.
+NJTRANSIT_TOKEN_KEY_LABEL = b"routemaker/njtransit-token/v1"
+NJTRANSIT_TOKEN_KEY = hmac.new(
+    _key_encryption_key.encode(), NJTRANSIT_TOKEN_KEY_LABEL, hashlib.sha256
 ).digest()
 del _key_encryption_key
 

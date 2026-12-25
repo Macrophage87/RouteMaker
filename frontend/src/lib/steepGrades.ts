@@ -175,7 +175,7 @@ export function steepGradeFeatures(route: (Pick<RouteResponse, "geometry" | "dis
   return { type: "FeatureCollection" as const, features };
 }
 
-/** Said with the route: "This route has 2 steep grades, 1 of them past 8%: the steepest is 10% downhill." */
+/** Said with the route: "2 steep grades past 5%, 1 of them past 8%. Steepest: 10% downhill." */
 export function steepGradesSaid(route: Partial<Pick<RouteResponse, "steep_grades">>): string | null {
   const found = route.steep_grades ?? [];
   if (found.length === 0) return null;
@@ -184,7 +184,7 @@ export function steepGradesSaid(route: Partial<Pick<RouteResponse, "steep_grades
   const steepest = found.reduce((a, b) => (b.grade_pct > a.grade_pct ? b : a));
   const past8 = red > 0 ? `, ${red} of them past 8%` : "";
   const way = steepest.direction === "up" ? "uphill" : "downhill";
-  return `This route has ${n} steep ${n === 1 ? "grade" : "grades"} past 5%${past8}: the steepest is ${steepest.grade_pct}% ${way}. The map marks each.`;
+  return `${n} steep ${n === 1 ? "grade" : "grades"} past 5%${past8}. Steepest: ${steepest.grade_pct}% ${way}.`;
 }
 
 /** The ride types that warn of steep grades and route round them (routemaker/steep_grades.py RIDE_TYPES). */
@@ -210,7 +210,7 @@ export function steepKeyRows(preset: string) {
     : downOnly
       ? "Over 5%, downhill only."
       : "Over 5%, uphill or downhill.";
-  const verySteep = downOnly ? "Over 8%, downhill only." : "Over 8%. The ramp rises for uphill and falls for downhill.";
+  const verySteep = downOnly ? "Over 8%, downhill only." : "Over 8%. The ramp shows uphill or downhill.";
   return [
     { level: "steep" as const, name: "Steep grade", shape: "orange square", text: steep, direction },
     { level: "very_steep" as const, name: "Very steep grade", shape: "red square", text: verySteep, direction },

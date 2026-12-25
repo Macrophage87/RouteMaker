@@ -52,7 +52,7 @@ ELEV_LINE = (55, 48, 163)
 CORKER = (30, 58, 138)
 # The corkers held at once (the navy of the corker marks, light).
 HELD_FILL = (176, 190, 226)
-START, FINISH, STOP = (21, 128, 61), (185, 28, 28), (37, 99, 235)
+START, FINISH, STOP = (21, 115, 56), (185, 28, 28), (37, 99, 235)
 JUNCTION = {"very high": (220, 38, 38), "higher": (249, 115, 22)}
 CLOSURE = {"closure": (220, 38, 38), "possible": (250, 204, 21)}
 # A route note's sign (frontend styles.css .route-note): caution yellow, point of interest blue.

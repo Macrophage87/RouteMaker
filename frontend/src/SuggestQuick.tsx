@@ -126,7 +126,10 @@ export function SuggestQuick({ origin, wayId, title, current, point, halfSteps, 
       {!sent && (
         <form onSubmit={onSubmit} noValidate aria-describedby={error ? id("error") : undefined}>
           <p className="stress-editor-extent">
-            <span className="road-info-label">{t("This road:")}</span> {title}. {t("Now:")} {quickValueText(current)}.
+            <span className="road-info-label">{t("This road:")}</span> {title}
+          </p>
+          <p className="stress-editor-now">
+            {t("Now:")} {quickValueText(current)}
           </p>
           <div className="stress-editor-field">
             <label htmlFor={id("step")}>{SUGGEST_LEVEL_LABEL}</label>

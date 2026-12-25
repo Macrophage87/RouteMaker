@@ -13,7 +13,7 @@ const css = source("./styles.css");
 
 test("a walk's settings leave out the riding ones: Roads, not trails and the car-free roads hint (S1)", () => {
   // Nor on a run (2026-11-02).
-  assert.match(dials, /\{!onFoot\(preset\) && !runs\(preset\) && <p className="hint">\{t\("Weekend car-free roads/);
+  assert.match(dials, /\{!onFoot\(preset\) && !runs\(preset\) && <p className="hint">\{t\("On weekends, roads closed to cars/);
   assert.match(dials, /\{!onFoot\(preset\) && !runs\(preset\) && \(\s*<div className="dial trails-off">/);
 });
 

@@ -13,6 +13,7 @@ promotes staging, and it is a separate step for exactly that reason.
 from __future__ import annotations
 
 from collections.abc import Iterable, Sequence
+from pathlib import Path
 
 from django.db import connection
 
@@ -428,6 +429,31 @@ def write_offline_places(schema: str, places: Sequence) -> int:
             )
             written += len(batch)
     return written
+
+
+PLACE_COLUMNS = "name, kind, geometry"
+
+
+def save_offline_places(schema: str, path: Path) -> None:
+    """Copy `{schema}.offline_place`'s rows, in the order written, to a file
+    `read_offline_places` reads back (a rebuild's save point)."""
+    validate_schema_name(schema)
+    path.parent.mkdir(parents=True, exist_ok=True)
+    with connection.cursor() as cursor, connection.wrap_database_errors, open(path, "wb") as out:
+        with cursor.copy(
+            f"COPY (SELECT {PLACE_COLUMNS} FROM {schema}.offline_place ORDER BY ctid) TO STDOUT"
+        ) as copy:
+            for data in copy:
+                out.write(data)
+
+
+def read_offline_places(schema: str, path: Path) -> None:
+    validate_schema_name(schema)
+    refuse_live_schema(schema)
+    with connection.cursor() as cursor, connection.wrap_database_errors, open(path, "rb") as rows:
+        with cursor.copy(f"COPY {schema}.offline_place ({PLACE_COLUMNS}) FROM STDIN") as copy:
+            while data := rows.read(1 << 20):
+                copy.write(data)
 
 
 @stage_timing.step

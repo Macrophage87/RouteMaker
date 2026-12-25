@@ -6,7 +6,7 @@ import assert from "node:assert/strict";
 import * as maplibregl from "maplibre-gl";
 import { click, renderHtml, spokenText } from "./testSupport/render.ts";
 import { attachRailInteraction } from "./railInteraction.ts";
-import { clearStationTimes } from "./lib/stationTimes.ts";
+import { cachedStationTimes, clearStationTimes } from "./lib/stationTimes.ts";
 import { stopFeatures, type MapStop } from "./lib/transitStops.ts";
 import type { LonLat } from "./lib/geo.ts";
 import type { Station, StationRole } from "./lib/railStations.ts";
@@ -81,7 +81,7 @@ test("a Metro station's card says its lines, its times (emoji hidden, words said
   const times = screen.get("list", "Trains");
   assert.equal(spokenText(times), "Red Line every 8 minutes, scheduled");
   assert.match(screen.text(), /Red line/);
-  assert.match(screen.text(), /Routes use its elevator/);
+  assert.match(screen.text(), /Bike way in: elevator\./);
   // Nothing new to press in the times.
   assert.equal(times.querySelectorAll("button, input").length, 0);
 });
@@ -125,6 +125,21 @@ test("a bus stop's card asks for its buses and says them as buses", async () => 
   // A bus stop's times are its buses, not "Trains".
   assert.equal(spokenText(screen.get("list", "Buses")), "bus 46 to Medical Center 5:42 pm, scheduled");
   assert.equal(screen.all("list", "Trains").length, 0);
+});
+
+test("a dock's card asks for its ferries, its Timetable too; a train station at the same point still asks for trains", async () => {
+  const dock = stopCard({ system: "Harbor Ferry", name: "Pier 1", lon: -74, lat: 40.7, bus: false, ferry: true });
+  const { screen, asked } = await openCard(dock, TIMES("Harbor Ferry", "ferry", "Point", "Island"));
+  assert.deepEqual(asked, ["/api/transit/station-times?lon=-74.00000&lat=40.70000&ferry=1"]);
+  assert.equal(spokenText(screen.get("list", "Ferries")), "Harbor Ferry Point to Island 5:42 pm, scheduled");
+  await click(screen.button("Timetable"));
+  await until(() => asked.length === 2);
+  assert.equal(asked[1], "/api/transit/station-times?lon=-74.00000&lat=40.70000&ferry=1&all=1");
+  // The dock's kept answer is not the station's.
+  assert.ok(cachedStationTimes(dock.point, undefined, false, true));
+  assert.equal(cachedStationTimes(dock.point), undefined);
+  const station = await openCard({ ...dock, id: "stop:r:-74,40.7", ferry: undefined }, TIMES("Shore Rail", "rail", "Shore", "Inland"));
+  assert.deepEqual(station.asked, ["/api/transit/station-times?lon=-74.00000&lat=40.70000"]);
 });
 
 // The owner, 2026-12-20: "When pressing the bus stop, look up the live data" (core.live_arrivals, v0.46.0).
@@ -177,7 +192,7 @@ test("with two ways here, a live time the feed names no way for is said apart, a
   };
   const { screen } = await openCard(POLE, answer);
   const rows = [...screen.get("list", "Buses").querySelectorAll("li")].map(spokenText);
-  assert.deepEqual(rows, ["bus 46: 4 minutes, live", "bus 46 to Medical Center 5:42 pm, to Silver Spring 5:50 pm, scheduled", "Data: Ride On"]);
+  assert.deepEqual(rows, ["bus 46: 4 minutes, live", "bus 46 to Medical Center 5:42 pm, scheduled", "bus 46 to Silver Spring 5:50 pm, scheduled", "Data: Ride On"]);
 });
 
 test("a live time is counted when the card is drawn, from the arrival's own time, not the minutes the server sent", async () => {
@@ -241,6 +256,12 @@ test("a stop where bikes may not board says No bikes; one whose agency states no
   const racked = await openCard(stopCard({ ...at, system: "Ride On", bike: "yes" }), TIMES("Ride On", "bus", "46", "Medical Center"));
   assert.doesNotMatch(racked.screen.text(), /No bikes|Bike rule unclear/);
   assert.match(racked.screen.text(), /Public Square\s*Ride On/);
+});
+
+test("a station whose agency bars bikes at some hours says that rule on its card", async () => {
+  const rule = "No bikes weekdays into Center City 6–9:30 am or out 4–6:30 pm.";
+  const { screen } = await openCard(stopCard({ name: "Paoli", lon: -75.48, lat: 40.04, bus: false, system: "SEPTA Regional Rail", bike: "yes", rule }), TIMES("SEPTA Regional Rail", "rail", "Paoli/Thorndale Line", "Thorndale"));
+  assert.match(screen.text(), /Paoli\s*\(?SEPTA Regional Rail · No bikes weekdays into Center City 6–9:30 am or out 4–6:30 pm\)?/);
 });
 
 test("a stop's card says its agency's credit under the times, in small text; Metro's timetable adds none", async () => {

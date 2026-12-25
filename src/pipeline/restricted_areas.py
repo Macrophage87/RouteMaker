@@ -32,7 +32,9 @@ area assembly (multipolygon relations and closed ways alike):
   "err closed on bike access" (OWNER-DECISIONS 330) its roads and paths are closed
   exactly as a military area's (`secured_closures`, `rm:no_bicycle=secured`), with
   the same exceptions: an owner's override, a numbered public road, a way signed
-  for bicycles. Listed in the rebuild's `secured-closures.csv`. A way inside both
+  for bicycles. A prison (`amenity=prison`, not a building or a museum) closes by the same
+  rule with one more exception, a named public street through its land (`prison_street`).
+  Listed in the rebuild's `secured-closures.csv`. A way inside both
   kinds is the military rule's. A public campus (NIH's visitor-screened Bethesda
   campus aside, see `SECURED_AREAS`) is not caught: an `access=private` alone on a
   commercial or residential area (a gated subdivision, an office park) is no
@@ -102,6 +104,12 @@ area assembly (multipolygon relations and closed ways alike):
   surface, whatever its class, and a footway with no surface are never judged. Listed in
   the rebuild's `nps-closures.csv`.
 
+- Federal wilderness, read from the committed `core/geodata/wilderness.geojson` and not from
+  OSM (`wilderness_areas`): federal law bars bicycles in it, so every trail and track mostly
+  inside one closes on every graph (`wilderness_closures`, `rm:no_bicycle=wilderness`),
+  whatever its own bicycle tag says, unless an owner's override or the park's own designation
+  opens it. Listed in the rebuild's `wilderness-closures.csv`.
+
 And one rule by class, not by area: a `highway=track` - OSM's farm or forest road - with
 no tag that opens it. The owner, 2026-10-21, of rural Montgomery County around Dickerson
 and Barnesville: "there's some track roads on the rural part that are likely private roads
@@ -112,6 +120,15 @@ name or a public route number (a public dirt road, or a trail), or it is in a bi
 hiking route relation; an owner's override reopens one. A track whose own `access`,
 `vehicle` or `bicycle` already closes it is the tag rules' and is not judged here. Listed
 in the rebuild's `track-closures.csv`.
+
+And one by tags: a `highway=path` mapped for ATVs and off-road motorcycles (`atv` and
+`motorcycle` yes or designated) with no bicycle tag that opens it. Nearly all are in southern
+West Virginia, almost certainly the Hatfield-McCoy trails, which list mountain biking among
+their uses. Riding is legal, but they are shared with off-road vehicles, so by the owner's
+choice (2026-12-24) only the Mountain Bike ride type rides them, with a warning: closed on
+every other graph (`atv_closures`, `rm:no_bicycle=atv`; `pipeline.trail_closures.MTB_ONLY`),
+unless its own bicycle tag opens it or it is in a bicycle route relation; an owner's override
+reopens one. Listed in the rebuild's `atv-closures.csv`.
 
 A way is inside when at least INSIDE_FRACTION of its vertices fall in one of
 the kind's areas, outside that area's holes (an island mapped inside a hole is
@@ -124,7 +141,9 @@ the Pentagon, a street past a parking lot - is not inside it.
 
 from __future__ import annotations
 
+import json
 import logging
+import math
 import re
 from collections import Counter, defaultdict
 from collections.abc import Collection, Iterable, Mapping, Sequence
@@ -135,7 +154,7 @@ import osmium
 
 from routemaker.classes import TRAIL_CLASS_HIGHWAY
 from routemaker.facility import ACCESS_CLOSES, NO_PUBLIC_ACCESS, _length_m
-from routemaker.state_law import STATE_LAW
+from routemaker.state_law import US_STATE_CODES
 
 from . import node_index
 
@@ -235,6 +254,10 @@ def is_military_area(tags) -> bool:
 # look open and routable on the map belongs here. A secure building, or a site with
 # no inviting internal network, does not (446b: the Social Security Administration's
 # Woodlawn campus and the wider White Oak Federal Research Center are not listed).
+# A prison mapped `amenity=prison` closes by rule (`prison_area`) and is listed here only
+# where its outline is not tagged so. Other government land (`landuse=government` with no
+# `access` tag) has no rule: it is as often open grounds as a fence, so a campus that belongs
+# here is listed by hand.
 SECURED_AREAS = {
     # The owner, 2026-10-06: "a secure secret service compound is also showing
     # trails". The Secret Service's training centre off Powder Mill Rd, Beltsville/
@@ -350,17 +373,34 @@ def government_area(tags) -> bool:
     )
 
 
+def prison_area(tags) -> bool:
+    """A prison's grounds: `amenity=prison`, but not a building's outline (a city jail, whose
+    ways are its corridors) nor an old prison run as a museum."""
+    return (
+        tags.get("amenity") == "prison"
+        and tags.get("building") is None
+        and tags.get("tourism") is None
+    )
+
+
 def is_secured_area(tags, osm: str = "") -> bool:
-    """A secured federal compound: one `SECURED_AREAS` names, or a government area
+    """A secured federal compound: one `SECURED_AREAS` names, a prison's grounds
+    (`prison_area`), or a government area
     (not a building) whose own `access` keeps the public out (Goddard Space Flight
     Center: `government=aerospace access=private`). An `access=private` alone, on a
     gated subdivision, an office park or a private lot, is no government area and
     is not caught."""
-    if osm and osm in SECURED_AREAS:
+    if (osm and osm in SECURED_AREAS) or prison_area(tags):
         return True
-    if tags.get("building") is not None:
-        return False
-    return government_area(tags) and tags.get("access") in SECURED_ACCESS
+    return _shut_government_area(tags)
+
+
+def _shut_government_area(tags) -> bool:
+    return (
+        tags.get("building") is None
+        and government_area(tags)
+        and tags.get("access") in SECURED_ACCESS
+    )
 
 
 class _NamedArea(tuple):
@@ -372,6 +412,10 @@ class _NamedArea(tuple):
     landuse: str = ""
     # A unit of the National Park System (`nps_unit`), for the NPS rule (`nps_closures`).
     nps: bool = False
+    # A prison's grounds (`prison_area`), for its named public streets (`secured_closures`).
+    prison: bool = False
+    # The agency that manages a federal wilderness (`wilderness_areas`): FS, NPS or FWS.
+    agency: str = ""
 
 
 def named_area(
@@ -381,10 +425,11 @@ def named_area(
     landuse: str = "",
     public: bool = True,
     nps: bool = False,
+    prison: bool = False,
 ) -> _NamedArea:
     named = _NamedArea(area)
     named.name, named.osm, named.landuse, named.public = name, osm, landuse, public
-    named.nps = nps
+    named.nps, named.prison = nps, prison
     return named
 
 
@@ -447,8 +492,10 @@ def nps_unit(tags) -> bool:
 
 
 class _Areas(osmium.SimpleHandler):
-    def __init__(self) -> None:
+    def __init__(self, frontages=None) -> None:
         super().__init__()
+        # The business buildings and land, read in the same pass (`pipeline.business_districts`).
+        self.frontages = frontages
         self.areas: dict[str, list[Area]] = {kind: [] for kind in KINDS}
         # Military multipolygon relations, by id and name, to name the ones the area
         # assembly dropped (`unassembled_military`).
@@ -459,6 +506,8 @@ class _Areas(osmium.SimpleHandler):
             self.military_relations[r.id] = r.tags.get("name") or ""
 
     def area(self, a) -> None:
+        if self.frontages is not None:
+            self.frontages.area(a)
         osm = f"{'w' if a.from_way() else 'r'}{a.orig_id()}"
         kind = area_kind(a.tags, osm)
         if kind is None:
@@ -482,14 +531,20 @@ class _Areas(osmium.SimpleHandler):
                 a.tags.get("landuse") or a.tags.get("aeroway") or "",
                 public=kind != PARK or public_land(a.tags),
                 nps=kind == PARK and nps_unit(a.tags),
+                prison=kind == SECURED
+                and prison_area(a.tags)
+                and not _shut_government_area(a.tags),
             )
         )
 
 
-def restricted_areas(pbf: str | Path) -> dict[str, list[Area]]:
+def restricted_areas(pbf: str | Path, frontages=None) -> dict[str, list[Area]]:
     """Every military, secured, cemetery, parking, park, works, golf and campus area in
-    an extract, by kind."""
-    handler = _Areas()
+    an extract, by kind. `frontages` (`business_districts.Frontages`) collects the business
+    buildings and land from the same pass."""
+    if frontages is not None:
+        frontages.read_points(pbf)
+    handler = _Areas(frontages)
     # The node index in a file beside the extract, not in memory (`node_index`).
     with node_index.beside(pbf) as idx:
         handler.apply_file(str(pbf), locations=True, idx=idx)
@@ -858,11 +913,15 @@ MILITARY_NO_BICYCLE = "military"
 PUBLIC_BICYCLE = frozenset({"yes", "designated", "permissive"})
 PUBLIC_ACCESS = frozenset({"yes", "permissive"})
 SIGNED_FOR_BICYCLES = frozenset({"designated"})
-# A numbered public road: Interstate, US, Maryland, Virginia (primary, and the
-# State Route secondary system) and every other state served (`state_law.STATE_LAW`), county,
-# District. Not a base's own numbers (Quantico's `MCB 1`).
+# A numbered public road: Interstate, US, any state's own (`state_law.US_STATE_CODES`, whether
+# or not its speed law is entered), Virginia's State Route secondary system, county; a county
+# number in brackets, as New Jersey's are mapped ("(664)"); and a Pennsylvania township road
+# ("T476": three digits, so not a taxiway or tank trail "T1"). Not a base's own numbers
+# (Quantico's `MCB 1`).
 PUBLIC_REF = re.compile(
-    rf"^({'|'.join(('I', 'US', 'SR', 'CR', *STATE_LAW))})[ -]?\d", re.IGNORECASE
+    rf"^(?:(?:{'|'.join(('I', 'US', 'SR', 'CR', *sorted(US_STATE_CODES)))})[ -]?\d"
+    r"|\(\d{3,4}\)$|T[ -]?\d{3}$)",
+    re.IGNORECASE,
 )
 # Access keys any of which, at a closing value, keeps a numbered road closed.
 ACCESS_KEYS = ("access", "vehicle", "bicycle", "motor_vehicle")
@@ -1122,6 +1181,24 @@ WHY_SECURED_TAGGED_OPEN = (
     "closed: inside a secured federal compound; its own access/bicycle tag does not open it "
     "(OWNER-DECISIONS 437, as on a base)"
 )
+# A prison mapped as one (`prison_area`). Its land may be a farm of several square miles with a
+# county road through it, so a named public street there stays open and is listed, as one in an
+# industrial area does (`works_street`), rather than close as inside a base or a compound listed
+# by hand. Our default (2026-12-24): the prison's own drives close, so such a street leads to a
+# gate at worst, where closing it would cut a public road.
+WHY_PRISON = "closed: inside a prison's grounds"
+WHY_PRISON_ROAD = (
+    "open: a named public street through a prison's grounds; owner to check it is public"
+)
+
+
+def prison_street(tags) -> bool:
+    """A named street of a public class with no access key that keeps it to some."""
+    return (
+        bool(tags.get("name"))
+        and tags.get("highway") not in TRAIL_CLASS_HIGHWAY
+        and works_street(tags)
+    )
 
 
 def _secured_label(area) -> str:
@@ -1142,23 +1219,37 @@ def secured_closures(
     public road, a public road the outline takes in (`SECURED_PUBLIC_WAYS`), the
     public way in to the Goddard Visitor Center (`SECURED_VISITOR_WAYS`, 446) and a
     way signed for bicycles stay open (Powder Mill Rd runs outside the Rowley fence,
-    and is not inside it). `skip` are the ways the military rule already
+    and is not inside it), and in a prison that no other compound holds, a named public
+    street (`prison_street`). `skip` are the ways the military rule already
     judged (a way inside both kinds is the base's)."""
     if not areas:
         return []
-    shapes = _Shapes(areas)
+    # A compound listed by hand or kept shut by its own tags is judged first, so a prison
+    # mapped inside it (Jessup) does not open its roads.
+    prisons, others = [], []
+    for area in areas:
+        by_rule = getattr(area, "prison", False) and getattr(area, "osm", "") not in SECURED_AREAS
+        (prisons if by_rule else others).append(area)
+    strict = _Shapes(others) if others else None
+    lenient = _Shapes(prisons) if prisons else None
     out: list[MilitaryWay] = []
     for osm_id, tags, coords in ways:
         highway = tags.get("highway")
         if highway is None or not coords or osm_id in skip:
             continue
-        share, area = shapes.share(coords)
+        share, area = strict.share(coords) if strict is not None else (0.0, None)
+        in_prison = False
         if share < INSIDE_FRACTION:
-            continue
+            share, area = lenient.share(coords) if lenient is not None else (0.0, None)
+            if share < INSIDE_FRACTION:
+                continue
+            in_prison = True
         if osm_id in reopened and reopened_by_override(tags):
             status, why = OPEN, WHY_OVERRIDE
         elif public_route(tags):
             status, why = OPEN, WHY_PUBLIC_ROUTE
+        elif in_prison and prison_street(tags):
+            status, why = OPEN, WHY_PRISON_ROAD
         elif osm_id in SECURED_PUBLIC_WAYS and not _closing_access(tags):
             status, why = OPEN, WHY_SECURED_PUBLIC_ROAD
         elif osm_id in SECURED_VISITOR_WAYS and not _closing_access(tags):
@@ -1166,7 +1257,7 @@ def secured_closures(
         elif signed_for_bicycles(tags):
             status, why = OPEN, WHY_SIGNED
         else:
-            status, why = CLOSED, WHY_SECURED
+            status, why = CLOSED, WHY_PRISON if in_prison else WHY_SECURED
             if public_permission(tags):
                 why = WHY_SECURED_TAGGED_OPEN
             elif (
@@ -1726,6 +1817,97 @@ def track_closures(
                 why,
                 _shown_tags(tags),
                 round(share, 3),
+            )
+        )
+    return out
+
+
+# --- ATV and off-road motorcycle trails: shared with off-road vehicles ----------------
+#
+# A `highway=path` mapped for ATVs and off-road motorcycles (`atv` and `motorcycle` yes or
+# designated) with no bicycle tag that opens it. On the 2026-12-24 trial map: 508 ways, 853
+# mi, nearly all in southern West Virginia and almost certainly the Hatfield-McCoy trail
+# system, which lists mountain biking, hiking and horseback riding among its uses beside ATVs
+# (American Trails, https://www.americantrails.org/resources/hatfield-mccoy-regional-recreation-area-west-virginia).
+# So riding is legal; the owner, 2026-12-24: "Bikes and off road vehicles don't mix that
+# well", then "So maybe we could include them with a warning". They are open to the Mountain
+# Bike ride type alone (`pipeline.trail_closures.mtb_graph_keeps`), closed on every other
+# graph, and a route on one is warned "Shared with ATVs and dirt bikes. A trail permit may be
+# required." (`routemaker.hazards.ATV`): W. Va. Code 20-14-8(a) says "a person" needs a permit,
+# and whether a cyclist does is unconfirmed. `atv` alone is not enough: a community's golf-cart
+# paths in Caroline County, Maryland, carry `atv=yes` with no motorcycle tag and stay open.
+# Only `highway=path`: a track, service road or street with ATV tags is left to the other
+# rules (Virginia's ATV tracks are `bicycle=designated`).
+
+# The `rm:no_bicycle` reason of an ATV and off-road motorcycle trail.
+ATV_NO_BICYCLE = "atv"
+WHY_ATV = "closed but to Mountain Bike rides: shared with off-road vehicles (the owner's choice)"
+WHY_ATV_ROUTE = "open: part of a bicycle route relation"
+# The `atv` / `motorcycle` values that mark a path built for them.
+ATV_MOTOR_VALUES = frozenset({"yes", "designated"})
+
+
+def atv_trail(tags) -> bool:
+    """A `highway=path` mapped for ATVs and off-road motorcycles (`atv` and `motorcycle`
+    yes or designated)."""
+    return (
+        tags.get("highway") == "path"
+        and bool(_values(tags.get("atv")) & ATV_MOTOR_VALUES)
+        and bool(_values(tags.get("motorcycle")) & ATV_MOTOR_VALUES)
+    )
+
+
+def _values(value) -> set[str]:
+    """A tag's values, lowercased, split on ';'."""
+    return {part.strip().lower() for part in str(value or "").split(";") if part.strip()}
+
+
+def _atv_shown_tags(tags) -> str:
+    shown = " ".join(f"{k}={tags[k]}" for k in ("atv", "motorcycle") if tags.get(k) is not None)
+    return " ".join(part for part in (_shown_tags(tags), shown) if part)
+
+
+def atv_closures(
+    ways,
+    reopened: Collection[int] = frozenset(),
+    skip: Collection[int] = frozenset(),
+    bicycle_routes: Collection[int] = frozenset(),
+) -> list[MilitaryWay]:
+    """Every ATV and off-road motorcycle trail (`atv_trail`) the tag rules leave open,
+    closed to all but the Mountain Bike ride type or (with the reason) left open: shared with
+    off-road vehicles, the owner's choice of 2026-12-24. Open: an
+    override's bicycle permission, a bicycle tag that opens it
+    (`bicycle=yes|designated|permissive`), and a way in a bicycle route relation
+    (`bicycle_routes`). A trail whose own `access`, `vehicle` or `bicycle` already keeps
+    the public off is the tag rules' and is not listed; `skip` are the ways the area rules
+    already judged."""
+    out: list[MilitaryWay] = []
+    for osm_id, tags, coords in ways:
+        if not atv_trail(tags) or not coords or osm_id in skip:
+            continue
+        if track_closed_by_tags(tags):
+            continue
+        if osm_id in reopened and reopened_by_override(tags):
+            status, why = OPEN, WHY_OVERRIDE
+        elif any(tags.get(key) in PUBLIC_BICYCLE for key in BICYCLE_KEYS) or (
+            tags.get("access") in PUBLIC_ACCESS and tags.get("bicycle") is None
+        ):
+            status, why = OPEN, WHY_TRACK_TAGGED_OPEN
+        elif osm_id in bicycle_routes:
+            status, why = OPEN, WHY_ATV_ROUTE
+        else:
+            status, why = CLOSED, WHY_ATV
+        out.append(
+            MilitaryWay(
+                osm_id,
+                tags.get("name") or "ATV trail",
+                "path",
+                tags.get("name") or "",
+                round(_length_m(coords), 1),
+                status,
+                why,
+                _atv_shown_tags(tags),
+                0.0,
             )
         )
     return out
@@ -2344,8 +2526,8 @@ def _nps_shown_tags(tags) -> str:
 
 
 def nps_summary(found: Sequence[MilitaryWay]) -> list[tuple[str, int, float, int, float]]:
-    """Per NPS unit: (unit, ways closed, closed miles, ways left open, open miles), the
-    unit with the most closed miles first. The dry run prints it (scripts/analysis/
+    """Per NPS unit (or wilderness area): (unit, ways closed, closed miles, ways left open,
+    open miles), the unit with the most closed miles first. The dry run prints it (scripts/analysis/
     nps_closures_count.py) and the rebuild logs it."""
     closed: Counter = Counter()
     closed_m: Counter = Counter()
@@ -2364,6 +2546,156 @@ def nps_summary(found: Sequence[MilitaryWay]) -> list[tuple[str, int, float, int
     ]
 
 
+# --- Federally designated Wilderness: 16 U.S.C. 1133(c) ---------------------------------
+#
+# Federal law, not a choice of ours. The Wilderness Act, 16 U.S.C. 1133(c): within any
+# wilderness area there shall be "no other form of mechanical transport". Each agency's rule
+# (all read on ecfr.gov, 2026-12-24): 36 CFR 261.18(b) prohibits "Possessing or using a hang
+# glider or bicycle" in a National Forest Wilderness; 36 CFR 4.30(h)(2), in a park,
+# "Possessing a bicycle in a wilderness area established by Federal statute"; 50 CFR 35.5, in
+# a refuge, "no other form of mechanized transport". OSM rarely says so: most national forest
+# wilderness trails carry no bicycle tag, and Ramseys Draft Trail says `bicycle=yes`. A bicycle
+# walked is possessed all the same, so no short link through one is reopened
+# (`trail_closures.SHORT_LINK_REOPENS`).
+
+# The `rm:no_bicycle` reason of a way the wilderness rule closes.
+WILDERNESS_NO_BICYCLE = "wilderness"
+# Written by scripts/build_wilderness.py from Wilderness Connect (docs/SOURCES.md).
+WILDERNESS_FILE = Path(__file__).resolve().parents[1] / "core" / "geodata" / "wilderness.geojson"
+# Only what lies more than this far inside the boundary counts as inside (our default,
+# unmeasured). The boundary and OSM's lines are each some metres off, and legal trails and roads
+# run along a boundary: Shenandoah Mountain Trail by Ramseys Draft, Petites Gap Road between
+# Thunder Ridge and James River Face.
+WILDERNESS_MARGIN_M = 30.0
+WHY_WILDERNESS = "closed: in a federal wilderness, where bicycles are barred (16 U.S.C. 1133(c)"
+# The managing agency's own rule, by the file's `agency`.
+WILDERNESS_AGENCY_RULE = {"FS": "36 CFR 261.18", "NPS": "36 CFR 4.30", "FWS": "50 CFR 35.5"}
+WHY_WILDERNESS_PARK = "open: the park's own designation or road data opens it (nps-closures.csv)"
+# The kinds of NPS opening (`NPS_OPEN_KINDS`) that are the park's own word, not OSM's.
+WILDERNESS_PARK_KINDS = frozenset(
+    {
+        "park table",
+        "preserve ORV",
+        "preserve ORV track",
+        "SFWMD levee",
+        "NCR public",
+        "NCR bikes",
+    }
+)
+
+
+def wilderness_areas(path: Path = WILDERNESS_FILE) -> list[Area]:
+    """The federal wilderness areas, each drawn in by WILDERNESS_MARGIN_M (from its holes too),
+    with its name and agency. Raises where the file is missing or holds no area: without it
+    the trails inside would open silently. An area too narrow to have anything that far
+    inside is left out."""
+    import shapely
+    from shapely.geometry import shape
+
+    features = json.loads(path.read_text(encoding="utf-8"))["features"]
+    if not features:
+        raise ValueError(f"{path} holds no wilderness area: run scripts/build_wilderness.py")
+    out: list[Area] = []
+    for feature in features:
+        name = feature["properties"]["name"]
+        whole = shapely.make_valid(shape(feature["geometry"]))
+        if not whole.area > 0:
+            raise ValueError(f"{path}: {name} has no polygon")
+        _, south, _, north = whole.bounds
+        # Metres, near enough over one area, to draw it in by; then degrees again.
+        scale = (111_320.0 * math.cos(math.radians((south + north) / 2)), 111_320.0)
+        inner = shapely.transform(whole, lambda p, k=scale: p * k).buffer(-WILDERNESS_MARGIN_M)
+        inner = shapely.transform(inner, lambda p, k=scale: p / k)
+        parts = [g for g in shapely.get_parts(inner) if not g.is_empty]
+        if not parts:
+            continue
+        area = named_area(
+            (
+                inner.bounds,
+                [list(g.exterior.coords) for g in parts],
+                [list(ring.coords) for g in parts for ring in g.interiors],
+            ),
+            name,
+            feature["properties"]["id"],
+        )
+        area.agency = feature["properties"]["agency"]
+        out.append(area)
+    return out
+
+
+def wilderness_candidate(tags) -> bool:
+    """A way the wilderness rule judges: a trail class (`NPS_TRAIL_HIGHWAY`) or a track,
+    whatever its surface, or a service road an access key keeps the public's cars off
+    (`NPS_CLOSED_TO_CARS`). Never a road that may be open to cars: the boundaries are drawn
+    round the roads."""
+    highway = tags.get("highway")
+    if highway == "service":
+        return any(
+            tags.get(key) in NPS_CLOSED_TO_CARS for key in ("access", "vehicle", "motor_vehicle")
+        )
+    return highway == "track" or highway in NPS_TRAIL_HIGHWAY
+
+
+def wilderness_park_opened(found: Sequence[MilitaryWay]) -> set[int]:
+    """The ways the NPS rule (`nps_closures`) opened from the park's own published designation
+    or data (`WILDERNESS_PARK_KINDS`: Everglades' Snake Bight Trail), which stay open; one it
+    opened from OSM's tags or a route relation is judged by the wilderness rule."""
+    return {
+        m.way_id for m in found if not m.closed and nps_open_kind(m.why) in WILDERNESS_PARK_KINDS
+    }
+
+
+def wilderness_closures(
+    ways,
+    areas: Sequence[Area],
+    reopened: Collection[int] = frozenset(),
+    skip: Collection[int] = frozenset(),
+    park_opened: Collection[int] = frozenset(),
+) -> list[MilitaryWay]:
+    """Every judged way (`wilderness_candidate`) at least INSIDE_FRACTION of whose length lies
+    in a federal wilderness (`wilderness_areas`: more than WILDERNESS_MARGIN_M inside), closed
+    or (with the reason) left open. A way cannot be split, so one mostly outside stays open
+    whole, and is not listed.
+
+    The law outranks the way's own `bicycle=yes` or `designated`. Open: an owner's override
+    (`reopened`), and what the park itself opens (`park_opened`, `wilderness_park_opened`). A
+    way whose own tags already close it (`track_closed_by_tags`) is the tag rules' and is not
+    listed; `skip` are the ways the rules before this one judged, or in a park closed."""
+    if not areas:
+        return []
+    shapes = _Shapes(areas)
+    out: list[MilitaryWay] = []
+    for osm_id, tags, coords in ways:
+        if not coords or osm_id in skip or not wilderness_candidate(tags):
+            continue
+        if track_closed_by_tags(tags):
+            continue
+        share, area = shapes.share(coords)
+        if area is None or share < INSIDE_FRACTION:
+            continue
+        if osm_id in reopened and reopened_by_override(tags):
+            status, why = OPEN, WHY_OVERRIDE
+        elif osm_id in park_opened:
+            status, why = OPEN, WHY_WILDERNESS_PARK
+        else:
+            rule = WILDERNESS_AGENCY_RULE.get(area.agency)
+            status, why = CLOSED, f"{WHY_WILDERNESS}{f'; {rule}' if rule else ''})"
+        out.append(
+            MilitaryWay(
+                osm_id,
+                area.name,
+                tags.get("highway") or "",
+                tags.get("name") or "",
+                round(_length_m(coords), 1),
+                status,
+                why,
+                _nps_shown_tags(tags),
+                round(share, 3),
+            )
+        )
+    return out
+
+
 # Ways a bicycle may ride outside a base, for `through_networks`' entry points.
 CLOSED_CLASSES = frozenset({"motorway", "motorway_link", "construction", "proposed"})
 
@@ -2379,7 +2711,8 @@ def open_to_bicycles(tags) -> bool:
 # at two or more points (`through_networks`): a numbered public road, a way signed
 # for bicycles, an owner override, the Pentagon's listed ways, a secured compound's
 # listed public roads and the Goddard Visitor Center's way in (446: ICESat Rd meets
-# Greenbelt Rd at three points, its own end and two turn lanes).
+# Greenbelt Rd at three points, its own end and two turn lanes), and a named public street
+# through a prison's grounds (`prison_street`).
 THROUGH_EXCEPTIONS = frozenset(
     {
         WHY_PUBLIC_ROUTE,
@@ -2388,6 +2721,7 @@ THROUGH_EXCEPTIONS = frozenset(
         WHY_EDGE_PATH,
         WHY_SECURED_PUBLIC_ROAD,
         WHY_SECURED_VISITOR,
+        WHY_PRISON_ROAD,
         WHY_LINK,
     }
 )
