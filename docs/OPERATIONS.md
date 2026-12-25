@@ -2062,13 +2062,14 @@ route that rides it, and the ranking prefers any route the router offers round i
 **Undo.** `POST /api/stress-edits/{id}/undo` puts the edit's `before` state back and reinstates
 the superseded row, for any instance admin, for 30 minutes (`stress_edits.UNDO_WINDOW`), and only
 while no later edit has touched the road and the table still holds the edit's `after` state. After
-that, make a new change. The full history is the **Stress edits** page of the admin (read only).
+that, make a new change. A spot fix is undone only with its undo file ("A mistake found in a
+finished map"). The full history is the **Stress edits** page of the admin (read only).
 
 **A rebuild or rollback that overlaps an edit.** The rebuild reads the approved, non-superseded
 override rows near its start and records the time (`RebuildContext.overrides_read_at`). Right
 after the swap, `promotion.perform_swap` calls `stress_edits.after_promotion`, which records that
 time for the new table and replays, in order, every edit made after it (from each edit's `after`
-state; idempotent), then bumps the generation. `promotion.rollback` calls `after_rollback`, which
+state, a spot fix worked out again for the new map; idempotent), then bumps the generation. `promotion.rollback` calls `after_rollback`, which
 replays every edit made after the older table read its overrides (every edit where it recorded
 none). Both log and never raise: a failure leaves the promotion standing, and the approved
 override rows are read by the next rebuild anyway. To do it by hand, or to look first:
@@ -2177,48 +2178,40 @@ token and request are as before.
 
 | What is wrong | Do |
 |---|---|
-| Closed or private land open to bikes | **Stop.** Keep the old map and build again |
-| A whole layer or area missing (an agency's counts, a county's ratings) | **Stop** |
-| Graphs, elevation or Lua broken, or rows absent | **Stop** |
-| Wrong levels on more than 500 ways (our default, unmeasured) | **Stop** |
-| Wrong levels on fewer ways | **Swap, then spot fix** |
-| Wrong traffic count on some roads | **Swap.** Fix the level now if the count made it wrong; the count waits for the next build |
-| Wrong name on some roads | **Swap.** Names wait for the next build |
+| Closed or private land open to bikes; a layer or area missing; graphs, elevation or Lua broken; rows absent; wrong levels on more than 500 ways (our default, unmeasured) | **Stop.** Keep the old map and build again |
+| Wrong levels on fewer ways | **Swap, then spot fix** on the machine serving the map |
+| Wrong names or traffic counts | **Swap.** They wait for the next build; spot fix a level a count made wrong |
 
-**A spot fix** (`core/spot_fix.py`) takes an override file as `load_overrides` does (rows with
-reasons; `retire` the row each one replaces), loads it, and puts the levels on the live map for
-just those roads. It prints each road, its miles, and its old and new level, and counts the ones
-that get CALMER: read those before the go. The dry run is the real run rolled back.
+`spot_fix` loads an override file as `load_overrides` does and puts its levels on the live map.
+Run it dry first: it prints each road's old and new level and counts the ones that get CALMER.
+
+At home:
 
 ```sh
-docker compose exec -T rebuild ./manage.py spot_fix - --actor <discord user id> < FILE.json
-docker compose exec -T rebuild ./manage.py spot_fix - --actor <discord user id> --confirm < FILE.json
-docker compose exec -T rebuild ./manage.py spot_fix /data/rebuild/spot-fix/<time>.json --undo --actor <discord user id> --confirm
+docker compose exec -T rebuild ./manage.py spot_fix - --actor <id> < FILE.json
+docker compose exec -T rebuild ./manage.py spot_fix - --actor <id> --confirm < FILE.json
+docker compose exec -T rebuild ./manage.py spot_fix /data/rebuild/spot-fix/<time>.json --undo --actor <id> --confirm
 ```
 
-It works on the live map, so swap first. The undo file is on disk before the change takes effect.
-It holds private reasons: keep it out of the repository. An undo is refused once any of the roads
-changed again or a new map was swapped in. Later swaps and rollbacks apply the fix again, as they
-do the road panel's edits. Commit the file under `fixtures/overrides/` like any other.
+On the beta, in the worker (never the api, whose writable folder is served to the web):
 
-**Until the next build:**
+```sh
+scripts/beta/beta-compose.sh exec -T worker ./manage.py spot_fix - --actor <id> < FILE.json
+scripts/beta/beta-compose.sh exec -T worker ./manage.py spot_fix - --actor <id> --undo-file /data/backups/spot-fix-<date>.json --confirm < FILE.json
+scripts/beta/beta-compose.sh exec -T worker ./manage.py spot_fix /data/backups/spot-fix-<date>.json --undo --actor <id> --confirm
+```
 
-- **Routes.** The routers still price the roads at the old level. A route can ride a road just
-  raised, or miss one just lowered. The map, the road panel and the ranking of the routes the
-  router offers use the new level, and the panel's "Routing" row says it is waiting.
-- **Roads beside them.** A side path's level, and whether a sidewalk is open and how it is priced,
-  come from the road beside it. They keep what the build gave them.
-- **Zoomed-out marks.** Calm-road runs, popular corridors and the bike network links stay as built.
-- **Copies.** The phone's offline packs, the climbs and the intervals keep the old level.
-
-**What it leaves alone, and says so:** sidewalks; a way not on the live map; a way whose level
-someone changed later; and a floor where the live map no longer has the level under it. Their rows
-are loaded, so the next build takes them.
-
-**What it refuses:** opening or closing a road (the routers obey access only after a build; use
-`load_overrides`), taking a row off with none in its place, and a road an admin changed in the road
-panel (change it there). A count has no override row, and the next build reads the agency's file
-again, so a wrong one is fixed in that file.
+- **Undo file:** it holds private reasons. Keep it out of the repository and delete it by hand
+  once the fix is settled. It is refused after a new map, or once one of its roads changed again.
+- **How long it lasts, at home:** swaps and rollbacks apply it again, worked out for that map.
+- **On the beta:** until the next data update, which brings home's rows. Load the same file at home
+  too. A map whose build began before that does not have it: run the fix again after the swap.
+- **Until the next build:** routes still price the road at its old level. Side paths, sidewalks,
+  zoomed-out marks, offline packs, climbs and intervals stay as built.
+- **Left alone, and said so:** sidewalks, ways not on the map, levels changed later, and floors
+  over a level the map does not keep. Their rows are loaded for the next build.
+- **Refused:** opening or closing a road (use `load_overrides`), taking a row off with none in its
+  place, and a road changed in the road panel (change it there).
 
 ## Rider suggestions (OWNER-DECISIONS 441h, 460.4, 460.5; HALF-STEP-EDITOR phase 4)
 
@@ -4011,27 +4004,22 @@ tile stage as well: job 8023's calm-run failure, found after the
 tiles in attempt 3, is found in attempt 1. An alert now says
 `rebuild failed at stage validate_segments` or `... validate_tiles`.
 
-**Spot fixes** (`pipeline.spot_fixes`; the owner, 2026-12-25). A minor discrepancy no longer
-stops a build. The report is `<DATA_ROOT>/rebuild/reports/spot-fixes.csv` (kind, check, way,
-before, after, why), it goes home with the build's other reports, and the change report counts
-it in one line.
+**Spot fixes** (`pipeline.spot_fixes`; the owner, 2026-12-25). A build fixes or lists a minor
+discrepancy in `<DATA_ROOT>/rebuild/reports/spot-fixes.csv`. After a cloud build it is at home in
+`<DATA_ROOT>/rebuild/cloud-reports/<build>/reports/spot-fixes.csv`.
 
 | Check | A few | Still stops the build |
 | --- | --- | --- |
 | Rural road at LTS 1, no override row | fixed to LTS 2 | more than 25 ways |
-| Montgomery 5 below 4.5 | fixed to 4.5 | more than 25 ways, or any way above 4.5 |
-| MDOT SHA ban the closure missed | closed | more than 25 ways, or a ban reopened after it closed |
-| Long-trail and calm-run sentinels | listed | every sentinel of the layer off, a floor, or a derive that did not finish |
-| Known roads with no rows left | listed | more than 3, or all of them |
-| Zoo spur way gone from the extract | listed | the whole spur gone, or the Rock Creek Trail closed |
-| Military, secured and works check ways gone from the extract | listed | a floor, an open network, or a present way left open |
+| Montgomery 5 below 4.5 (the county's own level or `moco-lts5` row, never the owner's row) | fixed to 4.5 | more than 25 ways, or any above 4.5 |
+| MDOT SHA ban the closure missed | closed | more than 25 ways, or a ban reopened later |
+| Long-trail and calm-run sentinels | listed | all of a layer's off, or a floor |
+| Known roads with no rows left | listed | more than 3, or all |
+| Zoo spur ways gone from the extract | listed | all gone, or the Rock Creek Trail closed |
+| Military, secured and works check ways gone | listed | a floor, or a present way open |
 
-The fixes run the classifier's own rule again while the levels are in memory, before the
-extracts and the segment rows are written, so the graphs and the table agree. They never lower a
-level, open a way or change a rater's row. The 25 and the 3 are our defaults, unmeasured
-(`spot_fixes.MAX_WAYS`, `MAX_LOST_ROADS`). Too many bad ways stop the build at INJECT_TAGS;
-VALIDATE_SEGMENTS still checks the finished table and refuses it if any rule is broken there.
-The other checks stop a build as before.
+A fix runs the classifier's own rule before the extracts and the table are written, and never
+lowers a level or opens a way. The 25 and the 3 are our defaults, unmeasured.
 
 Once VALIDATE_SEGMENTS has passed, the worker drops the classification's in-memory data
 (the ways and everything keyed by them), so the tile build has that memory on a small host;
@@ -8334,7 +8322,7 @@ VALIDATE_SEGMENTS also checks the rating rules over the whole built table
 floor); a road Montgomery rates 5 is at any level but 4.5 (or Avoid where our own formula says
 Avoid); or a road MDOT SHA bans is still
 drawn with no access reason and is not listed as left open in `agency-prohibited.csv`.
-Up to 25 ways that broke a rule are put right before the table is written ("Spot fixes"), so a
+Up to 25 ways a rule are put right before the table is written ("Spot fixes"), so a
 refusal means a rating step ran out of order or did not run; look at the way in the
 build's reports before retrying.
 
@@ -10054,7 +10042,7 @@ Travilah quarry pit off Shady Grove Rd over nine ways tagged only `highway=track
   keeps it to destinations, customers or deliveries. Every way the rule looked at is in
   `<DATA_ROOT>/rebuild/reports/works-closures.csv`. VALIDATE_SEGMENTS fails the build if any
   highway way with an id in `REBUILD_SENTINEL_WORKS_CLOSED_RANGE` (the Travilah quarry's nine,
-  1379220522 to 1379220572) is not closed as `works`, and warns if fewer than nine are in the
+  1379220522 to 1379220572) is not closed as `works`, and lists it in `spot-fixes.csv` if fewer than nine are in the
   extract. The climbs file then loses such climbs when it
   is written again after that rebuild.
 - Golf courses (owner report 2026-10-21, Woodmont Country Club in Rockville: "Still showing

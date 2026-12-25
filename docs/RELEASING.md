@@ -67,8 +67,9 @@ procedure"). A normal release takes about an hour. The owner is asked once.
    needed, except with `--map`: a dropped connection never leaves the site down, but with `--map`
    it rolls the deploy back (docs/BETA-RUNBOOK.md, ship-held).
    **Then try it.** Once the beta serves the new version, one agent does "The try-out" below.
-7. **A map.** A mistake on some of its roads does not stop it: docs/OPERATIONS.md, "A mistake found
-   in a finished map: stop, or spot fix". The data pull request that follows a map build adds the
+7. **A map.** A mistake on some of its roads does not stop it: spot fix it on the machine serving
+   the map, the home PC or the beta (docs/OPERATIONS.md, "A mistake found in a finished map: stop, or
+   spot fix"). The data pull request that follows a map build adds the
    map's notes, `docs/releases/maps/<build>.md` (docs/releases/README.md, "Map releases"). Once that release
    is deployed and the map is live on the beta, the agent publishes the map's data release on
    GitHub and posts the notes to the changelog, linked to each other (docs/BETA-RUNBOOK.md, "Map

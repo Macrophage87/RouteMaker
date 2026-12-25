@@ -522,8 +522,9 @@ copying it. On test data shaped like the rebuild's, two steps' extra memory fell
 of every approved rating, hashed row by row and then in blocks of 10,000, is compared with the one taken when the
 inputs were sent, so a rating changed at home in between is not lost.</li>
 <li><strong>Checks that stop it.</strong> Before the swap, automatic checks fail the build if a reference busy
-street no longer rates LTS 4, if roads closed to the public (military, secured, works) open, if a rating rule is
-broken, or if the router tiles cannot be read back. Then a report of every rating that changed, totaled by county,
+street no longer rates LTS 4, if roads closed to the public (military, secured, works) open, if the router tiles
+cannot be read back, or if a rating rule is broken on more than a few roads. A few are put right by the same rule
+and listed in the build's report. Then a report of every rating that changed, totaled by county,
 is read by a person; that report has no automatic threshold.</li>
 <li><strong>Rollback.</strong> Two full map sets are kept: the live one and the one before it (our default), so a
 bad build can be put back.</li>
