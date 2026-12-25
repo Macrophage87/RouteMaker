@@ -21,13 +21,13 @@ export interface HoverWords {
   detail: string;
 }
 
-/** "Foxville Road up Catoctin Mountain" / "Category 3, 2.1 miles (3.4 km), gains 410 ft (125 m) at 4.6%". */
+/** "Foxville Road up Catoctin Mountain" / "Category 3, 2.1 miles (3.4 km) at 4.6%, up 410 ft (125 m)". */
 export function climbHoverWords(c: Climb): HoverWords {
   return {
     key: `climb|${c.id}`,
     title: climbTitle(c),
     // An unnamed climb's title is its category already ("Category 4 climb").
-    detail: `${c.name ? `${categoryName(c.category)}, ` : ""}${climbLength(c.lengthM)}, gains ${formatClimb(c.gainM)} at ${c.gradePct.toFixed(1)}%`,
+    detail: `${c.name ? `${categoryName(c.category)}, ` : ""}${climbLength(c.lengthM)} at ${c.gradePct.toFixed(1)}%, up ${formatClimb(c.gainM)}`,
   };
 }
 

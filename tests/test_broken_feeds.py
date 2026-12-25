@@ -179,7 +179,11 @@ def arrivals(clock):
 
     def say():
         found = feeds.reading(config)
-        return UNKNOWN if found is None else said(found.at_stop, found.stale(clock()))
+        return (
+            UNKNOWN
+            if found is None
+            else said(found.at_stop, live_arrivals.stale(found.timestamp, clock()))
+        )
 
     return say
 

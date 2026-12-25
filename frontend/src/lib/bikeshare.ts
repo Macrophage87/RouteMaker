@@ -140,8 +140,8 @@ export interface DockMarker {
   role: "take" | "return";
   lon: number;
   lat: number;
-  /** The badge on the marker: 1 to take a bike, 2 to return it (shape and number, not colour). */
-  badge: "1" | "2";
+  /** The badge on the marker: 1 to take a bike, 2 to return it (shape and number, not colour); 3 and 4 for a transit trip's second share bike. */
+  badge: string;
   /** What a screen reader says: the whole text equivalent of the marker. */
   label: string;
 }
@@ -198,19 +198,29 @@ export function bikeshareSaid(route: Pick<RouteResponse, "bikeshare">): string |
   return plan.availability === "unknown" ? `${said} ${t("Availability is unknown.")}` : said;
 }
 
-/** The totals, as dt/dd rows: walking, riding, and both. */
+/**
+ * The trip's time from door to door, walks included, as the server totals it: every trip's on one with stops. `whole`
+ * is false where a later trip could not be planned now, so the time is to stop 1 alone.
+ */
+export function doorToDoor(plan: Pick<BikesharePlan, "total_s" | "trip_total_s" | "later" | "later_note">): { seconds: number; whole: boolean } {
+  if (!plan.later?.length && !plan.later_note) return { seconds: plan.total_s, whole: true };
+  return plan.trip_total_s != null ? { seconds: plan.trip_total_s, whole: true } : { seconds: plan.total_s, whole: false };
+}
+
+/** The totals, as dt/dd rows: walking, riding, the time at the docks, and all of it. */
 export function totals(plan: BikesharePlan): { label: string; value: string }[] {
   const rows = [
     { label: t("Walking"), value: `${formatDistance(plan.walk_m)}, ${formatDuration(plan.walk_s)}` },
     { label: t("Riding"), value: `${formatDistance(plan.ride_m)}, ${formatDuration(plan.ride_s)}` },
-    { label: t("Total time, without stops"), value: formatDuration(plan.total_s) },
   ];
+  // Taking and returning the bike, in the total too; a plan saved before it was counted has neither.
+  if (plan.dock_s) rows.push({ label: t("At the docks"), value: formatDuration(plan.dock_s) });
   // A trip with stops (v0.22.0): the rows above are the first trip's, to stop 1; the whole trip's time after them.
   // "Breaks", not "stops": a stop here is a place on the route (the 2026-11-07 review).
   if (plan.later?.length && plan.trip_total_s != null) {
-    rows[2] = { label: t("To stop 1, not counting breaks"), value: formatDuration(plan.total_s) };
+    rows.push({ label: t("To stop 1, not counting breaks"), value: formatDuration(plan.total_s) });
     rows.push({ label: t("Whole trip, not counting breaks"), value: formatDuration(plan.trip_total_s) });
-  }
+  } else rows.push({ label: t("Total time, without stops"), value: formatDuration(plan.total_s) });
   return rows;
 }
 
@@ -221,20 +231,38 @@ export function laterTripsNote(): string {
   );
 }
 
+/**
+ * The plan's notes by where they are said (core/bikeshare.py note_kinds): `shown`, what changes the choice, one short
+ * line each, never folded; `detail`, why the plan is as it is. An older plan's come with no kind: all shown, as written.
+ */
+export function bikeshareNotes(plan: BikesharePlan): { shown: string[]; detail: string[] } {
+  const later = plan.later_note ? [plan.later_note] : [];
+  if (!plan.note_kinds) return { shown: [...plan.notes, ...later], detail: [] };
+  const shown: string[] = [];
+  const detail: string[] = [];
+  if (plan.availability !== "live") shown.push(plan.availability === "stale" ? t("Counts may be out of date") : t("Bike and dock counts unknown"));
+  plan.notes.forEach((note, i) => {
+    const kind = plan.note_kinds?.[i];
+    if (kind === "counts") return;
+    if (kind === "walk_instead" && plan.walk_instead) {
+      const { duration_s } = plan.walk_instead;
+      const time = formatDuration(duration_s);
+      // The minutes as both are shown (core/bikeshare.py _walk_note).
+      const minutes = (seconds: number) => Math.max(1, Math.round(seconds / 60));
+      shown.push(minutes(plan.total_s) > minutes(duration_s) ? t("Walking is quicker: {time}", { time }) : t("Walking takes about as long: {time}", { time }));
+    } else if (kind === "long_walk") {
+      const first = note.includes("from the start");
+      const walk = first ? plan.walk_start : plan.walk_end;
+      const distance = formatDistance(walk?.distance_m ?? 0);
+      shown.push(first ? t("Long walk to the bike: {distance}", { distance }) : t("Long walk from the bike: {distance}", { distance }));
+    } else (kind === "detail" ? detail : shown).push(note);
+  });
+  return { shown: [...shown, ...later], detail };
+}
+
 /** The heading of a later trip's steps. */
 export function laterHeading(stop: number): string {
   return t("From stop {n}", { n: stop });
-}
-
-export function availabilityLine(plan: BikesharePlan): string {
-  switch (plan.availability) {
-    case "live":
-      return "Bike and dock availability is the operator's live count, a minute or so old at most.";
-    case "stale":
-      return "Availability is from a minute or two ago: the operator's feed did not answer just now.";
-    default:
-      return "Availability is unknown: the operator's feed could not be read, so docks were chosen by distance alone.";
-  }
 }
 
 /** The ending choices: only the offered ones can be chosen; the others say why not. */
@@ -246,7 +274,7 @@ export function endingChoices(plan: BikesharePlan): { offered: BikeshareEnding[]
 }
 
 export function endingLabel(kind: Ending): string {
-  return kind === "outside_dock" ? "At your destination, outside a dock" : "At a dock, then walk";
+  return kind === "outside_dock" ? t("At your destination, outside a dock") : t("At a dock, then walk");
 }
 
 /** Whether the choice of ending is a real one: more than the dock is offered. */

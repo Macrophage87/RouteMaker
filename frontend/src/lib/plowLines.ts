@@ -53,7 +53,7 @@ export const PLOW_FLAKE_LAYERS: ReadonlyArray<{ id: string; state: PlowState; sp
 /** The shadow and the areas' wash: a mid slate, a shade on the light map's pale ground and on the dark map's grey. */
 export const PLOW_SHADOW = "#64748b";
 /** The shadow's width, px: at least PLOW_SHADOW_BAND past the widest stress line on each side, at every zoom. */
-export const PLOW_SHADOW_WIDTH = ["interpolate", ["linear"], ["zoom"], 13, 20, 16, 22, 18, 26];
+export const PLOW_SHADOW_WIDTH = ["interpolate", ["linear"], ["zoom"], 13, 20, 16, 23, 17, 27, 18, 32];
 /** The shadow band beside the widest stress line (Avoid's ring, in the strong look 12 px), px. */
 export const PLOW_SHADOW_BAND = 3;
 /** A flake's rim, so a white flake shows on the light map's pale ground. */

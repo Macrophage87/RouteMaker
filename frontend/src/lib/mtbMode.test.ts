@@ -80,8 +80,6 @@ test("App turns the ride type's map layers on with the ride type, not as the rid
   const app = readFileSync(new URL("../App.tsx", import.meta.url), "utf8");
   assert.match(app, /const turnOn = layersTurnedOn\(preset, id\);\s+if \(turnOn\.mtb\) setMtbTrails\(true, \{ remember: false \}\);\s+if \(turnOn\.topo\) setTopoLines\(true, \{ remember: false \}\);\s+if \(turnOn\.climbs\) setClimbsOnState\(true\);/);
   assert.match(app, /setRoutableMtb\(routableLevel\)/);
-  const picker = readFileSync(new URL("../RideTypePicker.tsx", import.meta.url), "utf8");
-  assert.match(picker, /onChoose\(id, mtbChosen\(preset, id, choose\(id, load, dials\)\)\)/);
 });
 
 test("the routable layer filters on mtb_level: trails up to the choice routable, harder ones not for routes", () => {

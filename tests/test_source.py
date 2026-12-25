@@ -258,6 +258,19 @@ def test_the_pre_flight_size_is_two_gibibytes() -> None:
     assert source.ESTIMATED_BYTES == 2 * 1024**3
 
 
+def test_the_pre_flight_size_grows_with_the_states_named() -> None:
+    today = ("dc-baltimore", "southwest-florida", "virginia", "western-md-pittsburgh")
+    south = (*today, "virginia-rest", "west-virginia", "maryland-delaware")
+    for areas in (("dc-baltimore",), today, south):
+        assert source.estimated_bytes(source.geofabrik_extracts(areas)) == 2 * 1024**3
+    first = (*south, "pennsylvania-south-jersey")
+    every = tuple(source.AREA_STATES)
+    assert len(source.geofabrik_extracts(every)) == 15
+    # New Jersey; then New York and the six New England states as well.
+    assert source.estimated_bytes(source.geofabrik_extracts(first)) == int(2.5 * 1024**3)
+    assert source.estimated_bytes(source.geofabrik_extracts(every)) == 6 * 1024**3
+
+
 def test_a_download_is_written_to_a_part_name_and_moved_into_place(tmp_path) -> None:
     """A 1-2 GB transfer that dies partway must not leave a file under the name
     the next rebuild's freshness check reads: a truncated PBF is not an error

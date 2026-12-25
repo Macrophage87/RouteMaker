@@ -6,7 +6,8 @@ import assert from "node:assert/strict";
 import { click, render } from "../testSupport/render.ts";
 import { useHere } from "./useHere.ts";
 import { COVERAGE_BBOX, SOUTHWEST_FLORIDA_BBOX, setCoverageAreas, type LonLat } from "../lib/geo.ts";
-import { DC_CENTRE, LAST_SPOT_KEY, moveMap, openingCentre, readLastSpot } from "../lib/openingView.ts";
+import { DC_CENTRE, moveMap, openingCentre, readLastSpot } from "../lib/openingView.ts";
+import { LAST_SPOT_KEY } from "../lib/lastSpot.ts";
 
 afterEach(() => {
   localStorage.clear();

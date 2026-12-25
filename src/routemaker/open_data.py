@@ -494,7 +494,7 @@ FIELD_NOTES = {
     "mtb_level": "Singletrack difficulty, 1 to 4 (from mtb:scale).",
     "mtb_name": "A mountain-bike trail's name.",
     "walk_bike": "A short connector where riders walk their bikes.",
-    "hazard": "Known hazards: cobbles, rails.",
+    "hazard": "Known hazards: cobbles, rails, a trail shared with ATVs (atv).",
     "scenic": "Scenic designations (rustic roads, East Coast Greenway, US Bike Routes).",
     "md_count_linked": "True where the traffic count used is Maryland's (MDOT SHA), left out "
     "of aadt and linked in the README.",

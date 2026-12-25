@@ -64,10 +64,12 @@ export function ClosureReview() {
   return (
     <section aria-labelledby={id("heading")} className="suggestion-review closure-review">
       <h3 id={id("heading")}>{CLOSURES_HEADING}</h3>
-      <p className="hint">
-        Riders' closure reports wait here to confirm or reject, with the closures reviewers confirmed. A confirmed closure is routed round and named
-        on routes as the agencies' closures are; end it here when it reopens. Mark a road closed from its road panel.
-      </p>
+      <ul className="hint info-bullets">
+        <li>Confirm or reject riders' reports.</li>
+        <li>Routes go round a confirmed closure and name it.</li>
+        <li>End one here when it reopens.</li>
+        <li>Mark a road closed from its road panel.</li>
+      </ul>
       <p role="status" className="suggestion-review-said">
         {said}
       </p>

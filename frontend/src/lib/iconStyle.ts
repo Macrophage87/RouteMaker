@@ -12,7 +12,7 @@ export const ICON_STYLE_KEY = "routemaker.iconStyle";
 /** Sent on the window when the choice changes, so the signs already on the map are drawn again. */
 export const ICON_STYLE_EVENT = "routemaker:iconstyle";
 export const ICON_STYLE_LABEL = t("Phone emoji on map signs");
-export const ICON_STYLE_HELP = t("Notes and stops on the map show your phone's own emoji, not the app's pictures. Kept on this device.");
+export const ICON_STYLE_HELP = t("Map notes and stops use your phone's own emoji. Kept on this device.");
 
 // The choice made on this visit, for when the device keeps nothing.
 let thisVisit: IconStyle | null = null;

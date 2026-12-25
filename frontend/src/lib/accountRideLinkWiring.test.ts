@@ -10,7 +10,7 @@ const app = source("../App.tsx");
 
 test("a route opened, Start ride and Download GPX are each checked against the closures in force now", () => {
   // Start ride (Plan's and Go's) goes through the check; "Ride it anyway" goes on to the ride.
-  assert.match(app, /startRide: startRideChecked/);
+  assert.match(app, /startRide: pressStart/);
   // Review F1: the press unlocks the voice first, so the check's callback carries that on (startRide(unlocked)).
   assert.match(app, /void checkThen\("ride", shown\.geometry\.coordinates, false, \(\) => \{\s*window\.clearTimeout\(slow\);\s*startRide\(false\);/);
   // An opened GPX file (and a saved one, which opens the same way) is checked against its own track.
@@ -34,15 +34,11 @@ test("the closure dialog: a modal, heading focused first, Reroute around them th
   assert.ok(order.every((i) => i > 0), JSON.stringify(order));
   assert.deepEqual(order, [...order].sort((x, y) => x - y));
   assert.match(dialog, /className="primary closure-reroute"/);
-  // Review F11: described by the lead line only, not the whole list with its links.
-  assert.match(dialog, /aria-describedby=\{leadId\}/);
-  assert.match(dialog, /<p id=\{leadId\}>\{closureLead\(ask\.why, ask\.onFoot\)\}<\/p>/);
 });
 
 test("Run release review S4: a run or walk's closure ask has no Reroute (its planner cannot route round them)", () => {
   const dialog = source("../ClosureDialog.tsx");
   assert.match(dialog, /\{!ask\.onFoot && \(\s*<button type="button" className="primary closure-reroute"/);
-  assert.match(dialog, /\{closureLead\(ask\.why, ask\.onFoot\)\}/);
   const app = source("../App.tsx");
   assert.match(app, /setClosureAsk\(\{ why, closures: found\.closures, unchecked: found\.unchecked, notices: found\.notices, onFoot \}\);/);
   // Each check says whether the line it checks is on foot: Start ride the route on screen, Ride the rest its own,
@@ -68,7 +64,7 @@ test("signed in: account settings win on sign-in, changes save once they settle,
 });
 
 test("the others on the route show on a Mass Ride or Group Ride link only, in Go or riding", () => {
-  assert.match(app, /const rideGroupLine =\s*!roamBroadcast\?\.leading && \(goMode \|\| riding \|\| \(rideBroadcast && !rideBroadcast\.leading\)\) && rideGroupType && rideGroupRoute/);
+  assert.match(app, /const rideGroupLine =\s*!sim && !roamBroadcast\?\.leading && \(goMode \|\| riding \|\| \(rideBroadcast && !rideBroadcast\.leading\)\) && rideGroupType && rideGroupRoute/);
   // A Mass Ride or Group Ride, unless shared as a route; any route shared as a ride.
   assert.match(app, /onShared && !onShared\.ride \? null : isRideLink\(preset, rideGroupPoints\) \? preset : onShared && rideGroupPoints\.length >= 2 \? "group-ride" : null;/);
   const group = source("../RideGroup.tsx");

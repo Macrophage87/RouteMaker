@@ -163,6 +163,8 @@ def test_the_acknowledgements_credit_every_source_the_map_credits() -> None:
         "C&amp;O",
         "Great Allegheny Passage Conservancy",
         "Montour Trail Council",
+        # The Wilderness areas on the map.
+        "Wilderness Connect, University of Montana",
         "Photon",
         "Capital Bikeshare",
         # POGOH's docks in Pittsburgh (v0.45.0, CC BY 4.0).

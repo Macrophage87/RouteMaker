@@ -16,12 +16,17 @@ grid; the trim is not a step.
 
 from __future__ import annotations
 
+import logging
 import math
+import re
 import shutil
+import urllib.error
 import urllib.request
 from collections.abc import Callable, Sequence
 from dataclasses import dataclass
 from pathlib import Path
+
+logger = logging.getLogger(__name__)
 
 # Skadi has one dimension and no other. `src/skadi/sample.cc:27` is
 # `constexpr size_t HGT_DIM = 3601;`, HGT_BYTES is derived from it, and :74
@@ -169,10 +174,21 @@ THREEDEP_URL = (
     "https://prd-tnm.s3.amazonaws.com/StagedProducts/Elevation/1/TIFF/current/"
     "{cell}/USGS_1_{cell}.tif"
 )
+# The bucket's listing of one cell's folder: how a cell is proved absent (`proved_absent`).
+LISTING_URL = "https://prd-tnm.s3.amazonaws.com/?list-type=2&prefix={prefix}&max-keys=3"
+CELL_PREFIX = "StagedProducts/Elevation/1/TIFF/current/{cell}/"
+# Washington's cell, always published: were it not listed either, the folders have moved and an
+# empty listing proves nothing.
+KNOWN_CELL = "n39w078"
 
 
 class ElevationTileInvalid(RuntimeError):
     """A tile on disk is not a readable HGT grid."""
+
+
+class CellAbsent(Exception):
+    """The bucket's listing proves 3DEP publishes no such cell: open sea, or land abroad
+    it does not cover, where the map has no roads."""
 
 
 def threedep_cell(tile: TileName) -> str:
@@ -187,8 +203,31 @@ def threedep_cell(tile: TileName) -> str:
 FETCH_TIMEOUT_S = 120
 
 
+def listed_empty(cell: str) -> bool | None:
+    """Whether the bucket lists nothing in a cell's folder; None where the answer is no such
+    listing. scripts/build_contours.py has a copy, since it runs alone in its container."""
+    prefix = CELL_PREFIX.format(cell=cell)
+    with urllib.request.urlopen(  # noqa: S310
+        LISTING_URL.format(prefix=prefix), timeout=FETCH_TIMEOUT_S
+    ) as response:
+        body = response.read().decode("utf-8", "replace")
+        if response.status != 200 or f"<Prefix>{prefix}</Prefix>" not in body:
+            return None
+    count = re.search(r"<KeyCount>(\d+)</KeyCount>", body)
+    if count is None:
+        return None
+    return int(count.group(1)) == 0 and "<Contents>" not in body
+
+
+def proved_absent(cell: str) -> bool:
+    """Only the listing's own word that the folder is empty, while KNOWN_CELL's is not. A failed
+    or refused listing raises or is False: it proves nothing."""
+    return listed_empty(cell) is True and listed_empty(KNOWN_CELL) is False
+
+
 def fetch_3dep(tile: TileName, into: Path) -> Path:
-    """Download the 3DEP source raster for one tile.
+    """Download the 3DEP source raster for one tile. Raises CellAbsent only where the cell is
+    proved absent; any other failure is raised as it came, and stops the rebuild.
 
     NOT EXECUTED IN THIS ENVIRONMENT: outbound access to the USGS bucket is
     denied by the network policy, so this has been run against nothing. The URL
@@ -202,11 +241,16 @@ def fetch_3dep(tile: TileName, into: Path) -> Path:
     partial = destination.with_suffix(".tif.part")
     # A timeout, so a stalled transfer fails the tile rather than holding the rebuild until
     # its own deadline (review pipeline-4).
-    with urllib.request.urlopen(  # noqa: S310
-        THREEDEP_URL.format(cell=cell), timeout=FETCH_TIMEOUT_S
-    ) as response:
-        with partial.open("wb") as out:
-            shutil.copyfileobj(response, out)
+    try:
+        with urllib.request.urlopen(  # noqa: S310
+            THREEDEP_URL.format(cell=cell), timeout=FETCH_TIMEOUT_S
+        ) as response:
+            with partial.open("wb") as out:
+                shutil.copyfileobj(response, out)
+    except urllib.error.HTTPError as error:
+        if error.code in (403, 404) and proved_absent(cell):
+            raise CellAbsent(cell) from error
+        raise
     partial.replace(destination)
     return destination
 
@@ -224,6 +268,11 @@ def ensure_tiles(
     temporary name, validated, and only then moved into place, so a build that
     starts while a fetch is failing sees either a valid tile or no tile - never
     a short one, which the reader treats as flat terrain.
+
+    A cell `fetch` proves absent (CellAbsent: open sea) gets a tile of zeros, sea level. The
+    readers interpolate within one tile, and tiles share their edge posts, so the zeros never
+    touch a grade on the published ground beside them. The tile is kept like any other: should
+    USGS publish the cell later, delete the file and the next rebuild fetches it.
 
     Returns the tiles' paths, in the reader's band layout.
     """
@@ -253,10 +302,19 @@ def ensure_tiles(
                 destination.unlink()
 
         destination.parent.mkdir(parents=True, exist_ok=True)
-        source = fetch(tile, scratch)
         partial = staging / destination.name
         partial.parent.mkdir(parents=True, exist_ok=True)
-        run(gdalwarp_command(str(source), str(partial), tile))
+        try:
+            source = fetch(tile, scratch)
+        except CellAbsent:
+            logger.warning(
+                "elevation: 3DEP publishes no cell for %s; written as sea level (0 m): %s",
+                tile.stem,
+                destination,
+            )
+            partial.write_bytes(bytes(expected_bytes()))
+        else:
+            run(gdalwarp_command(str(source), str(partial), tile))
         if not partial.exists():
             raise ElevationTileInvalid(f"gdalwarp produced nothing at {partial}")
         try:

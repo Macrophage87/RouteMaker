@@ -92,6 +92,13 @@ def _in_ring(point: tuple[float, float], ring: Ring) -> bool:
     west, south, east, north = _bbox(ring)
     if not (west <= x <= east and south <= y <= north):
         return False
+    return ring_holds(point, ring)
+
+
+def ring_holds(point: tuple[float, float], ring: Ring) -> bool:
+    """Whether a point lies inside one ring, keeping nothing: for a ring asked about once
+    (`_BOXES` keeps every ring `in_polygons` sees)."""
+    x, y = point
     inside = False
     for (x1, y1), (x2, y2) in zip(ring, ring[1:] + ring[:1], strict=True):
         if (y1 > y) != (y2 > y) and x < x1 + (y - y1) * (x2 - x1) / (y2 - y1):

@@ -141,6 +141,57 @@ export const TRAIL_LINK_SITES = [
   "https://www.williamsburgva.gov/",
   "https://www.winchesterva.gov/",
   "https://www.yorkcounty.gov/",
+  // Pennsylvania to Maine (src/core/geodata/land-managers-<area>.json).
+  "https://albanypinebush.org/",
+  "https://apps.web.maine.gov/",
+  "https://assets.montgomerycountypa.gov/",
+  "https://bangormaine.gov/",
+  "https://camdensnowbowl.com/",
+  "https://carrabassettvalley.gov/",
+  "https://co.hunterdon.nj.us/",
+  "https://ctparks.com/",
+  "https://dec.ny.gov/",
+  "https://hollistrails.org/",
+  "https://keenenh.gov/",
+  "https://lebanonnh.gov/",
+  "https://onondagacountyparks.com/",
+  "https://parks.ny.gov/",
+  "https://parks.westchestercountyny.gov/",
+  "https://pinehillpartnership.org/",
+  "https://portal.ct.gov/",
+  "https://recreation.queensburyny.gov/",
+  "https://riparks.ri.gov/",
+  "https://rules.sos.ri.gov/",
+  "https://www.amherstma.gov/",
+  "https://www.auburnmaine.gov/",
+  "https://www.buckscounty.gov/",
+  "https://www.chelmsfordma.gov/",
+  "https://www.co.ocean.nj.us/",
+  "https://www.exeternh.gov/",
+  "https://www.lackawannacounty.org/",
+  "https://www.lynnma.gov/",
+  "https://www.madisonct.org/",
+  "https://www.maltvt.org/",
+  "https://www.manchesternh.gov/",
+  "https://www.merrimackoutdoors.org/",
+  "https://www.miltonvt.gov/",
+  "https://www.monmouthcountyparks.com/",
+  "https://www.monroecounty.gov/",
+  "https://www.montgomerycountypa.gov/",
+  "https://www.nassaucountyny.gov/",
+  "https://www.nhstateparks.org/",
+  "https://www.northkingstownri.gov/",
+  "https://www.phila.gov/",
+  "https://www.topshammaine.com/",
+  "https://www.townoflibertyny.gov/",
+  "https://www.townofvictorny.gov/",
+  "https://www.treksturbridge.org/",
+  "https://www.trumbull-ct.gov/",
+  "https://www.twomilerun.net/",
+  "https://www.vtstateparks.com/",
+  "https://www.wildlandspa.org/",
+  "https://www3.erie.gov/",
+  "https://yorkcountypa.gov/",
 ];
 
 /**
@@ -184,7 +235,7 @@ export interface SegmentInfo {
    * Gravel, Mountain Goat and Mountain Bike (up to the rider's level); "mtb" Mountain Bike alone (a trail above
    * Gravel's level); null none. Absent from an older API.
    */
-  trail_open?: "offroad" | "mtb" | null;
+  trail_open?: "offroad" | "mtb" | "atv" | null;
   /** On a mountain-bike trail, the level (1-4) Mountain Bike's hardest-level choice reads it at. */
   trail_level?: number | null;
   sections: InfoSection[];
@@ -193,8 +244,6 @@ export interface SegmentInfo {
   facts?: RoadFact[];
   /** How much of the level rests on records; null with no facts, absent from an older API. */
   evidence?: RoadEvidence | null;
-  /** The road in one plain sentence from its facts; null with none, absent from an older API. */
-  plain?: string | null;
   /** Why the road has its level, in plain words (the owner, 2026-11-13); absent from an older API. */
   narrative?: string | null;
 }
@@ -233,6 +282,8 @@ export const TRAIL_VIA_TEXT = t("Route through this trail");
 export interface TrailRider {
   rideType: string;
   mtbLevel: number | null;
+  /** Mountain Bike's "ATV trails" switch is on (a trail shared with ATVs is ridden only then). */
+  atvTrails?: boolean;
 }
 
 /**
@@ -244,6 +295,11 @@ export function trailNotRouted(info: SegmentInfo | null, rider: TrailRider): str
   if (info?.mtb_trail !== true) return null;
   const open = info.trail_open ?? null;
   if (open === null) return "No ride type's routes use this trail.";
+  if (open === "atv") {
+    // Shared with ATVs and dirt bikes (the owner, 2026-12-24): Mountain Bike with ATV trails on, at no level of its own.
+    if (rider.rideType === "mountain-bike") return rider.atvTrails === true ? null : "Mountain Bike routes skip this trail: ATV trails is off.";
+    return "Only Mountain Bike routes with ATV trails on use this trail.";
+  }
   if (rider.rideType === "mountain-bike") {
     const level = info.trail_level ?? null;
     return level !== null && rider.mtbLevel !== null && level > rider.mtbLevel
@@ -307,11 +363,11 @@ export const SNAP_RADIUS_M = 30;
 export const NO_ROAD_HINT = `No road or path within about ${formatRadius(SNAP_RADIUS_M)} of this spot.`;
 export const STREET_VIEW_TEXT = "Street View";
 /** Street View's one-line privacy note, its link's description. */
-export const STREET_VIEW_NOTE = t("Opens in a new tab; Google gets this spot only if you follow the link.");
+export const STREET_VIEW_NOTE = t("Opens in a new tab. Google gets this spot only if you open it.");
 /** The bottom row's OpenStreetMap editor link (OWNER-DECISIONS 441m). */
 export const OSM_EDIT_TEXT = t("Edit in OSM");
 export const OSM_EDIT_NOTE =
-  t("Opens OpenStreetMap's editor for this way. Needs an OpenStreetMap account; don't copy from Google Street View.");
+  t("Needs an OpenStreetMap account. Don't copy from Google Street View.");
 export const DETAILS_TEXT = t("Details and sources");
 export const INFO_BUTTON_LABEL = t("Road info at map center");
 /** The map's small disclosure by its zoom buttons (OWNER-DECISIONS 450) and the two map-center actions it holds. */
@@ -511,6 +567,30 @@ export function shownFacts(info: SegmentInfo): RoadFact[] {
   return Array.isArray(info.facts) ? info.facts : [];
 }
 
+/** The facts in view on the card, in the order a rider needs them; the rest wait in Details and sources. */
+const CARD_FACTS = ["lanes", "speed", "traffic", "facility", "bus_lane", "bus_lane_osm", "pavement"];
+export function cardFacts(info: SegmentInfo): RoadFact[] {
+  return CARD_FACTS.flatMap((id) => shownFacts(info).filter((fact) => fact.id === id));
+}
+export function detailFacts(info: SegmentInfo): RoadFact[] {
+  return shownFacts(info).filter((fact) => !CARD_FACTS.includes(fact.id));
+}
+
+/** The summary's lines on the card but the level and its why (LevelBox says those): what stops or warns a rider
+ * first (`first`, over the level), then the rest, bike access leading. */
+export function cardLines(info: SegmentInfo | null, rows: SummaryRow[]): { first: SummaryRow[]; rest: SummaryRow[] } {
+  const closed = info?.open === false && info.mtb_trail !== true;
+  const lines = rows.filter((r) => r.id !== "stress" && r.id !== "why");
+  const first = lines.filter((r) => r.id === "walk" || r.id === "hazard" || (closed && r.id === "bikes"));
+  const bikesFirst = (a: SummaryRow, b: SummaryRow) => Number(b.id === "bikes") - Number(a.id === "bikes");
+  return { first: first.sort(bikesFirst), rest: lines.filter((r) => !first.includes(r)).sort(bikesFirst) };
+}
+
+/** Why the level goes under the fact lines: they say it first. Avoid's reason, and a path's, stays with the level. */
+export function whyFollowsFacts(info: SegmentInfo): boolean {
+  return info.tier !== 5 && cardFacts(info).length > 0;
+}
+
 /** The word a fact's kind is said with, in view and to a screen reader, so the mark is never the only cue. */
 export const FACT_KIND_WORDS: Record<RoadFact["kind"], string> = {
   record: t("from a record"),
@@ -520,6 +600,13 @@ export const FACT_KIND_WORDS: Record<RoadFact["kind"], string> = {
 /** The line under a fact: its source and date, "DDOT count, 2023". */
 export function factSourceLine(fact: RoadFact): string {
   return [fact.source, fact.date].filter(Boolean).join(", ");
+}
+
+/** What the (i) opens: the source, unless the longer note names it, then the note. */
+export function factNote(fact: RoadFact): string {
+  const source = factSourceLine(fact);
+  const detail = fact.detail ?? "";
+  return !source || detail.startsWith("Source:") ? detail : `${source}. ${detail}`.trim();
 }
 
 /** The (i) button's name: "About Traffic". */
@@ -542,10 +629,11 @@ export function originText(origin: InfoOrigin): string {
   return origin === "centre" ? "nearest the map center" : "nearest the spot you picked";
 }
 
-/** The line under the heading: the kind and where, "Main road, nearest the spot you picked". */
+/** The line under the heading: the kind ("Main road"), and where for the keyboard's map center or with no kind. */
 export function subtitle(state: InfoState, origin: InfoOrigin): string {
   const where = originText(origin);
   const kind = state.kind === "ready" && state.info.found ? state.info.kind : null;
+  if (kind && origin === "spot") return kind;
   return kind ? `${kind}, ${where}` : where[0].toUpperCase() + where.slice(1);
 }
 

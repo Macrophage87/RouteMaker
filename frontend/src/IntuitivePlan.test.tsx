@@ -3,7 +3,7 @@
 // this device. Rendered and looked at as the rider sees it (testSupport/render.ts).
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { click, render } from "./testSupport/render.ts";
+import { click, render, onComputer } from "./testSupport/render.ts";
 import { FacilityBreakdown } from "./FacilityBreakdown.tsx";
 import { PlanTips } from "./app/Planner.tsx";
 import { RouteDescription } from "./RouteDescription.tsx";
@@ -78,7 +78,7 @@ test("Signed out, Save route keeps the route on this device and offers Sign in t
       signIn={() => {}}
       keepHere={async () => {
         kept++;
-        return { said: "Kept for offline: A to B, with the map along it.", kept: true };
+        return { said: "Kept for offline: A to B, with its map.", kept: true };
       }}
     />,
   );
@@ -122,7 +122,7 @@ test("Plan's route card after an edit: Update route kept for while the map bar i
   const screen = await card({ label: "Update route", onUpdate: () => updated++, busy: false, why: null });
   assert.equal(screen.all("button", /^Start/).length, 0, "no Start for a route that no longer matches the plan");
   assert.equal(screen.all("button", "Download GPX").length, 0);
-  assert.match(screen.text(), /These figures are from before your change/);
+  assert.match(screen.text(), /Figures from before your change/);
   await click(screen.button("Update route"));
   assert.equal(updated, 1);
   await screen.unmount();
@@ -186,7 +186,9 @@ test("Start, GPX and Share are one row under the route's figures, after the stre
   await screen.unmount();
 });
 
-test("Plan's tips, for the map's Help: the how-to for the plan as it is, the accessibility mode's switch and the keyboard shortcuts", async () => {
+test("Plan's tips, for the map's Help: the how-to for the plan as it is, the accessibility mode's switch and the keyboard shortcuts", async (t) => {
+  onComputer();
+  t.after(() => onComputer(false));
   let toggled = 0;
   let keys = 0;
   const tips = (points: number) => <PlanTips points={points} loopVias={false} accessMode={false} coverageShown toggleAccessMode={() => toggled++} announce={() => {}} onKeys={() => keys++} />;

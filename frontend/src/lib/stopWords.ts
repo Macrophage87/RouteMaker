@@ -3,14 +3,15 @@
  * the mapped hours can be read (else the hours cleaned up: lib/openingHours.ts), how far or the detour, then a stand's kit or a sight's
  * details. The lists say the same facts; the card adds the website and the one action.
  */
-import { foodHoursText, foodHowFar, foodKindText, type FoodResult } from "./food.ts";
+import { foodHoursText, foodHowFarLines, foodKindText, type FoodResult } from "./food.ts";
 import type { Nearby, NearestPlace } from "./nearest.ts";
 import { howFar } from "./nearest.ts";
 import { categoryOf, sightHowFar, type SightPlace, type SightResult } from "./places.ts";
 import { repairDetails, repairHowFar, repairTitle, type RepairNearby, type RepairPlace } from "./repair.ts";
 import { openNowText, type StopCardWords } from "./stopCard.ts";
+import { WATER_CAUTION } from "./waterRestrooms.ts";
 
-export const REPAIR_CAUTION = "From OpenStreetMap: check it is working before you count on it.";
+export const REPAIR_CAUTION = WATER_CAUTION;
 
 const sentence = (text: string) => (text ? `${text.charAt(0).toUpperCase()}${text.slice(1)}.` : "");
 
@@ -22,7 +23,7 @@ function hoursLine(hours: string | undefined, at: Date, fallback: string): strin
 export function foodWords(result: FoodResult, at: Date): StopCardWords {
   const { place } = result;
   const hours = foodHoursText(place, at);
-  return { title: place.name, lines: [`${foodKindText(place)}.`, ...(hours ? [hours] : []), foodHowFar(result)], website: place.website };
+  return { title: place.name, lines: [`${foodKindText(place)}.`, ...(hours ? [hours] : []), ...foodHowFarLines(result)], website: place.website };
 }
 
 export function sightWords(place: SightPlace, at: Date, result?: SightResult): StopCardWords {

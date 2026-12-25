@@ -18,7 +18,6 @@ import {
   ROAM_ALERT_KINDS,
   CONSENT_KEY,
   CONSENT_QUESTION,
-  CONSENT_SHORT,
   RIDE_ROLES,
   ageWords,
   alertRefusal,
@@ -187,10 +186,10 @@ test("the count and the nearest rider ahead are said on request", () => {
     { lon: -77.01, lat: 38.9, age_s: 50 },
   ]);
   const me = project(LINE, [-77.034, 38.9]).alongM;
-  const said = ridersSaid(shown, me);
+  const said = ridersSaid(shown, me).join(" ");
   assert.match(said, /^2 riders on the route\. Nearest rider ahead, 0\.2 mi \(0\.3 km\), seen 10 s ago\.$/);
   // This rider counted too where the others see them (Stephen 2026-10-27: "include the leader").
-  assert.match(ridersSaid(shown, me, null, true), /^3 riders on the route\. /);
+  assert.match(ridersSaid(shown, me, null, true).join(" "), /^3 riders on the route\. /);
 });
 
 test("the rider count takes in everyone on the ride: a leader alone is 1", () => {
@@ -315,19 +314,20 @@ test("the alert panel says the spot goes to everyone on the ride, seen and heard
 
 test("the dot question's full note says positions are encrypted, not rounded (every ride sealed, sent exact)", async () => {
   const { CONSENT_NOTE, BROADCAST_CONSENT_NOTE } = await import("./rideGroup.ts");
+  assert.equal(CONSENT_NOTE[1], "Only within 0.25 mi (400 m) of the route");
+  assert.equal(BROADCAST_CONSENT_NOTE[1], "On or off the route");
   for (const note of [CONSENT_NOTE, BROADCAST_CONSENT_NOTE]) {
-    assert.match(note, /No name; positions are encrypted and gone after 2 minutes\.$/);
-    assert.doesNotMatch(note, /rounded/);
+    assert.equal(note[0], "Only while the app is open");
+    assert.deepEqual(note.slice(2), ["No name", "Position encrypted, gone after 2 minutes"]);
   }
   // Each of DC's languages has both notes as written (they go through t() when shown, as a variable, so the catalogs'
   // own test does not see them); none keeps the old rounded wording's key.
   for (const lang of ["es", "am", "ar", "bn", "yue", "fa", "fr", "ht", "hi", "id", "ja", "ko", "zh", "ps", "pt", "ru", "th", "ti", "tr", "vi"]) {
     const catalog = readFileSync(new URL(`../i18n/${lang}.ts`, import.meta.url), "utf8");
-    for (const note of [CONSENT_NOTE, BROADCAST_CONSENT_NOTE]) assert.ok(catalog.includes(JSON.stringify(note)), `${lang}: ${note}`);
+    for (const note of [...CONSENT_NOTE, ...BROADCAST_CONSENT_NOTE]) assert.ok(catalog.includes(JSON.stringify(note)), `${lang}: ${note}`);
     assert.doesNotMatch(catalog, /positions are rounded/, lang);
   }
-  assert.match(t(CONSENT_NOTE, undefined, "es"), /cifradas/);
-  assert.match(t(BROADCAST_CONSENT_NOTE, undefined, "es"), /cifradas/);
+  assert.match(t(CONSENT_NOTE[3], undefined, "es"), /cifrad/i);
 });
 
 test("a followed ride link without its key says so and asks for no dot", async () => {
@@ -606,7 +606,7 @@ test("a dot is named by its role and where it is along the route, US units first
     { lon: -77.0293, lat: 38.9, age_s: 5, role: "sweep" },
     { lon: -77.035, lat: 38.9, age_s: 5, role: "sweep" },
   ]);
-  assert.match(ridersSaid(shown, me), /^4 riders on the route\. Nearest rider ahead, .+, seen 10 s ago\. Lead line, 0\.9 mi \(1\.4 km\) ahead\. Sweep, 0\.5 mi \(0\.8 km\) behind\.$/);
+  assert.match(ridersSaid(shown, me).join(" "), /^4 riders on the route\. Nearest rider ahead, .+, seen 10 s ago\. Lead line, 0\.9 mi \(1\.4 km\) ahead\. Sweep, 0\.5 mi \(0\.8 km\) behind\.$/);
 });
 
 test("the key lists only the roles on the ride, in order, with how many", () => {
@@ -644,9 +644,6 @@ test("the page asks the role in the one question, keeps Go clean and names the k
   assert.match(ask, /onClose=\{\(\) => \{\s*if \(asking\.current\) onAnswer\(false\);/);
   assert.match(ask, /if \(event\.target === dialogRef\.current && fromBackdrop\) dialogRef\.current\?\.close\(\);/);
   assert.match(ask, /<button type="button" className="secondary" onClick=\{\(\) => onAnswer\(true\)\}>[\s\S]*?<button type="button" className="secondary" onClick=\{\(\) => onAnswer\(false\)\}>/);
-  // Shown short; the whole note for a screen reader.
-  assert.equal(CONSENT_SHORT, "Only while the app is open. No name; gone in 2 min.");
-  assert.match(ask, /<span aria-hidden="true">\{t\(CONSENT_SHORT\)\}<\/span>\s*<span id=\{`\$\{id\}-note`\} className="visually-hidden">\s*\{t\(note\)\}/);
   // One screen, not two (Stephen 2026-10-30): the question waits while a follower's join sheet reads its connections,
   // then asks with the sheet's route and buttons; the sheet closes with the answer.
   const app = readFileSync(new URL("../App.tsx", import.meta.url), "utf8");
@@ -784,7 +781,7 @@ test("a broadcast from Roam (no route): straight-line words from you", async () 
     { lon: far[0], lat: far[1], age_s: 5, leader: true, role: "participant" as const, freshness: "live" as const, alongM: 0, bearing: 0, pulse: false },
     { lon: near[0], lat: near[1], age_s: 5, role: "participant" as const, freshness: "live" as const, alongM: 0, bearing: 0, pulse: false },
   ];
-  const said = ridersSaid(dots, null, { here: me });
+  const said = ridersSaid(dots, null, { here: me }).join(" ");
   assert.match(said, /^2 riders\. .*away, seen .*\. Nearest rider beside you, seen /);
 });
 

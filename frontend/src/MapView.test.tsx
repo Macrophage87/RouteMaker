@@ -4,7 +4,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { registerHooks } from "node:module";
 import { act } from "react";
-import { render } from "./testSupport/render.ts";
+import { click, render } from "./testSupport/render.ts";
 
 // MapLibre needs WebGL: its Map is a stand-in that keeps sources, layers and listeners, and its Marker puts its element
 // in the map's box. The labels' fonts are Vite's import.meta.glob, which Node has not.
@@ -20,15 +20,19 @@ export class Map {
   on(type, layer, run) { (this.heard[type] ??= []).push(run ?? layer); return this; }
   once(type, run) { const first = (event) => { this.off(type, first); run(event); }; return this.on(type, first); }
   off(type, layer, run) { this.heard[type] = (this.heard[type] ?? []).filter((h) => h !== (run ?? layer)); return this; }
-  fire(type) { for (const run of [...(this.heard[type] ?? [])]) run({ type, target: this }); }
+  fire(type, event) { for (const run of [...(this.heard[type] ?? [])]) run({ type, target: this, ...event }); }
   addControl(control) { this.box.append(control.onAdd(this)); }
   getContainer() { return this.box; }
   getCanvas() { return this.canvas; }
   getCanvasContainer() { return this.box; }
   addSource(id, source) { this.sources[id] = { ...source, draws: 0, setData(data) { this.data = data; this.draws += 1; } }; }
   getSource(id) { return this.sources[id]; }
-  addLayer(layer) { this.layers.push(layer); }
+  addLayer(layer, before) { const at = this.layers.findIndex((l) => l.id === before); this.layers.splice(at < 0 ? this.layers.length : at, 0, layer); }
   getLayer(id) { return this.layers.find((l) => l.id === id); }
+  getLayoutProperty(id, name) { return this.getLayer(id)?.layout?.[name]; }
+  setLayoutProperty(id, name, value) { const l = this.getLayer(id); l.layout = { ...l.layout, [name]: value }; }
+  getPaintProperty(id, name) { return this.getLayer(id)?.paint?.[name]; }
+  setPaintProperty(id, name, value) { const l = this.getLayer(id); if (l) l.paint = { ...l.paint, [name]: value }; }
   getLayersOrder() { return this.layers.map((l) => l.id); }
   getStyle() { return { layers: this.layers, sources: this.sources }; }
   hasImage() { return true; }
@@ -67,10 +71,15 @@ registerHooks({
 });
 const { MapView } = await import("./MapView.tsx");
 const { afterMapDrawn } = await import("./lib/mapDrawn.ts");
+const { setAccessibility } = await import("./stressStyle.js");
 const { maps } = (await import("maplibre-gl")) as unknown as { maps: StandIn[] };
 interface StandIn {
   zoom?: number;
-  fire(type: string): void;
+  layers: { id: string; layout?: Record<string, unknown> }[];
+  getLayoutProperty(id: string, name: string): unknown;
+  fire(type: string, event?: object): void;
+  sources: Record<string, unknown>;
+  triggerRepaint?: () => void;
   getSource(id: string): { draws: number; data: { features: { geometry: { coordinates: number[][][] } }[] } };
 }
 
@@ -112,6 +121,93 @@ test("a route that comes before the map is ready gets its docks, transit steps, 
   assert.equal(screen.all("img", /Union Station/).length, 1);
   assert.equal(screen.container.querySelectorAll(".light-marker").length, 1);
   assert.match(screen.container.querySelector(".departure-label")?.textContent ?? "", /MARC/);
+});
+
+/** The map with a transit trip of these steps, drawn: its page and its sources. */
+async function tripMap(steps: object[]) {
+  const route = { ...ROUTE, bikeshare: null, transit: { ...ROUTE.transit, departure: null, steps } };
+  const screen = await render(<MapView {...propsWith({ points: [LINE[0], LINE[2]], route })} />);
+  const map = maps[maps.length - 1];
+  await act(async () => map.fire("load"));
+  return { screen, drawn: (id: string) => { const data = map.getSource(id).data as unknown as { type: string; features?: { properties: { draw?: string }; geometry: { coordinates: number[][] } }[] }; return data.type === "Feature" ? [data as never] : (data.features ?? []); } };
+}
+const RAIL = { mode: "metro", system: "Metro", lines: ["Red Line"], to: "Metro Center", coordinates: [LINE[0], LINE[1]] };
+
+test("Bikeshare + transit marks the docks its share bike is taken from and returned to, in order", async () => {
+  const { screen } = await tripMap([
+    RAIL,
+    { mode: "take", lines: [], to: "Dock One", text: "Walk 1 min to the bikeshare dock at Dock One and take a classic bike.", seconds: 60, coordinates: [LINE[1], [-77.012, 38.912]] },
+    { mode: "bikeshare", lines: [], to: "Dock Two", text: "Ride the bikeshare bike 13 min and dock it at Dock Two.", seconds: 780, route_line: true, coordinates: [] },
+  ]);
+  const docks = [...screen.container.querySelectorAll(".dock-marker")];
+  assert.deepEqual(docks.map((d) => [d.querySelector(".dock-badge")?.textContent, d.classList.contains("dock-take")]), [["1", true], ["2", false]]);
+  assert.match(screen.get("img", /Dock One/).getAttribute("aria-label")!, /take a classic bike/);
+  assert.ok(screen.get("img", /dock it at Dock Two/));
+});
+
+test("the walk to a trip's first train is dotted as its other walks are; a ride's line, and a walk the whole way, stay solid", async () => {
+  const first = (mode: string) => ({ mode, lines: [], to: "Brookland-CUA", text: "", seconds: 60, route_line: true, coordinates: [] });
+  const walk = await tripMap([first("walk"), RAIL]);
+  assert.deepEqual(walk.drawn("transit-trip").filter((f) => f.properties.draw === "walk").map((f) => f.geometry.coordinates), [LINE]);
+  assert.equal(walk.drawn("route").length, 0);
+  for (const steps of [[first("ride"), RAIL], [first("walk")]]) {
+    const other = await tripMap(steps);
+    assert.equal(other.drawn("transit-trip").filter((f) => f.properties.draw === "walk").length, 0);
+    assert.equal(other.drawn("route").length, 1);
+  }
+});
+
+/** A base map tile that did not come, as MapLibre says it. */
+const lostTile = (x: number) => ({ sourceId: "protomaps", tile: { tileID: { canonical: { z: 11, x, y: 783 } } }, error: new Error("no signal") });
+
+test("opened with no signal, where no tile comes, the map still loads and shows a kept route", async () => {
+  const screen = await render(<MapView {...propsWith({})} />);
+  const map = maps[maps.length - 1];
+  // MapLibre says "load" only from a frame it draws, once every tile has come or failed; a failed tile asks for no frame.
+  let toCome = 2, drawing = false;
+  map.triggerRepaint = () => (drawing = true);
+  const lose = async (x: number) => {
+    toCome -= 1;
+    await act(async () => map.fire("error", lostTile(x)));
+    if (drawing && toCome === 0) await act(async () => map.fire("load"));
+    drawing = false;
+  };
+  await lose(585);
+  await lose(586);
+  await screen.rerender(<MapView {...propsWith({ points: [LINE[0], LINE[2]], route: ROUTE })} />);
+  assert.equal(screen.all("img", /First Dock/).length, 1);
+});
+
+test("a failure on a loaded map asks for a frame, as the map says it is idle only from one; a failure of drawing asks for none", async () => {
+  await render(<MapView {...propsWith({})} />);
+  const map = maps[maps.length - 1];
+  await act(async () => map.fire("load"));
+  let frames = 0;
+  map.triggerRepaint = () => (frames += 1);
+  await act(async () => map.fire("error", { sourceId: "protomaps", error: new Error("no signal") }));
+  assert.equal(frames, 1);
+  await act(async () => map.fire("error", { error: new Error("could not draw") }));
+  assert.equal(frames, 1);
+});
+
+test("the base map lost with the signal is asked for again once it is back, and a map that lost nothing asks for nothing", async (t) => {
+  t.mock.timers.enable({ apis: ["setTimeout"] });
+  await render(<MapView {...propsWith({})} />);
+  const map = maps[maps.length - 1];
+  const asked: string[] = [];
+  map.sources.protomaps = { url: "pmtiles:///basemap/region.pmtiles", setUrl: (url: string) => asked.push(url) };
+  (map as any).refreshTiles = (source: string, tiles: { x: number }[]) => asked.push(`${source} ${tiles.map((tile) => tile.x)}`);
+  await act(async () => map.fire("load"));
+  const online = () => act(async () => { window.dispatchEvent(new Event("online")); t.mock.timers.tick(1); });
+  await online();
+  assert.deepEqual(asked, []);
+  // The file itself, as the page opened.
+  await act(async () => map.fire("error", { sourceId: "protomaps", error: new Error("no signal") }));
+  await online();
+  assert.deepEqual(asked, ["pmtiles:///basemap/region.pmtiles"]);
+  await act(async () => map.fire("error", lostTile(585)));
+  await act(async () => t.mock.timers.tick(60_000));
+  assert.deepEqual(asked.slice(1), ["protomaps 585"]);
 });
 
 test("the background downloads wait for the map's first idle, not only its load", async () => {
@@ -183,4 +279,143 @@ test("the accuracy circle is right at any zoom: a change of size too small to se
   assert.equal(draws(), 1, "under 3 m");
   await move(circle(40, 56));
   assert.equal(draws(), 2);
+});
+
+test("the mile markers go over the route's names, its arrows under them, both under the hazard marks, and both follow the route, the size and the units", async () => {
+  const layers = (await import("./lib/routeMiles.ts")).routeMileLayers();
+  const { ROUTE_ARROW_LAYER_IDS } = await import("./lib/routeArrows.ts");
+  const { setAccessibility } = await import("./stressStyle.js");
+  const { setUnitsForTest, switchUnitsInRide } = await import("./lib/units.ts");
+  const [dot, , number] = layers.map((l) => l.id);
+  // Straight north, 3.1 km: 1 mile mark, 3 kilometers.
+  const line = [[-77, 38.9], [-77, 38.914], [-77, 38.928]];
+  const route = { geometry: { type: "LineString", coordinates: line }, distance_m: 3113, leg_ends: [2], legs: [], attribution: [] };
+  const screen = await render(<MapView {...propsWith({ route })} />);
+  const map = maps[maps.length - 1] as unknown as StandIn & { getLayersOrder(): string[]; getLayer(id: string): { minzoom: number; layout: Record<string, unknown> }; setLayoutProperty: unknown; setLayerZoomRange: unknown };
+  const layout: Record<string, unknown> = {};
+  const from: Record<string, number> = {};
+  map.setLayoutProperty = (id: string, name: string, value: unknown) => (layout[`${id} ${name}`] = value);
+  map.setLayerZoomRange = (id: string, min: number) => (from[id] = min);
+  // The arrows' module comes on its own.
+  const settle = () => act(async () => void (await new Promise((done) => setTimeout(done, 20))));
+  const show = async (over: object) => {
+    await screen.rerender(<MapView {...propsWith(over)} />);
+    await settle();
+  };
+  await act(async () => map.fire("load"));
+  await settle();
+
+  const at = (id: string) => map.getLayersOrder().indexOf(id);
+  assert.ok(at("route-line") < at(ROUTE_ARROW_LAYER_IDS[0]) && at(ROUTE_ARROW_LAYER_IDS.at(-1)!) < at("route-name"));
+  assert.ok(at("route-name") < at(dot) && at(number) < at("route-hazard-marks"));
+
+  const count = (id: string) => map.getSource(id).data.features.length;
+  assert.equal(count("route-miles"), 1);
+  const arrows = count("route-arrows");
+  assert.ok(arrows > 0);
+  await show({ route, stale: true });
+  assert.deepEqual([count("route-miles"), count("route-arrows")], [0, 0], "none while a new route is planned");
+  const shorter = { ...route, geometry: { type: "LineString", coordinates: line.slice(0, 2) }, distance_m: 1556, leg_ends: [1] };
+  await show({ route: shorter });
+  assert.ok(count("route-miles") === 0 && count("route-arrows") > 0 && count("route-arrows") < arrows, "the edited route's own");
+  await show({ route: null });
+  assert.equal(count("route-arrows"), 0);
+  await show({ route });
+
+  const sizeOf = (id: string, name: string) => (layout[`${id} ${name}`] ?? map.getLayer(id).layout[name]) as number;
+  const size = () => [sizeOf(number, "text-size"), sizeOf(ROUTE_ARROW_LAYER_IDS[0], "icon-size")];
+  const [text, arrow] = size();
+  await act(async () => setAccessibility(true, { remember: false }));
+  await settle();
+  assert.ok(size()[0] > text && size()[1] > arrow, "larger with the accessibility switch");
+  await act(async () => setAccessibility(false, { remember: false }));
+  await settle();
+  await show({ route, rideLabels: true });
+  assert.ok(size()[0] > text, "a larger number in a ride");
+  assert.equal(size()[1], arrow, "the arrows stay as quiet as they were");
+
+  const miles = map.getLayer(ROUTE_ARROW_LAYER_IDS[0]).minzoom;
+  await act(async () => void (await switchUnitsInRide("metric")));
+  await settle();
+  assert.equal(count("route-miles"), 3);
+  assert.ok(from[ROUTE_ARROW_LAYER_IDS[0]] > miles, "kilometers are closer: from a nearer zoom");
+  setUnitsForTest("us");
+});
+
+test("closure signs that would overlap are one with a count and a spoken name, regrouped as the zoom changes", async () => {
+  const closure = (id: string, lon: number, severity = "amber") => ({
+    id, source: "ddot", source_name: "DDOT", url: null, kind: "closed", severity, title: `${id} St`, road: null, when_text: "", start: null, end: null,
+    effect: "none", delay_s: null, effect_text: "Routes go round it.", can_bypass: false, bypassed: false, from_m: null, to_m: null, point: [lon, 38.91], line: [],
+  });
+  // A potential closure's own dashed sign, and never the solid one's look for a group in force.
+  const permit = { ...closure("Permit", -77.08, "red"), effect: "possible" };
+  const closures = [permit, { ...permit, id: "R", point: [-77.0415, 38.91] }, closure("P", -77.043), closure("Q", -77.0425), closure("Church", -77.041, "red"), closure("Far", -77.0)];
+  const screen = await render(<MapView {...propsWith({ route: { ...ROUTE, bikeshare: null, transit: null, work_zones: { closures } }, permitsOn: true })} />);
+  const map = maps[maps.length - 1];
+  const zoomTo = (zoom: number) =>
+    act(async () => {
+      map.zoom = zoom;
+      map.fire("zoom");
+    });
+  const signs = () => [...screen.container.querySelectorAll<HTMLButtonElement>("button.closure-marker")];
+  const count = (s: Element) => s.querySelector(".closure-count")?.textContent ?? "";
+  const counts = () => signs().map(count).sort();
+  await zoomTo(13);
+  assert.deepEqual(counts(), ["", "", "4"]);
+  const dashed = () => signs().filter((s) => s.querySelector('[stroke-dasharray="4 3"]'));
+  assert.deepEqual(dashed().map((s) => [count(s), /^Possible closure: Permit St/.test(s.getAttribute("aria-label")!)]), [["", true]]);
+  const heap = signs().find((s) => count(s) === "4")!;
+  assert.match(heap.getAttribute("aria-label")!, /^4 closures here\. Road closed: Church St\./, "the worst named first");
+  assert.ok(heap.classList.contains("closure-red"));
+  // A small zoom, or one that changes no group, leaves every sign as it is.
+  const far = signs().find((s) => count(s) === "" && /Far/.test(s.getAttribute("aria-label")!))!;
+  await zoomTo(13.1);
+  await zoomTo(12.8);
+  assert.ok(heap.isConnected && far.isConnected);
+  // Zoomed in they part, and the focus goes on with the closure it was on.
+  heap.focus();
+  await zoomTo(18);
+  assert.deepEqual(counts(), ["", "", "", "", "", ""]);
+  assert.equal(dashed().length, 2);
+  assert.ok(far.isConnected && !heap.isConnected);
+  assert.match(document.activeElement?.getAttribute("aria-label") ?? "", /Church St/);
+});
+
+test("a closure's card reads what is closed, until when, what the route does, then the source; a park notice shows its whole text", async () => {
+  const closure = { id: "a", source: "ddot", source_name: "DDOT", url: "https://ddot.dc.gov/", kind: "closed", severity: "red", title: "Church St: closed", road: null, when_text: "Closed through Dec 28", start: null, end: null,
+    effect: "routed_round", delay_s: 240, effect_text: "Detour adds about 4 min", can_bypass: true, bypassed: false, from_m: null, to_m: null, point: [-77.04, 38.91], line: [] };
+  const rest = "Check the park's calendar for changes to ranger programs and locations.";
+  const notice = { id: "n", source: "nps", source_name: "NPS alerts", title: "Beach Drive closure", text: `Beach Drive is closed until Jan 4. ${rest}`, url: null, area: "rocr", area_name: "Rock Creek Park", point: [-77.05, 38.94], category: null, when_text: "Posted Dec 20" };
+  const screen = await render(<MapView {...propsWith({ route: { ...ROUTE, bikeshare: null, transit: null, work_zones: { closures: [closure], notices: [notice] } } })} />);
+  const card = async (selector: string) => {
+    await click(screen.container.querySelector<HTMLButtonElement>(selector)!);
+    const all = document.querySelectorAll(".closure-card");
+    return all[all.length - 1];
+  };
+  const road = await card("button.closure-red");
+  assert.deepEqual([...road.children].map((e) => e.textContent), ["Road closed through Dec 28", "Church St", "Detour adds about 4 min", "Source: DDOT", "Route through anyway"]);
+  const park = await card("button.closure-park");
+  assert.ok([...park.children].some((e) => e.textContent === `Beach Drive is closed until Jan 4. ${rest}`));
+});
+
+test("the accessibility switch, turned with the map open, makes the names larger at once and back; a ride keeps its own sizes", async () => {
+  const screen = await render(<MapView {...propsWith({ rideLabels: false })} />);
+  const map = maps[maps.length - 1];
+  // The base map's own layers and the stress overlay come with their tiles, which the stand-in does not draw.
+  for (const [id, size] of [["roads_labels_major", 15], ["trail-name", 15], ["places_subplace", 13]] as const) map.layers.push({ id, layout: { "text-size": size, "text-field": ["get", "name"] } });
+  await act(async () => map.fire("load"));
+  await act(async () => map.fire("styledata"));
+  const sizes = () => ["roads_labels_major", "trail-name", "rail-station-names", "places_subplace"].map((id) => map.getLayoutProperty(id, "text-size"));
+  assert.deepEqual(sizes(), [15, 15, 18, 13]);
+  try {
+    await act(async () => void setAccessibility(true));
+    assert.deepEqual(sizes(), [20, 20, 24, 17]);
+    await screen.rerender(<MapView {...propsWith({ rideLabels: true })} />);
+    assert.deepEqual(sizes(), [20, 20, 24, 13]);
+    await screen.rerender(<MapView {...propsWith({ rideLabels: false })} />);
+    assert.deepEqual(sizes(), [20, 20, 24, 17]);
+  } finally {
+    await act(async () => void setAccessibility(false));
+  }
+  assert.deepEqual(sizes(), [15, 15, 18, 13]);
 });

@@ -1361,7 +1361,7 @@ class TestTownOrCountryAtEachRebuild:
         (reference / "volume.json").write_text("[]")
         (reference / "crossings.json").write_text("[]")
         if polygons:
-            urban_areas.write([Polygon(self.SQUARE)], reference / urban_areas.FILE_NAME)
+            urban_areas.write([Polygon(self.SQUARE)], reference / urban_areas.FILE_NAME, [])
         return reference
 
     def ways(self):

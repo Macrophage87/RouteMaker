@@ -131,7 +131,7 @@ export function ReachSheet({ open, getMap, mapReady, points, loop, preset, dials
     if (!open) return;
     if (!bodyKey) {
       setAnswer(null);
-      setSaid(offered ? t("Tap the map to put a point, or go back to the planner to search for a place. The rings show where you can get from it.") : t("The transit ride types have no rings yet. Pick a bike ride type, Walk or Run in Ride settings."));
+      setSaid(offered ? t("Tap the map to add a point. The rings show where you can get from it.") : t("No rings for transit ride types yet. Pick a bike ride type, Walk or Run."));
       return;
     }
     const abort = new AbortController();

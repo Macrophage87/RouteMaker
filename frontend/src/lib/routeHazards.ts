@@ -6,6 +6,8 @@
  *
  * So the route network prices them as LTS 4 (lua/routemaker_remap.lua) and only a route that still rides one shows
  * it: a small dark disc with an amber "!" repeated along the stretch, over the route line, never on the rest of the map.
+ * A trail shared with ATVs and dirt bikes (the owner, 2026-12-24) is marked and said the same way, never priced: only
+ * Mountain Bike rides use one.
  * Never the symbol alone: each stretch is a line of the directions ("Rails in the road on H Street Northeast, ..."),
  * Ride says it ahead, and the route's announcement counts them (`roadHazardsSaid`). Written with createElement so a
  * test renders the key.
@@ -122,7 +124,11 @@ export function routeHazardFeatures(route: (Pick<RouteResponse, "geometry" | "di
   return { type: "FeatureCollection" as const, features };
 }
 
-const SHORT: Record<RoadHazardSpan["kinds"][number], string> = { cobbles: t("cobblestones"), rails: t("rails in the road") };
+const SHORT: Record<RoadHazardSpan["kinds"][number], string> = {
+  cobbles: t("cobblestones"),
+  rails: t("rails in the road"),
+  atv: t("shared with ATVs and dirt bikes"),
+};
 
 /** Said with the route (a polite announcement): "This route rides 2 known hazards: rails in the road on H Street ...". */
 export function roadHazardsSaid(route: Partial<Pick<RouteResponse, "road_hazards">>): string | null {
@@ -139,7 +145,7 @@ export function roadHazardsSaid(route: Partial<Pick<RouteResponse, "road_hazards
 export const ROUTE_HAZARD_KEY_NAME = t("Road hazard");
 export const ROUTE_HAZARD_KEY_SHAPE = t("dark circle");
 export const ROUTE_HAZARD_KEY_TEXT =
-  t("Cobblestones or rails in the road, marked on a route only. Routes avoid them where they can and the directions name each.");
+  t("Cobblestones, rails in the road or trails shared with ATVs, marked on a route only. Routes avoid cobblestones and rails where they can; the directions name each.");
 
 /** The mark as a small inline picture: the key's swatch and the directions' symbol. Seen, not heard. */
 export function RouteHazardSwatch({ size = 16 }: { size?: number }): ReactElement {

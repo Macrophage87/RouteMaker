@@ -174,7 +174,7 @@ export const ROUTE_UP_TO_DATE = t("The route shown is up to date.");
 export const RESET_LABEL = t("Reset");
 export const RESET_NOTHING = t("Nothing changed since the route was drawn");
 /** By the dimmed figures of a route the plan has moved on from. */
-export const OLD_FIGURES = t("These figures are from before your change.");
+export const OLD_FIGURES = t("Figures from before your change.");
 export const CLEAR_LABEL = t("Clear");
 
 /**

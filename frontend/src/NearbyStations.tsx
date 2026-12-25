@@ -15,6 +15,7 @@ import type { LonLat } from "./lib/geo.ts";
 import {
   listPoint,
   listToward,
+  stationFacts,
   stationLabel,
   stationsEmpty,
   stationsFreshness,
@@ -78,7 +79,7 @@ function StationList({
   return (
     <section className={`nearby-stations nearby-${action}`} aria-labelledby={`${id}-heading`}>
       <h3 id={`${id}-heading`}>{stationsHeading(action)}</h3>
-      <p className="hint">{stationsLede(action, directed)}</p>
+      <p className="hint">{stationsLede(action)}</p>
       <p className="station-status" role="status">
         {status}
       </p>
@@ -91,10 +92,16 @@ function StationList({
                 <button
                   type="button"
                   className={`station-choice${chosen ? " chosen" : ""}`}
+                  aria-label={stationLabel(station)}
                   aria-pressed={chosen}
                   onClick={() => onChoose(action, chosen ? null : station, point)}
                 >
-                  {stationLabel(station)}
+                  <span className="station-choice-name">{station.name}</span>
+                  <span className="station-facts">
+                    {stationFacts(station).map((fact) => (
+                      <span key={fact}>{fact}</span>
+                    ))}
+                  </span>
                 </button>
                 {chosen && (
                   <span className="station-chosen" aria-hidden="true">

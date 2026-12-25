@@ -46,7 +46,6 @@ import {
   CONSENT_NO,
   CONSENT_NOTE,
   CONSENT_QUESTION,
-  CONSENT_SHORT,
   CONSENT_YES,
   DEFAULT_ROLE,
   FOLLOW_LEADER,
@@ -81,6 +80,7 @@ import {
   PATH_EVERY_MS,
   PATH_MIN_GAP_MS,
   pathDue,
+  leavesLine,
   routeKeyOf,
   sendPath,
   newAlerts,
@@ -213,7 +213,7 @@ export function RideGroup({ type, line, getMap, here, livePoint = null, broadcas
   const [fix, setFix] = useState<LonLat | null>(null);
   const [shareOn, setShareOn] = useState(false);
   const [ridersOpen, setRidersOpen] = useState(false);
-  const [ridersSaidText, setRidersSaidText] = useState("");
+  const [ridersSaidText, setRidersSaidText] = useState<string[]>([]);
   const [alertOpen, setAlertOpen] = useState(false);
   const [confirming, setConfirming] = useState<AlertKind | null>(null);
   const [otherText, setOtherText] = useState("");
@@ -373,17 +373,24 @@ export function RideGroup({ type, line, getMap, here, livePoint = null, broadcas
   // The ride's read, from a read or a post's answer: the dots, the pace and any new alert said at once.
   const ridingRef = useRef(riding);
   ridingRef.current = riding;
+  const leaderRouteSeen = useRef("");
   const onAlertRef = useRef(onAlert);
   onAlertRef.current = onAlert;
   const applyRead = useCallback((got: RideRead) => {
     setRead(got);
     setPace(got.paceMs);
     setPolledAt(Date.now());
-    const fresh = newAlerts(previousAlerts.current, got.alerts);
+    const fresh = newAlerts(previousAlerts.current, got.alerts).map((a) => alertText(a, line, myAlongRef.current, 0, meRef.current));
     previousAlerts.current = got.alerts;
+    // The leader re-routed: said once for each new route that leaves the line this rider is on, which stays as it is.
+    const leaderKey = followKey && got.leaderPath ? routeKeyOf(got.leaderPath.route) : "";
+    if (leaderKey && leaderKey !== leaderRouteSeen.current) {
+      leaderRouteSeen.current = leaderKey;
+      if (ridingRef.current && leavesLine(got.leaderPath!.route, line)) fresh.push(t("The leader changed route. It is on the map."));
+    }
     if (fresh.length) {
       // Essentials: said at once, whatever the announcement level, and felt. Riding, through the ride's own outputs.
-      const text = fresh.map((a) => alertText(a, line, myAlongRef.current, 0, meRef.current)).join(" ");
+      const text = fresh.join(" ");
       const ridingTo = ridingRef.current ? onAlertRef.current : null;
       if (ridingTo) ridingTo(text);
       else setUrgent((u) => ({ text, count: u.count + 1 }));
@@ -393,7 +400,7 @@ export function RideGroup({ type, line, getMap, here, livePoint = null, broadcas
         // No vibration here.
       }
     }
-  }, [line]);
+  }, [line, followKey]);
   // Seeing the others while the page is in front: at the pace the server sets (2 s on a ride of 20 or fewer, 5 s, slower on a very big ride).
   const poll = useCallback(async () => {
     // In the phone app a ride goes on with the screen locked (lib/nativeShell.ts ridesHidden): its alerts are still read
@@ -683,7 +690,7 @@ export function RideGroup({ type, line, getMap, here, livePoint = null, broadcas
     }
     const at = me ?? (await currentPosition());
     if (!at) {
-      const why = t("Your location is needed to send an alert; allow it and try again.");
+      const why = t("Not sent. Allow your location to send alerts.");
       setSendError(why);
       say(why);
       return;
@@ -791,7 +798,13 @@ export function RideGroup({ type, line, getMap, here, livePoint = null, broadcas
             {t("Close")}
           </button>
         )}
-        <p role="status">{ridersSaidText}</p>
+        <div role="status">
+          <ul role="list" className="ride-riders-said">
+            {ridersSaidText.map((line) => (
+              <li key={line}>{line}</li>
+            ))}
+          </ul>
+        </div>
         {dotInfo && <p className="hint">{dotInfo}</p>}
         {followKey && (
           <button
@@ -958,7 +971,7 @@ export function RideGroup({ type, line, getMap, here, livePoint = null, broadcas
  * The one question, as the ride starts (the 2026-10-28 audit, P6): the platform's modal <dialog>, so it never stays
  * open over the ride's buttons. Yes and No look alike (neither is pressed for the rider); Close, Escape, a tap
  * outside it and the ride's 30 s untouched (lib/idleRecentre.ts) are all No. The leader is offered the roles; one who
- * follows another's link is a Participant, changed in Riders. Shown short; the full note for a screen reader.
+ * follows another's link is a Participant, changed in Riders. What a Yes shows is a line each.
  */
 function ConsentDialog({
   open,
@@ -971,7 +984,7 @@ function ConsentDialog({
 }: {
   open: boolean;
   leads: boolean;
-  note: string;
+  note: readonly string[];
   role: RideRole;
   onRole: (role: RideRole) => void;
   onAnswer: (yes: boolean) => void;
@@ -1056,12 +1069,11 @@ function ConsentDialog({
               </h3>
             </>
           )}
-          <p className="hint">
-            <span aria-hidden="true">{t(CONSENT_SHORT)}</span>
-            <span id={`${id}-note`} className="visually-hidden">
-              {t(note)}
-            </span>
-          </p>
+          <ul id={`${id}-note`} className="hint setting-info-list">
+            {note.map((line) => (
+              <li key={line}>{t(line)}</li>
+            ))}
+          </ul>
           {/* The leader's only (one labelled list, Participant chosen); the riders panel has the radio buttons. */}
           {leads && (
             <label className="ride-role-select">

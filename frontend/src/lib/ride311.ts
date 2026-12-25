@@ -34,8 +34,8 @@ const KIND_ICON: Record<ReportKind, IconName> = {
   pothole: "warn",
   tree: "tree",
   bikeLane: "lane",
-  obstruction: "stop",
-  streetlight: "star",
+  obstruction: "barrier",
+  streetlight: "lamp",
   other: "more",
 };
 

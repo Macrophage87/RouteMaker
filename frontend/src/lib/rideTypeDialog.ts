@@ -6,7 +6,7 @@
  * dialog instead of a radio button. Selecting a preset will change the
  * sliders."
  */
-import { PRESETS, runs, type PresetId } from "./presets.ts";
+import { runs, type PresetId } from "./presets.ts";
 import { offersStartTime } from "./startTime.ts";
 import { fitParty, fitSharpTurnWeight, fitTrailLevel, fitWaitWeight, offersEasyMtb, offersPaved, offersStopsAndTurns, startDials, type Carrying, type Dials } from "./dials.ts";
 
@@ -40,12 +40,6 @@ export function nextFocus(index: number, count: number, backwards: boolean): num
 /** The key that closes the dialog without choosing. */
 export function closesDialog(key: string): boolean {
   return key === "Escape" || key === "Esc";
-}
-
-/** Which card takes the focus when the dialog opens: the ride type in use. */
-export function initialCard(current: PresetId): number {
-  const index = PRESETS.findIndex((p) => p.id === current);
-  return index < 0 ? 0 : index;
 }
 
 /**

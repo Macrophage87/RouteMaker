@@ -55,29 +55,30 @@ test("the route request carries the line to follow, encoded, but never on a two-
 
 test("a followed route says the ride type it is rated for, and where it parts from the file", () => {
   const close = fidelityNotice({ trackCovered: 0.99, routeOnTrack: 0.98, lengthRatio: 1 }, "mass-ride");
-  assert.deepEqual(close, { warn: false, text: "The route follows the file's track, rated for Mass Ride." });
+  assert.deepEqual(close, { warn: false, lines: ["The route follows the file's track, rated for Mass Ride."] });
   const parted = fidelityNotice({ trackCovered: 0.8, routeOnTrack: 0.9, lengthRatio: 1 }, "mass-ride");
   assert.equal(parted.warn, true);
-  assert.match(parted.text, /^The route follows 80% of the file's track to within .*, rated for Mass Ride; where .* no way there for Mass Ride, or bikes may not ride it\.$/);
+  assert.match(parted.lines[0], /^The route follows 80% of the file's track, within /);
+  assert.deepEqual(parted.lines.slice(1), ["Rated for Mass Ride.", "The faint line is the file's track.", "Where they part: no way there for Mass Ride, or bikes may not ride it."]);
   const exactly = fidelityNotice({ trackCovered: 0.8, routeOnTrack: 0.9, lengthRatio: 1 }, "mass-ride", true);
-  assert.match(exactly.text, /no way there for Mass Ride\.$/);
+  assert.match(exactly.lines.at(-1)!, /no way there for Mass Ride\.$/);
   // A planned route (no ride type given) says what it said before.
-  assert.equal(fidelityNotice({ trackCovered: 0.99, routeOnTrack: 0.98, lengthRatio: 1 }).text.startsWith("The route follows 99%"), true);
+  assert.equal(fidelityNotice({ trackCovered: 0.99, routeOnTrack: 0.98, lengthRatio: 1 }).lines[0].startsWith("The route follows 99%"), true);
 });
 
 test("where a followed file rides against one-way traffic it is said, by street", () => {
   assert.equal(againstTrafficNotice(null), null);
   assert.equal(againstTrafficNotice([]), null);
-  assert.match(againstTrafficNotice([{ name: "R St NW", distance_m: 400 }])!, /^The file rides against one-way traffic on R St NW \(0\.2 mi .*\)\. The route follows it there/);
+  assert.match(againstTrafficNotice([{ name: "R St NW", distance_m: 400 }])!.join(" "), /^The file rides against one-way traffic on R St NW \(0\.2 mi .*\)\. The route follows it there: take care\.$/);
   // By default the route goes round it.
-  assert.match(againstTrafficNotice([{ name: "R St NW", distance_m: 400 }], false)!, /R St NW \(.*\)\. The route goes round it there\.$/);
+  assert.match(againstTrafficNotice([{ name: "R St NW", distance_m: 400 }], false)!.join(" "), /R St NW \(.*\)\. The route goes around it there\.$/);
   const many = againstTrafficNotice([
     { name: "A St", distance_m: 100 },
     { name: null, distance_m: 100 },
     { name: "C St", distance_m: 100 },
     { name: "D St", distance_m: 100 },
   ])!;
-  assert.match(many, /on A St \(.*\), an unnamed street \(.*\), C St \(.*\) and 1 more\./);
+  assert.match(many[0], /on A St \(.*\), an unnamed street \(.*\), C St \(.*\) and 1 more\./);
 });
 
 test("App sends an opened file's line with every plan of it, and the panel stops fitting a followed route", () => {

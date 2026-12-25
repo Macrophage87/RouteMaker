@@ -10,6 +10,7 @@ import {
   STRESS_TILE_LAYER,
   currentTiers,
   facilityLayerId,
+  closeIn,
   facilityWidthAt,
   stressCasingLayers,
   gapLayers,
@@ -89,7 +90,7 @@ import { withDarkPaint } from "./darkPaint.ts";
 import type { RouteResponse } from "./api.ts";
 import type { LonLat } from "./geo.ts";
 import { ROUTE_AVOID_MARK_DASH, ROUTE_LANE_DASH, ROUTE_SECTION_WIDTHS, laneMarkFeatures, routeCorridorPaint, overlayFade, routeClasses, routeLaneMarks, routePaint, routeSections, sectionFeatures, usesCapacity, type RouteClassKey, type RouteLaneFacility, type RouteSection } from "./routeColours.ts";
-import { transitOf, transitRideLines, transitRideSections } from "./transit.ts";
+import { transitOf, transitRideLines, transitRideSections, walkToTransit } from "./transit.ts";
 import { focusFeatures, focusSortKey, focusedOpacity, type LegFocus } from "./legFocus.ts";
 
 /** The parts of a MapLibre map these use. */
@@ -222,8 +223,11 @@ export function setStressWhen(map: OverlayMap, when: When): void {
     }
   }
   // The drawing priority reads the ride time too: a road closed to cars draws as a path.
-  for (const layer of [...stressLayers(STRESS_SOURCE_ID, when), ...stressCasingLayers(STRESS_SOURCE_ID, when)] as Array<{ id: string; layout: object }>) {
-    if (map.getLayer(layer.id)) map.setLayoutProperty(layer.id, "line-sort-key", drawPriority(when));
+  for (const layer of [...stressLayers(STRESS_SOURCE_ID, when), ...stressCasingLayers(STRESS_SOURCE_ID, when)] as Array<{ id: string; paint: Record<string, unknown> }>) {
+    if (!map.getLayer(layer.id)) continue;
+    map.setLayoutProperty(layer.id, "line-sort-key", drawPriority(when));
+    // So does a path's slimmer edge (stressStyle.js, casingPaint).
+    map.setPaintProperty(layer.id, "line-width", layer.paint["line-width"]);
   }
 }
 
@@ -382,7 +386,7 @@ export function routeDashLayers(sourceId: string = ROUTE_STRESS_SOURCE_ID) {
       source: sourceId,
       filter: ["==", ["get", "key"], c.key],
       layout: { "line-join": "round" as const },
-      paint: { "line-color": c.color, "line-width": c.width, "line-dasharray": [...(c.dash as readonly number[])], "line-opacity": 0 },
+      paint: { "line-color": c.color, "line-width": closeIn(c.width), "line-dasharray": [...(c.dash as readonly number[])], "line-opacity": 0 },
     }));
 }
 
@@ -398,7 +402,7 @@ export function routeUnpavedLayer(sourceId: string = ROUTE_STRESS_SOURCE_ID) {
     source: sourceId,
     filter: ["==", ["get", "unpaved"], true],
     layout: { "line-join": "round" as const },
-    paint: { "line-color": ["get", "halo"], "line-width": ["get", "markWidth"], "line-dasharray": [...UNPAVED_DASH] },
+    paint: { "line-color": ["get", "halo"], "line-width": closeIn(["get", "markWidth"]), "line-dasharray": [...UNPAVED_DASH] },
   };
 }
 
@@ -406,12 +410,14 @@ export function routeUnpavedLayer(sourceId: string = ROUTE_STRESS_SOURCE_ID) {
  * A half step's dash over the route's section in the colour-blind-friendly palette (HALF_DASHED: the owner,
  * 2026-10-31, "keep dashes with the same rules"), as the map draws one: the next level's colour from the
  * feature's `halfDash`, HALF_STEP_DASH over 1.5 to 3.5 and Avoid's dash-dot over 4.5, at the section's own
- * width. Two layers, as a dash array is not data-driven. In the other palettes a half step has a colour of
+ * width. A layer a pattern, as a dash array is not data-driven. In the other palettes a half step has a colour of
  * its own and no feature carries a dash.
  */
 export function routeHalfLayers(sourceId: string = ROUTE_STRESS_SOURCE_ID) {
   const top = ROUTE_SECTION_WIDTHS["4h"];
   return [
+    // 2.5's, as on the map (stressStyle.js HALF_OUTLINES), and 4.5's under its dash-dot.
+    { id: "route-half-outline", keys: ["2h"], dash: scaledDash(HALF_STEP_DASH, ROUTE_SECTION_WIDTHS["2h"], ROUTE_SECTION_WIDTHS["2h"] + 2) as number[], colour: "halfOutline", extra: 2 },
     { id: "route-half", keys: ["1h", "2h", "3h"], dash: HALF_STEP_DASH, colour: "halfDash", extra: 0 },
     // 4.5's dash is too close to its line (458b): its outline under it, a pixel each side, the dash scaled to it.
     { id: "route-half-top-outline", keys: ["4h"], dash: scaledDash(HALF_STEP_TOP_DASH, top, top + 2) as number[], colour: "halfOutline", extra: 2 },
@@ -422,7 +428,7 @@ export function routeHalfLayers(sourceId: string = ROUTE_STRESS_SOURCE_ID) {
     source: sourceId,
     filter: ["all", ["==", ["get", "half"], true], ["in", ["get", "key"], ["literal", keys]]],
     layout: { "line-join": "round" as const },
-    paint: { "line-color": ["get", colour], "line-width": extra ? ["+", ["get", "width"], extra] : ["get", "width"], "line-dasharray": [...(dash as number[])], "line-opacity": 0 },
+    paint: { "line-color": ["get", colour], "line-width": closeIn(["+", ["get", "width"], extra]), "line-dasharray": [...(dash as number[])], "line-opacity": 0 },
   }));
 }
 
@@ -440,7 +446,7 @@ export function routeAvoidLayer(sourceId: string = ROUTE_STRESS_SOURCE_ID) {
     source: sourceId,
     filter: ["==", ["get", "avoid"], true],
     layout: { "line-join": "round" as const },
-    paint: { "line-color": ["get", "mark"], "line-width": ["get", "markWidth"], "line-dasharray": [...ROUTE_AVOID_MARK_DASH] },
+    paint: { "line-color": ["get", "mark"], "line-width": closeIn(["get", "markWidth"]), "line-dasharray": [...ROUTE_AVOID_MARK_DASH] },
   };
 }
 
@@ -462,8 +468,8 @@ export function routeLaneLayers(sourceId: string = ROUTE_LANES_SOURCE_ID) {
     layout: { "line-join": "round" as const, "line-cap": "butt" as const },
     paint: {
       "line-color": ["get", "color"],
-      "line-width": ["get", "width"],
-      "line-gap-width": ["get", "gap"],
+      "line-width": closeIn(["get", "width"]),
+      "line-gap-width": closeIn(["get", "gap"]),
       "line-dasharray": [...ROUTE_LANE_DASH[facility]],
       "line-opacity": 0,
     },
@@ -472,10 +478,11 @@ export function routeLaneLayers(sourceId: string = ROUTE_LANES_SOURCE_ID) {
 
 /**
  * The route's coloured sections, and a transit trip's later rides' after them (lib/transit.ts,
- * `transitRideSections`), so every ride of the trip is drawn alike; null where there are none.
+ * `transitRideSections`), so every ride of the trip is drawn alike; null where there are none. The walk to a trip's
+ * first train is dotted with its other walks instead (walkToTransit; MapView's syncTransit).
  */
 export function routeAndRideSections(route: (Pick<RouteResponse, "geometry" | "stress_spans"> & Partial<Pick<RouteResponse, "transit">>) | null): RouteSection[] | null {
-  if (!route) return null;
+  if (!route || walkToTransit(route)) return null;
   const own = routeSections(route.geometry.coordinates as [number, number][], route.stress_spans) ?? [];
   const all = [...own, ...transitRideSections(route.transit)];
   return all.length > 0 ? all : null;
@@ -487,7 +494,7 @@ export function routeAndRideSections(route: (Pick<RouteResponse, "geometry" | "s
  * against the route's own geometry, never this source, so the rides cannot be grabbed.
  */
 export function routeLineData(route: (Pick<RouteResponse, "geometry"> & Partial<Pick<RouteResponse, "transit">>) | null) {
-  if (!route) return { type: "FeatureCollection" as const, features: [] };
+  if (!route || walkToTransit(route)) return { type: "FeatureCollection" as const, features: [] };
   const rides = transitRideLines(route.transit);
   if (rides.length === 0) return { type: "Feature" as const, properties: {}, geometry: route.geometry };
   return {
@@ -542,7 +549,7 @@ export function setRouteSections(
   for (const layer of routeLaneLayers()) if (!map.getLayer || map.getLayer(layer.id)) map.setPaintProperty(layer.id, "line-opacity", faded(paint.sectionOpacity));
   // A route in sections is a corridor (routeColours.ts, routeCorridorPaint); under any route the map's colours fade (overlayFade).
   const corridor = routeCorridorPaint(sections !== null, stale);
-  map.setPaintProperty("route-casing", "line-width", corridor.casingWidth);
+  map.setPaintProperty("route-casing", "line-width", closeIn(corridor.casingWidth));
   map.setPaintProperty(ROUTE_BAND_LAYER_ID, "line-opacity", faded(corridor.bandOpacity));
   // The leg drawn over the rest where the route meets itself; the layers' own order with no focus.
   if (map.setLayoutProperty) {
@@ -1096,28 +1103,30 @@ export function coverageMask(coverage: Coverage) {
 }
 
 /**
- * The mask's two layers, bottom first, as the light map draws them: a grey
- * dark enough to read as "not here", open enough that the roads beyond stay
- * legible for someone riding in from outside; the edge is a solid dark line.
+ * The mask's two layers, bottom first, as the light map draws them: a pale
+ * grey over the land beyond, which its place names still show through, and a
+ * thin solid edge, 3:1 or more on both sides over every ground (Stephen,
+ * 2026-12-24, of the quieter edge: "I like all of these"). With the
+ * accessibility switch both are as heavy as they were (`strong`).
  * The dark map (lib/mapFlavour.ts; the owner, 2026-11-01: battery audit)
  * darkens instead, with a light edge (lib/darkPaint.ts).
  */
-export const COVERAGE_MASK_LAYERS = [
+export const coverageMaskLayers = (strong: boolean = accessibilityOn()) => [
   {
     id: "coverage-mask",
     type: "fill",
     source: COVERAGE_SOURCE_ID,
     filter: ["==", ["get", "part"], "mask"],
-    paint: { "fill-color": "#5b616b", "fill-opacity": 0.42 },
+    paint: (strong ? { "fill-color": "#5b616b", "fill-opacity": 0.42 } : { "fill-color": "#c3c6cb", "fill-opacity": 0.72 }) as Record<string, unknown>,
   },
   {
     id: "coverage-edge",
     type: "line",
     source: COVERAGE_SOURCE_ID,
     filter: ["==", ["get", "part"], "edge"],
-    paint: { "line-color": "#2f343b", "line-width": 1.5 },
+    paint: (strong ? { "line-color": "#2f343b", "line-width": 1.5 } : { "line-color": "#656c79", "line-width": 1 }) as Record<string, unknown>,
   },
-] as const;
+];
 
 /** The parts of a MapLibre map the mask uses. */
 export interface MaskMap {
@@ -1141,7 +1150,7 @@ export function addCoverageMask(map: MaskMap, coverage: Coverage): boolean {
   const label = firstBaseLabel(layers);
   const before = layers.find((layer) => layer.id === label || overlay.has(layer.id))?.id;
   // Its dark-map paint while the dark map shows (lib/darkPaint.ts; the owner, 2026-11-01: battery audit).
-  for (const layer of COVERAGE_MASK_LAYERS) map.addLayer(withDarkPaint({ ...layer }), before);
+  for (const layer of coverageMaskLayers()) map.addLayer(withDarkPaint({ ...layer }), before);
   return true;
 }
 

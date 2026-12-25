@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { FACILITIES } from "../stressStyle.js";
+import { FACILITIES, closeIn } from "../stressStyle.js";
 import type { StressSpan } from "./api.ts";
 import { haversineM, type LonLat } from "./geo.ts";
 import { ROUTE_BAND_WIDTH, ROUTE_LANE_RAIL, laneMarkFeatures, routeLaneMarks, routeSections, spanClass } from "./routeColours.ts";
@@ -73,7 +73,7 @@ test("the map draws the marks as two rails a gap apart, painted under protected,
   const layers = routeLaneLayers();
   assert.deepEqual(layers.map((l) => l.id), ["route-lanes-lane", "route-lanes-protected"]);
   for (const layer of layers) {
-    assert.deepEqual(layer.paint["line-gap-width"], ["get", "gap"]);
+    assert.deepEqual(layer.paint["line-gap-width"], closeIn(["get", "gap"]));
     assert.equal(layer.source, ROUTE_LANES_SOURCE_ID);
   }
   let data: { features: unknown[] } | null = null;
