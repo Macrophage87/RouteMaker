@@ -94,15 +94,26 @@ def test_assert_zoo_rule_fails_the_rebuild():
     from pipeline import run
     from pipeline.extract import Way
 
-    ways, no_bicycle = _zoo_extract(drop_spur=(183192886,))
-    context = SimpleNamespace(
-        ways=[
-            Way(osm_id=i, tags=t, node_ids=list(range(len(c))), coordinates=c) for i, t, c in ways
-        ],
-        no_bicycle=no_bicycle,
-    )
+    def context(**changes):
+        ways, no_bicycle = _zoo_extract(**changes)
+        return SimpleNamespace(
+            ways=[
+                Way(osm_id=i, tags=t, node_ids=list(range(len(c))), coordinates=c)
+                for i, t, c in ways
+            ],
+            no_bicycle=no_bicycle,
+        )
+
     with pytest.raises(run.ValidationFailed, match="Zoo spur"):
-        run.assert_zoo_rule(context)
+        run.assert_zoo_rule(context(drop_spur=zoo.spur_ways()))
+    with pytest.raises(run.ValidationFailed, match="Rock Creek Trail"):
+        run.assert_zoo_rule(context(trail_tags={"highway": "path", "foot": "designated"}))
+    # One renumbered piece is listed (the owner, 2026-12-25): nothing opens, since the Zoo rule
+    # closes the way that took its place.
+    one = context(drop_spur=(183192886,))
+    run.assert_zoo_rule(one)
+    assert [(row.kind, row.way) for row in one.spot_fixes] == [("listed", 183192886)]
+    assert zoo.closed_way(1, {"highway": "footway", "bicycle": "yes"}, line(*INSIDE))
 
 
 def test_the_spur_is_not_closed_and_is_named_by_id():

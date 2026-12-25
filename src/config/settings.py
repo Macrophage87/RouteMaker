@@ -900,7 +900,8 @@ REBUILD_SENTINEL_STRETCHES = (
 # Roads the owner has called (`pipeline.known_roads`; backlog 2026-11-12, stress item 5):
 # VALIDATE_SEGMENTS reads each stretch in this file back by its line rather than by way id
 # and lists any that no longer carries the owner's level (`REBUILD_OWNER_CALLS_REFUSE` below);
-# a stretch with no rows left refuses the build. An empty path turns it off.
+# up to three stretches with no rows left are listed in spot-fixes.csv and more refuse the
+# build. An empty path turns it off.
 REBUILD_KNOWN_ROADS = str(BASE_DIR / "fixtures" / "known-roads" / "known-roads.json")
 # Whether a road the owner called (the known roads above, the reference LTS 4 street and the
 # owner's stretches) coming out at another level refuses the build. 1 or true refuses it.

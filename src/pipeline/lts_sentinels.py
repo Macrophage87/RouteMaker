@@ -27,13 +27,13 @@ for no listed reason.
 from __future__ import annotations
 
 import json
-from collections.abc import Iterable, Mapping, Sequence
+from collections.abc import Callable, Collection, Iterable, Mapping, Sequence
 from dataclasses import dataclass
 
 from django.db import connection
 
 from routemaker import agency_lts
-from routemaker.stress import VERY_BUSY_STREET_RULE
+from routemaker.stress import VERY_BUSY_STREET_RULE, Stress, level_of, rural_floor_applies
 
 from .schema import validate_schema_name
 
@@ -328,6 +328,75 @@ def open_ban_ways(schema: str) -> list[int]:
     for ban in bans:
         found.update(_way_ids(_OPEN_BAN_SQL, schema, [json.dumps([ban])]))
     return sorted(found)
+
+
+# --- The same three rules read from memory, before anything is written ----------------------
+#
+# Each finds what its query above would find in the table, while a few ways can still be put
+# right (`pipeline.spot_fixes`).
+
+
+def own_avoid_kept(stress) -> bool:
+    """A way at Avoid that our own rules (the formula, before any agency's level or row) put
+    at Avoid: an agency's 5 read as 4.5 does not lower it (`agency_lts.apply`,
+    `overrides.stress_adjustment`)."""
+    if stress is None or stress.tier is not Stress.AVOID:
+        return False
+    own = getattr(stress, "formula_tier", None)
+    if own is None:
+        adjustment = getattr(stress, "adjustment", None)
+        own = getattr(adjustment, "computed_tier", None) if adjustment is not None else None
+    return own is not None and int(own) == int(Stress.AVOID)
+
+
+def rural_lts1_now(
+    ways: Iterable,
+    stress_by_way: Mapping[int, object],
+    tags_of: Callable[[object], Mapping[str, str]],
+    urban: Collection[int],
+    drawn_road: Callable[[object], bool],
+) -> list[int]:
+    """`rural_lts1_ways`, less the ways whose tags exempt them. `drawn_road`: not a trail-class
+    way, and drawn as a road or an alley."""
+    found = []
+    for way in ways:
+        stress = stress_by_way.get(way.osm_id)
+        if (
+            stress is not None
+            and stress.tier is Stress.LTS1
+            and getattr(stress, "adjustment", None) is None
+            and way.osm_id not in urban
+            and rural_floor_applies(tags_of(way), urban=False)
+            and drawn_road(way)
+        ):
+            found.append(way.osm_id)
+    return sorted(found)
+
+
+def county_five_now(stress_by_way: Mapping[int, object]) -> list[int]:
+    """`county_five_ways`, less those our own rules put at Avoid (`own_avoid_kept`)."""
+    rule_prefix, row_prefix = county_five_prefixes()
+    level = agency_lts.map_level("moco", 5.0)
+    found = []
+    for way_id, stress in stress_by_way.items():
+        row = getattr(stress, "adjustment", None)
+        if row is None:
+            five = (getattr(stress, "rule", None) or "").startswith(rule_prefix)
+        else:
+            five = row.adjustment_id.startswith(row_prefix)
+        if five and level_of(stress) != level and not own_avoid_kept(stress):
+            found.append(way_id)
+    return sorted(found)
+
+
+def banned_now(stress_by_way: Mapping[int, object]) -> set[int]:
+    """Every way with a rating that bans bicycles (`agency_lts.prohibiting`), closed or not."""
+    return {
+        way_id
+        for way_id, stress in stress_by_way.items()
+        if (ratings := getattr(stress, "agency_ratings", ()))
+        and agency_lts.prohibiting(ratings) is not None
+    }
 
 
 def _named(ways: Sequence[int]) -> str:

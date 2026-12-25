@@ -1231,8 +1231,9 @@ route in a run of 8 mi (12.9 km) or more; at least
 `settings.REBUILD_LONG_TRAIL_FLOORS` rows, 6,000 and 2,200,
 must be on a long route and in a run of 2.5 mi (4.0 km) or more (about half
 of the 2026-10-03 build's 12,503 and 4,402); and no bridge may be
-left unjudged. If a later extract splits or replaces a sentinel way, move the
-sentinel; don't drop it.
+left unjudged. One sentinel off its mark while the other and the floors hold is listed in
+`spot-fixes.csv` and the build goes on ("Spot fixes" below). If a later extract splits or
+replaces a sentinel way, move the sentinel; don't drop it.
 
 Until a rebuild has promoted the columns the tiles keep every path and trail
 at z10-11, as before: the rule applies only to a live table that has all of
@@ -1410,7 +1411,8 @@ before that, until Montgomery Planning's LTS 4 for that road was accepted, 2026-
 be in a calm run of 2 mi or more; and at least `settings.REBUILD_CALM_RUN_FLOORS`
 rows, 15,000 path rows in a run of 0.25 mi and 1,200 road rows in a calm run of 2 mi
 (about half of the copy's 31,712 and 2,398), must exist. As with the long
-trails, if a later extract splits or replaces a sentinel way, move the sentinel;
+trails, a sentinel off its mark is listed, not refused, unless all three are off or a floor
+fails; and as there, if a later extract splits or replaces a sentinel way, move the sentinel;
 don't drop it.
 
 **Tiles, ETag and fallback.** `core.stress_tiles.level_for(z, optional)` returns
@@ -3954,11 +3956,34 @@ bicycle-closure read-back). Since v0.27.0 a road the owner called (the reference
 street, the owner's stretches and `fixtures/known-roads`) that comes out at another level is
 logged as `owner's call not met (listed for the raters)` and the build goes on (the owner,
 2026-11-14: "My calls were because the old metrics were way off. These aren't");
-`REBUILD_OWNER_CALLS_REFUSE=1` in `.env` refuses it instead. A stretch with no rows left
-refuses the build either way. A segment failure no longer costs the
+`REBUILD_OWNER_CALLS_REFUSE=1` in `.env` refuses it instead. Up to three known roads with no
+rows left are listed in `spot-fixes.csv`; more, or an owner's stretch or the reference street
+with none, refuse the build either way. A segment failure no longer costs the
 tile stage as well: job 8023's calm-run failure, found after the
 tiles in attempt 3, is found in attempt 1. An alert now says
 `rebuild failed at stage validate_segments` or `... validate_tiles`.
+
+**Spot fixes** (`pipeline.spot_fixes`; the owner, 2026-12-25). A minor discrepancy no longer
+stops a build. The report is `<DATA_ROOT>/rebuild/reports/spot-fixes.csv` (kind, check, way,
+before, after, why), it goes home with the build's other reports, and the change report counts
+it in one line.
+
+| Check | A few | Still stops the build |
+| --- | --- | --- |
+| Rural road at LTS 1, no override row | fixed to LTS 2 | more than 25 ways |
+| Montgomery 5 below 4.5 | fixed to 4.5 | more than 25 ways, or any way above 4.5 |
+| MDOT SHA ban the closure missed | closed | more than 25 ways, or a ban reopened after it closed |
+| Long-trail and calm-run sentinels | listed | every sentinel of the layer off, a floor, or a derive that did not finish |
+| Known roads with no rows left | listed | more than 3, or all of them |
+| Zoo spur way gone from the extract | listed | the whole spur gone, or the Rock Creek Trail closed |
+| Military, secured and works check ways gone from the extract | listed | a floor, an open network, or a present way left open |
+
+The fixes run the classifier's own rule again while the levels are in memory, before the
+extracts and the segment rows are written, so the graphs and the table agree. They never lower a
+level, open a way or change a rater's row. The 25 and the 3 are our defaults, unmeasured
+(`spot_fixes.MAX_WAYS`, `MAX_LOST_ROADS`). Too many bad ways stop the build at INJECT_TAGS;
+VALIDATE_SEGMENTS still checks the finished table and refuses it if any rule is broken there.
+The other checks stop a build as before.
 
 Once VALIDATE_SEGMENTS has passed, the worker drops the classification's in-memory data
 (the ways and everything keyed by them), so the tile build has that memory on a small host;
@@ -4056,7 +4081,7 @@ jurisdiction table`) and inserts no border nodes, as it always did there.
   five variant extracts (`<DATA_ROOT>/rebuild/<variant>.osm.pbf`); the staging schema's
   segment and border-crossing row counts and a token that is also stored as a comment on
   the staging schema; the closure-probe list and the singletrack ways (so VALIDATE_TILES
-  never needs the 2.9 million ways in memory); the override report's text; and
+  never needs the 2.9 million ways in memory); the override report's text; the spot fixes; and
   `hash_seconds`.
 - **A per-graph checkpoint**, in each graph's own directory
   `<DATA_ROOT>/tiles/<variant>/<build id>/`: `build.log` (the captured log, which
@@ -8261,7 +8286,8 @@ VALIDATE_SEGMENTS also checks the rating rules over the whole built table
 floor); a road Montgomery rates 5 is at any level but 4.5 (or Avoid where our own formula says
 Avoid); or a road MDOT SHA bans is still
 drawn with no access reason and is not listed as left open in `agency-prohibited.csv`.
-A refusal means a rating step ran out of order or did not run; look at the way in the
+Up to 25 ways that broke a rule are put right before the table is written ("Spot fixes"), so a
+refusal means a rating step ran out of order or did not run; look at the way in the
 build's reports before retrying.
 
 DDOT's level field is not recorded in this repository: the script prints `ddot: level read
@@ -9380,8 +9406,9 @@ destination-only (`rm:destination_only`; `bicycle=destination` and
 answer's `moved_points` says so. Inside the outline a cycleway or path signed for
 bicycles stays open, and so does a trail-class way named Rock Creek Trail or Zoo Loop
 Trail that its own tags do not bar bicycles from (hunt A5, 2026-11-08). VALIDATE_SEGMENTS
-fails the rebuild (`assert_zoo_rule`, `zoo.check`) when a spur way is missing from the
-extract, no Rock Creek Trail piece inside the Zoo is open, or fewer than
+lists a spur way missing from the extract in `spot-fixes.csv` (a route to the Zoo may then end
+short of the racks) and fails the rebuild (`assert_zoo_rule`, `zoo.check`) when all of them
+are, no Rock Creek Trail piece inside the Zoo is open, or fewer than
 `open_trail_floor` (4) trail ways there are open: refresh `fixtures/zoo/zoo-access.json`
 from the current OSM ways rather than letting the trail close at the Zoo.
 
@@ -11950,7 +11977,8 @@ to beta", below).
 
 - **What it shows:** a verdict from plain checks with the abnormal ones first, miles by stress
   level, the biggest changes by road name with a map link, the test routes, and the home PC's own
-  county report, folded. Miles found in only one map are shown on their own. Every limit is our
+  county report, folded. One line counts the build's spot fixes ("3 roads spot fixed, 1 check road
+  to look at"). Miles found in only one map are shown on their own. Every limit is our
   default, unmeasured (`src/routemaker/change_report.py`).
 - **Not fully checked:** a part that was not finished (the comparison, a test route not reached or
   answered as busy, a route with no old one beside it) is named, and the page is then never worded
@@ -11976,8 +12004,8 @@ to beta", below).
   after it (`box-report.sh --clean <build folder>` does the same by hand). A failure is only a
   WARNING with the end of `~/cloud-runs/<run>/report/report.log`, and that log says how long each
   half took. A command run again while its report is still being made keeps that report.
-- **Private:** it reads the two segment schemas and `reference/counties.geojson`, never riders'
-  suggestions, pending agencies' ratings, overrides or accounts (`tests/test_change_report.py`).
+- **Private:** it reads the two segment schemas, `reference/counties.geojson` and the row counts of
+  `spot-fixes.csv`, never riders' suggestions, pending agencies' ratings, overrides or accounts (`tests/test_change_report.py`).
 
 ### Notes for the noteless ratings on the box
 
