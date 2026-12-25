@@ -2781,7 +2781,7 @@ export function step(
         ...(cue.joined || phase.phase === "arrive" || (early && model.cues.some((c) => c.kind === "turn" && c.index < cue.index && c.atM > progress - PASSED_M)) ? { after: true } : {}),
         // A turn's or a hazard's "In 500 feet, ..." (a stop's own is said on reaching it, with no distance).
         ...(phase.phase === "arrive" && cue.kind === "stop" ? { respoken: (at: number) => stopRespoken(cue, at) } : {}),
-        ...(!urgent && phase.phase !== "arrive" ? { respoken: (at: number) => (cue.atM - at > lateM ? `${cueSpoken(cue, phase.phase, cue.atM - at, first)}${warned ? ` ${cueWords(warned, true)}` : ""}` : warned && warned.atM > at ? cueWords(warned, true) : cue.walkM !== undefined && walkLeftM(cue, at) >= PASSED_M ? walkWords(walkLeftM(cue, at), true) : null) } : {}),
+        ...(!urgent && !(phase.phase === "arrive" && cue.kind === "stop") ? { respoken: (at: number) => (cue.atM - at > lateM ? `${cueSpoken(cue, phase.phase, cue.atM - at, first)}${warned ? ` ${cueWords(warned, true)}` : ""}` : warned && warned.atM > at ? cueWords(warned, true) : cue.walkM !== undefined && walkLeftM(cue, at) >= PASSED_M ? walkWords(walkLeftM(cue, at), true) : null) } : {}),
         cue,
         phase: phase.phase,
       });
