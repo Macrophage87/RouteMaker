@@ -45,3 +45,9 @@ test("Ride shows it under Go round, re-plans with it, and keeps it", () => {
   assert.match(ride, /if \(!fix\) \{\n\s*sayDetour\(MTB_DONE_NO_PLACE\);\n\s*return;\n\s*\}\n\s*mtbDone\.current = true;/);
   assert.doesNotMatch(ride, /rideReplans\(loopRide, blockedRef\.current, (dirtRidden\.current|true), dirtClosed\.current\)/);
 });
+
+test("a trail piece the route walks is no mountain biking to end", () => {
+  const walk = (from_m: number, to_m: number) => ({ ...TRAILS, description: [{ kind: "walk", from_m, to_m }] }) as never;
+  assert.equal(mtbTrailAhead(walk(1000, 2500), 0), false);
+  assert.equal(mtbTrailAhead(walk(1000, 1200), 0), true);
+});

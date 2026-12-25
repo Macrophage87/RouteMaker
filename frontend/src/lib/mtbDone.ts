@@ -27,8 +27,10 @@ export const MTB_DONE_NO_PLACE = t("Not sure where you are yet. Try again once m
  * Whether the button shows: a mountain-bike trail on the route at or past `progressM` (metres along the route, as the
  * ride's ribbon reads `trail_levels`). Off the route (`progressM` null), any trail on it counts.
  */
-export function mtbTrailAhead(route: Pick<RouteResponse, "trail_levels"> | null | undefined, progressM: number | null): boolean {
-  const spans = route?.trail_levels ?? [];
+export function mtbTrailAhead(route: Pick<RouteResponse, "trail_levels" | "description"> | null | undefined, progressM: number | null): boolean {
+  // A piece the route walks is no mountain biking.
+  const walks = (route?.description ?? []).filter((e) => e.kind === "walk");
+  const spans = (route?.trail_levels ?? []).filter((s) => !walks.some((w) => w.from_m <= s.from_m + 1 && w.to_m >= s.to_m - 1));
   if (!spans.length) return false;
   if (progressM === null || !Number.isFinite(progressM)) return true;
   return spans.some((span) => span.to_m > progressM);

@@ -31,6 +31,7 @@ import {
   WALK_NOW_M,
   wayBack,
   wayWords,
+  withoutFullStop,
   type Cue,
   type RideEvent,
   type RideFix,
@@ -58,6 +59,27 @@ const BEND_SPAN_M = 10;
  * own words cover. Our default.
  */
 export const START_TURN_M = 15;
+
+/** A turn and a crossing this near each other are one cue ("Right, then cross M Street at the signal."). Our default, unmeasured. */
+export const WITH_CROSSING_M = 10;
+
+/** A turn and a crossing told as one: `then`, the second's words; `untilM`, its place, which the cue stays up to. */
+interface WalkCue extends Cue {
+  walkThen?: { words: string; untilM: number; crossing: boolean };
+}
+
+/** "Right." and "Cross M Street at the signal." as one; a crossing with a warning after it keeps its sentences whole. */
+function withThen(first: string, then: string): string {
+  const lead = withoutFullStop(first);
+  if (/[.!?。።।] ?\S/.test(lead)) return `${first} ${then}`;
+  return lead + t(", then {turn}", { turn: then.charAt(0).toLowerCase() + then.slice(1) });
+}
+
+/** The first of the walk's turns and crossings not yet passed at `atM`, and whether a crossing is still to be made in it. */
+export function walkAhead(model: Pick<RideModel, "cues">, atM: number): { cue: Cue; crossing: boolean } | null {
+  const cue = model.cues.find((c: WalkCue) => c.kind === "turn" && (c.walkThen?.untilM ?? c.atM) > atM) as WalkCue | undefined;
+  return cue ? { cue, crossing: cue.walkThen?.crossing || (!cue.movement && cue.atM > atM) } : null;
+}
 
 /** The line's bend at `m`, degrees: right is plus. */
 function bendAt(line: Pick<RideModel, "coordinates" | "along">, m: number): number {
@@ -117,6 +139,13 @@ export function walkModel(path: WalkPath, endText = "", fromStation = false): Ri
     });
   }
   cues.sort((a, b) => a.atM - b.atM);
+  for (let i = 0; i + 1 < cues.length; i += 1) {
+    const [first, second] = [cues[i] as WalkCue, cues[i + 1]];
+    if (!first.movement === !second.movement || second.atM - first.atM > WITH_CROSSING_M) continue;
+    first.walkThen = { words: second.text, untilM: second.atM, crossing: !second.movement };
+    first.text = withThen(first.text, second.text);
+    cues.splice(i + 1, 1);
+  }
   cues.forEach((cue, index) => (cue.index = index));
   cues.push({ index: cues.length, kind: "end", atM: lengthM, text: endText, movement: null, street: null, severity: null, tier: null, stop: null });
   return { coordinates, along, lengthM, cues, stretches: [], paceMs: null, onFoot: true };
@@ -168,7 +197,13 @@ const STRAY_MS = 60_000;
  */
 export function footStep(model: RideModel, before: RideState, fix: RideFix, level: Verbosity): { state: RideState; events: RideEvent[] } {
   const out = step(model, before, fix, level, false);
-  const events = out.events.filter((e) => e.kind === "cue");
+  // At the turn itself, its crossing with it.
+  const events = out.events
+    .filter((e) => e.kind === "cue")
+    .map((e) => {
+      const then = (e.cue as WalkCue | undefined)?.walkThen;
+      return then && e.phase === "now" && e.cue?.movement ? { ...e, spoken: withThen(e.spoken, then.words) } : e;
+    });
   // Off the line, a walker is never told so: the state stays on the line's last place, so the cues take up again.
   const state: RideState = out.state.off ? { ...out.state, off: false, offSince: null, offCount: 0 } : { ...out.state };
   const at = state.progressM;
@@ -204,7 +239,7 @@ export function walkStep(model: RideModel, state: RideState, fix: RideFix, level
 export function nextWalkTurn(model: RideModel, state: RideState): { cue: Cue; metres: number } | null {
   if (state.progressM === null) return null;
   const at = state.progressM;
-  const cue = model.cues.find((c) => c.kind === "turn" && c.atM > at - 5);
+  const cue = model.cues.find((c) => c.kind === "turn" && ((c as WalkCue).walkThen?.untilM ?? c.atM) > at - 5);
   return cue ? { cue, metres: Math.max(0, cue.atM - at) } : null;
 }
 

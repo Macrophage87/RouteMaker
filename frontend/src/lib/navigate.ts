@@ -236,6 +236,16 @@ export const WARNING_WITH_TURN_M = 30;
 const SAID_LATE_S = 2;
 /** A cue passed by more than this before it was said is dropped, not said late. */
 export const PASSED_M = 10;
+/** With a turn or a busy road still ahead within ARRIVE_M of the end, the arrival waits for it, at most this long. Our default, unmeasured. */
+export const END_HELD_MS = 45_000;
+/** ...but not for one this near the end, which a fix cannot tell from it. Our default, unmeasured. */
+const END_TURN_M = 5;
+/** ...and a road crossed is behind the rider this far past its near side. Our default, unmeasured. */
+const CROSSED_M = 10;
+/** ...a turn, this far past it: short of the corner, a fix may be placed on it. Our default, unmeasured. */
+const TURNED_M = 3;
+/** ...a road just before the end, till this near it. Our default, unmeasured. */
+const END_CROSSED_M = 2;
 /** Arrival at a stop or the end: within this of it along the line (and the fix close to it). */
 export const ARRIVE_M = 20;
 /**
@@ -1977,6 +1987,8 @@ export interface RideState {
   rejoin: { count: number; alongM: number } | null;
   /** Arrived at the end. */
   arrived: boolean;
+  /** Near the end with a turn or a busy road still ahead (END_HELD_MS): since when. */
+  endHeldAt?: number;
   /** The turn cue (its index) whose "Continue on ... for ..." was said last (D27); absent before any. */
   reassured?: number;
   /** Not yet placed while the direction of travel is unknown (firstPlace): the first such fix, to measure movement from. */
@@ -2129,6 +2141,8 @@ export function cueSpoken(cue: Cue, phase: Phase, distanceM: number, first = pha
   }
   // A walk's crossing (lib/walkCues.ts walkCrossingWords, a turn cue with no movement): its own words at "now".
   if (phase === "now" && cue.kind === "turn" && !cue.movement) return cueWords(cue, true);
+  // A walk begun: what is left of it.
+  if (cue.kind === "walk" && cue.walkM !== undefined && distanceM <= 0) return walkWords(Math.max(0, cue.walkM + distanceM), true);
   // A drawn leg the ride starts on, or nearly: no "In 10 feet".
   if (cue.drawnM !== undefined && distanceM < NOW_M) return cueWords(cue, true);
   // Held until what comes before it is passed (step): there by then.
@@ -2422,7 +2436,15 @@ export function step(
   const next: RideState = { ...state, fix, said: state.said };
   const events: RideEvent[] = [];
   const accuracy = fix.accuracyM > 0 ? fix.accuracyM : 0;
-  if (accuracy > POOR_FIX_M || state.arrived) return { state: next, events };
+  if (accuracy > POOR_FIX_M || state.arrived) {
+    // Held near the end, then only rough fixes (indoors): arrived all the same.
+    const end = model.cues[model.cues.length - 1];
+    if (!state.arrived && !state.off && end?.kind === "end" && state.endHeldAt !== undefined && fix.at - state.endHeldAt >= END_HELD_MS) {
+      next.arrived = true;
+      events.push({ kind: "cue", spoken: cueSpoken(end, "arrive", 0), urgent: true, after: true, cue: end, phase: "arrive" });
+    }
+    return { state: next, events };
+  }
 
   next.goodFix = fix;
   delete next.estM;
@@ -2681,6 +2703,12 @@ export function step(
       const from = next.fromM;
       const arrivable =
         from === undefined || model.lengthM - from >= END_PART_WAY_M || (progress > from && progress - from >= Math.min(ARRIVE_RIDDEN_M, (model.lengthM - from) / 2));
+      // A turn or a busy road still to cross first: not there yet, unless off the line or END_HELD_MS on.
+      const endM = model.lengthM - END_TURN_M;
+      const toMake = left <= ARRIVE_M && found.offM <= threshold && model.cues.some((c) => (c.kind === "turn" || c.kind === "crossing") && c.atM < endM && (c.cross || c.across ? Math.min(c.atM + CROSSED_M, model.lengthM - END_CROSSED_M) : Math.min(c.atM + TURNED_M, endM)) > progress);
+      if (toMake) next.endHeldAt = state.endHeldAt ?? fix.at;
+      else delete next.endHeldAt;
+      if (toMake && fix.at - next.endHeldAt! < END_HELD_MS) break;
       if (left <= ARRIVE_M && arrivable) {
         said[cue.index] = phases.map((p) => p.phase);
         next.arrived = true;
@@ -2703,7 +2731,8 @@ export function step(
       }
       break;
     }
-    if (distance < -PASSED_M) {
+    // A walk is not passed until its end nears: started in it, or its words lost, it is said with what is left.
+    if (distance < -Math.max(PASSED_M, (cue.walkM ?? 0) - PASSED_M)) {
       // Passed before it was said (a gap, or the ride started past it): dropped, never said late.
       said[cue.index] = phases.map((p) => p.phase);
       continue;
@@ -2750,8 +2779,9 @@ export function step(
         // A jog's later turn, a "now" given early at the turn before, and reaching a stop wait for the turn being said
         // instead of cutting it off.
         ...(cue.joined || phase.phase === "arrive" || (early && model.cues.some((c) => c.kind === "turn" && c.index < cue.index && c.atM > progress - PASSED_M)) ? { after: true } : {}),
-        // A turn's or a hazard's "In 500 feet, ..."
-        ...(!urgent ? { respoken: (at: number) => (cue.atM - at > lateM ? `${cueSpoken(cue, phase.phase, cue.atM - at, first)}${warned ? ` ${cueWords(warned, true)}` : ""}` : warned && warned.atM > at ? cueWords(warned, true) : null) } : {}),
+        // A turn's or a hazard's "In 500 feet, ..." (a stop's own is said on reaching it, with no distance).
+        ...(phase.phase === "arrive" && cue.kind === "stop" ? { respoken: (at: number) => stopRespoken(cue, at) } : {}),
+        ...(!urgent && phase.phase !== "arrive" ? { respoken: (at: number) => (cue.atM - at > lateM ? `${cueSpoken(cue, phase.phase, cue.atM - at, first)}${warned ? ` ${cueWords(warned, true)}` : ""}` : warned && warned.atM > at ? cueWords(warned, true) : cue.walkM !== undefined && walkLeftM(cue, at) >= PASSED_M ? walkWords(walkLeftM(cue, at), true) : null) } : {}),
         cue,
         phase: phase.phase,
       });
@@ -2775,6 +2805,9 @@ export function step(
         const turns = cue.turnsBack ? [...back, jogShortWords(onward)] : [cueWords(onward, true)];
         const fits = (text: string) => text.length / SPOKEN_PER_S <= (metres - nowM) / next.speedMs;
         event.spoken = [then(stopText(cue.stop ?? 0, cue.stopName), turns), then(alone, turns)].find(fits) ?? then(alone, back);
+        // Said late, behind another sentence: with its turn only while that is still to come.
+        const whole = event.spoken;
+        event.respoken = (at) => (onward.atM - at > nowM ? whole : stopRespoken(cue, at));
         event.turn = {
           kind: "cue",
           spoken: cueSpoken(onward, step.phase, metres, true),
@@ -2795,6 +2828,16 @@ export function step(
     events.push({ kind: "cue", spoken: reassure.spoken, urgent: false, cue: reassure.cue });
   }
   return { state: next, events };
+}
+
+/** What is left of a walk cue's stretch at `progressM`; all of it before its start. */
+export function walkLeftM(cue: Pick<Cue, "atM" | "walkM">, progressM: number): number {
+  return Math.max(0, Math.min(cue.walkM ?? 0, cue.atM + (cue.walkM ?? 0) - progressM));
+}
+
+/** "You have reached stop 5." said late: without its U-turn once the rider has moved on from it. */
+function stopRespoken(cue: Cue, progressM: number): string {
+  return cueSpoken(cue.turnsBack && progressM > cue.atM + PASSED_M ? { ...cue, turnsBack: false } : cue, "arrive", 0);
 }
 
 /** The closure told with a turn (closureAt), where the level says it and it has not been said. */
@@ -2882,14 +2925,14 @@ export const CROSSING_SHOWN_M = 100;
  */
 export function nextAction(model: RideModel, progressM: number, reached?: (cue: Cue) => boolean, state: Pick<RideState, "missed" | "turned"> = {}): Cue | null {
   if (state.missed !== undefined) return model.cues.find((c) => c.index === state.missed) ?? null;
-  // A route caution leads unless a turn or a stop is right after it (NOTE_AT_TURN_M): then the turn does, the note said
-  // with it. A point of interest is said, never shown in a turn's place.
+  // A route caution, or a walk, leads unless a turn or a stop is right after it (NOTE_AT_TURN_M): then the turn does, the note said
+  // with it, the walk on its small line (rideCues.ts walkBeside). A point of interest is said, never shown in a turn's place.
   // A turn just passed stays up until the rider has moved on from it: one ridden straight past is seen as missed only
   // some seconds later, and the card would show the turn after it meanwhile.
-  const at = model.cues.filter((c) => c.kind === "turn" && !!c.movement && c.atM <= progressM && !isStartUTurn(c)).pop();
+  const at = model.cues.filter((c) => c.kind === "turn" && !!c.movement && c.atM <= progressM + 1 && !isStartUTurn(c)).pop();
   if (at && !model.onFoot && progressM - at.atM <= TURN_HELD_M && (model.cues[at.index + 1]?.atM ?? Infinity) - at.atM > 2 * TURN_HELD_M) return at;
   const turnAfter = (c: Cue) => model.cues.some((o) => (o.kind === "turn" || o.kind === "stop" || o.kind === "end") && o.atM >= c.atM && o.atM - c.atM <= NOTE_AT_TURN_M);
-  return model.cues.find((c) => ahead(model, c, progressM) && !(state.turned && isStartUTurn(c)) && (c.kind === "turn" || c.kind === "onto" || (c.kind === "hazard" && !(c.parts && closureTurn(model, c))) || (c.kind === "note" && c.note?.kind === "caution" && !turnAfter(c)) || (c.kind === "crossing" && c.atM - progressM <= CROSSING_SHOWN_M) || c.kind === "walk" || (c.kind === "stop" && !reached?.(c)) || c.kind === "end")) ?? null;
+  return model.cues.find((c) => ahead(model, c, progressM) && !(state.turned && isStartUTurn(c)) && (c.kind === "turn" || c.kind === "onto" || (c.kind === "hazard" && !(c.parts && closureTurn(model, c))) || (c.kind === "note" && c.note?.kind === "caution" && !turnAfter(c)) || (c.kind === "crossing" && c.atM - progressM <= CROSSING_SHOWN_M) || (c.kind === "walk" && !turnAfter(c)) || (c.kind === "stop" && !reached?.(c)) || c.kind === "end")) ?? null;
 }
 
 /** The stretch the rider is on: its street as the API names it, or null. */

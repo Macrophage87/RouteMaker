@@ -403,3 +403,48 @@ test("off a re-route just made, 'finding a new way' is said only when one is ask
     globalThis.fetch = real;
   }
 });
+
+test("walk your bike: with the turn on the card, then till its end", async () => {
+  const walk = { kind: "walk", from_m: 300, to_m: 400, from_mi: 0, to_mi: 0, street: null, tier: null, facility: null, text: "Walk your bike here.", turn: null };
+  const r = await riding(twoTurns([walk]));
+  for (let e = 200; e <= 295; e += 5) await r.go(at(e, 0), 5, 90);
+  assert.match(r.card(), /B Street.*Walk your bike for 330 ft/);
+  for (let n = 0; n <= 90; n += 5) await r.go(at(300, n), 5, 0);
+  assert.match(r.card(), /C Street.*Walk your bike for \d+ ft/);
+  for (let n = 95; n <= 120; n += 5) await r.go(at(300, n), 5, 0);
+  assert.doesNotMatch(r.card(), /Walk your bike/);
+  await r.done();
+  await r.screen.unmount();
+});
+
+test("the dock's sentence is not cut off by the walk's first turn", async () => {
+  const synth = window.speechSynthesis as unknown as { speaking: boolean; speak: (u: { text: string }) => void; cancel: () => void };
+  const real = { speak: synth.speak, cancel: synth.cancel };
+  const words = "Dock at M Street. Walk 250 feet to the finish.";
+  const walk = walkPart({ coordinates: [at(200, 0), at(200, 80)], turns: [{ movement: "left", street: null, point: at(200, 3) }], to: null } as never)!;
+  const r = await riding(routeOf([at(0, 0), at(200, 0)]), { trip: { approach: null, finish: { shown: words, spoken: words }, rest: null, onward: [walk] } as never });
+  let cut = false;
+  // The dock's sentence goes on being said until the test ends it.
+  let end = () => {};
+  synth.speak = (u) => {
+    if (u.text !== words) return real.speak(u);
+    spoken.push(u.text);
+    synth.speaking = true;
+    end = () => ((synth.speaking = false), (u as { onend?: () => void }).onend?.());
+  };
+  synth.cancel = () => void (cut ||= synth.speaking);
+  try {
+    for (let e = 100; e <= 195; e += 5) await r.go(at(e, 0), 5, 90);
+    await r.go(at(200, 1), 1.3, 0);
+    await r.heard();
+    assert.equal(spoken.at(-1), words, spoken.join(" | "));
+    assert.equal(cut, false);
+    end();
+    await r.heard();
+    assert.equal(spoken.at(-1), "Left now.");
+  } finally {
+    Object.assign(synth, real, { speaking: false });
+    await r.done();
+    await r.screen.unmount();
+  }
+});
