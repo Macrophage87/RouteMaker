@@ -3436,10 +3436,7 @@ class ClosureOut(Schema):
             " construction that can be ridden through."
         )
     )
-    winter: bool = Field(
-        default=False,
-        description="Closed only because it is winter (v0.51.0): its own sign, zoomed in only.",
-    )
+    winter: bool = Field(default=False, description="Closed only because it is winter.")
     title: str = Field(
         description='What is closed: "Constitution Avenue NW closed, 14th St to 18th St".'
     )
@@ -13977,9 +13974,7 @@ class ReviewedClosureIn(Schema):
         description="An agent's closure only: the agency alert it follows. With no `end`, it"
         " lasts one day until extended (core.reviewed_closures, Agent closures).",
     )
-    winter: bool = Field(
-        default=False, description="Closed only because it is winter: its own sign on the map."
-    )
+    winter: bool = Field(default=False, description="Closed only because it is winter.")
 
 
 class ClosureExtendIn(Schema):

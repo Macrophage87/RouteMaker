@@ -3044,8 +3044,8 @@ export function MapView(props: Props) {
         if (closurePopup.current === popup) closurePopup.current = null;
         const active = document.activeElement;
         // The sign may have joined another, or parted, while the card was open.
-        const back = opener.isConnected ? opener : group[0] && signOf(group[0].id);
-        if (back && (!active || active === document.body || element.contains(active))) back.focus();
+        const back = opener.isConnected ? opener : signFor(group.map((i) => i.id));
+        if (!active || active === document.body || element.contains(active)) back.focus();
       });
     };
     // `count`: markers on one spot are one (P11), with their count shown on it.
@@ -3070,6 +3070,8 @@ export function MapView(props: Props) {
     // changes. A group that stays the same keeps its marker, so nothing blinks, and an open card stays open.
     const signs = new Map<string, Marker>();
     const signOf = (id: string) => [...signs].find(([key]) => key.split("\n").includes(id))?.[1].getElement();
+    // The sign to focus for these closures; the map where all are zoomed out of sight (winter closures).
+    const signFor = (ids: string[]) => ids.map(signOf).find((sign) => sign) ?? map.getCanvas();
     const shownItems = markerItems(items);
     let drawnAt = NaN;
     const drawSigns = () => {
@@ -3079,10 +3081,10 @@ export function MapView(props: Props) {
       const groups = new Map(
         closureGroups(shownItems.filter((item) => drawnAtZoom(item, drawnAt)), drawnAt, strong ? CLOSURE_JOIN_STRONG_PX : CLOSURE_JOIN_PX).map((group) => [group.map((i) => i.id).join("\n"), group]),
       );
-      let focused = "";
+      let focused: string[] | null = null;
       for (const [key, marker] of signs) {
         if (groups.has(key)) continue;
-        if (marker.getElement() === document.activeElement) focused = key.split("\n")[0];
+        if (marker.getElement() === document.activeElement) focused = key.split("\n");
         marker.remove();
         signs.delete(key);
       }
@@ -3105,8 +3107,7 @@ export function MapView(props: Props) {
         signs.set(key, new maplibregl.Marker({ element, anchor: "center" }).setLngLat(item.point).addTo(map));
       }
       // A keyboard rider on a sign that joined or parted goes on from the one that has its closure now.
-      // One zoomed out of sight (a winter closure) leaves the focus on the map.
-      if (focused) (signOf(focused) ?? map.getCanvas()).focus();
+      if (focused) signFor(focused).focus();
     };
     const onZoom = () => {
       const zoom = map.getZoom();

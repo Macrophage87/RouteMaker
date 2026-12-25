@@ -387,7 +387,8 @@ test("a winter closure has its own sign, there only zoomed in, and zooming out l
     id, source: "reviewer", source_name: "gaptrail.org", url: null, kind: "closed", severity: "red", winter: true, title: "Closed", road: null, when_text: "Closed through Mar 31", start: null, end: null,
     effect, delay_s: null, effect_text: "Routes go round it.", can_bypass: false, bypassed: false, from_m: null, to_m: null, point: [lon, 38.91], line: [],
   });
-  const closures = [winter("far", -77.2, "none"), winter("round", -77.04, "routed_round")];
+  const lane = { ...winter("lane", -77.3, "none"), winter: false, kind: "lane", severity: "amber", title: "Lane St" };
+  const closures = [winter("far", -77.2, "none"), winter("round", -77.04, "routed_round"), lane, winter("by the lane", -77.3, "none")];
   const screen = await render(<MapView {...propsWith({ route: { ...ROUTE, bikeshare: null, transit: null, work_zones: { closures } } })} />);
   const map = maps[maps.length - 1];
   const zoomTo = (zoom: number) =>
@@ -398,14 +399,23 @@ test("a winter closure has its own sign, there only zoomed in, and zooming out l
   const signs = () => [...screen.container.querySelectorAll<HTMLButtonElement>("button.closure-winter")];
   await zoomTo(13.9);
   assert.equal(signs().length, 1, "only the one the route goes round");
+  const kept = signs()[0];
   await zoomTo(14);
-  assert.equal(signs().length, 2, "at 14 itself, though the zoom moved little");
+  assert.equal(signs().length, 3, "at 14 itself, though the zoom moved little");
   assert.match(signs()[0].getAttribute("aria-label")!, /^Closed for winter\./);
-  const far = signs().find((s) => s !== signs()[0])!;
-  for (const s of [far, signs()[0]]) s.focus();
+  const canvas = (map as unknown as { getCanvas(): HTMLCanvasElement }).getCanvas();
+  canvas.tabIndex = 0;
+  screen.container.append(canvas);
+  const at = (n: number) => signs().find((s) => (s.querySelector(".closure-count")?.textContent ?? "1") === String(n) && s !== kept)!;
+  at(1).focus();
   await zoomTo(13.95);
   assert.equal(signs().length, 1);
-  assert.notEqual(document.activeElement, document.body, "the focus is not lost");
+  assert.equal(document.activeElement, canvas, "the focus goes to the map");
+  // Joined with one that stays, the focus goes on to that one's sign.
+  await zoomTo(14);
+  at(2).focus();
+  await zoomTo(13.95);
+  assert.match(document.activeElement?.getAttribute("aria-label") ?? "", /^Bike lane blocked: Lane St/);
 });
 
 test("a closed stretch's line has a white casing, and a winter one's line and casing come at the same zoom as its sign", async () => {
