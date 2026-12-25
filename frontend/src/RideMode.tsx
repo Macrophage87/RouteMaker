@@ -255,7 +255,8 @@ import { copyCorridor, endCorridor, keepCorridor } from "./lib/corridorStore.ts"
 import { lastRideAdopter } from "./lib/offlineKeep.ts";
 import { blockOf, rescueRideFocus, type RideBlock } from "./lib/rideFocus.ts";
 import { REPORT_MAYBE_SENT, REPORT_SENT, report311Enabled, sendReport311, reportPlace, type ReportKind } from "./lib/report311.ts";
-import { entryText, kindShown, report311Log, type LogEntry } from "./lib/report311Log.ts";
+import { entryText } from "./lib/report311Checklist.ts";
+import { kindShown, report311Log, type LogEntry } from "./lib/report311Log.ts";
 import { RIDE_311_NAME, RIDE_311_TEXT, Ride311Menu, ride311Shown } from "./lib/ride311.ts";
 import { WINTER_SENT_EVENT } from "./lib/winterLevels.ts";
 import { useIceAhead } from "./lib/iceAhead.ts";

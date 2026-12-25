@@ -10,9 +10,12 @@ its website under the same id in frontend/src/lib/report311Sites.ts, and run thi
 
 The outlines are the US Census Bureau's 2023 cartographic boundary files (public domain,
 docs/SOURCES.md), from https://www2.census.gov/geo/tiger/GENZ2023/shp/: places
-(cb_2023_<state FIPS>_place_500k.zip), and for Pennsylvania, whose townships are not places,
-county subdivisions (cb_2023_42_cousub_500k.zip). Simplified to 0.0001 degrees (about 30 ft) with
-the topology kept, and snapped to 1e-5. Needs shapely.
+(cb_2023_<state FIPS>_place_500k.zip), and for Pennsylvania, New Jersey and New England, whose
+townships and towns are not places, county subdivisions (cb_2023_<state FIPS>_cousub_500k.zip).
+New York's cities are places; its towns ("town:") are county subdivisions
+(cb_2023_36_cousub_500k.zip) less the villages in them, which keep their own streets.
+Simplified to 0.0001 degrees (about 30 ft) with the topology kept, and snapped to 1e-5.
+Needs shapely.
 """
 
 from __future__ import annotations
@@ -37,9 +40,18 @@ FILES = {
     "PA": "cb_2023_42_cousub_500k",
     "VA": "cb_2023_51_place_500k",
     "WV": "cb_2023_54_place_500k",
+    "CT": "cb_2023_09_cousub_500k",
+    "MA": "cb_2023_25_cousub_500k",
+    "ME": "cb_2023_23_cousub_500k",
+    "NH": "cb_2023_33_cousub_500k",
+    "NJ": "cb_2023_34_cousub_500k",
+    "RI": "cb_2023_44_cousub_500k",
+    "VT": "cb_2023_50_cousub_500k",
+    "NY": "cb_2023_36_place_500k",
 }
 
-# State: {the log's id: the Census name, "<name>, <county>" where the state has two of it}.
+# State: {the log's id: the Census name, "<name>, <county>" where the state has two of it, or
+# "<name>, *" for one place in two counties, joined}.
 TOWNS: dict[str, dict[str, str]] = {
     "DE": {
         "newark-de": "Newark",
@@ -107,6 +119,24 @@ TOWNS: dict[str, dict[str, str]] = {
         "johnstown": "Johnstown, Cambria County",
         "new-castle": "New Castle, Lawrence County",
         "indiana-borough": "Indiana, Indiana County",
+        "philadelphia": "Philadelphia, Philadelphia County",
+        "reading": "Reading city, Berks County",
+        "erie-pa": "Erie, Erie County",
+        "upper-darby": "Upper Darby, Delaware County",
+        "bensalem": "Bensalem, Bucks County",
+        "abington": "Abington, Montgomery County",
+        "lancaster-pa": "Lancaster city, Lancaster County",
+        "bristol-township": "Bristol township, Bucks County",
+        "millcreek": "Millcreek, Erie County",
+        "haverford": "Haverford, Delaware County",
+        "harrisburg": "Harrisburg, Dauphin County",
+        "york-pa": "York city, York County",
+        "altoona": "Altoona, Blair County",
+        "allentown": "Allentown, Lehigh County",
+        "bethlehem": "Bethlehem city, *",
+        "scranton": "Scranton, Lackawanna County",
+        "wilkes-barre": "Wilkes-Barre city, Luzerne County",
+        "state-college": "State College, Centre County",
     },
     "VA": {
         "richmond": "Richmond",
@@ -152,6 +182,82 @@ TOWNS: dict[str, dict[str, str]] = {
         "wheeling": "Wheeling",
         "parkersburg": "Parkersburg",
         "beckley": "Beckley",
+    },
+    "NJ": {
+        "trenton": "Trenton, Mercer County",
+        "cherry-hill": "Cherry Hill, Camden County",
+        "camden-nj": "Camden, Camden County",
+        "gloucester-township": "Gloucester, Camden County",
+        "vineland": "Vineland, Cumberland County",
+        "atlantic-city": "Atlantic City, Atlantic County",
+        "princeton": "Princeton, Mercer County",
+        "ocean-city-nj": "Ocean City, Cape May County",
+        "jersey-city": "Jersey City, Hudson County",
+        "paterson": "Paterson, Passaic County",
+        "elizabeth-nj": "Elizabeth, Union County",
+        "edison": "Edison, Middlesex County",
+        "woodbridge-nj": "Woodbridge, Middlesex County",
+        "toms-river": "Toms River, Ocean County",
+        "lakewood-nj": "Lakewood, Ocean County",
+        "clifton": "Clifton, Passaic County",
+        "hoboken": "Hoboken, Hudson County",
+    },
+    "NY": {
+        "nyc": "New York",
+        "hempstead-town": "town:Hempstead town",
+        "islip": "town:Islip town",
+        "oyster-bay": "town:Oyster Bay town",
+        "babylon": "town:Babylon town",
+        "huntington-ny": "town:Huntington town",
+        "poughkeepsie": "Poughkeepsie",
+        "buffalo": "Buffalo",
+        "syracuse": "Syracuse",
+        "albany": "Albany",
+        "schenectady": "Schenectady",
+        "utica": "Utica",
+        "troy-ny": "Troy",
+        "niagara-falls": "Niagara Falls",
+        "ithaca": "Ithaca",
+        "kingston-ny": "Kingston",
+        "amherst-ny": "town:Amherst town",
+        "cheektowaga": "town:Cheektowaga town",
+    },
+    "MA": {
+        "boston": "Boston",
+        "worcester": "Worcester",
+        "springfield-ma": "Springfield",
+        "cambridge-ma": "Cambridge",
+        "lowell": "Lowell",
+        "brockton": "Brockton",
+        "lynn": "Lynn",
+        "quincy": "Quincy",
+        "somerville": "Somerville",
+    },
+    "CT": {
+        "bridgeport": "Bridgeport",
+        "hartford": "Hartford",
+        "waterbury": "Waterbury",
+        "norwalk": "Norwalk",
+    },
+    "RI": {
+        "providence": "Providence",
+        "warwick": "Warwick",
+        "cranston": "Cranston",
+        "pawtucket": "Pawtucket",
+    },
+    "NH": {
+        "manchester-nh": "Manchester",
+        "nashua": "Nashua",
+        "concord-nh": "Concord",
+    },
+    "VT": {
+        "burlington-vt": "Burlington",
+        "south-burlington": "South Burlington",
+    },
+    "ME": {
+        "portland-me": "Portland",
+        "lewiston": "Lewiston",
+        "bangor": "Bangor",
     },
 }
 
@@ -199,15 +305,22 @@ def main() -> int:
     features = []
     for state, towns in TOWNS.items():
         # A CDP (LSAD 57) is a Census name for a place with no government of its own.
-        rows = [r for r in records(folder / f"{FILES[state]}.zip") if r[0]["LSAD"] != "57"]
+        places = [r for r in records(folder / f"{FILES[state]}.zip") if r[0]["LSAD"] != "57"]
         for town, wanted in towns.items():
-            name, _, county = wanted.partition(", ")
+            name, _, county = wanted.removeprefix("town:").partition(", ")
+            rows = places
+            if wanted.startswith("town:"):
+                rows = records(folder / f"{FILES[state].replace('place', 'cousub')}.zip")
             found = [
                 g
                 for row, g in rows
                 if name in (row["NAME"], row["NAMELSAD"])
-                and (not county or row.get("NAMELSADCO") == county)
+                and (county in ("", "*") or row.get("NAMELSADCO") == county)
             ]
+            if county == "*":
+                found = [unary_union(found)]
+            if rows is not places:
+                found = [g.difference(unary_union([v for _, v in places])) for g in found]
             if len(found) != 1:
                 raise SystemExit(f"{state} {wanted}: {len(found)} outlines")
             geometry = json.loads(json.dumps(mapping(outline(found[0]))))

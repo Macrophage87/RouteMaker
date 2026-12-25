@@ -692,6 +692,15 @@ def agent_reads(area: str) -> bool:
     )
 
 
+def _agent_covers(area: str, points) -> bool:
+    """`agent_reads` for the ride: in the home area, whose joined areas have pages of their own,
+    for a part of it `points` are in. A new one has none until level 4 (docs/OPERATIONS.md)."""
+    if area != coverage.HOME:
+        return agent_reads(area)
+    parts = {coverage.joined_area_of(p[0], p[1]) or coverage.HOME for p in points}
+    return any(agent_reads(part) for part in parts)
+
+
 def _own_feed(area: str, points) -> bool:
     if area != coverage.HOME:
         return area in SOURCE_AREAS.values()
@@ -701,16 +710,16 @@ def _own_feed(area: str, points) -> bool:
 
 def unsourced(points) -> bool:
     """Whether the map area `points` are in has no closure source of its own, not even the
-    closure agent's pages (`agent_reads`)."""
+    closure agent's pages (`_agent_covers`)."""
     area = _area_of(points)
-    return area is not None and not _own_feed(area, points) and not agent_reads(area)
+    return area is not None and not _own_feed(area, points) and not _agent_covers(area, points)
 
 
 def pages_only(points) -> bool:
     """Whether the map area `points` are in has its closures from the closure agent's pages
-    alone (`agent_reads`), with no work-zone feed of its own."""
+    alone (`_agent_covers`), with no work-zone feed of its own."""
     area = _area_of(points)
-    return area is not None and not _own_feed(area, points) and agent_reads(area)
+    return area is not None and not _own_feed(area, points) and _agent_covers(area, points)
 
 
 def plan_zones(

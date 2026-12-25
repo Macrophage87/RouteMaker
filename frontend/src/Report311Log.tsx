@@ -20,15 +20,14 @@ import {
   archived,
   isStale,
   entryPoint,
-  entryText,
   kindShown,
   logHint,
-  openGroups,
   report311Log,
   useReport311Log,
   whenWords,
   type LogEntry,
 } from "./lib/report311Log.ts";
+import { entryText, openGroups } from "./lib/report311Checklist.ts";
 import { t } from "./lib/i18n.ts";
 import { looksLikePhone } from "./lib/startOnComputer.ts";
 
