@@ -4,10 +4,10 @@ routers a spot fix").
 
 The Lua turns a level into four edge fields: speed, lane count, `use_sidepath` and whether the
 speed was tagged (`LEVEL`). Their values are not worked out here. A small model graph is built
-with the same Lua and binary from copies of the fixed ways, at their built and new levels, and
-an edge is changed only where it equals the copy at its built level: in what must not change
-(`SAME`) and in the level's own fields. Where the new level changes nothing, the way is left for
-the next build, unless the Lua prices the two levels alike (`SAME_PRICE`). Avoid also changes an
+with the same Lua and binary from copies of the fixed ways, at their built and new levels, and an
+edge is changed only where it equals the copy at its built level: in what must not change (`SAME`)
+and in the level's own fields. Where the new level changes nothing, the way is left for the next
+build, unless the Lua prices the two levels alike (`tiles.same_price`). Avoid also changes an
 edge's use, which moves shortcuts and so edge ids, so a way going into or out of it is refused.
 Nothing else in a tile is written, access included, and `differences` reads both files whole to
 prove it.
@@ -56,8 +56,6 @@ SAME = {
 }
 URBAN = 8  # speed_assigner.h, kMaxRuralDensity: an untagged speed is lower above it
 
-# The levels lua/routemaker_remap.lua writes nothing different for.
-SAME_PRICE = ({1, 1.5, 2}, {4, 4.5})
 PCI_BANDS = (None, "fair", "poor")
 
 
@@ -315,7 +313,7 @@ def plan(
                 result.left[way] = "it is a sidewalk, which a build prices with the roads beside it"
             else:
                 result.same.add(way)
-        elif any({by_id[way].built, by_id[way].step} <= alike for alike in SAME_PRICE):
+        elif tiles.same_price(by_id[way].built, by_id[way].step):
             result.same.add(way)
         else:
             roads[way] = tags

@@ -2240,7 +2240,8 @@ probe as after a rebuild ("Bicycle closures in the tiles").
   they were copied from, which stay for the undo. `previous` still names the map before, so
   `rollback_rebuild` works as before.
 - **Disk:** the graphs as built (about 9 GB) stay while a copy is served, so the next rebuild's disk
-  gate finds that much less room. `--undo` leaves the copy, about 9 GB, until the next fix or
+  gate finds that much less room. If it refuses a rebuild, `--undo --confirm` and a router restart
+  let the next try remove the copy. `--undo` leaves the copy, about 9 GB, until the next fix or
   rebuild removes it.
 - **A new map ends the undo** for the old one: the next rebuild removes the graphs its copy was
   made from. After a rollback to that copy, `--undo` and another fix refuse.

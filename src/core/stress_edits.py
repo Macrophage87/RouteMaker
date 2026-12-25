@@ -1021,6 +1021,11 @@ def _tier_of(state: dict, way_id: int) -> list:
     )
 
 
+def _steps(rows: list[tuple]) -> dict[str, float | None]:
+    """{row: level} of `_tier_of`'s rows."""
+    return {key: None if tier is None else tier + (0.5 if half else 0) for key, tier, half in rows}
+
+
 def router_levels() -> dict[int, float]:
     """{way: level} that a spot fix gave the graphs now promoted; {} where none did."""
     record = tiles.spot_fix_of(tiles.current_dir(settings.TILES_DIR, variants.Variant.STANDARD))
@@ -1032,7 +1037,7 @@ def routing_pending(way_id: int) -> bool:
     overrides (`LiveEditGeneration.overrides_read_at`), so the router's graph still prices it
     at the level it was built with (the module docstring's "What waits for the next
     rebuild"): the road panel says so. An edit undone since, back to the built level, waits
-    for nothing. Every edit counts where the table's rebuild never said when it read them.
+    for nothing, nor does one between levels the router prices alike. Every edit counts where the table's rebuild never said when it read them.
     Where `manage.py spot_fix_routers` gave the graph the way's level, that is what it holds
     (a router reads it once restarted)."""
     oid = live_oid(live_schema())
@@ -1049,8 +1054,11 @@ def routing_pending(way_id: int) -> bool:
     after = _tier_of(edits[-1].after, way_id)
     given = router_levels().get(int(way_id))
     if given is not None:
-        return any(tier + (0.5 if half else 0) != given for _key, tier, half in after)
-    return _tier_of(edits[0].before, way_id) != after
+        return any(not tiles.same_price(step, given) for step in _steps(after).values())
+    built, now = _steps(_tier_of(edits[0].before, way_id)), _steps(after)
+    return built.keys() != now.keys() or any(
+        not tiles.same_price(step, now[key]) for key, step in built.items()
+    )
 
 
 def is_spot_fix(edit: StressEdit) -> bool:

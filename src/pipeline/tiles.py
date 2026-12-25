@@ -401,6 +401,15 @@ def promoted_build_id(tiles_dir: Path, variant: Variant, link: str = CURRENT) ->
     return os.readlink(path)
 
 
+# The levels lua/routemaker_remap.lua writes nothing different for.
+SAME_PRICE = ({1, 1.5, 2}, {4, 4.5})
+
+
+def same_price(one: float, other: float) -> bool:
+    """Whether the routers price a road the same at both levels."""
+    return one == other or any({one, other} <= alike for alike in SAME_PRICE)
+
+
 def spot_fix_of(graph: Path) -> dict:
     """What `manage.py spot_fix_routers` recorded in the graph directory it made
     (`pipeline.graph_patch`): the build it copied (`from`) and the levels it put in. {} for a

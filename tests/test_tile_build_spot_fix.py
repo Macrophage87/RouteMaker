@@ -120,8 +120,8 @@ def town() -> tuple[dict, dict[int, Road]]:
 
     def street(points, tags: dict) -> None:
         number = len(roads) + 1
-        old = STEPS[number * 5 % 8]
-        new = STEPS[number * 3 % 8] if number % 3 else old
+        # Every pair of levels in turn, 1 in 8 of them unchanged.
+        old, new = STEPS[number % 8], STEPS[number // 8 % 8]
         facts = {
             "facility": "path"
             if tags["highway"] == "cycleway"
