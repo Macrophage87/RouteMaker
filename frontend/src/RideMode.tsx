@@ -401,6 +401,8 @@ const AHEAD_MAX_W = 520;
 
 /** The top row's words made smaller a step at a time where a word does not fit (the owner, 2026-10-31), to at most half size. */
 const TOP_FIT_STEP = 0.05;
+/** How long after End MTB a tap on Go round, now in its place, is taken as the same press (our default, unmeasured). */
+const DOUBLE_TAP_MS = 1000;
 const TOP_FIT_MIN = 0.5;
 /** The smallest the top row's words go to keep each button on one line, before they take two at full size (our default, unmeasured). */
 const TOP_ONE_LINE_MIN = 0.8;
@@ -1148,13 +1150,15 @@ export function RideMode({
   // Road closed on a dirt trail (the owner, 2026-10-21: "assume that means bad riding conditions until it's opted
   // back in"): no re-plan of the ride rides one, even once that stretch has dropped out of the ones sent.
   const dirtClosed = useRef(replans?.dirtClosed === true);
-  // End mountain biking pressed (lib/mtbDone.ts; the owner, 2026-11-08): every re-plan of the rest of the ride keeps off
+  // End MTB pressed (lib/mtbDone.ts; the owner, 2026-11-08): every re-plan of the rest of the ride keeps off
   // mountain-bike trails, and the button goes.
   const mtbDone = useRef(replans?.mtbDone === true);
   const [mtbDonePressed, setMtbDonePressed] = useState(mtbDone.current);
-  // End mountain biking pressed while a re-plan was under way: that one is voided and this one made once it settles, with
+  // End MTB pressed while a re-plan was under way: that one is voided and this one made once it settles, with
   // the rider's heading (unlike Road closed's, turning round is not the point).
   const mtbDonePending = useRef(false);
+  // When it was pressed: Go round widens into its place, so a second tap must not close the road ahead (roadClosed).
+  const mtbDoneAt = useRef(-Infinity);
   // Reroute around it pressed on a closure ahead (SuddenClosureDialog) while a re-plan was under way.
   const suddenPending = useRef(false);
   routeRef.current = route;
@@ -2080,7 +2084,7 @@ export function RideMode({
       // dropped (the press voided it) and the ride is planned again from where the rider is now.
       if (!check && closedPending.current && !ended.current) {
         closedPending.current = false;
-        // A End mountain biking press waiting too is in this one (askRoute sends mtbDone), and so is a closure ahead
+        // An End MTB press waiting too is in this one (askRoute sends mtbDone), and so is a closure ahead
         // (Reroute around it): the closures are read again for it.
         mtbDonePending.current = false;
         suddenPending.current = false;
@@ -2088,7 +2092,7 @@ export function RideMode({
         void replanRef.current(rideRef.current.goodFix?.point ?? here, undefined, true, true);
         return false;
       }
-      // End mountain biking pressed meanwhile (mtbDonePress): this answer may ride the trails, so it is dropped too. So is
+      // End MTB pressed meanwhile (mtbDonePress): this answer may ride the trails, so it is dropped too. So is
       // one asked before a closure ahead was said (Reroute around it, SuddenClosureDialog).
       if (!check && (mtbDonePending.current || suddenPending.current) && !ended.current) {
         mtbDonePending.current = false;
@@ -3535,7 +3539,7 @@ export function RideMode({
       return;
     }
     replanTicket.current += 1;
-    // Keep wins over a Road closed or End mountain biking press still waiting on a re-plan (End mountain biking still holds for
+    // Keep wins over a Road closed or End MTB press still waiting on a re-plan (End MTB still holds for
     // every later re-plan).
     closedPending.current = false;
     roundDue.current = null;
@@ -3556,6 +3560,7 @@ export function RideMode({
   // Road closed (lib/roadClosed.ts): one press, no menu. The road ahead is marked closed for this ride and the ride
   // planned again round it; the standard way beside a marked closure goes too, as it may run along it.
   const roadClosed = () => {
+    if (Date.now() - mtbDoneAt.current < DOUBLE_TAP_MS) return;
     const state = rideRef.current;
     const fix = state.goodFix ?? state.fix;
     const stretch = fix ? closedAhead(modelRef.current, state.progressM, state.off, fix.point, fix.headingDeg) : null;
@@ -3582,7 +3587,7 @@ export function RideMode({
     gate.online();
     void replan(fix.point, undefined, true, true);
   };
-  // End mountain biking (lib/mtbDone.ts): one press, under Go round. The ride planned again from here off the mountain-bike
+  // End MTB (lib/mtbDone.ts): one press, beside Go round. The ride planned again from here off the mountain-bike
   // trails, as every re-plan after it is; a re-plan under way is voided and this one made once it settles.
   const mtbDonePress = () => {
     const state = rideRef.current;
@@ -3593,6 +3598,7 @@ export function RideMode({
       return;
     }
     mtbDone.current = true;
+    mtbDoneAt.current = Date.now();
     setMtbDonePressed(true);
     if (!trip && keepLeft) keepLeftRideReplans(rideReplans(loopRide, blockedRef.current, dirtRidden.current, dirtClosed.current, true));
     sayDetour(MTB_DONE_FINDING);
@@ -4886,12 +4892,13 @@ export function RideMode({
     gate.online();
     void replan(fix.point, undefined, true);
   };
-  // "Ride mode" is for screen readers only and the two buttons fill the row (the owner, 2026-10-20: "People know it's
+  // "Ride mode" is for screen readers only and the buttons fill the row (the owner, 2026-10-20: "People know it's
   // ride mode anyway"). Near dawn or dusk the light times take the corner while they fit beside the buttons on one
   // line, measured, as a phone's own text size can be larger than the page knows; else they go just under the row.
   const topRef = useRef<HTMLDivElement>(null);
+  const mtbDoneShown = !walking && !ride.arrived && !mtbDonePressed && !trip && !fixedRef.current && mtbTrailAhead(route, ride.off ? null : ride.progressM);
   const [cornerFits, setCornerFits] = useState(true);
-  // End ride and Go round share one line, their words on two lines inside each where need be (the owner, 2026-10-31:
+  // The buttons share one line, their words on two lines inside each where need be (the owner, 2026-10-31:
   // "end ride and go around should share a line"), and smaller where a single word is wider than the room it would
   // have; one goes under the other only where even half size does not fit, so no word is ever cut.
   const [stacked, setStacked] = useState(false);
@@ -4958,7 +4965,7 @@ export function RideMode({
     watch.observe(top);
     for (const button of actions.children) watch.observe(button);
     return () => watch.disconnect();
-  }, [lightKey, ride.arrived, walking, textSize]);
+  }, [lightKey, ride.arrived, walking, textSize, mtbDoneShown]);
   // The riders and Alert chips sit just under the card, never over the turn's arrow and distance (as in Roam; the card's
   // height changes with the turn, the text size and the lines in it).
   useEffect(() => {
@@ -5132,9 +5139,8 @@ export function RideMode({
     document.addEventListener("focusin", onFocusIn);
     return () => document.removeEventListener("focusin", onFocusIn);
   }, []);
-  // End mountain biking goes as it is pressed, and once the last trail is behind: a focus it held goes to Where am I?
+  // End MTB goes as it is pressed, and once the last trail is behind: a focus it held goes to Where am I?
   // (release review, 2026-11-09: it fell to the page), as the dock button's does at the end.
-  const mtbDoneShown = !walking && !ride.arrived && !mtbDonePressed && !trip && !fixedRef.current && mtbTrailAhead(route, ride.off ? null : ride.progressM);
   useEffect(() => {
     if (mtbDoneShown) return;
     const active = document.activeElement;
@@ -5246,18 +5252,15 @@ export function RideMode({
                 <span className="ride-top-label">{ROAD_CLOSED_TEXT}</span>
               </button>
             )}
+            {/* End MTB (lib/mtbDone.ts), while a mountain-bike trail is ahead and until pressed (Stephen, 2026-12-25:
+                "on the side, of the top part"). */}
+            {mtbDoneShown && (
+              <button type="button" className="secondary ride-mtb-done" onClick={mtbDonePress} aria-label={MTB_DONE_NAME} title={MTB_DONE_NAME}>
+                {MTB_DONE_TEXT}
+              </button>
+            )}
           </div>
         </div>
-        {/* End mountain biking (lib/mtbDone.ts; the owner, 2026-11-08: "a button under the trail closure"), while a
-            mountain-bike trail is ahead and until pressed. */}
-        {mtbDoneShown && (
-          <div className="ride-mtb-done-row">
-            <button type="button" className="secondary ride-mtb-done" onClick={mtbDonePress} aria-label={MTB_DONE_NAME} title={MTB_DONE_NAME}>
-              <Icon name="routes" size={22} />
-              <span className="ride-top-label">{MTB_DONE_TEXT}</span>
-            </button>
-          </div>
-        )}
         {/* Off the route, Reroute and Keep going just under End ride and Go round, as big as they are (the owner,
             2026-10-28: "move the reroute and keep going buttons to the top and make them look like the rest"). */}
         {(ride.off || ride.unsure || quietAway) && (
