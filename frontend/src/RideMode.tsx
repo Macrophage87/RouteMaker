@@ -3031,9 +3031,10 @@ export function RideMode({
       const beat = heartbeatFix(last, last?.at ?? 0, now);
       if (beat) onFixRef.current(beat, true);
     }
-    // Held near the end for a turn still ahead, and no fix since (indoors): the last one again as a fix, not a beat, to arrive by (navigate.ts END_HELD_MS).
+    // Held near the end for a turn still ahead, and no fix since (indoors): the last one again as a fix, not a beat, to
+    // arrive by (navigate.ts END_HELD_MS). Not where a bus or a walk follows: from the near curb it is not reached.
     const held = rideRef.current;
-    if (lastRealFix.current && held.endHeldAt !== undefined && !held.arrived && !held.off && now - held.endHeldAt >= END_HELD_MS) onFixRef.current({ ...lastRealFix.current, at: now });
+    if (lastRealFix.current && onwardParts.length === 0 && held.endHeldAt !== undefined && !held.arrived && !held.off && now - held.endHeldAt >= END_HELD_MS) onFixRef.current({ ...lastRealFix.current, at: now });
     // Still at the light after a rough fix, and no fix since: no beat comes (the last fix was rough), so the weak-GPS
     // clock and the turn list's are kept here, up to STILL_MS after the last good fix (lib/gpsStill.ts).
     if (stillRef.current && stillAt.current && now - stillAt.current.at <= STILL_MS) gpsWeak.current = { goodAt: now, weak: false };
