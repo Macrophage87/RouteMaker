@@ -10976,7 +10976,7 @@ added; every figure below is our default, unmeasured.
   crossing always are.
 - **What a cue's words carry** (the simulated rides, round two; `navigate.ts`, every figure our default, unmeasured):
   - A turn's first warning adds "Busy road.", "Heavy traffic." or "Unpaved surface." where the way it takes becomes that (`turnFlag`);
-    at a flagged junction "Busy junction." stands for "Busy road.". Never traffic on a path, which is rated by its road or as a walk.
+    at a flagged junction "Busy junction." stands for "Busy road.", and "Heavy traffic." for "Busy junction.". Never traffic on a path, which is rated by its road or as a walk.
   - A road crossed says "Busy crossing." where it is LTS 4 or flagged; so does a nameless LTS 4 piece under 50 m between two paths (`crossesAt`).
   - A crossing that begins with a bend of 60 degrees says it: "Right, then cross Light Street." (`CROSS_BEND_DEG`).
   - A road crossed within 30 m after a turn is in the turn's sentence, not a cue of its own (`joinCrossings`).

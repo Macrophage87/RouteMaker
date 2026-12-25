@@ -664,9 +664,21 @@ class TestTheWords:
         zone = self.unnamed("Elm Avenue closed")
         walk = "Elm Avenue marked closed ahead. Walk through or choose another way."
         assert wz.on_it_words(zone) == walk
-        # On foot only where the closure holds for people on foot too.
-        assert wz.on_it_words(zone, on_foot=True) == "Elm Avenue marked closed ahead."
-        assert wz.on_it_words(self.unnamed("Elm Avenue closed", True), on_foot=True) == walk
+        # Not to someone on foot, nor where it is closed on foot too.
+        closed = "Elm Avenue marked closed ahead."
+        assert wz.on_it_words(zone, on_foot=True) == closed
+        shut = self.unnamed("Elm Avenue closed", True)
+        assert wz.on_it_words(shut) == wz.on_it_words(shut, on_foot=True) == closed
+
+    def test_a_description_s_own_words_are_not_a_street(self):
+        for said in (
+            "Emergency Road work at Elm Street",
+            "Full Closure Main Street",
+            "Northbound Connecticut Avenue closed",
+            "Elm Road Work",
+        ):
+            assert wz.said_road(self.unnamed(said)) is None, said
+        assert wz.said_road(self.unnamed("West Street closed")) == "West Street"
 
     def test_a_closure_is_red_and_a_penalty_orange(self) -> None:
         z = zones()

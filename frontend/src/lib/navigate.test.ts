@@ -3714,7 +3714,7 @@ test("a stop the line leaves back the way it came says to make a U-turn; a stop 
   const model = rideModel(stopAndBack());
   assert.equal(model.cues.find((c) => c.kind === "stop")?.text, "Stop 1. Destination on your right. Make a U-turn.");
   const arrive = (m: RideModel) => rideThrough(m, [at(400, 0), at(495, 0)]).events.find((e) => e.cue?.kind === "stop" && e.phase === "arrive")?.spoken;
-  assert.equal(arrive(model), "You have reached stop 1. Destination on your right. Make a U-turn.");
+  assert.equal(arrive(model), "Stop 1. Destination on your right. Make a U-turn.");
   // A turn soon after it, in the same sentence.
   assert.equal(arrive(rideModel(stopAndBack(30))), "Stop 1, then make a U-turn, then left.");
   const through = stopAndBack();
@@ -3799,7 +3799,7 @@ test("a turn's first warning says the way it takes is busy, heavy or unpaved; a 
   assert.equal(firstSaid(onto({ tier: 3 }, null, 1030)), "In 500 feet, left onto B Street.");
   assert.equal(firstSaid(onto({ tier: 4, street: "path", turn: turning("left", "path") })), "In 500 feet, left onto the path.");
   assert.equal(firstSaid(onto({ tier: 3 }, "orange")), "In 500 feet, left onto B Street. Busy junction.");
-  assert.equal(firstSaid(onto({ tier: 4 }, "orange")), "In 500 feet, left onto B Street. Busy junction. Heavy traffic.");
+  assert.equal(firstSaid(onto({ tier: 4 }, "orange")), "In 500 feet, left onto B Street. Heavy traffic.");
   // The first warning only.
   assert.equal(cueSpoken(onto({ tier: 4 }), "prepare", 45), "In 150 feet, left onto B Street.");
   assert.equal(cueSpoken(onto({ tier: 4 }), "now", 5), "Left now onto B Street.");
@@ -3842,6 +3842,35 @@ test("a road crossed just after a turn is in the turn's sentence, and not said a
   const far = model(1200);
   assert.equal(far.cues[0].text, "Left onto Long Branch Trail.");
   assert.ok(ride(far, "full", 0, 1300).events.some((e) => /^In .*, cross Piney Branch Road\.$/.test(e.spoken)));
+});
+
+test("a road crossed just after a turn whose 'now' was lost to a gap in GPS is said on its own", () => {
+  const model = rideModel(
+    straightRoute([
+      stretch(0, 1000, "A Street.", { street: "A Street" }),
+      stretch(1000, 2000, "Left onto the trail.", { street: "Long Branch Trail", facility: "path", turn: turning("left", "Long Branch Trail"), crossings: [{ road: "Piney Branch Road", at_m: 1025 }] } as Partial<DescriptionEntry>),
+    ]),
+  );
+  const before = ride(model, "full", 0, 940);
+  const said = ride(model, "full", 1012, 1100, 5, before.state).events.map((e) => e.spoken);
+  assert.deepEqual(said.filter((s) => /Piney/.test(s)), ["Cross Piney Branch Road now."]);
+});
+
+test("a crossing's bend is not the next corner's, and counts as one of the moves said at once", () => {
+  const cues = (crossM: number) =>
+    rideModel(
+      along(
+        [at(0, 0), at(1000, 0), at(1000, -crossM), at(1500 - crossM, -crossM)],
+        [
+          stretch(0, 1000, "Path.", { street: "path", facility: "path" }),
+          stretch(1000, 1000 + crossM, "Cross.", { street: "path", turn: { ...turning("right", "path"), cross: "Light Street" } }),
+          stretch(1000 + crossM, 1030, "Left.", { street: "Pratt Street", turn: turning("left", "Pratt Street") }),
+          stretch(1030, 1500, "Right.", { street: "South Street", turn: turning("right", "South Street") }),
+        ],
+      ),
+    ).cues.map((c) => c.text);
+  assert.equal(cues(2)[0], "Cross Light Street, then left onto Pratt Street, then immediately right onto South Street.");
+  assert.deepEqual(cues(12).slice(0, 3), ["Right, then cross Light Street, then left onto Pratt Street.", "Left onto Pratt Street.", "Right onto South Street."]);
 });
 
 test("a turn soon after another is 'immediately' only under JOG_AT_ONCE_M", () => {
@@ -3954,7 +3983,7 @@ test("a ride that ends where it began: the last stop says the way back, the end 
   );
   const model = rideModel(loop);
   const stop = model.cues.find((c) => c.kind === "stop") as Cue;
-  assert.equal(cueSpoken(stop, "arrive", 0), "You have reached stop 1. Now back to the start, 1.2 miles.");
+  assert.equal(cueSpoken(stop, "arrive", 0), "Stop 1. Now back to the start, 1.2 miles.");
   assert.equal(cueSpoken(model.cues.at(-1) as Cue, "arrive", 0), "You are back at the start.");
   const oneWay = rideModel(straightRoute([stretch(0, 2000, "a", { street: "A Street" })]));
   assert.equal(cueSpoken(oneWay.cues.at(-1) as Cue, "arrive", 0), "You have arrived at the end of the route.");

@@ -635,7 +635,7 @@ export function ordinalEn(n: number): string {
  */
 export function exitWords(exit: CircleExit, street: string | null): string {
   const at = exit.circle ?? t("the roundabout");
-  return street && !saysNothing(street)
+  return street && !saysNothing(street) && street !== exit.circle
     ? t("Take the {nth} exit onto {street} at {circle}", { nth: ordinal(exit.number), street: wayWords(street), circle: at })
     : t("Take the {nth} exit at {circle}", { nth: ordinal(exit.number), circle: at });
 }
@@ -1642,15 +1642,15 @@ export const CROSS_BEND_DEG = 60;
 /**
  * The bends the words name, from the line: a turn back on itself (`sharp`), where the server's picture of the junction
  * says so or the line does over 8, 15 and 25 m each side; and a turn to start across a road (`crossTurn`), over 10 m
- * each side or half the way from the turn before, and only the way the server turns it.
+ * each side or half the way from the turn before or all of it to the turn after, and only the way the server turns it.
  */
 function bends(cues: Cue[], line: Pick<RideModel, "coordinates" | "along">): void {
   const at = (m: number, d: number) => ((bearingDeg(pointAt(line, m), pointAt(line, m + d)) - bearingDeg(pointAt(line, m - d), pointAt(line, m)) + 540) % 360) - 180;
   let last = 0;
-  for (const cue of cues) {
-    if (cue.kind !== "turn" || !cue.movement) continue;
+  const turns = cues.filter((cue) => cue.kind === "turn" && cue.movement);
+  for (const [i, cue] of turns.entries()) {
     const way = cue.movement === "left" || cue.movement === "bear_left" ? -1 : 1;
-    const nearM = Math.min(10, (cue.atM - last) / 2);
+    const nearM = Math.min(10, (cue.atM - last) / 2, (turns[i + 1]?.atM ?? Infinity) - cue.atM);
     last = cue.atM;
     if (cue.cross) {
       if (cue.movement === "uturn" || nearM < 4 || way * at(cue.atM, nearM) < CROSS_BEND_DEG) continue;
@@ -1704,13 +1704,14 @@ function joinCrossings(cues: Cue[]): void {
     const turn = cues[i];
     const crossing = cues[i + 1];
     if (turn.kind !== "turn" || !turn.movement || turn.across || turn.then?.length || !crossing.cross || crossing.thenCross) continue;
-    const moves = 2 + (crossing.then?.length ?? 0);
+    const bend = (cue: Cue) => (cue.crossTurn ? 1 : 0);
+    const moves = 2 + bend(turn) + bend(crossing) + (crossing.then?.length ?? 0);
     if (moves > JOG_TURNS || crossing.atM - turn.atM > CROSSING_NEAR_CUE_M) continue;
     turn.thenCross = crossingText(crossing);
     const short = jogShortWords(crossing);
     crossing.joined = true;
     // Told with the turns before it that lead to this one, while there is room.
-    for (let k = i, more = moves; k >= 0 && more <= JOG_TURNS; k--, more++) {
+    for (let k = i, more = moves; k >= 0 && more <= JOG_TURNS; k--, more += 1 + (cues[k] ? bend(cues[k]) : 0)) {
       const lead = cues[k];
       if (k < i && !lead.then?.length) break;
       lead.text = andThen(lead.text, crossing.text);
@@ -1731,7 +1732,7 @@ function joinJogs(cues: Cue[]): void {
     const first = cues[i];
     if (first.kind !== "turn" || first.joined || first.ring || !first.movement || first.across) continue;
     const jog = [first];
-    for (let k = i + 1; k < cues.length && jog.length < JOG_TURNS; k++) {
+    for (let k = i + 1; k < cues.length && jog.length < JOG_TURNS - (first.crossTurn ? 1 : 0); k++) {
       const next = cues[k];
       // A crossing is never said as a turn after another: it leads its own cue, with the turn after it. A turn across a
       // road already says two things: the turn after it keeps its own cue.
@@ -2135,12 +2136,14 @@ export function cueSpoken(cue: Cue, phase: Phase, distanceM: number, first = pha
   if (cue.kind === "stop") {
     // Turned back at the stop: said ahead too, "In 500 feet, stop 1, then make a U-turn."
     if (phase === "advance") return t("In {distance}, {cue}", { distance: spokenDistance(distanceM), cue: lowerFirst(andThen(stopText(cue.stop ?? 0, cue.stopName), t(UTURN_SAID))) });
-    const reached = cue.stopName ? t("You have reached stop {stop}, {name}.", { stop: cue.stop ?? "", name: cue.stopName }) : t("You have reached stop {stop}.", { stop: cue.stop ?? "" });
+    // Short where more comes after it.
+    const reached = cue.turnsBack || cue.homeM !== undefined ? stopText(cue.stop ?? 0, cue.stopName) : cue.stopName ? t("You have reached stop {stop}, {name}.", { stop: cue.stop ?? "", name: cue.stopName }) : t("You have reached stop {stop}.", { stop: cue.stop ?? "" });
     // Its side, where the router gives it (round-2 audit D17), in the end cue's words.
     return [reached, cue.side ? arrivalSideWords(cue.side) : "", cue.turnsBack ? t(UTURN_SAID) : "", cue.homeM !== undefined ? homeSaid(cue.homeM) : ""].filter(Boolean).join(" ");
   }
   // A walk's crossing (lib/walkCues.ts walkCrossingWords, a turn cue with no movement): its own words at "now".
   if (phase === "now" && cue.kind === "turn" && !cue.movement) return cueWords(cue, true);
+  if (phase === "now" && cue.kind === "crossing" && cue.cross) return t("Cross {road} now.", { road: wayWords(cue.cross) });
   // A walk begun: what is left of it.
   if (cue.kind === "walk" && cue.walkM !== undefined && distanceM <= 0) return walkWords(Math.max(0, cue.walkM + distanceM), true);
   // A drawn leg the ride starts on, or nearly: no "In 10 feet".
@@ -2166,8 +2169,8 @@ export function cueSpoken(cue: Cue, phase: Phase, distanceM: number, first = pha
     const named = cue.street && !cue.stay && (leadsOn(cue.street) || !saysNothing(cue.street));
     return named ? t(sentences.now, { street: wayWords(cue.street!) }) : t(sentences.nowAlone);
   }
-  // A turn at a flagged junction says so in its first warning only; "now" is the turn alone.
-  const busy = cue.kind === "turn" && (cue.severity === "orange" || cue.severity === "red") && first;
+  // A turn at a flagged junction says so in its first warning only, unless it leads into heavy traffic, the one warning then; "now" is the turn alone.
+  const busy = cue.kind === "turn" && cue.flag !== t("Heavy traffic.") && (cue.severity === "orange" || cue.severity === "red") && first;
   // A jog's reminder about 10 s out is its turns without the streets, said at the advance cue and on the card, so the
   // urgent "now" does not cut off its last turns; in full when it is the first thing said for the cue.
   const text = phase === "prepare" && !first && saysShort(cue) ? jogShortWords(cue) : cueWords(cue, true);
@@ -2672,7 +2675,9 @@ export function step(
   const progress = next.progressM;
   const said: Record<number, Phase[]> = { ...state.said };
   for (const cue of model.cues) {
-    const phases = phasesFor(level, cue, next.speedMs, model.onFoot);
+    let phases = phasesFor(level, cue, next.speedMs, model.onFoot);
+    // Told in its turn's sentence, unless the turn's "now" was never said (a gap in GPS): then on its own.
+    if (cue.joined && cue.cross && !said[cue.index] && says(level, cue)) phases = phasesFor(level, { ...cue, cross: undefined }, next.speedMs, model.onFoot);
     const done = said[cue.index] ?? [];
     if (phases.every((p) => done.includes(p.phase))) continue;
     if (isStartUTurn(cue) && next.turned) {
@@ -2754,7 +2759,7 @@ export function step(
     const reached = phases.filter((p) => distance <= p.withinM);
     if (!reached.length) break;
     const nowPhase = cue.kind === "turn" ? phases.find((p) => p.phase === "now") : undefined;
-    const lateM = nowPhase ? nowPhase.withinM + SAID_LATE_S * next.speedMs : 0;
+    const lateM = nowPhase ? nowPhase.withinM + SAID_LATE_S * next.speedMs : cue.kind === "crossing" ? NOW_M : 0;
     const early = !!nowPhase && !done.length && distance <= lateM && distance > nowPhase.withinM;
     const phase = early ? nowPhase : reached[reached.length - 1];
     const urgent = phase.phase === "now" || phase.phase === "arrive";
@@ -2770,6 +2775,8 @@ export function step(
           : first
             ? closureSaidWith(model, cue, level, said)
             : undefined;
+      const crossed = cue.thenCross && phase.phase === "now" ? model.cues.find((c) => c.index > cue.index && c.joined && c.cross) : undefined;
+      if (crossed) said[crossed.index] = ["now"];
       if (warned) said[warned.index] = phasesFor(level, warned, next.speedMs, model.onFoot).map((p) => p.phase);
       events.push({
         kind: "cue",

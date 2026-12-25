@@ -1705,10 +1705,15 @@ def for_plan(
 
 # A street's name as an agency writes it: "New Hampshire Avenue NW", "Quince Orchard Rd".
 _STREET = re.compile(
+    # Not a description's own first words: "Emergency Road work", "Full Closure Main Street".
+    r"(?!(?:Emergency|Full|Partial|Total|Temporary|Closures?|Closed|Road|Street|Lane|Bridge|Trail"
+    r"|Ramp|Work|Utility|Construction|Maintenance|Repairs?|Detour|All|Both|Right|Left)\b"
+    r"|(?:North|South|East|West)bound\b)"
     r"(?:(?:[A-Z0-9][\w.'-]*)\s+){1,4}?"
     r"(?:Street|St|Avenue|Ave|Road|Rd|Drive|Dr|Boulevard|Blvd|Parkway|Pkwy|Lane|Ln|Place|Pl"
     r"|Highway|Hwy|Pike|Way|Terrace|Ter|Court|Ct|Circle|Bridge|Trail)\b"
     r"(?:\s+(?:NW|NE|SW|SE|Northwest|Northeast|Southwest|Southeast)\b)?"
+    r"(?!\s+(?:[Ww]ork|[Cc]losures?)\b)"
 )
 
 
@@ -1727,10 +1732,10 @@ def said_road(zone: Zone) -> str | None:
 
 def on_it_words(zone: Zone, on_foot: bool = False) -> str:
     """`heads_up`, and for a closed road the route runs along what to do there: no way round it
-    was found, which the plan's card says and Ride did not. Not on a run or a walk (`on_foot`)
-    the closure is not said to hold for: it may be let through."""
+    was found, which the plan's card says and Ride did not. Not where it is closed on foot too, nor
+    on a run or a walk (`on_foot`), which it may let through."""
     said = heads_up(zone)
-    if zone.kind != CLOSED or on_foot and zone.on_foot is not True:
+    if zone.kind != CLOSED or on_foot or zone.on_foot:
         return said
     return f"{said} {t('Walk through or choose another way.')}"
 

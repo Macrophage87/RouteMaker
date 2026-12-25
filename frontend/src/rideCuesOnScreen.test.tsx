@@ -409,9 +409,9 @@ test("walk your bike: with the turn on the card, then till its end", async () =>
   const r = await riding(twoTurns([walk]));
   for (let e = 200; e <= 295; e += 5) await r.go(at(e, 0), 5, 90);
   assert.match(r.card(), /B Street.*Walk your bike for 330 ft/);
-  for (let n = 0; n <= 90; n += 5) await r.go(at(300, n), 5, 0);
+  for (let n = 0; n <= 85; n += 5) await r.go(at(300, n), 5, 0);
   assert.match(r.card(), /C Street.*Walk your bike for \d+ ft/);
-  for (let n = 95; n <= 120; n += 5) await r.go(at(300, n), 5, 0);
+  for (let n = 90; n <= 120; n += 5) await r.go(at(300, n), 5, 0);
   assert.doesNotMatch(r.card(), /Walk your bike/);
   await r.done();
   await r.screen.unmount();
