@@ -14,7 +14,7 @@ import type { Dials } from "./dials.ts";
 import { formatDistance } from "./format.ts";
 import type { LonLat } from "./geo.ts";
 import { englishOf, language, t } from "./i18n.ts";
-import { isTransit, presetSaid, type PresetId } from "./presets.ts";
+import { isTransit, presetSaid, rideIdOf, type PresetId } from "./presets.ts";
 import { stressShares } from "./profileChart.ts";
 import { routeSections, usableSpans, type RouteSection } from "./routeColours.ts";
 import { legName, type LegWords } from "./transitMarks.ts";
@@ -177,10 +177,10 @@ export function closedName(station: Pick<ClosedStation, "name" | "reason">): str
 }
 
 /** What a screen reader hears when the plan arrives: the total, scheduled, and the comparison. Brief. */
-export function transitSaid(route: Pick<RouteResponse, "transit">): string | null {
+export function transitSaid(route: Pick<RouteResponse, "transit" | "dials">): string | null {
   const plan = transitOf(route);
   if (!plan) return null;
-  const parts = [t("{ride} planned: {summary}", { ride: presetSaid(plan.mode), summary: plan.summary })];
+  const parts = [t("{ride} planned: {summary}", { ride: presetSaid(rideIdOf(plan.mode, route.dials)), summary: plan.summary })];
   if (plan.comparison) parts.push(plan.comparison);
   const parked = plan.options.find((option) => option.chosen)?.parked_note;
   if (parked) parts.push(parked);

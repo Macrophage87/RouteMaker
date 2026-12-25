@@ -2411,6 +2411,9 @@ class ReviewedClosure(models.Model):
     # An agent's closure whose agency gave no last day (v0.31.2): its end is only how far the
     # agent has moved it on, so riders read "at least through" that day (Stephen 2026-11-28).
     open_ended = models.BooleanField(default=False, db_default=False)
+    # Closed only because it is winter, as its agency closes it every winter (the owner,
+    # 2026-12-25): its own sign, and off the map until zoomed in. Routed round like any other.
+    winter = models.BooleanField(default=False, db_default=False)
 
     class Meta:
         db_table = "reviewed_closure"

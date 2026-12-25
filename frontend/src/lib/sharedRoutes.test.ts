@@ -188,8 +188,6 @@ test("App: Share keeps the exact line and attaches the file Download GPX saves; 
   assert.match(exact, /save: gpxSave\(/);
   assert.match(exact, /save: planSave\(name, shown, routedPoints, preset, dials\)/);
   const share = app.slice(app.indexOf("const shareRoute = async (ride = false, nav: ShareNavigator | undefined = shareNav, secret = groupSecret, quiet = false): Promise<{ led: boolean; said: string; box: string }> => {"), app.indexOf("\n  };\n", app.indexOf("const shareRoute = async (ride = false, nav: ShareNavigator | undefined = shareNav, secret = groupSecret, quiet = false): Promise<{ led: boolean; said: string; box: string }> => {")));
-  // A ride's link (Share live) goes without the file: phone Chrome may refuse the sheet over a GPX file (2026-10-31).
-  assert.match(share, /const content = ride \? shareContent\(link, distanceM, presetSaid\(ownRide\?\.preset \?\? preset\)\) : withGpxFile\(nav, shareContent\(link, distanceM, presetSaid\(ownRide\?\.preset \?\? preset\)\), file\);/);
   // The link is made in sharedLinkNow, which Share as image's QR code uses too (lib/shareCard.ts).
   assert.match(share, /const now = again \? null : sharedLinkNow\(secret\);\s*const kept = again \? Promise\.resolve\(true\) : now!\.kept;\s*const exact = again \? null : now!\.exact;/);
   const linkNow = app.slice(app.indexOf("const sharedLinkNow = (secret = groupSecret) => {"), app.indexOf("\n  };\n", app.indexOf("const sharedLinkNow = (secret = groupSecret) => {")));

@@ -89,6 +89,7 @@ The rules:
 from __future__ import annotations
 
 import bisect
+import math
 import re
 from collections.abc import Collection
 from dataclasses import dataclass, replace
@@ -216,6 +217,10 @@ CROSS_NEAR_M = 10.0
 CROSS_KINDS = frozenset({"crossing", "left_across", "along"})
 CROSSING_USE = "pedestrian_crossing"
 CROSS_UNNAMED = "the road"
+# Where neither names the road crossed, a junction event across a named road this near does
+# (`_road_there`): the plan's own crossing of that spot, a few metres along a wide junction.
+# Our default, unmeasured.
+CROSS_NAMED_M = 20.0
 # A turn onto a path that begins on the far side of a road the route has just gone
 # straight across is said with the crossing: "Cross Saint Paul Street, then right onto
 # Saint Paul Street bike lane" (the owner, 2026-10-24, in Baltimore: "Sometimes the bike
@@ -364,10 +369,22 @@ CONTROL_PHRASES = {
 
 # "MD 355", "US-29", "I 495", "VA 7", "US 1 Bus", "Route 7": a route number rather than
 # a street name; in any case, for the lower-case names a stretch keeps, and with any state's
-# or agency's letters. `core` names a tapped road by it too, so the two agree.
+# or agency's letters, a state's bike route's too ("MDBR 190" is River Road's). `core` names
+# a tapped road by it too, so the two agree.
 ROUTE_NUMBER = re.compile(
-    r"^(?:[A-Z]{1,3}|Route|Rte)[ -]?\d+[A-Z]?(?: (?:Alt|Bus|Business|Truck))?$", re.IGNORECASE
+    r"^(?:[A-Z]{1,3}|[A-Z]{2}BR|Route|Rte|(?:State )?(?:Bike|Bicycle) Route)[ -]?\d+[A-Z]?"
+    r"(?: (?:Alt|Bus|Business|Truck))?$",
+    re.IGNORECASE,
 )
+# A route number in brackets after a street's name: "Old Georgetown Road (MDBR 187)".
+_ROUTE_IN_BRACKETS = re.compile(r"\s*\((?:[A-Z]{1,3}|[A-Z]{2}BR)[ -]?\d+[A-Z]?\)$")
+
+
+def without_route(name: str) -> str:
+    """`name` without a route number in brackets after it."""
+    return _ROUTE_IN_BRACKETS.sub("", name) or name
+
+
 # What stays in capitals when a lower-case street name is made readable.
 _CAPITALS = frozenset(
     {"nw", "ne", "sw", "se", "md", "va", "dc", "us", "mlk", "jr", "sr", "ii", "iii"}
@@ -381,7 +398,7 @@ def street_label(names: tuple[str, ...] | list[str] | frozenset[str]) -> str | N
     for name in ordered:
         if not ROUTE_NUMBER.match(name.strip()):
             # `strip` would lose an `UnnamedName`'s blaze.
-            return name if isinstance(name, UnnamedName) else name.strip()
+            return name if isinstance(name, UnnamedName) else without_route(name.strip())
     return ordered[0].strip() if ordered else None
 
 
@@ -676,6 +693,174 @@ def _jogs_along(atoms: list[Atom]) -> list[Atom]:
     return out
 
 
+# The line's own bend at a turn (`_Line.bends`) is read over this far either side of it: far
+# enough to pass the corner's own vertices, near enough that a corner 15 m on is not read. Our
+# default, unmeasured.
+BEND_SPAN_M = 12.0
+# A turn is said on the line's side where the line bends this much there and none the other
+# way (`_as_the_line_bends`). Our default, unmeasured.
+BEND_SURE_DEG = 45.0
+# A full turn said where the line bends less than this is no turn. Our default, unmeasured.
+BEND_NONE_DEG = 10.0
+# A bear where the line bends more than this is a full turn: past BEAR_MAX_DEG by enough that
+# the two measures of one corner do not disagree over a degree. Our default, unmeasured.
+BEND_FULL_DEG = 65.0
+
+
+class _Line:
+    """The route's own line, from the pieces' bearings (`Atom.bearing`)."""
+
+    def __init__(self) -> None:
+        self.at: list[float] = [0.0]
+        self.xy: list[tuple[float, float]] = [(0.0, 0.0)]
+        # Where a piece had no bearing: the line is not known there.
+        self.gaps: list[tuple[float, float]] = []
+
+    def add(self, metres: float, bearing: float | None) -> None:
+        if metres <= 0:
+            return
+        start = self.at[-1]
+        self.at.append(start + metres)
+        x, y = self.xy[-1]
+        if bearing is None:
+            self.gaps.append((start, start + metres))
+            self.xy.append((x, y))
+            return
+        angle = math.radians(bearing)
+        self.xy.append((x + metres * math.sin(angle), y + metres * math.cos(angle)))
+
+    def _point(self, m: float) -> tuple[float, float]:
+        i = min(max(bisect.bisect_left(self.at, m), 1), len(self.at) - 1)
+        a, b = self.at[i - 1], self.at[i]
+        f = (m - a) / (b - a)
+        (ax, ay), (bx, by) = self.xy[i - 1], self.xy[i]
+        return ax + (bx - ax) * f, ay + (by - ay) * f
+
+    def bend(self, m: float) -> float | None:
+        """The line's turn at `m`, clockwise positive, over BEND_SPAN_M either side; None where
+        the line is not known that far."""
+        first, last = m - BEND_SPAN_M, m + BEND_SPAN_M
+        if first < 0 or last > self.at[-1] or any(a < last and b > first for a, b in self.gaps):
+            return None
+        a, b, c = self._point(first), self._point(m), self._point(last)
+        if a == b or b == c:
+            return None
+        into = math.degrees(math.atan2(b[0] - a[0], b[1] - a[1]))
+        out = math.degrees(math.atan2(c[0] - b[0], c[1] - b[1]))
+        return _turn_deg(into, out)
+
+    def bends(self, m: float) -> list[float]:
+        """`bend` at `m` and to JUNCTION_M either side of it; empty where one is not known."""
+        found = [self.bend(m + step * JUNCTION_M) for step in (-1.0, -0.5, 0.0, 0.5, 1.0)]
+        return [] if any(b is None for b in found) else found  # type: ignore[misc]
+
+
+def _as_the_line_bends(movement: str | None, bends: list[float]) -> str | None:
+    """The movement said at a turn, held against the line drawn there (`_Line.bends`), which is
+    what the rider sees: on the line's side where it bends clearly one way (BEND_SURE_DEG) and
+    not the way said; a full turn where a bear is more than BEND_FULL_DEG; "straight" where a
+    full turn is said and the line runs straight (BEND_NONE_DEG). A turnaround is left alone."""
+    if movement not in TURN_WORDS or not bends:
+        return movement
+    side = 1.0 if movement.endswith("right") else -1.0
+    middle = bends[1:-1]
+    if any(abs(b) >= HAIRPIN_DEG for b in middle):
+        return movement
+    said = max(side * b for b in bends)
+    other = max(-side * b for b in middle)
+    if said < SLIGHT_MIN_DEG and other >= BEND_SURE_DEG:
+        word = "left" if side > 0 else "right"
+        return word if other > BEAR_MAX_DEG else f"bear_{word}"
+    if movement.startswith("bear") and max(side * b for b in middle) > BEND_FULL_DEG:
+        return "right" if side > 0 else "left"
+    if not movement.startswith("bear") and all(abs(b) < BEND_NONE_DEG for b in bends):
+        return "straight"
+    return movement
+
+
+def _other_halves(atoms: list[Atom]) -> list[Atom]:
+    """`atoms` with the other corner of a step aside on a path said too (`Atom.fork`), where
+    only one is: near a full turn along one way (4 to JOG_CORNER_M before or after it), a
+    vertex where the line bends as sharply (past BEAR_MAX_DEG) to the other side. "Left now"
+    alone, 13 m after a right just as sharp, sends a rider the wrong way."""
+    line = _Line()
+    at: list[float] = []
+    for atom in atoms:
+        at.append(line.at[-1])
+        line.add(max(atom.metres, 0.0), atom.bearing)
+    out = list(atoms)
+    for j, atom in enumerate(atoms):
+        if atom.fork not in ("left", "right") or atom.use not in PATH_USES:
+            continue
+        side = 1.0 if atom.fork == "right" else -1.0
+        here = line.bend(at[j])
+        if here is None or side * here <= BEAR_MAX_DEG:
+            continue
+        best: tuple[float, int] | None = None
+        for step in (-1, 1):
+            i = j + step
+            while 0 < i < len(atoms) and abs(at[i] - at[j]) <= JOG_CORNER_M:
+                other = atoms[i]
+                if other.roundabout or not _same_way(other, atom) or other.use not in PATH_USES:
+                    break
+                if out[i].fork is not None:
+                    break
+                bend = line.bend(at[i])
+                if (
+                    abs(at[i] - at[j]) >= FAR_SIDE_MIN_M
+                    and bend is not None
+                    and BEAR_MAX_DEG < -side * bend < HAIRPIN_DEG
+                    and (best is None or -side * bend > best[0])
+                ):
+                    best = (-side * bend, i)
+                i += step
+        if best is not None:
+            out[best[1]] = replace(atoms[best[1]], fork="left" if side > 0 else "right")
+    return out
+
+
+# A small circle is at most this far round on the route's side (`_circles_crossed`). Our
+# default, unmeasured.
+CIRCLE_ACROSS_M = 40.0
+# ... and ridden straight across where the street before and after bends less than this.
+CIRCLE_STRAIGHT_DEG = 30.0
+
+
+def _circles_crossed(atoms: list[Atom]) -> list[Atom]:
+    """`atoms` with a small unnamed one-way circle ridden straight across read as its street
+    (a neighborhood traffic circle mapped without `junction=roundabout`, so with no exit to
+    count): at most CIRCLE_ACROSS_M of an unnamed one-way road between two pieces of one named
+    street, bent off that street at one end or both (past ALONG_TURN_DEG), the street bending
+    less than CIRCLE_STRAIGHT_DEG across it. "Left, then immediately bear right" is only the
+    way round it."""
+    out = list(atoms)
+    i = 0
+    while i < len(atoms):
+        if atoms[i].names or not atoms[i].oneway or atoms[i].use != "road":
+            i += 1
+            continue
+        first = i
+        metres = 0.0
+        while i < len(atoms) and not atoms[i].names and atoms[i].oneway and atoms[i].use == "road":
+            metres += max(atoms[i].metres, 0.0)
+            i += 1
+        if first == 0 or i == len(atoms) or metres > CIRCLE_ACROSS_M or atoms[first].roundabout:
+            continue
+        before, after = atoms[first - 1], atoms[i]
+        if not before.names or not _same_way(before, after):
+            continue
+        across = turn_between(before, after)
+        ends = (turn_between(before, atoms[first]), turn_between(atoms[i - 1], after))
+        if across is None or abs(across) >= CIRCLE_STRAIGHT_DEG:
+            continue
+        if not any(turn is not None and abs(turn) > ALONG_TURN_DEG for turn in ends):
+            continue
+        for k in range(first, i):
+            out[k] = replace(atoms[k], names=before.names, fork=None, turn=None, others=None)
+        out[i] = replace(after, fork=None, turn=None)
+    return out
+
+
 # A node turning less than this is a through node to `_turns_at_paths`' two-node rule.
 THROUGH_NODE_DEG = 5.0
 # A sideways step along one way (`_jogs_along`): two corners to opposite sides, each
@@ -844,6 +1029,16 @@ def _same_street(a: _Run, b: _Run) -> bool:
     if not a.names and not b.names:
         return a.service == b.service
     return _one_street(a.names, b.names)
+
+
+_LANE_WORDS = re.compile(r" (?:protected )?bike lane$", re.IGNORECASE)
+
+
+def _said_alike(a: str, b: str) -> bool:
+    """Whether two labels name one street to a rider: the same but for "bike lane" after it or
+    its quadrant or side (`_side_change`)."""
+    a, b = (_LANE_WORDS.sub("", name).strip().lower() for name in (a, b))
+    return a == b or _side_change(frozenset({a}), frozenset({b}))
 
 
 def _forks(run: _Run) -> bool:
@@ -1092,6 +1287,24 @@ def _lead_in(before: _Run | None, run: _Run, after: _Run | None) -> bool:
     return not (run.tier in NEVER_HIDDEN and _rank(after) < _rank(run))
 
 
+def _stub(before: _Run | None, run: _Run, after: _Run | None) -> bool:
+    """Whether `run` is a few unnamed metres (under JOG_MIN_M) turned onto and carried on from
+    straight: a stub to a trail's end, a kerb cut, a crosswalk's end. The turn is onto the way
+    after it, and is said so ("Left onto Waterway Veterans Trail", 8 m on, not "Left onto
+    unnamed road"). Kept as `_lead_in` keeps one."""
+    if before is None or after is None or not _nameless(run) or run.metres >= JOG_MIN_M:
+        return False
+    if run.untraced or before.untraced or after.untraced or run.leg != after.leg:
+        return False
+    if any(_circle(r) or _uturn(r) for r in (run, after)) or _street_words(after) == UNNAMED_ROAD:
+        return False
+    if _lead_in_move(before, run) not in TURN_WORDS or _forks(after):
+        return False
+    if _movement_between(run, after) != "straight" or _same_street(before, after):
+        return False
+    return not (run.tier in NEVER_HIDDEN and _rank(after) < _rank(run))
+
+
 def _lead_in_move(before: _Run, run: _Run) -> str | None:
     """The move made off the street into a lead-in: its fork's, else the turn into it. Said
     as the turn onto the way after (`_absorb_tiny`), as the rider makes it at the street, not
@@ -1230,7 +1443,9 @@ def _absorb_tiny(runs: list[_Run]) -> list[_Run]:
                 continue
             # A few metres between two turns is one move (`_connector`), and so is a short
             # unnamed lead-in onto a way carried on straight (`_lead_in`).
-            lead_in = after is not None and _lead_in(before, run, after)
+            lead_in = after is not None and (
+                _lead_in(before, run, after) or _stub(before, run, after)
+            )
             if after is not None and (lead_in or _connector(before, run, after)):
                 move = _lead_in_move(before, run) if lead_in else None
                 _fold_connector(before, run, after)
@@ -2325,6 +2540,31 @@ def _crosswalk_road(crosswalks: list[tuple[float, str]], start: float, end: floa
     return min(near)[1] if near else CROSS_UNNAMED
 
 
+def _road_there(
+    crosswalks: list[tuple[float, str]],
+    events: list,
+    start: float,
+    end: float,
+    ways: frozenset[str] = frozenset(),
+) -> str:
+    """The road crossed in [start, end] where its own event has no name: the crosswalk's
+    (`_crosswalk_road`), else the nearest named event of kind "crossing" within CROSS_NAMED_M
+    about a road that is not one of `ways` (the route's own there), else CROSS_UNNAMED."""
+    road = _crosswalk_road(crosswalks, start, end)
+    if road != CROSS_UNNAMED:
+        return road
+    middle = (start + end) / 2
+    near = [
+        (abs(event.m - middle), name)
+        for event in events
+        if event.kind == "crossing"
+        and start - CROSS_NAMED_M <= event.m <= end + CROSS_NAMED_M
+        and (name := _event_name(event))
+        and not event.road_names & ways
+    ]
+    return min(near)[1] if near else CROSS_UNNAMED
+
+
 def _crossing(
     runs: list[_Run],
     turns: dict[int, _Turn],
@@ -2337,7 +2577,7 @@ def _crossing(
     turns of one leg: a path under CROSS_MAX_M, turned (or forked) into and turned out
     of, with a junction event across a road (CROSS_KINDS) within CROSS_NEAR_M of it, or
     begun or ended on a crosswalk. The event's road, else the crosswalk's
-    (`_crosswalk_road`), else CROSS_UNNAMED, with the event
+    (`_road_there`), else CROSS_UNNAMED, with the event
     matched (None for a crosswalk without one); None where it is not such a stretch."""
     run = runs[i]
     crosswalk = _crosswalk(run)
@@ -2362,7 +2602,7 @@ def _crossing(
     if near:
         middle = (start + end) / 2
         nearest = min(near, key=lambda event: abs(event.m - middle))
-        return _event_name(nearest) or _crosswalk_road(crosswalks, start, end), nearest
+        return _event_name(nearest) or _road_there(crosswalks, events, start, end, ways), nearest
     # Turned left straight off a road onto a crosswalk and out onto a path running on the
     # road's own heading (within FAR_SIDE_PARALLEL_DEG), the crosswalk crossed the road the
     # rider was on (a right only reaches the near kerb): a jog onto a path alongside, said as
@@ -2384,7 +2624,7 @@ def _crossing(
     ):
         return None
     if crosswalk:
-        return _crosswalk_road(crosswalks, start, end), None
+        return _road_there(crosswalks, events, start, end, ways), None
     return None
 
 
@@ -2501,7 +2741,7 @@ def _road_crossed(events: list, at_m: float, run: _Run, crosswalks: list[tuple[f
     nearest junction event across a road (CROSS_KINDS) within CROSS_NEAR_M, else the
     street a path named for it is beside ("Saint Paul Street bike lane", "path beside
     Kemp Mill Road"; `facility.sidepath_street`, `_TRACK_STREET`), else the crosswalk's
-    there (`_crosswalk_road`), else CROSS_UNNAMED."""
+    there or a named crossing's a little further off (`_road_there`), else CROSS_UNNAMED."""
     near = [
         event
         for event in events
@@ -2513,7 +2753,7 @@ def _road_crossed(events: list, at_m: float, run: _Run, crosswalks: list[tuple[f
     return (
         sidepath_street(run.label)
         or (track.group(1) if track else None)
-        or _crosswalk_road(crosswalks, at_m, at_m)
+        or _road_there(crosswalks, events, at_m, at_m, run.names)
     )
 
 
@@ -2521,7 +2761,14 @@ def _road_crossed(events: list, at_m: float, run: _Run, crosswalks: list[tuple[f
 CROSSING_SAID_APART_M = 40.0
 
 
-def _road_crossings(run: _Run, start: float, events: list, used: set[int], scale: float) -> list:
+def _road_crossings(
+    run: _Run,
+    start: float,
+    events: list,
+    used: set[int],
+    scale: float,
+    crosswalks: list[tuple[float, str]] = (),
+) -> list:
     """The busy roads the path stretch `run` (from `start`, in the pieces' measure) crosses
     straight over, for Ride's "Cross Layhill Road" (the owner, 2026-11-03: "when the trail
     crosses the road ... announce that"): each junction event of kind "crossing" inside it
@@ -2535,7 +2782,7 @@ def _road_crossings(run: _Run, start: float, events: list, used: set[int], scale
             continue
         if not start <= event.m < start + run.metres or event.road_names & run.names:
             continue
-        road = _event_name(event) or CROSS_UNNAMED
+        road = _event_name(event) or _crosswalk_road(crosswalks, event.m, event.m)
         if last is not None and last[1] == road and event.m - last[0] < CROSSING_SAID_APART_M:
             continue
         last = (event.m, road)
@@ -2701,6 +2948,8 @@ def describe_both(
     far_side: list[tuple[float, float, float, str, int, str | None]] = []
     # The roads the route's crosswalks cross (`Atom.crossed`), in the pieces' measure.
     crosswalks: list[tuple[float, str]] = []
+    # The route's own line, in the pieces' measure.
+    line = _Line()
     leg_at = 0.0
     sections = _sections(legs, through)
     # The via points within a section: (its point's number, where, in the pieces' measure).
@@ -2712,6 +2961,7 @@ def describe_both(
         if isinstance(content, (int, float)):
             if content > 0:
                 leg_at += float(content)
+                line.add(float(content), None)
                 runs.append(
                     _Run(
                         float(content),
@@ -2735,7 +2985,9 @@ def describe_both(
             for e in events or ()
             if e.kind == "crossing" and leg_at - FAR_SIDE_M <= e.m <= leg_end + FAR_SIDE_M
         ]
-        content = _said_turns(content, crossed_at)
+        content = _other_halves(_said_turns(_circles_crossed(content), crossed_at))
+        for atom in content:
+            line.add(atom.metres, atom.bearing)
         content, found = _circle_exits(content)
         exits.update(found)
         far_side.extend(
@@ -2793,8 +3045,6 @@ def describe_both(
         before = runs[i - 1]
         same = _same_street(before, run)
         found = matched.get(i)
-        if found is not None:
-            used.add(found)
         movement = _movement_between(before, run)
         # At a fork the route's way is said beside the other branch, whatever the
         # street (a bend along one street, or a new name straight on, says nothing);
@@ -2804,6 +3054,18 @@ def describe_both(
             turn = _turn_at(before, run)
             if movement in ("left", "right") and turn is not None and abs(turn) > BEAR_MAX_DEG:
                 movement = "right" if turn > 0 else "left"
+        # Only where the turn is said at its own corner: a few metres folded in at either side
+        # put it at another.
+        drawn = movement
+        read = run.first is not None and (run.first.turn is not None or _forks(run))
+        if read and not before.folded_end and not run.folded_start:
+            movement = _as_the_line_bends(movement, line.bends(starts[i]))
+        if same and movement == "straight" and drawn != "straight":
+            # The line runs straight on along one way: nothing to say, any junction its own.
+            matched.pop(i, None)
+            continue
+        if found is not None:
+            used.add(found)
         event = events[found] if found is not None else None
         if movement is None and event is not None:
             movement = event.movement.value
@@ -2831,6 +3093,8 @@ def describe_both(
             if shape is not None and movement in ("left", "right"):
                 if (shape["out"] > 0) != (movement == "right"):
                     shape = None
+            elif shape is not None and movement != drawn:
+                shape = None
         circle = exits.get(id(run.first)) if run.first is not None else None
         exit = None
         # Off a circle back onto the street it was entered from too: the exit is said, not
@@ -2839,7 +3103,10 @@ def describe_both(
             exit = {"number": circle["number"], "circle": circle["circle"]}
             shape = circle["shape"]
         # A U-turn is said as one, never "to stay on" the way.
-        stay = same and exit is None and movement != "uturn"
+        # Nor where the name said changes though the two share another ("US 29", then "Francis
+        # Scott Key Bridge"): that is the new name to look for, not a way to stay on.
+        renamed = before.label and run.label and not _said_alike(before.label, run.label)
+        stay = same and exit is None and movement != "uturn" and not renamed
         turns[i] = _Turn(movement, event, stay, shape, exit)
     # The junctions within a connector folded into a turn (`_fold_connector`) are that
     # turn's one junction, the busiest said with it: never a standalone entry left over.
@@ -2967,15 +3234,17 @@ def describe_both(
         found = max(near, key=lambda index: events[index].m)
         turn.shape = None
         used.add(found)
+        at_m = events[found].m
+        name = _event_name(events[found]) or _road_there(crosswalks, events, at_m, at_m, ways)
         if events[found].m >= starts[i] - JUNCTION_M and _beside(runs[i - 1], events[found]):
             # The road the path ran beside: the turn itself takes the route over it (the
             # owner, 2026-11-11, west on Kenyon Street's track on its left side, right onto
             # Warder Street: "This isn't the correct symbol for this manuver"). One turn,
             # said plainly at the crossing's control, drawn with the road alongside.
-            turn.over = _event_name(events[found]) or CROSS_UNNAMED
+            turn.over = name
             turn.over_event = events[found]
             continue
-        turn.across = _event_name(events[found]) or CROSS_UNNAMED
+        turn.across = name
         turn.across_event = events[found]
         if turn.event is None:
             turn.event = events[found]
@@ -2997,6 +3266,27 @@ def describe_both(
         ):
             used.discard(index)
             turn.event = None
+    # The junction that names a crossing is said with it, never again a few metres on.
+    for i, (event, _shape) in crossed_by.items():
+        index = next((k for k, e in enumerate(events) if e is event), None)
+        if index is not None and index not in used and turns[i].event is None:
+            used.add(index)
+            turns[i].event = event
+    # The road a turn is said to cross is not listed again a few metres on, where its own
+    # event stands (`_road_there`): one crossing. A flagged one keeps its own entry.
+    for i, turn in turns.items():
+        said = (turn.cross or turn.across or "").lower()
+        span = runs[i].metres if turn.cross else 0.0
+        for index, event in enumerate(events):
+            if (
+                index not in used
+                and event.kind == "crossing"
+                and not event.flagged
+                and said
+                and said == (_event_name(event) or "").lower()
+                and starts[i] - CROSS_NAMED_M <= event.m <= starts[i] + span + CROSS_NAMED_M
+            ):
+                used.add(index)
     for i, turn in turns.items():
         if turn.over_event is not None and turn.event is None:
             turn.event = turn.over_event
@@ -3021,7 +3311,9 @@ def describe_both(
         severity = None
         if turn is not None and turn.event is not None and turn.event.flagged:
             severity = turn.event.severity
-        crossings = _road_crossings(run, starts[i], events, used, scale) if run.path else []
+        crossings = (
+            _road_crossings(run, starts[i], events, used, scale, crosswalks) if run.path else []
+        )
         entries.append(
             (
                 (start, 1, i),

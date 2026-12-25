@@ -4,6 +4,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { registerHooks } from "node:module";
 import { act } from "react";
+import { featureFilter } from "@maplibre/maplibre-gl-style-spec";
 import { click, render } from "./testSupport/render.ts";
 
 // MapLibre needs WebGL: its Map is a stand-in that keeps sources, layers and listeners, and its Marker puts its element
@@ -379,6 +380,55 @@ test("closure signs that would overlap are one with a count and a spoken name, r
   assert.equal(dashed().length, 2);
   assert.ok(far.isConnected && !heap.isConnected);
   assert.match(document.activeElement?.getAttribute("aria-label") ?? "", /Church St/);
+});
+
+test("a winter closure has its own sign, there only zoomed in, and zooming out leaves the focus on the map", async () => {
+  const winter = (id: string, lon: number, effect: string) => ({
+    id, source: "reviewer", source_name: "gaptrail.org", url: null, kind: "closed", severity: "red", winter: true, title: "Closed", road: null, when_text: "Closed through Mar 31", start: null, end: null,
+    effect, delay_s: null, effect_text: "Routes go round it.", can_bypass: false, bypassed: false, from_m: null, to_m: null, point: [lon, 38.91], line: [],
+  });
+  const lane = { ...winter("lane", -77.3, "none"), winter: false, kind: "lane", severity: "amber", title: "Lane St" };
+  const closures = [winter("far", -77.2, "none"), winter("round", -77.04, "routed_round"), lane, winter("by the lane", -77.3, "none")];
+  const screen = await render(<MapView {...propsWith({ route: { ...ROUTE, bikeshare: null, transit: null, work_zones: { closures } } })} />);
+  const map = maps[maps.length - 1];
+  const zoomTo = (zoom: number) =>
+    act(async () => {
+      map.zoom = zoom;
+      map.fire("zoom");
+    });
+  const signs = () => [...screen.container.querySelectorAll<HTMLButtonElement>("button.closure-winter")];
+  await zoomTo(13.9);
+  assert.equal(signs().length, 1, "only the one the route goes round");
+  const kept = signs()[0];
+  await zoomTo(14);
+  assert.equal(signs().length, 3, "at 14 itself, though the zoom moved little");
+  assert.match(signs()[0].getAttribute("aria-label")!, /^Closed for winter\./);
+  const canvas = (map as unknown as { getCanvas(): HTMLCanvasElement }).getCanvas();
+  canvas.tabIndex = 0;
+  screen.container.append(canvas);
+  const at = (n: number) => signs().find((s) => (s.querySelector(".closure-count")?.textContent ?? "1") === String(n) && s !== kept)!;
+  at(1).focus();
+  await zoomTo(13.95);
+  assert.equal(signs().length, 1);
+  assert.equal(document.activeElement, canvas, "the focus goes to the map");
+  // Joined with one that stays, the focus goes on to that one's sign.
+  await zoomTo(14);
+  at(2).focus();
+  await zoomTo(13.95);
+  assert.match(document.activeElement?.getAttribute("aria-label") ?? "", /^Bike lane blocked: Lane St/);
+});
+
+test("a closed stretch's line has a white casing, and a winter one's line and casing come at the same zoom as its sign", async () => {
+  await render(<MapView {...propsWith({})} />);
+  const map = maps[maps.length - 1];
+  await act(async () => map.fire("load"));
+  type Line = { paint: Record<string, unknown>; filter: unknown };
+  const layer = (id: string) => map.layers.find((l) => l.id === id) as unknown as Line;
+  assert.equal(layer("closure-casing").paint["line-color"], "#ffffff");
+  const shown = (id: string, near: number, zoom: number) => featureFilter(layer(id).filter as never, `layers[${id}].filter`).filter({ zoom } as never, { type: 2, properties: { near, maybe: 0 } } as never);
+  for (const id of ["closure-casing", "closure-line"]) {
+    assert.deepEqual([shown(id, 0, 12), shown(id, 1, 13), shown(id, 1, 14)], [true, false, true], id);
+  }
 });
 
 test("a closure's card reads what is closed, until when, what the route does, then the source; a park notice shows its whole text", async () => {

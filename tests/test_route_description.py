@@ -681,6 +681,10 @@ def test_an_unnamed_way_takes_its_trail_relation_name_before_the_street_side_nam
             (12, None, "Short Trail", routing.RELATION_NAME_MIN_RUN_M),
             (13, "Blair Road Northwest bike lane", "East Coast Greenway", long_run),
             (14, "Blair Road Northwest bike lane", "Short Trail", routing.RELATION_NAME_MIN_RUN_M),
+            # A state's bike route is a number, not a name; one in brackets is dropped.
+            (15, "path beside River Road", "MDBR 190", long_run),
+            (16, None, "MDBR 28", long_run),
+            (17, None, "Old Georgetown Road (MDBR 187)", long_run),
         ):
             cursor.execute(
                 f"INSERT INTO {live}.segment (osm_way_id, ordinal, geometry, stress_tier, "
@@ -690,13 +694,15 @@ def test_an_unnamed_way_takes_its_trail_relation_name_before_the_street_side_nam
                 "%s, %s, %s, true)",
                 [way, side, trail, run],
             )
-    pieces = [routing.Piece(w, -77.0, 38.9, 10.0, (), "cycleway") for w in range(7, 15)]
+    pieces = [routing.Piece(w, -77.0, 38.9, 10.0, (), "cycleway") for w in range(7, 18)]
     names = routing.sidepath_names_of(pieces)
     assert names == {
         7: "Some Trail",
         8: "Mount Vernon Trail",
         13: "Blair Road Northwest bike lane",
         14: "Blair Road Northwest bike lane",
+        15: "path beside River Road",
+        17: "Old Georgetown Road",
     }
     assert isinstance(names[7], describe.RelationName)
     assert isinstance(names[8], describe.RelationName)

@@ -16,10 +16,16 @@ import { useSyncExternalStore } from "react";
 import { decodePlan, encodePlan } from "./planHash.ts";
 import { TRIP_DIALS, startDials as startDialsFor, type Dials } from "./dials.ts";
 import { tripKept } from "./rideTypeDialog.ts";
-import { presetLabel, resolvePreset, type PresetId } from "./presets.ts";
+import { partsOf, presetLabel, resolvePreset, rideIdOf, withMotor, type PresetId, type RideId } from "./presets.ts";
 
 export const OWN_KEY = "routemaker.own-ride-types";
 export const GO_OWN_KEY = "routemaker.go-own-ride-type";
+/**
+ * In GO_OWN_KEY and the account's "goOwn" in place of an own one's id: Go starts on My Go's ride with its motor on (an
+ * e-bike ride type, lib/presets.ts EbikeId). My Go's ride itself stays the regular type, which is all the server and an
+ * older app know: to them this is an own one no longer in the list, so they start on the regular type.
+ */
+const GO_EBIKE = "ebike";
 /** At most this many (the account's check, src/core/accounts.py OWN_MAX). */
 export const OWN_MAX = 20;
 export const OWN_NAME_MAX = 40;
@@ -126,13 +132,24 @@ export function matchingOwn(list: readonly OwnRideType[], preset: PresetId, dial
 let current: OwnRideType[] | null = null;
 let goOwn: string | null | undefined;
 const listeners = new Set<() => void>();
-let snap: { list: OwnRideType[]; goOwn: string | null } | null = null;
+interface Own {
+  list: OwnRideType[];
+  /** The one Go starts on. */
+  goOwn: string | null;
+  /** Go starts on My Go's ride as an e-bike. */
+  goEbike: boolean;
+}
+let snap: Own | null = null;
 
-function snapshot(): { list: OwnRideType[]; goOwn: string | null } {
+/** What Go starts on beside My Go's ride, where it still means something: one in the list, or its e-bike type. */
+export const goOwnFits = (id: string | null | undefined, list: readonly OwnRideType[]): boolean => id === GO_EBIKE || list.some((o) => o.id === id);
+
+function snapshot(): Own {
   if (current === null) current = readOwn();
   if (goOwn === undefined) goOwn = readGoOwn();
   const go = goOwn && current.some((o) => o.id === goOwn) ? goOwn : null;
-  if (!snap || snap.list !== current || snap.goOwn !== go) snap = { list: current, goOwn: go };
+  const goEbike = go === null && goOwn === GO_EBIKE;
+  if (!snap || snap.list !== current || snap.goOwn !== go || snap.goEbike !== goEbike) snap = { list: current, goOwn: go, goEbike };
   return snap;
 }
 
@@ -160,7 +177,19 @@ export function setOwn(list: readonly OwnRideType[], store: Store | null = local
 export function setGoOwn(id: string | null, store: Store | null = local()): void {
   goOwn = id;
   write(store, GO_OWN_KEY, id);
+  // The account keeps it with the list (lib/accountSettings.ts), so there is one, though empty.
+  if (id !== null) write(store, OWN_KEY, JSON.stringify(snapshot().list));
   tell();
+}
+
+/** The built-in ride type Go starts on, by My Go's ride. */
+export const goRide = (ride: PresetId | null, goEbike: boolean): RideId => withMotor(ride ?? "default", goEbike);
+
+/** Makes a built-in ride type Go's, none of the rider's own; answers My Go's ride for it. */
+export function setGoRide(id: RideId): PresetId | null {
+  const { preset, ebike } = partsOf(id);
+  setGoOwn(ebike ? GO_EBIKE : null);
+  return preset === "default" ? null : preset;
 }
 
 /** Whether saving under this name needs a place the list does not have (OWN_MAX kept, none of that name). */
@@ -251,10 +280,10 @@ const subscribe = (listener: () => void) => {
   };
 };
 
-const EMPTY = { list: [] as OwnRideType[], goOwn: null };
+const EMPTY: Own = { list: [], goOwn: null, goEbike: false };
 
 /** The rider's own ride types and which one Go starts on, kept current. */
-export function useOwnRideTypes(): { list: OwnRideType[]; goOwn: string | null } {
+export function useOwnRideTypes(): Own {
   return useSyncExternalStore(subscribe, snapshot, () => EMPTY);
 }
 
@@ -277,7 +306,7 @@ export function useCreateRequests(): number {
 }
 
 /** This device's, read once (Go's first ride type, before React). */
-export function ownNow(): { list: OwnRideType[]; goOwn: string | null } {
+export function ownNow(): Own {
   return snapshot();
 }
 
@@ -292,7 +321,7 @@ export function shareJson(name: string, preset: PresetId, dials: Dials): string 
   for (const [key, value] of Object.entries(decodePlan(ownPlan(preset, dials)).dials)) {
     if (value !== undefined && value !== null) settings[key] = value;
   }
-  return JSON.stringify({ kind: SHARE_KIND, version: 1, name: ownName(name) || presetLabel(preset), rideType: preset, settings }, null, 2);
+  return JSON.stringify({ kind: SHARE_KIND, version: 1, name: ownName(name) || presetLabel(rideIdOf(preset, dials)), rideType: preset, settings }, null, 2);
 }
 
 /**
@@ -317,7 +346,7 @@ export function readShareJson(text: string): { name: string; preset: PresetId; d
     const decoded = decodePlan(ownPlan(preset, { ...startDialsFor(preset), ...settings } as Dials));
     if (decoded.preset !== preset) return null;
     const name = typeof b.name === "string" ? ownName(b.name) : "";
-    return { name: name || presetLabel(preset), preset, dials: decoded.dials };
+    return { name: name || presetLabel(rideIdOf(preset, decoded.dials)), preset, dials: decoded.dials };
   } catch {
     return null;
   }

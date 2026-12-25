@@ -8,21 +8,25 @@ No comparison of its own: the changed roads are Review's rebuild list
 `import_cloud_build`'s.
 
 Private by what it reads. Only the two segment schemas, Review's rebuild rows (computed here
-from those two schemas and rolled back, so nothing is left in the database) and
-reference/counties.geojson. Never riders' suggestions, the pending agencies' ratings, overrides
-and their reasons, accounts, or a setting that names a server
+from those two schemas and rolled back, so nothing is left in the database),
+reference/counties.geojson and the row counts of the build's own spot-fixes.csv. Never riders'
+suggestions, the pending agencies' ratings, overrides and their reasons, accounts, or a setting
+that names a server
 (tests/test_change_report.py holds it to that list).
 """
 
 from __future__ import annotations
 
+import csv
 import json
 from dataclasses import asdict
+from pathlib import Path
 
 from django.conf import settings
 from django.db import connection, transaction
 
 from pipeline.schema import validate_schema_name
+from pipeline.spot_fixes import FIXED, LISTED, REPORT_NAME
 from pipeline.variants import Variant
 from routemaker.agency_lts import source_name
 
@@ -209,12 +213,25 @@ def changed_roads(old: str, new: str, build: str) -> dict:
     return found
 
 
+def spot_fixes() -> dict[str, int] | None:
+    """How many roads the last rebuild here fixed and listed (`pipeline.spot_fixes`), each
+    counted once; None where its report cannot be read."""
+    path = Path(settings.REBUILD_WORK_DIR) / "reports" / REPORT_NAME
+    try:
+        with path.open(encoding="utf-8", newline="") as handle:
+            found = {(row["kind"], row["way"]) for row in csv.DictReader(handle)}
+    except (OSError, KeyError, ValueError):
+        return None
+    return {kind: sum(k == kind for k, _way in found) for kind in (FIXED, LISTED)}
+
+
 def facts(old: str, new: str, build: str, old_build: str = "", old_is_home: bool = True) -> dict:
     """Everything the page's figures come from, as plain JSON. A part that fails is left out
     and named in `missing`, so one bad query does not cost the rest."""
     validate_schema_name(old)
     validate_schema_name(new)
     out: dict = {"build": build, "old_build": old_build, "old_is_home": old_is_home, "missing": []}
+    out["spot_fixes"] = spot_fixes()
     # Where each area is, to say which have no test route.
     out["boxes"] = {n: [box] for n, box in settings.COVERAGE_AREAS.items()}
     out["boxes"] |= {n: a["boxes"] for n, a in settings.COVERAGE_JOINED.items()}

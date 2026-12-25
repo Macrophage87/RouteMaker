@@ -11,6 +11,7 @@ import {
   cueWords,
   inSentence,
   jogShortWords,
+  saysShort,
   phasesFor,
   type Cue,
   type Phase,
@@ -98,7 +99,7 @@ export function weakNoteAfterMs(
 /** An estimated turn's words: the same sentence, said as "about". */
 export function estimatedSpoken(cue: Cue, phase: Phase, distanceM: number, first: boolean): string {
   if (phase === "now") return t("About here: {cue}", { cue: cueSpoken(cue, "now", 0) });
-  const text = phase === "prepare" && !first && cue.then?.length && cue.movement ? jogShortWords(cue) : cueWords(cue, true);
+  const text = phase === "prepare" && !first && saysShort(cue) ? jogShortWords(cue) : cueWords(cue, true);
   return t("In about {distance}, {cue}", { distance: spokenDistance(distanceM), cue: inSentence(cue, text) });
 }
 

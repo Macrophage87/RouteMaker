@@ -143,7 +143,7 @@ export class ViaMarks {
     return point;
   }
 
-  // A ride's own via points, none the rider placed (lib/navigate.ts loopShapePoint, a loop's way home): never said,
+  // A ride's own via points, none the rider placed (lib/replanning.ts loopShapePoint, a loop's way home): never said,
   // and left out of the plan End ride leaves behind.
   private readonly shapes = new WeakSet<LonLat>();
 

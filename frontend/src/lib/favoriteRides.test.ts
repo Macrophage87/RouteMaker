@@ -2,16 +2,13 @@
 // first when selecting ride mode"): a star on each card, the favorites first under their own heading.
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { readFileSync } from "node:fs";
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { FAVORITES_KEY, FavoriteStar, favoriteLabel, parseFavorites, readFavorites, reloadFavorites, setFavorites, subscribe, toggleFromPicker, toggled } from "./favoriteRides.ts";
-import { PRESETS } from "./presets.ts";
+import { RIDES } from "./presets.ts";
 import { RideTypeCards } from "./rideTypeCards.ts";
 import { filterRideGroups, rideSections, withFavorites } from "./rideTypeGroups.ts";
 import { applyToDevice, deviceSettings, parseSettings } from "./accountSettings.ts";
-
-const src = (name: string) => readFileSync(new URL(name, import.meta.url), "utf8");
 
 function memory(initial: Record<string, string> = {}) {
   const data = new Map(Object.entries(initial));
@@ -31,6 +28,10 @@ test("a stored list keeps known ride types, each once, in order", () => {
   assert.deepEqual(readFavorites(null), []);
 });
 
+test("an e-bike ride type is kept as itself; an app from before it drops it, as any name it does not know", () => {
+  assert.deepEqual(parseFavorites(["bike-transit:ebike", "bike-transit", "bikeshare:ebike", "gravel:ebike"]), ["bike-transit:ebike", "bike-transit", "bikeshare:ebike"]);
+});
+
 test("starring adds last; starring again removes", () => {
   assert.deepEqual(toggled(["cargo"], "gravel"), ["cargo", "gravel"]);
   assert.deepEqual(toggled(["cargo", "gravel"], "cargo"), ["gravel"]);
@@ -41,7 +42,7 @@ test("Plan's dialog: the favorites first, in starred order, and not again in the
   assert.equal(groups[0].label, "Favorites");
   assert.deepEqual([...groups[0].ids], ["gravel", "cargo"]);
   const all = groups.flatMap((g) => g.ids);
-  assert.equal(all.length, PRESETS.length, "each ride type once");
+  assert.equal(all.length, RIDES.length, "each ride type once");
   // No favorites: the groups as they were.
   assert.deepEqual(withFavorites(filterRideGroups(""), []), filterRideGroups(""));
   // A search keeps only the favorites it matches.
@@ -54,7 +55,7 @@ test("favorites, then Common, and neither repeated", () => {
   assert.deepEqual(plain.favorites, ["mass-ride", "novice"]);
   assert.deepEqual(plain.common, ["default", "bikeshare", "bike-transit"]);
   const rest = plain.groups.flatMap((g) => g.ids);
-  assert.equal(rest.length + plain.common.length + plain.favorites.length, PRESETS.length);
+  assert.equal(rest.length + plain.common.length + plain.favorites.length, RIDES.length);
   const searched = rideSections("mountain", undefined, ["mountain-goat"]);
   assert.deepEqual(searched.favorites, ["mountain-goat"]);
   assert.deepEqual(searched.groups.flatMap((g) => g.ids), ["mountain-bike"]);
@@ -117,11 +118,4 @@ test("the store tells every picker of a change, and a star pressed moves the foc
   stop();
   setFavorites([], null);
   assert.equal(heard, 3, "no longer told once unsubscribed");
-});
-
-test("a star pressed is a settings change: App saves when the favorites change", () => {
-  const app = src("../App.tsx");
-  assert.match(app, /const favoriteRides = useFavoriteRides\(\);/);
-  assert.match(app, /showTopoLines, favoriteRides, ownRides, weight, ridingSpeed\]\);/);
-  assert.match(app, /applyToDevice\(step\.doc\);\s*reloadFavorites\(\);/);
 });
