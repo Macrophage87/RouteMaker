@@ -286,6 +286,13 @@ class TestApi:
         body = self.ask(client, SHARE_TYPE, bike="ebike", novice_legs=True)
         assert body["variant"] == presets.variant_for_ride("novice", "weekday_offpeak")
         assert {b["cycling_speed"] for b in bicycles(fake)} == {presets.BIKESHARE_EBIKE_SPEED_KMH}
+        # The answer keeps the motor: a ride's re-plan, its GPX and its link read it there.
+        assert body["dials"]["assist"] is True
+        router(standard_router())
+        own = self.ask(client, OWN_TYPE, assist=True, novice_legs=True)
+        assert own["dials"]["assist"] is True
+        router(standard_router())
+        assert self.ask(client, OWN_TYPE, novice_legs=True)["dials"]["assist"] is False
 
     @pytest.mark.parametrize(
         ("preset", "extra"),

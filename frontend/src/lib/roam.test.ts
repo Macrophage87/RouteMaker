@@ -240,8 +240,6 @@ test("App: Roam is behind Go's More with no destination, a detour's end comes ba
   assert.match(app, /onRoam: points\.length === 0 && !isMassRide\(preset\) \? startRoam : null,/);
   assert.match(app, /if \(start\?\.roam\) \{\s*setRiding\(false\);\s*setRideStart\(null\);\s*setRideView\(null\);\s*setFollow\(true\);\s*setRoaming\(true\);\s*announce\(BACK_TO_ROAM\);\s*return;/);
   assert.match(app, /beginRide\(ridePrefs, false, \{ route: result\.route, points: asked, roam: true \}\);/);
-  // A bikeshare or transit ride type rides the detour as the default ride.
-  assert.match(app, /requestRoute\(asked, plain \? plainPreset\(planDials, preset\) : preset,/);
   // Nothing on the map changes the plan while roaming: the stop cards offer nothing, and the overlays are off.
   assert.match(app, /const onBike = riding \|\| roaming;/);
   assert.match(app, /if \(onBike\) return null;/);

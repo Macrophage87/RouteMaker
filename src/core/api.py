@@ -7173,6 +7173,8 @@ def _transit_body(body: RouteIn, started: float | None) -> dict:
             # The ride type asked for, whichever ride type priced its bike leg.
             answered["preset"] = body.preset
             answered["novice"] = None
+            # Novice prices its bike leg without a motor: the bike ridden still has one.
+            answered["dials"]["assist"] = motor
             return answered
         except (routing.RouterUnavailable, routing.DeadlineExceeded) as error:
             logger.warning("transit plan: the answer's line was not routed: %s", error)

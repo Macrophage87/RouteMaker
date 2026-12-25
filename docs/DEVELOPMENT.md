@@ -5590,7 +5590,8 @@ which takes the no-trail graph alone, as before). `routing.plan` plans such a ri
 (`_plan_twice`) only where `routing.weekend_closure_near` finds a way whose
 `segment.car_free_when` holds `weekend` in the box round the ride's start, stops and end, padded
 by `WEEKEND_CLOSURE_BUFFER_M` (3 km; Claude's default, not measured). The weekend graph differs
-from the standard one only on those ways, so a ride with none near gains nothing from it. The
+from the standard one only on those ways, so a ride with none near gains nothing from it.
+A transit trip's candidate rides on an e-bike are priced on the e-bike graph alone; only the drawn line is planned twice. The
 check is one `EXISTS` read of the live segment table through its ride-layer index
 (`RIDE_INDEX_PREDICATE` holds every timed closure); not the first route's corridor, as the
 weekend route can go somewhere else. Where the table cannot be read, both plans are made. Where

@@ -3689,7 +3689,7 @@ export function App() {
   const pickRide = (id: PresetId) => {
     // One of the rider's own in use: a press on the ride type it is made from is that ride type as it comes.
     if (id === preset && !ownInUse) return;
-    choosePreset(id, mtbChosen(preset, id, chooseRideType(id, carries(id) ? "cargo" : null, dials)));
+    choosePreset(id, mtbChosen(preset, id, chooseRideType(id, carries(id) ? "cargo" : null, dials, preset)));
     announceExtra(`${presetSaid(id)}.`);
     // Go's sheet back to its totals, where the new ride type's time shows (P3; Mass Ride's was off-screen).
     if (modeRef.current === "go" && viewNow.current === "planner") scrollPanelToTop();

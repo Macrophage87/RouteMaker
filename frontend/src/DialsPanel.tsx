@@ -446,7 +446,7 @@ export const DialsPanel = planScoped(function DialsPanel({ preset, dials, onComm
           {t("Electric assist")}
         </label>
       )}
-      {view.assistNote && preset === "bike-transit" && <p className="hint">{t("Your choice also resets the Hills slider.")}</p>}
+      {view.assistToggle && preset === "bike-transit" && <p className="hint">{t("Your choice also resets the Hills slider.")}</p>}
       {view.assistNote && preset !== "bike-transit" && (
         <Bullets className="hint" text={t("E-bike rules, a little faster. Hills still count. With a strong motor, move Hills toward Fastest.")} />
       )}

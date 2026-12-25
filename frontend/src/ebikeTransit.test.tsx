@@ -6,7 +6,7 @@ import { DialsPanel } from "./DialsPanel.tsx";
 import { LegRows } from "./LegRows.tsx";
 import type { DockInfo, DocksAnswer } from "./lib/bikeshareDocks.ts";
 import type { RouteResponse, TransitPlan, TransitStep } from "./lib/api.ts";
-import { dialFields, startDials, type Bike, type Dials } from "./lib/dials.ts";
+import { dialFields, plainPreset, startDials, type Bike, type Dials } from "./lib/dials.ts";
 import { dockRunOut, pickupOutSaid } from "./lib/dockWatch.ts";
 import type { LonLat } from "./lib/geo.ts";
 import { ownPlan } from "./lib/ownRideTypes.ts";
@@ -58,6 +58,7 @@ test("Own bike + transit: Electric assist off to start; on, it moves Hills, is s
   const { screen, press, now } = await panel("bike-transit");
   assert.equal(screen.all("radio", /^E-bike/).length, 0);
   assert.equal(asked("bike-transit", now()).assist, undefined);
+  assert.match(screen.text(), /resets the Hills slider/, "said before it is pressed");
   await press("checkbox", "Electric assist");
   assert.equal((screen.get("checkbox", "Electric assist") as HTMLInputElement).checked, true);
   assert.match(screen.text(), /Your choice also resets the Hills slider\./);
@@ -65,6 +66,19 @@ test("Own bike + transit: Electric assist off to start; on, it moves Hills, is s
   assert.deepEqual([sent.assist, sent.hills, sent.linked.assist], [true, startDials("ebike").hills, true]);
   await press("checkbox", "Electric assist");
   assert.deepEqual(now(), startDials("bike-transit"));
+});
+
+test("from E-bike or an assisted Cargo, Own bike + transit starts with the motor on; from any other ride type, off", () => {
+  const on = startDials("bike-transit", null, null, true);
+  assert.deepEqual(choose("bike-transit", null, startDials("ebike"), "ebike"), on);
+  assert.deepEqual(choose("bike-transit", null, startDials("cargo", "cargo", null, true), "cargo"), on);
+  assert.deepEqual(choose("bike-transit", null, startDials("default"), "default"), startDials("bike-transit"));
+  assert.equal(choose("bikeshare-transit", null, startDials("ebike"), "ebike").bike, undefined, "a share bike is not theirs");
+});
+
+test("a detour from a transit trip rides as E-bike on an own e-bike, else as Everyday", () => {
+  assert.equal(plainPreset(startDials("bike-transit", null, null, true), "bike-transit"), "ebike");
+  assert.equal(plainPreset(startDials("bike-transit"), "bike-transit"), "default");
 });
 
 test("Cargo's Electric assist still leaves its Hills where they are", async () => {
