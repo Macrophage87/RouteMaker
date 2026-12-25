@@ -166,6 +166,7 @@ case "$1 $2" in
       */failed/REASON.txt) cat "$FAKE_DIR/reason" 2>/dev/null || exit 1 ;;
       */status.txt) cat "$FAKE_DIR/status" 2>/dev/null || exit 1 ;;
       */owner.txt) cat "$FAKE_DIR/owner" 2>/dev/null || exit 1 ;;
+      */out/SHA256SUMS) cat "$FAKE_DIR/out_sums" 2>/dev/null || exit 1 ;;
       */in/SHA256SUMS)
         [ ! -e "$FAKE_DIR/no_sums" ] || exit 1
         for f in db.tar extracts.tar MANIFEST.txt; do
@@ -2141,6 +2142,33 @@ def test_restamp_is_refused_when_areas_name_others_than_the_old_runs(s3) -> None
     assert not s3.new_in.exists()
 
 
+def test_restamp_takes_new_areas_only_with_their_reference_folder(s3) -> None:
+    """A trial of areas the PC has no room for: an old dump, a reference folder made elsewhere."""
+    text = "the reference folder of the new states"
+    tar = s3.root / "s3" / "bucket" / "trial" / "reference.tar"
+    tar.parent.mkdir()
+    tar.write_text(text)
+    good = hashlib.sha256(text.encode()).hexdigest()
+    new = ("--areas", "dc-baltimore,west-virginia", "--restamp", "cloud-20261222-map")
+    (s3.root / "live" / "src" / "config" / "areas").mkdir(parents=True)
+    (s3.root / "live" / "src" / "config" / "areas" / "west-virginia.json").touch()
+    assert "was dumped for other areas" in s3.run(*new, NEW_URL).stderr
+    ref = ("--reference-tar", "s3://bucket/trial/reference.tar", "--reference-sha256")
+    refused = s3.run(*new, *ref[:2], NEW_URL)
+    assert refused.returncode == 2 and "its sha256" in refused.stderr
+
+    done = s3.run(*new, *ref, good, NEW_URL)
+
+    assert done.returncode == 0, done.stdout + done.stderr
+    assert (s3.new_in / "reference.tar").read_text() == text
+    assert (s3.new_in / "db.tar").read_text() == "the db.tar of the old run\n"
+    check = subprocess.run(["sha256sum", "--strict", "-c", "SHA256SUMS"], cwd=s3.new_in)
+    assert check.returncode == 0
+    manifest = (s3.new_in / "MANIFEST.txt").read_text().splitlines()
+    areas = [line for line in manifest if line.startswith("areas=")]
+    assert areas == ["areas=dc-baltimore,west-virginia"]
+
+
 def test_restamp_is_refused_onto_a_run_with_other_inputs(s3) -> None:
     s3.new_in.mkdir(parents=True)
     (s3.new_in / "SHA256SUMS").write_text("0" * 64 + "  db.tar\n")
@@ -2188,3 +2216,84 @@ def test_a_look_at_s3_with_no_answer_is_asked_again(s3) -> None:
 
     assert done.returncode == 0, done.stdout + done.stderr
     assert "no answer from S3 (try 1 of 2)" in done.stdout
+
+
+BIG = ("--places-limit-min", "240", "--report-wait-min", "90", "--disk-gb", "260")
+RATE = ("--rate-areas", "west-virginia,maryland-delaware")
+
+
+def test_a_big_runs_limits_go_to_the_box_and_stay_in_the_carry_on_command(fake) -> None:
+    (fake.dir / "invocation").write_text("Failed\n")
+
+    done = fake.run(*BIG, *RATE, "--no-import", URL)
+
+    assert done.returncode == 1
+    _, ubuntu = fake.box_scripts()
+    assert f"box_args=({' '.join(BIG + RATE)} )" in ubuntu.replace("\\,", ",")
+    line = f"scripts/cloud/launch.sh --no-send {' '.join(BIG + RATE)} --no-import {URL}"
+    assert line in done.stderr, "a pasted carry-on must not import on this PC either"
+
+
+@pytest.mark.parametrize("option", BIG[::2])
+def test_a_limit_must_be_a_whole_number(fake, option) -> None:
+    done = fake.run(option, "lots", URL)
+
+    assert done.returncode == 2 and f"{option} must be a whole number" in done.stderr
+    assert not fake.calls()
+
+
+def test_no_import_leaves_the_result_in_the_bucket(fake) -> None:
+    done = fake.run("--no-import", URL)
+
+    assert done.returncode == 0, done.stdout + done.stderr
+    assert not fake.called("import-result.sh")
+    assert fake.called("ec2 stop-instances"), "the box is still stopped"
+    assert f"done: the result stays at {URL}/out/" in done.stdout
+
+
+TO_RATE = (
+    "ways-to-rate.jsonl.gz",
+    "groups-to-rate.jsonl.gz",
+    "to-rate-summary.json",
+    "junctions-to-rate.jsonl.gz",
+    "junction-nodes.tsv",
+)
+
+
+@pytest.mark.parametrize("missing", [(), TO_RATE[:1], TO_RATE])
+def test_the_files_to_rate_that_did_not_come_are_named_at_home(fake, missing) -> None:
+    sent = [name for name in ("staging.dump", *TO_RATE) if name not in missing]
+    (fake.dir / "out_sums").write_text("".join(f"{'0' * 64}  {name}\n" for name in sent))
+
+    done = fake.run(*RATE, "--no-import", URL)
+
+    assert done.returncode == 0, done.stdout + done.stderr
+    warned = [line for line in done.stdout.splitlines() if "WARNING" in line]
+    assert len(warned) == bool(missing)
+    if missing:
+        assert f"no {' '.join(missing)} in {URL}/out/" in warned[0]
+        assert "done, but without all the files to rate" in done.stdout
+    else:
+        assert f"done: the result stays at {URL}/out/" in done.stdout
+
+
+def test_a_list_of_files_that_cannot_be_read_is_not_taken_as_all_there(fake) -> None:
+    done = fake.run(*RATE, "--no-import", URL)
+
+    assert done.returncode == 0, done.stdout + done.stderr
+    assert f"WARNING: could not read {URL}/out/SHA256SUMS" in done.stdout
+
+
+def test_nothing_sent_or_installed_asks_for_no_sudo(fake) -> None:
+    (fake.dir / "sudo_refused").touch()
+
+    done = fake.run("--no-send", "--no-import", URL)
+
+    assert done.returncode == 0, done.stdout + done.stderr
+
+
+def test_no_import_is_refused_with_a_swap(fake) -> None:
+    done = fake.run("--no-import", "--swap", URL)
+
+    assert done.returncode == 2 and "--no-import" in done.stderr
+    assert not fake.calls()

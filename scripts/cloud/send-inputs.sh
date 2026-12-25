@@ -74,6 +74,12 @@
 #                    migration that leaves the dumped tables alone is refused too). Also
 #                    refused when OLD's areas are not this send's (--areas, or RM_COVERAGE_AREAS), or RUN_URL has inputs
 #                    other than these. Running it again carries it on.
+#   --reference-tar URL --reference-sha256 SUM
+#                    with --restamp: this reference.tar in S3, whose sha256 is SUM, in place of
+#                    OLD's (its top folder is reference/, as this script packs it). With it
+#                    --areas may name other areas than OLD's: the dump holds ratings, whatever
+#                    the areas, and the box downloads their roads. Nothing here compares its
+#                    traffic counts with the live map's, as a send does: check them first
 #   -h, --help
 # Environment (for tests): CLOUD_AWS [aws], CLOUD_SUDO [sudo], CLOUD_GIT [git],
 # CLOUD_DOCKER [docker], CLOUD_SHIP_DATA [scripts/beta/ship-data.sh beside this script],
@@ -87,7 +93,7 @@ here=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
 die() { sf_fail_open; echo "send-inputs: $*" >&2; exit 2; }
 note() { echo "send-inputs: $*"; }
 live_dir=$(cd "$here/../.." && pwd)
-stage="" profile="" allow_dirty=0 transfer=1 url="" reference_dir="" old="" areas_given=""
+stage="" profile="" allow_dirty=0 transfer=1 url="" reference_dir="" old="" areas_given="" ref_tar="" ref_sum=""
 while [ $# -gt 0 ]; do
 	case "$1" in
 		--live-dir) [ $# -ge 2 ] || die "$1 needs a value"; live_dir=$2; shift 2 ;;
@@ -97,12 +103,19 @@ while [ $# -gt 0 ]; do
 		--reference-dir) [ $# -ge 2 ] || die "$1 needs a value"; reference_dir=$2; shift 2 ;;
 		--allow-dirty) allow_dirty=1; shift ;;
 		--restamp) [ $# -ge 2 ] || die "$1 needs the old run (its name or RUN_URL)"; old=$2; shift 2 ;;
+		--reference-tar) [ $# -ge 2 ] || die "$1 needs a value"; ref_tar=$2; shift 2 ;;
+		--reference-sha256) [ $# -ge 2 ] || die "$1 needs a value"; ref_sum=$2; shift 2 ;;
 		--no-transfer) transfer=0; shift ;;
 		-h | --help) sed -n '2,/^set -E/p' "$0" | sed '$d; s/^# \{0,1\}//'; exit 0 ;;
 		-*) die "unknown option $1" ;;
 		*) [ -z "$url" ] || die "one RUN_URL only"; url=$1; shift ;;
 	esac
 done
+if [ -n "$ref_tar$ref_sum" ]; then
+	[ -n "$old" ] || die "--reference-tar goes with --restamp; a send takes --reference-dir"
+	[[ "$ref_tar" =~ ^s3://[a-z0-9.-]+/[A-Za-z0-9._/-]+\.tar$ ]] && [[ "$ref_sum" =~ ^[0-9a-f]{64}$ ]] ||
+		die "--reference-tar takes s3://<bucket>/.../<file>.tar, and --reference-sha256 its sha256"
+fi
 [ -n "$url" ] || die "usage: send-inputs.sh [options] s3://<bucket>/rebuild-checkpoints/transfer/<run>"
 url=${url%/}
 case "$url" in s3://?*/?*) ;; *) die "RUN_URL must be s3://<bucket>/.../<run>, not $url" ;; esac
@@ -337,7 +350,7 @@ if [ -n "$old" ]; then
 		die "--restamp takes another run than $run (its name or RUN_URL), not $old"
 	obucket=${old_url#s3://}; obucket=${obucket%%/*}
 	okey=${old_url#s3://"$obucket"/}/in
-	sf_begin send-inputs 4
+	sf_begin send-inputs $((4 + (${#ref_tar} > 0)))
 	sf_log_to "$HOME/cloud-runs/$run/logs/send-inputs-restamp-$(date -u +%Y%m%dT%H%M%SZ).log"
 	trap 'sf_finish $?' EXIT
 	stage="$HOME/cloud-runs/$run/restamp" # MANIFEST.txt and SHA256SUMS only
@@ -366,7 +379,7 @@ if [ -n "$old" ]; then
 	done <"$stage/old-SHA256SUMS"
 	old_commit=$(sed -n 's/^commit=//p' "$stage/old-MANIFEST.txt" | tail -n1)
 	[[ "$old_commit" =~ ^[0-9a-f]{40}$ ]] || die "$old_url/in/MANIFEST.txt names no commit"
-	[ "$(sed -n 's/^areas=//p' "$stage/old-MANIFEST.txt" | tail -n1)" = "$areas" ] ||
+	[ -n "$ref_tar" ] || [ "$(sed -n 's/^areas=//p' "$stage/old-MANIFEST.txt" | tail -n1)" = "$areas" ] ||
 		die "run $old_run was dumped for other areas than this send's ($areas); send the inputs again"
 	sf_pass
 	# The dump restores into this commit's database: refused when anything that shapes the
@@ -380,12 +393,23 @@ if [ -n "$old" ]; then
 	[ -z "$changed" ] ||
 		die "these changed since run $old_run's dump: $(xargs <<<"$changed"). Its dump may not fit this commit; send the inputs again (a new dump): scripts/cloud/send-inputs.sh $url"
 	sf_pass
+	if [ -n "$ref_tar" ]; then
+		sf_test "the reference folder $ref_tar is there"
+		rbucket=${ref_tar#s3://}; rbucket=${rbucket%%/*}
+		got=$(aws_ s3api head-object --bucket "$rbucket" --key "${ref_tar#s3://"$rbucket"/}" \
+			--query '[ContentLength,Metadata.sha256]' --output text 2>/dev/null) || die "$ref_tar is not there"
+		[ "${got#*	}" = None ] || [ "${got#*	}" = "$ref_sum" ] || die "$ref_tar was kept with another sha256 than $ref_sum"
+		old_size[reference.tar]=${got%%	*}
+		sf_pass
+	fi
 	{
-		sed -e "s/^run=.*/run=$run/" -e "s/^commit=.*/commit=$commit/" -e '/^restamped_from=/d' "$stage/old-MANIFEST.txt"
+		sed -e "s/^run=.*/run=$run/" -e "s/^commit=.*/commit=$commit/" -e '/^restamped_from=/d' ${ref_tar:+-e '/^areas=/d'} "$stage/old-MANIFEST.txt"
 		echo "restamped_from=$old_run"
+		[ -z "$ref_tar" ] || echo "areas=$areas"
 	} >"$stage/MANIFEST.txt"
 	new_sum=$(sha256sum <"$stage/MANIFEST.txt" | cut -d' ' -f1)
-	awk -v s="$new_sum" '$2 == "MANIFEST.txt" {print s "  " $2; next} {print}' \
+	awk -v s="$new_sum" -v r="$ref_sum" '$2 == "MANIFEST.txt" {print s "  " $2; next}
+		$2 == "reference.tar" && r {print r "  " $2; next} {print}' \
 		"$stage/old-SHA256SUMS" >"$stage/SHA256SUMS"
 	sf_test "$url/in/ holds no other inputs"
 	rc=0
@@ -400,7 +424,9 @@ if [ -n "$old" ]; then
 	sf_pass
 	note "copying run $old_run's inputs inside S3 to $url/in/ (nothing is uploaded from here)"
 	copy_one() { # name sha256 size
-		aws_ s3 cp "$old_url/in/$1" "$url/in/$1" --copy-props none --metadata "sha256=$2" \
+		local from="$old_url/in/$1"
+		[ "$1" != reference.tar ] || from=${ref_tar:-$from}
+		aws_ s3 cp "$from" "$url/in/$1" --copy-props none --metadata "sha256=$2" \
 			--only-show-errors && there "$1" "$3" "$2"
 	}
 	while read -r sum name; do

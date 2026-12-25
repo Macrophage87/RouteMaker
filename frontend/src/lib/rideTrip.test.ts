@@ -12,7 +12,6 @@ import { RIDE_MAX_M, pointAt, rideModel, startState, step, type RideEvent, type 
 import {
   REST_ANYWAY_MS,
   REST_FIX_MAX_AGE_MS,
-  approachReached,
   approachStartSaid,
   approachWords,
   fixedRide,
@@ -20,8 +19,6 @@ import {
   restClosedSaid,
   restAutoReady,
   restFrom,
-  tripRideStart,
-  tripStep,
   restNear,
   restOffered,
   rideMaxM,
@@ -41,6 +38,7 @@ import {
   withoutSpare,
   type RideTrip,
 } from "./rideTrip.ts";
+import { approachReached, tripRideStart, tripStep } from "./tripRide.ts";
 
 // Spanish's catalog is fetched on choosing it (lib/i18n.ts loadLanguage), as the app does before it starts.
 await loadLanguage("es");
@@ -101,9 +99,9 @@ const BIKESHARE = line({ bikeshare: SHARE });
 const DESTINATION = at(1000, 300);
 
 let clock = 0;
-function fix(point: LonLat): RideFix {
+function fix(point: LonLat, speedMs = 1.4): RideFix {
   clock += 3000;
-  return { point, accuracyM: 5, speedMs: 1.4, headingDeg: null, at: clock };
+  return { point, accuracyM: 5, speedMs, headingDeg: null, at: clock };
 }
 
 test("Start ride is offered on a Bikeshare plan and on a transit plan's riding leg, not on a walk; the bike computer rule is the leg's", () => {
@@ -397,7 +395,7 @@ test("tripStep: walking to the dock is never off route; the walk is said at the 
   assert.deepEqual(s.ride.fix?.point, at(0, -60), "the marker moves");
   feed(at(0, -20));
   assert.equal(s.walking, false);
-  assert.equal(notes[notes.length - 1], "At 4th & E St NW. Take a bike and ride.");
+  assert.equal(notes[notes.length - 1], "At 4th & E St NW. Take a classic bike.");
   assert.ok(s.ride.progressM !== null && s.ride.progressM < 30);
   for (let m = 10; m <= 1000; m += 10) feed(pointAt(model, m));
   assert.equal(s.ride.arrived, true);
@@ -409,7 +407,7 @@ test("tripStep: a first good fix already at the dock skips the walk line", () =>
   const model = rideModel(BIKESHARE);
   const trip = rideTripOf(BIKESHARE, [])!;
   const out = tripStep(model, trip, tripRideStart(trip), fix(at(0, -10)), "full");
-  assert.deepEqual(out.notes, ["At 4th & E St NW. Take a bike and ride."]);
+  assert.deepEqual(out.notes, ["At 4th & E St NW. Take a classic bike."]);
   assert.equal(out.state.walking, false);
 });
 
@@ -479,7 +477,7 @@ test("Spanish: the walk, dock and hand-off lines are Spanish, the names as they 
     const words = approachWords(trip.approach!, null);
     assert.equal(words.shown, "Camine hasta 4th & E St NW, 0.2 mi (0.4 km). 5 bicicletas clásicas disponibles.");
     assert.equal(words.spoken, "Camine hasta 4th & E St NW, 0.2 millas. 5 bicicletas clásicas disponibles.");
-    assert.equal(trip.approach!.reached, "Ha llegado a 4th & E St NW. Tome una bicicleta y pedalee.");
+    assert.equal(trip.approach!.reached, "Ha llegado a 4th & E St NW. Tome una bicicleta clásica.");
     assert.equal(trip.finish!.spoken, "Devuelva la bicicleta en Union Station. Camine 0.2 millas hasta el final.");
     const free = rideTripOf(line({ bikeshare: { ...SHARE, bike: "ebike", start: { ...SHARE.start, kind: "free_bike" } } as BikesharePlan }), [])!;
     assert.equal(approachWords(free.approach!, null).shown, "Camine hasta la bicicleta eléctrica estacionada fuera de una estación, 0.2 mi (0.4 km).");
@@ -545,8 +543,8 @@ test("a walk to the dock round a corner ends at the dock, not a block early, and
   let s = tripRideStart(trip);
   const notes: string[] = [];
   const events: RideEvent[] = [];
-  const feed = (point: LonLat) => {
-    const out = tripStep(model, trip, s, fix(point), "full");
+  const feed = (point: LonLat, speed?: number) => {
+    const out = tripStep(model, trip, s, fix(point, speed), "full");
     s = out.state;
     notes.push(...out.notes);
     events.push(...out.events);
@@ -555,12 +553,12 @@ test("a walk to the dock round a corner ends at the dock, not a block early, and
   assert.equal(s.walking, true, "at the corner, still walking");
   feed(at(0, 20));
   assert.equal(s.walking, false);
-  assert.equal(notes[notes.length - 1], "At 4th & E St NW. Take a bike and ride.");
+  assert.equal(notes[notes.length - 1], "At 4th & E St NW. Take a classic bike.");
   // The bikes are behind the line's start: about the dock for a while, then off the wrong way.
   for (let i = 0; i < 12; i += 1) feed(at(-10, 40));
   assert.equal(s.ride.off, false);
   assert.ok(!events.some((e) => e.kind === "off-route"));
-  for (let i = 0; i < 12; i += 1) feed(at(-10, 60 + 20 * i));
+  for (let i = 0; i < 12; i += 1) feed(at(-10, 60 + 15 * i), 5);
   assert.equal(s.ride.off, true);
   assert.ok(events.some((e) => e.kind === "off-route"));
 });

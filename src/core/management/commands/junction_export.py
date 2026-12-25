@@ -1,7 +1,8 @@
 """`manage.py junction_export` - the junction raters' input from the live map.
 
     python manage.py junction_export --pbf <the build's source.osm.pbf> --out <folder> \\
-        [--area virginia | --box west,south,east,north] [--unrated] [--states-pbf <merged.osm.pbf>]
+        [--area virginia[,west-virginia] | --box west,south,east,north] [--unrated] \\
+        [--states-pbf <merged.osm.pbf>]
 
 Writes `items.jsonl.gz` (one junction a line, the 2026-11-14 export's shape:
 `routemaker.junction_items`) and `junction-nodes.tsv` (`junction`, `node`, `lon`, `lat`) for
@@ -32,7 +33,7 @@ class Command(BaseCommand):
     def add_arguments(self, parser):
         parser.add_argument("--pbf", required=True, help="the extract the live map was built from")
         parser.add_argument("--out", required=True, help="the work folder to write to")
-        parser.add_argument("--area", help="one map area by name (routemaker.coverage)")
+        parser.add_argument("--area", help="map areas (routemaker.coverage), comma-separated")
         parser.add_argument("--box", help="west,south,east,north")
         parser.add_argument("--unrated", action="store_true", help="only junctions not rated")
         parser.add_argument("--states-pbf", help="the unclipped merged extract, for each state")
@@ -46,14 +47,12 @@ class Command(BaseCommand):
         if options["box"]:
             boxes = [_box(options["box"])]
         elif options["area"]:
-            found = coverage.joined().get(options["area"]) or coverage.area_boxes().get(
-                options["area"]
-            )
-            if not found:
-                raise CommandError(
-                    f"no map area {options['area']!r}: {', '.join(coverage.areas())}"
-                )
-            boxes = list(found)
+            boxes = []
+            for area in options["area"].split(","):
+                found = coverage.joined().get(area) or coverage.area_boxes().get(area)
+                if not found:
+                    raise CommandError(f"no map area {area!r}: {', '.join(coverage.areas())}")
+                boxes.extend(found)
         else:
             boxes = coverage.boxes()
         placer = je.Placer()

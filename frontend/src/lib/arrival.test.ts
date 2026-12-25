@@ -133,7 +133,7 @@ test("RideMode shows the arrival clock after each time to go and says it in Wher
   assert.equal((source.match(/milesRef\.current, arrivingAt\)/g) ?? []).length, 2);
   assert.match(source, /setClockTick\(\(n\) => n \+ 1\), 30_000\)/, "the clock moves on with no fix");
   assert.match(source, /\|\$\{togoWords\}`;/, "large text fits again when the times lengthen");
-  assert.match(source, /riding: !stepped\.state\.walking && !pausedRef\.current && !out\.state\.off && !out\.state\.arrived/);
+  assert.match(source, /riding: !stepped\.state\.walking && !stepped\.state\.atDock && !pausedRef\.current && !out\.state\.off && !out\.state\.arrived/);
 });
 
 test("before a ride, the route's time ends with when it arrives leaving now, in English and Spanish", () => {

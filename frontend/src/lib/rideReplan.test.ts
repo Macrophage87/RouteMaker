@@ -148,7 +148,7 @@ test("the share bike a leg is on: the plan's dial, the plan's answer, or Bikesha
 
 test("Ride's re-plans, nearest searches and Ride the rest fit the dials to the leg's ride type", () => {
   const ride = readFileSync(new URL("../RideMode.tsx", import.meta.url), "utf8");
-  assert.match(ride, /const legBike = useRef\(shareBikeOf\(plannedRoute, dials\)\)\.current;/);
+  assert.match(ride, /const legBike = useRef\(shareBikeOf\(plannedRoute, dials\)[^\n]*\)\.current;/);
   assert.match(ride, /requestRoute\(to, preset, \{ dials: legDials\(\{ \.\.\.dialsRef\.current, loop: false \}, preset, legBike\)/);
   assert.doesNotMatch(ride, /requestNearest\(from, places, preset, \{ \.\.\.dialsRef\.current, loop: false \}\)/);
   const app = readFileSync(new URL("../App.tsx", import.meta.url), "utf8");
