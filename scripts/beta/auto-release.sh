@@ -604,7 +604,7 @@ frontend_ready() { # sha
 	local h why
 	h=$(lock_hash "$1")
 	if ! dk image inspect "$NODE_IMAGE" >/dev/null 2>&1; then
-		echo "the pinned node image is not on this host ($NODE_IMAGE); the owner loads it once, saved under a tag (docker save at home | docker load here; BETA-RUNBOOK.md, \"Front-end releases need two things on the server\"), or approves a docker pull of that digest"
+		echo "the pinned node image is not on this host ($NODE_IMAGE); the owner loads it once, saved under a tag (docker save at home | docker load here; BETA-RUNBOOK.md, \"A front end built on the server needs two things there\"), or approves a docker pull of that digest"
 		return 1
 	fi
 	if [ ! -d "$cd_dir/node_modules/$h/node_modules" ]; then
@@ -649,7 +649,9 @@ prebuilt_frontend() { # tag
 unpack_frontend() { # sha out-dir
 	local sha=$1 out=$2 cid rc=0
 	rm -rf "$out"; mkdir -p "$out"; chmod 755 "$out"
-	cid=$(dk create --pull never --network none "$API_IMAGE:frontend-${sha:0:12}" unused 2>>"$run_log" </dev/null) && [ -n "$cid" ] ||
+	# A fixed name, so one a killed pass left is removed here, not kept for good.
+	quiet dk rm -f routemaker-frontend-unpack </dev/null || true
+	cid=$(dk create --pull never --network none --name routemaker-frontend-unpack "$API_IMAGE:frontend-${sha:0:12}" unused 2>>"$run_log" </dev/null) && [ -n "$cid" ] ||
 		{ say "could not open the front end's image"; return 1; }
 	quiet dk cp "$cid:/frontend/." "$out" </dev/null || rc=1
 	quiet dk rm "$cid" </dev/null || true

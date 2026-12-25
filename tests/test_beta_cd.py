@@ -1433,12 +1433,17 @@ def test_a_deploy_prunes_old_images_and_node_modules_but_not_the_previous(beta: 
     fresh.mkdir()
     current = beta.node_modules(b"{}\n")
     later = "f" * 12  # an image loaded from home for a release still to come
-    tags = f"{beta.v1[:12]} {sha[:12]} {older[:12]} {later} latest"
+    # the front ends' images, frontend-<commit>, are kept and removed as the api's are
+    shorts = [beta.v1[:12], sha[:12], older[:12], later]
+    tags = " ".join([*shorts, *(f"frontend-{short}" for short in shorts), "latest"])
     done = beta.agent("run", STUB_HAS_IMAGES="1", STUB_RUNNING="postgis", STUB_IMAGE_TAGS=tags)
     assert done.returncode == 0, done.stdout + done.stderr
     assert "deployed: v0.2.0" in beta.status()
     removed = [line for line in beta.calls().splitlines() if line.startswith("docker image rm")]
-    assert removed == [f"docker image rm {API}:{older[:12]}"]
+    assert removed == [
+        f"docker image rm {API}:{older[:12]}",
+        f"docker image rm {API}:frontend-{older[:12]}",
+    ]
     assert "docker builder prune -f --filter until=168h" in beta.calls()
     assert not stale.exists() and fresh.exists() and current.exists()
 
@@ -3568,7 +3573,9 @@ def test_the_workflow_s_front_end_is_installed_with_nothing_built_here(beta: Bet
         f"/attestations/sha256:{'fe' * 32}",
         f"docker pull {FRONT}",
         f"docker tag {FRONT} {API}:frontend-{short}",
-        f"docker create --pull never --network none {API}:frontend-{short}",
+        "docker rm -f routemaker-frontend-unpack",
+        "docker create --pull never --network none --name routemaker-frontend-unpack "
+        f"{API}:frontend-{short}",
         "docker cp cid1:/frontend/.",
         "docker rm cid1",
         "up -d api worker",
@@ -3589,6 +3596,13 @@ def test_a_front_end_whose_provenance_fails_is_held_not_built_here(beta: Beta, w
     calls = beta.calls()
     assert f"docker pull {FRONT}" not in calls
     assert "up -d" not in calls and "/repo/frontend" not in calls and beta.head() == beta.v1
+
+
+def test_a_dry_run_pulls_no_front_end(beta: Beta) -> None:
+    env = _front_release(beta)
+    done = beta.agent("run", "--dry-run", **env)
+    assert f"would check the provenance of {FRONT}" in done.stdout, done.stdout + done.stderr
+    assert "docker pull" not in beta.calls()
 
 
 def test_a_front_end_that_cannot_be_pulled_waits(beta: Beta) -> None:
@@ -3700,6 +3714,8 @@ def test_rollback_builds_here_when_github_is_silent_but_not_on_bad_provenance(be
     # the kept image is gone from the host, the api's is not
     api_only = re.sub(rf"docker tag .*:frontend-{'[0-9a-f]' * 12}\n", "", beta.calls())
     beta.log.write_text(api_only)
+    beta.agent("rollback", "--dry-run", **env)
+    assert beta.calls().count("docker pull") == api_only.count("docker pull")
     bad = beta.agent("rollback", **env, STUB_ATTEST_CODE="404")
     assert bad.returncode == 1 and "no matching attestation" in beta.status()
     assert (beta.cd / "deployed-tag").read_text() == "v0.3.0\n"
@@ -3752,6 +3768,9 @@ def test_the_release_workflow_runs_on_the_merge_and_tags_only_after_its_checks()
         # (v0.27.2's first run failed on it); the agent reads it from GitHub's attestations API.
         assert attest[0]["with"].get("push-to-registry") is False
         assert name in jobs["tag"]["needs"]
+    # every file the front end's build made goes in, dotfiles included
+    upload = [s for s in jobs["frontend"]["steps"] if "upload-artifact" in s.get("uses", "")]
+    assert upload[0]["with"]["include-hidden-files"] is True
     # npm's packages run in the job that can publish nothing
     assert jobs["frontend"]["permissions"] == {"contents": "read"}
     runs = {

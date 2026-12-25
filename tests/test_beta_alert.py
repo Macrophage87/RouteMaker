@@ -1210,7 +1210,7 @@ def test_the_daily_post_says_all_is_well_in_a_few_lines(box: Box) -> None:
 def test_the_daily_post_flags_kills_a_missing_backup_and_a_quiet_watch(box: Box) -> None:
     box.hook()
     events = (
-        "{now} watch 1\n{now} oom-worker 2\n{now} oom-api 3\n"
+        "{now} watch 1\n{now} watch-skipped 1\n{now} oom-worker 2\n{now} oom-api 3\n"
         "{now} api-kill 4\n{now} api-timeout 1\n"
     )
     env = daily_box(box, events, None)

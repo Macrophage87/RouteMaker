@@ -249,6 +249,7 @@ jobs:
           name: frontend
           path: ${{ runner.temp }}/frontend
           include-hidden-files: true
+          overwrite: true # a re-run of this job replaces its first try's files
           if-no-files-found: error
           retention-days: 7
 

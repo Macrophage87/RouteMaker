@@ -1638,10 +1638,10 @@ It also tests and builds the front end, with the same `frontend-build.sh` the ag
 that can publish nothing (npm's packages run there). A second job puts the files, and nothing else,
 in an image, records its provenance and publishes it as
 `ghcr.io/macrophage87/routemaker-api:frontend-<the commit's first 12>`. A front-end test that fails
-there stops the tag: re-run the failed jobs, or fix it. The files are built from this public
-repository alone, so the image gives nothing away, unless a report link is set: it is in them. If you ever set a report link on the server (`set-report-url`), set the
-repository variable `BETA_REPORT_URL` to the same link (Settings, Secrets and variables, Actions,
-Variables); until the two match, the server builds each front end itself.
+there stops the tag: re-run the failed jobs, or fix it. The image is public, and so is any report
+link in it. If you set a report link on the server (`set-report-url`), set the repository variable
+`BETA_REPORT_URL` to the same link (Settings, Secrets and variables, Actions, Variables); until the
+two match, the server builds each front end itself.
 
 Once, by the owner, before the first run:
 
