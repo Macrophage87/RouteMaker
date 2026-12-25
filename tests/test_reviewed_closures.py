@@ -340,7 +340,7 @@ class TestAgentClosures:
         assert row.end.astimezone(ridetime.ZONE).date().isoformat() == days(1)
         assert [c["title"] for c in workzones.closures_on(ALONG)["closures"]] == ["Closed"]
         # A ride planned for tomorrow does not route round it...
-        tomorrow = timezone.now() + timedelta(days=1, hours=1)
+        tomorrow = timezone.now() + timedelta(days=1)
         assert workzones.closures_on(ALONG, at=tomorrow)["closures"] == []
         # ...and the list says whose it is.
         (listed,) = client.get(ENTER, **addr()).json()["closures"]
@@ -366,7 +366,7 @@ class TestAgentClosures:
         # Other processes reread: the read time moved.
         after = workzones._load(timezone.now() + timedelta(minutes=5)).read_at["reviewer"]
         assert after != before and after == row.extended_at.isoformat()
-        tomorrow = timezone.now() + timedelta(days=1, hours=1)
+        tomorrow = timezone.now() + timedelta(days=1)
         assert len(workzones.closures_on(ALONG, at=tomorrow)["closures"]) == 1
         # Asking again (the next check) leaves it as it is; no end means the region's tomorrow.
         again = post(client, csrf, f"{ENTER}/{closure_id}/extend", {})
