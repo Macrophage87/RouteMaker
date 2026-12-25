@@ -13,12 +13,12 @@ export interface AppLinks {
   web?: string;
 }
 
-/** A plain https address with no sign-in in it, or undefined. */
+/** A plain https address with no sign-in or port in it, or undefined. */
 function plainHttps(value: unknown): string | undefined {
   if (typeof value !== "string" || value.length > 500) return undefined;
   try {
     const url = new URL(value);
-    return url.protocol === "https:" && !url.username && !url.password ? url.href : undefined;
+    return url.protocol === "https:" && !url.username && !url.password && !url.port ? url.href : undefined;
   } catch {
     return undefined;
   }

@@ -8,6 +8,8 @@ import { at, bikeshareRoute, LINE_M } from "./testSupport/shareRide.ts";
 import { startDials } from "./lib/dials.ts";
 import { keepLeftRide, RIDE_RESUME_KEY } from "./lib/rideResume.ts";
 import { VIA_MARKS } from "./lib/pointKinds.ts";
+import { TRIP_CHECK_MS } from "./lib/tripCheck.ts";
+import type { RouteResponse, TransitStep } from "./lib/api.ts";
 
 const real = Object.getOwnPropertyDescriptor(navigator, "geolocation");
 after(() => real && Object.defineProperty(navigator, "geolocation", real));
@@ -56,4 +58,59 @@ test("Dock not working: planned again from here without that dock, then without 
     assert.match(page.container.querySelector(".cue-card")?.textContent ?? "", new RegExp(next));
   }
   await page.unmount();
+});
+
+test("a bikeshare + transit ride's later checks of its trip leave the broken dock out too", async () => {
+  onComputer(false);
+  let send: ((position: unknown) => void) | null = null;
+  Object.defineProperty(navigator, "geolocation", { configurable: true, value: { watchPosition: (ok: typeof send) => ((send = ok), 1), clearWatch() {}, getCurrentPosition() {} } });
+  Object.assign(window, { isSecureContext: true });
+  // The two-minute check, run by hand.
+  const checks: (() => void)[] = [];
+  const every = globalThis.setInterval;
+  const held = ((run: () => void, ms?: number, ...rest: unknown[]) => (ms === TRIP_CHECK_MS ? (checks.push(run), 0) : every(run, ms, ...rest))) as never;
+  globalThis.setInterval = held;
+  window.setInterval = held;
+  const step = (s: Partial<TransitStep>) => ({ text: "", seconds: 60, wait_s: 0, to: null, lines: [], with_bike: false, route_line: false, coordinates: [], ...s }) as TransitStep;
+  const trip = (dock: string, where: number[]) => {
+    const steps = [
+      step({ mode: "take", to: dock, bike: "classic", coordinates: [at(-40, 260), where] as never }),
+      step({ mode: "bikeshare", to: "Eastern Market", route_line: true }),
+      step({ mode: "metro", system: "Metro", to: "Federal Triangle", lines: ["Orange Line"], seconds: 600, stops: [{ name: "Eastern Market", point: at(LINE_M), at_s: 0 }, { name: "Federal Triangle", point: at(5000, 4000), at_s: 600 }] as never, coordinates: [at(LINE_M), at(5000, 4000)] as never }),
+      step({ mode: "walk", text: "Walk 1 min.", coordinates: [at(5000, 4000), at(5100, 4000)] as never }),
+    ];
+    const line = bikeshareRoute();
+    return { ...line, preset: "bikeshare-transit", bikeshare: undefined, geometry: { ...line.geometry, coordinates: [where, ...line.geometry.coordinates.slice(1)] }, transit: { mode: "bikeshare-transit", key: "k", options: [], steps, departure: null, credits: [], notes: [], live: null } } as unknown as RouteResponse;
+  };
+  const docks = [{ id: "d1", name: "First Dock", at: at(0) }, { id: "d2", name: "Second Dock", at: at(0, 120) }];
+  const kept = new Map<string, string>();
+  const store = { getItem: (k: string) => kept.get(k) ?? null, setItem: (k: string, v: string) => void kept.set(k, v), removeItem: (k: string) => void kept.delete(k) };
+  keepLeftRide({ route: trip("First Dock", docks[0].at), points: [at(-40, 260), at(5100, 4000)], loop: false, preset: "bikeshare-transit", dials: startDials("bikeshare-transit"), fixed: false, wholeTrip: true }, VIA_MARKS, Date.now(), store);
+  const page = await openApp({
+    stored: { [RIDE_RESUME_KEY]: kept.get(RIDE_RESUME_KEY)! },
+    answer: (path, body) => {
+      if (path.startsWith("/api/bikeshare/docks")) return { availability: "live", as_of: null, docks: docks.map((d) => ({ id: d.id, name: d.name, lon: d.at[0], lat: d.at[1], operator: "cabi", classic: 5, ebikes: 1, docks: 5, closed: false, app_links: {} })), free_bikes: [], operators: [], credit: [] };
+      return path === "/api/route" && (body as { points?: unknown }).points ? trip("Second Dock", docks[1].at) : null;
+    },
+  });
+  try {
+    const fix = (p: number[]) => act(async () => {
+      send!({ coords: { longitude: p[0], latitude: p[1], accuracy: 6, heading: 90, speed: 1.4 }, timestamp: Date.now() });
+      await new Promise((resolve) => setTimeout(resolve, 5));
+    });
+    await click(await page.until(() => page.all("button", "Resume ride")[0]));
+    await page.until(() => page.container.querySelector(".cue-card") && send);
+    await fix(docks[0].at);
+    await click(await page.until(() => page.all("button", "Dock not working")[0]));
+    await page.until(() => /Changed to Second Dock\./.test(page.container.textContent ?? ""));
+    await fix(at(0, 60));
+    const before = page.asked.length;
+    await act(async () => checks.at(-1)!());
+    await page.until(() => page.asked.slice(before).some((a) => a.path === "/api/route"));
+    assert.deepEqual(page.asked.slice(before).find((a) => a.path === "/api/route")!.body.avoid_stations, ["d1"]);
+  } finally {
+    globalThis.setInterval = every;
+    window.setInterval = every as never;
+    await page.unmount();
+  }
 });

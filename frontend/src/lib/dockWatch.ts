@@ -173,9 +173,9 @@ export function pickupOutSaid(dock: string, bike: Bike, left = 0): string {
   return bike === "ebike" ? t("No e-bikes at {dock} now.", { dock }) : t("No classic bikes at {dock} now.", { dock });
 }
 
-/** The rider says a dock is not working (Stephen, 2026-12-25): the next closest looked for, and what came of it. */
-export const NEXT_DOCK_FINDING = t("Finding the next closest dock.");
-export const NEXT_DOCK_NONE = t("No other dock found. Try again shortly.");
+/** The rider says a dock is not working (Stephen, 2026-12-25): another looked for, and what came of it. */
+export const NEXT_DOCK_FINDING = t("Finding another dock.");
+export const NEXT_DOCK_NONE = t("No other dock found.");
 export const nextDockSaid = (place: string): string => t("Changed to {place}.", { place });
 
 /** One sentence, as the ride's start note's toast shows only the first: "No classic bikes at X now: changed to Y." */

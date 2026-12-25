@@ -153,6 +153,7 @@ import {
   START_ASK_HEADING,
   START_ASK_LEAD,
   START_FIRST_SAID,
+  START_M,
   START_NEAR_M,
   START_REACHED_SAID,
   stopsAhead,
@@ -4173,6 +4174,8 @@ export function RideMode({
       const id = dockSeen[dockKey("pickup", pickup)]?.id ?? findWatched(pickup, (path ? await fetchDocks(path) : null)?.docks ?? [])?.id;
       const changed = !!id && !!onNewPickup && (await onNewPickup(here, pickup, bike, open, 0, id));
       if (!changed && open()) sayDetour(NEXT_DOCK_NONE);
+    } catch {
+      if (open()) sayDetour(NEXT_DOCK_NONE);
     } finally {
       swapping.current = false;
     }
@@ -4555,6 +4558,17 @@ export function RideMode({
   const dockHere = () => (tripRef.current.atDock ? (tripRef.current.lastGood?.point ?? null) : restFrom(tripRef.current.lastGood, Date.now()));
   const goodAt = pickupAt ? dockHere() : null;
   const nearPickup = !!dockCard || (dockLeg === "pickup" && walking && !!goodAt && !!pickupAt && haversineM(goodAt, pickupAt) <= NEAR_DOCK_M);
+  // Got the bike from START_M on, where the line's turns can start; from further off there would be none to give.
+  const canTakeBike = nearPickup && (!!dockCard || (!!goodAt && !!pickupAt && haversineM(goodAt, pickupAt) <= START_M));
+  // The dock whose buttons show (RideDockActions.tsx).
+  const actionDock = nearPickup ? shareDocks?.pickup : ride.arrived && dockStays ? shareDocks?.dropoff : null;
+  const dockActionsShown = !!actionDock;
+  // The buttons go by themselves, riding or walking off: a focus one held goes to Where am I?
+  useEffect(() => {
+    if (dockActionsShown) return;
+    const active = document.activeElement;
+    if (!active || active === document.body || !active.isConnected) whereRef.current?.focus({ preventScroll: true });
+  }, [dockActionsShown, canTakeBike]);
   const nearDropoff = dockLeg === "dropoff" && ride.progressM !== null && !ride.off && model.lengthM - ride.progressM <= DROPOFF_NEAR_M;
   const dockLook = nearDropoff ? 4 : !pickupAt || !goodAt ? 0 : atDock ? 3 : haversineM(goodAt, pickupAt) > NEAR_DOCK_M ? 1 : 2;
   useEffect(() => {
@@ -5514,11 +5528,11 @@ export function RideMode({
         )}
         {/* A share bike's dock (Stephen, 2026-12-25: "in the top white space, so the map still shows"): from near the
             pick-up until off with the bike, and from the drop-off until walked off. */}
-        {(nearPickup || (ride.arrived && dockStays && shareDocks?.dropoff)) && (
+        {actionDock && (
           <RideDockActions
-            dock={shareDocks?.[nearPickup ? "pickup" : "dropoff"] ? dockSeen[dockKey(nearPickup ? "pickup" : "dropoff", shareDocks[nearPickup ? "pickup" : "dropoff"]!)] : undefined}
-            onNotWorking={!nearPickup || (shareDocks?.pickup && onNewPickup) ? () => void dockNotWorking() : undefined}
-            onGotBike={nearPickup ? gotBike : undefined}
+            dock={dockSeen[dockKey(nearPickup ? "pickup" : "dropoff", actionDock)]}
+            onNotWorking={!nearPickup || onNewPickup ? () => void dockNotWorking() : undefined}
+            onGotBike={canTakeBike ? gotBike : undefined}
           />
         )}
         {/* Choosing where to dock, the line drawn is only the plan's guess: no distance to its end. */}

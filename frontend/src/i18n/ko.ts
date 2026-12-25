@@ -2669,8 +2669,8 @@ export const CATALOG: Readonly<Record<string, string>> = {
   "{service} App": "{service} 앱",
   "Dock not working": "대여소 고장",
   "Got the bike": "자전거 빌림",
-  "Finding the next closest dock.": "다음으로 가까운 대여소를 찾는 중입니다.",
-  "No other dock found. Try again shortly.": "다른 대여소를 찾지 못했습니다. 잠시 후 다시 시도하세요.",
+  "Finding another dock.": "다른 대여소를 찾는 중입니다.",
+  "No other dock found.": "다른 대여소를 찾지 못했습니다.",
   "Changed to {place}.": "{place}(으)로 변경했습니다.",
   // The lock screen's card and the corner window on transit (lib/transitCard.ts; Stephen 2026-12-14).
   "Get off in {time}": "{time} 후에 내리세요",

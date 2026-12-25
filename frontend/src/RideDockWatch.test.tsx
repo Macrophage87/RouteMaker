@@ -370,16 +370,18 @@ test("near the pick-up dock: the app's link, not working and got the bike; none 
     await toPickup(r, [-300, -200]);
     assert.deepEqual(actions(r), []);
     await toPickup(r, [-90]);
-    assert.deepEqual(actions(r), ["Capital Bikeshare App", "Dock not working", "Got the bike"]);
+    assert.deepEqual(actions(r), ["Capital Bikeshare App", "Dock not working"], "too far off for the turns to start");
     await toPickup(r, [-40, -20, 0]);
     assert.deepEqual(actions(r), ["Capital Bikeshare App", "Dock not working", "Got the bike"]);
     const link = r.screen.container.querySelector<HTMLAnchorElement>("a.ride-dock-action")!;
     assert.equal(link.getAttribute("href"), LINK, "exactly the feed's: nothing of the rider's added");
     assert.equal(link.rel, "noopener noreferrer");
-    // Not pressed: riding off starts the turns by itself.
+    // Not pressed: riding off starts the turns by itself, and a focus left on a button stays in the ride screen.
+    link.focus();
     for (let m = 0; m <= 300; m += 15) await r.fix(along(m), 90);
     assert.deepEqual(actions(r), []);
     assert.doesNotMatch(card(r), /Take a bike/);
+    assert.notEqual(document.activeElement, document.body);
   } finally {
     r.done();
   }
@@ -387,7 +389,7 @@ test("near the pick-up dock: the app's link, not working and got the bike; none 
 
 for (const { where, metres } of [
   { where: "at the dock", metres: undefined },
-  { where: "still walking up to it", metres: [-300, -200, -90] },
+  { where: "still walking up to it", metres: [-300, -200, -90, -45] },
 ]) {
   test(`Got the bike ${where}: the turns and the undocked time start at once, with no need to ride off first`, async () => {
     const r = await shareRide(shareRoute(true), (url) => (url.startsWith("/api/bikeshare/docks") ? json(linked([{ dock: PICKUP, classic: 4, docks: 9 }])) : json({}, 404)), async () => false);
@@ -397,7 +399,9 @@ for (const { where, metres } of [
       assert.deepEqual(actions(r), []);
       assert.doesNotMatch(card(r), /Take a bike|Walk to/);
       assert.ok(r.screen.button(/^Ride to the nearest dock\. Undocked about 0 minutes\.$/));
-      await r.fix(along(0), 0, 0);
+      // Still where it was pressed: the turns are there already.
+      await r.fix(along(metres?.at(-1) ?? 0), 0, 0);
+      assert.doesNotMatch(card(r), /Finding your place/);
       assert.deepEqual(actions(r), []);
       assert.match(card(r), /Dock at Union Station/);
     } finally {
@@ -417,7 +421,7 @@ test("Dock not working at the pick-up: the trip planned again from here without 
     assert.equal(asked.length, 1);
     assert.equal((asked[0][1] as WatchedDock).name, PICKUP.name);
     assert.equal(asked[0][5], PICKUP.name, "the feed's id for it");
-    assert.match(r.screen.container.querySelector(".ride-toast")?.textContent ?? "", /^No other dock found\. Try again shortly\.$/);
+    assert.match(r.screen.container.querySelector(".ride-toast")?.textContent ?? "", /^No other dock found\.$/);
     assert.equal(actions(r).length, 3, "still at the dock");
   } finally {
     r.done();

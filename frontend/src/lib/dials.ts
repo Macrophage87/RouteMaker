@@ -723,7 +723,7 @@ export function dialFields(dials: Dials): Record<string, string | number | boole
   if (dials.bike && dials.dropoffStation && dials.ending !== "outside_dock") {
     fields.dropoff_station = dials.dropoffStation;
   }
-  if (dials.bike && dials.avoidStations?.length) fields.avoid_stations = [...dials.avoidStations];
+  if (dials.avoidStations?.length) fields.avoid_stations = [...dials.avoidStations];
   if (dials.transitOption) fields.transit_option = dials.transitOption;
   if (dials.noviceLegs) fields.novice_legs = true;
   if (dials.noviceLegs && dials.noviceHop) fields.novice_hop = dials.noviceHop;

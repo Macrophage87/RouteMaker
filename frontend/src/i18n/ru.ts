@@ -2669,8 +2669,8 @@ export const CATALOG: Readonly<Record<string, string>> = {
   "{service} App": "Приложение {service}",
   "Dock not working": "Станция не работает",
   "Got the bike": "Велосипед у меня",
-  "Finding the next closest dock.": "Ищем следующую ближайшую станцию.",
-  "No other dock found. Try again shortly.": "Другая станция не найдена. Попробуйте чуть позже.",
+  "Finding another dock.": "Ищем другую станцию.",
+  "No other dock found.": "Другая станция не найдена.",
   "Changed to {place}.": "Новая станция: {place}.",
   // The lock screen's card and the corner window on transit (lib/transitCard.ts; Stephen 2026-12-14).
   "Get off in {time}": "Выходите через {time}",

@@ -2669,8 +2669,8 @@ export const CATALOG: Readonly<Record<string, string>> = {
   "{service} App": "የ{service} መተግበሪያ",
   "Dock not working": "ጣቢያው አይሰራም",
   "Got the bike": "ብስክሌቱን ወስጃለሁ",
-  "Finding the next closest dock.": "ቀጣዩን ቅርብ ጣቢያ በመፈለግ ላይ።",
-  "No other dock found. Try again shortly.": "ሌላ ጣቢያ አልተገኘም። ከጥቂት ጊዜ በኋላ እንደገና ይሞክሩ።",
+  "Finding another dock.": "ሌላ ጣቢያ በመፈለግ ላይ።",
+  "No other dock found.": "ሌላ ጣቢያ አልተገኘም።",
   "Changed to {place}.": "ወደ {place} ተቀይሯል።",
   // The lock screen's card and the corner window on transit (lib/transitCard.ts; Stephen 2026-12-14).
   "Get off in {time}": "በ{time} ውስጥ ይውረዱ",

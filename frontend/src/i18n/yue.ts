@@ -2669,8 +2669,8 @@ export const CATALOG: Readonly<Record<string, string>> = {
   "{service} App": "{service}應用程式",
   "Dock not working": "站點壞咗",
   "Got the bike": "攞咗單車",
-  "Finding the next closest dock.": "搵緊下一個最近嘅站點。",
-  "No other dock found. Try again shortly.": "搵唔到其他站點。請稍後再試。",
+  "Finding another dock.": "搵緊其他站點。",
+  "No other dock found.": "搵唔到其他站點。",
   "Changed to {place}.": "已改為{place}。",
   // The lock screen's card and the corner window on transit (lib/transitCard.ts; Stephen 2026-12-14).
   "Get off in {time}": "{time}後落車",

@@ -17,7 +17,7 @@ test("each device gets its own link, else the web's, else none", () => {
 });
 
 test("only plain https links are kept", () => {
-  for (const bad of ["http://a.example", "javascript:alert(1)", "intent://x", "bcycle://", "https://u:p@a.example", "not a link", 5, null]) {
+  for (const bad of ["http://a.example", "javascript:alert(1)", "intent://x", "bcycle://", "https://u:p@a.example", "https://a.example:8443/x", "not a link", 5, null]) {
     assert.equal(appLinks({ android: bad }), undefined, String(bad));
   }
   assert.deepEqual(appLinks({ android: "https://a.example/x?y=1", ios: "bcycle://" }), { android: "https://a.example/x?y=1", ios: undefined, web: undefined });

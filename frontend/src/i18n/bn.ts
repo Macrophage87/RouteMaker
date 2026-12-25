@@ -2669,8 +2669,8 @@ export const CATALOG: Readonly<Record<string, string>> = {
   "{service} App": "{service} অ্যাপ",
   "Dock not working": "ডক নষ্ট",
   "Got the bike": "সাইকেল পেয়েছি",
-  "Finding the next closest dock.": "পরের সবচেয়ে কাছের ডক খোঁজা হচ্ছে।",
-  "No other dock found. Try again shortly.": "আর কোনো ডক পাওয়া যায়নি। একটু পরে আবার চেষ্টা করুন।",
+  "Finding another dock.": "আরেকটি ডক খোঁজা হচ্ছে।",
+  "No other dock found.": "আর কোনো ডক পাওয়া যায়নি।",
   "Changed to {place}.": "{place}-এ বদলানো হয়েছে।",
   // The lock screen's card and the corner window on transit (lib/transitCard.ts; Stephen 2026-12-14).
   "Get off in {time}": "{time} পরে নামুন",
