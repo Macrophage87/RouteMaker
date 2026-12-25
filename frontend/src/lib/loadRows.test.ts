@@ -159,6 +159,10 @@ test("Open GPX file offers every ride type but the transit ones, starting on the
   assert.ok(!ids.includes("bike-transit") && !ids.includes("bikeshare-transit"));
   assert.equal(gpxStartRide("trailmaxxing"), "trailmaxxing");
   assert.equal(gpxStartRide("bike-transit"), "default");
+  assert.equal(gpxStartRide("trailmaxxing", [null, null]), "trailmaxxing", "files from elsewhere");
+  assert.equal(gpxStartRide("trailmaxxing", ["cargo", "cargo"]), "cargo");
+  assert.equal(gpxStartRide("trailmaxxing", ["cargo", null]), "trailmaxxing", "not one ride type for them all");
+  assert.equal(gpxStartRide("trailmaxxing", ["bike-transit"]), "default");
 });
 
 // ---- Tags and archive (the owner, 2026-11-07: "Put an 'archive' button on the view") ----

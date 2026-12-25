@@ -404,7 +404,11 @@ export function gpxRideTypes(): { id: PresetId; name: string }[] {
   return PRESETS.filter((p) => !isTransit(p.id)).map((p) => ({ id: p.id, name: presetSaid(p.id) }));
 }
 
-/** The ride type offered first: the page's own, or Default on a transit one. */
-export function gpxStartRide(now: PresetId): PresetId {
-  return isTransit(now) ? DEFAULT_PRESET : now;
+/** The ride type offered first: the one a file RouteMaker wrote names (`named`, one for each file; its own settings go
+ * with it, lib/loadRoute.ts withGpxChoice), where all the files name the same one; else the page's own. Default for a
+ * transit one. */
+export function gpxStartRide(now: PresetId, named: readonly (PresetId | null)[] = []): PresetId {
+  const [first = null] = named;
+  const ride = first !== null && named.every((id) => id === first) ? first : now;
+  return isTransit(ride) ? DEFAULT_PRESET : ride;
 }

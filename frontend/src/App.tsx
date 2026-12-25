@@ -485,7 +485,11 @@ interface Plan {
   transitPick?: TransitPick | null;
   /** Go (v0.7.0, "Faster routing"): the first good route at once, then its full plan (lib/progressive.ts). */
   quick?: boolean;
+  /** The rider's choice on the ice card as this was asked: `dials.ice` is that choice at the weather's level. */
+  iceMode?: IceMode;
 }
+/** The route on the screen, or left, standing in for its plan, with the ice card's choice it was asked with. */
+type Routed = StandIn<RouteResponse> & { iceMode?: IceMode };
 
 // The plan's fragment as opened: the address's, or the one kept over a sign-in or a visit to another page.
 const OPENED_HASH = planToOpen(tabSession(), window.location.hash);
@@ -1553,9 +1557,13 @@ export function App() {
   // is still the fixed one (fixedLine): not once Update route, the ice card or another route has let its line go.
   const fixedStand = useRef<StandIn<RouteResponse> | null>(null);
   // The route on screen with the plan it answers: a ride type or ice level changed since with no signal is not in it.
-  const routedStand = useRef<StandIn<RouteResponse> | null>(null);
-  // The route a clear took away, for its Undo with no signal: answers its own plan, until any plan is answered.
-  const leftStand = useRef<StandIn<RouteResponse> | null>(null);
+  const routedStand = useRef<Routed | null>(null);
+  // The route a clear took away, for its Undo with no signal: answers its own plan, until any plan is answered. An ice
+  // level that moved by itself (the weather's reading, its hold run out) still brings it back, as it was on the screen;
+  // the rider's own Full, Reduced or Off since does not.
+  const leftStand = useRef<Routed | null>(null);
+  // Set while that route is the answer given (send, then onResult).
+  const leftBack = useRef<Routed | null>(null);
   // A saved route's quiet requests (today's directions, today's map; App's openSaved), for the scheduler's `after` once
   // its line answers the plan opened (`key`).
   const savedFollow = useRef<{ key: string; run: () => Promise<void> } | null>(null);
@@ -1626,8 +1634,9 @@ export function App() {
         if (sharedRevoked && (revokedPlan ??= sentPlanKey(plan.points, plan.preset, plan.dials)) === sentPlanKey(plan.points, plan.preset, plan.dials))
           return { ok: false, error: SHARED_REVOKED_ERROR };
         const planVias = viaIndices(plan.points, VIA_MARKS.isVia);
-        const standing = (stand: StandIn<RouteResponse> | null) =>
-          stand?.ice !== undefined && stand.ice !== (plan.dials.ice ?? null) ? null : standingIn(stand, keptPlanKey(plan.points, plan.preset, plan.dials, planVias), askedKey(plan.points, plan.preset, plan.dials, planVias, drawnLegs(plan.points)), plan.dials.startAt);
+        leftBack.current = null;
+        const standing = (stand: StandIn<RouteResponse> | null, anyLevel = false) =>
+          !anyLevel && stand?.ice !== undefined && stand.ice !== (plan.dials.ice ?? null) ? null : standingIn(stand, keptPlanKey(plan.points, plan.preset, plan.dials, planVias), askedKey(plan.points, plan.preset, plan.dials, planVias, drawnLegs(plan.points)), plan.dials.startAt);
         const fixed = fixedStand.current?.answer.geometry.coordinates === fixedLine.current ? fixedStand.current : null;
         const saved = standing(savedShown.current) ?? standing(fixed);
         if (saved) {
@@ -1682,8 +1691,11 @@ export function App() {
         keptShown.current = null;
         // A kept route is keyed by the plan alone, not the manual mode: none stands in for one followed exactly.
         if (result.ok || result.error.kind !== "network" || followExact) return result;
-        const back = standing(leftStand.current);
-        if (back) return { ok: true, route: back.answer };
+        const left = leftStand.current;
+        if (left && standing(left, left.iceMode === plan.iceMode)) {
+          leftBack.current = left;
+          return { ok: true, route: left.answer };
+        }
         const kept = await keptAnswerFor<RouteResponse>(keptPlanKey(plan.points, plan.preset, plan.dials, viaIndices(plan.points, VIA_MARKS.isVia))).catch(() => undefined);
         if (!kept) {
           // Go with no signal (lib/offlinePlan.ts; Stephen, 2026-12-03): the phone plans it over the kept map for no
@@ -1730,10 +1742,14 @@ export function App() {
           replanned(plan, result.route);
           const vias = viaIndices(plan.points, VIA_MARKS.isVia);
           routedKey.current = keptPlanKey(plan.points, plan.preset, plan.dials, vias);
-          routedStand.current = { key: routedKey.current, answer: result.route, asked: askedKey(plan.points, plan.preset, plan.dials, vias, drawnLegs(plan.points)), ice: plan.dials.ice ?? null };
+          routedStand.current = { key: routedKey.current, answer: result.route, asked: askedKey(plan.points, plan.preset, plan.dials, vias, drawnLegs(plan.points)), ice: plan.dials.ice ?? null, iceMode: plan.iceMode };
+          // Brought back at another ice level than the plan's: planned once the connection is back, as any change is.
+          const left = leftBack.current;
+          leftBack.current = null;
+          if (left) routedStand.current = { ...routedStand.current, ice: left.ice };
           leftStand.current = null;
           setStatus({ kind: "ok" });
-          setOfflineKept(false);
+          setOfflineKept(left !== null && left.ice !== (plan.dials.ice ?? null));
           // The planner answered: the kept map for no signal is let go (a phone with a signal never holds one).
           if (!result.route.offline) offlineLib?.releaseOfflinePack();
           const kept = keptShown.current;
@@ -2059,6 +2075,7 @@ export function App() {
       pressed: pressed && planFirst,
       pins: stationPins,
       transitPick,
+      iceMode,
       // Go shows the first good route at once and swaps in the full plan before Start (v0.7.0, "Faster routing");
       // Plan keeps the full search on its Route button.
       quick: mode === "go" && !riding,
@@ -3109,17 +3126,22 @@ export function App() {
       root.style.removeProperty("--go-sheet-h");
     };
   }, []);
-  // A location found before the map is ready is centred once it is (onReady).
-  const centreWhenReady = useRef<LonLat | null>(null);
+  // A location found before the map is ready is centred once it is (onReady): `asked`, by a press of the rider's.
+  const centreWhenReady = useRef<{ point: LonLat; asked: boolean } | null>(null);
   // `jump`: there at once, no flight (the map's first move to the rider: a flight from far away only costs time).
   const flyToInView = (point: LonLat, zoom: number, jump = false) => {
     const map = mapRef.current;
-    centreWhenReady.current = map ? null : point;
+    centreWhenReady.current = map ? null : { point, asked: !jump };
     if (!map) return;
     const bar = document.querySelector(".go-top")?.getBoundingClientRect().bottom ?? 0;
     const panel = panelRef.current?.getBoundingClientRect() ?? null;
     const offset = visibleCentreOffset(map.getContainer().getBoundingClientRect(), bar, panel, window.matchMedia(NARROW).matches);
     moveMap(map, { center: point, zoom: Math.max(map.getZoom(), zoom), offset }, jump);
+  };
+  // The map's own first move to the rider, which nobody pressed for: not where there is already something to look at, a
+  // plan (a short link's comes after the location) or a spot link's place. Locate still goes to the rider.
+  const openOnRider = (point: LonLat) => {
+    if (pointsRef.current.length === 0 && !(OPEN_AT && !knownOutside(OPEN_AT))) flyToInView(point, 15, true);
   };
   // A list's Show on map (Find food, Water, Restroom, Metro, Sights, Repair): the place in the part of the map the
   // sheet leaves (it was under a phone's sheet: Stephen 2026-10-29, "you should see a marker for the location"), its
@@ -3186,7 +3208,7 @@ export function App() {
         routeGoRef.current(result.fix.point, true, pending.dest, pending.name, !!pending.pressed && !pending.said, pending.vias);
       } else {
         // Go opens on the rider (the owner, 2026-10-17): the location, centred above the sheet, at once.
-        flyToInView(result.fix.point, 15, true);
+        openOnRider(result.fix.point);
         // A rough fix says how rough: the circle's edge is off the screen at this zoom (a11y review, finding 4).
         announce(goStartSaid(result.fix.accuracyM));
       }
@@ -3205,7 +3227,7 @@ export function App() {
     setHere(fix);
     setGoStart(goHereStart(fix.point));
     setNotice((now) => (now === LOCATION_OUTSIDE ? null : now));
-    flyToInView(fix.point, 15, true);
+    openOnRider(fix.point);
     announce(goStartSaid(fix.accuracyM));
     return true;
   };
@@ -4046,8 +4068,8 @@ export function App() {
   // Try again (and a transit departure missed) is one press: sent at once, with no debounce (routing audit S26).
   // `dials`: the ice card's Full or Reduced on a loaded route (adjustForIce) passes its own, the mode's level, before the
   // mode's state has made planDials.
-  const planNow = (dials: Dials) =>
-    scheduler.current?.request({ points, preset, dials, confirmLong: sendsConfirmation(points, confirmedKm), ride: rideRef.current, dialsKey: planKey, pins: stationPins, transitPick }, { now: true });
+  const planNow = (dials: Dials, ice = iceMode) =>
+    scheduler.current?.request({ points, preset, dials, confirmLong: sendsConfirmation(points, confirmedKm), ride: rideRef.current, dialsKey: planKey, pins: stationPins, transitPick, iceMode: ice }, { now: true });
   const retry = () => planNow(planDials);
   // The Mountain Bike ride type's level (slice 6): the map draws the trails up to it as routable.
   // Every other ride type, and a Mountain Bike ride with trails off, draws them as not for routes.
@@ -5678,7 +5700,7 @@ export function App() {
     if (base) importBase.current = { ...base, unfollowed: true, exact: false };
     savedShown.current = null;
     setSavedNote(null);
-    planNow({ ...planDials, ice: iceLevelFor(winterHeld, to, points[0], Date.now()) });
+    planNow({ ...planDials, ice: iceLevelFor(winterHeld, to, points[0], Date.now()) }, to);
   };
   // The card's Off on a loaded route the card planned again: the loaded line back, asked as it was shown (its mode and
   // ice), so the card asks again with Off pressed; the other dials are today's (lib/iceUndo.ts iceOffDials). Any other
@@ -5691,7 +5713,7 @@ export function App() {
     fixedLine.current = was.fixed;
     if (importBase.current) importBase.current = { ...importBase.current, unfollowed: was.unfollowed, exact: was.exact };
     loadedIceMode(was.mode);
-    planNow(iceOffDials(planDials, was.ice));
+    planNow(iceOffDials(planDials, was.ice), was.mode);
   };
   const savedNoteShown = sharedNote ? (
     <p className="notice saved-note">{sharedNote}</p>
@@ -6471,13 +6493,16 @@ export function App() {
   // keeps what it started with.
   const winterNow = wxLib && leadSheet ? wxLib.winterLevel(leadSheet, shown?.winter_reports) : null;
   const winterArea = areaOf(points[0]);
+  // The weather is the route shown's: held for where that route starts, not for the plan's own start, which a clear or
+  // a new start moves while the route is still on the screen.
+  const winterHeldFor = areaOf(routedPoints[0]);
   const winterRide = String(startsMs ?? "now");
   // No weather for this plan (a time-of-week plan, a start past the forecast): nothing held, so nothing asked unseen.
   const noWeather = shown !== null && !riding && weatherKey === null;
   useEffect(() => {
     if (noWeather) setWinterHeld(null);
-    else if (wxLib && leadSheet) setWinterHeld((held) => wxLib.holdWinter(held, winterNow, winterArea, Date.now(), winterRide));
-  }, [wxLib, leadSheet, winterNow, winterArea, winterRide, noWeather]);
+    else if (wxLib && leadSheet) setWinterHeld((held) => wxLib.holdWinter(held, winterNow, winterHeldFor, Date.now(), winterRide));
+  }, [wxLib, leadSheet, winterNow, winterHeldFor, winterRide, noWeather]);
   // A saved route or assistant's draft shown as saved, on a day with possible ice or snow it was not planned for (the
   // owner, 2026-12-11: "ask if there's a winter penalty. It can use the same vias and adjust."): the ice card shows it
   // not adjusted, Off pressed (IceCard onAdjust), and its Full or Reduced plans it again with its own via points at that
@@ -8374,7 +8399,10 @@ export function App() {
           mapRef.current = map;
           setMapReady(true);
           setStopCardFrame({ padding: framePadding, instant: () => window.matchMedia("(prefers-reduced-motion: reduce)").matches });
-          if (centreWhenReady.current) flyToInView(centreWhenReady.current, 15, true);
+          const found = centreWhenReady.current;
+          centreWhenReady.current = null;
+          if (found?.asked) flyToInView(found.point, 15, true);
+          else if (found) openOnRider(found.point);
           void fetchCoverage(window.location.origin).then((coverage) => {
             // Look-ups waiting on the answer go on once this has run.
             settleCoverage();
@@ -8399,7 +8427,10 @@ export function App() {
                 [e + MAX_BOUNDS_PAD, n + MAX_BOUNDS_PAD],
               ]);
               // A spot link's place, now known to be off this map: the map opens as usual.
-              if (OPEN_AT && knownOutside(OPEN_AT)) map.jumpTo({ center: DC_CENTRE, zoom: OPENING_ZOOM });
+              if (OPEN_AT && knownOutside(OPEN_AT)) {
+                map.jumpTo({ center: DC_CENTRE, zoom: OPENING_ZOOM });
+                if (goStartRef.current.kind === "here") openOnRider(goStartRef.current.point);
+              }
               if (addCoverageMask(map, coverage)) setCoverageShown(true);
               judgeAgain();
             }

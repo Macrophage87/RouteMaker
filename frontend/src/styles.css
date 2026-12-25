@@ -12566,6 +12566,23 @@ span.route-sketch {
   height: 36px;
 }
 
+/* A card held to the room above a phone's sheet (lib/popupFit.ts holdHeight): its words scroll clear of the X, which
+   stays, and its buttons stay at its foot. The X keeps a strip to itself, so no words scroll under it. */
+.maplibregl-popup-content > .card-held {
+  padding-right: 34px;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+.maplibregl-popup-content:has(> .card-held)::before {
+  content: none;
+}
+.card-held > .station-actions {
+  position: sticky;
+  bottom: 0;
+  background: var(--bg);
+  padding: 4px 0;
+}
+
 /* The crash screen (CrashScreen.tsx): in place of the whole page when an error stops it. */
 .crash-screen {
   max-width: 34rem;

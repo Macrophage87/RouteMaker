@@ -5,6 +5,7 @@ import assert from "node:assert/strict";
 import { act } from "react";
 import { openApp, openPoints, plannedRoute, type Answer, type Page } from "./testSupport/openApp.ts";
 import { choose, click } from "./testSupport/render.ts";
+import { writeGpx } from "./lib/gpx.ts";
 
 const press = async (page: Page, name: string | RegExp) => click(await page.until(() => page.all("button", name)[0]));
 
@@ -56,6 +57,50 @@ for (const exact of [true, false])
     assert.ok(body.follow, "it follows the file's line");
     assert.equal(body.follow_exact === true, exact);
   });
+
+/** A file as RouteMaker writes it, on Cargo with its settings; `cmt` in place of its own settings. */
+const cargoFile = (cmt?: string) => {
+  const at: [number, number][] = [[-77.05, 38.9], [-77.03, 38.9]];
+  const text = writeGpx({ name: "Groceries", description: "", attribution: [], preset: "cargo", dials: { stress: 90, hills: -20, paved: true }, planPoints: at, geometry: at });
+  return new File([cmt === undefined ? text : text.replace(/<cmt>.*<\/cmt>/, `<cmt>${cmt}</cmt>`)], "groceries.gpx");
+};
+const openFile = async (file: File) => {
+  const page = await openApp({ mode: "plan", answer: site().answer });
+  await press(page, /^Load route/);
+  await page.until(() => page.all("button", "Add GPX")[0]);
+  const input = page.dialog("Load route").querySelector<HTMLInputElement>('input[type="file"]')!;
+  Object.defineProperty(input, "files", { value: [file], configurable: true });
+  await act(async () => void input.dispatchEvent(new Event("change", { bubbles: true })));
+  const select = await page.until(() => page.all("dialog", "Groceries")[0]?.querySelector("select"));
+  return { page, select };
+};
+const routed = (page: Page) => page.until(() => page.asked.filter((r) => r.path === "/api/route").pop()?.body);
+
+test("a file RouteMaker wrote opens on its own ride type and settings; another ride type picked starts on that one's", async () => {
+  const own = await openFile(cargoFile());
+  assert.equal(own.select.value, "cargo");
+  await press(own.page, "Open without saving");
+  const body = await routed(own.page);
+  assert.deepEqual([body.preset, body.stress, body.hills, body.paved], ["cargo", 90, -20, true]);
+  await own.page.unmount();
+  const other = await openFile(cargoFile());
+  await choose(other.select, "gravel");
+  await press(other.page, "Open without saving");
+  const picked = await routed(other.page);
+  assert.equal(picked.preset, "gravel");
+  assert.notEqual(picked.stress, 90);
+  assert.ok(!picked.paved);
+});
+
+test("settings a file has no business naming are left out or held to their limits", async () => {
+  const { page } = await openFile(cargoFile("routemaker:stress=1e9;hills=NaN;when=x;carrying=y;level=99;waits=-5;sharpturns=1e9"));
+  await press(page, "Open without saving");
+  const body = await routed(page);
+  assert.equal(body.preset, "cargo");
+  assert.ok(body.stress >= 0 && body.stress <= 100, String(body.stress));
+  assert.ok(Number.isFinite(body.hills) && Math.abs(body.hills) <= 100, String(body.hills));
+  assert.doesNotMatch(JSON.stringify(body), /1000000000|"[xy]"|99/);
+});
 
 test("an added file saved again before any route is drawn for it still opens exactly as drawn", async () => {
   const { answer, saved } = site();
