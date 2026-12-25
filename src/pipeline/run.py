@@ -88,10 +88,12 @@ from . import (
     bikeshare_corridors,
     borders,
     bus_lanes,
+    business_districts,
     census_setting,
     checkpoint,
     chunks,
     conflation,
+    context_store,
     count_checks,
     dc_osm_newer,
     discrepancies,
@@ -176,9 +178,33 @@ GOLF_REPORT_NAME = "golf-closures.csv"
 # Every farm or forest track the tag rules leave open, closed or left open (owner report
 # 2026-10-21; `restricted_areas.track_closures`), the same columns, `place` for `installation`.
 TRACK_REPORT_NAME = "track-closures.csv"
+# Every ATV and off-road motorcycle trail the tag rules leave open, closed or left open (shared
+# with off-road vehicles: Mountain Bike rides only; `restricted_areas.atv_closures`), `place`
+# for `installation`.
+ATV_REPORT_NAME = "atv-closures.csv"
 # Every unpaved or trail-class way inside a National Park Service unit, closed or left open
 # (36 CFR 4.30; `restricted_areas.nps_closures`), the same columns, `unit` for `installation`.
 NPS_REPORT_NAME = "nps-closures.csv"
+# Every trail or track inside a federal wilderness, closed or left open (16 U.S.C. 1133(c);
+# `restricted_areas.wilderness_closures`), the same columns, `area` for `installation`.
+WILDERNESS_REPORT_NAME = "wilderness-closures.csv"
+
+
+# A save point's own files, under `rebuild/checkpoint/<save point>/`: the in-memory context,
+# the named places written to the staging schema by then, and the segments' `derive_inputs`.
+CONTEXT_FILE = "context.pickle.gz"
+PLACES_FILE = "offline-place.copy"
+STATE_FILE = "state.json"
+
+# The last stage each checkpoint stands in for. INJECT_TAGS runs again from the facilities'
+# (only its extracts are left to write), and WRITE_SEGMENTS from the segments' (only the
+# derive steps not done).
+LAST_STAGE_KEPT = {
+    checkpoint.OVERRIDES: Stage.INSERT_BORDER_NODES,
+    checkpoint.FACILITIES: Stage.INSERT_BORDER_NODES,
+    checkpoint.SEGMENTS: Stage.INJECT_TAGS,
+    checkpoint.CLASSIFIED: Stage.WRITE_SEGMENTS,
+}
 
 
 def shared_values() -> Callable:
@@ -988,6 +1014,8 @@ class RebuildContext:
     # deletes it and starts fresh under a new build id.
     resume: dict | None = None
     resumed: bool = False
+    # Which save point it adopted (`checkpoint.SAVE_POINTS`): what decides the stages kept.
+    resumed_from: str | None = None
     # The build id the adopted manifest names, kept apart from `build_id` so the
     # guarded delete has a second source to check it against.
     resumed_build_id: str | None = None
@@ -1024,6 +1052,13 @@ class RebuildContext:
     # the post-swap probe reads. Computed by VALIDATE_SEGMENTS, which has the ways;
     # VALIDATE_TILES, which does not need them, reads these.
     closure_probes: list | None = None
+    # What the steps after the segments' save point need of memory, worked out before it and
+    # kept with it: `major`, the named corridors' ways with their names; `formula`, the
+    # formula's own level of each way an override row pins.
+    derive_inputs: dict[str, dict[int, object]] | None = None
+    # What the VALIDATE_SEGMENTS checks that read memory found, where they ran before the
+    # segments' save point (which is written only if they found nothing); None where not run.
+    memory_failures: list[str] | None = None
     # The override report's text, when the report itself was not built in this process.
     override_summary: str | None = None
 
@@ -1151,7 +1186,8 @@ class RebuildContext:
     # (the roads they lie along, the reviewed list by way), worked out once
     # (`hazard_inputs`); None until then.
     hazard_inputs: tuple | None = None
-    # Sidewalks bicycles may not ride: the CBD rule (routemaker.cbd).
+    # Sidewalks bicycles may not ride: the CBD rule (routemaker.cbd) and a state's or
+    # city's law (pipeline.business_districts) (`BARRED_SIDEWALK_REASONS`).
     cbd_sidewalks: set[int] = field(default_factory=set)
     # Mountain-bike singletrack, which every ride type avoids (routemaker.singletrack).
     singletracks: set[int] = field(default_factory=set)
@@ -1275,9 +1311,16 @@ class RebuildContext:
     # Every farm or forest track the tag rules leave open, closed or left open
     # (`restricted_areas.track_closures`; owner report 2026-10-21; track-closures.csv).
     track_ways: list[restricted_areas.MilitaryWay] = field(default_factory=list)
+    # Every ATV and off-road motorcycle trail the tag rules leave open, closed or left open
+    # (`restricted_areas.atv_closures`; shared with off-road vehicles, Mountain Bike rides only;
+    # atv-closures.csv).
+    atv_ways: list[restricted_areas.MilitaryWay] = field(default_factory=list)
     # Every unpaved or trail-class way inside a National Park Service unit, closed or left
     # open (36 CFR 4.30; `restricted_areas.nps_closures`; nps-closures.csv).
     nps_ways: list[restricted_areas.MilitaryWay] = field(default_factory=list)
+    # Every trail or track inside a federal wilderness, closed or left open (16 U.S.C.
+    # 1133(c); `restricted_areas.wilderness_closures`; wilderness-closures.csv).
+    wilderness_ways: list[restricted_areas.MilitaryWay] = field(default_factory=list)
     border_nodes_by_way: dict[int, list[borders.BorderNode]] = field(default_factory=dict)
     override_report: overrides.OverrideReport | None = None
     # The fixture ways an approved access override wrote a `bicycle`,
@@ -1375,7 +1418,9 @@ class RebuildContext:
             "works_ways",
             "golf_ways",
             "track_ways",
+            "atv_ways",
             "nps_ways",
+            "wilderness_ways",
             # Read last by VALIDATE_SEGMENTS (the rating sentinels) and APPLY_OVERRIDES.
             "formula_by_way",
             "dc_report_rows",
@@ -1767,7 +1812,9 @@ def closure_probes(context: RebuildContext) -> list[tiles.ClosureProbe]:
     no_bicycle = getattr(context, "no_bicycle", None) or {}
     destination_only = getattr(context, "destination_only", None) or set()
     for osm_id, reason in no_bicycle.items():
-        if reason in (singletrack.NO_BICYCLE, cbd.NO_BICYCLE) or osm_id in chosen:
+        if reason == singletrack.NO_BICYCLE or reason in BARRED_SIDEWALK_REASONS:
+            continue
+        if osm_id in chosen:
             continue
         if osm_id in reference.bridge_bicycle_legal or osm_id in destination_only:
             continue
@@ -2854,6 +2901,84 @@ def _calm_sidewalks_a_trail_needs(
     return needed
 
 
+def _sidewalks_only_a_trail_reaches(ways: list, nobike: trail_closures.TrailClosures) -> set[int]:
+    """The ridden sidewalks that lead from a trail and, joined end to end, meet no open street:
+    a closed sidewalk past them is the trail's way out."""
+    from routemaker.classes import TRAIL_CLASS_HIGHWAY
+
+    run_of: dict[int, Sequence[int]] = {}
+    trails: set[int] = set()
+    streets: set[int] = set()
+    for way in ways:
+        if way.osm_id in nobike.sidewalk_rides:
+            if way.tags.get("footway") in sidewalks.CROSSWALK_KINDS:
+                streets.update(way.node_ids)
+            else:
+                run_of[way.osm_id] = way.node_ids
+        elif way.osm_id not in nobike.reasons and sidewalks.bicycle_open(way.tags):
+            trail = way.tags.get("highway") in TRAIL_CLASS_HIGHWAY
+            (trails if trail else streets).update(way.node_ids)
+    at: dict[int, list[int]] = {}
+    for osm_id, nodes in run_of.items():
+        for node in nodes:
+            at.setdefault(node, []).append(osm_id)
+    found: set[int] = set()
+    seen: set[int] = set()
+    for start in run_of:
+        if start in seen:
+            continue
+        seen.add(start)
+        joined, nodes, left = {start}, set(), [start]
+        while left:
+            for node in run_of[left.pop()]:
+                nodes.add(node)
+                for other in at[node]:
+                    if other not in seen:
+                        seen.add(other)
+                        joined.add(other)
+                        left.append(other)
+        if nodes & trails and not nodes & streets:
+            found |= joined
+    return found
+
+
+def walk_barred_sidewalks(
+    nobike: trail_closures.TrailClosures, ways: Collection, opened: Collection[int] = frozenset()
+) -> None:
+    """Walk the sidewalks the law bars riding on (`pipeline.business_districts`) that carry a trail,
+    or a ridden link, on to the open network, so the law's closure strands no trail. A link
+    reaches only 160 ft (`trail_closures.add_sidewalk_rides`); this is the further reach
+    `calm_road_sidewalks` keeps, on foot. A sidewalk open to bicycles, by its tag or in `opened`
+    (a signed bicycle route), counts as a trail here: many side paths are mapped as one."""
+    ways = list(ways)
+    barred = {w for w, r in nobike.reasons.items() if r in business_districts.WALKABLE}
+    if not barred:
+        return
+    # A crosswalk already meets its road, so it needs no sidewalk to reach one.
+    links = {
+        way.osm_id
+        for way in ways
+        if way.tags.get("footway") not in sidewalks.CROSSWALK_KINDS
+        and (
+            way.osm_id in nobike.sidewalk_links
+            or (
+                way.osm_id not in nobike.reasons
+                and way.tags.get("footway") == "sidewalk"
+                and (way.osm_id in opened or sidewalks.bicycle_open(way.tags))
+            )
+        )
+    } | _sidewalks_only_a_trail_reaches(ways, nobike)
+    walked = _calm_sidewalks_a_trail_needs(
+        ways, barred, nobike.sidewalk_rides | nobike.walk_links, links, set(nobike.reasons)
+    )
+    trail_closures.walk(nobike, walked)
+    logger.info(
+        "sidewalks closed by law: %d closed, %d more walked to reach the street from a trail",
+        len(barred - walked),
+        len(walked),
+    )
+
+
 def roadless_sidewalks(
     ways: Collection, ridden: Collection[int], links: Collection[int]
 ) -> set[int]:
@@ -2869,6 +2994,9 @@ def roadless_sidewalks(
             roads.append((way.osm_id, way.coordinates))
     return sidewalks.roadless(asked, roads)
 
+
+# The sidewalks the law bars bicycles from: left to the base map.
+BARRED_SIDEWALK_REASONS = business_districts.WALKABLE | {cbd.NO_BICYCLE}
 
 # The graphs that ride no sidewalk (the owner, 2026-11-14: "Novices might use them more and
 # road bikes probably never. Ebikes are typically prohibited from sidewalks"): the e-bike
@@ -3181,6 +3309,15 @@ def build_handlers(
         context.checkpoints = False
         context.checkpoints_off = context.checkpoints_off or f"bookkeeping failed while {what}"
 
+    def save_point_failed(name: str) -> None:
+        """As `bookkeeping_failed`, but the later checkpoints are still tried: a full disk may
+        stop a save point of gigabytes and not the classification's one page."""
+        logger.exception("the %s save point was not written; the rebuild goes on", name)
+        try:
+            checkpoint.discard_save_point(context.work_dir, name)
+        except OSError:
+            logger.warning("could not delete the unfinished %s save point", name, exc_info=True)
+
     def measure_fingerprint(merged_pbf: Path) -> dict:
         """Every input the classification depends on, measured now."""
         return checkpoint.measure_classification_fingerprint(
@@ -3203,66 +3340,149 @@ def build_handlers(
             hasher=context.hasher,
         )
 
-    def resume_classification() -> bool:
-        """Adopt the classification checkpoint if every part of it still holds.
-
-        The checks are `checkpoint.classification_problem`'s, cheapest first. A
-        failure deletes the manifest (first, before anything else is touched) and
-        takes the fresh path under a new build id: the old id's directories are
-        pruned at the end of the run like any failed attempt's.
-        """
+    def resume_from_save_point() -> bool:
+        """Adopt the furthest save point every part of which still holds (`context.resume`,
+        then any earlier one still on disk). One that does not is deleted, manifest first;
+        with none left the attempt starts fresh under a new build id: the old id's
+        directories are pruned at the end of the run like any failed attempt's."""
         manifest, context.resume = context.resume, None
+        problem = None
+        while manifest is not None:
+            name = checkpoint.save_point_of(manifest)
+            problem = adopt(name, manifest)
+            if problem is None:
+                return True
+            logger.warning("not resuming the %s checkpoint: %s", name, problem)
+            refused = manifest
+            checkpoint.discard_save_point(context.work_dir, name)
+            _kept, manifest = checkpoint.find_resumable(
+                context.work_dir, context.job_id, run_key=context.run_key
+            )
+        context.resume_note = f"fresh start: the checkpoint was not used ({problem})"
+        context.resume_refused = True
+        remove_abandoned_build(refused.get("build_id"))
+        context.build_id = new_build_id(tiles_dir=context.tiles_dir)
+        return False
+
+    def own_file(name: str, file: str) -> Path:
+        return checkpoint.save_point_file(context.work_dir, name, file)
+
+    def adopt(name: str, manifest: Mapping) -> str | None:
+        """Take up one save point, or say why not. The checks are
+        `checkpoint.classification_problem`'s, cheapest first."""
         merged = context.source_pbf.parent / source.MERGED_NAME
         if not (context.source_pbf.is_file() and merged.is_file()):
-            problem, validation_changed = "the source or merged extract is missing", False
-        elif (stale := extract_refresh_reason(manifest)) is not None:
-            problem, validation_changed = stale, False
-        else:
-            try:
-                problem, validation_changed = checkpoint.classification_problem(
-                    manifest,
-                    job_id=context.job_id,
-                    run_key=context.run_key,
-                    tiles_dir=context.tiles_dir,
-                    measure_fingerprint=lambda: measure_fingerprint(merged),
-                    variant_pbfs={v: context.variant_pbf(v) for v in variants.Variant},
-                    hasher=context.hasher,
-                )
-            except checkpoint.CheckpointRefused:
-                raise
-            except Exception as error:  # noqa: BLE001 - not usable means start fresh
-                logger.exception("could not check the classification checkpoint")
-                problem = f"it could not be checked ({type(error).__name__}: {error})"
-                validation_changed = False
+            return "the source or merged extract is missing"
+        if (stale := extract_refresh_reason(manifest)) is not None:
+            return stale
+        pbfs = {v: context.variant_pbf(v) for v in variants.Variant}
+        needed = {
+            checkpoint.CLASSIFIED: [],
+            checkpoint.SEGMENTS: [own_file(name, STATE_FILE), *pbfs.values()],
+        }.get(name, [own_file(name, CONTEXT_FILE), own_file(name, PLACES_FILE)])
+        measured: dict = {}
+
+        def measure() -> dict:
+            measured.update(measure_fingerprint(merged))
+            return measured
+
+        def files() -> str | None:
+            if name == checkpoint.CLASSIFIED:
+                return None
+            return checkpoint.files_problem(manifest, context.work_dir, needed, context.hasher)
+
+        try:
+            problem, validation_changed = checkpoint.classification_problem(
+                manifest,
+                job_id=context.job_id,
+                run_key=context.run_key,
+                tiles_dir=context.tiles_dir,
+                measure_fingerprint=measure,
+                variant_pbfs=pbfs if name == checkpoint.CLASSIFIED else {},
+                hasher=context.hasher,
+                files=files,
+            )
+            if problem is None and name == checkpoint.SEGMENTS:
+                # Without its record, steps already done would be done again.
+                if not checkpoint.has_step_table(context.staging_schema):
+                    problem = "the staging schema has no record of the derive steps"
+        except checkpoint.CheckpointRefused:
+            raise
+        except Exception as error:  # noqa: BLE001 - not usable means start fresh
+            logger.exception("could not check the %s checkpoint", name)
+            problem = f"it could not be checked ({type(error).__name__}: {error})"
         if problem is not None:
-            logger.warning("not resuming the classification checkpoint: %s", problem)
-            context.resume_note = f"fresh start: the checkpoint was not used ({problem})"
-            context.resume_refused = True
-            checkpoint.discard_classification(context.work_dir)
-            remove_abandoned_build(manifest.get("build_id"))
-            context.build_id = new_build_id(tiles_dir=context.tiles_dir)
-            return False
-        # The gate, sized for what is left to do: the variant extracts are on disk
-        # already (and counted in what the volume uses), and so are the graphs this
-        # job finished, so a resume needs the room of the graphs still to build and
-        # scratch. Sizing it as a fresh run would refuse - terminally - the resume
-        # that needs one graph's room on exactly the volume that is tight.
+            return problem
+        check_disk_for_resume(name, manifest, pbfs)
+        if name in (checkpoint.OVERRIDES, checkpoint.FACILITIES):
+            try:
+                context_store.load(context, own_file(name, CONTEXT_FILE))
+            except Exception as error:  # noqa: BLE001 - not usable means start fresh
+                logger.exception("could not read the %s save point", name)
+                return f"it could not be read ({type(error).__name__}: {error})"
+            restore_staging(name)
+        else:
+            adopt_results(manifest)
+        if name == checkpoint.SEGMENTS:
+            state = json.loads(own_file(name, STATE_FILE).read_text(encoding="utf-8"))
+            context.derive_inputs = {key: dict(pairs) for key, pairs in state.items()}
+            context.memory_failures = []
+        if name != checkpoint.CLASSIFIED:
+            context.start_fingerprint = measured
+        context.build_id = manifest["build_id"]
+        context.resumed_build_id = manifest["build_id"]
+        context.merged_pbf = merged
+        context.resumed = True
+        context.resumed_from = name
+        context.revalidate_staging = validation_changed and name == checkpoint.CLASSIFIED
+        # Left by an attempt that died between writing this one and deleting them.
+        checkpoint.discard_save_points(context.work_dir, checkpoint.before(name))
+        context.resume_note = (
+            f"resumed job {context.job_id} build {context.build_id}: {name} from "
+            f"{manifest.get('written_at')}"
+            + (
+                f" (written by job {manifest.get('job_id')} of run {context.run_key})"
+                if manifest.get("job_id") != context.job_id
+                else ""
+            )
+        )
+        logger.info("%s", context.resume_note)
+        return None
+
+    def check_disk_for_resume(name: str, manifest: Mapping, pbfs: Mapping) -> None:
+        """The gate, sized for what is left to do: the variant extracts are on disk already
+        (and counted in what the volume uses), and so are the graphs this job finished, so a
+        resume needs the room of the graphs still to build and scratch, and of the extracts
+        where the save point is before them. Sizing it as a fresh run would refuse -
+        terminally - the resume that needs one graph's room on exactly the volume that is
+        tight."""
         to_build = [
             variant
             for variant in variants.Variant
             if not finished_graph(variant, manifest["build_id"])
         ]
+        source_bytes = context.source_pbf.stat().st_size
+        to_write = own_bytes = 0
+        if name in (checkpoint.OVERRIDES, checkpoint.FACILITIES):
+            to_write = sum(
+                max(0, source_bytes - (path.stat().st_size if path.is_file() else 0))
+                for path in pbfs.values()
+            )
+            own_bytes = tiles.directory_bytes(own_file(name, CONTEXT_FILE).parent)
         context.disk_gate = tiles.check_resume_disk_gate(
             context.tiles_dir,
             to_build,
-            context.source_pbf.stat().st_size,
+            source_bytes,
             _setting("REBUILD_MIN_FREE_BYTES"),
             _setting("DISK_GATE_FRACTION"),
             disk_usage=disk_usage,
+            still_to_write=to_write,
+            freed_first=own_bytes,
         )
-        context.build_id = manifest["build_id"]
-        context.resumed_build_id = manifest["build_id"]
-        context.merged_pbf = merged
+
+    def adopt_results(manifest: Mapping) -> None:
+        """What the stages after VALIDATE_SEGMENTS read of memory, from the manifest
+        (`results`)."""
         context.closure_probes = [
             tiles.ClosureProbe(
                 int(entry["way_id"]), float(entry["lon"]), float(entry["lat"]), entry["reason"]
@@ -3275,19 +3495,186 @@ def build_handlers(
         context.override_summary = manifest.get("override_summary")
         read_at = manifest.get("overrides_read_at")
         context.overrides_read_at = datetime.fromisoformat(read_at) if read_at else None
-        context.resumed = True
-        context.revalidate_staging = validation_changed
-        context.resume_note = (
-            f"resumed job {context.job_id} build {context.build_id}: classification from "
-            f"{manifest.get('written_at')}"
-            + (
-                f" (written by job {manifest.get('job_id')} of run {context.run_key})"
-                if manifest.get("job_id") != context.job_id
-                else ""
-            )
+
+    def restore_staging(name: str) -> None:
+        """The staging schema as it was at an in-memory save point: made again from nothing,
+        whatever a later stage of the lost attempt had written, with the two tables written
+        by then."""
+        from .schema import reset_segment_schema
+
+        writers.refuse_live_schema(context.staging_schema)
+        reset_segment_schema(context.staging_schema)
+        writers.read_offline_places(context.staging_schema, own_file(name, PLACES_FILE))
+        writers.write_border_crossings(
+            context.staging_schema,
+            [node for nodes in context.border_nodes_by_way.values() for node in nodes],
         )
-        logger.info("%s", context.resume_note)
-        return True
+
+    def unmoved_fingerprint(name: str) -> dict | None:
+        """The inputs measured now, or None (with a warning) where one changed since the
+        start: what the rebuild made is then of neither state."""
+        measured = measure_fingerprint(context.merged_pbf)
+        moved = checkpoint.changed_inputs(context.start_fingerprint["inputs"], measured["inputs"])
+        if moved:
+            logger.warning(
+                "no %s checkpoint: these inputs changed while the rebuild ran: %s",
+                name,
+                ", ".join(moved),
+            )
+            return None
+        return measured
+
+    def can_save() -> bool:
+        """Whether a save point could ever be resumed: checkpoints on, the inputs measured at
+        the start, and a job or a run to resume it (`checkpoint.same_run`)."""
+        return (
+            context.checkpoints
+            and context.start_fingerprint is not None
+            and context.merged_pbf is not None
+            and (context.job_id is not None or checkpoint.is_run_key(context.run_key))
+        )
+
+    def write_manifest(name: str, fingerprint: Mapping, files: Mapping, staging, **more) -> None:
+        """One checkpoint's manifest: last, atomically, with the save points it makes useless
+        deleted after it."""
+        checkpoint.atomic_write_json(
+            checkpoint.save_point_path(context.work_dir, name),
+            {
+                "format": checkpoint.FORMAT,
+                "save_point": name,
+                "job_id": context.job_id,
+                "run_key": context.run_key if checkpoint.is_run_key(context.run_key) else None,
+                "build_id": context.build_id,
+                "written_at": datetime.now(UTC).isoformat(timespec="seconds"),
+                "fingerprint": fingerprint,
+                # Every file but the source and merged extracts, by its path from DATA_ROOT.
+                "files": {
+                    checkpoint.relative_name(context.work_dir, path): facts
+                    for path, facts in files.items()
+                },
+                "staging": staging,
+                # Every hash this attempt has read so far (both extracts, the code,
+                # the reference data, the variant extracts), out of its budget.
+                "hash_seconds": round(context.hasher.seconds, 1),
+                **more,
+            },
+        )
+        context.checkpoints_written += 1
+        checkpoint.discard_save_points(context.work_dir, checkpoint.before(name))
+        logger.info(
+            "%s checkpoint written for job %s build %s", name, context.job_id, context.build_id
+        )
+
+    def census_file() -> dict:
+        """The setting counts LOAD_REFERENCE_DATA made, where it did: no later stage reads the
+        file, but the cloud box sends it home after the build."""
+        path = context.work_dir / setting.FILE_NAME
+        return {path: context.hasher.facts(path)} if path.is_file() else {}
+
+    def results() -> dict:
+        """What the stages after VALIDATE_SEGMENTS read of memory (`adopt_results`)."""
+        report = context.override_report
+        return {
+            "closure_probes": [
+                {"way_id": p.way_id, "lon": p.lon, "lat": p.lat, "reason": p.reason}
+                for p in context.closure_probes or []
+            ],
+            "singletracks": sorted(context.singletracks),
+            # The rated ones the mtb and off-road graphs keep open: a resume that
+            # rebuilds those graphs must open the same trails the checks expect.
+            "drawn_singletracks": sorted(context.drawn_singletracks),
+            "offroad_singletracks": sorted(context.offroad_singletracks),
+            "override_summary": report.summary() if report else context.override_summary,
+            # When OVERRIDES read the override table, not when this was written: the
+            # swap re-applies the road panel's edits made after it, and a resumed
+            # attempt skips OVERRIDES, so without it the resume would replay none.
+            "overrides_read_at": (
+                context.overrides_read_at.isoformat() if context.overrides_read_at else None
+            ),
+        }
+
+    def save_context(name: str) -> None:
+        """Save the in-memory context as the save point `name`. Best effort."""
+        if not can_save() or context.resumed_from == name:
+            return
+        try:
+            fingerprint = unmoved_fingerprint(name)
+            if fingerprint is None:
+                return
+            checkpoint.discard_save_point(context.work_dir, name)
+            reserve = (len(variants.Variant) + 1) * context.source_pbf.stat().st_size
+
+            def room() -> None:
+                # It is deleted before the graphs are built, so it takes none of their room;
+                # the variant extracts are written while it is there.
+                if disk_usage(str(context.tiles_dir)).free < reserve:
+                    raise OSError("the disk has no room for it beside the variant extracts")
+
+            saved, places = own_file(name, CONTEXT_FILE), own_file(name, PLACES_FILE)
+            files = {saved: context_store.save(context, saved, room)}
+            writers.save_offline_places(context.staging_schema, places)
+            for path in (places, places.parent):
+                checkpoint.fsync_path(path)
+            files[places] = context.hasher.facts(places)
+            write_manifest(name, fingerprint, {**files, **census_file()}, None)
+        except Exception:  # noqa: BLE001 - checkpoints are best effort
+            save_point_failed(name)
+
+    def staging_facts(token: str) -> dict | None:
+        """The staging schema as a manifest records it, stamped with `token` (which makes its
+        rows durable: `checkpoint.stamp_staging`), or None where there is none."""
+        state = checkpoint.staging_state(context.staging_schema)
+        if state is None or state["segment_rows"] is None:
+            return None
+        checkpoint.stamp_staging(context.staging_schema, token)
+        return {
+            "schema": context.staging_schema,
+            "segment_rows": state["segment_rows"],
+            "border_crossing_rows": state["border_crossing_rows"],
+            "token": token,
+        }
+
+    def variant_files() -> dict | None:
+        """Each variant extract and its facts, or None (with a warning) where one is missing."""
+        pbfs = {variant: context.variant_pbf(variant) for variant in variants.Variant}
+        absent = [str(path) for path in pbfs.values() if not path.is_file()]
+        if absent:
+            logger.warning("no checkpoint of the segments: %s not written", ", ".join(absent))
+            return None
+        return {path: context.hasher.facts(path) for path in pbfs.values()}
+
+    def save_segments() -> None:
+        """Save the segments as written: everything the steps after this need of memory is
+        worked out here (`derive_inputs`, the checks, the closure probes), so a resume needs
+        the staging schema alone. Best effort."""
+        name = checkpoint.SEGMENTS
+        if not can_save():
+            return
+        try:
+            failures = _Failures()
+            memory_checks(failures)
+            context.memory_failures = failures.messages
+            if failures.messages:
+                # VALIDATE_SEGMENTS raises them, with whatever else it finds.
+                logger.warning("no %s checkpoint: %d checks failed", name, len(failures.messages))
+                return
+            context.closure_probes = closure_probes(context)
+            fingerprint = unmoved_fingerprint(name)
+            files = variant_files() if fingerprint is not None else None
+            if files is None:
+                return
+            checkpoint.discard_save_point(context.work_dir, name)
+            state = own_file(name, STATE_FILE)
+            checkpoint.atomic_write_json(
+                state,
+                {key: sorted(pairs.items()) for key, pairs in context.derive_inputs.items()},
+            )
+            checkpoint.create_step_table(context.staging_schema)
+            staging = staging_facts(checkpoint.new_token())
+            files = {**files, state: context.hasher.facts(state), **census_file()}
+            write_manifest(name, fingerprint, files, staging, **results())
+        except Exception:  # noqa: BLE001 - checkpoints are best effort
+            save_point_failed(name)
 
     def extract_refresh_reason(manifest: Mapping) -> str | None:
         """For a checkpoint another job of the run wrote (a refire): why the fresh path
@@ -3352,13 +3739,13 @@ def build_handlers(
                 )
 
     def fetch_extract() -> None:
-        if context.resume is not None and resume_classification():
+        if context.resume is not None and resume_from_save_point():
             return
-        # The fresh path. The checkpoint is deleted first, before the extract can
-        # be refreshed or the staging schema dropped: from here on it describes a
+        # The fresh path. The checkpoints are deleted first, before the extract can
+        # be refreshed or the staging schema dropped: from here on they describe a
         # world that is about to change, and a manifest that outlived its schema
         # is the one thing the design must not leave.
-        checkpoint.discard_classification(context.work_dir)
+        checkpoint.discard_save_points(context.work_dir)
         fetch_fresh_extract()
         if context.checkpoints:
             try:
@@ -3402,12 +3789,14 @@ def build_handlers(
         # <DATA_ROOT>/extracts, which is the volume the gate measures - so a gate
         # placed after the download would be a gate on a volume the rebuild had
         # already filled. With no extract on disk there is nothing to measure,
-        # so it is sized from `source.ESTIMATED_BYTES`; check_disk_gate already
+        # so it is sized from `source.estimated_bytes`; check_disk_gate already
         # reserves the source size once per variant extract (four) and once more
         # for scratch, which covers the production's files as well.
         context.disk_gate = tiles.check_disk_gate(
             context.tiles_dir,
-            source.ESTIMATED_BYTES if refresh else context.source_pbf.stat().st_size,
+            source.estimated_bytes(_setting("SOURCE_EXTRACT_URLS"))
+            if refresh
+            else context.source_pbf.stat().st_size,
             _setting("REBUILD_MIN_FREE_BYTES"),
             _setting("DISK_GATE_FRACTION"),
             disk_usage=disk_usage,
@@ -3862,6 +4251,9 @@ def build_handlers(
             # same extract and finds the same boundaries.
             raise ValidationFailed(str(missing)) from missing
         context.state_by_way = state_of
+        # A city whose law sets its own speed default is read at it, not the state's
+        # (`state_law.PLACE_LAW`); everything else keeps the state.
+        place_of = states.way_places(context.ways, state_of)
         # Every state of the areas being built is required (`states.required_states`), so
         # one whose boundary did not close has refused above. A placed state with no law
         # entry reads the generic tables; said out loud (`routemaker.state_law`).
@@ -4052,7 +4444,7 @@ def build_handlers(
                     aadt_source=match.agency if match else None,
                     aadt_year=match.year if match else None,
                     urban=way.osm_id in reference.urban_way_ids,
-                    jurisdiction=state_of.get(way.osm_id),
+                    jurisdiction=place_of.get(way.osm_id) or state_of.get(way.osm_id),
                     divided=way.osm_id in divided_ways,
                     separate_facility=way.osm_id in separate_roads,
                     parking_width_m=facts.parking_reach_m if facts is not None else None,
@@ -4670,6 +5062,7 @@ def build_handlers(
         # Into staging, to be promoted with the segments by the rename. This
         # used to rewrite the live table five stages before the swap.
         writers.write_border_crossings(context.staging_schema, found)
+        save_context(checkpoint.OVERRIDES)
 
     def own_track() -> tuple[set[int], set[int]]:
         """`facility.roads_with_own_track` over the extract, once (after the overrides)."""
@@ -4703,11 +5096,45 @@ def build_handlers(
             placed_ways, implied=own_track()
         )
         context.short_paths_hidden = set()
+        routes = context.way_routes
+        if routes is None:
+            routes = route_relations.read_routes(context.source_pbf)
+        # The sidewalks a state's or city's law bars riding on: all of them (Baltimore, New
+        # York City, Philadelphia, New Hampshire), or a business district's (the rest of
+        # Pennsylvania, 75 Pa.C.S. 3508(b)), whose shops, offices and business land are read
+        # with the areas below. A signed bicycle route's sidewalk stays open.
+        opened = (
+            context.bicycle_override_ways
+            | context.trail_use_ways
+            | {w for w, route in routes.items() if route.bicycle_route}
+        )
+        banned_sidewalks = business_districts.banned(
+            context.ways,
+            context.state_by_way | states.way_places(context.ways, context.state_by_way),
+            opened,
+        )
+        logger.info("sidewalks closed everywhere by law: %d", len(banned_sidewalks))
+        frontages = business_districts.Frontages(
+            business_districts.barred_candidates(
+                context.ways,
+                context.state_by_way,
+                opened=opened | banned_sidewalks,
+            )
+        )
         # By their place: the roads inside a military base, many with no access
         # tag of their own (the Pentagon's; OWNER-DECISIONS 88), every way inside
         # a cemetery (98), and a parking lot's own ways (99). Map only, but for
         # the cemeteries, which are also destination-only for routing.
-        areas = restricted_areas.restricted_areas(context.source_pbf)
+        areas = restricted_areas.restricted_areas(context.source_pbf, frontages)
+        business_sidewalks = frontages.closed()
+        logger.info(
+            "business-district sidewalks, closed by state law: %d of %d sidewalks asked, from %d "
+            "business buildings and areas",
+            len(business_sidewalks),
+            len(frontages.sidewalks),
+            len(frontages.outlines),
+        )
+        del frontages
         placed = [(way.osm_id, way.tags, way.coordinates) for way in context.ways]
         context.cemetery_ways = restricted_areas.cemetery_ways(placed, areas["cemetery"])
         # A school's or a hospital's own service roads: no cut-through either (the owner,
@@ -4761,9 +5188,6 @@ def build_handlers(
         # Woodmont Country Club's plain `highway=path` cart paths drawn as bike paths),
         # but for the ways the rules above judged. A bicycle or hiking route through a
         # course stays.
-        routes = context.way_routes
-        if routes is None:
-            routes = route_relations.read_routes(context.source_pbf)
         context.golf_ways = restricted_areas.golf_closures(
             placed,
             areas.get(restricted_areas.GOLF, []),
@@ -4837,6 +5261,27 @@ def build_handlers(
         logger.info(
             "NPS designated routes: %d ways, %d given bicycle=designated", len(designated), given
         )
+        # And, inside a federal wilderness, every trail and track, whatever its bicycle tag:
+        # federal law, 16 U.S.C. 1133(c). After the NPS rule: a way it closed keeps its
+        # reason, and what the park's own designation or data opened stays open. Only an
+        # owner's override reopens one otherwise (no land manager's list outranks the Act).
+        context.wilderness_ways = restricted_areas.wilderness_closures(
+            placed,
+            restricted_areas.wilderness_areas(),
+            reopened=context.bicycle_override_ways,
+            skip={
+                m.way_id
+                for m in (
+                    *context.military_ways,
+                    *context.secured_ways,
+                    *context.works_ways,
+                    *context.golf_ways,
+                )
+            }
+            | nps_closed,
+            park_opened=restricted_areas.wilderness_park_opened(context.nps_ways),
+        )
+        wilderness_closed = {m.way_id for m in context.wilderness_ways if m.closed}
         # And a farm or forest track with nothing that says the public may use it (owner
         # report 2026-10-21: rural tracks around Dickerson "likely private roads that we
         # can't legally use"), but for the ways the area rules judged. A track in a park,
@@ -4853,11 +5298,35 @@ def build_handlers(
                     *context.works_ways,
                     *context.golf_ways,
                     *context.nps_ways,
+                    *context.wilderness_ways,
                 )
             },
             trail_routes={w for w, r in routes.items() if r.bicycle_route or r.hiking},
         )
         track_closed = {m.way_id for m in context.track_ways if m.closed}
+        # And a path mapped for ATVs and off-road motorcycles with no bicycle tag that opens
+        # it: almost all of them the Hatfield-McCoy trails, shared with off-road vehicles, so
+        # ridden by the Mountain Bike ride type alone, with a warning (the owner, 2026-12-24;
+        # `trail_closures.MTB_ONLY`). But for the ways the area rules judged; a bicycle route
+        # keeps one open.
+        context.atv_ways = restricted_areas.atv_closures(
+            placed,
+            reopened=context.bicycle_override_ways,
+            skip={
+                m.way_id
+                for m in (
+                    *context.military_ways,
+                    *context.secured_ways,
+                    *context.works_ways,
+                    *context.golf_ways,
+                    *context.nps_ways,
+                    *context.wilderness_ways,
+                    *context.track_ways,
+                )
+            },
+            bicycle_routes={w for w, r in routes.items() if r.bicycle_route},
+        )
+        atv_closed = {m.way_id for m in context.atv_ways if m.closed}
         # And the streets behind a closed gate (`routemaker.gated`; the owner, 2026-11-26:
         # "Have them closed, like with restricted areas in dc, but with a different
         # color"), and the community's own paths, but where an override wrote a bicycle
@@ -4890,6 +5359,7 @@ def build_handlers(
                 *context.works_ways,
                 *context.golf_ways,
                 *context.nps_ways,
+                *context.wilderness_ways,
                 *context.track_ways,
             )
             if m.closed and m.highway not in restricted_areas.TRAIL_CLASS_HIGHWAY
@@ -4914,7 +5384,19 @@ def build_handlers(
         logger.info(
             "%s",
             restricted_areas.military_summary(
+                context.atv_ways, "ATV and off-road motorcycle trails"
+            ),
+        )
+        logger.info(
+            "%s",
+            restricted_areas.military_summary(
                 context.nps_ways, "National Park Service units (36 CFR 4.30)"
+            ),
+        )
+        logger.info(
+            "%s",
+            restricted_areas.military_summary(
+                context.wilderness_ways, "federal wilderness (16 U.S.C. 1133(c))"
             ),
         )
         for unit, closed_n, closed_mi, open_n, open_mi in restricted_areas.nps_summary(
@@ -4923,6 +5405,17 @@ def build_handlers(
             logger.info(
                 "NPS unit %s: %d ways closed (%.1f mi), %d left open (%.1f mi)",
                 unit,
+                closed_n,
+                closed_mi,
+                open_n,
+                open_mi,
+            )
+        for area, closed_n, closed_mi, open_n, open_mi in restricted_areas.nps_summary(
+            context.wilderness_ways
+        ):
+            logger.info(
+                "federal wilderness %s: %d ways closed (%.1f mi), %d left open (%.1f mi)",
+                area,
                 closed_n,
                 closed_mi,
                 open_n,
@@ -4970,7 +5463,11 @@ def build_handlers(
                 TRACK_REPORT_NAME: restricted_areas.military_report_csv(
                     context.track_ways, "place"
                 ),
+                ATV_REPORT_NAME: restricted_areas.military_report_csv(context.atv_ways, "place"),
                 NPS_REPORT_NAME: restricted_areas.military_report_csv(context.nps_ways, "unit"),
+                WILDERNESS_REPORT_NAME: restricted_areas.military_report_csv(
+                    context.wilderness_ways, "area"
+                ),
             },
             "military-closure",
         )
@@ -4997,9 +5494,13 @@ def build_handlers(
             works=works_closed,
             golf=golf_closed,
             tracks=track_closed,
+            atv=atv_closed,
             nps=nps_closed,
+            wilderness=wilderness_closed,
             behind_gates=gated_closed,
             beach_paths=context.beach_path_ids,
+            business=business_sidewalks,
+            banned=banned_sidewalks,
         )
         context.no_bicycle = nobike.reasons
         write_bike_bans(placed, areas[restricted_areas.PARK])
@@ -5054,6 +5555,7 @@ def build_handlers(
         context.short_links = nobike.short_links
         context.short_links_mtb = nobike.short_links_mtb
         trail_closures.add_sidewalk_rides(nobike, context.ways)
+        walk_barred_sidewalks(nobike, context.ways, opened)
         trail_closures.add_station_links(nobike, context.ways, context.station_ways_in)
         trail_closures.add_platform_walks(nobike, context.ways, context.platform_nodes)
         trail_closures.add_aisle_links(nobike, context.ways)
@@ -5110,7 +5612,9 @@ def build_handlers(
         context.destination_only = nobike.destination_only
         # A walked short link of the mountain-bike class stays on that layer, as it was.
         context.mtb_only = nobike.mtb_only() | nobike.short_links_mtb
-        context.cbd_sidewalks = {w for w, r in nobike.reasons.items() if r == cbd.NO_BICYCLE}
+        context.cbd_sidewalks = {
+            w for w, r in nobike.reasons.items() if r in BARRED_SIDEWALK_REASONS
+        }
         # Last, once every rule that closes a way or hides it has run: a sidewalk run
         # that is the only link between two drawn trails is drawn (owner report
         # 2026-11-15, the side path along Saint Elizabeths Rd SE).
@@ -5197,7 +5701,7 @@ def build_handlers(
         )
         logger.info(
             "facility classes: %s; %d ways car-free at set times, %d car-free for good "
-            "(tier 1), %d beside a road that maps its facility separately, %d CBD sidewalks "
+            "(tier 1), %d beside a road that maps its facility separately, %d downtown sidewalks "
             "barred to bicycles, %d singletrack ways avoided; no-bicycle reasons %s, %d "
             "walk-your-bike connectors kept, %d footways ridden as a last resort (sidewalks, "
             "crosswalks, links), %d destination-only, %d parking aisles routed "
@@ -5303,6 +5807,7 @@ def build_handlers(
         reference = context.require_reference()
         context.work_dir.mkdir(parents=True, exist_ok=True)
         classify_facilities()
+        save_context(checkpoint.FACILITIES)
         # The sidewalk decision each graph's tags read (`decide_sidewalks`); built from the
         # stored sets where a resumed rebuild has no decision kept.
         sidewalk_sets = context.sidewalk_sets or SidewalkSets(
@@ -5552,6 +6057,11 @@ def build_handlers(
                 )
                 if reason is not None:
                     derived["no_bicycle"] = reason
+                # An ATV trail kept open behind the rider's "ATV trails" switch, off by
+                # default (the owner, 2026-12-24): lua/graph.lua makes it a toll edge, which
+                # the router's `exclude_tolls` keeps a ride off (`trail_closures.atv_switched`).
+                if trail_closures.atv_switched(variant, context.no_bicycle.get(way.osm_id), reason):
+                    derived["atv"] = True
                 if way.osm_id in context.destination_only:
                     derived["destination_only"] = zoo.DESTINATION_ONLY
                 # A footway into a rail station (`routemaker.station_links`):
@@ -5933,7 +6443,7 @@ def build_handlers(
     def map_class_of(osm_id: int, tags: dict[str, str]) -> facility.MapClass:
         """The map's class for a way, agreeing with what routing does with it.
 
-        A sidewalk the CBD rule bars to bicycles (OWNER-DECISIONS 104) is a way
+        A sidewalk the CBD rule (OWNER-DECISIONS 104) or a state's law bars to bicycles is a way
         a bicycle may not use, left to the base map like any other (89); a
         singletrack every ride type avoids (90, 91, 111) is not drawn as a
         trail the router will never send anyone down: it is drawn only on the
@@ -6007,6 +6517,16 @@ def build_handlers(
             context.volume_estimates = {}
 
     def write_segments() -> None:
+        """The segment rows from memory, then the steps that derive columns from the rows
+        alone. A save point between them: the steps took over half of a build
+        (150 of 293 minutes, 2026-12-23), and each finished one is kept too."""
+        if context.resumed_from != checkpoint.SEGMENTS:
+            write_segment_rows()
+            save_segments()
+        derive_from_segments()
+
+    @stage_timing.step
+    def write_segment_rows() -> None:
         from .schema import create_segment_indexes, schema_exists
 
         if not schema_exists(context.staging_schema):
@@ -6065,7 +6585,8 @@ def build_handlers(
             "scenic ways (designated, covered bridges, scenic routes): %d", len(scenic_text)
         )
         # The known hazards (v0.10.0): cobbles and rails, from the tags, the street rails
-        # and the reviewed list, for the road panel and the route's hazard marks.
+        # and the reviewed list, and a trail shared with ATVs (`restricted_areas.atv_trail`,
+        # the owner, 2026-12-24), for the road panel and the route's hazard marks.
         rail_roads, listed_hazards = hazard_inputs()
         hazard_ways = 0
         for way in context.ways:
@@ -6227,11 +6748,17 @@ def build_handlers(
                         bike_access_reason=access_reason,
                         sidepath_name=side_name,
                         scenic=scenic_text.get(way.osm_id),
-                        hazard=hazard_layer.piece_hazard(way.tags, on_rails, way_listed, piece),
+                        hazard=hazard_layer.piece_hazard(
+                            way.tags,
+                            on_rails,
+                            way_listed,
+                            piece,
+                            atv=restricted_areas.atv_trail(way.tags),
+                        ),
                     )
                 )
                 hazard_ways += segments.last["hazard"] is not None
-        logger.info("segments marked with a hazard (cobbles, rails): %d", hazard_ways)
+        logger.info("segments marked with a hazard (cobbles, rails, ATVs): %d", hazard_ways)
         segments.close()
         logger.info("ways in the offline road network: %d", offline_ways.close())
         # The indexes the staging table was created without (`reset_segment_schema`),
@@ -6248,48 +6775,59 @@ def build_handlers(
             "sidewalk runs marked as the only link between trails: %d",
             writers.mark_trail_links(context.staging_schema, context.trail_link_sidewalks),
         )
-        trail_routes.derive_trail_runs(context.staging_schema)
-        trail_routes.derive_calm_runs(context.staging_schema)
-        trail_routes.derive_roadside(context.staging_schema)
-        # The popular bike corridors (the owner, 2026-10-21): the corridors the owner named,
-        # then the Capital Bikeshare model, which never lowers a named one.
+        # The popular bike corridors (the owner, 2026-10-21): the corridors the owner named
+        # here, from the ways; the steps after the save point put them in the table.
         major_ids, major_counts = major_corridors.way_ids(
             ((way.osm_id, way.tags, way.coordinates) for way in context.ways),
             context.route_names,
             sidepath_names,
             major_corridors.load(),
         )
-        logger.info(
-            "major bike corridors (ways a corridor): %s; rows set: %d",
-            major_counts,
-            major_corridors.apply(context.staging_schema, major_ids),
-        )
-        logger.info(
-            "Capital Bikeshare corridors: %s",
-            bikeshare_corridors.derive(
-                context.staging_schema,
-                context.reference_dir / bikeshare_corridors.FILE_NAME,
-            )
-            or "no trip counts installed",
-        )
-        logger.info(
-            "popular corridors joined up and trimmed: %s",
-            bikeshare_corridors.tidy(context.staging_schema, major_ids),
-        )
-        logger.info(
-            "trails joined up for the zoomed-out map: %s",
-            bike_network.connect(context.staging_schema),
-        )
-        logger.info(
-            "bike network for the zoomed-out map (links, orphans, dead ends): %s",
-            bike_network.mark(context.staging_schema),
-        )
-        logger.info(
-            "zoomed-out stray bits left out (rows by zoom): %s",
-            bike_network.mark_strays(context.staging_schema),
-        )
-        levels = trail_routes.mtb_level_counts(context.staging_schema)
-        named, mountain_bike_ways = trail_routes.mtb_name_counts(context.staging_schema)
+        logger.info("major bike corridors (ways a corridor): %s", major_counts)
+        context.derive_inputs = {"major": major_ids, "formula": formula_levels()}
+
+    def formula_levels() -> dict[int, float]:
+        """The formula's own level of each way an override row pins (`formula_by_way`)."""
+        return {
+            w: level_of(r)
+            for w, r in context.formula_by_way.items()
+            if getattr(r, "tier", None) is not None
+        }
+
+    def derive_from_segments() -> None:
+        """The columns worked out from the segment rows alone, in order. Where the save point
+        made a record of them, each is one transaction with its record (`checkpoint.run_step`),
+        so a resumed attempt runs only the ones not finished. A step added here may read only
+        the staging schema, the reference files and `derive_inputs`."""
+        schema = context.staging_schema
+        major = context.derive_inputs["major"]
+        trips = context.reference_dir / bikeshare_corridors.FILE_NAME
+        steps = {
+            "named trail runs": lambda: trail_routes.derive_trail_runs(schema),
+            "calm runs (paths, roads)": lambda: trail_routes.derive_calm_runs(schema),
+            "trails beside a road": lambda: trail_routes.derive_roadside(schema),
+            "major bike corridors, rows set": lambda: major_corridors.apply(schema, major),
+            # The Capital Bikeshare model, which never lowers a named corridor.
+            "Capital Bikeshare corridors": lambda: (
+                bikeshare_corridors.derive(schema, trips) or "no trip counts installed"
+            ),
+            "popular corridors joined up and trimmed": lambda: bikeshare_corridors.tidy(
+                schema, major
+            ),
+            "trails joined up for the zoomed-out map": lambda: bike_network.connect(schema),
+            "bike network for the zoomed-out map (links, orphans, dead ends)": lambda: (
+                bike_network.mark(schema)
+            ),
+            "zoomed-out stray bits left out (rows by zoom)": lambda: bike_network.mark_strays(
+                schema
+            ),
+        }
+        recorded = checkpoint.has_step_table(schema)
+        for name, work in steps.items():
+            result = checkpoint.run_step(schema, name, work) if recorded else work()
+            logger.info("%s: %s", name, result)
+        levels = trail_routes.mtb_level_counts(schema)
+        named, mountain_bike_ways = trail_routes.mtb_name_counts(schema)
         logger.info(
             "mountain-bike levels (ways, mi, mi drawn): %s; %d of %d mountain-bike ways named",
             {
@@ -6299,6 +6837,20 @@ def build_handlers(
             named,
             mountain_bike_ways,
         )
+
+    def memory_checks(failures: _Failures) -> None:
+        """The VALIDATE_SEGMENTS checks that read the in-memory classification beside the
+        segment rows' levels, which nothing after the rows are written changes."""
+        failures.check(
+            assert_reference_lts4_street,
+            context,
+            _setting("REBUILD_SENTINEL_LTS4_STREET"),
+            _setting("REBUILD_SENTINEL_LTS4_MIN_SHARE"),
+            _setting("REBUILD_SENTINEL_LTS4_NORTH_OF_LAT"),
+            _setting("REBUILD_SENTINEL_LTS4_NORTH_MIN_SHARE"),
+        )
+        failures.check(assert_owner_stretches, context, _setting("REBUILD_SENTINEL_STRETCHES"))
+        failures.check(assert_rating_rules, context)
 
     def staging_checks(failures: _Failures | None = None) -> None:
         """The VALIDATE_SEGMENTS checks that read the staging schema alone, which is
@@ -6341,11 +6893,7 @@ def build_handlers(
                 assert_known_roads,
                 context.staging_schema,
                 _setting("REBUILD_KNOWN_ROADS"),
-                {
-                    w: level_of(r)
-                    for w, r in context.formula_by_way.items()
-                    if getattr(r, "tier", None) is not None
-                },
+                context.derive_inputs["formula"] if context.derive_inputs else formula_levels(),
             )
         except Exception as error:
             if own and not isinstance(error, ValidationFailed):
@@ -6361,7 +6909,7 @@ def build_handlers(
         When it passes, the classification checkpoint is written (last, and only
         if the inputs are still what they were at the start).
         """
-        if context.resumed:
+        if context.resumed_from == checkpoint.CLASSIFIED:
             # The context was never loaded, so only the checks that read the
             # staging schema can run, and only when their numbers have changed.
             if context.revalidate_staging:
@@ -6373,16 +6921,10 @@ def build_handlers(
             return
         failures = _Failures()
         try:
-            failures.check(
-                assert_reference_lts4_street,
-                context,
-                _setting("REBUILD_SENTINEL_LTS4_STREET"),
-                _setting("REBUILD_SENTINEL_LTS4_MIN_SHARE"),
-                _setting("REBUILD_SENTINEL_LTS4_NORTH_OF_LAT"),
-                _setting("REBUILD_SENTINEL_LTS4_NORTH_MIN_SHARE"),
-            )
-            failures.check(assert_owner_stretches, context, _setting("REBUILD_SENTINEL_STRETCHES"))
-            failures.check(assert_rating_rules, context)
+            if context.memory_failures is None:
+                memory_checks(failures)
+            else:
+                failures.messages.extend(context.memory_failures)
             # The military, secured, works and Zoo rules are checked where their data is
             # made, at the end of the facility classes (`assert_closure_rules`), hours sooner.
             staging_checks(failures)
@@ -6393,12 +6935,15 @@ def build_handlers(
         failures.raise_if_any()
         # Computed here, where the ways are, and held (and checkpointed) for
         # VALIDATE_TILES, which reads the graphs and needs no ways.
-        context.closure_probes = closure_probes(context)
+        if context.resumed_from != checkpoint.SEGMENTS:
+            context.closure_probes = closure_probes(context)
         if context.checkpoints:
             try:
                 write_classification_checkpoint()
             except Exception:  # noqa: BLE001 - checkpoints are best effort
                 bookkeeping_failed("writing the classification checkpoint")
+        # Whatever became of the later checkpoints, the graphs need the room.
+        checkpoint.discard_save_points(context.work_dir, checkpoint.before(checkpoint.SEGMENTS))
         if context.release_after_classification:
             context.release_classification()
 
@@ -6407,71 +6952,37 @@ def build_handlers(
         would say is still true."""
         if context.start_fingerprint is None or context.merged_pbf is None:
             return
-        measured = measure_fingerprint(context.merged_pbf)
-        moved = checkpoint.changed_inputs(context.start_fingerprint["inputs"], measured["inputs"])
-        if moved:
-            logger.warning(
-                "no classification checkpoint: these inputs changed while the rebuild ran: %s",
-                ", ".join(moved),
-            )
+        name = checkpoint.CLASSIFIED
+        measured = unmoved_fingerprint(name)
+        files = variant_files() if measured is not None else None
+        if files is None:
             return
-        pbfs = {variant: context.variant_pbf(variant) for variant in variants.Variant}
-        absent = [str(path) for path in pbfs.values() if not path.is_file()]
-        if absent:
-            logger.warning("no classification checkpoint: %s not written", ", ".join(absent))
-            return
-        state = checkpoint.staging_state(context.staging_schema)
-        if state is None or state["segment_rows"] is None:
+        # The segments' save point keeps its token until this manifest replaces it: a new one
+        # would leave neither usable if the machine went between the stamp and the manifest.
+        earlier = checkpoint.read_save_point(context.work_dir, checkpoint.SEGMENTS) or {}
+        token = (
+            earlier["staging"]["token"]
+            if earlier.get("build_id") == context.build_id
+            else checkpoint.new_token()
+        )
+        staging = staging_facts(token)
+        if staging is None:
             logger.warning("no classification checkpoint: no staging schema to describe")
             return
-        token = checkpoint.new_token()
-        variant_facts = checkpoint.variant_pbf_facts(pbfs, context.hasher)
         # The token goes onto the schema first and the manifest second: the manifest
         # is the commit, and a token with no manifest beside it is inert.
-        checkpoint.stamp_staging(context.staging_schema, token)
-        summary = context.override_report.summary() if context.override_report else None
-        checkpoint.atomic_write_json(
-            checkpoint.classification_path(context.work_dir),
-            {
-                "format": checkpoint.FORMAT,
-                "job_id": context.job_id,
-                "run_key": context.run_key if checkpoint.is_run_key(context.run_key) else None,
-                "build_id": context.build_id,
-                "written_at": datetime.now(UTC).isoformat(timespec="seconds"),
-                "fingerprint": measured,
-                "variant_pbfs": variant_facts,
-                "staging": {
-                    "schema": context.staging_schema,
-                    "segment_rows": state["segment_rows"],
-                    "border_crossing_rows": state["border_crossing_rows"],
-                    "token": token,
-                },
-                "closure_probes": [
-                    {"way_id": p.way_id, "lon": p.lon, "lat": p.lat, "reason": p.reason}
-                    for p in context.closure_probes or []
-                ],
-                "singletracks": sorted(context.singletracks),
-                # The rated ones the mtb and off-road graphs keep open: a resume that
-                # rebuilds those graphs must open the same trails the checks expect.
-                "drawn_singletracks": sorted(context.drawn_singletracks),
-                "offroad_singletracks": sorted(context.offroad_singletracks),
-                "override_summary": summary,
-                # When OVERRIDES read the override table, not when this was written: the
-                # swap re-applies the road panel's edits made after it, and a resumed
-                # attempt skips OVERRIDES, so without it the resume would replay none.
-                "overrides_read_at": (
-                    context.overrides_read_at.isoformat() if context.overrides_read_at else None
-                ),
-                # Every hash this attempt has read so far (both extracts, the code,
-                # the reference data, the variant extracts), out of its budget.
-                "hash_seconds": round(context.hasher.seconds, 1),
+        write_manifest(
+            name,
+            measured,
+            {**files, **census_file()},
+            staging,
+            variant_pbfs={
+                variant.value: {
+                    key: files[context.variant_pbf(variant)][key] for key in ("size", "sha256")
+                }
+                for variant in variants.Variant
             },
-        )
-        context.checkpoints_written += 1
-        logger.info(
-            "classification checkpoint written for job %s build %s",
-            context.job_id,
-            context.build_id,
+            **results(),
         )
 
     def refresh_validation_fingerprint() -> None:
@@ -6531,8 +7042,10 @@ def build_handlers(
         # verified like any other on the way in. An undo that did not finish
         # (`SwapUndoIncomplete`), or a process that died, leaves it deleted.
         saved = checkpoint.read_classification(context.work_dir)
-        checkpoint.discard_classification(context.work_dir)
+        checkpoint.discard_save_points(context.work_dir)
         try:
+            # The derive steps' record is of no use to the served map.
+            checkpoint.drop_step_table(context.staging_schema)
             context.swap_outcome = promotion.perform_swap(
                 context.tiles_dir,
                 context.build_id,
@@ -6569,15 +7082,20 @@ def build_handlers(
             _setting("SEGMENT_SCHEMA_RETIRED"),
         )
 
-    def unless_resumed(handler: Callable[[], None]) -> Callable[[], None]:
-        """A stage the classification checkpoint stands in for. Whether this attempt
-        resumes is decided when FETCH_EXTRACT runs, after the stage list is fixed,
-        so the stages are skipped here rather than named in `run_rebuild`'s `skip`."""
+    order = list(Stage)
+
+    def unless_resumed(stage: Stage, handler: Callable[[], None]) -> Callable[[], None]:
+        """A stage a checkpoint stands in for. Whether this attempt resumes, and from which,
+        is decided when FETCH_EXTRACT runs, after the stage list is fixed, so the stages are
+        skipped here rather than named in `run_rebuild`'s `skip`."""
 
         @functools.wraps(handler)
         def maybe() -> None:
-            if context.resumed:
-                logger.info("%s: kept from the classification checkpoint", handler.__name__)
+            last = LAST_STAGE_KEPT.get(context.resumed_from)
+            if last is not None and order.index(stage) <= order.index(last):
+                logger.info(
+                    "%s: kept from the %s checkpoint", handler.__name__, context.resumed_from
+                )
                 return
             handler()
 
@@ -6585,15 +7103,15 @@ def build_handlers(
 
     handlers = {
         Stage.FETCH_EXTRACT: fetch_extract,
-        Stage.LOAD_REFERENCE_DATA: unless_resumed(load_reference_data),
+        Stage.LOAD_REFERENCE_DATA: unless_resumed(Stage.LOAD_REFERENCE_DATA, load_reference_data),
         Stage.ELEVATION: ensure_elevation,
-        Stage.CONFLATE_VOLUME: unless_resumed(conflate_volume),
-        Stage.CLASSIFY_STRESS: unless_resumed(classify_stress),
-        Stage.TAG_JURISDICTIONS: unless_resumed(tag_jurisdictions),
-        Stage.APPLY_OVERRIDES: unless_resumed(apply_overrides),
-        Stage.INSERT_BORDER_NODES: unless_resumed(insert_border_nodes),
-        Stage.INJECT_TAGS: unless_resumed(inject_tags),
-        Stage.WRITE_SEGMENTS: unless_resumed(write_segments),
+        Stage.CONFLATE_VOLUME: unless_resumed(Stage.CONFLATE_VOLUME, conflate_volume),
+        Stage.CLASSIFY_STRESS: unless_resumed(Stage.CLASSIFY_STRESS, classify_stress),
+        Stage.TAG_JURISDICTIONS: unless_resumed(Stage.TAG_JURISDICTIONS, tag_jurisdictions),
+        Stage.APPLY_OVERRIDES: unless_resumed(Stage.APPLY_OVERRIDES, apply_overrides),
+        Stage.INSERT_BORDER_NODES: unless_resumed(Stage.INSERT_BORDER_NODES, insert_border_nodes),
+        Stage.INJECT_TAGS: unless_resumed(Stage.INJECT_TAGS, inject_tags),
+        Stage.WRITE_SEGMENTS: unless_resumed(Stage.WRITE_SEGMENTS, write_segments),
         Stage.VALIDATE_SEGMENTS: validate_segments,
         Stage.BUILD_TILES: build_tiles,
         Stage.VALIDATE_TILES: validate_tiles,

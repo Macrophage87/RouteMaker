@@ -324,8 +324,8 @@ test("the climbs table: start mile, length, gain, average and maximum grade, str
 test("the summary gives the elevation range, the steepest section, the climbs and the stress", () => {
   const { route, profile } = build();
   const text = summaryText(route, profile);
-  assert.match(text, /^Over 3\.0 mi \(4\.8 km\), elevation runs from 98 ft \(30 m\) to 177 ft \(54 m\)\./);
-  assert.match(text, /The steepest section is 6% uphill at mile 0\.6\./);
+  assert.match(text, /^Elevation: 98 ft \(30 m\) to 177 ft \(54 m\), over 3\.0 mi \(4\.8 km\)\./);
+  assert.match(text, /Steepest: 6% uphill at mile 0\.6\./);
   assert.match(text, /1 sustained climb, listed in the table\./);
   // The map's classes, as the key and the sentence say them (the a11y re-review's S1): the path is never "LTS 1".
   assert.match(text, /Traffic stress along it: 19% traffic-free path, 69% LTS 2, 12% LTS 3\./);
@@ -337,7 +337,7 @@ test("a Mass Ride's summary names the narrowest point and the major intersection
   const { route, profile } = build("mass-ride", true);
   const text = summaryText(route, profile);
   // OWNER-DECISIONS 424: labelled as the route view labels it. This route's sections carry no figure, so only the hills' is known.
-  assert.match(text, /Narrowest with the hills: about 90 riders per minute \(tight\), at mile 0\.7, marked on the chart\. Typical with the hills: about 190 riders per minute\./);
+  assert.match(text, /Narrowest with the hills: about 90 riders per minute \(tight\), at mile 0\.7\. Typical with the hills: about 190 riders per minute\./);
   assert.doesNotMatch(text, /on the flat/);
   assert.match(text, /2 major intersections, 2 needing corkers\./);
   assert.doesNotMatch(text, /not checked|could not be traced|Avoid/);
@@ -349,12 +349,12 @@ test("424: the chart summary gives the narrowest on the flat and with the hills,
   const two = capacitySentences(capacityPair(flat, { narrowest_riders_per_min: 35, narrowest_m: 2000, typical_riders_per_min: 120 }));
   assert.deepEqual(two, [
     "Narrowest on the flat: about 50 riders per minute (bottleneck), at mile 0.0.",
-    "Narrowest with the hills: about 35 riders per minute (bottleneck), at mile 1.2, marked on the chart.",
+    "Narrowest with the hills: about 35 riders per minute (bottleneck), at mile 1.2.",
     "Typical on the flat: about 150 riders per minute; typical with the hills: about 120 riders per minute.",
   ]);
   const one = capacitySentences(capacityPair(flat, { narrowest_riders_per_min: 50, narrowest_m: 100, typical_riders_per_min: 150 }));
   assert.deepEqual(one, [
-    "Narrowest on the flat and with the hills: about 50 riders per minute (bottleneck), at mile 0.0, marked on the chart.",
+    "Narrowest on the flat and with the hills: about 50 riders per minute (bottleneck), at mile 0.0.",
     "Typical on the flat and with the hills: about 150 riders per minute.",
   ]);
 });

@@ -49,6 +49,7 @@ import {
   furthTiers,
   halfStep,
 } from "./stressStyle.js";
+import { outerAt } from "./testSupport/paintAt.ts";
 import { DEFAULT_CONFLICTS } from "./testSupport/defaultConflicts.ts";
 import * as spec from "@maplibre/maplibre-gl-style-spec";
 
@@ -211,11 +212,12 @@ test("each tier has a casing layer drawn wider, in its own casing colour, on the
     assert.equal(paintValue(casing, "line-color", f, 14), DEFAULT_TIERS[i].casing);
     assert.notEqual(paintValue(casing, "line-color", f, 14), DEFAULT_TIERS[i].color);
     for (const zoom of [14, 16]) {
-      assert.ok(paintValue(casing, "line-width", f, zoom) > paintValue(tiers[i], "line-width", f, zoom));
+      assert.ok(outerAt(casing, f, zoom) > paintValue(tiers[i], "line-width", f, zoom));
     }
     // Where the line is faint (z12-13 for the busy tiers) the casing is a ring around it, not a band under it:
     // as wide outside as the band would be, and no gap anywhere else.
-    assert.equal(paintValue(casing, "line-gap-width", f, 14), 0);
+    // Since 2026-12-24 a busy tier's is a ring at every zoom, tucked under its line, its gap layer filling the dashes.
+    assert.equal(paintValue(casing, "line-gap-width", f, 14), f.tier >= 3 ? DEFAULT_TIERS[i].width - 1 : 0);
     assert.equal(casing.paint["line-dasharray"], undefined, "a casing is solid");
   });
   assert.equal(new Set([...casings, ...tiers].map((l) => l.id)).size, casings.length * 2);
@@ -227,7 +229,7 @@ test("a casing shows at least a pixel on each side of its tier", () => {
   const tiers = tierLayers(stressLayers());
   tierLayers(stressCasingLayers()).forEach((casing, i) => {
     const f = { tier: STRESS_TIERS[i].tier };
-    const extra = paintValue(casing, "line-width", f, 14) - paintValue(tiers[i], "line-width", f, 14);
+    const extra = outerAt(casing, f, 14) - paintValue(tiers[i], "line-width", f, 14);
     assert.ok(extra >= 2, `LTS ${i + 1}'s casing is only ${extra} px wider`);
   });
 });
@@ -239,7 +241,7 @@ test("a casing is a halo, not a band: no wider on the two sides together than it
   tierLayers(stressCasingLayers()).forEach((casing, i) => {
     const f = { tier: STRESS_TIERS[i].tier };
     const line = paintValue(tiers[i], "line-width", f, 14);
-    const extra = paintValue(casing, "line-width", f, 14) - line;
+    const extra = outerAt(casing, f, 14) - line;
     assert.ok(extra <= line, `LTS ${i + 1}'s casing is ${extra} px wider than a ${line} px line`);
   });
 });
@@ -256,7 +258,7 @@ test("the overlay is added casings first: every casing under every tier", () => 
   const gaps = gapLayers("s").map((l) => l.id);
   const unknown = unknownSurfaceLayers("s").map((l) => l.id);
   assert.deepEqual(unknown, ["stress-unknown-casing", "stress-unknown"], "the surface-unknown trail's edge, then its line (OWNER-DECISIONS 376)");
-  assert.deepEqual(gaps, ["stress-gap-2"], "LTS 2's own gap colour (OWNER-DECISIONS 356)");
+  assert.deepEqual(gaps, ["stress-gap-2", "stress-gap-3", "stress-gap-4", "stress-gap-5"], "LTS 2's own gap colour (OWNER-DECISIONS 356), and what fills a busy road's ring of an edge (2026-12-24)");
   const rings = [...ringLayers("s"), ...halfRingLayers("s")].map((l) => l.id);
   assert.deepEqual(rings, ["stress-ring-3", "stress-ring-5", "stress-half-ring-1", "stress-half-ring-2", "stress-half-ring-3", "stress-half-ring-4"], "two-tone LTS 3's ring (OWNER-DECISIONS 371) and Avoid's, and each half step's (2026-10-31)");
   const mass = massLayers("s").map((l) => l.id);
@@ -436,8 +438,8 @@ test("a road closed to cars for good draws as an off-road path in every ride tim
 test("a road closed on weekends is a path on weekends and its own road otherwise", () => {
   const sligo = { tier: 3, facility: "none", car_free: "weekend" };
   assert.deepEqual(drawnBy("weekend", sligo), ASPATH);
-  assert.deepEqual(drawnBy("weekday_offpeak", sligo), ["stress-3", "stress-casing-3", "stress-ring-3"]);
-  assert.deepEqual(drawnBy("weekday_rush", sligo), ["stress-3", "stress-casing-3", "stress-ring-3"]);
+  assert.deepEqual(drawnBy("weekday_offpeak", sligo), ["stress-3", "stress-casing-3", "stress-gap-3", "stress-ring-3"]);
+  assert.deepEqual(drawnBy("weekday_rush", sligo), ["stress-3", "stress-casing-3", "stress-gap-3", "stress-ring-3"]);
   const withLane = { tier: 2, facility: "lane", car_free: "weekend" };
   assert.deepEqual(drawnBy("weekday_offpeak", withLane), ["facility-lane", "stress-2", "stress-casing-2", "stress-gap-2"]);
   assert.deepEqual(drawnBy("weekend", withLane), ASPATH);
@@ -510,7 +512,7 @@ test("the overlay has no layer for a road a bicycle may not use: the base map sh
   // the tiles, and no layer waits for them.
   assert.ok(stressOverlayLayers("stress").every((l) => !/barred|expressway/.test(l.id)));
   const us340 = { tier: 5 };
-  assert.deepEqual(Object.keys(drawnAtZoom(us340, 14)).sort(), ["stress-5", "stress-casing-5", "stress-ring-5"]);
+  assert.deepEqual(Object.keys(drawnAtZoom(us340, 14)).sort(), ["stress-5", "stress-casing-5", "stress-gap-5", "stress-ring-5"]);
 });
 
 test("busy roads are faint at z12-13 and solid from z14; quiet streets and paths are never faint", () => {
@@ -525,7 +527,8 @@ test("busy roads are faint at z12-13 and solid from z14; quiet streets and paths
     assert.ok(Math.abs(faint.width - shape.width * FAINT.widthScale) < 1e-9);
     assert.equal(drawnAtZoom(f, 13)[`stress-${tier}`].opacity, FAINT.opacity);
     assert.deepEqual(solid, { opacity: 1, width: shape.width });
-    assert.deepEqual(drawnAtZoom(f, 16)[`stress-${tier}`], { opacity: 1, width: shape.width });
+    // Closer in it grows (ZOOMED_OUT_WIDTHS, 2026-12-24).
+    assert.deepEqual(drawnAtZoom(f, 16)[`stress-${tier}`], { opacity: 1, width: shape.width * 1.25 });
   }
   for (const properties of [{ tier: 1 }, { tier: 2 }, { tier: 1, facility: "path", trail: true }]) {
     for (const zoom of [10, 12, 14]) {

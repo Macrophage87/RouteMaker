@@ -3,7 +3,7 @@
 // The grey ramp is held to the brown ramp's rules (unpavedBrown.test.ts).
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { LIGHT } from "@protomaps/basemaps";
+import { LIGHT } from "./testSupport/lightColours.ts";
 import { GRAVEL_PALETTES, MTB_TRAIL, PALETTES, contrastRatio, relativeLuminance, tiersFor } from "./stressStyle.js";
 import { VISIONS, deltaE2000, lab, simulate } from "./testSupport/colourVision.ts";
 

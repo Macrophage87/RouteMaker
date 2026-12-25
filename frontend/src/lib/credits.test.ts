@@ -41,6 +41,8 @@ test("the credits are short source names, exactly these, OpenStreetMap first (OW
       "National Park Service, C&O Canal",
       "Great Allegheny Passage Conservancy",
       "Montour Trail Council",
+      // The Wilderness areas (scripts/build_wilderness.py), credited as they ask.
+      "Wilderness Connect, University of Montana",
       "Photon",
       "Capital Bikeshare",
       // v0.45.0: POGOH's docks in Pittsburgh (CC BY 4.0, the owner 2026-12-19), linked to the licence.
@@ -106,7 +108,7 @@ test("Arlington's comparison data, internal only, is named nowhere a rider sees"
       // The code and the page, where a credit would be written; the data files hold place names (a station called Arlington Cemetery).
       if (/\.test\./.test(name) || !/\.(ts|tsx|js|mjs|css|html)$/.test(name)) continue;
       // The 311 checklist's websites (report311Sites.ts, read by report311Log.ts) name Arlington County as a place to report to, not as a data source.
-      if (name === "report311Log.ts" || name === "report311Sites.ts") continue;
+      if (name === "report311Log.ts" || name === "report311Sites.ts" || name === "report311Ids.ts") continue;
       if (/Arlington|Bike Comfort Index/i.test(readFileSync(path, "utf8"))) offenders.push(path);
     }
   };

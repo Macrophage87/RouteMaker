@@ -36,7 +36,7 @@ test("with a bike, still the elevator", () => {
 });
 
 test("the card and the point say it in words", () => {
-  assert.equal(entranceNote("walk"), "On foot, routes use its nearest entrance.");
+  assert.equal(entranceNote("walk"), "On foot: nearest entrance.");
   assert.equal(stationPlaceLabel(station, "walk"), "Bethesda Metro station, at its nearest entrance");
 });
 
@@ -51,7 +51,7 @@ test("Nearest's Metro list on foot points at the entrance nearest the search's o
   const from: [number, number] = [-77.0942, 38.97];
   assert.deepEqual(metroPlaces([station], undefined, true, from)[0].point, [-77.0942, 38.9836]);
   assert.deepEqual(metroPlaces([station])[0].point, [-77.0944, 38.9846]);
-  assert.match(metroPlaces([station], undefined, true, from)[0].details.join(" "), /On foot, routes use its nearest entrance\./);
+  assert.match(metroPlaces([station], undefined, true, from)[0].details.join(" "), /On foot: nearest entrance\./);
 });
 
 test("App wires the ride type to the map card, the Nearest search and the place search", () => {

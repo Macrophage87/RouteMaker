@@ -114,8 +114,8 @@ export async function newPage(b, { width = 1280, height = 900, mobile = false, c
   await s("DOM.enable");
   await s("Accessibility.enable");
   await s("Emulation.setDeviceMetricsOverride", { width, height, deviceScaleFactor: 1, mobile });
-  // Start ride on a computer asks first (lib/startOnComputer.ts): Start anyway is taken as chosen in this tab, so a
-  // check's Start ride starts, unless the check is about that question (`computerAsks`).
+  // Share live on a computer asks first (lib/startOnComputer.ts): Start anyway is taken as chosen in this tab, so a
+  // check's Share live starts, unless the check is about that question (`computerAsks`).
   if (!computerAsks) await s("Page.addScriptToEvaluateOnNewDocument", { source: "try { sessionStorage.setItem('routemaker.start-on-computer', 'yes'); } catch {}" });
   return page;
 }

@@ -138,9 +138,14 @@ export function HazardReport({ origin, wayId, title, point, current, onClose }: 
               aria-describedby={`${id("reason-help")}${error?.field === "reason" ? ` ${id("error")}` : ""}`}
               onChange={(event) => setReason(event.target.value)}
             />
-            <p id={id("reason-help")} className="hint">
-              {HAZARD_PRIVACY} {countText(reason.trim(), HAZARD_REASON_MAX)}.
-            </p>
+            <div id={id("reason-help")} className="hint">
+              <p>{countText(reason.trim(), HAZARD_REASON_MAX)}.</p>
+              <ul className="info-bullets">
+                {HAZARD_PRIVACY.map((line) => (
+                  <li key={line}>{line}</li>
+                ))}
+              </ul>
+            </div>
           </div>
           <div className="stress-editor-buttons">
             <button type="submit" aria-disabled={sending ? true : undefined}>

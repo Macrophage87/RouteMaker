@@ -1,21 +1,16 @@
 /**
- * The facts behind a road's level, in the road panel (RoadInfoDialog.tsx; the owner, 2026-11-13:
- * "redesign the panel of each road to adequately reflect the available raw data when people look
- * at a spot"; mockups/road-panel-raw-data). An inverted pyramid: one plain sentence, how much of
- * the level rests on records ("Strong evidence: 4 of 5 from records", with a filled mark for each
- * record and a hollow one for each estimate), then one line a fact with its source and date. Each
- * fact's (i) opens its longer note in place: the full source, and how the level uses it.
- *
- * A road with little data shows hollow marks and "estimated" beside each estimate, so it looks thin.
- * The marks are never the only cue: the words say the same, and the marks are hidden from screen
- * readers, which hear "Traffic: 24,100 vehicles a day, from a record, DDOT count, 2023".
+ * The facts behind a road's level, in the road panel (RoadInfoDialog.tsx; the owner, 2026-11-13: "redesign the
+ * panel of each road to adequately reflect the available raw data", and 2026-12-24: "Ordered lines over
+ * paragraph"): one label and value a line, "estimated" beside an estimate, the source and the longer note behind
+ * each line's (i). With a scored level, a filled mark for each record and a hollow one for each estimate, which
+ * EvidenceLine keys; the marks are hidden from screen readers, which hear the words.
  */
 import { useState } from "react";
 import {
   evidenceMarks,
   FACT_KIND_WORDS,
   factInfoLabel,
-  factSourceLine,
+  factNote,
   type RoadEvidence,
   type RoadFact,
 } from "./lib/roadInfo.ts";
@@ -37,10 +32,10 @@ export function inkOn(hex: string): string {
 
 /**
  * The big level at the top of the road panel (the owner, 2026-11-13: "Add the big LTS with a color and narrative
- * justification of the rating"): the level in the map's own colour for it, its words beside it, and why, in a
- * sentence or two, under it. The colour is never the only cue: the level is written in it.
+ * justification of the rating"): the level in the map's own colour for it, its words beside it, and why under it,
+ * or none where the why follows the fact lines (roadInfo.ts whyFollowsFacts). The colour is never the only cue: the level is written in it.
  */
-export function LevelBox({ tier, half, badge, words, narrative }: { tier: number; half: boolean; badge: string; words: string | null; narrative: string }) {
+export function LevelBox({ tier, half, badge, words, narrative }: { tier: number; half: boolean; badge: string; words: string | null; narrative: string | null }) {
   const look = spanClass({ tier, facility: null, half });
   return (
     <div className="road-level">
@@ -56,91 +51,87 @@ export function LevelBox({ tier, half, badge, words, narrative }: { tier: number
           </>
         )}
       </p>
-      {/* The server writes the panel in English (core/segment_info.py): marked, so a voice reads it as English. */}
-      <p className="road-level-why" lang="en">
-        {narrative}
-      </p>
+      {narrative && <WhyLine words={narrative} />}
     </div>
   );
 }
 
-export function RoadFacts({
-  facts,
-  evidence,
-  plain,
-  uid,
-}: {
-  facts: RoadFact[];
-  evidence: RoadEvidence | null;
-  plain: string | null;
-  uid: string;
-}) {
+/** Why the level, in the raters' or the server's own words: English (core/segment_info.py), marked so a voice reads it so. */
+export function WhyLine({ words, label = false }: { words: string; label?: boolean }) {
+  return (
+    <p className="road-level-why">
+      {label && <span className="road-info-label">{t("Why")}: </span>}
+      <span lang="en">{words}</span>
+    </p>
+  );
+}
+
+/** How much of the level rests on records: "Strong evidence: 4 of 5 from records". */
+export function EvidenceLine({ evidence }: { evidence: RoadEvidence }) {
+  return (
+    <p className={`road-facts-evidence road-facts-evidence-${evidence.strength}`}>
+      <span className="road-facts-marks" aria-hidden="true">
+        {evidenceMarks(evidence).map((on, n) => (
+          <span key={n} className={on ? "road-facts-mark road-facts-mark-on" : "road-facts-mark"} />
+        ))}
+      </span>
+      <span lang="en">{evidence.words}</span>
+    </p>
+  );
+}
+
+export function RoadFacts({ facts, marks, label, uid }: { facts: RoadFact[]; marks: boolean; label: string; uid: string }) {
   const [open, setOpen] = useState<string | null>(null);
   if (facts.length === 0) return null;
   return (
-    <div className="road-facts">
-      {plain && (
-        <p className="road-facts-plain" lang="en">
-          {plain}
-        </p>
-      )}
-      {evidence && (
-        <p className={`road-facts-evidence road-facts-evidence-${evidence.strength}`}>
-          <span className="road-facts-marks" aria-hidden="true">
-            {evidenceMarks(evidence).map((on, n) => (
-              <span key={n} className={on ? "road-facts-mark road-facts-mark-on" : "road-facts-mark"} />
-            ))}
-          </span>
-          <span lang="en">{evidence.words}</span>
-        </p>
-      )}
-      <ul className="road-facts-list" aria-label={t("What the level rests on")}>
-        {facts.map((fact) => {
-          const noteId = `${uid}-fact-${fact.id}`;
-          const shown = open === fact.id;
-          return (
-            <li key={fact.id} className={`road-facts-row road-facts-row-${fact.kind}`}>
-              <span className={fact.kind === "record" ? "road-facts-mark road-facts-mark-on" : "road-facts-mark"} aria-hidden="true" />
-              <span className="road-facts-text">
-                <span lang="en">
-                  <span className="road-info-label">{fact.label}:</span> <span className="road-facts-value">{fact.value}</span>
-                </span>
-                {fact.kind === "estimated" ? (
+    <ul className={`road-facts road-facts-list road-facts-card${marks ? "" : " road-facts-unmarked"}`} aria-label={label}>
+      {facts.map((fact) => {
+        const noteId = `${uid}-fact-${fact.id}`;
+        const shown = open === fact.id;
+        const note = factNote(fact);
+        return (
+          <li key={fact.id} className={`road-facts-row road-facts-row-${fact.kind}`}>
+            {marks && <span className={fact.kind === "record" ? "road-facts-mark road-facts-mark-on" : "road-facts-mark"} aria-hidden="true" />}
+            <span className="road-info-label" lang="en">
+              {fact.label}
+              <span className="visually-hidden">: </span>
+            </span>
+            <span className="road-facts-text">
+              <span className="road-facts-value" lang="en">
+                {fact.value}
+              </span>
+              {fact.kind === "estimated" ? (
+                // "Not counted" alone already says there is no record.
+                fact.value !== "Not counted" && (
                   <>
                     {" "}
                     <span className="road-facts-estimated">{FACT_KIND_WORDS.estimated}</span>
                   </>
-                ) : (
-                  <span className="visually-hidden">, {FACT_KIND_WORDS.record}</span>
-                )}
-                {factSourceLine(fact) && (
-                  <span className="road-facts-source" lang="en">
-                    <span className="visually-hidden">, </span>
-                    {factSourceLine(fact)}
-                  </span>
-                )}
-                {shown && fact.detail && (
-                  <span className="road-facts-detail" id={noteId} lang="en">
-                    {fact.detail}
-                  </span>
-                )}
-              </span>
-              {fact.detail && (
-                <button
-                  type="button"
-                  className="road-facts-info"
-                  aria-label={factInfoLabel(fact)}
-                  aria-expanded={shown}
-                  aria-controls={shown ? noteId : undefined}
-                  onClick={() => setOpen(shown ? null : fact.id)}
-                >
-                  i
-                </button>
+                )
+              ) : (
+                <span className="visually-hidden">, {FACT_KIND_WORDS.record}</span>
               )}
-            </li>
-          );
-        })}
-      </ul>
-    </div>
+            </span>
+            {note && (
+              <button
+                type="button"
+                className="road-facts-info"
+                aria-label={factInfoLabel(fact)}
+                aria-expanded={shown}
+                aria-controls={shown ? noteId : undefined}
+                onClick={() => setOpen(shown ? null : fact.id)}
+              >
+                i
+              </button>
+            )}
+            {shown && (
+              <span className="road-facts-detail" id={noteId} lang="en">
+                {note}
+              </span>
+            )}
+          </li>
+        );
+      })}
+    </ul>
   );
 }

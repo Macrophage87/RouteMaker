@@ -140,10 +140,8 @@ test("a route everyone shares stays fixed on the ride: off route, the way back, 
   // No automatic re-plan, from a fix or when the signal comes back.
   assert.match(ride, /const auto = !keepRef\.current && !fixedRef\.current && !restartOpen\.current;/);
   assert.match(ride, /if \(state\.off && !keepRef\.current && !fixedRef\.current && !restartOpen\.current && !uturns\.current\.held && state\.goodFix && state\.goodFix\.accuracyM <= OFF_SURE_M && !replanHeld\(replannedFrom\.current, state\.goodFix\.point\)\) void replan/);
-  // The way back is said once on leaving it and shown while off; Keep is not offered (it is always kept).
-  assert.match(ride, /if \(fixedRef\.current && out\.events\.some\(\(e\) => e\.kind === "off-route"\)\) \{\s*const back = wayBack\(modelRef\.current, out\.state\);\s*if \(back\) announcer\.current\?\.answer\(`\$\{FIXED_SAID\} \$\{wayBackSaid\(back\)\}`\);/);
+  // (What it says, and when: src/rideCuesOnScreen.test.tsx.)
   // The way back shows on a fixed route, as after Keep the planned route or with no signal (lib/rejoin.ts wayBackShown).
-  assert.match(ride, /wayBackShown\(ride\.off, keepPlanned, fixedRef\.current, replanNote === REPLAN_NO_SIGNAL\)/);
   assert.match(ride, /\{backShown && back && \(/);
   // Re-plan from here stays, the rider's own choice.
   assert.match(ride, /<button type="button" className="secondary ride-off-button" onClick=\{replanNow\} aria-disabled=\{replanning\}>\s*<Icon name="routes" size=\{22\} \/>\s*\{t\("Reroute"\)\}/);
@@ -164,6 +162,6 @@ test("Share route or Share ride: a ride's link opens fixed, with location sharin
   // Only once the sheet shared it with the line kept; while the route is still planned, Share ride says to wait.
   assert.match(app, /\} else if \(ride && kept && done === "shared"\) \{(\s*\/\/[^\n]*\n)+\s*if \(lead && sharedId\) \{\s*const on = await rideOf\(lead\.secret\);\s*if \(on\) leadConsent\(on\.id, lead\.token\);[\s\S]*?if \(led\) rideLinkSent\.current = \{ route: rideRoute, keep: shareKeep, link, lead, id: sharedId \};(\s*\/\/[^\n]*\n\s*if \(led && riding[\s\S]*?\n {8}\}\n)?\s*const open = \{ answer: rideRoute, ride: true, own: true, id: sharedId \?\? undefined, lead: lead && sharedId \? lead\.key : null, secret: lead && sharedId \? lead\.secret : null \};\s*sharedOpenNow\.current = open;\s*setSharedOpen\(open\);/);
   assert.match(app, /if \(ride && !shareExact\(\)\?\.save\.answer\) \{\s*setShareSaid\(\(before\) => \(\{ text: SHARE_RIDE_WAIT, count: before\.count \+ 1 \}\)\);\s*return \{ led: false, said: SHARE_RIDE_WAIT, box: "" \};\s*\}/);
-  assert.match(app, /if \(shared\.answer\) setSharedOpen\(\{ answer: unitsFirstDeep\(shared\.answer\), ride: SHARED_RIDE, id: SHARED_ID, lead: SHARED_LEAD, secret: SHARED_SECRET, name: shared\.name \}\);/);
+  assert.match(app, /if \(shared\.answer\) setSharedOpen\(\{ answer: unitsFirstDeep\(savedShown\.current\?\.answer \?\? shared\.answer\), ride: SHARED_RIDE, id: SHARED_ID, lead: SHARED_LEAD, secret: SHARED_SECRET, name: shared\.name \}\);/);
   // What each does is each choice's description (ShareLink.test.tsx, rendered).
 });

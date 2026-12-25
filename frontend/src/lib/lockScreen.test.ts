@@ -95,7 +95,7 @@ test("a long route is split into numbered images, every cue on one of them once,
 test("the images are named as the GPX export is, numbered when there are more than one", () => {
   assert.deepEqual(lockScreenFileNames(sampleRoute(), 1), ["routemaker-default-1_9mi-lock.png"]);
   assert.deepEqual(lockScreenFileNames(sampleRoute(), 2), ["routemaker-default-1_9mi-lock-1-of-2.png", "routemaker-default-1_9mi-lock-2-of-2.png"]);
-  assert.equal(lockScreenLine([{ cues: 7 }]), "Cue sheet image: 7 cues on one image, for a phone lock screen.");
+  assert.equal(lockScreenLine([{ cues: 7 }]), "Cue sheet image: 7 cues.");
 });
 
 test("wrapping by pixels never loops on a glyph wider than the line", () => {
@@ -105,10 +105,10 @@ test("wrapping by pixels never loops on a glyph wider than the line", () => {
 
 test("several images: the line says only what was saved or sent, and the button names the next part", () => {
   assert.equal(lockPartButton(1, 6), "Download part 2 of 6");
-  assert.equal(lockPartLine(1, 6, 40), "Cue sheet image: part 1 of 6 saved (40 cues on 6 images). Press Download part 2 of 6 for the next.");
-  assert.equal(lockPartLine(6, 6, 40), "Cue sheet image: part 6 of 6 saved (40 cues on 6 images). All 6 are saved.");
-  assert.equal(lockSharedLine(3, 20), "Cue sheet image: 20 cues on 3 images, Part 1 of 3 to Part 3 of 3, sent to the share sheet together.");
-  assert.equal(lockCancelledLine(3), "Cue sheet image: sharing cancelled, nothing saved. Press Download part 1 of 3 to save them one at a time.");
+  assert.equal(lockPartLine(1, 6, 40), "Cue sheet: part 1 of 6 saved (40 cues). Next: Download part 2 of 6.");
+  assert.equal(lockPartLine(6, 6, 40), "Cue sheet: all 6 parts saved.");
+  assert.equal(lockSharedLine(3, 20), "Cue sheet: 20 cues on 3 images, sent together.");
+  assert.equal(lockCancelledLine(3), "Not saved: sharing canceled. Press Download part 1 of 3.");
 });
 
 test("every cue has its picture beside it, and a stop is listed by its name and number", () => {

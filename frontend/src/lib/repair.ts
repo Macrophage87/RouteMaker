@@ -18,7 +18,7 @@
 import { detourOf, projector, type RouteForDetour } from "./food.ts";
 import { formatDistance, formatExtra, milesFigure } from "./format.ts";
 import { haversineM, type LonLat } from "./geo.ts";
-import { hexToRgb, rasterise, type Raster, type Rgb } from "./stationIcons.ts";
+import { nearPath, signIcon, type Glyph, type Raster } from "./stationIcons.ts";
 import { WATER_ICON_PADDING } from "./waterRestrooms.ts";
 import { t } from "./i18n.ts";
 import { hoursText, openAt } from "./openingHours.ts";
@@ -195,45 +195,15 @@ export const REPAIR_ICON_ID = "repair-stand";
 export const REPAIR_COLOUR = "#334155";
 export const REPAIR_ICON_PX = 18;
 
-/** Whether (x, y) is on a wrench drawn corner to corner in a box of `size`: a ring head at the top right, a handle. */
-function inWrench(x: number, y: number, size: number): boolean {
-  const s = size;
-  const hx = s * 0.66;
-  const hy = s * 0.34;
-  const r = s * 0.2;
-  const d = Math.hypot(x - hx, y - hy);
-  // The head: a ring, open towards the top right (the jaw).
-  if (d <= r && d >= r * 0.45 && !(x - hx > 0 && hy - y > 0 && Math.abs(x - hx - (hy - y)) < r * 0.45)) return true;
-  // The handle: a bar from the head to the bottom left.
-  const ax = s * 0.22;
-  const ay = s * 0.78;
-  const dx = hx - ax;
-  const dy = hy - ay;
-  const t = Math.max(0, Math.min(1, ((x - ax) * dx + (y - ay) * dy) / (dx * dx + dy * dy)));
-  return Math.hypot(x - (ax + t * dx), y - (ay + t * dy)) <= s * 0.075 && t < 0.8;
-}
+/** An open-ended wrench, corner to corner: `u` runs along it from the middle to the jaw at the top right, `v` across. */
+const wrenchGlyph: Glyph = (x, y) => {
+  const u = (x - y) / Math.SQRT2;
+  const v = (x + y - 1) / Math.SQRT2;
+  return (Math.hypot(u - 0.2, v) <= 0.205 && !(u > 0.18 && Math.abs(v) <= 0.075)) || nearPath(u, v, 0.16, [-0.33, 0], [0.08, 0]);
+};
 
 /** The stand's icon: a slate rounded square with a white edge and a white wrench. */
-export function repairIcon(pixelRatio = 2, cssSize = REPAIR_ICON_PX): Raster {
-  const size = Math.round(cssSize * pixelRatio);
-  const edge = 1.5 * pixelRatio;
-  const slate = hexToRgb(REPAIR_COLOUR);
-  const white = hexToRgb("#ffffff");
-  const radius = size * 0.22;
-  const inBox = (x: number, y: number, inset: number) => {
-    const lo = inset;
-    const hi = size - inset;
-    if (x < lo || x > hi || y < lo || y > hi) return false;
-    const cx = Math.min(Math.max(x, lo + radius), hi - radius);
-    const cy = Math.min(Math.max(y, lo + radius), hi - radius);
-    return Math.hypot(x - cx, y - cy) <= radius;
-  };
-  return rasterise(size, pixelRatio, (x, y): Rgb | null => {
-    if (!inBox(x, y, 0)) return null;
-    if (!inBox(x, y, edge)) return white;
-    return inWrench(x, y, size) ? white : slate;
-  });
-}
+export const repairIcon = (pixelRatio = 2, cssSize = REPAIR_ICON_PX): Raster => signIcon(wrenchGlyph, REPAIR_COLOUR, pixelRatio, cssSize, 1.5);
 
 export function repairGeoJson(places: readonly RepairPlace[]): object {
   return {

@@ -1,7 +1,7 @@
 """Routing: how ratings, junctions, closures and hills add up to a route's cost.
 """
 
-from common import Refs, page
+from common import Refs, next_map, page
 from figures import routing as fig
 
 REFS = Refs([
@@ -19,6 +19,7 @@ REFS = Refs([
     "osm",
     "fajans",
     "dc_safer_streets",
+    "de_stop_yield",
     "hcm6",
     "martin1998",
     "rm_hill_code",
@@ -45,6 +46,7 @@ REFS = Refs([
     "rm_routing",
     "rm_junctions",
     "cfr_4_30",
+    "usc_16_1133",
     "noaa_coops",
     ("dc_dpw_snow", "ddot_snow"),
     "fdot_roadwatch",
@@ -173,8 +175,8 @@ road bike, timed at 15.5 mph [25 km/h], is also slower on rough pavement (90%) a
 ride type, every way mapped plainly as gravel or fine gravel, road, track or path, counts as compacted gravel;
 on Road Bike's own map, gravel, fine gravel and compacted all count as gravel. Loose gravel is pebbles, sand, plain unpaved, or a mixed value with gravel in it such as
 gravel;dirt.</li>
-<li><strong>Junctions.</strong> Each junction adds its wait: 4 seconds at a District stop sign
-ridden as a yield {c("dc_safer_streets")}, 8 at other stops {c("fajans")} (at Everyday's 11.2 mph [18 km/h]; about a quarter second more or
+<li><strong>Junctions.</strong> Each junction adds its wait: 4 seconds at a stop sign
+ridden as a yield in DC {c("dc_safer_streets")} or Delaware {c("de_stop_yield")}, 8 at other stops {c("fajans")} (at Everyday's 11.2 mph [18 km/h]; about a quarter second more or
 less for each km/h faster or slower, so 10 on Road Bike), about 4 to 24 at a signal by place, road and ride time,
 and 12 to 30 waiting for a gap in a busier road (<a href="#junctions">Junctions</a>). The time shown is the real
 wait. When routes are compared, some ride types count it more:
@@ -209,7 +211,7 @@ within about 80 ft [25 m] of the start, a stop or the end stays. If one is still
 round found: stile on this route. A cargo bike or tandem may not get through."); otherwise it lists the barriers it
 crosses ("On this route: gate, bollard ×2 (width not mapped)."). A width that isn't mapped is said as not mapped, never
 as clear. The map marks each with an octagon: red where a cargo bike or tandem cannot pass, amber otherwise. Only these
-two ride types show the line and the marks (the owner's choice). Tap an amber mark for its card ("Width not mapped: it
+two ride types show the line and the marks (the owner's choice). Tap an amber mark for its card ("It
 may be too narrow for your bike." or "Check it fits your bike.") and <strong>Go around</strong>, which plans the route
 again round it (up to 20 a plan, our default). It then shows as a hollow octagon with <strong>Undo: go through
 it</strong>, or stays red with "No way round found." The choice is for this plan only, never in a link.</li>
@@ -728,12 +730,12 @@ stop follows the energy cost of stopping {c("fajans")} at Everyday's pace (deriv
 <thead><tr><th scope="col">At the junction</th><th scope="col">Time added</th></tr></thead>
 <tbody>
 <tr><th scope="row">A traffic signal</th><td>The average wait per pass, green lights included, measured on the
-project owner's rides. In the District, Baltimore City, Alexandria and Arlington: 17, 13 or 9 seconds crossing or
+project owner's rides. In big, dense cities (100,000 people and 3,500 per square mile or more, our default; so far DC, Baltimore, Alexandria, Arlington, Norfolk, Richmond and Pittsburgh): 17, 13 or 9 seconds crossing or
 turning onto the busiest road there where it is big, secondary or other, and 8, 6 or 9 riding along it; times 0.68 at
 night, 1.14 at weekday rush, 1.15 weekday off-hours and 1.01 at weekends. Elsewhere: 24, 15 or 10, at any
 time</td></tr>
 <tr><th scope="row">Giving way to a neighborhood street: crossing one as busy as yours, turning onto one, or coming off a path that runs beside no road (see below)</th><td>8 seconds, one stop and back up to speed {c("fajans")}</td></tr>
-<tr><th scope="row">The same in the District</th><td>4 seconds: DC lets a rider take a stop sign as a yield {c("dc_safer_streets")}, so it is a slow-and-roll; inferred</td></tr>
+<tr><th scope="row">The same in DC and Delaware</th><td>4 seconds: the law lets riders treat a stop sign as a yield {c("dc_safer_streets")} {c("de_stop_yield")}; inferred</td></tr>
 <tr><th scope="row">Giving way to a busier road that does not stop</th><td>12, 20 or 30 seconds, waiting for a gap, by how busy the road is {c("hcm6")}; inferred</td></tr>
 <tr><th scope="row">You are on the busier road, turn off onto a quieter street, or only pass driveways, alleys and side streets</th><td>Nothing</td></tr>
 </tbody>
@@ -744,7 +746,7 @@ others of its kind, from half to twice (our default, unmeasured): their raw seco
 ones, such as 30 seconds against 13.5 crossing at a signal, so the measured figures set the level and the ratings
 rank junctions within it.</p>
 <p>A big road is a trunk or primary road, or one with 4 or more lanes or a speed limit of 40 mph [64 km/h] or
-more. The city limits come from the Census Bureau's county boundaries. When routes are compared, a signal counts
+more. The city limits come from the Census Bureau's 2023 boundaries, and DC's from OpenStreetMap. When routes are compared, a signal counts
 the wait at a red instead, also measured on the owner's rides {c("rm_junctions")}: in the cities 29, 21 or 20 seconds crossing or
 turning onto a big, secondary or other road and 25, 20 or 20 riding along it, by the same ride-time factors; outside them 45 seconds crossing or turning onto a big road and 30 at any other, counted
 twice, because a long light is a pain (the owner's choice). A light where you may need to press a button is ranked
@@ -1113,7 +1115,7 @@ roadwork there can be missing until someone reports it.</p>
 <tbody>
 <tr><th scope="row">DC to Baltimore, Virginia, western Maryland</th><td>Maryland's and Virginia's work-zone feeds {c("md_wzdx")} (Virginia's where an access key is set up); Maryland's Road Closure Reporter {c("mdclosures")}; Montgomery County's copy, every 15 minutes; AlertDC, every minute; DDOT planned work {c("protrack")}, every 6 hours</td><td>about 35 agency and park pages, and the alerts of about 50 National Park Service units, every hour {c("rm_closure_agent")}</td></tr>
 <tr><th scope="row">Pennsylvania and West Virginia</th><td>none</td><td>the agency and park pages for the area, every hour</td></tr>
-<tr><th scope="row">Southwest Florida</th><td>none</td><td>FDOT District One's RoadWatch for Sarasota, Manatee, Charlotte, Lee and Collier counties {c("fdot_roadwatch")}, the South Florida Water Management District, Charlotte County and Sanibel, and the alerts of 2 National Park Service units, every hour {c("rm_closure_agent")}</td></tr>
+<tr><th scope="row">Southwest Florida</th><td>none</td><td>FDOT District One's RoadWatch for Sarasota, Manatee, Charlotte, Lee and Collier counties {c("fdot_roadwatch")}, the South Florida Water Management District, Charlotte County and Sanibel, and the alerts of 3 National Park Service units, every hour {c("rm_closure_agent")}</td></tr>
 <tr><th scope="row">Everywhere</th><td>closures a RouteMaker reviewer entered or confirmed</td><td>-</td></tr>
 </tbody>
 </table>
@@ -1182,7 +1184,7 @@ closed; a road closed to motor vehicles is, unless the page lets bikes through.<
 around and credited to the site their source link names, or to the reviewer without one. Routes saved to your account get an alert in My routes when one affects them.</li>
 <li><strong>Go round</strong> in a ride marks the road ahead closed for that ride only. Where a
 route detours round a closure, the standard way is shown too, and you are followed on whichever you
-take. On ride types that skip dirt trails, Go round on a dirt trail is taken as a sign
+take (a fixed route stays on its own). On ride types that skip dirt trails, Go round on a dirt trail is taken as a sign
 the trails are in bad shape: the rest of that ride's re-routes stay off dirt trails, even to a stop on one,
 and a new plan opts back in. A road that only crosses a dirt trail does not count.</li>
 <li><strong>On foot</strong> (Run, Walk and Walk + transit), a route goes round the roads you marked closed and only
@@ -1193,7 +1195,8 @@ to traffic; the source does not say whether people on foot can pass"), and one t
 out. Where there is no way round, the route goes through, with each closure warned of. DDOT permits and deer notices
 are never routed round, as for a ride.</li>
 <li><strong>On the map</strong>, from zoom 12, the closures in force now show even with no route (a
-route's own closures show at any zoom): red where a way is closed, orange where a bike lane is blocked or a work zone can be ridden past. Each
+route's own closures show at any zoom): red where a way is closed, orange where a bike lane is blocked or a work zone can be ridden past. Signs
+within 32 px of each other on the screen (44 px with High contrast; our defaults) join into one with a count. Each
 leaves the map once past its end.</li>
 <li><strong>DDOT TOPS permits</strong> {c("tops")} are permission to occupy a street some time in the
 coming month. They never move a route, in Go, Plan or anywhere else, and they raise no warnings. Plan
@@ -1239,6 +1242,7 @@ base or a secured federal compound, such as Joint Base Anacostia-Bolling, the Pe
 training center, is closed and
 left off the map. Numbered public roads through a base stay open, such as US 1 through Fort Belvoir and
 MD 198 at Fort Meade, as do ways signed for bikes and the Pentagon's public streets and walkways.
+{next_map("0.50.0", "From the next map update, prison grounds close too", "Prison grounds close too")}, except named public streets.
 Quarries, landfills and the service roads of industrial sites close the same way, and so
 do an airport's airfield roads; public streets and the trails past them stay open. The
 streets of a gated community behind a closed gate, and its private paths, close on every ride type
@@ -1274,6 +1278,10 @@ trails is walked. The road panel names the rule on each closed way.</p>
 <p>The National Park Service has proposed a rule that would make it easier for parks to designate roads, paths and
 some natural-surface trails for bikes (Federal Register 2026-17902, September 2026; not final as of December 13,
 2026). It does not change the rule above; each route a park designates is added from the park's own page.</p>
+<h4>Federal wilderness</h4>
+<p id="wilderness-bikes">{next_map("0.50.0", "From the next map update, trails", "Trails")} and tracks mostly inside a federal
+wilderness, such as Ramseys Draft in Virginia, are closed to bikes, whatever the map's tags say, because the Wilderness
+Act bars bikes there {c("usc_16_1133")}; routes a national park itself opens stay open.</p>
 <h4>On the map, and points inside</h4>
 <p>The map shades these sites gray, with a hatch and a dashed edge, and, zoomed in, names each piece of
 one: a piece of about 0.1 sq mi [0.25 km²] or more from about a neighborhood's view, with "No public access" under it
@@ -1480,7 +1488,8 @@ high tide within 90 minutes of when you pass the station is the last issue, such
 ICE = f"""<h2 id="ice">Ice and snow</h2>
 <p>When ice or snow is likely, or riders reported it on the route, RouteMaker plans for ice: steep descents, bridges
 and reported spots cost more, and a snowy trail may lose to a plowed street. Nothing is closed. The ice card lets you
-keep the full adjustment, halve it, or turn it off.</p>
+keep the full adjustment, halve it, or turn it off. Ride warns you once, ahead, of a spot riders reported, never of the
+cold alone.</p>
 <figure id="fig-ice" class="has-narrow">
 <div class="fig-scroll fig-wide" tabindex="0" role="group" aria-label="Diagram, scrolls sideways on a narrow screen">
 <svg viewBox="0 0 800 160" role="img" aria-labelledby="fig-ice-t fig-ice-d" focusable="false" style="min-width:576px">

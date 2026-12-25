@@ -13,7 +13,6 @@ const press = async (page: Page, name: string | RegExp) => click(await page.unti
 async function myRoutesAfterARide(): Promise<string> {
   const page = await openApp({ mode: "go", hash: PLAN, answer: site });
   await press(page, "Start ride");
-  await press(page, "Start anyway");
   await page.wait(500);
   await page.unmount();
   const again = await openApp({ mode: "plan", answer: site });
@@ -27,7 +26,7 @@ async function myRoutesAfterARide(): Promise<string> {
 test("a browser tab keeps no ride by itself, and is told of Safari's seven days", async () => {
   const said = await myRoutesAfterARide();
   assert.match(said, /No routes are kept/);
-  assert.match(said, /Safari may clear them after seven days/);
+  assert.match(said, /Safari may clear them after 7 days/);
 });
 
 // Its WebView is not a standalone display, so it was taken for a tab (backlog 2026-11-12, area 13 item 11).
