@@ -40,6 +40,7 @@ not one to publish.
 
 from __future__ import annotations
 
+import json
 import logging
 import math
 import shutil
@@ -137,6 +138,45 @@ def required_states(areas: Sequence[str] | None = None) -> tuple[str, ...]:
 def lawless_states(state_of: dict[int, str]) -> list[str]:
     """The placed states with no `state_law` entry: their ways read the generic tables."""
     return sorted({s for s in state_of.values() if state_law.law(s) is None})
+
+
+# The outlines of the cities with a law of their own (`state_law.PLACE_LAW`), by
+# `code`: US Census places, simplified to about 30 ft (docs/SOURCES.md).
+PLACE_OUTLINES = Path(__file__).resolve().parents[1] / "core" / "geodata" / "place-outlines.geojson"
+
+
+def way_places(ways: Sequence, state_of: dict[int, str], path: Path = PLACE_OUTLINES) -> dict:
+    """{way id: its city's code} for the ways in a city with its own law (`PLACE_LAW`), by
+    the middle vertex `way_states` places a way by, among the ways of the city's own state."""
+    import numpy as np
+    import shapely
+    from shapely.geometry import shape
+
+    built = set(state_of.values())
+    wanted = {code: law for code, law in state_law.PLACE_LAW.items() if law.place_in in built}
+    if not wanted:
+        return {}
+    outlines = {
+        feature["properties"]["code"]: shape(feature["geometry"])
+        for feature in json.loads(path.read_text())["features"]
+    }
+    found: dict[int, str] = {}
+    for code, law in wanted.items():
+        outline = outlines[code]
+        placed = [
+            (way.osm_id, *way.coordinates[len(way.coordinates) // 2])
+            for way in ways
+            if way.coordinates and state_of.get(way.osm_id) == law.place_in
+        ]
+        if not placed:
+            continue
+        ids, xs, ys = zip(*placed, strict=True)
+        shapely.prepare(outline)
+        inside = shapely.contains_xy(outline, np.array(xs), np.array(ys))
+        found.update((ids[i], code) for i in np.flatnonzero(inside))
+    if found:
+        logger.info("ways read at their city's own law: %s", dict(Counter(found.values())))
+    return found
 
 
 class StatesMissing(RuntimeError):

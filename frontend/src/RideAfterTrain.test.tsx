@@ -1,0 +1,392 @@
+// Getting off a train with a ride still to go, as the rider sees and hears it (testSupport/trainRide.tsx).
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import { act } from "react";
+import { leftCarriesOn } from "./lib/carryOn.ts";
+import { buzzPattern } from "./lib/cueTone.ts";
+import { VIA_MARKS } from "./lib/pointKinds.ts";
+import { leftRide } from "./lib/rideResume.ts";
+import { click } from "./testSupport/render.ts";
+import { spot, trainRide } from "./testSupport/trainRide.tsx";
+
+/** From the last stop before, into the rider's own, at 56 mph. */
+const intoPenn = (r: Awaited<ReturnType<typeof trainRide>>) => r.go(spot(-2900), spot(0), 25);
+
+test("the ride after the train starts once the rider is off it and walking, never from the moving train", async () => {
+  const r = await trainRide();
+  try {
+    await intoPenn(r);
+    assert.ok(r.said.includes("Get off here: Penn."), r.said.join(" | "));
+    assert.deepEqual(r.rests, [], "still at train speed");
+    await r.go(spot(0), spot(0, 20), 1.3);
+    assert.equal(r.rests.length, 1);
+    assert.ok(Math.abs(r.rests[0]![1] - spot(0, 10)[1]) < 1e-4, "from where the rider is");
+  } finally {
+    await r.done();
+  }
+});
+
+test("no signal in the station: the plan is asked for again, once, as the signal returns, and only its first failure is said", async () => {
+  const down = { said: "Can't reach the planner.", retry: true as const };
+  const r = await trainRide({ rest: [down, down] });
+  const online = () => act(async () => void window.dispatchEvent(new Event("online")));
+  try {
+    await intoPenn(r);
+    await r.go(spot(0), spot(0, 30), 1.3);
+    await r.settle();
+    assert.equal(r.rests.length, 1);
+    assert.ok(r.screen.button("Ride the rest"), "the button stays");
+    await r.go(spot(0, 30), spot(0, 60), 1.3);
+    assert.equal(r.rests.length, 1, "not before the signal is back");
+    await online();
+    await r.fix(spot(0, 61), 1.3);
+    assert.equal(r.rests.length, 2);
+    await online();
+    await r.fix(spot(0, 62), 1.3);
+    assert.equal(r.rests.length, 3);
+    assert.equal(r.said.filter((s) => s === down.said).length, 1, r.said.join(" | "));
+  } finally {
+    await r.done();
+  }
+});
+
+test("a closure's answer is never asked again by itself: only the rider's press rides it anyway", async () => {
+  const r = await trainRide({ rest: ["Closed on the way: K Street. Press Ride the rest again to ride anyway."] });
+  try {
+    await intoPenn(r);
+    await r.go(spot(0), spot(0, 30), 1.3);
+    await act(async () => void window.dispatchEvent(new Event("online")));
+    await r.go(spot(0, 30), spot(0, 60), 1.3);
+    assert.equal(r.rests.length, 1);
+  } finally {
+    await r.done();
+  }
+});
+
+/** What the rider was told or shown of being off the line, a new route or the search for one. */
+const OFF_WORDS = /off the planned route|off route|new route|new way|re-?rout|re-?plan/i;
+const offWords = (r: Awaited<ReturnType<typeof trainRide>>) => r.said.filter((line) => OFF_WORDS.test(line));
+
+test("out of the station by another side: near it nothing is said and nothing re-planned, and past it one new route, unsaid", async () => {
+  const r = await trainRide({ after: {} });
+  try {
+    await r.go(spot(0), spot(240), 1.3);
+    assert.deepEqual(offWords(r), []);
+    assert.equal(r.asked.length, 0);
+    assert.equal(r.screen.all("button", /^Keep going/).length, 0, "no off-route card");
+    assert.ok(!/off the planned route|new route/i.test(r.screen.text()), r.screen.text());
+    assert.ok(r.screen.button("Reroute: plan again from here"), "the rider's own Reroute is there");
+    await r.go(spot(240), spot(262), 1.3);
+    await r.settle();
+    assert.equal(r.asked.length, 1);
+    assert.deepEqual(offWords(r), []);
+    // From then on any ride: off the new line, the rider is told and re-routed.
+    await r.go(spot(262), spot(600), 4);
+    assert.ok(offWords(r).length > 0);
+    assert.ok(r.asked.length > 1);
+  } finally {
+    await r.done();
+  }
+});
+
+test("Reroute pressed near the station plans at once", async () => {
+  const r = await trainRide({ after: {} });
+  try {
+    await r.go(spot(0), spot(150), 1.3);
+    await click(r.screen.button("Reroute: plan again from here"));
+    await r.settle();
+    assert.equal(r.asked.length, 1);
+  } finally {
+    await r.done();
+  }
+});
+
+test("out by the planned side: the ride goes on along its line, no new route", async () => {
+  const r = await trainRide({ after: {} });
+  try {
+    await r.go(spot(0), spot(0, 600), 4);
+    assert.equal(r.asked.length, 0);
+    assert.deepEqual(offWords(r), []);
+  } finally {
+    await r.done();
+  }
+});
+
+test("off a bus, or resumed with the station left behind, off the line is said and re-planned as on any ride", async () => {
+  for (const options of [{ mode: "bus" as const, after: {} }, { after: { left: true } }]) {
+    const r = await trainRide(options);
+    try {
+      await r.go(spot(0), spot(200), 1.3);
+      assert.ok(r.asked.length > 0);
+      assert.ok(offWords(r).length > 0);
+    } finally {
+      await r.done();
+    }
+  }
+});
+
+test("carried past the stop on the train: nothing is said or re-planned till the rider is off it, then one new route", async () => {
+  const r = await trainRide({ after: {} });
+  try {
+    await r.go(spot(0), spot(6000), 25);
+    for (let i = 0; i < 60; i += 1) await r.fix(spot(6000), 0);
+    assert.equal(r.asked.length, 0);
+    assert.deepEqual(offWords(r), []);
+    await r.go(spot(6000), spot(6060), 1.3);
+    await r.settle();
+    assert.equal(r.asked.length, 1);
+    assert.deepEqual(offWords(r), []);
+  } finally {
+    await r.done();
+  }
+});
+
+test("a destination inside the station's circle is still arrived at", async () => {
+  const r = await trainRide({ after: { goal: spot(0, 200) } });
+  try {
+    await r.go(spot(0), spot(0, 200), 1.3);
+    assert.ok(r.said.some((line) => /arrived/i.test(line)), r.said.join(" | "));
+  } finally {
+    await r.done();
+  }
+});
+
+test("the next stop is the rider's: said, with one long buzz; none with the output Neither", async () => {
+  for (const output of ["voice", "neither"] as const) {
+    const r = await trainRide({ output });
+    try {
+      await r.go(spot(-2900), spot(-300), 25);
+      assert.deepEqual(r.buzzed, output === "voice" ? [buzzPattern("left")] : []);
+      if (output === "voice") assert.equal(r.said.filter((line) => line === "Next stop: Penn. Get off there.").length, 1, r.said.join(" | "));
+    } finally {
+      await r.done();
+    }
+  }
+});
+
+test("Start ride pressed at the last station plans the ride from there; pressed at home or on the way, the trip begins as planned", async () => {
+  const last = await trainRide({ fresh: true });
+  try {
+    await last.fix(spot(0, 150));
+    await last.settle();
+    assert.deepEqual(last.rests, [spot(0, 150)]);
+    assert.ok(!last.said.some((line) => /not near the start|start of the ride/i.test(line)), last.said.join(" | "));
+  } finally {
+    await last.done();
+  }
+  for (const east of [-9500, -5000]) {
+    const r = await trainRide({ fresh: true });
+    try {
+      await r.fix(spot(east));
+      await r.settle();
+      assert.equal(r.rests.length, 0);
+    } finally {
+      await r.done();
+    }
+  }
+});
+
+test("Start ride at the last station with no signal: asked again as it returns, the button there meanwhile", async () => {
+  const r = await trainRide({ fresh: true, rest: [{ said: "Can't reach the planner.", retry: true }] });
+  try {
+    await r.fix(spot(0, 50));
+    await r.settle();
+    assert.ok(r.screen.button("Ride the rest"));
+    assert.equal(r.asked.length, 0, "no way back to the trip's start is looked for");
+    await act(async () => void window.dispatchEvent(new Event("online")));
+    await r.fix(spot(0, 52));
+    await r.settle();
+    assert.equal(r.rests.length, 2);
+  } finally {
+    await r.done();
+  }
+});
+
+const pausedShown = (r: Awaited<ReturnType<typeof trainRide>>) => r.screen.all("button", "Resume").length > 0;
+
+test("put away on the train and opened again on the street: no Resume, nothing stale said, and the ride from there begins", async () => {
+  const r = await trainRide();
+  try {
+    await r.fix(spot(-2500), 25);
+    const before = r.said.length;
+    await r.hideFor(16);
+    assert.equal(pausedShown(r), false);
+    await r.go(spot(0, 60), spot(0, 90), 1.3);
+    const said = r.said.slice(before);
+    assert.ok(!said.some((line) => /get off|about now|next stop|paused|arrived/i.test(line)), said.join(" | "));
+    assert.equal(r.rests.length, 1);
+  } finally {
+    await r.done();
+  }
+});
+
+test("over an hour past the train's arrival, or off a bus, a long hide still asks", async () => {
+  for (const [options, minutes] of [[{}, 70], [{ mode: "bus" as const }, 16], [{ mode: "bus" as const, after: {} }, 16]] as const) {
+    const r = await trainRide(options);
+    try {
+      await r.fix(spot(0));
+      await r.hideFor(minutes);
+      assert.equal(pausedShown(r), true);
+    } finally {
+      await r.done();
+    }
+  }
+});
+
+test("on the ride from the station a long hide carries on too", async () => {
+  const r = await trainRide({ after: {} });
+  try {
+    await r.fix(spot(0));
+    await r.hideFor(20);
+    assert.equal(pausedShown(r), false);
+  } finally {
+    await r.done();
+  }
+});
+
+test("Start ride at the last station, its plan not in, and the rider rides off: the button and its retry stay, never a way back to the first station", async () => {
+  const down = { said: "Can't reach the planner.", retry: true as const };
+  for (const [answer, to] of [[down, spot(700)], [down, spot(-900)], ["Closed on the way: K Street.", spot(700)]] as const) {
+    const r = await trainRide({ fresh: true, rest: [answer] });
+    try {
+      await r.fix(spot(0, 50));
+      await r.settle();
+      await r.go(spot(0, 50), to, 6);
+      assert.equal(r.asked.length, 0);
+      assert.deepEqual(offWords(r), []);
+      assert.ok(r.screen.button("Ride the rest"));
+      await act(async () => void window.dispatchEvent(new Event("online")));
+      await r.fix(to, 0);
+      await r.settle();
+      if (answer !== down) {
+        assert.equal(r.rests.length, 1, "a closure's answer waits for a press");
+        await click(r.screen.button("Ride the rest"));
+        await r.settle();
+      }
+      assert.equal(r.rests.length, 2);
+      assert.ok(Math.abs(r.rests[1]![0] - to[0]) < 1e-6, "from where the rider is");
+    } finally {
+      await r.done();
+    }
+  }
+});
+
+test("a turn missed on a fast descent, or at one wrong GPS speed, after leaving the station is said and re-planned", async () => {
+  for (const descent of [true, false]) {
+    const r = await trainRide({ after: {} });
+    try {
+      await r.go(spot(0), spot(0, 600), 5);
+      if (descent) await r.go(spot(0, 600), spot(0, 1000), 17);
+      else await r.fix(spot(0, 605), 40);
+      const north = descent ? 1000 : 605;
+      await r.go(spot(0, north), spot(300, north), descent ? 17 : 6);
+      await r.settle();
+      assert.ok(offWords(r).length > 0, r.said.join(" | "));
+      assert.ok(r.asked.length > 0);
+    } finally {
+      await r.done();
+    }
+  }
+});
+
+test("a ride from the station that has arrived is over: after a long hide, or opened again, it asks", async () => {
+  const r = await trainRide({ kept: true, after: { goal: spot(0, 400) } });
+  const reopened = () => leftCarriesOn(leftRide(VIA_MARKS, Date.now())!, [], Date.now());
+  try {
+    await r.go(spot(0), spot(0, 300), 4);
+    assert.equal(reopened(), true, "on the way it carries on");
+    await r.go(spot(0, 300), spot(0, 400), 4);
+    assert.equal(reopened(), false);
+    assert.ok(r.said.some((line) => /arrived/i.test(line)), r.said.join(" | "));
+    await r.hideFor(20);
+    assert.equal(pausedShown(r), true);
+  } finally {
+    await r.done();
+  }
+});
+
+test("riding off at 18 mph from the first fix by the train's stop starts the ride, once clear of the track", async () => {
+  const r = await trainRide({ track: true });
+  try {
+    await r.go(spot(-2900), spot(-100), 25);
+    await r.go(spot(-100), spot(0), 8);
+    assert.equal(r.rests.length, 0);
+    await r.go(spot(0), spot(0, 300), 8);
+    assert.equal(r.rests.length, 1);
+  } finally {
+    await r.done();
+  }
+});
+
+test("a trip resumed at the last station, no train taken as far as it knows: the ride from there, never back to the first station", async () => {
+  for (const rest of [[], [{ said: "Can't reach the planner.", retry: true as const }]]) {
+    const r = await trainRide({ resumed: true, rest });
+    try {
+      await r.fix(spot(0, 80));
+      await r.settle();
+      assert.equal(r.rests.length, 1);
+      await r.go(spot(0, 80), spot(0, 700), 6);
+      assert.equal(r.asked.length, 0);
+      assert.deepEqual(offWords(r), []);
+    } finally {
+      await r.done();
+    }
+  }
+});
+
+test("riding off at 18 mph from a bus or a ferry starts the ride once well past the stop, not while still by it", async () => {
+  for (const mode of ["bus", "ferry"] as const) {
+    const r = await trainRide({ mode });
+    try {
+      await r.go(spot(-2900), spot(-100), 12);
+      await r.go(spot(-100), spot(0, 200), 8);
+      assert.equal(r.rests.length, 0, mode);
+      await r.go(spot(0, 200), spot(0, 400), 8);
+      assert.equal(r.rests.length, 1, mode);
+    } finally {
+      await r.done();
+    }
+  }
+});
+
+test("a bus that stops at the rider's stop and goes on with them starts no ride", async () => {
+  const r = await trainRide({ mode: "bus" });
+  try {
+    await r.go(spot(-2900), spot(0), 12);
+    await r.fix(spot(0), 0);
+    await r.fix(spot(0), 0);
+    await r.go(spot(0), spot(1500), 11);
+    assert.equal(r.rests.length, 0);
+    assert.deepEqual(offWords(r), []);
+  } finally {
+    await r.done();
+  }
+});
+
+test("put away on the train and opened again well on from the station: the ride from there, not a missed stop", async () => {
+  for (const north of [700, 1200]) {
+    const r = await trainRide({ track: true });
+    try {
+      await r.fix(spot(-2500), 25);
+      const before = r.said.length;
+      await r.hideFor(16);
+      await r.go(spot(0, north), spot(0, north + 30), 1.3);
+      const said = r.said.slice(before);
+      assert.ok(!said.some((line) => /passed|go back|get off/i.test(line)), said.join(" | "));
+      assert.equal(r.rests.length, 1, String(north));
+    } finally {
+      await r.done();
+    }
+  }
+});
+
+test("resumed on the first ride where it passes near the last station: that ride goes on", async () => {
+  const r = await trainRide({ resumed: true, via: spot(0, 120) });
+  try {
+    await r.fix(spot(0, 120));
+    await r.settle();
+    assert.equal(r.rests.length, 0);
+  } finally {
+    await r.done();
+  }
+});

@@ -33,12 +33,14 @@ What is kept, and nothing else (core.transit's docstring has the method):
   name but for their way, "nb" and "sb", within `PLATFORM_M`: MARC's), `bike` true at every
   one (the owner, 2026-10-12: every station has a ramp or an elevator, and stairs will do in a
   pinch; GTFS `wheelchair_boarding` is not read), but where the system's own rule names the
-  stations a bike may use (systems.json `bike.stations_named`), the others are `no_bike`. Bus
-  stops are kept as they are, `bike` true (the rack is at the curb).
+  stations a bike may use (systems.json `bike.stations_named`), the others are `no_bike`. A
+  ferry's docks are kept as stations are, but joined by parent alone. Bus stops are kept as
+  they are, `bike` true (the rack is at the curb).
 - **patterns:** per stop order of each route, the median run time from its first stop to each
   later one per band of the service day (core.transit.BANDS), and every trip's departure from the
   first stop by service id, with whether the trip takes a bike (systems.json `bike.vehicle`;
-  `trip` reads GTFS `bikes_allowed`; `bike.no_routes` names the routes that take none), and the
+  `trip` reads GTFS `bikes_allowed`; `bike.no_routes` names the routes that take none; the bans by
+  day and hour, `bike.bans`, go into the file as written, for core.transit_bans to judge), and the
   places in its stop order where riders may not get on (`no_board`) or off (`no_alight`: GTFS
   `pickup_type` and `drop_off_type` 1; a phone-ahead stop, 2 or 3, counts as served), written only
   where there are any. A stop with neither (a yard) is left out, and so are the routes
@@ -72,6 +74,7 @@ from array import array
 from collections.abc import Iterable
 from datetime import date, datetime, timedelta
 from functools import lru_cache
+from operator import itemgetter
 from pathlib import Path
 from zoneinfo import ZoneInfo
 
@@ -234,6 +237,26 @@ def _rows(feed, name: str):
         yield from csv.DictReader(
             io.TextIOWrapper(raw, encoding="utf-8-sig"), skipinitialspace=True
         )
+
+
+def _columns(feed, name: str, *columns: str) -> Iterable[tuple[str | None, ...]]:
+    """Only these columns of each row, None for one the file or the row has not: for stop_times.txt,
+    where `_rows` takes twice the time (MBTA's 3.3 million rows: 9 s and 4 s, 2026-12-24)."""
+    if name not in feed.namelist():
+        return
+    with feed.open(name) as raw:
+        rows = csv.reader(io.TextIOWrapper(raw, encoding="utf-8-sig"), skipinitialspace=True)
+        head = next(rows, [])
+        width = len(head)
+        place = {name: at for at, name in enumerate(head)}  # the last of a repeated one, as `_rows`
+        kept = itemgetter(*(place.get(c, width) for c in columns))
+        for row in rows:
+            if not row:
+                continue
+            if len(row) != width:
+                row = (row + [None] * width)[:width]
+            row.append(None)  # the place of a column the file has not
+            yield kept(row)
 
 
 def _seconds(value: str | None) -> int | None:
@@ -574,22 +597,31 @@ def patterns(
     limits: dict[tuple[str, int], tuple[bool, bool]] = {}
     # Each clock time is worked out once: a big city's feed repeats them a million times over.
     clock = lru_cache(maxsize=None)(_seconds)
-    for row in _rows(feed, "stop_times.txt"):
-        trip = row["trip_id"]
+    for trip, departs, arrives, stop_id, sequence, along, pickup, drop_off in _columns(
+        feed,
+        "stop_times.txt",
+        "trip_id",
+        "departure_time",
+        "arrival_time",
+        "stop_id",
+        "stop_sequence",
+        "shape_dist_traveled",
+        "pickup_type",
+        "drop_off_type",
+    ):
         if trip not in trips:
             continue
-        seconds = clock(row.get("departure_time"))
+        seconds = clock(departs)
         if seconds is None:
-            seconds = clock(row.get("arrival_time"))
-        distance = (row.get("shape_dist_traveled") or "").strip()
-        no_on, no_off = _barred(row.get("pickup_type")), _barred(row.get("drop_off_type"))
+            seconds = clock(arrives)
+        distance = (along or "").strip()
+        no_on, no_off = _barred(pickup), _barred(drop_off)
         if no_on or no_off:
-            limits[trip, int(row["stop_sequence"])] = (not no_on, not no_off)
-        stop_id = row["stop_id"]
+            limits[trip, int(sequence)] = (not no_on, not no_off)
         # Numbers, not Python objects: Metrobus has 2.5 million stop times.
         times.setdefault(trip, array("d")).extend(
             (
-                int(row["stop_sequence"]),
+                int(sequence),
                 stop_at.setdefault(stop_id, len(stop_at)),
                 math.nan if seconds is None else seconds,
                 float(distance) if distance else math.nan,
@@ -855,14 +887,19 @@ def _side_key(name: str) -> str:
     return base[: -len(" STATION")] if base.upper().endswith(" STATION") else base
 
 
-def station_stop_key(feed, stops: _Stops, system: int, bike_named: str | None = None):
+def station_stop_key(
+    feed, stops: _Stops, system: int, bike_named: str | None = None, sides_by_name: bool = True
+):
     """A rail system's stations: each platform goes to its parent station, or with no parent, to
     the station of its name without its way ("nb", "sb") or a closing "STATION" within
     `PLATFORM_M`.
 
     `bike_named` (systems.json `bike.stations_named`): a bike boards and leaves only at the
     stations whose GTFS name this pattern finds on any of its platforms (PRT: bikes on and off
-    the T only at its high-platform stations); every other station is `no_bike`."""
+    the T only at its high-platform stations); every other station is `no_bike`.
+
+    `sides_by_name`: whether parentless platforms join by name. Not a ferry's: a zip shared with
+    buses has a pole named as the pier it stands by, and the dock would move to it."""
     named = re.compile(bike_named) if bike_named else None
     rows = _stops(feed)
     keys: dict[str, int] = {}
@@ -878,7 +915,7 @@ def station_stop_key(feed, stops: _Stops, system: int, bike_named: str | None = 
         parent_id = row.get("parent_station") or ""
         parent = rows.get(parent_id)
         station_id = parent_id if parent else stop_id
-        if not parent:
+        if not parent and sides_by_name:
             base = _side_key(row.get("stop_name") or "")
             first = sides.setdefault(base, stop_id)
             if distance_m(_point(rows[first]), _point(row)) <= PLATFORM_M:
@@ -1007,7 +1044,13 @@ def build(
             elif config["mode"] == "bus":
                 key = bus_stop_key(feed, stops, system)
             else:
-                key = station_stop_key(feed, stops, system, config["bike"].get("stations_named"))
+                key = station_stop_key(
+                    feed,
+                    stops,
+                    system,
+                    config["bike"].get("stations_named"),
+                    sides_by_name=config["mode"] != "ferry",
+                )
             routes, no_bike = kept_routes(feed, config)
             names = route_names(
                 feed,
@@ -1059,9 +1102,20 @@ def build(
                 f"{config['id']}: no trip says bikes_allowed 1, so a bike boards none of its"
                 " trips: check the feed or set bike.vehicle in systems.json"
             )
+        # A ban that names a station or a line the feed does not have bars nothing: say so.
+        said = {stops.rows[i]["name"] for p in found for i in p["stops"]}
+        said |= {p["route"] for p in found}
+        for ban in config["bike"].get("bans", ()) if found else ():
+            named = [n for key in ("arriving", "leaving", "routes") for n in ban.get(key, ())]
+            if lost := [n for n in named if n not in said]:
+                report.append(
+                    f"{config['id']}: a bike ban names {', '.join(lost)}, not in the feed: fix"
+                    " bike.bans in systems.json"
+                )
         # The owner, 2026-12-20: "Each line should have a color": a kept rail line left without
-        # one (the feed gives none, systems.json `colors` names none) is drawn in fallback green.
-        if config["mode"] != "bus" and config["id"] not in _MAP_DRAWN:
+        # one (the feed gives none, systems.json `colors` names none) is drawn in fallback green. A
+        # dock has a mark of its own, whatever its lines' colours.
+        if config["mode"] not in ("bus", "ferry") and config["id"] not in _MAP_DRAWN:
             bare = sorted({p["route"] for p in found} - set(colours))
             if bare:
                 report.append(

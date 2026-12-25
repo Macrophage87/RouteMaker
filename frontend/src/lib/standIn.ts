@@ -24,6 +24,8 @@ export interface StandIn<R> {
   once?: boolean;
   /** The request the stand-in answers (`askedKey`): known at once for a kept route, else taken from the first plan. */
   asked?: string;
+  /** The ice level it was planned at (null: none), where only a plan at that level is answered. */
+  ice?: Dials["ice"] | null;
 }
 
 /**

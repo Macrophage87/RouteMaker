@@ -3,6 +3,7 @@
 // to its line; and the editor's words for a half step.
 import { test } from "node:test";
 import assert from "node:assert/strict";
+import { paintAt } from "./testSupport/paintAt.ts";
 import {
   HALF_DASHED,
   HALF_OUTLINES,
@@ -117,16 +118,18 @@ test("every outline is at least 3:1 from both its dash and its line (458b)", () 
 });
 
 test("the half-step layers start at street level: a dash and its outline a pixel wider each side, or a half step's own line and edge", () => {
+  // At street level; closer in both grow together (closeInWidths.test.ts).
+  const at15 = (layer: Layer) => paintAt(layer, "line-width", {}, HALF_STEP_MIN_ZOOM) as number;
   const cvd = halfStepLayers("s", undefined, tiersFor("cvd")) as Layer[];
   assert.equal(cvd.length, 8, "an outline and a line for each of 1.5 to 4.5 (their rings are halfRingLayers, under the rails)");
   for (const layer of cvd) assert.equal(layer.minzoom, HALF_STEP_MIN_ZOOM);
   const outline = cvd.find((l) => l.id === "stress-half-outline-4")!;
   const dash = cvd.find((l) => l.id === "stress-half-4")!;
-  const width = dash.paint["line-width"] as number;
+  const width = at15(dash);
   assert.equal(outline.paint["line-color"], "#ffffff");
-  assert.equal(outline.paint["line-width"], width + 2 * HALF_OUTLINE_PX);
+  assert.equal(at15(outline), width + 2 * HALF_OUTLINE_PX);
   assert.deepEqual(outline.paint["line-dasharray"], scaledDash(HALF_STEP_TOP_DASH, width, width + 2 * HALF_OUTLINE_PX));
-  const plain = cvd.find((l) => l.id === "stress-half-outline-2")!;
+  const plain = cvd.find((l) => l.id === "stress-half-outline-3")!;
   assert.equal(plain.paint["line-color"], "rgba(0, 0, 0, 0)", "no outline where none is needed");
 
   // The default: the same layers, a half step's own colours, transparent on an unpaved way (its level's brown or grey shows).
@@ -137,10 +140,10 @@ test("the half-step layers start at street level: a dash and its outline a pixel
   const lts3 = (tiersFor("twotone") as (Tier & { dash: number[]; casingExtra: number })[])[2];
   const unpaved = ["==", ["get", "unpaved"], true];
   assert.deepEqual(edge.paint["line-color"], ["case", unpaved, "rgba(0, 0, 0, 0)", "#c81e1e"]);
-  assert.equal(edge.paint["line-width"], lts3.width + lts3.casingExtra);
+  assert.equal(at15(edge), lts3.width + lts3.casingExtra);
   assert.deepEqual(edge.paint["line-dasharray"], SOLID_DASH);
   assert.deepEqual(line.paint["line-color"], ["case", unpaved, "rgba(0, 0, 0, 0)", "#f28c28"]);
-  assert.equal(line.paint["line-width"], lts3.width);
+  assert.equal(at15(line), lts3.width);
   assert.deepEqual(line.paint["line-dasharray"], lts3.dash);
 });
 

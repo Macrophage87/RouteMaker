@@ -23,3 +23,9 @@ test("the traffic slider's detail is short bullets, every word kept", () => {
     for (const bullet of bullets) assert.ok(bullet.split(/\s+/).length <= 40, bullet);
   }
 });
+
+test("Chinese, Japanese, Hindi and Arabic notes split at their own sentence marks", () => {
+  assert.deepEqual(sentences("一。二？"), ["一。", "二？"]);
+  assert.deepEqual(sentences("एक। दो।"), ["एक।", "दो।"]);
+  assert.deepEqual(sentences("هل؟ نعم."), ["هل؟", "نعم."]);
+});

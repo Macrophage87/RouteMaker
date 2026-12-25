@@ -167,7 +167,7 @@ export function barrierCard(item: BarrierItem, avoided: boolean, onRoute: boolea
   if (item.impassable) return { heading, text: t("A cargo bike or tandem may not get through."), action: null };
   return {
     heading,
-    text: item.width_mapped ? t("Check it fits your bike.") : t("Width not mapped: it may be too narrow for your bike."),
+    text: item.width_mapped ? t("Check it fits your bike.") : t("It may be too narrow for your bike."),
     action: { label: t("Go around"), avoid: true },
   };
 }

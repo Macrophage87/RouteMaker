@@ -1,0 +1,46 @@
+{
+ "North Philadelphia Departures: December 24, 2026, 5:57 pm": [
+  {
+   "Northbound": [
+    {
+     "direction": "N",
+     "path": "R7N",
+     "train_id": "9732",
+     "origin": "Trenton",
+     "destination": "Temple U",
+     "line": "Trenton",
+     "status": "On Time",
+     "service_type": "LOCAL",
+     "next_station": null,
+     "sched_time": "2026-12-24 13:39:00.000",
+     "depart_time": "2026-12-24 13:39:00.000",
+     "track": "4",
+     "track_change": null,
+     "platform": "",
+     "platform_change": null
+    }
+   ]
+  },
+  {
+   "Southbound": [
+    {
+     "direction": "S",
+     "path": "R8S",
+     "train_id": "829",
+     "origin": "Wayne Jct",
+     "destination": "Chestnut H West",
+     "line": "Chestnut Hill West",
+     "status": "4 min",
+     "service_type": "LOCAL",
+     "next_station": "Suburban Station",
+     "sched_time": "2026-12-24 13:12:00.000",
+     "depart_time": "2026-12-24 13:12:00.000",
+     "track": "1",
+     "track_change": null,
+     "platform": "",
+     "platform_change": null
+    }
+   ]
+  }
+ ]
+}

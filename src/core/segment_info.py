@@ -112,6 +112,22 @@ NPS_ACCESS_SOURCE = (
     " in the National Capital Region, the National Park Service's road records, by the"
     " RouteMaker classifier"
 )
+# The Wilderness Act's bar on bicycles, federal law (`restricted_areas.wilderness_closures`).
+WILDERNESS_ACCESS_SOURCE = (
+    "Wilderness Act, 16 U.S.C. 1133(c), and the agencies' rules (36 CFR 261.18 in national"
+    " forests, 36 CFR 4.30 in parks, 50 CFR 35.5 in refuges); boundaries from Wilderness Connect,"
+    " University of Montana, applied to OpenStreetMap by the RouteMaker classifier"
+)
+# A state's bar on riding a sidewalk in a business district (`pipeline.business_districts`).
+BUSINESS_SIDEWALK_SOURCE = (
+    "75 Pa.C.S. 3508(b) and 102 (Pennsylvania); business buildings and land from OpenStreetMap"
+)
+# A state's or city's bar on riding any sidewalk (`pipeline.business_districts.banned`).
+BANNED_SIDEWALK_SOURCE = (
+    "Baltimore City Code, Art. 31, 18-8; Philadelphia Code 12-808, as the city's"
+    " bicycle map states it; New York City, 34 RCNY 4-07(c)(3); New Hampshire, our reading of"
+    " RSA 265:26-a and 265:143"
+)
 NEXT_UPDATE = "Available after the next data update"
 
 # The step words (OWNER-DECISIONS 441i-441l; 441j: "5 is just avoid").
@@ -165,6 +181,12 @@ VOLUME_SOURCES = {
     "penndot": "PennDOT Roadway Management System traffic",
     "deldot": "DelDOT traffic counts",
     "wvdoh": "WVDOH traffic counts",
+    "njdot": "NJDOT traffic counts",
+    "nysdot": "NYSDOT traffic counts",
+    "ctdot": "CTDOT traffic counts",
+    "vtrans": "VTrans traffic counts",
+    "nhdot": "NHDOT traffic counts",
+    "mainedot": "MaineDOT traffic counts",
 }
 
 # Where a classifier input came from (`segment.attr_sources`).
@@ -179,6 +201,11 @@ ATTR_SOURCES = {
     "penndot-local": "PennDOT local roads",
     "deldot": "DelDOT road inventory",
     "wvdoh": "WVDOH road inventory",
+    "ctdot": "CTDOT speed limits",
+    "mainedot": "MaineDOT public roads",
+    "nysdot": "NYSDOT roadway inventory",
+    "vtrans": "VTrans speed limits",
+    "hpms": "State road records reported to FHWA (HPMS)",
     # Whether a park road is open to the public's cars, for 36 CFR 4.30 (`pipeline.nps_roads`).
     "nps-ncr-roads": "NCR Road Centerlines (National Park Service, National Capital Region)",
 }
@@ -263,12 +290,25 @@ ACCESS_WORDS = {
         "Closed: a farm or forest track, likely private"
         " (closed unless there is evidence bikes are allowed)",
     ),
+    # `restricted_areas.atv_closures`: legal to ride, but shared with off-road vehicles, so
+    # the Mountain Bike ride type's alone, with its "ATV trails" switch on (the owner's choice,
+    # 2026-12-24: "Have a switch, by default off to add atv trails too").
+    "atv": (
+        False,
+        "Closed: shared with ATVs and dirt bikes, so used for routes only by Mountain Bike"
+        " with ATV trails on (the owner's choice). A trail permit may be required",
+    ),
     # Federal law, 36 CFR 4.30 (`restricted_areas.nps_closures`).
     "nps_unpaved": (
         False,
         "Closed: unpaved, or a trail, in a National Park Service park and not designated for"
         " bikes. Federal law (36 CFR 4.30) allows bikes in national parks only on park roads,"
         " parking areas and routes designated for bikes",
+    ),
+    # Federal law, 16 U.S.C. 1133(c) (`restricted_areas.wilderness_closures`).
+    "wilderness": (
+        False,
+        "Closed: in a federal wilderness, where bikes aren't allowed (Wilderness Act)",
     ),
     "gated": (
         False,
@@ -290,6 +330,12 @@ ACCESS_WORDS = {
     "private": (False, "Closed: private, or no public access"),
     "impassable": (False, "Closed: mapped as impassable"),
     "cbd_sidewalk": (False, "Closed: a downtown sidewalk where riding is not allowed"),
+    # Pennsylvania, 75 Pa.C.S. 3508(b) (`pipeline.business_districts`).
+    "business_sidewalk": (
+        False,
+        "Closed: state law bars bikes on business-district sidewalks (75 Pa.C.S. 3508(b))",
+    ),
+    "banned_sidewalk": (False, "Closed: riding on sidewalks is against the law here"),
     "zoo": (False, "Closed: a National Zoo path closed to bicycles"),
     "escalator": (False, "Closed: an escalator; take a bicycle by the elevator"),
     "singletrack": (
@@ -791,11 +837,11 @@ LAST_RESORT_LEVEL = "Last resort: sidewalk"
 LAST_RESORT_SHORT = "Last resort"
 LAST_RESORT_WHY = {
     sidewalks.RULE: (
-        "A sidewalk or short footway link with no bike marking: routes use it only to "
-        "connect, or beside a road rated LTS 4.5 or Avoid"
+        "Sidewalk or short footway with no bike marking. Used only to connect, or beside a "
+        "road rated LTS 4.5 or Avoid"
     ),
     sidewalks.LAST_RESORT_RULE: (
-        "A sidewalk with no bike marking: routes use it only where nothing else connects"
+        "Sidewalk with no bike marking. Used only where nothing else connects"
     ),
 }
 
@@ -1485,10 +1531,16 @@ def access_rows(row: dict, bicycle: bool | None) -> tuple[bool | None, list[dict
             if reason == agency_lts.PROHIBITED_NO_BICYCLE
             else NPS_ACCESS_SOURCE
             if reason == "nps_unpaved"
+            else WILDERNESS_ACCESS_SOURCE
+            if reason == "wilderness"
+            else BUSINESS_SIDEWALK_SOURCE
+            if reason == "business_sidewalk"
+            else BANNED_SIDEWALK_SOURCE
+            if reason == "banned_sidewalk"
             else (
                 CLASSIFIER
                 if reason
-                in ("military", "secured", "works", "golf", "track", "gated", "err_closed")
+                in ("military", "secured", "works", "golf", "track", "atv", "gated", "err_closed")
                 else OSM
             )
         )
@@ -1543,9 +1595,15 @@ VOLUME_SHORT = {
     "penndot": "PennDOT",
     "deldot": "DelDOT",
     "wvdoh": "WVDOH",
+    "njdot": "NJDOT",
+    "nysdot": "NYSDOT",
+    "ctdot": "CTDOT",
+    "vtrans": "VTrans",
+    "nhdot": "NHDOT",
+    "mainedot": "MaineDOT",
 }
 
-# Why a way is closed to bicycles, in a few words: "Not allowed - military area".
+# Why a way is closed to bicycles, in a few words: "Not allowed, military area".
 ACCESS_SHORT = {
     "override_closed": "owner override",
     "military": "military area",
@@ -1553,7 +1611,9 @@ ACCESS_SHORT = {
     "works": "quarry, landfill or industrial site",
     "golf": "golf course",
     "track": "private farm track",
+    "atv": "shared with ATVs and dirt bikes",
     "nps_unpaved": "national park trail or unpaved way (36 CFR 4.30)",
+    "wilderness": "federal wilderness trail (Wilderness Act)",
     "gated": "gated community",
     "bicycle_no": "no-bike rule",
     agency_lts.PROHIBITED_NO_BICYCLE: "prohibited by MDOT SHA",
@@ -1562,6 +1622,8 @@ ACCESS_SHORT = {
     "private": "private",
     "impassable": "mapped as impassable",
     "cbd_sidewalk": "downtown sidewalk",
+    "business_sidewalk": "business-district sidewalk (state law)",
+    "banned_sidewalk": "sidewalk (city or state law)",
     "zoo": "National Zoo path",
     "escalator": "escalator",
     "singletrack": "mountain-bike singletrack",
@@ -1590,7 +1652,7 @@ MTB_LEVEL_SCALES = {
 }
 
 
-# A mountain-bike trail with no difficulty mapped (the owner, 2026-10-19).
+# A mountain-bike trail with no difficulty mapped (the owner, 2026-10-19), in the details.
 UNRATED_WORDS = "Not rated: no difficulty is mapped for this trail"
 
 
@@ -1610,33 +1672,25 @@ def offroad_rides_green(row: dict) -> bool:
     return TRAIL_TAGS_COLUMN in row
 
 
-def mtb_summary(row: dict) -> str:
-    """A mountain-bike trail's Bikes line (OWNER-DECISIONS 452a, 456): what the map's line
-    means, 'Mountain-bike trail, level 2 (blue), not used for routes', or 'not rated', and,
-    honestly, which ride types do route on it: the Mountain Bike ride type rides every trail
-    the layer draws (docs/MTB-TOPO-PLAN.md, slice 6; up to the rider's chosen level), and
-    Gravel and Mountain Goat (the off-road graph) the unrated mountain-bike class and green
-    singletrack (the owner's choices of 2026-10-19)."""
+def mtb_lines(row: dict, name: str | None = None) -> list[tuple[str, str, str]]:
+    """A mountain-bike trail's summary lines (OWNER-DECISIONS 452a, 456), as (id, label, value):
+    its difficulty, "Level 2 (blue)" or "Not rated" (the owner, 2026-10-19: "just give a note
+    that they aren't rated"), its own mapped name where the panel is titled with another
+    (`name`; the owner, 2026-10-10), and which ride types' routes use it: Mountain Bike every
+    trail the layer draws (up to the rider's chosen level), Gravel and Mountain Goat (the
+    off-road graph) the unrated mountain-bike class and singletrack up to green
+    (`singletrack.OFFROAD_MAX_LEVEL`, the owner's choices of 2026-10-19)."""
     rated = row.get("mtb_level")
     level = mtb_level_words(rated)
-    green_offroad = offroad_rides_green(row)
-    # An unrated trail says so (the owner, 2026-10-19: "just give a note that they aren't rated").
-    head = f"Mountain-bike trail, {level}" if level else "Mountain-bike trail, not rated"
-    # The off-road graph (Gravel, Mountain Goat) rides the mountain-bike class and rated
-    # singletrack up to green (`singletrack.OFFROAD_MAX_LEVEL`, the owner's choice of
-    # 2026-10-19); a harder trail, or singletrack with no level, is the Mountain Bike graph's.
-    harder = bool(level) and (rated > singletrack.OFFROAD_MAX_LEVEL or not green_offroad)
-    closed_everywhere = harder or (
-        row.get("bike_access_reason") == singletrack.NO_BICYCLE and not level
-    )
-    # Its name where one is mapped (the owner, 2026-10-10: "try to make sure trail names are
-    # added in if they are available"): "Mountain-bike trail, level 2 (blue): Rosaryville
-    # Trail, not used for routes".
-    name = (row.get("mtb_name") or "").strip()
-    head = f"{head}: {name}," if name else f"{head},"
-    if closed_everywhere:
-        return f"{head} not used for routes (Mountain Bike may use it)"
-    return f"{head} not used for routes (Mountain Bike, Gravel and Mountain Goat may use it)"
+    harder = bool(level) and (rated > singletrack.OFFROAD_MAX_LEVEL or not offroad_rides_green(row))
+    mtb_alone = harder or (row.get("bike_access_reason") == singletrack.NO_BICYCLE and not level)
+    lines = [("difficulty", "Difficulty", level[:1].upper() + level[1:] if level else "Not rated")]
+    own = (row.get("mtb_name") or "").strip()
+    if own and name and own != name:
+        lines.append(("trail_name", "Trail", own))
+    who = "Mountain Bike only" if mtb_alone else "Mountain Bike, Gravel, Mountain Goat only"
+    lines.append(("bikes", "Routes", who))
+    return lines
 
 
 def more_link(row: dict, router: dict) -> dict | None:
@@ -1797,16 +1851,15 @@ def _summary_rows(row: dict, router: dict, open_: bool | None) -> list[dict]:
         add("walk", "Walk your bike", "A short stretch")
     reason = row.get("bike_access_reason")
     if open_ is not True and is_mtb_trail(row):
-        # OWNER-DECISIONS 452a: said as the map draws it, with its level (456); the off-road
-        # graph's ride types do use it, unless it is rated singletrack.
-        add("bikes", "Bikes", mtb_summary(row))
+        for line in mtb_lines(row, router.get("name") or row.get("trail_name")):
+            add(*line)
     elif open_ is True and reason == USE_SIDEPATH_REASON:
         add("bikes", "Bikes", use_sidepath_words(row))
     elif open_ is True:
         add("bikes", "Bikes", "Allowed")
     elif open_ is False:
         short = ACCESS_SHORT.get(reason) if isinstance(reason, str) else None
-        add("bikes", "Bikes", f"Not allowed — {short}" if short else "Not allowed")
+        add("bikes", "Bikes", f"Not allowed, {short}" if short else "Not allowed")
     else:
         add("bikes", "Bikes", "Not known right now")
     width = row.get("mass_usable_width_m")
@@ -1859,6 +1912,11 @@ ATTR_SHORT = {
     "penndot-local": "PennDOT road record",
     "deldot": "DelDOT road record",
     "wvdoh": "WVDOH road record",
+    "ctdot": "CTDOT road record",
+    "mainedot": "MaineDOT road record",
+    "nysdot": "NYSDOT road record",
+    "vtrans": "VTrans road record",
+    "hpms": "State record in the federal HPMS file",
     "nps-ncr-roads": "National Park Service road record",
 }
 CENSUS_URBAN = "U.S. Census urban areas (2020)"
@@ -1877,26 +1935,19 @@ PCI_SOURCE_LONG = "DDOT Pavement Condition Index (DC GIS), FY-25 survey"
 
 # How each fact is used, said once behind its (i).
 FACT_USE = {
-    "speed": "The stress tables read the speed with the traffic and the lanes. It is the "
-    "limit, not a measured speed: no transportation department publishes how fast traffic "
-    "really goes street by street.",
-    "traffic": "Vehicles a day, averaged over the year. Busier roads rate higher at the same "
-    "speed.",
-    "lanes": "Through lanes in one direction; turn lanes are not counted. More lanes rate higher.",
-    "facility": "A painted lane reads a calmer table than mixed traffic; a protected lane or "
-    "a path away from traffic is rated on its own.",
+    "speed": "The limit, not measured speed. Read with the traffic and the lanes.",
+    "traffic": "Vehicles a day, averaged over the year. Busier roads rate higher.",
+    "lanes": "Through lanes in one direction, without turn lanes. More lanes rate higher.",
+    "facility": "A painted lane rates calmer than mixed traffic. A protected lane or a path is "
+    "rated on its own.",
     "shoulder": "On a country road a wide shoulder lowers the level.",
     "lane_width": "A narrow painted lane rates higher than a wide one.",
     "parking": "Parked cars beside a painted lane add door and pull-out risk.",
-    "setting": "Inside a Census urban area the city tables apply; outside it, the rural "
-    "table, with its own speeds and shoulders.",
-    "pavement": "Shown for riding comfort. It does not change the stress level.",
+    "setting": "Inside a Census urban area the city tables apply; outside it, the rural table.",
+    "pavement": "It does not change the stress level.",
 }
 # What a source-less estimate rests on, said behind its (i).
-ESTIMATE_DETAIL = (
-    "Estimated: the road has no record of this, so the rating uses the stated default. A "
-    "record (a sign mapped in OpenStreetMap, an agency count) replaces it at the next data update."
-)
+ESTIMATE_DETAIL = "Estimated: no record here, so the rating uses a stated default."
 
 # How much of the level rests on records: the share of the level's inputs that are records.
 # The breaks (three quarters, one half) are our default, unmeasured.
@@ -2229,90 +2280,43 @@ def with_facts(summary: list[dict], row: dict, facts: list[dict]) -> list[dict]:
     return kept
 
 
-_COUNT_WORDS = {1: "One", 2: "Two", 3: "Three", 4: "Four"}
+# A fact as the road card words it: one short value beside its label. The raters' facts and the
+# junction card keep `road_facts`' own words.
+_CARD_LABELS = {"traffic": "Vehicles a day", "lanes": "Lanes"}
+_ESTIMATED_TRAFFIC = re.compile(r"(Not counted; about [\d,]+) a day(?: \((.+)\))?")
 
 
-def _number_words(text: str) -> str:
-    """ "one way, 1 the other" -> "one way, one the other"."""
-    return re.sub(r"\b[1-4]\b", lambda m: _COUNT_WORDS[int(m.group())].lower(), text)
-
-
-def plain_sentence(facts: list[dict]) -> str | None:
-    """The road in one plain sentence from its facts: "Two lanes each way at 25 mph, about
-    24,100 vehicles a day." Estimates are said as such; None with no facts."""
-    by = {f["id"]: f for f in facts}
-    speed, traffic, lanes = by.get("speed"), by.get("traffic"), by.get("lanes")
-    if not (speed or traffic or lanes):
-        return None
-    if speed and traffic and speed["kind"] == ESTIMATED and traffic["kind"] == ESTIMATED:
-        return "Nothing is posted or counted here, so speed and traffic are estimates."
-    parts = []
-    if lanes and lanes["kind"] == RECORD:
-        count, _, rest = lanes["value"].partition(" ")
-        n = int(count) if count.isdigit() else None
-        noun = "lane" if n == 1 else "lanes"
-        parts.append(f"{_COUNT_WORDS.get(n, count)} {noun} {_number_words(rest)}")
-    if speed and speed["kind"] == RECORD:
-        mph = _SPEED.search(speed["value"])
-        if mph:
-            parts.append(f"at {mph.group(1)} mph")
-    head = " ".join(parts)
-    if traffic and traffic["kind"] == RECORD:
-        tail = f"about {traffic['value'].split(CHECK_MARK)[0]}"
-    elif traffic:
-        tail = "traffic not counted"
-    else:
-        tail = ""
-    text = ", ".join(p for p in (head, tail) if p)
-    return (text[0].upper() + text[1:] + ".") if text else None
+def card_fact(found: dict) -> dict:
+    """{"Traffic": "24,100 vehicles a day"} as {"Vehicles a day": "24,100"}, and so on; what is
+    left out of the value stays in its (i) note or its source."""
+    id_, value, detail = found["id"], found["value"], found["detail"]
+    if id_ == "speed":
+        value = value.split(", ")[0]
+    elif id_ == "traffic":
+        value = value.replace(" vehicles a day", "", 1)
+        estimate = _ESTIMATED_TRAFFIC.fullmatch(value)
+        if estimate:
+            value, usual = estimate.groups()
+            if usual:
+                detail = f"{usual[:1].upper()}{usual[1:]}. {detail}"
+    elif id_ == "setting":
+        value = value.replace(" of a spot here", "")
+    label = _CARD_LABELS.get(id_, found["label"])
+    return {**found, "label": label, "value": value, "detail": detail}
 
 
 # The level's narrative (the owner, 2026-11-13: "Add the big LTS with a color and narrative
-# justification of the rating"): one or two plain sentences saying why the road has its level,
-# built from the rule that set it and the facts it read, so it holds in any state and city.
-def _traffic_words(fact: dict | None) -> str | None:
-    if fact is None:
-        return None
-    # An uncounted road says nothing of its traffic here: the facts and the best-guess line do.
-    return f"about {fact['value'].split(CHECK_MARK)[0]}" if fact["kind"] == RECORD else None
-
-
-def _lane_words(fact: dict | None, row: dict) -> str | None:
-    # Only a record is said as a fact; an estimate is left to the facts and the best-guess line.
-    if fact is None or fact["kind"] != RECORD:
-        return None
-    count, _, rest = fact["value"].partition(" ")
-    n = int(count) if count.isdigit() else None
-    if n is None:
-        return None
-    noun = "lane" if n == 1 else "lanes"
-    return f"{_COUNT_WORDS.get(n, count).lower()} {noun} of traffic {_number_words(rest)}"
-
-
-def _road_details(facts: list[dict], row: dict) -> str:
-    """'two lanes of traffic each way at 25 mph and about 24,100 vehicles a day'."""
-    by = {f["id"]: f for f in facts}
-    lanes = _lane_words(by.get("lanes"), row)
-    speed_fact = by.get("speed")
-    mph = (
-        _SPEED.search(speed_fact["value"]) if speed_fact and speed_fact["kind"] == RECORD else None
-    )
-    speed = f"at {mph.group(1)} mph" if mph else None
-    traffic = _traffic_words(by.get("traffic"))
-    head = " ".join(p for p in (lanes, speed) if p)
-    return " and ".join(p for p in (head, traffic) if p)
-
-
-def narrative(
-    row: dict, facts: list[dict], evidence: dict | None, kind: str | None = None
-) -> str | None:
+# justification of the rating"): a short plain sentence saying why the road has its level, from
+# a rating row's note or the rule that set it. The fact lines beside it say the numbers, and the
+# evidence line how much is estimated, so it repeats neither (the owner, 2026-12-24).
+def narrative(row: dict, facts: list[dict], kind: str | None = None) -> str | None:
     """Why the road has its level, in plain words; None on a mountain-bike trail."""
     if is_mtb_trail(row):
         return None
     tier = int(row["stress_tier"])
     rule = str(row.get("stress_rule") or "")
     note = override_note(row)
-    details = _road_details(facts, row)
+    recorded = any(f["kind"] == RECORD and f["id"] in ("speed", "traffic", "lanes") for f in facts)
     if note:
         # A rating row's own public note, on any level, Avoid included (the review of 24a31628).
         reason = note.rstrip(".")
@@ -2322,36 +2326,15 @@ def narrative(
     elif row.get("stress_adjustment_id") is not None:
         reason = why_words(row, kind)
     elif rule.startswith("trail-class way") and not rule.startswith(BESIDE_BUSY_ROAD_RULE):
-        reason = "A path away from traffic: no cars to share it with"
-    elif rule.startswith("mixed traffic") and details:
-        reason = "Bikes share the lane with " + details
-    elif rule.startswith("bike lane") and details:
-        reason = "A painted bike lane beside " + details
+        reason = "Path away from traffic: no cars"
+    elif rule.startswith("mixed traffic") and recorded:
+        reason = "Shared lane with cars"
+    elif rule.startswith("bike lane") and recorded:
+        reason = "Painted bike lane beside traffic"
     else:
         # Every other rule, and a road whose facts are too thin to say more: the rule's words.
         reason = why_words(row, kind)
-    text = reason[:1].upper() + reason[1:] + "."
-    if evidence and evidence["strength"] == "thin":
-        text += (
-            " Most of this is estimated, so the level is a best guess until the road is"
-            " counted or mapped."
-        )
-    elif evidence and evidence["strength"] == "some":
-        text += " Some of this is estimated."
-    return text
-
-
-def narrative_says_details(row: dict, facts: list[dict]) -> bool:
-    """Whether the narrative already says the road's lanes, speed and traffic, so the plain
-    sentence would repeat it."""
-    rule = str(row.get("stress_rule") or "")
-    return (
-        override_note(row) is None
-        and row.get("stress_adjustment_id") is None
-        and int(row["stress_tier"]) < 5
-        and rule.startswith(("mixed traffic", "bike lane"))
-        and bool(_road_details(facts, row))
-    )
+    return reason[:1].upper() + reason[1:] + "."
 
 
 def describe(row: dict, router: dict) -> dict:
@@ -2421,11 +2404,9 @@ def describe(row: dict, router: dict) -> dict:
         "kind": kind,
         "summary": with_facts(summary_rows(row, router, open_), row, facts),
         # The facts behind the level and how much rests on records (`road_facts`).
-        "facts": facts,
+        "facts": [card_fact(f) for f in facts],
         "evidence": evidence,
-        # The plain sentence where the narrative does not already say it.
-        "plain": None if narrative_says_details(row, facts) else plain_sentence(facts),
-        "narrative": narrative(row, facts, evidence, kind),
+        "narrative": narrative(row, facts, kind),
         "sections": sections,
         "more": more_link(row, router),
         # A mountain-bike trail the layer draws: the panel asks for its elevation profile
@@ -2440,9 +2421,11 @@ def trail_routing(row: dict) -> dict:
     through this trail (`pipeline.trail_closures`): "offroad" the mountain-bike class and
     the drawn rated singletrack up to `singletrack.OFFROAD_MAX_LEVEL`, which the off-road
     graph (Gravel, Mountain Goat) and the Mountain Bike graph keep open (the owner's choice
-    of 2026-10-19); "mtb" harder drawn singletrack, the Mountain Bike graph's alone; None
-    any other way, closed to every ride type. `trail_level` is the level the Mountain Bike
-    ride type's hardest-level choice reads it at (`routemaker.mtbmode`)."""
+    of 2026-10-19); "mtb" harder drawn singletrack, the Mountain Bike graph's alone; "atv" a
+    trail shared with ATVs, Mountain Bike's with its "ATV trails" switch on (2026-12-24); None
+    any other way, closed to every ride type.
+    `trail_level` is the level the Mountain Bike ride type's hardest-level choice reads it at
+    (`routemaker.mtbmode`)."""
     if not is_mtb_trail(row):
         return {"trail_open": None, "trail_level": None}
     reason = row.get("bike_access_reason")
@@ -2450,6 +2433,9 @@ def trail_routing(row: dict) -> dict:
     opened = None
     if reason == "mtb":
         opened = "offroad"
+    elif reason == "atv":
+        # Shared with ATVs and dirt bikes: Mountain Bike's, with "ATV trails" on (2026-12-24).
+        opened = "atv"
     elif reason == singletrack.NO_BICYCLE:
         low = (
             isinstance(rated, int)

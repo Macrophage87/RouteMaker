@@ -3,6 +3,7 @@
 // (PLAN.md FOLLOWUP-FEDERAL-LAYER, owner items 236-239).
 import { test } from "node:test";
 import assert from "node:assert/strict";
+import { sentences } from "./sentences.ts";
 import { readFileSync } from "node:fs";
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
@@ -276,7 +277,7 @@ test("the section's key, with the layer on: the legend (unless unavailable), the
   const shown = notes(true, "ready");
   assert.match(shown, /federal-legend/);
   // The help is two short paragraphs, the ownership caveat its own (the a11y review's SF6).
-  assert.ok(shown.includes(`<p class="hint">${FEDERAL_HELP}</p><p class="hint">${FEDERAL_OWNERSHIP}</p>`));
+  for (const text of [FEDERAL_HELP, FEDERAL_OWNERSHIP]) for (const line of sentences(text)) assert.ok(shown.includes(`<li>${line}</li>`), line);
   assert.doesNotMatch(notes(true, "unavailable"), /federal-legend/);
   assert.doesNotMatch(notes(false, "ready"), /federal-notes/);
   assert.doesNotMatch(readFileSync(new URL("../app/Sheets.tsx", import.meta.url), "utf8"), /FederalLegendNotes/);

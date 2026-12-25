@@ -98,7 +98,8 @@ SOURCE_PRECEDENCE = ("locality", "state", "osm")
 # killed when it passes. tests/conftest.py puts both back after every test.
 WORKERS = 1
 DEADLINE: float | None = None
-# How many lines a forked worker of `conflate_blocks` keeps ready to measure (`_prepare`).
+# How many lines a forked worker of `conflate_blocks` keeps ready to measure (`_prepare`);
+# our default.
 PREPARED_LINES_KEPT = 5_000
 
 

@@ -8,12 +8,12 @@ import { locale, t } from "./i18n.ts";
 import { csrfFromCookie } from "./stressEditor.ts";
 
 export const APPS_LABEL = t("AI assistants");
-export const APPS_HELP = t("Assistant apps you allowed to plan routes and add them to My routes, such as Claude on the web or your phone.");
+export const APPS_HELP = t("Apps you allowed to plan routes and save them to My routes, such as Claude.");
 export const DOCS_LINK = "/about/assistants.html";
 export const DOCS_WORDS = t("How to connect an assistant");
 export const APPS_NONE = t("None");
 export const APPS_READ_FAILED = t("Couldn't read your connected apps. Try again later.");
-export const DISCONNECT_ASK = t("Disconnect this app? It can no longer plan or save routes for you until you allow it again.");
+export const DISCONNECT_ASK = t("Disconnect this app? It can't plan or save routes until you allow it again.");
 export const DISCONNECTED = t("Disconnected.");
 export const DISCONNECT_FAILED = t("That did not work; try again shortly.");
 

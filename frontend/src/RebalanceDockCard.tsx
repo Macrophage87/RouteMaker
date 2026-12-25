@@ -4,7 +4,7 @@
  */
 import { useEffect, useRef } from "react";
 import type { LonLat } from "./lib/geo.ts";
-import { DOCK_CHOOSE_HEADING, DOCK_CHOOSE_LEDE, DOCK_RETRY, dockAsPlanned, dockChoiceLine, type DockChoice } from "./lib/rebalanceDock.ts";
+import { DOCK_CHOOSE_HEADING, DOCK_CHOOSE_LEDE, DOCK_RETRY, dockAsPlanned, dockChoiceLines, type DockChoice } from "./lib/rebalanceDock.ts";
 
 /** Choosing where to dock: the crowded dock, how far it has got, the docks found, and the plan's own dock. */
 export interface DockAsk {
@@ -57,7 +57,11 @@ export function RebalanceDockCard({
             <li key={choice.id}>
               <button type="button" className={i === 0 ? "primary" : "secondary"} onClick={() => onChoose(choice)} aria-disabled={busy}>
                 <span className="ride-dock-name">{choice.name}</span>
-                <span className="ride-dock-line">{dockChoiceLine(choice)}</span>
+                {dockChoiceLines(choice).map((line) => (
+                  <span key={line} className="ride-dock-line">
+                    {line}
+                  </span>
+                ))}
               </button>
             </li>
           ))}

@@ -103,6 +103,28 @@ COUNTIES = {
     },
     # Only the counties that keep roads and take reports: elsewhere the state's.
     "PA": {"allegheny": "allegheny-county"},
+    "NJ": {
+        "burlington": "burlington-county-nj",
+        "camden": "camden-county-nj",
+        "cape may": "cape-may-county-nj",
+        "gloucester": "gloucester-county-nj",
+        "bergen": "bergen-county-nj",
+        "essex": "essex-county-nj",
+        "hudson": "hudson-county-nj",
+        "monmouth": "monmouth-county-nj",
+        "sussex": "sussex-county-nj",
+        "union": "union-county-nj",
+    },
+    "NY": {
+        "nassau": "nassau-county-ny",
+        "suffolk": "suffolk-county-ny",
+        "westchester": "westchester-county-ny",
+        "erie": "erie-county-ny",
+        "monroe": "monroe-county-ny",
+        "onondaga": "onondaga-county-ny",
+        "rensselaer": "rensselaer-county-ny",
+        "saratoga": "saratoga-county-ny",
+    },
     "FL": {
         "charlotte": "charlotte-county",
         "collier": "collier-county",
@@ -128,7 +150,22 @@ CITIES = {
 }
 # Elsewhere in a state: its own road department's page (a numbered state road, or a county not
 # listed above).
-STATE_FALLBACK = {"MD": "md", "VA": "va", "PA": "pa", "WV": "wv", "FL": "fl", "DE": "de"}
+STATE_FALLBACK = {
+    "MD": "md",
+    "VA": "va",
+    "PA": "pa",
+    "WV": "wv",
+    "FL": "fl",
+    "DE": "de",
+    "NJ": "nj",
+    "NY": "ny",
+    "CT": "ct",
+    "RI": "ri",
+    "MA": "ma",
+    "VT": "vt",
+    "NH": "nh",
+    "ME": "me",
+}
 STATE_NAMES = {
     "district of columbia": "DC",
     "maryland": "MD",
@@ -137,6 +174,14 @@ STATE_NAMES = {
     "west virginia": "WV",
     "florida": "FL",
     "delaware": "DE",
+    "new jersey": "NJ",
+    "new york": "NY",
+    "connecticut": "CT",
+    "rhode island": "RI",
+    "massachusetts": "MA",
+    "vermont": "VT",
+    "new hampshire": "NH",
+    "maine": "ME",
 }
 # The states of each area with no config/areas file; a joined area's file lists its own.
 AREA_STATES = {

@@ -38,6 +38,7 @@ Contents:
 - [Joined areas: turning on Virginia](#joined-areas-turning-on-virginia)
 - [Joined areas: Western Maryland and Pittsburgh](#joined-areas-western-maryland-and-pittsburgh)
 - [Joined areas: all of Virginia, West Virginia and the Delmarva](#joined-areas-all-of-virginia-west-virginia-and-the-delmarva)
+- [Joined areas: Pennsylvania to Maine](#joined-areas-pennsylvania-to-maine)
 - [When the map grows to a new area](#when-the-map-grows-to-a-new-area)
 - [Map chunks (groundwork)](#map-chunks-groundwork)
 - [The beach path (Southwest Florida)](#the-beach-path-southwest-florida)
@@ -847,8 +848,8 @@ workers are saturated, the search is the first thing to drop: it does not start
 with less than 11 s left (`REFINE_ROUND_MIN_S` plus `REFINE_TRACE_RESERVE_S`)
 and a round is not begun with less than 5 s, and the answer then says
 `calm_search.limited` is `time`. Where the rider asked for the calm detour, the
-planner says so under the route: "The calmer-route search ran out of time, so
-there may be a calmer route than this one."
+planner says so under the route: "The calmer-route search ran out of time. There
+may be a calmer route."
 
 **Concurrency.** The search has no limit of its own. It runs only inside an
 api routing request, and each of those holds one of the deployment's routing
@@ -1145,7 +1146,7 @@ tiles keep their format and are kept. Build the api and pipeline images together
 for any format change, so the weekly rebuild's pre-draw draws the same format. Then
 `SELECT version, count(*) FROM stress_tile_cache GROUP BY 1` shows only tags ending in
 `-v10"` (and the mass tags), and a z12 tile over downtown answers 200 with one. The rail
-stations draw from z8 over everything, so zoomed out the map is the paths
+stations draw from z10 (z8 until 2026-12-24) over everything, so zoomed out the map is the paths
 and the Metro and MARC stations; the app has station points, not rail lines.
 **The long trails (z7-11; z10-11 until 2026-10-21).** The owner, 2026-10-04: "Also zoomed out, can we
 stick to mostly the longer trails, it's getting messy." (OWNER-DECISIONS 375),
@@ -1191,8 +1192,8 @@ asphalt); on the 2026-10-03 extract it changes nothing, since every flagged
 drawn way is flagged by its relation. An unknown surface is paved. The bars
 are the named constants in `pipeline.schema` (`Z11_PAVED_RUN_MI` and its
 siblings). z7-10 (`core.stress_tiles.TRAILS`, z10's bars) and z11 (`TRAILS_NEAR`) are two levels, and the front end draws the lines and rails thinner
-there (`ZOOMED_OUT_SCALE` in `frontend/src/stressStyle.js`), never with a
-casing edge, a rail or an unpaved mark under a pixel.
+there (`ZOOMED_OUT_WIDTHS` in `frontend/src/stressStyle.js`). A path's dark edge is half a pixel at
+z10-11 and gone below; its rail, other edges and an unpaved mark are never under a pixel.
 
 **Short bridges** (the orchestrator's decision, not the owner's, after the
 Grist Mill Trail's two wooden bridges left holes in a paved trail at z11). A
@@ -1440,8 +1441,7 @@ solid-below-14 change (390, `SOLID_MIN_ZOOM` 14) is in the rebuild bundle with t
 applies to that fallback only.
 
 **What the front end said** until 2026-10-17 (then `STRESS_ZOOMS` was `{ min: 10, quiet: 12,
-max: 14 }`, the z10-11 notice reads "Zoom in to see more paths and trails and traffic stress
-on every road.", there is no notice from z12, and the hint says every other path and the busy
+max: 14 }`, the z10-11 notice reads "Zoom in for more trails, and traffic stress on every road.", there is no notice from z12, and the hint says every other path and the busy
 roads, quiet streets, footways and sidewalks show from zoom 12, the busy roads faintly until
 zoom 14) (`frontend/src/lib/stressLegend.ts`, `STRESS_ZOOMS` in
 `mapStyle.ts`: `{ min: 10, ride: 12, quiet: 14, max: 14 }`): the zoom notice for z12-13,
@@ -2524,17 +2524,27 @@ last refresh. If it is three days old, or there is none (the first night after a
 restore), it fetches every feed in `src/core/transitdata/systems.json`, builds each by itself in its
 own process, and stores the result in the database (`core.transit_refresh`; the `transit-schedule` and
 `transit-refresh` rows of `bikeshare_feed_cache`, which no dump or data shipment carries). It took
-31 s for 51 feeds on 2026-12-23, without WMATA's. The largest process, the merge, takes 231 MB where
-there is a file as well as a stored schedule and 167 MB where there is one of them (a 13 MB schedule,
-Metrobus' part made up from other agencies'); Metrobus' build takes 178 MB (all measured on a cloud
-machine). The stored schedule is 2.8 MB with WMATA's.
+31 s for 51 feeds on 2026-12-23, without WMATA's. Each process may take 512 MB
+(`transit_refresh.MEMORY_BYTES`). The largest is a big feed's build: 178 MB for Metrobus, 285 MB for
+Boston's MBTA. The merge holds one agency at a time: 82 MB on today's 36,827 stops with a file as well
+as a stored schedule, 147 MB on 204,841 (all measured on a cloud machine, 2026-12-24). The stored
+schedule is 2.8 MB with WMATA's, and 13 MB on 204,841 stops.
 WMATA's feeds need `WMATA_API_KEY` in `.env`, the key the live trains use. The api sees a new
-schedule within a minute.
+schedule within a minute: one worker packs it into a file in the container's `/tmp` (about the size
+of the JSON), which takes that one request a second or so longer, and all of them then read that file
+(docs/DEVELOPMENT.md, "The transit timetable in the api's memory"). "The transit schedule is not
+packed" in the api's log means that file could not be written: transit works, but each worker holds
+the whole schedule again, so free disk space on the host.
 
 - **A failed feed does not lose its agency.** Where it fails, is broken, empty or too big, or has
   ended, the timetable held is kept, up to its own feed's last day. The run row and the
   operations page say which and why ("mcat: HTTP 403; kept the one held, to 2027-06-04").
   A night with nothing fetched at all fails the run and is tried again the next night.
+- **Feeds it has no time for.** No feed is started after 15 minutes (`BUDGET_S`). The rest keep the
+  timetable held ("not reached in time") and go first in the next refresh. 302 made-up timetables,
+  of 172,000 stops and 40 million stop times, took 12 minutes on half a processor, 10 of them for
+  the feeds, with 384 MB of memory at the most and 472 MB of temporary files on the container's
+  disk (a cloud machine, 2026-12-24; not measured on the beta).
 - **A damaged timetable among those held** is dropped by itself and the others are kept. The run's
   detail and the worker's log name it ("held.json could not be read for mcat: ..."; held-older.json is
   the older of the file and the stored schedule). Its agency is left out only if its feed is down too
@@ -2585,14 +2595,26 @@ for parking the bike; its card says "No bikes") or `unclear` (a bus agency that 
 taken as yes, its card says "Bike rule unclear"),
 which the map draws with its Rail stations switch (no switch of their own;
 `frontend/src/lib/transitStops.ts`, loaded on first use). Rail stations from zoom 10 (a box up to
-6 degrees each way), bus stops too from zoom 15 (up to 0.3 degrees); a wider box is a 400. Metro is
+6 degrees each way), bus stops too from zoom 15 (up to 0.3 degrees; the map asks from 16); a wider box is a 400. Metro is
 left out (the map draws it from `frontend/src/rail-data`), and the map leaves out any station within
 250 m of a Metro or Penn Line station it already draws. At most 2,000 stops an answer (`truncated`),
 rail first; the page asks for a box snapped to a grid (1 degree, 0.05 at bus zooms), cached an hour,
 limited to 120 a minute per address (`ratelimit.TRANSIT_STOPS`). Without the file the answer is no
 stops, and the map shows Metro and the Penn Line as before; a file that cannot be read is a 503 and
 draws nothing new. A stop's card asks `GET /api/transit/station-times` with `bus=1` for a bus stop
-(the buses within 30 m), and its trains otherwise.
+(the buses within 30 m), with `ferry=1` for a ferry dock, and its trains otherwise.
+
+**Ferries (v0.50.0).** A systems.json entry with `mode` `ferry` is a scheduled ferry; none is
+installed yet. Where a feed also has buses or trains, `route_types` `[4]` takes the ferries alone.
+A dock is kept as a station: shown from zoom 10, with next departures each way and a Timetable. Its
+map mark is a boat on a teal tile, and operators whose docks share a point share one mark. No line
+is drawn on the map but a planned trip's. A trip allows 2 minutes to board and 2 to get off
+(`core.transit.ACCESS_DOCK_S`: our default, unmeasured). The step's only words on the bike are the
+entry's `bike.rule`, so write the agency's own rule there. Platforms join as one dock by GTFS
+parent only, never by name. For an agency with many routes set `idle_notes` false, or a trip lists
+every route not running. Shared words still name only trains and buses; change them with the first
+ferry: the timing note, the map note, and an on-board phrase for ferries where the shared one means a
+car (Thai, Vietnamese, Pashto).
 
 **Line colours (v0.45.0).** A rail station's `colors` in `/api/transit/stops` and each line's
 `color` in `/api/transit/station-times` are the feed's GTFS `route_color` ("#FB1303"), which
@@ -2640,8 +2662,8 @@ the build warns, and they drop out of plans on that day until fetched again.
 **Every bus agency, and bikes or not (2026-12-18, later).** The owner: "there's options that don't
 require bikes, like walk plus transit", "It's very rare to have transit not include bikes", and
 Hagerstown "prohibits it". A system whose agency bars bikes (`bike.vehicle` `none`: Washington County
-Transit) is in the file: walk + transit and Bikeshare + 🚶🚆🚌 ride it, Own Bike + 🚆🚌 never boards it
-(`_Day.boards`), and its stops are on the map, their cards saying "No bikes". A bus agency whose own
+Transit) is in the file: walk + transit and Bikeshare + 🚶🚆🚌 ride it, Own Bike + 🚆🚌 takes it only with the
+bike parked at the stop, flagged, and its stops are on the map, their cards saying "No bikes". A bus agency whose own
 pages state no bike rule has `bike.unclear` (vehicle `all`): every ride type takes it, a plan with a
 bike says its rule ("Ask the driver about bikes."), and its cards say "Bike rule unclear".
 Rail keeps the bar of at least hourly through a weekday midday, so Amtrak stays out. Added:
@@ -2691,8 +2713,13 @@ schedule ends, the same way, where the days that schedule knew end.
 
 **Bike blackout dates** (Metro, special events): July 4 is built in. Add other dates by hand to
 `src/core/transitdata/metro-bike-blackouts.json` as WMATA announces them. On such a date Own Bike +
-🚆🚌 uses no Metro and says "Bikes aren't allowed on Metro today (July 4)."; Bikeshare + 🚶🚆🚌
-still rides Metro on foot.
+🚆🚌 takes no bike on Metro, says "Bikes aren't allowed on Metro today (July 4)." and may offer a
+Metro trip with the bike parked at the station; Bikeshare + 🚶🚆🚌 still rides Metro on foot.
+
+**Bike bans by day, hour and direction** (`bike.bans` in systems.json; the keys are in
+`src/core/transit_bans.py`): copy the agency's own rule, with its page as `source`. The build prints
+"a bike ban names X, not in the feed" where a station or route named is not in that system's feed.
+Rosh Hashanah Eve and Yom Kippur Eve are dated by year: add the next years' as the last passes.
 
 **Live Metro data (v0.7.0).** With `WMATA_API_KEY` set in the api container's environment (the
 server's `.env`; the owner sets it, nobody else handles it), the api reads WMATA's next trains,
@@ -2732,18 +2759,39 @@ the card says the next arrivals, "live"; a line with none keeps its timetable ti
   - `WMATA_API_KEY`: Metrobus (the same key as above).
   - `SWIFTLY_API_KEY`: MDOT MTA's Light RailLink, Metro SubwayLink, LocalLink and Commuter Bus,
     and RTA Central Maryland (Swiftly's API key; its license asks for end-user terms, docs/SOURCES.md).
-  A key is sent only in its feed's header, never in a URL, a log line or a page.
+  - `MTA_BUS_API_KEY`: New York's buses. `NJTRANSIT_USERNAME` and `NJTRANSIT_PASSWORD` (both, or
+    it is off): NJ TRANSIT. No system uses these three until its area joins the map; the `live`
+    blocks to add then are in docs/SOURCES.md.
+  A key is sent only in its feed's header, never in a log line or a page, nor in a URL, except to
+  an agency that documents only an address parameter (`key_param`: the MTA's buses).
+- **NJ TRANSIT's token.** The name and password log in for a token that lasts about a day, shared by
+  every worker in the rows `njt-rail` and `njt-bus` of `bikeshare_feed_cache`, sealed under a subkey
+  of `KEY_ENCRYPTION_KEY` (`core.njt_token`). It is renewed at 23 hours, or when it is refused. Set the
+  account on one server only: the count is each server's own, and logins by hand add to it. At
+  most 8 logins are sent to each service in any 24 hours, failed ones included, the first two at
+  least 5 minutes apart and each further gap twice the last; until one succeeds the cards say
+  scheduled times. After correcting a wrong password, `DELETE FROM bikeshare_feed_cache WHERE key
+  IN ('njt-rail', 'njt-bus');` allows a login at once, but forgets the count: NJ TRANSIT allows 10
+  rail logins a day.
 - **Cache and limits.** Each feed is fetched only while someone opens a card, at most once every
-  30 s per api worker (while one request refreshes a feed, the others are answered from its last
+  30 s for all the api's workers (while one refreshes a feed, the others are answered from its last
   reading), within 3 s from connecting to the last byte and 8 MB; a failed fetch, whatever the
   error, waits 30 s, and the card keeps its timetable. A feed whose own header time is more than
   3 min old is not shown live. A card waits at most 3.5 s for all its feeds, then shows what it
   has. An answer with live arrivals is kept 15 s (by the browser and by the page); each arrival
   carries its own time and the card counts the minutes when it draws them. Only the hosts and
-  ports in systems.json are fetched, over HTTPS, and a redirect to another host is refused (beta
+  ports in systems.json are fetched, over HTTPS, and a redirect to another host is refused, as is
+  any redirect of a login or other POST (beta
   egress: docs/BETA-RUNBOOK.md, "Outbound hosts").
-- **Kept:** each feed's last reading in each worker's memory, replaced every fetch; never the stop
-  asked for or who asked. The log says `live arrivals: <system>: <why>` when a feed fails.
+- **Kept:** each feed's last reading, one packed copy for all the workers in the api container's
+  `/tmp/routemaker-live-<uid>` (`core.live_pack`; 1 MB for a feed the size of New York's buses),
+  replaced every fetch and deleted, once no card has asked for it in 3 minutes, at the next fetch of
+  another feed; never who asked, nor the stop, nor a key or token. Files are named by a hash of the
+  feed's address. SEPTA's and PATH's answers stay in the memory of the worker that asked, and are
+  dropped in the same way (SEPTA's are by station). The folder may be emptied at any time: the
+  feeds are fetched again. `live arrivals are not shared` or `a live reading is not shared` in the
+  log (a full disk, a folder that is not the api's own) means each worker fetches and keeps its
+  own until that is put right. The log says `live arrivals: <system>: <why>` when a feed fails.
 - **The schedule carries each stop's GTFS stop ids and each route's id** (from v0.46.0), which the
   predictions are matched by. One built before has none, and every card stays scheduled until the
   worker's next refresh ("Transit schedule", above); there is no script to run.
@@ -3423,8 +3471,8 @@ and the swap again. It costs one of the job's retries and nothing else.
 killed when the budget ran out):
 
 - **Before the swap, and this attempt wrote at least one new checkpoint that builds on the
-  job's earlier work** (the classification checkpoint or a graph's: "Rebuild checkpoints",
-  below): the job is **retried**, and the retry resumes from what was written. Each attempt
+  job's earlier work** (a save point, the classification checkpoint or a graph's: "Rebuild
+  checkpoints", below): the job is **retried**, and the retry resumes from what was written. Each attempt
   gets the whole budget again, so a slow run's total time can grow past one budget
   (OWNER-DECISIONS 459a: "Yes, let it increase"). The log says
   `... so it is retried and resumes from them (timeout retry 1 of at most 2 for job N)`.
@@ -3436,7 +3484,7 @@ killed when the budget ran out):
   the third is abandoned with "This job's timeout retries are used up". So a job spends at
   most three budgets running out of time (24 hours at the default, 69 at the maximum).
 - **Before the swap, and this attempt wrote no new checkpoint** (it reused everything it
-  was given and still ran out, or ran out before the classification finished, or
+  was given and still ran out, or ran out before the first save point, or
   `REBUILD_CHECKPOINTS=0`): **abandoned**, as before. A retry would repeat the same work
   in the same budget. The alert says "This attempt wrote no new checkpoint".
 - **A command's own time limit** (the closure gate's two-minute `valhalla_service` read in
@@ -3767,7 +3815,6 @@ once the first rebuild with them has been promoted:
    or, for Rough pavement, a rough paved one (`segment_info.penalty_reprices`). The tile test (tests/test_tile_build_access.py,
    "a reviewer ... penalty") covers it against the real parser.
 
-
 ### Patched Valhalla (draft, not deployed)
 
 The owner approved, 2026-12-13, a small Valhalla patch so the bicycle costing can time
@@ -3862,8 +3909,10 @@ mechanism) and `pipeline.run` (the wiring).
 
 ```
 FETCH_EXTRACT  LOAD_REFERENCE_DATA  ELEVATION  CONFLATE_VOLUME  CLASSIFY_STRESS
-TAG_JURISDICTIONS  APPLY_OVERRIDES  INSERT_BORDER_NODES  INJECT_TAGS
-WRITE_SEGMENTS  VALIDATE_SEGMENTS   [classification checkpoint]
+TAG_JURISDICTIONS  APPLY_OVERRIDES  INSERT_BORDER_NODES   [overrides save point]
+INJECT_TAGS [facilities save point, before the variant extracts]
+WRITE_SEGMENTS [segments save point, then each derive step recorded as it ends]
+VALIDATE_SEGMENTS   [classification checkpoint]
 BUILD_TILES [a checkpoint after each graph]   VALIDATE_TILES
 SWAP  RECONCILE
 ```
@@ -3904,8 +3953,8 @@ street, the owner's stretches and `fixtures/known-roads`) that comes out at anot
 logged as `owner's call not met (listed for the raters)` and the build goes on (the owner,
 2026-11-14: "My calls were because the old metrics were way off. These aren't");
 `REBUILD_OWNER_CALLS_REFUSE=1` in `.env` refuses it instead. A stretch with no rows left
-refuses the build either way. A segment failure now costs the 2.5 hours up to INJECT_TAGS
-instead of that plus the whole tile stage: job 8023's calm-run failure, found after the
+refuses the build either way. A segment failure no longer costs the
+tile stage as well: job 8023's calm-run failure, found after the
 tiles in attempt 3, is found in attempt 1. An alert now says
 `rebuild failed at stage validate_segments` or `... validate_tiles`.
 
@@ -3978,6 +4027,27 @@ jurisdiction table`) and inserts no border nodes, as it always did there.
 
 ### What is kept
 
+- **Three save points before the classification** (the owner, 2026-12-24: "make sure that we
+  make these large builds spot capable, so we can redo if anything gets taken back"), each a
+  manifest `<DATA_ROOT>/rebuild/checkpoint/<name>.json` written last, with its own files in
+  `checkpoint/<name>/`:
+  - `overrides`, after INSERT_BORDER_NODES, and `facilities`, in INJECT_TAGS once the
+    facility classes are decided: the in-memory classification (`context.pickle.gz`,
+    `pipeline.context_store`) and the named places. They need no staging schema: a resume
+    makes it again.
+  - `segments`, in WRITE_SEGMENTS once the rows and indexes are in and the checks that read
+    memory have passed: the staging schema, the variant extracts, and `state.json` (what
+    the later steps and checks need of memory). Each of the nine SQL steps after it (trail
+    runs, calm runs, bikeshare corridors, the bike network and so on) commits its rows
+    together with its own row in the staging table `rebuild_step`, so a kill part way takes
+    the step's work back whole and a resume runs only the steps with no row. The table is
+    dropped at the swap.
+
+  Each one deletes the one before it, and the classification checkpoint deletes the last, so
+  at most two are on disk at once, and only the classification checkpoint while the graphs are
+  built. One is not
+  written if it would leave less free than the variant extracts still need (the source's size
+  nine times over). `rebuild.log` gives each one's size and seconds.
 - **The classification checkpoint**, `<DATA_ROOT>/rebuild/checkpoint/classification.json`,
   written when VALIDATE_SEGMENTS passes, last and atomically (temporary file, fsync, rename,
   fsync of the directory). It names the build id and the job id; the size and SHA-256 of the
@@ -3994,7 +4064,15 @@ jurisdiction table`) and inserts no border nodes, as it always did there.
   below, the size and SHA-256 of `tiles.tar`, `admin.sqlite`, `tz_world.sqlite`, `build.log`
   and `build-config.json`, the build's seconds and `hash_seconds`.
 
-The checkpoints are **best effort**. An error while measuring or writing one (a dangling
+Every manifest has a `files` map (path under `DATA_ROOT`, size, SHA-256, mtime) of what it
+needs besides the source and merged extracts, for a copy to another machine. Before a
+manifest that names the staging schema, the schema's token is committed with
+`synchronous_commit = on` whatever the server's setting, which makes every earlier commit
+durable: a manifest never describes rows a power cut took back.
+
+The checkpoints are **best effort**. A save point that cannot be written is logged
+(`the <name> save point was not written; the rebuild goes on`) and the later ones are still
+tried. Any other error while measuring or writing one (a dangling
 file under the reference data, a full disk while writing a manifest, a database hiccup in
 the jurisdiction digest) is logged as `checkpoint bookkeeping failed while <what>; this
 attempt goes on and writes no further checkpoint`, and the rebuild carries on exactly as it
@@ -4029,7 +4107,9 @@ resumes it. With `--fresh` as well, the checkpoints are deleted first and nothin
 resumed. The timeout-retry count stays per job: a refired job starts with its own.
 
 And only if everything it depends on is measured again and matches. The classification
-checkpoint is checked in this order, and the first failure means a fresh start, logged as
+checkpoint, and each save point, is checked in this order (a save point's own files are hashed
+at step 4, before any is read; `overrides` and `facilities` have no step 5). The first failure
+means an earlier save point still on disk or, usually, a fresh start, logged as
 `not resuming the classification checkpoint: <why>` and said on the run row:
 
 1. the manifest parses and is this format version, and its job id is this job's, or it
@@ -4045,7 +4125,7 @@ checkpoint is checked in this order, and the first failure means a fresh start, 
    (`COVERAGE_BBOX`, `COVERAGE_POLYGON`, `SEGMENT_SCHEMA_STAGING`, the four `MASS_RIDE_DC_*`,
    and the sentinel numbers of the checks that need the in-memory classification);
 4. each variant extract has its recorded size and SHA-256;
-5. the staging schema exists, carries the token and has the recorded row counts (a schema
+5. the staging schema exists (for `segments`, with its `rebuild_step` table), carries the token and has the recorded row counts (a schema
    dropped, recreated empty, or renamed in by a rollback fails here).
 
 What is **not** in the fingerprint, on purpose: `REBUILD_TILE_CONCURRENCY` (a thread count
@@ -4080,11 +4160,16 @@ points at, and it must not be a symlink. A refusal by a guard is terminal.
 
 ### What a resumed attempt does
 
-It logs `resumed job 8408 build 20261009T080000Z: classification from <time>`, skips the
-stages from LOAD_REFERENCE_DATA through WRITE_SEGMENTS (never loading the ways), runs in
+From a save point it logs `resumed job 8408 build 20261009T080000Z: facilities from <time>` and
+runs the stages after it: INJECT_TAGS on from `overrides`, the variant extracts on from
+`facilities`, the derive steps not recorded done and then VALIDATE_SEGMENTS from `segments`.
+Its disk gate adds the room of the extracts still to write.
+
+From the classification checkpoint it logs
+`resumed job 8408 build 20261009T080000Z: classification from <time>`, skips the stages from LOAD_REFERENCE_DATA through WRITE_SEGMENTS (never loading the ways), runs in
 VALIDATE_SEGMENTS only the checks that read the staging schema and only if their numbers
 changed, runs the disk gate and ELEVATION, builds **only the graphs without a valid manifest**, runs
-VALIDATE_TILES on all five, and goes on to the swap. Its disk gate asks only for the room of
+VALIDATE_TILES on all eight, and goes on to the swap. Its disk gate asks only for the room of
 the graphs still to build plus the source once for scratch (each sized as its variant's
 served graph): the variant extracts and the finished graphs are on the volume already. The
 run row says what was kept:
@@ -4100,7 +4185,7 @@ job's failed build included) is deleted, so it is not counted against the gate.
 A **failed** attempt's run row ends with what it kept and what the next attempt will do:
 `Checkpoints: graphs reused: none; built: standard, no-trail; 3 written by this attempt; the
 next attempt of job 8408 (a retry, or an unwedge_job requeue) resumes build 20261009T080000Z
-if its inputs are unchanged ...`, or `no classification checkpoint is kept, so a retry starts
+if its inputs are unchanged ...`, or `no checkpoint is kept, so a retry starts
 fresh`. A failure that
 is not retried (an abandoned job: validation, a timeout at its retry cap, a failure after
 the swap) says `this failure is final, so the job is not retried and nothing resumes it`
@@ -4230,31 +4315,10 @@ it, and report the reason the line gives.
 
 ### Not done (version 2, and what 459c needs)
 
-Resuming across jobs (`run_rebuild_now --resume`), sharing graphs between build ids, and
-checkpointing VALIDATE_TILES. OWNER-DECISIONS 459c plans the production rebuild on an AWS
-on-demand or spot instance (FOLLOWUP-CLOUD-REBUILD); a reclaimed spot instance resuming on a
-new one needs, beyond resuming across jobs:
-
-- **Content-only fingerprints.** The classification fingerprint compares both extracts'
-  mtimes, and the elevation digest is names, sizes and mtimes; a restore from S3 or a
-  snapshot rewrites mtimes, so nothing would be reused.
-- **The staging schema off the instance.** The classification checkpoint is tied to the
-  staging schema in this PostgreSQL by its comment token and row counts; a spot box with a
-  local database loses it. It needs a `pg_dump` of staging in the checkpoint, or the
-  database on the durable volume.
-- **A run id that survives a new instance.** Both manifests key on the Procrastinate job id.
-- **An upload after each manifest**, outputs first and the manifest last, to S3 or EBS, so
-  "written last" holds remotely.
-- **A handler for the two-minute spot interruption notice** that stops cleanly between
-  graphs.
-- **A durable volume sized** for one checkpointed build plus scratch (the resume gate's
-  formula above).
-
-The mechanism for bullets 1, 3 and 4 (validation by content, a run key, and a durable store
-with a local-directory implementation and publish and restore that hash every file) is
-`pipeline.checkpoint_store`; it is not wired into the rebuild yet, so nothing above changes.
-The staging schema (bullet 2) is slice 2 of docs/CLOUD-REBUILD-PLAN.md, which has the rest and
-the questions for the owner.
+Resuming across jobs without a run key, sharing graphs between build ids, checkpointing
+VALIDATE_TILES, keeping the timeout-retry count across boxes, and acting on the two-minute spot
+notice (too short to make another save point); a run does move to another machine (OWNER-DECISIONS
+459c), by the cloud scripts ("A run moved to another box", under "Rebuilding on the cloud box").
 
 ## Map areas: turning on Southwest Florida
 
@@ -4504,9 +4568,182 @@ and install them with the layers already in use:
 
 DelDOT's and WVDOH's lanes and speeds are held to the state road classes, as VDOT's are
 (`agency_roads.STATE_ROAD_AGENCIES`), though both inventory county and subdivision streets too.
-Spot-check a few divided roads' lanes against OSM before the first build. North Carolina,
+Spot-check a few divided roads' lanes against OSM before the first build: WVDOH's
+`NUM_THROUGH_LANES` is the road's total on each direction's record (I-79 says 4 on NB and
+SB), so a four-lane divided road reads two lanes each way, not four. North Carolina,
 Tennessee, Kentucky and Ohio are left out, river towns too (Bristol TN, Ashland KY across from
 Huntington).
+
+## Joined areas: Pennsylvania to Maine
+
+Four areas (the owner, 2026-12-24), each off until its first map is built, turned on one after
+another, each with every one before it:
+
+1. `pennsylvania-south-jersey` (PA, NJ): Pennsylvania but Pittsburgh's nine counties and the
+   northeast, and South Jersey.
+2. `new-york-city` (NY, NJ): the city, Long Island, Westchester, Rockland, Putnam and North Jersey.
+3. `new-england` (CT, RI, MA, VT, NH, ME, NY): with Orange, Dutchess and Columbia Counties NY.
+4. `upstate-new-york` (NY, PA, NJ): with northeast Pennsylvania and Warren County NJ.
+
+They follow the three areas above, by name:
+`RM_COVERAGE_AREAS=dc-baltimore,virginia,western-md-pittsburgh,virginia-rest,west-virginia,maryland-delaware,pennsylvania-south-jersey`
+and so on. Each is whole counties, by `docs/chunked-build/pieces.json`; together with today's areas
+they leave no county out from the North Carolina line to Maine. The outlines are drawn by
+`scripts/areas/draw_north_outlines.py`, which stops them at the Canadian line. The boxes' corners
+still show Canada on the base map, with no roads to ride.
+
+Each has its 311 sites and trail land managers; docs/SOURCES.md lists the 311 pages to open by hand
+first. Still needed before the first goes on: its offline packs (`core.offline_packs`: none yet),
+its agency road layers and counts (below), and its place files.
+
+**New York's own wilderness is not closed yet.** The state bars bikes in the Adirondacks' wilderness
+areas (6 NYCRR 196.7(b)) and manages the Catskills' the same way; `wilderness.geojson` holds only
+the federal ones. DEC's layer of both ("NYS DEC Lands", `CLASS = 'WILDERNESS'`) says "Secondary
+Distribution of the data is not allowed", so it can't be committed here without DEC's permission.
+Settle this before `upstate-new-york` goes on.
+
+### Road data, Virginia to Maine
+
+The reference folder for all eleven areas (docs/SOURCES.md, "State road layers, Pennsylvania to
+Maine"). The nine new states' files are whole states, fetched 2026-12-24, so there is nothing to
+fetch per box. Measured on them that day; the older areas' files come on top.
+
+1. Copy the files in. They are in the project files, `/mnt/project-files/data/<state>-2026-12-24/`
+   (`va-to-maine-2026-12-24/INDEX.md` lists them); download the nine folders to
+   `~/rmdata/datasets/` on the host first. This copies the ones the reader knows, about 1.6 GB.
+   Packed files stay packed, and each keeps its name, which says what it is:
+
+   ```sh
+   export DATA_ROOT=/srv/routemaker/data   # the same value as DATA_ROOT in .env
+   for d in pa/penndot-{roadwaysegments,roadwayadmin,roadwayshoulder,roadwaytraffic,pennsylvanialocalroads} \
+       pa/penndot-signals-{live,dvrpc,2021} nj/njdot-aadt ct/ctdot-{speed,aadt,intersections} \
+       vt/vtrans-signals-{state,town} me/mainedot-signals {pa,nj,ny,ct,ri,ma,vt,nh,me}/hpms-; do
+     state=${d%%/*}; layer=${d#*/}; [ "$layer" = hpms- ] && layer=hpms-$state
+     sudo mkdir -p "$DATA_ROOT/reference/inputs/$layer"
+     sudo cp ~/rmdata/datasets/$state-2026-12-24/$layer/* "$DATA_ROOT/reference/inputs/$layer/" || echo "NOT COPIED: $layer"
+     sudo chown -R 10001:10001 "$DATA_ROOT/reference/inputs/$layer" && sudo chmod -R a+rX "$DATA_ROOT/reference/inputs/$layer"
+   done
+   ```
+
+2. Install every street layer, count, signal list and federal file in one run, the older areas'
+   too: `roadway.json`, `volume.json`, `signals.json` and `hpms-traffic.jsonl.gz` are each written
+   whole. Every path is the container's. Paste it all; if a file is not where it says, the
+   installer names it and writes nothing (check the VDOT folders first: no step above names
+   theirs). The nine `--hpms` files from `hpms-pa` on are the new states', for the estimates; all
+   but Pennsylvania's are given to `--state-layer` too, for their speeds and lanes.
+
+   ```sh
+   docker compose exec -T rebuild python3 scripts/install_reference_data.py --data-root /data \
+       --roadway-block /data/reference/inputs/dc-roadway-block/dc-roadway-block.geojson \
+       --baltimore-centerline /data/reference/inputs/baltimore-street-centerline/baltimore-street-centerline.geojson \
+       --alexandria-streets /data/reference/inputs/alexandria-transport-streets/alexandria-transport-streets.geojson \
+       --fdot /data/reference/inputs/fdot-max-speed.geojson \
+       --fdot /data/reference/inputs/fdot-lanes.geojson \
+       --vdot-speed /data/reference/inputs/vdot-speed-1/vdot-speed-1.geojson \
+       --vdot-lanes /data/reference/inputs/vdot-lanes-1/vdot-lanes-1.geojson \
+       --vdot-speed /data/reference/inputs/vdot-speed-2/vdot-speed-2.geojson \
+       --vdot-lanes /data/reference/inputs/vdot-lanes-2/vdot-lanes-2.geojson \
+       --vdot-speed /data/reference/inputs/vdot-speed-3/vdot-speed-3.geojson \
+       --vdot-lanes /data/reference/inputs/vdot-lanes-3/vdot-lanes-3.geojson \
+       --vdot-speed /data/reference/inputs/vdot-speed-4/vdot-speed-4.geojson \
+       --vdot-lanes /data/reference/inputs/vdot-lanes-4/vdot-lanes-4.geojson \
+       --vdot-speed /data/reference/inputs/vdot-speed-5/vdot-speed-5.geojson \
+       --vdot-lanes /data/reference/inputs/vdot-lanes-5/vdot-lanes-5.geojson \
+       --vdot-speed /data/reference/inputs/vdot-speed-6/vdot-speed-6.geojson \
+       --vdot-lanes /data/reference/inputs/vdot-lanes-6/vdot-lanes-6.geojson \
+       --deldot /data/reference/inputs/deldot/deldot-speed/deldot-speed.geojson \
+       --deldot /data/reference/inputs/deldot/deldot-lanes/deldot-lanes.geojson \
+       --wvdoh /data/reference/inputs/wvdoh/wvdoh-speed-1/wvdoh-speed-1.geojson \
+       --wvdoh /data/reference/inputs/wvdoh/wvdoh-speed-2/wvdoh-speed-2.geojson \
+       --wvdoh /data/reference/inputs/wvdoh/wvdoh-lanes-1/wvdoh-lanes-1.geojson \
+       --wvdoh /data/reference/inputs/wvdoh/wvdoh-lanes-2/wvdoh-lanes-2.geojson \
+       --wvdoh /data/reference/inputs/wvdoh/wvdoh-surface-1/wvdoh-surface-1.geojson \
+       --wvdoh /data/reference/inputs/wvdoh/wvdoh-surface-2/wvdoh-surface-2.geojson \
+       --volume /data/reference/inputs/vdot-aadt-2025.geojson \
+           --volume-source vdot --aadt-property ADT --volume-year 2025 \
+       --volume /data/reference/inputs/ddot-aadt-2024.geojson \
+           --volume-source ddot --aadt-property AADT --volume-year 2024 \
+       --volume /data/reference/inputs/mdot-sha-aadt/mdot-sha-aadt.geojson \
+           --volume-source mdot-sha --aadt-property AADT --volume-year 2024 \
+       --volume /data/reference/inputs/mdot-sha-aadt-new/mdot-sha-aadt-shore/mdot-sha-aadt-shore.geojson \
+           --volume-source mdot-sha --aadt-property AADT --volume-year 2024 \
+       --volume /data/reference/inputs/mdot-sha-aadt-new/mdot-sha-aadt-stmarys/mdot-sha-aadt-stmarys.geojson \
+           --volume-source mdot-sha --aadt-property AADT --volume-year 2024 \
+       --volume /data/reference/inputs/fdot-aadt.geojson \
+           --volume-source fdot --aadt-property AADT --volume-year 2025 \
+       --volume /data/reference/inputs/deldot/deldot-aadt/deldot-aadt.geojson \
+           --volume-source deldot --aadt-property CURRENT_AADT --volume-year 2025 \
+       --volume /data/reference/inputs/wvdoh/wvdoh-aadt-1/wvdoh-aadt-1.geojson \
+           --volume-source wvdoh --aadt-property AADT --volume-year 2025 \
+       --volume /data/reference/inputs/wvdoh/wvdoh-aadt-2/wvdoh-aadt-2.geojson \
+           --volume-source wvdoh --aadt-property AADT --volume-year 2025 \
+       --dc-signals /data/reference/inputs/dc-traffic-signals/dc-traffic-signals.geojson \
+       --md-signals /data/reference/inputs/md-traffic-signals/md-traffic-signals.geojson \
+       --va-signals /data/reference/inputs/va-traffic-signals/va-traffic-signals.geojson \
+       --alexandria-signals /data/reference/inputs/alexandria-signals/alexandria-signals.geojson \
+       --alexandria-hawks /data/reference/inputs/alexandria-hawks/alexandria-hawks.geojson \
+       --hpms /data/reference/inputs/hpms-dc/hpms-dc.jsonl.gz \
+       --hpms /data/reference/inputs/hpms-md/hpms-md.jsonl.gz \
+       --hpms /data/reference/inputs/hpms-va/hpms-va.jsonl.gz \
+       --hpms /data/reference/inputs/hpms-wv/hpms-wv.jsonl.gz \
+       --hpms /data/reference/inputs/hpms-de/hpms-de.jsonl.gz \
+       --hpms /data/reference/inputs/hpms-fl/hpms-fl.jsonl.gz \
+       --hpms /data/reference/inputs/hpms-pa/hpms-pa.jsonl.gz \
+       --hpms /data/reference/inputs/hpms-nj/hpms-nj.jsonl.gz \
+       --hpms /data/reference/inputs/hpms-ny/hpms-ny.jsonl.gz \
+       --hpms /data/reference/inputs/hpms-ct/hpms-ct.jsonl.gz \
+       --hpms /data/reference/inputs/hpms-ri/hpms-ri.jsonl.gz \
+       --hpms /data/reference/inputs/hpms-ma/hpms-ma.jsonl.gz \
+       --hpms /data/reference/inputs/hpms-vt/hpms-vt.jsonl.gz \
+       --hpms /data/reference/inputs/hpms-nh/hpms-nh.jsonl.gz \
+       --hpms /data/reference/inputs/hpms-me/hpms-me.jsonl.gz \
+       --state-layer \
+           /data/reference/inputs/penndot-roadwaysegments/penndot-roadwaysegments.geojson \
+           /data/reference/inputs/penndot-roadwayadmin/penndot-roadwayadmin.geojson \
+           /data/reference/inputs/penndot-roadwayshoulder/penndot-roadwayshoulder.geojson \
+           /data/reference/inputs/penndot-roadwaytraffic/penndot-roadwaytraffic.geojson \
+           /data/reference/inputs/penndot-pennsylvanialocalroads/penndot-pennsylvanialocalroads.geojson.gz \
+           /data/reference/inputs/penndot-signals-live/penndot-signals-live.geojson \
+           /data/reference/inputs/penndot-signals-dvrpc/penndot-signals-dvrpc.geojson \
+           /data/reference/inputs/penndot-signals-2021/penndot-signals-2021.geojson \
+           /data/reference/inputs/njdot-aadt/njdot-aadt.geojson \
+           /data/reference/inputs/ctdot-speed/ctdot-speed.geojson \
+           /data/reference/inputs/ctdot-aadt/ctdot-aadt.geojson \
+           /data/reference/inputs/ctdot-intersections/ctdot-intersections.geojson \
+           /data/reference/inputs/vtrans-signals-state/vtrans-signals-state.geojson \
+           /data/reference/inputs/vtrans-signals-town/vtrans-signals-town.geojson \
+           /data/reference/inputs/mainedot-signals/mainedot-signals.geojson \
+           /data/reference/inputs/hpms-nj/hpms-nj.jsonl.gz \
+           /data/reference/inputs/hpms-ny/hpms-ny.jsonl.gz \
+           /data/reference/inputs/hpms-ct/hpms-ct.jsonl.gz \
+           /data/reference/inputs/hpms-ri/hpms-ri.jsonl.gz \
+           /data/reference/inputs/hpms-ma/hpms-ma.jsonl.gz \
+           /data/reference/inputs/hpms-vt/hpms-vt.jsonl.gz \
+           /data/reference/inputs/hpms-nh/hpms-nh.jsonl.gz \
+           /data/reference/inputs/hpms-me/hpms-me.jsonl.gz </dev/null
+   ```
+
+   - The Pittsburgh box's options come off, since the whole-state files replace them, and the
+     installer refuses both together: `--penndot` (all four: `roadwaysegments`, `roadwayadmin`,
+     `roadwayshoulder`, `pennsylvanialocalroads`), and
+     `--volume /data/reference/inputs/penndot-roadwaytraffic.geojson` with its `--volume-source penndot`, `--aadt-property CUR_AADT` and `--volume-year`.
+   - Left out until the owner accepts their terms (docs/SOURCES.md): `vtrans-speed`,
+     `vtrans-aadt-other`, `vtrans-aadt-limited`, `nhdot-roads`, `mainedot-roads`, and New York's
+     `nysdot-roadway` and `nysdot-signals`. For each one accepted, add its folder to step 1, its
+     file under `--state-layer`, and `--accept-terms <name>` before that option. The signal lists
+     are installed but not read until their terms are (`agency_signals.LICENCE_CONFIRMED`).
+3. Check what it prints. The new states alone give `roadway.json` 924,050 blocks (557 MB),
+   `volume.json` 63,009 count lines (108 MB: PA 44,364, NJ 2,928, CT 15,717) and `signals.json`
+   19,232 signals, in 2 minutes; with the layers of Vermont, New Hampshire and Maine accepted,
+   977,892 blocks and 112,998 count lines (VT 3,288, NH 21,301, ME 25,400).
+   `hpms-traffic.jsonl.gz` has 652,056 lines (93 MB), in 2 minutes and 0.7 GB more. The whole
+   command took 7 minutes on 2026-12-25, with the DC, Baltimore and Alexandria files empty. The rebuild holds
+   about 5.7 GB more to load the blocks (measured with 980,905).
+4. Install the Census files for the new states too ("Install the urban areas once").
+
+Massachusetts, Rhode Island and, without their own layers, New York, Vermont, New Hampshire and
+Maine have no counts here, so the rebuild warns of uncounted squares there; their roads get the federal
+estimate, which no level reads.
 
 ## When the map grows to a new area
 
@@ -4530,6 +4767,9 @@ area goes to level 4, add its closure sources:
   county parks, trail groups, counties' and cities' road closures, the state DOT's district pages.
   The page must list its closures in plain HTML; list a bot-screened or script-drawn page as left
   out, with why. Give the page's final address: the agent follows no redirect to another host.
+  Read the site's robots.txt first, and leave out a page it bars to `RouteMaker-closures` or to
+  `Claude-User`: the agent passes the text to Claude (the owner, 2026-12-24). Bars on `ClaudeBot`
+  (his pick) and `Claude-SearchBot` (our reading of it), Anthropic's other crawlers, don't count.
 - **Work zones** (`core.workzones.FEEDS`): the state's WZDx feed, from the USDOT registry
   (<https://datahub.transportation.gov/resource/69qe-yiui.json>), with its license settled by the
   owner (docs/SOURCES.md, "Work zones"). Name it in `NAMES`, and in `SOURCE_STATES` with its
@@ -4578,8 +4818,45 @@ can't tell when a box has grown or overlaps an area already listed:
 - Add each to `JURISDICTIONS` in `frontend/src/lib/report311Sites.ts`, under the same id as the
   server's: a state in `STATE_FALLBACK` and `STATE_NAMES`, a county in `COUNTIES`
   (`src/core/report_log.py`), a city or town in `TOWNS` in `scripts/build_report311_towns.py`,
-  which writes its outline.
+  which writes its outline. Add its id to `frontend/src/lib/report311Ids.ts` too: the checklist
+  itself loads only when it opens (`report311Checklist.ts`).
 - An area with no `src/config/areas/` file lists its states in `report_log.AREA_STATES`.
+
+### What the build needs for a new area
+
+Check each before the first build. The preflight refuses a missing speed law, urban area or
+wilderness area; it doesn't check the rest.
+
+- **State:** its extract in `pipeline.source` (`AREA_STATES`, `GEOFABRIK_REGION`).
+- **Speed law:** a `StateLaw` entry per state in `routemaker.state_law`, cited, and a `PLACE_LAW`
+  entry and outline for a city whose law sets its own default or bars riding on its sidewalks
+  (docs/SOURCES.md, "Default speed limits"). The quiet-residential rule stays off unless the owner turns it on.
+- **Bike law:** more fields on the same entry: `no_riding_business_sidewalks` closes the
+  sidewalks in business districts, `no_riding_sidewalks` closes every one, and `stop_as_yield` makes a stop sign a yield, which needs the
+  state's outline in `src/core/geodata/state-outlines.geojson` (`scripts/build_state_outlines.py`).
+- **City signals:** add the state to `STATES` in `scripts/build_city_boundaries.py` and run it; its
+  big, dense cities then take the cities' shorter waits.
+- **Census files:** reinstall the urban areas, counties and blocks with `RM_COVERAGE_AREAS` naming
+  every area ("Install the urban areas once, and again whenever the coverage grows"). A new area
+  beside an old one is the trap: the old file holds a strip of it.
+- **Roads:** each agency's speed and lane adapter (`agency_roads.ADAPTERS`), count file
+  (`SOURCE_TIERS` in `scripts/install_reference_data.py`) and signal list
+  (`pipeline.agency_signals`), or one entry in `routemaker.state_layers.ROADS`, which takes all
+  three. Without them OSM's tags stand.
+- **Closed sites:** bases and prisons (`amenity=prison`) close by rule. List by hand in
+  `restricted_areas.SECURED_AREAS` only a fenced campus whose roads would look open;
+  `landuse=government` closes by rule only with an `access` tag that shuts it. Read `military-closures.csv` and `secured-closures.csv` after the
+  first build for public roads cut, or left open inside a prison, then add closure floors.
+- **National parks:** each park's own bicycle rule (`restricted_areas.NPS_PARK_RULES`); without one
+  untagged dirt trails close.
+- **Wilderness:** `python3 scripts/build_wilderness.py`, then commit both files it writes.
+- **Contours and elevation:** `scripts/build_contours.py` ("Topo lines"); the rebuild fetches the
+  router's elevation itself.
+- **Other files made per area:** base map, Photon, places, packs and state labels, as the "Joined
+  areas" sections above run them; bridges with a rule of their own (`fixtures/crossings/`).
+- **Transit and bikeshare:** only from level 2.
+- **Ratings:** decide with the owner whether the area is reviewed or stays on the formula; add its
+  known roads (`fixtures/known-roads/`).
 
 ## Map chunks (groundwork)
 
@@ -4742,7 +5019,8 @@ largest single thing a rebuild puts on the data volume and it lands on the
 volume the gate measures, so a gate placed after the extract had been produced
 would be a gate on a volume the rebuild had already filled. With no extract on
 disk there is nothing to measure, so the gate is sized from
-`pipeline.source.ESTIMATED_BYTES` (2 GiB, which `check_disk_gate` multiplies by
+`pipeline.source.estimated_bytes` (2 GiB, and 0.5 GiB for each state from New Jersey to Maine, our
+default, unmeasured, which `check_disk_gate` multiplies by
 five for the build's own four variant extracts and its scratch); once there is
 one, its real size is what the gate charges. A rebuild refused by the gate has
 downloaded nothing.
@@ -5045,7 +5323,10 @@ It draws every box of the areas the deployment serves, the same `RM_COVERAGE_ARE
 reads (unset: the home box alone): the home box, each joined area's boxes from
 `src/config/areas/<name>.json`, and Southwest Florida's box. Each box is mosaicked, clipped and traced
 on its own (two areas far apart never make one raster), and every box's lines go into the one archive.
-A cell 3DEP does not publish (open water, such as the Gulf off Florida) is skipped. `--print-plan`
+A cell 3DEP does not publish (open sea, or land abroad it does not cover) is skipped, in any area,
+only when the bucket's own listing of its folder is empty while Washington's (n39w078) is not; any
+other refused or failed request stops the run. The run ends by naming the cells it skipped: check that
+none is on U.S. land. `--print-plan`
 with the same `RM_COVERAGE_AREAS` (or `--areas`) lists the boxes and cells. From the repository root:
 
 ```sh
@@ -5079,8 +5360,8 @@ build host (2026-10-11, `--memory 2g`, for the v0.5.0 rebuild) took 36 minutes, 
 wrote a 127,728,145-byte archive.
 With all three areas (`dc-baltimore,virginia,southwest-florida`, about 16 cells once the Gulf's are
 skipped) the figures grow in step: **about 7 to 8 GB to download and about 20 GB free at the peak**
-(every box's clipped DEM and line files stay until the end), and one to two hours. Only Southwest
-Florida may lack cells (open sea); a cell missing anywhere else stops the run.
+(every box's clipped DEM and line files stay until the end), and one to two hours.
+Lines are traced to 14,500 ft, enough for the lower 48.
 GDAL streams the DEM in blocks; give the container 2 GB. Check the result:
 
 ```sh
@@ -5743,7 +6024,7 @@ the first host to run it is the first test of it.
    ```sh
    export DATA_ROOT=/srv/routemaker/data   # the same value as DATA_ROOT in .env
    sudo mkdir -p "$DATA_ROOT/reference/inputs" && sudo chown 10001:10001 "$DATA_ROOT/reference/inputs"
-   # then copy tl_2024_us_uac20.geojson, vdot-aadt-2024.geojson and
+   # then copy tl_2024_us_uac20.geojson, vdot-aadt-2025.geojson and
    # ddot-aadt-2024.geojson into "$DATA_ROOT/reference/inputs"
    ```
 
@@ -5757,37 +6038,38 @@ the first host to run it is the first test of it.
    docker compose exec -T rebuild python3 scripts/install_reference_data.py \
        --data-root /data --extract /data/extracts/source.osm.pbf \
        --urban-areas /data/reference/inputs/tl_2024_us_uac20.geojson \
-       --volume /data/reference/inputs/vdot-aadt-2024.geojson \
-           --volume-source vdot --volume-year 2024 --aadt-property ADT \
+       --volume /data/reference/inputs/vdot-aadt-2025.geojson \
+           --volume-source vdot --volume-year 2025 --aadt-property ADT \
        --volume /data/reference/inputs/ddot-aadt-2024.geojson \
            --volume-source ddot --volume-year 2024 --aadt-property AADT
    ```
 
    **The Virginia file's count is `ADT`, not `AADT`.** VDOT's export
-   (`vdot-aadt-2024.geojson`) has no `AADT` field, and the installer's default
+   (`vdot-aadt-2025.geojson`) has no `AADT` field, and the installer's default
    property is `AADT`, so without `--aadt-property ADT` it reads **0 count lines**
    from it and says so only in its `... 0 count lines from vdot (state)` line, with
    exit 0; every Virginia road is then graded with no count. `--aadt-property`
    pairs with the `--volume` files like `--volume-year`: give it once for all, or
-   once per file in order. The installer prints one line a file: VDOT 36,808 count
-   lines, DDOT 8,323 (2026-10-11).
+   once per file in order. The installer prints one line a file: VDOT 127,939
+   count lines (2026-12-24), DDOT 8,323 (2026-10-11).
 
-   **Traffic counts must cover the whole map.** That Virginia file is a cut of VDOT's
-   statewide layer to Northern Virginia, and it stayed in use after the map grew: the rest of
-   Virginia had no counts. Give VDOT's statewide file instead, and check it again whenever the
-   map grows. It is fetched like the other agency layers (the owner's go per download):
+   **Traffic counts must cover the whole map.** Check that whenever the map grows. Until
+   2026-12-24 the Virginia file was `vdot-aadt-2024.geojson`, a cut to Northern Virginia, and the
+   rest of Virginia had no counts. The statewide file above replaces it and any other cut. It
+   is fetched like the other agency layers (the owner's go per download):
 
        python3 scripts/fetch_agency_layer.py --slug vdot-aadt-2025 --credit VDOT \
            --item 558fde82244b440294d831a3f815338f \
            --layer https://services.arcgis.com/p5v98VHDX9Atv3l7/arcgis/rest/services/VDOT_Bidirectional_Traffic_Volume_2025/FeatureServer/0 \
            --bbox=-83.7,36.5,-75.2,39.5 --out-dir ~/rmdata/datasets/vdot-aadt-YYYYMMDD
 
-   (125,882 sections with a line). Copy `vdot-aadt-2025/vdot-aadt-2025.geojson` from there into
-   `reference/inputs` and install it with `--volume-source vdot --volume-year 2025
-   --aadt-property ADT` **in place of** the old file, never beside it, in one run with every
-   other state's `--volume`: `volume.json` is rewritten from the files given. The rebuild's log
-   warns `no traffic count on any main road in N map square(s) of VA` where a state's file falls
-   short (`states.uncounted_squares`). Some ground may have none published.
+   (125,882 sections with a line; one in several pieces makes several count lines). Copy
+   `vdot-aadt-2025/vdot-aadt-2025.geojson` from there into `reference/inputs` and install it
+   with `--volume-source vdot --volume-year 2025 --aadt-property ADT` **in place of** any
+   older VDOT count file, never beside one, in one run with every other state's `--volume`:
+   `volume.json` is rewritten from the files given. The rebuild's log warns `no traffic count
+   on any main road in N map square(s) of VA` where a state's file falls short
+   (`states.uncounted_squares`). Some ground may have none published.
    New counts don't change reviewed ratings by themselves, but list roads whose count no longer
    fits the one they were rated on as "facts changed since rated".
 
@@ -5798,13 +6080,14 @@ the first host to run it is the first test of it.
    is installed the rebuild reads the old `urban-areas.json`, a list of the way ids of the
    extract it was made from, and logs a warning: every newer way reads as country. Run
    it with the `RM_COVERAGE_AREAS` the deployment serves, so every area's polygons are
-   kept; an area added later needs it run again (a state with no way in town stops the
-   rebuild). The 2026-10-30 West Virginia recheck found the old list's failure: made on
+   kept; an area added later needs it run again. The file records the areas' boxes it was cut
+   to, and the preflight refuses a build whose area reaches outside them; a file made before
+   v0.50.0 has none, so the preflight only warns, and refuses an area no urban area touches. The 2026-10-30 West Virginia recheck found the old list's failure: made on
    2026-09-25, before West Virginia joined, it read every Martinsburg and Charles Town
    street as rural. Run it with `--extract` and
    `--urban-areas` only: the command above also rewrites `volume.json` from just the
    `--volume` pairs it names, which drops MDOT SHA's counts (and the 10,000-row minimum
-   does not catch it, with about 45,000 rows left). The
+   does not catch it, with about 136,000 rows left). The
    `2026-10-30-owner-wv-county-roads.json` override file assumes it (fixtures/overrides/README.md).
 
    ```sh
@@ -5953,7 +6236,10 @@ the first host to run it is the first test of it.
    rather than refilled. It is also the stage with the most external surface: the
    3DEP fetch has never been executed in this environment — the host is blocked
    from that bucket — so a first host should expect to debug it before it expects
-   it to work.
+   it to work. A cell 3DEP does not publish (open sea), proved by the bucket's own
+   listing, gets a tile of zeros (sea level) and a WARNING naming it; any other failed
+   download stops the rebuild. The zeros are kept: if the cell named is on land, or
+   USGS publishes it later, delete that `.hgt` file and the next rebuild asks again.
 
    Budget eight hours per attempt (`REBUILD_TIMEOUT_S`). An attempt that runs out
    is abandoned unless it wrote a checkpoint, in which case it is retried and
@@ -5988,8 +6274,10 @@ things beyond the tags, and none of them comes from the reference install:
   is on. Every state of the areas being built is required (`states.required_states`,
   from `pipeline.source.AREA_STATES`, since v0.33.0): a relation that does not
   close, so that its state places no way, stops the rebuild rather than reading its
-  ways at the old class tables. A placed state with no entry in `routemaker.state_law`
-  (Pennsylvania, Delaware) is logged and reads the generic tables.
+  ways at the old class tables. A state of the areas built with no entry in
+  `routemaker.state_law` fails the preflight; a neighbor merely touched is logged and reads the
+  generic tables. A city with its own legal default (New York City, Boston) is read at it inside
+  its outline (`state_law.PLACE_LAW`, `states.way_places`).
   A state with 1,000 or more placed ways and none in town stops the rebuild: the
   urban areas were installed without it, and its towns would read as rural.
 - **`fixtures/cbd/`** (the DDOT CBD boundary, the federal exemptions and the
@@ -7573,7 +7861,10 @@ price or graph tag reads it. The Census part needs `--census` on the box or an i
    for s in DC MD VA WV PA DE FL; do python3 scripts/fetch_hpms.py --state $s --out-dir ~/rmdata/datasets; done
    ```
 
-   and copy the `hpms-*` folders to `$DATA_ROOT/reference/inputs/` as for DC-PCI below.
+   and copy the `hpms-*` folders to `$DATA_ROOT/reference/inputs/` as for DC-PCI below. A state
+   whose ordered pages time out on every try (Pennsylvania, 2026-12-24) is fetched with
+   `--by-county`: one unordered request per county, two at a time, then one for sections with no
+   county; it is stored only if the sections add up to the service's count.
 2. In the rebuild container, every state in one run (a rerun replaces the whole file, so check the
    line it prints for each state):
    `python scripts/install_reference_data.py --data-root /data --hpms
@@ -9537,10 +9828,10 @@ line's gaps show the map, with no casing behind them). The green was the startin
 scrub; the review of slice 2 darkened it to #28702c (park 3.60:1, wood 3.75:1, light roads 5.11:1
 and up). The ticks are 10.24:1 or more. The legend has a row a level while the layer is on
 ("Level 2 (blue)", "Mountain-bike trail rated S2 or IMBA 2: blue short dashes crossed by dark ticks.
-Not used for routes."), in the Mass Ride legend too, and the road panel names the level: the Bikes
-line reads "Mountain-bike trail, level 2 (blue), not used for routes" (a levelled trail never adds
-"(Gravel and Mountain Goat may use it)", which only the unrated mountain-bike class, open on the
-off-road graph, says), and the Riding section has a "Mountain-bike difficulty" row ("Level 2 (blue):
+Not used for routes."), in the Mass Ride legend too, and the road panel names the level: its lines
+read "Difficulty: Level 2 (blue)" and "Routes: Mountain Bike only" (a green trail and the unrated
+mountain-bike class, open on the off-road graph, read "Routes: Mountain Bike, Gravel, Mountain Goat
+only"), and the Riding section has a "Mountain-bike difficulty" row ("Level 2 (blue):
 S2 or IMBA 2"), on a way the layer draws only. The switch's description is now "From zoom 14: levels 1 to 4 by colour and
 pattern, unrated as grey dots. Not used for routes; Gravel and Mountain Goat may use unrated ones."
 
@@ -9575,8 +9866,8 @@ collision, `text-padding` 8 and `symbol-spacing` 300 thin the labels, and `text-
 so a name still fits along curvy singletrack at z15-16. The text is in the line's own
 colour, each 4.5:1 or more against the halo (green 6.10:1, blue 5.75:1, black 17.49:1, red 5.62:1,
 the unrated grey 6.05:1, 7.85:1 with the accessibility switch); the base map's stock path-label grey (#91888b, about 3.5:1) would
-not be (the app now draws street names darker, stressStyle.js ROAD_LABEL). The road panel says the name: the Bikes line reads "Mountain-bike trail, level 2 (blue):
-Rosaryville Trail, not used for routes", and the panel's title and Name row fall back to it where
+not be (the app now draws street names darker, stressStyle.js ROAD_LABEL). The road panel says the name: a Trail line gives it
+where the panel is titled with another name, and the panel's title and Name row fall back to it where
 the router has no name. No name, no label and no name in the words.
 
 **Deploy order.** The front end and api may ship before the rebuild: on today's table there is no
@@ -9717,6 +10008,52 @@ Travilah quarry pit off Shady Grove Rd over nine ways tagged only `highway=track
   `bicycle` already closes it (private, no, agricultural, forestry ...) is left to the tag rules
   and not listed. The rebuild log counts the named tracks it left open, for the owner to check. Every judged track is in `<DATA_ROOT>/rebuild/reports/track-closures.csv`; its
   closed ones join the same Review list, where Reopen writes a `bicycle=yes` access override.
+- ATV and off-road motorcycle trails (v0.50.0): Mountain Bike rides only, behind a switch that is
+  off by default, with a warning (the owner, 2026-12-24: riding is legal, but "Bikes and off road
+  vehicles don't mix that well"; then "Have a switch, by default off to add atv trails too"). A `highway=path` with `atv` and `motorcycle` both
+  `yes|designated` and no `bicycle` tag that opens it. On the 2026-12-24 trial map that is 508
+  ways, 853 mi, nearly all in southern West Virginia and almost certainly the Hatfield-McCoy
+  trails, which list mountain biking, hiking and horseback riding among their uses (American
+  Trails, <https://www.americantrails.org/resources/hatfield-mccoy-regional-recreation-area-west-virginia>).
+  The reason is the shared use, the owner's choice, never "access unclear" or "banned". From the
+  next rebuild such a path is closed on every graph but the Mountain Bike one
+  (`restricted_areas.atv_closures`, `rm:no_bicycle=atv`; `trail_closures.MTB_ONLY` and
+  `mtb_graph_keeps`), drawn as a mountain-bike trail with no level of its own (it counts as
+  level 2; the trails' colors rate them for ATVs, not bikes), and the road panel says "shared
+  with ATVs and dirt bikes". On the Mountain Bike graph it carries `rm:atv=yes`
+  (`trail_closures.atv_switched`), which lua/graph.lua turns into the graph's only toll edge
+  (every other way is written toll-free; bicycle costing reads the flag for nothing else).
+  Shipping it takes the rebuild, a hand ship (it changes `lua/graph.lua`) and a restart of every
+  router for `valhalla/*.json`'s `allow_hard_exclusions` (docs/DEPLOYMENT.md, "A release that
+  changes `valhalla/*.json`"). The rider's **ATV trails** switch (Plan's Ride settings,
+  Mountain Bike only, not in Go; API `atv_trails`, link `atv=1`, the connector's `atv_trails`)
+  is off by default: then every path search on that graph (`route`, `optimized_route`,
+  `sources_to_targets`, `isochrone`) is sent with Valhalla's hard `exclude_tolls` and each of
+  its points with `search_filter.exclude_toll` (`core.routing._atv_closed`), so no ride enters
+  one, not even as a last resort, and no point is snapped onto one (3.9.1 checks
+  `exclude_tolls` only on a move onto a toll edge, so a point on one could otherwise follow it).
+  Neither is sent while the live segment table has no row with `bike_access_reason = 'atv'`
+  (`core.routing._atv_marked`, kept by the table's oid, so a swap needs no restart of the api): a
+  map built before v0.50.0 marks no ATV trail, and its toll edges are OpenStreetMap's real tolls
+  (the Sanibel Causeway, Skyline Drive), which must stay open. The table is swapped before the
+  routers restart, so on the first map that marks them, Mountain Bike rides keep off real toll
+  roads until the routers restart; after a rollback to a map that marks none, the ATV trails are
+  not kept off until they do. Restart them at once.
+  With the switch on they may be ridden. A link with `atv=1` opened in Go plans with it on,
+  though Go shows no switch; the hazard warning still shows. Loop shapes, Reach and the nearest
+  places plan with it off. Every ATV-mapped path (`restricted_areas.atv_trail`) carries the
+  hazard kind `atv` (`routemaker.hazards.ATV`, `segment.hazard`, never priced), so a route on one
+  is marked on the map, named in the directions and Ride, and listed in the connector's
+  `road_hazards`: "Shared with ATVs and dirt bikes ...: a trail permit may be required." (W. Va.
+  Code 20-14-8(a) says "a person" needs a permit; whether a cyclist does is unconfirmed: the
+  trail authority, 1-800-592-2217.) Open on every graph: an owner's override, a path whose own
+  `bicycle` tag is `yes|designated|permissive`, and a path in a bicycle route relation.
+  `atv=yes` alone does not count (a community's golf-cart paths in Caroline County, MD, carry it
+  with no motorcycle tag), and a track, service road or street with ATV tags is left to the
+  other rules (Virginia's ATV tracks are `bicycle=designated`). A path whose own tags already
+  close it is left to the tag rules and not listed. Every judged path is in
+  `<DATA_ROOT>/rebuild/reports/atv-closures.csv`; its closed ones join Review's "Industrial,
+  golf and track closures" list, where Reopen writes a `bicycle=yes` access override.
 - National Park Service units (v0.40.0): federal law, not a choice of ours. 36 CFR 4.30
   (<https://www.ecfr.gov/current/title-36/chapter-I/part-4/section-4.30>) allows bicycles in a
   park of the National Park System only on park roads and in parking areas open to the public's
@@ -9855,6 +10192,42 @@ Travilah quarry pit off Shady Grove Rd over nine ways tagged only `highway=track
     (for the owner to decide whether trails follow), the levee miles opened by name, the Appalachian Trail miles
     judged, Big Cypress's named closed ways, every Rapidan way and every closed way named like a
     trail that must stay open.
+- **Federal wilderness: 16 U.S.C. 1133(c), federal law.** From the v0.50.0 rebuild a trail
+  (path, footway, bridleway, cycleway, steps, pedestrian way) or a track of any surface, or a
+  service road tagged closed to the public's cars, closes on every graph when half or more of its
+  length lies more than 30 m inside a federal wilderness (`restricted_areas.wilderness_closures`,
+  `rm:no_bicycle=wilderness`; `WILDERNESS_MARGIN_M`, our default, unmeasured: trails and roads run
+  along the boundaries). Never a road that may be open to cars. The law beats OSM's
+  `bicycle=yes|designated` (Ramseys Draft Trail). What opens one: an owner's bicycle override, or
+  in a park what the NPS rule above opened from the park's own designation or road data
+  (`wilderness_park_opened`), not from an OSM tag or route relation. A way the NPS rule closed
+  keeps that reason, and a way it opened by a tag that this rule then closes shows open in
+  `nps-closures.csv` and closed here. A way cannot be split: one mostly outside stays open whole,
+  its wilderness miles too, and is not listed. No short link this rule closes is
+  lifted, walked either (one the NPS rule closed first still may be): the agencies' rules bar
+  possessing a bicycle. Every judged way is in
+  `<DATA_ROOT>/rebuild/reports/wilderness-closures.csv` (`area` column), and the log counts ways
+  and miles per area. The boundaries are the committed `src/core/geodata/wilderness.geojson`
+  (docs/SOURCES.md, "Federal wilderness boundaries"); the rebuild fails without it. Refresh them
+  when a map area is added, and yearly: `python3 scripts/build_wilderness.py` (`--check` writes
+  nothing; it refuses to drop an area without `--allow-fewer`), then commit both files it writes.
+  The file records the boxes it was built over (`boxes`): `manage.py rebuild_preflight` refuses a
+  build with a map area outside them, and `tests/test_build_wilderness.py` a commit that adds one.
+- **Pennsylvania's business-district sidewalks: 75 Pa.C.S. 3508(b), state law.** From the v0.50.0
+  rebuild a sidewalk with no bicycle tag closes (`rm:no_bicycle=business_sidewalk`) when half or
+  more of its length has 300 ft or more of business frontage, both sides of the street added, in
+  the 600 ft centered on it (`pipeline.business_districts`; the statute's own figures, 75 Pa.C.S.
+  102). Frontage is read from the extract: business buildings, buildings holding a shop, office or
+  other business, and retail, commercial and industrial land within 100 ft of the sidewalk. It
+  needs no file. Open: a sidewalk tagged `bicycle=yes|designated|permissive`, on a bicycle route
+  relation, or opened by an override, and every crosswalk. Where a trail or link ends on a closed
+  one it is walked. The log counts them ("business-district sidewalks"). Turn it on for another
+  state with `no_riding_business_sidewalks` on its `routemaker.state_law` entry.
+- **Every sidewalk, where the law bars riding on them all: Baltimore, New York City,
+  Philadelphia and, by our reading, New Hampshire** (`no_riding_sidewalks` on the state's or city's entry; `rm:no_bicycle=
+  banned_sidewalk`). The same sidewalks stay open and the same ones are walked. The log counts them
+  ("sidewalks closed everywhere by law"). Not held: town bans we know of but have no boundary or
+  code text for (State College, Princeton, Haddonfield, Ithaca and others).
 - Now, without a rebuild: `routemaker.climb_exclusions.EXCLUDED` lists a climb by id with its
   reason and source, and the builder, the hill seek (`core.hillseek.parse`) and the map
   (`frontend/src/lib/climbExclusions.ts`, the same ids) all drop it, so the committed file need not
@@ -10040,7 +10413,8 @@ Nebraska Avenue Complex, the White House grounds, the state prison complex at Je
 until the owner rules), about 2,560 ways and 156 mi (252 km), `rm:no_bicycle=secured`; the
 public way in to the Goddard Visitor Center (446, 0.82 mi), Goddard's two county roads,
 Brock Bridge Rd's bridge at Jessup and Slacks Rd through the Sykesville land stay open.
-`secured-closures.csv` beside the military report lists
+Since v0.50.0 a prison mapped `amenity=prison` closes the same way, but a named public street
+through its land stays open, listed for the owner to check. `secured-closures.csv` beside the military report lists
 them (a `facility` column for `installation`). CIA headquarters is `landuse=military` and is in
 the military count. Veirs Mill Rd's former Avoid stretch comes out LTS 3 on its two-lane carriageways and
 LTS 4 on the seven with three or four lanes (433, 437.4), and Saint Elizabeths Rd SE LTS 4
@@ -10716,9 +11090,10 @@ scripts/cloud/import-result.sh <-- out/  8 graphs, staging schema dump        <-
 ```
 
 `scripts/cloud/launch.sh` runs the three from here with one command ("The launcher",
-below); "A run" is the same thing by hand. There are no S3 checkpoints. A run stopped by a spot
-reclaim can be run again on the standing on-demand box ("Two boxes: spot and on-demand", below),
-and this host stays the last fallback (its weekly rebuild is paused during active development).
+below); "A run" is the same thing by hand. The run's progress is copied to its `progress/` folder
+as it is made, so a run stopped by a spot reclaim goes on on the same box when AWS gives it back,
+or on another ("A run moved to another box", below). This host stays the last fallback (its weekly
+rebuild is paused during active development).
 
 ### One-time setup (the owner, in the AWS console)
 
@@ -10897,8 +11272,8 @@ the defaults, so build those here.
    home with `aws s3 cp RUN_URL/failed/<name> - | gunzip | less`, without starting the
    box. Any other failure after the fire sends the same two files. To try again, start the box and run the same command with
    `--refire`. The new job is fired without `--fresh`, under the same run key, so it
-   resumes what the failed job checkpointed (the classification once VALIDATE_SEGMENTS had
-   passed, then each finished graph) wherever the rebuild measures every input it depends
+   resumes what the failed job checkpointed (the furthest save point, then each finished graph)
+   wherever the rebuild measures every input it depends
    on as unchanged, and starts fresh wherever not; a late failure such as VALIDATE_TILES
    then costs the checks and VALIDATE_TILES, not the whole rebuild. The box keeps its
    database and its unpacked inputs across a refire, which is what makes them match. A refire
@@ -10919,7 +11294,8 @@ the defaults, so build those here.
    `box-rebuild.sh`, which stops `launch.sh --refire --fresh` with `box-rebuild: unknown
    option --fresh`; there, plain `--refire` starts fresh anyway. A job still unfinished after `--deadline-hours` (24) is given up on the
    same way, so a stuck run does not keep the box running. Before the rebuild is fired, a
-   failure leaves the box running for you to fix it.
+   failure leaves the box running for you to fix it (but not one while picking up another
+   box's progress, below: that powers off).
 
    **The box's budget and database settings.** The box sets the rebuild's budget per
    attempt, `REBUILD_TIMEOUT_S`, to the whole `--deadline-hours` (24 hours unless given,
@@ -10999,8 +11375,9 @@ the defaults, so build those here.
    if a retry replaces the extract, stopped if the build fails, and started again after a
    reclaim. Its files are taken only when they came from the extract the map was built from;
    where they failed or did not, they are made after the build as before (not after a run
-   stopped at its 60-minute limit). They hold the finished map for 60 minutes at most, both
-   tries together (our default, unmeasured; they took 43 minutes on 2026-12-23): then they are
+   stopped at its time limit). They hold the finished map for 120 minutes at most, both
+   tries together (our default; they took 43 minutes for four areas on 2026-12-23, and seven
+   areas were still going at 60 minutes on 2026-12-24): then they are
    stopped, the map goes home without them, and the log and the first line of
    `places-report.txt` say so. It also sends home the elevation tiles the rebuild fetched
    that `elevation.tar` lacked (a new area's). Each is a warning when it fails, never a
@@ -11297,9 +11674,30 @@ once, in the console:
    `ssm:SendCommand` resources (the permissions below take a list).
 
 A run on the spot box that stops with no result names the same run on the on-demand box
-too, when one is set. It starts the rebuild over there: the inputs are in the bucket
-already, but the progress is on the spot box's disk. Only one box at a time on a run:
-stop the other (and any loop that resumes it) first.
+too, when one is set. The inputs and the progress are in the bucket already, so it goes on from
+the last save point there ("A run moved to another box", next). Give it the same options as the
+first (the printed command has them): `--census` or not is part of what a save point is checked
+against.
+
+**A run moved to another box.** AWS starts a stopped spot box again only in its own Availability
+Zone and as the same instance type
+([AWS](https://docs.aws.amazon.com/AWSEC2/latest/UserGuide/interruption-behavior.html)), so a
+run's progress is kept off its disk (`scripts/cloud/box_progress.py`):
+
+- *The copy.* Once a minute, each new save point ("Rebuild checkpoints"), finished graph and dump
+  of the staging schema goes to `RUN_URL/progress/`. A failed copy is one `WARNING: progress not
+  copied to the bucket`, tried again; the build never waits. Emptied once the result is up, and by
+  `--refire --fresh`.
+- *The takeover.* `launch.sh --no-send --box on-demand RUN_URL`, or `box-rebuild.sh RUN_URL` on any
+  box with the role: it checks every sha256, says `picked up <save point> of build ...` and resumes
+  as a refire does. Damaged progress is one line, `starting fresh: ...` (a damaged graph is only
+  built again). If S3, the disk or the database fails it, it stops before the fire and powers off,
+  the progress still in the bucket: run the same command again.
+- *One box at a time.* `RUN_URL/owner.txt` names the box that has the run, the last one launched. The
+  other drops its `@reboot` line and powers off, sending nothing. Launch on it to give the run back.
+- *Made again, not moved:* the extras (`--contours`, `--photon`), the notes and the after-build work.
+- *Cost.* $0.02 a GB between us-east-1 and us-west-2 (AWS's price list, 2026-12-16): about $0.45 for
+  the 2026-12-23 build's 21 GB, and as much again for a takeover.
 
 **The sign-in can run out during a run.** The wait is hours, longer than an `aws login`
 session may last. If a check fails while it waits, the launcher says so and keeps
@@ -11369,6 +11767,62 @@ Also once, add `ec2:DescribeInstanceAttribute` to the launcher's IAM user (above
 **A hands-off run.** With the `routemaker-launcher` key (the setup, above) the launcher
 needs no sign-in, so it can run unattended. It is still started by hand: a weekly cron
 run is not set up, and the weekly rebuild here goes on as before.
+
+### A map too large for this PC
+
+A trial of many new areas can be built, checked and made ready to rate without this PC holding
+it: the result stays in `out/`. All the options are off unless given, and `launch.sh` keeps them in
+the carry-on commands it prints.
+
+1. **Reference folder:** the new states' counts, speeds and urban areas, made wherever there is
+   room, packed as `reference.tar` (top folder `reference/`) and put in the bucket. Nothing compares
+   its traffic counts with the live map's here, so check them first: a missing source builds a map
+   that silently lacks those counts.
+2. **Inputs:** an ordinary run's dump holds the ratings, whatever the areas. Copy it inside S3 with
+   the new areas and folder; the box downloads the new states' roads.
+
+   ```sh
+   scripts/cloud/send-inputs.sh --restamp <an ordinary run> --areas <all the areas> \
+     --reference-tar s3://<bucket>/.../reference.tar --reference-sha256 <sum> "$RUN_URL"
+   ```
+
+   Name the newest run that was sent after the last ratings were loaded: ratings loaded here since
+   its dump are not in it, and nothing on the box says so.
+3. **A box:** today's 64 GiB one cannot run it. Launch a new spot box from the same template ("The
+   box", above) with type **r7i.4xlarge** (128 GiB) and a **400 GiB** disk, stop it, and add its ARN
+   to the launcher's `ec2:StartInstances`/`ec2:StopInstances` and `ssm:SendCommand` ("The IAM
+   user's permissions", above). Not an X type: that family's spot limit is zero by default. The
+   sizes are guesses for 10.6 million ways (80 GB of memory, 260 GB of disk, 14 hours), scaled from
+   the 3.8-million-way run of 2026-12-24.
+4. **Launch,** on that spot box (the owner's choice; a reclaimed run carries itself on):
+
+   ```sh
+   scripts/cloud/launch.sh --no-send --no-import --box spot --instance-id <new 128 GiB spot box> \
+     --rebuild-memory 96G --disk-gb 280 --timeout-hours 47 --deadline-hours 36 \
+     --places-limit-min 240 --report-wait-min 90 --rate-areas <the new areas> "$RUN_URL"
+   ```
+
+   To carry the run on elsewhere, use the command the launcher printed: the limits and the areas to
+   rate are not in the bucket, so a shorter command loses them.
+
+| Option | Without it | Why a large map needs it |
+| --- | --- | --- |
+| `--rebuild-memory` | 44G | The build stages' cap. The box's checks refuse one it cannot hold |
+| `--disk-gb` | 4 times the inputs | Refuses a small volume at the start, not ten hours in |
+| `--deadline-hours` | 24 | Also each attempt's budget. Under `--timeout-hours` |
+| `--timeout-hours` | 30 | The launcher's wait; SSM allows 47 at most |
+| `--places-limit-min` | 120 | Past it the map goes on without its places files |
+| `--report-wait-min` | 30 | Past it the change report is cut short |
+| `--rate-areas` | none | Writes what there is to rate (below) |
+| `--no-import` | imports here | This PC has no room for the result |
+
+**To rate** (`--rate-areas`), in `out/`: `groups-to-rate.jsonl.gz` and `ways-to-rate.jsonl.gz`, the
+roads with the facts the raters' brief asks for and no level (`rating_export`;
+`src/core/rating_export.py` says what is in them), `to-rate-summary.json` (count the areas there),
+and `junctions-to-rate.jsonl.gz` with `junction-nodes.tsv` (`junction_export --unrated`). A failure
+is a warning, on the box and again here at the end with the missing files named, and the map still
+arrives; until another run uses the box, the roads can be written there again by hand with
+`--schema staging`.
 
 ### Topo lines and place search on the box
 
@@ -11489,7 +11943,7 @@ to beta", below).
   Each side is planned by its own build's app version, so a routing change shows too.
 - **"Old" is the PC's live map at the send**, not the beta's: where the PC has skipped a swap, the
   change riders would see differs.
-- **The export waits for it** for 30 minutes at most (`CLOUD_REPORT_WAIT_S`, 1800 seconds; our
+- **The export waits for it** for 30 minutes at most (`--report-wait-min`; our
   default, unmeasured), and goes on as soon as it is done. Past that it is stopped, with a minute to
   make its page from what it has; its commands in the rebuild container and its routers are cleared
   after it (`box-report.sh --clean <build folder>` does the same by hand). A failure is only a

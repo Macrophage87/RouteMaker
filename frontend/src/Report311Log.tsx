@@ -20,15 +20,14 @@ import {
   archived,
   isStale,
   entryPoint,
-  entryText,
   kindShown,
   logHint,
-  openGroups,
   report311Log,
   useReport311Log,
   whenWords,
   type LogEntry,
 } from "./lib/report311Log.ts";
+import { entryText, openGroups } from "./lib/report311Checklist.ts";
 import { t } from "./lib/i18n.ts";
 import { looksLikePhone } from "./lib/startOnComputer.ts";
 
@@ -40,11 +39,11 @@ export function entryLabel(entry: LogEntry): string {
   return `${kindShown(entry.kind)}, ${whenWords(entry.at)}`;
 }
 
-/** The line under it: the place words, the GPS position, the note; archived, the day it was reported, or that it went stale. */
+/** The lines under it, one a line: the place words, the GPS position, the note; archived, the day it was reported, or that it went stale. */
 export function entryPlace(entry: LogEntry, now = new Date()): string {
-  const words = entry.place ? `${entry.place[0].toUpperCase()}${entry.place.slice(1)}. ` : "";
-  const done = entry.reported !== null ? ` Reported ${whenWords(entry.reported)}.` : isStale(entry, now) ? ` Not reported; archived after ${STALE_DAYS} days.` : "";
-  return `${words}${gpsWords(entryPoint(entry))}.${entry.note ? ` ${entry.note}` : ""}${done}`;
+  const words = entry.place ? `${entry.place[0].toUpperCase()}${entry.place.slice(1)}.\n` : "";
+  const done = entry.reported !== null ? `\nReported ${whenWords(entry.reported)}.` : isStale(entry, now) ? `\nNot reported; archived after ${STALE_DAYS} days.` : "";
+  return `${words}${gpsWords(entryPoint(entry))}.${entry.note ? `\n${entry.note}` : ""}${done}`;
 }
 
 function Entry({ entry, onCopy, onCheck }: { entry: LogEntry; onCopy: (entry: LogEntry) => void; onCheck: (entry: LogEntry, checked: boolean) => void }) {

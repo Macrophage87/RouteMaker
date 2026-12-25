@@ -9,10 +9,12 @@ import { useEffect, useId, useRef, type ReactNode } from "react";
 import { CLOSED_AHEAD, KEEP_GOING, REROUTE_AROUND_IT } from "./lib/closureWatch.ts";
 
 export interface SuddenAsk {
+  id: string;
   name: string;
   /** "2.1 mi (3.4 km)". */
   distance: string;
-  /** Metres along the ride's line where the closure ends: ridden past, the dialog closes by itself. */
+  /** Metres along the ride's line where the closure starts and ends: ridden past, the dialog closes by itself. */
+  atM: number;
   toM: number;
   /** Where it was asked: ridden far enough from there unanswered, it closes by itself. */
   at: [number, number] | null;

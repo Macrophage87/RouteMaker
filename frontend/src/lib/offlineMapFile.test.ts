@@ -10,7 +10,7 @@ import type { LonLat } from "./geo.ts";
 import { lonLatToTile } from "./geo.ts";
 import type { KeptRoute } from "./offlineRoutes.ts";
 
-const { endCorridor, keepCorridor, setCorridorStyle } = await import("./corridorStore.ts");
+const { clearCorridor, endCorridor, keepCorridor, setCorridorStyle } = await import("./corridorStore.ts");
 const { keepLastRide, keepRoute, keptLocks, lastRideAdopter, removeKept, setKeptDeps } = await import("./offlineKeep.ts");
 const idb = await import("./offlineRouteStore.ts");
 const { deleteRanges } = idb;
@@ -80,6 +80,8 @@ test("a ride in the installed app after the map file is replaced leaves the kept
   await keepLastRide(request("#ride", B));
   await keepCorridor(B, true);
   await endCorridor(lastRideAdopter());
+  // The ride's own copy, which stays a day, would answer too.
+  await clearCorridor();
   await remove("#b");
   assert.deepEqual([await shown(A), await shown(B), stored()], ["v1", "v3", "v1,v3"]);
 });
@@ -177,4 +179,46 @@ test("a route kept before v0.49.0, its pieces keyed by place alone, shows with n
   await remove("#a");
   await remove("#b");
   assert.equal(pieces().length, 0);
+});
+
+/** The base map file's tile at `at`, from a page's archive: its file, or "blank". */
+async function tileAt({ basemapArchive }: typeof import("./corridorStore.ts"), at: LonLat): Promise<string> {
+  const { x, y } = lonLatToTile(at, 14);
+  const tile = await basemapArchive.getZxy(14, x, y).catch(() => undefined);
+  return tile ? Buffer.from(tile.data).toString("latin1", 0, 2) : "blank";
+}
+const newPage = async () => (await import(`./corridorStore.ts?page=${(page += 1)}`)) as typeof import("./corridorStore.ts");
+
+test("a page that read the base map with no signal, its file or a part of it, reads it once the signal is back", async () => {
+  server.file = "v1";
+  const opened = await newPage();
+  server.down = true;
+  assert.equal(await tileAt(opened, A[0]), "blank");
+  server.down = false;
+  assert.equal(await tileAt(opened, A[0]), "v1");
+  // The other end of the map: the header is known, this part's directory is not.
+  server.down = true;
+  assert.equal(await tileAt(opened, B[0]), "blank");
+  server.down = false;
+  assert.equal(await tileAt(opened, B[0]), "v1");
+  // The file replaced as the signal goes: its new header is lost too, then comes.
+  server.file = "v2";
+  server.stop = () => (server.down = true);
+  assert.equal(await tileAt(opened, [-77, 38.9]), "blank");
+  [server.down, server.stop] = [false, null];
+  assert.equal(await tileAt(opened, [-77, 38.9]), "v2");
+});
+
+test("a ride's map shows in the page opened again with no signal, before Resume, though the map had read the file before the ride", async () => {
+  server.file = "v1";
+  const riding = await newPage();
+  assert.equal(await tileAt(riding, A[0]), "v1");
+  riding.setCorridorStyle("/fonts/{fontstack}/{range}.pbf", "/sprite", [], () => "/tiles/stress/{z}/{x}/{y}.pbf");
+  await riding.keepCorridor(A, true);
+  server.down = true;
+  const again = await newPage();
+  assert.deepEqual([await tileAt(again, A[0]), await tileAt(again, A[1])], ["v1", "v1"]);
+  assert.equal(await tileAt(again, B[0]), "blank", "only the ride's own");
+  server.down = false;
+  await riding.clearCorridor();
 });

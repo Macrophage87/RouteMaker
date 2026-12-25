@@ -270,3 +270,12 @@ def test_the_rebuild_walks_the_platform_walkways():
     assert result.platform_walks == {1, 2, 3, 4}
     assert {1, 2, 3, 4} <= result.walk_bike, "the directions say walk your bike here"
     assert not ({1, 2, 3, 4} & result.sidewalk_rides), "walked, not ridden"
+
+
+def test_a_walk_starts_in_reach_in_northern_maine_too():
+    """The grid's cells are never narrower than SEED_M, or a way in just east is missed."""
+    lat = 47.5
+    step = math.degrees((sl.SEED_M - 0.1) / (6_371_008.8 * math.cos(math.radians(lat))))
+    for i in range(50):
+        here = (-68.0 + i * 0.00007, lat)
+        assert sl._Grid([(here[0] + step, lat)]).near(here, sl.SEED_M), here

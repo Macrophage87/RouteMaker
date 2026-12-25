@@ -24,6 +24,7 @@ import {
 } from "./lib/worstStretches.ts";
 import { showCalmerWays } from "./lib/calmerWayLayer.ts";
 import { InfoButton } from "./SettingRow.tsx";
+import { Bullets } from "./lib/bullets.ts";
 
 export interface CheckRouteProps {
   /** The route shown, which follows an opened file (`follows_file`). */
@@ -124,9 +125,9 @@ export function CheckRoute({ route, preset, dials, getMap, plan, onUse }: CheckR
         <h3 id="check-route-heading">{CHECK_HEADING}</h3>
         <InfoButton open={about} onToggle={() => setAbout((was) => !was)} controls={aboutId} about="busiest stretches" />
       </div>
-      <p className="hint setting-info" id={aboutId} hidden={!about}>
-        {CHECK_ABOUT}
-      </p>
+      <div className="hint setting-info" id={aboutId} hidden={!about}>
+        <Bullets text={CHECK_ABOUT} />
+      </div>
       {/* One line for a screen reader once every calmer way is looked for, not one per row (the review's a11y finding). */}
       <p className="visually-hidden" role="status">
         {ways.length === stretches.length && ways.every((w) => w !== null) ? checkedSaid(stretches.length, ways.filter((w) => w?.kind === "found").length) : ""}

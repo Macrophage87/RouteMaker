@@ -23,7 +23,7 @@
  * only reads, after its own, when the network fails; End ride never clears them. In the installed app,
  * End ride first hands what the ride kept to the last ride's kept route (`endCorridor(handOn)`).
  */
-import { FetchSource, PMTiles, ResolvedValueCache } from "pmtiles";
+import { FetchSource, PMTiles, ResolvedValueCache, SharedPromiseCache, type Entry, type Header, type Source } from "pmtiles";
 import { BASEMAP } from "../stressStyle.js";
 import {
   ByteBudget,
@@ -50,7 +50,7 @@ import { fetchTile, httpUrl } from "./stressProtocol.ts";
 export const CORRIDOR_BUCKET = "routemaker-corridor-v1";
 export const CORRIDOR_DB = "routemaker-corridor";
 /** Set while something may be kept, so the next page load knows to clear it (a time, never a place). */
-const STAMP_KEY = "routemaker.corridor";
+export const CORRIDOR_KEY = "routemaker.corridor";
 /** The kept tile's edit generation, beside it in Cache Storage. */
 const REV_HEADER = "X-Corridor-Rev";
 
@@ -89,7 +89,32 @@ function emptyStore(): RangeStore & { all(): Promise<KeptRange[]> } {
 const rangeStore = typeof indexedDB === "undefined" ? emptyStore() : indexedDbStore();
 // The routes kept for offline (lib/offlineRouteStore.ts, phase P3) answer after the ride's own store
 // when the network fails, so the installed app shows the map along a kept route with no signal.
-const source = new CorridorSource(new FetchSource(BASEMAP.path), rangeStore, budget, keptRanges);
+const source = new CorridorSource(new FetchSource(BASEMAP.path), rangeStore, budget, keptRanges, () => storedStamp() !== null);
+
+/**
+ * pmtiles' own cache keeps a header or a directory that failed to load, and answers every later read with that failure:
+ * one lost request left the base map blank until a reload. This one forgets a failure, so the next read asks again.
+ */
+export class AskAgainCache extends SharedPromiseCache {
+  private forgetFailed<T>(key: string, asked: Promise<T>): Promise<T> {
+    const held = this.cache.get(key);
+    asked.catch(() => this.cache.get(key) === held && this.cache.delete(key));
+    return asked;
+  }
+  override getHeader(from: Source): Promise<Header> {
+    return this.forgetFailed(from.getKey(), super.getHeader(from));
+  }
+  override getDirectory(from: Source, offset: number, length: number, header: Header, signal?: AbortSignal): Promise<Entry[]> {
+    // The key as pmtiles writes it (offlineMapFile.test.ts fails if that changes).
+    return this.forgetFailed(`${from.getKey()}|${header.etag || ""}|${offset}|${length}`, super.getDirectory(from, offset, length, header, signal));
+  }
+  override async invalidate(from: Source): Promise<void> {
+    const asked = super.invalidate(from);
+    const key = from.getKey();
+    this.invalidations.get(key)?.catch(() => this.invalidations.delete(key));
+    return asked;
+  }
+}
 
 /** Each base map file the kept routes have pieces of, by its header's key: read from the phone alone. */
 const keptFiles = new Map<string, PMTiles>();
@@ -122,7 +147,14 @@ class KeptRoutesArchive extends PMTiles {
 }
 
 /** The base map's archive for the pmtiles protocol (MapView adds it), keyed as the style's URL names it. */
-export const basemapArchive: PMTiles = new KeptRoutesArchive(source);
+export const basemapArchive: PMTiles = new KeptRoutesArchive(source, new AskAgainCache());
+
+/**
+ * The ride's own reader of the same file, new at each Start ride. The map's has the header and the directories in memory
+ * from before the ride, so it asks for neither again and they were not kept: a page opened again with no signal could
+ * not find the tiles that were.
+ */
+let rideArchive: PMTiles = basemapArchive;
 
 // ---- Stress tiles ---------------------------------------------------------------------------------
 
@@ -221,7 +253,7 @@ async function fetchExtras(signal: AbortSignal): Promise<void> {
 async function fetchJob(job: TileJob, signal: AbortSignal): Promise<boolean> {
   if (job.kind === "base") {
     const before = source.keepFailures;
-    await basemapArchive.getZxy(job.z, job.x, job.y, signal);
+    await rideArchive.getZxy(job.z, job.x, job.y, signal);
     return source.keepFailures === before;
   }
   const url = stressTileUrl(job.z, job.x, job.y);
@@ -251,7 +283,7 @@ let keptNow: { at: number; route: string } | null = null;
 function stamp(): void {
   if (!keptNow) return;
   try {
-    localStorage.setItem(STAMP_KEY, JSON.stringify({ ...keptNow, bytes: budget.bytes } satisfies CorridorStamp));
+    localStorage.setItem(CORRIDOR_KEY, JSON.stringify({ ...keptNow, bytes: budget.bytes } satisfies CorridorStamp));
   } catch {
     // No storage: the next page load clears anyway (sweepCorridor).
   }
@@ -259,7 +291,7 @@ function stamp(): void {
 
 function storedStamp(): string | null {
   try {
-    return localStorage.getItem(STAMP_KEY);
+    return localStorage.getItem(CORRIDOR_KEY);
   } catch {
     return null;
   }
@@ -273,7 +305,7 @@ async function clearKept(): Promise<void> {
   budget.reset();
   keptNow = null;
   try {
-    localStorage.removeItem(STAMP_KEY);
+    localStorage.removeItem(CORRIDOR_KEY);
   } catch {
     // As in stamp().
   }
@@ -290,6 +322,7 @@ function stopNow(): void {
   running = null;
   keepingStress = false;
   source.keeping = false;
+  rideArchive = basemapArchive;
   done = new Set();
 }
 
@@ -336,6 +369,7 @@ export async function keepCorridor(line: readonly LonLat[], first = false): Prom
   running = controller;
   keepingStress = true;
   source.keeping = true;
+  if (first) rideArchive = new PMTiles(source, new AskAgainCache());
   stamp();
   void keepSquares(line, controller.signal);
   const result = await prefetchCorridor(line, { fetch: fetchJob, extras: done.size ? undefined : fetchExtras, full: () => budget.full, signal: controller.signal, done });
@@ -427,7 +461,7 @@ export function copyCorridor(handOn: (kept: CorridorSnapshot) => Promise<void>):
 export function sweepCorridor(now: number = Date.now()): void {
   let due = true;
   try {
-    due = sweepDue(localStorage.getItem(STAMP_KEY), now);
+    due = sweepDue(localStorage.getItem(CORRIDOR_KEY), now);
   } catch {
     // Cannot tell: clear.
   }

@@ -18,7 +18,7 @@ import { t } from "./i18n.ts";
 import type { NoteIcon } from "./routeNotes.ts";
 import { FLOW_BANDS, chartKind, corkersFor, flowBand, gradeBand, shortStreet as abbreviate, usableProfile } from "./profileChart.ts";
 import { spanClass, usableSpans } from "./routeColours.ts";
-import { FACILITIES, HIGH_STRESS_LANE_MIN_TIER, MTB_LEVELS, MTB_TRAIL, relativeLuminance } from "../stressStyle.js";
+import { FACILITIES, facilityColour, HIGH_STRESS_LANE_MIN_TIER, MTB_LEVELS, MTB_TRAIL, relativeLuminance } from "../stressStyle.js";
 
 export type AheadView = "stress" | "elevation" | "flow" | "corkers";
 
@@ -217,7 +217,7 @@ export interface FacilityStretch {
   fromM: number;
   toM: number;
   facility: "path" | "protected" | "lane";
-  /** The map's rail colour (stressStyle.js FACILITIES). */
+  /** The map's rail colour, the dark map's on the dark map (stressStyle.js facilityColour). */
   color: string;
 }
 
@@ -245,8 +245,8 @@ export function facilityStretches(
       last.toM = toM;
       continue;
     }
-    const rail = FACILITIES.find((f: { facility: string }) => f.facility === facility) as { color: string };
-    out.push({ fromM, toM, facility, color: rail.color });
+    const rail = FACILITIES.find((f: { facility: string }) => f.facility === facility);
+    out.push({ fromM, toM, facility, color: facilityColour(rail) });
   }
   return out;
 }

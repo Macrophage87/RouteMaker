@@ -102,8 +102,8 @@ test("the spot link opens the map at the spot, street level, and only inside the
 
 test("the privacy note says the road's location may be shared, and never the rider's name or spot", async () => {
   const { SUGGEST_PRIVACY } = await import("./suggestions.ts");
-  assert.match(SUGGEST_PRIVACY, /road's location/);
-  assert.match(SUGGEST_PRIVACY, /never your name or the spot you clicked/);
+  assert.match(SUGGEST_PRIVACY.join(" "), /road's location/);
+  assert.match(SUGGEST_PRIVACY.join(" "), /Never shared: your name or the spot you clicked/);
 });
 
 test("v0.7.0 short form: the slider says each level, half steps as between two", () => {
