@@ -21,7 +21,8 @@
 # it as missing. The routers and the api are removed however it ends. DIR/.lock is held while it
 # runs and says "<pid> <build>". Exits 0 when there is a page.
 # Environment (for tests): CLOUD_AWS [aws], CLOUD_DOCKER [docker], CLOUD_SUDO [sudo],
-# CLOUD_REPORT_BUDGET_MIN [20], CLOUD_REPORT_READY_S [180].
+# CLOUD_REPORT_BUDGET_MIN [20], CLOUD_REPORT_READY_S [180],
+# CLOUD_REPORT_FACTS_S [3600].
 set -Euo pipefail
 
 clean=0
@@ -136,7 +137,7 @@ home_flag=()
 started=$(date +%s)
 # -m: each half is a process group of its own, which end() stops whole.
 set -m
-in_rebuild facts 3600 ./manage.py change_report --build-id "$build" \
+in_rebuild facts "${CLOUD_REPORT_FACTS_S:-3600}" ./manage.py change_report --build-id "$build" \
 	--old-build-id "$old_build" ${home_flag[@]+"${home_flag[@]}"} --out "$inside/facts.json" &
 facts_pid=$!
 set +m

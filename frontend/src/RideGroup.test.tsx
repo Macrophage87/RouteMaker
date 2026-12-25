@@ -4,6 +4,7 @@ import assert from "node:assert/strict";
 import { act } from "react";
 import { render } from "./testSupport/render.ts";
 import { RideGroup } from "./RideGroup.tsx";
+import { SameRideDialog } from "./SameRideDialog.tsx";
 import type { LonLat } from "./lib/geo.ts";
 import { rideOf } from "./lib/rideGroup.ts";
 import { newRideSecret, sealValue } from "./lib/rideSeal.ts";
@@ -86,4 +87,25 @@ test("not riding, a new alert is read from this page's own alert region", async 
   } finally {
     r.done();
   }
+});
+
+test("the dot question says who sees it, when and for how long, a line each, and describes the dialog with them", async () => {
+  const lines = async (broadcast: { id: string; lead: string | null; leading: boolean; secret: string } | null) => {
+    const screen = await render(<RideGroup type="group-ride" line={LINE} getMap={() => null} here={null} secret={newRideSecret()} broadcast={broadcast} riding />);
+    await until(() => screen.all("dialog").length > 0);
+    const dialog = screen.dialog(/^Show me as a dot to others on this ride\?$/);
+    const note = document.getElementById(dialog.getAttribute("aria-describedby")!)!;
+    const said = [...note.querySelectorAll("li")].map((li) => li.textContent);
+    await screen.unmount();
+    return said;
+  };
+  assert.deepEqual(await lines(null), ["Only while the app is open", "Only within 0.25 mi (400 m) of the route", "No name", "Position encrypted, gone after 2 minutes"]);
+  assert.deepEqual(await lines({ id: "line1", lead: "0".repeat(32), leading: false, secret: newRideSecret() }), ["Only while the app is open", "On or off the route", "No name", "Position encrypted, gone after 2 minutes"]);
+});
+
+test("Same ride or a new one? says why it asks, then what each answer does to the link", async () => {
+  const screen = await render(<SameRideDialog open onSame={() => {}} onNew={() => {}} onCancel={() => {}} />);
+  const dialog = screen.dialog("Same ride or a new one?");
+  assert.equal(dialog.querySelector("p")?.textContent, "This link went out over 12 hours ago.");
+  assert.deepEqual([...dialog.querySelectorAll("li")].map((li) => li.textContent), ["Same ride: the old link still works", "New ride: the old link won't show it"]);
 });

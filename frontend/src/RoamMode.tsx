@@ -98,7 +98,7 @@ import {
  * Roam's pauses (the owner, 2026-11-01: battery audit): not moving for 10 minutes (lib/ridePause.ts
  * roamStayPausedSaid), or hidden that long in a browser.
  */
-export const ROAM_HIDDEN_PAUSED = t("Roam paused while the page was in the background. Press Resume to continue.");
+export const ROAM_HIDDEN_PAUSED = t("Roam paused in the background. Press Resume.");
 
 /** No repair stands or place search given (a test's roam): those detours say they are unavailable. */
 const noPlaces = async () => null;
@@ -735,7 +735,7 @@ export function RoamMode({
     };
   }, []);
 
-  const slideHint = () => answer(t("Slide it to the right to end roam."));
+  const slideHint = () => answer(t("Slide right to end roam."));
   const on = roads?.on ?? null;
   // Outside the area the map covers (P11): its own head line, in place of a road and "Start riding".
   const outside = fix !== null && !insideCoverage(fix.point);

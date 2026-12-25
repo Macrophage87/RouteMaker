@@ -618,7 +618,7 @@ export const RideSection = planScoped(function RideSection(props: RideSectionPro
         stopsAndTurns={popout}
         advanced={popout ? <ShareSettings preset={preset} dials={dials} matching={matching} onLoad={choosePreset} /> : undefined}
       />
-      {/* Go's settings (the owner's pick, 2026-12-23); in Plan it tops the ride type dialog. */}
+      {/* Go's settings (the owner's pick, 2026-12-23); in Plan it ends the ride type dialog's More rides. */}
       {ask && go && <GoStartsOn go={go} own={ownList} id="ride-settings-go" />}
       {popout && <SaveOwnRideType preset={preset} dials={dials} matching={matching} />}
     </RideSettings>

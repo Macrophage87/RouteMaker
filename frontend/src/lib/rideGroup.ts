@@ -160,9 +160,11 @@ export const RIDE_SENT_KEY = "routemaker.own-ride-sent";
  * or a new one (2026-11-05). */
 export const SAME_RIDE_ASK_MS = 12 * 3600_000;
 export const SAME_RIDE_QUESTION = t("Same ride or a new one?");
-export const SAME_RIDE_LEAD = t("This ride's link went out more than 12 hours ago. A new ride gets a new link, so those with the earlier link do not see it.");
+export const SAME_RIDE_LEAD = t("This link went out over 12 hours ago.");
 /** The lead when the plan changed after its link went out (the owner, 2026-11-06: an edit keeps the ride only if asked). */
-export const SAME_RIDE_EDITED_LEAD = t("You changed the route after its link went out. A new ride gets a new link, so those with the earlier link do not see it.");
+export const SAME_RIDE_EDITED_LEAD = t("You changed the route after its link went out.");
+/** What each answer does to the link, a line each. */
+export const SAME_RIDE_CHOICES: readonly string[] = [t("Same ride: the old link still works"), t("New ride: the old link won't show it")];
 export const SAME_RIDE = t("Same ride");
 export const NEW_RIDE = t("New ride");
 
@@ -374,7 +376,10 @@ export function leadConsent(ride: string, token: string, now = Date.now(), store
 }
 
 export const CONSENT_QUESTION = "Show me as a dot to others on this ride?";
-export const CONSENT_NOTE = `Only while the app is open and you are within ${QUARTER_MILE} of the route. No name; positions are encrypted and gone after 2 minutes.`;
+const SHOWN_WHEN = "Only while the app is open";
+const SHOWN_HOW = ["No name", "Position encrypted, gone after 2 minutes"];
+/** What a Yes shows and for how long, a line each, seen and heard alike. */
+export const CONSENT_NOTE: readonly string[] = [SHOWN_WHEN, `Only within ${QUARTER_MILE} of the route`, ...SHOWN_HOW];
 /**
  * Whether a broadcast link one follows, once ready (its route shown, or a Roam broadcast's leader named), goes straight
  * into Ride mode (Stephen 2026-10-26: "Opening the broadcast mode should enter ride mode with the leader's dot shown"):
@@ -411,12 +416,7 @@ export function sharedAfterRide<T extends { own?: boolean }>(open: T | null): T 
 }
 
 /** On a broadcast: shown on or off the route, so the leader and the riders can find each other. */
-export const BROADCAST_CONSENT_NOTE = "Only while the app is open, on or off the route, so the leader and riders can find each other. No name; positions are encrypted and gone after 2 minutes.";
-/**
- * What the question shows, short (the 2026-10-28 audit, P6: asked as Start ride or Broadcast is pressed, over the
- * ride's first screen); a screen reader is given the full note (CONSENT_NOTE, BROADCAST_CONSENT_NOTE).
- */
-export const CONSENT_SHORT = "Only while the app is open. No name; gone in 2 min.";
+export const BROADCAST_CONSENT_NOTE: readonly string[] = [SHOWN_WHEN, "On or off the route", ...SHOWN_HOW];
 export const CONSENT_YES = "Yes";
 export const CONSENT_NO = "No";
 
@@ -718,43 +718,42 @@ export function riderTotal(dots: readonly ShownDot[], meShown: boolean): number 
 }
 
 /**
- * Said on request: the count, the nearest rider ahead (else behind) with its age, then the nearest of each
+ * Said on request, a line each: the count, the nearest rider ahead (else behind) with its age, then the nearest of each
  * other role on the ride by name: "Lead line, 1.2 mi (1.9 km) ahead. Sweep, 0.5 mi (0.8 km) behind."
  * The ride leader is said once, first, and left out of the nearest rider and the roles (review S4: a screen reader
  * said the one leader dot three times).
  */
-export function ridersSaid(dots: readonly ShownDot[], myAlongM: number | null, around: { here: LonLat | null } | null = null, meShown = false): string {
+export function ridersSaid(dots: readonly ShownDot[], myAlongM: number | null, around: { here: LonLat | null } | null = null, meShown = false): string[] {
   const count = `${countText(riderTotal(dots, meShown), around === null)}.`;
-  if (!dots.length) return count;
+  if (!dots.length) return [count];
   // No route (a broadcast from Roam): the leader and the nearest rider, each from you in a straight line.
   if (around) {
     const from = (d: ShownDot) => awayWords(around.here, [d.lon, d.lat]);
     const leader = dots.find((d) => d.leader);
-    const lead = leader ? ` ${dotName(leader.role, 0, null, true, from(leader))}, seen ${ageWords(leader.age_s)}.` : "";
+    const lead = leader ? `${dotName(leader.role, 0, null, true, from(leader))}, seen ${ageWords(leader.age_s)}.` : "";
     const here = around.here;
     const others = dots.filter((d) => !d.leader);
     const nearest = here ? others.sort((a, b) => haversineM(here, [a.lon, a.lat]) - haversineM(here, [b.lon, b.lat]))[0] : undefined;
-    const near = nearest ? ` Nearest rider ${from(nearest)}, seen ${ageWords(nearest.age_s)}.` : "";
-    return `${count}${lead}${near}`;
+    const near = nearest ? `Nearest rider ${from(nearest)}, seen ${ageWords(nearest.age_s)}.` : "";
+    return [count, lead, near].filter(Boolean);
   }
   if (myAlongM === null) {
     const leader = dots.find((d) => d.leader);
-    return leader ? `${count} ${dotName(leader.role, leader.alongM, null, true)}, seen ${ageWords(leader.age_s)}.` : count;
+    return leader ? [count, `${dotName(leader.role, leader.alongM, null, true)}, seen ${ageWords(leader.age_s)}.`] : [count];
   }
   const leader = dots.find((d) => d.leader);
-  const lead = leader ? ` ${dotName(leader.role, leader.alongM, myAlongM, true)}, seen ${ageWords(leader.age_s)}.` : "";
+  const lead = leader ? `${dotName(leader.role, leader.alongM, myAlongM, true)}, seen ${ageWords(leader.age_s)}.` : "";
   const others = dots.filter((d) => !d.leader);
   const ahead = others.filter((d) => d.alongM >= myAlongM).sort((a, b) => a.alongM - b.alongM)[0];
   const behind = others.filter((d) => d.alongM < myAlongM).sort((a, b) => b.alongM - a.alongM)[0];
   const nearest = ahead ?? behind;
   const which = ahead ? "ahead" : "behind";
-  const near = nearest ? ` Nearest rider ${which}, ${formatDistance(Math.abs(nearest.alongM - myAlongM))}, seen ${ageWords(nearest.age_s)}.` : "";
+  const near = nearest ? `Nearest rider ${which}, ${formatDistance(Math.abs(nearest.alongM - myAlongM))}, seen ${ageWords(nearest.age_s)}.` : "";
   const roles = RIDE_ROLES.filter((r) => r.id !== DEFAULT_ROLE)
     .map((r) => others.filter((d) => d.role === r.id).sort((a, b) => Math.abs(a.alongM - myAlongM) - Math.abs(b.alongM - myAlongM))[0])
     .filter((d): d is ShownDot => d !== undefined)
-    .map((d) => ` ${dotName(d.role, d.alongM, myAlongM)}.`)
-    .join("");
-  return `${count}${lead}${near}${roles}`;
+    .map((d) => `${dotName(d.role, d.alongM, myAlongM)}.`);
+  return [count, lead, near, ...roles].filter(Boolean);
 }
 
 // ---- following the leader -------------------------------------------------------------------------
@@ -956,11 +955,11 @@ export const CALL_911_HREF = "tel:911";
 
 /** Whether this device may send another alert now; else the sentence why not. */
 export function alertRefusal(sentAt: readonly number[], now: number): string | null {
-  if (sentAt.length >= ALERTS_PER_RIDE) return t("You have sent {count} alerts on this ride, the most one phone sends.", { count: ALERTS_PER_RIDE });
+  if (sentAt.length >= ALERTS_PER_RIDE) return t("Not sent. The limit is {count} alerts a ride.", { count: ALERTS_PER_RIDE });
   const last = sentAt[sentAt.length - 1];
   if (last !== undefined && now - last < ALERT_EVERY_MS) {
     const wait = Math.ceil((ALERT_EVERY_MS - (now - last)) / 1000);
-    return t("One alert a minute: you can send another in {wait} s.", { wait });
+    return t("Not sent. Try again in {wait} s.", { wait });
   }
   return null;
 }
@@ -1207,14 +1206,14 @@ export async function sendAlert(origin: string, ride: string, token: string, typ
   // The checks the server made on a plain alert, made here (it sees none of it). Nothing is sent without the key.
   const spot = sendable(p);
   const known = ALERT_KINDS[type].some((k) => k.id === kind) && (kind !== "other" || words !== "");
-  if (!seal || !spot || !known) return { ok: false, message: t("The alert was not sent; try again.") };
+  if (!seal || !spot || !known) return { ok: false, message: t("Alert not sent. Try again.") };
   const sealed = await sealValue(seal, "alert", { kind, text: words, lon: spot[0], lat: spot[1] });
   const answer = await post(origin, `/api/rides/${ride}/alerts`, { token, sealed }, send);
   if (answer.ok && typeof answer.body.id === "string") {
     const alert = asRideAlert({ id: answer.body.id, kind, text: words, lon: spot[0], lat: spot[1], age_s: 0, mine: true, count: 1, ids: [answer.body.id] });
     return { ok: true, alert };
   }
-  return { ok: false, message: typeof answer.body.error === "string" ? answer.body.error : t("The alert was not sent; try again.") };
+  return { ok: false, message: typeof answer.body.error === "string" ? answer.body.error : t("Alert not sent. Try again.") };
 }
 
 export async function clearAlert(origin: string, ride: string, token: string, id: string, send: Fetch = fetch): Promise<boolean> {
