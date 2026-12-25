@@ -235,7 +235,7 @@ test("a Group Ride plan changed after its link went out is asked about, Same rid
   assert.match(app, /const edited = !asked && !ride && !led && !riding && isRideLink\(preset, points\) && groupSecretOwn\.current && !wasRideSent\(groupSecret\) \? editedFrom\.current : null;/);
   // Same ride: the changed plan goes out under the secret that went out; New ride: under its own new one.
   assert.match(app, /if \(ask\.edited\) \{\s*editedFrom\.current = null;\s*if \(!same\) return ask\.then\(groupSecret\);\s*\/\/[^\n]*\n\s*markRideSent\(ask\.secret, Date\.now\(\), true\);\s*setGroupSecret\(ask\.secret\);\s*return ask\.then\(ask\.secret\);/);
-  assert.match(source("../SameRideDialog.tsx"), /<p id=\{leadId\}>\{lead\}<\/p>/);
+  assert.match(source("../SameRideDialog.tsx"), /<div id=\{leadId\}>\s*<p>\{lead\}<\/p>/);
   // Another ride type or a ride's end: nothing carried over to ask about (an opened link: planActions.test.tsx).
   assert.match(app, /if \(was !== preset\) editedFrom\.current = null;/);
   assert.match(app, /editedFrom\.current = null;\s*if \(groupSecretOwn\.current\) setGroupSecret\(\(ridden\) => ownSecrets\.current!\.renew\(ridden\)\);/);

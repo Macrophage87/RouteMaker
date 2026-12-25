@@ -1,7 +1,7 @@
 // The station and elevator icons, pixel by pixel.
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { LIGHT } from "@protomaps/basemaps";
+import { LIGHT } from "../testSupport/lightColours.ts";
 import { contrastRatio } from "../stressStyle.js";
 import { METRO_LINES, PENN_COLOUR } from "./railStations.ts";
 import { OUTLINE, STATION_ICON_PX, elevatorIcon, hexToRgb, stationIcon, type Raster } from "./stationIcons.ts";

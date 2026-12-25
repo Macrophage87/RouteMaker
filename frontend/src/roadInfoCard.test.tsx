@@ -1,0 +1,56 @@
+// The road card as a rider reads it (RoadInfoDialog.tsx): what stops them first, the level, one label and value a
+// line, and the raters' own words after the lines, or under the level where there are no lines.
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import { click, render } from "./testSupport/render.ts";
+import { RoadInfoDialog } from "./RoadInfoDialog.tsx";
+import type { RoadFact, SegmentInfo } from "./lib/roadInfo.ts";
+
+const fact = (id: string, label: string, value: string, kind: RoadFact["kind"] = "record", detail = "Source: DDOT."): RoadFact => ({ id, label, value, kind, source: "DDOT count", date: "2024", detail, input: true });
+const WHY = "Primary, three lanes, posted 30 mph: heavy multilane traffic.";
+const ROAD: SegmentInfo = {
+  found: true, title: "16th Street Northwest", kind: "Main road", tier: 4, step: 4, open: true, osm_way_id: 1, distance_m: 3, sections: [], attribution: ["© OpenStreetMap contributors (ODbL)"],
+  summary: [
+    { id: "stress", label: "Traffic stress", value: "LTS 4 · High stress: busy, fast traffic" },
+    { id: "why", label: "Why", value: WHY },
+    { id: "surface", label: "Surface", value: "Paved" },
+    { id: "bikes", label: "Bikes", value: "Allowed" },
+  ],
+  facts: [fact("speed", "Speed limit", "30 mph (48 km/h)"), fact("traffic", "Vehicles a day", "Not counted; about 1,200", "estimated", "Usually 400 to 3,000."), fact("lanes", "Lanes", "3 each way"), fact("setting", "Setting", "Urban")],
+  evidence: null,
+  narrative: WHY,
+};
+
+async function card(info: SegmentInfo) {
+  globalThis.fetch = (async (url: string) => (String(url).includes("/api/segment-info") ? new Response(JSON.stringify(info), { status: 200 }) : new Response("{}", { status: 503 }))) as typeof fetch;
+  const screen = await render(<RoadInfoDialog request={{ point: [-77, 38.9], origin: "spot" }} massRide={false} station={null} plan={{ count: 0, loop: false }} onClose={() => {}} onPlace={() => {}} />);
+  const { act } = await import("react");
+  await act(() => new Promise((resolve) => setTimeout(resolve, 10)));
+  return screen;
+}
+
+function inOrder(text: string, parts: string[]) {
+  let at = -1;
+  for (const part of parts) {
+    const next = text.indexOf(part, at + 1);
+    assert.ok(next > at, `"${part}" after the one before it, in: ${text}`);
+    at = next;
+  }
+}
+
+test("a road: the level, a line a fact, bike access, then the raters' words as they wrote them", async () => {
+  const screen = await card(ROAD);
+  inOrder(screen.text(), ["LTS 4", "3 each way", "30 mph (48 km/h)", "Not counted; about 1,200", "estimated", "Allowed", WHY, "Details and sources", "Urban"]);
+  await click(screen.button("About Vehicles a day"));
+  assert.match(screen.text(), /DDOT count, 2024\. Usually 400 to 3,000\./);
+});
+
+test("a road closed to bikes says so before its level", async () => {
+  const summary = ROAD.summary?.map((row) => (row.id === "bikes" ? { ...row, value: "Not allowed, military area" } : row));
+  inOrder((await card({ ...ROAD, open: false, summary })).text(), ["Not allowed, military area", "LTS 4", "3 each way"]);
+});
+
+test("an Avoid road, and a path with no facts, keep the reason with the level", async () => {
+  inOrder((await card({ ...ROAD, tier: 5, step: 5 })).text(), ["Avoid", WHY, "3 each way"]);
+  inOrder((await card({ ...ROAD, tier: 1, step: 1, facts: [] })).text(), ["LTS 1", WHY, "Allowed"]);
+});

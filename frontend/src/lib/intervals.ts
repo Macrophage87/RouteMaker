@@ -22,11 +22,11 @@ import { METRES_PER_MILE } from "./format.ts";
  * title, so the Go and Ride catalogs' check (Sheets.tsx imports this module) does not ask the other 18 languages for it.
  */
 const LABEL = "Interval stretches";
-const HINT = "3 minutes or more with no stops, busy crossings or sharp turns, flat or uphill.";
+const HINT = "3+ minutes, flat or uphill. No stops, busy crossings or sharp turns.";
 const MINUTES_LABEL = "Show intervals from";
 const UNAVAILABLE = "Interval stretches are unavailable for now.";
 const NONE = "No interval stretches yet: they arrive with the next map data update.";
-const LEGEND_TEXT = "Pink glow: an interval stretch, deeper for longer efforts. Arrows: ride it that way only (the other way goes downhill).";
+const LEGEND_TEXT = "Interval stretch. Arrows: ride that way only.";
 const LEGEND_NAME = "Interval stretches legend";
 const BAND = "{from} to {to} min";
 const BAND_LAST = "{from} min or more";

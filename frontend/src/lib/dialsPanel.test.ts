@@ -145,15 +145,15 @@ test("the top of the traffic slider says what it does, before it plans anything"
   assert.equal(panelView("default", dials, { ...dials, stress: 80 }).traffic.note, undefined);
   const near = panelView("default", dials, { ...dials, stress: 99 }).traffic.noteSaid ?? "";
   // The score's rate (8.5 at 99) capped by the worth bar every longer route must meet (435, "One rule": 4.4).
-  assert.match(near, /^Calm detour: up to about 4\.4 mi \(7\.1 km\) of extra riding for every mile of busy road \(LTS 3\)/);
+  assert.match(near, /^Rides up to about 4\.4 mi \(7\.1 km\) extra to avoid a mile of busy road \(LTS 3\)/);
   const low = panelView("default", dials, { ...dials, stress: 85 }).traffic.noteSaid ?? "";
-  assert.match(low, /^Calm detour: up to about 0\.6 mi/, "below the cap the rate decides");
-  assert.match(near, /Twice that for a heavy-traffic road \(LTS 4\)\. Three times that for a road best avoided\./);
+  assert.match(low, /^Rides up to about 0\.6 mi/, "below the cap the rate decides");
+  assert.match(near, /Heavy traffic \(LTS 4\): twice that\. Roads best avoided: 3 times that\./);
   assert.match(near, /many times the straight-line distance/);
   // The very top has no rate (OWNER-DECISIONS 256, 257, 271): the least stressful route towards the target distance.
   const topView = panelView("default", dials, { ...dials, stress: 100 }).traffic;
   const top = topView.note ?? "";
-  assert.match(top, /^Calmest: finds the least stressful route towards your target distance, within a set limit\./);
+  assert.match(top, /^Calmest: the least stressful route, within a distance limit\./);
   assert.doesNotMatch(top, /however far/, "the search has a ceiling (the spec review's NIT1)");
   // The description is read at every step: short, and the order is under "How this works" (the a11y review's N1).
   assert.ok(top.length < DESCRIPTION_MAX_CHARS, `${top.length} characters`);
@@ -161,12 +161,12 @@ test("the top of the traffic slider says what it does, before it plans anything"
   assert.equal(how, CALM_HOW());
   assert.match(how, /heavy-traffic roads \(LTS 4\) and very high stress junctions/);
   assert.match(how, /busy roads \(LTS 3\) and higher stress junctions/);
-  assert.match(how, /Hills slider\. Then it takes the shorter way\./);
-  assert.match(how, /A quiet street counts the same as a trail, except on Trailmaxxing, Cargo with passengers and Tandem, where low-stress streets \(LTS 2\) count a little extra\./);
+  assert.match(how, /Hills slider\. Last: takes the shorter way\./);
+  assert.match(how, /A quiet street counts the same as a trail\. On Trailmaxxing, Cargo with passengers and Tandem, low-stress streets \(LTS 2\) count a little extra\./);
   // Stephen 2026-12-11, of Novice and Nervous: "No cap" (its 1.4 times is gone).
-  assert.match(how, /Calm treats every road as one step busier and has no distance limit unless you set a target distance\./);
+  assert.match(how, /The Calm ride type treats every road as one step busier, with no distance limit unless you set a target\./);
   assert.doesNotMatch(how, /1\.4 times/);
-  assert.match(how, /no further than 1\.25 times your target distance, or 1\.6 times the usual route/);
+  assert.match(how, /Others stop at 1\.25 times your target, or 1\.6 times the usual route/);
   assert.equal(panelView("default", dials, { ...dials, stress: 99 }).traffic.how, undefined, "only the top has it");
   assert.equal(panelView("mass-ride", startDials("mass-ride")).traffic.how, undefined);
   // Miles first, to a tenth below ten miles, and a rate that rises with the position.
@@ -180,8 +180,8 @@ test("no note says the planner favors trails (OWNER-DECISIONS 257 supersedes 202
   // A quiet street counts the same as a trail: Trailmaxxing's note is the top's, as every ride type's.
   const dials = startDials("trailmaxxing");
   const note = panelView("trailmaxxing", dials).traffic.note ?? "";
-  assert.match(note, /^Calmest: finds the least stressful route towards your target distance/);
-  assert.match(panelView("trailmaxxing", dials).traffic.how ?? "", /A quiet street counts the same as a trail, except on Trailmaxxing, Cargo with passengers and Tandem, where low-stress streets \(LTS 2\) count a little extra\./);
+  assert.match(note, /^Calmest: the least stressful route, within a distance limit/);
+  assert.match(panelView("trailmaxxing", dials).traffic.how ?? "", /A quiet street counts the same as a trail\. On Trailmaxxing, Cargo with passengers and Tandem, low-stress streets \(LTS 2\) count a little extra\./);
   assert.doesNotMatch(CALM_HOW(), /favou?rs? trails/);
   assert.equal(panelView("trailmaxxing", dials, { ...dials, stress: 80 }).traffic.note, undefined);
   for (const preset of PRESETS) {
@@ -213,8 +213,8 @@ test("at the top of the traffic slider, seeking climbs says it only breaks ties,
   // Seeking climbs is Mountain Goat's alone since FOLLOWUP-HILLS-TOLERATE (242).
   const dials = { ...startDials("mountain-goat"), stress: STRESS_MAX, hills: 60 };
   const view = panelView("mountain-goat", dials);
-  assert.equal(view.hills.noteSaid, SEEK_CALM_NOTE());
-  assert.match(SEEK_CALM_NOTE(), /only chooses between equally calm routes, preferring the one that climbs more/);
+  assert.equal(view.hills.note, SEEK_CALM_NOTE());
+  assert.match(SEEK_CALM_NOTE(), /only choose between equally calm routes/);
   assert.notEqual(view.target, null, "the Target distance dial is still offered while seeking");
   // Below the top, seeking is the search among alternatives it was.
   assert.equal(panelView("mountain-goat", { ...startDials("mountain-goat"), hills: 60 }).hills.noteSaid, SEEK_NOTE());
@@ -222,7 +222,7 @@ test("at the top of the traffic slider, seeking climbs says it only breaks ties,
 
 test("at the top of the traffic slider, fine with hills says the calmest route decides (242)", () => {
   const view = panelView("trailmaxxing", { ...startDials("trailmaxxing"), hills: 60 });
-  assert.equal(view.hills.noteSaid, TOLERATE_CALM_NOTE());
+  assert.equal(view.hills.note, TOLERATE_CALM_NOTE());
   assert.equal(panelView("default", { ...startDials("default"), hills: 60 }).hills.noteSaid, TOLERATE_NOTE());
 });
 
@@ -238,7 +238,7 @@ test("each dial shows one short line, and its full note is read and is behind it
   // Mass Ride's locked slider keeps its note as it is.
   assert.equal(panelView("mass-ride", startDials("mass-ride")).traffic.noteSaid, undefined);
   for (const full of [SEEK_NOTE(), SEEK_CALM_NOTE(), TOLERATE_NOTE(), TOLERATE_CALM_NOTE(), AVOID_NOTE()]) {
-    const short = HILLS_NOTE_SHORT().get(full) ?? "";
+    const short = HILLS_NOTE_SHORT().get(full) ?? full;
     assert.ok(short.length > 0 && short.length <= 60, short);
   }
   assert.equal(panelView("default", dials, { ...dials, hills: 40 }).hills.note, "Climbs up to this grade cost only their time.");

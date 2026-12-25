@@ -1048,9 +1048,9 @@ def test_the_first_host_procedure_installs_both_agencies_volume_files() -> None:
             flag_values(tokens, "--volume-source"),
             flag_values(tokens, "--volume-year"),
         )
-        assert len(set(sources)) >= 2 and len(set(sources)) == len(sources), (
-            f"{name} installs the agencies {sources}; with one agency, or one twice, the "
-            "conflation step has nothing to arbitrate"
+        assert len(set(sources)) >= 2 and len(set(volumes)) == len(volumes), (
+            f"{name} installs the agencies {sources} from {volumes}; with one agency, or one "
+            "file twice, the conflation step has nothing to arbitrate"
         )
         assert set(sources) <= known, (
             f"{name} names agencies the installer refuses: {sorted(set(sources) - known)}"

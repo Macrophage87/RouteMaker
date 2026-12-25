@@ -148,8 +148,8 @@ test("a junction's heading names its roads and both levels in words; roads and j
 test("the button's note names the junction; the privacy note says only its location may be shared", () => {
   assert.equal(junctionNote("Oak Street and Elm Street"), "for the junction of Oak Street and Elm Street.");
   assert.equal(junctionNote("An unnamed junction"), "for this unnamed junction.");
-  assert.match(JUNCTION_PRIVACY, /junction's location/);
-  assert.match(JUNCTION_PRIVACY, /never your name or the spot you clicked/);
+  assert.match(JUNCTION_PRIVACY.join(" "), /junction's location/);
+  assert.match(JUNCTION_PRIVACY.join(" "), /Never shared: your name or the spot you clicked/);
 });
 
 test("approving a level short of Avoid where Avoid is approved warns first; anything else approves at once", () => {

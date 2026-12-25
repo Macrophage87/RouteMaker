@@ -512,6 +512,12 @@ test("the federal land, only Mass Ride's, is lazy too", () => {
   assert.equal(ruleFor(get("/assets/federal-land-Ef56.json"), ORIGIN), "lazy");
 });
 
+test("the Wilderness areas are lazy too: most riders never come near one", () => {
+  const names = ["assets/index-1.js", "assets/wilderness-Ef56.json"];
+  assert.deepEqual(precacheList(names), ["/assets/index-1.js"]);
+  assert.equal(ruleFor(get("/assets/wilderness-Ef56.json"), ORIGIN), "lazy");
+});
+
 test("install does not fetch a lazy asset", async () => {
   const scope = fakeScope({ network: site("b1") });
   installWorker(scope, { buildId: "b1", assets: ASSETS, lazy: ["/assets/federal-land-1.json"] });

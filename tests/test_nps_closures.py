@@ -363,12 +363,13 @@ def test_the_report_and_the_summary_name_the_unit():
 
 
 def test_the_nps_reason_comes_after_the_area_rules_and_before_the_track_rule():
-    assert tc.ORDER[:6] == (
+    assert tc.ORDER[:7] == (
         ra.MILITARY_NO_BICYCLE,
         ra.SECURED_NO_BICYCLE,
         ra.WORKS_NO_BICYCLE,
         ra.GOLF_NO_BICYCLE,
         ra.NPS_NO_BICYCLE,
+        ra.WILDERNESS_NO_BICYCLE,
         ra.TRACK_NO_BICYCLE,
     )
     assert ra.NPS_NO_BICYCLE == "nps_unpaved"

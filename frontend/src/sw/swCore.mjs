@@ -11,7 +11,7 @@
  * |-------------------------------------------|-------------------------------------------------------|
  * | navigation to / or /index.html            | network first, SHELL_TIMEOUT_MS or a 5xx: kept shell  |
  * | any other navigation                      | not intercepted (sign-in, the admin, /static, presets)|
- * | /assets/{federal-land,campsites}-*.json, lang-*.js | cache first; else fetched and kept on first use       |
+ * | /assets/{federal-land,campsites,wilderness}-*.json, lang-*.js | cache first; else fetched and kept on first use       |
  * | /assets/cell-*.json, cells-*.json (map cells) | the same, in a cache updates keep; one copy of each square |
  * | /assets/*                                 | precached at install; cache first                     |
  * | /favicon.*, /icons/*, /licenses.txt       | stale-while-revalidate                                |
@@ -56,7 +56,8 @@ export const SKIP_WAITING = "SKIP_WAITING";
 /**
  * Assets left out of the precache, so an install does not download them: the federal land (about 87 KB compressed;
  * lib/federalLand.ts), which only Mass Ride uses (review fe-perf-6), the Campsites layer's file (about 19 KB
- * compressed; lib/campsites.ts), loaded when the layer is turned on or a ride or Roam starts, and the languages'
+ * compressed; lib/campsites.ts), loaded when the layer is turned on or a ride or Roam starts, the Wilderness
+ * areas (about 103 KB compressed; app/wildernessNear.ts), loaded when the map first reaches one, and the languages'
  * catalogs (LANG_ASSET).
  * Fetched the first time the page asks, kept then in the build's cache (so it works offline after one use), and carried
  * into the next build's cache at its install while the file is unchanged.
@@ -67,7 +68,7 @@ export const SKIP_WAITING = "SKIP_WAITING";
  * downloaded at the install and not before the page starts.
  */
 export const LANG_ASSET = /^\/assets\/lang-([a-z]+)-[^/]*\.js$/;
-export const LAZY_ASSET = /^\/assets\/(?:(?:campsites|federal-land)-[^/]*\.json|lang-(?!es-)[^/]*\.js)$/;
+export const LAZY_ASSET = /^\/assets\/(?:(?:campsites|federal-land|wilderness)-[^/]*\.json|lang-(?!es-)[^/]*\.js)$/;
 
 /**
  * A map cell or the cells' manifest (lib/mapCellsPlugin.mjs); group 1 is which square of which layer, without the hash of

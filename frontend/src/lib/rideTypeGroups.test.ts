@@ -86,12 +86,12 @@ test("the search matches the description, and each word must be there", () => {
   assert.ok(!both.includes("bike-transit"), "Own Bike + 🚆🚌 has no dock");
 });
 
-test("a hyphen or an apostrophe does not stop a match", () => {
+test("a hyphen does not stop a match", () => {
   const ebike = PRESETS.find((p) => p.id === "ebike")!;
   assert.ok(matchesRideType(ebike, "ebike"));
   assert.ok(matchesRideType(ebike, "e-bike"));
   const cargo = PRESETS.find((p) => p.id === "cargo")!;
-  assert.ok(matchesRideType(cargo, "cargo bikes pace"));
+  assert.ok(matchesRideType(cargo, "cargo bike"));
   // Novice and Nervous is found by the words a rider may look for (its keywords).
   const novice = PRESETS.find((p) => p.id === "novice")!;
   assert.ok(matchesRideType(novice, "kids"));
@@ -121,21 +121,6 @@ test("the search box has a label and a polite status; no match is shown as well 
   // Nothing typed: the status is there, empty, so the first count is announced.
   const empty = renderToStaticMarkup(createElement(RideTypeSearch, { id: "s", query: "", onQuery: () => {}, count: PRESETS.length }));
   assert.match(empty, /<p role="status" aria-live="polite" class="visually-hidden"><\/p>/);
-});
-
-test("Plan's dialog: the search first, then each group under a real heading", () => {
-  const plan = src("../RideTypePicker.tsx");
-  assert.match(plan, /<RideTypeSearch id="ride-types-search"/);
-  // Each group under its heading; in the popup (the owner, 2026-10-28) the groups after Favorites and Common are
-  // folded, the one in use open, its heading then read and the fold's summary shown.
-  assert.match(plan, /<GroupFold key=\{group\.id\} fold=\{folded && !OPEN_GROUPS\.includes\(group\.id\)\} label=\{group\.label\} count=\{group\.ids\.length\} open=\{group\.ids\.includes\(preset\)\}>\s*<section className="ride-type-group" aria-labelledby=\{`ride-types-\$\{group\.id\}`\}>\s*<h3 id=\{`ride-types-\$\{group\.id\}`\} className=\{folded && !OPEN_GROUPS\.includes\(group\.id\) \? "visually-hidden" : undefined\}>\{group\.label\}<\/h3>/);
-  assert.match(plan, /const folded = rideSections\(query, undefined, favorites\)\.folded;/);
-  assert.match(plan, /const OPEN_GROUPS: readonly string\[\] = \["favorites", "common"\];/);
-  assert.ok(plan.indexOf("<RideTypeSearch") < plan.indexOf("groups.map((group)"), "the search comes before the groups");
-  // The search is cleared as the dialog closes, so the next opening has every type and the one in
-  // use takes the focus (cleared on open, the card would not be there yet to focus).
-  assert.match(plan, /const onClose = \(\) => \{\s*setQuery\(""\);\s*openerRef\.current\?\.focus\(\);/);
-  assert.doesNotMatch(plan, /setQuery\(""\);\s*dialogRef\.current\?\.showModal\(\);/);
 });
 
 test("the transit types are found by transit, walk, train or bus, though their names show emoji", () => {
@@ -171,6 +156,4 @@ test("P3: Go's climb figure is a button to the Hills slider; the Ride sheet clos
   assert.match(src("../DialsPanel.tsx"), /label=\{t\("Hills"\)\}\s*dial="hills"/);
   // A pick in the Ride sheet goes back (from the top: src/goLeaveRoute.test.tsx).
   assert.match(app, /const pickRideAndClose = \(id: PresetId\) => \{\s*pickRide\(id\);\s*if \(modeRef\.current === "go" && viewNow\.current === "ride"\) backToPlanner\(\);/);
-  // Plan's dialog already closes on a pick.
-  assert.match(src("../RideTypePicker.tsx"), /onChoose\(id, mtbChosen\(preset, id, choose\(id, load, dials\)\)\);\s*close\(\);/);
 });

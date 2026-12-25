@@ -52,14 +52,15 @@ export function dockChoices(stations: readonly NearbyStation[], pickupAt: LonLat
     .slice(0, DOCK_CHOICES);
 }
 
-/** Its button: the name, then how far and how much room. */
-export function dockChoiceLine(choice: DockChoice): string {
-  return t("{distance} away, {count} open docks", { distance: formatStationDistance(choice.distanceM), count: choice.docks });
+/** Its button, under the name: how much room, then how far. */
+export function dockChoiceLines(choice: DockChoice): string[] {
+  const room = choice.docks === 1 ? t("{n} open dock", { n: 1 }) : t("{n} open docks", { n: choice.docks });
+  return [room, t("{distance} away", { distance: formatStationDistance(choice.distanceM) })];
 }
 
 /** What the ride's card says, at each step of choosing. */
 export const DOCK_CHOOSE_HEADING = t("Where to dock?");
-export const DOCK_CHOOSE_LEDE = t("Docks near here that need bikes, nearest first, from the live counts.");
+export const DOCK_CHOOSE_LEDE = t("Docks that need bikes, nearest first. Live counts.");
 export const DOCK_FINDING = t("Finding docks that need bikes.");
 export const DOCK_NONE_NEEDS = t("No dock near here needs bikes right now.");
 export const DOCK_RETRY = t("Try again");

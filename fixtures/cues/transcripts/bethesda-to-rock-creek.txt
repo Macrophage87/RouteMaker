@@ -173,7 +173,7 @@
     0 s      0 m  #0 right Waverly St prepare: "In 80 feet, right onto Waverly Street." -> said, cut 0.7 s in
     1 s      8 m  #0 right Waverly St now (urgent): "Right now onto Waverly Street." -> said
     2 s     16 m  #1 right Montgomery Ave Cycletrack advance: "In 450 feet, right onto Montgomery Avenue Cycletrack." -> held 6.0 s, as "In 300 feet, right onto Montgomery Avenue Cycletrack."
-    9 s     72 m  #1 right Montgomery Ave Cycletrack prepare: "In 250 feet, right onto Montgomery Avenue Cycletrack." -> held 7.0 s, cut 0.7 s in, as "In 90 feet, right onto Montgomery Avenue Cycletrack."
+    9 s     72 m  #1 right Montgomery Ave Cycletrack prepare: "In 250 feet, right onto Montgomery Avenue Cycletrack." -> dropped
    17 s    137 m  #1 right Montgomery Ave Cycletrack now (urgent): "Right now onto Montgomery Avenue Cycletrack." -> said
    24 s    193 m  #2 crossing Wisconsin Ave prepare: "In 250 feet, cross Wisconsin Avenue." -> said
    33 s    266 m  #3 left Woodmont Ave Cycletrack advance: "In 700 feet, left onto Woodmont Avenue Cycletrack." -> said
@@ -222,8 +222,8 @@
   925 s   7443 m  #22 bear_right High Park Ln prepare: "In 250 feet, bear right, then immediately left." -> said
   933 s   7508 m  #22 bear_right High Park Ln now (urgent): "Keep right now." -> said
   937 s   7540 m  #23 left Blair Mill Rd now (urgent): "Left now onto Blair Mill Road." -> said
-  938 s   7548 m  #24 left Svc Rd advance: "In 400 feet, left onto the service road, then immediately bear left to stay on the service road." -> held 1.7 s
-  943 s   7588 m  #24 left Svc Rd prepare: "In 250 feet, left, then immediately bear left." -> held 4.0 s, as "In 200 feet, left, then immediately bear left."
+  938 s   7548 m  #24 left Svc Rd advance: "In 400 feet, left onto the service road, then immediately bear left to stay on the service road." -> held 1.7 s, as "In 350 feet, left onto the service road, then immediately bear left to stay on the service road."
+  943 s   7588 m  #24 left Svc Rd prepare: "In 250 feet, left, then immediately bear left." -> held 4.0 s, as "In 160 feet, left, then immediately bear left."
   951 s   7652 m  #24 left Svc Rd now (urgent): "Left now onto the service road." -> said
   958 s   7709 m  #25 bear_left Svc Rd now (urgent): "Keep left now." -> said
   959 s   7717 m  #26 left Svc Rd advance: "In 450 feet, left to stay on the service road, then immediately bear left to stay on the service road." -> held 0.5 s
@@ -279,6 +279,7 @@
   719 s   3857 m  #11 bear_left Leland St now (urgent): "Keep left now." -> said
   736 s   3948 m  #12 bear_left Path advance: "In 500 feet, cross Beach Drive, then right onto Rock Creek Trail." -> said
   754 s   4045 m  #12 bear_left Path prepare: "In 170 feet, cross Beach Drive, then right." -> said
+  767 s   4115 m  #13 right Rock Creek Trl now (urgent): "About here: Right now onto Rock Creek Trail." -> said
   791 s           note: "GPS is weak: turn cues paused."
   823 s   4415 m  #14 bear_right Rock Creek Trl advance: "In 500 feet, bear right to stay on Rock Creek Trail, then immediately left to stay on Rock Creek Trail." -> said
   841 s   4512 m  #14 bear_right Rock Creek Trl prepare: "In 170 feet, bear right, then immediately left." -> said

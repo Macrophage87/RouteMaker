@@ -230,7 +230,7 @@ function withoutMarks(name: string): string {
 
 const samePlace = (a: Ends[number], b: Ends[number]): boolean => haversineM(a, b) <= SAME_PLACE_M;
 
-/** This many routes of one trip share a row; two are two rows, each in its own place. */
+/** This many routes of one trip share a row; two are two rows, each in its own place (our default, unmeasured). */
 export const TRIP_FROM = 3;
 
 /** One row of the list: a route, and the others of its trip, most recent first ([] for a route of its own). */
@@ -292,8 +292,9 @@ interface Figure {
 /** The figure in a text, whole: "20 mi" is not in "120 mi epic", nor "5 mi" in "2.5 mi". "mi" finds "miles" too. */
 const written = (n: string, unit = "") => new RegExp(`(?<!\\d|\\d[.,])${n.replace(/[.,]/, "[.,]")}${unit && `[\\s-]*${unit === "mi" ? "mi(?:les?)?" : unit === "mile" ? "miles?" : unit}`}(?![\\p{L}\\d])`, "u");
 
-/** Each date's month and year as this language writes them, in its own calendar (Persian, Pashto, Thai), folded. */
-const datesWritten = new Map<string, { months: string[]; year: string }>();
+/** Each date's month and year as this language writes them, in its own calendar (Persian, Pashto, Thai), folded; and the
+ * day and month as a row shows them. */
+const datesWritten = new Map<string, { months: string[]; year: string; day: string }>();
 /** Any script's digits as 0 to 9: "۱۴۰۵" is 1405. A script's ten digits stand together, zero first. */
 const digits = (text: string): string =>
   text.replace(/\p{Nd}/gu, (d) => {
@@ -304,7 +305,7 @@ const digits = (text: string): string =>
   });
 /** The year of a date in the language's own calendar: "2569" in Thai for 2026. */
 const yearOf = (date: Date): string => /\d{4}/.exec(digits(date.toLocaleDateString(locale(), { year: "numeric" })))?.[0] ?? "";
-function writtenDate(date: Date): { months: string[]; year: string } {
+function writtenDate(date: Date): { months: string[]; year: string; day: string } {
   const key = `${locale()} ${date.toDateString()}`;
   let held = datesWritten.get(key);
   if (!held) {
@@ -313,17 +314,24 @@ function writtenDate(date: Date): { months: string[]; year: string } {
       date.toLocaleDateString(locale(), { month }),
       ...new Intl.DateTimeFormat(locale(), { month, day: "numeric" }).formatToParts(date).filter((p) => p.type === "month").map((p) => p.value),
     ]);
-    held = { months: [...new Set(months.map(tight))], year: yearOf(date) };
+    held = { months: [...new Set(months.map(tight))], year: yearOf(date), day: digits(tight(date.toLocaleDateString(locale(), { month: "short", day: "numeric" }))) };
     datesWritten.set(key, held);
   }
   return held;
 }
 
-/** Whether a word is this date's month ("nov", "november", or a number that is a word of it: "tháng 11") or its year.
- * Two Latin letters are too few to mean a month. */
-const inDate = (word: string, date: Date): boolean => {
-  const { months, year } = writtenDate(date);
-  return /^\p{Nd}{4}$/u.test(word) ? digits(word) === year : ((word.length > 2 || /[^a-z0-9]/.test(word)) && months.some((name) => name.startsWith(word))) || months.some((name) => name.split(" ").indexOf(word) > 0);
+/** Whether a word is this date's month: "nov", "november", or a number that is a word of it ("tháng 11"). Two Latin
+ * letters are too few to mean a month. */
+const inMonth = (word: string, date: Date): boolean => {
+  const { months } = writtenDate(date);
+  return ((word.length > 2 || /[^a-z0-9]/.test(word)) && months.some((name) => name.startsWith(word))) || months.some((name) => name.split(" ").indexOf(word) > 0);
+};
+/** Whether a word is this date's month or year, or the rest of the day as a row shows it ("20" of "Dec 20"), which counts
+ * only with its month among the `typed`. */
+const inDate = (word: string, date: Date, typed: readonly string[]): boolean => {
+  const { year, day } = writtenDate(date);
+  if (/^\p{Nd}{4}$/u.test(word)) return digits(word) === year;
+  return inMonth(word, date) || day === digits(word) || (day.split(" ").includes(digits(word)) && typed.some((other) => other !== word && inMonth(other, date)));
 };
 
 export interface Found {
@@ -354,11 +362,11 @@ export function findRows(rows: readonly LoadRow[], filter: string): Found[] {
     const unmet = figures.filter((f) => !f.isRow(row) && !f.inText.test(text));
     const left = words.filter((word) => !own.includes(word));
     // A month and a year typed together are one date's.
-    if (unmet.length === 0 && (left.length === 0 || row.dates.some((date) => left.every((word) => inDate(word, date))))) {
+    if (unmet.length === 0 && (left.length === 0 || row.dates.some((date) => left.every((word) => inDate(word, date, words))))) {
       out.push({ row, street: null });
       continue;
     }
-    const undated = left.filter((word) => !row.dates.some((date) => inDate(word, date)));
+    const undated = left.filter((word) => !row.dates.some((date) => inDate(word, date, words)));
     if (undated.length + unmet.length === 0) continue;
     const streets = row.streets.map((name) => ({ name, text: fold(name), words: searchable(name) }));
     if (!undated.every((word) => streets.some((s) => s.words.includes(word))) || !unmet.every((f) => streets.some((s) => f.inText.test(s.text)))) continue;

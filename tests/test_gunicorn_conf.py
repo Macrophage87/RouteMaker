@@ -4,11 +4,13 @@ own is retired after its request, but not while a later look for a calmer route 
 
 from __future__ import annotations
 
+import atexit
 import gc
 import logging
 import os
 import sys
 import threading
+import time
 import types
 
 import pytest
@@ -169,6 +171,7 @@ def test_the_module_sets_no_gunicorn_setting_but_the_hook() -> None:
         "post_worker_init",
         "pre_request",
         "post_request",
+        "worker_exit",
     }
 
 
@@ -344,3 +347,41 @@ def test_a_new_look_started_after_a_look_retired_the_worker_keeps_it(rss, monkey
     finally:
         gunicorn_conf._worker = None
     assert worker.alive is True
+
+
+def _left(code) -> tuple[int, bytes]:
+    """A forked child that leaves through the hook as gunicorn's worker does, by `sys.exit(code)`:
+    its exit code, and what was written on the way."""
+    read, write = os.pipe()
+    pid = os.fork()
+    if pid == 0:
+        status = 99  # the hook did not end the process
+        try:
+            atexit.register(os.write, write, b"atexit ")
+            threading.Thread(target=lambda: (time.sleep(0.1), os.write(write, b"thread "))).start()
+            try:
+                sys.exit(code)
+            finally:
+                gunicorn_conf.worker_exit(None, types.SimpleNamespace(pid=os.getpid()))
+        finally:
+            os._exit(status)
+    os.close(write)
+    with os.fdopen(read, "rb") as said:
+        written = said.read()
+    return os.waitstatus_to_exitcode(os.waitpid(pid, 0)[1]), written
+
+
+def test_a_leaving_worker_joins_its_threads_and_skips_the_teardown() -> None:
+    assert _left(0) == (0, b"thread atexit ")
+
+
+def test_a_worker_that_could_not_start_leaves_as_before() -> None:
+    assert _left(3)[0] == 99
+
+
+def test_the_exit_hook_never_ends_the_master() -> None:
+    # gunicorn calls it in the master for a worker that is already gone.
+    try:
+        sys.exit(0)
+    except SystemExit:
+        gunicorn_conf.worker_exit(None, types.SimpleNamespace(pid=os.getpid() + 1))

@@ -103,10 +103,10 @@ export function SuggestChange({ origin, wayId, title, current, point, halfSteps,
       )}
       {!sent && (
         <form onSubmit={onSubmit} noValidate aria-describedby={error ? id("error") : undefined}>
-          <p className="stress-editor-now">{t("Now:")}{" "}{suggestValueText(current)}.</p>
           <p className="stress-editor-extent">
             <span className="road-info-label">{t("This road piece:")}</span> {title}
           </p>
+          <p className="stress-editor-now">{t("Now:")}{" "}{suggestValueText(current)}</p>
           <div className="stress-editor-field">
             <label htmlFor={id("step")}>{SUGGEST_LEVEL_LABEL}</label>
             <div className="stress-editor-slider">
@@ -127,7 +127,7 @@ export function SuggestChange({ origin, wayId, title, current, point, halfSteps,
               </output>
             </div>
             <p id={id("ticks")} className="hint stress-editor-ticks">
-              {t("1 is the calmest, 5 is Avoid. The arrow keys move {step}; Home goes to 1 and End to 5.", { step: halfSteps ? t("half a step") : t("a whole step") })}
+              {t("1 is calmest, 5 is Avoid.")}
             </p>
           </div>
           <div className="stress-editor-field">
@@ -142,9 +142,12 @@ export function SuggestChange({ origin, wayId, title, current, point, halfSteps,
               aria-describedby={`${id("reason-help")}${error?.field === "reason" ? ` ${id("error")}` : ""}`}
               onChange={(event) => setReason(event.target.value)}
             />
-            <p id={id("reason-help")} className="hint">
-              {SUGGEST_PRIVACY} {countText(reason.trim(), SUGGEST_REASON_MAX)}.
-            </p>
+            <ul id={id("reason-help")} className="hint suggest-notes">
+              {SUGGEST_PRIVACY.map((line) => (
+                <li key={line}>{line}</li>
+              ))}
+              <li>{countText(reason.trim(), SUGGEST_REASON_MAX)}</li>
+            </ul>
           </div>
           <div className="stress-editor-buttons">
             <button type="submit" aria-disabled={sending ? true : undefined}>

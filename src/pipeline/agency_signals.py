@@ -58,8 +58,9 @@ import json
 import logging
 import math
 from collections import defaultdict
-from collections.abc import Iterable, Mapping, Sequence
+from collections.abc import Callable, Iterable, Mapping, Sequence
 from dataclasses import dataclass, field
+from functools import partial
 from pathlib import Path
 
 from . import signals, stage_timing
@@ -90,12 +91,23 @@ LICENCE_CONFIRMED = {
     # disclaimer only, as VDOT's traffic volume already read (the owner sent it,
     # 2026-10-19).
     "vdot": True,
+    # The owner to confirm each, then True (docs/SOURCES.md, "State road layers, Pennsylvania
+    # to Maine"). Connecticut's data is "for informational purposes only", at the user's own
+    # risk; no terms are stated for the other four.
+    "ctdot": False,
+    "penndot": False,
+    "penndot-2021": False,
+    "vtrans": False,
+    "mainedot": False,
+    # The New York State Terms of Use: a contract in which the user indemnifies the State.
+    "nysdot": False,
 }
 # Sources matched and reported but never marked: VDOT's list stops at October 2023,
 # and OSM is likely the better record there (the owner, 2026-10-19: "Since it's
 # stale, just report it for comparison. It's likely OSM is better."). Their rows
 # read "would add" in the report and the log counts them apart.
-REPORT_ONLY = frozenset({"vdot"})
+# The same goes for the 2021 export of Pennsylvania's signals.
+REPORT_ONLY = frozenset({"vdot", "penndot-2021"})
 SOURCES = frozenset(LICENCE_CONFIRMED)
 
 # Metres. JUNCTION_M covers a divided road's junction nodes around DDOT's point (on
@@ -374,6 +386,115 @@ def vdot_rows(doc: Mapping) -> tuple[list[dict], dict[str, int]]:
         return True, ""
 
     return _rows(doc, "vdot", keep=keep, kind=lambda props: _vdot_kind(props["ASSET_SUBTYPE"]))
+
+
+def _middle(geometry: Mapping) -> dict | None:
+    """The point halfway along a line's longest part, for a layer that draws a junction as a
+    short line; None for no line."""
+    from shapely.geometry import shape
+
+    if geometry.get("type") not in ("LineString", "MultiLineString"):
+        return None
+    drawn = shape(geometry)
+    if drawn.is_empty:
+        return None
+    longest = max(getattr(drawn, "geoms", [drawn]), key=lambda part: part.length)
+    point = longest.interpolate(0.5, normalized=True)
+    return {"type": "Point", "coordinates": [point.x, point.y]}
+
+
+# CTDOT's `INTS_TRAFFIC_CONTROL`: signalized with and without a pedestrian signal, and a
+# pedestrian hybrid beacon.
+CTDOT_SIGNALS = {"6": "signal", "7": "signal", "13": "hawk"}
+
+
+def ctdot_rows(doc: Mapping) -> tuple[list[dict], dict[str, int]]:
+    """CTDOT's intersections whose traffic control is a signal, each a short line along the
+    route and read at its middle."""
+    held = (
+        {**f, "geometry": _middle(f.get("geometry") or {})}
+        for f in doc["features"]
+        if f["properties"].get("INTS_TRAFFIC_CONTROL") in CTDOT_SIGNALS
+    )
+    return _rows(
+        {"features": held},
+        "ctdot",
+        kind=lambda props: CTDOT_SIGNALS[props["INTS_TRAFFIC_CONTROL"]],
+        id_fields=("INTS_INTER_ID",),
+    )
+
+
+def _equal(field_name: str, wanted: str):
+    def keep(props: Mapping) -> tuple[bool, str]:
+        value = props.get(field_name)
+        return value == wanted, f"{field_name} {value}"
+
+    return keep
+
+
+def nysdot_rows(doc: Mapping) -> tuple[list[dict], dict[str, int]]:
+    """NYSDOT's three-color signals still in use; the layer lists street lights and beacons too."""
+
+    def keep(props: Mapping) -> tuple[bool, str]:
+        if props.get("RETIRED") not in (None, ""):
+            return False, "retired"
+        return _equal("SIGNALTYPE", "3-Color Signal")(props)
+
+    return _rows(doc, "nysdot", keep=keep, id_fields=("OBJECTID",))
+
+
+@dataclass(frozen=True)
+class StateSignals:
+    """One signal list of a state from Pennsylvania to Maine: how its records are read, and
+    terms the owner has not accepted (`--accept-terms`)."""
+
+    rows: Callable[[Mapping], tuple[list[dict], dict[str, int]]]
+    terms: str | None = None
+
+
+# By the name each was fetched under (`--state-layer`). Pennsylvania's three lists share the
+# state's signal number, and the current ones come first, so 2021's adds only what they lack.
+STATE_SIGNALS = {
+    "penndot-signals-live": StateSignals(
+        partial(
+            _rows, source="penndot", keep=_equal("STATUS", "Operational"), id_fields=("TSAMS_ID",)
+        )
+    ),
+    "penndot-signals-dvrpc": StateSignals(
+        partial(
+            _rows,
+            source="penndot",
+            keep=_equal("DEVICE_STA", "Operational"),
+            id_fields=("TSAMS_SIGN",),
+        )
+    ),
+    "penndot-signals-2021": StateSignals(
+        partial(
+            _rows,
+            source="penndot-2021",
+            id_prefix="penndot",
+            keep=_equal("DEVICE_STA", "Operational"),
+            id_fields=("TSAMS_SIGN",),
+        )
+    ),
+    "ctdot-intersections": StateSignals(ctdot_rows),
+    "vtrans-signals-state": StateSignals(
+        partial(_rows, source="vtrans", id_fields=("SIGNALID", "GLOBALID"))
+    ),
+    "vtrans-signals-town": StateSignals(partial(_rows, source="vtrans")),
+    "mainedot-signals": StateSignals(
+        partial(
+            _rows,
+            source="mainedot",
+            keep=_equal("SIGNAL_BEACON", "Signal"),
+            id_fields=("ASSET_SYS_ID",),
+        )
+    ),
+    "nysdot-signals": StateSignals(
+        nysdot_rows,
+        terms="the New York State Terms of Use are a contract, and the user indemnifies the State",
+    ),
+}
 
 
 def load(path: Path) -> tuple[Signal, ...]:

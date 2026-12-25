@@ -37,9 +37,10 @@ import {
 } from "./stressStyle.js";
 import { setStressPalette } from "./lib/mapGlue.ts";
 import { ROUTE_BLUE, ROUTE_BLUE_DARK_MAP, ROUTE_CASING_CVD, ROUTE_CASING_CVD_DARK_MAP, casingOnMap, routePaint } from "./lib/routeColours.ts";
-import { DARK_PAINT, MASK_DARK, MASK_EDGE_DARK, SCENIC_DARK_COLOUR, applyDarkPaint, withDarkPaint } from "./lib/darkPaint.ts";
+import { baseSurfaces } from "./testSupport/baseSurfaces.ts";
+import { DARK_PAINT, GHOST_LAYER, GHOST_PAINT, MASK_DARK, MASK_EDGE_DARK, SCENIC_DARK_COLOUR, applyDarkPaint, withDarkPaint } from "./lib/darkPaint.ts";
 import { MAP_DARK_CLASS, applyMapFlavour, basemapLayers, basemapPaintChanges, flavourColours, isDark, mapFlavourFor, nextLightChange, overlayDarkPaint, overlayLightPaint, spriteFor } from "./lib/mapFlavour.ts";
-import { COVERAGE_MASK_LAYERS } from "./lib/mapGlue.ts";
+import { coverageMaskLayers } from "./lib/mapGlue.ts";
 import { DC_MASK_LAYERS } from "./lib/dcBoundary.ts";
 import { SCENIC_CASING_LAYER, SCENIC_COLOUR, scenicCasingLayer, scenicPointLayers } from "./lib/scenicLayer.ts";
 import { OUTLINE, OUTLINE_DARK_MAP, stationIcon } from "./lib/stationIcons.ts";
@@ -124,9 +125,8 @@ test("the premise: the dark flavour has the light one's layers, ids and layout a
   assert.ok(changes.some((c) => c.id === "earth" && c.name === "fill-color"));
 });
 
-test("the dark flavour's background is its earth, so beyond the archive is as dark as the land; the light one is Protomaps' own", () => {
+test("the dark flavour's background is its earth, so beyond the archive is as dark as the land; the light one's ground is this app's (lightGround.test.ts)", () => {
   assert.equal(flavourColours("dark").background, flavourColours("dark").earth);
-  assert.deepEqual(flavourColours("light"), namedFlavor("light"));
 });
 
 test("the dark map's land is lifted off near-black (the owner, 2026-11-01: \"almost pure black\"), still darker than its roads", () => {
@@ -149,13 +149,16 @@ test("the light map's tiers are untouched: tiersFor without the dark map is as b
       const light = tiersFor(palette, strong);
       assert.deepEqual(tiersFor(palette, strong, false), light);
       tiersFor(palette, strong, true).forEach((tier: Tier & { darkMap?: boolean }, i: number) => {
-        const { casing: _c, darkMap: _d, half, ...rest } = tier;
-        const { casing: _lc, half: lightHalf, ...lightRest } = light[i];
+        const { casing: _c, gap, darkMap: _d, half, ...rest } = tier;
+        const { casing: _lc, gap: lightGap, half: lightHalf, ...lightRest } = light[i];
+        // LTS 4's edge is a pale red, not a closed road's white (2026-12-24); the gaps show the casing, as the map draws them.
+        const edge = tier.tier === 4 ? DARK_MAP.redCasing : DARK_MAP.casing;
+        assert.equal(gap, tier.casing === light[i].casing || tier.tier === 2 ? lightGap : tier.casing, `${palette} ${tier.short}'s gaps`);
         assert.deepEqual(rest, lightRest, `${palette} ${tier.short}`);
-        assert.ok(tier.casing === light[i].casing || tier.casing === DARK_MAP.casing);
-        // A half step keeps its colour; its ring or casing alone may go white.
+        assert.ok(tier.casing === light[i].casing || tier.casing === edge);
+        // A half step keeps its colour; its ring or casing alone may change.
         assert.equal(half?.color, lightHalf?.color);
-        for (const part of ["ring", "casing"] as const) assert.ok(half?.[part] === lightHalf?.[part] || half?.[part] === DARK_MAP.casing, `${tier.short} half ${part}`);
+        for (const part of ["ring", "casing"] as const) assert.ok(half?.[part] === lightHalf?.[part] || half?.[part] === edge, `${tier.short} half ${part}`);
       });
     }
   }
@@ -223,7 +226,7 @@ test("the premise: without its dark-map casing the default's LTS 4 and the colou
   const lts4 = tiersFor(DEFAULT_PALETTE)[3];
   assert.ok(legible(lts4, DARK_MAP.topSurface) < FLOOR);
   assert.ok(legible(tiersFor("cvd")[2], DARK_MAP.topSurface) < FLOOR);
-  assert.equal(tiersFor(DEFAULT_PALETTE, false, true)[3].casing, DARK_MAP.casing);
+  assert.equal(tiersFor(DEFAULT_PALETTE, false, true)[3].casing, DARK_MAP.redCasing);
   assert.equal(tiersFor("cvd", false, true)[2].casing, DARK_MAP.casing);
 });
 
@@ -280,12 +283,19 @@ test("the masks darken what is outside on the dark map, and their edges are 3:1 
     assert.ok(light.has(id), id);
     for (const name of Object.keys(paint)) assert.notEqual(light.get(id)?.[name], undefined, `${id} ${name}`);
   }
-  assert.ok(COVERAGE_MASK_LAYERS.every((l) => l.id in DARK_PAINT) && DC_MASK_LAYERS.every((l) => l.id in DARK_PAINT));
+  assert.ok(coverageMaskLayers().every((l) => l.id in DARK_PAINT) && DC_MASK_LAYERS.every((l) => l.id in DARK_PAINT));
   assert.ok(SCENIC_CASING_LAYER in DARK_PAINT);
 });
 
+test("the route before the last change is 3:1 on every dark surface, as it is on every light one", () => {
+  const { paint } = withDarkPaint({ id: GHOST_LAYER, paint: GHOST_PAINT }, true);
+  for (const [colour, surfaces] of [[paint["line-color"], darkSurfaces()], [GHOST_PAINT["line-color"], baseSurfaces()]] as const) {
+    for (const [name, surface] of Object.entries(surfaces)) assert.ok(contrastRatio(over(colour, paint["line-opacity"], surface), surface) >= FLOOR, `${colour} on ${name}`);
+  }
+});
+
 test("withDarkPaint: the dark paint over the layer's own on the dark map; the layer as given on the light one", () => {
-  const layer = { ...COVERAGE_MASK_LAYERS[0] };
+  const layer = { ...coverageMaskLayers()[0] };
   assert.deepEqual(withDarkPaint(layer, false), layer);
   assert.deepEqual(withDarkPaint(layer, true).paint, { ...layer.paint, ...DARK_PAINT["coverage-mask"] });
   const other = { id: "route-line", paint: { "line-color": "#123456" } };
@@ -432,7 +442,7 @@ test("closures on the dark map need no colour of their own: the white casing mee
     assert.ok(casedWorst(colour, 1, "#ffffff", 1) >= FLOOR, colour);
   }
   const mapView = readFileSync(new URL("./MapView.tsx", import.meta.url), "utf8");
-  assert.match(mapView, /id: "closure-casing",\s*type: "line",\s*source: CLOSURE_SOURCE,\s*layout: \{[^}]*\},\s*paint: \{ "line-color": "#ffffff", "line-width": 9 \}/);
+  assert.match(mapView, /id: "closure-casing",\s*type: "line",\s*source: CLOSURE_SOURCE,\s*layout: \{[^}]*\},\s*paint: \{ "line-color": "#ffffff", "line-width": closeIn\(9\) \}/);
 });
 
 test("a closed station's grey ring is a light grey on the dark map, 3:1 on every dark surface; the light map's stays", () => {
@@ -561,7 +571,7 @@ test("the switch is in place: the base paint, the sprite, the root's class, the 
     assert.equal(darkMapOn(), false);
     assert.equal(told, 2);
     assert.equal(map.paint.get("earth|fill-color"), flavourColours("light").earth);
-    assert.equal(map.paint.get("coverage-mask|fill-color"), COVERAGE_MASK_LAYERS[0].paint["fill-color"]);
+    assert.equal(map.paint.get("coverage-mask|fill-color"), coverageMaskLayers()[0].paint["fill-color"]);
     assert.ok(!classes.has(MAP_DARK_CLASS));
     assert.equal(map.sprites.at(-1), spriteFor("https://x.example", "light"));
     assert.equal(routePaint(true, false).casingColor, ROUTE_BLUE);
@@ -580,7 +590,7 @@ test("the switch is in place: the base paint, the sprite, the root's class, the 
 test("applyDarkPaint leaves a layer not on the map alone (it takes its paint when added)", () => {
   const map = fakeMap(["coverage-edge"]);
   applyDarkPaint(map, true, overlayLightPaint());
-  assert.deepEqual([...map.paint.keys()], ["coverage-edge|line-color"]);
+  assert.deepEqual([...map.paint.keys()], ["coverage-edge|line-color", "coverage-edge|line-width"]);
 });
 
 // The labels and lines a review found still white-haloed or near-black on the dark map (the owner, 2026-11-01: battery audit).
@@ -599,7 +609,7 @@ test("place names on the dark map: light text on the street names' dark halo, 7:
       assert.equal(dark["text-halo-color"], ROAD_LABEL.darkHalo, id);
       const ratio = contrastRatio(dark["text-color"] as string, ROAD_LABEL.darkHalo);
       assert.ok(ratio >= (strong ? 15 : 7), `${id} ${strong ? "strong" : "plain"} ${ratio.toFixed(2)}:1`);
-      const kind = id === "places_locality" ? PLACE_LABEL.town : PLACE_LABEL.neighbourhood;
+      const kind = id === "places_subplace" ? PLACE_LABEL.neighbourhood : PLACE_LABEL.town;
       assert.deepEqual(placeLabelPaint(id, strong, false), {
         "text-color": strong ? kind.strongColor : kind.color,
         "text-halo-color": "#ffffff",

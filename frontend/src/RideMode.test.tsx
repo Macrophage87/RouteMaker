@@ -104,7 +104,7 @@ test("a hard move at a rated junction: the turn card is bordered in its level's 
   assert.doesNotMatch(plain.textContent ?? "", /LTS 4/);
 });
 
-// ---- A re-route and the next via point (lib/navigate.ts viaSkipLimitS, NEAR_VIA_M), ridden through RideMode itself:
+// ---- A re-route and the next via point (lib/replanning.ts viaSkipLimitS, NEAR_VIA_M), ridden through RideMode itself:
 // the fixes from its position watch, its requests to a fake planner (the v0.31.0 release review).
 
 const KX = 111_195 * Math.cos((38.9 * Math.PI) / 180);
@@ -135,7 +135,7 @@ function easterly(from: LonLat, metres: number, viaM?: number): RouteResponse {
  * The planned ride: 4,000 m due east, a via point at 2,000 m. The fake planner's way through the via point reaches it
  * 420 s (7 minutes) later than the planned route would from the rider's place; its way without it goes straight on.
  */
-async function viaRide(over: { noRouteToEnd?: boolean; turnsAtM?: number; offline?: boolean; loop?: boolean; held?: Promise<void>; network?: boolean | object; left?: LeftRide } = {}) {
+async function viaRide(over: { noRouteToEnd?: boolean; turnsAtM?: number; offline?: boolean; loop?: boolean; held?: Promise<void>; network?: boolean | object; left?: LeftRide; closures?: object[]; known?: string[] } = {}) {
   const points = over.left?.points ?? [along(0), VIA_MARKS.via(along(2000)), along(4000)];
   const planned = over.left?.route ?? { ...easterly(along(0), 4000, 2000), ...(over.offline ? { offline: true, phone_plan: true } : {}) };
   // Set while the phone has no signal.
@@ -145,6 +145,8 @@ async function viaRide(over: { noRouteToEnd?: boolean; turnsAtM?: number; offlin
   const realFetch = globalThis.fetch;
   globalThis.fetch = (async (url: string, init?: RequestInit) => {
     if (over.network && String(url) === "/api/offline/network" && !signal.lost) return new Response(JSON.stringify(over.network === true ? STREETS : over.network), { status: 200 });
+    if (over.closures && /closures\/stamp$/.test(String(url))) return new Response(JSON.stringify({ stamp: "s" }), { status: 200 });
+    if (over.closures && /closures\/check$/.test(String(url))) return new Response(JSON.stringify({ closures: over.closures }), { status: 200 });
     if (String(url) !== "/api/route") return new Response("{}", { status: 404 });
     const body = JSON.parse(String(init?.body)) as { points: LonLat[]; left_line?: LonLat[] };
     asked.push(body.points);
@@ -163,7 +165,7 @@ async function viaRide(over: { noRouteToEnd?: boolean; turnsAtM?: number; offlin
   let send: ((position: unknown) => void) | null = null;
   const geo = { isSecureContext: true, geolocation: { watchPosition: (ok: (p: unknown) => void) => ((send = ok), 1), clearWatch: () => {}, getCurrentPosition: () => {} } };
   const element = ride();
-  const screen = await render(<RideMode {...element.props} route={planned} points={points} loop={over.left?.loop ?? over.loop === true} replans={over.left?.replans ?? null} keepLeft={!!over.network} geoEnv={geo as never} />);
+  const screen = await render(<RideMode {...element.props} route={planned} points={points} loop={over.left?.loop ?? over.loop === true} replans={over.left?.replans ?? null} keepLeft={!!over.network} knownClosures={over.known} geoEnv={geo as never} />);
   // The phone's clock, moved on 3 s a fix, so the fixes' own times (rideWatch.ts fixTime) and the ride's clocks agree.
   const realNow = Date.now;
   let at = realNow();
@@ -495,6 +497,133 @@ for (const { has, network, pack, early, read, found } of [
         await r.screen.unmount();
       }
     }));
+}
+
+/** A Street alone, with nothing beside it. */
+const ONE_STREET = { ...STREETS, edges: Array.from({ length: 26 }, (_, c) => [c, c + 1, 200, 2, 0, 0]).flat() };
+for (const { has, network } of [
+  { has: "a map with no other street", network: ONE_STREET },
+  { has: "no map", network: false },
+]) {
+  test(`Go round with no signal and ${has}: no way round is said, never the way to the line the rider is on, and it is asked again as the signal returns`, async () => {
+    const r = await viaRide({ network });
+    try {
+      await r.rideEast(0, 1000);
+      r.loseSignal();
+      await click(r.screen.button(ROAD_CLOSED_NAME));
+      await r.settle();
+      assert.match(r.screen.text(), /No way round found\. No signal: the planned route is still shown\./);
+      assert.doesNotMatch(r.screen.text(), /The planned route is [\d.]+ (feet|ft)/);
+      assert.ok(await r.signalBack(), "asked again");
+      assert.match(r.screen.text(), /New route found\./);
+      // Found: nothing more is owed.
+      assert.equal(await r.signalBack(), undefined);
+    } finally {
+      r.done();
+    }
+  });
+}
+
+test("Go round with no signal: the way round found on the phone keeps off the stretch marked closed", async () => {
+  const r = await viaRide({ network: true });
+  try {
+    await r.rideEast(0, 1170);
+    r.loseSignal();
+    await click(r.screen.button(ROAD_CLOSED_NAME));
+    await r.settle();
+    assert.ok(r.screen.text().includes(REPLAN_OFFLINE));
+    await r.fix(along(1170), 270);
+    assert.match(r.screen.text(), /0.1 mi.*Right onto Cross St/);
+  } finally {
+    r.done();
+  }
+});
+
+// Closures on the route when the ride starts (lib/closureWatch.ts): those Start ride showed are known, any other is news.
+const CLOSURE = { id: "c1", kind: "closed", road: null, title: "Closed", from_m: 1300, to_m: 1390, end: null, source: "dc", text: "" };
+
+test("a closure Start ride did not show is asked about in the ride, by the street's name, and said once more just before it where not answered", async () => {
+  const r = await viaRide({ closures: [CLOSURE], known: ["another"] });
+  try {
+    await r.settle();
+    await r.rideEast(900, 1000);
+    assert.match(r.screen.text(), /Road closed ahead · .*A StreetReroute around it/);
+    await r.rideEast(1015, 1135);
+    assert.doesNotMatch(r.screen.text(), /Reroute around it/);
+    assert.doesNotMatch(r.screen.text(), /Road closed ahead/);
+    await r.rideEast(1150, 1165);
+    assert.match(r.screen.text(), /Road closed ahead, 4[\d]0 ft \(\d+ m\): A Street/);
+  } finally {
+    r.done();
+    await r.screen.unmount();
+  }
+});
+
+test("a closure Start ride showed is not asked about again", async () => {
+  const r = await viaRide({ closures: [CLOSURE], known: ["c1"] });
+  try {
+    await r.settle();
+    await r.rideEast(900, 1165);
+    assert.doesNotMatch(r.screen.text(), /Road closed ahead/);
+  } finally {
+    r.done();
+    await r.screen.unmount();
+  }
+});
+
+test("Reroute around a closure ahead with no signal: the way found on the phone keeps off it, and joins the route past it", async () => {
+  const r = await viaRide({ closures: [CLOSURE], known: [], network: true });
+  try {
+    await r.settle();
+    await r.rideEast(1095, 1170);
+    await r.settle();
+    const ask = r.screen.all("button", "Reroute around it")[0];
+    r.loseSignal();
+    await click(ask);
+    await r.settle();
+    assert.ok(r.screen.text().includes(REPLAN_OFFLINE), r.screen.text());
+    await r.fix(along(1170), 90);
+    // Off A Street at the corner before it.
+    assert.match(r.screen.text(), /In 98 ft \(30 m\)Left onto Cross St/);
+  } finally {
+    r.done();
+    await r.screen.unmount();
+  }
+});
+
+test("Go round with no signal, the closed stretch ridden past: nothing is asked as the signal returns", async () => {
+  const r = await viaRide();
+  try {
+    await r.rideEast(0, 1000);
+    r.loseSignal();
+    await click(r.screen.button(ROAD_CLOSED_NAME));
+    await r.settle();
+    await r.rideEast(1015, 1210);
+    assert.equal(await r.signalBack(), undefined);
+  } finally {
+    r.done();
+  }
+});
+
+for (const back of [false, true]) {
+  test(`Go round pressed off the line with no signal, ${back ? "then back on it: nothing is asked" : "still off it: asked again"} as the signal returns`, async () => {
+    const r = await viaRide();
+    try {
+      await r.rideEast(0, 1000);
+      r.loseSignal();
+      for (let n = 15; n <= 150; n += 15) await r.fix(along(1000, n), 0);
+      await r.settle();
+      await click(r.screen.all("button", ROAD_CLOSED_NAME)[0]);
+      await r.settle();
+      if (back) {
+        for (let n = 135; n >= 0; n -= 15) await r.fix(along(1000, n), 180);
+        await r.rideEast(1015, 1300);
+      }
+      assert.equal(!!(await r.signalBack()), !back);
+    } finally {
+      r.done();
+    }
+  });
 }
 
 test("on a rough route as the signal returns, no route from the server: the ride goes on as it is, nothing said", async () => {

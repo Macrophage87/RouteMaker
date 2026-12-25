@@ -545,15 +545,15 @@ def _print_install_instructions(ctx: Context) -> None:
 MANUAL_A4 = """
 --- A4, by hand: install the reference data (docs/OPERATIONS.md step 6) ----------
 1. Put the three GeoJSON inputs under {data_root}/reference/inputs/ (owned by
-   10001): tl_2024_us_uac20.geojson (Census urban areas), vdot-aadt-2024.geojson,
+   10001): tl_2024_us_uac20.geojson (Census urban areas), vdot-aadt-2025.geojson,
    ddot-aadt-2024.geojson. docs/DEVELOPMENT.md "Reference data" says how each is
    made. Maryland is not installed in phase 1.
 2. Install, pointed at the extract the first run just wrote:
    docker compose exec -T rebuild python3 scripts/install_reference_data.py \
        --data-root /data --extract /data/extracts/source.osm.pbf \
        --urban-areas /data/reference/inputs/tl_2024_us_uac20.geojson \
-       --volume /data/reference/inputs/vdot-aadt-2024.geojson \
-           --volume-source vdot --volume-year 2024 --aadt-property ADT \
+       --volume /data/reference/inputs/vdot-aadt-2025.geojson \
+           --volume-source vdot --volume-year 2025 --aadt-property ADT \
        --volume /data/reference/inputs/ddot-aadt-2024.geojson \
            --volume-source ddot --volume-year 2024 --aadt-property AADT
 This script then re-checks the installer and fires the rebuild again.

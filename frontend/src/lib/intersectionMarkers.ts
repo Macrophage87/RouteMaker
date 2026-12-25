@@ -53,18 +53,29 @@ export function junctionCalmText(junction: Pick<JunctionWarning, "cost_ft" | "ca
  * words ("rush hour")"). Only what the API says moved it: no band, no words. Never a
  * factor: night is about half in town and a little less outside it once the map data
  * says which roads are in town (469d, 469e), and a little less everywhere before then,
- * so the words say only "less" and that traffic is usually calmer (469d).
+ * so the words say only "less" (469d).
  */
 export const TIME_BAND_WORDS: Record<NonNullable<JunctionWarning["time_band"]>, string> = {
   weekday_rush: "more at rush hour",
-  weekend: "a little less at the weekend",
-  night: "less at night, when traffic is usually calmer",
+  weekend: "a little less on weekends",
+  night: "less at night",
 };
 
 /** "Costs 0.62 calm mi (1.00 calm km), more at rush hour": the row's and the card's cost line. */
 export function junctionCostText(junction: Pick<JunctionWarning, "cost_ft" | "calm_mi" | "calm_km" | "time_band">): string {
   const band = junction.time_band ? TIME_BAND_WORDS[junction.time_band] : undefined;
   return `Costs ${junctionCalmText(junction)}${band ? `, ${band}` : ""}`;
+}
+
+/** A sentence as lines, its first comma and its full stops the breaks: "Crossing a 4-lane road", "Stop sign on your side". */
+export function textLines(text: string): string[] {
+  return text
+    .split(". ")
+    .flatMap((part) => {
+      const comma = part.indexOf(", ");
+      return comma < 0 ? [part] : [part.slice(0, comma), part.slice(comma + 2)];
+    })
+    .map((line) => line.charAt(0).toUpperCase() + line.slice(1));
 }
 
 export interface JunctionItem extends JunctionWarning {
@@ -105,7 +116,9 @@ export function junctionItems(route: (Pick<RouteResponse, "intersections"> & Par
   const list = route?.intersections;
   if (!list) return [];
   const mass = route?.preset === "mass-ride";
-  return list.map((junction, index) => ({
+  // A rated junction's title says its level: the reason's own "(rated LTS 4)" would say it twice.
+  const said = list.map((j) => (j.rated ? { ...j, reason: j.reason.replace(/ \(rated LTS [\d.]+\)$/, "") } : j));
+  return said.map((junction, index) => ({
     ...junction,
     index,
     where: `At ${formatDistance(junction.m)}`,
@@ -191,14 +204,13 @@ export function junctionCounts(items: readonly Pick<JunctionWarning, "severity">
 export function junctionHeadline(counts: JunctionCounts): string {
   if (counts.total === 0) return "No stressful junctions on this route";
   const parts: string[] = [];
-  if (counts.red > 0) parts.push(`${counts.red} very high stress (red)`);
-  if (counts.orange > 0) parts.push(`${counts.orange} higher stress (orange)`);
-  return `Watch for ${parts.join(" and ")} ${counts.total === 1 ? "junction" : "junctions"}`;
+  if (counts.red > 0) parts.push(`${counts.red} very high stress`);
+  if (counts.orange > 0) parts.push(`${counts.orange} higher stress`);
+  return `Junctions to watch: ${parts.join(", ")}`;
 }
 
 /** What the list says beside it: how to get away from one. */
-export const JUNCTION_HINT =
-  "Drag the route away from a marker to plan around the junction. A stop sign on a quiet street is never marked.";
+export const JUNCTION_HINT = "Drag the route away from a marker to avoid it.";
 
 /**
  * The two shapes: a warning triangle for orange, a diamond (the road-warning
@@ -340,21 +352,48 @@ export function ratedWaitText(wait_s: number | null | undefined): string {
 }
 
 export interface RatedLine {
-  /** "Crossing: LTS 4, about 40 s". */
-  text: string;
+  move: RatedMove["move"];
+  /** "Crossing", "LTS 4" and "about 40 s" ("" with no wait). */
+  label: string;
+  level: string;
+  wait: string;
   /** The movement this route makes. */
   yours: boolean;
 }
 
-/** The junction panel's lines, one for each movement that can be made there, in the raters' order. */
+/** The junction panel's lines, one for each movement that can be made there: this route's first, then the raters' order. */
 export function ratedLines(rated: Pick<RatedJunction, "moves"> & { move?: RatedJunction["move"] }): RatedLine[] {
-  return rated.moves.map((move) => {
-    const wait = ratedWaitText(move.wait_s);
-    return {
-      text: `${t(RATED_MOVE_WORDS[move.move])}: ${ratedLevelText(move.level)}${wait ? `, ${wait}` : ""}`,
+  return rated.moves
+    .map((move) => ({
+      move: move.move,
+      label: t(RATED_MOVE_WORDS[move.move]),
+      level: ratedLevelText(move.level),
+      wait: ratedWaitText(move.wait_s),
       yours: move.move === rated.move,
-    };
-  });
+    }))
+    .sort((a, b) => Number(b.yours) - Number(a.yours));
+}
+
+/** The lines as the card's list: the movement, its level and its wait in columns, "Your route" over this route's. */
+export function movesList(lines: readonly RatedLine[]): HTMLUListElement {
+  const list = document.createElement("ul");
+  list.className = "junction-card-moves";
+  for (const line of lines) {
+    const row = document.createElement("li");
+    row.dataset.move = line.move;
+    if (line.yours) row.className = "junction-card-yours";
+    const parts = [["mine", line.yours ? t("Your route") : ""], ["label", line.label], ["level", line.level], ["wait", line.wait]];
+    for (const [name, text] of parts) {
+      if (!text) continue;
+      if (row.firstChild) row.append(" ");
+      const span = document.createElement("span");
+      span.className = `junction-move-${name}`;
+      span.textContent = text;
+      row.append(span);
+    }
+    list.append(row);
+  }
+  return list;
 }
 
 /** "Rated LTS 4 crossing": what a rated junction's marker and card are called. */

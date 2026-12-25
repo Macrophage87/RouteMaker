@@ -1627,5 +1627,22 @@ end)()
     closed.bike_forward == "false" and closed.bike_backward == "false", closed.bike_forward)
 end)()
 
+-- The "ATV trails" switch (the owner, 2026-12-24): an ATV trail the Mountain Bike graph keeps
+-- open (`rm:atv`) is the graph's one toll edge, so the router's `exclude_tolls` keeps a ride
+-- with the switch off off it; every other way, a real toll road included, is toll-free.
+;(function()
+  local _, atv = transform_way({ highway = "path", atv = "yes", motorcycle = "yes",
+    ["rm:atv"] = "yes" })
+  check("an ATV trail behind the switch is a toll edge", atv.toll == "true", atv.toll)
+  check("and stays open to a bicycle", atv.bike_forward == "true", atv.bike_forward)
+  check("rm:atv never reaches the tile build", atv["rm:atv"] == nil)
+  local _, road = transform_way({ highway = "primary", toll = "yes" })
+  check("a real toll road is toll-free here", road.toll == "false", road.toll)
+  local _, ferry = transform_way({ route = "ferry", toll = "yes", bicycle = "yes" })
+  check("so is a toll ferry", ferry.toll == "false", ferry.toll)
+  local _, plain = transform_way({ highway = "path" })
+  check("and a path with no rm:atv", plain.toll == "false", plain.toll)
+end)()
+
 io.write(string.format("%d checks, %d failures\n", checks, failures))
 os.exit(failures == 0 and 0 or 1)

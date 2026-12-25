@@ -8,6 +8,8 @@ the map marks them only on a route that still takes one: this module finds those
 in metres along the traced route as the stress sections are measured
 (`routing.stress_spans`), for the map's symbols, the directions and the route's announcement
 (frontend/src/lib/routeHazards.ts). Never colour or a symbol alone: each is said in words.
+A trail shared with ATVs and dirt bikes is one too (`hazards.ATV`, the owner, 2026-12-24),
+said, never priced: only the Mountain Bike ride type rides one.
 """
 
 from __future__ import annotations
@@ -18,7 +20,7 @@ from django.conf import settings
 
 from pipeline.schema import HAZARD_COLUMN, validate_schema_name
 from routemaker import hazards
-from routemaker.lang import english, t
+from routemaker.lang import t
 
 from . import segment_info
 
@@ -134,18 +136,20 @@ def _km(metres: float) -> str:
     return f"{metres / 1000:.1f}"
 
 
-SHORT_WORDS = {hazards.COBBLES: "Cobblestones", hazards.RAILS: "Rails in the road"}
+SHORT_WORDS = {
+    hazards.COBBLES: "Cobblestones",
+    hazards.RAILS: "Rails in the road",
+    hazards.ATV: "Shared with ATVs and dirt bikes",
+}
 
 
 def line(entry: dict) -> str:
     """The directions' line: "Cobblestones on O Street Northwest, 1.2 to 1.4 mi (1.9 to
     2.3 km): bumpy, and slippery when wet." US units first, metric in brackets."""
-    if not english():
-        # "Adoquines y rieles en la calle": the first capital, the rest as in a sentence.
-        said = [t(SHORT_WORDS[k]) for k in entry["kinds"]]
-        what = t(" and ").join([said[0], *(w[:1].lower() + w[1:] for w in said[1:])])
-    else:
-        what = " and ".join(SHORT_WORDS[k] for k in entry["kinds"]).capitalize()
+    # "Cobblestones and rails in the road": the first capital, the rest as in a sentence, and
+    # a name ("ATVs") as written.
+    said = [t(SHORT_WORDS[k]) for k in entry["kinds"]]
+    what = t(" and ").join([said[0], *(w[:1].lower() + w[1:] for w in said[1:])])
     if (_miles(entry["from_m"]), _km(entry["from_m"])) == (
         _miles(entry["to_m"]),
         _km(entry["to_m"]),

@@ -117,11 +117,21 @@ export interface LoadRouteDialogProps {
   onOpenKept: (route: KeptRoute) => void;
 }
 
+/** Before a row's facts, and before the count of the routes folded under it where one of those has a closure. */
+const closureFirst = (
+  <>
+    <strong className="load-route-closure">{LOAD_CLOSURE}</strong>
+    {"\u00a0· "}
+  </>
+);
+
 export function LoadRouteDialog({ open, onClose, signedIn, signIn, preset, inGo = false, onGpx, onAdded = () => {}, onOpenSaved, onOpenDraft, onDraftSaved = () => {}, onDraftDeleted = () => {}, onOpenKept }: LoadRouteDialogProps) {
   const dialogRef = useRef<HTMLDialogElement>(null);
   const opener = useRef<Element | null>(null);
   const headingId = useId();
   const [saved, setSaved] = useState<SavedSummary[] | null>(null);
+  // Read again since the popup opened (saveAsked): the opening's own read, answering late, is older.
+  const readAgain = useRef(false);
   const [drafts, setDrafts] = useState<DraftSummary[]>([]);
   // The draft whose Save is under way: pressed once.
   const [saving, setSaving] = useState<string | null>(null);
@@ -326,13 +336,15 @@ export function LoadRouteDialog({ open, onClose, signedIn, signIn, preset, inGo 
     setUndo(null);
     setFailed(false);
     setSaved(signedIn ? null : []);
+    readAgain.current = false;
     setDrafts([]);
     setSaving(null);
     if (signedIn) {
       void listRoutes(window.location.origin).then((found) => {
-        if (!live) return;
+        if (!live || readAgain.current) return;
         setFailed(found === null);
-        setSaved(found ?? []);
+        // A draft saved here meanwhile stays as it is now: this read is older.
+        setSaved((was) => [...(was ?? []), ...(found ?? []).filter((f) => !was?.some((r) => r.id === f.id))]);
       });
       // A list that could not be read leaves only the saved routes: the drafts are also in the assistant's chat.
       void listDrafts(window.location.origin).then((found) => live && setDrafts(found ?? []));
@@ -566,6 +578,7 @@ export function LoadRouteDialog({ open, onClose, signedIn, signIn, preset, inGo 
       setAsked((was) => was && { ...was, failed: lines });
     };
     if (now === null) return stay([SAVE_FAILED()]);
+    readAgain.current = true;
     setSaved(now);
     setFailed(false);
     const sorted = sortFiles(reads, now, choice);
@@ -630,12 +643,7 @@ export function LoadRouteDialog({ open, onClose, signedIn, signIn, preset, inGo 
           <RouteSketch figures={row.kind === "saved" ? row.figures : null} />
           <span className="load-route-name">{row.name}</span>
           <span className="load-route-detail">
-            {row.closure && (
-              <>
-                <strong className="load-route-closure">{LOAD_CLOSURE}</strong>
-                {"\u00a0· "}
-              </>
-            )}
+            {row.closure && closureFirst}
             {street && `${onStreet(street)}\u00a0· `}
             {row.facts.map((fact, i) => {
               // The dot stays with the fact before it, so none begins a line.
@@ -645,7 +653,9 @@ export function LoadRouteDialog({ open, onClose, signedIn, signIn, preset, inGo 
                   {i > 0 && " "}
                   {/* Short on the screen (an arrow for the climb, a bare date), in words for a screen reader. */}
                   <span className="load-route-fact" aria-hidden={fact.said ? true : undefined}>
-                    {fact.shown + dot}
+                    {/* <bdi>: a figure keeps its own order on a right-to-left page. */}
+                    <bdi>{fact.shown}</bdi>
+                    {dot}
                   </span>
                   {fact.said && <span className="visually-hidden">{fact.said + dot}</span>}
                 </Fragment>
@@ -790,6 +800,7 @@ export function LoadRouteDialog({ open, onClose, signedIn, signIn, preset, inGo 
                     const wide = isOpen(trip);
                     // A row's Undo is in sight even in a closed trip.
                     const under = wide ? trip.rest : trip.rest.filter((row) => undoOf(row) !== null);
+                    const shut = !wide && trip.rest.some((row) => row.closure && undoOf(row) === null);
                     return [
                       <li key={trip.top.key}>
                         {item({ row: trip.top, street: null }, trip.rest[0].key)}
@@ -798,11 +809,14 @@ export function LoadRouteDialog({ open, onClose, signedIn, signIn, preset, inGo 
                           className="link load-route-more"
                           data-trip={all.map((row) => row.key).join(" ")}
                           aria-expanded={wide}
-                          aria-label={wide ? hideTrip(trip.top.name) : moreOfTrip(count(trip.rest), trip.top.name)}
+                          aria-label={wide ? hideTrip(trip.top.name) : `${shut ? `${LOAD_CLOSURE} · ` : ""}${moreOfTrip(count(trip.rest), trip.top.name)}`}
                           onClick={() => toggleTrip(trip)}
                         >
                           <Icon name={wide ? "up" : "down"} size={18} />
-                          {wide ? hideTrip() : moreOfTrip(count(trip.rest))}
+                          <span>
+                            {shut && closureFirst}
+                            {wide ? hideTrip() : moreOfTrip(count(trip.rest))}
+                          </span>
                         </button>
                         {under.length > 0 && (
                           <ul role="list" className="load-route-versions">
