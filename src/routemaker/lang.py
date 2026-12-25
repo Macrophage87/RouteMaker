@@ -94,6 +94,7 @@ _WAY_ES = (
     (re.compile(r"^service road\b"), "la vía de servicio"),
     (re.compile(r"^alley\b"), "el callejón"),
     (re.compile(r"^parking aisle\b"), "el pasillo del estacionamiento"),
+    (re.compile(r"^stairs\b"), "las escaleras"),
     (re.compile(r"^unnamed road\b"), "una calle sin nombre"),
     (re.compile(r"^an unnamed road\b"), "una calle sin nombre"),
     (re.compile(r"^the road\b"), "la calle"),

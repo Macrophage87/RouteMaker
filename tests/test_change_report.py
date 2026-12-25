@@ -21,6 +21,7 @@ from test_stress_edits import make_segment
 from core import change_report as facts_of
 from core import stress_review
 from core.models import Override, ReviewItem, StressSuggestion
+from pipeline import spot_fixes
 from routemaker import change_report, sidewalks
 
 db = pytest.mark.django_db(transaction=True)
@@ -454,3 +455,37 @@ def test_the_page_loads_nothing_and_runs_nothing(tmp_path) -> None:
     assert "SAMPLE DATA" in page and "None were planned" in page
     assert "<script" not in page and " src=" not in page
     assert set(re.findall(r"https?://([^/\"]+)", page)) == {"www.openstreetmap.org"}
+
+
+# --- the build's spot fixes (`pipeline.spot_fixes`) ----------------------------------------
+
+
+@pytest.mark.parametrize(
+    ("found", "state", "words"),
+    [
+        ({"fixed": 3, "listed": 1}, "look", "3 roads spot fixed, 1 check road to look at"),
+        ({"fixed": 0, "listed": 0}, "ok", "No road needed a spot fix"),
+        (None, "unknown", "Could not read the build's spot fixes"),
+    ],
+)
+def test_the_spot_fixes_are_one_line(found, state, words) -> None:
+    said = [
+        c
+        for c in change_report.checks({**good(), "spot_fixes": found}, None)
+        if "spot fix" in c["text"]
+    ]
+    assert [c["state"] for c in said] == [state] and words in said[0]["text"]
+
+
+def test_the_spot_fixes_are_counted_from_the_builds_report(settings, tmp_path) -> None:
+    settings.REBUILD_WORK_DIR = tmp_path
+    assert facts_of.spot_fixes() is None
+    (tmp_path / "reports").mkdir()
+    rows = [
+        spot_fixes.SpotFix("fixed", "rural floor", 1, "LTS 1", "LTS 2", "x"),
+        # One road two checks list is one road to look at.
+        spot_fixes.SpotFix("listed", "long trails", 2, "gone", "not changed", "x"),
+        spot_fixes.SpotFix("listed", "calm runs", 2, "gone", "not changed", "x"),
+    ]
+    (tmp_path / "reports" / spot_fixes.REPORT_NAME).write_text(spot_fixes.report_csv(rows))
+    assert facts_of.spot_fixes() == {"fixed": 1, "listed": 1}

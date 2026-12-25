@@ -23,13 +23,13 @@
  * - Signed out, everything stays on the device as before.
  */
 import { FAVORITES_KEY, parseFavorites } from "./favoriteRides.ts";
-import { GO_OWN_KEY, OWN_KEY, parseOwn, type OwnRideType } from "./ownRideTypes.ts";
+import { GO_OWN_KEY, OWN_KEY, goOwnFits, parseOwn, type OwnRideType } from "./ownRideTypes.ts";
 import { t } from "./i18n.ts";
 import { CLIMBS_FROM_KEY, CLIMBS_KEY, CLIMB_CATEGORIES, type ClimbCategory } from "./climbs.ts";
 import { TRIP_DIALS, type Dials } from "./dials.ts";
 import { LAYER_SECTIONS_KEY } from "./layerSection.ts";
 import { decodePlan, encodePlan } from "./planHash.ts";
-import type { PresetId } from "./presets.ts";
+import type { PresetId, RideId } from "./presets.ts";
 import { csrfFromCookie } from "./stressEditor.ts";
 import { TOPO_STORAGE_KEY } from "./topoLines.ts";
 import { WEIGHT_CLEARED, WEIGHT_STORAGE_KEY, migrate as weightOf, storedSetting, type StoredWeight } from "./weight.ts";
@@ -49,10 +49,10 @@ export interface SettingsDoc {
   topo?: boolean;
   sections?: Record<string, string[]>;
   bikeshare?: Record<string, boolean>;
-  favorites?: PresetId[];
+  favorites?: RideId[];
   /** The rider's own named ride types (lib/ownRideTypes.ts). */
   own?: OwnRideType[];
-  /** Which of them Go starts on, or null for none. */
+  /** Which of them Go starts on, or "ebike" for My Go's ride as an e-bike (lib/ownRideTypes.ts), or null for neither. */
   goOwn?: string | null;
   /** The rider and bike weight (lib/weight.ts StoredWeight), or null once cleared. */
   weight?: StoredWeight | null;
@@ -194,7 +194,7 @@ export function deviceSettings(
   if (Array.isArray(own)) {
     doc.own = parseOwn(own);
     const goOwn = read(store, GO_OWN_KEY);
-    doc.goOwn = goOwn && doc.own.some((o) => o.id === goOwn) ? goOwn : null;
+    doc.goOwn = goOwnFits(goOwn, doc.own) ? goOwn : null;
   }
   if (weight !== undefined) doc.weight = weight;
   const speed = speedSetting(read(store, SPEED_STORAGE_KEY));
@@ -301,7 +301,7 @@ export function signInLate(account: SettingsDoc | null, device: SettingsDoc, atL
     else (doc as unknown as Record<string, unknown>)[key] = device[key];
   }
   // Go's own ride type is one still in the list.
-  if (doc.goOwn && !(doc.own ?? []).some((o) => o.id === doc.goOwn)) doc.goOwn = null;
+  if (doc.goOwn && !goOwnFits(doc.goOwn, doc.own ?? [])) doc.goOwn = null;
   return { kind: "use-account", doc, save: sameSettings(doc, step.doc) ? null : doc };
 }
 

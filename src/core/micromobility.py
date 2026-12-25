@@ -180,6 +180,7 @@ class Dock:
     ebikes: int | None
     docks: int | None  # free slots
     closed: bool
+    app_links: dict[str, str]  # into the operator's app (gbfs.app_links)
 
 
 def docks_in(snapshot: gbfs.Snapshot, box: Box) -> list[Dock]:
@@ -192,30 +193,33 @@ def docks_in(snapshot: gbfs.Snapshot, box: Box) -> list[Dock]:
             continue
         status = snapshot.status.get(station.station_id) if snapshot.status is not None else None
         if snapshot.status is None:
-            dock = Dock(
-                station.station_id, station.name, station.lon, station.lat, None, None, None, False
-            )
+            counts = (None, None, None, False)
         elif (
             status is None
             or snapshot.reporting_stale(status)
             or not status.installed
             or not (status.renting or status.returning)
         ):
-            dock = Dock(station.station_id, station.name, station.lon, station.lat, 0, 0, 0, True)
+            counts = (0, 0, 0, True)
         else:
             classic = status.classic if status.ebikes_known else None
             ebikes = min(status.ebikes, status.bikes) if status.ebikes_known else None
-            dock = Dock(
-                station.station_id,
-                station.name,
-                station.lon,
-                station.lat,
+            counts = (
                 classic if status.renting else 0,
                 ebikes if status.renting else 0,
                 status.docks if status.returning else 0,
                 False,
             )
-        out.append(dock)
+        out.append(
+            Dock(
+                station.station_id,
+                station.name,
+                station.lon,
+                station.lat,
+                *counts,
+                station.app_links,
+            )
+        )
         if len(out) >= MAX_DOCKS:
             break
     return out

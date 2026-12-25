@@ -181,6 +181,13 @@ def retirements(details: Iterable[str] | None = None) -> dict[tuple[str, int, st
     return found
 
 
+def read_file(path: str) -> tuple[str, str]:
+    """(what to call the file, its text); `-` is standard input."""
+    if path == "-":
+        return "<stdin>", sys.stdin.read()
+    return path, Path(path).read_text()
+
+
 def parse_file(text: str, label: str) -> list[dict]:
     """The file's rows, validated, or CommandError naming what is wrong."""
     from pipeline.overrides import ACCESS_KEYS, stress_value_problem
@@ -552,14 +559,13 @@ class Command(BaseCommand):
         )
 
     def handle(self, *args, **options) -> None:
+        self.load(*read_file(options["path"]), options["actor"], options["confirm"])
+
+    def load(self, label: str, text: str, actor_id: int, confirm: bool) -> None:
+        """Load the file's text (`handle`; and `core.spot_fix`, in its own transaction)."""
         from core.audit import record
         from core.models import AuditLogEntry, Override
 
-        path = options["path"]
-        if path == "-":
-            label, text = "<stdin>", sys.stdin.read()
-        else:
-            label, text = path, Path(path).read_text()
         rows = parse_file(text, label)
         retired = parse_retired(text, label)
         decided = decided_of(text)
@@ -569,7 +575,7 @@ class Command(BaseCommand):
                 "from the image"
             )
             return
-        actor = resolve_actor(options["actor"], attempt=options["confirm"])
+        actor = resolve_actor(actor_id, attempt=confirm)
         retire_steps = plan_retired(retired)
         retiring = frozenset(o.pk for action, _, o in retire_steps if action == "retire")
         known = retirements()
@@ -601,7 +607,7 @@ class Command(BaseCommand):
             if action == "update" and (moved := level_change(existing.value, row["value"])):
                 target += f" ({moved})"
             self.stdout.write(f"{action}: way {row['osm_way_id']} {row['value']}{target}")
-        if not options["confirm"]:
+        if not confirm:
             self.stdout.write("dry run: nothing written; pass --confirm to write")
             return
 

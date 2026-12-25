@@ -337,5 +337,17 @@ def test_a_bus_stop_named_with_a_plus_is_said_as_two_streets() -> None:
         "Friendship Heights+Bay C": "Friendship Heights, Bay C",
         "RT 66S + RT 366": "Rt 66S & Rt 366",
         "Charles St & 25 St": "Charles St & 25 St",
+        # Maryland's feed: capitals, and the stop's codes after it.
+        "OAK ST & ELM ST nb": "Oak St & Elm St",
+        "OAK BLVD & ELM RD opp nb": "Oak Blvd & Elm Rd",
+        "Oak Ave & Elm St fs sb": "Oak Ave & Elm St",
     }
     assert {name: transit.bus_stop_name(name) for name in said} == said
+
+
+def test_a_departure_is_said_in_the_minute_it_is_in() -> None:
+    # 7:10:52 pm was "7:11 pm" in the step and 7:10 on the card.
+    assert transit.clock(19 * 60 + 10 + 52 / 60) == "7:10 pm"
+    assert transit.clock(19 * 60 + 10 + 52 / 60, date(2026, 12, 3)) == "7:10 pm"
+    # A whole minute with a rounding error in it is that minute.
+    assert transit.clock(19 * 60 + 11 - 1e-9) == "7:11 pm"

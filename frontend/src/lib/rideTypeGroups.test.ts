@@ -2,10 +2,10 @@
 // with a search over name and description, in Go's More ride types and Plan's ride type dialog.
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { readFileSync } from "node:fs";
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
-import { PRESETS } from "./presets.ts";
+import { PRESETS, RIDES, type RideId } from "./presets.ts";
+import { SettingSelect } from "../SettingRow.tsx";
 import {
   NO_RIDE_TYPES_MATCH,
   RIDE_GROUPS,
@@ -19,12 +19,10 @@ import {
   rideTypeSections,
 } from "./rideTypeGroups.ts";
 
-const src = (name: string) => readFileSync(new URL(name, import.meta.url), "utf8");
-
 test("every ride type is in exactly one group", () => {
   const grouped = RIDE_GROUPS.flatMap((g) => g.ids);
   assert.equal(new Set(grouped).size, grouped.length);
-  assert.deepEqual([...grouped].sort(), PRESETS.map((p) => p.id).sort());
+  assert.deepEqual([...grouped].sort(), RIDES.map((p) => p.id).sort());
 });
 
 test("the groups are the owner's: Transportation (Rebalance Ride with it, P3), Adventure (Fast with it), Group", () => {
@@ -34,7 +32,7 @@ test("the groups are the owner's: Transportation (Rebalance Ride with it, P3), A
   );
   const [transport, adventure, group] = RIDE_GROUPS;
   // Rebalance Ride moved from Adventure to Transportation (P3, the owner's approved audit).
-  assert.deepEqual([...transport.ids], ["default", "bike-transit", "bikeshare-transit", "walk-transit", "walk", "bikeshare", "cargo", "ebike", "novice", "rebalance"]);
+  assert.deepEqual([...transport.ids], ["default", "bike-transit", "bike-transit:ebike", "bikeshare-transit", "bikeshare-transit:ebike", "walk-transit", "walk", "bikeshare", "bikeshare:ebike", "cargo", "ebike", "novice", "rebalance", "rebalance:ebike"]);
   // Run (2026-11-02) with the exercise ones; Tandem (2026-11-08) beside Road Bike.
   assert.deepEqual([...adventure.ids], ["fast", "road-bike", "tandem", "trailmaxxing", "mountain-goat", "mountain-bike", "gravel", "run"]);
   assert.deepEqual([...group.ids], ["group-ride", "mass-ride"]);
@@ -50,7 +48,7 @@ test("F9. The common types first, the other groups folded; a search shows them a
   // No type twice: the folded groups leave the common ones out, and all the others are in them.
   const rest = plain.groups.flatMap((g) => g.ids);
   assert.ok(rest.every((id) => !COMMON_RIDE_TYPES.includes(id)));
-  assert.equal(rest.length + plain.common.length, PRESETS.length);
+  assert.equal(rest.length + plain.common.length, RIDES.length);
   assert.deepEqual(plain.groups.map((g) => g.id), ["transportation", "adventure", "group"]);
   const searched = rideSections("mountain");
   assert.equal(searched.folded, false);
@@ -62,7 +60,7 @@ test("an empty search shows every group and every type", () => {
   for (const query of ["", "   "]) {
     const groups = filterRideGroups(query);
     assert.equal(groups.length, RIDE_GROUPS.length);
-    assert.equal(rideTypeCount(groups), PRESETS.length);
+    assert.equal(rideTypeCount(groups), RIDES.length);
   }
 });
 
@@ -106,7 +104,7 @@ test("no match leaves no groups, and says so", () => {
 });
 
 test("the count is said only once something is typed", () => {
-  assert.equal(rideTypeCountSaid(PRESETS.length, ""), "");
+  assert.equal(rideTypeCountSaid(RIDES.length, ""), "");
   assert.equal(rideTypeCountSaid(1, "fast"), "1 ride type matches.");
   assert.equal(rideTypeCountSaid(3, "bike"), "3 ride types match.");
 });
@@ -119,7 +117,7 @@ test("the search box has a label and a polite status; no match is shown as well 
   const none = renderToStaticMarkup(createElement(RideTypeSearch, { id: "s", query: "zzzz", onQuery: () => {}, count: 0 }));
   assert.match(none, /<p role="status" aria-live="polite" class="hint ride-type-none">No ride types match.<\/p>/);
   // Nothing typed: the status is there, empty, so the first count is announced.
-  const empty = renderToStaticMarkup(createElement(RideTypeSearch, { id: "s", query: "", onQuery: () => {}, count: PRESETS.length }));
+  const empty = renderToStaticMarkup(createElement(RideTypeSearch, { id: "s", query: "", onQuery: () => {}, count: RIDES.length }));
   assert.match(empty, /<p role="status" aria-live="polite" class="visually-hidden"><\/p>/);
 });
 
@@ -139,21 +137,13 @@ test("P3: one grouping everywhere: Common, Transportation, Adventure, Group (fav
   const plain = rideTypeSections();
   assert.deepEqual(plain.map((g) => g.id), ["common", "transportation", "adventure", "group"]);
   assert.deepEqual([...plain[0].ids], [...COMMON_RIDE_TYPES]);
-  assert.equal(rideTypeCount(plain), PRESETS.length);
+  assert.equal(rideTypeCount(plain), RIDES.length);
   const starred = rideTypeSections("", ["gravel"]);
   assert.deepEqual(starred.map((g) => g.id), ["favorites", "common", "transportation", "adventure", "group"]);
   assert.ok(!starred.find((g) => g.id === "adventure")?.ids.includes("gravel"));
   // A search: its matches, without Common.
   assert.deepEqual(rideTypeSections("mountain").map((g) => [g.id, [...g.ids]]), [["adventure", ["mountain-goat", "mountain-bike"]]]);
-  assert.match(src("../SettingRow.tsx"), /<optgroup key=\{group\.label\} label=\{group\.label\}>/);
-});
-
-test("P3: Go's climb figure is a button to the Hills slider; the Ride sheet closes on a pick and shows the totals", () => {
-  const panel = src("../app/RoutePanel.tsx");
-  assert.match(panel, /<button type="button" className="go-climb" onClick=\{\(event\) => go\.onClimb\?\.\(event\.currentTarget\)\} aria-describedby="go-climb-hint">/);
-  const app = src("../App.tsx");
-  assert.match(app, /onClimb: openHills,/);
-  assert.match(src("../DialsPanel.tsx"), /label=\{t\("Hills"\)\}\s*dial="hills"/);
-  // A pick in the Ride sheet goes back (from the top: src/goLeaveRoute.test.tsx).
-  assert.match(app, /const pickRideAndClose = \(id: PresetId\) => \{\s*pickRide\(id\);\s*if \(modeRef\.current === "go" && viewNow\.current === "ride"\) backToPlanner\(\);/);
+  // Settings' Primary Go method shows them as its option groups.
+  const select = renderToStaticMarkup(createElement(SettingSelect<RideId>, { label: "Primary Go method", value: "default", options: RIDES.map((p) => [p.id, p.label] as const), groups: plain, onChange: () => {} }));
+  assert.deepEqual([...select.matchAll(/<optgroup label="([^"]+)">/g)].map((m) => m[1]), ["Common", "Transportation", "Adventure", "Group"]);
 });

@@ -340,6 +340,24 @@ ATV_LOOK_S = 2.0
 ATV_FIRST_BUILD = "20261225T010000Z"
 
 
+def _too_old_for_atv(build: str) -> bool:
+    return build < ATV_FIRST_BUILD
+
+
+def atv_trails_ready() -> bool | None:
+    """Whether the Mountain Bike graph served is new enough for the "ATV trails" switch to do
+    anything (GET /api/coverage, for the line by the switch); None where it cannot be told."""
+    from core.models import ValhallaUpstream
+
+    try:
+        rows = ValhallaUpstream.objects.filter(variant=ATV_GRAPH)
+        build = rows.values_list("build_id", flat=True).first()
+    except Exception:  # noqa: BLE001 - the coverage answer must not fail over it
+        logger.warning("the Mountain Bike graph's build could not be read", exc_info=True)
+        return None
+    return not _too_old_for_atv(build) if build else None
+
+
 def _atv_marked() -> bool:
     """Whether the live map marks ATV trails, so that its Mountain Bike graph's toll edges are
     those trails and nothing else. The rebuild writes `bike_access_reason = 'atv'` from the same
@@ -376,7 +394,7 @@ def _read_atv_marked(schema: str) -> bool:
     if oid is None:
         return False
     # The served graph's own age settles it with no look at the table, which could run out of time.
-    if build and build < ATV_FIRST_BUILD:
+    if build and _too_old_for_atv(build):
         return False
     known = _atv_tables.get(schema)
     if known is not None and known[0] == oid:
@@ -6706,7 +6724,8 @@ def sidepath_names_of(pieces: list[Piece]) -> dict[int, str]:
     (`trail_run_m`) longer than RELATION_NAME_MIN_RUN_M and never a national or
     international route's (`describe.NATIONAL_ROUTE_NAME`): the table keeps no network
     per way, and an East Coast Greenway connector is not "onto East Coast Greenway";
-    such a way keeps its street-side name. Empty where the live
+    nor one that is only a route number ("MDBR 190", Maryland's bike route on River Road:
+    `describe.ROUTE_NUMBER`); such a way keeps its street-side name. Empty where the live
     table has neither column yet (a table built before it) or the query fails: those
     ways are then just "path"."""
     ids = sorted({p.way_id for p in pieces if not p.names and p.way_id})
@@ -6732,8 +6751,13 @@ def sidepath_names_of(pieces: list[Piece]) -> dict[int, str]:
             )
             names: dict[int, str] = {}
             for way, side_name, trail_name in cursor.fetchall():
-                if trail_name and not describe.NATIONAL_ROUTE_NAME.search(str(trail_name)):
-                    names[int(way)] = describe.RelationName(str(trail_name))
+                own = describe.without_route(str(trail_name or ""))
+                if (
+                    own
+                    and not describe.NATIONAL_ROUTE_NAME.search(own)
+                    and not describe.ROUTE_NUMBER.match(own)
+                ):
+                    names[int(way)] = describe.RelationName(own)
                 elif side_name:
                     names[int(way)] = str(side_name)
             return names

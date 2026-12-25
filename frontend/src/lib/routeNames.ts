@@ -1,8 +1,8 @@
 /**
  * THE ROUTE'S OWN STREET NAMES. The owner, 2026-10-25: "Put the name of the road or path on the route itself". Each
  * named stretch of the route description (the API's `description`, kind "stretch") is cut out of the route's line and
- * named along it, in the street names' face, size and halo (stressStyle.js, ROAD_LABEL), a path's in the trail names'
- * color (TRAIL_LABEL), so the road each part of the route uses can be read off the line in Plan, Go and a ride.
+ * named along it, in the street names' face, size and halo (stressStyle.js, ROAD_LABEL), a trail's in its blaze's
+ * color where it has one, as the map's own trail names are (BLAZE_LABEL), so the road each part of the route uses can be read off the line in Plan, Go and a ride.
  *
  * The layer sits over the route (MapView), so the base map's name for another street gives way to the route's own; in
  * a ride it goes up with the street names (lib/rideLabelOrder.ts), on top of them, at the ride's 20 px. A street is
@@ -13,7 +13,7 @@
 import type { RouteResponse } from "./api.ts";
 import type { LonLat } from "./geo.ts";
 import { isUnnamed, lineAlong, measureMap } from "./navigate.ts";
-import { ROAD_LABEL, TRAIL_LABEL, accessibilityOn, rideRoadLabelField } from "../stressStyle.js";
+import { ROAD_LABEL, TRAIL_LABEL, accessibilityOn, blazeHaloColor, blazeTextColor, rideRoadLabelField } from "../stressStyle.js";
 
 export const ROUTE_NAME_SOURCE_ID = "route-names";
 export const ROUTE_NAME_LAYER_ID = "route-name";
@@ -35,27 +35,36 @@ export const ROUTE_NAME_MIN_ZOOM = 12;
 
 type NameRoute = Pick<RouteResponse, "geometry" | "distance_m" | "leg_ends" | "description">;
 
-/** The route's named stretches in the line's own metres: [fromM, toM), the name, and whether it is a path. */
-export function namedStretches(route: NameRoute | null | undefined): { fromM: number; toM: number; name: string; path: boolean }[] {
+type NamedStretch = { fromM: number; toM: number; name: string; path: boolean; blaze?: string; blazedM: number };
+
+/** The route's named stretches in the line's own metres: [fromM, toM), the name, whether it is a path, and its blaze. */
+export function namedStretches(route: NameRoute | null | undefined): NamedStretch[] {
   const entries = route?.description ?? [];
   const coordinates = route?.geometry.coordinates ?? [];
   if (entries.length === 0 || coordinates.length < 2) return [];
   const along = lineAlong(coordinates);
   const toLine = measureMap(route as NameRoute, along);
-  const out: { fromM: number; toM: number; name: string; path: boolean }[] = [];
+  const out: NamedStretch[] = [];
   for (const entry of entries) {
     if (entry.kind !== "stretch" || isUnnamed(entry.street)) continue;
     const name = (entry.street as string).trim();
     const fromM = toLine(entry.from_m);
     const toM = toLine(entry.to_m);
     if (!(toM > fromM)) continue;
+    // The entry's blaze is that of the name its turn shows (core/trail_blazes.py say_blazes), most often this one.
+    const shown = entry.turn?.onto ?? entry.street;
+    const blaze = (shown === entry.street && entry.blaze) || undefined;
     const last = out[out.length - 1];
-    // A street that is a path for part of its way keeps the two parts apart, each in its own colour.
-    if (last && last.name === name && last.path === (entry.facility === "path") && fromM - last.toM <= JOIN_GAP_M) {
+    // A street that is a path for part of its way keeps the two parts apart. A trail with its blaze recorded on half
+    // its way or more is one name in that color, on less one dark name (as lib/blazeNames.ts); two colors are two.
+    const sameBlaze = !last?.blaze || !blaze || last.blaze === blaze;
+    if (last && last.name === name && last.path === (entry.facility === "path") && sameBlaze && fromM - last.toM <= JOIN_GAP_M) {
       last.toM = toM;
+      if (blaze) last.blaze = blaze;
+      if (blaze) last.blazedM += toM - fromM;
       continue;
     }
-    out.push({ fromM, toM, name, path: entry.facility === "path" });
+    out.push({ fromM, toM, name, path: entry.facility === "path", ...(blaze ? { blaze } : {}), blazedM: blaze ? toM - fromM : 0 });
   }
   return out.filter((s) => s.toM - s.fromM >= ROUTE_NAME_MIN_M);
 }
@@ -76,7 +85,7 @@ export function sliceLine(coordinates: readonly LonLat[], along: ArrayLike<numbe
   return out;
 }
 
-/** The names' features: one line per named stretch, with its `name` and `path` (none where the route is null). */
+/** The names' features: one line per named stretch, with its `name`, `path` and any `blaze` (none where the route is null). */
 export function routeNameFeatures(route: NameRoute | null | undefined) {
   const stretches = namedStretches(route);
   const coordinates = route?.geometry.coordinates ?? [];
@@ -85,7 +94,7 @@ export function routeNameFeatures(route: NameRoute | null | undefined) {
     type: "FeatureCollection" as const,
     features: stretches.map((s) => ({
       type: "Feature" as const,
-      properties: { name: s.name, path: s.path },
+      properties: { name: s.name, path: s.path, ...(s.blaze && s.blazedM >= (s.toM - s.fromM) / 2 ? { blaze: s.blaze } : {}) },
       geometry: { type: "LineString" as const, coordinates: sliceLine(coordinates, along, s.fromM, s.toM) },
     })),
   };
@@ -97,11 +106,11 @@ export function routeNameField(ride: boolean): unknown {
   return ride ? short : ["case", ["get", "path"], ["get", "name"], short];
 }
 
-/** The names' paint: the street names' grey, a path's in the trail names' color; darker with the accessibility switch. */
+/** The names' paint: the street names' grey, darker with the accessibility switch, or the blaze's color, a light one on the dark halo. */
 export function routeNamePaint(strong = accessibilityOn()) {
   return {
-    "text-color": ["case", ["get", "path"], strong ? TRAIL_LABEL.strongColor : TRAIL_LABEL.color, strong ? ROAD_LABEL.strongColor : ROAD_LABEL.color],
-    "text-halo-color": ROAD_LABEL.halo,
+    "text-color": blazeTextColor(strong ? ROAD_LABEL.strongColor : ROAD_LABEL.color),
+    "text-halo-color": blazeHaloColor(ROAD_LABEL.halo),
     "text-halo-width": strong ? ROAD_LABEL.strongHaloWidth : ROAD_LABEL.haloWidth,
     "text-halo-blur": ROAD_LABEL.haloBlur,
   };

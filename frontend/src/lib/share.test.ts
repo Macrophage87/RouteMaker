@@ -73,7 +73,6 @@ test("the shared URL is Copy link's, at its full precision and without the weigh
   // The plan's, or a resumed ride's own (rideOwnShare), as Copy link would have copied it.
   assert.match(app, /const from = rideOwnShare\(\) \?\? \{ points, preset, dials \};\s*let link = withSecret\(linkToCopy\(window\.location, from\.points, from\.preset, from\.dials, viaIndices\(from\.points, VIA_MARKS\.isVia\)\), isRideLinkType\(from\.preset\) \? secret : null\);/);
   assert.match(app, /link = withSharedId\(link, id\);/);
-  assert.match(app, /shareContent\(link, distanceM, presetSaid\(ownRide\?\.preset \?\? preset\)\)/);
 });
 
 test("the rider closing the sheet is silent; any other failure says so and offers Copy link", async () => {

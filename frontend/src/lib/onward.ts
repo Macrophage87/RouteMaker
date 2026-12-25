@@ -87,6 +87,8 @@ export interface OnwardState {
   before?: true;
   /** Where and since when they have stood near the last walk's end (WALK_STILL_MS); not kept over a restart. */
   still?: { point: LonLat; at: number } | null;
+  /** After a bus, since when the fixes are at walking pace (WALK_PACE_MS). */
+  slowAt?: number | null;
 }
 
 /** A last good fix this near a station the trip boards at counts as going down into it. Our default. */

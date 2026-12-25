@@ -117,7 +117,9 @@ function arrowOf(cue: RouteCue, hazard: boolean): CueArrow {
 
 /** The rows of a sheet: every cue on the rider sheet; on the strip, all but the notes on the road's stress and surface. */
 export function cueRows(route: SheetRoute, kind: CueSheetKind, vias: readonly number[] = [], names: ReadonlyMap<number, string> = new Map()): CueRow[] {
-  const cues = routeCues(route, vias, names).filter((cue) => !cue.joined);
+  // A crossing Ride says in the turn before it (navigate.ts joinCrossings) keeps its row: it, and a turn it leads, are in
+  // no other.
+  const cues = routeCues(route, vias, names).filter((cue) => !cue.joined || cue.cross);
   const rows = cues.map(rowOf);
   // The strip leaves out the notes on the road's stress and surface, never a route note of the rider's own, nor a
   // crossing between two turns (Ride's `cross` turn, a note to a course): the turn after it is in its row (the cue

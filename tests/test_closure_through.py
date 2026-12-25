@@ -241,6 +241,17 @@ class TestOnlyWhereAClosureIs:
         ]
         assert workzones.closure_partings(line, standard, []) == []
 
+    @pytest.mark.parametrize(("ahead", "said"), [(200.0, True), (1500.0, False)])
+    def test_a_closure_well_past_the_parting_is_not_said_there(self, ahead, said) -> None:
+        # The standard way leaves the detour at -77.04 and meets the closure `ahead` on.
+        line = [(-77.05, LAT), (-77.04, LAT), (-77.00, LAT)]
+        standard = [(-77.05, LAT), (-77.04, LAT), (-77.04, NORTH), (-77.00, NORTH), (-77.00, LAT)]
+        (start, _end, _p), *_ = workzones.parting_spans(standard, line)
+        zone = wz.Zone("dc-1", "dc", wz.CLOSED, 0, (), "Oak Street", None, None, None)
+        on = [wz.Passage(zone, start + ahead, start + ahead + 80.0)]
+        found = workzones.closure_partings(line, standard, on)
+        assert [z.road for _at, z in found] == (["Oak Street"] if said else [])
+
 
 class TestTheRidersRoadsComeFirst:
     def test_the_latest_fit_the_routers_limits(self) -> None:

@@ -54,7 +54,7 @@ from collections.abc import Callable, Iterator
 from concurrent.futures import ThreadPoolExecutor
 from concurrent.futures import TimeoutError as FutureTimeout
 from contextlib import contextmanager
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from decimal import Decimal, InvalidOperation
 from typing import Any, Protocol
 
@@ -186,6 +186,9 @@ class Station:
     lon: float
     lat: float
     capacity: int | None = None
+    # Links into the operator's own app (GBFS `rental_uris`), by "android", "ios" and "web": only
+    # those that passed `app_links`. Empty where the feed has none (POGOH's).
+    app_links: dict[str, str] = field(default_factory=dict, hash=False)
 
 
 @dataclass(frozen=True)
@@ -336,6 +339,29 @@ def parse_discovery(
     return found
 
 
+APP_LINK_KINDS = ("android", "ios", "web")
+APP_LINK_MAX = 500
+
+
+def app_links(value) -> dict[str, str]:
+    """A station's `rental_uris` that a rider's phone may be sent to. The feed is outside data:
+    plain https links alone (GBFS asks for these; an app's own scheme, which does nothing where
+    the app is not installed, is left out), with no sign-in, port, space or control character."""
+    found: dict[str, str] = {}
+    for kind in APP_LINK_KINDS if isinstance(value, dict) else ():
+        url = value.get(kind)
+        if not isinstance(url, str) or len(url) > APP_LINK_MAX or not re.fullmatch(r"[!-~]+", url):
+            continue
+        try:
+            parts = urllib.parse.urlsplit(url)
+            plain = parts.scheme == "https" and "." in (parts.hostname or "") and not parts.port
+        except ValueError:
+            continue
+        if plain and "@" not in parts.netloc and "\\" not in url:
+            found[kind] = url
+    return found
+
+
 def parse_stations(doc) -> list[Station]:
     stations = []
     for item in _doc_list(doc, "stations"):
@@ -354,6 +380,7 @@ def parse_stations(doc) -> list[Station]:
                 lon=lon,
                 lat=lat,
                 capacity=capacity if isinstance(capacity, int) else None,
+                app_links=app_links(item.get("rental_uris")),
             )
         )
     return stations
@@ -573,6 +600,14 @@ class Snapshot:
         if status.last_reported is None:
             return True
         return self.as_of - status.last_reported > STATION_STALE_S
+
+
+def without_stations(snapshot: Snapshot, ids: list[str] | None) -> Snapshot:
+    """The snapshot less the stations the rider found not working: no plan takes or returns a
+    bike there."""
+    if not ids:
+        return snapshot
+    return replace(snapshot, stations=[s for s in snapshot.stations if s.station_id not in ids])
 
 
 _PARSERS = {
