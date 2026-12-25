@@ -14,6 +14,10 @@ again is in docs/OPERATIONS.md, "The Intervals layer".
 
 ## Status
 
+Written on the cloud box on 2026-12-23 by `manage.py build_intervals` (v0.47.0, 77000012), from map build 20261223T101817Z (cloud run cloud-20261223-map047; areas dc-baltimore, southwest-florida, virginia and western-md-pittsburgh) and that build's own extract, and taken from the run's `after-build.tar`: **28,226 stretches** (3,609 both ways, 24,617 one way). 10,224,463 bytes, sha256 `146bdc8e61ce7f1c1d54d1c9a11117c155ef2228246e0675908bcc37c03d1fed`. It goes with that map, live on the beta since 2026-12-24.
+
+## Earlier file (2026-12-18)
+
 Written on the PC on 2026-12-18 by `manage.py build_intervals --schema staging` (the code of v0.40.0's rebuild image, identical in the builder's files to the build's 6050dc34), from map build 20261218T135804Z while it sat in staging, before its swap (areas dc-baltimore, virginia, western-md-pittsburgh and southwest-florida; 1,025,495 segments read), that build's own extract, and the elevation tiles with the nine the wider map adds (N38W080, N39W080, N39W081, N40W079, N40W080, N40W081, N41W079, N41W080, N41W081, made on the PC from 3DEP one-arcsecond cells). **28,232 stretches** (3,609 both ways, 24,623 one way), 543 s in the builder (569 s wall time for the whole job on the PC), container peak 4.36 GiB. 10,226,391 bytes, sha256 `3c23102535fd5ca94fd6cf5a038a4a9986d6ac5050813eea5bdb9506c5a0a217`. No ground for N38W076, N39W076 (east of 76 W) and N40W078 (outside every box): stretches there are left out. It goes with that map: ship it with the swap, not before.
 
 ## Earlier file (2026-11-17)

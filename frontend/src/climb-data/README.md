@@ -22,6 +22,21 @@ read, the keys of each entry and the one-way rule are in `pipeline.climb_layer`'
 
 ## Status
 
+Written on the cloud box on 2026-12-23 by `manage.py build_climbs` (v0.47.0, 77000012), from map build 20261223T101817Z (cloud run cloud-20261223-map047; areas dc-baltimore, southwest-florida, virginia and western-md-pittsburgh), named from that build's extract, and taken from the run's `after-build.tar`: **23,977 climbs** (23,846 named). 10,111,725 bytes, sha256 `80e3f9a17008c58c466809052fa3190e82a1b5f2066f2982e357cb37c2f16400`. The file of 2026-12-18 held 23,968. It goes with that map, live on the beta since 2026-12-24.
+
+| Category | Climbs |
+| --- | --- |
+| HC | 0 |
+| 1 | 3 |
+| 2 | 191 |
+| 3 | 985 |
+| 4 | 5,577 |
+| 5 | 17,221 |
+
+The three Cat 1 climbs are the same as in the file of 2026-12-18 (below).
+
+## Earlier file (2026-12-18)
+
 Written on the PC on 2026-12-18 by `manage.py build_climbs --schema staging` (the code of v0.40.0's rebuild image, identical in the builder's files to the build's 6050dc34), from map build 20261218T135804Z while it sat in staging, before its swap (areas dc-baltimore, virginia, western-md-pittsburgh and southwest-florida), named from that build's extract: 1,025,495 segments read, **23,968 climbs** (23,837 named), 293 s in the builder (310 s wall time for the whole job on the PC), container peak 3.97 GiB. Elevation: the tiles above plus the nine the wider map adds (N38W080, N39W080, N39W081, N40W079, N40W080, N40W081, N41W079, N41W080, N41W081, made on the PC from 3DEP one-arcsecond cells); no ground in N38W076, N39W076, N40W078, so climbs there are left out. 10,109,297 bytes, sha256 `1bac933a88511b7bd32b941eda6320acb8801484dcab2241bd3481a7931aef56`. It goes with that map: ship it with the swap, not before.
 
 | Category | Climbs |

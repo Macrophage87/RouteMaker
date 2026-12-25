@@ -57,7 +57,7 @@ export const SKIP_WAITING = "SKIP_WAITING";
  * Assets left out of the precache, so an install does not download them: the federal land (about 87 KB compressed;
  * lib/federalLand.ts), which only Mass Ride uses (review fe-perf-6), the Campsites layer's file (about 19 KB
  * compressed; lib/campsites.ts), loaded when the layer is turned on or a ride or Roam starts, the Wilderness
- * areas (about 58 KB compressed; app/wildernessNear.ts), loaded when the map first reaches one, and the languages'
+ * areas (about 103 KB compressed; app/wildernessNear.ts), loaded when the map first reaches one, and the languages'
  * catalogs (LANG_ASSET).
  * Fetched the first time the page asks, kept then in the build's cache (so it works offline after one use), and carried
  * into the next build's cache at its install while the file is unchanged.
