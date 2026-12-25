@@ -53,3 +53,17 @@ test("walking on along the line past the dock, not riding, stays a walk", () => 
   for (let s = 0; s < 120; s += 1) state = tripStep(model, trip, state, { point: at(300 + s * 1.4), accuracyM: 6, at: s * 1000 } as RideFix, "full").state;
   assert.ok(state.walking);
 });
+
+test("a walk along a line that crosses itself, its place on it jumping ahead, stays a walk", () => {
+  const route = bikeshareRoute();
+  // Out east, round a loop, and back over the first stretch 500 m along it.
+  route.geometry = { type: "LineString", coordinates: [at(0), at(500), at(1000), at(1000, 300), at(500, 300), at(500), at(500, -600)] };
+  const trip = rideTripOf(route, [at(0, -80), at(500, -600)])!;
+  const model = rideModel(route);
+  let state = tripRideStart(trip);
+  for (let s = 0; s < 240; s += 1) {
+    const east = 380 + s * 1.4;
+    state = tripStep(model, trip, state, { point: east <= 500 ? at(east) : at(500, -(east - 500)), accuracyM: 6, at: s * 1000 } as RideFix, "full").state;
+    assert.ok(state.walking, `ended after ${s} s`);
+  }
+});

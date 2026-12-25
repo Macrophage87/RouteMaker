@@ -137,7 +137,7 @@ export interface TripRide {
   /** While aboard: the first of the good fixes in a row at the line's start or along the line (`offBoard`). */
   reachedFrom?: { point: LonLat; at: number } | null;
   /** Walking to a share bike's dock, on the line well past it: where along it and when, taken afresh every SLOW_MS. */
-  slowFrom?: { m: number; at: number } | null;
+  slowFrom?: { m: number; at: number; point: LonLat } | null;
 }
 /** A slow rider who skipped the dock: on along the line for SLOW_RIDE_MS at OFF_DOCK_MS on average. Our defaults, unmeasured. */
 const SLOW_RIDE_MS = 25_000;
@@ -198,8 +198,10 @@ export function tripStep(
     const walked = s.walk?.progressM ?? null;
     const toDock = share && !!trip?.shareDocks && !s.trainAhead;
     const onM = toDock && good && !onTrain(pace) ? alongLine(model, fix) : null;
-    const slowFrom = !good ? (s.slowFrom ?? null) : onM === null || onM < WINDOW_AHEAD_M ? null : s.slowFrom && fix.at - s.slowFrom.at <= SLOW_MS ? s.slowFrom : { m: onM, at: fix.at };
-    const slow = !!slowFrom && onM !== null && fix.at - slowFrom.at >= SLOW_RIDE_MS && onM - slowFrom.m >= (OFF_DOCK_MS * (fix.at - slowFrom.at)) / 1000;
+    const slowFrom = !good ? (s.slowFrom ?? null) : onM === null || onM < WINDOW_AHEAD_M ? null : s.slowFrom && fix.at - s.slowFrom.at <= SLOW_MS ? s.slowFrom : { m: onM, at: fix.at, point: fix.point };
+    const slowM = slowFrom ? (OFF_DOCK_MS * (fix.at - slowFrom.at)) / 1000 : 0;
+    // Over the ground too: where the line meets itself, the place along it jumps under a walker.
+    const slow = !!slowFrom && onM !== null && fix.at - slowFrom.at >= SLOW_RIDE_MS && onM - slowFrom.m >= slowM && haversineM(slowFrom.point, fix.point) >= slowM;
     const reached = riding || slow || (toDock ? good && atStart(approach, fix, walked) : approachReached(model, approach, fix, walked));
     const reachedFrom = !s.aboard || (good && !reached) ? null : (s.reachedFrom ?? (reached ? { point: fix.point, at: fix.at } : null));
     if (!reached || (s.aboard && !(reachedFrom && offBoard(approach, reachedFrom, fix)))) {
