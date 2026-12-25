@@ -11,8 +11,8 @@ const SRC = new URL("..", import.meta.url).pathname;
 const BUILT = new Set([
   "For keyboard or screen reader use, turn on accessibility mode. It turns on high contrast, large text during a ride, and Map tools by the map's zoom buttons; it is kept on this device, and is also the first button on the page.",
   "For keyboard or screen reader use, turn on accessibility mode (the first button on the page, or in Settings).",
-  "Only while the app is open and you are within 0.25 mi (400 m) of the route. No name; positions are encrypted and gone after 2 minutes.",
-  "Only while the app is open and you are within 400 m (0.25 mi) of the route. No name; positions are encrypted and gone after 2 minutes.",
+  "Only within 0.25 mi (400 m) of the route",
+  "Only within 400 m (0.25 mi) of the route",
 ]);
 
 function sources(dir: string): string[] {

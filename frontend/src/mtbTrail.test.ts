@@ -7,7 +7,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import * as spec from "@maplibre/maplibre-gl-style-spec";
-import { LIGHT } from "@protomaps/basemaps";
+import { LIGHT } from "./testSupport/lightColours.ts";
 import { massLayers } from "./massStyle.js";
 import { baseSurfaces } from "./testSupport/baseSurfaces.ts";
 import { STRESS_ZOOMS } from "./lib/mapStyle.ts";

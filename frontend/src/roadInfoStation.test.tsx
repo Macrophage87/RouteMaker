@@ -76,6 +76,26 @@ test("a bus stop nearby: the panel names it with its system, says its buses and 
   assert.match(screen.text(), /Visit fairfaxconnector\.com for more information/);
 });
 
+test("a ferry dock nearby: the panel asks for its ferries, its Timetable too", async () => {
+  const dock: Station = { id: "stop:f:-74,40.7", name: "Pier 1", point: [-74, 40.7], metro: [], penn: false, elevators: [], osmElevators: [], entrances: [], system: "Harbor Ferry", ferry: true };
+  clearStationTimes();
+  const asked: string[] = [];
+  globalThis.fetch = (async (url: string) => {
+    if (!String(url).includes("/station-times")) return new Response("{}", { status: 503 });
+    asked.push(String(url));
+    return new Response(JSON.stringify({ service_day: "2026-12-18", source: "scheduled", lines: [line("Harbor Ferry", "ferry", "Point", "Island")] }), { status: 200 });
+  }) as typeof fetch;
+  const screen = await render(
+    <RoadInfoDialog request={{ point: dock.point, origin: "centre" }} massRide={false} station={dock} rail={{ metro: true, marc: true }} plan={{ count: 0, loop: false }} onClose={() => {}} onPlace={() => {}} />,
+  );
+  const { act } = await import("react");
+  await act(() => new Promise((resolve) => setTimeout(resolve, 10)));
+  assert.match(spokenText(screen.get("list", "Ferries")), /to Island 5:42 pm/);
+  await click(screen.button("Timetable"));
+  for (let i = 0; i < 100 && screen.all("list", "Today's ferries").length === 0; i++) await act(() => new Promise((resolve) => setTimeout(resolve, 10)));
+  assert.deepEqual(asked.map((url) => url.split("&").slice(2)), [["ferry=1"], ["ferry=1", "all=1"]]);
+});
+
 // The owner, 2026-12-20: "Pittsburgh has colored lines on its light rail. Use those colors". The panel's station, as its card.
 test("a T station nearby: the panel's times have each line's colour chip and its plain name", async () => {
   const steel: Station = { id: "stop:r:-79.9966,40.4405", name: "Steel Plaza", point: [-79.9966, 40.4405], metro: [], penn: false, elevators: [], osmElevators: [], entrances: [], system: "PRT Light Rail", colors: ["#fb1303"] };

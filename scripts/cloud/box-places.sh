@@ -13,7 +13,8 @@
 # from (its inode, size and time), written only if that extract was still there at the end.
 #
 # Exits 0 once DIR/made is written, 124 when it was stopped at CLOUD_PLACES_LIMIT_S (our default,
-# 60 minutes, unmeasured: it took 43 minutes on 2026-12-23), 1 on any other failure. Environment
+# 120 minutes: 43 minutes for four areas on 2026-12-23; seven areas on 2026-12-24 were still
+# going at 60), 1 on any other failure. Environment
 # (for tests): CLOUD_DOCKER [docker], CLOUD_GIT [git].
 set -Euo pipefail
 
@@ -21,7 +22,7 @@ set -Euo pipefail
 build_dir=$1 commit=$2 pbf=$3/extracts/source.osm.pbf dir=$4 service=$5
 DOCKER=${CLOUD_DOCKER:-docker}
 GIT=${CLOUD_GIT:-git}
-limit=${CLOUD_PLACES_LIMIT_S:-3600}
+limit=${CLOUD_PLACES_LIMIT_S:-7200}
 tree="$dir-tree"
 note() { echo "box-places: $(date -u +%H:%M:%SZ) $*"; }
 extract_id() { stat -c '%i %s %y' "$pbf" 2>/dev/null; }

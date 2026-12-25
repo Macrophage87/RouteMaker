@@ -25,6 +25,9 @@ REFS = Refs([
     "furth",
     "census",
     "capitolregs",
+    "pa3508",
+    "pa102",
+    "balt_sidewalk",
     "namacomp",
     "furth2026",
     "md_speed_law",
@@ -124,18 +127,19 @@ LEVELS = f"""  <section>
     </ul>
     <p>The colors here are the map's default ones. The <strong>High contrast</strong>
     switch, in Settings, Display, changes the map to colors that don't rely
-    on red and green, draws the lines a little bolder, and gives the street names stronger contrast.
+    on red and green, draws the lines a little bolder, and makes the map's names larger and stronger.
     The dash patterns stay the same.</p>
     <h3>Surfaces and sidewalks on the map</h3>
     <p>Gravel and other unpaved surfaces not mapped as rough are gray. Dirt, grass and other natural surfaces,
     and rutted tracks, are earth-toned. Both are darker when busier and have a dotted center line. The legend
     has a Gravel row and a Dirt row. Your route's line and its elevation chart use the same colors, and the
     route's sections say gravel or dirt in words.</p>
-    <p>A paved path has a solid line along each side; an unpaved trail has none. A trail with no surface mapped
+    <p>A paved path has a solid line along each side, and so does an unpaved trail long enough to be named on the
+    zoomed-out map, such as the C&amp;O towpath; other unpaved trails have none. A trail with no surface mapped
     may be either: it has short dashes and no side lines, unless it runs beside a road or was built for bikes,
     which shows as paved. A short bridge is drawn like its trail; tap it for its own surface.</p>
-    <p>Most sidewalks show only on a route that rides them, or where one is the only link between trails;
-    routes still count its level. On your route's line, a sidewalk ridden as a last resort, or one beside a
+    <p>Most sidewalks show only on a route that rides them, or where one is the only link between trails
+    or carries a trail's name, as on Key Bridge; routes still count its level. On your route's line, a sidewalk ridden as a last resort, or one beside a
     street, is light gray with short dark breaks, like concrete slabs, not its level's color, and the route's
     legend lists it as Sidewalk.</p>
   </section>
@@ -356,7 +360,8 @@ WHICH_RATING = f"""  <section>
     the matching change, these are the roads checked first: a wide gap is either a real difference in
     method, which the table explains, or a sign that two different roads were matched. Only 5.6 mi
     [9.0 km] of road differ by three levels (Maryland 2, the county 5), and most of that is matching,
-    not method. Neither agency's level is used on the map; the road panel shows both.</p>
+    not method. Neither agency's level is used on the map; the road panel shows both.
+    The checks below date from when the county's level was used.</p>
     <div class="table-wrap" tabindex="0" role="region" aria-label="The widest disagreements, kept as test cases">
 <table>
 <caption>The widest disagreements, kept as test cases</caption>
@@ -732,6 +737,8 @@ AVOID = f"""  <section>
 <tr><th scope="row">Closed to bikes, or access unclear</th><td>Not routed</td><td>Reopened only with evidence that bikes may use it</td></tr>
 <tr><th scope="row">Sidewalk with no bike tag, beside a 4.5 or Avoid road</th><td>LTS 3</td><td>Last resort; not on Road Bike, E-bike or Mass Ride</td></tr>
 <tr><th scope="row">Sidewalk with no bike tag, beside a calmer road</th><td>LTS 4</td><td>Only where nothing else connects</td></tr>
+<tr><th scope="row">Sidewalk with no bike tag in a Pennsylvania business district</th><td>{next_map("0.50.0", "Closed from the next map update", "Closed")}</td><td>State law; walked where a trail needs it (below)</td></tr>
+<tr><th scope="row">Sidewalk with no bike tag in Baltimore City</th><td>{next_map("0.50.0", "Closed from the next map update", "Closed")}</td><td>City law; walked where a trail needs it (below)</td></tr>
 <tr><th scope="row">Short footway, crosswalk or link joining bike ways</th><td>LTS 3</td><td>Up to 33 ft to 500 ft [10 to 150 m] by kind (below)</td></tr>
 <tr><th scope="row">Informal path of 160 ft [50 m] or less joining dead ends</th><td>Walked</td><td>Directions say to walk your bike</td></tr>
 </tbody>
@@ -749,12 +756,18 @@ AVOID = f"""  <section>
     and takes effect at the map update after that. The first is a 360 ft [110 m] dirt path between houses in
     Silver Spring, from Elkhart Street to the Grace Church Road crossing at 3rd Avenue, which OpenStreetMap maps
     only as a path: it is closed, and no longer drawn as a trail.
-    Three more kinds are closed. A farm or forest track (OpenStreetMap's
+    Four more kinds are closed. A farm or forest track (OpenStreetMap's
     <code>highway=track</code>) is closed when nothing shows it is public: no route number, no tag
     opening it, no name, not on a bike or hiking route and not mostly inside a park. That is about
     1,500 mi [2,500 km] of tracks, no longer drawn in stress colors. Golf course cart paths, walks and drives are
     closed, as is a mapped cart path anywhere. Public streets, their sidewalks, numbered roads, ways on
     a bike route or tagged open to bikes, and trails that run on beyond the course stay open.
+    {next_map("0.50.0", "From the next map update, trails", "Trails")} shared with ATVs and dirt bikes, with no tag that opens them to bikes, are used only by
+    Mountain Bike routes with the ATV trails switch on. Most are in southern West Virginia{next_map("0.50.0", ", outside today's map", "")}, and are likely the
+    Hatfield-McCoy trails, which list mountain biking among their uses. Riding there is legal, but they are shared
+    with off-road vehicles, so the switch is off unless you turn it on, and every other ride type stays off them
+    (owner's choice). A route on one warns you: "Shared with ATVs and dirt bikes. A trail permit may be required."
+    They have no trail level of their own (they count as level 2): their trail colors rate them for ATVs, not bikes.
     Zip-line courses (OpenStreetMap tag <code>highway=via_ferrata</code>) were never routed and are no longer drawn
     in stress colors either.
     Airports are closed too, as working sites: their service roads, tracks and airfield paths are no longer
@@ -802,6 +815,12 @@ through an island counts as one crossing, so a side path can reach a trail acros
 Road at Ammendale Road). A crosswalk over a slip lane adds a wait to the route's
     time. Mass Ride rides no sidewalks, DC's downtown sidewalks stay closed, and escalators are closed to bikes, so routes take the
     elevator.</p>
+    <p id="business-sidewalks">{next_map("0.50.0", "From the next map update, sidewalks in Pennsylvania's business districts are", "Sidewalks in Pennsylvania's business districts are")}
+    closed to bikes by state law {c("pa3508")}: where businesses line at least 300 ft [91 m] of a 600 ft [183 m]
+    stretch, both sides added {c("pa102")}. RouteMaker works this out from OpenStreetMap, so it can miss some.
+    Crosswalks, sidewalks marked open to bikes and bike routes stay open. Where a trail ends on a closed sidewalk,
+    walk your bike to the street. {next_map("0.50.0", "The same update closes Baltimore City's sidewalks", "Baltimore City's sidewalks are closed")}
+    the same way, by city law {c("balt_sidewalk")}.</p>
     <h3>Mountain-bike and dirt trails</h3>
     <p>Mountain-bike trails are closed on most ride types. Mountain Bike rides them up to the hardest level you
     choose, and so do the everyday ride types with one of Surface's MTB trail choices. Gravel and Mountain Goat ride
@@ -821,7 +840,7 @@ Road at Ammendale Road). A crosswalk over a slip lane adds a wait to the route's
 
 """
 
-HAZARDS = """  <section>
+HAZARDS = f"""  <section>
     <h2 id="hazards">Cobblestones and rails in the road</h2>
 <p>Some roads have cobblestones or old rails set in the road, such as Georgetown's O and P Streets NW
     or H Street NE. Routes price them like a busy LTS 4 road, so they use one only when the way around is as
@@ -845,6 +864,9 @@ HAZARDS = """  <section>
     the directions name it, and Ride warns you ahead. The rest of the map does not show
     them. Hazards come from OpenStreetMap, plus a short reviewed list for ones it
     misses.</p>
+    <p>{next_map("0.50.0", "From the next map update, a trail", "A trail")} shared with ATVs and dirt bikes is marked and named the same way, with "A trail permit may be
+    required." Only Mountain Bike routes with ATV trails on use one, and it is not priced: see
+    <a href="#avoid">roads closed to bikes</a>.</p>
   
 </section>
 
@@ -1114,8 +1136,8 @@ JUNCTIONS = f"""  <section>
     <p>A tap on a dot opens a card in the middle of the screen, with the map dimmed; a tap beside it closes it.
     Under its title it says how the junction is controlled (a traffic signal, an all-way stop, a stop or yield
     sign, a crosswalk with neither, or none), marked "estimated" where the map has none, and it names each
-    movement by its road, such as "Straight across Rhode Island Ave NE". It lists each movement that can be made
-    there, with its level and its wait, the route's own movement marked.</p>
+    movement by its road, such as "Across Rhode Island Ave NE". It lists each movement that can be made
+    there, with its level and its wait, the route's own movement first.</p>
     <p>The card also draws the junction: its roads at their real directions with their names, a compass rose,
     and a dot on each way in; ways in that meet close together share one dot. Tap a dot to see the movements from
     that way in, each an arrow in its level's color. A movement a one-way rules out is a gray dashed arrow ending
@@ -1126,11 +1148,11 @@ JUNCTIONS = f"""  <section>
     <p>At the foot of the card, "What the rating rests on" lists what the raters were given: the signal or sign
     mapped there and each road's speed limit, traffic and lanes, as in a road's own panel. A value from a record
     shows its source; one inferred is marked "estimated". The card also says what no map holds (signal timing,
-    which approaches stop, sight lines), which the raters took as the ordinary case.</p>
+    which approaches stop, sight lines), which the raters assumed were ordinary.</p>
     <h3>Speeds and warnings</h3>
     
     <p>Where no speed limit is mapped, junction costs use the legal default limit of
-    the District, Maryland, Virginia or West Virginia {c("ddot20", "md_speed_law", "va_speed_law", "wv_speed_law")}.</p>
+    the District or the state, such as Maryland, Virginia or West Virginia {c("ddot20", "md_speed_law", "va_speed_law", "wv_speed_law")}.</p>
     <p>Every road at a junction, your own included, is priced by its traffic rather than its bike lane
     where that is busier than its level on the map, at every control, signals and all-way stops included: a
     bike lane does nothing for a rider waiting for a gap in the traffic beside it. A road with two or more
@@ -1233,11 +1255,12 @@ PLANNED = f"""  <section>
     2.5 {c("moco_appd")}; the published LTS scale has no half steps.</p>
     <p>On the map, a half step looks like the level below it until zoom 15. From zoom 15 a paved half step has
     colors of its own over the lower level's pattern: 1.5 a bright mint green, 2.5 a yellow green, 3.5 orange on
-    red with a black edge, and 4.5 dark red on red with a black edge. An unpaved one keeps its level's brown or
+    red with a black edge, and 4.5 dark red on red with a black edge. A calm dead end with no bike lane or path
+    shows its half step from zoom 16. An unpaved one keeps its level's brown or
     gray. A route, its stress bar and its legend show half steps in the same colors, and a screen reader names
     them, such as "LTS 3.5" (an older saved route's bar shows whole levels only). With High contrast on, whose
     map colors don't rely on red and green, a half step keeps the level below's look with a dash in the next
-    level's color, on the route and the bar too.</p>
+    level's color (outlined in navy on 2.5 and in white on 4.5), on the route and the bar too.</p>
     
     <div class="table-wrap" tabindex="0" role="region" aria-label="Half steps">
 <table>

@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
-import type { RouteResponse, TransitPlan } from "./api.ts";
+import type { RouteResponse, TransitPlan, TransitStep } from "./api.ts";
 import { describeError } from "./api.ts";
 import { routeCredits } from "./bikeshare.ts";
 import { announceRoute } from "./summary.ts";
@@ -9,15 +9,14 @@ import { loopView } from "./loop.ts";
 import { dialFields, type Dials } from "./dials.ts";
 import {
   OPTIONS_LABEL,
-  busyText,
+  alertHeadline,
+  stopName,
   STEPS_LABEL,
-  TRACK_WORK,
-  timesFromText,
   closedName,
   drawOf,
   optionChosenSaid,
-  optionSaid,
-  optionText,
+  optionFigures,
+  optionLegs,
   transitAttribution,
   transitFeatures,
   transitMarkers,
@@ -26,7 +25,6 @@ import {
   transitTime,
   transitTimeName,
   withTransitOption,
-  tripCredits,
   tripNotes,
 } from "./transit.ts";
 
@@ -142,35 +140,11 @@ test("each Metro and bus step has a text marker, so colour is not the only cue",
   assert.equal(drawOf({ mode: "subway" }), "transit");
 });
 
-test("the options are lettered, best first, with riding the whole way among them", () => {
+test("the options' list is best first, with riding the whole way among them", () => {
   // Stephen, 2026-10-21: ranked by time with busy roads and junctions counted against a trip.
   assert.equal(OPTIONS_LABEL, "Trips, best first, counting busy roads");
-  assert.equal(optionText(PLAN.options[0], 0), "A. Ride, Metro to Federal Triangle (Orange Line), ride: about 28 min");
-  assert.equal(optionText(PLAN.options[1], 1), "B. Ride the whole way: about 32 min");
   assert.equal(optionChosenSaid(PLAN.options[1]), "Planning Ride the whole way, about 32 min.");
   assert.ok(PLAN.options.some((o) => o.direct));
-  const summary = src("TransitSummary.tsx");
-  assert.match(summary, /<ol className="transit-options" aria-label=\{OPTIONS_LABEL\}>/);
-  assert.match(summary, /aria-pressed=\{option\.chosen\}/);
-  assert.match(summary, /\{TRACK_WORK\}/);
-  assert.equal(TRACK_WORK, "Scheduled service: check for track work and service alerts before you go.");
-});
-
-test("TB-13: the times are said as published timetables, Metro's typical service, or both, from the plan's credits", () => {
-  const typical = "WMATA, wmata.com (typical service)";
-  const marc = "MARC, Maryland Transit Administration";
-  const base = { day_type: "weekday" as const, holiday: false };
-  assert.equal(
-    timesFromText({ ...base, credits: [typical] }),
-    "Metro's times are its typical weekday service from wmata.com, not a timetable: its wait is half the usual time between trains.",
-  );
-  assert.doesNotMatch(timesFromText({ ...base, credits: [typical] }), /published timetables/);
-  assert.match(timesFromText({ ...base, credits: [marc] }), /^Times are from each system's published timetables for this weekday: /);
-  assert.doesNotMatch(timesFromText({ ...base, credits: [marc] }), /typical/);
-  const both = timesFromText({ ...base, credits: [marc, typical] });
-  assert.match(both, /published timetables for this weekday: [\s\S]* Metro's times are its typical service from wmata\.com/);
-  assert.match(timesFromText({ day_type: "sunday", holiday: true, credits: [typical] }), /typical sunday \(a holiday\) service/);
-  assert.match(src("TransitSummary.tsx"), /\{TRACK_WORK\} \{timesFromText\(plan\)\} \{liveTimesText\(plan\)\}/);
 });
 
 test("a chosen option goes with the request on a transit ride type, for the same trip only", () => {
@@ -224,9 +198,8 @@ test("the panel's steps are a labelled ordered list, with the total, comparison 
   // Go keeps the heading for a screen reader only: its sheet shows the time above (Stephen 2026-11-12).
   assert.match(summary, /<h3 id=\{`\$\{id\}-heading`\} className=\{go \? "visually-hidden" : undefined\}>\n\s*<PresetName id=\{preset\} suffix=\{`: \$\{plan\.summary\.replace/);
   assert.match(summary, /plan\.riding_quicker \? "transit-compare" : "transit-compare hint"/, "riding quicker is a plain line, not a warning box (P11)");
-  // The panel's time is the door-to-door total, named for a screen reader, not the first ride's.
+  // The panel's time is the door-to-door total, named for a screen reader (rendered in tripFigures.test.tsx).
   const panel = src("app/RoutePanel.tsx");
-  assert.match(panel, /const timeName = transit \? transitTimeName\(transit\) : t\("Moving time"\);/);
   assert.match(panel, /\{!go\.peek && transitFold\}/);
   // Start ride on a transit plan follows its first riding leg (lib/rideTrip.ts; rideTrip.test.ts).
   assert.match(panel, /const rideable = rideableRoute\(route\);/);
@@ -235,65 +208,11 @@ test("the panel's steps are a labelled ordered list, with the total, comparison 
   assert.match(map, /element\.className = "transit-marker";\n\s*element\.setAttribute\("role", "img"\);\n\s*element\.setAttribute\("aria-label", stop\.label\);/);
 });
 
-test("a transit trip's row shows its legs as marks, and a screen reader hears them in words", () => {
-  // Stephen, 2026-10-12: "🚶 4 min · 🚲 12 min · 🔴 18 min"; colour is never the only cue.
-  const option = {
-    label: "Walk, Metro to Metro Center (Red Line), walk",
-    minutes: 34,
-    legs: [
-      { mode: "walk", minutes: 4 },
-      { mode: "bikeshare", minutes: 12 },
-      { mode: "metro", system: "Metro", lines: ["Red Line"], minutes: 18 },
-    ],
-  };
-  assert.equal(optionText(option, 1), "B. 🚶 4 min · 🚲 12 min · 🔴 Red Line 18 min: about 34 min");
-  assert.equal(optionSaid(option, 1), "B. Walk 4 minutes, Bikeshare 12 minutes, Red Line 18 minutes: about 34 min");
-  // Riding or walking the whole way keeps its words.
-  const walk = { label: "Walk the whole way", minutes: 7, legs: [{ mode: "walk", minutes: 7 }] };
-  assert.equal(optionText(walk, 0), "A. Walk the whole way: about 7 min");
-  assert.equal(optionSaid(walk, 0), "A. Walk the whole way: about 7 min");
-  // The button shows the marks aria-hidden and the words beside them.
-  const summary = readFileSync(new URL("../TransitSummary.tsx", import.meta.url), "utf8");
-  assert.match(summary, /<span aria-hidden="true">\n\s*\{optionText\(option, index\)\}\n\s*\{option\.elevator_out && <Icon name="elevator-out" size=\{16\} \/>\}\n\s*<\/span>\n\s*<span className="visually-hidden">\{optionSaid\(option, index\)\}<\/span>/);
-});
-
-test("each option says its busy riding after its time, and an elevator out in words", () => {
-  // Stephen, 2026-10-21: "You'd say arrive in X min with x mi of busy roads etc."
-  const option = { label: "Ride, Metro, ride", minutes: 34, busy_m: 644, legs: [{ mode: "ride", minutes: 4 }, { mode: "metro", system: "Metro", lines: ["Red Line"], minutes: 18 }] };
-  assert.equal(optionText(option, 0), "A. 🚲 4 min · 🔴 Red Line 18 min: about 34 min, 0.4 mi (0.6 km) busy");
-  assert.equal(optionSaid(option, 0), "A. Bike 4 minutes, Red Line 18 minutes: about 34 min, 0.4 mi (0.6 km) on busy roads");
-  assert.equal(optionText({ ...option, busy_m: 40 }, 0), "A. 🚲 4 min · 🔴 Red Line 18 min: about 34 min, no busy roads");
-  assert.equal(optionText({ ...option, busy_m: null }, 0), "A. 🚲 4 min · 🔴 Red Line 18 min: about 34 min");
-  assert.equal(busyText(undefined, "shown"), "");
-  assert.match(optionSaid({ ...option, elevator_out: true }, 0), /; an elevator is out on the way, so it is ranked lower$/);
-});
-
 test("the total's name says live where a departure is WMATA's prediction", () => {
   assert.equal(transitTimeName({ scheduled: true, live_times: true }), "Door-to-door time, with live departures");
   assert.equal(transitTimeName({ scheduled: true, live_times: false }), "Door-to-door time, scheduled");
   assert.equal(transitTimeName({ scheduled: true }), "Door-to-door time, scheduled");
   assert.equal(transitTimeName({ scheduled: false }), "Door-to-door time");
-});
-
-test("the notes say only the trip's own lines, and the times words once (P11)", () => {
-  const step = (lines: string[]) => ({ lines }) as unknown as TransitPlan["steps"][number];
-  const notes = [
-    "VRE Manassas Line: no service at this time.",
-    "MARC Penn Line: no bikes on board this train.",
-    "Red: no weekend service.",
-    "Scheduled service: check for track work and service alerts before you go.",
-    "Departures marked live are WMATA's predictions; the time on board is scheduled.",
-    "Bikes ride free off peak.",
-  ];
-  const red = { notes, scheduled: true, steps: [step([]), step(["Red"]), step([])] };
-  assert.deepEqual(tripNotes(red), ["Red: no weekend service.", "Bikes ride free off peak."]);
-  // Riding the whole way (no transit leg): every line's note still says why it is not on the plan.
-  const ride = { notes: notes.slice(0, 3), scheduled: false, steps: [step([])] };
-  assert.deepEqual(tripNotes(ride), notes.slice(0, 3));
-  assert.deepEqual(tripCredits({ credits: ["WMATA GTFS (scheduled times)", "MARC GTFS", "WMATA GTFS (scheduled times)"] }), [
-    "WMATA GTFS (scheduled times)",
-    "MARC GTFS",
-  ]);
 });
 
 test("the ride map's train or bus path is edged at 3:1 on the light map whatever the line's colour; the dark map keeps its white casing", async () => {
@@ -313,33 +232,62 @@ test("the ride map's train or bus path is edged at 3:1 on the light map whatever
   assert.match(map, /setPaintProperty\("onboard-stops", "circle-stroke-color", onBoard\.stopRing as never\)/);
 });
 
-test("Go's transit trip fits one screen: legs as a strip, the steps and other trips folded shut, no second total (Stephen 2026-11-12)", () => {
-  const summary = src("TransitSummary.tsx");
-  const go = summary.slice(summary.indexOf("if (go) {"), summary.indexOf("<section className=\"transit\" aria-labelledby"));
-  assert.match(go, /<span aria-hidden="true">\{legsShown\(chosen\.legs\)\}<\/span>\s*<span className="visually-hidden">\{legsSpoken\(chosen\.legs\)\}<\/span>/);
-  assert.match(go, /<details className="transit-steps-fold">\s*<summary>\{STEPS_LABEL\}<\/summary>\s*\{steps\}/);
-  assert.match(go, /<details className="transit-options-fold">\s*<summary>\{OPTIONS_LABEL\}<\/summary>/);
-  assert.doesNotMatch(go, /<details[^>]* open/, "folded shut by default");
-  assert.doesNotMatch(go, /transit-total/);
-  // Plan keeps its fold open, the steps in it.
-  assert.match(src("app/RoutePanel.tsx"), /transit && !goMode \? \(\s*<Fold title=\{t\("\{ride\} trip"[^\n]* open className="transit-fold"/);
+test("a trip's few figures: the share bike's ride, the time on foot, the busy roads or that they are unknown", () => {
+  const legs = [
+    { mode: "walk", minutes: 4 },
+    { mode: "metro", system: "Metro", lines: ["Red Line"], minutes: 18 },
+    { mode: "bikeshare", minutes: 12 },
+    { mode: "walk", minutes: 2 },
+  ];
+  assert.deepEqual(optionFigures({ legs, busy_m: 644, ride_m: 2400 }), ["Ride 12 min", "1.5 mi (2.4 km)", "6 min on foot", "0.4 mi (0.6 km) busy"]);
+  assert.equal(optionFigures({ legs, busy_m: 40, ride_m: 2400 }, 3200)[1], "2.0 mi (3.2 km)", "the chosen trip's routed ride over the estimate");
+  assert.deepEqual(optionFigures({ legs, busy_m: null }), ["Ride 12 min", "6 min on foot", "busy roads unknown"]);
+  // Own bike: its minutes take in the station's, so none are given; walking rides no roads.
+  assert.deepEqual(optionFigures({ legs: [{ mode: "ride", minutes: 9 }], busy_m: 40 }), []);
+  assert.deepEqual(optionFigures({ legs: legs.slice(0, 2), busy_m: null }), ["4 min on foot"]);
+  assert.deepEqual(optionFigures({ legs: [{ mode: "walk", minutes: 30 }], walk: true, busy_m: null }), []);
+  assert.deepEqual(optionLegs({ legs }).map((leg) => leg.shown), ["🔴 Red Line"]);
 });
 
-test("a trip's legs in the page's language: the strip names a Metro line beside its dot, and the words are said in it (v0.26.0 release review)", async () => {
-  const { loadLanguage, setLanguageForTest } = await import("./i18n.ts");
-  const { legsShown, legsSpoken } = await import("./transit.ts");
-  await loadLanguage("es");
-  const legs = [
-    { mode: "walk", minutes: 1 },
-    { mode: "metro", minutes: 18, system: "Metro", lines: ["Orange Line", "Silver Line"] },
-    { mode: "bus", minutes: 9, system: "Metrobus", lines: ["C53"] },
-    { mode: "ride", minutes: 4 },
+test("the notes: what changes the trip is shown, a bike rule goes with the steps, another line's service is left out (P11)", () => {
+  const step = (lines: string[]) => ({ lines }) as unknown as TransitPlan["steps"][number];
+  const notes = [
+    "VRE Manassas Line: no service at this time.",
+    "Red Line: no weekend service.",
+    "MARC Penn Line: no bikes on board at this time.",
+    "Bikes aren't allowed on Metro today (July 4).",
+    "Metro: use the elevators and a car's end doors.",
+    "Scheduled service: check for track work and service alerts before you go.",
+    "Words not known yet.",
   ];
-  try {
-    setLanguageForTest("es");
-    assert.equal(legsShown(legs), "🚶 1 min · 🟠⚪ Orange Line/Silver Line 18 min · 🚌C53 9 min · 🚲 4 min");
-    assert.equal(legsSpoken(legs), "Caminar 1 minuto, Orange Line o Silver Line 18 minutos, Autobús C53 9 minutos, Bicicleta 4 minutos");
-  } finally {
-    setLanguageForTest("en");
+  const note_kinds = ["idle", "idle", "warning", "warning", "rule", "times", "new_kind"];
+  const wanted = { shown: [notes[3], notes[6]], steps: [notes[1], notes[2], notes[4]] };
+  assert.deepEqual(tripNotes({ notes, note_kinds, steps: [step([]), step(["Red Line"])] }), wanted);
+  // A plan saved before the kinds: told by its words, and shown where they are not known.
+  assert.deepEqual(tripNotes({ notes, steps: [step(["Red Line"])] }), wanted);
+  // Riding the whole way: every line's note says why it is not on the plan.
+  assert.deepEqual(tripNotes({ notes: notes.slice(0, 2), steps: [step([])] }).steps, notes.slice(0, 2));
+  // A note added after the kinds is shown.
+  assert.deepEqual(tripNotes({ notes: ["Work on the trail."], note_kinds: [], steps: [] }).shown, ["Work on the trail."]);
+});
+
+test("a line that bars bikes is a warning only on a trip that takes it", () => {
+  const note = "MARC Penn Line: no bikes on board at this time.";
+  const on = (lines: string[]) => [{ ...PLAN.steps[0], lines }] as TransitStep[];
+  for (const note_kinds of [["warning"], ["idle"], undefined]) {
+    assert.deepEqual(tripNotes({ notes: [note], note_kinds, steps: on(["Penn Line"]) }), { shown: [note], steps: [] });
+    assert.deepEqual(tripNotes({ notes: [note], note_kinds, steps: on(["Red Line"]) }), { shown: [], steps: [note] });
+    assert.deepEqual(tripNotes({ notes: [note], note_kinds, steps: on([]) }), { shown: [], steps: [note] });
   }
+});
+
+test("an alert's headline: its lines and what it is, or that it is an alert", () => {
+  assert.equal(alertHeadline({ lines: ["Red Line", "Blue Line"], kinds: ["single_tracking", "delays"] }), "Red Line, Blue Line: single tracking, delays");
+  assert.equal(alertHeadline({ lines: ["Red Line"], kinds: [] }), "Red Line: service alert");
+  assert.equal(alertHeadline({ lines: [], kinds: ["not_known"] }), "Service alert");
+});
+
+test("a stop's name as a rider reads it", () => {
+  assert.equal(stopName("the stop at M St NW+31 St NW"), "M St NW & 31 St NW");
+  assert.equal(stopName("Friendship Heights+Bay C"), "Friendship Heights");
 });

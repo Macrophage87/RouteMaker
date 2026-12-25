@@ -211,6 +211,7 @@ class TestTheEndpoint:
             "bike": "yes",
             "colors": [],
             "commuter": False,
+            "rule": None,
         }
         assert [stop["name"] for stop in body["stops"] if stop["bus"]] == [
             "Lincoln Park",
@@ -325,3 +326,16 @@ def test_a_name_a_feed_gives_in_capitals_is_said_as_it_is_written() -> None:
         "123": "123",
     }
     assert {name: transit.plain_case(name) for name in said} == said
+
+
+def test_a_bus_stop_named_with_a_plus_is_said_as_two_streets() -> None:
+    # WMATA's bus feed; Ride said "Next stop: M St NW+31 St NW." as written.
+    said = {
+        "M St NW+31 St NW": "M St NW & 31st St NW",
+        "Pennsylvania Av NW+22 St NW": "Pennsylvania Ave NW & 22nd St NW",
+        "11 St NW+U St NW": "11th St NW & U St NW",
+        "Friendship Heights+Bay C": "Friendship Heights, Bay C",
+        "RT 66S + RT 366": "Rt 66S & Rt 366",
+        "Charles St & 25 St": "Charles St & 25 St",
+    }
+    assert {name: transit.bus_stop_name(name) for name in said} == said

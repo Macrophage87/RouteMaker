@@ -1,7 +1,7 @@
 import { strict as assert } from "node:assert";
 import { readFileSync } from "node:fs";
 import { test } from "node:test";
-import { DOCK_CHOICES, dockChoiceLine, dockChoices } from "./rebalanceDock.ts";
+import { DOCK_CHOICES, dockChoiceLines, dockChoices } from "./rebalanceDock.ts";
 import type { NearbyStation } from "./stations.ts";
 
 const station = (id: string, lon: number, lat: number, distance_m: number, docks = 10): NearbyStation => ({
@@ -37,7 +37,8 @@ test("the drop-offs to choose at the crowded dock: nearest first, three at most,
 
 test("each choice says how far and how much room", () => {
   const [choice] = dockChoices([station("near", -77.005, 38.9, 430, 7)], at);
-  assert.match(dockChoiceLine(choice!), /^0\.3 mi \(430 m\) away, 7 open docks$/);
+  assert.deepEqual(dockChoiceLines(choice!), ["7 open docks", "0.3 mi (430 m) away"]);
+  assert.equal(dockChoiceLines({ ...choice!, docks: 1 })[0], "1 open dock");
 });
 
 test("the ride holds at the crowded dock, asks the drop-off list there live, and rides to the one chosen", () => {

@@ -49,6 +49,8 @@ export interface CheckedTrip {
   key: string;
   /** When it arrives, as last said (ms since the epoch); null before the first check, which only reads it. */
   arrivesAt: number | null;
+  /** It parks the rider's own bike at a station (`parked_at`): only such a ride is changed to another that does. */
+  parks?: boolean;
 }
 
 export type TripVerdict =
@@ -63,8 +65,8 @@ export function chosenOf(plan: Pick<TransitPlan, "options">): TransitOption | nu
 }
 
 /** The trip ridden as a check starts it: its plan's chosen trip, its arrival read at the first check. */
-export function checkedTripOf(plan: Pick<TransitPlan, "key">): CheckedTrip {
-  return { key: plan.key, arrivesAt: null };
+export function checkedTripOf(plan: Pick<TransitPlan, "key" | "options">): CheckedTrip {
+  return { key: plan.key, arrivesAt: null, parks: !!chosenOf(plan)?.parked_at };
 }
 
 /**
@@ -72,10 +74,11 @@ export function checkedTripOf(plan: Pick<TransitPlan, "key">): CheckedTrip {
  * the trip ridden. Its options are best first (the API's ranking: time, with busy riding and junction waits counted).
  * Only a trip with transit replaces it: riding or walking the whole way, though quicker, is the trip the rider did not
  * pick (the release review's S2), so a delay on their train is still said. Gone, with no other transit trip: said, and
- * the ride goes on as it is (`gone`).
+ * the ride goes on as it is (`gone`). Nor does a ride with the bike ever change to a trip that leaves it at a station:
+ * parking it is the rider's to choose.
  */
 export function tripVerdict(trip: CheckedTrip, fresh: Pick<TransitPlan, "options" | "asked_gone">, now: number): TripVerdict | null {
-  const best = fresh.options.find((o) => !o.direct && !o.walk);
+  const best = fresh.options.find((o) => !o.direct && !o.walk && (trip.parks || !o.parked_at));
   const mine = chosenOf(fresh);
   if (fresh.asked_gone) return best ? { kind: "switch", key: best.key, label: best.label, savedS: null } : { kind: "gone" };
   if (!best || !mine) return null;

@@ -295,7 +295,7 @@ export function aheadRow(road: RoadAhead): { name: string; us: string; metric: s
 }
 
 /** Said when a 311 pick in Roam comes before the first GPS fix. */
-export const ROAM_NO_PLACE_311 = t("Your position is not known yet, so nothing was logged.");
+export const ROAM_NO_PLACE_311 = t("Not logged: waiting for GPS.");
 /** How near the next road ahead is to be named in a 311 entry from Roam ("on 14th St NW near U St NW"). */
 export const ROAM_PLACE_NEAR_M = 60;
 /** Where a 311 entry from Roam says the rider is: the road ridden, the next road ahead when close, and the GPS point. */
@@ -423,7 +423,7 @@ export const ROAM_BROADCAST_TITLE = t("Follow my ride");
 export const ROAM_BROADCAST_TEXT = t("Follow my ride on RouteMaker: my dot and the way I've ridden, while my app is open.");
 export const ROAM_BROADCAST_ON = t("Sharing live. Those who open your link see your dot and the way you ride.");
 /** The link went without the leader key (not ready yet, or no SHA-256 here): nothing is broadcast. */
-export const ROAM_BROADCAST_NOT_READY = t("Share live is not ready yet; try again in a moment.");
+export const ROAM_BROADCAST_NOT_READY = t("Share live is not ready. Try again shortly.");
 
 /** The fragment keys of a Roam broadcast link: the ride's random id, the leader key and the ride's secret (lib/rideSeal.ts). */
 export const ROAM_PARAM = "roam";

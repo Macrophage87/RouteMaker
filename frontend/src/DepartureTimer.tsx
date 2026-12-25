@@ -4,10 +4,13 @@
  * changes each second, not a live region, so a screen reader is never talked over; the milestones
  * (10, 5 and 2 minutes) and a miss are said through `announce`, the page's one status line. A miss
  * asks for a new plan (`onMissed`), which takes the next departure. No animation: the numbers change.
+ *
+ * On the ride screen (`riding`) the time to the departure decides, not the plan's spare time, which the way there has
+ * used up: only its milestones are said, then that it may have left, with the one after. Nothing is planned again there.
  */
 import { Fragment, useEffect, useRef, useState, type ReactNode } from "react";
 import type { TransitDeparture } from "./lib/api.ts";
-import { countdown, departureText, mapLabel, milestone, milestoneSaid, missedSaid, mmss, sourceWord } from "./lib/departure.ts";
+import { countdown, departureText, mapLabel, mayHaveLeftText, milestone, milestoneSaid, missedSaid, mmss, nextAfterText, vehicleName } from "./lib/departure.ts";
 import { t } from "./lib/i18n.ts";
 
 /** A translated sentence with its {places} filled by elements, so a language puts the countdown where its grammar wants it. */
@@ -20,7 +23,10 @@ export function DepartureTimer({
   announce,
   onMissed,
   compact = false,
+  riding = false,
+  waiting = true,
   noticeOnly = false,
+  change = false,
   now = () => Date.now(),
 }: {
   departure: TransitDeparture;
@@ -28,8 +34,14 @@ export function DepartureTimer({
   onMissed?: () => void;
   /** Go's sheet at its smallest: one line, the map label's words, the same milestones and miss. */
   compact?: boolean;
-  /** The ride screen's boarding card shows the departure: here only a close or missed one's notice, its milestones still said. */
+  /** On the ride screen: judged by the time to the departure. */
+  riding?: boolean;
+  /** A recent fix still has the rider there: without one (underground) they may be on it, so it is not said to have left. */
+  waiting?: boolean;
+  /** The ride screen's boarding card shows the departure: here only one that may have left, its milestones still said. */
   noticeOnly?: boolean;
+  /** A change on the way, not the first train or bus: leaving sooner is not all it takes. */
+  change?: boolean;
   now?: () => number;
 }) {
   const [at, setAt] = useState(now);
@@ -43,13 +55,14 @@ export function DepartureTimer({
     const timer = window.setInterval(tick, 1000);
     return () => window.clearInterval(timer);
   }, [departure.departs_at, departure.planned_at]);
-  const state = countdown(departure, at);
+  const count = countdown(departure, at, riding);
+  const state = { ...count, missed: count.missed && waiting };
   useEffect(() => {
     const before = last.current;
     last.current = state.toDepartS;
     if (state.missed && !missedOnce.current) {
       missedOnce.current = true;
-      announce?.(missedSaid(departure));
+      announce?.(riding ? `${mayHaveLeftText(departure)} ${nextAfterText(departure)}` : missedSaid(departure));
       onMissed?.();
       return;
     }
@@ -64,7 +77,9 @@ export function DepartureTimer({
       </p>
     );
   }
-  if (noticeOnly && !state.close && !state.missed) return null;
+  // Riding, the boarding card counts down to it: being early for it is not cutting it close.
+  const close = state.close && !state.missed && !riding;
+  if (noticeOnly && !close && !state.missed) return null;
   return (
     <div className="departure">
       {!noticeOnly && (
@@ -72,16 +87,15 @@ export function DepartureTimer({
           <strong>{departureText(departure)}</strong>
         </p>
       )}
-      {state.close && !state.missed && (
+      {close && (
         <p className="departure-timer notice">
-          {withPlaces(t("Cutting it close. Departs in {count}, {source}; time to spare {spare}."), {
-            count: <span className="departure-count">{mmss(state.toDepartS)}</span>,
-            source: sourceWord(departure),
-            spare: <span className="departure-count">{mmss(state.spareS)}</span>,
+          {withPlaces(change ? t("Tight change: {time}") : t("Leave within {time} for the {line}"), {
+            time: <span className="departure-count">{mmss(state.spareS)}</span>,
+            line: vehicleName(departure.vehicle).replace(/^Bus /, "bus "),
           })}
         </p>
       )}
-      {state.missed && <p className="departure-timer notice">{missedSaid(departure)}</p>}
+      {state.missed && <p className="departure-timer notice">{riding ? mayHaveLeftText(departure) : missedSaid(departure)}</p>}
     </div>
   );
 }

@@ -8,8 +8,8 @@
  * few bytes); only when they did is the line still to ride checked (POST /api/closures/check). A closure on it within
  * NEAR_M (10 mi, along the route) is said urgently and asked about: Reroute around it, or Keep going. One further
  * than that is said once, quietly, and asked about once the rider comes within NEAR_M, if it is still in force. The
- * closures already on the route when the ride started were asked about by Start ride's own check, so they are not
- * asked again.
+ * closures Start ride's own check showed are not asked again; any other one is, also where that check failed or was
+ * never made. An ask left unanswered is said once more just before the closure (REMIND_M).
  */
 import type { Closure } from "./closureCheck.ts";
 import { METRES_PER_MILE } from "./format.ts";
@@ -19,6 +19,8 @@ import { t } from "./i18n.ts";
 export const WATCH_MS = 60_000;
 /** Within this along the route, a closure is asked about; past it, said quietly (Stephen: 10 miles). */
 export const NEAR_M = 10 * METRES_PER_MILE;
+/** An ask that closed itself unanswered: said once more this near the closure (about 500 ft; our default, unmeasured). */
+export const REMIND_M = 150;
 
 export const CLOSED_AHEAD = t("Road closed ahead");
 export const KEEP_GOING = t("Keep going");
@@ -44,26 +46,28 @@ export interface WatchState {
   asked: Set<string>;
 }
 
-export function newWatchState(): WatchState {
-  return { seeded: false, quiet: new Set(), asked: new Set() };
+/** `known`: the closures the rider was shown before the ride; null where they are not known (the first answer's then are). */
+export function newWatchState(known: readonly string[] | null = null): WatchState {
+  return { seeded: known !== null, quiet: new Set(), asked: new Set(known) };
 }
 
 /**
  * The closures of an answer for the line from `fromM` along the ride's line, placed on it. Only real closures: one that
- * "may still apply" (no end given, on a later ride) is never in a ride's answer, and is left out all the same.
+ * "may still apply" (no end given, on a later ride) is never in a ride's answer, and is left out all the same. One whose
+ * title says only "Closed" is named by its road, else by the street the route is on there (`streetAt`).
  */
-export function watchedOf(closures: readonly Closure[], fromM: number): Watched[] {
+export function watchedOf(closures: readonly Closure[], fromM: number, streetAt: (atM: number) => string | null = () => null): Watched[] {
   return closures
     .filter((c) => (c.kind === "closed" || c.kind === "unknown") && !c.may_still_apply)
-    .map((c) => ({ id: c.id, name: c.title || c.road || CLOSED_AHEAD, atM: fromM + c.from_m, toM: fromM + c.to_m }));
+    .map((c) => ({ id: c.id, name: (/^closed$/i.test(c.title ?? "") ? null : c.title) || c.road || streetAt(fromM + c.from_m) || c.title || CLOSED_AHEAD, atM: fromM + c.from_m, toM: fromM + c.to_m }));
 }
 
 export type WatchStep = { kind: "ask" | "note"; closure: Watched; aheadM: number };
 
 /**
  * What to say now, at `progressM` along the line: a quiet note for each closure newly seen past NEAR_M, and at most one
- * ask, the nearest closure within NEAR_M not yet asked about (the next waits for the next step). The first answer of a
- * ride only marks what is already on its route as known. Closures behind the rider are left alone.
+ * ask, the nearest closure within NEAR_M not yet asked about (the next waits for the next step). Where what the rider was
+ * shown before the ride is not known, the first answer only marks what is on the route. Closures behind are left alone.
  */
 export function watchStep(state: WatchState, closures: readonly Watched[], progressM: number): WatchStep[] {
   if (!state.seeded) {

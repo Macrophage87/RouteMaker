@@ -15,6 +15,7 @@ import {
   chooseTheme,
   currentThemeChoice,
   followTheme,
+  nextSunTurn,
   readThemeChoice,
   setTunnelTheme,
   sunDownAt,
@@ -24,6 +25,9 @@ import {
   writeThemeChoice,
 } from "./themeClock.ts";
 import { mapFlavourFor } from "./mapFlavour.ts";
+import { COVERAGE_BBOX, SOUTHWEST_FLORIDA_BBOX, setCoverageAreas } from "./geo.ts";
+import { LAST_SPOT_KEY } from "./lastSpot.ts";
+import { writeLastSpot } from "./openingView.ts";
 
 // The owner, 2026-11-01: "Set the default color mode to adjust by time of day", then "do sunrise/sunset", then "There's
 // the ability to use whatever setting you want still?" (Settings > Display > Colors).
@@ -250,4 +254,42 @@ test("a new choice that leaves the page as it was still tells the map (the owner
   // Storage refused: the choice in force is still the rider's, not the kept one.
   chooseTheme("phone", refusing);
   assert.equal(currentThemeChoice(), "phone");
+});
+
+test("the sun is the one where the rider last was: Southwest Florida's December evening stays light after DC's sunset", () => {
+  const FORT_MYERS: [number, number] = [-81.87, 26.64];
+  const noon = Date.UTC(2026, 11, 26, 17);
+  const dc = solarDay(noon, COVERAGE_CENTRE[1], COVERAGE_CENTRE[0]).sunset!;
+  const florida = solarDay(noon, FORT_MYERS[1], FORT_MYERS[0]).sunset!;
+  assert.ok(florida - dc > 40 * 60_000);
+  const store = memory();
+  const kept = Object.getOwnPropertyDescriptor(globalThis, "localStorage");
+  Object.defineProperty(globalThis, "localStorage", { value: store, configurable: true });
+  setCoverageAreas([COVERAGE_BBOX, SOUTHWEST_FLORIDA_BBOX]);
+  try {
+    const page = fakePage();
+    const { win, events } = fakeWindow();
+    followTheme(page, win, () => dc + 10 * 60_000, store, fakePhone(false));
+    assert.equal(themeIsDark(page.documentElement), true, "no spot kept: DC's sun");
+    // Under Phone's setting the page is light either way, so only the event tells a ride's map.
+    chooseTheme("phone", store);
+    events.length = 0;
+    writeLastSpot([FORT_MYERS[0], FORT_MYERS[1] + 0.1], store);
+    assert.deepEqual(events, [THEME_EVENT]);
+    store.setItem(LAST_SPOT_KEY, "");
+    chooseTheme("sun", store);
+    assert.equal(themeIsDark(page.documentElement), true);
+    writeLastSpot(FORT_MYERS, store);
+    assert.equal(themeIsDark(page.documentElement), false, "the first location there turns the page light at once");
+    assert.equal(mapFlavourFor({ themeDark: false, onBike: true, now: dc + 10 * 60_000 }), "light", "the ride's map with it");
+    assert.equal(sunDownAt(florida + 60_000), true);
+    assert.ok(Math.abs(nextSunTurn(dc + 10 * 60_000)! - florida) < 2 * 60_000);
+    for (const bad of ["junk", ",", "-81.87"]) {
+      store.setItem(LAST_SPOT_KEY, bad);
+      assert.equal(sunDownAt(dc + 10 * 60_000), true, `an unreadable spot (${bad}): DC's sun`);
+    }
+  } finally {
+    if (kept) Object.defineProperty(globalThis, "localStorage", kept);
+    else Reflect.deleteProperty(globalThis, "localStorage");
+  }
 });

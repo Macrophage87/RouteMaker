@@ -159,7 +159,7 @@
     }
   },
   "service_limits": {
-    "allow_hard_exclusions": false,
+    "allow_hard_exclusions": true,
     "auto": {
       "max_distance": 5000000.0,
       "max_locations": 20,

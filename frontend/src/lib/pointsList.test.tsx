@@ -10,6 +10,7 @@ import { placeArea, pointRows, type PointRow } from "./geocode.ts";
 import { VIA_MARKS, EXACT_INFO } from "./pointKinds.ts";
 import { routeRequestBody } from "./api.ts";
 import type { LonLat } from "./geo.ts";
+import { loadLanguage, setLanguageForTest } from "./i18n.ts";
 
 const ROWS: PointRow[] = [
   { role: "Start", place: { name: "Lincoln Memorial", label: "Lincoln Memorial, Washington" }, coords: "38.8893, -77.0502" },
@@ -25,6 +26,19 @@ test("each row names its point's role, then its place with its area, or its coor
   assert.deepEqual(rows, ["StartLincoln MemorialWashingtonRemove", "Stop 138.9000, -77.0200Remove", "End38.8978, -77.0074Remove"]);
   // A named point's coordinates are in its title only (P10).
   assert.equal(screen.container.querySelector(".point-place")?.getAttribute("title"), "Lincoln Memorial, Washington (38.8893, -77.0502)");
+});
+
+test("in Spanish the points and Remove are named in Spanish", async () => {
+  await loadLanguage("es");
+  setLanguageForTest("es");
+  try {
+    const points: LonLat[] = [[-77, 38.9], [-77.01, 38.91], [-77.02, 38.92]];
+    const screen = await render(<PointsList rows={pointRows(points, { name: () => undefined }, false, () => false)} onRemove={noop} removeRef={noop} />);
+    assert.deepEqual([...screen.container.querySelectorAll(".point-name")].map((e) => e.textContent), ["Inicio", "Parada 1", "Final"]);
+    assert.deepEqual(screen.all("button").map((b) => b.textContent), ["Quitar", "Quitar", "Quitar"]);
+  } finally {
+    setLanguageForTest("en");
+  }
 });
 
 test("a point's area is the rest of its label: its street or neighbourhood", () => {

@@ -200,12 +200,11 @@ def assign_ways(
 # geography, so it is metres rather than degrees.
 SHARED_BOUNDARY_TOLERANCE_M = 2.0
 
-# Degrees-per-metre at this region's latitude is about 1/86_500 in the
-# longitude direction (111_320 m/deg at the equator, times cos(~39 degrees));
-# 1/80_000 pads that generously in both directions rather than tuning it
-# exactly, because this value only has to be an overestimate - the precise
-# geography check right after it is what decides the match.
-_METRES_TO_DEGREES = 1 / 80_000.0
+# A metre in degrees, taken generously: a degree of longitude is 111,320 m times the cosine
+# of the latitude, 86,500 at 39 N and 75,200 at 47.5 N (northern Maine), so 70,000 holds to
+# about 51 N. This value only has to be an overestimate - the precise geography check right
+# after it is what decides the match.
+_METRES_TO_DEGREES = 1 / 70_000.0
 
 # How far a shared stretch has to run before it is reported as one. Every
 # ordinary boundary crossing has one vertex within the tolerance of both sides,

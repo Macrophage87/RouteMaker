@@ -40,5 +40,5 @@ test("the build splits MapLibre and React out, keeps the loader's shared modules
   assert.doesNotMatch(config, /chunkSizeWarningLimit: 2000/);
   // The loader still imports App only once the catalog is in: the preload fetches, it does not run.
   const main = readFileSync(new URL("../main.tsx", import.meta.url), "utf8");
-  assert.match(main, /void loadLanguage\(\)\s*\.then\(\(\) => Promise\.all\(\[import\("\.\/App\.tsx"\)/);
+  assert.match(main, /void loadLanguage\(\)\s*\.then\([^\n]*\)\s*\.then\(\(\) => Promise\.all\(\[import\("\.\/App\.tsx"\)/);
 });

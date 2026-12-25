@@ -51,7 +51,7 @@ test("the choice's status line says what was found", () => {
   assert.equal(stretchSaid({ kind: "loading" }), STRETCH_FINDING);
   assert.equal(stretchSaid({ kind: "alone" }), STRETCH_ALONE);
   assert.equal(stretchSaid({ kind: "ready", stretch: STRETCH }), "The whole named stretch of Oak Street: 3 pieces, 1.0 mi (1.6 km).");
-  assert.match(stretchSaid({ kind: "ready", stretch: { ...STRETCH, capped: true } }), /at most 40 pieces/);
+  assert.match(stretchSaid({ kind: "ready", stretch: { ...STRETCH, capped: true } }), /40 pieces at most/);
 });
 
 test("a save sends the piece and its token, or every piece of the stretch and the stretch's token; nothing while it is found", () => {

@@ -190,7 +190,7 @@ def smooth(
         defaultdict(list)
     )
     placed: dict[int, tuple[str, str | None, float, float]] = {}
-    # Each area's own latitude (`area_projection`): the 400 m window is 400 m in Florida too.
+    # Each area's own projection (`area_projection`): the 400 m window is 400 m in Florida too.
     xy = area_projection()
     for way in ways:
         match = aadt_by_way.get(way.osm_id)
