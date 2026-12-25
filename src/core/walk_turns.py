@@ -117,9 +117,10 @@ def turns_of(
         street = _street(maneuver)
         length = float(maneuver.get("length") or 0.0) * 1000.0
         if street is None:
-            if length < JOG_M:
-                continue
             street = _way_word(ways, along[index], length, along[-1])
+            # A flight of stairs is said however short: it is what the walker looks for.
+            if length < JOG_M and street != walk_pricing.STAIRS:
+                continue
         point = points[index]
         placed.append(
             (
@@ -156,9 +157,9 @@ def _street(maneuver: dict) -> str | None:
 
 
 def _way_word(ways: Sequence, start_m: float, length_m: float, total_m: float) -> str | None:
-    """What the way of an unnamed maneuver is ("path", "sidewalk", "service road", "alley", as
+    """What the way of an unnamed maneuver is ("path", "sidewalk", "service road", "alley", "stairs", as
     a ride's description calls them): the kind most of it is by the trace (`Reading.ways`),
-    crosswalks aside. None where not traced, or mostly steps or a road with no name."""
+    crosswalks aside. None where not traced, or mostly a road with no name."""
     traced = sum(metres for metres, _word in ways)
     if traced <= 0 or total_m <= 0:
         return None

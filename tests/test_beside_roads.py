@@ -4,6 +4,8 @@ so"): read from the router's `/locate` at plan time. Pure: the router is a stand
 
 from __future__ import annotations
 
+from dataclasses import replace
+
 import pytest
 
 from core import beside_roads, timing
@@ -655,6 +657,24 @@ class TestCrossedNames:
         )
         assert beside_roads.crossed_names(self.pieces()) == {1: "East-West Highway"}
         assert asked == [[(-77.0580, 38.9925)]]
+
+    def test_a_long_crosswalk_reaches_a_wide_roads_far_carriageway(self, monkeypatch):
+        wide = [edge(5, ["East-West Highway"], distance=22.0)]
+        monkeypatch.setattr(beside_roads, "_locate", lambda spots, t: [wide])
+        pieces = self.pieces()
+        pieces[1] = replace(pieces[1], metres=39.0)
+        assert beside_roads.crossed_names(pieces) == {1: "East-West Highway"}
+
+    def test_every_crosswalk_of_a_side_path_is_asked_about_at_once(self, monkeypatch):
+        calls = []
+
+        def locate(spots, _timeout):
+            calls.append(len(spots))
+            return [[edge(5, ["East-West Highway"], distance=3.0)]] * len(spots)
+
+        monkeypatch.setattr(beside_roads, "_locate", locate)
+        assert len(beside_roads.crossed_names(self.pieces() * 20)) == 20
+        assert calls == [20]
 
     def test_none_near_or_no_answer_or_no_crosswalk_names_nothing(self, monkeypatch):
         far = [edge(5, ["East-West Highway"], distance=22.0)]

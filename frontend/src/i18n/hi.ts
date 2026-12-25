@@ -215,6 +215,7 @@ export const CATALOG: Readonly<Record<string, string>> = {
   "the path": "पगडंडी",
   "the sidewalk": "फ़ुटपाथ",
   "the service road": "सर्विस रोड",
+  "the stairs": "सीढ़ियाँ",
   "the alley": "गली",
   "the parking aisle": "पार्किंग की गली",
   "the bike lane on {street}": "{street} की साइकिल लेन",

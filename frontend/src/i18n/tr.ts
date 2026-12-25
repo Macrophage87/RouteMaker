@@ -215,6 +215,7 @@ export const CATALOG: Readonly<Record<string, string>> = {
   "the path": "patika",
   "the sidewalk": "kaldırım",
   "the service road": "servis yolu",
+  "the stairs": "merdiven",
   "the alley": "ara sokak",
   "the parking aisle": "otopark koridoru",
   "the bike lane on {street}": "{street} bisiklet şeridi",

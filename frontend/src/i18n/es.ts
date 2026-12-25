@@ -1727,6 +1727,7 @@ export const ES: Readonly<Record<string, string>> = {
   "the path": "el sendero",
   "the sidewalk": "la acera",
   "the service road": "la vía de servicio",
+  "the stairs": "las escaleras",
   "the alley": "el callejón",
   "the parking aisle": "el pasillo del estacionamiento",
   "the bike lane on {street}": "el carril bici de {street}",
