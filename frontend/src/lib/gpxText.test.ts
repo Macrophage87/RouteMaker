@@ -124,22 +124,22 @@ test("the fidelity notice warns exactly when either share is under the threshold
   const ok = fidelityNotice({ trackCovered: 0.97, routeOnTrack: 0.95, lengthRatio: 1 });
   assert.equal(ok.warn, false);
   // 30 m is 98 ft: US first, metric in brackets.
-  assert.deepEqual(numbers(ok.text), ["97", "98", "30"]);
+  assert.deepEqual(numbers(ok.lines.join(" ")), ["97", "98", "30"]);
   const edge = fidelityNotice({ trackCovered: FIDELITY_WARN_BELOW, routeOnTrack: FIDELITY_WARN_BELOW, lengthRatio: 1 });
   assert.equal(edge.warn, false);
   const low = fidelityNotice({ trackCovered: 0.7, routeOnTrack: 0.95, lengthRatio: 1 });
   assert.equal(low.warn, true);
-  assert.equal(numbers(low.text)[0], "70");
+  assert.equal(numbers(low.lines.join(" "))[0], "70");
   const spur = fidelityNotice({ trackCovered: 0.99, routeOnTrack: 0.8, lengthRatio: 1.3 });
   assert.equal(spur.warn, true);
   // 99% followed, 20% of the route off it.
-  assert.deepEqual(numbers(spur.text).slice(0, 4), ["99", "98", "30", "20"]);
+  assert.deepEqual(numbers(spur.lines.join(" ")).slice(0, 4), ["99", "98", "30", "20"]);
 });
 
 test("a share short of whole is never said as 100%, nor a sliver as 0%", () => {
-  assert.equal(numbers(fidelityNotice({ trackCovered: 0.998, routeOnTrack: 1, lengthRatio: 1 }).text)[0], "99");
-  assert.equal(numbers(fidelityNotice({ trackCovered: 1, routeOnTrack: 1, lengthRatio: 1 }).text)[0], "100");
-  assert.equal(numbers(fidelityNotice({ trackCovered: 0.001, routeOnTrack: 1, lengthRatio: 1 }).text)[0], "1");
+  assert.equal(numbers(fidelityNotice({ trackCovered: 0.998, routeOnTrack: 1, lengthRatio: 1 }).lines[0])[0], "99");
+  assert.equal(numbers(fidelityNotice({ trackCovered: 1, routeOnTrack: 1, lengthRatio: 1 }).lines[0])[0], "100");
+  assert.equal(numbers(fidelityNotice({ trackCovered: 0.001, routeOnTrack: 1, lengthRatio: 1 }).lines[0])[0], "1");
 });
 
 const PLAN: ImportedPlan = {
@@ -159,7 +159,7 @@ const PLAN: ImportedPlan = {
   ],
 };
 
-test("an opened file is described: its name, its length, then one sentence per note", () => {
+test("an opened file is described: its name, its length, then one line per note", () => {
   const sentences = importSentences(PLAN);
   assert.equal(sentences.length, 1 + PLAN.notes.length);
   assert.ok(sentences[0].includes("Sunday loop"));
@@ -175,7 +175,7 @@ test("an opened file is described: its name, its length, then one sentence per n
   const gone = { ...PLAN, source: "route" as const, preset: "default" as const, notes: [{ kind: "preset-gone" as const, id: "rocket" }] };
   // The ride type no longer offered is the notice, not one of the sentences.
   assert.equal(importSentences(gone).length, 1);
-  assert.match(presetNotice(gone) ?? "", /"rocket".*no longer offers.*opened as Everyday/);
+  assert.match(presetNotice(gone) ?? "", /"rocket".*no longer offered\. Opened as Everyday\./);
   assert.equal(presetNotice(PLAN), null);
   const unnamed = importSentences({ ...PLAN, name: undefined, notes: [] });
   assert.equal(unnamed.length, 1);
@@ -184,9 +184,9 @@ test("an opened file is described: its name, its length, then one sentence per n
 
 test("parts left out for lying far away are said, with the gap in miles then kilometres", () => {
   const [, one] = importSentences({ ...PLAN, notes: [{ kind: "far-parts", count: 1 }] });
-  assert.equal(one, "The plan follows its longest part; one other part lies more than 0.5 mi (0.8 km) from it and was left out.");
+  assert.equal(one, "1 part left out: over 0.5 mi (0.8 km) from the longest part.");
   const [, two] = importSentences({ ...PLAN, notes: [{ kind: "far-parts", count: 2 }] });
-  assert.match(two, /; 2 other parts lie more than 0\.5 mi \(0\.8 km\) from it and were left out\.$/);
+  assert.match(two, /^2 parts left out: over 0\.5 mi/);
 });
 
 test("elevations along the line are read from the profile by distance, scaled to the profile's length", () => {
@@ -221,7 +221,7 @@ test("the export carries the profile's elevations for the track, and none for a 
 });
 
 test("the points fitting took out are counted and the reason given", () => {
-  assert.match(prunedNotice(1), /^Took out 1 point the route/);
-  assert.match(prunedNotice(3), /^Took out 3 points the route/);
-  assert.match(prunedNotice(2), /does not ride there/);
+  assert.match(prunedNotice(1), /^Took out 1 point:/);
+  assert.match(prunedNotice(3), /^Took out 3 points:/);
+  assert.match(prunedNotice(2), /does not ride the file's way there/);
 });

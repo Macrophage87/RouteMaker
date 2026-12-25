@@ -14,7 +14,7 @@ from __future__ import annotations
 import pytest
 from test_bikeshare import FakeServices, east, run, street
 
-from core import bikeshare
+from core import bikeshare, gbfs, transit
 
 START = east(0)
 GOAL = east(4000)
@@ -263,5 +263,148 @@ def test_the_way_round_an_avoided_junction_updates_the_chosen_option() -> None:
     around = bikeshare.alternate_block(plan, {"distance_m": 6000.0, "duration_s": 1800.0})
     chosen = around["options"][0]
     assert chosen["ride_m"] == 6000.0
-    assert chosen["total_s"] == pytest.approx(plan["walk_s"] + 1800.0, abs=0.2)
+    assert chosen["total_s"] == pytest.approx(plan["walk_s"] + bikeshare.DOCK_S + 1800.0, abs=0.2)
     assert plan["options"][0]["ride_m"] != 6000.0
+
+
+@pytest.mark.parametrize("pace", [9.0, 13.0, 15.0])
+def test_the_options_not_routed_follow_how_the_chosen_ride_came_out(pace) -> None:
+    """Only the chosen pair is routed. A ride slower than its estimate left it shown slower than
+    the options under it, whose rides were still estimates."""
+    snap = option_world()
+    planned = run(START, GOAL, snap=snap)[0]["bikeshare"]["options"]
+    options = run(START, GOAL, snap=snap, services=FakeServices(ride_speed_kmh=pace))[0][
+        "bikeshare"
+    ]["options"]
+    times = [o["total_s"] for o in options]
+    assert times == sorted(times), "quickest first"
+    for before, after in zip(planned, options, strict=True):
+        assert after["pickup_station"] == before["pickup_station"]
+        rest = before["pickup"]["walk_s"] + before["dropoff"]["walk_s"] + bikeshare.DOCK_S
+        ride = (before["total_s"] - rest) * 13.0 / pace
+        assert after["total_s"] == pytest.approx(rest + ride, abs=0.3)
+        assert after["text"].endswith(f"About {bikeshare.minutes(after['total_s'])} in all.")
+
+
+def test_the_way_round_a_junction_is_not_listed_against_the_short_way_of_the_others() -> None:
+    plan = run(START, GOAL, snap=option_world())[0]["bikeshare"]
+    around = bikeshare.alternate_block(plan, {"distance_m": 6000.0, "duration_s": 1800.0})
+    times = [o["total_s"] for o in around["options"]]
+    assert times == sorted(times)
+
+
+def test_the_way_round_lists_the_other_options_quickest_first_again() -> None:
+    """Their rides are scaled with the plan's own, so a longer ride falls behind a longer walk."""
+    plan = run(START, GOAL, snap=option_world())[0]["bikeshare"]
+    first, second, third = plan["options"]
+
+    def option(like, walk_s, ride_s, station):
+        end = {**like["pickup"], "walk_s": walk_s}
+        total = walk_s + like["dropoff"]["walk_s"] + bikeshare.DOCK_S + ride_s
+        return {**like, "pickup": end, "pickup_station": station, "total_s": total}
+
+    plan["options"] = [
+        first,
+        option(second, 60.0, 1000.0, "short walk"),
+        option(third, 300.0, 800.0, "short ride"),
+    ]
+    twice = {"distance_m": plan["ride_m"] * 2, "duration_s": plan["ride_s"] * 2}
+    options = bikeshare.alternate_block(plan, twice)["options"]
+    assert [o["pickup_station"] for o in options[1:]] == ["short ride", "short walk"]
+    assert [o["rank"] for o in options] == [1, 2, 3] and options[0]["chosen"]
+    # A Rebalance Ride keeps its own order: the nearest crowded station first.
+    kept = bikeshare.alternate_block({**plan, "rebalance": True}, twice)["options"]
+    assert [o["pickup_station"] for o in kept[1:]] == ["short walk", "short ride"]
+
+
+# --- Bikes and slots to spare ---------------------------------------------------------------
+
+
+def last_bike_world(farther: int = 130):
+    """The quickest docks have one bike and one slot; one just past each has plenty."""
+    return street(
+        ("One bike", 100, 1, 0, 14),
+        ("Many bikes", farther, 12, 0, 0),
+        ("One slot", 3900, 14, 0, 1),
+        ("Many slots", 3870, 0, 0, 12),
+    )
+
+
+def test_docks_with_bikes_and_slots_to_spare_are_used_when_about_as_quick() -> None:
+    plan = run(START, GOAL, snap=last_bike_world())[0]["bikeshare"]
+    assert (plan["start"]["name"], plan["end"]["name"]) == ("Many bikes", "Many slots")
+    quickest = min(o["total_s"] for o in plan["options"])
+    assert plan["total_s"] <= quickest + bikeshare.SPARE_WITHIN_S
+    said = " ".join(plan["notes"])
+    assert "Many bikes because it has more bikes to spare and is about as quick." in said
+    assert "Many slots because it has more free slots to spare and is about as quick." in said
+    assert "quicker" not in said
+
+
+def test_a_dock_more_than_a_minute_slower_is_not_taken_for_its_bikes() -> None:
+    plan = run(START, GOAL, snap=last_bike_world(farther=-100))[0]["bikeshare"]
+    assert plan["start"]["name"] == "One bike"
+
+
+def test_enough_to_spare_is_enough() -> None:
+    """Twenty bikes are no better than four for one rider: the quicker dock is used."""
+    snap = street(("Four", 250, 4, 0, 5), ("Twenty", 300, 20, 0, 5), ("Goal dock", 4000, 0, 0, 9))
+    assert run(START, GOAL, snap=snap)[0]["bikeshare"]["options"][0]["pickup"]["name"] == "Four"
+    # For a party of four, four bikes are none to spare.
+    assert (
+        bikeshare.best_pair(
+            [(100.0, _pick(4), _pick(0, 9)), (110.0, _pick(20), _pick(0, 9))], "classic", 4
+        )
+        == 1
+    )
+
+
+def test_a_loose_e_bike_that_is_the_quickest_start_is_kept_over_a_dock_with_more_bikes() -> None:
+    """It is offered only as the plan's own start, so a dock taken for its bikes hid it."""
+    snap = street(
+        ("Full dock", 130, 9, 9, 0),
+        ("One slot", 3900, 14, 0, 1),
+        ("Many slots", 3870, 0, 0, 12),
+        free=[gbfs.FreeBike("b", *east(100))],
+    )
+    plan = run(START, GOAL, bike="ebike", snap=snap)[0]["bikeshare"]
+    assert plan["start"]["kind"] == "free_bike"
+    assert [o["pickup"]["kind"] for o in plan["options"]] == ["free_bike", "dock", "dock"]
+    # The end is still the dock with slots to spare.
+    assert plan["end"]["name"] == "Many slots"
+
+
+def _pick(bikes: int, slots: int = 5) -> bikeshare.Pick:
+    status = gbfs.StationStatus("x", bikes, 0, slots, True, True, True)
+    return bikeshare.Pick("dock", "x", 0.0, 0.0, "x", status, known=True)
+
+
+# --- Bikeshare + transit's docks ---------------------------------------------------------------
+
+
+@pytest.mark.parametrize(
+    "docks",
+    [
+        # Nearer behind the rider and past the end; farther ahead and on the way in.
+        (("Behind", -100, 9, 0, 9), ("Ahead", 150, 9, 0, 9), ("Before", 3850, 9, 0, 9),
+         ("Past", 4100, 9, 0, 9)),
+        # The last bike and the last slot, and docks with plenty just past them.
+        (("One bike", 100, 1, 0, 14), ("Many bikes", 130, 12, 0, 0), ("One slot", 3900, 14, 0, 1),
+         ("Many slots", 3870, 0, 0, 12)),
+    ],
+)  # fmt: skip
+def test_riding_the_whole_way_uses_the_docks_a_bikeshare_plan_does(docks) -> None:
+    """Bikeshare + transit took the nearest dock at each end, even one behind the rider, so the
+    same trip changed docks and time with the ride type."""
+    snap = street(*docks)
+    plan = run(START, GOAL, snap=snap)[0]["bikeshare"]
+    pickup, dropoff = transit._docks(START, GOAL, snap, 800.0, 800.0, 1)
+    assert (pickup.name, dropoff.name) == (plan["start"]["name"], plan["end"]["name"])
+    assert pickup.name == docks[1][0]
+
+
+def test_a_transit_trips_docks_stay_within_reach_and_are_a_ride_apart() -> None:
+    snap = street(("Here", 0, 9, 0, 9), ("Next door", 40, 9, 0, 9), ("Far", 1000, 9, 0, 9))
+    assert transit._docks(START, east(60), snap, 800.0, 800.0, 1) is None
+    assert transit._docks(START, east(1100), snap, 800.0, 80.0, 1) is None
+    assert transit._docks(START, east(1100), snap, 800.0, 400.0, 1)[1].name == "Far"

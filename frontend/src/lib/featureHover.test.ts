@@ -10,7 +10,7 @@ const CLIMB: Climb = { id: "c1", category: "3", lengthM: 3380, gainM: 125, grade
 test("a climb's hover card names it and says its category, length, gain and grade", () => {
   const words = climbHoverWords(CLIMB);
   assert.equal(words.title, "Foxville Road up Catoctin Mountain");
-  assert.match(words.detail, /^Category 3, 2\.1 miles \(3\.4 km\), gains 410 ft \(125 m\) at 4\.6%$/);
+  assert.match(words.detail, /^Category 3, 2\.1 miles \(3\.4 km\) at 4\.6%, up 410 ft \(125 m\)$/);
   const unnamed = climbHoverWords({ ...CLIMB, name: undefined });
   assert.equal(unnamed.title, "Category 3 climb");
   assert.match(unnamed.detail, /^2\.1 miles/);

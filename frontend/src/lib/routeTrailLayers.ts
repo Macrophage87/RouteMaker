@@ -13,7 +13,7 @@ import { spansOutside, trailLevelColor, trailsBesideAvoid } from "./aheadGraph.t
 import { ROUTE_BAND, ROUTE_BAND_WIDTH, ROUTE_LINE_WIDTH } from "./routeColours.ts";
 import { focusFeatures } from "./legFocus.ts";
 import { addMtbSignImages, type SignImageMap } from "./mtbSigns.ts";
-import { MTB_SIGN, accessibilityOn, mtbSignImage } from "../stressStyle.js";
+import { MTB_SIGN, accessibilityOn, closeIn, mtbSignImage } from "../stressStyle.js";
 
 export const ROUTE_TRAIL_SOURCE = "route-trails";
 export const ROUTE_TRAIL_LAYER = "route-trail";
@@ -113,14 +113,14 @@ export function routeTrailLayers(): Record<string, unknown>[] {
       type: "line",
       source: ROUTE_TRAIL_SOURCE,
       layout: { "line-join": "round", "line-cap": "butt" },
-      paint: { "line-color": MTB_SIGN.outlineColor, "line-width": ROUTE_LINE_WIDTH + 2 * TRAIL_EDGE_PX },
+      paint: { "line-color": MTB_SIGN.outlineColor, "line-width": closeIn(ROUTE_LINE_WIDTH + 2 * TRAIL_EDGE_PX) },
     },
     {
       id: ROUTE_TRAIL_LAYER,
       type: "line",
       source: ROUTE_TRAIL_SOURCE,
       layout: { "line-join": "round", "line-cap": "butt" },
-      paint: { "line-color": ["get", "color"], "line-width": ROUTE_LINE_WIDTH },
+      paint: { "line-color": ["get", "color"], "line-width": closeIn(ROUTE_LINE_WIDTH) },
     },
     {
       id: ROUTE_TRAIL_SIGN_LAYER,
@@ -151,8 +151,8 @@ export function routeBlazeLayers(): Record<string, unknown>[] {
     paint,
   });
   return [
-    inBand(ROUTE_BLAZE_RIM_LAYER, { "line-color": ["match", ["get", "blaze"], "black", BLAZE_BAND.white, BLAZE_RIM], "line-gap-width": inside, "line-width": ["match", ["get", "blaze"], "white", WHITE_BLAZE_RIM_PX, BLAZE_RIM_PX] }),
-    inBand(ROUTE_BLAZE_LAYER, { "line-color": ["match", ["get", "blaze"], ...Object.entries(BLAZE_BAND).flat(), BLAZE_BAND.white], "line-width": inside }),
+    inBand(ROUTE_BLAZE_RIM_LAYER, { "line-color": ["match", ["get", "blaze"], "black", BLAZE_BAND.white, BLAZE_RIM], "line-gap-width": closeIn(inside), "line-width": closeIn(["match", ["get", "blaze"], "white", WHITE_BLAZE_RIM_PX, BLAZE_RIM_PX]) }),
+    inBand(ROUTE_BLAZE_LAYER, { "line-color": ["match", ["get", "blaze"], ...Object.entries(BLAZE_BAND).flat(), BLAZE_BAND.white], "line-width": closeIn(inside) }),
   ];
 }
 
@@ -186,7 +186,7 @@ export function addRouteBand(map: RouteTrailsMap, source: string, route: RouteLi
     type: "line",
     source,
     layout: { "line-join": "round", "line-cap": "round" },
-    paint: { "line-color": ROUTE_BAND, "line-width": ROUTE_BAND_WIDTH, "line-opacity": 0 },
+    paint: { "line-color": ROUTE_BAND, "line-width": closeIn(ROUTE_BAND_WIDTH), "line-opacity": 0 },
   });
   map.addSource(ROUTE_BLAZE_SOURCE, { type: "geojson", data: routeBlazeFeatures(stale ? null : route) });
   for (const layer of routeBlazeLayers()) map.addLayer(layer);

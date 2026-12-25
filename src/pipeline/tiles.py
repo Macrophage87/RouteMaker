@@ -1020,9 +1020,13 @@ def check_resume_disk_gate(
     minimum_free: int,
     fraction: float,
     disk_usage: Callable[[str], os.statvfs_result | shutil._ntuple_diskusage] = shutil.disk_usage,
+    still_to_write: int = 0,
+    freed_first: int = 0,
 ) -> DiskGate:
     """`check_disk_gate` for a resumed attempt (pipeline.checkpoint): room for the
-    graphs still to build, plus the source once for scratch.
+    graphs still to build, plus the source once for scratch, plus `still_to_write` bytes of
+    variant extracts not written yet, less `freed_first`, the save point's own files, which
+    are deleted before the first graph is built.
 
     The variant extracts and the graphs this job finished are on the volume
     already, so `used` counts them; reserving them again would refuse - and the
@@ -1042,7 +1046,7 @@ def check_resume_disk_gate(
             graphs += directory_bytes(build_dir(tiles_dir, variant, build_id))
         else:
             graphs += max(minimum_free, deleted_set_bytes(tiles_dir)) // len(Variant)
-    required = graphs + source_bytes
+    required = max(0, graphs + source_bytes + still_to_write - freed_first)
     fraction_after = (usage.used + required) / usage.total if usage.total else 1.0
     gate = DiskGate(usage.total, usage.used, usage.free, required, fraction_after)
     if usage.free < required or fraction_after > fraction:

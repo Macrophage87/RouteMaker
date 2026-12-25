@@ -3,10 +3,9 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { STALE_DAYS, logHint } from "./report311Log.ts";
-import { suggestHint } from "./sidebar.ts";
+import { suggestSteps } from "./sidebar.ts";
 
 const src = (path: string) => readFileSync(new URL(path, import.meta.url), "utf8");
-const sentenceCount = (text: string) => (text.match(/[.?!](\s|$)/g) ?? []).length;
 
 test("the 311 checklist's how-to: the ride's 311 button or holding a road, as three short lines", () => {
   assert.deepEqual(logHint(true), [
@@ -20,10 +19,8 @@ test("the 311 checklist's how-to: the ride's 311 button or holding a road, as th
   assert.match(view, /<ul className="hint info-bullets">\s*\{logHint\(looksLikePhone\(\)\)\.map\(\(line\) => \(\s*<li key=\{line\}>\{line\}<\/li>/);
 });
 
-test("suggesting a change: press and hold on a phone, right-click on a computer, two sentences", () => {
-  assert.match(suggestHint(true), /^Press and hold a road, then choose Suggest a change/);
-  assert.doesNotMatch(suggestHint(true), /click/i);
-  assert.match(suggestHint(false), /^Right-click a road, then choose Suggest a change/);
-  for (const touch of [true, false]) assert.equal(sentenceCount(suggestHint(touch)), 2);
-  assert.match(src("../app/Sheets.tsx"), /\{suggestHint\(looksLikePhone\(\)\)\}/);
+test("suggesting a change: press and hold on a phone, right-click on a computer, as two steps", () => {
+  const change = "Choose Suggest a change: its traffic stress, a junction or a Mass Ride hazard.";
+  assert.deepEqual(suggestSteps(true), ["Press and hold a road.", change]);
+  assert.deepEqual(suggestSteps(false), ["Right-click a road.", change]);
 });

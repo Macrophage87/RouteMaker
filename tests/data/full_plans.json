@@ -1,5 +1,5 @@
 {
-  "answered": ["stress","hills","when","carrying","assist","avoid_gravel","fewer_turns","paved","wait_weight","sharp_turn_weight","trails_off","easy_mtb","target_distance_m","system_weight_kg","loop","out_and_back","mtb_level","mtb_preferred"],
+  "answered": ["stress","hills","when","carrying","assist","avoid_gravel","fewer_turns","paved","atv_trails","wait_weight","sharp_turn_weight","trails_off","easy_mtb","target_distance_m","system_weight_kg","loop","out_and_back","mtb_level","mtb_preferred"],
   "plans": [
     {
       "preset": "mountain-bike",
@@ -10,10 +10,10 @@
       "icons": {"2":"coffee"},
       "details": {"2":"Milk\nEggs"},
       "notes": [{"at":[-77.045,38.925],"kind":"caution","text":"Busy crossing"}],
-      "dials": {"stress":100,"hills":-20,"when":null,"carrying":null,"assist":false,"fewerTurns":true,"waitWeight":4,"sharpTurnWeight":0,"targetDistanceM":16093,"startAt":"2026-12-26T09:00","systemWeightKg":110,"ridingSpeedKmh":20,"loop":true,"outAndBack":true,"mtbLevel":4,"mtbPreferred":3},
-      "link": "#q=jol2OwkvtHj1B82CniCk1B82CgmC&via=1&ex=0,2&sn=2%3AMarket&nt=c,-77.04500,38.92500,Busy+crossing&si=2%3Acoffee&sd=2%3AMilk%0AEggs&preset=mountain-bike&v=2&stress=100&hills=-20&fewerturns=1&waits=4&sharpturns=0&targetmi=10.0&loop=1&outback=1&level=4&prefer=3",
-      "request": {"points":[[-77.0317,38.9076],[-77.0402,38.9215],[-77.0508,38.93],[-77.0369,38.9412]],"preset":"mountain-bike","stress":100,"hills":-20,"fewer_turns":true,"wait_weight":4,"sharp_turn_weight":0,"target_distance_m":16093,"system_weight_kg":110,"cycling_speed_kmh":20,"loop":true,"depart_at":"2026-12-26T09:00","out_and_back":true,"mtb_level":4,"mtb_preferred":3,"via_points":[1],"exact_points":[0,2]},
-      "nearest": {"points":[[-77.0317,38.9076],[-77.03,38.92]],"preset":"mountain-bike","stress":100,"hills":-20,"fewer_turns":true,"wait_weight":4,"sharp_turn_weight":0,"cycling_speed_kmh":20,"out_and_back":true,"mtb_level":4,"mtb_preferred":3},
+      "dials": {"stress":100,"hills":-20,"when":null,"carrying":null,"assist":false,"fewerTurns":true,"waitWeight":4,"sharpTurnWeight":0,"targetDistanceM":16093,"startAt":"2026-12-26T09:00","systemWeightKg":110,"ridingSpeedKmh":20,"loop":true,"outAndBack":true,"mtbLevel":4,"mtbPreferred":3,"atvTrails":true},
+      "link": "#q=jol2OwkvtHj1B82CniCk1B82CgmC&via=1&ex=0,2&sn=2%3AMarket&nt=c,-77.04500,38.92500,Busy+crossing&si=2%3Acoffee&sd=2%3AMilk%0AEggs&preset=mountain-bike&v=2&stress=100&hills=-20&fewerturns=1&waits=4&sharpturns=0&targetmi=10.0&loop=1&outback=1&level=4&prefer=3&atv=1",
+      "request": {"points":[[-77.0317,38.9076],[-77.0402,38.9215],[-77.0508,38.93],[-77.0369,38.9412]],"preset":"mountain-bike","stress":100,"hills":-20,"fewer_turns":true,"wait_weight":4,"sharp_turn_weight":0,"atv_trails":true,"target_distance_m":16093,"system_weight_kg":110,"cycling_speed_kmh":20,"loop":true,"depart_at":"2026-12-26T09:00","out_and_back":true,"mtb_level":4,"mtb_preferred":3,"via_points":[1],"exact_points":[0,2]},
+      "nearest": {"points":[[-77.0317,38.9076],[-77.03,38.92]],"preset":"mountain-bike","stress":100,"hills":-20,"fewer_turns":true,"wait_weight":4,"sharp_turn_weight":0,"atv_trails":true,"cycling_speed_kmh":20,"out_and_back":true,"mtb_level":4,"mtb_preferred":3},
       "loop": {"start":[-77.0317,38.9076],"target_distance_m":30000,"preset":"mountain-bike","stress":100,"hills":-20,"mtb_level":4,"depart_at":"2026-12-26T09:00","fewer_turns":true,"cycling_speed_kmh":20}
     },
     {

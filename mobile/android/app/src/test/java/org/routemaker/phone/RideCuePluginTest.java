@@ -21,8 +21,9 @@ public class RideCuePluginTest {
         assertEquals("rm_arrow_flag", RideCuePlugin.arrowIcon("end"));
         assertEquals("rm_arrow_train", RideCuePlugin.arrowIcon("train"));
         assertEquals("rm_arrow_bus", RideCuePlugin.arrowIcon("bus"));
+        assertEquals("rm_arrow_ferry", RideCuePlugin.arrowIcon("ferry"));
         // A word this app has no picture for (a later page's): the plain ride icon.
-        assertEquals("ic_ride", RideCuePlugin.arrowIcon("ferry"));
+        assertEquals("ic_ride", RideCuePlugin.arrowIcon("tram"));
         assertEquals("ic_ride", RideCuePlugin.arrowIcon("straight"));
         assertEquals("ic_ride", RideCuePlugin.arrowIcon(null));
     }

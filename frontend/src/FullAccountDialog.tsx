@@ -41,7 +41,11 @@ export function FullAccountDialog({ propose, onDelete, onCancel }: { propose: Ro
       {propose && (
         <>
           <h2 id={headingId}>{FULL_HEADING()}</h2>
-          <p id={leadId}>{fullAsk(propose)}</p>
+          <div id={leadId}>
+            {fullAsk(propose).map((line) => (
+              <p key={line}>{line}</p>
+            ))}
+          </div>
           <div className="closure-choices">
             <button type="button" ref={cancelRef} className="primary" onClick={onCancel}>
               {t("Cancel")}

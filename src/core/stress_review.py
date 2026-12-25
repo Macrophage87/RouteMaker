@@ -1043,7 +1043,9 @@ FILE_QUEUES = (
     # laid out as `restricted_areas.military_report_csv`: a `status` of closed or open), and a
     # golf course's cart paths and drives (the golf rule's, laid out the same; owner report
     # 2026-10-21), and the farm and forest tracks closed as likely private (the track rule's,
-    # the same day), where a public trail or road the rule missed is reopened.
+    # the same day), and the ATV trails closed to all but Mountain Bike rides as shared with
+    # off-road vehicles (the ATV rule's), where a
+    # public trail or road the rule missed is reopened.
     FileQueue(
         Queue.WORKS_CLOSURE,
         "works-closures.csv",
@@ -1051,7 +1053,7 @@ FILE_QUEUES = (
         lambda r: (r.get("status") or "closed") == "closed",
         lambda r: r.get("why") or r.get("reason") or "Closed inside an industrial area",
         closed=True,
-        also=("golf-closures.csv", "track-closures.csv"),
+        also=("golf-closures.csv", "track-closures.csv", "atv-closures.csv"),
     ),
     # Override rows the rebuild could not find their way again for (`pipeline.rematch`).
     FileQueue(

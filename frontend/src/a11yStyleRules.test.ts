@@ -6,7 +6,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
-import { LIGHT } from "@protomaps/basemaps";
+import { LIGHT } from "./testSupport/lightColours.ts";
 import { contrastRatio } from "./stressStyle.js";
 import { ROUTE_BLUE } from "./lib/routeColours.ts";
 import { SEVERITY_COLOURS } from "./lib/intersectionMarkers.ts";

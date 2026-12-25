@@ -6,7 +6,7 @@ import {
   BASEMAP_PATH_LABEL_LAYER,
   MASS_PATH_LABEL_FILTER,
   overlayLayerShown,
-  COVERAGE_MASK_LAYERS,
+  coverageMaskLayers,
   COVERAGE_SOURCE_ID,
   addCoverageMask,
   addStressOverlay,
@@ -508,7 +508,7 @@ test("the mask is the world with exactly the coverage cut out, and the edge is t
   assert.ok(Math.sign(signedArea(outer)) !== Math.sign(signedArea(hole)), "a hole winds against its ring");
   assert.deepEqual(edge.geometry.coordinates, ring);
   assert.deepEqual(
-    COVERAGE_MASK_LAYERS.map((l) => [l.filter[2], mask.features.filter((f) => f.properties.part === l.filter[2]).length]),
+    coverageMaskLayers().map((l) => [l.filter[2], mask.features.filter((f) => f.properties.part === l.filter[2]).length]),
     [
       ["mask", 1],
       ["edge", 1],
@@ -521,11 +521,11 @@ test("the mask goes over the base map and under its labels, fill before edge, on
   assert.equal(addCoverageMask(map, COVERAGE), true);
   assert.deepEqual(
     added.map((a) => [a.layer.id, a.before]),
-    COVERAGE_MASK_LAYERS.map((l) => [l.id, "road-labels"]),
+    coverageMaskLayers().map((l) => [l.id, "road-labels"]),
   );
   assert.ok(sources.get(COVERAGE_SOURCE_ID));
   assert.equal(addCoverageMask(map, COVERAGE), false);
-  assert.equal(added.length, COVERAGE_MASK_LAYERS.length);
+  assert.equal(added.length, coverageMaskLayers().length);
 });
 
 test("the mask goes under the stress overlay when the overlay reached the map first", () => {
@@ -693,7 +693,7 @@ test("a coverage ring needs four positions, first and last the same; three is no
 
 test("the ride time changes the overlay's filters, the rails' widths and the drawing priority, and nothing else", async () => {
   const { setStressWhen } = await import("./mapGlue.ts");
-  const { stressFilters, facilityWidthAt, FACILITIES: F } = await import("../stressStyle.js");
+  const { stressFilters, facilityWidthAt, stressLayers, stressCasingLayers, FACILITIES: F } = await import("../stressStyle.js");
   const ids = stressOverlayLayers(STRESS_SOURCE_ID).map((l: { id: string }) => l.id);
   const filters: Record<string, unknown> = {};
   const paints: Record<string, unknown> = {};
@@ -716,17 +716,20 @@ test("the ride time changes the overlay's filters, the rails' widths and the dra
   const sorted = ids.filter((id: string) => /^stress-(casing-)?\d$/.test(id));
   assert.deepEqual(layouts, Object.fromEntries(sorted.map((id: string) => [`${id}.line-sort-key`, drawPriority("weekend")])));
   assert.deepEqual(filters, stressFilters("weekend"));
+  // The tiers' widths too (2026-12-24): a road closed to cars then has a path's slimmer edge.
+  const lines = [...stressLayers("s", "weekend"), ...stressCasingLayers("s", "weekend")] as Array<{ id: string; paint: Record<string, unknown> }>;
   assert.deepEqual(
     paints,
-    Object.fromEntries(
+    Object.fromEntries([
+      ...lines.map((l) => [`${l.id}.line-width`, l.paint["line-width"]]),
       // Each rail's colour is set again too, the same (the light or dark map's, facilityColour).
-      F.flatMap((f: { facility: string; color: string }) => [
+      ...F.flatMap((f: { facility: string; color: string }) => [
         [`facility-${f.facility}.line-width`, facilityWidthAt(f, "weekend")],
         [`facility-${f.facility}-busy.line-width`, facilityWidthAt(f, "weekend")],
         [`facility-${f.facility}.line-color`, f.color],
         [`facility-${f.facility}-busy.line-color`, f.color],
       ]),
-    ),
+    ]),
   );
   assert.notDeepEqual(stressFilters("weekend"), stressFilters("weekday_rush"));
 });

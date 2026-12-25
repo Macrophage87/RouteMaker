@@ -13,7 +13,7 @@
  * - Escape closes the card.
  * - After a group's zoom, the focus goes to the first member's new marker.
  */
-import { ratedLines, type JunctionGroup, type JunctionItem } from "./intersectionMarkers.ts";
+import { movesList, ratedLines, textLines, type JunctionGroup, type JunctionItem } from "./intersectionMarkers.ts";
 
 /** What opened the card: a marker on the map, or a row of the summary's list. */
 export type CardOpener = "marker" | "list";
@@ -83,8 +83,8 @@ export function collapseCredits(element: CreditsElement | null): boolean {
 }
 
 /**
- * What a junction's card holds: its title, the reason, a rated junction's movements, its cost and how
- * to plan around it. A rated junction says each movement that can be made there, this route's own
+ * What a junction's card holds: its title, the reason, where it is, a rated junction's movements, its cost and how
+ * to avoid it. A rated junction says each movement that can be made there, this route's own
  * marked (the owner, 2026-11-15: "that should tell us how stressful the junction is"). A Mass Ride's
  * junction with no major junction of the profile there has no cost line (junctionCorkText).
  */
@@ -93,22 +93,16 @@ export function junctionCardBody(item: JunctionItem): HTMLDivElement {
   body.className = "junction-card";
   const title = document.createElement("strong");
   title.textContent = item.label.split(":")[0];
-  const reason = document.createElement("p");
-  reason.textContent = item.reason;
-  const moves = document.createElement("ul");
-  moves.className = "junction-card-moves";
-  for (const line of item.rated ? ratedLines(item.rated) : []) {
-    const row = document.createElement("li");
-    row.textContent = line.yours ? `${line.text} (this route)` : line.text;
-    if (line.yours) row.className = "junction-card-yours";
-    moves.append(row);
-  }
-  const cost = document.createElement("p");
-  cost.className = "junction-card-cost";
-  cost.textContent = `${item.costText}.`;
-  const where = document.createElement("p");
-  where.className = "hint";
-  where.textContent = `${item.where}. Drag the route away to plan around it.`;
-  body.append(title, reason, ...(moves.childElementCount ? [moves] : []), ...(item.costText ? [cost] : []), where);
+  const line = (text: string, className = "") => {
+    const p = document.createElement("p");
+    p.className = className;
+    p.textContent = text;
+    return p;
+  };
+  // What is crossed, then the control there: a line each.
+  const reason = textLines(item.reason).map((text, i) => line(text, i === 1 ? "junction-card-control" : ""));
+  const moves = item.rated ? [movesList(ratedLines(item.rated))] : [];
+  const cost = item.costText ? textLines(item.costText).map((text) => line(text, "junction-card-cost")) : [];
+  body.append(title, ...reason, line(item.where, "junction-card-where"), ...moves, ...cost, line("Drag the route away to avoid it.", "hint"));
   return body;
 }

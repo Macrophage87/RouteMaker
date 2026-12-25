@@ -483,7 +483,7 @@ export function courseLine(course: Pick<Course, "format" | "trim">): string {
   const { profile, cuesBefore, cuesKept, protectedCues, protectedOver, pointsBefore, pointsKept, toleranceM } = course.trim;
   const head = `${course.format.toUpperCase()} course for ${profile.label}`;
   if (protectedOver) {
-    return `${head}: ${count(protectedCues)} of its cues must be kept, more than the ${count(profile.maxCues)} the device shows; download the course instead, which comes in parts.`;
+    return `${head}: needs ${count(protectedCues)} cues, but the device shows ${count(profile.maxCues)}. Download the course instead: it comes in parts.`;
   }
   const parts: string[] = [];
   if (cuesKept < cuesBefore) parts.push(`kept ${count(cuesKept)} of ${count(cuesBefore)} cues, least important left out`);
@@ -603,7 +603,7 @@ function climbAndDescent(records: readonly CourseRecord[]): [number, number] {
 /** What a course that came in parts says: why, and how many files. */
 export function partsLine(parts: readonly Pick<Course, "format" | "trim">[]): string {
   const { profile, protectedCues } = parts[0].trim;
-  return `${parts[0].format.toUpperCase()} course for ${profile.label}: ${count(protectedCues)} of its cues must be kept, more than the ${count(profile.maxCues)} the device shows, so it comes in ${parts.length} parts, a file each.`;
+  return `${parts[0].format.toUpperCase()} course for ${profile.label}: needs ${count(protectedCues)} cues, but the device shows ${count(profile.maxCues)}. Saved as ${parts.length} parts, a file each.`;
 }
 
 /** The file's name: the GPX export's (gpxText.ts exportFileName), with the format's extension. */

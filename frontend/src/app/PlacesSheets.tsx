@@ -3,7 +3,7 @@
 // is lettered as the map's markers are (lib/letteredPlaces.ts); a Go row has Ride here first, as Eat's and Water's rows do,
 // and Show on map, which opens the place's card on the map (what's there, its website: lib/stopCard.ts). App.tsx keeps
 // the state; the lists are lib/repair.ts's and lib/places.ts's.
-import { useId, useMemo, useRef, type ReactNode } from "react";
+import { useId, useMemo, useRef } from "react";
 import type { Map as MapLibreMap } from "maplibre-gl";
 import { setSource, stopCard, useMap } from "./mapOverlay.ts";
 import { foodWords, repairWords, sightWords } from "../lib/stopWords.ts";
@@ -65,6 +65,14 @@ function PlaceActions({ name, index, describedBy, onRide, onCard }: { name: stri
   );
 }
 
+/** A row's facts, a line each. */
+const RowLines = ({ lines }: { lines: readonly string[] }) =>
+  lines.map((line) => (
+    <span key={line} className="row-line">
+      {line}{" "}
+    </span>
+  ));
+
 /** Go's Repair: the nearest repair stands and bike shops, lettered; Ride here, or Show on map for its card. */
 export function RepairSheet({
   nav,
@@ -99,7 +107,10 @@ export function RepairSheet({
                     <span className="visually-hidden">{placeLetter(i)}. </span>
                     {repairTitle(item.place)}
                   </strong>{" "}
-                  {repairHowFar(item)}. <span id={`${rowId}-${i}`}>{repairDetails(item.place, at).join(" ")}</span>
+                  <span id={`${rowId}-${i}`}>
+                    <RowLines lines={repairDetails(item.place, at)} />
+                  </span>
+                  <RowLines lines={[`${repairHowFar(item)}.`]} />
                 </span>
                 <PlaceActions name={repairTitle(item.place)} index={i} describedBy={`${rowId}-${i}`} onRide={() => onRide(item)} onCard={() => onPick(item)} />
               </li>
@@ -113,7 +124,7 @@ export function RepairSheet({
 }
 
 /** One place's row: the letter, the category's emoji (decorative) and words, the name and how far. */
-function SightRow({ result, index, children }: { result: SightResult; index: number; children?: ReactNode }) {
+function SightRow({ result, index, hours }: { result: SightResult; index: number; hours?: string }) {
   const category = categoryOf(result.place);
   return (
     <span>
@@ -125,7 +136,7 @@ function SightRow({ result, index, children }: { result: SightResult; index: num
         <span className="visually-hidden">{placeLetter(index)}. </span>
         {result.place.name}
       </strong>{" "}
-      {category.one}. {sightHowFar(result)}.{children}
+      <RowLines lines={[`${category.one}.`, ...(hours ? [`${hours}.`] : []), `${sightHowFar(result)}.`]} />
     </span>
   );
 }
@@ -199,9 +210,7 @@ export function PlacesSheet(props: PlacesSheetProps) {
         <ol role="list" className="nearest-list places-list" aria-label={t("Places to see")}>
           {items.map((r, i) => (
             <li key={r.place.id}>
-              <SightRow result={r} index={i}>
-                {r.place.hours ? ` ${hoursText(r.place.hours, now)}.` : ""}
-              </SightRow>
+              <SightRow result={r} index={i} hours={r.place.hours && hoursText(r.place.hours, now)} />
               <span className="actions">
                 <button type="button" className="secondary" aria-label={t("Show on map: {place}, marker {letter}", { place: r.place.name, letter: placeLetter(i) })} onClick={() => onShow(r)}>
                   {t("Show on map")}
