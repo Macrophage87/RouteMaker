@@ -42,6 +42,13 @@ procedure"). A normal release takes about an hour. The owner is asked once.
    what it cannot make fail. One agent builds the page and drives it in a browser: plan, open a
    link and a GPX file, save, load, start a ride. A crash, lost data or an unsafe route holds the
    release; the rest goes to the next one.
+   **Battery panel** (the owner, 2026-12-25: "another panel for each release would be battery
+   efficiency. It's pretty good, but i'm always looking for more efficiency there"). Two agents:
+   one reads the release's changes for anything that uses more of a phone's battery (GPS,
+   map redraws, timers, network calls, wake locks, animation), the other looks across the whole
+   app, Ride with the screen on first, for savings. Each measures where it can: a count of
+   redraws, timers or requests over the same simulated ride, on this version and the last. Added
+   drain with no reason holds the release; savings go to the next one.
 3. **Local checks before each push** (for a pull request, `merge_pr.py` runs the quick ones): `ruff check src tests scripts mcp`, `ruff format --check src
    tests scripts mcp`, `npm test` and `npm run build` in `frontend/` if it changed, and pytest for
    the areas touched. The full suites, browser and a11y included, are CI's run on the release
