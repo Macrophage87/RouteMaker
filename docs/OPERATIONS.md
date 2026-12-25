@@ -12369,6 +12369,9 @@ until that deployment's next map.
   before v0.52.0): `./manage.py build_offline_packs` in the rebuild container. It cuts the build the
   standard graph serves, writes only `${DATA_ROOT}/tiles/offline-packs/` and prints the maps and
   their sizes; the api picks the new manifest up with no restart.
+- **Rolling back to a release before v0.52.0**: its api cannot read a v 2 manifest and answers 503
+  `not_built`, so phones list no maps but keep those they have. The older app deletes the squares; the
+  newer one fetches them again at its next check.
 
 **A new area or corridor**, the rules for its entry in `offline_maps.json`
 (`tests/test_offline_squares.py` checks its form):
@@ -12400,12 +12403,22 @@ until that deployment's next map.
   under it, once however many maps have it; a map's older copy stays until the new one is stored. A
   kept map that was rebuilt says "Older map" and has Update (Update all for more than one); a delete
   also deletes any bytes in the database that no kept map names.
-- **Above Start** (`RouteMapOffer.tsx`), a planned route the phone lacks squares for is offered its
-  own map: only for 10 miles or more (`ROUTE_OFFER_MIN_MILES`), and never again once closed on
+- **Above Start** (`RouteMapOffer.tsx`), a planned route the phone lacks squares for is offered
+  them: only for 10 miles or more (`ROUTE_OFFER_MIN_MILES`), and never again once closed on
   three routes with none added (`ROUTE_OFFER_CLOSES`); both our defaults.
+- **Along your rides** (`lib/ridePool.ts`, `useRideMaps.ts`): one kept map of the squares added for
+  planned rides, by that offer or, with "Add maps for rides I plan" on (off by default), by itself on
+  Wi-Fi after 15 seconds on screen or on Start or Save. Over its limit (100 MB, 250 MB, 500 MB or
+  1 GB; 250 by default) the squares used least recently are deleted: used is added, started, or opened
+  with no signal. A square a map downloaded by hand has too neither counts nor goes. A full phone
+  deletes them once to make room for any download. Which squares were used and when stays in the
+  phone's localStorage.
 - **Kept current**. A pack kept from before 2026-12-20 (Inside the Beltway,
   Everything, ...) stays, opened for a ride by its old area, until every listed pack that
-  `replaces` it is in; then it is deleted. While Settings is open, and in the background when
+  `replaces` it is in; then it is deleted. Squares of its ground that those maps leave out join
+  Along your rides first, whose limit is raised to hold them. A map of squares fetches only those
+  that changed or whose bytes are gone, and keeps the old copy of one the new list lacks. Writes to the
+  list of kept maps and deletes take turns across tabs (Web Locks). While Settings is open, and in the background when
   due (about twice a day, after the app opens, comes back online or to the front, or the
   connection changes), each kept area whose checksum the list no longer gives (the map was
   rebuilt), and the packs standing for an old one, are downloaded by themselves on Wi-Fi or
@@ -12421,16 +12434,18 @@ until that deployment's next map.
   pack kept by v0.27.0 (one only, under the key `pack`) is still read, until it is replaced
   or deleted.
 - **In a ride**: when a re-plan fails for no signal, the way back is looked for first on the
-  ride's own mile-wide network, then, only if that finds none, on the kept area that holds the
-  rider (by the areas last listed, today's before one kept from an earlier map; else the only
-  one kept): read when the phone loses its signal and the ride has no network of its own, else
-  at the first re-plan that needs it, and held while it is the one that holds the rider, one at
-  a time, so a ride with a signal never holds one in memory. It is read into typed arrays as it
-  is unzipped (`frontend/src/lib/packReader.ts`, for a large area about half the memory), which
+  ride's own mile-wide network, then, only if that finds none, on the kept maps for no signal: the
+  squares within 10 miles of the rider and the route ahead, whichever maps they came from (within
+  5 where those are over 35 MB, then the nearest up to it), or a whole pack kept from before (by
+  the areas last listed; else the only one kept). Where they give no way, more of the kept squares
+  are tried once. Read when the phone loses its signal and the ride has no network of its own,
+  else at the first re-plan that needs it, and held while it is the one that holds the rider, one
+  at a time, so a ride with a signal never holds one in memory. It is read into typed arrays as it
+  is unzipped (`frontend/src/lib/packReader.ts`, for a large one about half the memory), which
   needs the keys in the order the packs are written, with no spaces; any other layout is read by
-  JSON.parse, and one with a road of negative or unreadable length, or that joins no point, is
-  not used. It is priced with the ride's own level prices where they were fetched, else the Default ride
-  type's kept with the pack.
+  JSON.parse, and one with a road of negative or unreadable length, or that joins no point, is not
+  used. It is priced with the ride's own level prices where they were fetched, else the Default
+  ride type's kept with the pack.
 - **Where neither finds a way**, Ride says the no-signal line with where the planned route is
   and, where it has a name, its street ("The planned route is 400 feet to the northeast. It
   is on Beach Drive."), and draws the way back to it on the map.

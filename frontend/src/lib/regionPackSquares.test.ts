@@ -9,7 +9,8 @@ import { offlineRoute } from "./offlineRouter.ts";
 import { forgetOfflinePlan, planOffline } from "./offlinePlan.ts";
 import { searchOffline } from "./offlineSearch.ts";
 import { openSquares, ridePacks } from "./openPacks.ts";
-import { bytesToGet, clearPackOffer, downloadPack, downloads, fetchPackList, forgetPackList, keepCurrent, keptBytes, keptPacks, keptSquares, packOffer, refreshKeptPacks, removeAll, removePack, routeMap, stalePacks, type PackList } from "./regionPack.ts";
+import { addRide, bytesToGet, clearPackOffer, downloadPack, downloads, fetchPackList, forgetPackList, keepCurrent, keptBytes, keptPacks, keptSquares, packOffer, refreshKeptPacks, removeAll, removePack, rideSquares, setRideMaps, stalePacks, type PackList } from "./regionPack.ts";
+import { readRideMaps, ridesBytes } from "./ridePool.ts";
 
 const items = new Map<string, string>();
 (globalThis as { window?: unknown }).window ??= globalThis;
@@ -337,26 +338,227 @@ test("a ride opens what is near and ahead, reads nothing more until the rider ne
   assert.equal(packs.more(line.at(-1)!), null);
 });
 
-test("a route's own map: offered only where the phone lacks squares it passes, kept and deleted as any other", async () => {
+const LINE: LonLat[] = [[-77.1, 38.87], [-76.9, 38.87], [-76.6, 38.87]];
+const pool = () => keptPacks().find((k) => k.id === "rides");
+const poolIds = () => Object.keys(pool()?.squares ?? {}).sort();
+const missing = (store: { bytes: Map<string, ArrayBuffer> }) => keptPacks().flatMap((k) => Object.values(k.squares ?? {})).filter(([, key]) => !store.bytes.has(key)).length;
+
+test("a route's squares join the rides' own map: only those the phone lacks, updated by themselves, deleted alone", async () => {
   const { now, list } = await server();
   const store = memoryStore();
   const got = await list();
   await downloadPack(map(got, "west"), got, now.fetcher, store);
-  const line: LonLat[] = [[-77.1, 38.87], [-76.9, 38.87], [-76.6, 38.87]];
-  assert.equal(routeMap(line.slice(0, 2), "Route to A", got), null, "all of it kept in West");
-  const route = routeMap(line, "Route to B", got)!;
-  assert.deepEqual([route.kind, route.name], ["route", "Route to B"]);
+  assert.equal(rideSquares(LINE.slice(0, 2), got).pack, null, "all of it kept in West");
+  assert.ok(rideSquares(LINE, got).gap);
   now.asked.length = 0;
-  assert.equal(await downloadPack(route, got, now.fetcher, store), "kept");
+  assert.equal(await addRide(LINE, now.fetcher, store), "kept");
   assert.ok(now.asked.length > 0 && now.asked.every((id) => !WEST.squares.includes(id)));
-  assert.equal(routeMap(line, "Route to B", got), null);
-  // Off the map's squares in part: what exists.
-  assert.ok(routeMap([[-76.6, 38.87], [-75.2, 38.87]], "Route to C", { ...got }, [])!.squares);
-  assert.equal(routeMap([[-75.4, 38.87], [-75.2, 38.87]], "Route to D", got, []), null, "none of it");
-  // Rebuilt: brought up to date by its own squares, though no list names it.
-  now.files = newerFiles([Object.keys(route.squares!)[0]]);
+  assert.deepEqual(poolIds(), [...now.asked].sort());
+  assert.equal(rideSquares(LINE, got).pack, null);
+  assert.ok(rideSquares([[-76.6, 38.87], [-75.2, 38.87]], got, []).gap, "off the map in part: what exists");
+  assert.equal(rideSquares([[-75.4, 38.87], [-75.2, 38.87]], got, []).pack, null, "none of it");
+  now.files = newerFiles([poolIds()[0]]);
   now.list = listing(now.files, [WEST, EAST], "20261230T000000Z");
-  assert.ok(stalePacks(keptPacks(), await list()).some((p) => p.id === route.id && p.name === "Route to B"));
-  await removePack(route.id, store);
+  const next = await list();
+  assert.deepEqual(stalePacks(keptPacks(), next).map((p) => p.id), ["rides"]);
+  keepCurrent(next, now.fetcher, store);
+  await settle();
+  assert.equal(pool()!.squares![poolIds()[0]][1], sha(poolIds()[0], now.files));
+  await removePack("rides", store);
   assert.deepEqual([...store.bytes.keys()].sort(), WEST.squares.map((id) => sha(id)).sort());
+});
+
+// Rows of the made-up network, each its own squares: 30 MB a square, so 100 MB holds three.
+const ROWS: LonLat[][] = [38.87, 39.12, 39.37].map((lat) => [[-77.45, lat], [-77.05, lat]]);
+const BIG = Object.fromEntries(IDS.map((id) => [id, 30 * 1024 * 1024]));
+const row = (n: number) => ["-310", "-309"].map((cell) => `${cell}_${155 + n}`);
+
+test("over the limit the squares used least recently go first: a ride opened with no signal counts, a map downloaded by hand is never touched", async (context) => {
+  const { now, list } = await server([{ id: "hand", name: "Hand", squares: row(0) }], FILES, undefined, BIG);
+  const store = memoryStore();
+  const got = await list();
+  context.mock.timers.enable({ apis: ["Date"], now: Date.now() });
+  const later = () => context.mock.timers.tick(60_000);
+  await setRideMaps({ auto: false, limitMb: 250 }, store);
+  for (const line of ROWS) {
+    assert.equal(await addRide(line, now.fetcher, store), "kept");
+    later();
+  }
+  assert.deepEqual(poolIds(), ROWS.flatMap((_, n) => row(n)).sort(), "180 MB");
+  // The oldest is opened for want of a signal.
+  await openSquares(row(0), store);
+  later();
+  await setRideMaps({ auto: false, limitMb: 100 }, store);
+  assert.deepEqual(poolIds().filter((id) => row(1).includes(id)), [], "the least recently used, at once");
+  assert.ok(row(0).every((id) => poolIds().includes(id)));
+  assert.ok(ridesBytes(keptPacks()) <= 100 * 1024 * 1024);
+  assert.equal(store.bytes.size, poolIds().length, "their bytes gone too");
+  // Row 0 is downloaded by hand: it no longer counts, and stays whatever is added.
+  assert.equal(await downloadPack(map(got, "hand"), got, now.fetcher, store), "kept");
+  for (const n of [1, 2]) {
+    later();
+    await addRide(ROWS[n], now.fetcher, store);
+    assert.ok(row(n).every((id) => poolIds().includes(id)), "never the route's being added");
+  }
+  assert.ok(row(0).every((id) => poolIds().includes(id)));
+  assert.equal(missing(store), 0);
+});
+
+test("a route over the limit alone: the squares nearest its start, and it is not asked for again", async () => {
+  const { now, list } = await server([], FILES, undefined, BIG);
+  const store = memoryStore();
+  await setRideMaps({ auto: false, limitMb: 100 }, store);
+  // East to west, the length of the network.
+  const long: LonLat[] = [[-76.45, 38.87], [-77.45, 38.87]];
+  assert.equal(await addRide(long, now.fetcher, store), "kept");
+  assert.deepEqual(poolIds(), ["-306_155", "-307_155", "-308_155"]);
+  assert.equal(rideSquares(long, await list()).pack, null);
+});
+
+test("a full phone: the rides' oldest squares make room once, then it stops", async () => {
+  const { now, list } = await server();
+  const store = memoryStore();
+  await list();
+  await addRide(ROWS[0], now.fetcher, store);
+  const cap = store.bytes.size;
+  const full = { ...store, put: async (key: string, b: ArrayBuffer) => {
+    if (store.bytes.size >= cap) throw new DOMException("full", "QuotaExceededError");
+    await store.put(key, b);
+  } };
+  const next: LonLat[] = [[-77.45, 39.37], [-77.3, 39.37]];
+  assert.equal(await addRide(next, now.fetcher, full), "kept");
+  assert.ok(poolIds().includes("-310_157") && !poolIds().includes("-310_155"));
+  const got = await list();
+  assert.equal(await downloadPack(map(got, "west"), got, now.fetcher, full), "no-room");
+  assert.equal(missing(store), 0);
+});
+
+test("the question about an update is the same object while its files are, for a map the list does not name", async () => {
+  const { now, list } = await server();
+  const store = memoryStore();
+  await list();
+  await addRide(LINE, now.fetcher, store);
+  now.files = newerFiles(IDS);
+  now.list = listing(now.files, [WEST, EAST], "20261230T000000Z");
+  await refreshKeptPacks(now.fetcher, store, Date.now(), { type: "cellular" }, true);
+  assert.ok(packOffer());
+  assert.equal(packOffer(), packOffer());
+});
+
+test("an old pack's ground that the maps for it leave out joins the rides' map before it goes, the limit raised to hold it", async () => {
+  const only = { ...WEST, squares: WEST.squares.filter((id) => x(id) <= -309), replaces: ["dc-nova"] };
+  const { now, list } = await server([only, EAST], FILES, undefined, Object.fromEntries(IDS.map((id) => [id, 60 * 1024 * 1024])));
+  const store = memoryStore();
+  await setRideMaps({ auto: false, limitMb: 100 }, store);
+  await store.put("dc-nova", new Uint8Array(filesOf({ whole: NETWORK }).whole).buffer);
+  items.set("routemaker.regionPacks", JSON.stringify([old("dc-nova")]));
+  // Its east side reaches 0.02 degrees into the next column, its south lies along the squares' own edge.
+  items.set("routemaker.regionPackAreas", JSON.stringify({ box: null, areas: { "dc-nova": box(-77.5, 38.75, -76.98, 39.6) } }));
+  const got = await list();
+  const left = IDS.filter((id) => x(id) === -308);
+  assert.deepEqual(stalePacks(keptPacks(), got).map((p) => [p.id, Object.keys(p.squares!).length]), [["rides", left.length], ["west", only.squares.length]]);
+  now.failing = (id) => id === left[0];
+  keepCurrent(got, now.fetcher, store);
+  await settle();
+  assert.ok(keptPacks().some((k) => k.id === "dc-nova"), "one square is not in: the old pack stays");
+  assert.deepEqual(stalePacks(keptPacks(), got).map((p) => p.id), ["rides"]);
+  now.failing = null;
+  keepCurrent(got, now.fetcher, store);
+  await settle();
+  assert.deepEqual(keptPacks().map((k) => k.id).sort(), ["rides", "west"]);
+  assert.deepEqual(poolIds(), left);
+  assert.deepEqual([left.length, readRideMaps().limitMb], [3, 250]);
+});
+
+test("a map the browser half cleared, or an earlier release's app did, is fetched again at the next check", async () => {
+  const { now, list } = await server();
+  const store = memoryStore();
+  const got = await list();
+  await downloadPack(map(got, "west"), got, now.fetcher, store);
+  for (const id of WEST.squares.slice(0, 3)) store.bytes.delete(sha(id));
+  now.asked.length = 0;
+  await refreshKeptPacks(now.fetcher, store, Date.now(), { type: "wifi" }, true);
+  await settle();
+  assert.deepEqual([...now.asked].sort(), WEST.squares.slice(0, 3).sort());
+  assert.equal(missing(store), 0);
+  now.asked.length = 0;
+  items.delete("routemaker.regionPacksChecked");
+  await refreshKeptPacks(now.fetcher, store, Date.now(), { type: "wifi" }, true);
+  await settle();
+  assert.deepEqual(now.asked, [], "and once only");
+});
+
+test("a build with less ground takes none from a kept map; what it still has is updated", async () => {
+  const { now, list } = await server();
+  const store = memoryStore();
+  const got = await list();
+  await downloadPack(map(got, "west"), got, now.fetcher, store);
+  const newer = newerFiles(IDS);
+  now.files = Object.fromEntries(WEST.squares.slice(0, 2).map((id) => [id, newer[id]]));
+  now.list = listing(now.files, [], "20261230T000000Z");
+  await refreshKeptPacks(now.fetcher, store, Date.now(), { type: "wifi" }, true);
+  await settle();
+  const west = keptPacks()[0].squares!;
+  assert.deepEqual(Object.keys(west).sort(), WEST.squares);
+  assert.equal(west[WEST.squares[0]][1], sha(WEST.squares[0], newer));
+  assert.equal(west[WEST.squares[5]][1], sha(WEST.squares[5]));
+  assert.equal(missing(store), 0);
+  assert.deepEqual(stalePacks(keptPacks(), await list()), []);
+});
+
+test("a map deleted while it updates, then downloaded again, is kept", async () => {
+  const { now, list } = await server();
+  const store = memoryStore();
+  const got = await list();
+  await downloadPack(map(got, "west"), got, now.fetcher, store);
+  now.files = newerFiles(IDS);
+  now.list = listing(now.files, [WEST, EAST], "20261230T000000Z");
+  const next = await list();
+  void downloadPack(map(next, "west"), next, now.fetcher, store);
+  const gone = removePack("west", store);
+  assert.equal(await downloadPack(map(next, "west"), next, now.fetcher, store), "kept");
+  await gone;
+  assert.deepEqual(keptPacks().map((k) => k.id), ["west"]);
+  assert.equal(missing(store), 0);
+});
+
+for (const wait of [0, 5, 20]) {
+  test(`a map deleted slowly while one that shares its squares downloads ${wait} ms later: that one is kept whole`, async () => {
+    const { now, list } = await server();
+    const store = memoryStore();
+    const got = await list();
+    await downloadPack(map(got, "west"), got, now.fetcher, store);
+    const inner = store.delete;
+    store.delete = async (key) => {
+      await new Promise((r) => setTimeout(r, 3));
+      await inner(key);
+    };
+    const gone = removePack("west", store);
+    await new Promise((r) => setTimeout(r, wait));
+    assert.equal(await downloadPack(map(got, "east"), got, now.fetcher, store), "kept");
+    await gone;
+    assert.equal(missing(store), 0);
+  });
+}
+
+test("a second tab deletes a map while this one downloads another that shares its squares: kept whole", async () => {
+  const other = (await import("./regionPack.ts?tab=2" as string)) as typeof import("./regionPack.ts");
+  const { now, list } = await server();
+  const store = memoryStore();
+  const got = await list();
+  await downloadPack(map(got, "west"), got, now.fetcher, store);
+  // West's squares go as this tab sees them there, before it has claimed them.
+  const keys = store.keys;
+  let first = true;
+  store.keys = async () => {
+    const held = await keys();
+    if (first) {
+      first = false;
+      await other.removePack("west", { ...store, keys });
+    }
+    return held;
+  };
+  assert.equal(await downloadPack(map(got, "east"), got, now.fetcher, store), "kept");
+  assert.deepEqual(keptPacks().map((k) => k.id), ["east"]);
+  assert.equal(missing(store), 0);
 });

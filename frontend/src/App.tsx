@@ -384,6 +384,7 @@ import { countUse } from "./lib/usage.ts";
 import { useWeather } from "./useWeather.ts";
 import { WeatherLines } from "./WeatherLines.tsx";
 import { useRideHours } from "./useRideHours.ts";
+import { keepRideMaps, useRideMaps } from "./useRideMaps.ts";
 import { WeatherLead } from "./WeatherLead.tsx";
 import { areaOf, fileNeedsIce, iceLevelFor, savedNeedsIce, type IceMode, type WinterHeld } from "./lib/winterRoute.ts";
 import { iceOffDials, iceOffRestores, iceUndoHolds, type IceUndo } from "./lib/iceUndo.ts";
@@ -4730,6 +4731,7 @@ export function App() {
     const { outcome, removed } = await keepRoute({ plan, title, distanceM: shown.distance_m, answer: shown, line: shown.geometry.coordinates }, controller.signal).catch(() => ({ outcome: "failed" as const, removed: false }));
     if (keepAbort.current === controller) keepAbort.current = null;
     setKeeping(false);
+    if (!removed) keepRideMaps(shown.geometry.coordinates as LonLat[]);
     setKeptVersion((v) => v + 1);
     // Stopped by Remove of this route in Settings: Remove has said what happened; the keep says nothing.
     if (removed) {
@@ -4844,6 +4846,7 @@ export function App() {
     const isFixed = route.fixed ?? fixed;
     if (mode === "plan") openSavedRoute.current = { id: route.id, name: route.name, tags: route.tags ?? tags, fixed: isFixed };
     if (isFixed !== undefined) fixedLine.current = isFixed ? (shown?.geometry.coordinates ?? null) : null;
+    if (shown) keepRideMaps(shown.geometry.coordinates as LonLat[]);
   };
   const saveCurrent = async (name: string, tags?: string[], fixed?: boolean): Promise<string> => {
     const verbatim = imported?.verbatim;
@@ -6331,6 +6334,7 @@ export function App() {
 
   const stale = status.kind === "loading" || status.kind === "waiting";
   const shown = status.kind === "error" || status.kind === "confirm" ? null : route;
+  useRideMaps(shown ? (shown.geometry.coordinates as LonLat[]) : null, riding);
   // A computer's Start on a route that cannot be simulated: unavailable, the reason with it (RoutePanel start-ride-hint).
   const noSim = !!shown && cannotSimulate(shown);
   // Go: the route shown is not the plan's any more (a new destination, stop, ride type or setting), its own still to come:
@@ -8118,7 +8122,7 @@ export function App() {
         stale, routeHeadingRef, status, announcement, slow, preset, dials, points, cancelLong, planButtonRef,
         confirmLong, errorRef, retry, shown, answer: picked, choice, aroundAvoid, setAroundAvoid, routedPoints, federalRoute,
         narrow, setJunctionFocus, setScrubPoint, choose, startRide: pressStart, startChoice, startBusy: rideOpening === "start", startWaits: oldRoute ? (stale ? "planning" : "offline") : undefined, broadcastRide: { onPress: broadcastRide, onHold: broadcastQr, note: broadcastNote }, startRideRef, rideSize, setDials,
-        mapOffer: shown && !riding ? <RouteMapOffer line={shown.geometry.coordinates as LonLat[]} place={points.length >= 2 ? (namer.name(points[points.length - 1])?.name ?? null) : null} after={startRideRef} /> : null,
+        mapOffer: shown && !riding ? <RouteMapOffer line={shown.geometry.coordinates as LonLat[]} after={startRideRef} /> : null,
         waterStatus, waterAlong, addWaterStop, climbsAlong, light, beachText, arriveMs, weather, weatherLead, offline: offlineError,
         barrierAvoid: planDials.barrierAvoid,
         // Plan's card after an edit (intuitiveness review, 2026-11-21).

@@ -6,7 +6,7 @@ import { click, render } from "./testSupport/render.ts";
 import { cutSquares, filesOf, listing, madeNetwork, memoryStore, squareServer } from "./testSupport/squareMaps.ts";
 import { RouteMapOffer } from "./RouteMapOffer.tsx";
 import type { LonLat } from "./lib/geo.ts";
-import { downloads, forgetPackList, keptPacks, type PackStore } from "./lib/regionPack.ts";
+import { downloads, forgetPackList, keptPacks, setRideMaps, type PackStore } from "./lib/regionPack.ts";
 
 const MB = 1024 * 1024;
 const FILES = filesOf(cutSquares(madeNetwork(60, 50)));
@@ -22,11 +22,11 @@ beforeEach(() => {
   online(true);
 });
 
-function Route({ line = LINE, place = "Union Market", fetcher, store }: { line?: LonLat[]; place?: string | null; fetcher: typeof fetch; store?: PackStore }) {
+function Route({ line = LINE, fetcher, store }: { line?: LonLat[]; fetcher: typeof fetch; store?: PackStore }) {
   const start = useRef<HTMLButtonElement>(null);
   return (
     <div>
-      <RouteMapOffer line={line} place={place} after={start} fetcher={fetcher} store={store ?? memoryStore()} />
+      <RouteMapOffer line={line} after={start} fetcher={fetcher} store={store ?? memoryStore()} />
       <button type="button" ref={start}>
         Start ride
       </button>
@@ -40,7 +40,7 @@ const settle = () =>
     await new Promise((r) => setTimeout(r, 10));
   });
 
-test("one line and Add: said politely, no focus taken; added, it is kept under the route's name and not offered again", async () => {
+test("one line and Add: said politely, no focus taken; added, its squares are under Along your rides and it is not offered again", async () => {
   const now = squareServer({ files: FILES, list: listed() });
   const store = memoryStore();
   const screen = await render(<Route fetcher={now.fetcher} store={store} />);
@@ -55,7 +55,7 @@ test("one line and Add: said politely, no focus taken; added, it is kept under t
   await settle();
   assert.equal(status.textContent, "Kept on this phone.");
   assert.equal(now.asked.length, 3);
-  assert.deepEqual(keptPacks().map((k) => [k.name, k.kind]), [["Route to Union Market", "route"]]);
+  assert.deepEqual(keptPacks().map((k) => [k.name, Object.keys(k.squares!).length]), [["Along your rides", 3]]);
   assert.equal(document.activeElement, screen.button("Close"), "Add went: the focus on Close");
   await click(screen.button("Close"));
   assert.equal(document.activeElement, screen.button("Start ride"));
@@ -107,16 +107,45 @@ test("closed on three routes with none added, it is not offered again; an Add st
   assert.deepEqual(keptPacks().length, 1);
 });
 
-for (const place of [null, "39.1000, -77.3500"]) {
-  test(`a route whose end is ${place ?? "without a name"} is kept as Your route and its length, never coordinates`, async () => {
-    const now = squareServer({ files: FILES, list: listed() });
-    const screen = await render(<Route place={place} fetcher={now.fetcher} />);
+test("another route planned while the first one's map downloads: its own offer after, never the first one's Kept", async () => {
+  const now = squareServer({ files: FILES, list: listed() });
+  const store = memoryStore();
+  let go!: () => void;
+  const wait = new Promise<void>((r) => (go = r));
+  const inner = store.put;
+  store.put = async (key, bytes) => (await wait, inner(key, bytes));
+  const screen = await render(<Route line={ROUTES[0]} fetcher={now.fetcher} store={store} />);
+  await settle();
+  await click(screen.button("Add"));
+  assert.match(screen.text(), /Downloading/);
+  await screen.rerender(<Route line={ROUTES[2]} fetcher={now.fetcher} store={store} />);
+  assert.equal(screen.text(), "Start ride");
+  go();
+  await settle();
+  assert.match(screen.text(), /Map for no signal along this route: 18 MBAddStart/);
+  assert.equal(screen.button("Add").getAttribute("aria-disabled"), null);
+  assert.deepEqual(keptPacks().map((k) => k.name), ["Along your rides"]);
+});
+
+test("turned on in Settings: on Wi-Fi nothing is asked; on mobile data, or an iPhone, it still is", async () => {
+  const now = squareServer({ files: FILES, list: listed() });
+  await setRideMaps({ auto: true, limitMb: 250 }, memoryStore());
+  const screen = await render(<Route fetcher={now.fetcher} />);
+  await settle();
+  assert.equal(screen.text(), "Start ride");
+  await screen.unmount();
+  for (const [connection, agent] of [[{ type: "cellular" }, "Mozilla/5.0 (Linux; Android 16)"], [undefined, "Mozilla/5.0 (iPhone; CPU iPhone OS 26_0 like Mac OS X)"]] as const) {
+    Object.defineProperty(navigator, "connection", { configurable: true, value: connection });
+    const agentWas = navigator.userAgent;
+    Object.defineProperty(navigator, "userAgent", { configurable: true, value: agent });
+    const asked = await render(<Route fetcher={now.fetcher} />);
     await settle();
-    await click(screen.button("Add"));
-    await settle();
-    assert.deepEqual(keptPacks().map((k) => k.name), ["Your route, 27 mi"]);
-  });
-}
+    assert.match(asked.text(), /Map for no signal along this route/);
+    await asked.unmount();
+    Object.defineProperty(navigator, "userAgent", { configurable: true, value: agentWas });
+    Object.defineProperty(navigator, "connection", { configurable: true, value: undefined });
+  }
+});
 
 test("a download that fails says so and Add tries again", async () => {
   const now = squareServer({ files: FILES, list: listed() });
@@ -139,7 +168,7 @@ test("left for the ride while it downloads, the map still comes in", async () =>
   await click(screen.button("Add"));
   await screen.unmount();
   await settle();
-  assert.deepEqual(keptPacks().map((k) => k.name), ["Route to Union Market"]);
+  assert.deepEqual(keptPacks().map((k) => k.name), ["Along your rides"]);
 });
 
 for (const { why, line, list, on, asks = on ? 1 : 0 } of [

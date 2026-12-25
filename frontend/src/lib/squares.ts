@@ -76,6 +76,14 @@ export function milesTo(id: string, lines: readonly (readonly LonLat[])[], limit
   return best;
 }
 
+/** Whether a line passes through a square, not only along its edge. */
+export function passes(id: string, line: readonly LonLat[]): boolean {
+  const [x, y] = squareXY(id);
+  const half = (SQUARE_DEG / 2) * 0.999;
+  const at = (i: number) => [line[i][0] - (x + 0.5) * SQUARE_DEG, line[i][1] - (y + 0.5) * SQUARE_DEG] as const;
+  return line.some((_, i) => i > 0 && boxToSegment(half, half, ...at(i - 1), ...at(i), 0) === 0);
+}
+
 export type SquareSizes = ReadonlyMap<string, { bytes: number }>;
 
 /** `ids` in order until `cap` bytes are taken (one always is). */
@@ -122,7 +130,10 @@ export function moreSquares(sizes: SquareSizes, lines: readonly (readonly LonLat
   return upTo(byDistance(sizes, lines, Infinity).map((s) => s.id), sizes, cap);
 }
 
-/** The squares a route passes through, and with them the next ones where it runs within ROUTE_EDGE_MILES of their edge. */
+/**
+ * The squares a route passes through, and with them the next ones where it runs within ROUTE_EDGE_MILES of their edge; in
+ * the route's order.
+ */
 export function squaresAlong(line: readonly LonLat[]): { passed: string[]; all: string[] } {
   const passed = new Set<string>();
   const all = new Set<string>();
@@ -139,14 +150,19 @@ export function squaresAlong(line: readonly LonLat[]): { passed: string[]; all: 
     const one = x0 === x1 && y0 === y1 ? `${x0}_${y0}` : "";
     if (one && one === clear) continue;
     clear = one;
-    for (let x = x0; x <= x1; x++)
-      for (let y = y0; y <= y1; y++) {
-        const id = `${x}_${y}`;
-        if (passed.has(id)) continue;
-        const miles = milesTo(id, [[a, b]], ROUTE_EDGE_MILES);
-        if (miles === 0) passed.add(id);
-        if (miles <= ROUTE_EDGE_MILES) all.add(id);
-      }
+    const near: string[] = [];
+    for (let x = x0; x <= x1; x++) for (let y = y0; y <= y1; y++) near.push(`${x}_${y}`);
+    // A long straight stretch crosses many: the nearest its start first.
+    if (near.length > 4) {
+      const from = new Map(near.map((id) => [id, milesTo(id, [[a]])]));
+      near.sort((p, q) => from.get(p)! - from.get(q)!);
+    }
+    for (const id of near) {
+      if (passed.has(id)) continue;
+      const miles = milesTo(id, [[a, b]], ROUTE_EDGE_MILES);
+      if (miles === 0) passed.add(id);
+      if (miles <= ROUTE_EDGE_MILES) all.add(id);
+    }
   }
   return { passed: [...passed], all: [...all] };
 }

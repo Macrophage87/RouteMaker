@@ -9,6 +9,7 @@ import {
   PACK_NONE_KEPT,
   browserConnection,
   fetchPackList,
+  findLost,
   isPhone,
   keepCurrent,
   keptBytes,
@@ -47,7 +48,7 @@ export function RegionPackSetting({ idBase }: { idBase: string }) {
       setList(found);
       // The map was rebuilt since an area was kept: the new one, in its place, quietly on Wi-Fi (also done
       // in the background when due, lib/regionPack.ts watchPackUpdates); on mobile data, Manage's Update.
-      if (found && packUpdateWay(browserConnection(), isPhone()) === "auto") keepCurrent(found);
+      if (found && packUpdateWay(browserConnection(), isPhone()) === "auto") void findLost().then(() => keepCurrent(found));
     });
     return () => {
       live.current = false;

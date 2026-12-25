@@ -9,9 +9,12 @@ import { cutSquares, filesOf, listing, madeNetwork, memoryStore, squareServer, t
 import { RegionPackDialog } from "./RegionPackDialog.tsx";
 import { MAP_H, MAP_W } from "./RegionPackMap.tsx";
 import type { LonLat } from "./lib/geo.ts";
-import { downloadPack, downloads, fetchPackList, keptPacks, routeMap, type PackList, type PackStore } from "./lib/regionPack.ts";
+import { addRide, downloadPack, downloads, fetchPackList, forgetPackList, keptPacks, setRideMaps, type PackList, type PackStore } from "./lib/regionPack.ts";
 
-beforeEach(() => localStorage.clear());
+beforeEach(() => {
+  localStorage.clear();
+  forgetPackList();
+});
 
 const FILES = filesOf(cutSquares(madeNetwork(60, 50)));
 const IDS = Object.keys(FILES).sort();
@@ -249,24 +252,57 @@ test("rebuilt maps: Update in the card and Update all, at the size of the square
   assert.match(screen.text(), /Map of Dec 30, 2026/);
 });
 
-test("a route's own map is under On this phone alone; deleted, its row and card go and the other maps' squares stay", async () => {
+test("the rides' map is one row with what it takes of its limit; deleted, the other maps' squares stay", async () => {
   const { now, list, store, keep } = await phone();
   await keep("west");
-  const route = routeMap([[-77.1, 38.87], [-76.6, 38.87]], "Route to Union Market", list)!;
-  assert.equal(await downloadPack(route, list, now.fetcher, store), "kept");
+  assert.equal(await addRide([[-77.1, 38.87], [-76.6, 38.87]], now.fetcher, store), "kept");
+  assert.equal(await addRide([[-77.1, 38.87], [-76.45, 38.9]], now.fetcher, store), "kept");
   const screen = await render(<Popout list={list} fetcher={now.fetcher} store={store} />);
-  const words = screen.button(/^Route to Union Market/);
-  await click(words);
-  assert.match(card(screen)[0], /^Route to Union Market \| On this phone/);
-  const before = store.bytes.size;
-  const del = screen.container.querySelector<HTMLElement>(`[data-focus="kept:${route.id}"]`)!;
+  assert.deepEqual(rowsOf(screen, /On this phone: 22 MB/), ["West 18 MB", "Along your rides 4 of 250 MB"]);
+  await click(screen.button(/^Along your rides/));
+  assert.deepEqual(card(screen), ["Along your rides | 4 of 250 MB", "Delete"]);
+  const del = screen.container.querySelector<HTMLElement>('[data-focus="kept:rides"]')!;
+  assert.equal(del.getAttribute("aria-label"), "Delete Along your rides");
   del.focus();
   await click(del);
   await settle();
-  assert.equal(screen.all("button", /Route to Union Market/).length, 0);
+  assert.equal(screen.all("button", /Along your rides/).length, 0);
   assert.equal(card(screen)[0], "West | On this phone · 18 MB", "back to home's");
-  assert.ok(store.bytes.size < before && store.bytes.size === WEST.squares.length);
+  assert.equal(store.bytes.size, WEST.squares.length);
   assert.match(document.activeElement!.textContent!, /^On this phone/);
+});
+
+test("maps for planned rides: off at first, a switch and a limit; lowered, the oldest go at once", async () => {
+  const big = Object.fromEntries(IDS.map((id) => [id, 60 * MB]));
+  const { now, list, store } = await phone(undefined, FILES, big);
+  const screen = await render(<Popout list={list} fetcher={now.fetcher} store={store} />);
+  const auto = screen.get("switch", "Add maps for rides I plan");
+  assert.equal(auto.getAttribute("aria-checked"), "false");
+  assert.equal(screen.all("combobox", /./).length, 0);
+  await click(auto);
+  assert.equal(auto.getAttribute("aria-checked"), "true");
+  const limit = screen.get("combobox", /^Keep up to/) as HTMLSelectElement;
+  assert.deepEqual([...limit.options].map((o) => o.textContent), ["100 MB", "250 MB", "500 MB", "1 GB"]);
+  assert.equal(limit.value, "250");
+  await act(async () => void (await addRide([[-77.45, 38.87], [-77.05, 38.87]], now.fetcher, store)));
+  await screen.unmount();
+  const again = await render(<Popout list={list} fetcher={now.fetcher} store={store} />);
+  assert.equal(again.get("switch", "Add maps for rides I plan").getAttribute("aria-checked"), "true", "remembered");
+  assert.deepEqual(rowsOf(again, /On this phone/), ["Along your rides 120 of 250 MB"]);
+  const choose = async (mb: string) => {
+    const select = again.get("combobox", /^Keep up to/) as HTMLSelectElement;
+    await act(async () => {
+      select.value = mb;
+      select.dispatchEvent(new Event("change", { bubbles: true }));
+    });
+    await settle();
+  };
+  await choose("1024");
+  assert.deepEqual(rowsOf(again, /On this phone/), ["Along your rides 120 MB of 1 GB"]);
+  await choose("100");
+  assert.deepEqual(rowsOf(again, /On this phone: 60 MB/), ["Along your rides 60 of 100 MB"]);
+  assert.equal(store.bytes.size, 1);
+  await setRideMaps({ auto: false, limitMb: 250 }, store);
 });
 
 test("no signal: the kept maps on the map and in the list, to look at and delete", async () => {

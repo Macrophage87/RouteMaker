@@ -1,17 +1,17 @@
 /**
- * On a planned route, above Start in Go and Plan: its own map for no signal, where the phone lacks squares it passes
+ * On a planned route, above Start in Go and Plan: the maps for no signal along it, where the phone lacks squares it passes
  * through (the owner, 2026-12-25: "maybe offer to add on the squares that would cover most of a planned route before
- * starting"). One line, Add and Close; the route's map is then kept as any other, under its name in Settings' Maps for no
- * signal. Only for a route of ROUTE_OFFER_MIN_MILES or more; not again for that ground once closed or added, nor at all once
- * closed on ROUTE_OFFER_CLOSES routes with none added. Never while riding or with no signal, and Start never waits for it:
- * a download under way goes on.
+ * starting"). One line, Add and Close; the squares join "Along your rides" (lib/ridePool.ts). Only for a route of
+ * ROUTE_OFFER_MIN_MILES or more; not again for that ground once closed, nor at all once closed on ROUTE_OFFER_CLOSES
+ * routes with none added. Not where they are added by themselves (addsRides). Never while riding or with no signal, and
+ * Start never waits for it: a download under way goes on. Another route planned meanwhile has its own offer after it.
  *
  * role="status", so it is said politely; nothing takes the focus; each button is 44 px. On first use, as the rest of the
  * maps for no signal are, so the first load stays in its size budget.
  */
-import { useEffect, useId, useRef, useState, type RefObject } from "react";
+import { useEffect, useId, useMemo, useRef, useState, useSyncExternalStore, type RefObject } from "react";
 import { Icon } from "./Icon.tsx";
-import { METRES_PER_MILE, formatWholeMiles } from "./lib/format.ts";
+import { METRES_PER_MILE } from "./lib/format.ts";
 import { pathLengthM, type LonLat } from "./lib/geo.ts";
 import { t } from "./lib/i18n.ts";
 import { askPersist } from "./lib/offlineRouteStore.ts";
@@ -23,44 +23,37 @@ import {
   PACK_KEPT,
   PACK_NO_ROOM,
   ROUTE_OFFER_MIN_MILES,
+  addRide,
+  addsRides,
   bytesToGet,
-  downloadPack,
+  groundOf,
   noteRouteAnswer,
+  onDownloads,
   packListOnce,
   rememberRouteAsked,
+  rideSquares,
   routeAsked,
-  routeMap,
   routeOffersStopped,
-  type PackInfo,
   type PackStore,
 } from "./lib/regionPack.ts";
 import "./routeMapOffer.css";
 
 const offerText = (size: string) => t("Map for no signal along this route: {size}", { size });
 const ADD = t("Add");
-const isCoordinates = (place: string) => /^-?[\d.]+\s*,\s*-?[\d.]+$/.test(place.trim());
-/** "Route to Union Market", or "Your route, 24 mi" where its end has no name: never its coordinates. */
-const routeName = (place: string | null, metres: number) =>
-  place && !isCoordinates(place)
-    ? t("Route to {place}", { place })
-    : t("Your route, {distance}", { distance: formatWholeMiles(metres) });
-
 export function RouteMapOffer({
   line,
-  place,
   after,
   fetcher = fetch,
   store,
 }: {
   line: readonly LonLat[];
-  /** The name of where the route goes, for its map's; null where it has none. */
-  place: string | null;
   /** Start: the focus goes there when the line is closed. */
   after?: RefObject<HTMLElement | null>;
   fetcher?: typeof fetch;
   store?: PackStore;
 }) {
-  const [offer, setOffer] = useState<PackInfo | null>(null);
+  /** What is offered: the ground of the route it is for, and its size. */
+  const [offer, setOffer] = useState<{ ground: string; bytes: number } | null>(null);
   const [state, setState] = useState<"" | "busy" | "kept" | "failed" | "no-room">("");
   const id = useId();
   const closeRef = useRef<HTMLButtonElement>(null);
@@ -71,56 +64,61 @@ export function RouteMapOffer({
   }, []);
 
   const busy = state === "busy";
-  const placeRef = useRef(place);
-  placeRef.current = place;
+  const quiet = useSyncExternalStore(onDownloads, () => addsRides());
+  const ground = useMemo(() => groundOf(line), [line]);
+  const groundRef = useRef(ground);
+  groundRef.current = ground;
+  /** Counts the downloads that ended over another route: its own offer is then worked out. */
+  const [ended, setEnded] = useState(0);
   useEffect(() => {
-    // The one being added stays shown until it is in, whatever the route does meanwhile.
     if (busy || navigator.onLine === false) return;
-    const metres = pathLengthM(line);
-    if (metres < ROUTE_OFFER_MIN_MILES * METRES_PER_MILE || routeOffersStopped()) {
+    if (quiet || pathLengthM(line) < ROUTE_OFFER_MIN_MILES * METRES_PER_MILE || routeOffersStopped()) {
       setOffer(null);
       return;
     }
     let current = true;
     void packListOnce(fetcher).then((list) => {
       if (!current) return;
-      const map = list && routeMap(line, routeName(placeRef.current, metres), list);
-      setOffer(map && !routeAsked(map.id) ? map : null);
+      const { pack, gap } = list ? rideSquares(line, list) : { pack: null, gap: false };
+      setOffer(pack && gap && !routeAsked(ground) ? { ground, bytes: bytesToGet([pack]) } : null);
       setState("");
     });
     return () => {
       current = false;
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps -- once per route drawn; the list is asked for once
-  }, [line]);
+  }, [line, quiet, ended]);
 
   // Drawn empty first and filled after: a live region added already holding its text is often not spoken.
   const [said, setSaid] = useState(false);
-  useEffect(() => setSaid(offer !== null), [offer]);
-  if (!offer) return null;
+  const shown = offer?.ground === ground;
+  useEffect(() => setSaid(shown), [shown]);
+  if (!offer || !shown) return null;
 
   const add = async () => {
     setState("busy");
     noteRouteAnswer("add");
     void askPersist();
-    // As the server has it now, where the list is old; the outcome is remembered whether this is still shown or not.
-    const list = await packListOnce(fetcher, true);
-    const map = list && (routeMap(line, offer.name, list) ?? offer);
-    const outcome = map ? await downloadPack(map, list, fetcher, store) : "failed";
-    if (outcome === "kept") rememberRouteAsked(offer.id);
+    const outcome = await addRide(line, fetcher, store).catch(() => "failed" as const);
     if (!live.current) return;
+    if (groundRef.current !== offer.ground) {
+      setOffer(null);
+      setState("");
+      setEnded((n) => n + 1);
+      return;
+    }
     if (outcome === "kept" && document.activeElement?.id === `${id}-add`) closeRef.current?.focus();
     if (outcome === "cancelled") setOffer(null);
     setState(outcome === "cancelled" ? "" : outcome);
   };
   const close = () => {
-    rememberRouteAsked(offer.id);
+    if (state !== "kept") rememberRouteAsked(offer.ground);
     if (state === "") noteRouteAnswer("close");
     setOffer(null);
     if (!busy) setState("");
     after?.current?.focus();
   };
-  const text = state === "kept" ? PACK_KEPT : state === "failed" ? PACK_FAILED : state === "no-room" ? PACK_NO_ROOM : offerText(sizeText(bytesToGet([offer])));
+  const text = state === "kept" ? PACK_KEPT : state === "failed" ? PACK_FAILED : state === "no-room" ? PACK_NO_ROOM : offerText(sizeText(offer.bytes));
   return (
     <div className="route-map-offer">
       <p id={`${id}-text`} role="status">

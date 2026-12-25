@@ -213,3 +213,16 @@
   color: var(--text);
   font: inherit;
 }
+/* Along your rides: the switch and its limit. */
+.region-pack-rides {
+  margin-top: 16px;
+  padding-bottom: 8px;
+  border-bottom: 1px solid var(--border);
+}
+.region-pack-rides p {
+  margin: -6px 0 10px;
+  color: var(--text-muted);
+}
+.region-pack-rides .switch {
+  width: 100%;
+}

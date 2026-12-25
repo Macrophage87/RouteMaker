@@ -9,6 +9,7 @@ import { joinSquares } from "./joinSquares.ts";
 import { JOIN_WINDOW_M, type CorridorGraph } from "./offlineRouter.ts";
 import { readPack } from "./packReader.ts";
 import { covers, indexedDbStore, keptPacks, keptSquares, packFor, storedAreas, type KeptPack, type PackStore } from "./regionPack.ts";
+import { noteUsed } from "./ridePool.ts";
 import { OPEN_LESS_MILES, OPEN_MILES, SQUARE_DEG, milesTo, moreSquares, pickSquares, squareAt, squareXY } from "./squares.ts";
 
 export interface OpenedPack {
@@ -52,6 +53,8 @@ export async function openSquares(ids: readonly string[], store: PackStore = ind
       return null;
     }
   };
+  // Opened for want of a signal: the rides' own of them are the last to be let go (lib/ridePool.ts).
+  noteUsed(keptPacks(), has);
   const graph = await joinSquares(has.map((id) => kept.get(id)!.bytes), read);
   return graph && { graph, ...pricesOf(newest) };
 }

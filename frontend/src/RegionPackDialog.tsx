@@ -3,9 +3,11 @@ import { useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from "re
 import { haversineM, type Box, type LonLat } from "./lib/geo.ts";
 import { Icon } from "./Icon.tsx";
 import { RegionPackMap, drawnMaps, frameFor, framesOf, type Tap } from "./RegionPackMap.tsx";
-import { language } from "./lib/i18n.ts";
+import { SettingSelect } from "./SettingRow.tsx";
+import { language, t } from "./lib/i18n.ts";
 import { askPersist } from "./lib/offlineRouteStore.ts";
 import { sizeText } from "./lib/offlineRoutes.ts";
+import { RIDES_ID, RIDE_LIMITS_MB, readRideMaps, ridesBytes, type RideMapsSetting } from "./lib/ridePool.ts";
 import { rideSpot } from "./lib/ridePlaces.ts";
 import {
   PACK_ALL_AREAS,
@@ -24,6 +26,10 @@ import {
   PACK_NO_LIST,
   PACK_NO_ROOM,
   PACK_OLDER_MAP,
+  PACK_RIDES_ASKS,
+  PACK_RIDES_AUTO,
+  PACK_RIDES_LIMIT,
+  PACK_RIDES_ON_WIFI,
   PACK_ON_PHONE,
   PACK_SHOW_ALL,
   PACK_TAP,
@@ -31,6 +37,7 @@ import {
   PACK_WAITING,
   areaName,
   areasAt,
+  browserConnection,
   bytesToGet,
   deleteName,
   downloadName,
@@ -38,6 +45,8 @@ import {
   downloads,
   keptBytes,
   keptSquares,
+  isPhone,
+  limitText,
   mapDateText,
   middleOf,
   moreText,
@@ -46,6 +55,9 @@ import {
   progressText,
   removeAll,
   removePack,
+  ridesText,
+  setRideMaps,
+  stalePacks,
   tapAgainText,
   updateAllText,
   updateName,
@@ -132,6 +144,8 @@ export function RegionPackDialog({
   /** The part of the map shown; null: near the rider, or all where that is not wide. */
   const [frame, setFrame] = useState<Box | null>(null);
   const [groupsOpen, setGroupsOpen] = useState<ReadonlySet<string>>(new Set());
+  /** Along your rides: whether planned rides' maps are added by themselves, and the limit. */
+  const [rides, setRidesTo] = useState(readRideMaps);
   const [queue, setQueue] = useState(() => downloads());
   /** Why a map's last download did not come in, by its id: said in its row. */
   const [problems, setProblems] = useState<Readonly<Record<string, string>>>({});
@@ -149,7 +163,17 @@ export function RegionPackDialog({
     if (lost || !waits) refocus.current = null;
   });
 
-  useEffect(() => onDownloads(() => setQueue(downloads())), []);
+  // An update may have raised the limit (lib/ridePool.ts raiseLimit).
+  useEffect(() => {
+    const read = () => {
+      setQueue(downloads());
+      setRidesTo((was) => {
+        const now = readRideMaps();
+        return now.auto === was.auto && now.limitMb === was.limitMb ? was : now;
+      });
+    };
+    return onDownloads(read);
+  }, []);
   const spotRef = useRef(spot);
   spotRef.current = spot;
   useEffect(() => {
@@ -165,6 +189,7 @@ export function RegionPackDialog({
       setSaid("");
       opener.current = document.activeElement;
       setQueue(downloads());
+      setRidesTo(readRideMaps());
       dialog.showModal?.();
       // The heading, not the first button: Enter at once must never download or delete.
       headingRef.current?.focus();
@@ -210,7 +235,7 @@ export function RegionPackDialog({
   const busy = (id: string) => queue.active === id || queue.waiting.includes(id);
   const updates = (id: string) => (list && keptIds.has(id) ? updatesFor(id, kept, list) : []);
   const outdated = kept.filter((k) => updates(k.id).length > 0);
-  const newerOnes = [...new Set(outdated.flatMap((k) => updates(k.id)))];
+  const newerOnes = list ? stalePacks(kept, list) : [];
   const updatingAll = newerOnes.length > 0 && newerOnes.every((p) => busy(p.id));
   const keptShas = new Set([...keptSquares(kept).values()].map((square) => square.sha256));
 
@@ -237,6 +262,11 @@ export function RegionPackDialog({
       refocus.current = { to: "*kept", waits: false };
       onKept();
     });
+  };
+  const setRides = (next: RideMapsSetting) => {
+    setRidesTo(next);
+    if (next.auto && !rides.auto) void askPersist();
+    void setRideMaps(next, store).then(onKept);
   };
   const drop = (id: string) => dropped(removePack(id, store));
   const dropAll = () => dropped(removeAll(store));
@@ -284,7 +314,9 @@ export function RegionPackDialog({
       if (active) return queue.total ? progressText(queue.got, queue.total) : PACK_DOWNLOADING;
       if (jobs.some(busy)) return PACK_WAITING;
       if (problem) return problem;
-      if (has) return newer.length ? PACK_OLDER_MAP : short ? sizeText(row.bytes) : `${PACK_ON_PHONE} · ${sizeText(row.bytes)}`;
+      if (has && newer.length) return PACK_OLDER_MAP;
+      if (row.id === RIDES_ID) return ridesText(ridesBytes(kept), rides.limitMb);
+      if (has) return short ? sizeText(row.bytes) : `${PACK_ON_PHONE} · ${sizeText(row.bytes)}`;
       if (allHere) return PACK_ALL_HERE;
       const add = bytesToGet([listed.get(row.id)!], kept);
       return add < row.bytes ? moreText(sizeText(add)) : sizeText(row.bytes);
@@ -458,6 +490,24 @@ export function RegionPackDialog({
               )}
             </section>
           )}
+          <section className="region-pack-rides">
+            <div className="setting-row">
+              <button type="button" role="switch" className="switch" aria-checked={rides.auto} aria-labelledby={`${headingId}-auto`} aria-describedby={`${headingId}-auto-how`} onClick={() => setRides({ ...rides, auto: !rides.auto })}>
+                <span id={`${headingId}-auto`} className="switch-label">
+                  {PACK_RIDES_AUTO}
+                </span>
+                <span className="switch-state" aria-hidden="true">
+                  {rides.auto ? t("On") : t("Off")}
+                </span>
+              </button>
+            </div>
+            <p id={`${headingId}-auto-how`}>{isPhone() && !browserConnection()?.type ? PACK_RIDES_ASKS : PACK_RIDES_ON_WIFI}</p>
+            {(rides.auto || keptIds.has(RIDES_ID)) && (
+              <div className="setting-row">
+                <SettingSelect label={PACK_RIDES_LIMIT} value={String(rides.limitMb)} options={RIDE_LIMITS_MB.map((mb) => [String(mb), limitText(mb)] as const)} onChange={(mb) => setRides({ ...rides, limitMb: Number(mb) })} />
+              </div>
+            )}
+          </section>
           <div ref={listsRef}>
             {group("routes", PACK_CORRIDORS, corridors)}
             {group("areas", PACK_ALL_AREAS, areas)}
