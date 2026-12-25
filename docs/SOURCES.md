@@ -495,6 +495,46 @@ item metadata, the licence texts verbatim) are in the fixture READMEs named belo
   information, no warranty). Treated as VDOT's are: used and cited, the raw record kept private,
   a link only in the public data release. The owner to confirm.
 
+## State road layers, Pennsylvania to Maine
+
+- Credit: each agency and FHWA HPMS, added to the map's credits (`frontend/src/lib/credits.json`)
+  and the Acknowledgements page with the areas' first map; not used before then.
+- Whole-state files fetched 2026-12-24, read through one table (`routemaker.state_layers.ROADS`,
+  `pipeline.agency_signals.STATE_SIGNALS`) by `scripts/install_reference_data.py --state-layer`.
+  Speeds and lanes are held to the state road classes (`agency_roads.STATE_ROAD_HIGHWAYS`).
+
+| Agency | Speed | Lanes | Count | Signals | Terms |
+| --- | --- | --- | --- | --- | --- |
+| PennDOT | `roadwayadmin`, `JURIS` 1, 2 and 5 only | `roadwaysegments` | `roadwaytraffic` | live list, DVRPC's; the 2021 export only reported | none stated |
+| NJDOT | federal | federal | `njdot-aadt` | none | no liability |
+| NYSDOT | its roadway layer | the same | the same, where a year was counted | three-color signals in use | **not accepted** |
+| CTDOT | `ctdot-speed`, and federal | federal | `ctdot-aadt`, `COMB` rows | `ctdot-intersections` | information only, no warranty |
+| RIDOT, MassDOT | federal | federal | none | none | |
+| VTrans | `vtrans-speed`, no school or seasonal zone; and federal | federal | both layers, status A or E | state and town | none stated |
+| NHDOT | federal | federal | `nhdot-roads`, actual counts only | none | none stated |
+| MaineDOT | `mainedot-roads`, posted only | federal | the same, actual counts only | signals, not beacons | none stated |
+
+- **Federal** is each state's own report to FHWA (HPMS 2024, "HPMS traffic figures" above), main
+  roads only (classes 1 to 6). Nothing says its speeds are posted, so one only fills a road OSM has
+  no speed for, and yields to an agency's posted one (`agency_roads.REPORTED`). Left out as likely
+  defaults: Maine's speeds (it reports 25 or 45 on 212 unposted miles), Rhode Island's 25 on town roads (9
+  in 10 are 25), and New York's 55 in town off the principal roads.
+- **PennDOT's 25**: all 168,293 local records (`JURIS` 4) and all but 21 of `JURIS` 3 say 25, a
+  filled default. `--state-layer` leaves them out; the older `--penndot` still reads them.
+- **Counts** are both directions together. One side's figure is added to the other side's beside it,
+  or taken twice, for PennDOT, VTrans' limited-access layer, NHDOT and MaineDOT. NHDOT's
+  `aggregate_aadt` is not used: on some roads it is one side's again. A Vermont E is grown from a
+  count in the last six years
+  (<https://vtrans.vermont.gov/sites/aot/files/documents/ROUTELOGAADT2023.pdf>). Counts whose year
+  the layer does not give (VTrans, NHDOT, MaineDOT) carry none.
+- **Not read**: New Jersey's centerline speeds (one figure per road class, two counties), MassGIS's roads
+  (counts from 2016 or before; its terms have users hold the State harmless), Connecticut's modeled
+  counts, shoulders outside Pennsylvania, and one-way flags.
+- **Terms**: the owner to confirm each. A signal list with none stated is installed but not read
+  until its source is True in `agency_signals.LICENCE_CONFIRMED`. New York's two layers carry the
+  New York State Terms of Use, a contract in which the user indemnifies the State, and are refused
+  without `--accept-terms`. The raw records stay private, as VDOT's do.
+
 ## NOAA tide predictions (the beach path)
 
 - Credit: `NOAA` (added to the map's credits if the beach path is turned back on; it is off since 2026-12-02, so the map

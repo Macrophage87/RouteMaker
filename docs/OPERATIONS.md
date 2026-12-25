@@ -4572,6 +4572,45 @@ Spot-check a few divided roads' lanes against OSM before the first build. North 
 Tennessee, Kentucky and Ohio are left out, river towns too (Bristol TN, Ashland KY across from
 Huntington).
 
+### Road data, Virginia to Maine
+
+The reference folder for all eleven areas (docs/SOURCES.md, "State road layers, Pennsylvania to
+Maine"). The nine new states' files are whole states, fetched 2026-12-24, so there is nothing to
+fetch per box. Measured on them that day; the older areas' files come on top.
+
+1. Copy these folders under `$DATA_ROOT/reference/inputs/`, about 1.9 GB (packed files stay packed;
+   keep each file's name, which says what it is):
+   - PA: `penndot-roadwaysegments`, `-roadwayadmin`, `-roadwayshoulder`, `-roadwaytraffic`,
+     `-pennsylvanialocalroads`, `-signals-live`, `-signals-dvrpc`, `-signals-2021`, `hpms-pa`
+   - NJ: `njdot-aadt`, `hpms-nj`. NY: `hpms-ny`. RI: `hpms-ri`. MA: `hpms-ma`
+   - CT: `ctdot-speed`, `ctdot-aadt`, `ctdot-intersections`, `hpms-ct`
+   - VT: `vtrans-speed`, `vtrans-aadt-other`, `vtrans-aadt-limited`, `vtrans-signals-state`,
+     `vtrans-signals-town`, `hpms-vt`
+   - NH: `nhdot-roads`, `hpms-nh`. ME: `mainedot-roads`, `mainedot-signals`, `hpms-me`
+
+   Not New York's own `nysdot-roadway` and `nysdot-signals`: the owner has not accepted the
+   State's terms, and the installer refuses them without `--accept-terms`. Without them New York
+   has federal speeds and lanes on its main roads, no counts and no signals.
+2. In one run, give every file the older areas use (step 6 of the first install, and the areas'
+   sections above), **less `--penndot` and its `--volume`**, which the whole-state files replace,
+   and add:
+
+       --state-layer $(ls /data/reference/inputs/{penndot,njdot,ctdot,vtrans,nhdot,mainedot}-*/*.geojson* \
+           /data/reference/inputs/hpms-{nj,ny,ct,ri,ma,vt,nh,me}/*.jsonl.gz)
+       --hpms /data/reference/inputs/hpms-pa/hpms-pa.jsonl.gz   (and each of the eight above, with the older states')
+
+   A federal file is given to both: `--state-layer` for speeds and lanes, `--hpms` for the estimates.
+   Pennsylvania's is for the estimates only.
+3. Check what it prints. The new states alone give `roadway.json` 980,905 blocks (586 MB),
+   `volume.json` 113,494 count lines (147 MB: PA 44,364, NJ 2,928, CT 15,717, VT 3,313, NH 21,431,
+   ME 25,741) and `signals.json` 19,232 signals, in 2.5 minutes and 1 GB; and
+   `hpms-traffic.jsonl.gz` 652,056 lines (93 MB) in 2 minutes and 0.7 GB. The rebuild holds
+   5.7 GB more to load the blocks.
+4. Install the Census files for the new states too ("Install the urban areas once").
+
+Massachusetts, Rhode Island and, without its own layer, New York have no counts here, so the
+rebuild warns of uncounted squares there; their roads get the federal estimate, which no level reads.
+
 ## When the map grows to a new area
 
 The five levels of support (the owner, 2026-12-23), shown to riders on the help page Where it works:
@@ -4667,7 +4706,8 @@ wilderness area; it doesn't check the rest.
   beside an old one is the trap: the old file holds a strip of it.
 - **Roads:** each agency's speed and lane adapter (`agency_roads.ADAPTERS`), count file
   (`SOURCE_TIERS` in `scripts/install_reference_data.py`) and signal list
-  (`pipeline.agency_signals`). Without them OSM's tags stand.
+  (`pipeline.agency_signals`), or one entry in `routemaker.state_layers.ROADS`, which takes all
+  three. Without them OSM's tags stand.
 - **Closed sites:** bases and prisons (`amenity=prison`) close by rule. List by hand in
   `restricted_areas.SECURED_AREAS` only a fenced campus whose roads would look open;
   `landuse=government` closes by rule only with an `access` tag that shuts it. Read `military-closures.csv` and `secured-closures.csv` after the
