@@ -184,7 +184,7 @@ def withdrawn_overrides(read_at: datetime, later: list[int]) -> list[int]:
     were. Not those in `later`, already listed, nor a row added after the copy and deleted
     again, which the build never had, nor one whose note or walkers alone a file changed."""
     from core.management.commands.load_access_overrides import LEVEL_UNCHANGED
-    from core.models import AuditLogEntry
+    from core.models import AuditLogEntry, StressEdit
 
     since = AuditLogEntry.objects.filter(
         model="override", at__gt=read_at, outcome=AuditLogEntry.Outcome.ALLOWED
@@ -195,7 +195,18 @@ def withdrawn_overrides(read_at: datetime, later: list[int]) -> list[int]:
         .exclude(action="change", detail__contains=f"; {LEVEL_UNCHANGED}; ")
         .values_list("object_id", flat=True)
     )
-    return sorted({int(pk) for pk in touched if pk.isdigit() and pk not in added} - set(later))
+    # A spot fix's (`core.spot_fix`) are re-applied by the swap, as the road panel's edits are.
+    replayed = {
+        pair.get(key)
+        for pairs in StressEdit.objects.filter(
+            at__gt=read_at, override_rows__contains=[{"spot_fix": True}]
+        ).values_list("override_rows", flat=True)
+        for pair in pairs
+        for key in ("override", "replaced")
+    }
+    return sorted(
+        {int(pk) for pk in touched if pk.isdigit() and pk not in added} - set(later) - replayed
+    )
 
 
 def kinds_of(ids: list[int]) -> str:
