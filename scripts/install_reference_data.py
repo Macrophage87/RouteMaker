@@ -471,56 +471,83 @@ def _penndot_carriageway(properties) -> tuple[str, str, float] | None:
     return (properties.get("ST_RT_NO") or "").strip(), direction, float(properties["CUR_AADT"])
 
 
-def _wvdoh_carriageway(properties) -> tuple[str, str, float] | None:
+def _wvdoh_carriageway(properties) -> tuple[str, str, tuple[int, int]] | None:
+    """A WVDOH carriageway count's route, direction, and its count and year: both
+    directions' records hold the road's count both ways, so what the other one tells
+    `wvdoh_count` is the road's newer count, where it is newer."""
     from routemaker import agency_roads
 
     route = agency_roads.wvdoh_carriageway(properties)
-    if route is None or not agency_roads.wvdoh_count(properties):
+    counted = agency_roads.wvdoh_count(properties)
+    if route is None or not counted or counted[1] is None:
         return None
-    return route[0], route[1], float(properties["AADT"])
+    return route[0], route[1], counted
+
+
+def _opposite_beside(features: Sequence, carriageway) -> dict[int, list[tuple[float, object]]]:
+    """For each carriageway record (`carriageway` gives a record's route, direction and
+    value, or None), by its position in `features` ((geometry, properties) pairs), the
+    records of the same route in the opposite direction within PENNDOT_PAIR_M, as (metres
+    of this one each runs beside, its value); only where together they run beside at least
+    PENNDOT_PAIR_SHARE of it."""
+    from shapely import affinity
+
+    opposite = {"N": "S", "S": "N", "E": "W", "W": "E"}
+    lines: dict[int, tuple[str, str, object, object]] = {}
+    for number, (geometry, properties) in enumerate(features):
+        record = carriageway(properties)
+        if record and not geometry.is_empty:
+            route, direction, value = record
+            lines[number] = (route, direction, geometry, value)
+    if not lines:
+        return {}
+    # Metres, near enough over one region: degrees of longitude shrink with latitude.
+    latitude = sum(g.centroid.y for _r, _d, g, _v in lines.values()) / len(lines)
+    scale = math.cos(math.radians(latitude))
+    for number, (route, direction, geometry, value) in lines.items():
+        metres = affinity.scale(geometry, 111_320 * scale, 110_574, origin=(0, 0))
+        lines[number] = (route, direction, metres, value)
+    by_route: dict[tuple[str, str], list[int]] = {}
+    for number, (route, direction, _g, _v) in lines.items():
+        by_route.setdefault((route, direction), []).append(number)
+    found = {}
+    for number, (route, direction, line, _value) in lines.items():
+        beside = [
+            (line.intersection(other.buffer(PENNDOT_PAIR_M, cap_style="flat")).length, value)
+            for other_number in by_route.get((route, opposite[direction]), ())
+            for _r, _d, other, value in (lines[other_number],)
+            if line.distance(other) <= PENNDOT_PAIR_M
+        ]
+        length = sum(share for share, _v in beside)
+        if line.length and length >= PENNDOT_PAIR_SHARE * line.length:
+            found[number] = [(share, value) for share, value in beside if share > 0]
+    return found
 
 
 def penndot_opposite_counts(
     features: Sequence, carriageway=_penndot_carriageway
 ) -> dict[int, float]:
-    """For each carriageway record (PennDOT's `agency_roads.penndot_carriageway` by
-    default; `carriageway` gives a record's route, direction and count, or None), by its
+    """For each PennDOT carriageway record (`agency_roads.penndot_carriageway`), by its
     position in `features` ((geometry, properties) pairs), the other carriageway's count:
     the records of the same route in the opposite direction within PENNDOT_PAIR_M,
     weighted by how much of this one each runs beside; none where they run beside less
     than PENNDOT_PAIR_SHARE of it (`penndot_count` then takes its own twice)."""
-    from shapely import affinity
+    return {
+        number: sum(share * count for share, count in beside) / sum(share for share, _c in beside)
+        for number, beside in _opposite_beside(features, carriageway).items()
+    }
 
-    opposite = {"N": "S", "S": "N", "E": "W", "W": "E"}
-    lines: dict[int, tuple[str, str, object, float]] = {}
-    for number, (geometry, properties) in enumerate(features):
-        record = carriageway(properties)
-        if record and not geometry.is_empty:
-            route, direction, count = record
-            lines[number] = (route, direction, geometry, count)
-    if not lines:
-        return {}
-    # Metres, near enough over one region: degrees of longitude shrink with latitude.
-    latitude = sum(g.centroid.y for _r, _d, g, _c in lines.values()) / len(lines)
-    scale = math.cos(math.radians(latitude))
-    for number, (route, direction, geometry, count) in lines.items():
-        metres = affinity.scale(geometry, 111_320 * scale, 110_574, origin=(0, 0))
-        lines[number] = (route, direction, metres, count)
-    by_route: dict[tuple[str, str], list[int]] = {}
-    for number, (route, direction, _g, _c) in lines.items():
-        by_route.setdefault((route, direction), []).append(number)
-    found = {}
-    for number, (route, direction, line, _count) in lines.items():
-        beside = [
-            (line.intersection(other.buffer(PENNDOT_PAIR_M, cap_style="flat")).length, count)
-            for other_number in by_route.get((route, opposite[direction]), ())
-            for _r, _d, other, count in (lines[other_number],)
-            if line.distance(other) <= PENNDOT_PAIR_M
-        ]
-        length = sum(share for share, _c in beside)
-        if line.length and length >= PENNDOT_PAIR_SHARE * line.length:
-            found[number] = sum(share * count for share, count in beside) / length
-    return found
+
+def wvdoh_opposite_counts(features: Sequence) -> dict[int, tuple[int, int]]:
+    """For each WVDOH carriageway count record (`agency_roads.wvdoh_carriageway`), by its
+    position in `features`, the other direction's count and year beside it, paired as
+    PennDOT's are (`_opposite_beside`): of the records beside it, the newest, and of those
+    the one running beside the most of it. `wvdoh_count` gives it to this record where it
+    is newer, this record's own line kept, so no stretch of the road loses its count."""
+    return {
+        number: max(beside, key=lambda pair: (pair[1][1], pair[0]))[1]
+        for number, beside in _opposite_beside(features, _wvdoh_carriageway).items()
+    }
 
 
 def volume_rows(
@@ -583,15 +610,18 @@ def volume_rows(
             if line != [(x, y) for x, y, *_ in g.coords]
         )
         print(f"  {volume}: {shortened} Maryland sections cut at a busy junction")
-    # Agencies whose rows carry their own count and year (`agency_roads`): PennDOT's and
-    # WVDOH's a carriageway's one direction, added to the other carriageway's (found by
-    # `penndot_opposite_counts`); DelDOT's both ways already, grown from the year last counted.
+    # Agencies whose rows carry their own count and year (`agency_roads`): PennDOT's a
+    # carriageway's one direction, added to the other carriageway's (found by
+    # `penndot_opposite_counts`); WVDOH's both ways already, a carriageway's taking the
+    # count and year of the other direction's record beside it where that is newer
+    # (`wvdoh_opposite_counts`, the same pairing); DelDOT's both ways already, grown from the
+    # year last counted.
     counted = {
-        "penndot": (agency_roads.penndot_count, _penndot_carriageway),
-        "wvdoh": (agency_roads.wvdoh_count, _wvdoh_carriageway),
+        "penndot": (agency_roads.penndot_count, penndot_opposite_counts),
+        "wvdoh": (agency_roads.wvdoh_count, wvdoh_opposite_counts),
         "deldot": (lambda properties, _other: agency_roads.deldot_count(properties), None),
     }.get(agency)
-    opposite = penndot_opposite_counts(features, counted[1]) if counted and counted[1] else {}
+    opposite = counted[1](features) if counted and counted[1] else {}
     for number, (geometry, properties) in enumerate(features):
         value = properties.get(aadt_property)
         if value in (None, ""):

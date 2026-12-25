@@ -1759,6 +1759,19 @@ function joinJogs(cues: Cue[]): void {
   }
 }
 
+/** Each known hazard's name and what to do, for Ride (hazardWords). */
+function hazardWhat(kind: string): string {
+  if (kind === "rails") return t("rails in the road");
+  if (kind === "atv") return t("shared with ATVs and dirt bikes");
+  return t("cobblestones");
+}
+
+function hazardAdvice(kind: string): string {
+  if (kind === "rails") return t("Cross them square on, a wheel can drop into the groove.");
+  if (kind === "atv") return t("A trail permit may be required.");
+  return t("Bumpy, and slippery when wet.");
+}
+
 /**
  * Ride's line for a known road hazard, from its kinds: what and where, then what to do, with no miles along the route.
  * An older server sends no kinds: its sentence is cut instead (roadHazardWords).
@@ -1766,9 +1779,9 @@ function joinJogs(cues: Cue[]): void {
 function hazardWords(entry: DescriptionEntry): string {
   if (!entry.kinds?.length) return roadHazardWords(entry.text);
   const street = entry.street ?? "an unnamed road";
-  const what = entry.kinds.map((k) => (k === "rails" ? t("rails in the road") : t("cobblestones"))).join(t(" and "));
+  const what = entry.kinds.map(hazardWhat).join(t(" and "));
   const head = t("{what} on {road}", { what, road: street === "an unnamed road" ? t("an unnamed road") : street });
-  const advice = entry.kinds.map((k) => (k === "rails" ? t("Cross them square on, a wheel can drop into the groove.") : t("Bumpy, and slippery when wet.")));
+  const advice = entry.kinds.map(hazardAdvice);
   return [head.charAt(0).toUpperCase() + head.slice(1) + fullStop(), ...advice].join(" ");
 }
 

@@ -1317,6 +1317,12 @@ class TestWhatIsSentToTheRouter:
         # past a short busy stretch; every other call is the ride type's own.
         on_foot = [p for _, p in fake.calls if p["costing"] == "pedestrian"]
         assert not on_foot or name == "novice"
+        if name == "mountain-bike":
+            # "ATV trails" off, the default (the owner, 2026-12-24): every path search keeps off
+            # the trails shared with ATVs, a trace follows its line (`routing._atv_closed`).
+            for url, p in fake.calls:
+                bicycle = p["costing_options"]["bicycle"]
+                assert bicycle.pop("exclude_tolls", False) is url.endswith("/route"), url
         ridden = [p for _, p in fake.calls if p["costing"] != "pedestrian"]
         direct = presets.costing(name, presets.STRESS_MIN, 0) if name == "fast" else middle
         if name == "mountain-goat":

@@ -290,11 +290,13 @@ ACCESS_WORDS = {
         "Closed: a farm or forest track, likely private"
         " (closed unless there is evidence bikes are allowed)",
     ),
-    # `restricted_areas.atv_closures`: no rule found says bikes may use them.
+    # `restricted_areas.atv_closures`: legal to ride, but shared with off-road vehicles, so
+    # the Mountain Bike ride type's alone, with its "ATV trails" switch on (the owner's choice,
+    # 2026-12-24: "Have a switch, by default off to add atv trails too").
     "atv": (
         False,
-        "Closed: an ATV and dirt-bike trail; bike access is unclear"
-        " (closed unless there is evidence bikes are allowed)",
+        "Closed: shared with ATVs and dirt bikes, so used for routes only by Mountain Bike"
+        " with ATV trails on (the owner's choice). A trail permit may be required",
     ),
     # Federal law, 36 CFR 4.30 (`restricted_areas.nps_closures`).
     "nps_unpaved": (
@@ -1609,7 +1611,7 @@ ACCESS_SHORT = {
     "works": "quarry, landfill or industrial site",
     "golf": "golf course",
     "track": "private farm track",
-    "atv": "ATV trail, bike access unclear",
+    "atv": "shared with ATVs and dirt bikes",
     "nps_unpaved": "national park trail or unpaved way (36 CFR 4.30)",
     "wilderness": "federal wilderness trail (Wilderness Act)",
     "gated": "gated community",
@@ -2419,9 +2421,11 @@ def trail_routing(row: dict) -> dict:
     through this trail (`pipeline.trail_closures`): "offroad" the mountain-bike class and
     the drawn rated singletrack up to `singletrack.OFFROAD_MAX_LEVEL`, which the off-road
     graph (Gravel, Mountain Goat) and the Mountain Bike graph keep open (the owner's choice
-    of 2026-10-19); "mtb" harder drawn singletrack, the Mountain Bike graph's alone; None
-    any other way, closed to every ride type. `trail_level` is the level the Mountain Bike
-    ride type's hardest-level choice reads it at (`routemaker.mtbmode`)."""
+    of 2026-10-19); "mtb" harder drawn singletrack, the Mountain Bike graph's alone; "atv" a
+    trail shared with ATVs, Mountain Bike's with its "ATV trails" switch on (2026-12-24); None
+    any other way, closed to every ride type.
+    `trail_level` is the level the Mountain Bike ride type's hardest-level choice reads it at
+    (`routemaker.mtbmode`)."""
     if not is_mtb_trail(row):
         return {"trail_open": None, "trail_level": None}
     reason = row.get("bike_access_reason")
@@ -2429,6 +2433,9 @@ def trail_routing(row: dict) -> dict:
     opened = None
     if reason == "mtb":
         opened = "offroad"
+    elif reason == "atv":
+        # Shared with ATVs and dirt bikes: Mountain Bike's, with "ATV trails" on (2026-12-24).
+        opened = "atv"
     elif reason == singletrack.NO_BICYCLE:
         low = (
             isinstance(rated, int)

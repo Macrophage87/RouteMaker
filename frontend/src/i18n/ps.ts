@@ -1351,12 +1351,13 @@ export const CATALOG: Readonly<Record<string, string>> = {
   "No capacity figure": "د ظرفیت شمېره نشته",
   "cobblestones": "ډبرین فرش",
   "rails in the road": "په سړک کې پټلۍ",
+  "shared with ATVs and dirt bikes": "له ATV او غرنیو موټرسایکلونو سره شریک",
   "{what} on {road}": "پر {road} {what}",
   "This route rides 1 known hazard: {names}. The directions list it.": "دا لار له ۱ پېژندل شوي خطر څخه تېرېږي: {names}. لارښوونه به یې خبرداری ورکړي.",
   "This route rides {n} known hazards: {names}. The directions list them.": "دا لار له {n} پېژندل شویو خطرونو څخه تېرېږي: {names}. لارښوونه به د هر یو خبرداری ورکړي.",
   "Road hazard": "د سړک خطر",
   "dark circle": "تیاره دایره",
-  "Cobblestones or rails in the road, marked on a route only. Routes avoid them where they can and the directions name each.": "په سړک کې ډبرین فرش یا پټلۍ، یوازې پر لاره نښه کېږي. لارې یې د امکان تر حده ډډه کوي او لارښوونه یې هر یو په نوم یادوي.",
+  "Cobblestones, rails in the road or trails shared with ATVs, marked on a route only. Routes avoid cobblestones and rails where they can; the directions name each.": "ډبرین فرش، په سړک کې پټلۍ یا له ATV سره شریکې لارې، یوازې پر لاره نښه کېږي. لارې د امکان تر حده له ډبرین فرش او پټلیو ډډه کوي، او لارښوونه یې هر یو په نوم یادوي.",
   "Route hazards key": "د لارې د خطرونو لارښود",
   "Place the starting point, then a stop or two along the way.": "پیل کېږدئ، بیا په لاره کې یو یا دوه تمځایونه.",
   "This ride ends where it starts, so it is planned as a loop: the way back avoids the roads the way out used, where there is another way.": "دا سفر هلته پای ته رسېږي چېرته چې پیلېږي، نو د کړۍ په توګه محاسبه کېږي: د بېرته راتګ لار، که بله لار وي، د تګ له لارو ډډه کوي.",
@@ -2676,6 +2677,10 @@ export const CATALOG: Readonly<Record<string, string>> = {
   "Update ({size})": "تازه کړئ ({size})",
   // What to do at rails or cobblestones ahead, after their name (lib/navigate.ts hazardWords); as the server words it.
   "Bumpy, and slippery when wet.": "ټکان لرونکی، او لوند وي نو ښوییدونکی.",
+  "A trail permit may be required.": "ښايي د لارې جواز ته اړتیا وي.",
+  // Mountain Bike's ATV trails switch, Plan only (lib/dialsPanel.ts; the owner, 2026-12-24).
+  "ATV trails": "د ATV لارې",
+  "Shared with ATVs and dirt bikes; a permit may be required.": "له ATV او غرنیو موټرسایکلونو سره شریک؛ ښايي جواز ته اړتیا وي.",
   "Cross them square on, a wheel can drop into the groove.": "په سمه زاویه ترې تېر شئ، څرخ کېدای شي په چاوده کې ولوېږي.",
   // A trail's painted blaze beside its name, named for screen readers (BlazeChip.tsx; needs a native check).
   "Red blaze": "د لارې سره نښه",

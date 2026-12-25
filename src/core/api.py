@@ -444,6 +444,18 @@ class RouteIn(Schema):
             " always rides this way, whatever is sent."
         ),
     )
+    atv_trails: StrictBool = Field(
+        default=False,
+        description=(
+            'Mountain Bike\'s "ATV trails" switch (the owner, 2026-12-24: "Have a switch, by'
+            ' default off to add atv trails too"): the trails shared with ATVs and dirt bikes'
+            " (nearly all the Hatfield-McCoy trails in southern West Virginia) may be ridden, and"
+            " a route on one is warned in `road_hazards` (kind `atv`; a trail permit may be"
+            " required). Off, the default, no ride is routed onto them, not even as a last"
+            " resort. Mountain Bike alone: every other ride type never rides them, whatever is"
+            " sent."
+        ),
+    )
     easy_mtb: StrictBool = Field(
         default=False,
         description=(
@@ -1282,6 +1294,9 @@ class DialsOut(Schema):
     avoid_gravel: bool = False
     fewer_turns: bool = Field(default=False, description='Whether "Fewer turns" was on.')
     paved: bool = Field(default=False, description='Whether "All paved" was on.')
+    atv_trails: bool = Field(
+        default=False, description='Whether Mountain Bike\'s "ATV trails" was on.'
+    )
     wait_weight: float = Field(
         default=1.0,
         description=(
@@ -2209,7 +2224,8 @@ class DescriptionEntryOut(Schema):
     0 with no severity, the work-zone disclaimer or the feeds that could not be read;
     a `climb` is a categorised climb the route rides uphill where the hill seek ran
     (FOLLOWUP-HILL-SEEK, 205), from its foot to its summit; a `hazard` is a known road
-    hazard the route rides (v0.10.0: cobblestones, rails in the road; `core.route_hazards`).
+    hazard the route rides (v0.10.0: cobblestones, rails in the road; a trail shared with ATVs
+    and dirt bikes, 2026-12-24; `core.route_hazards`).
     Distances are along the route, scaled to `distance_m`. `text` is one plain
     sentence, US units first with the metric once, for reading aloud; the other
     fields are the same facts for a client that words them itself. Additive:
@@ -2323,7 +2339,7 @@ class DescriptionEntryOut(Schema):
             "(OWNER-DECISIONS 275); null where that is `text`."
         ),
     )
-    kinds: list[Literal["cobbles", "rails"]] | None = Field(
+    kinds: list[Literal["cobbles", "rails", "atv"]] | None = Field(
         default=None,
         description='On a "hazard": what it is, for the ride to word itself; null elsewhere.',
     )
@@ -2933,11 +2949,12 @@ class MassHazardSpanOut(Schema):
 
 class RoadHazardSpanOut(Schema):
     """A known hazard the route rides (v0.10.0; `core.route_hazards`): cobblestones or rails
-    in the road, in whole metres along the traced route as `stress_spans` are measured."""
+    in the road, or a trail shared with ATVs and dirt bikes (`atv`), in whole metres along the
+    traced route as `stress_spans` are measured."""
 
     from_m: int
     to_m: int
-    kinds: list[Literal["cobbles", "rails"]]
+    kinds: list[Literal["cobbles", "rails", "atv"]]
     road: str
     text: str = Field(description="One plain sentence, US units first with the metric once.")
 
@@ -3723,8 +3740,8 @@ class RouteBody(Schema):
     # A Mass Ride's road capacity for its ride size and its corkers. Additive: null on every
     # other ride type.
     mass_capacity: MassCapacityOut | None = None
-    # The known hazards it rides (v0.10.0; cobbles, rails), in riding order. Additive: empty
-    # where it rides none or the table predates them.
+    # The known hazards it rides (v0.10.0; cobbles, rails, ATV trails), in riding order.
+    # Additive: empty where it rides none or the table predates them.
     road_hazards: list[RoadHazardSpanOut] | None = None
     # The scenic designations it rides (v0.12.3; rustic roads, byways, the East Coast
     # Greenway, US Bicycle Routes), in riding order. Additive: empty where it rides none.
@@ -8134,8 +8151,21 @@ def _later_asked(request, body: RouteIn) -> bool:
     )
 
 
+def _atv_open(body: RouteIn) -> bool:
+    """Mountain Bike's "ATV trails" switch, as asked: on for that ride type alone
+    (`routing.atv_trails`). Off on every other, whatever is sent."""
+    return bool(body.atv_trails) and body.preset == presets.MOUNTAIN_BIKE
+
+
 @route_cache.reads_approvals_once
-def _planned(
+def _planned(body: RouteIn, dials, started: float | None, *args, **kwargs) -> dict:
+    """`_planned_here` with the rider's "ATV trails" switch (`_atv_open`; the owner, 2026-12-24:
+    "Have a switch, by default off to add atv trails too")."""
+    with routing.atv_trails(_atv_open(body)):
+        return _planned_here(body, dials, started, *args, **kwargs)
+
+
+def _planned_here(
     body: RouteIn,
     dials,
     started: float | None,
@@ -9353,7 +9383,9 @@ class SegmentInfoOut(Schema):
         description=(
             "On a mountain-bike trail: 'offroad' where the Gravel, Mountain Goat and"
             " Mountain Bike ride types may route through it (Mountain Bike up to the"
-            " rider's level), 'mtb' where only Mountain Bike may, null where none may."
+            " rider's level), 'mtb' where only Mountain Bike may, 'atv' where only Mountain"
+            " Bike with its ATV trails switch on may (a trail shared with ATVs and dirt"
+            " bikes), null where none may."
         ),
     )
     trail_level: int | None = Field(

@@ -87,6 +87,8 @@ CATALOG: dict[str, str] = {
     "At {where}: walk your bike on the sidewalk along {road} for {distance}, about {minutes} min. The road is too busy to ride.": "Nan {where}: mache ak bisiklèt ou sou twotwa a bò {road} pandan {distance}, anviwon {minutes} min. Wout la gen twòp sikilasyon pou woule.",
     "Cobblestones": "Pave",
     "Rails in the road": "Ray nan wout la",
+    "Shared with ATVs and dirt bikes": "Pataje ak ATV ak moto tè",
+    "a trail permit may be required": "yo ka mande yon pèmi pou chemen an",
     "bumpy, and slippery when wet": "yo sekwe, epi yo glise lè yo mouye",
     "cross them square on, a wheel can drop into the groove": "travèse yo an ang dwat, yon wou ka tonbe nan fant lan",
     "{what} on {road}, {where}: {why}.": "{what} sou {road}, {where}: {why}.",

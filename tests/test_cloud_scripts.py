@@ -1522,7 +1522,9 @@ def test_a_memory_cap_that_leaves_postgis_no_room_is_refused_before_anything(fak
     assert done.returncode == 2
     assert "Test 7 of 9: the rebuild's memory cap (44G) leaves PostGIS its 4G" in done.stderr
     assert "--rebuild-memory" in done.stderr and "31250 MiB" in done.stderr
-    assert "--recursive" not in fake.calls() and "compose" not in fake.calls(), "nothing done"
+    # "docker compose", not "compose": a logged PATH may name a folder such as PHP's composer.
+    calls = fake.calls()
+    assert "--recursive" not in calls and "docker compose" not in calls, "nothing done"
 
 
 def test_on_a_small_box_postgis_settings_fit_what_the_cap_leaves(fake, home) -> None:

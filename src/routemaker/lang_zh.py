@@ -87,6 +87,8 @@ CATALOG: dict[str, str] = {
     "At {where}: walk your bike on the sidewalk along {road} for {distance}, about {minutes} min. The road is too busy to ride.": "在{where}处：沿{road}的人行道推车步行{distance}，约{minutes}分钟。这条路太繁忙，不宜骑行。",
     "Cobblestones": "石板路",
     "Rails in the road": "路上的轨道",
+    "Shared with ATVs and dirt bikes": "与全地形车和越野摩托车共用",
+    "a trail permit may be required": "可能需要步道许可证",
     "bumpy, and slippery when wet": "颠簸，湿时易滑",
     "cross them square on, a wheel can drop into the groove": "请垂直穿过，车轮可能卡进轨道槽",
     "{what} on {road}, {where}: {why}.": "{road}上有{what}，{where}：{why}。",

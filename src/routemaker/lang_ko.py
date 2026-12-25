@@ -87,6 +87,8 @@ CATALOG: dict[str, str] = {
     "At {where}: walk your bike on the sidewalk along {road} for {distance}, about {minutes} min. The road is too busy to ride.": "{where}: {road} 옆 보도로 {distance} 동안 자전거를 끌고 가세요, 약 {minutes}분. 도로가 너무 혼잡해 달릴 수 없습니다.",
     "Cobblestones": "돌길",
     "Rails in the road": "도로의 선로",
+    "Shared with ATVs and dirt bikes": "ATV 및 오프로드 오토바이와 공용",
+    "a trail permit may be required": "트레일 허가증이 필요할 수 있습니다",
     "bumpy, and slippery when wet": "울퉁불퉁하고 젖으면 미끄러움",
     "cross them square on, a wheel can drop into the groove": "직각으로 건너세요, 바퀴가 홈에 빠질 수 있음",
     "{what} on {road}, {where}: {why}.": "{road} {what}, {where}: {why}.",

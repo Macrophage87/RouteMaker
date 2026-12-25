@@ -178,8 +178,9 @@ GOLF_REPORT_NAME = "golf-closures.csv"
 # Every farm or forest track the tag rules leave open, closed or left open (owner report
 # 2026-10-21; `restricted_areas.track_closures`), the same columns, `place` for `installation`.
 TRACK_REPORT_NAME = "track-closures.csv"
-# Every ATV and off-road motorcycle trail the tag rules leave open, closed or left open (bike
-# access unclear, a permit area; `restricted_areas.atv_closures`), `place` for `installation`.
+# Every ATV and off-road motorcycle trail the tag rules leave open, closed or left open (shared
+# with off-road vehicles: Mountain Bike rides only; `restricted_areas.atv_closures`), `place`
+# for `installation`.
 ATV_REPORT_NAME = "atv-closures.csv"
 # Every unpaved or trail-class way inside a National Park Service unit, closed or left open
 # (36 CFR 4.30; `restricted_areas.nps_closures`), the same columns, `unit` for `installation`.
@@ -1311,7 +1312,8 @@ class RebuildContext:
     # (`restricted_areas.track_closures`; owner report 2026-10-21; track-closures.csv).
     track_ways: list[restricted_areas.MilitaryWay] = field(default_factory=list)
     # Every ATV and off-road motorcycle trail the tag rules leave open, closed or left open
-    # (`restricted_areas.atv_closures`; bike access unclear, a permit area; atv-closures.csv).
+    # (`restricted_areas.atv_closures`; shared with off-road vehicles, Mountain Bike rides only;
+    # atv-closures.csv).
     atv_ways: list[restricted_areas.MilitaryWay] = field(default_factory=list)
     # Every unpaved or trail-class way inside a National Park Service unit, closed or left
     # open (36 CFR 4.30; `restricted_areas.nps_closures`; nps-closures.csv).
@@ -5303,8 +5305,9 @@ def build_handlers(
         )
         track_closed = {m.way_id for m in context.track_ways if m.closed}
         # And a path mapped for ATVs and off-road motorcycles with no bicycle tag that opens
-        # it: bike access unclear, almost all of them the Hatfield-McCoy trails, a permit area
-        # (W. Va. Code 20-14-8(a)). But for the ways the area rules judged; a bicycle route
+        # it: almost all of them the Hatfield-McCoy trails, shared with off-road vehicles, so
+        # ridden by the Mountain Bike ride type alone, with a warning (the owner, 2026-12-24;
+        # `trail_closures.MTB_ONLY`). But for the ways the area rules judged; a bicycle route
         # keeps one open.
         context.atv_ways = restricted_areas.atv_closures(
             placed,
@@ -6054,6 +6057,11 @@ def build_handlers(
                 )
                 if reason is not None:
                     derived["no_bicycle"] = reason
+                # An ATV trail kept open behind the rider's "ATV trails" switch, off by
+                # default (the owner, 2026-12-24): lua/graph.lua makes it a toll edge, which
+                # the router's `exclude_tolls` keeps a ride off (`trail_closures.atv_switched`).
+                if trail_closures.atv_switched(variant, context.no_bicycle.get(way.osm_id), reason):
+                    derived["atv"] = True
                 if way.osm_id in context.destination_only:
                     derived["destination_only"] = zoo.DESTINATION_ONLY
                 # A footway into a rail station (`routemaker.station_links`):
@@ -6577,7 +6585,8 @@ def build_handlers(
             "scenic ways (designated, covered bridges, scenic routes): %d", len(scenic_text)
         )
         # The known hazards (v0.10.0): cobbles and rails, from the tags, the street rails
-        # and the reviewed list, for the road panel and the route's hazard marks.
+        # and the reviewed list, and a trail shared with ATVs (`restricted_areas.atv_trail`,
+        # the owner, 2026-12-24), for the road panel and the route's hazard marks.
         rail_roads, listed_hazards = hazard_inputs()
         hazard_ways = 0
         for way in context.ways:
@@ -6739,11 +6748,17 @@ def build_handlers(
                         bike_access_reason=access_reason,
                         sidepath_name=side_name,
                         scenic=scenic_text.get(way.osm_id),
-                        hazard=hazard_layer.piece_hazard(way.tags, on_rails, way_listed, piece),
+                        hazard=hazard_layer.piece_hazard(
+                            way.tags,
+                            on_rails,
+                            way_listed,
+                            piece,
+                            atv=restricted_areas.atv_trail(way.tags),
+                        ),
                     )
                 )
                 hazard_ways += segments.last["hazard"] is not None
-        logger.info("segments marked with a hazard (cobbles, rails): %d", hazard_ways)
+        logger.info("segments marked with a hazard (cobbles, rails, ATVs): %d", hazard_ways)
         segments.close()
         logger.info("ways in the offline road network: %d", offline_ways.close())
         # The indexes the staging table was created without (`reset_segment_schema`),

@@ -2,7 +2,7 @@
 symbol for roads with known other hazards on the map. One example is the cobblestones in
 Georgetown or the streetcar rails on H street".
 
-Two kinds, each a fact a rider wants to know before reaching it:
+Three kinds, each a fact a rider wants to know before reaching it:
 
 - `cobbles`: a road paved in granite setts or cobblestones (OSM `surface=sett`,
   `cobblestone`, `cobblestone:flattened` or `unhewn_cobblestone`). Georgetown's O and
@@ -12,6 +12,13 @@ Two kinds, each a fact a rider wants to know before reaching it:
   tram line whose rails are still there) along the road, or a road tagged
   `embedded_rails`. DC Streetcar's H Street NE and Benning Road NE line closed on
   31 March 2026 and its rails are still in the street.
+- `atv`: a trail shared with ATVs and dirt bikes (`pipeline.restricted_areas.atv_trail`),
+  ridden by the Mountain Bike ride type alone (the owner, 2026-12-24: "Bikes and off road
+  vehicles don't mix that well", "So maybe we could include them with a warning"). Nearly all
+  are the Hatfield-McCoy trails, where W. Va. Code 20-14-8(a) says "a person" needs a permit;
+  whether a cyclist does is unconfirmed, so the warning says one "may be required". Never
+  priced (`pipeline.hazard_layer.way_has_hazard` reads cobbles and rails alone, and the graph
+  never prices a path): the warning is the whole of it.
 
 Where OSM misses one, a reviewed entry in `fixtures/hazards/` adds it (`load`).
 
@@ -37,12 +44,14 @@ HAZARDS_DIR = Path(__file__).resolve().parents[2] / "fixtures" / "hazards"
 
 COBBLES = "cobbles"
 RAILS = "rails"
-KINDS = (COBBLES, RAILS)
+ATV = "atv"
+KINDS = (COBBLES, RAILS, ATV)
 
 # The road panel's words, one short line each.
 WORDS = {
     COBBLES: "Cobblestones: bumpy, and slippery when wet",
     RAILS: "Rails in the road: cross them square on, a wheel can drop into the groove",
+    ATV: "Shared with ATVs and dirt bikes: a trail permit may be required",
 }
 
 # Who says so: OSM's tags and lines, or the reviewed list (`fixtures/hazards/`).
