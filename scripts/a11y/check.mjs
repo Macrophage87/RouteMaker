@@ -309,14 +309,14 @@ if (mine(11)) {
 }
 
 // ---- 1b. Plan's bar at the top of the map (the owner, 2026-10-17): Route or Update route big while there is
-// something to route, else Save route with Start ride (2026-10-21); Undo, Redo, Manual mode (v0.9.1) and Clear small ----
+// something to route, else Save route with Start ride (2026-10-21), Simulate ride on a computer (2026-12-24); Undo, Redo, Manual mode (v0.9.1) and Clear small ----
 if (mine(6)) for (const [label, size] of [["phone", { width: 390, height: 844, mobile: true }], ["computer", { width: 1280, height: 900 }]]) {
   const p = await open({ ...size, ride: false });
   const bar = () => p.eval(`(() => { const g = document.querySelector('.plan-map-bar'); if (!g) return null; const r = g.getBoundingClientRect();
     return { r: [Math.round(r.top), Math.round(r.left), Math.round(r.right)], buttons: [...g.querySelectorAll('button')].map((b) => { const q = b.getBoundingClientRect(); return { name: b.getAttribute('aria-label') || b.textContent.trim(), h: Math.round(q.height), w: Math.round(q.width), top: Math.round(q.top), right: Math.round(q.right) }; }) }; })()`);
   const upToDate = await bar();
-  check(`plan bar (${label}): with the route up to date the big ones are Save route and Start ride, then Manual mode and Clear (small, named, 44 px)`,
-    upToDate && JSON.stringify(upToDate.buttons.map((x) => x.name)) === JSON.stringify(["Save route", "Start ride", "Manual mode", "Clear the plan"]) && upToDate.buttons.every((x) => x.h >= 44 && x.w >= 44), JSON.stringify(upToDate));
+  check(`plan bar (${label}): with the route up to date the big ones are Save route and ${size.mobile ? "Start ride" : "Simulate ride"}, then Manual mode and Clear (small, named, 44 px)`,
+    upToDate && JSON.stringify(upToDate.buttons.map((x) => x.name)) === JSON.stringify(["Save route", size.mobile ? "Start ride" : "Simulate ride", "Manual mode", "Clear the plan"]) && upToDate.buttons.every((x) => x.h >= 44 && x.w >= 44), JSON.stringify(upToDate));
   const before = p.routeRequests;
   // A slider moved (set as a rider's drag would: the phone's sheet may have it out of view).
   await p.eval("(() => { const i = document.querySelector('.dial input[type=range]'); const set = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value').set; const d = Number(i.step || 1) * 5; const v = Number(i.value); i.focus(); set.call(i, String(v - d >= Number(i.min) ? v - d : v + d)); i.dispatchEvent(new Event('input', { bubbles: true })); i.dispatchEvent(new FocusEvent('focusout', { bubbles: true })); return true; })()");
@@ -415,8 +415,8 @@ if (mine(2)) {
   await sleep(400);
   const row = await wide.eval("[...document.querySelectorAll('.plan-map-bar button')].map((b) => { const r = b.getBoundingClientRect(); return { name: b.getAttribute('aria-label') || b.textContent.trim(), mid: Math.round(r.top + r.height / 2) }; })");
   const names = row.map((x) => x.name);
-  check("plan bar (1366 px): with Redo, Save route and Start ride in it, it is one row",
-    ["Redo", "Save route", "Start ride"].every((x) => names.includes(x)) && Math.max(...row.map((x) => x.mid)) - Math.min(...row.map((x) => x.mid)) <= 4, JSON.stringify(row));
+  check("plan bar (1366 px): with Redo, Save route and Simulate ride in it, it is one row",
+    ["Redo", "Save route", "Simulate ride"].every((x) => names.includes(x)) && Math.max(...row.map((x) => x.mid)) - Math.min(...row.map((x) => x.mid)) <= 4, JSON.stringify(row));
   await wide.close();
 }
 
@@ -450,7 +450,7 @@ if (mine(4)) for (const [label, size] of [["phone", { width: 390, height: 844, m
   const handed = await p.eval("document.activeElement === document.querySelector('.plan-map-bar .save-route-open')");
   check(`plan bar (${label}): pressing Update route hands the focus to Save route in its place`, handed, await p.eval("document.activeElement?.textContent?.trim() || document.activeElement?.tagName"));
   check(`plan bar (${label}): signed in, the route up to date shows Save route big in Update route's place; it opens the name form (focused, named, whole on the screen; GPX is the route row's since #1398), Escape and Cancel return to it, and a change brings Update route back in its place`,
-    JSON.stringify(upToDate) === JSON.stringify(["Save route", "Start ride", "Manual mode", "Clear the plan"]) && big?.h >= 52 && big.top <= 16 && big.expanded === "false" &&
+    JSON.stringify(upToDate) === JSON.stringify(["Save route", size.mobile ? "Start ride" : "Simulate ride", "Manual mode", "Clear the plan"]) && big?.h >= 52 && big.top <= 16 && big.expanded === "false" &&
       form.open && form.focused && !!form.name && form.expanded === "true" && JSON.stringify(form.buttons) === JSON.stringify(["About Fixed route", "Save", "Cancel"]) && back &&
       JSON.stringify(changed) === JSON.stringify(["Update route", "Manual mode", "Clear the plan"]),
     JSON.stringify({ upToDate, big, form, back, changed }));
@@ -472,10 +472,15 @@ if (mine(1)) {
   await p.close();
 }
 
-// ---- 1e. The bar's other buttons (the owner, 2026-10-21): signed out, Save keeps the route on this device (#1398); Start
-// ride on a computer asks first; an empty plan offers Load route; a route a link shared can be saved from Go ----
-if (mine(2)) {
-  const p = await open({ ride: false, signIn: true, computerAsks: true });
+// ---- 1e. The bar's other buttons (the owner, 2026-10-21): signed out, Save keeps the route on this device (#1398); on a
+// computer Simulate ride rides at once and Share live, which starts a real ride, asks first (2026-12-24); an empty plan offers Load route; a route a link shared can be saved from Go ----
+if (mine(3)) {
+  // A share sheet that takes the link, and a browser that opens no window, so the simulated ride is in this one
+  // (its own window, handed the route, is src/simulatedRide.test.tsx's).
+  const init = `window.__shared = []; window.__opened = 0; window.open = () => { window.__opened += 1; return null; };
+    Object.defineProperty(Navigator.prototype, "share", { configurable: true, value: (d) => { window.__shared.push(d.url); return Promise.resolve(); } });
+    Object.defineProperty(Navigator.prototype, "canShare", { configurable: true, value: () => true });`;
+  const p = await open({ ride: false, signIn: true, computerAsks: true, init });
   // Signed out, Save route keeps the route on this device, with Sign in to sync on the line that says so; no sign-in
   // form and no Download GPX in it (intuitiveness review, Plan, #1398).
   await p.eval("document.querySelector('.plan-map-bar .save-route-open').focus(); true");
@@ -484,22 +489,43 @@ if (mine(2)) {
   const kept = await p.eval("(() => { const s = document.querySelector('.plan-map-bar .save-route-said'); const a = s.querySelector('a.save-route-sync'); return { form: !!document.querySelector('.plan-map-bar .save-route-form'), status: s.getAttribute('role'), said: s.textContent.trim(), sync: a ? [a.textContent.trim(), a.getAttribute('href')] : null, focus: document.activeElement === document.querySelector('.plan-map-bar .save-route-open') }; })()");
   check("plan bar: signed out, Save keeps the route on this device, says so in its status line with Sign in to sync (to /auth/login), opens no form, and keeps the focus",
     !kept.form && kept.status === "status" && kept.said !== "" && JSON.stringify(kept.sync) === JSON.stringify(["Sign in to sync", "/auth/login"]) && kept.focus, JSON.stringify(kept));
-  await p.eval("document.querySelector('.plan-map-bar .plan-bar-start').focus(); true");
+  // Share live, under the route's Share: a real ride, so a computer asks first.
+  await p.eval("document.querySelector('.route-actions .share-menu-open[aria-expanded=false]')?.click(); true");
+  await sleep(300);
+  await p.eval("document.querySelector('.route-actions .share-choice-live').focus(); true");
   await p.enter();
   await sleep(500);
-  const asked = await p.eval("(() => { const d = document.querySelector('.start-computer-dialog'); return { open: !!d?.open, focus: document.activeElement?.textContent.trim(), riding: !!document.querySelector('section.ride') }; })()");
+  const asked = await p.eval("(() => { const d = document.querySelector('.start-computer-dialog'); return { open: !!d?.open, focus: document.activeElement?.textContent.trim(), shared: window.__shared.length, riding: !!document.querySelector('section.ride') }; })()");
   const dialog = await axNode(p, ".start-computer-dialog");
   await p.escape();
   await sleep(300);
-  const back = await p.eval("({ closed: !document.querySelector('.start-computer-dialog').open, focus: document.activeElement === document.querySelector('.plan-map-bar .plan-bar-start'), riding: !!document.querySelector('section.ride') })");
-  await p.eval("document.querySelector('.plan-map-bar .plan-bar-start').click(); true");
-  await sleep(400);
-  await p.eval("[...document.querySelectorAll('.start-computer-dialog button')].find((b) => b.textContent.trim() === 'Start anyway').click(); true");
-  // Start anyway goes on as Start ride does: straight to the ride.
-  const rode = await p.waitFor("!!document.querySelector('section.ride')", 8000);
-  check("start ride on a computer: a dialog named 'This looks like a computer' asks first, Go back focused; Escape goes back to Start ride, and Start anyway goes on to the ride",
-    asked.open && asked.focus === "Go back" && !asked.riding && dialog?.role === "dialog" && dialog?.name === "This looks like a computer" && back.closed && back.focus && !back.riding && rode,
-    JSON.stringify({ asked, dialog: [dialog?.role, dialog?.name], back, rode }));
+  const back = await p.eval("({ closed: !document.querySelector('.start-computer-dialog').open, focus: document.activeElement?.matches('.route-actions .share-menu-open') ?? false, shared: window.__shared.length, riding: !!document.querySelector('section.ride') })");
+  // Simulate ride asks nothing and rides at once, said to be simulated; ended, the focus is back on it.
+  await p.eval("document.querySelector('.plan-map-bar .plan-bar-start').focus(); true");
+  await p.enter();
+  const simulated = await p.waitFor("!!document.querySelector('section.ride .sim-bar')", 8000);
+  const sim = await p.eval("({ asked: document.querySelector('.start-computer-dialog').open, opened: window.__opened, bar: document.querySelector('.sim-bar')?.textContent })");
+  // End ride by its End key, as the ride's own check ends it below.
+  await p.eval("document.querySelector('.ride .ride-slide-range')?.focus(); true");
+  await p.key("End", "End", 35);
+  await p.waitFor("!document.querySelector('section.ride')", 5000);
+  await sleep(500);
+  const ended = await p.eval("!document.querySelector('section.ride') && document.activeElement === document.querySelector('.plan-map-bar .plan-bar-start')");
+  check("simulate ride on a computer: Enter on it asks nothing, tries a window of its own, and rides here where none opens, marked Simulated with Pause and Next turn; ended, the focus is back on Simulate ride",
+    simulated && !sim.asked && sim.opened === 1 && sim.bar === "SimulatedPauseNext turn" && ended, JSON.stringify({ simulated, sim, ended }));
+  await p.eval("document.querySelector('.route-actions .share-menu-open[aria-expanded=false]')?.click(); true");
+  await sleep(300);
+  await p.eval("document.querySelector('.route-actions .share-choice-live').focus(); true");
+  await p.enter();
+  await p.waitFor("document.querySelector('.start-computer-dialog').open", 5000);
+  await p.tab();
+  const anyway = await p.eval("document.activeElement?.textContent.trim()");
+  await p.enter();
+  const rode = await p.waitFor("!!document.querySelector('section.ride') && !document.querySelector('.sim-bar')", 8000);
+  const sent = await p.eval("window.__shared.length");
+  check("share live on a computer: a dialog named 'This looks like a computer' asks first, Go back focused; Escape sends nothing and goes back to Share, its choices closed, and Start anyway sends the link and goes on to a real ride",
+    asked.open && asked.focus === "Go back" && asked.shared === 0 && !asked.riding && dialog?.role === "dialog" && dialog?.name === "This looks like a computer" && back.closed && back.focus && back.shared === 0 && !back.riding && anyway === "Start anyway" && sent === 1 && rode,
+    JSON.stringify({ asked, dialog: [dialog?.role, dialog?.name], back, anyway, sent, rode }));
   await p.close();
 }
 if (mine(4)) for (const [label, size] of [["phone", { width: 390, height: 844, mobile: true }], ["computer", { width: 1280, height: 900 }]]) {
@@ -2488,7 +2514,8 @@ if (mine(34)) {
       label: box?.closest('label')?.textContent, place: document.getElementById(box?.getAttribute('aria-describedby') ?? '')?.textContent, copy: g?.querySelector('.log311-copy')?.textContent,
       small: [...(s?.querySelectorAll('input[type=checkbox], a, button') ?? [])].filter((e) => e.closest('label, a, button').getBoundingClientRect().height < 43.5).length }; })()`);
   await p.eval("document.querySelector('#sheet-suggest .log311-group input[type=checkbox]').click(); true");
-  await sleep(300);
+  // Said 150 ms after the check at the soonest, later on a busy machine: wait for the words, not for a fixed time.
+  await p.waitFor("!!document.querySelector('#sheet-suggest .log311 [role=status]')?.textContent", 8000);
   const archived311 = await p.eval(`(() => { const s = document.querySelector('#sheet-suggest .log311'); return { groups: s.querySelectorAll('.log311-group').length, empty: [...s.querySelectorAll('p')].some((x) => x.textContent === 'Nothing to report yet.'), fold: s.querySelector('.log311-archived summary')?.textContent, reported: !!(${newest311})?.reported, focus: document.activeElement?.id, said: s.querySelector('[role=status]')?.textContent }; })()`);
   check("suggest: Your 311 checklist groups the logged pothole under Washington, DC with Open DC 311 (new tab), a checkbox named by the problem and day (no time of day) and described by its place; checking it archives it, the focus kept in the list (on its heading when none is left) and Pothole archived said",
     list311.heading === "Your 311 checklist" && list311.group === "Washington, DC" && list311.link?.href === "https://311.dc.gov/citizen/s/" && list311.link.target === "_blank" && /noopener/.test(list311.link.rel) && /\(new tab\)$/.test(list311.link.text) &&
@@ -5178,6 +5205,8 @@ const GO_OFF = "Location off. Type a start, or allow location in site settings."
 const COUNT_GEO = "window.__geo = 0; (() => { const g = navigator.geolocation; if (!g) return; const c = g.getCurrentPosition.bind(g); const w = g.watchPosition.bind(g); g.getCurrentPosition = (...a) => { window.__geo += 1; return c(...a); }; g.watchPosition = (...a) => { window.__geo += 1; return w(...a); }; })();";
 async function goWith(permission, { width = 390, height = 844, mobile = true, hash = "", init = "", route = S_DEFAULT, suggester = false } = {}) {
   const p = await newPage(b, { width, height, mobile });
+  // A finger as its pointer, or the app takes it for a computer, whose Start ride is Simulate ride (startOnComputer.ts).
+  if (mobile) await p.s("Emulation.setTouchEmulationEnabled", { enabled: true, maxTouchPoints: 5 });
   await mock(p, typeof route === "function" ? (n) => route(n, p) : route, { suggester });
   await media(p, {});
   await b.send("Browser.setPermission", { permission: { name: "geolocation" }, setting: permission, origin: `http://127.0.0.1:${PORT}`, browserContextId: p.contextId });
