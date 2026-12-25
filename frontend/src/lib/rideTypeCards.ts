@@ -1,27 +1,28 @@
 /**
  * Go's More ride types as cards (Stephen, 2026-10-15: "instead have a popout that has all these
  * options and explains things more"): each ride type a card with its name and one short sentence
- * (PresetOption.summary), the gist first; the longer description stays on Plan's dialog.
+ * (PresetOption.summary), the gist first; Plan's What each does shows the longer description.
  *
  * Each card is one button (with onFavorite, a star toggle beside it: lib/favoriteRides.ts FavoriteStar). Its name is the ride type's name (aria-labelledby, so the emoji of a
  * transit name are not read: PresetName); its sentence is its description (aria-describedby).
  * The ride type in use is pressed (aria-pressed), so it is said as well as shown. A
  * createElement component, so a test renders it (node's runner reads .ts, not .tsx).
  */
-import { Fragment, createElement as h, useEffect, type ReactElement } from "react";
-import { PRESETS, presetLabel, presetSaid, presetSummary, type PresetId } from "./presets.ts";
+import { createElement as h, type ReactElement } from "react";
+import { PRESETS, presetDescription, presetLabel, presetSaid, presetSummary, type PresetId } from "./presets.ts";
 import { PresetName } from "./presetName.ts";
 import { FavoriteStar } from "./favoriteRides.ts";
 import { t } from "./i18n.ts";
-import { lineIcon } from "./sidebarParts.ts";
-import { forgetRemovedOwn, ownSetup, undoRemoveOwn, useRemovedOwn, type OwnRideType } from "./ownRideTypes.ts";
+import { CARRYINGS } from "./dials.ts";
+import { ownSetup, type OwnRideType } from "./ownRideTypes.ts";
 import { makesSense, useRidePlaces } from "./ridePlaces.ts";
+import { sentences } from "./sentences.ts";
 import { rideSummaryParts } from "./rideSummary.ts";
 import { planScoped } from "../lib/planScope.ts";
 
 /**
  * Go's default, from the ride type list (the owner, 2026-11-21: "make a button in the ride type list that will make it
- * the default for go"; since 2026-12-12 one "Go starts on" select at the top, GoStartsOn). `key` is a ride type's id,
+ * the default for go"; since 2026-12-12 one "Go starts on" select, GoStartsOn). `key` is a ride type's id,
  * "default", or "own:<id>" for one of the rider's own; `current` is Go's now.
  */
 export interface GoDefault {
@@ -39,7 +40,7 @@ export function ownSummary(own: OwnRideType): string {
 export const takesGoDefault = (key: string) => key !== "mass-ride";
 
 /**
- * What Go starts on, once at the top of the ride type list (the owner, 2026-12-12: "The extra spot for make go's default
+ * What Go starts on, once for all ride types (the owner, 2026-12-12: "The extra spot for make go's default
  * is making things more spread out"): a labeled select, "Go starts on", in place of a button under every card. Default,
  * then each built-in ride type Go can take (not Mass Ride), then the rider's own under "My ride types".
  */
@@ -62,84 +63,15 @@ export const GoStartsOn = planScoped(function GoStartsOn({ go, own, id }: { go: 
   );
 });
 
-/**
- * "My ride types" (lib/ownRideTypes.ts): each of the rider's own as a card, its name over its ride type and sliders
- * ("Direct · balanced traffic · ..."), pressed where it is what is in use (`inUse`), and Remove. What Go starts on is
- * chosen once, above the list (GoStartsOn).
- */
-export const OwnRideCards = planScoped(function OwnRideCards({
-  list,
-  inUse,
-  onPick,
-  onRemove,
-  idPrefix,
-}: {
-  list: readonly OwnRideType[];
-  inUse: string | null;
-  onPick: (own: OwnRideType) => void;
-  onRemove: (own: OwnRideType) => void;
-  idPrefix: string;
-}): ReactElement {
-  // Remove takes a card off at once; Undo puts it back (release review of #1385). Always in the page, so it is heard.
-  const removed = useRemovedOwn();
-  useEffect(() => forgetRemovedOwn, []);
-  const undo = h(
-    "p",
-    { className: "hint own-ride-removed", role: "status" },
-    removed ? t("Removed {name}.", { name: removed.own.name }) : null,
-    removed ? " " : null,
-    removed ? h("button", { type: "button", className: "link", onClick: undoRemoveOwn }, t("Undo")) : null,
-  );
-  return h(Fragment, null, undo, h(
-    "ul",
-    { className: "ride-type-cards ride-sheet-cards own-ride-cards" },
-    list.map((own) => {
-      const nameId = `${idPrefix}-own-${own.id}-name`;
-      const aboutId = `${idPrefix}-own-${own.id}-about`;
-      const current = own.id === inUse;
-      return h(
-        "li",
-        { key: own.id, className: `ride-type-card has-fav${current ? " current" : ""}` },
-        h(
-          "button",
-          { type: "button", "aria-pressed": current, "aria-labelledby": nameId, "aria-describedby": aboutId, onClick: () => onPick(own) },
-          h("strong", { id: nameId }, own.name),
-          h("span", { id: aboutId, className: "hint" }, ownSummary(own)),
-        ),
-        h(
-          "button",
-          {
-          type: "button",
-          className: "ride-fav ride-own-remove",
-          "aria-label": t("Remove {name}", { name: own.name }),
-          onClick: (event: { currentTarget: HTMLElement }) => {
-            // The card goes: the focus to the next card's button, else the one before, else the search (review
-            // of #1385), not lost to the page.
-            const item = event.currentTarget.closest("li");
-            const list = item?.closest("section");
-            const next = (item?.nextElementSibling ?? item?.previousElementSibling)?.querySelector<HTMLElement>("button");
-            onRemove(own);
-            const frame = typeof requestAnimationFrame === "function" ? requestAnimationFrame : (run: () => void) => run();
-            frame(() => {
-              if (next?.isConnected) next.focus();
-              else list?.closest("dialog, .ride-groups")?.querySelector<HTMLElement>("input")?.focus();
-            });
-          },
-        },
-          lineIcon("trash", 20),
-        ),
-      );
-    }),
-  ));
-});
-
-export function RideTypeCards({
+export const RideTypeCards = planScoped(function RideTypeCards({
   ids,
   preset,
   onPick,
   idPrefix,
   favorites,
   onFavorite,
+  full,
+  passengers,
 }: {
   ids: readonly PresetId[];
   preset: PresetId;
@@ -149,16 +81,21 @@ export function RideTypeCards({
   /** The rider's favorites: with onFavorite, each card has its star (lib/favoriteRides.ts). */
   favorites?: readonly PresetId[];
   onFavorite?: (id: PresetId) => void;
+  /** The whole description, a line each (Plan's What each does), in place of the few words. */
+  full?: boolean;
+  /** Plan's: Cargo with passengers, a card of its own after Cargo. */
+  passengers?: { on: boolean; onPick: () => void };
 }): ReactElement {
+  const load = CARRYINGS.find((c) => c.id === "people")!;
   return h(
     "ul",
     { className: "ride-type-cards ride-sheet-cards" },
-    ids.map((id) => {
+    ids.flatMap((id) => {
       const option = PRESETS.find((p) => p.id === id);
       const current = id === preset;
       const nameId = `${idPrefix}-${id}-name`;
       const aboutId = `${idPrefix}-${id}-about`;
-      return h(
+      const card = h(
         "li",
         { key: id, className: `ride-type-card${current ? " current" : ""}${onFavorite ? " has-fav" : ""}` },
         h(
@@ -171,10 +108,26 @@ export function RideTypeCards({
             onClick: () => onPick(id),
           },
           h("strong", { id: nameId }, h(PresetName, { id })),
-          h("span", { id: aboutId, className: "hint" }, option ? presetSummary(option) : ""),
+          option && full
+            ? h("span", { id: aboutId, className: "hint hint-lines" }, sentences(presetDescription(option)).map((line) => h("span", { key: line }, line, " ")))
+            : h("span", { id: aboutId, className: "hint" }, option ? presetSummary(option) : ""),
         ),
         onFavorite ? h(FavoriteStar, { id, on: favorites?.includes(id) ?? false, onToggle: onFavorite }) : null,
       );
+      if (id !== "cargo" || !passengers) return [card];
+      return [
+        card,
+        h(
+          "li",
+          { key: "passengers", className: `ride-type-card${passengers.on ? " current" : ""}` },
+          h(
+            "button",
+            { type: "button", "aria-pressed": passengers.on, "aria-labelledby": `${idPrefix}-passengers-name`, "aria-describedby": `${idPrefix}-passengers-about`, onClick: passengers.onPick },
+            h("strong", { id: `${idPrefix}-passengers-name` }, load.label),
+            h("span", { id: `${idPrefix}-passengers-about`, className: "hint" }, load.hint),
+          ),
+        ),
+      ];
     }),
   );
-}
+});

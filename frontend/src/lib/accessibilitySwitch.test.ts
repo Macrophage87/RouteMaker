@@ -11,7 +11,7 @@ import { fileURLToPath } from "node:url";
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { parseSync } from "vite";
-import { paintAt } from "../testSupport/paintAt.ts";
+import { outerAt, paintAt } from "../testSupport/paintAt.ts";
 import {
   ACCESSIBILITY_PALETTE,
   BUSY_MIN_TIER,
@@ -443,13 +443,8 @@ test("a flip changes what every consumer of the tiers reads: overlay, route, leg
 });
 
 test("a flip widens the lines, the casings and the facility rails, and nothing else about the shapes", () => {
-  const widthAt14 = (layer: { paint: Record<string, unknown> }) => {
-    const expression = layer.paint["line-width"] as unknown[];
-    // ["step", ["zoom"], thin(10), 11, thin(11), 12, at(13), 14, at(14), ...]: the value from zoom 14 follows the stop 14; a tier-1 road is the plain branch.
-    const at14 = expression[expression.indexOf(14) + 1] as unknown[];
-    const road = at14[3] as unknown;
-    return typeof road === "number" ? road : (road as unknown[])[3];
-  };
+  // The line's or the casing's whole width: a busy road's casing is a ring (stressStyle.js, casingPaint).
+  const widthAt14 = (layer: { id: string; paint: Record<string, unknown> }) => outerAt(layer);
   const plain = { lines: stressLayers().map(widthAt14), casings: stressCasingLayers().map(widthAt14), rail: JSON.stringify(facilityWidthAt(FACILITIES[0])) };
   const shapes = currentTiers().map((t: { dash: number[]; label: string }) => [t.dash, t.label]);
   withSwitch(true, () => {
@@ -480,8 +475,8 @@ test("the legend's widths are the map's: each tier's line and casing, and the fa
 });
 
 test("a facility's rails for a tier the style has no entry for are LTS 1's, casing included, plain and strong", () => {
-  // The full-width branch of the zoom step (from z12), then its match's fallback.
-  const full = (width: unknown) => ((width as unknown[]).at(-1) as unknown[]).at(-1);
+  // The full width (z14's; closer in it grows), then its match's fallback.
+  const full = (width: unknown) => ((width as unknown[])[(width as unknown[]).indexOf(14) + 1] as unknown[]).at(-1);
   const fallback = (tiers: ReturnType<typeof tiersFor>) => full(facilityWidthAt(FACILITIES[0], undefined, tiers));
   assert.equal(fallback(tiersFor("blended")), 9.5);
   assert.equal(fallback(tiersFor("cvd", true)), 11);
@@ -697,6 +692,7 @@ test("repaint wiring: the route's sections are cut again in the palette in use, 
       "route-unpaved line-opacity",
       "route-avoid line-opacity",
       // A half step's dash in the colour-blind-friendly palette (2026-10-31), 1.5 to 3.5 and 4.5's dash-dot.
+      "route-half-outline line-opacity",
       "route-half line-opacity",
       "route-half-top-outline line-opacity",
       "route-half-top line-opacity",

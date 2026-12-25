@@ -11,6 +11,7 @@ nothing. One line per check in the owner's format ("Test X of Y: what ... PASS" 
 from __future__ import annotations
 
 import gzip
+import json
 import logging
 import shutil
 import zipfile
@@ -42,11 +43,22 @@ def _settings():
 
 
 def check_areas() -> None:
-    """Each joined area's outline is there and parses (the road clip reads it)."""
+    """Each joined area's outline is there and parses (the road clip reads it), and an area from
+    Pennsylvania to Maine has every area before it: its outline is cut along theirs."""
     from routemaker import coverage
 
+    joined = _settings().COVERAGE_JOINED
+    order = list(_settings().KNOWN_JOINED_AREAS)
+    for n in range(order.index("pennsylvania-south-jersey"), len(order)):
+        missing = [name for name in order[:n] if name not in joined]
+        if order[n] in joined and missing:
+            raise Refused(
+                f"{order[n]} goes on only after {', '.join(missing)}: without them there are "
+                "gaps where the areas meet. Name them in RM_COVERAGE_AREAS too"
+            )
+
     bad = []
-    for name, area in _settings().COVERAGE_JOINED.items():
+    for name, area in joined.items():
         outline = Path(area["outline"])
         try:
             coverage.outline_geometry(outline)
@@ -72,11 +84,20 @@ def load_reference():
     )
 
 
+# How far, in degrees, an area may reach past the boxes the urban areas were cut to: rounding
+# in an outline's corners, about 1 m.
+BOX_SLACK_DEG = 1e-5
+
+
 def uncovered_areas(urban_path: Path, areas) -> list[str]:
-    """The built areas no installed urban polygon reaches: the installer clipped the national
-    file to the areas configured then, so an area added since has none, and CLASSIFY_STRESS
-    refuses the build (~1 h in) once that state's ways are placed."""
-    from shapely import STRtree
+    """The built areas the installed urban areas do not cover: one no polygon reaches, or one
+    not wholly inside the boxes the file was cut to. The installer clips the national file to
+    the areas configured then, so an area added since has no urban area, or only a neighbor's
+    edge (Philadelphia beside Delaware), and the rest of it would read as country; the check in
+    CLASSIFY_STRESS is by state and misses that. A file with no boxes recorded is held to the
+    first test alone, with a warning."""
+    from shapely import STRtree, union_all
+    from shapely.geometry import box
 
     from pipeline import urban_areas
 
@@ -84,7 +105,37 @@ def uncovered_areas(urban_path: Path, areas) -> list[str]:
     if not polygons:
         return [name for name, _ in areas]
     tree = STRtree(polygons)
-    return [name for name, shape in areas if not len(tree.query(shape, predicate="intersects"))]
+    boxes = urban_areas.installed_boxes(urban_path)
+    if boxes is None:
+        logger.warning(
+            "urban areas: %s does not say which map areas it was cut to, so an area it only "
+            "partly covers is not caught; reinstall it to record them",
+            urban_path.name,
+        )
+        ground = None
+    else:
+        ground = union_all([box(*b) for b in boxes]).buffer(BOX_SLACK_DEG)
+    return [
+        name
+        for name, shape in areas
+        if not len(tree.query(shape, predicate="intersects"))
+        or (ground is not None and not ground.covers(shape))
+    ]
+
+
+def check_state_laws() -> None:
+    """Every state of the map areas built has its speed law (`routemaker.state_law`): without
+    one its unposted roads read the generic tables, which CLASSIFY_STRESS only logs. A neighbor
+    state merely touched stays that log line."""
+    from pipeline import states
+    from routemaker import state_law
+
+    lawless = [s for s in states.required_states() if state_law.law(s) is None]
+    if lawless:
+        raise Refused(
+            f"no speed law for {', '.join(lawless)}: add each state's StateLaw entry to "
+            "src/routemaker/state_law.py"
+        )
 
 
 def built_areas():
@@ -108,9 +159,40 @@ def check_urban() -> None:
     missing = uncovered_areas(path, built_areas())
     if missing:
         raise Refused(
-            f"no urban area in {', '.join(missing)}; reinstall {path.name} with "
-            "RM_COVERAGE_AREAS naming every area"
+            f"no urban areas for {', '.join(missing)}, or only part of it; reinstall "
+            f"{path.name} with RM_COVERAGE_AREAS naming every area"
         )
+
+
+def boxes_not_covered(covered, areas) -> list[str]:
+    """The areas with a box not wholly inside the `covered` boxes taken together."""
+    import shapely
+    from shapely.geometry import box
+
+    # Widened by about 0.1 m, so boxes that only share an edge leave no crack.
+    whole = shapely.union_all([box(*b).buffer(1e-6) for b in covered])
+    return [name for name, boxes in areas if not all(whole.covers(box(*b)) for b in boxes)]
+
+
+def check_wilderness() -> None:
+    """The committed wilderness file was built over every map area's boxes: one added since
+    leaves its wilderness trails open to bikes with no other sign (`wilderness_closures`)."""
+    from pipeline import restricted_areas
+
+    settings = _settings()
+    path = restricted_areas.WILDERNESS_FILE
+    again = "run scripts/build_wilderness.py and commit both files"
+    covered = json.loads(path.read_text(encoding="utf-8")).get("boxes")
+    if not covered:
+        raise Refused(f"{path.name} does not say which boxes it covers; {again}")
+    areas = [
+        ("dc-baltimore", [settings.COVERAGE_BBOX]),
+        *((name, area["boxes"]) for name, area in settings.COVERAGE_JOINED.items()),
+        *((name, [b]) for name, b in settings.COVERAGE_AREAS.items() if name != "dc-baltimore"),
+    ]
+    missing = boxes_not_covered(covered, areas)
+    if missing:
+        raise Refused(f"{path.name} does not cover {', '.join(missing)}; {again}")
 
 
 def census_problems(directory: Path, states) -> list[str]:
@@ -207,8 +289,10 @@ def checks(census_dir: Path | None) -> list[tuple[str, Callable[[], None]]]:
     found = [
         ("database reachable, PostGIS installed", check_database),
         ("map areas' outlines", check_areas),
+        ("a speed law for every state built", check_state_laws),
         (f"reference data in {_settings().REBUILD_REFERENCE_DIR}", reference),
         ("urban areas cover every map area", check_urban),
+        ("wilderness areas cover every map area", check_wilderness),
         ("sentinel streets in the Roadway Block", sentinels),
         ("checked-in fixtures", check_fixtures),
         ("rebuild binaries on PATH", check_binaries),

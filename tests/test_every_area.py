@@ -19,7 +19,10 @@ from routemaker import coverage, deer_closures, describe
 
 KNOWN_AREAS = (*config_settings.KNOWN_COVERAGE_AREAS, *config_settings.KNOWN_JOINED_AREAS)
 # An area on purpose without a page for the closure agent to read, with why.
-NO_CLOSURE_PAGES: dict[str, str] = {}
+LEVEL_1 = "level 1: closure sources wait for level 4 (docs/OPERATIONS.md)"
+NO_CLOSURE_PAGES: dict[str, str] = dict.fromkeys(
+    ("pennsylvania-south-jersey", "new-york-city", "new-england", "upstate-new-york"), LEVEL_1
+)
 # Only what has its sample trip, or its name and states: the test of each list names the rest once.
 TRIPS = [a for a in KNOWN_AREAS if a in AREAS]
 FEEDS = [f for f in workzones.FEEDS if f in workzones.NAMES and f in workzones.SOURCE_STATES]
@@ -99,7 +102,9 @@ def closures_said(area: str, monkeypatch, state: str) -> str:
 @every_area
 def test_a_ride_with_no_feed_says_so(area: str, monkeypatch) -> None:
     said = closures_said(area, monkeypatch, workzones.CURRENT)
-    assert said == ("" if AREAS[area]["feeds"] else workzones.pages_only_text())
+    none = area in NO_CLOSURE_PAGES
+    pages = workzones.no_source_text() if none else workzones.pages_only_text()
+    assert said == ("" if AREAS[area]["feeds"] else pages)
 
 
 @every_area

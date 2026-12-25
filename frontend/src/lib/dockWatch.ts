@@ -5,10 +5,14 @@
  * - On the walk to the pick-up dock: no bike of the planned kind there now (classic or e-bike), and the trip is
  *   planned again from where the rider is (App.tsx), so the server picks a dock that has one: "No classic bikes at
  *   X now: changed to Y." Where nothing better is found, the first half alone is said.
- * - On the share bike, riding to the drop-off dock: no free slot there now, and the ride goes to the closest dock
- *   with room, found as the dock button's Closest dock finds it (lib/rideDock.ts findDock): "No free slots at X now."
+ * - On the share bike, riding to the drop-off dock: no free slot there now, and the ride goes to the dock with room
+ *   nearest that one, not the rider (lib/rideDock.ts findDock's `full`): "No free slots at X now."
  *   The bike leg then ends there (`tripDockedAt`), the walk on planned again from it; where that cannot be had, the
  *   dock is a stop on the way, as the dock button's is.
+ *
+ * Also looked at as the walk to the pick-up starts, near it (NEAR_DOCK_M) and once at it, where the riders' own bikes then leave, and once near the drop-off
+ * (DROPOFF_NEAR_M): a count is at most two minutes old at either. After arriving, the dock button stays until the
+ * rider has walked off (tripRide.ts dockLeaveStep).
  *
  * A party (Stephen, 2026-12-12; lib/dials.ts `party`) wants a bike and a slot for each: a pick-up dock with fewer bikes of
  * the kind than the party, or a drop-off with fewer free slots, is as short as an empty or full one ("Only 2 classic
@@ -35,6 +39,10 @@ import { transitOf } from "./transit.ts";
 
 /** How often the dock is looked at: the server's feed cache is 60 s. */
 export const DOCK_WATCH_MS = 60_000;
+/** The pick-up dock is looked at once more this near it, so a count just gone is not missed. Our default (unmeasured). */
+export const NEAR_DOCK_M = 100;
+/** The drop-off looked at once more with this much of the ride left (0.25 mi): our default (unmeasured). */
+export const DROPOFF_NEAR_M = 400;
 /** A dock of the same name this near the planned point is the planned dock: our default (unmeasured). */
 export const SAME_NAME_M = 150;
 /** With no dock of that name, the nearest this near is: a dock's own point and the line's end differ by a snap. Our default (unmeasured). */
@@ -51,6 +59,22 @@ export interface ShareDocks {
   bike: Bike;
   pickup: WatchedDock | null;
   dropoff: WatchedDock | null;
+}
+
+/** The drop-off changed on the way: the dock, the ride to it and the walk on from it. */
+export interface NewDropoff {
+  to: WatchedDock;
+  route: RouteResponse;
+  points: LonLat[];
+  walk: { part: OnwardPart; metres: number } | null;
+}
+
+/** A trip's share bike under way, kept on the device with the ride left going (lib/rideResume.ts). */
+export interface LeftBike {
+  undockAt: number;
+  dock?: NewDropoff;
+  /** Docked at the changed drop-off and walked away from: kept for the walk on from it. */
+  off?: true;
 }
 
 export type DockLeg = "pickup" | "dropoff";
@@ -108,7 +132,8 @@ export function watchPath(dock: WatchedDock): string | null {
 
 /**
  * One look at the planned dock: when it is short now for the `party` (dockOut) and not told of before (`told`, which
- * this adds it to), what is left there (0 for none); null otherwise, a failed look included.
+ * this adds it to), what is left there (0 for none); null otherwise, a failed look included. `counted`: given what is
+ * there at each good look, told of or not (the card's count).
  */
 export async function dockRunOut(
   leg: DockLeg,
@@ -117,21 +142,24 @@ export async function dockRunOut(
   told: Set<string>,
   docks: (path: string) => Promise<DocksAnswer | null>,
   party = 1,
+  counted?: (n: number) => void,
 ): Promise<number | null> {
   const key = dockKey(leg, dock);
-  if (told.has(key)) return null;
+  if (told.has(key) && !counted) return null;
   const path = watchPath(dock);
   const answer = path ? await docks(path).catch(() => null) : null;
   // Only live counts: a stale feed's (the operator's last word is old) could send the rider away from a dock that has bikes.
   if (!answer || answer.availability !== "live") return null;
   const found = findWatched(dock, answer.docks);
+  const n = dockCount(found, leg, bike);
+  if (n !== null) counted?.(n);
   if (told.has(key) || !dockOut(found, leg, bike, party)) return null;
   told.add(key);
-  return dockCount(found, leg, bike);
+  return n;
 }
 
 /** "2 classic bikes available", "1 free slot": a count a party is short of, in the plan's own words (lib/bikeshare.ts). */
-function leftWords(left: number, bike: Bike, leg: DockLeg): string {
+export function leftWords(left: number, bike: Bike, leg: DockLeg): string {
   if (leg === "dropoff") return left === 1 ? t("1 free slot") : t("{n} free slots", { n: left });
   if (bike === "ebike") return left === 1 ? t("1 e-bike available") : t("{n} e-bikes available", { n: left });
   return left === 1 ? t("1 classic bike available") : t("{n} classic bikes available", { n: left });
@@ -211,5 +239,18 @@ export function tripDockedAt(trip: RideTrip, was: WatchedDock, dock: WatchedDock
   const onward = trip.onward ?? [];
   const after = walk ? [walk.part, ...(onward[0]?.kind === "walk" ? onward.slice(1) : onward)] : onward;
   const shareDocks = trip.shareDocks ? { ...trip.shareDocks, dropoff: dock } : trip.shareDocks;
-  return { ...trip, finish, onward: after, shareDocks, boardingNote: trip.boardingNote === before ? now : trip.boardingNote };
+  return { ...trip, finish, onward: after, shareDocks, boardingNote: trip.boardingNote === before ? now : trip.boardingNote, ends: trip.ends === before ? now : trip.ends };
+}
+
+/**
+ * A trip taken up again on its share bike (Resume, Keep riding): no walk to the pick-up dock, the time since it was
+ * undocked (null once docked again), and the ride to the changed drop-off where there is one. `route` and `points` are the leg's own.
+ */
+export function backOnBike(leg: { route: RouteResponse; points: LonLat[]; trip: RideTrip }, bike: LeftBike): { route: RouteResponse; points: LonLat[]; trip: RideTrip; undockedAt: number | null } {
+  const { dock } = bike;
+  const undockedAt = bike.off ? null : bike.undockAt;
+  const trip = { ...leg.trip, approach: null };
+  const was = trip.shareDocks?.dropoff;
+  if (!dock || !was) return { route: leg.route, points: leg.points, trip, undockedAt };
+  return { route: dock.route, points: dock.points, trip: tripDockedAt(trip, was, dock.to, dock.walk, !!trip.sharePlan), undockedAt };
 }

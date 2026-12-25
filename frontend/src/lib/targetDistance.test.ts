@@ -128,33 +128,33 @@ test("the panel shows the two inputs at the top of the slider and not below it",
 test("the target distance's words say what it does, with miles first and kilometres in brackets", () => {
   const empty = panelView("trailmaxxing", startDials("trailmaxxing")).target!;
   assert.equal(empty.value, "");
-  assert.match(empty.hint, /^Optional: the calmest route at or under this\./);
-  assert.match(empty.hint, /Left empty, it may be up to 1\.6 times the usual route\./);
+  assert.match(empty.hint, /^Optional: aims for the calmest route within this\./);
+  assert.match(empty.hint, /Empty: up to 1\.6 times the usual route\./);
   // Novice and Nervous has no distance limit of its own (Stephen 2026-12-11: "No cap").
   const novice = panelView("novice", startDials("novice")).target!;
-  assert.equal(novice.hint, "Optional: the calmest route at or under this. Left empty, there is no distance limit.");
+  assert.equal(novice.hint, "Optional: aims for the calmest route within this. Empty: no limit.");
   // The description is read on every focus (the a11y review's N1): short, the detail under "How this works".
   assert.ok(empty.hint.length < DESCRIPTION_MAX_CHARS, `${empty.hint.length} characters`);
   assert.equal(empty.how, TARGET_HOW("trailmaxxing"));
-  assert.match(TARGET_HOW(), /fewest heavy-traffic roads and very high stress junctions first/);
-  assert.match(TARGET_HOW(), /goes past your target only where the extra miles avoid enough busy road/);
+  assert.match(TARGET_HOW(), /^First: the fewest heavy-traffic roads and very high stress junctions\./);
+  assert.match(TARGET_HOW(), /Goes past your target only to avoid enough busy road/);
   // OWNER-DECISIONS 435, "One rule": the miles up to the target are no longer free.
-  assert.match(TARGET_HOW(), /Up to your target, each extra mile must still avoid a tenth of a mile of busy road\./);
+  assert.match(TARGET_HOW(), /Up to your target, each extra mile must avoid a tenth of a mile of busy road\./);
   assert.match(TARGET_HOW(), /never past 1\.25 times it/);
   // Trailmaxxing's ceiling is measured from the target (Stephen 2026-12-11): its own 1.6 times, not 1.25.
   assert.match(TARGET_HOW("trailmaxxing"), /never past 1\.6 times it/);
   assert.match(TARGET_HOW("novice"), /never past 1\.25 times it/);
   // OWNER-DECISIONS 287(3): a target below the calm route gives the calm route, flagged (the spec review's NIT1).
-  assert.match(TARGET_HOW(), /If the calmest route is longer than your target, it is still the one chosen, and the route summary says how far over your target it is\./);
+  assert.match(TARGET_HOW(), /If even the calmest route is over your target, the summary says how far\./);
   assert.doesNotMatch(TARGET_HOW(), /makes it use busier roads/);
   const set = panelView("trailmaxxing", { ...startDials("trailmaxxing"), targetDistanceM: SIXTY }).target!;
   assert.equal(set.value, "60");
-  assert.match(set.hint, /Set to 60\.0 mi \(96\.6 km\)/);
+  assert.match(set.hint, /within 60\.0 mi \(96\.6 km\)/);
   // Soft, with a hard ceiling: on Trailmaxxing 1.6 times the target (Stephen 2026-12-11: the ceiling "should" be
   // "from target distance"); on every other ride type OWNER-DECISIONS 271's 1.25 times it.
-  assert.match(set.hint, /never past 96\.0 mi \(154\.5 km\)\./);
+  assert.match(set.hint, /Never past 96\.0 mi \(154\.5 km\)\./);
   const novice60 = panelView("novice", { ...startDials("novice"), targetDistanceM: SIXTY }).target!;
-  assert.match(novice60.hint, /never past 75\.0 mi \(120\.7 km\)\./);
+  assert.match(novice60.hint, /Never past 75\.0 mi \(120\.7 km\)\./);
   assert.ok(set.hint.length < DESCRIPTION_MAX_CHARS, `${set.hint.length} characters`);
   assert.doesNotMatch(set.hint, /no longer than/);
   // Metric in brackets in the rule too (the a11y review's N3).
@@ -211,9 +211,9 @@ test("a route where none fits the target says so, and how far over it is, in wor
   });
   const note = calmSearchNote(found) ?? "";
   // No brackets in brackets (the spec review's NIT1).
-  assert.match(note, /^No route within your target distance of 50\.0 mi \(80\.5 km\) was found\./);
+  assert.match(note, /^No route found within your target of 50\.0 mi \(80\.5 km\)\./);
   assert.doesNotMatch(note, /1\.25 times/, "within the ceiling: the ceiling is not mentioned");
-  assert.match(note, /This is the least stressful one found\. It is 7\.7 mi \(12\.3 km\) over your target\./);
+  assert.match(note, /This is the least stressful one\. 7\.7 mi \(12\.3 km\) over your target\./);
   assert.doesNotMatch(note, /shortest/);
   assert.match(announceRoute(found), /7\.7 mi \(12\.3 km\) over your target of 50\.0 mi \(80\.5 km\)\./);
   assert.equal(targetSaid(found), "7.7 mi (12.3 km) over your target of 50.0 mi (80.5 km).");
@@ -222,7 +222,7 @@ test("a route where none fits the target says so, and how far over it is, in wor
 test("a route past the target to avoid busier roads always says how far over it is", () => {
   // OWNER-DECISIONS 271: "always flags the overage", miles first.
   const over = route({ fits: false, target_distance_m: 80_467, target_distance_set: true, over_target_m: 4_828 });
-  assert.equal(calmSearchNote(over), "It is 3.0 mi (4.8 km) over your target, to avoid busier roads.");
+  assert.equal(calmSearchNote(over), "3.0 mi (4.8 km) over your target, to avoid busier roads.");
   assert.match(announceRoute(over), /3\.0 mi \(4\.8 km\) over your target of 50\.0 mi \(80\.5 km\)\./);
   // Never when it is within it, or with no target.
   const within = route({ fits: true, target_distance_m: 96_561, target_distance_set: true, over_target_m: 0 });
@@ -243,7 +243,7 @@ test("how far over is read from the answer's search or from a candidate's own fi
 
 test("a route found by a busier first route says why", () => {
   const note = calmSearchNote(route({ fits: true, fitted_at: 40, target_distance_m: 80_467, target_distance_set: true }, 78_000)) ?? "";
-  assert.match(note, /Your target distance of 50\.0 mi \(80\.5 km\) is shorter than the calmest route, so this one uses some busier roads to fit\./);
+  assert.match(note, /Uses some busier roads to fit your target of 50\.0 mi \(80\.5 km\)\./);
 });
 
 test("a busier first route is said where the route went past the target too", () => {
@@ -253,8 +253,8 @@ test("a busier first route is said where the route went past the target too", ()
     12_457,
   );
   const note = calmSearchNote(over) ?? "";
-  assert.match(note, /It is 0\.7 mi \(1\.2 km\) over your target/);
-  assert.match(note, /Your target distance of 7\.0 mi \(11\.3 km\) is shorter than the calmest route, so this one uses some busier roads to fit\./);
+  assert.match(note, /0\.7 mi \(1\.2 km\) over your target/);
+  assert.match(note, /Uses some busier roads to fit your target of 7\.0 mi \(11\.3 km\)\./);
   // No route fits: the least stressful one found is answered, and that note stands alone.
   const none = route(
     { fits: false, no_fit: true, limited: "target_distance", fitted_at: 40, target_distance_m: 11_265, target_distance_set: true, ceiling_m: 14_081, over_target_m: 1_192 },
@@ -270,10 +270,10 @@ test("no route within the target or the ceiling: said truthfully, with the 1.25 
   );
   assert.equal(
     calmSearchNote(past),
-    "No route within your target distance of 50.0 mi (80.5 km), or within 1.25 times it, was found. This is the least stressful one found. It is 18.6 mi (30.0 km) over your target.",
+    "No route found within your target of 50.0 mi (80.5 km), or 1.25 times it. This is the least stressful one. 18.6 mi (30.0 km) over your target.",
   );
   // Without the route's own length, the target and the overage say it.
-  assert.match(calmSearchNote({ ...past, distance_m: undefined } as never) ?? "", /or within 1\.25 times it/);
+  assert.match(calmSearchNote({ ...past, distance_m: undefined } as never) ?? "", /or 1\.25 times it/);
   // Exactly at the ceiling is within it.
   assert.doesNotMatch(calmSearchNote({ ...past, distance_m: 100_584 }) ?? "", /1\.25 times/);
   // On Trailmaxxing the ceiling is 1.6 times the target (Stephen 2026-12-11), and the note says the answer's own.
@@ -281,7 +281,7 @@ test("no route within the target or the ceiling: said truthfully, with the 1.25 
     { limited: "target_distance", no_fit: true, fits: false, target_distance_m: 80_467, ceiling_m: 128_747.2, over_target_m: 60_000 },
     140_467,
   );
-  assert.match(calmSearchNote(trail) ?? "", /or within 1\.6 times it, was found/);
+  assert.match(calmSearchNote(trail) ?? "", /or 1\.6 times it\./);
 });
 
 test("the no-fit sentence is said only when no_fit is true, whatever limited and fits say", () => {
@@ -291,7 +291,7 @@ test("the no-fit sentence is said only when no_fit is true, whatever limited and
     assert.doesNotMatch(note, /No route within/, String(no_fit));
     assert.doesNotMatch(note, /least stressful one found/, String(no_fit));
     // An older API's "target_distance" says how far, and claims no reason it may not have.
-    assert.equal(note, "It is 3.0 mi (4.8 km) over your target.", String(no_fit));
+    assert.equal(note, "3.0 mi (4.8 km) over your target.", String(no_fit));
   }
   const fits = route({ limited: null, no_fit: false, fits: true, target_distance_m: 80_467, over_target_m: 0 });
   assert.equal(calmSearchNote(fits), null);
@@ -301,11 +301,11 @@ test("a search stopped at the ceiling says a calmer, longer route may exist, wit
   const stopped = route({ limited: "ceiling", no_fit: false, fits: false, target_distance_m: 80_467, ceiling_m: 100_584, over_target_m: 4_828 });
   assert.equal(
     calmSearchNote(stopped),
-    "The calmer-route search stopped at the longest distance it allows, 62.5 mi (100.6 km), so a calmer, longer route may exist. It is 3.0 mi (4.8 km) over your target, to avoid busier roads.",
+    "The calmer-route search stopped at its 62.5 mi (100.6 km) limit. A calmer, longer route may exist. 3.0 mi (4.8 km) over your target, to avoid busier roads.",
   );
   assert.equal(
     calmSearchNote(route({ limited: "ceiling", ceiling_m: null })),
-    "The calmer-route search stopped at the longest distance it allows, so a calmer, longer route may exist.",
+    "The calmer-route search stopped at its distance limit. A calmer, longer route may exist.",
   );
   assert.doesNotMatch(calmSearchNote(stopped) ?? "", /No route within/);
 });
@@ -313,10 +313,10 @@ test("a search stopped at the ceiling says a calmer, longer route may exist, wit
 test("hills seeking at the top no longer stops the calmer-route search, and says nothing of it (OWNER-DECISIONS 298(3))", () => {
   assert.equal(calmSearchNote(route({ limited: "seeking" })), null);
   const over = route({ limited: null, fits: false, target_distance_m: 80_467, over_target_m: 4_828 });
-  assert.equal(calmSearchNote(over), "It is 3.0 mi (4.8 km) over your target, to avoid busier roads.");
+  assert.equal(calmSearchNote(over), "3.0 mi (4.8 km) over your target, to avoid busier roads.");
 });
 
 test("a long trip that could not be cut into legs says so; the span note is not said for Trailmaxxing's long trips", () => {
-  assert.match(calmSearchNote(route({ limited: "split" })) ?? "", /could not cut this long trip into legs/);
+  assert.match(calmSearchNote(route({ limited: "split" })) ?? "", /too long for the calmer-route search/);
   assert.match(calmSearchNote(route({ limited: "time" })) ?? "", /ran out of time/);
 });

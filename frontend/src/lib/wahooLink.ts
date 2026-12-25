@@ -13,8 +13,12 @@ export const CONNECT_PATH = "/auth/wahoo/start";
 export const RETURN_PARAM = "wahoo";
 
 export const WAHOO_LABEL = "Wahoo";
-export const WAHOO_HELP =
-  t("Connect your Wahoo account and Send to Wahoo adds routes, with turn cues, to the Wahoo app, which sends them to your ELEMNT. RouteMaker can only send routes: it reads nothing from your Wahoo but your account number.");
+export const WAHOO_HELP = [
+  t("Send to Wahoo adds routes, with turn cues, to the Wahoo app."),
+  t("The Wahoo app sends them to your ELEMNT."),
+  t("RouteMaker can only send routes."),
+  t("It reads nothing from your Wahoo but your account number."),
+];
 export const DISCONNECT_ASK = t("Disconnect Wahoo? The routes already sent stay in your Wahoo app.");
 export const DISCONNECTED = t("Wahoo disconnected.");
 export const READ_FAILED = t("Your Wahoo connection could not be checked just now.");

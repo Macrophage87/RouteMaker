@@ -10,6 +10,7 @@
  * GPX import or Clear does - records the ride as it was too, and undo restores
  * both: one step. The history holds snapshots, `{points}` or `{points, ride}`.
  */
+import { t } from "./i18n.ts";
 import { EditHistory, step, type Direction } from "./editHistory.ts";
 
 /** One entry of the undo history. */
@@ -90,6 +91,6 @@ export function movePoint<P>(points: readonly P[], index: number, point: P): P[]
 
 /** What a screen reader hears after an undo or a redo. */
 export function travelSaid(direction: Direction, pointCount: number): string {
-  const count = `${pointCount} ${pointCount === 1 ? "point" : "points"}`;
-  return `${direction === "undo" ? "Undone" : "Redone"}. The route has ${count}.`;
+  if (pointCount === 1) return direction === "undo" ? t("Undone. The route has 1 point.") : t("Redone. The route has 1 point.");
+  return direction === "undo" ? t("Undone. The route has {n} points.", { n: pointCount }) : t("Redone. The route has {n} points.", { n: pointCount });
 }

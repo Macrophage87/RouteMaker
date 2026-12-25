@@ -207,15 +207,14 @@ export function keptDetail(route: KeptRoute, now: number = Date.now()): string {
 export const KEEP_LABEL = (): string => t("Keep for offline");
 export const KEPT_HEADING = (): string => t("Routes kept for offline");
 export const KEPT_NONE_SHORT = (): string => t("No routes are kept.");
-export const KEPT_HOW = (): string => t("Under a route, press “Keep for offline” to keep it and the map along it on this device for places with no signal.");
+export const KEPT_HOW = (): string => t("Press “Keep for offline” under a route to keep it and its map.");
 export const KEPT_NONE = `${KEPT_NONE_SHORT()} ${KEPT_HOW()}`;
 export const KEPT_PRIVATE = (): string => t("Kept on this device only, until you remove them; never sent anywhere.");
 
 /** Below the list: what `navigator.storage.persisted()` said, and the iOS seven-day rule for a tab. */
-export function storageNote(persisted: boolean | null, installed: boolean): string {
-  const tab = installed ? "" : t(" In a browser tab, Safari may clear them after seven days without a visit; the installed app keeps them.");
-  if (persisted === true) return `${t("Your browser will keep them until you remove them.")}${tab}`;
-  return `${t("Your browser may clear them if the device runs short of space.")}${tab}`;
+export function storageNote(persisted: boolean | null, installed: boolean): string[] {
+  const kept = persisted === true ? t("Your browser will keep them until you remove them.") : t("Your browser may clear them if the device runs short of space.");
+  return installed ? [kept] : [kept, t("In a browser tab, Safari may clear them after 7 days without a visit."), t("The installed app keeps them.")];
 }
 
 export type KeepOutcome = "kept" | "partial" | "no-map" | "full" | "failed";
@@ -224,15 +223,15 @@ export type KeepOutcome = "kept" | "partial" | "no-map" | "full" | "failed";
 export function keepSaid(outcome: KeepOutcome, title: string): string {
   switch (outcome) {
     case "kept":
-      return `Kept for offline: ${title}, with the map along it. Open it from Save & load when there is no signal.`;
+      return `Kept for offline: ${title}, with its map. Open it from Save & load.`;
     case "partial":
-      return `Kept for offline: ${title}, with the map along the first part of it. Open it from Save & load when there is no signal.`;
+      return `Kept for offline: ${title}, with only the first part of its map. Open it from Save & load.`;
     case "no-map":
-      return `Kept ${title} for offline, but the map along it could not be saved; it needs a signal to show the map.`;
+      return `Kept ${title}, but not its map. The map needs a signal.`;
     case "full":
-      return `${MAX_KEPT} routes are kept, the most this app keeps. Remove one in Save & load first.`;
+      return `${MAX_KEPT} routes are kept, the most there can be. Remove one in Save & load.`;
     default:
-      return "The route could not be kept: this browser refused to store it.";
+      return "Not kept: this browser refused to store it.";
   }
 }
 
@@ -240,7 +239,7 @@ export const KEEPING_SAID = (): string => t("Keeping the route and the map along
 
 /** The planner's notice when the network is gone and a kept route answers. */
 export function offlineRouteNotice(route: KeptRoute, now: number = Date.now()): string {
-  return `No signal: this is the route you kept on ${keptDate(route.savedAt, now)}. It may be out of date; plan again when you have a signal.`;
+  return `No signal: your route kept on ${keptDate(route.savedAt, now)}. It may be out of date. Plan again with a signal.`;
 }
 
 export function removedSaid(title: string, left: number): string {

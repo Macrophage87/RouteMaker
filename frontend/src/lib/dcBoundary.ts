@@ -39,7 +39,7 @@ const POLYGONS: Ring[][] = DC_BOUNDARY.geometry.coordinates;
 
 /** In words, wherever the Mass Ride map is described (the legend, the planner). */
 export const MASS_DC_ONLY =
-  t("Mass Ride planning covers DC only for now. Outside the District of Columbia the map is grayed out and no riders-per-minute figures are drawn.");
+  t("Mass Ride planning covers DC only for now. Outside DC the map is gray, with no riders-per-minute figures.");
 
 /** The boundary's credit, under the legend (OWNER-DECISIONS 301, 306: every source a rider sees is named). */
 export const DC_BOUNDARY_CREDIT = t("District of Columbia boundary: © OpenStreetMap contributors (ODbL).");
@@ -154,8 +154,8 @@ export function dcMask() {
 }
 
 /**
- * The mask's two layers, bottom first: the coverage mask's grey (mapGlue.ts
- * COVERAGE_MASK_LAYERS), a little darker so the District reads as the one place this
+ * The mask's two layers, bottom first: a darker grey than the coverage mask's
+ * (mapGlue.ts coverageMaskLayers), so the District reads as the one place this
  * map plans, and a dashed edge, so the boundary is not told by the shading alone.
  * Shown only in Mass Ride mode.
  */

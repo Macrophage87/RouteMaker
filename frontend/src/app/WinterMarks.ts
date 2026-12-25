@@ -6,14 +6,12 @@
 import { useEffect, useState } from "react";
 import type { Map as MapLibreMap } from "maplibre-gl";
 import { cardLayer, setSource, tapCard, useMap } from "./mapOverlay.ts";
-import { WINTER_LEVELS, WINTER_SENT_EVENT } from "../lib/winterLevels.ts";
+import { WINTER_LEVELS, WINTER_MARKS_EVERY_MS, WINTER_SENT_EVENT } from "../lib/winterLevels.ts";
 import { t } from "../lib/i18n.ts";
 import { ROUTE_BOTTOM_LAYER } from "../lib/railLayer.ts";
 import { loadPlowStatus, plowFlakeIcon, plowGeoJson, plowLayerIds, plowLayers, PLOW_FLAKE_ICON, PLOW_FLAKE_RIM, PLOW_MIN_ZOOM, PLOW_SHADOW, PLOW_SHADOW_LAYER, PLOW_SOURCE, type PlowStatus } from "../lib/plowLines.ts";
 import { loadWinterMarks, WINTER_MARK_LOOK, winterMarkIcon, winterMarkIconId, winterMarksGeoJson, winterMarksLayer, winterMarkWords, WINTER_MARKS_LAYER, WINTER_MARKS_SOURCE, type WinterMark } from "../lib/winterMarks.ts";
 
-/** How often the marks are asked again with the map at rest, milliseconds. */
-export const WINTER_MARKS_EVERY_MS = 5 * 60_000;
 /** How far past the view's edges the box asked reaches, as a share of the view. */
 const PAD = 0.5;
 

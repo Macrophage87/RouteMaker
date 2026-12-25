@@ -109,7 +109,7 @@ export function BikeLoopPicker({ preset, dials, points, onPick, announce }: Bike
     }
     setFound({ start, preset, shapes: result.shapes });
     const n = result.shapes.length;
-    announce(n === 1 ? t("One loop found; it is planned now.") : t("{n} loops found; the first is planned now.", { n }));
+    announce(n === 1 ? t("1 loop found and planned.") : t("{n} loops found. The first is planned.", { n }));
     // The best shape is planned at once; the others are one press away.
     onPick(start, result.shapes[0]);
   };

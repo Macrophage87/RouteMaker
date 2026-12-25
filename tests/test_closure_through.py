@@ -80,7 +80,7 @@ class TestTheSplitEntry:
         }
         out = workzones.with_work_zones(body, plan)
         (split,) = [e for e in out["description"] if e["kind"] == "workzone"]
-        assert split["text"] == "Oak Street marked closed. Detour posted."
+        assert split["text"] == "Going around a closure on Oak Street."
         assert split["severity"] == "red" and split["street"] == "Oak Street"
         assert split["citation"].startswith("Source: ")
         assert 800 < split["from_m"] < 950
@@ -135,7 +135,7 @@ def test_the_answer_carries_the_standard_way_through_a_closure_it_goes_round(
     assert other is not None and other["closure_ids"] == ["md-c"]
     assert other["geometry"]["coordinates"][2] == [-77.04, NORTH]
     split = [e for e in body["description"] if e["kind"] == "workzone" and e["severity"] == "red"]
-    assert [e["text"] for e in split] == ["Side Road marked closed. Detour posted."]
+    assert [e["text"] for e in split] == ["Going around a closure on Side Road."]
 
 
 @db

@@ -21,6 +21,7 @@ from collections.abc import Iterable, Iterator, Mapping
 from typing import NamedTuple
 
 from .park_alerts import ORDINALS
+from .state_law import US_STATE_CODES
 
 FILE_NAME = "hpms-traffic.jsonl.gz"
 AGENCY = "hpms"
@@ -66,7 +67,8 @@ def _whole(value) -> int | None:
 # A route written out as a name ("STATE ROUTE 123", "US HWY 1 N"): the road's number, which says
 # nothing against the street name OSM has for it.
 _ROUTE_ONLY = re.compile(
-    r"(?:(?:INTERSTATE|STATE|COUNTY|US|U S|SR|CR|PA|WV|VA|MD|DE|FL|ROUTE|RTE?|HIGHWAY|HWY|ROAD|RD)"
+    rf"(?:(?:INTERSTATE|STATE|COUNTY|US|U S|SR|CR|{'|'.join(sorted(US_STATE_CODES))}"
+    r"|ROUTE|RTE?|HIGHWAY|HWY|ROAD|RD)"
     r"[\s.-]*)+\d+[A-Z]?(?:\s+(?:[NSEW]|NORTH|SOUTH|EAST|WEST|BUS(?:INESS)?|ALT|BYP(?:ASS)?))*",
     re.IGNORECASE,
 )

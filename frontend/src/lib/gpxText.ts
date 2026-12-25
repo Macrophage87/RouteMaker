@@ -3,7 +3,7 @@ import { climbKnown } from "./climbKnown.ts";
 import type { RouteProfile, RouteResponse } from "./api.ts";
 import { haversineM, type LonLat } from "./geo.ts";
 import { t } from "./i18n.ts";
-import { WHENS, carryingWords, fitSharpTurnWeight, fitTrailLevel, fitWaitWeight, hillsWords, offersEasyMtb, offersPaved, offersStopsAndTurns, seeksClimbs, stressWords, whenInSentence } from "./dials.ts";
+import { WHENS, carryingWords, fitSharpTurnWeight, fitTrailLevel, fitWaitWeight, hillsWords, offersAtvTrails, offersEasyMtb, offersPaved, offersStopsAndTurns, seeksClimbs, stressWords, whenInSentence } from "./dials.ts";
 import type { ExportDials, GpxExport } from "./gpx.ts";
 import { JOIN_GAP_M, type ImportNote, type ImportedPlan } from "./gpxPlan.ts";
 import { isMtb } from "./mtbMode.ts";
@@ -133,6 +133,8 @@ export function exportOf(route: ExportedRoute, points: readonly LonLat[], loop =
         ...(route.dials.paved === true && offersPaved(route.preset as PresetId) ? { paved: true } : {}),
         ...(level !== undefined ? { mtbLevel: level } : {}),
         ...(isMtb(route.preset as PresetId) && route.dials.mtb_preferred ? { mtbPreferred: route.dials.mtb_preferred } : {}),
+        // Mountain Bike's ATV trails, as the link carries it (atv=1).
+        ...(route.dials.atv_trails === true && offersAtvTrails(route.preset as PresetId) ? { atvTrails: true } : {}),
         ...(route.dials.out_and_back === true ? { outAndBack: true } : {}),
         // Plan's Fewer turns and wait weight, as the link carries them (fewerturns=1, waits=N).
         ...(route.dials.fewer_turns === true && offersStopsAndTurns(route.preset as PresetId) ? { fewerTurns: true } : {}),
@@ -166,54 +168,54 @@ function percent(share: number): number {
   return p;
 }
 
-/** Most waypoint names said in the sentence; the rest are counted. */
+/** Most waypoint names said in the line; the rest are counted. */
 export const WAYPOINT_NAMES_SAID = 8;
 
-/** "Its 3 named waypoints are marked on the map: Coffee, Water, Summit." The names are the file's, cleaned (gpxPlan.ts). */
+/** "3 waypoints on the map: Coffee, Water, Summit." The names are the file's, cleaned (gpxPlan.ts). */
 export function waypointsShownText(names: readonly string[]): string {
   const said = names.slice(0, WAYPOINT_NAMES_SAID).join(", ");
   const more = names.length > WAYPOINT_NAMES_SAID ? `, and ${names.length - WAYPOINT_NAMES_SAID} more` : "";
-  return names.length === 1 ? `Its named waypoint is marked on the map: ${said}.` : `Its ${names.length} named waypoints are marked on the map: ${said}${more}.`;
+  return `${names.length === 1 ? "1 waypoint" : `${names.length} waypoints`} on the map: ${said}${more}.`;
 }
 
 function noteText(note: ImportNote): string {
   switch (note.kind) {
     case "outside":
-      return `About ${percent(note.share)}% of it is outside the area this map covers and was left out.`;
+      return `${percent(note.share)}% left out: outside the map's area.`;
     case "joined":
-      return `Its ${note.parts} separate parts were joined into one route.`;
+      return `${note.parts} parts joined into one route.`;
     case "far-parts":
       return note.count === 1
-        ? `The plan follows its longest part; one other part lies more than ${milesText(JOIN_GAP_M)} from it and was left out.`
-        : `The plan follows its longest part; ${note.count} other parts lie more than ${milesText(JOIN_GAP_M)} from it and were left out.`;
+        ? `1 part left out: over ${milesText(JOIN_GAP_M)} from the longest part.`
+        : `${note.count} parts left out: over ${milesText(JOIN_GAP_M)} from the longest part.`;
     case "waypoints-unused":
       return note.count === 1
-        ? "One waypoint was not marked on the map: it has no name, lies outside the area, or is past the most the map marks."
-        : `${note.count} waypoints were not marked on the map: they have no name, lie outside the area, or are past the most the map marks.`;
+        ? "1 waypoint not shown: no name, outside the map's area, or too many."
+        : `${note.count} waypoints not shown: no name, outside the map's area, or too many.`;
     case "waypoints-shown":
       return waypointsShownText(note.names);
     case "skipped":
       return note.count === 1
-        ? "One point had no usable position and was skipped."
-        : `${note.count} points had no usable position and were skipped.`;
+        ? "1 point skipped: no usable position."
+        : `${note.count} points skipped: no usable position.`;
     case "preset-gone":
       return `Its ride type "${note.id}" is no longer offered.`;
     case "dense-route":
-      return `Its route has ${note.count} points, more than one plan can take, so it was followed as a track.`;
+      return `${note.count} route points, too many for a plan: followed as a track.`;
   }
 }
 
-/** Sentences about an opened file: what it became, and anything left out. */
+/** Lines about an opened file, one fact each: what it became, and anything left out. */
 export function importSentences(plan: ImportedPlan): string[] {
   const named = plan.name ? `"${plan.name}"` : "The file";
   const count = plan.points.length;
   const head =
     plan.source === "track"
       ? // No count: fitting adds points after this is said (GpxPanel), and the list shows them.
-        `${named} was a track of ${milesText(plan.referenceM)}; the route follows it, with points taken from its shape to edit.`
+        `${named}: a ${milesText(plan.referenceM)} track.`
       : plan.source === "route"
-        ? `${named} opened as a plan of its ${count} route points${plan.preset ? `, as ${presetSaid(plan.preset)}` : ""}.`
-        : `${named} had no track or route; its ${count} waypoints are the plan, in the file's order.`;
+        ? `${named}: ${count} route points${plan.preset ? `, as ${presetSaid(plan.preset)}` : ""}.`
+        : `${named}: no track or route. Its ${count} waypoints are the plan, in order.`;
   return [head, ...plan.notes.filter((note) => note.kind !== "preset-gone").map(noteText)];
 }
 
@@ -224,10 +226,7 @@ export function importSentences(plan: ImportedPlan): string[] {
 export function presetNotice(plan: Pick<ImportedPlan, "notes">): string | null {
   for (const note of plan.notes) {
     if (note.kind === "preset-gone") {
-      return (
-        `This file was planned as "${note.id}", a ride type RouteMaker no longer offers, ` +
-        `so it opened as ${presetSaid("default")}. Choose another ride type if you like.`
-      );
+      return `Its ride type, "${note.id}", is no longer offered. Opened as ${presetSaid("default")}.`;
     }
   }
   return null;
@@ -243,28 +242,31 @@ export const FIDELITY_WARN_BELOW = 0.9;
 
 export interface FidelityNotice {
   warn: boolean;
-  text: string;
+  /** One fact a line. */
+  lines: string[];
 }
 
 export function fidelityNotice(f: Fidelity, followedAs?: PresetId, exactly = false): FidelityNotice {
   const followed = percent(f.trackCovered);
   const onTrack = percent(f.routeOnTrack);
-  const head = `The route follows ${followed}% of the file's track to within ${feetText(FIDELITY_WITHIN_M)}`;
+  const head = `The route follows ${followed}% of the file's track, within ${feetText(FIDELITY_WITHIN_M)}`;
   const close = f.trackCovered >= FIDELITY_WARN_BELOW && f.routeOnTrack >= FIDELITY_WARN_BELOW;
   // The route is the file's own line (core/follow.py): it parts from it only where the ride type cannot ride it.
   if (followedAs) {
     const as = presetSaid(followedAs);
-    if (close) return { warn: false, text: `The route follows the file's track, rated for ${as}.` };
-    const why = exactly ? `the map has no way there for ${as}` : `the map has no way there for ${as}, or bikes may not ride it`;
-    return { warn: true, text: `${head}, rated for ${as}; where the faint line parts from it, ${why}.` };
+    if (close) return { warn: false, lines: [`The route follows the file's track, rated for ${as}.`] };
+    const why = exactly ? `no way there for ${as}` : `no way there for ${as}, or bikes may not ride it`;
+    return { warn: true, lines: [`${head}.`, `Rated for ${as}.`, "The faint line is the file's track.", `Where they part: ${why}.`] };
   }
-  if (close) return { warn: false, text: `${head}.` };
-  const extra = f.routeOnTrack < FIDELITY_WARN_BELOW ? `, and ${100 - onTrack}% of the route is off it` : "";
+  if (close) return { warn: false, lines: [`${head}.`] };
   return {
     warn: true,
-    text:
-      `${head}${extra}. The faint line is the file's track: drag or add points where the two part, ` +
-      "or try another ride type, since each one weighs streets and trails differently.",
+    lines: [
+      `${head}.`,
+      ...(f.routeOnTrack < FIDELITY_WARN_BELOW ? [`${100 - onTrack}% of the route is off the track.`] : []),
+      "The faint line is the file's track.",
+      "To match it, move or add points, or try another ride type.",
+    ],
   };
 }
 
@@ -275,19 +277,20 @@ export function fidelityNotice(f: Fidelity, followedAs?: PresetId, exactly = fal
 export function againstTrafficNotice(
   stretches: readonly { name: string | null; distance_m: number }[] | null | undefined,
   exactly = true,
-): string | null {
+): string[] | null {
   if (!stretches?.length) return null;
   const said = stretches.slice(0, 3).map((s) => `${s.name ?? "an unnamed street"} (${formatDistance(s.distance_m)})`);
   if (stretches.length > 3) said.push(`${stretches.length - 3} more`);
   const list = said.length > 1 ? `${said.slice(0, -1).join(", ")} and ${said.at(-1)}` : said[0];
-  if (exactly) return `The file rides against one-way traffic on ${list}. The route follows it there, so take care.`;
-  return `The file rides against one-way traffic on ${list}. The route goes round it there.`;
+  return [`The file rides against one-way traffic on ${list}.`, exactly ? "The route follows it there: take care." : "The route goes around it there."];
 }
 
 /** Plan's manual mode for an opened file (Stephen 2026-10-17, a road the police close for a parade). */
 export const FOLLOW_EXACT_SAID = "Follow the file exactly, even where bikes may not ride";
-export const FOLLOW_EXACT_HINT =
-  "The route rides one-ways against traffic and roads closed to bikes where the file does. Use it only where those roads are closed for your ride, such as a police-escorted parade.";
+export const FOLLOW_EXACT_HINT = [
+  "Rides against one-way traffic and on roads closed to bikes, where the file does.",
+  "Use it only where those roads are closed for your ride, such as an escorted parade.",
+];
 
 /**
  * What fitting took out (gpxPlan.ts, nextFitStep): points the route could
@@ -297,8 +300,5 @@ export const FOLLOW_EXACT_HINT =
  */
 export function prunedNotice(count: number): string {
   const points = count === 1 ? "1 point" : `${count} points`;
-  return (
-    `Took out ${points} the route could reach only by looping round or riding out and back: ` +
-    "the file goes a way this ride type does not ride there, so the route goes its own way."
-  );
+  return `Took out ${points}: this ride type does not ride the file's way there.`;
 }

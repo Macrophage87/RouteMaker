@@ -116,6 +116,14 @@ fi
 [ "$1" = s3 ] || exit 1
 # A box that has powered off sends nothing more.
 [ -e "$FAKE_DIR/powered_off" ] && exit 1
+# FAKE_DIR/progress_fails: no copy to or from RUN_URL/progress/ goes through; s3_fails: none of
+# the object whose name it holds.
+case "$*" in "s3 cp "*s3://*/progress/*)
+  [ ! -e "$FAKE_DIR/progress_fails" ] || { echo "upload failed: no network" >&2; exit 1; }
+  if [ -s "$FAKE_DIR/s3_fails" ]; then
+    case "$*" in *"$(cat "$FAKE_DIR/s3_fails")"*) echo "no network" >&2; exit 1 ;; esac
+  fi ;;
+esac
 case "$2" in
   ls)
     # --recursive: every object under the prefix, by its whole key; a size from
@@ -275,8 +283,8 @@ case "$1" in
     # refresh_places.py in the worktree mounted at /work: it changes two of the tree's files
     # and writes the census into HOME (/after). FAKE_DIR/places_fails: it fails;
     # places_fails_once: this once; places_replace: this once the rebuild replaces the extract
-    # under it; places_hang: it goes on for a minute; places_fails_late: the first fails after
-    # that many seconds and the next hangs.
+    # under it; places_hang: it goes on for a minute, or the seconds in it; places_fails_late: the
+    # first fails after that many seconds and the next hangs.
     while [ $# -gt 0 ]; do
       [ "$1" = -v ] && case "$2" in
         *:/work) tree=${2%:/work} ;;
@@ -296,7 +304,7 @@ case "$1" in
       mv "$root/extracts/new" "$root/extracts/source.osm.pbf"
       sleep 60
     fi
-    [ ! -e "$FAKE_DIR/places_hang" ] || sleep 60
+    if [ -e "$FAKE_DIR/places_hang" ]; then n=$(cat "$FAKE_DIR/places_hang"); sleep "${n:-60}"; fi
     echo new >"$tree/frontend/src/amenity-data/food.json"
     echo new >"$tree/src/core/geodata/barriers.json"
     echo census >"$after/barrier-census-2026-12-01.md"
@@ -309,6 +317,25 @@ case "$1" in
     service=$1; shift
     all="$*"
     case "$all" in
+      # The staging schema as box_progress.py sees it, all of it in FAKE_DIR/staging_schema:
+      # "<comment> <segment rows> <border crossings> <steps done>". pg_dump writes that file out and
+      # pg_restore of the bucket's copy (mounted at /cloud-in) puts it back.
+      *obj_description*) cut -d' ' -f1 "$FAKE_DIR/staging_schema" 2>/dev/null ;;
+      *"count(*) FROM staging.rebuild_step"*) cut -d' ' -f4 "$FAKE_DIR/staging_schema" ;;
+      *pg_total_relation_size*) echo 1000 ;;
+      *"count(*) FROM staging.segment"*) cut -d' ' -f2 "$FAKE_DIR/staging_schema" ;;
+      *"count(*) FROM staging.border_crossing"*) cut -d' ' -f3 "$FAKE_DIR/staging_schema" ;;
+      *"DROP SCHEMA IF EXISTS staging"*)
+        [ ! -e "$FAKE_DIR/progress_sql_fails" ] || { echo "psql: starting up" >&2; exit 2; }
+        rm -f "$FAKE_DIR/staging_schema" ;;
+      *pg_dump*lock-wait-timeout*)
+        [ ! -e "$FAKE_DIR/progress_dump_fails" ] || { echo "pg_dump: error: no" >&2; exit 1; }
+        cat "$FAKE_DIR/staging_schema" ;;
+      *pg_restore*/cloud-in/progress.dump*)
+        [ ! -e "$FAKE_DIR/progress_restore_hangs" ] || sleep 60
+        [ ! -e "$FAKE_DIR/progress_restore_fails" ] || { echo "connection lost" >&2; exit 1; }
+        cp "$(sed -n 's|^ *- "\(.*\):/cloud-in:ro"$|\1|p' compose.override.yaml)/progress.dump" \
+          "$FAKE_DIR/staging_schema" ;;
       # The rebuild's cgroup (FAKE_DIR/memory_events: its oom_kill line).
       *memory.events*) cat "$FAKE_DIR/memory_events" 2>/dev/null || echo "oom_kill 0" ;;
       # The pipeline's own pre-flight. FAKE_DIR/no_rebuild_preflight: a build without it;
@@ -398,6 +425,18 @@ case "$1" in
         echo '{"adjustment_id": "x"}' | gzip >"$root/rebuild/noteless/noteless-ratings.jsonl.gz"
         echo '{"stretches": 1}' >"$root/rebuild/noteless/noteless-ratings-summary.json"
         echo '{"adjustment_id": "y"}' | gzip >"$root/rebuild/noteless/unshown-notes.jsonl.gz" ;;
+      # What there is to rate (--rate-areas). FAKE_DIR/rating_export_fails, junction_export_fails.
+      *"manage.py rating_export"* | *"manage.py junction_export"*)
+        what=${all#*manage.py }; what=${what%% *}
+        [ -e "$FAKE_DIR/${what}_fails" ] && { echo "$what: no road" >&2; exit 1; }
+        d="$root/rebuild/to-rate"; mkdir -p "$d/junctions"
+        if [ "$what" = junction_export ]; then
+          echo j2 | gzip >"$d/junctions/items.jsonl.gz"
+          echo "junction	node" >"$d/junctions/junction-nodes.tsv"
+        else
+          echo w1 | gzip >"$d/ways-to-rate.jsonl.gz"; echo g1 | gzip >"$d/groups-to-rate.jsonl.gz"
+          echo '{"ways": 1}' >"$d/to-rate-summary.json"
+        fi ;;
       *"manage.py build_climbs"* | *"manage.py build_intervals"*)
         # FAKE_DIR/<what>_fails: that builder fails.
         what=${all#*manage.py build_}; what=${what%% *}
@@ -409,7 +448,9 @@ case "$1" in
         [ -d "$FAKE_DIR/new_tiles" ] && cp -r "$FAKE_DIR/new_tiles/." "$root/elevation/"
         # The graphs the rebuild writes (built_tiles), put back after the restore cleared tiles/.
         [ -d "$root/../built-tiles" ] && mkdir -p "$root/tiles" \
-          && cp -r "$root/../built-tiles/." "$root/tiles/"
+          && cp -rn "$root/../built-tiles/." "$root/tiles/"
+        # FAKE_DIR/on_fire: what the rebuild makes once fired (tests/test_cloud_progress.py).
+        [ ! -x "$FAKE_DIR/on_fire" ] || "$FAKE_DIR/on_fire" "$root"
         [ -e "$FAKE_DIR/rebuild_now_fails" ] && { echo "already in flight" >&2; exit 1; }
         # pipeline.census_setting at LOAD_REFERENCE_DATA: with the Census folder set in the
         # override, the folder mounted at /census is recorded and setting.json written to the
@@ -547,6 +588,8 @@ def fake(tmp_path):
         "CLOUD_SEND_BACKOFF_S": "0",
         "CLOUD_DF": str(bin_dir / "df"),
         "CLOUD_RETRY_S": "0",
+        "CLOUD_BOX_ID": "i-0aaaaaaaaaaaaaaaa",
+        "CLOUD_PROGRESS_FLOOR_GB": "0",
         # an r7i.2xlarge's 64 GiB (a test may give another)
         "CLOUD_MEMINFO": str(state / "meminfo"),
         "AWS_DEFAULT_REGION": "us-west-2",
@@ -1051,6 +1094,27 @@ def test_send_refuses_a_reference_folder_missing_a_live_count_source(fake, home)
     assert send(fake, home).returncode == 0
 
 
+def test_send_reads_count_agencies_across_both_files_one_line_and_empty(fake, home) -> None:
+    """volume.json and roadway.json are one-line files of hundreds of MB (2026-12-24), read
+    with Python, not `grep -o`: the agencies of both files count, and an empty file is none."""
+    _, data = home
+    (fake.dir / "live_sources").write_text("ddot\nmdot-sha\nvdot\n")
+    (data / "reference" / "volume.json").write_text(
+        '[{"id":"a","agency":"vdot"},{"agency":  "ddot", "n": 1}]' * 3
+    )
+    (data / "reference" / "roadway.json").write_text("")
+    done = send(fake, home)
+    assert done.returncode == 2 and "no traffic counts from mdot-sha, which" in done.stderr
+
+    (data / "reference" / "roadway.json").write_text('{"agency": "mdot-sha"}')
+    assert send(fake, home).returncode == 0
+
+    (data / "reference" / "roadway.json").unlink()
+    (data / "reference" / "roadway.json").mkdir()  # unreadable: refused, not read as none
+    done = send(fake, home)
+    assert done.returncode == 2 and "could not read the traffic-count agencies" in done.stderr
+
+
 @pytest.mark.parametrize(
     "body, message",
     [
@@ -1458,7 +1522,9 @@ def test_a_memory_cap_that_leaves_postgis_no_room_is_refused_before_anything(fak
     assert done.returncode == 2
     assert "Test 7 of 9: the rebuild's memory cap (44G) leaves PostGIS its 4G" in done.stderr
     assert "--rebuild-memory" in done.stderr and "31250 MiB" in done.stderr
-    assert "--recursive" not in fake.calls() and "compose" not in fake.calls(), "nothing done"
+    # "docker compose", not "compose": a logged PATH may name a folder such as PHP's composer.
+    calls = fake.calls()
+    assert "--recursive" not in calls and "docker compose" not in calls, "nothing done"
 
 
 def test_on_a_small_box_postgis_settings_fit_what_the_cap_leaves(fake, home) -> None:
@@ -2433,7 +2499,7 @@ def test_the_room_counts_what_prune_early_frees_and_the_gate_is_the_pipelines(fa
 
 def test_the_gate_check_is_made_by_the_pipelines_own_function() -> None:
     script = BOX.read_text()
-    assert "tiles_py gate --total" in script and "import ESTIMATED_BYTES" in script
+    assert "tiles_py gate --total" in script and "import estimated_bytes" in script
     assert "check_disk_gate" not in script, "the pure function, on the numbers the box works out"
 
 
@@ -3452,6 +3518,7 @@ def test_the_import_refuses_a_stage_inside_the_checkout(fake, result) -> None:
         REPO / "scripts" / "cloud" / "box-report.sh",
         REPO / "scripts" / "cloud" / "box-anthropic-token.sh",
         REPO / "scripts" / "cloud" / "box-idle-stop.sh",
+        REPO / "scripts" / "cloud" / "launch.sh",
     ],
     ids=lambda p: p.name,
 )
@@ -6781,3 +6848,127 @@ def test_a_resumed_run_keeps_a_finished_change_report(fake, home) -> None:
     assert done.returncode == 0, done.stdout + done.stderr
     assert fake.calls().count("manage.py change_report") == asked, "not made again"
     assert (fake.in_bucket("out") / "change-report.html").read_text() == made
+
+
+def test_a_runs_own_limits_are_its_options(fake, home) -> None:
+    places_beside(fake, home, "doing\nsucceeded\n")
+    (fake.dir / "places_hang").write_text("4")  # still going when the build is done
+
+    done, _ = box(
+        fake, "--places-limit-min", "240", "--report-wait-min", "90", CLOUD_POLL_S="1",
+        CLOUD_PLACES_LIMIT_S="1",
+    )  # fmt: skip
+
+    assert done.returncode == 0, done.stdout + done.stderr
+    assert "waiting for the places files started beside the build, 14400 s at most" in done.stdout
+    assert "WARNING: no places" not in done.stdout
+
+
+def test_a_box_without_the_disk_the_launch_names_refuses_before_fetching(fake, home) -> None:
+    assert send(fake, home).returncode == 0
+    (fake.dir / "df").write_text(f"{300 * GIB} {60 * GIB} {240 * GIB}\n")
+
+    done, _ = box(fake, "--disk-gb", "260", "--preflight-only")
+
+    assert done.returncode == 2
+    assert "240 GB free" in done.stderr and "with 260 GB (--disk-gb)" in done.stderr
+    (fake.dir / "df").write_text(f"{400 * GIB} {20 * GIB} {380 * GIB}\n")
+    done, _ = box(fake, "--disk-gb", "260", "--preflight-only")
+    assert done.returncode == 0, done.stdout + done.stderr
+
+
+@pytest.mark.parametrize("option", ["--places-limit-min", "--report-wait-min", "--disk-gb"])
+def test_the_box_takes_a_limit_as_a_whole_number_only(fake, home, option) -> None:
+    done, _ = box(fake, option, "0")
+    assert done.returncode == 2 and f"{option} must be a whole number" in done.stderr
+
+
+TO_RATE = {
+    "ways-to-rate.jsonl.gz",
+    "groups-to-rate.jsonl.gz",
+    "to-rate-summary.json",
+    "junctions-to-rate.jsonl.gz",
+    "junction-nodes.tsv",
+}
+
+
+def to_rate_sent(fake) -> set[str]:
+    """The files to rate in out/, each on MANIFEST.txt's extras= line and in SHA256SUMS."""
+    out = fake.in_bucket("out")
+    found = {p.name for p in out.iterdir()} & TO_RATE
+    extras = re.search(r"^extras=(.*)$", (out / "MANIFEST.txt").read_text(), re.M).group(1)
+    assert found == set(extras.split()) & TO_RATE
+    assert all(f" {name}\n" in (out / "SHA256SUMS").read_text() for name in found)
+    return found
+
+
+def test_the_box_writes_what_there_is_to_rate_in_the_areas_named(fake, home) -> None:
+    done, _ = box_run_with_extract(fake, home, "--rate-areas", "dc-baltimore")
+
+    assert done.returncode == 0, done.stdout + done.stderr
+    assert to_rate_sent(fake) == TO_RATE
+    calls = fake.calls()
+    assert (
+        "rating_export --schema live --areas dc-baltimore --pbf /data/extracts/source.osm.pbf"
+        in calls
+    )
+    assert "junction_export --unrated --area dc-baltimore" in calls
+    assert calls.index("rating_export") < calls.index("ALTER SCHEMA live RENAME TO staging")
+
+
+def test_nothing_is_written_to_rate_unless_asked(fake, home) -> None:
+    done, _ = box_run_with_extract(fake, home)
+
+    assert done.returncode == 0, done.stdout + done.stderr
+    assert to_rate_sent(fake) == set()
+    assert "rating_export" not in fake.calls() and "junction_export" not in fake.calls()
+
+
+@pytest.mark.parametrize(
+    "failing, left",
+    [("rating_export", {n for n in TO_RATE if "junction" in n}),
+     ("junction_export", {n for n in TO_RATE if "junction" not in n})],
+)  # fmt: skip
+def test_a_list_to_rate_that_fails_is_said_and_the_map_still_goes_home(
+    fake, home, failing, left
+) -> None:
+    (fake.dir / f"{failing}_fails").touch()
+
+    done, _ = box_run_with_extract(fake, home, "--rate-areas", "dc-baltimore")
+
+    assert done.returncode == 0, done.stdout + done.stderr
+    what = "roads" if failing == "rating_export" else "junctions"
+    assert f"WARNING: no {what} to rate from this run" in done.stdout
+    assert to_rate_sent(fake) == left
+
+
+def test_a_reclaim_during_the_after_step_has_it_done_again_on_return(
+    fake, home, spot_notice
+) -> None:
+    """AWS takes the box back: Docker stops first, so the lists to rate fail as warnings."""
+    failing = [fake.dir / "rating_export_fails", fake.dir / "junction_export_fails"]
+    for flag in failing:
+        flag.touch()
+    rate = ("--rate-areas", "dc-baltimore")
+
+    cut, _ = box_run_with_extract(fake, home, *rate, CLOUD_IMDS=spot_notice)
+
+    assert cut.returncode != 0 and "AWS is taking the box back" in cut.stderr
+    state = fake.root / "home" / "cloud-runs" / "cloud-20261011" / "state"
+    assert (state / "wait.done").exists() and not (state / "after.done").exists()
+    assert boot_lines(fake) and not fake.in_bucket("failed").exists()
+
+    for flag in failing:
+        flag.unlink()
+    done, _ = box(fake, "--from-boot")
+    assert done.returncode == 0, done.stdout + done.stderr
+    assert to_rate_sent(fake) == TO_RATE
+
+
+def test_an_area_to_rate_that_is_not_built_is_refused_at_the_start(fake, home) -> None:
+    assert send(fake, home).returncode == 0
+
+    done, _ = box(fake, "--rate-areas", "west-virginia", "--preflight-only")
+
+    assert done.returncode == 2
+    assert "--rate-areas names west-virginia, which this run does not build" in done.stderr

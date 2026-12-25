@@ -463,7 +463,7 @@ def test_a_flagged_permit_is_drawn_with_no_heading_or_spoken_cue() -> None:
     out = workzones.with_work_zones(body, plan, now=NOW)
     (row,) = out["work_zones"]["closures"]
     assert row["effect"] == "possible" and not row["can_bypass"]
-    assert row["effect_text"].startswith("A permit allows closing the road")
+    assert row["effect_text"] == "It may be open. Your route was not changed."
     # Its card never says the road is closed (the stored title does).
     assert row["title"] == "K Street NW: may close"
     assert row["when_text"].startswith("Permit allows closing")

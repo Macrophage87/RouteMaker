@@ -1134,8 +1134,8 @@ HAZARDS = """<h2 id="hazards">Hazard reports</h2>
 <ul>
 <li>A signed-in rider who is allowed to suggest changes picks a level and says what happened, in up to
 500 characters (our default).</li>
-<li><strong>Caution:</strong> riders have had problems here; take care. Drawn as a dotted rail.</li>
-<li><strong>Warning:</strong> riders have had serious problems here. Drawn as a dash-dot rail.</li>
+<li><strong>Caution:</strong> riders had problems here. Drawn as a dotted rail.</li>
+<li><strong>Warning:</strong> riders had serious problems here. Drawn as a dash-dot rail.</li>
 <li>Nothing shows until a reviewer approves it. A reviewer can also delete it, or put it to the
 community as a poll.</li>
 <li>Both levels stay routable. They warn; they do not steer the route. Only Avoid takes a stretch out.</li>

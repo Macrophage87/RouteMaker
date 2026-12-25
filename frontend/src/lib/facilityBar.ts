@@ -7,7 +7,7 @@
  */
 import { wholePercents, type StressMetres } from "./stressBar.ts";
 import type { StressSpan } from "./api.ts";
-import { FACILITIES, HIGH_STRESS_LANE_MIN_TIER } from "../stressStyle.js";
+import { FACILITIES, facilityColour, HIGH_STRESS_LANE_MIN_TIER } from "../stressStyle.js";
 
 export type FacilityKey = "path" | "protected" | "lane" | "none" | "unknown";
 export type FacilityMetres = Partial<Record<FacilityKey, number>>;
@@ -22,15 +22,15 @@ export interface FacilityRow {
   percent: number;
 }
 
-/** A rail's colour on the map (stressStyle.js, FACILITIES): the bar and its swatches use the same, so they match the rails. */
+/** A rail's colour on the map now, light or dark (stressStyle.js, facilityColour): the bar and its swatches use the same, so they match the rails. */
 function railColour(facility: string): string {
-  return (FACILITIES.find((f: { facility: string }) => f.facility === facility) as { color: string }).color;
+  return facilityColour(FACILITIES.find((f: { facility: string }) => f.facility === facility));
 }
 
 export const FACILITY_CLASSES: readonly Omit<FacilityRow, "metres" | "fraction" | "percent">[] = [
-  { key: "path", label: "Traffic-free path", hint: "Off-road paths, and roads closed to cars", color: railColour("path") },
-  { key: "protected", label: "Protected bike lane", hint: "Separated from traffic by posts, curbs or parking", color: railColour("protected") },
-  { key: "lane", label: "Painted lane (no separation)", hint: "Marked with paint only", color: railColour("lane") },
+  { key: "path", label: "Traffic-free path", hint: "Off-road paths, and roads closed to cars", get color() { return railColour("path"); } },
+  { key: "protected", label: "Protected bike lane", hint: "Separated from traffic by posts, curbs or parking", get color() { return railColour("protected"); } },
+  { key: "lane", label: "Painted lane (no separation)", hint: "Marked with paint only", get color() { return railColour("lane"); } },
   { key: "none", label: "Street, no bike lane", hint: "Sharrows count here", color: "#6b7280" },
   { key: "unknown", label: "Not rated", hint: "No facility rating on these segments", color: "#c4c7cc" },
 ];

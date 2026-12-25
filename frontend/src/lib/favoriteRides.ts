@@ -2,7 +2,7 @@
  * Favorite ride types (Stephen, 2026-10-19: "Allow users to select favorite ride types that appear
  * first when selecting ride mode").
  *
- * A star on each ride type's card, in Go's More ride types and in Plan's ride type dialog, marks it a
+ * A star on each ride type under More rides, in Go and in Plan, marks it a
  * favorite; the favorites are listed first, under their own heading, in the order they were starred.
  * Nothing is added to Go's main screen. Kept on this device (localStorage) and, signed in, in the
  * account's saved settings (lib/accountSettings.ts "favorites"), so they follow the rider.
@@ -164,7 +164,8 @@ export const FavoriteStar = planScoped(function FavoriteStar({ id, on, onToggle 
       strokeLinejoin: "round",
       "aria-hidden": "true",
       focusable: "false",
-      dangerouslySetInnerHTML: { __html: ICON_PATHS.star },
+      // Without the drawing's own tint: hollow or solid, by the svg's fill, is what says it is a favorite.
+      dangerouslySetInnerHTML: { __html: ICON_PATHS.star.replace(/ fill='.*?' fill-opacity='.*?'/, "") },
     }),
   );
 });

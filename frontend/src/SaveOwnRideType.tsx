@@ -38,7 +38,7 @@ export const ShareSettings = planScoped(function ShareSettings({ preset, dials, 
   const id = useId();
   const copy = async () => {
     const done = await copyText(shareJson(matching?.name ?? presetLabel(preset), preset, dials), navigator.clipboard, selectionCopy);
-    setSaid(done ? t("Copied. Send it to anyone; they paste it here and press Load.") : t("Could not copy."));
+    setSaid(done ? t("Copied. Whoever you send it to pastes it here and presses Load.") : t("Could not copy."));
   };
   const load = () => {
     const read = readShareJson(pasted);

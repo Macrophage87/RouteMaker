@@ -13,7 +13,7 @@
  */
 import type { LonLat } from "./geo.ts";
 import { t } from "./i18n.ts";
-import { hexToRgb, rasterise, type Raster, type Rgb } from "./stationIcons.ts";
+import { hexToRgb, inPolygon, nearPath, rasterise, type Pt, type Raster, type Rgb } from "./stationIcons.ts";
 import type { NearestPlace } from "./nearest.ts";
 import { openNowText, type StopCardWords } from "./stopCard.ts";
 import { APPROXIMATE_SHORT } from "./waterRestrooms.ts";
@@ -204,20 +204,22 @@ export const CAMPSITE_ICON_PX = 26;
 /** Where they crowd, the ones to count on when tired are kept: hiker-biker first, a needed reservation last. */
 const CROWD_ORDER: Record<CampsiteKind, number> = { h: 0, f: 1, p: 2, u: 3, r: 4 };
 
-/** The icon: a dark green tent with its door open, a white edge round it, so it reads on the light and the dark map. */
+const TENT: readonly Pt[] = [[0.5, 0.25], [0.12, 0.84], [0.88, 0.84]];
+const TENT_DOOR: readonly Pt[] = [[0.5, 0.45], [0.35, 0.89], [0.65, 0.89]];
+
+/** The icon: a dark green tent, its poles crossed at the top and its door open, a white edge round it, so it reads on the light and the dark map. */
 export function campsiteIcon(pixelRatio = 2, cssSize = CAMPSITE_ICON_PX): Raster {
   const size = Math.round(cssSize * pixelRatio);
   const white = hexToRgb("#ffffff");
   const fill = hexToRgb(CAMPSITE_COLOUR);
-  /** Inside a triangle on the base line, `half` wide each side at its foot, its top at `top` (shares of the size). */
-  const inTent = (x: number, y: number, top: number, foot: number, half: number) => {
-    const down = (y / size - top) / (foot - top);
-    return down >= 0 && down <= 1 && Math.abs(x / size - 0.5) <= half * down;
-  };
-  return rasterise(size, pixelRatio, (x, y): Rgb | null => {
-    if (!inTent(x, y, 0.04, 0.94, 0.5)) return null;
-    if (!inTent(x, y, 0.18, 0.86, 0.38)) return white;
-    return inTent(x, y, 0.46, 0.86, 0.15) ? white : fill;
+  /** On the tent, its outline drawn with a pen `pen` wide. */
+  const inTent = (x: number, y: number, pen: number) =>
+    inPolygon(x, y, TENT) || nearPath(x, y, pen, ...TENT, TENT[0]) || nearPath(x, y, pen, [0.43, 0.15], [0.5, 0.25], [0.57, 0.15]);
+  return rasterise(size, pixelRatio, (px, py): Rgb | null => {
+    const x = px / size;
+    const y = py / size;
+    if (inTent(x, y, 0.08)) return inPolygon(x, y, TENT_DOOR) ? white : fill;
+    return inTent(x, y, 0.195) ? white : null;
   });
 }
 

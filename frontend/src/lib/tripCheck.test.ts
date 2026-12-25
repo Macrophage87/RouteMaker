@@ -22,11 +22,37 @@ test("only the trips with transit are checked: Walk has none", () => {
 });
 
 test("the trip ridden is its plan's key; its arrival is read at the first check", () => {
-  assert.deepEqual(checkedTripOf({ key: "k-orange" }), { key: "k-orange", arrivesAt: null });
+  assert.deepEqual(checkedTripOf({ key: KEYED(ORANGE), options: [opt(ORANGE, 1800, true)] }), { key: KEYED(ORANGE), arrivesAt: null, parks: false });
+  assert.deepEqual(checkedTripOf({ key: "k-park", options: [opt(ORANGE, 1800), PARKED(1200, true)] }), { key: "k-park", arrivesAt: null, parks: true });
 });
 
 const KEYED = (label: string) => `k-${label}`;
 const opt = (label: string, totalS: number, chosen = false) => ({ ...option(label, totalS, chosen), key: KEYED(label) });
+
+const PARKED = (totalS: number, chosen = false) => ({ ...opt("Ride, MARC to Union Station, walk", totalS, chosen), key: "k-park", parked_at: "Penn Station", parked_note: "No bikes on this train: park yours at Penn Station." });
+
+test("a ride with the bike is never changed to a trip that parks it, however much quicker", () => {
+  const trip = { key: KEYED(ORANGE), arrivesAt: NOW + 1_800_000 };
+  assert.equal(tripVerdict(trip, { options: [PARKED(600), opt(ORANGE, 1800, true)] }, NOW)?.kind, "same");
+  // The next best that takes the bike is still changed to.
+  const next = tripVerdict(trip, { options: [PARKED(600), opt(BLUE, 1500), opt(ORANGE, 1800, true)] }, NOW);
+  assert.deepEqual(next, { kind: "switch", key: KEYED(BLUE), label: BLUE, savedS: 300 });
+});
+
+test("the ride's own trip gone: changed to the best that takes the bike, never to one that parks it", () => {
+  const trip = { key: KEYED(ORANGE), arrivesAt: NOW + 1_800_000 };
+  assert.deepEqual(tripVerdict(trip, { options: [PARKED(600, true), opt(RIDE, 3000)], asked_gone: true }, NOW), { kind: "gone" });
+  const other = tripVerdict(trip, { options: [PARKED(600, true), opt(BLUE, 2400)], asked_gone: true }, NOW);
+  assert.deepEqual(other, { kind: "switch", key: KEYED(BLUE), label: BLUE, savedS: null });
+});
+
+test("a ride that parks the bike may change to another that does", () => {
+  const trip = { key: "k-old", arrivesAt: NOW + 1_800_000, parks: true };
+  const quicker = tripVerdict(trip, { options: [PARKED(600), { ...PARKED(1800, true), key: "k-old" }] }, NOW);
+  assert.equal(quicker?.kind === "switch" && quicker.key, "k-park");
+  const gone = tripVerdict(trip, { options: [PARKED(600, true)], asked_gone: true }, NOW);
+  assert.equal(gone?.kind === "switch" && gone.key, "k-park");
+});
 
 test("the first check only reads the trip's arrival; never a delay", () => {
   const verdict = tripVerdict({ key: KEYED(ORANGE), arrivesAt: null }, { options: [opt(ORANGE, 1800, true)] }, NOW);

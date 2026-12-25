@@ -73,6 +73,8 @@ export const JOIN_AHEAD_M = 100;
 /** Only the planned line this far past JOIN_AHEAD_M is looked at for a join, so the search stays quick on
  * a long route. Our default, unmeasured. */
 export const JOIN_WINDOW_M = 8000;
+/** A road this close to a stretch the rider marked closed is closed too (about 50 ft). Our default, unmeasured. */
+export const CLOSED_NEAR_M = 15;
 /** The cell size of the grid the planned line's segments are put in to find the nodes on it. Our default. */
 const JOIN_CELL_M = 50;
 /**
@@ -285,6 +287,41 @@ function edgeFarFrom(g: CorridorGraph, e: number, p: LonLat, m: number): boolean
   return minX > px + dLon || maxX < px - dLon || minY > py + dLat || maxY < py - dLat;
 }
 
+/**
+ * What a rider's closed stretches (`closed`, lib/roadClosed.ts) shut. The first and last CLOSED_NEAR_M of each are left
+ * out, so a cross street just before or after it stays a way round.
+ */
+function closedRoads(g: CorridorGraph, closed: readonly (readonly LonLat[])[]) {
+  const strips = closed
+    .filter((line) => line.length > 1)
+    .map((line) => {
+      const at = measure(line);
+      const lengthM = at[at.length - 1];
+      const cut = Math.min(CLOSED_NEAR_M, lengthM / 3);
+      return splitAt(splitAt(line.slice(), lengthM - cut).before, cut).after;
+    });
+  const near = (points: readonly LonLat[], p: LonLat) => nearestOn(points, p).distM <= CLOSED_NEAR_M;
+  const known = new Map<number, boolean>();
+  return {
+    /** Whether an edge runs on, into or across one. */
+    edge(e: number): boolean {
+      let shut = known.get(e);
+      if (shut === undefined) {
+        shut = strips.some((strip) => {
+          const reach = Math.max(...strip.map((p) => haversineM(strip[0], p))) + CLOSED_NEAR_M;
+          if (edgeFarFrom(g, e, strip[0], reach)) return false;
+          const pts = edgePoints(g, e);
+          return pts.some((p) => near(strip, p)) || strip.some((p) => near(pts, p));
+        });
+        known.set(e, shut);
+      }
+      return shut;
+    },
+    /** Whether the rider, by or on one, rides through it over `pts` to their end: the way they came in stays open. */
+    ahead: (pts: readonly LonLat[]) => strips.some((strip) => near(strip, pts[pts.length - 1]) || near(pts, strip[strip.length - 1])),
+  };
+}
+
 /** A small binary heap of [cost, node]. */
 class Heap {
   private items: [number, number][] = [];
@@ -341,7 +378,8 @@ export function movementFor(changeDeg: number): TurnMovement | null {
 /**
  * The way back to the planned `line` from `rider`, over the network: the cheapest at the ride's prices to any node on
  * the line at least JOIN_AHEAD_M past `progressM`, where a join further on is worth the planned riding it saves (at
- * the ride's paved speed and LTS 1). Null when the rider is not near the network or no join is reachable.
+ * the ride's paved speed and LTS 1). Null when the rider is not near the network or no join is reachable, `closed`
+ * (the stretches the rider marked closed) never ridden.
  */
 export function offlineWayBack(
   g: CorridorGraph,
@@ -349,6 +387,7 @@ export function offlineWayBack(
   rider: LonLat,
   line: readonly LonLat[],
   progressM: number,
+  closed: readonly (readonly LonLat[])[] = [],
 ): OfflineWayBack | null {
   if (!readableGraph(g) || line.length < 2 || !Number.isFinite(progressM) || !rider.every(Number.isFinite)) return null;
   const edgeCount = g.edges.length / EDGE_FIELDS;
@@ -387,12 +426,20 @@ export function offlineWayBack(
   const a = g.edges[se];
   const b = g.edges[se + 1];
   const oneway = !!(g.edges[se + 4] & EDGE_ONEWAY);
-  // Forward to b: the share past the rider. Back to a: the share before, unless one-way.
-  const toB = edgeCost(g, w, start.e, 1 - start.fraction);
-  cost[b] = toB.cost;
-  secs[b] = toB.s;
-  heap.push(cost[b], b);
-  if (!oneway) {
+  const startPts = edgePoints(g, start.e);
+  const startNear = nearestOn(startPts, rider);
+  const split = splitAt(startPts, startNear.alongM);
+  const behind = split.before.slice().reverse();
+  const shut = closedRoads(g, closed);
+  // Forward to b: the share past the rider. Back to a: the share before, unless one-way (at
+  // a junction with the road closed ahead, those few feet are walked).
+  if (!shut.ahead(split.after)) {
+    const toB = edgeCost(g, w, start.e, 1 - start.fraction);
+    cost[b] = toB.cost;
+    secs[b] = toB.s;
+    heap.push(cost[b], b);
+  }
+  if ((!oneway || (closed.length > 0 && startNear.alongM <= CLOSED_NEAR_M)) && !shut.ahead(behind)) {
     const toA = edgeCost(g, w, start.e, start.fraction);
     if (toA.cost < cost[a]) {
       cost[a] = toA.cost;
@@ -418,7 +465,7 @@ export function offlineWayBack(
       const to = g.edges[e * EDGE_FIELDS + (back ? 0 : 1)];
       const step = edgeCost(g, w, e);
       const next = c + step.cost;
-      if (next < cost[to]) {
+      if (next < cost[to] && !shut.edge(e)) {
         cost[to] = next;
         secs[to] = secs[n] + step.s;
         via[to] = d;
@@ -449,10 +496,7 @@ export function offlineWayBack(
     n = g.edges[e * EDGE_FIELDS + (back ? 1 : 0)];
   }
   // The first stretch: from the rider along the start edge to the node the search set out from.
-  const startPts = edgePoints(g, start.e);
-  const startNear = nearestOn(startPts, rider);
-  const split = splitAt(startPts, startNear.alongM);
-  const firstPts = n === b ? split.after : split.before.slice().reverse();
+  const firstPts = n === b ? split.after : behind;
   const pieces: Piece[] = [{ pts: [rider, ...firstPts], e: start.e }];
   for (const leg of legs) {
     const pts = edgePoints(g, leg.e);
