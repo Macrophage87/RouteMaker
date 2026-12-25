@@ -508,7 +508,7 @@ requests, served by the web server.</li>
 """
 
 LIVE = f"""<h2 id="live">Live data</h2>
-<p>Closures, bikeshare docks, transit and park alerts are read by the server, from every 30 seconds to every 6 hours, and cached, so your browser talks only to RouteMaker.</p>
+<p>Closures, bikeshare docks, transit and park alerts are read by the server, from every 20 seconds to every 6 hours, and cached, so your browser talks only to RouteMaker.</p>
 {fig.LIVE_FLOW}<div class="table-wrap" tabindex="0" role="region" aria-label="Live data and how often it is read">
 <table>
 <caption>Live data and how often it is read</caption>
@@ -516,7 +516,7 @@ LIVE = f"""<h2 id="live">Live data</h2>
 <tbody>
 <tr><th scope="row">Capital Bikeshare (GBFS) {c("cabi_gbfs", "gbfs")}</th><td>About every minute</td><td>Docks, bikes and e-bikes available</td></tr>
 <tr><th scope="row">POGOH, Pittsburgh (GBFS) {c("pogoh_gbfs")}</th><td>About every minute, when shown</td><td>Docks, bikes and e-bikes</td></tr>
-<tr><th scope="row">WMATA {c("wmata", "gtfs")}</th><td>Every 45 seconds, when asked</td><td>Live departures in transit plans and in checks of a trip being ridden; next trains and buses, incidents, elevator outages</td></tr>
+<tr><th scope="row">WMATA {c("wmata", "gtfs")}</th><td>Every 20 to 45 seconds, when asked</td><td>Live departures in transit plans and in checks of a trip being ridden; next trains and buses, incidents, elevator outages</td></tr>
 <tr><th scope="row">Transit agencies' live arrivals (GTFS-realtime) {c("gtfs")}</th><td>At most every 30 seconds, only while a stop's card is open</td><td>Next arrivals on a stop's or station's card</td></tr>
 <tr><th scope="row">Maryland and Virginia work zones (WZDx) {c("md_wzdx")}</th><td>Every 5 minutes</td><td>Closures and lane closures</td></tr>
 <tr><th scope="row">Maryland Road Closure Reporter {c("mdclosures")}</th><td>Every 15 minutes</td><td>Closures posted by Maryland's counties and towns</td></tr>
@@ -558,10 +558,10 @@ not you.</p>
 
 <h3 id="apps-app">The app</h3>
 <ul>
-<li><strong>Installable app.</strong> The site installs as an app. Its service worker keeps the app's own files for
-offline starts, and the closed sites, climbs, intervals and places to eat where you have looked, but never caches
-routes, tiles or account data unless you choose Keep for offline on a planned route
-(up to 10).</li>
+<li><strong>Installable app.</strong> The site installs as an app. It keeps its own files for offline starts, and
+the closed sites, Wilderness areas, climbs, intervals and places to eat where you have looked. It keeps a route and the
+map along it when you choose Keep for offline (up to 10), and, once installed, your last ride's. Map for no signal keeps
+the roads of the areas you download. The service worker never caches account data.</li>
 <li><strong>Ride on first use.</strong> Ride mode's code loads when a ride starts, or in the background once the map
 has drawn, and is then kept with the app's other files, so rides start offline. With neither, Start says the ride
 needs a connection.</li>
@@ -697,8 +697,8 @@ to do everything. Thousands of automated tests guard each release.</p>
 <li><strong>Accessibility</strong> is a requirement, not an extra: WCAG 2.2 AA {c("wcag22")} for everything outside the
 map canvas, nothing shown by color alone, and a non-map way to do every route-shaping action. Screen-reader users and
 blind stokers on tandems are part of the intended audience. Accessibility mode adds keyboard map tools.</li>
-<li><strong>Tests</strong> (counted on this release's code): about 15,000 Python tests, run against a real PostGIS
-database, and about 5,600 front-end tests in some 510 files, run in Node. A browser check drives the app in Chromium
+<li><strong>Tests</strong> (counted on this release's code): about 15,600 Python tests, run against a real PostGIS
+database, and about 6,000 front-end tests in some 550 files, run in Node. A browser check drives the app in Chromium
 (through Playwright, offline, with the API mocked) for focus order, contrast and screen-reader names.</li>
 <li><strong>Route quality.</strong> A route scorecard plans the same 38 trips between public landmarks at each
 release and each map rebuild, scores them and compares them with the last run {c("rm_scorecard")}. It reports;

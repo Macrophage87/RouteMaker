@@ -323,8 +323,8 @@ transit) from a start and an end only {c("rm_mcp_server")}. Rebalance Ride takes
 <ul>
 <li>Systems: Metro and Metrobus {c("wmata")}, MARC, Light RailLink and Metro SubwayLink {c("mta")},
 VRE {c("vre")}, Pittsburgh's light rail and inclines, and the buses of about 50 more agencies,
-Baltimore to Richmond, Pittsburgh and Southwest Florida (<a href="https://github.com/Macrophage87/RouteMaker/blob/v{VERSION}/docs/SOURCES.md#added-2026-12-18-the-bus-agencies-and-pittsburghs-rail">the list</a>). Own Bike + transit skips systems that bar bikes; where an agency
-states no rule, the plan says "Ask the driver about bikes."</li>
+Baltimore to Richmond, Pittsburgh and Southwest Florida (<a href="https://github.com/Macrophage87/RouteMaker/blob/v{VERSION}/docs/SOURCES.md#added-2026-12-18-the-bus-agencies-and-pittsburghs-rail">the list</a>). Where a system bars bikes, Own Bike + transit uses it only
+on a trip that parks yours first; where an agency states no rule, the plan says "Ask the driver about bikes."</li>
 <li>On a trip leaving now, each Metro step boards the next train WMATA predicts on its line and
 direction that you can reach the station in time for. Metrobus steps on the chosen trip board their
 next predicted bus. Those departures say "live"; the time on board stays the timetable's. A step with

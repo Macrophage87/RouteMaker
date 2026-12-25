@@ -1501,7 +1501,7 @@ export function App() {
     const map = mapRef.current;
     if (!crosshairShown || !map) return;
     return watchCentre(map, setCrosshairAt);
-  }, [crosshairShown]);
+  }, [crosshairShown, mapReady]);
   const panelRef = useRef<HTMLElement>(null);
   const panelBodyRef = useRef<HTMLDivElement>(null);
   const removeRefs = useRef<Array<HTMLButtonElement | null>>([]);
@@ -5560,6 +5560,8 @@ export function App() {
       if (!fresh) return;
       savedShown.current = { ...shown, answer: fresh };
       setRoute(fresh);
+      // A link shared as a ride is still that ride: only its directions are new.
+      setSharedOpen((open) => (open?.answer === unitsFirstDeep(answer) ? { ...open, answer: unitsFirstDeep(fresh) } : open));
     };
     // Today's map, asked quietly: more than 5% apart in distance offers Update route; nothing changes without it. A
     // fixed route is never compared: its line is the route. With the same via points.
@@ -5627,7 +5629,8 @@ export function App() {
         // A broadcast's follower is not asked about closures (Stephen 2026-10-26: "The closure part should be leader
         // only. In general many of these closures aren't always real").
         openSaved(shared, SHARED_OPENED(shared.name), !(SHARED_RIDE && SHARED_LEAD && shared.answer));
-        if (shared.answer) setSharedOpen({ answer: unitsFirstDeep(shared.answer), ride: SHARED_RIDE, id: SHARED_ID, lead: SHARED_LEAD, secret: SHARED_SECRET, name: shared.name });
+        // The answer openSaved shows (a loop's is a copy, without its old closures), as the shared ride is known by it.
+        if (shared.answer) setSharedOpen({ answer: unitsFirstDeep(savedShown.current?.answer ?? shared.answer), ride: SHARED_RIDE, id: SHARED_ID, lead: SHARED_LEAD, secret: SHARED_SECRET, name: shared.name });
       } else if (!plansAnything(decodePlan(window.location.hash))) {
         // Nothing to plan again (a link without its plan, as an assistant's link pasted short): said in the route's
         // place, never an empty Go.
@@ -6802,7 +6805,7 @@ export function App() {
     return () => {
       map.off("movestart", onMove);
     };
-  }, [view, panelOpen, foodPinsKept]);
+  }, [view, panelOpen, foodPinsKept, mapReady]);
   const searchFoodArea = () => {
     setFoodScope("view");
     void searchFoodNow(undefined, "view");
@@ -7178,7 +7181,7 @@ export function App() {
     const words = row.words(t("{distance} from where the route ends.", { distance: formatDistance(row.metres) }), new Date());
     openStopCard(map, row.point, words, rackActionFor(row.point, words.title), focus);
   };
-  useRackPins(getMap, endRackRows, pickEndRack);
+  useRackPins(getMap, mapReady, endRackRows, pickEndRack);
   // The ride's arrival line's rack (RideMode: "Rack full? Next one"), pinned while shown; its pin opens the rack's card.
   const [rideRack, setRideRack] = useState<RackNear | null>(null);
   const showRideRack = useCallback((near: RackNear | null) => setRideRack(near), []);
@@ -7189,7 +7192,7 @@ export function App() {
     if (!row || !map || !rideRack) return;
     openStopCard(map, row.point, rackWords(rideRack.rack), null, focus);
   };
-  useRackPins(getMap, rideRackRows, pickRideRack);
+  useRackPins(getMap, mapReady, rideRackRows, pickRideRack);
   // A pin or a row of the folded list: the place's card (lib/stopCard.ts), never a route by itself; the spot's card
   // stays open under it. Its Route here plans the route, which closes the spot's card (below).
   const pickSpot = (index: number, focus: boolean) => {

@@ -34,8 +34,9 @@ export function RacksOverlay({ getMap, racks, on, pixelRatio, actionFor }: { get
   return null;
 }
 
-/** Pins for `rows` (the racks near a Go route's end) while given; made again only when what they show changes. */
-export function useRackPins(getMap: () => MapLibreMap | null, rows: readonly SpotRow[] | null, onPick: (index: number, keyboard: boolean) => void) {
+/** Pins for `rows` (the racks near a Go route's end) while given; made again only when what they show changes, and made
+ * once the map is there (`mapReady`) where the racks came first. */
+export function useRackPins(getMap: () => MapLibreMap | null, mapReady: boolean, rows: readonly SpotRow[] | null, onPick: (index: number, keyboard: boolean) => void) {
   const pick = useRef(onPick);
   pick.current = onPick;
   const latest = useRef(rows);
@@ -47,5 +48,5 @@ export function useRackPins(getMap: () => MapLibreMap | null, rows: readonly Spo
     if (!map || !rows || rows.length === 0) return;
     const markers = rows.map((row, index) => new Marker({ element: spotPinElement(row, (keyboard) => pick.current(index, keyboard)), anchor: "center" }).setLngLat(row.point).addTo(map));
     return () => markers.forEach((marker) => marker.remove());
-  }, [getMap, key]);
+  }, [getMap, mapReady, key]);
 }

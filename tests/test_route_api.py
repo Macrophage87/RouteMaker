@@ -1253,6 +1253,14 @@ class TestWhatIsSentToTheRouter:
     def test_every_call_goes_to_the_presets_variant(self, name, client, segments, router) -> None:
         """PLAN, Stats source: the trace goes to the same variant and costing
         as the route that produced the shape."""
+        with connection.cursor() as cursor:
+            # A map that marks ATV trails (`routing._atv_marked`), away from the ride.
+            cursor.execute(
+                f"INSERT INTO {segments}.segment (osm_way_id, ordinal, geometry, stress_tier, "
+                "stress_rule, mtb_only, bike_access_reason) VALUES (909, 0, "
+                "ST_GeomFromText('LINESTRING(-81.95 37.62, -81.94 37.62)', 4326), 2, 'test', "
+                "true, 'atv')"
+            )
         fake = router(standard_router())
         assert post(client, good_body(name)).status_code == 200
         base = settings.VALHALLA_UPSTREAMS[presets.variant_for_ride(name, routing.default_when())]

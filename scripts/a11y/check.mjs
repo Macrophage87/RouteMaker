@@ -476,7 +476,7 @@ if (mine(1)) {
 // computer Simulate ride rides at once and Share live, which starts a real ride, asks first (2026-12-24); an empty plan offers Load route; a route a link shared can be saved from Go ----
 if (mine(3)) {
   // A share sheet that takes the link, and a browser that opens no window, so the simulated ride is in this one
-  // (its own window, handed the route, is src/simulatedRide.test.tsx's).
+  // (its own window, handed the route, is src/simulatedRideStart.test.tsx's).
   const init = `window.__shared = []; window.__opened = 0; window.open = () => { window.__opened += 1; return null; };
     Object.defineProperty(Navigator.prototype, "share", { configurable: true, value: (d) => { window.__shared.push(d.url); return Promise.resolve(); } });
     Object.defineProperty(Navigator.prototype, "canShare", { configurable: true, value: () => true });`;
@@ -4434,7 +4434,7 @@ if (mine(8)) {
     first: document.querySelector('.food-list li')?.textContent ?? '',
   }))()`);
   check("food: Enter searches; a polite status says how many match, where, the order and how many are shown", listed.status === "12 places match “crab” in the whole area, least detour first. Showing the first 4." && listed.items === 4, JSON.stringify(listed));
-  check("food: each result says its detour off the route, miles first with metric in brackets, and where to turn off", /^A\. Crab place \d+ Restaurant: seafood, crab\. (?:Open now · closes [^.]+\. )?(Detour about \+[\d.]+ mi \([\d.]+ km\), \d+ min round trip\. Turn off at|On your route at) [\d.,]+ (mi|ft) \([\d.,]+ (km|m)\)/.test(listed.first), listed.first);
+  check("food: each result says its detour off the route, miles first with metric in brackets, and where to turn off", /^A\. Crab place \d+ Restaurant: seafood, crab\. (?:(?:Open now · closes|Closed now · opens) [^.]+\. )?(Detour about \+[\d.]+ mi \([\d.]+ km\), \d+ min round trip\. Turn off at|On your route at) [\d.,]+ (mi|ft) \([\d.,]+ (km|m)\)/.test(listed.first), listed.first);
   const sizes = await p.eval(`(() => [...document.querySelectorAll('.food button, .food-list a.food-web, .food-area')].map((e) => Math.round(e.getBoundingClientRect().height)))()`);
   // Each shown row's Show on map, Add as stop and website, then the search's own buttons and the chips.
   check("food: every button, link and choice in the panel is at least 44 px tall", sizes.length >= 3 * listed.items + 2 && sizes.every((h) => h >= 44), JSON.stringify(sizes));

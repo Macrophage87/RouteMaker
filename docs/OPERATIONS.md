@@ -4169,7 +4169,7 @@ From the classification checkpoint it logs
 `resumed job 8408 build 20261009T080000Z: classification from <time>`, skips the stages from LOAD_REFERENCE_DATA through WRITE_SEGMENTS (never loading the ways), runs in
 VALIDATE_SEGMENTS only the checks that read the staging schema and only if their numbers
 changed, runs the disk gate and ELEVATION, builds **only the graphs without a valid manifest**, runs
-VALIDATE_TILES on all five, and goes on to the swap. Its disk gate asks only for the room of
+VALIDATE_TILES on all eight, and goes on to the swap. Its disk gate asks only for the room of
 the graphs still to build plus the source once for scratch (each sized as its variant's
 served graph): the variant extracts and the finished graphs are on the volume already. The
 run row says what was kept:
@@ -10032,6 +10032,13 @@ Travilah quarry pit off Shady Grove Rd over nine ways tagged only `highway=track
   its points with `search_filter.exclude_toll` (`core.routing._atv_closed`), so no ride enters
   one, not even as a last resort, and no point is snapped onto one (3.9.1 checks
   `exclude_tolls` only on a move onto a toll edge, so a point on one could otherwise follow it).
+  Neither is sent while the live segment table has no row with `bike_access_reason = 'atv'`
+  (`core.routing._atv_marked`, kept by the table's oid, so a swap needs no restart of the api): a
+  map built before v0.50.0 marks no ATV trail, and its toll edges are OpenStreetMap's real tolls
+  (the Sanibel Causeway, Skyline Drive), which must stay open. The table is swapped before the
+  routers restart, so on the first map that marks them, Mountain Bike rides keep off real toll
+  roads until the routers restart; after a rollback to a map that marks none, the ATV trails are
+  not kept off until they do. Restart them at once.
   With the switch on they may be ridden. A link with `atv=1` opened in Go plans with it on,
   though Go shows no switch; the hazard warning still shows. Loop shapes, Reach and the nearest
   places plan with it off. Every ATV-mapped path (`restricted_areas.atv_trail`) carries the

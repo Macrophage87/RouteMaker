@@ -208,7 +208,7 @@ LIVE_FLOW = """<figure id="fig-live-flow" class="has-narrow">
 <div class="fig-scroll fig-wide" tabindex="0" role="group" aria-label="Diagram, scrolls sideways on a narrow screen">
 <svg viewBox="0 0 760 160" role="img" aria-labelledby="fig-live-flow-t fig-live-flow-d" focusable="false" style="min-width:547px">
 <title id="fig-live-flow-t">How live data reaches you</title>
-<desc id="fig-live-flow-d">Agencies&#x27; feeds for closures, bikeshare docks, transit, park alerts and weather are read by the RouteMaker server, each on its own schedule from every 30 seconds to every 6 hours, and cached there with any API keys they need. Your browser asks only RouteMaker, never the agencies.</desc>
+<desc id="fig-live-flow-d">Agencies&#x27; feeds for closures, bikeshare docks, transit, park alerts and weather are read by the RouteMaker server, each on its own schedule from every 20 seconds to every 6 hours, and cached there with any API keys they need. Your browser asks only RouteMaker, never the agencies.</desc>
 <defs><marker id="ah-live-flow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path class="ah" d="M0,0 L10,5 L0,10 z"/></marker></defs>
 <rect class="bx" x="10" y="30" width="220" height="92" rx="6"/>
 <text class="tb" x="120.0" y="64.5" text-anchor="middle">Agencies&#x27; feeds</text>
@@ -217,7 +217,7 @@ LIVE_FLOW = """<figure id="fig-live-flow" class="has-narrow">
 <rect class="bxa" x="270" y="30" width="220" height="92" rx="6"/>
 <text class="tb" x="380.0" y="64.5" text-anchor="middle">RouteMaker server</text>
 <text class="ts" x="380.0" y="80.5" text-anchor="middle">reads each on its own clock,</text>
-<text class="ts" x="380.0" y="96.5" text-anchor="middle">30 s to 6 h; keeps any keys</text>
+<text class="ts" x="380.0" y="96.5" text-anchor="middle">20 s to 6 h; keeps any keys</text>
 <rect class="bx" x="530" y="30" width="220" height="92" rx="6"/>
 <text class="tb" x="640.0" y="64.5" text-anchor="middle">Your browser</text>
 <text class="ts" x="640.0" y="80.5" text-anchor="middle">asks RouteMaker only,</text>
@@ -230,7 +230,7 @@ LIVE_FLOW = """<figure id="fig-live-flow" class="has-narrow">
 <div class="fig-narrow">
 <svg viewBox="0 0 320 346" role="img" aria-labelledby="fig-live-flow-n-t fig-live-flow-n-d" focusable="false">
 <title id="fig-live-flow-n-t">How live data reaches you</title>
-<desc id="fig-live-flow-n-d">Agencies&#x27; feeds for closures, bikeshare docks, transit, park alerts and weather are read by the RouteMaker server, each on its own schedule from every 30 seconds to every 6 hours, and cached there with any API keys they need. Your browser asks only RouteMaker, never the agencies.</desc>
+<desc id="fig-live-flow-n-d">Agencies&#x27; feeds for closures, bikeshare docks, transit, park alerts and weather are read by the RouteMaker server, each on its own schedule from every 20 seconds to every 6 hours, and cached there with any API keys they need. Your browser asks only RouteMaker, never the agencies.</desc>
 <defs><marker id="ah-live-flow-n" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path class="ah" d="M0,0 L10,5 L0,10 z"/></marker></defs>
 <rect class="bx" x="10" y="10" width="300" height="86" rx="6"/>
 <text class="tb" x="160.0" y="38.5" text-anchor="middle">Agencies&#x27; feeds</text>
@@ -239,7 +239,7 @@ LIVE_FLOW = """<figure id="fig-live-flow" class="has-narrow">
 <rect class="bxa" x="10" y="130" width="300" height="86" rx="6"/>
 <text class="tb" x="160.0" y="158.5" text-anchor="middle">RouteMaker server</text>
 <text class="ts" x="160.0" y="178.5" text-anchor="middle">reads each on its own clock,</text>
-<text class="ts" x="160.0" y="198.5" text-anchor="middle">30 s to 6 h; keeps any keys</text>
+<text class="ts" x="160.0" y="198.5" text-anchor="middle">20 s to 6 h; keeps any keys</text>
 <rect class="bx" x="10" y="250" width="300" height="86" rx="6"/>
 <text class="tb" x="160.0" y="278.5" text-anchor="middle">Your browser</text>
 <text class="ts" x="160.0" y="298.5" text-anchor="middle">asks RouteMaker only,</text>
