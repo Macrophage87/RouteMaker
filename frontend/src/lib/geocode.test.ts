@@ -1127,15 +1127,15 @@ test("Go's search leans to the start, rounded as the location is; none outside t
 
 test("nothing found says what to try, and the coverage when the query is a city outside it", () => {
   assert.equal(nothingFoundText("Safwey Dupnt"), "Nothing found. Check the spelling, or try a street address.");
-  for (const city of ["New York", "new york, ny", "NYC", "Philadelphia", "Philadelphia PA", "Norfolk, VA", "  norfolk  ", "Harrisburg", "Roanoke", "Tampa, FL", "Miami"]) {
+  for (const city of ["New York", "new york, ny", "NYC", "Philadelphia", "Philadelphia PA", "Raleigh, NC", "  raleigh  ", "Harrisburg", "Tampa, FL", "Miami"]) {
     assert.ok(namesCityOutside(city), city);
-    assert.equal(nothingFoundText(city), "Nothing found. Check the spelling, or try a street address. RouteMaker covers Pittsburgh to Richmond, and Southwest Florida.");
+    assert.equal(nothingFoundText(city), "Nothing found. Check the spelling, or try a street address. RouteMaker covers DC, Maryland, Delaware, Virginia, West Virginia, Pittsburgh and Southwest Florida.");
   }
   // A street named for a city is a search like any other; so are the cities the map does cover.
-  for (const query of ["New York Ave", "Philadelphia Row", "Richmond Highway", "Baltimore", "Washington", "Annapolis", "Pittsburgh", "Richmond, VA", "Charlottesville", "va"]) {
+  for (const query of ["New York Ave", "Philadelphia Row", "Richmond Highway", "Baltimore", "Washington", "Annapolis", "Pittsburgh", "Richmond, VA", "Charlottesville", "va", "Norfolk, VA", "Virginia Beach", "Roanoke", "Charleston", "Wilmington, DE", "Dover", "Newark", "Ocean City, MD"]) {
     assert.ok(!namesCityOutside(query), query);
   }
-  assert.equal(COVERS_LINE, "RouteMaker covers Pittsburgh to Richmond, and Southwest Florida.");
+  assert.equal(COVERS_LINE, "RouteMaker covers DC, Maryland, Delaware, Virginia, West Virginia, Pittsburgh and Southwest Florida.");
 });
 
 test('a kind of place (a grocery, a bike shop), "near me" or in Spanish, is nearest first, not names first (the 2026-10-29 review)', () => {

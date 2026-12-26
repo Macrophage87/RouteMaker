@@ -406,7 +406,7 @@ back.</p>
 <div class="fig-scroll fig-wide" tabindex="0" role="group" aria-label="Diagram, scrolls sideways on a narrow screen">
 <svg viewBox="0 0 900 310" role="img" aria-labelledby="fig-rebuild-t fig-rebuild-d" focusable="false" style="min-width:600px">
 <title id="fig-rebuild-t">The map rebuild</title>
-<desc id="fig-rebuild-d">Nine stages in order. 1 Fetch OpenStreetMap for DC, Maryland, Virginia, West Virginia, Pennsylvania and Florida. 2 Load reference data: traffic counts and agency ratings. 3 Elevation from USGS 3DEP. 4 Estimate every road from traffic counts and the LTS tables. 5 Apply the raters&#x27; levels, which win. 6 Tag the stress levels into the map data. 7 Write and check road segments. 8 Build tiles for eight Valhalla graphs. 9 Swap the new map live, keeping the old one. A change report by county is checked before the swap.</desc>
+<desc id="fig-rebuild-d">Nine stages in order. 1 Fetch OpenStreetMap for DC, Maryland, Delaware, Virginia, West Virginia, Pennsylvania and Florida. 2 Load reference data: traffic counts and agency ratings. 3 Elevation from USGS 3DEP. 4 Estimate every road from traffic counts and the LTS tables. 5 Apply the raters&#x27; levels, which win. 6 Tag the stress levels into the map data. 7 Write and check road segments. 8 Build tiles for eight Valhalla graphs. 9 Swap the new map live, keeping the old one. A change report by county is checked before the swap.</desc>
 <defs><marker id="ah-rebuild" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path class="ah" d="M0,0 L10,5 L0,10 z"/></marker></defs>
 <rect class="bx" x="10" y="10" width="240" height="58" rx="6"/>
 <text class="tb" x="130.0" y="35.5" text-anchor="middle">1. Fetch</text>
@@ -449,7 +449,7 @@ back.</p>
 <div class="fig-narrow">
 <svg viewBox="0 0 320 664" role="img" aria-labelledby="fig-rebuild-n-t fig-rebuild-n-d" focusable="false">
 <title id="fig-rebuild-n-t">The map rebuild</title>
-<desc id="fig-rebuild-n-d">Nine stages in order. 1 Fetch OpenStreetMap for DC, Maryland, Virginia, West Virginia, Pennsylvania and Florida. 2 Load reference data: traffic counts and agency ratings. 3 Elevation from USGS 3DEP. 4 Estimate every road from traffic counts and the LTS tables. 5 Apply the raters&#x27; levels, which win. 6 Tag the stress levels into the map data. 7 Write and check road segments. 8 Build tiles for eight Valhalla graphs. 9 Swap the new map live, keeping the old one. A change report by county is checked before the swap.</desc>
+<desc id="fig-rebuild-n-d">Nine stages in order. 1 Fetch OpenStreetMap for DC, Maryland, Delaware, Virginia, West Virginia, Pennsylvania and Florida. 2 Load reference data: traffic counts and agency ratings. 3 Elevation from USGS 3DEP. 4 Estimate every road from traffic counts and the LTS tables. 5 Apply the raters&#x27; levels, which win. 6 Tag the stress levels into the map data. 7 Write and check road segments. 8 Build tiles for eight Valhalla graphs. 9 Swap the new map live, keeping the old one. A change report by county is checked before the swap.</desc>
 <defs><marker id="ah-rebuild-n" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path class="ah" d="M0,0 L10,5 L0,10 z"/></marker></defs>
 <rect class="bx" x="10" y="8" width="300" height="50" rx="6"/>
 <text class="tb" x="160.0" y="28.5" text-anchor="middle">1. Fetch</text>
@@ -505,7 +505,7 @@ builds each router graph.</p>
 <li><strong>When.</strong> Scheduled, it runs each Tuesday at 08:00 UTC (our default). The schedule can be paused
 and the rebuild run by hand instead, for example on a rented cloud machine, with the finished map copied in. While
 RouteMaker is under active development the schedule is paused and the map is rebuilt by hand; the map in service
-was built on December 23, 2026.</li>
+was built on December 25, 2026.</li>
 <li><strong>On a rented cloud machine.</strong> The server sends the machine a copy of the map's database (no
 accounts, and no names on the ratings) and its inputs, in parts, each file checked by its SHA-256. If the connection drops or the
 computer sending them restarts, sending again carries on from the last part, and the machine starts only once
@@ -853,7 +853,7 @@ requests, served by the web server.</li>
 <tr><th scope="row">POGOH, Pittsburgh (GBFS) <span class="cite">(<a href="#ref-20" aria-label="Source 20">20</a>)</span></th><td>About every minute, when shown</td><td>Docks, bikes and e-bikes</td></tr>
 <tr><th scope="row">WMATA <span class="cite">(<a href="#ref-33" aria-label="Source 33">33</a>, <a href="#ref-18" aria-label="Source 18">18</a>)</span></th><td>Every 20 to 45 seconds, when asked</td><td>Live departures in transit plans and in checks of a trip being ridden; next trains and buses, incidents, elevator outages</td></tr>
 <tr><th scope="row">Transit agencies' live arrivals (GTFS-realtime) <span class="cite">(<a href="#ref-18" aria-label="Source 18">18</a>)</span></th><td>At most every 30 seconds, only while a stop's card is open</td><td>Next arrivals on a stop's or station's card</td></tr>
-<tr><th scope="row">Maryland and Virginia work zones (WZDx) <span class="cite">(<a href="#ref-35" aria-label="Source 35">35</a>)</span></th><td>Every 5 minutes</td><td>Closures and lane closures</td></tr>
+<tr><th scope="row">Maryland, Virginia and Delaware work zones (WZDx) <span class="cite">(<a href="#ref-35" aria-label="Source 35">35</a>)</span></th><td>Every 5 minutes</td><td>Closures and lane closures</td></tr>
 <tr><th scope="row">Maryland Road Closure Reporter <span class="cite">(<a href="#ref-36" aria-label="Source 36">36</a>)</span></th><td>Every 15 minutes</td><td>Closures posted by Maryland's counties and towns</td></tr>
 <tr><th scope="row">Montgomery County DOT road closures</th><td>Every 15 minutes</td><td>Closures on Montgomery County's roads, which it does not post to the state's Reporter</td></tr>
 <tr><th scope="row">Metropolitan Police Department (MPD) <span class="cite">(<a href="#ref-37" aria-label="Source 37">37</a>)</span></th><td>Every 15 minutes, and hourly by the scheduled agent</td><td>Closures in the District</td></tr>
@@ -861,7 +861,7 @@ requests, served by the web server.</li>
 <tr><th scope="row">DDOT project advisories <span class="cite">(<a href="#ref-38" aria-label="Source 38">38</a>)</span></th><td>By hand: each week a script lists new advisories, a reviewer reads each one, and its closures ship in the next release</td><td>Closures on DDOT's big projects</td></tr>
 <tr><th scope="row">Purple Line construction updates <span class="cite">(<a href="#ref-39" aria-label="Source 39">39</a>)</span></th><td>By hand: a reviewer reads each update and notice, and its closures ship in the next release</td><td>Closures for Purple Line construction</td></tr>
 <tr><th scope="row">Fairfax County Park Authority park alerts <span class="cite">(<a href="#ref-40" aria-label="Source 40">40</a>)</span></th><td>Every hour, by the scheduled agent in the next row</td><td>Trail and bridge closures in Fairfax County's parks</td></tr>
-<tr><th scope="row">About 50 park, trail and county alert pages <span class="cite">(<a href="#ref-43" aria-label="Source 43">43</a>)</span></th><td>Every
+<tr><th scope="row">About 70 park, trail and county alert pages <span class="cite">(<a href="#ref-43" aria-label="Source 43">43</a>)</span></th><td>Every
 hour, day and night, a scheduled agent reads every item and closes on the live site the stretches it can place, a
 day at a time, extended while the alert stays and ended when it goes; what it cannot place goes to a reviewer. A page
 is read only while its area is served.</td><td>Trail and park closures, from NOVA Parks, the C&amp;O Canal and
@@ -1248,7 +1248,7 @@ to do everything. Thousands of automated tests guard each release.</p>
 map canvas, nothing shown by color alone, and a non-map way to do every route-shaping action. Screen-reader users and
 blind stokers on tandems are part of the intended audience. Accessibility mode adds keyboard map tools.</li>
 <li><strong>Tests</strong> (counted on this release's code): about 15,700 Python tests, run against a real PostGIS
-database, and about 6,100 front-end tests in some 560 files, run in Node. A browser check drives the app in Chromium
+database, and about 6,300 front-end tests in some 570 files, run in Node. A browser check drives the app in Chromium
 (through Playwright, offline, with the API mocked) for focus order, contrast and screen-reader names.</li>
 <li><strong>Route quality.</strong> A route scorecard plans the same 38 trips between public landmarks at each
 release and each map rebuild, scores them and compares them with the last run <span class="cite">(<a href="#ref-46" aria-label="Source 46">46</a>)</span>. It reports;

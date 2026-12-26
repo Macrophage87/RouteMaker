@@ -2,7 +2,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { openApp, type Page } from "./testSupport/openApp.ts";
-import { click } from "./testSupport/render.ts";
+import { click, shown, type as typeIn } from "./testSupport/render.ts";
 
 const chosen = (page: Page) => page.container.querySelector('#sheet-layers .map-view[aria-pressed="true"]')?.textContent;
 const view = (page: Page, name: string) => [...page.container.querySelectorAll("#sheet-layers .map-view")].find((b) => b.textContent === name)!;
@@ -84,3 +84,40 @@ test("signing in with My map: the account's topo lines are taken into it", async
   assert.equal(isOn(page, CAMPSITES), true);
   await page.unmount();
 });
+
+/** A signed-in Plan that saves the layers shown as Camping. */
+async function saveCamping(answer: Parameters<typeof openApp>[0]["answer"]) {
+  const page = await openApp({ mode: "plan", stored: { "routemaker.campsitesLayer": "on" }, answer });
+  await page.until(() => page.asked.some((r) => r.path === "/api/me/settings"));
+  await page.wait(200);
+  await click(page.button("Layers"));
+  await click(await page.until(() => page.all("button", "Save my map")[0]));
+  const name = await page.until(() => page.container.querySelector<HTMLInputElement>(".map-name input"));
+  assert.ok(shown(name));
+  await typeIn(name, "Camping");
+  await click(page.button("Save"));
+  assert.equal(chosen(page), "Camping");
+  return page;
+}
+const OTHER = { id: "b2", name: "Hills", layers: { stress: true, climbs: true } };
+
+for (const how of ["the page closed at once", "the save failed"]) {
+  test(`signed in, ${how}: the saved map is there at the next visit, and then in the account`, async () => {
+    const account = signedIn({ v: 1, topo: false, maps: [] });
+    let page = await saveCamping((path, body) => (how === "the save failed" && path === "/api/me/settings" && body ? null : account(path, body)));
+    if (how === "the save failed") await page.until(() => saves(page).some((s) => s.body.settings.maps?.length === 1));
+    else assert.equal(saves(page).filter((s) => s.body.settings.maps?.length === 1).length, 0, "not saved yet");
+    let left = kept();
+    await page.unmount();
+
+    // Another device saved a map meanwhile: both are kept.
+    page = await openApp({ mode: "plan", stored: left, answer: signedIn({ v: 1, topo: false, maps: [OTHER] }) });
+    const saved = await page.until(() => saves(page).find((s) => s.body.settings.maps?.length === 2));
+    assert.deepEqual(saved.body.settings.maps.map((m: { name: string }) => m.name), ["Hills", "Camping"]);
+    assert.equal(chosen(page), "Camping");
+    await page.wait(100);
+    left = kept();
+    await page.unmount();
+    assert.ok(!JSON.parse(left["routemaker.mapsPending"] ?? "null"), "the account has it");
+  });
+}

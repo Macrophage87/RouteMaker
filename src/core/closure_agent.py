@@ -1442,7 +1442,12 @@ def run(
     # A different page first each hour, so a spent allowance does not always fall on the last
     # (hours since 1970, not the hour of the day, so every page takes its turn, not the first 24).
     turn = int(now.timestamp() // 3600) % max(len(sources), 1)
-    for source in sources[turn:] + sources[:turn]:
+    # Then the longest untried first: units with no page to fetch sit together, and while the turn
+    # passes through them a run out of time would drop the same pages every hour. By the try, not
+    # the last good read: pages that hang would lead every run and take all its time.
+    order = sources[turn:] + sources[:turn]
+    order.sort(key=lambda s: (pages.get(s.key) or {}).get("tried_at") or "")
+    for source in order:
         if clock() - started > BUDGET_S:
             late.append(source.key)
             continue
@@ -1453,6 +1458,7 @@ def run(
             text = read(source, get, today, clock, alerts)
         except Exception as error:  # noqa: BLE001 - a page that fails changes nothing
             failed.append(f"{source.key} ({type(error).__name__})")
+            kept["tried_at"] = now.isoformat()
             pages[source.key] = kept
             continue
         read_ok += 1
@@ -1552,6 +1558,7 @@ def run(
             # Claude has not read the page's current text: what was drawn from its old text is
             # neither entered, moved on nor ended, so an undated closure lapses by itself.
             waiting.append(source.key)
+        kept["tried_at"] = now.isoformat()
         pages[source.key] = kept
         # Saved after each page, so a run cut off at its deadline keeps the asks it paid for.
         state.update(
