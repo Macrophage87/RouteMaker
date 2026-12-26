@@ -2980,4 +2980,15 @@ export const CATALOG: Readonly<Record<string, string>> = {
   "Download areas, long routes, or maps along your rides.": "ดาวน์โหลดพื้นที่ เส้นทางระยะไกล หรือแผนที่ตามเส้นทางปั่นของคุณ",
   "With no signal, they find the way back to your route and plan new ones.": "เมื่อไม่มีสัญญาณ แผนที่จะหาทางกลับสู่เส้นทางของคุณและวางแผนเส้นทางใหม่",
   "They update when the map does.": "แผนที่เหล่านี้อัปเดตเมื่อแผนที่เปลี่ยน",
+  // Layers' map views (lib/mapViews.ts, 2026-12-26).
+  "Show on the map": "แสดงบนแผนที่",
+  "Standard": "มาตรฐาน",
+  "Simple": "เรียบง่าย",
+  "Trails": "เส้นทางธรรมชาติ",
+  "Training": "ฝึกซ้อม",
+  "Sightseeing": "ท่องเที่ยว",
+  "My map": "แผนที่ของฉัน",
+  "Choose layers": "เลือกชั้นแผนที่",
+  "{n} on": "เปิด {n}",
+  "{name} is on.": "เปิด{name}แล้ว",
 };

@@ -6499,6 +6499,13 @@ and its header). What the panel shows is in `app/`, moved out unchanged:
   disclosure, closed to begin with, over the layers' own switches. A layer's extra control (the
   Climbs layer's "Show climbs from") goes inside, under that layer's switch; long help goes by
   the legend in the Legend sheet, not in Layers.
+- `lib/mapViews.ts`, `app/useMapViews.ts`, `app/MapViews.tsx`: "Show on the map", the sets of layers over the
+  sections (the owner, 2026-12-26), and "Choose layers", the fold the sections are in. The first holds
+  the rules (which layers each view sets, which view the layers are, what a page opens with), the second runs them
+  over App's layer switches, the third is what shows. The view chosen and My map are kept in
+  `routemaker.mapView`; the saved maps in `routemaker.myMaps` and the account's `maps`
+  (`app/MyMaps.tsx`, Plan alone, on first use). A new layer needs its key in `LAYER_KEYS` and its state in App's
+  `useMapViews` call; it is off in every built-in view unless named there.
 - `app/hooks.ts`: `useNarrow` (and `NARROW`), `useLongerThan`, `useSettled`.
 - `app/LiveMap.tsx`: `LiveMap`, the map with the rider's position, the ride's bottom panel's
   height and the elevation chart's scrub point read from their own stores
@@ -6513,7 +6520,11 @@ and its header). What the panel shows is in `app/`, moved out unchanged:
   with `frontend/scripts/vite.profile.mjs` (production React with its timers, names kept) and
   serve it with `vite preview` for numbers a phone would see; `--lone-failures` plays a patchy
   GPS (a failure between fixes), `--why` lists the state and props that drew App and
-  RideMode, `--cpu` where the main thread's time goes. Measured 2026-11-18 on
+  RideMode, `--cpu` where the main thread's time goes. It counts the map's frames and the
+  page's requests too, with motion not reduced (`--reduced-motion` for the jumps); with no
+  graphics card give `--no-draw`, and `--corner` adds the app's corner window. Measured
+  2026-12-26: 9.5 map frames a fix along a straight, 26.7 before the follow camera drew only
+  the frames a move needs (`lib/followCamera.ts`). Measured 2026-11-18 on
   release/v0.28.0: with a good GPS RideMode renders once a fix at under 5 ms a second of the
   slowed CPU and App not at all, and most of the rest is the map's follow camera; with a patchy
   GPS a lone failure used to show the GPS note and take it away a second later, drawing

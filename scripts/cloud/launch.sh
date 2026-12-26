@@ -101,6 +101,8 @@
 #                        after home's result, so the box is stopped only once
 #                        RUN_URL/beta/MANIFEST.txt is there, or as for --notes
 #   --contours           passed to box-rebuild.sh: also build the topo lines on the box
+#   --contours-memory SIZE  passed to box-rebuild.sh: the topo lines' memory cap, at least 2G
+#                        [auto: what the box has left beside the rebuild, 16G at most]
 #   --photon             passed to box-rebuild.sh: also build the place search index on the
 #                        box (downloads GraphHopper's dump; only after the owner's yes,
 #                        docs/DEPLOYMENT.md "Photon")
@@ -171,7 +173,7 @@ run="" url="" live_dir="" allow_dirty=0 send=1 refire=0 beta=0 swap=0 use_runnin
 timeout_hours=30 dry_run=0 attach=0 keep_resuming="" resumed=0
 fresh=0 contours=0 photon=0 census=0 notes=0
 limits=() no_import=0 rate=0
-rebuild_memory="" deadline_hours="" allow_commit="" allow_mismatch=0 areas=""
+rebuild_memory="" contours_memory="" deadline_hours="" allow_commit="" allow_mismatch=0 areas=""
 given=("$@")
 while [ $# -gt 0 ]; do
 	case "$1" in
@@ -190,6 +192,7 @@ while [ $# -gt 0 ]; do
 		--keep-resuming) [ $# -ge 2 ] || die "$1 needs a value"; keep_resuming=$2; shift 2 ;;
 		--resumed) resumed=1; shift ;; # internal: a --keep-resuming re-run of this run
 		--rebuild-memory) [ $# -ge 2 ] || die "$1 needs a value"; rebuild_memory=$2; shift 2 ;;
+		--contours-memory) [ $# -ge 2 ] || die "$1 needs a value"; contours_memory=$2; shift 2 ;;
 		--deadline-hours) [ $# -ge 2 ] || die "$1 needs a value"; deadline_hours=$2; shift 2 ;;
 		--places-limit-min | --report-wait-min | --disk-gb)
 			[[ "${2:-}" =~ ^[1-9][0-9]{0,3}$ ]] || die "$1 must be a whole number from 1 to 9999"
@@ -270,6 +273,11 @@ fi
 [ "$fresh" = 0 ] || [ "$refire" = 1 ] || die "--fresh goes with --refire"
 [ -z "$rebuild_memory" ] || [[ "$rebuild_memory" =~ ^[1-9][0-9]{0,5}[MG]$ ]] ||
 	die "--rebuild-memory must look like 44G"
+[ -z "$contours_memory" ] || [ "$contours_memory" = auto ] || [[ "$contours_memory" =~ ^[1-9][0-9]{0,5}[MG]$ ]] ||
+	die "--contours-memory must look like 12G, or be auto"
+case "$contours_memory" in
+	*G) [ "${contours_memory%G}" -ge 2 ] ;; *M) [ "${contours_memory%M}" -ge 2048 ] ;;
+esac || die "--contours-memory must be at least 2G; 2G was already too little on the Blue Ridge"
 if [ -n "$deadline_hours" ]; then
 	[[ "$deadline_hours" =~ ^[1-9][0-9]?$ ]] && [ "$deadline_hours" -lt "$timeout_hours" ] ||
 		die "--deadline-hours must be a whole number under --timeout-hours ($timeout_hours), or the launcher stops waiting first"
@@ -360,7 +368,7 @@ while [ "$i" -lt "${#given[@]}" ]; do
 		--no-send | --dry-run | --resumed) i=$((i + 1)) ;;
 		--attach | --keep-resuming) i=$((i + 2)) ;;
 		--box | --instance-id | --on-demand-instance-id | --box-region | --bucket-region | --profile | --live-dir | --repo-url | --timeout-hours | \
-			--rebuild-memory | --deadline-hours | --allow-commit | --areas | \
+			--rebuild-memory | --contours-memory | --deadline-hours | --allow-commit | --areas | \
 			--places-limit-min | --report-wait-min | --disk-gb | --rate-areas)
 			kept+=("$a" "${given[$((i + 1))]}"); i=$((i + 2)) ;;
 		-*) kept+=("$a"); i=$((i + 1)) ;;
@@ -456,6 +464,7 @@ box_args=()
 [ "$photon" = 0 ] || box_args+=(--photon)
 [ "$census" = 0 ] || box_args+=(--census)
 [ -z "$rebuild_memory" ] || box_args+=(--rebuild-memory "$rebuild_memory")
+[ -z "$contours_memory" ] || box_args+=(--contours-memory "$contours_memory")
 [ -z "$deadline_hours" ] || box_args+=(--deadline-hours "$deadline_hours")
 box_args+=(${limits[@]+"${limits[@]}"})
 if [ "$notes" = 1 ]; then
@@ -589,6 +598,14 @@ if ! (g=$(mktemp /tmp/routemaker-idle.XXXXXX) && trap 'rm -f "$g"' EXIT &&
 	echo "$idle_b64" | base64 -d | gzip -dc >"$g" &&
 	CLOUD_IDLE_ROOT=$idle_root bash "$g" install "$watch" "$bucket_region" >/dev/null 2>&1); then
 	echo "launch: WARNING: could not install the idle stop (box-idle-stop.sh)"
+fi
+# needrestart lists, never restarts: after an unattended upgrade it restarted the units whose
+# processes held an old library, and so the run's jobs with them (2026-12-26, until the
+# job's retry limit). Kept for the box's life, and a failure is a warning.
+if ! { mkdir -p "$idle_root/etc/needrestart/conf.d" &&
+	printf '%s\n' "# RouteMaker's rebuild box (scripts/cloud/launch.sh): list, never restart." \
+		"\$nrconf{restart} = 'l';" >"$idle_root/etc/needrestart/conf.d/50-routemaker.conf"; }; then
+	echo "launch: WARNING: could not keep needrestart from restarting the run's jobs"
 fi
 if ! command -v aws >/dev/null 2>&1; then
 	echo "launch: installing the AWS CLI (one-time setup)"
