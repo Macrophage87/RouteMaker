@@ -1,6 +1,6 @@
 // The map (MapView.tsx), rendered over a stand-in for MapLibre that loads when the test says so: the markers a rider
 // sees for a route that came before the map was ready, and when the accuracy circle is drawn again.
-import { test } from "node:test";
+import { test, type TestContext } from "node:test";
 import assert from "node:assert/strict";
 import { registerHooks } from "node:module";
 import { act } from "react";
@@ -13,8 +13,8 @@ const STAND_IN = `
 export * from "maplibre-gl?real";
 export const maps = [];
 export class Map {
-  constructor({ container }) {
-    this.box = container; this.canvas = document.createElement("canvas"); this.sources = {}; this.layers = []; this.heard = {};
+  constructor(options) {
+    this.options = options; this.box = options.container; this.canvas = document.createElement("canvas"); this.sources = {}; this.layers = []; this.heard = {};
     maps.push(this);
     return new Proxy(this, { get: (map, name) => (name in map ? map[name] : name === "then" ? undefined : () => undefined) });
   }
@@ -53,6 +53,7 @@ export class Marker {
   setLngLat(at) { this.at = at; return this; }
   getLngLat() { return this.at; }
   getElement() { return this.element; }
+  setRotation() { return this; }
   addTo(map) { map.getContainer().append(this.element); return this; }
   remove() { this.element.remove(); return this; }
   on() { return this; }
@@ -73,7 +74,7 @@ registerHooks({
 const { MapView } = await import("./MapView.tsx");
 const { afterMapDrawn } = await import("./lib/mapDrawn.ts");
 const { setAccessibility } = await import("./stressStyle.js");
-const { maps } = (await import("maplibre-gl")) as unknown as { maps: StandIn[] };
+const { maps, Map: StandInMap } = (await import("maplibre-gl")) as unknown as { maps: StandIn[]; Map: { prototype: any } };
 interface StandIn {
   zoom?: number;
   layers: { id: string; layout?: Record<string, unknown> }[];
@@ -468,4 +469,222 @@ test("the accessibility switch, turned with the map open, makes the names larger
     await act(async () => void setAccessibility(false));
   }
   assert.deepEqual(sizes(), [15, 15, 18, 13]);
+});
+
+/** The map in a ride, its camera kept as MapLibre keeps it: an ease asks for each frame, 60 a second, until its time is up. */
+async function rideMap(over: object = {}) {
+  const at = (eastPx: number) => [-77 + eastPx / 1000, 39];
+  const rider = (eastPx: number, headingDeg: number | null = 90) => ({ rider: { point: at(eastPx), headingDeg }, follow: true, headingUp: true, followReset: 0, rideLabels: true, ...over });
+  const screen = await render(<MapView {...propsWith({})} />);
+  const map = maps[maps.length - 1] as any;
+  let frames = 0, asked = false, ease: { to: any; from: number } | null = null;
+  const moves: any[] = [];
+  const camera = { center: at(0), bearing: 0 };
+  const end = () => {
+    if (!ease) return;
+    Object.assign(camera, { center: ease.to.center, bearing: ease.to.bearing });
+    map.zoom = ease.to.zoom;
+    ease = null;
+    map.fire("moveend");
+  };
+  Object.assign(map, {
+    getPadding: () => ({ top: 0, bottom: 0, left: 0, right: 0 }),
+    getBearing: () => camera.bearing,
+    isMoving: () => ease !== null,
+    project: ([x, y]: number[]) => ({ x: (x - camera.center[0]) * 1000, y: (camera.center[1] - y) * 1000 }),
+    triggerRepaint: () => {
+      if (asked) return;
+      asked = true;
+      setTimeout(() => {
+        asked = false;
+        frames += 1;
+        if (ease && performance.now() - ease.from >= ease.to.duration) end();
+        else if (ease) map.triggerRepaint();
+      }, 16);
+    },
+    easeTo: (to: any) => {
+      moves.push(to);
+      ease = { to, from: performance.now() };
+      if (to.duration === 0) end();
+      else map.triggerRepaint();
+    },
+  });
+  await act(async () => map.fire("load"));
+  const settled = () => act(async () => { while (ease || asked) await new Promise((done) => setTimeout(done, 20)); });
+  const show = (props: object) => screen.rerender(<MapView {...propsWith(props)} />);
+  /** A fix this far east: the frames its camera move drew. */
+  const fix = async (eastPx: number, headingDeg?: number | null) => {
+    await show(rider(eastPx, headingDeg));
+    frames = 0;
+    await settled();
+    return frames;
+  };
+  await fix(0);
+  return { screen, map, camera, moves, fix, show, rider, at };
+}
+
+test("along a straight the follow camera draws about a frame a pixel and still ends on the rider; a turn has every frame", async () => {
+  const { map, camera, moves, fix, at } = await rideMap();
+  const own = map.triggerRepaint;
+  const straight = await fix(6.5);
+  assert.ok(straight >= 4 && straight <= 11, `${straight} frames for 6.5 px`);
+  assert.deepEqual(camera.center, at(6.5));
+  assert.equal(moves.at(-1).duration, 400, "as long a glide as before");
+  assert.equal(map.triggerRepaint, own, "the map draws as it likes again");
+  assert.ok((await fix(13, 120)) > straight, "a turn");
+  assert.equal(camera.bearing, 120);
+});
+
+test("the follow camera skips a move that would not show, and the rider's marker still moves", async () => {
+  const { screen, moves, fix } = await rideMap();
+  const made = moves.length;
+  await fix(2);
+  assert.equal(moves.length, made);
+  await fix(3.5);
+  assert.equal(moves.length, made + 1);
+  assert.ok(screen.container.querySelector(".rider-marker"));
+});
+
+test("track-up the rider sits two thirds of the way down the map, north-up in its middle, and moves up as the bottom panel grows", async () => {
+  const offsets = async (headingUp: boolean) => {
+    const { map, moves, fix, show, rider } = await rideMap({ headingUp });
+    let bottom = 600;
+    map.box.getBoundingClientRect = () => ({ top: 0, bottom, height: 600, left: 0, right: 300, width: 300 });
+    await fix(50);
+    const before = moves.at(-1).offset;
+    bottom = 300;
+    await show({ ...rider(50), ridePanelH: 300 });
+    return [before, moves.at(-1).offset];
+  };
+  assert.deepEqual(await offsets(true), [[0, 100], [0, -100]]);
+  assert.deepEqual(await offsets(false), [[0, 0], [0, -150]]);
+});
+
+test("in the app's corner window the hidden map's camera waits, and after it goes to the rider in one jump", async () => {
+  const { moves, fix, camera, at } = await rideMap();
+  const made = moves.length;
+  const root = document.documentElement.classList;
+  await act(async () => root.add("ride-pip"));
+  for (const px of [10, 20, 30]) assert.equal(await fix(px), 0);
+  assert.equal(moves.length, made);
+  await act(async () => root.remove("ride-pip"));
+  assert.equal(moves.length, made + 1);
+  assert.equal(moves.at(-1).duration, 0);
+  assert.deepEqual(camera.center, at(30));
+  await fix(36);
+  assert.equal(moves.at(-1).duration, 400, "then as ever");
+});
+
+test("the map shows new labels without a fade; a ride draws it at 2 pixels a point at most, and its end at the screen's own", async () => {
+  const was = window.devicePixelRatio;
+  Object.defineProperty(window, "devicePixelRatio", { configurable: true, value: 3 });
+  try {
+    const screen = await render(<MapView {...propsWith({})} />);
+    const map = maps[maps.length - 1] as any;
+    let ratio = 3;
+    Object.assign(map, { getPixelRatio: () => ratio, setPixelRatio: (to: number) => (ratio = to) });
+    assert.equal(map.options.fadeDuration, 0);
+    await screen.rerender(<MapView {...propsWith({ rideLabels: true })} />);
+    assert.equal(ratio, 2);
+    await screen.rerender(<MapView {...propsWith({})} />);
+    assert.equal(ratio, 3);
+  } finally {
+    Object.defineProperty(window, "devicePixelRatio", { configurable: true, value: was });
+  }
+});
+
+test("a turn of the map turns the ride's compass alone, not the page", async () => {
+  const compass = document.createElement("div");
+  compass.className = "ride-compass";
+  document.body.append(compass);
+  const { map, camera } = await rideMap();
+  camera.bearing = 45;
+  await act(async () => map.fire("rotate"));
+  assert.equal(compass.style.getPropertyValue("--map-bearing"), "45");
+  assert.equal(document.documentElement.style.getPropertyValue("--map-bearing"), "");
+  compass.remove();
+});
+
+/** A ride's map over closures: `ride` moves the view north by this many km, a second each time; `asked`: the boxes asked for. */
+async function closuresRide(t: TestContext, answer: (box: number[]) => object[] | null) {
+  t.mock.timers.enable({ apis: ["setTimeout", "Date"] });
+  // happy-dom's window has timers of its own.
+  for (const name of ["setTimeout", "clearTimeout"] as const) t.mock.method(window, name, (...args: unknown[]) => (globalThis[name] as (...a: unknown[]) => unknown)(...args));
+  const realFetch = globalThis.fetch;
+  const asked: number[][] = [];
+  globalThis.fetch = (async (input: any) => {
+    const url = new URL(String(input?.url ?? input), "http://localhost/");
+    if (url.pathname !== "/api/closures/map") return new Response("{}", { status: 503 });
+    const box = url.searchParams.get("bbox")!.split(",").map(Number);
+    asked.push(box);
+    const closures = answer(box);
+    return closures ? new Response(JSON.stringify({ closures })) : new Response("{}", { status: 503 });
+  }) as typeof fetch;
+  let south = 38.9;
+  t.mock.method(StandInMap.prototype, "getZoom", () => 16);
+  t.mock.method(StandInMap.prototype, "getBounds", () => ({ getWest: () => -77.002, getSouth: () => south, getEast: () => -76.998, getNorth: () => south + 0.007 }));
+  const screen = await render(<MapView {...propsWith({ rideLabels: true })} />);
+  const map = maps[maps.length - 1] as any;
+  const flush = () => act(async () => { for (let i = 0; i < 20; i++) await Promise.resolve(); await new Promise((done) => setImmediate(done)); });
+  await act(async () => map.fire("load"));
+  await flush();
+  return {
+    asked,
+    signs: () => [...screen.container.querySelectorAll("button.closure-marker")].map((s) => /(\S+) St/.exec(s.getAttribute("aria-label")!)?.[1]),
+    async ride(kms: number[]) {
+      for (const km of kms) {
+        south += km / 111.3;
+        await act(async () => { map.fire("moveend"); t.mock.timers.tick(1000); });
+        await flush();
+      }
+    },
+    done: () => void (globalThis.fetch = realFetch),
+  };
+}
+const closed = (id: string, lat: number) => ({
+  id, source: "ddot", source_name: "DDOT", url: null, kind: "closed", severity: "red", title: `${id} St`, road: null, when_text: "", start: null, end: null,
+  effect: "none", delay_s: null, effect_text: "Routes go round it.", can_bypass: false, bypassed: false, from_m: null, to_m: null, point: [-77, lat], line: [],
+});
+
+test("a ride asks for the closures 10 km around, draws those near, and asks again only once it leaves them", async (t) => {
+  const page = await closuresRide(t, () => [closed("Near", 38.903), closed("Later", 38.93)]);
+  try {
+    assert.equal(page.asked.length, 1);
+    const [w, s, e, n] = page.asked[0];
+    assert.ok(Math.abs((n - s) * 111.3 - 10) < 0.1 && Math.abs((e - w) * 111.3 * Math.cos(38.9 * Math.PI / 180) - 10) < 0.1);
+    assert.deepEqual(page.signs(), ["Near"]);
+    await page.ride(Array(10).fill(0.3));
+    assert.deepEqual(page.signs(), ["Later"], "3 km on, from the same answer");
+    assert.equal(page.asked.length, 1);
+    await page.ride(Array(70).fill(0.3));
+    assert.ok(page.asked.length <= 6, `${page.asked.length} in 24 km`);
+  } finally {
+    page.done();
+  }
+});
+
+test("where 10 km hold more closures than the server answers with, a ride asks for a smaller box, so none near is missing", async (t) => {
+  // The server's most is 60, and the far ones may take the near one's place.
+  const many = Array.from({ length: 60 }, (_, i) => closed(`Far${i}`, 38.95));
+  const page = await closuresRide(t, ([, s, , n]) => (n - s > 0.06 ? many : [closed("Near", 38.903)]));
+  try {
+    assert.equal(page.asked.length, 2);
+    assert.deepEqual(page.signs(), ["Near"]);
+    await page.ride([0.1, 0.1, 0.1]);
+    assert.equal(page.asked.length, 2);
+  } finally {
+    page.done();
+  }
+});
+
+test("closures that could not be had are asked for again after 15 seconds, not at every fix", async (t) => {
+  const page = await closuresRide(t, () => null);
+  try {
+    await page.ride(Array(14).fill(0.006));
+    assert.equal(page.asked.length, 1);
+    await page.ride([0.006, 0.006, 0.006]);
+    assert.equal(page.asked.length, 2);
+  } finally {
+    page.done();
+  }
 });

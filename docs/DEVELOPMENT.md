@@ -6513,7 +6513,11 @@ and its header). What the panel shows is in `app/`, moved out unchanged:
   with `frontend/scripts/vite.profile.mjs` (production React with its timers, names kept) and
   serve it with `vite preview` for numbers a phone would see; `--lone-failures` plays a patchy
   GPS (a failure between fixes), `--why` lists the state and props that drew App and
-  RideMode, `--cpu` where the main thread's time goes. Measured 2026-11-18 on
+  RideMode, `--cpu` where the main thread's time goes. It counts the map's frames and the
+  page's requests too, with motion not reduced (`--reduced-motion` for the jumps); with no
+  graphics card give `--no-draw`, and `--corner` adds the app's corner window. Measured
+  2026-12-26: 9.5 map frames a fix along a straight, 26.7 before the follow camera drew only
+  the frames a move needs (`lib/followCamera.ts`). Measured 2026-11-18 on
   release/v0.28.0: with a good GPS RideMode renders once a fix at under 5 ms a second of the
   slowed CPU and App not at all, and most of the rest is the map's follow camera; with a patchy
   GPS a lone failure used to show the GPS note and take it away a second later, drawing
