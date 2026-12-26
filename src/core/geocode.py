@@ -104,6 +104,7 @@ PLACE_KINDS = frozenset({"city", "district", "locality"})
 # A biased answer whose rows share some but not all of the typed name's words, and none is
 # named just that, is also a sign of a town crowded out, and is asked again unbiased as
 # above. A search that names no town ("coffee", "Main Street", a shop) keeps its order.
+# Both are our defaults, unmeasured against the live index.
 
 # Two results with the same name and the same kind of OSM tag (its key) this
 # close together are one place to a rider: a street split into ways tagged
