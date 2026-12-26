@@ -8,6 +8,7 @@ down to `rollback_rebuild` putting the previous build back.
 
 from __future__ import annotations
 
+import json
 from io import StringIO
 
 import pytest
@@ -16,6 +17,8 @@ from django.core.management.base import CommandError
 from django.db import connection
 
 from config.procrastinate import app
+from pipeline import tiles
+from pipeline.variants import Variant
 
 pytestmark = pytest.mark.django_db(transaction=True)
 
@@ -82,6 +85,12 @@ def deployment(segment_schemas, tmp_path, settings):
     insert_segment(live, 1)
     for way in (1, 2, 3):
         insert_segment(staging, way)
+    with connection.cursor() as cursor:
+        for schema in (live, staging):
+            cursor.execute(
+                f"INSERT INTO {schema}.offline_way VALUES (1, '{{10,11}}',"
+                " ST_GeomFromText('LINESTRING(-77.03 38.9, -77.02 38.9)', 4326), 2, 0, 0, NULL)"
+            )
     return tmp_path
 
 
@@ -206,6 +215,16 @@ def test_a_build_already_served_is_refused(deployment) -> None:
         run(OLD, "--overrides-read-at", READ_AT)
 
     assert f"already serving {OLD}" in str(refused.value)
+
+
+def test_a_build_served_as_a_spot_fixed_copy_is_refused(deployment) -> None:
+    for variant in Variant:
+        copy = deployment / variant.value / f"{NEW}-1"
+        copy.mkdir()
+        (copy / "build-config.json").write_text(json.dumps({"spot_fix": {"from": NEW}}))
+        tiles._replace_symlink(deployment / variant.value / "current", copy.name)
+    with pytest.raises(CommandError, match=f"already serving {NEW}"):
+        run(NEW, "--overrides-read-at", READ_AT)
 
 
 def test_no_staging_schema_is_refused(deployment) -> None:
@@ -701,7 +720,7 @@ def test_packs_that_fail_leave_the_swap_standing(deployment, monkeypatch) -> Non
     )
 
     assert serving(deployment) == {NEW}
-    assert "offline region packs were not built" in err.getvalue()
+    assert "no-signal maps were not built" in err.getvalue()
     assert "build_offline_packs" in err.getvalue()
 
 

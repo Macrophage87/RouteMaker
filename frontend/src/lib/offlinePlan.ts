@@ -1,7 +1,7 @@
 /**
  * Go with no signal (Stephen, 2026-12-03, the brainstorm's item 7: "Definitely like 7"): with a map for no signal kept
  * on the phone (lib/regionPack.ts), a new route is planned on the phone when the planner cannot be reached, over the
- * kept area's road network (lib/offlineRouter.ts offlineRoute), and shown as an "Offline route". It is never offered
+ * kept maps' road network (lib/offlineRouter.ts offlineRoute), and shown as an "Offline route". It is never offered
  * while the planner answers: the phone's router has no junction prices, signal waits, turn prices or closures, so it is
  * rougher than the server's. Go asks the server again, quietly, once there is a signal, and the server's route replaces
  * it; a ride on it is planned again on the server as the signal comes back (RideMode's rough way back).
@@ -18,7 +18,8 @@ import { t } from "./i18n.ts";
 import { offlineRoute, type CorridorGraph, type OfflinePath } from "./offlineRouter.ts";
 import { OFFLINE_SPEED_MPS, OFFLINE_UNPAVED_FACTOR, OFFLINE_WALK_MPS, stressSpansOf, stretchesOf } from "./offlineWayBack.ts";
 import type { PresetId } from "./presets.ts";
-import { covers, keptPacks, openPack, packFor, storedAreas, type OpenedPack, type PackStore } from "./regionPack.ts";
+import { groundKey, groundsForPlan, openedGround, type Ground, type OpenedPack } from "./openPacks.ts";
+import { indexedDbStore, keptPacks, type PackStore } from "./regionPack.ts";
 import type { StressMetres } from "./stressBar.ts";
 
 /** The one line Go shows with a route planned on the phone. */
@@ -36,40 +37,18 @@ export function offlinePlannable(preset: PresetId, dials: Pick<Dials, "loop" | "
   return offersStopsAndTurns(preset) && preset !== "mass-ride" && !dials.loop && dials.targetDistanceM == null && points.length >= 2;
 }
 
-/** The kept pack that holds every point of the plan, by the areas last listed; null when none does (or none is kept). */
-export function packForPlan(points: readonly LonLat[]): string | null {
-  const id = packFor(points[0]);
-  if (!id) return null;
-  const areas = storedAreas();
-  // Areas not known (kept before they were listed): the search itself says whether the points are on its roads.
-  if (!areas || !areas.areas[id]) return id;
-  return points.every((p) => covers(id, p, areas)) ? id : null;
+// One network held at a time, opened the first time a plan or a place search needs it, let go once the planner answers again.
+let opened: { store: PackStore; ground: ReturnType<typeof openedGround> } | null = null;
+
+/** What `ground` opens (lib/openPacks.ts), held as a plan holds it. For a place search with no signal too (lib/offlineSearch.ts). */
+export function openForPlan(ground: Ground, store: PackStore = indexedDbStore): Promise<OpenedPack | null> {
+  if (opened?.store !== store) opened = { store, ground: openedGround(store) };
+  return opened.ground.hold(ground);
 }
 
-// One pack held at a time, opened the first time a plan needs it, let go once the planner answers again.
-let held: { id: string; open: Promise<OpenedPack | null> } | null = null;
-
-function opened(id: string, store?: PackStore): Promise<OpenedPack | null> {
-  if (held?.id !== id) {
-    const mine = { id, open: openPack(id, store) };
-    held = mine;
-    void mine.open.then((pack) => {
-      if (!pack && held === mine) held = null;
-    });
-  }
-  return held.open;
-}
-
-/** The kept pack covering `near` (the only one kept where none is known to), opened once and held, as a plan holds it;
- * null where none is kept. For a place search with no signal (lib/offlineSearch.ts). */
-export function openKeptPack(near: LonLat | null | undefined, store?: PackStore): Promise<OpenedPack | null> | null {
-  const id = packFor(near) ?? (keptPacks().length ? keptPacks()[0].id : null);
-  return id ? opened(id, store) : null;
-}
-
-/** Let the held pack go (the planner answered): a phone with a signal never holds one in memory. */
+/** Let the held network go (the planner answered): a phone with a signal never holds one in memory. */
 export function releaseOfflinePack(): void {
-  held = null;
+  opened = null;
   last = null;
 }
 
@@ -117,8 +96,9 @@ export function offlineRouteResponse(paths: OfflinePath[], preset: PresetId): Ro
 }
 
 /**
- * The plan's route found on the phone, over the kept map for no signal that holds it; null where the plan is not one
- * the phone plans (offlinePlannable), no kept map holds it, the map cannot be opened, or a leg finds no way. Never throws.
+ * The plan's route found on the phone, over the kept maps for no signal that hold it (lib/openPacks.ts
+ * groundsForPlan); null where the plan is not one the phone plans (offlinePlannable), no kept maps hold it, they cannot
+ * be opened, or a leg finds no way. Never throws.
  */
 export async function planOffline(
   points: readonly LonLat[],
@@ -133,21 +113,20 @@ export async function planOffline(
     const start = startDials(preset);
     if (dials.carrying != null && dials.carrying !== start.carrying) return null;
     if (dials.stress != null && dials.stress !== start.stress) return null;
-    const id = packForPlan(points);
-    if (!id) return null;
-    // Keyed by the map too: a newer or another kept map plans afresh.
-    const kept = keptPacks().find((k) => k.id === id);
-    const key = JSON.stringify([points, preset, id, kept?.buildId ?? "", kept?.sha256 ?? ""]);
-    if (last?.key === key) return last.route;
-    const pack = await opened(id, store);
-    if (!pack) return null;
-    // Priced for the ride type chosen now: a pack kept without each ride type's prices plans only for Default, whose
-    // prices it holds, so a Novice ride is never planned at Default's prices (v0.34.0 review).
-    const factors = pack.levelFactors?.[preset] ?? (preset === "default" ? pack.levelFactor : null);
-    if (!factors) return null;
-    const route = planOn(pack.graph, factors, points, preset);
-    if (route) last = { key, route };
-    return route;
+    for (const ground of groundsForPlan(points)) {
+      // Keyed by the map too: a newer or another kept map plans afresh.
+      const key = JSON.stringify([points, preset, groundKey(ground)]);
+      if (last?.key === key) return last.route;
+      const pack = await openForPlan(ground, store);
+      // Priced for the ride type chosen now: a pack kept without each ride type's prices plans only for Default, whose
+      // prices it holds, so a Novice ride is never planned at Default's prices (v0.34.0 review).
+      const factors = pack && (pack.levelFactors?.[preset] ?? (preset === "default" ? pack.levelFactor : null));
+      const route = factors && planOn(pack.graph, factors, points, preset);
+      if (!route) continue;
+      last = { key, route };
+      return route;
+    }
+    return null;
   } catch {
     return null;
   }
@@ -167,11 +146,8 @@ export function planOn(graph: CorridorGraph, levelFactor: number[], points: read
   return offlineRouteResponse(paths, preset);
 }
 
-/** For tests: forget the held pack and the last route. */
-export function forgetOfflinePlan(): void {
-  held = null;
-  last = null;
-}
+/** For tests: forget the held network and the last route. */
+export const forgetOfflinePlan = releaseOfflinePack;
 
 /** How long the quiet check waits for the planner before calling it out of reach (our default, unmeasured). */
 export const REACH_TIMEOUT_MS = 8_000;

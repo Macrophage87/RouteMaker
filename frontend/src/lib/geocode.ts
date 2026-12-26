@@ -313,8 +313,7 @@ export function placeRowLine(place: Pick<Place, "name" | "label" | "lon" | "lat"
  */
 const CITIES_OUTSIDE = new Set([
   "new york", "new york city", "nyc", "manhattan", "brooklyn", "philadelphia", "philly", "harrisburg",
-  "lancaster", "wilmington", "dover", "newark", "boston", "norfolk", "virginia beach",
-  "roanoke", "raleigh", "charlotte", "atlanta", "chicago", "los angeles", "san francisco", "ocean city", "miami", "tampa",
+  "lancaster", "boston", "raleigh", "charlotte", "atlanta", "chicago", "los angeles", "san francisco", "miami", "tampa",
   "orlando", "st petersburg", "st. petersburg",
 ]);
 const STATE_WORDS = new Set(["ny", "pa", "va", "de", "nj", "ma", "nc", "ga", "il", "ca", "md", "usa", "us", "virginia", "pennsylvania", "delaware", "massachusetts", "fl", "florida"]);
@@ -326,7 +325,7 @@ export function namesCityOutside(query: string): boolean {
 }
 
 /** What the coverage is, said where a query names a city outside it. */
-export const COVERS_LINE = t("RouteMaker covers Pittsburgh to Richmond, and Southwest Florida.");
+export const COVERS_LINE = t("RouteMaker covers DC, Maryland, Delaware, Virginia, West Virginia, Pittsburgh and Southwest Florida.");
 
 /** The box's words for a search that found nothing (P2), with the coverage when the query names a city outside it. */
 export function nothingFoundText(query: string): string {

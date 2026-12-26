@@ -1109,7 +1109,8 @@ choice). A wait at a junction counts twice when it chooses between routes, as on
 <p>Seeks mountain-bike trails up to the level you choose (1 to 4 on the OpenStreetMap IMBA scale {c("osm_mtb_imba")}, default 2;
 unrated trails count as 2), joined by calm roads: LTS 2 freely, LTS 3 freely for gaps under 0.5 mi [0.8 km] and priced beyond. A trail
 mile counts as half a road mile, or 0.4 at your preferred level. It plans a loop from your start unless you turn the
-loop off, never uses trails closed to bikes or mapped closed when wet, and links to MORE's trail conditions {c("more")}. A
+loop off, never uses trails closed to bikes or mapped closed when wet, and links to MORE's trail conditions {c("more")} in
+the DC-Baltimore area, and elsewhere to the land manager's page where there is one. A
 wait at a junction counts twice when it chooses between routes, as on Trailmaxxing.</p>
 <p>Mountain Bike, Mountain Goat and Gravel each work differently from the road ride types: <a href="/about/trails.html">Mountain Bike, Mountain Goat and Gravel</a> explains
 how.</p>

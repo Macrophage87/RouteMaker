@@ -17,7 +17,7 @@ import type { BarrierItem } from "./lib/api.ts";
 import { vehicleBadge, type VehicleMark } from "./lib/nextVehicle.ts";
 import { onBoardFeatures, type OnBoardPath } from "./lib/onBoard.ts";
 import { followZoom } from "./lib/idleRecentre.ts";
-import { followMoveNeeded, mapPixelRatio } from "./lib/followCamera.ts";
+import { FOLLOW_EASE_MS, PIP_CLASS, followGapMs, followMoveNeeded, mapPixelRatio, paceFrames, type FollowMove } from "./lib/followCamera.ts";
 import { createPortal } from "react-dom";
 import { attachFeatureHover } from "./featureHoverCard.ts";
 import { attachTrailHighlight, withTrailHighlight } from "./lib/trailHighlight.ts";
@@ -210,7 +210,10 @@ import {
   WINTER_MIN_ZOOM,
   closuresOf,
   closuresUnderNames,
+  AREA_MOST,
+  RIDE_BOX_KM,
   areaClosuresAsk,
+  closuresNear,
   closuresKey,
   viewInside,
   markerItems,
@@ -613,6 +616,10 @@ const lowestName = (map: maplibregl.Map) => map.getStyle().layers.map((layer) =>
 const CLOSURE_NAME_LAYERS: readonly string[] = [TRAIL_LABEL_LAYER_ID, ...ROAD_LABEL_LAYER_IDS];
 /** The lines they stay over though added over the trail names: the Mass Ride map's (massStyle.js), not its label. */
 const CLOSURE_OVER_LINES: readonly string[] = massLayerIds().filter((id: string) => id !== MASS_LAYER_IDS.avoidLabel);
+/** A failed ask for the view's closures waits this long before a move within it asks again. */
+const CLOSURES_RETRY_MS = 15_000;
+/** One with no answer after this long is taken as lost. */
+const CLOSURES_LOST_MS = 30_000;
 /** The closed stretches' lines under the street names (lib/closureMap.ts); left where they are while a ride lifts the names. */
 const closuresUnder = (map: maplibregl.Map, lifted: boolean) => !lifted && closuresUnderNames(map, CLOSURE_NAME_LAYERS, CLOSURE_OVER_LINES);
 // Bikeshare's walk legs (lib/bikeshare.ts): dotted, with the operator's source citation as the
@@ -855,7 +862,7 @@ export function MapView(props: Props) {
         [west - MAX_BOUNDS_PAD, south - MAX_BOUNDS_PAD],
         [east + MAX_BOUNDS_PAD, north + MAX_BOUNDS_PAD],
       ],
-      // The bounds hold the part of the map above a phone's sheet, not the whole box (lib/coveredConstrain.ts).
+      // The bounds hold the middle of the part that shows, not the whole box (lib/coveredConstrain.ts).
       transformConstrain: (center, zoom) => {
         const box = container.current;
         const [w, s, e, n] = coverageEnvelope();
@@ -863,7 +870,6 @@ export function MapView(props: Props) {
           bounds: [w - MAX_BOUNDS_PAD, s - MAX_BOUNDS_PAD, e + MAX_BOUNDS_PAD, n + MAX_BOUNDS_PAD],
           minZoom: MIN_ZOOM,
           maxZoom: MAP_MAX_ZOOM,
-          width: box?.clientWidth ?? 0,
           height: box?.clientHeight ?? 0,
           covered: callbacks.current.coveredBelow?.() ?? 0,
           // Not yet set while the map is made: no padding, north up.
@@ -2644,7 +2650,10 @@ export function MapView(props: Props) {
   useEffect(
     () =>
       subscribeRoutableMtb(() => {
-        onLaneSwitch(mapRef.current, loaded.current, callbacks.current.when);
+        const map = mapRef.current;
+        onLaneSwitch(map, loaded.current, callbacks.current.when);
+        // Its shared ATV trails show with the trail layer off too (lib/mapGlue.ts overlayLayerShown).
+        if (map && loaded.current) setStressVisibility(map, callbacks.current.stressVisible);
         // A trail difficulty faded from Layers fades in the routable layers too, for the trails they now draw.
         setStressFade(mapRef.current, loaded.current, routeOverlayFade(callbacks.current.route));
       }),
@@ -2662,6 +2671,8 @@ export function MapView(props: Props) {
       subscribeMtbTrails(() => {
         const map = mapRef.current;
         if (map && loaded.current) setStressVisibility(map, callbacks.current.stressVisible);
+        // Which trails the layer draws depends on the switch in Mountain Bike (stressStyle.js stressFilters, `mtbLayer`).
+        onLaneSwitch(map, loaded.current, callbacks.current.when);
       }),
     [],
   );
@@ -2880,17 +2891,44 @@ export function MapView(props: Props) {
     if (!map) return;
     let controller: AbortController | null = null;
     let settle = 0;
-    let asked: { west: number; south: number; east: number; north: number } | null = null;
+    type Box = { west: number; south: number; east: number; north: number };
+    let asked: Box | null = null;
+    // The box on its way, or the one that failed, not asked again before `retryAt`: a slow or failing link is not
+    // asked at each fix.
+    let pending: Box | null = null;
+    let retryAt = 0;
+    // The last answer, wider than the view in a ride, and the box around the view that its drawn part was cut to.
+    let held: ClosureItem[] = [];
+    let drawnFor: Box | null = null;
+    let rideKm = RIDE_BOX_KM;
     let shown = "";
+    const viewNow = (): Box => {
+      const b = map.getBounds();
+      return { west: b.getWest(), south: b.getSouth(), east: b.getEast(), north: b.getNorth() };
+    };
+    const drawNear = () => {
+      drawnFor = areaClosuresAsk(viewNow(), map.getZoom())?.box ?? drawnFor;
+      const items = drawnFor ? closuresNear(held, drawnFor) : held;
+      // The same closures as drawn: the markers, and any open card, are left as they are.
+      const key = closuresKey(items);
+      if (key === shown) return;
+      shown = key;
+      setAreaClosures(items);
+    };
     const refresh = async (force: boolean) => {
       if (typeof document !== "undefined" && document.visibilityState === "hidden") return;
-      const b = map.getBounds();
-      const view = { west: b.getWest(), south: b.getSouth(), east: b.getEast(), north: b.getNorth() };
-      const ask = areaClosuresAsk(view, map.getZoom(), props.permitsOn);
+      const view = viewNow();
+      const km = callbacks.current.rideLabels ? rideKm : 0;
+      const ask = areaClosuresAsk(view, map.getZoom(), props.permitsOn, km);
       // A small move (the ride's follow camera, a nudge) stays inside what was asked: nothing more is asked, and an
       // open card stays open.
-      if (!force && ask && viewInside(view, asked)) return;
+      if (!force && ask && viewInside(view, asked)) {
+        if (!viewInside(view, drawnFor)) drawNear();
+        return;
+      }
+      if (!force && ask && viewInside(view, pending) && Date.now() < retryAt) return;
       controller?.abort();
+      pending = null;
       if (!ask) {
         asked = null;
         if (shown !== "") {
@@ -2901,15 +2939,27 @@ export function MapView(props: Props) {
       }
       const mine = new AbortController();
       controller = mine;
-      // Offline or refused: the last closures stay drawn until the next ask.
+      pending = ask.box;
+      retryAt = Date.now() + CLOSURES_LOST_MS;
       const items = await loadAreaClosures(ask.path, mine.signal);
-      if (!items || mine.signal.aborted) return;
+      if (mine.signal.aborted) return;
+      if (!items) {
+        // Offline or refused: the last closures stay drawn until the next ask.
+        retryAt = Date.now() + CLOSURES_RETRY_MS;
+        return;
+      }
+      if (km && items.length >= AREA_MOST) {
+        // Cut short, so some near the rider may be missing: a smaller box, down to the usual one, for the rest of the ride.
+        // These are drawn meanwhile.
+        rideKm = km > 3 ? km / 2 : 0;
+        held = items;
+        drawNear();
+        return refresh(true);
+      }
+      pending = null;
       asked = ask.box;
-      // The same closures as drawn: the markers, and any open card, are left as they are.
-      const key = closuresKey(items);
-      if (key === shown) return;
-      shown = key;
-      setAreaClosures(items);
+      held = items;
+      drawNear();
     };
     const onMove = () => {
       window.clearTimeout(settle);
@@ -3375,6 +3425,20 @@ export function MapView(props: Props) {
   const stopCompass = useRef<(() => void) | null>(null);
   const compassMovedAt = useRef(0);
   const riding = !!props.rider;
+  // In the app's corner window (RidePip.tsx) the map is hidden: the camera waits, and catches up in one jump after it.
+  const [corner, setCorner] = useState(false);
+  const cameraBehind = useRef(false);
+  useEffect(() => {
+    if (!riding) return;
+    const look = () => setCorner(document.documentElement.classList.contains(PIP_CLASS));
+    const watch = new MutationObserver(look);
+    watch.observe(document.documentElement, { attributes: true, attributeFilter: ["class"] });
+    look();
+    return () => {
+      watch.disconnect();
+      setCorner(false);
+    };
+  }, [riding]);
   useEffect(() => {
     if (!riding || !props.headingUp || gpsHeadingSeen.current) return;
     stopCompass.current = watchCompassAwhile(browserCompassEnv(), (deg) => {
@@ -3387,6 +3451,7 @@ export function MapView(props: Props) {
       // Not over the follow camera's own move (its close-in zoom would stop part way) nor under a pinch; the next fix
       // takes the compass's heading then. With reduced motion asked for, a jump at most once a second.
       if (map.isMoving()) return;
+      if (document.documentElement.classList.contains(PIP_CLASS)) return;
       const still = reducedMotion();
       const at = Date.now();
       if (still && at - compassMovedAt.current < 1_000) return;
@@ -3447,6 +3512,12 @@ export function MapView(props: Props) {
       if (!props.headingUp && map.getBearing() !== 0) map.easeTo({ bearing: 0, padding: NO_PADDING, duration: reducedMotion() ? 0 : 300 });
       return;
     }
+    if (corner) {
+      cameraBehind.current = true;
+      return;
+    }
+    const back = cameraBehind.current;
+    cameraBehind.current = false;
     // Track-up: the rider's heading; with none yet, the way the phone faces (the compass, above) or else north-up,
     // and with none for now (stopped at a light), the bearing the map has, so it does not swing north and back.
     const bearing =
@@ -3466,7 +3537,7 @@ export function MapView(props: Props) {
     const first = !following.current;
     following.current = true;
     // A moving map once a second is too much for some: with reduced motion asked for, it jumps.
-    const still = reducedMotion();
+    const still = reducedMotion() || back;
     // Track-up, the rider sits about two thirds of the way down the map, so more of the road ahead shows (the owner,
     // 2026-10-17: "You care more about what's ahead of you than behind"); north-up, ahead is any way, so centred in the
     // open band (with Large text the card covers half the map, 2026-10-20).
@@ -3477,22 +3548,22 @@ export function MapView(props: Props) {
     const box = map.getContainer();
     const padding = map.getPadding();
     const onScreen = map.project(rider.point);
-    if (
-      !followMoveNeeded({
-        riderPx: [onScreen.x, onScreen.y],
-        targetPx: [box.clientWidth / 2, box.clientHeight / 2 + ahead],
-        bearingNow: map.getBearing(),
-        bearingWant: bearing,
-        zoomNow: map.getZoom(),
-        zoomWant: zoom,
-        first: first || reset,
-        unsettled: map.isMoving() || padding.top !== 0 || padding.bottom !== 0 || padding.left !== 0 || padding.right !== 0,
-      })
-    ) {
-      return;
-    }
-    map.easeTo({ center: rider.point, bearing, zoom, offset: [0, ahead], padding: NO_PADDING, duration: still ? 0 : 400 });
-  }, [props.rider, props.follow, props.headingUp, props.followReset, props.ridePanelH]);
+    const move: FollowMove = {
+      riderPx: [onScreen.x, onScreen.y],
+      targetPx: [box.clientWidth / 2, box.clientHeight / 2 + ahead],
+      bearingNow: map.getBearing(),
+      bearingWant: bearing,
+      zoomNow: map.getZoom(),
+      zoomWant: zoom,
+      first: first || reset || back,
+      unsettled: map.isMoving() || padding.top !== 0 || padding.bottom !== 0 || padding.left !== 0 || padding.right !== 0,
+    };
+    if (!followMoveNeeded(move)) return;
+    // A small move is drawn in as many frames as it needs, not at every refresh of the screen.
+    const gapMs = still ? 0 : followGapMs(move);
+    if (gapMs > 0) paceFrames(map, gapMs);
+    map.easeTo({ center: rider.point, bearing, zoom, offset: [0, ahead], padding: NO_PADDING, duration: still ? 0 : FOLLOW_EASE_MS });
+  }, [props.rider, props.follow, props.headingUp, props.followReset, props.ridePanelH, corner]);
 
   // A ride or Roam (rideLabels: App's onBike) draws the map at a pixel ratio of at most 2, and its end gives the
   // screen's own back (the owner, 2026-11-01: battery audit; lib/followCamera.ts). The icons keep their own ratio
