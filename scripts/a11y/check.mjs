@@ -87,11 +87,11 @@ function hashStops(hash) {
 const HASH_STOPS = `(${hashStops})(location.hash)`;
 
 const CDP_PORT = Number(arg("--cdp", process.env.A11Y_CDP_PORT ?? "9222"));
-// No call here comes near 90 s; the longest waits poll with short ones. It ends the run here, where no catch can hide it.
+// No call here comes near 90 s: the long waits poll with short ones. Ended here, where no catch can hide it.
 const b = await connect(CDP_PORT, {
   replyMs: 90000,
-  onNoReply: (error) => {
-    console.error(`STUCK ${error.message}`);
+  onDead: (why) => {
+    console.error(`FAIL ${why}`);
     process.exit(1);
   },
 });

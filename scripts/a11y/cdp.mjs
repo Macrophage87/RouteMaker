@@ -8,8 +8,10 @@ import { inflateSync } from "node:zlib";
 export const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
 // The debugging port: 9222 (run.sh's container), or A11Y_CDP_PORT to run beside another browser.
-// `replyMs`: the longest a call may take (none by default: the ride test runs a whole ride in one).
-export async function connect(port = Number(process.env.A11Y_CDP_PORT || 9222), { replyMs = 0, onNoReply = null } = {}) {
+// `replyMs`: the longest a call may take (no limit by default: the ride test runs a whole ride in one). `onDead`
+// hears of a call with no reply by then, or a page that crashed, which never replies: without them either held a
+// CI shard until the job's 30 minutes ran out, with nothing said (2026-12-26).
+export async function connect(port = Number(process.env.A11Y_CDP_PORT || 9222), { replyMs = 0, onDead = null } = {}) {
   let version;
   for (let i = 0; i < 100 && !version; i++) {
     try {
@@ -35,14 +37,12 @@ export async function connect(port = Number(process.env.A11Y_CDP_PORT || 9222), 
       if (msg.error) rej(new Error(JSON.stringify(msg.error)));
       else res(msg.result);
     } else if (msg.method) for (const h of handlers) h(msg);
+    if (msg.method === "Target.targetCrashed") onDead?.(`a page crashed: ${JSON.stringify(msg.params)}`);
   };
-  const ask = (method, params, sessionId, ms, late) =>
+  const send = (method, params = {}, sessionId) =>
     new Promise((res, rej) => {
       const i = ++id;
-      const timer = ms && setTimeout(() => {
-        pending.delete(i);
-        late(rej);
-      }, ms);
+      const timer = replyMs && setTimeout(() => onDead?.(`no reply in ${replyMs / 1000} s to ${method} ${JSON.stringify(params).slice(0, 300)}`), replyMs);
       const settle = (done) => (v) => {
         clearTimeout(timer);
         done(v);
@@ -50,34 +50,8 @@ export async function connect(port = Number(process.env.A11Y_CDP_PORT || 9222), 
       pending.set(i, { res: settle(res), rej: settle(rej) });
       ws.send(JSON.stringify({ id: i, method, params, sessionId }));
     });
-  // A call the browser never answers fails the run, naming the call and what the page was doing. Without a
-  // limit it held a CI shard until the job's own 30 minutes ran out, with nothing said (2026-12-26).
-  const send = (method, params = {}, sessionId) =>
-    ask(method, params, sessionId, replyMs, async (rej) => {
-      const seen = await stuckPage(sessionId).catch((e) => String(e));
-      const error = new Error(`no reply in ${replyMs / 1000} s to ${method} ${JSON.stringify(params).slice(0, 300)}; ${JSON.stringify(seen)}`);
-      onNoReply?.(error);
-      rej(error);
-    });
-  /** What a page that stopped answering was doing: does it answer now, the browser's targets, the running code. */
-  async function stuckPage(sessionId) {
-    const brief = (method, params = {}, session = sessionId) =>
-      ask(method, params, session, 5000, (rej) => rej(new Error(`no reply to ${method}`))).catch((e) => ({ error: String(e.message) }));
-    const targets = (await brief("Target.getTargets", {}, undefined)).targetInfos?.map((t) => `${t.type} ${t.url}`);
-    if (!sessionId) return { targets };
-    const now = await brief("Runtime.evaluate", { expression: "location.href + ' ' + document.readyState + ' ' + document.visibilityState", returnByValue: true });
-    let stack = null;
-    const paused = (m) => {
-      if (m.sessionId === sessionId && m.method === "Debugger.paused") stack = m.params.callFrames.slice(0, 12).map((f) => `${f.functionName || "(anonymous)"} ${f.url.split("/").pop()}:${f.location.lineNumber + 1}`);
-    };
-    handlers.add(paused);
-    await brief("Debugger.pause");
-    await sleep(1000);
-    handlers.delete(paused);
-    await brief("Debugger.resume");
-    return { now: now.result?.value ?? now.error, targets, stack };
-  }
-  return { send, replyMs, on: (h) => handlers.add(h), off: (h) => handlers.delete(h), close: () => ws.close() };
+  if (onDead) await send("Target.setDiscoverTargets", { discover: true });
+  return { send, on: (h) => handlers.add(h), off: (h) => handlers.delete(h), close: () => ws.close() };
 }
 
 /** A fresh browser context and page. */
@@ -86,8 +60,6 @@ export async function newPage(b, { width = 1280, height = 900, mobile = false, c
   const { targetId } = await b.send("Target.createTarget", { url: "about:blank", browserContextId });
   const { sessionId } = await b.send("Target.attachToTarget", { targetId, flatten: true });
   const s = (m, p) => b.send(m, p, sessionId);
-  // On from the start: a page already stuck in a loop can be paused (stuckPage) but no longer asked to allow it.
-  if (b.replyMs) await s("Debugger.enable");
   const page = {
     s,
     /** For Browser.setPermission and the like, which are per context. */
