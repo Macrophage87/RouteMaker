@@ -34,6 +34,7 @@ from pipeline import bus_lanes
 from pipeline.schema import TRAIL_TAGS_COLUMN, validate_schema_name
 from routemaker import (
     agency_lts,
+    bike_space,
     coverage,
     flow,
     hazards,
@@ -365,6 +366,8 @@ ACCESS_WORDS = {
 OPTIONAL_COLUMNS = (
     "facility",
     "facility_shown",
+    "bike_space",
+    "separate_bikeway",
     "car_free_when",
     "map_class",
     "road_speed_mph",
@@ -1344,24 +1347,65 @@ def traffic_rows(row: dict) -> list[dict]:
 CONTRAFLOW_WORDS = ", against the one-way traffic only"
 
 
+# A road's bike lane line where its class is `none`, by `segment.bike_space`
+# (`routemaker.bike_space`), in a few words.
+BIKE_SPACE_WORDS = {
+    bike_space.PROTECTED_ONE_SIDE: "Protected, one side only",
+    bike_space.LANE_ONE_SIDE: "Painted, one side only",
+    bike_space.SEPARATE: "Separate path alongside",
+    bike_space.BUS: "Shared with buses",
+    bike_space.SHARROWS: "Sharrows only",
+    bike_space.SHOULDER: "Shoulder, no lane mapped",
+    bike_space.NONE: "None",
+}
+BIKE_LANE_UNKNOWN = "Not known"
+_DDOT_RECORD = "dc-roadway-block"
+
+
+def no_lane_words(row: dict) -> tuple[str, str | None]:
+    """What a road of class `none` has for bikes, as (words, source code): "None" only where a
+    source says none, and BIKE_LANE_UNKNOWN with no source where nothing does (the owner,
+    2026-12-26, on Three Oaks Parkway: a lane our sources lack must not read as none)."""
+    source = _attr(row, "bike") or "default"
+    space = row.get("bike_space")
+    if space in BIKE_SPACE_WORDS:
+        return BIKE_SPACE_WORDS[space], "osm" if source == "default" else source
+    if row.get("separate_bikeway"):
+        return BIKE_SPACE_WORDS[bike_space.SEPARATE], "osm"
+    if "bike_space" in row and source not in ("default", "osm"):
+        return "None", source
+    # DDOT's street record lists every bike lane, so its silence on a street it covers is a none.
+    # Its own row aside: on a table built before `bike_space`, a none may hide a one-side lane.
+    sources = _json(row.get("attr_sources"))
+    if source == "default" and isinstance(sources, dict) and "bike" in sources:
+        if _DDOT_RECORD in sources.values():
+            return "None", _DDOT_RECORD
+    return BIKE_LANE_UNKNOWN, None
+
+
 def riding_rows(row: dict) -> list[dict]:
     rows = []
     facility = row.get("facility")
     shown = row.get("facility_shown")
     if facility in FACILITY_WORDS:
-        value = FACILITY_WORDS[facility]
+        value, source = FACILITY_WORDS[facility], OSM
         if shown in FACILITY_WORDS:
             value = FACILITY_WORDS[shown] + CONTRAFLOW_WORDS
         if facility == "none" and row.get("is_trail_class"):
             # A path the classifier does not count as a bike facility: a footway, a
             # sidewalk, a path not open to bicycles. It is not "shared with traffic".
             value = "None: a path not marked for bicycles"
+        elif value == FACILITY_WORDS["none"]:
+            value, code = no_lane_words(row)
+            source = ATTR_SOURCES.get(code) if code else None
+        elif facility == "lane" and row.get("bike_space") == bike_space.BUFFERED:
+            value = "Painted bike lane with a buffer"
         when = [w for w in row.get("car_free_when") or [] if isinstance(w, str)]
         if when:
             value += (
                 f"; closed to cars at set times ({', '.join(w.replace('_', ' ') for w in when)})"
             )
-        rows.append(_row("Bike facility", value, OSM))
+        rows.append(_row("Bike facility", value, source))
     elif "facility" not in row:
         rows.append(
             _row(
@@ -1992,6 +2036,7 @@ FACT_USE = {
     "lanes": "Through lanes in one direction, without turn lanes. More lanes rate higher.",
     "facility": "A painted lane rates calmer than mixed traffic. A protected lane or a path is "
     "rated on its own.",
+    "sharrows": "Bike symbols painted in the traffic lane. They don't change the level.",
     "shoulder": "On a country road a wide shoulder lowers the level.",
     "lane_width": "A narrow painted lane rates higher than a wide one.",
     "parking": "Parked cars beside a painted lane add door and pull-out risk.",
@@ -2050,6 +2095,13 @@ def _assumed_speed(row: dict) -> tuple[float | None, str]:
     if default is not None:
         return float(default), law
     return None, "Nothing posted"
+
+
+def may_have_lane(row: dict) -> bool:
+    """Whether an unknown bike lane is worth a line: not on a road closed to bikes, nor on an
+    alley, driveway or parking aisle."""
+    open_ = ACCESS_WORDS.get(row.get("bike_access_reason") or "", (True, ""))[0]
+    return open_ and row.get("map_class") in (None, "road")
 
 
 def _setting_fact(row: dict) -> dict | None:
@@ -2203,23 +2255,51 @@ def road_facts(row: dict) -> list[dict]:
             )
         )
     facility = row.get("facility_shown") or row.get("facility")
-    # "None" is a record only where a source said so: an agency's street record, or OSM's own
-    # cycleway tags on the way. A way with no bike tags at all has no line: absence is not a
-    # record (the review of e054a670).
-    said_none = (_attr(row, "bike") or "default") != "default"
-    if facility in FACILITY_SHORT and (facility != "none" or said_none):
+    if facility in FACILITY_SHORT:
         short, long = _attr_short(row, "bike")
+        value = FACILITY_SHORT[facility]
+        if facility == "lane" and row.get("bike_space") == bike_space.BUFFERED:
+            value = "Painted, with a buffer"
         against = " (against traffic only)" if row.get("facility_shown") else ""
         facts.append(
             fact(
                 "facility",
                 "Bike lane",
-                FACILITY_SHORT[facility] + against,
+                value + against,
                 RECORD,
                 short,
                 detail=f"Source: {long}. {FACT_USE['facility']}",
             )
         )
+    elif facility == "none":
+        value, code = no_lane_words(row)
+        use = FACT_USE["sharrows" if row.get("bike_space") == bike_space.SHARROWS else "facility"]
+        if code:
+            facts.append(
+                fact(
+                    "facility",
+                    "Bike lane",
+                    value,
+                    RECORD,
+                    ATTR_SHORT.get(code, OSM),
+                    detail=f"Source: {ATTR_SOURCES.get(code, OSM)}. {use}",
+                    # As before 0.53: a none nobody wrote down on the way is no record of the
+                    # level's, so the evidence line does not count it.
+                    input_=(_attr(row, "bike") or "default") != "default",
+                )
+            )
+        elif may_have_lane(row):
+            facts.append(
+                fact(
+                    "facility",
+                    "Bike lane",
+                    BIKE_LANE_UNKNOWN,
+                    ESTIMATED,
+                    None,
+                    detail="No source says. The level is rated as if there is none.",
+                    input_=False,
+                )
+            )
     for line in bus_lane_rows(row):
         facts.append(
             fact(
@@ -2273,7 +2353,6 @@ FACILITY_SHORT = {
     "path": "Traffic-free path",
     "protected": "Protected",
     "lane": "Painted",
-    "none": "None",
 }
 PCI_WORDS = {pavement.GOOD: "Good", pavement.FAIR: "Fair", pavement.POOR: "Poor"}
 # The classifier's estimates with no record of their own to show (`stress.QUANTITY_OF_ASSUMED`
