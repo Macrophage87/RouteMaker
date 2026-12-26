@@ -97,14 +97,10 @@ BIAS_SCALE = 0.2
 # `type` for a place is one of these (a town or village is "city"); a place=* node may
 # carry another.
 PLACE_KINDS = frozenset({"city", "district", "locality"})
-# A town named just what was typed comes first in a biased search (2026-12-26):
-# "Virginia Beach" searched with the map on DC listed Lake Barcroft Beach, a lake beach in
-# Fairfax County that Photon matched by "Beach" in its name and "Virginia" in its address,
-# ahead of the city. Names are compared whole, without case or punctuation (`plain_name`).
-# A biased answer whose rows share some but not all of the typed name's words, and none is
-# named just that, is also a sign of a town crowded out, and is asked again unbiased as
-# above. A search that names no town ("coffee", "Main Street", a shop) keeps its order.
-# Both are our defaults, unmeasured against the live index.
+# In a biased search a town named just what was typed (`named_town`) goes first, and a
+# biased answer whose rows share some but not all of its words is asked again unbiased
+# (`crowded_out`): "Virginia Beach" from DC listed Lake Barcroft Beach first (2026-12-26).
+# Our defaults, unmeasured; docs/DEVELOPMENT.md has the rest.
 
 # Two results with the same name and the same kind of OSM tag (its key) this
 # close together are one place to a rider: a street split into ways tagged
@@ -567,8 +563,12 @@ def crowded_out(q: str, found: list[dict]) -> bool:
         return False
     # A typed name that ends with a street word ("Wisconsin Ave", "Leesburg Pike") is a
     # street search, not a town's name: its longer namesakes ("Wisconsin Avenue Northwest")
-    # are what was asked for, and asking again would only cost a Photon call.
-    if lead.split()[-1] in STREET_WORDS:
+    # are what was asked for, and asking again would only cost a Photon call. A compass
+    # point after it ("1600 Pennsylvania Ave NW") does not hide the street word.
+    words = [w.rstrip(".,") for w in lead.split()]
+    if len(words) > 1 and words[-1] in COMPASS_POINTS:
+        words.pop()
+    if words[-1] in STREET_WORDS:
         return False
     whole = re.compile(rf"(?<!\w){re.escape(lead)}(?!\w)")
     names = [row["name"].casefold() for row in found]
@@ -579,11 +579,20 @@ def crowded_out(q: str, found: list[dict]) -> bool:
     )
 
 
+# A word of three or more letters and no digits ("1600" is not one).
+_WORD = re.compile(r"[^\W\d_]{3,}")
+# A compass point that may follow a street's name ("Wisconsin Ave NW").
+COMPASS_POINTS = frozenset(
+    {"n", "s", "e", "w", "ne", "nw", "se", "sw", "north", "south", "east", "west"}
+    | {"northeast", "northwest", "southeast", "southwest"}
+)
+
+
 def _shares_some_words(name: str, lead: str) -> bool:
     """Whether a name has some of the typed name's words of three or more letters, but not
     all of them: "Lake Barcroft Beach" for "Virginia Beach", found by "Beach" in its name and
     "Virginia" in its address (the note at PLACE_KINDS)."""
-    typed = {w for w in plain_name(lead).split() if len(w) >= 3}
+    typed = {w for w in plain_name(lead).split() if _WORD.fullmatch(w)}
     own = set(plain_name(name).split())
     return len(typed) > 1 and bool(typed & own) and not typed <= own
 

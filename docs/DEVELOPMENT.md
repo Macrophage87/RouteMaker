@@ -2754,15 +2754,18 @@ returned as it was, not a 502.
 index, "Virginia Beach" searched with the map on DC listed Lake Barcroft Beach
 in Fairfax County first: Photon matched it by "Beach" in its name and
 "Virginia" in its address, and the bias put it ahead of a city about 140 mi
-(225 km) away. Now, in a biased search, a town, village or neighbourhood named
+(225 km) away. Now, in a biased search, a town, village or neighborhood named
 just the typed name (compared without case or punctuation,
 `geocode.plain_name`, `named_town`) goes first, whether it was in the biased
 answer or came from the second ask; the rest keep Photon's order. A biased
 answer whose rows share some but not all of the typed name's words of three or
-more letters, none named just it, is also asked again unbiased
-(`geocode.crowded_out`). A search that names no town ("coffee", "Main Street",
-a shop's name) keeps its nearest-first order. Our default, unmeasured against
-the live index.
+more letters (digits not counted), none named just it, is also asked again
+unbiased (`geocode.crowded_out`), so a search of two or more words with no row
+named just it ("giant food") makes a second Photon call, one after the other. A
+street typed with its compass point ("1600 Pennsylvania Ave NW") is still a
+street search and is asked once. A search that names no town ("coffee", "Main
+Street", a shop's name) keeps its nearest-first order. Our default, unmeasured
+against the live index.
 
 **What a client should do.** Keep one geocoding request in flight for the
 page, search and names together - the per-client slot is shared, so a second

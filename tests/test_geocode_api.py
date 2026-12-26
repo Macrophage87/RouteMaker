@@ -529,6 +529,48 @@ class TestSearch:
         assert [row["name"] for row in found] == ["Virginia Beach", "Lake Barcroft Beach"]
         assert len(fake.calls) == 1
 
+    def test_a_town_in_the_biased_answer_beats_a_nearer_building_named_with_it(
+        self, client, photon
+    ) -> None:
+        """2026-12-26: "Easton" with the map on DC listed Easton Hall in College Park first.
+        With the town of Easton, MD among the biased rows, it moves first, with no second
+        ask."""
+        hall = feature(
+            -76.9455,
+            38.9925,
+            name="Easton Hall",
+            type="house",
+            osm_key="building",
+            osm_value="dormitory",
+            city="College Park",
+        )
+        town = feature(
+            -76.0755, 38.7743, name="Easton", type="city", osm_key="place", osm_value="town"
+        )
+        fake = photon(answer(hall, town))
+        found = get(client, SEARCH, q="Easton", lat="38.9", lon="-77.03").json()["results"]
+        assert [row["name"] for row in found] == ["Easton", "Easton Hall"]
+        assert len(fake.calls) == 1
+
+    def test_a_street_address_with_its_compass_point_is_asked_once(self, client, photon) -> None:
+        """A street typed as "1600 Pennsylvania Ave NW": the house number is not a word of
+        the typed name, and the street word before "NW" makes it a street search, not a town
+        crowded out."""
+        avenue = feature(
+            -77.0365,
+            38.8977,
+            name="Pennsylvania Avenue Northwest",
+            type="street",
+            osm_key="highway",
+            city="Washington",
+        )
+        fake = photon(answer(avenue))
+        found = get(client, SEARCH, q="1600 Pennsylvania Ave NW", lat="38.9", lon="-77.03").json()[
+            "results"
+        ]
+        assert [row["name"] for row in found] == ["Pennsylvania Avenue Northwest"]
+        assert len(fake.calls) == 1
+
     def test_a_town_named_like_a_nearby_street_comes_first_but_the_street_search_does_not_move(
         self, client, photon
     ) -> None:
