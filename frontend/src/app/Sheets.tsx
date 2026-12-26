@@ -70,7 +70,6 @@ import { InstallOffer } from "../InstallableApp.tsx";
 import { FeedbackBox } from "../FeedbackBox.tsx";
 import type { FeedbackDetails } from "../lib/feedback.ts";
 import type { Split, StoredWeight } from "../lib/weight.ts";
-import { WeightSetting } from "../lib/weightDialog.ts";
 import type { AppMode } from "../lib/appMode.ts";
 import type { Home, MyGo } from "../lib/myGo.ts";
 import { homeFromPlace, homeName } from "../lib/homeSet.ts";
@@ -88,11 +87,15 @@ import { dataAgeSaid } from "../lib/dataAge.ts";
 import { t } from "../lib/i18n.ts";
 import { LanguageSetting } from "./LanguageSetting.tsx";
 import { later } from "./later.tsx";
+import { ChooseLayers, ViewButtons } from "./MapViews.tsx";
+import type { MapViews } from "./useMapViews.ts";
 
 // The 311 checklist, with every 311 website, on first use (the first-load budget).
 const Report311Log = later(() => import("../Report311Log.tsx").then((m) => m.Report311Log));
 // Settings' maps for no signal row loads on first use (app/later.tsx), so it stays out of the first load's size budget.
 const RegionPackSetting = later(() => import("../RegionPackSetting.tsx").then((m) => m.RegionPackSetting));
+// So does the rider and bike weight with its popup (2026-12-26: Layers' map views needed the room).
+const WeightSetting = later(() => import("../lib/weightDialog.ts").then((m) => m.WeightSetting));
 
 /** How the sheets go back: to the planner, or to the sheet that opened them (Suggest for Review). */
 export interface SheetNav {
@@ -153,6 +156,8 @@ export interface LayersSheetProps {
   permits: { on: boolean; onChange: (on: boolean) => void } | null;
   /** Go: the short map key first (GoMapKey), before the switches. */
   goKey?: boolean;
+  /** "Show on the map" (lib/mapViews.ts); null on the Mass Ride map, whose sheet has its switches alone. */
+  views?: MapViews | null;
 }
 
 export const PLACES_LAYER_TITLE = t("Places to see");
@@ -160,9 +165,14 @@ export const PLACES_LAYER_HINT = t("Museums, gardens, viewpoints and more. Place
 
 /** The Layers sheet: the map's switches, in the mockup's order, each section with its own key. */
 export function LayersSheet(props: LayersSheetProps) {
-  const { nav, massMap, zoom, facilitiesShown, scenicDrawn, stress, stressVisible, setStressVisible, showHighLanes, preset, federalOn, setFederalOn, federalStatus, federalData, points, waterPrefs, changeWaterPrefs, waterStatus, rail, setRail, showMtbTrails, showTopoLines, topoReady, climbsOn, changeClimbsOn, climbsFrom, changeClimbsFrom, climbsStatus, climbsAlong, placesOn, changePlacesOn, placesStatus, campsites, bikeshare, scenic, intervals, survey, permits, goKey } = props;
+  const { nav, massMap, zoom, facilitiesShown, scenicDrawn, stress, stressVisible, setStressVisible, showHighLanes, preset, federalOn, setFederalOn, federalStatus, federalData, points, waterPrefs, changeWaterPrefs, waterStatus, rail, setRail, showMtbTrails, showTopoLines, topoReady, climbsOn, changeClimbsOn, climbsFrom, changeClimbsFrom, climbsStatus, climbsAlong, placesOn, changePlacesOn, placesStatus, campsites, bikeshare, scenic, intervals, survey, permits, goKey, views } = props;
   // The Trails and terrain section's layers that can show, and its row's words (lib/terrainSection.ts).
   const terrain = { mtb: showMtbTrails, climbs: climbsOn, topo: showTopoLines, stressAvailable: stressShowable(stress), topoReady, climbsStatus, ...(intervals ? { intervals: intervals.on, intervalsStatus: intervals.status } : {}) };
+  // The section rows that are on, for "Choose layers".
+  const on = [
+    stress === "available" && stressVisible, waterPrefs.on, rail.metro || rail.marc, Object.values(bikeshare.choices).includes(true), placesOn, campsites.on,
+    terrainLayers(terrain).some((layer) => layer.on), survey?.on, scenic?.on, permits?.on,
+  ].filter(Boolean).length;
   return (
     <SheetFrame
       id="sheet-layers"
@@ -172,113 +182,116 @@ export function LayersSheet(props: LayersSheetProps) {
       backLabel={nav.backLabel("layers")}
       popup
     >
+      {views && <ViewButtons views={views} edit={goKey !== true} open={nav.view === "layers"} />}
       {/* Go: what the colours and dots are, in plain words, before any switch (intuitiveness review, 2026-11-21). */}
       {goKey === true && !massMap && (
         <GoMapKey zoom={zoom} levels={stress === "available" && stressVisible} stations={rail.metro} stationColours={[METRO_LINES.red.color, METRO_LINES.blue.color, METRO_LINES.orange.color]} />
       )}
-      {/* The mockup's order: the stress map, lanes on busy roads, federal land (Mass Ride's alone), water and
-          restrooms, Metro and MARC, then trails and terrain. High contrast is in Settings. Each section is one
-          row, its name, one switch for the whole section and a disclosure; its layers are inside (lib/layerSection.ts). */}
-      <LayerSection
-        id="stress"
-        title={massMap ? CAPACITY_LEGEND_TITLE : t("Traffic stress")}
-        headingId="layers-heading"
-        switchId="show-stress"
-        layers={stress === "available" ? [{ key: "stress", label: massMap ? CAPACITY_LEGEND_TITLE : t("Traffic stress"), on: stressVisible }] : []}
-        onLayers={(next) => setStressVisible(next.stress)}
-        status={stress === "checking" ? STRESS_CHECKING : stress === "unavailable" ? STRESS_UNAVAILABLE : ""}
-      >
-        {/* Not one of the section's layers: shown with or without the stress map, as it also changes the
-            route's facility totals and description (the a11y review's SF4). */}
-        <HighStressLanesSwitch on={showHighLanes} onChange={(on) => setHighStressLanes(on)} overlay={stress === "available"} massMap={massMap} />
-        {/* The owner, 2026-10-19: "include the legend within the accordion settings in layers". The map's key
-            is in its own section. */}
-        <StressSectionKey massMap={massMap} stress={stress} stressVisible={stressVisible} preset={preset} zoom={zoom} facilitiesShown={facilitiesShown} />
-        {/* The junction markers are drawn with or without the stress map (spec review SF1). */}
-        <JunctionLegend />
-        {/* v0.12.5: steep grades, marked on a Mass Ride's, Novice, Cargo, Tandem or E-bike ride's route only (v0.28.0),
-            so keyed on those alone. */}
-        {steepGradesFor(preset) && <SteepGradeKey preset={preset} />}
-        {/* v0.10.0: the route's hazard marks, drawn on a route only, with or without the stress map. Last in the
-            section (the owner, 2026-10-20: "put it at the bottom"). */}
-        <RouteHazardKey />
-      </LayerSection>
+      <ChooseLayers fold={Boolean(views)} on={on}>
+        {/* The mockup's order: the stress map, lanes on busy roads, federal land (Mass Ride's alone), water and
+            restrooms, Metro and MARC, then trails and terrain. High contrast is in Settings. Each section is one
+            row, its name, one switch for the whole section and a disclosure; its layers are inside (lib/layerSection.ts). */}
+        <LayerSection
+          id="stress"
+          title={massMap ? CAPACITY_LEGEND_TITLE : t("Traffic stress")}
+          headingId="layers-heading"
+          switchId="show-stress"
+          layers={stress === "available" ? [{ key: "stress", label: massMap ? CAPACITY_LEGEND_TITLE : t("Traffic stress"), on: stressVisible }] : []}
+          onLayers={(next) => setStressVisible(next.stress)}
+          status={stress === "checking" ? STRESS_CHECKING : stress === "unavailable" ? STRESS_UNAVAILABLE : ""}
+        >
+          {/* Not one of the section's layers: shown with or without the stress map, as it also changes the
+              route's facility totals and description (the a11y review's SF4). */}
+          <HighStressLanesSwitch on={showHighLanes} onChange={(on) => setHighStressLanes(on)} overlay={stress === "available"} massMap={massMap} />
+          {/* The owner, 2026-10-19: "include the legend within the accordion settings in layers". The map's key
+              is in its own section. */}
+          <StressSectionKey massMap={massMap} stress={stress} stressVisible={stressVisible} preset={preset} zoom={zoom} facilitiesShown={facilitiesShown} />
+          {/* The junction markers are drawn with or without the stress map (spec review SF1). */}
+          <JunctionLegend />
+          {/* v0.12.5: steep grades, marked on a Mass Ride's, Novice, Cargo, Tandem or E-bike ride's route only (v0.28.0),
+              so keyed on those alone. */}
+          {steepGradesFor(preset) && <SteepGradeKey preset={preset} />}
+          {/* v0.10.0: the route's hazard marks, drawn on a route only, with or without the stress map. Last in the
+              section (the owner, 2026-10-20: "put it at the bottom"). */}
+          <RouteHazardKey />
+        </LayerSection>
 
-      {/* Mass Ride's alone (OWNER-DECISIONS 324): null for every other ride type. */}
-      <FederalLandFor
-        preset={preset}
-        on={federalOn}
-        onChange={setFederalOn}
-        status={federalStatus}
-        points={federalData ? federalPoints(points, federalData) : null}
-        pointCount={points.length}
-        nameOf={(index) => pointName(index, points.length) /* Mass Ride: no loop */}
-      />
+        {/* Mass Ride's alone (OWNER-DECISIONS 324): null for every other ride type. */}
+        <FederalLandFor
+          preset={preset}
+          on={federalOn}
+          onChange={setFederalOn}
+          status={federalStatus}
+          points={federalData ? federalPoints(points, federalData) : null}
+          pointCount={points.length}
+          nameOf={(index) => pointName(index, points.length) /* Mass Ride: no loop */}
+        />
 
-      {/* The switch and its two filters, its key and help; the list along the route is the route's fold. */}
-      <WaterSection prefs={waterPrefs} onChange={changeWaterPrefs} status={waterStatus} />
+        {/* The switch and its two filters, its key and help; the list along the route is the route's fold. */}
+        <WaterSection prefs={waterPrefs} onChange={changeWaterPrefs} status={waterStatus} />
 
-      {RAIL_STATIONS.length > 0 && <RailStationsSection visibility={rail} onChange={setRail} />}
+        {RAIL_STATIONS.length > 0 && <RailStationsSection visibility={rail} onChange={setRail} />}
 
-      <BikeshareSection {...bikeshare} />
+        <BikeshareSection {...bikeshare} />
 
-      {/* v0.7.0: the places to see, one switch for the whole layer (the categories are Plan's Places to see filter). */}
-      <LayerSection
-        id="places"
-        title={PLACES_LAYER_TITLE}
-        headingId="places-heading"
-        layers={[{ key: "places", label: PLACES_LAYER_TITLE, on: placesOn }]}
-        onLayers={(next) => changePlacesOn(next.places)}
-        status={placesStatus}
-      >
-        <p className="hint">{PLACES_LAYER_HINT}</p>
-      </LayerSection>
+        {/* v0.7.0: the places to see, one switch for the whole layer (the categories are Plan's Places to see filter). */}
+        <LayerSection
+          id="places"
+          title={PLACES_LAYER_TITLE}
+          headingId="places-heading"
+          layers={[{ key: "places", label: PLACES_LAYER_TITLE, on: placesOn }]}
+          onLayers={(next) => changePlacesOn(next.places)}
+          status={placesStatus}
+        >
+          <p className="hint">{PLACES_LAYER_HINT}</p>
+        </LayerSection>
 
-      <LayerSection
-        id="campsites"
-        title={CAMPSITES_TITLE}
-        layers={[{ key: "campsites", label: CAMPSITES_TITLE, on: campsites.on }]}
-        onLayers={(next) => campsites.onChange(next.campsites)}
-        status={campsites.status}
-      >
-        <p className="hint">{CAMPSITES_HINT}</p>
-      </LayerSection>
+        <LayerSection
+          id="campsites"
+          title={CAMPSITES_TITLE}
+          layers={[{ key: "campsites", label: CAMPSITES_TITLE, on: campsites.on }]}
+          onLayers={(next) => campsites.onChange(next.campsites)}
+          status={campsites.status}
+        >
+          <p className="hint">{CAMPSITES_HINT}</p>
+        </LayerSection>
 
-      {/* OWNER-DECISIONS 454's optional layers, off until turned on, in every ride type. A layer's extra
-          control (the Climbs layer's "Show climbs from") sits under its own switch, inside the section. */}
-      <LayerSection
-        id="terrain"
-        title={terrainTitle(Boolean(intervals))}
-        headingId="terrain-heading"
-        layers={terrainLayers(terrain)}
-        onLayers={(next) => {
-          if ("mtb" in next && next.mtb !== showMtbTrails) setMtbTrails(next.mtb);
-          if ("climbs" in next && next.climbs !== climbsOn) changeClimbsOn(next.climbs);
-          if ("topo" in next && next.topo !== showTopoLines) setTopoLines(next.topo);
-          if (intervals && "intervals" in next && next.intervals !== intervals.on) intervals.onChange(next.intervals);
-        }}
-        // Each layer's own status or hint line is inside; closed, the section says it.
-        status={(open) => terrainStatus(open, terrain)}
-      >
-        <MtbTrailsSwitch on={showMtbTrails} onChange={(on) => setMtbTrails(on)} overlay={stressShowable(stress)} />
-        {/* The owner, 2026-10-19: "include the legend within the accordion settings in layers". Each layer's key
-            sits under its own switch while it is on, as the climbs' does (ClimbsLayerControls). */}
-        <MtbTrailLegend />
-        <ClimbsLayerControls on={climbsOn} onChange={changeClimbsOn} from={climbsFrom} onFromChange={changeClimbsFrom} status={climbsStatus} items={climbsAlong} along={false} />
-        {/* The owner, 2026-11-17: Interval stretches "next to climbs"; in Go too (2026-11-18), null on the Mass Ride map. */}
-        {intervals && <IntervalsControls {...intervals} />}
-        <TopoLinesSwitch on={showTopoLines} onChange={(on) => setTopoLines(on)} available={topoReady} />
-      </LayerSection>
+        {/* OWNER-DECISIONS 454's optional layers, off until turned on, in every ride type. A layer's extra
+            control (the Climbs layer's "Show climbs from") sits under its own switch, inside the section. */}
+        <LayerSection
+          id="terrain"
+          title={terrainTitle(Boolean(intervals))}
+          headingId="terrain-heading"
+          layers={terrainLayers(terrain)}
+          onLayers={(next) => {
+            if ("mtb" in next && next.mtb !== showMtbTrails) setMtbTrails(next.mtb);
+            if ("climbs" in next && next.climbs !== climbsOn) changeClimbsOn(next.climbs);
+            if ("topo" in next && next.topo !== showTopoLines) setTopoLines(next.topo);
+            if (intervals && "intervals" in next && next.intervals !== intervals.on) intervals.onChange(next.intervals);
+          }}
+          // Each layer's own status or hint line is inside; closed, the section says it.
+          status={(open) => terrainStatus(open, terrain)}
+        >
+          <MtbTrailsSwitch on={showMtbTrails} onChange={(on) => setMtbTrails(on)} overlay={stressShowable(stress)} />
+          {/* The owner, 2026-10-19: "include the legend within the accordion settings in layers". Each layer's key
+              sits under its own switch while it is on, as the climbs' does (ClimbsLayerControls). */}
+          <MtbTrailLegend />
+          <ClimbsLayerControls on={climbsOn} onChange={changeClimbsOn} from={climbsFrom} onFromChange={changeClimbsFrom} status={climbsStatus} items={climbsAlong} along={false} />
+          {/* The owner, 2026-11-17: Interval stretches "next to climbs"; in Go too (2026-11-18), null on the Mass Ride map. */}
+          {intervals && <IntervalsControls {...intervals} />}
+          <TopoLinesSwitch on={showTopoLines} onChange={(on) => setTopoLines(on)} available={topoReady} />
+        </LayerSection>
 
-      {/* Survey spots (the owner, 2026-11-25): Go and Plan, one switch, off by default; the count and the list in Plan only. */}
-      {survey && <SurveySection {...survey} />}
-      {/* v0.8.0: the Scenic layer, one switch, off by default, after Trails and terrain; Plan's alone. */}
-      {scenic && <ScenicSection {...scenic} drawn={scenicDrawn} />}
-      {/* v0.9.1: DDOT's permits, flagged only, one switch, off by default; Plan's alone. */}
-      {permits && <PermitsSection {...permits} />}
+        {/* Survey spots (the owner, 2026-11-25): Go and Plan, one switch, off by default; the count and the list in Plan only. */}
+        {survey && <SurveySection {...survey} />}
+        {/* v0.8.0: the Scenic layer, one switch, off by default, after Trails and terrain; Plan's alone. */}
+        {scenic && <ScenicSection {...scenic} drawn={scenicDrawn} />}
+        {/* v0.9.1: DDOT's permits, flagged only, one switch, off by default; Plan's alone. */}
+        {permits && <PermitsSection {...permits} />}
 
-      {/* Mockup v3's line; the Mass Ride layers sheet itself waits on FOLLOWUP-MASSRIDE-MAP (324-334). */}
-      {!federalShown(preset, true) && <p className="hint mass-ride-layers">{MASS_RIDE_LAYERS_NOTE}</p>}
+        {/* Mockup v3's line; the Mass Ride layers sheet itself waits on FOLLOWUP-MASSRIDE-MAP (324-334). */}
+        {!federalShown(preset, true) && <p className="hint mass-ride-layers">{MASS_RIDE_LAYERS_NOTE}</p>}
+      </ChooseLayers>
     </SheetFrame>
   );
 }

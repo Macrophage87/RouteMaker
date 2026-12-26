@@ -21,7 +21,7 @@ c = REFS.c
 
 
 INTRO = f"""
-<p class="lead">RouteMaker plans bike routes from Pittsburgh and Baltimore to Richmond and the Shenandoah Valley, and in Southwest Florida. Its routes keep
+<p class="lead">RouteMaker plans bike routes in DC, Maryland, Delaware, Virginia, West Virginia, Pittsburgh and Southwest Florida. Its routes keep
 you away from heavy traffic. It rates every road and path for how stressful its traffic feels on a bike,
 then looks for the route with the least stress for the kind of ride you chose.</p>
 
@@ -93,8 +93,8 @@ A road not yet rated takes the level the LTS tables give it {c("mekuria", "furth
 are shown beside ours on the road panel, but never used as the level, and the raters don't see them. One
 exception: a road Maryland SHA rates 5 (bicycles prohibited) stays closed to bikes.</li>
 <li>Each night a rater looks again at up to 150 roads whose facts changed (our default, unmeasured), and a second rater
-checks each answer. Where the two agree, the new level goes on the live map that night, with no map update, and the
-change is logged. A road whose OpenStreetMap way was edited in the last 14 days waits, so a mistaken edit can be put
+checks each answer. Where the two agree, the new level goes on the live map that night and into routes
+with the map's following update, and the change is logged. A road whose OpenStreetMap way was edited in the last 14 days waits, so a mistaken edit can be put
 right first (our default, unmeasured) {c("rm_rerate_agent")}.</li>
 <li>Every place publishes different data, so the evidence behind a rating changes when you cross a county or state line:
 <a href="/about/stress.html#which-rating">which rating wins and why</a>,
@@ -153,13 +153,13 @@ trail ratings and elevation.</li>
 """
 
 CLOSURES = f"""<h2 id="closures">Closures</h2>
-<p>Real closures move a route: Maryland and Virginia work zones, police and city alerts, county and town closures,
+<p>Real closures move a route: Maryland, Virginia and Delaware work zones, police and city alerts, county and town closures,
 and road and trail alerts from parks and agencies. Closures a reviewer confirms count too. DC's planned-work
 permits never move a route.</p>
 <details class="more"><summary>More: Closures</summary>
 <div class="more-body">
 <ul>
-<li><strong>Feeds</strong>: Maryland's and Virginia's work zones, in the national Work Zone Data Exchange format,
+<li><strong>Feeds</strong>: Maryland's, Virginia's and Delaware's work zones, in the national Work Zone Data Exchange format,
 read every 5 minutes {c("wzdx_spec")}; Maryland's county and town closures and Montgomery County's own road closures, every
 15 minutes; DC police advisories and AlertDC; DDOT's project advisories and Purple Line construction updates, mapped
 by a reviewer.</li>

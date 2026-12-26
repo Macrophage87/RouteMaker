@@ -136,6 +136,34 @@ class TestRoadRow:
         assert (dc["aadt"], dc["aadt_year"], dc["aadt_source"]) == (12000, 2024, "ddot")
         assert dc["md_count_linked"] is False
 
+    @pytest.mark.parametrize("agency", ["penndot", "deldot", "wvdoh"])
+    def test_records_only_linked_are_left_blank(self, agency):
+        held = {
+            "volume_source": agency, "volume_aadt": 9123, "volume_year": 2025,
+            "road_speed_mph": 35, "road_lanes": 2, "road_lanes_fewer": 1, "road_oneway": False,
+            "stress_rule": "bike lane, 35 mph",
+        }  # fmt: skip
+        sources = {"maxspeed": agency, "lanes": agency, "oneway": "osm", "aadt": agency}
+        out = open_data.road_row(seg(**held, attr_sources=json.dumps(sources)), ACCESS)
+        for name in ("aadt", "aadt_year", "aadt_source", "speed_mph", "lanes", "lanes_fewer"):
+            assert out[name] is None, name
+        assert out["rule"] is None and out["oneway"] is False
+        assert out["lts"] == 3.0 and out["md_count_linked"] is False
+        assert agency in " ".join(n for n, *_ in open_data.LINKED_NOT_INCLUDED).lower()
+        # Each value goes by its own source: OSM's speed and lanes stay beside their count.
+        osm = {"maxspeed": "osm", "lanes": "osm", "aadt": agency}
+        out = open_data.road_row(seg(**held, attr_sources=osm), ACCESS)
+        assert (out["speed_mph"], out["lanes"], out["aadt"]) == (35, 2, None)
+        assert out["rule"] == "bike lane, 35 mph"
+
+    @pytest.mark.parametrize("agency", ["vdot", "fdot"])
+    def test_vdots_and_fdots_records_stay(self, agency):
+        row = seg(volume_source=agency, volume_aadt=9123, volume_year=2025, road_speed_mph=35,
+                  road_lanes=2, attr_sources={"maxspeed": agency, "lanes": agency})  # fmt: skip
+        out = open_data.road_row(row, ACCESS)
+        assert (out["aadt"], out["aadt_source"]) == (9123, agency)
+        assert (out["speed_mph"], out["lanes"], out["rule"]) == (35, 2, "mixed traffic, 30 mph")
+
     def test_an_estimate_is_never_the_count_and_marylands_is_left_out(self):
         estimate = {"aadt": 1200, "low": 400, "high": 3000, "source": "census"}
         out = open_data.road_row(seg(volume_estimate=json.dumps(estimate)), ACCESS)
@@ -393,6 +421,9 @@ def test_the_export_end_to_end(segment_schemas, tmp_path: Path):
             stress_computed_tier=2, stress_adjustment_direction="down",
             stress_adjustment_note="Arlington's Bike Comfort Index calls it Most Comfortable",
             stress_adjustment_display="map", trail_name="Custis Trail")  # fmt: skip
+    _insert(live, 4, volume_source="deldot", volume_aadt=48217, volume_year=2025,
+            road_speed_mph=35, road_lanes=2,
+            attr_sources=json.dumps({"maxspeed": "deldot", "lanes": "osm"}))  # fmt: skip
     racks = tmp_path / "racks.json"
     racks.write_text(json.dumps({"points": [{"id": "dc1", "x": -77.0, "y": 38.9, "r": 3}]}))
     out = tmp_path / "out"
@@ -420,7 +451,7 @@ def test_the_export_end_to_end(segment_schemas, tmp_path: Path):
     result = open_data_export.export(out, "2026-11-05", racks, arlington=arlington)
 
     assert result.counts == {
-        "roads": 3,
+        "roads": 4,
         "rating_rows": 1,
         "trails": 1,
         "junctions": 1,
@@ -438,6 +469,7 @@ def test_the_export_end_to_end(segment_schemas, tmp_path: Path):
     assert by_way["2"]["md_count_linked"] == "true"
     assert by_way["3"]["why"] == "Arlington's Bike Comfort Index calls it Most Comfortable"
     assert "39141" not in (folder / "csv" / "roads.csv").read_text()
+    assert [by_way["4"][k] for k in ("aadt", "speed_mph", "lanes")] == ["", "", "2"]
     assert not (folder / "geojson" / "roads.geojson").exists()
     trails = json.loads((folder / "geojson" / "trails.geojson").read_text())
     assert trails["features"][0]["properties"]["name"] == "Custis Trail"
@@ -446,7 +478,7 @@ def test_the_export_end_to_end(segment_schemas, tmp_path: Path):
     props = junctions["features"][0]["properties"]
     assert (props["osm_node_id"], props["cross_lts"], props["left_lts"]) == (7, 3.0, None)
     gpkg = sqlite3.connect(folder / "routemaker-data.gpkg")
-    assert gpkg.execute("SELECT count(*) FROM roads").fetchone()[0] == 3
+    assert gpkg.execute("SELECT count(*) FROM roads").fetchone()[0] == 4
     gpkg.close()
     names = {z.name for z in result.zips}
     assert names == {f"routemaker-data-2026-11-05-{k}.zip" for k in ("gpkg", "csv", "geojson")}

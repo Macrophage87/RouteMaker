@@ -1093,6 +1093,7 @@ NOT_IMAGE_CONTENT = {
     "data": "DATA_ROOT and everything under it is a mounted volume",
     "valhalla": "VALHALLA_CONFIG_DIR is the shared config mount",
     "fixtures/crossings": "REBUILD_CROSSINGS_FIXTURE is read by the rebuild only",
+    "cache/tz_world.sqlite": "pipeline.tiles.TIMEZONE_CACHE, under the rebuild's work directory",
 }
 
 # Run in the copied layout: import what the api serves, then list every path-valued

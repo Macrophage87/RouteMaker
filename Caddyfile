@@ -202,18 +202,18 @@
 		file_server
 	}
 
-	# The region packs for riding off grid (core/offline_packs.py): gzip JSON files the
-	# rebuild writes under ${DATA_ROOT}/tiles/offline-packs/packs-<build id>/ after each map swap,
+	# The maps for no signal (core/offline_packs.py), squares or older whole packs: gzip JSON
+	# files the rebuild writes under ${DATA_ROOT}/tiles/offline-packs/packs-<build id>/ after each map swap,
 	# listed by GET /api/offline/packs. Compose mounts the tiles folder read-only at
 	# /srv/tiles (so no folder has to exist before the first build); the path rule below lets
-	# out nothing but pack files. The same same-site guard as the base map; only a build's pack files,
+	# out nothing else. The same same-site guard as the base map; only a build's squares or packs,
 	# never the manifest. A build's files never change under their name, so they are kept a
 	# day; the day-long header has a path matcher so it sorts ahead of the refusal's no-store
 	# (as /basemap's do), and a refusal is never kept.
 	handle /offline-packs/* {
 		@foreign not expression `{header.Origin} == {scheme} + "://" + {hostport} || ({header.Origin} == "" && {header.Referer}.startsWith({scheme} + "://" + {hostport} + "/"))`
 		respond @foreign 403
-		@unlisted not path_regexp ^/offline-packs/packs-[0-9]+T[0-9]+Z(-[0-9]+)?/[a-z-]+\.json\.gz$
+		@unlisted not path_regexp ^/offline-packs/packs-[0-9]+T[0-9]+Z(-[0-9]+)?/([a-z-]+|sq--?[0-9]+_-?[0-9]+)\.json\.gz$
 		respond @unlisted 404
 		header /offline-packs/* Cache-Control "private, max-age=86400"
 		header @foreign Cache-Control "no-store"

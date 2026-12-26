@@ -338,7 +338,11 @@ CD agent's and the host's own, is kept outside this repository, with the owner):
   `www.pa.gov`, `www.ross.pa.us`, `butlerfreeporttrail.org`; `www.fws.gov` (Blackwater, from
   v0.47.0); and once the rest of Virginia and the Delmarva are served `pw.virginiabeach.gov`,
   `www.norfolk.gov`, `www.suffolkva.us`, `www.danvilleva.gov`, `www.bristolva.gov`,
-  `www.montgomerycountyva.gov`, `www.christiansburg.org`, `dnr.maryland.gov`, `newarkde.gov`.
+  `www.montgomerycountyva.gov`, `www.christiansburg.org`, `newarkde.gov`,
+  `visitdamascus.org`, `tobaccoheritagetrail.org`, `virginiabeach.gov`,
+  `www.greenbrierrivertrail.com`, `www.wheelingwv.gov`, `www.worcestermd.gov` (v0.52.0); and from
+  v0.52.0, whatever the map serves, `dnr.maryland.gov` (Maryland's park dashboard) and
+  `www.talbotcountymd.gov`.
 - **worker** (`refresh_transit_schedule`, at night every third day; docs/OPERATIONS.md, "Transit
   schedule"): the agencies' timetables, `annapolis.maps.arcgis.com`, `api.wmata.com`,
   `apps.charlottesville.gov`, `atcgtfsdownload.itcurves.us`, `bcta.rideralerts.com`,
@@ -1547,7 +1551,8 @@ changes the agent's files, rerun `install` after `mark-deployed`.
 **Disk.** `status` shows the free space on Docker's root and `$RM_STATE`, the number of api
 images, the `<db>_before_<time>` databases restores left, and the `node_modules` copies.
 Each deploy prunes old api and front-end images, build cache and `node_modules` copies (step 6), and the agent
-keeps `RM_CD_KEEP` snapshots. Every pass (not a dry run; paused and BROKEN included) drops each
+keeps `RM_CD_KEEP` snapshots of each kind in `$RM_STATE/cd/backups` (`pre-release-*`, `pre-update-*`,
+`pre-rollback-*`), none more than 6½ days old. Every pass (not a dry run; paused and BROKEN included) drops each
 `<db>_before_<time>` database more than 6½ days old, whether an automatic rollback or a restore by
 hand made it, as the privacy page promises for copies taken before an update; it reads the age from
 the UTC instant in the name and logs each one it drops in the pass's report. While the agent is
@@ -1855,7 +1860,8 @@ mkdir -p "$RM_STATE/discord"; printf '%s\n' 'CHANNEL_ID' >"$RM_STATE/discord/cha
 **Map releases.** When a new map is live and the deployed release holds
 `docs/releases/maps/<build>.md`, the agent publishes the map's data release on GitHub
 (`data-<build day>`, by `scripts/beta/data-release.sh` in the 256M migrate container, log
-`$RM_STATE/data-release/log`; Arlington is left out of its comparison), then the bot posts the
+`$RM_STATE/data-release/log`; Arlington is left out of its comparison,
+and PennDOT's, DelDOT's and WVDOH's speeds, lanes and counts are blank and linked), then the bot posts the
 notes to the changelog ending with a link to it. The release links back to the notes file. With
 no token, the post has no link. A failure or missing notes is reported once a day; a failed data
 release is retried a day later. By hand: `"${RM_PY:-python3}" "$RM_SRC/scripts/discord_reports.py" --dir "$RM_STATE/discord" map-changelog BUILD "$RM_SRC/docs/releases/maps/BUILD.md" --dry-run`.
@@ -1958,8 +1964,8 @@ secret like the webhooks: never in chat, the repo or a command line.
   for a slot, up to about 50 seconds. That is a consequence of the memory budget, not a fault. `compose.beta.yaml` explains
   the arithmetic.
 - **Overrides:** the beta's `override` table comes from home. `db --update-data` replaces it with home's, so an
-  override made on the beta does not survive a data update (the `pre-update` dump keeps it). Nor does a `spot_fix`: load its file at home too
-  (OPERATIONS.md, "A mistake found in a finished map"). Curate overrides at home;
+  override made on the beta does not survive a data update (the `pre-update` dump keeps it). Nor does a `spot_fix`: load its file at home too,
+  and run `spot_fix_routers` there so the update brings the routers' graphs (OPERATIONS.md, "A mistake found in a finished map"). Curate overrides at home;
   the re-rate agent's changes are exported to home before each rebuild (step 0 above).
 - **Review is home's only:** its lists are never shipped and the beta has no rebuild reports to compute them (only the
   nightly facts check's "Facts changed" list, for the re-rate agent), and a

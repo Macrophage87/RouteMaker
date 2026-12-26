@@ -3,7 +3,7 @@
  * the place search cannot reach the server, the search box asks this phone instead. It finds, by name:
  * - Home and the saved places kept on this device (lib/myGo.ts, lib/favoritePlaces.ts favoritesCopy) and the recent
  *   places (lib/recentPlaces.ts);
- * - in the kept map for no signal that covers the search's spot (lib/regionPack.ts), its named places (towns, parks,
+ * - in the kept maps for no signal round the search's spot (lib/openPacks.ts groundsForSearch), their named places (towns, parks,
  *   trailheads, stations, food, shops; pipeline/offline_places.py) and its streets and trails, each street at its
  *   stretch nearest the spot.
  * Each word typed must begin a word of the name ("rock cr" finds Rock Creek Trail). Saved places first, then recent
@@ -15,7 +15,8 @@ import { haversineM, type LonLat } from "./geo.ts";
 import { favoritesCopy } from "./favoritePlaces.ts";
 import { readStartMyGo } from "./myGo.ts";
 import { EDGE_FIELDS, GRAPH_DEG, type CorridorGraph } from "./offlineRouter.ts";
-import { openKeptPack } from "./offlinePlan.ts";
+import { openForPlan } from "./offlinePlan.ts";
+import { groundsForSearch } from "./openPacks.ts";
 import { readRecentPlaces } from "./recentPlaces.ts";
 import type { PackStore } from "./regionPack.ts";
 import { t } from "./i18n.ts";
@@ -162,9 +163,13 @@ export async function searchOffline(query: string, near: LonLat | null | undefin
     if (!asked.length) return [];
     const spot = near ?? null;
     const found = savedMatches(asked, spot);
-    const opening = openKeptPack(spot, store);
-    const pack = opening ? await opening : null;
-    if (pack) found.push(...packMatches(pack.graph as CorridorGraph & PackPlaces, asked, spot));
+    // The kept squares round the spot; more of those kept only where these name nothing.
+    for (const ground of groundsForSearch(spot)) {
+      const pack = await openForPlan(ground, store);
+      const named = pack ? packMatches(pack.graph as CorridorGraph & PackPlaces, asked, spot) : [];
+      found.push(...named);
+      if (named.length) break;
+    }
     found.sort((a, b) => a.rank - b.rank || a.distM - b.distM);
     const seen = new Set<string>();
     const out: Place[] = [];

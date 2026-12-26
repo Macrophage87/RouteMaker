@@ -156,6 +156,8 @@ def test_the_acknowledgements_credit_every_source_the_map_credits() -> None:
         "FDOT",
         "Florida DEP",
         "PennDOT",
+        "DelDOT",
+        "WVDOH",
         # The NCR road centerlines (v0.40.0, `pipeline.nps_roads`).
         "National Park Service",
         # The Campsites layer (v0.48.0).

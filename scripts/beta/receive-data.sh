@@ -306,7 +306,7 @@ if [ "$command_name" = files ]; then
 		for build_dir in "$bundle"/tiles/*/*/; do
 			[ -d "$build_dir" ] || continue
 			rel=${build_dir#"$bundle"/tiles/}; rel=${rel%/}
-			# The region packs travel as their own part (packs), not as a router graph.
+			# The maps for no signal travel as their own part (packs), not as a router graph.
 			[ "${rel%%/*}" != offline-packs ] || continue
 			grep -qxF "${rel%%/*}=${rel#*/}" <<<"$(tr ' ' '\n' <<<"$pairs")" ||
 				note "skipping tiles/$rel: not in this bundle's MANIFEST (left by an earlier bundle)"
@@ -344,8 +344,8 @@ if [ "$command_name" = files ]; then
 	fi
 
 	if has_part packs; then
-		# The region packs for riding off grid: the build folder first, the manifest that names it
-		# last by rename, so the api never lists a pack that is not there yet. No delete: a phone
+		# The maps for no signal (squares, or older whole packs): the build folder first, the
+		# manifest that names it last by rename, so the api never lists a file that is not there yet. No delete: a phone
 		# part way through a download still finishes it; builds beyond the newest two other than
 		# the manifest's are removed after.
 		[ -n "$(listed tiles/offline-packs/manifest.json)" ] || die "SHA256SUMS does not list tiles/offline-packs/manifest.json"
@@ -357,7 +357,7 @@ if [ "$command_name" = files ]; then
 		(cd "$data_root/tiles/offline-packs" && find . -maxdepth 1 -mindepth 1 -type d -name 'packs-*' ! -name '*.part' -printf '%f\n' | sort -r | { grep -vxF -- "$packs_now" || true; } | tail -n +2) | while IFS= read -r old; do
 			rm -rf -- "$data_root/tiles/offline-packs/$old"
 		done
-		note "region packs installed: $packs_now"
+		note "maps for no signal installed: $packs_now"
 	fi
 
 	if has_part photon; then

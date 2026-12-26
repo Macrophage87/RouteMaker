@@ -127,6 +127,32 @@ class TestSettings:
             r = send(client, "post", "/api/me/settings", {"settings": {"v": 1, "own": bad}}, csrf)
             assert r.status_code == 400, bad
 
+    def test_saved_maps_are_kept_and_checked(self) -> None:
+        # The owner, 2026-12-26: layer presets "with the options to set your own".
+        client, user, csrf = signed_in()
+        layers = {"stress": True, "water": False, "a_later_layer": True}
+        doc = {"v": 1, "maps": [{"id": "a1b2", "name": "Sunday training", "layers": layers}]}
+        r = send(client, "post", "/api/me/settings", {"settings": doc}, csrf)
+        assert r.status_code == 200
+        assert AccountSettings.objects.get(user=user).data == doc
+        good = {"id": "a1", "name": "x", "layers": layers}
+        for bad in (
+            {"id": "a1"},
+            [{**good, "id": "A!"}],
+            [{**good, "name": "  "}],
+            [{**good, "name": "x" * 41}],
+            [{**good, "layers": {}}],
+            [{**good, "layers": ["stress"]}],
+            [{**good, "layers": {"stress": 1}}],
+            [{**good, "layers": {"a place, 38.9": True}}],
+            [{**good, "layers": {f"l{i}": True for i in range(41)}}],
+            [{**good, "extra": 1}],
+            [good, good],
+            [{**good, "id": f"a{i}"} for i in range(11)],
+        ):
+            r = send(client, "post", "/api/me/settings", {"settings": {"v": 1, "maps": bad}}, csrf)
+            assert r.status_code == 400, bad
+
     def test_the_rider_and_bike_weight_is_kept(self) -> None:
         # The owner, 2026-10-19: "Weight should be retained for signed in users".
         client, user, csrf = signed_in()

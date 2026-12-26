@@ -346,6 +346,8 @@ const GO_RIDE_ALSO = [
   "lib/avoidStairs.ts",
   // Settings' map for no signal (off-grid riding, v0.27.0).
   "RegionPackSetting.tsx",
+  "RegionPackDialog.tsx",
+  "RouteMapOffer.tsx",
   "lib/regionPack.ts",
   "AvoidNotice.tsx",
   // The blaze beside a trail's name on Ride's turn card, read by screen readers.
@@ -357,6 +359,9 @@ const GO_RIDE_ALSO = [
   "lib/stopCard.ts",
   // The Campsites layer's cards, opened in Ride and Roam too (2026-12-23).
   "lib/campsites.ts",
+  // Layers' map views (2026-12-26); saving and editing them (app/MyMaps.tsx) is Plan's.
+  "app/MapViews.tsx",
+  "lib/mapViews.ts",
   // Load route's popup, from Go's More (2026-12-24).
   "LoadRouteDialog.tsx",
   "LoadRouteGpx.tsx",
