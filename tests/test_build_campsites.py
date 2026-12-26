@@ -371,6 +371,22 @@ def test_a_campgrounds_loops_and_group_area_are_one_pin() -> None:
     assert len(mod.one_campground([loops[0], far])) == 2
 
 
+def test_electric_and_non_electric_loops_are_one_campground() -> None:
+    # Tuckahoe State Park's two loops are 867 m apart (2026-12-26).
+    electric = camp("Tuckahoe State Park Electric Loop", id="w1")
+    plain = replace(
+        camp("Tuckahoe State Park Non-Electric Loop", id="w2"), lat=electric.lat + 0.0078
+    )
+    (one,) = mod.one_campground([electric, plain])
+    assert one.name == "Tuckahoe State Park"
+    # Another campground of the same park, that far off, keeps its own pin.
+    other = replace(plain, name="Red Oak Campground", website="https://example.org/park")
+    assert len(mod.one_campground([replace(electric, website=other.website), other])) == 2
+    # Two with no name share none (two by a West Virginia lake, 1 km apart).
+    nameless = [replace(electric, name=None), replace(plain, name=None)]
+    assert [c.name for c in mod.one_campground(nameless)] == [None, None]
+
+
 def test_what_an_agency_rules_out_takes_openstreetmaps_pins_with_it() -> None:
     closed = camp("Rohrbach", id="rg5", by="r")
     pins = [camp("Rohrbach Campground", 1, id="w1"), camp(None, 0.2, id="w2")]

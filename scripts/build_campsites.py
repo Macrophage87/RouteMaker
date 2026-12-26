@@ -140,6 +140,8 @@ PITCH_M = 400.0
 OSM_TWICE_M = 500.0
 # One campground's loops and group areas, mapped apart (the same page or the same "X - " name).
 PART_M = 800.0
+# Loops that share a campground's name may lie a little farther apart (Tuckahoe State Park: 867 m).
+LOOPS_M = 1000.0
 # A campsite this close to a scout, church or members' camp is one of its own.
 GROUNDS_M = 800.0
 # A campsite this close to the Appalachian Trail is on it, unless a road or a trail open to bikes
@@ -188,7 +190,11 @@ A_PITCH = re.compile(
     r"\s*#?\s*-?\s*([a-z]{0,2}-?\d+[a-z]?|[a-z])$|^group (camp)?site$",
     re.I,
 )
-A_LOOP = re.compile(r"\s+-\s+[^-]*\b(loop|campground)$|\s+(small|large) group campground$", re.I)
+A_LOOP = re.compile(
+    r"\s+-\s+[^-]*\b(loop|campground)$|\s+(small|large) group campground$|"
+    r"\s+(non-)?electric loop$",
+    re.I,
+)
 BOOKED_AT = re.compile(r"recreation\.gov/camping/campgrounds/(\d+)", re.I)
 # Words that say "campsite" and not which one, left out when names are compared.
 PLAIN_WORDS = frozenset(
@@ -686,14 +692,17 @@ def one_campground(camps: list[Camp]) -> list[Camp]:
             (
                 i
                 for i, k in enumerate(kept)
-                if water._metres(c.lon, c.lat, k.lon, k.lat) <= PART_M
+                if (metres := water._metres(c.lon, c.lat, k.lon, k.lat)) <= PART_M
                 and (
                     c.group
                     or (c.website and c.website == k.website)
-                    or (name != c.name and name_key(name) == name_key(_campground_of(k.name)))
                     or (c.name or "").endswith(" Loop")
                     and (k.name or "").endswith(" Loop")
                 )
+                or metres <= LOOPS_M
+                and name
+                and name != c.name
+                and name_key(name) == name_key(_campground_of(k.name))
             ),
             None,
         )

@@ -152,22 +152,18 @@ The file also has `"also"`, naming the Throne list as the second source.
 
 ## Status
 
-Latest refresh (2026-12-23, `scripts/refresh_places.py` run on the cloud box by v0.47.0, from the 2026-12-23 extract of build 20261223T101817Z: DC-Baltimore, Virginia, western Maryland to Pittsburgh and Southwest Florida; DDOT's and BCDOT's racks kept from 2026-12-20). trail-miles.json, campsites.json and beaches.json were not in the run's `after-build.tar` and are kept as they were. The dated figures below each section are their first builds.
+Latest refresh (2026-12-25, `scripts/refresh_places.py` run on the cloud box by v0.50.0, from the 2026-12-25 extract of build 20261225T141750Z: DC-Baltimore, Virginia, West Virginia, Maryland, Delaware, western Maryland to Pittsburgh and Southwest Florida; DDOT's and BCDOT's racks kept from 2026-12-20). water-restrooms.json and campsites.json were then built again on the PC from the same extract by the scripts of v0.52.0's release branch, for the private-land rule and the rule for where a rider could stop. The dated figures below each section are their first builds.
 
 | File | Entries | Bytes | sha256 |
 |---|---|---|---|
-| water-restrooms.json | 4,121 | 274,077 | `90380e88b32aa2056d1773b36f31edff2d9956bfb8d340fa81560e484afee88e` |
-| food.json | 26,856 | 3,868,926 | `3e5d0ccbbdc63685c665ffe1ee4f2e5814788816a1df8a88556f951d49545631` |
-| places.json | 4,830 | 482,323 | `11ccb99fabf3b8118a36ddc35a20c688721354aaa3900c9cf453cfe1ed50ea8a` |
-| trail-miles.json | 178 markers | 80,265 | `10a268e4160a5cb2085fa25f73ca328ac999ba93b5ad159e9dbf309a2d3b6dea` |
-| bike-parking.json | 7,961 | 422,337 | `4fd3582bf401fe9eff0403763e60a434c42021cb5e8491410aba06f82ee3f7d0` |
+| water-restrooms.json | 5,623 | 371,582 | `661572757485521c1f96ebca89b6fa36e7f02c148fb884d923f90a73972d6dcc` |
+| food.json | 35,835 | 5,151,477 | `5b5429781002148f73aba3de1f21cdf6cee73e092543778f3576a30793d4e6f9` |
+| places.json | 7,997 | 769,558 | `dc5bd825af0a9e4a147bad1cfd1b8071b1b6e57e989906870ed5ec9c52c42237` |
+| trail-miles.json | 203 markers | 83,869 | `71e2cc942273d35e091cb3154182cc6655e1a9c133569b17f7add3ab10f1d564` |
+| bike-parking.json | 8,827 | 468,941 | `1eb6cb28a57f9d5dbdbef615f7bb7e0c7c103f0ba34f8c9549aa2e032829327e` |
+| campsites.json | 488 | 75,641 | `dc22911ea34e04aea399ac2ff336479c11261d4538a56a11144eccb1c7eea559` |
 
-On 2026-12-25 the private-land rule took 218 points out of water-restrooms.json (4,658 before): those
-`build_water_restrooms.py` newly leaves out of the 2026-12-25 OpenStreetMap extracts, removed by id.
-169 are restrooms, 93 of them in Southwest Florida. The rule for where a rider could stop then took 319 more
-(263 restrooms, 17 of them in Southwest Florida). The next refresh applies both itself.
-
-The refresh before it (2026-12-21, from the 2026-12-18 extract of build 20261218T135804Z) held 4,647, 26,852, 4,827 and 7,956.
+The refresh before it (2026-12-23, from the extract of build 20261223T101817Z) held 4,121 (after both rules), 26,856, 4,830, 178 markers, 7,961 and 249.
 
 Generated on the build host on 2026-10-18 for v0.9.0, from the 2026-10-09 extract
 (`<DATA_ROOT>/extracts/source.osm.pbf`), with the rules above and the v0.7.0 stands

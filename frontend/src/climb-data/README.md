@@ -22,6 +22,21 @@ read, the keys of each entry and the one-way rule are in `pipeline.climb_layer`'
 
 ## Status
 
+Written on the cloud box on 2026-12-25 by `manage.py build_climbs` (v0.50.0, 651e487e), from map build 20261225T141750Z (cloud run cloud-20261225-vrest; areas dc-baltimore, maryland-delaware, southwest-florida, virginia, virginia-rest, west-virginia and western-md-pittsburgh), named from that build's extract, and taken from the run's `after-build.tar`: **56,615 climbs** (56,184 named). 27,224,203 bytes, sha256 `61e990dd8cf511edc617f8efea6aa4052f90a0d0e63a8c540dc29588a031c30f`. The file of 2026-12-23 held 23,977. It goes with that map: ship it with the swap, not before.
+
+| Category | Climbs |
+| --- | --- |
+| HC | 1 |
+| 1 | 9 |
+| 2 | 542 |
+| 3 | 3,502 |
+| 4 | 15,437 |
+| 5 | 37,124 |
+
+The HC climb, the first in this file, is the Blue Ridge Parkway up Apple Orchard Mountain.
+
+## Earlier file (2026-12-23)
+
 Written on the cloud box on 2026-12-23 by `manage.py build_climbs` (v0.47.0, 77000012), from map build 20261223T101817Z (cloud run cloud-20261223-map047; areas dc-baltimore, southwest-florida, virginia and western-md-pittsburgh), named from that build's extract, and taken from the run's `after-build.tar`: **23,977 climbs** (23,846 named). 10,111,725 bytes, sha256 `80e3f9a17008c58c466809052fa3190e82a1b5f2066f2982e357cb37c2f16400`. The file of 2026-12-18 held 23,968. It goes with that map, live on the beta since 2026-12-24.
 
 | Category | Climbs |
