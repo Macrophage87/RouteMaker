@@ -1152,7 +1152,7 @@ export function boundaryLayers(layer) {
  * The base map's layers with the street names (ROAD_LABEL), place names (PLACE_LABEL), other labels (OTHER_LABEL) and
  * state and county lines (BOUNDARY_LINE) restyled; every other layer as given. `dark`: the layers are the dark
  * flavour's, so the street, place and other names take their dark halo and light text (lib/mapFlavour.ts).
- * The Gulf's name is added over the base map's own water names (lib/seaNames.ts).
+ * The Gulf's and the Atlantic's names are added over the base map's own water names (lib/seaNames.ts).
  */
 export function withClearRoadLabels(layers, strong = accessibilityOn(), dark = false) {
   const pois = layers.find((layer) => layer.id === "pois");
