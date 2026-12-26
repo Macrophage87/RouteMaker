@@ -67,11 +67,14 @@ test("climbs: zoomed out only the biggest are fetched, or said to be unavailable
   await waitFor(() => assert.match(screen.text(), /Climbs are unavailable for now/));
   site.down = null;
   window.dispatchEvent(new Event("online"));
-  await waitFor(() => assert.match(screen.text(), new RegExp(`^${biggest.length} near`)));
+  // The biggest climbs in view: since the December 25 map they lie farther apart than one view.
+  const near = () => Number(/^(\d+) near/.exec(screen.text())?.[1] ?? 0);
+  await waitFor(() => assert.ok(near() > 0 && near() <= biggest.length, screen.text()));
+  const far = near();
   const asked = site.asked.slice(before);
   assert.ok(asked.length > 0 && asked.length <= biggest.length && asked.every((f) => f.startsWith("cell-climbs-far-")), asked.join());
   map.move(at, 9);
-  await waitFor(() => assert.ok(Number(/^(\d+) near/.exec(screen.text())?.[1]) > biggest.length));
+  await waitFor(() => assert.ok(near() > far));
   assert.doesNotMatch(screen.text(), /twice/);
 });
 
