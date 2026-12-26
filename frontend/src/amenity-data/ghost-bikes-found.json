@@ -1,6 +1,15 @@
 {
  "about": "Ghost bikes OpenStreetMap misses, and the names, short texts and news links for those it has: a hand list, each fact from the page named. scripts/build_places.py lays the ones with a place over OpenStreetMap's (scripts/ghost_bikes.py) into ghost-bikes.json. A cyclist's death is not a ghost bike: an entry needs a source that says one was put there. standing: a source from 2021 or later shows it, or it is in OpenStreetMap; unverified: older or thinner word; removed: a source says so (these two are drawn as an outline); unplaced: no source says where, or that it was ever put there, not drawn. approximate: the source names a road, a block or a crash site, not the corner. about says who the person was, where and when, only as the links do: no injuries, blame, drivers, family names, or age of anyone under 18. Positions are corners from OpenStreetMap, the US Census geocoder or ghostbikes.org, never Google Maps or Street View. See README.md.",
  "read": "2026-12-26",
+ "searched": {
+  "dc-baltimore": "2026-12-26",
+  "virginia": "2026-12-26",
+  "western-md-pittsburgh": "2026-12-26",
+  "southwest-florida": "2026-12-26",
+  "virginia-rest": "2026-12-26",
+  "west-virginia": "2026-12-26",
+  "maryland-delaware": "2026-12-26"
+ },
  "bikes": [
   {
    "id": "ghost-alexandr-nikolenko",

@@ -10,7 +10,8 @@ and links to a ghost bike OpenStreetMap has; any other is one OpenStreetMap miss
 source that says a ghost bike was put there: a cyclist's death is not one. An "unplaced" one is
 not drawn, and none of the evidence reaches the app (`sources`, `placement`, `notes`).
 
-`load` reads and checks the list; `merge` returns the app's points.
+`load` reads and checks the list; `searched` names the map areas it covers;
+`merge` returns the app's points.
 """
 
 from __future__ import annotations
@@ -96,6 +97,11 @@ def load(path: Path = FOUND) -> list[dict]:
                 raise ValueError(f"{eid}: {key} is listed twice")
             seen.add(key)
     return entries
+
+
+def searched(path: Path = FOUND) -> dict[str, str]:
+    """The map areas whose ghost bikes have been searched for, and the day each last was."""
+    return json.loads(path.read_text(encoding="utf-8"))["searched"]
 
 
 def _details(e: dict) -> dict:

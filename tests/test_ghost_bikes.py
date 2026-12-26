@@ -13,6 +13,7 @@ REPO = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(REPO / "scripts"))
 import build_places  # noqa: E402
 import ghost_bikes as mod  # noqa: E402
+import refresh_ghost_bikes as refresh  # noqa: E402
 
 LINK = {"url": "https://example.org/a", "title": "A ride", "publisher": "The Example"}
 SOURCE = {"url": "https://example.org/b", "read": "2026-12-26", "says": "A ghost bike is there."}
@@ -169,3 +170,65 @@ def test_the_apps_file_holds_the_list():
             assert shown.get("g") == mod.OUTLINE.get(e["status"])
             assert mod._details(e) == {k: shown[k] for k in mod._details(e)}
             assert ("a" in shown, "l" in shown) == ("about" in e, bool(e.get("links")))
+
+
+def test_every_map_area_has_been_searched(monkeypatch):
+    """The owner, 2026-12-26: "make sure these are added as we expand the map". A failure here: an
+    area is no longer only planned (docs/generator/coverage.py) and nobody has looked for its ghost
+    bikes (docs/OPERATIONS.md, "Ghost bikes: a new area, and the monthly check")."""
+    monkeypatch.syspath_prepend(str(REPO / "docs" / "generator"))
+    import coverage as where_it_works
+
+    areas = {a["key"] for a in where_it_works.AREAS if not a.get("planned")}
+    assert areas
+    assert areas <= set(mod.searched())
+
+
+def answer(i: int, **tags) -> dict:
+    tags = {"memorial": "ghost_bike", **tags}
+    return {"type": "node", "id": i, "lat": 38.9 + i * STEP, "lon": -77.0, "tags": tags}
+
+
+@pytest.fixture
+def files(tmp_path, monkeypatch):
+    points = [on_map(1), on_map(2, osm="n2")]
+    monkeypatch.setenv("RM_COVERAGE_AREAS", "")
+    monkeypatch.setattr(mod, "load", lambda: [NEW])
+    for name, text in {
+        "OUT": json.dumps({"points": points}),
+        "AS_OF": '{"food": "2026-01-02", "ghost-bikes": "2026-01-02"}',
+        "README": "| food.json | 1 |\n| ghost-bikes.json (old) | 2 |\n",
+    }.items():
+        (tmp_path / name).write_text(text)
+        monkeypatch.setattr(refresh, name, tmp_path / name)
+    return tmp_path
+
+
+def test_the_refresh_says_what_came_and_went_and_writes_only_when_asked(files, capsys):
+    before = {p.name: p.read_text() for p in files.iterdir()}
+    asked = []
+
+    def ask(query):
+        asked.append(query)
+        return [answer(1, name="Bo Other"), answer(3), answer(4, memorial="plaque")]
+
+    assert refresh.main([], ask) == 0
+    said = capsys.readouterr().out
+    assert "new: n3 (no name)" in said and "gone: n2" in said and "changed: n1 Bo Other" in said
+    assert "new: ghost-alice-example Alice Example" in said
+    assert {p.name: p.read_text() for p in files.iterdir()} == before
+    assert '"memorial"="ghost_bike"' in asked[0]
+
+    assert refresh.main(["--write"], ask) == 0
+    points = json.loads((files / "OUT").read_text())["points"]
+    assert [p["id"] for p in points] == ["n1", "n3", "ghost-alice-example"]
+    as_of = json.loads((files / "AS_OF").read_text())
+    assert as_of["food"] == "2026-01-02" < as_of["ghost-bikes"]
+    assert "Overpass) | 3 |" in (files / "README").read_text()
+
+
+def test_the_refresh_refuses_a_cut_off_answer(files, capsys):
+    before = (files / "OUT").read_text()
+    assert refresh.main(["--write"], lambda query: [answer(1)]) == 1
+    assert "REFUSED" in capsys.readouterr().out
+    assert (files / "OUT").read_text() == before
