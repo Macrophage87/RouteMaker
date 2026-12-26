@@ -2980,4 +2980,15 @@ export const CATALOG: Readonly<Record<string, string>> = {
   "Download areas, long routes, or maps along your rides.": "エリア、長距離ルート、またはライド沿いの地図をダウンロードします。",
   "With no signal, they find the way back to your route and plan new ones.": "圏外でも、ルートへの戻り道を見つけ、新しいルートを計画します。",
   "They update when the map does.": "地図が更新されると一緒に更新されます。",
+  // Layers' map views (lib/mapViews.ts, 2026-12-26).
+  "Show on the map": "地図に表示",
+  "Standard": "標準",
+  "Simple": "シンプル",
+  "Trails": "トレイル",
+  "Training": "練習",
+  "Sightseeing": "観光",
+  "My map": "マイマップ",
+  "Choose layers": "レイヤーを選ぶ",
+  "{n} on": "{n}件オン",
+  "{name} is on.": "「{name}」をオンにしました。",
 };

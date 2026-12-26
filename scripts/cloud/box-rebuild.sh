@@ -103,7 +103,7 @@
 #             the parts a "New data only" update takes), staged by scripts/beta/ship-data.sh
 #             from this box's stack exactly as it is staged at home. A failure here is a
 #             warning: the run goes on to the export, so home's result never waits on it
-#   export    first waits for the extras' jobs (3 hours at most); then a room check
+#   export    first waits for the extras' jobs (6 hours at most); then a room check
 #             (python -m pipeline.tiles export-room; a FAIL names how much); then
 #             the new segment schema renamed to `staging` and dumped, each graph's build
 #             directory tarred (tiles.tar, not the loose tiles/ it was packed from), the rebuild's reports tarred (reports.tar, kept for
@@ -210,7 +210,12 @@
 #   --beta-bundle          also make the beta server's data bundle (step beta). Remembered for
 #                          the run, so a resume makes it without being told again
 #   --contours             also build the topo lines (scripts/build_contours.py) beside the
-#                          rebuild, capped at 2 GB, about 16 GB of scratch
+#                          rebuild, about 16 GB of scratch; capped at --contours-memory
+#   --contours-memory SIZE the topo lines' memory cap, at least 2G [auto: what the box has
+#                          left after the rebuild's cap, PostGIS's 4G, the system's 2G and
+#                          Photon's 3G, at most 16G]; goes with --contours. Each cap must fit
+#                          beside the others, or the pre-flight refuses. Figures:
+#                          docs/OPERATIONS.md, "Topo lines and place search on the box"
 #   --photon               also download GraphHopper's dump and build the place search index
 #                          (scripts/import_photon.sh), capped at 3 GB, about 25 GB of scratch;
 #                          only after the owner's yes (docs/DEPLOYMENT.md, "Photon").
@@ -243,7 +248,7 @@
 # CLOUD_LAUNCH_MARKER [/var/lib/routemaker-launch/current], CLOUD_IMDS [http://169.254.169.254],
 # CLOUD_SHUTDOWN_SCHEDULED [/run/systemd/shutdown/scheduled], CLOUD_FREE_FACTOR [4],
 # CLOUD_MEMINFO [/proc/meminfo], CLOUD_NPROC [nproc], CLOUD_BOX_EXTRA [box-extra.sh beside this],
-# CLOUD_CONTOURS_GB [16], CLOUD_PHOTON_GB [25], CLOUD_CENSUS_GB [3], CLOUD_EXTRAS_WAIT_S [10800],
+# CLOUD_CONTOURS_GB [16], CLOUD_PHOTON_GB [25], CLOUD_CENSUS_GB [3], CLOUD_EXTRAS_WAIT_S [21600],
 # CLOUD_CURL [curl], CLOUD_CENSUS_S3 [s3://<bucket>/rebuild-checkpoints/cache/census],
 # CLOUD_NOTES_S3 [s3://<bucket>/rebuild-checkpoints/cache/notes], CLOUD_NOTES_WAIT_S [10800],
 # CLOUD_BOX_REPORT [box-report.sh beside this], CLOUD_REPORT_WAIT_S [1800],
@@ -273,7 +278,7 @@ data_root=/srv/routemaker/data
 graph_parallelism=2 conflation_workers=2 extract_writers=2
 rebuild_memory=44G tile_threads=4 stop=1 url="" deadline_hours=24 refire=0 beta_bundle=0
 from_boot=0 preflight_only=0 disk_gb=0 rate_areas=""
-fresh=0 contours=0 photon=0 census=0 notes=0
+fresh=0 contours=0 photon=0 census=0 notes=0 contours_memory=auto
 notes_ids=()
 while [ $# -gt 0 ]; do
 	case "$1" in
@@ -281,6 +286,7 @@ while [ $# -gt 0 ]; do
 		--repo-url) [ $# -ge 2 ] || die "$1 needs a value"; repo_url=$2; shift 2 ;;
 		--data-root) [ $# -ge 2 ] || die "$1 needs a value"; data_root=$2; shift 2 ;;
 		--rebuild-memory) [ $# -ge 2 ] || die "$1 needs a value"; rebuild_memory=$2; shift 2 ;;
+		--contours-memory) [ $# -ge 2 ] || die "$1 needs a value"; contours_memory=$2; shift 2 ;;
 		--tile-threads) [ $# -ge 2 ] || die "$1 needs a value"; tile_threads=$2; shift 2 ;;
 		--graph-parallelism) [ $# -ge 2 ] || die "$1 needs a value"; graph_parallelism=$2; shift 2 ;;
 		--conflation-workers) [ $# -ge 2 ] || die "$1 needs a value"; conflation_workers=$2; shift 2 ;;
@@ -341,6 +347,11 @@ case "$build_dir" in /?*) ;; *) die "--build-dir must be an absolute path, not $
 case "$data_root" in /?*/?*) ;; *) die "--data-root must be an absolute path at least two levels deep, not $data_root" ;; esac
 [[ "$data_root" =~ ^[A-Za-z0-9._/-]+$ ]] || die "--data-root has a character .env should not carry"
 [[ "$rebuild_memory" =~ ^[0-9]+[MG]$ ]] || die "--rebuild-memory must look like 44G"
+[ "$contours_memory" = auto ] || [[ "$contours_memory" =~ ^[1-9][0-9]{0,5}[MG]$ ]] ||
+	die "--contours-memory must look like 12G, or be auto"
+mib_of() { case "$1" in *G) echo $((${1%G} * 1024)) ;; *M) echo "${1%M}" ;; esac; }
+[ "$contours_memory" = auto ] || [ "$(mib_of "$contours_memory")" -ge 2048 ] ||
+	die "--contours-memory must be at least 2G; 2G was already too little on the Blue Ridge"
 [[ "$tile_threads" =~ ^[1-9][0-9]?$ ]] || die "--tile-threads must be a whole number of at least 1"
 [[ "$graph_parallelism" =~ ^[1-9][0-9]?$ ]] || die "--graph-parallelism must be a whole number of at least 1"
 [[ "$conflation_workers" =~ ^[1-9][0-9]?$ ]] || die "--conflation-workers must be a whole number of at least 1"
@@ -481,6 +492,10 @@ wanted=()
 for x in contours photon census; do
 	if [ -e "$state/$x-wanted" ] || [ "${!x}" = 1 ]; then wanted+=("$x"); fi
 done
+# Checked against wanted, not the flag, so a resume of a --contours run may name it alone.
+if [ "$contours_memory" != auto ] && [[ " ${wanted[*]-} " != *" contours "* ]]; then
+	die "--contours-memory goes with --contours"
+fi
 # The AWS CLI wants a region; on the box it is the box's own, from the instance metadata.
 if [ -z "${AWS_DEFAULT_REGION:-}${AWS_REGION:-}" ]; then
 	token=$(curl -sf -m 5 -X PUT http://169.254.169.254/latest/api/token \
@@ -1090,20 +1105,34 @@ else
 	esac
 fi
 
-mib_of() { case "$1" in *G) echo $((${1%G} * 1024)) ;; *M) echo "${1%M}" ;; esac; }
-# The extras' jobs run beside it with caps of their own (2 GB contours, 3 GB Photon).
-jobs_mib=0
-for x in ${on[@]+"${on[@]}"}; do
-	case "$x" in contours) jobs_mib=$((jobs_mib + 2048)) ;; photon) jobs_mib=$((jobs_mib + 3072)) ;; esac
-done
 sf_test "the rebuild's memory cap ($rebuild_memory) leaves PostGIS its 4G and the system 2G"
 box_mib=$(awk '/^MemTotal:/ { print int($2 / 1024) }' "${CLOUD_MEMINFO:-/proc/meminfo}" 2>/dev/null || true)
 [[ "$box_mib" =~ ^[1-9][0-9]*$ ]] || die "cannot read the box's memory from ${CLOUD_MEMINFO:-/proc/meminfo}"
+# The extras' jobs run beside it with caps of their own: Photon 3 GiB, the topo lines
+# --contours-memory. Auto is what is left after the rest, 16 GiB at most (so PostGIS keeps any
+# more) and 2 GiB at least (less fails the test below); with it, PostGIS keeps only its 4 GiB.
+# The measured figures: docs/OPERATIONS.md, "Topo lines and place search on the box".
+photon_mib=0 contours_mib=0 contours_low=0
+for x in ${on[@]+"${on[@]}"}; do [ "$x" != photon ] || photon_mib=3072; done
+for x in ${on[@]+"${on[@]}"}; do
+	[ "$x" = contours ] || continue
+	if [ "$contours_memory" = auto ]; then
+		contours_mib=$((box_mib - $(mib_of "$rebuild_memory") - 4096 - 2048 - photon_mib))
+		[ "$contours_mib" -le 16384 ] || contours_mib=16384
+		[ "$contours_mib" -ge 2048 ] || contours_mib=2048
+		[ "$contours_mib" -ge 12288 ] || contours_low=1
+	else
+		contours_mib=$(mib_of "$contours_memory")
+	fi
+done
+jobs_mib=$((photon_mib + contours_mib))
 box_cpus=${CLOUD_NPROC:-$(nproc)}
 [[ "$box_cpus" =~ ^[1-9][0-9]*$ ]] || die "cannot count the box's vCPUs ($box_cpus)"
 [ $(($(mib_of "$rebuild_memory") + 4096 + 2048 + jobs_mib)) -le "$box_mib" ] ||
-	die "the box has $box_mib MiB: the rebuild's $rebuild_memory, PostGIS's 4096 MiB, the system's 2048 MiB and the extras' $jobs_mib MiB do not fit. Give a smaller --rebuild-memory, or use a larger box"
+	die "the box has $box_mib MiB: the rebuild's $rebuild_memory, PostGIS's 4096 MiB, the system's 2048 MiB and the extras' $jobs_mib MiB do not fit. Give a smaller --rebuild-memory or --contours-memory, or use a larger box"
 sf_pass
+[ "$contours_low" = 0 ] ||
+	note "WARNING: the topo lines get $contours_mib MiB (--contours-memory auto); the 2026-12-26 run peaked at 9,471 MB; pass --rebuild-memory 40G or a larger box"
 
 census_bucket=${url#s3://}
 census_s3=${CLOUD_CENSUS_S3:-s3://${census_bucket%%/*}/rebuild-checkpoints/cache/census}
@@ -1442,7 +1471,7 @@ job_start() {
 		exec 7>"$state/$1.lock" 8>&- 9>&-
 		flock -n 7 || exit 0
 		# shellcheck disable=SC2016 # the inner shell's
-		setsid nohup bash -c '"$@"; rc=$?; echo "$rc" >"$0.part" && mv "$0.part" "$0"' \
+		CLOUD_CONTOURS_MIB=$contours_mib setsid nohup bash -c '"$@"; rc=$?; echo "$rc" >"$0.part" && mv "$0.part" "$0"' \
 			"$state/$1.rc" bash "$box_extra" "$1" "$build_dir" "$areas" "$extras_dir/$1" \
 			</dev/null >>"$extras_dir/$1.log" 2>&1 &
 	)
@@ -2238,12 +2267,13 @@ fi
 
 step export
 # --- export ------------------------------------------------------------------------------
-# The extras' jobs first, for 3 hours at most (CLOUD_EXTRAS_WAIT_S), so the map is uploaded well
+# The extras' jobs first, for 6 hours at most (CLOUD_EXTRAS_WAIT_S), so the map is uploaded well
 # before the launcher's timeout: launch.sh stops the box once out/SHA256SUMS is there (with
 # --beta or --notes, once the bundle or notes/notes.done is too), so everything else goes into out/ before it. A failed
-# or late one is a warning.
+# or late one is a warning. The wait was 3 hours, too short for the topo lines (measured:
+# docs/OPERATIONS.md, "Topo lines and place search on the box").
 if ! done_already export && [ "${#on[@]}" -gt 0 ]; then
-	jobs_deadline=$(($(date +%s) + ${CLOUD_EXTRAS_WAIT_S:-10800}))
+	jobs_deadline=$(($(date +%s) + ${CLOUD_EXTRAS_WAIT_S:-21600}))
 	last_report=0
 	for x in "${on[@]}"; do
 		while [ "$(job_state "$x")" = running ] && [ "$(date +%s)" -lt "$jobs_deadline" ]; do
