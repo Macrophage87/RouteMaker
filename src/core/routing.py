@@ -369,7 +369,7 @@ def _atv_marked() -> bool:
     (`trail_closures.atv_switched`). That answer is kept by the table's oid, which a swap or a
     rollback changes.
 
-    The table is swapped before the routers restart: until they do, a new map's holds are sent
+    The row is written before the routers restart: until they do, a new map's holds are sent
     to the old graph.
 
     Where the table cannot be read, the last answer for it, or else True: a detour round a toll
