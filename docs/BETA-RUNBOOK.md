@@ -1860,7 +1860,8 @@ mkdir -p "$RM_STATE/discord"; printf '%s\n' 'CHANNEL_ID' >"$RM_STATE/discord/cha
 **Map releases.** When a new map is live and the deployed release holds
 `docs/releases/maps/<build>.md`, the agent publishes the map's data release on GitHub
 (`data-<build day>`, by `scripts/beta/data-release.sh` in the 256M migrate container, log
-`$RM_STATE/data-release/log`; Arlington is left out of its comparison), then the bot posts the
+`$RM_STATE/data-release/log`; Arlington is left out of its comparison,
+and PennDOT's, DelDOT's and WVDOH's speeds, lanes and counts are blank and linked), then the bot posts the
 notes to the changelog ending with a link to it. The release links back to the notes file. With
 no token, the post has no link. A failure or missing notes is reported once a day; a failed data
 release is retried a day later. By hand: `"${RM_PY:-python3}" "$RM_SRC/scripts/discord_reports.py" --dir "$RM_STATE/discord" map-changelog BUILD "$RM_SRC/docs/releases/maps/BUILD.md" --dry-run`.

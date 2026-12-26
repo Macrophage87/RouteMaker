@@ -450,8 +450,10 @@ item metadata, the licence texts verbatim) are in the fixture READMEs named belo
   divider, total width, urban/rural (the Census urban areas decide), pavement condition, truck
   percentage. The layers share one centerline, so each installed file (and each side of the
   shoulders) is matched to the ways on its own (`RoadFeature.layer`).
-- License: the services say only "PennDOT Open Data"; no terms text found. Treated as VDOT's
-  are: used and cited, the raw record kept private, a link only in the public data release.
+- License: the services say only "PennDOT Open Data"; no terms text found. Used and cited, the raw
+  record kept private; the public data
+  release only links it, its speeds, lanes and counts blank there (`routemaker.open_data`,
+  `LINKED_ROAD_AGENCIES`).
 
 ## DelDOT road inventory (Maryland and Delaware)
 
@@ -475,8 +477,9 @@ item metadata, the licence texts verbatim) are in the fixture READMEs named belo
   (`DE_Bicycle_Network_Model`, comparison only).
 - License: none named; the Delaware Open Data Portal terms
   (<https://opendatacouncil.delaware.gov/open-data-portal-terms-of-service/>) are "as is", with no
-  license or attribution rule. Treated as VDOT's are: used and cited, the raw record kept
-  private, a link only in the public data release. The owner to confirm.
+  license or attribution rule. Used and cited, the raw record kept private; the public data
+  release only links it, its speeds, lanes and counts blank there (`routemaker.open_data`,
+  `LINKED_ROAD_AGENCIES`).
 
 ## WVDOH road inventory (West Virginia)
 
@@ -499,8 +502,9 @@ item metadata, the licence texts verbatim) are in the fixture READMEs named belo
   and no `PREVIOUS_AADT` are one stand-in figure per county and are not read). Speed and lanes win
   over OSM's on the state road classes only; the surface fills what OSM leaves unsaid.
 - License: WVDOT's disclaimer only (<https://transportation.wv.gov/disclaimers>; general
-  information, no warranty). Treated as VDOT's are: used and cited, the raw record kept private,
-  a link only in the public data release. The owner to confirm.
+  information, no warranty). Used and cited, the raw record kept private; the public data
+  release only links it, its speeds, lanes and counts blank there (`routemaker.open_data`,
+  `LINKED_ROAD_AGENCIES`).
 
 ## State road layers, Pennsylvania to Maine
 
