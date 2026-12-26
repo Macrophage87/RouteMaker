@@ -8,7 +8,8 @@ one-way for a bicycle, walked or unpaved, and its name. The API reads the ways a
 cuts them at the junctions among them (`split_edges`, over a mile's corridor only;
 `core.offline_network`), and the phone searches that (frontend lib/offlineRouter.ts).
 
-It is a simpler network than the router's: no turn restrictions, junction costs or graph variants.
+It is a simpler network than the router's: no turn restrictions or graph variants. The no-signal
+squares carry its junctions' costs beside it (`pipeline.offline_junctions`); a corridor has none.
 It answers "a way back to the line" with no signal, which the app labels approximate; the server's
 routing is unchanged.
 """
@@ -89,6 +90,9 @@ class OfflineEdge:
     level2: int
     flags: int
     name: str | None
+    # The way's next node in from each end, which with the way names the end at its junction.
+    a_next: int = 0
+    b_next: int = 0
 
 
 def bicycle_direction(tags: Mapping[str, str]) -> int:
@@ -241,11 +245,14 @@ def way_edges(way: OfflineWay, is_junction: Callable[[int], bool]) -> Iterator[O
             continue
         points = way.coordinates[start : i + 1]
         a, b = way.node_ids[start], way.node_ids[i]
+        a_next, b_next = way.node_ids[start + 1], way.node_ids[i - 1]
         if way.direction < 0:
             points = tuple(reversed(points))
-            a, b = b, a
+            a, b, a_next, b_next = b, a, b_next, a_next
         if a != b or len(points) > 2:
-            yield OfflineEdge(a, b, tuple(points), length_m(points), way.level2, flags, way.name)
+            yield OfflineEdge(
+                a, b, tuple(points), length_m(points), way.level2, flags, way.name, a_next, b_next
+            )
         start = i
 
 

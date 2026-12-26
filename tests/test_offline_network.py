@@ -220,12 +220,20 @@ def test_level_factors_rise_with_stress_and_follow_the_ride_type(settings):
 
     calm = level_factors("novice")
     fast = level_factors("fast")
-    assert len(calm) == 11
+    assert len(calm) == 14
     assert calm[2] == 1.0
     assert calm[2] <= calm[6] < calm[8] < calm[10]
     assert calm[10] >= 2 * calm[8]
     # A calmer ride type prices LTS 3 higher than a fast one.
     assert calm[6] > fast[6]
+    # The junctions' prices are the plan's own, and rise with the stress slider too.
+    from core import refine
+
+    weight, red_s, avoid_s = level_factors("default", 70)[11:]
+    assert weight == refine.intersection_weight(70) == 1.0
+    assert red_s == pytest.approx(refine.red_detour_s_for(70), abs=0.1)
+    assert avoid_s == pytest.approx(1800 / refine.QUIET_COST_FACTOR, abs=0.1)
+    assert level_factors("default", 0)[11] < weight and level_factors("default", 0)[12] < red_s
     # An unknown ride type is priced as Default.
     assert level_factors("no-such-type") == level_factors("default")
 

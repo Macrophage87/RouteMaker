@@ -950,6 +950,25 @@ CREATE TABLE {schema}.offline_place (
     kind            text        NOT NULL,
     geometry        geometry(Point, 4326) NOT NULL
 );
+
+-- What the no-signal squares' junction prices need beside the segments
+-- (`pipeline.offline_junctions`; the owner, 2026-12-25): the public roads a bicycle may not ride,
+-- which a rider still has to cross, and the signals and signs on the nodes, as the router reads
+-- them (`direction`: the way's order it faces, 0 both; `minor`: only the lesser road stops). A
+-- live schema built before them has none, and its squares then carry no prices.
+CREATE TABLE {schema}.offline_barred (
+    osm_way_id      bigint      PRIMARY KEY,
+    node_ids        bigint[]    NOT NULL,
+    geometry        geometry(LineString, 4326) NOT NULL,
+    name            text
+);
+CREATE TABLE {schema}.offline_sign (
+    node_id         bigint      PRIMARY KEY,
+    kind            text        NOT NULL CHECK (kind IN ('signal', 'stop', 'yield')),
+    direction       smallint    NOT NULL DEFAULT 0 CHECK (direction IN (-1, 0, 1)),
+    minor           boolean     NOT NULL DEFAULT false,
+    geometry        geometry(Point, 4326) NOT NULL
+);
 """
 
 
@@ -961,6 +980,8 @@ SEGMENT_INDEX_DDL = """
 CREATE INDEX IF NOT EXISTS segment_way_idx ON {schema}.segment (osm_way_id);
 CREATE INDEX IF NOT EXISTS offline_way_geom_idx ON {schema}.offline_way USING gist (geometry);
 CREATE INDEX IF NOT EXISTS offline_place_geom_idx ON {schema}.offline_place USING gist (geometry);
+CREATE INDEX IF NOT EXISTS offline_barred_geom_idx ON {schema}.offline_barred USING gist (geometry);
+CREATE INDEX IF NOT EXISTS offline_sign_geom_idx ON {schema}.offline_sign USING gist (geometry);
 CREATE INDEX IF NOT EXISTS segment_geom_idx ON {schema}.segment USING gist (geometry);
 CREATE INDEX IF NOT EXISTS segment_stress_idx ON {schema}.segment (stress_tier);
 -- The stress tiles' zoomed-out levels draw only the paths and trails

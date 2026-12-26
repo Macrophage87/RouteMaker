@@ -107,6 +107,7 @@ from . import (
     major_corridors,
     mass_capacity,
     nps_roads,
+    offline_junctions,
     offline_network,
     offline_packs,
     offline_places,
@@ -1186,6 +1187,8 @@ class RebuildContext:
     # (the roads they lie along, the reviewed list by way), worked out once
     # (`hazard_inputs`); None until then.
     hazard_inputs: tuple | None = None
+    # The nodes marked as signals (`signal_marks`); None until then.
+    signal_marks: dict | None = None
     # Sidewalks bicycles may not ride: the CBD rule (routemaker.cbd) and a state's or
     # city's law (pipeline.business_districts) (`BARRED_SIDEWALK_REASONS`).
     cbd_sidewalks: set[int] = field(default_factory=set)
@@ -1410,6 +1413,7 @@ class RebuildContext:
             "scenic_routes",
             "street_rails",
             "hazard_inputs",
+            "signal_marks",
             "no_bicycle",
             "border_nodes_by_way",
             "reviewer_surface_by_way",
@@ -5803,21 +5807,12 @@ def build_handlers(
             )
         return context.hazard_inputs
 
-    def inject_tags() -> None:
+    def signal_marks() -> dict[int, dict[str, str]]:
+        """The nodes the rebuild marks as signals, for the graphs and the offline junctions
+        (`offline_junctions.read_signs`), worked out once."""
+        if context.signal_marks is not None:
+            return context.signal_marks
         reference = context.require_reference()
-        context.work_dir.mkdir(parents=True, exist_ok=True)
-        classify_facilities()
-        save_context(checkpoint.FACILITIES)
-        # The sidewalk decision each graph's tags read (`decide_sidewalks`); built from the
-        # stored sets where a resumed rebuild has no decision kept.
-        sidewalk_sets = context.sidewalk_sets or SidewalkSets(
-            rides=context.sidewalk_rides,
-            links=context.sidewalk_links,
-            sidepaths=context.sidewalk_sidepaths,
-            last_resort=context.sidewalk_last_resort,
-            no_public_traffic=context.no_public_traffic_sidewalks,
-            calm_road_bike=context.calm_road_bike_sidewalks,
-        )
         # FOLLOWUP-SIGNAL-DERIVE: the nodes where a crossing way tagged as
         # signalised meets a road, marked so the transform makes them signals
         # (`pipeline.signals`). Every variant: the signal stands on the road
@@ -5845,6 +5840,25 @@ def build_handlers(
                 {AGENCY_SIGNALS_REPORT_NAME: agency_signals.report_csv(matched)},
                 "agency signals",
             )
+        context.signal_marks = signal_tags
+        return signal_tags
+
+    def inject_tags() -> None:
+        reference = context.require_reference()
+        context.work_dir.mkdir(parents=True, exist_ok=True)
+        classify_facilities()
+        save_context(checkpoint.FACILITIES)
+        # The sidewalk decision each graph's tags read (`decide_sidewalks`); built from the
+        # stored sets where a resumed rebuild has no decision kept.
+        sidewalk_sets = context.sidewalk_sets or SidewalkSets(
+            rides=context.sidewalk_rides,
+            links=context.sidewalk_links,
+            sidepaths=context.sidewalk_sidepaths,
+            last_resort=context.sidewalk_last_resort,
+            no_public_traffic=context.no_public_traffic_sidewalks,
+            calm_road_bike=context.calm_road_bike_sidewalks,
+        )
+        signal_tags = signal_marks()
 
         # Review RL-5: the ways whose posted speed every variant's extract carries as an
         # explicit mph (`variants.with_speed_units`), so the change shows in the
@@ -6552,6 +6566,8 @@ def build_handlers(
         # The road network a phone searches with no signal (`pipeline.offline_network`), streamed in
         # batches.
         offline_ways = writers.OfflineWayWriter(context.staging_schema)
+        # The public roads a bicycle may not ride: crossed all the same (`offline_junctions`).
+        barred: list[tuple] = []
         # An unnamed cycleway or path beside a named street is that street's bike lane
         # (v0.7.0 "Go riding fixes" item 4), or the path or sidewalk beside it where
         # people on foot share it (`facility.sidepath_name`), for the route description
@@ -6660,6 +6676,15 @@ def build_handlers(
             )
             if offline is not None:
                 offline_ways.add(offline)
+            elif way_map_class == "barred" and not trail and len(way.located) > 1:
+                barred.append(
+                    (
+                        way.osm_id,
+                        [way.node_ids[i] for i in way.located],
+                        way.coordinates,
+                        way.tags.get("name"),
+                    )
+                )
             for ordinal, piece in extract.iter_segments(way):
                 segments.add(
                     writers.segment_row(
@@ -6761,6 +6786,14 @@ def build_handlers(
         logger.info("segments marked with a hazard (cobbles, rails, ATVs): %d", hazard_ways)
         segments.close()
         logger.info("ways in the offline road network: %d", offline_ways.close())
+        logger.info(
+            "roads closed to bicycles and signs for its junctions: %d, %d",
+            *writers.write_offline_junctions(
+                context.staging_schema,
+                barred,
+                offline_junctions.read_signs(context.source_pbf, signal_marks()),
+            ),
+        )
         # The indexes the staging table was created without (`reset_segment_schema`),
         # now that its rows are in, and before anything below updates or joins them.
         create_segment_indexes(context.staging_schema)

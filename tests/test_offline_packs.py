@@ -344,7 +344,8 @@ def test_the_list_names_the_maps_and_their_squares(ways, tmp_path, settings, cli
             "replaces": [],
         },
     ]
-    assert len(body["level_factor"]) == 11
+    # By level, then the junctions' three (`offline_network.junction_prices`).
+    assert len(body["level_factor"]) == 14
     # Each ride type's own prices, so the phone plans a Novice route at Novice's (v0.34.0).
     assert body["level_factors"]["novice"] == body["level_factor"]
     assert set(body["level_factors"]) == set(presets.PRESETS)

@@ -2,12 +2,13 @@
  * Opened squares of the map for no signal (lib/squares.ts) as one network the phone's router searches. Each is read by
  * itself (lib/packReader.ts), copied in and let go, so a phone holds the network and one square at most. Squares meet at
  * the junctions they share: each file lists those first and says how many (`border`), and the same junction has the
- * same coordinates in every square, so only those are matched. The router needs no change.
+ * same coordinates in every square, so only those are matched, and their junction prices joined (lib/turnPrices.ts).
  */
 import { EDGE_FIELDS, CORRIDOR_GRAPH_VERSION, type CorridorGraph } from "./offlineRouter.ts";
+import { TurnJoiner } from "./turnPrices.ts";
 
 /** A square's file, as read: a network, its places, and how many of its first nodes other squares have too. */
-export type SquareGraph = CorridorGraph & { border?: unknown; places?: unknown; place_kinds?: unknown };
+export type SquareGraph = Omit<CorridorGraph, "turns"> & { border?: unknown; places?: unknown; place_kinds?: unknown; turns?: unknown };
 
 /** The joined network, with its squares' places as one whole pack holds them. */
 export type JoinedGraph = CorridorGraph & { places: unknown[]; place_kinds: string[] };
@@ -55,6 +56,7 @@ export async function joinSquares(sizes: readonly number[], read: (index: number
   const places: unknown[] = [];
   const kinds: string[] = [];
   const border = new Map<number, number>();
+  const turns = new TurnJoiner();
   let bytes = 0;
   for (let i = 0; i < sizes.length; i++) {
     bytes += sizes[i];
@@ -104,11 +106,14 @@ export async function joinSquares(sizes: readonly number[], read: (index: number
       edgesIn[at + 5] = names_[g.edges[at + 5]] ?? -1;
       shapesIn[e] = pointsBefore + g.shapeAt[e];
     }
+    turns.add(g.turns, edgesIn, EDGE_FIELDS, edges.used / EDGE_FIELDS - edgeCount, shared, nodeAt);
     points.add(g.points.length, share).set(g.points);
     const kindAt = (Array.isArray(g.place_kinds) ? (g.place_kinds as string[]) : []).map((kind) => (kinds.includes(kind) ? kinds.indexOf(kind) : kinds.push(kind) - 1));
     if (Array.isArray(g.places)) for (const place of g.places as unknown[][]) places.push(Array.isArray(place) ? [place[0], kindAt[place[1] as number] ?? -1, ...place.slice(2)] : place);
   }
   if (!edges.used) return null;
   shapeAt.add(1, 1)[0] = points.used;
-  return { v: CORRIDOR_GRAPH_VERSION, nodes: nodes.done(), edges: edges.done(), points: points.done(), shapeAt: shapeAt.done(), names, places, place_kinds: kinds };
+  const joined = edges.done();
+  const priced = turns.done(joined, EDGE_FIELDS);
+  return { v: CORRIDOR_GRAPH_VERSION, nodes: nodes.done(), edges: joined, ...(priced ? { turns: priced } : {}), points: points.done(), shapeAt: shapeAt.done(), names, places, place_kinds: kinds };
 }

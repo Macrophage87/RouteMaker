@@ -185,6 +185,21 @@ def corridor_graph(line: Sequence[tuple[float, float]], width_m: float = CORRIDO
     return graph_of(corridor_ways(line[:MAX_LINE_POINTS], width_m))
 
 
+def junction_prices(stress: int) -> list[float]:
+    """What the phone charges a junction in a no-signal square (`pipeline.offline_junctions`), as
+    the plan's score does (`refine.Analysis.score`) at a stress slider position: the share of its
+    feet that count, and the seconds of quiet riding a red one and an Avoid-rated one add."""
+    from routemaker.avoid_junctions import AVOID_JUNCTION_PENALTY_S
+
+    from . import refine
+
+    return [
+        round(refine.intersection_weight(stress), 3),
+        round(refine.red_detour_s_for(stress), 1),
+        round(AVOID_JUNCTION_PENALTY_S / refine.QUIET_COST_FACTOR, 1),
+    ]
+
+
 def level_factors(
     preset_name: str, stress: int | None = None, carrying: str | None = None
 ) -> list[float]:
@@ -194,7 +209,7 @@ def level_factors(
     level at for this ride type and stress slider, so the offline way back prefers the levels the
     server's plan would. Facility classes are left out (the network does not carry them). An
     unknown ride type is priced as Default, and a load the ride type does not take as its own
-    first."""
+    first. After the levels come the junctions' prices (`junction_prices`, index 11 to 13)."""
     if preset_name not in presets.PRESETS:
         preset_name = "default"
     own = presets.PRESETS[preset_name].carrying
@@ -218,4 +233,4 @@ def level_factors(
     # (the alley mark and `quiet_cost_s`), which the network does not carry. Our default,
     # unmeasured.
     factors[AVOID_LEVEL2] = max(factors[AVOID_LEVEL2], round(2 * factors[8], 3))
-    return factors
+    return [*factors, *junction_prices(dial)]

@@ -12340,6 +12340,12 @@ until that deployment's next map.
   already live, and the previous squares stay listed. A retry with the same build id reuses the
   squares already written; the same network gives the same bytes, so a checksum says whether a
   square changed.
+- **Junction prices**: each square also says what the movements through its junctions cost
+  (`turns`), worked out as it is cut by the server's own junction model
+  (`pipeline.offline_junctions`, from `segment`, the junction ratings, `offline_barred` and
+  `offline_sign`), so a phone's own route keeps off the crossings the site keeps off. For 497
+  squares (2026-12-26) it added 3 MB in all and 48 minutes of one processor. A map from before
+  those tables is cut without prices.
 - **The log** has a line for each map offered (`no-signal map washington: 24 squares, ... MB`) and
   one for the squares `in no listed map`: read that one before a release (rule 8 below).
 - **Offered** when at least 75 percent of a map's squares are in the build (`LISTED_PERCENT`, our

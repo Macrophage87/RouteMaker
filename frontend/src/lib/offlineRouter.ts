@@ -5,15 +5,16 @@
  *
  * It is an approximation of the server's routing, and Ride says so ("Offline way back"): each stretch costs its riding
  * time times the ride's own weight for its stress level (`OfflineWeights`, sent by the server for the ride's type and
- * dials, so the levels are priced as the server's graded stress prices them), and nothing else. No junction pricing,
- * signal waits, turn prices, live closures or alternatives. Within a mile of the line those matter far less than
- * having turns at all.
+ * dials, so the levels are priced as the server's graded stress prices them), and, on a downloaded map, what each
+ * movement through a junction costs by the server's own junction model (lib/turnPrices.ts). No signal waits, live
+ * closures or alternatives.
  *
  * Privacy: the network is map data for an area, kept as the corridor's tiles are (lib/corridor.ts). Nothing here
  * keeps or sends a position.
  */
 import { haversineM, type LonLat } from "./geo.ts";
 import type { TurnMovement } from "./navigate.ts";
+import { priceSeconds, type TurnPrices } from "./turnPrices.ts";
 
 /** The network's format version this file reads. */
 export const CORRIDOR_GRAPH_VERSION = 1;
@@ -50,12 +51,15 @@ export interface CorridorGraph {
   points?: Int32Array;
   shapeAt?: Int32Array;
   names: string[];
+  /** What the junctions cost (lib/turnPrices.ts): a map of squares only. */
+  turns?: TurnPrices;
 }
 
 /**
  * The ride's prices (the server works them out from the ride type and dials): riding speed on a paved stretch, the
  * factor on an unpaved one's speed, walking speed, and by stress level times 2 (index 2 to 10) the multiple of a
- * stretch's time it costs (1 adds nothing; graded stress makes LTS 3 and 4 several times their time).
+ * stretch's time it costs (1 adds nothing; graded stress makes LTS 3 and 4 several times their time). After the levels
+ * come the junctions' prices (lib/turnPrices.ts `priceSeconds`); a list kept from before them has none.
  */
 export interface OfflineWeights {
   speedMps: number;
@@ -361,6 +365,97 @@ class Heap {
   }
 }
 
+/** An edge as ridden: edge * 2, + 1 when ridden backward (`Adjacent`). */
+type Ridden = number;
+
+/** A path the search found: the edges ridden after the first, and their riding seconds. */
+interface Found {
+  first: Ridden;
+  legs: Ridden[];
+  s: number;
+}
+
+/**
+ * The cheapest ways on from `seeds` (the edge the rider is on, ridden to an end, and its cost there), each reached
+ * junction told to `settle` in order of cost plus `ahead`, until it answers true.
+ *
+ * Where a junction's movements have prices, what it costs to go on depends on the edge ridden in, so each edge into it
+ * is a place of its own; at every other junction the cheapest way in serves them all. A rider never turns round at a
+ * junction: with no such rule, a ride up the side street and back would pass for a cheap right turn in place of a hard
+ * crossing. So a junction next to a priced one keeps its second cheapest way in too, for going back the way the
+ * cheapest came.
+ */
+function search(
+  g: CorridorGraph,
+  w: OfflineWeights,
+  seeds: readonly { ridden: Ridden; cost: number }[],
+  ahead: (node: number) => number,
+  settle: (node: number, cost: number, onto: (out: Ridden) => number, path: () => Found) => boolean,
+  shut: (edge: number) => boolean = () => false,
+): void {
+  const nodeCount = g.nodes.length / 2;
+  const seconds = g.turns ? priceSeconds(w.levelFactor, w.speedMps) : null;
+  const turns = seconds ? g.turns : undefined;
+  const slots = turns ? turns.start.length - 1 : 0;
+  // Places: each junction, each edge into a priced one, and each junction's second way in.
+  const second = nodeCount + slots;
+  const places = turns ? second + nodeCount : nodeCount;
+  const cost = new Float64Array(places).fill(Infinity);
+  const via = new Int32Array(places).fill(-1); // the edge ridden in
+  const from = new Int32Array(places).fill(-1); // the place before it
+  const heap = new Heap();
+  const { at: outAt, out } = adjacent(g);
+  const endOf = (d: Ridden) => g.edges[(d >> 1) * EDGE_FIELDS + (d & 1 ? 0 : 1)];
+  const slotOf = (d: Ridden) => (turns ? turns.slotAt[d] : 0);
+  const put = (place: number, node: number, d: Ridden, before: number, c: number) => {
+    cost[place] = c;
+    via[place] = d;
+    from[place] = before;
+    heap.push(c + ahead(node), place);
+  };
+  const reach = (d: Ridden, before: number, c: number) => {
+    const node = endOf(d);
+    const slot = slotOf(d);
+    if (slot) {
+      if (c < cost[nodeCount + slot - 1]) put(nodeCount + slot - 1, node, d, before, c);
+      return;
+    }
+    if (c < cost[node]) {
+      const was = via[node];
+      if (was >= 0 && was !== d && slotOf(d ^ 1) && cost[node] < cost[second + node]) put(second + node, node, was, from[node], cost[node]);
+      put(node, node, d, before, c);
+    } else if (via[node] !== d && slotOf(via[node] ^ 1) && c < cost[second + node]) put(second + node, node, d, before, c);
+  };
+  const turnS = (d: Ridden, next: Ridden): number => {
+    const slot = slotOf(d);
+    if (!slot || !turns || !seconds) return 0;
+    for (let i = turns.start[slot - 1]; i < turns.start[slot]; i++) if (turns.out[i] === next) return seconds[turns.price[i]];
+    return 0;
+  };
+  for (const seed of seeds) reach(seed.ridden, -1, seed.cost);
+  while (heap.size) {
+    const [f, place] = heap.pop() as [number, number];
+    const d = via[place];
+    const n = endOf(d);
+    const c = cost[place];
+    if (f > c + ahead(n) + 1e-9) continue;
+    const path = (): Found => {
+      const legs: Ridden[] = [];
+      let p = place;
+      for (; from[p] >= 0; p = from[p]) legs.unshift(via[p]);
+      return { first: via[p], legs, s: legs.reduce((sum, leg) => sum + edgeCost(g, w, leg >> 1).s, 0) };
+    };
+    if (settle(n, c, (next) => (next === (d ^ 1) ? Infinity : turnS(d, next)), path)) return;
+    // The second way in serves only the way back along the first.
+    const only = place >= second ? via[n] ^ 1 : -1;
+    for (let i = outAt[n]; i < outAt[n + 1]; i++) {
+      const next = out[i];
+      if (next === (d ^ 1) || (only >= 0 && next !== only) || shut(next >> 1)) continue;
+      reach(next, place, c + edgeCost(g, w, next >> 1).cost + turnS(d, next));
+    }
+  }
+}
+
 function bearing(a: LonLat, b: LonLat): number {
   const [x, y] = toXY(a, b);
   return ((Math.atan2(x, y) * 180) / Math.PI + 360) % 360;
@@ -418,13 +513,7 @@ export function offlineWayBack(
   if (!joinAt.size) return null;
   // A join further along saves riding the planned line there: worth JOIN_SAVED_SHARE of its time at the paved speed.
   const savedPerM = JOIN_SAVED_SHARE / Math.max(w.speedMps, 0.1);
-  const cost = new Float64Array(nodeCount).fill(Infinity);
-  const secs = new Float64Array(nodeCount).fill(Infinity);
-  const via = new Int32Array(nodeCount).fill(-1); // directed edge into the node (edge * 2 + backward)
-  const heap = new Heap();
   const se = start.e * EDGE_FIELDS;
-  const a = g.edges[se];
-  const b = g.edges[se + 1];
   const oneway = !!(g.edges[se + 4] & EDGE_ONEWAY);
   const startPts = edgePoints(g, start.e);
   const startNear = nearestOn(startPts, rider);
@@ -433,81 +522,48 @@ export function offlineWayBack(
   const shut = closedRoads(g, closed);
   // Forward to b: the share past the rider. Back to a: the share before, unless one-way (at
   // a junction with the road closed ahead, those few feet are walked).
-  if (!shut.ahead(split.after)) {
-    const toB = edgeCost(g, w, start.e, 1 - start.fraction);
-    cost[b] = toB.cost;
-    secs[b] = toB.s;
-    heap.push(cost[b], b);
-  }
-  if ((!oneway || (closed.length > 0 && startNear.alongM <= CLOSED_NEAR_M)) && !shut.ahead(behind)) {
-    const toA = edgeCost(g, w, start.e, start.fraction);
-    if (toA.cost < cost[a]) {
-      cost[a] = toA.cost;
-      secs[a] = toA.s;
-      heap.push(cost[a], a);
-    }
-  }
+  const seeds: { ridden: Ridden; cost: number; s: number }[] = [];
+  const seed = (ridden: Ridden, share: number) => seeds.push({ ridden, ...edgeCost(g, w, start.e, share) });
+  if (!shut.ahead(split.after)) seed(start.e * 2, 1 - start.fraction);
+  if ((!oneway || (closed.length > 0 && startNear.alongM <= CLOSED_NEAR_M)) && !shut.ahead(behind)) seed(start.e * 2 + 1, start.fraction);
   const { at: outAt, out } = adjacent(g);
   // Stops once nothing cheaper can be found: a join's score is at least its cost less the most a join may save (the
-  // whole window), so once the cheapest node left costs that much more than the best join settled, none can beat it.
+  // whole window), so once the cheapest junction left costs that much more than the best join, none can beat it.
   const mostSaved = (Math.min(toM, lineEndM) - fromM) * savedPerM;
-  let bestSettled = Infinity;
-  while (heap.size) {
-    const [c, n] = heap.pop() as [number, number];
-    if (c > cost[n]) continue;
-    const joinedAt = joinAt.get(n);
-    if (joinedAt !== undefined) bestSettled = Math.min(bestSettled, c - (joinedAt - fromM) * savedPerM);
-    if (c - mostSaved > bestSettled) break;
-    for (let i = outAt[n]; i < outAt[n + 1]; i++) {
-      const d = out[i];
-      const e = d >> 1;
-      const back = d & 1;
-      const to = g.edges[e * EDGE_FIELDS + (back ? 0 : 1)];
-      const step = edgeCost(g, w, e);
-      const next = c + step.cost;
-      if (next < cost[to] && !shut.edge(e)) {
-        cost[to] = next;
-        secs[to] = secs[n] + step.s;
-        via[to] = d;
-        heap.push(next, to);
+  let best: { score: number; node: number; path: Found } | null = null;
+  search(
+    g,
+    w,
+    seeds,
+    () => 0,
+    (n, c, onto, path) => {
+      const joinedAt = joinAt.get(n);
+      if (joinedAt !== undefined) {
+        // With the turn onto the line there, where the line goes on over the network.
+        let turn = Infinity;
+        for (let i = outAt[n]; i < outAt[n + 1]; i++) {
+          const next = joinAt.get(g.edges[(out[i] >> 1) * EDGE_FIELDS + (out[i] & 1 ? 0 : 1)]);
+          if (next !== undefined && next > joinedAt) turn = Math.min(turn, onto(out[i]));
+        }
+        const score = c + (turn < Infinity ? turn : 0) - (joinedAt - fromM) * savedPerM;
+        if (!best || score < best.score) best = { score, node: n, path: path() };
       }
-    }
-  }
-  // The best join: cost there less the planned riding it saves.
-  let goal = -1;
-  let goalScore = Infinity;
-  for (const [n, at] of joinAt) {
-    if (!Number.isFinite(cost[n])) continue;
-    const score = cost[n] - (at - fromM) * savedPerM;
-    if (score < goalScore) {
-      goalScore = score;
-      goal = n;
-    }
-  }
-  if (goal < 0) return null;
-  // Back from the goal to the start edge's end it was reached from.
-  const legs: { e: number; back: boolean }[] = [];
-  let n = goal;
-  while (via[n] >= 0) {
-    const d = via[n];
-    const e = d >> 1;
-    const back = !!(d & 1);
-    legs.unshift({ e, back });
-    n = g.edges[e * EDGE_FIELDS + (back ? 1 : 0)];
-  }
+      return !!best && c - mostSaved > best.score;
+    },
+    shut.edge,
+  );
+  const joined = best as { score: number; node: number; path: Found } | null;
+  if (!joined) return null;
+  const { first, legs, s: legsS } = joined.path;
   // The first stretch: from the rider along the start edge to the node the search set out from.
-  const firstPts = n === b ? split.after : behind;
+  const firstPts = first & 1 ? behind : split.after;
   const pieces: Piece[] = [{ pts: [rider, ...firstPts], e: start.e }];
-  for (const leg of legs) {
-    const pts = edgePoints(g, leg.e);
-    if (leg.back) pts.reverse();
-    pieces.push({ pts, e: leg.e });
-  }
+  for (const leg of legs) pieces.push(ridden(g, leg));
   const path = pathOf(g, pieces);
   return {
     ...path,
-    durationS: secs[goal] + startNear.distM / Math.max(w.speedMps, 0.1),
-    joinAtM: joinAt.get(goal) as number,
+    durationS: (seeds.find((x) => x.ridden === first)?.s ?? 0) + legsS + startNear.distM / Math.max(w.speedMps, 0.1),
+    joinAtM: joinAt.get(joined.node) as number,
   };
 }
 
@@ -515,6 +571,11 @@ export function offlineWayBack(
 interface Piece {
   pts: LonLat[];
   e: number;
+}
+
+function ridden(g: CorridorGraph, leg: Ridden): Piece {
+  const pts = edgePoints(g, leg >> 1);
+  return { pts: leg & 1 ? pts.reverse() : pts, e: leg >> 1 };
 }
 
 /** A path's line, turns, way to set off and worst level, from its stretches in order (the first starting at the rider). */
@@ -623,7 +684,7 @@ function snap(g: CorridorGraph, p: LonLat, maxM: number): { e: number; distM: nu
 
 /**
  * A route from `from` to `to` over the network, the cheapest at the ride's prices (each stretch's riding time times
- * its level's weight, as the way back prices it), found by A* (a straight line at the fastest speed never costs more
+ * its level's weight, and the junctions', as the way back prices them), found by A* (a straight line at the fastest speed never costs more
  * than any way there, so the first answer is the cheapest). It starts at `from` itself (the rider's place, off the
  * road perhaps) and ends on the road nearest `to`. Null where either is over PLAN_SNAP_M from the network, or no way
  * joins them (a one-way the wrong way, an island of roads).
@@ -633,10 +694,7 @@ export function offlineRoute(g: CorridorGraph, w: OfflineWeights, from: LonLat, 
   const s = snap(g, from, snapM);
   const t = snap(g, to, snapM);
   if (!s || !t) return null;
-  const nodeCount = g.nodes.length / 2;
   const edgeAt = (e: number) => e * EDGE_FIELDS;
-  const sa = g.edges[edgeAt(s.e)];
-  const sb = g.edges[edgeAt(s.e) + 1];
   const ta = g.edges[edgeAt(t.e)];
   const tb = g.edges[edgeAt(t.e) + 1];
   const sOneway = !!(g.edges[edgeAt(s.e) + 4] & EDGE_ONEWAY);
@@ -659,88 +717,50 @@ export function offlineRoute(g: CorridorGraph, w: OfflineWeights, from: LonLat, 
     const dy = (g.nodes[n * 2 + 1] - ty) * GRAPH_DEG * 111_195;
     return Math.max(0, Math.hypot(dx, dy) - t.distM) / fastest;
   };
-  const cost = new Float64Array(nodeCount).fill(Infinity);
-  const secs = new Float64Array(nodeCount).fill(Infinity);
-  const via = new Int32Array(nodeCount).fill(-1);
-  const heap = new Heap();
-  const seed = (n: number, step: { s: number; cost: number }) => {
-    if (step.cost < cost[n]) {
-      cost[n] = step.cost;
-      secs[n] = step.s;
-      heap.push(step.cost + ahead(n), n);
-    }
-  };
-  seed(sb, edgeCost(g, w, s.e, 1 - s.fraction));
-  if (!sOneway) seed(sa, edgeCost(g, w, s.e, s.fraction));
+  const part = (ridden: Ridden, share: number) => ({ ridden, ...edgeCost(g, w, ridden >> 1, share) });
+  const seeds = [part(s.e * 2, 1 - s.fraction)];
+  if (!sOneway) seeds.push(part(s.e * 2 + 1, s.fraction));
   // The end: from its edge's first node forward to the place, or from its second node back where it is not one-way.
-  const intoEnd = new Map<number, { s: number; cost: number }>();
-  intoEnd.set(ta, edgeCost(g, w, t.e, t.fraction));
-  if (!tOneway) {
-    const back = edgeCost(g, w, t.e, 1 - t.fraction);
-    const known = intoEnd.get(tb);
-    if (!known || back.cost < known.cost) intoEnd.set(tb, back);
-  }
+  const ends = [{ node: ta, ...part(t.e * 2, t.fraction) }];
+  if (!tOneway) ends.push({ node: tb, ...part(t.e * 2 + 1, 1 - t.fraction) });
   let best = direct ? direct.cost : Infinity;
-  let bestNode = -1;
-  const { at: outAt, out } = adjacent(g);
-  while (heap.size) {
-    const [f, n] = heap.pop() as [number, number];
-    if (f >= best) break;
-    const c = cost[n];
-    if (f > c + ahead(n) + 1e-9) continue;
-    const last = intoEnd.get(n);
-    if (last && c + last.cost < best) {
-      best = c + last.cost;
-      bestNode = n;
-    }
-    for (let i = outAt[n]; i < outAt[n + 1]; i++) {
-      const d = out[i];
-      const e = d >> 1;
-      const next = g.edges[e * EDGE_FIELDS + (d & 1 ? 0 : 1)];
-      const step = edgeCost(g, w, e);
-      const nc = c + step.cost;
-      if (nc < cost[next]) {
-        cost[next] = nc;
-        secs[next] = secs[n] + step.s;
-        via[next] = d;
-        heap.push(nc + ahead(next), next);
+  let bestEnd: { ridden: Ridden; s: number; path: Found } | null = null;
+  search(g, w, seeds, ahead, (n, c, onto, path) => {
+    if (c + ahead(n) >= best) return true;
+    for (const end of ends) {
+      if (end.node !== n) continue;
+      const total = c + onto(end.ridden) + end.cost;
+      if (total < best) {
+        best = total;
+        bestEnd = { ridden: end.ridden, s: end.s, path: path() };
       }
     }
-  }
+    return false;
+  });
   if (!Number.isFinite(best)) return null;
   const startPts = edgePoints(g, s.e);
   const startSplit = splitAt(startPts, s.alongM);
-  if (bestNode < 0 && direct) {
+  const reached = bestEnd as { ridden: Ridden; s: number; path: Found } | null;
+  if (!reached) {
+    if (!direct) return null;
     // Along the one edge, from the rider's point to the end's.
     const endM = t.alongM;
     const forward = t.fraction >= s.fraction;
-    const part = forward ? splitAt(startSplit.after, endM - s.alongM).before : splitAt(startSplit.before.slice().reverse(), s.alongM - endM).before;
-    const path = pathOf(g, [{ pts: [from, ...part], e: s.e }]);
+    const along = forward ? splitAt(startSplit.after, endM - s.alongM).before : splitAt(startSplit.before.slice().reverse(), s.alongM - endM).before;
+    const path = pathOf(g, [{ pts: [from, ...along], e: s.e }]);
     return { ...path, durationS: direct.secs + offS };
   }
-  const legs: { e: number; back: boolean }[] = [];
-  let n = bestNode;
-  while (via[n] >= 0) {
-    const d = via[n];
-    const e = d >> 1;
-    const back = !!(d & 1);
-    legs.unshift({ e, back });
-    n = g.edges[e * EDGE_FIELDS + (back ? 1 : 0)];
-  }
-  // The search set out from one end of the start's edge: the stretch from the rider to it.
-  const firstPts = n === sb ? startSplit.after : startSplit.before.slice().reverse();
+  const { first, legs, s: legsS } = reached.path;
+  // The stretch from the rider to the end of the start's edge the search set out from.
+  const firstPts = first & 1 ? startSplit.before.slice().reverse() : startSplit.after;
   const pieces: Piece[] = [{ pts: [from, ...firstPts], e: s.e }];
-  for (const leg of legs) {
-    const pts = edgePoints(g, leg.e);
-    if (leg.back) pts.reverse();
-    pieces.push({ pts, e: leg.e });
-  }
+  for (const leg of legs) pieces.push(ridden(g, leg));
   // The last stretch: along the end's edge from the node reached to the place.
   const endPts = edgePoints(g, t.e);
   const endSplit = splitAt(endPts, t.alongM);
-  pieces.push({ pts: bestNode === ta ? endSplit.before : endSplit.after.slice().reverse(), e: t.e });
+  pieces.push({ pts: reached.ridden & 1 ? endSplit.after.slice().reverse() : endSplit.before, e: t.e });
   const path = pathOf(g, pieces);
-  return { ...path, durationS: secs[bestNode] + (intoEnd.get(bestNode) as { s: number }).s + offS };
+  return { ...path, durationS: (seeds.find((x) => x.ridden === first)?.s ?? 0) + legsS + reached.s + offS };
 }
 
 /** Under this far from the rider, a junction's turn is not said (about 30 ft). Our default, unmeasured. */

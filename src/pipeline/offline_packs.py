@@ -27,6 +27,7 @@ from django.db import connection, transaction
 from core import offline_network
 from core.offline_packs import SQUARE_DEG, SQUARES_VERSION, listed_maps
 from pipeline import offline_squares
+from pipeline.offline_junctions import read_prices
 from pipeline.offline_network import OfflineWay
 from pipeline.schema import validate_schema_name
 
@@ -112,23 +113,33 @@ def _written_squares(folder: Path) -> dict | None:
         found = json.loads((folder / SQUARES_FILE).read_text())
     except (OSError, ValueError):
         return None
-    if found["square_deg"] != SQUARE_DEG or found["graph_v"] != offline_network.VERSION:
+    if (
+        found["square_deg"] != SQUARE_DEG
+        or found["graph_v"] != offline_network.VERSION
+        or found.get("turns_v") != offline_squares.TURNS_VERSION
+    ):
         return None
     return found["squares"]
 
 
-def write_squares(ways, places, final: Path) -> dict:
-    """Cut the network into `final`, by way of `final`.part; its squares."""
+def write_squares(ways, places, final: Path, prices=()) -> dict:
+    """Cut the network into `final`, by way of `final`.part, with its junctions' `prices`; its
+    squares."""
     part = final.with_name(f"{final.name}.part")
     if part.exists():
         shutil.rmtree(part)
     part.mkdir(parents=True)
-    squares = offline_squares.cut_squares(ways, places, part, part)
+    squares = offline_squares.cut_squares(ways, places, part, part, prices)
     if not squares:
         # An empty table is no map: the last build's squares stay listed.
         shutil.rmtree(part)
         raise RuntimeError("the offline_way table has no ways to cut")
-    cut = {"square_deg": SQUARE_DEG, "graph_v": offline_network.VERSION, "squares": squares}
+    cut = {
+        "square_deg": SQUARE_DEG,
+        "graph_v": offline_network.VERSION,
+        "turns_v": offline_squares.TURNS_VERSION,
+        "squares": squares,
+    }
     (part / SQUARES_FILE).write_text(json.dumps(cut, indent=1))
     part.rename(final)
     return squares
@@ -184,7 +195,9 @@ def build_packs(schema: str, out_dir: Path, build_id: str, now: datetime | None 
         if revisions:
             name = _revision(base, revisions[-1] + 1)
         started = time.monotonic()
-        squares = write_squares(read_ways(schema), read_places(schema), out_dir / name)
+        squares = write_squares(
+            read_ways(schema), read_places(schema), out_dir / name, read_prices(schema)
+        )
         size = sum(s["bytes"] for s in squares.values())
         taken = time.monotonic() - started
         logger.info("no-signal squares: %d, %d bytes, %.0f s", len(squares), size, taken)
