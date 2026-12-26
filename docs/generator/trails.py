@@ -125,8 +125,8 @@ trails. From on a trail, the way off may ride it or an easier or shorter trail j
 <h3>How trails look</h3>
 <p>In Mountain Bike, trails up to your hardest level are drawn as lines to ride. Harder ones keep
 their level's look.</p>
-<p>{next_map("0.50.0", "From the next map update, a trail", "A trail")} shared with ATVs and dirt bikes has a yellow
-edge, on its line and its signs, where other mountain-bike trails have white.</p>
+<p>{next_map("0.50.0", "From the next map update, mountain-bike", "Mountain-bike")} trails shared with ATVs and dirt bikes have a
+yellow edge instead of white, in Mountain Bike too.</p>
 <p>On any ride type, where a route follows a mountain-bike trail its line takes the trail's map color (green, blue,
 black or red, and brown for an unrated trail), with the map's trail signs along it, in Plan and in Ride. The ride's
 stress ribbon shows the same colors, with stones along both edges, brown where the trail has no blaze. An Avoid stretch keeps its magenta.</p>

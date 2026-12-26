@@ -10175,7 +10175,8 @@ Travilah quarry pit off Shady Grove Rd over nine ways tagged only `highway=track
   On the map the trail's white edge and its signs' outline are caution yellow (the owner,
   2026-12-26), in every ride type: the tiles carry `atv` on a mountain-bike trail whose
   `segment.hazard` names it (`core.stress_tiles.ATV_RULE`, FORMAT_VERSION 20). Mountain Bike keeps
-  that look at every level, so it never draws one as an ordinary trail to ride, switch on or off.
+  that look at every level, so it never draws one as an ordinary trail to ride, switch on or off;
+  with the mountain-bike trails layer off it still draws those up to the rider's level.
   `atv=yes` alone does not count (a community's golf-cart paths in Caroline County, MD, carry it
   with no motorcycle tag), and a track, service road or street with ATV tags is left to the
   other rules (Virginia's ATV tracks are `bicycle=designated`). A path whose own tags already

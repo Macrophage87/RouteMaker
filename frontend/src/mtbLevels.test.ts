@@ -238,7 +238,7 @@ test("the signs: one symbol layer over the trails' lines, upright, spaced, givin
     assert.equal(draws(filters[MTB_SIGN_LAYER_ID], MTB_SIGN_LAYER_ID, { mtb: true, tier: 1, ...(level ? { mtb_level: level } : {}) }), true, `level ${level ?? "unrated"}`);
   }
   assert.equal(draws(filters[MTB_SIGN_LAYER_ID], MTB_SIGN_LAYER_ID, { tier: 1, trail: true }), false, "not an ordinary trail");
-  const atTwo = stressFilters("weekday_offpeak", false, false, 2) as Record<string, unknown>;
+  const atTwo = stressFilters("weekday_offpeak", false, false, 2, true) as Record<string, unknown>;
   assert.equal(draws(atTwo[MTB_SIGN_LAYER_ID], MTB_SIGN_LAYER_ID, { mtb: true, mtb_level: 2 }), false);
   assert.equal(draws(atTwo[MTB_SIGN_LAYER_ID], MTB_SIGN_LAYER_ID, { mtb: true, mtb_level: 3 }), true);
   assert.equal(draws(atTwo[MTB_SIGN_LAYER_ID], MTB_SIGN_LAYER_ID, { mtb: true }), false, "an unrated trail counts as level 2");

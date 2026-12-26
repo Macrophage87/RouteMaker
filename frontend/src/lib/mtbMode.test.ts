@@ -21,7 +21,8 @@ import {
 import { dialFields, fitDials, startDials } from "./dials.ts";
 import { decodePlan, encodePlan } from "./planHash.ts";
 import { PRESETS } from "./presets.ts";
-import { MTB_MIN_ZOOM, MTB_MODE_MIN_ZOOM, MTB_OVERVIEW_LAYER_ID, mtbLevelLayerId, mtbMinZoom, mtbOverviewLayers, mtbTrailLayers, routableMtbLevel, setRoutableMtb, stressFilters } from "../stressStyle.js";
+import { MTB_MIN_ZOOM, MTB_MODE_MIN_ZOOM, MTB_OVERVIEW_LAYER_ID, mtbLevelLayerId, mtbMinZoom, mtbOverviewLayers, mtbTrailLayers, routableMtbLevel, setMtbTrails, setRoutableMtb, stressFilters } from "../stressStyle.js";
+import { overlayLayerShown } from "./mapGlue.ts";
 import { STRESS_ZOOMS } from "./mapStyle.ts";
 
 function draws(filter: unknown, id: string, properties: Record<string, unknown>): boolean {
@@ -85,7 +86,7 @@ test("App turns the ride type's map layers on with the ride type, not as the rid
 test("the routable layer filters on mtb_level: trails up to the choice routable, harder ones not for routes", () => {
   const trail = (level?: number) => ({ tier: 1, facility: "none", trail: true, unpaved: true, mtb: true, ...(level ? { mtb_level: level } : {}) });
   for (const chosen of [1, 2, 3, 4]) {
-    const filters = stressFilters("weekday_offpeak", false, false, chosen) as Record<string, unknown>;
+    const filters = stressFilters("weekday_offpeak", false, false, chosen, true) as Record<string, unknown>;
     for (const level of [undefined, 1, 2, 3, 4]) {
       const counted = level ?? 2; // unrated counts as level 2
       const routable = draws(filters["stress-unpaved-1"], "stress-unpaved-1", trail(level));
@@ -103,13 +104,36 @@ test("the routable layer filters on mtb_level: trails up to the choice routable,
 
 test("a trail shared with ATVs keeps its own yellow-edged look in Mountain Bike, whatever the level", () => {
   for (const chosen of [1, 2, 3, 4]) {
-    const filters = stressFilters("weekday_offpeak", false, false, chosen) as Record<string, unknown>;
+    const filters = stressFilters("weekday_offpeak", false, false, chosen, true) as Record<string, unknown>;
     for (const level of [undefined, 1, 4]) {
       const trail = { tier: 1, facility: "none", trail: true, unpaved: true, mtb: true, atv: true, ...(level ? { mtb_level: level } : {}) };
       const own = level ? mtbLevelLayerId(level) : "mtb-trail";
       for (const id of [own, "mtb-trail-signs"]) assert.equal(draws(filters[id], id, trail), true, `${id}, choice ${chosen}`);
       for (const id of Object.keys(filters).filter((key) => key.startsWith("stress-"))) assert.equal(draws(filters[id], id, trail), false, `${id}, choice ${chosen}`);
     }
+  }
+});
+
+test("with the trail layer off, Mountain Bike still draws its shared ATV trails, yellow-edged, and no other trail of that layer", () => {
+  setMtbTrails(false, { remember: false });
+  const trail = { tier: 1, facility: "none", trail: true, unpaved: true, mtb: true };
+  const drawn = (id: string, properties: Record<string, unknown>) => overlayLayerShown(id, true) && draws((stressFilters("weekday_offpeak", false, false) as Record<string, unknown>)[id], id, properties);
+  const look = ["mtb-trail-casing", "mtb-trail", "mtb-trail-signs"];
+  try {
+    setRoutableMtb(2);
+    for (const id of look) {
+      assert.equal(drawn(id, { ...trail, atv: true }), true, id);
+      assert.equal(drawn(id, trail), false, `${id}: an ordinary trail is drawn to ride`);
+      assert.equal(overlayLayerShown(id, false), false, `${id}: with the stress map off, as the trails to ride`);
+    }
+    assert.equal(drawn("stress-unpaved-1", trail), true);
+    for (const atv of [true, false]) for (const id of ["mtb-level-3", "mtb-trail-signs"]) assert.equal(drawn(id, { ...trail, atv, mtb_level: 3 }), false, `${id}: harder than the level`);
+    setRoutableMtb(1);
+    assert.equal(drawn("mtb-trail", { ...trail, atv: true }), false, "unrated counts as level 2");
+    setRoutableMtb(null);
+    for (const id of look) assert.equal(drawn(id, { ...trail, atv: true }), false, "any other ride type follows the layer's switch");
+  } finally {
+    setRoutableMtb(null);
   }
 });
 

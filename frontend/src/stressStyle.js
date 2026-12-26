@@ -2245,9 +2245,10 @@ export function mtbOverviewLayers(sourceId = "stress", when = DEFAULT_WHEN, stro
  * unless `routableMtb` (MTB_TRAILS_ROUTABLE, above), when the routable layers draw them and
  * those draw nothing. In the Mass Ride map (`mass`) each also excludes the features
  * that carry a capacity (massStyle.js, massHides), but the mountain-bike layers, a map layer of their own (454).
+ * `mtbLayer`: whether that layer is on.
  */
-export function stressFilters(when = DEFAULT_WHEN, showHighLanes = highStressLanesOn(), mass = massRide, routable = routableMtb ?? MTB_TRAILS_ROUTABLE) {
-  const filters = stressFiltersOf(when, showHighLanes, routable);
+export function stressFilters(when = DEFAULT_WHEN, showHighLanes = highStressLanesOn(), mass = massRide, routable = routableMtb ?? MTB_TRAILS_ROUTABLE, mtbLayer = mtbTrails) {
+  const filters = stressFiltersOf(when, showHighLanes, routable, mtbLayer);
   if (!mass) return filters;
   // The mountain-bike trails' layers keep their own filters: their layer shows in every ride type (454), and nearly
   // every trail row carries a capacity (`rpm`, a path's default width), so `massHides` would draw none of them.
@@ -2283,7 +2284,7 @@ export const openingViewKeeps = [
   ["any", [">=", ["zoom"], LONG_TRAILS_MAX_ZOOM], ["==", popularClass, 3], ...longWays],
 ];
 
-function stressFiltersOf(when, showHighLanes, routableMtb) {
+function stressFiltersOf(when, showHighLanes, routableMtb, mtbLayer) {
   const filters = {};
   // Every routable filter is ["all", drawnAt(when), <the mountain-bike cut, unless routableMtb>, ...its own clauses].
   // A level (the Mountain Bike ride type, slice 6): the trails up to it are routable, the harder ones are not.
@@ -2294,7 +2295,9 @@ function stressFiltersOf(when, showHighLanes, routableMtb) {
   // The not-for-routes lines: the mountain-bike trails, or nothing once they are routable (or, at a level,
   // only the trails above it and those shared with ATVs). The signs mark every one of them; the brown line and its white edge
   // the unrated ones (no `mtb_level`), and each level's white edge and line the trails of that level (456).
-  const off = upTo !== null ? [["any", ["!", mtbWithin(upTo)], isAtvTrail]] : routableMtb ? [["boolean", false]] : [];
+  // With the trail layer off, Mountain Bike still shows (mapGlue.ts overlayLayerShown) the shared trails up to the
+  // level, as it shows its other trails to ride, and no harder one.
+  const off = upTo !== null ? (mtbLayer ? [["any", ["!", mtbWithin(upTo)], isAtvTrail]] : [mtbWithin(upTo), isAtvTrail]) : routableMtb ? [["boolean", false]] : [];
   // The overview line: every mountain-bike trail, in the Mountain Bike ride type alone (its layer's zooms are z7-11).
   filters[MTB_OVERVIEW_LAYER_ID] = upTo !== null ? ["all", drawnAt(when), isMtbTrail] : ["boolean", false];
   filters[MTB_SIGN_LAYER_ID] = ["all", drawnAt(when), isMtbTrail, ...off];

@@ -525,8 +525,9 @@ MTB_SCALE_PROPERTIES = {"mtb_scale": "mtb:scale", "mtb_imba": "mtb:scale:imba"}
 
 # A mountain-bike trail shared with ATVs and dirt bikes: `atv`, true or left out, which the map
 # draws on a yellow edge (the owner, 2026-12-26: "have that white be a caution yellow";
-# frontend/src/stressStyle.js, MTB_ATV_EDGE). From the way's hazards (`routemaker.hazards`), so a
-# trail its own tags open to bikes is marked too; only on a table with both columns.
+# frontend/src/stressStyle.js, MTB_ATV_EDGE). From the way's hazards (`routemaker.hazards`). A
+# shared path open to every ride type is not a mountain-bike trail, and draws as any path. Only on a
+# table with both columns.
 ATV_RULE = (
     f"CASE WHEN s.{MTB_ONLY_COLUMN} "
     f"AND '{hazards.ATV}' = ANY(string_to_array(s.{HAZARD_COLUMN}, ',')) THEN true END"
