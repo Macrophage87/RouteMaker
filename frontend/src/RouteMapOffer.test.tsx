@@ -4,6 +4,7 @@ import assert from "node:assert/strict";
 import { act, useRef } from "react";
 import { click, render } from "./testSupport/render.ts";
 import { cutSquares, filesOf, listing, madeNetwork, memoryStore, squareServer } from "./testSupport/squareMaps.ts";
+import { RegionPackSetting } from "./RegionPackSetting.tsx";
 import { RouteMapOffer } from "./RouteMapOffer.tsx";
 import type { LonLat } from "./lib/geo.ts";
 import { downloads, forgetPackList, keptPacks, setRideMaps, type PackStore } from "./lib/regionPack.ts";
@@ -63,6 +64,27 @@ test("one line and Add: said politely, no focus taken; added, its squares are un
   await settle();
   assert.equal(screen.text(), "Start ride");
   assert.equal(now.lists, 1, "the list asked for once");
+});
+
+test("Settings' line for the maps and the offer ask for the list once between them, whichever comes first", async () => {
+  const real = globalThis.fetch;
+  try {
+    for (const offerFirst of [true, false]) {
+      forgetPackList();
+      const now = squareServer({ files: FILES, list: listed() });
+      globalThis.fetch = now.fetcher;
+      const parts = [<Route key="offer" fetcher={now.fetcher} />, <RegionPackSetting key="setting" idBase="maps" />];
+      const screen = await render(<div>{offerFirst ? parts[0] : parts[1]}</div>);
+      await settle();
+      await screen.rerender(<div>{parts}</div>);
+      await settle();
+      assert.ok(screen.button("Add"));
+      assert.equal(now.lists, 1);
+      await screen.unmount();
+    }
+  } finally {
+    globalThis.fetch = real;
+  }
 });
 
 test("closed, it is not offered again for that ground; another route is", async () => {

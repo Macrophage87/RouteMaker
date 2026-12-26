@@ -197,7 +197,7 @@ test("Plan's tips, for the map's Help: the how-to for the plan as it is, the acc
   assert.equal(fold.open, false, "closed until asked for");
   assert.equal(fold.querySelector("summary")!.textContent, "Tips");
   assert.match(fold.textContent!, /Drag a marker to move it/);
-  assert.doesNotMatch(fold.textContent!, /Bike routes from Pittsburgh/, "what it covers is for an empty plan");
+  assert.doesNotMatch(fold.textContent!, /Bike routes in DC, Maryland/, "what it covers is for an empty plan");
   assert.equal(fold.querySelector("button.access-toggle, .plan-keys-open"), null, "the buttons need no extra tap");
   await click(planned.button("Accessibility mode"));
   await click(planned.button("Keyboard shortcuts"));
@@ -205,7 +205,7 @@ test("Plan's tips, for the map's Help: the how-to for the plan as it is, the acc
   await planned.unmount();
   const empty = await render(tips(0));
   assert.match(empty.container.textContent!, /set a start, then an end/);
-  assert.match(empty.container.textContent!, /Bike routes from Pittsburgh/);
+  assert.match(empty.container.textContent!, /Bike routes in DC, Maryland/);
   assert.doesNotMatch(empty.container.textContent!, /Make it a loop/);
   await empty.unmount();
 });

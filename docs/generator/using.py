@@ -290,6 +290,13 @@ you share live, when the server keeps it for 2 minutes.</li>
 
 """
 
+# The junctions' prices on the phone need a map built by v0.52.0 or later (`pipeline.offline_junctions`).
+PHONE_JUNCTIONS = next_map(
+    "0.52.0",
+    ", and goes by each stretch's stress alone; from the next map update it counts hard junctions too",
+    ", but it counts hard junctions",
+)
+
 PLAN = f"""<h2 id="plan">Plan</h2>
 <p>Plan is the full planner: build the route point by point, choose how it should ride, and read its
 directions, elevation and junctions before you go. On a phone it is a sheet with Go's handle: drag it down to
@@ -438,7 +445,7 @@ it is kept private.</li>
 opens a map to tap: the areas, the long routes and what is on the phone, each to download, update or delete. Maps overlap; what two of them
 share is downloaded once. With no signal, a ride finds its way back to the route
 anywhere on a downloaded map, and Go plans a new route there too, shown as an <strong>Offline route</strong>: planned
-on the phone, it does not know closures or traffic lights (our phone router prices only each stretch's stress), and it
+on the phone, it does not know closures or traffic lights{PHONE_JUNCTIONS}. It
 is planned again on the server once there is a signal. Go plans it only when the planner cannot be reached, for a bike
 of your own from place to place, at the ride type's own settings (not transit, a share bike, a loop, a set
 distance, or a moved stress slider or load). With no signal, the search finds
@@ -456,7 +463,7 @@ instead, with Update; Close hides it until a newer map. Which parts your rides u
 <li><strong>Avoid stairs on walks</strong> (Settings, Riding) keeps the walks of Walk, Run, Bikeshare and transit trips off
 flights of steps where a step-free way, such as a ramp or an elevator, is near. Off unless you turn it on; kept on
 this device.</li>
-<li><strong>Show bike lanes on high-stress roads</strong> (Layers, Traffic stress) draws the painted
+<li><strong>Show bike lanes on high-stress roads</strong> (Layers, Choose layers, Traffic stress) draws the painted
 lanes on LTS 4 and Avoid roads and counts them in the route's totals. Off unless you turn it on.</li>
 <li>When you are not signed in, a plan whose points are more than about 93 mi [150 km] apart asks
 you to confirm before it is planned.</li>
@@ -1025,7 +1032,7 @@ remaining trains.</li>
 <li><strong>Bikeshare and e-bikes</strong>: Capital Bikeshare docks, with the bikes, e-bikes and room
 at each, and POGOH's in Pittsburgh, from each system's live feed {c("cabi_gbfs")}.</li>
 <li><strong>Places to see</strong>: museums, gardens, viewpoints and more, as brown signs. Tap +5 to see 5
-more. Off by default.</li>
+more. Tap a place for a brief description and links. Off by default.</li>
 <li><strong>Campsites</strong> (off by default): hiker-biker sites and campgrounds, as tents {c("ridb")}. A tap
 says if it is free, paid or needs a reservation, and its water, toilets and showers. Works offline once loaded.</li>
 <li><strong>Trails and terrain</strong> (in Go and Plan, <strong>Trails, terrain and training</strong>, which adds
@@ -1041,7 +1048,7 @@ road (LTS 3 or higher) crossing it, no sharp turn, and flat or uphill. Bollards 
 counted. A path or unpaved way that winds in a run of tight bends is left out (our default); a gentle curve, or a
 paved road, is not. A stretch lying mostly along a longer one ridden the same way (a loop road's
 sidepath) is left out, the longer kept. The pink deepens with the minutes, from pink through magenta to plum (pink to lavender on the dark map), in
-five bands the key lists: 3 to 5, 5 to 8, 8 to 12, 12 to 20 and 20 or more. Arrows mark one that holds one way only. There are 28,226 stretches in all (measured on the map built December 23, 2026).
+five bands the key lists: 3 to 5, 5 to 8, 8 to 12, 12 to 20 and 20 or more. Arrows mark one that holds one way only. There are 59,208 stretches in all (measured on the map built December 25, 2026).
 LTS 4 and Avoid roads are never one. With it on, <strong>Show intervals from</strong> picks 3, 5, 8, 12 or 20 minutes (our defaults),
 kept on this device. With a mouse, resting on a stretch shows a card: its length, rise and grade, about how many
 minutes, given as a rough guess with the speed it assumes (18 mph on the flat, slower up a climb; real speed

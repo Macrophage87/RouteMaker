@@ -900,13 +900,14 @@ ICON_LINKS = (
 # The app's own preview (frontend/index.html's description, and the card scripts/
 # make_share_images.py draws).
 SITE_DESCRIPTION = (
-    "Bike route planning and navigation for a wide variety of cycling, from Pittsburgh to "
-    "Richmond, and in Southwest Florida. No sign-in needed."
+    "Bike route planning and navigation for a wide variety of cycling, in DC, Maryland, "
+    "Delaware, Virginia, West Virginia, Pittsburgh and Southwest Florida. No sign-in needed."
 )
 SITE_CARD = "/icons/share-card.png"
 SITE_CARD_ALT = (
     "The RouteMaker icon, a bicycle with a map pin in its front wheel. "
-    "Bike route planning tool from Pittsburgh to Richmond, and in Southwest Florida."
+    "Bike route planning tool for DC, Maryland, Delaware, Virginia, West Virginia, Pittsburgh "
+    "and Southwest Florida."
 )
 
 

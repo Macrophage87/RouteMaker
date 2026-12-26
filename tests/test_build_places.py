@@ -297,6 +297,9 @@ def test_reads_an_extract_and_writes_the_file(tmp_path, capsys, monkeypatch):
     pytest.importorskip("osmium")
     found = {"id": "ghost-a", "status": "standing", "osm": "n9", "name": "Bob Example"}
     monkeypatch.setattr(mod.ghost_bikes, "load", lambda: [found])
+    said = {"d": "It has lit the point since 1850.", "s": "osm"}
+    texts = {"n1": {"n": "Point Light", **said}, "w10": {"n": "Old Garden", **said}}
+    monkeypatch.setattr(mod.place_descriptions, "load", lambda: texts)
     src = tmp_path / "tiny.osm"
     src.write_text(OSM)
     out = tmp_path / "places.json"
@@ -306,7 +309,14 @@ def test_reads_an_extract_and_writes_the_file(tmp_path, capsys, monkeypatch):
     assert doc["source"] == "OpenStreetMap contributors, ODbL 1.0"
     # n2 is unnamed; n7 is inside the base.
     assert doc["points"] == [
-        {"id": "n1", "x": -77.0, "y": 38.9, "k": "lighthouse", "n": "Point Light"},
+        {
+            "id": "n1",
+            "x": -77.0,
+            "y": 38.9,
+            "k": "lighthouse",
+            "n": "Point Light",
+            "d": "It has lit the point since 1850.",
+        },
         {"id": "w10", "x": -77.01, "y": 38.93, "k": "garden", "n": "Rose Garden", "h": "dawn-dusk"},
     ]
     said = capsys.readouterr().out
@@ -315,6 +325,7 @@ def test_reads_an_extract_and_writes_the_file(tmp_path, capsys, monkeypatch):
         {"id": "n9", "x": -77.03, "y": 38.91, "n": "Bob Example"},
     ]
     assert "2 ghost bikes, 2 with the person's name (2 in the extract)" in said
+    assert "1 with a description; 1 in place-descriptions.json for no place of that name" in said
     assert "2 places (lighthouses 1, gardens and arboretums 1)" in said
     assert "left out inside airports, military sites and prisons: 1 (military 1)" in said
 
@@ -331,9 +342,150 @@ def test_the_counts_are_kept_until_wikidata_is_asked_again(tmp_path, monkeypatch
 
     mod.main(["--pbf", str(src), "--out", str(out)])
     assert counts() == {"n1": 4, "n15": 3, "w10": None}
-    monkeypatch.setattr(mod, "_ask_wikidata", lambda query: _answer({"Q5": 9}))
+    monkeypatch.setattr(
+        mod, "_ask_wikidata", lambda q: _answer({"Q5": 9}) if "sitelinks" in q else _rows()
+    )
     mod.main(["--pbf", str(src), "--out", str(out), "--wikidata"])
     assert counts() == {"n1": 9, "w10": None}
+
+
+def _rows(*rows):
+    return {"results": {"bindings": [{k: {"value": v} for k, v in r.items()} for r in rows]}}
+
+
+def test_a_title_stands_for_its_name_but_never_a_town():
+    assert mod.name_key("The Freeman Store & Musée") == "freeman store and musee"
+    assert "christ church" in mod.title_keys("Christ Church (Alexandria, Virginia)")
+    assert "salem church" in mod.title_keys("Salem Church, Fredericksburg")
+    assert mod.title_keys("Fort Hunt, Virginia") == set()
+
+
+def _museum(osm, name, lon=-77.0, **more):
+    return mod.Place(osm, lon, 38.9, "museum", name, **more)
+
+
+def test_articles_come_from_the_item_then_the_tag_then_an_equal_name_nearby():
+    places = [
+        _museum("n1", "Tagged", wikidata="Q1"),
+        _museum("n2", "By title", article="Real one"),
+        _museum("n3", "Dead title", article="Gone"),
+        _museum("n4", "Rail Museum"),
+        _museum("n5", "Rail Museum", lon=-77.02),
+        _museum("n6", "Statue"),
+        _museum("n7", "Twin"),
+        _museum("n8", "No article", wikidata="Q8"),
+    ]
+
+    def ask(query):
+        if "wd:Q1 " in query:
+            return _rows({"w": "http://www.wikidata.org/entity/Q1", "t": "First (museum)"})
+        if '"Real one"@en' in query:
+            return _rows({"t": "Real one"})
+        assert "wikibase:box" in query and "Point(-77.510 " in query or "Point(-77.010 " in query
+        return _rows(
+            {"t": "Rail Museum", "at": "Point(-77.004 38.9)"},
+            # 260 m off: near enough for the whole name, not for part of a title.
+            {"t": "Statue (Fairbanks)", "at": "Point(-77.003 38.9)"},
+            {"t": "Twin", "at": "Point(-77.0 38.9)"},
+            {"t": "Twin (Ohio)", "at": "Point(-77.0 38.9)"},
+            {"t": "No article", "at": "Point(-77.0 38.9)"},
+        )
+
+    assert mod.find_articles(places, ask) == {
+        "n1": "First (museum)",
+        "n2": "Real one",
+        "n4": "Rail Museum",
+    }
+
+
+def test_a_place_has_its_town():
+    towns = [
+        mod.Town("Village", -77.001, 38.9),
+        mod.Town("Big City", -77.05, 38.9, city=True),
+        mod.Town("Hamlet", -78.0, 38.9),
+    ]
+    places = [
+        _museum("n1", "Site", website="https://example.org", town="Tagged"),
+        _museum("n2", "Article", town="Tagged"),
+        _museum("n3", "Addressed", town="Tagged"),
+        _museum("n4", "Near the city"),
+        _museum("n5", "Far out", lon=-78.01),
+        _museum("n6", "In DC", town="Washington"),
+    ]
+    points = mod.document(mod.with_links(places, {"n2": "Article"}, towns))["points"]
+    assert [(p.get("w"), p.get("c")) for p in points] == [
+        (None, "Tagged"),
+        ("Article", "Tagged"),
+        (None, "Tagged"),
+        (None, "Big City"),
+        (None, "Hamlet"),
+        (None, "Washington DC"),
+    ]
+
+
+@pytest.mark.parametrize(
+    ("tags", "kind"),
+    [
+        ({"waterway": "waterfall"}, None),
+        ({"natural": "peak"}, "peak"),
+        ({"tourism": "museum"}, None),
+        ({"tourism": "gallery"}, "gallery"),
+        ({"amenity": "marketplace", "shop": "farm"}, None),
+        ({"shop": "farm"}, "farm"),
+        ({"leisure": "garden", "garden:type": "botanical"}, "botanical"),
+        ({"historic": "memorial"}, "memorial"),
+        ({"historic": "monument", "memorial": "war_memorial"}, "war"),
+        ({"historic": "memorial", "memorial": "statue"}, "statue"),
+        ({"historic": "ruins"}, "ruins"),
+        ({"historic": "castle"}, None),
+        ({"tourism": "viewpoint"}, None),
+    ],
+)
+def test_what_a_place_is(tags, kind):
+    assert mod.classify("n1", {"name": "X", **tags}, *IN).kind == kind
+
+
+def test_the_other_washingtons_name_their_state():
+    places = [
+        mod.Place("n1", -78.25, 38.76, "viewpoint", "Overlook", town="Washington"),
+        mod.Place("n2", -80.24, 40.17, "museum", "Museum", town="Washington"),
+    ]
+    towns = [p.town for p in mod.with_links(places, {}, [])]
+    assert towns == ["Washington, Virginia", "Washington, Pennsylvania"]
+
+
+def test_a_merged_place_keeps_its_own_kind():
+    museum = _museum("n1", "Same", hours="24/7")
+    gallery = _museum("n2", "Same", kind="gallery")
+    (kept,) = mod.merge_duplicates([museum, gallery])
+    assert (kept.osm, kept.kind) == ("n1", None)
+
+
+def test_a_url_tag_is_a_website_and_the_town_and_the_article_are_read():
+    tags = {"tourism": "museum", "name": "X", "url": "https://example.org"}
+    p = mod.classify("n1", {**tags, "addr:city": "Luray", "wikipedia": "en:A_b#c"}, *IN)
+    assert (p.website, p.town, p.article) == ("https://example.org", "Luray", "A b")
+    assert mod.classify("n1", {**tags, "wikipedia": "fr:Musée"}, *IN).article is None
+
+
+def test_a_website_someone_else_took_over_is_left_out():
+    tags = {"tourism": "museum", "name": "X", "website": "https://www.honfleurgallery.com/art"}
+    assert mod.classify("n1", tags, *IN).website is None
+
+
+def test_the_extracts_towns_are_read(tmp_path, capsys):
+    pytest.importorskip("osmium")
+    src = tmp_path / "tiny.osm"
+    town = (
+        '<node id="900" version="1" lat="38.9" lon="-77.2">'
+        '<tag k="place" v="town"/><tag k="name" v="Vienna"/></node>'
+    )
+    src.write_text(OSM.replace(' <node id="1"', f' {town}\n <node id="1"', 1))
+    out = tmp_path / "places.json"
+    mod.main(["--pbf", str(src), "--out", str(out)])
+    points = json.loads(out.read_text())["points"]
+    assert points and all(p["c"] == "Vienna" for p in points)
+    assert "with a web search only" in capsys.readouterr().out
 
 
 # A U-shaped garden (a horseshoe round a pond): box -77.020..-77.000 x 38.900..38.910 with the
@@ -410,7 +562,8 @@ def test_bundled_file_is_well_formed(monkeypatch):
         seen.add(p["id"])
         assert mod.water.in_coverage(p["x"], p["y"])
         assert p["k"] in mod.CATEGORIES and p["n"].strip()
-        assert set(p) <= {"id", "x", "y", "k", "n", "h", "web", "cv", "s"}
+        assert set(p) <= {"id", "x", "y", "k", "n", "t", "h", "web", "cv", "s", "w", "c", "d"}
+        assert p["c"] and p.get("t", "fort") in mod.KINDS
         assert p.get("s", 1) >= 1
     # Known the world over; without the counts the map cannot tell what to show first.
     assert max(p.get("s", 0) for p in doc["points"] if p["n"] == "Washington Monument") > 20

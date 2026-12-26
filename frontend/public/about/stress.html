@@ -375,10 +375,12 @@ Why line gives their reasons. Roads not yet rated are estimated from the same ta
     <ol>
       <li><strong>Speed.</strong> The posted speed limit, and in the City of Alexandria
       the limit the city records for the street. Where none is mapped, it uses the
-      legal default in the District, 20 mph [32 km/h] <span class="cite">(<a href="#ref-12" aria-label="Source 12">12</a>)</span>. In Maryland's, Virginia's and
-      West Virginia's towns and cities it uses Maryland DOT's estimates by road type <span class="cite">(<a href="#ref-4" aria-label="Source 4">4</a>)</span>, 25 to
-      35 mph [40 to 56 km/h]. Virginia's and West Virginia's minor through streets take those states'
-      own law, 25 mph [40 km/h], where Maryland's estimate is 30 mph [48 km/h]. Outside towns it uses 50 to 55 mph [80 to 89 km/h] on through
+      legal default in the District, 20 mph [32 km/h] <span class="cite">(<a href="#ref-12" aria-label="Source 12">12</a>)</span>. In Maryland's, Virginia's,
+      West Virginia's, Delaware's and Pennsylvania's towns and cities it uses Maryland DOT's estimates by road
+      type <span class="cite">(<a href="#ref-4" aria-label="Source 4">4</a>)</span>, 25 to 35 mph [40 to 56 km/h]. Virginia's, West Virginia's and Delaware's minor through
+      streets take those states' own law, 25 mph [40 km/h], where Maryland's estimate is 30 mph [48 km/h];
+      Pennsylvania's local streets take 25 mph [40 km/h] and its other town streets 35 mph [56 km/h]; in
+      Florida, homes and minor streets take 30 mph [48 km/h]. Outside towns it uses 50 to 55 mph [80 to 89 km/h] on through
       roads. Where in doubt it assumes the faster figure. Otherwise each state's legal default
       limits are used only for junction costs (see <a href="#junctions">Junction
       warnings</a>).</li>
@@ -409,7 +411,7 @@ Why line gives their reasons. Roads not yet rated are estimated from the same ta
     <p>Ratings change in routes with each map update; re-rated roads change on the map overnight.</p>
       <p>DDOT's bus lanes in the District <span class="cite">(<a href="#ref-37" aria-label="Source 37">37</a>)</span> show on the road panel and go to the raters as
     information only; they never set a level by themselves.</p>
-    <p>From the next map update, a road nobody counted shows an estimate,
+    <p>A road nobody counted shows an estimate,
     from federal highway data <span class="cite">(<a href="#ref-38" aria-label="Source 38">38</a>)</span> or from similar counted roads. It never sets a level by itself; the raters may weigh it.</p>
 </div></details>
 </section>
@@ -896,16 +898,16 @@ carry about 3,275 cars a day; that figure is for the group, not River Road's own
   <section>
     <h2 id="places">What each place tells us</h2>
 <p>Each place publishes different data, so the evidence behind a rating changes when you cross a line.
-    The District publishes the most; Virginia, Pennsylvania and West Virginia publish no stress ratings we can
-    use.</p>
+    The District publishes the most; Virginia, Pennsylvania, West Virginia and Delaware have no
+    stress ratings we use.</p>
 <details class="more"><summary>More: What each place tells us</summary>
 <div class="more-body">
     <p>The District publishes its own stress ratings, street-by-street records of speed, lanes and bike lanes,
     traffic counts, pavement condition and its own closure feeds. Montgomery County publishes its own ratings.
-    The rest of Maryland has the state's ratings on state roads only. In Virginia, Pennsylvania and West
-    Virginia a road's level rests on OpenStreetMap, traffic counts and riders' input. In Pennsylvania,
+    The rest of Maryland has the state's ratings on state roads only. In Virginia, Pennsylvania, West
+    Virginia and Delaware a road's level rests on OpenStreetMap, traffic counts and riders' input. In Pennsylvania,
     PennDOT's speed limits and lane counts win over the map's on state roads, and its shoulders and surfaces
-    fill what the map leaves out.</p>
+    fill what the map leaves out; Delaware's and West Virginia's speeds, lanes and surfaces work the same way.</p>
     
     <div class="table-wrap" tabindex="0" role="region" aria-label="What each place&#x27;s data covers">
 <table>
@@ -920,7 +922,8 @@ carry about 3,275 cars a day; that figure is for the group, not River Road's own
 <tr><th scope="row">City of Alexandria</th><td>None</td><td>OpenStreetMap, with the city's recorded speed limits <span class="cite">(<a href="#ref-6" aria-label="Source 6">6</a>)</span></td><td>VDOT</td><td>VDOT work zones</td><td></td></tr>
 <tr><th scope="row">Pennsylvania (Pittsburgh's counties)</th><td>None</td><td>OpenStreetMap, with PennDOT's speeds and lanes on state roads, and its shoulders and surfaces where the map has none <span class="cite">(<a href="#ref-7" aria-label="Source 7">7</a>)</span></td><td>PennDOT</td><td>Trail alerts (Great Allegheny Passage, Montour Trail, Butler Freeport Community Trail), PennDOT District 9
 detours and Ross Township notices, read by the closure agent</td><td></td></tr>
-<tr><th scope="row">West Virginia</th><td>None</td><td>OpenStreetMap</td><td>None</td><td>WV511 travel delays and Monongahela National Forest alerts, read by the closure agent</td><td></td></tr>
+<tr><th scope="row">West Virginia</th><td>None</td><td>OpenStreetMap, with the state's speeds and lanes on state roads, and its surfaces where the map has none (not yet around Morgantown and the Eastern Panhandle)</td><td>The state's (the same)</td><td>WV511 travel delays, Monongahela National Forest alerts and some park, trail and city pages, read by the closure agent</td><td></td></tr>
+<tr><th scope="row">Delaware</th><td>None we use</td><td>OpenStreetMap, with the state's speeds and lanes on state roads, and its surfaces where the map has none</td><td>The state's</td><td>Delaware work zones; some park and city pages, read by the closure agent</td><td></td></tr>
 </tbody>
 </table>
 </div>
@@ -1340,8 +1343,8 @@ street, as set out under Table B.</figcaption>
 <tr><th scope="row">Closed to bikes, or access unclear</th><td>Not routed</td><td>Reopened only with evidence that bikes may use it</td></tr>
 <tr><th scope="row">Sidewalk with no bike tag, beside a 4.5 or Avoid road</th><td>LTS 3</td><td>Last resort; not on Road Bike, any e-bike ride or Mass Ride</td></tr>
 <tr><th scope="row">Sidewalk with no bike tag, beside a calmer road</th><td>LTS 4</td><td>Only where nothing else connects</td></tr>
-<tr><th scope="row">Sidewalk with no bike tag in a Pennsylvania business district</th><td>Closed from the next map update</td><td>State law; walked where a trail needs it (below)</td></tr>
-<tr><th scope="row">Sidewalk with no bike tag in Baltimore City</th><td>Closed from the next map update</td><td>City law; walked where a trail needs it (below)</td></tr>
+<tr><th scope="row">Sidewalk with no bike tag in a Pennsylvania business district</th><td>Closed</td><td>State law; walked where a trail needs it (below)</td></tr>
+<tr><th scope="row">Sidewalk with no bike tag in Baltimore City</th><td>Closed</td><td>City law; walked where a trail needs it (below)</td></tr>
 <tr><th scope="row">Short footway, crosswalk or link joining bike ways</th><td>LTS 3</td><td>Up to 33 ft to 500 ft [10 to 150 m] by kind (below)</td></tr>
 <tr><th scope="row">Informal path of 160 ft [50 m] or less joining dead ends</th><td>Walked</td><td>Directions say to walk your bike</td></tr>
 </tbody>
@@ -1365,8 +1368,8 @@ street, as set out under Table B.</figcaption>
     1,500 mi [2,500 km] of tracks, no longer drawn in stress colors. Golf course cart paths, walks and drives are
     closed, as is a mapped cart path anywhere. Public streets, their sidewalks, numbered roads, ways on
     a bike route or tagged open to bikes, and trails that run on beyond the course stay open.
-    From the next map update, trails shared with ATVs and dirt bikes, with no tag that opens them to bikes, are used only by
-    Mountain Bike routes with the ATV trails switch on. Most are in southern West Virginia, outside today's map, and are likely the
+    Trails shared with ATVs and dirt bikes, with no tag that opens them to bikes, are used only by
+    Mountain Bike routes with the ATV trails switch on. Most are in southern West Virginia, and are likely the
     Hatfield-McCoy trails, which list mountain biking among their uses. Riding there is legal, but they are shared
     with off-road vehicles, so the switch is off unless you turn it on, and every other ride type stays off them
     (owner's choice). A route on one warns you: "Shared with ATVs and dirt bikes. A trail permit may be required."
@@ -1418,11 +1421,11 @@ through an island counts as one crossing, so a side path can reach a trail acros
 Road at Ammendale Road). A crosswalk over a slip lane adds a wait to the route's
     time. Mass Ride rides no sidewalks, DC's downtown sidewalks stay closed, and escalators are closed to bikes, so routes take the
     elevator.</p>
-    <p id="business-sidewalks">From the next map update, sidewalks in Pennsylvania's business districts are
+    <p id="business-sidewalks">Sidewalks in Pennsylvania's business districts are
     closed to bikes by state law <span class="cite">(<a href="#ref-19" aria-label="Source 19">19</a>)</span>: where businesses line at least 300 ft [91 m] of a 600 ft [183 m]
     stretch, both sides added <span class="cite">(<a href="#ref-20" aria-label="Source 20">20</a>)</span>. RouteMaker works this out from OpenStreetMap, so it can miss some.
     Crosswalks, sidewalks marked open to bikes and bike routes stay open. Where a trail ends on a closed sidewalk,
-    walk your bike to the street. The same update closes Baltimore City's sidewalks
+    walk your bike to the street. Baltimore City's sidewalks are closed
     the same way, by city law <span class="cite">(<a href="#ref-21" aria-label="Source 21">21</a>)</span>.</p>
     <h3>Mountain-bike and dirt trails</h3>
     <p>Mountain-bike trails are closed on most ride types. Mountain Bike rides them up to the hardest level you
@@ -1469,7 +1472,7 @@ Road at Ammendale Road). A crosswalk over a slip lane adds a wait to the route's
     the directions name it, and Ride warns you ahead. The rest of the map does not show
     them. Hazards come from OpenStreetMap, plus a short reviewed list for ones it
     misses.</p>
-    <p>From the next map update, a trail shared with ATVs and dirt bikes is marked and named the same way, with "A trail permit may be
+    <p>A trail shared with ATVs and dirt bikes is marked and named the same way, with "A trail permit may be
     required." Only Mountain Bike routes with ATV trails on use one, and it is not priced: see
     <a href="#avoid">roads closed to bikes</a>.</p>
   

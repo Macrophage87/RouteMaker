@@ -180,7 +180,7 @@ const TipsBody = planScoped(function TipsBody({ points, loopVias, accessMode, co
   const touch = looksLikePhone();
   return (
     <>
-      {points === 0 && <p className="hint">{t("Bike routes from Pittsburgh to Richmond, and in Southwest Florida. No sign-in needed.")}</p>}
+      {points === 0 && <p className="hint">{t("Bike routes in DC, Maryland, Delaware, Virginia, West Virginia, Pittsburgh and Southwest Florida. No sign-in needed.")}</p>}
       {/* The start-up how-to before any point; with points, how to change them (the correctness review's N5). */}
       {/* One short line each, the phone's gestures on a phone (P8: it was one 524-character paragraph). */}
       <HintLines lines={points > 0 ? editingTips(accessMode, touch) : emptyPlanHint(loopVias, accessMode, touch)} />

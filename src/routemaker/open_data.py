@@ -20,6 +20,9 @@ licence for. Kept out of the columns, and linked instead (`LINKED_NOT_INCLUDED`)
 - **Maryland's state layers**: MDOT SHA's traffic counts (`aadt` is blank where the count
   held is Maryland's, and `md_count_linked` says so), its Bicycle LTS (no column, as
   Montgomery's and DDOT's have) and its scenic byway names (left out of `scenic`).
+- **PennDOT, DelDOT and WVDOH** (the owner, 2026-12-22: used and cited, a link only here): their
+  traffic counts, speed limits and lanes (`speed_mph`, `lanes`, `lanes_fewer` and `aadt` are blank
+  where theirs, and so is `rule`, which quotes them). VDOT's stay.
 - **Arlington County's Bike Comfort Index**: cited in the Why notes only.
 - **Capital Bikeshare** trip data (its licence agreement forbids handing it on as a
   dataset): the modelled trips and the popular-corridor class are not exported.
@@ -41,6 +44,10 @@ AVOID_LEVEL = 5.0
 
 # The agency whose layers stay out until Maryland's waiver (PLAN.md, "Licensing").
 MARYLAND = "mdot-sha"
+
+# The road agencies whose records are used and cited but only linked here, by their names in
+# `volume_source` and `attr_sources`.
+LINKED_ROAD_AGENCIES = frozenset({"penndot", "penndot-local", "deldot", "wvdoh"})
 
 # The open agencies whose own levels the download carries beside ours.
 AGENCY_COLUMNS = {"moco": "moco_lts", "ddot": "ddot_lts"}
@@ -246,9 +253,20 @@ def traffic_estimate(row: Mapping) -> dict:
     }
 
 
+def linked_attributes(row: Mapping) -> frozenset[str]:
+    """Which of `maxspeed`, `lanes` and `oneway` came from an agency that is only linked."""
+    sources = row.get("attr_sources")
+    sources = json.loads(sources) if isinstance(sources, str) else sources or {}
+    return frozenset(
+        key for key in ("maxspeed", "lanes", "oneway") if sources.get(key) in LINKED_ROAD_AGENCIES
+    )
+
+
 def road_row(row: Mapping, access: Mapping[str, tuple[bool, str]]) -> dict:
     """One segment row as the download carries it (`ROAD_FIELDS`, geometry aside)."""
     md_count = row.get("volume_source") == MARYLAND
+    no_count = md_count or row.get("volume_source") in LINKED_ROAD_AGENCIES
+    linked = linked_attributes(row)
     level = download_level(row)
     out = {
         "osm_way_id": row["osm_way_id"],
@@ -260,19 +278,20 @@ def road_row(row: Mapping, access: Mapping[str, tuple[bool, str]]) -> dict:
         "why": public_note(row.get("stress_adjustment_note"), row.get("stress_adjustment_display")),
         # Where the level is an agency's, kept by the review, the rule names the agency's
         # record (its level and counts), which goes out only as a cited Why note.
-        "rule": None if agency_used(row) else row.get("stress_rule"),
+        # The rule also quotes the speed and lanes it read.
+        "rule": None if agency_used(row) or linked else row.get("stress_rule"),
         "facility": row.get("facility"),
         "trail": row.get("is_trail_class"),
         "unpaved": row.get("is_unpaved"),
         "rough": row.get("is_rough"),
         "lit": row.get("lit"),
-        "speed_mph": row.get("road_speed_mph"),
-        "lanes": row.get("road_lanes"),
-        "lanes_fewer": row.get("road_lanes_fewer"),
-        "oneway": row.get("road_oneway"),
-        "aadt": None if md_count else row.get("volume_aadt"),
-        "aadt_year": None if md_count else row.get("volume_year"),
-        "aadt_source": None if md_count else row.get("volume_source"),
+        "speed_mph": None if "maxspeed" in linked else row.get("road_speed_mph"),
+        "lanes": None if "lanes" in linked else row.get("road_lanes"),
+        "lanes_fewer": None if "lanes" in linked else row.get("road_lanes_fewer"),
+        "oneway": None if "oneway" in linked else row.get("road_oneway"),
+        "aadt": None if no_count else row.get("volume_aadt"),
+        "aadt_year": None if no_count else row.get("volume_year"),
+        "aadt_source": None if no_count else row.get("volume_source"),
         **agency_levels(row),
         "bike_access": access_words(row.get("bike_access_reason"), access),
         "car_free_when": ", ".join(row.get("car_free_when") or ()) or None,
@@ -468,21 +487,24 @@ FIELD_NOTES = {
     "why": "The reviewed note the map shows for the road, where there is one; agency figures "
     "in it are cited.",
     "rule": "The formula's rule for the level, in words (blank where the review kept a level "
-    "an agency also gives).",
+    "an agency also gives, or where it quotes a speed or lanes left out).",
     "facility": "Bike facility: path, protected, lane or none.",
     "trail": "True for a path or trail (no motor traffic).",
     "unpaved": "True where unpaved, false where paved, blank where not mapped.",
     "rough": "True where the surface is mapped as rough.",
     "lit": "Street lighting as mapped (blank where not mapped).",
-    "speed_mph": "The speed limit read, mph (blank where none was posted).",
+    "speed_mph": "The speed limit read, mph (blank where none was posted, or where it is "
+    "PennDOT's, DelDOT's or WVDOH's, linked in the README).",
     "lanes": "Through lanes as read: in the busier direction of a two-way road (the same each "
-    "way unless lanes_fewer says otherwise), or in the one direction of a one-way road.",
+    "way unless lanes_fewer says otherwise), or in the one direction of a one-way road "
+    "(blank where unknown, or where PennDOT's, DelDOT's or WVDOH's).",
     "lanes_fewer": "Through lanes in the other direction of a two-way road, where it has fewer "
-    "than lanes (blank where the two are the same, or on a one-way road).",
-    "oneway": "True for a one-way road.",
-    "aadt": "Annual average daily traffic, both directions (blank where none, or Maryland's).",
+    "than lanes (blank where the two are the same, on a one-way road, or where lanes is left out).",
+    "oneway": "True for a one-way road (blank where only PennDOT, DelDOT or WVDOH says).",
+    "aadt": "Annual average daily traffic, both directions (blank where none, or where it is "
+    "Maryland's, PennDOT's, DelDOT's or WVDOH's, linked in the README).",
     "aadt_year": "The year of that count.",
-    "aadt_source": "Who published the count: ddot or vdot.",
+    "aadt_source": "Who published the count: ddot, dc-roadway-block (DDOT's too), vdot or fdot.",
     "moco_lts": "Montgomery County Planning's own Bicycle LTS for the way, where it rates it.",
     "ddot_lts": "DDOT's 2020 Level of Traffic Stress for the way, where it rates it.",
     "bike_access": "Why bicycles may not use the way (or why it was reopened), in words.",
@@ -542,6 +564,7 @@ ARLINGTON_BCI_URL = (
     "https://services1.arcgis.com/JrtUzVcH8S2wnzVH/arcgis/rest/services/"
     "Bike_Comfort_Index/FeatureServer/0"
 )
+LINKED_ROADS_WHY = "Not included as data, blank where theirs; a Why note may cite a figure."
 LINKED_NOT_INCLUDED: tuple[tuple[str, str, str], ...] = (
     (
         "MDOT SHA Annual Average Daily Traffic (Maryland traffic counts)",
@@ -557,6 +580,22 @@ LINKED_NOT_INCLUDED: tuple[tuple[str, str, str], ...] = (
         "MDOT SHA Scenic Byways",
         "https://www.arcgis.com/home/item.html?id=dc571b56e48a4f4292986c97a119e88a",
         "Not included as data.",
+    ),
+    (
+        "PennDOT road records (Pennsylvania speeds, lanes and traffic counts)",
+        "https://gis.penndot.gov/arcgis/rest/services/opendata",
+        LINKED_ROADS_WHY,
+    ),
+    (
+        "DelDOT road inventory (Delaware speeds, lanes and traffic counts)",
+        "https://enterprise.firstmap.delaware.gov/arcgis/rest/services/Transportation/",
+        LINKED_ROADS_WHY,
+    ),
+    (
+        "WVDOH road inventory (West Virginia speeds, lanes and traffic counts)",
+        "https://gis.transportation.wv.gov/arcgis/rest/services/Roads_And_Highways/"
+        "Publication_LRS/MapServer",
+        LINKED_ROADS_WHY,
     ),
     (
         "Arlington County Bike Comfort Index",

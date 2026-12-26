@@ -3051,7 +3051,8 @@ owner's key. The plain archive exists only in the pipes between `pg_dump`, `age`
   encrypted dump exists.
 - **The pre-update dumps stay plain.** `scripts/beta/receive-data.sh` (`snapshot-db`, and the
   `pre-rollback` dump `restore-dump` takes) and `scripts/beta/auto-release.sh` (its
-  `pre-release` dump) write `pre-<label>-<UTC instant>.dump` before they change the database,
+  `pre-release` dump, and a map swap's `pre-update` one beside it) write
+  `pre-<label>-<UTC instant>.dump` before they change the database,
   and a rollback restores one on the server, which has no private key. So they are not
   encrypted; instead they are kept at most 6½ days, the newest included, as well as by count.
   The only one spared is the dump a rollback is about to restore (the one a stopped
@@ -4903,9 +4904,9 @@ Check that each state's traffic count file reaches the new area ("Traffic counts
 whole map").
 
 When the area goes on, take its cities out of `CITIES_OUTSIDE` in `frontend/src/lib/geocode.ts` and
-reword `COVERS_LINE` beside it, or a search there says the map doesn't reach them: Roanoke, Norfolk
-and Virginia Beach with `virginia-rest`; Dover, Wilmington, Newark and Ocean City with
-`maryland-delaware`.
+reword `COVERS_LINE` beside it, or a search there says the map doesn't reach them. The same words are
+in `docs/generator/`, README.md, `mcp/`, `frontend/index.html`, the web manifest, `app/Planner.tsx`,
+`core/share_preview.py` and the share card (`scripts/make_share_images.py`).
 
 The owner, 2026-12-20: "Try to find a land manager or some relevant map every time you add a
 mountain trail." MORE's guide covers only the home box, so before an area goes on, list the land
@@ -7182,8 +7183,8 @@ for where the files live, and "For anything we don't hava license on, just link 
 Acknowledgements page links to the repository's data releases ("Download our data").
 
 What is in it, and what stays out of its columns and is linked instead (Maryland's state
-layers, Arlington's Bike Comfort Index, Capital Bikeshare's trips, live closures; the owner:
-agency data is cited "In our why's"), is `routemaker.open_data`'s docstring; the README written with the files says the same to whoever downloads them.
+layers, PennDOT's, DelDOT's and WVDOH's road records, Arlington's Bike Comfort Index, Capital Bikeshare's trips,
+live closures; the owner: agency data is cited "In our why's"), is `routemaker.open_data`'s docstring; the README written with the files says the same to whoever downloads them.
 Nothing from rides, riders, accounts or logs is read (`core.open_data_export`).
 The `junctions` layer (the raters' per-movement junction ratings; the owner, 2026-11-20: "Add
 Junction pricing to the data release") comes from the `JunctionRater` table of the database the
@@ -8613,9 +8614,11 @@ already in the file are kept, with their old date. Add `--campgrounds` each spri
 Recreation.gov's campgrounds again (about 250 MB, no key), and read the pages in
 `agency-campsites.json` again then, those behind its `leave_out` too (a closed campground may be
 open again). A new cut with under 80% of the last one's campgrounds is refused, and the old kept. Add `--wikidata` when the map gains
-an area, and otherwise now and then, to ask Wikidata how well known each place to see is (network, no
-key): without it each place keeps the count it has, and new ones have none, so a new area's peaks are
-left out and its best known places do not show first. An incomplete answer stops the build. The cloud
+an area, and otherwise now and then, to ask Wikidata how well known each place to see is and for its Wikipedia article (network, no
+key): without it each place keeps the count and article it has, and new ones have none, so a new area's peaks are
+left out and its best known places do not show first. An incomplete answer stops the build. The build also
+says how many of the brief descriptions in `place-descriptions.json` found no place of that name (renamed or gone); new places have
+none until one is written and joined with `python3 scripts/place_descriptions.py part.json` (`frontend/src/amenity-data/README.md`). The cloud
 box runs without it. The extract's day is the file's modified day
 (the day the rebuild downloaded and clipped it); give `--extract-date YYYY-MM-DD` when a copy lost
 it. It writes, in the checkout it runs from:

@@ -1551,7 +1551,8 @@ changes the agent's files, rerun `install` after `mark-deployed`.
 **Disk.** `status` shows the free space on Docker's root and `$RM_STATE`, the number of api
 images, the `<db>_before_<time>` databases restores left, and the `node_modules` copies.
 Each deploy prunes old api and front-end images, build cache and `node_modules` copies (step 6), and the agent
-keeps `RM_CD_KEEP` snapshots. Every pass (not a dry run; paused and BROKEN included) drops each
+keeps `RM_CD_KEEP` snapshots of each kind in `$RM_STATE/cd/backups` (`pre-release-*`, `pre-update-*`,
+`pre-rollback-*`), none more than 6½ days old. Every pass (not a dry run; paused and BROKEN included) drops each
 `<db>_before_<time>` database more than 6½ days old, whether an automatic rollback or a restore by
 hand made it, as the privacy page promises for copies taken before an update; it reads the age from
 the UTC instant in the name and logs each one it drops in the pass's report. While the agent is
@@ -1859,7 +1860,8 @@ mkdir -p "$RM_STATE/discord"; printf '%s\n' 'CHANNEL_ID' >"$RM_STATE/discord/cha
 **Map releases.** When a new map is live and the deployed release holds
 `docs/releases/maps/<build>.md`, the agent publishes the map's data release on GitHub
 (`data-<build day>`, by `scripts/beta/data-release.sh` in the 256M migrate container, log
-`$RM_STATE/data-release/log`; Arlington is left out of its comparison), then the bot posts the
+`$RM_STATE/data-release/log`; Arlington is left out of its comparison,
+and PennDOT's, DelDOT's and WVDOH's speeds, lanes and counts are blank and linked), then the bot posts the
 notes to the changelog ending with a link to it. The release links back to the notes file. With
 no token, the post has no link. A failure or missing notes is reported once a day; a failed data
 release is retried a day later. By hand: `"${RM_PY:-python3}" "$RM_SRC/scripts/discord_reports.py" --dir "$RM_STATE/discord" map-changelog BUILD "$RM_SRC/docs/releases/maps/BUILD.md" --dry-run`.
