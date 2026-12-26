@@ -107,9 +107,7 @@ from . import (
     major_corridors,
     mass_capacity,
     nps_roads,
-    offline_junctions,
     offline_network,
-    offline_packs,
     offline_places,
     overrides,
     promotion,
@@ -6712,6 +6710,9 @@ def build_handlers(
         # The segment rows, streamed into the staging table as they are made (`SegmentWriter`):
         # never held whole.
         segments = writers.SegmentWriter(context.staging_schema)
+        # Imported here: it needs Django's models, which the graph tools importing this module lack.
+        from . import offline_junctions
+
         # The road network a phone searches with no signal (`pipeline.offline_network`), streamed in
         # batches.
         offline_ways = writers.OfflineWayWriter(context.staging_schema)
@@ -7257,6 +7258,8 @@ def build_handlers(
         # whatever happens here, and the last squares stay listed (their manifest names the older
         # build), but a failure fails this stage once the drift report is written, so the build's
         # result names it. Before the drift report, so a failure there still leaves them built.
+        from . import offline_packs  # as `offline_junctions`, which it reads
+
         not_built: Exception | None = None
         try:
             offline_packs.build_packs(

@@ -550,7 +550,7 @@ def test_write_segments_writes_the_access_reason_and_side_path_name(tmp_path, mo
     monkeypatch.setattr(run_module.bike_network, "mark", lambda schema: {})
     monkeypatch.setattr(run_module.bike_network, "mark_strays", lambda schema: {})
     context.signal_marks = {}
-    monkeypatch.setattr(run_module.offline_junctions, "read_signs", lambda *a: [])
+    monkeypatch.setattr("pipeline.offline_junctions.read_signs", lambda *a: [])
     monkeypatch.setattr(run_module.writers, "write_offline_junctions", lambda *a: (0, 0))
     # And the offline network is told which footways the rebuild itself opens.
     opened: dict[int, bool] = {}
