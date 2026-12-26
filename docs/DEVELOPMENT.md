@@ -9267,7 +9267,7 @@ high-stress road"; the answer's `step` is 3 or 3.5) and `stress_rule` in plain w
 (posted 55 mph)"), an override's tier before it and its category; where the
 override row's approved public note (display `map` or `route_only`) is the Why line itself, in the
 details and the summary, in place of that line (`override_note`; from v0.17.0,
-the owner 2026-11-01; since 2026-12-09 a `route_only` note is the Why line on a click too, the owner: "why not provide the evidence"); the lanes, "each
+the owner 2026-11-01; since 2026-12-09 a `route_only` note is the Why line on a click too, the owner: "why not provide the evidence"); a note written for a group of like roads gives the group's usual count, so on a road with its own count or an estimate the Why line is that road's own facts instead (`own_evidence_words`), and on one with neither the figure is said as other roads' ("similar counted roads carry about 170 cars a day", `plain_group_note`; the owner, 2026-12-26: "these vehicle counts disagree"); the lanes, "each
 way" or, where `road_oneway` is true (a one-way street, or one carriageway of a divided
 road), "in this direction", since `road_lanes` counts one direction; and
 the speed limit, posted (with `attr_sources`' source) or assumed (the classifier's figure
