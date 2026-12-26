@@ -1,0 +1,4267 @@
+{
+ "version": 1,
+ "decided": "2026-12-26",
+ "decided_by": "the deployment owner",
+ "status": "Approved by the owner 2026-12-26 (picked \"Load the 105\").",
+ "annotations": "Virginia roads rated with a group of like roads before the map had their own traffic count, rated again on that count. The retire list holds the levels of the 2026-12-23 build; check it against the live rows when loading.",
+ "retire": [
+  {
+   "kind": "stress",
+   "osm_way_id": 19968926,
+   "value": {
+    "tier": 1,
+    "display": "map",
+    "category": "other",
+    "visibility": "public",
+    "annotation_status": "approved",
+    "public_note": "Residential streets, 25 mph default, typical about 220 cars a day (VDOT; max 11,000 on a few).",
+    "adjustment_id": "rate-va-f000122"
+   },
+   "reason": "Replaced by the re-rate on the road's own count of 2026-12-26 (rerate-own-count-20261226-1)."
+  },
+  {
+   "kind": "stress",
+   "osm_way_id": 20244926,
+   "value": {
+    "tier": 2,
+    "display": "map",
+    "category": "other",
+    "visibility": "public",
+    "annotation_status": "approved",
+    "public_note": "Country residential roads, no posted speed, median about 180 cars a day where counted; a few busier members.",
+    "adjustment_id": "rate-va-f000475"
+   },
+   "reason": "Replaced by the re-rate on the road's own count of 2026-12-26 (rerate-own-count-20261226-2)."
+  },
+  {
+   "kind": "stress",
+   "osm_way_id": 20379356,
+   "value": {
+    "tier": 2,
+    "display": "map",
+    "category": "other",
+    "visibility": "public",
+    "annotation_status": "approved",
+    "public_note": "Country state routes (SR 630 and others), median 140 cars a day (VDOT): quiet; a few busier members.",
+    "adjustment_id": "rate-va-f001248"
+   },
+   "reason": "Replaced by the re-rate on the road's own count of 2026-12-26 (rerate-own-count-20261226-3)."
+  },
+  {
+   "kind": "stress",
+   "osm_way_id": 750002909,
+   "value": {
+    "tier": 1,
+    "display": "map",
+    "category": "other",
+    "visibility": "public",
+    "annotation_status": "approved",
+    "public_note": "One-way residential city streets, median about 570 cars a day.",
+    "adjustment_id": "rate-va-f001056"
+   },
+   "reason": "Replaced by the re-rate on the road's own count of 2026-12-26 (rerate-own-count-20261226-4)."
+  },
+  {
+   "kind": "stress",
+   "osm_way_id": 750002912,
+   "value": {
+    "tier": 1,
+    "display": "map",
+    "category": "other",
+    "visibility": "public",
+    "annotation_status": "approved",
+    "public_note": "One-way residential city streets, median about 570 cars a day.",
+    "adjustment_id": "rate-va-f001056"
+   },
+   "reason": "Replaced by the re-rate on the road's own count of 2026-12-26 (rerate-own-count-20261226-4)."
+  },
+  {
+   "kind": "stress",
+   "osm_way_id": 20300109,
+   "value": {
+    "tier": 1,
+    "display": "map",
+    "category": "other",
+    "visibility": "public",
+    "annotation_status": "approved",
+    "public_note": "One-way residential city streets, median about 570 cars a day.",
+    "adjustment_id": "rate-va-f001056"
+   },
+   "reason": "Replaced by the re-rate on the road's own count of 2026-12-26 (rerate-own-count-20261226-4)."
+  },
+  {
+   "kind": "stress",
+   "osm_way_id": 677155473,
+   "value": {
+    "tier": 1,
+    "display": "map",
+    "category": "other",
+    "visibility": "public",
+    "annotation_status": "approved",
+    "public_note": "One-way residential city streets, median about 570 cars a day.",
+    "adjustment_id": "rate-va-f001056"
+   },
+   "reason": "Replaced by the re-rate on the road's own count of 2026-12-26 (rerate-own-count-20261226-4)."
+  },
+  {
+   "kind": "stress",
+   "osm_way_id": 677155472,
+   "value": {
+    "tier": 1,
+    "display": "map",
+    "category": "other",
+    "visibility": "public",
+    "annotation_status": "approved",
+    "public_note": "One-way residential city streets, median about 570 cars a day.",
+    "adjustment_id": "rate-va-f001056"
+   },
+   "reason": "Replaced by the re-rate on the road's own count of 2026-12-26 (rerate-own-count-20261226-4)."
+  },
+  {
+   "kind": "stress",
+   "osm_way_id": 20041286,
+   "value": {
+    "tier": 1,
+    "display": "map",
+    "category": "other",
+    "visibility": "public",
+    "annotation_status": "approved",
+    "public_note": "Town residential streets, typical counted member about 260 cars a day (VDOT).",
+    "adjustment_id": "rate-va-f001808"
+   },
+   "reason": "Replaced by the re-rate on the road's own count of 2026-12-26 (rerate-own-count-20261226-5)."
+  },
+  {
+   "kind": "stress",
+   "osm_way_id": 493510528,
+   "value": {
+    "tier": 1,
+    "display": "map",
+    "category": "other",
+    "visibility": "public",
+    "annotation_status": "approved",
+    "public_note": "Residential streets, typically 450 cars a day (VDOT), 25 mph default.",
+    "adjustment_id": "rate-va-f000632"
+   },
+   "reason": "Replaced by the re-rate on the road's own count of 2026-12-26 (rerate-own-count-20261226-6)."
+  },
+  {
+   "kind": "stress",
+   "osm_way_id": 1292960495,
+   "value": {
+    "tier": 2,
+    "display": "map",
+    "category": "other",
+    "visibility": "public",
+    "annotation_status": "approved",
+    "public_note": "Country residential roads, no posted speed, median about 180 cars a day where counted; a few busier members.",
+    "adjustment_id": "rate-va-f000475"
+   },
+   "reason": "Replaced by the re-rate on the road's own count of 2026-12-26 (rerate-own-count-20261226-7)."
+  },
+  {
+   "kind": "stress",
+   "osm_way_id": 231003654,
+   "value": {
+    "tier": 1,
+    "display": "map",
+    "category": "other",
+    "visibility": "public",
+    "annotation_status": "approved",
+    "public_note": "Residential streets, 25 mph default, typical about 220 cars a day (VDOT; max 11,000 on a few).",
+    "adjustment_id": "rate-va-f000122"
+   },
+   "reason": "Replaced by the re-rate on the road's own count of 2026-12-26 (rerate-own-count-20261226-8)."
+  },
+  {
+   "kind": "stress",
+   "osm_way_id": 19936653,
+   "value": {
+    "tier": 1,
+    "display": "map",
+    "category": "other",
+    "visibility": "public",
+    "annotation_status": "approved",
+    "public_note": "One-way residential pieces, 25 mph default, typical about 620 cars a day (VDOT; max 4,700).",
+    "adjustment_id": "rate-va-f000112"
+   },
+   "reason": "Replaced by the re-rate on the road's own count of 2026-12-26 (rerate-own-count-20261226-9)."
+  },
+  {
+   "kind": "stress",
+   "osm_way_id": 19971396,
+   "value": {
+    "tier": 1,
+    "display": "map",
+    "category": "other",
+    "visibility": "public",
+    "annotation_status": "approved",
+    "public_note": "One-way residential pieces, 25 mph default, typical about 620 cars a day (VDOT; max 4,700).",
+    "adjustment_id": "rate-va-f000112"
+   },
+   "reason": "Replaced by the re-rate on the road's own count of 2026-12-26 (rerate-own-count-20261226-9)."
+  },
+  {
+   "kind": "stress",
+   "osm_way_id": 1294755557,
+   "value": {
+    "tier": 2,
+    "display": "map",
+    "category": "other",
+    "visibility": "public",
+    "annotation_status": "approved",
+    "public_note": "Country residential roads (SR 609 and others), median about 170 cars a day.",
+    "adjustment_id": "rate-va-f001085"
+   },
+   "reason": "Replaced by the re-rate on the road's own count of 2026-12-26 (rerate-own-count-20261226-10)."
+  },
+  {
+   "kind": "stress",
+   "osm_way_id": 1240556747,
+   "value": {
+    "half": true,
+    "tier": 1,
+    "display": "map",
+    "category": "other",
+    "visibility": "public",
+    "annotation_status": "approved",
+    "public_note": "Gravel mountain state routes (SR 600 and others), median 80 cars a day (VDOT); gravel surface.",
+    "adjustment_id": "rate-va-f001480"
+   },
+   "reason": "Replaced by the re-rate on the road's own count of 2026-12-26 (rerate-own-count-20261226-11)."
+  },
+  {
+   "kind": "stress",
+   "osm_way_id": 15492149,
+   "value": {
+    "tier": 2,
+    "display": "map",
+    "category": "other",
+    "visibility": "public",
+    "annotation_status": "approved",
+    "public_note": "Country residential roads, typical member about 110 cars a day (VDOT); a few busier members up to 3,100.",
+    "adjustment_id": "rate-va-f001567"
+   },
+   "reason": "Replaced by the re-rate on the road's own count of 2026-12-26 (rerate-own-count-20261226-12)."
+  },
+  {
+   "kind": "stress",
+   "osm_way_id": 19962524,
+   "value": {
+    "tier": 1,
+    "display": "map",
+    "category": "other",
+    "visibility": "public",
+    "annotation_status": "approved",
+    "public_note": "Residential town streets, 25 mph default, median about 220 cars a day (VDOT).",
+    "adjustment_id": "rate-va-f000845"
+   },
+   "reason": "Replaced by the re-rate on the road's own count of 2026-12-26 (rerate-own-count-20261226-13)."
+  },
+  {
+   "kind": "stress",
+   "osm_way_id": 20289976,
+   "value": {
+    "tier": 1,
+    "display": "map",
+    "category": "other",
+    "visibility": "public",
+    "annotation_status": "approved",
+    "public_note": "Residential streets, median about 250 cars a day (VDOT).",
+    "adjustment_id": "rate-va-f001068"
+   },
+   "reason": "Replaced by the re-rate on the road's own count of 2026-12-26 (rerate-own-count-20261226-14)."
+  },
+  {
+   "kind": "stress",
+   "osm_way_id": 210896480,
+   "value": {
+    "tier": 1,
+    "display": "map",
+    "category": "other",
+    "visibility": "public",
+    "annotation_status": "approved",
+    "public_note": "Town residential streets, typical counted member about 260 cars a day (VDOT).",
+    "adjustment_id": "rate-va-f001808"
+   },
+   "reason": "Replaced by the re-rate on the road's own count of 2026-12-26 (rerate-own-count-20261226-15)."
+  },
+  {
+   "kind": "stress",
+   "osm_way_id": 20017574,
+   "value": {
+    "tier": 1,
+    "display": "map",
+    "category": "other",
+    "visibility": "public",
+    "annotation_status": "approved",
+    "public_note": "Town residential streets, typical counted member about 260 cars a day (VDOT).",
+    "adjustment_id": "rate-va-f001808"
+   },
+   "reason": "Replaced by the re-rate on the road's own count of 2026-12-26 (rerate-own-count-20261226-16)."
+  },
+  {
+   "kind": "stress",
+   "osm_way_id": 19956553,
+   "value": {
+    "tier": 1,
+    "display": "map",
+    "category": "other",
+    "visibility": "public",
+    "annotation_status": "approved",
+    "public_note": "Residential streets, 25 mph default, typical about 220 cars a day (VDOT; max 11,000 on a few).",
+    "adjustment_id": "rate-va-f000122"
+   },
+   "reason": "Replaced by the re-rate on the road's own count of 2026-12-26 (rerate-own-count-20261226-17)."
+  },
+  {
+   "kind": "stress",
+   "osm_way_id": 677166370,
+   "value": {
+    "tier": 1,
+    "display": "map",
+    "category": "other",
+    "visibility": "public",
+    "annotation_status": "approved",
+    "public_note": "One-way residential city streets, median about 570 cars a day.",
+    "adjustment_id": "rate-va-f001056"
+   },
+   "reason": "Replaced by the re-rate on the road's own count of 2026-12-26 (rerate-own-count-20261226-18)."
+  },
+  {
+   "kind": "stress",
+   "osm_way_id": 677166371,
+   "value": {
+    "tier": 1,
+    "display": "map",
+    "category": "other",
+    "visibility": "public",
+    "annotation_status": "approved",
+    "public_note": "One-way residential city streets, median about 570 cars a day.",
+    "adjustment_id": "rate-va-f001056"
+   },
+   "reason": "Replaced by the re-rate on the road's own count of 2026-12-26 (rerate-own-count-20261226-18)."
+  },
+  {
+   "kind": "stress",
+   "osm_way_id": 20018282,
+   "value": {
+    "tier": 2,
+    "display": "map",
+    "category": "other",
+    "visibility": "public",
+    "annotation_status": "approved",
+    "public_note": "Country secondary lanes (SR 654 and others), median about 100 cars a day (VDOT), max 2,500: quiet rural roads.",
+    "adjustment_id": "rate-va-f000742"
+   },
+   "reason": "Replaced by the re-rate on the road's own count of 2026-12-26 (rerate-own-count-20261226-19)."
+  },
+  {
+   "kind": "stress",
+   "osm_way_id": 204435544,
+   "value": {
+    "tier": 1,
+    "display": "map",
+    "category": "other",
+    "visibility": "public",
+    "annotation_status": "approved",
+    "public_note": "Residential streets, 25 mph default, typical about 220 cars a day (VDOT; max 11,000 on a few).",
+    "adjustment_id": "rate-va-f000122"
+   },
+   "reason": "Replaced by the re-rate on the road's own count of 2026-12-26 (rerate-own-count-20261226-20)."
+  },
+  {
+   "kind": "stress",
+   "osm_way_id": 19959003,
+   "value": {
+    "tier": 1,
+    "display": "map",
+    "category": "other",
+    "visibility": "public",
+    "annotation_status": "approved",
+    "public_note": "Residential streets, 25 mph default, typical about 220 cars a day (VDOT; max 11,000 on a few).",
+    "adjustment_id": "rate-va-f000122"
+   },
+   "reason": "Replaced by the re-rate on the road's own count of 2026-12-26 (rerate-own-count-20261226-20)."
+  },
+  {
+   "kind": "stress",
+   "osm_way_id": 204484333,
+   "value": {
+    "tier": 1,
+    "display": "map",
+    "category": "other",
+    "visibility": "public",
+    "annotation_status": "approved",
+    "public_note": "Residential streets, 25 mph default, typical about 220 cars a day (VDOT; max 11,000 on a few).",
+    "adjustment_id": "rate-va-f000122"
+   },
+   "reason": "Replaced by the re-rate on the road's own count of 2026-12-26 (rerate-own-count-20261226-20)."
+  },
+  {
+   "kind": "stress",
+   "osm_way_id": 19892680,
+   "value": {
+    "tier": 2,
+    "display": "map",
+    "category": "other",
+    "visibility": "public",
+    "annotation_status": "approved",
+    "public_note": "Country state routes (SR 624 and others), median 150 cars a day (VDOT).",
+    "adjustment_id": "rate-va-f001514"
+   },
+   "reason": "Replaced by the re-rate on the road's own count of 2026-12-26 (rerate-own-count-20261226-21)."
+  },
+  {
+   "kind": "stress",
+   "osm_way_id": 19775535,
+   "value": {
+    "tier": 2,
+    "display": "map",
+    "category": "other",
+    "visibility": "public",
+    "annotation_status": "approved",
+    "public_note": "Country state routes (SR 682 and others), median 200 cars a day (VDOT).",
+    "adjustment_id": "rate-va-f001304"
+   },
+   "reason": "Replaced by the re-rate on the road's own count of 2026-12-26 (rerate-own-count-20261226-22)."
+  },
+  {
+   "kind": "stress",
+   "osm_way_id": 1063636492,
+   "value": {
+    "tier": 2,
+    "display": "map",
+    "category": "other",
+    "visibility": "public",
+    "annotation_status": "approved",
+    "public_note": "Country state routes (SR 682 and others), median 200 cars a day (VDOT).",
+    "adjustment_id": "rate-va-f001304"
+   },
+   "reason": "Replaced by the re-rate on the road's own count of 2026-12-26 (rerate-own-count-20261226-22)."
+  },
+  {
+   "kind": "stress",
+   "osm_way_id": 1063636493,
+   "value": {
+    "tier": 2,
+    "display": "map",
+    "category": "other",
+    "visibility": "public",
+    "annotation_status": "approved",
+    "public_note": "Country state routes (SR 682 and others), median 200 cars a day (VDOT).",
+    "adjustment_id": "rate-va-f001304"
+   },
+   "reason": "Replaced by the re-rate on the road's own count of 2026-12-26 (rerate-own-count-20261226-22)."
+  },
+  {
+   "kind": "stress",
+   "osm_way_id": 20231726,
+   "value": {
+    "tier": 2,
+    "display": "map",
+    "category": "other",
+    "visibility": "public",
+    "annotation_status": "approved",
+    "public_note": "Country residential roads, no posted speed, median about 180 cars a day where counted; a few busier members.",
+    "adjustment_id": "rate-va-f000475"
+   },
+   "reason": "Replaced by the re-rate on the road's own count of 2026-12-26 (rerate-own-count-20261226-23)."
+  },
+  {
+   "kind": "stress",
+   "osm_way_id": 1156832296,
+   "value": {
+    "tier": 2,
+    "display": "map",
+    "category": "other",
+    "visibility": "public",
+    "annotation_status": "approved",
+    "public_note": "Country residential roads, no posted speed, median about 180 cars a day where counted; a few busier members.",
+    "adjustment_id": "rate-va-f000475"
+   },
+   "reason": "Replaced by the re-rate on the road's own count of 2026-12-26 (rerate-own-count-20261226-23)."
+  },
+  {
+   "kind": "stress",
+   "osm_way_id": 1220295082,
+   "value": {
+    "tier": 2,
+    "display": "map",
+    "category": "other",
+    "visibility": "public",
+    "annotation_status": "approved",
+    "public_note": "Country residential roads, no posted speed, median about 180 cars a day where counted; a few busier members.",
+    "adjustment_id": "rate-va-f000475"
+   },
+   "reason": "Replaced by the re-rate on the road's own count of 2026-12-26 (rerate-own-count-20261226-23)."
+  },
+  {
+   "kind": "stress",
+   "osm_way_id": 19778144,
+   "value": {
+    "tier": 1,
+    "display": "map",
+    "category": "other",
+    "visibility": "public",
+    "annotation_status": "approved",
+    "public_note": "Town residential streets, median 240 cars a day where counted (VDOT).",
+    "adjustment_id": "rate-va-f001386"
+   },
+   "reason": "Replaced by the re-rate on the road's own count of 2026-12-26 (rerate-own-count-20261226-24)."
+  },
+  {
+   "kind": "stress",
+   "osm_way_id": 1572281268,
+   "value": {
+    "tier": 1,
+    "display": "map",
+    "category": "other",
+    "visibility": "public",
+    "annotation_status": "approved",
+    "public_note": "Residential streets, 25 mph default, typical about 220 cars a day (VDOT; max 11,000 on a few).",
+    "adjustment_id": "rate-va-f000122"
+   },
+   "reason": "Replaced by the re-rate on the road's own count of 2026-12-26 (rerate-own-count-20261226-24)."
+  },
+  {
+   "kind": "stress",
+   "osm_way_id": 19967304,
+   "value": {
+    "tier": 1,
+    "display": "map",
+    "category": "other",
+    "visibility": "public",
+    "annotation_status": "approved",
+    "public_note": "Residential streets, 25 mph default, typical about 220 cars a day (VDOT; max 11,000 on a few).",
+    "adjustment_id": "rate-va-f000122"
+   },
+   "reason": "Replaced by the re-rate on the road's own count of 2026-12-26 (rerate-own-count-20261226-25)."
+  },
+  {
+   "kind": "stress",
+   "osm_way_id": 19779045,
+   "value": {
+    "tier": 1,
+    "display": "map",
+    "category": "other",
+    "visibility": "public",
+    "annotation_status": "approved",
+    "public_note": "Town residential streets, median 240 cars a day where counted (VDOT).",
+    "adjustment_id": "rate-va-f001386"
+   },
+   "reason": "Replaced by the re-rate on the road's own count of 2026-12-26 (rerate-own-count-20261226-26)."
+  },
+  {
+   "kind": "stress",
+   "osm_way_id": 480709220,
+   "value": {
+    "tier": 1,
+    "display": "map",
+    "category": "other",
+    "visibility": "public",
+    "annotation_status": "approved",
+    "public_note": "Town residential streets, median 240 cars a day where counted (VDOT).",
+    "adjustment_id": "rate-va-f001386"
+   },
+   "reason": "Replaced by the re-rate on the road's own count of 2026-12-26 (rerate-own-count-20261226-26)."
+  },
+  {
+   "kind": "stress",
+   "osm_way_id": 480709216,
+   "value": {
+    "tier": 1,
+    "display": "map",
+    "category": "other",
+    "visibility": "public",
+    "annotation_status": "approved",
+    "public_note": "Town residential streets, median 240 cars a day where counted (VDOT).",
+    "adjustment_id": "rate-va-f001386"
+   },
+   "reason": "Replaced by the re-rate on the road's own count of 2026-12-26 (rerate-own-count-20261226-26)."
+  },
+  {
+   "kind": "stress",
+   "osm_way_id": 19971378,
+   "value": {
+    "tier": 1,
+    "display": "map",
+    "category": "other",
+    "visibility": "public",
+    "annotation_status": "approved",
+    "public_note": "Residential streets, 25 mph default, typical about 220 cars a day (VDOT; max 11,000 on a few).",
+    "adjustment_id": "rate-va-f000122"
+   },
+   "reason": "Replaced by the re-rate on the road's own count of 2026-12-26 (rerate-own-count-20261226-27)."
+  },
+  {
+   "kind": "stress",
+   "osm_way_id": 493510522,
+   "value": {
+    "tier": 1,
+    "display": "map",
+    "category": "other",
+    "visibility": "public",
+    "annotation_status": "approved",
+    "public_note": "Residential streets, typically 450 cars a day (VDOT), 25 mph default.",
+    "adjustment_id": "rate-va-f000632"
+   },
+   "reason": "Replaced by the re-rate on the road's own count of 2026-12-26 (rerate-own-count-20261226-28)."
+  },
+  {
+   "kind": "stress",
+   "osm_way_id": 1137801828,
+   "value": {
+    "tier": 1,
+    "display": "map",
+    "category": "other",
+    "visibility": "public",
+    "annotation_status": "approved",
+    "public_note": "Residential streets, typically 450 cars a day (VDOT), 25 mph default.",
+    "adjustment_id": "rate-va-f000632"
+   },
+   "reason": "Replaced by the re-rate on the road's own count of 2026-12-26 (rerate-own-count-20261226-28)."
+  },
+  {
+   "kind": "stress",
+   "osm_way_id": 555952924,
+   "value": {
+    "tier": 1,
+    "display": "map",
+    "category": "other",
+    "visibility": "public",
+    "annotation_status": "approved",
+    "public_note": "Residential streets, typically 450 cars a day (VDOT), 25 mph default.",
+    "adjustment_id": "rate-va-f000632"
+   },
+   "reason": "Replaced by the re-rate on the road's own count of 2026-12-26 (rerate-own-count-20261226-28)."
+  },
+  {
+   "kind": "stress",
+   "osm_way_id": 20556238,
+   "value": {
+    "tier": 1,
+    "display": "map",
+    "category": "other",
+    "visibility": "public",
+    "annotation_status": "approved",
+    "public_note": "Residential streets, typically 450 cars a day (VDOT), 25 mph default.",
+    "adjustment_id": "rate-va-f000632"
+   },
+   "reason": "Replaced by the re-rate on the road's own count of 2026-12-26 (rerate-own-count-20261226-28)."
+  },
+  {
+   "kind": "stress",
+   "osm_way_id": 1273202439,
+   "value": {
+    "tier": 1,
+    "display": "map",
+    "category": "other",
+    "visibility": "public",
+    "annotation_status": "approved",
+    "public_note": "Residential streets, typically 450 cars a day (VDOT), 25 mph default.",
+    "adjustment_id": "rate-va-f000632"
+   },
+   "reason": "Replaced by the re-rate on the road's own count of 2026-12-26 (rerate-own-count-20261226-28)."
+  },
+  {
+   "kind": "stress",
+   "osm_way_id": 20551921,
+   "value": {
+    "tier": 1,
+    "display": "map",
+    "category": "other",
+    "visibility": "public",
+    "annotation_status": "approved",
+    "public_note": "Residential streets, typically 450 cars a day (VDOT), 25 mph default.",
+    "adjustment_id": "rate-va-f000632"
+   },
+   "reason": "Replaced by the re-rate on the road's own count of 2026-12-26 (rerate-own-count-20261226-28)."
+  },
+  {
+   "kind": "stress",
+   "osm_way_id": 1137801827,
+   "value": {
+    "tier": 1,
+    "display": "map",
+    "category": "other",
+    "visibility": "public",
+    "annotation_status": "approved",
+    "public_note": "Residential streets, typically 450 cars a day (VDOT), 25 mph default.",
+    "adjustment_id": "rate-va-f000632"
+   },
+   "reason": "Replaced by the re-rate on the road's own count of 2026-12-26 (rerate-own-count-20261226-28)."
+  },
+  {
+   "kind": "stress",
+   "osm_way_id": 1273202441,
+   "value": {
+    "tier": 1,
+    "display": "map",
+    "category": "other",
+    "visibility": "public",
+    "annotation_status": "approved",
+    "public_note": "Residential streets, typically 450 cars a day (VDOT), 25 mph default.",
+    "adjustment_id": "rate-va-f000632"
+   },
+   "reason": "Replaced by the re-rate on the road's own count of 2026-12-26 (rerate-own-count-20261226-28)."
+  },
+  {
+   "kind": "stress",
+   "osm_way_id": 1273202440,
+   "value": {
+    "tier": 1,
+    "display": "map",
+    "category": "other",
+    "visibility": "public",
+    "annotation_status": "approved",
+    "public_note": "Residential streets, typically 450 cars a day (VDOT), 25 mph default.",
+    "adjustment_id": "rate-va-f000632"
+   },
+   "reason": "Replaced by the re-rate on the road's own count of 2026-12-26 (rerate-own-count-20261226-28)."
+  },
+  {
+   "kind": "stress",
+   "osm_way_id": 19970350,
+   "value": {
+    "tier": 1,
+    "display": "map",
+    "category": "other",
+    "visibility": "public",
+    "annotation_status": "approved",
+    "public_note": "Residential streets, 25 mph default, typical about 220 cars a day (VDOT; max 11,000 on a few).",
+    "adjustment_id": "rate-va-f000122"
+   },
+   "reason": "Replaced by the re-rate on the road's own count of 2026-12-26 (rerate-own-count-20261226-29)."
+  },
+  {
+   "kind": "stress",
+   "osm_way_id": 20352771,
+   "value": {
+    "tier": 2,
+    "display": "map",
+    "category": "other",
+    "visibility": "public",
+    "annotation_status": "approved",
+    "public_note": "Country state routes (SR 614 and others), median 390 cars a day (VDOT).",
+    "adjustment_id": "rate-va-f001530"
+   },
+   "reason": "Replaced by the re-rate on the road's own count of 2026-12-26 (rerate-own-count-20261226-30)."
+  },
+  {
+   "kind": "stress",
+   "osm_way_id": 1213181213,
+   "value": {
+    "tier": 2,
+    "display": "map",
+    "category": "other",
+    "visibility": "public",
+    "annotation_status": "approved",
+    "public_note": "Country state routes (SR 614 and others), median 390 cars a day (VDOT).",
+    "adjustment_id": "rate-va-f001530"
+   },
+   "reason": "Replaced by the re-rate on the road's own count of 2026-12-26 (rerate-own-count-20261226-30)."
+  },
+  {
+   "kind": "stress",
+   "osm_way_id": 20292800,
+   "value": {
+    "tier": 1,
+    "display": "map",
+    "category": "other",
+    "visibility": "public",
+    "annotation_status": "approved",
+    "public_note": "Town residential streets, unposted 25 mph, median about 200 cars a day where counted.",
+    "adjustment_id": "rate-va-f001077"
+   },
+   "reason": "Replaced by the re-rate on the road's own count of 2026-12-26 (rerate-own-count-20261226-31)."
+  },
+  {
+   "kind": "stress",
+   "osm_way_id": 20285861,
+   "value": {
+    "tier": 1,
+    "display": "map",
+    "category": "other",
+    "visibility": "public",
+    "annotation_status": "approved",
+    "public_note": "Residential streets, median about 340 cars a day, max 2,300.",
+    "adjustment_id": "rate-va-f001072"
+   },
+   "reason": "Replaced by the re-rate on the road's own count of 2026-12-26 (rerate-own-count-20261226-32)."
+  },
+  {
+   "kind": "stress",
+   "osm_way_id": 230995590,
+   "value": {
+    "tier": 1,
+    "display": "map",
+    "category": "other",
+    "visibility": "public",
+    "annotation_status": "approved",
+    "public_note": "Residential streets, 25 mph default, typical about 220 cars a day (VDOT; max 11,000 on a few).",
+    "adjustment_id": "rate-va-f000122"
+   },
+   "reason": "Replaced by the re-rate on the road's own count of 2026-12-26 (rerate-own-count-20261226-33)."
+  },
+  {
+   "kind": "stress",
+   "osm_way_id": 608207784,
+   "value": {
+    "tier": 1,
+    "display": "map",
+    "category": "other",
+    "visibility": "public",
+    "annotation_status": "approved",
+    "public_note": "Residential streets, 25 mph default, typical about 220 cars a day (VDOT; max 11,000 on a few).",
+    "adjustment_id": "rate-va-f000122"
+   },
+   "reason": "Replaced by the re-rate on the road's own count of 2026-12-26 (rerate-own-count-20261226-34)."
+  },
+  {
+   "kind": "stress",
+   "osm_way_id": 19966569,
+   "value": {
+    "tier": 1,
+    "display": "map",
+    "category": "other",
+    "visibility": "public",
+    "annotation_status": "approved",
+    "public_note": "One-way residential pieces, 25 mph default, typical about 620 cars a day (VDOT; max 4,700).",
+    "adjustment_id": "rate-va-f000112"
+   },
+   "reason": "Replaced by the re-rate on the road's own count of 2026-12-26 (rerate-own-count-20261226-35)."
+  },
+  {
+   "kind": "stress",
+   "osm_way_id": 19954663,
+   "value": {
+    "tier": 1,
+    "display": "map",
+    "category": "other",
+    "visibility": "public",
+    "annotation_status": "approved",
+    "public_note": "One-way residential pieces, 25 mph default, typical about 620 cars a day (VDOT; max 4,700).",
+    "adjustment_id": "rate-va-f000112"
+   },
+   "reason": "Replaced by the re-rate on the road's own count of 2026-12-26 (rerate-own-count-20261226-35)."
+  },
+  {
+   "kind": "stress",
+   "osm_way_id": 19964953,
+   "value": {
+    "tier": 1,
+    "display": "map",
+    "category": "other",
+    "visibility": "public",
+    "annotation_status": "approved",
+    "public_note": "Residential streets, 25 mph default, typical about 220 cars a day (VDOT; max 11,000 on a few).",
+    "adjustment_id": "rate-va-f000122"
+   },
+   "reason": "Replaced by the re-rate on the road's own count of 2026-12-26 (rerate-own-count-20261226-36)."
+  },
+  {
+   "kind": "stress",
+   "osm_way_id": 19979998,
+   "value": {
+    "tier": 2,
+    "display": "map",
+    "category": "other",
+    "visibility": "public",
+    "annotation_status": "approved",
+    "public_note": "Paved country roads, median 100 cars a day (VDOT, 84% counted).",
+    "adjustment_id": "rate-va-f001228"
+   },
+   "reason": "Replaced by the re-rate on the road's own count of 2026-12-26 (rerate-own-count-20261226-37)."
+  },
+  {
+   "kind": "stress",
+   "osm_way_id": 422886105,
+   "value": {
+    "tier": 2,
+    "display": "map",
+    "category": "other",
+    "visibility": "public",
+    "annotation_status": "approved",
+    "public_note": "Country residential roads, no posted speed, median about 180 cars a day where counted; a few busier members.",
+    "adjustment_id": "rate-va-f000475"
+   },
+   "reason": "Replaced by the re-rate on the road's own count of 2026-12-26 (rerate-own-count-20261226-38)."
+  },
+  {
+   "kind": "stress",
+   "osm_way_id": 1246735080,
+   "value": {
+    "tier": 2,
+    "display": "map",
+    "category": "other",
+    "visibility": "public",
+    "annotation_status": "approved",
+    "public_note": "Country residential roads, no posted speed, median about 180 cars a day where counted; a few busier members.",
+    "adjustment_id": "rate-va-f000475"
+   },
+   "reason": "Replaced by the re-rate on the road's own count of 2026-12-26 (rerate-own-count-20261226-38)."
+  },
+  {
+   "kind": "stress",
+   "osm_way_id": 422886106,
+   "value": {
+    "tier": 2,
+    "display": "map",
+    "category": "other",
+    "visibility": "public",
+    "annotation_status": "approved",
+    "public_note": "Country residential roads, no posted speed, median about 180 cars a day where counted; a few busier members.",
+    "adjustment_id": "rate-va-f000475"
+   },
+   "reason": "Replaced by the re-rate on the road's own count of 2026-12-26 (rerate-own-count-20261226-38)."
+  },
+  {
+   "kind": "stress",
+   "osm_way_id": 422886107,
+   "value": {
+    "tier": 2,
+    "display": "map",
+    "category": "other",
+    "visibility": "public",
+    "annotation_status": "approved",
+    "public_note": "Country residential roads, no posted speed, median about 180 cars a day where counted; a few busier members.",
+    "adjustment_id": "rate-va-f000475"
+   },
+   "reason": "Replaced by the re-rate on the road's own count of 2026-12-26 (rerate-own-count-20261226-39)."
+  },
+  {
+   "kind": "stress",
+   "osm_way_id": 19978908,
+   "value": {
+    "tier": 2,
+    "display": "map",
+    "category": "other",
+    "visibility": "public",
+    "annotation_status": "approved",
+    "public_note": "Country state routes (SR 640 and others), median about 110 cars a day (VDOT): quiet; a few busier members.",
+    "adjustment_id": "rate-va-f001206"
+   },
+   "reason": "Replaced by the re-rate on the road's own count of 2026-12-26 (rerate-own-count-20261226-40)."
+  },
+  {
+   "kind": "stress",
+   "osm_way_id": 1157806549,
+   "value": {
+    "tier": 2,
+    "display": "map",
+    "category": "other",
+    "visibility": "public",
+    "annotation_status": "approved",
+    "public_note": "Country residential roads, typical counted member about 170 cars a day (VDOT).",
+    "adjustment_id": "rate-va-f001823"
+   },
+   "reason": "Replaced by the re-rate on the road's own count of 2026-12-26 (rerate-own-count-20261226-41)."
+  },
+  {
+   "kind": "stress",
+   "osm_way_id": 19961500,
+   "value": {
+    "tier": 1,
+    "display": "map",
+    "category": "other",
+    "visibility": "public",
+    "annotation_status": "approved",
+    "public_note": "One-way residential pieces, 25 mph default, typical about 620 cars a day (VDOT; max 4,700).",
+    "adjustment_id": "rate-va-f000112"
+   },
+   "reason": "Replaced by the re-rate on the road's own count of 2026-12-26 (rerate-own-count-20261226-42)."
+  },
+  {
+   "kind": "stress",
+   "osm_way_id": 19961505,
+   "value": {
+    "tier": 1,
+    "display": "map",
+    "category": "other",
+    "visibility": "public",
+    "annotation_status": "approved",
+    "public_note": "One-way residential pieces, 25 mph default, typical about 620 cars a day (VDOT; max 4,700).",
+    "adjustment_id": "rate-va-f000112"
+   },
+   "reason": "Replaced by the re-rate on the road's own count of 2026-12-26 (rerate-own-count-20261226-42)."
+  },
+  {
+   "kind": "stress",
+   "osm_way_id": 20354473,
+   "value": {
+    "tier": 2,
+    "display": "map",
+    "category": "other",
+    "visibility": "public",
+    "annotation_status": "approved",
+    "public_note": "Country state routes (SR 624 and others), median 150 cars a day (VDOT).",
+    "adjustment_id": "rate-va-f001514"
+   },
+   "reason": "Replaced by the re-rate on the road's own count of 2026-12-26 (rerate-own-count-20261226-43)."
+  },
+  {
+   "kind": "stress",
+   "osm_way_id": 20031397,
+   "value": {
+    "tier": 2,
+    "display": "map",
+    "category": "other",
+    "visibility": "public",
+    "annotation_status": "approved",
+    "public_note": "Country roads (SR 628, Berrys Ferry Road), about 250 cars a day typical (VDOT).",
+    "adjustment_id": "rate-va-f001875"
+   },
+   "reason": "Replaced by the re-rate on the road's own count of 2026-12-26 (rerate-own-count-20261226-44)."
+  },
+  {
+   "kind": "stress",
+   "osm_way_id": 20391637,
+   "value": {
+    "tier": 2,
+    "display": "map",
+    "category": "other",
+    "visibility": "public",
+    "annotation_status": "approved",
+    "public_note": "Country residential roads, typical member about 130 cars a day (VDOT); a few much busier.",
+    "adjustment_id": "rate-va-f001694"
+   },
+   "reason": "Replaced by the re-rate on the road's own count of 2026-12-26 (rerate-own-count-20261226-45)."
+  },
+  {
+   "kind": "stress",
+   "osm_way_id": 20414809,
+   "value": {
+    "tier": 2,
+    "display": "map",
+    "category": "other",
+    "visibility": "public",
+    "annotation_status": "approved",
+    "public_note": "Country roads (SR 601 and others), median about 170 cars a day (VDOT).",
+    "adjustment_id": "rate-va-f000973"
+   },
+   "reason": "Replaced by the re-rate on the road's own count of 2026-12-26 (rerate-own-count-20261226-46)."
+  },
+  {
+   "kind": "stress",
+   "osm_way_id": 20414232,
+   "value": {
+    "tier": 2,
+    "display": "map",
+    "category": "other",
+    "visibility": "public",
+    "annotation_status": "approved",
+    "public_note": "Country residential roads (SR 607 and others), median about 160 cars a day (VDOT).",
+    "adjustment_id": "rate-va-f000861"
+   },
+   "reason": "Replaced by the re-rate on the road's own count of 2026-12-26 (rerate-own-count-20261226-47)."
+  },
+  {
+   "kind": "stress",
+   "osm_way_id": 20032882,
+   "value": {
+    "tier": 1,
+    "display": "map",
+    "category": "other",
+    "visibility": "public",
+    "annotation_status": "approved",
+    "public_note": "Town residential streets, typical counted member about 260 cars a day (VDOT).",
+    "adjustment_id": "rate-va-f001808"
+   },
+   "reason": "Replaced by the re-rate on the road's own count of 2026-12-26 (rerate-own-count-20261226-48)."
+  },
+  {
+   "kind": "stress",
+   "osm_way_id": 20037692,
+   "value": {
+    "tier": 1,
+    "display": "map",
+    "category": "other",
+    "visibility": "public",
+    "annotation_status": "approved",
+    "public_note": "Town residential streets, typical counted member about 260 cars a day (VDOT).",
+    "adjustment_id": "rate-va-f001808"
+   },
+   "reason": "Replaced by the re-rate on the road's own count of 2026-12-26 (rerate-own-count-20261226-49)."
+  },
+  {
+   "kind": "stress",
+   "osm_way_id": 20037689,
+   "value": {
+    "tier": 1,
+    "display": "map",
+    "category": "other",
+    "visibility": "public",
+    "annotation_status": "approved",
+    "public_note": "Town residential streets, typical counted member about 260 cars a day (VDOT).",
+    "adjustment_id": "rate-va-f001808"
+   },
+   "reason": "Replaced by the re-rate on the road's own count of 2026-12-26 (rerate-own-count-20261226-50)."
+  },
+  {
+   "kind": "stress",
+   "osm_way_id": 19779880,
+   "value": {
+    "tier": 2,
+    "display": "map",
+    "category": "other",
+    "visibility": "public",
+    "annotation_status": "approved",
+    "public_note": "Country state routes (SR 676 and others), median 380 cars a day (VDOT); some busier members.",
+    "adjustment_id": "rate-va-f001330"
+   },
+   "reason": "Replaced by the re-rate on the road's own count of 2026-12-26 (rerate-own-count-20261226-51)."
+  },
+  {
+   "kind": "stress",
+   "osm_way_id": 19778692,
+   "value": {
+    "tier": 1,
+    "display": "map",
+    "category": "other",
+    "visibility": "public",
+    "annotation_status": "approved",
+    "public_note": "Town residential streets, median 240 cars a day where counted (VDOT).",
+    "adjustment_id": "rate-va-f001386"
+   },
+   "reason": "Replaced by the re-rate on the road's own count of 2026-12-26 (rerate-own-count-20261226-52)."
+  },
+  {
+   "kind": "stress",
+   "osm_way_id": 19965251,
+   "value": {
+    "tier": 1,
+    "display": "map",
+    "category": "other",
+    "visibility": "public",
+    "annotation_status": "approved",
+    "public_note": "Residential town streets, 25 mph default, median about 510 cars a day.",
+    "adjustment_id": "rate-va-f000840"
+   },
+   "reason": "Replaced by the re-rate on the road's own count of 2026-12-26 (rerate-own-count-20261226-53)."
+  },
+  {
+   "kind": "stress",
+   "osm_way_id": 1077855043,
+   "value": {
+    "tier": 1,
+    "display": "map",
+    "category": "other",
+    "visibility": "public",
+    "annotation_status": "approved",
+    "public_note": "Residential town streets, 25 mph default, median about 510 cars a day.",
+    "adjustment_id": "rate-va-f000840"
+   },
+   "reason": "Replaced by the re-rate on the road's own count of 2026-12-26 (rerate-own-count-20261226-53)."
+  },
+  {
+   "kind": "stress",
+   "osm_way_id": 20558055,
+   "value": {
+    "tier": 1,
+    "display": "map",
+    "category": "other",
+    "visibility": "public",
+    "annotation_status": "approved",
+    "public_note": "Town residential streets, median about 320 cars a day where counted.",
+    "adjustment_id": "rate-va-f000638"
+   },
+   "reason": "Replaced by the re-rate on the road's own count of 2026-12-26 (rerate-own-count-20261226-54)."
+  },
+  {
+   "kind": "stress",
+   "osm_way_id": 20295797,
+   "value": {
+    "tier": 1,
+    "display": "map",
+    "category": "other",
+    "visibility": "public",
+    "annotation_status": "approved",
+    "public_note": "Town residential streets, unposted 25 mph, median about 200 cars a day where counted.",
+    "adjustment_id": "rate-va-f001077"
+   },
+   "reason": "Replaced by the re-rate on the road's own count of 2026-12-26 (rerate-own-count-20261226-55)."
+  },
+  {
+   "kind": "stress",
+   "osm_way_id": 20039777,
+   "value": {
+    "tier": 2,
+    "display": "map",
+    "category": "other",
+    "visibility": "public",
+    "annotation_status": "approved",
+    "public_note": "Country residential roads, typical counted member about 170 cars a day (VDOT).",
+    "adjustment_id": "rate-va-f001823"
+   },
+   "reason": "Replaced by the re-rate on the road's own count of 2026-12-26 (rerate-own-count-20261226-56)."
+  },
+  {
+   "kind": "stress",
+   "osm_way_id": 162033267,
+   "value": {
+    "tier": 2,
+    "display": "map",
+    "category": "other",
+    "visibility": "public",
+    "annotation_status": "approved",
+    "public_note": "Country residential roads, typical member about 130 cars a day (VDOT); a few much busier.",
+    "adjustment_id": "rate-va-f001694"
+   },
+   "reason": "Replaced by the re-rate on the road's own count of 2026-12-26 (rerate-own-count-20261226-57)."
+  },
+  {
+   "kind": "stress",
+   "osm_way_id": 20327553,
+   "value": {
+    "tier": 2,
+    "display": "map",
+    "category": "other",
+    "visibility": "public",
+    "annotation_status": "approved",
+    "public_note": "Two-lane country state route (SR 614), median 160 cars a day (VDOT).",
+    "adjustment_id": "rate-va-f001236"
+   },
+   "reason": "Replaced by the re-rate on the road's own count of 2026-12-26 (rerate-own-count-20261226-58)."
+  },
+  {
+   "kind": "stress",
+   "osm_way_id": 1351953182,
+   "value": {
+    "tier": 2,
+    "display": "map",
+    "category": "other",
+    "visibility": "public",
+    "annotation_status": "approved",
+    "public_note": "Two-lane country state route (SR 614), median 160 cars a day (VDOT).",
+    "adjustment_id": "rate-va-f001236"
+   },
+   "reason": "Replaced by the re-rate on the road's own count of 2026-12-26 (rerate-own-count-20261226-59)."
+  },
+  {
+   "kind": "stress",
+   "osm_way_id": 20020470,
+   "value": {
+    "tier": 2,
+    "display": "map",
+    "category": "other",
+    "visibility": "public",
+    "annotation_status": "approved",
+    "public_note": "Country secondary lanes (SR 654 and others), median about 100 cars a day (VDOT), max 2,500: quiet rural roads.",
+    "adjustment_id": "rate-va-f000742"
+   },
+   "reason": "Replaced by the re-rate on the road's own count of 2026-12-26 (rerate-own-count-20261226-60)."
+  },
+  {
+   "kind": "stress",
+   "osm_way_id": 1339278420,
+   "value": {
+    "tier": 2,
+    "display": "map",
+    "category": "other",
+    "visibility": "public",
+    "annotation_status": "approved",
+    "public_note": "Country secondary lanes (SR 654 and others), median about 100 cars a day (VDOT), max 2,500: quiet rural roads.",
+    "adjustment_id": "rate-va-f000742"
+   },
+   "reason": "Replaced by the re-rate on the road's own count of 2026-12-26 (rerate-own-count-20261226-60)."
+  },
+  {
+   "kind": "stress",
+   "osm_way_id": 1339278421,
+   "value": {
+    "tier": 2,
+    "display": "map",
+    "category": "other",
+    "visibility": "public",
+    "annotation_status": "approved",
+    "public_note": "Country secondary lanes (SR 654 and others), median about 100 cars a day (VDOT), max 2,500: quiet rural roads.",
+    "adjustment_id": "rate-va-f000742"
+   },
+   "reason": "Replaced by the re-rate on the road's own count of 2026-12-26 (rerate-own-count-20261226-60)."
+  },
+  {
+   "kind": "stress",
+   "osm_way_id": 20557896,
+   "value": {
+    "tier": 1,
+    "display": "map",
+    "category": "other",
+    "visibility": "public",
+    "annotation_status": "approved",
+    "public_note": "Town residential streets, median about 320 cars a day where counted.",
+    "adjustment_id": "rate-va-f000638"
+   },
+   "reason": "Replaced by the re-rate on the road's own count of 2026-12-26 (rerate-own-count-20261226-61)."
+  },
+  {
+   "kind": "stress",
+   "osm_way_id": 20483715,
+   "value": {
+    "tier": 2,
+    "display": "map",
+    "category": "other",
+    "visibility": "public",
+    "annotation_status": "approved",
+    "public_note": "Country roads (SR 698 and others), typical member about 180 cars a day (VDOT).",
+    "adjustment_id": "rate-va-f001632"
+   },
+   "reason": "Replaced by the re-rate on the road's own count of 2026-12-26 (rerate-own-count-20261226-62)."
+  },
+  {
+   "kind": "stress",
+   "osm_way_id": 1266853602,
+   "value": {
+    "tier": 1,
+    "display": "map",
+    "category": "other",
+    "visibility": "public",
+    "annotation_status": "approved",
+    "public_note": "Town residential streets, typical counted member about 260 cars a day (VDOT).",
+    "adjustment_id": "rate-va-f001808"
+   },
+   "reason": "Replaced by the re-rate on the road's own count of 2026-12-26 (rerate-own-count-20261226-63)."
+  },
+  {
+   "kind": "stress",
+   "osm_way_id": 20292369,
+   "value": {
+    "tier": 1,
+    "display": "map",
+    "category": "other",
+    "visibility": "public",
+    "annotation_status": "approved",
+    "public_note": "Residential streets, median about 250 cars a day (VDOT).",
+    "adjustment_id": "rate-va-f001068"
+   },
+   "reason": "Replaced by the re-rate on the road's own count of 2026-12-26 (rerate-own-count-20261226-64)."
+  },
+  {
+   "kind": "stress",
+   "osm_way_id": 20324861,
+   "value": {
+    "tier": 2,
+    "display": "map",
+    "category": "other",
+    "visibility": "public",
+    "annotation_status": "approved",
+    "public_note": "Country state routes (SR 630 and others), median 140 cars a day (VDOT): quiet; a few busier members.",
+    "adjustment_id": "rate-va-f001248"
+   },
+   "reason": "Replaced by the re-rate on the road's own count of 2026-12-26 (rerate-own-count-20261226-65)."
+  },
+  {
+   "kind": "stress",
+   "osm_way_id": 19979997,
+   "value": {
+    "tier": 2,
+    "display": "map",
+    "category": "other",
+    "visibility": "public",
+    "annotation_status": "approved",
+    "public_note": "Paved country roads, median 100 cars a day (VDOT, 84% counted).",
+    "adjustment_id": "rate-va-f001228"
+   },
+   "reason": "Replaced by the re-rate on the road's own count of 2026-12-26 (rerate-own-count-20261226-66)."
+  },
+  {
+   "kind": "stress",
+   "osm_way_id": 1513098665,
+   "value": {
+    "tier": 1,
+    "display": "map",
+    "category": "other",
+    "visibility": "public",
+    "annotation_status": "approved",
+    "public_note": "One-way residential pieces, 25 mph default, typical about 620 cars a day (VDOT; max 4,700).",
+    "adjustment_id": "rate-va-f000112"
+   },
+   "reason": "Replaced by the re-rate on the road's own count of 2026-12-26 (rerate-own-count-20261226-67)."
+  },
+  {
+   "kind": "stress",
+   "osm_way_id": 202485339,
+   "value": {
+    "tier": 1,
+    "display": "map",
+    "category": "other",
+    "visibility": "public",
+    "annotation_status": "approved",
+    "public_note": "One-way residential pieces, 25 mph default, typical about 620 cars a day (VDOT; max 4,700).",
+    "adjustment_id": "rate-va-f000112"
+   },
+   "reason": "Replaced by the re-rate on the road's own count of 2026-12-26 (rerate-own-count-20261226-67)."
+  },
+  {
+   "kind": "stress",
+   "osm_way_id": 804904818,
+   "value": {
+    "tier": 2,
+    "display": "map",
+    "category": "other",
+    "visibility": "public",
+    "annotation_status": "approved",
+    "public_note": "Country state routes (SR 640 and others), median about 110 cars a day (VDOT): quiet; a few busier members.",
+    "adjustment_id": "rate-va-f001206"
+   },
+   "reason": "Replaced by the re-rate on the road's own count of 2026-12-26 (rerate-own-count-20261226-68)."
+  },
+  {
+   "kind": "stress",
+   "osm_way_id": 20554011,
+   "value": {
+    "tier": 1,
+    "display": "map",
+    "category": "other",
+    "visibility": "public",
+    "annotation_status": "approved",
+    "public_note": "Town residential streets, median about 320 cars a day where counted.",
+    "adjustment_id": "rate-va-f000638"
+   },
+   "reason": "Replaced by the re-rate on the road's own count of 2026-12-26 (rerate-own-count-20261226-69)."
+  },
+  {
+   "kind": "stress",
+   "osm_way_id": 543259104,
+   "value": {
+    "tier": 1,
+    "display": "map",
+    "category": "other",
+    "visibility": "public",
+    "annotation_status": "approved",
+    "public_note": "Town residential streets, median 240 cars a day where counted (VDOT).",
+    "adjustment_id": "rate-va-f001386"
+   },
+   "reason": "Replaced by the re-rate on the road's own count of 2026-12-26 (rerate-own-count-20261226-70)."
+  },
+  {
+   "kind": "stress",
+   "osm_way_id": 19779336,
+   "value": {
+    "tier": 1,
+    "display": "map",
+    "category": "other",
+    "visibility": "public",
+    "annotation_status": "approved",
+    "public_note": "Town residential streets, median 240 cars a day where counted (VDOT).",
+    "adjustment_id": "rate-va-f001386"
+   },
+   "reason": "Replaced by the re-rate on the road's own count of 2026-12-26 (rerate-own-count-20261226-70)."
+  },
+  {
+   "kind": "stress",
+   "osm_way_id": 19968019,
+   "value": {
+    "tier": 1,
+    "display": "map",
+    "category": "other",
+    "visibility": "public",
+    "annotation_status": "approved",
+    "public_note": "Residential town streets, 25 mph default, median about 510 cars a day.",
+    "adjustment_id": "rate-va-f000840"
+   },
+   "reason": "Replaced by the re-rate on the road's own count of 2026-12-26 (rerate-own-count-20261226-71)."
+  },
+  {
+   "kind": "stress",
+   "osm_way_id": 20556023,
+   "value": {
+    "tier": 1,
+    "display": "map",
+    "category": "other",
+    "visibility": "public",
+    "annotation_status": "approved",
+    "public_note": "Town residential streets, median about 320 cars a day where counted.",
+    "adjustment_id": "rate-va-f000638"
+   },
+   "reason": "Replaced by the re-rate on the road's own count of 2026-12-26 (rerate-own-count-20261226-72)."
+  }
+ ],
+ "groups": [
+  {
+   "kind": "stress",
+   "value": {
+    "tier": 2,
+    "display": "map",
+    "category": "other",
+    "visibility": "public",
+    "annotation_status": "approved",
+    "public_note": "Short crossing of a highway's middle on a side street that carries about 2,000 cars a day (state count, 2024), with no bike lane.",
+    "adjustment_id": "rerate-own-count-20261226-1"
+   },
+   "reason": "Re-rate of 2026-12-26, lean rater brief; was 1, set with a group of like roads when the map had no count here. Blind ratings 2, 2 (one rater twice) and 2 (a second rater); the smallest move is used.",
+   "evidence": "VDOT 2025 count file: 2000 over 100% (2024-05-20). Other facts of the 2026-12-23 map build.",
+   "ways": [
+    19968926
+   ],
+   "fingerprints": {
+    "19968926": {
+     "name": null,
+     "highway": "residential",
+     "length_m": 27.1,
+     "line": "-77.648341,37.411764 -77.648183,37.411554"
+    }
+   },
+   "facts": {
+    "highway": "residential",
+    "urban": true,
+    "speed_mph": null,
+    "speed_source": null,
+    "lanes_each_way": null,
+    "oneway": false,
+    "count": 2000,
+    "facility": "none"
+   }
+  },
+  {
+   "kind": "stress",
+   "value": {
+    "half": true,
+    "tier": 2,
+    "display": "map",
+    "category": "other",
+    "visibility": "public",
+    "annotation_status": "approved",
+    "public_note": "Country road with no bike lane and about 1,500 cars a day on most of it (state count, 2025), far fewer at the quiet end.",
+    "adjustment_id": "rerate-own-count-20261226-2"
+   },
+   "reason": "Re-rate of 2026-12-26, lean rater brief; was 2, set with a group of like roads when the map had no count here. Blind ratings 2.5, 2.5 (one rater twice) and 2.5 (a second rater); the smallest move is used.",
+   "evidence": "VDOT 2025 count file: 1500 over 74% (2025 (yearly figure)); 330 over 26% (2021-06-16). Other facts of the 2026-12-23 map build.",
+   "ways": [
+    20244926
+   ],
+   "fingerprints": {
+    "20244926": {
+     "name": "Aberdeen Creek Road",
+     "highway": "residential",
+     "length_m": 4374.7,
+     "line": "-76.591075,37.342553 -76.591097,37.342402 -76.591095,37.342013 -76.590893,37.339934 -76.590821,37.339728 -76.590700,37.339599 -76.590473,37.339458 -76.590017,37.339270 -76.588999,37.338899 -76.587602,37.338442 -76.587262,37.338309 -76.586969,37.338180 -76.586181,37.337777 -76.583719,37.336451 -76.583509,37.336377 -76.583394,37.336382 -76.583325,37.336408 -76.583252,37.336480 -76.583182,37.336615 -76.582925,37.337639 -76.582737,37.338298 -76.582564,37.338791 -76.582368,37.339174 -76.582243,37.339355 -76.581899,37.339741 -76.581707,37.339904 -76.581279,37.340199 -76.579705,37.341100 -76.578048,37.342014 -76.576214,37.343056 -76.575169,37.343572 -76.575004,37.343685 -76.574854,37.343836 -76.574255,37.344701 -76.572334,37.347748 -76.571798,37.348530 -76.570856,37.349808 -76.570642,37.350065 -76.570281,37.350404 -76.570130,37.350578 -76.570008,37.350824 -76.569951,37.351038 -76.569923,37.351211 -76.569878,37.351929 -76.569788,37.352365 -76.569740,37.352514 -76.569652,37.352733 -76.569540,37.352945 -76.569141,37.353526 -76.568954,37.353717 -76.568830,37.353810 -76.568126,37.354229 -76.567033,37.354972 -76.566149,37.355459 -76.565856,37.355710 -76.564791,37.356907 -76.564567,37.357210 -76.564136,37.358059 -76.564021,37.358251 -76.563891,37.358422 -76.562652,37.359790"
+    }
+   },
+   "facts": {
+    "highway": "residential",
+    "urban": false,
+    "speed_mph": null,
+    "speed_source": null,
+    "lanes_each_way": null,
+    "oneway": false,
+    "count": 1500,
+    "facility": "none"
+   }
+  },
+  {
+   "kind": "stress",
+   "value": {
+    "half": true,
+    "tier": 2,
+    "display": "map",
+    "category": "other",
+    "visibility": "public",
+    "annotation_status": "approved",
+    "public_note": "Dead-end country road, about 1,800 cars a day (state count, 2023), no bike lane.",
+    "adjustment_id": "rerate-own-count-20261226-3"
+   },
+   "reason": "Re-rate of 2026-12-26, lean rater brief; was 2, set with a group of like roads when the map had no count here. Blind ratings 3, 2.5 (one rater twice) and 2.5 (a second rater); the smallest move is used.",
+   "evidence": "VDOT 2025 count file: 1800 over 100% (2023-09-07). Other facts of the 2026-12-23 map build.",
+   "ways": [
+    20379356
+   ],
+   "fingerprints": {
+    "20379356": {
+     "name": "Academic Lane",
+     "highway": "residential",
+     "length_m": 1314.3,
+     "line": "-76.441548,37.904986 -76.441566,37.905493 -76.441711,37.906131 -76.442142,37.908922 -76.442167,37.909357 -76.442122,37.909808 -76.442061,37.910001 -76.441999,37.910116 -76.440531,37.912146 -76.440182,37.912659 -76.440086,37.912833 -76.439967,37.913123 -76.439093,37.916274"
+    }
+   },
+   "facts": {
+    "highway": "residential",
+    "urban": false,
+    "speed_mph": null,
+    "speed_source": null,
+    "lanes_each_way": null,
+    "oneway": false,
+    "count": 1800,
+    "facility": "none"
+   }
+  },
+  {
+   "kind": "stress",
+   "value": {
+    "tier": 2,
+    "display": "map",
+    "category": "other",
+    "visibility": "public",
+    "annotation_status": "approved",
+    "public_note": "One side of a divided street with no bike lane; the whole street carries about 1,700 cars a day (state count, 2017).",
+    "adjustment_id": "rerate-own-count-20261226-4"
+   },
+   "reason": "Re-rate of 2026-12-26, lean rater brief; was 1, set with a group of like roads when the map had no count here. Blind ratings 2, 2 (one rater twice) and 2 (a second rater); the smallest move is used.",
+   "evidence": "VDOT 2025 count file: 1700 over 100% (2017-06-06). Other facts of the 2026-12-23 map build.",
+   "ways": [
+    750002909,
+    750002912,
+    20300109,
+    677155473,
+    677155472
+   ],
+   "fingerprints": {
+    "750002909": {
+     "name": "Amf Drive",
+     "highway": "residential",
+     "length_m": 137.5,
+     "line": "-77.366248,37.629850 -77.365518,37.629910 -77.365345,37.629935 -77.365193,37.629978 -77.365086,37.630035 -77.365046,37.630077 -77.365003,37.630160 -77.364975,37.630301"
+    },
+    "750002912": {
+     "name": "Amf Drive",
+     "highway": "residential",
+     "length_m": 133.6,
+     "line": "-77.365083,37.630333 -77.365066,37.630216 -77.365085,37.630125 -77.365133,37.630066 -77.365226,37.630009 -77.365446,37.629955 -77.366146,37.629878 -77.366248,37.629850"
+    },
+    "20300109": {
+     "name": "Amf Drive",
+     "highway": "residential",
+     "length_m": 5.4,
+     "line": "-77.364975,37.630301 -77.364967,37.630349"
+    },
+    "677155473": {
+     "name": "Woodbridge Road",
+     "highway": "residential",
+     "length_m": 124.2,
+     "line": "-77.324235,37.616493 -77.324258,37.616391 -77.324253,37.616250 -77.324086,37.615564 -77.323913,37.615458"
+    },
+    "677155472": {
+     "name": "Woodbridge Road",
+     "highway": "residential",
+     "length_m": 118.8,
+     "line": "-77.323913,37.615458 -77.324146,37.616269 -77.324235,37.616493"
+    }
+   },
+   "facts": {
+    "highway": "residential",
+    "urban": true,
+    "speed_mph": null,
+    "speed_source": null,
+    "lanes_each_way": null,
+    "oneway": true,
+    "count": 1700,
+    "facility": "none"
+   }
+  },
+  {
+   "kind": "stress",
+   "value": {
+    "half": true,
+    "tier": 2,
+    "display": "map",
+    "category": "other",
+    "visibility": "public",
+    "annotation_status": "approved",
+    "public_note": "Short street in a business area with no bike lane and about 2,900 cars a day (state count, 2020): steady traffic.",
+    "adjustment_id": "rerate-own-count-20261226-5"
+   },
+   "reason": "Re-rate of 2026-12-26, lean rater brief; was 1, set with a group of like roads when the map had no count here. Blind ratings 2.5, 2.5 (one rater twice) and 2.5 (a second rater); the smallest move is used.",
+   "evidence": "VDOT 2025 count file: 2900 over 100% (2020-08-24). Other facts of the 2026-12-23 map build.",
+   "ways": [
+    20041286
+   ],
+   "fingerprints": {
+    "20041286": {
+     "name": "Amoco Lane",
+     "highway": "residential",
+     "length_m": 361.5,
+     "line": "-78.137877,39.213901 -78.137891,39.214041 -78.137955,39.214114 -78.139507,39.214886 -78.140842,39.215571 -78.140997,39.215656 -78.141184,39.215800"
+    }
+   },
+   "facts": {
+    "highway": "residential",
+    "urban": true,
+    "speed_mph": null,
+    "speed_source": null,
+    "lanes_each_way": null,
+    "oneway": false,
+    "count": 2900,
+    "facility": "none"
+   }
+  },
+  {
+   "kind": "stress",
+   "value": {
+    "half": true,
+    "tier": 2,
+    "display": "map",
+    "category": "other",
+    "visibility": "public",
+    "annotation_status": "approved",
+    "public_note": "Short street feeding a highway, about 3,300 cars a day (state count, 2022), no bike lane: steady traffic.",
+    "adjustment_id": "rerate-own-count-20261226-6"
+   },
+   "reason": "Re-rate of 2026-12-26, lean rater brief; was 1, set with a group of like roads when the map had no count here. Blind ratings 2.5, 2.5 (one rater twice) and 2.5 (a second rater); the smallest move is used.",
+   "evidence": "VDOT 2025 count file: 3300 over 100% (2022-01-26). Other facts of the 2026-12-23 map build.",
+   "ways": [
+    493510528
+   ],
+   "fingerprints": {
+    "493510528": {
+     "name": "Amory Lane",
+     "highway": "residential",
+     "length_m": 41.3,
+     "line": "-76.466869,37.165374 -76.466457,37.165548"
+    }
+   },
+   "facts": {
+    "highway": "residential",
+    "urban": true,
+    "speed_mph": null,
+    "speed_source": null,
+    "lanes_each_way": null,
+    "oneway": false,
+    "count": 3300,
+    "facility": "none"
+   }
+  },
+  {
+   "kind": "stress",
+   "value": {
+    "tier": 3,
+    "display": "map",
+    "category": "other",
+    "visibility": "public",
+    "annotation_status": "approved",
+    "public_note": "Country road with no bike lane, no posted speed on record and about 1,600 cars a day (state count, 2025).",
+    "adjustment_id": "rerate-own-count-20261226-7"
+   },
+   "reason": "Re-rate of 2026-12-26, lean rater brief; was 2, set with a group of like roads when the map had no count here. Blind ratings 3, 3 (one rater twice) and 3 (a second rater); the smallest move is used.",
+   "evidence": "VDOT 2025 count file: 1600 over 100% (2025 (yearly figure)). Other facts of the 2026-12-23 map build.",
+   "ways": [
+    1292960495
+   ],
+   "fingerprints": {
+    "1292960495": {
+     "name": "Bacons Castle Trail",
+     "highway": "residential",
+     "length_m": 385.4,
+     "line": "-76.706054,37.106980 -76.706181,37.107039 -76.706384,37.107066 -76.706566,37.107031 -76.706832,37.106919 -76.707164,37.106849 -76.708363,37.106765 -76.708786,37.106755 -76.709532,37.106764 -76.710316,37.106797"
+    }
+   },
+   "facts": {
+    "highway": "residential",
+    "urban": false,
+    "speed_mph": null,
+    "speed_source": null,
+    "lanes_each_way": null,
+    "oneway": false,
+    "count": 1600,
+    "facility": "none"
+   }
+  },
+  {
+   "kind": "stress",
+   "value": {
+    "half": true,
+    "tier": 2,
+    "display": "map",
+    "category": "other",
+    "visibility": "public",
+    "annotation_status": "approved",
+    "public_note": "Two-way street with no bike lane and about 3,900 cars a day (state count, 2024): steady traffic for a residential street.",
+    "adjustment_id": "rerate-own-count-20261226-8"
+   },
+   "reason": "Re-rate of 2026-12-26, lean rater brief; was 1, set with a group of like roads when the map had no count here. Blind ratings 2.5, 2.5 (one rater twice) and 2.5 (a second rater); the smallest move is used.",
+   "evidence": "VDOT 2025 count file: 3900 over 75% (2024-03-07); 4200 over 25% (2024-03-07). Other facts of the 2026-12-23 map build.",
+   "ways": [
+    231003654
+   ],
+   "fingerprints": {
+    "231003654": {
+     "name": "Battlecreek Drive",
+     "highway": "residential",
+     "length_m": 1444.4,
+     "line": "-77.625280,37.403149 -77.624690,37.402883 -77.624395,37.402694 -77.624093,37.402426 -77.623957,37.402274 -77.623841,37.402111 -77.623669,37.401796 -77.623612,37.401646 -77.623087,37.399494 -77.622950,37.399130 -77.622853,37.398957 -77.622607,37.398650 -77.622305,37.398376 -77.622131,37.398258 -77.621751,37.398056 -77.621546,37.397974 -77.621157,37.397852 -77.619995,37.397555 -77.618273,37.397035 -77.617839,37.396921 -77.617134,37.396774 -77.616077,37.396463 -77.613591,37.395765"
+    }
+   },
+   "facts": {
+    "highway": "residential",
+    "urban": true,
+    "speed_mph": null,
+    "speed_source": null,
+    "lanes_each_way": null,
+    "oneway": false,
+    "count": 3900,
+    "facility": "none"
+   }
+  },
+  {
+   "kind": "stress",
+   "value": {
+    "half": true,
+    "tier": 2,
+    "display": "map",
+    "category": "other",
+    "visibility": "public",
+    "annotation_status": "approved",
+    "public_note": "One side of a divided street with no bike lane; the whole street carries about 4,200 cars a day (state count, 2024): steady traffic.",
+    "adjustment_id": "rerate-own-count-20261226-9"
+   },
+   "reason": "Re-rate of 2026-12-26, lean rater brief; was 1, set with a group of like roads when the map had no count here. Blind ratings 2.5, 2.5 (one rater twice) and 2.5 (a second rater); the smallest move is used.",
+   "evidence": "VDOT 2025 count file: 4200 over 100% (2024-03-07). Other facts of the 2026-12-23 map build.",
+   "ways": [
+    19936653,
+    19971396
+   ],
+   "fingerprints": {
+    "19936653": {
+     "name": "Battlecreek Drive",
+     "highway": "residential",
+     "length_m": 178.8,
+     "line": "-77.627234,37.403543 -77.626626,37.403361 -77.626335,37.403305 -77.625671,37.403231 -77.625280,37.403149"
+    },
+    "19971396": {
+     "name": "Battlecreek Drive",
+     "highway": "residential",
+     "length_m": 177.5,
+     "line": "-77.625280,37.403149 -77.625631,37.403281 -77.625795,37.403323 -77.626423,37.403414 -77.626625,37.403462 -77.626844,37.403533 -77.627155,37.403681"
+    }
+   },
+   "facts": {
+    "highway": "residential",
+    "urban": true,
+    "speed_mph": null,
+    "speed_source": null,
+    "lanes_each_way": null,
+    "oneway": true,
+    "count": 4200,
+    "facility": "none"
+   }
+  },
+  {
+   "kind": "stress",
+   "value": {
+    "half": true,
+    "tier": 2,
+    "display": "map",
+    "category": "other",
+    "visibility": "public",
+    "annotation_status": "approved",
+    "public_note": "Short crossing of a highway's middle on a side street that carries about 1,500 cars a day (state count, 2025), with no bike lane.",
+    "adjustment_id": "rerate-own-count-20261226-10"
+   },
+   "reason": "Re-rate of 2026-12-26, lean rater brief; was 2, set with a group of like roads when the map had no count here. Blind ratings 2.5, 2.5 (one rater twice) and 2.5 (a second rater); the smallest move is used.",
+   "evidence": "VDOT 2025 count file: 1500 over 100% (2025-08-06). Other facts of the 2026-12-23 map build.",
+   "ways": [
+    1294755557
+   ],
+   "fingerprints": {
+    "1294755557": {
+     "name": "Belmont Boulevard",
+     "highway": "residential",
+     "length_m": 19.8,
+     "line": "-77.457583,37.943183 -77.457483,37.943023"
+    }
+   },
+   "facts": {
+    "highway": "residential",
+    "urban": false,
+    "speed_mph": null,
+    "speed_source": null,
+    "lanes_each_way": null,
+    "oneway": false,
+    "count": 1500,
+    "facility": "none"
+   }
+  },
+  {
+   "kind": "stress",
+   "value": {
+    "tier": 2,
+    "display": "map",
+    "category": "other",
+    "visibility": "public",
+    "annotation_status": "approved",
+    "public_note": "Gravel country road with light traffic, about 420 cars a day at most (state count, 2023); the surface is loose.",
+    "adjustment_id": "rerate-own-count-20261226-11"
+   },
+   "reason": "Re-rate of 2026-12-26, lean rater brief; was 1.5, set with a group of like roads when the map had no count here. Blind ratings 2, 2 (one rater twice) and 2 (a second rater); the smallest move is used.",
+   "evidence": "VDOT 2025 count file: 420 over 84% (2023-07-20); 110 over 16% (2020-09-15). Other facts of the 2026-12-23 map build.",
+   "ways": [
+    1240556747
+   ],
+   "fingerprints": {
+    "1240556747": {
+     "name": "Bluff Mountain Road",
+     "highway": "unclassified",
+     "length_m": 4493.7,
+     "line": "-78.400885,38.417809 -78.401535,38.417514 -78.401777,38.417496 -78.401920,38.417515 -78.402052,38.417566 -78.402233,38.417674 -78.402469,38.417861 -78.402799,38.418044 -78.403011,38.418098 -78.403461,38.418175 -78.403650,38.418220 -78.403783,38.418277 -78.403937,38.418373 -78.404059,38.418481 -78.404147,38.418603 -78.404265,38.418925 -78.404364,38.419053 -78.404601,38.419275 -78.404721,38.419512 -78.404818,38.419936 -78.404881,38.420034 -78.404992,38.420131 -78.405394,38.420409 -78.405688,38.420569 -78.406628,38.421386 -78.406957,38.421589 -78.407154,38.421744 -78.407313,38.421840 -78.407633,38.421985 -78.407978,38.422233 -78.408272,38.422312 -78.408578,38.422422 -78.409097,38.422657 -78.409190,38.422671 -78.409302,38.422656 -78.409781,38.422549 -78.409899,38.422546 -78.410316,38.422597 -78.410567,38.422599 -78.410839,38.422696 -78.411050,38.422802 -78.411194,38.422889 -78.411384,38.423044 -78.411482,38.423062 -78.411873,38.423023 -78.412026,38.423050 -78.412421,38.423155 -78.412658,38.423237 -78.412839,38.423278 -78.412889,38.423287 -78.413152,38.423267 -78.413573,38.423404 -78.413870,38.423402 -78.413969,38.423419 -78.414373,38.423589 -78.414491,38.423612 -78.414622,38.423604 -78.414768,38.423558 -78.414858,38.423511 -78.414927,38.423458 -78.415221,38.423082 -78.415301,38.423009 -78.415433,38.422955 -78.415612,38.422814 -78.415705,38.422776 -78.416437,38.422753 -78.416787,38.422808 -78.417462,38.422969 -78.417557,38.423015 -78.417635,38.423076 -78.417983,38.423499 -78.418219,38.423822 -78.418371,38.424071 -78.418491,38.424163 -78.418582,38.424190 -78.418803,38.424292 -78.418866,38.424358 -78.418996,38.424561 -78.419113,38.424603 -78.419683,38.424563 -78.419988,38.424466 -78.420135,38.424465 -78.420239,38.424497 -78.420410,38.424578 -78.420641,38.424736 -78.421043,38.424976 -78.421150,38.425022 -78.421373,38.425037 -78.421516,38.425105 -78.421828,38.425393 -78.422191,38.425633 -78.422360,38.425841 -78.422431,38.425983 -78.422609,38.426146 -78.422759,38.426238 -78.422950,38.426314 -78.423484,38.426448 -78.424103,38.426761 -78.424204,38.426790 -78.424351,38.426790 -78.424612,38.426743 -78.424934,38.426584 -78.424988,38.426572 -78.425645,38.426607 -78.426316,38.426602 -78.426525,38.426615 -78.426876,38.426668 -78.427197,38.426667 -78.427686,38.426871 -78.427811,38.426896 -78.427979,38.426892 -78.428123,38.426867 -78.428357,38.426735 -78.428395,38.426651 -78.428438,38.426425 -78.428512,38.426252 -78.428633,38.426113 -78.428776,38.426038 -78.428833,38.426041 -78.428957,38.426094 -78.429532,38.426410 -78.430022,38.426617 -78.430290,38.426835 -78.430499,38.426970 -78.430610,38.427001 -78.430747,38.426986 -78.430795,38.426964 -78.430916,38.426839 -78.430976,38.426831 -78.431049,38.426855 -78.431302,38.427109 -78.431581,38.427310 -78.431722,38.427557 -78.431783,38.427770 -78.431795,38.428414 -78.431762,38.428506 -78.431591,38.428729 -78.431560,38.428793 -78.431549,38.428890 -78.431672,38.429265 -78.431639,38.429500 -78.431589,38.429625 -78.431585,38.429736 -78.431637,38.429791 -78.431765,38.429852 -78.431939,38.429888 -78.432146,38.429964 -78.432514,38.430021 -78.432607,38.430057 -78.432679,38.430112 -78.432818,38.430262 -78.432892,38.430360 -78.433049,38.430933 -78.433222,38.431430 -78.433592,38.432202 -78.433487,38.432406 -78.433401,38.432767 -78.433308,38.432933 -78.433185,38.433086 -78.433120,38.433213 -78.433095,38.433301 -78.433084,38.433747 -78.433093,38.433852 -78.433134,38.433940 -78.433207,38.434081 -78.433269,38.434150 -78.433335,38.434199 -78.433641,38.434339 -78.434151,38.434857 -78.434183,38.434923 -78.434162,38.435017 -78.433994,38.435270 -78.433875,38.435569 -78.433738,38.435747 -78.433729,38.435805 -78.433759,38.435970 -78.433690,38.436151 -78.433742,38.436231"
+    }
+   },
+   "facts": {
+    "highway": "unclassified",
+    "urban": false,
+    "speed_mph": null,
+    "speed_source": null,
+    "lanes_each_way": null,
+    "oneway": false,
+    "count": 420,
+    "facility": "none"
+   }
+  },
+  {
+   "kind": "stress",
+   "value": {
+    "tier": 3,
+    "display": "map",
+    "category": "other",
+    "visibility": "public",
+    "annotation_status": "approved",
+    "public_note": "Country road with no bike lane, no posted speed on record and about 1,900 cars a day (state count, 2025).",
+    "adjustment_id": "rerate-own-count-20261226-12"
+   },
+   "reason": "Re-rate of 2026-12-26, lean rater brief; was 2, set with a group of like roads when the map had no count here. Blind ratings 3, 3 (one rater twice) and 3 (a second rater); the smallest move is used.",
+   "evidence": "VDOT 2025 count file: 1900 over 100% (2025-07-07). Other facts of the 2026-12-23 map build.",
+   "ways": [
+    15492149
+   ],
+   "fingerprints": {
+    "15492149": {
+     "name": "Bowie Road",
+     "highway": "residential",
+     "length_m": 2630.0,
+     "line": "-76.976029,38.178026 -76.974461,38.180998 -76.973411,38.183173 -76.973180,38.183558 -76.972120,38.185059 -76.971873,38.185390 -76.971320,38.185982 -76.967911,38.189298 -76.967721,38.189543 -76.967598,38.189806 -76.967335,38.190703 -76.967073,38.191507 -76.966214,38.193459 -76.965095,38.196075 -76.964960,38.196298 -76.964772,38.196529 -76.962738,38.198678 -76.962571,38.198878"
+    }
+   },
+   "facts": {
+    "highway": "residential",
+    "urban": false,
+    "speed_mph": null,
+    "speed_source": null,
+    "lanes_each_way": null,
+    "oneway": false,
+    "count": 1900,
+    "facility": "none"
+   }
+  },
+  {
+   "kind": "stress",
+   "value": {
+    "half": true,
+    "tier": 2,
+    "display": "map",
+    "category": "other",
+    "visibility": "public",
+    "annotation_status": "approved",
+    "public_note": "Business-area street with no bike lane and about 4,100 cars a day on most of it (state count, 2021), far fewer at the dead end.",
+    "adjustment_id": "rerate-own-count-20261226-13"
+   },
+   "reason": "Re-rate of 2026-12-26, lean rater brief; was 1, set with a group of like roads when the map had no count here. Blind ratings 2.5, 2.5 (one rater twice) and 2.5 (a second rater); the smallest move is used.",
+   "evidence": "VDOT 2025 count file: 4100 over 68% (2021-05-19); 690 over 32% (2024-04-22). Other facts of the 2026-12-23 map build.",
+   "ways": [
+    19962524
+   ],
+   "fingerprints": {
+    "19962524": {
+     "name": "Branchway Road",
+     "highway": "residential",
+     "length_m": 1003.8,
+     "line": "-77.605837,37.496848 -77.606302,37.497794 -77.606730,37.498858 -77.606945,37.499485 -77.607054,37.499940 -77.607318,37.500690 -77.607689,37.501887 -77.608425,37.504004 -77.608868,37.505219 -77.608932,37.505524"
+    }
+   },
+   "facts": {
+    "highway": "residential",
+    "urban": true,
+    "speed_mph": null,
+    "speed_source": null,
+    "lanes_each_way": null,
+    "oneway": false,
+    "count": 4100,
+    "facility": "none"
+   }
+  },
+  {
+   "kind": "stress",
+   "value": {
+    "half": true,
+    "tier": 1,
+    "display": "map",
+    "category": "other",
+    "visibility": "public",
+    "annotation_status": "approved",
+    "public_note": "Residential street with no bike lane; most of it carries about 1,000 to 1,900 cars a day (state counts, 2017).",
+    "adjustment_id": "rerate-own-count-20261226-14"
+   },
+   "reason": "Re-rate of 2026-12-26, lean rater brief; was 1, set with a group of like roads when the map had no count here. Blind ratings 1.5, 1.5 (one rater twice) and 1.5 (a second rater); the smallest move is used.",
+   "evidence": "VDOT 2025 count file: 1900 over 30% (2017-09-20); 1300 over 22% (2017-09-20); 1700 over 15% (2017-09-20); 1100 over 13% (2017-09-20); 1000 over 10% (2017-09-20); 70 over 10% (2017-05-31). Other facts of the 2026-12-23 map build.",
+   "ways": [
+    20289976
+   ],
+   "fingerprints": {
+    "20289976": {
+     "name": "Brandy Creek Drive",
+     "highway": "residential",
+     "length_m": 1166.6,
+     "line": "-77.334046,37.612901 -77.333694,37.611770 -77.333448,37.611279 -77.331187,37.607764 -77.331081,37.607592 -77.330975,37.607335 -77.330921,37.607038 -77.330969,37.604027 -77.331011,37.602948"
+    }
+   },
+   "facts": {
+    "highway": "residential",
+    "urban": true,
+    "speed_mph": null,
+    "speed_source": null,
+    "lanes_each_way": null,
+    "oneway": false,
+    "count": 1900,
+    "facility": "none"
+   }
+  },
+  {
+   "kind": "stress",
+   "value": {
+    "tier": 2,
+    "display": "map",
+    "category": "other",
+    "visibility": "public",
+    "annotation_status": "approved",
+    "public_note": "Two-way street with no bike lane and about 2,700 cars a day (state count, 2020).",
+    "adjustment_id": "rerate-own-count-20261226-15"
+   },
+   "reason": "Re-rate of 2026-12-26, lean rater brief; was 1, set with a group of like roads when the map had no count here. Blind ratings 2, 2 (one rater twice) and 2 (a second rater); the smallest move is used.",
+   "evidence": "VDOT 2025 count file: 2700 over 100% (2020-08-11). Other facts of the 2026-12-23 map build.",
+   "ways": [
+    210896480
+   ],
+   "fingerprints": {
+    "210896480": {
+     "name": "Brookland Lane",
+     "highway": "residential",
+     "length_m": 564.4,
+     "line": "-78.129815,39.177774 -78.129816,39.177904 -78.129795,39.178012 -78.129708,39.178213 -78.129701,39.178308 -78.130272,39.182816"
+    }
+   },
+   "facts": {
+    "highway": "residential",
+    "urban": true,
+    "speed_mph": null,
+    "speed_source": null,
+    "lanes_each_way": null,
+    "oneway": false,
+    "count": 2700,
+    "facility": "none"
+   }
+  },
+  {
+   "kind": "stress",
+   "value": {
+    "tier": 2,
+    "display": "map",
+    "category": "other",
+    "visibility": "public",
+    "annotation_status": "approved",
+    "public_note": "Two-way street with no bike lane and about 1,800 cars a day (state count, 2014).",
+    "adjustment_id": "rerate-own-count-20261226-16"
+   },
+   "reason": "Re-rate of 2026-12-26, lean rater brief; was 1, set with a group of like roads when the map had no count here. Blind ratings 2, 2 (one rater twice) and 2 (a second rater); the smallest move is used.",
+   "evidence": "VDOT 2025 count file: 1800 over 100% (2014-07-21). Other facts of the 2026-12-23 map build.",
+   "ways": [
+    20017574
+   ],
+   "fingerprints": {
+    "20017574": {
+     "name": "Caroline Avenue",
+     "highway": "residential",
+     "length_m": 112.3,
+     "line": "-78.194370,39.092625 -78.194458,39.092802 -78.194530,39.092889 -78.194830,39.093155 -78.194899,39.093237 -78.194979,39.093385 -78.195010,39.093486"
+    }
+   },
+   "facts": {
+    "highway": "residential",
+    "urban": true,
+    "speed_mph": null,
+    "speed_source": null,
+    "lanes_each_way": null,
+    "oneway": false,
+    "count": 1800,
+    "facility": "none"
+   }
+  },
+  {
+   "kind": "stress",
+   "value": {
+    "tier": 2,
+    "display": "map",
+    "category": "other",
+    "visibility": "public",
+    "annotation_status": "approved",
+    "public_note": "Two-way street with no bike lane and about 2,000 cars a day (state count, 2018).",
+    "adjustment_id": "rerate-own-count-20261226-17"
+   },
+   "reason": "Re-rate of 2026-12-26, lean rater brief; was 1, set with a group of like roads when the map had no count here. Blind ratings 2, 2 (one rater twice) and 2 (a second rater); the smallest move is used.",
+   "evidence": "VDOT 2025 count file: 2000 over 60% (2018-05-31); 2200 over 40% (2024-05-07). Other facts of the 2026-12-23 map build.",
+   "ways": [
+    19956553
+   ],
+   "fingerprints": {
+    "19956553": {
+     "name": "Carriage Creek Lane",
+     "highway": "residential",
+     "length_m": 188.6,
+     "line": "-77.654434,37.453618 -77.654172,37.453790 -77.653883,37.453941 -77.653410,37.454245 -77.653139,37.454368 -77.652659,37.454545"
+    }
+   },
+   "facts": {
+    "highway": "residential",
+    "urban": true,
+    "speed_mph": null,
+    "speed_source": null,
+    "lanes_each_way": null,
+    "oneway": false,
+    "count": 2000,
+    "facility": "none"
+   }
+  },
+  {
+   "kind": "stress",
+   "value": {
+    "tier": 2,
+    "display": "map",
+    "category": "other",
+    "visibility": "public",
+    "annotation_status": "approved",
+    "public_note": "One side of a divided street with no bike lane; the whole street carries about 2,300 cars a day (state count, 2017).",
+    "adjustment_id": "rerate-own-count-20261226-18"
+   },
+   "reason": "Re-rate of 2026-12-26, lean rater brief; was 1, set with a group of like roads when the map had no count here. Blind ratings 2, 2 (one rater twice) and 2 (a second rater); the smallest move is used.",
+   "evidence": "VDOT 2025 count file: 2300 over 94% (2017-07-11); 1400 over 6% (2017-07-11). Other facts of the 2026-12-23 map build.",
+   "ways": [
+    677166370,
+    677166371
+   ],
+   "fingerprints": {
+    "677166370": {
+     "name": "Catlin Road",
+     "highway": "residential",
+     "length_m": 164.4,
+     "line": "-77.361848,37.597372 -77.361747,37.597438 -77.361088,37.598709"
+    },
+    "677166371": {
+     "name": "Catlin Road",
+     "highway": "residential",
+     "length_m": 160.7,
+     "line": "-77.361241,37.598727 -77.361851,37.597480 -77.361848,37.597372"
+    }
+   },
+   "facts": {
+    "highway": "residential",
+    "urban": true,
+    "speed_mph": null,
+    "speed_source": null,
+    "lanes_each_way": null,
+    "oneway": true,
+    "count": 2300,
+    "facility": "none"
+   }
+  },
+  {
+   "kind": "stress",
+   "value": {
+    "tier": 3,
+    "display": "map",
+    "category": "other",
+    "visibility": "public",
+    "annotation_status": "approved",
+    "public_note": "Short country road off a highway, about 2,000 cars a day (state count, 2025), no bike lane.",
+    "adjustment_id": "rerate-own-count-20261226-19"
+   },
+   "reason": "Re-rate of 2026-12-26, lean rater brief; was 2, set with a group of like roads when the map had no count here. Blind ratings 3, 3 (one rater twice) and 3 (a second rater); the smallest move is used.",
+   "evidence": "VDOT 2025 count file: 2000 over 100% (2025 (yearly figure)). Other facts of the 2026-12-23 map build.",
+   "ways": [
+    20018282
+   ],
+   "fingerprints": {
+    "20018282": {
+     "name": "Central Plains Road",
+     "highway": "residential",
+     "length_m": 612.5,
+     "line": "-78.272645,37.822958 -78.272857,37.823454 -78.273171,37.824280 -78.273216,37.824572 -78.273211,37.824719 -78.273188,37.824864 -78.273068,37.825290 -78.272867,37.825924 -78.272435,37.827120 -78.272281,37.827705 -78.272259,37.828050 -78.272193,37.828178 -78.272098,37.828270"
+    }
+   },
+   "facts": {
+    "highway": "residential",
+    "urban": false,
+    "speed_mph": null,
+    "speed_source": null,
+    "lanes_each_way": null,
+    "oneway": false,
+    "count": 2000,
+    "facility": "none"
+   }
+  },
+  {
+   "kind": "stress",
+   "value": {
+    "half": true,
+    "tier": 1,
+    "display": "map",
+    "category": "other",
+    "visibility": "public",
+    "annotation_status": "approved",
+    "public_note": "Two-way street with no bike lane and about 1,500 cars a day (state count, 2024).",
+    "adjustment_id": "rerate-own-count-20261226-20"
+   },
+   "reason": "Re-rate of 2026-12-26, lean rater brief; was 1, set with a group of like roads when the map had no count here. Blind ratings 1.5, 1.5 (one rater twice) and 2 (a second rater); the smallest move is used.",
+   "evidence": "VDOT 2025 count file: 1500 over 100% (2024-05-07). Other facts of the 2026-12-23 map build.",
+   "ways": [
+    204435544,
+    19959003,
+    204484333
+   ],
+   "fingerprints": {
+    "204435544": {
+     "name": "Denby Dale Drive",
+     "highway": "residential",
+     "length_m": 91.7,
+     "line": "-77.655951,37.376715 -77.656600,37.377358"
+    },
+    "19959003": {
+     "name": "Newbys Bridge Boulevard",
+     "highway": "residential",
+     "length_m": 117.8,
+     "line": "-77.533228,37.463814 -77.532860,37.462796"
+    },
+    "204484333": {
+     "name": "Sovereign Grace Drive",
+     "highway": "residential",
+     "length_m": 583.0,
+     "line": "-77.665741,37.496429 -77.666107,37.495337 -77.666112,37.495157 -77.666078,37.495079 -77.665992,37.494987 -77.665856,37.494920 -77.664797,37.494503 -77.664518,37.494431 -77.664239,37.494395 -77.663928,37.494399 -77.663526,37.494452 -77.662441,37.494675 -77.661544,37.494925"
+    }
+   },
+   "facts": {
+    "highway": "residential",
+    "urban": true,
+    "speed_mph": null,
+    "speed_source": null,
+    "lanes_each_way": null,
+    "oneway": false,
+    "count": 1500,
+    "facility": "none"
+   }
+  },
+  {
+   "kind": "stress",
+   "value": {
+    "half": true,
+    "tier": 2,
+    "display": "map",
+    "category": "other",
+    "visibility": "public",
+    "annotation_status": "approved",
+    "public_note": "Residential street off a main highway in a country area, about 1,500 cars a day (state count, 2025), no bike lane.",
+    "adjustment_id": "rerate-own-count-20261226-21"
+   },
+   "reason": "Re-rate of 2026-12-26, lean rater brief; was 2, set with a group of like roads when the map had no count here. Blind ratings 2.5, 2.5 (one rater twice) and 2.5 (a second rater); the smallest move is used.",
+   "evidence": "VDOT 2025 count file: 1500 over 100% (2025-07-16). Other facts of the 2026-12-23 map build.",
+   "ways": [
+    19892680
+   ],
+   "fingerprints": {
+    "19892680": {
+     "name": "Durrette Road",
+     "highway": "residential",
+     "length_m": 1588.1,
+     "line": "-77.532931,38.022877 -77.532737,38.022843 -77.532583,38.022776 -77.532249,38.022607 -77.531210,38.022128 -77.530641,38.021818 -77.530457,38.021758 -77.530215,38.021743 -77.530001,38.021788 -77.529375,38.022061 -77.529227,38.022111 -77.528945,38.022164 -77.526973,38.022251 -77.524971,38.022403 -77.522338,38.022568 -77.522130,38.022600 -77.521850,38.022691 -77.521658,38.022788 -77.520806,38.023323 -77.520226,38.023620 -77.519615,38.023875 -77.519368,38.023959 -77.518311,38.024252 -77.517961,38.024301 -77.517783,38.024305 -77.517605,38.024295 -77.516707,38.024186 -77.516479,38.024181 -77.515934,38.024202"
+    }
+   },
+   "facts": {
+    "highway": "residential",
+    "urban": false,
+    "speed_mph": null,
+    "speed_source": null,
+    "lanes_each_way": null,
+    "oneway": false,
+    "count": 1500,
+    "facility": "none"
+   }
+  },
+  {
+   "kind": "stress",
+   "value": {
+    "half": true,
+    "tier": 2,
+    "display": "map",
+    "category": "other",
+    "visibility": "public",
+    "annotation_status": "approved",
+    "public_note": "Country road linking two counties, about 1,500 cars a day (state count, 2025), no bike lane.",
+    "adjustment_id": "rerate-own-count-20261226-22"
+   },
+   "reason": "Re-rate of 2026-12-26, lean rater brief; was 2, set with a group of like roads when the map had no count here. Blind ratings 3, 2.5 (one rater twice) and 3 (a second rater); the smallest move is used.",
+   "evidence": "VDOT 2025 count file: 1500 over 100% (2025 (yearly figure)). Other facts of the 2026-12-23 map build.",
+   "ways": [
+    19775535,
+    1063636492,
+    1063636493
+   ],
+   "fingerprints": {
+    "19775535": {
+     "name": "Dyke Road",
+     "highway": "residential",
+     "length_m": 324.0,
+     "line": "-78.545129,38.234711 -78.543559,38.236065 -78.542650,38.236878"
+    },
+    "1063636492": {
+     "name": "Dyke Road",
+     "highway": "residential",
+     "length_m": 50.3,
+     "line": "-78.542526,38.236989 -78.542153,38.237333"
+    },
+    "1063636493": {
+     "name": "Dyke Road",
+     "highway": "residential",
+     "length_m": 16.4,
+     "line": "-78.542650,38.236878 -78.542526,38.236989"
+    }
+   },
+   "facts": {
+    "highway": "residential",
+    "urban": false,
+    "speed_mph": null,
+    "speed_source": null,
+    "lanes_each_way": null,
+    "oneway": false,
+    "count": 1500,
+    "facility": "none"
+   }
+  },
+  {
+   "kind": "stress",
+   "value": {
+    "tier": 3,
+    "display": "map",
+    "category": "other",
+    "visibility": "public",
+    "annotation_status": "approved",
+    "public_note": "Road leading off a highway with no bike lane, no posted speed on record and about 2,500 cars a day (state count, 2021).",
+    "adjustment_id": "rerate-own-count-20261226-23"
+   },
+   "reason": "Re-rate of 2026-12-26, lean rater brief; was 2, set with a group of like roads when the map had no count here. Blind ratings 3, 3 (one rater twice) and 3 (a second rater); the smallest move is used.",
+   "evidence": "VDOT 2025 count file: 2500 over 100% (2021-05-12). Other facts of the 2026-12-23 map build.",
+   "ways": [
+    20231726,
+    1156832296,
+    1220295082
+   ],
+   "fingerprints": {
+    "20231726": {
+     "name": "Fiddlers Green Road",
+     "highway": "residential",
+     "length_m": 1559.9,
+     "line": "-76.559918,37.414083 -76.558986,37.414283 -76.558043,37.414514 -76.556983,37.414799 -76.555723,37.415105 -76.553654,37.415658 -76.553272,37.415783 -76.552614,37.416049 -76.551251,37.416719 -76.550841,37.416867 -76.550508,37.416936 -76.549274,37.416908 -76.548863,37.416936 -76.548501,37.416979 -76.548014,37.417097 -76.547776,37.417175 -76.546957,37.417498 -76.546698,37.417555 -76.546392,37.417582 -76.546235,37.417578 -76.545967,37.417546 -76.544551,37.417199 -76.544169,37.417164 -76.543197,37.417134"
+    },
+    "1156832296": {
+     "name": "Fiddlers Green Road",
+     "highway": "residential",
+     "length_m": 238.1,
+     "line": "-76.562562,37.413723 -76.562396,37.413766 -76.561794,37.413787 -76.561177,37.413843 -76.560652,37.413930 -76.559918,37.414083"
+    },
+    "1220295082": {
+     "name": "Fiddlers Green Road",
+     "highway": "residential",
+     "length_m": 45.9,
+     "line": "-76.543197,37.417134 -76.542681,37.417079"
+    }
+   },
+   "facts": {
+    "highway": "residential",
+    "urban": false,
+    "speed_mph": null,
+    "speed_source": null,
+    "lanes_each_way": null,
+    "oneway": false,
+    "count": 2500,
+    "facility": "none"
+   }
+  },
+  {
+   "kind": "stress",
+   "value": {
+    "tier": 2,
+    "display": "map",
+    "category": "other",
+    "visibility": "public",
+    "annotation_status": "approved",
+    "public_note": "Two-way street with no bike lane and about 1,800 cars a day (state count, 2024).",
+    "adjustment_id": "rerate-own-count-20261226-24"
+   },
+   "reason": "Re-rate of 2026-12-26, lean rater brief; was 1, set with a group of like roads when the map had no count here. Blind ratings 2, 2 (one rater twice) and 2 (a second rater); the smallest move is used.",
+   "evidence": "VDOT 2025 count file: 1800 over 100% (2024-06-04). Other facts of the 2026-12-23 map build.",
+   "ways": [
+    19778144,
+    1572281268
+   ],
+   "fingerprints": {
+    "19778144": {
+     "name": "Fortune Park Road",
+     "highway": "residential",
+     "length_m": 170.3,
+     "line": "-78.438788,38.127800 -78.438337,38.128227 -78.438264,38.128282 -78.438074,38.128380 -78.437782,38.128450 -78.437571,38.128475 -78.437326,38.128491 -78.437179,38.128481"
+    },
+    "1572281268": {
+     "name": "Winding Ash Drive",
+     "highway": "residential",
+     "length_m": 124.7,
+     "line": "-77.689609,37.393946 -77.689143,37.393954 -77.688203,37.393874"
+    }
+   },
+   "facts": {
+    "highway": "residential",
+    "urban": true,
+    "speed_mph": null,
+    "speed_source": null,
+    "lanes_each_way": null,
+    "oneway": false,
+    "count": 1800,
+    "facility": "none"
+   }
+  },
+  {
+   "kind": "stress",
+   "value": {
+    "tier": 2,
+    "display": "map",
+    "category": "other",
+    "visibility": "public",
+    "annotation_status": "approved",
+    "public_note": "Two-way street with no bike lane and about 1,800 cars a day (state count, 2015).",
+    "adjustment_id": "rerate-own-count-20261226-25"
+   },
+   "reason": "Re-rate of 2026-12-26, lean rater brief; was 1, set with a group of like roads when the map had no count here. Blind ratings 2, 2 (one rater twice) and 2 (a second rater); the smallest move is used.",
+   "evidence": "VDOT 2025 count file: 1800 over 100% (2015-08-11). Other facts of the 2026-12-23 map build.",
+   "ways": [
+    19967304
+   ],
+   "fingerprints": {
+    "19967304": {
+     "name": "Fox Chase Lane",
+     "highway": "residential",
+     "length_m": 172.4,
+     "line": "-77.652140,37.450056 -77.652211,37.449778 -77.652285,37.449629 -77.652353,37.449564 -77.652559,37.449431 -77.653159,37.449168 -77.653398,37.448985"
+    }
+   },
+   "facts": {
+    "highway": "residential",
+    "urban": true,
+    "speed_mph": null,
+    "speed_source": null,
+    "lanes_each_way": null,
+    "oneway": false,
+    "count": 1800,
+    "facility": "none"
+   }
+  },
+  {
+   "kind": "stress",
+   "value": {
+    "tier": 2,
+    "display": "map",
+    "category": "other",
+    "visibility": "public",
+    "annotation_status": "approved",
+    "public_note": "Two-way street with no bike lane and about 1,600 cars a day (state count, 2021).",
+    "adjustment_id": "rerate-own-count-20261226-26"
+   },
+   "reason": "Re-rate of 2026-12-26, lean rater brief; was 1, set with a group of like roads when the map had no count here. Blind ratings 2, 2 (one rater twice) and 2 (a second rater); the smallest move is used.",
+   "evidence": "VDOT 2025 count file: 1600 over 100% (2021-09-08). Other facts of the 2026-12-23 map build.",
+   "ways": [
+    19779045,
+    480709220,
+    480709216
+   ],
+   "fingerprints": {
+    "19779045": {
+     "name": "Free State Road",
+     "highway": "residential",
+     "length_m": 93.8,
+     "line": "-78.464345,38.072736 -78.464126,38.072745 -78.463865,38.072710 -78.463738,38.072670 -78.463344,38.072499"
+    },
+    "480709220": {
+     "name": "Free State Road",
+     "highway": "residential",
+     "length_m": 49.5,
+     "line": "-78.463344,38.072499 -78.462867,38.072260"
+    },
+    "480709216": {
+     "name": "Free State Road",
+     "highway": "residential",
+     "length_m": 41.4,
+     "line": "-78.462867,38.072260 -78.462749,38.072187 -78.462669,38.072103 -78.462580,38.071971"
+    }
+   },
+   "facts": {
+    "highway": "residential",
+    "urban": true,
+    "speed_mph": null,
+    "speed_source": null,
+    "lanes_each_way": null,
+    "oneway": false,
+    "count": 1600,
+    "facility": "none"
+   }
+  },
+  {
+   "kind": "stress",
+   "value": {
+    "half": true,
+    "tier": 1,
+    "display": "map",
+    "category": "other",
+    "visibility": "public",
+    "annotation_status": "approved",
+    "public_note": "Residential street with no bike lane; traffic runs from about 840 to 1,700 cars a day along it (state counts, 2024).",
+    "adjustment_id": "rerate-own-count-20261226-27"
+   },
+   "reason": "Re-rate of 2026-12-26, lean rater brief; was 1, set with a group of like roads when the map had no count here. Blind ratings 1.5, 1.5 (one rater twice) and 1.5 (a second rater); the smallest move is used.",
+   "evidence": "VDOT 2025 count file: 1700 over 56% (2024-05-14); 840 over 31% (2024-05-14); 880 over 13% (2024-05-14). Other facts of the 2026-12-23 map build.",
+   "ways": [
+    19971378
+   ],
+   "fingerprints": {
+    "19971378": {
+     "name": "Full Rack Drive",
+     "highway": "residential",
+     "length_m": 861.8,
+     "line": "-77.651187,37.406522 -77.650491,37.406984 -77.650325,37.407067 -77.649993,37.407171 -77.649801,37.407201 -77.649469,37.407200 -77.649206,37.407150 -77.647992,37.406791 -77.646593,37.406356 -77.646379,37.406248 -77.646214,37.406131 -77.646132,37.406054 -77.645993,37.405865 -77.645905,37.405657 -77.645876,37.405513 -77.645884,37.405267 -77.645915,37.405147 -77.646013,37.404940 -77.646092,37.404841 -77.646331,37.404620 -77.646774,37.404307 -77.647136,37.404120 -77.647397,37.404039 -77.647605,37.403995 -77.647811,37.403967 -77.648183,37.403966"
+    }
+   },
+   "facts": {
+    "highway": "residential",
+    "urban": true,
+    "speed_mph": null,
+    "speed_source": null,
+    "lanes_each_way": null,
+    "oneway": false,
+    "count": 1700,
+    "facility": "none"
+   }
+  },
+  {
+   "kind": "stress",
+   "value": {
+    "tier": 2,
+    "display": "map",
+    "category": "other",
+    "visibility": "public",
+    "annotation_status": "approved",
+    "public_note": "Two-way street with no bike lane and about 2,800 cars a day (state count, 2022).",
+    "adjustment_id": "rerate-own-count-20261226-28"
+   },
+   "reason": "Re-rate of 2026-12-26, lean rater brief; was 1, set with a group of like roads when the map had no count here. Blind ratings 2, 2 (one rater twice) and 2 (a second rater); the smallest move is used.",
+   "evidence": "VDOT 2025 count file: 2800 over 100% (2022-10-12). Other facts of the 2026-12-23 map build.",
+   "ways": [
+    493510522,
+    1137801828,
+    555952924,
+    20556238,
+    1273202439,
+    20551921,
+    1137801827,
+    1273202441,
+    1273202440
+   ],
+   "fingerprints": {
+    "493510522": {
+     "name": "Grafton Drive",
+     "highway": "residential",
+     "length_m": 441.6,
+     "line": "-76.465244,37.162420 -76.465454,37.162707 -76.465675,37.162949 -76.465919,37.163171 -76.468243,37.164989 -76.468607,37.165331"
+    },
+    "1137801828": {
+     "name": "Grafton Drive",
+     "highway": "residential",
+     "length_m": 258.7,
+     "line": "-76.468682,37.165415 -76.470235,37.167385"
+    },
+    "555952924": {
+     "name": "Grafton Drive",
+     "highway": "residential",
+     "length_m": 192.0,
+     "line": "-76.464544,37.160826 -76.464512,37.161081 -76.464528,37.161209 -76.464584,37.161365 -76.465244,37.162420"
+    },
+    "20556238": {
+     "name": "Grafton Drive",
+     "highway": "residential",
+     "length_m": 186.3,
+     "line": "-76.464932,37.159198 -76.464965,37.159396 -76.464963,37.159597 -76.464936,37.159734 -76.464624,37.160568 -76.464544,37.160826"
+    },
+    "1273202439": {
+     "name": "Grafton Drive",
+     "highway": "residential",
+     "length_m": 24.8,
+     "line": "-76.470277,37.167504 -76.470261,37.167551 -76.470134,37.167693"
+    },
+    "20551921": {
+     "name": "Grafton Drive",
+     "highway": "residential",
+     "length_m": 16.0,
+     "line": "-76.470028,37.167810 -76.470134,37.167693"
+    },
+    "1137801827": {
+     "name": "Grafton Drive",
+     "highway": "residential",
+     "length_m": 11.5,
+     "line": "-76.468607,37.165331 -76.468682,37.165415"
+    },
+    "1273202441": {
+     "name": "Grafton Drive",
+     "highway": "residential",
+     "length_m": 8.7,
+     "line": "-76.470235,37.167385 -76.470275,37.167456"
+    },
+    "1273202440": {
+     "name": "Grafton Drive",
+     "highway": "residential",
+     "length_m": 5.3,
+     "line": "-76.470275,37.167456 -76.470277,37.167504"
+    }
+   },
+   "facts": {
+    "highway": "residential",
+    "urban": true,
+    "speed_mph": null,
+    "speed_source": null,
+    "lanes_each_way": null,
+    "oneway": false,
+    "count": 2800,
+    "facility": "none"
+   }
+  },
+  {
+   "kind": "stress",
+   "value": {
+    "half": true,
+    "tier": 2,
+    "display": "map",
+    "category": "other",
+    "visibility": "public",
+    "annotation_status": "approved",
+    "public_note": "Short street feeding a highway, about 4,700 cars a day (state count, 2021), no bike lane: steady traffic.",
+    "adjustment_id": "rerate-own-count-20261226-29"
+   },
+   "reason": "Re-rate of 2026-12-26, lean rater brief; was 1, set with a group of like roads when the map had no count here. Blind ratings 2.5, 2.5 (one rater twice) and 2.5 (a second rater); the smallest move is used.",
+   "evidence": "VDOT 2025 count file: 4700 over 100% (2021-11-10). Other facts of the 2026-12-23 map build.",
+   "ways": [
+    19970350
+   ],
+   "fingerprints": {
+    "19970350": {
+     "name": "Gregory Pond Road",
+     "highway": "residential",
+     "length_m": 387.2,
+     "line": "-77.569244,37.451165 -77.569088,37.450906 -77.568940,37.450614 -77.568698,37.450053 -77.568311,37.449244 -77.567687,37.448255 -77.567486,37.447983"
+    }
+   },
+   "facts": {
+    "highway": "residential",
+    "urban": true,
+    "speed_mph": null,
+    "speed_source": null,
+    "lanes_each_way": null,
+    "oneway": false,
+    "count": 4700,
+    "facility": "none"
+   }
+  },
+  {
+   "kind": "stress",
+   "value": {
+    "tier": 4,
+    "display": "map",
+    "category": "other",
+    "visibility": "public",
+    "annotation_status": "approved",
+    "public_note": "Dead-end country road with no bike lane, no posted speed on record and about 5,500 cars a day (state count, 2025): busy for a rural road.",
+    "adjustment_id": "rerate-own-count-20261226-30"
+   },
+   "reason": "Re-rate of 2026-12-26, lean rater brief; was 2, set with a group of like roads when the map had no count here. Blind ratings 4, 4 (one rater twice) and 4 (a second rater); the smallest move is used.",
+   "evidence": "VDOT 2025 count file: 5500 over 100% (2025-09-03). Other facts of the 2026-12-23 map build.",
+   "ways": [
+    20352771,
+    1213181213
+   ],
+   "fingerprints": {
+    "20352771": {
+     "name": "Haley Drive",
+     "highway": "unclassified",
+     "length_m": 1542.0,
+     "line": "-77.816822,38.047636 -77.815943,38.048198 -77.810841,38.051653 -77.810450,38.051884 -77.809912,38.052128 -77.809418,38.052301 -77.809134,38.052379 -77.808707,38.052472 -77.806284,38.052934 -77.804065,38.053379 -77.803609,38.053485 -77.803158,38.053605 -77.802188,38.053934 -77.801683,38.054128"
+    },
+    "1213181213": {
+     "name": "Haley Drive",
+     "highway": "unclassified",
+     "length_m": 15.8,
+     "line": "-77.801683,38.054128 -77.801523,38.054194"
+    }
+   },
+   "facts": {
+    "highway": "unclassified",
+    "urban": false,
+    "speed_mph": null,
+    "speed_source": null,
+    "lanes_each_way": null,
+    "oneway": false,
+    "count": 5500,
+    "facility": "none"
+   }
+  },
+  {
+   "kind": "stress",
+   "value": {
+    "tier": 2,
+    "display": "map",
+    "category": "other",
+    "visibility": "public",
+    "annotation_status": "approved",
+    "public_note": "Two-way street with no bike lane and about 1,800 cars a day (state count, 2017).",
+    "adjustment_id": "rerate-own-count-20261226-31"
+   },
+   "reason": "Re-rate of 2026-12-26, lean rater brief; was 1, set with a group of like roads when the map had no count here. Blind ratings 2, 2 (one rater twice) and 2 (a second rater); the smallest move is used.",
+   "evidence": "VDOT 2025 count file: 1800 over 100% (2017-06-06). Other facts of the 2026-12-23 map build.",
+   "ways": [
+    20292800
+   ],
+   "fingerprints": {
+    "20292800": {
+     "name": "Hanover Green Drive",
+     "highway": "residential",
+     "length_m": 489.4,
+     "line": "-77.377648,37.605848 -77.377368,37.605502 -77.376905,37.605060 -77.374048,37.602502"
+    }
+   },
+   "facts": {
+    "highway": "residential",
+    "urban": true,
+    "speed_mph": null,
+    "speed_source": null,
+    "lanes_each_way": null,
+    "oneway": false,
+    "count": 1800,
+    "facility": "none"
+   }
+  },
+  {
+   "kind": "stress",
+   "value": {
+    "tier": 2,
+    "display": "map",
+    "category": "other",
+    "visibility": "public",
+    "annotation_status": "approved",
+    "public_note": "Residential street with no bike lane; traffic grows from about 1,900 to 3,400 cars a day toward the main road (state counts, 2017).",
+    "adjustment_id": "rerate-own-count-20261226-32"
+   },
+   "reason": "Re-rate of 2026-12-26, lean rater brief; was 1, set with a group of like roads when the map had no count here. Blind ratings 2.5, 2 (one rater twice) and 2.5 (a second rater); the smallest move is used.",
+   "evidence": "VDOT 2025 count file: 1900 over 51% (2017-06-06); 3400 over 47% (2017-06-06); 330 over 1% (2017-06-06). Other facts of the 2026-12-23 map build.",
+   "ways": [
+    20285861
+   ],
+   "fingerprints": {
+    "20285861": {
+     "name": "Harbor Hill Drive",
+     "highway": "residential",
+     "length_m": 726.9,
+     "line": "-77.350468,37.595492 -77.351222,37.595275 -77.351677,37.595163 -77.352121,37.595072 -77.353021,37.594934 -77.353356,37.594940 -77.353583,37.594978 -77.353832,37.595055 -77.354116,37.595199 -77.354254,37.595294 -77.354476,37.595497 -77.354590,37.595636 -77.354727,37.595873 -77.355444,37.597954 -77.355546,37.598340 -77.355555,37.598453"
+    }
+   },
+   "facts": {
+    "highway": "residential",
+    "urban": true,
+    "speed_mph": null,
+    "speed_source": null,
+    "lanes_each_way": null,
+    "oneway": false,
+    "count": 1900,
+    "facility": "none"
+   }
+  },
+  {
+   "kind": "stress",
+   "value": {
+    "tier": 2,
+    "display": "map",
+    "category": "other",
+    "visibility": "public",
+    "annotation_status": "approved",
+    "public_note": "Two-way street with no bike lane and about 2,000 cars a day (state count, 2024).",
+    "adjustment_id": "rerate-own-count-20261226-33"
+   },
+   "reason": "Re-rate of 2026-12-26, lean rater brief; was 1, set with a group of like roads when the map had no count here. Blind ratings 2, 2 (one rater twice) and 2 (a second rater); the smallest move is used.",
+   "evidence": "VDOT 2025 count file: 2000 over 100% (2024-05-20). Other facts of the 2026-12-23 map build.",
+   "ways": [
+    230995590
+   ],
+   "fingerprints": {
+    "230995590": {
+     "name": "Harbour Pointe Parkway",
+     "highway": "residential",
+     "length_m": 559.1,
+     "line": "-77.650052,37.412120 -77.650285,37.412028 -77.650948,37.411699 -77.651092,37.411641 -77.651340,37.411579 -77.651680,37.411563 -77.651845,37.411577 -77.652105,37.411638 -77.652318,37.411729 -77.652862,37.412058 -77.653188,37.412222 -77.653579,37.412346 -77.653760,37.412383 -77.653958,37.412411 -77.654336,37.412425 -77.654905,37.412379 -77.655909,37.412257"
+    }
+   },
+   "facts": {
+    "highway": "residential",
+    "urban": true,
+    "speed_mph": null,
+    "speed_source": null,
+    "lanes_each_way": null,
+    "oneway": false,
+    "count": 2000,
+    "facility": "none"
+   }
+  },
+  {
+   "kind": "stress",
+   "value": {
+    "half": true,
+    "tier": 1,
+    "display": "map",
+    "category": "other",
+    "visibility": "public",
+    "annotation_status": "approved",
+    "public_note": "Residential street with no bike lane; traffic runs from about 760 to 1,500 cars a day along it (state counts, 2018).",
+    "adjustment_id": "rerate-own-count-20261226-34"
+   },
+   "reason": "Re-rate of 2026-12-26, lean rater brief; was 1, set with a group of like roads when the map had no count here. Blind ratings 1.5, 1.5 (one rater twice) and 1.5 (a second rater); the smallest move is used.",
+   "evidence": "VDOT 2025 count file: 1500 over 61% (2018-06-05); 760 over 24% (2018-06-05); 930 over 16% (2018-06-05). Other facts of the 2026-12-23 map build.",
+   "ways": [
+    608207784
+   ],
+   "fingerprints": {
+    "608207784": {
+     "name": "Harbour Pointe Road",
+     "highway": "residential",
+     "length_m": 387.0,
+     "line": "-77.658237,37.414290 -77.658319,37.414332 -77.658547,37.414409 -77.658772,37.414441 -77.658922,37.414441 -77.659148,37.414416 -77.659303,37.414374 -77.659449,37.414312 -77.659583,37.414233 -77.659753,37.414087 -77.659872,37.413945 -77.659967,37.413807 -77.660435,37.412986 -77.660553,37.412834 -77.660809,37.412612 -77.661099,37.412445 -77.661252,37.412385"
+    }
+   },
+   "facts": {
+    "highway": "residential",
+    "urban": true,
+    "speed_mph": null,
+    "speed_source": null,
+    "lanes_each_way": null,
+    "oneway": false,
+    "count": 1500,
+    "facility": "none"
+   }
+  },
+  {
+   "kind": "stress",
+   "value": {
+    "half": true,
+    "tier": 1,
+    "display": "map",
+    "category": "other",
+    "visibility": "public",
+    "annotation_status": "approved",
+    "public_note": "One side of a divided street with no bike lane; the whole street carries about 820 to 1,800 cars a day (state counts, 2018 and 2024).",
+    "adjustment_id": "rerate-own-count-20261226-35"
+   },
+   "reason": "Re-rate of 2026-12-26, lean rater brief; was 1, set with a group of like roads when the map had no count here. Blind ratings 1.5, 1.5 (one rater twice) and 1.5 (a second rater); the smallest move is used.",
+   "evidence": "VDOT 2025 count file: 1500 over 41% (2018-06-05); 820 over 34% (2024-05-20); 1800 over 25% (2018-06-05). Other facts of the 2026-12-23 map build.",
+   "ways": [
+    19966569,
+    19954663
+   ],
+   "fingerprints": {
+    "19966569": {
+     "name": "Harbour Pointe Road",
+     "highway": "residential",
+     "length_m": 326.8,
+     "line": "-77.655909,37.412257 -77.655963,37.412641 -77.656000,37.412754 -77.656139,37.412982 -77.656224,37.413072 -77.656412,37.413210 -77.656583,37.413288 -77.656735,37.413338 -77.657127,37.413421 -77.657334,37.413501 -77.657410,37.413556 -77.657965,37.414112 -77.658079,37.414202 -77.658237,37.414290"
+    },
+    "19954663": {
+     "name": "Harbour Pointe Road",
+     "highway": "residential",
+     "length_m": 330.8,
+     "line": "-77.658237,37.414290 -77.658054,37.414086 -77.657848,37.413689 -77.657746,37.413555 -77.657532,37.413410 -77.657409,37.413356 -77.656805,37.413192 -77.656666,37.413144 -77.656443,37.413028 -77.656344,37.412943 -77.656201,37.412752 -77.656132,37.412551 -77.656115,37.412349 -77.656097,37.412311 -77.656030,37.412261 -77.655909,37.412257"
+    }
+   },
+   "facts": {
+    "highway": "residential",
+    "urban": true,
+    "speed_mph": null,
+    "speed_source": null,
+    "lanes_each_way": null,
+    "oneway": true,
+    "count": 1500,
+    "facility": "none"
+   }
+  },
+  {
+   "kind": "stress",
+   "value": {
+    "half": true,
+    "tier": 2,
+    "display": "map",
+    "category": "other",
+    "visibility": "public",
+    "annotation_status": "approved",
+    "public_note": "Two-way street with no bike lane and about 3,100 cars a day (state count, 2024).",
+    "adjustment_id": "rerate-own-count-20261226-36"
+   },
+   "reason": "Re-rate of 2026-12-26, lean rater brief; was 1, set with a group of like roads when the map had no count here. Blind ratings 2.5, 2.5 (one rater twice) and 2.5 (a second rater); the smallest move is used.",
+   "evidence": "VDOT 2025 count file: 3100 over 100% (2024-04-30). Other facts of the 2026-12-23 map build.",
+   "ways": [
+    19964953
+   ],
+   "fingerprints": {
+    "19964953": {
+     "name": "Harbourside Drive",
+     "highway": "residential",
+     "length_m": 503.8,
+     "line": "-77.647606,37.410778 -77.647745,37.410513 -77.647776,37.410386 -77.647774,37.410132 -77.647719,37.409899 -77.647657,37.409768 -77.647522,37.409571 -77.647074,37.409081 -77.646810,37.408759 -77.646712,37.408542 -77.646691,37.408428 -77.646707,37.408116 -77.646802,37.407751 -77.646906,37.407490 -77.647329,37.406588"
+    }
+   },
+   "facts": {
+    "highway": "residential",
+    "urban": true,
+    "speed_mph": null,
+    "speed_source": null,
+    "lanes_each_way": null,
+    "oneway": false,
+    "count": 3100,
+    "facility": "none"
+   }
+  },
+  {
+   "kind": "stress",
+   "value": {
+    "half": true,
+    "tier": 2,
+    "display": "map",
+    "category": "other",
+    "visibility": "public",
+    "annotation_status": "approved",
+    "public_note": "Road through a built-up area near a highway, about 2,300 cars a day (state count, 2023), no bike lane.",
+    "adjustment_id": "rerate-own-count-20261226-37"
+   },
+   "reason": "Re-rate of 2026-12-26, lean rater brief; was 2, set with a group of like roads when the map had no count here. Blind ratings 3, 2.5 (one rater twice) and 3 (a second rater); the smallest move is used.",
+   "evidence": "VDOT 2025 count file: 2300 over 100% (2023-06-15). Other facts of the 2026-12-23 map build.",
+   "ways": [
+    19979998
+   ],
+   "fingerprints": {
+    "19979998": {
+     "name": "Hobbs Hole Drive",
+     "highway": "unclassified",
+     "length_m": 716.7,
+     "line": "-76.862242,37.903408 -76.862129,37.906088 -76.862067,37.908141 -76.862051,37.909280 -76.862072,37.909367 -76.862120,37.909441 -76.862215,37.909526 -76.862299,37.909569 -76.862545,37.909641"
+    }
+   },
+   "facts": {
+    "highway": "unclassified",
+    "urban": false,
+    "speed_mph": null,
+    "speed_source": null,
+    "lanes_each_way": null,
+    "oneway": false,
+    "count": 2300,
+    "facility": "none"
+   }
+  },
+  {
+   "kind": "stress",
+   "value": {
+    "tier": 4,
+    "display": "map",
+    "category": "other",
+    "visibility": "public",
+    "annotation_status": "approved",
+    "public_note": "Country road with no bike lane, no posted speed on record and about 4,000 cars a day (state count, 2025): busy for a rural road.",
+    "adjustment_id": "rerate-own-count-20261226-38"
+   },
+   "reason": "Re-rate of 2026-12-26, lean rater brief; was 2, set with a group of like roads when the map had no count here. Blind ratings 4, 4 (one rater twice) and 4 (a second rater); the smallest move is used.",
+   "evidence": "VDOT 2025 count file: 4000 over 100% (2025 (yearly figure)). Other facts of the 2026-12-23 map build.",
+   "ways": [
+    422886105,
+    1246735080,
+    422886106
+   ],
+   "fingerprints": {
+    "422886105": {
+     "name": "Hog Island Road",
+     "highway": "residential",
+     "length_m": 397.3,
+     "line": "-76.699415,37.167619 -76.699741,37.167088 -76.700838,37.165201 -76.700881,37.165091 -76.700884,37.164905 -76.700915,37.164792 -76.701172,37.164352"
+    },
+    "1246735080": {
+     "name": "Hog Island Road",
+     "highway": "residential",
+     "length_m": 369.6,
+     "line": "-76.698143,37.171711 -76.698272,37.171403 -76.698333,37.171105 -76.698342,37.170937 -76.698323,37.170656 -76.698258,37.170200 -76.698252,37.170011 -76.698281,37.169731 -76.698323,37.169561 -76.698443,37.169265 -76.698889,37.168512"
+    },
+    "422886106": {
+     "name": "Hog Island Road",
+     "highway": "residential",
+     "length_m": 109.7,
+     "line": "-76.698889,37.168512 -76.699415,37.167619"
+    }
+   },
+   "facts": {
+    "highway": "residential",
+    "urban": false,
+    "speed_mph": null,
+    "speed_source": null,
+    "lanes_each_way": null,
+    "oneway": false,
+    "count": 4000,
+    "facility": "none"
+   }
+  },
+  {
+   "kind": "stress",
+   "value": {
+    "tier": 4,
+    "display": "map",
+    "category": "other",
+    "visibility": "public",
+    "annotation_status": "approved",
+    "public_note": "Country road with no bike lane; traffic grows from about 1,200 to 4,000 cars a day along it (state counts, 2025).",
+    "adjustment_id": "rerate-own-count-20261226-39"
+   },
+   "reason": "Re-rate of 2026-12-26, lean rater brief; was 2, set with a group of like roads when the map had no count here. Blind ratings 4, 4 (one rater twice) and 4 (a second rater); the smallest move is used.",
+   "evidence": "VDOT 2025 count file: 4000 over 74% (2025 (yearly figure)); 1200 over 26% (2025 (yearly figure)). Other facts of the 2026-12-23 map build.",
+   "ways": [
+    422886107
+   ],
+   "fingerprints": {
+    "422886107": {
+     "name": "Hog Island Road",
+     "highway": "residential",
+     "length_m": 8870.3,
+     "line": "-76.701128,37.161893 -76.700716,37.161576 -76.697979,37.159660 -76.697620,37.159363 -76.697384,37.159098 -76.697204,37.158797 -76.697092,37.158476 -76.697049,37.158163 -76.697075,37.157825 -76.697220,37.157189 -76.697363,37.156848 -76.697474,37.156673 -76.697774,37.156326 -76.697989,37.156126 -76.699860,37.154518 -76.700086,37.154282 -76.700308,37.153963 -76.700436,37.153675 -76.700501,37.153409 -76.700555,37.152885 -76.700619,37.151770 -76.700624,37.151374 -76.700576,37.150963 -76.700442,37.150518 -76.699780,37.149094 -76.699546,37.148480 -76.699073,37.146788 -76.698924,37.146200 -76.698805,37.145563 -76.698777,37.145141 -76.698823,37.144834 -76.698931,37.144546 -76.699050,37.144297 -76.699508,37.143451 -76.699622,37.143171 -76.699683,37.142907 -76.699696,37.142573 -76.699133,37.138929 -76.698332,37.134014 -76.698179,37.133035 -76.698171,37.132859 -76.698207,37.132507 -76.698315,37.132166 -76.698414,37.131954 -76.698516,37.131783 -76.699091,37.130927 -76.699203,37.130729 -76.699344,37.130385 -76.699415,37.130028 -76.699424,37.129847 -76.699369,37.129156 -76.699204,37.128043 -76.699172,37.127710 -76.699167,37.127383 -76.699215,37.125877 -76.699187,37.125400 -76.698902,37.123142 -76.698827,37.121920 -76.698796,37.120903 -76.698775,37.119089 -76.698780,37.117789 -76.698795,37.117460 -76.698873,37.117059 -76.699598,37.114876 -76.699989,37.113573 -76.700202,37.113044 -76.700305,37.112839 -76.700448,37.112588 -76.700746,37.112153 -76.701214,37.111606 -76.703483,37.109150 -76.704073,37.108578 -76.704549,37.108168 -76.704985,37.107808 -76.713723,37.101006 -76.724158,37.092842"
+    }
+   },
+   "facts": {
+    "highway": "residential",
+    "urban": false,
+    "speed_mph": null,
+    "speed_source": null,
+    "lanes_each_way": null,
+    "oneway": false,
+    "count": 4000,
+    "facility": "none"
+   }
+  },
+  {
+   "kind": "stress",
+   "value": {
+    "half": true,
+    "tier": 2,
+    "display": "map",
+    "category": "other",
+    "visibility": "public",
+    "annotation_status": "approved",
+    "public_note": "Short dead-end road off a highway, about 1,600 cars a day (state count, 2023), no bike lane.",
+    "adjustment_id": "rerate-own-count-20261226-40"
+   },
+   "reason": "Re-rate of 2026-12-26, lean rater brief; was 2, set with a group of like roads when the map had no count here. Blind ratings 2.5, 3 (one rater twice) and 3 (a second rater); the smallest move is used.",
+   "evidence": "VDOT 2025 count file: 1600 over 100% (2023-10-04). Other facts of the 2026-12-23 map build.",
+   "ways": [
+    19978908
+   ],
+   "fingerprints": {
+    "19978908": {
+     "name": "Hospital Road",
+     "highway": "residential",
+     "length_m": 827.1,
+     "line": "-76.873544,37.895799 -76.875121,37.898837 -76.875359,37.899207 -76.875534,37.899413 -76.875695,37.899570 -76.876099,37.899866 -76.876371,37.900030 -76.877231,37.900524 -76.877535,37.900658 -76.877649,37.900681 -76.877851,37.900685 -76.878214,37.900615 -76.878421,37.900519 -76.878652,37.900341 -76.878743,37.900291 -76.878829,37.900267 -76.879002,37.900278 -76.879202,37.900362"
+    }
+   },
+   "facts": {
+    "highway": "residential",
+    "urban": false,
+    "speed_mph": null,
+    "speed_source": null,
+    "lanes_each_way": null,
+    "oneway": false,
+    "count": 1600,
+    "facility": "none"
+   }
+  },
+  {
+   "kind": "stress",
+   "value": {
+    "tier": 3,
+    "display": "map",
+    "category": "other",
+    "visibility": "public",
+    "annotation_status": "approved",
+    "public_note": "Country road with no bike lane, no posted speed on record and about 1,700 cars a day (state count, 2020).",
+    "adjustment_id": "rerate-own-count-20261226-41"
+   },
+   "reason": "Re-rate of 2026-12-26, lean rater brief; was 2, set with a group of like roads when the map had no count here. Blind ratings 3, 3 (one rater twice) and 3 (a second rater); the smallest move is used.",
+   "evidence": "VDOT 2025 count file: 1700 over 100% (2020-08-26). Other facts of the 2026-12-23 map build.",
+   "ways": [
+    1157806549
+   ],
+   "fingerprints": {
+    "1157806549": {
+     "name": "Hudson Hollow Road",
+     "highway": "residential",
+     "length_m": 1823.0,
+     "line": "-78.175298,39.064198 -78.175215,39.064731 -78.175244,39.064855 -78.175341,39.064956 -78.175409,39.064991 -78.175585,39.065042 -78.175754,39.065072 -78.176235,39.065119 -78.176433,39.065171 -78.176653,39.065282 -78.177087,39.065584 -78.177332,39.065694 -78.177726,39.065805 -78.178371,39.065923 -78.178619,39.066024 -78.178767,39.066113 -78.180253,39.067315 -78.180322,39.067388 -78.180360,39.067469 -78.180348,39.067620 -78.179733,39.069152 -78.179679,39.069376 -78.179697,39.069464 -78.179741,39.069538 -78.179846,39.069628 -78.180666,39.070040 -78.181078,39.070296 -78.182166,39.070988 -78.182514,39.071193 -78.182615,39.071268 -78.182682,39.071375 -78.182685,39.071460 -78.182603,39.071635 -78.179463,39.075560 -78.178939,39.076247"
+    }
+   },
+   "facts": {
+    "highway": "residential",
+    "urban": false,
+    "speed_mph": null,
+    "speed_source": null,
+    "lanes_each_way": null,
+    "oneway": false,
+    "count": 1700,
+    "facility": "none"
+   }
+  },
+  {
+   "kind": "stress",
+   "value": {
+    "half": true,
+    "tier": 1,
+    "display": "map",
+    "category": "other",
+    "visibility": "public",
+    "annotation_status": "approved",
+    "public_note": "One side of a divided street with no bike lane; the whole street carries about 1,500 cars a day (state count, 2024).",
+    "adjustment_id": "rerate-own-count-20261226-42"
+   },
+   "reason": "Re-rate of 2026-12-26, lean rater brief; was 1, set with a group of like roads when the map had no count here. Blind ratings 1.5, 2 (one rater twice) and 2 (a second rater); the smallest move is used.",
+   "evidence": "VDOT 2025 count file: 1500 over 100% (2024-05-01). Other facts of the 2026-12-23 map build.",
+   "ways": [
+    19961500,
+    19961505
+   ],
+   "fingerprints": {
+    "19961500": {
+     "name": "Huntgate Woods Road",
+     "highway": "residential",
+     "length_m": 127.2,
+     "line": "-77.665611,37.450342 -77.665755,37.450362 -77.666428,37.450177 -77.666574,37.450113 -77.666712,37.450030 -77.666835,37.449865"
+    },
+    "19961505": {
+     "name": "Huntgate Woods Road",
+     "highway": "residential",
+     "length_m": 120.5,
+     "line": "-77.666835,37.449865 -77.666330,37.450069 -77.665777,37.450258 -77.665611,37.450342"
+    }
+   },
+   "facts": {
+    "highway": "residential",
+    "urban": true,
+    "speed_mph": null,
+    "speed_source": null,
+    "lanes_each_way": null,
+    "oneway": true,
+    "count": 1500,
+    "facility": "none"
+   }
+  },
+  {
+   "kind": "stress",
+   "value": {
+    "half": true,
+    "tier": 2,
+    "display": "map",
+    "category": "other",
+    "visibility": "public",
+    "annotation_status": "approved",
+    "public_note": "Dead-end road in a work area, about 1,800 cars a day (state count, 2022), no bike lane and no posted speed on record.",
+    "adjustment_id": "rerate-own-count-20261226-43"
+   },
+   "reason": "Re-rate of 2026-12-26, lean rater brief; was 2, set with a group of like roads when the map had no count here. Blind ratings 3, 2.5 (one rater twice) and 3 (a second rater); the smallest move is used.",
+   "evidence": "VDOT 2025 count file: 1800 over 89% (2022-07-25); 1600 over 11% (2022-07-25). Other facts of the 2026-12-23 map build.",
+   "ways": [
+    20354473
+   ],
+   "fingerprints": {
+    "20354473": {
+     "name": "Industrial Drive",
+     "highway": "residential",
+     "length_m": 1277.3,
+     "line": "-77.976395,38.011404 -77.975460,38.011813 -77.975335,38.011911 -77.975192,38.012119 -77.975017,38.012239 -77.974901,38.012280 -77.974426,38.012359 -77.973739,38.012429 -77.972803,38.012455 -77.968391,38.012426 -77.968051,38.012443 -77.967858,38.012470 -77.967668,38.012510 -77.967306,38.012632 -77.967138,38.012713 -77.966854,38.012893 -77.966531,38.013184 -77.966068,38.013932 -77.965912,38.014234 -77.965839,38.014423 -77.965772,38.014765 -77.965766,38.014938 -77.965794,38.015236 -77.965900,38.015666 -77.966100,38.016151"
+    }
+   },
+   "facts": {
+    "highway": "residential",
+    "urban": false,
+    "speed_mph": null,
+    "speed_source": null,
+    "lanes_each_way": null,
+    "oneway": false,
+    "count": 1800,
+    "facility": "none"
+   }
+  },
+  {
+   "kind": "stress",
+   "value": {
+    "half": true,
+    "tier": 2,
+    "display": "map",
+    "category": "other",
+    "visibility": "public",
+    "annotation_status": "approved",
+    "public_note": "Dead-end road off a main road in a country area, about 1,600 cars a day (state count, 2023), no bike lane.",
+    "adjustment_id": "rerate-own-count-20261226-44"
+   },
+   "reason": "Re-rate of 2026-12-26, lean rater brief; was 2, set with a group of like roads when the map had no count here. Blind ratings 2.5, 2.5 (one rater twice) and 2.5 (a second rater); the smallest move is used.",
+   "evidence": "VDOT 2025 count file: 1600 over 100% (2023-04-18). Other facts of the 2026-12-23 map build.",
+   "ways": [
+    20031397
+   ],
+   "fingerprints": {
+    "20031397": {
+     "name": "Lakeview Circle",
+     "highway": "unclassified",
+     "length_m": 915.5,
+     "line": "-78.183264,39.077338 -78.183574,39.076603 -78.183704,39.076182 -78.183748,39.075943 -78.183960,39.074084 -78.184044,39.073862 -78.184239,39.073542 -78.184388,39.073256 -78.184496,39.072916 -78.184523,39.072716 -78.184541,39.071939 -78.184568,39.071819 -78.184663,39.071688 -78.184733,39.071635 -78.184922,39.071538 -78.185155,39.071475 -78.185358,39.071460 -78.185424,39.071472 -78.185484,39.071498 -78.185749,39.071683 -78.185945,39.071850 -78.186112,39.071941 -78.186270,39.072102 -78.186275,39.072138 -78.186233,39.072201 -78.186087,39.072248 -78.186003,39.072256 -78.185881,39.072229 -78.185831,39.072183 -78.185806,39.072116 -78.185885,39.071854 -78.185882,39.071801"
+    }
+   },
+   "facts": {
+    "highway": "unclassified",
+    "urban": false,
+    "speed_mph": null,
+    "speed_source": null,
+    "lanes_each_way": null,
+    "oneway": false,
+    "count": 1600,
+    "facility": "none"
+   }
+  },
+  {
+   "kind": "stress",
+   "value": {
+    "half": true,
+    "tier": 2,
+    "display": "map",
+    "category": "other",
+    "visibility": "public",
+    "annotation_status": "approved",
+    "public_note": "Short piece of country road, about 1,600 cars a day (state count, 2025), no bike lane.",
+    "adjustment_id": "rerate-own-count-20261226-45"
+   },
+   "reason": "Re-rate of 2026-12-26, lean rater brief; was 2, set with a group of like roads when the map had no count here. Blind ratings 2.5, 3 (one rater twice) and 3 (a second rater); the smallest move is used.",
+   "evidence": "VDOT 2025 count file: 1600 over 100% (2025 (yearly figure)). Other facts of the 2026-12-23 map build.",
+   "ways": [
+    20391637
+   ],
+   "fingerprints": {
+    "20391637": {
+     "name": "Lakewood Drive",
+     "highway": "residential",
+     "length_m": 84.3,
+     "line": "-78.471102,38.648373 -78.471960,38.648727"
+    }
+   },
+   "facts": {
+    "highway": "residential",
+    "urban": false,
+    "speed_mph": null,
+    "speed_source": null,
+    "lanes_each_way": null,
+    "oneway": false,
+    "count": 1600,
+    "facility": "none"
+   }
+  },
+  {
+   "kind": "stress",
+   "value": {
+    "tier": 3,
+    "display": "map",
+    "category": "other",
+    "visibility": "public",
+    "annotation_status": "approved",
+    "public_note": "Country road with no bike lane, no posted speed on record and about 2,300 cars a day (state count, 2023).",
+    "adjustment_id": "rerate-own-count-20261226-46"
+   },
+   "reason": "Re-rate of 2026-12-26, lean rater brief; was 2, set with a group of like roads when the map had no count here. Blind ratings 3, 3 (one rater twice) and 3 (a second rater); the smallest move is used.",
+   "evidence": "VDOT 2025 count file: 2300 over 100% (2023-05-17). Other facts of the 2026-12-23 map build.",
+   "ways": [
+    20414809
+   ],
+   "fingerprints": {
+    "20414809": {
+     "name": "Mann Road",
+     "highway": "unclassified",
+     "length_m": 885.7,
+     "line": "-77.930565,37.545159 -77.930594,37.545685 -77.930655,37.546056 -77.930685,37.546198 -77.930840,37.546542 -77.930892,37.546703 -77.930917,37.546869 -77.930862,37.547136 -77.930782,37.547307 -77.930688,37.547431 -77.930481,37.547615 -77.930357,37.547683 -77.930062,37.547779 -77.929825,37.547821 -77.929676,37.547821 -77.927448,37.547573 -77.926709,37.547554 -77.926491,37.547558 -77.926187,37.547589 -77.925765,37.547698 -77.925595,37.547766 -77.925396,37.547882 -77.925239,37.547991 -77.924837,37.548383 -77.924344,37.548752"
+    }
+   },
+   "facts": {
+    "highway": "unclassified",
+    "urban": false,
+    "speed_mph": null,
+    "speed_source": null,
+    "lanes_each_way": null,
+    "oneway": false,
+    "count": 2300,
+    "facility": "none"
+   }
+  },
+  {
+   "kind": "stress",
+   "value": {
+    "half": true,
+    "tier": 2,
+    "display": "map",
+    "category": "other",
+    "visibility": "public",
+    "annotation_status": "approved",
+    "public_note": "Country road with no bike lane and about 1,500 cars a day on most of it (state count, 2020), far fewer at the quiet end.",
+    "adjustment_id": "rerate-own-count-20261226-47"
+   },
+   "reason": "Re-rate of 2026-12-26, lean rater brief; was 2, set with a group of like roads when the map had no count here. Blind ratings 2.5, 2.5 (one rater twice) and 2.5 (a second rater); the smallest move is used.",
+   "evidence": "VDOT 2025 count file: 1500 over 80% (2020-05-05); 320 over 10% (2023-05-09); 200 over 10% (2020-03-24). Other facts of the 2026-12-23 map build.",
+   "ways": [
+    20414232
+   ],
+   "fingerprints": {
+    "20414232": {
+     "name": "Mill Quarter Road",
+     "highway": "residential",
+     "length_m": 4404.5,
+     "line": "-77.917770,37.493775 -77.917981,37.494628 -77.918841,37.497119 -77.919076,37.497751 -77.919216,37.498215 -77.919313,37.498622 -77.919363,37.498979 -77.919377,37.499321 -77.919335,37.501635 -77.919332,37.502018 -77.919350,37.502316 -77.919395,37.502605 -77.919505,37.503041 -77.919654,37.503442 -77.920000,37.504228 -77.920146,37.504675 -77.920190,37.504946 -77.920211,37.505360 -77.920206,37.505625 -77.920161,37.505903 -77.917628,37.512319 -77.917110,37.513815 -77.917037,37.513963 -77.916915,37.514137 -77.916598,37.514485 -77.916367,37.514776 -77.916142,37.515125 -77.915943,37.515481 -77.915803,37.515769 -77.915676,37.516089 -77.915349,37.517083 -77.915198,37.517362 -77.915136,37.517454 -77.914886,37.517727 -77.914501,37.517971 -77.914132,37.518122 -77.913678,37.518241 -77.912733,37.518432 -77.912307,37.518559 -77.911848,37.518729 -77.911694,37.518798 -77.911465,37.518963 -77.911328,37.519111 -77.911203,37.519300 -77.911019,37.519737 -77.910473,37.521718 -77.910041,37.523037 -77.909809,37.523456 -77.909414,37.524074 -77.909060,37.524562 -77.908483,37.525290 -77.908373,37.525468 -77.908301,37.525623 -77.908248,37.525783 -77.907842,37.527706 -77.907528,37.529077 -77.907379,37.529486 -77.907118,37.529916"
+    }
+   },
+   "facts": {
+    "highway": "residential",
+    "urban": false,
+    "speed_mph": null,
+    "speed_source": null,
+    "lanes_each_way": null,
+    "oneway": false,
+    "count": 1500,
+    "facility": "none"
+   }
+  },
+  {
+   "kind": "stress",
+   "value": {
+    "half": true,
+    "tier": 1,
+    "display": "map",
+    "category": "other",
+    "visibility": "public",
+    "annotation_status": "approved",
+    "public_note": "Residential street with no bike lane and about 1,600 cars a day on most of it (state count, 2020), fewer at one end.",
+    "adjustment_id": "rerate-own-count-20261226-48"
+   },
+   "reason": "Re-rate of 2026-12-26, lean rater brief; was 1, set with a group of like roads when the map had no count here. Blind ratings 2, 1.5 (one rater twice) and 2 (a second rater); the smallest move is used.",
+   "evidence": "VDOT 2025 count file: 1600 over 72% (2020-09-23); 1100 over 24% (2017-08-01); 60 over 3% (2017-08-01). Other facts of the 2026-12-23 map build.",
+   "ways": [
+    20032882
+   ],
+   "fingerprints": {
+    "20032882": {
+     "name": "Mulberry Street",
+     "highway": "residential",
+     "length_m": 579.3,
+     "line": "-78.219400,39.080634 -78.219300,39.080638 -78.219257,39.080661 -78.215763,39.084366 -78.215563,39.084635 -78.215423,39.084788"
+    }
+   },
+   "facts": {
+    "highway": "residential",
+    "urban": true,
+    "speed_mph": null,
+    "speed_source": null,
+    "lanes_each_way": null,
+    "oneway": false,
+    "count": 1600,
+    "facility": "none"
+   }
+  },
+  {
+   "kind": "stress",
+   "value": {
+    "tier": 2,
+    "display": "map",
+    "category": "other",
+    "visibility": "public",
+    "annotation_status": "approved",
+    "public_note": "Two-way street with no bike lane and about 2,500 cars a day (state count, 2017).",
+    "adjustment_id": "rerate-own-count-20261226-49"
+   },
+   "reason": "Re-rate of 2026-12-26, lean rater brief; was 1, set with a group of like roads when the map had no count here. Blind ratings 2, 2 (one rater twice) and 2 (a second rater); the smallest move is used.",
+   "evidence": "VDOT 2025 count file: 2500 over 75% (2017-10-02); 2400 over 25% (2017-10-02). Other facts of the 2026-12-23 map build.",
+   "ways": [
+    20037692
+   ],
+   "fingerprints": {
+    "20037692": {
+     "name": "Oak Ridge Drive",
+     "highway": "residential",
+     "length_m": 126.9,
+     "line": "-78.186080,39.097933 -78.185897,39.098199 -78.185195,39.098837"
+    }
+   },
+   "facts": {
+    "highway": "residential",
+    "urban": true,
+    "speed_mph": null,
+    "speed_source": null,
+    "lanes_each_way": null,
+    "oneway": false,
+    "count": 2500,
+    "facility": "none"
+   }
+  },
+  {
+   "kind": "stress",
+   "value": {
+    "tier": 2,
+    "display": "map",
+    "category": "other",
+    "visibility": "public",
+    "annotation_status": "approved",
+    "public_note": "Two-way street with no bike lane and about 1,900 cars a day (state count, 2012).",
+    "adjustment_id": "rerate-own-count-20261226-50"
+   },
+   "reason": "Re-rate of 2026-12-26, lean rater brief; was 1, set with a group of like roads when the map had no count here. Blind ratings 2, 2 (one rater twice) and 2 (a second rater); the smallest move is used.",
+   "evidence": "VDOT 2025 count file: 1900 over 54% (2012-02-15); 1800 over 46% (2012-02-15). Other facts of the 2026-12-23 map build.",
+   "ways": [
+    20037689
+   ],
+   "fingerprints": {
+    "20037689": {
+     "name": "Oak Ridge Drive",
+     "highway": "residential",
+     "length_m": 369.7,
+     "line": "-78.185195,39.098837 -78.185047,39.099018 -78.184693,39.099629 -78.184115,39.100901 -78.183830,39.101660 -78.183811,39.101835 -78.183828,39.101959"
+    }
+   },
+   "facts": {
+    "highway": "residential",
+    "urban": true,
+    "speed_mph": null,
+    "speed_source": null,
+    "lanes_each_way": null,
+    "oneway": false,
+    "count": 1900,
+    "facility": "none"
+   }
+  },
+  {
+   "kind": "stress",
+   "value": {
+    "tier": 3,
+    "display": "map",
+    "category": "other",
+    "visibility": "public",
+    "annotation_status": "approved",
+    "public_note": "Country road with no bike lane, no posted speed on record and about 1,700 cars a day (state count, 2025).",
+    "adjustment_id": "rerate-own-count-20261226-51"
+   },
+   "reason": "Re-rate of 2026-12-26, lean rater brief; was 2, set with a group of like roads when the map had no count here. Blind ratings 3, 3 (one rater twice) and 3 (a second rater); the smallest move is used.",
+   "evidence": "VDOT 2025 count file: 1700 over 100% (2025 (yearly figure)). Other facts of the 2026-12-23 map build.",
+   "ways": [
+    19779880
+   ],
+   "fingerprints": {
+    "19779880": {
+     "name": "Old Garth Road",
+     "highway": "unclassified",
+     "length_m": 3152.5,
+     "line": "-78.531297,38.074469 -78.531870,38.073441 -78.531905,38.073369 -78.531921,38.073215 -78.531805,38.072919 -78.531769,38.072778 -78.531736,38.072347 -78.531672,38.071925 -78.531573,38.071684 -78.531282,38.071256 -78.531086,38.070718 -78.531067,38.070616 -78.531067,38.070420 -78.531114,38.070068 -78.531182,38.069769 -78.531224,38.069692 -78.531339,38.069571 -78.531504,38.069468 -78.531863,38.069174 -78.532032,38.069067 -78.532311,38.068938 -78.532649,38.068820 -78.532964,38.068665 -78.533258,38.068475 -78.533331,38.068415 -78.533428,38.068285 -78.533475,38.068123 -78.533434,38.067563 -78.533407,38.067433 -78.533303,38.067198 -78.532980,38.066701 -78.532928,38.066525 -78.532937,38.066427 -78.532974,38.066312 -78.533087,38.066111 -78.533199,38.065818 -78.533406,38.064255 -78.533380,38.064050 -78.533337,38.063935 -78.533207,38.063725 -78.533149,38.063545 -78.533160,38.063379 -78.533293,38.063068 -78.533317,38.062971 -78.533317,38.062812 -78.533242,38.062687 -78.532836,38.062420 -78.532504,38.062121 -78.532400,38.061984 -78.532357,38.061806 -78.532388,38.061593 -78.532639,38.061038 -78.532719,38.060728 -78.532795,38.060525 -78.532912,38.060382 -78.533439,38.059941 -78.533526,38.059828 -78.533666,38.059550 -78.533691,38.059450 -78.533687,38.059265 -78.533658,38.059162 -78.533532,38.058900 -78.533367,38.058693 -78.533236,38.058592 -78.531741,38.057596 -78.531614,38.057472 -78.531345,38.057077 -78.531251,38.056981 -78.530824,38.056665 -78.530678,38.056499 -78.530604,38.056327 -78.530587,38.056226 -78.530621,38.054634 -78.530607,38.054503 -78.530557,38.054354 -78.530408,38.054157 -78.529914,38.053603 -78.529770,38.053469 -78.528335,38.052352 -78.527931,38.051986 -78.526182,38.050196"
+    }
+   },
+   "facts": {
+    "highway": "unclassified",
+    "urban": false,
+    "speed_mph": null,
+    "speed_source": null,
+    "lanes_each_way": null,
+    "oneway": false,
+    "count": 1700,
+    "facility": "none"
+   }
+  },
+  {
+   "kind": "stress",
+   "value": {
+    "half": true,
+    "tier": 2,
+    "display": "map",
+    "category": "other",
+    "visibility": "public",
+    "annotation_status": "approved",
+    "public_note": "Two-way street with no bike lane and about 4,400 cars a day (state count, 2025): steady traffic for a residential street.",
+    "adjustment_id": "rerate-own-count-20261226-52"
+   },
+   "reason": "Re-rate of 2026-12-26, lean rater brief; was 1, set with a group of like roads when the map had no count here. Blind ratings 2.5, 2.5 (one rater twice) and 2.5 (a second rater); the smallest move is used.",
+   "evidence": "VDOT 2025 count file: 4400 over 100% (2025-05-01). Other facts of the 2026-12-23 map build.",
+   "ways": [
+    19778692
+   ],
+   "fingerprints": {
+    "19778692": {
+     "name": "Pen Park Road",
+     "highway": "residential",
+     "length_m": 609.1,
+     "line": "-78.454495,38.053832 -78.454701,38.054002 -78.455842,38.055190 -78.456018,38.055318 -78.456310,38.055464 -78.456579,38.055550 -78.457436,38.055730 -78.458039,38.055824 -78.458976,38.055891 -78.460419,38.055966"
+    }
+   },
+   "facts": {
+    "highway": "residential",
+    "urban": true,
+    "speed_mph": null,
+    "speed_source": null,
+    "lanes_each_way": null,
+    "oneway": false,
+    "count": 4400,
+    "facility": "none"
+   }
+  },
+  {
+   "kind": "stress",
+   "value": {
+    "tier": 2,
+    "display": "map",
+    "category": "other",
+    "visibility": "public",
+    "annotation_status": "approved",
+    "public_note": "Two-way street with no bike lane and about 1,700 cars a day (state count, 2024).",
+    "adjustment_id": "rerate-own-count-20261226-53"
+   },
+   "reason": "Re-rate of 2026-12-26, lean rater brief; was 1, set with a group of like roads when the map had no count here. Blind ratings 2, 2 (one rater twice) and 2 (a second rater); the smallest move is used.",
+   "evidence": "VDOT 2025 count file: 1700 over 100% (2024-04-22). Other facts of the 2026-12-23 map build.",
+   "ways": [
+    19965251,
+    1077855043
+   ],
+   "fingerprints": {
+    "19965251": {
+     "name": "Promenade Parkway",
+     "highway": "residential",
+     "length_m": 473.9,
+     "line": "-77.610028,37.523489 -77.610840,37.523708 -77.611152,37.523837 -77.611361,37.523977 -77.611545,37.524168 -77.611616,37.524279 -77.611708,37.524497 -77.611740,37.524626 -77.611748,37.524758 -77.611638,37.525268 -77.611502,37.525565 -77.611261,37.525925 -77.611105,37.526196 -77.611043,37.526343 -77.610974,37.526649 -77.610968,37.526869"
+    },
+    "1077855043": {
+     "name": "Promenade Parkway",
+     "highway": "residential",
+     "length_m": 33.7,
+     "line": "-77.610968,37.526869 -77.610952,37.527172"
+    }
+   },
+   "facts": {
+    "highway": "residential",
+    "urban": true,
+    "speed_mph": null,
+    "speed_source": null,
+    "lanes_each_way": null,
+    "oneway": false,
+    "count": 1700,
+    "facility": "none"
+   }
+  },
+  {
+   "kind": "stress",
+   "value": {
+    "tier": 2,
+    "display": "map",
+    "category": "other",
+    "visibility": "public",
+    "annotation_status": "approved",
+    "public_note": "Residential street with no bike lane and about 2,300 cars a day on most of it (state count, 2022), fewer at one end.",
+    "adjustment_id": "rerate-own-count-20261226-54"
+   },
+   "reason": "Re-rate of 2026-12-26, lean rater brief; was 1, set with a group of like roads when the map had no count here. Blind ratings 2, 2 (one rater twice) and 2 (a second rater); the smallest move is used.",
+   "evidence": "VDOT 2025 count file: 2300 over 87% (2022-01-27); 1200 over 13% (2022-01-27). Other facts of the 2026-12-23 map build.",
+   "ways": [
+    20558055
+   ],
+   "fingerprints": {
+    "20558055": {
+     "name": "Railway Road",
+     "highway": "residential",
+     "length_m": 1416.5,
+     "line": "-76.438394,37.169110 -76.438627,37.171474 -76.438635,37.171716 -76.438612,37.172102 -76.438481,37.172527 -76.438388,37.172692 -76.438049,37.173170 -76.437905,37.173354 -76.437572,37.173695 -76.437498,37.173759 -76.437279,37.173897 -76.437018,37.174033 -76.436767,37.174141 -76.436264,37.174295 -76.431115,37.175330 -76.429979,37.175540 -76.429731,37.175568 -76.429331,37.175584 -76.428231,37.175507 -76.428052,37.175476"
+    }
+   },
+   "facts": {
+    "highway": "residential",
+    "urban": true,
+    "speed_mph": null,
+    "speed_source": null,
+    "lanes_each_way": null,
+    "oneway": false,
+    "count": 2300,
+    "facility": "none"
+   }
+  },
+  {
+   "kind": "stress",
+   "value": {
+    "tier": 2,
+    "display": "map",
+    "category": "other",
+    "visibility": "public",
+    "annotation_status": "approved",
+    "public_note": "Street through a work area linking two roads, about 2,100 cars a day (state count, 2020), no bike lane.",
+    "adjustment_id": "rerate-own-count-20261226-55"
+   },
+   "reason": "Re-rate of 2026-12-26, lean rater brief; was 1, set with a group of like roads when the map had no count here. Blind ratings 2.5, 2 (one rater twice) and 2.5 (a second rater); the smallest move is used.",
+   "evidence": "VDOT 2025 count file: 2100 over 100% (2020-04-28). Other facts of the 2026-12-23 map build.",
+   "ways": [
+    20295797
+   ],
+   "fingerprints": {
+    "20295797": {
+     "name": "Richardson Road",
+     "highway": "residential",
+     "length_m": 990.7,
+     "line": "-77.439389,37.702469 -77.441143,37.696284 -77.441701,37.694258 -77.441830,37.693990 -77.441973,37.693814"
+    }
+   },
+   "facts": {
+    "highway": "residential",
+    "urban": true,
+    "speed_mph": null,
+    "speed_source": null,
+    "lanes_each_way": null,
+    "oneway": false,
+    "count": 2100,
+    "facility": "none"
+   }
+  },
+  {
+   "kind": "stress",
+   "value": {
+    "half": true,
+    "tier": 2,
+    "display": "map",
+    "category": "other",
+    "visibility": "public",
+    "annotation_status": "approved",
+    "public_note": "Short residential street in a country area with no bike lane; the state counted about 2,600 cars a day in 2020, which looks high for it.",
+    "adjustment_id": "rerate-own-count-20261226-56"
+   },
+   "reason": "Re-rate of 2026-12-26, lean rater brief; was 2, set with a group of like roads when the map had no count here. Blind ratings 2.5, 3 (one rater twice) and 3 (a second rater); the smallest move is used.",
+   "evidence": "VDOT 2025 count file: 2600 over 100% (2020-09-22). Other facts of the 2026-12-23 map build.",
+   "ways": [
+    20039777
+   ],
+   "fingerprints": {
+    "20039777": {
+     "name": "Rosenberger Lane",
+     "highway": "residential",
+     "length_m": 368.6,
+     "line": "-78.329134,39.188528 -78.329343,39.188611 -78.329473,39.188688 -78.331471,39.190074 -78.332181,39.190507 -78.332423,39.190634"
+    }
+   },
+   "facts": {
+    "highway": "residential",
+    "urban": false,
+    "speed_mph": null,
+    "speed_source": null,
+    "lanes_each_way": null,
+    "oneway": false,
+    "count": 2600,
+    "facility": "none"
+   }
+  },
+  {
+   "kind": "stress",
+   "value": {
+    "half": true,
+    "tier": 2,
+    "display": "map",
+    "category": "other",
+    "visibility": "public",
+    "annotation_status": "approved",
+    "public_note": "Short bridge at the edge of a town, about 2,500 cars a day (state count, 2025), no bike lane.",
+    "adjustment_id": "rerate-own-count-20261226-57"
+   },
+   "reason": "Re-rate of 2026-12-26, lean rater brief; was 2, set with a group of like roads when the map had no count here. Blind ratings 2.5, 2.5 (one rater twice) and 2.5 (a second rater); the smallest move is used.",
+   "evidence": "VDOT 2025 count file: 2500 over 100% (2025 (yearly figure)). Other facts of the 2026-12-23 map build.",
+   "ways": [
+    162033267
+   ],
+   "fingerprints": {
+    "162033267": {
+     "name": "Sandy Hook Road",
+     "highway": "residential",
+     "length_m": 39.5,
+     "line": "-78.367497,38.984281 -78.367097,38.984452"
+    }
+   },
+   "facts": {
+    "highway": "residential",
+    "urban": false,
+    "speed_mph": null,
+    "speed_source": null,
+    "lanes_each_way": null,
+    "oneway": false,
+    "count": 2500,
+    "facility": "none"
+   }
+  },
+  {
+   "kind": "stress",
+   "value": {
+    "half": true,
+    "tier": 2,
+    "display": "map",
+    "category": "other",
+    "visibility": "public",
+    "annotation_status": "approved",
+    "public_note": "Built-up street near many workplaces, about 2,300 cars a day (state count, 2025), no bike lane.",
+    "adjustment_id": "rerate-own-count-20261226-58"
+   },
+   "reason": "Re-rate of 2026-12-26, lean rater brief; was 2, set with a group of like roads when the map had no count here. Blind ratings 2.5, 2.5 (one rater twice) and 2.5 (a second rater); the smallest move is used.",
+   "evidence": "VDOT 2025 count file: 2300 over 100% (2025 (yearly figure)). Other facts of the 2026-12-23 map build.",
+   "ways": [
+    20327553
+   ],
+   "fingerprints": {
+    "20327553": {
+     "name": "School Street",
+     "highway": "residential",
+     "length_m": 482.6,
+     "line": "-76.382555,37.713628 -76.382786,37.714051 -76.382889,37.714402 -76.383213,37.716558 -76.383245,37.716907 -76.383213,37.717145 -76.383123,37.717305 -76.382960,37.717446 -76.382570,37.717685"
+    }
+   },
+   "facts": {
+    "highway": "residential",
+    "urban": false,
+    "speed_mph": null,
+    "speed_source": null,
+    "lanes_each_way": 1,
+    "oneway": false,
+    "count": 2300,
+    "facility": "none"
+   }
+  },
+  {
+   "kind": "stress",
+   "value": {
+    "half": true,
+    "tier": 2,
+    "display": "map",
+    "category": "other",
+    "visibility": "public",
+    "annotation_status": "approved",
+    "public_note": "Built-up street near many workplaces, about 2,900 cars a day (state count, 2020), no bike lane.",
+    "adjustment_id": "rerate-own-count-20261226-59"
+   },
+   "reason": "Re-rate of 2026-12-26, lean rater brief; was 2, set with a group of like roads when the map had no count here. Blind ratings 2.5, 3 (one rater twice) and 3 (a second rater); the smallest move is used.",
+   "evidence": "VDOT 2025 count file: 2900 over 83% (2020-08-12); 2300 over 17% (2025 (yearly figure)). Other facts of the 2026-12-23 map build.",
+   "ways": [
+    1351953182
+   ],
+   "fingerprints": {
+    "1351953182": {
+     "name": "School Street",
+     "highway": "residential",
+     "length_m": 466.0,
+     "line": "-76.382194,37.709448 -76.382454,37.712913 -76.382522,37.713497 -76.382555,37.713628"
+    }
+   },
+   "facts": {
+    "highway": "residential",
+    "urban": false,
+    "speed_mph": null,
+    "speed_source": null,
+    "lanes_each_way": 1,
+    "oneway": false,
+    "count": 2900,
+    "facility": "none"
+   }
+  },
+  {
+   "kind": "stress",
+   "value": {
+    "tier": 3,
+    "display": "map",
+    "category": "other",
+    "visibility": "public",
+    "annotation_status": "approved",
+    "public_note": "Country road with no bike lane, no posted speed on record and about 2,600 cars a day (state count, 2025).",
+    "adjustment_id": "rerate-own-count-20261226-60"
+   },
+   "reason": "Re-rate of 2026-12-26, lean rater brief; was 2, set with a group of like roads when the map had no count here. Blind ratings 3, 3 (one rater twice) and 3 (a second rater); the smallest move is used.",
+   "evidence": "VDOT 2025 count file: 2600 over 100% (2025 (yearly figure)). Other facts of the 2026-12-23 map build.",
+   "ways": [
+    20020470,
+    1339278420,
+    1339278421
+   ],
+   "fingerprints": {
+    "20020470": {
+     "name": "Sclaters Ford Road",
+     "highway": "residential",
+     "length_m": 3035.9,
+     "line": "-78.324670,37.833788 -78.324717,37.833936 -78.324757,37.834240 -78.324691,37.834853 -78.324693,37.835054 -78.324828,37.835968 -78.324915,37.837287 -78.324888,37.838034 -78.324709,37.840880 -78.324659,37.841160 -78.324466,37.841684 -78.324414,37.841967 -78.324439,37.842272 -78.324541,37.842572 -78.324641,37.842762 -78.324933,37.843197 -78.325182,37.843452 -78.325449,37.843672 -78.325669,37.843915 -78.325910,37.844314 -78.326180,37.844822 -78.326402,37.845159 -78.326644,37.845431 -78.327158,37.845930 -78.327558,37.846351 -78.327991,37.846694 -78.328495,37.847052 -78.328769,37.847232 -78.328968,37.847343 -78.329135,37.847423 -78.329667,37.847633 -78.330661,37.847945 -78.330807,37.848023 -78.330882,37.848087 -78.330949,37.848182 -78.330967,37.848247 -78.330953,37.848537 -78.330442,37.851778 -78.330088,37.855003 -78.329885,37.856064 -78.329861,37.856294 -78.329856,37.856752 -78.329970,37.857411 -78.329981,37.857568 -78.329936,37.858781"
+    },
+    "1339278420": {
+     "name": "Sclaters Ford Road",
+     "highway": "residential",
+     "length_m": 1782.0,
+     "line": "-78.329926,37.859080 -78.329922,37.859678 -78.329947,37.859852 -78.330036,37.860158 -78.330168,37.860423 -78.330699,37.861204 -78.330783,37.861364 -78.330881,37.861640 -78.330934,37.862079 -78.330899,37.862385 -78.330691,37.863043 -78.330637,37.863153 -78.330462,37.863370 -78.330075,37.863671 -78.329650,37.863941 -78.328912,37.864365 -78.328620,37.864571 -78.327810,37.865243 -78.327402,37.865507 -78.326579,37.865959 -78.326376,37.866112 -78.326257,37.866227 -78.326153,37.866350 -78.325700,37.866995 -78.325422,37.867437 -78.325065,37.868109 -78.324782,37.868539 -78.324591,37.868780 -78.324037,37.869406 -78.323889,37.869610 -78.323800,37.869767 -78.323511,37.870407 -78.322541,37.872319 -78.322505,37.872486 -78.322522,37.872636"
+    },
+    "1339278421": {
+     "name": "Sclaters Ford Road",
+     "highway": "residential",
+     "length_m": 33.3,
+     "line": "-78.329936,37.858781 -78.329926,37.859080"
+    }
+   },
+   "facts": {
+    "highway": "residential",
+    "urban": false,
+    "speed_mph": null,
+    "speed_source": null,
+    "lanes_each_way": null,
+    "oneway": false,
+    "count": 2600,
+    "facility": "none"
+   }
+  },
+  {
+   "kind": "stress",
+   "value": {
+    "tier": 2,
+    "display": "map",
+    "category": "other",
+    "visibility": "public",
+    "annotation_status": "approved",
+    "public_note": "Two-way street with no bike lane and about 2,400 cars a day (state count, 2022).",
+    "adjustment_id": "rerate-own-count-20261226-61"
+   },
+   "reason": "Re-rate of 2026-12-26, lean rater brief; was 1, set with a group of like roads when the map had no count here. Blind ratings 2, 2 (one rater twice) and 2 (a second rater); the smallest move is used.",
+   "evidence": "VDOT 2025 count file: 2400 over 100% (2022-01-27). Other facts of the 2026-12-23 map build.",
+   "ways": [
+    20557896
+   ],
+   "fingerprints": {
+    "20557896": {
+     "name": "Showalter Road",
+     "highway": "residential",
+     "length_m": 1269.7,
+     "line": "-76.446202,37.141778 -76.446097,37.141437 -76.446068,37.141286 -76.446062,37.140997 -76.446423,37.138931 -76.446513,37.138747 -76.446680,37.138576 -76.447019,37.138385 -76.447383,37.138244 -76.447697,37.138188 -76.451887,37.138083 -76.452982,37.138082 -76.453571,37.138156 -76.455123,37.138516 -76.456617,37.138839"
+    }
+   },
+   "facts": {
+    "highway": "residential",
+    "urban": true,
+    "speed_mph": null,
+    "speed_source": null,
+    "lanes_each_way": null,
+    "oneway": false,
+    "count": 2400,
+    "facility": "none"
+   }
+  },
+  {
+   "kind": "stress",
+   "value": {
+    "half": true,
+    "tier": 2,
+    "display": "map",
+    "category": "other",
+    "visibility": "public",
+    "annotation_status": "approved",
+    "public_note": "Short country road serving a school, about 1,700 cars a day (state count, 2023), no bike lane.",
+    "adjustment_id": "rerate-own-count-20261226-62"
+   },
+   "reason": "Re-rate of 2026-12-26, lean rater brief; was 2, set with a group of like roads when the map had no count here. Blind ratings 3, 2.5 (one rater twice) and 3 (a second rater); the smallest move is used.",
+   "evidence": "VDOT 2025 count file: 1700 over 100% (2023-10-31). Other facts of the 2026-12-23 map build.",
+   "ways": [
+    20483715
+   ],
+   "fingerprints": {
+    "20483715": {
+     "name": "State Route 833",
+     "highway": "unclassified",
+     "length_m": 526.3,
+     "line": "-78.666071,38.703412 -78.665958,38.703278 -78.665692,38.703106 -78.665190,38.702940 -78.664818,38.702893 -78.664438,38.702923 -78.662947,38.703267 -78.660929,38.703597 -78.660346,38.703675"
+    }
+   },
+   "facts": {
+    "highway": "unclassified",
+    "urban": false,
+    "speed_mph": null,
+    "speed_source": null,
+    "lanes_each_way": null,
+    "oneway": false,
+    "count": 1700,
+    "facility": "none"
+   }
+  },
+  {
+   "kind": "stress",
+   "value": {
+    "tier": 2,
+    "display": "map",
+    "category": "other",
+    "visibility": "public",
+    "annotation_status": "approved",
+    "public_note": "Far part of a residential street that carries about 2,800 cars a day (state count, 2020), with no bike lane.",
+    "adjustment_id": "rerate-own-count-20261226-63"
+   },
+   "reason": "Re-rate of 2026-12-26, lean rater brief; was 1, set with a group of like roads when the map had no count here. Blind ratings 2, 2 (one rater twice) and 2 (a second rater); the smallest move is used.",
+   "evidence": "VDOT 2025 count file: 2800 over 100% (2020-09-15). Other facts of the 2026-12-23 map build.",
+   "ways": [
+    1266853602
+   ],
+   "fingerprints": {
+    "1266853602": {
+     "name": "Town Run Lane",
+     "highway": "residential",
+     "length_m": 95.8,
+     "line": "-78.224755,39.067999 -78.224768,39.068085 -78.224742,39.068154 -78.224301,39.068767"
+    }
+   },
+   "facts": {
+    "highway": "residential",
+    "urban": true,
+    "speed_mph": null,
+    "speed_source": null,
+    "lanes_each_way": null,
+    "oneway": false,
+    "count": 2800,
+    "facility": "none"
+   }
+  },
+  {
+   "kind": "stress",
+   "value": {
+    "tier": 2,
+    "display": "map",
+    "category": "other",
+    "visibility": "public",
+    "annotation_status": "approved",
+    "public_note": "Residential street with no bike lane; most of it carries about 1,500 to 2,200 cars a day (state counts, 2017 to 2023).",
+    "adjustment_id": "rerate-own-count-20261226-64"
+   },
+   "reason": "Re-rate of 2026-12-26, lean rater brief; was 1, set with a group of like roads when the map had no count here. Blind ratings 2, 2 (one rater twice) and 2 (a second rater); the smallest move is used.",
+   "evidence": "VDOT 2025 count file: 1600 over 20% (2017-06-14); 2200 over 18% (2023-04-18); 1900 over 18% (2017-06-14); 2000 over 11% (2017-06-14); 1700 over 10% (2017-06-14); 970 over 10% (2020-03-24); 1500 over 7% (2017-09-20); 2100 over 6% (2017-06-14). Other facts of the 2026-12-23 map build.",
+   "ways": [
+    20292369
+   ],
+   "fingerprints": {
+    "20292369": {
+     "name": "Walnut Grove Drive",
+     "highway": "residential",
+     "length_m": 1194.4,
+     "line": "-77.343144,37.599867 -77.343285,37.600324 -77.343307,37.600588 -77.343242,37.601553 -77.343163,37.601845 -77.343058,37.602046 -77.342926,37.602198 -77.341351,37.603515 -77.340950,37.603881 -77.340683,37.604213 -77.340178,37.604919 -77.339722,37.605496 -77.339398,37.605769 -77.338815,37.606174 -77.338677,37.606251 -77.338378,37.606383 -77.337967,37.606505 -77.337751,37.606545 -77.336611,37.606692 -77.336323,37.606769 -77.336101,37.606892 -77.335932,37.607016 -77.335359,37.607522"
+    }
+   },
+   "facts": {
+    "highway": "residential",
+    "urban": true,
+    "speed_mph": null,
+    "speed_source": null,
+    "lanes_each_way": null,
+    "oneway": false,
+    "count": 1600,
+    "facility": "none"
+   }
+  },
+  {
+   "kind": "stress",
+   "value": {
+    "half": true,
+    "tier": 2,
+    "display": "map",
+    "category": "other",
+    "visibility": "public",
+    "annotation_status": "approved",
+    "public_note": "Far end of a longer country road that carries about 1,500 cars a day (state count, 2025), with no bike lane.",
+    "adjustment_id": "rerate-own-count-20261226-65"
+   },
+   "reason": "Re-rate of 2026-12-26, lean rater brief; was 2, set with a group of like roads when the map had no count here. Blind ratings 2.5, 2.5 (one rater twice) and 2.5 (a second rater); the smallest move is used.",
+   "evidence": "VDOT 2025 count file: 1500 over 100% (2025 (yearly figure)). Other facts of the 2026-12-23 map build.",
+   "ways": [
+    20324861
+   ],
+   "fingerprints": {
+    "20324861": {
+     "name": "Weems Road",
+     "highway": "residential",
+     "length_m": 763.8,
+     "line": "-76.441632,37.654716 -76.441923,37.654716 -76.442120,37.654772 -76.442217,37.654829 -76.442297,37.654901 -76.442401,37.655077 -76.442455,37.655134 -76.442588,37.655196 -76.442714,37.655203 -76.442943,37.655157 -76.444074,37.654865 -76.449695,37.653482"
+    }
+   },
+   "facts": {
+    "highway": "residential",
+    "urban": false,
+    "speed_mph": null,
+    "speed_source": null,
+    "lanes_each_way": null,
+    "oneway": false,
+    "count": 1500,
+    "facility": "none"
+   }
+  },
+  {
+   "kind": "stress",
+   "value": {
+    "tier": 3,
+    "display": "map",
+    "category": "other",
+    "visibility": "public",
+    "annotation_status": "approved",
+    "public_note": "Road near a highway with no bike lane; traffic runs from about 2,300 to 3,000 cars a day along it (state counts, 2023).",
+    "adjustment_id": "rerate-own-count-20261226-66"
+   },
+   "reason": "Re-rate of 2026-12-26, lean rater brief; was 2, set with a group of like roads when the map had no count here. Blind ratings 3, 3 (one rater twice) and 3 (a second rater); the smallest move is used.",
+   "evidence": "VDOT 2025 count file: 3000 over 68% (2023-06-15); 2300 over 32% (2023-06-15). Other facts of the 2026-12-23 map build.",
+   "ways": [
+    19979997
+   ],
+   "fingerprints": {
+    "19979997": {
+     "name": "White Oak Drive",
+     "highway": "unclassified",
+     "length_m": 855.8,
+     "line": "-76.869821,37.899490 -76.869465,37.899327 -76.869356,37.899295 -76.869240,37.899293 -76.869061,37.899331 -76.867922,37.899957 -76.866797,37.900552 -76.866544,37.900702 -76.866284,37.900925 -76.865321,37.901960 -76.864469,37.902844 -76.864320,37.902967 -76.863980,37.903173 -76.863647,37.903311 -76.863255,37.903405 -76.863072,37.903427 -76.862242,37.903408"
+    }
+   },
+   "facts": {
+    "highway": "unclassified",
+    "urban": false,
+    "speed_mph": null,
+    "speed_source": null,
+    "lanes_each_way": null,
+    "oneway": false,
+    "count": 3000,
+    "facility": "none"
+   }
+  },
+  {
+   "kind": "stress",
+   "value": {
+    "tier": 2,
+    "display": "map",
+    "category": "other",
+    "visibility": "public",
+    "annotation_status": "approved",
+    "public_note": "One side of a divided street with no bike lane; the whole street carries about 1,600 cars a day (state count, 2024).",
+    "adjustment_id": "rerate-own-count-20261226-67"
+   },
+   "reason": "Re-rate of 2026-12-26, lean rater brief; was 1, set with a group of like roads when the map had no count here. Blind ratings 2, 2 (one rater twice) and 2 (a second rater); the smallest move is used.",
+   "evidence": "VDOT 2025 count file: 1600 over 100% (2024-05-07). Other facts of the 2026-12-23 map build.",
+   "ways": [
+    1513098665,
+    202485339
+   ],
+   "fingerprints": {
+    "1513098665": {
+     "name": "Willow Hill Drive",
+     "highway": "residential",
+     "length_m": 79.3,
+     "line": "-77.667903,37.367815 -77.668033,37.367796 -77.668487,37.367431 -77.668512,37.367339"
+    },
+    "202485339": {
+     "name": "Willow Hill Drive",
+     "highway": "residential",
+     "length_m": 79.0,
+     "line": "-77.668512,37.367339 -77.668397,37.367349 -77.667932,37.367732 -77.667903,37.367815"
+    }
+   },
+   "facts": {
+    "highway": "residential",
+    "urban": true,
+    "speed_mph": null,
+    "speed_source": null,
+    "lanes_each_way": null,
+    "oneway": true,
+    "count": 1600,
+    "facility": "none"
+   }
+  },
+  {
+   "kind": "stress",
+   "value": {
+    "tier": 3,
+    "display": "map",
+    "category": "other",
+    "visibility": "public",
+    "annotation_status": "approved",
+    "public_note": "Short street in a built-up area off a highway, about 3,400 cars a day (state count, 2020), no bike lane: steady traffic.",
+    "adjustment_id": "rerate-own-count-20261226-68"
+   },
+   "reason": "Re-rate of 2026-12-26, lean rater brief; was 2, set with a group of like roads when the map had no count here. Blind ratings 3, 3.5 (one rater twice) and 3 (a second rater); the smallest move is used.",
+   "evidence": "VDOT 2025 count file: 3400 over 100% (2020-07-14). Other facts of the 2026-12-23 map build.",
+   "ways": [
+    804904818
+   ],
+   "fingerprints": {
+    "804904818": {
+     "name": "Winston Road",
+     "highway": "residential",
+     "length_m": 525.1,
+     "line": "-76.857697,37.906737 -76.858254,37.907313 -76.859978,37.909021 -76.861367,37.910466"
+    }
+   },
+   "facts": {
+    "highway": "residential",
+    "urban": false,
+    "speed_mph": null,
+    "speed_source": null,
+    "lanes_each_way": null,
+    "oneway": false,
+    "count": 3400,
+    "facility": "none"
+   }
+  },
+  {
+   "kind": "stress",
+   "value": {
+    "tier": 2,
+    "display": "map",
+    "category": "other",
+    "visibility": "public",
+    "annotation_status": "approved",
+    "public_note": "Residential street with no bike lane and about 2,000 cars a day on most of it (state count, 2022), fewer at one end.",
+    "adjustment_id": "rerate-own-count-20261226-69"
+   },
+   "reason": "Re-rate of 2026-12-26, lean rater brief; was 1, set with a group of like roads when the map had no count here. Blind ratings 2, 2 (one rater twice) and 2 (a second rater); the smallest move is used.",
+   "evidence": "VDOT 2025 count file: 2000 over 86% (2022-01-26); 870 over 14% (2022-01-26). Other facts of the 2026-12-23 map build.",
+   "ways": [
+    20554011
+   ],
+   "fingerprints": {
+    "20554011": {
+     "name": "Wormley Creek Drive",
+     "highway": "residential",
+     "length_m": 954.0,
+     "line": "-76.486706,37.200665 -76.483190,37.202255 -76.483039,37.202383 -76.482961,37.202486 -76.482887,37.202656 -76.482836,37.202874 -76.482708,37.203743 -76.482696,37.204146 -76.482707,37.204290 -76.482796,37.204754 -76.483069,37.205988 -76.483093,37.206452 -76.483030,37.206678 -76.482943,37.206856 -76.482835,37.207041 -76.482571,37.207409"
+    }
+   },
+   "facts": {
+    "highway": "residential",
+    "urban": true,
+    "speed_mph": null,
+    "speed_source": null,
+    "lanes_each_way": null,
+    "oneway": false,
+    "count": 2000,
+    "facility": "none"
+   }
+  },
+  {
+   "kind": "stress",
+   "value": {
+    "half": true,
+    "tier": 2,
+    "display": "map",
+    "category": "other",
+    "visibility": "public",
+    "annotation_status": "approved",
+    "public_note": "Two-way street with no bike lane and about 3,000 cars a day (state count, 2024).",
+    "adjustment_id": "rerate-own-count-20261226-70"
+   },
+   "reason": "Re-rate of 2026-12-26, lean rater brief; was 1, set with a group of like roads when the map had no count here. Blind ratings 2.5, 2.5 (one rater twice) and 2.5 (a second rater); the smallest move is used.",
+   "evidence": "VDOT 2025 count file: 3000 over 100% (2024-06-04). Other facts of the 2026-12-23 map build.",
+   "ways": [
+    543259104,
+    19779336
+   ],
+   "fingerprints": {
+    "543259104": {
+     "name": "Worth Crossing",
+     "highway": "residential",
+     "length_m": 570.6,
+     "line": "-78.433552,38.131209 -78.434811,38.129580 -78.434964,38.129300 -78.435347,38.128427 -78.435481,38.128224 -78.435573,38.128118 -78.435910,38.127809 -78.436181,38.127591 -78.436518,38.127349 -78.436807,38.127204 -78.436959,38.127152 -78.437163,38.127106"
+    },
+    "19779336": {
+     "name": "Worth Crossing",
+     "highway": "residential",
+     "length_m": 63.1,
+     "line": "-78.433155,38.131683 -78.433552,38.131209"
+    }
+   },
+   "facts": {
+    "highway": "residential",
+    "urban": true,
+    "speed_mph": null,
+    "speed_source": null,
+    "lanes_each_way": null,
+    "oneway": false,
+    "count": 3000,
+    "facility": "none"
+   }
+  },
+  {
+   "kind": "stress",
+   "value": {
+    "half": true,
+    "tier": 1,
+    "display": "map",
+    "category": "other",
+    "visibility": "public",
+    "annotation_status": "approved",
+    "public_note": "Two-way street with no bike lane and about 1,500 cars a day (state count, 2025).",
+    "adjustment_id": "rerate-own-count-20261226-71"
+   },
+   "reason": "Re-rate of 2026-12-26, lean rater brief; was 1, set with a group of like roads when the map had no count here. Blind ratings 1.5, 2 (one rater twice) and 2 (a second rater); the smallest move is used.",
+   "evidence": "VDOT 2025 count file: 1500 over 100% (2025-02-18). Other facts of the 2026-12-23 map build.",
+   "ways": [
+    19968019
+   ],
+   "fingerprints": {
+    "19968019": {
+     "name": "Wylderose Drive",
+     "highway": "residential",
+     "length_m": 517.0,
+     "line": "-77.679577,37.508777 -77.679331,37.509578 -77.679275,37.509891 -77.679269,37.510067 -77.679409,37.510567 -77.679429,37.510811 -77.679356,37.511188 -77.679185,37.511682 -77.679032,37.511932 -77.678932,37.512047 -77.678628,37.512292 -77.678357,37.512440 -77.678185,37.512510 -77.677586,37.512680"
+    }
+   },
+   "facts": {
+    "highway": "residential",
+    "urban": true,
+    "speed_mph": null,
+    "speed_source": null,
+    "lanes_each_way": null,
+    "oneway": false,
+    "count": 1500,
+    "facility": "none"
+   }
+  },
+  {
+   "kind": "stress",
+   "value": {
+    "tier": 2,
+    "display": "map",
+    "category": "other",
+    "visibility": "public",
+    "annotation_status": "approved",
+    "public_note": "Two-way street with no bike lane and about 2,900 cars a day (state count, 2022).",
+    "adjustment_id": "rerate-own-count-20261226-72"
+   },
+   "reason": "Re-rate of 2026-12-26, lean rater brief; was 1, set with a group of like roads when the map had no count here. Blind ratings 2.5, 2 (one rater twice) and 2.5 (a second rater); the smallest move is used.",
+   "evidence": "VDOT 2025 count file: 2900 over 100% (2022-02-09). Other facts of the 2026-12-23 map build.",
+   "ways": [
+    20556023
+   ],
+   "fingerprints": {
+    "20556023": {
+     "name": "Yorktown Road",
+     "highway": "residential",
+     "length_m": 1153.1,
+     "line": "-76.432901,37.124440 -76.432609,37.124519 -76.428176,37.125524 -76.427563,37.125539 -76.425404,37.125146 -76.421451,37.124490 -76.420277,37.124217"
+    }
+   },
+   "facts": {
+    "highway": "residential",
+    "urban": true,
+    "speed_mph": null,
+    "speed_source": null,
+    "lanes_each_way": null,
+    "oneway": false,
+    "count": 2900,
+    "facility": "none"
+   }
+  }
+ ]
+}
