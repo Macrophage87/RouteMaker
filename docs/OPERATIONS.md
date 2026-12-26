@@ -11923,7 +11923,8 @@ when a box sat idle for two hours after a failed upload). A timer checks every 5
 powers the box off (a stop, never a terminate) after 45 minutes with no job since the boot,
 or 30 minutes after its job ended (our default, unmeasured). It counts as busy while
 `box-rebuild.sh` or `box-extra.sh` runs or holds a lock, an SSM command, session, login or
-`aws s3` copy is going, an input landed in a run's `in/` within the limit, or a check fails.
+`aws s3` copy is going, a test session or simulation is on ("The test box"), an input landed in a
+run's `in/` within the limit, or a check fails.
 The reason is logged in `/var/log/routemaker-idle-stop.log`. Every launch installs it.
 Limits in `/etc/routemaker/idle-stop.conf`: `IDLE_NO_JOB_MIN=`, `IDLE_AFTER_JOB_MIN=` (5 to
 1440), `IDLE_STOP_OFF=1`. This also covers `box-rebuild.sh --no-stop`.
@@ -12375,50 +12376,44 @@ keep its log and read the dry run before `--swap`.
 
 ## The test box
 
-The machine that built a map can be started again to show that map as a private copy of the site
-on the owner's phone, and to run simulations on it. The site is reachable only over Tailscale. The
-app's top corner reads "TEST MAP <build>, off at <time>". `scripts/cloud/box-test.sh` runs on the
-box (its first lines say how it works); `scripts/cloud/test-box.sh` drives it from anywhere that
-holds the key below. Nothing here starts a new machine.
+The machine that built a map can show it as a private copy of the site on the owner's phone, over
+Tailscale only, and run simulations on it. A chip at the bottom left reads "Test map Dec 23, off by
+3:42 PM".
+
+**No computer:** start the box in the AWS app, wait (about 5 minutes, not yet timed; longer the
+first time for a new map), then open the same address with Tailscale on. To stop, use **Stop
+instance** there, or leave it: it stops itself. If the site never comes up, stop the box and ask
+Claude.
+
+**From the PC or a cloud thread** (set up below):
 
 ```sh
-export CLOUD_INSTANCE_ID=<instance-id>
-scripts/cloud/test-box.sh --show-address start --hours 4   # the site, then its address
+scripts/cloud/test-box.sh start --hours 4             # the site, then its address
 scripts/cloud/test-box.sh status
-scripts/cloud/test-box.sh sim scorecard --only mall        # then prints its summary
-scripts/cloud/test-box.sh stop                             # ends the session, stops the box
+scripts/cloud/test-box.sh sim scorecard --only mall   # then prints its summary
+scripts/cloud/test-box.sh stop                        # ends the session, stops the box
 ```
 
-- **No computer:** once set up, start the box in the AWS phone app and wait about 5 minutes (3 of
-  them check that no build wants the box). Tailscale must be on, on the phone. The address is
-  the same each time. `box-test.sh disarm` on the box turns this off.
-- **From the app:** an instance admin's Settings, Account tab, shows **Open test site** while the test
-  site is running and this phone can reach it over Tailscale. On the test site the same place
-  shows **Back to live site**. Both carry the route on the map. In the Android app the test site opens
-  in the phone's browser and the app stays on the live site. The two settings are in step 5 below. A
-  browser may ask once to allow access to devices on the local network: choose Allow, then open
-  Settings again if the link is not there.
-- **It ends by itself:** after 4 hours, or 45 minutes with no request, or 10 minutes after a
-  simulation with no site (our defaults, unmeasured). Each end stops the box. A page left open that
-  asks for data keeps it up until the hour limit.
-- **A build always wins.** A session does not start while a build runs or waits to be carried on,
-  and a build ends a session. A build refuses to start while a simulation runs.
-- **Spot:** if AWS takes the box back during a session, its next boot powers off again. If the
-  owner starts it before AWS does, that start stops too: start it once more.
-- **Off:** sign-in, email, Discord, every outside key, the worker and all its jobs. Containers
-  cannot reach the box's AWS role or the internet, and the box opens nothing into the tailnet.
-- **A simulation** is a script, `scripts/cloud/sims/NAME.sh`; box-test.sh's first lines say what it is
-  given. Its result goes to the run's `sims/<name>-<time>/`, `SHA256SUMS` last.
+- **From the app:** an instance admin's Settings, Account tab, shows **Open test site** while this
+  phone can reach it, and there **Back to live site**. Both carry the route on the map. If the link
+  is missing, allow access to the local network when the browser asks, then open Settings again.
+- **It ends by itself** after 4 hours, after 45 minutes with no request, or 10 minutes after a
+  simulation with no site (our defaults, unmeasured).
+- **A build always wins:** it ends a session, and none starts while a build runs or waits. Only a
+  running simulation makes a build refuse to start.
+- **Spot:** if AWS takes the box back during a session, its next start powers off again. Start it
+  once more.
+- **Off:** sign-in, email, Discord, every outside key, all jobs, and the containers' internet.
+- **A simulation** is a script, `scripts/cloud/sims/NAME.sh`. Its result goes to the run's
+  `sims/<name>-<time>/` in the bucket, which deletes it after 14 days: copy what should be kept.
 
 ### Setting up the test box (the owner, once)
 
-The box's `~/RouteMaker` must be at a commit that has these scripts, and the box must hold a finished
-run.
+The box must hold a finished run.
 
-1. **Tailscale, in a browser.** Sign in at <https://login.tailscale.com/admin/dns>. Turn on
-   MagicDNS if it is off. Under HTTPS Certificates choose **Enable HTTPS** and accept the notice:
-   the box's name (`spare.<your tailnet>.ts.net`) appears in a public list of certificates, and
-   the site does not.
+1. **Tailscale, in a browser.** At <https://login.tailscale.com/admin/dns>, turn on MagicDNS if it is
+   off. Under HTTPS Certificates choose **Enable HTTPS** and accept the notice: the box's name
+   (`spare.<your tailnet>.ts.net`) goes on a public list of certificates; the site does not.
 2. **The phone.** Install the Tailscale app and sign in to the same account.
 3. **The box.** In the AWS console: EC2, Instances, the box, **Start instance**. When it runs:
    **Connect**, **Session Manager**, **Connect**. Then type:
@@ -12429,23 +12424,30 @@ run.
    scripts/cloud/box-test.sh setup
    ```
 
-   Open the link it prints and approve the box. It ends with `box-test: PASSED`.
-4. **Keep the box signed in.** At <https://login.tailscale.com/admin/machines>, in the menu at the
-   end of the box's row, choose **Disable key expiry**. Otherwise it must sign in again after 180 days.
-5. **The links between the two sites.** In the same window, with the live site's address:
-   `scripts/cloud/box-test.sh live https://<live site>`. The box keeps it. On the live server, add
+   Open the link it prints and approve the box. It ends with `box-test: PASSED`. The site now comes
+   up whenever the box is started by hand; `sudo systemctl disable routemaker-box-test` ends that.
+4. **Keep it signed in.** At <https://login.tailscale.com/admin/machines>, in the menu at the end of
+   the box's row, choose **Disable key expiry**. Otherwise it must sign in again after 180 days.
+5. **The links between the two sites.** In the same window:
+   `scripts/cloud/box-test.sh live https://<live site>`. On the live server, add
    `TEST_SITE_URL=https://spare.<your tailnet>.ts.net` to `.env` and recreate the api (on beta,
-   `beta-compose.sh up -d api`). The address is private: only an instance admin's app is given it.
-   The way back needs a map built from a commit that has it.
+   `beta-compose.sh up -d api`). Only an instance admin's app is given the address.
 6. **Try it:** `scripts/cloud/box-test.sh start`, in the same window. Open the address on the phone.
-7. **The document.** Systems Manager, in the box's region: **Documents**, **Create command or
-   session**. Name `RouteMaker-TestBox`, document type **Command**. Replace the content with
-   `scripts/cloud/ssm-test-box.json` and choose **Create document**. It must be edited again if that
-   file changes.
-8. **The key.** IAM, a new user `routemaker-test-box` with no console access, this inline policy, and
-   an access key. The key can start and stop this one box and run the document's five actions
-   on it, and no other command. `DescribeInstances` and `GetCommandInvocation` cannot be limited
-   to one box, so it can also read the list of machines and other commands' output.
+
+### Optional: starting it from the PC or a cloud thread
+
+1. **The document.** Systems Manager, in the box's region: **Documents**, **Create command or
+   session**. Name `RouteMaker-TestBox`, document type **Command**, content
+   `scripts/cloud/ssm-test-box.json`. Edit it again if that file changes.
+2. **The key.**
+   - **The PC** uses the launcher's key ("The launcher", above). In its policy, add
+     `arn:aws:ssm:us-east-1:<account>:document/RouteMaker-TestBox` to the resources of `ssm:SendCommand`.
+   - **A cloud thread** gets its own IAM user, `routemaker-test-box`, with no console access, the
+     policy below and an access key. It can start, stop and run the document on this one box, and
+     read the list of machines and other commands' output. Put `AWS_ACCESS_KEY_ID`,
+     `AWS_SECRET_ACCESS_KEY` and `CLOUD_INSTANCE_ID` in the environment's secrets. The thread installs
+     the AWS CLI with `python3 -m venv ~/awscli && ~/awscli/bin/pip install awscli`, then
+     `export PATH="$PATH:$HOME/awscli/bin"`.
 
    ```json
    {"Version": "2012-10-17", "Statement": [
@@ -12458,25 +12460,16 @@ run.
                    "arn:aws:ec2:us-east-1:<account>:instance/<instance-id>"]}]}
    ```
 
-   On the PC, save it with `aws configure --profile rm-test-box` and add `--profile rm-test-box`
-   to the commands above. A cloud thread with no AWS CLI reads the key from its environment's
-   secrets (`AWS_ACCESS_KEY_ID`, `AWS_SECRET_ACCESS_KEY`).
+### What it costs, and what has not been run
 
-Steps 7 and 8 are only for `test-box.sh`; the phone needs neither.
+r7i.2xlarge in us-east-1, read 2026-12-23: four hours are about $2.15
+[on demand](https://aws.amazon.com/ec2/pricing/on-demand/), or $1.00 on
+[spot](https://aws.amazon.com/ec2/spot/pricing/). An r7i.4xlarge is about twice that. The disk is
+paid already.
 
-### What the test box costs
-
-r7i.2xlarge in us-east-1, read 2026-12-23: [$0.5292 an hour](https://aws.amazon.com/ec2/pricing/on-demand/)
-on demand, about [$0.24](https://aws.amazon.com/ec2/spot/pricing/) on spot, and $0.005 for its
-address. Four hours are about $2.15, or $1.00 on spot. An r7i.4xlarge is about twice that. The
-[disk](https://aws.amazon.com/ebs/pricing/) is paid already, $12 a month.
-
-### What has not been run
-
-Checked on 2026-12-26 in a container with a real Docker, PostGIS, Caddy, front-end build and firewall,
-and stand-ins for the api, the routers, Tailscale and AWS. Not yet run: a real box, map or phone;
-Tailscale's sign-in and certificate; the SSM document and its policy; `aws_lite.py` against AWS; the start
-at boot under systemd; a spot reclaim; place search, and fetching a missing base map, in a session.
+Checked with stand-ins only (2026-12-26). Not yet run: a real box, map or phone, Tailscale, the
+document and its policies, the start at boot, a spot reclaim, and place search or a base map fetch
+in a session.
 
 ## The Calm routes simulation
 

@@ -5,18 +5,17 @@
 # "The test box".
 #
 #   box-test.sh setup                 once a box: Tailscale, its sign-in, and the start at boot
-#   box-test.sh start [--hours N] [--serve|--no-serve] [RUN]
+#   box-test.sh start [--hours N] [--no-serve] [RUN]
 #                                     a session: the site (or, with --no-serve, only the database)
 #                                     for N hours at most [4]. RUN (its name, or its s3:// address)
 #                                     must be the run whose map the box holds, which is the default
 #   box-test.sh sim [--detach] NAME [ARG...]
 #                                     scripts/cloud/sims/NAME.sh (below), in the session that is up
 #                                     or in one of its own with no site
-#   box-test.sh status                what is up, until when, what the site lacks, the last simulation
-#   box-test.sh summary               the last simulation's SUMMARY.md
+#   box-test.sh status                the site's address, until when, and what the site lacks
+#   box-test.sh summary               the last simulation: how it stands, then its SUMMARY.md
 #   box-test.sh stop [--no-power-off] ends the session and powers off. The disk, the database and
 #                                     the graphs stay
-#   box-test.sh arm | disarm          whether a box started by hand brings the site up by itself
 #   box-test.sh live ADDRESS          the live site's address (https://NAME), kept on the box: from the
 #                                     next start, the test site's Settings links back to it
 #   box-test.sh boot                  what the boot unit runs (never by hand)
@@ -27,17 +26,20 @@
 # as long as the session lasts, ends it after 45 minutes with no request from the phone and no
 # simulation (10 with no site; both our default). And box-idle-stop.sh, which counts that lock as
 # busy, stops a box whose keeper died. Every end is a power-off, which with the launch template's
-# shutdown behavior Stop is a stop.
+# shutdown behavior Stop is a stop. .box-test/power-off holds the exact time of the power-off that was
+# set, and outlives the session, so that a later build can take back that one and no other.
 #
 # A build always wins. A session never starts while a build runs or waits to be carried on, and
-# box-rebuild.sh ends one (yield) before it deletes or restores anything; it refuses while a
-# simulation runs. An older box-rebuild.sh does not ask, so the keeper also looks for its lock.
+# box-rebuild.sh ends one (yield), even one still starting, before it deletes or restores anything;
+# it refuses while a simulation runs. An older box-rebuild.sh does not ask, so the keeper also looks
+# for its lock. No power-off is made here while a build holds its lock.
 #
 # The database. The build's export renamed the new map's schema from `live` to `staging`. A session
 # renames it back, once the run is known to be uploaded (state/upload.done) and the database to be
 # that run's, and `live_old`, the map it replaced, stays for before and after. The end renames it to
-# `staging` again, so a --refire of the run finds what its export left. A session cut off by the
-# power leaves `live`: the next start, and yield, take either.
+# `staging` again, so a --refire of the run finds what its export left. .box-test/renamed names the run
+# whose schema is renamed, until it is seen to be back: a session cut off by the power leaves it, and
+# the next start, stop or yield goes by it.
 #
 # What is off: sign-in, Discord, every key (blank in the session's own compose file, whatever
 # .env says) and the worker with all its jobs, which is not started. The build's .env and compose
@@ -45,9 +47,9 @@
 # anything outside the box, and lets the box open nothing into the tailnet.
 #
 # At boot (the unit routemaker-box-test, made by setup). A systemd unit and not an @reboot line:
-# box-rebuild.sh rewrites the crontab, and Tailscale and Docker are waited for in order. It serves
-# only when armed (setup arms it), so that a box the owner starts in the AWS phone app needs no
-# computer. It leaves the box alone when
+# box-rebuild.sh rewrites the crontab, and Tailscale and Docker are waited for in order. It is there
+# so that a box the owner starts in the AWS phone app needs no computer; to turn that off:
+# sudo systemctl disable routemaker-box-test. It leaves the box alone when
 #   - a build is to be carried on (its `# rm-box-rebuild` @reboot line) or runs;
 #   - within 3 minutes (our default) anyone sends the box a command: a launcher's own first
 #     command arrives a minute or two after the boot, and test-box.sh asks for its own session;
@@ -108,7 +110,6 @@ build_lock="$runs/.box-rebuild.lock"
 # it says nothing (our default).
 ts_hostname=spare
 min_free_gb=10 # our default
-CURL_IMAGE=docker.io/curlimages/curl@sha256:58adaa4e8dca9c988bae2aba4ab3434a0bb2da16bbe3f92dec39ec7785166777
 MEMCACHED_IMAGE=docker.io/library/memcached:1.6.44-alpine@sha256:dfacdbd93e7a6f1ad63801753a1fc959dc678a5a1d2141ff438d57e6d8793fc3
 variants=(standard no-trail ebike weekend offroad mtb paved paved-weekend)
 routers=("${variants[@]/#/valhalla-}")
@@ -128,13 +129,22 @@ quiet_fds() { "$@" 8>&- 9>&-; }
 # shellcheck disable=SC2086 # empty in tests, or sudo with its options
 root_do() { quiet_fds $SUDO "$@"; }
 # shellcheck disable=SC2086 # a command and its words
-power_off() { quiet_fds $POWEROFF || true; }
+power_off() {
+	# A build may have started while the session was ending.
+	if held "$build_lock"; then
+		note "a build has started on this box: it stays up"
+		drop_timer
+		return 0
+	fi
+	quiet_fds $POWEROFF || true
+}
 compose() {
 	local files=(-f compose.yaml -f compose.override.yaml)
 	[ ! -e "$T/compose.test.yaml" ] || files+=(-f "$T/compose.test.yaml")
 	(cd "$build_dir" && exec "$DOCKER" compose --progress quiet "${files[@]}" "$@") 8>&- 9>&-
 }
-env_value() { sed -n "s/^$1=//p" "$build_dir/.env" 2>/dev/null | tail -n1; }
+# Nothing, and no failure, where the file is not there.
+env_value() { [ ! -r "$build_dir/.env" ] || sed -n "s/^$1=//p" "$build_dir/.env" | tail -n1; }
 data_root=$(env_value DATA_ROOT)
 data_root=${data_root:-/srv/routemaker/data}
 psql_() {
@@ -143,7 +153,7 @@ psql_() {
 	compose exec -T postgis psql -U "${user:-routemaker}" -d "${db:-routemaker}" -AtX \
 		-v ON_ERROR_STOP=1 -c "$1" </dev/null
 }
-field() { sed -n "s/^$1=//p" "$session" 2>/dev/null | tail -n1; }
+field() { { sed -n "s/^$1=//p" "$session" 2>/dev/null || true; } | tail -n1; }
 set_field() {
 	{ grep -v "^$1=" "$session" 2>/dev/null || true; echo "$1=$2"; } >"$session.part" && mv "$session.part" "$session"
 }
@@ -155,7 +165,7 @@ held() {
 	grep -q ":$inode " "${CLOUD_LOCKS:-/proc/locks}"
 }
 build_waits() { grep -q '# rm-box-rebuild' <<<"$("$CRONTAB" -l 2>/dev/null)"; }
-clock() { date -d "@$1" '+%-I:%M %p %Z'; }
+clock() { TZ=America/New_York date -d "@$1" '+%-I:%M %p %Z'; }
 # The bucket's region, kept by launch.sh for the idle stop.
 region=$(sed -n 's/^REGION=//p' "$watch_file" 2>/dev/null | tail -n1) || region=""
 [ -z "$region" ] || export AWS_DEFAULT_REGION="$region" AWS_REGION="$region"
@@ -215,28 +225,41 @@ ts_up() { # SECONDS to wait for a sign-in, 0 for ever. The flags must be the sam
 	root_do "$TAILSCALE" up --hostname="$ts_hostname" --accept-dns=false --accept-routes=false --ssh=false \
 		${wait[@]+"${wait[@]}"}
 }
-# The power-off this session set, taken back so that it cannot cut a build off. Another's (a
-# launcher's, set since) stays.
+# The power-off a session set, taken back so that it cannot cut a build off. Another's (a launcher's or
+# a build's own, set since) has another time, and stays.
 drop_timer() {
-	local usec off
-	off=$(field off)
-	usec=$(sed -n 's/^USEC=//p' "$scheduled" 2>/dev/null) || return 0
-	[[ "$usec" =~ ^[0-9]+$ && "$off" =~ ^[0-9]+$ ]] || return 0
-	usec=$((usec / 1000000 - off))
-	if [ "${usec#-}" -le 90 ]; then root_do shutdown -c >/dev/null 2>&1 || true; fi
+	local ours now
+	ours=$(cat "$T/power-off" 2>/dev/null) || return 0
+	now=$(sed -n 's/^USEC=//p' "$scheduled" 2>/dev/null) || now=""
+	if [ -n "$ours" ] && [ "$ours" = "$now" ]; then
+		root_do shutdown -c >/dev/null 2>&1 || note "WARNING: could not take back the session's power-off: sudo shutdown -c"
+	fi
+	rm -f "$T/power-off"
+}
+# The map's schema gets the build's name again. 1 when that could not be done or seen: the note
+# (.box-test/renamed) then stays for the next stop, start or yield.
+put_back() {
+	[ -e "$T/renamed" ] || return 0
+	# Another run's database by now: its schemas are its build's.
+	if [ "$(cat "$T/renamed")" = "$(box_run)" ]; then
+		case "$(psql_ "SELECT to_regnamespace('live') IS NOT NULL AND to_regnamespace('staging') IS NULL" 2>/dev/null)" in
+			t)
+				compose stop api >/dev/null 2>&1
+				psql_ "ALTER SCHEMA live RENAME TO staging" >/dev/null 2>&1 || return 1 ;;
+			f) ;;
+			*) return 1 ;;
+		esac
+	fi
+	rm -f "$T/renamed"
 }
 # Everything the session started, by whoever holds its lock. The database's schema goes back first.
 teardown() {
 	set +e
 	[ ! -e "$session" ] || set_field state ending
-	if [ "$(psql_ "SELECT to_regnamespace('live') IS NOT NULL AND to_regnamespace('staging') IS NULL" 2>/dev/null)" = t ]; then
-		compose stop api >/dev/null 2>&1
-		psql_ "ALTER SCHEMA live RENAME TO staging" >/dev/null ||
-			note "WARNING: the map's schema is still named live; the next start takes it as it is"
-	fi
-	# "*": without it, down leaves the four routers that are behind a profile.
+	put_back || note "WARNING: the map's schema may still be named live; the next start, stop or build looks again"
 	# The database gets its time to close; nothing else holds anything.
 	compose stop --timeout 120 postgis >/dev/null 2>&1
+	# "*": without it, down leaves the four routers that are behind a profile.
 	compose --profile "*" down --remove-orphans --timeout 10 >/dev/null 2>&1 || note "WARNING: docker compose down failed"
 	fw_down
 	root_do "$TAILSCALE" down >/dev/null 2>&1
@@ -244,16 +267,30 @@ teardown() {
 	[ ! -e "$session" ] || mv "$session" "$T/last-session"
 	set -e
 }
-# Ends the session another process holds: its holder is told to go, then this one has the lock.
-take_over() {
-	local pid
-	pid=$(field pid)
-	if held "$lock_file" && [[ "$pid" =~ ^[0-9]+$ ]] &&
-		[[ "$(tr '\0' ' ' <"/proc/$pid/cmdline" 2>/dev/null)" == *box-test* ]]; then
-		kill -TERM "$pid" 2>/dev/null || true
+# What a session left, by whoever has taken its lock. 1 when the database could not be put back.
+clear_up() {
+	[ -e "$session" ] || [ -e "$T/renamed" ] || return 0
+	if [ -e "$T/renamed" ] && ! psql_ "SELECT 1" >/dev/null 2>&1; then
+		compose up -d --wait --wait-timeout 300 postgis >/dev/null 2>&1 || true
 	fi
+	teardown
+	[ ! -e "$T/renamed" ]
+}
+# Ends the session another process holds: its holder is told to go, then this one has the lock. Told
+# again every 5 seconds, since one that has only just begun has not said yet who it is.
+take_over() {
+	local pid n sig=TERM
 	exec 9>>"$lock_file"
-	flock -w 300 9
+	for ((n = 0; n < 60; n++)); do
+		pid=$(field pid)
+		[ "$n" -lt 54 ] || sig=KILL
+		if held "$lock_file" && [[ "$pid" =~ ^[0-9]+$ ]] &&
+			[[ "$(tr '\0' ' ' 2>/dev/null <"/proc/$pid/cmdline")" == *box-test* ]]; then
+			kill "-$sig" "$pid" 2>/dev/null || true
+		fi
+		! flock -w 5 9 || return 0
+	done
+	return 1
 }
 sim_running() { held "$sim_lock"; }
 cut_sim() { # WHY
@@ -393,13 +430,13 @@ front_end() { # COMMIT
 		note "installing the front end's packages (npm ci)"
 		rm -rf "$T/npm" && mkdir -p "$nm" &&
 			cp "$build_dir/frontend/package.json" "$build_dir/frontend/package-lock.json" "$nm/" &&
-			quiet_fds "$DOCKER" run --rm -u "$(id -u):$(id -g)" -e HOME=/tmp -v "$nm:/app" -w /app "$image" \
+			quiet_fds "$DOCKER" run --rm --init -u "$(id -u):$(id -g)" -e HOME=/tmp -v "$nm:/app" -w /app "$image" \
 				npm ci --no-audit --no-fund </dev/null && touch "$nm/done" || return 1
 	fi
 	note "building the front end of commit ${1:0:12}"
 	rm -rf "$T/front"
 	mkdir -p "$out.part"
-	quiet_fds bash "$here/../beta/frontend-build.sh" --no-tests "$build_dir" "$nm/node_modules" "$out.part" \
+	quiet_fds bash "$here/../beta/frontend-build.sh" --no-tests --docker-opt --init "$build_dir" "$nm/node_modules" "$out.part" \
 		>"$T/front.log" 2>&1 || { tail -n 20 "$T/front.log" >&2; return 1; }
 	mv "$out.part" "$out"
 }
@@ -424,24 +461,43 @@ live() { # ADDRESS
 	[[ $# = 1 && "$at" =~ $origin_re ]] || die "usage: box-test.sh live https://NAME (the live site's address, nothing after the name)"
 	mkdir -p "$T"
 	echo "$at" >"$T/live"
-	status_
+	echo "box-test: from the next start, the test site links back to $at"
+}
+# The base map is the run's when its stamp says what the run's own fetch_basemap.sh would write.
+base_map_stamp() {
+	RM_COVERAGE_AREAS=$areas sh "$build_dir/scripts/fetch_basemap.sh" --print-stamps 2>/dev/null |
+		sed -n 's/^\.region\.source //p'
 }
 base_map() {
-	[ ! -f "$data_root/basemap/region.pmtiles" ] || return 0
-	note "fetching the base map for ${areas}"
-	quiet_fds "$DOCKER" run --rm --quiet -u 10001:10001 -e "DATA_ROOT=$data_root" -e "RM_COVERAGE_AREAS=$areas" \
-		-v "$data_root/basemap:$data_root/basemap" -v "$data_root/backups/basemap:$data_root/backups/basemap" \
-		-v "$build_dir/scripts/fetch_basemap.sh:/fetch_basemap.sh:ro" --entrypoint sh "$CURL_IMAGE" /fetch_basemap.sh </dev/null
+	local want
+	want=$(base_map_stamp) || want=""
+	if [ -n "$want" ] && [ -s "$data_root/basemap/region.pmtiles" ] &&
+		[ "$(cat "$data_root/basemap/.region.source" 2>/dev/null)" = "$want" ]; then return 0; fi
+	quiet_fds env CLOUD_DATA_ROOT="$data_root" bash "$here/box-extra.sh" basemap "$build_dir" "$areas" "$T/basemap"
+}
+# The day may be another (fetch_basemap.sh takes one near a day that is gone), the areas may not.
+has_base_map() {
+	local want got
+	want=$(base_map_stamp) || return 1
+	got=$(cat "$data_root/basemap/.region.source" 2>/dev/null) || return 1
+	[ -s "$data_root/basemap/region.pmtiles" ] && [ -n "$want" ] && [ "${got##* }" = "${want##* }" ]
 }
 extras_in() { # what the run made beside the map; each is left out without harm
-	local extras="$runs/$run/extras" from
+	local extras="$runs/$run/extras" from to="$data_root/basemap/contours.pmtiles"
 	from="$extras/contours/contours.pmtiles"
-	if [ -s "$from" ] && ! cmp -s "$from" "$data_root/basemap/contours.pmtiles"; then
-		{ root_do cp "$from" "$data_root/basemap/contours.pmtiles" &&
-			root_do chmod a+r "$data_root/basemap/contours.pmtiles"; } || note "WARNING: no topo lines: the copy failed"
+	if ! has_contours; then
+		rm -f "$T/contours.run"
+		if [ ! -s "$from" ]; then
+			# An earlier run's, whose areas may be others. A copy: that run's folder has its own.
+			root_do rm -f "$to"
+		elif root_do cp "$from" "$to.part" && root_do chmod a+r "$to.part" && root_do mv "$to.part" "$to"; then
+			echo "$url" >"$T/contours.run"
+		else
+			note "WARNING: no topo lines: the copy failed"
+		fi
 	fi
 	from="$extras/photon/photon.tar"
-	if [ -s "$from" ] && [ "$(cat "$T/photon.run" 2>/dev/null)" != "$url" ]; then
+	if [ -s "$from" ] && ! has_photon; then
 		if [ "$(free_bytes)" -lt $(($(stat -c %s "$from") + min_free_gb * 1073741824)) ]; then
 			note "WARNING: no place search: too little room to unpack its index"
 			return 0
@@ -459,6 +515,14 @@ extras_in() { # what the run made beside the map; each is left out without harm
 }
 free_bytes() { "$DF" -B1 --output=avail "$data_root" | tail -n1 | tr -d ' '; }
 has_photon() { [ "$(cat "$T/photon.run" 2>/dev/null)" = "$url" ]; }
+has_contours() { [ "$(cat "$T/contours.run" 2>/dev/null)" = "$url" ] && [ -s "$data_root/basemap/contours.pmtiles" ]; }
+lacks() { # what the site goes without, in words
+	local out=""
+	has_base_map || out+=", base map"
+	has_contours || out+=", topo lines"
+	has_photon || out+=", place search"
+	echo "${out#, }"
+}
 # Each named service answers on the stack's own network, asked from the api's container.
 answers() { # SECONDS NAME...
 	local limit=$1 s
@@ -494,11 +558,30 @@ bring_up() { # api | routers | photon ...
 	[[ " ${want[*]} " != *" api "* ]] || answers "${CLOUD_TEST_READY_S:-300}" "${ask[@]}"
 }
 
+# A long step of start, in the background, so that a TERM (a build's yield) is acted on at once and
+# not when the step has ended. In a process group of its own, which start_failed ends.
+child=""
+long() {
+	local rc=0
+	set -m
+	"$@" </dev/null 8>&- 9>&- &
+	child=$!
+	set +m
+	wait "$child" || rc=$?
+	child=""
+	return "$rc"
+}
 mine=0
 start_failed() {
 	local rc=$?
 	trap - EXIT
+	trap '' TERM INT
 	sf_fail_open
+	if [ -n "$child" ]; then
+		cut_child "$child"
+		# The one container that does not end with its command.
+		quiet_fds "$DOCKER" rm -f rm-box-basemap >/dev/null 2>&1 || true
+	fi
 	# Never for a session file an earlier one left: this one may have refused because a build runs.
 	if [ "$rc" != 0 ] && [ "$mine" = 1 ]; then
 		note "stopping what was started"
@@ -512,7 +595,6 @@ start() {
 	while [ $# -gt 0 ]; do
 		case "$1" in
 			--hours) [[ "${2:-}" =~ ^([1-9]|1[0-2])$ ]] || die "--hours takes a whole number from 1 to 12"; hours=$2; shift 2 ;;
-			--serve) serve=1; shift ;;
 			--no-serve) serve=0; shift ;;
 			-*) die "unknown option $1" ;;
 			*) [ -z "$asked" ] || die "one RUN only"; asked=${1%/}; shift ;;
@@ -531,6 +613,7 @@ start() {
 	fi
 	trap start_failed EXIT
 	trap 'exit 143' TERM
+	trap 'exit 130' INT
 	sf_begin box-test $((serve == 1 ? 11 : 8))
 
 	# Before the timer, since setting it would replace a build's own.
@@ -540,10 +623,15 @@ start() {
 	sf_pass
 	sf_test "the box powers itself off in $hours hours, whatever happens"
 	off=$(($(date +%s) + hours * 3600))
-	root_do shutdown -P "+$((hours * 60))" "RouteMaker box-test: the session's time is up" >/dev/null 2>&1 ||
-		die "could not schedule the power-off; nothing was started"
 	printf 'pid=%s\nstate=starting\noff=%s\nserve=%s\nstarted=%s\n' "$$" "$off" "$serve" "$(date +%s)" >"$session"
 	mine=1
+	# Not cut between the two: yield can only take back a power-off that is written down.
+	trap '' TERM INT
+	root_do shutdown -P "+$((hours * 60))" "RouteMaker box-test: the session's time is up" >/dev/null 2>&1 ||
+		die "could not schedule the power-off; nothing was started"
+	sed -n 's/^USEC=//p' "$scheduled" 2>/dev/null >"$T/power-off" || true
+	trap 'exit 143' TERM
+	trap 'exit 130' INT
 	rm -f "$T/reclaimed" "$T/cut"
 	# Reinstalled, so that the idle stop knows a session's lock.
 	root_do bash "$here/box-idle-stop.sh" install >/dev/null 2>&1 || note "WARNING: could not install the idle stop (box-idle-stop.sh)"
@@ -582,10 +670,11 @@ start() {
 	sf_test "the database is this run's"
 	# What the build left running comes back with the box (the rebuild's worker); it goes first.
 	compose rm -sf rebuild worker api caddy >/dev/null 2>&1 || true
-	compose up -d --wait --wait-timeout 300 postgis >/dev/null 2>&1 || die "the database did not start"
+	long compose up -d --wait --wait-timeout 300 postgis >/dev/null 2>&1 || die "the database did not start"
 	[ "$(psql_ "SELECT count(DISTINCT build_id) || ' ' || max(build_id) FROM valhalla_upstream")" = "1 $build" ] ||
 		die "the database does not serve build $build"
 	schemas=$(psql_ "SELECT (to_regnamespace('live') IS NOT NULL)::int || ' ' || (to_regnamespace('staging') IS NOT NULL)::int || ' ' || (to_regnamespace('live_old') IS NOT NULL)::int")
+	case "$schemas" in "0 1 "* | "1 0 "*) echo "$url" >"$T/renamed" ;; esac
 	case "$schemas" in
 		"0 1 "*) psql_ "ALTER SCHEMA staging RENAME TO live" >/dev/null ;;
 		"1 0 "*) ;; # a session the power cut off
@@ -599,7 +688,7 @@ start() {
 		die "the stack has no network"
 	bridge="br-${bridge:0:12}"
 	fw_up "$bridge" || die "could not set the box's firewall"
-	bring_up api || die "the api did not start"
+	long bring_up api || die "the api did not start"
 	# Tried for real: any answer, a refusal too, means it was reached.
 	# shellcheck disable=SC2016 # python's
 	out=$(compose exec -T api python3 -c 'import socket
@@ -614,7 +703,7 @@ print("tried")' </dev/null) || out=failed
 	sf_pass
 	if [ "$serve" = 1 ]; then
 		sf_test "Tailscale is signed in, with HTTPS on"
-		ts_up 60 >/dev/null 2>&1 || die "Tailscale is not signed in on this box (or its key ran out): run box-test.sh setup"
+		long ts_up 60 >/dev/null 2>&1 || die "Tailscale is not signed in on this box (or its key ran out): run box-test.sh setup"
 		read -r name ip <<<"$(quiet_fds "$TAILSCALE" status --json | python3 -I -c 'import json, sys
 s = json.load(sys.stdin)["Self"]
 four = [a for a in s.get("TailscaleIPs") or [] if "." in a]
@@ -623,25 +712,26 @@ print(s.get("DNSName", "").rstrip(".") or "-", four[0] if four else "-")')" || t
 			die "Tailscale gave this box no name and address (MagicDNS off?)"
 		mkdir -p "$T/tls" "$T/caddy"
 		# A certificate still good for longer than any session is kept.
-		out=$(root_do "$TAILSCALE" cert --min-validity 24h --cert-file "$T/tls/site.crt" --key-file "$T/tls/site.key" "$name" 2>&1) ||
-			die "no certificate: $(tail -n1 <<<"${out//$name/<name>}"). Is HTTPS on for the tailnet (docs/OPERATIONS.md, \"The test box\")?"
+		long root_do "$TAILSCALE" cert --min-validity 24h --cert-file "$T/tls/site.crt" --key-file "$T/tls/site.key" "$name" >"$T/cert.log" 2>&1 ||
+			die "no certificate: $(tail -n1 "$T/cert.log" | sed "s/$name/<name>/g"). Is HTTPS on for the tailnet (docs/OPERATIONS.md, \"The test box\")?"
 		sf_pass
 		sf_test "the front end of the run's commit"
-		front_end "$commit" || die "it did not build (above)"
+		long front_end "$commit" || die "it did not build (above)"
 		{ rm -rf "$T/site" && cp -a "$T/front/$commit" "$T/site" && mark_page "$T/site/index.html" "$build" "$off"; } ||
 			die "could not put the front end in place"
 		grep -rqs 'routemaker-test-map' "$T/site/assets" ||
-			note "this commit's app is older than the TEST MAP line, so the corner says Beta"
+			note "this commit's app is older than the Test map chip, so the corner says Beta"
 		sf_pass
-		base_map || note "WARNING: no base map: the fetch failed. The map's own lines still show"
-		extras_in
+		long base_map || note "WARNING: the base map could not be fetched. The map's own lines still show"
+		long extras_in
 		write_caddyfile "$build_dir/Caddyfile" "$T/Caddyfile" || die "the run's Caddyfile has no site line to add the certificate to"
 		write_compose "$name" "$ip"
 		sf_test "the site answers over HTTPS at its Tailscale name"
-		bring_up api routers photon || die "a service did not answer (above)"
-		compose up -d --no-deps caddy || die "the edge did not start"
-		site_answers "$name" "$ip" || die "no answer over HTTPS; the edge's log: $(compose logs --no-color --tail 3 caddy 2>&1 | tail -n1 | cut -c1-300)"
+		long bring_up api routers photon || die "a service did not answer (above)"
+		long compose up -d --no-deps caddy || die "the edge did not start"
+		long site_answers "$name" "$ip" || die "no answer over HTTPS; the edge's log: $(compose logs --no-color --tail 3 caddy 2>&1 | tail -n1 | cut -c1-300)"
 		sf_pass
+		set_field missing "$(lacks)"
 		set_field address "https://$name/"
 	fi
 	# The keeper has the lock from here (its fd 9), and this script lets go of it.
@@ -649,7 +739,7 @@ print(s.get("DNSName", "").rstrip(".") or "-", four[0] if four else "-")')" || t
 	for ((n = 0; n < 100; n++)); do [ "$(field state)" != ready ] || break; sleep 0.1 9>&-; done
 	[ "$(field state)" = ready ] || die "the session's keeper did not start"
 	exec 9>&-
-	trap - EXIT TERM
+	trap - EXIT TERM INT
 	status_
 	sf_finish 0
 }
@@ -670,25 +760,26 @@ site_answers() { # NAME IP
 }
 
 # --- status ------------------------------------------------------------------------------
-status_() {
+status_() { # three lines at most; test-box.sh reads them
+	local at line
 	if ! held "$lock_file"; then
-		echo "session: none"
-	else
-		run=$(field run) url=$(field url)
-		echo "session: $(field state), run ${run:-?}, build $(field build), off at $(clock "$(field off)") at the latest"
-		if [ -n "$(field address)" ]; then
-			echo "site: $(field address)"
-			if [ -f "$data_root/basemap/region.pmtiles" ]; then echo "base map: yes"; else echo "base map: NO, a plain background"; fi
-			if [ -f "$data_root/basemap/contours.pmtiles" ]; then echo "topo lines: yes"; else echo "topo lines: no, the run made none"; fi
-			if has_photon; then echo "place search: yes"; else echo "place search: no, the run made none"; fi
+		if held "$build_lock"; then
+			echo "site: not up; a map build is running"
+		elif build_waits; then
+			echo "site: not up; a map build waits to be carried on"
 		else
 			echo "site: not up"
 		fi
+		return 0
 	fi
-	if held "$build_lock"; then echo "build: running"; elif build_waits; then echo "build: a run waits to be carried on"; fi
-	[ ! -e "$T/sim" ] || sim_line
-	if [ -e "$T/armed" ]; then echo "started by hand: brings the site up by itself"; else echo "started by hand: stays quiet (box-test.sh arm)"; fi
-	if [ -n "$(live_site)" ]; then echo "link back to the live site: yes"; else echo "link back to the live site: no (box-test.sh live https://NAME)"; fi
+	at=$(field address) line=$(field state)
+	if [ "$line" != ready ]; then echo "site: ${line:-starting}"; else echo "site: ${at:-not up}"; fi
+	[ -n "$(field off)" ] || return 0
+	line="off by $(clock "$(field off)"), sooner if unused. Map: $(field run)"
+	if sim_running; then line+=". Simulation $(sed -n 's/^name=//p' "$T/sim" 2>/dev/null || true) is running"; fi
+	echo "$line"
+	line=$(field missing)
+	[ -z "$line" ] || echo "missing: $line"
 }
 sim_line() {
 	local v
@@ -700,6 +791,15 @@ sim_line() {
 	else
 		echo "simulation: $(v name) ended, exit $(v rc); sent: $(v sent)"
 	fi
+}
+
+summary() {
+	local out
+	[ -e "$T/sim" ] || die "no simulation has left a summary"
+	sim_line # first: test-box.sh waits for it to change
+	! sim_running || return 0
+	out=$(sed -n 's/^out=//p' "$T/sim")
+	cat "${out:-/nonexistent}/SUMMARY.md" 2>/dev/null || die "it left no summary"
 }
 
 # --- sim ---------------------------------------------------------------------------------
@@ -732,21 +832,22 @@ sim() {
 		setsid nohup bash "$self" run-sim "$@" </dev/null >>"$T/box-test.log" 2>&1 &
 		for ((n = 0; n < 100; n++)); do [ ! -e "$T/sim" ] || break; sleep 0.1; done
 		[ -e "$T/sim" ] || die "the simulation did not start; the log is $T/box-test.log"
-		note "$name is running; follow it with: box-test.sh status"
+		note "$name is running; follow it with: box-test.sh summary"
 	else
 		run_sim "$@"
 	fi
 }
 # A TERM, then a KILL, to a simulation and all it started here (it leads its own process group).
+# As root: a step of start may be one of sudo's.
 # shellcheck disable=SC2329 # invoked by run_sim's trap
 cut_child() {
 	local n
-	kill -TERM -- "-$1" 2>/dev/null || return 0
+	root_do kill -TERM -- "-$1" 2>/dev/null || return 0
 	for ((n = 0; n < ${CLOUD_TEST_CUT_S:-30}; n++)); do
-		kill -0 -- "-$1" 2>/dev/null || return 0
+		root_do kill -0 -- "-$1" 2>/dev/null || return 0
 		quiet_fds sleep 1
 	done
-	kill -KILL -- "-$1" 2>/dev/null || true
+	root_do kill -KILL -- "-$1" 2>/dev/null || true
 }
 run_sim() {
 	local name=$1 stamp out rc=0 pid cpus mem dest sent=no old
@@ -802,10 +903,18 @@ run_sim() {
 }
 
 # --- setup and boot ----------------------------------------------------------------------
+last_line() {
+	local rc=$?
+	trap - EXIT
+	sf_finish "$rc"
+	exit "$rc"
+}
 setup() {
 	local codename keyring=$root/usr/share/keyrings/tailscale-archive-keyring.gpg state
-	sf_begin box-test 4
 	mkdir -p "$T"
+	sf_log_to "$T/box-test.log"
+	sf_begin box-test 4
+	trap last_line EXIT
 	! held "$build_lock" || die "BUILD IN PROGRESS: box-rebuild.sh is running; run setup when it is done"
 	sf_test "Tailscale is installed, from its own package source"
 	if ! command -v "$TAILSCALE" >/dev/null 2>&1; then
@@ -852,9 +961,7 @@ print("yes" if s.get("CertDomains") else "no")') || state=unknown
 	EOU
 	{ root_do "$SYSTEMCTL" daemon-reload && root_do "$SYSTEMCTL" enable routemaker-box-test.service >/dev/null 2>&1; } ||
 		die "could not enable the boot unit"
-	touch "$T/armed"
 	sf_pass
-	sf_finish 0
 }
 boot() {
 	local waited=0
@@ -868,7 +975,6 @@ boot() {
 		power_off
 		return 0
 	fi
-	[ -e "$T/armed" ] || { note "not armed; the test site stays down"; return 0; }
 	while [ "$waited" -lt "${CLOUD_TEST_GRACE_S:-180}" ]; do
 		if "$PGREP" -f -- 'ssm-document-worker|ssm-session-worker' >/dev/null 2>&1; then
 			note "someone is sending this box commands; the box is theirs"
@@ -879,7 +985,7 @@ boot() {
 		waited=$((waited + 5))
 	done
 	for ((n = 0; n < 60; n++)); do ! "$DOCKER" info >/dev/null 2>&1 || break; sleep 5; done
-	start --serve
+	start
 }
 yield_() {
 	local check=0 name
@@ -890,44 +996,42 @@ yield_() {
 		echo "box-test: the simulation ${name:-?} is running on this box, until $(clock "$(field off)") at the latest. Wait, or end it: box-test.sh stop --no-power-off" >&2
 		return 1
 	fi
-	if ! held "$lock_file"; then
-		# A session the power cut off left the schema renamed. Only this same run (its --refire) reads it
-		# again; another run restores a new database.
-		if [ "$check" = 0 ] && [ -e "$session" ]; then
-			if [ "$(field url)" = "${1:-}" ]; then
-				note "putting back what a test session left"
-				compose up -d --wait --wait-timeout 300 postgis >/dev/null 2>&1 || return 1
-				take_over || return 1
-				teardown
-			else
-				rm -f "$session"
-			fi
-		fi
+	if [ "$check" = 1 ]; then
+		! held "$lock_file" || echo "box-test: a test session is up; the build will end it"
 		return 0
 	fi
-	if [ "$check" = 1 ]; then echo "box-test: a test session is up; the build will end it"; return 0; fi
-	note "a build is starting: ending the test session"
-	take_over || return 1
+	if held "$lock_file" || [ -e "$session" ] || [ -e "$T/renamed" ]; then
+		note "a build is starting: ending the test session, or what one left"
+		take_over || { echo "box-test: the test session does not let go of the box" >&2; return 1; }
+	fi
+	# Also one that outlived its session: it would end the build.
 	drop_timer
-	teardown
-	note "the test session is over; the box stays up"
+	clear_up && return 0
+	# Only the same run (its --refire) reads this database again; another restores its own.
+	if [ "$(cat "$T/renamed")" = "${1:-}" ]; then
+		echo "box-test: the test session's database did not start, so this run's map could not be put back; look with: docker ps -a" >&2
+		return 1
+	fi
+	rm -f "$T/renamed"
 }
 stop() {
 	local power=1
 	if [ "${1:-}" = --no-power-off ]; then power=0; shift; fi
 	[ $# = 0 ] || die "usage: box-test.sh stop [--no-power-off]"
-	! held "$build_lock" || die "BUILD IN PROGRESS: box-rebuild.sh is running; it powers the box off itself"
 	mkdir -p "$T"
+	sf_log_to "$T/box-test.log"
 	sf_begin box-test 1
-	sf_test "the session is over, and the map's database is as the build left it"
+	trap last_line EXIT
+	! held "$build_lock" || die "BUILD IN PROGRESS: box-rebuild.sh is running; it powers the box off itself"
+	[ "$power" = 0 ] || ! build_waits ||
+		die "BUILD IN PROGRESS: a run on this box waits to be carried on (its @reboot line), so the box is left on. To stop it all the same, use the EC2 console"
+	sf_test "the session is over"
 	cut_sim "the session was stopped by hand"
 	take_over || die "the session's keeper does not let go; try again"
-	if [ -e "$session" ]; then
-		if ! psql_ "SELECT 1" >/dev/null 2>&1; then compose up -d --wait --wait-timeout 300 postgis >/dev/null 2>&1 || true; fi
-		teardown
-	fi
+	clear_up || true # it says so
 	sf_pass
 	[ "$power" = 1 ] || note "the box stays up; its own power-off stays set"
+	trap - EXIT
 	sf_finish 0
 	[ "$power" = 0 ] || power_off
 }
@@ -944,11 +1048,9 @@ case "$action" in
 	boot) boot ;;
 	yield) yield_ "$@" ;;
 	status) status_ ;;
-	summary) out=$(sed -n 's/^out=//p' "$T/sim" 2>/dev/null) || true; cat "${out:-/nonexistent}/SUMMARY.md" 2>/dev/null || die "no simulation has left a summary" ;;
+	summary) summary ;;
 	stop) stop "$@" ;;
-	arm) mkdir -p "$T"; touch "$T/armed"; status_ ;;
-	disarm) rm -f "$T/armed"; status_ ;;
 	live) live "$@" ;;
 	-h | --help) sed -n '2,/^set -E/p' "$0" | sed '$d; s/^# \{0,1\}//' ;;
-	*) die "usage: box-test.sh setup | start | sim | status | summary | stop | arm | disarm | live (--help says more)" ;;
+	*) die "usage: box-test.sh setup | start | sim | status | summary | stop | live (--help says more)" ;;
 esac

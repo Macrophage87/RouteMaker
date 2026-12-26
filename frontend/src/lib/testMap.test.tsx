@@ -4,8 +4,8 @@ import assert from "node:assert/strict";
 import { click, render } from "../testSupport/render.ts";
 import { BetaChip } from "./betaBanner.ts";
 
-const OFF = 1_798_300_920;
-const offAt = new Date(OFF * 1000).toLocaleTimeString([], { hour: "numeric", minute: "2-digit" });
+const OFF = 1_798_058_520; // 2026-12-23, 3:42 PM in New York
+const TEXT = "Test map Dec 23, off by 3:42 PM";
 
 function served(content: string): void {
   const meta = document.createElement("meta");
@@ -18,10 +18,16 @@ afterEach(() => document.head.querySelector('meta[name="routemaker-test-map"]')?
 test("on the test box the chip says which map it is and when the box goes off, to a screen reader too", async () => {
   served(`20261223T101010Z;${OFF}`);
   const screen = await render(<BetaChip enabled />);
-  const chip = screen.button(`TEST MAP 20261223T101010Z, off at ${offAt}`);
-  assert.equal(chip.textContent, `TEST MAP 20261223T101010Z, off at ${offAt}`);
+  const chip = screen.button(TEXT);
+  assert.equal(chip.textContent, TEXT);
   await click(chip);
   assert.match(screen.text(), /routes may use some paths/, "it still opens the beta notice");
+});
+
+test("a map made late in the evening has New York's date, not the next day's", async () => {
+  served(`20261224T031010Z-2;${OFF}`);
+  const screen = await render(<BetaChip enabled />);
+  assert.equal(screen.button(TEXT).textContent, TEXT);
 });
 
 test("everywhere else the chip is Beta, named Beta notice", async () => {
