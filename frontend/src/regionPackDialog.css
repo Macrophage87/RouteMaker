@@ -1,0 +1,230 @@
+/* Settings' maps for no signal, the popout (RegionPackDialog.tsx), loaded with it. */
+.region-pack-dialog {
+  --pack-map-bg: #f3f4f6;
+  --pack-ground: #cdd2da;
+  /* What moves above the lists is made up for by hand (listsTop). */
+  overflow-anchor: none;
+  box-sizing: border-box;
+  width: min(440px, calc(100vw - 32px));
+  padding-top: 0;
+  /* From the top, not centered: growing at its foot, it never moves a button from under a finger. */
+  margin-top: max(env(safe-area-inset-top, 0px), min(6vh, 48px));
+  margin-bottom: 0;
+  max-height: calc(100dvh - 2 * max(env(safe-area-inset-top, 0px), min(6vh, 48px)));
+}
+:root.theme-dark .region-pack-dialog {
+  --pack-map-bg: #14171c;
+  --pack-ground: #3b414d;
+}
+.region-pack-dialog p {
+  margin: 0;
+}
+.region-pack-top {
+  background: var(--bg);
+}
+/* The map stays in view while the lists scroll, where the screen is tall enough for both. */
+@media (min-height: 700px) {
+  .region-pack-top {
+    position: sticky;
+    top: 0;
+    z-index: 1;
+  }
+  .region-pack-dialog {
+    scroll-padding-top: 360px;
+  }
+}
+.region-pack-title {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 10px 0;
+}
+.region-pack-title h2 {
+  margin: 0;
+}
+.region-pack-map {
+  display: block;
+  width: 100%;
+  height: auto;
+  max-height: 60vh;
+  background: var(--pack-map-bg);
+  border: 1px solid var(--swatch-border);
+  border-radius: 8px;
+  cursor: pointer;
+  touch-action: manipulation;
+  -webkit-tap-highlight-color: transparent;
+}
+.region-pack-map .ground {
+  fill: var(--pack-ground);
+}
+.region-pack-map .kept {
+  fill: var(--accent);
+  fill-opacity: 0.7;
+}
+.region-pack-map .picked,
+.region-pack-map .picked-edge {
+  fill: none;
+  stroke: var(--text);
+  stroke-width: 2.5;
+  stroke-linecap: square;
+}
+.region-pack-map .picked-edge {
+  stroke: var(--bg);
+  stroke-width: 5;
+}
+.region-pack-here {
+  fill: var(--accent);
+  stroke: var(--bg);
+  stroke-width: 2.5;
+}
+.region-pack-town circle {
+  fill: var(--text);
+}
+.region-pack-town text {
+  fill: var(--text);
+  font-size: 11px;
+  paint-order: stroke;
+  stroke: var(--bg);
+  stroke-width: 3px;
+}
+.region-pack-under {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  min-height: 60px;
+  color: var(--text-muted);
+}
+.region-pack-under button {
+  flex: none;
+  min-height: 44px;
+}
+.region-pack-card {
+  position: relative;
+  overflow: hidden;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  min-height: 76px;
+  padding: 12px;
+  border: 1px solid var(--swatch-border);
+  border-radius: 10px;
+  background: var(--bg-soft);
+}
+.region-pack-card p {
+  flex: 1 1 8rem;
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+.region-pack-card strong {
+  font-size: 1.1rem;
+}
+.region-pack-card button {
+  flex: none;
+  min-height: 48px;
+}
+.region-pack-bar {
+  position: absolute;
+  inset: auto 0 0;
+  height: 4px;
+  background: var(--border);
+}
+.region-pack-bar span {
+  display: block;
+  height: 100%;
+  background: var(--accent);
+}
+#sheet-settings dialog.region-pack-dialog h3 {
+  margin: 20px 0 0;
+  font-size: 1rem;
+  font-weight: 700;
+  color: var(--text);
+  letter-spacing: normal;
+  text-transform: none;
+}
+.region-pack-date {
+  color: var(--text-muted);
+}
+.region-pack-list {
+  list-style: none;
+  padding: 0;
+  margin: 0;
+}
+.region-pack-area {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 6px 0;
+  border-bottom: 1px solid var(--border);
+}
+.region-pack-area.on-map {
+  box-shadow: inset 4px 0 var(--accent);
+}
+.region-pack-area button {
+  flex: none;
+  min-height: 44px;
+}
+.region-pack-dialog .region-pack-area .region-pack-words {
+  flex: 1 1 auto;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  justify-content: center;
+  padding: 4px 0;
+  border: 0;
+  background: none;
+  color: var(--text);
+  font: inherit;
+  text-align: start;
+}
+.region-pack-area.on-map .region-pack-words {
+  padding-inline-start: 12px;
+}
+.region-pack-area .region-pack-words span {
+  color: var(--text-muted);
+}
+.region-pack-alls {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 12px;
+}
+.region-pack-alls button {
+  min-height: 44px;
+}
+#sheet-settings dialog.region-pack-dialog h3.region-pack-group {
+  margin-top: 8px;
+}
+.region-pack-dialog .region-pack-group button {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  width: 100%;
+  min-height: 48px;
+  padding: 0;
+  border: 0;
+  border-bottom: 1px solid var(--border);
+  border-radius: 0;
+  background: none;
+  color: var(--text);
+  font: inherit;
+}
+/* Along your rides: the switch and its limit. */
+.region-pack-rides {
+  margin-top: 16px;
+  padding-bottom: 8px;
+  border-bottom: 1px solid var(--border);
+}
+.region-pack-rides p {
+  margin: -6px 0 10px;
+  color: var(--text-muted);
+}
+.region-pack-rides .switch {
+  width: 100%;
+}

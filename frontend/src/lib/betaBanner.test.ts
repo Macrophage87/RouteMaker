@@ -64,7 +64,7 @@ test("Escape or the chip again closes it, and the focus goes back to the chip", 
 test("for reports it links the public Discord, and in small print the how-to-join page (owner, 2026-10-25, 2026-11-06)", () => {
   assert.equal(
     BETA_BANNER_TEXT,
-    "Beta: until the next map update, routes may use some paths where bikes aren't allowed. Something wrong? Tell us on",
+    "Beta: routes may use some paths where bikes aren't allowed. Something wrong? Tell us on",
   );
   assert.equal(BETA_DISCORD_URL, "https://discord.gg/Qwz6BEt6gc");
   assert.equal(BETA_SIGNUP_URL, "/about/android-beta.html");

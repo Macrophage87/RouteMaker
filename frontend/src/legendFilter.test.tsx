@@ -674,7 +674,7 @@ test("the map's mountain-bike corner key stays a passive key: nothing to press, 
     // A difficulty faded from Layers: the corner key still names every look, and still has nothing to press.
     await click(layers.button("Level 4 (red)"));
     assert.deepEqual(mapLevelFilter().mtb, [4]);
-    assert.equal(key.container.querySelectorAll("li").length, MTB_ROWS.length);
+    assert.equal(key.container.querySelectorAll("li").length, MTB_ROWS.length + 1, "and the ATV trails' yellow edge");
     assert.equal(key.container.querySelectorAll(".legend-faded").length, 0);
     assert.equal(key.container.querySelectorAll("button").length, 0);
   }));
@@ -691,7 +691,11 @@ test("the mountain-bike keys show each trail's sign, not dashes, and name the si
     // Each row's swatch and the corner key's draw the sign on a solid line, in the order of the rows.
     for (const screen of [layers, key]) {
       const signs = [...screen.container.querySelectorAll("svg .mtb-sign")].map((g) => g.getAttribute("class")!.replace("mtb-sign mtb-sign-", ""));
-      assert.deepEqual(signs, ["ring", "circle", "square", "diamond", "double-diamond"]);
+      assert.deepEqual(signs, ["ring", "circle", "square", "diamond", "double-diamond", "ring"]);
+      // The last is a trail shared with ATVs: its edge and its sign's outline yellow, said in words; no other row's.
+      const rows = [...screen.container.querySelectorAll("li")];
+      assert.deepEqual(rows.map((row) => row.querySelectorAll('[stroke="#ffd60a"]').length), [0, 0, 0, 0, 0, 2]);
+      assert.equal(rows.at(-1)!.textContent, "Shared with ATVs");
       assert.equal(screen.container.querySelectorAll("svg [stroke-dasharray]").length, 0, "no dashes");
       assert.ok(!/dash/i.test(screen.text()), screen.text());
     }

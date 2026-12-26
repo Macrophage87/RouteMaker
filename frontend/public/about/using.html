@@ -727,27 +727,34 @@ Level 2 at first), and Paved and gravel or Paved only rides no mountain-bike tra
 Run, the share-bike and transit ride types. Kept in the plan's link
 and its GPX file.</li>
 <li><strong>ATV trails</strong> (Plan, Mountain Bike, off unless you turn it on) lets a route use trails shared with ATVs and
-dirt bikes; a permit may be required. It does nothing until the next map update. See
+dirt bikes; a permit may be required. See
 <a href="/about/trails.html">Mountain Bike, Mountain Goat and Gravel</a>.</li>
 <li><strong>Cargo</strong> asks what you carry: Carrying cargo, or Cargo with passengers.</li>
 <li><strong>Rider and bike weight</strong> (Settings, Riding) makes climbs cost what they cost you;
 it is kept private.</li>
 <li><strong>Map for no signal</strong> (Settings, Riding) says what is on this phone or computer; <strong>Manage</strong>
-opens a map of the areas, where you download, update or delete one area or all of them. With no signal, a ride finds its way back to the route
-anywhere in a downloaded area, and Go plans a new route there too, shown as an <strong>Offline route</strong>: planned
-on the phone, it does not know closures or traffic lights (our phone router prices only each stretch's stress), and it
+opens a map to tap: the areas, the long routes and what is on the phone, each to download, update or delete. Maps overlap; what two of them
+share is downloaded once. With no signal, a ride finds its way back to the route
+anywhere on a downloaded map, and Go plans a new route there too, shown as an <strong>Offline route</strong>: planned
+on the phone, it does not know closures or traffic lights, and goes by each stretch's stress alone; from the next map update it counts hard junctions too. It
 is planned again on the server once there is a signal. Go plans it only when the planner cannot be reached, for a bike
 of your own from place to place, at the ride type's own settings (not transit, a share bike, a loop, a set
 distance, or a moved stress slider or load). With no signal, the search finds
 Home, Work, favorites and recent places (kept on the phone while signed in, cleared on sign-out) and the downloaded
-area's streets and named places. Each is downloaded again when the map is rebuilt: with a signal, the phone checks
-in the background about twice a day (our default), and downloads only an area that changed, on Wi-Fi or a computer.
+maps' streets and named places.</li>
+<li><strong>Along your rides</strong> is the map of the rides you plan. On a route of 10 miles [16 km] or more, a line above
+Start offers what the phone lacks along it. With <strong>Add maps for rides I plan</strong> on (Manage; off at first), it is
+added on Wi-Fi by itself once a route has been on screen for 15 seconds, or when you start or save it; on mobile data or
+an iPhone, which does not say what it is on, you are still asked. It keeps up to 250 MB, or the limit you choose; past that, the parts used
+longest ago are deleted. Maps you downloaded yourself never are. These figures are our defaults.</li>
+<li><strong>Maps update when the map does:</strong> with a signal, the phone checks
+in the background about twice a day (our default), and downloads only what changed, on Wi-Fi or a computer.
 On mobile data, a data saver or an iPhone, Go and Plan say <strong>Map for no signal is out of date</strong>
-instead, with Update; Close hides it until a newer map. The maps hold map data only, nothing about you.</li>
+instead, with Update; Close hides it until a newer map. Which parts your rides used, and when, stays on the phone.</li>
 <li><strong>Avoid stairs on walks</strong> (Settings, Riding) keeps the walks of Walk, Run, Bikeshare and transit trips off
 flights of steps where a step-free way, such as a ramp or an elevator, is near. Off unless you turn it on; kept on
 this device.</li>
-<li><strong>Show bike lanes on high-stress roads</strong> (Layers, Traffic stress) draws the painted
+<li><strong>Show bike lanes on high-stress roads</strong> (Layers, Choose layers, Traffic stress) draws the painted
 lanes on LTS 4 and Avoid roads and counts them in the route's totals. Off unless you turn it on.</li>
 <li>When you are not signed in, a plan whose points are more than about 93 mi [150 km] apart asks
 you to confirm before it is planned.</li>
@@ -1317,7 +1324,7 @@ signal the phone finds a rough way back with its turns ("No signal: a rough way 
 offline."); it is planned again properly once the signal returns. After Go round, that way keeps off the road you marked
 closed. If there is none, the ride says "No way round found." and asks again once the signal returns, if the closed road is
 still ahead. The rough way back is drawn stretch by stretch
-in each one's stress color, so a calm path stays calm up to a busy crossing, and a sidewalk ridden as one is drawn as gray concrete, as on a planned route. An area downloaded in
+in each one's stress color, so a calm path stays calm up to a busy crossing, and a sidewalk ridden as one is drawn as gray concrete, as on a planned route. A map downloaded in
 <strong>Map for no signal</strong> (Settings, Riding) does the same beyond that mile.</li>
 <li><strong>Pauses to save battery:</strong> a ride pauses after 10 minutes staying in one place once you
 have arrived, and Roam after 10 minutes without moving; in a browser, either also pauses after 10 minutes out of
@@ -1374,14 +1381,14 @@ ride</a>.</li>
 
 </div></details>
 <h2 id="layers">Layers and the road panel</h2>
-<p>Layers turns the map's extras on and off: traffic stress, water and restrooms, stations, bikeshare,
-sights and trails. Each has its own key. Press and hold a road (or right-click it) to see why it got its stress
+<p>Under <strong>Show on the map</strong>, pick Standard, Simple, Trails, Training or Sightseeing.
+<strong>Choose layers</strong> has every switch, each with its own key. Press and hold a road (or right-click it) to see why it got its stress
 level.</p>
 <figure id="fig-use-layers" class="has-narrow">
 <div class="fig-scroll fig-wide" tabindex="0" role="group" aria-label="Diagram, scrolls sideways on a narrow screen">
 <svg viewBox="0 0 760 256" role="img" aria-labelledby="fig-use-layers-t fig-use-layers-d" focusable="false" style="min-width:547px">
 <title id="fig-use-layers-t">The Layers sheet</title>
-<desc id="fig-use-layers-d">Layers has one row per section, each with one switch and its own key inside: Traffic stress, Water and restrooms, Rail stations, Bikeshare and e-bikes, Places to see, and Trails and terrain (in Go and Plan, Trails, terrain and training, with interval stretches). Plan
+<desc id="fig-use-layers-d">Under Choose layers, Layers has one row per section, each with one switch and its own key inside: Traffic stress, Water and restrooms, Rail stations, Bikeshare and e-bikes, Places to see, and Trails and terrain (in Go and Plan, Trails, terrain and training, with interval stretches). Plan
 also has Scenic and Potential closures, Go and Plan have Survey spots, and Mass Ride has federal land.</desc>
 <defs><marker id="ah-use-layers" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path class="ah" d="M0,0 L10,5 L0,10 z"/></marker></defs>
 <rect class="bxa" x="10" y="12" width="230" height="32" rx="6"/>
@@ -1413,7 +1420,7 @@ also has Scenic and Potential closures, Go and Plan have Survey spots, and Mass 
 <div class="fig-narrow">
 <svg viewBox="0 0 320 568" role="img" aria-labelledby="fig-use-layers-n-t fig-use-layers-n-d" focusable="false">
 <title id="fig-use-layers-n-t">The Layers sheet</title>
-<desc id="fig-use-layers-n-d">Layers has one row per section, each with one switch and its own key inside: Traffic stress, Water and restrooms, Rail stations, Bikeshare and e-bikes, Places to see, and Trails and terrain (in Go and Plan, Trails, terrain and training, with interval stretches). Plan
+<desc id="fig-use-layers-n-d">Under Choose layers, Layers has one row per section, each with one switch and its own key inside: Traffic stress, Water and restrooms, Rail stations, Bikeshare and e-bikes, Places to see, and Trails and terrain (in Go and Plan, Trails, terrain and training, with interval stretches). Plan
 also has Scenic and Potential closures, Go and Plan have Survey spots, and Mass Ride has federal land.</desc>
 <defs><marker id="ah-use-layers-n" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path class="ah" d="M0,0 L10,5 L0,10 z"/></marker></defs>
 <rect class="bxa" x="10" y="8" width="240" height="36" rx="6"/>
@@ -1451,8 +1458,21 @@ also has Scenic and Potential closures, Go and Plan have Survey spots, and Mass 
 <details class="more"><summary>More: Layers and the road panel</summary>
 <div class="more-body">
 
+<h3>Show on the map</h3>
+<ul>
+<li><strong>Standard</strong>: traffic stress, water and stations, plus the
+<a href="/about/trails.html#layers">layers your ride type adds</a>.</li>
+<li><strong>Simple</strong>: traffic stress alone.</li>
+<li><strong>Trails</strong>: traffic stress, water, mountain-bike trails and topo lines.</li>
+<li><strong>Training</strong>: traffic stress, water, climbs and interval stretches.</li>
+<li><strong>Sightseeing</strong>: Standard plus places to see, without your ride type's layers.</li>
+<li><strong>My map</strong>: change any switch and your own mix is kept here, on this device.</li>
+</ul>
+<p>In Plan, <strong>Save my map</strong> keeps My map under a name, up to 10, and <strong>Edit my maps</strong>
+renames or deletes them. Go lists them too. Signed in, they are on every device you sign in on. A layer's own
+settings, such as which climbs show, stay as you set them. The Mass Ride map has its switches alone.</p>
 <h3>The map key</h3>
-<p>In Go, Layers opens with a short <strong>Map key</strong> in plain words: the stress levels, from "Calm:
+<p>In Go, Layers has a short <strong>Map key</strong> in plain words: the stress levels, from "Calm:
 comfortable for everyone" to "Best avoided". From zoom 15 the right half of a level's swatch is its half step. Under
 them, to read and not to tap, are the edges of an off-road path, a protected and a painted bike lane, and a Metro
 station's dot, colored by its line. Tap a level
@@ -1532,7 +1552,7 @@ road (LTS 3 or higher) crossing it, no sharp turn, and flat or uphill. Bollards 
 counted. A path or unpaved way that winds in a run of tight bends is left out (our default); a gentle curve, or a
 paved road, is not. A stretch lying mostly along a longer one ridden the same way (a loop road's
 sidepath) is left out, the longer kept. The pink deepens with the minutes, from pink through magenta to plum (pink to lavender on the dark map), in
-five bands the key lists: 3 to 5, 5 to 8, 8 to 12, 12 to 20 and 20 or more. Arrows mark one that holds one way only. There are 28,226 stretches in all (measured on the map built December 23, 2026).
+five bands the key lists: 3 to 5, 5 to 8, 8 to 12, 12 to 20 and 20 or more. Arrows mark one that holds one way only. There are 59,208 stretches in all (measured on the map built December 25, 2026).
 LTS 4 and Avoid roads are never one. With it on, <strong>Show intervals from</strong> picks 3, 5, 8, 12 or 20 minutes (our defaults),
 kept on this device. With a mouse, resting on a stretch shows a card: its length, rise and grade, about how many
 minutes, given as a rough guess with the speed it assumes (18 mph on the flat, slower up a climb; real speed
@@ -1567,8 +1587,7 @@ communities are shaded warm brown from zoom 14, and a start, stop or end inside 
 moved to its gate. Every named green place is named on
 the map: big parks such as Rock Creek Park from further out, cemeteries, smaller parks and golf courses close in.</li>
 <li><strong>Wilderness areas</strong> are tinted green-gray with a dashed edge and named with "No bikes". Federal law
-bars bikes there, except on the few routes a national park opens, such as Old Ingraham Highway in the Everglades.
-Until the next map update, a route can still use a trail inside one.</li>
+bars bikes there, except on the few routes a national park opens, such as Old Ingraham Highway in the Everglades.</li>
 </ul>
 <h3>Finding things on the map</h3>
 <ul>
@@ -1616,7 +1635,7 @@ mark for each fact from a record and a hollow one for each estimate (our default
 as "Suburban: about 1,600 people and about 390 jobs within half a mile" (from the 2020 Census and the
 Census Bureau's job counts). Where a road has no counts, the line says just Urban or Rural. The band is a label only; whether the road is urban or rural, from Census
 urban areas <span class="cite">(<a href="#ref-12" aria-label="Source 12">12</a>)</span>, is what the level reads. In DC, pavement from DDOT's survey
-shows too; it does not change the level either. DDOT's bus lanes show too, and that bikes may use them; information only. From the next map update, a road nobody counted shows an estimate, marked as one. Paths and trails have no facts.</li>
+shows too; it does not change the level either. DDOT's bus lanes show too, and that bikes may use them; information only. A road nobody counted shows an estimate, marked as one. Paths and trails have no facts.</li>
 <li><strong>Use this spot:</strong> <strong>Set as start</strong>, <strong>Add as stop</strong> (it asks for a name) or
 <strong>Set as end</strong> and, signed in, <strong>Save to Favorites</strong>. Home is set from the Home sheet.</li>
 <li><strong>Street View</strong>, the newest Mapillary photo facing along the road where there is one <span class="cite">(<a href="#ref-13" aria-label="Source 13">13</a>)</span>, and <strong>Edit in
@@ -2259,17 +2278,17 @@ default).</li>
 </div></details>
 <h2 id="sources">Sources</h2>
 <ol class="refs">
-  <li id="ref-1">RouteMaker source: <a href="https://github.com/Macrophage87/RouteMaker/blob/v0.51.0/frontend/src/app/Go.tsx">Screens</a> (frontend/src/app/Go.tsx), <a href="https://github.com/Macrophage87/RouteMaker/blob/v0.51.0/frontend/src/app/Planner.tsx">Planner.tsx</a>, <a href="https://github.com/Macrophage87/RouteMaker/blob/v0.51.0/frontend/src/RideMode.tsx">RideMode.tsx</a>, <a href="https://github.com/Macrophage87/RouteMaker/blob/v0.51.0/frontend/src/GpxPanel.tsx">GpxPanel.tsx</a>, <a href="https://github.com/Macrophage87/RouteMaker/blob/v0.51.0/frontend/src/courseFiles.ts">courseFiles.ts</a>, <a href="https://github.com/Macrophage87/RouteMaker/blob/v0.51.0/frontend/src/app/Sheets.tsx">Sheets.tsx</a> (v0.51.0).</li>
+  <li id="ref-1">RouteMaker source: <a href="https://github.com/Macrophage87/RouteMaker/blob/v0.52.0/frontend/src/app/Go.tsx">Screens</a> (frontend/src/app/Go.tsx), <a href="https://github.com/Macrophage87/RouteMaker/blob/v0.52.0/frontend/src/app/Planner.tsx">Planner.tsx</a>, <a href="https://github.com/Macrophage87/RouteMaker/blob/v0.52.0/frontend/src/RideMode.tsx">RideMode.tsx</a>, <a href="https://github.com/Macrophage87/RouteMaker/blob/v0.52.0/frontend/src/GpxPanel.tsx">GpxPanel.tsx</a>, <a href="https://github.com/Macrophage87/RouteMaker/blob/v0.52.0/frontend/src/courseFiles.ts">courseFiles.ts</a>, <a href="https://github.com/Macrophage87/RouteMaker/blob/v0.52.0/frontend/src/app/Sheets.tsx">Sheets.tsx</a> (v0.52.0).</li>
   <li id="ref-2">NOAA Global Monitoring Laboratory. <a href="https://gml.noaa.gov/grad/solcalc/">Solar Calculator</a>. U.S. public domain.</li>
   <li id="ref-3">TopoGrafix. <a href="https://www.topografix.com/GPX/1/1/">GPX 1.1 schema</a> (1.1, 2004).</li>
   <li id="ref-4">Garmin. <a href="https://developer.garmin.com/fit/">FIT SDK: courses and course points</a>.</li>
   <li id="ref-5">District of Columbia. <a href="https://311.dc.gov/citizen/s/">DC 311 online</a>.</li>
-  <li id="ref-6">RouteMaker source: <a href="https://github.com/Macrophage87/RouteMaker/blob/v0.51.0/mobile/README.md">The Android app</a> (mobile/README.md) (v0.51.0).</li>
+  <li id="ref-6">RouteMaker source: <a href="https://github.com/Macrophage87/RouteMaker/blob/v0.52.0/mobile/README.md">The Android app</a> (mobile/README.md) (v0.52.0).</li>
   <li id="ref-7">Google. <a href="https://github.com/google/open-location-code/blob/main/Documentation/Specification/specification.md">Open Location Code Specification</a>.</li>
   <li id="ref-8">National Weather Service. <a href="https://www.weather.gov/documentation/services-web-api">API Web Service</a>. U.S. public domain.</li>
   <li id="ref-9">Open-Meteo. <a href="https://open-meteo.com/en/docs">Forecast API</a>. CC BY 4.0.</li>
-  <li id="ref-10">RouteMaker source: <a href="https://github.com/Macrophage87/RouteMaker/blob/v0.51.0/frontend/src/lib/geocode.ts">Search and weather rounding</a> (frontend/src/lib/geocode.ts), <a href="https://github.com/Macrophage87/RouteMaker/blob/v0.51.0/src/core/weather.py">src/core/weather.py</a> (v0.51.0).</li>
-  <li id="ref-11">RouteMaker source: <a href="https://github.com/Macrophage87/RouteMaker/blob/v0.51.0/src/core/calmer_later.py">The later calmer-route look and its corridors</a> (src/core/calmer_later.py) (v0.51.0).</li>
+  <li id="ref-10">RouteMaker source: <a href="https://github.com/Macrophage87/RouteMaker/blob/v0.52.0/frontend/src/lib/geocode.ts">Search and weather rounding</a> (frontend/src/lib/geocode.ts), <a href="https://github.com/Macrophage87/RouteMaker/blob/v0.52.0/src/core/weather.py">src/core/weather.py</a> (v0.52.0).</li>
+  <li id="ref-11">RouteMaker source: <a href="https://github.com/Macrophage87/RouteMaker/blob/v0.52.0/src/core/calmer_later.py">The later calmer-route look and its corridors</a> (src/core/calmer_later.py) (v0.52.0).</li>
   <li id="ref-12">U.S. Census Bureau. <a href="https://www.census.gov/geographies/mapping-files/time-series/geo/tiger-line-file.html">TIGER/Line Shapefiles, 2020 Urban Areas</a> (2024). U.S. public domain.</li>
   <li id="ref-13">Mapillary. <a href="https://www.mapillary.com/developer/api-documentation">API Documentation (API v4, images)</a>.</li>
   <li id="ref-14">District Department of Transportation. <a href="https://maps2.dcgis.dc.gov/dcgis/rest/services/DDOT/ProTrackPlusViews/MapServer/1">ProTrack+ capital projects</a>. DC GIS map service. CC BY 4.0. DC Water. <a href="https://geo.dcwater.com/arcgis/rest/services/Viewer/ActiveWorkZonesPublic/MapServer/0">Active work zones</a>. DC Water GIS map service. WSSC Water. <a href="https://gisportal.wsscwater.com/gis/rest/services/IYN/Water_Construction1/MapServer/0">Water main construction</a>. WSSC Water GIS map service.</li>
@@ -2281,13 +2300,13 @@ default).</li>
   <li id="ref-20">Fielding, Nottingham and Reschke. <a href="https://www.rfc-editor.org/rfc/rfc9110#section-7.1">HTTP Semantics</a> (RFC 9110, section 7.1, 2022). IETF.</li>
   <li id="ref-21">Morris Dworkin. <a href="https://csrc.nist.gov/pubs/sp/800/38/d/final">Recommendation for Block Cipher Modes of Operation: Galois/Counter Mode (GCM) and GMAC</a> (NIST SP 800-38D, 2007). National Institute of Standards and Technology.</li>
   <li id="ref-22">W3C Web Application Security Working Group. <a href="https://www.w3.org/TR/webcrypto/">Web Cryptography API Level 2</a> (Working Draft, AES-GCM and HKDF, 2026). W3C.</li>
-  <li id="ref-23">RouteMaker source: <a href="https://github.com/Macrophage87/RouteMaker/blob/v0.51.0/frontend/src/lib/rideSeal.ts">Ride link encryption</a> (frontend/src/lib/rideSeal.ts), <a href="https://github.com/Macrophage87/RouteMaker/blob/v0.51.0/src/core/ride_presence.py">server side, src/core/ride_presence.py</a> (v0.51.0).</li>
-  <li id="ref-24">RouteMaker source: <a href="https://github.com/Macrophage87/RouteMaker/blob/v0.51.0/src/core/feedback.py">Send feedback</a> (src/core/feedback.py) (v0.51.0).</li>
+  <li id="ref-23">RouteMaker source: <a href="https://github.com/Macrophage87/RouteMaker/blob/v0.52.0/frontend/src/lib/rideSeal.ts">Ride link encryption</a> (frontend/src/lib/rideSeal.ts), <a href="https://github.com/Macrophage87/RouteMaker/blob/v0.52.0/src/core/ride_presence.py">server side, src/core/ride_presence.py</a> (v0.52.0).</li>
+  <li id="ref-24">RouteMaker source: <a href="https://github.com/Macrophage87/RouteMaker/blob/v0.52.0/src/core/feedback.py">Send feedback</a> (src/core/feedback.py) (v0.52.0).</li>
 </ol>
 <p class="next">Next: <a href="/about/accessibility.html">Accessibility</a></p>
 </main>
 <footer>
-  <p>Part of RouteMaker's documentation. It describes version 0.51.0. The code is
+  <p>Part of RouteMaker's documentation. It describes version 0.52.0. The code is
   open source under the MIT license:
   <a href="https://github.com/Macrophage87/RouteMaker">github.com/Macrophage87/RouteMaker</a>.</p>
   <p><a href="/">Back to the map</a></p>

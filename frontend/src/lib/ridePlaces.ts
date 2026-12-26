@@ -104,6 +104,9 @@ export function setRideSpot(read: () => LonLat | null): void {
   spot = read;
 }
 
+/** That place, now; null before the app says how to read it. */
+export const rideSpot = (): LonLat | null => spot();
+
 /** Asks again, for a list that opens without the app drawing it anew (Plan's dialog): the start may have moved since. */
 export function lookAgain(): void {
   for (const listener of listeners) listener();
