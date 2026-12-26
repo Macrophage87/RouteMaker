@@ -941,6 +941,26 @@ def test_a_run_starts_no_page_past_its_budget_and_keeps_what_it_asked(live, monk
 
 
 @db
+def test_the_longest_unread_page_is_read_first(live, monkeypatch) -> None:
+    """Three runs with the same page's turn and time for one page each read all three."""
+    many = tuple(
+        agent.Source(f"p{n}", "Parks", f"{PAGE}/{n}", "Test County, Maryland") for n in range(3)
+    )
+    monkeypatch.setattr(agent, "SOURCES", many)
+    start = timezone.now().replace(minute=0)
+    read: list[str] = []
+    for minute in range(3):
+        ticks = iter([0, 0])
+        agent.run(
+            get=lambda url: read.append(url) or "<p>All open</p>",
+            client=Claude([]),
+            now=start + timedelta(minutes=minute),
+            clock=lambda ticks=ticks: next(ticks, agent.BUDGET_S + 1),
+        )
+    assert sorted(read) == [f"{PAGE}/{n}" for n in range(3)]
+
+
+@db
 def test_with_more_than_24_pages_each_leads_in_turn(live, monkeypatch) -> None:
     many = tuple(
         agent.Source(f"p{n}", "Parks", f"{PAGE}/{n}", "Test County, Maryland") for n in range(30)
