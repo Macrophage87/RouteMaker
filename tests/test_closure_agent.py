@@ -941,18 +941,27 @@ def test_a_run_starts_no_page_past_its_budget_and_keeps_what_it_asked(live, monk
 
 
 @db
-def test_the_longest_unread_page_is_read_first(live, monkeypatch) -> None:
-    """Three runs with the same page's turn and time for one page each read all three."""
+@pytest.mark.parametrize("broken", [False, True])
+def test_the_longest_untried_page_is_read_first(live, monkeypatch, broken) -> None:
+    """Three runs with the same page's turn and time for one page each try all three, also where
+    the first does not answer."""
     many = tuple(
         agent.Source(f"p{n}", "Parks", f"{PAGE}/{n}", "Test County, Maryland") for n in range(3)
     )
     monkeypatch.setattr(agent, "SOURCES", many)
     start = timezone.now().replace(minute=0)
     read: list[str] = []
+
+    def get(url):
+        read.append(url)
+        if broken and len(read) == 1:
+            raise TimeoutError
+        return "<p>All open</p>"
+
     for minute in range(3):
         ticks = iter([0, 0])
         agent.run(
-            get=lambda url: read.append(url) or "<p>All open</p>",
+            get=get,
             client=Claude([]),
             now=start + timedelta(minutes=minute),
             clock=lambda ticks=ticks: next(ticks, agent.BUDGET_S + 1),
