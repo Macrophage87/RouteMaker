@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { EMBED_COPIED, EMBED_COPY_FAILED, EMBED_HOME, EMBED_NOT_KEPT, embedCode, embedPressed, type EmbedPress } from "./embedCode.ts";
+import { EMBED_COPIED, EMBED_COPY_FAILED, EMBED_HOME, EMBED_NOT_KEPT, embedCode, embedLayers, embedPressed, type EmbedPress } from "./embedCode.ts";
 import type { Home } from "./myGo.ts";
 
 const ID = "0123456789abcdef0123456789abcdef";
@@ -15,6 +15,7 @@ function press(over: Partial<EmbedPress> = {}) {
     save,
     wait: "Update first",
     home: null,
+    layers: [],
     keep: () => (log.push("keep"), { id: ID, kept: Promise.resolve(true) }),
     notKept: () => void log.push("not kept"),
     copy: async (text) => (log.push(text), true),
@@ -26,6 +27,14 @@ const homeAt = (point: [number, number]) => ({ point, label: "Home" }) as unknow
 
 test("the code frames the route's own page, loads lazily and names itself", () => {
   assert.equal(CODE, `<iframe src="https://example.org/embed/${ID}" title="Route map, 1.0 mi (1.6 km)" width="100%" height="450" style="border:0" loading="lazy"></iframe>`);
+});
+
+test("the layers on in the rider's map are in the address, and read back from it", async () => {
+  const { done, log } = press({ layers: ["stress", "topo"] });
+  await done;
+  assert.ok(log[1].includes(`/embed/${ID}?layers=stress,topo"`));
+  assert.deepEqual(embedLayers("?layers=topo,stress,<b>"), ["stress", "topo"]);
+  assert.deepEqual(embedLayers(""), []);
 });
 
 test("a press keeps the line and copies the code before any wait, without the plan's fragment", async () => {

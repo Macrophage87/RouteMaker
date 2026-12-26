@@ -14,15 +14,26 @@ import type { SaveBody } from "./savedRoutes.ts";
 import { previewImageOk } from "./sharedRoutes.ts";
 
 export const EMBED_LABEL = (): string => t("Copy embed code");
-export const EMBED_HINT = (): string => t("A map for your website.");
+export const EMBED_HINT = (): string => t("For your website, with stress, trails and topo if on.");
 export const EMBED_COPIED = (): string => t("Embed code copied. Paste it into your page's HTML.");
 export const EMBED_COPY_FAILED = (): string => t("Could not copy the code. Select it below and copy it.");
 export const EMBED_HOME = (): string => t("Routes that start, end or stop at Home can't be embedded.");
 export const EMBED_NOT_KEPT = (): string => t("Route not saved, so the code won't work. Try again.");
 
+/** The map layers an embed can show (post/embedLayers.ts), as its address names them. */
+export const EMBED_LAYERS = ["stress", "mtb", "topo"] as const;
+export type EmbedLayer = (typeof EMBED_LAYERS)[number];
+
+/** The layers an embed's address asks for (`?layers=stress,topo`); anything else in it is left out. */
+export function embedLayers(search: string): EmbedLayer[] {
+  const asked = new URLSearchParams(search).get("layers")?.split(",") ?? [];
+  return EMBED_LAYERS.filter((layer) => asked.includes(layer));
+}
+
 /** The code: full width, and loaded only once a reader scrolls near it. Its title is what a screen reader says. */
-export function embedCode(origin: string, id: string, distanceM: number): string {
-  return `<iframe src="${origin}/embed/${id}" title="Route map, ${formatDistance(distanceM)}" width="100%" height="450" style="border:0" loading="lazy"></iframe>`;
+export function embedCode(origin: string, id: string, distanceM: number, layers: readonly EmbedLayer[] = []): string {
+  const query = layers.length > 0 ? `?layers=${layers.join(",")}` : "";
+  return `<iframe src="${origin}/embed/${id}${query}" title="Route map, ${formatDistance(distanceM)}" width="100%" height="450" style="border:0" loading="lazy"></iframe>`;
 }
 
 export const isEmbedCode = (text: string): boolean => text.startsWith("<iframe ");
@@ -34,6 +45,8 @@ export interface EmbedPress {
   /** What to say while `save` is null (lib/planFirst.ts). */
   wait: string;
   home: Home | null;
+  /** Those on in the rider's map now. */
+  layers: readonly EmbedLayer[];
   /** Sends the line to be kept (once per line); null where it cannot be (too large). */
   keep: () => { id: string; kept: Promise<boolean> } | null;
   /** The line was not kept: the next press sends it again. */
@@ -42,13 +55,13 @@ export interface EmbedPress {
 }
 
 /** The press: what to say, and the code to show for copying by hand ("" with none). */
-export async function embedPressed({ origin, save, wait, home, keep, notKept, copy }: EmbedPress): Promise<{ said: string; box: string }> {
+export async function embedPressed({ origin, save, wait, home, layers, keep, notKept, copy }: EmbedPress): Promise<{ said: string; box: string }> {
   if (!save) return { said: wait, box: "" };
   // As if signed out, so Home is checked here as well as by the server.
   if (!previewImageOk(save.line, save.inputs.points, home, false)) return { said: EMBED_HOME(), box: "" };
   const line = keep();
   if (!line) return { said: EMBED_NOT_KEPT(), box: "" };
-  const code = embedCode(origin, line.id, save.distance_m);
+  const code = embedCode(origin, line.id, save.distance_m, layers);
   // Inside the press, before the line is known to be kept: a browser refuses the clipboard after a wait.
   const copied = await copy(code);
   if (!(await line.kept)) {

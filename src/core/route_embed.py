@@ -11,6 +11,9 @@ It is the only page of the site another site may show in a frame (`frame-ancesto
 X-Frame-Options). Everything else keeps refusing, so nobody can lay the app, a sign-in or the admin
 under a page of their own. Nothing here acts for a rider: no form, no session read, no cookie set.
 
+`?layers=stress,mtb,topo` adds those of the app's layers, the ones on in the rider's map when they
+copied the code; the page's script reads it (frontend/src/post/embedLayers.ts).
+
 Home: the page names the shared link's id, which opens the whole line, so cutting Home out of the
 map would hide nothing. A route that starts, ends or stops in its owner's Home circle, or whose
 sharer's page said it does (`preview_image` False), has no map here at all, as a Featured routes
@@ -62,6 +65,11 @@ STYLE = (
     "gap:0 1rem;padding:0 .75rem;border-top:1px solid #d1d5db}"
     ".bar p{margin:.35rem 0}"
     ".bar a{display:inline-flex;align-items:center;min-height:44px;color:#1d4ed8;font-weight:700}"
+    ".key{display:flex;flex-wrap:wrap;gap:0 .75rem;margin:0;padding:.35rem .75rem;"
+    "font-size:.875rem;border-top:1px solid #d1d5db}"
+    ".key span{white-space:nowrap}"
+    ".key i{display:inline-block;width:1.25rem;height:.5rem;margin-right:.3rem;border:2px solid;"
+    "forced-color-adjust:none;vertical-align:middle}"
     ".gone{margin:auto;padding:1rem;text-align:center}"
 )
 
@@ -77,6 +85,47 @@ def _line(line) -> list[list[float]]:
     if (len(line) - 1) % step:
         kept = [*kept, line[-1]]
     return _coords(kept)
+
+
+# What the line's look reads of the route's answer (frontend/src/post/embedLayers.ts), and no more.
+# Not a Mass Ride's `rpm`: its capacity colors would not match the page's key, which is for stress.
+LOOK = {
+    "stress_spans": (
+        "from_m",
+        "to_m",
+        "tier",
+        "half",
+        "unpaved",
+        "rough",
+        "facility",
+        "sidewalk",
+    ),
+    "trail_levels": ("from_m", "to_m", "level"),
+    "trail_blazes": ("from_m", "to_m", "blaze"),
+    "road_hazards": ("from_m", "to_m", "kinds"),
+}
+NEEDED = {
+    "stress_spans": {"from_m", "to_m", "tier"},
+    "trail_levels": {"from_m", "to_m", "level"},
+    "trail_blazes": {"from_m", "to_m", "blaze"},
+    "road_hazards": {"from_m", "to_m", "kinds"},
+}
+
+
+def _look(row) -> dict:
+    """The route's ratings along its line, for its colors. Empty for an opened file's: its line is
+    the file's own, and its answer's ratings are along the route followed, which may differ."""
+    answer = row.answer if row.source == "plan" and isinstance(row.answer, dict) else {}
+    # A share's answer is the browser's own: anything not of the expected shape is left out.
+    look = {
+        name: [
+            {key: span[key] for key in keys if key in span}
+            for span in (answer.get(name) if isinstance(answer.get(name), list) else [])
+            if isinstance(span, dict) and NEEDED[name] <= span.keys()
+        ]
+        for name, keys in LOOK.items()
+    }
+    return {"distance_m": row.distance_m, **look} if look["stress_spans"] else {}
 
 
 def embeddable(row) -> bool:
@@ -126,6 +175,7 @@ def embed_page(request, route_id: str) -> HttpResponse:
     data = {
         "line": line,
         "stops": _coords(share_preview.route_points(row)[1:-1]),
+        "route": _look(row),
         "picture": f"/s/{row.pk}/preview.png",
     }
     title = share_preview.title(row)
