@@ -5,8 +5,12 @@
 #
 #   box-extra.sh contours|photon BUILD_DIR AREAS DIR
 #
-#   contours  scripts/build_contours.py for AREAS in GDAL's pinned image, capped at 2 GB, its
-#             downloads kept in DIR/work until it succeeds (a restart fetches nothing again).
+#   contours  scripts/build_contours.py for AREAS in GDAL's pinned image, its downloads kept in
+#             DIR/work until it succeeds (a restart fetches nothing again). Its memory cap is
+#             CLOUD_CONTOURS_MIB MiB, which box-rebuild.sh sets from what the box has left beside
+#             the rebuild (--contours-memory); run by hand without it, the box's memory less 8 GiB
+#             (our default, unmeasured), 2 GiB at least and 16 GiB at most. Measured figures:
+#             docs/OPERATIONS.md, "Topo lines and place search on the box".
 #             Writes DIR/contours.pmtiles
 #   photon    downloads GraphHopper's USA Photon dump and its .md5 into DIR (a stopped download
 #             is resumed), then scripts/import_photon.sh with AREAS: the md5 check, the trim to
@@ -16,8 +20,9 @@
 #             The download is made only because the launch named --photon: that flag is the
 #             owner's yes to this one download (docs/DEPLOYMENT.md, "Photon", step 1)
 #
-# Exits 0 once the file is written. Environment (for tests): CLOUD_DOCKER [docker],
-# CLOUD_CURL [curl], CLOUD_IMPORT_PHOTON [BUILD_DIR/scripts/import_photon.sh].
+# Exits 0 once the file is written. Environment: CLOUD_CONTOURS_MIB (above); for tests,
+# CLOUD_DOCKER [docker], CLOUD_CURL [curl], CLOUD_IMPORT_PHOTON [BUILD_DIR/scripts/import_photon.sh],
+# CLOUD_MEMINFO [/proc/meminfo].
 set -Eeuo pipefail
 
 [ $# = 4 ] || { echo "usage: box-extra.sh contours|photon BUILD_DIR AREAS DIR" >&2; exit 2; }
@@ -32,11 +37,20 @@ case "$job" in
 		# The image docs/OPERATIONS.md ("Topo lines") runs it in.
 		image=ghcr.io/osgeo/gdal:ubuntu-small-3.9.3
 		[ ! -s "$dir/contours.pmtiles" ] || { note "built before"; exit 0; }
+		mib=${CLOUD_CONTOURS_MIB:-}
+		if [ -z "$mib" ]; then
+			box=$(awk '/^MemTotal:/ { print int($2 / 1024) }' "${CLOUD_MEMINFO:-/proc/meminfo}" 2>/dev/null || true)
+			[[ "$box" =~ ^[1-9][0-9]*$ ]] || { note "cannot read the box's memory; set CLOUD_CONTOURS_MIB"; exit 2; }
+			mib=$((box - 8192))
+			[ "$mib" -ge 2048 ] || mib=2048
+			[ "$mib" -le 16384 ] || mib=16384
+		fi
+		[[ "$mib" =~ ^[1-9][0-9]*$ ]] || { echo "box-extra.sh: CLOUD_CONTOURS_MIB must be a whole number of MiB" >&2; exit 2; }
 		mkdir -p "$dir/out" "$dir/work"
 		"$DOCKER" rm -f rm-box-contours >/dev/null 2>&1 || true
-		note "building the topo lines for $areas"
+		note "building the topo lines for $areas, capped at $mib MiB"
 		"$DOCKER" run --rm --name rm-box-contours -u "$(id -u):$(id -g)" \
-			--memory 2g --memory-swap 2g -e RM_COVERAGE_AREAS="$areas" \
+			--memory "${mib}m" --memory-swap "${mib}m" -e RM_COVERAGE_AREAS="$areas" \
 			-v "$dir/out:/out" -v "$dir/work:/work" \
 			-v "$build/scripts/build_contours.py:/build_contours.py:ro" \
 			-v "$build/src/config/areas:/areas:ro" \

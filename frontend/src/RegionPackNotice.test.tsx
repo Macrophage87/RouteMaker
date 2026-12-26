@@ -7,7 +7,8 @@ import { gzipSync } from "node:zlib";
 import { act } from "react";
 import { click, render } from "./testSupport/render.ts";
 import { RegionPackNotice } from "./RegionPackNotice.tsx";
-import { PACK_ASK_EVERY_MS, clearPackOffer, downloads, keptPacks, packOffer, refreshKeptPacks, type PackStore } from "./lib/regionPack.ts";
+import { cutSquares, filesOf, listing as squareListing, madeNetwork, memoryStore as squareStore, squareServer } from "./testSupport/squareMaps.ts";
+import { PACK_ASK_EVERY_MS, addRide, clearPackOffer, forgetPackList, downloads, keptPacks, packOffer, refreshKeptPacks, type PackStore } from "./lib/regionPack.ts";
 
 const MB = 1024 * 1024;
 const fresh = gzipSync(JSON.stringify({ v: 1, nodes: [-77000000, 38900000, -77001000, 38900000], edges: [0, 1, 87, 2, 0, -1], names: [] }));
@@ -112,4 +113,22 @@ test("Close keeps it away for that map, and it comes back for the next one", asy
   await act(async () => void (await refreshKeptPacks(server, memoryStore(), NOW + 2 * PACK_ASK_EVERY_MS, { type: "cellular" }, true)));
   assert.match(screen.text(), /Map for no signal is out of date/);
   assert.ok(screen.button("Update (32 MB)"));
+});
+
+test("the maps along the rider's rides out of date: asked once, and Update brings them in", async () => {
+  localStorage.clear();
+  forgetPackList();
+  const [files, newer] = [filesOf(cutSquares(madeNetwork(60, 50))), filesOf(cutSquares(madeNetwork(60, 50, 9)))];
+  const now = squareServer({ files, list: squareListing(files, []) });
+  const store = squareStore();
+  assert.equal(await addRide([[-77.45, 38.8], [-76.6, 39.2]], now.fetcher, store), "kept");
+  now.files = newer;
+  now.list = squareListing(newer, [], "20270101T000000Z");
+  await refreshKeptPacks(now.fetcher, store, NOW, { type: "cellular" }, true);
+  const screen = await render(<RegionPackNotice fetcher={now.fetcher} store={store} />);
+  assert.match(screen.text(), /Map for no signal is out of date/);
+  await click(screen.button(/^Update/));
+  await settle();
+  assert.doesNotMatch(screen.text(), /out of date/);
+  assert.equal(keptPacks()[0].buildId, "20270101T000000Z");
 });

@@ -199,7 +199,7 @@ class Command(BaseCommand):
                 + f"; live segments restored from {settings.SEGMENT_SCHEMA_RETIRED}"
             ),
         )
-        # The offline packs of the map put back, or phones go on fetching the withdrawn one's
+        # The no-signal squares of the map put back, or phones go on fetching the withdrawn one's
         # for riding with no signal. A failure is a note: the rollback stands.
         if target[Variant.STANDARD] is not None:
             try:
@@ -207,11 +207,10 @@ class Command(BaseCommand):
                     settings.SEGMENT_SCHEMA_LIVE,
                     packs_dir(),
                     target[Variant.STANDARD],
-                    settings.COVERAGE_BBOX,
                 )
             except Exception as error:  # noqa: BLE001 - the rollback stands
                 self.stderr.write(
-                    f"the offline region packs were not built: {error}. Phones still get the "
+                    f"WARNING: the no-signal maps were not built: {error}. Phones still get the "
                     "withdrawn map's; build them: ./manage.py build_offline_packs"
                 )
         for variant in Variant:

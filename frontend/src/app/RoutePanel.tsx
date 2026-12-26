@@ -372,6 +372,8 @@ export interface RouteSectionProps {
   // `onHold`: held (or right-clicked), its link as a QR code (lib/broadcastQr.ts).
   broadcastRide: { onPress: () => void; onHold: () => void; note: { text: string; count: number } } | null;
   startRideRef: RefObject<HTMLButtonElement | null>;
+  /** The route's own map for no signal, offered above Start (RouteMapOffer.tsx); null while riding. */
+  mapOffer?: ReactNode;
   rideSize: number | undefined;
   setDials: Dispatch<SetStateAction<Dials>>;
   waterStatus: WaterStatus;
@@ -475,7 +477,7 @@ export const RouteSection = planScoped(function RouteSection(props: RouteSection
         )
       }
       pickerCount={pickerRows?.length ?? 0}
-      ride={{ onStart: startRide, onStartChoice: startChoice, busy: startBusy, onBroadcast: broadcastRide?.onPress ?? null, onBroadcastHold: broadcastRide?.onHold ?? null, broadcastNote: broadcastRide?.note, startRef: startRideRef, waits: props.startWaits }}
+      ride={{ onStart: startRide, onStartChoice: startChoice, busy: startBusy, onBroadcast: broadcastRide?.onPress ?? null, onBroadcastHold: broadcastRide?.onHold ?? null, broadcastNote: broadcastRide?.note, startRef: startRideRef, waits: props.startWaits, mapOffer: props.mapOffer }}
       rideSize={rideSizeOf({ rideSize })}
       onEnding={(ending) => setDials((d) => ({ ...d, ending }))}
       water={waterStatus === "ready" ? { items: waterAlong, onAddStop: addWaterStop } : null}
@@ -1031,7 +1033,7 @@ export const RouteSummary = planScoped(function RouteSummary({
   federal: readonly string[];
   narrow: boolean;
   /** Ride mode's Start ride (WEB-NAV-plan.md Q1): offered beside the totals and with the directions. */
-  ride: { onStart: () => void; onStartChoice?: (index: number) => void; busy?: boolean; waits?: "planning" | "offline"; onBroadcast?: (() => void) | null; onBroadcastHold?: (() => void) | null; broadcastNote?: { text: string; count: number }; startRef: RefObject<HTMLButtonElement | null> };
+  ride: { onStart: () => void; onStartChoice?: (index: number) => void; busy?: boolean; waits?: "planning" | "offline"; onBroadcast?: (() => void) | null; onBroadcastHold?: (() => void) | null; broadcastNote?: { text: string; count: number }; startRef: RefObject<HTMLButtonElement | null>; mapOffer?: ReactNode };
   onSelectJunction: (index: number) => void;
   /** The chart's scrub: the map point it reads, or null. */
   onScrub: (point: LonLat | null) => void;
@@ -1481,6 +1483,8 @@ export const RouteSummary = planScoped(function RouteSummary({
             is last on screen. */}
         {/* Always there, Start or not: Send link needs no ride (Share live comes with Start alone). */}
         <div className="actions start-ride go-start">
+          {/* Above them all, so nothing under it moves as it comes in. */}
+          {!go.peek && start && ride.mapOffer}
           {/* Go's two option Starts, above Start ride: they come in after the route, and above
               it Start ride stays where it is, at the sheet's bottom edge (the 2026-12-14 review, B3). */}
           {!go.peek && start && !noSim && ride.onStartChoice && (
@@ -1637,6 +1641,7 @@ export const RouteSummary = planScoped(function RouteSummary({
         </div>
       ) : (
         <div className="actions start-ride">
+          {start && ride.mapOffer}
           <RouteActions {...actions} start={start} live={live} compare={compare} />
           {/* Plan streamline (Stephen 2026-10-17): the how-to is Start's description, out of sight; the too-long line shows. */}
           {rideable && !iphone && !noSim ? <div className="visually-hidden">{startHint}</div> : !(part && noBike) && startHint}

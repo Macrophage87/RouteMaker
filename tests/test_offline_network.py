@@ -2,12 +2,14 @@
 
 from __future__ import annotations
 
+import gzip
 import json
 import math
 
 import pytest
 
-from core import offline_network, ratelimit
+from core import offline_network, offline_packs, ratelimit
+from pipeline import offline_squares
 from pipeline.offline_network import (
     AVOID_LEVEL2,
     EDGE_ONEWAY,
@@ -21,6 +23,7 @@ from pipeline.offline_network import (
     ridden_sidewalk,
     split_edges,
 )
+from pipeline.offline_turns import ENDS_MAX, EXTRAS, PRICES_FILE, NodePrices
 
 
 def test_bicycle_direction_reads_oneway_contraflow_and_its_own_tag():
@@ -220,12 +223,30 @@ def test_level_factors_rise_with_stress_and_follow_the_ride_type(settings):
 
     calm = level_factors("novice")
     fast = level_factors("fast")
-    assert len(calm) == 11
+    assert len(calm) == 15
     assert calm[2] == 1.0
     assert calm[2] <= calm[6] < calm[8] < calm[10]
     assert calm[10] >= 2 * calm[8]
     # A calmer ride type prices LTS 3 higher than a fast one.
     assert calm[6] > fast[6]
+    # The junctions' prices are the plan's own, and rise with the stress slider too.
+    from core import refine, routing
+
+    weight, red_s, avoid_s = level_factors("default", 70)[11:14]
+    assert weight == refine.intersection_weight(70) == 1.0
+    assert red_s == pytest.approx(refine.red_detour_s_for(70), abs=0.1)
+    assert avoid_s == pytest.approx(1800 / refine.QUIET_COST_FACTOR, abs=0.1)
+    assert level_factors("default", 0)[11] < weight and level_factors("default", 0)[12] < red_s
+    # The metres a longer route may add for each of LTS 3 it saves, as the plan's worth rule has it.
+    assert level_factors("default", 70)[14] == 1.0
+    assert level_factors("default", 100)[14] == refine.WORTH_DEFAULT
+    # Then the levels at each busier position of the plan's direct guard; none at the top.
+    assert (70, *offline_network.GUARD_STRESS) == routing.FIT_STRESS_LADDER
+    held = level_factors("default", 70)
+    assert held[15:26] == level_factors("default", 40)[:11]
+    assert held[26:] == level_factors("default", 0)[:11]
+    assert len(level_factors("default", 40)) == 26
+    assert len(level_factors("default", 0)) == len(level_factors("default", 100)) == 15
     # An unknown ride type is priced as Default.
     assert level_factors("no-such-type") == level_factors("default")
 
@@ -415,6 +436,49 @@ def test_a_refused_request_takes_no_slot(client, monkeypatch) -> None:
     ).status_code in (400, 415)
     assert _post(client, _line(5), HTTP_SEC_FETCH_SITE="cross-site", **headers).status_code == 403
     assert taken == []
+
+
+def test_the_corridor_carries_the_junction_prices_the_squares_were_cut_with(tmp_path, monkeypatch):
+    """It had none, so with no signal the way back crossed any road (2026-12-26)."""
+    ways = [
+        OfflineWay(10, (1, 5, 2), ((-77.1, 38.902), (-77.1, 38.9), (-77.1, 38.898)), 2, 0, 0, "A"),
+        OfflineWay(20, (3, 5, 4), ((-77.102, 38.9), (-77.1, 38.9), (-77.098, 38.9)), 8, 0, 0, "B"),
+    ]
+    north, south, west, east = (10, 1), (10, 2), (20, 3), (20, 4)
+    prices = [NodePrices(5, (north, south, west, east), ((0, 1, 80, 2), (0, 3, 40, 4)))]
+    out = tmp_path / "packs-x"
+    out.mkdir()
+    ((square, _),) = offline_squares.cut_squares(ways, (), out, tmp_path, prices).items()
+    monkeypatch.setattr(offline_network, "corridor_ways", lambda line, width: ways)
+    monkeypatch.setattr(offline_packs, "packs_dir", lambda: tmp_path)
+    monkeypatch.setattr(offline_packs, "manifest", lambda: {"dir": "packs-x"})
+    graph = offline_network.corridor_graph([(-77.1, 38.9)])
+    cut = json.loads(gzip.decompress((out / f"sq-{square}.json.gz").read_bytes()))
+
+    def moves(net):
+        """By the priced node: (the way ridden in, its other node, and out): price."""
+        turns, edges, at, found = net["turns"], net["edges"], 0, {}
+        node, count = turns["at"]
+        place = lambda n: tuple(net["nodes"][2 * n : 2 * n + 2])  # noqa: E731
+        ends = [
+            place(edges[i + 1 - side])
+            for i in range(0, len(edges), 6)
+            for side in (0, 1)
+            if edges[i + side] == node
+        ]
+        for move, price in zip(turns["moves"], turns["prices"], strict=True):
+            found[ends[move // ENDS_MAX], ends[move % ENDS_MAX]] = price
+            at += 1
+        assert at == count == 2
+        return found
+
+    assert sorted(moves(graph).values()) == [40 * EXTRAS + 4, 80 * EXTRAS + 2]
+    assert moves(graph) == moves(cut)
+    # A build from before the file, and no build at all: a network with no prices, as before.
+    (out / PRICES_FILE).unlink()
+    assert "turns" not in offline_network.corridor_graph([(-77.1, 38.9)])
+    monkeypatch.setattr(offline_packs, "manifest", lambda: None)
+    assert "turns" not in offline_network.corridor_graph([(-77.1, 38.9)])
 
 
 # --- The corridor read ---------------------------------------------------------------------------

@@ -2724,15 +2724,21 @@ def test_a_pass_stopped_inside_the_record_finishes_it(beta: Beta) -> None:
     assert "stop api worker" not in beta.calls()
 
 
-def test_prune_drops_a_half_written_dump(beta: Beta) -> None:
+def test_prune_drops_a_half_written_dump_and_a_fourth_pre_update_dump(beta: Beta) -> None:
     backups = beta.cd / "backups"
     backups.mkdir(parents=True, exist_ok=True)
     (backups / "pre-release-20261009T000000Z.dump.part").write_text("partial")
     (backups / "routemaker-20261009T000000Z.dump.age.part").write_text("partial")
+    swaps = [backups / f"pre-update-2026100{day}T000000Z.dump" for day in range(1, 5)]
+    for hours, dump in zip((40, 30, 20, 10), swaps, strict=True):
+        dump.write_text("dump")
+        os.utime(dump, (time.time() - hours * 3600,) * 2)
     beta.release("v0.2.0", {"src/core/a.py": "x = 2\n"})
     done = beta.agent("run", STUB_HAS_IMAGES="1", STUB_RUNNING="postgis")
     assert "deployed: v0.2.0" in beta.status(), done.stdout
     assert not list(backups.glob("*.part"))
+    # Of a map swap's dumps, the newest three stay.
+    assert [d.exists() for d in swaps] == [False, True, True, True]
 
 
 def test_every_pass_drops_pre_update_dumps_older_than_six_and_a_half_days(beta: Beta) -> None:
@@ -2743,15 +2749,18 @@ def test_every_pass_drops_pre_update_dumps_older_than_six_and_a_half_days(beta: 
     aged = backups / "pre-release-20261001T000000Z.dump"
     needed = backups / "pre-rollback-20261002T000000Z.dump"
     recent = backups / "pre-release-20261003T000000Z.dump"
-    for dump, days in ((aged, 7), (needed, 8), (recent, 6)):
+    # A map swap's, written here by receive-data.sh.
+    swap = backups / "pre-update-20261001T000000Z.dump"
+    recent_swap = backups / "pre-update-20261003T000000Z.dump"
+    for dump, days in ((aged, 7), (needed, 8), (recent, 6), (swap, 7), (recent_swap, 6)):
         dump.write_text("dump")
         os.utime(dump, (time.time() - days * 86400,) * 2)
     (beta.cd / "run-snapshot").write_text(f"{needed}\n")
 
     done = beta.agent("run", STUB_HAS_IMAGES="1", STUB_RUNNING="postgis")
 
-    assert not aged.exists(), done.stdout + done.stderr
-    assert needed.exists() and recent.exists()
+    assert not aged.exists() and not swap.exists(), done.stdout + done.stderr
+    assert needed.exists() and recent.exists() and recent_swap.exists()
 
 
 def test_the_handout_and_runbook_say_what_a_deploy_looks_like() -> None:
@@ -4358,6 +4367,16 @@ def test_a_new_maps_notes_are_posted_once_dated_the_day_it_went_live(beta: Beta)
     beta.agent("run", **env)
     assert len(_map_posts(beta)) == 1
     assert not (beta.tmp / "data-release.log").exists()  # no token: no data release
+
+
+def test_a_spot_fixed_copy_of_a_map_is_that_map(beta: Beta) -> None:
+    env = _map_notes_release(beta)
+    _map_live(beta, f"{MAP_BUILD}-1")  # manage.py spot_fix_routers
+    beta.agent("run", **env)
+    assert len(_map_posts(beta)) == 1 and f"map-changelog {MAP_BUILD} " in _map_posts(beta)[0]
+    _map_live(beta, f"{MAP_BUILD}-2")
+    beta.agent("run", **env)
+    assert len(_map_posts(beta)) == 1
 
 
 def test_a_map_without_its_notes_is_reported_not_posted(beta: Beta) -> None:

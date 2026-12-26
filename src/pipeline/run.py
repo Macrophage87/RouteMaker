@@ -108,7 +108,6 @@ from . import (
     mass_capacity,
     nps_roads,
     offline_network,
-    offline_packs,
     offline_places,
     overrides,
     promotion,
@@ -1190,6 +1189,8 @@ class RebuildContext:
     # (the roads they lie along, the reviewed list by way), worked out once
     # (`hazard_inputs`); None until then.
     hazard_inputs: tuple | None = None
+    # The nodes marked as signals (`signal_marks`); None until then.
+    signal_marks: dict | None = None
     # Sidewalks bicycles may not ride: the CBD rule (routemaker.cbd) and a state's or
     # city's law (pipeline.business_districts) (`BARRED_SIDEWALK_REASONS`).
     cbd_sidewalks: set[int] = field(default_factory=set)
@@ -1414,6 +1415,7 @@ class RebuildContext:
             "scenic_routes",
             "street_rails",
             "hazard_inputs",
+            "signal_marks",
             "no_bicycle",
             "border_nodes_by_way",
             "reviewer_surface_by_way",
@@ -5952,21 +5954,12 @@ def build_handlers(
             )
         return context.hazard_inputs
 
-    def inject_tags() -> None:
+    def signal_marks() -> dict[int, dict[str, str]]:
+        """The nodes the rebuild marks as signals, for the graphs and the offline junctions
+        (`offline_junctions.read_signs`), worked out once."""
+        if context.signal_marks is not None:
+            return context.signal_marks
         reference = context.require_reference()
-        context.work_dir.mkdir(parents=True, exist_ok=True)
-        classify_facilities()
-        save_context(checkpoint.FACILITIES)
-        # The sidewalk decision each graph's tags read (`decide_sidewalks`); built from the
-        # stored sets where a resumed rebuild has no decision kept.
-        sidewalk_sets = context.sidewalk_sets or SidewalkSets(
-            rides=context.sidewalk_rides,
-            links=context.sidewalk_links,
-            sidepaths=context.sidewalk_sidepaths,
-            last_resort=context.sidewalk_last_resort,
-            no_public_traffic=context.no_public_traffic_sidewalks,
-            calm_road_bike=context.calm_road_bike_sidewalks,
-        )
         # FOLLOWUP-SIGNAL-DERIVE: the nodes where a crossing way tagged as
         # signalised meets a road, marked so the transform makes them signals
         # (`pipeline.signals`). Every variant: the signal stands on the road
@@ -5994,6 +5987,25 @@ def build_handlers(
                 {AGENCY_SIGNALS_REPORT_NAME: agency_signals.report_csv(matched)},
                 "agency signals",
             )
+        context.signal_marks = signal_tags
+        return signal_tags
+
+    def inject_tags() -> None:
+        reference = context.require_reference()
+        context.work_dir.mkdir(parents=True, exist_ok=True)
+        classify_facilities()
+        save_context(checkpoint.FACILITIES)
+        # The sidewalk decision each graph's tags read (`decide_sidewalks`); built from the
+        # stored sets where a resumed rebuild has no decision kept.
+        sidewalk_sets = context.sidewalk_sets or SidewalkSets(
+            rides=context.sidewalk_rides,
+            links=context.sidewalk_links,
+            sidepaths=context.sidewalk_sidepaths,
+            last_resort=context.sidewalk_last_resort,
+            no_public_traffic=context.no_public_traffic_sidewalks,
+            calm_road_bike=context.calm_road_bike_sidewalks,
+        )
+        signal_tags = signal_marks()
 
         # Review RL-5: the ways whose posted speed every variant's extract carries as an
         # explicit mph (`variants.with_speed_units`), so the change shows in the
@@ -6698,9 +6710,14 @@ def build_handlers(
         # The segment rows, streamed into the staging table as they are made (`SegmentWriter`):
         # never held whole.
         segments = writers.SegmentWriter(context.staging_schema)
+        # Imported here: it needs Django's models, which the graph tools importing this module lack.
+        from . import offline_junctions
+
         # The road network a phone searches with no signal (`pipeline.offline_network`), streamed in
         # batches.
         offline_ways = writers.OfflineWayWriter(context.staging_schema)
+        # The public roads a bicycle may not ride: crossed all the same (`offline_junctions`).
+        barred: list[tuple] = []
         # An unnamed cycleway or path beside a named street is that street's bike lane
         # (v0.7.0 "Go riding fixes" item 4), or the path or sidewalk beside it where
         # people on foot share it (`facility.sidepath_name`), for the route description
@@ -6802,6 +6819,15 @@ def build_handlers(
             )
             if offline is not None:
                 offline_ways.add(offline)
+            elif way_map_class == "barred" and not trail and len(way.located) > 1:
+                barred.append(
+                    (
+                        way.osm_id,
+                        [way.node_ids[i] for i in way.located],
+                        way.coordinates,
+                        way.tags.get("name"),
+                    )
+                )
             for ordinal, piece in extract.iter_segments(way):
                 segments.add(
                     writers.segment_row(
@@ -6903,6 +6929,14 @@ def build_handlers(
         logger.info("segments marked with a hazard (cobbles, rails, ATVs): %d", hazard_ways)
         segments.close()
         logger.info("ways in the offline road network: %d", offline_ways.close())
+        logger.info(
+            "roads closed to bicycles and signs for its junctions: %d, %d",
+            *writers.write_offline_junctions(
+                context.staging_schema,
+                barred,
+                offline_junctions.read_signs(context.source_pbf, signal_marks()),
+            ),
+        )
         # The indexes the staging table was created without (`reset_segment_schema`),
         # now that its rows are in, and before anything below updates or joins them.
         create_segment_indexes(context.staging_schema)
@@ -7220,24 +7254,34 @@ def build_handlers(
             raise
 
     def reconcile_after_swap() -> None:
-        # The region packs for off-grid riding (core.offline_packs), from the map now live. The
-        # map is live whatever happens here: a failure is logged and the last packs stay listed
-        # (their manifest names the older build), never a failed rebuild. Before the drift
-        # report, so a failure there still leaves the packs built.
+        # The no-signal squares (core.offline_packs), from the map now live. The map is live
+        # whatever happens here, and the last squares stay listed (their manifest names the older
+        # build), but a failure fails this stage once the drift report is written, so the build's
+        # result names it. Before the drift report, so a failure there still leaves them built.
+        from . import offline_packs  # as `offline_junctions`, which it reads
+
+        not_built: Exception | None = None
         try:
             offline_packs.build_packs(
                 _setting("SEGMENT_SCHEMA_LIVE"),
                 Path(context.tiles_dir) / "offline-packs",
                 context.build_id,
-                _setting("COVERAGE_BBOX"),
+                deadline=context.deadline,
             )
-        except Exception:  # noqa: BLE001 - logged; the swap already stands
-            logger.exception("offline region packs not built; the previous packs stay served")
+        except Exception as error:  # noqa: BLE001 - raised below, after the drift report
+            logger.exception("no-signal squares not built; the previous ones stay served")
+            not_built = error
         context.drift_report = reconcile.drift_report(
             context.build_id,
             _setting("SEGMENT_SCHEMA_LIVE"),
             _setting("SEGMENT_SCHEMA_RETIRED"),
         )
+        if not_built is not None:
+            raise offline_packs.SquaresNotBuilt(
+                f"no-signal squares not built ({type(not_built).__name__}: {not_built}); phones "
+                "keep the last map's. Fix the cause, then run manage.py build_offline_packs, and "
+                "manage.py predraw_stress_tiles, which this rebuild did not reach"
+            ) from not_built
 
     order = list(Stage)
 
