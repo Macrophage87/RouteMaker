@@ -68,6 +68,7 @@ def test_each_category(tags, category):
     [
         {"historic": "memorial", "memorial": "plaque"},
         {"historic": "memorial", "memorial": "bench"},
+        {"historic": "memorial", "memorial": "ghost_bike"},  # its own file
         {"historic": "building"},  # not an attraction
         {"leisure": "garden", "garden:type": "residential"},
         {"leisure": "garden", "garden:type": "community"},
@@ -124,6 +125,123 @@ def test_a_covered_bridge_is_marked_and_named_as_the_bridge():
     assert notable.covered is False and "cv" not in mod.document([notable])["points"][0]
 
 
+@pytest.mark.parametrize(
+    "mapped, person",
+    [
+        ("Alice Example", "Alice Example"),
+        ('Ann "Annie" Example', 'Ann "Annie" Example'),
+        ("Ghost Bike Memorial for Alice Example", "Alice Example"),
+        ("Ghost bike in memory of Alice Example", "Alice Example"),
+        ("Alice Example Ghost Bike", "Alice Example"),
+        ("Alice Example's Ghost Bike Memorial", "Alice Example"),
+        ("Alice Example (ghost bike)", "Alice Example"),
+        ("Alice Example Memorial", "Alice Example"),
+        ("Forrest White", "Forrest White"),
+        ("Ghost Bike Memorial", None),
+        ("Ghost Bike", None),
+        ("White Bike", None),
+        ("Dead cyclist Intersection", None),
+        ("Memorial to an unknown cyclist", None),
+        ("  ", None),
+        (None, None),
+    ],
+)
+def test_the_person_a_ghost_bike_names(mapped, person):
+    assert mod.person_of(mapped) == person
+
+
+@pytest.mark.parametrize(
+    "tags, person",
+    [
+        ({"subject": 'Alice "Al" Example'}, 'Alice "Al" Example'),
+        (
+            {"description": "Ghost bike in memory of Alice Example, 33, hit on a day."},
+            "Alice Example",
+        ),
+        ({"description": "Ghost bike in memory of Dr. Al Example, 53"}, "Dr. Al Example"),
+        ({"name": "Ghost Bike", "description": "Ghost bike for Alice Example"}, "Alice Example"),
+        ({"description": "Ghost bike memorial for an unidentified cyclist killed here."}, None),
+        ({"description": "Alice Example rode here"}, None),
+        ({"inscription": "A loved one was killed here."}, None),
+    ],
+)
+def test_the_person_is_read_from_the_other_tags_when_no_name_is_mapped(tags, person):
+    assert mod.person_on(tags) == person
+
+
+def test_a_ghost_bike_keeps_its_place_and_the_persons_name_only():
+    """The owner, 2026-12-26: "Don't drop the ghost bikes, but they should be something other than
+    siteseeing", "Put the person's name if known"."""
+    tags = {
+        "historic": "memorial",
+        "memorial": "ghost_bike",
+        "name": "Alice Example",
+        "description": "Ghost bike in memory of Someone Else, 40",
+        "start_date": "2020-01-01",
+        "website": "https://news.example/crash",
+    }
+    named = mod.ghost_bike("n2", tags, *IN)
+    unnamed = mod.ghost_bike("n1", {"memorial": "ghost_bike"}, *IN)
+    assert mod.ghost_bikes_document([named, unnamed])["points"] == [
+        {"id": "n1", "x": -77.0, "y": 38.9},
+        {"id": "n2", "x": -77.0, "y": 38.9, "n": "Alice Example"},
+    ]
+    assert mod.ghost_bike("n3", {**tags, "access": "private"}, *IN) is None
+    assert mod.ghost_bike("n4", tags, -90.0, 38.9) is None
+    assert mod.ghost_bike("n5", {"historic": "memorial", "memorial": "statue"}, *IN) is None
+
+
+def test_a_peak_needs_wikis_and_a_waterfall_does_not():
+    def nature(osm, **tags):
+        return mod.classify(osm, {"name": "X", **tags}, *IN)
+
+    places = [
+        nature("n1", natural="peak"),
+        nature("n2", natural="peak"),
+        nature("n3", waterway="waterfall"),
+        nature("n4", natural="peak", tourism="viewpoint"),
+    ]
+    kept, low = mod.with_wikis(places, lambda p: {"n1": mod.PEAK_WIKIS}.get(p.osm, 0))
+    assert ([p.osm for p in kept], low) == (["n1", "n3", "n4"], 1)
+    assert [p.get("s") for p in mod.document(kept)["points"]] == [mod.PEAK_WIKIS, None, None]
+
+
+def test_the_wikidata_item_is_read_from_the_tag():
+    def item(value):
+        return mod.classify("n1", {"tourism": "museum", "name": "X", "wikidata": value}, *IN)
+
+    assert item("Q12;Q34").wikidata == "Q12"
+    assert item("http://example").wikidata is None
+
+
+def _answer(counts):
+    return {
+        "results": {
+            "bindings": [
+                {
+                    "i": {"value": f"http://www.wikidata.org/entity/{q}"},
+                    "n": {"value": str(n)},
+                }
+                for q, n in counts.items()
+            ]
+        }
+    }
+
+
+def test_wikidata_is_asked_in_batches_and_an_incomplete_answer_stops_the_build(monkeypatch):
+    monkeypatch.setattr(mod, "WIKIDATA_BATCH", 2)
+    asked = []
+
+    def ask(query):
+        asked.append(query)
+        return _answer({q: 7 for q in ("Q1", "Q2", "Q3") if f"wd:{q} " in query})
+
+    assert mod.fetch_wikis(["Q3", "Q1", "Q2", "Q1"], ask) == {"Q1": 7, "Q2": 7, "Q3": 7}
+    assert len(asked) == 2
+    with pytest.raises(ValueError, match="nothing written"):
+        mod.fetch_wikis(["Q1", "Q9"], ask)
+
+
 def test_a_place_mapped_twice_is_one():
     node = mod.Place("n5", -77.0, 38.9, "museum", "Rail Museum")
     way = mod.Place("w6", -77.0002, 38.9001, "museum", "rail museum", hours="Sa 10:00-16:00")
@@ -146,6 +264,16 @@ OSM = """<?xml version='1.0' encoding='UTF-8'?>
  <node id="6" version="1" lat="38.94" lon="-77.02"/>
  <node id="7" version="1" lat="38.95" lon="-77.05">
   <tag k="tourism" v="museum"/><tag k="name" v="Base Museum"/>
+ </node>
+ <node id="8" version="1" lat="38.90" lon="-77.03">
+  <tag k="historic" v="memorial"/><tag k="memorial" v="ghost_bike"/>
+  <tag k="name" v="Alice Example"/>
+ </node>
+ <node id="9" version="1" lat="38.91" lon="-77.03">
+  <tag k="historic" v="memorial"/><tag k="memorial" v="ghost_bike"/>
+ </node>
+ <node id="15" version="1" lat="38.92" lon="-77.03">
+  <tag k="natural" v="peak"/><tag k="name" v="Small Knob"/>
  </node>
  <node id="11" version="1" lat="38.94" lon="-77.06"/>
  <node id="12" version="1" lat="38.94" lon="-77.04"/>
@@ -179,8 +307,30 @@ def test_reads_an_extract_and_writes_the_file(tmp_path, capsys):
         {"id": "w10", "x": -77.01, "y": 38.93, "k": "garden", "n": "Rose Garden", "h": "dawn-dusk"},
     ]
     said = capsys.readouterr().out
+    assert json.loads((tmp_path / "ghost-bikes.json").read_text())["points"] == [
+        {"id": "n8", "x": -77.03, "y": 38.9, "n": "Alice Example"},
+        {"id": "n9", "x": -77.03, "y": 38.91},
+    ]
+    assert "2 ghost bikes, 1 with the person's name" in said
     assert "2 places (lighthouses 1, gardens and arboretums 1)" in said
     assert "left out inside airports, military sites and prisons: 1 (military 1)" in said
+
+
+def test_the_counts_are_kept_until_wikidata_is_asked_again(tmp_path, monkeypatch):
+    pytest.importorskip("osmium")
+    src = tmp_path / "tiny.osm"
+    src.write_text(OSM.replace('v="Point Light"/>', 'v="Point Light"/><tag k="wikidata" v="Q5"/>'))
+    out = tmp_path / "places.json"
+    out.write_text(json.dumps({"points": [{"id": "n1", "s": 4}, {"id": "n15", "s": 3}]}))
+
+    def counts():
+        return {p["id"]: p.get("s") for p in json.loads(out.read_text())["points"]}
+
+    mod.main(["--pbf", str(src), "--out", str(out)])
+    assert counts() == {"n1": 4, "n15": 3, "w10": None}
+    monkeypatch.setattr(mod, "_ask_wikidata", lambda query: _answer({"Q5": 9}))
+    mod.main(["--pbf", str(src), "--out", str(out), "--wikidata"])
+    assert counts() == {"n1": 9, "w10": None}
 
 
 # A U-shaped garden (a horseshoe round a pond): box -77.020..-77.000 x 38.900..38.910 with the
@@ -257,4 +407,22 @@ def test_bundled_file_is_well_formed(monkeypatch):
         seen.add(p["id"])
         assert mod.water.in_coverage(p["x"], p["y"])
         assert p["k"] in mod.CATEGORIES and p["n"].strip()
-        assert set(p) <= {"id", "x", "y", "k", "n", "h", "web", "cv"}
+        assert set(p) <= {"id", "x", "y", "k", "n", "h", "web", "cv", "s"}
+        assert p.get("s", 1) >= 1
+    # Known the world over; without the counts the map cannot tell what to show first.
+    assert max(p.get("s", 0) for p in doc["points"] if p["n"] == "Washington Monument") > 20
+
+
+def test_bundled_ghost_bikes_are_well_formed(monkeypatch):
+    monkeypatch.setenv(
+        "RM_COVERAGE_AREAS",
+        "dc-baltimore,virginia,western-md-pittsburgh,southwest-florida,"
+        "virginia-rest,west-virginia,maryland-delaware",
+    )
+    points = json.loads(mod.OUT.with_name(mod.GHOST_BIKES_NAME).read_text())["points"]
+    assert points and len({p["id"] for p in points}) == len(points)
+    sights = {p["id"] for p in json.loads(mod.OUT.read_text())["points"]}
+    for p in points:
+        assert set(p) <= {"id", "x", "y", "n"} and p["id"] not in sights
+        assert mod.water.in_coverage(p["x"], p["y"])
+        assert "n" not in p or mod.person_of(p["n"]) == p["n"]

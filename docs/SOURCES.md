@@ -60,7 +60,7 @@ item metadata, the licence texts verbatim) are in the fixture READMEs named belo
   restrooms layer, by `scripts/build_water_restrooms.py`); the same README's "Places to
   eat" (restaurants, cafes and the like, farm stands and markets, the planner's Find food
   search, by `scripts/build_food.py`); and its "Places to see" (points of interest by
-  category, by `scripts/build_places.py`); its "Campsites" (`scripts/build_campsites.py`); and
+  category, and the ghost bikes, by `scripts/build_places.py`); its "Campsites" (`scripts/build_campsites.py`); and
   its "Trail mile markers" (posted trail mile
   markers and the long named trails' lines, for the 311 report, "Where am I?", the road panel and
   the markers on the map, by `scripts/build_trail_miles.py`; their mile 0 and posts from the
@@ -599,6 +599,15 @@ item metadata, the licence texts verbatim) are in the fixture READMEs named belo
   copyright without a statute allowing it: public domain (the owner, 2026-11-26, citing the
   Department of State's public records presentation,
   <https://soe.dos.state.fl.us/pdf/GC_Presentation-Public_Records-Final_20191210.pdf>). Published in the public data release.
+
+## Wikidata (how well known a place is)
+
+- Dataset: Wikidata's count of the Wikipedias and sister wikis covering an item (`wikibase:sitelinks`),
+  from its query service, <https://query.wikidata.org/>, for the items OpenStreetMap's `wikidata`
+  tags name; retrieved 2026-12-26.
+- Use: which places to see the map shows first, and which peaks count as one
+  (`scripts/build_places.py --wikidata`; `s` in `frontend/src/amenity-data/places.json`).
+- Licence: CC0 (<https://www.wikidata.org/wiki/Wikidata:Licensing>). No credit is required.
 
 ## Recreation.gov (campsites)
 
