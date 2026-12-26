@@ -101,6 +101,7 @@ Contents:
 - [Bikeshare feeds](#bikeshare-feeds)
 - [Work zones](#work-zones)
 - [Rebuilding on the cloud box](#rebuilding-on-the-cloud-box)
+- [The test box](#the-test-box)
 - [Phone app (v0.8.0)](#phone-app-v080)
 - [Fixing OSM from a ride (scripts/osm_edit.py)](#fixing-osm-from-a-ride-scriptsosm_editpy)
 - [Off-grid way back: the offline road network](#off-grid-way-back-the-offline-road-network)
@@ -12370,6 +12371,100 @@ real AWS CLI against a local S3 and two real PostGIS (tests/test_beta_direct_reh
 minutes, skipped without its tools); the api, the routers and Photon are stand-ins there.
 The first run on the box is the first real one, so
 keep its log and read the dry run before `--swap`.
+
+## The test box
+
+The machine that built a map can be started again to show that map as a private copy of the site
+on the owner's phone, and to run simulations on it. The site is reachable only over Tailscale. The
+app's top corner reads "TEST MAP <build>, off at <time>". `scripts/cloud/box-test.sh` runs on the
+box (its first lines say how it works); `scripts/cloud/test-box.sh` drives it from anywhere that
+holds the key below. Nothing here starts a new machine.
+
+```sh
+export CLOUD_INSTANCE_ID=<instance-id>
+scripts/cloud/test-box.sh --show-address start --hours 4   # the site, then its address
+scripts/cloud/test-box.sh status
+scripts/cloud/test-box.sh sim scorecard --only mall        # then prints its summary
+scripts/cloud/test-box.sh stop                             # ends the session, stops the box
+```
+
+- **No computer:** once set up, start the box in the AWS phone app and wait about 5 minutes (3 of
+  them check that no build wants the box). Tailscale must be on, on the phone. The address is
+  the same each time. `box-test.sh disarm` on the box turns this off.
+- **It ends by itself:** after 4 hours, or 45 minutes with no request, or 10 minutes after a
+  simulation with no site (our defaults, unmeasured). Each end stops the box. A page left open that
+  asks for data keeps it up until the hour limit.
+- **A build always wins.** A session does not start while a build runs or waits to be carried on,
+  and a build ends a session. A build refuses to start while a simulation runs.
+- **Spot:** if AWS takes the box back during a session, its next boot powers off again. If the
+  owner starts it before AWS does, that start stops too: start it once more.
+- **Off:** sign-in, email, Discord, every outside key, the worker and all its jobs. Containers
+  cannot reach the box's AWS role or the internet, and the box opens nothing into the tailnet.
+- **A simulation** is a script, `scripts/cloud/sims/NAME.sh`; box-test.sh's first lines say what it is
+  given. Its result goes to the run's `sims/<name>-<time>/`, `SHA256SUMS` last.
+
+### Setting up the test box (the owner, once)
+
+The box's `~/RouteMaker` must be at a commit that has these scripts, and the box must hold a finished
+run.
+
+1. **Tailscale, in a browser.** Sign in at <https://login.tailscale.com/admin/dns>. Turn on
+   MagicDNS if it is off. Under HTTPS Certificates choose **Enable HTTPS** and accept the notice:
+   the box's name (`spare.<your tailnet>.ts.net`) appears in a public list of certificates, and
+   the site does not.
+2. **The phone.** Install the Tailscale app and sign in to the same account.
+3. **The box.** In the AWS console: EC2, Instances, the box, **Start instance**. When it runs:
+   **Connect**, **Session Manager**, **Connect**. Then type:
+
+   ```sh
+   sudo -iu ubuntu
+   cd ~/RouteMaker && git fetch --quiet origin && git checkout --quiet --detach origin/main
+   scripts/cloud/box-test.sh setup
+   ```
+
+   Open the link it prints and approve the box. It ends with `box-test: PASSED`.
+4. **Keep the box signed in.** At <https://login.tailscale.com/admin/machines>, in the menu at the
+   end of the box's row, choose **Disable key expiry**. Otherwise it must sign in again after 180 days.
+5. **Try it:** `scripts/cloud/box-test.sh start`, in the same window. Open the address on the phone.
+6. **The document.** Systems Manager, in the box's region: **Documents**, **Create command or
+   session**. Name `RouteMaker-TestBox`, document type **Command**. Replace the content with
+   `scripts/cloud/ssm-test-box.json` and choose **Create document**. It must be edited again if that
+   file changes.
+7. **The key.** IAM, a new user `routemaker-test-box` with no console access, this inline policy, and
+   an access key. The key can start and stop this one box and run the document's five actions
+   on it, and no other command. `DescribeInstances` and `GetCommandInvocation` cannot be limited
+   to one box, so it can also read the list of machines and other commands' output.
+
+   ```json
+   {"Version": "2012-10-17", "Statement": [
+     {"Effect": "Allow", "Action": ["ec2:StartInstances", "ec2:StopInstances"],
+      "Resource": "arn:aws:ec2:us-east-1:<account>:instance/<instance-id>"},
+     {"Effect": "Allow", "Action": ["ec2:DescribeInstances", "ssm:GetCommandInvocation"],
+      "Resource": "*"},
+     {"Effect": "Allow", "Action": "ssm:SendCommand",
+      "Resource": ["arn:aws:ssm:us-east-1:<account>:document/RouteMaker-TestBox",
+                   "arn:aws:ec2:us-east-1:<account>:instance/<instance-id>"]}]}
+   ```
+
+   On the PC, save it with `aws configure --profile rm-test-box` and add `--profile rm-test-box`
+   to the commands above. A cloud thread with no AWS CLI reads the key from its environment's
+   secrets (`AWS_ACCESS_KEY_ID`, `AWS_SECRET_ACCESS_KEY`).
+
+Steps 6 and 7 are only for `test-box.sh`; the phone needs neither.
+
+### What the test box costs
+
+r7i.2xlarge in us-east-1, read 2026-12-23: [$0.5292 an hour](https://aws.amazon.com/ec2/pricing/on-demand/)
+on demand, about [$0.24](https://aws.amazon.com/ec2/spot/pricing/) on spot, and $0.005 for its
+address. Four hours are about $2.15, or $1.00 on spot. An r7i.4xlarge is about twice that. The
+[disk](https://aws.amazon.com/ebs/pricing/) is paid already, $12 a month.
+
+### What has not been run
+
+Checked on 2026-12-26 in a container with a real Docker, PostGIS, Caddy, front-end build and firewall,
+and stand-ins for the api, the routers, Tailscale and AWS. Not yet run: a real box, map or phone;
+Tailscale's sign-in and certificate; the SSM document and its policy; `aws_lite.py` against AWS; the start
+at boot under systemd; a spot reclaim; place search, and fetching a missing base map, in a session.
 
 ## Phone app (v0.8.0)
 
