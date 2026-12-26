@@ -47,8 +47,8 @@ py=${RM_PY:-python3}
 mkdir -p "$dir"
 exec 9>>"$dir/lock"
 flock -n 9 || { echo "another data release is running"; exit 0; }
-# The log keeps its last 2000 lines.
-[ ! -f "$dir/log" ] || { tail -n 2000 "$dir/log" >"$dir/log.new" && mv "$dir/log.new" "$dir/log"; } 2>/dev/null || true
+# The log keeps its last 2000 lines, cut in place: this run's own output goes to that same file.
+[ ! -f "$dir/log" ] || { tail -n 2000 "$dir/log" >"$dir/log.new" && cat "$dir/log.new" >"$dir/log" && rm -f "$dir/log.new"; } 2>/dev/null || true
 
 note() { printf '%s data-release %s: %s\n' "$(date -u +%FT%TZ)" "$build" "$*"; }
 fail() {

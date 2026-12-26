@@ -4443,7 +4443,19 @@ def test_a_new_maps_notes_are_posted_once_dated_the_day_it_went_live(beta: Beta)
     assert (beta.state / "alerts" / "map-posted").read_text().splitlines()[-1] == MAP_BUILD
     beta.agent("run", **env)
     assert len(_map_posts(beta)) == 1
-    assert not (beta.tmp / "data-release.log").exists()  # no token: no data release
+    # No token: no data release, and the owner is told. Stored later, it goes out, with no
+    # second post (map 20261225T141750Z: the post went first, and nothing said why).
+    assert not (beta.tmp / "data-release.log").exists()
+    assert any(
+        a.startswith(f"send|data-release|{MAP_BUILD}|") and "token" in a for a in _alerts(beta)
+    )
+    (beta.state / "github").mkdir()
+    (beta.state / "github" / "data-release-token").write_text("github_pat_x\n")
+    beta.agent("run", **env)
+    assert _wait_for(beta.tmp / "data-release.log").startswith(f"{MAP_BUILD} ")
+    (beta.state / "data-release" / "released").write_text(f"{MAP_BUILD} https://x/y\n")
+    beta.agent("run", **env)
+    assert len(_map_posts(beta)) == 1
 
 
 def test_a_spot_fixed_copy_of_a_map_is_that_map(beta: Beta) -> None:

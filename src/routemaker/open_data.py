@@ -624,9 +624,25 @@ CREDITS: tuple[str, ...] = (
     "Montgomery County Planning Department: Bicycle Level of Traffic Stress",
     "VDOT: traffic volume and posted speed limits",
     "City of Alexandria, VA (CC0): Transport Streets",
+    "FDOT: posted speed limits, lanes and traffic volume, Florida public records",
     "Federal Highway Administration, HPMS 2024 (traffic estimates), U.S. public domain",
     "U.S. Census Bureau (urban areas, homes and jobs) and USGS 3DEP (elevation), U.S. public "
     "domain",
+)
+
+# FDOT's own words, kept beside its data (docs/SOURCES.md).
+FDOT_DISCLAIMER = (
+    "NO WARRANTIES: This site and its content is made available by the Florida Department of "
+    'Transportation on an "as is", "as available" basis without warranties of any kind, express '
+    "or implied. DISCLAIMER OF LIABILITY: The user of this application and data assumes all "
+    "responsibility and risk for the use of both. Under no circumstances, including negligence, "
+    "shall the Florida Department of Transportation, or its employees be liable for any DIRECT, "
+    "INDIRECT, INCIDENTAL, SPECIAL, EXEMPLARY or CONSEQUENTIAL DAMAGES, or LOST PROFITS that "
+    "result from the use, misuse or inability to use the application and data. Nor shall the "
+    "Florida Department of Transportation, or its employees be liable for any damages resulting "
+    "from or related to reliance; mistakes, omissions, interruptions, deletion of files, computer "
+    "viruses, errors, defects, or any failure of performance, communications failure, theft, "
+    "destruction or unauthorized access to the application and data."
 )
 
 

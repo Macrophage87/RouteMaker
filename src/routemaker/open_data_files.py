@@ -326,22 +326,28 @@ class CsvLayer:
         self.file.close()
 
 
-def write_geojson(path: Path, layer: str, rows: Iterable[tuple[dict, bytes]]) -> int:
-    """A FeatureCollection with the licence in a top-level `licence` member (allowed by RFC
-    7946 as a foreign member)."""
-    count = 0
-    with path.open("w", encoding="utf-8") as out:
-        out.write('{"type":"FeatureCollection","licence":')
-        out.write(json.dumps(licence_line(layer)))
-        out.write(',"features":[\n')
+class GeoJsonLayer:
+    """One FeatureCollection, a feature a line, with the licence in a top-level `licence`
+    member (allowed by RFC 7946 as a foreign member)."""
+
+    def __init__(self, path: Path, layer: str) -> None:
+        self.file = path.open("w", encoding="utf-8")
+        self.file.write('{"type":"FeatureCollection","licence":')
+        self.file.write(json.dumps(licence_line(layer)))
+        self.file.write(',"features":[\n')
+        self.first = True
+
+    def add(self, rows: Iterable[tuple[dict, bytes]]) -> None:
         for values, wkb in rows:
-            if count:
-                out.write(",\n")
+            if not self.first:
+                self.file.write(",\n")
+            self.first = False
             feature = {"type": "Feature", "properties": values, "geometry": to_geojson(wkb)}
-            out.write(json.dumps(feature, ensure_ascii=False, separators=(",", ":")))
-            count += 1
-        out.write("\n]}\n")
-    return count
+            self.file.write(json.dumps(feature, ensure_ascii=False, separators=(",", ":")))
+
+    def close(self) -> None:
+        self.file.write("\n]}\n")
+        self.file.close()
 
 
 # --- README and LICENSE --------------------------------------------------------------------
@@ -353,6 +359,7 @@ def about_rows(built: str) -> list[tuple[str, str]]:
         ("licence", f"Open Database License 1.0 (ODbL), {open_data.ODBL_URL}"),
     ]
     rows += [("credit", credit) for credit in open_data.CREDITS]
+    rows.append(("FDOT's disclaimer", open_data.FDOT_DISCLAIMER))
     rows += [
         ("linked, not included", f"{name}: {url} ({why})")
         for name, url, why in open_data.LINKED_NOT_INCLUDED
@@ -432,6 +439,7 @@ def readme(
     w("## Credits\n\n")
     for credit in open_data.CREDITS:
         w(f"- {credit}\n")
+    w(f"\nFDOT's disclaimer for its data: {open_data.FDOT_DISCLAIMER}\n")
     w("\n## Linked, not included\n\n")
     w(
         "We have no licence to pass these on as data, so they are linked instead. Every level "
