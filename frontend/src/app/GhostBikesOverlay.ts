@@ -49,9 +49,10 @@ export function GhostBikesOverlay({ getMap, riding }: { getMap: () => MapLibreMa
       if (!bikes) return;
       const strong = accessibilityOn();
       const scale = strong ? MTB_SIGN.strongScale : 1;
-      if (!map.hasImage(ghostImage(strong))) {
-        const { pixelRatio, ...image } = ghostBikeIcon(signPixelRatio(), scale);
-        map.addImage(ghostImage(strong), image, { pixelRatio });
+      for (const gone of [false, true]) {
+        if (map.hasImage(ghostImage(strong, gone))) continue;
+        const { pixelRatio, ...image } = ghostBikeIcon(signPixelRatio(), scale, gone);
+        map.addImage(ghostImage(strong, gone), image, { pixelRatio });
       }
       setSource(map, GHOST_BIKES_SOURCE_ID, ghostBikesGeoJson(bikes));
       if (map.getLayer(GHOST_BIKES_LAYER)) map.removeLayer(GHOST_BIKES_LAYER);

@@ -134,7 +134,7 @@ export const ghostImage = (strong: boolean, gone = false) => `ghost-bike${gone ?
 
 const [SEAT, HEAD, CRANK, BACK, FRONT]: Pt[] = [[12.5, 7.5], [20.5, 7.5], [15.5, 16], [8.5, 16], [23.5, 16]];
 
-/** A white bicycle in a dark line, no square round it: a rack's, a shop's and a dock's white in a colored one.
+/** A white bicycle in a dark line, no square round it: a rack's, a shop's and a dock's bike are white in a colored one.
  * `gone`: its outline only, see-through, for one that is not standing (the owner, 2026-12-26: "A ghost ghost bike"). */
 export function ghostBikeIcon(pixelRatio: number, scale = 1, gone = false): Raster {
   const density = pixelRatio * scale;

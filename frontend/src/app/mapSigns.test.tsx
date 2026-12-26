@@ -5,7 +5,7 @@ import assert from "node:assert/strict";
 import { Point, type Map as MapLibreMap } from "maplibre-gl";
 import { act } from "react";
 import { render } from "../testSupport/render.ts";
-import { GHOST_BIKES_LAYER, GHOST_BIKES_MIN_ZOOM, ghostBikesLayer, ghostSpotRows } from "../lib/ghostBikes.ts";
+import { GHOST_BIKES_LAYER, GHOST_BIKES_MIN_ZOOM, GHOST_BIKES_SOURCE_ID, ghostBikesLayer, ghostSpotRows } from "../lib/ghostBikes.ts";
 import { PLACES_LAYER, PLACE_NAME_LAYER, PLACE_TAG_LAYER } from "../lib/placeSigns.ts";
 import type { SightPlace } from "../lib/places.ts";
 import { ROUTE_BOTTOM_LAYER } from "../lib/railLayer.ts";
@@ -205,6 +205,21 @@ test("where a ghost bike and a place overlap the ghost bike has the press; besid
 test("a tapped spot's list has the nearest ghost bikes by name, as memorials, never a sight", () => {
   const rows = ghostSpotRows([{ id: "g", x: HOME[0], y: HOME[1], n: "Test Person" }, { id: "h", x: HOME[0] + 0.001, y: HOME[1] }, { id: "far", x: HOME[0] + 0.01, y: HOME[1] }], HOME);
   assert.deepEqual(rows.map((r) => [r.kind, r.name, r.kindText]), [["ghost", "Test Person", "Ghost bike memorial"], ["ghost", "Ghost bike memorial", ""]]);
+});
+
+test("a ghost bike that is gone, or may be, is an outline and its card says so", async () => {
+  const at = { x: HOME[0], y: HOME[1] };
+  const bikes = [{ id: "g", ...at, n: "Test Person", g: "r", q: 1 }, { id: "h", ...at, x: HOME[0] + 0.001, g: "u" }, { id: "i", ...at, x: HOME[0] - 0.001 }];
+  globalThis.fetch = (async () => new Response(JSON.stringify({ points: bikes }))) as typeof fetch;
+  const stand = standInMap(16);
+  await render(<GhostBikes getMap={() => stand.map} riding={false} />);
+  await stand.arrive(16);
+  assert.deepEqual(stand.drawn(GHOST_BIKES_SOURCE_ID).map((p) => p.gone), [true, true, undefined]);
+  await stand.press(200, 300);
+  assert.match(stand.card() ?? "", /^Test PersonGhost bike memorialNo longer herePin is approximate\./);
+  const other = stand.map.project([HOME[0] + 0.001, HOME[1]]);
+  await stand.press(other.x, other.y);
+  assert.match(stand.card() ?? "", /^Ghost bike memorialMay no longer be here/);
 });
 
 test("the water layer's id kept out of its module is the same", () => {
