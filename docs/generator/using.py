@@ -463,7 +463,7 @@ instead, with Update; Close hides it until a newer map. Which parts your rides u
 <li><strong>Avoid stairs on walks</strong> (Settings, Riding) keeps the walks of Walk, Run, Bikeshare and transit trips off
 flights of steps where a step-free way, such as a ramp or an elevator, is near. Off unless you turn it on; kept on
 this device.</li>
-<li><strong>Show bike lanes on high-stress roads</strong> (Layers, Traffic stress) draws the painted
+<li><strong>Show bike lanes on high-stress roads</strong> (Layers, Choose layers, Traffic stress) draws the painted
 lanes on LTS 4 and Avoid roads and counts them in the route's totals. Off unless you turn it on.</li>
 <li>When you are not signed in, a plan whose points are more than about 93 mi [150 km] apart asks
 you to confirm before it is planned.</li>

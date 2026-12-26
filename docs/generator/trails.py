@@ -634,8 +634,8 @@ e-bike map, where no mountain-bike trail is open, so Easy MTB trails are not use
 """
 
 TAP = f"""<h2 id="tap">Tapping a trail</h2><p>Tap a trail to see what it is like: its surface, its difficulty and what that is based on, an
-elevation profile, and which ride types may use it. Trails show with Layers, Trails and terrain,
-Mountain-bike trails.</p><figure id="fig-tap" class="has-narrow">
+elevation profile, and which ride types may use it. Trails show with Layers, Choose layers,
+Trails and terrain, Mountain-bike trails.</p><figure id="fig-tap" class="has-narrow">
 <div class="fig-scroll fig-wide" tabindex="0" role="group" aria-label="Diagram, scrolls sideways on a narrow screen">
 <svg viewBox="0 0 770 240" role="img" aria-labelledby="fig-tap-t fig-tap-d" focusable="false" style="min-width:554px">
 <title id="fig-tap-t">What a tap on a mountain-bike trail shows</title>
@@ -1012,7 +1012,7 @@ MAP_LAYERS = f"""<h2 id="layers">Layers each ride type turns on</h2><!--open-->
 <div class="fig-scroll fig-wide" tabindex="0" role="group" aria-label="Diagram, scrolls sideways on a narrow screen">
 <svg viewBox="0 0 760 238" role="img" aria-labelledby="fig-layers-t fig-layers-d" focusable="false" style="min-width:547px">
 <title id="fig-layers-t">The map layers each ride type turns on</title>
-<desc id="fig-layers-d">A grid of ride types against three map layers. Gravel and Mountain Bike turn on the mountain-bike trails and the topo lines. Mountain Goat turns on the topo lines and the climbs. Every other ride type turns on none of them; each layer stays off until you turn it on in Layers, Trails and terrain.</desc>
+<desc id="fig-layers-d">A grid of ride types against three map layers. Gravel and Mountain Bike turn on the mountain-bike trails and the topo lines. Mountain Goat turns on the topo lines and the climbs. Every other ride type turns on none of them by itself; the Trails and Training choices under Layers turn some on, and each has a switch under Layers, Choose layers.</desc>
 <defs><marker id="ah-layers" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path class="ah" d="M0,0 L10,5 L0,10 z"/></marker></defs>
 <text class="tb" x="330.0" y="24" text-anchor="middle">Mountain-bike trails</text>
 <text class="tb" x="500.0" y="24" text-anchor="middle">Topo lines</text>
@@ -1050,7 +1050,7 @@ MAP_LAYERS = f"""<h2 id="layers">Layers each ride type turns on</h2><!--open-->
 <div class="fig-narrow">
 <svg viewBox="0 0 320 370" role="img" aria-labelledby="fig-layers-n-t fig-layers-n-d" focusable="false">
 <title id="fig-layers-n-t">The map layers each ride type turns on</title>
-<desc id="fig-layers-n-d">A grid of ride types against three map layers. Gravel and Mountain Bike turn on the mountain-bike trails and the topo lines. Mountain Goat turns on the topo lines and the climbs. Every other ride type turns on none of them; each layer stays off until you turn it on in Layers, Trails and terrain.</desc>
+<desc id="fig-layers-n-d">A grid of ride types against three map layers. Gravel and Mountain Bike turn on the mountain-bike trails and the topo lines. Mountain Goat turns on the topo lines and the climbs. Every other ride type turns on none of them by itself; the Trails and Training choices under Layers turn some on, and each has a switch under Layers, Choose layers.</desc>
 <defs><marker id="ah-layers-n" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path class="ah" d="M0,0 L10,5 L0,10 z"/></marker></defs>
 <text class="tb" x="57.0" y="20" text-anchor="middle">Mountain-</text>
 <text class="tb" x="57.0" y="39" text-anchor="middle">bike trails</text>

@@ -72,7 +72,7 @@ AREAS = [
     },
     {
         "key": "maryland-delaware", "level": 1, "name": "Delaware, Maryland's Eastern Shore and southern St. Mary's County",
-        "also": "Closures from some park and city pages, and Delaware's work zones.",
+        "also": "Closures from some park and city pages, Maryland's and Delaware's work zones, and Maryland's Road Closure Reporter.",
         "gaps": "Junctions are estimated.",
     },
     # Pennsylvania to Maine in four parts, in this order (the owner, 2026-12-24); each goes on at level 1.
