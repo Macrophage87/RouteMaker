@@ -416,6 +416,9 @@ SECTIONS: list[tuple[str, str]] = [
                 "link can download it.",
                 "When a route starts, ends or stops at your Home, the preview a chat app shows "
                 "leaves out the part near it.",
+                "Copy embed code makes a shared link too. Any website can show its map, visitors "
+                "can open the route with its name, stop names and notes, and each view counts as "
+                "an open. Routes that start, end or stop at your Home can't be embedded.",
                 "A link is kept a year after it was last opened, unless, signed in, you choose "
                 "to keep it permanently or until a date.",
                 "A link you turn off loses its route and only says it was turned off.",

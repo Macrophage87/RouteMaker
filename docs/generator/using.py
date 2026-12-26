@@ -1193,7 +1193,8 @@ from My routes without signal, in the installed app, the Android app or a browse
 <ul>
 <li><strong>Share</strong>, beside Start ride in Go and GPX in Plan, holds every way to share the route. In Go:
 <strong>Send link</strong> and <strong>Share live</strong>. In Plan: <strong>Share route</strong>,
-<strong>Share ride</strong>, <strong>Share live</strong> and <strong>Share as image</strong>.</li>
+<strong>Share ride</strong>, <strong>Share live</strong>, <strong>Share as image</strong> and
+<strong>Copy embed code</strong>.</li>
 <li><strong>Send link</strong> and <strong>Share route</strong>: others can look the route over, change it, or ride
 it their own way. <strong>Share ride</strong>: everyone rides this exact route, never re-routed, with you leading,
 and each can choose to show where they are (see <a href="#suggest">ride links</a>). They open your device's share
@@ -1205,6 +1206,10 @@ can turn one off. The site makes up to 500 signed-out links a day in all, and an
 working links (our defaults): turn some off to share more.</li>
 <li><strong>Share as image</strong> (Plan) draws the route as a picture: Square 1080 × 1080, Portrait 1080 ×
 1350, Story 1080 × 1920 or Landscape 1200 × 630, with a QR code if you want one.</li>
+<li><strong>Copy embed code</strong> (Plan) copies HTML that puts the route's map on your website. Visitors can
+open the route from it, with its name, stop names and notes. It lasts as long as the shared link, and each view counts
+as an open. Turn the link off in My routes and the map goes within 5 minutes. Routes that start, end or stop at Home
+can't be embedded.</li>
 <li>A shared link shows a preview in text messages, Discord and other chat apps: the route's line
 on a map of the streets, parks and water around it, with its distance and climb beside the RouteMaker
 icon. Where the route starts, ends or stops near Home, the part of it inside Home's circle and any pin

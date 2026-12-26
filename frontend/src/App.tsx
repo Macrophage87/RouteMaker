@@ -95,6 +95,8 @@ import {
   routingStep,
   type DrawnPlan,
   OLD_FIGURES,
+  STILL_PLANNING,
+  notWrittenOut,
 } from "./lib/planFirst.ts";
 import { KEPT_SAID, STOPPED_SAID, USED_KEPT_SAID, compareRows, sameRoute } from "./lib/compareRoutes.ts";
 import { PlanPanel } from "./app/PlanPanel.tsx";
@@ -417,6 +419,7 @@ import { LOAD_ROUTE, keptChoice, withFollow, withGpxChoice, type GpxChoice } fro
 import { SIMULATE_BIKE_ONLY, SIMULATE_RIDE, askBeforeStart, cannotSimulate, looksLikePhone, rememberStartAnyway, simulatesRides } from "./lib/startOnComputer.ts";
 import { openSimWindow, simNow, type SimRide } from "./lib/simWindow.ts";
 import type { ShareCardSource } from "./ShareCardDialog.tsx";
+import { embedPressed } from "./lib/embedCode.ts";
 const WeatherSheet = later(() => import("./WeatherSheet.tsx").then((m) => m.WeatherSheet));
 // The ice and snow card (2026-12-06): on the few days it shows, so loaded then (the first-load budget).
 const IceCard = later(() => import("./IceCard.tsx").then((m) => m.IceCard));
@@ -4468,7 +4471,8 @@ export function App() {
     if (exact) {
       // Permanently and Until a date are a signed-in owner's (core.shared_routes.OWNER_KEEPS); signed out, the year.
       const keepChoice = me.signed_in ? shareKeep : SHARE_KEEP_DEFAULT;
-      const keep = JSON.stringify(keepFields(keepChoice));
+      // Home too: a link made before it was set or moved may not be embedded or pictured as this one would.
+      const keep = JSON.stringify([keepFields(keepChoice), myGo.home?.point]);
       const before = sharedLine.current?.of === exact.of && sharedLine.current.keep === keep ? sharedLine.current : null;
       const id = before?.id ?? newSharedId();
       const body = before ? null : sharedBody(id, exact.save, keepChoice, previewImageOk(exact.save.line, exact.save.inputs.points, myGo.home, me.signed_in));
@@ -4491,6 +4495,34 @@ export function App() {
     if (await kept) return link;
     if (sharedLine.current?.kept === kept) sharedLine.current = null;
     return null;
+  };
+  // Copy embed code (lib/embedCode.ts), a choice of Plan's Share: the exact line kept as Share keeps it, and the code
+  // that shows it on another site copied inside the press. A line not kept is tried again under a new id next time.
+  const copyEmbed = async () => {
+    const press = ++sharePresses.current;
+    setShareSaid((before) => ({ text: "", count: before.count }));
+    setShareBox("");
+    const exact = shareExact();
+    let sent: Promise<boolean> | null = null;
+    const { said, box } = await embedPressed({
+      origin,
+      save: exact?.save ?? null,
+      wait: notWrittenOut(onScreen()) ?? STILL_PLANNING,
+      home: myGo.home,
+      keep: () => {
+        const { kept } = sharedLinkNow();
+        sent = kept;
+        const line = sharedLine.current;
+        return kept && line?.kept === kept ? { id: line.id, kept } : null;
+      },
+      notKept: () => {
+        if (sharedLine.current?.kept === sent) sharedLine.current = null;
+      },
+      copy: (text) => copyText(text, navigator.clipboard, selectionCopy),
+    });
+    if (press !== sharePresses.current) return;
+    setShareSaid((before) => ({ text: said, count: before.count + 1 }));
+    setShareBox(box);
   };
   // The sharer's token and its leader key, made before the press: the share sheet needs the press's own activation,
   // which an await before it would spend. A new pair after each ride shared.
@@ -8005,7 +8037,7 @@ export function App() {
   const actions = {
     // Signed out, Plan's Save route keeps the route on this device (intuitiveness review, 2026-11-21), so More has no
     // second Keep for offline then.
-    routedLoop, linkNote, shareImage: () => setShareCardOpen(true), keepShown: keepShown && me.signed_in, keepForOffline, keeping, keepSpoken,
+    routedLoop, linkNote, shareImage: () => setShareCardOpen(true), copyEmbed: () => void copyEmbed(), keepShown: keepShown && me.signed_in, keepForOffline, keeping, keepSpoken,
     downloadRoute,
     // The one Share's choices (RoutePanel.tsx ShareMenu; the owner's call on the 2026-12-02 review): the link through
     // the share sheet, and Plan's Share ride; how long the link is kept is Plan's, signed in.
