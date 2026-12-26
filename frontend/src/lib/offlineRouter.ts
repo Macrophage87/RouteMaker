@@ -12,6 +12,7 @@
  * Privacy: the network is map data for an area, kept as the corridor's tiles are (lib/corridor.ts). Nothing here
  * keeps or sends a position.
  */
+import { METRES_PER_MILE } from "./format.ts";
 import { haversineM, type LonLat } from "./geo.ts";
 import type { TurnMovement } from "./navigate.ts";
 import { busierLevels, junctionRules, readPrice, type JunctionRules, type TurnPrices } from "./turnPrices.ts";
@@ -770,7 +771,7 @@ const REAL_STEP_M = 30;
 
 /** The direct guard's distances (core/presets.py DIRECT_CEILING_RATIO, DEFAULT_CEILING_EXTRA_M): under this many times the straight line, or a mile over it, the direct way is not asked for; a way within a mile of the direct one is kept. A trip over GUARD_SPAN_M in a straight line is not held (core/refine.py REFINE_MAX_SPAN_M). */
 const GUARD_RATIO = 1.5;
-const GUARD_EXTRA_M = 1609.344;
+const GUARD_EXTRA_M = METRES_PER_MILE;
 const GUARD_SPAN_M = 60_000;
 
 /** A way's length and stress, in metres of LTS 3, as the server's worth rule reads them. */
