@@ -5,6 +5,7 @@ import assert from "node:assert/strict";
 import { layers as protomapsLayers, namedFlavor } from "@protomaps/basemaps";
 import { featureFilter, validateStyleMin } from "@maplibre/maplibre-gl-style-spec";
 import { BOUNDARY_LAYER_ID, BOUNDARY_LINE, contrastRatio, stressLayers, withClearRoadLabels } from "./stressStyle.js";
+import { SEA_NAME_SOURCE_ID, seaNameSource } from "./lib/seaNames.ts";
 import { paintAt } from "./testSupport/paintAt.ts";
 
 type Layer = { id: string; type: string; filter?: unknown; paint?: Record<string, unknown> };
@@ -33,8 +34,8 @@ test("boundaries: the base map's layer becomes its other lines, then county, the
   const at = base().findIndex((l) => l.id === BOUNDARY_LAYER_ID);
   assert.ok(at > 0, "the base map has a boundaries layer");
   assert.deepEqual(ids.slice(at, at + 3), [BOUNDARY_LAYER_ID, BOUNDARY_LINE.county.id, BOUNDARY_LINE.state.id]);
-  // Two more for the split, one for the big parks' names and one for the spots nobody lives in (stressStyle.js PARK_NAME_LAYER_ID, SPOT_LAYER_ID).
-  assert.equal(ids.length, base().length + 4);
+  // Two more for the split, one for the big parks' names, one for the spots nobody lives in (stressStyle.js PARK_NAME_LAYER_ID, SPOT_LAYER_ID) and one for the Gulf's name (lib/seaNames.ts).
+  assert.equal(ids.length, base().length + 5);
 });
 
 test("boundaries: each admin level is drawn by exactly one boundary layer: 4 a state line, 6 a county line", () => {
@@ -69,6 +70,6 @@ test("boundaries: a state line is darker and wider than a county line, and both 
 });
 
 test("boundaries: the shipped style is valid", () => {
-  const style = { version: 8, glyphs: "https://example.org/{fontstack}/{range}.pbf", sources: { protomaps: { type: "vector", url: "pmtiles://x" } }, layers: shipped() };
+  const style = { version: 8, glyphs: "https://example.org/{fontstack}/{range}.pbf", sources: { protomaps: { type: "vector", url: "pmtiles://x" }, [SEA_NAME_SOURCE_ID]: seaNameSource() }, layers: shipped() };
   assert.deepEqual(validateStyleMin(style as never), []);
 });

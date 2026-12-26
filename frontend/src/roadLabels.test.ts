@@ -3,6 +3,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { layers as protomapsLayers, namedFlavor } from "@protomaps/basemaps";
+import { SEA_NAME_LAYER_ID } from "./lib/seaNames.ts";
 import { BOUNDARY_LAYER_ID, BOUNDARY_LINE, HIGHWAY_LABEL_MIN_ZOOM, OPENING_MESH_MAX_ZOOM, OTHER_LABEL, SHIELD_MIN_ZOOM, openingViewKeeps, OTHER_LABEL_LAYER_IDS, PLACE_LABEL, PLACE_LABEL_LAYER_IDS, SPOT_LAYER_ID, SPOT_NAME_MIN_ZOOM, ROAD_LABEL, ROAD_LABEL_LAYER_IDS, placeLabelPaint, TRAIL_LABEL, TRAIL_LABEL_LAYER_ID, TRAIL_LABEL_MIN_ZOOM, TRAIL_NAME_TILE_LAYER, contrastRatio, rideRoadLabelField, rideTrailLabelField, roadLabelPaint, stressFilters, trailLabelLayers, trailLabelPaint, withClearRoadLabels, PARK_NAME_FILTER, PARK_NAME_LAYER_ID, PARK_NAME } from "./stressStyle.js";
 import { setStressPalette } from "./lib/mapGlue.ts";
 
@@ -13,8 +14,8 @@ test("road names: both base map name layers are restyled, and only they, the pla
   // The state and county lines split the base map's boundaries layer in three (boundaryLines.test.ts).
   const split = new Set([BOUNDARY_LAYER_ID, BOUNDARY_LINE.state.id, BOUNDARY_LINE.county.id]);
   const before = (protomapsLayers("protomaps", namedFlavor("light"), { lang: "en" }) as Layer[]).filter((l) => !split.has(l.id));
-  // The big parks' names are a layer of the app's own, last (stressStyle.js parkNameLayer), and so are the spots' (below).
-  const after = shipped(false).filter((l) => !split.has(l.id) && l.id !== PARK_NAME_LAYER_ID && l.id !== SPOT_LAYER_ID);
+  // The big parks' names are a layer of the app's own, last (stressStyle.js parkNameLayer), and so are the spots' (below) and the Gulf's (lib/seaNames.ts).
+  const after = shipped(false).filter((l) => !split.has(l.id) && l.id !== PARK_NAME_LAYER_ID && l.id !== SPOT_LAYER_ID && l.id !== SEA_NAME_LAYER_ID);
   assert.equal(after.length, before.length);
   for (const id of ROAD_LABEL_LAYER_IDS) assert.ok(before.some((l) => l.id === id), `${id} is in the base map`);
   after.forEach((layer, i) => {

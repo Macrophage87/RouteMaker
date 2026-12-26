@@ -16,6 +16,7 @@ import { MILES_LAYER } from "./trailMiles.ts";
 import { CLIMBS_MARKER_LAYER } from "./climbs.ts";
 import { RAIL_LAYERS, STOP_LAYERS } from "./railLayer.ts";
 import { RESTRICTED_LABEL_LAYER } from "./restrictedSites.ts";
+import { SEA_NAME_LAYER_ID } from "./seaNames.ts";
 
 /** How much larger in a ride: the street names' share (20 / 15). */
 export const RIDE_LABEL_SCALE = ROAD_LABEL.rideSize / ROAD_LABEL.size;
@@ -27,6 +28,7 @@ export const RIDE_SCALED_LABEL_LAYERS: readonly string[] = [STEEP_GRADE_LAYER, M
 export const LARGE_NAME_LAYERS: readonly string[] = [
   ...PLACE_LABEL_LAYER_IDS,
   PARK_NAME_LAYER_ID,
+  SEA_NAME_LAYER_ID,
   ...OTHER_LABEL_LAYER_IDS.filter((id) => id !== "roads_shields"),
   STOP_LAYERS[2],
   RESTRICTED_LABEL_LAYER,
