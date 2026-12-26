@@ -59,7 +59,8 @@ const line = (row) => ({ type: "LineString", coordinates: row.line });
  * each row its place, called in the file's order, and `pick`, for a layer that holds part of its file, which makes the
  * test of a row. The closed sites are two layers because gated communities are
  * drawn only from zoom 14 and the rest from zoom 10 (lib/restrictedSites.ts); the climbs because Category 5, most of
- * them, shows only when a rider asks for it (lib/climbs.ts climbCells).
+ * them, shows only when a rider asks for it (lib/climbs.ts climbCells). HC and Category 1 are also in a layer of their
+ * own, each in its summit's cell alone, for the map zoomed out (lib/climbs.ts CLIMBS_FAR_CELLS).
  */
 export const CELL_LAYERS = [
   {
@@ -86,6 +87,14 @@ export const CELL_LAYERS = [
   },
   { name: "climbs", file: "climb-data/climbs.json", rows: (doc) => doc.climbs, geometry: line, places: biggestFirst("r"), pick: () => (row) => row.c !== "5" },
   { name: "climbs-5", file: "climb-data/climbs.json", rows: (doc) => doc.climbs, geometry: line, places: biggestFirst("r"), pick: () => (row) => row.c === "5" },
+  {
+    name: "climbs-far",
+    file: "climb-data/climbs.json",
+    rows: (doc) => doc.climbs,
+    geometry: (row) => ({ type: "Point", coordinates: [row.x, row.y] }),
+    places: biggestFirst("r"),
+    pick: () => (row) => row.c === "HC" || row.c === "1",
+  },
   {
     name: "intervals",
     file: "interval-data/intervals.json",

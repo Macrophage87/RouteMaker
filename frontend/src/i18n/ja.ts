@@ -1301,7 +1301,7 @@ export const CATALOG: Readonly<Record<string, string>> = {
   "Show all {count}": "すべて表示（{count}）",
   "Also show": "あわせて表示",
   "Climbs": "上り",
-  "From zoom {zoom}. Changes no route.": "ズーム {zoom} から。ルートは変わりません。",
+  "Zoom in for smaller climbs. Changes no route.": "拡大すると小さな上り坂も表示されます。ルートは変わりません。",
   "Some on": "一部オン",
   "Some on: {layers}.": "一部オン：{layers}。",
   "{title} layers": "{title}のレイヤー",
