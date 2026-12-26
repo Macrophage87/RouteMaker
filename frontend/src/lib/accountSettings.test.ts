@@ -335,7 +335,7 @@ test("App: a late settings read keeps this device's changes, and in a ride or Ro
   const app = readFileSync(new URL("../App.tsx", import.meta.url), "utf8");
   assert.match(app, /const step = signInLate\(account, device, settingsAtLoad\.current \?\? device, unitsPending\(\)\);/);
   assert.match(app, /if \(ridingNow\.current \|\| roamingNow\.current\) void switchUnitsInRide\(step\.doc\.units\);\s*else void chooseUnits\(step\.doc\.units\);/);
-  assert.match(app, /void saveSettings\(origin, step\.save\)/);
+  assert.match(app, /save\(step\.save\);/);
 });
 
 test("a late read merges the favorite ride stars one by one: a star here is added, an unstar here removed, another device's kept", () => {
@@ -360,7 +360,7 @@ test("App: the baseline is the device's settings at page load, and a failed save
   assert.match(app, /if \(settingsAtLoad\.current === null\) settingsAtLoad\.current = deviceSettings\(\{ preset, dials \}/);
   assert.doesNotMatch(app, /settingsAtLoad\.current \?\?= /);
   assert.match(app, /if \(saved\) setUnitsPending\(false\);\s*else lastSettings\.current = account;/);
-  assert.match(app, /saveSettings\(window\.location\.origin, doc\)\.then\(\(saved\) => saved && setUnitsPending\(false\)\)/);
+  assert.match(app, /saveSettings\(window\.location\.origin, doc\)\.then\(\(saved\) => \{\s*if \(!saved\) return;\s*setUnitsPending\(false\);/);
 });
 
 test("units switched during Roam (a late settings read, or Settings) bring the rest of the page round when Roam ends", () => {
