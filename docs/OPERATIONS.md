@@ -7918,7 +7918,9 @@ Claude credentials (Workload Identity Federation, above), and is off where the w
 
   Check the file in under `fixtures/overrides/` (entered `live` in the manifest: "Reviewer
   agrees, it ships", 2026-12-03), load it at home (dry run first) and rebuild; then
-  `rerate_drafts --mark - < rerate.json` on the beta marks its drafts exported. If an export is
+  `rerate_drafts --mark - < rerate.json` on the beta marks its drafts exported. Never load a file
+  exported before the beta's last map update: it still holds changes that home's later levels
+  have replaced (438 of 444 on 2026-12-26). Export again after the next night's run. If an export is
   missed, the next night applies a dropped change again where the road still holds the level the
   agent replaced; a road holding another level keeps it, and the draft is `replaced`. A disputed
   draft waits for the owner in Review.

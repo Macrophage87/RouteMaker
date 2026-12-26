@@ -10,6 +10,7 @@ here touches a stack, a server, GitHub or the network.
 from __future__ import annotations
 
 import base64
+import contextlib
 import hashlib
 import json
 import os
@@ -4090,6 +4091,58 @@ def test_ship_held_at_a_terminal_finishes_after_the_terminal_goes(beta: Beta) ->
     out = next(beta.cd.glob("runs/*-ship-held.out")).read_text()
     assert "result: deployed: v0.2.0" in out
     _order(beta.calls(), "stop api worker", "migrate --noinput", "up -d api worker", "smoke")
+
+
+# systemd's own reading of a unit's command line: `$$` is `$`, `${NAME}` its value.
+STUB_SYSTEMD_RUN = """#!PYTHON
+import os, re, subprocess, sys
+args = sys.argv[1:]
+env = dict(os.environ)
+while args[0].startswith("--"):
+    option = args.pop(0)
+    if option.startswith("--setenv="):
+        name, _, value = option[len("--setenv="):].partition("=")
+        env[name] = value
+def read(word):
+    return re.sub(
+        r"\\$(?:\\$|\\{(\\w+)\\})", lambda m: env.get(m[1], "") if m[1] else "$", word
+    )
+subprocess.Popen(
+    [read(a) for a in args], env=env, start_new_session=True,
+    stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
+)
+"""
+
+
+def test_the_view_follows_a_pass_systemd_runs_to_its_end(beta: Beta) -> None:
+    # v0.52.0: systemd made the wrapper's `$$` a `$`, so the pid file held "$" and the view said
+    # "FAILED: the pass ended without a result" while the pass went on.
+    _map_release(beta, MIG)
+    stubs = {
+        "systemd-run": STUB_SYSTEMD_RUN.replace("PYTHON", sys.executable),
+        "systemctl": "#!/bin/sh\nexit 0\n",
+        "loginctl": "#!/bin/sh\necho yes\n",
+    }
+    for name, text in stubs.items():
+        (beta.bin / name).write_text(text)
+        (beta.bin / name).chmod(0o755)
+    master, slave = os.openpty()
+    view = subprocess.Popen(
+        ["bash", str(AGENT), "ship-held", "v0.2.0", "--no-map"],
+        stdin=slave,
+        stdout=slave,
+        stderr=slave,
+        env=beta.env(STUB_SLEEP_AT_MIGRATE="3", STUB_PENDING="1", **UP),
+        start_new_session=True,
+    )
+    os.close(slave)
+    seen = b""
+    with contextlib.suppress(OSError):  # the terminal's end, once the view has gone
+        while chunk := os.read(master, 65536):
+            seen += chunk
+    os.close(master)
+    assert view.wait(30) == 0, seen
+    assert b"without a result" not in seen and b"result: deployed: v0.2.0" in seen, seen
 
 
 def test_ship_held_with_a_map_rolls_back_when_its_terminal_closes(beta: Beta) -> None:

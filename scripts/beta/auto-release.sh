@@ -1578,8 +1578,9 @@ detach() { # command args...
 	# Without linger the user manager stops at logout and would TERM the unit: setsid instead.
 	if [ "$how" = auto ] && command -v systemd-run >/dev/null 2>&1 && systemctl --user show-environment >/dev/null 2>&1 \
 		&& [ "$(loginctl show-user "$(id -un)" -p Linger --value 2>/dev/null)" = yes ]; then
+		# systemd turns each $$ into $ (v0.52.0: the pid file held "$", read as a pass that had ended).
 		systemd-run --user --quiet --collect --unit="routemaker-$1-$(utc)" --setenv=RM_CD_DETACHED=1 \
-			--setenv="PATH=$PATH" --setenv="RM_VARS=$vars" "$(command -v bash)" -c "$wrapper" "$out" bash "$self" "$@" \
+			--setenv="PATH=$PATH" --setenv="RM_VARS=$vars" "$(command -v bash)" -c "${wrapper//\$/\$\$}" "$out" bash "$self" "$@" \
 			</dev/null >/dev/null 2>&1 || die "systemd-run could not start $1; nothing has changed (RM_CD_DETACH=setsid tries without it)"
 	else
 		RM_CD_DETACHED=1 setsid bash -c "$wrapper" "$out" bash "$self" "$@" </dev/null >/dev/null 2>&1 &

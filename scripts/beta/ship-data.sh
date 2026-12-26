@@ -44,7 +44,8 @@
 # READ-ONLY on the live stack: it reads files under DATA_ROOT and runs pg_dump, psql SELECTs
 # and pg_restore --list through `docker compose exec`. It writes only into --stage (default
 # ~/beta-bundle), which it refuses to place inside DATA_ROOT or the live checkout. The stage
-# holds symlinks to the big live files, not copies, so staging costs almost no disk.
+# holds symlinks to the big live files, not copies, so staging costs almost no disk (Photon's
+# small state files and logs, which it rewrites while it runs, are copied).
 #
 # Resumable: rsync keeps partial files (--partial-dir), so rerunning the same command after a
 # dropped connection picks up where it stopped. The remote's old SHA256SUMS and MANIFEST.txt are
@@ -381,7 +382,13 @@ if want basemap; then
 fi
 if want photon; then
 	[ -d "$data_root/photon/photon_data" ] || die "no Photon index at $data_root/photon/photon_data"
-	link "$data_root/photon" "$stage/photon"
+	mkdir -p "$stage/photon"
+	cp -as "$(cd "$data_root/photon" && pwd -P)/." "$stage/photon/"
+	# A running Photon rewrites its state files and logs: copied, or a long send misses them at
+	# the end and their checksums no longer match (map 20261225T141750Z, 2026-12-26).
+	while IFS= read -r -d '' f; do
+		cp -L --remove-destination -- "$(readlink "$f")" "$f"
+	done < <(find "$stage/photon" -type l \( -path '*/_state/*' -o -path '*/logs/*' -o -name '*.log' \) -print0)
 fi
 
 # --- maps for no signal -----------------------------------------------------------------------------
