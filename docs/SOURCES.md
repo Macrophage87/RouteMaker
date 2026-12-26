@@ -457,8 +457,8 @@ item metadata, the licence texts verbatim) are in the fixture READMEs named belo
 
 ## DelDOT road inventory (Maryland and Delaware)
 
-- Credit: DelDOT, in the map's credits (`frontend/src/lib/credits.json`) and the
-  Acknowledgements page since the area's first map (v0.52.0).
+- Credit: `DelDOT`
+- Shown since the area's first map (v0.52.0).
 - Publisher: Delaware Department of Transportation, on the State's FirstMap ArcGIS Server,
   `https://enterprise.firstmap.delaware.gov/arcgis/rest/services/Transportation/`. No ArcGIS
   Online item (`accessInformation` "DelDOT"); the layers carry no domains (values read
@@ -483,8 +483,8 @@ item metadata, the licence texts verbatim) are in the fixture READMEs named belo
 
 ## WVDOH road inventory (West Virginia)
 
-- Credit: WVDOH, in the map's credits (`frontend/src/lib/credits.json`) and the
-  Acknowledgements page since the area's first map (v0.52.0).
+- Credit: `WVDOH`
+- Shown since the area's first map (v0.52.0).
 - Publisher: West Virginia Division of Highways, its linear referencing system ("the County
   based referencing LRS for the entire state of WV ... all state and nonstate routes ... updated
   twice annually"),
