@@ -307,8 +307,8 @@ def corridor_options(asked: bool) -> Iterator[None]:
 # `exclude_tolls` and keeps its points off them (`_atv_closed`), so no ride enters one, not even
 # as a last resort; on, they may be ridden, and a route on one is warned
 # (`routemaker.hazards.ATV`). Set for a plan by `atv_trails`; anything planned outside one has
-# it off. On a map with no such trail marked, every search is sent as asked (`_atv_marked`): a
-# graph built before v0.50.0 marks none, and its toll edges are OpenStreetMap's real tolls.
+# it off. A graph built before v0.50.0 marks none, and its toll edges are OpenStreetMap's real
+# tolls: every search on it is sent as asked (`_atv_marked`).
 _atv_trails: contextvars.ContextVar[bool] = contextvars.ContextVar("atv_trails", default=False)
 # The graph that keeps them, and the router calls that search for a path on it (not a trace,
 # which follows a line it is given, nor a locate).
@@ -359,10 +359,14 @@ def atv_trails_ready() -> bool | None:
 
 
 def _atv_marked() -> bool:
-    """Whether the live map marks ATV trails, so that its Mountain Bike graph's toll edges are
-    those trails and nothing else. The rebuild writes `bike_access_reason = 'atv'` from the same
-    closure that marks the way `rm:atv` for the graph (`trail_closures.atv_switched`), so a map
-    without such a row has no trail to keep off. Kept by the table's oid, which a swap or a
+    """Whether the Mountain Bike graph's toll edges are the ATV trails and nothing else. The
+    served graph's build settles it: every graph since `ATV_FIRST_BUILD` marks them and writes
+    every other way toll-free, whatever the live tables say (between a map's files and its
+    tables, a new graph can serve over the old tables, which mark none).
+
+    Only where no build is named is the live table read: the rebuild writes
+    `bike_access_reason = 'atv'` from the same closure that marks the way `rm:atv` for the graph
+    (`trail_closures.atv_switched`). That answer is kept by the table's oid, which a swap or a
     rollback changes.
 
     The table is swapped before the routers restart: until they do, a new map's holds are sent
@@ -391,10 +395,10 @@ def _read_atv_marked(schema: str) -> bool:
             [f"{schema}.segment", ATV_GRAPH],
         )
         oid, build = cursor.fetchone()
+    # No look at the table, which could run out of time or be older than the graph.
+    if build:
+        return not _too_old_for_atv(build)
     if oid is None:
-        return False
-    # The served graph's own age settles it with no look at the table, which could run out of time.
-    if build and _too_old_for_atv(build):
         return False
     known = _atv_tables.get(schema)
     if known is not None and known[0] == oid:
@@ -422,7 +426,7 @@ def _atv_closed(variant: str, endpoint: str, payload: dict) -> dict:
     Valhalla's `exclude_tolls` on the request's costing, which 3.9.1 checks only on a move from
     a toll-free edge onto a toll edge (`CheckExclusions`), and `search_filter.exclude_toll` on
     every point, so no start, stop or end is snapped onto one and follows it from there. Every
-    other call, and every call on a map that marks none (`_atv_marked`), is sent as it is."""
+    other call, and every call on a graph that marks none (`_atv_marked`), is sent as it is."""
     if variant != ATV_GRAPH or endpoint not in ATV_SEARCHES or _atv_trails.get():
         return payload
     costing = payload.get("costing")
