@@ -41,7 +41,7 @@
 #   data      prepare_data_root.sh, then reference/, elevation/ and extracts/ unpacked
 #   images    docker compose build api rebuild, then the timezone database fetched into
 #             DATA_ROOT/rebuild/cache (python -m pipeline.tiles fetch-timezones; a FAIL fires nothing)
-#   extras    only with --contours or --photon: each starts as a background job
+#   extras    only with --contours, --photon or --basemap: each starts as a background job
 #             (scripts/cloud/box-extra.sh) beside the rebuild, its output under
 #             ~/cloud-runs/<run>/extras/. A job a reboot stopped, or one that failed, is
 #             started again when the run carries on (three starts at most); a failure is a
@@ -101,7 +101,8 @@
 #             report was made sends a page that says so beside the code
 #   beta      only with --beta-bundle: the beta server's data bundle (tiles and database,
 #             the parts a "New data only" update takes), staged by scripts/beta/ship-data.sh
-#             from this box's stack exactly as it is staged at home. A failure here is a
+#             from this box's stack as it is staged at home, with the elevation tiles, and with
+#             the base map when --basemap fetched it (waited for, 30 minutes at most). A failure here is a
 #             warning: the run goes on to the export, so home's result never waits on it
 #   export    first waits for the extras' jobs (6 hours at most); then a room check
 #             (python -m pipeline.tiles export-room; a FAIL names how much); then
@@ -220,6 +221,9 @@
 #                          (scripts/import_photon.sh), capped at 3 GB, about 25 GB of scratch;
 #                          only after the owner's yes (docs/DEPLOYMENT.md, "Photon").
 #                          Both are remembered for the run; PostGIS's cap drops by theirs
+#   --basemap              also fetch the base map of the run's areas into DATA_ROOT/basemap
+#                          (scripts/fetch_basemap.sh), about 6 GB of disk (our guess), and put it
+#                          in the beta's bundle: needed when the map has a new area. Remembered
 #   --census               also make setting.json (step census, then the rebuild itself;
 #                          about 2 GB of downloads the first time); only after the owner's yes
 #                          to those downloads.
@@ -278,7 +282,7 @@ data_root=/srv/routemaker/data
 graph_parallelism=2 conflation_workers=2 extract_writers=2
 rebuild_memory=44G tile_threads=4 stop=1 url="" deadline_hours=24 refire=0 beta_bundle=0
 from_boot=0 preflight_only=0 disk_gb=0 rate_areas=""
-fresh=0 contours=0 photon=0 census=0 notes=0 contours_memory=auto
+fresh=0 contours=0 photon=0 basemap=0 census=0 notes=0 contours_memory=auto
 notes_ids=()
 while [ $# -gt 0 ]; do
 	case "$1" in
@@ -310,6 +314,7 @@ while [ $# -gt 0 ]; do
 		--beta-bundle) beta_bundle=1; shift ;;
 		--contours) contours=1; shift ;;
 		--photon) photon=1; shift ;;
+		--basemap) basemap=1; shift ;;
 		--census) census=1; shift ;;
 		--notes) notes=1; shift ;;
 		--notes-rule | --notes-org | --notes-workspace | --notes-service-account)
@@ -485,11 +490,12 @@ if [ "$preflight_only" = 0 ]; then
 	# The extras asked for, remembered for the run like the beta bundle.
 	[ "$contours" = 0 ] || touch "$state/contours-wanted"
 	[ "$photon" = 0 ] || touch "$state/photon-wanted"
+	[ "$basemap" = 0 ] || touch "$state/basemap-wanted"
 	[ "$census" = 0 ] || touch "$state/census-wanted"
 	if [ "$notes" = 1 ]; then cp "$tmp/notes.env" "$state/notes.env" && touch "$state/notes-wanted"; fi
 fi
 wanted=()
-for x in contours photon census; do
+for x in contours photon basemap census; do
 	if [ -e "$state/$x-wanted" ] || [ "${!x}" = 1 ]; then wanted+=("$x"); fi
 done
 # Checked against wanted, not the flag, so a resume of a --contours run may name it alone.
@@ -1031,10 +1037,10 @@ fi
 # Each extra's scratch on top (our guesses from the PC's runs: contours 16 GB for four areas;
 # Photon the 5.1 GB dump, the 5 GB trimmed file and the index). Decided once per run: `go` or
 # `skipped` in the state. A short disk skips the extra, never the run.
-extra_label() { case "$1" in contours) echo "the topo lines (--contours)" ;; photon) echo "the place search index (--photon)" ;; census) echo "the Census setting file (--census)" ;; esac; }
+extra_label() { case "$1" in contours) echo "the topo lines (--contours)" ;; photon) echo "the place search index (--photon)" ;; basemap) echo "the base map (--basemap)" ;; census) echo "the Census setting file (--census)" ;; esac; }
 # The Census files: our guess, about 2 GB for six states (Florida's and Pennsylvania's block
 # zips are 353 and 409 MB, 2026-12-21) and the output.
-extra_gb() { case "$1" in contours) echo "${CLOUD_CONTOURS_GB:-16}" ;; photon) echo "${CLOUD_PHOTON_GB:-25}" ;; census) echo "${CLOUD_CENSUS_GB:-3}" ;; esac; }
+extra_gb() { case "$1" in contours) echo "${CLOUD_CONTOURS_GB:-16}" ;; photon) echo "${CLOUD_PHOTON_GB:-25}" ;; basemap) echo "${CLOUD_BASEMAP_GB:-6}" ;; census) echo "${CLOUD_CENSUS_GB:-3}" ;; esac; }
 on=()
 for x in ${wanted[@]+"${wanted[@]}"}; do
 	sf_test "room for $(extra_label "$x"), about $(extra_gb "$x") GB more"
@@ -1471,7 +1477,7 @@ job_start() {
 		exec 7>"$state/$1.lock" 8>&- 9>&-
 		flock -n 7 || exit 0
 		# shellcheck disable=SC2016 # the inner shell's
-		CLOUD_CONTOURS_MIB=$contours_mib setsid nohup bash -c '"$@"; rc=$?; echo "$rc" >"$0.part" && mv "$0.part" "$0"' \
+		CLOUD_CONTOURS_MIB=$contours_mib CLOUD_DATA_ROOT=$data_root setsid nohup bash -c '"$@"; rc=$?; echo "$rc" >"$0.part" && mv "$0.part" "$0"' \
 			"$state/$1.rc" bash "$box_extra" "$1" "$build_dir" "$areas" "$extras_dir/$1" \
 			</dev/null >>"$extras_dir/$1.log" 2>&1 &
 	)
@@ -2249,11 +2255,24 @@ if [ "$beta_bundle" = 1 ] && ! done_already beta; then
 	if done_already export; then
 		beta_warn "the export already renamed the new table it is made from"
 	else
-		note "staging the beta's data bundle (tiles and database) with scripts/beta/ship-data.sh"
+		# Tiles, elevation and the database, and the base map when its job is done. The topo lines
+		# and Photon go by out/ (import-result.sh installs them); the beta refreshes its own timetable.
+		bundle_without=(--without contours --without photon --without transit --without frontend)
+		if [[ " ${on[*]-} " == *" basemap "* ]]; then
+			[ "$(job_state basemap)" != failed ] || job_start basemap # one more try, 3 starts at most
+			jobs_deadline=$(($(date +%s) + ${CLOUD_BASEMAP_WAIT_S:-1800}))
+			while [ "$(job_state basemap)" = running ] && [ "$(date +%s)" -lt "$jobs_deadline" ]; do sleep "$POLL_S"; done
+		fi
+		if [[ " ${on[*]-} " != *" basemap "* ]] || [ "$(job_state basemap)" != "done" ]; then
+			bundle_without+=(--without basemap)
+			[[ " ${wanted[*]-} " != *" basemap "* ]] ||
+				note "WARNING: the base map (--basemap) is not ready, so the bundle goes without it; the end of its log: $(tail -n1 "$extras_dir/basemap.log" 2>/dev/null)"
+		fi
+		note "staging the beta's data bundle (tiles, elevation and database) with scripts/beta/ship-data.sh"
 		rm -rf "${work:?}/beta"
 		built=$(psql_ "SELECT max(build_id) FROM valhalla_upstream")
 		if ! "${CLOUD_SHIP_DATA:-$build_dir/scripts/beta/ship-data.sh}" --live-dir "$build_dir" --stage "$work/beta" \
-			--no-transfer --without elevation --without basemap --without photon --without frontend; then
+			--no-transfer "${bundle_without[@]}"; then
 			beta_warn "ship-data.sh failed (its message is above)"
 		elif ! [ -s "$work/beta/MANIFEST.txt" ] || ! [ -s "$work/beta/SHA256SUMS" ]; then
 			beta_warn "ship-data.sh staged no bundle in $work/beta"
@@ -2407,6 +2426,7 @@ if ! done_already export; then
 		case "$x" in
 			contours) file=contours.pmtiles ;;
 			photon) file=photon.tar ;;
+			*) continue ;; # the base map goes in the beta's bundle, not in out/
 		esac
 		if ln -f "$extras_dir/$x/$file" "$work/out/$file"; then
 			extras+=("$file")

@@ -3249,6 +3249,30 @@ def test_rollback_map_trades_the_graphs_and_tables_and_a_second_run_undoes_it(be
     assert (std / "current").readlink() == Path("b2")
 
 
+def test_rollback_map_takes_the_areas_back_with_the_map_and_forward_again(beta: Beta) -> None:
+    _two_builds(beta)
+    env_file = beta.src / ".env"
+    with env_file.open("a") as out:
+        out.write("RM_COVERAGE_AREAS=dc-baltimore,virginia\n")
+    (beta.state / "map-areas").write_text("b1 dc-baltimore\nb2 dc-baltimore,virginia\n")
+    env = {**UP, "STUB_ROUTERS_UP": "1", "STUB_LIVE_OLD": "1"}
+
+    done = beta.agent("rollback-map", **env)
+
+    assert done.returncode == 0, done.stdout + done.stderr
+    assert "RM_COVERAGE_AREAS=dc-baltimore\n" in env_file.read_text()
+    _order(beta.calls(), "RENAME TO live_swap", "up -d api worker", "predraw_stress_tiles")
+    assert beta.agent("rollback-map", **env).returncode == 0
+    assert "RM_COVERAGE_AREAS=dc-baltimore,virginia\n" in env_file.read_text()
+
+
+def test_rollback_map_says_when_the_older_maps_areas_are_not_known(beta: Beta) -> None:
+    _two_builds(beta)
+    done = beta.agent("rollback-map", **UP, STUB_ROUTERS_UP="1", STUB_LIVE_OLD="1")
+    assert done.returncode == 0, done.stdout + done.stderr
+    assert "no record of the areas map b1 was built for" in done.stdout
+
+
 def test_rollback_map_still_goes_back_to_an_older_build(beta: Beta) -> None:
     # The refusal of an older map (import-result.sh --beta) is not in its way.
     old, new = "20261211T070000Z", "20261218T135804Z"

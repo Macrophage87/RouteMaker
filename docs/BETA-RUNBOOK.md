@@ -1041,8 +1041,10 @@ so if that ship used another `--report-url`, the agent's next front-end build ke
 
 A rebuild run on the cloud box with `--beta-bundle` brings the tiles and database by S3
 instead of step 1: `scripts/cloud/import-result.sh --beta "$RUN_URL"`, then `--beta --swap`,
-which runs steps 2 to 5 below except `smoke-test.sh --public`, which you run once the
-pre-draw has finished (OPERATIONS.md, "The beta server from the same run"). `--swap` needs the
+which runs steps 0 and 2 to 5 below except `smoke-test.sh --public`, which you run once the
+pre-draw has finished; a map with a new area needs `--set-areas` too, and `--no-sudo` with one line
+the owner pastes first leaves the swap without a password
+(OPERATIONS.md, "The beta server from the same run"). `--swap` needs the
 owner's go for the run (`import-result.sh --approve-beta "$RUN_URL"` at home, after review, or
 `--go CODE --accept-later-overrides` with the change report's approval code), and refuses a map older than the one served unless given `--allow-older-map` (OPERATIONS.md,
 "Box straight to beta"). Pause
@@ -1593,7 +1595,9 @@ junction ratings stay the newer ones, as in "B by rename"; the rated junctions g
 update switched them (`--keep-ratings` leaves them). If a release has since changed those tables it
 stops before anything moves; if the tables' transaction fails (a long reader, such as the nightly
 backup), it puts the graphs back, and nothing has changed. Because it trades places, running it again puts
-the newer map back. A Photon index has no `previous`: it is not rolled back. Any other failure part-way
+the newer map back. If the map brought or dropped an area, `RM_COVERAGE_AREAS` goes back with it and the api
+and worker start again; when the older map's areas are not recorded it says so, and you check them. A Photon
+index has no `previous`: it is not rolled back. Any other failure part-way
 marks the agent BROKEN with what moved.
 
 **`ship-held vX.Y.Z --map RUN_URL`** replaces the per-release hand-ship scripts for a release held
@@ -1604,6 +1608,8 @@ agent's deploy (with its automatic rollback), then runs `scripts/cloud/import-re
 RUN_URL` and `--swap RUN_URL` (which asks for sudo for the files and the table rename, restarts the
 routers one at a time, pre-draws and smoke-tests), and resumes the agent if it paused it.
 `--junction-ratings` also switches in the map's rated junctions ("New data only", step 3).
+`--set-areas` is needed for a map with a new area: it adds the area to the beta's `.env` once the map is in
+(OPERATIONS.md, "The beta server from the same run").
 `--go CODE --accept-later-overrides` approves the map by the code on its change report, in place of
 `--approve-beta` at home. A map older than the one served is refused
 before anything changes, unless given `--allow-older-map` (OPERATIONS.md, "Box straight to beta").

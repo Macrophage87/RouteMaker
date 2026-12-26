@@ -106,6 +106,8 @@
 #   --photon             passed to box-rebuild.sh: also build the place search index on the
 #                        box (downloads GraphHopper's dump; only after the owner's yes,
 #                        docs/DEPLOYMENT.md "Photon")
+#   --basemap            passed to box-rebuild.sh: also fetch the base map of the run's areas
+#                        on the box, for the beta's bundle (needed when a map has a new area)
 #   --rebuild-memory SIZE  passed to box-rebuild.sh: the rebuild container's memory cap (44G)
 #   --deadline-hours N   passed to box-rebuild.sh: give up on the job after N hours; under
 #                        --timeout-hours
@@ -171,7 +173,7 @@ profile=${CLOUD_PROFILE:-}
 repo_url=https://github.com/Macrophage87/RouteMaker.git
 run="" url="" live_dir="" allow_dirty=0 send=1 refire=0 beta=0 swap=0 use_running=0
 timeout_hours=30 dry_run=0 attach=0 keep_resuming="" resumed=0
-fresh=0 contours=0 photon=0 census=0 notes=0
+fresh=0 contours=0 photon=0 basemap=0 census=0 notes=0
 limits=() no_import=0 rate=0
 rebuild_memory="" contours_memory="" deadline_hours="" allow_commit="" allow_mismatch=0 areas=""
 given=("$@")
@@ -215,6 +217,7 @@ while [ $# -gt 0 ]; do
 		--beta) beta=1; shift ;;
 		--contours) contours=1; shift ;;
 		--photon) photon=1; shift ;;
+		--basemap) basemap=1; shift ;;
 		--census) census=1; shift ;;
 		--notes) notes=1; shift ;;
 		--swap) swap=1; shift ;;
@@ -462,6 +465,7 @@ box_args=()
 [ "$beta" = 0 ] || box_args+=(--beta-bundle)
 [ "$contours" = 0 ] || box_args+=(--contours)
 [ "$photon" = 0 ] || box_args+=(--photon)
+[ "$basemap" = 0 ] || box_args+=(--basemap)
 [ "$census" = 0 ] || box_args+=(--census)
 [ -z "$rebuild_memory" ] || box_args+=(--rebuild-memory "$rebuild_memory")
 [ -z "$contours_memory" ] || box_args+=(--contours-memory "$contours_memory")

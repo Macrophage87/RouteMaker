@@ -231,6 +231,13 @@ if [ "$1" = run ]; then
   case "$*" in *build_contours.py*)
     [ -e "$FAKE_DIR/contours_fails" ] && { echo "gdal: no such cell" >&2; exit 1; }
     for a in "$@"; do case "$a" in *:/out) echo topo >"${a%:/out}/contours.pmtiles" ;; esac; done ;;
+  # fetch_basemap.sh in the curl image. FAKE_DIR/basemap_fails: it fails.
+  *fetch_basemap.sh*)
+    [ -e "$FAKE_DIR/basemap_fails" ] && { echo "curl: (22) 404" >&2; exit 1; }
+    for a in "$@"; do case "$a" in *:*/basemap)
+      echo region >"${a%%:*}/region.pmtiles"
+      echo "build=1 bbox=2" >"${a%%:*}/.region.source"; echo a >"${a%%:*}/.assets.source" ;;
+    esac; done ;;
   esac
   exit 0
 fi
@@ -3434,8 +3441,9 @@ def test_the_swap_stops_when_it_cannot_read_the_runs_areas(fake, result, areas) 
 
 
 def test_the_beta_swap_stops_when_it_cannot_read_the_runs_areas(fake, beta) -> None:
-    assert beta.run().returncode == 0
     (fake.in_bucket("in") / "MANIFEST.txt").unlink()
+    done = beta.run()
+    assert done.returncode == 0 and "the map's areas are not checked" in done.stdout
 
     refused = beta.run("--swap")
 
@@ -3630,7 +3638,8 @@ def test_the_box_makes_the_betas_bundle_before_the_export_and_sends_it_last(
     for arg in (
         f"--live-dir {fake.root / 'box' / 'build'}",
         "--no-transfer",
-        "--without elevation --without basemap --without photon --without frontend",
+        "--without contours --without photon --without transit --without frontend"
+        " --without basemap",
     ):
         assert arg in ship
     assert calls.index("ship-data") < calls.index("ALTER SCHEMA live RENAME TO staging")
@@ -3837,8 +3846,8 @@ def beta(fake):
                 CLOUD_SMOKE_TRIES="3",
                 CLOUD_SMOKE_WAIT_S="0",
                 CLOUD_ROUTER_WAIT_S="0",
-                CLOUD_LOCK_WAIT_S="0",
-                **env,
+                CLOUD_API_WAIT_S="0",
+                **{"CLOUD_LOCK_WAIT_S": "0", "CLOUD_NOW_HM": "1500", **env},
             )
 
     Beta.live, Beta.data = live, data
@@ -3853,7 +3862,10 @@ def test_on_the_beta_it_downloads_and_verifies_and_installs_nothing(fake, beta) 
     assert (beta.incoming / "tiles" / "standard" / BUILD / "tiles.tar").read_text() == "graph"
     calls = fake.calls()
     assert f"receive --bundle {beta.incoming} --env-file {beta.live / '.env'} verify" in calls
-    assert " files" not in calls and "db --update-data" not in calls and "beta-compose" not in calls
+    assert " files" not in calls and "db --update-data" not in calls and "sudo" not in calls
+    # The database is only asked how large its live tables are (the room check).
+    asked = [c for c in calls.splitlines() if c.startswith("beta-compose")]
+    assert len(asked) == 1 and "pg_total_relation_size" in asked[0]
 
 
 def test_on_the_beta_the_download_keeps_nothing_from_an_earlier_bundle(fake, beta) -> None:
@@ -6253,8 +6265,9 @@ def test_on_the_beta_the_box_s_extras_are_fetched_checked_and_installed(fake, be
     done = beta.run()
 
     assert done.returncode == 0, done.stdout + done.stderr
-    assert (beta.data / "photon.next" / "photon_data" / "node_1" / "segments").exists()
-    assert "stop photon" not in fake.calls()
+    # The download needs no sudo and leaves DATA_ROOT alone: the index is unpacked by the swap.
+    assert not (beta.data / "photon.next").exists()
+    assert "stop photon" not in fake.calls() and "sudo" not in fake.calls()
 
     done = beta.run("--swap")
 
@@ -6281,6 +6294,134 @@ def test_on_the_beta_a_tampered_extra_is_not_installed(fake, beta, result) -> No
     assert done.returncode == 0, done.stdout + done.stderr
     assert "do not match out/SHA256SUMS" in done.stdout
     assert not (beta.data / "photon.next").exists()
+
+
+def base_map_ready(fake) -> Path:
+    """The box's basemap folder, and the script its build commit has."""
+    script = fake.root / "box" / "build" / "scripts" / "fetch_basemap.sh"
+    script.parent.mkdir(parents=True, exist_ok=True)
+    script.write_text("# stand-in: fake docker writes the files\n")
+    basemap = fake.root / "box" / "data" / "basemap"
+    basemap.mkdir(parents=True)
+    return basemap
+
+
+def test_the_base_map_is_fetched_on_the_box_and_goes_in_the_betas_bundle(
+    fake, home, ship_data
+) -> None:
+    basemap = base_map_ready(fake)
+
+    done, _ = box_run(fake, home, "--basemap", "--beta-bundle", CLOUD_SHIP_DATA=str(ship_data))
+
+    assert done.returncode == 0, done.stdout + done.stderr
+    assert "room for the base map (--basemap), about 6 GB more ... PASS" in done.stdout
+    calls = fake.calls()
+    fetch = next(line for line in calls.splitlines() if "fetch_basemap.sh" in line)
+    assert "-u 10001:10001" in fetch and f"-e DATA_ROOT={basemap.parent}" in fetch
+    assert "-e RM_COVERAGE_AREAS=dc-baltimore" in fetch
+    ship = next(line for line in calls.splitlines() if line.startswith("ship-data"))
+    assert "--without basemap" not in ship and "--without elevation" not in ship
+    assert "--without contours" in ship, "the topo lines go by out/"
+    assert not (fake.in_bucket("out") / "region.pmtiles").exists()
+
+
+def test_a_base_map_that_fails_leaves_it_out_of_the_bundle_with_a_warning(
+    fake, home, ship_data
+) -> None:
+    base_map_ready(fake)
+    (fake.dir / "basemap_fails").touch()
+
+    done, _ = box_run(fake, home, "--basemap", "--beta-bundle", CLOUD_SHIP_DATA=str(ship_data))
+
+    assert done.returncode == 0, done.stdout + done.stderr
+    assert "WARNING: the base map (--basemap) is not ready" in done.stdout
+    ship = next(line for line in fake.calls().splitlines() if line.startswith("ship-data"))
+    assert "--without basemap" in ship
+    assert (fake.in_bucket("beta") / "MANIFEST.txt").exists()
+
+
+def test_the_base_map_is_remembered_when_the_run_carries_on(fake, home, ship_data) -> None:
+    base_map_ready(fake)
+    (fake.dir / "rebuild_now_fails").touch()
+    ship = {"CLOUD_SHIP_DATA": str(ship_data)}
+    first, _ = box_run(fake, home, "--basemap", "--beta-bundle", **ship)
+    assert first.returncode != 0
+    (fake.dir / "rebuild_now_fails").unlink()
+
+    again, _ = box(fake, **ship)
+
+    assert again.returncode == 0, again.stdout + again.stderr
+    sent = next(line for line in fake.calls().splitlines() if line.startswith("ship-data"))
+    assert "--without basemap" not in sent
+
+
+GROWN = "dc-baltimore,pennsylvania-south-jersey"
+
+
+@pytest.fixture
+def grown(fake, beta):
+    """The run's map has a new area, and its bundle the elevation tiles and base map of it."""
+    sent_manifest(fake, f"commit={COMMIT}\nareas={GROWN}\n")
+    bundle = fake.in_bucket("beta")
+    manifest = f"bundle_format=1\ntiles=standard={BUILD}\nparts=tiles elevation basemap db \n"
+    (bundle / "MANIFEST.txt").write_text(manifest)
+    stamps = subprocess.run(
+        ["sh", str(REPO / "scripts" / "fetch_basemap.sh"), "--print-stamps"],
+        env={"PATH": os.environ["PATH"], "RM_COVERAGE_AREAS": GROWN},
+        capture_output=True,
+        text=True,
+        check=True,
+    ).stdout
+    (bundle / "basemap").mkdir()
+    (bundle / "basemap" / ".region.source").write_text(stamps.splitlines()[0])
+    write_go(fake)
+    return beta
+
+
+def test_a_new_area_is_served_only_when_asked_for_and_once_the_map_is_in(fake, grown) -> None:
+    down = grown.run()
+    assert down.returncode == 0 and "WARNING: --swap will refuse this map" in down.stdout
+    refused = grown.run("--swap")
+    assert refused.returncode == 2 and "add --set-areas" in refused.stderr
+    assert "--stage-only" not in fake.calls()
+
+    done = grown.run("--set-areas", "--swap")
+
+    # The stand-in's api never says it is healthy: the areas go back, and the swap says so.
+    assert done.returncode == 1
+    assert f"RM_COVERAGE_AREAS={GROWN}" in done.stdout
+    assert "RM_COVERAGE_AREAS=dc-baltimore\n" in (grown.live / ".env").read_text()
+
+    tool = fake.root / "bin" / "beta-compose"
+    tool.write_text(
+        tool.read_text().replace(
+            '  "smoke "*)', '  "beta-compose ps api "*) echo healthy ;;\n  "smoke "*)'
+        )
+    )
+    (fake.dir / "calls.log").unlink()
+    done = grown.run("--set-areas", "--swap")
+    assert done.returncode == 0, done.stdout + done.stderr
+    assert f"RM_COVERAGE_AREAS={GROWN}\n" in (grown.live / ".env").read_text()
+    calls = fake.calls()
+    order = ["db --update-data\n", "restart valhalla-weekend", "up -d api worker"]
+    order += ["mark_all_way_stops --again", "smoke --local"]
+    at = [calls.index(step) for step in order]
+    assert at == sorted(at), calls
+    kept = (grown.state / "map-areas").read_text().splitlines()
+    assert kept[-1] == f"{BUILD} {GROWN}"
+    assert f"{OLD_MAP} dc-baltimore" in kept
+
+
+@pytest.mark.parametrize("part", ["elevation", "basemap"])
+def test_a_new_area_without_its_elevation_or_base_map_is_refused(fake, grown, part) -> None:
+    manifest = fake.in_bucket("beta") / "MANIFEST.txt"
+    manifest.write_text(manifest.read_text().replace(f" {part}", ""))
+    write_go(fake)
+    refused = grown.run("--check-go", "--set-areas")
+    assert refused.returncode == 2 and "nothing was changed" in refused.stderr
+    assert ("no elevation tiles" if part == "elevation" else "Launch with --basemap") in (
+        refused.stderr
+    )
 
 
 def test_a_slow_extra_never_holds_the_map_back(fake, home, extras_env) -> None:
