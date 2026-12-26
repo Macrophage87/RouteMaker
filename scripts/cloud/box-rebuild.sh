@@ -103,7 +103,7 @@
 #             the parts a "New data only" update takes), staged by scripts/beta/ship-data.sh
 #             from this box's stack exactly as it is staged at home. A failure here is a
 #             warning: the run goes on to the export, so home's result never waits on it
-#   export    first waits for the extras' jobs (3 hours at most); then a room check
+#   export    first waits for the extras' jobs (6 hours at most); then a room check
 #             (python -m pipeline.tiles export-room; a FAIL names how much); then
 #             the new segment schema renamed to `staging` and dumped, each graph's build
 #             directory tarred (tiles.tar, not the loose tiles/ it was packed from), the rebuild's reports tarred (reports.tar, kept for
@@ -213,9 +213,10 @@
 #                          rebuild, about 16 GB of scratch; capped at --contours-memory
 #   --contours-memory SIZE the topo lines' memory cap [auto: what the box has left after the
 #                          rebuild's cap, PostGIS's 4G, the system's 2G and Photon's 3G, at
-#                          most 16G (our default, unmeasured)]. 2G was too little: gdal_contour
-#                          was killed for memory on a Blue Ridge box, 2026-12-26. Each cap
-#                          must fit beside the others, or the pre-flight refuses
+#                          most 16G; measured on the 2026-12-26 run, all areas: 9,471 MB at
+#                          the most]. 2G was too little: gdal_contour was killed for memory
+#                          on a Blue Ridge box, 2026-12-26. Each cap must fit beside the
+#                          others, or the pre-flight refuses
 #   --photon               also download GraphHopper's dump and build the place search index
 #                          (scripts/import_photon.sh), capped at 3 GB, about 25 GB of scratch;
 #                          only after the owner's yes (docs/DEPLOYMENT.md, "Photon").
@@ -248,7 +249,7 @@
 # CLOUD_LAUNCH_MARKER [/var/lib/routemaker-launch/current], CLOUD_IMDS [http://169.254.169.254],
 # CLOUD_SHUTDOWN_SCHEDULED [/run/systemd/shutdown/scheduled], CLOUD_FREE_FACTOR [4],
 # CLOUD_MEMINFO [/proc/meminfo], CLOUD_NPROC [nproc], CLOUD_BOX_EXTRA [box-extra.sh beside this],
-# CLOUD_CONTOURS_GB [16], CLOUD_PHOTON_GB [25], CLOUD_CENSUS_GB [3], CLOUD_EXTRAS_WAIT_S [10800],
+# CLOUD_CONTOURS_GB [16], CLOUD_PHOTON_GB [25], CLOUD_CENSUS_GB [3], CLOUD_EXTRAS_WAIT_S [21600],
 # CLOUD_CURL [curl], CLOUD_CENSUS_S3 [s3://<bucket>/rebuild-checkpoints/cache/census],
 # CLOUD_NOTES_S3 [s3://<bucket>/rebuild-checkpoints/cache/notes], CLOUD_NOTES_WAIT_S [10800],
 # CLOUD_BOX_REPORT [box-report.sh beside this], CLOUD_REPORT_WAIT_S [1800],
@@ -1105,7 +1106,8 @@ box_mib=$(awk '/^MemTotal:/ { print int($2 / 1024) }' "${CLOUD_MEMINFO:-/proc/me
 # The extras' jobs run beside it with caps of their own: Photon 3 GB, the topo lines
 # --contours-memory. Auto is what is left after the rest, 16 GiB at most (so PostGIS keeps any
 # more) and 2 GiB at least (less fails the test below). 2 GB was the cap until gdal_contour was
-# killed for memory on the Blue Ridge (-79.49,38.2 to -78.05,39.72), 2026-12-26.
+# killed for memory on the Blue Ridge (-79.49,38.2 to -78.05,39.72), 2026-12-26; the whole run
+# then peaked at 9,471 MB (measured, 2026-12-26 run, sampled from the seventh elevation box on).
 photon_mib=0 contours_mib=0
 for x in ${on[@]+"${on[@]}"}; do [ "$x" != photon ] || photon_mib=3072; done
 for x in ${on[@]+"${on[@]}"}; do
@@ -2258,12 +2260,14 @@ fi
 
 step export
 # --- export ------------------------------------------------------------------------------
-# The extras' jobs first, for 3 hours at most (CLOUD_EXTRAS_WAIT_S), so the map is uploaded well
+# The extras' jobs first, for 6 hours at most (CLOUD_EXTRAS_WAIT_S), so the map is uploaded well
 # before the launcher's timeout: launch.sh stops the box once out/SHA256SUMS is there (with
 # --beta or --notes, once the bundle or notes/notes.done is too), so everything else goes into out/ before it. A failed
-# or late one is a warning.
+# or late one is a warning. The wait was 3 hours, too short: measured on the 2026-12-26 run (all
+# areas, r7i.2xlarge, 8 vCPUs), the topo lines took 3 h 17 min in all, 2 h 34 min of it in
+# ogr2ogr's one step that packs them into PMTiles.
 if ! done_already export && [ "${#on[@]}" -gt 0 ]; then
-	jobs_deadline=$(($(date +%s) + ${CLOUD_EXTRAS_WAIT_S:-10800}))
+	jobs_deadline=$(($(date +%s) + ${CLOUD_EXTRAS_WAIT_S:-21600}))
 	last_report=0
 	for x in "${on[@]}"; do
 		while [ "$(job_state "$x")" = running ] && [ "$(date +%s)" -lt "$jobs_deadline" ]; do

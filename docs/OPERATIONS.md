@@ -11991,7 +11991,8 @@ images step. Its files and log are under `~/cloud-runs/<run>/extras/`.
 - **Topo lines:** `build_contours.py` for the run's areas, in GDAL's image, capped at
   `--contours-memory` (on `launch.sh` and `box-rebuild.sh`). Its default, `auto`, is what the box
   has left after the rebuild's cap, PostGIS's 4 GB, the system's 2 GB and Photon's 3 GB, at most
-  16 GB (our default, unmeasured): about 10 GB on the 64 GB box with the 44G rebuild. The cap was
+  16 GB (measured, 2026-12-26 run: 9,471 MB at the most, sampled from the seventh elevation box
+  on, so not every box): about 10 GB on the 64 GB box with the 44G rebuild. The cap was
   2 GB until 2026-12-26, when `gdal_contour` was killed for memory on the Blue Ridge box
   (-79.49,38.2 to -78.05,39.72); any run over mountains (Virginia, and on to Maine) needs more.
   Its work folder is under `extras/`, never the basemap. Output: `contours.pmtiles`.
@@ -12015,8 +12016,11 @@ images step. Its files and log are under `~/cloud-runs/<run>/extras/`.
   cannot stop, e.g. `sudo systemd-run --uid=ubuntu -p RefuseManualStop=yes --unit=rm-extra
   bash scripts/cloud/box-extra.sh ...`, on a box without the needrestart file above.
 
-The export waits for the jobs 3 hours at most (our default, unmeasured), then goes on without a
-late one. Both files go in `out/`, named on `extras=` and checked against `SHA256SUMS`.
+The export waits for the jobs 6 hours at most (`CLOUD_EXTRAS_WAIT_S`), then goes on without a
+late one. It was 3 hours until the 2026-12-26 run (all current areas, Virginia and West Virginia
+among them, on an r7i.2xlarge with 8 vCPUs), measured: the topo lines took 3 h 17 min in all,
+2 h 34 min of it in the one ogr2ogr step that packs them into `contours.pmtiles` (1.88 GB), at
+9,471 MB of memory at the most (sampled from the seventh elevation box on). Both files go in `out/`, named on `extras=` and checked against `SHA256SUMS`.
 
 At home, `import-result.sh` without `--swap` checks the index first: its Photon image must be the
 one `compose.yaml` serves, and its boxes this host's `RM_COVERAGE_AREAS`, compared as numbers
