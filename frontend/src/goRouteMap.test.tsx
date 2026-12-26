@@ -18,6 +18,9 @@ for (const mode of ["go", "plan"] as const) {
     // The panel's Start: Plan has another in its bar on the map.
     const start = page.all("button", /^Start ride/).at(-1)!;
     assert.ok(add.compareDocumentPosition(start) & Node.DOCUMENT_POSITION_FOLLOWING);
+    // Settings' own line for the maps, in the page too, asks for the same list.
+    await page.until(() => page.container.querySelector(".region-pack-row"));
+    await page.wait();
     assert.equal(page.asked.filter((a) => a.path.startsWith("/api/offline/packs")).length, 1);
   });
 }

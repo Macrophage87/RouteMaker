@@ -1102,7 +1102,7 @@ they never move a route. Coverage differs by area.</p>
 </div>
 <figcaption>DDOT permits {c("tops")} and planned work {c("protrack")} are listed apart because they are not closures in force. The other feeds describe closures in force or posted with their dates {c("md_wzdx", "mpd", "ddot_projects", "mdclosures")}.</figcaption>
 </figure><h3>Where closures come from</h3>
-<p>Only Maryland and Virginia publish work-zone feeds in the national Work Zone Data Exchange format {c("md_wzdx")}: dated,
+<p>Maryland, Virginia and Delaware publish work-zone feeds in the national Work Zone Data Exchange format {c("md_wzdx")}: dated,
 mapped closures in force, with whether bikes can pass. The District publishes no such feed. It has police traffic
 advisories and AlertDC emergency closures {c("mpd")}, which name streets in words and are matched to the map; DDOT's
 traffic advisories for its big projects {c("ddot_projects")}, which a RouteMaker reviewer reads and maps by hand; DDOT's TOPS
@@ -1114,7 +1114,8 @@ roadwork there can be missing until someone reports it.</p>
 <caption>Closure sources by area</caption>
 <thead><tr><th scope="col">Area</th><th scope="col">Feeds</th><th scope="col">Pages read by the closure agent</th></tr></thead>
 <tbody>
-<tr><th scope="row">DC to Baltimore, Virginia, western Maryland</th><td>Maryland's and Virginia's work-zone feeds {c("md_wzdx")} (Virginia's where an access key is set up); Maryland's Road Closure Reporter {c("mdclosures")}; Montgomery County's copy, every 15 minutes; AlertDC, every minute; DDOT planned work {c("protrack")}, every 6 hours</td><td>about 35 agency and park pages, and the alerts of about 50 National Park Service units, every hour {c("rm_closure_agent")}</td></tr>
+<tr><th scope="row">DC, Maryland and Virginia</th><td>Maryland's and Virginia's work-zone feeds {c("md_wzdx")} (Virginia's where an access key is set up); Maryland's Road Closure Reporter {c("mdclosures")}; Montgomery County's copy, every 15 minutes; AlertDC, every minute; DDOT planned work {c("protrack")}, every 6 hours</td><td>about 50 agency and park pages, and the alerts of about 60 National Park Service units, every hour {c("rm_closure_agent")}</td></tr>
+<tr><th scope="row">Delaware</th><td>Delaware's work-zone feed</td><td>the agency and park pages for the area, every hour</td></tr>
 <tr><th scope="row">Pennsylvania and West Virginia</th><td>none</td><td>the agency and park pages for the area, every hour</td></tr>
 <tr><th scope="row">Southwest Florida</th><td>none</td><td>FDOT District One's RoadWatch for Sarasota, Manatee, Charlotte, Lee and Collier counties {c("fdot_roadwatch")}, the South Florida Water Management District, Charlotte County and Sanibel, and the alerts of 3 National Park Service units, every hour {c("rm_closure_agent")}</td></tr>
 <tr><th scope="row">Everywhere</th><td>closures a RouteMaker reviewer entered or confirmed</td><td>-</td></tr>
@@ -1126,7 +1127,7 @@ agency and park websites, checked hourly." An area with no source at
 all says closures are not checked there.</p>
 <h3>Each source</h3>
 <ul>
-<li><strong>State work zones</strong> from Maryland's and Virginia's feeds {c("md_wzdx")}: a road closed to
+<li><strong>State work zones</strong> from Maryland's, Virginia's and Delaware's feeds {c("md_wzdx")}: a road closed to
 bikes is left out; a closure that does not mention bikes costs about 10 minutes and gets a warning;
 lane and shoulder work cost a little. A zone the feed gives only by its two ends is drawn along the road between
 them, kept only when that way is close to the straight line and at least half on the road the feed

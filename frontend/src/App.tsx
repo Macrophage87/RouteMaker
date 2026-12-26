@@ -370,7 +370,7 @@ import { installState } from "./lib/installOffer.ts";
 import { fetchMe, NO_ME, type Me } from "./lib/stressEditor.ts";
 import { reloadFavorites, useFavoriteRides } from "./lib/favoriteRides.ts";
 import { parseRidePlaces, setRidePlaces, setRideSpot } from "./lib/ridePlaces.ts";
-import { mapsNow, readView, reloadMaps, viewAtLoad, type Layers } from "./lib/mapViews.ts";
+import { mapsKept, mapsNow, mapsPending, mapsSignedOut, readView, reloadMaps, viewAtLoad, type Layers } from "./lib/mapViews.ts";
 import { useMapViews } from "./app/useMapViews.ts";
 import { goRide, matchingOwn, ownNow, ownSetup, reloadOwn, setGoOwn, setGoRide, useOwnRideTypes, type OwnRideType } from "./lib/ownRideTypes.ts";
 import { takesGoDefault, type GoDefault } from "./lib/rideTypeCards.ts";
@@ -2375,6 +2375,9 @@ export function App() {
     if (!live()) return true;
     if (account === undefined) return false;
     const device = deviceNow();
+    // Saved maps the account never answered for (a page closed at once, a failed save) are changes too, whenever made.
+    const mapsWere = mapsPending();
+    if (mapsWere && settingsAtLoad.current) settingsAtLoad.current.maps = mapsWere;
     const step = signInLate(account, device, settingsAtLoad.current ?? device, unitsPending());
     // A pending Units choice is done with once the account holds it. A save that fails keeps it pending, and leaves
     // the account's copy as the last saved, so the next change here sends the whole of it again (the auto-save).
@@ -2383,9 +2386,13 @@ export function App() {
       else lastSettings.current = account;
     };
     if (!step.save) setUnitsPending(false);
+    const save = (doc: SettingsDoc) => void saveSettings(origin, doc).then((saved) => {
+      keep(saved);
+      if (saved) mapsKept(doc.maps);
+    });
     if (step.kind === "push-device") {
       lastSettings.current = device;
-      void saveSettings(origin, device).then(keep);
+      save(device);
     } else {
       applyToDevice(step.doc);
       reloadFavorites();
@@ -2409,10 +2416,11 @@ export function App() {
         else void chooseUnits(step.doc.units);
       }
       lastSettings.current = step.doc;
+      if (!step.save) mapsKept(step.doc.maps);
       // What was changed on this device since load goes to the account (auto-save waits for this read).
       if (step.save) {
         lastSettings.current = step.save;
-        void saveSettings(origin, step.save).then(keep);
+        save(step.save);
       }
       setWaterPrefsState((prefs) => ({ ...readWaterPrefs(), on: prefs.on }));
       setClimbsFromState(readClimbsFrom());
@@ -2449,7 +2457,10 @@ export function App() {
       if (!found.signed_in) {
         // The 311 checklist (lib/report311Log.ts): this device's own, never an account's copy. Only when the
         // server answered signed out (fetchMe's NO_ME is also its answer with no signal, signed in or not).
-        if (found !== NO_ME) report311Log().signOut();
+        if (found !== NO_ME) {
+          report311Log().signOut();
+          mapsSignedOut();
+        }
         // Signed out (or the account's copy is from before a sign-out): this device's My Go.
         // Not with no signal (NO_ME): the account's copy, Home and places, is what Go has then (Go with no signal).
         if (forgetAccountCopies(found !== NO_ME)) setMyGo(readStartMyGo().myGo);
@@ -4813,7 +4824,11 @@ export function App() {
       if (sameSettings(doc, lastSettings.current)) return;
       lastSettings.current = doc;
       // Saved with its units: a Units choice still pending (saveUnitsUnsynced) is in the account now.
-      void saveSettings(window.location.origin, doc).then((saved) => saved && setUnitsPending(false));
+      void saveSettings(window.location.origin, doc).then((saved) => {
+        if (!saved) return;
+        setUnitsPending(false);
+        mapsKept(doc.maps);
+      });
     }, SAVE_SETTLE_MS);
     return () => window.clearTimeout(timer);
   }, [me.signed_in, settingsSynced, preset, dials, waterPrefs, climbsOn, climbsFrom, showTopoLines, favoriteRides, ownRides, views.saved, weight, ridingSpeed]);
@@ -6864,7 +6879,8 @@ export function App() {
     if (seq !== foodSeq.current) return;
     setFoodBusy(false);
     if (!answer?.ok) {
-      setGrocery(null);
+      // No stores, not the places to eat again: the line above says why.
+      setGrocery([]);
       sayFood(GROCERY_UNAVAILABLE);
       return;
     }
@@ -8333,7 +8349,10 @@ export function App() {
       : async () => {
           const doc = deviceSettings({ preset, dials }, undefined, weightStore.current?.setting());
           const saved = await saveSettings(window.location.origin, doc);
-          if (saved) lastSettings.current = doc;
+          if (saved) {
+            lastSettings.current = doc;
+            mapsKept(doc.maps);
+          }
           return saved;
         };
   // Save route (signed in), for the route shown or the file opened: Save & load's top. Share is the route's own one
@@ -9123,7 +9142,7 @@ export function App() {
         </header>
         )}
         <div id="panel-body" className="panel-body" hidden={!panelOpen}>
-          <AppStatusBar status={appStatus} offline={offlineLine({ offline: appStatus.offline, routeShown: shown !== null, errorSaysIt: offlineError })} server={serverLine} />
+          <AppStatusBar status={appStatus} offline={offlineLine({ offline: appStatus.offline && !shown?.phone_plan, routeShown: shown !== null, errorSaysIt: offlineError })} server={serverLine} />
           {packOutOfDate && view === "planner" && !onBike && <RegionPackNotice />}
           {homeAsk && (
             <section className="home-offer" aria-labelledby="home-offer-heading">

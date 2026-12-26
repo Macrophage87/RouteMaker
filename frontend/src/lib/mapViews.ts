@@ -203,8 +203,32 @@ let current: MyMap[] | null = null;
 const listeners = new Set<() => void>();
 const snapshot = () => (current ??= readMaps());
 
+/**
+ * The list the account last had, from a change here until the account answers that it has it: a page closed before the
+ * save, or a save that failed, is then merged at the next sign-in read, not lost (lib/accountSettings.ts signInLate).
+ */
+export const MAPS_PENDING_KEY = "routemaker.mapsPending";
+let signedOut = false;
+
+export function mapsPending(store: Store | null = local()): MyMap[] | null {
+  const raw = readJson(store, MAPS_PENDING_KEY);
+  return Array.isArray(raw) ? parseMaps(raw) : null;
+}
+
+/** The account has `list`: nothing pending, or, changed again since, only what came after it. */
+export function mapsKept(list: readonly MyMap[] = []): void {
+  if (mapsPending()) keep(local(), MAPS_PENDING_KEY, JSON.stringify(list) === JSON.stringify(snapshot()) ? null : list);
+}
+
+/** The server answered signed out: the maps are this device's alone. */
+export function mapsSignedOut(): void {
+  signedOut = true;
+  if (mapsPending()) keep(local(), MAPS_PENDING_KEY, null);
+}
+
 /** Keep a new list on this device. */
 export function setMaps(list: readonly MyMap[]): void {
+  if (!signedOut && !mapsPending()) keep(local(), MAPS_PENDING_KEY, snapshot());
   current = parseMaps(list);
   keep(local(), MAPS_KEY, current);
   for (const listener of listeners) listener();

@@ -450,13 +450,15 @@ item metadata, the licence texts verbatim) are in the fixture READMEs named belo
   divider, total width, urban/rural (the Census urban areas decide), pavement condition, truck
   percentage. The layers share one centerline, so each installed file (and each side of the
   shoulders) is matched to the ways on its own (`RoadFeature.layer`).
-- License: the services say only "PennDOT Open Data"; no terms text found. Treated as VDOT's
-  are: used and cited, the raw record kept private, a link only in the public data release.
+- License: the services say only "PennDOT Open Data"; no terms text found. Used and cited, the raw
+  record kept private; the public data
+  release only links it, its speeds, lanes and counts blank there (`routemaker.open_data`,
+  `LINKED_ROAD_AGENCIES`).
 
 ## DelDOT road inventory (Maryland and Delaware)
 
-- Credit: DelDOT, added to the map's credits (`frontend/src/lib/credits.json`) and the
-  Acknowledgements page with the area's first map; not used before then.
+- Credit: `DelDOT`
+- Shown since the area's first map (v0.52.0).
 - Publisher: Delaware Department of Transportation, on the State's FirstMap ArcGIS Server,
   `https://enterprise.firstmap.delaware.gov/arcgis/rest/services/Transportation/`. No ArcGIS
   Online item (`accessInformation` "DelDOT"); the layers carry no domains (values read
@@ -475,13 +477,14 @@ item metadata, the licence texts verbatim) are in the fixture READMEs named belo
   (`DE_Bicycle_Network_Model`, comparison only).
 - License: none named; the Delaware Open Data Portal terms
   (<https://opendatacouncil.delaware.gov/open-data-portal-terms-of-service/>) are "as is", with no
-  license or attribution rule. Treated as VDOT's are: used and cited, the raw record kept
-  private, a link only in the public data release. The owner to confirm.
+  license or attribution rule. Used and cited, the raw record kept private; the public data
+  release only links it, its speeds, lanes and counts blank there (`routemaker.open_data`,
+  `LINKED_ROAD_AGENCIES`).
 
 ## WVDOH road inventory (West Virginia)
 
-- Credit: WVDOH, added to the map's credits (`frontend/src/lib/credits.json`) and the
-  Acknowledgements page with the area's first map; not used before then.
+- Credit: `WVDOH`
+- Shown since the area's first map (v0.52.0).
 - Publisher: West Virginia Division of Highways, its linear referencing system ("the County
   based referencing LRS for the entire state of WV ... all state and nonstate routes ... updated
   twice annually"),
@@ -499,8 +502,9 @@ item metadata, the licence texts verbatim) are in the fixture READMEs named belo
   and no `PREVIOUS_AADT` are one stand-in figure per county and are not read). Speed and lanes win
   over OSM's on the state road classes only; the surface fills what OSM leaves unsaid.
 - License: WVDOT's disclaimer only (<https://transportation.wv.gov/disclaimers>; general
-  information, no warranty). Treated as VDOT's are: used and cited, the raw record kept private,
-  a link only in the public data release. The owner to confirm.
+  information, no warranty). Used and cited, the raw record kept private; the public data
+  release only links it, its speeds, lanes and counts blank there (`routemaker.open_data`,
+  `LINKED_ROAD_AGENCIES`).
 
 ## State road layers, Pennsylvania to Maine
 
@@ -1070,7 +1074,7 @@ No credit: nothing from these is used.
   Allegany and Washington MD; Allegheny, Armstrong, Beaver, Butler, Fayette, Greene, Somerset,
   Washington and Westmoreland PA; Monongalia WV; v0.37.0, off until built), and the state file
   again for the rest of Virginia, the rest of West Virginia, and Delaware with the rest of Maryland
-  (`virginia-rest`, `west-virginia`, `maryland-delaware`; v0.47.0, off until built; drawn by
+  (`virginia-rest`, `west-virginia`, `maryland-delaware`; v0.47.0, on since v0.52.0; drawn by
   `scripts/areas/draw_outlines.py`). The four areas from Pennsylvania to Maine take the TIGER/Line
   2023 counties and states instead (`tl_2023_us_county.zip`, `tl_2023_us_state.zip`, public domain,
   from <https://www2.census.gov/geo/tiger/TIGER2023/>, read 2026-12-24), which run out over the water
@@ -1384,14 +1388,14 @@ sample pages (`tests/data/closures`), and docs/OPERATIONS.md, "DC closures", has
   - Added 2026-12-22 (the owner: the rest of Virginia, all of West Virginia, "All of the delmarva
     peninsula"), each read as plain text that day:
     - Home area: USFWS, Blackwater National Wildlife Refuge, <https://www.fws.gov/refuge/blackwater> (`blackw`)
-    - The rest of Virginia (`virginia-rest`, not read until served; `newriver` and `rococo` moved here):
+    - The rest of Virginia (`virginia-rest`; `newriver` and `rococo` moved here):
       USFWS refuges Chincoteague, Back Bay, Great Dismal Swamp and Eastern Shore of Virginia,
       <https://www.fws.gov/refuge/chincoteague> and the like (`chinco`, `backbay`, `dismal`, `esva`);
       Virginia Beach Public Works, <https://pw.virginiabeach.gov/> (`vbpw`); news flash pages of
       Norfolk, Suffolk, Danville (www.danvilleva.gov), Bristol (www.bristolva.gov), Montgomery County
       (www.montgomerycountyva.gov) and Christiansburg, `https://<site>/CivicAlerts.aspx` (`norfolk`,
       `suffolk`, `danville`, `bristol`, `montva`, `cburg`)
-    - Delaware and Maryland's Eastern Shore (`maryland-delaware`, not read until served): USFWS Prime
+    - Delaware and Maryland's Eastern Shore (`maryland-delaware`): USFWS Prime
       Hook and Bombay Hook (`primehk`, `bombay`); Maryland DNR, Assateague State Park,
       <https://dnr.maryland.gov/publiclands/Pages/eastern/assateague.aspx> (`asisp`); City of Newark
       news flash, <https://newarkde.gov/CivicAlerts.aspx> (`newarkde`)
@@ -2678,7 +2682,7 @@ boundaries; core/report_log.py).
   Chesterfield, Hanover, Albemarle, Charlottesville, Harrisonburg, Williamsburg, Newport News and
   other parks), placed by their OpenStreetMap outlines as above, read 2026-12-20;
   `src/core/geodata/land-managers-virginia.json`. Links only.
-- **First land managers for the 2026-12-22 areas** (off until built): New River Trail State Park
+- **First land managers for the 2026-12-22 areas** (on since v0.52.0): New River Trail State Park
   (Virginia State Parks, <https://www.dcr.virginia.gov/state-parks/new-river-trail>) for
   `virginia-rest`, New River Gorge (NPS, <https://www.nps.gov/neri/planyourvisit/biking.htm>) for
   `west-virginia`, Tuckahoe State Park (Maryland DNR,
