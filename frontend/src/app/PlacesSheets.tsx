@@ -6,7 +6,7 @@
 import { useId, useMemo, useRef } from "react";
 import type { Map as MapLibreMap } from "maplibre-gl";
 import { setSource, stopCard, useMap } from "./mapOverlay.ts";
-import { foodWords, repairWords, sightWords } from "../lib/stopWords.ts";
+import { foodWords, repairWords } from "../lib/stopWords.ts";
 import type { StopActionFor } from "../lib/stopCard.ts";
 import { Icon } from "../Icon.tsx";
 import { SheetFrame } from "../Sidebar.tsx";
@@ -27,16 +27,11 @@ import {
 } from "../lib/repair.ts";
 import {
   CATEGORIES,
-  PLACES_LAYER,
   PLACES_NOTE,
   PLACES_PAGE,
-  PLACES_SOURCE_ID,
   categoryOf,
-  placesGeoJson,
-  placesLayer,
   sightHowFar,
   type PlaceFilter,
-  type SightPlace,
   type SightResult,
 } from "../lib/places.ts";
 import { WATER_MIN_ZOOM } from "../lib/waterRestrooms.ts";
@@ -243,7 +238,7 @@ export function PlacesSheet(props: PlacesSheetProps) {
 /** The views these sheets are, for App's lettered places. */
 export const PLACE_VIEWS: readonly PanelView[] = ["repair", "places"];
 
-// --- The map: repair stands (with the water layer's switch) and the places to see layer ------------
+// --- The map: repair stands (with the water layer's switch) ------------
 
 /** The repair stands, drawn with the Water and restrooms layer's switch (the owner: "just the stands"). */
 export function RepairStandsOverlay({ getMap, places, on, pixelRatio, actionFor }: { getMap: () => MapLibreMap | null; places: readonly RepairPlace[] | null; on: boolean; pixelRatio: number; actionFor: StopActionFor }) {
@@ -265,29 +260,6 @@ export function RepairStandsOverlay({ getMap, places, on, pixelRatio, actionFor 
       }, actionFor);
     },
     [places, on, pixelRatio, actionFor],
-  );
-  return null;
-}
-
-/** The places to see layer: one switch in Layers, off by default. */
-export function PlacesOverlay({ getMap, places, on, actionFor }: { getMap: () => MapLibreMap | null; places: readonly SightPlace[] | null; on: boolean; actionFor: StopActionFor }) {
-  useMap(
-    getMap,
-    (map) => {
-      if (!places || places.length === 0) {
-        if (map.getLayer(PLACES_LAYER)) map.setLayoutProperty(PLACES_LAYER, "visibility", "none");
-        return;
-      }
-      setSource(map, PLACES_SOURCE_ID, placesGeoJson(places));
-      if (!map.getLayer(PLACES_LAYER)) map.addLayer(placesLayer() as never, map.getLayer(ROUTE_BOTTOM_LAYER) ? ROUTE_BOTTOM_LAYER : undefined);
-      map.setLayoutProperty(PLACES_LAYER, "visibility", on ? "visible" : "none");
-      const byId = new Map(places.map((p) => [p.id, p]));
-      return stopCard(map, PLACES_LAYER, (id) => {
-        const p = byId.get(id);
-        return p ? { point: [p.lon, p.lat], words: sightWords(p, new Date()) } : null;
-      }, actionFor);
-    },
-    [places, on, actionFor],
   );
   return null;
 }

@@ -29,7 +29,7 @@ import { REPAIR_CAUTION } from "./stopWords.ts";
 import type { WaterPoint } from "./waterRestrooms.ts";
 import { t } from "./i18n.ts";
 
-export type SpotKind = "food" | "water" | "restroom" | "repair" | "metro" | "sight" | "parking";
+export type SpotKind = "food" | "water" | "restroom" | "repair" | "metro" | "sight" | "parking" | "ghost";
 
 /** A place the card may offer: its name and kind for the list and the pin, and its card's words at a distance. */
 export interface SpotPlace {
@@ -69,7 +69,7 @@ export const ROAD_INFO_TEXT = t("Road info");
 /** The folded list's button: the same places as the pins, for a screen reader and the keyboard. */
 export const SPOT_LIST_TEXT = t("List");
 
-const KIND_SHORT: Record<SpotKind, string> = {
+const KIND_SHORT: Record<Exclude<SpotKind, "ghost">, string> = {
   food: t("Food"),
   water: t("Water"),
   restroom: t("Restroom"),

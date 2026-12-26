@@ -6662,6 +6662,25 @@ puts it, at most two presses away.
   with its other buttons plain after it (the 2026-10-29 review).
   Food's numbered circle layer is gone; its list and markers use the letters. The Choose a
   station lists (Plan) are not lettered.
+- **Places to see on the map** (the owner, 2026-12-26: "maybe categorize them and clump them at a higher level",
+  then "B sounds good"; `lib/placeSigns.ts`, `app/PlacesOverlay.ts`, loaded with the switch's first use): the best
+  known place has a sign, one of four symbols, and "+N" for the lesser-known ones within 92 px (76 from zoom 13, 32
+  from 15, none from 17). Best known is `s` in `places.json`, how many wikis cover it, then a website, hours and the
+  id. Worked out over every place once per whole zoom, so panning never regroups. A press on "+N" zooms to where it
+  splits (`app/signPress.ts` finds the nearest sign within 44 px and leaves the route and other signs their presses). The
+  signs are under the route, and a town or station name can print over one.
+- **Ghost bikes** (the owner, 2026-12-26: "Don't drop the ghost bikes, but they should be something other than
+  siteseeing"; `lib/ghostBikes.ts`, `app/GhostBikesOverlay.ts`): `amenity-data/ghost-bikes.json`, fetched when the
+  map first reaches zoom 14, in every mode with no switch. The card's title is the person's name where it is known,
+  then `a`, a short summary, and `l`, up to three news links (`u` address, `t` title, `p` publisher, `d` date), where
+  the file has them; neither while riding, and never Ride here. The nearest two are in Go's tapped-spot list, for a
+  screen reader and the keyboard.
+  The names OpenStreetMap lacks, the texts, the links and the bikes it misses are a hand list,
+  `amenity-data/ghost-bikes-found.json` (its README), laid over it by `scripts/ghost_bikes.py`. `g` marks one that is
+  gone (`r`) or not confirmed (`u`): an outline sign and a line on the card (the owner, 2026-12-26: "Show them even if
+  not standing, but maybe just an outline. A ghost ghost bike."). `q` marks an approximate spot.
+  Never in Places to see. The lazy files take nothing from `places.ts` or `waterRestrooms.ts`: that would split App's
+  chunk and add 4 KB to the first load.
 - **Stop cards** (Stephen 2026-10-19: "when pressing on food or other stops provide information
   on what's there including a link to the website if available. Then offer a route/detour here",
   and "don't auto route"; `lib/stopCard.ts`, `lib/stopWords.ts`, `app/mapOverlay.ts` `stopCard`):

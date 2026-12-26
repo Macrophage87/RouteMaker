@@ -69,5 +69,5 @@ test("a press on a lettered pin, its key or a Go row opens the card; the map's s
   assert.match(overlay, /if \(lost && returnTo\?\.isConnected\) returnTo\.focus\(\);/);
   assert.match(overlay, /closeStopCard\(layer\);/);
   const sheets = readFileSync(new URL("../app/PlacesSheets.tsx", import.meta.url), "utf8");
-  assert.equal((sheets.match(/return stopCard\(map, (REPAIR|PLACES|FOOD)_LAYER/g) ?? []).length, 3);
+  assert.equal((sheets.match(/return stopCard\(map, (REPAIR|FOOD)_LAYER/g) ?? []).length, 2); // Places to see: app/mapSigns.test.tsx
 });

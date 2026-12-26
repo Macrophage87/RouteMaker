@@ -303,7 +303,10 @@ export const CATALOG: Readonly<Record<string, string>> = {
   "Phone's setting": "Réglage du téléphone",
   "Always light": "Toujours clair",
   "Always dark": "Toujours sombre",
-  "Museums, gardens, viewpoints and more. Places to see lists them.": "Musées, jardins, points de vue et plus. À voir les liste.",
+  "Museums, gardens, viewpoints and more. Tap +5 to see 5 more.": "Musées, jardins, points de vue et plus. Touchez +5 pour en voir 5 autres.",
+  "Ghost bike memorial": "Vélo blanc commémoratif",
+  "No longer here": "N'est plus ici",
+  "May no longer be here": "N'est peut-être plus ici",
   // The Campsites layer (lib/campsites.ts).
   "Campsites": "Campings",
   "Tap a tent for details.": "Touchez une tente pour les détails.",
