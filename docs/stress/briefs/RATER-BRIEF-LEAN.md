@@ -53,11 +53,12 @@ never "2 lanes each way".
 wrong (far from the older count, more than the lanes plausibly carry, or far above the street's
 counts nearby): weigh it against the road's lanes, class and role, and say which you rated on.
 
-**What's there:** look at where the road goes before doubting a high count. A school, YMCA, church,
-shops, fuel station, factory or power plant can explain it on a short or dead-end road with few
-homes. Where the facts list no places, say the count is unexplained, not wrong. Then ask how that
-traffic rides: slow and turning, trucks and shift changes, or fast through traffic. It can move the
-level either way, or not at all.
+**What's there:** before doubting a high count, look at what the road leads to. A school, YMCA,
+church, shops, gas station or factory reached by this road can explain a count of a size it would
+plausibly draw, even on a dead end with few homes. It does not explain a count that is more than the
+lanes carry or that belongs to another road. If the facts list no places, that alone is no reason to
+doubt or trust the count: weigh it as above. Then consider how that traffic moves: slow and turning,
+trucks, or fast through traffic.
 
 **Bike facilities:** see the next section.
 
