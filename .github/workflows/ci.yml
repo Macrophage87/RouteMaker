@@ -41,10 +41,6 @@ jobs:
           - { name: "head plain b", ref: "8b1eb01c8", gl: "0", flags: "" }
           - { name: "head plain c", ref: "8b1eb01c8", gl: "0", flags: "" }
           - { name: "head plain d", ref: "8b1eb01c8", gl: "0", flags: "" }
-          - { name: "before 83e4 d", ref: "83e4db945", gl: "0", flags: "" }
-          - { name: "before 83e4 e", ref: "83e4db945", gl: "0", flags: "" }
-          - { name: "edge 56de c", ref: "56de19991", gl: "1", flags: "" }
-          - { name: "edge 56de d", ref: "56de19991", gl: "1", flags: "" }
     name: ${{ matrix.name }}
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
