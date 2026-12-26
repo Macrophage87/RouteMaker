@@ -4975,7 +4975,8 @@ wilderness area; it doesn't check the rest.
 - **Contours and elevation:** `scripts/build_contours.py` ("Topo lines"); the rebuild fetches the
   router's elevation itself.
 - **Other files made per area:** base map, Photon, places, packs and state labels, as the "Joined
-  areas" sections above run them; bridges with a rule of their own (`fixtures/crossings/`).
+  areas" sections above run them; bridges with a rule of their own (`fixtures/crossings/`). On the
+  cloud box, launch with `--basemap`.
 - **Transit and bikeshare:** only from level 2.
 - **Ratings:** decide with the owner whether the area is reviewed or stays on the formula; add its
   known roads (`fixtures/known-roads/`).
@@ -11870,7 +11871,7 @@ run's progress is kept off its disk (`scripts/cloud/box_progress.py`):
   the progress still in the bucket: run the same command again.
 - *One box at a time.* `RUN_URL/owner.txt` names the box that has the run, the last one launched. The
   other drops its `@reboot` line and powers off, sending nothing. Launch on it to give the run back.
-- *Made again, not moved:* the extras (`--contours`, `--photon`), the notes and the after-build work.
+- *Made again, not moved:* the extras (`--contours`, `--photon`, `--basemap`), the notes and the after-build work.
 - *Cost.* $0.02 a GB between us-east-1 and us-west-2 (AWS's price list, 2026-12-16): about $0.45 for
   the 2026-12-23 build's 21 GB, and as much again for a takeover.
 
@@ -12090,7 +12091,7 @@ others; the bundle then goes without it, and the beta refuses a new area it has 
 
 On the beta, `import-result.sh --beta` does the same from the run's `out/`: it downloads the two
 files to `<RM_INCOMING>.box-extras`, checks them against `out/SHA256SUMS`, and `--swap` installs
-them with the bundle's files, before the tables change, then deletes that folder. A second `--swap` keeps the first one's
+them before the smoke test, then deletes that folder. A second `--swap` keeps the first one's
 old files.
 
 Measured on a one-off Photon build on the box, by hand (2026-12-19): download 6 min, trim 4,
@@ -12249,14 +12250,15 @@ re-rate drafts to `$RM_STATE` first. Then it runs the runbook's "New data only" 
 1. `receive-data.sh verify`, then `db --update-data --stage-only`: the bundle's `live`
    schema restored beside the served one as `live_next` while the beta serves. If it fails,
    nothing served has changed.
-2. As root: the topo lines, the place search index, then `files`: each graph's old build stays as
-   `previous`; elevation tiles and base map files are added or replaced, never deleted.
+2. `sudo ... files`: each graph's old build stays as `previous`; elevation tiles and
+   base map files are added or replaced, never deleted.
 3. `sudo ... db --update-data`, with the api and worker running (the staging swap, the
    owner 2026-11-02): its own safety dump, then one short transaction renames `live` to
    `live_old` and `live_next` to `live`, as the home rebuild's swap does. It resets `override`
    and `junction_override` to home's and empties the beta's `stress_edit` history, as every
    data update does. If it fails, the beta still serves the database as it was. Then the
-   four routers restarted one at a time, a new area's switch (below), and `mark_all_way_stops --again`.
+   four routers restarted one at a time, a new area's switch (below), the topo lines and the
+   place search index, and `mark_all_way_stops --again`.
 4. The stress-tile pre-draw started in the background (`$RM_STATE/predraw.log`).
 5. The local smoke test, tried again while the app and routers start.
 
@@ -12266,22 +12268,13 @@ touches nothing under `DATA_ROOT`. A drop is tried again (ten times, 30 seconds 
 stopped for any reason carries on from the files it finished. A file that fails its checksum is
 fetched once more.
 
-**A map with a new area** needs `--set-areas` (on `ship-held` or `import-result.sh --beta`). Without it
-the map is refused before anything is staged; so is a map without an area the beta serves, an area this
-release does not know (ship the release that adds it first), and a new area whose bundle lacks the
-elevation tiles or the base map. With it, once the tables and routers have changed, the swap writes the map's
-areas to `RM_COVERAGE_AREAS` in the beta's `.env` and starts the api and worker again (requests fail
-for about 40 seconds). If the api does not come up it puts the old areas back and stops.
-`rollback-map` puts the areas back with the map
-(`$RM_STATE/map-areas` records them).
-
-**One sudo, up front.** By default `--swap` asks for the password at its terminal. For a swap run by
-someone who may not use sudo, the owner pastes one line after the download, which prints it filled in
-(`sudo ... import-result.sh --beta --root-wait ...`). It asks once, starts a job as root that waits up
-to 12 hours, and gives the window back. Then `--swap --no-sudo` runs with no password: it signals that
-job, which does step 2 for that bundle only and ends. `echo stop > "$RM_STATE/map-files.go"` ends it
-unused. `ship-held` does not take `--no-sudo`: ship the code with `ship-held vX.Y.Z --no-map`, pause
-the agent, then run these.
+**A map with a new area:** `--check-go` and `--swap` say "This map adds X. The swap turns it on."
+before anything changes, and carry on. Once the tables and routers have changed, the swap writes the
+map's areas to `RM_COVERAGE_AREAS` in the beta's `.env` and starts the api and worker again (requests
+fail for about 40 seconds). If the api does not come up it puts the old areas back and stops.
+`rollback-map` puts the areas back with the map (`$RM_STATE/map-areas` records them). Refused before
+anything is staged: a map without an area the beta serves, an area this release does not know (ship
+the release that adds it first), and a new area whose elevation tiles or base map are missing.
 
 It holds the deploy agent's lock from its checks to its end, so the router timer
 (`restart-routers.sh`) skips its passes meanwhile: on 2026-11-21 the timer restarted
@@ -12355,8 +12348,8 @@ on the bucket for the `rebuild-checkpoints/transfer/` prefix and `s3:GetObject` 
 in `vars.sh`, and its egress has to allow the bucket region's
 S3 endpoint. To see whether it is in place, changing nothing, on the beta: `aws --version`,
 `aws sts get-caller-identity` (it names the role), then `aws s3 ls "$RUN_URL/beta/MANIFEST.txt"`.
-**The first trial** is the download alone, `import-result.sh --beta "$RUN_URL"` (with `--set-areas` for a
-new area): it changes nothing served, and prints the room needed, the speed and the verify time. It does
+**The first trial** is the download alone, `import-result.sh --beta "$RUN_URL"`: it changes nothing
+served, and prints the room needed, the speed and the verify time. It does
 replace the bundle in `$RM_INCOMING`; give `--incoming DIR` to keep that one.
 
 The beta data comes from home's database either way: the box builds from
@@ -12485,9 +12478,10 @@ and sets the two side by side. `--buffer-mi` (4) is how far around the counties 
 count as trip ends; `--trips` (100000) how many are drawn. The same seed draws the same trips.
 
 **Read SUMMARY.md first**: the share of calm trips with LTS 2.5 as busy and as calm, the places
-that break the most, and what was not covered. Then ranked.csv and ranked.geojson (every fix),
-map.png, detours.csv and detours/ (the calm way around each place today) and logs/. The old map's
-files are in old-map/.
+that break the most, and what was not covered. Then ranked.csv (every fix worth 40
+trips or more), ranked.geojson (the top places), map.png, detours.csv and detours/ (the calm way
+around each place today) and logs/. The old map's files are in old-map/. The results are deleted
+from the bucket after 14 days.
 
 **New states.** A busy road's crossing that nobody has rated counts as not calm. Where few are
 rated the share comes out too low, so SUMMARY.md says how many trips rest on unrated crossings

@@ -1042,9 +1042,8 @@ so if that ship used another `--report-url`, the agent's next front-end build ke
 
 A rebuild run on the cloud box with `--beta-bundle` brings the tiles and database by S3
 instead of step 1: `scripts/cloud/import-result.sh --beta "$RUN_URL"`, then `--beta --swap`,
-which runs steps 0 and 2 to 5 below except `smoke-test.sh --public`, which you run once the
-pre-draw has finished; a map with a new area needs `--set-areas` too, and `--no-sudo` with one line
-the owner pastes first leaves the swap without a password
+which exports the re-rate drafts, then runs steps 2 to 5 below except `smoke-test.sh --public`,
+which you run once the pre-draw has finished. A map with a new area turns that area on
 (OPERATIONS.md, "The beta server from the same run"). `--swap` needs the
 owner's go for the run (`import-result.sh --approve-beta "$RUN_URL"` at home, after review, or
 `--go CODE --accept-later-overrides` with the change report's approval code), and refuses a map older than the one served unless given `--allow-older-map` (OPERATIONS.md,
@@ -1609,7 +1608,7 @@ agent's deploy (with its automatic rollback), then runs `scripts/cloud/import-re
 RUN_URL` and `--swap RUN_URL` (which asks for sudo for the files and the table rename, restarts the
 routers one at a time, pre-draws and smoke-tests), and resumes the agent if it paused it.
 `--junction-ratings` also switches in the map's rated junctions ("New data only", step 3).
-`--set-areas` is needed for a map with a new area: it adds the area to the beta's `.env` once the map is in
+A map with a new area is named before anything changes, and the swap turns the area on
 (OPERATIONS.md, "The beta server from the same run").
 `--go CODE --accept-later-overrides` approves the map by the code on its change report, in place of
 `--approve-beta` at home. A map older than the one served is refused

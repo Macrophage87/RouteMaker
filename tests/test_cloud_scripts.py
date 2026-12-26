@@ -6276,7 +6276,9 @@ def test_on_the_beta_the_box_s_extras_are_fetched_checked_and_installed(fake, be
     assert (beta.data / "photon" / "photon_data" / "node_1" / "segments").read_text() == "new index"
     calls = fake.calls()
     assert (
-        calls.index("beta-compose stop photon")
+        calls.index("db --update-data\n")
+        < calls.index("restart valhalla-weekend")
+        < calls.index("beta-compose stop photon")
         < calls.index("beta-compose up -d --force-recreate photon")
         < calls.index("smoke --local")
     )
@@ -6378,14 +6380,17 @@ def grown(fake, beta):
     return beta
 
 
-def test_a_new_area_is_served_only_when_asked_for_and_once_the_map_is_in(fake, grown) -> None:
+def test_a_new_area_is_said_first_and_served_once_the_map_is_in(fake, grown) -> None:
+    said = "This map adds pennsylvania-south-jersey. The swap turns it on."
     down = grown.run()
-    assert down.returncode == 0 and "WARNING: --swap will refuse this map" in down.stdout
-    refused = grown.run("--swap")
-    assert refused.returncode == 2 and "add --set-areas" in refused.stderr
-    assert "--stage-only" not in fake.calls()
+    assert down.returncode == 0 and "will refuse this map" not in down.stdout
+    checked = grown.run("--check-go")
+    assert checked.returncode == 0 and said in checked.stdout
+    assert GROWN not in (grown.live / ".env").read_text()
 
-    done = grown.run("--set-areas", "--swap")
+    done = grown.run("--swap")
+
+    assert done.stdout.index(said) < done.stdout.index("staging the new database tables")
 
     # The stand-in's api never says it is healthy: the areas go back, and the swap says so.
     assert done.returncode == 1
@@ -6399,7 +6404,7 @@ def test_a_new_area_is_served_only_when_asked_for_and_once_the_map_is_in(fake, g
         )
     )
     (fake.dir / "calls.log").unlink()
-    done = grown.run("--set-areas", "--swap")
+    done = grown.run("--swap")
     assert done.returncode == 0, done.stdout + done.stderr
     assert f"RM_COVERAGE_AREAS={GROWN}\n" in (grown.live / ".env").read_text()
     calls = fake.calls()
@@ -6410,6 +6415,8 @@ def test_a_new_area_is_served_only_when_asked_for_and_once_the_map_is_in(fake, g
     kept = (grown.state / "map-areas").read_text().splitlines()
     assert kept[-1] == f"{BUILD} {GROWN}"
     assert f"{OLD_MAP} dc-baltimore" in kept
+    again = grown.run("--swap")
+    assert again.returncode == 0 and said not in again.stdout, "served already"
 
 
 @pytest.mark.parametrize("part", ["elevation", "basemap"])
@@ -6417,7 +6424,7 @@ def test_a_new_area_without_its_elevation_or_base_map_is_refused(fake, grown, pa
     manifest = fake.in_bucket("beta") / "MANIFEST.txt"
     manifest.write_text(manifest.read_text().replace(f" {part}", ""))
     write_go(fake)
-    refused = grown.run("--check-go", "--set-areas")
+    refused = grown.run("--check-go")
     assert refused.returncode == 2 and "nothing was changed" in refused.stderr
     assert ("no elevation tiles" if part == "elevation" else "Launch with --basemap") in (
         refused.stderr

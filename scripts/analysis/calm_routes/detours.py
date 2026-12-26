@@ -142,12 +142,12 @@ class Around:
         found = self.route(start, goal)
         if not found:
             return {}
-        metres, edges = found
+        meters, edges = found
         off, side = self.offset(edges, geom)
         name, fac = self.main_street(edges, but)
         return {
             "route_edges": edges,
-            "route_mi": metres / C.MI,
+            "route_mi": meters / C.MI,
             "route_on": name,
             "route_facility": fac,
             "route_off_ft": off / C.FT,

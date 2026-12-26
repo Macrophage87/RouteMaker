@@ -62,10 +62,10 @@ def census_files(states, year: str) -> list[tuple[str, str]]:
     return out
 
 
-def grow(geom, metres):
-    """`geom` (lon/lat) and `metres` around it."""
+def grow(geom, meters):
+    """`geom` (lon/lat) and `meters` around it."""
     flat = shapely.transform(geom, C.line_m)
-    wide = shapely.buffer(flat, metres, quad_segs=16)
+    wide = shapely.buffer(flat, meters, quad_segs=16)
     return shapely.transform(wide, lambda xy: np.c_[C.lonlat(xy[:, 0], xy[:, 1])])
 
 
