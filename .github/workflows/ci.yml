@@ -26,36 +26,45 @@ concurrency:
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
-  a11y-shard:
-    # Pinned, not ubuntu-latest: the move to 26.04 broke the Postgres client once (below).
+  probe:
     runs-on: ubuntu-26.04
     timeout-minutes: 15
     strategy:
       fail-fast: false
       matrix:
-        shard: [5]
-        debugger: ["0", "1"]
-        copy: [1, 2, 3, 4, 5]
-    name: probe debugger=${{ matrix.debugger }} copy ${{ matrix.copy }}
+        include:
+          - { name: "v0.51.0 a", ref: "v0.51.0", gl: "0", dbg: "0" }
+          - { name: "v0.51.0 b", ref: "v0.51.0", gl: "0", dbg: "0" }
+          - { name: "f4a39c020 a", ref: "f4a39c020", gl: "0", dbg: "0" }
+          - { name: "56de19991 a", ref: "56de19991", gl: "0", dbg: "0" }
+          - { name: "94214958e a", ref: "94214958e", gl: "0", dbg: "0" }
+          - { name: "a5fa1bd28 a", ref: "a5fa1bd28", gl: "0", dbg: "0" }
+          - { name: "6033bb593 a", ref: "6033bb593", gl: "0", dbg: "0" }
+          - { name: "7afa06fd4 a", ref: "7afa06fd4", gl: "0", dbg: "0" }
+          - { name: "head a", ref: "8b1eb01c8", gl: "0", dbg: "0" }
+          - { name: "head b", ref: "8b1eb01c8", gl: "0", dbg: "0" }
+          - { name: "head gl a", ref: "8b1eb01c8", gl: "1", dbg: "0" }
+          - { name: "head gl b", ref: "8b1eb01c8", gl: "1", dbg: "0" }
+    name: ${{ matrix.name }}
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          fetch-depth: 0
+      - name: The app at the ref, with this branch's driver
+        run: |
+          cp -r .probe /tmp/probe
+          git checkout -q ${{ matrix.ref }}
+          cp /tmp/probe/cdp.mjs /tmp/new-cdp.mjs
+          python3 /tmp/probe/prep.py
+          python3 /tmp/probe/driver.py
       - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
         with:
           node-version: "22"
           cache: npm
           cache-dependency-path: frontend/package-lock.json
-      - name: Front end dependencies
+      - run: npm ci
         working-directory: frontend
-        run: npm ci
-      - name: Accessibility check in a browser
-        env:
-          A11Y_SHARD: ${{ matrix.shard }}/5
-          A11Y_PROBE_DEBUGGER: ${{ matrix.debugger }}
+      - env:
+          A11Y_PROBE_DEBUGGER: ${{ matrix.dbg }}
+          A11Y_PROBE_GL: ${{ matrix.gl }}
         run: scripts/a11y/run.sh "$PWD/frontend/node_modules" "$RUNNER_TEMP/a11y-shots"
-      - name: Keep the screenshots
-        if: failure()
-        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
-        with:
-          name: shots-${{ matrix.debugger }}-${{ matrix.copy }}
-          path: ${{ runner.temp }}/a11y-shots
-
