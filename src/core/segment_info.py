@@ -1978,13 +1978,9 @@ ATTR_SHORT = {
 CENSUS_URBAN = "U.S. Census urban areas (2020)"
 CENSUS_PEOPLE_JOBS = f"U.S. Census Bureau ({setting.BLOCKS_YEAR} people, {setting.LODES_YEAR} jobs)"
 SETTING_DETAIL = (
-    f"People and homes come from the {setting.BLOCKS_YEAR} Census and jobs from the Census "
-    f"Bureau's {setting.LODES_YEAR} jobs by block ({setting.LODES_VERSION}). They are counted "
-    "within half a mile of this road and shown as the average for a half-mile circle around a "
-    "spot on it. Remote is under 50 people and jobs a square mile, rural under 500, suburban "
-    "under 4,000, urban above that, and a dense core has 25,000 jobs a square mile or more. "
-    "Water counts as empty land, so a shoreline road can read one band lower. This label "
-    "never changes the level."
+    "Counts are for an average half-mile circle (0.8 square miles) along this road. People and "
+    "jobs a square mile: remote under 50, rural under 500, suburban under 4,000, urban above "
+    "that; dense core, 25,000 jobs or more. Water counts as empty land."
 )
 PCI_SOURCE = "DDOT pavement survey"
 PCI_SOURCE_LONG = "DDOT Pavement Condition Index (DC GIS), FY-25 survey"
@@ -2063,11 +2059,11 @@ def _setting_fact(row: dict) -> dict | None:
     area the level reads."""
     urban = row.get("road_urban")
     level_reads = {
-        True: "For the level, this road is urban: it lies inside a Census urban area, where "
-        "the city tables apply.",
-        False: "For the level, this road is rural: it lies outside a Census urban area, so "
-        "the rural table applies, with its own speeds and shoulders.",
-    }.get(urban, "")
+        True: "These bands never change the level, which counts this road as urban: inside a "
+        "Census urban area.",
+        False: "These bands never change the level, which counts this road as rural: outside a "
+        "Census urban area.",
+    }.get(urban, "These bands never change the level.")
     sq_mi = row.get("setting_sq_mi")
     people, jobs = row.get("setting_people"), row.get("setting_jobs")
     if sq_mi and people is not None and jobs is not None:
@@ -2088,7 +2084,7 @@ def _setting_fact(row: dict) -> dict | None:
                 "within half a mile of a spot here",
                 RECORD,
                 CENSUS_PEOPLE_JOBS,  # names both years itself, so no date
-                detail=f"{SETTING_DETAIL}{homes_words} {level_reads}".strip(),
+                detail=f"{SETTING_DETAIL}{homes_words} {level_reads}",
                 input_=urban is not None,
             )
     if urban is None:
