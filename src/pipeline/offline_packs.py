@@ -181,9 +181,24 @@ def map_report(squares: dict) -> list[str]:
     return lines
 
 
-def build_packs(schema: str, out_dir: Path, build_id: str, now: datetime | None = None) -> dict:
+class SquaresNotBuilt(RuntimeError):
+    """The no-signal squares of a map now live could not be cut: the last ones stay listed."""
+
+
+def build_packs(
+    schema: str,
+    out_dir: Path,
+    build_id: str,
+    now: datetime | None = None,
+    deadline: float | None = None,
+) -> dict:
     """Write every square for `build_id` and then the manifest that names them; the manifest. A
-    build already cut (a retry with the same id: the same map) is not cut again."""
+    build already cut (a retry with the same id: the same map) is not cut again.
+
+    A junction pricing that fails, or runs past `deadline` (`offline_junctions.read_prices`), fails
+    the whole build, and the manifest goes on naming the last one: with no prices a phone's route
+    would take side streets into crossings nobody can make (the owner's word on it is in
+    `pipeline.offline_junctions`)."""
     out_dir.mkdir(parents=True, exist_ok=True)
     base = pack_dir_name(build_id)
     revisions = _revisions(out_dir, base)
@@ -196,7 +211,10 @@ def build_packs(schema: str, out_dir: Path, build_id: str, now: datetime | None 
             name = _revision(base, revisions[-1] + 1)
         started = time.monotonic()
         squares = write_squares(
-            read_ways(schema), read_places(schema), out_dir / name, read_prices(schema)
+            read_ways(schema),
+            read_places(schema),
+            out_dir / name,
+            read_prices(schema, deadline=deadline),
         )
         size = sum(s["bytes"] for s in squares.values())
         taken = time.monotonic() - started

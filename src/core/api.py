@@ -5625,9 +5625,11 @@ class OfflineNetworkIn(Schema):
     description=(
         "Every way a bicycle may ride within about a mile of the line, cut at its junctions,"
         " with its stress level, one-way, walk and unpaved flags and name (format v1,"
-        " frontend lib/offlineRouter.ts), and `level_factor`, the ride type's price of each"
-        " level. Map data for an area: the line is not kept. 503 `not_built` until the first"
-        " map rebuild that writes it."
+        " frontend lib/offlineRouter.ts); `turns`, what the movements through its junctions cost"
+        " (pipeline.offline_turns), absent where the build has no junction prices; and"
+        " `level_factor`, the ride type's price of each level, then of the junctions"
+        " (core.offline_network.level_factors). Map data for an area: the line is not kept. 503"
+        " `not_built` until the first map rebuild that writes it."
     ),
 )
 # The last runs first, as on /api/route: the error guard, the site check, the content-type and

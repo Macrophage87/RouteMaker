@@ -399,8 +399,8 @@ interface Found {
  * Where a junction's movements have prices, what it costs to go on depends on the edge ridden in, so each edge into it
  * is a place of its own; at every other junction the cheapest way in serves them all. A rider never turns round at a
  * junction: with no such rule, a ride up the side street and back would pass for a cheap right turn in place of a hard
- * crossing. So a junction next to a priced one keeps its second cheapest way in too, for going back the way the
- * cheapest came.
+ * crossing. So every such junction keeps its second cheapest way in too, for going back the way the cheapest came: that
+ * way back may lead, however far on, to a priced junction from the side where its movement is cheap.
  */
 function search(
   g: CorridorGraph,
@@ -438,9 +438,9 @@ function search(
     }
     if (c < cost[node]) {
       const was = via[node];
-      if (was >= 0 && was !== d && slotOf(d ^ 1) && cost[node] < cost[second + node]) put(second + node, node, was, from[node], cost[node]);
+      if (turns && was >= 0 && was !== d && rideable(g, d ^ 1) && cost[node] < cost[second + node]) put(second + node, node, was, from[node], cost[node]);
       put(node, node, d, before, c);
-    } else if (via[node] !== d && slotOf(via[node] ^ 1) && c < cost[second + node]) put(second + node, node, d, before, c);
+    } else if (turns && via[node] !== d && c < cost[second + node] && rideable(g, via[node] ^ 1)) put(second + node, node, d, before, c);
   };
   const turnS = (d: Ridden, next: Ridden): number => {
     const slot = slotOf(d);
@@ -787,23 +787,28 @@ interface Stress {
   priced: boolean;
 }
 
-function stressOf(g: CorridorGraph, w: OfflineWeights, rules: JunctionRules, seeds: readonly Seed[], ends: readonly End[], way: Way): Stress {
+/** The stress of rides along edges, each a share of one, their junctions left out. */
+function stressAlong(g: CorridorGraph, rides: readonly { e: number; share: number }[]): Stress {
   const found: Stress = { m: 0, top: 0, half: 0, second: 0, reds: 0, redM: 0, avoids: 0, priced: false };
-  const ride = (d: Ridden, share: number) => {
-    const at = (d >> 1) * EDGE_FIELDS;
+  for (const { e, share } of rides) {
+    const at = e * EDGE_FIELDS;
     const m = (g.points ? g.edges[at + 2] / 10 : g.edges[at + 2]) * share;
     const level2 = g.edges[at + 3];
     found.m += m;
     found.top += m * (TOP_WEIGHT[level2] ?? 0);
     if (level2 === 7) found.half += m;
     found.second += m * (SECOND_WEIGHT[level2] ?? 0);
-  };
+  }
+  return found;
+}
+
+function stressOf(g: CorridorGraph, w: OfflineWeights, rules: JunctionRules, seeds: readonly Seed[], ends: readonly End[], way: Way): Stress {
   const shareOf = (part: Seed) => part.s / Math.max(edgeCost(g, w, part.ridden >> 1).s, 1e-9);
   const seed = seeds.find((x) => x.ridden === way.first);
   const end = ends.find((x) => x.ridden === way.end);
-  if (seed) ride(way.first, shareOf(seed));
-  for (const leg of way.legs) ride(leg, 1);
-  if (end) ride(way.end, shareOf(end));
+  const rides = way.legs.map((leg) => ({ e: leg >> 1, share: 1 }));
+  for (const part of [seed, end]) if (part) rides.push({ e: part.ridden >> 1, share: shareOf(part) });
+  const found = stressAlong(g, rides);
   const turns = g.turns as TurnPrices;
   const all = [way.first, ...way.legs, way.end];
   for (let i = 1; i < all.length; i++) {
@@ -833,7 +838,8 @@ function worthIt(shorter: Stress, longer: Stress, w: OfflineWeights, rules: Junc
   const real = shorter.top - longer.top + reds;
   const half = shorter.half - longer.half;
   const second = shorter.second - longer.second;
-  const saved = real > REAL_STEP_M ? real + Math.max(second + half, 0) : real + half + second;
+  // LTS 3.5 the longer way adds is never waived, LTS 3 it adds is (core/refine.py `stress_saved_m`).
+  const saved = real > REAL_STEP_M ? real + Math.min(half, 0) + Math.max(second + Math.max(half, 0), 0) : real + half + second;
   const redPrice = Math.max(shorter.reds - longer.reds, 0) * rules.redS * w.speedMps;
   return saved + Math.max(redPrice / rules.worthRatio - Math.max(reds, 0), 0) >= added / rules.worthRatio;
 }
@@ -892,16 +898,17 @@ export function offlineRoute(g: CorridorGraph, w: OfflineWeights, from: LonLat, 
       const cheapest = (seconds: Float64Array) => pricedWay(g, w, seeds, ends, plain.left, seconds, direct?.cost ?? Infinity);
       const tries = kept.reds || kept.avoids ? [rules.worst, rules.seconds] : [rules.seconds];
       for (const seconds of tries) {
+        // None cheaper than the direct ride along the one edge both ends are on: that ride, which passes no junction.
         const other = cheapest(seconds);
-        if (!other) continue;
-        const found = read(other);
+        if (!other && !direct) continue;
+        const found = other ? read(other) : stressAlong(g, [{ e: s.e, share: Math.abs(t.fraction - s.fraction) }]);
         if (worthIt(kept, found, w, rules)) [way, kept] = [other, found];
       }
     }
     const straightM = haversineM(from, to);
     const near = direct || straightM > GUARD_SPAN_M || kept.m <= Math.max(straightM * GUARD_RATIO, straightM + GUARD_EXTRA_M);
     const busier = near ? [] : busierLevels(w.levelFactor);
-    if (busier.length) {
+    if (way && busier.length) {
       // The direct guard. The most direct way is asked for first: within a mile of it, nothing is weighed.
       const others: { way: Way; read: Stress }[] = [];
       for (const levels of busier.reverse()) {

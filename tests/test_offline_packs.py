@@ -287,6 +287,52 @@ def test_an_empty_table_leaves_the_last_build_listed(ways, tmp_path) -> None:
     assert [p.name for p in out.iterdir() if p.is_dir()] == ["packs-20261113T030000Z"]
 
 
+@db
+def test_a_pricing_that_fails_keeps_the_last_build_listed(ways, tmp_path, monkeypatch) -> None:
+    """Never squares without prices in place of priced ones; the deadline reaches the pricing."""
+    out = tmp_path / "offline-packs"
+    builder.build_packs(SCHEMA, out, "20261113T030000Z")
+    before = (out / "manifest.json").read_text()
+
+    def dies(schema, deadline=None):
+        raise RuntimeError(f"no prices by {deadline}")
+        yield
+
+    monkeypatch.setattr(builder, "read_prices", dies)
+    with pytest.raises(RuntimeError, match="no prices by 12.5"):
+        builder.build_packs(SCHEMA, out, "20261114T030000Z", deadline=12.5)
+    assert (out / "manifest.json").read_text() == before
+    assert not (out / "packs-20261114T030000Z").exists()
+
+
+def test_a_rebuild_whose_squares_fail_says_so_in_its_result(tmp_path, monkeypatch, settings):
+    """The swap stands and the drift report is written; then the stage fails by name."""
+    from pathlib import Path
+
+    from pipeline import run
+    from pipeline.rebuild import RebuildFailed, Stage, run_rebuild
+
+    context = run.RebuildContext(
+        source_pbf=Path("x"), work_dir=tmp_path, reference_dir=tmp_path, deadline=99.0
+    )
+    context.tiles_dir = tmp_path
+    asked, reported = [], []
+
+    def fails(*args, deadline=None):
+        asked.append(deadline)
+        raise RuntimeError("a pricing worker died")
+
+    monkeypatch.setattr(builder, "build_packs", fails)
+    monkeypatch.setattr(run.reconcile, "drift_report", lambda *a: reported.append(a))
+    handlers = run.build_handlers(context, load_overrides=lambda: [])
+    with pytest.raises(RebuildFailed) as failed:
+        run_rebuild(handlers, skip=frozenset(Stage) - {Stage.RECONCILE})
+    assert failed.value.stage is Stage.RECONCILE
+    assert "no-signal squares not built" in str(failed.value)
+    assert "a pricing worker died" in str(failed.value)
+    assert asked == [99.0] and len(reported) == 1
+
+
 def test_a_region_with_nothing_left_of_it_has_no_area(monkeypatch) -> None:
     from django.contrib.gis.geos import MultiPolygon
 

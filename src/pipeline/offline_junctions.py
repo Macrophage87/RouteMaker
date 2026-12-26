@@ -18,6 +18,7 @@ from __future__ import annotations
 import logging
 import math
 import os
+import time
 from collections import defaultdict
 from collections.abc import Iterable, Iterator, Mapping, Sequence
 from dataclasses import dataclass, replace
@@ -27,6 +28,7 @@ from pathlib import Path
 from core import junctions, refine
 from pipeline import forked
 from pipeline.offline_turns import End, NodePrices
+from pipeline.rebuild import RebuildTimedOut
 from pipeline.schema import validate_schema_name
 from routemaker import intersections as model
 from routemaker.avoid_junctions import MATCH_RADIUS_M
@@ -35,15 +37,22 @@ from routemaker.trace_junctions import APPROACH_M, RawJunction
 
 logger = logging.getLogger(__name__)
 
-# How much round a box is read, degrees (about 250 ft): what lies up a junction's approaches.
+# How much round a box is read, degrees (about 250 ft): what lies up a junction's approaches. Our
+# default, unmeasured.
 MARGIN_DEG = 0.001
-# Boxes to a square's side: only one box's roads are held in memory at a time.
+# Boxes to a square's side: only one box's roads are held in memory at a time. Our default,
+# unmeasured.
 BOXES = 8
 # At most this many processes price them, whatever the processors: about 200 MB each at the most
-# crowded box. Our default.
+# crowded box. Our default, unmeasured past 4.
 WORKERS_MAX = 8
+# Slices of the boxes for each process: the roads crowd into a few squares. Our default, unmeasured.
 SLICES = 64
-# Prices are kept to this many feet, and one under two steps (6 seconds of riding) is left out.
+# The longest the pricing may take, seconds, whatever is left of a rebuild's own budget: 497 squares
+# took 34 minutes on one processor (2026-12-26). Our default, unmeasured for a larger map.
+PRICING_MAX_S = 3 * 3600
+# Prices are kept to this many feet, and one under two steps (6 seconds of riding) is left out. Our
+# defaults, unmeasured.
 STEP_FT = 50
 # A price's extra: halves of a red junction (`refine.red_price_s`), an Avoid-rated junction, or an
 # orange one, whose feet can make a longer route worth its miles as an unflagged one's cannot
@@ -51,7 +60,7 @@ STEP_FT = 50
 RED_HALVES = 2
 AVOID = 3
 ORANGE = 4
-# How much of a road's line its heading at a node is read over, metres.
+# How much of a road's line its heading at a node is read over, metres. Our default, unmeasured.
 HEADING_M = 15.0
 
 SIGNAL, STOP, YIELD = "signal", "stop", "yield"
@@ -662,14 +671,22 @@ def read_roads(
 
 
 def read_prices(
-    schema: str, squares: Iterable[tuple[int, int]] | None = None, workers: int | None = None
+    schema: str,
+    squares: Iterable[tuple[int, int]] | None = None,
+    workers: int | None = None,
+    deadline: float | None = None,
 ) -> Iterator[NodePrices]:
     """The priced movements at every junction of `schema` (in `squares`, all of them if None); none
     where the map was built before the tables this reads.
 
     In up to `workers` forked processes (None: a processor each, WORKERS_MAX at most), each with a
     database connection of its own and one box's roads in memory; the same prices in the same
-    order as one process gives."""
+    order as one process gives.
+
+    Past `deadline` (a `time.monotonic` instant), or PRICING_MAX_S from its start, it stops with
+    `RebuildTimedOut`, its processes killed."""
+    limit = time.monotonic() + PRICING_MAX_S
+    deadline = limit if deadline is None else min(deadline, limit)
     from core import avoid_junctions, flashing_signals
     from core.junction_suggestions import approved_ratings
 
@@ -705,11 +722,17 @@ def read_prices(
         workers = min(forked.available_cores(), WORKERS_MAX)
     if not forked.will_fork(len(boxes), workers, BOXES):
         # One box at a time, so no more is held than the caller keeps.
-        for x, y in boxes:
+        for i, (x, y) in enumerate(boxes):
+            if time.monotonic() >= deadline:
+                raise RebuildTimedOut(
+                    f"the junction pricing ran out of time with {len(boxes) - i} of {len(boxes)}"
+                    " boxes left"
+                )
             yield from _box_prices(schema, x, y, whole)
         return
-    # Many small slices: the roads crowd into a few squares.
-    parts = forked.map_slices(price, len(boxes), workers, BOXES, slices_per_worker=SLICES)
+    parts = forked.map_slices(
+        price, len(boxes), workers, BOXES, deadline=deadline, slices_per_worker=SLICES
+    )
     for i, part in enumerate(parts):
         parts[i] = []
         for node, packed in part:

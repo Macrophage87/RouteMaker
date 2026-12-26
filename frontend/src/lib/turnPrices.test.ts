@@ -230,3 +230,109 @@ test("the search with prices finds the cheapest of every way, on random towns", 
   }
   assert.ok(differ > 10, `the prices changed ${differ} routes`);
 });
+
+test("the search is exact where few junctions have a price: against every edge ridden each way, on random towns", async () => {
+  // The way back along the cheapest way in may matter only junctions later, at one priced from the other side.
+  let seed = 5;
+  const random = () => {
+    seed = (seed + 0x6d2b79f5) | 0;
+    let t = Math.imul(seed ^ (seed >>> 15), 1 | seed);
+    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+  let checked = 0;
+  for (let round = 0; round < 250; round++) {
+    const [cols, rows] = [4 + Math.floor(random() * 3), 3 + Math.floor(random() * 3)];
+    const nodes = Array.from({ length: cols * rows }, (_, n) => at((n % cols) * 200 + random() * 60, Math.floor(n / cols) * 200 + random() * 60));
+    const edges: Edge[] = [];
+    nodes.forEach((_, n) => {
+      for (const [there, to] of [[n % cols < cols - 1, n + 1], [n + cols < nodes.length, n + cols]] as const) {
+        if (there && random() < 0.8) edges.push(random() < 0.15 ? [n, to, 1] : [n, to]);
+      }
+    });
+    if (edges.length < 3) continue;
+    const endOf = (d: number) => edges[d >> 1][d & 1 ? 0 : 1];
+    const directed = edges.flatMap((e, i) => (e[2] ? [i * 2] : [i * 2, i * 2 + 1]));
+    const turns = { at: [] as number[], moves: [] as number[], prices: [] as number[], own: [] };
+    const priced = new Map<string, number>();
+    let last = 0;
+    nodes.forEach((_, n) => {
+      if (random() < 0.7) return;
+      const ends = edges.flatMap(([a, b], e) => [...(a === n ? [e * 2 + 1] : []), ...(b === n ? [e * 2] : [])]);
+      const here = ends.flatMap((_, i) => ends.map((__, j) => [i, j] as const)).filter(([i, j]) => i !== j && random() < 0.7);
+      if (!here.length) return;
+      turns.at.push(n - last, here.length);
+      last = n;
+      for (const [i, j] of here) {
+        const feet = 100 * Math.ceil(random() * 100);
+        turns.moves.push(move(i, j));
+        turns.prices.push(price(feet));
+        priced.set(`${ends[i]},${ends[j] ^ 1}`, feet / 3.28084 / 5);
+      }
+    });
+    const g = await opened({ nodes, edges, turns });
+    const secondsOf = (e: number) => g.edges[e * 6 + 2] / 10 / 5;
+    const from = 0;
+    // The least cost to have ridden each edge each way, worked over until none falls.
+    const least = new Map<number, number>(directed.filter((d) => d >> 1 === from).map((d) => [d, secondsOf(from) / 2]));
+    for (let fell = true; fell; ) {
+      fell = false;
+      for (const [d, cost] of least) for (const next of directed) {
+        if (endOf(next ^ 1) !== endOf(d) || next === (d ^ 1)) continue;
+        const there = cost + (priced.get(`${d},${next}`) ?? 0) + secondsOf(next >> 1);
+        if (there < (least.get(next) ?? Infinity) - 1e-9) {
+          least.set(next, there);
+          fell = true;
+        }
+      }
+    }
+    const middle = (e: number): LonLat => [(nodes[edges[e][0]][0] + nodes[edges[e][1]][0]) / 2, (nodes[edges[e][0]][1] + nodes[edges[e][1]][1]) / 2];
+    for (let to = 1; to < edges.length; to++) {
+      const want = Math.min(...directed.filter((d) => d >> 1 === to).map((d) => (least.get(d) ?? Infinity) - secondsOf(to) / 2));
+      const route = offlineRoute(g, PRICED, middle(from), middle(to));
+      assert.equal(!!route, want < Infinity, `round ${round} to ${to}`);
+      if (!route) continue;
+      checked++;
+      const met = route.line.map((p) => nodes.findIndex((n) => near(n, p))).filter((n) => n >= 0);
+      let d = edges[from][1] === met[0] ? from * 2 : from * 2 + 1;
+      let cost = secondsOf(from) / 2;
+      met.forEach((n, i) => {
+        const onward = i + 1 < met.length;
+        const next = onward ? directed.find((x) => endOf(x ^ 1) === n && endOf(x) === met[i + 1])! : to * 2 + (edges[to][0] === n ? 0 : 1);
+        cost += (priced.get(`${d},${next}`) ?? 0) + secondsOf(next >> 1) / (onward ? 1 : 2);
+        d = next;
+      });
+      assert.ok(Math.abs(cost - want) < 0.2, `round ${round} to ${to}: ${cost} for ${want}`);
+    }
+  }
+  assert.ok(checked > 3000, `${checked} trips with a way`);
+});
+
+test("LTS 3.5 a longer way adds counts against the LTS 4 it saves, as the site ranks whole routes", async () => {
+  // 400 m of LTS 4 straight on, or 600 m more round it by a street of LTS 2, or of 3.5.
+  const nodes = [at(0, 0), at(100, 0), at(500, 0), at(600, 0), at(100, 300), at(500, 300)];
+  const edges: Edge[] = [[0, 1], [1, 2], [2, 3], [1, 4], [4, 5], [5, 2]];
+  const g = await opened({ nodes, edges, turns: { at: [1, 1], moves: [move(0, 1)], prices: [price(3000)], own: [] } });
+  const metres = (round: number) => {
+    const levels = [2, 8, 2, 2, round, 2];
+    const leveled = { ...g, edges: Int32Array.from(g.edges, (v, i) => (i % 6 === 3 ? levels[(i - 3) / 6] : v)) } as CorridorGraph;
+    // LTS 4 is worth 800 m of LTS 3, and 400 m of LTS 3.5 takes 400 off it and 200 more is waived: 400 left buys no 600.
+    const factors = [1, 1, 1, 1, 1, 1, 1, 1, 1.1, 1.1, 14, 1, 1000, 800, 1];
+    return offlineRoute(leveled, { ...PRICED, levelFactor: factors }, at(50, 1), at(550, 1))!.distanceM;
+  };
+  assert.ok(Math.abs(metres(4) - 1100) < 5, `${metres(4)}`);
+  assert.ok(Math.abs(metres(7) - 500) < 5, `${metres(7)}`);
+});
+
+test("with both ends on one street, a way round over a red junction does not beat riding along it", async () => {
+  // Along the busy street 900 m; round by the quiet one 1,300 m, cheaper only while its red junction is not counted.
+  const g = await opened({
+    nodes: [at(0, 0), at(1000, 0), at(0, 100), at(1000, 100)],
+    edges: [[0, 1], [0, 2], [2, 3], [3, 1]],
+    turns: { at: [2, 1], moves: [move(0, 1)], prices: [price(4000, 2)], own: [] },
+  });
+  const busy = { ...g, edges: Int32Array.from(g.edges, (v, i) => (i === 3 ? 8 : v)) } as CorridorGraph;
+  const ranked = (levels: number[]) => ({ ...PRICED, levelFactor: levels });
+  assert.ok(offlineRoute(busy, ranked(LEVELS), at(50, 0), at(950, 0))!.distanceM > 1200, "round, with no prices");
+  assert.ok(Math.abs(offlineRoute(busy, ranked([...LEVELS, 1, 1095, 818, 1]), at(50, 0), at(950, 0))!.distanceM - 900) < 2);
+});

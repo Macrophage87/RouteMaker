@@ -7253,23 +7253,32 @@ def build_handlers(
             raise
 
     def reconcile_after_swap() -> None:
-        # The no-signal squares (core.offline_packs), from the map now live. The
-        # map is live whatever happens here: a failure is logged and the last ones stay listed
-        # (their manifest names the older build), never a failed rebuild. Before the drift
-        # report, so a failure there still leaves them built.
+        # The no-signal squares (core.offline_packs), from the map now live. The map is live
+        # whatever happens here, and the last squares stay listed (their manifest names the older
+        # build), but a failure fails this stage once the drift report is written, so the build's
+        # result names it. Before the drift report, so a failure there still leaves them built.
+        not_built: Exception | None = None
         try:
             offline_packs.build_packs(
                 _setting("SEGMENT_SCHEMA_LIVE"),
                 Path(context.tiles_dir) / "offline-packs",
                 context.build_id,
+                deadline=context.deadline,
             )
-        except Exception:  # noqa: BLE001 - logged; the swap already stands
+        except Exception as error:  # noqa: BLE001 - raised below, after the drift report
             logger.exception("no-signal squares not built; the previous ones stay served")
+            not_built = error
         context.drift_report = reconcile.drift_report(
             context.build_id,
             _setting("SEGMENT_SCHEMA_LIVE"),
             _setting("SEGMENT_SCHEMA_RETIRED"),
         )
+        if not_built is not None:
+            raise offline_packs.SquaresNotBuilt(
+                f"no-signal squares not built ({type(not_built).__name__}: {not_built}); phones "
+                "keep the last map's. Fix the cause, then run manage.py build_offline_packs, and "
+                "manage.py predraw_stress_tiles, which this rebuild did not reach"
+            ) from not_built
 
     order = list(Stage)
 

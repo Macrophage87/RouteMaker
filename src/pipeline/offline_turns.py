@@ -8,6 +8,7 @@ packed (`NodePrices.pack`), so a reader maps it and looks up only the nodes it n
 
 from __future__ import annotations
 
+import logging
 import mmap
 import struct
 from array import array
@@ -16,6 +17,9 @@ from collections import defaultdict
 from collections.abc import Container, Iterable, Mapping
 from dataclasses import dataclass
 from pathlib import Path
+from typing import BinaryIO
+
+logger = logging.getLogger(__name__)
 
 # The stretch ends a network can number at a node; the most at any in the region is 9.
 ENDS_MAX = 32
@@ -103,15 +107,32 @@ def write_prices(path: Path, prices: Mapping[int, bytes]) -> None:
             file.write(prices[node])
 
 
+def _whole(file: BinaryIO) -> bool:
+    """Whether an open prices file has every byte its own head and list of starts say it has."""
+    size = file.seek(0, 2)
+    file.seek(0)
+    head = file.read(16)
+    if len(head) < 16 or not head.startswith(_MAGIC):
+        return False
+    # The last start is where the prices end; the prices follow it.
+    data = 16 + 16 * struct.unpack_from("<Q", head, 8)[0] + 8
+    if size < data:
+        return False
+    file.seek(data - 8)
+    return size == data + struct.unpack("<Q", file.read(8))[0]
+
+
 def read_prices_of(path: Path, nodes: Iterable[int]) -> dict[int, bytes]:
-    """The packed prices of those of `nodes` that have any; none where there is no such file."""
+    """The packed prices of those of `nodes` that have any; none where there is no such file, nor
+    (logged) where it is not whole: the roads are answered without prices rather than not at all."""
     found: dict[int, bytes] = {}
     try:
         file = path.open("rb")
     except OSError:
         return found
     with file:
-        if file.read(len(_MAGIC)) != _MAGIC:
+        if not _whole(file):
+            logger.error("junction prices not read, so none are answered: %s is not whole", path)
             return found
         with (
             mmap.mmap(file.fileno(), 0, access=mmap.ACCESS_READ) as mapped,

@@ -210,7 +210,7 @@ class Command(BaseCommand):
                 )
             except Exception as error:  # noqa: BLE001 - the rollback stands
                 self.stderr.write(
-                    f"the no-signal maps were not built: {error}. Phones still get the "
+                    f"WARNING: the no-signal maps were not built: {error}. Phones still get the "
                     "withdrawn map's; build them: ./manage.py build_offline_packs"
                 )
         for variant in Variant:

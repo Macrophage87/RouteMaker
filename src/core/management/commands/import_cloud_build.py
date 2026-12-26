@@ -502,7 +502,7 @@ class Command(BaseCommand):
             offline_packs.build_packs(live, offline_packs_dir(), build_id)
         except Exception as error:  # noqa: BLE001 - the swap stands; the squares are extra
             self.stderr.write(
-                f"the no-signal maps were not built: {error}. Build them later: "
+                f"WARNING: the no-signal maps were not built: {error}. Build them later: "
                 "./manage.py build_offline_packs"
             )
         try:

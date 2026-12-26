@@ -6,6 +6,7 @@ from __future__ import annotations
 import gzip
 import json
 import math
+import time
 
 import pytest
 
@@ -32,8 +33,10 @@ from pipeline.offline_turns import (
     read_prices_of,
     write_prices,
 )
+from pipeline.rebuild import RebuildTimedOut
 from routemaker import intersections as model
 
+NONE = Ratings({})
 LON, LAT = -77.03, 38.9
 K = 111_195
 
@@ -299,13 +302,44 @@ def test_the_prices_file_gives_the_nodes_asked_for_alone(tmp_path):
     assert read_prices_of(tmp_path / "none", [7]) == {}
 
 
+@pytest.mark.parametrize("left", [0, 5, 12, 40, 70, -1])
+def test_a_prices_file_cut_short_answers_no_prices_and_says_so(tmp_path, caplog, left):
+    kept = {n: NodePrices(n, ((n, 1), (n, 2)), ((0, 1, 9, 0),)).pack() for n in (7, 30, 900)}
+    path = tmp_path / PRICES_FILE
+    write_prices(path, kept)
+    path.write_bytes(path.read_bytes()[:left])
+    assert read_prices_of(path, kept) == {}
+    assert "junction prices not read" in caplog.text
+
+
+def test_a_corridor_is_answered_without_prices_where_their_file_is_cut_short(
+    tmp_path, settings, monkeypatch
+):
+    from core import offline_network
+
+    settings.TILES_DIR = tmp_path
+    folder = tmp_path / "offline-packs" / "packs-20261226T030000Z"
+    folder.mkdir(parents=True)
+    write_prices(folder / PRICES_FILE, {p.node: p.pack() for p in node_prices(corner(), {}, NONE)})
+    manifest = {"v": 2, "dir": folder.name, "build_id": "20261226T030000Z", "squares": {}}
+    (folder.parent / "manifest.json").write_text(json.dumps(manifest))
+    ways = [_way(found) for found in corner()]
+    monkeypatch.setattr(offline_network, "corridor_ways", lambda line, width_m: ways)
+    route = [at(0, 200), at(0, -200)]
+    whole = offline_network.corridor_graph(route)
+    assert whole.pop("turns")["at"]
+    prices = folder / PRICES_FILE
+    prices.write_bytes(prices.read_bytes()[:-10])
+    assert offline_network.corridor_graph(route) == whole
+
+
 # --- From the maps tables ---
 
 SCHEMA = "junctions_test"
 
 
 @pytest.mark.django_db(transaction=True)
-def test_the_prices_are_read_from_the_maps_tables(caplog):
+def test_the_prices_are_read_from_the_maps_tables(monkeypatch):
     from django.db import connection
 
     schema.reset_segment_schema(SCHEMA)
@@ -332,6 +366,13 @@ def test_the_prices_are_read_from_the_maps_tables(caplog):
         writers.write_offline_junctions(SCHEMA, barred, [(5, *at(0, 0), Sign("signal"))])
         (signalled,) = read_prices(SCHEMA)
         assert max(m[2] for m in signalled.moves) < max(m[2] for m in open_road.moves)
+        # Out of time: it stops, in this process as in the forked ones.
+        with pytest.raises(RebuildTimedOut, match="junction pricing"):
+            list(read_prices(SCHEMA, workers=1, deadline=time.monotonic() - 1))
+        monkeypatch.setattr("pipeline.offline_junctions.PRICING_MAX_S", -1)
+        with pytest.raises(RebuildTimedOut, match="junction pricing"):
+            list(read_prices(SCHEMA, workers=1))
+        monkeypatch.undo()
         # A map built before the tables still has its squares, with no prices.
         with connection.cursor() as cursor:
             cursor.execute(f"DROP TABLE {SCHEMA}.offline_sign")
@@ -382,6 +423,9 @@ def test_forked_processes_give_what_one_gives(monkeypatch):
         together = [(p.node, p.pack()) for p in read_prices(SCHEMA, workers=3)]
         assert forks == [3]
         assert len(alone) == 40 and together == alone
+        # Past its deadline the forked pricing is killed.
+        with pytest.raises(RebuildTimedOut):
+            list(read_prices(SCHEMA, workers=3, deadline=time.monotonic()))
         with connection.cursor() as cursor:
             cursor.execute("SELECT 1")
             assert cursor.fetchone() == (1,), "this process's own connection still works"

@@ -12454,8 +12454,11 @@ until that deployment's next map.
   and `squares.json`, then replaces `manifest.json` (v 2) beside it in one rename to name that
   folder. The folder is named `packs-...`, not a bare build id, so the tile pruning and the beta
   ship script never take it for a router graph. The manifest's build and the one before it are kept.
-  A failure is logged (`no-signal squares not built`) and never fails the rebuild: the map is
-  already live, and the previous squares stay listed. A retry with the same build id reuses the
+  The map is already live by then, so a failure undoes nothing and the previous squares stay
+  listed; but the rebuild's row is red and says `no-signal squares not built`, with why (on the cloud
+  box, `job_reason=` in `out/MANIFEST.txt`). Fix the cause, then run `./manage.py
+  build_offline_packs`, and `./manage.py predraw_stress_tiles`, which that rebuild did not reach. An
+  import or a rollback prints a WARNING instead. A retry with the same build id reuses the
   squares already written; the same network gives the same bytes, so a checksum says whether a
   square changed.
 - **Junction prices**: each square also says what the movements through its junctions cost
@@ -12464,11 +12467,14 @@ until that deployment's next map.
   `offline_sign`), so a phone's own route keeps off the crossings the site keeps off. For 497
   squares (2026-12-26) it added 3 MB in all. It runs in a process for each processor, 8 at most
   (`offline_junctions.WORKERS_MAX`), each with its own database connection, and gives what one
-  process gives: 10 minutes on 4 processors in place of 34 on one, 0.8 GB of memory in all.
+  process gives: 10 minutes on 4 processors in place of 34 on one, 0.8 GB of memory in all. It
+  stops at the rebuild's own deadline, or after 3 hours (`offline_junctions.PRICING_MAX_S`, our
+  default). A pricing that fails or runs out of time fails the whole cut: squares without prices are
+  never put in place of priced ones.
   A map from before those tables is cut without prices. The same prices are kept beside the
   squares in `junction-prices.bin` (50 MB), and the network along a planned route
   (`POST /api/offline/network`) reads its own from there: about 0.1 to 0.2 s more a request, and
-  none where the folder has no such file.
+  none where the folder has no such file, or a cut-short one (an error in the api's log).
 - **The phone chooses as the site does** (`frontend/src/lib/offlineRouter.ts` `offlineRoute`): a
   longer way round junctions must be worth its miles (`refine.worth_it`), and, up to 60 km in a
   straight line, a route over a mile longer than the most direct one is weighed against busier
