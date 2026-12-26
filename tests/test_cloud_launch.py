@@ -598,9 +598,10 @@ def test_the_box_script_runs_with_its_one_time_setup(fake) -> None:
     assert "enable --now routemaker-idle-stop.timer" in Path(f"{log}.systemctl").read_text()
     # needrestart lists, never restarts: an unattended upgrade restarted the run's jobs.
     assert "could not keep needrestart" not in done.stdout
-    assert "$nrconf{restart} = 'l';\n" in (
-        box_root / "etc/needrestart/conf.d/50-routemaker.conf"
-    ).read_text()
+    assert (
+        "$nrconf{restart} = 'l';\n"
+        in (box_root / "etc/needrestart/conf.d/50-routemaker.conf").read_text()
+    )
     marker = fake.root / "box-state" / "current"
     launched, named = marker.read_text().split()
     assert named == URL and launched.isdigit()
