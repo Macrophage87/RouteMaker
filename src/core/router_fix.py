@@ -32,7 +32,7 @@ from routemaker.stress import BESIDE_BUSY_ROAD_RULE
 from . import audit, segment_info, spot_fix, stress_edits
 from .models import AuditLogEntry, LiveEditGeneration, Override, ScheduledRun, StressEdit
 
-ACTION = "spot_fix_routers"  # in the audit log; an undo's is this and "_undo"
+ACTION = "spot_fix_routers"  # in the audit log; an undo's is this and "_undo" (`_serve`)
 FACTS = ("facility", "car_free_when", "hazard", "pavement_pci")
 # A small graph builds in seconds. Our default, unmeasured.
 MODEL_TIMEOUT_S = 600
@@ -265,18 +265,17 @@ def _room(base: str, leftovers: list[Path]) -> None:
         raise Refused(str(error)) from error
 
 
-def _serve(report: Report, action: str) -> None:
+def _serve(report: Report, *, undo: bool = False) -> None:
     if _served() != report.serving:
         raise Refused("the graphs were swapped while this ran: run it again")
     promotion.swap_graphs(settings.TILES_DIR, report.build, settings.VALHALLA_UPSTREAMS)
-    audit.record(
-        None,
-        action,
-        "valhallaupstream",
-        "",
-        AuditLogEntry.Outcome.ALLOWED,
-        detail=f"{report.serving} -> {report.build}; ways {sorted(report.changed)}"[:1500],
-    )
+    outcome = AuditLogEntry.Outcome.ALLOWED
+    detail = f"{report.serving} -> {report.build}; ways {sorted(report.changed)}"[:1500]
+    # Each action written out: account deletion sorts the log's actions by name.
+    if undo:
+        audit.record(None, "spot_fix_routers_undo", "valhallaupstream", "", outcome, detail=detail)
+    else:
+        audit.record(None, "spot_fix_routers", "valhallaupstream", "", outcome, detail=detail)
 
 
 @contextmanager
@@ -327,7 +326,7 @@ def _fix(serving: str, confirm: bool, runner: Callable | None) -> Report:
         # No way's price is other than the build's, so its own graphs are the ones to serve.
         report.build = base
         if confirm:
-            _serve(report, ACTION)
+            _serve(report)
         return report
 
     leftovers = _leftovers(serving)
@@ -345,7 +344,7 @@ def _fix(serving: str, confirm: bool, runner: Callable | None) -> Report:
             graph_patch.write_graph(_graph(base, variant), made[-1], plan.writes[variant], record)
         if stress_edits.live_oid(schema) != oid:
             raise Refused("a new map was swapped in while this ran: run it again")
-        _serve(report, ACTION)
+        _serve(report)
     except promotion.SwapUndoIncomplete:
         raise  # a link may still name the new graphs
     except BaseException:
@@ -368,5 +367,5 @@ def undo(*, confirm: bool) -> Report:
     _graphs(report.build)
     if confirm:
         with _alone():
-            _serve(report, f"{ACTION}_undo")
+            _serve(report, undo=True)
     return report
