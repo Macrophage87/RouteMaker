@@ -24,7 +24,7 @@ import { isIos } from "./installOffer.ts";
 import { sizeText } from "./offlineRoutes.ts";
 import { keepSquaresOnce } from "./keptSquares.ts";
 import { readJson as read, writeJson as write } from "./localJson.ts";
-import { RIDES_ID, handSquares, noteUsed, raiseLimit, readRideMaps, rideLimitBytes, ridesBytes, ridesOf, trimRides, writeRideMaps, type RideMapsSetting } from "./ridePool.ts";
+import { RIDES_ID, allRidden, handSquares, looseBytes, noteUsed, raiseLimit, readRideMaps, riddenBytes, rideLimitBytes, ridesBytes, ridesOf, setRidden, trimRides, writeRideMaps, type RideMapsSetting } from "./ridePool.ts";
 import { SQUARE_DEG, isSquareId, passes, squareAt, squareXY, squaresAlong } from "./squares.ts";
 
 export const REGION_PACK_DB = "routemaker-region-pack";
@@ -609,7 +609,7 @@ async function sha256Hex(bytes: ArrayBuffer): Promise<string> {
 
 // ---- Downloads: one map at a time, the rest waiting ------------------------------------------------------------------
 
-/** "cancelled": deleted (or Delete all pressed) before it was in. */
+/** "cancelled": deleted (or Delete all pressed), or another ride's download came in its place, before it was in. */
 export type DownloadOutcome = "kept" | "failed" | "no-room" | "cancelled";
 
 interface Job {
@@ -619,7 +619,9 @@ interface Job {
   store: PackStore;
   done: Promise<DownloadOutcome>;
   resolve: (outcome: DownloadOutcome) => void;
-  /** Deleted while it downloaded: never kept when it lands. */
+  /** A planned route's: which of its squares are missing is worked out as the job's turn comes, and as it lands. */
+  ride?: Ride;
+  /** Deleted or replaced while it downloaded: never kept when it lands. */
   cancelled: boolean;
   /** The squares the phone kept under its id as it started; null for none, so one gone since was deleted. */
   was: Set<string> | null;
@@ -628,6 +630,14 @@ interface Job {
   /** Of the squares the phone did not have as it started: bytes in, and all of them. 0 of 0 for a whole pack. */
   got: number;
   total: number;
+}
+
+/** A planned route's job; `auto`: not asked for by the rider, so only where addsRides says so. */
+interface Ride {
+  line: readonly LonLat[];
+  /** The squares along the line (squaresAlong), as one key. */
+  ground: string;
+  auto: boolean;
 }
 
 const jobs: Job[] = [];
@@ -658,12 +668,13 @@ function sameFiles(a: Pick<PackInfo, "sha256" | "squares">, b: Pick<PackInfo, "s
  * an earlier map once every pack standing for it is in); the outcome. One at a time for the whole app: a pack already
  * downloading or waiting is joined, any other waits its turn.
  */
-export function downloadPack(pack: PackInfo, list: PackList, fetcher: typeof fetch = fetch, store: PackStore = indexedDbStore): Promise<DownloadOutcome> {
-  const same = jobs.find((j) => !j.cancelled && (pack.squares || j.pack.squares ? j.pack.id === pack.id && sameFiles(j.pack, pack) : j.pack.sha256 === pack.sha256));
+export function downloadPack(pack: PackInfo, list: PackList, fetcher: typeof fetch = fetch, store: PackStore = indexedDbStore, ride?: Ride): Promise<DownloadOutcome> {
+  const same = jobs.find((j) => !j.cancelled && (pack.squares || j.pack.squares ? j.pack.id === pack.id && (ride || j.ride ? j.ride?.ground === ride?.ground : sameFiles(j.pack, pack)) : j.pack.sha256 === pack.sha256));
+  if (same?.ride && !ride?.auto) same.ride.auto = false;
   if (same) return same.done;
   let resolve!: (outcome: DownloadOutcome) => void;
   const done = new Promise<DownloadOutcome>((r) => (resolve = r));
-  jobs.push({ pack, list, fetcher, store, done, resolve, cancelled: false, was: null, roomMade: false, got: 0, total: 0 });
+  jobs.push({ pack, list, fetcher, store, ride, done, resolve, cancelled: false, was: null, roomMade: false, got: 0, total: 0 });
   if (jobs.length === 1) void next();
   tell();
   return done;
@@ -685,6 +696,21 @@ export function cancelWaiting(): void {
   tell();
 }
 
+/** Stops the planned routes' downloads nobody asked for, but the one for `ground` and the ridden route's. */
+function stopOtherRides(ground: string): void {
+  for (const job of [...jobs]) {
+    if (!job.ride?.auto || job.ride.ground === ground || allRidden(job.ride.ground.split(" "))) continue;
+    job.cancelled = true;
+    if (job === jobs[0]) continue;
+    jobs.splice(jobs.indexOf(job), 1);
+    job.resolve("cancelled");
+  }
+  tell();
+}
+
+/** Whether the job may fetch another file: one nobody asked for, only while the switch and the connection allow it. */
+const goesOn = (job: Job): boolean => !job.cancelled && (!job.ride?.auto || addsRides());
+
 /** One file of a map, and the database key it is kept under. */
 interface Part {
   key: string;
@@ -697,9 +723,10 @@ interface Part {
 const AT_ONCE = 4;
 
 /** One file fetched, checked and stored; a square that fails is asked for once more, so one lost request does not stop a map. */
-async function fetchPart(part: Part, tries: number, fetcher: typeof fetch, store: PackStore): Promise<DownloadOutcome> {
+async function fetchPart(part: Part, job: Job): Promise<DownloadOutcome> {
+  const { fetcher, store } = job;
   let bytes: ArrayBuffer | null = null;
-  for (let left = tries; left > 0 && !bytes; left--) {
+  for (let left = job.pack.squares ? 2 : 1; left > 0 && !bytes && goesOn(job); left--) {
     try {
       const answer = await fetcher(part.url);
       const got = answer.ok ? await answer.arrayBuffer() : null;
@@ -726,13 +753,19 @@ const ROUNDS = 4;
  * rides' least recently used squares and tries once more.
  */
 async function fetchAndKeep(job: Job): Promise<DownloadOutcome> {
-  const { pack, store } = job;
+  const { store } = job;
   await alone(async () => {
-    const kept = keptPacks().find((k) => k.id === pack.id);
+    const kept = keptPacks().find((k) => k.id === job.pack.id);
     job.was = kept ? new Set(Object.keys(kept.squares ?? {})) : null;
   });
   let outcome: DownloadOutcome = "failed";
   for (let round = 0; round < ROUNDS && !job.cancelled; round++) {
+    if (job.ride) {
+      await findLost(store);
+      // Again each round: what the phone has, the limit and the ride may have changed.
+      const { pack, along } = rideSquares(job.ride.line, job.list);
+      job.pack = pack ?? { ...job.pack, squares: {}, bytes: 0, along };
+    }
     outcome = await fetchMissing(job, round);
     if (outcome === "no-room" && (await alone(() => makeRoom(job)))) continue;
     if (outcome !== "kept" || job.cancelled) break;
@@ -744,6 +777,8 @@ async function fetchAndKeep(job: Job): Promise<DownloadOutcome> {
     outcome = kept ?? "failed";
     if (kept) break;
   }
+  const { pack } = job;
+  if (outcome === "no-room" && pack.kind === "rides") write(FULL_KEY, Date.now());
   // Deleted while it downloaded: not kept. No room: nothing half-kept takes what there is. Failed: squares stay, for the next try.
   if (job.cancelled) outcome = "cancelled";
   if (outcome !== "failed") forgetUnfinished(pack.id);
@@ -757,12 +792,12 @@ const keysOfPack = (pack: PackInfo): string[] => (pack.squares ? shasOf(pack.squ
 
 /** Fetches what the job's map lacks; "kept" once all that can be had is stored. */
 async function fetchMissing(job: Job, round: number): Promise<DownloadOutcome> {
-  const { pack, list, fetcher, store } = job;
+  const { pack, list, store } = job;
   let parts: Part[] = round ? [] : [{ key: pack.id, sha256: pack.sha256, url: pack.url, bytes: pack.bytes }];
   if (pack.squares) {
     const has = (await heldKeys(store)) ?? new Set([...(unfinished()[pack.id]?.got ?? []), ...keptPacks().flatMap((k) => shasOf(k.squares))]);
     // Those here already are claimed too, whichever tab deletes the map that had them.
-    if (!job.cancelled) noteUnfinished(pack, shasOf(pack.squares).filter((sha256) => has.has(sha256)));
+    if (!job.cancelled) noteUnfinished(pack, shasOf(pack.squares).filter((sha256) => has.has(sha256)), []);
     parts = Object.entries(pack.squares)
       // An older square the list no longer has is kept as it is, never fetched.
       .filter(([id, [, sha256]]) => !has.has(sha256) && list.squares?.[id]?.[1] === sha256)
@@ -773,9 +808,9 @@ async function fetchMissing(job: Job, round: number): Promise<DownloadOutcome> {
   let stopped: DownloadOutcome | null = null;
   let at = 0;
   const fetchNext = async () => {
-    while (!stopped && !job.cancelled && at < parts.length) {
+    while (!stopped && at < parts.length && goesOn(job)) {
       const part = parts[at++];
-      const outcome = await fetchPart(part, pack.squares ? 2 : 1, fetcher, store);
+      const outcome = await fetchPart(part, job);
       if (outcome !== "kept") stopped ??= outcome;
       else if (pack.squares && !job.cancelled) {
         noteUnfinished(pack, [part.sha256]);
@@ -785,15 +820,25 @@ async function fetchMissing(job: Job, round: number): Promise<DownloadOutcome> {
     }
   };
   await Promise.all(Array.from({ length: AT_ONCE }, fetchNext));
-  return stopped ?? "kept";
+  return stopped ?? (at < parts.length ? "failed" : "kept");
 }
 
-/** Lets go, once, of the rides' squares used longest ago, as many as the rest of the job needs; whether any went. */
+/**
+ * Lets go, once, of the rides' squares used longest ago, as many as the rest of the job needs, and only where that is
+ * enough with what the phone has free, as far as the browser says; whether any went.
+ */
 async function makeRoom(job: Job): Promise<boolean> {
   if (job.roomMade || job.cancelled) return false;
   job.roomMade = true;
+  const { pack } = job;
+  const need = pack.squares ? job.total - job.got : pack.bytes;
+  const { quota = 0, usage = 0 } = (await navigator.storage?.estimate?.().catch(() => null)) ?? {};
+  // Free by its count, yet refused: its count is no help.
+  const free = quota - usage < need ? Math.max(0, quota - usage) : 0;
   const before = keptPacks();
-  const after = trimRides(before, new Set(Object.keys(job.pack.squares ?? {})), Infinity, Math.max(job.total - job.got, job.pack.squares ? 0 : job.pack.bytes));
+  const keep = new Set([...Object.keys(pack.squares ?? {}), ...(pack.along ?? [])]);
+  if (looseBytes(before, keep) < need - free) return false;
+  const after = trimRides(before, keep, Infinity, need - free);
   if (after === before) return false;
   writeKept(after);
   // The rides' own map emptied for this: not deleted by the rider.
@@ -807,9 +852,19 @@ async function makeRoom(job: Job): Promise<boolean> {
  * again.
  */
 async function keepWhole(job: Job): Promise<DownloadOutcome | null> {
-  const { pack, list, store } = job;
+  const { list, store } = job;
+  let { pack } = job;
   const held = await heldKeys(store);
   if (job.cancelled) return "cancelled";
+  const before = keptPacks();
+  if (job.ride) {
+    // By what the phone has, the limit and the ride now: a square let go meanwhile is fetched again, one now over is not kept.
+    const now = rideSquares(job.ride.line, list, before);
+    const here = ridesOf(before)?.squares ?? {};
+    const all = { ...here, ...now.pack?.squares };
+    if (now.along.some((id) => (held ? !held.has(all[id][1]) : !here[id] && !pack.squares?.[id]))) return null;
+    pack = { ...pack, squares: now.pack?.squares ?? {}, along: now.along };
+  }
   let squares = pack.squares;
   if (held && !squares && !held.has(pack.id)) return "failed";
   if (held && squares) {
@@ -819,7 +874,6 @@ async function keepWhole(job: Job): Promise<DownloadOutcome | null> {
     if (gone.length) squares = Object.fromEntries(Object.entries(squares).filter(([, [, sha256]]) => held.has(sha256)));
   }
   held?.forEach((key) => lost.delete(key));
-  const before = keptPacks();
   const own = before.find((k) => k.id === pack.id);
   // Deleted in another tab.
   if (job.was && !own) return "cancelled";
@@ -827,7 +881,7 @@ async function keepWhole(job: Job): Promise<DownloadOutcome | null> {
   if (squares && pack.kind === "rides") {
     // Added to what the rides have by now; one let go while it was updated stays gone.
     const has = own?.squares ?? {};
-    squares = { ...has, ...Object.fromEntries(Object.entries(squares).filter(([id]) => !job.was?.has(id) || Object.hasOwn(has, id))) };
+    squares = { ...has, ...Object.fromEntries(Object.entries(squares).filter(([id]) => job.ride || !job.was?.has(id) || Object.hasOwn(has, id))) };
     if (own && Object.entries(squares).some(([id, [, sha256]]) => list.squares?.[id]?.[1] !== sha256)) buildId = own.buildId;
   }
   const kept: KeptPack = {
@@ -841,7 +895,7 @@ async function keepWhole(job: Job): Promise<DownloadOutcome | null> {
     key: pack.id,
     ...(squares ? { squares, kind: pack.kind } : {}),
   };
-  let after = [...before.filter((k) => k !== own), kept];
+  let after = [...before.filter((k) => k !== own), ...(squares && !kept.bytes ? [] : [kept])];
   // The whole pack of its own id holds ground none of the kept maps has yet: that comes first (updatesFor).
   if (own && !own.squares && leftOut(own, after, list).length) return "failed";
   // Each pack from an earlier map that the list no longer has goes once every listed map standing for it is kept
@@ -859,7 +913,9 @@ async function keepWhole(job: Job): Promise<DownloadOutcome | null> {
   }
   writeKept(after);
   forgetUnfinished(pack.id);
-  await dropUnnamed(store, before.flatMap(keysOf));
+  // Over: what it fetched and did not keep goes too.
+  job.cancelled = true;
+  await dropUnnamed(store, [...before.flatMap(keysOf), ...keysOfPack(job.pack)]);
   return "kept";
 }
 
@@ -913,10 +969,9 @@ async function dropOldUnfinished(store: PackStore = indexedDbStore): Promise<voi
   await alone(() => dropUnnamed(store));
 }
 
-/** Notes a map's download under way, and squares of it that are here. */
-function noteUnfinished(pack: PackInfo, here: readonly string[]): void {
-  const all = unfinished();
-  write(UNFINISHED_KEY, { ...all, [pack.id]: { at: Date.now(), got: [...new Set([...(all[pack.id]?.got ?? []), ...here])] } });
+/** Notes a map's download under way, and squares of it that are here, with those noted `before`. */
+function noteUnfinished(pack: PackInfo, here: readonly string[], before = unfinished()[pack.id]?.got ?? []): void {
+  write(UNFINISHED_KEY, { ...unfinished(), [pack.id]: { at: Date.now(), got: [...new Set([...before, ...here])] } });
 }
 
 function forgetUnfinished(id: string | null): void {
@@ -955,6 +1010,7 @@ export async function removePack(id: string, store: PackStore = indexedDbStore):
     writeKept(trimRides(before.filter((k) => k.id !== id), new Set()));
     if (id === RIDES_ID) noteUsed([], []);
     forgetUnfinished(id);
+    write(FULL_KEY, null);
     await dropUnnamed(store, before.flatMap(keysOf));
   });
 }
@@ -968,6 +1024,7 @@ export async function removeAll(store: PackStore = indexedDbStore): Promise<void
     writeKept([]);
     noteUsed([], []);
     forgetUnfinished(null);
+    write(FULL_KEY, null);
     await dropUnnamed(store, before.flatMap(keysOf));
   });
 }
@@ -983,11 +1040,15 @@ const ridesPack = (ids: readonly string[], list: PackList, more: Pick<PackInfo, 
 /** The squares a route passes through, as one key: the same ground is asked about once. */
 export const groundOf = (line: readonly LonLat[]): string => squaresAlong(line).passed.sort().join(" ");
 
+const FULL_KEY = "routemaker.regionPackRidesFull";
+/** After the phone was full, nothing is added by itself for this long, or until a map is deleted. Our default. */
+export const RIDES_FULL_PAUSE_MS = 24 * 3_600_000;
+
 /**
  * "maybe offer to add on the squares that would cover most of a planned route before starting" (Stephen, 2026-12-25):
  * the listed squares a route passes through, with the next ones where it runs near their edge (lib/squares.ts
- * squaresAlong), that the maps downloaded by hand lack; those nearest its start up to the rides' limit. `pack`: those the
- * phone has not, null for none. `gap`: whether the route itself passes through one of them.
+ * squaresAlong), that the maps downloaded by hand lack; those nearest its start up to the rides' limit, less what the ride
+ * under way holds of it. `pack`: those the phone has not, null for none. `gap`: whether the route itself passes through one.
  */
 export function rideSquares(line: readonly LonLat[], list: PackList, kept: readonly KeptPack[] = keptPacks()): { pack: PackInfo | null; gap: boolean; along: string[] } {
   const { passed, all } = squaresAlong(line);
@@ -1000,7 +1061,7 @@ export function rideSquares(line: readonly LonLat[], list: PackList, kept: reado
     const there = line.filter((p) => squareAt(p) === id);
     return (there.length ? there : [middleOfSquare(id)]).every((p) => whole.some((k) => covers(k.id, p, areas)));
   };
-  let room = rideLimitBytes();
+  let room = rideLimitBytes() - riddenBytes(kept, all);
   const along: string[] = [];
   for (const id of all) {
     const square = list.squares?.[id];
@@ -1009,44 +1070,70 @@ export function rideSquares(line: readonly LonLat[], list: PackList, kept: reado
     if (room < 0) break;
     along.push(id);
   }
-  const missing = along.filter((id) => !Object.hasOwn(pool, id));
+  const missing = along.filter((id) => !Object.hasOwn(pool, id) || lost.has(pool[id][1]));
   return { pack: ridesPack(missing, list, { along }), gap: missing.some((id) => passed.includes(id)), along };
 }
 
-/** Adds a route's squares to the rides' own map, by the list as it is now; those there already are noted as used. */
-export async function addRide(line: readonly LonLat[], fetcher: typeof fetch = fetch, store: PackStore = indexedDbStore): Promise<DownloadOutcome> {
+/**
+ * Adds a route's squares to the rides' own map, by the list as it is now; those there already are noted as used. `auto`:
+ * the rider did not ask, so it takes the place of any such download for another route.
+ */
+export async function addRide(line: readonly LonLat[], fetcher: typeof fetch = fetch, store: PackStore = indexedDbStore, auto = false): Promise<DownloadOutcome> {
   const list = await packListOnce(fetcher, true);
   if (!list) return "failed";
   const { pack, along } = rideSquares(line, list);
-  if (pack) return downloadPack(pack, list, fetcher, store);
+  const ground = squaresAlong(line).all.join(" ");
+  const done = pack && downloadPack(pack, list, fetcher, store, { line, ground, auto });
+  // After it is in line, so squares both need stay.
+  if (auto) stopOtherRides(ground);
+  if (done) return done;
   noteUsed(keptPacks(), along);
   return "kept";
 }
 
-/** Whether planned rides' maps are added by themselves now: turned on, and on Wi-Fi as far as is known (packUpdateWay). */
-export const addsRides = (connection: ConnectionHint | null = browserConnection(), phone: boolean = isPhone()): boolean => readRideMaps().auto && packUpdateWay(connection, phone) === "auto";
+/** Whether planned rides' maps are added by themselves now: turned on, on Wi-Fi as far as is known, the phone not full lately. */
+export function addsRides(connection: ConnectionHint | null = browserConnection(), phone: boolean = isPhone()): boolean {
+  if (!readRideMaps().auto || packUpdateWay(connection, phone) !== "auto") return false;
+  const ago = Date.now() - (read<number>(FULL_KEY) ?? -Infinity);
+  return ago < 0 || ago >= RIDES_FULL_PAUSE_MS;
+}
 
 /**
  * A planned route that stayed on screen, or was saved or started (useRideMaps.ts): its squares are noted as used where it
- * was started, and added where the setting and the connection say so. Never throws.
+ * was started, and held until rideOver, and added where the setting and the connection say so. Never throws.
  */
 export async function keepAlong(line: readonly LonLat[], started: boolean, fetcher: typeof fetch = fetch, store: PackStore = indexedDbStore): Promise<void> {
-  if (started) noteUsed(keptPacks(), squaresAlong(line).all);
+  if (started) {
+    const { all } = squaresAlong(line);
+    noteUsed(keptPacks(), all);
+    setRidden(all);
+  }
   if (navigator.onLine === false || !addsRides()) return;
-  await addRide(line, fetcher, store).catch(() => undefined);
+  await addRide(line, fetcher, store, true).catch(() => undefined);
 }
+
+/** The ride ended: its squares are as any other's, and what they held over the limit goes. */
+export function rideOver(store: PackStore = indexedDbStore): Promise<void> {
+  setRidden([]);
+  return trimNow(store);
+}
+
+/** Lets go of what is over the limit now. */
+const trimNow = (store: PackStore) =>
+  alone(async () => {
+    const before = keptPacks();
+    const after = trimRides(before, new Set());
+    if (after === before) return;
+    writeKept(after);
+    write(FULL_KEY, null);
+    await dropUnnamed(store, before.flatMap(keysOf));
+  });
 
 /** The switch or the limit, as the rider set it: a lower limit lets go at once. */
 export async function setRideMaps(next: RideMapsSetting, store: PackStore = indexedDbStore): Promise<void> {
   writeRideMaps(next);
   tell();
-  await alone(async () => {
-    const before = keptPacks();
-    const after = trimRides(before, new Set());
-    if (after === before) return;
-    writeKept(after);
-    await dropUnnamed(store, before.flatMap(keysOf));
-  });
+  await trimNow(store);
   tell();
 }
 

@@ -67,18 +67,31 @@ export function noteUsed(kept: readonly KeptPack[], ids: Iterable<string>, nowMs
   writeJson(USED_KEY, next.length ? Object.fromEntries(next) : null);
 }
 
+/** The squares along the route being ridden: never let go until the ride ends. */
+let ridden: ReadonlySet<string> = new Set();
+export const setRidden = (ids: Iterable<string>): void => void (ridden = new Set(ids));
+/** Whether the ride under way uses all of these. */
+export const allRidden = (ids: readonly string[]): boolean => ids.length > 0 && ids.every((id) => ridden.has(id));
+/** What the ride under way takes of the limit, but for `ids`. */
+export const riddenBytes = (kept: readonly KeptPack[], ids: readonly string[]): number => total(counted(kept).filter(([id]) => ridden.has(id) && !ids.includes(id)));
+
+/** The squares that may go: not those of `keep`, the ride under way or a map downloaded by hand. */
+const loose = (kept: readonly KeptPack[], keep: ReadonlySet<string>) => counted(kept).filter(([id]) => !keep.has(id) && !ridden.has(id));
+
+/** How many bytes trimRides could free at most. */
+export const looseBytes = (kept: readonly KeptPack[], keep: ReadonlySet<string>): number => total(loose(kept, keep));
+
 /**
- * `kept` with the pool's least recently used squares dropped until it is within `limit` and `free` bytes are freed; never
- * one of `keep`, nor one a map downloaded by hand has. The same array where nothing goes.
+ * `kept` with the pool's least recently used squares dropped until it is within `limit` and `free` bytes are freed; only
+ * those that may go (loose). The same array where nothing goes.
  */
 export function trimRides(kept: KeptPack[], keep: ReadonlySet<string>, limit = rideLimitBytes(), free = 0): KeptPack[] {
   const pool = ridesOf(kept);
   if (!pool) return kept;
-  const squares = counted(kept);
   const used = usedAt();
-  let over = Math.max(total(squares) - limit, free);
+  let over = Math.max(ridesBytes(kept) - limit, free);
   const gone = new Set<string>();
-  for (const [id, bytes] of squares.filter(([one]) => !keep.has(one)).sort((a, b) => (used[a[0]] ?? 0) - (used[b[0]] ?? 0))) {
+  for (const [id, bytes] of loose(kept, keep).sort((a, b) => (used[a[0]] ?? 0) - (used[b[0]] ?? 0))) {
     if (over <= 0) break;
     gone.add(id);
     over -= bytes;

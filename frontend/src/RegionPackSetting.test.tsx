@@ -3,8 +3,11 @@ import { beforeEach, test } from "node:test";
 import assert from "node:assert/strict";
 import { createHash } from "node:crypto";
 import { act, useState } from "react";
+import { rowsOf as stored } from "./testSupport/browserStorage.ts";
 import { click, render } from "./testSupport/render.ts";
+import { cutSquares, filesOf, listing, madeNetwork, squareServer } from "./testSupport/squareMaps.ts";
 import { RegionPackDialog } from "./RegionPackDialog.tsx";
+import { RegionPackSetting } from "./RegionPackSetting.tsx";
 import { downloadPack, downloads, keptPacks, type KeptPack, type PackInfo, type PackList, type PackStore } from "./lib/regionPack.ts";
 
 const MB = 1024 * 1024;
@@ -296,4 +299,20 @@ test("no signal: deleting an area, whose row goes with it, leaves the focus on t
   await click(last);
   await settle();
   assert.equal(focused(), screen.get("heading", "Map for no signal"));
+});
+
+test("Settings opened on Wi-Fi: a kept map whose bytes the browser cleared is fetched again", async () => {
+  const files = filesOf(cutSquares(madeNetwork(20, 20)));
+  const list = listing(files, [{ id: "west", name: "West", squares: Object.keys(files) }]);
+  const now = squareServer({ files, list });
+  const real = globalThis.fetch;
+  globalThis.fetch = now.fetcher;
+  Object.defineProperty(navigator, "connection", { configurable: true, value: { type: "wifi" } });
+  localStorage.setItem("routemaker.regionPacks", JSON.stringify([{ ...kept("west", 5, "West"), buildId: list.build_id, sha256: "", kind: "area", squares: list.squares }]));
+  await render(<RegionPackSetting idBase="maps" />);
+  await act(async () => new Promise((r) => setTimeout(r, 100)));
+  await settle();
+  assert.deepEqual([...now.asked].sort(), Object.keys(files).sort());
+  assert.equal(stored("routemaker-region-pack", "pack").length, now.asked.length);
+  globalThis.fetch = real;
 });

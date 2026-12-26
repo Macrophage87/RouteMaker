@@ -6,7 +6,7 @@ import { act } from "react";
 import { render } from "./testSupport/render.ts";
 import { cutSquares, filesOf, listing, madeNetwork, squareServer } from "./testSupport/squareMaps.ts";
 import type { LonLat } from "./lib/geo.ts";
-import { downloads, forgetPackList, keptPacks } from "./lib/regionPack.ts";
+import { downloads, forgetPackList, keptPacks, setRideMaps } from "./lib/regionPack.ts";
 import { keepRideMaps, useRideMaps } from "./useRideMaps.ts";
 
 const FILES = filesOf(cutSquares(madeNetwork(60, 50)));
@@ -63,8 +63,8 @@ const settle = () =>
     }
   });
 const wait = async (context: TestContext, ms: number) => {
-  await act(async () => context.mock.timers.tick(ms));
-  context.mock.timers.reset();
+  // The timers a download waits on are real again.
+  await act(async () => (context.mock.timers.tick(ms), context.mock.timers.reset()));
   await new Promise((r) => setTimeout(r, 60));
   await settle();
 };
@@ -99,6 +99,27 @@ test("Start has it at once; Save too", async () => {
   await new Promise((r) => setTimeout(r, 60));
   await settle();
   assert.ok(kept().includes("-310_157"));
+});
+
+test("a route shown 15 seconds during a ride has none fetched; the ridden one's squares are let go only after the ride", async (context) => {
+  turnOn(true);
+  const screen = await render(<Planner line={SHORT} riding />);
+  await new Promise((r) => setTimeout(r, 60));
+  await settle();
+  context.mock.timers.enable({ apis: ["setTimeout"] });
+  await screen.rerender(<Planner line={NORTH} riding />);
+  await wait(context, 16_000);
+  assert.deepEqual(kept(), ["-310_155"]);
+  // A limit it is over, as the ride goes on and as it ends.
+  const pool = JSON.parse(localStorage.getItem("routemaker.regionPacks")!);
+  pool[0].squares["-310_155"][0] = 300 * 1024 * 1024;
+  localStorage.setItem("routemaker.regionPacks", JSON.stringify(pool));
+  await setRideMaps({ auto: true, limitMb: 100 });
+  assert.deepEqual(kept(), ["-310_155"]);
+  await screen.rerender(<Planner line={SHORT} />);
+  await new Promise((r) => setTimeout(r, 60));
+  await settle();
+  assert.deepEqual(kept(), []);
 });
 
 for (const { why, auto, type } of [
