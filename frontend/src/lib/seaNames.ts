@@ -21,8 +21,8 @@ export const SEAS: ReadonlyArray<{ name: string; shore: readonly Point[] }> = [
   },
 ];
 
-/** The name's middle this far off the shore, and this far from the next one, in screen pixels at the whole zoom. */
-const OFF_SHORE_PX = 75;
+/** The name's middle this far off the shore, and this far from the next one, in screen pixels at the whole zoom. The accessibility switch's larger name is about 80 px from middle to edge. */
+const OFF_SHORE_PX = 90;
 const APART_PX = 250;
 /** The map's widest zoom (MapView's minZoom), and the last with its own points: past it a street view shows little sea. */
 const ZOOMS = { min: 7, max: 13 } as const;
