@@ -7573,7 +7573,7 @@ filled in the browser from Nixle. Each needs its own look before it can be watch
    `reason`, `first_day`, `last_day`, `lines`). For the C&O, `python scripts/park_alerts.py
    towpath FIRST [LAST]` prints the towpath's lines between the mileposts (one milepost: about 160 ft
    either side, our default) and how much of the stretch the mile lines cover; where under 95% (the
-   mile lines have gaps, e.g. about mile 9 to 19.6), draw the rest from the OSM ways
+   mile lines have gaps, e.g. about mile 54.2 to 54.7), draw the rest from the OSM ways
    (`python scripts/ddot_advisories.py lines WAY ...`). Join a closure's ways into one
    continuous line where they run end to end: each line is its own zone, trimmed 20 m at both
    ends (`workzones.TRIM_M`), so a crossing at the join of two short lines is left open. "Detour" in an NPS line usually means

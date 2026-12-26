@@ -218,6 +218,14 @@ class TestCAndOCanal:
             old = _towpath_lines_before_gap(a, b, data)
             assert pa.trail_lines("choh", a, b, data) == old, (a, b)
 
+    def test_the_towpath_above_mile_106_is_drawn_to_cumberland_across_its_pieces(self) -> None:
+        # Its 5-mile pieces are joined: miles 120 to 160 (through the Paw Paw Bends), one line.
+        (line,) = pa.trail_lines("choh", 120, 160)
+        length = sum(pa._metres(a, b) for a, b in zip(line, line[1:], strict=False))
+        assert abs(length - 40 * pa.MILE_M) < pa.MILE_M / 2
+        (end,) = pa.trail_lines("choh", 184, 185)
+        assert pa._metres(end[-1], (-78.7630, 39.6493)) < 100  # where the GAP begins
+
     def test_a_piece_boundary_adds_no_empty_line_and_a_reversed_range_reads_the_same(
         self,
     ) -> None:
@@ -267,7 +275,8 @@ class TestCAndOCanal:
     def test_the_script_says_how_much_it_covers(self, capsys) -> None:
         assert script.towpath(30, 31) == 0
         assert "cover 100%" in capsys.readouterr().err
-        assert script.towpath(12, 14) == 1  # the mile lines have a gap there
+        assert script.towpath(12, 14) == 0  # "Canal Towpath" and "Canal Trail" pieces both
+        assert script.towpath(54.2, 54.6) == 1  # the mile lines have a gap there
         assert "draw it from the OpenStreetMap ways" in capsys.readouterr().err
 
 
