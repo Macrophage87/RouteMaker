@@ -51,7 +51,7 @@ test("padding moves the centre point: a frame above the sheet is held by its own
   // The frame Plan uses on a phone: the centre point is at y 175, already above the sheet's middle (200).
   const out = constrainAbovePanel({ lng: -77, lat: 30 }, z, { ...view(400), padding: { top: 40, bottom: 490 } });
   near(out.center.lat, 38);
-  // A ride's view, the rider low on the screen and no sheet: the rider's own place is what is held.
+  // No sheet, and a frame that puts the centre point low: the framed place itself is what is held.
   near(constrainAbovePanel({ lng: -77, lat: 30 }, z, { ...view(0), padding: { top: 300, bottom: 0 } }).center.lat, 38);
 });
 
