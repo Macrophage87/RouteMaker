@@ -1,4 +1,4 @@
-// The Gulf's name off the Southwest Florida shore (lib/seaNames.ts).
+// The Gulf's and the Atlantic's names off the shore (lib/seaNames.ts).
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { featureFilter, validateStyleMin } from "@maplibre/maplibre-gl-style-spec";
@@ -26,26 +26,49 @@ function pixels([a, b]: readonly [number, number], [c, d]: readonly [number, num
   return Math.hypot((c - a) * px, ((d - b) * px) / Math.cos((b * Math.PI) / 180));
 }
 
-test("the style with the Gulf's name validates", () => {
+test("the style with the sea names validates", () => {
   assert.deepEqual(validateStyleMin(style as never), []);
 });
 
-test("the Gulf of Mexico is named off each beach town, on a phone's width of map, at every zoom", () => {
-  const beaches: Record<string, [number, number]> = { Siesta: [-82.55, 27.27], Venice: [-82.46, 27.1], Sanibel: [-82.1, 26.42], Naples: [-81.81, 26.14] };
-  for (const [beach, at] of Object.entries(beaches)) {
-    for (const zoom of [7, 8.5, 10, 11.2, 12, 13]) {
+test("the sea is named off each beach town, on a phone's width of map, until street level", () => {
+  const beaches: Array<[string, string, [number, number]]> = [
+    ["Siesta", "Gulf of Mexico", [-82.55, 27.27]],
+    ["Venice", "Gulf of Mexico", [-82.46, 27.1]],
+    ["Sanibel", "Gulf of Mexico", [-82.1, 26.42]],
+    ["Naples", "Gulf of Mexico", [-81.81, 26.14]],
+    ["Virginia Beach", "Atlantic Ocean", [-75.97, 36.85]],
+    ["Assateague", "Atlantic Ocean", [-75.15, 38.2]],
+    ["Ocean City", "Atlantic Ocean", [-75.08, 38.33]],
+    ["Rehoboth Beach", "Atlantic Ocean", [-75.075, 38.72]],
+  ];
+  for (const [beach, sea, at] of beaches) {
+    for (const zoom of [7, 8.5, 10, 11.2, 12, 12.5]) {
       const near = shownAt(zoom).filter((f) => pixels(at, f.geometry.coordinates, zoom) < 320);
       assert.ok(near.length > 0, `${beach} at z${zoom}`);
-      assert.ok(near.every((f) => f.properties.name === "Gulf of Mexico"));
+      assert.ok(near.every((f) => f.properties.name === sea));
     }
   }
 });
 
-test("each name sits out to sea: west of the shore at Naples, south of it at Sanibel", () => {
-  for (let zoom = 7; zoom <= 13; zoom += 1) {
+test("each name sits out to sea: west of Naples, south of Sanibel, east of Ocean City", () => {
+  for (let zoom = 7; zoom <= 12; zoom += 1) {
     const points = seaNamePoints(SEAS[0].shore, zoom);
     for (const [lon, lat] of points) if (lat > 26.1 && lat < 26.25) assert.ok(lon < -81.8, `z${zoom} ${lon},${lat}`);
+    for (const [lon, lat] of seaNamePoints(SEAS[1].shore, zoom)) if (lat > 38.45 && lat < 38.65) assert.ok(lon > -75.06, `z${zoom} ${lon},${lat}`);
     for (const [lon, lat] of points) if (lon > -82.12 && lon < -82.04) assert.ok(lat < 26.43, `z${zoom} ${lon},${lat}`);
+  }
+});
+
+test("no name on the barrier islands: Siesta Key, Boca Grande, Smith Island, Wreck Island", () => {
+  // Land the review found names on; each name's middle and both ends are kept off a box around it.
+  const islands = [[-82.565, 27.25, -82.53, 27.29], [-82.26, 26.67, -82.24, 26.73], [-75.93, 37.1, -75.88, 37.13], [-75.8, 37.29, -75.775, 37.34]];
+  for (let zoom = 7; zoom <= 12; zoom += 1) {
+    const half = (62 * 360) / (512 * 2 ** zoom);
+    for (const { shore } of SEAS) {
+      for (const [lon, lat] of seaNamePoints(shore, zoom)) {
+        for (const [w, s, e, n] of islands) for (const x of [lon - half, lon, lon + half]) assert.ok(!(x > w && x < e && lat > s && lat < n), `z${zoom} ${lon},${lat}`);
+      }
+    }
   }
 });
 
