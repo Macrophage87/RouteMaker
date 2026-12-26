@@ -199,7 +199,7 @@ test("a route over the limit is never said to be kept: how much of it is", async
   await click(screen.button("Add"));
   await settle();
   assert.equal(Object.keys(keptPacks()[0].squares!).length, 2);
-  assert.equal(screen.get("status").textContent, "90 of 135 MB");
+  assert.equal(screen.get("status").textContent, "On this phone: 90 of 135 MB");
   assert.equal(document.activeElement, screen.button("Close"));
   await click(screen.button("Close"));
   assert.equal(screen.text(), "Start ride");

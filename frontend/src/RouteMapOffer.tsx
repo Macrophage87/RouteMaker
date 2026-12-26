@@ -30,6 +30,7 @@ import {
   noteRouteAnswer,
   onDownloads,
   packListOnce,
+  PACK_ON_PHONE,
   progressText,
   rememberRouteAsked,
   rideSquares,
@@ -117,7 +118,7 @@ export function RouteMapOffer({
     const has = list && rideSquares(line, list);
     const short = !!has && has.here < has.all;
     // A small square short still shows as short.
-    if (short) setPart(progressText(Math.max(0, Math.min(has.here, has.all - 1024 * 1024)), has.all));
+    if (short) setPart(`${PACK_ON_PHONE}: ${progressText(Math.max(0, Math.min(has.here, has.all - 1024 * 1024)), has.all)}`);
     setState(outcome === "cancelled" ? "" : short ? "part" : outcome);
   };
   const close = () => {

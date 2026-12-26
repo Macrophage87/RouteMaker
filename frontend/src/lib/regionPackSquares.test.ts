@@ -938,3 +938,15 @@ test("every line a ride takes is held until it ends", async (context) => {
   await rideOver(store);
   assert.equal(poolIds().length, 3);
 });
+
+test("a ride started with squares kept near its end holds those, and adds only what the limit still has room for", async () => {
+  const { now } = await server([], FILES, undefined, BIG);
+  const store = memoryStore();
+  await setRideMaps({ ...AUTO, limitMb: 100 }, store);
+  const long: LonLat[] = [[-77.45, 38.87], [-76.45, 38.87]];
+  await addRide([...long].reverse(), now.fetcher, store);
+  const near = poolIds();
+  await keepAlong(long, true, now.fetcher, store);
+  assert.ok(near.every((id) => poolIds().includes(id)));
+  assert.ok(ridesTaken() <= 100 * 1024 * 1024, `${ridesTaken()}`);
+});

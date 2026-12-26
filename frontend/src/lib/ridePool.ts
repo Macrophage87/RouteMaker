@@ -91,8 +91,8 @@ export const setRidden = (ids: Iterable<string>): void => void (ridden = new Set
 export const holdRidden = (ids: Iterable<string>): void => setRidden([...ridden, ...ids]);
 /** Whether the ride under way uses all of these. */
 export const allRidden = (ids: readonly string[]): boolean => ids.length > 0 && ids.every((id) => ridden.has(id));
-/** What the ride under way takes of the limit, but for `ids`. */
-export const riddenBytes = (kept: readonly KeptPack[], claims: Claims, ids: readonly string[]): number => total(counted(kept, claims).filter(({ id }) => ridden.has(id) && !ids.includes(id)));
+/** The pool's squares the ride under way holds, with their bytes: what it takes of the limit. */
+export const riddenSquares = (kept: readonly KeptPack[], claims: Claims): Map<string, number> => new Map(counted(kept, claims).flatMap(({ id, bytes }) => (ridden.has(id) ? [[id, bytes] as const] : [])));
 
 const NONE: ReadonlySet<string> = new Set();
 /** The squares that may go: not those of `keep`, the ride under way, or anything else that claims them. */

@@ -24,7 +24,7 @@ import { isIos } from "./installOffer.ts";
 import { sizeText } from "./offlineRoutes.ts";
 import { keepSquaresOnce } from "./keptSquares.ts";
 import { readJson as read, writeJson as write } from "./localJson.ts";
-import { RIDES_COMING, RIDES_ID, allRidden, handSquares, holdRidden, looseBytes, noteUsed, raiseLimit, readRideMaps, riddenBytes, rideLimitBytes, ridesBytes, ridesOf, setRidden, trimRides, writeRideMaps, type Claims, type RideMapsSetting } from "./ridePool.ts";
+import { RIDES_COMING, RIDES_ID, allRidden, handSquares, holdRidden, looseBytes, noteUsed, raiseLimit, readRideMaps, riddenSquares, rideLimitBytes, ridesBytes, ridesOf, setRidden, trimRides, writeRideMaps, type Claims, type RideMapsSetting } from "./ridePool.ts";
 import { SQUARE_DEG, isSquareId, passes, squareAt, squareXY, squaresAlong } from "./squares.ts";
 
 export const REGION_PACK_DB = "routemaker-region-pack";
@@ -1118,7 +1118,9 @@ export function rideSquares(line: readonly LonLat[], list: PackList, kept: reado
     return (there.length ? there : [middleOfSquare(id)]).every((p) => whole.some((k) => covers(k.id, p, areas)));
   };
   const lacks = (id: string) => !Object.hasOwn(pool, id) || lost.has(pool[id][1]);
-  let room = rideLimitBytes() - riddenBytes(kept, claims(kept), all);
+  // Held until the ride ends, those along this line too: paid for first, so the limit holds.
+  const held = riddenSquares(kept, claims(kept));
+  let room = [...held.values()].reduce((left, bytes) => left - bytes, rideLimitBytes());
   const along: string[] = [];
   let [here, total] = [0, 0];
   for (const id of all) {
@@ -1127,7 +1129,8 @@ export function rideSquares(line: readonly LonLat[], list: PackList, kept: reado
     const other = hand.has(id) || inWhole(id);
     total += square[0];
     if (other || !lacks(id)) here += square[0];
-    if (other || room < 0) continue;
+    if (!other && held.has(id)) along.push(id);
+    if (other || held.has(id) || room < 0) continue;
     room -= square[0];
     if (room >= 0) along.push(id);
   }
