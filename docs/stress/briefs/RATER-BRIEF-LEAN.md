@@ -17,7 +17,7 @@ Levels 1 to 4 are Peter Furth's Level of Traffic Stress definitions, quoted with
 - **4:** Interaction with higher speed traffic, or close proximity to high speed traffic.
 
 Two levels are added above Furth's 4 for roads that are legal but worse than an ordinary 4:
-- **4.5:** very high stress, sometimes the only way through (a rural expressway, a multilane 55 mph road).
+- **4.5:** very high stress, sometimes the only way through (a rural expressway, a multilane road posted 50 mph or more).
 - **5 (Avoid):** legal, but not a real option (a city expressway open to bikes).
 
 Half steps (1.5, 2.5, 3.5) are the halfway points between these definitions. Ask which definition
@@ -72,14 +72,13 @@ quiet. A road linking towns, highways, schools or employers usually is not.
 
 **Highways:** multilane posted 50 or more, or a rural expressway: 4.5. Multilane posted 45: 4, or 4.5
 with three or more lanes each way or more than 40,000 cars a day. A town expressway: 5. (The owner,
-2026-12-25: a guideline. Depart from it when a fact says so, such as very light traffic, a real
-shoulder or a bike lane, and name that fact.)
-Where traffic on such a road is very light (roughly under 2,000 cars a day by a believable count), rate it lower,
-below 4 where it fits: weigh the count, the shoulder and the speed together, and give the reason.
-Multilane means through lanes along the road. A short piece where an ordinary two-lane road widens for
-turn lanes at a junction is not multilane: rate it like the road it belongs to.
-**Unpaved country lanes** with little traffic: 2, the same as paved ones. Loose surface is a surface fact
-for `why`, not lower stress. (The owner, 2026-12-25: a guideline, open to a reason the facts give.)
+2026-12-25: a guideline. Depart from it when a fact says so, such as a real shoulder or a bike lane,
+and name that fact.) On a multilane road with very light traffic (roughly under 2,000 cars a day by a
+believable count), rate lower, below 4 where the count, shoulder and speed together support it.
+Multilane means through lanes along the road, not a short widening for turn lanes at a junction.
+**Unpaved country lanes** (public roads, not farm or forest tracks) with little traffic: 2, the same as
+paved ones. Say the loose surface in `why`; it does not change the level. (The owner, 2026-12-25: a
+guideline, open to a reason the facts give.)
 **Alleys, driveways, parking aisles and other service roads:** about 1 to 1.5: few cars at low
 speed, with backing cars, delivery trucks and blind exits. More where the way is really a street:
 a busy shopping-centre or campus road, a truck or loading route, a cut-through. A farm or forest
@@ -129,7 +128,7 @@ junctions, not part of this level. Call it `last resort` (level 4, ridden only w
 connects) only where it is narrow (under about 5 ft), broken or missing in
 stretches, crowded with walkers, or signed against riding, and say which. With no width given,
 judge from the road it serves and any agency record, and say what you assumed. Where the law
-leaves sidewalk riding to local rules or bars it, keep `last resort` unless the facts show bikes
+leaves sidewalk riding to local rules, bars it, or no state rule was found, keep `last resort` unless the facts show bikes
 are allowed there.
 
 **Road crossings are not part of this level.** Each road crossing is rated separately as a
@@ -248,10 +247,10 @@ or more, or when you rate a busy or main road calm.
 | District of Columbia | 20 mph on every street unless posted | (none) | Alleys 15 mph | Allowed outside the central business district | 18 DCMR 2200.6, 1201.9 |
 | Maryland | 30 undivided, 35 divided | 50 undivided, 55 divided | | Allowed unless a local law bars it (since October 1, 2025), yielding to walkers; barred in Baltimore City | Transportation Article 21-801.1, 21-1103 (Ch. 558 of 2025); Baltimore City Code, Art. 31, 18-8 |
 | Virginia | 25 | 55 | 35 on unpaved roads | Allowed unless a local law or sign bars it | Code of Virginia 46.2-870 to 46.2-878, 46.2-904 |
-| West Virginia | 25 | 55 | | No state rule found | W. Va. Code 17C-6-1, 17C-11 |
+| West Virginia | 25 | 55 | | No state rule found; some towns have their own | W. Va. Code 17C-6-1, 17C-11 |
 | Delaware | 25 | 50 two-lane, 55 four-lane or divided | A residence district may be 20 | Allowed unless an official sign or signal bars it, yielding to walkers | 21 Del. C. 4169(a), 4198B |
 | Florida | 30 | 55 | A county or city may post 20 or 25 after a study | Allowed, with a pedestrian's rights and duties, unless a local law bars it | Fla. Stat. 316.183(2), 316.189, 316.2065(9)-(10) |
-| Pennsylvania | 35 in an urban district; 25 in a residence district on a local, unnumbered road (both bind only where posted; an unposted town street is read at them) | 55 | Freeways closed to bikes unless PennDOT allows them | Allowed, yielding to walkers, except in a business district unless signs allow it, on any sidewalk in Philadelphia, and not where a usable bike lane runs beside the sidewalk | 75 Pa.C.S. 3362, 3508, 3511; Phila. Code 12-808 |
+| Pennsylvania | 35 in an urban district; 25 in a residence district on a local, unnumbered road (both bind only where posted; an unposted town street is read at them) | 55 | Freeways closed to bikes unless PennDOT allows them | Allowed, yielding to walkers, except in a business district unless signs allow it, and not where a usable bike lane runs beside the sidewalk; barred in Philadelphia for riders 12 and over unless signs allow it | 75 Pa.C.S. 3362, 3508, 3511; Phila. Code 12-808 |
 | New Jersey | 25; 35 in a suburban business or residence district where posted | 50 | | No statewide rule found; some towns bar it, often in business districts | N.J.S.A. 39:4-98 |
 
 The sidewalk column says whether a rider may be there, not what riding there is like: rate that
