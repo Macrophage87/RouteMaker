@@ -1442,7 +1442,11 @@ def run(
     # A different page first each hour, so a spent allowance does not always fall on the last
     # (hours since 1970, not the hour of the day, so every page takes its turn, not the first 24).
     turn = int(now.timestamp() // 3600) % max(len(sources), 1)
-    for source in sources[turn:] + sources[:turn]:
+    # Then the longest unread first: units with no page to fetch sit together, and while the turn
+    # passes through them a run out of time would drop the same pages every hour.
+    order = sources[turn:] + sources[:turn]
+    order.sort(key=lambda s: (pages.get(s.key) or {}).get("good_at") or "")
+    for source in order:
         if clock() - started > BUDGET_S:
             late.append(source.key)
             continue

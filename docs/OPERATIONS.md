@@ -3050,7 +3050,8 @@ owner's key. The plain archive exists only in the pipes between `pg_dump`, `age`
   encrypted dump exists.
 - **The pre-update dumps stay plain.** `scripts/beta/receive-data.sh` (`snapshot-db`, and the
   `pre-rollback` dump `restore-dump` takes) and `scripts/beta/auto-release.sh` (its
-  `pre-release` dump) write `pre-<label>-<UTC instant>.dump` before they change the database,
+  `pre-release` dump, and a map swap's `pre-update` one beside it) write
+  `pre-<label>-<UTC instant>.dump` before they change the database,
   and a rollback restores one on the server, which has no private key. So they are not
   encrypted; instead they are kept at most 6½ days, the newest included, as well as by count.
   The only one spared is the dump a rollback is about to restore (the one a stopped
@@ -7176,8 +7177,8 @@ for where the files live, and "For anything we don't hava license on, just link 
 Acknowledgements page links to the repository's data releases ("Download our data").
 
 What is in it, and what stays out of its columns and is linked instead (Maryland's state
-layers, Arlington's Bike Comfort Index, Capital Bikeshare's trips, live closures; the owner:
-agency data is cited "In our why's"), is `routemaker.open_data`'s docstring; the README written with the files says the same to whoever downloads them.
+layers, PennDOT's, DelDOT's and WVDOH's road records, Arlington's Bike Comfort Index, Capital Bikeshare's trips,
+live closures; the owner: agency data is cited "In our why's"), is `routemaker.open_data`'s docstring; the README written with the files says the same to whoever downloads them.
 Nothing from rides, riders, accounts or logs is read (`core.open_data_export`).
 The `junctions` layer (the raters' per-movement junction ratings; the owner, 2026-11-20: "Add
 Junction pricing to the data release") comes from the `JunctionRater` table of the database the

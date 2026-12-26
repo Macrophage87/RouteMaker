@@ -291,7 +291,8 @@ case "$1" in
     # and writes the census into HOME (/after). FAKE_DIR/places_fails: it fails;
     # places_fails_once: this once; places_replace: this once the rebuild replaces the extract
     # under it; places_hang: it goes on for a minute, or the seconds in it; places_fails_late: the
-    # first fails after that many seconds and the next hangs.
+    # first fails that many seconds after the build's own files are made (just before the wait for
+    # the places), noting when, and the next hangs.
     while [ $# -gt 0 ]; do
       [ "$1" = -v ] && case "$2" in
         *:/work) tree=${2%:/work} ;;
@@ -304,7 +305,8 @@ case "$1" in
     rm "$FAKE_DIR/places_fails_once" 2>/dev/null && exit 137
     if late=$(cat "$FAKE_DIR/places_fails_late" 2>/dev/null); then
       rm "$FAKE_DIR/places_fails_late"; touch "$FAKE_DIR/places_hang"
-      sleep "$late"; exit 1
+      for _ in $(seq 600); do grep -q build_climbs "$FAKE_DIR/calls.log" && break; sleep 0.1; done
+      sleep "$late"; date -u +%H:%M:%S >"$FAKE_DIR/places_failed_at"; exit 1
     fi
     if rm "$FAKE_DIR/places_replace" 2>/dev/null; then
       echo "a newer clip" >"$root/extracts/new"
@@ -4869,9 +4871,9 @@ def test_places_that_hang_never_hold_the_map(fake, home) -> None:
     ]
 
 
-def went_home_without_places(fake, done) -> None:
+def went_home_without_places(fake, done, limit: int = 6) -> None:
     assert done.returncode == 0, done.stdout + done.stderr
-    said = "stopped at the 6 s limit, and the map goes on without them"
+    said = f"stopped at the {limit} s limit, and the map goes on without them"
     assert f"WARNING: no places from this run: {said}" in done.stdout
     out = fake.in_bucket("out")
     assert tar_names(out / "after-build.tar") == [
@@ -4885,13 +4887,16 @@ def went_home_without_places(fake, done) -> None:
     assert not places_running(fake)
 
 
-def held(done) -> int:
-    """Seconds from the wait for the places to the warning that there are none."""
+def held(done, since: str = "") -> int:
+    """Seconds from the wait for the places (or from `since`, HH:MM:SS) to the warning that there
+    are none."""
     at = [
         re.search(rf"(\d\d):(\d\d):(\d\d)Z?\]? .*{line}", done.stdout)
         for line in ("waiting for the places files", "WARNING: no places")
     ]
     assert all(at), done.stdout
+    if since:
+        at[0] = re.fullmatch(r"(\d\d):(\d\d):(\d\d)", since)
     began, ended = (int(m[1]) * 3600 + int(m[2]) * 60 + int(m[3]) for m in at)
     return (ended - began) % 86400
 
@@ -4907,15 +4912,18 @@ def test_a_docker_that_hangs_on_the_places_container_never_holds_the_map(fake, h
 
 
 def test_both_tries_at_the_places_share_one_limit(fake, home) -> None:
-    """The first fails just before the limit and the second hangs: not a second limit's wait."""
+    """The first fails half way to the limit and the second hangs: not a second limit's wait,
+    which would end a whole limit or more after the first failed. Half the limit is the slack a
+    slow box has, both for starting the second and for stopping it."""
     places_beside(fake, home, "doing\nsucceeded\n")
-    (fake.dir / "places_fails_late").write_text("5")
+    (fake.dir / "places_fails_late").write_text("10")
 
-    done, _ = box(fake, CLOUD_POLL_S="1", CLOUD_PLACES_LIMIT_S="6")
+    done, _ = box(fake, CLOUD_POLL_S="1", CLOUD_PLACES_LIMIT_S="20")
 
-    went_home_without_places(fake, done)
+    went_home_without_places(fake, done, limit=20)
     assert REFRESH.findall(fake.calls()) == ["places", "rebuild"]
-    assert held(done) <= 8
+    failed_at = (fake.dir / "places_failed_at").read_text().strip()
+    assert held(done, since=failed_at) < 20
 
 
 def places_running(fake) -> bool:
