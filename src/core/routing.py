@@ -11888,9 +11888,10 @@ def _plan(
         refine_limited = "quick"
     elif fixed:
         refine_limited = "follow" if following else "drawn"
-    if getattr(_follow_up.get(), "unsearched", None) is not None:
-        # The answer says it only at the top of the slider (`refined` below).
-        _follow_up.get().unsearched[variant] = refine_limited
+    follow_up = _follow_up.get()
+    if getattr(follow_up, "unsearched", None) is not None:
+        # The answer says it only where the calm rate is above 0 (`refined` below).
+        follow_up.unsearched[variant] = refine_limited
     ceiling = None
     fitted_at = None
     fit, past, fit_unfinished = None, [], False

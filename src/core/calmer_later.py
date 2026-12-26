@@ -373,8 +373,8 @@ def offer(
     limited = search.get("limited")
     # A far trip thinks longer while the server is idle (Stephen, 2026-12-22); the look yields.
     far = far and not loop and limited is None
-    # Below the top of the slider the answer does not say its search did not run: without the
-    # reason, the look would skip its own search too.
+    # At stress 80 or below (`presets.STRESS_TODAYS_TOP`) the answer does not say its search did
+    # not run: without the reason, the look would skip its own search too.
     why = original.unsearched.get(answered.get("variant")) if far else limited
     long = why in LONG and not loop
     if not ENABLED or not (limited == "time" or long or far) or routing.cancel_seen():

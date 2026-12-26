@@ -1933,9 +1933,9 @@ class CalmSearchOut(Schema):
     later: str | None = Field(
         default=None,
         description=(
-            "Where the search ran out of time (`limited` `time`), did not run on a trip this"
-            " long (`span`, `long_ride`), or on any trip past about 30 km (not a loop), and the"
-            " plan asked for it"
+            "Where the search ran out of time (`limited` `time`) or did not run on a trip this"
+            " long (`span`, `long_ride`), and on any trip past about 30 km; never on a loop, and"
+            " only where the plan asked for it"
             " (header `X-Calmer-Later: 1`, Go's full plan, or `typed` where no point is the"
             " rider's location): the token of a later look for a"
             " calmer route, run at the lowest priority with a longer budget"

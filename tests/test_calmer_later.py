@@ -873,7 +873,7 @@ def test_an_everyday_trip_past_the_span_gets_a_look_that_searches(
     monkeypatch,
     tight,
 ) -> None:
-    """Below the top of the slider the answer's `calm_search` is null past 60 km: its look ran
+    """At stress 80 or below the answer's `calm_search` is null past 60 km: its look ran
     the same plan and skipped the search again (found in the review of #2076)."""
     router(standard_router())
     monkeypatch.setattr(ratelimit, "memory_tight", lambda: tight)
@@ -895,6 +895,36 @@ def test_an_everyday_trip_past_the_span_gets_a_look_that_searches(
     monkeypatch.setattr(calmer_later, "_others_routing", lambda: False)
     run_look(held_threads)
     assert searched, "the look searched the trip leg by leg"
+
+
+@pytest.mark.parametrize(
+    "why, long", [(None, False), ("span", True), ("long_ride", True), ("mass_ride", False)]
+)
+def test_a_far_look_is_long_only_where_the_search_was_skipped_for_length(
+    why, long, held_threads, monkeypatch
+) -> None:
+    monkeypatch.setattr(ratelimit, "memory_tight", lambda: False)
+    original = calmer_later.FollowUp()
+    original.final("standard", {"legs": []}, None, None)
+    original.unsearched["standard"] = why
+    answered = {"variant": "standard", "calm_search": None}
+    calmer_later.offer(answered, original, None, routing.clock(), far=True)
+    assert held_threads[0].args[7] is long
+
+
+@db
+@pytest.mark.parametrize("km, why", [(40, None), (70, "span"), (160, "long_ride")])
+def test_a_plan_keeps_why_its_search_did_not_run(
+    segments,  # noqa: F811
+    router,  # noqa: F811
+    km,
+    why,
+) -> None:
+    router(standard_router())
+    kept = calmer_later.FollowUp()
+    with routing.following_up(kept):
+        routing.plan(spanning(km), "default", long_ride=km > 150, dials=routing.Dials(stress=70))
+    assert set(kept.unsearched.values()) == {why}
 
 
 def test_a_look_never_offers_a_route_too_long_for_its_guard(monkeypatch) -> None:
