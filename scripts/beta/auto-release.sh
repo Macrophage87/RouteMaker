@@ -367,6 +367,7 @@ map_notes() { # alert
 	local dr="$RM_STATE/data-release" build notes day data="" since
 	[ -L "$link" ] || return 0
 	build=$(basename "$(readlink "$link")")
+	build=${build%%-*} # a spot fixed copy of a map (<build>-1, spot_fix_routers) is that map
 	[[ $build =~ ^[0-9]{8}T[0-9]{6}Z$ ]] || return 0
 	if [ ! -f "$posted" ]; then
 		mkdir -p "$RM_STATE/alerts"

@@ -8,6 +8,7 @@ down to `rollback_rebuild` putting the previous build back.
 
 from __future__ import annotations
 
+import json
 from io import StringIO
 
 import pytest
@@ -16,6 +17,8 @@ from django.core.management.base import CommandError
 from django.db import connection
 
 from config.procrastinate import app
+from pipeline import tiles
+from pipeline.variants import Variant
 
 pytestmark = pytest.mark.django_db(transaction=True)
 
@@ -212,6 +215,16 @@ def test_a_build_already_served_is_refused(deployment) -> None:
         run(OLD, "--overrides-read-at", READ_AT)
 
     assert f"already serving {OLD}" in str(refused.value)
+
+
+def test_a_build_served_as_a_spot_fixed_copy_is_refused(deployment) -> None:
+    for variant in Variant:
+        copy = deployment / variant.value / f"{NEW}-1"
+        copy.mkdir()
+        (copy / "build-config.json").write_text(json.dumps({"spot_fix": {"from": NEW}}))
+        tiles._replace_symlink(deployment / variant.value / "current", copy.name)
+    with pytest.raises(CommandError, match=f"already serving {NEW}"):
+        run(NEW, "--overrides-read-at", READ_AT)
 
 
 def test_no_staging_schema_is_refused(deployment) -> None:

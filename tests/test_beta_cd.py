@@ -4360,6 +4360,16 @@ def test_a_new_maps_notes_are_posted_once_dated_the_day_it_went_live(beta: Beta)
     assert not (beta.tmp / "data-release.log").exists()  # no token: no data release
 
 
+def test_a_spot_fixed_copy_of_a_map_is_that_map(beta: Beta) -> None:
+    env = _map_notes_release(beta)
+    _map_live(beta, f"{MAP_BUILD}-1")  # manage.py spot_fix_routers
+    beta.agent("run", **env)
+    assert len(_map_posts(beta)) == 1 and f"map-changelog {MAP_BUILD} " in _map_posts(beta)[0]
+    _map_live(beta, f"{MAP_BUILD}-2")
+    beta.agent("run", **env)
+    assert len(_map_posts(beta)) == 1
+
+
 def test_a_map_without_its_notes_is_reported_not_posted(beta: Beta) -> None:
     env = _map_notes_release(beta, notes=False)
     _map_live(beta)

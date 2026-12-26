@@ -8342,8 +8342,11 @@ to cars, a separated track); no row a Montgomery 5 set (the agency rule or a `mo
 row) at anything but 4 with `stress_half`, less a way our own formula puts at Avoid (which
 keeps Avoid, `agency_lts.apply` and `overrides.stress_adjustment`); no row with an MDOT SHA 5 in `stress_ratings`
 still drawn with no `bike_access_reason`, less the ways `prohibited_closures` listed as
-left open. Not run on a resumed attempt, which has no ways. Tests: the rating-rule cases in
-`tests/test_lts_sentinels.py`.
+left open. Not run on a resumed attempt, which has no ways. Before the table is written,
+INJECT_TAGS puts up to 25 ways a rule right (`pipeline.spot_fixes`, listed in
+`spot-fixes.csv`), so this refuses what is left. `fix_county_five` raises only the county's own
+5 (its `moco-lts5-*` rows, or its rating where the way has no row), never an owner's row. Tests:
+the rating-rule cases in `tests/test_lts_sentinels.py`, and `tests/test_spot_fixes.py`.
 
 ## Arterial calibration and the override re-match (2026-10-04)
 
@@ -8489,7 +8492,7 @@ by the military rule.
   so this check cannot refuse a build yet; it guards an open reason added later.
 - **VALIDATE_SEGMENTS** (`run.assert_secured_closures`): the Rowley sentinel ways
   (`REBUILD_SENTINEL_SECURED_CLOSED_WAYS`, closed where the extract has them; a missing one
-  is warned about) and a floor per compound (`REBUILD_SENTINEL_SECURED_MIN_CLOSED`, by its
+  is listed in `spot-fixes.csv`) and a floor per compound (`REBUILD_SENTINEL_SECURED_MIN_CLOSED`, by its
   `SECURED_AREAS` name, or OSM's for Goddard), about three quarters of the 2026-10-03
   count, so an outline lost or renumbered upstream fails the build instead of reopening the
   compound.

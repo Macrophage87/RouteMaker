@@ -121,6 +121,9 @@ def checks(facts: dict, trips: list[dict] | None) -> list[dict]:
     else:
         out += [_check("unknown", f"Could not read {PARTS[name]}.") for name in missing]
 
+    if "spot_fixes" in facts:
+        out.append(_spot_fixes(facts["spot_fixes"]))
+
     graphs = facts.get("graphs")
     if graphs is not None:
         absent = [name for name, there in graphs.items() if not there]
@@ -224,6 +227,21 @@ def checks(facts: dict, trips: list[dict] | None) -> list[dict]:
             )
     order = {"look": 0, "unknown": 1, "ok": 2}
     return sorted(out, key=lambda c: order[c["state"]])
+
+
+def _count(number: int, what: str) -> str:
+    return f"{number:,} {what}{'' if number == 1 else 's'}"
+
+
+def _spot_fixes(found: dict | None) -> dict:
+    """What the build put right or listed instead of stopping (its spot-fixes.csv)."""
+    if found is None:
+        return _check("unknown", "Could not read the build's spot fixes.")
+    fixed, listed = found["fixed"], found["listed"]
+    if not fixed and not listed:
+        return _check("ok", "No road needed a spot fix.")
+    said = f"{_count(fixed, 'road')} spot fixed, {_count(listed, 'check road')} to look at"
+    return _check("look", f"{said} (spot-fixes.csv in the build's reports).")
 
 
 def _miles_checks(miles: dict) -> list[dict]:

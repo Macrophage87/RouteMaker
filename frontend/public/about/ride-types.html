@@ -152,7 +152,7 @@ ratings</a>.</p>
 <div class="fig-scroll fig-wide" tabindex="0" role="group" aria-label="Diagram, scrolls sideways on a narrow screen">
 <svg viewBox="0 0 760 222" role="img" aria-labelledby="fig-glance-ride-types-t fig-glance-ride-types-d" focusable="false" style="min-width:547px">
 <title id="fig-glance-ride-types-t">Ride types at a glance</title>
-<desc id="fig-glance-ride-types-d">Twenty ride types in three groups. Transportation: Everyday, Calm, E-bike, Cargo, Bikeshare, Rebalance Ride, Own Bike + transit, Bikeshare + transit, Walk and Walk + transit. Adventure: Direct, Road Bike, Tandem, Trailmaxxing, Gravel, Mountain Goat, Mountain Bike and Run. Group: Group Ride and Mass Ride. All use the same stress ratings; each sets how much a calmer road is worth, how it treats hills and surfaces, and the pace.</desc>
+<desc id="fig-glance-ride-types-d">Twenty ride types in three groups; Bikeshare, Rebalance Ride, Own Bike + transit and Bikeshare + transit also have an e-bike type. Transportation: Everyday, Calm, E-bike, Cargo, Bikeshare, Rebalance Ride, Own Bike + transit, Bikeshare + transit, Walk and Walk + transit. Adventure: Direct, Road Bike, Tandem, Trailmaxxing, Gravel, Mountain Goat, Mountain Bike and Run. Group: Group Ride and Mass Ride. All use the same stress ratings; each sets how much a calmer road is worth, how it treats hills and surfaces, and the pace.</desc>
 <defs><marker id="ah-glance-ride-types" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path class="ah" d="M0,0 L10,5 L0,10 z"/></marker></defs>
 <rect class="bxa" x="10" y="14" width="236" height="40" rx="6"/>
 <text class="tb" x="128.0" y="38.5" text-anchor="middle">Transportation</text>
@@ -181,7 +181,7 @@ ratings</a>.</p>
 <div class="fig-narrow">
 <svg viewBox="0 0 320 530" role="img" aria-labelledby="fig-glance-ride-types-n-t fig-glance-ride-types-n-d" focusable="false">
 <title id="fig-glance-ride-types-n-t">Ride types at a glance</title>
-<desc id="fig-glance-ride-types-n-d">Twenty ride types in three groups. Transportation: Everyday, Calm, E-bike, Cargo, Bikeshare, Rebalance Ride, Own Bike + transit, Bikeshare + transit, Walk and Walk + transit. Adventure: Direct, Road Bike, Tandem, Trailmaxxing, Gravel, Mountain Goat, Mountain Bike and Run. Group: Group Ride and Mass Ride. All use the same stress ratings; each sets how much a calmer road is worth, how it treats hills and surfaces, and the pace.</desc>
+<desc id="fig-glance-ride-types-n-d">Twenty ride types in three groups; Bikeshare, Rebalance Ride, Own Bike + transit and Bikeshare + transit also have an e-bike type. Transportation: Everyday, Calm, E-bike, Cargo, Bikeshare, Rebalance Ride, Own Bike + transit, Bikeshare + transit, Walk and Walk + transit. Adventure: Direct, Road Bike, Tandem, Trailmaxxing, Gravel, Mountain Goat, Mountain Bike and Run. Group: Group Ride and Mass Ride. All use the same stress ratings; each sets how much a calmer road is worth, how it treats hills and surfaces, and the pace.</desc>
 <defs><marker id="ah-glance-ride-types-n" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path class="ah" d="M0,0 L10,5 L0,10 z"/></marker></defs>
 <rect class="bxa" x="10" y="8" width="300" height="36" rx="6"/>
 <text class="tb" x="160.0" y="31.5" text-anchor="middle">Transportation</text>
@@ -391,9 +391,9 @@ timetable for, judged where the trip starts. The one you are using always shows.
 <tr><th scope="row">Gravel</th><td>70</td><td>8%</td><td>Unpaved costs nothing extra</td><td>12.4 mph [20 km/h]; 6.2 mph [10 km/h] on mountain-bike trails</td><td>Off-road</td></tr>
 <tr><th scope="row">Mountain Goat</th><td>40</td><td>Seeks climbs</td><td>Gravel is fine</td><td>12.4 mph [20 km/h]; 6.2 mph [10 km/h] on mountain-bike trails</td><td>Off-road</td></tr>
 <tr><th scope="row">Mountain Bike</th><td>80</td><td>12%</td><td>Unpaved costs nothing extra</td><td>9.9 mph [16 km/h]; 6.2 mph [10 km/h] on singletrack</td><td>Mountain-bike trails</td></tr>
-<tr><th scope="row">Bikeshare</th><td>80</td><td>4% classic bike, 7% e-bike</td><td>Avoids rough surfaces</td><td>8.1 mph [13 km/h] classic; 12.4 mph [20 km/h] e-bike</td><td>Standard</td></tr>
-<tr><th scope="row">Rebalance Ride</th><td>80</td><td>4%</td><td>Avoids rough surfaces</td><td>As Bikeshare</td><td>Standard</td></tr>
-<tr><th scope="row">Own Bike + transit</th><td>70</td><td>8%; 12% with assist</td><td>Prefers pavement a little</td><td>11.2 mph [18 km/h]; assist 15 mph [24 km/h]</td><td>Standard (e-bike with assist)</td></tr>
+<tr><th scope="row">Bikeshare</th><td>80</td><td>4% classic bike, 7% e-bike</td><td>Avoids rough surfaces</td><td>8.1 mph [13 km/h] classic; 12.4 mph [20 km/h] e-bike</td><td>Standard (e-bike for an e-bike)</td></tr>
+<tr><th scope="row">Rebalance Ride</th><td>80</td><td>4% classic bike, 7% e-bike</td><td>Avoids rough surfaces</td><td>As Bikeshare</td><td>Standard (e-bike for an e-bike)</td></tr>
+<tr><th scope="row">Own Bike + transit</th><td>70</td><td>8%; 12% on an e-bike</td><td>Prefers pavement a little</td><td>11.2 mph [18 km/h]; e-bike 15 mph [24 km/h]</td><td>Standard (e-bike for an e-bike)</td></tr>
 <tr><th scope="row">Bikeshare + transit</th><td>80</td><td>4% classic bike, 7% e-bike</td><td>Avoids rough surfaces</td><td>8.1 mph [13 km/h] classic; 12.4 mph [20 km/h] e-bike</td><td>Standard (e-bike for an e-bike)</td></tr>
 <tr><th scope="row">Walk</th><td>Not used</td><td>Not used</td><td>Sidewalks, paths and crosswalks</td><td>3 mph [4.8 km/h], walking</td><td>Standard (on foot)</td></tr>
 <tr><th scope="row">Walk + transit</th><td>Not used</td><td>Not used</td><td>Sidewalks, paths and crosswalks</td><td>3 mph [4.8 km/h], walking</td><td>Standard (on foot)</td></tr>
