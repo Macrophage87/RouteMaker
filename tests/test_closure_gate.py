@@ -612,6 +612,13 @@ def test_after_a_cloud_build_the_probe_reads_that_builds_own_list(probe_script, 
     own.mkdir(parents=True)
     (own / "bicycle-closure-probes.csv").write_text("way_id,lon,lat,reason\n")
     assert probe_script.serving_reports(tiles_dir, cloud) == own
+    # A spot fixed copy of it (manage.py spot_fix_routers) has the same closures.
+    fixed = tiles_dir / "standard" / "20261103T013053Z-1"
+    fixed.mkdir()
+    (fixed / "build-config.json").write_text('{"spot_fix": {"from": "20261103T013053Z"}}')
+    (tiles_dir / "standard" / "current").unlink()
+    (tiles_dir / "standard" / "current").symlink_to(fixed.name)
+    assert probe_script.serving_reports(tiles_dir, cloud) == own
 
 
 def test_after_a_local_rebuild_the_probe_reads_the_local_reports(probe_script, tmp_path) -> None:

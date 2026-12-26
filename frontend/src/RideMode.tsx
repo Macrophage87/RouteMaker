@@ -44,7 +44,7 @@ import { Fragment, useCallback, useEffect, useId, useLayoutEffect, useMemo, useR
 import { HoldTimer } from "./lib/holdTimer.ts";
 import { leftStretch, rejoinsFirst, startsWayBack, steadyPoint, toStartRoute, wayBackRoute, wayBackShown } from "./lib/rejoin.ts";
 import { fetchOfflineNetwork, offlineWayBackRoute, type OfflineNetwork } from "./lib/offlineWayBack.ts";
-import { ridePacks } from "./lib/regionPack.ts";
+import { ridePacks } from "./lib/openPacks.ts";
 import { OFFLINE_RECHECK_MS, plannerReachable } from "./lib/offlinePlan.ts";
 import {
   ON_DETOUR_SAID,
@@ -2059,13 +2059,15 @@ export function RideMode({
         // Never back onto a road the rider marked closed: joined past it, as the server's way back is, and never along it.
         const joinFrom = Math.max(progressM, closed);
         let offline = net ? offlineWayBackRoute(net.network, routeRef.current, here, joinFrom, keptPoints, shutRoads) : null;
-        // Off that network (or none was fetched): the region pack downloaded in Settings that covers the rider, if one is
-        // kept (lib/regionPack.ts), opened the first time it is needed and held while it is the one that covers, priced
+        // Off that network (or none was fetched): the maps for no signal kept that cover the rider and the route ahead, if
+        // any are (lib/openPacks.ts), opened the first time they are needed and held while they are the ones near, priced
         // as the ride is when its own prices were fetched. Not readable this time (storage busy, say): tried again at the
         // next re-plan.
-        const opening = !offline && !voided() ? regionPacks.current.open(here) : null;
-        if (opening) {
-          const pack = await opening;
+        const ahead = { line: routeRef.current.geometry.coordinates as LonLat[], progressM: joinFrom };
+        // Squares near first, then once more of those kept.
+        for (const look of [() => regionPacks.current.open(here, ahead), () => regionPacks.current.more(here)]) {
+          if (offline || voided()) break;
+          const pack = await look();
           if (pack && !voided()) {
             offline = offlineWayBackRoute(
               { graph: pack.graph, levelFactor: net?.network.levelFactor ?? pack.levelFactor },
@@ -2824,6 +2826,8 @@ export function RideMode({
           announcer.current?.answer(backSaid(modelRef.current, out.state));
         }
       }
+      // With no signal and a kept map open: the squares the rider rides into, opened as they get there.
+      if (navigator.onLine === false && out.state.goodFix) regionPacks.current.moved(out.state.goodFix.point, () => ({ line: routeRef.current.geometry.coordinates as LonLat[], progressM: out.state.progressM ?? 0 }));
       // Back on the planned route: "Keep" has done its work; leaving it again re-plans as usual.
       if (out.events.some((e) => e.kind === "back-on-route") || (keepRef.current && !out.state.off)) setKeepPlanned(false);
       // Back on it with an automatic re-plan still under way: its answer is dropped (voided, as Keep does), so a late
@@ -3265,14 +3269,14 @@ export function RideMode({
   // with the kept map for each route ridden, kept in memory for the ride: with no signal, a failed re-plan finds the way
   // back to the line on the phone. None where it could not be fetched (no signal at the start, a map built before it).
   const offlineNet = useRef<{ route: RouteResponse; network: OfflineNetwork } | null>(null);
-  // The kept region packs: the one covering the rider opened for this ride when a way back first needs it.
+  // The kept maps for no signal: what is near the rider and the route opened for this ride when a way back first needs it.
   const regionPacks = useRef(ridePacks());
   // Opened ahead of need, when the phone loses its signal (or starts without one) and no network was fetched, so a way
   // back does not wait on unzipping it; with one, only where a way back does not find its way on it (replan).
   useEffect(() => {
     if (!regionPacks.current.any()) return;
     const open = () => {
-      if (!ended.current && !offlineNet.current) void regionPacks.current.open(rideRef.current.goodFix?.point ?? rideRef.current.fix?.point);
+      if (!ended.current && !offlineNet.current) void regionPacks.current.open(rideRef.current.goodFix?.point ?? rideRef.current.fix?.point, { line: routeRef.current.geometry.coordinates as LonLat[], progressM: rideRef.current.progressM ?? 0 });
     };
     if (typeof navigator !== "undefined" && navigator.onLine === false) open();
     window.addEventListener("offline", open);

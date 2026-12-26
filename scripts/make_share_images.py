@@ -34,7 +34,12 @@ WIDTH, HEIGHT = 1200, 630
 BACKGROUND = (255, 255, 255)
 TEXT = (31, 41, 51)
 QUIET = (75, 85, 99)
-TAGLINE = ("Bike route planning tool", "from Pittsburgh to Richmond,", "and in Southwest Florida")
+TAGLINE = (
+    "Bike route planning tool for DC,",
+    "Maryland, Delaware, Virginia,",
+    "West Virginia, Pittsburgh",
+    "and Southwest Florida",
+)
 
 
 def card(icon: Image.Image) -> Image.Image:

@@ -10,6 +10,7 @@ is skipped without docker. The front end's banner has its own tests
 from __future__ import annotations
 
 import copy
+import json
 import os
 import re
 import shutil
@@ -4125,7 +4126,7 @@ def test_ship_data_sends_the_region_packs_the_manifest_names(tmp_path: Path) -> 
     ]
     done = run(*args)
     assert done.returncode == 2, done.stderr
-    assert "WARNING: no region packs" in done.stderr and "--without packs" in done.stderr
+    assert "WARNING: no maps for no signal" in done.stderr and "--without packs" in done.stderr
     for build in (
         "packs-20261112T030000Z",
         "packs-20261113T030000Z",
@@ -4144,6 +4145,31 @@ def test_ship_data_sends_the_region_packs_the_manifest_names(tmp_path: Path) -> 
     assert "tiles/offline-packs/packs-20261113T030000Z/beltway.json.gz" in sent
     assert "packs-20261112T030000Z" not in sent and ".part" not in sent
     assert re.search(r"^parts=packs $", (stage / "MANIFEST.txt").read_text(), re.M)
+
+    # A build of squares (manifest v 2, as pipeline.offline_packs writes it).
+    build = packs / "packs-20261226T030000Z"
+    build.mkdir()
+    squares = {"-309_155": {"bytes": 1, "sha256": "a"}, "-308_155": {"bytes": 1, "sha256": "b"}}
+    (build / "sq--309_155.json.gz").write_bytes(b"1")
+    (build / "squares.json").write_text("{}")
+    (packs / "manifest.json").write_text(
+        json.dumps({"v": 2, "build_id": "x", "dir": build.name, "squares": squares}, indent=1)
+    )
+    done = run(*args)
+    assert done.returncode != 0 and "missing square -308_155" in done.stderr
+    (build / "sq--308_155.json.gz").write_bytes(b"2")
+    done = run(*args)
+    assert done.returncode == 0, done.stderr
+    sent = (stage / "SHA256SUMS").read_text()
+    for name in ("sq--309_155.json.gz", "sq--308_155.json.gz", "squares.json"):
+        assert f"tiles/offline-packs/{build.name}/{name}" in sent
+    # What a corridor's junctions are priced from, where the build wrote it.
+    assert "junction-prices.bin" not in sent
+    (build / "junction-prices.bin").write_bytes(b"3")
+    done = run(*args)
+    assert done.returncode == 0, done.stderr
+    sent = (stage / "SHA256SUMS").read_text()
+    assert f"tiles/offline-packs/{build.name}/junction-prices.bin" in sent
 
 
 @needs_sh
@@ -4193,7 +4219,7 @@ def test_receive_files_installs_the_packs_then_the_manifest(tmp_path: Path) -> N
     # The build before stays for a download under way; older ones go.
     assert (packs / "packs-20261105T000000Z").is_dir()
     assert not (packs / "packs-20261101T000000Z").exists()
-    assert "region packs installed: packs-20261113T030000Z" in done.stderr
+    assert "maps for no signal installed: packs-20261113T030000Z" in done.stderr
 
 
 @needs_sh
@@ -4236,7 +4262,7 @@ def test_receive_files_installs_the_first_packs_and_goes_on(tmp_path: Path) -> N
         "files",
     )
     assert done.returncode == 0, done.stderr
-    assert "region packs installed: packs-20261113T030000Z" in done.stderr
+    assert "maps for no signal installed: packs-20261113T030000Z" in done.stderr
     assert "front end installed" in done.stderr
 
 
