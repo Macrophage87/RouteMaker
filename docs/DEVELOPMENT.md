@@ -6671,6 +6671,8 @@ puts it, at most two presses away.
 - **Ghost bikes** (the owner, 2026-12-26: "Don't drop the ghost bikes, but they should be something other than
   siteseeing"; `lib/ghostBikes.ts`, `app/GhostBikesOverlay.ts`): `amenity-data/ghost-bikes.json`, fetched when the
   map first reaches zoom 14, in every mode with no switch. The card's title is the person's name where it is known.
+  The names OpenStreetMap lacks, the texts, the links and the bikes it misses are a hand list,
+  `amenity-data/ghost-bikes-found.json` (its README), laid over it by `scripts/ghost_bikes.py`.
   Never in Places to see. The lazy files take nothing from `places.ts` or `waterRestrooms.ts`: that would split App's
   chunk and add 4 KB to the first load.
 - **Stop cards** (Stephen 2026-10-19: "when pressing on food or other stops provide information

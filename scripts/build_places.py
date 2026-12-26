@@ -73,7 +73,8 @@ sights (the owner, 2026-12-26: "Don't drop the ghost bikes, but they should be
 something other than siteseeing", and "Put the person's name if known. Many
 riders know the person"). They go to ghost-bikes.json beside the places file:
 position and the person's name (`person_on`), left out where nobody is named
-("Ghost Bike Memorial"). No dates or crash details.
+("Ghost Bike Memorial"). scripts/ghost_bikes.py then lays a hand list over them:
+the ones OpenStreetMap misses, names, short texts and news links.
 
 Kept: name, category, opening_hours and website (or contact:website), as
 the Food file keeps them. A covered bridge (bridge=covered) is marked "cv" and
@@ -114,10 +115,12 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import build_water_restrooms as water  # noqa: E402  (shared box, text and secured-area rules)
+import ghost_bikes  # noqa: E402  (the hand list laid over OpenStreetMap's ghost bikes)
 
 REPO = Path(__file__).resolve().parents[1]
 OUT = REPO / "frontend" / "src" / "amenity-data" / "places.json"
 GHOST_BIKES_NAME = "ghost-bikes.json"  # written beside the places file
+ALSO_FOUND = "ghost-bikes-found.json, a hand list with a source for each"
 SOURCE = "OpenStreetMap contributors, ODbL 1.0"
 COVERAGE_BBOX = water.COVERAGE_BBOX
 
@@ -637,14 +640,16 @@ def document(places: list[Place]) -> dict:
     return {"source": SOURCE, "points": points}
 
 
-def ghost_bikes_document(bikes: list[GhostBike]) -> dict:
+def ghost_bikes_document(bikes: list[GhostBike], found: Iterable[dict] = ()) -> dict:
+    """OpenStreetMap's ghost bikes with the hand list `found` (scripts/ghost_bikes.py) over them."""
+    here = [e for e in found if "lat" not in e or water.in_coverage(e["lon"], e["lat"])]
     points = []
     for b in sorted(bikes, key=_sort_key):
         d: dict = {"id": b.osm, "x": b.lon, "y": b.lat}
         if b.name:
             d["n"] = b.name
         points.append(d)
-    return {"source": SOURCE, "points": points}
+    return {"source": SOURCE, "also": ALSO_FOUND, "points": ghost_bikes.merge(points, here)}
 
 
 def write_document(doc: dict, out: Path) -> int:
@@ -653,6 +658,7 @@ def write_document(doc: dict, out: Path) -> int:
     text = (
         '{"source":'
         + json.dumps(doc["source"])
+        + (',"also":' + json.dumps(doc["also"]) if "also" in doc else "")
         + ',"points":[\n'
         + ",\n".join(lines)
         + ("\n" if lines else "")
@@ -694,8 +700,13 @@ def main(argv: list[str] | None = None) -> int:
     print(f"left out inside airports, military sites and prisons: {sum(left_out.values())} ({lo})")
     print(f"{args.out}: {size:,} bytes")
     ghosts = args.out.with_name(GHOST_BIKES_NAME)
-    size = write_document(ghost_bikes_document(bikes), ghosts)
-    print(f"{len(bikes)} ghost bikes, {sum(1 for b in bikes if b.name)} with the person's name")
+    doc = ghost_bikes_document(bikes, ghost_bikes.load())
+    size = write_document(doc, ghosts)
+    named = sum(1 for p in doc["points"] if "n" in p)
+    print(
+        f"{len(doc['points'])} ghost bikes, {named} with the person's name "
+        f"({len(bikes)} in the extract)"
+    )
     print(f"{ghosts}: {size:,} bytes")
     return 0
 

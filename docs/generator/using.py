@@ -1078,7 +1078,7 @@ the map: big parks such as Rock Creek Park from further out, cemeteries, smaller
 <li><strong>Wilderness areas</strong> are tinted green-gray with a dashed edge and named with "No bikes". Federal law
 bars bikes there, except on the few routes a national park opens, such as Old Ingraham Highway in the Everglades.{WILDERNESS_ROUTES}</li>
 <li><strong>Ghost bikes</strong>, the memorials where cyclists were killed, are small white bikes from zoom 14. Tap one
-for the person's name, where OpenStreetMap has it.</li>
+for the person's name, a few words about them and news links, where known.</li>
 </ul>
 <h3>Finding things on the map</h3>
 <ul>

@@ -292,8 +292,10 @@ OSM = """<?xml version='1.0' encoding='UTF-8'?>
 """
 
 
-def test_reads_an_extract_and_writes_the_file(tmp_path, capsys):
+def test_reads_an_extract_and_writes_the_file(tmp_path, capsys, monkeypatch):
     pytest.importorskip("osmium")
+    found = {"id": "ghost-a", "status": "standing", "osm": "n9", "name": "Bob Example"}
+    monkeypatch.setattr(mod.ghost_bikes, "load", lambda: [found])
     src = tmp_path / "tiny.osm"
     src.write_text(OSM)
     out = tmp_path / "places.json"
@@ -309,9 +311,9 @@ def test_reads_an_extract_and_writes_the_file(tmp_path, capsys):
     said = capsys.readouterr().out
     assert json.loads((tmp_path / "ghost-bikes.json").read_text())["points"] == [
         {"id": "n8", "x": -77.03, "y": 38.9, "n": "Alice Example"},
-        {"id": "n9", "x": -77.03, "y": 38.91},
+        {"id": "n9", "x": -77.03, "y": 38.91, "n": "Bob Example"},
     ]
-    assert "2 ghost bikes, 1 with the person's name" in said
+    assert "2 ghost bikes, 2 with the person's name (2 in the extract)" in said
     assert "2 places (lighthouses 1, gardens and arboretums 1)" in said
     assert "left out inside airports, military sites and prisons: 1 (military 1)" in said
 
@@ -423,6 +425,6 @@ def test_bundled_ghost_bikes_are_well_formed(monkeypatch):
     assert points and len({p["id"] for p in points}) == len(points)
     sights = {p["id"] for p in json.loads(mod.OUT.read_text())["points"]}
     for p in points:
-        assert set(p) <= {"id", "x", "y", "n"} and p["id"] not in sights
+        assert set(p) <= {"id", "x", "y", "n", "a", "l"} and p["id"] not in sights
         assert mod.water.in_coverage(p["x"], p["y"])
         assert "n" not in p or mod.person_of(p["n"]) == p["n"]

@@ -15,7 +15,8 @@ the repository's `.gitignore` ignores every directory of that name.
 | `bike-parking.json` | bike racks: DDOT's public racks in DC with their number of racks (racks within 15 m joined into one place); Baltimore City DOT's installed racks, scooter corrals with bike racks and 2021 public rack inventory in Baltimore (`--baltimore`; a city rack wins within 25 m, except over OSM lockers or a bike room); OpenStreetMap's public amenity=bicycle_parking elsewhere, from the extract with `--pbf` on the PC (a DDOT or Baltimore rack wins within 25 m, except over OSM lockers or a bike room), for Go's rack pins and offers and the racks layer (`lib/bikeParking.ts`) | DC Open Data, DDOT Public Bike Racks (item `650302fe184a4ebf84ca355e6f31fa18`); BCDOT's Baltimore City Bike Racks and Scooter Parking Map (web map `b14d91d49b584dfdb1c6ca3713a30231`); OpenStreetMap via the extract; all by `scripts/build_bike_parking.py` | **CC BY 4.0** (DDOT); **open**, Baltimore City Code Art. 1 §9-1(h) (BCDOT); **ODbL 1.0** (OSM) | the map's existing "DC Open Data (CC BY 4.0, adapted)" and "© OpenStreetMap contributors (ODbL)" |
 | `food.json` | places to eat (restaurants, fast food, cafes, ice cream, pubs, beer gardens, food courts, farm stands and markets) in the coverage box, for the planner's Find food search | OpenStreetMap, via the project's own extract, by `scripts/build_food.py` | **ODbL 1.0** (a produced work of the extract) | the map's existing "© OpenStreetMap contributors (ODbL)" |
 | `places.json` | places to see (museums, historic sites, lighthouses, gardens, viewpoints, markets, zoos, waterfalls and peaks, bridges, breweries and wineries) in the coverage box, for Plan's Places to see tab, Go's Sights and the Places to see layer | OpenStreetMap, via the project's own extract, by `scripts/build_places.py`; how many wikis cover each place, from Wikidata (`--wikidata`) | **ODbL 1.0** (a produced work of the extract); **CC0** (Wikidata) | the map's existing "© OpenStreetMap contributors (ODbL)" |
-| `ghost-bikes.json` | ghost bikes, the memorials to riders killed there, each with the person's name where OpenStreetMap has it; apart from the places to see | OpenStreetMap, via the project's own extract, by `scripts/build_places.py` | **ODbL 1.0** (a produced work of the extract) | the map's existing "© OpenStreetMap contributors (ODbL)" |
+| `ghost-bikes.json` | ghost bikes, the memorials to riders killed there, each with the person's name, a short text and news links where known; apart from the places to see | OpenStreetMap, via the project's own extract, by `scripts/build_places.py`; plus the standing entries of `ghost-bikes-found.json` (`scripts/ghost_bikes.py`) | **ODbL 1.0** (a produced work of the extract); facts with sources (the hand list) | the map's existing "© OpenStreetMap contributors (ODbL)" |
+| `ghost-bikes-found.json` | the ghost bikes OpenStreetMap misses, and names, short texts and news links for those it has: a hand list, read by the build, not by the front end | news, bike groups' and memorial pages, each with its URL and the date read; positions from OpenStreetMap's junctions, the US Census Bureau geocoder (public domain) or ghostbikes.org (never Google Maps or Street View) | facts with sources, the texts our own words; no article text copied | none needed; the card links the articles |
 | `campsites.json` | campsites a rider with a tent can use, each with its kind (hiker-biker, free, paid and first come, reservation required, details unknown), for the Campsites layer | OpenStreetMap, via the project's own extract; `ridb-campsites.json` (Recreation.gov) and `agency-campsites.json` (a hand list from the managing agencies' own pages, most on the C&O Canal, the Great Allegheny Passage and the Montour Trail); by `scripts/build_campsites.py` | **ODbL 1.0** (OSM); free with the credit (Recreation.gov); **public domain** (NPS); facts with sources (the other agencies) | the "© OpenStreetMap contributors (ODbL)", "Data Source: Recreation.gov", "National Park Service, C&O Canal" "Great Allegheny Passage Conservancy" and "Montour Trail Council" credits |
 | `wilderness.json` | federal Wilderness areas, where bikes are not allowed, drawn on the map (`src/app/WildernessOverlay.ts`) | Wilderness Connect, University of Montana, by `scripts/build_wilderness.py` | free for any use, credit requested | "Wilderness Connect, University of Montana" |
 | `trail-miles.json` | trail mile markers (posted figures, each with its named trail) and a line from mile 0 for each long trail whose mile 0 is known (its own posts, or a short table of known trails), for the 311 report, "Where am I?", the road panel and the markers on the map | OpenStreetMap, via the project's own extract, by `scripts/build_trail_miles.py` | **ODbL 1.0** (a produced work of the extract) | the map's existing "© OpenStreetMap contributors (ODbL)"; the tap card says "From OpenStreetMap." |
@@ -167,7 +168,7 @@ bikes that were not in the old file. The next refresh builds both from the extra
 | water-restrooms.json | 5,623 | 371,582 | `661572757485521c1f96ebca89b6fa36e7f02c148fb884d923f90a73972d6dcc` |
 | food.json | 35,835 | 5,151,477 | `5b5429781002148f73aba3de1f21cdf6cee73e092543778f3576a30793d4e6f9` |
 | places.json (2026-12-26, above) | 4,716 | 508,774 | `a7ecf3f712e96a19aca4c92bd7bc7fa6d48604e7d0273fd728743e48527ade67` |
-| ghost-bikes.json (2026-12-26, above) | 43 | 2,924 | `f359ae1a71a50988a18b98736b4acad5a117f9d4b43fe7f3a23fc654986c13e6` |
+| ghost-bikes.json (2026-12-26, above) | 60 | 39,252 | `25417b74cb671f7a25aa77ce6cdf2d5dbcf7d489b5aa1f7fbc85074cdbdfdb84` |
 | trail-miles.json (2026-12-26, below) | 203 markers | 100,461 | `6a4c61e579554fd423b8183a0ecdf0082a7924061c838b8d4cc0511c4a34c168` |
 | bike-parking.json | 8,827 | 468,941 | `1eb6cb28a57f9d5dbdbef615f7bb7e0c7c103f0ba34f8c9549aa2e032829327e` |
 | campsites.json | 488 | 75,641 | `dc22911ea34e04aea399ac2ff336479c11261d4538a56a11144eccb1c7eea559` |
@@ -310,8 +311,29 @@ A peak is kept only when at least 3 wikis cover it (`PEAK_WIKIS`, our default, u
 3,250 named peaks of 2026-12-25 are left out, and every named waterfall is kept.
 
 `ghost-bikes.json` holds the ghost bikes (`memorial=ghost_bike`), which are not sights (the owner,
-2026-12-26), one per line: `id`, `x`, `y`, and `n`, the person's name, left out where nobody is named.
-Of the 43 on 2026-12-26, 34 have a name.
+2026-12-26), one per line: `id`, `x`, `y`, `n` (the person's name), `a` (a short text) and `l` (links:
+`u` address, `t` title, `p` publisher, `d` date), the last three left out where not known. Of the
+60 on 2026-12-26, 43 are OpenStreetMap's and 17 are from the hand list; 57 have a name and 59 a text.
+
+`ghost-bikes-found.json` is kept by hand (the owner, 2026-12-26: "See if you can extend the ghost bikes",
+"news articles, etc, maybe a short summary"). `scripts/ghost_bikes.py` checks it and lays it over
+OpenStreetMap's:
+
+| Key | What |
+| --- | --- |
+| `id` | `ghost-...`, ours |
+| `osm` | the OpenStreetMap ghost bike the entry adds to; its `name` wins. Left out on one OpenStreetMap misses |
+| `name` | the person's name, left out when no source gives it |
+| `status` | `standing`: a source from 2021 or later shows it, or OpenStreetMap has it. `unverified`: older or thinner word. `unplaced`: no source says where. `removed`: a source says so. Only `standing` is shown |
+| `lat`, `lon`, `placement` | where, and how that was found; often the corner or the block, not the bike's own spot |
+| `about` | at most 35 words: who the person was, where and when, only as its links say. No injuries, blame, drivers or family names, and no age for anyone under 18 |
+| `links` | at most 3 pages, news first |
+| `last_seen`, `sources`, `notes` | our evidence, never shown |
+
+A cyclist's death is not a ghost bike: an entry needs a source that says one was put there. When a mapper
+adds one to OpenStreetMap, the build joins the two: the same name within 1,600 ft (500 m), or an unnamed
+one within 160 ft (50 m) (our defaults, unmeasured). To add one, or to mark one gone, change this file and
+run `scripts/build_places.py`.
 
 ### Status
 

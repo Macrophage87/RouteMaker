@@ -60,7 +60,8 @@ item metadata, the licence texts verbatim) are in the fixture READMEs named belo
   restrooms layer, by `scripts/build_water_restrooms.py`); the same README's "Places to
   eat" (restaurants, cafes and the like, farm stands and markets, the planner's Find food
   search, by `scripts/build_food.py`); and its "Places to see" (points of interest by
-  category, and the ghost bikes, by `scripts/build_places.py`); its "Campsites" (`scripts/build_campsites.py`); and
+  category, and the ghost bikes, by `scripts/build_places.py`, with the hand list
+  `frontend/src/amenity-data/ghost-bikes-found.json`, each entry with its news or memorial pages, read 2026-12-26); its "Campsites" (`scripts/build_campsites.py`); and
   its "Trail mile markers" (posted trail mile
   markers and the long named trails' lines, for the 311 report, "Where am I?", the road panel and
   the markers on the map, by `scripts/build_trail_miles.py`; their mile 0 and posts from the

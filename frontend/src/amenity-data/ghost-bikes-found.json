@@ -1,0 +1,2418 @@
+{
+ "about": "Ghost bikes OpenStreetMap misses, and the names, short texts and news links for those it has: a hand list, each fact from the page named. scripts/build_places.py lays the standing ones over OpenStreetMap's (scripts/ghost_bikes.py) into ghost-bikes.json. A cyclist's death is not a ghost bike: an entry needs a source that says one was put there. standing: a source from 2021 or later shows it, or it is in OpenStreetMap; unverified: older or thinner word; unplaced: no source says where; removed: a source says so. about says who the person was, where and when, only as the links do: no injuries, blame, drivers, family names, or age of anyone under 18. Positions are corners from OpenStreetMap, the US Census geocoder or ghostbikes.org, never Google Maps or Street View. See README.md.",
+ "read": "2026-12-26",
+ "bikes": [
+  {
+   "id": "ghost-alexandr-nikolenko",
+   "osm": "n14331430239",
+   "name": "Alexandr Nikolenko",
+   "status": "standing",
+   "about": "A 30-year-old Northeast DC resident, fatally injured while riding at Queens Chapel Road and Channing Street NE on November 12, 2024.",
+   "links": [
+    {
+     "url": "https://dcwitness.org/document-mpd-investigating-death-of-cyclist/",
+     "title": "DOCUMENT: MPD Investigating Death of Cyclist",
+     "publisher": "DC Witness",
+     "date": "2025-01-30"
+    },
+    {
+     "url": "https://mpdc.dc.gov/release/mpd-investigating-death-cyclist",
+     "title": "MPD Investigating Death of Cyclist",
+     "publisher": "Metropolitan Police Department",
+     "date": "2025-01-06"
+    }
+   ]
+  },
+  {
+   "id": "ghost-alice-swanson",
+   "osm": "n8633890888",
+   "name": "Alice Swanson",
+   "status": "standing",
+   "about": "A 22-year-old killed at 20th and R Streets NW, near Dupont Circle, while riding her bike to work on July 8, 2008.",
+   "links": [
+    {
+     "url": "https://www.nbcwashington.com/news/local/ghost-bike-returns-with-21-others/1880045/",
+     "title": "Ghost Bike Returns — With 21 Others",
+     "publisher": "NBC4 Washington",
+     "date": "2009-09-10"
+    },
+    {
+     "url": "https://dcist.com/story/11/12/02/dupont-circle-ghost-bike-removed-ag",
+     "title": "Dupont Circle Ghost Bike Removed Again",
+     "publisher": "DCist",
+     "date": "2011-12-02"
+    },
+    {
+     "url": "https://bikeportland.org/2008/12/22/alices-bike-a-sad-memorial-in-washington-dc-12493",
+     "title": "In DC: Alice Swanson’s ghost bike",
+     "publisher": "BikePortland",
+     "date": "2008-12-22"
+    }
+   ],
+   "notes": "A first bike was reported taken away (2011; 2017); OpenStreetMap mapped one here later."
+  },
+  {
+   "id": "ghost-allison-allie-hart",
+   "osm": "n9195916315",
+   "name": "Allison \"Allie\" Hart",
+   "status": "standing",
+   "about": "A Brookland child remembered as joyful, kind, curious and brave, killed while riding her bike at 14th and Irving Streets NE on September 13, 2021.",
+   "links": [
+    {
+     "url": "https://www.fox5dc.com/news/dc-neighborhood-marks-1-year-since-young-girl-riding-bike-was-struck-killed-in-crosswalk",
+     "title": "DC neighborhood marks 1-year since young girl riding bike was struck, killed in crosswalk",
+     "publisher": "FOX 5 DC",
+     "date": "2022-09-13"
+    },
+    {
+     "url": "https://dcfamiliesforsafestreets.org/portfolio/allison-fatal-crash-victim/",
+     "title": "Allison, fatal crash victim",
+     "publisher": "DC Families for Safe Streets"
+    }
+   ]
+  },
+  {
+   "id": "ghost-andrew-greff-gooden",
+   "osm": "n9236153719",
+   "name": "Andrew Greff Gooden",
+   "status": "standing",
+   "about": "A lifeguard and pool manager from St. James, Jamaica, and a father of two, killed while riding on Sunrise Valley Drive near Coppermine Road on August 31, 2015.",
+   "links": [
+    {
+     "url": "https://www.restonnow.com/2015/09/03/cyclist-killed-in-crash-identified-by-fairfax-county-police/",
+     "title": "Cyclist Killed in Crash Identified by Fairfax County Police",
+     "publisher": "Reston Now",
+     "date": "2015-09-03"
+    },
+    {
+     "url": "https://www.connectionnewspapers.com/news/2015/sep/09/bicyclist-fatality-herndon",
+     "title": "Bicyclist Fatality in Herndon",
+     "publisher": "Connection Newspapers",
+     "date": "2015-09-09"
+    }
+   ],
+   "notes": "OpenStreetMap's name: Andrew Gooden."
+  },
+  {
+   "id": "ghost-armando-martinez-ramos",
+   "osm": "n8952149520",
+   "name": "Armando Martinez-Ramos",
+   "status": "standing",
+   "about": "A Northwest DC resident, killed while riding at 10th Street and Michigan Avenue NE on March 1, 2021.",
+   "links": [
+    {
+     "url": "https://dcist.com/story/21/03/02/dc-cyclist-dead-collision-bus-driver",
+     "title": "Cyclist Dies In Collision With Children's National Hospital Bus Driver",
+     "publisher": "DCist",
+     "date": "2021-03-02"
+    },
+    {
+     "url": "https://mpdc.dc.gov/node/1525546",
+     "title": "Decedent Identified Traffic Fatality: Intersection of 10th Street and Michigan Avenue, Northeast",
+     "publisher": "Metropolitan Police Department",
+     "date": "2021-03-02"
+    }
+   ]
+  },
+  {
+   "id": "ghost-austin-fike",
+   "osm": "n9334642154",
+   "name": "Austin Fike",
+   "status": "standing",
+   "about": "Killed while riding at Brookline Boulevard and Pioneer Avenue in Pittsburgh on October 20, 2019.",
+   "links": [
+    {
+     "url": "https://bikepgh.org/2023/11/01/ride-to-honor-traffic-victims-during-world-day-of-remembrance-on-november-19/",
+     "title": "Ride to Honor Traffic Victims During World Day of Remembrance on November 19",
+     "publisher": "BikePGH",
+     "date": "2023-11-01"
+    },
+    {
+     "url": "https://www.cbsnews.com/pittsburgh/news/cyclist-sent-to-hospital-in-brookline/",
+     "title": "Cyclist Dies At The Hospital After Being Hit By Unlicensed Driver In Brookline",
+     "publisher": "CBS Pittsburgh",
+     "date": "2019-10-21"
+    }
+   ],
+   "sources": [
+    {
+     "url": "https://bikepgh.org/2023/11/01/ride-to-honor-traffic-victims-during-world-day-of-remembrance-on-november-19/",
+     "read": "2026-12-26",
+     "says": "Photo caption calls it the ghost bike for Austin Fike; ride starts at his memorial at Brookline Blvd and Pioneer Ave"
+    },
+    {
+     "url": "https://bikepgh.org/2024/11/04/ride-to-honor-traffic-victims-november-17/",
+     "read": "2026-12-26",
+     "says": "2024 ride starts and ends at his memorial at the same corner"
+    }
+   ],
+   "notes": "Matched by place: BikePGH pictures his ghost bike at this corner."
+  },
+  {
+   "id": "ghost-constance-holden",
+   "osm": "n14331431770",
+   "name": "Constance Holden",
+   "status": "standing",
+   "about": "A veteran Science magazine journalist and a painter, killed while riding at 12th Street and New York Avenue NW on April 12, 2010.",
+   "links": [
+    {
+     "url": "https://www.aaas.org/news/memoriam-constance-holden-journalist-artist",
+     "title": "In Memoriam: Constance Holden—Journalist, Artist",
+     "publisher": "AAAS",
+     "date": "2010-04-13"
+    },
+    {
+     "url": "https://dcist.com/story/10/04/13/slain-cyclist-identified",
+     "title": "Slain Cyclist Identified as Constance Holden, 68",
+     "publisher": "DCist",
+     "date": "2010-04-13"
+    },
+    {
+     "url": "https://dcist.com/story/10/04/13/ghost-bike-for-constance-holden-app/",
+     "title": "Ghost Bike for Constance Holden Appears Amid Security Fences",
+     "publisher": "DCist",
+     "date": "2010-04-13"
+    }
+   ],
+   "notes": "OpenStreetMap has it about 1,250 ft (380 m) west of 12th Street and New York Avenue NW, where the 2010 reports put it. To check on the spot."
+  },
+  {
+   "id": "ghost-corey-frazier",
+   "osm": "n11214923824",
+   "name": "Corey Frazier",
+   "status": "standing",
+   "about": "A VCU senior from Virginia Beach who hoped to coach basketball, killed while riding home from work at West Main Street and Rowland Avenue in Richmond in February 2018.",
+   "links": [
+    {
+     "url": "https://www.12onyourside.com/story/37586721/vcu-student-killed-in-fan-district-traffic-collision",
+     "title": "VCU student killed in Fan District traffic collision",
+     "publisher": "WWBT NBC12",
+     "date": "2018-02-25"
+    },
+    {
+     "url": "https://wtvr.com/2018/02/26/corey-frazier-obit",
+     "title": "VCU student Corey Frazier killed biking in the Fan",
+     "publisher": "WTVR CBS 6",
+     "date": "2018-02-26"
+    },
+    {
+     "url": "https://rvamag.com/news/community/a-ghost-bike-memorials-removal-and-what-it-means-for-the-community.html",
+     "title": "A Ghost Bike Memorial's Removal, And What It Means For The Community",
+     "publisher": "RVA Magazine",
+     "date": "2019-01-31"
+    }
+   ]
+  },
+  {
+   "id": "ghost-dan-neidhardt",
+   "osm": "n14331415045",
+   "name": "Dan Neidhardt",
+   "status": "standing",
+   "about": "A 74-year-old cyclist, fatally injured in a crash at First Street and Florida Avenue NW on April 28, 2017.",
+   "links": [
+    {
+     "url": "https://dcist.com/story/17/05/12/cyclists-dies-from-crash",
+     "title": "74-Year-Old Bicyclist Dies From Injuries Suffered In April Crash",
+     "publisher": "DCist",
+     "date": "2017-05-12"
+    }
+   ],
+   "notes": "A first bike was reported taken away (2011; 2017); OpenStreetMap mapped one here later."
+  },
+  {
+   "id": "ghost-dave-salovesh",
+   "osm": "n9335292678",
+   "name": "Dave Salovesh",
+   "status": "standing",
+   "about": "A longtime DC bike advocate, killed while riding at 12th Street and Florida Avenue NE on April 19, 2019.",
+   "links": [
+    {
+     "url": "https://wtop.com/dc/2019/04/at-vigil-for-fallen-dc-bicyclist-activists-call-safer-streets-for-bikers/",
+     "title": "At vigil for fallen DC bicyclist, activists call for safer streets for bikers",
+     "publisher": "WTOP",
+     "date": "2019-04-21"
+    },
+    {
+     "url": "https://usa.streetsblog.org/2019/04/22/d-c-bike-advocates-death-highlights-slow-progress-toward-safe-streets",
+     "title": "D.C. Bike Advocate's Death Highlights Slow Progress Toward Safe Streets",
+     "publisher": "Streetsblog USA",
+     "date": "2019-04-22"
+    }
+   ]
+  },
+  {
+   "id": "ghost-dr-albert-varacallo",
+   "osm": "n9334843004",
+   "name": "Dr. Albert Varacallo",
+   "status": "standing",
+   "about": "A medical doctor, killed while riding his bike in DuBois, Pennsylvania, on July 8, 2010.",
+   "links": [
+    {
+     "url": "https://bikepgh.org/2010/09/22/video-dr-albert-varacallo-memorial-ride-and-ghost-bikes-installation/",
+     "title": "VIDEO: Dr. Albert Varacallo Memorial Ride and Ghost Bikes Installation",
+     "publisher": "BikePGH",
+     "date": "2010-09-22"
+    },
+    {
+     "url": "https://ghostbikes.org/ghostbikes.org/pittsburgh/dr-albert-varacallo/index.html",
+     "title": "Dr. Albert Varacallo",
+     "publisher": "ghostbikes.org"
+    }
+   ]
+  },
+  {
+   "id": "ghost-eastern-ave-ne-2023",
+   "osm": "n11044316319",
+   "status": "standing",
+   "about": "A man killed while riding on Eastern Avenue NE on July 4, 2023. News reports did not give his name.",
+   "links": [
+    {
+     "url": "https://www.fox5dc.com/news/bicyclist-killed-in-fourth-of-july-hit-and-run-crash-in-dc",
+     "title": "Bicyclist killed in Fourth of July hit-and-run crash in DC",
+     "publisher": "FOX 5 DC",
+     "date": "2023-07-06"
+    },
+    {
+     "url": "https://mpdc.dc.gov/node/1669216",
+     "title": "Traffic Fatality: 900 Block of Eastern Avenue, Northeast",
+     "publisher": "Metropolitan Police Department",
+     "date": "2023-07-05"
+    }
+   ]
+  },
+  {
+   "id": "ghost-edgar-daniel-draper",
+   "osm": "n9650620463",
+   "name": "Edgar Daniel Draper",
+   "status": "standing",
+   "about": "A retired Social Security Administration computer technician and Phi Beta Sigma fraternity member, killed while riding home from shopping in Baltimore on November 19, 2021.",
+   "links": [
+    {
+     "url": "https://www.bikemore.net/news/remembering-edgar-draper",
+     "title": "Remembering Edgar Draper",
+     "publisher": "Bikemore",
+     "date": "2022-02-23"
+    }
+   ]
+  },
+  {
+   "id": "ghost-eloy-sandoval-mateoz",
+   "osm": "n9130776264",
+   "name": "Eloy Sandoval-Mateoz",
+   "status": "standing",
+   "about": "A Newark resident, killed on Route 273 near Ruthar Drive on July 26, 2014.",
+   "links": [
+    {
+     "url": "https://www.bikede.org/2015/11/23/patel-sentenced/",
+     "title": "Patel Will Serve 18 Months in Prison for Killing Cyclist Near Newark",
+     "publisher": "Bike Delaware",
+     "date": "2015-11-23"
+    }
+   ]
+  },
+  {
+   "id": "ghost-fatima-del-carmen-alvarez-romero",
+   "osm": "n11952871995",
+   "name": "Fatima Del Carmen Alvarez Romero",
+   "status": "standing",
+   "about": "Killed while crossing by bike at Telegraph Road and Franconia Road on June 3, 2021.",
+   "links": [
+    {
+     "url": "https://patch.com/virginia/kingstowne/fatal-crash-involving-bicyclist-reported-telegraph-road",
+     "title": "Bicyclist Dies In Crash On Telegraph Road: Police",
+     "publisher": "Patch",
+     "date": "2021-06-03"
+    },
+    {
+     "url": "https://www.herndonconnection.com/photos/2021/jun/17/152416/",
+     "title": "Pedestrian and Bicyclist Fatalities Rise in the Fairfax County Area",
+     "publisher": "Connection Newspapers",
+     "date": "2021-06-17"
+    },
+    {
+     "url": "https://fcpdnews.org/2021/06/04/fatal-bicyclist-crash-on-telegraph-road/",
+     "title": "Fatal Bicyclist Crash on Telegraph Road",
+     "publisher": "Fairfax County Police Department",
+     "date": "2021-06-04"
+    }
+   ],
+   "sources": [
+    {
+     "url": "https://www.herndonconnection.com/photos/2021/jun/17/152416/",
+     "read": "2026-12-26",
+     "says": "Photo of the ghost bike at Franconia Road and Telegraph Road, naming her"
+    },
+    {
+     "url": "https://groups.google.com/g/alexandriabpac/c/6QBVCI3WuAQ",
+     "read": "2026-12-26",
+     "says": "Jefferson Manor neighbors put out a ghost bike in June 2021; names her and the junction"
+    },
+    {
+     "url": "https://api.openstreetmap.org/api/0.6/node/11952871995/history.json",
+     "read": "2026-12-26",
+     "says": "OSM node added 2024-06-03 as 'Dead cyclist Intersection'"
+    }
+   ],
+   "notes": "Matched by place: the photograph and the neighbors' notice put her ghost bike at this junction."
+  },
+  {
+   "id": "ghost-frank-lawrence-towers",
+   "osm": "n9335791347",
+   "name": "Frank Lawrence Towers",
+   "status": "standing",
+   "about": "Killed while crossing Veirs Mill Road by bike at Turkey Branch Parkway on December 28, 2015.",
+   "links": [
+    {
+     "url": "https://www.fox5dc.com/news/police-cyclist-dies-after-crash-with-suv",
+     "title": "Police: Cyclist dies after crash with SUV",
+     "publisher": "FOX 5 DC",
+     "date": "2015-12-29"
+    }
+   ]
+  },
+  {
+   "id": "ghost-geormond-geo-morton",
+   "osm": "n12509521453",
+   "name": "Geormond \"Geo\" Morton",
+   "status": "standing",
+   "about": "A rising senior at Armstrong High School and part of the Richmond BMX community, killed while riding his bicycle home from work along Williamsburg Road in August 2023.",
+   "links": [
+    {
+     "url": "https://www.wtvr.com/news/local-news/geo-morton-memorial-ride-august-10-2023",
+     "title": "Community ride honors Geo Morton, teen cyclist killed coming home from work",
+     "publisher": "WTVR CBS 6",
+     "date": "2023-08-10"
+    },
+    {
+     "url": "https://www.wtvr.com/news/local-news/ride-with-geo-august-10-2023",
+     "title": "Family, friends, BMX community 'Ride With Geo' to celebrate teen biker's life cut short",
+     "publisher": "WTVR CBS 6",
+     "date": "2023-08-10"
+    },
+    {
+     "url": "https://www.wtvr.com/news/local-news/gio-morton-ride-honors-richmond-teens-bmx-legacy-aug-17-2025",
+     "title": "Ride with Geo race honors Richmond teen's BMX legacy and mentorship",
+     "publisher": "WTVR CBS 6",
+     "date": "2025-08-17"
+    }
+   ]
+  },
+  {
+   "id": "ghost-james-mills",
+   "osm": "n11808537573",
+   "name": "James Mills",
+   "status": "standing",
+   "about": "Struck while riding his bicycle at Liberty Avenue and Stanwix Street in downtown Pittsburgh on March 26, 2024. He died days later.",
+   "links": [
+    {
+     "url": "https://www.wpxi.com/news/local/memorial-unveiled-bicyclist-struck-killed-by-semi-truck-downtown-pittsburgh/BRQZMDKFL5GULEA6WU3RRW3QMQ/",
+     "title": "Memorial unveiled for bicyclist struck, killed by semi-truck in downtown Pittsburgh",
+     "publisher": "WPXI",
+     "date": "2024-04-10"
+    },
+    {
+     "url": "https://bikepgh.org/2024/04/05/april-10-ghost-bike-dedication-for-james-mills-at-liberty-stanwix/",
+     "title": "April 10: Ghost Bike Dedication for James Mills at Liberty & Stanwix",
+     "publisher": "BikePGH",
+     "date": "2024-04-05"
+    }
+   ]
+  },
+  {
+   "id": "ghost-jeffrey-hammond-long",
+   "osm": "n9501875194",
+   "name": "Jeffrey Hammond Long",
+   "status": "standing",
+   "about": "A 36-year-old Northwest DC resident, fatally struck while riding in the M Street NW bike lane at New Hampshire Avenue in July 2018.",
+   "links": [
+    {
+     "url": "https://wtop.com/dc/2018/07/parking-spots-pulled-near-dupont-circle-after-cyclist-killed",
+     "title": "Parking spots pulled near Dupont Circle after cyclist killed",
+     "publisher": "WTOP",
+     "date": "2018-07-16"
+    },
+    {
+     "url": "https://dcist.com/story/18/07/11/cycling-community-responds-to-deaths/",
+     "title": "Bike Advocates Plan Silent Ride, Demand Changes To M Street Bike Lane After Cyclist's Death",
+     "publisher": "DCist",
+     "date": "2018-07-11"
+    },
+    {
+     "url": "https://dcist.com/story/18/07/09/cyclist-killed-on-m-street-nw/",
+     "title": "Cyclist Dies After Being Struck By Truck On M Street NW",
+     "publisher": "DCist",
+     "date": "2018-07-09"
+    }
+   ],
+   "notes": "OpenStreetMap's name: Jeffrey Long."
+  },
+  {
+   "id": "ghost-jerrell-robert-elliott",
+   "osm": "n4404403802",
+   "name": "Jerrell Robert Elliott",
+   "status": "standing",
+   "about": "A 23-year-old who loved playing hockey and riding his bike, killed on Minnesota Avenue SE in June 2016.",
+   "links": [
+    {
+     "url": "https://dcist.com/story/16/07/11/cyclist/",
+     "title": "Crowdfunding Page Launched After A Cyclist Was Killed In A Hit-And-Run",
+     "publisher": "DCist",
+     "date": "2016-07-11"
+    },
+    {
+     "url": "https://dcbikeblogger.wordpress.com/2016/07/21/a-ghost-bike-in-anacostia/",
+     "title": "A Ghost Bike in Anacostia",
+     "publisher": "DC Bike Blogger",
+     "date": "2016-07-21"
+    }
+   ],
+   "sources": [
+    {
+     "url": "https://dcbikeblogger.wordpress.com/2016/07/21/a-ghost-bike-in-anacostia/",
+     "read": "2026-12-26",
+     "says": "Rider saw the ghost bike for Jerrell Robert Elliott at Minnesota Avenue and Burns Street"
+    },
+    {
+     "url": "https://dcist.com/topic/ghost-bike",
+     "read": "2026-12-26",
+     "says": "Listing names him Jerrell Robert Elliot"
+    }
+   ],
+   "notes": "OpenStreetMap's name: J. Robert Elliott."
+  },
+  {
+   "id": "ghost-jim-pagels",
+   "osm": "n8633812334",
+   "name": "Jim Pagels",
+   "status": "standing",
+   "about": "An urban economist and writer, originally from Dallas, killed while riding at Massachusetts Avenue and Second Street NW on April 9, 2021.",
+   "links": [
+    {
+     "url": "https://wtop.com/dc/2021/04/hundreds-say-goodbye-to-dc-cyclist-killed-in-crash",
+     "title": "Hundreds say goodbye to DC cyclist killed in crash",
+     "publisher": "WTOP",
+     "date": "2021-04-16"
+    },
+    {
+     "url": "https://usa.streetsblog.org/2021/04/13/d-c-cyclist-jim-pagels-killed-by-driver-hours-after-tweeting-about-unsafe-roads",
+     "title": "D.C. Cyclist Jim Pagels Killed by Driver Hours After Tweeting About Unsafe Roads",
+     "publisher": "Streetsblog USA",
+     "date": "2021-04-13"
+    }
+   ]
+  },
+  {
+   "id": "ghost-john-r-jack-yates",
+   "osm": "n9241339922",
+   "name": "John R. \"Jack\" Yates",
+   "status": "standing",
+   "about": "He worked with Baltimore's young people for many years. Killed while riding at Maryland and West Lafayette avenues on August 4, 2009.",
+   "links": [
+    {
+     "url": "https://baltimoresun.com/news/bs-xpm-2009-08-10-0908100016-story.html",
+     "title": "Bicyclists memorialize victim of collision",
+     "publisher": "The Baltimore Sun",
+     "date": "2009-08-10"
+    },
+    {
+     "url": "https://www.yahoo.com/news/articles/ghost-bikes-haunt-maryland-roads-175100303.html",
+     "title": "Ghost bikes haunt Maryland roads as somber safety reminders",
+     "publisher": "The Baltimore Sun, via Yahoo News",
+     "date": "2025-10-31"
+    }
+   ],
+   "sources": [
+    {
+     "url": "https://baltimoresun.com/news/bs-xpm-2009-08-10-0908100016-story.html",
+     "read": "2026-12-26",
+     "says": "Ghost bike locked to a traffic pole at Maryland and West Lafayette avenues; placard reads RIP John R. Yates"
+    },
+    {
+     "url": "https://www.yahoo.com/news/articles/ghost-bikes-haunt-maryland-roads-175100303.html",
+     "read": "2026-12-26",
+     "says": "2025 article says a ghost bike for John R. Yates stands at Maryland Avenue and Lafayette Street"
+    },
+    {
+     "url": "https://ghostbikes.org/ghostbikes.org/baltimore/john-r-yates/index.html",
+     "read": "2026-12-26",
+     "says": "Lists the memorial at Maryland and Lafayette, Baltimore"
+    }
+   ]
+  },
+  {
+   "id": "ghost-lanie-kruszewski",
+   "osm": "n11214923823",
+   "name": "Lanie Kruszewski",
+   "status": "standing",
+   "about": "An avid cyclist who loved the outdoors, killed while riding home from work on River Road in Richmond on July 29, 2012.",
+   "links": [
+    {
+     "url": "https://www.12onyourside.com/story/23043460/memorial-ride-for-lanie-kruszewski/",
+     "title": "Dozens ride in memory of Lanie Kruszewski, one year after devastating death",
+     "publisher": "WWBT NBC12",
+     "date": "2013-08-05"
+    }
+   ]
+  },
+  {
+   "id": "ghost-lilly-glaubach",
+   "osm": "n11183165120",
+   "name": "Lilly Glaubach",
+   "status": "standing",
+   "about": "A Pine View School student, struck while riding her bicycle near East Bay Street and Old Venice Road in Osprey on August 16, 2022. She died 11 days later.",
+   "links": [
+    {
+     "url": "https://www.yahoo.com/news/lillys-legacy-family-friends-dedicate-080006956.html",
+     "title": "'Lilly's legacy': Family, friends dedicate art garden to late Pine View School student",
+     "publisher": "Sarasota Herald-Tribune, via Yahoo",
+     "date": "2023-05-19"
+    },
+    {
+     "url": "https://www.mysuncoast.com/2025/02/13/this-tragedy-can-help-other-people-florida-senator-works-get-lilly-glaubach-act-passed-this-year",
+     "title": "'This tragedy can help other people:' Florida Senator works to get Lilly Glaubach Act passed this year",
+     "publisher": "WWSB",
+     "date": "2025-02-12"
+    }
+   ],
+   "sources": [
+    {
+     "url": "https://pineapplereport.com/?p=14783",
+     "read": "2026-12-26",
+     "says": "Sarasota Herald-Tribune reprint, Oct 2022: a memorial for Lilly Glaubach has been created at East Bay St and Old Venice Rd in Osprey"
+    }
+   ],
+   "notes": "OpenStreetMap's name: Lilly."
+  },
+  {
+   "id": "ghost-malik-habib",
+   "osm": "n10815445114",
+   "name": "Malik Habib",
+   "status": "standing",
+   "about": "A 19-year-old riding home from work, killed at H and 3rd Streets NE on June 23, 2018.",
+   "links": [
+    {
+     "url": "https://wtop.com/dc/2018/07/bicyclists-paused-on-h-street-ask-dc-to-increase-road-safety-for-all",
+     "title": "Bicyclists paused on H Street ask DC to increase road safety after fatal crash",
+     "publisher": "WTOP",
+     "date": "2018-07-31"
+    },
+    {
+     "url": "https://thehillishome.com/2018/07/memorial-ride-malik-habib-7-31/",
+     "title": "Memorial Ride for Malik Habib 7/31",
+     "publisher": "The Hill is Home",
+     "date": "2018-07-24"
+    }
+   ]
+  },
+  {
+   "id": "ghost-michael-goldstone",
+   "osm": "n14331430240",
+   "name": "Michael Goldstone",
+   "status": "standing",
+   "about": "A 43-year-old Northwest DC resident, fatally injured while riding on Pennsylvania Avenue NW near 7th Street on March 27, 2024.",
+   "links": [
+    {
+     "url": "https://nbcwashington.com/news/local/e-bike-rider-dies-after-crash-with-another-rider-in-downtown-dc/3583735",
+     "title": "E-bike rider dies after crash with another rider in downtown DC",
+     "publisher": "NBC4 Washington",
+     "date": "2024-04-04"
+    },
+    {
+     "url": "https://mpdc.dc.gov/release/mpd-investigating-fatal-e-bike-crash-northwest",
+     "title": "MPD Investigating Fatal E-Bike Crash in Northwest",
+     "publisher": "Metropolitan Police Department",
+     "date": "2024-04-04"
+    }
+   ]
+  },
+  {
+   "id": "ghost-michael-gordon",
+   "osm": "n9918166755",
+   "name": "Michael Gordon",
+   "status": "standing",
+   "about": "A 65-year-old Northwest DC resident, killed while riding at 7th Street and Rhode Island Avenue NW on July 15, 2022.",
+   "links": [
+    {
+     "url": "https://www.nbcwashington.com/news/local/ghost-bike-installations-honor-cyclists-struck-killed-in-dc/3114727/",
+     "title": "Ghost Bike Memorials Honor Cyclists Struck, Killed in DC",
+     "publisher": "NBC4 Washington",
+     "date": "2022-07-23"
+    },
+    {
+     "url": "https://www.popville.com/2022/07/65-year-old-bicyclist-hit-killed-dump-truck-dc/",
+     "title": "65 year-old Bicyclist Hit and Killed by Driver of a Dump Truck at 7th and Rhode Island Ave, NW early Friday morning",
+     "publisher": "PoPville",
+     "date": "2022-07-18"
+    }
+   ]
+  },
+  {
+   "id": "ghost-michael-hawkins-randall",
+   "osm": "n9918166756",
+   "name": "Michael Hawkins Randall",
+   "status": "standing",
+   "about": "A 70-year-old cyclist, killed at Minnesota Avenue and Nannie Helen Burroughs Avenue NE on July 2, 2022.",
+   "links": [
+    {
+     "url": "https://www.nbcwashington.com/news/local/ghost-bike-installations-honor-cyclists-struck-killed-in-dc/3114727/",
+     "title": "Ghost Bike Memorials Honor Cyclists Struck, Killed in DC",
+     "publisher": "NBC4 Washington",
+     "date": "2022-07-23"
+    },
+    {
+     "url": "https://wjla.com/news/local/washington-dc-bike-fatalities-ghost-bikes-bicyclists-killed-by-drivers-justice-shawn-o-donnell-commuter-northwest-dc-truck-crash",
+     "title": "Community to install 3 ghost bikes in memory of bicyclists killed by drivers on DC streets",
+     "publisher": "WJLA",
+     "date": "2022-07-25"
+    }
+   ],
+   "sources": [
+    {
+     "url": "https://wjla.com/news/local/washington-dc-bike-fatalities-ghost-bikes-bicyclists-killed-by-drivers-justice-shawn-o-donnell-commuter-northwest-dc-truck-crash",
+     "read": "2026-12-26",
+     "says": "July 2022: a ghost bike for Michael Hawkins Randall to be installed at that corner on 23 July, with ghost shoes for pedestrian Charles Jackson"
+    }
+   ]
+  },
+  {
+   "id": "ghost-michael-hughes",
+   "osm": "n9233729701",
+   "name": "Michael Hughes",
+   "status": "standing",
+   "about": "Killed after being struck while riding north on Falls Road near 36th Street in Hampden on June 17, 2019. He died a week later, on June 24.",
+   "links": [
+    {
+     "url": "https://baltimorebrew.com/2019/06/28/bicyclist-struck-by-a-truck-on-falls-road-in-hampden-dies/",
+     "title": "Bicyclist struck by a truck on Falls Road in Hampden dies",
+     "publisher": "Baltimore Brew",
+     "date": "2019-06-28"
+    },
+    {
+     "url": "https://www.bikemore.net/event/memorial-ride-for-michael-hughes",
+     "title": "Memorial Ride for Michael Hughes",
+     "publisher": "Bikemore",
+     "date": "2019-07-14"
+    }
+   ],
+   "sources": [
+    {
+     "url": "https://www.bikemore.net/event/memorial-ride-for-michael-hughes",
+     "read": "2026-12-26",
+     "says": "Bikemore's memorial ride page: the ride goes to 36th and Falls Road, where his ghost bike will be placed"
+    }
+   ],
+   "notes": "Matched by place: Bikemore announced the ghost bike for Falls Road and 36th Street, the crash was in the 3600 block of Falls Road, and this unnamed one stands there."
+  },
+  {
+   "id": "ghost-nathan-krasnopoler",
+   "osm": "n9907919474",
+   "name": "Nathan Krasnopoler",
+   "status": "standing",
+   "about": "A Johns Hopkins University student and avid cyclist, struck while riding in the bike lane on West University Parkway on February 26, 2011. He died that August 10.",
+   "links": [
+    {
+     "url": "https://www.cbsnews.com/baltimore/news/jhu-student-struck-by-car-in-february-dies/",
+     "title": "JHU Student Struck By Car In February Dies Peacefully",
+     "publisher": "CBS Baltimore",
+     "date": "2011-08-10"
+    },
+    {
+     "url": "https://www.baltimorebrew.com/2012/02/27/family-friends-and-cyclists-remember-krasnopoler-and-pledge-to-fight-for-him/",
+     "title": "Family, friends and cyclists remember Krasnopoler – and pledge to fight for him",
+     "publisher": "Baltimore Brew",
+     "date": "2012-02-27"
+    },
+    {
+     "url": "https://www.jhunewsletter.com/article/2011/03/student-cyclist-injured-in-automobile-collision-57996",
+     "title": "Student cyclist injured in automobile collision",
+     "publisher": "The Johns Hopkins News-Letter",
+     "date": "2011-03-03"
+    }
+   ],
+   "sources": [
+    {
+     "url": "https://www.baltimorebrew.com/2012/02/27/family-friends-and-cyclists-remember-krasnopoler-and-pledge-to-fight-for-him/",
+     "read": "2026-12-26",
+     "says": "Photo and text: ghost bike for Nathan Krasnopoler on University Parkway near the Broadview Apartments"
+    },
+    {
+     "url": "https://ghostbikes.org/ghostbikes.org/baltimore/nathan-krasnopoler/index.html",
+     "read": "2026-12-26",
+     "says": "Lists him as Nathan Krasnopoler"
+    }
+   ],
+   "notes": "OpenStreetMap's name: Nathan Kasnopoler."
+  },
+  {
+   "id": "ghost-nijad-huseynov",
+   "osm": "n11546654467",
+   "name": "Nijad Huseynov",
+   "status": "standing",
+   "about": "A George Washington University graduate student, fatally struck while riding at Connecticut Avenue and L Street NW on October 17, 2023.",
+   "links": [
+    {
+     "url": "https://nbcwashington.com/news/local/dc-cyclists-place-ghost-bike-where-gw-grad-student-was-struck-killed/3459671",
+     "title": "DC cyclists place ghost bike where GW grad student was struck, killed",
+     "publisher": "NBC4 Washington",
+     "date": "2023-11-01"
+    },
+    {
+     "url": "https://gwhatchet.com/2023/10/26/driver-strikes-kills-cycling-graduate-student-blocks-from-campus/",
+     "title": "Driver strikes, kills cycling graduate student blocks from campus",
+     "publisher": "The GW Hatchet",
+     "date": "2023-10-26"
+    }
+   ]
+  },
+  {
+   "id": "ghost-oscar-mauricio-gutierrez-osorio",
+   "osm": "n9335791346",
+   "name": "Oscar Mauricio Gutierrez Osorio",
+   "status": "standing",
+   "about": "Killed while crossing Veirs Mill Road by bike near Turkey Branch Parkway on July 17, 2016.",
+   "links": [
+    {
+     "url": "https://wtop.com/montgomery-county/2016/07/cyclist-struck-killed-by-car-in-rockville",
+     "title": "Cyclist struck, killed by car in Rockville",
+     "publisher": "WTOP News",
+     "date": "2016-07-17"
+    },
+    {
+     "url": "https://www.cbsnews.com/baltimore/news/police-cyclist-31-killed-in-montgomery-county-crash/",
+     "title": "Police: Cyclist, 31, Killed in Montgomery County Crash",
+     "publisher": "CBS Baltimore",
+     "date": "2016-07-17"
+    }
+   ],
+   "notes": "OpenStreetMap's name: Oscar Osorio."
+  },
+  {
+   "id": "ghost-peter-black",
+   "osm": "n11546700247",
+   "name": "Peter Black",
+   "status": "standing",
+   "about": "A 33-year-old Northwest DC resident, fatally struck while riding on New Jersey Avenue NW near Morgan Street on December 19, 2023.",
+   "links": [
+    {
+     "url": "https://mpdc.dc.gov/release/bicyclist-dies-after-being-struck-vehicle",
+     "title": "Bicyclist Dies After Being Struck by a Vehicle",
+     "publisher": "Metropolitan Police Department",
+     "date": "2023-12-28"
+    }
+   ]
+  },
+  {
+   "id": "ghost-robyn-hightman",
+   "osm": "n11214923825",
+   "name": "Robyn Hightman",
+   "status": "standing",
+   "about": "They ran Quickness RVA, a Richmond bicycle courier service, and led the cycling club DFL. Killed in Manhattan, New York, on June 24, 2019.",
+   "links": [
+    {
+     "url": "https://commonwealthtimes.org/2019/07/02/richmond-biking-community-remembers-cyclist-killed-in-new-york/",
+     "title": "Richmond biking community remembers cyclist killed in New York",
+     "publisher": "The Commonwealth Times",
+     "date": "2019-07-02"
+    },
+    {
+     "url": "https://nyc.streetsblog.org/2026/02/25/business-improvement-district-removes-memorial-to-killed-cyclist-robyn-hightman-ghost-bike",
+     "title": "'Heartbreaking': Midtown Biz Group Removes Memorial To Beloved Cyclist",
+     "publisher": "Streetsblog NYC",
+     "date": "2026-02-25"
+    }
+   ],
+   "notes": "Not where they were killed: a memorial in Richmond, their home. In a photograph of 2026-10-04 (commons.wikimedia.org, File:Robyn Hightman Memorial.jpg)."
+  },
+  {
+   "id": "ghost-rui-hui-lin",
+   "osm": "n9334670068",
+   "name": "Rui Hui Lin",
+   "status": "standing",
+   "about": "A takeout delivery rider for the Golden Palace Buffet in Oakland, killed at Meyran Avenue and Louisa Street in Pittsburgh in August 2009.",
+   "links": [
+    {
+     "url": "https://pittnews.com/article/18520/archives/memorial-service-held-for-man-killed-in-oakland/",
+     "title": "Memorial service held for man killed in Oakland",
+     "publisher": "The Pitt News",
+     "date": "2010-08-04"
+    },
+    {
+     "url": "https://bikepgh.org/2010/12/01/post-gazette-ghost-bikes-rough-memorials-honor-cyclists-killed-while-riding/",
+     "title": "Post-Gazette: Ghost Bikes – Rough memorials honor cyclists killed while riding",
+     "publisher": "Pittsburgh Post-Gazette, via BikePGH",
+     "date": "2010-12-01"
+    },
+    {
+     "url": "https://bikepgh.org/2009/08/06/ghost-bike-memorial-service-held-for-rui-hui-lin-fallen-cyclist/",
+     "title": "Ghost Bike Memorial Service held for Rui Hui Lin, fallen cyclist",
+     "publisher": "BikePGH",
+     "date": "2009-08-06"
+    }
+   ],
+   "notes": "OpenStreetMap's name: Ruihui Lin."
+  },
+  {
+   "id": "ghost-sarah-debbink-langenkamp",
+   "osm": "n10067828694",
+   "name": "Sarah Debbink Langenkamp",
+   "status": "standing",
+   "about": "A U.S. diplomat and mother of two, killed while riding on River Road in Bethesda on August 25, 2022.",
+   "links": [
+    {
+     "url": "https://wtop.com/montgomery-county/2022/09/hundreds-of-cyclists-join-memorial-ride-for-woman-killed-on-her-bike-in-bethesda/",
+     "title": "Hundreds of cyclists join memorial ride for woman killed on her bike in Bethesda",
+     "publisher": "WTOP News",
+     "date": "2022-09-05"
+    },
+    {
+     "url": "https://wtop.com/montgomery-county/2025/10/new-enhanced-bike-lanes-emerge-along-busy-road-where-bethesda-diplomat-was-killed-in-2022",
+     "title": "‘Enhanced’ bike lanes emerge along busy road where Bethesda diplomat was killed in 2022",
+     "publisher": "WTOP News",
+     "date": "2025-10-13"
+    }
+   ],
+   "notes": "OpenStreetMap's name: Sarah Langenkamp."
+  },
+  {
+   "id": "ghost-shawn-o-donnell",
+   "osm": "n9918166754",
+   "name": "Shawn O'Donnell",
+   "status": "standing",
+   "about": "A State Department foreign service officer, killed while riding to work at 21st and I Streets NW on July 20, 2022.",
+   "links": [
+    {
+     "url": "https://wjla.com/news/local/washington-dc-bike-fatalities-ghost-bikes-bicyclists-killed-by-drivers-justice-shawn-o-donnell-commuter-northwest-dc-truck-crash",
+     "title": "Community to install 3 ghost bikes in memory of bicyclists killed by drivers on DC streets",
+     "publisher": "WJLA",
+     "date": "2022-07-25"
+    },
+    {
+     "url": "https://www.nbcwashington.com/news/local/ghost-bike-installations-honor-cyclists-struck-killed-in-dc/3114727/",
+     "title": "Ghost Bike Memorials Honor Cyclists Struck, Killed in DC",
+     "publisher": "NBC4 Washington",
+     "date": "2022-07-23"
+    },
+    {
+     "url": "https://www.gwhatchet.com/2022/07/20/cyclist-killed-in-collision-with-dump-truck-outside-of-lafayette-hall/",
+     "title": "Cyclist killed in collision with dump truck outside of Lafayette Hall",
+     "publisher": "The GW Hatchet",
+     "date": "2022-07-20"
+    }
+   ]
+  },
+  {
+   "id": "ghost-susan-hicks",
+   "osm": "n9385994294",
+   "name": "Susan Hicks",
+   "status": "standing",
+   "about": "An assistant director at the University of Pittsburgh's Center for Russian and East European Studies, killed while riding home at Forbes and South Bellefield avenues on October 23, 2015.",
+   "links": [
+    {
+     "url": "https://pittnews.com/article/112544/featured/friends-family-strangers-gather-remember-susan-hicks/",
+     "title": "Friends, family, strangers gather to remember Susan Hicks",
+     "publisher": "The Pitt News",
+     "date": "2016-10-22"
+    },
+    {
+     "url": "https://pittnews.com/article/64530/news/pitt-community-mourn-death-of-cyclist-adviser/",
+     "title": "Pitt, community mourn death of adviser, cyclist",
+     "publisher": "The Pitt News",
+     "date": "2015-10-24"
+    },
+    {
+     "url": "https://bikepgh.org/2022/10/17/oct-21-raise-a-glass-to-rededicate-the-ghost-bike-memorial-to-susan-hicks/",
+     "title": "Oct 21: Raise a glass to honor Susan Hicks and to rededicate her Ghost Bike Memorial",
+     "publisher": "BikePGH",
+     "date": "2022-10-17"
+    }
+   ]
+  },
+  {
+   "id": "ghost-thomas-hollowell",
+   "osm": "n7128775182",
+   "name": "Thomas Hollowell",
+   "status": "standing",
+   "about": "An avid cyclist from Arlington, killed at 12th Street and Constitution Avenue NW on September 24, 2018, while riding to work at the Smithsonian National Museum of Natural History.",
+   "links": [
+    {
+     "url": "https://wtop.com/dc/2018/10/cyclist-who-was-fatally-struck-remembered-in-ride-through-dc",
+     "title": "Cyclist who was fatally struck remembered in ride through DC",
+     "publisher": "WTOP",
+     "date": "2018-10-04"
+    },
+    {
+     "url": "https://www.arlnow.com/2018/09/25/just-in-arlington-cyclist-killed-in-d-c/",
+     "title": "JUST IN: Arlington Cyclist Killed in D.C.",
+     "publisher": "ARLnow",
+     "date": "2018-09-25"
+    }
+   ]
+  },
+  {
+   "id": "ghost-thomas-palermo",
+   "osm": "n8985808489",
+   "name": "Thomas Palermo",
+   "status": "standing",
+   "about": "A father of two who worked at Johns Hopkins and built custom bike frames, killed while riding on Roland Avenue on December 27, 2014.",
+   "links": [
+    {
+     "url": "https://baltimorefishbowl.com/stories/ghost-bike-placed-roland-ave-honor-tom-palermo/",
+     "title": "Ghost Bike Placed on Roland Ave. to Honor Tom Palermo",
+     "publisher": "Baltimore Fishbowl",
+     "date": "2015-01-02"
+    },
+    {
+     "url": "https://patch.com/maryland/towson/more-700-memorialize-bicyclist-killed-north-baltimore-0",
+     "title": "More Than 700 Take Memorial Ride to Honor North Baltimore Cyclist",
+     "publisher": "Patch",
+     "date": "2015-01-02"
+    },
+    {
+     "url": "https://www.cbsnews.com/baltimore/news/memorial-ride-vigil-planned-for-md-bicyclist/",
+     "title": "Hundreds Honor Fallen Bicyclist Thomas Palermo",
+     "publisher": "CBS Baltimore",
+     "date": "2015-01-01"
+    }
+   ]
+  },
+  {
+   "id": "ghost-wayne-richardson",
+   "osm": "n9650628089",
+   "name": "Wayne Richardson",
+   "status": "standing",
+   "about": "Retired from the Army Reserve, he was an usher and sang in his church choir. Killed while riding on East Madison Street on July 30, 2019.",
+   "links": [
+    {
+     "url": "https://baltimorefishbowl.com/stories/police-seek-driver-who-hit-and-killed-cyclist-then-fled-scene-in-east-baltimore/",
+     "title": "Police seek driver who fatally struck cyclist, then fled scene in East Baltimore",
+     "publisher": "Baltimore Fishbowl",
+     "date": "2019-08-05"
+    },
+    {
+     "url": "https://bikemore.net/news/take-action-this-sunday-memorial-ride-for-wayne-richardson",
+     "title": "Take Action This Sunday: Memorial Ride for Wayne Richardson",
+     "publisher": "Bikemore",
+     "date": "2019-09-10"
+    }
+   ]
+  },
+  {
+   "id": "ghost-will-theisen",
+   "osm": "n9334256177",
+   "name": "Will Theisen",
+   "status": "standing",
+   "about": "An attorney, avid cyclist and Literacy Pittsburgh volunteer, known to friends as Willie T. He was killed while riding on Stanton Avenue in Pittsburgh in November 2021.",
+   "links": [
+    {
+     "url": "https://www.wtae.com/article/cyclist-killed-sunday-in-highland-park-believed-in-uplifting-people-and-sharing-his-knowledge/38336235",
+     "title": "Cyclist killed Sunday in Highland Park believed in uplifting people and sharing his knowledge",
+     "publisher": "WTAE",
+     "date": "2021-11-23"
+    },
+    {
+     "url": "https://bikepgh.org/2021/12/14/sundays-ride-celebrated-the-life-of-willy-t/",
+     "title": "Sunday's Ride celebrated the life of 'Willy T'",
+     "publisher": "BikePGH",
+     "date": "2021-12-14"
+    },
+    {
+     "url": "https://bikepgh.org/2021/12/07/sun-dec-12-ride-for-will-theisen-cyclist-struck-and-killed-on-stanton-ave/",
+     "title": "Sun. Dec 12: Ride for Will Theisen, cyclist struck and killed on Stanton Ave",
+     "publisher": "BikePGH",
+     "date": "2021-12-07"
+    }
+   ]
+  },
+  {
+   "id": "ghost-alexis-diane-smith-and-codi-nicole-alexander",
+   "name": "Alexis Diane Smith and Codi Nicole Alexander",
+   "status": "standing",
+   "lat": 39.109334,
+   "lon": -77.212386,
+   "placement": "Crosswalk over the entrance ramp to Sam Eig Highway from Great Seneca Highway, Gaithersburg (coordinates from ghostbikes.org)",
+   "about": "Two white bikes, one at each end of this crosswalk. Alexis was struck here on June 4, 1997, and Codi on August 5, 2009.",
+   "links": [
+    {
+     "url": "https://ghostbikes.org/ghostbikes.org/gaithersburg/alexis-diane-smith/index.html",
+     "title": "Alexis Diane Smith",
+     "publisher": "ghostbikes.org"
+    },
+    {
+     "url": "https://ghostbikes.org/ghostbikes.org/gaithersburg/codi-nicole-alexander/index.html",
+     "title": "Codi Nicole Alexander",
+     "publisher": "ghostbikes.org"
+    }
+   ],
+   "last_seen": "2025-10",
+   "sources": [
+    {
+     "url": "https://ghostbikes.org/ghostbikes.org/gaithersburg/codi-nicole-alexander/index.html",
+     "read": "2026-12-26",
+     "says": "Two white bikes, one at each end of the ramp crosswalk, for Codi Alexander and Alexis Smith"
+    },
+    {
+     "url": "https://ghostbikes.org/ghostbikes.org/ghostbikemap/index.html",
+     "read": "2026-12-26",
+     "says": "The site's map data gives 39.109334, -77.212386"
+    },
+    {
+     "url": "https://www.yahoo.com/news/articles/ghost-bikes-haunt-maryland-roads-175100303.html",
+     "read": "2026-12-26",
+     "says": "2025 article says two ghost bikes mark each end of this crosswalk"
+    }
+   ],
+   "notes": "Two bikes, one entry: the source does not say which end is whose."
+  },
+  {
+   "id": "ghost-cape-coral-2021",
+   "status": "standing",
+   "lat": 26.6753,
+   "lon": -81.92465,
+   "placement": "Midpoint on NE Pine Island Rd between the OSM junctions with NE 23rd Ave and NE 24th Ave, for the 2300 block, Cape Coral",
+   "about": "A cyclist killed on Northeast Pine Island Road in September 2021. News reports did not give the name.",
+   "links": [
+    {
+     "url": "https://winknews.com/2021/09/13/cape-coral-police-continue-searching-for-hit-and-run-driver-that-killed-53-year-old-man",
+     "title": "Cape Coral police continue searching for hit-and-run driver that killed 53-year-old man",
+     "publisher": "WINK News",
+     "date": "2021-09-13"
+    },
+    {
+     "url": "https://www.capecoralbreeze.com/news/breaking-news/2021/09/10/fatality-involving-a-bicyclist-reported-on-pine-island-road/",
+     "title": "Fatality involving a bicyclist reported on Pine Island Road",
+     "publisher": "Cape Coral Breeze",
+     "date": "2021-09-10"
+    }
+   ],
+   "last_seen": "2021-09",
+   "sources": [
+    {
+     "url": "https://winknews.com/2021/09/13/cape-coral-police-continue-searching-for-hit-and-run-driver-that-killed-53-year-old-man",
+     "read": "2026-12-26",
+     "says": "13 Sept 2021: a white bicycle marks the spot in the 2300 block of NE Pine Island Road, chained to a sign telling drivers to yield to bikes"
+    }
+   ],
+   "notes": "Name not given in the sources. Standing by the 2021 rule only; not seen since. The block was read from cross-street numbers, so the point could be off by 100 m or more."
+  },
+  {
+   "id": "ghost-courtney-carter",
+   "name": "Courtney Carter",
+   "status": "standing",
+   "lat": 40.450825,
+   "lon": -79.886385,
+   "placement": "OSM junction of Tacoma St and Rosedale St, Homewood, Pittsburgh",
+   "about": "A Pittsburgh Faison student, killed while riding her bicycle on Rosedale Street in Homewood on August 18, 2024.",
+   "links": [
+    {
+     "url": "https://www.wpxi.com/news/local/homewood-community-gathers-remember-girl-killed-while-riding-bike-call-safety-changes/DSCCN6HMQBGIRFONWQQVBT4X4I",
+     "title": "Homewood community gathers to remember girl killed while riding bike, call for safety changes",
+     "publisher": "WPXI",
+     "date": "2024-09-03"
+    },
+    {
+     "url": "https://bikepgh.org/2024/10/09/recap-walk-and-roll-to-school-day-2024/",
+     "title": "RECAP: Walk and Roll to School Day 2024",
+     "publisher": "BikePGH",
+     "date": "2024-10-09"
+    }
+   ],
+   "last_seen": "2024-10",
+   "sources": [
+    {
+     "url": "https://bikepgh.org/2024/10/09/recap-walk-and-roll-to-school-day-2024/",
+     "read": "2026-12-26",
+     "says": "9 Oct 2024: a school ride met at the location of Courtney Carter's ghost bike memorial"
+    },
+    {
+     "url": "https://bikepgh.org/2024/08/21/nine-year-old-killed-by-driver-in-homewood-august-18-2024/",
+     "read": "2026-12-26",
+     "says": "Announces a vigil and ghost bike dedication for Courtney Carter at Tacoma St and Rosedale St on 3 Sept 2024"
+    },
+    {
+     "url": "https://community.triblive.com/news/4051848",
+     "read": "2026-12-26",
+     "says": "13 May 2026: she was hit on Rosedale St near Tacoma St; ghost bikes will be placed in her and Will Theisen's honor as part of the Ride of Silence"
+    }
+   ],
+   "notes": "Last confirmed in place Oct 2024. The May 2026 article was written before the ride and suggests a new or replacement bike; no report from afterwards was found."
+  },
+  {
+   "id": "ghost-craig-prather",
+   "name": "Craig Prather",
+   "status": "standing",
+   "lat": 27.447889,
+   "lon": -82.628581,
+   "placement": "OSM junction of 53rd Ave W and 66th St, Bradenton; the source says near 66th Street",
+   "about": "Killed while riding in the bike lane on 53rd Avenue West near 66th Street in Bradenton on May 16, 2026.",
+   "links": [
+    {
+     "url": "https://www.tampabay28.com/news/region-sarasota-manatee/ghost-bike-placed-in-bradenton-where-cyclist-craig-prather-was-killed-by-a-driver-in-the-bike-lane",
+     "title": "Ghost bike placed in Bradenton where cyclist Craig Prather was killed by a driver in the bike lane",
+     "publisher": "Tampa Bay 28"
+    },
+    {
+     "url": "https://www.mysuncoast.com/2026/09/15/ghost-bike-memorial-marks-site-cyclists-death/",
+     "title": "Ghost bike memorial marks site of cyclist's death",
+     "publisher": "WWSB",
+     "date": "2026-09-15"
+    }
+   ],
+   "last_seen": "2026-09",
+   "sources": [
+    {
+     "url": "https://www.tampabay28.com/news/region-sarasota-manatee/ghost-bike-placed-in-bradenton-where-cyclist-craig-prather-was-killed-by-a-driver-in-the-bike-lane",
+     "read": "2026-12-26",
+     "says": "Sept 2026: a ghost bike now marks the spot on 53rd Avenue West near 66th Street"
+    },
+    {
+     "url": "https://www.mysuncoast.com/2026/09/15/ghost-bike-memorial-marks-site-cyclists-death/",
+     "read": "2026-12-26",
+     "says": "15 Sept 2026: ghost bike placed for Craig Prather"
+    }
+   ]
+  },
+  {
+   "id": "ghost-david-herman",
+   "name": "David Herman",
+   "status": "standing",
+   "lat": 39.300116,
+   "lon": -76.603764,
+   "placement": "900 block of Ensor Street, Baltimore (US Census geocoder, 900 Ensor St)",
+   "about": "An artist who created the Grey Matter Art Space in Station North, killed while cycling on Ensor Street on July 4, 2025.",
+   "links": [
+    {
+     "url": "https://www.thebanner.com/obituaries/david-herman-artist-obituary-TFYIQ7N65RHXXCO7WQGRHSFXEI",
+     "title": "David Herman, an artist and connector, inspired passion in others",
+     "publisher": "The Baltimore Banner",
+     "date": "2025-08-19"
+    }
+   ],
+   "last_seen": "2025-08",
+   "sources": [
+    {
+     "url": "https://www.youtube.com/watch?v=cKdyhaU57Aw",
+     "read": "2026-12-26",
+     "says": "Video titled 'Ghost bike installed in Baltimore for David Herman'; its description says it was installed August 14, 2025 on the 900 block of Ensor Street"
+    }
+   ],
+   "notes": "Block only, no corner given. Bikemore's own post about it would not open."
+  },
+  {
+   "id": "ghost-dzhoy-zuckerman",
+   "name": "Dzhoy Zuckerman",
+   "status": "standing",
+   "lat": 38.9641,
+   "lon": -77.0162,
+   "placement": "6100 block of 3rd Street NW, as the source says; point is mid-block from the US Census geocoder (6120 3rd St NW), not the bike's own spot",
+   "about": "A well-known member of DC's cycling community who led group rides from a Navy Yard bike shop, shot and killed on 3rd Street NW on July 15, 2023.",
+   "links": [
+    {
+     "url": "https://www.fox5dc.com/news/memorial-held-for-well-known-dc-cyclist-shot-killed-in-northwest",
+     "title": "Memorial ride held for well-known cyclist shot, killed in Northwest DC",
+     "publisher": "FOX 5 DC",
+     "date": "2023-07-16"
+    },
+    {
+     "url": "https://wtop.com/dc/2023/07/wheres-my-friend-riders-remember-bicyclist-who-was-shot-and-killed-in-dc",
+     "title": "‘Where’s my friend?’: Riders remember bicyclist who was shot and killed in DC",
+     "publisher": "WTOP",
+     "date": "2023-07-17"
+    },
+    {
+     "url": "https://dcshrines.blogspot.com/2023/08/ghostbike-for-dzhoy-zuckerman-6100.html",
+     "title": "Ghostbike for Dzhoy Zuckerman | 6100 block of 3rd Street NW DC",
+     "publisher": "Washington's Other Monuments",
+     "date": "2023-08-17"
+    }
+   ],
+   "last_seen": "2023-08",
+   "sources": [
+    {
+     "url": "https://dcshrines.blogspot.com/2023/08/ghostbike-for-dzhoy-zuckerman-6100.html",
+     "read": "2026-12-26",
+     "says": "Post of 17 August 2023 with photos of the ghost bike memorial for Dzhoy Zuckerman in the 6100 block of 3rd Street NW"
+    }
+   ],
+   "notes": "Not in OSM. Block only; the exact pole and side of the street are not given. A local cyclist who was killed there, but not in a traffic crash. 'Standing' rests on the 2023 post; nothing later found."
+  },
+  {
+   "id": "ghost-enzo-marcel-alvarenga",
+   "name": "Enzo Marcel Alvarenga",
+   "status": "standing",
+   "lat": 39.022454,
+   "lon": -77.123445,
+   "placement": "Old Georgetown Road near Cheshire Drive, Bethesda (OSM intersection node)",
+   "about": "A University of Maryland journalism student who covered men's soccer for a student sports site, killed while riding on Old Georgetown Road at Cheshire Drive on June 1, 2022.",
+   "links": [
+    {
+     "url": "https://www.fox5dc.com/news/university-of-maryland-student-struck-and-killed-on-bike-in-north-bethesda",
+     "title": "University of Maryland student struck and killed on bike in North Bethesda",
+     "publisher": "FOX 5 DC",
+     "date": "2022-06-01"
+    },
+    {
+     "url": "https://nbcwashington.com/news/local/bicyclist-struck-and-killed-in-bethesda-was-studying-journalism-at-umd/3068202/",
+     "title": "Bicyclist Struck and Killed in Bethesda Was Studying Journalism at UMD",
+     "publisher": "NBC4 Washington",
+     "date": "2022-06-02"
+    }
+   ],
+   "last_seen": "2023-11",
+   "sources": [
+    {
+     "url": "https://rootchopper.com/2023/11/20/ride-for-your-life-2023/",
+     "read": "2026-12-26",
+     "says": "November 2023 ride down Old Georgetown Road passed the ghost bike of Enzo Alvarenga"
+    },
+    {
+     "url": "https://www.montgomerycountymd.gov/news/montgomery-county-police-investigate-fatal-collision-bethesda-victims-identity-released",
+     "read": "2026-12-26",
+     "says": "Police place the crash at Old Georgetown Road and Cheshire Drive"
+    }
+   ],
+   "notes": "The ghost bike source names the road only; the cross street comes from the police notice of the crash."
+  },
+  {
+   "id": "ghost-gregory-dennis",
+   "name": "Gregory Dennis",
+   "status": "standing",
+   "lat": 38.370589,
+   "lon": -75.615056,
+   "placement": "US 50 (Salisbury Parkway) and Boundary Street, Salisbury (OSM intersection node)",
+   "about": "Killed while riding on Route 50 near Boundary Street in Salisbury on July 20, 2023.",
+   "links": [
+    {
+     "url": "https://www.wmdt.com/2023/07/salisbury-man-killed-in-early-morning-hit-and-run/",
+     "title": "Salisbury man killed in early morning hit and run",
+     "publisher": "WMDT",
+     "date": "2023-07-20"
+    },
+    {
+     "url": "https://www.yahoo.com/news/articles/ghost-bikes-haunt-maryland-roads-175100303.html",
+     "title": "Ghost bikes haunt Maryland roads as somber safety reminders",
+     "publisher": "The Baltimore Sun, via Yahoo News",
+     "date": "2025-10-31"
+    }
+   ],
+   "last_seen": "2025-10",
+   "sources": [
+    {
+     "url": "https://www.yahoo.com/news/articles/ghost-bikes-haunt-maryland-roads-175100303.html",
+     "read": "2026-12-26",
+     "says": "2025: the most recent Salisbury-area ghost bike was placed at Route 50 and Boundary Road for Gregory Dennis"
+    },
+    {
+     "url": "https://www.wmdt.com/2023/07/salisbury-man-killed-in-early-morning-hit-and-run/",
+     "read": "2026-12-26",
+     "says": "Crash on Route 50 east of Boundary Street"
+    }
+   ],
+   "notes": "The article says Boundary Road; OSM and the police say Boundary Street."
+  },
+  {
+   "id": "ghost-jacob-jake-cassell",
+   "name": "Jacob \"Jake\" Cassell",
+   "status": "standing",
+   "lat": 39.010101,
+   "lon": -77.114755,
+   "placement": "Old Georgetown Road and Beech Avenue, Bethesda, southbound side (OSM intersection node)",
+   "about": "A Winston Churchill High School student and the school's Bulldog mascot, struck while riding along Old Georgetown Road near Beech Avenue. He died on August 1, 2019.",
+   "links": [
+    {
+     "url": "https://www.connectionnewspapers.com/news/2019/aug/14/remembering-jake",
+     "title": "Remembering Jake Cassell",
+     "publisher": "Potomac Almanac",
+     "date": "2019-08-14"
+    },
+    {
+     "url": "https://wtop.com/montgomery-county/2019/08/bike-ride-and-rally-to-remember-2-struck-and-killed-on-montgomery-co-roads",
+     "title": "Bike ride and rally honors 2 struck and killed on Montgomery Co. roads",
+     "publisher": "WTOP News",
+     "date": "2019-08-17"
+    },
+    {
+     "url": "https://wtop.com/montgomery-county/2019/09/keepsakes-missing-from-bethesda-ghost-bike-memorial-honoring-teen",
+     "title": "Keepsakes missing from Bethesda ghost bike memorial honoring teen",
+     "publisher": "WTOP News",
+     "date": "2019-09-22"
+    }
+   ],
+   "last_seen": "2023-11",
+   "sources": [
+    {
+     "url": "https://wtop.com/montgomery-county/2019/08/bike-ride-and-rally-to-remember-2-struck-and-killed-on-montgomery-co-roads",
+     "read": "2026-12-26",
+     "says": "Ghost bike installed at Beech Avenue and Old Georgetown Road"
+    },
+    {
+     "url": "https://wtop.com/montgomery-county/2019/09/keepsakes-missing-from-bethesda-ghost-bike-memorial-honoring-teen",
+     "read": "2026-12-26",
+     "says": "The bike leans on a utility pole on the southbound side near Beech Avenue"
+    },
+    {
+     "url": "https://rootchopper.com/2023/11/20/ride-for-your-life-2023/",
+     "read": "2026-12-26",
+     "says": "November 2023 ride passed Jake Cassell's ghost bike"
+    }
+   ]
+  },
+  {
+   "id": "ghost-jacob-schertz",
+   "name": "Jacob Schertz",
+   "status": "standing",
+   "lat": 38.335446,
+   "lon": -75.441247,
+   "placement": "Mount Hermon Road and Sixty Foot Road, Parsonsburg (OSM intersection node)",
+   "about": "A recent Wicomico High School graduate and lifeguard who planned to study mechanical engineering, killed while riding near Parsonsburg on June 29, 2016.",
+   "links": [
+    {
+     "url": "https://www.cbsnews.com/baltimore/news/18-year-old-cyclist-dies-after-being-hit-by-vehicle/",
+     "title": "18-Year-Old Cyclist Dies After Being Hit By Vehicle",
+     "publisher": "CBS Baltimore / AP",
+     "date": "2016-07-05"
+    },
+    {
+     "url": "https://www.yahoo.com/news/articles/ghost-bikes-haunt-maryland-roads-175100303.html",
+     "title": "Ghost bikes haunt Maryland roads as somber safety reminders",
+     "publisher": "The Baltimore Sun, via Yahoo News",
+     "date": "2025-10-31"
+    }
+   ],
+   "last_seen": "2025-10",
+   "sources": [
+    {
+     "url": "https://www.yahoo.com/news/articles/ghost-bikes-haunt-maryland-roads-175100303.html",
+     "read": "2026-12-26",
+     "says": "2025: a memorial was placed at Mount Hermon Road and 60 Foot Road for Jacob Schertz"
+    }
+   ]
+  },
+  {
+   "id": "ghost-jonah-holland",
+   "name": "Jonah Holland",
+   "status": "standing",
+   "lat": 37.4702,
+   "lon": -77.39956,
+   "placement": "Osborne Turnpike near Village Field Lane, Henrico County; point is the OSM junction",
+   "about": "Digital content manager at Lewis Ginter Botanical Garden for 14 years. She was killed while cycling on Osborne Turnpike in Henrico County on August 13, 2022.",
+   "links": [
+    {
+     "url": "https://www.wtvr.com/news/local-news/jonah-holland-celebration-of-life-lewis-ginter-botanical-garden",
+     "title": "The beautiful way Lewis Ginter Botanical Garden is celebrating the life of Jonah Holland",
+     "publisher": "WTVR CBS 6"
+    },
+    {
+     "url": "https://www.wtvr.com/news/local-news/jonah-holland-obit-august-15-2022",
+     "title": "Richmond cycling community in mourning: 'Do it in Jonah's honor'",
+     "publisher": "WTVR CBS 6",
+     "date": "2022-08-15"
+    },
+    {
+     "url": "https://www.wtvr.com/news/local-news/bicyclist-killed-osborne-turnpike-henrico-august-13-2022",
+     "title": "Bicyclist killed, another rider critically injured; SUV driver in custody in Henrico",
+     "publisher": "WTVR CBS 6",
+     "date": "2022-08-13"
+    }
+   ],
+   "last_seen": "2023-05",
+   "sources": [
+    {
+     "url": "https://digital-release.wric.com/?p=1561545",
+     "read": "2026-12-26",
+     "says": "Riders chained a white bike to a tree beside Osborne Turnpike, 17 May 2023."
+    },
+    {
+     "url": "https://www.wtvr.com/news/local-news/bicyclist-killed-osborne-turnpike-henrico-august-13-2022",
+     "read": "2026-12-26",
+     "says": "Places the crash at Osborne Turnpike and Village Field Lane; does not mention a ghost bike"
+    }
+   ],
+   "notes": "The cross street comes from the crash report."
+  },
+  {
+   "id": "ghost-kaleab-yehenew",
+   "name": "Kaleab Yehenew",
+   "status": "standing",
+   "lat": 38.742663,
+   "lon": -76.99191,
+   "placement": "Indian Head Highway (MD 210) and Fort Washington Road, Fort Washington (OSM intersection node)",
+   "about": "Struck while riding on Indian Head Highway near Fort Washington Road on September 1, 2022. He died on September 4.",
+   "links": [
+    {
+     "url": "https://pgpolice.blogspot.com/2022/09/pgpd-investigating-fatal-collision-in.html",
+     "title": "PGPD Investigating Fatal Collision in Fort Washington",
+     "publisher": "Prince George’s County Police Department",
+     "date": "2022-09-06"
+    },
+    {
+     "url": "https://streetcarsuburbs.news/39247/college-park/bicycle-advocates-roll-out-2024-agenda/",
+     "title": "Bicycle advocates roll out 2024 agenda",
+     "publisher": "Streetcar Suburbs News",
+     "date": "2024-01-23"
+    }
+   ],
+   "sources": [
+    {
+     "url": "https://streetcarsuburbs.news/39247/college-park/bicycle-advocates-roll-out-2024-agenda/",
+     "read": "2026-12-26",
+     "says": "Photograph of the ghost bike, captioned as his memorial at Route 210 and Fort Washington Road."
+    }
+   ],
+   "notes": "The corner of the junction is not given.",
+   "last_seen": "2023-05"
+  },
+  {
+   "id": "ghost-kenneth-walker",
+   "name": "Kenneth Walker",
+   "status": "standing",
+   "lat": 38.382534,
+   "lon": -75.61107,
+   "placement": "1100 block of West Road, Salisbury (US Census geocoder, 1100 West Rd)",
+   "about": "Killed while riding on West Road in Salisbury on August 31, 2020.",
+   "links": [
+    {
+     "url": "https://www.wmdt.com/2020/09/bicyclist-hit-and-killed-salisbury-man-arrested/",
+     "title": "Bicyclist hit and killed, Salisbury man arrested",
+     "publisher": "WMDT",
+     "date": "2020-09-03"
+    },
+    {
+     "url": "https://www.yahoo.com/news/articles/ghost-bikes-haunt-maryland-roads-175100303.html",
+     "title": "Ghost bikes haunt Maryland roads as somber safety reminders",
+     "publisher": "The Baltimore Sun, via Yahoo News",
+     "date": "2025-10-31"
+    }
+   ],
+   "last_seen": "2025-10",
+   "sources": [
+    {
+     "url": "https://www.yahoo.com/news/articles/ghost-bikes-haunt-maryland-roads-175100303.html",
+     "read": "2026-12-26",
+     "says": "2025: there is a ghost bike on West Road for Kenneth Walker"
+    },
+    {
+     "url": "https://www.wmdt.com/2020/09/bicyclist-hit-and-killed-salisbury-man-arrested/",
+     "read": "2026-12-26",
+     "says": "Crash in the 1100 block of West Road"
+    }
+   ],
+   "notes": "The ghost bike source gives the road only; the block comes from the crash report."
+  },
+  {
+   "id": "ghost-larry-willis",
+   "name": "Larry Willis",
+   "status": "standing",
+   "lat": 38.995564,
+   "lon": -77.236775,
+   "placement": "In front of the VFW post, 11511 MacArthur Boulevard, Potomac, by the Great Falls Park entrance (US Census geocoder)",
+   "about": "President of the AFL-CIO's Transportation Trades Department, struck while riding on MacArthur Boulevard at the entrance to Great Falls Park in November 2020. He died on November 29.",
+   "links": [
+    {
+     "url": "https://www.connectionnewspapers.com/news/2020/dec/03/bicyclist-dies-injuries-sustained-entrance-great-f",
+     "title": "Bicyclist Dies from Injuries Sustained at Entrance to Great Falls Park: Larry Willis, 53",
+     "publisher": "Connection Newspapers",
+     "date": "2020-12-03"
+    },
+    {
+     "url": "https://wtop.com/montgomery-county/2021/01/memorial-bike-ride-calls-for-changes-to-montgomery-county-intersection",
+     "title": "Memorial bike ride calls for changes to Montgomery County intersection",
+     "publisher": "WTOP News",
+     "date": "2021-01-10"
+    },
+    {
+     "url": "https://mocoshow.com/blog/new-ghost-bike-memorial-honors-bicyclist-killed-in-macarthur-blvd-crash/",
+     "title": "New ‘Ghost Bike’ Memorial Honors Bicyclist Killed in MacArthur Blvd Crash",
+     "publisher": "The MoCo Show",
+     "date": "2021-01-11"
+    }
+   ],
+   "last_seen": "2021-01",
+   "sources": [
+    {
+     "url": "https://mocoshow.com/blog/new-ghost-bike-memorial-honors-bicyclist-killed-in-macarthur-blvd-crash/",
+     "read": "2026-12-26",
+     "says": "Ghost bike placed in front of the VFW post at 11511 MacArthur Blvd"
+    },
+    {
+     "url": "https://wtop.com/montgomery-county/2021/01/memorial-bike-ride-calls-for-changes-to-montgomery-county-intersection",
+     "read": "2026-12-26",
+     "says": "White bike with his name stands outside the MacArthur Boulevard entrance to Great Falls Park"
+    }
+   ],
+   "notes": "Address point, good to a few tens of metres."
+  },
+  {
+   "id": "ghost-william-villavicencio",
+   "name": "William Villavicencio",
+   "status": "standing",
+   "lat": 39.069321,
+   "lon": -77.062229,
+   "placement": "Georgia Avenue (MD 97) at Janet Road, Glenmont/Wheaton (OSM intersection node)",
+   "about": "Struck while crossing Georgia Avenue with his bike at Janet Road in Wheaton on October 23, 2022. His family and friends placed the ghost bike in March 2023.",
+   "links": [
+    {
+     "url": "https://wjla.com/news/local/family-william-villavicencio-montgomery-county-ghost-bike-teen-killed-hit-run-create-memorial-ask-for-safety-increase-dmv-pedestrian-biker-vision-zero",
+     "title": "Family of Montgomery Co. teen killed in hit & run create memorial, ask for safety increase",
+     "publisher": "7News (WJLA)",
+     "date": "2023-03-25"
+    },
+    {
+     "url": "https://wtop.com/maryland/2022/10/bicyclist-dies-in-fatal-georgia-avenue-hit-and-run/",
+     "title": "Bicyclist, 19, hit by car in Georgia Avenue hit and run dies",
+     "publisher": "WTOP News",
+     "date": "2022-10-28"
+    }
+   ],
+   "last_seen": "2023-03",
+   "sources": [
+    {
+     "url": "https://wjla.com/news/local/family-william-villavicencio-montgomery-county-ghost-bike-teen-killed-hit-run-create-memorial-ask-for-safety-increase-dmv-pedestrian-biker-vision-zero",
+     "read": "2026-12-26",
+     "says": "Family and friends installed a ghost bike for him, March 25, 2023, on Georgia Avenue"
+    },
+    {
+     "url": "https://wtop.com/maryland/2022/10/bicyclist-dies-in-fatal-georgia-avenue-hit-and-run/",
+     "read": "2026-12-26",
+     "says": "The crash was on Georgia Avenue at Janet Road"
+    }
+   ],
+   "notes": "The cross street comes from the crash report. A search summary said WABA put the bike at this corner, but I could not find that text on the page."
+  },
+  {
+   "id": "ghost-zarko-peruza",
+   "name": "Zarko Peruza",
+   "status": "standing",
+   "lat": 38.967695,
+   "lon": -76.514929,
+   "placement": "Hilltop Lane near Merryman Road, Annapolis (OSM intersection node)",
+   "about": "A former professional soccer player born in Serbia, killed while biking home from work on Hilltop Lane near Merryman Road on January 24, 2023.",
+   "links": [
+    {
+     "url": "https://www.baltimoresun.com/2023/04/03/ghost-bike-memorial-placed-in-honor-of-zarko-peruza-bicyclist-and-soccer-player-killed-in-annapolis-hit-and-run-crash/",
+     "title": "Ghost bike memorial placed in honor of Zarko Peruza, bicyclist and soccer player killed in Annapolis hit-and-run crash",
+     "publisher": "The Baltimore Sun",
+     "date": "2023-04-03"
+    },
+    {
+     "url": "https://www.eyeonannapolis.net/2023/01/police-identify-bicyclist-killed-in-annapolis-hit-and-run-crash/",
+     "title": "Police Identify Bicyclist Killed in Annapolis Hit-and-Run Crash",
+     "publisher": "Eye On Annapolis",
+     "date": "2023-01-26"
+    }
+   ],
+   "last_seen": "2023-04",
+   "sources": [
+    {
+     "url": "https://www.baltimoresun.com/2023/04/03/ghost-bike-memorial-placed-in-honor-of-zarko-peruza-bicyclist-and-soccer-player-killed-in-annapolis-hit-and-run-crash/",
+     "read": "2026-12-26",
+     "says": "White bike chained to a telephone pole on Hilltop Lane, near the spot by Merryman Road"
+    },
+    {
+     "url": "https://www.yahoo.com/news/articles/ghost-bikes-haunt-maryland-roads-175100303.html",
+     "read": "2026-12-26",
+     "says": "2025 article lists his ghost bike among those placed in Annapolis"
+    }
+   ]
+  },
+  {
+   "id": "ghost-zhen-xiu-chen",
+   "name": "Zhen Xiu Chen",
+   "status": "standing",
+   "lat": 39.125995,
+   "lon": -77.182882,
+   "placement": "Southwest corner of MD 355 (South Frederick Avenue) and South Westland Drive, Gaithersburg (OSM intersection node)",
+   "about": "Killed while riding at South Frederick Avenue and South Westland Drive in Gaithersburg on January 14, 2022.",
+   "links": [
+    {
+     "url": "https://wtop.com/montgomery-county/2022/01/cyclist-dies-after-being-struck-by-trash-truck-in-gaithersburg",
+     "title": "Cyclist dies after being struck by trash truck in Gaithersburg",
+     "publisher": "WTOP News",
+     "date": "2022-01-15"
+    },
+    {
+     "url": "https://mocoshow.com/2022/01/14/detectives-investigating-fatal-collision-involving-bicyclist-and-trash-collection-truck-that-occurred-friday-morning-in-gaithersburg-update/",
+     "title": "Victim’s Identity Released in Fatal Collision Involving Bicyclist and Trash Collection Truck That Occurred Friday Morning in Gaithersburg",
+     "publisher": "The MoCo Show",
+     "date": "2022-01-14"
+    }
+   ],
+   "last_seen": "2022-01",
+   "sources": [
+    {
+     "url": "https://www.rockvillebikehub.org/post/rbh-donates-a-ghost-bike",
+     "read": "2026-12-26",
+     "says": "Bike Hub gave the bike for a ghost bike installed January 2022 on the southwest corner of 355 and S Westland Drive; links to the news story"
+    },
+    {
+     "url": "https://bethesdamagazine.com/bethesda-beat/police-fire/police-identify-gaithersburg-bicyclist-who-died-after-crash-with-trash-collection-truck/",
+     "read": "2026-12-26",
+     "says": "The linked story names Zhen Xiu Chen, at South Frederick Avenue near South Westland Drive"
+    }
+   ],
+   "notes": "The Bike Hub page does not print the name; it comes from the story it links to."
+  },
+  {
+   "id": "ghost-aleksander-teimouri",
+   "name": "Aleksander Teimouri",
+   "status": "unverified",
+   "lat": 40.697519,
+   "lon": -80.125958,
+   "placement": "OSM junction of Rochester Rd and Haine School Rd, Cranberry Township; fastened to a lamp post there",
+   "last_seen": "2020-07",
+   "sources": [
+    {
+     "url": "https://www.butlereagle.com/?p=47184",
+     "read": "2026-12-26",
+     "says": "July 2020: his ghost bike was at the intersection of Rochester and Haine School roads until it was stolen"
+    },
+    {
+     "url": "https://butlerradio.com/?p=34253857",
+     "read": "2026-12-26",
+     "says": "30 July 2020: the ghost bike is back at its location"
+    }
+   ],
+   "notes": "Also called Alek. Stolen and returned in July 2020; nothing later found."
+  },
+  {
+   "id": "ghost-anthony-stephen-chianese",
+   "name": "Anthony Stephen Chianese",
+   "status": "unverified",
+   "lat": 40.183473,
+   "lon": -79.510095,
+   "placement": "ghostbikes.org's own coordinates, on Route 981 just south of Neidehiser Rd, Mount Pleasant Township",
+   "last_seen": "2010",
+   "sources": [
+    {
+     "url": "https://www.ghostbikes.org/ghostbikes.org/pittsburgh/anthony-stephen-chianese/index.html",
+     "read": "2026-12-26",
+     "says": "Ghost bike installed by fellow riders on Route 981, south of Neidehiser Rd"
+    },
+    {
+     "url": "https://www.ghostbikes.org/ghostbikes.org/ghostbikemap/Pittsburgh/index.html",
+     "read": "2026-12-26",
+     "says": "Map marker at 40.183473, -79.510095"
+    }
+   ],
+   "notes": "Nothing recent found."
+  },
+  {
+   "id": "ghost-arthur-john-martin",
+   "name": "Arthur \"John\" Martin",
+   "status": "unverified",
+   "lat": 39.568425,
+   "lon": -77.153594,
+   "placement": "Green Valley Road (MD 75) and Shepherds Mill Road, Union Bridge, Carroll County (OSM intersection node)",
+   "sources": [
+    {
+     "url": "https://www.bikemaryland.org/wp-content/uploads/2015/08/Bike-Maryland-Press-Release-150821-John-Martin-Memorial-Bike-Placement.pdf",
+     "read": "2026-12-26",
+     "says": "Family will place a ghost bike at this intersection on August 24, 2015"
+    }
+   ],
+   "notes": "Announcement only; no report found that it was placed."
+  },
+  {
+   "id": "ghost-blake-rohrbough",
+   "name": "Blake Rohrbough",
+   "status": "unverified",
+   "lat": 38.714895,
+   "lon": -77.794721,
+   "placement": "Corner of Alexandria Pike and Horner Street, Warrenton; point is the OSM junction",
+   "last_seen": "2019-06",
+   "sources": [
+    {
+     "url": "https://www.fauquier.com/news/ghost-bike-on-alexandria-pike-memorializes-cyclist-who-was-killed/article_83f71b5c-9a00-11e9-aadb-93acd7496b0a.html",
+     "read": "2026-12-26",
+     "says": "Ghost bike installed at the corner of Alexandria Pike and Horner Street on June 28, 2019"
+    }
+   ],
+   "notes": "No source after 2019."
+  },
+  {
+   "id": "ghost-brian-utne",
+   "name": "Brian Utne",
+   "status": "unverified",
+   "lat": 37.155371,
+   "lon": -76.446236,
+   "placement": "Lakeside Drive at Yorkville Road, York County; point is the OSM junction",
+   "last_seen": "2018-11",
+   "sources": [
+    {
+     "url": "https://wydaily.com/latest/local/2018/11/02/death-of-bicyclist-brings-safety-concerns-to-forefront-in-york-county/",
+     "read": "2026-12-26",
+     "says": "Mourners placed a ghost bike at the site"
+    },
+    {
+     "url": "https://wydaily.com/latest/local/2018/10/25/bicyclist-killed-in-york-county-hit-and-run-thursday-night/",
+     "read": "2026-12-26",
+     "says": "The site was Lakeside Drive at Yorkville Road"
+    },
+    {
+     "url": "https://wydaily.com/latest/local/2019/09/16/a-year-after-the-death-of-a-cyclist-in-york-county-concerns-for-safety-remain/",
+     "read": "2026-12-26",
+     "says": "Repeats that a ghost bike was placed at the scene"
+    }
+   ],
+   "notes": "The junction comes from the crash report, not the ghost bike reports."
+  },
+  {
+   "id": "ghost-christopher-benton",
+   "name": "Christopher Benton",
+   "status": "unverified",
+   "lat": 38.780991,
+   "lon": -77.062315,
+   "placement": "Southeast corner of Fort Hunt Road and Belle Haven Road, Fairfax County; point is the OSM junction",
+   "last_seen": "2010-12",
+   "sources": [
+    {
+     "url": "https://ghostbikes.org/ghostbikes.org/fairfax/chris-benton/index.html",
+     "read": "2026-12-26",
+     "says": "Ghost bike placed at the southeast corner of Fort Hunt and Belle Haven roads"
+    },
+    {
+     "url": "https://fabb-bikes.blogspot.com/2010/12/",
+     "read": "2026-12-26",
+     "says": "FABB placed a ghost bike at the corner of Fort Hunt and Belle Haven Roads"
+    },
+    {
+     "url": "https://www.fcnp.com/2010/12/06/bike-memorial-placed-in-honor-of-christopher-benton",
+     "read": "2026-12-26",
+     "says": "Ghost bike placed at the site"
+    }
+   ],
+   "notes": "No source after 2010."
+  },
+  {
+   "id": "ghost-daniel-duncan",
+   "name": "Daniel Duncan",
+   "status": "unverified",
+   "lat": 38.934026,
+   "lon": -80.258989,
+   "placement": "ghostbikes.org's own coordinates, on WV Route 20 near Hinkleville, Upshur County",
+   "last_seen": "2008",
+   "sources": [
+    {
+     "url": "https://www.ghostbikes.org/ghostbikes.org/buckhannon/daniel-duncan/index.html",
+     "read": "2026-12-26",
+     "says": "Ghost bike installed by his friends at the crash spot, Route 20 near Hinkleville"
+    },
+    {
+     "url": "https://www.ghostbikes.org/ghostbikes.org/ghostbikemap/Buckhannon/index.html",
+     "read": "2026-12-26",
+     "says": "Map marker at 38.934026, -80.258989"
+    }
+   ],
+   "notes": "Nothing recent found."
+  },
+  {
+   "id": "ghost-daniel-hersh",
+   "name": "Daniel Hersh",
+   "status": "unverified",
+   "lat": 36.911731,
+   "lon": -76.067877,
+   "placement": "Shore Drive near Great Neck Road, Virginia Beach; ghostbikes.org's own coordinates",
+   "last_seen": "2009-09",
+   "sources": [
+    {
+     "url": "https://ghostbikes.org/ghostbikes.org/virginia-beach/index.html",
+     "read": "2026-12-26",
+     "says": "Reprints the April 2009 Virginian-Pilot report of the ghost bike being locked to a pole near a gas station on Shore Drive"
+    },
+    {
+     "url": "https://ghostbikes.org/ghostbikes.org/ghostbikemap/Virginia%2bBeach/index.html",
+     "read": "2026-12-26",
+     "says": "Marker coordinates"
+    },
+    {
+     "url": "https://shareshoredrive.blogspot.com/2009/09",
+     "read": "2026-12-26",
+     "says": "The city was asked in September 2009 to take the ghost bike down"
+    }
+   ],
+   "notes": "May have been removed after the 2009 request; no source says. ghostbikes.org's listing gives 2010, the newspaper report is from April 2009."
+  },
+  {
+   "id": "ghost-darnestown-quince-orchard",
+   "status": "unverified",
+   "lat": 39.117889,
+   "lon": -77.252569,
+   "placement": "Darnestown Road (MD 28) and Quince Orchard Road (MD 124), Gaithersburg (OSM intersection node)",
+   "last_seen": "2015-02",
+   "sources": [
+    {
+     "url": "https://www.bikemaryland.org/driver-charged-for-death-of-andrew-malizio/",
+     "read": "2026-12-26",
+     "says": "Two ghost bikes were already in place at this intersection, in an article about Andrew Malizio"
+    }
+   ],
+   "notes": "TWO bikes here. One is probably for Andrew Malizio, but the source does not say whom either honours, so no name is given. His crash was just east, at the Shops at Potomac Valley. Date of the visit is taken from the 2015 charge report."
+  },
+  {
+   "id": "ghost-elizabeth-shattuck",
+   "name": "Elizabeth Shattuck",
+   "status": "unverified",
+   "lat": 38.837702,
+   "lon": -77.155405,
+   "placement": "Near Columbia Pike at Ashwood Place, by Barcroft Plaza, Fairfax County; point is the OSM junction",
+   "last_seen": "2012-11",
+   "sources": [
+    {
+     "url": "https://fabb-bikes.blogspot.com/2012/11/",
+     "read": "2026-12-26",
+     "says": "FABB placed a ghost bike near Ashwood Place and Columbia Pike, naming her"
+    }
+   ],
+   "notes": "No source after 2012."
+  },
+  {
+   "id": "ghost-gregory-mccullom",
+   "name": "Gregory McCullom",
+   "status": "unverified",
+   "lat": 38.811232,
+   "lon": -76.810049,
+   "placement": "William Beanes Road near Federal Court, Upper Marlboro (OSM intersection node)",
+   "sources": [
+    {
+     "url": "https://www.wusa9.com/article/news/local/maryland/ghost-bike-memorial-ceremony-gregory-mccullom/65-00b9411a-ecc3-4123-ad65-2478c0c245cc",
+     "read": "2026-12-26",
+     "says": "Not read (403), only its headline: a ghost bike memorial ceremony for him."
+    },
+    {
+     "url": "https://thebaynet.com/bicyclist-fatally-struck-by-vehicle-in-upper-marlboro/",
+     "read": "2026-12-26",
+     "says": "Places the July 2023 crash at William Beanes Road and Federal Court (does not mention a ghost bike)"
+    }
+   ],
+   "notes": "Not to be shown until a source that opens says where the ghost bike is. Federal Court meets the road twice."
+  },
+  {
+   "id": "ghost-j-cecil-jarvis",
+   "name": "J. Cecil Jarvis",
+   "status": "unverified",
+   "lat": 38.977397,
+   "lon": -80.42262,
+   "placement": "ghostbikes.org's own coordinates, given for Skin Creek Rd, Lewis County",
+   "last_seen": "2008",
+   "sources": [
+    {
+     "url": "https://www.ghostbikes.org/ghostbikes.org/buckhannon/index.html",
+     "read": "2026-12-26",
+     "says": "Ghost bikes were installed near Buckhannon for Daniel Duncan and J. Cecil Jarvis in 2008"
+    },
+    {
+     "url": "https://www.ghostbikes.org/ghostbikes.org/buckhannon/j-cecil-jarvis/index.html",
+     "read": "2026-12-26",
+     "says": "Location: Skin Creek Road, Lewis County"
+    },
+    {
+     "url": "https://www.ghostbikes.org/ghostbikes.org/ghostbikemap/Buckhannon/index.html",
+     "read": "2026-12-26",
+     "says": "Map marker at 38.977397, -80.422620"
+    }
+   ],
+   "notes": "Nothing recent found; the marker may be approximate."
+  },
+  {
+   "id": "ghost-james-price",
+   "name": "James Price",
+   "status": "unverified",
+   "lat": 40.447437,
+   "lon": -79.895743,
+   "placement": "ghostbikes.org's own coordinates, on Penn Ave near Penfield Ct, Point Breeze, Pittsburgh",
+   "last_seen": "2012-07",
+   "sources": [
+    {
+     "url": "https://www.ghostbikes.org/ghostbikes.org/pittsburgh/james-price/index.html",
+     "read": "2026-12-26",
+     "says": "Ghost bike dedicated to James Price on 30 July 2012; gives the address as 5701 Penn Ave"
+    },
+    {
+     "url": "https://www.ghostbikes.org/ghostbikes.org/ghostbikemap/Pittsburgh/index.html",
+     "read": "2026-12-26",
+     "says": "Map marker for James Price at 40.447437, -79.895743"
+    },
+    {
+     "url": "https://bikepgh.org/2012/07/25/hit-and-run-claims-the-life-of-46-year-old-homewood-resident-riding-a-bicycle-on-penn-ave-in-point-breeze/",
+     "read": "2026-12-26",
+     "says": "Crash was on Penn Ave at Penfield Ct in Point Breeze"
+    }
+   ],
+   "notes": "Probably gone: a search snippet of a 2019 BikePGH message board thread says the Penn Ave bike by the food co-op lot is no longer there, but the page returned error 500. The 5701 address is 3 km west and contradicts the site's own marker and the crash location, so it was not used."
+  },
+  {
+   "id": "ghost-janet-lofranco",
+   "name": "Janet LoFranco",
+   "status": "unverified",
+   "lat": 26.449487,
+   "lon": -81.788842,
+   "placement": "Centre of the OSM junction of Three Oaks Pkwy and Estero Pkwy, Estero",
+   "last_seen": "2011-06",
+   "sources": [
+    {
+     "url": "https://www.ghostbikes.org/ghostbikes.org/press/ghost-bikes-mark-lee-county-fatalities-their-source-mystery-their-mission-awareness/index.html",
+     "read": "2026-12-26",
+     "says": "June 2011: a ghost bike stands at Three Oaks and Estero parkways where Janet LoFranco died"
+    }
+   ],
+   "notes": "Nothing after 2011 found; probably gone."
+  },
+  {
+   "id": "ghost-john-fauerby-and-lynne-rosenbusch",
+   "name": "John Fauerby and Lynne Rosenbusch",
+   "status": "unverified",
+   "lat": 38.618635,
+   "lon": -76.529955,
+   "placement": "Tobacco Road near Tobacco Lane, Chesapeake Beach, tied to a telephone pole (OSM intersection node)",
+   "last_seen": "2015-11",
+   "sources": [
+    {
+     "url": "https://www.somdnews.com/recorder/news/local/cyclists-gather-to-remember-couple-killed-in-chesapeake-beach/article_c132bfce-854e-5b34-8dcf-fda455ff7d94.html",
+     "read": "2026-12-26",
+     "says": "White tandem with both names tied to a telephone pole on Tobacco Road; crash near Tobacco Lane"
+    },
+    {
+     "url": "https://thebaynet.com/cyclistsremembercouplewithride-html/",
+     "read": "2026-12-26",
+     "says": "White tandem placed on Tobacco Road"
+    }
+   ],
+   "notes": "One tandem for two people. The 2025 article says only that there are ghost bikes in Calvert County."
+  },
+  {
+   "id": "ghost-kenneth-craver",
+   "name": "Kenneth Craver",
+   "status": "unverified",
+   "lat": 36.865886,
+   "lon": -76.13188,
+   "placement": "Witchduck Road, Virginia Beach; ghostbikes.org's own coordinates, no cross street given",
+   "last_seen": "2010",
+   "sources": [
+    {
+     "url": "https://ghostbikes.org/ghostbikes.org/virginia-beach/index.html",
+     "read": "2026-12-26",
+     "says": "Two ghost bikes were installed in Virginia Beach in 2010"
+    },
+    {
+     "url": "https://ghostbikes.org/ghostbikes.org/ghostbikemap/Virginia%2bBeach/index.html",
+     "read": "2026-12-26",
+     "says": "Marker coordinates for Kenneth Craver"
+    },
+    {
+     "url": "https://ghostbikes.org/ghostbikes.org/virginia-beach/kenneth-craver/index.html",
+     "read": "2026-12-26",
+     "says": "Location: Witchduck Road"
+    }
+   ],
+   "notes": "Weak: rests on ghostbikes.org alone, and his own page does not describe the bike."
+  },
+  {
+   "id": "ghost-kevin-bragg",
+   "name": "Kevin Bragg",
+   "status": "unverified",
+   "lat": 36.91677,
+   "lon": -76.2284,
+   "placement": "1700 block of East Little Creek Road, Norfolk; Census geocoder, middle of the block",
+   "last_seen": "2009-07",
+   "sources": [
+    {
+     "url": "https://fotobywes.blogspot.com/search?q=bragg",
+     "read": "2026-12-26",
+     "says": "Crash was in the 1700 block of East Little Creek Road; ghost bike to be placed on Little Creek Road"
+    },
+    {
+     "url": "https://fotobywes.blogspot.com/2009/07/",
+     "read": "2026-12-26",
+     "says": "The ride set up two memorial ghost bikes"
+    }
+   ],
+   "notes": "Known only to the block."
+  },
+  {
+   "id": "ghost-lloyd-jay-kirby-jr",
+   "name": "Lloyd \"Jay\" Kirby Jr.",
+   "status": "unverified",
+   "lat": 38.742308,
+   "lon": -75.149476,
+   "placement": "Route 1 northbound at Kings Highway, Lewes (OSM intersection node)",
+   "last_seen": "2020-09",
+   "sources": [
+    {
+     "url": "https://capegazette.com/article/x/207892",
+     "read": "2026-12-26",
+     "says": "September 2020: ghost bike reinstalled along Route 1 northbound at the Kings Highway intersection"
+    },
+    {
+     "url": "https://www.capegazette.com/article/ghost-bike/189832",
+     "read": "2026-12-26",
+     "says": "2019: the first bike was taken out of the median by the state"
+    }
+   ],
+   "notes": "The first bike (2019) was removed; this is the second one. Large junction, so the point may be off by 100 m or so."
+  },
+  {
+   "id": "ghost-matt-king",
+   "name": "Matt King",
+   "status": "unverified",
+   "lat": 38.030625,
+   "lon": -78.486584,
+   "placement": "West Main Street at Fourth Street, Charlottesville; point is the OSM junction and matches the source's marker",
+   "last_seen": "2010-04",
+   "sources": [
+    {
+     "url": "https://ghostbikes.org/ghostbikes.org/charlottesville/index.html",
+     "read": "2026-12-26",
+     "says": "A ghost bike was installed for Matt King in Charlottesville"
+    },
+    {
+     "url": "https://ghostbikes.org/ghostbikes.org/charlottesville/matt-king/index.html",
+     "read": "2026-12-26",
+     "says": "Location: Fourth and West Main streets"
+    },
+    {
+     "url": "https://c-ville.com/?p=11634",
+     "read": "2026-12-26",
+     "says": "Photo of a memorial bicycle at West Main and Fourth, naming Matthew King"
+    }
+   ],
+   "notes": "No source after 2010."
+  },
+  {
+   "id": "ghost-michael-holmes",
+   "name": "Michael Holmes",
+   "status": "unverified",
+   "lat": 36.9329,
+   "lon": -76.253714,
+   "placement": "Tidewater Drive at Bayview Boulevard, Norfolk; point is the OSM junction",
+   "last_seen": "2009-07",
+   "sources": [
+    {
+     "url": "https://fotobywes.blogspot.com/2009/06/",
+     "read": "2026-12-26",
+     "says": "Ghost bikes to go on Tidewater Drive and Little Creek Road for Holmes and Bragg; an earlier post is headed Tidewater Drive and Bayview Boulevard"
+    },
+    {
+     "url": "https://fotobywes.blogspot.com/2009/07/",
+     "read": "2026-12-26",
+     "says": "The ride set up two memorial ghost bikes"
+    },
+    {
+     "url": "https://archive.vabike.org/ghost-bike-critical-mass-ride-norfolk/",
+     "read": "2026-12-26",
+     "says": "Announces ghost bikes at the spots for Holmes and Bragg"
+    }
+   ],
+   "notes": "Cross street comes from the crash post, not the ghost bike post."
+  },
+  {
+   "id": "ghost-patricia-trish-cunningham",
+   "name": "Patricia \"Trish\" Cunningham",
+   "status": "unverified",
+   "lat": 38.941249,
+   "lon": -76.602002,
+   "placement": "Riva Road near Beards Point Road, Davidsonville/Edgewater (OSM intersection node)",
+   "last_seen": "2025-10",
+   "sources": [
+    {
+     "url": "https://www.baltimoresun.com/maryland/anne-arundel/bs-xpm-2013-09-27-bal-bike-ride-saturday-to-honor-crosscountry-coach-20130927-story.html",
+     "read": "2026-12-26",
+     "says": "The site, on Riva Road near Beards Point Road, will be marked with a white ghost bike"
+    },
+    {
+     "url": "https://ghostbikes.org/ghostbikes.org/annapolis/patricia-carolyn-naughton-cunningham-%e2%80%9ctrish%e2%80%9d/index.html",
+     "read": "2026-12-26",
+     "says": "A white ghost bike sits on the side of Riva Road"
+    },
+    {
+     "url": "https://www.yahoo.com/news/articles/ghost-bikes-haunt-maryland-roads-175100303.html",
+     "read": "2026-12-26",
+     "says": "2025 article recalls the ghost bike placed on Riva Road in 2013"
+    }
+   ],
+   "notes": "Weak 'standing': the 2025 article tells of the 2013 placing and does not say outright that it is still there."
+  },
+  {
+   "id": "ghost-taylor-lee-banks",
+   "name": "Taylor Lee Banks",
+   "status": "unverified",
+   "lat": 40.629724,
+   "lon": -80.245411,
+   "placement": "Census geocoder, 102 Baker St, Aliquippa, just off Route 51: the stop where the bike was dedicated",
+   "last_seen": "2014-11",
+   "sources": [
+    {
+     "url": "https://bikepgh.org/2014/11/11/memorial-ride-honoring-taylor-lee-banks-sun-nov-16/",
+     "read": "2026-12-26",
+     "says": "Ride stops at 102 Baker St, off Route 51, to dedicate a ghost bike, then passes the crash site near the West Aliquippa bridge"
+    },
+    {
+     "url": "https://rustyredriding.blogspot.com/2014/11/memorial-bike-ride.html",
+     "read": "2026-12-26",
+     "says": "Eyewitness account of the ghost bike being walked to its place in Aliquippa"
+    }
+   ],
+   "notes": "The bike may stand along Route 51 rather than at the address itself."
+  },
+  {
+   "id": "ghost-arthur-bell",
+   "name": "Arthur Bell",
+   "status": "unplaced",
+   "placement": "Route 51 near Aliquippa; no cross street given",
+   "last_seen": "2015-09",
+   "sources": [
+    {
+     "url": "https://www.cbsnews.com/pittsburgh/news/cyclist-memorial-beaver-county",
+     "read": "2026-12-26",
+     "says": "Sept 2015: the ghost bike will be a permanent fixture on Route 51"
+    },
+    {
+     "url": "https://www.change.org/p/ask-governor-wolf-to-support-improved-cycling-safety-infrastructure-on-pa-route-51",
+     "read": "2026-12-26",
+     "says": "A ghost bike for Arthur Bell was placed at the collision site at the 12 Sept 2015 dedication"
+    }
+   ]
+  },
+  {
+   "id": "ghost-brandon-ortmann",
+   "name": "Brandon Ortmann",
+   "status": "unplaced",
+   "placement": "Steubenville Pike area, North Fayette Township; no cross street given",
+   "last_seen": "2015-11",
+   "sources": [
+    {
+     "url": "https://www.cbsnews.com/pittsburgh/news/memorial-bike-ride-held-for-victim-of-unsolved-hit-and-run/",
+     "read": "2026-12-26",
+     "says": "Nov 2015: ghost bike at the memorial ride, to be positioned a little further down the road"
+    }
+   ],
+   "notes": "A search snippet of a 2019 BikePGH thread mentions a ghost bike on Old Steubenville Pike near Hankey Farms, without a name; the page returned error 500."
+  },
+  {
+   "id": "ghost-burgess-johnson",
+   "name": "Burgess Johnson",
+   "status": "unplaced",
+   "placement": "No final location in the sources: they give a dedication at the Anacostia Library, 1800 Good Hope Rd SE, not where the bike was then locked",
+   "last_seen": "2017-08",
+   "sources": [
+    {
+     "url": "https://waba.org/wp-content/uploads/2017/08/Burgess-Johnson-Memorial-Press-Release-2.pdf",
+     "read": "2026-12-26",
+     "says": "WABA release: family to dedicate a ghost bike at the Anacostia Library on 5 August 2017; crash was in the 2600 block of 29th Street SE"
+    },
+    {
+     "url": "https://dcist.com/story/17/08/04/family-of-cylist-killed-by-hit-and",
+     "read": "2026-12-26",
+     "says": "Announces the dedication of a white-painted bike outside the library; puts the crash at 29th and Erie Streets SE"
+    }
+   ],
+   "notes": "Both sources were written before the event. Neither says the bike was placed at 29th and Erie Streets SE, so that corner is not used."
+  },
+  {
+   "id": "ghost-debra-purcaro",
+   "name": "Debra Purcaro",
+   "status": "unplaced",
+   "placement": "North River Road, Alva; no cross street given",
+   "last_seen": "2021-03",
+   "sources": [
+    {
+     "url": "https://www.winknews.com/2021/03/21/memorial-bike-ride-held-for-alva-hit-and-run-victim/",
+     "read": "2026-12-26",
+     "says": "The Caloosa Riders placed a ghost bike at the crash site on North River Road"
+    }
+   ]
+  },
+  {
+   "id": "ghost-kenneth-macdonald",
+   "name": "Kenneth MacDonald",
+   "status": "unplaced",
+   "placement": "US 41 near 'The Ship', at the Bonita Springs city limits; no cross street given",
+   "last_seen": "2011-06",
+   "sources": [
+    {
+     "url": "https://www.ghostbikes.org/ghostbikes.org/press/ghost-bikes-mark-lee-county-fatalities-their-source-mystery-their-mission-awareness/index.html",
+     "read": "2026-12-26",
+     "says": "June 2011: a ghost bike stands near 'The Ship' on US 41 where Kenneth MacDonald died"
+    }
+   ],
+   "notes": "Nothing after 2011 found; probably gone."
+  },
+  {
+   "id": "ghost-odenton",
+   "status": "unplaced",
+   "placement": "Odenton, Anne Arundel County; no road given",
+   "sources": [
+    {
+     "url": "https://www.yahoo.com/news/articles/ghost-bikes-haunt-maryland-roads-175100303.html",
+     "read": "2026-12-26",
+     "says": "Alex Pline says there are other ghost bikes in Odenton and Calvert County"
+    }
+   ],
+   "notes": "No name or road found."
+  },
+  {
+   "id": "ghost-stan-miller-stanton-miller-jr",
+   "name": "Stan Miller (Stanton Miller Jr.)",
+   "status": "unplaced",
+   "placement": "Side of Ridge Road, Damascus/Germantown area; no cross street in any source",
+   "sources": [
+    {
+     "url": "https://whatsyourgrief.com/ghost-bike-photographing-symbols/",
+     "read": "2026-12-26",
+     "says": "Photo and text: ghost bike on the side of Ridge Road in Damascus for Stan Miller"
+    },
+    {
+     "url": "https://www.nbcwashington.com/news/local/ghost-bikes-mark-spots-where-cyclists-died/1873586/",
+     "read": "2026-12-26",
+     "says": "2010: a ghost bike is at the site of the June 25 death in Germantown (no name given)"
+    }
+   ],
+   "notes": "Would be 'unverified' if placed. A Waymarking page exists according to the blog; I did not find it."
+  },
+  {
+   "id": "ghost-taylor-mehalcik",
+   "name": "Taylor Mehalcik",
+   "status": "unplaced",
+   "placement": "Eden Park Blvd, McKeesport; no corner given",
+   "last_seen": "2025-11",
+   "sources": [
+    {
+     "url": "https://bikepgh.org/2025/11/17/recap-honoring-the-neighbors-weve-lost-and-calling-for-safer-streets-world-day-of-remembrance-wdor-nov-17-2025/",
+     "read": "2026-12-26",
+     "says": "Photo caption: ghost bike memorial for Taylor Mehalcik, killed on Eden Park Blvd in McKeesport"
+    },
+    {
+     "url": "https://bikepgh.org/2026/10/23/honor-traffic-victims-on-world-day-of-remembrance-2026-walk-with-us-this-november/",
+     "read": "2026-12-26",
+     "says": "Same photo and caption, Oct 2026"
+    }
+   ],
+   "notes": "Exists, but the sources do not say where on Eden Park Blvd the bike stands. News search results put the crash in the 600 block."
+  },
+  {
+   "id": "ghost-tom-draper",
+   "name": "Tom Draper",
+   "status": "unplaced",
+   "placement": "Sussex County; the ghost bike source gives no road",
+   "last_seen": "2025-10",
+   "sources": [
+    {
+     "url": "https://www.yahoo.com/news/articles/ghost-bikes-haunt-maryland-roads-175100303.html",
+     "read": "2026-12-26",
+     "says": "2025: a ghost bike was placed in Sussex County, Delaware, for Tom Draper"
+    },
+    {
+     "url": "https://www.wboc.com/archive/updated-wboc-owner-tom-draper-passes-away-following-crash/article_c9de2466-6379-52ca-878f-d3dc5789b589.html",
+     "read": "2026-12-26",
+     "says": "Crash on Slaughter Beach Road about a quarter mile east of Wells Road, near Milford (no ghost bike mentioned)"
+    }
+   ],
+   "notes": "Probably at the crash site; the Slaughter Beach Road and Wells Road corner is 38.88747, -75.32534 in OSM. Not placed because no source puts the bike there."
+  },
+  {
+   "id": "ghost-donald-parker",
+   "name": "Donald Parker",
+   "status": "removed",
+   "lat": 40.545937,
+   "lon": -79.901281,
+   "placement": "OSM junction of Harts Run Rd and Dorseyville Rd, Indiana Township",
+   "last_seen": "2010-07",
+   "sources": [
+    {
+     "url": "https://bikepgh.org/2010/07/26/trib-family-questions-removal-of-indiana-township-roadside-memorial/",
+     "read": "2026-12-26",
+     "says": "Ghost bike stood at Dorseyville and Harts Run roads until 6 July 2010; PennDOT took it down"
+    }
+   ],
+   "notes": "ghostbikes.org and a 2016 blog still list it, but do not report a replacement. Also written Don Parker."
+  },
+  {
+   "id": "ghost-john-pearson",
+   "name": "John Pearson",
+   "status": "removed",
+   "lat": 40.388242,
+   "lon": -79.988321,
+   "placement": "OSM junction of Overbrook Blvd and Almont St, Carrick, Pittsburgh",
+   "last_seen": "2026-08",
+   "sources": [
+    {
+     "url": "https://bikepgh.org/2013/06/27/tuesday-july-2-ghost-bike-lock-up-planned-for-john-pearson-cyclist-killed-in-carrick/",
+     "read": "2026-12-26",
+     "says": "Ghost bike lock-up on 2 July 2013 at Overbrook Blvd and Almont St"
+    },
+    {
+     "url": "https://www.wpxi.com/news/local/memorial-man-hit-killed-while-riding-bike-pittsburgh-vanishes-his-daughter-seeks-answers/P73TTYEYSFEGHPUYZR4BUYAQZU/",
+     "read": "2026-12-26",
+     "says": "26 Aug 2026: the ghost bike at that corner had vanished after more than a decade"
+    }
+   ],
+   "notes": "Disappeared August 2026; who took it is unknown. May be replaced, worth rechecking."
+  },
+  {
+   "id": "ghost-jonny-z-jon-zanin",
+   "name": "Jonny Z (Jon Zanin)",
+   "status": "removed",
+   "placement": "Boulevard Bridge (Nickel Bridge), Richmond; no exact spot given",
+   "sources": [
+    {
+     "url": "https://ghostbikes.org/ghostbikes.org/richmond/jon-zanin/index.html",
+     "read": "2026-12-26",
+     "says": "The ghost bike has since been removed"
+    },
+    {
+     "url": "https://ghostbikes.org/ghostbikes.org/richmond/index.html",
+     "read": "2026-12-26",
+     "says": "A ghost bike ceremony was held on Dec 30"
+    }
+   ],
+   "notes": "No date given for the removal."
+  },
+  {
+   "id": "ghost-timothy-holden",
+   "name": "Timothy Holden",
+   "status": "removed",
+   "lat": 38.964981,
+   "lon": -77.123243,
+   "placement": "6100 block of Massachusetts Avenue, Bethesda (US Census geocoder)",
+   "last_seen": "2016-05",
+   "sources": [
+    {
+     "url": "https://www.nbcwashington.com/news/local/ghost-bike-stolen-in-montgomery-county/2073745",
+     "read": "2026-12-26",
+     "says": "The ghost bike in the 6100 block of Massachusetts Avenue was stolen"
+    },
+    {
+     "url": "https://wtop.com/montgomery-county/2016/06/ghost-bike-honoring-navy-seal-stolen-from-memorial-in-bethesda",
+     "read": "2026-12-26",
+     "says": "Police say the ghost bike was stolen"
+    }
+   ],
+   "notes": "No report found of a replacement."
+  },
+  {
+   "id": "ghost-tracey-kleinpell",
+   "name": "Tracey Kleinpell",
+   "status": "removed",
+   "lat": 26.476036,
+   "lon": -82.025884,
+   "placement": "ghostbikes.org's own coordinates, Sanibel Causeway",
+   "last_seen": "2012-05",
+   "sources": [
+    {
+     "url": "https://www.ghostbikes.org/ghostbikes.org/fort-meyers/tracey-anne-kleinpell/index.html",
+     "read": "2026-12-26",
+     "says": "Ghost bike on the Sanibel causeway, since removed by the county"
+    },
+    {
+     "url": "https://www.ghostbikes.org/ghostbikes.org/ghostbikemap/Fort%2bMeyers/index.html",
+     "read": "2026-12-26",
+     "says": "Map marker at 26.476036, -82.025884"
+    },
+    {
+     "url": "https://bikewalklee.blogspot.com/2012/05/news-press-memorial-held-for-fort-myers.html",
+     "read": "2026-12-26",
+     "says": "May 2012: the ghost bike was still on the causeway"
+    }
+   ],
+   "notes": "Full name Tracey Anne Kleinpell."
+  }
+ ]
+}
