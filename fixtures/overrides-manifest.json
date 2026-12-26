@@ -321,7 +321,7 @@
   {
    "file": "2026-12-26-own-count-rerate.json",
    "state": "pending",
-   "note": "Virginia roads rated with a group of like roads before the map had their own count, re-rated on VDOT's 2025 count file: 105 ways in 72 groups, each up half a level or more, each retiring its live row (December sweep rows, in no file here, so `absent` on a fresh host). The owner's pick 2026-12-26 \"Load the 105\". Not loaded: it goes in as a spot fix after the Pennsylvania and South Jersey map, whose data copy began before it. Dry run first. How it was made: #2077's thread; drafts were checked by a second blind rater."
+   "note": "Virginia roads rated with a group of like roads before the map had their own count, re-rated on VDOT's 2025 count file: 105 ways in 77 groups, each up half a level or more, each retiring its live row (December sweep rows, in no file here, so `absent` on a fresh host). The owner's pick 2026-12-26 \"Load the 105\". Not loaded: it goes in as a spot fix after the Pennsylvania and South Jersey map, whose data copy began before it. Dry run first with load_overrides: expect 105 retire, 0 absent, 0 update; then spot_fix. How it was made: #2077's thread; drafts were checked by a second blind rater."
   }
  ]
 }
