@@ -205,6 +205,40 @@ class TestThePlan:
         assert running.cancelled is True
         route_cache.clear()
 
+    def test_a_far_trip_with_no_calm_search_is_answered_with_its_look(
+        self,
+        client,
+        segments,  # noqa: F811
+        router,  # noqa: F811
+        held_threads,
+        monkeypatch,
+        settings,
+    ) -> None:
+        """Richmond to Williamsburg on beta (0.52): `calm_search` null, so the answer
+        named the look alone, failed its own schema and was a 500; the kept answer too."""
+        settings.ROUTE_CACHE_TTL_S = route_cache.TTL_S
+        route_cache.clear()
+        router(standard_router())
+        monkeypatch.setattr(refine, "LONG_CALM_SPAN_M", 1.0)
+        monkeypatch.setattr(ratelimit, "memory_tight", lambda: False)
+        monkeypatch.setattr(calmer_later, "calmer", lambda new, old, ctx: True)
+        real = routing.plan_onward
+        monkeypatch.setattr(
+            routing, "plan_onward", lambda *a, **k: {**real(*a, **k), "calm_search": None}
+        )
+        assert plan_asking(client).json()["calm_search"] is None
+        route_cache.clear()
+        answers = [plan_asking(client, HTTP_X_CALMER_LATER="1") for _ in range(2)]
+        assert [a.status_code for a in answers] == [200, 200]
+        first, again = (a.json()["calm_search"] for a in answers)
+        assert first["later"] and again["later"] == first["later"]
+        assert first["limited"] is None and first["rounds"] == 0
+        run_look(held_threads)
+        found = client.get(f"/api/route/calmer/{first['later']}")
+        assert found.status_code == 200 and found.json()["state"] == "found"
+        assert found.json()["route"]["calm_search"]["later"] is None
+        route_cache.clear()
+
     def test_a_calmer_route_found_is_offered_whole(
         self,
         client,
