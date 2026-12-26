@@ -9,13 +9,14 @@ import {
   PACK_NONE_KEPT,
   browserConnection,
   fetchPackList,
+  findLost,
   isPhone,
   keepCurrent,
+  keptBytes,
   keptPacks,
   onDownloads,
   onPhoneText,
   packUpdateWay,
-  type KeptPack,
   type PackList,
 } from "./lib/regionPack.ts";
 
@@ -23,9 +24,6 @@ import {
 const RegionPackDialog = later(() =>
   import("./RegionPackDialog.tsx").then((m) => m.RegionPackDialog),
 );
-
-const totalBytes = (kept: KeptPack[]) =>
-  kept.reduce((sum, k) => sum + k.bytes, 0);
 
 /**
  * Settings > Riding's maps for no signal (lib/regionPack.ts): one line that says what is on this phone, and Manage, which
@@ -50,7 +48,7 @@ export function RegionPackSetting({ idBase }: { idBase: string }) {
       setList(found);
       // The map was rebuilt since an area was kept: the new one, in its place, quietly on Wi-Fi (also done
       // in the background when due, lib/regionPack.ts watchPackUpdates); on mobile data, Manage's Update.
-      if (found && packUpdateWay(browserConnection(), isPhone()) === "auto") keepCurrent(found);
+      if (found && packUpdateWay(browserConnection(), isPhone()) === "auto") void findLost().then(() => keepCurrent(found));
     });
     return () => {
       live.current = false;
@@ -60,7 +58,7 @@ export function RegionPackSetting({ idBase }: { idBase: string }) {
   }, []);
 
   const summary = kept.length
-    ? onPhoneText(sizeText(totalBytes(kept)))
+    ? onPhoneText(sizeText(keptBytes(kept)))
     : PACK_NONE_KEPT;
   return (
     <>

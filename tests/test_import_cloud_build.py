@@ -85,6 +85,12 @@ def deployment(segment_schemas, tmp_path, settings):
     insert_segment(live, 1)
     for way in (1, 2, 3):
         insert_segment(staging, way)
+    with connection.cursor() as cursor:
+        for schema in (live, staging):
+            cursor.execute(
+                f"INSERT INTO {schema}.offline_way VALUES (1, '{{10,11}}',"
+                " ST_GeomFromText('LINESTRING(-77.03 38.9, -77.02 38.9)', 4326), 2, 0, 0, NULL)"
+            )
     return tmp_path
 
 
@@ -714,7 +720,7 @@ def test_packs_that_fail_leave_the_swap_standing(deployment, monkeypatch) -> Non
     )
 
     assert serving(deployment) == {NEW}
-    assert "offline region packs were not built" in err.getvalue()
+    assert "no-signal maps were not built" in err.getvalue()
     assert "build_offline_packs" in err.getvalue()
 
 

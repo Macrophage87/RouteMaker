@@ -494,15 +494,15 @@ class Command(BaseCommand):
                 f"edits re-applied: {getattr(outcome, 'edits_reapplied', None)}"
             ),
         )
-        # The region packs for off-grid riding, as a rebuild run on this host builds them after
+        # The no-signal squares, as a rebuild run on this host builds them after
         # its swap (`pipeline.run`, RECONCILE). Before 2026-11-15 a cloud import never built
         # them, so a deployment fed only from the cloud box had none to offer. A failure is a
-        # note: the swap stands and the last packs stay listed.
+        # note: the swap stands and the last ones stay listed.
         try:
-            offline_packs.build_packs(live, offline_packs_dir(), build_id, settings.COVERAGE_BBOX)
-        except Exception as error:  # noqa: BLE001 - the swap stands; the packs are extra
+            offline_packs.build_packs(live, offline_packs_dir(), build_id)
+        except Exception as error:  # noqa: BLE001 - the swap stands; the squares are extra
             self.stderr.write(
-                f"the offline region packs were not built: {error}. Build them later: "
+                f"WARNING: the no-signal maps were not built: {error}. Build them later: "
                 "./manage.py build_offline_packs"
             )
         try:

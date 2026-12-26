@@ -309,6 +309,7 @@ import { keepLastRide, keepRoute, keptAnswerFor, keptRoutesSquares, sweepKept } 
 import { askedKey, savedOpening, standingIn, type StandIn } from "./lib/standIn.ts";
 // Go and Plan's "Map for no signal is out of date": loaded only when a kept map is (the first-load budget).
 const RegionPackNotice = later(() => import("./RegionPackNotice.tsx").then((m) => m.RegionPackNotice));
+const RouteMapOffer = later(() => import("./RouteMapOffer.tsx").then((m) => m.RouteMapOffer));
 import { KEEPING_SAID, keepOffered, keepSaid, keptPlanKey, offlineRouteNotice, routeTitle, type KeptRoute } from "./lib/offlineRoutes.ts";
 import { anyKept, askPersist } from "./lib/offlineRouteStore.ts";
 // My routes: nothing of it shows until its button is pressed, so loaded after the first screen (the first-load budget).
@@ -383,6 +384,7 @@ import { countUse } from "./lib/usage.ts";
 import { useWeather } from "./useWeather.ts";
 import { WeatherLines } from "./WeatherLines.tsx";
 import { useRideHours } from "./useRideHours.ts";
+import { keepRideMaps, useRideMaps } from "./useRideMaps.ts";
 import { WeatherLead } from "./WeatherLead.tsx";
 import { areaOf, fileNeedsIce, iceLevelFor, savedNeedsIce, type IceMode, type WinterHeld } from "./lib/winterRoute.ts";
 import { iceOffDials, iceOffRestores, iceUndoHolds, type IceUndo } from "./lib/iceUndo.ts";
@@ -4729,6 +4731,7 @@ export function App() {
     const { outcome, removed } = await keepRoute({ plan, title, distanceM: shown.distance_m, answer: shown, line: shown.geometry.coordinates }, controller.signal).catch(() => ({ outcome: "failed" as const, removed: false }));
     if (keepAbort.current === controller) keepAbort.current = null;
     setKeeping(false);
+    if (!removed) keepRideMaps(shown.geometry.coordinates as LonLat[]);
     setKeptVersion((v) => v + 1);
     // Stopped by Remove of this route in Settings: Remove has said what happened; the keep says nothing.
     if (removed) {
@@ -4843,6 +4846,7 @@ export function App() {
     const isFixed = route.fixed ?? fixed;
     if (mode === "plan") openSavedRoute.current = { id: route.id, name: route.name, tags: route.tags ?? tags, fixed: isFixed };
     if (isFixed !== undefined) fixedLine.current = isFixed ? (shown?.geometry.coordinates ?? null) : null;
+    if (shown) keepRideMaps(shown.geometry.coordinates as LonLat[]);
   };
   const saveCurrent = async (name: string, tags?: string[], fixed?: boolean): Promise<string> => {
     const verbatim = imported?.verbatim;
@@ -6330,6 +6334,9 @@ export function App() {
 
   const stale = status.kind === "loading" || status.kind === "waiting";
   const shown = status.kind === "error" || status.kind === "confirm" ? null : route;
+  // The ride's own line, its re-plans and next legs too, never the plan's; a simulated ride has none.
+  const riddenRoute = riding && !sim ? (rideView?.route ?? rideStart?.route) : null;
+  useRideMaps(shown ? (shown.geometry.coordinates as LonLat[]) : null, riding, riddenRoute ? (riddenRoute.geometry.coordinates as LonLat[]) : null);
   // A computer's Start on a route that cannot be simulated: unavailable, the reason with it (RoutePanel start-ride-hint).
   const noSim = !!shown && cannotSimulate(shown);
   // Go: the route shown is not the plan's any more (a new destination, stop, ride type or setting), its own still to come:
@@ -8117,6 +8124,7 @@ export function App() {
         stale, routeHeadingRef, status, announcement, slow, preset, dials, points, cancelLong, planButtonRef,
         confirmLong, errorRef, retry, shown, answer: picked, choice, aroundAvoid, setAroundAvoid, routedPoints, federalRoute,
         narrow, setJunctionFocus, setScrubPoint, choose, startRide: pressStart, startChoice, startBusy: rideOpening === "start", startWaits: oldRoute ? (stale ? "planning" : "offline") : undefined, broadcastRide: { onPress: broadcastRide, onHold: broadcastQr, note: broadcastNote }, startRideRef, rideSize, setDials,
+        mapOffer: shown && !riding ? <RouteMapOffer line={shown.geometry.coordinates as LonLat[]} after={startRideRef} /> : null,
         waterStatus, waterAlong, addWaterStop, climbsAlong, light, beachText, arriveMs, weather, weatherLead, offline: offlineError,
         barrierAvoid: planDials.barrierAvoid,
         // Plan's card after an edit (intuitiveness review, 2026-11-21).

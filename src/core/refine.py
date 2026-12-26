@@ -1694,9 +1694,14 @@ def worth_ratio(ctx: Context) -> float:
     """Metres a route may add for each metre of LTS 3 (`stress_weight_m`) it saves, where
     the rider set no target (OWNER-DECISIONS 435, "One rule"): WORTH_DEFAULT at the top
     of the slider, and below it 1 + (WORTH_DEFAULT - 1) x the calm rate over its top."""
-    if ctx.maxcalm:
+    return worth_ratio_at(ctx.rate, ctx.maxcalm)
+
+
+def worth_ratio_at(rate: float, maxcalm: bool) -> float:
+    """`worth_ratio` at a calm rate; a phone's own plan reads it too (`core.offline_network`)."""
+    if maxcalm:
         return WORTH_DEFAULT
-    return 1.0 + (WORTH_DEFAULT - 1.0) * max(ctx.rate, 0.0) / presets.CALM_RATE_MAX
+    return 1.0 + (WORTH_DEFAULT - 1.0) * max(rate, 0.0) / presets.CALM_RATE_MAX
 
 
 def worth_it(

@@ -4498,9 +4498,9 @@ The road clip takes the outline, not the boxes, so the boxes' corners of West Vi
 Bridge, Romney) and Maryland (Point Lookout) bring no roads in. The outline is cut to the
 boxes less the home box: the clip's polygons must not overlap. No extract is added: the
 home area downloads Virginia's already. `COVERAGE_JOINED` is a classification checkpoint
-setting, so the first build with it starts fresh. With it on the rebuild also builds two
-Virginia's offline pack, Central Virginia and Shenandoah Valley (`core.offline_packs.REGIONS`, its parts marked
-`virginia`). `install_reference_data.py` (urban areas, setting) and `fetch_basemap.sh`,
+setting, so the first build with it starts fresh. With it on, the maps for no
+signal that need its squares are offered ("Maps for no signal").
+`install_reference_data.py` (urban areas, setting) and `fetch_basemap.sh`,
 `import_photon.sh` and `refresh_places.py` are run with the same `RM_COVERAGE_AREAS`.
 Contour lines follow the same `RM_COVERAGE_AREAS` (`scripts/build_contours.py` reads each joined
 area's boxes from its file; "Topo lines" below). To grow Virginia, add boxes to its file, redraw the
@@ -4707,8 +4707,7 @@ they leave no county out from the North Carolina line to Maine. The outlines are
 still show Canada on the base map, with no roads to ride.
 
 Each has its 311 sites and trail land managers; docs/SOURCES.md lists the 311 pages to open by hand
-first. Still needed before the first goes on: its offline packs (`core.offline_packs`: none yet),
-its agency road layers and counts (below), and its place files.
+first. Still needed before the first goes on: its agency road layers and counts (below), and its place files.
 
 **New York's own wilderness is not closed yet.** The state bars bikes in the Adirondacks' wilderness
 areas (6 NYCRR 196.7(b)) and manages the Catskills' the same way; `wilderness.geojson` holds only
@@ -8840,8 +8839,8 @@ running one and a wedged one. Let it finish, stop it, or clear it with
 schema becomes live again, each variant's `previous` tiles become `current`,
 and the settings rows name the build being served again. It is dry by default —
 run with no arguments it prints the build each variant would go back to and
-changes nothing — and `--confirm` is what performs it. It then builds the offline
-region packs of the map put back, so phones stop fetching the withdrawn map's; if that
+changes nothing — and `--confirm` is what performs it. It then cuts the no-signal
+squares of the map put back, so phones stop fetching the withdrawn map's; if that
 fails it says so, and `build_offline_packs` does it.
 
 ```sh
@@ -12436,76 +12435,131 @@ the signal returns, the server plans it again.
 - Privacy: the request carries the route's line only; nothing about the rider is logged or
   kept, and the phone keeps the network in memory for the ride only.
 
-### Region packs (v0.27.0)
+### Maps for no signal (v0.52.0; region packs from v0.27.0)
 
-The optional whole-area download beside each ride's mile-wide network (the owner, 2026-11-12:
-"Potentially split it by subregion"; "Beltway, NoVA, NW exurbs, Baltimore and suburbs, etc.").
-Since 2026-12-20 (the owner: "We might want to use larger chunks") the packs, `core/offline_packs.py`
-`REGIONS`, are those areas put together, and there is no whole-map pack: Washington and Northern
-Virginia (the Beltway and south of the Potomac), Baltimore and Southern Maryland (the home box less
-the others), Frederick to Cumberland (the northwest exurbs, and Western Maryland and West Virginia
-where served), Greater Pittsburgh and Central Virginia and Shenandoah Valley where their joined
-areas are served, West Virginia, Southwest Virginia, Delmarva, and Hampton Roads and Southside where
-theirs are (2026-12-22), and Southwest Florida where served: ten at most, each about 15 to 35 MB to
-download. A ride opens one pack whole, so none is made larger. Each pack's area is its parts less
-the packs listed before it, so no two overlap; each pack also takes the roads within a mile of
-its border. Each lists the packs of earlier builds it `replaces`, for phones that kept them.
+The optional download beside each ride's mile-wide network. Since v0.52.0 the whole network is cut
+into **squares** of a quarter degree (`SQUARE_DEG`: about 17 miles tall and 13 wide at Washington)
+and a map is a named list of squares (`src/core/offline_maps.json`: areas and long corridors), so
+maps overlap and a square two of them have is downloaded once (Stephen, 2026-12-25: "If they
+overlap, make sure it's only downloaded once"). Before, each area was one file of its own; those
+whole packs are no longer built, but a manifest of them (v 1) is still listed and served as it was,
+until that deployment's next map.
 
-Borders (v0.27.1, Stephen, 2026-11-15): the Potomac divides Virginia and West Virginia
-(Northern Virginia, which takes the Martinsburg and Charles Town panhandle) from Maryland ("so
-few crossings outside DC that it's reasonable to divide there"); Southern Maryland is Charles,
-Calvert and St. Mary's Counties and Prince George's south of Upper Marlboro's latitude (38.816);
-Prince George's north of it (Bowie, Laurel), all of Anne Arundel and the Eastern Shore go with
-Baltimore. The river and county lines are the Census Bureau's 2023 cartographic boundaries
-(1:500,000, public domain), simplified to about 300 m; the Beltway and the line between the
-northwest exurbs and Baltimore stay our draft. New borders take effect at the next pack build;
-until then the list gives the new areas beside the old packs (a ride near a moved border may
-open a pack that lacks the roads there, and falls back to its own mile).
-
-- **Built after every map swap**: first thing in the rebuild's last stage, and (since
-  2026-11-15) by `import_cloud_build --confirm` after a cloud build's swap, on the PC and on
-  beta alike (before then a cloud install built none, so the API answered `not_built`). From the live
-  `offline_way` table: `${DATA_ROOT}/tiles/offline-packs/packs-<build id>/<region>.json.gz`,
-  then `manifest.json` beside it is replaced in one rename to name that folder. The folder is
-  named `packs-...`, not a bare build id, so the tile pruning and the beta ship script never
-  take it for a router graph. The manifest's build and the one before it are kept. The log
-  reads `offline pack <region>: N ways, B bytes` for each; that is where the sizes come from.
-  A failure is logged (`offline region packs not built`) and never fails the rebuild: the map
-  is already live, and the previous packs stay listed. A retry with the same build id reuses
-  the packs already written.
-- **Beta** runs no rebuild: `scripts/beta/ship-data.sh` sends the packs as their own part,
-  `packs` (the manifest and the folder it names), and `receive-data.sh files` installs the
-  folder, then the manifest by rename, and keeps one build before it. Without packs at home
-  the ship script warns; `--without packs` says so.
-- **Listed** by `GET /api/offline/packs` (each pack's name, bytes, checksum, address and
-  `area`: its `shape`, polygons with any holes, and whether it is `far` off the home map, with
-  the old `outline`/`whole` fields for a phone from before 2026-12-20; `replaces`; the home
-  `box`; and the ride's level prices); 503 `not_built` before the first build. 30 a minute per
-  client (our default).
+- **Built after every map swap**: first thing in the rebuild's last stage, by `import_cloud_build
+  --confirm` after a cloud build's swap, and by `rollback_rebuild --confirm` for the map put back.
+  `pipeline.offline_squares` reads the live `offline_way` and `offline_place` tables once and works
+  from files, so memory hardly grows with the map: 2.7 million ways took about 4 minutes, 0.3 GB of
+  memory and 1.3 GB of disk for a while (2026-12-25); about 11 million, Virginia to Maine, should
+  take about 15 minutes, 0.5 GB and 5 GB (an estimate). It writes `${DATA_ROOT}/tiles/offline-packs/packs-<build id>/sq-<x>_<y>.json.gz`
+  and `squares.json`, then replaces `manifest.json` (v 2) beside it in one rename to name that
+  folder. The folder is named `packs-...`, not a bare build id, so the tile pruning and the beta
+  ship script never take it for a router graph. The manifest's build and the one before it are kept.
+  The map is already live by then, so a failure undoes nothing and the previous squares stay
+  listed; but the rebuild's row is red and says `no-signal squares not built`, with why (on the cloud
+  box, `job_reason=` in `out/MANIFEST.txt`). Fix the cause, then run `./manage.py
+  build_offline_packs`, and `./manage.py predraw_stress_tiles`, which that rebuild did not reach. An
+  import or a rollback prints a WARNING instead. A retry with the same build id reuses the
+  squares already written; the same network gives the same bytes, so a checksum says whether a
+  square changed.
+- **Junction prices**: each square also says what the movements through its junctions cost
+  (`turns`), worked out as it is cut by the server's own junction model
+  (`pipeline.offline_junctions`, from `segment`, the junction ratings, `offline_barred` and
+  `offline_sign`), so a phone's own route keeps off the crossings the site keeps off. For 497
+  squares (2026-12-26) it added 3 MB in all. It runs in a process for each processor, 8 at most
+  (`offline_junctions.WORKERS_MAX`), each with its own database connection, and gives what one
+  process gives: 10 minutes on 4 processors in place of 34 on one, 0.8 GB of memory in all. It
+  stops at the rebuild's own deadline, or after 3 hours (`offline_junctions.PRICING_MAX_S`, our
+  default). A pricing that fails or runs out of time fails the whole cut: squares without prices are
+  never put in place of priced ones.
+  A map from before those tables is cut without prices. The same prices are kept beside the
+  squares in `junction-prices.bin` (50 MB), and the network along a planned route
+  (`POST /api/offline/network`) reads its own from there: about 0.1 to 0.2 s more a request, and
+  none where the folder has no such file, or a cut-short one (an error in the api's log).
+- **The phone chooses as the site does** (`frontend/src/lib/offlineRouter.ts` `offlineRoute`): a
+  longer way round junctions must be worth its miles (`refine.worth_it`), and, up to 60 km in a
+  straight line, a route over a mile longer than the most direct one is weighed against busier
+  traffic settings' (`routing._direct_guard`). It cannot tell a customers-only driveway from
+  another, which the router charges to enter.
+- **The log** has a line for each map offered (`no-signal map washington: 24 squares, ... MB`) and
+  one for the squares `in no listed map`: read that one before a release (rule 8 below).
+- **Offered** when at least 75 percent of a map's squares are in the build (`LISTED_PERCENT`, our
+  default), with only the squares it has: a map for an area to come appears by itself once that
+  area is live. A changed `offline_maps.json` takes effect with the api's next release, with no
+  rebuild.
+- **`replaces`** in that file names the old whole packs a map stands for: a phone deletes a kept one
+  once every listed map standing for it is in, and an update brings them all. So each old pack has
+  the one or two maps of the same ground (`dc-nova`: Washington alone), not every map that touches
+  it, or an update would triple what a phone keeps; the rest is there to pick (our default).
+- **Beta** runs no rebuild: `scripts/beta/ship-data.sh` sends the squares as their own part, `packs`
+  (the manifest and the folder it names; it stops if a square the manifest names is missing), and
+  `receive-data.sh files` installs the folder, then the manifest by rename, and keeps one build
+  before it. Without any at home the ship script warns; `--without packs` says so.
+- **Listed** by `GET /api/offline/packs`: `maps`, `squares` (each one's bytes and SHA-256) and
+  `squares_dir`, with the ride's level prices; `packs` is empty, so an app from before v0.52.0 lists
+  nothing and keeps what it has. From a v 1 manifest it lists `packs` as before, each with its
+  `area`, and no `maps`. 503 `not_built` before the first build. 30 a minute per client (our
+  default).
 - **Served** by the web server, never an api worker:
-  `/offline-packs/packs-<build id>/<region>.json.gz`, pack files only (never the manifest),
-  same-site only, kept a day. Compose's Caddy mounts `${DATA_ROOT}/tiles` read-only at
-  `/srv/tiles`; beta's nginx reads the folder directly. **Deploy steps:** on beta, render the
-  nginx template again and reload nginx (the new `/offline-packs/` location); on compose,
-  `docker compose up -d caddy` for the new mount.
-- To build the packs by hand for the live map (after a swap whose pack build failed, or a
-  cloud build imported before 2026-11-15): `./manage.py build_offline_packs` in the rebuild
-  container. It packs the build the standard graph serves, from the live `offline_way` table,
-  and writes only `${DATA_ROOT}/tiles/offline-packs/`; the api picks the new manifest up with
-  no restart.
-- **On the phone** (`frontend/src/lib/regionPack.ts`, `RegionPackSetting.tsx`): Settings >
-  Riding, "Map for no signal", one line saying what is on the phone and Manage, which opens a
-  popout (Stephen, 2026-11-15: "download one or all, and delete one or all ... It should tell
-  you what's on it"): the size on the phone and the map's date, a small map of the numbered
-  areas (drawn from their outlines, so it shows with no signal), each area's Download or
-  Delete, Download all and Delete all. Downloads run one at a time, the rest waiting. Each is
-  checked against its SHA-256 and kept compressed in IndexedDB (`routemaker-region-pack`)
-  under its id; the same area's older map stays until the new one is stored. Download all
-  downloads every area, one after another. A kept area whose map was rebuilt says "older map"
-  and has Update (Update all for every one); Delete and Delete all also delete any bytes in
-  the database that no kept pack names. A pack kept from before 2026-12-20 (Inside the Beltway,
+  `/offline-packs/packs-<build id>/sq-<x>_<y>.json.gz` and the older `<region>.json.gz`, never the
+  manifest, same-site only, kept a day. Compose's Caddy mounts `${DATA_ROOT}/tiles` read-only at
+  `/srv/tiles`; beta's nginx reads the folder directly. **Deploy step for v0.52.0:** on beta, render
+  the nginx template again and reload nginx before the first map with squares ships, or every square
+  answers 404; on compose, restart Caddy.
+- To cut the squares by hand for the live map (after a swap whose cut failed, or a map live since
+  before v0.52.0): `./manage.py build_offline_packs` in the rebuild container. It cuts the build the
+  standard graph serves, writes only `${DATA_ROOT}/tiles/offline-packs/` and prints the maps and
+  their sizes; the api picks the new manifest up with no restart.
+- **Rolling back to a release before v0.52.0**: its api cannot read a v 2 manifest and answers 503
+  `not_built`, so phones list no maps but keep those they have. The older app deletes the squares; the
+  newer one fetches them again at its next check.
+
+**A new area or corridor**, the rules for its entry in `offline_maps.json`
+(`tests/test_offline_squares.py` checks its form):
+
+1. One grid everywhere: a map is a list of these squares, never a border of its own.
+2. Name an area for how people ride: a metro or a riding region, plus a day ride's reach.
+3. Aim for 20 to 40 MB.
+4. Never end a map in a dead zone: hold the zone whole, plus 10 miles and the last town with signal
+   on each main road.
+5. Neighbors overlap.
+6. A corridor earns a map if it is officially designated or in known use, is 150 miles or more, and
+   no one area holds it.
+7. Say where the map ends.
+8. Before release, check that every square is in a map, every dead zone is whole in one, and no
+   corridor has holes.
+
+- **On the phone** (`frontend/src/lib/regionPack.ts`, `RegionPackSetting.tsx`,
+  `RegionPackDialog.tsx`, `RegionPackMap.tsx`): Settings > Riding, "Map for no signal", one line
+  saying what is on the phone and Manage, which opens a popout whose map is the picker (the owner,
+  2026-12-25: "See what you can do to make the UI for selecting these intuitive"). It opens with the
+  area round the rider's spot picked: outlined, its size and its one button (Download, Update or
+  Delete) in a card under the map. A tap picks the area whose middle is nearest it, the same spot
+  again the next area there. Ground over 6 degrees wide opens on what is within 200 miles of the
+  rider, with Show all beside it (`WIDE_DEG`, `REACH_MILES`, our defaults). Under the card: what is
+  on the phone and its map's date, then Long routes and All areas, closed at first, with the same
+  rows, for a keyboard or a screen reader. The map is drawn from the squares, so it shows with no
+  signal too. Downloads run one map at a time, the rest waiting, each showing "12 of 27 MB". Each
+  square is checked against its SHA-256 and kept compressed in IndexedDB (`routemaker-region-pack`)
+  under it, once however many maps have it; a map's older copy stays until the new one is stored. A
+  kept map that was rebuilt says "Older map" and has Update (Update all for more than one); a delete
+  also deletes any bytes in the database that no kept map names.
+- **Above Start** (`RouteMapOffer.tsx`), a planned route the phone lacks squares for is offered
+  them: only for 10 miles or more (`ROUTE_OFFER_MIN_MILES`), and never again once closed on
+  three routes with none added (`ROUTE_OFFER_CLOSES`); both our defaults.
+- **Along your rides** (`lib/ridePool.ts`, `useRideMaps.ts`): one kept map of the squares added for
+  planned rides, by that offer or, with "Add maps for rides I plan" on (off by default), by itself on
+  Wi-Fi after 15 seconds on screen or on Start or Save. Over its limit (100 MB, 250 MB, 500 MB or
+  1 GB; 250 by default) the squares used least recently are deleted: used is added, started, or opened
+  with no signal. A square a map downloaded by hand has too, or one still to finish, neither counts
+  nor goes. A download cut short adds what came. Every line a ride takes is held until the ride ends.
+  A full phone deletes them once to make room for any download. Which squares were used and when stays in the
+  phone's localStorage.
+- **Kept current**. A pack kept from before 2026-12-20 (Inside the Beltway,
   Everything, ...) stays, opened for a ride by its old area, until every listed pack that
-  `replaces` it is in; then it is deleted. While Settings is open, and in the background when
+  `replaces` it is in; then it is deleted. Squares of its ground that those maps leave out join
+  Along your rides first, whose limit is raised to hold them. A map of squares fetches only those
+  that changed or whose bytes are gone, and keeps the old copy of one the new list lacks. Writes to the
+  list of kept maps and deletes take turns across tabs (Web Locks). While Settings is open, and in the background when
   due (about twice a day, after the app opens, comes back online or to the front, or the
   connection changes), each kept area whose checksum the list no longer gives (the map was
   rebuilt), and the packs standing for an old one, are downloaded by themselves on Wi-Fi or
@@ -12521,16 +12575,18 @@ open a pack that lacks the roads there, and falls back to its own mile).
   pack kept by v0.27.0 (one only, under the key `pack`) is still read, until it is replaced
   or deleted.
 - **In a ride**: when a re-plan fails for no signal, the way back is looked for first on the
-  ride's own mile-wide network, then, only if that finds none, on the kept area that holds the
-  rider (by the areas last listed, today's before one kept from an earlier map; else the only
-  one kept): read when the phone loses its signal and the ride has no network of its own, else
-  at the first re-plan that needs it, and held while it is the one that holds the rider, one at
-  a time, so a ride with a signal never holds one in memory. It is read into typed arrays as it
-  is unzipped (`frontend/src/lib/packReader.ts`, for a large area about half the memory), which
+  ride's own mile-wide network, then, only if that finds none, on the kept maps for no signal: the
+  squares within 10 miles of the rider and the route ahead, whichever maps they came from (within
+  5 where those are over 35 MB, then the nearest up to it), or a whole pack kept from before (by
+  the areas last listed; else the only one kept). Where they give no way, more of the kept squares
+  are tried once. Read when the phone loses its signal and the ride has no network of its own,
+  else at the first re-plan that needs it, and held while it is the one that holds the rider, one
+  at a time, so a ride with a signal never holds one in memory. It is read into typed arrays as it
+  is unzipped (`frontend/src/lib/packReader.ts`, for a large one about half the memory), which
   needs the keys in the order the packs are written, with no spaces; any other layout is read by
-  JSON.parse, and one with a road of negative or unreadable length, or that joins no point, is
-  not used. It is priced with the ride's own level prices where they were fetched, else the Default ride
-  type's kept with the pack.
+  JSON.parse, and one with a road of negative or unreadable length, or that joins no point, is not
+  used. It is priced with the ride's own level prices where they were fetched, else the Default
+  ride type's kept with the pack.
 - **Where neither finds a way**, Ride says the no-signal line with where the planned route is
   and, where it has a name, its street ("The planned route is 400 feet to the northeast. It
   is on Beach Drive."), and draws the way back to it on the map.
