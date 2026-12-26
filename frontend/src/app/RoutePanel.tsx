@@ -681,7 +681,7 @@ const RouteActions = planScoped(function RouteActions(props: RouteActionsProps &
             ...(live ? [{ ...live, hint: SHARE_LIVE_HINT() }] : []),
             // Its QR code's link keeps as chosen under these choices.
             { key: "image", label: SHARE_IMAGE_LABEL(), onPress: shareImage, dialog: true },
-            { key: "embed", label: EMBED_LABEL(), onPress: copyEmbed, hint: EMBED_HINT() },
+            { key: "embed", label: EMBED_LABEL(), onPress: copyEmbed, about: EMBED_HINT(), hint: EMBED_HINT() },
           ]}
           detail={share.onKeep && <ShareKeepField value={share.keep} onChange={share.onKeep} />}
           said={share.said}

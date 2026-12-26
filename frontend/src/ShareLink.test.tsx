@@ -71,7 +71,7 @@ test("Plan: Share route, Share ride, Share live, Share as image and Copy embed c
   assert.deepEqual(screen.all("button").filter((b) => b.closest(".share-menu-list")).map((b) => b.textContent), ["Share route", "Share ride", "Share live", "Share as image", "Copy embed code"]);
   // Share ride and Share live, which start a ride together, say so in a line shown under each.
   const hints = [...document.querySelectorAll(".share-menu-list .share-choice-hint")].map((h) => h.textContent);
-  assert.deepEqual(hints, ["Others ride this exact route with you leading.", "Sends the link and starts your ride.", "A live map for your website."]);
+  assert.deepEqual(hints, ["Others ride this exact route with you leading.", "Sends the link and starts your ride.", "A map for your website."]);
   await click(screen.button("Share route"));
   for (const name of ["Share ride", "Share live", "Share as image", "Copy embed code"]) {
     await click(screen.button("Share"));

@@ -11,6 +11,7 @@ import re
 import secrets
 from datetime import timedelta
 from itertools import count
+from pathlib import Path
 
 import pytest
 from django.test import Client
@@ -75,6 +76,14 @@ def test_any_site_may_frame_it_and_nothing_else_of_the_site() -> None:
         other = get(path)
         assert other["X-Frame-Options"] == "DENY", path
         assert "frame-ancestors *" not in other.get("Content-Security-Policy", ""), path
+
+
+def test_no_other_page_is_let_out_of_the_framing_rule() -> None:
+    # Django marks the response, not the view, so the views cannot be asked: the code is.
+    src = Path(route_embed.__file__).parents[1]
+    loose = re.compile(r"xframe_options_(?:exempt|sameorigin)|frame-ancestors (?!'none')")
+    found = {p.name for p in src.rglob("*.py") if loose.search(p.read_text(encoding="utf-8"))}
+    assert found == {"route_embed.py"}
 
 
 @db

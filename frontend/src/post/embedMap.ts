@@ -9,7 +9,7 @@ import * as maplibregl from "maplibre-gl";
 import { ACKNOWLEDGEMENTS_LINK } from "../lib/mapStyle.ts";
 import { mapGlyphRequest } from "../lib/mapGlyphAssets.ts";
 import { mapStyle } from "./baseMap.ts";
-import { type EmbedData, type EmbedPin, extentOf, pinsOf, readEmbedData } from "./embedData.ts";
+import { type EmbedData, type EmbedPin, pinsOf, readEmbedData } from "./embedData.ts";
 
 // Share as image's colors (app/shareCardRender.ts).
 const LINE = "#1d4ed8";
@@ -21,7 +21,7 @@ function pinElement({ text, label, kind }: EmbedPin): HTMLElement {
   el.setAttribute("role", "img");
   el.setAttribute("aria-label", label);
   el.title = label;
-  el.style.cssText = `box-sizing:border-box;width:26px;height:26px;border:3px solid #fff;border-radius:${kind === "finish" ? "4px" : "50%"};background:${PIN[kind]};color:#fff;font-weight:700;font-size:13px;line-height:20px;text-align:center`;
+  el.style.cssText = `box-sizing:border-box;width:26px;height:26px;border:3px solid #fff;border-radius:${kind === "finish" ? "4px" : "50%"};background:${PIN[kind]};color:#fff;font-weight:700;font-size:13px;line-height:20px;text-align:center${kind === "start" ? ";z-index:1" : ""}`;
   return el;
 }
 
@@ -29,16 +29,19 @@ function draw(host: HTMLElement, data: EmbedData): void {
   const map = new maplibregl.Map({
     container: host,
     style: mapStyle(),
-    bounds: extentOf(data.line),
-    // Room at the bottom for the credits, which a phone shows over the map.
-    fitBoundsOptions: { padding: { top: 40, right: 40, left: 40, bottom: Math.min(100, host.clientHeight / 4) }, maxZoom: 16 },
+    bounds: data.line.reduce((all, at) => all.extend(at), new maplibregl.LngLatBounds()),
+    // More at the bottom, clear of the folded credits.
+    fitBoundsOptions: { padding: { top: 40, right: 40, bottom: 60, left: 40 }, maxZoom: 16 },
     attributionControl: false,
     cooperativeGestures: true,
     transformRequest: mapGlyphRequest,
     locale: { "Map.Title": "Map of the route" },
   });
   map.addControl(new maplibregl.NavigationControl({ visualizePitch: false, showCompass: false }), "top-right");
-  map.addControl(new maplibregl.AttributionControl({ customAttribution: ACKNOWLEDGEMENTS_LINK }), "bottom-right");
+  const credits = new maplibregl.AttributionControl({ compact: true, customAttribution: ACKNOWLEDGEMENTS_LINK });
+  map.addControl(credits, "bottom-right");
+  // Folded to its (i), as in figureMap.ts, so it covers no route.
+  credits._updateCompactMinimize();
   for (const pin of pinsOf(data)) new maplibregl.Marker({ element: pinElement(pin) }).setLngLat(pin.at).addTo(map);
   map.on("load", () => {
     map.addSource("route", { type: "geojson", data: { type: "Feature", properties: {}, geometry: { type: "LineString", coordinates: data.line } } });

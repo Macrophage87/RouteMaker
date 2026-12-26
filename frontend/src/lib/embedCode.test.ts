@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { EMBED_COPIED, EMBED_COPY_FAILED, EMBED_HOME, EMBED_NOT_KEPT, EMBED_WAIT, embedCode, embedPressed, type EmbedPress } from "./embedCode.ts";
+import { EMBED_COPIED, EMBED_COPY_FAILED, EMBED_HOME, EMBED_NOT_KEPT, embedCode, embedPressed, type EmbedPress } from "./embedCode.ts";
 import type { Home } from "./myGo.ts";
 
 const ID = "0123456789abcdef0123456789abcdef";
@@ -13,6 +13,7 @@ function press(over: Partial<EmbedPress> = {}) {
   const done = embedPressed({
     origin: "https://example.org",
     save,
+    wait: "Update first",
     home: null,
     keep: () => (log.push("keep"), { id: ID, kept: Promise.resolve(true) }),
     notKept: () => void log.push("not kept"),
@@ -55,6 +56,6 @@ test("a route that starts, ends or stops at Home keeps and copies nothing; one t
 
 test("while the route is not settled nothing is kept or copied", async () => {
   const { done, log } = press({ save: null });
-  assert.equal((await done).said, EMBED_WAIT());
+  assert.equal((await done).said, "Update first");
   assert.deepEqual(log, []);
 });

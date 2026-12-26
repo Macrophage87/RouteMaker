@@ -95,6 +95,8 @@ import {
   routingStep,
   type DrawnPlan,
   OLD_FIGURES,
+  STILL_PLANNING,
+  notWrittenOut,
 } from "./lib/planFirst.ts";
 import { KEPT_SAID, STOPPED_SAID, USED_KEPT_SAID, compareRows, sameRoute } from "./lib/compareRoutes.ts";
 import { PlanPanel } from "./app/PlanPanel.tsx";
@@ -4468,7 +4470,8 @@ export function App() {
     if (exact) {
       // Permanently and Until a date are a signed-in owner's (core.shared_routes.OWNER_KEEPS); signed out, the year.
       const keepChoice = me.signed_in ? shareKeep : SHARE_KEEP_DEFAULT;
-      const keep = JSON.stringify(keepFields(keepChoice));
+      // Home too: a link made before it was set or moved may not be embedded or pictured as this one would.
+      const keep = JSON.stringify([keepFields(keepChoice), myGo.home?.point]);
       const before = sharedLine.current?.of === exact.of && sharedLine.current.keep === keep ? sharedLine.current : null;
       const id = before?.id ?? newSharedId();
       const body = before ? null : sharedBody(id, exact.save, keepChoice, previewImageOk(exact.save.line, exact.save.inputs.points, myGo.home, me.signed_in));
@@ -4499,17 +4502,20 @@ export function App() {
     setShareSaid((before) => ({ text: "", count: before.count }));
     setShareBox("");
     const exact = shareExact();
+    let sent: Promise<boolean> | null = null;
     const { said, box } = await embedPressed({
       origin,
       save: exact?.save ?? null,
+      wait: notWrittenOut(onScreen()) ?? STILL_PLANNING,
       home: myGo.home,
       keep: () => {
         const { kept } = sharedLinkNow();
+        sent = kept;
         const line = sharedLine.current;
         return kept && line?.kept === kept ? { id: line.id, kept } : null;
       },
       notKept: () => {
-        sharedLine.current = null;
+        if (sharedLine.current?.kept === sent) sharedLine.current = null;
       },
       copy: (text) => copyText(text, navigator.clipboard, selectionCopy),
     });

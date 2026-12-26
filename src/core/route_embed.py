@@ -14,7 +14,7 @@ under a page of their own. Nothing here acts for a rider: no form, no session re
 Home: the page names the shared link's id, which opens the whole line, so cutting Home out of the
 map would hide nothing. A route that starts, ends or stops in its owner's Home circle, or whose
 sharer's page said it does (`preview_image` False), has no map here at all, as a Featured routes
-post refuses one. The app does not offer the code for such a route; this holds for an address
+post refuses one. The app refuses to copy the code for such a route; this holds for an address
 typed by hand. The page says the same words as for a link long gone, so it does not say why.
 
 A view counts as an open, so a link kept "a year after last opened" lasts while a site shows it.
@@ -36,7 +36,7 @@ from . import ratelimit, share_preview, shared_routes
 
 BRAND = share_preview.BRAND
 OPEN_LABEL = f"Open in {BRAND}"
-GONE = "This route map is no longer available."
+GONE = "This map is no longer available."
 # The page's data for frontend/src/post/embedMap.ts.
 DATA_ID = "embed-data"
 # The most points sent (our default): a planned 100 miles is under this, so it is sent whole.
