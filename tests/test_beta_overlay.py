@@ -2685,6 +2685,37 @@ def test_ship_data_sends_the_transit_schedule_beside_the_tiles_when_it_is_built(
 
 
 @needs_sh
+def test_ship_data_keeps_its_own_copy_of_what_a_running_photon_rewrites(tmp_path: Path) -> None:
+    """Map 20261225T141750Z: Photon replaced five state files during a long send, so the send
+    failed. Its big index files stay links."""
+    live, data, stage = tmp_path / "live", tmp_path / "data", tmp_path / "stage"
+    live.mkdir()
+    (live / "compose.yaml").write_text("services: {}\n")
+    (live / ".env").write_text(f"DATA_ROOT={data}\n")
+    shard = data / "photon" / "photon_data" / "node_1" / "data" / "0"
+    (shard / "_state").mkdir(parents=True)
+    (shard / "index").mkdir()
+    (shard / "_state" / "retention-leases-13.st").write_text("13")
+    (shard / "index" / "_0.cfs").write_text("index")
+    logs = data / "photon" / "photon_data" / "node_1" / "logs"
+    logs.mkdir()
+    (logs / "photon.log").write_text("one")
+    args = ["bash", SHIP, "--live-dir", str(live), "--stage", str(stage), "--no-transfer"]
+    for part in ("db", "frontend", "tiles", "elevation", "basemap", "transit", "packs"):
+        args += ["--without", part]
+    for _ in range(2):  # a second run starts from a clean stage, never through its links
+        done = run(*args)
+        assert done.returncode == 0, done.stderr
+    (shard / "_state" / "retention-leases-13.st").rename(shard / "_state" / "leases-14.st")
+    (logs / "photon.log").write_text("one two")
+    checked = subprocess.run(["sha256sum", "-c", "--quiet", "SHA256SUMS"], cwd=stage)
+    assert checked.returncode == 0
+    assert len((stage / "SHA256SUMS").read_text().splitlines()) == 3
+    staged = stage / shard.relative_to(data) / "index" / "_0.cfs"
+    assert staged.is_symlink() and staged.resolve() == (shard / "index" / "_0.cfs").resolve()
+
+
+@needs_sh
 def test_receive_files_installs_the_transit_schedule_beside_the_tiles(tmp_path: Path) -> None:
     if shutil.which("rsync") is None or shutil.which("sha256sum") is None:
         pytest.skip("needs rsync and sha256sum")
