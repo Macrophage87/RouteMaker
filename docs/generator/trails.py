@@ -799,8 +799,8 @@ trail is checked first, then gravel or dirt, then a paved path with no traffic. 
 road. The color says what bike suits it; it never changes the category.</li>
 <li><strong>The dashed line</strong> from zoom 12 is the climb itself, from its start to the top, in
 the same color.</li>
-<li><strong>Zoomed out:</strong> the biggest climbs show first. HC shows at the widest zoom, 7, and each
-smaller category one zoom further in, to Category 5 at 12.</li>
+<li><strong>Zoomed out:</strong> HC climbs show from zoom 7, the widest. Each smaller category starts
+one zoom further in, to Category 5 at 12.</li>
 </ul>
 <h3 id="climb-names">How a climb is named</h3>
 <p>Each climb is named from OpenStreetMap {c("osm_name_keys")}: by its

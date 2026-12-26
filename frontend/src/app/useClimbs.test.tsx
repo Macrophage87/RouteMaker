@@ -75,6 +75,23 @@ test("climbs: zoomed out only the biggest are fetched, or said to be unavailable
   assert.doesNotMatch(screen.text(), /twice/);
 });
 
+test("climbs: the status is that of the squares this zoom draws, whatever the other zoom's last said", async () => {
+  // Far from the other tests' views: these squares are not in yet.
+  const big = all.filter((c) => c.category === "1").sort((a, b) => b.lat - a.lat)[0];
+  const at: LonLat = [big.lon, big.lat + 1.2];
+  map.move(at, 12);
+  site.down = "";
+  const screen = await render(<Climbs on={true} from="4" />);
+  await waitFor(() => assert.match(screen.text(), /Climbs are unavailable for now/));
+  // Zoomed out, the biggest are held from the test before: the near squares' failure is not said.
+  map.move([big.lon, big.lat], 7);
+  await waitFor(() => assert.match(screen.text(), /\d+ near/));
+  assert.doesNotMatch(screen.text(), /unavailable/);
+  map.move(at, 12);
+  await waitFor(() => assert.match(screen.text(), /Climbs are unavailable for now/));
+  site.down = null;
+});
+
 test("climbs: with no signal the list never says the route rides none, and the status says they are unavailable", async () => {
   site.down = "";
   const screen = await render(<Climbs on={true} from="4" route={[[-79.9, 40.4], [-79.8, 40.5]]} />);

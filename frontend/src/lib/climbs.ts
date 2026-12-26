@@ -216,8 +216,8 @@ export function climbShown(
  * The farthest out a summit shows: HC at the map's widest zoom (MapView's MIN_ZOOM), and each smaller category one zoom
  * further in, so Category 5 at 12 (the owner, 2026-12-26: "people would take a vacation for an HC climb in some cases,
  * so have that shown at max, then progressively down"). The one-zoom steps are our default: on the map of 2026-12-25 the
- * most crowded phone view just after each step draws about 1, 6, 36, 71, 74 and 55 summits; with
- * every category from zoom 9 it drew about 250 there.
+ * most crowded phone view draws at most about 90 summits as a category starts (estimated from their overlaps), where
+ * every category from zoom 9 drew about 250.
  */
 export const CLIMBS_MIN_ZOOM = 7;
 export const climbMinZoom = (category: ClimbCategory): number => CLIMBS_MIN_ZOOM + climbRank(category);

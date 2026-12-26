@@ -2,7 +2,8 @@
 
 One file the build cuts into squares (`src/lib/mapCells.mjs`, `/assets/cell-climbs-*.json`, Category 5's apart
 as `cell-climbs-5-*.json`); while the Climbs layer is on, the app loads those near the view and along the
-route (`src/app/useClimbs.ts`), and, zoomed out, only HC and Category 1 (`cell-climbs-far-*.json`), and the service worker keeps them. The directory is not called `data/`
+route (`src/app/useClimbs.ts`). Zoomed out, it loads only HC and Category 1 (`cell-climbs-far-*.json`).
+The service worker keeps them all. The directory is not called `data/`
 because the repository's `.gitignore` ignores every directory of that name.
 
 | File | What | Source | Licence | Credit on the map |
