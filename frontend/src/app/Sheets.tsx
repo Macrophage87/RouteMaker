@@ -67,7 +67,6 @@ import { RouteHazardKey } from "../lib/routeHazards.ts";
 import { SteepGradeKey, steepGradesFor } from "../lib/steepGrades.ts";
 import { PermitsSection } from "../lib/permitLayer.ts";
 import { InstallOffer } from "../InstallableApp.tsx";
-import { SiteSwitch } from "../SiteSwitch.tsx";
 import { FeedbackBox } from "../FeedbackBox.tsx";
 import type { FeedbackDetails } from "../lib/feedback.ts";
 import type { Split, StoredWeight } from "../lib/weight.ts";
@@ -90,6 +89,9 @@ import { LanguageSetting } from "./LanguageSetting.tsx";
 import { later } from "./later.tsx";
 import { ChooseLayers, ViewButtons } from "./MapViews.tsx";
 import type { MapViews } from "./useMapViews.ts";
+
+// An admin's only: loaded when the Account tab opens.
+const SiteSwitch = later(() => import("../SiteSwitch.tsx").then((m) => m.SiteSwitch));
 
 // The 311 checklist, with every 311 website, on first use (the first-load budget).
 const Report311Log = later(() => import("../Report311Log.tsx").then((m) => m.Report311Log));
@@ -860,7 +862,7 @@ export function SettingsSheet(props: SettingsSheetProps) {
         </section>
       )}
       {/* An instance admin's way to the test site while it runs, and the way back from it; nothing for anyone else. */}
-      <SiteSwitch shown={nav.view === "settings" && tab === "account"} />
+      {nav.view === "settings" && tab === "account" && <SiteSwitch />}
       {/* The installable app (WEB-NAV-plan.md section 8, P4), under its own heading when the browser offers it. The
           routes saved and kept for offline are in Save & load (YourRoutes.tsx; the owner, 2026-10-18). */}
       <InstallOffer idBase="settings-install" onSay={announce} />

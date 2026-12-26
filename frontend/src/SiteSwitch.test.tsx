@@ -1,7 +1,7 @@
 // The way between the live site and the test site (SiteSwitch.tsx), in Settings, Account, as each person sees it.
 import { afterEach, test } from "node:test";
 import assert from "node:assert/strict";
-import { createRef } from "react";
+import { act, createRef } from "react";
 import { click, render } from "./testSupport/render.ts";
 import { SiteSwitch } from "./SiteSwitch.tsx";
 import { SettingsSheet, type SettingsSheetProps } from "./app/Sheets.tsx";
@@ -17,6 +17,9 @@ afterEach(() => {
   document.head.querySelectorAll("meta").forEach((m) => m.remove());
   window.location.hash = "";
 });
+
+/** The link's code loads when the Account tab opens. */
+const loaded = () => act(async () => void (await import("./SiteSwitch.tsx")));
 
 /** Who /api/me says this is (fetchMe asks once a page). */
 const iAm = (admin: boolean) => fetchMe("x", (async () => new Response(JSON.stringify({ signed_in: true, can_change_lts: admin }))) as typeof fetch);
@@ -41,23 +44,23 @@ test("an instance admin gets the link while the test site answers, with the rout
     found(TEST);
     return () => void stopped++;
   };
-  const screen = await render(<SiteSwitch shown find={find} />);
+  const screen = await render(<SiteSwitch find={find} />);
   window.location.hash = "#v=2&q=abc";
   assert.equal(await pressed(screen.get("link", "Open test site")), `${TEST}/#v=2&q=abc`);
-  await screen.rerender(<SiteSwitch shown={false} find={find} />);
+  await screen.rerender(<></>);
   assert.equal(stopped, 1);
   assert.deepEqual(links(screen), []);
 });
 
 test("an instance admin sees nothing when no test site answers", async () => {
   await iAm(true);
-  const screen = await render(<SiteSwitch shown find={() => () => {}} />);
+  const screen = await render(<SiteSwitch find={() => () => {}} />);
   assert.equal(screen.container.innerHTML, "");
 });
 
 test("for anyone else the test site is not even asked about", async () => {
   await iAm(false);
-  const screen = await render(<SiteSwitch shown find={() => assert.fail("asked")} />);
+  const screen = await render(<SiteSwitch find={() => assert.fail("asked")} />);
   assert.equal(screen.container.innerHTML, "");
 });
 
@@ -79,12 +82,14 @@ test("the test site's Settings, Account leads back to the live site its page nam
   meta("routemaker-live-site", LIVE);
   const live = await render(<SettingsSheet {...props} />);
   await click(live.get("tab", "Account"));
+  await loaded();
   assert.ok(!links(live).includes("Back to live site"));
   await live.unmount();
 
   meta("routemaker-test-map", "20261226T010203Z;1798300000");
   const screen = await render(<SettingsSheet {...props} />);
   await click(screen.get("tab", "Account"));
+  await loaded();
   assert.equal(await pressed(screen.get("link", "Back to live site")), `${LIVE}/`);
 });
 
@@ -93,7 +98,7 @@ test("an address that is not a site's alone gives no way back", async () => {
     document.head.querySelectorAll("meta").forEach((m) => m.remove());
     meta("routemaker-test-map", "20261226T010203Z;1798300000");
     meta("routemaker-live-site", bad);
-    const screen = await render(<SiteSwitch shown />);
+    const screen = await render(<SiteSwitch />);
     assert.equal(screen.container.innerHTML, "", bad);
   }
 });

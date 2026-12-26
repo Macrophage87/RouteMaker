@@ -12389,7 +12389,8 @@ scripts/cloud/test-box.sh stop                        # ends the session, stops 
 
 - **From the app:** an instance admin's Settings, Account tab, shows **Open test site** while this
   phone can reach it, and there **Back to live site**. Both carry the route on the map. If the link
-  is missing, allow access to the local network when the browser asks, then open Settings again.
+  is missing, allow access to the local network when the browser asks (or, once blocked, in its
+  settings for the live site), then open Settings again.
 - **It ends by itself** after 4 hours, after 45 minutes with no request, or 10 minutes after a
   simulation with no site (our defaults, unmeasured).
 - **A build always wins:** it ends a session, and none starts while a build runs or waits. Only a

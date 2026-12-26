@@ -9,12 +9,12 @@ import { fetchMe } from "./lib/stressEditor.ts";
 import { LIVE_SITE_LINK, liveSiteAddress, testMapText } from "./lib/testMap.ts";
 import { TEST_SITE_LINK, findTestSite } from "./lib/testSite.ts";
 
-export function SiteSwitch({ shown, find = findTestSite }: { shown: boolean; find?: typeof findTestSite }) {
+export function SiteSwitch({ find = findTestSite }: { find?: typeof findTestSite }) {
   const [testSite, setTestSite] = useState<string | null>(null);
   const onTestSite = testMapText() !== null;
   // Asked each time the tab is opened, so the link goes once the test site is off.
   useEffect(() => {
-    if (!shown || onTestSite) return;
+    if (onTestSite) return;
     let stop: (() => void) | null = null;
     let open = true;
     void fetchMe(window.location.origin).then((me) => {
@@ -23,9 +23,8 @@ export function SiteSwitch({ shown, find = findTestSite }: { shown: boolean; fin
     return () => {
       open = false;
       stop?.();
-      setTestSite(null);
     };
-  }, [shown, onTestSite, find]);
+  }, [onTestSite, find]);
 
   const address = onTestSite ? liveSiteAddress() : testSite;
   if (!address) return null;

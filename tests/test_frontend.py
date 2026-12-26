@@ -230,6 +230,13 @@ def test_the_apps_content_security_policy_is_asserted_where_ci_runs() -> None:
         assert policy.get(directive) == ["'self'"], policy
 
 
+def test_the_app_may_frame_its_own_pages() -> None:
+    """The check for a running test site is this site's page in a hidden frame (core/test_site.py)."""
+    policy = caddyfile_csp()
+    frames = policy.get("frame-src") or policy.get("child-src") or policy["default-src"]
+    assert "'self'" in frames, policy
+
+
 def test_no_directive_lets_in_a_wildcard_or_another_host() -> None:
     """Every request the app makes is to this site (PLAN.md:15), so no source
     list names a host, a scheme that reaches one, or `*`. `data:` and `blob:`
