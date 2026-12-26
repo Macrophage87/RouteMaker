@@ -87,8 +87,14 @@ function hashStops(hash) {
 const HASH_STOPS = `(${hashStops})(location.hash)`;
 
 const CDP_PORT = Number(arg("--cdp", process.env.A11Y_CDP_PORT ?? "9222"));
-// No call here comes near 90 s; the longest waits poll with short ones.
-const b = await connect(CDP_PORT, { replyMs: 90000 });
+// No call here comes near 90 s; the longest waits poll with short ones. It ends the run here, where no catch can hide it.
+const b = await connect(CDP_PORT, {
+  replyMs: 90000,
+  onNoReply: (error) => {
+    console.error(`STUCK ${error.message}`);
+    process.exit(1);
+  },
+});
 
 // The sidebar (OWNER-DECISIONS 312): the ride settings are behind the Ride line's Edit, and the
 // switches, the legend and federal land are in the Map layers sheet. `ride` opens the settings once the

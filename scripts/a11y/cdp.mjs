@@ -9,7 +9,7 @@ export const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
 // The debugging port: 9222 (run.sh's container), or A11Y_CDP_PORT to run beside another browser.
 // `replyMs`: the longest a call may take (none by default: the ride test runs a whole ride in one).
-export async function connect(port = Number(process.env.A11Y_CDP_PORT || 9222), { replyMs = 0 } = {}) {
+export async function connect(port = Number(process.env.A11Y_CDP_PORT || 9222), { replyMs = 0, onNoReply = null } = {}) {
   let version;
   for (let i = 0; i < 100 && !version; i++) {
     try {
@@ -55,7 +55,9 @@ export async function connect(port = Number(process.env.A11Y_CDP_PORT || 9222), 
   const send = (method, params = {}, sessionId) =>
     ask(method, params, sessionId, replyMs, async (rej) => {
       const seen = await stuckPage(sessionId).catch((e) => String(e));
-      rej(Object.assign(new Error(`no reply in ${replyMs / 1000} s to ${method} ${JSON.stringify(params).slice(0, 300)}; ${JSON.stringify(seen)}`), { noReply: true }));
+      const error = new Error(`no reply in ${replyMs / 1000} s to ${method} ${JSON.stringify(params).slice(0, 300)}; ${JSON.stringify(seen)}`);
+      onNoReply?.(error);
+      rej(error);
     });
   /** What a page that stopped answering was doing: does it answer now, the browser's targets, the running code. */
   async function stuckPage(sessionId) {
@@ -106,8 +108,7 @@ export async function newPage(b, { width = 1280, height = 900, mobile = false, c
       while (Date.now() - t0 < ms) {
         try {
           if (await page.eval(expr)) return true;
-        } catch (e) {
-          if (e.noReply) throw e;
+        } catch {
           // not yet
         }
         await sleep(150);
