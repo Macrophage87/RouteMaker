@@ -33,6 +33,11 @@ rc=0
 scorecard http --base-url "$SIM_API_URL" --host "$SIM_API_HOST" --label "$SIM_RUN" --no-contrast --no-stability \
 	--pause 1 --budget-min "$budget" ${only[@]+"${only[@]}"} --out /out/routes.json || rc=$?
 [ -s "$out/routes.json" ] || { echo "no trip was planned (exit $rc)" >&2; exit 1; }
+# How many trips got a route: the scorecard itself ends well whatever the answers were.
+planned=$(python3 -I -c 'import json, sys
+rows = json.load(open(sys.argv[1]))["rows"].values()
+print(sum(r.get("status") == 200 for r in rows), len(rows))' "$out/routes.json")
+[ "${planned% *}" != 0 ] || rc=1
 against=()
 if [ -s "$SIM_RUN_DIR/report/old-routes.json" ]; then
 	cp "$SIM_RUN_DIR/report/old-routes.json" "$out/old-routes.json"
@@ -42,7 +47,8 @@ scorecard report /out/routes.json ${against[@]+"${against[@]}"} --out /out/repor
 {
 	echo "# Scorecard: $SIM_RUN"
 	echo
-	[ "$rc" = 0 ] || echo "The trips stopped early (exit $rc): what follows is not all of them."
+	echo "${planned% *} of ${planned#* } plans were answered."
+	[ "$rc" = 0 ] || echo "The trips stopped early or none was answered (exit $rc): what follows is not all of them."
 	[ "${#against[@]}" -gt 0 ] || echo "No routes were kept for the map this one replaced, so nothing is compared."
 	echo
 	cat "$out/report.md"

@@ -6508,6 +6508,8 @@ def test_idle_stop_never_stops_while_something_runs(idle, procs) -> None:
 def test_idle_stop_never_stops_while_a_lock_is_held_or_someone_is_logged_in(idle) -> None:
     for lock in (
         idle.root / "cloud-runs" / ".box-rebuild.lock",
+        idle.root / "cloud-runs" / ".box-test.lock",
+        idle.root / "cloud-runs" / ".box-test.sim.lock",
         idle.root / "cloud-runs" / "cloud-x" / "state" / "contours.lock",
     ):
         lock.touch()

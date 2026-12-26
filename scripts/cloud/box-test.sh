@@ -129,7 +129,7 @@ power_off() { quiet_fds $POWEROFF || true; }
 compose() {
 	local files=(-f compose.yaml -f compose.override.yaml)
 	[ ! -e "$T/compose.test.yaml" ] || files+=(-f "$T/compose.test.yaml")
-	(cd "$build_dir" && exec "$DOCKER" compose "${files[@]}" "$@") 8>&- 9>&-
+	(cd "$build_dir" && exec "$DOCKER" compose --progress quiet "${files[@]}" "$@") 8>&- 9>&-
 }
 env_value() { sed -n "s/^$1=//p" "$build_dir/.env" 2>/dev/null | tail -n1; }
 data_root=$(env_value DATA_ROOT)
@@ -225,12 +225,16 @@ drop_timer() {
 # Everything the session started, by whoever holds its lock. The database's schema goes back first.
 teardown() {
 	set +e
+	[ ! -e "$session" ] || set_field state ending
 	if [ "$(psql_ "SELECT to_regnamespace('live') IS NOT NULL AND to_regnamespace('staging') IS NULL" 2>/dev/null)" = t ]; then
 		compose stop api >/dev/null 2>&1
 		psql_ "ALTER SCHEMA live RENAME TO staging" >/dev/null ||
 			note "WARNING: the map's schema is still named live; the next start takes it as it is"
 	fi
-	compose down --remove-orphans --timeout 120 >/dev/null 2>&1 || note "WARNING: docker compose down failed"
+	# "*": without it, down leaves the four routers that are behind a profile.
+	# The database gets its time to close; nothing else holds anything.
+	compose stop --timeout 120 postgis >/dev/null 2>&1
+	compose --profile "*" down --remove-orphans --timeout 10 >/dev/null 2>&1 || note "WARNING: docker compose down failed"
 	fw_down
 	root_do "$TAILSCALE" down >/dev/null 2>&1
 	rm -rf "$T/site"
@@ -252,7 +256,7 @@ sim_running() { held "$sim_lock"; }
 cut_sim() { # WHY
 	local pid
 	sim_running || return 0
-	pid=$(sed -n 's/^pid=//p' "$T/sim" 2>/dev/null)
+	pid=$(sed -n 's/^pid=//p' "$T/sim" 2>/dev/null) || true
 	echo "$1" >"$T/cut"
 	note "stopping the simulation $(sed -n 's/^name=//p' "$T/sim"): $1"
 	[[ "$pid" =~ ^[0-9]+$ ]] || return 0
@@ -296,6 +300,9 @@ keeper() {
 			cut_sim "the session's time was up at $(clock "$off")"
 			note "the session's time is up: powering off"
 		elif [ $((now - last)) -ge "$limit" ]; then
+			# A simulation takes its lock, then looks at the state; this looks the other way round.
+			set_field state ending
+			if sim_running; then set_field state ready; continue; fi
 			note "nothing was asked of the box for $((limit / 60)) minutes: powering off"
 		else
 			continue
@@ -313,7 +320,7 @@ box_run() {
 	local name watch
 	cat "$data_root/.cloud-run" 2>/dev/null && return 0
 	name=$(cat "$runs/.box-rebuild.db" 2>/dev/null) || return 1
-	watch=$(sed -n 's/^WATCH=//p' "$watch_file" 2>/dev/null)
+	watch=$(sed -n 's/^WATCH=//p' "$watch_file" 2>/dev/null) || true
 	[ -n "$watch" ] || return 1
 	echo "$watch/$name"
 }
@@ -389,7 +396,8 @@ front_end() { # COMMIT
 	note "building the front end of commit ${1:0:12}"
 	rm -rf "$T/front"
 	mkdir -p "$out.part"
-	quiet_fds bash "$here/../beta/frontend-build.sh" --no-tests "$build_dir" "$nm/node_modules" "$out.part" || return 1
+	quiet_fds bash "$here/../beta/frontend-build.sh" --no-tests "$build_dir" "$nm/node_modules" "$out.part" \
+		>"$T/front.log" 2>&1 || { tail -n 20 "$T/front.log" >&2; return 1; }
 	mv "$out.part" "$out"
 }
 # The line in the corner of the app (frontend/src/lib/testMap.ts): in the served page only.
@@ -460,7 +468,7 @@ bring_up() { # api | routers | photon ...
 		esac
 	done
 	[ "${#want[@]}" -gt 0 ] || return 0
-	compose up -d --no-deps "${want[@]}" || return 1
+	compose --profile "*" up -d --no-deps "${want[@]}" || return 1
 	# The questions are asked from the api, so without it the caller waits for its own.
 	[[ " ${want[*]} " != *" api "* ]] || answers "${CLOUD_TEST_READY_S:-300}" "${ask[@]}"
 }
@@ -565,12 +573,10 @@ start() {
 	if [ "${schemas##* }" = 1 ]; then set_field old live_old; else set_field old ""; fi
 	sf_pass
 	sf_test "containers reach neither AWS's credentials nor anything else outside"
-	bridge=$(quiet_fds "$DOCKER" network inspect -f '{{index .Options "com.docker.network.bridge.name"}} {{.Id}}' "$(env_value COMPOSE_PROJECT_NAME)_default" 2>/dev/null) ||
+	# Docker's name for a network's bridge, when none is given: br- and 12 characters of its id.
+	bridge=$(quiet_fds "$DOCKER" network inspect -f '{{.Id}}' "$(env_value COMPOSE_PROJECT_NAME)_default" 2>/dev/null) ||
 		die "the stack has no network"
-	case "$bridge" in
-		" "*) bridge=${bridge# }; bridge=br-${bridge:0:12} ;;
-		*) bridge=${bridge%% *} ;;
-	esac
+	bridge="br-${bridge:0:12}"
 	fw_up "$bridge" || die "could not set the box's firewall"
 	bring_up api || die "the api did not start"
 	# Tried for real: any answer, a refusal too, means it was reached.
@@ -632,9 +638,9 @@ quiet_keeper() {
 site_answers() { # NAME IP
 	local n page
 	for ((n = 0; n < 30; n++)); do
-		if page=$(quiet_fds "$CURL" -sf -m 10 --resolve "$1:443:$2" "https://$1/" 2>/dev/null) &&
+		if page=$(quiet_fds "$CURL" -sf --noproxy '*' -m 10 --resolve "$1:443:$2" "https://$1/" 2>/dev/null) &&
 			[[ "$page" == *routemaker-test-map* ]] &&
-			quiet_fds "$CURL" -sf -m 10 -o /dev/null --resolve "$1:443:$2" "https://$1/healthz" 2>/dev/null; then
+			quiet_fds "$CURL" -sf --noproxy '*' -m 10 -o /dev/null --resolve "$1:443:$2" "https://$1/healthz" 2>/dev/null; then
 			return 0
 		fi
 		quiet_fds sleep 1
@@ -690,7 +696,7 @@ sim() {
 		# In a process of its own: its exit and its messages are its own.
 		bash "$self" start --no-serve || exit $?
 	fi
-	[ "$(field state)" = ready ] || die "the session is still starting; try again in a minute"
+	[ "$(field state)" = ready ] || die "the session is starting or ending; try again in a minute"
 	needs=$(sed -n 's/^# SIM-NEEDS: *//p' "$file" | head -n1)
 	url=$(field url)
 	if [ "$(field serve)" != 1 ] && [ -n "$needs" ]; then
@@ -725,6 +731,7 @@ run_sim() {
 	shift
 	exec 8>>"$sim_lock"
 	flock -n 8 || die "a simulation is running already"
+	[ "$(field state)" = ready ] || die "the session is ending"
 	run=$(field run) url=$(field url) old=$(field old)
 	stamp=$(date -u +%Y%m%dT%H%M%SZ)
 	out="$runs/$run/sims/$name-$stamp" dest="sims/$name-$stamp"
@@ -841,7 +848,7 @@ boot() {
 	fi
 	[ -e "$T/armed" ] || { note "not armed; the test site stays down"; return 0; }
 	while [ "$waited" -lt "${CLOUD_TEST_GRACE_S:-180}" ]; do
-		if "$PGREP" -f -- 'ssm-document-worker|ssm-session-worker|box-rebuild\.sh' >/dev/null 2>&1; then
+		if "$PGREP" -f -- 'ssm-document-worker|ssm-session-worker' >/dev/null 2>&1; then
 			note "someone is sending this box commands; the box is theirs"
 			return 0
 		fi
@@ -857,7 +864,7 @@ yield_() {
 	if [ "${1:-}" = --check ]; then check=1; shift; fi
 	[ -d "$T" ] || return 0
 	if sim_running; then
-		name=$(sed -n 's/^name=//p' "$T/sim" 2>/dev/null)
+		name=$(sed -n 's/^name=//p' "$T/sim" 2>/dev/null) || true
 		echo "box-test: the simulation ${name:-?} is running on this box, until $(clock "$(field off)") at the latest. Wait, or end it: box-test.sh stop --no-power-off" >&2
 		return 1
 	fi
@@ -915,7 +922,7 @@ case "$action" in
 	boot) boot ;;
 	yield) yield_ "$@" ;;
 	status) status_ ;;
-	summary) out=$(sed -n 's/^out=//p' "$T/sim" 2>/dev/null); cat "${out:-/nonexistent}/SUMMARY.md" 2>/dev/null || die "no simulation has left a summary" ;;
+	summary) out=$(sed -n 's/^out=//p' "$T/sim" 2>/dev/null) || true; cat "${out:-/nonexistent}/SUMMARY.md" 2>/dev/null || die "no simulation has left a summary" ;;
 	stop) stop "$@" ;;
 	arm) mkdir -p "$T"; touch "$T/armed"; status_ ;;
 	disarm) rm -f "$T/armed"; status_ ;;
