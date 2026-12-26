@@ -9,14 +9,13 @@ import math
 
 import pytest
 
-from pipeline import offline_squares, schema, writers
+from pipeline import forked, offline_squares, schema, writers
 from pipeline.offline_junctions import (
     AVOID,
-    ENDS_MAX,
+    ORANGE,
     RED_HALVES,
     STEP_FT,
     Line,
-    NodePrices,
     Piece,
     Ratings,
     Sign,
@@ -25,6 +24,14 @@ from pipeline.offline_junctions import (
     sign_of,
 )
 from pipeline.offline_network import OfflineWay
+from pipeline.offline_turns import (
+    ENDS_MAX,
+    EXTRAS,
+    PRICES_FILE,
+    NodePrices,
+    read_prices_of,
+    write_prices,
+)
 from routemaker import intersections as model
 
 LON, LAT = -77.03, 38.9
@@ -137,6 +144,18 @@ def test_the_raters_rating_sets_the_price():
     assert (1, 2) not in rated(1.5)
 
 
+def test_an_orange_junction_is_told_from_one_that_is_not_flagged():
+    """Only a flagged junction's feet can make a longer route worth its miles."""
+    orange = priced(corner(3, speed_mph=30))[5]
+    feet = {move: found for move, found in orange.items() if found[1] != RED_HALVES}
+    assert {extra for _, extra in feet.values()} == {0, ORANGE}
+    for ft, extra in feet.values():
+        if extra == ORANGE:
+            assert ft >= model.ORANGE_MIN_FT - STEP_FT
+        else:
+            assert ft <= model.ORANGE_MIN_FT
+
+
 def test_an_avoid_rated_junction_is_marked_on_every_movement():
     moves = priced(corner(), avoid=(at(5, 0),))[5]
     assert len(moves) == 12 and {extra for _, extra in moves.values()} == {AVOID}
@@ -208,7 +227,7 @@ def moves_of(square: dict) -> dict[tuple[int, int, int], int]:
         node += gap
         for move, price in zip(turns["moves"][i:i + count], turns["prices"][i:i + count],
                                strict=True):  # fmt: skip
-            found[node, move // offline_squares.ENDS, move % offline_squares.ENDS] = price
+            found[node, move // ENDS_MAX, move % ENDS_MAX] = price
         i += count
     return found
 
@@ -224,7 +243,7 @@ def test_a_square_carries_its_junctions_prices_by_its_own_stretch_ends(tmp_path)
     ends = [(e, side) for e, edge in enumerate(edges) for side in (0, 1) if edge[side] == centre]
     # The crossing of the busy road is between the two stretches of the quiet street (way 10).
     quiet = [k for k, (e, _) in enumerate(ends) if square["names"][edges[e][5]] == "Way 10"]
-    assert moves[centre, quiet[0], quiet[1]] % 4 == RED_HALVES
+    assert moves[centre, quiet[0], quiet[1]] % EXTRAS == RED_HALVES
     assert square["turns"]["own"] == []
 
 
@@ -264,8 +283,20 @@ def test_a_border_junction_has_the_same_movements_in_each_square(tmp_path):
     assert sorted(own) == [0, 1, 2, 3], "each stretch end is one square's"
 
 
-def test_no_real_junction_is_near_the_most_ends_a_movement_can_name():
-    assert offline_squares.ENDS == ENDS_MAX
+def test_the_prices_are_kept_beside_the_squares_for_the_corridor(tmp_path):
+    lines = corner()
+    prices = list(node_prices(lines, {}, Ratings({})))
+    _cut(tmp_path, map(_way, lines), prices)
+    (path,) = tmp_path.glob(f"*/{PRICES_FILE}")
+    assert read_prices_of(path, [1, 2, 5, 99]) == {5: prices[0].pack()}
+
+
+def test_the_prices_file_gives_the_nodes_asked_for_alone(tmp_path):
+    kept = {n: NodePrices(n, ((n, 1), (n, 2)), ((0, 1, n % 200, 0),)).pack() for n in (7, 30, 900)}
+    path = tmp_path / PRICES_FILE
+    write_prices(path, kept)
+    assert read_prices_of(path, [900, 7, 8, 1000, 7]) == {7: kept[7], 900: kept[900]}
+    assert read_prices_of(tmp_path / "none", [7]) == {}
 
 
 # --- From the maps tables ---
@@ -305,5 +336,54 @@ def test_the_prices_are_read_from_the_maps_tables(caplog):
         with connection.cursor() as cursor:
             cursor.execute(f"DROP TABLE {SCHEMA}.offline_sign")
         assert list(read_prices(SCHEMA)) == []
+    finally:
+        schema.drop_segment_schema(SCHEMA)
+
+
+@pytest.mark.skipif(not forked.can_fork(), reason="needs fork")
+@pytest.mark.django_db(transaction=True)
+def test_forked_processes_give_what_one_gives(monkeypatch):
+    """The same prices in the same order, each child on a connection of its own."""
+    from django.db import connection
+
+    schema.reset_segment_schema(SCHEMA)
+    try:
+        ways, barred = writers.OfflineWayWriter(SCHEMA), []
+        with connection.cursor() as cursor:
+            for i in range(40):
+                east, first = 700 * (i % 8), 10 * i
+                north = 700 * (i // 8)
+                quiet = line(first + 1, [first + 1, first + 5, first + 2],
+                             [(east, north + 200), (east, north), (east, north - 200)])  # fmt: skip
+                busy = line(first + 2, [first + 3, first + 5, first + 4],
+                            [(east - 200, north), (east, north), (east + 200, north)])  # fmt: skip
+                ways.add(_way(quiet))
+                barred.append((busy.way_id, busy.node_ids, busy.points, busy.name))
+                for found, tier in ((quiet, 1), (busy, 3 + i % 2)):
+                    text = "LINESTRING(" + ",".join(f"{x} {y}" for x, y in found.points) + ")"
+                    cursor.execute(
+                        f"INSERT INTO {SCHEMA}.segment (osm_way_id, ordinal, geometry, stress_tier,"
+                        " stress_rule, road_speed_mph)"
+                        " VALUES (%s, 0, ST_GeomFromText(%s, 4326), %s, 'x', 35)",
+                        [found.way_id, text, tier],
+                    )
+        ways.close()
+        writers.write_offline_junctions(SCHEMA, barred, [])
+        alone = [(p.node, p.pack()) for p in read_prices(SCHEMA, workers=1)]
+        forks = []
+        run = forked.map_slices
+
+        def counted(*args, **kwargs):
+            forks.append(args[2])
+            return run(*args, **kwargs)
+
+        monkeypatch.setattr(forked, "map_slices", counted)
+        monkeypatch.setattr(forked, "available_cores", lambda: 3)
+        together = [(p.node, p.pack()) for p in read_prices(SCHEMA, workers=3)]
+        assert forks == [3]
+        assert len(alone) == 40 and together == alone
+        with connection.cursor() as cursor:
+            cursor.execute("SELECT 1")
+            assert cursor.fetchone() == (1,), "this process's own connection still works"
     finally:
         schema.drop_segment_schema(SCHEMA)

@@ -19,11 +19,12 @@ number of its border nodes. The same network gives the same bytes.
 
 `turns` carries what the movements through its junctions cost (`pipeline.offline_junctions`), for
 the nodes where any does: `at` holds, for each, how far on its place in `nodes` is and how many
-movements it has; `moves` each movement's stretch ends in and out, as in * ENDS + out; `prices` each
-one's STEP_FT steps * 4 + its extra. A node's stretch ends are numbered in the order `edges` has
-them. A border node's are numbered over all its squares, which carry the same movements, and `own`
-has a list for each border node in `turns`: the numbers of the ends in this square. A priced node
-is a junction even where one way alone passes it (a trail over a road closed to bicycles).
+movements it has; `moves` each movement's stretch ends in and out, as in * ENDS_MAX + out; `prices`
+each one's STEP_FT steps * EXTRAS + its extra (`pipeline.offline_turns`). A node's stretch ends are
+numbered in the order `edges` has them. A border node's are numbered over all its squares, which
+carry the same movements, and `own` has a list for each border node in `turns`: the numbers of the
+ends in this square. A priced node is a junction even where one way alone passes it (a trail over a
+road closed to bicycles).
 """
 
 from __future__ import annotations
@@ -44,8 +45,8 @@ from pathlib import Path
 from core.offline_network import SCALE, VERSION
 from core.offline_packs import SQUARE_DEG, square_file, square_id
 from pipeline import offline_places
-from pipeline.offline_junctions import ENDS_MAX, NodePrices
 from pipeline.offline_network import OfflineWay, way_edges
+from pipeline.offline_turns import PRICES_FILE, NodePrices, turns_of, write_prices
 
 _SQUARE = round(SQUARE_DEG * SCALE)
 Square = tuple[int, int]
@@ -64,7 +65,6 @@ _FILTER = (1 << 26) - 1
 
 # How `turns` is written: squares cut with another, or none, are cut again.
 TURNS_VERSION = 1
-ENDS = ENDS_MAX
 
 _WAY = struct.Struct("<qIbbbi")
 
@@ -218,7 +218,7 @@ def _cut(
             spill.add(f"{key}.rows", row.encode())
             for node, after in ((edge.a_node, edge.a_next), (edge.b_node, edge.b_next)):
                 if node in priced:
-                    spill.add(f"{key}.ends", struct.pack("<qqq", node, way.osm_id, after))
+                    spill.add(f"{key}.ends", struct.pack("<qqq", node, edge.way_id, after))
     spill.flush()
     return squares, reached
 
@@ -259,42 +259,6 @@ def _places(places: Iterable[tuple[str, str, float, float]], spill: _Spill) -> N
     spill.flush()
 
 
-def _turns(
-    key: str,
-    index: dict[int, int],
-    border: Container[int],
-    prices: Mapping[int, bytes],
-    spill: _Spill,
-) -> dict[str, list]:
-    """The square's `turns` (the module's docstring); `index`: each node's place in it."""
-    ends: defaultdict[int, list[tuple[int, int]]] = defaultdict(list)
-    for node, way, after in struct.iter_unpack("<qqq", spill.read(f"{key}.ends")):
-        ends[node].append((way, after))
-    found: dict[str, list] = {"at": [], "moves": [], "prices": [], "own": []}
-    last = 0
-    for node in sorted(ends, key=index.__getitem__):
-        priced = NodePrices.unpack(node, prices[node])
-        here = ends[node]
-        shared = node in border
-        order = list(priced.ends) if shared else here
-        place = {end: i for i, end in enumerate(order)}
-        moves = [
-            (place[priced.ends[a]] * ENDS + place[priced.ends[b]], steps * 4 + extra)
-            for a, b, steps, extra in priced.moves
-            if priced.ends[a] in place and priced.ends[b] in place
-        ]
-        if not moves or len(order) > ENDS:
-            continue
-        if shared:
-            found["own"].append([place.get(end, -1) for end in here])
-        found["at"] += [index[node] - last, len(moves)]
-        last = index[node]
-        for move, price in sorted(moves):
-            found["moves"].append(move)
-            found["prices"].append(price)
-    return found
-
-
 def _square_json(
     key: str, border: dict[int, tuple[int, int]], prices: Mapping[int, bytes], spill: _Spill
 ) -> bytes:
@@ -317,7 +281,9 @@ def _square_json(
         edges.append(f"{index[a]},{index[b]},{middle},{named}")
         shapes.append(shape)
     del rows, ids
-    tail = f',"turns":{_text(_turns(key, index, border, prices, spill))}' if prices else ""
+    ends = struct.iter_unpack("<qqq", spill.read(f"{key}.ends"))
+    turns = turns_of(ends, index, prices, border)
+    tail = f',"turns":{_text(turns)}' if prices else ""
     del index
     # In the order and spacing the phone's reader needs (frontend lib/packReader.ts).
     places = sorted(json.loads(r) for r in set(spill.read(f"{key}.places").splitlines()))
@@ -338,9 +304,9 @@ def cut_squares(
 ) -> dict[str, dict]:
     """Write every square with a road in it to `out_dir`; by square id, its bytes and checksum.
     `places` are (name, kind, lon, lat); one in a square with no road is left out. `prices`: the
-    junctions' (`offline_junctions`), held packed in memory; with none the squares have no `turns`.
-    `work_dir`
-    takes about 24 bytes for each point of the ways, and what the squares hold uncompressed."""
+    junctions' (`offline_junctions`), held packed in memory and written beside the squares too
+    (PRICES_FILE); with none the squares have no `turns`. `work_dir` takes about 24 bytes for each
+    point of the ways, and what the squares hold uncompressed."""
     with tempfile.TemporaryDirectory(dir=work_dir) as folder:
         work = Path(folder)
         copy = work / "ways"
@@ -350,6 +316,8 @@ def cut_squares(
             run.unlink()
         spill = _Spill(work)
         priced = {found.node: found.pack() for found in prices}
+        if priced:
+            write_prices(out_dir / PRICES_FILE, priced)
         squares, reached = _cut(copy, is_junction, priced, spill)
         copy.unlink()
         del is_junction

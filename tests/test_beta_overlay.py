@@ -4163,6 +4163,13 @@ def test_ship_data_sends_the_region_packs_the_manifest_names(tmp_path: Path) -> 
     sent = (stage / "SHA256SUMS").read_text()
     for name in ("sq--309_155.json.gz", "sq--308_155.json.gz", "squares.json"):
         assert f"tiles/offline-packs/{build.name}/{name}" in sent
+    # What a corridor's junctions are priced from, where the build wrote it.
+    assert "junction-prices.bin" not in sent
+    (build / "junction-prices.bin").write_bytes(b"3")
+    done = run(*args)
+    assert done.returncode == 0, done.stderr
+    sent = (stage / "SHA256SUMS").read_text()
+    assert f"tiles/offline-packs/{build.name}/junction-prices.bin" in sent
 
 
 @needs_sh

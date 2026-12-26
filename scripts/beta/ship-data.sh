@@ -397,6 +397,9 @@ if want packs; then
 			[ -f "$f" ] || die "offline packs: $packs_dir is missing $(basename "$f")"
 			link "$f" "$stage/tiles/offline-packs/$packs_dir/$(basename "$f")"
 		done
+		# What a corridor's junctions are priced from (core/offline_network.py); no build before 2026-12-26 has it.
+		f="$data_root/tiles/offline-packs/$packs_dir/junction-prices.bin"
+		if [ -f "$f" ]; then link "$f" "$stage/tiles/offline-packs/$packs_dir/junction-prices.bin"; fi
 		link "$packs_manifest" "$stage/tiles/offline-packs/manifest.json"
 		note "packs: $packs_dir"
 	else

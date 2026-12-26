@@ -17,7 +17,7 @@ from __future__ import annotations
 
 import logging
 import math
-import struct
+import os
 from collections import defaultdict
 from collections.abc import Iterable, Iterator, Mapping, Sequence
 from dataclasses import dataclass, replace
@@ -25,6 +25,8 @@ from itertools import product
 from pathlib import Path
 
 from core import junctions, refine
+from pipeline import forked
+from pipeline.offline_turns import End, NodePrices
 from pipeline.schema import validate_schema_name
 from routemaker import intersections as model
 from routemaker.avoid_junctions import MATCH_RADIUS_M
@@ -37,13 +39,18 @@ logger = logging.getLogger(__name__)
 MARGIN_DEG = 0.001
 # Boxes to a square's side: only one box's roads are held in memory at a time.
 BOXES = 8
+# At most this many processes price them, whatever the processors: about 200 MB each at the most
+# crowded box. Our default.
+WORKERS_MAX = 8
+SLICES = 64
 # Prices are kept to this many feet, and one under two steps (6 seconds of riding) is left out.
 STEP_FT = 50
-# A price's extra: halves of a red junction (`refine.red_price_s`), or an Avoid-rated junction.
+# A price's extra: halves of a red junction (`refine.red_price_s`), an Avoid-rated junction, or an
+# orange one, whose feet can make a longer route worth its miles as an unflagged one's cannot
+# (`refine.stress_weight_m`).
 RED_HALVES = 2
 AVOID = 3
-# The stretch ends a square can number at a node; the most at any in the region is 9.
-ENDS_MAX = 32
+ORANGE = 4
 # How much of a road's line its heading at a node is read over, metres.
 HEADING_M = 15.0
 
@@ -82,35 +89,6 @@ class Line:
     ridden: bool
     direction: int
     pieces: tuple[Piece, ...]
-
-
-# An end of a stretch at a node: its way, and the way's next node from there.
-End = tuple[int, int]
-
-
-@dataclass(frozen=True)
-class NodePrices:
-    """The priced movements at a node: `ends` in order, and (from end, to end, STEP_FT steps,
-    extra) by their places in it."""
-
-    node: int
-    ends: tuple[End, ...]
-    moves: tuple[tuple[int, int, int, int], ...]
-
-    def pack(self) -> bytes:
-        out = struct.pack("<BH", len(self.ends), len(self.moves))
-        out += b"".join(struct.pack("<qq", *end) for end in self.ends)
-        return out + b"".join(struct.pack("<BBBB", *move) for move in self.moves)
-
-    @classmethod
-    def unpack(cls, node: int, data: bytes) -> NodePrices:
-        ends, moves = struct.unpack_from("<BH", data)
-        at = 3 + 16 * ends
-        return cls(
-            node,
-            tuple(struct.iter_unpack("<qq", data[3:at])),
-            tuple(struct.iter_unpack("<BBBB", data[at : at + 4 * moves])),
-        )
 
 
 def sign_of(tags: Mapping[str, str], marked: bool = False, agency: bool = False) -> Sign | None:
@@ -468,7 +446,7 @@ class _Heads:
         return found
 
     def price(self, came: Edge, out: Edge) -> tuple[int, int]:
-        """The movement's price: STEP_FT steps, and its extra (RED_HALVES a whole red)."""
+        """The movement's price: STEP_FT steps, and its extra (RED_HALVES a whole red, ORANGE)."""
         own = self.junction(came, out)
         if own is None:
             return 0, 0
@@ -495,11 +473,12 @@ class _Heads:
         for merged in model.merge_nearby([e for e in events if e is not None]):
             if abs(merged.m) <= 2 * model.MERGE_WITHIN_M and merged.cost_ft > 0:
                 share = mine.cost_ft / total
-                red = refine.avoidance_severity(merged) == model.RED
-                return (
-                    round(merged.cost_ft * share / STEP_FT),
-                    round(RED_HALVES * share) if red else 0,
-                )
+                severity = refine.avoidance_severity(merged)
+                extra = ORANGE if severity == model.ORANGE else 0
+                if severity == model.RED:
+                    # A small share of a red one is flagged all the same.
+                    extra = round(RED_HALVES * share) or ORANGE
+                return round(merged.cost_ft * share / STEP_FT), extra
         return 0, 0
 
     def read(self, node: int) -> bool:
@@ -683,33 +662,85 @@ def read_roads(
 
 
 def read_prices(
-    schema: str, squares: Iterable[tuple[int, int]] | None = None
+    schema: str, squares: Iterable[tuple[int, int]] | None = None, workers: int | None = None
 ) -> Iterator[NodePrices]:
     """The priced movements at every junction of `schema` (in `squares`, all of them if None); none
-    where the map was built before the tables this reads."""
+    where the map was built before the tables this reads.
+
+    In up to `workers` forked processes (None: a processor each, WORKERS_MAX at most), each with a
+    database connection of its own and one box's roads in memory; the same prices in the same
+    order as one process gives."""
     from core import avoid_junctions, flashing_signals
     from core.junction_suggestions import approved_ratings
-    from core.offline_packs import SQUARE_DEG
 
     tables = [f"{schema}.offline_sign", f"{schema}.offline_barred"]
     if None in _rows(schema, "SELECT to_regclass(%s), to_regclass(%s)", tables)[0]:
         logger.warning("no-signal squares: %s has no junction tables: no junction prices", schema)
         return
-    riders, beacons = approved_ratings(), flashing_signals.active()
-    avoid = tuple((a.lon, a.lat) for a in avoid_junctions.approved())
-    side = SQUARE_DEG / BOXES
-    for sx, sy in squares_in(schema) if squares is None else squares:
+    whole = Ratings(
+        {},
+        approved_ratings(),
+        flashing_signals.active(),
+        tuple((a.lon, a.lat) for a in avoid_junctions.approved()),
+    )
+    boxes = [
+        (x, y)
+        for sx, sy in (squares_in(schema) if squares is None else squares)
         for x, y in product(
             range(sx * BOXES, (sx + 1) * BOXES), range(sy * BOXES, (sy + 1) * BOXES)
-        ):
-            box = (x * side, y * side, (x + 1) * side, (y + 1) * side)
-            west, south = box[0] - MARGIN_DEG, box[1] - MARGIN_DEG
-            east, north = box[2] + MARGIN_DEG, box[3] + MARGIN_DEG
-            lines, signs, raters = read_roads(schema, (west, south, east, north))
-            ratings = Ratings(
-                raters,
-                tuple(r for r in riders if west <= r.lon <= east and south <= r.lat <= north),
-                tuple(b for b in beacons if west <= b.lon <= east and south <= b.lat <= north),
-                tuple(p for p in avoid if west <= p[0] <= east and south <= p[1] <= north),
-            )
-            yield from node_prices(lines, signs, ratings, box)
+        )
+    ]
+    here = os.getpid()
+
+    def price(start: int, stop: int) -> list[tuple[int, bytes]]:
+        if os.getpid() != here:
+            _own_connection()
+        return [
+            (found.node, found.pack())
+            for x, y in boxes[start:stop]
+            for found in _box_prices(schema, x, y, whole)
+        ]
+
+    if workers is None:
+        workers = min(forked.available_cores(), WORKERS_MAX)
+    if not forked.will_fork(len(boxes), workers, BOXES):
+        # One box at a time, so no more is held than the caller keeps.
+        for x, y in boxes:
+            yield from _box_prices(schema, x, y, whole)
+        return
+    # Many small slices: the roads crowd into a few squares.
+    parts = forked.map_slices(price, len(boxes), workers, BOXES, slices_per_worker=SLICES)
+    for i, part in enumerate(parts):
+        parts[i] = []
+        for node, packed in part:
+            yield NodePrices.unpack(node, packed)
+
+
+# The connections a forked child was born with, held so that it never closes the parent's.
+_inherited: list = []
+
+
+def _own_connection() -> None:
+    """In a forked child, once: a database connection of its own."""
+    from django.db import connections
+
+    if not _inherited:
+        _inherited.append(connections["default"])
+        connections["default"] = connections.create_connection("default")
+
+
+def _box_prices(schema: str, x: int, y: int, whole: Ratings) -> Iterator[NodePrices]:
+    from core.offline_packs import SQUARE_DEG
+
+    side = SQUARE_DEG / BOXES
+    box = (x * side, y * side, (x + 1) * side, (y + 1) * side)
+    west, south = box[0] - MARGIN_DEG, box[1] - MARGIN_DEG
+    east, north = box[2] + MARGIN_DEG, box[3] + MARGIN_DEG
+    lines, signs, raters = read_roads(schema, (west, south, east, north))
+    ratings = Ratings(
+        raters,
+        tuple(r for r in whole.riders if west <= r.lon <= east and south <= r.lat <= north),
+        tuple(b for b in whole.beacons if west <= b.lon <= east and south <= b.lat <= north),
+        tuple(p for p in whole.avoid if west <= p[0] <= east and south <= p[1] <= north),
+    )
+    yield from node_prices(lines, signs, ratings, box)

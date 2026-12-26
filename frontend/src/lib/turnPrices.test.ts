@@ -31,8 +31,8 @@ const opened = async (...made: Made[]) => {
   const files = made.map(square);
   return (await joinSquares(files.map((f) => f.byteLength), (i) => readPack(new Uint8Array(files[i]).buffer)))!;
 };
-/** A price as a square has it: steps of 50 ft, and halves of a red junction (3: Avoid-rated). */
-const price = (feet: number, extra = 0) => (feet / 50) * 4 + extra;
+/** A price as a square has it: steps of 50 ft, and halves of a red junction (3: Avoid-rated, 4: orange). */
+const price = (feet: number, extra = 0) => (feet / 50) * 8 + extra;
 const move = (into: number, out: number) => into * 32 + out;
 const near = (a: LonLat, b: LonLat) => Math.hypot((a[0] - b[0]) * K, (a[1] - b[1]) * 111_195) < 1;
 const passes = (line: LonLat[] | undefined, p: LonLat) => !!line?.some((q) => near(q, p));
@@ -80,6 +80,33 @@ test("the rider's stress setting weighs the crossing", async () => {
   assert.ok(offlineRoute(g, PRICED, FROM, TO)!.distanceM < 410);
   const calmer = { ...PRICED, levelFactor: [...LEVELS, 2, 1000, 800] };
   assert.ok(offlineRoute(g, calmer, FROM, TO)!.distanceM > 900);
+});
+
+test("only a flagged crossing makes a longer way worth its miles, as the site ranks whole routes", async () => {
+  // Round by the signal is 800 m more; 4,000 ft is 1,219 m of riding, dearer whatever its flag.
+  const ranked = { ...PRICED, levelFactor: [...LEVELS, 1, 1000, 800, 1] };
+  const metres = async (feet: number, extra: number) => offlineRoute(await opened(town([[0, 1, price(feet, extra)]])), ranked, FROM, TO)!.distanceM;
+  assert.ok((await metres(4000, 0)) < 410, "not flagged: straight over");
+  for (const extra of [2, 3, 4]) assert.ok((await metres(4000, extra)) > 900, `flagged ${extra}: round by the signal`);
+  // An orange one's feet are all it saves: 2,000 ft is 610 m.
+  assert.ok((await metres(2000, 4)) < 410);
+  // A red one's own price stands, however few its feet.
+  assert.ok((await metres(2000, 2)) > 900);
+});
+
+test("a calm way far longer than the direct one is held to its miles, as the site's direct guard holds it", async () => {
+  // A busy street of 1 km (LTS 3), or 5 km of quiet ones round it; a third way, 1.4 km, half busy, that only a busier setting finds.
+  const nodes: LonLat[] = [at(0, 0), at(1000, 0), at(0, 2000), at(1000, 2000), at(0, 200), at(1000, 200)];
+  const edges: Edge[] = [[0, 1], [0, 4], [4, 2], [2, 3], [3, 5], [5, 1], [4, 5]];
+  const levels = [6, 2, 2, 2, 2, 2, 5];
+  const g = await opened({ nodes, edges, turns: { at: [4, 1], moves: [move(0, 1)], prices: [price(200)], own: [] } });
+  const busy = { ...g, edges: Int32Array.from(g.edges, (v, i) => (i % 6 === 3 ? levels[(i - 3) / 6] : v)) } as CorridorGraph;
+  const calm = [1, 1, 1, 1, 1, 5, 9, 9, 14, 14, 28];
+  const mild = [1, 1, 1, 1, 1, 1.2, 2.4, 4, 6, 6, 12];
+  const direct = [1, 1, 1, 1, 1, 1, 1, 1.2, 1.4, 1.4, 2.9];
+  const metres = (...busier: number[][]) => offlineRoute(busy, { ...PRICED, levelFactor: [...calm, 1, 1000, 800, 1, ...busier.flat()] }, at(-1, 1), at(1001, 1))!.distanceM;
+  assert.ok(metres() > 4900, "with no busier settings sent, the calm way as it was");
+  assert.ok(Math.abs(metres(mild, direct) - 1400) < 20, `${metres(mild, direct)}`);
 });
 
 test("no U-turn just past a junction stands in for the hard movement", async () => {

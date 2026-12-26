@@ -12344,8 +12344,18 @@ until that deployment's next map.
   (`turns`), worked out as it is cut by the server's own junction model
   (`pipeline.offline_junctions`, from `segment`, the junction ratings, `offline_barred` and
   `offline_sign`), so a phone's own route keeps off the crossings the site keeps off. For 497
-  squares (2026-12-26) it added 3 MB in all and 48 minutes of one processor. A map from before
-  those tables is cut without prices.
+  squares (2026-12-26) it added 3 MB in all. It runs in a process for each processor, 8 at most
+  (`offline_junctions.WORKERS_MAX`), each with its own database connection, and gives what one
+  process gives: 10 minutes on 4 processors in place of about 48 on one, 0.8 GB of memory in all.
+  A map from before those tables is cut without prices. The same prices are kept beside the
+  squares in `junction-prices.bin` (50 MB), and the network along a planned route
+  (`POST /api/offline/network`) reads its own from there: about 0.1 to 0.2 s more a request, and
+  none where the folder has no such file.
+- **The phone chooses as the site does** (`frontend/src/lib/offlineRouter.ts` `offlineRoute`): a
+  longer way round junctions must be worth its miles (`refine.worth_it`), and, up to 60 km in a
+  straight line, a route over a mile longer than the most direct one is weighed against busier
+  traffic settings' (`routing._direct_guard`). It cannot tell a customers-only driveway from
+  another, which the router charges to enter.
 - **The log** has a line for each map offered (`no-signal map washington: 24 squares, ... MB`) and
   one for the squares `in no listed map`: read that one before a release (rule 8 below).
 - **Offered** when at least 75 percent of a map's squares are in the build (`LISTED_PERCENT`, our

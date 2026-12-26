@@ -9,7 +9,8 @@ cuts them at the junctions among them (`split_edges`, over a mile's corridor onl
 `core.offline_network`), and the phone searches that (frontend lib/offlineRouter.ts).
 
 It is a simpler network than the router's: no turn restrictions or graph variants. The no-signal
-squares carry its junctions' costs beside it (`pipeline.offline_junctions`); a corridor has none.
+squares carry its junctions' costs beside it (`pipeline.offline_junctions`), and a corridor the same
+ones from the file beside the squares (`pipeline.offline_turns`).
 It answers "a way back to the line" with no signal, which the app labels approximate; the server's
 routing is unchanged.
 """
@@ -18,7 +19,7 @@ from __future__ import annotations
 
 import math
 from collections import Counter
-from collections.abc import Callable, Iterable, Iterator, Mapping, Sequence
+from collections.abc import Callable, Container, Iterable, Iterator, Mapping, Sequence
 from dataclasses import dataclass
 
 from routemaker import sidewalks, trailaccess
@@ -93,6 +94,7 @@ class OfflineEdge:
     # The way's next node in from each end, which with the way names the end at its junction.
     a_next: int = 0
     b_next: int = 0
+    way_id: int = 0
 
 
 def bicycle_direction(tags: Mapping[str, str]) -> int:
@@ -251,17 +253,31 @@ def way_edges(way: OfflineWay, is_junction: Callable[[int], bool]) -> Iterator[O
             a, b, a_next, b_next = b, a, b_next, a_next
         if a != b or len(points) > 2:
             yield OfflineEdge(
-                a, b, tuple(points), length_m(points), way.level2, flags, way.name, a_next, b_next
+                a,
+                b,
+                tuple(points),
+                length_m(points),
+                way.level2,
+                flags,
+                way.name,
+                a_next,
+                b_next,
+                way.osm_id,
             )
         start = i
 
 
-def split_edges(ways: Iterable[OfflineWay]) -> list[OfflineEdge]:
+def split_edges(ways: Iterable[OfflineWay], priced: Container[int] = ()) -> list[OfflineEdge]:
     """Every way cut at its junctions: a node that two or more ways share, or that a way
-    passes twice, and each way's ends (`way_edges`). The no-signal squares cut the whole table by
+    passes twice, and each way's ends (`way_edges`), and at the `priced` nodes, which are junctions
+    even where one way alone passes. The no-signal squares cut the whole table by
     the same rule (`pipeline.offline_squares`)."""
     ways = list(ways)
     uses: Counter[int] = Counter()
     for way in ways:
         uses.update(way.node_ids)
-    return [edge for way in ways for edge in way_edges(way, lambda node: uses[node] > 1)]
+    return [
+        edge
+        for way in ways
+        for edge in way_edges(way, lambda node: uses[node] > 1 or node in priced)
+    ]

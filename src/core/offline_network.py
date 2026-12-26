@@ -11,16 +11,18 @@ logged.
 from __future__ import annotations
 
 import math
-from collections.abc import Sequence
+from collections.abc import Mapping, Sequence
+from itertools import chain
 
 from django.conf import settings
 from django.db import DatabaseError, connection, transaction
 
 from pipeline.offline_network import AVOID_LEVEL2, OfflineWay, split_edges
+from pipeline.offline_turns import PRICES_FILE, read_prices_of, turns_of
 from pipeline.schema import validate_schema_name
 from routemaker import calm
 
-from . import presets
+from . import offline_packs, presets
 
 VERSION = 1
 # Coordinates as whole millionths of a degree (lib/offlineRouter.ts GRAPH_DEG).
@@ -131,15 +133,18 @@ def _points(wkt: str) -> tuple[tuple[float, float], ...]:
     return tuple((float(x), float(y)) for x, y in (pair.split() for pair in inner.split(",")))
 
 
-def graph_of(ways: Sequence[OfflineWay]) -> dict:
-    """The network as lib/offlineRouter.ts reads it (v1): nodes, edges of six, shapes, names."""
-    edges = split_edges(ways)
+def graph_of(ways: Sequence[OfflineWay], prices: Mapping[int, bytes] | None = None) -> dict:
+    """The network as lib/offlineRouter.ts reads it (v1): nodes, edges of six, shapes, names; and,
+    where there are any, what its junctions cost (`turns`, `pipeline.offline_turns`)."""
+    prices = prices or {}
+    edges = split_edges(ways, prices)
     index: dict[int, int] = {}
     nodes: list[int] = []
     names: list[str] = []
     name_at: dict[str, int] = {}
     flat: list[int] = []
     shapes: list[list[int] | int] = []
+    ends: list[tuple[int, int, int]] = []
 
     def node(osm_id: int, point: tuple[float, float]) -> int:
         at = index.get(osm_id)
@@ -159,13 +164,28 @@ def graph_of(ways: Sequence[OfflineWay]) -> dict:
         else:
             name = -1
         flat.extend((a, b, round(edge.length_m, 1), edge.level2, edge.flags, name))
+        for at, after in ((edge.a_node, edge.a_next), (edge.b_node, edge.b_next)):
+            if at in prices:
+                ends.append((at, edge.way_id, after))
         inner = edge.coordinates[1:-1]
         shapes.append(
             [v for lon, lat in inner for v in (round(lon * SCALE), round(lat * SCALE))]
             if inner
             else 0
         )
-    return {"v": VERSION, "nodes": nodes, "edges": flat, "shapes": shapes, "names": names}
+    graph = {"v": VERSION, "nodes": nodes, "edges": flat, "shapes": shapes, "names": names}
+    turns = turns_of(ends, index, prices)
+    return {**graph, "turns": turns} if turns["at"] else graph
+
+
+def junction_prices_of(ways: Sequence[OfflineWay]) -> dict[int, bytes]:
+    """What the junctions among the ways cost, as the no-signal squares have it: from the file
+    written beside them. None before a build has written one."""
+    built = offline_packs.manifest()
+    if built is None:
+        return {}
+    path = offline_packs.packs_dir() / built["dir"] / PRICES_FILE
+    return read_prices_of(path, chain.from_iterable(way.node_ids for way in ways))
 
 
 def line_length_m(line: Sequence[tuple[float, float]]) -> float:
@@ -182,13 +202,20 @@ def line_length_m(line: Sequence[tuple[float, float]]) -> float:
 def corridor_graph(line: Sequence[tuple[float, float]], width_m: float = CORRIDOR_M) -> dict:
     """The network within `width_m` of the line. NotBuilt before a rebuild has written it;
     TooSlow past TIMEOUT_MS."""
-    return graph_of(corridor_ways(line[:MAX_LINE_POINTS], width_m))
+    ways = corridor_ways(line[:MAX_LINE_POINTS], width_m)
+    return graph_of(ways, junction_prices_of(ways))
+
+
+# The slider positions a phone's route far past the most direct one is weighed against, as the
+# plan's is (`routing.FIT_STRESS_LADDER`'s under Default's, held equal by a test).
+GUARD_STRESS = (40, 0)
 
 
 def junction_prices(stress: int) -> list[float]:
     """What the phone charges a junction in a no-signal square (`pipeline.offline_junctions`), as
     the plan's score does (`refine.Analysis.score`) at a stress slider position: the share of its
-    feet that count, and the seconds of quiet riding a red one and an Avoid-rated one add."""
+    feet that count, the seconds of quiet riding a red one and an Avoid-rated one add, and the
+    metres a longer route may add for each metre of LTS 3 it saves (`refine.worth_ratio`)."""
     from routemaker.avoid_junctions import AVOID_JUNCTION_PENALTY_S
 
     from . import refine
@@ -197,6 +224,7 @@ def junction_prices(stress: int) -> list[float]:
         round(refine.intersection_weight(stress), 3),
         round(refine.red_detour_s_for(stress), 1),
         round(AVOID_JUNCTION_PENALTY_S / refine.QUIET_COST_FACTOR, 1),
+        round(refine.worth_ratio_at(presets.calm_rate_for(stress), presets.maxcalm_for(stress)), 3),
     ]
 
 
@@ -209,7 +237,9 @@ def level_factors(
     level at for this ride type and stress slider, so the offline way back prefers the levels the
     server's plan would. Facility classes are left out (the network does not carry them). An
     unknown ride type is priced as Default, and a load the ride type does not take as its own
-    first. After the levels come the junctions' prices (`junction_prices`, index 11 to 13)."""
+    first. After the levels come the junctions' prices (`junction_prices`, index 11 to 14), then,
+    below the top of the slider, the levels' again at each busier position of the plan's direct
+    guard (`GUARD_STRESS`; 11 numbers each, the most direct last)."""
     if preset_name not in presets.PRESETS:
         preset_name = "default"
     own = presets.PRESETS[preset_name].carrying
@@ -217,6 +247,15 @@ def level_factors(
         carrying = None
     dial = presets.stress_start(preset_name, carrying) if stress is None else int(stress)
     exposure = presets.exposure_for(preset_name, carrying)
+    factors = [*_by_level(dial, exposure), *junction_prices(dial)]
+    if not presets.maxcalm_for(dial):
+        for busier in GUARD_STRESS:
+            if busier < dial:
+                factors += _by_level(busier, exposure)
+    return factors
+
+
+def _by_level(dial: int, exposure: presets.Exposure) -> list[float]:
     pricing = calm.Pricing(
         use_roads=presets.use_roads_for(dial),
         rate=presets.calm_rate_for(dial),
@@ -233,4 +272,4 @@ def level_factors(
     # (the alley mark and `quiet_cost_s`), which the network does not carry. Our default,
     # unmeasured.
     factors[AVOID_LEVEL2] = max(factors[AVOID_LEVEL2], round(2 * factors[8], 3))
-    return [*factors, *junction_prices(dial)]
+    return factors

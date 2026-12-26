@@ -28,25 +28,57 @@ export interface TurnPrices {
 
 /** A movement is in * ENDS + out (pipeline/offline_squares.py). */
 const ENDS = 32;
-/** A price is this many times its steps of STEP_FT feet, + its extra: halves of a red junction, or AVOID. */
-const EXTRAS = 4;
+/** A price is this many times its steps of STEP_FT feet, + its extra: halves of a red junction, AVOID or ORANGE. */
+const EXTRAS = 8;
 const STEP_FT = 50;
 /** Prices are whole numbers under this. */
-const PRICES = 1024;
+const PRICES = 2048;
+const RED = 2;
 const AVOID = 3;
+const ORANGE = 4;
 
 /** Where a ride's junction prices stand in its list of prices, after the levels' (core/offline_network.py `level_factors`). */
 const WEIGHT_AT = 11;
+/** After those, the levels' prices again at each busier traffic setting, LEVELS numbers each, the most direct last. */
+const BUSIER_AT = 15;
+const LEVELS = 11;
 
-/** The seconds of quiet riding each price costs this ride, or null where the server sent the ride no junction prices. */
-export function priceSeconds(levelFactor: readonly number[], speedMps: number): Float64Array | null {
-  const [weight, redS, avoidS] = levelFactor.slice(WEIGHT_AT);
+/** The levels' prices at each busier traffic setting a long way round is weighed against, the most direct last; none where the server sent none. */
+export function busierLevels(levelFactor: readonly number[]): number[][] {
+  const found: number[][] = [];
+  for (let at = BUSIER_AT; at + LEVELS <= levelFactor.length; at += LEVELS) found.push(levelFactor.slice(at, at + LEVELS));
+  return found;
+}
+
+/** What a price says of its movement: its metres of quiet riding, the share of a red junction, and whether it is orange or Avoid-rated. */
+export function readPrice(price: number): { m: number; red: number; avoid: boolean; orange: boolean } {
+  const extra = price % EXTRAS;
+  return { m: (((price - extra) / EXTRAS) * STEP_FT) / FEET_PER_METRE, red: extra === 1 || extra === RED ? extra / RED : 0, avoid: extra === AVOID, orange: extra === ORANGE };
+}
+
+/** What a ride charges its junctions, or null where the server sent it no junction prices. */
+export interface JunctionRules {
+  /** The seconds of quiet riding each price costs. */
+  seconds: Float64Array;
+  /** The same for a red or Avoid-rated junction alone, every other free. */
+  worst: Float64Array;
+  redS: number;
+  avoidS: number;
+  /** The metres a longer way may add for each metre of LTS 3 it saves (core/refine.py worth_ratio); Infinity: no such rule. */
+  worthRatio: number;
+}
+
+export function junctionRules(levelFactor: readonly number[], speedMps: number): JunctionRules | null {
+  const [weight, redS, avoidS, ratio] = levelFactor.slice(WEIGHT_AT);
   if (![weight, redS, avoidS].every((n) => Number.isFinite(n) && n >= 0)) return null;
-  const perStep = (weight * STEP_FT) / FEET_PER_METRE / Math.max(speedMps, 0.1);
-  return Float64Array.from({ length: PRICES }, (_, price) => {
-    const extra = price % EXTRAS;
-    return ((price - extra) / EXTRAS) * perStep + (extra === AVOID ? avoidS : (extra * redS) / 2);
-  });
+  const seconds = new Float64Array(PRICES);
+  const worst = new Float64Array(PRICES);
+  for (let price = 0; price < PRICES; price++) {
+    const { m, red, avoid } = readPrice(price);
+    seconds[price] = (weight * m) / Math.max(speedMps, 0.1) + (avoid ? avoidS : red * redS);
+    if (red || avoid) worst[price] = seconds[price];
+  }
+  return { seconds, worst, redS, avoidS, worthRatio: ratio > 0 ? ratio : Infinity };
 }
 
 function squareTurns(turns: unknown): SquareTurns | null {
@@ -125,6 +157,14 @@ export class TurnJoiner {
     }
     return { slotAt, start, out, price };
   }
+}
+
+/** The movements of a network that came whole (the map along a ride's route), from its `turns`. */
+export function turnsOf(turns: unknown, edges: ArrayLike<number>, fields: number, nodeCount: number): TurnPrices | undefined {
+  const joiner = new TurnJoiner();
+  const list = Int32Array.from(edges);
+  joiner.add(turns, list, fields, 0, 0, Int32Array.from({ length: nodeCount }, (_, n) => n));
+  return joiner.done(list, fields);
 }
 
 function addMoves(found: number[], ends: readonly number[], moves: readonly number[], prices: readonly number[], from: number, to: number): void {
