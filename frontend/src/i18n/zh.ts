@@ -2980,4 +2980,15 @@ export const CATALOG: Readonly<Record<string, string>> = {
   "Download areas, long routes, or maps along your rides.": "下载区域、长途路线或您骑行沿途的地图。",
   "With no signal, they find the way back to your route and plan new ones.": "没有信号时，它们能找到返回路线的路，并规划新路线。",
   "They update when the map does.": "地图更新时它们也会更新。",
+  // Layers' map views (lib/mapViews.ts, 2026-12-26).
+  "Show on the map": "在地图上显示",
+  "Standard": "标准",
+  "Simple": "简洁",
+  "Trails": "步道",
+  "Training": "训练",
+  "Sightseeing": "观光",
+  "My map": "我的地图",
+  "Choose layers": "选择图层",
+  "{n} on": "已开 {n} 项",
+  "{name} is on.": "已开启“{name}”。",
 };

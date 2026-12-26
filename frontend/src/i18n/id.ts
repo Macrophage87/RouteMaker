@@ -2980,4 +2980,15 @@ export const CATALOG: Readonly<Record<string, string>> = {
   "Download areas, long routes, or maps along your rides.": "Unduh area, rute panjang, atau peta di sepanjang perjalanan Anda.",
   "With no signal, they find the way back to your route and plan new ones.": "Tanpa sinyal, peta ini menemukan jalan kembali ke rute Anda dan merencanakan rute baru.",
   "They update when the map does.": "Peta ini diperbarui saat petanya berubah.",
+  // Layers' map views (lib/mapViews.ts, 2026-12-26).
+  "Show on the map": "Tampilkan di peta",
+  "Standard": "Standar",
+  "Simple": "Sederhana",
+  "Trails": "Jalur alam",
+  "Training": "Latihan",
+  "Sightseeing": "Wisata",
+  "My map": "Peta saya",
+  "Choose layers": "Pilih lapisan",
+  "{n} on": "{n} aktif",
+  "{name} is on.": "{name} aktif.",
 };

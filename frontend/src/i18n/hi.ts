@@ -2980,4 +2980,15 @@ export const CATALOG: Readonly<Record<string, string>> = {
   "Download areas, long routes, or maps along your rides.": "इलाके, लंबे रास्ते या अपनी राइड के रास्ते के नक्शे डाउनलोड करें।",
   "With no signal, they find the way back to your route and plan new ones.": "सिग्नल न होने पर ये आपके रास्ते तक वापसी ढूँढते हैं और नए रास्ते बनाते हैं।",
   "They update when the map does.": "नक्शा बदलने पर ये भी अपडेट होते हैं।",
+  // Layers' map views (lib/mapViews.ts, 2026-12-26).
+  "Show on the map": "नक्शे पर दिखाएँ",
+  "Standard": "मानक",
+  "Simple": "सरल",
+  "Trails": "पगडंडियाँ",
+  "Training": "अभ्यास",
+  "Sightseeing": "दर्शनीय स्थल",
+  "My map": "मेरा नक्शा",
+  "Choose layers": "परतें चुनें",
+  "{n} on": "{n} चालू",
+  "{name} is on.": "{name} चालू है।",
 };

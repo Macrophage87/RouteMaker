@@ -2980,4 +2980,15 @@ export const CATALOG: Readonly<Record<string, string>> = {
   "Download areas, long routes, or maps along your rides.": "Telechaje zòn, wout ki long, oswa kat sou wout pwomnad ou yo.",
   "With no signal, they find the way back to your route and plan new ones.": "Lè pa gen siyal, yo jwenn chemen pou tounen sou wout ou epi yo planifye nouvo wout.",
   "They update when the map does.": "Yo mete ajou lè kat la chanje.",
+  // Layers' map views (lib/mapViews.ts, 2026-12-26).
+  "Show on the map": "Montre sou kat la",
+  "Standard": "Estanda",
+  "Simple": "Senp",
+  "Trails": "Santye",
+  "Training": "Antrennman",
+  "Sightseeing": "Vizit touris",
+  "My map": "Kat pa m",
+  "Choose layers": "Chwazi kouch yo",
+  "{n} on": "{n} limen",
+  "{name} is on.": "{name} limen.",
 };

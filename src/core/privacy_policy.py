@@ -313,8 +313,8 @@ SECTIONS: list[tuple[str, str]] = [
                 "Saved routes are checked against new road closures, so My routes can warn you.",
                 "A route from a GPX file you opened or added also keeps the file as it came, with "
                 "any times, heart rate or other data in it.",
-                "Settings: favorite ride types, ride type and dials, map layers, and your rider "
-                "and bike weight.",
+                "Settings: favorite ride types, ride type and dials, map layers, the maps you save "
+                "in Layers, and your rider and bike weight.",
                 "My Go: the view the app opens in, your ride type, and Home (one point and its "
                 "label).",
                 "Favorites: the places you save, Work among them (each one point and its name).",

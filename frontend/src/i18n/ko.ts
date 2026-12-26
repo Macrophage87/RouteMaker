@@ -2980,4 +2980,15 @@ export const CATALOG: Readonly<Record<string, string>> = {
   "Download areas, long routes, or maps along your rides.": "지역, 장거리 경로 또는 내 라이딩 경로 주변의 지도를 다운로드하세요.",
   "With no signal, they find the way back to your route and plan new ones.": "신호가 없을 때 경로로 돌아가는 길을 찾고 새 경로를 계획합니다.",
   "They update when the map does.": "지도가 바뀌면 함께 업데이트됩니다.",
+  // Layers' map views (lib/mapViews.ts, 2026-12-26).
+  "Show on the map": "지도에 표시",
+  "Standard": "표준",
+  "Simple": "간단히",
+  "Trails": "트레일",
+  "Training": "훈련",
+  "Sightseeing": "관광",
+  "My map": "내 지도",
+  "Choose layers": "레이어 선택",
+  "{n} on": "{n}개 켜짐",
+  "{name} is on.": "{name} 켜짐.",
 };

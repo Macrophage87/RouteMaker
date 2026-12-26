@@ -2980,4 +2980,15 @@ export const CATALOG: Readonly<Record<string, string>> = {
   "Download areas, long routes, or maps along your rides.": "Bölgeleri, uzun rotaları veya sürüşleriniz boyunca haritaları indirin.",
   "With no signal, they find the way back to your route and plan new ones.": "Çekmeyen yerlerde rotanıza dönüş yolunu bulur ve yeni rotalar planlar.",
   "They update when the map does.": "Harita güncellenince onlar da güncellenir.",
+  // Layers' map views (lib/mapViews.ts, 2026-12-26).
+  "Show on the map": "Haritada göster",
+  "Standard": "Standart",
+  "Simple": "Sade",
+  "Trails": "Patikalar",
+  "Training": "Antrenman",
+  "Sightseeing": "Gezi",
+  "My map": "Haritam",
+  "Choose layers": "Katman seç",
+  "{n} on": "{n} açık",
+  "{name} is on.": "{name} açık.",
 };

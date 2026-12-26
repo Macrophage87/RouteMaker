@@ -1087,9 +1087,9 @@ MAP_LAYERS = f"""<h2 id="layers">Layers each ride type turns on</h2><!--open-->
 <text class="ts" x="10" y="358" text-anchor="start">Off: off until you turn it on.</text>
 </svg>
 </div>
-<figcaption>A ride type turns a layer on when you switch to it from a ride type that does not. You can still turn the layer off, and RouteMaker does not save that as your own choice. {c("rm_mtb_plan")}</figcaption>
+<figcaption>With Standard chosen under Show on the map, your ride type turns its layers on, and off again when you change ride type. Turn one off and your mix becomes My map, which no ride type changes. {c("rm_mtb_plan")}</figcaption>
 </figure>
-<p>All three layers are under Layers, Trails and terrain (in Go and Plan, Trails, terrain and training, where
+<p>All three layers are under Layers, Choose layers, Trails and terrain (in Go and Plan, Trails, terrain and training, where
 Interval stretches sits beside Climbs), for every ride type. Each has its key
 under its switch.</p>
 

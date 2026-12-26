@@ -2980,4 +2980,15 @@ export const CATALOG: Readonly<Record<string, string>> = {
   "Download areas, long routes, or maps along your rides.": "سیمې، اوږدې لارې یا ستاسو د سفرونو په اوږدو کې نقشې ښکته کړئ.",
   "With no signal, they find the way back to your route and plan new ones.": "له سیګنال پرته، دوی ستاسو لارې ته د ستنېدو لار مومي او نوې لارې پلانوي.",
   "They update when the map does.": "کله چې نقشه تازه شي، دوی هم تازه کېږي.",
+  // Layers' map views (lib/mapViews.ts, 2026-12-26).
+  "Show on the map": "په نقشه کې ښودل",
+  "Standard": "معیاري",
+  "Simple": "ساده",
+  "Trails": "د طبیعت لارې",
+  "Training": "تمرین",
+  "Sightseeing": "سیاحت",
+  "My map": "زما نقشه",
+  "Choose layers": "پوړونه وټاکئ",
+  "{n} on": "{n} روښانه",
+  "{name} is on.": "{name} روښانه دی.",
 };

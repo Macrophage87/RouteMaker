@@ -2980,4 +2980,15 @@ export const CATALOG: Readonly<Record<string, string>> = {
   "Download areas, long routes, or maps along your rides.": "Baixe áreas, rotas longas ou mapas ao longo dos seus passeios.",
   "With no signal, they find the way back to your route and plan new ones.": "Sem sinal, eles encontram o caminho de volta à sua rota e planejam novas.",
   "They update when the map does.": "Eles são atualizados quando o mapa muda.",
+  // Layers' map views (lib/mapViews.ts, 2026-12-26).
+  "Show on the map": "Mostrar no mapa",
+  "Standard": "Padrão",
+  "Simple": "Simples",
+  "Trails": "Trilhas",
+  "Training": "Treino",
+  "Sightseeing": "Turismo",
+  "My map": "Meu mapa",
+  "Choose layers": "Escolher camadas",
+  "{n} on": "Ativas: {n}",
+  "{name} is on.": "{name} ativado.",
 };
