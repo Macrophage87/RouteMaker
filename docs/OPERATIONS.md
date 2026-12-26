@@ -11710,7 +11710,7 @@ What it does, with a plain line for each step:
    "A run", step 2) and `box-rebuild.sh` run from it, its output appended to
    `~/cloud-rebuild.log` on the box. `--beta` passes `--beta-bundle`, `--refire` passes
    `--refire`, and `--fresh` (only with `--refire`) passes `--fresh`. `--contours`,
-   `--photon` and `--census` pass as they are ("Topo lines and place search on the box" and
+   `--photon`, `--basemap` and `--census` pass as they are ("Topo lines and place search on the box" and
    "The Census setting file on the box", below); `--notes` passes with the ids from
    `CLOUD_NOTES_RULE_ID`, `CLOUD_NOTES_ORG_ID` and `CLOUD_NOTES_WORKSPACE_ID` ("Notes for the
    noteless ratings on the box"). The box runs the run's
@@ -12050,9 +12050,14 @@ built by hand is never replaced). The topo lines wait in the stage. `--swap`, af
 3. Test searches: for each of the map's boxes, the place nearest its middle, then a search for
    that place's name. Each must land inside the map. A failure prints the commands to go back.
 
+**Base map: `--basemap`,** for a map with a new area. The box runs `scripts/fetch_basemap.sh` for the
+run's areas (6 GB of room allowed; two areas took 738 MB on 2026-12-26; two hours at most) into its own `DATA_ROOT/basemap`, and
+the beta's bundle carries it. It is remembered, tried again once and a warning when it fails, like the
+others; the bundle then goes without it, and the beta refuses a new area it has no base map for.
+
 On the beta, `import-result.sh --beta` does the same from the run's `out/`: it downloads the two
 files to `<RM_INCOMING>.box-extras`, checks them against `out/SHA256SUMS`, and `--swap` installs
-them before the smoke test, then deletes that folder. A second `--swap` keeps the first one's
+them with the bundle's files, before the tables change, then deletes that folder. A second `--swap` keeps the first one's
 old files.
 
 Measured on a one-off Photon build on the box, by hand (2026-12-19): download 6 min, trim 4,
@@ -12183,7 +12188,8 @@ A run can also feed the beta server directly, with no `ship-data.sh` from here. 
 box with `--beta-bundle`: after the rebuild it stages the beta's usual data bundle (tiles
 and database, the parts BETA-RUNBOOK's "New data only" takes) with
 `scripts/beta/ship-data.sh`, from the box's own copy, so it holds exactly what a bundle
-made here would (no accounts, person columns blanked), checks that every graph in it is
+made here would (no accounts, person columns blanked), with the elevation tiles and, with
+`--basemap`, the base map (never the topo lines, the timetable or Photon in it), checks that every graph in it is
 the run's build, and uploads it to the run's `beta/` folder, manifest and checksums last
 (`launch.sh --beta` stops the box only once they are there, or after 4 hours).
 That sends each graph's `tiles.tar` a second time, beside `out/`. A resumed run
@@ -12204,20 +12210,45 @@ scripts/cloud/import-result.sh --beta --swap "$RUN_URL"
 `--swap` refuses unless the owner's go for this run is recorded (below), unless
 `$RM_INCOMING` holds this run's download, and, where continuous
 deployment is installed, unless it is paused with no pass running and no deploy left half
-done. Then it runs the runbook's "New data only" steps 2 to 5:
+done. Nor does it start near the nightly backup, during a pre-draw, or without room. It exports the
+re-rate drafts to `$RM_STATE` first. Then it runs the runbook's "New data only" steps 2 to 5:
 
 1. `receive-data.sh verify`, then `db --update-data --stage-only`: the bundle's `live`
    schema restored beside the served one as `live_next` while the beta serves. If it fails,
    nothing served has changed.
-2. `sudo ... files`: each graph's old build stays as `previous`.
+2. As root: the topo lines, the place search index, then `files`: each graph's old build stays as
+   `previous`; elevation tiles and base map files are added or replaced, never deleted.
 3. `sudo ... db --update-data`, with the api and worker running (the staging swap, the
    owner 2026-11-02): its own safety dump, then one short transaction renames `live` to
    `live_old` and `live_next` to `live`, as the home rebuild's swap does. It resets `override`
    and `junction_override` to home's and empties the beta's `stress_edit` history, as every
    data update does. If it fails, the beta still serves the database as it was. Then the
-   four routers restarted one at a time.
+   four routers restarted one at a time, a new area's switch (below), and `mark_all_way_stops --again`.
 4. The stress-tile pre-draw started in the background (`$RM_STATE/predraw.log`).
 5. The local smoke test, tried again while the app and routers start.
+
+**The download** checks first that the bundle is whole, that its commit is this checkout's, its
+areas, and the room for the download, the install and the database copy, in GB. It needs no sudo and
+touches nothing under `DATA_ROOT`. A drop is tried again (ten times, 30 seconds apart), and a run
+stopped for any reason carries on from the files it finished. A file that fails its checksum is
+fetched once more.
+
+**A map with a new area** needs `--set-areas` (on `ship-held` or `import-result.sh --beta`). Without it
+the map is refused before anything is staged; so is a map without an area the beta serves, an area this
+release does not know (ship the release that adds it first), and a new area whose bundle lacks the
+elevation tiles or the base map. With it, once the tables and routers have changed, the swap writes the map's
+areas to `RM_COVERAGE_AREAS` in the beta's `.env` and starts the api and worker again (requests fail
+for about 40 seconds). If the api does not come up it puts the old areas back and stops.
+`rollback-map` puts the areas back with the map
+(`$RM_STATE/map-areas` records them).
+
+**One sudo, up front.** By default `--swap` asks for the password at its terminal. For a swap run by
+someone who may not use sudo, the owner pastes one line after the download, which prints it filled in
+(`sudo ... import-result.sh --beta --root-wait ...`). It asks once, starts a job as root that waits up
+to 12 hours, and gives the window back. Then `--swap --no-sudo` runs with no password: it signals that
+job, which does step 2 for that bundle only and ends. `echo stop > "$RM_STATE/map-files.go"` ends it
+unused. `ship-held` does not take `--no-sudo`: ship the code with `ship-held vX.Y.Z --no-map`, pause
+the agent, then run these.
 
 It holds the deploy agent's lock from its checks to its end, so the router timer
 (`restart-routers.sh`) skips its passes meanwhile: on 2026-11-21 the timer restarted
@@ -12286,9 +12317,16 @@ for it to be dropped first).
 
 Once, for the owner: the beta server needs the AWS CLI and read access to the run folder
 and nothing more (on EC2, an instance role whose only S3 permissions are `s3:ListBucket`
-on the bucket for the `rebuild-checkpoints/` prefix and `s3:GetObject` on
-`rebuild-checkpoints/*`; no access keys), and its egress has to allow the bucket region's
-S3 endpoint. The beta data comes from home's database either way: the box builds from
+on the bucket for the `rebuild-checkpoints/transfer/` prefix and `s3:GetObject` on
+`rebuild-checkpoints/transfer/*`; no access keys), with `AWS_DEFAULT_REGION` set to the bucket's region
+in `vars.sh`, and its egress has to allow the bucket region's
+S3 endpoint. To see whether it is in place, changing nothing, on the beta: `aws --version`,
+`aws sts get-caller-identity` (it names the role), then `aws s3 ls "$RUN_URL/beta/MANIFEST.txt"`.
+**The first trial** is the download alone, `import-result.sh --beta "$RUN_URL"` (with `--set-areas` for a
+new area): it changes nothing served, and prints the room needed, the speed and the verify time. It does
+replace the bundle in `$RM_INCOMING`; give `--incoming DIR` to keep that one.
+
+The beta data comes from home's database either way: the box builds from
 the `db.tar` send-inputs.sh dumps from it, which leaves out what the beta's own dump does
 (the nightly backup is never sent).
 
@@ -12297,7 +12335,10 @@ the `db.tar` send-inputs.sh dumps from it, which leaves out what the beta's own 
 (tests/test_cloud_scripts.py), the launcher against a stand-in `aws` and stand-ins for
 the other scripts (tests/test_cloud_launch.py; its first real run is the first time it
 meets EC2 and SSM), and the command against a real PostGIS
-(tests/test_import_cloud_build.py). The first run on the box is the first real one, so
+(tests/test_import_cloud_build.py). The beta's download and swap are also rehearsed with small files, the
+real AWS CLI against a local S3 and two real PostGIS (tests/test_beta_direct_rehearsal.py, about 9
+minutes, skipped without its tools); the api, the routers and Photon are stand-ins there.
+The first run on the box is the first real one, so
 keep its log and read the dry run before `--swap`.
 
 ## Phone app (v0.8.0)
