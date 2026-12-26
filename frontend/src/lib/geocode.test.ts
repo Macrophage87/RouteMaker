@@ -927,6 +927,14 @@ test("places found are listed nearest the start first; with no start, in the ser
   assert.deepEqual(server, [petworth, southwest, dupont]);
 });
 
+test("a city the server puts first for its own name stays ahead of a nearer beach that shares a word", () => {
+  // 2026-12-26: "Virginia Beach" from DC. The server moves the city ahead of Lake Barcroft Beach, which Photon
+  // matched by "Beach" in its name and "Virginia" in its address; the list keeps it first, 140 miles away.
+  const city = at("Virginia Beach", "Virginia", -75.978, 36.8529, { kind: "city", osm_key: "place", osm_value: "city" });
+  const lake = at("Lake Barcroft Beach", "Fairfax County, Virginia", -77.1557, 38.8496, { osm_key: "leisure", osm_value: "beach_resort" });
+  assert.deepEqual(nearestFirst([city, lake], SCOTT_CIRCLE, "Virginia Beach"), [city, lake]);
+});
+
 test("the places that answer the words by name come first, then the rest, each nearest first", () => {
   // "Safeway" typed: a fuzzy match near the start does not jump ahead of the Safeways.
   const safeKleen = at("Safety-Kleen", "Ward 2, Washington", -77.037, 38.908, { osm_value: "car_repair" });
