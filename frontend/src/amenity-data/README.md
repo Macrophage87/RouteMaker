@@ -167,7 +167,7 @@ bikes that were not in the old file. The next refresh builds both from the extra
 |---|---|---|---|
 | water-restrooms.json | 5,623 | 371,582 | `661572757485521c1f96ebca89b6fa36e7f02c148fb884d923f90a73972d6dcc` |
 | food.json | 35,835 | 5,151,477 | `5b5429781002148f73aba3de1f21cdf6cee73e092543778f3576a30793d4e6f9` |
-| places.json (2026-12-26, above) | 4,716 | 642,185 | `d3bdbb66789b018e8c63c90ef62c548df5c0fef0ceceaae0c5fdb061cc178326` |
+| places.json (2026-12-26, above) | 4,716 | 791,832 | `1e855d30b513284d4ce3a3cf6a4d325652363b12b0e0764b67117adfe6076702` |
 | ghost-bikes.json (2026-12-26, above) | 84 | 51,845 | `91b5d245d573f8db929c150040abaf5aa04d5960772d93f1ec6df714b4754b97` |
 | trail-miles.json (2026-12-26, below) | 203 markers | 100,461 | `6a4c61e579554fd423b8183a0ecdf0082a7924061c838b8d4cc0511c4a34c168` |
 | bike-parking.json | 8,827 | 468,941 | `1eb6cb28a57f9d5dbdbef615f7bb7e0c7c103f0ba34f8c9549aa2e032829327e` |
@@ -308,11 +308,11 @@ One place per line, short keys:
 | `cv` | `1` on a covered bridge (`bridge=covered`), left out otherwise: the Scenic layer (v0.8.0, `src/lib/scenicLayer.ts`) draws the covered bridges and the viewpoints from this file |
 | `s` | how many Wikipedias and sister wikis cover the place (Wikidata's sitelinks count for its OSM `wikidata` item), left out at none: the map shows the best known first |
 | `w` | the title of its English Wikipedia article, where one is known |
-| `c` | its town, or the nearest: for the card's first line where there is no `d`, and the web search where there is no `web` or `w` |
+| `c` | its mapped town, else a city within 5 miles (8 km), else the nearest town or village: for the card's first line where there is no `d`, and the web search where there is no `web` or `w` |
 | `d` | a brief description, from `place-descriptions.json` |
 
-Every place has a link (2026-12-26): 1,048 a website, 771 an article (320 of them both), 3,217 only the web
-search. An article comes from the place's Wikidata item or `wikipedia` tag; 65 are matched by an equal name
+Every place has a link (2026-12-26): 1,044 a website, 771 an article (319 of them both), 3,220 only the web
+search. Four websites taken over by casino or betting pages are left out (`build_places.TAKEN_OVER`). An article comes from the place's Wikidata item or `wikipedia` tag; 65 are matched by an equal name
 within 500 m, or 150 m where the title says more than the name. All 66 first found were read against
 Wikidata's description and position: 65 are the place (a farmers market's is on the neighborhood it is in), and
 the 150 m came from the wrong one, a statue.

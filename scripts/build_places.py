@@ -191,6 +191,17 @@ ARTICLE_NEAR_M = 500.0
 # This near when only part of the title is the name: "George Washington (Fairbanks)" is not every
 # statue of him nearby (2026-12-26, one wrong of 66 found; the right ones sat within 110 m).
 ARTICLE_PART_NEAR_M = 150.0
+# Sites whose address now opens something else: each showed a casino or betting page in a
+# place's name on 2026-12-26. OpenStreetMap still has them; take one out once it is fixed.
+TAKEN_OVER = frozenset(
+    {
+        "hdgcoloredschool.net",
+        "honfleurgallery.com",
+        "veteransmuseummov.org",
+        "wearethelemoncollective.com",
+    }
+)
+
 # A web search does better with a city this near than with the village beside the place. Our
 # default, unmeasured.
 CITY_NEAR_M = 8000.0
@@ -200,7 +211,7 @@ ARTICLE_SQUARE = 0.5
 # A title's last part that makes it a town's article ("Fort Hunt, Virginia"), not the place's.
 STATES = frozenset({
     "virginia", "maryland", "west virginia", "pennsylvania", "delaware", "florida", "ohio",
-    "new jersey", "kentucky", "tennessee", "north carolina", "washington d c",
+    "new jersey", "kentucky", "tennessee", "north carolina", "dc",
 })  # fmt: skip
 TOWNS = frozenset({"city", "town", "village"})
 CLOSED_GARDENS = frozenset({"residential", "private", "community"})
@@ -392,7 +403,7 @@ def classify(osm: str, tags: dict[str, str], lon: float, lat: float) -> Place | 
         category=category,
         name=name,
         hours=water._text(tags.get("opening_hours")),
-        website=water.website_of(tags) or water.website_of({"website": tags.get("url", "")}),
+        website=_website(tags),
         covered=covered,
         wikidata=_item(tags.get("wikidata")),
         peak=category == "nature" and tags.get("waterway") != "waterfall",
@@ -405,6 +416,13 @@ def classify(osm: str, tags: dict[str, str], lon: float, lat: float) -> Place | 
 def _item(value: str | None) -> str | None:
     first = (value or "").split(";")[0].strip()
     return first if re.fullmatch(r"Q[1-9]\d*", first) else None
+
+
+def _website(tags: dict[str, str]) -> str | None:
+    """The place's own website, unless someone else has taken the address over."""
+    url = water.website_of(tags) or water.website_of({"website": tags.get("url", "")})
+    host = (urllib.parse.urlsplit(url).hostname or "").removeprefix("www.") if url else ""
+    return None if host in TAKEN_OVER else url
 
 
 def _article(value: str | None) -> str | None:
@@ -442,7 +460,6 @@ def merge_duplicates(places: list[Place]) -> list[Place]:
                 wikidata=k.wikidata or p.wikidata,
                 article=k.article or p.article,
                 town=k.town or p.town,
-                kind=k.kind or p.kind,
             )
     return [p for group in kept.values() for p in group]
 
@@ -625,10 +642,14 @@ def with_links(places: list[Place], articles: dict[str, str], towns: list[Town])
 
     def town_of(p: Place) -> str | None:
         name = p.town or nearest(p)
-        # Washington alone finds the state.
+        # Washington alone finds the state, and a rider here takes it as DC.
         west, south, east, north = DC_BOX
         in_dc = west <= p.lon <= east and south <= p.lat <= north
-        return "Washington DC" if in_dc and name in ("Washington", "Washington, D.C.") else name
+        if name not in ("Washington", "Washington, D.C."):
+            return name
+        if in_dc:
+            return "Washington DC"
+        return "Washington, " + ("Pennsylvania" if p.lat > 39.72 else "Virginia")
 
     def nearest(p: Place) -> str | None:
         if not towns:

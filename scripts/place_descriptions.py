@@ -44,7 +44,9 @@ def problem(osm: str, entry: Mapping) -> str | None:
     if entry.get("s") not in SOURCES:
         return f"s must be one of {sorted(SOURCES)}"
     text = entry.get("d")
-    if not (isinstance(text, str) and text.endswith(".") and text == " ".join(text.split())):
+    if not (
+        isinstance(text, str) and text.endswith((".", '."')) and text == " ".join(text.split())
+    ):
         return "d must be one line of text that ends with a period"
     if len(text.split()) > MAX_WORDS:
         return f"d is over {MAX_WORDS} words"

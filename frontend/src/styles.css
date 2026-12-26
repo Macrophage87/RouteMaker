@@ -10389,6 +10389,8 @@ summary.closure-notices-heading {
 .place-card-actions a {
   display: inline-flex;
   align-items: center;
+  justify-content: center;
+  min-width: 44px;
   padding: 0 4px;
 }
 .bikeshare-operator .toggle {

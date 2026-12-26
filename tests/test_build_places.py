@@ -445,11 +445,32 @@ def test_what_a_place_is(tags, kind):
     assert mod.classify("n1", {"name": "X", **tags}, *IN).kind == kind
 
 
+def test_the_other_washingtons_name_their_state():
+    places = [
+        mod.Place("n1", -78.25, 38.76, "viewpoint", "Overlook", town="Washington"),
+        mod.Place("n2", -80.24, 40.17, "museum", "Museum", town="Washington"),
+    ]
+    towns = [p.town for p in mod.with_links(places, {}, [])]
+    assert towns == ["Washington, Virginia", "Washington, Pennsylvania"]
+
+
+def test_a_merged_place_keeps_its_own_kind():
+    museum = _museum("n1", "Same", hours="24/7")
+    gallery = _museum("n2", "Same", kind="gallery")
+    (kept,) = mod.merge_duplicates([museum, gallery])
+    assert (kept.osm, kept.kind) == ("n1", None)
+
+
 def test_a_url_tag_is_a_website_and_the_town_and_the_article_are_read():
     tags = {"tourism": "museum", "name": "X", "url": "https://example.org"}
     p = mod.classify("n1", {**tags, "addr:city": "Luray", "wikipedia": "en:A_b#c"}, *IN)
     assert (p.website, p.town, p.article) == ("https://example.org", "Luray", "A b")
     assert mod.classify("n1", {**tags, "wikipedia": "fr:Musée"}, *IN).article is None
+
+
+def test_a_website_someone_else_took_over_is_left_out():
+    tags = {"tourism": "museum", "name": "X", "website": "https://www.honfleurgallery.com/art"}
+    assert mod.classify("n1", tags, *IN).website is None
 
 
 def test_the_extracts_towns_are_read(tmp_path, capsys):
