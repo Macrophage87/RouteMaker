@@ -4747,6 +4747,17 @@ fetch per box. Measured on them that day; the older areas' files come on top.
    done
    ```
 
+   And the two Florida counties' street files, from the project files
+   `data/fl-county-speeds-2026-12-26/` (download that folder to `~/rmdata/datasets/` too):
+
+   ```sh
+   for layer in lee-road-centerlines sarasota-streets; do
+     sudo mkdir -p "$DATA_ROOT/reference/inputs/$layer"
+     sudo cp ~/rmdata/datasets/fl-county-speeds-2026-12-26/$layer/$layer.geojson "$DATA_ROOT/reference/inputs/$layer/" || echo "NOT COPIED: $layer"
+     sudo chown -R 10001:10001 "$DATA_ROOT/reference/inputs/$layer" && sudo chmod -R a+rX "$DATA_ROOT/reference/inputs/$layer"
+   done
+   ```
+
 2. Install every street layer, count, signal list and federal file in one run, the older areas'
    too: `roadway.json`, `volume.json`, `signals.json` and `hpms-traffic.jsonl.gz` are each written
    whole. Every path is the container's. Paste it all; if a file is not where it says, the

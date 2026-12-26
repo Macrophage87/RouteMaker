@@ -441,8 +441,8 @@ item metadata, the licence texts verbatim) are in the fixture READMEs named belo
   `routemaker.agency_roads.parse_fl_county`). Neither county says its figures are posted, so they
   fill a road only where FDOT and OpenStreetMap give no limit, only on a way of the same name,
   and the road card says "recorded by the county".
-- Left out: each county's default (25 in Lee, 71% of rows; 30 in Sarasota, 68%) and figures under
-  25. On those streets the speed stays an estimate.
+- Left out: each county's default (25 in Lee, 71% of rows; 30 in Sarasota, 68%), the
+  City of Venice's (25 in Sarasota's file) and figures under 25. On those streets the speed stays an estimate.
 - Checked 2026-12-26 by miles matched, exact figure (OpenStreetMap's Florida extract of that week;
   FDOT's 2026-11-23 layer, freeways left out):
 
@@ -450,11 +450,11 @@ item metadata, the licence texts verbatim) are in the fixture READMEs named belo
   | --- | --- | --- |
   | Lee, figures kept | 76% of 622 mi | 81% of 531 mi |
   | Lee, the default 25 | 22% of 141 mi | 3% of 32 mi |
-  | Sarasota, figures kept | 86% of 218 mi | 80% of 252 mi |
+  | Sarasota, figures kept | 87% of 213 mi | 80% of 252 mi |
   | Sarasota, the default 30 | 22% of 121 mi | 52% of 38 mi |
 
   Many of OSM's Florida limits name FDOT's 2011 layer as their source, so the two columns are not
-  independent. Roads given a limit neither source had: about 1,000 mi in Lee, 830 in Sarasota.
+  independent. Roads given a limit neither source had: about 1,000 mi in Lee, 730 in Sarasota.
 - License: Florida public records, public domain (the owner, 2026-11-26; "FDOT Roadway
   Characteristics Inventory" above). Both counties disclaim accuracy and liability; the text is in
   each download's README.

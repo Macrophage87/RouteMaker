@@ -2653,6 +2653,9 @@ def test_the_florida_counties_speeds_are_read_without_their_defaults() -> None:
     # Each county's default is no limit, and is a real figure in the other's file.
     assert lee(25) is None and lee(30).speed_mph == {A.REPORTED: 30}
     assert sarasota(30) is None and sarasota(25).speed_mph == {A.REPORTED: 25}
+    # So is Venice's, on the streets that city keeps.
+    assert sarasota(25, maintenanceentity="CV") is None
+    assert sarasota(35, maintenanceentity="CV").speed_mph == {A.REPORTED: 35}
     assert lee(10) is None and lee(None) is None and sarasota(15) is None
     assert sarasota(99) is None and sarasota(45, lifecyclestatus=1) is None
 

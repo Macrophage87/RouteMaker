@@ -925,9 +925,12 @@ def parse_fdot_rci(properties: Mapping) -> RoadFacts | None:
 # The figure each county's file holds on most of its streets, which is a default and not a
 # sign: 25 on 71% of Lee's rows, 30 (Florida's unposted limit in town) on 68% of Sarasota's.
 # Where OSM maps a limit, the default agrees on 22% of those miles in each county, against 76%
-# (Lee) and 86% (Sarasota) at the figures kept, so it is left out and the way stays an
+# (Lee) and 87% (Sarasota) at the figures kept, so it is left out and the way stays an
 # estimate (measured 2026-12-26; docs/SOURCES.md, "Lee and Sarasota county street files").
 FL_COUNTY_DEFAULT_MPH = {LEE_AGENCY: 25, SARASOTA_AGENCY: 30}
+# The City of Venice's streets have a default of their own in Sarasota's file: 25 on 72% of them,
+# where OSM agrees on about a third of the few miles it maps. 25 elsewhere in the file agrees.
+VENICE_DEFAULT_MPH = 25
 # Below this too few miles have a mapped limit to check the files by, and a wrong low figure
 # would rate a road calmer than it is. Our default, unmeasured.
 FL_COUNTY_MIN_MPH = 25
@@ -939,8 +942,9 @@ def parse_fl_county(properties: Mapping) -> RoadFacts | None:
     Only the speed limit (Lee's `SpeedLimit`, not its `SPEED_DISPATCH`; Sarasota's
     `speedlimit`), as `REPORTED`: neither county says its figures are posted, so one fills a
     way that neither the state's record nor OSM gives a limit. None for the county's default
-    (`FL_COUNTY_DEFAULT_MPH`), a figure under `FL_COUNTY_MIN_MPH`, Sarasota's 99 ("Unknown"),
-    or a street not built yet (Sarasota's `lifecyclestatus` 1, preliminary).
+    (`FL_COUNTY_DEFAULT_MPH`) or Venice's (`VENICE_DEFAULT_MPH`), a figure under
+    `FL_COUNTY_MIN_MPH`, Sarasota's 99 ("Unknown"), or a street not built yet (Sarasota's
+    `lifecyclestatus` 1, preliminary).
     """
     if "SPEED_DISPATCH" in properties:
         agency, speed = LEE_AGENCY, _posted(properties.get("SpeedLimit"))
@@ -949,6 +953,8 @@ def parse_fl_county(properties: Mapping) -> RoadFacts | None:
         agency, speed = SARASOTA_AGENCY, _posted(properties.get("speedlimit"))
         name, road_class = properties.get("full_name"), properties.get("class")
         if properties.get("lifecyclestatus") == 1:
+            return None
+        if properties.get("maintenanceentity") == "CV" and speed == VENICE_DEFAULT_MPH:
             return None
     if speed is None or speed < FL_COUNTY_MIN_MPH or speed == FL_COUNTY_DEFAULT_MPH[agency]:
         return None
