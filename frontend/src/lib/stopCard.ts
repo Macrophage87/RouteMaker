@@ -34,6 +34,8 @@ export interface StopCardWords {
   title: string;
   /** What's there, open now, how far: one short line each. */
   lines: readonly string[];
+  /** A place to see's brief description, after the first line; English, whatever the app's language. */
+  about?: string;
   /** The place's own website, where OSM has one. */
   website?: string | null;
   /** A place to see's links, in place of `website` (`sightLinks`). */
@@ -78,6 +80,14 @@ export function sightLinks({ name, website, article, town }: SightPlace): CardLi
   return links;
 }
 
+/** A description from our data, which is in English whatever the app's language (also lib/ghostBikes.ts). */
+export function aboutElement(text: string): HTMLElement {
+  const p = document.createElement("p");
+  p.lang = "en";
+  p.textContent = text;
+  return p;
+}
+
 /**
  * The card as DOM: the words, then a row with the action (a button; `done` runs first, to close the card) and the
  * links (each opens in a new tab and says so to a screen reader).
@@ -88,11 +98,12 @@ export function stopCardElement(words: StopCardWords, action: StopAction | null,
   const title = document.createElement("strong");
   title.textContent = words.title;
   body.appendChild(title);
-  for (const line of words.lines) {
+  words.lines.forEach((line, i) => {
     const p = document.createElement("p");
     p.textContent = line;
     body.appendChild(p);
-  }
+    if (i === 0 && words.about) body.appendChild(aboutElement(words.about));
+  });
   if (words.more) body.appendChild(words.more);
   const links = words.links ?? websiteLinks(words.title, words.website);
   if (!action && !links.length) return body;

@@ -608,8 +608,17 @@ item metadata, the licence texts verbatim) are in the fixture READMEs named belo
   tags name, and the titles of the English Wikipedia articles on them, or on a place of the same name
   at the same spot; retrieved 2026-12-26.
 - Use: which places to see the map shows first, which peaks count as one, and the Wikipedia link on a
-  place's card (`scripts/build_places.py --wikidata`; `s` and `w` in `frontend/src/amenity-data/places.json`).
+  place's card (`scripts/build_places.py --wikidata`; `s` and `w` in `frontend/src/amenity-data/places.json`);
+  also facts for the brief descriptions, below.
 - Licence: CC0 (<https://www.wikidata.org/wiki/Wikidata:Licensing>). No credit is required.
+
+## Descriptions of places to see
+
+- What: a sentence on a place's card, kept in `frontend/src/amenity-data/place-descriptions.json`, each with the
+  kind of source it was written from. Written from 2026-12-26 on.
+- Sources: the place's English Wikipedia article (text CC BY-SA 4.0; none is copied, and the card links the
+  article), its Wikidata item (CC0), its own website (the card links it), or its OpenStreetMap tags (ODbL 1.0).
+- Licence: our own words, stating facts from those sources.
 
 ## Recreation.gov (campsites)
 

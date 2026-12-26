@@ -17,6 +17,7 @@
 import { detourOf, projector, type RouteForDetour } from "./food.ts";
 import { formatDistance, formatExtra, milesFigure } from "./format.ts";
 import { haversineM, type LonLat } from "./geo.ts";
+import { t } from "./i18n.ts";
 import { hoursText } from "./openingHours.ts";
 
 export type PlaceCategory = "museum" | "historic" | "lighthouse" | "garden" | "viewpoint" | "market" | "zoo" | "nature" | "bridge" | "drink";
@@ -26,18 +27,33 @@ export type PlaceCategory = "museum" | "historic" | "lighthouse" | "garden" | "v
  * words (decorative: hidden from screen readers, as the words say it).
  */
 export const CATEGORIES: ReadonlyArray<{ id: PlaceCategory; label: string; one: string; emoji: string }> = [
-  { id: "museum", label: "Museums and galleries", one: "Museum or gallery", emoji: "🖼️" },
-  { id: "historic", label: "Historic sites and monuments", one: "Historic site", emoji: "🏛️" },
-  { id: "lighthouse", label: "Lighthouses", one: "Lighthouse", emoji: "🗼" },
-  { id: "garden", label: "Gardens and arboretums", one: "Garden", emoji: "🌷" },
-  { id: "viewpoint", label: "Viewpoints", one: "Viewpoint", emoji: "🔭" },
-  { id: "market", label: "Farmers markets and farm stands", one: "Market or farm stand", emoji: "🍎" },
-  { id: "zoo", label: "Zoos, aquariums and nature centers", one: "Zoo or nature center", emoji: "🦁" },
-  { id: "nature", label: "Waterfalls and peaks", one: "Waterfall or peak", emoji: "⛰️" },
-  { id: "bridge", label: "Covered and notable bridges", one: "Bridge", emoji: "🌉" },
-  { id: "drink", label: "Breweries, wineries and cideries", one: "Brewery or winery", emoji: "🍷" },
+  { id: "museum", label: "Museums and galleries", one: t("Museum"), emoji: "🖼️" },
+  { id: "historic", label: "Historic sites and monuments", one: t("Historic site"), emoji: "🏛️" },
+  { id: "lighthouse", label: "Lighthouses", one: t("Lighthouse"), emoji: "🗼" },
+  { id: "garden", label: "Gardens and arboretums", one: t("Garden"), emoji: "🌷" },
+  { id: "viewpoint", label: "Viewpoints", one: t("Viewpoint"), emoji: "🔭" },
+  { id: "market", label: "Farmers markets and farm stands", one: t("Market"), emoji: "🍎" },
+  { id: "zoo", label: "Zoos, aquariums and nature centers", one: t("Zoo or nature center"), emoji: "🦁" },
+  { id: "nature", label: "Waterfalls and peaks", one: t("Waterfall"), emoji: "⛰️" },
+  { id: "bridge", label: "Covered and notable bridges", one: t("Bridge"), emoji: "🌉" },
+  { id: "drink", label: "Breweries, wineries and cideries", one: t("Brewery or winery"), emoji: "🍷" },
 ];
 const BY_ID = new Map(CATEGORIES.map((c) => [c.id, c]));
+
+/** What a place is, where that is not its category's `one` (the file's "t"; scripts/build_places.py KINDS). */
+const KINDS: Readonly<Record<string, string>> = {
+  gallery: t("Gallery"),
+  farm: t("Farm stand"),
+  peak: t("Peak"),
+  memorial: t("Memorial"),
+  war: t("War memorial"),
+  statue: t("Statue"),
+  monument: t("Monument"),
+  ruins: t("Ruins"),
+  battlefield: t("Battlefield"),
+  fort: t("Fort"),
+  botanical: t("Botanical garden"),
+};
 
 export interface SightPlace {
   /** The OSM element: "n123", "w456" or "r789". */
@@ -54,8 +70,12 @@ export interface SightPlace {
   wikis?: number;
   /** Its English Wikipedia article's title (the file's "w"). */
   article?: string;
-  /** With neither a website nor an article, the town for a web search (the file's "c"). */
+  /** Its town (the file's "c"), for the card's first line and a web search. */
   town?: string;
+  /** What it is, where the category's word is not exact (KINDS; the file's "t"). */
+  kind?: string;
+  /** A brief description, in English (the file's "d"; scripts/place_descriptions.py). */
+  about?: string;
 }
 
 const text = (value: unknown): string | undefined => (typeof value === "string" && value.trim() ? value.trim() : undefined);
@@ -81,6 +101,8 @@ export function parsePlaces(value: unknown): SightPlace[] | null {
     if (Number(raw.s) > 0) place.wikis = Number(raw.s);
     place.article = text(raw.w);
     place.town = text(raw.c);
+    place.kind = text(raw.t);
+    place.about = text(raw.d);
     out.push(place);
   }
   return out;
@@ -147,6 +169,9 @@ export function sightsForGo(places: readonly SightPlace[], from: LonLat, route: 
 
 export const categoryOf = (place: SightPlace) => BY_ID.get(place.category)!;
 
+/** What a place is: "Waterfall". */
+export const kindText = (place: SightPlace): string => KINDS[place.kind ?? ""] ?? categoryOf(place).one;
+
 /** How far, short, as Go shows it: "+0.4 mi (0.6 km)" off the route, "On your route", or "0.6 mi (1.0 km) away". */
 export function sightHowFar(result: SightResult): string {
   const d = result.detour;
@@ -163,7 +188,7 @@ export function sightText(result: SightResult, at: Date = new Date()): string {
       ? `On your route at ${formatDistance(detour.alongM)}.`
       : `${sightHowFar(result)} there and back, turning off at ${formatDistance(detour.alongM)} on your route.`
     : `${sightHowFar(result)}.`;
-  const parts = [`${place.name}. ${categoryOf(place).one}.`, where];
+  const parts = [`${place.name}. ${kindText(place)}.`, where];
   if (place.hours) parts.push(`${hoursText(place.hours, at)}.`);
   return parts.join(" ");
 }

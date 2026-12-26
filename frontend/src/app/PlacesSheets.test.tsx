@@ -4,6 +4,7 @@ import assert from "node:assert/strict";
 import { render } from "../testSupport/render.ts";
 import { PlacesSheet, RepairSheet } from "./PlacesSheets.tsx";
 import { parsePlaces, type SightPlace } from "../lib/places.ts";
+import { sightSpotPlaces } from "../lib/spotNearby.ts";
 import { stopCardElement } from "../lib/stopCard.ts";
 import { sightWords } from "../lib/stopWords.ts";
 import type { SheetNav } from "./Sheets.tsx";
@@ -51,4 +52,27 @@ test("Plan's Places to see list has the same links as the cards", async () => {
   const none = () => {};
   const screen = await render(<PlacesSheet nav={nav} go={false} status="" items={items} total={3} onMore={none} filter="all" onFilter={none} canAddStop={false} onShow={none} onShowAll={none} onAddStop={none} onGoPick={none} onGoRide={none} />);
   assert.deepEqual([...screen.container.querySelectorAll(".places-list li")].map(linksIn), EXPECTED);
+});
+
+const [TOLD, FALLS, STATUE] = parsePlaces({
+  points: [
+    { id: "n4", x: 0, y: 0, k: "nature", n: "High Falls", c: "Luray", d: "An 86-foot waterfall on Falls Run.", h: "Mo-Su 00:00-24:00" },
+    { id: "n5", x: 0, y: 0, k: "nature", n: "Low Falls", c: "Luray" },
+    { id: "n6", x: 0, y: 0, k: "historic", t: "statue", n: "The Rider" },
+  ],
+}) as SightPlace[];
+
+test("a place to see's card says what it is, then its brief description, or with none the town", () => {
+  const lines = (place: SightPlace) => [...stopCardElement(sightWords(place, new Date()), null, () => {}).querySelectorAll("p")];
+  const told = lines(TOLD);
+  assert.deepEqual(told.slice(0, 2).map((p) => [p.textContent, p.lang]), [["Waterfall.", ""], ["An 86-foot waterfall on Falls Run.", "en"]]);
+  assert.equal(told.length, 3, "then the hours");
+  assert.deepEqual(lines(FALLS).map((p) => p.textContent), ["Waterfall near Luray."]);
+  assert.deepEqual(lines(STATUE).map((p) => p.textContent), ["Statue."]);
+});
+
+test("Go's card for a place near a tapped spot has the description too", () => {
+  const [spot] = sightSpotPlaces([TOLD]);
+  assert.equal(spot.kindText, "Waterfall");
+  assert.deepEqual([...stopCardElement(spot.words("0.1 mi away.", new Date()), null, () => {}).querySelectorAll("p")].map((p) => p.textContent), ["Waterfall.", "An 86-foot waterfall on Falls Run.", "0.1 mi away."]);
 });

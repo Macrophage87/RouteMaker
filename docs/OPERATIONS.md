@@ -8587,7 +8587,9 @@ Recreation.gov's campgrounds again (about 250 MB, no key), and read the pages in
 open again). A new cut with under 80% of the last one's campgrounds is refused, and the old kept. Add `--wikidata` when the map gains
 an area, and otherwise now and then, to ask Wikidata how well known each place to see is and for its Wikipedia article (network, no
 key): without it each place keeps the count and article it has, and new ones have none, so a new area's peaks are
-left out and its best known places do not show first. An incomplete answer stops the build. The cloud
+left out and its best known places do not show first. An incomplete answer stops the build. The build also
+says how many of the brief descriptions in `place-descriptions.json` found no place of that name (renamed or gone); new places have
+none until one is written and joined with `python3 scripts/place_descriptions.py part.json` (`frontend/src/amenity-data/README.md`). The cloud
 box runs without it. The extract's day is the file's modified day
 (the day the rebuild downloaded and clipped it); give `--extract-date YYYY-MM-DD` when a copy lost
 it. It writes, in the checkout it runs from:

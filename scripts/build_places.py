@@ -75,9 +75,15 @@ one its Wikidata item names, else the one its OSM wikipedia=en:* tag names if it
 exists, else the only article within ARTICLE_NEAR_M whose title is the place's
 name (`name_key`; an article on a town never counts). All three come from
 Wikidata (CC0), under --wikidata; without it a place keeps the title the file
-has. A place with neither has "c", the town for a web search of its name: its
-addr:city, else the nearest city within CITY_NEAR_M, else the nearest city, town
-or village.
+has. "c" is the town, for the card's first line and, with neither link, for a web
+search of the name: its addr:city, else the nearest city within CITY_NEAR_M, else
+the nearest city, town or village.
+
+What it is ("t"), where the tags say more than the category's own words (`kind_of`,
+KINDS): a peak rather than a waterfall, a statue rather than a historic site.
+
+A brief description ("d"; the owner, 2026-12-26: "Links and a brief description")
+comes from a hand list, scripts/place_descriptions.py, laid over the places.
 
 Ghost bikes (memorial=ghost_bike) are memorials to riders killed there, not
 sights (the owner, 2026-12-26: "Don't drop the ghost bikes, but they should be
@@ -129,6 +135,7 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import build_water_restrooms as water  # noqa: E402  (shared box, text and secured-area rules)
 import ghost_bikes  # noqa: E402  (the hand list laid over OpenStreetMap's ghost bikes)
+import place_descriptions  # noqa: E402  (the hand list of short descriptions)
 
 REPO = Path(__file__).resolve().parents[1]
 OUT = REPO / "frontend" / "src" / "amenity-data" / "places.json"
@@ -150,6 +157,13 @@ CATEGORIES = {
     "bridge": "covered and notable bridges",
     "drink": "breweries, wineries and cideries",
 }
+# What a place is, where that is not the category's own word: museum, historic site, garden, market
+# and waterfall (frontend/src/lib/places.ts CATEGORIES and KINDS). In use on 2026-12-26, each by 30
+# places or more.
+KINDS = frozenset({
+    "gallery", "farm", "peak", "memorial", "war", "statue", "monument", "ruins", "battlefield",
+    "fort", "botanical",
+})  # fmt: skip
 OPEN_ACCESS = frozenset({"yes", "public", "permissive", "designated", "customers"})
 HISTORIC = frozenset({"monument", "memorial", "castle", "fort", "ruins", "battlefield"})
 SMALL_MEMORIALS = frozenset({"plaque", "stolperstein", "bench", "blue_plaque"})
@@ -215,8 +229,10 @@ class Place:
     peak: bool = False
     # Its English Wikipedia article's title: from OSM's tag as read, then as `with_links` finds it.
     article: str | None = None
-    # The town for a web search: addr:city as read, then only where there is no other link.
+    # Its town: addr:city as read, then as `with_links` finds it.
     town: str | None = None
+    # A KINDS code.
+    kind: str | None = None
 
 
 @dataclass(frozen=True)
@@ -330,6 +346,26 @@ def category_of(tags: dict[str, str]) -> str | None:
     return None
 
 
+def kind_of(category: str, tags: dict[str, str]) -> str | None:
+    """The KINDS code that says more than the category does, or None."""
+    if category == "museum":
+        return "gallery" if tags.get("tourism") == "gallery" else None
+    if category == "market":
+        return None if tags.get("amenity") == "marketplace" else "farm"
+    if category == "nature":
+        return None if tags.get("waterway") == "waterfall" else "peak"
+    if category == "garden":
+        return "botanical" if tags.get("garden:type") == "botanical" else None
+    if category != "historic":
+        return None
+    historic = tags.get("historic")
+    if historic in ("memorial", "monument"):
+        if "statue" in (tags.get("memorial"), tags.get("artwork_type")):
+            return "statue"
+        return "war" if tags.get("memorial") == "war_memorial" else historic
+    return historic if historic in KINDS else None
+
+
 def is_open_to_public(tags: dict[str, str]) -> bool:
     access = tags.get("access")
     if access is not None and access not in OPEN_ACCESS:
@@ -362,6 +398,7 @@ def classify(osm: str, tags: dict[str, str], lon: float, lat: float) -> Place | 
         peak=category == "nature" and tags.get("waterway") != "waterfall",
         article=_article(tags.get("wikipedia")),
         town=water._text(tags.get("addr:city")),
+        kind=kind_of(category, tags),
     )
 
 
@@ -405,6 +442,7 @@ def merge_duplicates(places: list[Place]) -> list[Place]:
                 wikidata=k.wikidata or p.wikidata,
                 article=k.article or p.article,
                 town=k.town or p.town,
+                kind=k.kind or p.kind,
             )
     return [p for group in kept.values() for p in group]
 
@@ -583,7 +621,7 @@ def find_articles(places: list[Place], ask: Callable[[str], dict] | None = None)
 
 
 def with_links(places: list[Place], articles: dict[str, str], towns: list[Town]) -> list[Place]:
-    """The places with their articles, and the town for a web search where there is no link."""
+    """The places with their articles and their towns."""
 
     def town_of(p: Place) -> str | None:
         name = p.town or nearest(p)
@@ -599,8 +637,7 @@ def with_links(places: list[Place], articles: dict[str, str], towns: list[Town])
         cities = [(d, t) for d, t in away if t.city and d <= CITY_NEAR_M]
         return min(cities or away, key=lambda a: a[0])[1].name
 
-    linked = [replace(p, article=articles.get(p.osm)) for p in places]
-    return [replace(p, town=None if p.website or p.article else town_of(p)) for p in linked]
+    return [replace(p, article=articles.get(p.osm), town=town_of(p)) for p in places]
 
 
 def read_extract(path: Path) -> tuple[list[Place], list[GhostBike], Counter, list[Town]]:
@@ -815,6 +852,8 @@ def document(places: list[Place]) -> dict:
     points = []
     for p in sorted(places, key=_sort_key):
         d: dict = {"id": p.osm, "x": p.lon, "y": p.lat, "k": p.category, "n": p.name}
+        if p.kind:
+            d["t"] = p.kind
         if p.hours:
             d["h"] = p.hours
         if p.website:
@@ -883,7 +922,9 @@ def main(argv: list[str] | None = None) -> int:
         places, low = with_wikis(places, lambda p: had.get(p.osm, 0))
         articles = kept_values(args.out, "w")
     places = with_links(places, articles, towns)
-    size = write_document(document(places), args.out)
+    doc = document(places)
+    doc["points"], undescribed = place_descriptions.lay(doc["points"], place_descriptions.load())
+    size = write_document(doc, args.out)
     by = Counter(p.category for p in places)
     kinds = ", ".join(f"{words} {by[k]}" for k, words in CATEGORIES.items() if by[k])
     print(f"{len(places)} places ({kinds or 'none'})")
@@ -895,7 +936,11 @@ def main(argv: list[str] | None = None) -> int:
     print(
         f"links: {sum(1 for p in places if p.website)} websites, "
         f"{sum(1 for p in places if p.article)} Wikipedia articles, "
-        f"{sum(1 for p in places if p.town)} with a web search only"
+        f"{sum(1 for p in places if not (p.website or p.article))} with a web search only"
+    )
+    print(
+        f"{sum(1 for p in doc['points'] if 'd' in p)} with a description; "
+        f"{undescribed} in place-descriptions.json for no place of that name here"
     )
     lo = ", ".join(f"{k} {n}" for k, n in sorted(left_out.items())) or "none"
     print(f"left out inside airports, military sites and prisons: {sum(left_out.values())} ({lo})")

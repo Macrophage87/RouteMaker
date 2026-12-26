@@ -30,6 +30,7 @@ import {
   PLACES_NOTE,
   PLACES_PAGE,
   categoryOf,
+  kindText,
   sightHowFar,
   type PlaceFilter,
   type SightResult,
@@ -120,18 +121,17 @@ export function RepairSheet({
 
 /** One place's row: the letter, the category's emoji (decorative) and words, the name and how far. */
 function SightRow({ result, index, hours }: { result: SightResult; index: number; hours?: string }) {
-  const category = categoryOf(result.place);
   return (
     <span>
       <span aria-hidden="true" className="place-emoji">
-        {category.emoji}
+        {categoryOf(result.place).emoji}
       </span>{" "}
       {/* The map's marker shows the name (Stephen 2026-10-29: "Named, not lettered"); the letter, its key's, is heard. */}
       <strong>
         <span className="visually-hidden">{placeLetter(index)}. </span>
         {result.place.name}
       </strong>{" "}
-      <RowLines lines={[`${category.one}.`, ...(hours ? [`${hours}.`] : []), `${sightHowFar(result)}.`]} />
+      <RowLines lines={[`${kindText(result.place)}.`, ...(hours ? [`${hours}.`] : []), `${sightHowFar(result)}.`]} />
     </span>
   );
 }

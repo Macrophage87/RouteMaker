@@ -297,6 +297,9 @@ def test_reads_an_extract_and_writes_the_file(tmp_path, capsys, monkeypatch):
     pytest.importorskip("osmium")
     found = {"id": "ghost-a", "status": "standing", "osm": "n9", "name": "Bob Example"}
     monkeypatch.setattr(mod.ghost_bikes, "load", lambda: [found])
+    said = {"d": "It has lit the point since 1850.", "s": "osm"}
+    texts = {"n1": {"n": "Point Light", **said}, "w10": {"n": "Old Garden", **said}}
+    monkeypatch.setattr(mod.place_descriptions, "load", lambda: texts)
     src = tmp_path / "tiny.osm"
     src.write_text(OSM)
     out = tmp_path / "places.json"
@@ -306,7 +309,14 @@ def test_reads_an_extract_and_writes_the_file(tmp_path, capsys, monkeypatch):
     assert doc["source"] == "OpenStreetMap contributors, ODbL 1.0"
     # n2 is unnamed; n7 is inside the base.
     assert doc["points"] == [
-        {"id": "n1", "x": -77.0, "y": 38.9, "k": "lighthouse", "n": "Point Light"},
+        {
+            "id": "n1",
+            "x": -77.0,
+            "y": 38.9,
+            "k": "lighthouse",
+            "n": "Point Light",
+            "d": "It has lit the point since 1850.",
+        },
         {"id": "w10", "x": -77.01, "y": 38.93, "k": "garden", "n": "Rose Garden", "h": "dawn-dusk"},
     ]
     said = capsys.readouterr().out
@@ -315,6 +325,7 @@ def test_reads_an_extract_and_writes_the_file(tmp_path, capsys, monkeypatch):
         {"id": "n9", "x": -77.03, "y": 38.91, "n": "Bob Example"},
     ]
     assert "2 ghost bikes, 2 with the person's name (2 in the extract)" in said
+    assert "1 with a description; 1 in place-descriptions.json for no place of that name" in said
     assert "2 places (lighthouses 1, gardens and arboretums 1)" in said
     assert "left out inside airports, military sites and prisons: 1 (military 1)" in said
 
@@ -387,7 +398,7 @@ def test_articles_come_from_the_item_then_the_tag_then_an_equal_name_nearby():
     }
 
 
-def test_a_place_with_no_link_has_the_town_to_search_with():
+def test_a_place_has_its_town():
     towns = [
         mod.Town("Village", -77.001, 38.9),
         mod.Town("Big City", -77.05, 38.9, city=True),
@@ -403,13 +414,35 @@ def test_a_place_with_no_link_has_the_town_to_search_with():
     ]
     points = mod.document(mod.with_links(places, {"n2": "Article"}, towns))["points"]
     assert [(p.get("w"), p.get("c")) for p in points] == [
-        (None, None),
-        ("Article", None),
+        (None, "Tagged"),
+        ("Article", "Tagged"),
         (None, "Tagged"),
         (None, "Big City"),
         (None, "Hamlet"),
         (None, "Washington DC"),
     ]
+
+
+@pytest.mark.parametrize(
+    ("tags", "kind"),
+    [
+        ({"waterway": "waterfall"}, None),
+        ({"natural": "peak"}, "peak"),
+        ({"tourism": "museum"}, None),
+        ({"tourism": "gallery"}, "gallery"),
+        ({"amenity": "marketplace", "shop": "farm"}, None),
+        ({"shop": "farm"}, "farm"),
+        ({"leisure": "garden", "garden:type": "botanical"}, "botanical"),
+        ({"historic": "memorial"}, "memorial"),
+        ({"historic": "monument", "memorial": "war_memorial"}, "war"),
+        ({"historic": "memorial", "memorial": "statue"}, "statue"),
+        ({"historic": "ruins"}, "ruins"),
+        ({"historic": "castle"}, None),
+        ({"tourism": "viewpoint"}, None),
+    ],
+)
+def test_what_a_place_is(tags, kind):
+    assert mod.classify("n1", {"name": "X", **tags}, *IN).kind == kind
 
 
 def test_a_url_tag_is_a_website_and_the_town_and_the_article_are_read():
@@ -430,7 +463,7 @@ def test_the_extracts_towns_are_read(tmp_path, capsys):
     out = tmp_path / "places.json"
     mod.main(["--pbf", str(src), "--out", str(out)])
     points = json.loads(out.read_text())["points"]
-    assert points and all(p["c"] == "Vienna" for p in points if "web" not in p)
+    assert points and all(p["c"] == "Vienna" for p in points)
     assert "with a web search only" in capsys.readouterr().out
 
 
@@ -508,9 +541,8 @@ def test_bundled_file_is_well_formed(monkeypatch):
         seen.add(p["id"])
         assert mod.water.in_coverage(p["x"], p["y"])
         assert p["k"] in mod.CATEGORIES and p["n"].strip()
-        assert set(p) <= {"id", "x", "y", "k", "n", "h", "web", "cv", "s", "w", "c"}
-        # Every card has a link: a website, an article, or a web search with the town.
-        assert ("c" in p) == ("web" not in p and "w" not in p)
+        assert set(p) <= {"id", "x", "y", "k", "n", "t", "h", "web", "cv", "s", "w", "c", "d"}
+        assert p["c"] and p.get("t", "fort") in mod.KINDS
         assert p.get("s", 1) >= 1
     # Known the world over; without the counts the map cannot tell what to show first.
     assert max(p.get("s", 0) for p in doc["points"] if p["n"] == "Washington Monument") > 20

@@ -21,11 +21,11 @@ import { haversineM, type LonLat } from "./geo.ts";
 import type { GeoResult } from "./geocode.ts";
 import type { IconName } from "./iconPaths.ts";
 import { metroPlaces, waterPlaces, type NearestPlace } from "./nearest.ts";
-import { categoryOf, type SightPlace } from "./places.ts";
+import { kindText, type SightPlace } from "./places.ts";
 import { repairDetails, type RepairPlace } from "./repair.ts";
 import type { Station } from "./railStations.ts";
-import { sightLinks, type StopCardWords } from "./stopCard.ts";
-import { REPAIR_CAUTION } from "./stopWords.ts";
+import type { StopCardWords } from "./stopCard.ts";
+import { REPAIR_CAUTION, sightFacts } from "./stopWords.ts";
 import type { WaterPoint } from "./waterRestrooms.ts";
 import { t } from "./i18n.ts";
 
@@ -161,10 +161,10 @@ export function sightSpotPlaces(places: readonly SightPlace[]): SpotPlace[] {
     kind: "sight" as const,
     point: [place.lon, place.lat] as LonLat,
     name: place.name,
-    kindText: categoryOf(place).one,
+    kindText: kindText(place),
     label: place.name || null,
     icon: "star" as const,
-    words: (far: string) => ({ title: place.name, lines: [`${categoryOf(place).one}.`, far], links: sightLinks(place) }),
+    words: (far: string) => sightFacts(place, [far]),
   }));
 }
 
