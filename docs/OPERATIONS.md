@@ -11991,15 +11991,16 @@ images step. Its files and log are under `~/cloud-runs/<run>/extras/`.
 - **Topo lines:** `build_contours.py` for the run's areas, in GDAL's image, capped at
   `--contours-memory` (on `launch.sh` and `box-rebuild.sh`; `16G` or `16384M`, at least `2G`,
   and only with `--contours`). Its default, `auto`, is what the box has left after the
-  rebuild's cap, PostGIS's 4 GiB, the system's 2 GiB and Photon's 3 GiB, at most 16 GiB: on the
-  64 GiB box with the default `--rebuild-memory 44G`, about 10 GiB with `--photon` and about
-  12 GiB without. Under 12 GiB, the pre-flight prints a WARNING. For a run over mountains with
-  `--contours --photon` on the 64 GiB box, pass `--rebuild-memory 40G`, which gives the topo
-  lines about 13 GiB. Measured, 2026-12-26 run (all current areas, Virginia and West Virginia
-  among them, on an r7i.2xlarge with 8 vCPUs): 9,471 MB at the most, sampled from the seventh
-  elevation box on, so not every box; 3 h 17 min in all, 2 h 34 min of it in the one ogr2ogr
-  step that packs the lines into `contours.pmtiles` (1.88 GB). Until that run the cap was 2 GiB,
-  and `gdal_contour` was killed for memory on the Blue Ridge box (-79.49,38.2 to
+  rebuild's cap, PostGIS's 4 GiB, the system's 2 GiB and Photon's 3 GiB, at most 16 GiB: with
+  the default `--rebuild-memory 44G`, 11 GiB with `--photon` and 14 GiB without on a full
+  64 GiB (the r7i.2xlarge reports a little under 64 GiB, so a little less there). Under 12 GiB,
+  the pre-flight prints a WARNING. For a run over mountains with `--contours --photon` on the
+  64 GiB box, pass `--rebuild-memory 40G`, which gives the topo lines 4 GiB more (about
+  14 GiB on a full 64 GiB). Measured, 2026-12-26 run (all current areas, Virginia and West
+  Virginia among them, on an r7i.2xlarge with 8 vCPUs): 9,471 MB at the most, sampled from the
+  seventh elevation box on, so not every box; 3 h 17 min in all, 2 h 34 min of it in the one
+  ogr2ogr step that packs the lines into `contours.pmtiles` (1.88 GB). Until that run the cap
+  was 2 GiB, and `gdal_contour` was killed for memory on the Blue Ridge box (-79.49,38.2 to
   -78.05,39.72). Its work folder is under `extras/`, never the basemap. Output:
   `contours.pmtiles`.
 - **Place search:** downloads the dump and its `.md5`, then `import_photon.sh` for the run's
