@@ -2736,3 +2736,16 @@ def test_a_paired_carriageway_keeps_osm_parking_over_the_whole_road_count() -> N
     none = A.overlay(tags, way_facts(parking_lanes=0), paired=True)
     assert none.tags["parking:both"] == "no"
     assert A.overlay(tags, way_facts(parking_lanes=2)).tags["parking:both"] == "parallel"
+
+
+def test_the_record_s_none_is_said_only_where_no_block_has_a_lane() -> None:
+    """`bike_none`, the road card's "None" (`core.segment_info.no_lane_words`)."""
+    street = {"highway": "residential"}
+    assert A.overlay(street, way_facts()).sources["bike_none"] == A.DC_AGENCY
+    # A lane on some block, a completed project's, or a bikeway of its own is no none.
+    assert "bike_none" not in A.overlay(street, way_facts(bike_recorded=True)).sources
+    assert "bike_none" not in A.overlay(street, way_facts(), project_lane=True).sources
+    assert "bike_none" not in A.overlay(street, way_facts(), separate_road=True).sources
+    # Another agency's silence says nothing.
+    penndot = A.WayFacts(agency=A.PENNDOT_AGENCY, blocks=("b1",))
+    assert "bike_none" not in A.overlay(street, penndot).sources

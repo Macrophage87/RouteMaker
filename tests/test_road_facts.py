@@ -8,7 +8,7 @@ import json
 from datetime import date
 
 from core import segment_info as si
-from routemaker import pavement
+from routemaker import bike_space, pavement
 
 
 def road(**columns) -> dict:
@@ -22,6 +22,7 @@ def road(**columns) -> dict:
         "volume_year": None,
         "is_trail_class": False,
         "facility": "none",
+        "bike_space": None,
         **columns,
     }
 
@@ -39,7 +40,12 @@ CITY = road(
     volume_aadt=24_100,
     volume_year=2023,
     attr_sources=json.dumps(
-        {"maxspeed": "dc-roadway-block", "lanes": "dc-roadway-block", "bike": "dc-roadway-block"}
+        {
+            "maxspeed": "dc-roadway-block",
+            "lanes": "dc-roadway-block",
+            "bike": "dc-roadway-block",
+            "bike_none": "dc-roadway-block",
+        }
     ),
     pavement_pci=78.4,
     pavement_surveyed=date(2026, 3, 2),
@@ -81,8 +87,9 @@ def test_travel_speed_has_no_line_since_no_department_publishes_it():
 
 def test_a_country_road_with_little_data_looks_thin():
     facts = by_id(si.road_facts(COUNTRY))
-    # No bike tags at all: no Bike lane line, since absence is not a record.
-    assert list(facts) == ["speed", "traffic", "lanes", "shoulder", "setting"]
+    assert list(facts) == ["speed", "traffic", "lanes", "facility", "shoulder", "setting"]
+    # No bike tags at all: not known, never "None", and not counted as evidence either way.
+    assert (facts["facility"]["value"], facts["facility"]["input"]) == ("Not known", False)
     assert facts["speed"]["kind"] == si.ESTIMATED
     assert facts["speed"]["value"] == "55 mph (89 km/h)"
     assert facts["speed"]["source"] == "Nothing posted; the law's default here"
@@ -119,17 +126,89 @@ def test_a_speed_with_no_unit_is_an_estimate():
     assert (speed["kind"], speed["source"]) == (si.ESTIMATED, "Unit not mapped; read as mph")
 
 
-def test_no_bike_lane_is_a_record_only_where_a_source_said_so():
-    def facility(sources):
-        row = road(attr_sources=json.dumps(sources)) if sources is not None else road()
-        return by_id(si.road_facts(row)).get("facility")
+def bike_line(**columns):
+    if isinstance(columns.get("attr_sources"), dict):
+        columns["attr_sources"] = json.dumps(columns["attr_sources"])
+    found = by_id(si.road_facts(road(**columns))).get("facility")
+    return found and (found["value"], found["source"])
 
-    assert facility(None) is None
-    assert facility({"bike": "default"}) is None
-    assert facility({"bike": "osm"})["value"] == "None"
-    assert facility({"bike": "dc-roadway-block"})["source"] == "DDOT street record"
-    # A mapped lane is a record whatever the attr sources say.
-    assert by_id(si.road_facts(road(facility="lane")))["facility"]["value"] == "Painted"
+
+DDOT = "DDOT street record"
+
+
+def test_none_only_where_a_source_says_none():
+    """The owner, 2026-12-26: Three Oaks Parkway has bike lanes our sources lack."""
+    unknown = ("Not known", None)
+    assert bike_line() == unknown
+    assert bike_line(attr_sources={"bike": "default", "lanes": "fdot-rci"}) == unknown
+    # OSM says something of the sides, but neither a lane nor a none.
+    assert bike_line(attr_sources={"bike": "osm"}) == unknown
+    assert bike_line(bike_space="none") == ("None", "OpenStreetMap")
+    # DDOT's record lists every lane; the overlay says where it has none on any block.
+    ddot = {"bike": "default", "lanes": "dc-roadway-block"}
+    assert bike_line(attr_sources=ddot) == unknown
+    assert bike_line(attr_sources={**ddot, "bike_none": "dc-roadway-block"}) == ("None", DDOT)
+    # Never beside a bikeway of its own.
+    assert bike_line(bike_space="none", separate_bikeway=True)[0] == "Separate bikeway alongside"
+
+
+def test_a_table_built_before_bike_space_never_guesses_none():
+    row = road(attr_sources=json.dumps({"bike": "dc-roadway-block"}))
+    del row["bike_space"]
+    assert by_id(si.road_facts(row))["facility"]["value"] == "Not known"  # maybe a one-side lane
+
+
+def test_what_a_road_has_for_bikes_is_named():
+    for columns, words in (
+        ({"facility": "protected"}, "Protected"),
+        ({"facility": "lane"}, "Painted"),
+        ({"facility": "lane", "bike_space": "buffered"}, "Painted, buffered"),
+        ({"facility_shown": "lane"}, "Painted (against traffic only)"),
+        ({"bike_space": "lane_one_side"}, "Painted, one side only"),
+        ({"separate_bikeway": True}, "Separate bikeway alongside"),
+        ({"bike_space": "sharrows"}, "Sharrows only"),
+        ({"bike_space": "shoulder"}, "Shoulder only"),
+    ):
+        assert bike_line(**columns)[0] == words
+        details = {r["label"]: r["value"] for r in si.riding_rows(road(**columns))}
+        if columns.get("facility", "none") == "none" and "facility_shown" not in columns:
+            assert details["Bike facility"] == words
+    assert set(si.BIKE_SPACE_WORDS) | {"buffered"} == set(bike_space.CODES)
+
+
+def test_details_credit_the_agency_that_recorded_the_lane():
+    row = road(facility="lane", attr_sources=json.dumps({"bike": "fdot-rci"}))
+    assert si.riding_rows(row)[0]["source"] == "FDOT Roadway Characteristics Inventory"
+
+
+def test_no_unknown_line_where_no_lane_could_matter():
+    assert bike_line(bike_access_reason="motorway") is None
+    assert bike_line(map_class="alley") is None
+    assert bike_line(bike_access_reason="override_open") == ("Not known", None)
+
+
+def test_bike_space_reads_the_tags():
+    street = {"highway": "secondary"}
+    for tags, code in (
+        ({}, None),
+        ({"cycleway:both": "lane"}, None),
+        ({"cycleway:both": "lane", "cycleway:both:buffer": "yes"}, "buffered"),
+        ({"cycleway:right": "lane", "cycleway:left": "no"}, "lane_one_side"),
+        ({"cycleway:right": "track"}, "protected_one_side"),
+        ({"cycleway:right": "separate"}, "separate"),
+        ({"cycleway:right": "separate", "cycleway:left": "lane"}, "one_side_and_separate"),
+        ({"cycleway": "shared_lane"}, "sharrows"),
+        ({"cycleway": "share_busway"}, "bus"),
+        ({"cycleway:both": "no"}, "none"),
+        # One side's no says nothing of the other.
+        ({"cycleway:right": "no"}, None),
+        ({"shoulder": "yes"}, "shoulder"),
+        ({"shoulder:both:width": "0.5"}, None),
+        ({"shoulder": "yes", "cycleway": "no"}, "shoulder"),
+        ({"oneway": "yes", "cycleway:right": "lane"}, None),
+    ):
+        assert bike_space.bike_space({**street, **tags}) == code, tags
+    assert bike_space.bike_space({"highway": "cycleway"}) is None
 
 
 def test_no_evidence_line_where_a_rating_row_set_the_level():

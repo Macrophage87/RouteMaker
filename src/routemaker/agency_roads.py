@@ -2978,6 +2978,15 @@ def overlay(
     if filled := _fill_bike(tags, facts, one_way, travel_forward):
         out.update(filled)
         sources["bike"] = agency
+    if (
+        allow_bike
+        and record_wins
+        and ROW_NO_FACILITY in rows
+        and not (facts.bike_recorded or project_lane or separate)
+    ):
+        # The record lists every lane and has none on any block here: the road card's "None"
+        # (`core.segment_info.no_lane_words`). Display only.
+        sources["bike_none"] = agency
 
     # -- parking. The block's count is the whole road's: on one of two opposite
     # one-way carriageways sharing it (`paired`) it does not say which kerb has

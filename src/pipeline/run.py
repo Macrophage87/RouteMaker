@@ -39,6 +39,7 @@ from routemaker import (
     agency_roads,
     bike_bans,
     bike_lanes,
+    bike_space,
     capitolgrounds,
     cbd,
     circleparks,
@@ -1147,6 +1148,8 @@ class RebuildContext:
     # The class the map shows where it is not `facility_by_way`'s: a contraflow-only
     # lane (`facility.shown_facility`; the review of 17f69082). Display only.
     facility_shown_by_way: dict[int, str] = field(default_factory=dict)
+    # What a road has for bikes beyond its class (`bike_space.bike_space`). Display only.
+    bike_space_by_way: dict[int, str] = field(default_factory=dict)
     # The roads that say `cycleway*=separate` AND have a bike way mapped beside
     # them (`facility.roads_with_bikeway_beside`): only these draw faint as "the road beside
     # its cycle track" (OWNER-DECISIONS 73, 78). A road whose tag says so with
@@ -1407,6 +1410,7 @@ class RebuildContext:
             "use_sidepath_paths",
             "facility_by_way",
             "facility_shown_by_way",
+            "bike_space_by_way",
             "separate_roads",
             "car_free_by_way",
             "trail_routes",
@@ -5772,6 +5776,9 @@ def build_handlers(
             shown = facility.shown_facility(class_tags, beside_separate_road=way.osm_id in beside)
             if shown is not None:
                 context.facility_shown_by_way[way.osm_id] = shown.value
+            space = bike_space.bike_space(class_tags)
+            if space is not None:
+                context.bike_space_by_way[way.osm_id] = space
             closed = facility.car_free_when(way.tags)
             if closed:
                 context.car_free_by_way[way.osm_id] = closed
@@ -6842,6 +6849,7 @@ def build_handlers(
                         lit=lit_value(way.tags),
                         facility=way_facility,
                         facility_shown=context.facility_shown_by_way.get(way.osm_id),
+                        bike_space=context.bike_space_by_way.get(way.osm_id),
                         car_free_when=car_free_when,
                         map_class=way_map_class,
                         separate_bikeway=way.osm_id in context.separate_roads,
