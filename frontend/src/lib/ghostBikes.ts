@@ -10,7 +10,7 @@ import { MTB_SIGN, ROAD_LABEL, accessibilityOn, darkMapOn } from "../stressStyle
 import { t } from "./i18n.ts";
 import { MAP_LABEL_FONT } from "./mapGlyphs.ts";
 import { hexToRgb, nearPath, rasterise, type Pt, type Raster } from "./stationIcons.ts";
-import type { StopCardWords } from "./stopCard.ts";
+import { safeWebsite, type StopCardWords } from "./stopCard.ts";
 
 export interface GhostBike {
   id: string;
@@ -19,6 +19,19 @@ export interface GhostBike {
   y: number;
   /** The person's name, where the map has it. */
   n?: string;
+  /** Who the person was, in a sentence or two, from the articles below. */
+  a?: string;
+  /** News and memorial pages, at most three. */
+  l?: GhostBikeLink[];
+}
+
+export interface GhostBikeLink {
+  u: string;
+  /** Its title and publisher. */
+  t: string;
+  p: string;
+  /** YYYY or YYYY-MM-DD. */
+  d?: string;
 }
 
 export const GHOST_BIKE = t("Ghost bike memorial");
@@ -30,8 +43,44 @@ export function parseGhostBikes(value: unknown): GhostBike[] | null {
   return points.filter((p): p is GhostBike => typeof p?.id === "string" && Number.isFinite(p.x) && Number.isFinite(p.y));
 }
 
-/** The card: the person's name, then what it is. */
-export const ghostBikeWords = (g: GhostBike): StopCardWords => (g.n ? { title: g.n, lines: [GHOST_BIKE] } : { title: GHOST_BIKE, lines: [] });
+/**
+ * The card: the person's name, then what it is, then the summary and the links ("news articles, etc, maybe a short
+ * summary", the owner, 2026-12-26). `riding`: the name and what it is only, nothing to read on the move.
+ */
+export function ghostBikeWords(g: GhostBike, riding = false): StopCardWords {
+  const more = riding ? undefined : aboutAndLinks(g);
+  return { title: g.n ?? GHOST_BIKE, lines: g.n ? [GHOST_BIKE] : [], ...(more && { more }) };
+}
+
+/** The summary and links, as written: English, whatever the app's language. */
+function aboutAndLinks(g: GhostBike): HTMLElement | undefined {
+  const links = (Array.isArray(g.l) ? g.l : []).flatMap((link) => {
+    const href = safeWebsite(link.u);
+    return href && link.t && link.p ? [{ ...link, href }] : [];
+  });
+  if (!g.a && links.length === 0) return undefined;
+  const more = document.createElement("div");
+  more.lang = "en";
+  if (g.a) {
+    const about = document.createElement("p");
+    about.textContent = g.a;
+    more.appendChild(about);
+  }
+  for (const link of links) {
+    const row = document.createElement("div");
+    row.className = "station-actions place-card-actions";
+    const a = document.createElement("a");
+    a.href = link.href;
+    a.target = "_blank";
+    a.rel = "noopener noreferrer";
+    a.className = "food-web";
+    a.textContent = link.d ? `${link.p}, ${link.d.slice(0, 4)}` : link.p;
+    a.setAttribute("aria-label", t("Website: {place} (opens in a new tab)", { place: `${a.textContent}: ${link.t}` }));
+    row.appendChild(a);
+    more.appendChild(row);
+  }
+  return more;
+}
 
 export const GHOST_BIKES_SOURCE_ID = "ghost-bikes";
 export const GHOST_BIKES_LAYER = "ghost-bikes";

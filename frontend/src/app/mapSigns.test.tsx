@@ -163,6 +163,25 @@ test("the ghost bikes are asked for at zoom 14, once, and drawn just over the ro
   assert.match(stand.card() ?? "", /^Ghost bike memorial/);
 });
 
+test("a ghost bike's card has the summary and web links only, and neither while riding", async () => {
+  const bike = {
+    id: "g", x: HOME[0], y: HOME[1], n: "Test Person", a: "A teacher who rode every day.",
+    l: [{ u: "https://news.example/a", t: "Riders remember", p: "Test News", d: "2019-04-20" }, { u: "javascript:alert(1)", t: "Bad", p: "Bad" }],
+  };
+  globalThis.fetch = (async () => new Response(JSON.stringify({ points: [bike] }))) as typeof fetch;
+  const stand = standInMap(16);
+  const screen = await render(<GhostBikes getMap={() => stand.map} actionFor={action} />);
+  await stand.arrive(16);
+  await stand.press(200, 300);
+  assert.match(stand.card() ?? "", /Ghost bike memorialA teacher who rode every day\.Test News, 2019/);
+  const links = [...stand.map.getContainer().querySelectorAll<HTMLAnchorElement>(".maplibregl-popup a")];
+  assert.deepEqual(links.map((a) => [a.href, a.textContent]), [["https://news.example/a", "Test News, 2019"]]);
+  await screen.rerender(<GhostBikes getMap={() => stand.map} actionFor={() => null} />);
+  await stand.press(200, 300);
+  assert.match(stand.card() ?? "", /^Test PersonGhost bike memorial/);
+  assert.doesNotMatch(stand.card() ?? "", /teacher|Test News/);
+});
+
 test("the water layer's id kept out of its module is the same", () => {
   assert.equal(WATER_LAYER, water.WATER_LAYER);
 });

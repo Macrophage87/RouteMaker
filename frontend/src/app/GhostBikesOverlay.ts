@@ -4,7 +4,7 @@
 import { useEffect, useState } from "react";
 import type { Map as MapLibreMap } from "maplibre-gl";
 import ghostBikesUrl from "../amenity-data/ghost-bikes.json?url&no-inline";
-import { GHOST_BIKES_LAYER, GHOST_BIKES_SOURCE_ID, GHOST_BIKE_PX, ghostBikeIcon, ghostBikeWords, ghostBikesGeoJson, ghostBikesLayer, ghostImage, parseGhostBikes, type GhostBike } from "../lib/ghostBikes.ts";
+import { GHOST_BIKE, GHOST_BIKES_LAYER, GHOST_BIKES_SOURCE_ID, GHOST_BIKE_PX, ghostBikeIcon, ghostBikeWords, ghostBikesGeoJson, ghostBikesLayer, ghostImage, parseGhostBikes, type GhostBike } from "../lib/ghostBikes.ts";
 import { signPixelRatio } from "../lib/mtbSigns.ts";
 import { ROUTE_LINE_LAYERS } from "../lib/routeTrailLayers.ts";
 import type { StopActionFor } from "../lib/stopCard.ts";
@@ -57,8 +57,10 @@ export function GhostBikesOverlay({ getMap, actionFor }: { getMap: () => MapLibr
       const offPress = onSignPress(map, { layer: GHOST_BIKES_LAYER, slop: 10, off: (dx, dy) => Math.max(Math.abs(dx) - w, Math.abs(dy) - h, 0) }, (id) => {
         const bike = bikes.find((b) => b.id === id);
         if (!bike) return;
-        const words = ghostBikeWords(bike);
-        openStopCard(map, [bike.x, bike.y], words, actionFor([bike.x, bike.y], words.title), false, GHOST_BIKES_LAYER);
+        const point: [number, number] = [bike.x, bike.y];
+        const action = actionFor(point, bike.n ?? GHOST_BIKE);
+        // No action means a ride under way (lib/stopCard.ts StopActionFor).
+        openStopCard(map, point, ghostBikeWords(bike, !action), action, false, GHOST_BIKES_LAYER);
       });
       return () => {
         offPress();
