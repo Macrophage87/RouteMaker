@@ -52,7 +52,8 @@ volume-conflation stage (OWNER-DECISIONS 151, 159; PLAN.md item 183):
     --roadway-block dc-roadway-block.geojson          DDOT, CC BY 4.0
     --baltimore-centerline baltimore-street-centerline.geojson   Open Baltimore
     --alexandria-streets alexandria-transport-streets.geojson    City of Alexandria, CC0
-    --fdot fdot-max-speed.geojson --fdot fdot-lanes.geojson       FDOT RCI (TDA layers)
+    --fdot fdot-max-speed.geojson --fdot fdot-lanes.geojson
+    --fdot fdot-bike-lanes.geojson                               FDOT RCI (TDA layers)
     --vdot-speed vdot-speed-1.geojson --vdot-lanes vdot-lanes-1.geojson  VDOT, per box; repeat
     --penndot penndot-roadwaysegments.geojson --penndot penndot-roadwayadmin.geojson \\
         --penndot penndot-roadwayshoulder.geojson --penndot penndot-pennsylvanialocalroads.geojson
@@ -776,7 +777,7 @@ def roadway_rows(
         (roadway_block, "dc", by_properties(agency_roads.parse_dc_roadway_block)),
         (baltimore, "baltimore", by_properties(agency_roads.parse_baltimore_centerline)),
         (alexandria, "alexandria", by_properties(agency_roads.parse_alexandria_transport_streets)),
-        # FDOT's speed and lane layers, one prefix each so their row numbers stay apart.
+        # FDOT's speed, lane and bike lane layers, one prefix each so their row numbers stay apart.
         *((path, f"fdot-{path.stem}", by_properties(agency_roads.parse_fdot_rci)) for path in fdot),
         # VDOT's speed and lane layers, fetched once per box of the Virginia area.
         # Prefixes by position, so two files with one name never share row ids.
@@ -838,13 +839,14 @@ def roadway_rows(
                 if (layer, object_id) in seen:
                     continue
                 seen.add((layer, object_id))
-            # PennDOT's layers share one centerline, so the matcher contests a way's probes
-            # within each layer (`conflation.road_facts_by_way`), whatever box's file it came
-            # in, and each side of its shoulders is a layer of its own. The other layers keep
-            # the one contest they had.
+            # PennDOT's layers share one centerline, and so do FDOT's: each layer, whatever
+            # box's file it came in, and each side of a shoulder or bike lane is a contest of
+            # its own (`conflation.road_facts_by_way`). The others keep the one they had.
             contest = None
             if prefix.startswith("penndot-"):
                 contest = "-".join([layer, *sorted(facts.shoulder_ft)])
+            elif prefix.startswith("fdot-"):
+                contest = f"fdot-{agency_roads.fdot_layer(properties)}"
             agency = prefix.split("-", 1)[0]
             pieces = [
                 piece
@@ -1118,8 +1120,8 @@ def main(argv: list[str] | None = None) -> int:
         action="append",
         default=[],
         help=(
-            "FDOT's Maximum_Speed_Limit_TDA or Number_Of_Lanes_TDA layer, GeoJSON as fetched; "
-            "repeats"
+            "FDOT's Maximum_Speed_Limit_TDA, Number_Of_Lanes_TDA or Bike_Lane_TDA layer, "
+            "GeoJSON as fetched; repeats"
         ),
     )
     parser.add_argument(

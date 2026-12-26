@@ -63,7 +63,7 @@ lanes, surfaces and traffic counts in West Virginia</td><td>No license stated (<
 <tr><th scope="row"><a href="https://www.baltimorecity.gov/transportation/our-work/bike-baltimore/bike-and-scooter-parking">Baltimore City Department of Transportation</a></th><td>Bike racks in Baltimore (installed
 racks, scooter corrals with bike racks and its 2021 inventory of public racks)</td><td>Public domain (Baltimore City Code)</td></tr>
 <tr><th scope="row"><a href="https://www.arcgis.com/home/item.html?id=4a61f17ab4784202ae10d7d5fb3bf9de">Florida Department of Transportation</a></th><td>Southwest Florida: posted
-speed limits, lane counts and traffic counts on state roads, from its Roadway Characteristics Inventory</td><td>Florida
+speed limits, lane counts{next_map("0.53.0", "", ", bike lanes")} and traffic counts on state and larger county roads{next_map("0.53.0", " (and bike lanes, from the next map update)", "")}, from its Roadway Characteristics Inventory</td><td>Florida
 public records, public domain; published with FDOT's no warranties and disclaimer of liability notice</td></tr>
 <tr><th scope="row"><a href="https://ca.dep.state.fl.us/arcgis/rest/services/OpenData/OGT/MapServer/3">Florida DEP, Office of Greenways and Trails</a></th><td>Southwest Florida:
 which trails are open to bikes, and paved surfaces
