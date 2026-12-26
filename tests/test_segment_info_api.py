@@ -443,6 +443,7 @@ class TestAnswer:
             "Speed limit: 20 mph (32 km/h), estimated (Nothing posted; read from the road's type)",
             "Vehicles a day: Not counted, estimated (Read from the road's type)",
             "Lanes: 1 each way, estimated (Not mapped)",
+            "Bike lane: Not known, estimated",
         ]
         assert body["evidence"]["words"] == "Thin evidence: 0 of 3 from records"
 

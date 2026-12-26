@@ -409,15 +409,18 @@ item metadata, the licence texts verbatim) are in the fixture READMEs named belo
   for riders on the beta (the owner, 2026-12-08).
 - Publisher: Florida Department of Transportation, Transportation Data and Analytics
   Office (TDA), on FDOT's ArcGIS organisation (`services1.arcgis.com/O1JpcwDW8sjYuddV`),
-  updated weekly from the Roadway Characteristics Inventory (RCI). State roads only.
+  updated weekly from the Roadway Characteristics Inventory (RCI). State roads and the larger
+  county roads (Three Oaks Parkway is one).
 - Layers read by the rebuild (`scripts/install_reference_data.py --fdot`, `--volume
   --volume-source fdot`; `routemaker.agency_roads.parse_fdot_rci`):
   `Maximum_Speed_Limit_TDA` (item `4a61f17ab4784202ae10d7d5fb3bf9de`, `SPEED`),
   `Number_Of_Lanes_TDA` (item `3f217f88f25347709458ee7f9f651e03`, `LANE_CNT`) and
   `Annual_Average_Daily_Traffic_TDA` (item `ceb698fb86d446c08f0b8e54acab6293`, `AADT`).
-  `Bike_Lane_TDA` (item `32b8fa6d23974ed7bed110ea93341a79`) is kept as raw data for the
-  raters; the build reads bike lanes from OSM. The posted speed and lane count are the
-  state's record and win over OSM's on the state road classes they are held to.
+  `Bike_Lane_TDA` (item `32b8fa6d23974ed7bed110ea93341a79`, `DESCR` by `ROAD_SIDE`; from 0.53).
+  The posted speed and lane count are the state's record and win over OSM's on the state road
+  classes they are held to. The bike lane fills only roads with no `cycleway` tag in OSM,
+  where it covers nearly all of the mapped road. Sharrows are not lanes; separated lanes are
+  read as buffered, since the record does not say what separates them.
 - Licence: Florida public records (Florida Constitution article I, section 24; Florida Statutes chapter 119), which a state agency may not
   copyright without a statute allowing it: public domain (the owner, 2026-11-26, citing the
   Department of State's public records presentation,

@@ -4470,7 +4470,9 @@ With Southwest Florida on:
   checkpoint setting, so the first build with it starts fresh.
 - `install_reference_data.py --urban-areas` is run again on the new extract (the TIGER
   urban-areas file is national), with the FDOT layers: `--fdot /data/reference/inputs/fdot-max-speed.geojson
-  --fdot /data/reference/inputs/fdot-lanes.geojson` and `--volume
+  --fdot /data/reference/inputs/fdot-lanes.geojson
+  --fdot /data/reference/inputs/fdot-bike-lanes.geojson` (the last from 0.53; copy it from the
+  project files, `data/fdot-2026-11-23-wide/fdot-bike-lanes/`) and `--volume
   /data/reference/inputs/fdot-aadt.geojson --volume-source fdot
   --aadt-property AADT` (docs/SOURCES.md, "FDOT Roadway Characteristics Inventory").
 - The same run takes Lee and Sarasota counties' street files, for speeds the state's layer lacks:
@@ -4772,6 +4774,7 @@ fetch per box. Measured on them that day; the older areas' files come on top.
        --alexandria-streets /data/reference/inputs/alexandria-transport-streets/alexandria-transport-streets.geojson \
        --fdot /data/reference/inputs/fdot-max-speed.geojson \
        --fdot /data/reference/inputs/fdot-lanes.geojson \
+       --fdot /data/reference/inputs/fdot-bike-lanes.geojson \
        --fl-county /data/reference/inputs/lee-road-centerlines/lee-road-centerlines.geojson \
        --fl-county /data/reference/inputs/sarasota-streets/sarasota-streets.geojson \
        --vdot-speed /data/reference/inputs/vdot-speed-1/vdot-speed-1.geojson \

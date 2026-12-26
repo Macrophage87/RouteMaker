@@ -5078,7 +5078,7 @@ back through `lua/graph.lua`.
 
 | key | value |
 |---|---|
-| `maxspeed`, `lanes`, `oneway`, `bike`, `parking` | `dc-roadway-block`, `baltimore-centerline`, (`maxspeed` and `lanes` only) `fdot-rci`, `vdot` or `penndot`, or (`maxspeed` only) `alexandria-transport-streets`, `fl-lee` or `fl-sarasota` where the agency's value took precedence, `osm` where the way's own tag stood, `default` where neither said and the classifier assumed |
+| `maxspeed`, `lanes`, `oneway`, `bike`, `parking` | `dc-roadway-block`, `baltimore-centerline`, (`maxspeed` and `lanes` only) `fdot-rci`, `vdot` or `penndot`, (`bike` too, where OSM has no `cycleway` tag) `fdot-rci`, or (`maxspeed` only) `alexandria-transport-streets`, `fl-lee` or `fl-sarasota` where the agency's value took precedence, `osm` where the way's own tag stood, `default` where neither said and the classifier assumed |
 | `shoulder`, `surface` | `penndot` (or `penndot-local`, `surface` only) where PennDOT's record filled what OSM's tags left unsaid; absent otherwise |
 | `aadt` | the agency of the count the classifier read (DDOT's or VDOT's where a count layer reached the way, `dc-roadway-block` where the block's filled in), or `none` |
 | `blocks` | the matched block ids (up to 12), `dc-<OBJECTID>-<part>` / `baltimore-<OBJECTID>-<part>` |
@@ -9220,7 +9220,7 @@ cap; an unavailable one is `aria-disabled` with its reason beside it and as its
 description), say "Stop 2 set here." and the like, and close the panel, the focus going
 back to what opened it (the map, after a long press). Then (2026-12-24, one label and value a line): what stops or
 warns a rider ("Bikes: Not allowed, military area", "Walk your bike", "Watch for"), the big level, the facts in view
-(`cardFacts`: lanes, speed limit, cars a day, bike lane, bus lane, pavement, setting; "estimated" beside an estimate, the source
+(`cardFacts`: bike lane ("Not known" where no source says, never "None"; `core.segment_info.no_lane_words`, `routemaker.bike_space`), lanes, speed limit, cars a day, bus lane, pavement, setting; "estimated" beside an estimate, the source
 and note behind each (i)), bike access and the other `summary` lines, the raters' why word for word (under the level on
 a path and on Avoid), and the evidence line; the unmapped shoulder, lane width and parking are in Details
 and sources. An older API's `summary` is a list, one short line a fact with no source under it

@@ -655,6 +655,10 @@ CREATE TABLE {schema}.segment (
     -- The class shown where it is not `facility` (FACILITY_SHOWN_COLUMN): a
     -- contraflow-only lane. Display only.
     facility_shown  text        CHECK (facility_shown IN ('protected', 'lane')),
+    -- What a road has for bikes beyond its class, for the road card only
+    -- (`routemaker.bike_space`): a buffer, a lane on one side, sharrows, a shoulder,
+    -- or a tagged none. Null where nothing is said.
+    bike_space      text,
     car_free_when   text[]      NOT NULL DEFAULT '{{}}',
     -- How the stress map draws the way (`routemaker.facility.map_class`):
     -- `road`; `barred`, a public road a bicycle may not use, and `hidden`, a

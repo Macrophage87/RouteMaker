@@ -45,6 +45,14 @@ test("a road: the level, a line a fact, bike access, then the raters' words as t
   assert.match(screen.text(), /DDOT count, 2024\. Usually 400 to 3,000\./);
 });
 
+test("the bike lane is the first line under the level, and an unknown one is not called an estimate", async () => {
+  const withLane = (value: string, kind: RoadFact["kind"]) => ({ ...ROAD, facts: [...(ROAD.facts ?? []).filter((f) => f.id !== "traffic"), fact("facility", "Bike lane", value, kind)] });
+  inOrder((await card(withLane("Painted, buffered", "record"))).text(), ["LTS 4", "Bike lane", "Painted, buffered", "3 each way"]);
+  const unknown = (await card(withLane("Not known", "estimated"))).text();
+  inOrder(unknown, ["LTS 4", "Not known", "3 each way"]);
+  assert.doesNotMatch(unknown, /estimated/);
+});
+
 test("a road closed to bikes says so before its level", async () => {
   const summary = ROAD.summary?.map((row) => (row.id === "bikes" ? { ...row, value: "Not allowed, military area" } : row));
   inOrder((await card({ ...ROAD, open: false, summary })).text(), ["Not allowed, military area", "LTS 4", "3 each way"]);

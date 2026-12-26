@@ -1870,16 +1870,17 @@ mkdir -p "$RM_STATE/discord"; printf '%s\n' 'CHANNEL_ID' >"$RM_STATE/discord/cha
 `$RM_STATE/data-release/log`; Arlington is left out of its comparison,
 and PennDOT's, DelDOT's and WVDOH's speeds, lanes and counts are blank and linked), then the bot posts the
 notes to the changelog ending with a link to it. The release links back to the notes file. With
-no token, the post has no link. A failure or missing notes is reported once a day; a failed data
+no token, the post has no link; once a token is stored, the live map's data still goes out, with
+no second post. A missing token, missing notes or a failure is reported once a day; a failed data
 release is retried a day later. By hand: `"${RM_PY:-python3}" "$RM_SRC/scripts/discord_reports.py" --dir "$RM_STATE/discord" map-changelog BUILD "$RM_SRC/docs/releases/maps/BUILD.md" --dry-run`.
 
 The token, once: on GitHub, Settings, Developer settings, Fine-grained tokens, Generate new token;
 repository access "Only select repositories", Macrophage87/RouteMaker; permission Contents "Read
-and write"; nothing else. On the server, paste it where the prompt waits (it is not echoed):
+and write"; nothing else. It expires: store a new one the same way. On the server, paste it where
+the prompt waits (it is not echoed):
 
 ```sh
-. "$HOME/routemaker-beta-state/vars.sh"
-(umask 077; mkdir -p "$RM_STATE/github" && read -rs -p 'token: ' t && printf '%s\n' "$t" >"$RM_STATE/github/data-release-token"); echo
+bash -c '. "$HOME/routemaker-beta-state/vars.sh"; umask 077; mkdir -p "$RM_STATE/github" && read -rs -p "Paste the token, then press Enter: " t && [ -n "$t" ] && cd "$RM_STATE/github" && rm -f token.new && printf "%s\n" "$t" >token.new && mv token.new data-release-token && echo " PASSED: token saved" || echo " FAILED: nothing saved"'
 ```
 
 Without `changelog-channel` the agent falls back to the old release webhook

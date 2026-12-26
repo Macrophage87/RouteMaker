@@ -359,12 +359,13 @@ release_notes() { # alert
 # per build served by tiles/standard/current whose notes, docs/releases/maps/<build>.md, are in the
 # deployed release: with a token, scripts/beta/data-release.sh first (detached; passes wait for it,
 # a failed one is retried a day later), then the bot's changelog post linking it. The first pass
-# records every map already on disk as posted, but the live one if its notes are here. Missing
-# notes or a failed data release are reported once a day. Never fails the pass.
+# records every map already on disk as posted, but the live one if its notes are here. A map whose
+# post went out first (the token was missing) still gets its data release, and no second post.
+# Missing notes, a missing token or a failed data release are reported once a day. Never fails the pass.
 map_notes() { # alert
 	local link="$RM_DATA/tiles/standard/current" posted="$RM_STATE/alerts/map-posted"
 	local discord="$RM_STATE/discord" script="$RM_SRC/scripts/discord_reports.py"
-	local dr="$RM_STATE/data-release" build notes day data="" since
+	local dr="$RM_STATE/data-release" build notes day data="" since done_post=no
 	[ -L "$link" ] || return 0
 	build=$(basename "$(readlink "$link")")
 	build=${build%%-*} # a spot fixed copy of a map (<build>-1, spot_fix_routers) is that map
@@ -375,11 +376,12 @@ map_notes() { # alert
 			{ if [ -f "$RM_SRC/docs/releases/maps/$build.md" ]; then grep -vxF "$build"; else cat; fi; } >"$posted.new"
 		mv "$posted.new" "$posted"
 	fi
-	! grep -qxF "$build" "$posted" || return 0
+	! grep -qxF "$build" "$posted" || done_post=yes
 	[ -s "$discord/bot-token" ] && [ -s "$discord/changelog-channel" ] && [ -f "$script" ] || return 0
 	[ "$(gitc rev-parse HEAD 2>/dev/null)" = "$(deployed_sha)" ] || return 0
 	notes="$RM_SRC/docs/releases/maps/$build.md"
 	if [ ! -f "$notes" ]; then
+		[ "$done_post" = no ] || return 0
 		[ ! -x "$1" ] || "$1" send map-notes "$build" \
 			"map $build is live on beta, but docs/releases/maps/$build.md is not in the deployed release; its changelog post and data release follow once a release brings it" \
 			>>"$run_log" 2>&1 </dev/null
@@ -404,7 +406,12 @@ map_notes() { # alert
 		fi
 		# Says so only after a failure was reported (alert.sh clear).
 		[ ! -x "$1" ] || "$1" clear data-release "the data release for map $build is on GitHub: $data" >>"$run_log" 2>&1 </dev/null
+	else
+		# An id of its own: alert.sh would hold back a failure right after it as a repeat.
+		[ ! -x "$1" ] || "$1" send data-release "no-token $build" \
+			"map $build has no data release: no GitHub token on the server (docs/BETA-RUNBOOK.md, Map releases)" >>"$run_log" 2>&1 </dev/null
 	fi
+	[ "$done_post" = no ] || return 0
 	day=$(TZ=America/New_York date -d "@$(stat -c %Y -- "$link")" +%F)
 	{
 		if timeout 120 "$py" "$script" --dir "$discord" map-changelog "$build" "$notes" --live-date "$day" ${data:+--data "$data"}; then

@@ -2681,6 +2681,21 @@ def test_a_florida_county_speed_only_fills_a_gap() -> None:
     assert (both.tags["lanes:forward"], both.sources["lanes"]) == ("2", A.FDOT_AGENCY)
 
 
+def test_fdot_bike_lanes_are_read_by_side_and_sharrows_are_no_lane() -> None:
+    def bike(side, descr):
+        row = A.parse_fdot_rci({"ROADWAY": "12000597", "ROAD_SIDE": side, "DESCR": descr})
+        return row and row.bike
+
+    assert bike("R", "DESIGNATED") == {"ob": A.BIKE_LANE}
+    assert bike("L", "DESIGNATED") == {"ib": A.BIKE_LANE}
+    assert bike("C", "BUFFERED") == {"ib": A.BIKE_BUFFERED, "ob": A.BIKE_BUFFERED}
+    # The record does not say what separates it, so it is not taken for a protected lane.
+    assert bike("R", "SEPERATED") == {"ob": A.BIKE_BUFFERED}
+    assert bike("R", "SHARROW") is None
+    assert bike("R", "BUS-BIKE") is None
+    assert bike("R", "UNDESIGNATED (OBSOLETE)") is None
+
+
 def test_baltimore_s_speed_fills_a_way_tagged_only_with_a_zone() -> None:
     """`maxspeed=US:urban` names the law, not a sign (review 2026-12-02, R13): the way is
     unposted, so Baltimore's posted figure fills it and the panel names Baltimore."""
@@ -2743,6 +2758,10 @@ def test_a_composite_total_on_a_lone_one_way_is_that_way_s_lanes() -> None:
     way = A.aggregate([("f", composite, True)])
     tags = {"highway": "primary", "oneway": "yes", "lanes": "2"}
     assert A.overlay(tags, way).tags["lanes"] == "3"
+    # FDOT's speed comes as a block of its own, with no lanes.
+    speed = A.parse_fdot_rci({"ROADWAY": "12000005", "ROAD_SIDE": "C", "SPEED": 45})
+    both = A.aggregate([("f", composite, True), ("s", speed, True)])
+    assert A.overlay(tags, both).tags["lanes"] == "3"
     # One carriageway of a road OSM divides: the composite is both together, halved.
     assert A.overlay(tags, way, paired=True).tags["lanes"] == "2"
     assert A.overlay(tags, way, divided=True).tags["lanes"] == "2"
@@ -2766,3 +2785,16 @@ def test_a_paired_carriageway_keeps_osm_parking_over_the_whole_road_count() -> N
     none = A.overlay(tags, way_facts(parking_lanes=0), paired=True)
     assert none.tags["parking:both"] == "no"
     assert A.overlay(tags, way_facts(parking_lanes=2)).tags["parking:both"] == "parallel"
+
+
+def test_the_record_s_none_is_said_only_where_no_block_has_a_lane() -> None:
+    """`bike_none`, the road card's "None" (`core.segment_info.no_lane_words`)."""
+    street = {"highway": "residential"}
+    assert A.overlay(street, way_facts()).sources["bike_none"] == A.DC_AGENCY
+    # A lane on some block, a completed project's, or a bikeway of its own is no none.
+    assert "bike_none" not in A.overlay(street, way_facts(bike_recorded=True)).sources
+    assert "bike_none" not in A.overlay(street, way_facts(), project_lane=True).sources
+    assert "bike_none" not in A.overlay(street, way_facts(), separate_road=True).sources
+    # Another agency's silence says nothing.
+    penndot = A.WayFacts(agency=A.PENNDOT_AGENCY, blocks=("b1",))
+    assert "bike_none" not in A.overlay(street, penndot).sources
