@@ -5,13 +5,11 @@
 import { writeFileSync } from "node:fs";
 import { inflateSync } from "node:zlib";
 
-/** The longest a browser call may take. The checks' own waits poll with short calls, none near this. */
-const REPLY_MS = Number(process.env.A11Y_REPLY_MS || 90000);
-
 export const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
 // The debugging port: 9222 (run.sh's container), or A11Y_CDP_PORT to run beside another browser.
-export async function connect(port = Number(process.env.A11Y_CDP_PORT || 9222)) {
+// `replyMs`: the longest a call may take (none by default: the ride test runs a whole ride in one).
+export async function connect(port = Number(process.env.A11Y_CDP_PORT || 9222), { replyMs = 0 } = {}) {
   let version;
   for (let i = 0; i < 100 && !version; i++) {
     try {
@@ -41,7 +39,7 @@ export async function connect(port = Number(process.env.A11Y_CDP_PORT || 9222)) 
   const ask = (method, params, sessionId, ms, late) =>
     new Promise((res, rej) => {
       const i = ++id;
-      const timer = setTimeout(() => {
+      const timer = ms && setTimeout(() => {
         pending.delete(i);
         late(rej);
       }, ms);
@@ -55,9 +53,9 @@ export async function connect(port = Number(process.env.A11Y_CDP_PORT || 9222)) 
   // A call the browser never answers fails the run, naming the call and what the page was doing. Without a
   // limit it held a CI shard until the job's own 30 minutes ran out, with nothing said (2026-12-26).
   const send = (method, params = {}, sessionId) =>
-    ask(method, params, sessionId, REPLY_MS, async (rej) => {
+    ask(method, params, sessionId, replyMs, async (rej) => {
       const seen = await stuckPage(sessionId).catch((e) => String(e));
-      rej(Object.assign(new Error(`no reply in ${REPLY_MS / 1000} s to ${method} ${JSON.stringify(params).slice(0, 300)}; ${JSON.stringify(seen)}`), { noReply: true }));
+      rej(Object.assign(new Error(`no reply in ${replyMs / 1000} s to ${method} ${JSON.stringify(params).slice(0, 300)}; ${JSON.stringify(seen)}`), { noReply: true }));
     });
   /** What a page that stopped answering was doing: does it answer now, the browser's targets, the running code. */
   async function stuckPage(sessionId) {
@@ -77,7 +75,7 @@ export async function connect(port = Number(process.env.A11Y_CDP_PORT || 9222)) 
     await brief("Debugger.resume");
     return { now: now.result?.value ?? now.error, targets, stack };
   }
-  return { send, on: (h) => handlers.add(h), off: (h) => handlers.delete(h), close: () => ws.close() };
+  return { send, replyMs, on: (h) => handlers.add(h), off: (h) => handlers.delete(h), close: () => ws.close() };
 }
 
 /** A fresh browser context and page. */
@@ -87,7 +85,7 @@ export async function newPage(b, { width = 1280, height = 900, mobile = false, c
   const { sessionId } = await b.send("Target.attachToTarget", { targetId, flatten: true });
   const s = (m, p) => b.send(m, p, sessionId);
   // On from the start: a page already stuck in a loop can be paused (stuckPage) but no longer asked to allow it.
-  await s("Debugger.enable");
+  if (b.replyMs) await s("Debugger.enable");
   const page = {
     s,
     /** For Browser.setPermission and the like, which are per context. */
