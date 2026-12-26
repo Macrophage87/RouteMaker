@@ -30,6 +30,7 @@ import {
   noteRouteAnswer,
   onDownloads,
   packListOnce,
+  progressText,
   rememberRouteAsked,
   rideSquares,
   routeAsked,
@@ -54,7 +55,9 @@ export function RouteMapOffer({
 }) {
   /** What is offered: the ground of the route it is for, and its size. */
   const [offer, setOffer] = useState<{ ground: string; bytes: number } | null>(null);
-  const [state, setState] = useState<"" | "busy" | "kept" | "failed" | "no-room">("");
+  const [state, setState] = useState<"" | "busy" | "kept" | "part" | "failed" | "no-room">("");
+  /** How much of the route's squares the phone has, where the rides' limit left some out. */
+  const [part, setPart] = useState("");
   const id = useId();
   const closeRef = useRef<HTMLButtonElement>(null);
   const live = useRef(true);
@@ -100,6 +103,7 @@ export function RouteMapOffer({
     noteRouteAnswer("add");
     void askPersist();
     const outcome = await addRide(line, fetcher, store).catch(() => "failed" as const);
+    const list = outcome === "kept" ? await packListOnce(fetcher) : null;
     if (!live.current) return;
     if (groundRef.current !== offer.ground) {
       setOffer(null);
@@ -109,22 +113,27 @@ export function RouteMapOffer({
     }
     if (outcome === "kept" && document.activeElement?.id === `${id}-add`) closeRef.current?.focus();
     if (outcome === "cancelled") setOffer(null);
-    setState(outcome === "cancelled" ? "" : outcome);
+    // "Kept" only where every square of it is here; else how much of it is.
+    const has = list && rideSquares(line, list);
+    const short = !!has && has.here < has.all;
+    // A small square short still shows as short.
+    if (short) setPart(progressText(Math.max(0, Math.min(has.here, has.all - 1024 * 1024)), has.all));
+    setState(outcome === "cancelled" ? "" : short ? "part" : outcome);
   };
   const close = () => {
-    if (state !== "kept") rememberRouteAsked(offer.ground);
+    if (state !== "kept" && state !== "part") rememberRouteAsked(offer.ground);
     if (state === "") noteRouteAnswer("close");
     setOffer(null);
     if (!busy) setState("");
     after?.current?.focus();
   };
-  const text = state === "kept" ? PACK_KEPT : state === "failed" ? PACK_FAILED : state === "no-room" ? PACK_NO_ROOM : offerText(sizeText(offer.bytes));
+  const text = state === "kept" ? PACK_KEPT : state === "part" ? part : state === "failed" ? PACK_FAILED : state === "no-room" ? PACK_NO_ROOM : offerText(sizeText(offer.bytes));
   return (
     <div className="route-map-offer">
       <p id={`${id}-text`} role="status">
         {said ? text : ""}
       </p>
-      {state !== "kept" && (
+      {state !== "kept" && state !== "part" && (
         // Kept while it downloads (aria-disabled, not removed), so the focus stays where the rider pressed.
         <button type="button" id={`${id}-add`} className="secondary" aria-describedby={`${id}-text`} aria-disabled={busy || undefined} onClick={busy ? undefined : () => void add()}>
           {busy ? PACK_DOWNLOADING : ADD}

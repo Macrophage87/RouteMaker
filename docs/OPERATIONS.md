@@ -12544,8 +12544,9 @@ until that deployment's next map.
   planned rides, by that offer or, with "Add maps for rides I plan" on (off by default), by itself on
   Wi-Fi after 15 seconds on screen or on Start or Save. Over its limit (100 MB, 250 MB, 500 MB or
   1 GB; 250 by default) the squares used least recently are deleted: used is added, started, or opened
-  with no signal. A square a map downloaded by hand has too neither counts nor goes. A full phone
-  deletes them once to make room for any download. Which squares were used and when stays in the
+  with no signal. A square a map downloaded by hand has too, or one still to finish, neither counts
+  nor goes. A download cut short adds what came. Every line a ride takes is held until the ride ends.
+  A full phone deletes them once to make room for any download. Which squares were used and when stays in the
   phone's localStorage.
 - **Kept current**. A pack kept from before 2026-12-20 (Inside the Beltway,
   Everything, ...) stays, opened for a ride by its old area, until every listed pack that

@@ -3,7 +3,7 @@
  * "just automatically download as rides are planned up to a specific limit, then delete to make room", "delete the ones
  * that have not been used least recently". Its limit, whether it fills by itself, and which of its squares go first.
  *
- * A square a map downloaded by hand has too is never deleted here and does not count toward the limit. Which squares
+ * A square a map downloaded by hand claims too is never deleted here and does not count toward the limit. Which squares
  * were used and when stays in this browser's localStorage: nothing sends it.
  */
 import { readJson, writeJson } from "./localJson.ts";
@@ -45,16 +45,34 @@ export const ridesOf = (kept: readonly KeptPack[]): KeptPack | undefined => kept
 /** The squares of the maps downloaded by hand. */
 export const handSquares = (kept: readonly KeptPack[]): Set<string> => new Set(kept.flatMap((k) => (k.id === RIDES_ID ? [] : Object.keys(k.squares ?? {}))));
 
-/** The squares that count toward the limit, with their sizes. */
-function counted(kept: readonly KeptPack[]): [id: string, bytes: number][] {
-  const hand = handSquares(kept);
-  return Object.entries(ridesOf(kept)?.squares ?? {}).flatMap(([id, [bytes]]) => (hand.has(id) ? [] : [[id, bytes]]));
+/** Who claims a file, in place of a map's id, for squares still downloading to the rides' own map. */
+export const RIDES_COMING = "rides, coming";
+
+/** Every file on the phone by its database key, with the maps that claim it, and those whose bytes are gone (lib/regionPack.ts claims). */
+export interface Claims {
+  by: ReadonlyMap<string, ReadonlySet<string>>;
+  lost: ReadonlySet<string>;
 }
 
-const total = (squares: readonly [string, number][]) => squares.reduce((sum, [, bytes]) => sum + bytes, 0);
+interface Counted {
+  id: string;
+  bytes: number;
+  /** Nothing else claims it: its bytes are freed when it goes. */
+  alone: boolean;
+}
+
+/** The pool's squares that count toward the limit: on the phone, and for the rides alone. */
+function counted(kept: readonly KeptPack[], { by, lost }: Claims): Counted[] {
+  return Object.entries(ridesOf(kept)?.squares ?? {}).flatMap(([id, [bytes, sha256]]) => {
+    const others = [...(by.get(sha256) ?? [])].filter((one) => one !== RIDES_ID);
+    return lost.has(sha256) || others.some((one) => one !== RIDES_COMING) ? [] : [{ id, bytes, alone: !others.length }];
+  });
+}
+
+const total = (squares: readonly Counted[]) => squares.reduce((sum, { bytes }) => sum + bytes, 0);
 
 /** What of the limit is taken. */
-export const ridesBytes = (kept: readonly KeptPack[]): number => total(counted(kept));
+export const ridesBytes = (kept: readonly KeptPack[], claims: Claims): number => total(counted(kept, claims));
 
 const usedAt = (): Record<string, number> => readJson<Record<string, number>>(USED_KEY) ?? {};
 
@@ -67,31 +85,33 @@ export function noteUsed(kept: readonly KeptPack[], ids: Iterable<string>, nowMs
   writeJson(USED_KEY, next.length ? Object.fromEntries(next) : null);
 }
 
-/** The squares along the route being ridden: never let go until the ride ends. */
+/** The squares along every line the ride under way has had: never let go until it ends. */
 let ridden: ReadonlySet<string> = new Set();
 export const setRidden = (ids: Iterable<string>): void => void (ridden = new Set(ids));
+export const holdRidden = (ids: Iterable<string>): void => setRidden([...ridden, ...ids]);
 /** Whether the ride under way uses all of these. */
 export const allRidden = (ids: readonly string[]): boolean => ids.length > 0 && ids.every((id) => ridden.has(id));
 /** What the ride under way takes of the limit, but for `ids`. */
-export const riddenBytes = (kept: readonly KeptPack[], ids: readonly string[]): number => total(counted(kept).filter(([id]) => ridden.has(id) && !ids.includes(id)));
+export const riddenBytes = (kept: readonly KeptPack[], claims: Claims, ids: readonly string[]): number => total(counted(kept, claims).filter(({ id }) => ridden.has(id) && !ids.includes(id)));
 
-/** The squares that may go: not those of `keep`, the ride under way or a map downloaded by hand. */
-const loose = (kept: readonly KeptPack[], keep: ReadonlySet<string>) => counted(kept).filter(([id]) => !keep.has(id) && !ridden.has(id));
+const NONE: ReadonlySet<string> = new Set();
+/** The squares that may go: not those of `keep`, the ride under way, or anything else that claims them. */
+const loose = (kept: readonly KeptPack[], claims: Claims, keep: ReadonlySet<string>) => counted(kept, claims).filter(({ id, alone }) => alone && !keep.has(id) && !ridden.has(id));
 
 /** How many bytes trimRides could free at most. */
-export const looseBytes = (kept: readonly KeptPack[], keep: ReadonlySet<string>): number => total(loose(kept, keep));
+export const looseBytes = (kept: readonly KeptPack[], claims: Claims, keep: ReadonlySet<string>): number => total(loose(kept, claims, keep));
 
 /**
  * `kept` with the pool's least recently used squares dropped until it is within `limit` and `free` bytes are freed; only
  * those that may go (loose). The same array where nothing goes.
  */
-export function trimRides(kept: KeptPack[], keep: ReadonlySet<string>, limit = rideLimitBytes(), free = 0): KeptPack[] {
+export function trimRides(kept: KeptPack[], claims: Claims, keep: ReadonlySet<string> = NONE, limit = rideLimitBytes(), free = 0): KeptPack[] {
   const pool = ridesOf(kept);
   if (!pool) return kept;
   const used = usedAt();
-  let over = Math.max(ridesBytes(kept) - limit, free);
+  let over = Math.max(ridesBytes(kept, claims) - limit, free);
   const gone = new Set<string>();
-  for (const [id, bytes] of loose(kept, keep).sort((a, b) => (used[a[0]] ?? 0) - (used[b[0]] ?? 0))) {
+  for (const { id, bytes } of loose(kept, claims, keep).sort((a, b) => (used[a.id] ?? 0) - (used[b.id] ?? 0))) {
     if (over <= 0) break;
     gone.add(id);
     over -= bytes;

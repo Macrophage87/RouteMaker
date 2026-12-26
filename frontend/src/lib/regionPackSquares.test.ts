@@ -9,8 +9,8 @@ import { offlineRoute } from "./offlineRouter.ts";
 import { forgetOfflinePlan, planOffline } from "./offlinePlan.ts";
 import { searchOffline } from "./offlineSearch.ts";
 import { openSquares, ridePacks } from "./openPacks.ts";
-import { RIDES_FULL_PAUSE_MS, addRide, addsRides, bytesToGet, clearPackOffer, downloadPack, downloads, fetchPackList, forgetPackList, keepAlong, keepCurrent, keptBytes, keptPacks, keptSquares, packOffer, refreshKeptPacks, removeAll, removePack, rideOver, rideSquares, setRideMaps, stalePacks, type PackList } from "./regionPack.ts";
-import { readRideMaps, ridesBytes, setRidden } from "./ridePool.ts";
+import { RIDES_FULL_PAUSE_MS, addRide, addsRides, bytesToGet, clearPackOffer, downloadPack, downloads, dropOldUnfinished, fetchPackList, forgetPackList, keepAlong, keepCurrent, keptBytes, keptPacks, keptSquares, packOffer, refreshKeptPacks, removeAll, removePack, RIDES_UNFINISHED_KEEP_MS, holdRide, rideOver, rideSquares, ridesTaken, setRideMaps, stalePacks, type PackList } from "./regionPack.ts";
+import { readRideMaps, setRidden } from "./ridePool.ts";
 
 const items = new Map<string, string>();
 (globalThis as { window?: unknown }).window ??= globalThis;
@@ -397,7 +397,7 @@ test("over the limit the squares used least recently go first: a ride opened wit
   await setRideMaps({ auto: false, limitMb: 100 }, store);
   assert.deepEqual(poolIds().filter((id) => row(1).includes(id)), [], "the least recently used, at once");
   assert.ok(row(0).every((id) => poolIds().includes(id)));
-  assert.ok(ridesBytes(keptPacks()) <= 100 * 1024 * 1024);
+  assert.ok(ridesTaken() <= 100 * 1024 * 1024);
   assert.equal(store.bytes.size, poolIds().length, "their bytes gone too");
   // Row 0 is downloaded by hand: it no longer counts, and stays whatever is added.
   assert.equal(await downloadPack(map(got, "hand"), got, now.fetcher, store), "kept");
@@ -594,8 +594,9 @@ for (const { why, stop } of [
     onFirst(now, stop);
     await keepAlong(FAR, false, now.fetcher, store);
     assert.equal(now.asked.length, 4, "those under way as it stopped");
-    assert.deepEqual(keptPacks(), []);
-    assert.equal(unnamed(store), 0);
+    assert.equal(poolIds().length, 4, "in the rides' own map, where they count toward its limit");
+    assert.equal(store.bytes.size, 4);
+    assert.equal(items.has("routemaker.regionPacksUnfinished"), false);
     connect("wifi");
     await setRideMaps(AUTO, store);
     await keepAlong(FAR, false, now.fetcher, store);
@@ -816,4 +817,124 @@ test("a map deleted by hand: the rides' squares it had too count from then on, t
   await removePack("hand", store);
   assert.equal(poolIds().length, 3);
   assert.equal(store.bytes.size, 3);
+});
+
+test("planned rides' downloads that fail leave nothing outside the rides' map, which stays in its limit", async (context) => {
+  const { now } = await server([], FILES, undefined, BIG);
+  const store = memoryStore();
+  context.mock.timers.enable({ apis: ["Date"], now: Date.now() });
+  await setRideMaps({ auto: true, limitMb: 100 }, store);
+  now.failing = (id) => id.startsWith("-309");
+  for (const line of [...ROWS, [[-77.45, 39.12], [-76.45, 39.12]] as LonLat[]]) {
+    await keepAlong(line, false, now.fetcher, store);
+    assert.deepEqual([...store.bytes.keys()].sort(), poolIds().map((id) => sha(id)).sort());
+    assert.ok(poolIds().length >= 1 && poolIds().length <= 3);
+    context.mock.timers.tick(60_000);
+  }
+  assert.equal(ridesTaken(), 90 * 1024 * 1024);
+});
+
+test("the app closed in the middle of a planned ride's download: what came goes once the note of it is old", async (context) => {
+  const { list } = await server([], FILES, undefined, BIG);
+  const store = memoryStore();
+  await list();
+  context.mock.timers.enable({ apis: ["Date"], now: Date.now() });
+  await store.put(sha("-310_155"), new ArrayBuffer(1));
+  items.set("routemaker.regionPacksUnfinished", JSON.stringify({ rides: { at: Date.now(), got: [sha("-310_155")] } }));
+  await dropOldUnfinished(store);
+  assert.equal(store.bytes.size, 1, "it may be another tab's");
+  context.mock.timers.tick(RIDES_UNFINISHED_KEEP_MS);
+  await dropOldUnfinished(store);
+  assert.equal(store.bytes.size, 0);
+});
+
+test("a full phone keeps the rides' squares that letting go would not free: a map cut short claims them too, or their bytes are gone", async () => {
+  const { now, list } = await server([{ id: "hand", name: "Hand", squares: [...row(0), ...row(1)] }], FILES, undefined, BIG);
+  const store = memoryStore();
+  const got = await list();
+  await setRideMaps(AUTO, store);
+  await addRide(ROWS[0], now.fetcher, store);
+  now.failing = (id) => row(1).includes(id);
+  assert.equal(await downloadPack(map(got, "hand"), got, now.fetcher, store), "failed");
+  now.failing = null;
+  assert.equal(await addRide(ROWS[2], now.fetcher, fullAt(store, store.bytes.size)), "no-room");
+  assert.deepEqual(poolIds(), row(0).sort());
+  assert.equal(missing(store), 0);
+
+  await removeAll(store);
+  await addRide(ROWS[0], now.fetcher, store);
+  store.bytes.delete(sha(row(0)[0]));
+  assert.equal(await downloadPack({ ...map(got, "hand"), ...rideSquares(ROWS[2], got, []).pack!, id: "other", kind: "area" }, got, now.fetcher, fullAt(store, 1)), "no-room", "30 MB there, 60 to come");
+  assert.deepEqual(poolIds(), row(0).sort());
+  // The same for a planned ride's.
+  assert.equal(await addRide(ROWS[2], now.fetcher, fullAt(store, 1)), "no-room");
+  assert.deepEqual(poolIds(), row(0).sort());
+});
+
+test("a full phone never lets go of the rides' squares a waiting download claims", async () => {
+  const { now, list } = await server([{ id: "hand", name: "Hand", squares: row(0) }], FILES, undefined, BIG);
+  const store = memoryStore();
+  const got = await list();
+  await addRide(ROWS[0], now.fetcher, store);
+  const cap = fullAt(store, 2);
+  const both = [addRide(ROWS[2], now.fetcher, cap), downloadPack(map(got, "hand"), got, now.fetcher, cap)];
+  assert.deepEqual(await Promise.all(both), ["no-room", "kept"]);
+  assert.deepEqual(poolIds(), row(0).sort());
+
+  // Another ride's, in line since before they came.
+  await removeAll(store);
+  const rides = [addRide(ROWS[0], now.fetcher, cap), addRide(ROWS[2], now.fetcher, cap), addRide([[-77.45, 38.87], [-76.8, 38.87]], now.fetcher, cap)];
+  assert.deepEqual(await Promise.all(rides), ["kept", "no-room", "no-room"]);
+  assert.deepEqual(poolIds(), row(0).sort());
+});
+
+for (const { why, end } of [
+  { why: "deleted", end: (store: ReturnType<typeof memoryStore>) => removePack("hand", store) },
+  { why: "too old", end: (store: ReturnType<typeof memoryStore>, later: () => void) => (later(), dropOldUnfinished(store)) },
+]) {
+  test(`squares a map cut short claims too do not count toward the limit; once it is ${why} they do, and the limit holds`, async (context) => {
+    const { now, list } = await server([{ id: "hand", name: "Hand", squares: [...row(0), "-306_155"] }], FILES, undefined, BIG);
+    const store = memoryStore();
+    const got = await list();
+    context.mock.timers.enable({ apis: ["Date"], now: Date.now() });
+    await setRideMaps({ auto: false, limitMb: 100 }, store);
+    await addRide(ROWS[0], now.fetcher, store);
+    now.failing = (id) => id === "-306_155";
+    assert.equal(await downloadPack(map(got, "hand"), got, now.fetcher, store), "failed");
+    assert.equal(ridesTaken(), 0);
+    await addRide(ROWS[1], now.fetcher, store);
+    assert.equal(poolIds().length, 4);
+    await end(store, () => context.mock.timers.tick(8 * 24 * 3_600_000));
+    assert.equal(poolIds().length, 3);
+    assert.equal(ridesTaken(), 90 * 1024 * 1024);
+    assert.deepEqual([...store.bytes.keys()].sort(), poolIds().map((id) => sha(id)).sort());
+  });
+}
+
+test("a map tried again on a newer build that fails too: the older build's squares are not left behind", async () => {
+  const { now, list } = await server();
+  const store = memoryStore();
+  now.failing = (id) => id === WEST.squares[0];
+  const got = await list();
+  assert.equal(await downloadPack(map(got, "west"), got, now.fetcher, store), "failed");
+  now.files = newerFiles(IDS);
+  now.list = listing(now.files, [WEST, EAST], "20261230T000000Z");
+  const next = await list();
+  assert.equal(await downloadPack(map(next, "west"), next, now.fetcher, store), "failed");
+  assert.ok(store.bytes.size > 0);
+  assert.equal(unnamed(store), 0);
+});
+
+test("every line a ride takes is held until it ends", async (context) => {
+  const { now } = await server([], FILES, undefined, BIG);
+  const store = memoryStore();
+  context.mock.timers.enable({ apis: ["Date"], now: Date.now() });
+  await setRideMaps(AUTO, store);
+  for (const line of ROWS) await addRide(line, now.fetcher, store);
+  await keepAlong(ROWS[0], true, now.fetcher, store);
+  holdRide(ROWS[1]);
+  await setRideMaps({ ...AUTO, limitMb: 100 }, store);
+  assert.deepEqual(poolIds(), [...row(0), ...row(1)].sort());
+  await rideOver(store);
+  assert.equal(poolIds().length, 3);
 });

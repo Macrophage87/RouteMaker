@@ -7,7 +7,7 @@ import { render } from "./testSupport/render.ts";
 import { cutSquares, filesOf, listing, madeNetwork, squareServer } from "./testSupport/squareMaps.ts";
 import type { LonLat } from "./lib/geo.ts";
 import { downloads, forgetPackList, keptPacks, setRideMaps } from "./lib/regionPack.ts";
-import { keepRideMaps, useRideMaps } from "./useRideMaps.ts";
+import { keepRideMaps, rideMapsCode, useRideMaps } from "./useRideMaps.ts";
 
 const FILES = filesOf(cutSquares(madeNetwork(60, 50)));
 // 6 miles, in one square; and one well north of it.
@@ -42,7 +42,9 @@ const answer = (result: unknown) => {
 let server: ReturnType<typeof squareServer>;
 const connect = (type: string | undefined) => Object.defineProperty(navigator, "connection", { configurable: true, value: type && { type } });
 const turnOn = (auto: boolean) => localStorage.setItem("routemaker.regionPackRides", JSON.stringify({ auto, limitMb: 250 }));
-beforeEach(() => {
+beforeEach(async () => {
+  // The last test's ride, ended as its screen went.
+  await settle();
   localStorage.clear();
   bytes.clear();
   forgetPackList();
@@ -51,21 +53,25 @@ beforeEach(() => {
   globalThis.fetch = server.fetcher;
 });
 
-function Planner({ line, riding = false }: { line: LonLat[] | null; riding?: boolean }) {
-  useRideMaps(line, riding);
+function Planner({ line, riding = false, ridden = riding ? line : null }: { line: LonLat[] | null; riding?: boolean; ridden?: LonLat[] | null }) {
+  useRideMaps(line, riding, ridden);
   return null;
 }
+// The page's own timer, whatever a test mocks.
+const realTimeout = globalThis.setTimeout;
+/** Until nothing is left to do, however slow the machine: counted in turns of the event loop, never in time. */
 const settle = () =>
   act(async () => {
+    // What the hook asked for before this has begun once this has the code.
+    await rideMapsCode();
     for (let quiet = 0; quiet < 10; quiet++) {
-      await new Promise((r) => setImmediate(r));
+      await new Promise((r) => realTimeout(r, 0));
       if (downloads().active) quiet = 0;
     }
   });
 const wait = async (context: TestContext, ms: number) => {
   // The timers a download waits on are real again.
   await act(async () => (context.mock.timers.tick(ms), context.mock.timers.reset()));
-  await new Promise((r) => setTimeout(r, 60));
   await settle();
 };
 const kept = () => keptPacks().flatMap((k) => Object.keys(k.squares ?? {}));
@@ -87,16 +93,13 @@ test("Start has it at once; Save too", async () => {
   turnOn(true);
   const screen = await render(<Planner line={SHORT} />);
   await screen.rerender(<Planner line={SHORT} riding />);
-  await new Promise((r) => setTimeout(r, 60));
   await settle();
   assert.deepEqual(kept(), ["-310_155"]);
   // Another line while riding: nothing is fetched for it.
   await screen.rerender(<Planner line={NORTH} riding />);
-  await new Promise((r) => setTimeout(r, 60));
   await settle();
   assert.deepEqual(kept(), ["-310_155"]);
   keepRideMaps(NORTH);
-  await new Promise((r) => setTimeout(r, 60));
   await settle();
   assert.ok(kept().includes("-310_157"));
 });
@@ -104,7 +107,6 @@ test("Start has it at once; Save too", async () => {
 test("a route shown 15 seconds during a ride has none fetched; the ridden one's squares are let go only after the ride", async (context) => {
   turnOn(true);
   const screen = await render(<Planner line={SHORT} riding />);
-  await new Promise((r) => setTimeout(r, 60));
   await settle();
   context.mock.timers.enable({ apis: ["setTimeout"] });
   await screen.rerender(<Planner line={NORTH} riding />);
@@ -117,7 +119,6 @@ test("a route shown 15 seconds during a ride has none fetched; the ridden one's 
   await setRideMaps({ auto: true, limitMb: 100 });
   assert.deepEqual(kept(), ["-310_155"]);
   await screen.rerender(<Planner line={SHORT} />);
-  await new Promise((r) => setTimeout(r, 60));
   await settle();
   assert.deepEqual(kept(), []);
 });
@@ -131,11 +132,30 @@ for (const { why, auto, type } of [
     connect(type);
     localStorage.setItem("routemaker.regionPacks", JSON.stringify([{ id: "rides", name: "Along your rides", buildId: "b", bytes: 5, sha256: "", levelFactor: [1], key: "rides", kind: "rides", squares: { "-310_155": [5, "a".repeat(64)], "-310_157": [5, "b".repeat(64)] } }]));
     const screen = await render(<Planner line={SHORT} riding />);
-    await new Promise((r) => setTimeout(r, 60));
     await settle();
     await screen.unmount();
     assert.deepEqual([server.lists, server.asked.length], [0, 0]);
     const used = JSON.parse(localStorage.getItem("routemaker.regionPackRidesUsed")!) as Record<string, number>;
     assert.ok(used["-310_155"] > 0 && used["-310_157"] === 0);
+  });
+}
+
+for (const { why, first } of [
+  { why: "comes only after the ride began (resumed, the plan not answered)", first: null },
+  { why: "changes in the ride (a re-plan, the next leg)", first: NORTH },
+]) {
+  test(`the ridden line ${why}: its squares are held until the ride ends, whatever plan is on screen`, async () => {
+    turnOn(true);
+    connect("cellular");
+    localStorage.setItem("routemaker.regionPacks", JSON.stringify([{ id: "rides", name: "Along your rides", buildId: "b", bytes: 300 * 1024 * 1024, sha256: "", levelFactor: [1], key: "rides", kind: "rides", squares: { "-310_155": [300 * 1024 * 1024, "a".repeat(64)] } }]));
+    const screen = await render(<Planner line={null} riding ridden={first} />);
+    await screen.rerender(<Planner line={null} riding ridden={SHORT} />);
+    await settle();
+    assert.ok(JSON.parse(localStorage.getItem("routemaker.regionPackRidesUsed")!)["-310_155"] > 0);
+    await setRideMaps({ auto: true, limitMb: 100 });
+    assert.deepEqual(kept(), ["-310_155"]);
+    await screen.rerender(<Planner line={null} />);
+    await settle();
+    assert.deepEqual(kept(), []);
   });
 }

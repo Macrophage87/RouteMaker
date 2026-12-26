@@ -186,3 +186,21 @@ for (const { why, line, list, on, asks = on ? 1 : 0 } of [
     assert.equal(now.lists, asks);
   });
 }
+
+test("a route over the limit is never said to be kept: how much of it is", async () => {
+  // 45 MB a square: 100 MB holds two of its three.
+  const big = Object.fromEntries(Object.keys(FILES).map((id) => [id, 45 * MB]));
+  const now = squareServer({ files: FILES, list: listing(FILES, [], undefined, big) });
+  const store = memoryStore();
+  await setRideMaps({ auto: false, limitMb: 100 }, store);
+  const screen = await render(<Route fetcher={now.fetcher} store={store} />);
+  await settle();
+  screen.button("Add").focus();
+  await click(screen.button("Add"));
+  await settle();
+  assert.equal(Object.keys(keptPacks()[0].squares!).length, 2);
+  assert.equal(screen.get("status").textContent, "90 of 135 MB");
+  assert.equal(document.activeElement, screen.button("Close"));
+  await click(screen.button("Close"));
+  assert.equal(screen.text(), "Start ride");
+});

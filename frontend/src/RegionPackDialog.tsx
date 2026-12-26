@@ -7,7 +7,7 @@ import { SettingSelect } from "./SettingRow.tsx";
 import { language, t } from "./lib/i18n.ts";
 import { askPersist } from "./lib/offlineRouteStore.ts";
 import { sizeText } from "./lib/offlineRoutes.ts";
-import { RIDES_ID, RIDE_LIMITS_MB, readRideMaps, ridesBytes, type RideMapsSetting } from "./lib/ridePool.ts";
+import { RIDES_ID, RIDE_LIMITS_MB, readRideMaps, type RideMapsSetting } from "./lib/ridePool.ts";
 import { rideSpot } from "./lib/ridePlaces.ts";
 import {
   PACK_ALL_AREAS,
@@ -20,6 +20,7 @@ import {
   PACK_DOWNLOADING,
   PACK_FAILED,
   PACK_KEPT,
+  ridesTaken,
   PACK_LABEL,
   PACK_NEAR_YOU,
   PACK_NOT_THERE,
@@ -315,7 +316,7 @@ export function RegionPackDialog({
       if (jobs.some(busy)) return PACK_WAITING;
       if (problem) return problem;
       if (has && newer.length) return PACK_OLDER_MAP;
-      if (row.id === RIDES_ID) return ridesText(ridesBytes(kept), rides.limitMb);
+      if (row.id === RIDES_ID) return ridesText(ridesTaken(kept), rides.limitMb);
       if (has) return short ? sizeText(row.bytes) : `${PACK_ON_PHONE} · ${sizeText(row.bytes)}`;
       if (allHere) return PACK_ALL_HERE;
       const add = bytesToGet([listed.get(row.id)!], kept);

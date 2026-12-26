@@ -6334,7 +6334,9 @@ export function App() {
 
   const stale = status.kind === "loading" || status.kind === "waiting";
   const shown = status.kind === "error" || status.kind === "confirm" ? null : route;
-  useRideMaps(shown ? (shown.geometry.coordinates as LonLat[]) : null, riding);
+  // The ride's own line, its re-plans and next legs too, never the plan's; a simulated ride has none.
+  const riddenRoute = riding && !sim ? (rideView?.route ?? rideStart?.route) : null;
+  useRideMaps(shown ? (shown.geometry.coordinates as LonLat[]) : null, riding, riddenRoute ? (riddenRoute.geometry.coordinates as LonLat[]) : null);
   // A computer's Start on a route that cannot be simulated: unavailable, the reason with it (RoutePanel start-ride-hint).
   const noSim = !!shown && cannotSimulate(shown);
   // Go: the route shown is not the plan's any more (a new destination, stop, ride type or setting), its own still to come:

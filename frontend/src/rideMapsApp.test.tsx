@@ -67,3 +67,25 @@ for (const { how, signedIn, act } of [
     await page.unmount();
   });
 }
+
+test("a ride resumed while its plan gets no answer holds the squares along its own line", async () => {
+  onScreenMs = 1e6;
+  const first = await planned();
+  await tap(first, "Start ride");
+  const left = await first.until(() => localStorage.getItem("routemaker.ride-left"));
+  await first.unmount();
+  const page = await openApp({
+    mode: "go",
+    hash: LINK,
+    stored: {
+      "routemaker.ride-left": left,
+      "routemaker.regionPacks": JSON.stringify([{ id: "rides", name: "Along your rides", buildId: "b", bytes: 5, sha256: "", levelFactor: [1], key: "rides", kind: "rides", squares: { "-309_155": [5, "a".repeat(64)] } }]),
+    },
+    answer: (path) => (path === "/api/me" ? { signed_in: false } : /^\/(tiles|basemap)/.test(path) ? new Response(new Uint8Array(1)) : null),
+  });
+  sessionStorage.setItem("routemaker.start-on-computer", "yes");
+  await tap(page, /Resume/);
+  const used = await page.until(() => localStorage.getItem("routemaker.regionPackRidesUsed"));
+  assert.ok(JSON.parse(used)["-309_155"] > 0);
+  await page.unmount();
+});
