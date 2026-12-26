@@ -10155,13 +10155,15 @@ Travilah quarry pit off Shady Grove Rd over nine ways tagged only `highway=track
   its points with `search_filter.exclude_toll` (`core.routing._atv_closed`), so no ride enters
   one, not even as a last resort, and no point is snapped onto one (3.9.1 checks
   `exclude_tolls` only on a move onto a toll edge, so a point on one could otherwise follow it).
-  Neither is sent while the live segment table has no row with `bike_access_reason = 'atv'`
-  (`core.routing._atv_marked`, kept by the table's oid, so a swap needs no restart of the api): a
-  map built before v0.50.0 marks no ATV trail, and its toll edges are OpenStreetMap's real tolls
-  (the Sanibel Causeway, Skyline Drive), which must stay open. The table is swapped before the
-  routers restart, so on the first map that marks them, Mountain Bike rides keep off real toll
-  roads until the routers restart; after a rollback to a map that marks none, the ATV trails are
-  not kept off until they do. Restart them at once. While the graph served is older than that,
+  Whether they are sent goes by the served graph's build in `valhalla_upstream`
+  (`core.routing._atv_marked`), so a swap needs no restart of the api: a graph built before
+  v0.50.0 marks no ATV trail, and its toll edges are OpenStreetMap's real tolls (the Sanibel
+  Causeway, Skyline Drive), which must stay open. Every later graph gets them, also while the
+  live tables are still the old map's; only where no build is named is the live table asked for a
+  row with `bike_access_reason = 'atv'`. The row is written before the routers restart, so on the
+  first map that marks them, Mountain Bike rides keep off real toll roads until the routers
+  restart; after a rollback to a map that marks none, the ATV trails are not kept off until they
+  do. Restart them at once. While the graph served is older than that,
   the switch says "Starts with the next map update." (`GET /api/coverage`'s
   `properties.atv_trails`); it goes by itself after the swap, within 5 minutes, the next time
   Ride settings opens.
