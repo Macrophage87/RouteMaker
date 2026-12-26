@@ -689,7 +689,7 @@ if [ "$beta" = 1 ]; then
 			die "$incoming holds files but no bundle; it is not \$RM_INCOMING? Empty it or name the right folder"
 		fi
 		sf_begin import-result 4
-		pre=$(mktemp -d)
+		pre=$(mktemp -d) rc=0
 		trap 'rc=$?; rm -rf "${pre:?}"; sf_finish "$rc"' EXIT
 		sf_test "the bundle in $url/beta/ is whole (MANIFEST.txt, SHA256SUMS, and every file it counts)"
 		aws_ s3 cp "$url/beta/MANIFEST.txt" "$pre/MANIFEST.txt" --only-show-errors &&
