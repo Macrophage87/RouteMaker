@@ -338,7 +338,7 @@ CD agent's and the host's own, is kept outside this repository, with the owner):
   `www.pa.gov`, `www.ross.pa.us`, `butlerfreeporttrail.org`; `www.fws.gov` (Blackwater, from
   v0.47.0); and once the rest of Virginia and the Delmarva are served `pw.virginiabeach.gov`,
   `www.norfolk.gov`, `www.suffolkva.us`, `www.danvilleva.gov`, `www.bristolva.gov`,
-  `www.montgomerycountyva.gov`, `www.christiansburg.org`, `dnr.maryland.gov`, `newarkde.gov`,
+  `www.montgomerycountyva.gov`, `www.christiansburg.org`, `newarkde.gov`,
   `visitdamascus.org`, `tobaccoheritagetrail.org`, `virginiabeach.gov`,
   `www.greenbrierrivertrail.com`, `www.wheelingwv.gov`, `www.worcestermd.gov` (v0.52.0); and from
   v0.52.0, whatever the map serves, `dnr.maryland.gov` (Maryland's park dashboard) and
