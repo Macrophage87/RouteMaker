@@ -2296,7 +2296,7 @@ def road_facts(row: dict) -> list[dict]:
                     BIKE_LANE_UNKNOWN,
                     ESTIMATED,
                     None,
-                    detail="No source says. The level is rated as if there is none.",
+                    detail="None of our sources says whether there is one.",
                     input_=False,
                 )
             )
