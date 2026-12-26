@@ -531,6 +531,15 @@ export function PlaceSearch({
   };
   const voiceLine = voiceLineFor(listening, voiceNote, lettered.length > 0 && expanded);
 
+  // A search that failed for the words in the box is asked again when the rider asks again: Enter, or the same words
+  // typed over them, which React sends no change for (v0.50.0: the box kept saying "not available" until the words
+  // changed). Only a failure is asked again; places found for the words are kept.
+  const failedNow = answeredNow && result !== null && !result.ok;
+  const searchAgain = () => {
+    setResult(null);
+    runner.current?.request(query);
+  };
+
   const onKeyDown = (event: KeyboardEvent<HTMLInputElement>) => {
     const action = comboboxKey(event.key, {
       active,
@@ -548,6 +557,11 @@ export function PlaceSearch({
     if (event.key === "Enter" && query === "" && active < 0 && onEmptyEnter && !event.nativeEvent.isComposing && !(event.ctrlKey || event.metaKey || event.altKey || event.shiftKey)) {
       event.preventDefault();
       onEmptyEnter();
+      return;
+    }
+    if (event.key === "Enter" && failedNow && active < 0 && enterPlaces.length === 0 && !event.nativeEvent.isComposing) {
+      event.preventDefault();
+      searchAgain();
       return;
     }
     if (action.kind === "none") return;
@@ -603,6 +617,10 @@ export function PlaceSearch({
           // Typing takes over from speech: the letters go and the microphone stops.
           if (canSay) quiet();
           change(event.target.value);
+        }}
+        onInput={(event) => {
+          // The same words typed over a failed search: no change reaches onChange, so it is asked again here.
+          if (failedNow && event.currentTarget.value === query) searchAgain();
         }}
         onPaste={(event) => {
           // A whole map link, longer than the box takes: read before the box cuts it.
