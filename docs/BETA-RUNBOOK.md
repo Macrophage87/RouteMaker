@@ -1551,7 +1551,8 @@ changes the agent's files, rerun `install` after `mark-deployed`.
 **Disk.** `status` shows the free space on Docker's root and `$RM_STATE`, the number of api
 images, the `<db>_before_<time>` databases restores left, and the `node_modules` copies.
 Each deploy prunes old api and front-end images, build cache and `node_modules` copies (step 6), and the agent
-keeps `RM_CD_KEEP` snapshots. Every pass (not a dry run; paused and BROKEN included) drops each
+keeps `RM_CD_KEEP` snapshots of each kind in `$RM_STATE/cd/backups` (`pre-release-*`, `pre-update-*`,
+`pre-rollback-*`), none more than 6½ days old. Every pass (not a dry run; paused and BROKEN included) drops each
 `<db>_before_<time>` database more than 6½ days old, whether an automatic rollback or a restore by
 hand made it, as the privacy page promises for copies taken before an update; it reads the age from
 the UTC instant in the name and logs each one it drops in the pass's report. While the agent is
