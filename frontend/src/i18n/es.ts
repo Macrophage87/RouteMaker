@@ -1420,7 +1420,7 @@ export const ES: Readonly<Record<string, string>> = {
   "Every {coarse} zoomed out, down to {fine} zoomed in.": "Cada {coarse} de lejos, hasta {fine} de cerca.",
   "Custom (based on {type})": "Personalizado (basado en {type})",
   "Done": "Listo",
-  "From zoom {zoom}. Changes no route.": "Desde el zoom {zoom}. No cambia ninguna ruta.",
+  "Zoom in for smaller climbs. Changes no route.": "Acerque el mapa para ver subidas menores. No cambia ninguna ruta.",
   "Higher stress": "Estrés más alto",
   "Junctions": "Intersecciones",
   "Share as image": "Compartir como imagen",

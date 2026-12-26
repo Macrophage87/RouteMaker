@@ -212,11 +212,22 @@ export function climbShown(
   return climbRank(c.category) <= climbRank(from) && !(hidingBusy && c.busy === true) && (trails || c.surface !== "mtb");
 }
 
-/** The map's filter for both layers: the same rule as climbShown, on each feature's rank, `b` and `s`. */
+/**
+ * The farthest out a summit shows: HC at the map's widest zoom (MapView's MIN_ZOOM), and each smaller category one zoom
+ * further in, so Category 5 at 12 (the owner, 2026-12-26: "people would take a vacation for an HC climb in some cases,
+ * so have that shown at max, then progressively down"). The one-zoom steps are our default: on the map of 2026-12-25 the
+ * most crowded phone view just after each step draws about 1, 6, 36, 71, 74 and 55 summits; with
+ * every category from zoom 9 it drew about 250 there.
+ */
+export const CLIMBS_MIN_ZOOM = 7;
+export const climbMinZoom = (category: ClimbCategory): number => CLIMBS_MIN_ZOOM + climbRank(category);
+
+/** The map's filter for both layers: the same rule as climbShown, on each feature's rank, `b` and `s`, from its category's zoom. */
 export function climbsFilter(from: ClimbCategory, hidingBusy: boolean = hideBusy, trails: boolean = trailClimbsShown): unknown[] {
   const rank = ["<=", ["get", "rank"], climbRank(from)];
+  const near = ["<=", ["get", "rank"], ["-", ["zoom"], CLIMBS_MIN_ZOOM]];
   const hides = [...(hidingBusy ? [["!=", ["get", "b"], true]] : []), ...(trails ? [] : [["!=", ["get", "s"], "mtb"]])];
-  return hides.length > 0 ? ["all", rank, ...hides] : rank;
+  return ["all", rank, near, ...hides];
 }
 
 // --- The file --------------------------------------------------------------------
@@ -229,6 +240,11 @@ function lonLat(value: unknown): LonLat | null {
 
 /** The map cells' layers (lib/mapCells.mjs) that hold every climb shown at `from`: Category 5, most of them, is its own. */
 export const climbCells = (from: ClimbCategory): string[] => (from === "5" ? ["climbs", "climbs-5"] : ["climbs"]);
+
+/** The biggest climbs (HC and Category 1), few enough to load for the whole view while zoomed out past CLIMBS_NEAR_ZOOM. */
+export const CLIMBS_FAR_CELLS = "climbs-far";
+/** From here in, every climb near the view is loaded (climbCells): Category 2 starts here. */
+export const CLIMBS_NEAR_ZOOM = climbMinZoom("2");
 
 /** The climbs of the file's rows, in their order, each checked against the scale's floor. */
 export function parseClimbs(rows: readonly unknown[]): Climb[] {
@@ -452,8 +468,7 @@ export const CLIMBS_LINE_SOURCE_ID = "climbs-lines";
 export const CLIMBS_LINE_LAYER = "climbs-line";
 export const CLIMBS_MARKER_LAYER = "climbs-summit";
 export const CLIMBS_LAYERS = [CLIMBS_LINE_LAYER, CLIMBS_MARKER_LAYER] as const;
-/** Summits from zoom 9 (the region's climbs are few and far between); lines from street-network zoom. */
-export const CLIMBS_MIN_ZOOM = 9;
+/** Lines from street-network zoom; summits by category (climbMinZoom). */
 export const CLIMBS_LINE_MIN_ZOOM = 12;
 export const CLIMB_ICON_PX = 24;
 /** The road climbs' colour, and the one the legend's number and line samples use (CLIMB_SURFACES has the rest). */
@@ -537,10 +552,10 @@ export function climbMarkerLayer(): Record<string, unknown> {
     minzoom: CLIMBS_MIN_ZOOM,
     layout: {
       "icon-image": ["concat", "climb-", ["get", "shape"], "-", ["get", "s"]],
-      "icon-size": ["interpolate", ["linear"], ["zoom"], CLIMBS_MIN_ZOOM, 0.8, 14, 1],
+      "icon-size": ["interpolate", ["linear"], ["zoom"], CLIMBS_NEAR_ZOOM, 0.8, 14, 1],
       "text-field": ["get", "c"],
       "text-font": [CLIMB_FONT],
-      "text-size": ["interpolate", ["linear"], ["zoom"], CLIMBS_MIN_ZOOM, 9, 14, 11],
+      "text-size": ["interpolate", ["linear"], ["zoom"], CLIMBS_NEAR_ZOOM, 9, 14, 11],
       "text-allow-overlap": true,
       "icon-allow-overlap": false,
       // The bigger climb wins where two summits meet (HC ranks 0); the list has them all.
