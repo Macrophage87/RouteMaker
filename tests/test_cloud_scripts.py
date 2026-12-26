@@ -5317,6 +5317,48 @@ def test_auto_contours_memory_stops_at_16g_on_a_large_box(fake, home, extras_env
     assert override["services"]["postgis"]["deploy"]["resources"]["limits"]["memory"] == "67584M"
 
 
+def test_auto_contours_memory_under_12g_is_a_preflight_warning(fake, home, extras_env) -> None:
+    # 64 GiB with Photon: auto leaves the topo lines 11264 MiB.
+    done, _ = box_run(fake, home, "--contours", "--photon", **extras_env)
+    assert done.returncode == 0, done.stdout + done.stderr
+    assert "WARNING: the topo lines get 11264 MiB" in done.stdout
+    assert "pass --rebuild-memory 40G or a larger box" in done.stdout
+
+
+def test_auto_contours_memory_of_12g_or_more_has_no_warning(fake, home, extras_env) -> None:
+    done, _ = box_run(fake, home, "--contours", **extras_env)
+    assert done.returncode == 0, done.stdout + done.stderr
+    assert "WARNING: the topo lines get" not in done.stdout
+
+
+@pytest.mark.parametrize("cap", ["1G", "2047M"])
+def test_a_contours_memory_under_2g_is_refused(fake, home, extras_env, cap) -> None:
+    done, _ = box_run(fake, home, "--contours", "--contours-memory", cap, **extras_env)
+
+    assert done.returncode == 2
+    assert "--contours-memory must be at least 2G" in done.stderr
+    assert "build_contours.py" not in fake.calls()
+
+
+def test_contours_memory_without_contours_is_refused(fake, home, extras_env) -> None:
+    done, _ = box_run(fake, home, "--contours-memory", "8G", **extras_env)
+
+    assert done.returncode == 2
+    assert "--contours-memory goes with --contours" in done.stderr
+
+
+def test_a_resume_of_a_contours_run_takes_contours_memory_alone(fake, home, extras_env) -> None:
+    (fake.dir / "rebuild_now_fails").touch()
+    first, _ = box_run(fake, home, "--contours", **extras_env)
+    assert first.returncode != 0
+    (fake.dir / "rebuild_now_fails").unlink()
+
+    again, _ = box(fake, "--contours-memory", "8G", **extras_env)
+
+    assert again.returncode == 0, again.stdout + again.stderr
+    assert "goes with --contours" not in again.stderr
+
+
 def test_a_contours_memory_that_does_not_fit_is_refused(fake, home, extras_env) -> None:
     done, _ = box_run(fake, home, "--contours", "--contours-memory", "20G", **extras_env)
 
@@ -5334,8 +5376,9 @@ def test_box_extra_by_hand_caps_the_topo_lines_from_the_box_memory(fake, tmp_pat
         (tmp_path / "x" / "contours.pmtiles").unlink()
         return next(line for line in fake.calls().splitlines() if "build_contours.py" in line)
 
-    # The box's memory less 8 GiB, 2 GiB at least; CLOUD_CONTOURS_MIB over both.
-    assert "--memory 57344m" in contours(CLOUD_MEMINFO=str(_meminfo(fake, 64 * 1024 * 1024)))
+    # The box's memory less 8 GiB, 2 GiB at least and 16 GiB at most; CLOUD_CONTOURS_MIB over all.
+    assert "--memory 16384m" in contours(CLOUD_MEMINFO=str(_meminfo(fake, 64 * 1024 * 1024)))
+    assert "--memory 12288m" in contours(CLOUD_MEMINFO=str(_meminfo(fake, 20 * 1024 * 1024)))
     assert "--memory 2048m" in contours(CLOUD_MEMINFO=str(_meminfo(fake, 8 * 1024 * 1024)))
     assert "--memory 3000m" in contours(CLOUD_CONTOURS_MIB="3000")
 

@@ -5478,10 +5478,9 @@ With all three areas (`dc-baltimore,virginia,southwest-florida`, about 16 cells 
 skipped) the figures grow in step: **about 7 to 8 GB to download and about 20 GB free at the peak**
 (every box's clipped DEM and line files stay until the end), and one to two hours.
 Lines are traced to 14,500 ft, enough for the lower 48.
-GDAL streams the DEM in blocks; 2 GB was enough for the flatter boxes, but not for the Blue Ridge
-(-79.49,38.2 to -78.05,39.72, killed for memory at 2 GB on the cloud box, 2026-12-26): give a
-mountain run much more (the box's topo job takes up to 16 GB, "Topo lines and place search on
-the box"). Check the result:
+GDAL streams the DEM in blocks; 2 GiB was enough for the flatter boxes but not for the Blue
+Ridge: give a mountain run much more (measured figures: "Topo lines and place search on the
+box"). Check the result:
 
 ```sh
 docker run --rm -v <DATA_ROOT>/basemap:/out:ro ghcr.io/osgeo/gdal:ubuntu-small-3.9.3 \
@@ -11450,9 +11449,10 @@ the defaults, so build those here.
 
    PostgreSQL on the box is sized from the box's memory each time the script runs
    (`compose.override.yaml`; every value is our default, unmeasured): PostGIS's cap is the
-   memory left beside the rebuild's cap (`--rebuild-memory`, 44G) and 2 GiB for the
-   system, never less than compose's 4G; `shared_buffers` is a quarter of that (at most
-   8 GiB), `maintenance_work_mem` a sixteenth (at most 2 GiB),
+   memory left beside the rebuild's cap (`--rebuild-memory`, 44G), 2 GiB for the
+   system and the extras' caps, never less than compose's 4G (with `--contours` and its
+   `auto` cap, PostGIS gets that 4 GiB minimum for the whole run: "Topo lines and place
+   search on the box"); `shared_buffers` is a quarter of that (at most 8 GiB), `maintenance_work_mem` a sixteenth (at most 2 GiB),
    `max_parallel_maintenance_workers` half the vCPUs (at most 4), plus
    `synchronous_commit=off`, `max_wal_size=8GB` and `checkpoint_timeout=30min`, and a 1 GiB
    `/dev/shm`. On a 64 GiB r7i.2xlarge (a little under 64 GiB as the kernel reports it) that is a cap
@@ -11989,13 +11989,19 @@ On the box, each extra is a background job (`scripts/cloud/box-extra.sh`) that s
 images step. Its files and log are under `~/cloud-runs/<run>/extras/`.
 
 - **Topo lines:** `build_contours.py` for the run's areas, in GDAL's image, capped at
-  `--contours-memory` (on `launch.sh` and `box-rebuild.sh`). Its default, `auto`, is what the box
-  has left after the rebuild's cap, PostGIS's 4 GB, the system's 2 GB and Photon's 3 GB, at most
-  16 GB (measured, 2026-12-26 run: 9,471 MB at the most, sampled from the seventh elevation box
-  on, so not every box): about 10 GB on the 64 GB box with the 44G rebuild. The cap was
-  2 GB until 2026-12-26, when `gdal_contour` was killed for memory on the Blue Ridge box
-  (-79.49,38.2 to -78.05,39.72); any run over mountains (Virginia, and on to Maine) needs more.
-  Its work folder is under `extras/`, never the basemap. Output: `contours.pmtiles`.
+  `--contours-memory` (on `launch.sh` and `box-rebuild.sh`; `16G` or `16384M`, at least `2G`,
+  and only with `--contours`). Its default, `auto`, is what the box has left after the
+  rebuild's cap, PostGIS's 4 GiB, the system's 2 GiB and Photon's 3 GiB, at most 16 GiB: on the
+  64 GiB box with the default `--rebuild-memory 44G`, about 10 GiB with `--photon` and about
+  12 GiB without. Under 12 GiB, the pre-flight prints a WARNING. For a run over mountains with
+  `--contours --photon` on the 64 GiB box, pass `--rebuild-memory 40G`, which gives the topo
+  lines about 13 GiB. Measured, 2026-12-26 run (all current areas, Virginia and West Virginia
+  among them, on an r7i.2xlarge with 8 vCPUs): 9,471 MB at the most, sampled from the seventh
+  elevation box on, so not every box; 3 h 17 min in all, 2 h 34 min of it in the one ogr2ogr
+  step that packs the lines into `contours.pmtiles` (1.88 GB). Until that run the cap was 2 GiB,
+  and `gdal_contour` was killed for memory on the Blue Ridge box (-79.49,38.2 to
+  -78.05,39.72). Its work folder is under `extras/`, never the basemap. Output:
+  `contours.pmtiles`.
 - **Place search:** downloads the dump and its `.md5`, then `import_photon.sh` for the run's
   areas: the md5 check, the trim and Photon's import, in the same pinned image `compose.yaml`
   serves Photon from, capped at 3 GB. Output: `photon.tar` (the index). MANIFEST.txt gets
@@ -12005,22 +12011,21 @@ images step. Its files and log are under `~/cloud-runs/<run>/extras/`.
   (three starts at most; to allow more, delete its `state/<job>.rc` and `state/<job>.tries`).
 - **Disk:** the first check adds about 16 GB for the topo lines and 25 GB for Photon (our
   default, unmeasured). Without room, the extra is skipped with a WARNING; the run goes on.
-- **Memory:** PostGIS's cap drops by the jobs' caps (the topo lines' and Photon's 3 GB) while
-  they are on; the pre-flight refuses caps that do not fit the box together.
+- **Memory:** PostGIS's cap drops by the jobs' caps (the topo lines' and Photon's 3 GiB) for
+  the whole run, not only while the jobs are on. With `--contours` and `auto`, PostGIS drops to
+  its 4 GiB minimum for the whole run (the topo lines take the rest, up to 16 GiB). The
+  pre-flight refuses caps that do not fit the box together.
 - **System updates:** every launch command sets needrestart to list, never restart
   (`/etc/needrestart/conf.d/50-routemaker.conf`, `$nrconf{restart} = 'l';`). On 2026-12-26 the
   box's unattended upgrades restarted the services whose processes held an old library, the
   job's among them, until the job ran out of retries.
 - **By hand** (`box-extra.sh contours BUILD_DIR AREAS DIR`, run alone): the cap is
-  `CLOUD_CONTOURS_MIB` MiB, else the box's memory less 8 GB. Run it in a unit needrestart
-  cannot stop, e.g. `sudo systemd-run --uid=ubuntu -p RefuseManualStop=yes --unit=rm-extra
-  bash scripts/cloud/box-extra.sh ...`, on a box without the needrestart file above.
+  `CLOUD_CONTOURS_MIB` MiB, else the box's memory less 8 GiB, at least 2 GiB and at most
+  16 GiB.
 
 The export waits for the jobs 6 hours at most (`CLOUD_EXTRAS_WAIT_S`), then goes on without a
-late one. It was 3 hours until the 2026-12-26 run (all current areas, Virginia and West Virginia
-among them, on an r7i.2xlarge with 8 vCPUs), measured: the topo lines took 3 h 17 min in all,
-2 h 34 min of it in the one ogr2ogr step that packs them into `contours.pmtiles` (1.88 GB), at
-9,471 MB of memory at the most (sampled from the seventh elevation box on). Both files go in `out/`, named on `extras=` and checked against `SHA256SUMS`.
+late one. It was 3 hours until the 2026-12-26 run, too short for the topo lines (their time
+is above). Both files go in `out/`, named on `extras=` and checked against `SHA256SUMS`.
 
 At home, `import-result.sh` without `--swap` checks the index first: its Photon image must be the
 one `compose.yaml` serves, and its boxes this host's `RM_COVERAGE_AREAS`, compared as numbers

@@ -1736,6 +1736,8 @@ def test_the_import_gets_no_allow_sha_mismatch_unless_asked(fake) -> None:
         (["--allow-commit", "c" * 40], "goes with --no-send"),
         (["--rebuild-memory", "lots"], "--rebuild-memory must look like 44G"),
         (["--contours-memory", "2g"], "--contours-memory must look like 12G, or be auto"),
+        (["--contours-memory", "1G"], "--contours-memory must be at least 2G"),
+        (["--contours-memory", "2047M"], "--contours-memory must be at least 2G"),
         (["--deadline-hours", "30"], "under --timeout-hours (30)"),
         (["--deadline-hours", "0"], "under --timeout-hours"),
     ],

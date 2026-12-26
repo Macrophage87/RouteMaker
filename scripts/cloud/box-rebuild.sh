@@ -211,12 +211,11 @@
 #                          the run, so a resume makes it without being told again
 #   --contours             also build the topo lines (scripts/build_contours.py) beside the
 #                          rebuild, about 16 GB of scratch; capped at --contours-memory
-#   --contours-memory SIZE the topo lines' memory cap [auto: what the box has left after the
-#                          rebuild's cap, PostGIS's 4G, the system's 2G and Photon's 3G, at
-#                          most 16G; measured on the 2026-12-26 run, all areas: 9,471 MB at
-#                          the most]. 2G was too little: gdal_contour was killed for memory
-#                          on a Blue Ridge box, 2026-12-26. Each cap must fit beside the
-#                          others, or the pre-flight refuses
+#   --contours-memory SIZE the topo lines' memory cap, at least 2G [auto: what the box has
+#                          left after the rebuild's cap, PostGIS's 4G, the system's 2G and
+#                          Photon's 3G, at most 16G]; goes with --contours. Each cap must fit
+#                          beside the others, or the pre-flight refuses. Figures:
+#                          docs/OPERATIONS.md, "Topo lines and place search on the box"
 #   --photon               also download GraphHopper's dump and build the place search index
 #                          (scripts/import_photon.sh), capped at 3 GB, about 25 GB of scratch;
 #                          only after the owner's yes (docs/DEPLOYMENT.md, "Photon").
@@ -350,6 +349,9 @@ case "$data_root" in /?*/?*) ;; *) die "--data-root must be an absolute path at 
 [[ "$rebuild_memory" =~ ^[0-9]+[MG]$ ]] || die "--rebuild-memory must look like 44G"
 [ "$contours_memory" = auto ] || [[ "$contours_memory" =~ ^[1-9][0-9]{0,5}[MG]$ ]] ||
 	die "--contours-memory must look like 12G, or be auto"
+mib_of() { case "$1" in *G) echo $((${1%G} * 1024)) ;; *M) echo "${1%M}" ;; esac; }
+[ "$contours_memory" = auto ] || [ "$(mib_of "$contours_memory")" -ge 2048 ] ||
+	die "--contours-memory must be at least 2G; 2G was already too little on the Blue Ridge"
 [[ "$tile_threads" =~ ^[1-9][0-9]?$ ]] || die "--tile-threads must be a whole number of at least 1"
 [[ "$graph_parallelism" =~ ^[1-9][0-9]?$ ]] || die "--graph-parallelism must be a whole number of at least 1"
 [[ "$conflation_workers" =~ ^[1-9][0-9]?$ ]] || die "--conflation-workers must be a whole number of at least 1"
@@ -490,6 +492,10 @@ wanted=()
 for x in contours photon census; do
 	if [ -e "$state/$x-wanted" ] || [ "${!x}" = 1 ]; then wanted+=("$x"); fi
 done
+# Checked against wanted, not the flag, so a resume of a --contours run may name it alone.
+if [ "$contours_memory" != auto ] && [[ " ${wanted[*]-} " != *" contours "* ]]; then
+	die "--contours-memory goes with --contours"
+fi
 # The AWS CLI wants a region; on the box it is the box's own, from the instance metadata.
 if [ -z "${AWS_DEFAULT_REGION:-}${AWS_REGION:-}" ]; then
 	token=$(curl -sf -m 5 -X PUT http://169.254.169.254/latest/api/token \
@@ -1099,16 +1105,14 @@ else
 	esac
 fi
 
-mib_of() { case "$1" in *G) echo $((${1%G} * 1024)) ;; *M) echo "${1%M}" ;; esac; }
 sf_test "the rebuild's memory cap ($rebuild_memory) leaves PostGIS its 4G and the system 2G"
 box_mib=$(awk '/^MemTotal:/ { print int($2 / 1024) }' "${CLOUD_MEMINFO:-/proc/meminfo}" 2>/dev/null || true)
 [[ "$box_mib" =~ ^[1-9][0-9]*$ ]] || die "cannot read the box's memory from ${CLOUD_MEMINFO:-/proc/meminfo}"
-# The extras' jobs run beside it with caps of their own: Photon 3 GB, the topo lines
+# The extras' jobs run beside it with caps of their own: Photon 3 GiB, the topo lines
 # --contours-memory. Auto is what is left after the rest, 16 GiB at most (so PostGIS keeps any
-# more) and 2 GiB at least (less fails the test below). 2 GB was the cap until gdal_contour was
-# killed for memory on the Blue Ridge (-79.49,38.2 to -78.05,39.72), 2026-12-26; the whole run
-# then peaked at 9,471 MB (measured, 2026-12-26 run, sampled from the seventh elevation box on).
-photon_mib=0 contours_mib=0
+# more) and 2 GiB at least (less fails the test below); with it, PostGIS keeps only its 4 GiB.
+# The measured figures: docs/OPERATIONS.md, "Topo lines and place search on the box".
+photon_mib=0 contours_mib=0 contours_low=0
 for x in ${on[@]+"${on[@]}"}; do [ "$x" != photon ] || photon_mib=3072; done
 for x in ${on[@]+"${on[@]}"}; do
 	[ "$x" = contours ] || continue
@@ -1116,6 +1120,7 @@ for x in ${on[@]+"${on[@]}"}; do
 		contours_mib=$((box_mib - $(mib_of "$rebuild_memory") - 4096 - 2048 - photon_mib))
 		[ "$contours_mib" -le 16384 ] || contours_mib=16384
 		[ "$contours_mib" -ge 2048 ] || contours_mib=2048
+		[ "$contours_mib" -ge 12288 ] || contours_low=1
 	else
 		contours_mib=$(mib_of "$contours_memory")
 	fi
@@ -1126,6 +1131,8 @@ box_cpus=${CLOUD_NPROC:-$(nproc)}
 [ $(($(mib_of "$rebuild_memory") + 4096 + 2048 + jobs_mib)) -le "$box_mib" ] ||
 	die "the box has $box_mib MiB: the rebuild's $rebuild_memory, PostGIS's 4096 MiB, the system's 2048 MiB and the extras' $jobs_mib MiB do not fit. Give a smaller --rebuild-memory or --contours-memory, or use a larger box"
 sf_pass
+[ "$contours_low" = 0 ] ||
+	note "WARNING: the topo lines get $contours_mib MiB (--contours-memory auto); the 2026-12-26 run peaked at 9,471 MB; pass --rebuild-memory 40G or a larger box"
 
 census_bucket=${url#s3://}
 census_s3=${CLOUD_CENSUS_S3:-s3://${census_bucket%%/*}/rebuild-checkpoints/cache/census}
@@ -2263,9 +2270,8 @@ step export
 # The extras' jobs first, for 6 hours at most (CLOUD_EXTRAS_WAIT_S), so the map is uploaded well
 # before the launcher's timeout: launch.sh stops the box once out/SHA256SUMS is there (with
 # --beta or --notes, once the bundle or notes/notes.done is too), so everything else goes into out/ before it. A failed
-# or late one is a warning. The wait was 3 hours, too short: measured on the 2026-12-26 run (all
-# areas, r7i.2xlarge, 8 vCPUs), the topo lines took 3 h 17 min in all, 2 h 34 min of it in
-# ogr2ogr's one step that packs them into PMTiles.
+# or late one is a warning. The wait was 3 hours, too short for the topo lines (measured:
+# docs/OPERATIONS.md, "Topo lines and place search on the box").
 if ! done_already export && [ "${#on[@]}" -gt 0 ]; then
 	jobs_deadline=$(($(date +%s) + ${CLOUD_EXTRAS_WAIT_S:-21600}))
 	last_report=0

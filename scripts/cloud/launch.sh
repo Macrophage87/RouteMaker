@@ -101,8 +101,8 @@
 #                        after home's result, so the box is stopped only once
 #                        RUN_URL/beta/MANIFEST.txt is there, or as for --notes
 #   --contours           passed to box-rebuild.sh: also build the topo lines on the box
-#   --contours-memory SIZE  passed to box-rebuild.sh: the topo lines' memory cap [auto: what
-#                        the box has left beside the rebuild, 16G at most]
+#   --contours-memory SIZE  passed to box-rebuild.sh: the topo lines' memory cap, at least 2G
+#                        [auto: what the box has left beside the rebuild, 16G at most]
 #   --photon             passed to box-rebuild.sh: also build the place search index on the
 #                        box (downloads GraphHopper's dump; only after the owner's yes,
 #                        docs/DEPLOYMENT.md "Photon")
@@ -275,6 +275,9 @@ fi
 	die "--rebuild-memory must look like 44G"
 [ -z "$contours_memory" ] || [ "$contours_memory" = auto ] || [[ "$contours_memory" =~ ^[1-9][0-9]{0,5}[MG]$ ]] ||
 	die "--contours-memory must look like 12G, or be auto"
+case "$contours_memory" in
+	*G) [ "${contours_memory%G}" -ge 2 ] ;; *M) [ "${contours_memory%M}" -ge 2048 ] ;;
+esac || die "--contours-memory must be at least 2G; 2G was already too little on the Blue Ridge"
 if [ -n "$deadline_hours" ]; then
 	[[ "$deadline_hours" =~ ^[1-9][0-9]?$ ]] && [ "$deadline_hours" -lt "$timeout_hours" ] ||
 		die "--deadline-hours must be a whole number under --timeout-hours ($timeout_hours), or the launcher stops waiting first"

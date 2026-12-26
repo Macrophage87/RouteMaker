@@ -9,8 +9,8 @@
 #             DIR/work until it succeeds (a restart fetches nothing again). Its memory cap is
 #             CLOUD_CONTOURS_MIB MiB, which box-rebuild.sh sets from what the box has left beside
 #             the rebuild (--contours-memory); run by hand without it, the box's memory less 8 GiB
-#             (our default, unmeasured), 2 GiB at least. 2 GB was too little: gdal_contour was
-#             killed for memory on the Blue Ridge box (-79.49,38.2 to -78.05,39.72), 2026-12-26.
+#             (our default, unmeasured), 2 GiB at least and 16 GiB at most. Measured figures:
+#             docs/OPERATIONS.md, "Topo lines and place search on the box".
 #             Writes DIR/contours.pmtiles
 #   photon    downloads GraphHopper's USA Photon dump and its .md5 into DIR (a stopped download
 #             is resumed), then scripts/import_photon.sh with AREAS: the md5 check, the trim to
@@ -43,6 +43,7 @@ case "$job" in
 			[[ "$box" =~ ^[1-9][0-9]*$ ]] || { note "cannot read the box's memory; set CLOUD_CONTOURS_MIB"; exit 2; }
 			mib=$((box - 8192))
 			[ "$mib" -ge 2048 ] || mib=2048
+			[ "$mib" -le 16384 ] || mib=16384
 		fi
 		[[ "$mib" =~ ^[1-9][0-9]*$ ]] || { echo "box-extra.sh: CLOUD_CONTOURS_MIB must be a whole number of MiB" >&2; exit 2; }
 		mkdir -p "$dir/out" "$dir/work"
