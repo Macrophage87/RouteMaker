@@ -57,5 +57,5 @@ docker run -d --name "$name-chrome" --network "container:$name-vite" --shm-size 
   /ms-playwright/chromium-1208/chrome-linux64/chrome --headless=new --no-sandbox --disable-gpu \
   --use-gl=angle --use-angle=swiftshader --enable-unsafe-swiftshader \
   --remote-debugging-address=127.0.0.1 --remote-debugging-port=9222 --user-data-dir=/tmp/chrome about:blank >/dev/null
-docker exec "$name-vite" node /w/scripts/a11y/check.mjs --port 5173 --preview-port 4173 --cdp 9222 --shots /shots \
+docker exec -e A11Y_PROBE_DEBUGGER "$name-vite" node /w/scripts/a11y/check.mjs --port 5173 --preview-port 4173 --cdp 9222 --shots /shots \
   --shard "${A11Y_SHARD:-1/1}"

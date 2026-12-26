@@ -87,7 +87,7 @@ export async function newPage(b, { width = 1280, height = 900, mobile = false, c
   const { sessionId } = await b.send("Target.attachToTarget", { targetId, flatten: true });
   const s = (m, p) => b.send(m, p, sessionId);
   // On from the start: a page already stuck in a loop can be paused (stuckPage) but no longer asked to allow it.
-  if (b.replyMs) await s("Debugger.enable");
+  if (b.replyMs && process.env.A11Y_PROBE_DEBUGGER !== "0") await s("Debugger.enable");
   const page = {
     s,
     /** For Browser.setPermission and the like, which are per context. */
