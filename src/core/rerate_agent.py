@@ -16,7 +16,8 @@ read by hand.
   date cannot be read waits too. At most `OSM_READS_PER_NIGHT` reads a night, `OSM_GAP_S` apart.
 - **Rating.** The rater gets the lean brief (docs/stress/briefs/RATER-BRIEF-LEAN.md, the brief
   every road was rated with) and the road: its level now and the reason it was given, what
-  changed, the road panel's facts on the live map, and riders' survey answers. A second ask,
+  changed, the road panel's facts on the live map, the places OpenStreetMap has along it
+  (`osm_places`), and riders' survey answers. A second ask,
   the skeptic, reads the rater's answer against the same facts and agrees or gives its own
   level. Both are blind to agency ratings (the owner, 2026-11-09). Where the road's count is
   flagged as looking wrong, its lanes differ by direction or its Why note disagrees with its
@@ -52,7 +53,9 @@ from __future__ import annotations
 import hashlib
 import json
 import logging
+import re
 import time
+import urllib.parse
 from dataclasses import dataclass, field
 from datetime import datetime, timedelta
 from pathlib import Path
@@ -95,6 +98,20 @@ BUDGET_S = 40 * 60
 # Anthropic's list prices for Claude Opus 5.5 (2026-11).
 PRICES = {MODEL: (4.0, 5.0, 0.20, 20.0)}
 OSM_WAY = "https://api.openstreetmap.org/api/0.6/way/{}.json"
+OVERPASS = "https://overpass-api.de/api/interpreter?"
+# What can draw traffic to a road, looked for within this far of it (our default, unmeasured).
+PLACES_M = 200
+PLACES = (
+    '[amenity~"^(school|college|university|kindergarten|hospital|clinic|doctors|place_of_worship'
+    "|fuel|fast_food|restaurant|cafe|bank|post_office|library|community_centre|fire_station|police"
+    '|townhall|marketplace|ferry_terminal|waste_transfer_station|prison)$"]',
+    "[shop]",
+    '[leisure~"^(sports_centre|fitness_centre|stadium|golf_course|marina|slipway|park)$"]',
+    '[landuse~"^(industrial|commercial|retail|quarry|landfill|military)$"]',
+    "[power=plant]",
+)
+PLACES_MAX = 100  # places read for one road (our default, unmeasured)
+PLACES_TRIES = 3  # misses in a row before a night stops asking (our default, unmeasured)
 BRIEF = Path(__file__).resolve().parents[2] / "docs" / "stress" / "briefs" / "RATER-BRIEF-LEAN.md"
 LEVELS = ("1", "1.5", "2", "2.5", "3", "3.5", "4", "4.5", "5", "closed")
 
@@ -108,7 +125,9 @@ RATER_TASK = (
     "earlier level and its reason are given so you can see what was known; keep it only if the "
     "facts now still support it. Write `why` as the road panel's short public note: the facts "
     "that decide the level, in at most 200 characters, with no agency rating in it. It describes "
-    "the road and its traffic only: never a neighbourhood or the people who live there."
+    "the road and its traffic only: never a neighbourhood or the people who live there. Where the "
+    "count and what is around the road seem to disagree, look for the reason before you settle on "
+    'a level (the brief\'s "When the count and the surroundings disagree").'
 )
 SKEPTIC_TASK = (
     "You are the skeptic. Another rater has rated this road from the facts below. Check the "
@@ -182,6 +201,8 @@ class Road:
     edited: str = ""
     # Each way's own count, where the road has several ways (`like_counts`).
     way_counts: dict[int, int | None] = field(default_factory=dict)
+    # What is along it (`osm_places`): "" for nothing mapped, None where it was not read.
+    places: str | None = None
 
     def text(self) -> str:
         lines = [f"Road: {self.name or 'unnamed'} (OpenStreetMap way {self.way}"]
@@ -204,6 +225,12 @@ class Road:
                     f"way {w}: " + (f"{c:,} a day" if c is not None else "no count")
                     for w, c in self.way_counts.items()
                 )
+                + "."
+            )
+        if self.places is not None:
+            lines.append(
+                f"Places OpenStreetMap has within {PLACES_M} m of it: "
+                + (self.places or "none mapped")
                 + "."
             )
         if self.answers:
@@ -515,6 +542,39 @@ def osm_way(way: int, get_json) -> tuple[datetime | None, str]:
         return None, ""
 
 
+def osm_places(ways: list[int], get_json) -> str:
+    """What is along the road that could draw traffic, by kind with up to two names each
+    ("school: Oak Elementary; shop (3): Food Mart, Corner Deli"), so a rater can see whether a
+    count that looks wrong for the homes around it leads somewhere (the owner, 2026-12-26:
+    "Make sure to look at what's there too. Many of these have destinations"). "" where nothing
+    is mapped; raises where OpenStreetMap could not be read."""
+    near = f"(around.road:{PLACES_M})"
+    query = (
+        f"[out:json][timeout:25];way(id:{','.join(map(str, ways))})->.road;"
+        f"({''.join(f'nwr{near}{what};' for what in PLACES)});out tags {PLACES_MAX};"
+    )
+    found = get_json(OVERPASS + urllib.parse.urlencode({"data": query}))
+    if found.get("remark"):  # Overpass answers a query it gave up on with what it had so far
+        raise ValueError("the places answer was cut short")
+    kinds: dict[str, list[str]] = {}
+    for element in found["elements"]:
+        tags = element.get("tags") or {}
+        if tags.get("power") == "plant":
+            kind = "power plant"
+        elif "shop" in tags:
+            kind = "shop"
+        else:
+            kind = next(tags[k] for k in ("amenity", "leisure", "landuse") if k in tags)
+        name = " ".join(re.sub(r"[<>]", " ", tags.get("name", "")).split())[:60]
+        kinds.setdefault({"fuel": "gas station"}.get(kind, kind.replace("_", " ")), []).append(name)
+    said = []
+    for kind, names in sorted(kinds.items()):
+        named = ", ".join(list(dict.fromkeys(filter(None, names)))[:2])
+        many = f" ({len(names)})" if len(names) > 1 else ""
+        said.append(f"{kind}{many}" + (f": {named}" if named else ""))
+    return "; ".join(said)
+
+
 # --- The run ------------------------------------------------------------------------------
 
 
@@ -609,6 +669,7 @@ def _run(client, get_json, now: datetime, clock, sleep, tally: Tally) -> str:
     waiting = failed = capped = osm_reads = 0
     settle = now - timedelta(days=SETTLE_DAYS)
     asked = 0
+    unseen = misses = 0  # roads rated without their places; reads failed in a row
 
     def save() -> None:
         # After every road, so a run cut short still counts what it spent.
@@ -643,6 +704,13 @@ def _run(client, get_json, now: datetime, clock, sleep, tally: Tally) -> str:
             road.name = road.name or osm_name
             road.old_why = _old_why(_pinned(road.way))
         road.facts = stress_review._facts_of(schema, road.way)
+        if misses < PLACES_TRIES:  # a server that is down would use up the run's time
+            try:
+                road.places, misses = osm_places(road.ways or [road.way], get_json), 0
+            except Exception as error:  # noqa: BLE001 - rated without them
+                misses += 1
+                log.info("re-rate agent: places not read (%s)", type(error).__name__)
+        unseen += road.places is None
         asked += 1
         try:
             fields = rate(road, client, spend)
@@ -682,6 +750,7 @@ def _run(client, get_json, now: datetime, clock, sleep, tally: Tally) -> str:
         f" {made['disputed']} disputed,"
         f" {failed} failed{given_up}, {waiting} waiting for a settled edit,"
         f" {capped} held for the caps;"
+        f"{f' {unseen} rated without the places along them;' if unseen else ''}"
         f" ${spend.usd:.2f} tonight ({spend.tokens:,} tokens), ${spent + spend.usd:.2f} in {month}"
         f" of ${MONTH_CAP_USD:.0f}; {tally.line()}{week}"
     )

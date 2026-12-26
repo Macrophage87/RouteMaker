@@ -7811,7 +7811,11 @@ Claude credentials (Workload Identity Federation, above), and is off where the w
   less than `SETTLE_DAYS` (14, our default, unmeasured) ago, or whose edit date cannot be read,
   waits, so a mistaken or vandalised edit has time to be put right first, and is not read again
   until it would have settled. At most 300 OpenStreetMap reads a night, a second apart (our
-  defaults, unmeasured). A ruling stands as Review reads it: an undone one is gone, and any
+  defaults, unmeasured). Each road it rates (150 a night at most) also gets one read of
+  `overpass-api.de` for the places within 200 m (our default, unmeasured), so the rater can tell a
+  busy road that leads somewhere from a wrong count. A road whose places cannot be read is
+  rated without them and counted in the run line; after 3 misses in a row (our default,
+  unmeasured) the night stops asking. A ruling stands as Review reads it: an undone one is gone, and any
   ruling in this queue (an Accept or a level) holds only for the facts it was made on.
   A level set in the road panel or in Review stores the facts the live map held at that moment
   (`Override.facts`), so the road is listed again only when they move once more (2026-12-10:
