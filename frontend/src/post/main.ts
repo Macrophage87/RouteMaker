@@ -21,7 +21,10 @@ const network = document.getElementById("network-data");
 const liveFigures = document.querySelector("figure.live[data-view]");
 if (network) void import("./networkPage.ts").then((page) => page.start());
 if (liveFigures) void import("./figureView.ts").then((figures) => figures.start());
-if (!network && !liveFigures) {
+// A shared route's map in another site's frame (core/route_embed.py) loads only its map.
+const embed = document.getElementById("embed-data");
+if (embed) void import("./embedMap.ts").then((page) => page.start());
+if (!network && !liveFigures && !embed) {
   void (language() === "es" ? loadLanguage("es") : Promise.resolve())
     .then(() => import("./postPage.tsx"))
     .then((page) => page.start());

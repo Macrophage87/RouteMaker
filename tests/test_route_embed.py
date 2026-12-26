@@ -1,0 +1,138 @@
+"""A shared route's map for other websites (core.route_embed, GET /embed/{id}).
+
+It is the one page another site may frame; it shows only the line, stops and figures; and a route
+that starts, ends or stops at its sharer's Home, or a link gone or turned off, shows no map.
+"""
+
+from __future__ import annotations
+
+import json
+import re
+import secrets
+from datetime import timedelta
+from itertools import count
+
+import pytest
+from django.test import Client
+from django.utils import timezone
+
+from core import route_embed, shared_routes
+from core.models import MyGo, SharedRoute, User
+
+db = pytest.mark.django_db(transaction=True)
+_clients = count(1)
+
+LINE = [[-77.03651 + i * 0.0001, 38.89768 + i * 0.0003, 10.0 + i * 0.5] for i in range(100)]
+STOP = LINE[50][:2]
+
+
+def row(**changes) -> SharedRoute:
+    fields = {
+        "id": secrets.token_hex(16),
+        "name": "Home to <the> office",
+        "line": LINE,
+        "distance_m": 3340.0,
+        "inputs": {
+            "hash": "#q=plan-inputs",
+            "points": [LINE[0][:2], STOP, LINE[-1][:2]],
+            "preset": "group-ride",
+        },
+        "preview_image": True,
+        **changes,
+    }
+    return SharedRoute.objects.create(**fields)
+
+
+def get(path: str):
+    return Client().get(path, HTTP_X_FORWARDED_FOR=f"198.51.100.{next(_clients) % 250}")
+
+
+def data_of(response) -> dict:
+    found = re.search(
+        r'<script id="embed-data" type="application/json">(.*?)</script>', response.content.decode()
+    )
+    return json.loads(found.group(1))
+
+
+def shows_nothing(response, status: int) -> None:
+    body = response.content.decode()
+    assert response.status_code == status
+    assert "embed-data" not in body and "/s/" not in body and "-77.0" not in body
+    assert response["Cache-Control"] == "no-store"
+
+
+@db
+def test_any_site_may_frame_it_and_nothing_else_of_the_site() -> None:
+    page = get(f"/embed/{row().pk}")
+    assert page.status_code == 200
+    assert "X-Frame-Options" not in page
+    assert "frame-ancestors *;" in page["Content-Security-Policy"]
+    assert "form-action 'none'" in page["Content-Security-Policy"]
+    assert not page.cookies
+    # The base map's guard reads the page's Referer (Caddyfile /basemap/*).
+    assert page["Referrer-Policy"] == "same-origin"
+    for path in ("/privacy", "/routes/", "/network/", "/delete-account", "/auth/sign-in"):
+        other = get(path)
+        assert other["X-Frame-Options"] == "DENY", path
+        assert "frame-ancestors *" not in other.get("Content-Security-Policy", ""), path
+
+
+@db
+def test_it_shows_the_line_the_stops_and_the_figures_and_never_the_name() -> None:
+    kept = row()
+    page = get(f"/embed/{kept.pk}")
+    data = data_of(page)
+    assert data["line"][0] == [-77.03651, 38.89768] and len(data["line"]) == len(LINE)
+    assert data["stops"] == [[round(v, 5) for v in STOP]]
+    body = page.content.decode()
+    assert "2.1 mi (3.3 km)" in body
+    assert f'<a href="/s/{kept.pk}"' in body and '<base target="_blank">' in body
+    assert "office" not in body and "plan-inputs" not in body
+
+
+def test_a_very_long_line_is_thinned_and_keeps_both_ends() -> None:
+    line = [[i / 1e5, 1.0] for i in range(25_000)]
+    sent = route_embed._line(line)
+    assert len(sent) <= route_embed.MAX_POINTS + 1
+    assert sent[0] == line[0] and sent[-1] == line[-1]
+
+
+@db
+def test_a_route_at_its_sharers_home_has_no_map() -> None:
+    owner = User.objects.create(discord_user_id=98_001)
+    for home, status in ((LINE[0], 404), (STOP, 404), (LINE[-1], 404), (LINE[25], 200)):
+        MyGo.objects.update_or_create(
+            user=owner, defaults={"home_lon": home[0], "home_lat": home[1]}
+        )
+        page = get(f"/embed/{row(owner=owner).pk}")
+        assert page.status_code == status, home
+        if status == 404:
+            shows_nothing(page, 404)
+    # Signed out, the sharer's page said so.
+    shows_nothing(get(f"/embed/{row(preview_image=False).pk}"), 404)
+
+
+@db
+def test_a_link_gone_or_turned_off_has_no_map() -> None:
+    shows_nothing(get(f"/embed/{secrets.token_hex(16)}"), 404)
+    shows_nothing(get("/embed/not-an-id"), 404)
+    old = timezone.now() - shared_routes.KEEP - timedelta(days=1)
+    shows_nothing(get(f"/embed/{row(last_opened_at=old).pk}"), 404)
+    off = row()
+    shared_routes.revoke(off, timezone.now())
+    page = get(f"/embed/{off.pk}")
+    shows_nothing(page, 410)
+    assert shared_routes.REVOKED in page.content.decode()
+
+
+@db
+def test_a_view_counts_as_an_open_at_most_once_a_day() -> None:
+    now = timezone.now()
+    stale, fresh = now - timedelta(days=200), now - timedelta(hours=2)
+    a, b = row(last_opened_at=stale), row(last_opened_at=fresh)
+    get(f"/embed/{a.pk}")
+    get(f"/embed/{b.pk}")
+    a.refresh_from_db()
+    b.refresh_from_db()
+    assert a.last_opened_at >= now
+    assert b.last_opened_at == fresh

@@ -50,7 +50,9 @@ export const BUDGET_KB = {
   // 962 since 2026-12-24: with them, Go's trips as one row per leg and the trip options, alerts and steps a line each
   // (LegRows.tsx, BikeshareOptions.tsx, TransitAlerts.tsx; 960.2 KB before the ferries), and a parked bike's and a ferry's rows,
   // measured 961.0 KB. The Bikeshare and transit plans loaded late did not lower it (961.0 and 961.3 KB): what they share stays.
-  firstLoad: 962,
+  // 963 since 2026-12-26: Copy embed code (lib/embedCode.ts, a choice of Plan's Share) took it just past 962. Its map
+  // page's script is the posts' (/post.js), not in this.
+  firstLoad: 963,
   // App's own chunk. 329 since v0.28.0: 323 KB measured with Ride mode on first use (it was 356 before); 362 in v0.27.1.
   // 332 since v0.30.0: the intuitiveness review's Plan changes (#1398) on top of Ride settings, Surface and own ride
   // types brought it to 329.7 KB. 335 since v0.30.3: Go's route card at a tapped spot (#1420) brought it to 332.7 KB.

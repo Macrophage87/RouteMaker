@@ -293,6 +293,9 @@ CONNECTOR_POST_HOME = Limit(scope="connector-post-home", requests=2, window_s=86
 # A shared link fetched for its preview (GET /s/{id} and its image, core.share_preview): a chat
 # app's fetchers share few addresses, so twice the reads.
 SHARE_PREVIEWS = Limit(scope="share-preview", requests=120, window_s=60)
+# A shared route's map in another site's page (GET /embed/{id}, core.route_embed): one per map
+# shown, apart from the previews' count (our default).
+EMBEDS = Limit(scope="route-embed", requests=120, window_s=60)
 # A connector draft's picture opened from its link (GET /mcp/gpx/<token>.png, core.route_picture):
 # drawn on each open, about a second of a worker or a few on a long ride, so a few a minute from
 # one address (our default; a rider shares it, the people they share it with open it once).

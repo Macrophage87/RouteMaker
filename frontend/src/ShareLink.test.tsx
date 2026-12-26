@@ -9,6 +9,7 @@ import { RouteSummary, type RouteActionsProps } from "./app/RoutePanel.tsx";
 import { ShareMenu } from "./app/ShareMenu.tsx";
 import type { RouteResponse } from "./lib/api.ts";
 import type { AppMode } from "./lib/appMode.ts";
+import { embedCode } from "./lib/embedCode.ts";
 import { SHARE_KEEP_DEFAULT } from "./lib/sharedRoutes.ts";
 
 const LINK = "https://routemakerdc.com/#q=abc";
@@ -30,7 +31,7 @@ function sheet(mode: AppMode, over: { pressed?: string[]; actions?: Partial<Rout
   const pressed = over.pressed ?? [];
   const press = (what: string) => () => void pressed.push(what);
   const actions: RouteActionsProps = {
-    shown: route(), routedPoints: [], routedLoop: false, federalRoute: [], linkNote: "", shareImage: press("image"),
+    shown: route(), routedPoints: [], routedLoop: false, federalRoute: [], linkNote: "", shareImage: press("image"), copyEmbed: press("embed"),
     keepShown: false, keepForOffline: async () => ({ said: "", kept: false }), keeping: false, keepSpoken: { text: "", count: 0 }, downloadRoute: () => {},
     save: null, savedNote: null,
     share: { route: press("link"), ride: press("ride"), said: { text: "", count: 0 }, box: "", keep: SHARE_KEEP_DEFAULT, onKeep: null },
@@ -62,21 +63,21 @@ test("Go: one Share on the route sheet, offering Send link and Share live", asyn
   assert.deepEqual(pressed, ["link", "live"]);
 });
 
-test("Plan: Share route, Share ride, Share live and Share as image are the one Share's choices; no Copy link", async () => {
+test("Plan: Share route, Share ride, Share live, Share as image and Copy embed code are the one Share's choices; no Copy link", async () => {
   const pressed: string[] = [];
   const screen = await sheet("plan", { pressed });
   assert.equal(screen.all("button", /^Share/).length, 1, "Share live is not beside Start, nor Share as image in More");
   await click(screen.button("Share"));
-  assert.deepEqual(screen.all("button").filter((b) => b.closest(".share-menu-list")).map((b) => b.textContent), ["Share route", "Share ride", "Share live", "Share as image"]);
+  assert.deepEqual(screen.all("button").filter((b) => b.closest(".share-menu-list")).map((b) => b.textContent), ["Share route", "Share ride", "Share live", "Share as image", "Copy embed code"]);
   // Share ride and Share live, which start a ride together, say so in a line shown under each.
   const hints = [...document.querySelectorAll(".share-menu-list .share-choice-hint")].map((h) => h.textContent);
-  assert.deepEqual(hints, ["Others ride this exact route with you leading.", "Sends the link and starts your ride."]);
+  assert.deepEqual(hints, ["Others ride this exact route with you leading.", "Sends the link and starts your ride.", "A live map for your website."]);
   await click(screen.button("Share route"));
-  for (const name of ["Share ride", "Share live", "Share as image"]) {
+  for (const name of ["Share ride", "Share live", "Share as image", "Copy embed code"]) {
     await click(screen.button("Share"));
     await click(screen.button(name));
   }
-  assert.deepEqual(pressed, ["link", "ride", "live", "image"]);
+  assert.deepEqual(pressed, ["link", "ride", "live", "image", "embed"]);
 });
 
 test("Go shows no hints under its choices", async () => {
@@ -155,6 +156,11 @@ test("a link neither shared nor copied is shown in a box to select and copy", as
   const box = screen.get("textbox", "Link") as HTMLInputElement;
   assert.equal(box.value, LINK);
   assert.equal(box.readOnly, true);
+});
+
+test("an embed code not copied is shown in a box named for it", async () => {
+  const screen = await render(<ShareMenu choices={[]} said={{ text: "", count: 1 }} box={embedCode("https://example.org", "a".repeat(32), 900)} />);
+  assert.match((screen.get("textbox", "Embed code") as HTMLInputElement).value, /^<iframe /);
 });
 
 test("Share live, held or right-clicked, shows its QR code (lib/broadcastQr.ts), and says how", async () => {

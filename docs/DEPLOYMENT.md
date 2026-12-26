@@ -1322,7 +1322,12 @@ What the edge does with it (Caddyfile, `@frontend`):
   where CI runs (PLAN.md:246); `tests/test_frontend_edge.py` checks the header
   a live response carries, and skips where the Caddy image is absent. It is
   set on the app's paths only: responses from Django (`/api/*`, `/auth/*`,
-  the admin) carry none.
+  the admin) carry none, but for the pages Django draws whole, which set their own.
+  One of those, `/embed/<id>` (a shared route's map, `core/route_embed.py`), is the
+  only page another site may frame: its policy says `frame-ancestors *` and it sends
+  no `X-Frame-Options`. Neither edge may add a framing header of its own to it. An
+  embed works only while the beta's password is off: its script and base map are
+  behind it.
 - `Referrer-Policy: same-origin`. MapLibre fetches the archive, the glyphs and
   the sprites on the page's own thread, and `/basemap/*` answers only a request
   whose `Origin` or `Referer` is this site (docs/OPERATIONS.md, "What the edge

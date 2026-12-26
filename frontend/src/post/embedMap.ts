@@ -1,0 +1,64 @@
+/**
+ * A shared route's map in another site's frame (core/route_embed.py draws the page and says why; the owner,
+ * 2026-12-26): the line, its start, finish and stops on the site's own base map, fitted to the route. On a phone it
+ * moves with two fingers, and on a computer it zooms with Ctrl and the wheel, so the page around it still scrolls.
+ * Without WebGL the link preview's picture stands in.
+ */
+import "maplibre-gl/dist/maplibre-gl.css";
+import * as maplibregl from "maplibre-gl";
+import { ACKNOWLEDGEMENTS_LINK } from "../lib/mapStyle.ts";
+import { mapGlyphRequest } from "../lib/mapGlyphAssets.ts";
+import { mapStyle } from "./baseMap.ts";
+import { type EmbedData, type EmbedPin, extentOf, pinsOf, readEmbedData } from "./embedData.ts";
+
+// Share as image's colors (app/shareCardRender.ts).
+const LINE = "#1d4ed8";
+const PIN = { start: "#157338", finish: "#b91c1c", stop: "#374151" } as const;
+
+function pinElement({ text, label, kind }: EmbedPin): HTMLElement {
+  const el = document.createElement("div");
+  el.textContent = text;
+  el.setAttribute("role", "img");
+  el.setAttribute("aria-label", label);
+  el.title = label;
+  el.style.cssText = `box-sizing:border-box;width:26px;height:26px;border:3px solid #fff;border-radius:${kind === "finish" ? "4px" : "50%"};background:${PIN[kind]};color:#fff;font-weight:700;font-size:13px;line-height:20px;text-align:center`;
+  return el;
+}
+
+function draw(host: HTMLElement, data: EmbedData): void {
+  const map = new maplibregl.Map({
+    container: host,
+    style: mapStyle(),
+    bounds: extentOf(data.line),
+    // Room at the bottom for the credits, which a phone shows over the map.
+    fitBoundsOptions: { padding: { top: 40, right: 40, left: 40, bottom: Math.min(100, host.clientHeight / 4) }, maxZoom: 16 },
+    attributionControl: false,
+    cooperativeGestures: true,
+    transformRequest: mapGlyphRequest,
+    locale: { "Map.Title": "Map of the route" },
+  });
+  map.addControl(new maplibregl.NavigationControl({ visualizePitch: false, showCompass: false }), "top-right");
+  map.addControl(new maplibregl.AttributionControl({ customAttribution: ACKNOWLEDGEMENTS_LINK }), "bottom-right");
+  for (const pin of pinsOf(data)) new maplibregl.Marker({ element: pinElement(pin) }).setLngLat(pin.at).addTo(map);
+  map.on("load", () => {
+    map.addSource("route", { type: "geojson", data: { type: "Feature", properties: {}, geometry: { type: "LineString", coordinates: data.line } } });
+    const layout = { "line-join": "round", "line-cap": "round" } as const;
+    map.addLayer({ id: "route-casing", type: "line", source: "route", layout, paint: { "line-color": "#ffffff", "line-width": 9 } });
+    map.addLayer({ id: "route-line", type: "line", source: "route", layout, paint: { "line-color": LINE, "line-width": 5 } });
+  });
+}
+
+export function start(doc: Document = document): void {
+  const host = doc.getElementById("embed-map");
+  const data = readEmbedData(doc);
+  if (!host || !data) return;
+  try {
+    draw(host, data);
+  } catch {
+    // No WebGL.
+    const picture = doc.createElement("img");
+    picture.src = data.picture;
+    picture.alt = "Map of the route";
+    host.replaceChildren(picture);
+  }
+}

@@ -5,7 +5,8 @@ already leaves out the query string (`%(U)s`, never `%(r)s`); this takes out wha
 itself and would say where someone is or let a reader open their link later:
 
   /api/rides/<id>, and its alerts' ids       a live ride's link
-  /api/shared-routes/<id>, /s/<id>           a shared route (and the owner's revoke of one)
+  /api/shared-routes/<id>, /s/<id>,          a shared route (and the owner's revoke of one)
+    /embed/<id>
   /mcp/gpx/<token>                           an assistant's GPX download
   /routes/<slug>/photos/send/<token>, and    an assistant's upload link
     /network's figures and files
@@ -40,6 +41,7 @@ REDACTIONS: tuple[tuple[re.Pattern[str], str], ...] = (
         r"/api/\g<me>shared-routes/:id\g<rest>",
     ),
     (re.compile(r"^/s/[^/]+(?P<rest>.*)$"), r"/s/:id\g<rest>"),
+    (re.compile(r"^/embed/[^/]+(?P<rest>.*)$"), r"/embed/:id\g<rest>"),
     (re.compile(r"^/mcp/gpx/.*$"), "/mcp/gpx/:token"),
     (
         re.compile(r"^/(?P<blog>routes|network)/[^/]+/(?P<what>photos|figures|files)/send/.*$"),
