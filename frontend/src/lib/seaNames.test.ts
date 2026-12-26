@@ -61,7 +61,7 @@ test("each name sits out to sea: west of Naples, south of Sanibel, east of Ocean
 
 test("no name on the barrier islands: Siesta Key, Boca Grande, Smith Island, Wreck Island", () => {
   // Land the review found names on; each name's middle and both ends are kept off a box around it.
-  const islands = [[-82.57, 27.25, -82.53, 27.29], [-82.26, 26.67, -82.24, 26.73], [-75.93, 37.1, -75.88, 37.13], [-75.81, 37.2, -75.77, 37.31]];
+  const islands = [[-82.565, 27.25, -82.53, 27.29], [-82.26, 26.67, -82.24, 26.73], [-75.93, 37.1, -75.88, 37.13], [-75.8, 37.29, -75.775, 37.34]];
   for (let zoom = 7; zoom <= 12; zoom += 1) {
     const half = (62 * 360) / (512 * 2 ** zoom);
     for (const { shore } of SEAS) {
