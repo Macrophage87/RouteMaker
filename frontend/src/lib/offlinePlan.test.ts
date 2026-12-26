@@ -10,12 +10,12 @@ import {
   OFFLINE_ROUTE_SAID,
   forgetOfflinePlan,
   offlinePlannable,
-  packForPlan,
   planOffline,
   planOn,
   plannerReachable,
   releaseOfflinePack,
 } from "./offlinePlan.ts";
+import { packForPlan } from "./openPacks.ts";
 import { downloadPack, fetchPackList, keptPacks, type PackStore } from "./regionPack.ts";
 
 const items = new Map<string, string>();

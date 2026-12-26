@@ -464,8 +464,8 @@ Windows with the copy in WSL.</p>
 """
 
 LIMITS = f"""<h2 id="limits">Limits</h2>
-<p>The planner works from Pittsburgh and Baltimore to Richmond and the Shenandoah Valley, and in Southwest
-Florida (one area per route). A long loop can take a while: up to a minute per request on the web, a few minutes on
+<p>The planner works in DC, Maryland, Delaware, Virginia, West Virginia, Pittsburgh and Southwest
+Florida (not joined to the rest, so no route goes between). A long loop can take a while: up to a minute per request on the web, a few minutes on
 your own computer.</p>
 <ul>
 <li><strong>Coverage.</strong> Points outside the areas the site serves are refused.</li>

@@ -13,6 +13,7 @@ filesystem behaviour rather than logic.
 
 from __future__ import annotations
 
+import json
 import os
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
@@ -82,6 +83,20 @@ def test_pruning_never_removes_what_a_symlink_points_at(tmp_path) -> None:
     assert names(root) == [BUILDS[0], BUILDS[3], BUILDS[4]]
     assert (root / "current" / "tiles.tar").is_file()
     assert (root / "previous" / "tiles.tar").is_file()
+
+
+def test_the_build_a_spot_fixed_current_was_copied_from_is_kept(tmp_path) -> None:
+    """Its undo, and what the next `spot_fix_routers` copies. Not the one `previous` was copied
+    from: a new map's swap ends the old one's undo."""
+    root = variant_with_builds(tmp_path / "standard", f"{BUILDS[2]}-1", f"{BUILDS[0]}-1")
+    for base in (BUILDS[2], BUILDS[0]):
+        (root / f"{base}-1").mkdir()
+        (root / f"{base}-1" / "build-config.json").write_text(
+            json.dumps({"spot_fix": {"from": base}})
+        )
+
+    assert prune_builds(root, keep=0) == [BUILDS[0], BUILDS[1], BUILDS[3], BUILDS[4]]
+    assert names(root) == [f"{BUILDS[0]}-1", BUILDS[2], f"{BUILDS[2]}-1"]
 
 
 def test_pruning_a_directory_that_was_never_promoted_keeps_the_newest(tmp_path) -> None:

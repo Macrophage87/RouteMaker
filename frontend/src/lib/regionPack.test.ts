@@ -27,14 +27,13 @@ import {
   stalePacks,
   storedAreas,
   mapDateText,
-  openPack,
   packFor,
   removeAll,
   removePack,
-  ridePacks,
   type PackList,
   type PackStore,
 } from "./regionPack.ts";
+import { openPack, ridePacks } from "./openPacks.ts";
 
 // localStorage, as a phone has it.
 const items = new Map<string, string>();
@@ -204,11 +203,11 @@ test("one download at a time: the same pack joins the one under way, another wai
   const again = downloadPack(pack(list, "dc-nova"), list, slow, store);
   const second = downloadPack(pack(list, "baltimore-somd"), list, slow, store);
   assert.equal(again, first);
-  assert.deepEqual(downloads(), { active: "dc-nova", waiting: ["baltimore-somd"] });
+  assert.deepEqual(downloads(), { active: "dc-nova", waiting: ["baltimore-somd"], got: 0, total: 0 });
   assert.equal(await first, "kept");
   assert.equal(await second, "kept");
   assert.equal(fetches, 2);
-  assert.deepEqual(downloads(), { active: null, waiting: [] });
+  assert.deepEqual(downloads(), { active: null, waiting: [], got: 0, total: 0 });
 });
 
 test("a pack deleted while it downloads is not kept when it lands; Delete all stops the rest", async () => {

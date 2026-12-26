@@ -15,8 +15,9 @@
 #                       (and offroad, mtb, paved and paved-weekend once they exist). The unpacked tiles/ directory is left
 #                       out: Valhalla serves from tiles.tar (tile_extract), verified.
 #   tiles/offline-packs/manifest.json and the packs-<build>/ folder it names
-#                       the region packs for riding off grid (pipeline/offline_packs.py), written
-#                       by the rebuild after each map swap; without them the beta lists none
+#                       the maps for no signal (pipeline/offline_packs.py): a build's squares, or
+#                       the whole packs of a map built before them, written by the rebuild after
+#                       each map swap; without them the beta lists none
 #   elevation/          the .hgt files the routers read at runtime for elevation profiles
 #   basemap/            region.pmtiles, fonts, sprites, and contours.pmtiles once
 #                       scripts/build_contours.py has written it (the Topo lines layer)
@@ -373,10 +374,11 @@ if want photon; then
 	link "$data_root/photon" "$stage/photon"
 fi
 
-# --- region packs for riding off grid ---------------------------------------------------------------
+# --- maps for no signal -----------------------------------------------------------------------------
 # The manifest and the one build folder it names (pipeline/offline_packs.py), at the same path, so
-# the bundle still mirrors DATA_ROOT. Not built at home (no rebuild since they were added): said,
-# and left out.
+# the bundle still mirrors DATA_ROOT. The folder's own list is squares.json, or packs.json for whole
+# packs; every square the manifest names must be there. Not built at home (no rebuild since they
+# were added): said, and left out.
 if want packs; then
 	packs_manifest="$data_root/tiles/offline-packs/manifest.json"
 	packs_dir=""
@@ -384,14 +386,24 @@ if want packs; then
 		packs_dir=$(sed -n 's/^ *"dir": *"\(packs-[0-9]\{8\}T[0-9]\{6\}Z\(-[0-9]*\)\{0,1\}\)",\{0,1\}$/\1/p' "$packs_manifest" | head -n 1)
 	fi
 	if [ -n "$packs_dir" ] && [ -d "$data_root/tiles/offline-packs/$packs_dir" ]; then
-		for f in "$data_root/tiles/offline-packs/$packs_dir"/*.json.gz "$data_root/tiles/offline-packs/$packs_dir/packs.json"; do
+		packs_list=packs.json
+		if grep -q '^ "v": 2,$' "$packs_manifest"; then
+			packs_list=squares.json
+			while IFS= read -r square; do
+				[ -f "$data_root/tiles/offline-packs/$packs_dir/sq-$square.json.gz" ] || die "offline packs: $packs_dir is missing square $square, which the manifest names"
+			done < <(sed -n 's/^ *"\(-\{0,1\}[0-9]\{1,\}_-\{0,1\}[0-9]\{1,\}\)": {$/\1/p' "$packs_manifest")
+		fi
+		for f in "$data_root/tiles/offline-packs/$packs_dir"/*.json.gz "$data_root/tiles/offline-packs/$packs_dir/$packs_list"; do
 			[ -f "$f" ] || die "offline packs: $packs_dir is missing $(basename "$f")"
 			link "$f" "$stage/tiles/offline-packs/$packs_dir/$(basename "$f")"
 		done
+		# What a corridor's junctions are priced from (core/offline_network.py); no build before 2026-12-26 has it.
+		f="$data_root/tiles/offline-packs/$packs_dir/junction-prices.bin"
+		if [ -f "$f" ]; then link "$f" "$stage/tiles/offline-packs/$packs_dir/junction-prices.bin"; fi
 		link "$packs_manifest" "$stage/tiles/offline-packs/manifest.json"
 		note "packs: $packs_dir"
 	else
-		note "WARNING: no region packs at $data_root/tiles/offline-packs (built by the rebuild after a map swap), so the beta lists none; pass --without packs to say so"
+		note "WARNING: no maps for no signal at $data_root/tiles/offline-packs (built by the rebuild after a map swap), so the beta lists none; pass --without packs to say so"
 		without[packs]=1
 	fi
 fi

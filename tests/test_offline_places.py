@@ -129,13 +129,13 @@ SCHEMA = "offline_place_test"
 
 
 @pytest.mark.django_db(transaction=True)
-def test_each_pack_carries_its_own_places_and_an_older_map_none(tmp_path, settings) -> None:
+def test_each_square_carries_its_own_places_and_an_older_map_none(tmp_path) -> None:
     from pipeline.schema import SEGMENT_DDL
 
     with connection.cursor() as cursor:
         cursor.execute(f"DROP SCHEMA IF EXISTS {SCHEMA} CASCADE")
         cursor.execute(f"CREATE SCHEMA {SCHEMA}")
-        # The rebuild's own DDL for the two tables the packs read.
+        # The rebuild's own DDL for the two tables the squares are cut from.
         ddl = SEGMENT_DDL.format(schema=SCHEMA, overview="true")
         for statement in ddl.split(";"):
             if "offline_way (" in statement or "offline_place (" in statement:
@@ -151,31 +151,32 @@ def test_each_pack_carries_its_own_places_and_an_older_map_none(tmp_path, settin
             )
             == 2
         )
-        settings.TILES_DIR = tmp_path
-        found = builder.build_packs(
-            SCHEMA, tmp_path / "offline-packs", "20261203T000000Z", settings.COVERAGE_BBOX
-        )
-        by_id = {p["id"]: p for p in found["packs"]}
-
-        def places(region: str) -> list:
-            graph = json.loads(
-                gzip.decompress(
-                    (tmp_path / "offline-packs" / found["dir"] / by_id[region]["file"]).read_bytes()
-                )
+        # A place is carried only beside a road.
+        with connection.cursor() as cursor:
+            cursor.execute(
+                f"INSERT INTO {SCHEMA}.offline_way (osm_way_id, node_ids, geometry, level2) VALUES"
+                " (1, '{1,2}', ST_GeomFromText('LINESTRING(-77.03 38.9, -77.02 38.9)', 4326), 2),"
+                " (2, '{3,4}', ST_GeomFromText('LINESTRING(-76.6 39.3, -76.61 39.3)', 4326), 2)"
             )
-            assert graph["place_kinds"] == list(KINDS)
-            return [(name, KINDS[kind]) for name, kind, _lon, _lat in graph["places"]]
 
-        assert places("dc-nova") == [("Corner Cafe", "food")]
-        assert places("baltimore-somd") == [("Inner Harbor", "sight")]
-        assert by_id["dc-nova"]["places"] == 1
-        # A map built before the table: packs carry no places, and are still built.
+        def places(build: str) -> dict[str, list]:
+            found = builder.build_packs(SCHEMA, tmp_path / "offline-packs", build)
+            carried = {}
+            for square in found["squares"]:
+                file = tmp_path / "offline-packs" / found["dir"] / f"sq-{square}.json.gz"
+                graph = json.loads(gzip.decompress(file.read_bytes()))
+                assert graph["place_kinds"] == list(KINDS)
+                carried[square] = [(p[0], KINDS[p[1]]) for p in graph["places"]]
+            return carried
+
+        assert places("20261203T000000Z") == {
+            "-309_155": [("Corner Cafe", "food")],
+            "-307_157": [("Inner Harbor", "sight")],
+        }
+        # A map built before the table: squares carry no places, and are still cut.
         with connection.cursor() as cursor:
             cursor.execute(f"DROP TABLE {SCHEMA}.offline_place")
-        again = builder.build_packs(
-            SCHEMA, tmp_path / "offline-packs", "20261203T010000Z", settings.COVERAGE_BBOX
-        )
-        assert all(p["places"] == 0 for p in again["packs"])
+        assert places("20261203T010000Z") == {"-309_155": [], "-307_157": []}
     finally:
         with connection.cursor() as cursor:
             cursor.execute(f"DROP SCHEMA IF EXISTS {SCHEMA} CASCADE")

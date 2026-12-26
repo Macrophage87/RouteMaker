@@ -38,7 +38,13 @@ METRES_PER_MILE = 1609.344
 STATEMENT_TIMEOUT = "20min"
 # Named changes listed in the page (our default).
 ROADS_MAX = 60
-SIDE_TABLES = ("offline_way", "offline_place", "border_crossing")
+SIDE_TABLES = (
+    "offline_way",
+    "offline_place",
+    "offline_barred",
+    "offline_sign",
+    "border_crossing",
+)
 
 
 def _rows(sql: str, params=()) -> list[tuple]:

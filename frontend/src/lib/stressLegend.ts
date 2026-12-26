@@ -25,6 +25,7 @@ import {
   LEGEND_SWATCH_PX,
   MTB_TRAILS_ROUTABLE,
   MTB_TRAIL,
+  MTB_ATV_EDGE,
   MTB_HALO,
   MTB_LEVELS,
   MTB_MIN_ZOOM,
@@ -381,11 +382,11 @@ const signHeight = (strong: boolean) => Math.ceil((MTB_SIGN.diamond.px + 2 * MTB
 
 /**
  * A trail sign (stressStyle.js MTB_SIGN) as the map draws it (lib/mtbSigns.ts), in SVG, centred at (`cx`, `cy`), at
- * its size on the map: its shape in its colour inside the white outline.
+ * its size on the map: its shape in its colour inside the white outline (`edge`: yellow on an ATV trail).
  */
-function sign(shape: string, colour: string, cx: number, cy: number, strong: boolean): ReactElement {
+function sign(shape: string, colour: string, cx: number, cy: number, strong: boolean, edge: string = MTB_SIGN.outlineColor): ReactElement {
   const o = MTB_SIGN.outline;
-  const outline = { stroke: MTB_SIGN.outlineColor, strokeWidth: 2 * o, strokeLinejoin: "miter" as const, paintOrder: "stroke" };
+  const outline = { stroke: edge, strokeWidth: 2 * o, strokeLinejoin: "miter" as const, paintOrder: "stroke" };
   const diamond = (x: number, r: number) => `${x},${-r} ${x + r},0 ${x},${r} ${x - r},0`;
   let parts: ReactElement[];
   if (shape === "circle") parts = [h("circle", { key: "s", r: MTB_SIGN.circle.px / 2, fill: colour, ...outline })];
@@ -398,13 +399,13 @@ function sign(shape: string, colour: string, cx: number, cy: number, strong: boo
     // Both outlines first, then both fills, so the second diamond's outline does not cut into the first.
     const both = [-gap / 2, gap / 2].map((x) => diamond(x, px / 2));
     parts = [
-      ...both.map((points, i) => h("polygon", { key: `o${i}`, points, fill: MTB_SIGN.outlineColor, ...outline })),
+      ...both.map((points, i) => h("polygon", { key: `o${i}`, points, fill: edge, ...outline })),
       ...both.map((points, i) => h("polygon", { key: `f${i}`, points, fill: colour })),
     ];
   } else {
     const { px, stroke } = MTB_SIGN.ring;
     parts = [
-      h("circle", { key: "o", r: px / 2, fill: "none", stroke: MTB_SIGN.outlineColor, strokeWidth: stroke + 2 * o }),
+      h("circle", { key: "o", r: px / 2, fill: "none", stroke: edge, strokeWidth: stroke + 2 * o }),
       h("circle", { key: "s", r: px / 2, fill: "none", stroke: colour, strokeWidth: stroke }),
     ];
   }
@@ -414,8 +415,10 @@ function sign(shape: string, colour: string, cx: number, cy: number, strong: boo
 /**
  * The mountain-bike trail's swatch (452a): its white edge and solid brown line at the map's widths, on a strip of the base
  * map's earth colour, with its ring sign in the middle, as the map draws them, so they read in a dark panel too.
+ * `atv`: the yellow edge of a trail shared with ATVs.
  */
-export function MtbTrailSwatch({ strong }: { strong: boolean }): ReactElement {
+export function MtbTrailSwatch({ strong, atv = false }: { strong: boolean; atv?: boolean }): ReactElement {
+  const edge = atv ? MTB_ATV_EDGE : MTB_HALO.color;
   const paint = mtbTrailPaint(strong);
   const height = signHeight(strong);
   const y = height / 2;
@@ -423,9 +426,9 @@ export function MtbTrailSwatch({ strong }: { strong: boolean }): ReactElement {
     "svg",
     { width: SVG_WIDTH, height, "aria-hidden": "true", className: "mtb-trail-swatch" },
     h("rect", { x: X1, y: y - 6, width: LEGEND_SWATCH_PX, height: 12, rx: 2, fill: MTB_TRAIL.legendGround }),
-    line(y, MTB_HALO.color, mtbTrailHaloPaint(strong)["line-width"]),
+    line(y, edge, mtbTrailHaloPaint(strong)["line-width"]),
     line(y, paint["line-color"], paint["line-width"]),
-    sign("ring", paint["line-color"], (X1 + X2) / 2, y, strong),
+    sign("ring", paint["line-color"], (X1 + X2) / 2, y, strong, edge),
   );
 }
 
@@ -717,7 +720,7 @@ export function MtbTrailLegend(): ReactElement | null {
     "div",
     { className: "mtb-trail-legend" },
     h(LegendBox, { id: `${id}-mtb`, name: MTB_KEY_TITLE, group: "mtb" }, [
-      h("ul", { key: "rows", className: "legend" }, ...mtbRows(faded, keysId(id))),
+      h("ul", { key: "rows", className: "legend" }, ...mtbRows(faded, keysId(id)), h("li", { key: "atv" }, h(MtbTrailSwatch, { strong: accessibilityOn(), atv: true }), h("span", { className: "stress-name" }, MTB_ATV_KEY))),
       h(LegendFilterBar, { key: "bar", id, hint: GO_KEY_HINT, keys: GO_KEY_KEYS, groups: ["mtb"], name: MTB_KEY_TITLE, showAll: GO_KEY_SHOW_ALL }),
     ]),
   );
@@ -875,16 +878,22 @@ export function GoMapKey({ stations, stationColours, levels = true, zoom = null 
 /** The map key's heading and its hint (the owner, 2026-10-19). */
 export const MTB_MAP_KEY_TITLE = "Mountain-bike trails";
 export const MTB_MAP_KEY_HINT = "Tap a trail for details";
+/** The yellow edge's words in both keys (stressStyle.js MTB_ATV_EDGE; the owner, 2026-12-26). */
+export const MTB_ATV_KEY = "Shared with ATVs";
 
 /** The key's short names: the level and its colour, as the legend's rows and the road panel say it. */
 export function mtbMapKeyRows(): { key: string; name: string }[] {
-  return [{ key: "unrated", name: "Unrated" }, ...MTB_LEVELS.map((l) => ({ key: String(l.level), name: `${l.level} ${l.name[0].toUpperCase()}${l.name.slice(1)}` }))];
+  return [
+    { key: "unrated", name: "Unrated" },
+    ...MTB_LEVELS.map((l) => ({ key: String(l.level), name: `${l.level} ${l.name[0].toUpperCase()}${l.name.slice(1)}` })),
+    { key: "atv", name: MTB_ATV_KEY },
+  ];
 }
 
 /**
  * The mountain-bike trails' key on the map itself (the owner, 2026-10-19: "Mountain bike trails need to have a
  * key on the map"): while their layer is on and the map is close enough in to draw them (`drawn`), a small box
- * in the map's corner with each look (the unrated brown line, then each level, each with its sign) and its short name, and that a
+ * in the map's corner with each look (the unrated brown line, each level, each with its sign, then the ATV trails' yellow edge) and its short name, and that a
  * tap on a trail tells more. Not a control: it has nothing to press. Layers keeps the long words.
  */
 export function MtbMapKey({ drawn }: { drawn: boolean }): ReactElement | null {
@@ -904,7 +913,7 @@ export function MtbMapKey({ drawn }: { drawn: boolean }): ReactElement | null {
         h(
           "li",
           { key: r.key },
-          i === 0 ? h(MtbTrailSwatch, { strong }) : h(MtbLevelSwatch, { shape: MTB_LEVELS[i - 1], strong }),
+          i > 0 && MTB_LEVELS[i - 1] ? h(MtbLevelSwatch, { shape: MTB_LEVELS[i - 1], strong }) : h(MtbTrailSwatch, { strong, atv: r.key === "atv" }),
           h("span", null, r.name),
         ),
       ),

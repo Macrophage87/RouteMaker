@@ -389,6 +389,11 @@ export interface StopsMap {
 
 type FetchLike = (url: string, init?: RequestInit) => Promise<Response>;
 
+/** After a failure the same stops wait this long before a move asks again, twice as long at each failure, to 30 s. */
+const RETRY_MS = 4_000;
+const RETRY_MOST_MS = 30_000;
+const LOST_MS = 30_000;
+
 /**
  * Add the layer and keep it to the view: asked again when a move leaves the snapped box, nothing below the rail
  * zoom, and hidden while both rail switches are off. A failed answer (no schedule: 503) leaves the map as it was.
@@ -406,6 +411,13 @@ export function attachTransitStops(
   let stops: readonly MapStop[] = [];
   let thinnedBy = "";
   let ask: AbortController | null = null;
+  /** The box on its way, or "", and until when it is waited for: a request the network lost is asked again. */
+  let pending = "";
+  let waitUntil = 0;
+  /** The box that last failed, when it may be asked again, and how long the next failure waits. */
+  let failed = "";
+  let retryAt = 0;
+  let wait = RETRY_MS;
   if (!map.hasImage(STOP_ICON)) {
     const { width, height, data, pixelRatio } = diamondIcon(ratio, darkMapOn());
     map.addImage(STOP_ICON, { width, height, data }, { pixelRatio });
@@ -451,20 +463,36 @@ export function attachTransitStops(
     const b = map.getBounds();
     const box = on ? stopsBox(b.getWest(), b.getSouth(), b.getEast(), b.getNorth(), map.getZoom()) : null;
     if (!box) return;
+    // The same stops already on their way: left to come. A ride's camera moves every second, and asking again each time
+    // meant that no answer slower than that ever came (the v0.51.0 battery review).
+    if (box === pending && Date.now() < waitUntil) return;
     // Back at the stops drawn too: an answer still to come for elsewhere would replace them.
     ask?.abort();
-    if (box === asked) return;
+    pending = "";
+    if (box === asked || (box === failed && Date.now() < retryAt)) return;
+    if (box !== failed) wait = RETRY_MS;
+    pending = box;
+    waitUntil = Date.now() + LOST_MS;
     const mine = (ask = new AbortController());
+    const refused = () => {
+      if (mine.signal.aborted) return;
+      pending = "";
+      failed = box;
+      retryAt = Date.now() + wait;
+      wait = Math.min(wait * 2, RETRY_MOST_MS);
+    };
     fetchImpl(`/api/transit/stops?${box}`, { headers: { Accept: "application/json" }, signal: mine.signal })
       .then((r) => (r.ok ? r.json() : null))
       .then((body: { stops?: MapStop[] } | null) => {
-        if (mine.signal.aborted || !Array.isArray(body?.stops)) return;
-        // Remembered only when answered, so a refusal (429, 503) is asked again at the next move.
+        if (mine.signal.aborted) return;
+        // Remembered only when answered, so a refusal (429, 503) is asked again at a move a little later.
+        if (!Array.isArray(body?.stops)) return refused();
+        pending = failed = "";
         asked = box;
         stops = body.stops;
         draw();
       })
-      .catch(() => {});
+      .catch(refused);
   }
   map.on("moveend", sync);
   sync();
