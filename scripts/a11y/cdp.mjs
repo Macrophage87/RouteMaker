@@ -120,13 +120,14 @@ export async function newPage(b, { width = 1280, height = 900, mobile = false, c
   return page;
 }
 
-export async function media(page, { scheme = "light", forced = false } = {}) {
+/** `motion`: "reduce" (the checks: nothing mid-animation) or "no-preference", as most riders' phones are set. */
+export async function media(page, { scheme = "light", forced = false, motion = "reduce" } = {}) {
   await page.s("Emulation.setEmulatedMedia", {
     media: "",
     features: [
       { name: "prefers-color-scheme", value: scheme },
       { name: "forced-colors", value: forced ? "active" : "none" },
-      { name: "prefers-reduced-motion", value: "reduce" },
+      { name: "prefers-reduced-motion", value: motion },
     ],
   });
 }
