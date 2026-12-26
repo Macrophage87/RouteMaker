@@ -415,6 +415,23 @@ def test_a_graph_too_old_to_mark_them_is_known_by_its_build_with_no_look(live_ma
 
 
 @pytest.mark.django_db
+def test_a_new_graph_over_tables_that_mark_none_keeps_off_them(live_map, monkeypatch):
+    """Between a map's files and its tables, the new graph can serve over the old tables."""
+    from core import routing
+    from core.models import ValhallaUpstream
+
+    assert _sent(monkeypatch, "mtb", "route", ASKED) == ASKED
+    ValhallaUpstream.objects.create(variant="mtb", build_id="20261225T141750Z")
+    with CaptureQueriesContext(connection) as queries:
+        sent = _sent(monkeypatch, "mtb", "route", ASKED)
+    assert sent["costing_options"]["bicycle"]["exclude_tolls"] is True
+    assert all(p["search_filter"] == {"exclude_toll": True} for p in sent["locations"])
+    assert len(queries) == 1
+    with routing.atv_trails(True):
+        assert _sent(monkeypatch, "mtb", "route", ASKED) == ASKED
+
+
+@pytest.mark.django_db
 def test_no_table_or_no_column_marks_none(live_map, monkeypatch):
     _swap_in(live_map, "atv")
     with connection.cursor() as cursor:
