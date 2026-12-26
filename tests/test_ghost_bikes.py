@@ -56,7 +56,7 @@ def test_a_new_one_reaches_the_app_without_our_evidence():
 
 @pytest.mark.parametrize("status", ["unverified", "removed", "unplaced"])
 def test_only_a_standing_one_is_shown(status):
-    assert mod.merge([on_map()], [{**NEW, "status": status}]) == [on_map()]
+    assert mod.merge([on_map(50)], [{**NEW, "status": status}]) == [on_map(50)]
 
 
 def test_the_lists_name_wins_on_the_element_it_names_and_the_input_is_kept():
@@ -75,10 +75,11 @@ def test_an_element_gone_from_the_map_adds_nothing():
     "mapped, joined",
     [
         (on_map(4, "alice example"), True),  # the same name, 1,500 ft from the corner we have
+        (on_map(4, "Al Example Jr."), True),
         (on_map(5, "Alice Example"), False),
         (on_map(0.4), True),  # no name, 150 ft away
         (on_map(0.5), False),
-        (on_map(0, "Bob Example"), False),  # another rider's, on the same corner
+        (on_map(0, "Alice Other"), False),  # another rider's, on the same corner
     ],
 )
 def test_one_a_mapper_adds_later_is_not_drawn_twice(mapped, joined):
@@ -125,13 +126,30 @@ def test_an_element_or_an_id_listed_twice_stops_the_build(tmp_path):
             mod.load(path)
 
 
-def test_the_apps_file_holds_the_lists_standing_ones():
-    """ghost-bikes-found.json was changed without running the builder."""
+def test_marking_a_mapped_one_removed_takes_it_off_the_map():
+    entry = {"id": "ghost-a", "osm": "n1", "status": "removed"}
+    assert mod.merge([on_map(0, "Alice Example"), on_map(9, osm="n2")], [entry]) == [
+        on_map(9, osm="n2")
+    ]
+
+
+def test_an_unverified_one_names_the_bike_a_mapper_adds():
+    entry = {**without("about"), "status": "unverified", "links": []}
+    assert mod.merge([on_map()], [entry]) == [on_map(0, "Alice Example")]
+
+
+def test_the_apps_file_holds_the_list():
+    """A failure here: ghost-bikes-found.json was changed without running the builder."""
     app = json.loads((build_places.OUT.with_name(build_places.GHOST_BIKES_NAME)).read_text())
+    points = {p["id"]: p for p in app["points"]}
     found = mod.load()
-    osm = [{k: p[k] for k in ("id", "x", "y")} for p in app["points"] if p["id"][0] != "g"]
-    ours = {p["id"]: p for p in mod.merge(osm, found)}
-    for p in app["points"]:
-        if "a" in p or p["id"][0] == "g":
-            assert p == ours[p["id"]]
-    assert {p["id"] for p in app["points"]} == set(ours)
+    new = {p["id"]: p for p in mod.merge([], found)}
+    assert {i for i in points if i.startswith("ghost-")} <= set(new)
+    for i, p in new.items():
+        assert points.get(i, p) == p
+    for e in found:
+        if e.get("osm") in points:
+            assert e["status"] != "removed"
+            shown = points[e["osm"]]
+            assert mod._details(e) == {k: shown[k] for k in mod._details(e)}
+            assert ("a" in shown, "l" in shown) == ("about" in e, bool(e.get("links")))

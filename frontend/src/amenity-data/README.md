@@ -168,7 +168,7 @@ bikes that were not in the old file. The next refresh builds both from the extra
 | water-restrooms.json | 5,623 | 371,582 | `661572757485521c1f96ebca89b6fa36e7f02c148fb884d923f90a73972d6dcc` |
 | food.json | 35,835 | 5,151,477 | `5b5429781002148f73aba3de1f21cdf6cee73e092543778f3576a30793d4e6f9` |
 | places.json (2026-12-26, above) | 4,716 | 508,774 | `a7ecf3f712e96a19aca4c92bd7bc7fa6d48604e7d0273fd728743e48527ade67` |
-| ghost-bikes.json (2026-12-26, above) | 60 | 39,252 | `25417b74cb671f7a25aa77ce6cdf2d5dbcf7d489b5aa1f7fbc85074cdbdfdb84` |
+| ghost-bikes.json (2026-12-26, above) | 60 | 37,576 | `33d7f834bcf13f6dbd689dc1c9462f6f4a6449d0d74bc262ab4e3cf6df54e20f` |
 | trail-miles.json (2026-12-26, below) | 203 markers | 100,461 | `6a4c61e579554fd423b8183a0ecdf0082a7924061c838b8d4cc0511c4a34c168` |
 | bike-parking.json | 8,827 | 468,941 | `1eb6cb28a57f9d5dbdbef615f7bb7e0c7c103f0ba34f8c9549aa2e032829327e` |
 | campsites.json | 488 | 75,641 | `dc22911ea34e04aea399ac2ff336479c11261d4538a56a11144eccb1c7eea559` |
@@ -324,15 +324,15 @@ OpenStreetMap's:
 | `id` | `ghost-...`, ours |
 | `osm` | the OpenStreetMap ghost bike the entry adds to; its `name` wins. Left out on one OpenStreetMap misses |
 | `name` | the person's name, left out when no source gives it |
-| `status` | `standing`: a source from 2021 or later shows it, or OpenStreetMap has it. `unverified`: older or thinner word. `unplaced`: no source says where. `removed`: a source says so. Only `standing` is shown |
+| `status` | `standing`: a source from 2021 or later shows it, or OpenStreetMap has it. `unverified`: older or thinner word. `unplaced`: no source says where. `removed`: a source says so. Only `standing` is added to the map; `removed` takes OpenStreetMap's off it |
 | `lat`, `lon`, `placement` | where, and how that was found; often the corner or the block, not the bike's own spot |
 | `about` | at most 35 words: who the person was, where and when, only as its links say. No injuries, blame, drivers or family names, and no age for anyone under 18 |
 | `links` | at most 3 pages, news first |
 | `last_seen`, `sources`, `notes` | our evidence, never shown |
 
 A cyclist's death is not a ghost bike: an entry needs a source that says one was put there. When a mapper
-adds one to OpenStreetMap, the build joins the two: the same name within 1,600 ft (500 m), or an unnamed
-one within 160 ft (50 m) (our defaults, unmeasured). To add one, or to mark one gone, change this file and
+adds one to OpenStreetMap, the build joins the two: the same surname within 1,600 ft (500 m), or an unnamed
+one within 160 ft (50 m) (our defaults, unmeasured); an `unverified` one is then shown too. To add one, or to mark one gone, change this file and
 run `scripts/build_places.py`.
 
 ### Status

@@ -21,7 +21,8 @@
      "publisher": "Metropolitan Police Department",
      "date": "2025-01-06"
     }
-   ]
+   ],
+   "notes": "Spelled as on the memorial (OpenStreetMap: inscription); police and news write Alexander."
   },
   {
    "id": "ghost-alice-swanson",
@@ -49,7 +50,7 @@
      "date": "2008-12-22"
     }
    ],
-   "notes": "A first bike was reported taken away (2011; 2017); OpenStreetMap mapped one here later."
+   "notes": "A bike was reported taken away in 2011; OpenStreetMap mapped one here later."
   },
   {
    "id": "ghost-allison-allie-hart",
@@ -90,8 +91,7 @@
      "publisher": "Connection Newspapers",
      "date": "2015-09-09"
     }
-   ],
-   "notes": "OpenStreetMap's name: Andrew Gooden."
+   ]
   },
   {
    "id": "ghost-armando-martinez-ramos",
@@ -194,12 +194,6 @@
      "title": "VCU student Corey Frazier killed biking in the Fan",
      "publisher": "WTVR CBS 6",
      "date": "2018-02-26"
-    },
-    {
-     "url": "https://rvamag.com/news/community/a-ghost-bike-memorials-removal-and-what-it-means-for-the-community.html",
-     "title": "A Ghost Bike Memorial's Removal, And What It Means For The Community",
-     "publisher": "RVA Magazine",
-     "date": "2019-01-31"
     }
    ]
   },
@@ -217,7 +211,7 @@
      "date": "2017-05-12"
     }
    ],
-   "notes": "A first bike was reported taken away (2011; 2017); OpenStreetMap mapped one here later."
+   "notes": "A bike was reported taken apart in October 2017 (PoPville); OpenStreetMap mapped one here in 2026."
   },
   {
    "id": "ghost-dave-salovesh",
@@ -245,7 +239,7 @@
    "osm": "n9334843004",
    "name": "Dr. Albert Varacallo",
    "status": "standing",
-   "about": "A medical doctor, killed while riding his bike in DuBois, Pennsylvania, on July 8, 2010.",
+   "about": "Killed while riding his bike in DuBois, Pennsylvania, on July 8, 2010.",
    "links": [
     {
      "url": "https://bikepgh.org/2010/09/22/video-dr-albert-varacallo-memorial-ride-and-ghost-bikes-installation/",
@@ -308,7 +302,8 @@
      "publisher": "Bike Delaware",
      "date": "2015-11-23"
     }
-   ]
+   ],
+   "notes": "Spelled as in OpenStreetMap; Bike Delaware writes Eloy Sandoval."
   },
   {
    "id": "ghost-fatima-del-carmen-alvarez-romero",
@@ -368,7 +363,8 @@
      "publisher": "FOX 5 DC",
      "date": "2015-12-29"
     }
-   ]
+   ],
+   "notes": "Full name from Montgomery Community Media, quoting the police (archive.mymcmedia.org/?p=231702)."
   },
   {
    "id": "ghost-geormond-geo-morton",
@@ -443,8 +439,7 @@
      "publisher": "DCist",
      "date": "2018-07-09"
     }
-   ],
-   "notes": "OpenStreetMap's name: Jeffrey Long."
+   ]
   },
   {
    "id": "ghost-jerrell-robert-elliott",
@@ -478,7 +473,7 @@
      "says": "Listing names him Jerrell Robert Elliot"
     }
    ],
-   "notes": "OpenStreetMap's name: J. Robert Elliott."
+   "notes": "DCist spells the surname Elliot."
   },
   {
    "id": "ghost-jim-pagels",
@@ -544,7 +539,7 @@
    "osm": "n11214923823",
    "name": "Lanie Kruszewski",
    "status": "standing",
-   "about": "An avid cyclist who loved the outdoors, killed while riding home from work on River Road in Richmond on July 29, 2012.",
+   "about": "Killed while riding on River Road in Richmond in July 2012.",
    "links": [
     {
      "url": "https://www.12onyourside.com/story/23043460/memorial-ride-for-lanie-kruszewski/",
@@ -552,26 +547,21 @@
      "publisher": "WWBT NBC12",
      "date": "2013-08-05"
     }
-   ]
+   ],
+   "notes": "Taken away in January 2019 (WTVR), and OpenStreetMap mapped one here in 2023."
   },
   {
    "id": "ghost-lilly-glaubach",
    "osm": "n11183165120",
    "name": "Lilly Glaubach",
    "status": "standing",
-   "about": "A Pine View School student, struck while riding her bicycle near East Bay Street and Old Venice Road in Osprey on August 16, 2022. She died 11 days later.",
+   "about": "A Pine View School student, struck while riding her bicycle near East Bay Street and Old Venice Road in Osprey in August 2022. She died 11 days later.",
    "links": [
     {
      "url": "https://www.yahoo.com/news/lillys-legacy-family-friends-dedicate-080006956.html",
      "title": "'Lilly's legacy': Family, friends dedicate art garden to late Pine View School student",
      "publisher": "Sarasota Herald-Tribune, via Yahoo",
      "date": "2023-05-19"
-    },
-    {
-     "url": "https://www.mysuncoast.com/2025/02/13/this-tragedy-can-help-other-people-florida-senator-works-get-lilly-glaubach-act-passed-this-year",
-     "title": "'This tragedy can help other people:' Florida Senator works to get Lilly Glaubach Act passed this year",
-     "publisher": "WWSB",
-     "date": "2025-02-12"
     }
    ],
    "sources": [
@@ -580,8 +570,7 @@
      "read": "2026-12-26",
      "says": "Sarasota Herald-Tribune reprint, Oct 2022: a memorial for Lilly Glaubach has been created at East Bay St and Old Venice Rd in Osprey"
     }
-   ],
-   "notes": "OpenStreetMap's name: Lilly."
+   ]
   },
   {
    "id": "ghost-malik-habib",
@@ -679,7 +668,7 @@
    "osm": "n9233729701",
    "name": "Michael Hughes",
    "status": "standing",
-   "about": "Killed after being struck while riding north on Falls Road near 36th Street in Hampden on June 17, 2019. He died a week later, on June 24.",
+   "about": "Struck while riding north on Falls Road near 36th Street in Hampden on June 17, 2019. He died a week later, on June 24.",
    "links": [
     {
      "url": "https://baltimorebrew.com/2019/06/28/bicyclist-struck-by-a-truck-on-falls-road-in-hampden-dies/",
@@ -721,12 +710,6 @@
      "title": "Family, friends and cyclists remember Krasnopoler – and pledge to fight for him",
      "publisher": "Baltimore Brew",
      "date": "2012-02-27"
-    },
-    {
-     "url": "https://www.jhunewsletter.com/article/2011/03/student-cyclist-injured-in-automobile-collision-57996",
-     "title": "Student cyclist injured in automobile collision",
-     "publisher": "The Johns Hopkins News-Letter",
-     "date": "2011-03-03"
     }
    ],
    "sources": [
@@ -740,8 +723,7 @@
      "read": "2026-12-26",
      "says": "Lists him as Nathan Krasnopoler"
     }
-   ],
-   "notes": "OpenStreetMap's name: Nathan Kasnopoler."
+   ]
   },
   {
    "id": "ghost-nijad-huseynov",
@@ -783,8 +765,7 @@
      "publisher": "CBS Baltimore",
      "date": "2016-07-17"
     }
-   ],
-   "notes": "OpenStreetMap's name: Oscar Osorio."
+   ]
   },
   {
    "id": "ghost-peter-black",
@@ -813,15 +794,9 @@
      "title": "Richmond biking community remembers cyclist killed in New York",
      "publisher": "The Commonwealth Times",
      "date": "2019-07-02"
-    },
-    {
-     "url": "https://nyc.streetsblog.org/2026/02/25/business-improvement-district-removes-memorial-to-killed-cyclist-robyn-hightman-ghost-bike",
-     "title": "'Heartbreaking': Midtown Biz Group Removes Memorial To Beloved Cyclist",
-     "publisher": "Streetsblog NYC",
-     "date": "2026-02-25"
     }
    ],
-   "notes": "Not where they were killed: a memorial in Richmond, their home. In a photograph of 2026-10-04 (commons.wikimedia.org, File:Robyn Hightman Memorial.jpg)."
+   "notes": "Not where they were killed: a memorial in Richmond, their home. In a photograph of 2026-10-04 (commons.wikimedia.org, File:Robyn Hightman Memorial.jpg), after Streetsblog NYC (2026-02-25) said a ghost bike in Virginia had been removed."
   },
   {
    "id": "ghost-rui-hui-lin",
@@ -848,8 +823,7 @@
      "publisher": "BikePGH",
      "date": "2009-08-06"
     }
-   ],
-   "notes": "OpenStreetMap's name: Ruihui Lin."
+   ]
   },
   {
    "id": "ghost-sarah-debbink-langenkamp",
@@ -870,8 +844,7 @@
      "publisher": "WTOP News",
      "date": "2025-10-13"
     }
-   ],
-   "notes": "OpenStreetMap's name: Sarah Langenkamp."
+   ]
   },
   {
    "id": "ghost-shawn-o-donnell",
@@ -891,12 +864,6 @@
      "title": "Ghost Bike Memorials Honor Cyclists Struck, Killed in DC",
      "publisher": "NBC4 Washington",
      "date": "2022-07-23"
-    },
-    {
-     "url": "https://www.gwhatchet.com/2022/07/20/cyclist-killed-in-collision-with-dump-truck-outside-of-lafayette-hall/",
-     "title": "Cyclist killed in collision with dump truck outside of Lafayette Hall",
-     "publisher": "The GW Hatchet",
-     "date": "2022-07-20"
     }
    ]
   },
@@ -912,12 +879,6 @@
      "title": "Friends, family, strangers gather to remember Susan Hicks",
      "publisher": "The Pitt News",
      "date": "2016-10-22"
-    },
-    {
-     "url": "https://pittnews.com/article/64530/news/pitt-community-mourn-death-of-cyclist-adviser/",
-     "title": "Pitt, community mourn death of adviser, cyclist",
-     "publisher": "The Pitt News",
-     "date": "2015-10-24"
     },
     {
      "url": "https://bikepgh.org/2022/10/17/oct-21-raise-a-glass-to-rededicate-the-ghost-bike-memorial-to-susan-hicks/",
@@ -1030,7 +991,7 @@
    "lat": 39.109334,
    "lon": -77.212386,
    "placement": "Crosswalk over the entrance ramp to Sam Eig Highway from Great Seneca Highway, Gaithersburg (coordinates from ghostbikes.org)",
-   "about": "Two white bikes, one at each end of this crosswalk. Alexis was struck here on June 4, 1997, and Codi on August 5, 2009.",
+   "about": "Two white bikes, one at each end of this crosswalk, for two girls struck here: Alexis, who died in June 1997, and Codi, who died in August 2009.",
    "links": [
     {
      "url": "https://ghostbikes.org/ghostbikes.org/gaithersburg/alexis-diane-smith/index.html",
@@ -1148,7 +1109,8 @@
     {
      "url": "https://www.tampabay28.com/news/region-sarasota-manatee/ghost-bike-placed-in-bradenton-where-cyclist-craig-prather-was-killed-by-a-driver-in-the-bike-lane",
      "title": "Ghost bike placed in Bradenton where cyclist Craig Prather was killed by a driver in the bike lane",
-     "publisher": "Tampa Bay 28"
+     "publisher": "Tampa Bay 28",
+     "date": "2026-09-13"
     },
     {
      "url": "https://www.mysuncoast.com/2026/09/15/ghost-bike-memorial-marks-site-cyclists-death/",
@@ -1249,12 +1211,6 @@
      "title": "University of Maryland student struck and killed on bike in North Bethesda",
      "publisher": "FOX 5 DC",
      "date": "2022-06-01"
-    },
-    {
-     "url": "https://nbcwashington.com/news/local/bicyclist-struck-and-killed-in-bethesda-was-studying-journalism-at-umd/3068202/",
-     "title": "Bicyclist Struck and Killed in Bethesda Was Studying Journalism at UMD",
-     "publisher": "NBC4 Washington",
-     "date": "2022-06-02"
     }
    ],
    "last_seen": "2023-11",
@@ -1399,7 +1355,8 @@
     {
      "url": "https://www.wtvr.com/news/local-news/jonah-holland-celebration-of-life-lewis-ginter-botanical-garden",
      "title": "The beautiful way Lewis Ginter Botanical Garden is celebrating the life of Jonah Holland",
-     "publisher": "WTVR CBS 6"
+     "publisher": "WTVR CBS 6",
+     "date": "2022-10-02"
     },
     {
      "url": "https://www.wtvr.com/news/local-news/jonah-holland-obit-august-15-2022",
@@ -1548,7 +1505,7 @@
    "lat": 39.069321,
    "lon": -77.062229,
    "placement": "Georgia Avenue (MD 97) at Janet Road, Glenmont/Wheaton (OSM intersection node)",
-   "about": "Struck while crossing Georgia Avenue with his bike at Janet Road in Wheaton on October 23, 2022. His family and friends placed the ghost bike in March 2023.",
+   "about": "Killed while crossing Georgia Avenue with his bike at Janet Road in Wheaton in October 2022. His family and friends placed the ghost bike in March 2023.",
    "links": [
     {
      "url": "https://wjla.com/news/local/family-william-villavicencio-montgomery-county-ghost-bike-teen-killed-hit-run-create-memorial-ask-for-safety-increase-dmv-pedestrian-biker-vision-zero",

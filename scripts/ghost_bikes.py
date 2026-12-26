@@ -7,8 +7,8 @@ riders know the person", and, for its card, "news articles, etc, maybe a short s
 `frontend/src/amenity-data/ghost-bikes-found.json` holds one entry per bike (frontend/src/
 amenity-data/README.md gives its fields). An entry with "osm" adds the person's name, a short text
 and links to a ghost bike OpenStreetMap has; any other is one OpenStreetMap misses, and needs a
-source that says a ghost bike was put there: a cyclist's death is not one. Only a "standing" entry
-reaches the app, and none of the evidence does (`sources`, `placement`, `notes`).
+source that says a ghost bike was put there: a cyclist's death is not one. Only a "standing" one is
+added to the map, and none of the evidence reaches the app (`sources`, `placement`, `notes`).
 
 `load` reads and checks the list; `merge` returns the app's points.
 """
@@ -115,14 +115,20 @@ def _details(e: dict) -> dict:
     return d
 
 
+def _words(name: str | None) -> list[str]:
+    return [w for w in re.findall(r"\w+", (name or "").casefold()) if w not in ("jr", "sr")]
+
+
 def _mapped_as(e: dict, points: Iterable[dict]) -> dict | None:
-    """The OpenStreetMap ghost bike that is entry `e`, once a mapper has added it."""
-    name = (e.get("name") or "").casefold()
+    """The OpenStreetMap ghost bike that is entry `e`, once a mapper has added it: the same surname
+    ("Jake Cassell" is 'Jacob "Jake" Cassell'), or no name."""
     near = []
     for p in points:
         away = water._metres(e["lon"], e["lat"], p["x"], p["y"])
-        named = (p.get("n") or "").casefold()
-        if away <= (SAME_NAME_M if named else NO_NAME_M) and named in ("", name):
+        mapped = _words(p.get("n"))
+        if away <= (SAME_NAME_M if mapped else NO_NAME_M) and (
+            not mapped or mapped[-1] in _words(e.get("name"))
+        ):
             near.append((away, p))
     return min(near, key=lambda found: found[0])[1] if near else None
 
@@ -131,24 +137,24 @@ def merge(osm_points: Sequence[dict], found: Iterable[dict]) -> list[dict]:
     """OpenStreetMap's ghost bikes with the list's names, texts and links, then the ones it misses.
 
     `osm_points` are the app's points (id, x, y, maybe n); they are not changed. The list's name
-    wins. An entry whose OpenStreetMap element is gone from the map adds nothing."""
-    points = [dict(p) for p in osm_points]
+    wins. An entry whose OpenStreetMap element is gone from the map adds nothing, and a "removed"
+    one takes its element off. An "unverified" one is shown once a mapper has added it."""
+    found = list(found)
+    gone = {e["osm"] for e in found if "osm" in e and e["status"] == "removed"}
+    points = [dict(p) for p in osm_points if p["id"] not in gone]
     by_id = {p["id"]: p for p in points}
-    standing = [e for e in found if e["status"] == "standing"]
-    listed = {e["osm"] for e in standing if "osm" in e}
-    for e in standing:
-        if "osm" in e and e["osm"] in by_id:
-            by_id[e["osm"]].update(_details(e))
+    listed = {e["osm"] for e in found if "osm" in e}
     added = []
-    for e in standing:
+    for e in found:
         if "osm" in e:
-            continue
-        free = (p for p in points if p["id"] not in listed)
-        if twin := _mapped_as(e, free):
-            twin.update(_details(e))
-            listed.add(twin["id"])
-        else:
-            added.append(
-                {"id": e["id"], "x": round(e["lon"], 5), "y": round(e["lat"], 5), **_details(e)}
-            )
+            if e["osm"] in by_id:
+                by_id[e["osm"]].update(_details(e))
+        elif e["status"] in ("standing", "unverified"):
+            if twin := _mapped_as(e, (p for p in points if p["id"] not in listed)):
+                twin.update(_details(e))
+                listed.add(twin["id"])
+            elif e["status"] == "standing":
+                added.append(
+                    {"id": e["id"], "x": round(e["lon"], 5), "y": round(e["lat"], 5), **_details(e)}
+                )
     return points + sorted(added, key=lambda p: p["id"])
