@@ -1,22 +1,34 @@
 /**
- * THE GULF'S NAME. The owner, 2026-12-26: "The gulf of Mexico isn't marked on the map". The base map names a sea at one
- * point only, and the Gulf's is about 450 miles west of Florida, outside the tiles we keep, so it never drew. Here the
- * name follows the shore instead, at every zoom just far enough out to clear the beach, so a beach on screen has the
- * name beside it. Another sea is another row. The distances are our defaults, unmeasured.
+ * THE GULF'S AND THE ATLANTIC'S NAMES. The owner, 2026-12-26: "The gulf of Mexico isn't marked on the map". The base map
+ * names a sea at one point only, the Gulf's about 450 miles west of Florida and the Atlantic's in mid-ocean, outside the
+ * tiles we keep, so neither drew. Here the name follows the shore instead, at every zoom just far enough out to clear
+ * the beach, so a beach on screen has the name beside it. Another sea is another row. The distances are our defaults,
+ * unmeasured.
  */
 export const SEA_NAME_SOURCE_ID = "sea_names";
 export const SEA_NAME_LAYER_ID = "sea_names";
 
 type Point = readonly [number, number];
 
-/** Each sea's name and its shore, [lon, lat], walked with the sea on the right (from the base map's land, 2026-12-25). */
+/** Each sea's name and its shore, [lon, lat], walked with the sea on the right (from the base map's land, 2026-12-25, to about a quarter mile). */
 export const SEAS: ReadonlyArray<{ name: string; shore: readonly Point[] }> = [
   {
     name: "Gulf of Mexico",
     // Sarasota to Sanibel, along its south shore, then Fort Myers Beach to the Ten Thousand Islands.
     shore: [
-      [-82.65, 27.4], [-82.54, 27.25], [-82.46, 27.1], [-82.41, 27], [-82.28, 26.8], [-82.24, 26.65], [-82.19, 26.5], [-82.12, 26.43], [-82.04, 26.43],
-      [-81.95, 26.45], [-81.88, 26.4], [-81.83, 26.3], [-81.81, 26.15], [-81.78, 26.05], [-81.75, 25.95], [-81.68, 25.85], [-81.46, 25.8], [-81.28, 25.65],
+      [-82.651, 27.4], [-82.538, 27.25], [-82.481, 27.15], [-82.439, 27.05], [-82.28, 26.8], [-82.243, 26.65], [-82.201, 26.55], [-82.189, 26.5],
+      [-82.16, 26.46], [-82.12, 26.433], [-82.08, 26.422], [-82.04, 26.437], [-81.951, 26.45], [-81.882, 26.4], [-81.835, 26.3], [-81.802, 26.1],
+      [-81.758, 26], [-81.75, 25.95], [-81.684, 25.85], [-81.458, 25.8], [-81.282, 25.65],
+    ],
+  },
+  {
+    name: "Atlantic Ocean",
+    // Virginia Beach, over the mouth of the Chesapeake, then the Eastern Shore to Cape Henlopen: as far as the map reaches.
+    shore: [
+      [-75.856, 36.5], [-75.878, 36.6], [-75.944, 36.75], [-75.987, 36.9], [-75.941, 37.1], [-75.864, 37.15], [-75.815, 37.2], [-75.775, 37.3],
+      [-75.79, 37.35], [-75.698, 37.4], [-75.658, 37.45], [-75.654, 37.5], [-75.617, 37.55], [-75.615, 37.6], [-75.596, 37.65], [-75.551, 37.75],
+      [-75.518, 37.8], [-75.383, 37.85], [-75.335, 37.9], [-75.192, 38.1], [-75.109, 38.3], [-75.075, 38.35], [-75.049, 38.45], [-75.059, 38.6],
+      [-75.091, 38.8],
     ],
   },
 ];
@@ -69,6 +81,7 @@ export function seaNameLayer(ocean: Record<string, unknown>): Record<string, unk
     source: SEA_NAME_SOURCE_ID,
     // Each whole zoom has its own points.
     filter: ["==", ["get", "zoom"], ["max", ZOOMS.min, ["min", ZOOMS.max, ["floor", ["zoom"]]]]],
-    layout: { ...(ocean.layout as object), "text-field": ["get", "name"] },
+    // Moved up or down a line where a beach town's name is in the way, rather than dropped.
+    layout: { ...(ocean.layout as object), "text-field": ["get", "name"], "text-variable-anchor": ["center", "top", "bottom"], "text-radial-offset": 1.5 },
   };
 }
