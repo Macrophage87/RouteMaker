@@ -14,7 +14,7 @@ import { formatDistance, formatDuration } from "./format.ts";
 import { coordinatesText } from "./geocode.ts";
 import type { LonLat } from "./geo.ts";
 import { reverseKeepsStart } from "./loop.ts";
-import type { PresetId } from "./presets.ts";
+import { twoPointsOnly, type PresetId } from "./presets.ts";
 import { pointName } from "./summary.ts";
 import { stopsOnly, withViasOnLegs } from "./pointKinds.ts";
 import { t } from "./i18n.ts";
@@ -95,7 +95,8 @@ export async function requestStopOrder(
         // choices are sent: the legs are timed and routed as the plan's. The roads marked closed with Go round
         // (`blocked_lines`) belong to a ride's re-plans alone, and Best order is never offered during a ride.
         // Not Plan's start time (lib/startTime.ts): the order is worked out for now, as the API's stop-order plans.
-        ...dialFields({ ...dials, systemWeightKg: undefined, startAt: undefined }),
+        // Nor Loop, kept through a change of ride type, for one that plans none, as the route's own request (lib/api.ts).
+        ...dialFields({ ...dials, systemWeightKg: undefined, startAt: undefined, ...(twoPointsOnly(preset) ? { loop: false } : {}) }),
         ...closureFields(dials),
       }),
     });

@@ -1,0 +1,54 @@
+/* Save my map and Edit my maps (MyMaps.tsx), loaded with them. */
+.map-view-links {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 16px;
+  margin-top: 4px;
+}
+
+.map-view-links .link {
+  padding: 2px 0;
+  text-decoration: underline;
+}
+
+.map-name {
+  display: grid;
+  gap: 6px;
+  flex: 1;
+  margin-top: 8px;
+}
+
+.map-name input {
+  font-size: 1rem;
+  min-height: 44px;
+  padding: 8px;
+}
+
+.map-name .hint,
+.map-edit .hint,
+.map-name .closure-choices {
+  margin: 0;
+}
+
+.map-edit ul {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.map-edit li {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0 16px;
+}
+
+.map-edit li > span {
+  flex: 1 1 8rem;
+  overflow-wrap: anywhere;
+}
+
+.map-edit .link {
+  padding: 2px 0;
+  text-decoration: underline;
+}

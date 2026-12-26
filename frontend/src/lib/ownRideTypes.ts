@@ -70,7 +70,7 @@ export function ownName(name: string): string {
   return name.replace(/\s+/g, " ").trim().slice(0, OWN_NAME_MAX);
 }
 
-const sameName = (a: string, b: string) => a.toLocaleLowerCase() === b.toLocaleLowerCase();
+export const sameName = (a: string, b: string) => a.toLocaleLowerCase() === b.toLocaleLowerCase();
 
 /** The parts of a stored or answered list that make sense, each name once; anything else is left out. */
 export function parseOwn(raw: unknown): OwnRideType[] {
@@ -108,7 +108,7 @@ export function readGoOwn(store: Store | null = local()): string | null {
   }
 }
 
-const newId = () => Math.random().toString(36).slice(2, 10) || "own";
+export const newId = () => Math.random().toString(36).slice(2, 10) || "own";
 
 /**
  * The list with this setup saved under `name`: one of the same name (any case) is replaced in its place, else it is

@@ -140,7 +140,7 @@
 </header>
 <main id="main">
 
-<p class="lead">RouteMaker plans bike routes from Pittsburgh and Baltimore to Richmond and the Shenandoah Valley, and in Southwest Florida. Its routes keep
+<p class="lead">RouteMaker plans bike routes in DC, Maryland, Delaware, Virginia, West Virginia, Pittsburgh and Southwest Florida. Its routes keep
 you away from heavy traffic. It rates every road and path for how stressful its traffic feels on a bike,
 then looks for the route with the least stress for the kind of ride you chose.</p>
 
@@ -366,8 +366,8 @@ A road not yet rated takes the level the LTS tables give it <span class="cite">(
 are shown beside ours on the road panel, but never used as the level, and the raters don't see them. One
 exception: a road Maryland SHA rates 5 (bicycles prohibited) stays closed to bikes.</li>
 <li>Each night a rater looks again at up to 150 roads whose facts changed (our default, unmeasured), and a second rater
-checks each answer. Where the two agree, the new level goes on the live map that night, with no map update, and the
-change is logged. A road whose OpenStreetMap way was edited in the last 14 days waits, so a mistaken edit can be put
+checks each answer. Where the two agree, the new level goes on the live map that night and into routes
+with the map's following update, and the change is logged. A road whose OpenStreetMap way was edited in the last 14 days waits, so a mistaken edit can be put
 right first (our default, unmeasured) <span class="cite">(<a href="#ref-7" aria-label="Source 7">7</a>)</span>.</li>
 <li>Every place publishes different data, so the evidence behind a rating changes when you cross a county or state line:
 <a href="/about/stress.html#which-rating">which rating wins and why</a>,
@@ -453,13 +453,13 @@ trail ratings and elevation.</li>
 </div></details>
 
 <h2 id="closures">Closures</h2>
-<p>Real closures move a route: Maryland and Virginia work zones, police and city alerts, county and town closures,
+<p>Real closures move a route: Maryland, Virginia and Delaware work zones, police and city alerts, county and town closures,
 and road and trail alerts from parks and agencies. Closures a reviewer confirms count too. DC's planned-work
 permits never move a route.</p>
 <details class="more"><summary>More: Closures</summary>
 <div class="more-body">
 <ul>
-<li><strong>Feeds</strong>: Maryland's and Virginia's work zones, in the national Work Zone Data Exchange format,
+<li><strong>Feeds</strong>: Maryland's, Virginia's and Delaware's work zones, in the national Work Zone Data Exchange format,
 read every 5 minutes <span class="cite">(<a href="#ref-9" aria-label="Source 9">9</a>)</span>; Maryland's county and town closures and Montgomery County's own road closures, every
 15 minutes; DC police advisories and AlertDC; DDOT's project advisories and Purple Line construction updates, mapped
 by a reviewer.</li>
@@ -525,19 +525,19 @@ in the repository <span class="cite">(<a href="#ref-4" aria-label="Source 4">4</
   <li id="ref-1">Mekuria, Furth and Nixon. <a href="https://transweb.sjsu.edu/sites/default/files/1005-low-stress-bicycling-network-connectivity.pdf">Low-Stress Bicycling and Network Connectivity</a> (Report 11-19, 2012). Mineta Transportation Institute.</li>
   <li id="ref-2">Peter G. Furth. <a href="https://peterfurth.sites.northeastern.edu/level-of-traffic-stress/">Level of Traffic Stress criteria</a> (version 2.0, 2017). Northeastern University. Also: <a href="https://bpb-us-e1.wpmucdn.com/sites.northeastern.edu/dist/e/618/files/2014/05/LTS-Tables-v2.2.pdf">LTS tables, version 2.2 (2022)</a>.</li>
   <li id="ref-3">Capital Bikeshare. <a href="https://capitalbikeshare.com/system-data">System trip history</a> (October 2025 to September 2026, 2026). Capital Bikeshare Data License Agreement; named as the source only, not an endorsement.</li>
-  <li id="ref-4">RouteMaker source: <a href="https://github.com/Macrophage87/RouteMaker/blob/v0.51.0/docs/SOURCES.md">Data sources, licenses and download records</a> (docs/SOURCES.md), <a href="https://github.com/Macrophage87/RouteMaker/tree/v0.51.0/docs/stress">docs/stress</a> (v0.51.0).</li>
-  <li id="ref-5">RouteMaker source: <a href="https://github.com/Macrophage87/RouteMaker/blob/v0.51.0/src/core/presets.py">Ride type settings</a> (src/core/presets.py), <a href="https://github.com/Macrophage87/RouteMaker/blob/v0.51.0/docs/stress/stress-number.md">cost figures, docs/stress/stress-number.md</a> (v0.51.0).</li>
-  <li id="ref-6">RouteMaker source: <a href="https://github.com/Macrophage87/RouteMaker/blob/v0.51.0/docs/stress/intersections.md">Junction costs</a> (docs/stress/intersections.md) (v0.51.0).</li>
-  <li id="ref-7">RouteMaker source: <a href="https://github.com/Macrophage87/RouteMaker/blob/v0.51.0/src/core/rerate_agent.py">The nightly re-rate agent</a> (src/core/rerate_agent.py) (v0.51.0).</li>
-  <li id="ref-8">RouteMaker source: <a href="https://github.com/Macrophage87/RouteMaker/blob/v0.51.0/src/core/closure_agent.py">Closure agent and its pages</a> (src/core/closure_agent.py) (v0.51.0).</li>
+  <li id="ref-4">RouteMaker source: <a href="https://github.com/Macrophage87/RouteMaker/blob/v0.52.0/docs/SOURCES.md">Data sources, licenses and download records</a> (docs/SOURCES.md), <a href="https://github.com/Macrophage87/RouteMaker/tree/v0.52.0/docs/stress">docs/stress</a> (v0.52.0).</li>
+  <li id="ref-5">RouteMaker source: <a href="https://github.com/Macrophage87/RouteMaker/blob/v0.52.0/src/core/presets.py">Ride type settings</a> (src/core/presets.py), <a href="https://github.com/Macrophage87/RouteMaker/blob/v0.52.0/docs/stress/stress-number.md">cost figures, docs/stress/stress-number.md</a> (v0.52.0).</li>
+  <li id="ref-6">RouteMaker source: <a href="https://github.com/Macrophage87/RouteMaker/blob/v0.52.0/docs/stress/intersections.md">Junction costs</a> (docs/stress/intersections.md) (v0.52.0).</li>
+  <li id="ref-7">RouteMaker source: <a href="https://github.com/Macrophage87/RouteMaker/blob/v0.52.0/src/core/rerate_agent.py">The nightly re-rate agent</a> (src/core/rerate_agent.py) (v0.52.0).</li>
+  <li id="ref-8">RouteMaker source: <a href="https://github.com/Macrophage87/RouteMaker/blob/v0.52.0/src/core/closure_agent.py">Closure agent and its pages</a> (src/core/closure_agent.py) (v0.52.0).</li>
   <li id="ref-9">U.S. Department of Transportation. <a href="https://github.com/usdot-jpo-ode/wzdx">Work Zone Data Exchange (WZDx) specification</a>. Maryland DOT State Highway Administration. <a href="https://filter.ritis.org/wzdx_v4.1/mdot.geojson">WZDx work zone feed</a> (v4.1). RITIS. CC0. Virginia Department of Transportation. <a href="https://smarterroads.vdot.virginia.gov/">SmarterRoads data portal</a>. SmarterRoads use agreement.</li>
-  <li id="ref-10">RouteMaker source: <a href="https://github.com/Macrophage87/RouteMaker/blob/v0.51.0/frontend/src/lib/rideSeal.ts">Ride link encryption</a> (frontend/src/lib/rideSeal.ts), <a href="https://github.com/Macrophage87/RouteMaker/blob/v0.51.0/src/core/ride_presence.py">server side, src/core/ride_presence.py</a> (v0.51.0).</li>
-  <li id="ref-11">RouteMaker source: <a href="https://github.com/Macrophage87/RouteMaker/blob/v0.51.0/src/core/signed_out_suggestions.py">Suggestions from anyone</a> (src/core/signed_out_suggestions.py) (v0.51.0).</li>
+  <li id="ref-10">RouteMaker source: <a href="https://github.com/Macrophage87/RouteMaker/blob/v0.52.0/frontend/src/lib/rideSeal.ts">Ride link encryption</a> (frontend/src/lib/rideSeal.ts), <a href="https://github.com/Macrophage87/RouteMaker/blob/v0.52.0/src/core/ride_presence.py">server side, src/core/ride_presence.py</a> (v0.52.0).</li>
+  <li id="ref-11">RouteMaker source: <a href="https://github.com/Macrophage87/RouteMaker/blob/v0.52.0/src/core/signed_out_suggestions.py">Suggestions from anyone</a> (src/core/signed_out_suggestions.py) (v0.52.0).</li>
 </ol>
 <p class="next">Next: <a href="/about/coverage.html">Where it works</a></p>
 </main>
 <footer>
-  <p>Part of RouteMaker's documentation. It describes version 0.51.0. The code is
+  <p>Part of RouteMaker's documentation. It describes version 0.52.0. The code is
   open source under the MIT license:
   <a href="https://github.com/Macrophage87/RouteMaker">github.com/Macrophage87/RouteMaker</a>.</p>
   <p><a href="/">Back to the map</a></p>

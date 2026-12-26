@@ -517,6 +517,29 @@ def _discard_swap_journal(tiles_dir: Path) -> None:
         logger.exception("the swap undid itself but its journal could not be removed")
 
 
+def _undo_swap(
+    error: BaseException,
+    tiles_dir: Path,
+    links_before: Mapping[Variant, tiles.TileLinks],
+    rows_before: Mapping[str, UpstreamState],
+) -> None:
+    """Put the links and rows back after `error`; `SwapUndoIncomplete` where that fails."""
+    failures = restore_everything(tiles_dir, links_before, rows_before)
+    _note_undo_failures(error, failures, "the swap's undo")
+    if failures:
+        # Not the original error, and this is the one place that is right.
+        # Everything downstream classifies on the exception it is handed -
+        # `terminal_causes` asks what `RebuildFailed.cause` is - and an
+        # undo that did not finish changes the answer whatever the original
+        # failure was: there is no consistent deployment left for a retry
+        # to start from. The original is `cause` and `__cause__`, so the
+        # message still names what went wrong first and the traceback still
+        # shows it.
+        raise SwapUndoIncomplete(
+            error, failures, describe_state(links_before, rows_before)
+        ) from error
+
+
 def perform_swap(
     tiles_dir: Path,
     build_id: str,
@@ -553,20 +576,7 @@ def perform_swap(
         # Every variant, not only the ones `promote` returned for: a promotion
         # that failed between its own two links is in neither set, and its
         # `previous` is the link that moved.
-        failures = restore_everything(tiles_dir, links_before, rows_before)
-        _note_undo_failures(error, failures, "the swap's undo")
-        if failures:
-            # Not the original error, and this is the one place that is right.
-            # Everything downstream classifies on the exception it is handed -
-            # `terminal_causes` asks what `RebuildFailed.cause` is - and an
-            # undo that did not finish changes the answer whatever the original
-            # failure was: there is no consistent deployment left for a retry
-            # to start from. The original is `cause` and `__cause__`, so the
-            # message still names what went wrong first and the traceback still
-            # shows it.
-            raise SwapUndoIncomplete(
-                error, failures, describe_state(links_before, rows_before)
-            ) from error
+        _undo_swap(error, tiles_dir, links_before, rows_before)
         _discard_swap_journal(tiles_dir)
         raise
     _close_swap_journal(tiles_dir, build_id, job_id)
@@ -576,6 +586,51 @@ def perform_swap(
     segment_info.forget_columns()
     outcome.edits_reapplied = stress_edits.after_promotion(overrides_read_at)
     return outcome
+
+
+def swap_graphs(tiles_dir: Path, build_id: str, upstreams: Mapping[str, str]) -> None:
+    """Serve `build_id`'s graphs over the live table as it is (`core.router_fix`).
+
+    Only `current` and the rows' `build_id` move. `previous` and `previous_build_id` go on
+    naming the build that the retired schema is of, so `rollback` still finds one deployment
+    to go back to. Journal and undo are `perform_swap`'s; a journal naming the job of the
+    last whole swap is put back as it was, since `unwedge_job` reads it.
+    """
+    from core.models import ValhallaUpstream
+
+    if interrupted := interrupted_swap(tiles_dir):
+        raise RuntimeError(describe_interrupted_swap(interrupted))
+    last = read_swap_journal(tiles_dir)
+    links_before = {variant: tiles.links(tiles_dir, variant) for variant in Variant}
+    rows_before = upstream_states(upstreams)
+    _write_swap_journal(tiles_dir, build_id, None, links_before, rows_before)
+    try:
+        for variant, link in links_before.items():
+            tiles.restore_links(tiles_dir, variant, tiles.TileLinks(build_id, link.previous))
+        ValhallaUpstream.objects.filter(variant__in=[v.value for v in Variant]).update(
+            build_id=build_id, updated_at=timezone.now()
+        )
+    except Exception as error:
+        _undo_swap(error, tiles_dir, links_before, rows_before)
+        _put_back_journal(tiles_dir, last)
+        raise
+    _put_back_journal(tiles_dir, last)
+
+
+def _put_back_journal(tiles_dir: Path, last: dict | None) -> None:
+    """Never raises: the links and rows are whole, moved or put back, whatever this does."""
+    if last is None:
+        _discard_swap_journal(tiles_dir)
+        return
+    try:
+        checkpoint.atomic_write_json(swap_journal_path(tiles_dir), last)
+    except Exception:  # noqa: BLE001 - as `_close_swap_journal`
+        logger.exception(
+            "every graph link and settings row is in place, but the swap journal could not be "
+            "put back, so this swap reads as an interrupted one: make %s say %s",
+            swap_journal_path(tiles_dir),
+            json.dumps(last),
+        )
 
 
 def _retired_holds_a_graph(retired: str) -> bool:

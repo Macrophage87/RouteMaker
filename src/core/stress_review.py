@@ -40,8 +40,11 @@ import csv
 import hashlib
 import json
 import logging
+import math
 import time
-from collections.abc import Callable, Iterable
+from array import array
+from bisect import bisect_left
+from collections.abc import Callable, Iterable, Iterator
 from dataclasses import dataclass
 from datetime import datetime
 from pathlib import Path
@@ -369,16 +372,19 @@ def _replace(
 ) -> int:
     """The queue's rows replaced whole, their facts read from `schema`, and its map written;
     then, once that is committed, its stretches grouped (`group_stretches`: the router is asked
-    outside any transaction)."""
+    outside any transaction). `items` is emptied once written: the grouping reads the rows back
+    a batch at a time, and a list held meanwhile was every row of the queue at once."""
+    count = len(items)
     with transaction.atomic():
         ReviewItem.objects.filter(queue=queue).delete()
         ReviewItem.objects.bulk_create(items, batch_size=2000)
         if schema:
             _fill_facts(queue, schema)
         write_state(queue, build_id)
+    items.clear()
     if schema:
         group_stretches(queue, schema, router=router)
-    return len(items)
+    return count
 
 
 # --- Stretches ------------------------------------------------------------------------------
@@ -442,6 +448,10 @@ class _Router:
         """{way: {name, classification}} at `point`, asked of each costing in turn until every
         way of `wanted` is known."""
         spot = (round(point[0], 6), round(point[1], 6))
+        if self.silent:
+            # Nothing kept for a spot asked once the router is silent: a list's every junction
+            # would be (the queue's rows read whole held one each).
+            return self._seen.get(spot, {})
         found = self._seen.setdefault(spot, {})
         asked = self._asked.setdefault(spot, set())
         wanted = set(wanted)
@@ -470,41 +480,188 @@ class _Router:
         return found
 
 
-def _stretch_ends(schema: str, ways: list[int]) -> list[tuple[int, int, float, float]]:
-    """(way, way, lon, lat): two listed ways whose ends meet, and where. One short transaction,
-    for its temporary table of the ends."""
-    with transaction.atomic(), connection.cursor() as cursor:
-        cursor.execute("DROP TABLE IF EXISTS review_stretch_end")
-        cursor.execute(
-            f"""
-            CREATE TEMP TABLE review_stretch_end ON COMMIT DROP AS
-            SELECT * FROM (
-                SELECT DISTINCT ON (osm_way_id) osm_way_id AS way, ST_StartPoint(geometry) AS p
-                FROM {schema}.segment WHERE osm_way_id = ANY(%s) ORDER BY osm_way_id, ordinal
-            ) first_piece
-            UNION ALL
-            SELECT * FROM (
-                SELECT DISTINCT ON (osm_way_id) osm_way_id AS way, ST_EndPoint(geometry) AS p
-                FROM {schema}.segment WHERE osm_way_id = ANY(%s)
-                ORDER BY osm_way_id, ordinal DESC
-            ) last_piece
-            """,
-            [ways, ways],
+class _Listed:
+    """A queue's rows as `_plan_stretches` reads them, a slot a way in way order, in flat arrays
+    rather than a model instance a way: about a hundred bytes a road (the owner's PC,
+    2026-12-25: the 845,136 disagreement rows read whole as instances took about 7.5 GB)."""
+
+    def __init__(self, queue: str, build_id: str) -> None:
+        self.ways = array("q")
+        self.changes = array("q")  # the way's change (`_change_key`), numbered
+        self.lengths = array("d")
+        self.xs = array("d")  # its point; NaN with none
+        self.ys = array("d")
+        self.names: list[str] = []
+        numbers: dict[tuple, int] = {}
+        names: dict[str, str] = {}
+        rows = (
+            ReviewItem.objects.filter(queue=queue, build_id=build_id)
+            .order_by("osm_way_id")
+            .values_list(*_ListedRow.FIELDS)
+            .iterator(chunk_size=CHUNK)
         )
-        cursor.execute("CREATE INDEX ON review_stretch_end USING gist (p)")
-        cursor.execute("ANALYZE review_stretch_end")
-        cursor.execute(
-            """
-            SELECT x.way, y.way, ST_X(x.p), ST_Y(x.p)
-            FROM review_stretch_end x JOIN review_stretch_end y
-              ON x.way < y.way AND x.p && ST_Expand(y.p, 0.0001)
-             AND ST_DWithin(x.p::geography, y.p::geography, %s)
-            """,
-            [road_names.TOUCH_M],
-        )
-        found = [(int(a), int(b), float(x), float(y)) for a, b, x, y in cursor.fetchall()]
-        cursor.execute("DROP TABLE IF EXISTS review_stretch_end")
-    return found
+        digest = _RowsDigest()
+        for values in rows:
+            row = _ListedRow(*values)
+            digest.add(row.osm_way_id, row.computed_at)
+            self.ways.append(row.osm_way_id)
+            self.changes.append(numbers.setdefault(_change_key(row), len(numbers)))
+            self.lengths.append(row.length_m)
+            x, y = row.point.coords if row.point is not None else (math.nan, math.nan)
+            self.xs.append(x)
+            self.ys.append(y)
+            self.names.append(names.setdefault(row.name, row.name))
+        self.digest = digest.hexdigest()
+
+    def __len__(self) -> int:
+        return len(self.ways)
+
+    def slot(self, way: int) -> int:
+        return bisect_left(self.ways, way)
+
+    def holds(self, slot: int, way: int) -> bool:
+        """Whether `slot` (`slot(way)`) is `way`'s."""
+        return slot < len(self.ways) and self.ways[slot] == way
+
+    def point(self, slot: int) -> tuple[float, float] | None:
+        x = self.xs[slot]
+        return None if math.isnan(x) else (x, self.ys[slot])
+
+
+@dataclass
+class _ListedRow:
+    """One row as `_Listed` reads it: what `_change_key` reads of an item, and its name, length
+    and point."""
+
+    FIELDS = (
+        "osm_way_id",
+        "computed_at",
+        "queue",
+        "name",
+        "kind",
+        "reason",
+        "old_step",
+        "new_step",
+        "old_closed",
+        "new_closed",
+        "details",
+        "length_m",
+        "point",
+    )
+    osm_way_id: int
+    computed_at: datetime
+    queue: str
+    name: str
+    kind: str
+    reason: str
+    old_step: float | None
+    new_step: float | None
+    old_closed: bool
+    new_closed: bool
+    details: dict
+    length_m: float
+    point: object
+
+
+class _RowsDigest:
+    """A digest of a queue's (way, computed_at) in way order: whether the queue still holds the
+    rows a plan was made for, without keeping them all."""
+
+    def __init__(self) -> None:
+        self._sha = hashlib.sha256()
+
+    def add(self, way: int, computed_at: datetime) -> None:
+        self._sha.update(f"{way}@{computed_at.isoformat()};".encode())
+
+    def hexdigest(self) -> str:
+        return self._sha.hexdigest()
+
+
+def _rows_now(queue: str, build_id: str) -> str:
+    """`_Listed.digest` of the queue's rows now, each locked: inside the writing transaction."""
+    digest = _RowsDigest()
+    for way, computed_at in (
+        ReviewItem.objects.select_for_update()
+        .filter(queue=queue, build_id=build_id)
+        .order_by("osm_way_id")
+        .values_list("osm_way_id", "computed_at")
+        .iterator(chunk_size=CHUNK)
+    ):
+        digest.add(way, computed_at)
+    return digest.hexdigest()
+
+
+class _Pairs:
+    """Two listed ways with one change whose ends meet, and where, as slots of a `_Listed`, in
+    (way, way, lon, lat) order: four flat arrays, 32 bytes a pair."""
+
+    def __init__(self) -> None:
+        self.a = array("q")
+        self.b = array("q")
+        self.xs = array("d")
+        self.ys = array("d")
+
+    def __len__(self) -> int:
+        return len(self.a)
+
+
+def _stretch_ends(schema: str, listed: _Listed, queue: str, build_id: str) -> _Pairs:
+    """The listed ways with one change whose ends meet (`_Pairs`). One short transaction, for its
+    temporary table of the ends, read a batch at a time from a server-side cursor. The ways are
+    the queue's rows in the database, never sent as a list; one listed since the plan read them
+    is left out (and the plan is not written, `group_stretches`)."""
+    pairs = _Pairs()
+    listed_ways = "SELECT osm_way_id FROM review_item WHERE queue = %s AND build_id = %s"
+    with transaction.atomic():
+        with connection.cursor() as cursor:
+            cursor.execute("DROP TABLE IF EXISTS review_stretch_end")
+            cursor.execute(
+                f"""
+                CREATE TEMP TABLE review_stretch_end ON COMMIT DROP AS
+                SELECT * FROM (
+                    SELECT DISTINCT ON (osm_way_id) osm_way_id AS way,
+                           ST_StartPoint(geometry) AS p
+                    FROM {schema}.segment WHERE osm_way_id IN ({listed_ways})
+                    ORDER BY osm_way_id, ordinal
+                ) first_piece
+                UNION ALL
+                SELECT * FROM (
+                    SELECT DISTINCT ON (osm_way_id) osm_way_id AS way, ST_EndPoint(geometry) AS p
+                    FROM {schema}.segment WHERE osm_way_id IN ({listed_ways})
+                    ORDER BY osm_way_id, ordinal DESC
+                ) last_piece
+                """,
+                [queue, build_id, queue, build_id],
+            )
+            cursor.execute("CREATE INDEX ON review_stretch_end USING gist (p)")
+            cursor.execute("ANALYZE review_stretch_end")
+        with connection.chunked_cursor() as cursor:
+            cursor.execute(
+                """
+                SELECT x.way, y.way, ST_X(x.p) AS lon, ST_Y(x.p) AS lat
+                FROM review_stretch_end x JOIN review_stretch_end y
+                  ON x.way < y.way AND x.p && ST_Expand(y.p, 0.0001)
+                 AND ST_DWithin(x.p::geography, y.p::geography, %s)
+                ORDER BY x.way, y.way, lon, lat
+                """,
+                [road_names.TOUCH_M],
+            )
+            changes = listed.changes
+            while batch := cursor.fetchmany(CHUNK):
+                for a, b, x, y in batch:
+                    sa, sb = listed.slot(int(a)), listed.slot(int(b))
+                    if (
+                        listed.holds(sa, int(a))
+                        and listed.holds(sb, int(b))
+                        and (changes[sa] == changes[sb])
+                    ):
+                        pairs.a.append(sa)
+                        pairs.b.append(sb)
+                        pairs.xs.append(float(x))
+                        pairs.ys.append(float(y))
+        with connection.cursor() as cursor:
+            cursor.execute("DROP TABLE IF EXISTS review_stretch_end")
+    return pairs
 
 
 def _meeting(schema: str, points: list[tuple[float, float]]) -> list[dict[int, tuple]]:
@@ -542,7 +699,7 @@ def _meeting(schema: str, points: list[tuple[float, float]]) -> list[dict[int, t
 
 
 def _joins_here(
-    a: int, b: int, meeting: dict[int, tuple], facts: dict[int, dict], listed: dict[int, str]
+    a: int, b: int, meeting: dict[int, tuple], facts: dict[int, dict], listed: _ListedNames
 ) -> tuple[bool, str]:
     """Whether ways `a` and `b`, meeting at a point, are one stretch there, and the road's name:
     one road (the same name, or both unnamed and of one class) at a junction with no major road
@@ -591,14 +748,9 @@ def group_stretches(
     plan = _plan_stretches(queue, schema, build_id, router)
     if plan is None:
         return 0
-    computed, renamed, stretches = plan
+    digest, renamed, stretches = plan
     with transaction.atomic():
-        now = list(
-            ReviewItem.objects.select_for_update()
-            .filter(queue=queue, build_id=build_id)
-            .values_list("osm_way_id", "computed_at")
-        )
-        if sorted(now) != computed:
+        if _rows_now(queue, build_id) != digest:
             logger.info("Review's %s list was computed again meanwhile; not grouped", queue)
             return 0
         _write_stretches(queue, build_id, renamed, stretches)
@@ -608,85 +760,129 @@ def group_stretches(
 
 
 def _plan_stretches(queue: str, schema: str, build_id: str, router: _Router):
-    """(the rows planned for, {way alone: its router name}, [(lead, ways, name)]), or None for
-    a queue with no rows: read and asked of the router outside any transaction."""
-    rows = {
-        i.osm_way_id: i
-        for i in ReviewItem.objects.filter(queue=queue, build_id=build_id).only(
-            "osm_way_id",
-            "queue",
-            "name",
-            "kind",
-            "reason",
-            "old_step",
-            "new_step",
-            "old_closed",
-            "new_closed",
-            "details",
-            "length_m",
-            "point",
-            "computed_at",
-        )
-    }
-    if not rows:
+    """(`_Listed.digest` of the rows planned for, {way alone: its router name},
+    [(lead, ways, name)]), or None for a queue with no rows: read and asked of the router outside
+    any transaction. Its memory is a few flat arrays (`_Listed`, `_Pairs`) and one batch of
+    junctions at a time, never the queue's rows whole."""
+    listed = _Listed(queue, build_id)
+    if not len(listed):
         return None
-    computed = sorted((w, i.computed_at) for w, i in rows.items())
-    pairs = [
-        (a, b, (x, y))
-        for a, b, x, y in _stretch_ends(schema, sorted(rows))
-        if _change_key(rows[a]) == _change_key(rows[b])
-    ]
-    points = sorted({p for _a, _b, p in pairs})
-    meetings = dict(zip(points, _meeting(schema, points), strict=True))
-    listed = {w: i.name for w, i in rows.items()}
-    named: dict[int, str] = {}
-    parent = {w: w for w in rows}
-    size = dict.fromkeys(rows, 1)
+    pairs = _stretch_ends(schema, listed, queue, build_id)
+    count = len(listed)
+    named: list[str] = [""] * count
+    parent = array("q", range(count))
+    size = array("q", [1]) * count
 
-    def root(way: int) -> int:
-        while parent[way] != way:
-            parent[way] = parent[parent[way]]
-            way = parent[way]
-        return way
+    def root(slot: int) -> int:
+        while parent[slot] != slot:
+            parent[slot] = parent[parent[slot]]
+            slot = parent[slot]
+        return slot
 
-    for a, b, point in sorted(pairs):
-        ra, rb = root(a), root(b)
-        if ra == rb or size[ra] + size[rb] > STRETCH_MAX_WAYS:
-            continue
-        meeting = meetings[point]
-        facts = router.at(point, set(meeting) | {a, b})
-        joined, road = _joins_here(a, b, meeting, facts, listed)
-        if not joined:
-            continue
-        if road:
-            named.setdefault(a, road)
-            named.setdefault(b, road)
-        parent[rb] = ra
-        size[ra] += size[rb]
-    groups: dict[int, list[int]] = {}
-    for way in rows:
-        groups.setdefault(root(way), []).append(way)
+    names = listed.names
+    ways = listed.ways
+    listed_names = _ListedNames(listed)
+    for start in range(0, len(pairs), CHUNK):
+        # The junctions of one batch of pairs at a time (`_meeting` reads each point alone).
+        stop = min(start + CHUNK, len(pairs))
+        points = sorted({(pairs.xs[n], pairs.ys[n]) for n in range(start, stop)})
+        meetings = dict(zip(points, _meeting(schema, points), strict=True))
+        for n in range(start, stop):
+            sa, sb = pairs.a[n], pairs.b[n]
+            ra, rb = root(sa), root(sb)
+            if ra == rb or size[ra] + size[rb] > STRETCH_MAX_WAYS:
+                continue
+            point = (pairs.xs[n], pairs.ys[n])
+            meeting = meetings[point]
+            a, b = ways[sa], ways[sb]
+            facts = router.at(point, set(meeting) | {a, b})
+            joined, road = _joins_here(a, b, meeting, facts, listed_names)
+            if not joined:
+                continue
+            if road:
+                named[sa] = named[sa] or road
+                named[sb] = named[sb] or road
+            parent[rb] = ra
+            size[ra] += size[rb]
+        del meetings
+    del pairs
+    # Each stretch's slots side by side in one array, in way order: where a stretch's start is
+    # (by its root), then each slot put in its place.
+    starts: dict[int, int] = {}
     renamed: dict[int, str] = {}
-    stretches: list[tuple[int, list[int], str]] = []
-    for ways in groups.values():
-        lead = max(ways, key=lambda w: (rows[w].length_m, -w))
-        name = rows[lead].name or named.get(lead, "")
-        if not name:
-            name = next((named[w] for w in sorted(ways) if w in named), "")
-        if len(ways) >= 2:
-            stretches.append((lead, sorted(ways), name))
+    total = 0
+    for slot in range(count):
+        top = root(slot)
+        if size[top] >= 2:
+            if top not in starts:
+                starts[top] = total
+                total += size[top]
             continue
-        if not name and rows[lead].point is not None:
-            # A road alone: its name from the router at its own point.
-            x, y = rows[lead].point.coords
-            name = (router.at((x, y), [lead]).get(lead) or {}).get("name") or ""
-        if name and not rows[lead].name:
-            renamed[lead] = name
-    return computed, renamed, stretches
+        # A road alone: its name from the router at its own point.
+        name = names[slot]
+        point = listed.point(slot)
+        if not name and point is not None:
+            name = (router.at(point, [ways[slot]]).get(ways[slot]) or {}).get("name") or ""
+            if name:
+                renamed[ways[slot]] = name
+    members = array("q", bytes(8 * total))
+    filled = dict(starts)
+    for slot in range(count):
+        top = root(slot)
+        if top in filled:
+            members[filled[top]] = slot
+            filled[top] += 1
+    del filled
+    stretches = _Stretches(ways, members)
+    for top, start in starts.items():
+        slots = members[start : start + size[top]]
+        lead = max(slots, key=lambda s: (listed.lengths[s], -ways[s]))
+        name = names[lead] or named[lead]
+        if not name:
+            name = next((named[s] for s in slots if named[s]), "")
+        stretches.add(lead, start, start + size[top], name)
+    return listed.digest, renamed, stretches
+
+
+class _Stretches:
+    """The plan's stretches, (lead, [ways], name) each: their slots in one flat array, read out
+    a stretch at a time as `_write_stretches` writes them."""
+
+    def __init__(self, ways: array, members: array) -> None:
+        self._ways = ways
+        self._members = members
+        self._spans: list[tuple[int, int, int, str]] = []
+
+    def add(self, lead: int, start: int, stop: int, name: str) -> None:
+        self._spans.append((lead, start, stop, name))
+
+    def __len__(self) -> int:
+        return len(self._spans)
+
+    def __iter__(self) -> Iterator[tuple[int, list[int], str]]:
+        for lead, start, stop, name in self._spans:
+            slots = self._members[start:stop]
+            yield self._ways[lead], [self._ways[s] for s in slots], name
+
+
+class _ListedNames:
+    """{way: its listed name} over a `_Listed`, as `_joins_here` reads it."""
+
+    def __init__(self, listed: _Listed) -> None:
+        self._listed = listed
+
+    def get(self, way: int, default: str = "") -> str:
+        slot = self._listed.slot(way)
+        if self._listed.holds(slot, way):
+            return self._listed.names[slot]
+        return default
 
 
 def _write_stretches(
-    queue: str, build_id: str, renamed: dict[int, str], stretches: list[tuple[int, list[int], str]]
+    queue: str,
+    build_id: str,
+    renamed: dict[int, str],
+    stretches: Iterable[tuple[int, list[int], str]],
 ) -> None:
     with connection.cursor() as cursor:
         for lead, name in renamed.items():
@@ -1138,8 +1334,7 @@ def compute_file_queue(
                 inputs=_digest(reason, current and current["step"], _raw(current)),
             )
         )
-    _replace(spec.queue, items, schema if present else None, build_id)
-    return len(items)
+    return _replace(spec.queue, items, schema if present else None, build_id)
 
 
 def painted_lane_levels(
@@ -1224,8 +1419,7 @@ def compute_painted_lane(
                 inputs=_digest(reason, current and current["step"], _raw(current)),
             )
         )
-    _replace(queue, items, schema if present else None, build_id, router)
-    return len(items)
+    return _replace(queue, items, schema if present else None, build_id, router)
 
 
 def compute_all(build_id: str, live: str, staging: str | None, reports: Path | None) -> dict:

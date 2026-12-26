@@ -18,8 +18,6 @@ const areas = (JSON.parse(readFileSync(new URL("../../../fixtures/test-places.js
 const CITY = "the search box says the map does not reach this city (due before the area is served)";
 /** What is wrong, by check and area: each must fail until it is fixed, and then its row goes. */
 const KNOWN: Record<string, string> = {
-  "city virginia-rest": CITY,
-  "city maryland-delaware": CITY,
   "city pennsylvania-south-jersey": CITY,
   "city new-york-city": CITY,
   "city new-england": CITY,

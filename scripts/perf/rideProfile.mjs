@@ -7,12 +7,18 @@
 //   (in frontend/) node node_modules/vite/bin/vite.js preview --config scripts/vite.profile.mjs --port 4174 &
 //   chromium --headless=new --remote-debugging-port=9222 &
 //   node scripts/perf/rideProfile.mjs [--port 4174] [--fixes 120] [--throttle 4] [--lone-failures] [--why] [--cpu] [--json out.json]
+//     [--reduced-motion] [--no-draw] [--corner]
 //
 // It lists each component's renders and own time per second of riding, and the main thread's time. Under the dev
 // server React's dev build names the components but is several times slower than a rider's; frontend/scripts/
 // vite.profile.mjs builds the production React with its timers on and names kept, the one to measure. --why lists
 // which of App's and RideMode's state and props changed; --cpu the functions the time goes to. Nothing leaves the
 // page: the API, tiles and base map are mocked.
+//
+// It counts the map's frames (animation frames with a WebGL draw) and the page's requests too. Motion is not reduced,
+// as on most phones, so the follow camera eases; --reduced-motion measures its jumps. --no-draw counts the draws without
+// making them: with no graphics card the drawing is slow enough to cost frames. --corner adds a time in the app's
+// corner window (its class on the page; lib/followCamera.ts PIP_CLASS).
 import { writeFileSync } from "node:fs";
 import { RIDE_COORDS, S_RIDE, connect, hashFor, media, mock, newPage, sleep } from "../a11y/cdp.mjs";
 
@@ -24,6 +30,9 @@ const PORT = Number(arg("--port", "5173"));
 const FIXES = Number(arg("--fixes", "120"));
 const THROTTLE = Number(arg("--throttle", "4"));
 const OUT = arg("--json", null);
+const REDUCED = process.argv.includes("--reduced-motion");
+const NO_DRAW = process.argv.includes("--no-draw");
+const CORNER = process.argv.includes("--corner");
 const ORIGIN = `http://127.0.0.1:${PORT}`;
 
 // A stand-in for React DevTools: on each commit, every function component that rendered (mounted, or did work
@@ -84,15 +93,41 @@ const HOOK = `(() => {
   window.__renders = { reset() { counts.clear(); why.clear(); commits = 0; }, read() { return { commits, why: [...why].sort((x, y) => y[1] - x[1]).slice(0, 40), rows: [...counts].map(([name, c]) => ({ name, ...c })) }; } };
 })()`;
 
+// The map's frames and the page's requests, by path.
+const COUNTS = `(() => {
+  let frames = 0, drawing = false;
+  const asks = new Map();
+  for (const GL of [window.WebGLRenderingContext, window.WebGL2RenderingContext]) {
+    if (!GL) continue;
+    for (const name of ["drawArrays", "drawElements", "drawArraysInstanced", "drawElementsInstanced"]) {
+      const real = GL.prototype[name];
+      if (!real) continue;
+      GL.prototype[name] = function (...args) {
+        // One animation frame draws in one go: counted once, until the page's next task.
+        if (!drawing) { drawing = true; frames += 1; queueMicrotask(() => { drawing = false; }); }
+        return ${NO_DRAW} ? undefined : real.apply(this, args);
+      };
+    }
+  }
+  const realFetch = window.fetch;
+  window.fetch = function (input, init) {
+    const path = new URL(String(input?.url ?? input), location.href).pathname;
+    if (path.startsWith("/api/")) asks.set(path, (asks.get(path) || 0) + 1);
+    return realFetch.call(this, input, init);
+  };
+  window.__counts = { reset() { frames = 0; asks.clear(); }, read() { return { frames, asks: Object.fromEntries(asks) }; } };
+})()`;
+
 const b = await connect();
 const p = await newPage(b, { width: 390, height: 844, mobile: true });
 await p.s("Emulation.setTouchEmulationEnabled", { enabled: true, maxTouchPoints: 5 });
 await mock(p, S_RIDE);
-await media(p, { scheme: "light" });
+await media(p, { scheme: "light", motion: REDUCED ? "reduce" : "no-preference" });
 await b.send("Browser.setPermission", { permission: { name: "geolocation" }, setting: "granted", origin: ORIGIN, browserContextId: p.contextId });
 const [lon0, lat0] = RIDE_COORDS[0];
 await p.s("Emulation.setGeolocationOverride", { latitude: lat0, longitude: lon0, accuracy: 5 });
 await p.s("Page.addScriptToEvaluateOnNewDocument", { source: HOOK });
+await p.s("Page.addScriptToEvaluateOnNewDocument", { source: COUNTS });
 // The phone's GPS, played by the page: window.__fix(lat, lon) hands every watch a fix. With --lone-failures, Chromium's
 // own location override instead, which sends a failure between fixes each time it is moved, as a patchy GPS does.
 const LONE = process.argv.includes("--lone-failures");
@@ -146,8 +181,8 @@ function along(m) {
 const metrics = async () => Object.fromEntries((await p.s("Performance.getMetrics")).metrics.map((m) => [m.name, m.value]));
 
 const CPU = process.argv.includes("--cpu");
-async function phase(label, moving) {
-  await p.eval("window.__renders.reset(); true");
+async function phase(label, moving, fromM = 20) {
+  await p.eval("window.__renders.reset(); window.__counts.reset(); true");
   if (CPU) {
     await p.s("Profiler.enable");
     await p.s("Profiler.setSamplingInterval", { interval: 500 });
@@ -157,7 +192,7 @@ async function phase(label, moving) {
   const t0 = Date.now();
   for (let i = 0; i < FIXES; i++) {
     if (moving) {
-      const [lon, lat] = along(20 + i * 6);
+      const [lon, lat] = along(fromM + i * 6);
       if (LONE) await p.s("Emulation.setGeolocationOverride", { latitude: lat, longitude: lon, accuracy: 5 });
       else await p.eval(`window.__fix(${lat}, ${lon}, 6, null); true`);
     }
@@ -165,6 +200,7 @@ async function phase(label, moving) {
   }
   const after = await metrics();
   const r = await p.eval("window.__renders.read()");
+  const counts = await p.eval("window.__counts.read()");
   let hot = [];
   if (CPU) {
     // Self time by function, from the sampled profile: where the main thread's time goes.
@@ -201,6 +237,8 @@ async function phase(label, moving) {
     label,
     msPerSecond: { task: per("TaskDuration"), script: per("ScriptDuration"), layout: per("LayoutDuration"), style: per("RecalcStyleDuration") },
     commitsPerSecond: r.commits / FIXES,
+    mapFramesPerSecond: counts.frames / FIXES,
+    asks: counts.asks,
     why: r.why,
     hot,
     rows: r.rows.map((x) => ({ name: x.name, perSecond: x.renders / FIXES, selfMsPerSecond: x.selfMs / FIXES })).sort((a, b) => b.selfMsPerSecond - a.selfMsPerSecond),
@@ -209,15 +247,22 @@ async function phase(label, moving) {
 
 const ride = await phase("a fix a second", true);
 const still = await phase("no fix (clocks alone)", false);
+let corner = null;
+if (CORNER) {
+  await p.eval("document.documentElement.classList.add('ride-pip'); true");
+  await sleep(1000);
+  corner = await phase("a fix a second in the corner window", true, 20 + FIXES * 6);
+}
 await p.s("Emulation.setCPUThrottlingRate", { rate: 1 });
 await p.close();
 b.close();
 
-for (const ph of [ride, still]) {
+for (const ph of [ride, still, corner].filter(Boolean)) {
   const m = ph.msPerSecond;
-  console.log(`\n${ph.label}, CPU ${THROTTLE}x slower, ${FIXES} s: main thread ${m.task.toFixed(0)} ms/s (script ${m.script.toFixed(0)}, style ${m.style.toFixed(0)}, layout ${m.layout.toFixed(0)}); ${ph.commitsPerSecond.toFixed(2)} React commits/s`);
+  console.log(`\n${ph.label}, CPU ${THROTTLE}x slower, ${FIXES} s: main thread ${m.task.toFixed(0)} ms/s (script ${m.script.toFixed(0)}, style ${m.style.toFixed(0)}, layout ${m.layout.toFixed(0)}); ${ph.commitsPerSecond.toFixed(2)} React commits/s; ${ph.mapFramesPerSecond.toFixed(1)} map frames/s`);
+  for (const [path, n] of Object.entries(ph.asks)) console.log(`  asked ${n} x ${path}`);
   for (const row of ph.rows.slice(0, 25)) console.log(`  ${row.name.padEnd(32)} ${row.perSecond.toFixed(2).padStart(6)} renders/s ${row.selfMsPerSecond.toFixed(2).padStart(7)} ms/s`);
   for (const h of ph.hot) console.log(`  cpu: ${h.msPerSecond.toFixed(1).padStart(6)} ms/s ${h.fn}`);
   if (process.argv.includes("--why")) for (const [k, n] of ph.why) console.log(`  why: ${n} x ${k}`);
 }
-if (OUT) writeFileSync(OUT, JSON.stringify({ throttle: THROTTLE, fixes: FIXES, ride, still }, null, 1));
+if (OUT) writeFileSync(OUT, JSON.stringify({ throttle: THROTTLE, fixes: FIXES, ride, still, corner }, null, 1));

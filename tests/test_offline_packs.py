@@ -1,9 +1,11 @@
-"""Region packs for riding off grid (core.offline_packs, pipeline.offline_packs), 2026-11-13.
+"""The maps for no signal: the squares a build writes and the list the API gives of them
+(pipeline.offline_packs), and the older whole packs still listed (core.offline_packs), 2026-11-13.
 Synthetic ways only."""
 
 from __future__ import annotations
 
 import gzip
+import hashlib
 import json
 import math
 import re
@@ -172,40 +174,48 @@ def ways():
 
 
 @db
-def test_each_pack_holds_its_regions_ways_and_current_names_the_build(
-    ways, tmp_path, settings
-) -> None:
+def test_a_build_writes_its_squares_and_the_manifest_names_them(ways, tmp_path, settings) -> None:
     settings.TILES_DIR = tmp_path
     out = tmp_path / "offline-packs"
-    found = builder.build_packs(SCHEMA, out, "20261113T030000Z", settings.COVERAGE_BBOX)
-    by_id = {p["id"]: p for p in found["packs"]}
-
-    def names(region: str) -> set[str]:
-        build = out / found["dir"]
-        raw = gzip.decompress((build / by_id[region]["file"]).read_bytes())
-        # The order and spacing the phone's own reader needs (frontend lib/packReader.ts).
-        assert re.match(
-            rb'\{"v":1,"nodes":\[[^"]*\],"edges":\[[^"]*\],"shapes":\[[^"]*\],"names":', raw
+    with connection.cursor() as cursor:
+        cursor.execute(
+            f"CREATE TABLE {SCHEMA}.offline_place (name text NOT NULL, kind text NOT NULL,"
+            " geometry geometry(Point, 4326) NOT NULL)"
         )
-        graph = json.loads(raw)
-        return set(graph["names"])
-
-    assert names("dc-nova") == {"K Street", "Wilson Boulevard", "Queen Street"}, (
-        "Arlington is inside the Beltway; Martinsburg is south of the Potomac"
-    )
-    assert names("baltimore-somd") == {"Charles Street", "Annapolis Road", "La Plata Road"}
-    assert names("frederick-cumberland") == {"River Road"}, "Potomac, Maryland"
-    assert set(by_id) == {"dc-nova", "baltimore-somd", "frederick-cumberland"}, "no whole map"
-    assert all(p["bytes"] > 0 and len(p["sha256"]) == 64 for p in found["packs"])
+        cursor.execute(
+            f"INSERT INTO {SCHEMA}.offline_place VALUES"
+            " ('Lincoln Park', 'park', ST_SetSRID(ST_Point(-76.99, 38.89), 4326)),"
+            " ('White House', 'sight', ST_SetSRID(ST_Point(-77.0365, 38.8977), 4326))"
+        )
+    found = builder.build_packs(SCHEMA, out, "20261113T030000Z")
+    assert found["v"] == 2 and "packs" not in found
     assert found["dir"] == "packs-20261113T030000Z"
-    assert offline_packs.manifest()["build_id"] == "20261113T030000Z"
+    assert offline_packs.manifest() == found
+    folder = out / found["dir"]
+    streets = {}
+    for square, facts in found["squares"].items():
+        raw = (folder / f"sq-{square}.json.gz").read_bytes()
+        assert facts == {"bytes": len(raw), "sha256": hashlib.sha256(raw).hexdigest()}
+        graph = json.loads(gzip.decompress(raw))
+        streets[square] = (graph["names"], [p[0] for p in graph["places"]])
+    assert streets == {
+        # Downtown DC and Arlington share a square; Lincoln Park's has no road here.
+        "-309_155": (["K Street", "Wilson Boulevard"], ["White House"]),
+        "-307_157": (["Charles Street"], []),
+        "-308_154": (["La Plata Road"], []),
+        "-309_156": (["River Road"], []),
+        "-312_157": (["Queen Street"], []),
+        "-307_155": (["Annapolis Road"], []),
+    }
+    left = {p.name for p in folder.iterdir()} - {f"sq-{s}.json.gz" for s in streets}
+    assert left == {"squares.json"}, "nothing of the work left"
     # The same map gives the same bytes.
-    again = builder.build_packs(SCHEMA, out, "20261113T040000Z", settings.COVERAGE_BBOX)
-    assert [p["sha256"] for p in again["packs"]] == [p["sha256"] for p in found["packs"]]
+    again = builder.build_packs(SCHEMA, out, "20261113T040000Z")
+    assert again["squares"] == found["squares"]
 
 
 @db
-def test_two_builds_are_kept_and_a_half_written_one_never_served(ways, tmp_path, settings) -> None:
+def test_two_builds_are_kept_and_a_half_written_one_never_served(ways, tmp_path) -> None:
     out = tmp_path / "offline-packs"
     import os
 
@@ -213,7 +223,7 @@ def test_two_builds_are_kept_and_a_half_written_one_never_served(ways, tmp_path,
     stale.mkdir(parents=True)
     os.utime(stale, (0, 0))
     for build in ("20261110T000000Z", "20261111T000000Z", "20261112T000000Z"):
-        builder.build_packs(SCHEMA, out, build, settings.COVERAGE_BBOX)
+        builder.build_packs(SCHEMA, out, build)
     kept = sorted(p.name for p in out.iterdir())
     # A half-written build from more than a day ago goes; the manifest names the newest.
     assert kept == ["manifest.json", "packs-20261111T000000Z", "packs-20261112T000000Z"]
@@ -221,86 +231,106 @@ def test_two_builds_are_kept_and_a_half_written_one_never_served(ways, tmp_path,
 
 
 @db
-def test_a_retry_with_the_same_build_keeps_its_packs_and_the_tile_pruning_never_touches_them(
-    ways, tmp_path, settings
+def test_a_retry_with_the_same_build_keeps_its_squares_and_the_tile_pruning_never_touches_them(
+    ways, tmp_path
 ) -> None:
     from pipeline import retention
 
     tiles = tmp_path / "tiles"
     out = tiles / "offline-packs"
-    first = builder.build_packs(SCHEMA, out, "20261113T030000Z", settings.COVERAGE_BBOX)
-    written = (out / first["dir"] / "dc-nova.json.gz").stat().st_mtime_ns
-    again = builder.build_packs(SCHEMA, out, "20261113T030000Z", settings.COVERAGE_BBOX)
-    assert again["packs"] == first["packs"]
-    assert (out / first["dir"] / "dc-nova.json.gz").stat().st_mtime_ns == written
+    first = builder.build_packs(SCHEMA, out, "20261113T030000Z")
+    square = out / first["dir"] / "sq--309_155.json.gz"
+    written = square.stat().st_mtime_ns
+    again = builder.build_packs(SCHEMA, out, "20261113T030000Z")
+    assert again["squares"] == first["squares"] and again["dir"] == first["dir"]
+    assert square.stat().st_mtime_ns == written
     # The worker's prune after every rebuild walks every folder under tiles as a router's.
     retention.prune_tile_builds(tiles, keep=0, protect=["20261113T030000Z"])
-    assert (out / first["dir"] / "dc-nova.json.gz").is_file()
+    assert square.is_file()
 
 
 @db
-def test_packs_of_the_same_build_drawn_for_the_old_areas_are_built_again(
-    ways, tmp_path, settings
-) -> None:
-    """build_offline_packs run for the map already live, after the areas were drawn again
-    (2026-12-20): the old packs are not listed as they were (the API has no area for them)."""
+def test_a_build_cut_again_never_takes_its_folder_away(ways, tmp_path, monkeypatch) -> None:
+    """build_offline_packs run for the map already live, whose folder holds whole packs (or
+    squares of another size): the folder phones are downloading from stays, the new one is written
+    beside it."""
     out = tmp_path / "offline-packs"
     folder = out / "packs-20261113T030000Z"
     folder.mkdir(parents=True)
-    (folder / "beltway.json.gz").write_bytes(b"old")
-    old = [{"id": "beltway", "name": "Inside the Beltway", "file": "beltway.json.gz"}]
-    (folder / "packs.json").write_text(json.dumps(old))
-    found = builder.build_packs(SCHEMA, out, "20261113T030000Z", settings.COVERAGE_BBOX)
-    assert [p["id"] for p in found["packs"]] == [r.id for r in offline_packs.regions()]
-    # Beside the old folder, which a manifest may name, never over it.
+    (folder / "dc-nova.json.gz").write_bytes(b"old")
+    (folder / "packs.json").write_text("[]")
+    found = builder.build_packs(SCHEMA, out, "20261113T030000Z")
     assert found["dir"] == "packs-20261113T030000Z-2"
-    assert (folder / "beltway.json.gz").exists()
-
-
-def _offline_builder(monkeypatch, names: list[tuple[str, str]]) -> None:
-    """build_packs with no database: each region an empty network."""
-    from types import SimpleNamespace
-
-    monkeypatch.setattr(
-        builder, "regions", lambda: [SimpleNamespace(id=i, name=n) for i, n in names]
-    )
-    monkeypatch.setattr(builder, "region_wkt", lambda region, box: "")
-    monkeypatch.setattr(builder, "region_ways", lambda schema, area: [])
-    monkeypatch.setattr(builder, "region_places", lambda schema, area: [])
-
-
-def test_packs_drawn_again_for_the_live_build_never_take_its_folder_away(
-    monkeypatch, tmp_path, settings
-) -> None:
-    """build_offline_packs run again for the build the manifest names, after the areas were
-    drawn again: the folder phones are downloading from stays until the manifest names the
-    new one, which is written beside it."""
-    out = tmp_path / "offline-packs"
-    _offline_builder(monkeypatch, [("beltway", "Inside the Beltway")])
-    first = builder.build_packs(SCHEMA, out, "20261113T030000Z", settings.COVERAGE_BBOX)
-    assert first["dir"] == "packs-20261113T030000Z"
-    live = out / first["dir"] / "beltway.json.gz"
-
-    _offline_builder(monkeypatch, [("dc-nova", "Washington and Northern Virginia")])
-    again = builder.build_packs(SCHEMA, out, "20261113T030000Z", settings.COVERAGE_BBOX)
-    assert again["dir"] == "packs-20261113T030000Z-2"
-    assert json.loads((out / "manifest.json").read_text())["dir"] == again["dir"]
-    assert (out / again["dir"] / "dc-nova.json.gz").is_file()
-    assert live.is_file(), "the old folder stays for a download under way; _prune takes it later"
-
-    # A retry finds the newest and keeps it; drawn again once more, the next name.
-    assert (
-        builder.build_packs(SCHEMA, out, "20261113T030000Z", settings.COVERAGE_BBOX)["dir"]
-        == again["dir"]
-    )
-    _offline_builder(monkeypatch, [("pittsburgh", "Greater Pittsburgh")])
-    third = builder.build_packs(SCHEMA, out, "20261113T030000Z", settings.COVERAGE_BBOX)
+    assert (folder / "dc-nova.json.gz").exists()
+    # A retry finds the newest and keeps it; cut another way, the next name.
+    assert builder.build_packs(SCHEMA, out, "20261113T030000Z")["dir"] == found["dir"]
+    monkeypatch.setattr(builder, "SQUARE_DEG", 0.125)
+    third = builder.build_packs(SCHEMA, out, "20261113T030000Z")
     assert third["dir"] == "packs-20261113T030000Z-3"
     # Two kept (KEEP_BUILDS): the newest and the one before it.
     assert sorted(p.name for p in out.iterdir() if p.is_dir()) == [
         "packs-20261113T030000Z-2",
         "packs-20261113T030000Z-3",
     ]
+
+
+@db
+def test_an_empty_table_leaves_the_last_build_listed(ways, tmp_path) -> None:
+    out = tmp_path / "offline-packs"
+    builder.build_packs(SCHEMA, out, "20261113T030000Z")
+    before = (out / "manifest.json").read_text()
+    with connection.cursor() as cursor:
+        cursor.execute(f"TRUNCATE {SCHEMA}.offline_way")
+    with pytest.raises(RuntimeError, match="no ways"):
+        builder.build_packs(SCHEMA, out, "20261114T030000Z")
+    assert (out / "manifest.json").read_text() == before
+    assert [p.name for p in out.iterdir() if p.is_dir()] == ["packs-20261113T030000Z"]
+
+
+@db
+def test_a_pricing_that_fails_keeps_the_last_build_listed(ways, tmp_path, monkeypatch) -> None:
+    """Never squares without prices in place of priced ones; the deadline reaches the pricing."""
+    out = tmp_path / "offline-packs"
+    builder.build_packs(SCHEMA, out, "20261113T030000Z")
+    before = (out / "manifest.json").read_text()
+
+    def dies(schema, deadline=None):
+        raise RuntimeError(f"no prices by {deadline}")
+        yield
+
+    monkeypatch.setattr(builder, "read_prices", dies)
+    with pytest.raises(RuntimeError, match="no prices by 12.5"):
+        builder.build_packs(SCHEMA, out, "20261114T030000Z", deadline=12.5)
+    assert (out / "manifest.json").read_text() == before
+    assert not (out / "packs-20261114T030000Z").exists()
+
+
+def test_a_rebuild_whose_squares_fail_says_so_in_its_result(tmp_path, monkeypatch, settings):
+    """The swap stands and the drift report is written; then the stage fails by name."""
+    from pathlib import Path
+
+    from pipeline import run
+    from pipeline.rebuild import RebuildFailed, Stage, run_rebuild
+
+    context = run.RebuildContext(
+        source_pbf=Path("x"), work_dir=tmp_path, reference_dir=tmp_path, deadline=99.0
+    )
+    context.tiles_dir = tmp_path
+    asked, reported = [], []
+
+    def fails(*args, deadline=None):
+        asked.append(deadline)
+        raise RuntimeError("a pricing worker died")
+
+    monkeypatch.setattr(builder, "build_packs", fails)
+    monkeypatch.setattr(run.reconcile, "drift_report", lambda *a: reported.append(a))
+    handlers = run.build_handlers(context, load_overrides=lambda: [])
+    with pytest.raises(RebuildFailed) as failed:
+        run_rebuild(handlers, skip=frozenset(Stage) - {Stage.RECONCILE})
+    assert failed.value.stage is Stage.RECONCILE
+    assert "no-signal squares not built" in str(failed.value)
+    assert "a pricing worker died" in str(failed.value)
+    assert asked == [99.0] and len(reported) == 1
 
 
 def test_a_region_with_nothing_left_of_it_has_no_area(monkeypatch) -> None:
@@ -319,24 +349,99 @@ def test_a_manifest_of_another_version_lists_nothing(tmp_path, settings) -> None
 
 
 @db
-def test_the_list_names_each_pack_and_its_address(ways, tmp_path, settings, client) -> None:
+def test_the_list_names_the_maps_and_their_squares(ways, tmp_path, settings, client) -> None:
     settings.TILES_DIR = tmp_path
     headers = {"HTTP_X_FORWARDED_FOR": "198.51.100.120"}
     before = client.get("/api/offline/packs", **headers)
     assert before.status_code == 503 and before.json() == {"error": "not_built"}
-    builder.build_packs(
-        SCHEMA, tmp_path / "offline-packs", "20261113T030000Z", settings.COVERAGE_BBOX
+    found = builder.build_packs(SCHEMA, tmp_path / "offline-packs", "20261113T030000Z")
+    maps = {m.id: m for m in offline_packs.named_maps()}
+    # As if the build had all of Washington's squares and all but one of the TransVirginia's.
+    route = maps["transvirginia"].squares
+    whole = dict.fromkeys((*maps["washington"].squares, *route), {"bytes": 5, "sha256": "ab"})
+    del whole[route[0]]
+    builder.write_manifest(
+        tmp_path / "offline-packs", found["dir"], "20261113T030000Z", found["squares"] | whole
     )
     answer = client.get("/api/offline/packs?preset=novice", **headers)
     assert answer.status_code == 200
     body = answer.json()
-    assert body["build_id"] == "20261113T030000Z"
-    assert [p["id"] for p in body["packs"]] == [r.id for r in offline_packs.regions()]
-    assert body["packs"][0]["url"] == "/offline-packs/packs-20261113T030000Z/dc-nova.json.gz"
-    assert len(body["level_factor"]) == 11
+    assert body["build_id"] == "20261113T030000Z" and body["graph_v"] == 1
+    assert body["packs"] == [], "a phone from before the squares lists nothing"
+    assert body["squares_dir"] == "/offline-packs/packs-20261113T030000Z/"
+    assert body["squares"]["-309_155"] == [5, "ab"]
+    charles = found["squares"]["-307_157"]
+    assert body["squares"]["-307_157"] == [charles["bytes"], charles["sha256"]]
+    assert body["maps"] == [
+        {
+            "id": "washington",
+            "name": "Washington",
+            "kind": "area",
+            "far": False,
+            "squares": list(maps["washington"].squares),
+            "replaces": list(maps["washington"].replaces),
+        },
+        {
+            "id": "transvirginia",
+            "name": "TransVirginia, DC to Damascus",
+            "kind": "corridor",
+            "far": False,
+            "squares": list(route[1:]),
+            "replaces": [],
+        },
+    ]
+    # By level, then the junctions' four (`offline_network.junction_prices`).
+    assert len(body["level_factor"]) == 15
     # Each ride type's own prices, so the phone plans a Novice route at Novice's (v0.34.0).
     assert body["level_factors"]["novice"] == body["level_factor"]
     assert set(body["level_factors"]) == set(presets.PRESETS)
+    assert body["box"] == list(settings.COVERAGE_BBOX)
+    foreign = client.get("/api/offline/packs", HTTP_SEC_FETCH_SITE="cross-site", **headers)
+    assert foreign.status_code == 403
+
+
+@db
+def test_a_manifest_of_whole_packs_is_listed_as_it_was(tmp_path, settings, client) -> None:
+    """A deployment keeps its whole packs until its next map ships."""
+    settings.TILES_DIR = tmp_path
+    (tmp_path / "offline-packs").mkdir()
+    packs = [
+        {
+            "id": r.id,
+            "name": r.name,
+            "file": f"{r.id}.json.gz",
+            "bytes": 10 + i,
+            "ways": 3,
+            "places": 0,
+            "sha256": f"{i:064}",
+        }
+        for i, r in enumerate(offline_packs.regions())
+    ]
+    manifest = {
+        "v": 1,
+        "build_id": "20261113T030000Z",
+        "dir": "packs-20261113T030000Z",
+        "built_at": "2026-11-13T04:00:00+00:00",
+        "graph_v": 1,
+        "packs": packs,
+    }
+    (tmp_path / "offline-packs" / "manifest.json").write_text(json.dumps(manifest, indent=1))
+    answer = client.get("/api/offline/packs", HTTP_X_FORWARDED_FOR="198.51.100.121")
+    assert answer.status_code == 200
+    body = answer.json()
+    assert list(body) == [
+        "build_id", "built_at", "graph_v", "packs", "level_factor", "level_factors", "box",
+    ]  # fmt: skip
+    assert [p["id"] for p in body["packs"]] == ["dc-nova", "baltimore-somd", "frederick-cumberland"]
+    first = body["packs"][0]
+    assert {k: v for k, v in first.items() if k != "area"} == {
+        "id": "dc-nova",
+        "name": "Washington and Northern Virginia",
+        "bytes": 10,
+        "sha256": "0" * 64,
+        "url": "/offline-packs/packs-20261113T030000Z/dc-nova.json.gz",
+        "replaces": ["beltway", "nova", "all"],
+    }
     # Each pack's area, for the phone's map and its pick of the pack to open for a ride.
     areas = {p["id"]: p["area"] for p in body["packs"]}
     washington = areas["dc-nova"]
@@ -349,23 +454,18 @@ def test_the_list_names_each_pack_and_its_address(ways, tmp_path, settings, clie
     # so it never takes one pack for the whole home box.
     assert washington["outline"] == washington["shape"][0][0]
     assert not any(areas[i]["whole"] or areas[i]["outside_beltway"] for i in areas)
-    replaced = {p["id"]: p["replaces"] for p in body["packs"]}
-    assert replaced["dc-nova"] == ["beltway", "nova", "all"]
-    assert body["box"] == list(settings.COVERAGE_BBOX)
-    foreign = client.get("/api/offline/packs", HTTP_SEC_FETCH_SITE="cross-site", **headers)
-    assert foreign.status_code == 403
 
 
 def test_both_web_servers_serve_only_pack_files_to_this_site() -> None:
     """The Caddyfile (compose) and the beta nginx template serve the same files under the
-    same guard: a build's pack files only, never the manifest or `current`, same-site only."""
+    same guard: a build's squares or packs only, never the manifest, same-site only."""
     from pathlib import Path
 
     repo = Path(__file__).resolve().parents[1]
     caddy = (repo / "Caddyfile").read_text()
     block = caddy[caddy.index("handle /offline-packs/* {") :]
     block = block[: block.index("\n\t}\n")]
-    assert r"path_regexp ^/offline-packs/packs-[0-9]+T[0-9]+Z(-[0-9]+)?/[a-z-]+\.json\.gz$" in block
+    names = re.search(r"@unlisted not path_regexp (\S+)", block)[1]
     # The day-long header has a path matcher, so the refusal's no-store runs after it.
     assert 'header /offline-packs/* Cache-Control "private, max-age=86400"' in block
     assert 'header @foreign Cache-Control "no-store"' in block
@@ -373,7 +473,21 @@ def test_both_web_servers_serve_only_pack_files_to_this_site() -> None:
     nginx = (repo / "deploy" / "beta" / "nginx-routemaker.conf.template").read_text()
     location = nginx[nginx.index("location ~ ^/offline-packs/") :]
     location = location[: location.index("\n    }\n")]
-    assert r"(?P<rm_pack>packs-[0-9]+T[0-9]+Z(?:-[0-9]+)?/[a-z-]+\.json\.gz)$" in location
+    theirs = re.match(r"location ~ (\S+) \{", location)[1]
+    folder = "/offline-packs/packs-20261113T030000Z"
+    for rule in (names, theirs):
+        for served in ("/dc-nova", "-2/dc-nova", "/sq--309_155", "-2/sq-3_-4"):
+            assert re.search(rule, f"{folder}{served}.json.gz"), (rule, served)
+        for refused in (
+            "/offline-packs/manifest.json",
+            f"{folder}/squares.json",
+            f"{folder}/packs.json",
+            f"{folder}/sq--309.json.gz",
+            f"{folder}/sq--309_155.json.gz.part",
+            f"{folder}.part/sq--309_155.json.gz",
+            f"{folder}/../sq--309_155.json.gz",
+        ):
+            assert not re.search(rule, refused), (rule, refused)
     assert "$rmbeta_basemap_foreign" in location
     # A named capture: the same-site map is a regex map, which resets $1 (#1295).
     assert "alias @DATA_ROOT@/tiles/offline-packs/$rm_pack;" in location

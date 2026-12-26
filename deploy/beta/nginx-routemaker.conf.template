@@ -81,7 +81,7 @@ server {
 # The path only, never the query string ($uri, not $request or $request_uri), no Referer, and
 # no client address or tester name ($remote_addr, $remote_user): none of them is needed here.
 # And not all of the path: a live ride's or a shared route's link id, an assistant's GPX and
-# upload tokens and a map data square's or tile's place (which follows the rider's map to a few blocks) are
+# upload tokens and a map data square's, no-signal square's or tile's place (which follows the rider's map to a few blocks) are
 # logged as their route's shape, as the api's own access log does (src/config/access_log.py; the
 # first regex that matches wins, and tests/test_server_logs.py holds the two lists equal).
 map $uri $rmbeta_logpath {
@@ -93,6 +93,7 @@ map $uri $rmbeta_logpath {
     "~^/mcp/gpx/.*$" /mcp/gpx/:token;
     "~^/(?<rmbeta_lp_blog>routes|network)/[^/]+/(?<rmbeta_lp_what>photos|figures|files)/send/.*$" /$rmbeta_lp_blog/:slug/$rmbeta_lp_what/send/:token;
     "~^/assets/cell-(?<rmbeta_lp_layer>.+)-[0-9]+-[0-9]+-[^/]+$" /assets/cell-$rmbeta_lp_layer/:xy;
+    "~^/offline-packs/(?<rmbeta_lp_pack>[^/]+)/sq-.*$" /offline-packs/$rmbeta_lp_pack/sq-:xy;
     "~^/tiles/(?<rmbeta_lp_kind>[^/]+)/.*$" /tiles/$rmbeta_lp_kind/:zxy;
 }
 log_format rmbeta_noquery '[$time_local] "$request_method $rmbeta_logpath $server_protocol" $status $body_bytes_sent $request_time';
@@ -547,12 +548,12 @@ server {
         add_header Cache-Control "private, max-age=86400" always;
     }
 
-    # The region packs for riding off grid (Caddyfile handle /offline-packs/*): a build's gzip
-    # JSON pack files only, never the manifest, same-site, kept a day (a build's files never
-    # change). Shipped from home with the data (scripts/beta/ship-data.sh, part packs).
+    # The maps for no signal (Caddyfile handle /offline-packs/*): a build's gzip JSON squares
+    # (sq-<x>_<y>) or older whole packs only, never the manifest, same-site, kept a day (a build's
+    # files never change). Shipped from home with the data (scripts/beta/ship-data.sh, part packs).
     # The file is a NAMED capture: the same-site check below is a regex map, and evaluating it
     # resets $1, so `alias .../$1` named the folder and nginx answered 301 (beta, 2026-11-15).
-    location ~ ^/offline-packs/(?P<rm_pack>packs-[0-9]+T[0-9]+Z(?:-[0-9]+)?/[a-z-]+\.json\.gz)$ {
+    location ~ ^/offline-packs/(?P<rm_pack>packs-[0-9]+T[0-9]+Z(?:-[0-9]+)?/(?:[a-z-]+|sq--?[0-9]+_-?[0-9]+)\.json\.gz)$ {
         if ($rmbeta_basemap_foreign) {
             add_header Cache-Control "no-store" always;
             add_header X-Robots-Tag "noindex, nofollow" always;
