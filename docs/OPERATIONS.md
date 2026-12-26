@@ -4898,6 +4898,11 @@ area goes to level 4, add its closure sources:
   "Outbound hosts" and deploy/beta/env.beta.template.
 - **docs/SOURCES.md**: each new page or feed.
 
+The owner, 2026-12-26: "let's make sure shoulder data is put in in the future." Before an area's
+roads are rated, find each state's measured shoulder widths and give them to the raters
+("Records only the raters see"). Check first what a zero and a blank mean and whether the width is
+paved: Virginia's is mostly gravel or not stated.
+
 Give the area a sample trip under `areas` in `fixtures/test-places.json`, which
 `tests/test_every_area.py` and `frontend/src/lib/everyArea.test.ts` run in every area; a check it
 fails is a rule that still has only the older areas in mind.
@@ -12016,7 +12021,8 @@ python manage.py rating_records --to-rate <the run's out/> --records <file.jsonl
 ```
 
 Rate from `<folder>`, not `out/`: groups whose records differ are split, so ids change.
-`core/rating_records.py` has the file format. Keep the records and the ratings' working folders
+`core/rating_records.py` has the file format. Paved shoulder widths go in the same way, and show on
+country roads over 400 cars a day. Keep the records and the ratings' working folders
 private. Many city and county speeds are 911 driving speeds or one default per road class, so check
 a file before adding it. Don't assume the state is right: compare both with surveyed signs or OSM's
 `maxspeed`. On 2026-12-25, where the two differed, OSM matched Philadelphia's file on 1,003 ways and
