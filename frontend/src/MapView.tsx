@@ -855,7 +855,7 @@ export function MapView(props: Props) {
         [west - MAX_BOUNDS_PAD, south - MAX_BOUNDS_PAD],
         [east + MAX_BOUNDS_PAD, north + MAX_BOUNDS_PAD],
       ],
-      // The bounds hold the part of the map above a phone's sheet, not the whole box (lib/coveredConstrain.ts).
+      // The bounds hold the middle of the part that shows, not the whole box (lib/coveredConstrain.ts).
       transformConstrain: (center, zoom) => {
         const box = container.current;
         const [w, s, e, n] = coverageEnvelope();
@@ -863,7 +863,6 @@ export function MapView(props: Props) {
           bounds: [w - MAX_BOUNDS_PAD, s - MAX_BOUNDS_PAD, e + MAX_BOUNDS_PAD, n + MAX_BOUNDS_PAD],
           minZoom: MIN_ZOOM,
           maxZoom: MAP_MAX_ZOOM,
-          width: box?.clientWidth ?? 0,
           height: box?.clientHeight ?? 0,
           covered: callbacks.current.coveredBelow?.() ?? 0,
           // Not yet set while the map is made: no padding, north up.
