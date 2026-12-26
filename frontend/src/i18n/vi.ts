@@ -1301,7 +1301,7 @@ export const CATALOG: Readonly<Record<string, string>> = {
   "Show all {count}": "Hiện tất cả ({count})",
   "Also show": "Hiện thêm",
   "Climbs": "Đoạn dốc",
-  "From zoom {zoom}. Changes no route.": "Từ mức thu phóng {zoom}. Không thay đổi tuyến nào.",
+  "Zoom in for smaller climbs. Changes no route.": "Phóng to để xem các dốc nhỏ hơn. Không thay đổi tuyến nào.",
   "Some on": "Một số đang bật",
   "Some on: {layers}.": "Một số đang bật: {layers}.",
   "{title} layers": "Lớp {title}",

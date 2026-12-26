@@ -154,6 +154,71 @@ def test_posts_that_do_not_fit_the_line_count_as_none():
     assert oriented[0] == (LON, 38.90) and start == 0
 
 
+def test_posts_a_long_line_drifts_from_still_give_miles_that_follow_them():
+    """The C&O above mile 106 (Stephen, 2026-12-26: "Upstream of MM 175, the C&O loses it's mile
+    markers"): 78 measured miles drift half a mile from true posts, and the whole line was lost."""
+    # A post each measured 1.01 miles for 60 miles, then none for the line's last 8.
+    way = _way(1, 38.0, 38.0 + 68 * MILE_DEG, steps=680)
+    posts = [
+        mod.Marker(f"n{i}", LON, 38.0 + (i - 100) * 1.01 * MILE_DEG, i) for i in range(101, 160)
+    ]
+    trails, _, _ = mod.build(posts, {"Drift Trail": [way]})
+    assert trails[0].line[0] == (LON, 38.0)
+    assert trails[-1].line[-1] == (LON, pytest.approx(38.0 + 68 * MILE_DEG, abs=1e-4))
+
+    def mile_at(measured: float) -> float:
+        point = (LON, 38.0 + measured * MILE_DEG)
+        t = min(trails, key=lambda t: mod.project(t.line, point)[0])
+        return (t.start_m + mod.project(t.line, point)[1]) / mod.METRES_PER_MILE
+
+    assert mile_at(5.05) == pytest.approx(105, abs=0.1)
+    assert mile_at(50.5) == pytest.approx(150, abs=0.1)
+    assert mile_at(59.59 + 8) == pytest.approx(167, abs=0.1)  # past the last post
+    # One post a mile out of step, or posts that count another way's miles: still no line.
+    wrong = [*posts[:30], mod.Marker("n9", LON, posts[30].lat, 141), *posts[31:]]
+    assert mod.build(wrong, {"Drift Trail": [way]})[0] == []
+    # A second numbering, 1.5 miles on from halfway: a lasting step, not drift.
+    step = [mod.Marker(m.osm, LON, m.lat, m.mile + 1.5 * (m.mile > 130)) for m in posts]
+    assert mod.build(step, {"Drift Trail": [way]})[0] == []
+
+
+def test_a_line_whose_posts_do_not_fit_is_named(capsys):
+    posts = [mod.Marker(f"n{i}", LON, 38.90 + i * MILE_DEG, 2 * i) for i in (1, 2, 3)]
+    assert mod.build(posts, {"Odd Trail": [_way(1, 38.90, 38.96)]})[0] == []
+    assert "Odd Trail: its 3 posts do not fit" in capsys.readouterr().err
+
+
+def test_one_trail_under_two_names_carries_its_miles_on(monkeypatch):
+    """The C&O's miles 9 to 19.6 (2026-12-26): "Canal Towpath", then "Canal Trail", no posts."""
+    for name in ("one name", "other name"):
+        monkeypatch.setitem(mod.MILE_ZERO, name, (LON, 38.90))
+    ways = {
+        "One Name": [_way(1, 38.90, 38.95), _way(200, 39.02, 39.07)],
+        "Other Name": [[(21, LON, 38.95), *_way(100, 38.95, 39.02)[1:]]],
+        "Third Name": [_way(300, 39.07, 39.12)],  # another trail that starts where it ends
+    }
+    trails, _, _ = mod.build([], ways)
+    assert [(t.name, round(t.start_m / 111_195, 2)) for t in trails] == [
+        ("One Name", 0.0),
+        ("Other Name", 0.05),
+        ("One Name", 0.12),
+    ]
+    # Its own posts, though they do not fit, are never overridden.
+    posts = [mod.Marker(f"n{i}", LON, 38.95 + i * MILE_DEG, 10 * i) for i in (2, 3, 4)]
+    trails, _, _ = mod.build(posts, ways)
+    assert [t.name for t in trails] == ["One Name"]
+
+
+def test_the_file_marks_every_long_trail_past_its_last_post():
+    doc = json.loads(mod.OUT.read_text())
+    ends = {}
+    for t in doc["trails"]:
+        end = (t["s"] + mod.line_length(t["l"])) / mod.METRES_PER_MILE
+        ends[t["n"]] = max(ends.get(t["n"], 0), end)
+    assert ends["Chesapeake and Ohio Canal Trail"] == pytest.approx(184.5, abs=0.3)  # Cumberland
+    assert ends["Virginia Capital Trail"] == pytest.approx(52, abs=0.3)  # Richmond
+
+
 def test_one_marker_sets_the_way_and_the_start_from_the_post():
     line = [(LON, 38.90), (LON, 38.95)]
     # Post 1, 0.9 mi from the north end: the line runs from there, and mile 0 is 0.1 mi past it.

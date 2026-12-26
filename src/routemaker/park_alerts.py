@@ -36,6 +36,7 @@ from __future__ import annotations
 import hashlib
 import heapq
 import html
+import itertools
 import json
 import math
 import re
@@ -319,9 +320,9 @@ def _between(a, b, share: float) -> tuple[float, float]:
 
 # The trails whose closures name mileposts, by closure source: the words their lines' names in
 # `trail-miles.json` hold, how far either side of a closure at one milepost is closed, and whether
-# its pieces are ordered and joined by their miles (the GAP's, cut every 5 miles; the C&O's lines
-# stay as they were, so its closures keep their keys). Any other trail with a mile line is found by
-# the way's name (`trail_lines`), 50 m either side, joined.
+# its pieces are ordered and joined by their miles (the GAP's, cut every 5 miles; the C&O's only
+# where two pieces of one name touch, so its older closures keep their keys). Any other trail with
+# a mile line is found by the way's name (`trail_lines`), 50 m either side, joined.
 MILE_TRAILS = {
     # The C&O's posts are tenths ("Little Falls (MP 4.7)"): 50 m either side, our default.
     "choh": ("chesapeake and ohio canal", 50.0, False),
@@ -370,11 +371,18 @@ def trail_lines(trail: str, first_mile: float, last_mile: float, data: dict | No
                     cut.append(point)
             along = end
         if len(cut) >= 2:
-            out.append((cut_at, [list(p) for p in cut]))
+            out.append((cut_at, min(along, high), name, [list(p) for p in cut]))
+    out.sort(key=lambda o: o[0])  # from mile 0 on
     if not joined:
-        return [line for _, line in sorted(out, key=lambda o: -o[1][0][0])]  # Georgetown westward
-    lines = _joined([line for _, line in sorted(out, key=lambda o: o[0])])  # from mile 0 on
-    if not words and (len(names) > 1 or len(lines) > 1):
+        runs = [
+            line
+            for _, pieces in itertools.groupby(out, key=lambda o: o[2])
+            for line in _joined([line for *_, line in pieces])
+        ]
+        return sorted(runs, key=lambda line: -line[0][0])  # Georgetown westward
+    lines = _joined([line for *_, line in out])
+    alike = any(b[0] < a[1] and b[-1][0] != a[-1][-1] for a, b in itertools.pairwise(out))
+    if not words and (len(names) > 1 or alike):
         return []  # which trail, or which section, the page means is not known
     return lines
 

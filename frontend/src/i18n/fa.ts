@@ -1301,7 +1301,7 @@ export const CATALOG: Readonly<Record<string, string>> = {
   "Show all {count}": "نمایش همه ({count})",
   "Also show": "همچنین نشان بده",
   "Climbs": "سربالایی‌ها",
-  "From zoom {zoom}. Changes no route.": "از بزرگ‌نمایی {zoom}. هیچ مسیری را تغییر نمی‌دهد.",
+  "Zoom in for smaller climbs. Changes no route.": "برای دیدن سربالایی‌های کوچک‌تر بزرگ‌نمایی کنید. هیچ مسیری را تغییر نمی‌دهد.",
   "Some on": "برخی روشن است",
   "Some on: {layers}.": "برخی روشن است: {layers}.",
   "{title} layers": "لایه‌های {title}",

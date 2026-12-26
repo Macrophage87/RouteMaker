@@ -159,7 +159,7 @@ Latest refresh (2026-12-25, `scripts/refresh_places.py` run on the cloud box by 
 | water-restrooms.json | 5,623 | 371,582 | `661572757485521c1f96ebca89b6fa36e7f02c148fb884d923f90a73972d6dcc` |
 | food.json | 35,835 | 5,151,477 | `5b5429781002148f73aba3de1f21cdf6cee73e092543778f3576a30793d4e6f9` |
 | places.json | 7,997 | 769,558 | `dc5bd825af0a9e4a147bad1cfd1b8071b1b6e57e989906870ed5ec9c52c42237` |
-| trail-miles.json | 203 markers | 83,869 | `71e2cc942273d35e091cb3154182cc6655e1a9c133569b17f7add3ab10f1d564` |
+| trail-miles.json (2026-12-26, below) | 203 markers | 100,461 | `6a4c61e579554fd423b8183a0ecdf0082a7924061c838b8d4cc0511c4a34c168` |
 | bike-parking.json | 8,827 | 468,941 | `1eb6cb28a57f9d5dbdbef615f7bb7e0c7c103f0ba34f8c9549aa2e032829327e` |
 | campsites.json | 488 | 75,641 | `dc22911ea34e04aea399ac2ff336479c11261d4538a56a11144eccb1c7eea559` |
 
@@ -453,12 +453,19 @@ its one post, mile 0 at Farmville, stands in the middle of the line, so the mile
 are not known. The post stays.
 Not added (no agency mile 0 found): Western Maryland Rail Trail, Legacy Trail, B&A Trail, Panhandle Trail, Three Rivers Heritage Trail, Anacostia River Trail.
 
+2026-12-26: lines added by hand, from OSM relations 1392951 and 9773990 (the C&O) and 8010285 (the
+Virginia Capital Trail) and the file's own posts, as the script now draws them: the C&O from mile 106.5
+to Cumberland (184.6 measured) and from 9 to 19.6, and the Virginia Capital Trail from 20.6 to Richmond.
+The script had dropped the two long ones because their measured miles drift from the posts. The other
+lines and the posts are unchanged. The next full build replaces them.
+Later that day the file was built whole by the merged script from the extract of build
+20261225T141750Z: the same C&O and Virginia Capital Trail lines, and Gordons Pond Trail and RiverWalk
+in the new areas (82 lines).
+
 The Metropolitan Branch Trail has no line yet: in OSM its Union Station piece
 (1.6 mi) and its Brookland piece (1.8 mi) are about 2,500 ft (760 m) apart,
 near 38.926 to 38.932 N, more than the quarter-mile join, and each is under
-2 miles. The towpath named "Chesapeake and Ohio Canal Towpath" from about
-mile 9 to 13 (3.9 mi, near Great Falls) has no posts and is not at mile 0, so
-it has no line either.
+2 miles.
 
 To rebuild, from the repository root on that host:
 

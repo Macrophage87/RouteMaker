@@ -10211,7 +10211,9 @@ road's (I-66's mileposts beside the Custis Trail) and is left out. The file also
 piece of a named trail over 2 miles (3.2 km) drawn from cycleways and `bicycle=yes`/`designated`
 ways, from its mile 0 with `s`, the metres at the line's first point, but only where mile 0 is known:
 two or more of its posts that fit (posted miles grow 0.8 to 1.25 a mile along, none more than a
-quarter mile off; `s` their median), one post (`s` from it), or the build's `MILE_ZERO` table (the C&O
+quarter mile off; `s` their median; a long line whose measured miles drift slowly off its posts, as the
+C&O's does, is cut into 5-mile pieces that follow them), one post (`s` from it), the end of a line of the
+same trail under its other OSM name ("Canal Towpath", "Canal Trail"), or the build's `MILE_ZERO` table (the C&O
 Canal towpath and the Capital Crescent Trail from Georgetown, the Metropolitan Branch Trail from Union
 Station, the W&OD from Shirlington) with its mile-0 point within about a mile of the piece's end. Any
 other line is left out, so no mile is guessed: a trail not in the table and with no posts gets none,

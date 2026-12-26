@@ -855,7 +855,7 @@ export function MapView(props: Props) {
         [west - MAX_BOUNDS_PAD, south - MAX_BOUNDS_PAD],
         [east + MAX_BOUNDS_PAD, north + MAX_BOUNDS_PAD],
       ],
-      // The bounds hold the part of the map above a phone's sheet, not the whole box (lib/coveredConstrain.ts).
+      // The bounds hold the middle of the part that shows, not the whole box (lib/coveredConstrain.ts).
       transformConstrain: (center, zoom) => {
         const box = container.current;
         const [w, s, e, n] = coverageEnvelope();
@@ -863,7 +863,6 @@ export function MapView(props: Props) {
           bounds: [w - MAX_BOUNDS_PAD, s - MAX_BOUNDS_PAD, e + MAX_BOUNDS_PAD, n + MAX_BOUNDS_PAD],
           minZoom: MIN_ZOOM,
           maxZoom: MAP_MAX_ZOOM,
-          width: box?.clientWidth ?? 0,
           height: box?.clientHeight ?? 0,
           covered: callbacks.current.coveredBelow?.() ?? 0,
           // Not yet set while the map is made: no padding, north up.
@@ -2644,7 +2643,10 @@ export function MapView(props: Props) {
   useEffect(
     () =>
       subscribeRoutableMtb(() => {
-        onLaneSwitch(mapRef.current, loaded.current, callbacks.current.when);
+        const map = mapRef.current;
+        onLaneSwitch(map, loaded.current, callbacks.current.when);
+        // Its shared ATV trails show with the trail layer off too (lib/mapGlue.ts overlayLayerShown).
+        if (map && loaded.current) setStressVisibility(map, callbacks.current.stressVisible);
         // A trail difficulty faded from Layers fades in the routable layers too, for the trails they now draw.
         setStressFade(mapRef.current, loaded.current, routeOverlayFade(callbacks.current.route));
       }),
@@ -2662,6 +2664,8 @@ export function MapView(props: Props) {
       subscribeMtbTrails(() => {
         const map = mapRef.current;
         if (map && loaded.current) setStressVisibility(map, callbacks.current.stressVisible);
+        // Which trails the layer draws depends on the switch in Mountain Bike (stressStyle.js stressFilters, `mtbLayer`).
+        onLaneSwitch(map, loaded.current, callbacks.current.when);
       }),
     [],
   );

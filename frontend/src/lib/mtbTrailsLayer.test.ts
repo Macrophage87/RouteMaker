@@ -300,7 +300,7 @@ test("the trails' key names their line while the layer is on, and nothing while 
     const list = html.slice(html.indexOf('<ul class="legend"'), html.indexOf("</ul>"));
     const text = list.replace(/<svg[\s\S]*?<\/svg>/g, "").replace(/<[^>]+>/g, " ").replace(/\s+/g, " ").trim();
     const levels = MTB_LEVELS.map((shape: (typeof MTB_LEVELS)[number]) => `${mtbLevelLegend(shape).short} ${mtbLevelLegend(shape).label}`);
-    assert.equal(text, [`${MTB_LEGEND!.short} ${MTB_LEGEND!.label}`, ...levels].join(" "));
+    assert.equal(text, [`${MTB_LEGEND!.short} ${MTB_LEGEND!.label}`, ...levels, MTB_ATV_KEY].join(" "));
     // The level rows too, each with its number in words (456).
     for (const level of [1, 2, 3, 4]) assert.match(html, new RegExp(`<li class="legend-toggle-row mtb-level mtb-level-${level}"><button [^>]*><svg [^>]*aria-hidden="true"`));
   } finally {
@@ -315,7 +315,7 @@ test("the trails' key names their line while the layer is on, and nothing while 
 // ---- the owner, 2026-10-19: a key on the map, and a tap on a trail tells about it ----
 
 import { mtbTrailAt, mtbTrailPressed } from "./mapGlue.ts";
-import { MTB_MAP_KEY_HINT, MTB_MAP_KEY_TITLE, MtbMapKey, mtbMapKeyRows } from "./stressLegend.ts";
+import { MTB_ATV_KEY, MTB_MAP_KEY_HINT, MTB_MAP_KEY_TITLE, MtbMapKey, mtbMapKeyRows } from "./stressLegend.ts";
 import { segmentInfoUrl, trailNotRouted, TRAIL_VIA_TEXT, type SegmentInfo } from "./roadInfo.ts";
 import { MTB_LINE_LAYER_IDS } from "../stressStyle.js";
 
@@ -377,14 +377,14 @@ test("a trail tap asks the road panel for the trail, and offers Route through th
 test("the map key names each look the layer draws, while it draws", () => {
   assert.deepEqual(
     mtbMapKeyRows().map((r) => r.name),
-    ["Unrated", "1 Green", "2 Blue", "3 Black", "4 Red"],
+    ["Unrated", "1 Green", "2 Blue", "3 Black", "4 Red", "Shared with ATVs"],
   );
   setMtbTrails(true);
   try {
     const shown = renderToStaticMarkup(createElement(MtbMapKey, { drawn: true }));
     assert.match(shown, new RegExp(`aria-label="${MTB_MAP_KEY_TITLE} key"`));
     assert.match(shown, new RegExp(MTB_MAP_KEY_HINT));
-    assert.equal((shown.match(/<li>/g) ?? []).length, 5);
+    assert.equal((shown.match(/<li>/g) ?? []).length, 6);
     assert.equal(renderToStaticMarkup(createElement(MtbMapKey, { drawn: false })), "");
   } finally {
     setMtbTrails(false);
