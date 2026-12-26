@@ -184,9 +184,9 @@ export async function type(el: Element, value: string): Promise<void> {
 }
 
 /** Presses a key on an element (keydown), as the keyboard would. */
-export async function press(el: Element, key: string): Promise<void> {
+export async function press(el: Element, key: string, modifiers: { ctrlKey?: boolean; metaKey?: boolean; altKey?: boolean; shiftKey?: boolean } = {}): Promise<void> {
   await act(async () => {
-    el.dispatchEvent(new window.KeyboardEvent("keydown", { key, bubbles: true, cancelable: true }) as unknown as Event);
+    el.dispatchEvent(new window.KeyboardEvent("keydown", { key, bubbles: true, cancelable: true, ...modifiers }) as unknown as Event);
   });
 }
 

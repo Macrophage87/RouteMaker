@@ -2,7 +2,7 @@
 // each level's shape in its colour inside a white outline, the unrated trails' brown ring, added once with the overlay.
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { MTB_LEVELS, MTB_SIGN, MTB_TRAIL, mtbSignImageId } from "../stressStyle.js";
+import { MTB_ATV_EDGE, MTB_LEVELS, MTB_SIGN, MTB_TRAIL, mtbSignImageId } from "../stressStyle.js";
 import { addMtbSignImages, mtbSignIcon, mtbSignShape, type MtbSignShape } from "./mtbSigns.ts";
 import { hexToRgb } from "./stationIcons.ts";
 
@@ -46,7 +46,7 @@ test("a sign is its colour in the middle, white at its edge, clear in its corner
   assert.deepEqual(pixel(ring, ring.width / 2 + (MTB_SIGN.ring.px / 2) * 2, ring.height / 2), [...hexToRgb(MTB_TRAIL.color), 255]);
 });
 
-test("the overlay adds every sign's image once: the four levels' and the ring, plain and the switch's, none twice", () => {
+test("the overlay adds every sign's image once: the four levels' and the ring, white-edged and yellow, plain and the switch's, none twice", () => {
   const images = new Map<string, { width: number; height: number; ratio: number }>();
   const map = {
     hasImage: (id: string) => images.has(id),
@@ -57,15 +57,38 @@ test("the overlay adds every sign's image once: the four levels' and the ring, p
   };
   addMtbSignImages(map, 2);
   addMtbSignImages(map, 2);
-  const ids = (strong: boolean) => [...MTB_LEVELS.map((l) => mtbSignImageId(l.level, strong)), mtbSignImageId(null, strong)];
+  const ids = (strong: boolean, atv: boolean) => [...MTB_LEVELS.map((l) => mtbSignImageId(l.level, strong, atv)), mtbSignImageId(null, strong, atv)];
   // The trail areas' badges have an image each, made with their bars (lib/mtbAreas.ts).
-  assert.deepEqual([...images.keys()], [...ids(false), ...ids(true)]);
+  assert.deepEqual([...images.keys()], [...ids(false, false), ...ids(true, false), ...ids(false, true), ...ids(true, true)]);
   for (const image of images.values()) assert.equal(image.ratio, 2);
   // The switch's signs are drawn larger in more pixels at the same ratio, not scaled up on the map, so they stay sharp.
   for (const level of [1, 2, 3, 4, null]) {
     const plain = images.get(mtbSignImageId(level))!;
     const strong = images.get(mtbSignImageId(level, true))!;
     assert.ok(Math.abs(strong.width / plain.width - MTB_SIGN.strongScale) < 0.1, `level ${level ?? "unrated"}`);
+  }
+});
+
+// The owner, 2026-12-26, of trails shared with ATVs: "have that white be a caution yellow".
+test("a shared ATV trail's signs are outlined in yellow where the others are white, and are the same shape and color", () => {
+  const images = new Map<string, { width: number; data: Uint8Array }>();
+  addMtbSignImages({ hasImage: (id) => images.has(id), addImage: (id, image) => void images.set(id, image as never) }, 2);
+  for (const strong of [false, true]) {
+    for (const level of [1, 2, 3, 4, null]) {
+      const white = images.get(mtbSignImageId(level, strong))!.data;
+      const yellow = images.get(mtbSignImageId(level, strong, true))!.data;
+      let changed = 0;
+      for (let i = 0; i < white.length; i += 4) {
+        // Fully drawn pixels only: at the edges two colors mix.
+        if (white[i + 3] !== 255) continue;
+        const was = [...white.slice(i, i + 3)];
+        if (was.some((v) => v !== 255)) continue;
+        assert.deepEqual([...yellow.slice(i, i + 3)], [...hexToRgb(MTB_ATV_EDGE)], `level ${level ?? "unrated"}`);
+        changed += 1;
+      }
+      assert.ok(changed > 40, `level ${level ?? "unrated"}: ${changed} outline pixels`);
+      assert.deepEqual([...yellow].filter((_, i) => i % 4 === 3), [...white].filter((_, i) => i % 4 === 3), "the same shape");
+    }
   }
 });
 

@@ -1,7 +1,7 @@
 """The named places a phone searches with no signal (Go with no signal; Stephen, 2026-12-03, "Both:
 saved places + offline search"): towns, parks, trailheads, stations, food, shops, bike shops,
 sights and other named places from the extract, written to `{schema}.offline_place` by the
-rebuild and carried in each region pack (`pipeline.offline_packs`), where frontend
+rebuild and carried in the no-signal squares (`pipeline.offline_squares`), where frontend
 lib/offlineSearch.ts finds them by name.
 
 A place is a node, or a closed way (a park, a building) placed at its first node, which lies on

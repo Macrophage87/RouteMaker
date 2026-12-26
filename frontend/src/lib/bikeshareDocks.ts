@@ -247,6 +247,12 @@ export function saveOperatorChoices(choices: Record<string, boolean>, store: Sto
   }
 }
 
+/** The services turned on together (those on by default) or all off, as the section's switch does; as they are where some are on already. */
+export function docksOn(choices: Record<string, boolean>, operators: readonly OperatorInfo[], on: boolean): Record<string, boolean> {
+  if (Object.values(choices).includes(true) === on) return choices;
+  return Object.fromEntries(operators.map((o) => [o.id, on && o.on_by_default]));
+}
+
 /** The operators to ask for: switched on and licensed. */
 export function operatorsToAsk(choices: Record<string, boolean>, operators: readonly OperatorInfo[]): string[] {
   return operators.filter((o) => o.licensed && choices[o.id] === true).map((o) => o.id);

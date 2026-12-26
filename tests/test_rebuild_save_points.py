@@ -46,7 +46,14 @@ STEP = 0.0022  # about 210 yards north-south
 SOUTH, WEST = 38.890, -77.018  # the grid spans the line at -77.00
 NOTHING_MORE = frozenset(set(Stage) - {Stage.FETCH_EXTRACT})
 # The staging tables the served map is made of; `rebuild_step` is the rebuild's own.
-TABLES = ("segment", "offline_way", "offline_place", "border_crossing")
+TABLES = (
+    "segment",
+    "offline_way",
+    "offline_place",
+    "offline_barred",
+    "offline_sign",
+    "border_crossing",
+)
 
 
 class Reclaimed(BaseException):

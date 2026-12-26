@@ -231,13 +231,8 @@ test("RideMode: round side buttons with names; the bottom panel only when it has
   assert.match(css, /\.ride \.ride-round \{\s*position: relative;\s*width: 56px;\s*height: 56px;/);
 });
 
-test("following track-up, the rider is held two thirds of the way down the map, and the marker is a little larger (v0.9.0)", () => {
-  const map = readFileSync(new URL("../MapView.tsx", import.meta.url), "utf8");
-  assert.match(map, /export const RIDER_AT = 2 \/ 3;/);
-  assert.match(map, /return Math\.round\(top \+ Math\.max\(0, bottom - top\) \* at - box\.height \/ 2\);/);
-  // North-up, the rider is centred in the open band, below a Large card (2026-10-20).
-  assert.match(map, /const ahead = riderOffset\(map\.getContainer\(\), props\.headingUp \? RIDER_AT : 1 \/ 2\);/);
-  assert.match(map, /map\.easeTo\(\{ center: rider\.point, bearing, zoom, offset: \[0, ahead\], padding: NO_PADDING, duration: still \? 0 : 400 \}\);/);
+test("the rider's marker is a little larger (v0.9.0)", () => {
+  // Where it sits on the map: MapView.test.tsx.
   assert.match(css, /\.rider-marker \{\s*width: 36px;\s*height: 36px;/);
 });
 
@@ -247,13 +242,12 @@ test("in a ride the map's scales and credits sit at the bottom left, above the b
 });
 
 test("the bottom panel's height reaches the map, so the arrow moves up as soon as a graph or a note shows (Stephen 2026-11-03)", () => {
-  const map = readFileSync(new URL("../MapView.tsx", import.meta.url), "utf8");
   const app = readFileSync(new URL("../App.tsx", import.meta.url), "utf8");
   // RideMode hands the height on (RideMode.test.tsx renders it); App's wiring to the map's store is still read here.
   // Through its own store (app/LiveMap.tsx), so a note coming or going redraws the map, not App.
   assert.match(app, /onSheetHeight=\{ridePanel\.set\}/);
   assert.match(app, /ridePanelFrom=\{ridePanel\}/);
-  assert.match(map, /\}, \[props\.rider, props\.follow, props\.headingUp, props\.followReset, props\.ridePanelH\]\);/);
+  // The arrow moving up at once: MapView.test.tsx.
 });
 
 test("the ride's compass turns with the map, and a press switches north up and track-up (the owner, 2026-10-17)", () => {

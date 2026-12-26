@@ -50,7 +50,7 @@ import { formatDistance, unitsFirstDeep } from "./lib/format.ts";
 import { chooseUnits, switchUnitsInRide, units, unitsReloadOwed } from "./lib/units.ts";
 import { RETURN_PARAM as GARMIN_RETURN_PARAM, garminReturnFrom, readGarmin, withoutReturn } from "./lib/garminLink.ts";
 import { RETURN_PARAM as WAHOO_RETURN_PARAM, readWahoo, wahooReturnFrom } from "./lib/wahooLink.ts";
-import { endsOnFoot, layersTurnedOn, partsOf, presetNamesRide, presetSaid, rideIdOf, runs, twoPointsOnly, usesBikeshare, type PresetId, type RideId } from "./lib/presets.ts";
+import { endsOnFoot, partsOf, presetNamesRide, presetSaid, rideIdOf, runs, twoPointsOnly, usesBikeshare, type PresetId, type RideId } from "./lib/presets.ts";
 import { RUN_PACE_EVENT, paceKmh, paceOf, readRunPace } from "./lib/runPace.ts";
 import { AT_ZOOM, atFromHash, decodePlan, encodePlan, hashAction } from "./lib/planHash.ts";
 import { DC_CENTRE, keepAreas, moveMap, readLastSpot, restoreAreas, writeLastSpot } from "./lib/openingView.ts";
@@ -59,8 +59,8 @@ import { confirmedUpTo, sendsConfirmation, spanKm } from "./lib/longRide.ts";
 import { forgetPlan, isPlainClick, planToOpen, rememberPlanForSignIn, tabSession } from "./lib/signIn.ts";
 import { STILL_PLANNING_AFTER_MS, announceRoute, stillPlanningSaid } from "./lib/summary.ts";
 import { focusesPlanButton, opensSheet, sheetOrder, type SheetSection } from "./lib/sheet.ts";
-import { neutralPaletteSearch, mtbMinZoom, mtbTrailsOn, setAccessibility, setMtbTrails, setRoutableMtb } from "./stressStyle.js";
-import { setTopoLines, topoAvailable, useTopoLines } from "./lib/topoLines.ts";
+import { neutralPaletteSearch, mtbMinZoom, mtbTrailsOn, setAccessibility, setMtbTrails, setRoutableMtb, storedMtbTrails } from "./stressStyle.js";
+import { setTopoLines, storedTopoLines, topoAvailable, topoLinesOn, useTopoLines } from "./lib/topoLines.ts";
 import { isMtb, mtbChosen, mtbLevelOf } from "./lib/mtbMode.ts";
 import { choose as chooseRideType, isCustom } from "./lib/rideTypeDialog.ts";
 import {
@@ -235,7 +235,7 @@ import beachesUrl from "./beach-data/beaches.json?url&no-inline";
 import tidesUrl from "./tide-data/tides.json?url&no-inline";
 import { beachAlongRoute, beachNote, loadBeaches, type BeachData } from "./lib/beaches.ts";
 import { loadTides, lowTidesOn, nearestStation, type TideData } from "./lib/tides.ts";
-import { climbShown, climbsAlongRoute, readClimbsFrom, readClimbsOn, saveClimbsFrom, saveClimbsOn, type Climb, type ClimbCategory } from "./lib/climbs.ts";
+import { climbShown, climbsAlongRoute, climbsKept, readClimbsFrom, readClimbsOn, saveClimbsFrom, saveClimbsOn, type Climb, type ClimbCategory } from "./lib/climbs.ts";
 import { climbEndName, climbEnds, climbNearSpot, rideClimbEdit } from "./lib/climbCard.ts";
 import { useClimbs } from "./app/useClimbs.ts";
 import {
@@ -309,6 +309,7 @@ import { keepLastRide, keepRoute, keptAnswerFor, keptRoutesSquares, sweepKept } 
 import { askedKey, savedOpening, standingIn, type StandIn } from "./lib/standIn.ts";
 // Go and Plan's "Map for no signal is out of date": loaded only when a kept map is (the first-load budget).
 const RegionPackNotice = later(() => import("./RegionPackNotice.tsx").then((m) => m.RegionPackNotice));
+const RouteMapOffer = later(() => import("./RouteMapOffer.tsx").then((m) => m.RouteMapOffer));
 import { KEEPING_SAID, keepOffered, keepSaid, keptPlanKey, offlineRouteNotice, routeTitle, type KeptRoute } from "./lib/offlineRoutes.ts";
 import { anyKept, askPersist } from "./lib/offlineRouteStore.ts";
 // My routes: nothing of it shows until its button is pressed, so loaded after the first screen (the first-load budget).
@@ -369,6 +370,8 @@ import { installState } from "./lib/installOffer.ts";
 import { fetchMe, NO_ME, type Me } from "./lib/stressEditor.ts";
 import { reloadFavorites, useFavoriteRides } from "./lib/favoriteRides.ts";
 import { parseRidePlaces, setRidePlaces, setRideSpot } from "./lib/ridePlaces.ts";
+import { mapsKept, mapsNow, mapsPending, mapsSignedOut, readView, reloadMaps, viewAtLoad, type Layers } from "./lib/mapViews.ts";
+import { useMapViews } from "./app/useMapViews.ts";
 import { goRide, matchingOwn, ownNow, ownSetup, reloadOwn, setGoOwn, setGoRide, useOwnRideTypes, type OwnRideType } from "./lib/ownRideTypes.ts";
 import { takesGoDefault, type GoDefault } from "./lib/rideTypeCards.ts";
 import { ACCOUNT_SETTINGS_USED, applyToDevice, deviceSettings, fetchSettings, planFromSetting, retryUntil, sameSettings, saveSettings, saveUnitsUnsynced, SAVE_SETTLE_MS, setUnitsPending, signInLate, unitsPending, type SettingsDoc } from "./lib/accountSettings.ts";
@@ -383,6 +386,7 @@ import { countUse } from "./lib/usage.ts";
 import { useWeather } from "./useWeather.ts";
 import { WeatherLines } from "./WeatherLines.tsx";
 import { useRideHours } from "./useRideHours.ts";
+import { keepRideMaps, useRideMaps } from "./useRideMaps.ts";
 import { WeatherLead } from "./WeatherLead.tsx";
 import { areaOf, fileNeedsIce, iceLevelFor, savedNeedsIce, type IceMode, type WinterHeld } from "./lib/winterRoute.ts";
 import { iceOffDials, iceOffRestores, iceUndoHolds, type IceUndo } from "./lib/iceUndo.ts";
@@ -436,7 +440,7 @@ import { RideGuard } from "./RideGuard.tsx";
 import { OPEN_LINK_ASK, leaveWay, watchOpenLinks } from "./lib/rideLinks.ts";
 import { BACK_TO_ROAM, ROAM_BROADCAST_NOT_READY, ROAM_BROADCAST_ON, ROAM_BROADCAST_TEXT, ROAM_BROADCAST_TITLE, ROAM_ENDED, ROAM_STARTED, STILL_ROAMING_SAID, roamLink, roamLinkFrom, type RoamMap } from "./lib/roam.ts";
 import { BikeshareDocksOverlay, type DocksReport } from "./BikeshareDocks.tsx";
-import { KNOWN_OPERATORS, docksStatus, mergeOperators, operatorsToAsk, readOperatorChoices, saveOperatorChoices, type OperatorInfo } from "./lib/bikeshareDocks.ts";
+import { KNOWN_OPERATORS, docksOn, docksStatus, mergeOperators, operatorsToAsk, readOperatorChoices, saveOperatorChoices, type OperatorInfo } from "./lib/bikeshareDocks.ts";
 import { SaveRoute } from "./SaveRoute.tsx";
 import { language, planLanguageAttributes } from "./lib/i18n.ts";
 import { PlanEnglish } from "./lib/planScope.ts";
@@ -872,7 +876,22 @@ export function App() {
   // A plan asked for offline while a route was on screen (P11): the route stayed; it is asked for again once online.
   const [offlineKept, setOfflineKept] = useState(false);
   const [stress, setStress] = useState<StressAvailability>("checking");
-  const [stressVisible, setStressVisible] = useState(true);
+  // The map view (lib/mapViews.ts; the owner, 2026-12-26) and the layers the page opens with.
+  const bikeshareRide = usesBikeshare(preset) || preset === "bikeshare-transit";
+  const [viewStart] = useState(() => {
+    const now: Layers = {
+      stress: true, water: readWaterPrefs().on, metro: true, marc: true, docks: Object.values(readOperatorChoices(KNOWN_OPERATORS, undefined, false)).includes(true),
+      places: readPlacesLayer(), campsites: readCampsitesLayer(), mtb: mtbTrailsOn(), climbs: readClimbsOn(), intervals: readIntervalsLayer(), topo: topoLinesOn(),
+      survey: readSurveyLayer(), scenic: readScenicLayer(), permits: readPermitsLayer(),
+    };
+    const untouched = storedTopoLines() === null && storedMtbTrails() === null && !climbsKept();
+    const start = viewAtLoad(readView(), mapsNow(), now, preset, untouched);
+    const layers: Layers = { ...now, ...start.layers };
+    setMtbTrails(layers.mtb, { remember: false });
+    setTopoLines(layers.topo, { remember: false });
+    return { ...start, layers };
+  });
+  const [stressVisible, setStressVisible] = useState(viewStart.layers.stress);
   const palette = useStressStyle();
   const showHighLanes = useHighStressLanes();
   const showMtbTrails = useMtbTrails();
@@ -886,7 +905,7 @@ export function App() {
     topoAsked.current = true;
     void topoAvailable().then(setTopoReady);
   }, [showTopoLines]);
-  const [rail, setRail] = useState<RailVisibility>({ metro: true, marc: true });
+  const [rail, setRail] = useState<RailVisibility>({ metro: viewStart.layers.metro, marc: viewStart.layers.marc });
   // The transit layer's stops drawn now (lib/transitStops.ts, once MapView loads it): the road panel's nearby station.
   const transitStops = useRef<() => readonly Station[]>(() => []);
   // The rail stations with no service all day (railClosures.ts): struck through and greyed on the
@@ -960,10 +979,11 @@ export function App() {
   const [federalData, setFederalData] = useState<FederalData | null>(null);
   // Public water and restrooms (lib/waterRestrooms.ts): on by default for every ride type, its
   // switches kept on this device; the data is fetched the first time it is shown.
-  const [waterPrefs, setWaterPrefsState] = useState<WaterPrefs>(() => readWaterPrefs());
+  const [waterPrefs, setWaterPrefsState] = useState<WaterPrefs>(() => ({ ...readWaterPrefs(), on: viewStart.layers.water }));
   const changeWaterPrefs = (next: WaterPrefs) => {
     setWaterPrefsState(next);
-    saveWaterPrefs(next);
+    // A filter changed keeps the rider's own on or off, which a view does not set (app/useMapViews.ts).
+    saveWaterPrefs(next.on === waterPrefs.on ? { ...next, on: readWaterPrefs().on } : next);
   };
   const [waterStatus, setWaterStatus] = useState<WaterStatus>("loading");
   const [waterData, setWaterData] = useState<WaterPoint[] | null>(null);
@@ -1028,11 +1048,10 @@ export function App() {
   // Bikeshare docks and free e-bikes (v0.7.0; BikeshareDocks.tsx): shown while the bikeshare section's switch
   // in Layers is on. It is on by default in the bikeshare ride types and off in the others (the owner, 2026-10-17),
   // each choice kept on this device apart.
-  const bikeshareRide = usesBikeshare(preset) || preset === "bikeshare-transit";
   const [docksOperators, setDocksOperators] = useState<OperatorInfo[]>(() => [...KNOWN_OPERATORS]);
   const [docksChoicesByRide, setDocksChoicesByRide] = useState(() => ({
     bikeshare: readOperatorChoices(KNOWN_OPERATORS, undefined, true),
-    other: readOperatorChoices(KNOWN_OPERATORS, undefined, false),
+    other: docksOn(readOperatorChoices(KNOWN_OPERATORS, undefined, false), KNOWN_OPERATORS, viewStart.layers.docks),
   }));
   const docksChoices = bikeshareRide ? docksChoicesByRide.bikeshare : docksChoicesByRide.other;
   const [docksReport, setDocksReport] = useState<DocksReport>({ answer: null, asked: false, zoom: 0 });
@@ -1046,14 +1065,14 @@ export function App() {
   }, []);
   const docksAsk = useMemo(() => operatorsToAsk(docksChoices, docksOperators), [docksChoices, docksOperators]);
   const docksActive = docksAsk.length > 0;
-  const [placesOn, setPlacesOnState] = useState<boolean>(() => readPlacesLayer());
+  const [placesOn, setPlacesOnState] = useState(viewStart.layers.places);
   const changePlacesOn = (on: boolean) => {
     setPlacesOnState(on);
     savePlacesLayer(on);
   };
   // Campsites (lib/campsites.ts; the owner, 2026-12-23): one switch in Layers, off by default, kept on this device, and
   // shown in a ride and Roam too; its code and its file are fetched the first time it is on (app/CampsitesOverlay.ts).
-  const [campsitesOn, setCampsitesOnState] = useState<boolean>(() => readCampsitesLayer());
+  const [campsitesOn, setCampsitesOnState] = useState(viewStart.layers.campsites);
   const [campsitesMissing, setCampsitesMissing] = useState(false);
   const changeCampsitesOn = (on: boolean) => {
     setCampsitesOnState(on);
@@ -1071,10 +1090,10 @@ export function App() {
   }, []);
   // The Scenic layer (v0.8.0; lib/scenicLayer.ts): one switch in Plan's Layers, off by default, kept on this
   // device. Its covered bridges and viewpoints are Places to see's file, fetched the first time it is shown.
-  const [scenicOn, setScenicOnState] = useState<boolean>(() => readScenicLayer());
+  const [scenicOn, setScenicOnState] = useState(viewStart.layers.scenic);
   // DC permits (v0.9.1; lib/permitLayer.ts): one switch in Plan's Layers, off by default, kept on this device. A permit
   // is never routed round; on, Plan's map draws the ones near the route, dashed.
-  const [permitsOn, setPermitsOnState] = useState<boolean>(() => readPermitsLayer());
+  const [permitsOn, setPermitsOnState] = useState(viewStart.layers.permits);
   const changePermitsOn = (on: boolean) => {
     setPermitsOnState(on);
     savePermitsLayer(on);
@@ -1085,14 +1104,14 @@ export function App() {
   };
   // The Intervals layer (lib/intervals.ts; the owner, 2026-11-16): one switch in Go's and Plan's Layers, off by default, kept
   // on this device; its file is fetched the first time it is shown.
-  const [intervalsOn, setIntervalsOnState] = useState<boolean>(() => readIntervalsLayer());
+  const [intervalsOn, setIntervalsOnState] = useState(viewStart.layers.intervals);
   const changeIntervalsOn = (on: boolean) => {
     setIntervalsOnState(on);
     saveIntervalsLayer(on);
   };
   // Its "At least" minutes (the owner, 2026-11-17: "a 3', 5', 8', etc interval stretch"), kept on this device.
   // Survey spots (lib/surveySpots.ts; the owner, 2026-11-25): one switch in Layers, off by default, kept on this device.
-  const [surveyOn, setSurveyOnState] = useState<boolean>(() => readSurveyLayer());
+  const [surveyOn, setSurveyOnState] = useState(viewStart.layers.survey);
   const changeSurveyOn = (on: boolean) => {
     setSurveyOnState(on);
     saveSurveyLayer(on);
@@ -1114,7 +1133,7 @@ export function App() {
   const [placesAsked, setPlacesAsked] = useState(0);
   // The Climbs layer (lib/climbs.ts; 454): off until turned on, kept on this device; the data is
   // app/useClimbs.ts's.
-  const [climbsOn, setClimbsOnState] = useState<boolean>(() => readClimbsOn());
+  const [climbsOn, setClimbsOnState] = useState(viewStart.layers.climbs);
   const changeClimbsOn = (on: boolean) => {
     setClimbsOnState(on);
     saveClimbsOn(on);
@@ -1128,6 +1147,34 @@ export function App() {
     setClimbsFromState(from);
     saveClimbsFrom(from);
   };
+  const views = useMapViews(
+    viewStart,
+    {
+      stress: stressVisible, water: waterOn, metro: rail.metro, marc: rail.marc, docks: Object.values(docksChoicesByRide.other).includes(true), places: placesOn, campsites: campsitesOn,
+      mtb: showMtbTrails, climbs: climbsOn, intervals: intervalsOn, topo: showTopoLines, survey: surveyOn, scenic: scenicOn, permits: permitsOn,
+    },
+    preset,
+    bikeshareRide,
+    (next, remember) => {
+      const { stress: stressOn = stressVisible, water = waterOn, metro = rail.metro, marc = rail.marc, docks, mtb, topo, climbs } = next;
+      setStressVisible(stressOn);
+      setRail({ metro, marc });
+      setWaterPrefsState((prefs) => ({ ...prefs, on: water }));
+      if (docks !== undefined) setDocksChoicesByRide((all) => ({ ...all, other: docksOn(all.other, docksOperators, docks) }));
+      setPlacesOnState((was) => next.places ?? was);
+      setCampsitesOnState((was) => next.campsites ?? was);
+      setIntervalsOnState((was) => next.intervals ?? was);
+      setSurveyOnState((was) => next.survey ?? was);
+      setScenicOnState((was) => next.scenic ?? was);
+      setPermitsOnState((was) => next.permits ?? was);
+      // The trails are not in the account; the three that are, written only where they change what is kept.
+      if (mtb !== undefined) setMtbTrails(mtb, { remember });
+      if (topo !== undefined) setTopoLines(topo, { remember: remember && (storedTopoLines() === true) !== topo });
+      if (climbs !== undefined) setClimbsOnState(climbs);
+      if (remember && climbs !== undefined && readClimbsOn() !== climbs) saveClimbsOn(climbs);
+      if (remember && readWaterPrefs().on !== water) saveWaterPrefs({ ...waterPrefs, on: water });
+    },
+  );
   // Whether the grey coverage mask is on the map, and whether the stress tiles
   // carry bike-facility data; each legend line is shown only when it is true.
   const [coverageShown, setCoverageShown] = useState(false);
@@ -2328,6 +2375,9 @@ export function App() {
     if (!live()) return true;
     if (account === undefined) return false;
     const device = deviceNow();
+    // Saved maps the account never answered for (a page closed at once, a failed save) are changes too, whenever made.
+    const mapsWere = mapsPending();
+    if (mapsWere && settingsAtLoad.current) settingsAtLoad.current.maps = mapsWere;
     const step = signInLate(account, device, settingsAtLoad.current ?? device, unitsPending());
     // A pending Units choice is done with once the account holds it. A save that fails keeps it pending, and leaves
     // the account's copy as the last saved, so the next change here sends the whole of it again (the auto-save).
@@ -2336,13 +2386,18 @@ export function App() {
       else lastSettings.current = account;
     };
     if (!step.save) setUnitsPending(false);
+    const save = (doc: SettingsDoc) => void saveSettings(origin, doc).then((saved) => {
+      keep(saved);
+      if (saved) mapsKept(doc.maps);
+    });
     if (step.kind === "push-device") {
       lastSettings.current = device;
-      void saveSettings(origin, device).then(keep);
+      save(device);
     } else {
       applyToDevice(step.doc);
       reloadFavorites();
       reloadOwn();
+      reloadMaps();
       if (accountMyGoRead.current) startGoOn(myGoRef.current.ride);
       // The account's weight, or cleared when it was cleared elsewhere; an account from before it kept one
       // leaves this device's, which the save below then puts in the account.
@@ -2361,15 +2416,15 @@ export function App() {
         else void chooseUnits(step.doc.units);
       }
       lastSettings.current = step.doc;
+      if (!step.save) mapsKept(step.doc.maps);
       // What was changed on this device since load goes to the account (auto-save waits for this read).
       if (step.save) {
         lastSettings.current = step.save;
-        void saveSettings(origin, step.save).then(keep);
+        save(step.save);
       }
-      setWaterPrefsState(readWaterPrefs());
-      setClimbsOnState(readClimbsOn());
+      setWaterPrefsState((prefs) => ({ ...readWaterPrefs(), on: prefs.on }));
       setClimbsFromState(readClimbsFrom());
-      if (step.doc.topo !== undefined) setTopoLines(step.doc.topo, { remember: false });
+      views.signedIn({ water: readWaterPrefs().on, climbs: readClimbsOn(), topo: storedTopoLines() === true });
       const plan = planFromSetting(step.doc.plan);
       if (plan && !PLAN_LINK && !rideTouched.current && pointsRef.current.length === 0 && modeRef.current !== "go") {
         setPreset(plan.preset);
@@ -2402,7 +2457,10 @@ export function App() {
       if (!found.signed_in) {
         // The 311 checklist (lib/report311Log.ts): this device's own, never an account's copy. Only when the
         // server answered signed out (fetchMe's NO_ME is also its answer with no signal, signed in or not).
-        if (found !== NO_ME) report311Log().signOut();
+        if (found !== NO_ME) {
+          report311Log().signOut();
+          mapsSignedOut();
+        }
         // Signed out (or the account's copy is from before a sign-out): this device's My Go.
         // Not with no signal (NO_ME): the account's copy, Home and places, is what Go has then (Go with no signal).
         if (forgetAccountCopies(found !== NO_ME)) setMyGo(readStartMyGo().myGo);
@@ -4112,13 +4170,8 @@ export function App() {
     rideTouched.current = true;
     const ride = rideIdOf(id, next);
     noteReplan(id, ride === rideInUse ? null : presetSaid(ride));
-    // Mountain Bike and Gravel turn the mountain-bike trails and contour layers on, Mountain Goat the contours
-    // and climbs (lib/presets.ts layersTurnedOn; the owner, 2026-10-19), not remembered as the rider's own
-    // choice; Mountain Bike's loop is on in `next` (mtbChosen).
-    const turnOn = layersTurnedOn(preset, id);
-    if (turnOn.mtb) setMtbTrails(true, { remember: false });
-    if (turnOn.topo) setTopoLines(true, { remember: false });
-    if (turnOn.climbs) setClimbsOnState(true);
+    // The ride type's own map layers come and go with it on the Standard view (app/useMapViews.ts); Mountain Bike's
+    // loop is on in `next` (mtbChosen).
     // Into or out of riding on foot, a point at a Metro station moves to the way in for the new ride type: its
     // elevator with a bike, its nearest entrance on foot (railStations.ts, stationMoves). One edit with the ride
     // type, so Undo puts both back; the point keeps its kind (a via, a drawn leg) and its station's name, and is said.
@@ -4729,6 +4782,7 @@ export function App() {
     const { outcome, removed } = await keepRoute({ plan, title, distanceM: shown.distance_m, answer: shown, line: shown.geometry.coordinates }, controller.signal).catch(() => ({ outcome: "failed" as const, removed: false }));
     if (keepAbort.current === controller) keepAbort.current = null;
     setKeeping(false);
+    if (!removed) keepRideMaps(shown.geometry.coordinates as LonLat[]);
     setKeptVersion((v) => v + 1);
     // Stopped by Remove of this route in Settings: Remove has said what happened; the keep says nothing.
     if (removed) {
@@ -4770,10 +4824,14 @@ export function App() {
       if (sameSettings(doc, lastSettings.current)) return;
       lastSettings.current = doc;
       // Saved with its units: a Units choice still pending (saveUnitsUnsynced) is in the account now.
-      void saveSettings(window.location.origin, doc).then((saved) => saved && setUnitsPending(false));
+      void saveSettings(window.location.origin, doc).then((saved) => {
+        if (!saved) return;
+        setUnitsPending(false);
+        mapsKept(doc.maps);
+      });
     }, SAVE_SETTLE_MS);
     return () => window.clearTimeout(timer);
-  }, [me.signed_in, settingsSynced, preset, dials, waterPrefs, climbsOn, climbsFrom, showTopoLines, favoriteRides, ownRides, weight, ridingSpeed]);
+  }, [me.signed_in, settingsSynced, preset, dials, waterPrefs, climbsOn, climbsFrom, showTopoLines, favoriteRides, ownRides, views.saved, weight, ridingSpeed]);
   const answerHome = (move: boolean) => {
     const offer = homeAsk;
     if (!offer) return;
@@ -4843,6 +4901,7 @@ export function App() {
     const isFixed = route.fixed ?? fixed;
     if (mode === "plan") openSavedRoute.current = { id: route.id, name: route.name, tags: route.tags ?? tags, fixed: isFixed };
     if (isFixed !== undefined) fixedLine.current = isFixed ? (shown?.geometry.coordinates ?? null) : null;
+    if (shown) keepRideMaps(shown.geometry.coordinates as LonLat[]);
   };
   const saveCurrent = async (name: string, tags?: string[], fixed?: boolean): Promise<string> => {
     const verbatim = imported?.verbatim;
@@ -6330,6 +6389,9 @@ export function App() {
 
   const stale = status.kind === "loading" || status.kind === "waiting";
   const shown = status.kind === "error" || status.kind === "confirm" ? null : route;
+  // The ride's own line, its re-plans and next legs too, never the plan's; a simulated ride has none.
+  const riddenRoute = riding && !sim ? (rideView?.route ?? rideStart?.route) : null;
+  useRideMaps(shown ? (shown.geometry.coordinates as LonLat[]) : null, riding, riddenRoute ? (riddenRoute.geometry.coordinates as LonLat[]) : null);
   // A computer's Start on a route that cannot be simulated: unavailable, the reason with it (RoutePanel start-ride-hint).
   const noSim = !!shown && cannotSimulate(shown);
   // Go: the route shown is not the plan's any more (a new destination, stop, ride type or setting), its own still to come:
@@ -6817,7 +6879,8 @@ export function App() {
     if (seq !== foodSeq.current) return;
     setFoodBusy(false);
     if (!answer?.ok) {
-      setGrocery(null);
+      // No stores, not the places to eat again: the line above says why.
+      setGrocery([]);
       sayFood(GROCERY_UNAVAILABLE);
       return;
     }
@@ -8117,6 +8180,7 @@ export function App() {
         stale, routeHeadingRef, status, announcement, slow, preset, dials, points, cancelLong, planButtonRef,
         confirmLong, errorRef, retry, shown, answer: picked, choice, aroundAvoid, setAroundAvoid, routedPoints, federalRoute,
         narrow, setJunctionFocus, setScrubPoint, choose, startRide: pressStart, startChoice, startBusy: rideOpening === "start", startWaits: oldRoute ? (stale ? "planning" : "offline") : undefined, broadcastRide: { onPress: broadcastRide, onHold: broadcastQr, note: broadcastNote }, startRideRef, rideSize, setDials,
+        mapOffer: shown && !riding ? <RouteMapOffer line={shown.geometry.coordinates as LonLat[]} after={startRideRef} /> : null,
         waterStatus, waterAlong, addWaterStop, climbsAlong, light, beachText, arriveMs, weather, weatherLead, offline: offlineError,
         barrierAvoid: planDials.barrierAvoid,
         // Plan's card after an edit (intuitiveness review, 2026-11-21).
@@ -8285,7 +8349,10 @@ export function App() {
       : async () => {
           const doc = deviceSettings({ preset, dials }, undefined, weightStore.current?.setting());
           const saved = await saveSettings(window.location.origin, doc);
-          if (saved) lastSettings.current = doc;
+          if (saved) {
+            lastSettings.current = doc;
+            mapsKept(doc.maps);
+          }
           return saved;
         };
   // Save route (signed in), for the route shown or the file opened: Save & load's top. Share is the route's own one
@@ -8545,6 +8612,7 @@ export function App() {
         ask={docksAsk}
         operators={docksOperators}
         pixelRatio={Math.min(2, Math.max(1, Math.round(window.devicePixelRatio || 1)))}
+        riding={onBike}
         onReport={onDocksReport}
       />
       </RideGuard>
@@ -9074,7 +9142,7 @@ export function App() {
         </header>
         )}
         <div id="panel-body" className="panel-body" hidden={!panelOpen}>
-          <AppStatusBar status={appStatus} offline={offlineLine({ offline: appStatus.offline, routeShown: shown !== null, errorSaysIt: offlineError })} server={serverLine} />
+          <AppStatusBar status={appStatus} offline={offlineLine({ offline: appStatus.offline && !shown?.phone_plan, routeShown: shown !== null, errorSaysIt: offlineError })} server={serverLine} />
           {packOutOfDate && view === "planner" && !onBike && <RegionPackNotice />}
           {homeAsk && (
             <section className="home-offer" aria-labelledby="home-offer-heading">
@@ -9185,7 +9253,7 @@ export function App() {
                 nav: sheetNav, massMap, stress, stressVisible, setStressVisible, showHighLanes, preset, federalOn,
                 setFederalOn, federalStatus, federalData, points, waterPrefs, changeWaterPrefs, waterStatus,
                 rail, setRail, showMtbTrails, showTopoLines, topoReady, climbsOn, changeClimbsOn, climbsFrom, changeClimbsFrom,
-                goKey: mode === "go",
+                goKey: mode === "go", views: massMap ? null : views,
                 climbsStatus: climbs.status, climbsAlong, zoom, facilitiesShown, scenicDrawn: scenicShown(scenicOn, mode, massMap),
                 placesOn, changePlacesOn, placesStatus: placesData === "unavailable" ? PLACES_UNAVAILABLE : Array.isArray(placesData) && placesData.length === 0 ? PLACES_NONE : "",
                 campsites: { on: campsitesOn, onChange: changeCampsitesOn, status: campsitesOn && campsitesMissing ? CAMPSITES_UNAVAILABLE : "" },

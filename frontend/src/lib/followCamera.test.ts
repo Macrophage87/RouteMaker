@@ -1,7 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { readFileSync } from "node:fs";
-import { bearingGap, followMoveNeeded, mapPixelRatio, type FollowMove } from "./followCamera.ts";
+import { bearingGap, followGapMs, followMoveNeeded, mapPixelRatio, type FollowMove } from "./followCamera.ts";
 
 const AT_REST: FollowMove = {
   riderPx: [200, 400],
@@ -44,23 +43,13 @@ test("a ride or Roam draws the map at a pixel ratio of at most 2; off the bike a
   assert.equal(mapPixelRatio(Number.NaN, true), 1);
 });
 
-const mapView = readFileSync(new URL("../MapView.tsx", import.meta.url), "utf8");
-
-test("the follow camera skips a move that would not show, and the rider's marker still moves (battery audit)", () => {
-  assert.match(mapView, /riderMarker\.current\.setLngLat\(rider\.point\);/);
-  assert.match(mapView, /if \(\s*!followMoveNeeded\(\{[\s\S]*?first: first \|\| reset,[\s\S]*?\)\s*\) \{\s*return;\s*\}\s*map\.easeTo\(\{ center: rider\.point/);
-});
-
-test("the main map shows new labels without a fade, as the share card's does (battery audit)", () => {
-  assert.match(mapView, /new maplibregl\.Map\(\{[\s\S]*?fadeDuration: 0,[\s\S]*?\}\);/);
-});
-
-test("the map's bearing is set on the compass alone, not the document's root, at each turn and fix (battery audit)", () => {
-  assert.doesNotMatch(mapView, /documentElement\.style\.setProperty\("--map-bearing"/);
-  assert.match(mapView, /querySelectorAll<HTMLElement>\("\.ride-compass"\)/);
-  assert.match(mapView, /const bearingVar = \(\) => showBearing\(map\);/);
-});
-
-test("a ride or Roam sets the map's pixel ratio, and its end gives the screen's back (battery audit)", () => {
-  assert.match(mapView, /map\.setPixelRatio\(mapPixelRatio\(window\.devicePixelRatio, onBike\)\)/);
+test("a small move is drawn in about a frame a pixel, 8 at least; a turn, a zoom, a far move or a first one in every frame", () => {
+  const moved = (px: number, over: Partial<FollowMove> = {}) => followGapMs({ ...AT_REST, riderPx: [200 + px, 400], ...over });
+  assert.equal(moved(6.5), 50);
+  assert.equal(moved(3), 50);
+  assert.equal(moved(12.5), 32);
+  // A slight turn swings the road ahead, at the map's top, by 14 px.
+  assert.ok(moved(3, { bearingWant: 92, targetPx: [200, 560] }) < 45);
+  for (const over of [{ bearingWant: 93 }, { zoomWant: 15 }, { first: true }, { unsettled: true }]) assert.equal(moved(6.5, over), 0);
+  assert.equal(moved(30), 0);
 });

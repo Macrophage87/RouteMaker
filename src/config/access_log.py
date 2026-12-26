@@ -9,6 +9,7 @@ itself and would say where someone is or let a reader open their link later:
   /mcp/gpx/<token>                           an assistant's GPX download
   /routes/<slug>/photos/send/<token>, and    an assistant's upload link
     /network's figures and files
+  /offline-packs/<build>/sq-<x>_<y>.json.gz  a no-signal square
   /tiles/stress/<z>/<x>/<y>.pbf, and mass    the map the rider is looking at, to a few blocks
 
 each logged as its route's shape (`/api/rides/:id/here`, `/tiles/stress/:zxy`), so the method,
@@ -50,6 +51,8 @@ REDACTIONS: tuple[tuple[re.Pattern[str], str], ...] = (
         re.compile(r"^/assets/cell-(?P<layer>.+)-[0-9]+-[0-9]+-[^/]+$"),
         r"/assets/cell-\g<layer>/:xy",
     ),
+    # A no-signal square's x and y (0.25 degrees).
+    (re.compile(r"^/offline-packs/(?P<pack>[^/]+)/sq-.*$"), r"/offline-packs/\g<pack>/sq-:xy"),
     (re.compile(r"^/tiles/(?P<kind>[^/]+)/.*$"), r"/tiles/\g<kind>/:zxy"),
 )
 

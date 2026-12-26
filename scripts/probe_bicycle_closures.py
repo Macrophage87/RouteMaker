@@ -46,6 +46,7 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "src"))
 
 from pipeline import tiles  # noqa: E402
+from pipeline.tiles import built_as  # noqa: E402
 
 DATA_ROOT = Path(os.environ.get("DATA_ROOT", "/data"))
 # A local rebuild writes its reports here; a cloud build's are unpacked by
@@ -94,11 +95,8 @@ def serving_reports(tiles: Path = TILES, cloud_reports: Path = CLOUD_REPORTS) ->
     local rebuild's. Without this, after a cloud build the probe read the last local
     rebuild's list, which named ways the new build no longer has (2026-11-03: five
     false OPENs from a 2026-10-11 list)."""
-    try:
-        build = os.readlink(tiles / "standard" / "current")
-    except OSError:
-        return REPORTS
-    cloud = cloud_reports / Path(build).name / "reports"
+    # A spot fixed copy (<build>-1, manage.py spot_fix_routers) has the closures of its build.
+    cloud = cloud_reports / built_as(tiles / "standard" / "current") / "reports"
     return cloud if (cloud / "bicycle-closure-probes.csv").is_file() else REPORTS
 
 

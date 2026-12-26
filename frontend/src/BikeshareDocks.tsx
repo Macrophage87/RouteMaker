@@ -18,6 +18,7 @@ import {
   FREE_SOURCE,
   dockCard,
   dockKey,
+  docksBox,
   docksGeoJson,
   docksImages,
   docksLayers,
@@ -26,9 +27,11 @@ import {
   freeBikeCard,
   freeGeoJson,
   loadDocks,
+  type Bounds,
   type DocksAnswer,
   type OperatorInfo,
 } from "./lib/bikeshareDocks.ts";
+import { viewInside } from "./lib/closureMap.ts";
 import { ROUTE_BOTTOM_LAYER } from "./lib/railLayer.ts";
 
 export interface DocksReport {
@@ -40,6 +43,12 @@ export interface DocksReport {
 
 const EMPTY = { type: "FeatureCollection", features: [] };
 const MOVE_SETTLE_MS = 400;
+/** The view and as much again on each side, to about 1 km: a minute's ride, when the poll asks again anyway. */
+const aroundView = (v: Bounds): Bounds => {
+  const lon = Math.min(v.east - v.west, 0.012);
+  const lat = Math.min(v.north - v.south, 0.01);
+  return { west: v.west - lon, south: v.south - lat, east: v.east + lon, north: v.north + lat };
+};
 
 export function BikeshareDocksOverlay({
   active,
@@ -47,6 +56,7 @@ export function BikeshareDocksOverlay({
   ask,
   operators,
   pixelRatio,
+  riding = false,
   onReport,
 }: {
   /** Its switch in Layers is on (by default in the bikeshare ride types only). */
@@ -56,10 +66,14 @@ export function BikeshareDocksOverlay({
   ask: readonly string[];
   operators: readonly OperatorInfo[];
   pixelRatio: number;
+  /** A ride or Roam: the map moves at every fix, so docks a little past the view are asked for, and the view's not again until it leaves them. */
+  riding?: boolean;
   onReport: (report: DocksReport) => void;
 }) {
   const reportRef = useRef(onReport);
   reportRef.current = onReport;
+  const ridingRef = useRef(riding);
+  ridingRef.current = riding;
   const operatorsKey = operators.map((o) => `${o.id}:${o.colour}:${o.licensed}`).join(",");
   useMap(
     getMap,
@@ -85,16 +99,23 @@ export function BikeshareDocksOverlay({
       let latest: DocksAnswer | null = null;
       let controller: AbortController | null = null;
       let settle = 0;
+      // What a ride last asked for. The minute's poll asks again whatever came of it.
+      let box: Bounds | null = null;
       const draw = (answer: DocksAnswer | null) => {
         (map.getSource(DOCKS_SOURCE) as GeoJSONSource | undefined)?.setData((answer ? docksGeoJson(answer.docks, operators) : EMPTY) as never);
         (map.getSource(FREE_SOURCE) as GeoJSONSource | undefined)?.setData((answer ? freeGeoJson(answer.free_bikes, operators) : EMPTY) as never);
       };
-      const refresh = async () => {
+      const refresh = async (moved = false) => {
         if (typeof document !== "undefined" && document.visibilityState === "hidden") return;
         const b = map.getBounds();
         const zoom = map.getZoom();
-        const path = docksPath({ west: b.getWest(), south: b.getSouth(), east: b.getEast(), north: b.getNorth() }, zoom, ask);
+        const view = { west: b.getWest(), south: b.getSouth(), east: b.getEast(), north: b.getNorth() };
+        const wide = ridingRef.current ? docksBox(aroundView(view)) : null;
+        const path = docksPath(wide ?? view, zoom, ask);
+        if (moved && wide && path && viewInside(view, box)) return;
         controller?.abort();
+        box = path ? wide : null;
+        if (moved && wide) startPoll();
         if (!path) {
           latest = null;
           draw(null);
@@ -116,7 +137,7 @@ export function BikeshareDocksOverlay({
       };
       const onMove = () => {
         window.clearTimeout(settle);
-        settle = window.setTimeout(() => void refresh(), MOVE_SETTLE_MS);
+        settle = window.setTimeout(() => void refresh(true), MOVE_SETTLE_MS);
       };
       // The poll runs only while the page is in front: hidden, its timer is cleared, not just skipped, so a hidden tab is
       // not woken every minute (the owner, 2026-11-01: battery audit); back in front, a refresh and the poll again.
