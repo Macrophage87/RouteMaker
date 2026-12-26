@@ -91,7 +91,8 @@ OSM_GAP_S = 1.0
 # newest answers have a draft is not asked again (`RerateDraft.key`).
 SURVEY_DAYS = 120
 # The run's own budget, inside the task's deadline (config.procrastinate RERATE_AGENT_TIMEOUT_S,
-# 55 min): a road started just before it can take 2 asks x 2 tries x ASK_TIMEOUT_S (12 min), so
+# 55 min): a road started just before it can take 2 reads (1 min) and 2 asks x 2 tries x
+# ASK_TIMEOUT_S (12 min), so
 # the last road ends before the deadline and its spend is saved (v0.34.0 review).
 BUDGET_S = 40 * 60
 # US dollars per million tokens: input, cache write (five minutes), cache read, output.
@@ -101,16 +102,27 @@ OSM_WAY = "https://api.openstreetmap.org/api/0.6/way/{}.json"
 OVERPASS = "https://overpass-api.de/api/interpreter?"
 # What can draw traffic to a road, looked for within this far of it (our default, unmeasured).
 PLACES_M = 200
-PLACES = (
-    '[amenity~"^(school|college|university|kindergarten|hospital|clinic|doctors|place_of_worship'
-    "|fuel|fast_food|restaurant|cafe|bank|post_office|library|community_centre|fire_station|police"
-    '|townhall|marketplace|ferry_terminal|waste_transfer_station|prison)$"]',
-    "[shop]",
-    '[leisure~"^(sports_centre|fitness_centre|stadium|golf_course|marina|slipway|park)$"]',
-    '[landuse~"^(industrial|commercial|retail|quarry|landfill|military)$"]',
-    "[power=plant]",
-)
-PLACES_MAX = 100  # places read for one road (our default, unmeasured)
+PLACES = {
+    "power": ("plant",),
+    "amenity": (
+        *("school", "college", "university", "kindergarten", "hospital", "clinic", "doctors"),
+        *("place_of_worship", "fuel", "fast_food", "restaurant", "cafe", "bank", "post_office"),
+        *("library", "community_centre", "fire_station", "police", "townhall", "marketplace"),
+        *("ferry_terminal", "waste_transfer_station", "prison"),
+    ),
+    "shop": (),  # any
+    "leisure": (
+        *("sports_centre", "fitness_centre", "stadium", "golf_course", "marina", "slipway"),
+        "park",
+    ),
+    "landuse": ("industrial", "commercial", "retail", "quarry", "landfill", "military"),
+}
+PLACE_WORDS = {"plant": "power plant", "fuel": "gas station", "slipway": "boat ramp"}
+# Read for one road of each of relations, ways and nodes, and said of each kind (our defaults,
+# unmeasured).
+PLACES_MAX = 100
+PLACE_NAMES = 2
+PLACE_NAME_MAX = 60
 PLACES_TRIES = 3  # misses in a row before a night stops asking (our default, unmeasured)
 BRIEF = Path(__file__).resolve().parents[2] / "docs" / "stress" / "briefs" / "RATER-BRIEF-LEAN.md"
 LEVELS = ("1", "1.5", "2", "2.5", "3", "3.5", "4", "4.5", "5", "closed")
@@ -133,7 +145,7 @@ SKEPTIC_TASK = (
     "You are the skeptic. Another rater has rated this road from the facts below. Check the "
     "level against the facts and the brief. Agree where the level is one a careful rater could "
     "give; disagree only for a concrete reason in the facts, and then give the level you would "
-    "give and why."
+    "give and why. A reason given for a count must be in the facts, not supposed."
 )
 RATER_SCHEMA = {
     "type": "object",
@@ -229,9 +241,8 @@ class Road:
             )
         if self.places is not None:
             lines.append(
-                f"Places OpenStreetMap has within {PLACES_M} m of it: "
-                + (self.places or "none mapped")
-                + "."
+                f"Places OpenStreetMap has within {PLACES_M} m of this piece (the road may lead "
+                "to others beyond): " + (self.places or "none found") + "."
             )
         if self.answers:
             lines.append("Riders' survey answers on this road (newest first):")
@@ -548,10 +559,16 @@ def osm_places(ways: list[int], get_json) -> str:
     count that looks wrong for the homes around it leads somewhere (the owner, 2026-12-26:
     "Make sure to look at what's there too. Many of these have destinations"). "" where nothing
     is mapped; raises where OpenStreetMap could not be read."""
-    near = f"(around.road:{PLACES_M})"
+    near = f"nwr(around.road:{PLACES_M})"
+    wanted = "".join(
+        f'{near}[{key}~"^({"|".join(values)})$"];' if values else f"{near}[{key}];"
+        for key, values in PLACES.items()
+    )
+    # Areas before points: where there are too many, a school or a plant is not the one cut.
+    areas_first = "".join(f"{what}.p;out tags {PLACES_MAX};" for what in ("rel", "way", "node"))
     query = (
         f"[out:json][timeout:25];way(id:{','.join(map(str, ways))})->.road;"
-        f"({''.join(f'nwr{near}{what};' for what in PLACES)});out tags {PLACES_MAX};"
+        f"({wanted})->.p;{areas_first}"
     )
     found = get_json(OVERPASS + urllib.parse.urlencode({"data": query}))
     if found.get("remark"):  # Overpass answers a query it gave up on with what it had so far
@@ -559,20 +576,23 @@ def osm_places(ways: list[int], get_json) -> str:
     kinds: dict[str, list[str]] = {}
     for element in found["elements"]:
         tags = element.get("tags") or {}
-        if tags.get("power") == "plant":
-            kind = "power plant"
-        elif "shop" in tags:
-            kind = "shop"
-        else:
-            kind = next(tags[k] for k in ("amenity", "leisure", "landuse") if k in tags)
-        name = " ".join(re.sub(r"[<>]", " ", tags.get("name", "")).split())[:60]
-        kinds.setdefault({"fuel": "gas station"}.get(kind, kind.replace("_", " ")), []).append(name)
+        # Only a value asked for is said: any other is a mapper's free text.
+        kind = next(
+            ("shop" if key == "shop" else tags[key])
+            for key, values in PLACES.items()
+            if key in tags and (not values or tags[key] in values)
+        )
+        kind = PLACE_WORDS.get(kind, kind.replace("_", " ").replace("centre", "center"))
+        name = " ".join(re.sub(r"[<>]", " ", tags.get("name", "")).split())[:PLACE_NAME_MAX]
+        kinds.setdefault(kind, []).append(name)
     said = []
     for kind, names in sorted(kinds.items()):
-        named = ", ".join(list(dict.fromkeys(filter(None, names)))[:2])
+        named = ", ".join(list(dict.fromkeys(filter(None, names)))[:PLACE_NAMES])
         many = f" ({len(names)})" if len(names) > 1 else ""
         said.append(f"{kind}{many}" + (f": {named}" if named else ""))
-    return "; ".join(said)
+    types = [element.get("type") for element in found["elements"]]
+    full = any(types.count(t) >= PLACES_MAX for t in ("relation", "way", "node"))
+    return ("at least " if full else "") + "; ".join(said)
 
 
 # --- The run ------------------------------------------------------------------------------

@@ -58,7 +58,7 @@ road that looks busy), look for the reason before you settle on a level:
 - What the road leads to. A school, YMCA, church, shops, gas station, factory or power plant can
   explain a count of a size it would plausibly draw, even on a dead end.
 - Whether drivers have another way. A road that is the only or the shortest link can be busy with
-  few homes on it.
+  few homes on it. Say so only where the facts show it.
 - Whether the count is another road's, or more than the lanes carry. Neither reason above explains
   that.
 
