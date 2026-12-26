@@ -2632,6 +2632,20 @@ def test_fdot_speed_and_lanes_are_read_by_side() -> None:
     assert A.parse_fdot_rci({"ROADWAY": "1", "ROAD_SIDE": "C", "SPEED": 0}) is None
 
 
+def test_fdot_bike_lanes_are_read_by_side_and_sharrows_are_no_lane() -> None:
+    def bike(side, descr):
+        row = A.parse_fdot_rci({"ROADWAY": "12000597", "ROAD_SIDE": side, "DESCR": descr})
+        return row and row.bike
+
+    assert bike("R", "DESIGNATED") == {"ob": A.BIKE_LANE}
+    assert bike("L", "DESIGNATED") == {"ib": A.BIKE_LANE}
+    assert bike("C", "BUFFERED") == {"ib": A.BIKE_BUFFERED, "ob": A.BIKE_BUFFERED}
+    # The record does not say what separates it, so it is not taken for a protected lane.
+    assert bike("R", "SEPERATED") == {"ob": A.BIKE_BUFFERED}
+    assert bike("R", "SHARROW") is None
+    assert bike("R", "UNDESIGNATED (OBSOLETE)") is None
+
+
 def test_baltimore_s_speed_fills_a_way_tagged_only_with_a_zone() -> None:
     """`maxspeed=US:urban` names the law, not a sign (review 2026-12-02, R13): the way is
     unposted, so Baltimore's posted figure fills it and the panel names Baltimore."""

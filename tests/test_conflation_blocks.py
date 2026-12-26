@@ -748,6 +748,86 @@ def test_an_fdot_record_never_reaches_a_street_beside_the_state_road(highway) ->
     assert 21 not in _facts_for(beside, blocks=[speed])
 
 
+def _fdot_layers(coords, *sides, speed=45):
+    """FDOT's records of one road as they are installed: every layer, and each side's bike
+    lane, on the same centerline."""
+    from routemaker import agency_roads
+
+    records = [{"SPEED": speed}, *({"ROAD_SIDE": "RL"[i], "LANE_CNT": 2} for i in (0, 1))]
+    records += [{"ROAD_SIDE": side, "DESCR": "DESIGNATED"} for side in sides]
+    return [
+        RoadFeature(
+            f"fdot-{number}",
+            coords,
+            agency_roads.parse_fdot_rci(record),
+            f"fdot-{agency_roads.fdot_layer(record)}",
+        )
+        for number, record in enumerate(records)
+    ]
+
+
+def _overlaid(way, blocks):
+    from pipeline.conflation import overlay_road_facts
+
+    return overlay_road_facts([way], _facts_for(way, blocks=blocks))[way.osm_id]
+
+
+def _lanes(overlay) -> dict[str, str]:
+    return {key: value for key, value in overlay.tags.items() if key.startswith("cycleway")}
+
+
+THREE_OAKS = {"highway": "primary", "name": "Three Oaks Parkway"}
+
+
+@pytest.mark.parametrize("ends", [((0, 8), (300, 8)), ((300, -8), (0, -8))])
+def test_fdots_bike_lane_reaches_each_side_of_a_divided_road(ends) -> None:
+    """Three Oaks Parkway (Stephen, 2026-12-26): OSM has no bike tag, FDOT a lane on both
+    sides. Each one-way side takes the lane on its right, and its speed and lanes too."""
+    from routemaker import agency_roads
+
+    side = _Way(30, {**THREE_OAKS, "oneway": "yes"}, line(*ends))
+    overlay = _overlaid(side, _fdot_layers(line((0, 0), (300, 0)), "R", "L"))
+    assert _lanes(overlay) == {"cycleway:right": "lane"}
+    assert overlay.sources["bike"] == agency_roads.FDOT_AGENCY
+    assert overlay.tags["maxspeed"] == "45 mph"
+    assert overlay.sources["lanes"] == agency_roads.FDOT_AGENCY
+
+
+def test_fdots_lane_on_one_side_is_put_on_that_side() -> None:
+    """`R` is the right-hand side going the way the line is drawn."""
+    with_line = _Way(31, dict(THREE_OAKS), line((0, 4), (300, 4)))
+    against = _Way(32, dict(THREE_OAKS), line((300, 4), (0, 4)))
+    centre = line((0, 0), (300, 0))
+    assert _lanes(_overlaid(with_line, _fdot_layers(centre, "R"))) == {"cycleway:right": "lane"}
+    assert _lanes(_overlaid(against, _fdot_layers(centre, "R"))) == {"cycleway:left": "lane"}
+    assert _lanes(_overlaid(with_line, _fdot_layers(centre, "R", "L"))) == {"cycleway:both": "lane"}
+    # The other side of a divided road has none of its own.
+    other = _Way(33, {**THREE_OAKS, "oneway": "yes"}, line((300, -8), (0, -8)))
+    assert _lanes(_overlaid(other, _fdot_layers(centre, "R"))) == {}
+
+
+@pytest.mark.parametrize(
+    "tags",
+    [
+        {"cycleway": "no"},
+        {"cycleway:right": "track"},
+        {"cycleway:both": "separate"},
+        {"bicycle": "use_sidepath"},
+        {"highway": "primary_link"},
+    ],
+)
+def test_fdots_lane_never_overrules_osm_or_reaches_a_slip_road(tags) -> None:
+    way = _Way(34, {**THREE_OAKS, **tags}, line((0, 4), (300, 4)))
+    overlay = _overlaid(way, _fdot_layers(line((0, 0), (300, 0)), "R", "L"))
+    assert _lanes(overlay) == {k: v for k, v in tags.items() if k.startswith("cycleway")}
+
+
+def test_a_road_fdot_has_no_lane_on_keeps_osms_lane() -> None:
+    way = _Way(35, {**THREE_OAKS, "cycleway:both": "lane"}, line((0, 4), (300, 4)))
+    overlay = _overlaid(way, _fdot_layers(line((0, 0), (300, 0))))
+    assert _lanes(overlay) == {"cycleway:both": "lane"}
+
+
 # -- VDOT's posted speeds: the Virginia joined area
 
 

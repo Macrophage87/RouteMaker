@@ -115,8 +115,9 @@ DC_AGENCY = "dc-roadway-block"
 BALTIMORE_AGENCY = "baltimore-centerline"
 ALEXANDRIA_AGENCY = "alexandria-transport-streets"
 # Florida DOT's Roadway Characteristics Inventory, as its Transportation Data and Analytics
-# office publishes it (the `Maximum_Speed_Limit_TDA` and `Number_Of_Lanes_TDA` layers):
-# the state's own record of the state roads, for the Southwest Florida area.
+# office publishes it (the `Maximum_Speed_Limit_TDA`, `Number_Of_Lanes_TDA` and
+# `Bike_Lane_TDA` layers): the state's own record of the state roads and the larger county
+# ones, for the Southwest Florida area.
 FDOT_AGENCY = "fdot-rci"
 # Virginia DOT's posted speed limits (`VDOT_Posted_Speed_Limits`) and lane inventory
 # (`NUMOFLANES`), for the Virginia joined area: the state's own record of the roads it
@@ -165,6 +166,9 @@ class Adapter:
     agency: str
     # It records bike facilities on the street itself (`BIKE_AGENCIES`).
     bike_facilities: bool = False
+    # It records the lanes painted on some roads and says nothing of the rest, so its lanes
+    # fill OSM's silence and never overrule a tag (`BIKE_FILL_AGENCIES`).
+    bike_fills: bool = False
     # It classes its roads, so the freeway check applies to its blocks (`CLASSED_AGENCIES`).
     classed: bool = False
     # It covers one city only (`CITY_ONLY_AGENCIES`).
@@ -186,7 +190,7 @@ ADAPTERS: dict[str, Adapter] = {
         Adapter(DC_AGENCY, bike_facilities=True, classed=True, record_wins=True),
         Adapter(BALTIMORE_AGENCY, classed=True, direction_and_lanes_ignored=True),
         Adapter(ALEXANDRIA_AGENCY, classed=True, city_only=True),
-        Adapter(FDOT_AGENCY, state_roads_only=True),
+        Adapter(FDOT_AGENCY, state_roads_only=True, bike_fills=True),
         Adapter(VDOT_AGENCY, state_roads_only=True),
         Adapter(PENNDOT_AGENCY, state_roads_only=True),
         # Both record subdivision and county streets too, but are held to the state road
@@ -211,6 +215,8 @@ def _agencies(flag: str) -> frozenset[str]:
 
 # The layers that record bike facilities on the street itself.
 BIKE_AGENCIES = _agencies("bike_facilities")
+# The layers whose bike lanes only fill what OSM leaves unsaid (`_fill_bike`).
+BIKE_FILL_AGENCIES = _agencies("bike_fills")
 
 # A posted limit below this is not a speed limit: DC has blocks at 0 and 5 mph,
 # Baltimore's alleys are `1`. Read as "no value", so the way falls back to OSM
@@ -876,8 +882,50 @@ def parse_alexandria_transport_streets(properties: Mapping) -> RoadFacts | None:
     )
 
 
+# `Bike_Lane_TDA`'s `DESCR` (RCI feature 216, BIKELNCD), spelled as the layer has it.
+# Left out: SHARROW (a marking in the traffic lane, no lane) and UNDESIGNATED. A separated
+# lane is read as buffered, because the record does not say what separates it: posts and
+# paint are not a protected lane.
+FDOT_BIKE_RANKS = {
+    "DESIGNATED": BIKE_LANE,
+    "COLORED": BIKE_LANE,
+    "BUFFERED": BIKE_BUFFERED,
+    "BOTH 2 AND 3": BIKE_BUFFERED,
+    "SEPERATED": BIKE_BUFFERED,
+    "SEPARATED": BIKE_BUFFERED,
+}
+# The direction a side's lane serves: the RCI's lines run with the mileposts, and `R` is the
+# right-hand side going that way (DC's labels: `ob` with the line, `ib` against it).
+FDOT_BIKE_SIDES = {"R": ("ob",), "L": ("ib",), "C": DIRECTIONS}
+
+
+def fdot_layer(properties: Mapping) -> str | None:
+    """Which FDOT layer a record is from, by its fields: `speed`, `lanes`, or `bike-r`,
+    `bike-l` or `bike-c` for a side's bike lane; None for another. The layers, and the two
+    sides of the bike lanes, are drawn on one centerline, so each is matched to the ways on
+    its own (`pipeline.conflation.road_facts_by_way`)."""
+    if "SPEED" in properties:
+        return "speed"
+    if "LANE_CNT" in properties:
+        return "lanes"
+    if "DESCR" in properties:
+        return f"bike-{_fdot_side(properties).lower()}"
+    return None
+
+
+def _fdot_side(properties: Mapping) -> str:
+    return (properties.get("ROAD_SIDE") or "C").strip().upper()
+
+
+def _fdot_bike(properties: Mapping) -> dict[str, int]:
+    rank = FDOT_BIKE_RANKS.get((properties.get("DESCR") or "").strip().upper())
+    if rank is None:
+        return {}
+    return dict.fromkeys(FDOT_BIKE_SIDES.get(_fdot_side(properties), ()), rank)
+
+
 def parse_fdot_rci(properties: Mapping) -> RoadFacts | None:
-    """One record of FDOT's speed or lane layer as `RoadFacts`.
+    """One record of FDOT's speed, lane or bike lane layer as `RoadFacts`.
 
     `Maximum_Speed_Limit_TDA` carries the posted limit (`SPEED`) and
     `Number_Of_Lanes_TDA` the through lanes (`LANE_CNT`); each record is one side of the
@@ -890,23 +938,27 @@ def parse_fdot_rci(properties: Mapping) -> RoadFacts | None:
     centre turn lane, or an extra lane one way) is read up to the next even total, so the
     busier direction's lanes count; the count as recorded is kept as `composite`, the
     lanes of a way OSM maps one-way with no opposite carriageway (`composite_lanes`).
-    Neither layer names the street or its class.
-    None for a record with neither fact.
+    `Bike_Lane_TDA` carries one side's bike lane (`DESCR`, `FDOT_BIKE_RANKS`), which fills
+    only OSM's silence (`BIKE_FILL_AGENCIES`).
+    No layer names the street or its class.
+    None for a record with none of these facts.
     """
     speed = _posted(properties.get("SPEED"))
     count = _int(properties.get("LANE_CNT"))
-    side = (properties.get("ROAD_SIDE") or "C").strip().upper()
+    side = _fdot_side(properties)
+    bike = _fdot_bike(properties)
     lanes: dict[str, int] = {}
     if count and count > 0:
         lanes["total"] = (count + count % 2) if side == "C" else count * 2
         if side == "C":
             lanes["composite"] = count
-    if speed is None and not lanes:
+    if speed is None and not lanes and not bike:
         return None
     return RoadFacts(
         agency=FDOT_AGENCY,
         speed_mph={"posted": speed} if speed is not None else {},
         lanes=lanes,
+        bike=bike,
         block_key=(properties.get("ROADWAY") or "").strip() or None,
     )
 
@@ -1739,6 +1791,11 @@ class WayFacts:
     shoulder_right_ft: float | None = None
     surface: str | None = None
     names_agree: bool | None = None
+    # The bike lane a layer that only fills OSM's silence records (`BIKE_FILL_AGENCIES`),
+    # ranked in the way's own direction and against it, and whose record it is.
+    bike_fill_forward: int = BIKE_NONE
+    bike_fill_backward: int = BIKE_NONE
+    bike_fill_agency: str | None = None
     # Each block's own record, in the order of `blocks`: the Mass Ride width reads
     # the blocks one by one (`massflow.usable_width_m`, OWNER-DECISIONS 404), not
     # this aggregate. Not part of the facts' identity.
@@ -2000,6 +2057,26 @@ def _block_bike(
     return ahead, behind
 
 
+def _bike_fill(
+    facts: Sequence[RoadFacts], alongs: Sequence[bool | None]
+) -> tuple[int, int, str | None]:
+    """(forward, backward, agency): the weakest lane the filling layers record in the way's
+    own direction and against it. Only blocks that record a lane are read: such a layer has
+    no record of a road without one, and its speeds and lane counts come as other blocks."""
+    ahead: list[int] = []
+    behind: list[int] = []
+    agency = None
+    for f, along in zip(facts, alongs, strict=True):
+        labels = _labels(along)
+        if f.agency not in BIKE_FILL_AGENCIES or not f.bike or labels is None:
+            continue
+        agency = f.agency
+        for label, ranks in zip(labels, (ahead, behind), strict=True):
+            if rank := f.bike.get(label, BIKE_NONE):
+                ranks.append(rank)
+    return min(ahead, default=BIKE_NONE), min(behind, default=BIKE_NONE), agency
+
+
 def _owner_direction(facts: RoadFacts, direction: str | None) -> RoadFacts:
     """The block's facts with the owner's direction (OWNER_DIRECTIONS) in place of
     the agency's; unchanged where the owner gives none."""
@@ -2145,6 +2222,7 @@ def aggregate(
         bike_backward = min(ranks[1] for ranks in per_block_bike if ranks is not None)
         bike_forward_most = max(ranks[0] for ranks in per_block_bike if ranks is not None)
         bike_backward_most = max(ranks[1] for ranks in per_block_bike if ranks is not None)
+    fill_forward, fill_backward, fill_agency = _bike_fill(facts, alongs)
     widths = [f.bike_width_ft for f in facts if f.bike_width_ft]
     parking = [f.parking_lanes for f in facts if f.parking_lanes is not None]
     # The narrowest parking lane, as the narrowest bike lane: the reach a rider
@@ -2210,6 +2288,9 @@ def aggregate(
         shoulder_right_ft=min(shoulders["right"]) if shoulders["right"] else None,
         surface=surfaces[0] if surfaces else None,
         names_agree=names,
+        bike_fill_forward=fill_forward,
+        bike_fill_backward=fill_backward,
+        bike_fill_agency=fill_agency,
         block_facts=tuple(facts),
     )
 
@@ -2256,6 +2337,31 @@ ROWS_190 = frozenset({ROW_NO_FACILITY, ROW_ONE_WAY, ROW_TWO_WAY})
 # Why row C4 leaves OSM's one-way on a plain street the record alone calls
 # two-way (owner 2026-11-01); only an owner's `BD` block row overrides it.
 OSM_ONE_WAY_KEPT = "record only, owner rows decide"
+
+
+def _fill_bike(
+    tags: Mapping[str, str], facts: WayFacts, one_way: bool, travel_forward: bool
+) -> dict[str, str]:
+    """The `cycleway*` tags a filling layer's lane reads as (`BIKE_FILL_AGENCIES`); empty
+    where OSM already says anything of a lane, keeps bicycles off the road, or maps a slip
+    road, which lies along the main road's line. A path beside the road leaves the lane
+    standing: the record is of the lane on the road itself."""
+    if (
+        facts.bike_fill_agency is None
+        or any(key.startswith(_CYCLEWAY_PREFIX) for key in tags)
+        or osm_refuses_track(tags)
+        or is_link(tags)
+    ):
+        return {}
+    lanes = replace(
+        facts,
+        bike_forward=facts.bike_fill_forward,
+        bike_backward=facts.bike_fill_backward,
+        direction_known=True,
+        contraflow=False,
+        bike_width_ft=None,
+    )
+    return _facility_tags(lanes, one_way, travel_forward)
 
 
 @dataclass(frozen=True)
@@ -2874,6 +2980,9 @@ def overlay(
             )
         elif has_osm_facility:
             disagreements.append("bike facility: OSM has one, the agency records none")
+    if not allow_bike and (filled := _fill_bike(tags, facts, one_way, travel_forward)):
+        out.update(filled)
+        sources["bike"] = facts.bike_fill_agency
 
     # -- parking. The block's count is the whole road's: on one of two opposite
     # one-way carriageways sharing it (`paired`) it does not say which kerb has
