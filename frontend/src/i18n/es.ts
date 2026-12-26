@@ -3647,11 +3647,11 @@ export const ES: Readonly<Record<string, string>> = {
   "Sightseeing": "Turismo",
   "My map": "Mi mapa",
   "Choose layers": "Elegir capas",
-  "{n} on": "{n} activadas",
+  "{n} on": "Activas: {n}",
   "{name} is on.": "{name} está activado.",
   "Save my map": "Guardar mi mapa",
   "Edit my maps": "Editar mis mapas",
   "Replace {name}": "Reemplazar {name}",
   "That name is taken.": "Ese nombre ya está en uso.",
-  "You have {max} maps. Delete one first.": "Tiene {max} mapas. Elimine uno primero.",
+  "{max} maps at most. Delete one first.": "Máximo {max} mapas. Elimine uno primero.",
 };

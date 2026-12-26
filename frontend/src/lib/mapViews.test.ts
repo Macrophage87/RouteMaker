@@ -54,21 +54,26 @@ test("bikeshare docks: a layer like the others, but not compared on a bikeshare 
 });
 
 test("the first load since the views came changes no layer: Standard where they are Standard's, else My map", () => {
-  assert.equal(viewAtLoad(null, [], standard, "default", false, false).chosen, "standard");
+  assert.equal(viewAtLoad(null, [], standard, "default", false).chosen, "standard");
   const topo = { ...standard, topo: true };
-  assert.deepEqual(viewAtLoad(null, [], topo, "default", false, false), { chosen: "mine", mine: topo, layers: topo });
+  assert.deepEqual(viewAtLoad(null, [], topo, "default", false), { chosen: "mine", mine: topo, layers: topo });
   // Topo lines turned off by hand on Gravel stay off.
-  assert.deepEqual(viewAtLoad(null, [], standard, "gravel", false, false), { chosen: "mine", mine: standard, layers: standard });
+  assert.deepEqual(viewAtLoad(null, [], standard, "gravel", false), { chosen: "mine", mine: standard, layers: standard });
   // A new rider's link with Gravel: its own layers, as if chosen.
-  assert.deepEqual(on(viewAtLoad(null, [], standard, "gravel", false, true).layers), ["stress", "water", "metro", "marc", "mtb", "topo"]);
+  assert.deepEqual(on(viewAtLoad(null, [], standard, "gravel", true).layers), ["stress", "water", "metro", "marc", "mtb", "topo"]);
+});
+
+test("docks a rider keeps on outside bikeshare survive a first load on a bikeshare link", () => {
+  const docks = { ...standard, docks: true };
+  assert.deepEqual(viewAtLoad(null, [], docks, "bikeshare", true), { chosen: "mine", mine: docks, layers: docks });
 });
 
 test("later loads open on the view kept, a saved map gone as My map or Standard", () => {
-  assert.deepEqual(on(viewAtLoad({ chosen: "simple", mine: null }, [], standard, "default", false, false).layers), ["stress"]);
+  assert.deepEqual(on(viewAtLoad({ chosen: "simple", mine: null }, [], standard, "default", false).layers), ["stress"]);
   const mine = { ...standard, water: false };
-  assert.deepEqual(viewAtLoad({ chosen: "mine", mine }, [], standard, "gravel", false, false).layers, mine);
-  assert.equal(viewAtLoad({ chosen: savedView("zz"), mine }, saved, standard, "default", false, false).chosen, "mine");
-  assert.equal(viewAtLoad({ chosen: savedView("zz"), mine: null }, saved, standard, "default", false, false).chosen, "standard");
+  assert.deepEqual(viewAtLoad({ chosen: "mine", mine }, [], standard, "gravel", false).layers, mine);
+  assert.equal(viewAtLoad({ chosen: savedView("zz"), mine }, saved, standard, "default", false).chosen, "mine");
+  assert.equal(viewAtLoad({ chosen: savedView("zz"), mine: null }, saved, standard, "default", false).chosen, "standard");
 });
 
 test("the view is kept on the device; anything else there is read as none", () => {

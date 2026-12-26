@@ -885,7 +885,7 @@ export function App() {
       survey: readSurveyLayer(), scenic: readScenicLayer(), permits: readPermitsLayer(),
     };
     const untouched = storedTopoLines() === null && storedMtbTrails() === null && !climbsKept();
-    const start = viewAtLoad(readView(), mapsNow(), now, preset, bikeshareRide, untouched);
+    const start = viewAtLoad(readView(), mapsNow(), now, preset, untouched);
     const layers: Layers = { ...now, ...start.layers };
     setMtbTrails(layers.mtb, { remember: false });
     setTopoLines(layers.topo, { remember: false });

@@ -75,11 +75,13 @@ export function useMapViews(start: ViewState, layers: Layers, preset: PresetId, 
     if (next.chosen === MINE) put(layers, true);
     // eslint-disable-next-line react-hooks/exhaustive-deps -- only a layer or the ride type changing
   }, [...Object.values(layers), preset]);
-  // The chosen saved map deleted (here, or on another device): its layers stay, as My map.
+  // The chosen saved map deleted (here, or on another device): back to My map as it was, or, with none, these layers
+  // become it. Not kept as the rider's own switches: nobody here pressed one, and the account would take them.
   useEffect(() => {
     if (!state.chosen.startsWith(":") || viewLayers(state.chosen, null, saved, preset)) return;
-    keep({ chosen: MINE, mine: { ...state.mine, ...layers } });
-    put(layers, true);
+    const mine = state.mine ?? layers;
+    keep({ chosen: MINE, mine });
+    put(viewLayers(MINE, mine, saved, preset)!);
     // eslint-disable-next-line react-hooks/exhaustive-deps -- only the list or the choice changing
   }, [saved, state.chosen]);
 

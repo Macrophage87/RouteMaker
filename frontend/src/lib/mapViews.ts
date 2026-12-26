@@ -84,9 +84,10 @@ export function afterChange(layers: Layers, was: ViewState, saved: readonly MyMa
 /**
  * The view and layers a page opens with. Kept from the last visit: that view's. The first visit since views came:
  * Standard where the layers are Standard's, else My map holds them; `untouched`, no trail, topo or climbs switch ever
- * pressed on this device (a new rider, a link's ride type), is Standard with the ride type's own.
+ * pressed on this device (a new rider, a link's ride type), is Standard with the ride type's own. Docks count even on a
+ * bikeshare ride, or a rider who keeps them on for the other ride types would lose them.
  */
-export function viewAtLoad(kept: ViewState | null, saved: readonly MyMap[], now: Layers, preset: string, bikeshare: boolean, untouched: boolean): ViewState & { layers: Partial<Layers> } {
+export function viewAtLoad(kept: ViewState | null, saved: readonly MyMap[], now: Layers, preset: string, untouched: boolean): ViewState & { layers: Partial<Layers> } {
   if (kept) {
     const layers = viewLayers(kept.chosen, kept.mine, saved, preset);
     if (layers) return { ...kept, layers };
@@ -94,7 +95,7 @@ export function viewAtLoad(kept: ViewState | null, saved: readonly MyMap[], now:
     if (kept.mine) return { chosen: MINE, mine: kept.mine, layers: viewLayers(MINE, kept.mine, saved, preset)! };
   }
   const standard = builtInLayers("standard", preset);
-  if (kept || sameLayers(now, standard, bikeshare) || (untouched && sameLayers(now, builtInLayers("standard", "default"), bikeshare))) return { chosen: "standard", mine: null, layers: standard };
+  if (kept || sameLayers(now, standard) || (untouched && sameLayers(now, builtInLayers("standard", "default")))) return { chosen: "standard", mine: null, layers: standard };
   return { chosen: MINE, mine: now, layers: now };
 }
 

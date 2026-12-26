@@ -2989,6 +2989,6 @@ export const CATALOG: Readonly<Record<string, string>> = {
   "Sightseeing": "Turismo",
   "My map": "Meu mapa",
   "Choose layers": "Escolher camadas",
-  "{n} on": "{n} ativadas",
+  "{n} on": "Ativas: {n}",
   "{name} is on.": "{name} ativado.",
 };

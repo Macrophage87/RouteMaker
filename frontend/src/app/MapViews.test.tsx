@@ -162,6 +162,30 @@ test("Plan: a saved map is renamed; deleted, the next one's Delete has the focus
   assert.match(screen.text(), /Deleted One\./);
 });
 
+test("the chosen saved map deleted: My map is back as it was, nothing kept as the rider's switches, and Undo chooses the map again", async () => {
+  setMaps([{ id: "m1", name: "Camping", layers: { ...standard, water: false, topo: true } }]);
+  const screen = await render(<Page edit />);
+  await frame();
+  await act(async () => change({ survey: true }));
+  await click(screen.button("Camping"));
+  remembered = [];
+  await click(screen.button("Edit my maps"));
+  await frame();
+  await click(screen.button("Delete Camping"));
+  await frame();
+  assert.equal(chosen(screen), "My map");
+  assert.deepEqual(on(), ["stress", "water", "metro", "marc", "survey"]);
+  await click(screen.button("Undo"));
+  await frame();
+  assert.equal(chosen(screen), "Camping");
+  assert.deepEqual(on(), ["stress", "metro", "marc", "topo"]);
+  // Deleted on another device: the same, and nothing to save to the account.
+  await act(async () => setMaps([]));
+  assert.equal(chosen(screen), "My map");
+  assert.deepEqual(on(), ["stress", "water", "metro", "marc", "survey"]);
+  assert.deepEqual(remembered, []);
+});
+
 test("at ten maps a new name asks for one to be deleted; the same name still replaces", async () => {
   setMaps(Array.from({ length: 10 }, (_, i) => ({ id: `m${i}`, name: `Map ${i}`, layers: { ...standard, stress: false, places: true } })));
   const screen = await render(<Page edit />);
@@ -171,7 +195,7 @@ test("at ten maps a new name asks for one to be deleted; the same name still rep
   await frame();
   await typeIn(screen.get("textbox", "Name") as HTMLInputElement, "One more");
   await click(screen.button("Save"));
-  assert.match(screen.text(), /You have 10 maps\. Delete one first\./);
+  assert.match(screen.text(), /10 maps at most\. Delete one first\./);
   assert.equal(mapsNow().length, 10);
   assert.ok(await (async () => (await typeIn(screen.get("textbox", "Name") as HTMLInputElement, "map 3"), screen.button("Replace Map 3")))());
 });

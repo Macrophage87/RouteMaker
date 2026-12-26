@@ -27,7 +27,7 @@ export const ViewButtons = planScoped(function ViewButtons({ views, edit, open }
     pick(view);
   };
   return (
-    <section className="map-views" aria-labelledby={id}>
+    <div className="map-views">
       <h3 id={id}>{t("Show on the map")}</h3>
       <div ref={group} className="map-view-grid" role="group" aria-labelledby={id} tabIndex={-1}>
         {choices.map(([view, name]) => (
@@ -42,7 +42,7 @@ export const ViewButtons = planScoped(function ViewButtons({ views, edit, open }
         {said !== undefined && t("{name} is on.", { name: said })}
       </p>
       {edit && <PlanMaps views={views} open={open} choose={choose} group={group} />}
-    </section>
+    </div>
   );
 });
 

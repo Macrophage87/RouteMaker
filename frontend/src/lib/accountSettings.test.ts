@@ -303,6 +303,12 @@ test("saved maps go with the account, and a late read merges them one by one", (
   const atLoad = { v: 1, maps: [map("a", "One"), map("b", "Two")] };
   const late = signInLate({ v: 1, maps: [map("a", "One"), map("b", "Two"), map("c", "Three")] }, { v: 1, maps: [map("a", "First"), map("d", "Mine")] }, atLoad);
   assert.deepEqual(late.doc.maps?.map((m) => m.name), ["Three", "First", "Mine"]);
+  // One saved here keeps its place over the account's of the same name, and in a full list.
+  const saved = { v: 1, maps: [map("z", "camping", { stress: false })] };
+  assert.deepEqual(signInLate({ v: 1, maps: [map("a", "Camping")] }, saved, { v: 1 }).doc.maps, saved.maps);
+  const full = Array.from({ length: 10 }, (_, i) => map(`m${i}`, `Map ${i}`));
+  const names = signInLate({ v: 1, maps: full }, saved, { v: 1 }).doc.maps!.map((m) => m.name);
+  assert.deepEqual([names.length, names.at(-1)], [10, "camping"]);
 });
 
 test("a Units choice made while the account could not be read is kept by the next read, not undone", async () => {

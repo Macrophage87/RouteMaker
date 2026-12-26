@@ -67,7 +67,7 @@ const NameForm = planScoped(function NameForm({ start = "", submit, problem, onN
 const SaveMap = planScoped(function SaveMap({ layers, onDone }: { layers: Layers; onDone: (map: MyMap | null) => void }) {
   const saved = useMaps();
   const taken = t("That name is taken.");
-  const full = t("You have {max} maps. Delete one first.", { max: MAPS_MAX });
+  const full = t("{max} maps at most. Delete one first.", { max: MAPS_MAX });
   return (
     <NameForm
       submit={(name) => {
@@ -86,16 +86,16 @@ const SaveMap = planScoped(function SaveMap({ layers, onDone }: { layers: Layers
 });
 
 /** Edit my maps: each with Rename and Delete, and Undo for the last deleted. `toGroup` focuses the views' buttons. */
-const EditMaps = planScoped(function EditMaps({ toGroup }: { toGroup: () => void }) {
+const EditMaps = planScoped(function EditMaps({ chosen, choose, toGroup }: { chosen: ViewId; choose: (view: ViewId) => void; toGroup: () => void }) {
   const saved = useMaps();
   const [naming, setNaming] = useState<string | null>(null);
-  const [deleted, setDeleted] = useState<{ map: MyMap; at: number } | null>(null);
+  const [deleted, setDeleted] = useState<{ map: MyMap; at: number; chosen: boolean } | null>(null);
   const list = useRef<HTMLUListElement>(null);
   const taken = t("That name is taken.");
   const focusOn = (id: string, act: "rename" | "delete") => requestAnimationFrame(() => list.current?.querySelector<HTMLElement>(`[data-map="${id}"] [data-act="${act}"]`)?.focus());
   const remove = (map: MyMap, at: number) => {
     const left = saved.filter((one) => one !== map);
-    setDeleted({ map, at });
+    setDeleted({ map, at, chosen: chosen === savedView(map.id) });
     setMaps(left);
     // The row goes: the focus to the next one's Delete, else the one before's, else the views.
     const next = left[Math.min(at, left.length - 1)];
@@ -106,7 +106,10 @@ const EditMaps = planScoped(function EditMaps({ toGroup }: { toGroup: () => void
     if (!deleted) return;
     const { map, at } = deleted;
     setDeleted(null);
-    if (saved.length < MAPS_MAX && !mapNamed(saved, map.name)) setMaps([...saved.slice(0, at), map, ...saved.slice(at)]);
+    if (saved.length < MAPS_MAX && !mapNamed(saved, map.name)) {
+      setMaps([...saved.slice(0, at), map, ...saved.slice(at)]);
+      if (deleted.chosen) choose(savedView(map.id));
+    }
     focusOn(map.id, "delete");
   };
   return (
@@ -195,7 +198,7 @@ export const PlanMaps = planScoped(function PlanMaps({ views, open, choose, grou
           }}
         />
       )}
-      {editing && <EditMaps toGroup={() => group.current?.focus()} />}
+      {editing && <EditMaps chosen={chosen} choose={choose} toGroup={() => group.current?.focus()} />}
     </>
   );
 });

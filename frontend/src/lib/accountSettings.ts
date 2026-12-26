@@ -24,9 +24,9 @@
  * - Signed out, everything stays on the device as before.
  */
 import { FAVORITES_KEY, parseFavorites } from "./favoriteRides.ts";
-import { GO_OWN_KEY, OWN_KEY, goOwnFits, parseOwn, type OwnRideType } from "./ownRideTypes.ts";
+import { GO_OWN_KEY, OWN_KEY, goOwnFits, parseOwn, sameName, type OwnRideType } from "./ownRideTypes.ts";
 import { t } from "./i18n.ts";
-import { MAPS_KEY, parseMaps, type MyMap } from "./mapViews.ts";
+import { MAPS_KEY, MAPS_MAX, parseMaps, type MyMap } from "./mapViews.ts";
 import { CLIMBS_FROM_KEY, CLIMBS_KEY, CLIMB_CATEGORIES, type ClimbCategory } from "./climbs.ts";
 import { TRIP_DIALS, type Dials } from "./dials.ts";
 import { LAYER_SECTIONS_KEY } from "./layerSection.ts";
@@ -296,7 +296,9 @@ export function signInLate(account: SettingsDoc | null, device: SettingsDoc, atL
     }
     if (key === "maps") {
       const { changed, kept } = mergeById(atLoad.maps, device.maps, step.doc.maps);
-      doc.maps = parseMaps([...kept, ...changed]);
+      // One just saved here wins over the account's of the same name, and has its place where the list is full.
+      const others = kept.filter((o) => !changed.some((c) => sameName(c.name, o.name)));
+      doc.maps = parseMaps([...others.slice(0, Math.max(0, MAPS_MAX - changed.length)), ...changed]);
       continue;
     }
     if (key === "goOwn") {
