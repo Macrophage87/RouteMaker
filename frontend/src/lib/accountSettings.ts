@@ -14,6 +14,7 @@
  *   `weight: null`, so every signed-in device clears its copy rather than putting its own back.
  * - The rider's riding speed ("speed", lib/ridingSpeed.ts), whole mph; null once set back to the ride type's own,
  *   so every signed-in device goes back too.
+ * - The rider's saved maps ("maps", lib/mapViews.ts): the sets of layers they named. The view chosen stays the device's.
  * - The units ("units", lib/units.ts): "us" or "metric" (the owner, 2026-11-03: "have a metric mode in settings").
  * - On sign-in (every signed-in load): an empty account takes this device's settings; an account that has
  *   settings wins, and its settings replace the device's. Where the read came late (it failed at load and was tried
@@ -25,6 +26,7 @@
 import { FAVORITES_KEY, parseFavorites } from "./favoriteRides.ts";
 import { GO_OWN_KEY, OWN_KEY, goOwnFits, parseOwn, type OwnRideType } from "./ownRideTypes.ts";
 import { t } from "./i18n.ts";
+import { MAPS_KEY, parseMaps, type MyMap } from "./mapViews.ts";
 import { CLIMBS_FROM_KEY, CLIMBS_KEY, CLIMB_CATEGORIES, type ClimbCategory } from "./climbs.ts";
 import { TRIP_DIALS, type Dials } from "./dials.ts";
 import { LAYER_SECTIONS_KEY } from "./layerSection.ts";
@@ -54,6 +56,8 @@ export interface SettingsDoc {
   own?: OwnRideType[];
   /** Which of them Go starts on, or "ebike" for My Go's ride as an e-bike (lib/ownRideTypes.ts), or null for neither. */
   goOwn?: string | null;
+  /** The rider's saved maps (lib/mapViews.ts). */
+  maps?: MyMap[];
   /** The rider and bike weight (lib/weight.ts StoredWeight), or null once cleared. */
   weight?: StoredWeight | null;
   /** The rider's riding speed in whole mph (lib/ridingSpeed.ts), or null for the ride type's own. */
@@ -148,6 +152,7 @@ export function parseSettings(raw: unknown): SettingsDoc | null {
   if (bikeshare) doc.bikeshare = bikeshare;
   if (Array.isArray(body.favorites)) doc.favorites = parseFavorites(body.favorites);
   if (Array.isArray(body.own)) doc.own = parseOwn(body.own);
+  if (Array.isArray(body.maps)) doc.maps = parseMaps(body.maps);
   if (body.goOwn === null || (typeof body.goOwn === "string" && /^[a-z0-9]{1,16}$/.test(body.goOwn))) doc.goOwn = body.goOwn;
   if (body.weight === null) doc.weight = null;
   else if (body.weight !== undefined) {
@@ -196,6 +201,8 @@ export function deviceSettings(
     const goOwn = read(store, GO_OWN_KEY);
     doc.goOwn = goOwnFits(goOwn, doc.own) ? goOwn : null;
   }
+  const maps = json(read(store, MAPS_KEY));
+  if (Array.isArray(maps)) doc.maps = parseMaps(maps);
   if (weight !== undefined) doc.weight = weight;
   const speed = speedSetting(read(store, SPEED_STORAGE_KEY));
   if (speed !== undefined) doc.speed = speed;
@@ -220,6 +227,7 @@ export function applyToDevice(doc: SettingsDoc, store: Store | null = local()): 
   if (doc.sections) write(LAYER_SECTIONS_KEY, JSON.stringify(doc.sections));
   if (doc.favorites) write(FAVORITES_KEY, JSON.stringify(doc.favorites));
   if (doc.own) write(OWN_KEY, JSON.stringify(doc.own));
+  if (doc.maps) write(MAPS_KEY, JSON.stringify(doc.maps));
   if (doc.goOwn !== undefined) {
     try {
       if (doc.goOwn === null) store?.removeItem(GO_OWN_KEY);
@@ -244,7 +252,18 @@ export function onSignIn(account: SettingsDoc | null, device: SettingsDoc): Sign
 }
 
 /** The settings a document holds, by key, for comparing one with another. */
-const KEYS: readonly (keyof SettingsDoc)[] = ["plan", "water", "climbs", "climbsFrom", "topo", "sections", "bikeshare", "favorites", "own", "goOwn", "weight", "speed", "units"];
+const KEYS: readonly (keyof SettingsDoc)[] = ["plan", "water", "climbs", "climbsFrom", "topo", "sections", "bikeshare", "favorites", "own", "goOwn", "maps", "weight", "speed", "units"];
+
+/**
+ * A named list one by one (review of #1385): what was saved, changed or removed here since load, and the account's others
+ * (another device's) that stay.
+ */
+function mergeById<T extends { id: string }>(atLoad: readonly T[] = [], here: readonly T[] = [], account: readonly T[] = []): { changed: T[]; kept: T[] } {
+  const was = new Map(atLoad.map((o) => [o.id, JSON.stringify(o)]));
+  const changed = here.filter((o) => was.get(o.id) !== JSON.stringify(o));
+  const gone = (id: string) => (was.has(id) && !here.some((o) => o.id === id)) || changed.some((o) => o.id === id);
+  return { changed, kept: account.filter((o) => !gone(o.id)) };
+}
 
 /**
  * The sign-in step where the account's settings were read late (the 2026-11-05 review: a read that failed at load
@@ -271,14 +290,13 @@ export function signInLate(account: SettingsDoc | null, device: SettingsDoc, atL
       continue;
     }
     if (key === "own") {
-      // One by one (review of #1385): those saved, changed or removed here, the account's others (another device's) kept.
-      const was = new Map((atLoad.own ?? []).map((o) => [o.id, JSON.stringify(o)]));
-      const here = new Map((device.own ?? []).map((o) => [o.id, o]));
-      const removed = new Set([...was.keys()].filter((id) => !here.has(id)));
-      const changed = [...here.values()].filter((o) => was.get(o.id) !== JSON.stringify(o));
-      const changedIds = new Set(changed.map((o) => o.id));
-      const kept = (step.doc.own ?? []).filter((o) => !removed.has(o.id) && !changedIds.has(o.id));
+      const { changed, kept } = mergeById(atLoad.own, device.own, step.doc.own);
       doc.own = parseOwn([...changed, ...kept]);
+      continue;
+    }
+    if (key === "maps") {
+      const { changed, kept } = mergeById(atLoad.maps, device.maps, step.doc.maps);
+      doc.maps = parseMaps([...kept, ...changed]);
       continue;
     }
     if (key === "goOwn") {

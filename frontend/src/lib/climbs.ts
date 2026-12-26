@@ -103,6 +103,15 @@ export function readClimbsOn(store: Store | null = defaultStore()): boolean {
   }
 }
 
+/** Whether the rider ever switched it on this device. */
+export function climbsKept(store: Store | null = defaultStore()): boolean {
+  try {
+    return store?.getItem(CLIMBS_KEY) != null;
+  } catch {
+    return false;
+  }
+}
+
 export function saveClimbsOn(on: boolean, store: Store | null = defaultStore()): boolean {
   try {
     if (!store) return false;

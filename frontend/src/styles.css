@@ -8027,6 +8027,95 @@ details.fold > summary .icon {
   margin-bottom: 8px;
 }
 
+/* Layers' map views (app/MapViews.tsx): two columns, one where the box is narrow or the text large. */
+.map-views {
+  margin-bottom: 14px;
+}
+
+.map-views h3 {
+  margin: 4px 0 8px;
+}
+
+.map-view-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 8.5rem), 1fr));
+  gap: 8px;
+}
+
+.panel .map-view {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  min-width: 0;
+  min-height: 48px;
+  padding: 6px 12px;
+  background: transparent;
+  color: var(--text);
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  font-weight: 600;
+  text-align: start;
+  overflow-wrap: anywhere;
+}
+
+.panel .map-view[aria-pressed="true"] {
+  background: var(--accent);
+  color: var(--accent-text);
+  border-color: var(--accent);
+}
+
+.map-view .icon {
+  flex: none;
+}
+
+/* Choose layers: the one row over every section. */
+.layers-fold {
+  margin-top: 8px;
+}
+
+.layers-fold > h3 {
+  margin: 0;
+  border-bottom: 1px solid var(--border);
+}
+
+.panel .layers-fold > h3 button {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  min-height: 52px;
+  padding: 4px 0;
+  background: transparent;
+  color: var(--text);
+  border: 0;
+  font-weight: inherit;
+  text-align: start;
+}
+
+.layers-fold > h3 button > span:first-child {
+  flex: 1;
+}
+
+.layers-fold-count {
+  color: var(--text-muted);
+  font-weight: 400;
+}
+
+.layers-fold-chevron {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 44px;
+  height: 44px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+}
+
+.layers-fold [aria-expanded="true"] > .layers-fold-chevron .icon {
+  transform: rotate(180deg);
+}
+
 /* A Layers section (lib/layerSection.ts): one row, the name, the section's switch and the disclosure,
    each a 44 px target; its layers inside, closed to begin with. */
 .layer-section {
