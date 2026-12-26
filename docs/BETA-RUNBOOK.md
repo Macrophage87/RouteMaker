@@ -327,7 +327,8 @@ CD agent's and the host's own, is kept outside this repository, with the owner):
   Photon and the Valhalla containers on the compose network, as the api does.
 - **worker** (`run_closure_agent`, every hour, with the `ANTHROPIC_*` variables;
   docs/OPERATIONS.md, "The closure agent on the worker"): `api.anthropic.com`,
-  `nominatim.openstreetmap.org`, `api.openstreetmap.org`, `discord.com`, and the agencies' pages:
+  `nominatim.openstreetmap.org`, `api.openstreetmap.org`, `discord.com`, `overpass-api.de` (the
+  re-rate agent's places, v0.53.0), and the agencies' pages:
   `www.novaparks.com`, `www.nps.gov`, `www.aacounty.org`, `www.fairfaxcounty.gov`,
   `www.montgomeryparks.org`, `www.baltimorecountymd.gov`, `laurelmd.gov`, `mpdc.dc.gov`,
   `www.frederickcountymd.gov`, `www.harfordcountymd.gov`, `www.washco-md.net`,
