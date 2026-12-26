@@ -1610,6 +1610,16 @@ NEXT_BUILD = {
     "bombay": (-75.46, 39.26),
     "asisp": (-75.13, 38.25),
     "newarkde": (-75.75, 39.68),
+    # The gaps found once the map served them (2026-12-26).
+    "creeper": (-81.79, 36.63),  # Damascus
+    "tobacco": (-77.76, 36.70),  # Brodnax
+    "falsecp": (-75.92, 36.62),
+    "firstlnd": (-76.04, 36.92),
+    "wildrd": (-83.53, 36.63),
+    "vabeach": (-76.00, 36.85),
+    "grrt": (-80.09, 38.21),  # Marlinton
+    "wheeling": (-80.72, 40.06),
+    "worc": (-75.39, 38.18),  # Snow Hill
 }
 
 
@@ -1644,6 +1654,28 @@ def test_the_next_builds_pages_wait_for_their_area(settings) -> None:
         assert agent.served(agent.BY_KEY[key]), key
     # Blackwater's refuge is in the home box: read today.
     assert agent.BY_KEY["blackw"].map_area is None and coverage.area_of(-76.09, 38.43)
+
+
+def test_the_pages_added_with_the_next_build_in_areas_served_before_are_read_now(settings):
+    """Maryland's park dashboard and Talbot County (Easton) are in the home box, Pocahontas and
+    York River state parks in `virginia`'s: read without the next build."""
+    from config import settings as config_settings
+
+    home = {"mdparks": (-76.49, 38.98), "talbot": (-76.08, 38.77)}  # Annapolis, Easton
+    virginia = {"pocahon": (-77.58, 37.37), "yorkriv": (-76.71, 37.41)}
+    for key, (lon, lat) in home.items():
+        assert agent.BY_KEY[key].map_area is None, key
+        assert coverage.in_box(settings.COVERAGE_BBOX, lon, lat), key
+    boxes = config_settings._joined_area("virginia")["boxes"]
+    for key, (lon, lat) in virginia.items():
+        assert agent.BY_KEY[key].map_area == "virginia", key
+        assert any(coverage.in_box(box, lon, lat) for box in boxes), key
+    _next_build_areas(settings, TODAY)
+    for key in (*home, *virginia):
+        assert agent.served(agent.BY_KEY[key]), key
+    # The Parkway's road status page is read with its alerts, once the rest of Virginia is.
+    blri = agent.BY_KEY["blri"]
+    assert not blri.alerts_only and blri.page.endswith("/blri/planyourvisit/roadclosures.htm")
 
 
 @db
