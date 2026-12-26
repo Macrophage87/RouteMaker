@@ -63,7 +63,8 @@ Where mile 0 is, for each line (each joined piece of a trail on its own):
   can drift further than that from true posts (the C&O above Big Pool, half a
   mile in 78): the posts still fit when their rate is within DRIFT_SLOPE and
   each is within FIT_RESIDUAL_M of where it and its neighbours put it (the
-  median of up to two posts either side and its own), and the line is then
+  median of up to two posts either side and its own) and within twice that of
+  where the one before puts it; the line is then
   cut into PIECE_M pieces that follow them. A set that does not fit (stray
   posts, two numberings) counts as no posts, and the run names it;
 - with one marker, the line runs away from the trail's MILE_ZERO end where the
@@ -78,7 +79,7 @@ Where mile 0 is, for each line (each joined piece of a trail on its own):
   on-street stretch) never restarts at mile 0: it gets a line only from its own
   posts;
 - names with one MILE_ZERO point are one trail (OSM calls the C&O's path both
-  "Canal Trail" and "Canal Towpath"): a line left out above that starts within
+  "Canal Trail" and "Canal Towpath"): a line with no posts, left out above, that starts within
   MARKER_TRAIL_M of where another of them ends carries its miles on.
 
 MILE_ZERO holds only the trails whose mile 0 is known: the C&O Canal towpath
@@ -144,7 +145,7 @@ SIMPLIFY_M = 10.0  # about 30 ft
 FIT_SLOPE = (0.8, 1.25)
 FIT_RESIDUAL_M = METRES_PER_MILE / 4
 # The rate of posts a long line may drift from (see the docstring): our default. The C&O's is
-# 1.004, the Virginia Capital Trail's 1.015.
+# 1.006, the Virginia Capital Trail's 1.012.
 DRIFT_SLOPE = (0.97, 1.03)
 # Mile 0 of the trails whose numbering is known, by trail_key (see the docstring).
 _GEORGETOWN_LOCK = (-77.0577, 38.9008)  # C&O Canal mile 0, Rock Creek's mouth
@@ -455,9 +456,14 @@ def _one_start(near: list[tuple[float, float]], start: float) -> bool:
 def _drifts(near: list[tuple[float, float]], slope: float) -> bool:
     """Whether the posts, off any one start, still follow the line (see the docstring)."""
     offsets = [p - a for a, p in near]
-    return DRIFT_SLOPE[0] <= slope <= DRIFT_SLOPE[1] and all(
-        abs(o - median(offsets[max(0, i - 2) : i + 3])) <= FIT_RESIDUAL_M
-        for i, o in enumerate(offsets)
+    return (
+        DRIFT_SLOPE[0] <= slope <= DRIFT_SLOPE[1]
+        and all(
+            abs(o - median(offsets[max(0, i - 2) : i + 3])) <= FIT_RESIDUAL_M
+            for i, o in enumerate(offsets)
+        )
+        # A lasting step is a second numbering, not drift.
+        and all(abs(b - a) <= 2 * FIT_RESIDUAL_M for a, b in pairwise(offsets))
     )
 
 
@@ -668,15 +674,18 @@ def build(
             )
             for s, piece in pieces:
                 trails.append(Trail(name, s, tuple((round(x, 5), round(y, 5)) for x, y in piece)))
-    trails += carried_on(trails, left)
+    bare = []
     for name, line in left:
         on = len(_posts_on(line, by_trail.get(name, [])))
-        if on >= 2:
+        if not on:
+            bare.append((name, line))
+        elif on >= 2:
             print(
                 f"trail miles: no miles on {line_length(line) / METRES_PER_MILE:.1f} mi of "
                 f"{name}: its {on} posts do not fit",
                 file=sys.stderr,
             )
+    trails += carried_on(trails, bare)
     return trails, kept, lost
 
 

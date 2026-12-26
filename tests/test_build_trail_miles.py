@@ -177,6 +177,9 @@ def test_posts_a_long_line_drifts_from_still_give_miles_that_follow_them():
     # One post a mile out of step, or posts that count another way's miles: still no line.
     wrong = [*posts[:30], mod.Marker("n9", LON, posts[30].lat, 141), *posts[31:]]
     assert mod.build(wrong, {"Drift Trail": [way]})[0] == []
+    # A second numbering, 1.5 miles on from halfway: a lasting step, not drift.
+    step = [mod.Marker(m.osm, LON, m.lat, m.mile + 1.5 * (m.mile > 130)) for m in posts]
+    assert mod.build(step, {"Drift Trail": [way]})[0] == []
 
 
 def test_a_line_whose_posts_do_not_fit_is_named(capsys):
@@ -200,6 +203,10 @@ def test_one_trail_under_two_names_carries_its_miles_on(monkeypatch):
         ("Other Name", 0.05),
         ("One Name", 0.12),
     ]
+    # Its own posts, though they do not fit, are never overridden.
+    posts = [mod.Marker(f"n{i}", LON, 38.95 + i * MILE_DEG, 10 * i) for i in (2, 3, 4)]
+    trails, _, _ = mod.build(posts, ways)
+    assert [t.name for t in trails] == ["One Name"]
 
 
 def test_the_file_marks_every_long_trail_past_its_last_post():

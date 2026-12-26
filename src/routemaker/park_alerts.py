@@ -371,17 +371,18 @@ def trail_lines(trail: str, first_mile: float, last_mile: float, data: dict | No
                     cut.append(point)
             along = end
         if len(cut) >= 2:
-            out.append((cut_at, name, [list(p) for p in cut]))
+            out.append((cut_at, min(along, high), name, [list(p) for p in cut]))
     out.sort(key=lambda o: o[0])  # from mile 0 on
     if not joined:
         runs = [
             line
-            for _, pieces in itertools.groupby(out, key=lambda o: o[1])
+            for _, pieces in itertools.groupby(out, key=lambda o: o[2])
             for line in _joined([line for *_, line in pieces])
         ]
         return sorted(runs, key=lambda line: -line[0][0])  # Georgetown westward
     lines = _joined([line for *_, line in out])
-    if not words and (len(names) > 1 or len(lines) > 1):
+    alike = any(b[0] < a[1] and b[-1][0] != a[-1][-1] for a, b in itertools.pairwise(out))
+    if not words and (len(names) > 1 or alike):
         return []  # which trail, or which section, the page means is not known
     return lines
 

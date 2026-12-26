@@ -267,6 +267,8 @@ class TestCAndOCanal:
         # "Trail" names every trail in the file; the WB&A's two sections are both numbered from 0.
         assert pa.trail_lines("Trail", 1, 2) == []
         assert pa.trail_lines("Washington, Baltimore & Annapolis Trail", 1, 2) == []
+        # Sections numbered on from each other (a gap at mile 20.1 to 20.6) are both drawn.
+        assert len(pa.trail_lines("Virginia Capital Trail", 18, 22)) == 2
 
     def test_a_stretch_with_no_mile_line_has_no_line(self) -> None:
         data = {"trails": [{"n": "Chesapeake and Ohio Canal Trail", "s": 0, "l": [[-77, 39]]}]}
