@@ -1040,6 +1040,18 @@ class TestWords:
             "value"
         ] == "20 mph (32 km/h), posted"
 
+    @pytest.mark.parametrize("county", ["fl-lee", "fl-sarasota"])
+    def test_a_florida_county_s_speed_is_named_as_its_record(self, county) -> None:
+        row = {
+            "stress_tier": 3,
+            "stress_assumed": "[]",
+            "road_speed_mph": 45,
+            "attr_sources": json.dumps({"maxspeed": county}),
+        }
+        speed = {f["id"]: f for f in segment_info.road_facts(row)}["speed"]
+        assert speed["value"] == "45 mph (72 km/h), recorded by the county"
+        assert "County road record" in json.dumps(speed)
+
 
 class TestAccessReason:
     @pytest.mark.parametrize(

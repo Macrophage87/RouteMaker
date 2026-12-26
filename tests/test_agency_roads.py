@@ -2632,6 +2632,52 @@ def test_fdot_speed_and_lanes_are_read_by_side() -> None:
     assert A.parse_fdot_rci({"ROADWAY": "1", "ROAD_SIDE": "C", "SPEED": 0}) is None
 
 
+def lee(speed, **more):
+    return A.parse_fl_county(
+        {"SpeedLimit": speed, "SPEED_DISPATCH": 60, "Full_St_Name": "CORKSCREW ROAD"}
+        | {"RoadClass": "H"}
+        | more
+    )
+
+
+def sarasota(speed, **more):
+    return A.parse_fl_county(
+        {"speedlimit": speed, "full_name": "VERNA RD", "class": "A30", "lifecyclestatus": 2} | more
+    )
+
+
+def test_the_florida_counties_speeds_are_read_without_their_defaults() -> None:
+    assert lee(45).speed_mph == sarasota(45).speed_mph == {A.REPORTED: 45}
+    assert (lee(45).agency, lee(45).name) == (A.LEE_AGENCY, "CORKSCREW ROAD")
+    assert (sarasota(45).agency, sarasota(45).name) == (A.SARASOTA_AGENCY, "VERNA RD")
+    # Each county's default is no limit, and is a real figure in the other's file.
+    assert lee(25) is None and lee(30).speed_mph == {A.REPORTED: 30}
+    assert sarasota(30) is None and sarasota(25).speed_mph == {A.REPORTED: 25}
+    assert lee(10) is None and lee(None) is None and sarasota(15) is None
+    assert sarasota(99) is None and sarasota(45, lifecyclestatus=1) is None
+
+
+def test_a_florida_county_speed_only_fills_a_gap() -> None:
+    way = {"highway": "secondary", "name": "Corkscrew Road"}
+    state = A.parse_fdot_rci({"ROADWAY": "12000597", "ROAD_SIDE": "C", "SPEED": 40})
+    lanes = A.parse_fdot_rci({"ROADWAY": "12000597", "ROAD_SIDE": "C", "LANE_CNT": 4})
+
+    def read(tags, *records):
+        blocks = [(str(n), record, True) for n, record in enumerate(records)]
+        return A.overlay(tags, A.aggregate(blocks))
+
+    alone = read(way, lee(45))
+    assert (alone.tags["maxspeed"], alone.sources["maxspeed"]) == ("45 mph", A.LEE_AGENCY)
+    mapped = read(way | {"maxspeed": "35 mph"}, lee(45))
+    assert (mapped.tags["maxspeed"], mapped.sources["maxspeed"]) == ("35 mph", "osm")
+    posted = read(way, lee(45), state)
+    assert (posted.tags["maxspeed"], posted.sources["maxspeed"]) == ("40 mph", A.FDOT_AGENCY)
+    # The state's lanes beside the county's speed: each keeps its own source.
+    both = read(way, lee(45), lanes)
+    assert (both.tags["maxspeed"], both.sources["maxspeed"]) == ("45 mph", A.LEE_AGENCY)
+    assert (both.tags["lanes:forward"], both.sources["lanes"]) == ("2", A.FDOT_AGENCY)
+
+
 def test_baltimore_s_speed_fills_a_way_tagged_only_with_a_zone() -> None:
     """`maxspeed=US:urban` names the law, not a sign (review 2026-12-02, R13): the way is
     unposted, so Baltimore's posted figure fills it and the panel names Baltimore."""

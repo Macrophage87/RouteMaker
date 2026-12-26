@@ -427,6 +427,40 @@ item metadata, the licence texts verbatim) are in the fixture READMEs named belo
   licence text, time, count, sha256), to the project files `data/fdot-2026-11-23-wide/`
   (the wider box, Sarasota to Shark Valley; `data/fdot-2026-11-23/` is the first, smaller box).
 
+## Lee and Sarasota county street files (Southwest Florida)
+
+- Credit: `Lee County, Florida` and `Sarasota County, Florida`.
+- Layers, both ArcGIS feature services, whole county, fetched 2026-12-26 with
+  `scripts/fetch_agency_layer.py` to the project files `data/fl-county-speeds-2026-12-26/`:
+  - Lee County GIS, "Road Centerlines with Address Ranges" (item
+    `c0bbf975391043dc856b462088478f0e`, 80,294 rows), `SpeedLimit`. `SPEED_DISPATCH` is for
+    emergency vehicles and is not read.
+  - Sarasota County, "Street" (item `aac0a6700a8f42398682e691de2f5348`, 35,089 rows),
+    `speedlimit`; its server needs `--order-by objectid`.
+- Read by the rebuild for the speed only (`scripts/install_reference_data.py --fl-county`;
+  `routemaker.agency_roads.parse_fl_county`). Neither county says its figures are posted, so they
+  fill a road only where FDOT and OpenStreetMap give no limit, only on a way of the same name,
+  and the road card says "recorded by the county".
+- Left out: each county's default (25 in Lee, 71% of rows; 30 in Sarasota, 68%) and figures under
+  25. On those streets the speed stays an estimate.
+- Checked 2026-12-26 by miles matched, exact figure (OpenStreetMap's Florida extract of that week;
+  FDOT's 2026-11-23 layer, freeways left out):
+
+  | | Against OSM's limits | Against FDOT's |
+  | --- | --- | --- |
+  | Lee, figures kept | 76% of 622 mi | 81% of 531 mi |
+  | Lee, the default 25 | 22% of 141 mi | 3% of 32 mi |
+  | Sarasota, figures kept | 86% of 218 mi | 80% of 252 mi |
+  | Sarasota, the default 30 | 22% of 121 mi | 52% of 38 mi |
+
+  Many of OSM's Florida limits name FDOT's 2011 layer as their source, so the two columns are not
+  independent. Roads given a limit neither source had: about 1,000 mi in Lee, 830 in Sarasota.
+- License: Florida public records, public domain (the owner, 2026-11-26; "FDOT Roadway
+  Characteristics Inventory" above). Both counties disclaim accuracy and liability; the text is in
+  each download's README.
+- Collier County publishes no speed layer we found; Charlotte County only gives limits at about 240
+  count stations.
+
 ## PennDOT road layers (Western Maryland and Pittsburgh)
 
 - Credit: `PennDOT`

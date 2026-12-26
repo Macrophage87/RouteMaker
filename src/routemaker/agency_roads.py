@@ -142,7 +142,12 @@ MAINEDOT_AGENCY = "mainedot"
 NYSDOT_AGENCY = "nysdot"
 VTRANS_AGENCY = "vtrans"
 HPMS_AGENCY = "hpms"
-# The speed label of a limit a state reported and nobody says is posted (HPMS): read only
+# Two Florida counties' street files, read for the speed limit only (`parse_fl_county`):
+# Lee County's "Road Centerlines with Address Ranges" and Sarasota County's "Street".
+LEE_AGENCY = "fl-lee"
+SARASOTA_AGENCY = "fl-sarasota"
+# The speed label of a limit an agency reported and nobody says is posted (HPMS, the two
+# Florida counties): read only
 # where no agency layer gives the way a posted one, and only where OSM has none (`overlay`).
 # HPMS lanes are held to the same (`WayFacts.lanes_reported`).
 REPORTED = "reported"
@@ -201,8 +206,14 @@ ADAPTERS: dict[str, Adapter] = {
         # Named streets, never a freeway: `classed` keeps a motorway or trunk way from
         # taking a differently named local road's record, and an unnamed way takes none.
         Adapter(PENNDOT_LOCAL_AGENCY, classed=True, name_required=True),
+        Adapter(LEE_AGENCY, classed=True, name_required=True),
+        Adapter(SARASOTA_AGENCY, classed=True, name_required=True),
     )
 }
+
+
+# The records that only fill what no other agency's record and no OSM tag says.
+GAP_AGENCIES = frozenset({HPMS_AGENCY, LEE_AGENCY, SARASOTA_AGENCY})
 
 
 def _agencies(flag: str) -> frozenset[str]:
@@ -908,6 +919,44 @@ def parse_fdot_rci(properties: Mapping) -> RoadFacts | None:
         speed_mph={"posted": speed} if speed is not None else {},
         lanes=lanes,
         block_key=(properties.get("ROADWAY") or "").strip() or None,
+    )
+
+
+# The figure each county's file holds on most of its streets, which is a default and not a
+# sign: 25 on 71% of Lee's rows, 30 (Florida's unposted limit in town) on 68% of Sarasota's.
+# Where OSM maps a limit, the default agrees on 22% of those miles in each county, against 76%
+# (Lee) and 86% (Sarasota) at the figures kept, so it is left out and the way stays an
+# estimate (measured 2026-12-26; docs/SOURCES.md, "Lee and Sarasota county street files").
+FL_COUNTY_DEFAULT_MPH = {LEE_AGENCY: 25, SARASOTA_AGENCY: 30}
+# Below this too few miles have a mapped limit to check the files by, and a wrong low figure
+# would rate a road calmer than it is. Our default, unmeasured.
+FL_COUNTY_MIN_MPH = 25
+
+
+def parse_fl_county(properties: Mapping) -> RoadFacts | None:
+    """One record of Lee or Sarasota County's street file as `RoadFacts`.
+
+    Only the speed limit (Lee's `SpeedLimit`, not its `SPEED_DISPATCH`; Sarasota's
+    `speedlimit`), as `REPORTED`: neither county says its figures are posted, so one fills a
+    way that neither the state's record nor OSM gives a limit. None for the county's default
+    (`FL_COUNTY_DEFAULT_MPH`), a figure under `FL_COUNTY_MIN_MPH`, Sarasota's 99 ("Unknown"),
+    or a street not built yet (Sarasota's `lifecyclestatus` 1, preliminary).
+    """
+    if "SPEED_DISPATCH" in properties:
+        agency, speed = LEE_AGENCY, _posted(properties.get("SpeedLimit"))
+        name, road_class = properties.get("Full_St_Name"), properties.get("RoadClass")
+    else:
+        agency, speed = SARASOTA_AGENCY, _posted(properties.get("speedlimit"))
+        name, road_class = properties.get("full_name"), properties.get("class")
+        if properties.get("lifecyclestatus") == 1:
+            return None
+    if speed is None or speed < FL_COUNTY_MIN_MPH or speed == FL_COUNTY_DEFAULT_MPH[agency]:
+        return None
+    return RoadFacts(
+        agency=agency,
+        name=(name or "").strip() or None,
+        speed_mph={REPORTED: speed},
+        functional_class=(road_class or "").strip() or None,
     )
 
 
@@ -1683,6 +1732,8 @@ class WayFacts:
     # (`withheld_blocks`, OWNER-DECISIONS 197), for the report; never applied.
     speed_withheld_mph: int | None = None
     speed_by_direction: dict[str, int] = field(default_factory=dict)
+    # Who reported the speed, where it is only reported (`REPORTED`).
+    speed_reported_by: str | None = None
     # The busiest direction's through lanes on any block, direction unknown.
     lanes_per_direction: int | None = None
     lanes_by_direction: dict[str, int] = field(default_factory=dict)
@@ -2176,13 +2227,16 @@ def aggregate(
     )
 
     return WayFacts(
-        # The federal file only where no agency's own record lies along the way.
-        agency=next((f.agency for f in facts if f.agency != HPMS_AGENCY), HPMS_AGENCY),
+        # One that only fills gaps names the way only where no other record lies along it.
+        agency=next((f.agency for f in facts if f.agency not in GAP_AGENCIES), facts[0].agency),
         blocks=tuple(entry[0] for entry in blocks),
         alongs=tuple(alongs),
         speed_mph=max(posted.values()) if posted else None,
         speed_withheld_mph=max(withheld_speeds) if withheld_speeds else None,
         speed_by_direction=posted,
+        speed_reported_by=next((f.agency for f in facts if REPORTED in f.speed_mph), None)
+        if set(posted) == {REPORTED}
+        else None,
         lanes_per_direction=per_direction,
         lanes_by_direction=lanes,
         lanes_reported=lanes_reported,
@@ -2733,11 +2787,11 @@ def overlay(
     ):
         agency_speed = None
         disagreements.append("maxspeed: PennDOT 55 read as its unposted default")
-    reported = set(facts.speed_by_direction) == {REPORTED}
+    reported = facts.speed_reported_by is not None
     fills_only = agency in SPEED_FILLS_ONLY or reported
     if agency_speed is not None and not (fills_only and osm_speed):
         out["maxspeed"] = f"{agency_speed} mph"
-        sources["maxspeed"] = HPMS_AGENCY if reported else agency
+        sources["maxspeed"] = facts.speed_reported_by or agency
     else:
         sources["maxspeed"] = SOURCE_OSM if osm_speed else SOURCE_DEFAULT
         if agency_speed is not None and osm_speed != f"{agency_speed} mph":

@@ -4473,6 +4473,11 @@ With Southwest Florida on:
   --fdot /data/reference/inputs/fdot-lanes.geojson` and `--volume
   /data/reference/inputs/fdot-aadt.geojson --volume-source fdot
   --aadt-property AADT` (docs/SOURCES.md, "FDOT Roadway Characteristics Inventory").
+- The same run takes Lee and Sarasota counties' street files, for speeds the state's layer lacks:
+  `--fl-county .../lee-road-centerlines.geojson --fl-county .../sarasota-streets.geojson`
+  (docs/SOURCES.md, "Lee and Sarasota county street files"). `roadway.json` is written whole, so a
+  run without them drops them. Once a map built with them is live, credit both counties in
+  `frontend/src/lib/credits.json`.
 - `fetch_basemap.sh` and `import_photon.sh`, run with the same `RM_COVERAGE_AREAS`, take
   both boxes (the base map as one MultiPolygon region), and the place layers
   (`refresh_places.py`) keep points in either area.
@@ -4756,6 +4761,8 @@ fetch per box. Measured on them that day; the older areas' files come on top.
        --alexandria-streets /data/reference/inputs/alexandria-transport-streets/alexandria-transport-streets.geojson \
        --fdot /data/reference/inputs/fdot-max-speed.geojson \
        --fdot /data/reference/inputs/fdot-lanes.geojson \
+       --fl-county /data/reference/inputs/lee-road-centerlines/lee-road-centerlines.geojson \
+       --fl-county /data/reference/inputs/sarasota-streets/sarasota-streets.geojson \
        --vdot-speed /data/reference/inputs/vdot-speed-1/vdot-speed-1.geojson \
        --vdot-lanes /data/reference/inputs/vdot-lanes-1/vdot-lanes-1.geojson \
        --vdot-speed /data/reference/inputs/vdot-speed-2/vdot-speed-2.geojson \

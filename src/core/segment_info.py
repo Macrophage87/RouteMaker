@@ -196,6 +196,8 @@ ATTR_SOURCES = {
     "baltimore-centerline": "Open Baltimore street centerline",
     "alexandria-transport-streets": "City of Alexandria Transport Streets",
     "fdot-rci": "FDOT Roadway Characteristics Inventory",
+    "fl-lee": "Lee County road centerlines",
+    "fl-sarasota": "Sarasota County street file",
     "vdot": "VDOT posted speed limits and lane inventory",
     "penndot": "PennDOT Roadway Management System",
     "penndot-local": "PennDOT local roads",
@@ -211,6 +213,8 @@ ATTR_SOURCES = {
 }
 # The sources whose speed is the city's record for the street rather than a posted sign.
 CITY_RECORDED = frozenset({"alexandria-transport-streets"})
+# And the county's.
+COUNTY_RECORDED = frozenset({"fl-lee", "fl-sarasota"})
 
 FACILITY_WORDS = {
     "path": "Traffic-free path",
@@ -1246,9 +1250,12 @@ def _attr(row: dict, key: str) -> str | None:
 
 
 def _speed_how(row: dict) -> str:
-    """How a known speed is known: "posted", or "recorded by the city" where it is
-    Alexandria's street record rather than a sign seen (PLAN.md item 183)."""
-    return "recorded by the city" if _attr(row, "maxspeed") in CITY_RECORDED else "posted"
+    """How a known speed is known: "posted", or "recorded by the city" (Alexandria, PLAN.md
+    item 183) or "by the county" (Lee, Sarasota) where it is a street record, not a sign seen."""
+    source = _attr(row, "maxspeed")
+    if source in COUNTY_RECORDED:
+        return "recorded by the county"
+    return "recorded by the city" if source in CITY_RECORDED else "posted"
 
 
 def lanes_words(row: dict) -> str:
@@ -1963,6 +1970,8 @@ ATTR_SHORT = {
     "baltimore-centerline": "Baltimore City street record",
     "alexandria-transport-streets": "City of Alexandria street record",
     "fdot-rci": "FDOT road record",
+    "fl-lee": "Lee County road record",
+    "fl-sarasota": "Sarasota County road record",
     "vdot": "VDOT road record",
     "penndot": "PennDOT road record",
     "penndot-local": "PennDOT road record",

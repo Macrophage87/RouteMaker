@@ -65,6 +65,9 @@ racks, scooter corrals with bike racks and its 2021 inventory of public racks)</
 <tr><th scope="row"><a href="https://www.arcgis.com/home/item.html?id=4a61f17ab4784202ae10d7d5fb3bf9de">Florida Department of Transportation</a></th><td>Southwest Florida: posted
 speed limits, lane counts and traffic counts on state roads, from its Roadway Characteristics Inventory</td><td>Florida
 public records, public domain; published with FDOT's no warranties and disclaimer of liability notice</td></tr>
+<tr><th scope="row"><a href="https://www.arcgis.com/home/item.html?id=c0bbf975391043dc856b462088478f0e">Lee County</a> and
+<a href="https://www.arcgis.com/home/item.html?id=aac0a6700a8f42398682e691de2f5348">Sarasota County</a>, Florida</th><td>{next_map("0.53.0", "From the next map update, speed", "Speed")}
+limits where the state and OpenStreetMap have none</td><td>Florida public records, public domain</td></tr>
 <tr><th scope="row"><a href="https://ca.dep.state.fl.us/arcgis/rest/services/OpenData/OGT/MapServer/3">Florida DEP, Office of Greenways and Trails</a></th><td>Southwest Florida:
 which trails are open to bikes, and paved surfaces
 OpenStreetMap lacks, from its Existing Trails layer</td><td>Florida public records, public
