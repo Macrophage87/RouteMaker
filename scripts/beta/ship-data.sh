@@ -387,7 +387,7 @@ if want photon; then
 	# A running Photon rewrites its state files and logs: copied, or a long send misses them at
 	# the end and their checksums no longer match (map 20261225T141750Z, 2026-12-26).
 	while IFS= read -r -d '' f; do
-		cp -L --remove-destination -- "$(readlink "$f")" "$f"
+		cp -L --remove-destination -- "$(readlink "$f")" "$f" || die "Photon replaced a file while it was being copied; run this again"
 	done < <(find "$stage/photon" -type l \( -path '*/_state/*' -o -path '*/logs/*' -o -name '*.log' \) -print0)
 fi
 
