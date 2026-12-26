@@ -4447,7 +4447,8 @@ def test_a_new_maps_notes_are_posted_once_dated_the_day_it_went_live(beta: Beta)
     # second post (map 20261225T141750Z: the post went first, and nothing said why).
     assert not (beta.tmp / "data-release.log").exists()
     assert any(
-        a.startswith(f"send|data-release|{MAP_BUILD}|") and "token" in a for a in _alerts(beta)
+        a.startswith(f"send|data-release|no-token {MAP_BUILD}|") and "token" in a
+        for a in _alerts(beta)
     )
     (beta.state / "github").mkdir()
     (beta.state / "github" / "data-release-token").write_text("github_pat_x\n")

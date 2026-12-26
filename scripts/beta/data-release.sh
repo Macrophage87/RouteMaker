@@ -136,8 +136,11 @@ link = f"https://github.com/{repo}/blob/{tag}/docs/releases/maps/{build}.md"
 print("\n".join([*lines, "", f"Map notes: {link}", "", "".join(parts[:2]).strip()]))
 PY
 	)
-	payload=$("$py" -c 'import json,sys; print(json.dumps({"tag_name": sys.argv[1], "target_commitish": "main", "name": sys.argv[2], "body": sys.argv[3], "make_latest": "true"}))' \
-		"$name" "RouteMaker data, map of $day ($build)" "$body")
+	# Back on an older map after a rollback: its release is not GitHub's "Latest".
+	latest=true
+	[[ ! "$(cut -d' ' -f1 "$dir/released" 2>/dev/null | sort | tail -n 1)" > "$build" ]] || latest=false
+	payload=$("$py" -c 'import json,sys; print(json.dumps({"tag_name": sys.argv[1], "target_commitish": "main", "name": sys.argv[2], "body": sys.argv[3], "make_latest": sys.argv[4]}))' \
+		"$name" "RouteMaker data, map of $day ($build)" "$body" "$latest")
 	note "making the release $name"
 	made=$(gh_ "$api/repos/$repo/releases" 60 -X POST -d "$payload") || fail "GitHub refused the release (above)"
 fi

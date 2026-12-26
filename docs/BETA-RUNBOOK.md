@@ -1880,7 +1880,7 @@ and write"; nothing else. It expires: store a new one the same way. On the serve
 the prompt waits (it is not echoed):
 
 ```sh
-bash -c '. "$HOME/routemaker-beta-state/vars.sh"; umask 077; mkdir -p "$RM_STATE/github" && read -rs -p "Paste the token, then press Enter: " t && [ -n "$t" ] && printf "%s\n" "$t" >"$RM_STATE/github/data-release-token" && echo " PASSED: token saved" || echo " FAILED: nothing saved"'
+bash -c '. "$HOME/routemaker-beta-state/vars.sh"; umask 077; mkdir -p "$RM_STATE/github" && read -rs -p "Paste the token, then press Enter: " t && [ -n "$t" ] && cd "$RM_STATE/github" && rm -f token.new && printf "%s\n" "$t" >token.new && mv token.new data-release-token && echo " PASSED: token saved" || echo " FAILED: nothing saved"'
 ```
 
 Without `changelog-channel` the agent falls back to the old release webhook

@@ -407,7 +407,8 @@ map_notes() { # alert
 		# Says so only after a failure was reported (alert.sh clear).
 		[ ! -x "$1" ] || "$1" clear data-release "the data release for map $build is on GitHub: $data" >>"$run_log" 2>&1 </dev/null
 	else
-		[ ! -x "$1" ] || "$1" send data-release "$build" \
+		# An id of its own: alert.sh would hold back a failure right after it as a repeat.
+		[ ! -x "$1" ] || "$1" send data-release "no-token $build" \
 			"map $build has no data release: no GitHub token on the server (docs/BETA-RUNBOOK.md, Map releases)" >>"$run_log" 2>&1 </dev/null
 	fi
 	[ "$done_post" = no ] || return 0

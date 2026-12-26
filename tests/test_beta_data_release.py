@@ -246,6 +246,14 @@ def test_a_failed_upload_is_recorded_for_the_next_try(box) -> None:
     assert (box.state / "data-release" / "failed").exists()
 
 
+def test_an_older_map_after_a_rollback_is_not_the_latest_release(box) -> None:
+    released = box.state / "data-release" / "released"
+    released.parent.mkdir(parents=True, exist_ok=True)
+    released.write_text("20261225T141750Z https://x/y\n")
+    assert box.run().returncode == 0
+    assert json.loads(box.body.read_text())["make_latest"] == "false"
+
+
 def test_its_output_stays_in_the_log_it_trims(box) -> None:
     # The agent opens the log for it (`>>`): the trim must not put another file in its place.
     log = box.state / "data-release" / "log"
