@@ -47,7 +47,7 @@ test("a road: the level, a line a fact, bike access, then the raters' words as t
 
 test("the bike lane is the first line under the level, and an unknown one is not called an estimate", async () => {
   const withLane = (value: string, kind: RoadFact["kind"]) => ({ ...ROAD, facts: [...(ROAD.facts ?? []).filter((f) => f.id !== "traffic"), fact("facility", "Bike lane", value, kind)] });
-  inOrder((await card(withLane("Painted, with a buffer", "record"))).text(), ["LTS 4", "Bike lane", "Painted, with a buffer", "3 each way"]);
+  inOrder((await card(withLane("Painted, buffered", "record"))).text(), ["LTS 4", "Bike lane", "Painted, buffered", "3 each way"]);
   const unknown = (await card(withLane("Not known", "estimated"))).text();
   inOrder(unknown, ["LTS 4", "Not known", "3 each way"]);
   assert.doesNotMatch(unknown, /estimated/);

@@ -26,12 +26,23 @@ from .tags import (
 BUFFERED = "buffered"
 LANE_ONE_SIDE = "lane_one_side"
 PROTECTED_ONE_SIDE = "protected_one_side"
+ONE_SIDE_AND_SEPARATE = "one_side_and_separate"
 SEPARATE = "separate"
 BUS = "bus"
 SHARROWS = "sharrows"
 SHOULDER = "shoulder"
 NONE = "none"
-CODES = (BUFFERED, LANE_ONE_SIDE, PROTECTED_ONE_SIDE, SEPARATE, BUS, SHARROWS, SHOULDER, NONE)
+CODES = (
+    BUFFERED,
+    LANE_ONE_SIDE,
+    PROTECTED_ONE_SIDE,
+    ONE_SIDE_AND_SEPARATE,
+    SEPARATE,
+    BUS,
+    SHARROWS,
+    SHOULDER,
+    NONE,
+)
 
 _BUS_VALUES = frozenset({"share_busway", "opposite_share_busway"})
 _NONE_VALUES = frozenset({"no", "none"})
@@ -50,13 +61,16 @@ def bike_space(tags: Mapping[str, str]) -> str | None:
         return BUFFERED if lane_is_buffered(tags, cycleway_values(tags)) else None
     if both is not Facility.NONE:
         return None
-    if declares_separate(tags):
-        return SEPARATE
+    separate = declares_separate(tags)
     if not is_oneway(tags):
         # A one-way's lane against its traffic is `facility_shown`'s.
         best = _road_facility(tags, max)
+        if best is not Facility.NONE and separate:
+            return ONE_SIDE_AND_SEPARATE
         if best is not Facility.NONE:
             return LANE_ONE_SIDE if best is Facility.LANE else PROTECTED_ONE_SIDE
+    if separate:
+        return SEPARATE
     values = [cycleway_sides(tags)[side].value for side in SIDES]
     if _BUS_VALUES & set(values):
         return BUS

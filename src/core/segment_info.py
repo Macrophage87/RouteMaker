@@ -1352,34 +1352,32 @@ CONTRAFLOW_WORDS = ", against the one-way traffic only"
 BIKE_SPACE_WORDS = {
     bike_space.PROTECTED_ONE_SIDE: "Protected, one side only",
     bike_space.LANE_ONE_SIDE: "Painted, one side only",
-    bike_space.SEPARATE: "Separate path alongside",
+    bike_space.ONE_SIDE_AND_SEPARATE: "On one side, separate bikeway on the other",
+    bike_space.SEPARATE: "Separate bikeway alongside",
     bike_space.BUS: "Shared with buses",
     bike_space.SHARROWS: "Sharrows only",
-    bike_space.SHOULDER: "Shoulder, no lane mapped",
+    bike_space.SHOULDER: "Shoulder only",
     bike_space.NONE: "None",
 }
 BIKE_LANE_UNKNOWN = "Not known"
-_DDOT_RECORD = "dc-roadway-block"
+_ONE_SIDE = (bike_space.PROTECTED_ONE_SIDE, bike_space.LANE_ONE_SIDE)
 
 
 def no_lane_words(row: dict) -> tuple[str, str | None]:
     """What a road of class `none` has for bikes, as (words, source code): "None" only where a
     source says none, and BIKE_LANE_UNKNOWN with no source where nothing does (the owner,
     2026-12-26, on Three Oaks Parkway: a lane our sources lack must not read as none)."""
-    source = _attr(row, "bike") or "default"
     space = row.get("bike_space")
+    if row.get("separate_bikeway") and space in (None, bike_space.SHOULDER, bike_space.NONE):
+        space = bike_space.SEPARATE
+    recorded_none = _attr(row, "bike_none")
+    if space in (None, bike_space.NONE) and recorded_none and "bike_space" in row:
+        return BIKE_SPACE_WORDS[bike_space.NONE], recorded_none
     if space in BIKE_SPACE_WORDS:
-        return BIKE_SPACE_WORDS[space], "osm" if source == "default" else source
-    if row.get("separate_bikeway"):
-        return BIKE_SPACE_WORDS[bike_space.SEPARATE], "osm"
-    if "bike_space" in row and source not in ("default", "osm"):
-        return "None", source
-    # DDOT's street record lists every bike lane, so its silence on a street it covers is a none.
-    # Its own row aside: on a table built before `bike_space`, a none may hide a one-side lane.
-    sources = _json(row.get("attr_sources"))
-    if source == "default" and isinstance(sources, dict) and "bike" in sources:
-        if _DDOT_RECORD in sources.values():
-            return "None", _DDOT_RECORD
+        # The lanes an agency's record writes; sharrows and the like are OSM's, a shoulder either's.
+        key = "shoulder" if space == bike_space.SHOULDER else "bike"
+        written = space in (*_ONE_SIDE, bike_space.SHOULDER) and _attr(row, key)
+        return BIKE_SPACE_WORDS[space], written if written and written != "default" else "osm"
     return BIKE_LANE_UNKNOWN, None
 
 
@@ -1388,7 +1386,8 @@ def riding_rows(row: dict) -> list[dict]:
     facility = row.get("facility")
     shown = row.get("facility_shown")
     if facility in FACILITY_WORDS:
-        value, source = FACILITY_WORDS[facility], OSM
+        value = FACILITY_WORDS[facility]
+        source = OSM if row.get("is_trail_class") else _attr_short(row, "bike")[1]
         if shown in FACILITY_WORDS:
             value = FACILITY_WORDS[shown] + CONTRAFLOW_WORDS
         if facility == "none" and row.get("is_trail_class"):
@@ -1398,7 +1397,7 @@ def riding_rows(row: dict) -> list[dict]:
         elif value == FACILITY_WORDS["none"]:
             value, code = no_lane_words(row)
             source = ATTR_SOURCES.get(code) if code else None
-        elif facility == "lane" and row.get("bike_space") == bike_space.BUFFERED:
+        elif facility == "lane" and not shown and row.get("bike_space") == bike_space.BUFFERED:
             value = "Painted bike lane with a buffer"
         when = [w for w in row.get("car_free_when") or [] if isinstance(w, str)]
         if when:
@@ -2036,7 +2035,7 @@ FACT_USE = {
     "lanes": "Through lanes in one direction, without turn lanes. More lanes rate higher.",
     "facility": "A painted lane rates calmer than mixed traffic. A protected lane or a path is "
     "rated on its own.",
-    "sharrows": "Bike symbols painted in the traffic lane. They don't change the level.",
+    "sharrows": "Bike symbols in the traffic lane. No effect on the level.",
     "shoulder": "On a country road a wide shoulder lowers the level.",
     "lane_width": "A narrow painted lane rates higher than a wide one.",
     "parking": "Parked cars beside a painted lane add door and pull-out risk.",
@@ -2259,7 +2258,7 @@ def road_facts(row: dict) -> list[dict]:
         short, long = _attr_short(row, "bike")
         value = FACILITY_SHORT[facility]
         if facility == "lane" and row.get("bike_space") == bike_space.BUFFERED:
-            value = "Painted, with a buffer"
+            value = "Painted, buffered"
         against = " (against traffic only)" if row.get("facility_shown") else ""
         facts.append(
             fact(
@@ -2296,7 +2295,7 @@ def road_facts(row: dict) -> list[dict]:
                     BIKE_LANE_UNKNOWN,
                     ESTIMATED,
                     None,
-                    detail="None of our sources says whether there is one.",
+                    detail="Our sources don't say.",
                     input_=False,
                 )
             )
