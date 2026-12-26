@@ -12,12 +12,13 @@
 import { useEffect, useState } from "react";
 import { createPortal } from "react-dom";
 import { ARROW_STROKE, EDGE_STROKE, arrowShape, type ArrowShape, type CueArrow } from "./lib/cueArrow.ts";
+import { PIP_CLASS } from "./lib/followCamera.ts";
 import { RIDE_CUE_PLUGIN, shell, type Shell } from "./lib/nativeShell.ts";
 import type { CardArrow, TurnCard } from "./lib/turnCard.ts";
 import "./ridePip.css";
 
-/** The page's class while the window is up: styles.css hides the whole page but the window's view. */
-export const PIP_CLASS = "ride-pip";
+/** The page's class while the window is up: ridePip.css hides the whole page but the window's view. */
+export { PIP_CLASS };
 
 /**
  * The window starting and ending: RIDE_CUE_PLUGIN's "pip" event, `{ on }`, through Capacitor's own addListener for a

@@ -59,8 +59,14 @@ Where mile 0 is, for each line (each joined piece of a trail on its own):
   with the posts (the median of each marker's posted metres less its metres
   along). They fit when the posted miles grow with the miles along at a rate
   within FIT_SLOPE (0.8 to 1.25) and no post is more than FIT_RESIDUAL_M (a
-  quarter mile) from where the fit puts it; a set that does not fit (stray
-  posts, two numberings) counts as no posts;
+  quarter mile) from where the fit puts it. On a long line the measured miles
+  can drift further than that from true posts (the C&O above Big Pool, half a
+  mile in 78): the posts still fit when their rate is within DRIFT_SLOPE and
+  each is within FIT_RESIDUAL_M of where it and its neighbours put it (the
+  median of up to two posts either side and its own) and within twice that of
+  where the one before puts it; the line is then
+  cut into PIECE_M pieces that follow them. A set that does not fit (stray
+  posts, two numberings) counts as no posts, and the run names it;
 - with one marker, the line runs away from the trail's MILE_ZERO end where the
   table has the trail, else from the end that makes the figure closest to its
   distance along; `s` is the post's metres less its metres along, so the
@@ -71,7 +77,10 @@ Where mile 0 is, for each line (each joined piece of a trail on its own):
   starting there, `s` 0. Any other line is left out: no mile is guessed for it.
   So a piece of a trail split from the rest by more than JOIN_M (a long
   on-street stretch) never restarts at mile 0: it gets a line only from its own
-  posts.
+  posts;
+- names with one MILE_ZERO point are one trail (OSM calls the C&O's path both
+  "Canal Trail" and "Canal Towpath"): a line with no posts, left out above, that starts within
+  MARKER_TRAIL_M of where another of them ends carries its miles on.
 
 MILE_ZERO holds only the trails whose mile 0 is known: the C&O Canal towpath
 (Georgetown, at Rock Creek's mouth; the canal's own mileage), the Capital
@@ -115,6 +124,7 @@ from collections import Counter, defaultdict
 from dataclasses import dataclass
 from itertools import pairwise
 from pathlib import Path
+from statistics import median
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import build_water_restrooms as water  # noqa: E402  (shared box and text rules)
@@ -134,6 +144,9 @@ SIMPLIFY_M = 10.0  # about 30 ft
 # A multi-post fit: posted miles per mile along, and the most a post may be off it.
 FIT_SLOPE = (0.8, 1.25)
 FIT_RESIDUAL_M = METRES_PER_MILE / 4
+# The rate of posts a long line may drift from (see the docstring): our default. The C&O's is
+# 1.006, the Virginia Capital Trail's 1.012.
+DRIFT_SLOPE = (0.97, 1.03)
 # Mile 0 of the trails whose numbering is known, by trail_key (see the docstring).
 _GEORGETOWN_LOCK = (-77.0577, 38.9008)  # C&O Canal mile 0, Rock Creek's mouth
 _CCT_ZERO = (-77.0680, 38.9030)  # Georgetown, Water Street
@@ -145,6 +158,7 @@ _GAP_ZERO = (-78.7630, 39.6493)  # Cumberland, where the GAP meets the C&O
 _MVT_ZERO = (-77.0851, 38.7136)
 MILE_ZERO = {
     "chesapeake and ohio canal towpath": _GEORGETOWN_LOCK,
+    "chesapeake and ohio canal trail": _GEORGETOWN_LOCK,
     "c and o canal towpath": _GEORGETOWN_LOCK,
     "c and o canal trail": _GEORGETOWN_LOCK,
     "capital crescent trail": _CCT_ZERO,
@@ -428,6 +442,38 @@ def _fit(near: list[tuple[float, float]]) -> tuple[float, float] | None:
     return slope, start
 
 
+def _posts_on(line, markers: list[Marker]) -> list[tuple[float, float]]:
+    """(metres along, posted metres) of the posts within LINE_MARKER_M of the line, in order."""
+    at = ((project(line, (m.lon, m.lat)), m.mile * METRES_PER_MILE) for m in markers)
+    return sorted((along, posted) for (off, along), posted in at if off <= LINE_MARKER_M)
+
+
+def _one_start(near: list[tuple[float, float]], start: float) -> bool:
+    """Whether every post is within FIT_RESIDUAL_M of the miles counted from one start."""
+    return all(abs(p - a - start) <= FIT_RESIDUAL_M for a, p in near)
+
+
+def _drifts(near: list[tuple[float, float]], slope: float) -> bool:
+    """Whether the posts, off any one start, still follow the line (see the docstring)."""
+    offsets = [p - a for a, p in near]
+    return (
+        DRIFT_SLOPE[0] <= slope <= DRIFT_SLOPE[1]
+        and all(
+            abs(o - median(offsets[max(0, i - 2) : i + 3])) <= FIT_RESIDUAL_M
+            for i, o in enumerate(offsets)
+        )
+        # A lasting step is a second numbering, not drift.
+        and all(abs(b - a) <= 2 * FIT_RESIDUAL_M for a, b in pairwise(offsets))
+    )
+
+
+def follows_drift(line, markers: list[Marker]) -> bool:
+    """Whether `orient`'s line needs pieces: its posts fit by drifting, not from one start."""
+    near = _posts_on(line, markers)
+    fit = _fit(near) if len(near) >= 2 else None
+    return fit is not None and not _one_start(near, fit[1]) and _drifts(near, fit[0])
+
+
 def orient(
     line, markers: list[Marker], zero: tuple[float, float] | None = None
 ) -> tuple[list[tuple[float, float]], int] | None:
@@ -435,21 +481,18 @@ def orient(
     can be given along it (see the docstring). `zero` is the trail's MILE_ZERO point, if any."""
     line = list(line)
     total = line_length(line)
-    near = []
-    for m in markers:
-        off, along = project(line, (m.lon, m.lat))
-        if off <= LINE_MARKER_M:
-            near.append((along, m.mile * METRES_PER_MILE))
+    near = _posts_on(line, markers)
     if len(near) >= 2:
         fit = _fit(near)
         if fit and fit[0] < 0:
             line.reverse()
-            near = [(total - a, p) for a, p in near]
+            near = sorted((total - a, p) for a, p in near)
             fit = _fit(near)
         if fit and FIT_SLOPE[0] <= fit[0] <= FIT_SLOPE[1]:
-            start = fit[1]
-            if all(abs(p - (a + start)) <= FIT_RESIDUAL_M for a, p in near):
-                return line, round(start)
+            if _one_start(near, fit[1]):
+                return line, round(fit[1])
+            if _drifts(near, fit[0]):
+                return line, round(near[0][1] - near[0][0])
         near = []  # stray posts or two numberings: as if none
     if len(near) == 1:
         along, posted = near[0]
@@ -606,6 +649,7 @@ def build(
     for m in kept:
         by_trail[m.trail].append(m)
     trails: list[Trail] = []
+    left: list[tuple[str, list]] = []  # the lines with no miles of their own
     line_ways = ways if line_ways is None else line_ways
     for name in sorted(line_ways):
         zero = MILE_ZERO.get(trail_key(name))
@@ -617,18 +661,60 @@ def build(
             if line_length(line) < TRAIL_MIN_M:
                 continue
             # Simplified first, so the start is measured along the line the front end measures.
-            oriented = orient(simplify(line), posts, zero)
+            short = simplify(line)
+            oriented = orient(short, posts, zero)
             if oriented is None:
+                left.append((name, short))
                 continue
             short, start = oriented
             pieces = (
-                [(start, short)]
-                if anchors is None
-                else calibrated(short, start, by_trail.get(name, []), anchors)
+                calibrated(short, start, by_trail.get(name, []), anchors or ())
+                if anchors or follows_drift(short, posts)
+                else [(start, short)]
             )
             for s, piece in pieces:
                 trails.append(Trail(name, s, tuple((round(x, 5), round(y, 5)) for x, y in piece)))
+    bare = []
+    for name, line in left:
+        on = len(_posts_on(line, by_trail.get(name, [])))
+        if not on:
+            bare.append((name, line))
+        elif on >= 2:
+            print(
+                f"trail miles: no miles on {line_length(line) / METRES_PER_MILE:.1f} mi of "
+                f"{name}: its {on} posts do not fit",
+                file=sys.stderr,
+            )
+    trails += carried_on(trails, bare)
     return trails, kept, lost
+
+
+def carried_on(trails: list[Trail], left: list[tuple[str, list]]) -> list[Trail]:
+    """The lines of `left` that start where a line of the same MILE_ZERO trail ends, with its
+    miles carried on (see the docstring); each is taken out of `left`."""
+    out: list[Trail] = []
+    found = True
+    while found:
+        found = False
+        for item in left:
+            name, line = item
+            zero = MILE_ZERO.get(trail_key(name))
+            for t in trails + out if zero else ():
+                if MILE_ZERO.get(trail_key(t.name)) != zero:
+                    continue
+                if metres(line[-1], t.line[-1]) < metres(line[0], t.line[-1]):
+                    line = line[::-1]
+                if metres(line[0], t.line[-1]) <= MARKER_TRAIL_M:
+                    start = round(t.start_m + line_length(t.line))
+                    out.append(
+                        Trail(name, start, tuple((round(x, 5), round(y, 5)) for x, y in line))
+                    )
+                    left.remove(item)
+                    found = True
+                    break
+            if found:
+                break
+    return out
 
 
 def read_extract(path: Path) -> tuple[list[Marker], Ways, list, Ways]:

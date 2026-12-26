@@ -34,6 +34,9 @@ test("the credits are short source names, exactly these, OpenStreetMap first (OW
       "Florida DEP (Office of Greenways and Trails)",
       // v0.44.0: Pennsylvania's speeds, lanes, shoulders, surfaces and counts (agency_roads.parse_penndot).
       "PennDOT",
+      // v0.52.0: Delaware's and West Virginia's speeds, lanes, surfaces and counts (agency_roads.parse_deldot, parse_wvdoh).
+      "DelDOT",
+      "WVDOH",
       // v0.40.0: which park roads are open to cars, for 36 CFR 4.30 (pipeline.nps_roads).
       "National Park Service, National Capital Region",
       // v0.48.0: the Campsites layer (scripts/build_campsites.py), Recreation.gov's in the words it asks for.

@@ -1450,6 +1450,20 @@ class TestRoutingPending:
         assert stress_edits.routing_pending(WAY)
         assert not stress_edits.routing_pending(OTHER_WAY)
 
+    def test_a_level_the_router_prices_alike_waits_for_nothing(self, live) -> None:
+        for built, new, waits in ((4, 4.5, False), (3.5, 4, True), (2, 2.5, True), (2, 1, False)):
+            StressEdit.objects.all().delete()
+            self.read_at(live, timezone.now())
+            keys = {"stress_tier": 0, "stress_half": False}
+            before, after = (
+                {f"{WAY}:0": {**keys, "stress_tier": int(s), "stress_half": s != int(s)}}
+                for s in (built, new)
+            )
+            StressEdit.objects.create(
+                action="set", osm_way_ids=[WAY], before=before, after=after, override_rows=[]
+            )
+            assert stress_edits.routing_pending(WAY) is waits, (built, new)
+
     def test_an_edit_the_rebuild_read_waits_for_nothing(self, live) -> None:
         edit(live, make_user(), 4)
         self.read_at(live, timezone.now() + timedelta(seconds=1))

@@ -59,6 +59,7 @@ test("a row added to a file renames only the cells it is in", () => {
     "closed-gated": [{ properties: { site: "g1", kind: "gated" }, geometry: { type: "Point", coordinates: far } }],
     climbs: [{ id: "0", c: "1", r: 5000, line: [far, far] }],
     "climbs-5": [{ id: "0", c: "5", r: 5000, line: [far, far] }],
+    "climbs-far": [{ id: "0", c: "1", r: 5000, x: far[0], y: far[1] }],
     intervals: [{ id: "0", l: 90000, line: [far, far] }],
     food: [{ id: "n1", x: far[0], y: far[1] }],
   };

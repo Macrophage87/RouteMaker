@@ -183,6 +183,7 @@ def map_slices(
     min_items: int | None = None,
     deadline: float | None = None,
     clock: Callable[[], float] = time.monotonic,
+    slices_per_worker: int = SLICES_PER_WORKER,
 ) -> list[T]:
     """`task(start, stop)` over consecutive slices covering `range(count)`, in slice
     order. With `workers` above 1, fork available and `count` at least `min_items`
@@ -194,11 +195,12 @@ def map_slices(
     `deadline` (a `clock` instant, the attempt's own) bounds the wait for the children:
     when it passes, the children are killed and `RebuildTimedOut` is raised. Any failure
     (a child's error, a dead child's `BrokenProcessPool`) kills the remaining children
-    before it reaches the caller. `workers` is capped by `worker_cap`."""
+    before it reaches the caller. `workers` is capped by `worker_cap`; more
+    `slices_per_worker` for a list whose work is very uneven."""
     if not will_fork(count, workers, min_items):
         return [task(0, count)]
     workers = worker_cap(workers)
-    parts = slices(count, workers * SLICES_PER_WORKER)
+    parts = slices(count, workers * slices_per_worker)
     return _fan_out(task, parts, workers, deadline, clock)
 
 

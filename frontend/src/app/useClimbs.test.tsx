@@ -13,7 +13,7 @@ import { climbNearSpot } from "../lib/climbCard.ts";
 import type { LonLat } from "../lib/geo.ts";
 
 const all = parseClimbs(JSON.parse(readFileSync(new URL("../climb-data/climbs.json", import.meta.url), "utf8")).climbs);
-const { site } = cellSite("climbs", "climbs-5");
+const { site } = cellSite("climbs", "climbs-5", "climbs-far");
 globalThis.fetch = site.fetch as typeof fetch;
 
 const map = viewMap([-77.02, 38.9], 12);
@@ -22,9 +22,11 @@ const getMap = () => map as unknown as MapLibreMap;
 function Climbs({ on, from, route = null, spot = null }: { on: boolean; from: ClimbCategory; route?: LonLat[] | null; spot?: LonLat | null }) {
   const climbs = useClimbs(getMap, on, from, route, spot);
   const near = spot && climbNearSpot(climbs.bySpot, spot, from);
+  const twice = climbs.data && new Set(climbs.data.map((c) => c.id)).size < climbs.data.length;
   return (
     <div>
       <p role="status">{climbsStatusText(on, climbs.status) || (climbs.data ? `${climbs.data.length} near` : "none held")}</p>
+      {twice && <p>One is there twice</p>}
       {route && climbs.byRoute && <ClimbsAlongList headingId="h" items={climbsAlongRoute(route, climbs.byRoute).filter((i) => climbShown(i.climb, from))} />}
       {near && <p>{`Spot: ${near.id}`}</p>}
     </div>
@@ -53,6 +55,44 @@ test("climbs: a route far from the view lists the climbs it rides, as from the w
   const screen = await render(<Climbs on={true} from="4" route={climb.line} spot={spot} />);
   await waitFor(() => assert.ok(screen.text().includes(climb.name!) && screen.text().includes(`Spot: ${climbNearSpot(all, spot, "4")!.id}`)));
   assert.match(screen.text(), new RegExp(`^.*${expected.length} climbs? on your route`));
+});
+
+test("climbs: zoomed out only the biggest are fetched, or said to be unavailable; nearer, each climb is there once", async () => {
+  const biggest = all.filter((c) => c.category === "HC" || c.category === "1");
+  const at: LonLat = [biggest[0].lon, biggest[0].lat];
+  map.move(at, 7);
+  site.down = "cell-climbs-far";
+  const before = site.asked.length;
+  const screen = await render(<Climbs on={true} from="4" />);
+  await waitFor(() => assert.match(screen.text(), /Climbs are unavailable for now/));
+  site.down = null;
+  window.dispatchEvent(new Event("online"));
+  // The biggest climbs in view: since the December 25 map they lie farther apart than one view.
+  const near = () => Number(/^(\d+) near/.exec(screen.text())?.[1] ?? 0);
+  await waitFor(() => assert.ok(near() > 0 && near() <= biggest.length, screen.text()));
+  const far = near();
+  const asked = site.asked.slice(before);
+  assert.ok(asked.length > 0 && asked.length <= biggest.length && asked.every((f) => f.startsWith("cell-climbs-far-")), asked.join());
+  map.move(at, 9);
+  await waitFor(() => assert.ok(near() > far));
+  assert.doesNotMatch(screen.text(), /twice/);
+});
+
+test("climbs: the status is that of the squares this zoom draws, whatever the other zoom's last said", async () => {
+  // Far from the other tests' views: these squares are not in yet.
+  const big = all.filter((c) => c.category === "1").sort((a, b) => b.lat - a.lat)[0];
+  const at: LonLat = [big.lon, big.lat + 1.2];
+  map.move(at, 12);
+  site.down = "";
+  const screen = await render(<Climbs on={true} from="4" />);
+  await waitFor(() => assert.match(screen.text(), /Climbs are unavailable for now/));
+  // Zoomed out, the biggest are held from the test before: the near squares' failure is not said.
+  map.move([big.lon, big.lat], 7);
+  await waitFor(() => assert.match(screen.text(), /\d+ near/));
+  assert.doesNotMatch(screen.text(), /unavailable/);
+  map.move(at, 12);
+  await waitFor(() => assert.match(screen.text(), /Climbs are unavailable for now/));
+  site.down = null;
 });
 
 test("climbs: with no signal the list never says the route rides none, and the status says they are unavailable", async () => {

@@ -179,3 +179,23 @@ test("the way back never joins behind a road the rider marked closed", () => {
   assert.ok(joinedAt > 0);
   assert.ok((line[joinedAt][0] - -77) * KX >= 600 - 1, `${(line[joinedAt][0] - -77) * KX}`);
 });
+
+test("the way back over the network fetched with the route goes round a hard crossing it prices", async () => {
+  // Back to Row 0 from just north of Row 1 on Col 2: straight down over Row 1, unless that costs more than the block round.
+  const graph = grid(6, 4);
+  const crossing = 1 * 6 + 2;
+  const ends = graph.edges as number[];
+  const others: number[] = [];
+  for (let i = 0; i < ends.length; i += 6) for (const side of [0, 1]) if (ends[i + side] === crossing) others.push(ends[i + 1 - side]);
+  const [north, south] = [others.indexOf(crossing + 6), others.indexOf(crossing - 6)];
+  const turns = { at: [crossing, 1], moves: [north * 32 + south], prices: [80 * 8 + 2], own: [] };
+  const answer = (body: object) => async () => new Response(JSON.stringify({ ...body, level_factor: [...NETWORK.levelFactor, 1, 1000, 800, 1] }));
+  const wayBack = async (body: object) => {
+    const network = await fetchOfflineNetwork([at(0, 0), at(1000, 0)], { preset: "default" }, answer(body) as typeof fetch);
+    return offlineWayBackRoute(network!, planned(), at(400, 300), 200, [])!.geometry.coordinates;
+  };
+  const over = (line: LonLat[]) => line.some((p) => Math.hypot((p[0] - at(400, 200)[0]) * KX, (p[1] - at(400, 200)[1]) * 111_195) < 1);
+  const straight = (line: LonLat[]) => over(line) && line.some((p) => Math.hypot((p[0] - at(400, 0)[0]) * KX, (p[1] - at(400, 0)[1]) * 111_195) < 1);
+  assert.ok(straight(await wayBack(graph)), "with no prices, straight down");
+  assert.ok(!straight(await wayBack({ ...graph, turns })), "with them, another way");
+});

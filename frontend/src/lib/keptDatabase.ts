@@ -56,3 +56,11 @@ export function resultOf<T>(request: IDBRequest<T>): Promise<T> {
     request.onerror = () => reject(request.error);
   });
 }
+
+/** Settles once a transaction is committed, or was not: a full disk can refuse it after its requests succeeded. */
+export function doneOf(tx: IDBTransaction): Promise<void> {
+  return new Promise<void>((resolve, reject) => {
+    tx.oncomplete = () => resolve();
+    tx.onabort = () => reject(tx.error ?? new DOMException("Not stored", "AbortError"));
+  });
+}

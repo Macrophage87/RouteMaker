@@ -1,33 +1,45 @@
-"""Region packs for off-grid riding: the whole road network of one riding area, an optional
-download beside the mile-wide corridor each ride already fetches (Stephen, 2026-11-12: "the
-one mile would be a default, with a whole region pack an optional download. Potentially split
-it by subregion"; "Probably Beltway, NoVA, NW exurbs, Baltimore and suburbs, etc. There's a
-lot of county to county crossing. These are more natural borders"); since 2026-12-20 those
-areas put together in larger packs (the owner: "We might want to use larger chunks"), with no
-whole-map pack.
+"""Maps for no signal: the road network a phone keeps for riding off grid, beside the mile-wide
+corridor each ride already fetches (Stephen, 2026-11-12: "the one mile would be a default, with a
+whole region pack an optional download").
 
-The packs are built after each map swap (`pipeline.offline_packs`) as gzip JSON files in the
-format frontend lib/offlineRouter.ts reads (v1), one per region, under
-`TILES_DIR/offline-packs/packs-<build id>/`, named by `TILES_DIR/offline-packs/manifest.json`.
-The build host makes them and the beta ship script carries them (`scripts/beta/ship-data.sh`,
-part `packs`). The web
-server serves the files (Caddyfile and the beta nginx template, `/offline-packs/`), and
-`GET /api/offline/packs` lists them. Map data only: nothing about a rider.
+Since 2026-12-25 the network is cut into squares of a quarter degree (`pipeline.offline_squares`)
+and a map is a named list of them (`offline_maps.json`), so maps overlap and a square two of them
+have is downloaded once (Stephen: areas and "other major corridors should count. If they overlap,
+make sure it's only downloaded once"). The squares are built after each map swap
+(`pipeline.offline_packs`) as gzip JSON in the format frontend lib/offlineRouter.ts reads (v1),
+under `TILES_DIR/offline-packs/packs-<build id>/`, named by `TILES_DIR/offline-packs/manifest.json`
+(v 2). The build host makes them and the beta ship script carries them
+(`scripts/beta/ship-data.sh`, part `packs`). The web server serves the files (Caddyfile and the
+beta nginx template, `/offline-packs/`), and `GET /api/offline/packs` lists them. Map data only:
+nothing about a rider.
+
+The regions below are the whole packs built before, one file an area. None is built any more; a v 1
+manifest of them (a deployment whose map has not shipped since) is still read and listed as it was,
+and the regions say what area each covers.
 """
 
 from __future__ import annotations
 
 import json
+from collections.abc import Collection
 from dataclasses import dataclass, replace
 from functools import lru_cache
 from pathlib import Path
 
 from django.conf import settings
 
+# The manifest of whole packs, and of squares.
 PACKS_VERSION = 1
-# Each region's pack takes the ways within this distance of its border too, so a ride across a
-# border is still covered for a mile on the other side (the same mile as the corridor's).
-OVERLAP_M = 1609
+SQUARES_VERSION = 2
+# A square's side in degrees: about 17 miles tall and 13 wide at Washington. Smaller squares open
+# a little less for a ride but are many more files. The phone reads square ids with the same figure.
+SQUARE_DEG = 0.25
+# A map is listed once at least this many percent of its squares are in the build, so the one file
+# serves today's map and each area to come as it goes live. Our default: Pittsburgh (77) and
+# Frederick, Cumberland and Gettysburg (87) reach past today's map and are offered from it; the
+# next, the East Coast Greenway to New York, has 58 (the 2026-12-25 build).
+LISTED_PERCENT = 75
+MAPS_PATH = Path(__file__).resolve().parent / "offline_maps.json"
 
 
 @dataclass(frozen=True)
@@ -247,12 +259,10 @@ WESTERN_MD_PITTSBURGH = "western-md-pittsburgh"
 WEST_VIRGINIA = "west-virginia"
 MARYLAND_DELAWARE = "maryland-delaware"
 
-# The packs, in the popout's order, each a few of the old riding areas put together (the owner,
-# 2026-12-20: "We might want to use larger chunks"). A ride opens the one pack that covers the
-# rider, whole, so none is made larger than about 35 MB to download (about 250 MB in a phone's
-# memory while it was read, half that since v0.49.0's frontend lib/packReader.ts). Our proposed
-# default, measured from the 2026-12-18 packs: each pack's parts are listed here, so another
-# grouping is a change of this list alone.
+# The whole packs, in the order they were listed, each a few of the old riding areas put together
+# (the owner, 2026-12-20: "We might want to use larger chunks"). A ride opened the one pack that
+# covered the rider, whole, so none was made larger than about 35 MB to download. Kept as they were
+# last built, for the v 1 manifests that name them.
 REGIONS: tuple[Region, ...] = (
     Region(
         id="dc-nova",
@@ -312,10 +322,11 @@ REGIONS: tuple[Region, ...] = (
 
 
 def regions() -> tuple[Region, ...]:
-    """The packs built: each of REGIONS with the parts the deployment serves (its home-box parts,
-    and a joined area's where that area is served, `routemaker.coverage.joined`), none of a
-    region with no part served; then one pack for each later map area, its outline the area's box
-    (`routemaker.coverage`; Southwest Florida, the owner, 2026-11-23), far off the home map."""
+    """The whole packs a deployment had: each of REGIONS with the parts the deployment serves (its
+    home-box parts, and a joined area's where that area is served, `routemaker.coverage.joined`),
+    none of a region with no part served; then one pack for each later map area, its outline the
+    area's box (`routemaker.coverage`; Southwest Florida, the owner, 2026-11-23), far off the home
+    map."""
     from routemaker import coverage
 
     served = set(coverage.joined())
@@ -428,17 +439,72 @@ def replaces(region_id: str) -> list[str]:
     return next((list(r.replaces) for r in regions() if r.id == region_id), [])
 
 
+def square_id(x: int, y: int) -> str:
+    """ "x_y": the square from x to x + 1 times SQUARE_DEG east, and y north."""
+    return f"{x}_{y}"
+
+
+def square_file(square: str) -> str:
+    return f"sq-{square}.json.gz"
+
+
+@dataclass(frozen=True)
+class NamedMap:
+    """A map a rider picks by name. docs/OPERATIONS.md, "Maps for no signal", has the rules for a
+    new one."""
+
+    id: str
+    name: str
+    kind: str  # "area", or "corridor" for a long route no one area holds
+    squares: tuple[str, ...]
+    # The whole packs of earlier builds it stands for: a phone deletes a kept one once every listed
+    # map standing for it is in. The fewest areas that hold that pack's ground.
+    replaces: tuple[str, ...] = ()
+    far: bool = False
+
+
+@lru_cache(maxsize=1)
+def named_maps() -> tuple[NamedMap, ...]:
+    """Every map, areas first, in the file's order."""
+    maps = [
+        NamedMap(
+            id=m["id"],
+            name=m["name"],
+            kind=m["kind"],
+            squares=tuple(m["squares"]),
+            replaces=tuple(m.get("replaces", ())),
+            far=m.get("far", False),
+        )
+        for m in json.loads(MAPS_PATH.read_text())["maps"]
+    ]
+    return tuple(sorted(maps, key=lambda m: m.kind != "area"))
+
+
+def listed_maps(squares: Collection[str]) -> list[NamedMap]:
+    """The maps to offer from a build with these squares: those with LISTED_PERCENT of theirs in
+    it, each with only the squares it has."""
+    listed = []
+    for found in named_maps():
+        held = tuple(s for s in found.squares if s in squares)
+        if held and len(held) * 100 >= len(found.squares) * LISTED_PERCENT:
+            listed.append(replace(found, squares=held))
+    return listed
+
+
 def packs_dir() -> Path:
     return Path(settings.TILES_DIR) / "offline-packs"
 
 
 def manifest() -> dict | None:
-    """The newest packs' manifest, or None before any rebuild has built them."""
+    """The newest build's manifest, of squares (v 2) or whole packs (v 1), or None before any
+    rebuild has built one."""
     path = packs_dir() / "manifest.json"
     try:
         found = json.loads(path.read_text())
     except (OSError, ValueError):
         return None
-    if not isinstance(found, dict) or found.get("v") != PACKS_VERSION or "dir" not in found:
+    if not isinstance(found, dict) or "dir" not in found:
+        return None
+    if found.get("v") not in (PACKS_VERSION, SQUARES_VERSION):
         return None
     return found

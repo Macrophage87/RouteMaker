@@ -367,11 +367,10 @@ export function presetSaid(id: RideId): string {
 }
 
 /**
- * The map layers a ride type turns on when chosen (the owner, 2026-10-19: "When gravel or mtb are selected,
- * show the trails and topo automatically" and "likewise do topo and climbs for mountain goat"). Turned on,
- * not remembered as the rider's own choice, and only coming into the ride type from one without them, so the
- * rider can still turn one off while riding it (App.tsx choosePreset). Mountain Bike's pair was slice 6's
- * default (the owner's defaults of 2026-10-11).
+ * The map layers a ride type has of its own (the owner, 2026-10-19: "When gravel or mtb are selected, show the
+ * trails and topo automatically" and "likewise do topo and climbs for mountain goat"): on with it, and off again after
+ * it, while the map is on the Standard view (lib/mapViews.ts; the owner, 2026-12-26). Not remembered as the rider's own
+ * choice; turning one off makes it My map, which no ride type changes.
  */
 export interface RideTypeLayers {
   mtb: boolean;
@@ -382,13 +381,6 @@ export interface RideTypeLayers {
 export function rideTypeLayers(id: string): RideTypeLayers {
   const offRoad = id === "mountain-bike" || id === "gravel";
   return { mtb: offRoad, topo: offRoad || id === "mountain-goat", climbs: id === "mountain-goat" };
-}
-
-/** The layers to turn on going from ride type `from` to `to`: those `to` brings that `from` did not. */
-export function layersTurnedOn(from: string, to: string): RideTypeLayers {
-  const was = rideTypeLayers(from);
-  const now = rideTypeLayers(to);
-  return { mtb: now.mtb && !was.mtb, topo: now.topo && !was.topo, climbs: now.climbs && !was.climbs };
 }
 
 /**
