@@ -6879,7 +6879,8 @@ export function App() {
     if (seq !== foodSeq.current) return;
     setFoodBusy(false);
     if (!answer?.ok) {
-      setGrocery(null);
+      // No stores, not the places to eat again: the line above says why.
+      setGrocery([]);
       sayFood(GROCERY_UNAVAILABLE);
       return;
     }
@@ -9141,7 +9142,7 @@ export function App() {
         </header>
         )}
         <div id="panel-body" className="panel-body" hidden={!panelOpen}>
-          <AppStatusBar status={appStatus} offline={offlineLine({ offline: appStatus.offline, routeShown: shown !== null, errorSaysIt: offlineError })} server={serverLine} />
+          <AppStatusBar status={appStatus} offline={offlineLine({ offline: appStatus.offline && !shown?.phone_plan, routeShown: shown !== null, errorSaysIt: offlineError })} server={serverLine} />
           {packOutOfDate && view === "planner" && !onBike && <RegionPackNotice />}
           {homeAsk && (
             <section className="home-offer" aria-labelledby="home-offer-heading">

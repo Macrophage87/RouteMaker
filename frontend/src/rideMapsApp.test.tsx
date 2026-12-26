@@ -89,3 +89,29 @@ test("a ride resumed while its plan gets no answer holds the squares along its o
   assert.ok(JSON.parse(used)["-309_155"] > 0);
   await page.unmount();
 });
+
+test("a route planned on the phone with no signal is not also called the last route", async () => {
+  onScreenMs = 400;
+  const first = await planned();
+  await first.until(() => kept().length > 0);
+  const maps = localStorage.getItem("routemaker.regionPacks")!;
+  await first.unmount();
+  onScreenMs = 1e6;
+  Object.defineProperty(navigator, "onLine", { configurable: true, value: false });
+  try {
+    const page = await openApp({
+      mode: "go",
+      // Not the route saved above, whose kept answer would show instead.
+      hash: LINK.replace("-77.09000", "-77.09100"),
+      stored: { "routemaker.regionPacks": maps },
+      answer: () => {
+        throw new TypeError("Failed to fetch");
+      },
+    });
+    await page.until(() => /Offline route, planned on this phone/.test(page.container.textContent!));
+    assert.doesNotMatch(page.container.textContent!, /showing your last route/);
+    await page.unmount();
+  } finally {
+    delete (navigator as { onLine?: boolean }).onLine;
+  }
+});
