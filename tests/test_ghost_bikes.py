@@ -54,9 +54,24 @@ def test_a_new_one_reaches_the_app_without_our_evidence():
     ]
 
 
-@pytest.mark.parametrize("status", ["unverified", "removed", "unplaced"])
-def test_only_a_standing_one_is_shown(status):
-    assert mod.merge([on_map(50)], [{**NEW, "status": status}]) == [on_map(50)]
+@pytest.mark.parametrize("status, letter", [("unverified", "u"), ("removed", "r")])
+def test_one_gone_or_not_confirmed_says_so(status, letter):
+    """The owner, 2026-12-26: "Show them even if not standing, but maybe just an outline."""
+    standing = mod.merge([], [NEW])[0]
+    assert "g" not in standing
+    assert mod.merge([], [{**NEW, "status": status}]) == [{**standing, "g": letter}]
+
+
+def test_an_approximate_place_says_so_until_a_mapper_places_it():
+    near = {**NEW, "approximate": True}
+    assert mod.merge([], [near]) == [{**mod.merge([], [NEW])[0], "q": 1}]
+    assert "q" not in mod.merge([on_map(1, "Alice Example")], [near])[0]
+
+
+def test_one_with_no_known_place_is_not_drawn():
+    assert mod.merge([on_map(50)], [{**NEW, "status": "unplaced"}]) == [on_map(50)]
+    nowhere = {k: v for k, v in NEW.items() if k not in ("lat", "lon")}
+    assert mod.merge([on_map(50)], [{**nowhere, "status": "removed"}]) == [on_map(50)]
 
 
 def test_the_lists_name_wins_on_the_element_it_names_and_the_input_is_kept():
@@ -126,15 +141,16 @@ def test_an_element_or_an_id_listed_twice_stops_the_build(tmp_path):
             mod.load(path)
 
 
-def test_marking_a_mapped_one_removed_takes_it_off_the_map():
+def test_a_mapped_one_marked_removed_says_so():
     entry = {"id": "ghost-a", "osm": "n1", "status": "removed"}
-    assert mod.merge([on_map(0, "Alice Example"), on_map(9, osm="n2")], [entry]) == [
-        on_map(9, osm="n2")
+    assert mod.merge([on_map(0, "Alice Example")], [entry]) == [
+        {**on_map(0, "Alice Example"), "g": "r"}
     ]
 
 
-def test_an_unverified_one_names_the_bike_a_mapper_adds():
-    entry = {**without("about"), "status": "unverified", "links": []}
+@pytest.mark.parametrize("status", ["unverified", "removed"])
+def test_one_a_mapper_adds_since_is_standing_again(status):
+    entry = {**without("about"), "status": status, "links": []}
     assert mod.merge([on_map()], [entry]) == [on_map(0, "Alice Example")]
 
 
@@ -149,7 +165,7 @@ def test_the_apps_file_holds_the_list():
         assert points.get(i, p) == p
     for e in found:
         if e.get("osm") in points:
-            assert e["status"] != "removed"
             shown = points[e["osm"]]
+            assert shown.get("g") == mod.OUTLINE.get(e["status"])
             assert mod._details(e) == {k: shown[k] for k in mod._details(e)}
             assert ("a" in shown, "l" in shown) == ("about" in e, bool(e.get("links")))

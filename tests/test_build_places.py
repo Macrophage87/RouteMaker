@@ -426,7 +426,7 @@ def test_bundled_ghost_bikes_are_well_formed(monkeypatch):
     assert points and len({p["id"] for p in points}) == len(points)
     sights = {p["id"] for p in json.loads(mod.OUT.read_text())["points"]}
     for p in points:
-        assert set(p) <= {"id", "x", "y", "n", "a", "l"} and p["id"] not in sights
+        assert set(p) <= {"id", "x", "y", "q", "g", "n", "a", "l"} and p["id"] not in sights
         assert mod.water.in_coverage(p["x"], p["y"])
         assert "n" not in p or mod.person_of(p["n"]) == p["n"]
 
