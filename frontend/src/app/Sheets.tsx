@@ -90,6 +90,9 @@ import { later } from "./later.tsx";
 import { ChooseLayers, ViewButtons } from "./MapViews.tsx";
 import type { MapViews } from "./useMapViews.ts";
 
+// An admin's only: loaded when the Account tab opens.
+const SiteSwitch = later(() => import("../SiteSwitch.tsx").then((m) => m.SiteSwitch));
+
 // The 311 checklist, with every 311 website, on first use (the first-load budget).
 const Report311Log = later(() => import("../Report311Log.tsx").then((m) => m.Report311Log));
 // Settings' maps for no signal row loads on first use (app/later.tsx), so it stays out of the first load's size budget.
@@ -858,6 +861,8 @@ export function SettingsSheet(props: SettingsSheetProps) {
           )}
         </section>
       )}
+      {/* An instance admin's way to the test site while it runs, and the way back from it; nothing for anyone else. */}
+      {nav.view === "settings" && tab === "account" && <SiteSwitch />}
       {/* The installable app (WEB-NAV-plan.md section 8, P4), under its own heading when the browser offers it. The
           routes saved and kept for offline are in Save & load (YourRoutes.tsx; the owner, 2026-10-18). */}
       <InstallOffer idBase="settings-install" onSay={announce} />

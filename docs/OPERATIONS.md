@@ -101,6 +101,8 @@ Contents:
 - [Bikeshare feeds](#bikeshare-feeds)
 - [Work zones](#work-zones)
 - [Rebuilding on the cloud box](#rebuilding-on-the-cloud-box)
+- [The test box](#the-test-box)
+- [The Calm routes simulation](#the-calm-routes-simulation)
 - [Phone app (v0.8.0)](#phone-app-v080)
 - [Fixing OSM from a ride (scripts/osm_edit.py)](#fixing-osm-from-a-ride-scriptsosm_editpy)
 - [Off-grid way back: the offline road network](#off-grid-way-back-the-offline-road-network)
@@ -4973,7 +4975,8 @@ wilderness area; it doesn't check the rest.
 - **Contours and elevation:** `scripts/build_contours.py` ("Topo lines"); the rebuild fetches the
   router's elevation itself.
 - **Other files made per area:** base map, Photon, places, packs and state labels, as the "Joined
-  areas" sections above run them; bridges with a rule of their own (`fixtures/crossings/`).
+  areas" sections above run them; bridges with a rule of their own (`fixtures/crossings/`). On the
+  cloud box, launch with `--basemap`.
 - **Transit and bikeshare:** only from level 2.
 - **Ratings:** decide with the owner whether the area is reviewed or stays on the formula; add its
   known roads (`fixtures/known-roads/`).
@@ -11740,7 +11743,7 @@ What it does, with a plain line for each step:
    "A run", step 2) and `box-rebuild.sh` run from it, its output appended to
    `~/cloud-rebuild.log` on the box. `--beta` passes `--beta-bundle`, `--refire` passes
    `--refire`, and `--fresh` (only with `--refire`) passes `--fresh`. `--contours`,
-   `--photon` and `--census` pass as they are ("Topo lines and place search on the box" and
+   `--photon`, `--basemap` and `--census` pass as they are ("Topo lines and place search on the box" and
    "The Census setting file on the box", below); `--notes` passes with the ids from
    `CLOUD_NOTES_RULE_ID`, `CLOUD_NOTES_ORG_ID` and `CLOUD_NOTES_WORKSPACE_ID` ("Notes for the
    noteless ratings on the box"). The box runs the run's
@@ -11868,7 +11871,7 @@ run's progress is kept off its disk (`scripts/cloud/box_progress.py`):
   the progress still in the bucket: run the same command again.
 - *One box at a time.* `RUN_URL/owner.txt` names the box that has the run, the last one launched. The
   other drops its `@reboot` line and powers off, sending nothing. Launch on it to give the run back.
-- *Made again, not moved:* the extras (`--contours`, `--photon`), the notes and the after-build work.
+- *Made again, not moved:* the extras (`--contours`, `--photon`, `--basemap`), the notes and the after-build work.
 - *Cost.* $0.02 a GB between us-east-1 and us-west-2 (AWS's price list, 2026-12-16): about $0.45 for
   the 2026-12-23 build's 21 GB, and as much again for a takeover.
 
@@ -11921,7 +11924,8 @@ when a box sat idle for two hours after a failed upload). A timer checks every 5
 powers the box off (a stop, never a terminate) after 45 minutes with no job since the boot,
 or 30 minutes after its job ended (our default, unmeasured). It counts as busy while
 `box-rebuild.sh` or `box-extra.sh` runs or holds a lock, an SSM command, session, login or
-`aws s3` copy is going, an input landed in a run's `in/` within the limit, or a check fails.
+`aws s3` copy is going, a test session or simulation is on ("The test box"), an input landed in a
+run's `in/` within the limit, or a check fails.
 The reason is logged in `/var/log/routemaker-idle-stop.log`. Every launch installs it.
 Limits in `/etc/routemaker/idle-stop.conf`: `IDLE_NO_JOB_MIN=`, `IDLE_AFTER_JOB_MIN=` (5 to
 1440), `IDLE_STOP_OFF=1`. This also covers `box-rebuild.sh --no-stop`.
@@ -12080,6 +12084,11 @@ built by hand is never replaced). The topo lines wait in the stage. `--swap`, af
 3. Test searches: for each of the map's boxes, the place nearest its middle, then a search for
    that place's name. Each must land inside the map. A failure prints the commands to go back.
 
+**Base map: `--basemap`,** for a map with a new area. The box runs `scripts/fetch_basemap.sh` for the
+run's areas (6 GB of room allowed; two areas took 738 MB on 2026-12-26; two hours at most) into its own `DATA_ROOT/basemap`, and
+the beta's bundle carries it. It is remembered, tried again once and a warning when it fails, like the
+others; the bundle then goes without it, and the beta refuses a new area it has no base map for.
+
 On the beta, `import-result.sh --beta` does the same from the run's `out/`: it downloads the two
 files to `<RM_INCOMING>.box-extras`, checks them against `out/SHA256SUMS`, and `--swap` installs
 them before the smoke test, then deletes that folder. A second `--swap` keeps the first one's
@@ -12213,7 +12222,8 @@ A run can also feed the beta server directly, with no `ship-data.sh` from here. 
 box with `--beta-bundle`: after the rebuild it stages the beta's usual data bundle (tiles
 and database, the parts BETA-RUNBOOK's "New data only" takes) with
 `scripts/beta/ship-data.sh`, from the box's own copy, so it holds exactly what a bundle
-made here would (no accounts, person columns blanked), checks that every graph in it is
+made here would (no accounts, person columns blanked), with the elevation tiles and, with
+`--basemap`, the base map (never the topo lines, the timetable or Photon in it), checks that every graph in it is
 the run's build, and uploads it to the run's `beta/` folder, manifest and checksums last
 (`launch.sh --beta` stops the box only once they are there, or after 4 hours).
 That sends each graph's `tiles.tar` a second time, beside `out/`. A resumed run
@@ -12234,20 +12244,37 @@ scripts/cloud/import-result.sh --beta --swap "$RUN_URL"
 `--swap` refuses unless the owner's go for this run is recorded (below), unless
 `$RM_INCOMING` holds this run's download, and, where continuous
 deployment is installed, unless it is paused with no pass running and no deploy left half
-done. Then it runs the runbook's "New data only" steps 2 to 5:
+done. Nor does it start near the nightly backup, during a pre-draw, or without room. It exports the
+re-rate drafts to `$RM_STATE` first. Then it runs the runbook's "New data only" steps 2 to 5:
 
 1. `receive-data.sh verify`, then `db --update-data --stage-only`: the bundle's `live`
    schema restored beside the served one as `live_next` while the beta serves. If it fails,
    nothing served has changed.
-2. `sudo ... files`: each graph's old build stays as `previous`.
+2. `sudo ... files`: each graph's old build stays as `previous`; elevation tiles and
+   base map files are added or replaced, never deleted.
 3. `sudo ... db --update-data`, with the api and worker running (the staging swap, the
    owner 2026-11-02): its own safety dump, then one short transaction renames `live` to
    `live_old` and `live_next` to `live`, as the home rebuild's swap does. It resets `override`
    and `junction_override` to home's and empties the beta's `stress_edit` history, as every
    data update does. If it fails, the beta still serves the database as it was. Then the
-   four routers restarted one at a time.
+   four routers restarted one at a time, a new area's switch (below), the topo lines and the
+   place search index, and `mark_all_way_stops --again`.
 4. The stress-tile pre-draw started in the background (`$RM_STATE/predraw.log`).
 5. The local smoke test, tried again while the app and routers start.
+
+**The download** checks first that the bundle is whole, that its commit is this checkout's, its
+areas, and the room for the download, the install and the database copy, in GB. It needs no sudo and
+touches nothing under `DATA_ROOT`. A drop is tried again (ten times, 30 seconds apart), and a run
+stopped for any reason carries on from the files it finished. A file that fails its checksum is
+fetched once more.
+
+**A map with a new area:** `--check-go` and `--swap` say "This map adds X. The swap turns it on."
+before anything changes, and carry on. Once the tables and routers have changed, the swap writes the
+map's areas to `RM_COVERAGE_AREAS` in the beta's `.env` and starts the api and worker again (requests
+fail for about 40 seconds). If the api does not come up it puts the old areas back and stops.
+`rollback-map` puts the areas back with the map (`$RM_STATE/map-areas` records them). Refused before
+anything is staged: a map without an area the beta serves, an area this release does not know (ship
+the release that adds it first), and a new area whose elevation tiles or base map are missing.
 
 It holds the deploy agent's lock from its checks to its end, so the router timer
 (`restart-routers.sh`) skips its passes meanwhile: on 2026-11-21 the timer restarted
@@ -12316,9 +12343,16 @@ for it to be dropped first).
 
 Once, for the owner: the beta server needs the AWS CLI and read access to the run folder
 and nothing more (on EC2, an instance role whose only S3 permissions are `s3:ListBucket`
-on the bucket for the `rebuild-checkpoints/` prefix and `s3:GetObject` on
-`rebuild-checkpoints/*`; no access keys), and its egress has to allow the bucket region's
-S3 endpoint. The beta data comes from home's database either way: the box builds from
+on the bucket for the `rebuild-checkpoints/transfer/` prefix and `s3:GetObject` on
+`rebuild-checkpoints/transfer/*`; no access keys), with `AWS_DEFAULT_REGION` set to the bucket's region
+in `vars.sh`, and its egress has to allow the bucket region's
+S3 endpoint. To see whether it is in place, changing nothing, on the beta: `aws --version`,
+`aws sts get-caller-identity` (it names the role), then `aws s3 ls "$RUN_URL/beta/MANIFEST.txt"`.
+**The first trial** is the download alone, `import-result.sh --beta "$RUN_URL"`: it changes nothing
+served, and prints the room needed, the speed and the verify time. It does
+replace the bundle in `$RM_INCOMING`; give `--incoming DIR` to keep that one.
+
+The beta data comes from home's database either way: the box builds from
 the `db.tar` send-inputs.sh dumps from it, which leaves out what the beta's own dump does
 (the nightly backup is never sent).
 
@@ -12327,8 +12361,161 @@ the `db.tar` send-inputs.sh dumps from it, which leaves out what the beta's own 
 (tests/test_cloud_scripts.py), the launcher against a stand-in `aws` and stand-ins for
 the other scripts (tests/test_cloud_launch.py; its first real run is the first time it
 meets EC2 and SSM), and the command against a real PostGIS
-(tests/test_import_cloud_build.py). The first run on the box is the first real one, so
+(tests/test_import_cloud_build.py). The beta's download and swap are also rehearsed with small files, the
+real AWS CLI against a local S3 and two real PostGIS (tests/test_beta_direct_rehearsal.py, about 9
+minutes, skipped without its tools); the api, the routers and Photon are stand-ins there.
+The first run on the box is the first real one, so
 keep its log and read the dry run before `--swap`.
+
+## The test box
+
+The machine that built a map can show it as a private copy of the site on the owner's phone, over
+Tailscale only, and run simulations on it. A chip at the bottom left reads "Test map Dec 23, off by
+3:42 PM".
+
+**No computer:** start the box in the AWS app, wait (about 5 minutes, not yet timed; longer the
+first time for a new map), then open the same address with Tailscale on. To stop, use **Stop
+instance** there, or leave it: it stops itself. If the site never comes up, stop the box and ask
+Claude.
+
+**From the PC or a cloud thread** (set up below):
+
+```sh
+scripts/cloud/test-box.sh start --hours 4             # the site, then its address
+scripts/cloud/test-box.sh status
+scripts/cloud/test-box.sh sim scorecard --only mall   # then prints its summary
+scripts/cloud/test-box.sh stop                        # ends the session, stops the box
+```
+
+- **From the app:** an instance admin's Settings, Account tab, shows **Open test site** while this
+  phone can reach it, and there **Back to live site**. Both carry the route on the map. If the link
+  is missing, allow access to the local network when the browser asks (or, once blocked, in its
+  settings for the live site), then open Settings again.
+- **It ends by itself** after 4 hours, after 45 minutes with no request, or 10 minutes after a
+  simulation with no site (our defaults, unmeasured).
+- **A build always wins:** it ends a session, and none starts while a build runs or waits. Only a
+  running simulation makes a build refuse to start.
+- **Spot:** if AWS takes the box back during a session, its next start powers off again. Start it
+  once more.
+- **Off:** sign-in, email, Discord, every outside key, all jobs, and the containers' internet.
+- **A simulation** is a script, `scripts/cloud/sims/NAME.sh`. Its result goes to the run's
+  `sims/<name>-<time>/` in the bucket, which deletes it after 14 days: copy what should be kept.
+
+### Setting up the test box (the owner, once)
+
+The box must hold a finished run.
+
+1. **Tailscale, in a browser.** At <https://login.tailscale.com/admin/dns>, turn on MagicDNS if it is
+   off. Under HTTPS Certificates choose **Enable HTTPS** and accept the notice: the box's name
+   (`spare.<your tailnet>.ts.net`) goes on a public list of certificates; the site does not.
+2. **The phone.** Install the Tailscale app and sign in to the same account.
+3. **The box.** In the AWS console: EC2, Instances, the box, **Start instance**. When it runs:
+   **Connect**, **Session Manager**, **Connect**. Then type:
+
+   ```sh
+   sudo -iu ubuntu
+   cd ~/RouteMaker && git fetch --quiet origin && git checkout --quiet --detach origin/main
+   scripts/cloud/box-test.sh setup
+   ```
+
+   Open the link it prints and approve the box. It ends with `box-test: PASSED`. The site now comes
+   up whenever the box is started by hand; `sudo systemctl disable routemaker-box-test` ends that.
+4. **Keep it signed in.** At <https://login.tailscale.com/admin/machines>, in the menu at the end of
+   the box's row, choose **Disable key expiry**. Otherwise it must sign in again after 180 days.
+5. **The links between the two sites.** In the same window:
+   `scripts/cloud/box-test.sh live https://<live site>`. On the live server, add
+   `TEST_SITE_URL=https://spare.<your tailnet>.ts.net` to `.env` and recreate the api (on beta,
+   `beta-compose.sh up -d api`). Only an instance admin's app is given the address.
+6. **Try it:** `scripts/cloud/box-test.sh start`, in the same window. Open the address on the phone.
+
+### Optional: starting it from the PC or a cloud thread
+
+1. **The document.** Systems Manager, in the box's region: **Documents**, **Create command or
+   session**. Name `RouteMaker-TestBox`, document type **Command**, content
+   `scripts/cloud/ssm-test-box.json`. Edit it again if that file changes.
+2. **The key.**
+   - **The PC** uses the launcher's key ("The launcher", above). In its policy, add
+     `arn:aws:ssm:us-east-1:<account>:document/RouteMaker-TestBox` to the resources of `ssm:SendCommand`.
+   - **A cloud thread** gets its own IAM user, `routemaker-test-box`, with no console access, the
+     policy below and an access key. It can start, stop and run the document on this one box, and
+     read the list of machines and other commands' output. Put `AWS_ACCESS_KEY_ID`,
+     `AWS_SECRET_ACCESS_KEY` and `CLOUD_INSTANCE_ID` in the environment's secrets. The thread installs
+     the AWS CLI with `python3 -m venv ~/awscli && ~/awscli/bin/pip install awscli`, then
+     `export PATH="$PATH:$HOME/awscli/bin"`.
+
+   ```json
+   {"Version": "2012-10-17", "Statement": [
+     {"Effect": "Allow", "Action": ["ec2:StartInstances", "ec2:StopInstances"],
+      "Resource": "arn:aws:ec2:us-east-1:<account>:instance/<instance-id>"},
+     {"Effect": "Allow", "Action": ["ec2:DescribeInstances", "ssm:GetCommandInvocation"],
+      "Resource": "*"},
+     {"Effect": "Allow", "Action": "ssm:SendCommand",
+      "Resource": ["arn:aws:ssm:us-east-1:<account>:document/RouteMaker-TestBox",
+                   "arn:aws:ec2:us-east-1:<account>:instance/<instance-id>"]}]}
+   ```
+
+### What it costs, and what has not been run
+
+r7i.2xlarge in us-east-1, read 2026-12-23: four hours are about $2.15
+[on demand](https://aws.amazon.com/ec2/pricing/on-demand/), or $1.00 on
+[spot](https://aws.amazon.com/ec2/spot/pricing/). An r7i.4xlarge is about twice that. The disk is
+paid already.
+
+Checked with stand-ins only (2026-12-26). Not yet run: a real box, map or phone, Tailscale, the
+document and its policies, the start at boot, a spot reclaim, and place search or a base map fetch
+in a session.
+
+## The Calm routes simulation
+
+For a county, or a few: 100,000 made-up trips from homes to jobs, how many have a calm way from
+end to end, and which busy stretches and crossings break the most of them. It runs on the test
+box, on the map the box just built, for any county the map covers:
+
+    box-test.sh sim calm-routes --area 51510
+    box-test.sh sim calm-routes --area 24031,11001 --compare
+
+`--area` takes five-digit county FIPS codes. `--compare` runs the map this one replaced as well,
+and sets the two side by side. `--buffer-mi` (4) is how far around the counties homes and jobs
+count as trip ends; `--trips` (100000) how many are drawn. The same seed draws the same trips.
+
+**Read SUMMARY.md first**: the share of calm trips with LTS 2.5 as busy and as calm, the places
+that break the most, and what was not covered. Then ranked.csv (every fix worth 40
+trips or more), ranked.geojson (the top places), map.png, detours.csv and detours/ (the calm way
+around each place today) and logs/. The old map's files are in old-map/. The results are deleted
+from the bucket after 14 days.
+
+**New states.** A busy road's crossing that nobody has rated counts as not calm. Where few are
+rated the share comes out too low, so SUMMARY.md says how many trips rest on unrated crossings
+and what the share would be if every one were easy to cross. (Alexandria with every rating removed
+falls from 7.3% to 0.9%, with LTS 2.5 as busy.) Rate the junctions first
+("Junction ratings through the API") before quoting a number. Both maps in a `--compare` are read
+with the ratings loaded now, so the change shown is the roads' alone.
+
+**What it reads.** Roads and crossings from the box's database, in read-only transactions, clipped
+to the area; street names from the map's OSM extract; homes (2020 Census blocks), jobs (LODES)
+and county outlines from census.gov, downloaded once into `~/cloud-runs/.census-sims`. The jobs
+files are of 2022, the year of the studies so far, not the rebuild's 2023; `--lodes-year` changes
+it, and numbers from two years should not be set side by side.
+
+**Time and memory.** On two cores, Alexandria (100,000 trips) took 5 minutes and 1.3 GB, and
+Montgomery County 26 minutes and 4.6 GB (2026-12-26, off the box). Trips and scores, most of that
+time, use every core they are given. It takes as many workers as SIM_MEM_MIB has room for, and runs
+the two maps of a `--compare` side by side where they fit. It needs 4 GB of memory and 8 GB of disk.
+
+**The code** is in scripts/analysis/calm_routes, its libraries in an image of their own
+(docker/calm-routes.Dockerfile), built on the box the first time and run with no network. To run it
+from an open data download instead of a database:
+
+    P=scripts/analysis/calm_routes
+    python $P/area.py tl_2020_us_county.zip WORK --area 51510   # prints the Census files to fetch
+    python $P/from_export.py routemaker-data.gpkg WORK/meta.json MAP
+    python $P/run.py WORK CENSUS_DIR OUT MAP --extract area.osm.pbf
+
+Two runs of one map match exactly. A copy of the map whose rows come in another order can differ by
+a few trips in 100,000: where two calm streets are equally near a home, the first one is taken. The
+rows are therefore always read in way order.
+
+**Not run yet:** on the test box itself, or in a state outside DC, Maryland and Virginia.
 
 ## Phone app (v0.8.0)
 

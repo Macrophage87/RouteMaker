@@ -10223,6 +10223,23 @@ def me(request, response: HttpResponse):
     )
 
 
+@api.get(
+    "/test-site",
+    response={200: None, 401: ErrorOut, 403: ErrorOut, 429: ErrorOut, 500: ErrorOut},
+    summary="A page that may ask whether the test site is up (instance admin)",
+)
+@decorate_view(
+    ratelimit.rate_limited(ratelimit.ME),
+    same_site_editor,
+    instance_admin_only(audited=False, doing="open the test site"),
+    errors_as_json,
+)
+def test_site(request):
+    from . import test_site
+
+    return _private(test_site.page())
+
+
 # GET and POST /api/me/go: a signed-in rider's own My Go (UI-CLEANUP, the owner's choice 2 of
 # 2026-10-11; core.models.MyGo): the view the app opens in, the ride type Go uses and the Home the
 # Go sheet's Home chip rides to. The rider's own settings and nobody else's, so no standing is

@@ -10965,6 +10965,7 @@ summary.closure-notices-heading {
   flex-wrap: nowrap;
 }
 #sheet-settings .delete-account,
+#sheet-settings .site-switch,
 #sheet-settings .privacy-link {
   margin: 4px 0;
 }
@@ -11529,6 +11530,7 @@ summary.closure-notices-heading {
 /* The Delete account (Settings > Account) and Privacy policy (Settings > About) links (core.account_deletion, core.privacy_policy): full-size
    targets, not hint text. */
 .delete-account a,
+.site-switch a,
 .privacy-link a {
   display: inline-flex;
   align-items: center;

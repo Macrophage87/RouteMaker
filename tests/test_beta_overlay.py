@@ -1772,6 +1772,18 @@ def test_ship_data_refuses_a_contour_builds_leftovers_in_the_basemap(tmp_path: P
     done = run(*args)
     assert "left from scripts/build_contours.py" not in done.stderr, done.stderr
 
+    # --without contours (the cloud box): the base map alone, whatever else is beside it.
+    for name in ("fonts", "sprites", ".contours-work"):
+        (data / "basemap" / name).mkdir()
+        (data / "basemap" / name / "a file").write_text(name)
+    for name in (".region.source", ".assets.source", "contours.pmtiles"):
+        (data / "basemap" / name).write_text(name)
+    done = run(*args, "--without", "contours", "--without", "transit", "--without", "packs")
+    assert done.returncode == 0, done.stderr
+    sums = (tmp_path / "stage" / "SHA256SUMS").read_text()
+    assert "basemap/region.pmtiles" in sums and "basemap/fonts/a file" in sums
+    assert "contours" not in sums
+
 
 def _bundle(tmp_path: Path, sha: str | None = None) -> Path:
     """A minimal bundle: one file, its SHA256SUMS and a manifest with no parts to install."""

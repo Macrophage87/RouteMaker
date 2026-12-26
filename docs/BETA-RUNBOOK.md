@@ -272,6 +272,7 @@ database initialised with the old one. The required values and what is optional:
 | `GARMIN_CLIENT_ID`, `GARMIN_CLIENT_SECRET`, `GARMIN_REDIRECT_URI` | no | Garmin Connect (`core/garmin.py`): the Connect Developer Program app's client id and secret from Garmin's developer portal, and `https://beta.example.org/auth/garmin/callback`, which must match the portal's redirect exactly. Empty: Settings offers no Garmin connection. The host must reach `diauth.garmin.com` and `apis.garmin.com` (443). In the portal, point the deregistration notice at `https://beta.example.org/garmin/deregistrations`. Then `beta-compose.sh up -d api`. |
 | `WAHOO_CLIENT_ID`, `WAHOO_CLIENT_SECRET`, `WAHOO_REDIRECT_URI` | no | Wahoo (`core/wahoo.py`): the Wahoo Cloud API app's client id and secret from Wahoo's developer portal, and `https://beta.example.org/auth/wahoo/callback`, which must match the portal's redirect exactly. Empty: Settings offers no Wahoo connection. The host must reach `api.wahooligan.com` (443). Then `beta-compose.sh up -d api`. |
 | `HEALTHCHECK_PING_URL` | no | The off-host uptime check's ping address (Healthchecks.io), read by `alert.sh heartbeat` on the host, never by a container ("Alerts", below). The owner pastes it himself. Empty or absent: nothing is pinged. No restart needed. |
+| `TEST_SITE_URL` | no | The test box's address, `https://NAME.TAILNET.ts.net` (`core/test_site.py`; docs/OPERATIONS.md, "The test box"), read by the api and given to instance admins only. Private: the owner adds the line to `.env` by hand (not in `env.beta.template`), then `beta-compose.sh up -d api`. Empty: no link. |
 | `PRIVACY_CONTACT` | no | The privacy policy's contact (`/privacy`, `core/privacy_policy.py`): an e-mail address or a web address, read by the api. Empty: the page says to ask the site's owner on Discord. The owner fills it in; then `beta-compose.sh up -d api`. |
 | `PRIVACY_HOSTING` | no | Who hosts the server, named in the privacy policy's "Where your data is kept" (Garmin's developer program asks for every party that stores riders' data), for example `Amazon Web Services (AWS)`. Empty: the page says the owner runs it at home or with a hosting company, which is vaguer than Garmin wants, so set it on beta. Not in `env.beta.template`: add the line to `.env` by hand, then `beta-compose.sh up -d api`. |
 | `PRIVACY_OPERATOR` | no | Who runs the site, named in the privacy policy's Contact section (`/privacy`, `core/privacy_policy.py`; GDPR asks for the controller's identity), read by the api. Empty: the page names nobody. The owner fills it in by hand in `.env` (not in `env.beta.template`); then `beta-compose.sh up -d api`. |
@@ -1041,8 +1042,9 @@ so if that ship used another `--report-url`, the agent's next front-end build ke
 
 A rebuild run on the cloud box with `--beta-bundle` brings the tiles and database by S3
 instead of step 1: `scripts/cloud/import-result.sh --beta "$RUN_URL"`, then `--beta --swap`,
-which runs steps 2 to 5 below except `smoke-test.sh --public`, which you run once the
-pre-draw has finished (OPERATIONS.md, "The beta server from the same run"). `--swap` needs the
+which exports the re-rate drafts, then runs steps 2 to 5 below except `smoke-test.sh --public`,
+which you run once the pre-draw has finished. A map with a new area turns that area on
+(OPERATIONS.md, "The beta server from the same run"). `--swap` needs the
 owner's go for the run (`import-result.sh --approve-beta "$RUN_URL"` at home, after review, or
 `--go CODE --accept-later-overrides` with the change report's approval code), and refuses a map older than the one served unless given `--allow-older-map` (OPERATIONS.md,
 "Box straight to beta"). Pause
@@ -1593,7 +1595,9 @@ junction ratings stay the newer ones, as in "B by rename"; the rated junctions g
 update switched them (`--keep-ratings` leaves them). If a release has since changed those tables it
 stops before anything moves; if the tables' transaction fails (a long reader, such as the nightly
 backup), it puts the graphs back, and nothing has changed. Because it trades places, running it again puts
-the newer map back. A Photon index has no `previous`: it is not rolled back. Any other failure part-way
+the newer map back. If the map brought or dropped an area, `RM_COVERAGE_AREAS` goes back with it and the api
+and worker start again; when the older map's areas are not recorded it says so, and you check them. A Photon
+index has no `previous`: it is not rolled back. Any other failure part-way
 marks the agent BROKEN with what moved.
 
 **`ship-held vX.Y.Z --map RUN_URL`** replaces the per-release hand-ship scripts for a release held
@@ -1604,6 +1608,8 @@ agent's deploy (with its automatic rollback), then runs `scripts/cloud/import-re
 RUN_URL` and `--swap RUN_URL` (which asks for sudo for the files and the table rename, restarts the
 routers one at a time, pre-draws and smoke-tests), and resumes the agent if it paused it.
 `--junction-ratings` also switches in the map's rated junctions ("New data only", step 3).
+A map with a new area is named before anything changes, and the swap turns the area on
+(OPERATIONS.md, "The beta server from the same run").
 `--go CODE --accept-later-overrides` approves the map by the code on its change report, in place of
 `--approve-beta` at home. A map older than the one served is refused
 before anything changes, unless given `--allow-older-map` (OPERATIONS.md, "Box straight to beta").
