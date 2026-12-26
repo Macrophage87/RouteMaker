@@ -8,7 +8,6 @@ import {
   PACK_MANAGE,
   PACK_NONE_KEPT,
   browserConnection,
-  fetchPackList,
   findLost,
   isPhone,
   keepCurrent,
@@ -16,6 +15,7 @@ import {
   keptPacks,
   onDownloads,
   onPhoneText,
+  packListNow,
   packUpdateWay,
   type PackList,
 } from "./lib/regionPack.ts";
@@ -43,7 +43,7 @@ export function RegionPackSetting({ idBase }: { idBase: string }) {
     const stop = onDownloads(() => {
       if (live.current) setKept(keptPacks());
     });
-    void fetchPackList().then((found) => {
+    void packListNow().then((found) => {
       if (!live.current) return;
       setList(found);
       // The map was rebuilt since an area was kept: the new one, in its place, quietly on Wi-Fi (also done

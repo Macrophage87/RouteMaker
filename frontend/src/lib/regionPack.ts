@@ -339,6 +339,11 @@ let asking: Promise<PackList | null> | null = null;
 /** The list last fetched since the app opened, else fetched once now; `fresh`: fetched again where it is old. Null with no signal. */
 export async function packListOnce(fetcher: typeof fetch = fetch, fresh = false): Promise<PackList | null> {
   if (lastList && !(fresh && Date.now() - lastList.at > LIST_FRESH_MS)) return lastList.list;
+  return packListNow(fetcher);
+}
+
+/** The list fetched now, or the answer already on its way: Settings and the route's offer often ask in the same moment. */
+export function packListNow(fetcher: typeof fetch = fetch): Promise<PackList | null> {
   asking ??= fetchPackList(fetcher).finally(() => (asking = null));
   return asking;
 }
