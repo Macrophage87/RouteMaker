@@ -418,7 +418,7 @@ import { LOAD_ROUTE, keptChoice, withFollow, withGpxChoice, type GpxChoice } fro
 import { SIMULATE_BIKE_ONLY, SIMULATE_RIDE, askBeforeStart, cannotSimulate, looksLikePhone, rememberStartAnyway, simulatesRides } from "./lib/startOnComputer.ts";
 import { openSimWindow, simNow, type SimRide } from "./lib/simWindow.ts";
 import type { ShareCardSource } from "./ShareCardDialog.tsx";
-import { embedPressed } from "./lib/embedCode.ts";
+import { EMBED_LAYERS, embedPressed } from "./lib/embedCode.ts";
 const WeatherSheet = later(() => import("./WeatherSheet.tsx").then((m) => m.WeatherSheet));
 // The ice and snow card (2026-12-06): on the few days it shows, so loaded then (the first-load budget).
 const IceCard = later(() => import("./IceCard.tsx").then((m) => m.IceCard));
@@ -4507,6 +4507,7 @@ export function App() {
       origin,
       save: exact?.save ?? null,
       wait: notWrittenOut(onScreen()) ?? STILL_PLANNING,
+      layers: EMBED_LAYERS.filter((layer) => ({ stress: stressVisible && stress === "available", mtb: showMtbTrails, topo: showTopoLines })[layer]),
       home: myGo.home,
       keep: () => {
         const { kept } = sharedLinkNow();

@@ -53,12 +53,6 @@ import { baseMapRetry } from "./lib/baseMapRetry.ts";
 import { basemapArchive, setCorridorStyle, sweepCorridor } from "./lib/corridorStore.ts";
 import type { RouteResponse } from "./lib/api.ts";
 import {
-  ROUTE_BLUE,
-  ROUTE_HALO_WIDTH,
-  ROUTE_CASING_PLAIN,
-  ROUTE_CASING_WIDTH,
-  ROUTE_LINE_WIDTH,
-  sectionFeatures,
 } from "./lib/routeColours.ts";
 import { ROAD_LABEL, ROAD_LABEL_LAYER_IDS, TRAIL_LABEL_LAYER_ID, accessibilityOn, closeIn, mtbTrailsOn, rideRoadLabelField, rideTrailLabelField, routableMtbLevel, stressOverlayLayers, subscribeHighStressLanes, subscribeMapLevelFilter, subscribeMtbTrails, subscribePalette, subscribeRoutableMtb, setDarkMap, darkMapOn } from "./stressStyle.js";
 import { basemapLayers as flavourLayers, mapFlavourFor, repaintLightGround } from "./lib/mapFlavour.ts";
@@ -81,9 +75,6 @@ import {
   zoomToMtbArea,
   mtbAreaPressFree,
   runClick,
-  ROUTE_STRESS_SOURCE_ID,
-  ROUTE_LANES_SOURCE_ID,
-  routeLaneLayers,
   runHover,
   routeLineData,
   setRouteSections,
@@ -92,17 +83,11 @@ import {
   setStressWhen,
   onLaneSwitch,
   setStressFade,
-  routeUnpavedLayer,
-  routeAvoidLayer,
-  routeDashLayers,
-  routeHalfLayers,
-  solidRouteFilter,
   setMassMode,
   setOverlayFade,
   setRideFocus,
   routeOverlayFade,
   setHazardData,
-  ROUTE_CASING_OPACITY,
 } from "./lib/mapGlue.ts";
 import { focusFeatures, type LegFocus } from "./lib/legFocus.ts";
 import { dragPreview, legOfSegment, nearestOnPath } from "./lib/lineEdit.ts";
@@ -116,7 +101,8 @@ import type { MtbAreaMap } from "./lib/mtbAreas.ts";
 import { addRailStations, setRailFlavour, LABEL_FONT, RAIL_LAYERS, RIDE_STATION_NAME_SIZE, ROUTE_BOTTOM_LAYER, setRailVisibility, stationNamesTarget } from "./lib/railLayer.ts";
 import { applyRideLabelOrder, climbsTarget, isNameLayer, raiseNames, type LabelHomes } from "./lib/rideLabelOrder.ts";
 import { applyRideLabelSizes } from "./lib/rideLabelSize.ts";
-import { ROUTE_DRAWN_GAPS_LAYER, ROUTE_LINE_LAYER, ROUTE_LINE_LAYERS, addRouteBand, addRouteTrails, setRouteTrails, type RouteTrailsMap } from "./lib/routeTrailLayers.ts";
+import { ROUTE_LINE_LAYERS, setRouteTrails, type RouteTrailsMap } from "./lib/routeTrailLayers.ts";
+import { ROUTE_DRAWN_SOURCE, ROUTE_SOURCE, addRouteLine, type RouteLineMap } from "./lib/routeLine.ts";
 import { ROUTE_HAZARD_ICON, ROUTE_HAZARD_SOURCE, routeHazardFeatures, routeHazardIcon, routeHazardLayer, routeHazardRepeatLayer } from "./lib/routeHazards.ts";
 import { STEEP_GRADE_SOURCE, STEEP_ICONS, steepGradeFeatures, steepGradeIcon, steepGradeLayer, steepGradeRepeatLayer, steepIconName } from "./lib/steepGrades.ts";
 import type { RailVisibility, Station, StationBadges, StationRole } from "./lib/railStations.ts";
@@ -509,11 +495,9 @@ function registerPmtiles(): void {
   sweepCorridor();
 }
 
-const ROUTE_SOURCE = "route";
 const GHOST_SOURCE = "route-ghost";
 const WAY_BACK_SOURCE = "ride-way-back";
 const PLAN_LEGS_SOURCE = "plan-legs";
-const ROUTE_DRAWN_SOURCE = "route-drawn";
 /**
  * The plan lines' near-black on a white edge, and the drawn legs' dash (lib/planLegs.ts). Strong enough to read over
  * the stress overlay (Stephen 2026-10-20: "make the straight line more apparent"), with arrows for which way each runs.
@@ -572,8 +556,6 @@ export function wayBackData(rider: LonLat | null | undefined, to: LonLat | null 
 function planLegsData(props: Pick<Props, "points" | "planLegs" | "route" | "stale" | "loopVias">): object {
   return planLegLines(props.planLegs && (!props.route || props.stale) ? props.points : [], props.planLegs ?? [], props.loopVias === true);
 }
-/** The route's sections by traffic stress (lib/routeColours.ts). */
-const ROUTE_STRESS_SOURCE = ROUTE_STRESS_SOURCE_ID;
 /** The handle and the dashed preview of a drag of the line. */
 const EDIT_SOURCE = "route-edit";
 const ACCURACY_SOURCE = "location-accuracy";
@@ -1657,85 +1639,8 @@ export function MapView(props: Props) {
         layout: { "line-join": "round", "line-cap": "round" },
         paint: { "line-color": ["get", "color"], "line-width": closeIn(6), "line-opacity": CHOICE_LINE_OPACITY },
       });
-      map.addSource(ROUTE_SOURCE, { type: "geojson", data: { type: "FeatureCollection", features: [] } });
-      map.addLayer({
-        id: "route-casing",
-        type: "line",
-        source: ROUTE_SOURCE,
-        layout: { "line-join": "round", "line-cap": "round" },
-        paint: { "line-color": ROUTE_CASING_PLAIN, "line-width": closeIn(ROUTE_CASING_WIDTH), "line-opacity": ROUTE_CASING_OPACITY },
-      });
-      // The route's corridor: a white band inside a wider casing, so a route drawn in the map's own
-      // colours reads over the roads (routeColours.ts, routeCorridorPaint). Shown by setRouteSections.
-      // On a blazed trail the band is in the blaze's color (lib/routeTrailLayers.ts).
-      addRouteBand(map as unknown as RouteTrailsMap, ROUTE_SOURCE, callbacks.current.route ?? null, Boolean(callbacks.current.stale));
-      // The route in its traffic stress, between the casing and the line: one
-      // feature per section, each in its class's colour. The line itself
-      // stays, drawn in the route's blue only when there are no sections (an
-      // older API); it is also what the stale dimming and the rail and
-      // reference layers are placed against, and the pointer's hit test is
-      // made against the route's geometry, not against any layer, so a
-      // second line layer changes nothing about grabbing or dragging it.
-      // The protected and painted lanes the route rides: the map's rails either side of the section, in the white
-      // band (lib/mapGlue.ts, routeLaneLayers; the owner, 2026-11-01). Filled by setRouteSections.
-      map.addSource(ROUTE_LANES_SOURCE_ID, { type: "geojson", data: { type: "FeatureCollection", features: [] } });
-      for (const layer of routeLaneLayers()) map.addLayer(layer as never);
-      map.addSource(ROUTE_STRESS_SOURCE, { type: "geojson", data: sectionFeatures(null) });
-      // A one-pixel halo under each section, dark or white by class, so the
-      // section is 3:1 from what touches it (lib/routeColours.ts, ROUTE_HALO_PATH).
-      // The near-black ring outside the halo of a two-tone LTS 3 or LTS 4 section (OWNER-DECISIONS 371).
-      // Butt caps (the re-check's NT3): a round cap showed a pixel of near-black past a ringed
-      // section's end, under the next section's narrower halo.
-      map.addLayer({
-        id: "route-ring",
-        type: "line",
-        source: ROUTE_STRESS_SOURCE,
-        layout: { "line-join": "round", "line-cap": "butt" },
-        paint: { "line-color": ["get", "ring"], "line-width": closeIn(["coalesce", ["get", "ringWidth"], 0]), "line-opacity": 0 },
-      });
-      map.addLayer({
-        id: "route-halo",
-        type: "line",
-        source: ROUTE_STRESS_SOURCE,
-        layout: { "line-join": "round", "line-cap": "round" },
-        paint: { "line-color": ["get", "halo"], "line-width": closeIn(["coalesce", ["get", "haloWidth"], ROUTE_HALO_WIDTH]), "line-opacity": 0 },
-      });
-      map.addLayer({
-        id: "route-stress",
-        type: "line",
-        source: ROUTE_STRESS_SOURCE,
-        layout: { "line-join": "round", "line-cap": "round" },
-        filter: solidRouteFilter() as never,
-        paint: { "line-color": ["get", "color"], "line-width": closeIn(["coalesce", ["get", "width"], ROUTE_LINE_WIDTH]) },
-      });
-      // A Mass Ride's dashed sections (the cue besides colour, OWNER-DECISIONS 327).
-      for (const layer of routeDashLayers()) map.addLayer(layer as never);
-      // The dotted mark over an unpaved section, in its halo colour (OWNER-DECISIONS 302):
-      // brown is not the only thing that says unpaved.
-      map.addLayer(routeUnpavedLayer(ROUTE_STRESS_SOURCE) as never);
-      // The white dash-dot over a paved Avoid section (397): magenta is not the only thing that says Avoid.
-      map.addLayer(routeAvoidLayer(ROUTE_STRESS_SOURCE) as never);
-      // A half step's dash in the colour-blind-friendly palette (the owner, 2026-10-31: "keep dashes with the same rules").
-      for (const layer of routeHalfLayers(ROUTE_STRESS_SOURCE)) map.addLayer(layer as never);
-      map.addLayer({
-        id: ROUTE_LINE_LAYER,
-        type: "line",
-        source: ROUTE_SOURCE,
-        layout: { "line-join": "round", "line-cap": "round" },
-        paint: { "line-color": ROUTE_BLUE, "line-width": closeIn(ROUTE_LINE_WIDTH) },
-      });
-      // The route's legs drawn by hand (manual mode, v0.10.0, lib/planLegs.ts): white gaps over the line, so they
-      // read dashed beside the routed legs' solid line. Not while the route is greyed for a new plan.
-      map.addSource(ROUTE_DRAWN_SOURCE, { type: "geojson", data: routeDrawnLines(null, 0) as never });
-      map.addLayer({
-        id: ROUTE_DRAWN_GAPS_LAYER,
-        type: "line",
-        source: ROUTE_DRAWN_SOURCE,
-        layout: { "line-join": "round", "line-cap": "butt" },
-        paint: { "line-color": "#ffffff", "line-width": closeIn(ROUTE_LINE_WIDTH + 1), "line-dasharray": [1.2, 1.2] },
-      });
-      // Mountain-bike trails on the route in their trail's colour, with the map's trail signs (lib/routeTrailLayers.ts).
-      addRouteTrails(map as unknown as RouteTrailsMap, callbacks.current.route ?? null, Boolean(callbacks.current.stale));
+      // The route's line, in its traffic stress (lib/routeLine.ts). Filled by setRouteSections.
+      addRouteLine(map as unknown as RouteLineMap, callbacks.current.route ?? null, Boolean(callbacks.current.stale));
       // The route's own street and path names, along its line (lib/routeNames.ts; the owner, 2026-10-25).
       addRouteNames(map as unknown as RouteNamesMap, callbacks.current.route, Boolean(callbacks.current.stale), Boolean(callbacks.current.rideLabels));
       // The stops' names beside their pins (lib/stopLabels.ts; Stephen 2026-12-13).

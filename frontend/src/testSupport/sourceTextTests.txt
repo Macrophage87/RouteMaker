@@ -126,7 +126,6 @@ lib/rideTrip.test.ts
 lib/rideWatch.test.ts
 lib/roam.test.ts
 lib/routeChoice.test.ts
-lib/routeColours.test.ts
 lib/routeCorridor.test.ts
 lib/routeDescription.test.ts
 lib/routeNotes.test.ts

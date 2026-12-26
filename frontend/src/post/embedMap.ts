@@ -6,13 +6,14 @@
  */
 import "maplibre-gl/dist/maplibre-gl.css";
 import * as maplibregl from "maplibre-gl";
+import { embedLayers } from "../lib/embedCode.ts";
 import { ACKNOWLEDGEMENTS_LINK } from "../lib/mapStyle.ts";
 import { mapGlyphRequest } from "../lib/mapGlyphAssets.ts";
 import { mapStyle } from "./baseMap.ts";
+import { drawLook, stressKey } from "./embedLayers.ts";
 import { type EmbedData, type EmbedPin, pinsOf, readEmbedData } from "./embedData.ts";
 
 // Share as image's colors (app/shareCardRender.ts).
-const LINE = "#1d4ed8";
 const PIN = { start: "#157338", finish: "#b91c1c", stop: "#374151" } as const;
 
 function pinElement({ text, label, kind }: EmbedPin): HTMLElement {
@@ -26,6 +27,8 @@ function pinElement({ text, label, kind }: EmbedPin): HTMLElement {
 }
 
 function draw(host: HTMLElement, data: EmbedData): void {
+  const layers = embedLayers(window.location.search);
+  if (layers.includes("stress") || data.route?.stress_spans?.length) host.after(stressKey(document));
   const map = new maplibregl.Map({
     container: host,
     style: mapStyle(),
@@ -44,10 +47,7 @@ function draw(host: HTMLElement, data: EmbedData): void {
   credits._updateCompactMinimize();
   for (const pin of pinsOf(data)) new maplibregl.Marker({ element: pinElement(pin) }).setLngLat(pin.at).addTo(map);
   map.on("load", () => {
-    map.addSource("route", { type: "geojson", data: { type: "Feature", properties: {}, geometry: { type: "LineString", coordinates: data.line } } });
-    const layout = { "line-join": "round", "line-cap": "round" } as const;
-    map.addLayer({ id: "route-casing", type: "line", source: "route", layout, paint: { "line-color": "#ffffff", "line-width": 9 } });
-    map.addLayer({ id: "route-line", type: "line", source: "route", layout, paint: { "line-color": LINE, "line-width": 5 } });
+    drawLook(map, data, layers);
   });
 }
 
