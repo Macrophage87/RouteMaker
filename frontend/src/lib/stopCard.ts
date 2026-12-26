@@ -28,6 +28,8 @@ export interface StopCardWords {
   lines: readonly string[];
   /** The place's own website, where OSM has one. */
   website?: string | null;
+  /** What a card adds of its own under the lines (a ghost bike's summary and news links, lib/ghostBikes.ts). */
+  more?: HTMLElement;
 }
 
 /**
@@ -64,6 +66,7 @@ export function stopCardElement(words: StopCardWords, action: StopAction | null,
     p.textContent = line;
     body.appendChild(p);
   }
+  if (words.more) body.appendChild(words.more);
   const website = safeWebsite(words.website);
   if (!action && !website) return body;
   const row = document.createElement("div");

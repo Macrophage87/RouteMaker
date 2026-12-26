@@ -1316,7 +1316,10 @@ export const ES: Readonly<Record<string, string>> = {
   "Map": "Mapa",
   "Map. Use arrow keys to pan and plus or minus to zoom. Press I for what is known about the road at the center.": "Mapa. Use las flechas para desplazarse y más o menos para el zoom. Presione I para saber lo que se conoce de la calle en el centro.",
   "More:": "Más:",
-  "Museums, gardens, viewpoints and more. Places to see lists them.": "Museos, jardines, miradores y más. Lugares para visitar los enumera.",
+  "Museums, gardens, viewpoints and more. Tap +5 to see 5 more.": "Museos, jardines, miradores y más. +5: hay 5 más al lado. Toca para acercar.",
+  "Ghost bike memorial": "Bicicleta blanca en memoria",
+  "No longer here": "Ya no está aquí",
+  "May no longer be here": "Puede que ya no esté aquí",
   // The Campsites layer (lib/campsites.ts).
   "Campsites": "Campamentos",
   "Tap a tent for details.": "Toca una tienda para ver los detalles.",

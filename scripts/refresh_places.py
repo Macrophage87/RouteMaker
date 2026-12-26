@@ -2,14 +2,14 @@
 """Refresh every snapshot built from the OSM extract, in one step, after each map rebuild.
 
 Backlog item "Data that says how old it is" (2026-11-13): the places riders act on in the moment
-(Find food, Places to see, water and restrooms, repair stands, racks, trail mile markers,
-campsites), the restricted sites and their gates, and the barrier list Cargo and Tandem plan round
-are committed files built from the extract by hand, and nothing in the rebuild refreshed them, so
-they drifted weeks behind the map. This runs each builder against the rebuild's own extract, then
-writes `frontend/src/amenity-data/as-of.json`, the dates Settings' About line shows ("Places and
-racks from Nov 10, 2026"), and prints a short change report (each file's count before and after,
-how many added and removed) for the rebuild's thread. It reads only the extract (and, with
---cities, DDOT's and BCDOT's rack layers, and with --campgrounds, Recreation.gov's export); it
+(Find food, Places to see, ghost bikes, water and restrooms, repair stands, racks, trail mile
+markers, campsites), the restricted sites and their gates, and the barrier list Cargo and Tandem
+plan round are committed files built from the extract by hand, and nothing in the rebuild refreshed
+them, so they drifted weeks behind the map. This runs each builder against the rebuild's own
+extract, then writes `frontend/src/amenity-data/as-of.json`, the dates Settings' About line shows
+("Places and racks from Nov 10, 2026"), and prints a short change report (each file's count before
+and after, how many added and removed) for the rebuild's thread. It reads only the extract (and,
+with --cities, DDOT's and BCDOT's rack layers, and with --campgrounds, Recreation.gov's export); it
 writes only the files below, in this checkout. Check the report, then commit the files: the
 front-end files reach riders with the next front-end build, `barriers.json` and
 `restricted-sites.json` reach the router with the next api image (a hand ship). docs/OPERATIONS.md,
@@ -19,12 +19,14 @@ Run on the build host with pyosmium (the builders need it), under the heavy-job 
 builder reads the whole extract in turn, one at a time.
 
     flock <the host's heavy.lock> .venv311/bin/python scripts/refresh_places.py \\
-        --pbf <DATA_ROOT>/extracts/source.osm.pbf [--cities] [--campgrounds]
+        --pbf <DATA_ROOT>/extracts/source.osm.pbf [--cities] [--campgrounds] [--wikidata]
 
 --cities fetches DDOT's and BCDOT's racks again (network); without it the racks the file already
 holds from the cities are kept, with their old date. --campgrounds fetches Recreation.gov's
 federal campgrounds again (about 250 MB, no key); without it the campsites use the committed cut,
 `ridb-campsites.json`, which holds its own date (the builder refuses a new cut under 80% of it).
+--wikidata asks Wikidata again how well known each place to see is (network); without it each place
+keeps the count it has, and places new to the file have none: give it when the map gains an area.
 --extract-date names the extract's day when the file's modified time is not it (a copy that lost
 its time); by default it is the day the file was last written, which is the day the
 rebuild downloaded and clipped it (`pipeline.source`).
@@ -67,6 +69,8 @@ class Snapshot:
     args: Callable[[Path, str], list[str]]
     # The file's items as ids, or as positions where the file keeps no id.
     items: Callable[[dict], list[str]]
+    # The snapshot before it whose builder writes this file too, so it is not run again.
+    written_with: str | None = None
 
 
 def _ids(key: str) -> Callable[[dict], list[str]]:
@@ -115,6 +119,14 @@ SNAPSHOTS: tuple[Snapshot, ...] = (
         "build_places.py",
         lambda pbf, _: ["--pbf", str(pbf)],
         _ids("points"),
+    ),
+    Snapshot(
+        "ghost-bikes",
+        AMENITY / "ghost-bikes.json",
+        "build_places.py",
+        lambda pbf, _: ["--pbf", str(pbf)],
+        _ids("points"),
+        written_with="places",
     ),
     Snapshot(
         "trail-miles",
@@ -232,6 +244,11 @@ def main(argv: list[str] | None = None, run: Callable[..., None] = run_builder) 
     parser.add_argument(
         "--campgrounds", action="store_true", help="fetch Recreation.gov's export again (network)"
     )
+    parser.add_argument(
+        "--wikidata",
+        action="store_true",
+        help="ask Wikidata again how well known each place to see is (network)",
+    )
     parser.add_argument("--extract-date", help="the extract's day, YYYY-MM-DD (default: its mtime)")
     parser.add_argument("--python", default=sys.executable, help=argparse.SUPPRESS)
     args = parser.parse_args(argv)
@@ -241,10 +258,15 @@ def main(argv: list[str] | None = None, run: Callable[..., None] = run_builder) 
 
     lines = []
     done: list[Path] = []
+    before = {s.name: read_items(s) for s in SNAPSHOTS}
     for snapshot in SNAPSHOTS:
-        before = read_items(snapshot)
+        if snapshot.written_with:
+            lines.append(change_line(snapshot.name, before[snapshot.name], read_items(snapshot)))
+            continue
         extra = ["--ddot", "--baltimore"] if snapshot.name == "bike-parking" and args.cities else []
-        own = [snapshot.path]
+        if snapshot.name == "places" and args.wikidata:
+            extra = ["--wikidata"]
+        own = [snapshot.path, *(s.path for s in SNAPSHOTS if s.written_with == snapshot.name)]
         if snapshot.name == "campsites" and args.campgrounds:
             extra = ["--fetch-ridb"]
             own.append(RIDB_CUT)
@@ -259,7 +281,7 @@ def main(argv: list[str] | None = None, run: Callable[..., None] = run_builder) 
             )
             raise
         done += own
-        lines.append(change_line(snapshot.name, before, read_items(snapshot)))
+        lines.append(change_line(snapshot.name, before[snapshot.name], read_items(snapshot)))
 
     today = datetime.now(UTC).date().isoformat()
     write_as_of(as_of_document(read_as_of(AS_OF), day, today if args.cities else None), AS_OF)

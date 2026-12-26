@@ -32,6 +32,7 @@ def test_every_extract_snapshot_and_builder_is_listed() -> None:
         "water-restrooms",
         "food",
         "places",
+        "ghost-bikes",
         "trail-miles",
         "bike-parking",
         "campsites",
@@ -66,7 +67,9 @@ def _setup(tmp_path, monkeypatch):
     for s in mod.SNAPSHOTS:
         path = tmp_path / f"{s.name}.json"
         path.write_text(json.dumps({"points": [{"id": "old"}, {"id": "kept"}]}))
-        snapshots.append(mod.Snapshot(s.name, path, s.script, s.args, mod._ids("points")))
+        snapshots.append(
+            mod.Snapshot(s.name, path, s.script, s.args, mod._ids("points"), s.written_with)
+        )
     monkeypatch.setattr(mod, "SNAPSHOTS", tuple(snapshots))
     monkeypatch.setattr(mod, "AS_OF", tmp_path / "as-of.json")
     mod.AS_OF.write_text(json.dumps({"extract": {}, "cities": "2026-11-01"}))
@@ -78,7 +81,9 @@ def _setup(tmp_path, monkeypatch):
 
     def run(python, snapshot, given, day, extra):
         calls.append((snapshot.name, snapshot.args(given, day), extra))
-        snapshot.path.write_text(json.dumps({"points": [{"id": "kept"}, {"id": "new"}]}))
+        for s in mod.SNAPSHOTS:
+            if snapshot.name in (s.name, s.written_with):
+                s.path.write_text(json.dumps({"points": [{"id": "kept"}, {"id": "new"}]}))
 
     return pbf, calls, run
 
@@ -86,7 +91,7 @@ def _setup(tmp_path, monkeypatch):
 def test_one_run_refreshes_all_from_the_extracts_day(tmp_path, monkeypatch, capsys) -> None:
     pbf, calls, run = _setup(tmp_path, monkeypatch)
     assert mod.main(["--pbf", str(pbf)], run=run) == 0
-    assert [c[0] for c in calls] == [s.name for s in mod.SNAPSHOTS]
+    assert [c[0] for c in calls] == [s.name for s in mod.SNAPSHOTS if not s.written_with]
     assert all(str(pbf) in c[1] for c in calls)
     census = next(c for c in calls if c[0] == "barriers")[1]
     assert census[census.index("--out") + 1].endswith("barrier-census-2026-11-10.md")
@@ -99,6 +104,7 @@ def test_one_run_refreshes_all_from_the_extracts_day(tmp_path, monkeypatch, caps
     out = capsys.readouterr().out
     assert "Refreshed from the 2026-11-10 extract" in out
     assert "- food: 2 -> 2 (+1, -1)" in out
+    assert "- ghost-bikes: 2 -> 2 (+1, -1)" in out, "the places' builder writes them"
 
 
 def test_cities_fetches_the_racks_and_dates_them_today(tmp_path, monkeypatch) -> None:
@@ -115,6 +121,12 @@ def test_campgrounds_fetches_recreation_gov_again_for_the_campsites_alone(tmp_pa
     pbf, calls, run = _setup(tmp_path, monkeypatch)
     mod.main(["--pbf", str(pbf), "--campgrounds"], run=run)
     assert {c[0]: c[2] for c in calls if c[2]} == {"campsites": ["--fetch-ridb"]}
+
+
+def test_wikidata_is_asked_for_the_places_alone(tmp_path, monkeypatch):
+    pbf, calls, run = _setup(tmp_path, monkeypatch)
+    mod.main(["--pbf", str(pbf), "--wikidata"], run=run)
+    assert {c[0]: c[2] for c in calls if c[2]} == {"places": ["--wikidata"]}
 
 
 def _put_back(args, fails, run, capsys) -> str:
@@ -138,6 +150,11 @@ def test_a_failure_names_recreation_govs_cut_when_it_was_fetched(
     cut = "frontend/src/amenity-data/ridb-campsites.json"
     assert cut in _put_back(["--pbf", str(pbf), "--campgrounds"], fails, run, capsys)
     assert cut not in _put_back(["--pbf", str(pbf)], fails, run, capsys)
+
+
+def test_a_failed_places_build_names_the_ghost_bikes_too(tmp_path, monkeypatch, capsys) -> None:
+    pbf, _, run = _setup(tmp_path, monkeypatch)
+    assert "ghost-bikes.json" in _put_back(["--pbf", str(pbf)], "places", run, capsys)
 
 
 def test_a_failed_builder_leaves_the_dates_file_alone(tmp_path, monkeypatch, capsys) -> None:

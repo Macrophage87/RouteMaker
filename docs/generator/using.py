@@ -1024,8 +1024,8 @@ Tap one for its times and whether bikes may board (bus stops: with a transit rid
 remaining trains.</li>
 <li><strong>Bikeshare and e-bikes</strong>: Capital Bikeshare docks, with the bikes, e-bikes and room
 at each, and POGOH's in Pittsburgh, from each system's live feed {c("cabi_gbfs")}.</li>
-<li><strong>Places to see</strong>: museums, gardens, viewpoints and more. Off unless you turn it
-on.</li>
+<li><strong>Places to see</strong>: museums, gardens, viewpoints and more, as brown signs. Tap +5 to see 5
+more. Off by default.</li>
 <li><strong>Campsites</strong> (off by default): hiker-biker sites and campgrounds, as tents {c("ridb")}. A tap
 says if it is free, paid or needs a reservation, and its water, toilets and showers. Works offline once loaded.</li>
 <li><strong>Trails and terrain</strong> (in Go and Plan, <strong>Trails, terrain and training</strong>, which adds
@@ -1077,6 +1077,8 @@ moved to its gate. Every named green place is named on
 the map: big parks such as Rock Creek Park from further out, cemeteries, smaller parks and golf courses close in.</li>
 <li><strong>Wilderness areas</strong> are tinted green-gray with a dashed edge and named with "No bikes". Federal law
 bars bikes there, except on the few routes a national park opens, such as Old Ingraham Highway in the Everglades.{WILDERNESS_ROUTES}</li>
+<li><strong>Ghost bikes</strong>: white bikes, close in, where cyclists were killed. An outline means the bike may be
+gone. Tap for the name, a few words and any news.</li>
 </ul>
 <h3>Finding things on the map</h3>
 <ul>

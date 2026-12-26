@@ -303,7 +303,10 @@ export const CATALOG: Readonly<Record<string, string>> = {
   "Phone's setting": "Paramèt telefòn nan",
   "Always light": "Toujou klè",
   "Always dark": "Toujou fonse",
-  "Museums, gardens, viewpoints and more. Places to see lists them.": "Mize, jaden, pwen vi ak plis ankò. Kote pou wè bay lis yo.",
+  "Museums, gardens, viewpoints and more. Tap +5 to see 5 more.": "Mize, jaden, pwen vi ak plis ankò. Peze +5 pou wè 5 lòt.",
+  "Ghost bike memorial": "Bisiklèt blan pou memwa",
+  "No longer here": "Li pa la ankò",
+  "May no longer be here": "Li ka pa la ankò",
   // The Campsites layer (lib/campsites.ts).
   "Campsites": "Kote pou kanpe",
   "Tap a tent for details.": "Peze yon tant pou detay yo.",

@@ -53,6 +53,8 @@ export const BUDGET_KB = {
   // 963 since 2026-12-26: Ride's battery savings (the follow camera's frames, closures and stops asked for less often;
   // lib/followCamera.ts, MapView.tsx) took release/v0.52.0, with its map presets, from about 961.5 KB to 962.1 KB.
   // Copy embed code (lib/embedCode.ts) brought it to 962.7 KB.
+  // 964 since 2026-12-26: release/v0.53.0 measured 963.2 KB as built here; the places signs and ghost bikes, which load
+  // on first use, added 0.1 KB.
   // 967 since 2026-12-26: an embedded map draws the route and layers with the app's own code (lib/routeLine.ts,
   // post/embedLayers.ts); no new code for the app, but shared with /post.js it splits into more files, which zip larger:
   // 963.2 KB (release/v0.53.0 as built here) to 966.0 KB.
