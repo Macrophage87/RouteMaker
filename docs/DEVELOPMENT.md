@@ -6669,6 +6669,9 @@ puts it, at most two presses away.
   id. Worked out over every place once per whole zoom, so panning never regroups. A press on "+N" zooms to where it
   splits (`app/signPress.ts` finds the nearest sign within 44 px and leaves the route and other signs their presses). The
   signs are under the route, and a town or station name can print over one.
+- **Links for places to see** (the owner, 2026-12-26: "Add links to more information for all the attractions";
+  `lib/stopCard.ts` `sightLinks`): the card and Plan's list link the website (`web`) and the Wikipedia article
+  (`w`); with neither, a DuckDuckGo search for the name and its town (`c`), and nothing about the rider.
 - **Ghost bikes** (the owner, 2026-12-26: "Don't drop the ghost bikes, but they should be something other than
   siteseeing"; `lib/ghostBikes.ts`, `app/GhostBikesOverlay.ts`): `amenity-data/ghost-bikes.json`, fetched when the
   map first reaches zoom 14, in every mode with no switch. The card's title is the person's name where it is known,

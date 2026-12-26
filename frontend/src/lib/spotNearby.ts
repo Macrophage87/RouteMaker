@@ -24,7 +24,7 @@ import { metroPlaces, waterPlaces, type NearestPlace } from "./nearest.ts";
 import { categoryOf, type SightPlace } from "./places.ts";
 import { repairDetails, type RepairPlace } from "./repair.ts";
 import type { Station } from "./railStations.ts";
-import type { StopCardWords } from "./stopCard.ts";
+import { sightLinks, type StopCardWords } from "./stopCard.ts";
 import { REPAIR_CAUTION } from "./stopWords.ts";
 import type { WaterPoint } from "./waterRestrooms.ts";
 import { t } from "./i18n.ts";
@@ -164,7 +164,7 @@ export function sightSpotPlaces(places: readonly SightPlace[]): SpotPlace[] {
     kindText: categoryOf(place).one,
     label: place.name || null,
     icon: "star" as const,
-    words: (far: string) => ({ title: place.name, lines: [`${categoryOf(place).one}.`, far], website: place.website }),
+    words: (far: string) => ({ title: place.name, lines: [`${categoryOf(place).one}.`, far], links: sightLinks(place) }),
   }));
 }
 

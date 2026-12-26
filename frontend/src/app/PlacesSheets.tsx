@@ -1,13 +1,13 @@
 // v0.7.0's place sheets: Go's Repair and Sights (behind the More chip; the owner, 2026-10-14: "Make sure that go
 // stays clean, but they can find it there. Plan can have more complexity"), and Plan's Places to see. Each list
 // is lettered as the map's markers are (lib/letteredPlaces.ts); a Go row has Ride here first, as Eat's and Water's rows do,
-// and Show on map, which opens the place's card on the map (what's there, its website: lib/stopCard.ts). App.tsx keeps
+// and Show on map, which opens the place's card on the map (what's there, its links: lib/stopCard.ts). App.tsx keeps
 // the state; the lists are lib/repair.ts's and lib/places.ts's.
 import { useId, useMemo, useRef } from "react";
 import type { Map as MapLibreMap } from "maplibre-gl";
 import { setSource, stopCard, useMap } from "./mapOverlay.ts";
 import { foodWords, repairWords } from "../lib/stopWords.ts";
-import type { StopActionFor } from "../lib/stopCard.ts";
+import { sightLinks, type StopActionFor } from "../lib/stopCard.ts";
 import { Icon } from "../Icon.tsx";
 import { SheetFrame } from "../Sidebar.tsx";
 import { placeLetter, SHOW_ALL_ON_MAP } from "../lib/letteredPlaces.ts";
@@ -215,11 +215,11 @@ export function PlacesSheet(props: PlacesSheetProps) {
                     {t("Add as stop")}
                   </button>
                 )}
-                {r.place.website && (
-                  <a className="food-web" href={r.place.website} target="_blank" rel="noopener noreferrer" aria-label={t("Website: {place} (opens in a new tab)", { place: r.place.name })}>
-                    {t("Website")}
+                {sightLinks(r.place).map((link) => (
+                  <a key={link.text} className="food-web" href={link.href} target="_blank" rel="noopener noreferrer" aria-label={link.label}>
+                    {link.text}
                   </a>
-                )}
+                ))}
               </span>
             </li>
           ))}

@@ -331,9 +331,107 @@ def test_the_counts_are_kept_until_wikidata_is_asked_again(tmp_path, monkeypatch
 
     mod.main(["--pbf", str(src), "--out", str(out)])
     assert counts() == {"n1": 4, "n15": 3, "w10": None}
-    monkeypatch.setattr(mod, "_ask_wikidata", lambda query: _answer({"Q5": 9}))
+    monkeypatch.setattr(
+        mod, "_ask_wikidata", lambda q: _answer({"Q5": 9}) if "sitelinks" in q else _rows()
+    )
     mod.main(["--pbf", str(src), "--out", str(out), "--wikidata"])
     assert counts() == {"n1": 9, "w10": None}
+
+
+def _rows(*rows):
+    return {"results": {"bindings": [{k: {"value": v} for k, v in r.items()} for r in rows]}}
+
+
+def test_a_title_stands_for_its_name_but_never_a_town():
+    assert mod.name_key("The Freeman Store & Musée") == "freeman store and musee"
+    assert "christ church" in mod.title_keys("Christ Church (Alexandria, Virginia)")
+    assert "salem church" in mod.title_keys("Salem Church, Fredericksburg")
+    assert mod.title_keys("Fort Hunt, Virginia") == set()
+
+
+def _museum(osm, name, lon=-77.0, **more):
+    return mod.Place(osm, lon, 38.9, "museum", name, **more)
+
+
+def test_articles_come_from_the_item_then_the_tag_then_an_equal_name_nearby():
+    places = [
+        _museum("n1", "Tagged", wikidata="Q1"),
+        _museum("n2", "By title", article="Real one"),
+        _museum("n3", "Dead title", article="Gone"),
+        _museum("n4", "Rail Museum"),
+        _museum("n5", "Rail Museum", lon=-77.02),
+        _museum("n6", "Statue"),
+        _museum("n7", "Twin"),
+        _museum("n8", "No article", wikidata="Q8"),
+    ]
+
+    def ask(query):
+        if "wd:Q1 " in query:
+            return _rows({"w": "http://www.wikidata.org/entity/Q1", "t": "First (museum)"})
+        if '"Real one"@en' in query:
+            return _rows({"t": "Real one"})
+        assert "wikibase:box" in query and "Point(-77.510 " in query or "Point(-77.010 " in query
+        return _rows(
+            {"t": "Rail Museum", "at": "Point(-77.004 38.9)"},
+            # 260 m off: near enough for the whole name, not for part of a title.
+            {"t": "Statue (Fairbanks)", "at": "Point(-77.003 38.9)"},
+            {"t": "Twin", "at": "Point(-77.0 38.9)"},
+            {"t": "Twin (Ohio)", "at": "Point(-77.0 38.9)"},
+            {"t": "No article", "at": "Point(-77.0 38.9)"},
+        )
+
+    assert mod.find_articles(places, ask) == {
+        "n1": "First (museum)",
+        "n2": "Real one",
+        "n4": "Rail Museum",
+    }
+
+
+def test_a_place_with_no_link_has_the_town_to_search_with():
+    towns = [
+        mod.Town("Village", -77.001, 38.9),
+        mod.Town("Big City", -77.05, 38.9, city=True),
+        mod.Town("Hamlet", -78.0, 38.9),
+    ]
+    places = [
+        _museum("n1", "Site", website="https://example.org", town="Tagged"),
+        _museum("n2", "Article", town="Tagged"),
+        _museum("n3", "Addressed", town="Tagged"),
+        _museum("n4", "Near the city"),
+        _museum("n5", "Far out", lon=-78.01),
+        _museum("n6", "In DC", town="Washington"),
+    ]
+    points = mod.document(mod.with_links(places, {"n2": "Article"}, towns))["points"]
+    assert [(p.get("w"), p.get("c")) for p in points] == [
+        (None, None),
+        ("Article", None),
+        (None, "Tagged"),
+        (None, "Big City"),
+        (None, "Hamlet"),
+        (None, "Washington DC"),
+    ]
+
+
+def test_a_url_tag_is_a_website_and_the_town_and_the_article_are_read():
+    tags = {"tourism": "museum", "name": "X", "url": "https://example.org"}
+    p = mod.classify("n1", {**tags, "addr:city": "Luray", "wikipedia": "en:A_b#c"}, *IN)
+    assert (p.website, p.town, p.article) == ("https://example.org", "Luray", "A b")
+    assert mod.classify("n1", {**tags, "wikipedia": "fr:Musée"}, *IN).article is None
+
+
+def test_the_extracts_towns_are_read(tmp_path, capsys):
+    pytest.importorskip("osmium")
+    src = tmp_path / "tiny.osm"
+    town = (
+        '<node id="900" version="1" lat="38.9" lon="-77.2">'
+        '<tag k="place" v="town"/><tag k="name" v="Vienna"/></node>'
+    )
+    src.write_text(OSM.replace(' <node id="1"', f' {town}\n <node id="1"', 1))
+    out = tmp_path / "places.json"
+    mod.main(["--pbf", str(src), "--out", str(out)])
+    points = json.loads(out.read_text())["points"]
+    assert points and all(p["c"] == "Vienna" for p in points if "web" not in p)
+    assert "with a web search only" in capsys.readouterr().out
 
 
 # A U-shaped garden (a horseshoe round a pond): box -77.020..-77.000 x 38.900..38.910 with the
@@ -410,7 +508,9 @@ def test_bundled_file_is_well_formed(monkeypatch):
         seen.add(p["id"])
         assert mod.water.in_coverage(p["x"], p["y"])
         assert p["k"] in mod.CATEGORIES and p["n"].strip()
-        assert set(p) <= {"id", "x", "y", "k", "n", "h", "web", "cv", "s"}
+        assert set(p) <= {"id", "x", "y", "k", "n", "h", "web", "cv", "s", "w", "c"}
+        # Every card has a link: a website, an article, or a web search with the town.
+        assert ("c" in p) == ("web" not in p and "w" not in p)
         assert p.get("s", 1) >= 1
     # Known the world over; without the counts the map cannot tell what to show first.
     assert max(p.get("s", 0) for p in doc["points"] if p["n"] == "Washington Monument") > 20

@@ -601,13 +601,14 @@ item metadata, the licence texts verbatim) are in the fixture READMEs named belo
   Department of State's public records presentation,
   <https://soe.dos.state.fl.us/pdf/GC_Presentation-Public_Records-Final_20191210.pdf>). Published in the public data release.
 
-## Wikidata (how well known a place is)
+## Wikidata (how well known a place is, and its article)
 
 - Dataset: Wikidata's count of the Wikipedias and sister wikis covering an item (`wikibase:sitelinks`),
   from its query service, <https://query.wikidata.org/>, for the items OpenStreetMap's `wikidata`
-  tags name; retrieved 2026-12-26.
-- Use: which places to see the map shows first, and which peaks count as one
-  (`scripts/build_places.py --wikidata`; `s` in `frontend/src/amenity-data/places.json`).
+  tags name, and the titles of the English Wikipedia articles on them, or on a place of the same name
+  at the same spot; retrieved 2026-12-26.
+- Use: which places to see the map shows first, which peaks count as one, and the Wikipedia link on a
+  place's card (`scripts/build_places.py --wikidata`; `s` and `w` in `frontend/src/amenity-data/places.json`).
 - Licence: CC0 (<https://www.wikidata.org/wiki/Wikidata:Licensing>). No credit is required.
 
 ## Recreation.gov (campsites)

@@ -52,6 +52,10 @@ export interface SightPlace {
   covered?: true;
   /** How many Wikipedias and sister wikis cover it (the file's "s"): the map's best known first. */
   wikis?: number;
+  /** Its English Wikipedia article's title (the file's "w"). */
+  article?: string;
+  /** With neither a website nor an article, the town for a web search (the file's "c"). */
+  town?: string;
 }
 
 const text = (value: unknown): string | undefined => (typeof value === "string" && value.trim() ? value.trim() : undefined);
@@ -75,6 +79,8 @@ export function parsePlaces(value: unknown): SightPlace[] | null {
     if (website && /^https?:\/\//i.test(website)) place.website = website;
     if (raw.cv === 1 && category === "bridge") place.covered = true;
     if (Number(raw.s) > 0) place.wikis = Number(raw.s);
+    place.article = text(raw.w);
+    place.town = text(raw.c);
     out.push(place);
   }
   return out;

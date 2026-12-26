@@ -159,15 +159,15 @@ Latest refresh (2026-12-25, `scripts/refresh_places.py` run on the cloud box by 
 places.json and ghost-bikes.json were made again on 2026-12-26, not from an extract: the 2026-12-25
 file's places kept their figures, and their tags (peak or waterfall, ghost bike, Wikidata item) were
 read by element id from the Overpass API that day (its data of 2026-12-26 14:25 UTC), as were the
-ghost bikes, then put through `scripts/build_places.py`'s own rules. The counts are Wikidata's of the
-same day. The rule against places inside airports, military sites and prisons was not run on ghost
+ghost bikes, then put through `scripts/build_places.py`'s own rules. The counts and articles are Wikidata's
+of the same day, and the towns were read from Overpass too. The rule against places inside airports, military sites and prisons was not run on ghost
 bikes that were not in the old file. The next refresh builds both from the extract.
 
 | File | Entries | Bytes | sha256 |
 |---|---|---|---|
 | water-restrooms.json | 5,623 | 371,582 | `661572757485521c1f96ebca89b6fa36e7f02c148fb884d923f90a73972d6dcc` |
 | food.json | 35,835 | 5,151,477 | `5b5429781002148f73aba3de1f21cdf6cee73e092543778f3576a30793d4e6f9` |
-| places.json (2026-12-26, above) | 4,716 | 508,774 | `a7ecf3f712e96a19aca4c92bd7bc7fa6d48604e7d0273fd728743e48527ade67` |
+| places.json (2026-12-26, above) | 4,716 | 587,442 | `df0a90ce51d4b8185e6e39e95803e7eaf5d305577f13824183567e9428955282` |
 | ghost-bikes.json (2026-12-26, above) | 84 | 51,845 | `91b5d245d573f8db929c150040abaf5aa04d5960772d93f1ec6df714b4754b97` |
 | trail-miles.json (2026-12-26, below) | 203 markers | 100,461 | `6a4c61e579554fd423b8183a0ecdf0082a7924061c838b8d4cc0511c4a34c168` |
 | bike-parking.json | 8,827 | 468,941 | `1eb6cb28a57f9d5dbdbef615f7bb7e0c7c103f0ba34f8c9549aa2e032829327e` |
@@ -303,9 +303,17 @@ One place per line, short keys:
 | `k` | category: `museum`, `historic`, `lighthouse`, `garden`, `viewpoint`, `market`, `zoo`, `nature`, `bridge`, `drink` |
 | `n` | `name`; a covered bridge's `bridge:name` where it has one |
 | `h` | `opening_hours`, as mapped |
-| `web` | `website` (or `contact:website`), only an `http(s)://` address |
+| `web` | `website` (or `contact:website`, or `url`), only an `http(s)://` address |
 | `cv` | `1` on a covered bridge (`bridge=covered`), left out otherwise: the Scenic layer (v0.8.0, `src/lib/scenicLayer.ts`) draws the covered bridges and the viewpoints from this file |
 | `s` | how many Wikipedias and sister wikis cover the place (Wikidata's sitelinks count for its OSM `wikidata` item), left out at none: the map shows the best known first |
+| `w` | the title of its English Wikipedia article, where one is known |
+| `c` | with no `web` or `w`, the town that goes with its name in the card's web search |
+
+Every place has a link (2026-12-26): 1,048 a website, 771 an article (320 of them both), 3,217 only the web
+search. An article comes from the place's Wikidata item or `wikipedia` tag; 65 are matched by an equal name
+within 500 m, or 150 m where the title says more than the name. All 66 first found were read against
+Wikidata's description and position: 65 are the place (a farmers market's is on the neighborhood it is in), and
+the 150 m came from the wrong one, a statue.
 
 A peak is kept only when at least 3 wikis cover it (`PEAK_WIKIS`, our default, unmeasured); the other
 3,250 named peaks of 2026-12-25 are left out, and every named waterfall is kept.
@@ -364,8 +372,8 @@ To rebuild, on the build host, from the repository root:
     .venv311/bin/python scripts/build_places.py \
         --pbf <DATA_ROOT>/extracts/source.osm.pbf [--wikidata]
 
-Without `--wikidata` each place keeps the count in the file; with it the counts are asked for again
-(network), which a map with a new area needs, or its places have none and its peaks are left out.
+Without `--wikidata` each place keeps the count and the article in the file; with it both are asked for
+again (network, about 130 questions), which a map with a new area needs, or its places have none and its peaks are left out.
 
 It prints the places by category, how many were left out inside airports,
 military sites and prisons, and the file's size. Record the counts, size and

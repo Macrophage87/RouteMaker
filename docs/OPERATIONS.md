@@ -8585,8 +8585,8 @@ already in the file are kept, with their old date. Add `--campgrounds` each spri
 Recreation.gov's campgrounds again (about 250 MB, no key), and read the pages in
 `agency-campsites.json` again then, those behind its `leave_out` too (a closed campground may be
 open again). A new cut with under 80% of the last one's campgrounds is refused, and the old kept. Add `--wikidata` when the map gains
-an area, and otherwise now and then, to ask Wikidata how well known each place to see is (network, no
-key): without it each place keeps the count it has, and new ones have none, so a new area's peaks are
+an area, and otherwise now and then, to ask Wikidata how well known each place to see is and for its Wikipedia article (network, no
+key): without it each place keeps the count and article it has, and new ones have none, so a new area's peaks are
 left out and its best known places do not show first. An incomplete answer stops the build. The cloud
 box runs without it. The extract's day is the file's modified day
 (the day the rebuild downloaded and clipped it); give `--extract-date YYYY-MM-DD` when a copy lost
