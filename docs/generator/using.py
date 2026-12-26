@@ -290,6 +290,13 @@ you share live, when the server keeps it for 2 minutes.</li>
 
 """
 
+# The junctions' prices on the phone need a map built by v0.52.0 or later (`pipeline.offline_junctions`).
+PHONE_JUNCTIONS = next_map(
+    "0.52.0",
+    ", and goes by each stretch's stress alone; from the next map update it counts hard junctions too",
+    ", but it counts hard junctions",
+)
+
 PLAN = f"""<h2 id="plan">Plan</h2>
 <p>Plan is the full planner: build the route point by point, choose how it should ride, and read its
 directions, elevation and junctions before you go. On a phone it is a sheet with Go's handle: drag it down to
@@ -435,21 +442,28 @@ dirt bikes; a permit may be required.{next_map("0.50.0", " It does nothing until
 <li><strong>Rider and bike weight</strong> (Settings, Riding) makes climbs cost what they cost you;
 it is kept private.</li>
 <li><strong>Map for no signal</strong> (Settings, Riding) says what is on this phone or computer; <strong>Manage</strong>
-opens a map of the areas, where you download, update or delete one area or all of them. With no signal, a ride finds its way back to the route
-anywhere in a downloaded area, and Go plans a new route there too, shown as an <strong>Offline route</strong>: planned
-on the phone, it does not know closures or traffic lights (our phone router prices only each stretch's stress), and it
+opens a map to tap: the areas, the long routes and what is on the phone, each to download, update or delete. Maps overlap; what two of them
+share is downloaded once. With no signal, a ride finds its way back to the route
+anywhere on a downloaded map, and Go plans a new route there too, shown as an <strong>Offline route</strong>: planned
+on the phone, it does not know closures or traffic lights{PHONE_JUNCTIONS}. It
 is planned again on the server once there is a signal. Go plans it only when the planner cannot be reached, for a bike
 of your own from place to place, at the ride type's own settings (not transit, a share bike, a loop, a set
 distance, or a moved stress slider or load). With no signal, the search finds
 Home, Work, favorites and recent places (kept on the phone while signed in, cleared on sign-out) and the downloaded
-area's streets and named places. Each is downloaded again when the map is rebuilt: with a signal, the phone checks
-in the background about twice a day (our default), and downloads only an area that changed, on Wi-Fi or a computer.
+maps' streets and named places.</li>
+<li><strong>Along your rides</strong> is the map of the rides you plan. On a route of 10 miles [16 km] or more, a line above
+Start offers what the phone lacks along it. With <strong>Add maps for rides I plan</strong> on (Manage; off at first), it is
+added on Wi-Fi by itself once a route has been on screen for 15 seconds, or when you start or save it; on mobile data or
+an iPhone, which does not say what it is on, you are still asked. It keeps up to 250 MB, or the limit you choose; past that, the parts used
+longest ago are deleted. Maps you downloaded yourself never are. These figures are our defaults.</li>
+<li><strong>Maps update when the map does:</strong> with a signal, the phone checks
+in the background about twice a day (our default), and downloads only what changed, on Wi-Fi or a computer.
 On mobile data, a data saver or an iPhone, Go and Plan say <strong>Map for no signal is out of date</strong>
-instead, with Update; Close hides it until a newer map. The maps hold map data only, nothing about you.</li>
+instead, with Update; Close hides it until a newer map. Which parts your rides used, and when, stays on the phone.</li>
 <li><strong>Avoid stairs on walks</strong> (Settings, Riding) keeps the walks of Walk, Run, Bikeshare and transit trips off
 flights of steps where a step-free way, such as a ramp or an elevator, is near. Off unless you turn it on; kept on
 this device.</li>
-<li><strong>Show bike lanes on high-stress roads</strong> (Layers, Traffic stress) draws the painted
+<li><strong>Show bike lanes on high-stress roads</strong> (Layers, Choose layers, Traffic stress) draws the painted
 lanes on LTS 4 and Avoid roads and counts them in the route's totals. Off unless you turn it on.</li>
 <li>When you are not signed in, a plan whose points are more than about 93 mi [150 km] apart asks
 you to confirm before it is planned.</li>
@@ -876,7 +890,7 @@ signal the phone finds a rough way back with its turns ("No signal: a rough way 
 offline."); it is planned again properly once the signal returns. After Go round, that way keeps off the road you marked
 closed. If there is none, the ride says "No way round found." and asks again once the signal returns, if the closed road is
 still ahead. The rough way back is drawn stretch by stretch
-in each one's stress color, so a calm path stays calm up to a busy crossing, and a sidewalk ridden as one is drawn as gray concrete, as on a planned route. An area downloaded in
+in each one's stress color, so a calm path stays calm up to a busy crossing, and a sidewalk ridden as one is drawn as gray concrete, as on a planned route. A map downloaded in
 <strong>Map for no signal</strong> (Settings, Riding) does the same beyond that mile.</li>
 <li><strong>Pauses to save battery:</strong> a ride pauses after 10 minutes staying in one place once you
 have arrived, and Roam after 10 minutes without moving; in a browser, either also pauses after 10 minutes out of
@@ -937,11 +951,24 @@ ride</a>.</li>
 WILDERNESS_ROUTES = next_map("0.50.0", "\nUntil the next map update, a route can still use a trail inside one.", "")
 
 MAP_LAYERS = f"""<h2 id="layers">Layers and the road panel</h2>
-<p>Layers turns the map's extras on and off: traffic stress, water and restrooms, stations, bikeshare,
-sights and trails. Each has its own key. Press and hold a road (or right-click it) to see why it got its stress
+<p>Under <strong>Show on the map</strong>, pick Standard, Simple, Trails, Training or Sightseeing.
+<strong>Choose layers</strong> has every switch, each with its own key. Press and hold a road (or right-click it) to see why it got its stress
 level.</p>
-{fig.USE_LAYERS}<h3>The map key</h3>
-<p>In Go, Layers opens with a short <strong>Map key</strong> in plain words: the stress levels, from "Calm:
+{fig.USE_LAYERS}<h3>Show on the map</h3>
+<ul>
+<li><strong>Standard</strong>: traffic stress, water and stations, plus the
+<a href="/about/trails.html#layers">layers your ride type adds</a>.</li>
+<li><strong>Simple</strong>: traffic stress alone.</li>
+<li><strong>Trails</strong>: traffic stress, water, mountain-bike trails and topo lines.</li>
+<li><strong>Training</strong>: traffic stress, water, climbs and interval stretches.</li>
+<li><strong>Sightseeing</strong>: Standard plus places to see, without your ride type's layers.</li>
+<li><strong>My map</strong>: change any switch and your own mix is kept here, on this device.</li>
+</ul>
+<p>In Plan, <strong>Save my map</strong> keeps My map under a name, up to 10, and <strong>Edit my maps</strong>
+renames or deletes them. Go lists them too. Signed in, they are on every device you sign in on. A layer's own
+settings, such as which climbs show, stay as you set them. The Mass Ride map has its switches alone.</p>
+<h3>The map key</h3>
+<p>In Go, Layers has a short <strong>Map key</strong> in plain words: the stress levels, from "Calm:
 comfortable for everyone" to "Best avoided". From zoom 15 the right half of a level's swatch is its half step. Under
 them, to read and not to tap, are the edges of an off-road path, a protected and a painted bike lane, and a Metro
 station's dot, colored by its line. Tap a level
@@ -1021,7 +1048,7 @@ road (LTS 3 or higher) crossing it, no sharp turn, and flat or uphill. Bollards 
 counted. A path or unpaved way that winds in a run of tight bends is left out (our default); a gentle curve, or a
 paved road, is not. A stretch lying mostly along a longer one ridden the same way (a loop road's
 sidepath) is left out, the longer kept. The pink deepens with the minutes, from pink through magenta to plum (pink to lavender on the dark map), in
-five bands the key lists: 3 to 5, 5 to 8, 8 to 12, 12 to 20 and 20 or more. Arrows mark one that holds one way only. There are 28,226 stretches in all (measured on the map built December 23, 2026).
+five bands the key lists: 3 to 5, 5 to 8, 8 to 12, 12 to 20 and 20 or more. Arrows mark one that holds one way only. There are 59,208 stretches in all (measured on the map built December 25, 2026).
 LTS 4 and Avoid roads are never one. With it on, <strong>Show intervals from</strong> picks 3, 5, 8, 12 or 20 minutes (our defaults),
 kept on this device. With a mouse, resting on a stretch shows a card: its length, rise and grade, about how many
 minutes, given as a rough guess with the speed it assumes (18 mph on the flat, slower up a climb; real speed

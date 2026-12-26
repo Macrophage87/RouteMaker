@@ -34,16 +34,19 @@ import {
   CLIMBS_LINE_SOURCE_ID,
   CLIMBS_SOURCE_ID,
   SHAPE_STEEPNESS,
+  CLIMB_CATEGORIES,
   addClimbs,
   climbLineLayer,
   climbLines,
   climbMarkerLayer,
   climbShown,
+  climbSummits,
   climbsFilter,
   readClimbsFrom,
   saveClimbsFrom,
   setClimbsFrom,
   type Climb,
+  type ClimbCategory,
 } from "./climbs.ts";
 import { CLIMBS_FROM_LABEL, CLIMBS_FROM_OPTIONS, ClimbsFromSelect, ClimbsLayerControls, ClimbsLegend } from "./climbsLegend.ts";
 import { haversineM, MAX_POINTS, type LonLat } from "./geo.ts";
@@ -272,11 +275,12 @@ test("that category and harder are shown, on the map and in words", () => {
   assert.equal(climbShown({ category: "3" }, "4"), true);
   assert.equal(climbShown({ category: "HC" }, "HC"), true);
   assert.equal(climbShown({ category: "1" }, "HC"), false);
-  assert.deepEqual(climbsFilter("3", false, true), ["<=", ["get", "rank"], 3]);
+  const near = ["<=", ["get", "rank"], ["-", ["zoom"], 7]];
+  assert.deepEqual(climbsFilter("3", false, true), ["all", ["<=", ["get", "rank"], 3], near]);
   // The owner, 2026-10-19: "optionally (default on) hide climbs on LTS 3+ roads".
-  assert.deepEqual(climbsFilter("3", true, true), ["all", ["<=", ["get", "rank"], 3], ["!=", ["get", "b"], true]]);
+  assert.deepEqual(climbsFilter("3", true, true), ["all", ["<=", ["get", "rank"], 3], near, ["!=", ["get", "b"], true]]);
   // Climbs on mountain-bike trails show only while the map draws the trails (review of 2026-10-19).
-  assert.deepEqual(climbsFilter("3", false, false), ["all", ["<=", ["get", "rank"], 3], ["!=", ["get", "s"], "mtb"]]);
+  assert.deepEqual(climbsFilter("3", false, false), ["all", ["<=", ["get", "rank"], 3], near, ["!=", ["get", "s"], "mtb"]]);
   assert.equal(climbShown({ category: "3", surface: "mtb" }, "4", false, false), false);
   assert.equal(climbShown({ category: "3", surface: "mtb" }, "4", false, true), true);
   assert.equal(climbShown({ category: "3", surface: "gravel" }, "4", false, false), true);
@@ -293,6 +297,18 @@ test("that category and harder are shown, on the map and in words", () => {
     layers: [climbLineLayer(), climbMarkerLayer()].map((l) => ({ ...l, filter: climbsFilter("4") })),
   };
   assert.deepEqual(spec.validateStyleMin(style as never), []);
+});
+
+test("the bigger the climb, the farther out it shows: HC from the widest zoom, each category one zoom further in", () => {
+  const drawnAt = (zoom: number, from: ClimbCategory) =>
+    CLIMB_CATEGORIES.filter((category) => {
+      const { filter } = spec.featureFilter(climbsFilter(from) as never, "layers.climbs-summit.filter");
+      const [feature] = climbSummits([climb({ category })]).features;
+      return filter({ zoom } as never, { type: 1, properties: feature.properties } as never);
+    }).join(" ");
+  assert.deepEqual([7, 8, 9, 10, 11, 12, 15].map((z) => drawnAt(z, "5")), ["HC", "HC 1", "HC 1 2", "HC 1 2 3", "HC 1 2 3 4", "HC 1 2 3 4 5", "HC 1 2 3 4 5"]);
+  assert.deepEqual([7, 9, 12].map((z) => drawnAt(z, "1")), ["HC", "HC 1", "HC 1"], "never one under the rider's choice");
+  assert.ok((climbMarkerLayer().minzoom as number) <= 7);
 });
 
 test("the layers are added with the choice and follow a change", () => {

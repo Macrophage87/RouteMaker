@@ -431,6 +431,32 @@ def write_offline_places(schema: str, places: Sequence) -> int:
     return written
 
 
+@stage_timing.step
+def write_offline_junctions(schema: str, barred: Iterable, signs: Iterable) -> tuple[int, int]:
+    """Write what the no-signal squares' junction prices need (`pipeline.offline_junctions`): the
+    roads closed to bicycles (way id, node ids, points, name) and the nodes' signs (node id, lon,
+    lat, `Sign`); the rows of each."""
+    validate_schema_name(schema)
+    refuse_live_schema(schema)
+    counts = [0, 0]
+    with connection.cursor() as cursor, connection.wrap_database_errors:
+        with cursor.copy(
+            f"COPY {schema}.offline_barred (osm_way_id, node_ids, geometry, name) FROM STDIN"
+        ) as copy:
+            for way_id, node_ids, points, name in barred:
+                line = ",".join(f"{lon} {lat}" for lon, lat in points)
+                copy.write_row((way_id, list(node_ids), f"SRID=4326;LINESTRING({line})", name))
+                counts[0] += 1
+        with cursor.copy(
+            f"COPY {schema}.offline_sign (node_id, kind, direction, minor, geometry) FROM STDIN"
+        ) as copy:
+            for node, lon, lat, sign in signs:
+                at = f"SRID=4326;POINT({lon} {lat})"
+                copy.write_row((node, sign.kind, sign.direction, sign.minor, at))
+                counts[1] += 1
+    return counts[0], counts[1]
+
+
 PLACE_COLUMNS = "name, kind, geometry"
 
 

@@ -1,7 +1,7 @@
 /**
  * The private-beta notice (OWNER-DECISIONS 360 and 382, FOLLOWUP-BETA-DEPLOY): a small
  * "Beta" chip in the map's bottom-left corner that opens a short note saying routing may
- * still use paths where bikes are not allowed until the next map update. It is for the
+ * still use paths where bikes are not allowed. It is for the
  * friends-and-family beta server only, so it is off unless the build was made with
  * VITE_BETA=1 (scripts/beta/ship-data.sh --build-frontend sets it); the local site is
  * byte-for-byte unchanged without it.
@@ -25,7 +25,7 @@ import { createElement as h, useId, useRef, useState, type ReactElement } from "
 import { t } from "./i18n.ts";
 import { installState } from "./installOffer.ts";
 
-export const BETA_BANNER_TEXT = t("Beta: until the next map update, routes may use some paths where bikes aren't allowed. Something wrong? Tell us on");
+export const BETA_BANNER_TEXT = t("Beta: routes may use some paths where bikes aren't allowed. Something wrong? Tell us on");
 
 export const BETA_DISCORD_TEXT = "Discord";
 

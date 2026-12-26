@@ -291,7 +291,8 @@ case "$1" in
     # and writes the census into HOME (/after). FAKE_DIR/places_fails: it fails;
     # places_fails_once: this once; places_replace: this once the rebuild replaces the extract
     # under it; places_hang: it goes on for a minute, or the seconds in it; places_fails_late: the
-    # first fails after that many seconds and the next hangs.
+    # first fails that many seconds after the build's own files are made (just before the wait for
+    # the places), noting when, and the next hangs.
     while [ $# -gt 0 ]; do
       [ "$1" = -v ] && case "$2" in
         *:/work) tree=${2%:/work} ;;
@@ -304,7 +305,8 @@ case "$1" in
     rm "$FAKE_DIR/places_fails_once" 2>/dev/null && exit 137
     if late=$(cat "$FAKE_DIR/places_fails_late" 2>/dev/null); then
       rm "$FAKE_DIR/places_fails_late"; touch "$FAKE_DIR/places_hang"
-      sleep "$late"; exit 1
+      for _ in $(seq 600); do grep -q build_climbs "$FAKE_DIR/calls.log" && break; sleep 0.1; done
+      sleep "$late"; date -u +%H:%M:%S >"$FAKE_DIR/places_failed_at"; exit 1
     fi
     if rm "$FAKE_DIR/places_replace" 2>/dev/null; then
       echo "a newer clip" >"$root/extracts/new"
@@ -3313,10 +3315,11 @@ def test_the_import_refuses_when_a_staging_schema_is_waiting(fake, result) -> No
     assert_nothing_installed(fake, result[1])
 
 
-def test_the_import_refuses_a_build_a_link_already_names(fake, result) -> None:
+@pytest.mark.parametrize("named", [BUILD, f"{BUILD}-1"])  # -1: a spot fixed copy of it
+def test_the_import_refuses_a_build_a_link_already_names(fake, result, named) -> None:
     _, data = result
-    (data / "tiles" / "ebike" / BUILD).mkdir(parents=True)
-    (data / "tiles" / "ebike" / "previous").symlink_to(BUILD)
+    (data / "tiles" / "ebike" / named).mkdir(parents=True)
+    (data / "tiles" / "ebike" / "previous").symlink_to(named)
 
     done = importing(fake, result)
 
@@ -4683,16 +4686,22 @@ def test_an_extract_without_its_record_is_still_sent(fake, home) -> None:
     assert listed == ["source.osm.pbf"]
 
 
-def test_an_import_keeps_only_this_builds_extract(fake, result) -> None:
+@pytest.mark.parametrize("served", ["20261002T000000Z", "20261002T000000Z-1"])
+def test_an_import_keeps_only_its_own_and_the_served_builds_extracts(fake, result, served) -> None:
+    """The served one is what spot_fix_routers reads until the swap."""
     _, data = result
-    older = data / "rebuild" / "cloud-extracts" / "20261001T000000Z"
-    older.mkdir(parents=True)
-    (older / "source.osm.pbf").write_text("old")
+    extracts = data / "rebuild" / "cloud-extracts"
+    for build in ("20261001T000000Z", "20261002T000000Z", BUILD):
+        (extracts / build).mkdir(parents=True)
+        (extracts / build / "source.osm.pbf").write_text("old")
+    (data / "tiles" / "standard").mkdir()
+    (data / "tiles" / "standard" / "current").symlink_to(served)
 
     done = importing(fake, result)
 
     assert done.returncode == 0, done.stdout + done.stderr
-    assert not (data / "rebuild" / "cloud-extracts").exists(), "an old run sent no extract"
+    # An old run sent no extract, so there is none of its own.
+    assert [p.name for p in extracts.iterdir()] == ["20261002T000000Z"]
 
 
 # --- the after-build files and new elevation tiles ------------------------------------
@@ -4862,9 +4871,9 @@ def test_places_that_hang_never_hold_the_map(fake, home) -> None:
     ]
 
 
-def went_home_without_places(fake, done) -> None:
+def went_home_without_places(fake, done, limit: int = 6) -> None:
     assert done.returncode == 0, done.stdout + done.stderr
-    said = "stopped at the 6 s limit, and the map goes on without them"
+    said = f"stopped at the {limit} s limit, and the map goes on without them"
     assert f"WARNING: no places from this run: {said}" in done.stdout
     out = fake.in_bucket("out")
     assert tar_names(out / "after-build.tar") == [
@@ -4878,13 +4887,16 @@ def went_home_without_places(fake, done) -> None:
     assert not places_running(fake)
 
 
-def held(done) -> int:
-    """Seconds from the wait for the places to the warning that there are none."""
+def held(done, since: str = "") -> int:
+    """Seconds from the wait for the places (or from `since`, HH:MM:SS) to the warning that there
+    are none."""
     at = [
         re.search(rf"(\d\d):(\d\d):(\d\d)Z?\]? .*{line}", done.stdout)
         for line in ("waiting for the places files", "WARNING: no places")
     ]
     assert all(at), done.stdout
+    if since:
+        at[0] = re.fullmatch(r"(\d\d):(\d\d):(\d\d)", since)
     began, ended = (int(m[1]) * 3600 + int(m[2]) * 60 + int(m[3]) for m in at)
     return (ended - began) % 86400
 
@@ -4900,15 +4912,18 @@ def test_a_docker_that_hangs_on_the_places_container_never_holds_the_map(fake, h
 
 
 def test_both_tries_at_the_places_share_one_limit(fake, home) -> None:
-    """The first fails just before the limit and the second hangs: not a second limit's wait."""
+    """The first fails half way to the limit and the second hangs: not a second limit's wait,
+    which would end a whole limit or more after the first failed. Half the limit is the slack a
+    slow box has, both for starting the second and for stopping it."""
     places_beside(fake, home, "doing\nsucceeded\n")
-    (fake.dir / "places_fails_late").write_text("5")
+    (fake.dir / "places_fails_late").write_text("10")
 
-    done, _ = box(fake, CLOUD_POLL_S="1", CLOUD_PLACES_LIMIT_S="6")
+    done, _ = box(fake, CLOUD_POLL_S="1", CLOUD_PLACES_LIMIT_S="20")
 
-    went_home_without_places(fake, done)
+    went_home_without_places(fake, done, limit=20)
     assert REFRESH.findall(fake.calls()) == ["places", "rebuild"]
-    assert held(done) <= 8
+    failed_at = (fake.dir / "places_failed_at").read_text().strip()
+    assert held(done, since=failed_at) < 20
 
 
 def places_running(fake) -> bool:
@@ -5250,7 +5265,9 @@ def test_contours_and_photon_are_built_beside_the_rebuild_and_come_home_checksum
     assert calls.index("import_photon") < calls.index("ALTER SCHEMA live RENAME TO staging")
     contours = next(line for line in calls.splitlines() if "build_contours.py" in line)
     work = fake.root / "home" / "cloud-runs" / "cloud-20261011"
-    assert "--memory 2g" in contours and f"{work}/extras/contours/work:/work" in contours
+    # Auto: 64 GiB less the 44G rebuild, PostGIS's 4G, the system's 2G and Photon's 3G.
+    assert "--memory 11264m --memory-swap 11264m" in contours, contours
+    assert f"{work}/extras/contours/work:/work" in contours
     assert "basemap" not in contours, "never the served basemap"
     assert "photon-dump-usa-1.0-latest.jsonl.zst.md5" in calls
     assert "--speed-time 120" in calls, "a stalled download gives up and resumes"
@@ -5273,11 +5290,105 @@ def test_contours_and_photon_are_built_beside_the_rebuild_and_come_home_checksum
 
 
 def test_with_the_extras_on_postgis_gives_up_their_caps(fake, home, extras_env) -> None:
-    # 64 GiB less the 44G rebuild, 2 GiB for the system, 2 GB contours and 3 GB Photon.
+    # Auto: the topo lines take what is left, so PostGIS keeps its 4G.
     override, _ = _box_settings(
         fake, home, 64 * 1024 * 1024, 8, "--contours", "--photon", **extras_env
     )
-    assert override["services"]["postgis"]["deploy"]["resources"]["limits"]["memory"] == "13312M"
+    assert override["services"]["postgis"]["deploy"]["resources"]["limits"]["memory"] == "4096M"
+
+
+def test_contours_memory_sets_the_topo_lines_cap_and_postgis_keeps_the_rest(
+    fake, home, extras_env
+) -> None:
+    # 64 GiB less the 44G rebuild, 2 GiB for the system, 4 GB contours and 3 GB Photon.
+    override, _ = _box_settings(
+        fake,
+        home,
+        64 * 1024 * 1024,
+        8,
+        "--contours",
+        "--photon",
+        "--contours-memory",
+        "4G",
+        **extras_env,
+    )
+    assert override["services"]["postgis"]["deploy"]["resources"]["limits"]["memory"] == "11264M"
+    contours = next(line for line in fake.calls().splitlines() if "build_contours.py" in line)
+    assert "--memory 4096m --memory-swap 4096m" in contours, contours
+
+
+def test_auto_contours_memory_stops_at_16g_on_a_large_box(fake, home, extras_env) -> None:
+    # 128 GiB: 128 - 44 - 2 is 82 GiB beside the rebuild; the topo lines take 16, PostGIS 66.
+    override, _ = _box_settings(fake, home, 128 * 1024 * 1024, 8, "--contours", **extras_env)
+    contours = next(line for line in fake.calls().splitlines() if "build_contours.py" in line)
+    assert "--memory 16384m" in contours, contours
+    assert override["services"]["postgis"]["deploy"]["resources"]["limits"]["memory"] == "67584M"
+
+
+def test_auto_contours_memory_under_12g_is_a_preflight_warning(fake, home, extras_env) -> None:
+    # 64 GiB with Photon: auto leaves the topo lines 11264 MiB.
+    done, _ = box_run(fake, home, "--contours", "--photon", **extras_env)
+    assert done.returncode == 0, done.stdout + done.stderr
+    assert "WARNING: the topo lines get 11264 MiB" in done.stdout
+    assert "pass --rebuild-memory 40G or a larger box" in done.stdout
+
+
+def test_auto_contours_memory_of_12g_or_more_has_no_warning(fake, home, extras_env) -> None:
+    done, _ = box_run(fake, home, "--contours", **extras_env)
+    assert done.returncode == 0, done.stdout + done.stderr
+    assert "WARNING: the topo lines get" not in done.stdout
+
+
+@pytest.mark.parametrize("cap", ["1G", "2047M"])
+def test_a_contours_memory_under_2g_is_refused(fake, home, extras_env, cap) -> None:
+    done, _ = box_run(fake, home, "--contours", "--contours-memory", cap, **extras_env)
+
+    assert done.returncode == 2
+    assert "--contours-memory must be at least 2G" in done.stderr
+    assert "build_contours.py" not in fake.calls()
+
+
+def test_contours_memory_without_contours_is_refused(fake, home, extras_env) -> None:
+    done, _ = box_run(fake, home, "--contours-memory", "8G", **extras_env)
+
+    assert done.returncode == 2
+    assert "--contours-memory goes with --contours" in done.stderr
+
+
+def test_a_resume_of_a_contours_run_takes_contours_memory_alone(fake, home, extras_env) -> None:
+    (fake.dir / "rebuild_now_fails").touch()
+    first, _ = box_run(fake, home, "--contours", **extras_env)
+    assert first.returncode != 0
+    (fake.dir / "rebuild_now_fails").unlink()
+
+    again, _ = box(fake, "--contours-memory", "8G", **extras_env)
+
+    assert again.returncode == 0, again.stdout + again.stderr
+    assert "goes with --contours" not in again.stderr
+
+
+def test_a_contours_memory_that_does_not_fit_is_refused(fake, home, extras_env) -> None:
+    done, _ = box_run(fake, home, "--contours", "--contours-memory", "20G", **extras_env)
+
+    assert done.returncode != 0
+    assert "the extras' 20480 MiB do not fit" in done.stdout + done.stderr
+    assert "build_contours.py" not in fake.calls()
+
+
+def test_box_extra_by_hand_caps_the_topo_lines_from_the_box_memory(fake, tmp_path) -> None:
+    def contours(**env: str) -> str:
+        (fake.dir / "calls.log").write_text("")
+        extra = REPO / "scripts" / "cloud" / "box-extra.sh"
+        done = fake.run(extra, "contours", str(REPO), "dc-baltimore", str(tmp_path / "x"), **env)
+        assert done.returncode == 0, done.stdout + done.stderr
+        (tmp_path / "x" / "contours.pmtiles").unlink()
+        return next(line for line in fake.calls().splitlines() if "build_contours.py" in line)
+
+    # The box's memory less 8 GiB, 2 GiB at least and 16 GiB at most; CLOUD_CONTOURS_MIB over all.
+    assert "--memory 16384m" in contours(CLOUD_MEMINFO=str(_meminfo(fake, 64 * 1024 * 1024)))
+    assert "--memory 12288m" in contours(CLOUD_MEMINFO=str(_meminfo(fake, 20 * 1024 * 1024)))
+    assert "--memory 2048m" in contours(CLOUD_MEMINFO=str(_meminfo(fake, 8 * 1024 * 1024)))
+    assert "--memory 3000m" in contours(CLOUD_CONTOURS_MIB="3000")
 
 
 def test_a_failed_extra_is_a_warning_and_the_map_still_comes_home(fake, home, extras_env) -> None:

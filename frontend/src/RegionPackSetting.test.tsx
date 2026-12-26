@@ -3,8 +3,11 @@ import { beforeEach, test } from "node:test";
 import assert from "node:assert/strict";
 import { createHash } from "node:crypto";
 import { act, useState } from "react";
+import { rowsOf as stored } from "./testSupport/browserStorage.ts";
 import { click, render } from "./testSupport/render.ts";
+import { cutSquares, filesOf, listing, madeNetwork, squareServer } from "./testSupport/squareMaps.ts";
 import { RegionPackDialog } from "./RegionPackDialog.tsx";
+import { RegionPackSetting } from "./RegionPackSetting.tsx";
 import { downloadPack, downloads, keptPacks, type KeptPack, type PackInfo, type PackList, type PackStore } from "./lib/regionPack.ts";
 
 const MB = 1024 * 1024;
@@ -35,46 +38,49 @@ const LIST: PackList = {
 };
 const kept = (id: string, bytes: number, name = id): KeptPack => ({ id, name, buildId: LIST.buildId, bytes, sha256: id, levelFactor: [1], key: id });
 
-const popout = (list: PackList | null, onPhone: KeptPack[]) =>
-  render(<RegionPackDialog open list={list} kept={onPhone} onClose={() => undefined} onKept={() => undefined} />);
+/** The popout with All areas open, no place known, so no area is picked. */
+async function popout(list: PackList | null, onPhone: KeptPack[]) {
+  const screen = await render(<RegionPackDialog open list={list} kept={onPhone} onClose={() => undefined} onKept={() => undefined} spot={() => null} />);
+  if (list) await click(screen.button("All areas"));
+  return screen;
+}
 
-/** Each row's words as shown: its number (none for one off the map), its name and its line. */
+/** Each row as shown: its name, its line and its buttons; those kept first, then every area. */
 const rows = (screen: Awaited<ReturnType<typeof popout>>) =>
-  [...screen.container.ownerDocument.querySelectorAll(".region-pack-list li")].map((li) => (li.textContent ?? "").replace(/\s+/g, " ").trim());
+  [...screen.container.ownerDocument.querySelectorAll(".region-pack-list li")].map((li) => [...li.children].map((el) => el.textContent).join(" | "));
+/** A button of the list of what is kept. */
+const inKept = (screen: Awaited<ReturnType<typeof popout>>, name: string) => [...screen.container.querySelectorAll<HTMLElement>("section button")].find((b) => b.getAttribute("aria-label") === name)!;
 
-test("nothing kept: says so, shows the map of the five areas, each with its size and Download, and Download all of them", async () => {
+test("nothing kept: the map of the areas, each with its size and Download, and no Download all", async () => {
   const screen = await popout(LIST, []);
-  const text = screen.text();
-  assert.match(text, /None on this phone/);
+  assert.equal(screen.all("heading", /On this phone/).length, 0);
   assert.ok(screen.get("img", "Map of the areas"));
   assert.deepEqual(rows(screen), [
-    "1Washington and Northern Virginia32 MBDownload",
-    "2Baltimore and Southern Maryland28 MBDownload",
-    "3Frederick to Cumberland17 MBDownload",
-    "4Greater Pittsburgh20 MBDownload",
-    "5Central Virginia and Shenandoah Valley29 MBDownload",
-    "Southwest Florida15 MBDownload",
+    "Washington and Northern Virginia 32 MB | Download",
+    "Baltimore and Southern Maryland 28 MB | Download",
+    "Frederick to Cumberland 17 MB | Download",
+    "Greater Pittsburgh 20 MB | Download",
+    "Central Virginia and Shenandoah Valley 29 MB | Download",
+    "Southwest Florida 15 MB | Download",
   ]);
   assert.ok(screen.button("Download Frederick to Cumberland"));
-  // Every area, Southwest Florida too: 141 MB.
-  assert.ok(screen.button("Download all (141 MB)"));
+  assert.equal(screen.all("button", /Download all|Long routes/).length, 0);
   assert.equal(screen.all("button", "Delete all").length, 0, "nothing to delete");
   assert.equal(screen.all("button", /Everything/).length, 0, "no whole-map pack");
 });
 
-test("two areas kept: what is on the phone, the map's date, Delete for each, Download all of the rest, and Delete all", async () => {
+test("two areas kept: what is on the phone, the map's date, Delete for each, and Delete all", async () => {
   const screen = await popout(LIST, [kept("dc-nova", 32 * MB), kept("pittsburgh", 20 * MB)]);
   const text = screen.text();
   assert.match(text, /On this phone: 52 MB/);
   assert.match(text, /Map of Dec 20, 2026/);
-  assert.ok(screen.button("Delete Washington and Northern Virginia"));
-  assert.ok(screen.button("Delete Greater Pittsburgh"));
+  assert.ok(inKept(screen, "Delete Washington and Northern Virginia"));
+  assert.ok(inKept(screen, "Delete Greater Pittsburgh"));
   assert.ok(screen.button("Download Baltimore and Southern Maryland"));
-  assert.ok(screen.button("Download all (89 MB)"));
   assert.ok(screen.button("Delete all"));
 });
 
-test("every area kept: no Download all", async () => {
+test("every area kept: nothing to download", async () => {
   const screen = await popout(
     LIST,
     LIST.packs.map((p) => kept(p.id, p.bytes)),
@@ -83,9 +89,9 @@ test("every area kept: no Download all", async () => {
   assert.ok(screen.button("Delete all"));
 });
 
-test("a pack kept from an earlier map is listed, unnumbered, with its Delete, until today's are in", async () => {
+test("a pack kept from an earlier map is listed first, with its Delete, until today's are in", async () => {
   const screen = await popout(LIST, [kept("all", 70 * MB, "Everything")]);
-  assert.equal(rows(screen).at(-1), "EverythingOlder mapUpdateDelete");
+  assert.equal(rows(screen)[0], "Everything Older map | Update | Delete");
   assert.ok(screen.button("Update Everything (77 MB)"), "the three packs standing for it");
   assert.ok(screen.button("Delete Everything"));
   assert.ok(screen.button("Download Washington and Northern Virginia"));
@@ -98,7 +104,7 @@ test("no signal: the kept areas are still shown and can be deleted", async () =>
   assert.equal(screen.all("button", /^Download/).length, 0);
 });
 
-test("while Download all runs, it says so and the areas being fetched wait (none kept twice); a kept area can still be deleted", async () => {
+test("while several download, the areas being fetched wait (none kept twice); a kept area can still be deleted", async () => {
   let land!: () => void;
   const held = new Promise<void>((done) => (land = done));
   const fetcher = (async () => {
@@ -109,10 +115,9 @@ test("while Download all runs, it says so and the areas being fetched wait (none
   const missing = LIST.packs.filter((p) => p.id !== "dc-nova");
   const done = missing.map((p) => downloadPack(p, LIST, fetcher, store));
   const screen = await popout(LIST, [kept("dc-nova", 32 * MB)]);
-  assert.equal(screen.button("Downloading…").getAttribute("aria-disabled"), "true", "marked, not disabled, so focus stays");
-  assert.equal(screen.button("Download Greater Pittsburgh").getAttribute("aria-disabled"), "true");
+  assert.equal(screen.button("Download Greater Pittsburgh").getAttribute("aria-disabled"), "true", "marked, not disabled, so focus stays");
   assert.match(screen.text(), /Waiting…/);
-  const del = screen.button("Delete Washington and Northern Virginia");
+  const del = inKept(screen, "Delete Washington and Northern Virginia");
   assert.equal(del.getAttribute("aria-disabled"), "false");
   await act(async () => {
     land();
@@ -156,7 +161,7 @@ const serving = (served: Record<string, string>, gate: Promise<void> = Promise.r
 /** The popout as Settings holds it: what is kept read again after each change. */
 function Popout({ list, fetcher, store }: { list: PackList | null; fetcher: typeof fetch; store: PackStore }) {
   const [onPhone, setOnPhone] = useState(() => keptPacks());
-  return <RegionPackDialog open list={list} kept={onPhone} onClose={() => undefined} onKept={() => setOnPhone(keptPacks())} fetcher={fetcher} store={store} />;
+  return <RegionPackDialog open list={list} kept={onPhone} onClose={() => undefined} onKept={() => setOnPhone(keptPacks())} fetcher={fetcher} store={store} spot={() => null} />;
 }
 
 /** Let the downloads under way land, and the popout show it. */
@@ -175,9 +180,8 @@ test("a kept area of an older map says so, and Update fetches the new one now, t
   const newer = listOf({ "dc-nova": "dc of Dec 20" });
   const screen = await render(<Popout list={newer} fetcher={serving({ "dc-nova": "dc of Dec 20" }, gate)} store={store} />);
 
-  assert.equal(rows(screen)[0], "1Washington and Northern VirginiaOlder mapUpdateDelete");
-  assert.ok(screen.button("Update all (32 MB)"), "the first button updates while one is out of date");
-  assert.equal(screen.all("button", /^Download all/).length, 0);
+  assert.equal(rows(screen)[0], "Washington and Northern Virginia Older map | Update | Delete");
+  assert.equal(screen.all("button", /^Update all/).length, 0, "one alone: its own Update");
 
   const update = screen.button("Update Washington and Northern Virginia (32 MB)");
   update.focus();
@@ -188,12 +192,11 @@ test("a kept area of an older map says so, and Update fetches the new one now, t
 
   land();
   await settle();
-  assert.equal(rows(screen)[0], "1Washington and Northern VirginiaOn this phone · 32 MBDelete");
+  assert.equal(rows(screen)[0], "Washington and Northern Virginia 32 MB | Delete");
   assert.match(screen.text(), /Kept on this phone\./);
   assert.equal(text(store.bytes.get("dc-nova")), "dc of Dec 20");
   assert.equal(screen.all("button", /^Update/).length, 0);
   assert.equal(screen.container.ownerDocument.activeElement, screen.button("Delete Washington and Northern Virginia"), "Update gone: the focus on its Delete");
-  assert.ok(screen.button("Download all (109 MB)"));
 });
 
 test("a new map whose checksum does not match is not kept: the old one stays and it can be tried again", async () => {
@@ -202,11 +205,11 @@ test("a new map whose checksum does not match is not kept: the old one stays and
   await downloadPack(older.packs[0], older, serving({ "dc-nova": "dc of Dec 18" }), store);
   const newer = listOf({ "dc-nova": "dc of Dec 20" });
   const screen = await render(<Popout list={newer} fetcher={serving({ "dc-nova": "cut off mid-way" })} store={store} />);
-  await click(screen.button("Update all (32 MB)"));
+  await click(screen.button("Update Washington and Northern Virginia (32 MB)"));
   await settle();
   assert.match(screen.text(), /Could not download it\. Try again with a signal\./);
   assert.equal(text(store.bytes.get("dc-nova")), "dc of Dec 18");
-  assert.equal(rows(screen)[0], "1Washington and Northern VirginiaOlder mapUpdateDelete");
+  assert.equal(rows(screen)[0], "Washington and Northern Virginia Could not download it. Try again with a signal. | Update | Delete");
 });
 
 test("Delete takes the bytes off the phone, with any a pack from an earlier map left behind", async () => {
@@ -221,26 +224,28 @@ test("Delete takes the bytes off the phone, with any a pack from an earlier map 
   await click(screen.button("Delete Washington and Northern Virginia"));
   await settle();
   assert.deepEqual([...store.bytes.keys()], ["pittsburgh"]);
-  assert.equal(rows(screen)[0], "1Washington and Northern Virginia32 MBDownload");
-  assert.match(screen.text(), /On this phone: 1 KB/);
+  assert.deepEqual(rows(screen), ["Greater Pittsburgh 20 MB | Delete"]);
+  assert.match(screen.text(), /On this phone: 20 MB/);
 
   store.bytes.set("pack", buffer("v0.27.0's one pack"));
-  await click(screen.button("Delete all"));
+  await click(screen.button("Delete Greater Pittsburgh"));
   await settle();
   assert.equal(store.bytes.size, 0, "nothing left in the database");
-  assert.match(screen.text(), /None on this phone/);
+  assert.equal(screen.all("heading", /On this phone/).length, 0);
 });
 
 test("a download that fails leaves nothing behind", async () => {
   const store = memoryStore();
   const list = listOf({ "dc-nova": "dc" });
   const screen = await render(<Popout list={list} fetcher={serving({ "dc-nova": "half of dc" })} store={store} />);
+  await click(screen.button("All areas"));
   await click(screen.button("Download Washington and Northern Virginia"));
   await settle();
   assert.match(screen.text(), /Could not download it\. Try again with a signal\./);
   assert.equal(store.bytes.size, 0);
   assert.deepEqual(keptPacks(), []);
-  assert.equal(rows(screen)[0], "1Washington and Northern Virginia32 MBDownload");
+  assert.equal(rows(screen)[0], "Washington and Northern Virginia Could not download it. Try again with a signal. | Download");
+  await screen.unmount();
 
   // No room: the half-written pack is taken out again.
   const full: PackStore = {
@@ -251,13 +256,14 @@ test("a download that fails leaves nothing behind", async () => {
     },
   };
   const again = await render(<Popout list={list} fetcher={serving({ "dc-nova": "dc" })} store={full} />);
-  await click(again.all("button", "Download Washington and Northern Virginia").at(-1)!);
+  await click(again.button("All areas"));
+  await click(again.button("Download Washington and Northern Virginia"));
   await settle();
   assert.match(again.text(), /Not enough room on this phone\./);
   assert.equal(store.bytes.size, 0);
 });
 
-test("deleting a pack kept from an earlier map, whose row goes with it, leaves the focus on a button, not the page", async () => {
+test("deleting a pack kept from an earlier map, whose row goes with it, leaves the focus in the popout, not on the page", async () => {
   const store = memoryStore();
   const older: PackList = { ...LIST, buildId: "20261101T120000Z", packs: [{ ...packOf("all", "Everything", 70, area(-80.53, 37.1, -76.02, 41.18)), sha256: sha("everything") }] };
   assert.equal(await downloadPack(older.packs[0], older, serving({ all: "everything" }), store), "kept");
@@ -269,11 +275,10 @@ test("deleting a pack kept from an earlier map, whose row goes with it, leaves t
   await settle();
   assert.equal(screen.all("button", "Delete Everything").length, 0, "the row went with its pack");
   const focused = screen.container.ownerDocument.activeElement;
-  assert.equal(focused?.tagName, "BUTTON", `the focus is on ${focused?.tagName}`);
-  assert.equal(focused, screen.button(/^Download all/));
+  assert.equal(focused, screen.get("heading", "Map for no signal"), "nothing kept: the popout's own heading");
 });
 
-test("no signal: deleting an area, whose row goes with it, leaves the focus on Delete all, then on Close", async () => {
+test("no signal: deleting an area, whose row goes with it, leaves the focus on the list's heading, where Enter deletes no more", async () => {
   const store = memoryStore();
   const today = listOf({ "dc-nova": "dc", pittsburgh: "pgh" });
   const served = serving({ "dc-nova": "dc", pittsburgh: "pgh" });
@@ -282,17 +287,32 @@ test("no signal: deleting an area, whose row goes with it, leaves the focus on D
   const screen = await render(<Popout list={null} fetcher={served} store={store} />);
   const focused = () => screen.container.ownerDocument.activeElement;
 
-  const first = screen.button("Delete Washington and Northern Virginia");
+  const first = inKept(screen, "Delete Washington and Northern Virginia");
   first.focus();
   await click(first);
   await settle();
   assert.equal(screen.all("button", "Delete Washington and Northern Virginia").length, 0, "the row went with its pack");
-  assert.equal(focused(), screen.button("Delete all"));
+  assert.equal(focused(), screen.get("heading", "On this phone: 20 MB"));
 
   const last = screen.button("Delete Greater Pittsburgh");
   last.focus();
   await click(last);
   await settle();
-  assert.equal(screen.all("button", "Delete all").length, 0, "nothing left to delete");
-  assert.equal(focused(), screen.button("Close"));
+  assert.equal(focused(), screen.get("heading", "Map for no signal"));
+});
+
+test("Settings opened on Wi-Fi: a kept map whose bytes the browser cleared is fetched again", async () => {
+  const files = filesOf(cutSquares(madeNetwork(20, 20)));
+  const list = listing(files, [{ id: "west", name: "West", squares: Object.keys(files) }]);
+  const now = squareServer({ files, list });
+  const real = globalThis.fetch;
+  globalThis.fetch = now.fetcher;
+  Object.defineProperty(navigator, "connection", { configurable: true, value: { type: "wifi" } });
+  localStorage.setItem("routemaker.regionPacks", JSON.stringify([{ ...kept("west", 5, "West"), buildId: list.build_id, sha256: "", kind: "area", squares: list.squares }]));
+  await render(<RegionPackSetting idBase="maps" />);
+  await act(async () => new Promise((r) => setTimeout(r, 100)));
+  await settle();
+  assert.deepEqual([...now.asked].sort(), Object.keys(files).sort());
+  assert.equal(stored("routemaker-region-pack", "pack").length, now.asked.length);
+  globalThis.fetch = real;
 });

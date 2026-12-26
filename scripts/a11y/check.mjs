@@ -87,7 +87,14 @@ function hashStops(hash) {
 const HASH_STOPS = `(${hashStops})(location.hash)`;
 
 const CDP_PORT = Number(arg("--cdp", process.env.A11Y_CDP_PORT ?? "9222"));
-const b = await connect(CDP_PORT);
+// No call here comes near 90 s: the long waits poll with short ones. Ended here, where no catch can hide it.
+const b = await connect(CDP_PORT, {
+  replyMs: 90000,
+  onDead: (why) => {
+    console.error(`FAIL ${why}`);
+    process.exit(1);
+  },
+});
 
 // The sidebar (OWNER-DECISIONS 312): the ride settings are behind the Ride line's Edit, and the
 // switches, the legend and federal land are in the Map layers sheet. `ride` opens the settings once the
@@ -176,6 +183,11 @@ async function openSheet(p, label = "Layers") {
       await p.eval("[...document.querySelectorAll('.review-list-button')].find((b) => b.textContent.startsWith('Mass Ride hazard reports'))?.click(); true");
     }
     await sleep(250);
+  }
+  // The sections are under one closed row, Choose layers, except on the Mass Ride map (app/MapViews.tsx, 2026-12-26).
+  if (bar === "Layers") {
+    await p.eval("document.querySelector('#sheet-layers .layers-fold > h3 button[aria-expanded=false]')?.click(); true");
+    await sleep(100);
   }
   if (name === "Legend") await openSection(p);
 }
@@ -1394,7 +1406,33 @@ if (mine(16)) for (const mobile of [false, true]) {
     JSON.stringify(off) === '["false","false","false","false"]' && kept === '{"terrain":["mtb"]}' && JSON.stringify(back) === '["true","false","false","false"]', JSON.stringify({ off, kept, back }));
   await p.shot(`${SHOTS}/layers_sections_${where}.png`);
   // Leave the browser as the later sections expect it.
-  await p.eval("['routemaker.mtbTrails', 'routemaker.climbs', 'routemaker.intervalsLayer', 'routemaker.topoLines', 'routemaker.layerSections'].forEach((k) => localStorage.removeItem(k)); true");
+  await p.eval("['routemaker.mtbTrails', 'routemaker.climbs', 'routemaker.intervalsLayer', 'routemaker.topoLines', 'routemaker.layerSections', 'routemaker.mapView'].forEach((k) => localStorage.removeItem(k)); true");
+  await p.close();
+}
+
+// ---- 12c. Show on the map (lib/mapViews.ts; the owner, 2026-12-26): the views' buttons and the fold over the sections ----
+if (mine(3)) {
+  const p = await open({ width: 320, height: 700, mobile: true, init: "localStorage.removeItem('routemaker.mapView');" });
+  await p.eval("[...document.querySelectorAll('.bar-button')].find((b) => b.textContent.startsWith('Layers'))?.click(); true");
+  await sleep(300);
+  const look = () => p.eval(`(() => { const row = document.querySelector('.layers-fold > h3 button'); const views = [...document.querySelectorAll('.map-view')];
+    return { views: views.map((b) => b.textContent), on: views.filter((b) => b.getAttribute('aria-pressed') === 'true').map((b) => b.textContent + (b.querySelector('svg') ? ', checked' : '')),
+      least: Math.min(...[...views, row].map((b) => b.getBoundingClientRect().height)), wide: [...views, row].some((b) => b.getBoundingClientRect().right > innerWidth),
+      open: row.getAttribute('aria-expanded'), sections: document.getElementById(row.getAttribute('aria-controls')).getBoundingClientRect().height > 0 }; })()`);
+  const at = await look();
+  check("map views: five, Standard pressed with a check, 44 px targets inside 320 px, the sections closed under Choose layers",
+    JSON.stringify(at.views) === JSON.stringify(["Standard", "Simple", "Trails", "Training", "Sightseeing"]) && JSON.stringify(at.on) === '["Standard, checked"]' && at.least >= 44 && !at.wide && at.open === "false" && !at.sections, JSON.stringify(at));
+  await p.eval("[...document.querySelectorAll('.map-view')].find((b) => b.textContent === 'Simple').focus(); true");
+  await p.key(" ", "Space", 32);
+  await sleep(250);
+  const simple = await look();
+  check("map views: Space picks one, the focus stays on it and it is said", JSON.stringify(simple.on) === '["Simple, checked"]' && (await p.eval("document.activeElement?.textContent === 'Simple' && document.querySelector('.map-views [role=status]').textContent === 'Simple is on.'")), JSON.stringify(simple));
+  await p.eval("document.querySelector('.layers-fold > h3 button').focus(); true");
+  await p.enter();
+  await sleep(200);
+  const opened = await look();
+  check("map views: Enter on Choose layers shows the sections", opened.open === "true" && opened.sections, JSON.stringify(opened));
+  await p.eval("localStorage.removeItem('routemaker.mapView'); true");
   await p.close();
 }
 
@@ -6023,7 +6061,7 @@ if (mine(5)) {
   // with the focus in it, its name said; Escape closes it and gives the focus back to the map.
   // Busy-road climbs shown: since the 2026-12 climb build Foxville Road is rated busy (b: 1), and those are hidden by
   // default ("Hide climbs on busy roads", lib/climbs.ts).
-  const p = await open({ init: "try { localStorage.setItem('routemaker.climbs', '1'); localStorage.setItem('routemaker.climbsHideBusy', 'off'); } catch {}" });
+  const p = await open({ init: "try { localStorage.removeItem('routemaker.mapView'); localStorage.setItem('routemaker.climbs', '1'); localStorage.setItem('routemaker.climbsHideBusy', 'off'); } catch {}" });
   // A point on climb 2612207a58 in climb-data/climbs.json (Cat 2, 12,090 m, on its line). Since the 2026-11-09 build
   // (#1116) it carries its road's name, Foxville Road, which leads the line and titles the card.
   const jumped = await jumpMap(p, -77.42194, 39.62173, 15);
@@ -6341,7 +6379,7 @@ if (mine(3)) {
     await go.close();
   }
 
-  const p = await open({ width: 390, height: 844, mobile: true, ride: false, init: "localStorage.setItem('routemaker.scenicLayer', 'on');" });
+  const p = await open({ width: 390, height: 844, mobile: true, ride: false, init: "localStorage.removeItem('routemaker.mapView'); localStorage.setItem('routemaker.scenicLayer', 'on');" });
   await openSheet(p);
   await p.eval("document.querySelectorAll('#sheet-layers details').forEach((d) => { d.open = true; }); true");
   await p.eval("document.querySelectorAll('#sheet-layers [aria-expanded=false]').forEach((x) => { if (!document.querySelector('.scenic-legend')?.getClientRects().length) x.click(); }); true");

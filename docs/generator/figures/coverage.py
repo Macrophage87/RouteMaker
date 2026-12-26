@@ -9,7 +9,7 @@ import pathlib
 from common import NARROW_W, figure, text
 
 MAPS = json.loads((pathlib.Path(__file__).resolve().parents[1] / "coverage-map.json").read_text(encoding="utf-8"))
-SHORT = {4: "4: live updates", 3: "3: rated junctions", 2: "2: transit", 1: "1: roads, trails", 0: "0: next, planned"}
+SHORT = {4: "4: live updates", 3: "3: rated junctions", 2: "2: transit", 1: "1: roads, trails", 0: "0: planned"}
 # Where an area's number goes, off its middle where a city's name or a small area is in the way.
 MOVED = {"dc-baltimore": (-22, -8), "virginia": (-18, -22), "western-md-pittsburgh": (6, 18),
          "virginia-rest": (-60, 4), "maryland-delaware": (4, -6), "west-virginia": (-6, -26),
@@ -125,7 +125,7 @@ def today(areas):
     ])
     return figure(
         fid, "The map's areas and their levels", desc, 760, region["height"] + 4, wide,
-        "Each area's number is its level. Striped areas are next or planned.",
+        "Each area's number is its level. Striped areas are planned.",
         narrow=(top + round(florida["height"] * small) + 10, narrow),
     )
 
@@ -170,6 +170,6 @@ def long_term(areas, pieces):
     ])
     return figure(
         fid, "The long-term map: the lower 48 in planned pieces", desc, 760, us["height"] + 4, wide,
-        "Solid: on the map today. Striped: next or planned. Numbers are pieces, not levels; their names are under More.",
+        "Solid: on the map today. Striped: planned. Numbers are pieces, not levels; their names are under More.",
         narrow=(2 * tall + 56, narrow),
     )
