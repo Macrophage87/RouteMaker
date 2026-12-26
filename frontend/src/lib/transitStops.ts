@@ -389,9 +389,9 @@ export interface StopsMap {
 
 type FetchLike = (url: string, init?: RequestInit) => Promise<Response>;
 
-/** After a failure the same stops wait this long before a move asks again, twice as long at each failure, to a minute. */
+/** After a failure the same stops wait this long before a move asks again, twice as long at each failure, to 30 s. */
 const RETRY_MS = 4_000;
-const RETRY_MOST_MS = 60_000;
+const RETRY_MOST_MS = 30_000;
 const LOST_MS = 30_000;
 
 /**

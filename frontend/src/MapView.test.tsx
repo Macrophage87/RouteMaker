@@ -677,6 +677,17 @@ test("where 10 km hold more closures than the server answers with, a ride asks f
   }
 });
 
+test("where the smaller box can't be had, the closures already answered are drawn", async (t) => {
+  const many = [closed("Near", 38.903), ...Array.from({ length: 59 }, (_, i) => closed(`Far${i}`, 38.95))];
+  const page = await closuresRide(t, ([, s, , n]) => (n - s > 0.06 ? many : null));
+  try {
+    assert.equal(page.asked.length, 2);
+    assert.deepEqual(page.signs(), ["Near"]);
+  } finally {
+    page.done();
+  }
+});
+
 test("closures that could not be had are asked for again after 15 seconds, not at every fix", async (t) => {
   const page = await closuresRide(t, () => null);
   try {

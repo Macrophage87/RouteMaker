@@ -2950,7 +2950,10 @@ export function MapView(props: Props) {
       }
       if (km && items.length >= AREA_MOST) {
         // Cut short, so some near the rider may be missing: a smaller box, down to the usual one, for the rest of the ride.
+        // These are drawn meanwhile.
         rideKm = km > 3 ? km / 2 : 0;
+        held = items;
+        drawNear();
         return refresh(true);
       }
       pending = null;
