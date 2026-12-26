@@ -385,6 +385,11 @@ def test_electric_and_non_electric_loops_are_one_campground() -> None:
     # Two with no name share none (two by a West Virginia lake, 1 km apart).
     nameless = [replace(electric, name=None), replace(plain, name=None)]
     assert [c.name for c in mod.one_campground(nameless)] == [None, None]
+    close = [
+        replace(electric, name=None),
+        replace(electric, name=None, id="w3", lat=electric.lat + 0.004),
+    ]
+    assert len(mod.one_campground(close)) == 2
 
 
 def test_what_an_agency_rules_out_takes_openstreetmaps_pins_with_it() -> None:

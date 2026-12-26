@@ -700,7 +700,7 @@ def one_campground(camps: list[Camp]) -> list[Camp]:
                     and (k.name or "").endswith(" Loop")
                 )
                 or metres <= LOOPS_M
-                and name
+                and name_key(name)
                 and name != c.name
                 and name_key(name) == name_key(_campground_of(k.name))
             ),
