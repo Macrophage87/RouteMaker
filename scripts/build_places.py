@@ -32,7 +32,8 @@ its code in the file:
 - "historic": historic=monument, memorial, castle, fort, ruins or
   battlefield; or historic=building with tourism=attraction. A memorial that
   is a plaque, a stolperstein, a bench or a blue plaque (memorial=*) is left
-  out: there are thousands and they are not a ride's destination.
+  out: there are thousands and they are not a ride's destination. A ghost bike
+  is not a sight; it has its own file (below).
 - "lighthouse": man_made=lighthouse.
 - "garden": leisure=garden (not garden:type=residential, private or
   community, which are not open to visitors), and any garden:type=arboretum.
@@ -41,7 +42,10 @@ its code in the file:
   stands; also in the Food file, scripts/build_food.py).
 - "zoo": tourism=zoo, tourism=aquarium, and amenity=nature_centre (in use in
   OSM for nature centres; the PC refresh checks its count on taginfo).
-- "nature": waterway=waterfall, and natural=peak with a name.
+- "nature": waterway=waterfall, and natural=peak with a name that at least
+  PEAK_WIKIS wikis cover ("How well known", below): most named peaks are
+  hilltops with nothing to ride to, and in West Virginia they were nearly
+  half of all the places.
 - "bridge": bridge=covered on a named way, or man_made=bridge with a tourism
   or historic tag.
 - "drink": craft=brewery, winery or cider where the public can taste (also
@@ -57,6 +61,20 @@ and code. A place mapped twice (a node in its building) is one: the same name
 within SAME_PLACE_M, about 200 ft (60 m), keeps the element with more details,
 the node on a tie. When tags fit two categories, the first in CATEGORIES wins.
 
+How well known ("s"): how many Wikipedias and their sister wikis cover the
+place, from the item its OSM wikidata=* tag names (Wikidata's sitelinks count,
+<https://www.wikidata.org/wiki/Wikidata:Licensing>, CC0). The map shows the
+best known first. --wikidata asks Wikidata for the counts (network); without
+it, a place keeps the count the file already has for it, and a place new to the
+file has none, so give it when the map gains an area.
+
+Ghost bikes (memorial=ghost_bike) are memorials to riders killed there, not
+sights (the owner, 2026-12-26: "Don't drop the ghost bikes, but they should be
+something other than siteseeing", and "Put the person's name if known. Many
+riders know the person"). They go to ghost-bikes.json beside the places file:
+position and the person's name (`person_on`), left out where nobody is named
+("Ghost Bike Memorial"). No dates or crash details.
+
 Kept: name, category, opening_hours and website (or contact:website), as
 the Food file keeps them. A covered bridge (bridge=covered) is marked "cv" and
 named by its bridge:name where it has one (the way's own name is usually the
@@ -71,9 +89,10 @@ Run from the repository root with the development venv (osmium is in
 requirements-dev.txt), with the rebuild's extract:
 
     .venv311/bin/python scripts/build_places.py \\
-        --pbf <DATA_ROOT>/extracts/source.osm.pbf
+        --pbf <DATA_ROOT>/extracts/source.osm.pbf [--wikidata]
 
-It writes frontend/src/amenity-data/places.json (frontend/src/amenity-data/README.md).
+It writes frontend/src/amenity-data/places.json and ghost-bikes.json
+(frontend/src/amenity-data/README.md).
 """
 
 from __future__ import annotations
@@ -82,10 +101,15 @@ import argparse
 import heapq
 import json
 import math
+import re
 import sys
+import time
+import urllib.error
+import urllib.parse
+import urllib.request
 from collections import Counter
-from collections.abc import Callable
-from dataclasses import dataclass
+from collections.abc import Callable, Iterable
+from dataclasses import dataclass, replace
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
@@ -93,6 +117,7 @@ import build_water_restrooms as water  # noqa: E402  (shared box, text and secur
 
 REPO = Path(__file__).resolve().parents[1]
 OUT = REPO / "frontend" / "src" / "amenity-data" / "places.json"
+GHOST_BIKES_NAME = "ghost-bikes.json"  # written beside the places file
 SOURCE = "OpenStreetMap contributors, ODbL 1.0"
 COVERAGE_BBOX = water.COVERAGE_BBOX
 
@@ -112,6 +137,25 @@ CATEGORIES = {
 OPEN_ACCESS = frozenset({"yes", "public", "permissive", "designated", "customers"})
 HISTORIC = frozenset({"monument", "memorial", "castle", "fort", "ruins", "battlefield"})
 SMALL_MEMORIALS = frozenset({"plaque", "stolperstein", "bench", "blue_plaque"})
+# Words a ghost bike's mapped name can be made of without naming anybody.
+NOT_A_NAME = frozenset(
+    "a an and at bicycle bicyclist bike biker cyclist dead died fallen for ghost here in "
+    "intersection killed memorial memory of rider roadside the to unidentified unknown "
+    "unnamed white".split()
+)
+# "Ghost bike memorial for", before the person's name, and "ghost bike" after it.
+_BIKE = r"(?:(?:white|memorial)\s+)*(?:ghost\s*(?:bike|bicycle)|memorial)(?:\s+memorial)?"
+_BEFORE_NAME = re.compile(
+    rf"^{_BIKE}\s*(?:[:\u2013-]|(?:in\s+(?:loving\s+)?memory\s+of|for|of|to|honoring)\b)\s*", re.I
+)
+_AFTER_NAME = re.compile(rf"(?:'s|\u2019s)?\s*[,:\u2013-]?\s*\(?\b{_BIKE}\)?$", re.I)
+# A peak is a place to see when this many wikis cover it. Our default, unmeasured.
+PEAK_WIKIS = 3
+WIKIDATA_URL = "https://query.wikidata.org/sparql"
+WIKIDATA_BATCH = 400
+# Items Wikidata may fail to know (a mistyped or deleted item in OSM) before the answer counts as
+# incomplete. Our default, unmeasured.
+WIKIDATA_MISSING = 0.02
 CLOSED_GARDENS = frozenset({"residential", "private", "community"})
 CRAFTS = frozenset({"brewery", "winery", "cider"})
 TASTING_AMENITY = frozenset({"pub", "bar", "biergarten", "restaurant"})
@@ -132,6 +176,55 @@ class Place:
     website: str | None = None
     # bridge=covered (the Scenic layer's covered bridges, v0.8.0).
     covered: bool = False
+    # The Wikidata item (its first, where OSM has several), and how many wikis cover it.
+    wikidata: str | None = None
+    wikis: int = 0
+    peak: bool = False
+
+
+@dataclass(frozen=True)
+class GhostBike:
+    osm: str
+    lon: float
+    lat: float
+    name: str | None = None
+
+
+def is_ghost_bike(tags: dict[str, str]) -> bool:
+    return "ghost_bike" in (tags.get("memorial"), tags.get("memorial:type"), tags.get("historic"))
+
+
+def person_of(name: str | None) -> str | None:
+    """The person a ghost bike's mapped name gives, or None when it names nobody."""
+    name = water._text(name)
+    if not name:
+        return None
+    name = _AFTER_NAME.sub("", _BEFORE_NAME.sub("", name)).strip()
+    words = re.findall(r"\w+", name.casefold())
+    return None if all(w in NOT_A_NAME for w in words) else name
+
+
+def person_on(tags: dict[str, str]) -> str | None:
+    """The person a ghost bike is for: its name, its subject, or a description that opens "Ghost
+    bike in memory of", up to the first comma (an age or a date follows). Words that do not all
+    read as a name ("an unidentified cyclist who") are not one."""
+    if person := person_of(tags.get("name")) or person_of(tags.get("subject")):
+        return person
+    said = (tags.get("description") or "").strip()
+    if not (opening := _BEFORE_NAME.match(said)):
+        return None
+    name = re.split(r"[,;\n]", said[opening.end() :])[0].strip().rstrip(".")
+    words = name.split()
+    if not 2 <= len(words) <= 5 or any(w[0].islower() for w in words):
+        return None
+    return person_of(name)
+
+
+def ghost_bike(osm: str, tags: dict[str, str], lon: float, lat: float) -> GhostBike | None:
+    """A ghost bike standing where a rider passes, named or not; None for anything else."""
+    if not (is_ghost_bike(tags) and is_open_to_public(tags) and water.in_coverage(lon, lat)):
+        return None
+    return GhostBike(osm, round(lon, 5), round(lat, 5), person_on(tags))
 
 
 def _historic(tags: dict[str, str]) -> bool:
@@ -164,6 +257,8 @@ def _drink(tags: dict[str, str]) -> bool:
 
 def category_of(tags: dict[str, str]) -> str | None:
     """The place's category (a CATEGORIES key), or None when it is none of them."""
+    if is_ghost_bike(tags):
+        return None
     tourism = tags.get("tourism")
     if tourism in ("museum", "gallery"):
         return "museum"
@@ -218,7 +313,14 @@ def classify(osm: str, tags: dict[str, str], lon: float, lat: float) -> Place | 
         hours=water._text(tags.get("opening_hours")),
         website=water.website_of(tags),
         covered=covered,
+        wikidata=_item(tags.get("wikidata")),
+        peak=category == "nature" and tags.get("waterway") != "waterfall",
     )
+
+
+def _item(value: str | None) -> str | None:
+    first = (value or "").split(";")[0].strip()
+    return first if re.fullmatch(r"Q[1-9]\d*", first) else None
 
 
 def _richness(p: Place) -> tuple[int, int]:
@@ -242,23 +344,87 @@ def merge_duplicates(places: list[Place]) -> list[Place]:
             group.append(p)
         else:
             k = group[twin]
-            group[twin] = Place(
-                k.osm,
-                k.lon,
-                k.lat,
-                k.category,
-                k.name,
-                k.hours or p.hours,
-                k.website or p.website,
-                k.covered or p.covered,
+            group[twin] = replace(
+                k,
+                hours=k.hours or p.hours,
+                website=k.website or p.website,
+                covered=k.covered or p.covered,
+                wikidata=k.wikidata or p.wikidata,
             )
     return [p for group in kept.values() for p in group]
 
 
-def read_extract(path: Path) -> tuple[list[Place], Counter]:
-    """The places in the extract, and how many secured areas left out, by kind."""
+# --- How well known -----------------------------------------------------------------------
+
+
+def fetch_wikis(items: Iterable[str], ask: Callable[[str], dict] | None = None) -> dict[str, int]:
+    """How many wikis cover each Wikidata item. Raises when the answer is incomplete, so a
+    half-answered run never reads as places nobody has heard of."""
+    ask = ask or _ask_wikidata
+    wanted = sorted(set(items))
+    found: dict[str, int] = {}
+    for i in range(0, len(wanted), WIKIDATA_BATCH):
+        values = " ".join(f"wd:{q}" for q in wanted[i : i + WIKIDATA_BATCH])
+        # An item merged into another answers through the one it now is.
+        answer = ask(
+            f"SELECT ?i ?n WHERE {{ VALUES ?i {{ {values} }} "
+            "?i owl:sameAs?/wikibase:sitelinks ?n }"
+        )
+        for row in answer["results"]["bindings"]:
+            q = row["i"]["value"].rsplit("/", 1)[-1]
+            found[q] = max(found.get(q, 0), int(row["n"]["value"]))
+    missing = [q for q in wanted if q not in found]
+    if len(missing) > WIKIDATA_MISSING * len(wanted):
+        raise ValueError(
+            f"Wikidata answered for {len(found):,} of {len(wanted):,} items; nothing written. "
+            "Run it again, or without --wikidata to keep the counts the file has"
+        )
+    if missing:
+        print(f"not in Wikidata, counted as covered by none: {', '.join(missing)}")
+    return found
+
+
+def _ask_wikidata(query: str) -> dict:
+    request = urllib.request.Request(
+        WIKIDATA_URL,
+        data=urllib.parse.urlencode({"query": query}).encode(),
+        headers={
+            "User-Agent": "places-data-build/1.0",
+            "Accept": "application/sparql-results+json",
+        },
+    )
+    for wait in (10, 30, None):
+        try:
+            with urllib.request.urlopen(request, timeout=90) as answer:
+                return json.load(answer)
+        except urllib.error.HTTPError as error:
+            if wait is None or error.code not in (429, 500, 502, 503, 504):
+                raise
+        time.sleep(wait)
+    raise AssertionError("unreachable")
+
+
+def kept_wikis(path: Path) -> dict[str, int]:
+    """The counts the file already has, by OSM element."""
+    if not path.is_file():
+        return {}
+    doc = json.loads(path.read_text(encoding="utf-8"))
+    return {p["id"]: p["s"] for p in doc["points"] if "s" in p}
+
+
+def with_wikis(places: list[Place], count: Callable[[Place], int]) -> tuple[list[Place], int]:
+    """The places with their counts, less the peaks too few wikis cover, and how many those are."""
+    counted = [replace(p, wikis=count(p)) for p in places]
+    kept = [p for p in counted if not p.peak or p.wikis >= PEAK_WIKIS]
+    return kept, len(counted) - len(kept)
+
+
+def read_extract(path: Path) -> tuple[list[Place], list[GhostBike], Counter]:
+    """The places in the extract, its ghost bikes, and how many secured areas left out, by kind."""
 
     def wanted(t) -> bool:
+        if is_ghost_bike(t):
+            return True
         if not any(k in t for k in KEYS):
             return False
         return category_of(dict(t)) is not None
@@ -266,7 +432,8 @@ def read_extract(path: Path) -> tuple[list[Place], Counter]:
     elements, secured = read_elements(path, wanted)
     kept, left_out = water.leave_out_secured(elements, secured)
     found = [p for e in kept if (p := classify(e.osm, e.tags, e.lon, e.lat))]
-    return merge_duplicates(found), left_out
+    bikes = [b for e in kept if (b := ghost_bike(e.osm, e.tags, e.lon, e.lat))]
+    return merge_duplicates(found), bikes, left_out
 
 
 def read_elements(
@@ -449,7 +616,7 @@ def middle_of_line(points) -> tuple[float, float]:
     return points[-1]
 
 
-def _sort_key(p: Place) -> tuple[str, int]:
+def _sort_key(p: Place | GhostBike) -> tuple[str, int]:
     return (p.osm[0], int(p.osm[1:]))
 
 
@@ -464,6 +631,18 @@ def document(places: list[Place]) -> dict:
             d["web"] = p.website
         if p.covered:
             d["cv"] = 1
+        if p.wikis:
+            d["s"] = p.wikis
+        points.append(d)
+    return {"source": SOURCE, "points": points}
+
+
+def ghost_bikes_document(bikes: list[GhostBike]) -> dict:
+    points = []
+    for b in sorted(bikes, key=_sort_key):
+        d: dict = {"id": b.osm, "x": b.lon, "y": b.lat}
+        if b.name:
+            d["n"] = b.name
         points.append(d)
     return {"source": SOURCE, "points": points}
 
@@ -491,15 +670,33 @@ def main(argv: list[str] | None = None) -> int:
         "--pbf", type=Path, required=True, help="<DATA_ROOT>/extracts/source.osm.pbf"
     )
     parser.add_argument("--out", type=Path, default=OUT)
+    parser.add_argument(
+        "--wikidata", action="store_true", help="ask Wikidata how well known each is (network)"
+    )
     args = parser.parse_args(argv)
-    places, left_out = read_extract(args.pbf)
+    places, bikes, left_out = read_extract(args.pbf)
+    if args.wikidata:
+        wikis = fetch_wikis(p.wikidata for p in places if p.wikidata)
+        places, low = with_wikis(places, lambda p: wikis.get(p.wikidata or "", 0))
+    else:
+        had = kept_wikis(args.out)
+        places, low = with_wikis(places, lambda p: had.get(p.osm, 0))
     size = write_document(document(places), args.out)
     by = Counter(p.category for p in places)
     kinds = ", ".join(f"{words} {by[k]}" for k, words in CATEGORIES.items() if by[k])
     print(f"{len(places)} places ({kinds or 'none'})")
+    print(
+        f"{sum(1 for p in places if p.wikis)} covered by a wiki"
+        + ("" if args.wikidata else " (counts kept from the file; --wikidata asks again)")
+        + f"; peaks under {PEAK_WIKIS} wikis left out: {low}"
+    )
     lo = ", ".join(f"{k} {n}" for k, n in sorted(left_out.items())) or "none"
     print(f"left out inside airports, military sites and prisons: {sum(left_out.values())} ({lo})")
     print(f"{args.out}: {size:,} bytes")
+    ghosts = args.out.with_name(GHOST_BIKES_NAME)
+    size = write_document(ghost_bikes_document(bikes), ghosts)
+    print(f"{len(bikes)} ghost bikes, {sum(1 for b in bikes if b.name)} with the person's name")
+    print(f"{ghosts}: {size:,} bytes")
     return 0
 
 
