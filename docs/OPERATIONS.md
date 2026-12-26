@@ -12392,6 +12392,12 @@ scripts/cloud/test-box.sh stop                             # ends the session, s
 - **No computer:** once set up, start the box in the AWS phone app and wait about 5 minutes (3 of
   them check that no build wants the box). Tailscale must be on, on the phone. The address is
   the same each time. `box-test.sh disarm` on the box turns this off.
+- **From the app:** an instance admin's Settings, Account tab, shows **Open test site** while the test
+  site is running and this phone can reach it over Tailscale. On the test site the same place
+  shows **Back to live site**. Both carry the route on the map. In the Android app the test site opens
+  in the phone's browser and the app stays on the live site. The two settings are in step 5 below. A
+  browser may ask once to allow access to devices on the local network: choose Allow, then open
+  Settings again if the link is not there.
 - **It ends by itself:** after 4 hours, or 45 minutes with no request, or 10 minutes after a
   simulation with no site (our defaults, unmeasured). Each end stops the box. A page left open that
   asks for data keeps it up until the hour limit.
@@ -12426,12 +12432,17 @@ run.
    Open the link it prints and approve the box. It ends with `box-test: PASSED`.
 4. **Keep the box signed in.** At <https://login.tailscale.com/admin/machines>, in the menu at the
    end of the box's row, choose **Disable key expiry**. Otherwise it must sign in again after 180 days.
-5. **Try it:** `scripts/cloud/box-test.sh start`, in the same window. Open the address on the phone.
-6. **The document.** Systems Manager, in the box's region: **Documents**, **Create command or
+5. **The links between the two sites.** In the same window, with the live site's address:
+   `scripts/cloud/box-test.sh live https://<live site>`. The box keeps it. On the live server, add
+   `TEST_SITE_URL=https://spare.<your tailnet>.ts.net` to `.env` and recreate the api (on beta,
+   `beta-compose.sh up -d api`). The address is private: only an instance admin's app is given it.
+   The way back needs a map built from a commit that has it.
+6. **Try it:** `scripts/cloud/box-test.sh start`, in the same window. Open the address on the phone.
+7. **The document.** Systems Manager, in the box's region: **Documents**, **Create command or
    session**. Name `RouteMaker-TestBox`, document type **Command**. Replace the content with
    `scripts/cloud/ssm-test-box.json` and choose **Create document**. It must be edited again if that
    file changes.
-7. **The key.** IAM, a new user `routemaker-test-box` with no console access, this inline policy, and
+8. **The key.** IAM, a new user `routemaker-test-box` with no console access, this inline policy, and
    an access key. The key can start and stop this one box and run the document's five actions
    on it, and no other command. `DescribeInstances` and `GetCommandInvocation` cannot be limited
    to one box, so it can also read the list of machines and other commands' output.
@@ -12451,7 +12462,7 @@ run.
    to the commands above. A cloud thread with no AWS CLI reads the key from its environment's
    secrets (`AWS_ACCESS_KEY_ID`, `AWS_SECRET_ACCESS_KEY`).
 
-Steps 6 and 7 are only for `test-box.sh`; the phone needs neither.
+Steps 7 and 8 are only for `test-box.sh`; the phone needs neither.
 
 ### What the test box costs
 

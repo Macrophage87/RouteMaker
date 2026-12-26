@@ -17,6 +17,8 @@
 #   box-test.sh stop [--no-power-off] ends the session and powers off. The disk, the database and
 #                                     the graphs stay
 #   box-test.sh arm | disarm          whether a box started by hand brings the site up by itself
+#   box-test.sh live ADDRESS          the live site's address (https://NAME), kept on the box: from the
+#                                     next start, the test site's Settings links back to it
 #   box-test.sh boot                  what the boot unit runs (never by hand)
 #   box-test.sh yield [--check] RUN_URL   what box-rebuild.sh runs before it touches anything
 #
@@ -117,7 +119,8 @@ blank=(DISCORD_CLIENT_ID DISCORD_REDIRECT_URI DISCORD_CLIENT_SECRET GOOGLE_CLIEN
 	GARMIN_CLIENT_ID GARMIN_CLIENT_SECRET GARMIN_REDIRECT_URI WAHOO_CLIENT_ID WAHOO_CLIENT_SECRET
 	WAHOO_REDIRECT_URI BOOTSTRAP_INSTANCE_ADMIN_DISCORD_ID DC311_API_KEY FEEDBACK_WEBHOOK_URL
 	ANDROID_APP_ID ANDROID_CERT_SHA256 WMATA_API_KEY SWIFTLY_API_KEY MTA_BUS_API_KEY NJTRANSIT_USERNAME
-	NJTRANSIT_PASSWORD MAPILLARY_ACCESS_TOKEN CENSUS_API_KEY DJANGO_DEBUG)
+	NJTRANSIT_PASSWORD MAPILLARY_ACCESS_TOKEN CENSUS_API_KEY DJANGO_DEBUG
+	TEST_SITE_URL)
 
 # The locks (8 the simulation's, 9 the session's) are never handed to a command: one that outlived
 # this script would hold them.
@@ -400,10 +403,28 @@ front_end() { # COMMIT
 		>"$T/front.log" 2>&1 || { tail -n 20 "$T/front.log" >&2; return 1; }
 	mv "$out.part" "$out"
 }
-# The line in the corner of the app (frontend/src/lib/testMap.ts): in the served page only.
+# The line in the corner of the app and the way back to the live site (frontend/src/lib/testMap.ts):
+# in the served page only.
+origin_re='^https://[a-z0-9-]+(\.[a-z0-9-]+)+(:[0-9]{1,5})?$'
+live_site() { # its address, or nothing
+	local at
+	at=$(cat "$T/live" 2>/dev/null) || return 0
+	[[ ! "$at" =~ $origin_re ]] || echo "$at"
+}
 mark_page() { # INDEX BUILD OFF
-	sed -i "s|<head>|<head><meta name=\"routemaker-test-map\" content=\"$2;$3\">|" "$1" &&
-		grep -q 'routemaker-test-map' "$1"
+	local live marks="<meta name=\"routemaker-test-map\" content=\"$2;$3\">"
+	live=$(live_site)
+	[ -z "$live" ] || marks+="<meta name=\"routemaker-live-site\" content=\"$live\">"
+	sed -i "s|<head>|<head>$marks|" "$1" && grep -q 'routemaker-test-map' "$1"
+}
+live() { # ADDRESS
+	local at=${1:-}
+	at=${at%/}
+	at=${at,,}
+	[[ $# = 1 && "$at" =~ $origin_re ]] || die "usage: box-test.sh live https://NAME (the live site's address, nothing after the name)"
+	mkdir -p "$T"
+	echo "$at" >"$T/live"
+	status_
 }
 base_map() {
 	[ ! -f "$data_root/basemap/region.pmtiles" ] || return 0
@@ -667,6 +688,7 @@ status_() {
 	if held "$build_lock"; then echo "build: running"; elif build_waits; then echo "build: a run waits to be carried on"; fi
 	[ ! -e "$T/sim" ] || sim_line
 	if [ -e "$T/armed" ]; then echo "started by hand: brings the site up by itself"; else echo "started by hand: stays quiet (box-test.sh arm)"; fi
+	if [ -n "$(live_site)" ]; then echo "link back to the live site: yes"; else echo "link back to the live site: no (box-test.sh live https://NAME)"; fi
 }
 sim_line() {
 	local v
@@ -926,6 +948,7 @@ case "$action" in
 	stop) stop "$@" ;;
 	arm) mkdir -p "$T"; touch "$T/armed"; status_ ;;
 	disarm) rm -f "$T/armed"; status_ ;;
+	live) live "$@" ;;
 	-h | --help) sed -n '2,/^set -E/p' "$0" | sed '$d; s/^# \{0,1\}//' ;;
-	*) die "usage: box-test.sh setup | start | sim | status | summary | stop | arm | disarm (--help says more)" ;;
+	*) die "usage: box-test.sh setup | start | sim | status | summary | stop | arm | disarm | live (--help says more)" ;;
 esac

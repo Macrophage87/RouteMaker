@@ -302,6 +302,29 @@ def test_the_caddyfile_is_the_run_s_own_with_the_certificate_s_line(box) -> None
     assert ours[:at] + ours[at + 1 :] == theirs
 
 
+def test_the_page_names_the_live_site_only_once_it_is_set_and_only_an_origin(box) -> None:
+    for bad in (
+        "http://live.example.org",
+        "https://live.example.org/x",
+        'https://a.b"><x',
+        "https://a.b|c",
+    ):
+        done = box.run("live", bad)
+        assert done.returncode != 0 and "usage: box-test.sh live" in done.stderr
+    assert "link back to the live site: no" in box.run("status").stdout
+    assert box.run("start").returncode == 0
+    page = box.session / "site" / "index.html"
+    assert "routemaker-live-site" not in page.read_text()
+    box.run("stop", "--no-power-off")
+
+    assert "link back to the live site: yes" in box.run("live", "https://live.example.org/").stdout
+    assert box.run("start").returncode == 0
+    assert (
+        '<meta name="routemaker-live-site" content="https://live.example.org">' in page.read_text()
+    )
+    assert "routemaker-test-map" in page.read_text()
+
+
 def test_a_build_on_the_box_is_never_touched(box) -> None:
     held = box.lock(".box-rebuild.lock")
     done = box.run("start")
