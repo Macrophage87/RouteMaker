@@ -567,8 +567,9 @@ export function shownFacts(info: SegmentInfo): RoadFact[] {
   return Array.isArray(info.facts) ? info.facts : [];
 }
 
-/** The facts in view on the card, in the order a rider needs them; the rest wait in Details and sources. */
-const CARD_FACTS = ["lanes", "speed", "traffic", "facility", "bus_lane", "bus_lane_osm", "pavement", "setting"];
+/** The facts in view on the card, in the order a rider needs them (bike lane first: the owner, 2026-12-26, "bike
+ * infrastructure needs to be a headline fact"); the rest wait in Details and sources. */
+const CARD_FACTS = ["facility", "lanes", "speed", "traffic", "bus_lane", "bus_lane_osm", "pavement", "setting"];
 export function cardFacts(info: SegmentInfo): RoadFact[] {
   return CARD_FACTS.flatMap((id) => shownFacts(info).filter((fact) => fact.id === id));
 }
@@ -596,6 +597,9 @@ export const FACT_KIND_WORDS: Record<RoadFact["kind"], string> = {
   record: t("from a record"),
   estimated: t("estimated"),
 };
+
+/** Values that already say there is no record, so "estimated" is not said beside them. */
+export const NO_RECORD_VALUES: readonly string[] = ["Not counted", "Not known"];
 
 /** The line under a fact: its source and date, "DDOT count, 2023". */
 export function factSourceLine(fact: RoadFact): string {

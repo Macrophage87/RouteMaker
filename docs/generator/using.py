@@ -1124,7 +1124,9 @@ panel and in Where am I?. A mile with no post is marked too.</li>
 <ul>
 <li><strong>First</strong>, anything that stops you: bikes not allowed, walk your bike, or what to watch for.</li>
 <li><strong>The level</strong>, large and in the map's own color ("LTS 3, For experienced cyclists").</li>
-<li><strong>What the level rests on:</strong> one line per fact: lanes, speed limit, cars a day, bike lane, and whether bikes are
+<li><strong>Bike lane:</strong> protected, painted, separate or none. "None" means a source says so; "Not known" means
+our sources don't say. {next_map("0.53.0", "From the next map update: None, buffers, one-side lanes, sharrows and shoulders too.", "Buffers, one-side lanes, sharrows and shoulders are named too.")}</li>
+<li><strong>What the level rests on:</strong> one line per fact: lanes, speed limit, cars a day, and whether bikes are
 allowed. An estimate says "estimated". {next_map("0.48.0", "From the next map update, a road nobody counted shows an estimate, marked as one.", "A road nobody counted shows an estimate, marked as one.")} Each line's (i) gives its source (and year, where the record has one).</li>
 <li><strong>Bus lane</strong>, and whether bikes may use it; in DC, <strong>pavement</strong> from DDOT's survey. Neither
 changes the level.</li>
