@@ -239,6 +239,32 @@ def test_a_side_that_is_not_known_is_never_read_as_none(rate):
     assert shoulder(rate([against], [survey])[0]) == {1: None}
 
 
+@pytest.mark.parametrize("order", [1, -1])
+def test_the_next_stretchs_shoulder_does_not_replace_the_ways_own(rate, order):
+    own = {"source": "S", "line": east(0), "speed_mph": 55}
+    own |= {"shoulder_left_ft": 2, "shoulder_right_ft": 8, "year": 2022}
+    middle = (east(0)[0][0] + east(0)[-1][0]) / 2 + 3 / 82_700
+    onward = [[middle, east(0)[0][1]], [middle + 0.002, east(0)[0][1]]]
+    beyond = {"source": "S", "line": onward, "speed_mph": 35, "shoulder_left_ft": 10, "year": 2004}
+    ways, _, _ = rate([way(1, east(0), count=2000)], [own, beyond][::order])
+    assert sorted(ways[1]["agency_records"], key=len) == [
+        {"source": "S", "speed_mph": 55, "year": 2022},
+        {"source": "S", "shoulder_ft": 2, "year": 2022},
+    ]
+
+
+def test_a_side_not_known_does_not_split_a_group_and_is_said(rate):
+    one = {"source": "S", "line": east(0), "shoulder_right_ft": 0}
+    both = {"source": "S", "line": east(1), "shoulder_left_ft": 2, "shoulder_right_ft": 2}
+    _, groups, _ = rate([way(n, east(n), count=2000) for n in range(2)], [one, both])
+    assert [g["agency_records"] for g in groups] == [
+        [
+            {"source": "S", "shoulder_ft": 0, "shoulder_known": "one side only", "on_ways": 1},
+            {"source": "S", "shoulder_ft": 2, "on_ways": 1},
+        ]
+    ]
+
+
 @pytest.mark.parametrize(
     "more, given",
     [

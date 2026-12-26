@@ -139,9 +139,20 @@ class Records:
                     if kind == "point":
                         shapes[kind].append(shapely.Point(_metres([where])[0]))
                         self.streets.append(street)
-                    else:
-                        shapes[kind].append(shapely.LineString(_metres(where)))
-                    says[kind].append(self.number(row))
+                        says[kind].append(self.number(row))
+                        continue
+                    # Each side is a statement of its own, so the nearest of each is found.
+                    rest = {k: v for k, v in row.items() if k not in SIDES}
+                    parts = [
+                        {k: row[k] for k in ("source", "year", side) if k in row}
+                        for side in SIDES if side in row
+                    ]  # fmt: skip
+                    if not parts or any(fact in rest for fact in FACTS):
+                        parts.append(rest)
+                    shape = shapely.LineString(_metres(where))
+                    for part in parts:
+                        shapes[kind].append(shape)
+                        says[kind].append(self.number(part))
         if not self.said:
             raise Refused("the records files are empty")
         self.shoulders = any(side in row for row in self.said for side in SIDES)
@@ -169,36 +180,28 @@ class Records:
     def with_shoulder(self, says: Iterable[int], road: dict) -> tuple[int, ...]:
         """A way's statements with its two shoulders as the one a rider has (`shoulder_ft`)."""
         kept: set[int] = set()
-        sides: dict[str, dict[str, float]] = defaultdict(dict)
-        years: dict[str, list[int]] = defaultdict(list)
+        sides: dict[str, dict[str, dict]] = defaultdict(dict)
         for n in says:
             row = self.said[n]
-            if not (mine := {side: row[side] for side in SIDES if side in row}):
+            if side := next((side for side in SIDES if side in row), None):
+                sides[row["source"]][side] = row
+            else:
                 kept.add(n)
-                continue
-            sides[row["source"]] |= mine
-            if "year" in row:
-                years[row["source"]].append(row["year"])
-            rest = {k: v for k, v in row.items() if k not in SIDES}
-            if any(fact in rest for fact in FACTS):
-                kept.add(self.number(rest))
         if not _shoulder_matters(road):
             return tuple(sorted(kept))
-        left, right = SIDES
-        for source, widths in sides.items():
-            row = {"source": source}
-            if road.get("facts", {}).get("oneway"):
-                ridden = left if road["tags"].get("oneway") == "-1" else right
-                if ridden not in widths:
+        one_way = road.get("facts", {}).get("oneway")
+        ridden = SIDES[road["tags"].get("oneway") != "-1"]
+        for source, rows in sides.items():
+            if one_way:
+                rows = {side: row for side, row in rows.items() if side == ridden}
+                if not rows:
                     continue
-                row["shoulder_ft"] = widths[ridden]
-            else:
-                row["shoulder_ft"] = min(widths.values())
-                if len(widths) == 1 and row["shoulder_ft"]:
-                    row["shoulder_known"] = "one side only"
-            if years[source]:
-                row["year"] = min(years[source])
-            kept.add(self.number(row))
+            said = {"source": source, "shoulder_ft": min(r[s] for s, r in rows.items())}
+            if not one_way and len(rows) == 1:
+                said["shoulder_known"] = "one side only"
+            if years := [row["year"] for row in rows.values() if "year" in row]:
+                said["year"] = min(years)
+            kept.add(self.number(said))
         return tuple(sorted(kept))
 
     def along(self, ways: np.ndarray, roads: shapely.STRtree) -> list[tuple[int, ...]]:
@@ -248,9 +251,9 @@ def _shoulder_matters(road: dict) -> bool:
 
 def _alike(row: dict) -> str:
     """What of a statement splits a group: of the `RANGES` only a count's band and whether the
-    shoulder is a real one, and no name.
-    Empty where nothing does."""
-    kept = {k: v for k, v in row.items() if k not in RANGES and k != "street"}
+    shoulder is a real one, and no name. Empty where nothing does."""
+    names = ("street", "shoulder_known")
+    kept = {k: v for k, v in row.items() if k not in RANGES and k not in names}
     if "count" in row:
         kept["count"] = band(row["count"])
     if "shoulder_ft" in row:

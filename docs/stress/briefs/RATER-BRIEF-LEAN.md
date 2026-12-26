@@ -194,11 +194,11 @@ the load is added (docs/stress/overrides.md, `walkers`).
 - The town or country flag can be wrong. Go with what is on the ground when speed, homes and
   surroundings clearly disagree with it.
 - `shoulder_ft` in a record is the paved shoulder the agency measured, in feet, on the narrower side
-  (a one-way road's right side); two figures are the least and most along the group. With 4 ft or
-  more, up to about a level lower, less where only part of the road has it; 1 to 3 ft is little
-  help. 0 means none was found. No `shoulder_ft` means unknown, not none; `one side only` means the
-  other side is unknown. Width does not say whether a shoulder is clean, has rumble strips, or ends
-  at bridges and turn lanes. In `why`, use words ("a wide paved shoulder"), not the figure.
+  (a one-way road's right side); two figures are the least and most along the group. 4 ft or more
+  is a real shoulder; 1 to 3 ft is little help. 0 means none was found. No `shoulder_ft` means
+  unknown, not none, as for the ways outside `on_ways`; `one side only` means the other side is
+  unknown. Width does not say whether a shoulder is clean, has rumble strips, or ends at bridges and
+  turn lanes.
 - A shoulder with no width given is worth about half a level, not a whole one.
 - Ramps and short links take the level of the calmer road they join, and no less than 3 at a
   highway interchange.
