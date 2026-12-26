@@ -8,7 +8,10 @@ import { inflateSync } from "node:zlib";
 export const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
 // The debugging port: 9222 (run.sh's container), or A11Y_CDP_PORT to run beside another browser.
-export async function connect(port = Number(process.env.A11Y_CDP_PORT || 9222)) {
+// `replyMs`: the longest a call may take (no limit by default: the ride test runs a whole ride in one). `onDead`
+// hears of a call with no reply by then, or a page that crashed, which never replies: without them either held a
+// CI shard until the job's 30 minutes ran out, with nothing said (2026-12-26).
+export async function connect(port = Number(process.env.A11Y_CDP_PORT || 9222), { replyMs = 0, onDead = null } = {}) {
   let version;
   for (let i = 0; i < 100 && !version; i++) {
     try {
@@ -34,13 +37,20 @@ export async function connect(port = Number(process.env.A11Y_CDP_PORT || 9222)) 
       if (msg.error) rej(new Error(JSON.stringify(msg.error)));
       else res(msg.result);
     } else if (msg.method) for (const h of handlers) h(msg);
+    if (msg.method === "Target.targetCrashed") onDead?.(`a page crashed: ${JSON.stringify(msg.params)}`);
   };
   const send = (method, params = {}, sessionId) =>
     new Promise((res, rej) => {
       const i = ++id;
-      pending.set(i, { res, rej });
+      const timer = replyMs && setTimeout(() => onDead?.(`no reply in ${replyMs / 1000} s to ${method} ${JSON.stringify(params).slice(0, 300)}`), replyMs);
+      const settle = (done) => (v) => {
+        clearTimeout(timer);
+        done(v);
+      };
+      pending.set(i, { res: settle(res), rej: settle(rej) });
       ws.send(JSON.stringify({ id: i, method, params, sessionId }));
     });
+  if (onDead) await send("Target.setDiscoverTargets", { discover: true });
   return { send, on: (h) => handlers.add(h), off: (h) => handlers.delete(h), close: () => ws.close() };
 }
 
