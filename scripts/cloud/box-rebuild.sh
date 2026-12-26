@@ -241,6 +241,9 @@
 #   --preflight-only       make the checks only (numbered, the same options as the real run) and
 #                          end with "BOX PREFLIGHT: ALL N PASSED"; changes nothing on the box
 #   -h, --help
+#
+# A test session on the box (scripts/cloud/box-test.sh) is ended first; while a simulation runs
+# there this refuses.
 # Environment (for tests): CLOUD_AWS [aws], CLOUD_DOCKER [docker], CLOUD_SUDO [sudo],
 # CLOUD_GIT [git], CLOUD_POLL_S [60], CLOUD_POWEROFF [sudo poweroff], CLOUD_RUNS [~/cloud-runs],
 # CLOUD_DEADLINE_S [--deadline-hours in seconds], CLOUD_SHIP_DATA [<build-dir>/scripts/beta/ship-data.sh],
@@ -266,6 +269,7 @@ set -Eeuo pipefail
 . "$(dirname "${BASH_SOURCE[0]}")/../lib/script-format.sh"
 die() { sf_fail_open; echo "box-rebuild: $*" >&2; exit 2; }
 box_extra=${CLOUD_BOX_EXTRA:-$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)/box-extra.sh}
+box_test=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)/box-test.sh
 census_files=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)/census_files.py
 note() { echo "box-rebuild: $(date -u +%H:%M:%SZ) $*"; }
 
@@ -404,6 +408,11 @@ elif exec 9>"$lock_file" && ! flock -n 9; then
 	else
 		die "another box-rebuild.sh is already running on this box; follow it with tail -f ~/cloud-rebuild.log (or launch.sh --attach RUN_URL at home)"
 	fi
+fi
+# A test session (box-test.sh) gives way before anything here is read or changed: its containers
+# go and the database is as the export left it. It refuses while a simulation runs.
+if [ "$preflight_only" = 0 ] && [ -d "${work%/*}/.box-test" ]; then
+	CLOUD_BUILD_DIR=$build_dir bash "$box_test" yield "$url" 8>&- 9>&- || die "the test box is in use (above); nothing was changed"
 fi
 [ "$preflight_only" = 1 ] || echo "$url" >"$holder_file"
 CRONTAB=${CLOUD_CRONTAB:-crontab}
@@ -921,6 +930,9 @@ sf_begin box-rebuild $((9 + ${#wanted[@]} + census_wanted + (disk_gb > 0)))
 step preflight
 
 sf_test "no other box-rebuild.sh is running on this box"
+if [ "$preflight_only" = 1 ] && [ -d "${work%/*}/.box-test" ]; then
+	CLOUD_BUILD_DIR=$build_dir bash "$box_test" yield --check "$url" || die "the test box is in use (above)"
+fi
 if [ "$preflight_only" = 1 ] && [ -e "$lock_file" ] && ! flock -n "$lock_file" true; then
 	holder=$(cat "$holder_file" 2>/dev/null || true)
 	[ "$holder" = "$url" ] ||
