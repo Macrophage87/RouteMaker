@@ -353,7 +353,8 @@ OpenStreetMap's:
 A cyclist's death is not a ghost bike: an entry needs a source that says one was put there. When a mapper
 adds one to OpenStreetMap, the build joins the two: the same surname within 1,600 ft (500 m), or an unnamed
 one within 160 ft (50 m) (our defaults, unmeasured); it is then a standing one. To add one, or to mark one gone, change this file and
-run `scripts/build_places.py`.
+run `python3 scripts/refresh_ghost_bikes.py --write`. `searched` names each map area we have looked in, and
+when (docs/OPERATIONS.md, "Ghost bikes: a new area, and the monthly check").
 
 ### Status
 
