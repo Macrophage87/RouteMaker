@@ -1457,6 +1457,18 @@ def test_a_groups_count_never_sits_beside_the_roads_own() -> None:
     }
 
 
+def test_a_groups_count_never_sits_beside_an_estimate() -> None:
+    """The estimate is also "typical of counted roads like this one", so 170 beside it would be
+    two figures for the same thing."""
+    row = _noteless_rural_row(
+        stress_adjustment_note=GROUP_NOTE,
+        stress_adjustment_display="map",
+        volume_estimate=json.dumps({"aadt": 230, "low": 60, "high": 700, "source": "roads"}),
+    )
+    kind = segment_info.road_kind({"classification": "residential"}, row)[0]
+    assert _why_lines(row, kind) == {"Rural residential street; no traffic count or posted limit"}
+
+
 def test_a_groups_count_on_an_uncounted_road_is_said_as_other_roads() -> None:
     row = _noteless_rural_row(stress_adjustment_note=GROUP_NOTE, stress_adjustment_display="map")
     assert _why_lines(row, "Residential street") == {
@@ -1484,6 +1496,15 @@ def test_a_groups_count_on_an_uncounted_road_is_said_as_other_roads() -> None:
             "Streets such as Amy Drive, 25 mph default; ordinary members are quiet.",
             "Streets such as Amy Drive, 25 mph default; usually quiet.",
         ),
+        (
+            "Country state routes (SR 621), median 160, at most 580 cars a day (VDOT): quiet.",
+            "Country state routes (SR 621); similar counted roads carry about 160, "
+            "at most 580 cars a day (VDOT): quiet.",
+        ),
+        (
+            "Country residential roads, no counts; ordinary member is a quiet back road.",
+            "Country residential roads, no counts; mostly quiet back roads.",
+        ),
         # This road's own range and count: as written.
         *[
             (own, own)
@@ -1491,6 +1512,8 @@ def test_a_groups_count_on_an_uncounted_road_is_said_as_other_roads() -> None:
                 "Herndon Parkway, 8,100 to 13,000 cars a day (median 10,000), no bike lane.",
                 "Two-lane collector, about 6,200 cars a day (state count), no bike lane.",
                 "Two-lane road with a grass median, 6,200 cars a day.",
+                "Kerill Road, 1.4 miles in town, median about 850 cars a day.",
+                "MD 24 expressway, two lanes each way, about 41,700 cars a day where counted.",
             )
         ],
     ],

@@ -877,27 +877,33 @@ def override_note(row: dict) -> str | None:
         return None
     if row.get("stress_adjustment_id") is None:
         return None
-    if _GROUP_COUNT.search(str(note)):
-        # The road's own count beside a group's figure read as two counts that disagree
-        # (the owner, 2026-12-26: "these vehicle counts disagree"): its own facts say why.
-        if row.get("volume_aadt") is not None and own_evidence_words(row):
-            return None
+    if gives_group_count(str(note)):
+        # Its own count or estimate stands beside this line, and a group's figure read as a
+        # count that disagrees (the owner, 2026-12-26: "these vehicle counts disagree"): the
+        # road's own facts say why instead.
+        if row.get("volume_aadt") is not None or estimated_traffic(row):
+            if own_evidence_words(row):
+                return None
     return plain_group_note(str(note))
 
 
 # A note written for a group of like roads gives the group's usual count, not this road's:
-# "Country residential roads, typical counted member about 170 cars a day (VDOT)."
-_CARS = r"(?P<{0}>[\d,]*\d) cars a day"
-_GROUP_COUNT = re.compile(
-    r"[,;:]?\s+(?:"
-    r"(?:the miles give a |counted members )?(?:typical|typically|median)"
-    r"(?: counted)?(?: member)?(?: of)?(?: about)? " + _CARS.format("a") + r"(?: where counted)?"
-    r"|about " + _CARS.format("b") + r" (?:typical|where counted)"
-    r")(?!\w)"
+# "Country residential roads, typical counted member about 170 cars a day (VDOT)." Only where
+# its first clause names several roads: one road's own usual count stays as written.
+_SEVERAL_ROADS = re.compile(
+    r"^[^;,.]*\b(?:roads|streets|lanes|routes|pieces|halves|ways)\b(?! each| per)", re.I
 )
-_COUNTS_ON_HALF = re.compile(r"; counts on half\b(?= the miles give)")
-# The raters' working words in those notes, in a rider's: the first that fits.
+_GROUP_COUNT = re.compile(
+    r"(?: and)?[,;:]?\s+(?:"
+    r"(?:counts on half the miles give a |counted members )?(?:typical|typically|median)"
+    r"(?: counted)?(?: member)?(?: of)?(?: about)? "
+    r"(?P<a>\d[\d,]*(?:,? (?:at most|and up to) \d[\d,]*)?) cars a day(?: where counted)?"
+    r"|about (?P<b>\d[\d,]*) cars a day (?:typical|where counted)"
+    r")\b(?: on part\b)?"
+)
+# The raters' working words in those notes, in a rider's.
 _GROUP_WORDS = (
+    (re.compile(r", \d+% counted(?=\))"), ""),
     (re.compile(r"\ba few busier members up to (?=\d)"), "a few carry up to "),
     (re.compile(r"\b(a few|some) ((?:much )?busier) members\b"), r"\1 are \2"),
     (re.compile(r"\bcounted members\b"), "counted roads"),
@@ -905,15 +911,23 @@ _GROUP_WORDS = (
         re.compile(r"\b(?:quiet typical member|typical member quiet|ordinary members are quiet)\b"),
         "usually quiet",
     ),
-    (re.compile(r"\b(typical|ordinary|most) member(s?)\b"), r"\1 road\2"),
+    (
+        re.compile(r"\b(?:typical|ordinary) member is a quiet (\w+ (?:road|street))\b"),
+        r"mostly quiet \1s",
+    ),
+    (re.compile(r"\bthe typical member carries\b"), "most carry"),
+    (re.compile(r"\bmost members\b"), "most"),
 )
+
+
+def gives_group_count(note: str) -> bool:
+    return bool(_SEVERAL_ROADS.search(note) and _GROUP_COUNT.search(note))
 
 
 def plain_group_note(note: str) -> str:
     """A rating note with its group's usual count said as other roads' ("similar counted roads
     carry about 170 cars a day") and without the raters' word "member"; any other note as is."""
-    if _GROUP_COUNT.search(note):
-        note = _COUNTS_ON_HALF.sub("", note)
+    if gives_group_count(note):
         note = _GROUP_COUNT.sub(
             lambda m: f"; similar counted roads carry about {m['a'] or m['b']} cars a day", note, 1
         )
