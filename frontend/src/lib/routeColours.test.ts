@@ -24,7 +24,6 @@ import {
 } from "./routeColours.ts";
 import { UNRATED } from "./stressBar.ts";
 import { ROUTE_AVOID_LAYER_ID, dashedRouteKeys, routeAvoidLayer, routeDashLayers, routeHalfLayers } from "./mapGlue.ts";
-import { readFileSync } from "node:fs";
 
 // A straight line east along 38.9 N, one vertex every 0.001 degrees (~86.6 m).
 const LINE: LonLat[] = Array.from({ length: 11 }, (_, i) => [-77.05 + i * 0.001, 38.9] as LonLat);
@@ -113,10 +112,7 @@ test("a paved Avoid section carries the white dash-dot, in every palette; nothin
   const avoidFeature = sectionFeatures(routeSections(LINE, [span(0, 300, 5)])).features[0];
   const avoidClass = routeClasses().find((c) => c.key === "5")!;
   assert.equal(avoidFeature.properties.markWidth, routeMarkWidth(avoidClass.width));
-  const mapView = readFileSync(new URL("../MapView.tsx", import.meta.url), "utf8");
-  const unpavedAt = mapView.indexOf("map.addLayer(routeUnpavedLayer(");
-  const avoidAt = mapView.indexOf("map.addLayer(routeAvoidLayer(");
-  assert.ok(unpavedAt > 0 && avoidAt > unpavedAt && avoidAt < mapView.indexOf("id: ROUTE_LINE_LAYER,"));
+  // Where the map puts it: lib/routeLine.test.ts.
   // The legend's swatch draws it too: the same dash-dot, in SVG units of the mark's width (r4 mutation NIT 8).
   const w = avoidClass.width;
   assert.equal(routeMarkDash(w), ROUTE_AVOID_MARK_DASH.map((d) => d * routeMarkWidth(w)).join(" "));

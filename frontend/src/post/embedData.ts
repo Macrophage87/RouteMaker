@@ -1,5 +1,6 @@
 /** What an embedded route's map draws (embedMap.ts), read from the page's data (core/route_embed.py). Kept apart from
  * the map code so it can be tested without a browser. */
+import type { RouteResponse } from "../lib/api.ts";
 import { haversineM } from "../lib/geo.ts";
 
 export type Position = [number, number];
@@ -7,6 +8,8 @@ export type Position = [number, number];
 export interface EmbedData {
   line: Position[];
   stops: Position[];
+  /** Its ratings, trails and blazes, as the app's route has them; none for an opened file's. */
+  route?: Partial<Pick<RouteResponse, "distance_m" | "stress_spans" | "trail_levels" | "trail_blazes" | "road_hazards">>;
   /** The link preview's picture, shown where the map cannot be drawn. */
   picture: string;
 }

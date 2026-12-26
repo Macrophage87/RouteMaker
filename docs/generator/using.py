@@ -1206,8 +1206,8 @@ can turn one off. The site makes up to 500 signed-out links a day in all, and an
 working links (our defaults): turn some off to share more.</li>
 <li><strong>Share as image</strong> (Plan) draws the route as a picture: Square 1080 × 1080, Portrait 1080 ×
 1350, Story 1080 × 1920 or Landscape 1200 × 630, with a QR code if you want one.</li>
-<li><strong>Copy embed code</strong> (Plan) copies HTML that puts the route's map on your website. Visitors can
-open the route from it, with its name, stop names and notes. It lasts as long as the shared link, and each view counts
+<li><strong>Copy embed code</strong> (Plan) copies HTML that puts the route's map on your website, with the
+stress, mountain-bike trail and topo layers on when you copy it. Visitors can open the route from it, with its name, stop names and notes. It lasts as long as the shared link, and each view counts
 as an open. Turn the link off in My routes and the map goes within 5 minutes. Routes that start, end or stop at Home
 can't be embedded.</li>
 <li>A shared link shows a preview in text messages, Discord and other chat apps: the route's line
