@@ -188,7 +188,7 @@ test("the live region says one short sentence: the name and the stress, and a cl
   };
   assert.equal(
     infoSaid({ kind: "ready", info: closed }),
-    "Connecticut Avenue Northwest: LTS 4, high stress: busy, fast traffic. Bikes not allowed here.",
+    "Connecticut Avenue Northwest: Bikes not allowed here.",
   );
   const avoid: SegmentInfo = { ...INFO, summary: [{ id: "stress", label: "Traffic stress", value: "Avoid" }] };
   assert.equal(infoSaid({ kind: "ready", info: avoid }), "Connecticut Avenue Northwest: Avoid.");

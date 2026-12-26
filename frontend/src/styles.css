@@ -2249,6 +2249,10 @@ dialog.go-spot {
   grid-template-columns: auto 1fr;
 }
 
+.road-info-first .road-info-line-bikes {
+  font-size: 1.25rem;
+}
+
 .road-info-label {
   font-weight: 600;
 }
