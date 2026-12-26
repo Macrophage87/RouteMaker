@@ -234,7 +234,8 @@ A JSON array, one object per group id:
 On a shared path add `"walkers": "few"`, `"steady"` or `"crowded"` (see "Walkers on shared
 paths are not stress"); leave it out on a road.
 
-`why` is one or two plain sentences a rider can read. Fill `departed_from_starting_point` with the
+`why` is one or two plain sentences a rider can read. For a group of roads, give a count as other
+roads' ("similar counted roads carry about 170 cars a day"), never as a "member" or "median". Fill `departed_from_starting_point` with the
 reason when you departed by a level or more. Set `second_look` true when you are torn by 1.5 levels
 or more, or when you rate a busy or main road calm.
 
