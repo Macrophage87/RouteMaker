@@ -100,6 +100,7 @@ Contents:
 - [Bikeshare feeds](#bikeshare-feeds)
 - [Work zones](#work-zones)
 - [Rebuilding on the cloud box](#rebuilding-on-the-cloud-box)
+- [The Calm routes simulation](#the-calm-routes-simulation)
 - [Phone app (v0.8.0)](#phone-app-v080)
 - [Fixing OSM from a ride (scripts/osm_edit.py)](#fixing-osm-from-a-ride-scriptsosm_editpy)
 - [Off-grid way back: the offline road network](#off-grid-way-back-the-offline-road-network)
@@ -12299,6 +12300,57 @@ the other scripts (tests/test_cloud_launch.py; its first real run is the first t
 meets EC2 and SSM), and the command against a real PostGIS
 (tests/test_import_cloud_build.py). The first run on the box is the first real one, so
 keep its log and read the dry run before `--swap`.
+
+## The Calm routes simulation
+
+For a county, or a few: 100,000 made-up trips from homes to jobs, how many have a calm way from
+end to end, and which busy stretches and crossings break the most of them. It runs on the test
+box, on the map the box just built, for any county the map covers:
+
+    box-test.sh sim calm-routes --area 51510
+    box-test.sh sim calm-routes --area 24031,11001 --compare
+
+`--area` takes five-digit county FIPS codes. `--compare` runs the map this one replaced as well,
+and sets the two side by side. `--buffer-mi` (4) is how far around the counties homes and jobs
+count as trip ends; `--trips` (100000) how many are drawn. The same seed draws the same trips.
+
+**Read SUMMARY.md first**: the share of calm trips with LTS 2.5 as busy and as calm, the places
+that break the most, and what was not covered. Then ranked.csv and ranked.geojson (every fix),
+map.png, detours.csv and detours/ (the calm way around each place today) and logs/. The old map's
+files are in old-map/.
+
+**New states.** A busy road's crossing that nobody has rated counts as not calm. Where few are
+rated the share comes out too low, so SUMMARY.md says how many trips rest on unrated crossings
+and what the share would be if every one were easy to cross. (Alexandria with every rating removed
+falls from 7.3% to 0.9%, with LTS 2.5 as busy.) Rate the junctions first
+("Junction ratings through the API") before quoting a number. Both maps in a `--compare` are read
+with the ratings loaded now, so the change shown is the roads' alone.
+
+**What it reads.** Roads and crossings from the box's database, in read-only transactions, clipped
+to the area; street names from the map's OSM extract; homes (2020 Census blocks), jobs (LODES)
+and county outlines from census.gov, downloaded once into `~/cloud-runs/.census-sims`. The jobs
+files are of 2022, the year of the studies so far, not the rebuild's 2023; `--lodes-year` changes
+it, and numbers from two years should not be set side by side.
+
+**Time and memory.** On two cores, Alexandria (100,000 trips) took 5 minutes and 1.3 GB, and
+Montgomery County 26 minutes and 4.6 GB (2026-12-26, off the box). Trips and scores, most of that
+time, use every core they are given. It takes as many workers as SIM_MEM_MIB has room for, and runs
+the two maps of a `--compare` side by side where they fit. It needs 4 GB of memory and 8 GB of disk.
+
+**The code** is in scripts/analysis/calm_routes, its libraries in an image of their own
+(docker/calm-routes.Dockerfile), built on the box the first time and run with no network. To run it
+from an open data download instead of a database:
+
+    P=scripts/analysis/calm_routes
+    python $P/area.py tl_2020_us_county.zip WORK --area 51510   # prints the Census files to fetch
+    python $P/from_export.py routemaker-data.gpkg WORK/meta.json MAP
+    python $P/run.py WORK CENSUS_DIR OUT MAP --extract area.osm.pbf
+
+Two runs of one map match exactly. A copy of the map whose rows come in another order can differ by
+a few trips in 100,000: where two calm streets are equally near a home, the first one is taken. The
+rows are therefore always read in way order.
+
+**Not run yet:** on the test box itself, or in a state outside DC, Maryland and Virginia.
 
 ## Phone app (v0.8.0)
 

@@ -1114,6 +1114,9 @@ No credit: nothing from these is used.
   113,247 bytes); the full set is not yet downloaded, so no sizes or sha256 yet. A cloud run with
   `--census` downloads each state's pair and logs its sha256 (OPERATIONS.md, "The Census setting
   file on the box").
+  The Calm routes simulation (OPERATIONS.md) reads the same blocks files, the LODES files of 2022
+  and the **TIGER/Line 2020 county outlines** (`tl_2020_us_county.zip` from
+  <https://www2.census.gov/geo/tiger/TIGER2020/COUNTY/>), for its own reports alone.
 
 ## Photon
 
