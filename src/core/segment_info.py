@@ -2003,10 +2003,10 @@ def _setting_fact(row: dict) -> dict | None:
     area the level reads."""
     urban = row.get("road_urban")
     level_reads = {
-        True: "These bands never change the level, which counts this road as urban: inside a Census "
-        "urban area.",
-        False: "These bands never change the level, which counts this road as rural: outside a Census "
-        "urban area.",
+        True: "These bands never change the level, which counts this road as urban: inside a "
+        "Census urban area.",
+        False: "These bands never change the level, which counts this road as rural: outside a "
+        "Census urban area.",
     }.get(urban, "These bands never change the level.")
     sq_mi = row.get("setting_sq_mi")
     people, jobs = row.get("setting_people"), row.get("setting_jobs")
