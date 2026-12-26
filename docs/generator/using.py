@@ -1122,12 +1122,12 @@ panel and in Where am I?. A mile with no post is marked too.</li>
 </ul>
 <h3>The road panel</h3>
 <ul>
-<li><strong>First</strong>, anything that stops you: bikes not allowed, walk your bike, or what to watch for.</li>
+<li><strong>First</strong>, anything that stops you: bikes not allowed (the rating then waits in Details and
+sources), walk your bike, or what to watch for.</li>
 <li><strong>The level</strong>, large and in the map's own color ("LTS 3, For experienced cyclists").</li>
 <li><strong>Bike lane:</strong> protected, painted, separate or none. "None" means a source says so; "Not known" means
 our sources don't say. {next_map("0.53.0", "From the next map update: None, buffers, one-side lanes, sharrows and shoulders too.", "Buffers, one-side lanes, sharrows and shoulders are named too.")}</li>
-<li><strong>What the level rests on:</strong> one line per fact: lanes, speed limit, cars a day, and whether bikes are
-allowed. An estimate says "estimated". {next_map("0.48.0", "From the next map update, a road nobody counted shows an estimate, marked as one.", "A road nobody counted shows an estimate, marked as one.")} Each line's (i) gives its source (and year, where the record has one).</li>
+<li><strong>What the level rests on:</strong> one line per fact: lanes, speed limit and cars a day. An estimate says "estimated". {next_map("0.48.0", "From the next map update, a road nobody counted shows an estimate, marked as one.", "A road nobody counted shows an estimate, marked as one.")} Each line's (i) gives its source (and year, where the record has one).</li>
 <li><strong>Bus lane</strong>, and whether bikes may use it; in DC, <strong>pavement</strong> from DDOT's survey. Neither
 changes the level.</li>
 <li><strong>Setting:</strong> how built up it is, such as "Suburban: about 1,600 people, 390 jobs within half a
@@ -1136,7 +1136,7 @@ The band never changes the level, which reads just urban or rural here, from Cen
 <li><strong>Why:</strong> the raters' own words, under the facts. On a path or an Avoid road they are under the level.</li>
 <li><strong>How sure it is:</strong> "Strong evidence: 4 of 5 from records", or Some or Thin evidence, with a filled
 mark for each fact from a record and a hollow one for each estimate (our defaults, unmeasured).</li>
-<li><strong>Details and sources</strong> has the rest: shoulder, bike lane width and parking beside the lane. Paths and
+<li><strong>Details and sources</strong> has the rest: whether bikes are allowed, shoulder, bike lane width and parking beside the lane. Paths and
 trails have no facts.</li>
 <li><strong>Use this spot:</strong> <strong>Set as start</strong>, <strong>Add as stop</strong> (it asks for a name) or
 <strong>Set as end</strong> and, signed in, <strong>Save to Favorites</strong>. Home is set from the Home sheet.</li>

@@ -9221,13 +9221,14 @@ description), say "Stop 2 set here." and the like, and close the panel, the focu
 back to what opened it (the map, after a long press). Then (2026-12-24, one label and value a line): what stops or
 warns a rider ("Bikes: Not allowed, military area", "Walk your bike", "Watch for"), the big level, the facts in view
 (`cardFacts`: bike lane ("Not known" where no source says, never "None"; `core.segment_info.no_lane_words`, `routemaker.bike_space`), lanes, speed limit, cars a day, bus lane, pavement, setting; "estimated" beside an estimate, the source
-and note behind each (i)), bike access and the other `summary` lines, the raters' why word for word (under the level on
-a path and on Avoid), and the evidence line; the unmapped shoulder, lane width and parking are in Details
+and note behind each (i)), the other `summary` lines (bike access only where it is not a plain "Allowed"), the raters' why word for word (under the level on
+a path and on Avoid), and the evidence line. On a way closed to bikes (`closedToBikes`) the level and all after it
+wait in Details and sources (2026-12-26). The unmapped shoulder, lane width and parking are in Details
 and sources. An older API's `summary` is a list, one short line a fact with no source under it
 ("Traffic stress: LTS 3 · For experienced cyclists", "Why", "Speed", "Lanes", "Traffic:
 22,000 a day (DDOT 2024)", "Bike lane", "Surface" off a plain paved road, "Bikes: Allowed"
 or "Not allowed, military area", and "Room for: About 160 riders a minute" on the Mass Ride map
-only); a line with nothing useful is left out, but bike access is always said. A nearby
+only); a line with nothing useful is left out, but bike access is always in Details and sources. A nearby
 station's pages follow, then a closed native `<details>` "Details and sources" with every
 section (a heading each, the figures a description list with the source in words), the
 way's OSM id and distance, and the credit; then the bottom action row (441m), links drawn
