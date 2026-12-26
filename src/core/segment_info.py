@@ -2300,6 +2300,8 @@ def card_fact(found: dict) -> dict:
                 detail = f"{usual[:1].upper()}{usual[1:]}. {detail}"
     elif id_ == "setting":
         value = value.replace(" of a spot here", "")
+        # "under 10 people and about 20 jobs" keeps its "about": "under" is not said of both.
+        value = re.sub(r"(about [\d,]+ people) and about ", r"\1, ", value)
     label = _CARD_LABELS.get(id_, found["label"])
     return {**found, "label": label, "value": value, "detail": detail}
 

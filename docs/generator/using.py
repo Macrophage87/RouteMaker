@@ -1126,11 +1126,11 @@ panel and in Where am I?. A mile with no post is marked too.</li>
 <li><strong>The level</strong>, large and in the map's own color ("LTS 3, For experienced cyclists").</li>
 <li><strong>What the level rests on:</strong> one line per fact: lanes, speed limit, cars a day, bike lane, and whether bikes are
 allowed. An estimate says "estimated". {next_map("0.48.0", "From the next map update, a road nobody counted shows an estimate, marked as one.", "A road nobody counted shows an estimate, marked as one.")} Each line's (i) gives its source (and year, where the record has one).</li>
-<li><strong>Setting:</strong> how built up it is, such as "Suburban: about 1,600 people and about 390 jobs within half a
+<li><strong>Bus lane</strong>, and whether bikes may use it; in DC, <strong>pavement</strong> from DDOT's survey. Neither
+changes the level.</li>
+<li><strong>Setting:</strong> how built up it is, such as "Suburban: about 1,600 people, 390 jobs within half a
 mile" (from the 2020 Census and the Census Bureau's job counts). {next_map("0.47.0", "Outside the DC to Baltimore area the counts come with the next map update; until then the line there says just Urban or Rural.", "Where a road has no counts, the line says just Urban or Rural.")}
-The band is a label only; whether the road is urban or rural, from Census
-urban areas {c("census")}, is what the level reads.</li>
-<li><strong>Pavement</strong>, in DC, from DDOT's survey; it does not change the level either.{next_map("0.46.0", " From the next map update, DDOT's bus lanes show too, and that bikes may use them; information only.", " DDOT's bus lanes show too, and that bikes may use them; information only.")}</li>
+The level reads only urban or rural, from Census urban areas {c("census")}.</li>
 <li><strong>Why:</strong> the raters' own words, under the facts. On a path or an Avoid road they are under the level.</li>
 <li><strong>How sure it is:</strong> "Strong evidence: 4 of 5 from records", or Some or Thin evidence, with a filled
 mark for each fact from a record and a hollow one for each estimate (our defaults, unmeasured).</li>
