@@ -1,0 +1,59 @@
+// The Gulf's name off the Southwest Florida shore (lib/seaNames.ts).
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import { featureFilter, validateStyleMin } from "@maplibre/maplibre-gl-style-spec";
+import { basemapLayers, basemapPaintChanges } from "./mapFlavour.ts";
+import { buildStyle } from "./mapStyle.ts";
+import { SEAS, SEA_NAME_LAYER_ID, seaNamePoints } from "./seaNames.ts";
+
+type Layer = { id: string; filter?: unknown; layout?: Record<string, unknown>; paint?: Record<string, unknown> };
+type Feature = { properties: { name: string; zoom: number }; geometry: { coordinates: [number, number] } };
+
+const layers = basemapLayers("light", false) as Layer[];
+const style = buildStyle("https://routes.example.org", layers);
+const layer = layers.find((l) => l.id === SEA_NAME_LAYER_ID)!;
+const features = (style.sources.sea_names as { data: { features: Feature[] } }).data.features;
+
+/** The names the map draws at a zoom, as MapLibre picks them (a filter sees the whole zoom). */
+function shownAt(zoom: number): Feature[] {
+  const { filter } = featureFilter(layer.filter as never, "layers[0].filter");
+  return features.filter((f) => filter({ zoom: Math.floor(zoom) } as never, { type: 1, properties: f.properties } as never));
+}
+
+/** Pixels between two places at a zoom. */
+function pixels([a, b]: readonly [number, number], [c, d]: readonly [number, number], zoom: number): number {
+  const px = (512 * 2 ** zoom) / 360;
+  return Math.hypot((c - a) * px, ((d - b) * px) / Math.cos((b * Math.PI) / 180));
+}
+
+test("the style with the Gulf's name validates", () => {
+  assert.deepEqual(validateStyleMin(style as never), []);
+});
+
+test("the Gulf of Mexico is named off each beach town, on a phone's width of map, at every zoom", () => {
+  const beaches: Record<string, [number, number]> = { Siesta: [-82.55, 27.27], Venice: [-82.46, 27.1], Sanibel: [-82.1, 26.42], Naples: [-81.81, 26.14] };
+  for (const [beach, at] of Object.entries(beaches)) {
+    for (const zoom of [7, 8.5, 10, 11.2, 12, 13]) {
+      const near = shownAt(zoom).filter((f) => pixels(at, f.geometry.coordinates, zoom) < 320);
+      assert.ok(near.length > 0, `${beach} at z${zoom}`);
+      assert.ok(near.every((f) => f.properties.name === "Gulf of Mexico"));
+    }
+  }
+});
+
+test("each name sits out to sea: west of the shore at Naples, south of it at Sanibel", () => {
+  for (let zoom = 7; zoom <= 13; zoom += 1) {
+    const points = seaNamePoints(SEAS[0].shore, zoom);
+    for (const [lon, lat] of points) if (lat > 26.1 && lat < 26.25) assert.ok(lon < -81.8, `z${zoom} ${lon},${lat}`);
+    for (const [lon, lat] of points) if (lon > -82.12 && lon < -82.04) assert.ok(lat < 26.43, `z${zoom} ${lon},${lat}`);
+  }
+});
+
+test("drawn as the base map's own water names, on the light map and the dark", () => {
+  const ocean = layers.find((l) => l.id === "water_label_ocean")!;
+  assert.deepEqual(layer.paint, ocean.paint);
+  const changes = basemapPaintChanges(layers, basemapLayers("dark", false));
+  const of = (id: string) => changes.filter((c) => c.id === id).map(({ name, value }) => [name, value]);
+  assert.ok(of(SEA_NAME_LAYER_ID).length > 0);
+  assert.deepEqual(of(SEA_NAME_LAYER_ID), of("water_label_ocean"));
+});

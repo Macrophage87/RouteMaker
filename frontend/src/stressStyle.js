@@ -30,6 +30,7 @@
  */
 
 import { MASS_SOURCE_ID, massHides, massLayers } from "./massStyle.js";
+import { seaNameLayer } from "./lib/seaNames.ts";
 
 // The tiers' shapes: what tells them apart without colour. Weight rises with
 // stress (OWNER-DECISIONS 274, 283: "If I didn't see the key, I'd think that
@@ -1151,6 +1152,7 @@ export function boundaryLayers(layer) {
  * The base map's layers with the street names (ROAD_LABEL), place names (PLACE_LABEL), other labels (OTHER_LABEL) and
  * state and county lines (BOUNDARY_LINE) restyled; every other layer as given. `dark`: the layers are the dark
  * flavour's, so the street, place and other names take their dark halo and light text (lib/mapFlavour.ts).
+ * The Gulf's name is added over the base map's own water names (lib/seaNames.ts).
  */
 export function withClearRoadLabels(layers, strong = accessibilityOn(), dark = false) {
   const pois = layers.find((layer) => layer.id === "pois");
@@ -1181,6 +1183,10 @@ export function withClearRoadLabels(layers, strong = accessibilityOn(), dark = f
       };
     }
     if (layer.id === "pois") return clearOtherLabel({ ...layer, filter: ["all", layer.filter ?? true, ["!", PARK_NAME_FILTER], NOT_OUR_KINDS] }, dark);
+    if (layer.id === "water_label_ocean") {
+      const ocean = clearOtherLabel(layer, dark);
+      return [ocean, seaNameLayer(ocean)];
+    }
     if (OTHER_LABEL_LAYER_IDS.includes(layer.id)) return clearOtherLabel(layer, dark);
     return layer;
   });
