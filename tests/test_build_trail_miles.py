@@ -466,7 +466,9 @@ def test_bundled_file_is_well_formed(monkeypatch):
     # The committed file is built for every served area (the 2026-12-11 Virginia build; the GAP,
     # the Mount Vernon and Montour trails from their OSM relations, 2026-12-20).
     monkeypatch.setenv(
-        "RM_COVERAGE_AREAS", "dc-baltimore,virginia,western-md-pittsburgh,southwest-florida"
+        "RM_COVERAGE_AREAS",
+        "dc-baltimore,virginia,western-md-pittsburgh,southwest-florida,"
+        "virginia-rest,west-virginia,maryland-delaware",
     )
     doc = json.loads(mod.OUT.read_text())
     assert doc["source"] == mod.SOURCE
