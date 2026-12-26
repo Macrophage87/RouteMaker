@@ -7,8 +7,8 @@ riders know the person", and, for its card, "news articles, etc, maybe a short s
 `frontend/src/amenity-data/ghost-bikes-found.json` holds one entry per bike (frontend/src/
 amenity-data/README.md gives its fields). An entry with "osm" adds the person's name, a short text
 and links to a ghost bike OpenStreetMap has; any other is one OpenStreetMap misses, and needs a
-source that says a ghost bike was put there: a cyclist's death is not one. Only a "standing" one is
-added to the map, and none of the evidence reaches the app (`sources`, `placement`, `notes`).
+source that says a ghost bike was put there: a cyclist's death is not one. An "unplaced" one is
+not drawn, and none of the evidence reaches the app (`sources`, `placement`, `notes`).
 
 `load` reads and checks the list; `merge` returns the app's points.
 """
@@ -29,8 +29,11 @@ FOUND = (
     / "amenity-data"
     / "ghost-bikes-found.json"
 )
-# "unplaced": a source says there is one, but not where.
+# "unplaced": no source says where it is, or that it was ever put there.
 STATUSES = frozenset({"standing", "unverified", "removed", "unplaced"})
+# Drawn as an outline (the owner, 2026-12-26: "Show them even if not standing, but maybe just an
+# outline. A ghost ghost bike"), and the letter the app's file gives each in "g".
+OUTLINE = {"unverified": "u", "removed": "r"}
 MAX_ABOUT_WORDS = 35
 MAX_LINKS = 3
 # How near an OpenStreetMap ghost bike must be to be the listed one: with the same name, and with
@@ -137,24 +140,25 @@ def merge(osm_points: Sequence[dict], found: Iterable[dict]) -> list[dict]:
     """OpenStreetMap's ghost bikes with the list's names, texts and links, then the ones it misses.
 
     `osm_points` are the app's points (id, x, y, maybe n); they are not changed. The list's name
-    wins. An entry whose OpenStreetMap element is gone from the map adds nothing, and a "removed"
-    one takes its element off. An "unverified" one is shown once a mapper has added it."""
+    wins. One that is gone or may be (OUTLINE) says so in "g", and one whose place is approximate
+    in "q", unless a mapper has added it since. An entry whose OpenStreetMap element is gone from
+    the map adds nothing."""
     found = list(found)
-    gone = {e["osm"] for e in found if "osm" in e and e["status"] == "removed"}
-    points = [dict(p) for p in osm_points if p["id"] not in gone]
+    points = [dict(p) for p in osm_points]
     by_id = {p["id"]: p for p in points}
     listed = {e["osm"] for e in found if "osm" in e}
     added = []
     for e in found:
+        outline = {"g": OUTLINE[e["status"]]} if e["status"] in OUTLINE else {}
         if "osm" in e:
             if e["osm"] in by_id:
-                by_id[e["osm"]].update(_details(e))
-        elif e["status"] in ("standing", "unverified"):
+                by_id[e["osm"]].update({**outline, **_details(e)})
+        elif e["status"] != "unplaced" and "lat" in e:
             if twin := _mapped_as(e, (p for p in points if p["id"] not in listed)):
                 twin.update(_details(e))
                 listed.add(twin["id"])
-            elif e["status"] == "standing":
-                added.append(
-                    {"id": e["id"], "x": round(e["lon"], 5), "y": round(e["lat"], 5), **_details(e)}
-                )
+            else:
+                at = {"id": e["id"], "x": round(e["lon"], 5), "y": round(e["lat"], 5)}
+                about_where = {"q": 1} if e.get("approximate") else {}
+                added.append({**at, **about_where, **outline, **_details(e)})
     return points + sorted(added, key=lambda p: p["id"])
