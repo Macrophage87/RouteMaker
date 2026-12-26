@@ -168,6 +168,14 @@ def test_it_exports_makes_the_release_with_the_notes_and_uploads_the_four_files(
     assert box.run().returncode == 0 and "curl" not in box.calls()
 
 
+def test_a_spot_fixed_copy_of_the_map_is_that_map(box) -> None:
+    (box.tiles / "current").unlink()
+    (box.tiles / "current").symlink_to(f"{BUILD}-1")  # manage.py spot_fix_routers
+    done = box.run()
+    assert done.returncode == 0, done.stdout + done.stderr
+    assert box.released().startswith(f"{BUILD} ")
+
+
 def test_the_token_is_sent_in_a_header_file_and_never_on_a_command_line(box) -> None:
     done = box.run()
     assert done.returncode == 0, done.stdout + done.stderr

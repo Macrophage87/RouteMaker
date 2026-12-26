@@ -209,6 +209,17 @@ test("the request is the route request's body, without the weight", async () => 
   assert.equal(sent[0].body.stress, dials.stress, "the dials are");
 });
 
+test("a loop kept from another ride type is not sent for one that plans none, as in its route's request", async () => {
+  const loops: unknown[] = [];
+  for (const preset of ["walk", "bikeshare", "bike-transit", "default"] as const) {
+    await requestStopOrder([S, A, B, E], preset, { ...startDials(preset), loop: true }, async (_url, init) => {
+      loops.push(JSON.parse(String(init.body)).loop ?? false);
+      return new Response("{}");
+    });
+  }
+  assert.deepEqual(loops, [false, false, false, true]);
+});
+
 test("the rider's speed and closure choices go with the request, as the plan's (the owner, 2026-10-29)", async () => {
   let body: Record<string, unknown> = {};
   const fetchImpl = async (_url: string, init: RequestInit) => {

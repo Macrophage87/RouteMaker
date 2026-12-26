@@ -26,6 +26,8 @@ test("a trail's hover card names it, then its difficulty and what that is based 
   const unnamed = trailHoverWords({ mtb: true });
   assert.equal(unnamed.title, "Mountain-bike trail");
   assert.equal(unnamed.detail, "Not rated: no difficulty is mapped for this trail");
+  // Its yellow edge on the map, in words.
+  assert.equal(trailHoverWords({ atv: true }).detail, "Shared with ATVs. Not rated: no difficulty is mapped for this trail");
   assert.notEqual(trailHoverWords({ mtb: true, mtb_level: 2 }).key, trailHoverWords({ mtb: true, mtb_level: 3 }).key);
   // The next way of the same trail is a new card, at its own point and with its own profile.
   const loop = { mtb: true, mtb_level: 1, name: "Rosaryville Loop" };

@@ -1,7 +1,7 @@
 {
   "name": "RouteMaker",
   "short_name": "RouteMaker",
-  "description": "Plan bike routes from Pittsburgh to Richmond, and in Southwest Florida. No sign-in needed.",
+  "description": "Plan bike routes in DC, Maryland, Delaware, Virginia, West Virginia, Pittsburgh and Southwest Florida. No sign-in needed.",
   "id": "/",
   "start_url": "/",
   "scope": "/",

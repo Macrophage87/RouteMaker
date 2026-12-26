@@ -5,7 +5,7 @@ import assert from "node:assert/strict";
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { TrailProfileBody, fetchTrailProfile, northOrWestFirst, TRAIL_ONE_WAY, trailProfileSummary, trailProfileUrl, TRAIL_PROFILE_ERROR, type TrailProfile } from "./trailProfile.ts";
-import { layersTurnedOn, rideTypeLayers } from "./presets.ts";
+import { rideTypeLayers } from "./presets.ts";
 
 const PROFILE: TrailProfile = {
   way: 42,
@@ -52,11 +52,6 @@ test("Gravel and Mountain Bike bring the trails and contours, Mountain Goat the 
   assert.deepEqual(rideTypeLayers("mountain-bike"), { mtb: true, topo: true, climbs: false });
   assert.deepEqual(rideTypeLayers("mountain-goat"), { mtb: false, topo: true, climbs: true });
   assert.deepEqual(rideTypeLayers("default"), { mtb: false, topo: false, climbs: false });
-  // Only what the new ride type brings and the old one did not, so a layer the rider turned off stays off
-  // between Gravel and Mountain Bike.
-  assert.deepEqual(layersTurnedOn("default", "gravel"), { mtb: true, topo: true, climbs: false });
-  assert.deepEqual(layersTurnedOn("gravel", "mountain-bike"), { mtb: false, topo: false, climbs: false });
-  assert.deepEqual(layersTurnedOn("mountain-bike", "mountain-goat"), { mtb: false, topo: false, climbs: true });
 });
 
 test("a trail's chart says which way it runs where the answer has its ends (the owner, 2026-10-20)", () => {

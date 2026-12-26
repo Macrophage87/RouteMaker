@@ -63,7 +63,8 @@ on_exit() {
 	[ "$rc" = 0 ] || printf '%s %s\n' "$build" "$(date +%s)" >"$dir/failed"
 }
 trap on_exit EXIT
-served() { basename "$(readlink "$RM_DATA/tiles/standard/current" 2>/dev/null)" 2>/dev/null; }
+# A spot fixed copy of a map (<build>-1, manage.py spot_fix_routers) is that map.
+served() { basename "$(readlink "$RM_DATA/tiles/standard/current" 2>/dev/null)" 2>/dev/null | sed 's/-[0-9]*$//'; }
 
 ! grep -q "^$build " "$dir/released" 2>/dev/null || { note "already published"; exit 0; }
 [ -s "$token_file" ] || fail "no token at $token_file"

@@ -475,6 +475,162 @@ class TestSearch:
         get(client, SEARCH, q=q, lat="39.2", lon="-76.86")
         assert len(fake.calls) == 1
 
+    def test_a_city_named_just_what_was_typed_beats_a_nearer_partial_match(
+        self, client, monkeypatch, router
+    ) -> None:
+        """2026-12-26, the four-state index: "Virginia Beach" with the map on DC listed Lake
+        Barcroft Beach (in Fairfax County: "Beach" in its name, "Virginia" in its address)
+        first. Its rows share some of the typed words, so the query is asked again unbiased,
+        and the city named just that comes first."""
+        lake = feature(
+            -77.1557,
+            38.8496,
+            name="Lake Barcroft Beach",
+            type="house",
+            osm_key="leisure",
+            osm_value="beach_resort",
+            county="Fairfax County",
+            state="Virginia",
+        )
+        city = feature(
+            -75.978,
+            36.8529,
+            name="Virginia Beach",
+            type="city",
+            osm_key="place",
+            osm_value="city",
+            state="Virginia",
+        )
+        calls: list[dict] = []
+
+        def fake(path: str, params: dict) -> dict:
+            calls.append(dict(params))
+            return answer(lake) if "zoom" in params else answer(city, lake)
+
+        monkeypatch.setattr(geocode, "_get", fake)
+        # The test settings serve the DC-Baltimore box only; the owner's map joins Virginia.
+        monkeypatch.setattr(geocode, "inside", lambda lon, lat: True)
+        found = get(client, SEARCH, q="virginia beach", lat="38.9", lon="-77.03").json()["results"]
+        assert [row["name"] for row in found] == ["Virginia Beach", "Lake Barcroft Beach"]
+        assert len(calls) == 2
+
+    def test_a_city_in_the_biased_answer_is_moved_ahead_of_nearer_rows(
+        self, client, photon, monkeypatch
+    ) -> None:
+        """The same, with the city among Photon's biased rows but below the beach: it moves
+        first with no second ask. Case and punctuation do not matter."""
+        lake = feature(
+            -77.1557, 38.8496, name="Lake Barcroft Beach", type="house", state="Virginia"
+        )
+        city = feature(-75.978, 36.8529, name="Virginia Beach", type="city", osm_key="place")
+        fake = photon(answer(lake, city))
+        monkeypatch.setattr(geocode, "inside", lambda lon, lat: True)
+        found = get(client, SEARCH, q="Virginia-Beach.", lat="38.9", lon="-77.03").json()["results"]
+        assert [row["name"] for row in found] == ["Virginia Beach", "Lake Barcroft Beach"]
+        assert len(fake.calls) == 1
+
+    def test_a_town_in_the_biased_answer_beats_a_nearer_building_named_with_it(
+        self, client, photon
+    ) -> None:
+        """2026-12-26: "Easton" with the map on DC listed Easton Hall in College Park first.
+        With the town of Easton, MD among the biased rows, it moves first, with no second
+        ask."""
+        hall = feature(
+            -76.9455,
+            38.9925,
+            name="Easton Hall",
+            type="house",
+            osm_key="building",
+            osm_value="dormitory",
+            city="College Park",
+        )
+        town = feature(
+            -76.0755, 38.7743, name="Easton", type="city", osm_key="place", osm_value="town"
+        )
+        fake = photon(answer(hall, town))
+        found = get(client, SEARCH, q="Easton", lat="38.9", lon="-77.03").json()["results"]
+        assert [row["name"] for row in found] == ["Easton", "Easton Hall"]
+        assert len(fake.calls) == 1
+
+    def test_a_street_address_with_its_compass_point_is_asked_once(self, client, photon) -> None:
+        """A street typed as "1600 Pennsylvania Ave NW": the house number is not a word of
+        the typed name, and the street word before "NW" makes it a street search, not a town
+        crowded out."""
+        avenue = feature(
+            -77.0365,
+            38.8977,
+            name="Pennsylvania Avenue Northwest",
+            type="street",
+            osm_key="highway",
+            city="Washington",
+        )
+        fake = photon(answer(avenue))
+        found = get(client, SEARCH, q="1600 Pennsylvania Ave NW", lat="38.9", lon="-77.03").json()[
+            "results"
+        ]
+        assert [row["name"] for row in found] == ["Pennsylvania Avenue Northwest"]
+        assert len(fake.calls) == 1
+
+    def test_a_town_named_like_a_nearby_street_comes_first_but_the_street_search_does_not_move(
+        self, client, photon
+    ) -> None:
+        """A town that a nearby street is named for ("Fairfax", "Fairfax Drive" in Arlington):
+        the town is first for its own name; typed as the street, the street keeps its place."""
+        drive = feature(
+            -77.1, 38.88, name="Fairfax Drive", type="street", osm_key="highway", city="Arlington"
+        )
+        town = feature(
+            -77.3064, 38.8462, name="Fairfax", type="city", osm_key="place", osm_value="city"
+        )
+        fake = photon(answer(drive, town))
+        found = get(client, SEARCH, q="Fairfax", lat="38.88", lon="-77.1").json()["results"]
+        assert [row["name"] for row in found] == ["Fairfax", "Fairfax Drive"]
+        found = get(client, SEARCH, q="Fairfax Drive", lat="38.88", lon="-77.1").json()["results"]
+        assert [row["name"] for row in found] == ["Fairfax Drive", "Fairfax"]
+        assert len(fake.calls) == 2
+
+    @pytest.mark.parametrize(
+        ("q", "names"),
+        [
+            ("coffee", ["Compass Coffee", "Coffee Nature", "Coffee"]),
+            ("Main Street", ["Main Street", "Main Street Pizza"]),
+            ("Compass Coffee", ["Compass Coffee", "Compass Rose"]),
+        ],
+    )
+    def test_an_ordinary_search_keeps_nearby_rows_first(self, client, photon, q, names) -> None:
+        """A search that names no town keeps Photon's nearest-first order: a business or a
+        street named just what was typed is not a town, and a far one stays where it was."""
+        rows = {
+            "Compass Coffee": feature(
+                -77.03,
+                38.91,
+                name="Compass Coffee",
+                type="house",
+                osm_key="amenity",
+                osm_value="cafe",
+            ),
+            "Coffee Nature": feature(
+                -77.02,
+                38.92,
+                name="Coffee Nature",
+                type="house",
+                osm_key="amenity",
+                osm_value="cafe",
+            ),
+            "Coffee": feature(
+                -76.6, 39.3, name="Coffee", type="house", osm_key="amenity", osm_value="cafe"
+            ),
+            "Main Street": feature(
+                -77.3, 38.85, name="Main Street", type="street", osm_key="highway"
+            ),
+            "Main Street Pizza": feature(-77.31, 38.85, name="Main Street Pizza", type="house"),
+            "Compass Rose": feature(-77.04, 38.92, name="Compass Rose", type="house"),
+        }
+        fake = photon(answer(*(rows[n] for n in names)))
+        found = get(client, SEARCH, q=q, lat="38.9", lon="-77.03").json()["results"]
+        assert [row["name"] for row in found] == names
+        assert len(fake.calls) == 1
+
     def test_a_failed_second_ask_keeps_the_biased_answer(self, client, monkeypatch, router) -> None:
         """When the unbiased second ask (G4-1) fails, the biased answer is still returned,
         not a 502: the search had found rows before the second ask was made."""

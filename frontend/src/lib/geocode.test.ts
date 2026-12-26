@@ -927,6 +927,14 @@ test("places found are listed nearest the start first; with no start, in the ser
   assert.deepEqual(server, [petworth, southwest, dupont]);
 });
 
+test("a city the server puts first for its own name stays ahead of a nearer beach that shares a word", () => {
+  // 2026-12-26: "Virginia Beach" from DC. The server moves the city ahead of Lake Barcroft Beach, which Photon
+  // matched by "Beach" in its name and "Virginia" in its address; the list keeps it first, 140 miles away.
+  const city = at("Virginia Beach", "Virginia", -75.978, 36.8529, { kind: "city", osm_key: "place", osm_value: "city" });
+  const lake = at("Lake Barcroft Beach", "Fairfax County, Virginia", -77.1557, 38.8496, { osm_key: "leisure", osm_value: "beach_resort" });
+  assert.deepEqual(nearestFirst([city, lake], SCOTT_CIRCLE, "Virginia Beach"), [city, lake]);
+});
+
 test("the places that answer the words by name come first, then the rest, each nearest first", () => {
   // "Safeway" typed: a fuzzy match near the start does not jump ahead of the Safeways.
   const safeKleen = at("Safety-Kleen", "Ward 2, Washington", -77.037, 38.908, { osm_value: "car_repair" });
@@ -1119,15 +1127,15 @@ test("Go's search leans to the start, rounded as the location is; none outside t
 
 test("nothing found says what to try, and the coverage when the query is a city outside it", () => {
   assert.equal(nothingFoundText("Safwey Dupnt"), "Nothing found. Check the spelling, or try a street address.");
-  for (const city of ["New York", "new york, ny", "NYC", "Philadelphia", "Philadelphia PA", "Norfolk, VA", "  norfolk  ", "Harrisburg", "Roanoke", "Tampa, FL", "Miami"]) {
+  for (const city of ["New York", "new york, ny", "NYC", "Philadelphia", "Philadelphia PA", "Raleigh, NC", "  raleigh  ", "Harrisburg", "Tampa, FL", "Miami"]) {
     assert.ok(namesCityOutside(city), city);
-    assert.equal(nothingFoundText(city), "Nothing found. Check the spelling, or try a street address. RouteMaker covers Pittsburgh to Richmond, and Southwest Florida.");
+    assert.equal(nothingFoundText(city), "Nothing found. Check the spelling, or try a street address. RouteMaker covers DC, Maryland, Delaware, Virginia, West Virginia, Pittsburgh and Southwest Florida.");
   }
   // A street named for a city is a search like any other; so are the cities the map does cover.
-  for (const query of ["New York Ave", "Philadelphia Row", "Richmond Highway", "Baltimore", "Washington", "Annapolis", "Pittsburgh", "Richmond, VA", "Charlottesville", "va"]) {
+  for (const query of ["New York Ave", "Philadelphia Row", "Richmond Highway", "Baltimore", "Washington", "Annapolis", "Pittsburgh", "Richmond, VA", "Charlottesville", "va", "Norfolk, VA", "Virginia Beach", "Roanoke", "Charleston", "Wilmington, DE", "Dover", "Newark", "Ocean City, MD"]) {
     assert.ok(!namesCityOutside(query), query);
   }
-  assert.equal(COVERS_LINE, "RouteMaker covers Pittsburgh to Richmond, and Southwest Florida.");
+  assert.equal(COVERS_LINE, "RouteMaker covers DC, Maryland, Delaware, Virginia, West Virginia, Pittsburgh and Southwest Florida.");
 });
 
 test('a kind of place (a grocery, a bike shop), "near me" or in Spanish, is nearest first, not names first (the 2026-10-29 review)', () => {
