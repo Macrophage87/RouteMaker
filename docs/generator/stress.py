@@ -450,13 +450,13 @@ carry about 3,275 cars a day; that figure is for the group, not River Road's own
 PLACES = f"""  <section>
     <h2 id="places">What each place tells us</h2>
 <p>Each place publishes different data, so the evidence behind a rating changes when you cross a line.
-    The District publishes the most; Virginia, Pennsylvania and West Virginia publish no stress ratings we can
-    use.</p>    <p>The District publishes its own stress ratings, street-by-street records of speed, lanes and bike lanes,
+    The District publishes the most; Virginia, Pennsylvania, West Virginia and Delaware have no
+    stress ratings we use.</p>    <p>The District publishes its own stress ratings, street-by-street records of speed, lanes and bike lanes,
     traffic counts, pavement condition and its own closure feeds. Montgomery County publishes its own ratings.
-    The rest of Maryland has the state's ratings on state roads only. In Virginia, Pennsylvania and West
-    Virginia a road's level rests on OpenStreetMap, traffic counts and riders' input. In Pennsylvania,
+    The rest of Maryland has the state's ratings on state roads only. In Virginia, Pennsylvania, West
+    Virginia and Delaware a road's level rests on OpenStreetMap, traffic counts and riders' input. In Pennsylvania,
     PennDOT's speed limits and lane counts win over the map's on state roads, and its shoulders and surfaces
-    fill what the map leaves out.</p>
+    fill what the map leaves out; Delaware's and West Virginia's speeds, lanes and surfaces work the same way.</p>
     
     <div class="table-wrap" tabindex="0" role="region" aria-label="What each place&#x27;s data covers">
 <table>
@@ -471,7 +471,8 @@ PLACES = f"""  <section>
 <tr><th scope="row">City of Alexandria</th><td>None</td><td>OpenStreetMap, with the city's recorded speed limits {c("alexandria")}</td><td>VDOT</td><td>VDOT work zones</td><td></td></tr>
 <tr><th scope="row">Pennsylvania (Pittsburgh's counties)</th><td>None</td><td>OpenStreetMap, with PennDOT's speeds and lanes on state roads, and its shoulders and surfaces where the map has none {c("ddot_volume")}</td><td>PennDOT</td><td>Trail alerts (Great Allegheny Passage, Montour Trail, Butler Freeport Community Trail), PennDOT District 9
 detours and Ross Township notices, read by the closure agent</td><td></td></tr>
-<tr><th scope="row">West Virginia</th><td>None</td><td>OpenStreetMap</td><td>None</td><td>WV511 travel delays and Monongahela National Forest alerts, read by the closure agent</td><td></td></tr>
+<tr><th scope="row">West Virginia</th><td>None</td><td>OpenStreetMap, with the state's speeds and lanes on state roads, and its surfaces where the map has none (not yet around Morgantown and the Eastern Panhandle)</td><td>The state's (the same)</td><td>WV511 travel delays, Monongahela National Forest alerts and some park, trail and city pages, read by the closure agent</td><td></td></tr>
+<tr><th scope="row">Delaware</th><td>None we use</td><td>OpenStreetMap, with the state's speeds and lanes on state roads, and its surfaces where the map has none</td><td>The state's</td><td>Delaware work zones; some park and city pages, read by the closure agent</td><td></td></tr>
 </tbody>
 </table>
 </div>

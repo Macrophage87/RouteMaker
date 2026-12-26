@@ -43,7 +43,7 @@ DATA = f"""<h2 id="data">Map and road data</h2>
 <thead><tr><th scope="col">Source</th><th scope="col">What RouteMaker uses it for</th><th scope="col">License</th></tr></thead>
 <tbody>
 <tr><th scope="row"><a href="https://www.openstreetmap.org/copyright">OpenStreetMap contributors</a></th><td>Every road, path and place; the base of the whole map</td><td><a href="https://opendatacommons.org/licenses/odbl/1-0/">ODbL 1.0</a></td></tr>
-<tr><th scope="row"><a href="https://download.geofabrik.de/">Geofabrik</a></th><td>Daily OpenStreetMap extracts for DC, Maryland, Virginia, West Virginia, Pennsylvania and Florida</td><td>ODbL (OpenStreetMap data)</td></tr>
+<tr><th scope="row"><a href="https://download.geofabrik.de/">Geofabrik</a></th><td>Daily OpenStreetMap extracts for DC, Maryland, Delaware, Virginia, West Virginia, Pennsylvania and Florida</td><td>ODbL (OpenStreetMap data)</td></tr>
 <tr><th scope="row"><a href="https://protomaps.com/">Protomaps</a></th><td>The base map, from OpenStreetMap and Natural Earth</td><td>ODbL; Natural Earth public domain</td></tr>
 <tr><th scope="row"><a href="https://opendata.dc.gov/">Open Data DC</a> (DDOT, DC GIS)</th><td>Bicycle LTS 2020, Roadway Block (speeds, lanes, bike lanes, parking), traffic volume, traffic signals, Central Business District, Capitol grounds, metro stations, public bike racks, and the 2023 planimetric sidewalks and traffic barriers (widths and
 railings for reviewed sidewalk ratings)</td><td><a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a>, adapted</td></tr>
@@ -54,6 +54,10 @@ railings for reviewed sidewalk ratings)</td><td><a href="https://creativecommons
 <tr><th scope="row"><a href="https://www.virginiaroads.org/">Virginia DOT</a></th><td>Speed limits, lane counts and traffic counts on state roads; traffic signals (a 2023 snapshot of its signal inventory, for comparison only); work zones through SmarterRoads</td><td>Open; signals as provided, without guarantee; SmarterRoads use agreement</td></tr>
 <tr><th scope="row"><a href="https://gis.penndot.gov/arcgis/rest/services/opendata">PennDOT</a></th><td>Speed limits, lanes, shoulders,
 surfaces and traffic counts in Pennsylvania</td><td>PennDOT Open Data (no terms published)</td></tr>
+<tr><th scope="row"><a href="https://enterprise.firstmap.delaware.gov/arcgis/rest/services/Transportation">Delaware DOT (DelDOT)</a></th><td>Speed limits,
+lanes, surfaces and traffic counts in Delaware; work zones</td><td>No license stated (<a href="https://opendatacouncil.delaware.gov/open-data-portal-terms-of-service/">Delaware's open data terms</a>); work zones CC0</td></tr>
+<tr><th scope="row"><a href="https://gis.transportation.wv.gov/arcgis/rest/services/Roads_And_Highways/Publication_LRS/MapServer">West Virginia Division of Highways (WVDOH)</a></th><td>Speed limits,
+lanes, surfaces and traffic counts in West Virginia</td><td>No license stated (<a href="https://transportation.wv.gov/disclaimers">disclaimer</a>)</td></tr>
 <tr><th scope="row"><a href="https://www.alexandriava.gov/gis/open-data">City of Alexandria</a></th><td>Recorded speed limits; signalized intersections and HAWK signals (Smart Mobility Data)</td><td>CC0</td></tr>
 <tr><th scope="row"><a href="https://data.baltimorecity.gov/">Open Baltimore</a></th><td>Bike facilities, truck and rush-hour routes, speed humps and planning stress ratings in Baltimore</td><td>Open under City Code</td></tr>
 <tr><th scope="row"><a href="https://www.baltimorecity.gov/transportation/our-work/bike-baltimore/bike-and-scooter-parking">Baltimore City Department of Transportation</a></th><td>Bike racks in Baltimore (installed

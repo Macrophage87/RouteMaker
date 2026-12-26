@@ -820,24 +820,23 @@ Gap" for a gap. The hill is left off when the road's name already says it.</li>
 the nearest town within 3 mi [5 km], else just its category, such as "Category 4 climb".</li>
 </ul>
 <h3 id="climb-counts">How many there are, with examples</h3>
-<p>The climbs data built on December 23, 2026 has 23,977 climbs, from Pittsburgh and western
-Maryland to Richmond and the Shenandoah Valley. Southwest Florida has none: nothing there is long or
-steep enough for Category 5. Most are small: seven in ten are Category 5. Three reach
-Category 1, on both sides of the Virginia and West Virginia line; nothing reaches HC. Climbs on ways the National Park Service's bike rule closes (see
+<p>The climbs data built on December 25, 2026 has 56,615 climbs. Southwest Florida has none: nothing there is long or
+steep enough for Category 5. Most are small: two in three are Category 5. Nine reach
+Category 1, in the mountains of Virginia and West Virginia, and one is HC. Climbs on ways the National Park Service's bike rule closes (see
 <a href="/about/routing.html#nps-bikes">Routing</a>), such as fire roads in Shenandoah, are not in the list.</p>
 <div class="table-wrap" tabindex="0" role="region" aria-label="Climbs by category, with an example of each">
 <table>
 <caption>Climbs by category, with an example of each</caption>
 <thead><tr><th scope="col">Category</th><th scope="col" class="num">Climbs</th><th scope="col">Example</th></tr></thead>
 <tbody>
-<tr><th scope="row">HC</th><td class="num">0</td><td>None in the region</td></tr>
-<tr><th scope="row">1</th><td class="num">3</td><td>Smith Creek Road and Robs Road up Kile Knob, Pendleton County, WV:
+<tr><th scope="row">HC</th><td class="num">1</td><td>Blue Ridge Parkway up Apple Orchard Mountain, Virginia: 12.5 mi [20.1 km] at 5.0%, 3,297 ft [1,005 m]</td></tr>
+<tr><th scope="row">1</th><td class="num">9</td><td>Smith Creek Road and Robs Road up Kile Knob, Pendleton County, WV:
 8.7 mi [14.1 km] at 5.6%, 2,589 ft [789 m]; Maple Springs Trail up
 Dundore Mountain, Virginia, unpaved: 4.8 mi [7.7 km] at 8.8%, 2,224 ft [678 m]</td></tr>
-<tr><th scope="row">2</th><td class="num">191</td><td>Taylor Mountain Road, Blue Ridge: 2.40 mi [3.86 km] at 12.1%, 1,532 ft [467 m]; from Thurmont up Catoctin Mountain: 7.5 mi [12.1 km] at 3.0%, 1,207 ft [368 m] gained</td></tr>
-<tr><th scope="row">3</th><td class="num">985</td><td>Middlepoint Road, Catoctin Mountain: 1.45 mi [2.34 km] at 9.9%, 758 ft [231 m]; Morgans Mill Road up the Blue Ridge, Loudoun County, a gravel climb: 2.46 mi [3.96 km] at 7.6%, 988 ft [301 m]</td></tr>
-<tr><th scope="row">4</th><td class="num">5,577</td><td>Ilchester Road out of the Patapsco valley: 1.08 mi [1.74 km] at 6.8%, 390 ft [119 m]; Porter Street NW out of Rock Creek, DC: 1.23 mi [1.98 km] at 5.0%, 322 ft [98 m]</td></tr>
-<tr><th scope="row">5</th><td class="num">17,221</td><td>Most climbs out of Rock Creek Park in DC: typically 0.5 to 1.3 mi [0.8 to 2.1 km], gaining 130 to 260 ft [40 to 80 m]</td></tr>
+<tr><th scope="row">2</th><td class="num">542</td><td>Taylor Mountain Road, Blue Ridge: 2.40 mi [3.86 km] at 12.1%, 1,532 ft [467 m]; from Thurmont up Catoctin Mountain: 7.5 mi [12.1 km] at 3.0%, 1,207 ft [368 m] gained</td></tr>
+<tr><th scope="row">3</th><td class="num">3,502</td><td>Middlepoint Road, Catoctin Mountain: 1.45 mi [2.34 km] at 9.9%, 758 ft [231 m]; Morgans Mill Road up the Blue Ridge, Loudoun County, a gravel climb: 2.46 mi [3.96 km] at 7.6%, 988 ft [301 m]</td></tr>
+<tr><th scope="row">4</th><td class="num">15,437</td><td>Ilchester Road out of the Patapsco valley: 1.08 mi [1.74 km] at 6.8%, 390 ft [119 m]; Porter Street NW out of Rock Creek, DC: 1.23 mi [1.98 km] at 5.0%, 322 ft [98 m]</td></tr>
+<tr><th scope="row">5</th><td class="num">37,124</td><td>Most climbs out of Rock Creek Park in DC: typically 0.5 to 1.3 mi [0.8 to 2.1 km], gaining 130 to 260 ft [40 to 80 m]</td></tr>
 </tbody>
 </table>
 </div>

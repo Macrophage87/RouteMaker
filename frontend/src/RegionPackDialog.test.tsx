@@ -305,6 +305,27 @@ test("maps for planned rides: off at first, a switch and a limit; lowered, the o
   await setRideMaps({ auto: false, limitMb: 250 }, store);
 });
 
+test("an earlier server's whole packs: no switch for planned rides, which could add nothing, though it was left on; the limit stays with a kept rides' map", async () => {
+  const pack = { id: "dc-nova", name: "Washington and Northern Virginia", bytes: 29 * MB, sha256: "a".repeat(64), url: "/offline-packs/packs-20261225T141750Z/dc-nova.json.gz" };
+  const old = (await fetchPackList((async () => Response.json({ build_id: "20261225T141750Z", level_factor: [1], packs: [pack] })) as typeof fetch)) as PackList;
+  const { now, list, store } = await phone([EAST, WEST]);
+  await setRideMaps({ auto: true, limitMb: 250 }, store);
+  const screen = await render(<Popout list={old} fetcher={now.fetcher} store={store} />);
+  assert.ok(screen.button("All areas"), "the packs are still on offer");
+  assert.equal(screen.all("switch", /./).length, 0);
+  assert.equal(screen.all("combobox", /^Keep up to/).length, 0);
+  assert.doesNotMatch(screen.container.textContent!, /Wi-Fi/);
+  await screen.unmount();
+  // With squares listed it is there, as left.
+  const newer = await render(<Popout list={list} fetcher={now.fetcher} store={store} />);
+  assert.equal(newer.get("switch", "Add maps for rides I plan").getAttribute("aria-checked"), "true");
+  await newer.unmount();
+  assert.equal(await addRide([[-77.2, 38.9], [-76.9, 38.9]], now.fetcher, store), "kept");
+  const kept = await render(<Popout list={old} fetcher={now.fetcher} store={store} />);
+  assert.equal(kept.all("switch", /./).length, 0);
+  assert.ok(kept.get("combobox", /^Keep up to/));
+});
+
 test("no signal: the kept maps on the map and in the list, to look at and delete", async () => {
   const { now, store, keep } = await phone();
   await keep("west");
