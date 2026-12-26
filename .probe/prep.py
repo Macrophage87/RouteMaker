@@ -8,10 +8,10 @@ i=s.index('docker exec "$name-vite" node /w/scripts/a11y/check.mjs') if 'docker 
 s=s[:i]+"""for t in 1 2 3 4 5 6; do
   if docker exec -e A11Y_PROBE_DEBUGGER -e A11Y_PROBE_GL "$name-vite" node /w/scripts/a11y/check.mjs --port 5173 --preview-port 4173 --cdp 9222 --shots /shots --shard %d/1000; then echo "TRY $t ok"; else
     echo "TRY $t FROZE"
-    docker exec "$name-chrome" sh -c 'snap() { for d in /proc/[0-9]*/task/[0-9]*; do [ -r $d/stat ] && echo "$(echo $d | cut -d/ -f3,5) $(cat $d/comm | tr " " _) $(sed "s/.*) //" $d/stat | cut -d" " -f1,12,13) $(cat $d/wchan)"; done; }; snap > /tmp/a; sleep 3; snap > /tmp/b; echo "THREADS: busy ones, before then 3 s after (id name state user sys wchan)"; diff /tmp/a /tmp/b | grep "^[<>]" | head -40; echo "MAINS"; grep "CrRendererMain\\|CrGpuMain\\|VizCompositor\\|chrome " /tmp/b | head -30'
-    docker logs "$name-chrome" 2>&1 | tail -15
+    echo "CHROME LOG"; docker logs "$name-chrome" 2>&1 | grep -v "INFO:CONSOLE" | tail -60
+    echo "KERNEL"; sudo dmesg | tail -8
     exit 1
   fi
 done
 """ % n
-s=s.replace('--headless=new','--headless=new --enable-logging=stderr'); open(p,'w').write(s)
+s=s.replace('--headless=new','--headless=new --enable-logging=stderr --disable-breakpad '+__import__('os').environ.get('PROBE_FLAGS','')).replace('--shm-size 2g','--shm-size 2g --ulimit core=0'); open(p,'w').write(s)
