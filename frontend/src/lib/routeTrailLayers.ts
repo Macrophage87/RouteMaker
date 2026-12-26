@@ -13,7 +13,7 @@ import { spansOutside, trailLevelColor, trailsBesideAvoid } from "./aheadGraph.t
 import { ROUTE_BAND, ROUTE_BAND_WIDTH, ROUTE_LINE_WIDTH } from "./routeColours.ts";
 import { focusFeatures } from "./legFocus.ts";
 import { addMtbSignImages, type SignImageMap } from "./mtbSigns.ts";
-import { MTB_SIGN, accessibilityOn, closeIn, mtbSignImage } from "../stressStyle.js";
+import { MTB_SIGN, accessibilityOn, closeIn, mtbEdgeColor, mtbSignImage } from "../stressStyle.js";
 
 export const ROUTE_TRAIL_SOURCE = "route-trails";
 export const ROUTE_TRAIL_LAYER = "route-trail";
@@ -55,7 +55,7 @@ export const BLAZE_RIM_PX = 1;
 export const WHITE_BLAZE_RIM_PX = 2;
 export const TRAIL_EDGE_PX = 1;
 
-type RouteLine = Pick<RouteResponse, "geometry" | "distance_m"> & Partial<Pick<RouteResponse, "trail_levels" | "trail_blazes" | "stress_spans">>;
+type RouteLine = Pick<RouteResponse, "geometry" | "distance_m"> & Partial<Pick<RouteResponse, "trail_levels" | "trail_blazes" | "stress_spans" | "road_hazards">>;
 type SpanFeature<P> = { type: "Feature"; properties: P; geometry: { type: "LineString"; coordinates: LonLat[] } };
 
 /** Each stretch as a line along the route, its traced metres scaled to the drawn line (as lib/routeHazards.ts). */
@@ -91,11 +91,20 @@ function spanFeatures<S extends { from_m: number; to_m: number }, P>(route: Rout
   return { type: "FeatureCollection" as const, features };
 }
 
-/** The mountain-bike trail stretches; `mtb_level` as the tiles carry it (none on an unrated trail), for the signs. */
+/**
+ * The mountain-bike trail stretches; `mtb_level` (none on an unrated trail) and `atv` (shared with ATVs, from the
+ * route's hazards) as the tiles carry them, for the signs and the edge.
+ */
 export function routeTrailFeatures(route: RouteLine | null) {
-  return spanFeatures(route, trailsBesideAvoid(route?.trail_levels ?? [], route?.stress_spans), ({ level }) => {
+  const trails = trailsBesideAvoid(route?.trail_levels ?? [], route?.stress_spans);
+  const shared = (route?.road_hazards ?? []).filter((hazard) => hazard.kinds.includes("atv"));
+  const plain = spansOutside(trails, shared).map((span) => ({ ...span, atv: false }));
+  // What is left of each trail once what is left of it outside the shared stretches is cut out.
+  const yellow = shared.length ? trails.flatMap((trail) => spansOutside([trail], spansOutside([trail], shared))).map((span) => ({ ...span, atv: true })) : [];
+  const spans = [...plain, ...yellow].sort((a, b) => a.from_m - b.from_m);
+  return spanFeatures(route, spans, ({ level, atv }) => {
     const color = trailLevelColor(level);
-    return color ? { level, color, ...(level > 0 ? { mtb_level: level } : {}) } : null;
+    return color ? { level, color, ...(level > 0 ? { mtb_level: level } : {}), ...(atv ? { atv } : {}) } : null;
   });
 }
 
@@ -105,7 +114,7 @@ export function routeBlazeFeatures(route: RouteLine | null) {
   return spanFeatures(route, spansOutside(route?.trail_blazes ?? [], lanes), ({ blaze }) => (Object.hasOwn(BLAZE_BAND, blaze) ? { blaze } : null));
 }
 
-/** The trail's color on its white edge over the route's own, and its signs over that. */
+/** The trail's color on its white edge (yellow where shared with ATVs) over the route's own, and its signs over that. */
 export function routeTrailLayers(): Record<string, unknown>[] {
   return [
     {
@@ -113,7 +122,7 @@ export function routeTrailLayers(): Record<string, unknown>[] {
       type: "line",
       source: ROUTE_TRAIL_SOURCE,
       layout: { "line-join": "round", "line-cap": "butt" },
-      paint: { "line-color": MTB_SIGN.outlineColor, "line-width": closeIn(ROUTE_LINE_WIDTH + 2 * TRAIL_EDGE_PX) },
+      paint: { "line-color": mtbEdgeColor, "line-width": closeIn(ROUTE_LINE_WIDTH + 2 * TRAIL_EDGE_PX) },
     },
     {
       id: ROUTE_TRAIL_LAYER,

@@ -2643,7 +2643,10 @@ export function MapView(props: Props) {
   useEffect(
     () =>
       subscribeRoutableMtb(() => {
-        onLaneSwitch(mapRef.current, loaded.current, callbacks.current.when);
+        const map = mapRef.current;
+        onLaneSwitch(map, loaded.current, callbacks.current.when);
+        // Its shared ATV trails show with the trail layer off too (lib/mapGlue.ts overlayLayerShown).
+        if (map && loaded.current) setStressVisibility(map, callbacks.current.stressVisible);
         // A trail difficulty faded from Layers fades in the routable layers too, for the trails they now draw.
         setStressFade(mapRef.current, loaded.current, routeOverlayFade(callbacks.current.route));
       }),
@@ -2661,6 +2664,8 @@ export function MapView(props: Props) {
       subscribeMtbTrails(() => {
         const map = mapRef.current;
         if (map && loaded.current) setStressVisibility(map, callbacks.current.stressVisible);
+        // Which trails the layer draws depends on the switch in Mountain Bike (stressStyle.js stressFilters, `mtbLayer`).
+        onLaneSwitch(map, loaded.current, callbacks.current.when);
       }),
     [],
   );

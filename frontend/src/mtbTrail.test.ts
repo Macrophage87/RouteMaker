@@ -14,6 +14,7 @@ import { STRESS_ZOOMS } from "./lib/mapStyle.ts";
 import {
   MTB_MIN_ZOOM,
   MTB_HALO,
+  mtbEdgeColor,
   MTB_LEVELS,
   MTB_TRAIL,
   MTB_TRAIL_CASING_LAYER_ID,
@@ -147,13 +148,13 @@ test("the unrated line (v0.6.0, the owner's report of 2026-10-12): a 3 px solid 
       for (const l of [edge, layer]) assert.equal(l.minzoom, MTB_MIN_ZOOM);
       assert.deepEqual(edge.filter, layer.filter, "the edge goes with the line");
       assert.deepEqual(layer.paint, mtbTrailPaint(strong));
-      assert.deepEqual(edge.paint, mtbTrailHaloPaint(strong));
+      assert.deepEqual(edge.paint, { ...mtbTrailHaloPaint(strong), "line-color": mtbEdgeColor });
       assert.ok(!("line-gap-width" in layer.paint) && !("line-dasharray" in edge.paint), "a solid edge");
       assert.ok(!("line-dasharray" in layer.paint), "a solid line (v0.45.0: the ring sign says what it is, not dashes)");
       const width = layer.paint["line-width"] as number;
       assert.equal(width, strong ? MTB_TRAIL.strongWidth : MTB_TRAIL.width);
       assert.equal(layer.paint["line-color"], strong ? MTB_TRAIL.strongColor : MTB_TRAIL.color);
-      assert.equal(edge.paint["line-color"], MTB_HALO.color);
+      assert.equal(mtbTrailHaloPaint(strong)["line-color"], MTB_HALO.color);
       // Wide enough to see (the 1.5 px line of v0.5.0 was not), and a white edge at least 1.5 px each side.
       assert.ok(width >= 3, `${width} px`);
       assert.ok((edge.paint["line-width"] as number) >= width + 3);
