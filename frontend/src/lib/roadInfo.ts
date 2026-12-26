@@ -568,7 +568,7 @@ export function shownFacts(info: SegmentInfo): RoadFact[] {
 }
 
 /** The facts in view on the card, in the order a rider needs them; the rest wait in Details and sources. */
-const CARD_FACTS = ["lanes", "speed", "traffic", "facility", "bus_lane", "bus_lane_osm", "pavement"];
+const CARD_FACTS = ["lanes", "speed", "traffic", "facility", "bus_lane", "bus_lane_osm", "pavement", "setting"];
 export function cardFacts(info: SegmentInfo): RoadFact[] {
   return CARD_FACTS.flatMap((id) => shownFacts(info).filter((fact) => fact.id === id));
 }

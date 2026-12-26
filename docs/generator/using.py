@@ -1125,15 +1125,17 @@ panel and in Where am I?. A mile with no post is marked too.</li>
 <li><strong>First</strong>, anything that stops you: bikes not allowed, walk your bike, or what to watch for.</li>
 <li><strong>The level</strong>, large and in the map's own color ("LTS 3, For experienced cyclists").</li>
 <li><strong>What the level rests on:</strong> one line per fact: lanes, speed limit, cars a day, bike lane, and whether bikes are
-allowed. An estimate says "estimated". Each line's (i) gives its source (and year, where the record has one).</li>
+allowed. An estimate says "estimated". {next_map("0.48.0", "From the next map update, a road nobody counted shows an estimate, marked as one.", "A road nobody counted shows an estimate, marked as one.")} Each line's (i) gives its source (and year, where the record has one).</li>
+<li><strong>Setting:</strong> how built up it is, such as "Suburban: about 1,600 people and about 390 jobs within half a
+mile" (from the 2020 Census and the Census Bureau's job counts). {next_map("0.47.0", "Outside the DC to Baltimore area the counts come with the next map update; until then the line there says just Urban or Rural.", "Where a road has no counts, the line says just Urban or Rural.")}
+The band is a label only; whether the road is urban or rural, from Census
+urban areas {c("census")}, is what the level reads.</li>
+<li><strong>Pavement</strong>, in DC, from DDOT's survey; it does not change the level either.{next_map("0.46.0", " From the next map update, DDOT's bus lanes show too, and that bikes may use them; information only.", " DDOT's bus lanes show too, and that bikes may use them; information only.")}</li>
 <li><strong>Why:</strong> the raters' own words, under the facts. On a path or an Avoid road they are under the level.</li>
 <li><strong>How sure it is:</strong> "Strong evidence: 4 of 5 from records", or Some or Thin evidence, with a filled
 mark for each fact from a record and a hollow one for each estimate (our defaults, unmeasured).</li>
-<li><strong>Details and sources</strong> has the rest: shoulder, bike lane width, parking beside the lane, and the setting, such
-as "Suburban: about 1,600 people and about 390 jobs within half a mile" (from the 2020 Census and the
-Census Bureau's job counts). {next_map("0.47.0", "Outside the DC to Baltimore area the counts come with the next map update; until then the line there says just Urban or Rural.", "Where a road has no counts, the line says just Urban or Rural.")} The band is a label only; whether the road is urban or rural, from Census
-urban areas {c("census")}, is what the level reads. In DC, pavement from DDOT's survey
-shows too; it does not change the level either.{next_map("0.46.0", " From the next map update, DDOT's bus lanes show too, and that bikes may use them; information only.", " DDOT's bus lanes show too, and that bikes may use them; information only.")} {next_map("0.48.0", "From the next map update, a road nobody counted shows an estimate, marked as one.", "A road nobody counted shows an estimate, marked as one.")} Paths and trails have no facts.</li>
+<li><strong>Details and sources</strong> has the rest: shoulder, bike lane width and parking beside the lane. Paths and
+trails have no facts.</li>
 <li><strong>Use this spot:</strong> <strong>Set as start</strong>, <strong>Add as stop</strong> (it asks for a name) or
 <strong>Set as end</strong> and, signed in, <strong>Save to Favorites</strong>. Home is set from the Home sheet.</li>
 <li><strong>Street View</strong>, the newest Mapillary photo facing along the road where there is one {c("mapillary_api")}, and <strong>Edit in

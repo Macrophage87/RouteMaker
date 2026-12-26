@@ -312,7 +312,8 @@ def test_the_setting_line_names_the_band_and_the_people_and_jobs_behind_it():
         == "Urban: about 2,600 people and about 650 jobs within half a mile of a spot here"
     )
     assert fact["source"] == "U.S. Census Bureau (2020 people, 2023 jobs)"
-    assert fact["date"] == "2020"
+    # The source names both years, so no date follows it on the card.
+    assert fact["date"] is None
     assert "never changes the level" in fact["detail"]
     assert "Homes nearby: under 10." in fact["detail"]
     assert "inside a Census urban area" in fact["detail"]

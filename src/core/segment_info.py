@@ -2031,9 +2031,8 @@ def _setting_fact(row: dict) -> dict | None:
                 f"{setting.BAND_WORDS[band]}: {near_people} people and {near_jobs} jobs "
                 "within half a mile of a spot here",
                 RECORD,
-                CENSUS_PEOPLE_JOBS,
-                str(setting.BLOCKS_YEAR),
-                f"{SETTING_DETAIL}{homes_words} {level_reads}".strip(),
+                CENSUS_PEOPLE_JOBS,  # names both years itself, so no date
+                detail=f"{SETTING_DETAIL}{homes_words} {level_reads}".strip(),
                 input_=urban is not None,
             )
     if urban is None:
