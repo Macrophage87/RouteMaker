@@ -97,6 +97,13 @@ BIAS_SCALE = 0.2
 # `type` for a place is one of these (a town or village is "city"); a place=* node may
 # carry another.
 PLACE_KINDS = frozenset({"city", "district", "locality"})
+# A town named just what was typed comes first in a biased search (2026-12-26):
+# "Virginia Beach" searched with the map on DC listed Lake Barcroft Beach, a lake beach in
+# Fairfax County that Photon matched by "Beach" in its name and "Virginia" in its address,
+# ahead of the city. Names are compared whole, without case or punctuation (`plain_name`).
+# A biased answer whose rows share some but not all of the typed name's words, and none is
+# named just that, is also a sign of a town crowded out, and is asked again unbiased as
+# above. A search that names no town ("coffee", "Main Street", a shop) keeps its order.
 
 # Two results with the same name and the same kind of OSM tag (its key) this
 # close together are one place to a rider: a street split into ways tagged
@@ -468,11 +475,7 @@ def search(
             # The biased answer is still an answer: a failed second ask must not turn a
             # search that found rows into a 502.
             again = []
-        towns = [
-            row
-            for row in again
-            if is_town(row) and row["name"].casefold() == lead_name(q).casefold()
-        ]
+        towns = [row for row in again if named_town(row, q)]
         found = towns + [
             row
             for row in found
@@ -480,6 +483,11 @@ def search(
                 _same_place(town, row["name"], row, (row["lon"], row["lat"])) for town in towns
             )
         ]
+    if near is not None:
+        # A town named just what was typed goes ahead of nearer rows that only share some
+        # of its words (the note at PLACE_KINDS); the sort is stable, so the rest keep
+        # Photon's order.
+        found.sort(key=lambda row: not named_town(row, q))
     wanted = station_part(q)
     # Not when nothing was found: Photon does not know the words, and a second ask
     # would only cost a call.
@@ -536,6 +544,19 @@ def is_town(row: dict) -> bool:
     return row.get("kind") in PLACE_KINDS or row.get("osm_key") == "place"
 
 
+def plain_name(text: str) -> str:
+    """A name to compare whole: case, apostrophes and other punctuation dropped, single
+    spaces ("St. Mary's" and "st marys" are one name)."""
+    return " ".join(re.findall(r"\w+", re.sub(r"['\u2019]", "", text).casefold()))
+
+
+def named_town(row: dict, q: str) -> bool:
+    """Whether a result is a town named just what was typed before any comma (the note at
+    PLACE_KINDS)."""
+    lead = plain_name(lead_name(q))
+    return bool(lead) and is_town(row) and plain_name(row["name"]) == lead
+
+
 def crowded_out(q: str, found: list[dict]) -> bool:
     """Whether a biased answer looks like a town's name crowded out by nearby places named
     with it: some row's name has the typed name in it as whole words ("Leesburg Pike",
@@ -550,7 +571,20 @@ def crowded_out(q: str, found: list[dict]) -> bool:
         return False
     whole = re.compile(rf"(?<!\w){re.escape(lead)}(?!\w)")
     names = [row["name"].casefold() for row in found]
-    return lead not in names and any(whole.search(name) for name in names)
+    if plain_name(lead) in {plain_name(name) for name in names}:
+        return False
+    return any(whole.search(name) for name in names) or any(
+        _shares_some_words(name, lead) for name in names
+    )
+
+
+def _shares_some_words(name: str, lead: str) -> bool:
+    """Whether a name has some of the typed name's words of three or more letters, but not
+    all of them: "Lake Barcroft Beach" for "Virginia Beach", found by "Beach" in its name and
+    "Virginia" in its address (the note at PLACE_KINDS)."""
+    typed = {w for w in plain_name(lead).split() if len(w) >= 3}
+    own = set(plain_name(name).split())
+    return len(typed) > 1 and bool(typed & own) and not typed <= own
 
 
 # A house number: digits, perhaps a letter ("4654", "1100A"), perhaps a comma after.
