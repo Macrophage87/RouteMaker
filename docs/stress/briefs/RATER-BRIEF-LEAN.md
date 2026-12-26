@@ -53,6 +53,13 @@ never "2 lanes each way".
 wrong (far from the older count, more than the lanes plausibly carry, or far above the street's
 counts nearby): weigh it against the road's lanes, class and role, and say which you rated on.
 
+**What's there:** before doubting a high count, look at what the road leads to. A school, YMCA,
+church, shops, gas station or factory reached by this road can explain a count of a size it would
+plausibly draw, even on a dead end with few homes. It does not explain a count that is more than the
+lanes carry or that belongs to another road. If the facts list no places, that alone is no reason to
+doubt or trust the count: weigh it as above. Then consider how that traffic moves: slow and turning,
+trucks, or fast through traffic.
+
 **Bike facilities:** see the next section.
 
 **Country, two lanes, no 4 ft shoulder** (cars a day): under 400: 2. 400 to 1,500: 2.5.
@@ -210,7 +217,7 @@ the load is added (docs/stress/overrides.md, `walkers`).
 - Country collectors with no count have been over-rated from a default 55 mph; residential-tagged
   country roads with a real count of several hundred a day have been under-rated as town streets.
 - Jobs nearby say little about a residential street. Few homes nearby say little about a road that
-  links places.
+  links places or ends at one.
 
 ## Rules that are not judgment
 
