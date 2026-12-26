@@ -11,9 +11,10 @@ import type { DescriptionEntry, RouteResponse, StressSpan } from "./api.ts";
 import type { LonLat } from "./geo.ts";
 import { METRES_PER_MILE } from "./format.ts";
 import { turnWords } from "./navigate.ts";
-import { offlineWayBack, readableGraph, type CorridorGraph, type OfflineSpan, type OfflineWayBack, type OfflineWeights } from "./offlineRouter.ts";
+import { EDGE_FIELDS, offlineWayBack, readableGraph, type CorridorGraph, type OfflineSpan, type OfflineWayBack, type OfflineWeights } from "./offlineRouter.ts";
 import { continueWords, joinRoutes } from "./rejoin.ts";
 import { thinForMatch } from "./gpxMatch.ts";
+import { turnsOf } from "./turnPrices.ts";
 
 /** The network and the ride's prices for it, as the API answers. */
 export interface OfflineNetwork {
@@ -58,9 +59,11 @@ export async function fetchOfflineNetwork(
       answer = await fetcher("/api/offline/network", { method: "POST", headers: { "Content-Type": "application/json" }, body: request });
     }
     if (!answer.ok) return null;
-    const body = (await answer.json()) as CorridorGraph & { level_factor?: number[] };
-    if (!readableGraph(body) || !Array.isArray(body.level_factor)) return null;
-    return { graph: body, levelFactor: body.level_factor };
+    const { turns, ...graph } = (await answer.json()) as Omit<CorridorGraph, "turns"> & { level_factor?: number[]; turns?: unknown };
+    const levelFactor = graph.level_factor;
+    if (!readableGraph(graph) || !Array.isArray(levelFactor)) return null;
+    const priced = turnsOf(turns, graph.edges, EDGE_FIELDS, graph.nodes.length / 2);
+    return { graph: { ...graph, ...(priced ? { turns: priced } : {}) }, levelFactor };
   } catch {
     return null;
   }

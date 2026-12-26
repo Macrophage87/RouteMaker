@@ -210,7 +210,50 @@ test("a T station's lines' colours draw its diamond, made once, and its card has
   assert.deepEqual(updated.sort(), [STOP_ICON, BUS_ICON, COMMUTER_BUS_ICON, icons[0], icons[1]].sort());
 });
 
-test("a refused answer (429) is asked again at the next move; a station turned off lets its stop show", async () => {
+test("a slow answer is waited for: moves within the same stops do not cancel it and ask again", async () => {
+  // The v0.51.0 battery review: at 2.5 s an answer, a ride asked 20 times in 25 s and drew nothing.
+  const asked: { signal?: AbortSignal | null; answer(): void }[] = [];
+  const fetchImpl = (_url: string, init?: RequestInit) =>
+    new Promise<Response>((resolve) => asked.push({ signal: init?.signal, answer: () => resolve(new Response(JSON.stringify({ stops: [STATION_SQUARE] }), { status: 200 })) }));
+  const { map, sources } = standIn(13, [-80.1, 40.4, -79.9, 40.5]);
+  attachTransitStops(map, { rail: () => ({ metro: true, marc: true }), stations: [], pixelRatio: 1, fetchImpl });
+  for (let i = 1; i <= 5; i++) {
+    map.bounds = [-80.1 + i / 1000, 40.4, -79.9 + i / 1000, 40.5];
+    map.move();
+  }
+  assert.equal(asked.length, 1);
+  assert.equal(asked[0].signal?.aborted, false);
+  asked[0].answer();
+  await settle();
+  assert.equal((sources.get(STOPS_SOURCE)?.data as { features: unknown[] }).features.length, 1);
+});
+
+test("stops that fail are asked for again after 4 s, then 8 s, not at every move; other stops at once", async (t) => {
+  t.mock.timers.enable({ apis: ["Date"] });
+  let asked = 0;
+  const fetchImpl = async () => {
+    asked += 1;
+    throw new TypeError("offline");
+  };
+  const { map } = standIn(13, [-80.1, 40.4, -79.9, 40.5]);
+  attachTransitStops(map, { rail: () => ({ metro: true, marc: true }), stations: [], pixelRatio: 1, fetchImpl });
+  await settle();
+  const askedAt: number[] = [];
+  for (let s = 1; s <= 13; s++) {
+    t.mock.timers.tick(1000);
+    const before = asked;
+    map.move();
+    await settle();
+    if (asked > before) askedAt.push(s);
+  }
+  assert.deepEqual(askedAt, [4, 12]);
+  map.bounds = [-77.1, 38.4, -76.9, 38.5];
+  map.move();
+  assert.equal(asked, 4);
+});
+
+test("a refused answer (429) is asked again at a move a little later; a station turned off lets its stop show", async (t) => {
+  t.mock.timers.enable({ apis: ["Date"] });
   const asked: string[] = [];
   let status = 429;
   const fetchImpl = async (url: string) => {
@@ -224,6 +267,7 @@ test("a refused answer (429) is asked again at the next move; a station turned o
   const stops = attachTransitStops(map, { rail: () => rail, stations: [metroOnly], pixelRatio: 1, fetchImpl });
   await settle();
   status = 200;
+  t.mock.timers.tick(4000);
   map.move();
   await settle();
   assert.equal(asked.length, 2);

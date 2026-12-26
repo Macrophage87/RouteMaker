@@ -16,7 +16,6 @@ import {
   CLIMB_CAUTION,
   CLIMB_COLOUR,
   CLIMBS_LINE_MIN_ZOOM,
-  CLIMBS_MIN_ZOOM,
   CLIMB_SURFACES,
   climbAlongCount,
   hideBusyClimbs,
@@ -36,7 +35,7 @@ import {
 
 export const CLIMBS_LABEL = t("Climbs");
 /** Read on every focus, so kept under 150 characters. */
-export const CLIMBS_HINT = t("From zoom {zoom}. Changes no route.", { zoom: CLIMBS_MIN_ZOOM });
+export const CLIMBS_HINT = t("Zoom in for smaller climbs. Changes no route.");
 export const CLIMBS_LOADING = "Loading climbs…";
 export const CLIMBS_UNAVAILABLE = "Climbs are unavailable for now. The map and your route are not affected.";
 export const CLIMBS_EMPTY = "No climbs on this map yet.";

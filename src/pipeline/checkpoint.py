@@ -869,15 +869,11 @@ def run_step(schema: str, name: str, work: Callable[[], object]) -> str:
 
 
 def promoted_build_ids(tiles_dir: Path | str) -> set[str]:
-    """Every build id any variant's `current` or `previous` link names. The served
-    graph and the rollback target: nothing in this module may reuse or delete one."""
-    names = set()
-    for variant in Variant:
-        for link in (tiles.CURRENT, tiles.PREVIOUS):
-            path = Path(tiles_dir) / variant.value / link
-            if path.is_symlink():
-                names.add(os.path.basename(os.readlink(path)))
-    return names
+    """Every build id in use under any variant (`tiles.builds_in_use`): the served graph, what a
+    spot fixed one was copied from, and the rollback target. Nothing in this module may reuse or
+    delete one."""
+    roots = (Path(tiles_dir) / variant.value for variant in Variant)
+    return set().union(*(tiles.builds_in_use(root) for root in roots))
 
 
 def classification_problem(

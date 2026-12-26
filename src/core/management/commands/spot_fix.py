@@ -15,7 +15,7 @@ from pathlib import Path
 
 from django.core.management.base import BaseCommand, CommandError
 
-from core import spot_fix
+from core import spot_fix, stress_edits
 from core.management.commands.load_access_overrides import read_file
 
 
@@ -26,7 +26,7 @@ def level(step: float) -> str:
 class Command(BaseCommand):
     help = (
         "Correct the levels of the roads in an override file on the live map, with an undo file. "
-        "Dry unless --confirm. The routers' graphs wait for the next build."
+        "Dry unless --confirm. Then give the routers the new levels with spot_fix_routers."
     )
 
     def add_arguments(self, parser) -> None:
@@ -82,4 +82,11 @@ class Command(BaseCommand):
             return
         if report.undo_file:
             say(f"undo file: {report.undo_file}")
-        say("routes use the new levels in full after the next map build")
+        waiting = [r.way for r in report.roads if stress_edits.routing_pending(r.way)]
+        if waiting:
+            say(
+                f"the routers do not have the new levels of {len(waiting)} of these ways yet: run "
+                "spot_fix_routers at home (on the beta they come with the next data update)"
+            )
+        elif report.roads:
+            say("the routers' graphs already have these levels (a router has them once restarted)")

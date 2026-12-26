@@ -23,14 +23,13 @@ call it from the worker, and what lets a test hand it a temporary directory.
 from __future__ import annotations
 
 import logging
-import os
 import re
 import shutil
 from collections.abc import Iterable
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
 
-from .tiles import CURRENT, PREVIOUS
+from .tiles import builds_in_use
 
 logger = logging.getLogger(__name__)
 
@@ -110,8 +109,9 @@ def prune_builds(
 ) -> list[str]:
     """Remove all but the newest `keep` dated builds under one variant.
 
-    What `current` and `previous` point at is never removed, whatever its age
-    and whatever `keep` is. That is not a refinement of the newest-N rule, it
+    What `current` and `previous` point at, and the build a spot fixed `current` was
+    copied from (`tiles.builds_in_use`), is never removed, whatever its age and whatever
+    `keep` is. That is not a refinement of the newest-N rule, it
     replaces it where the two disagree: a rollback that has just put last week's
     build back makes `current` the *older* directory, and a newest-N rule would
     delete the graph being served on the next rebuild.
@@ -130,12 +130,7 @@ def prune_builds(
     if not root.is_dir():
         return []
 
-    # `- {None}` rather than a comprehension: `_link_target` returns None where
-    # there is no link, and a directory with neither promotion symlink - a
-    # variant whose first rebuild has not been promoted - otherwise put None
-    # into the protected set, which protects nothing and reads as if it might.
-    protected = {_link_target(root, CURRENT), _link_target(root, PREVIOUS)} - {None}
-    protected |= set(protect)
+    protected = builds_in_use(root) | set(protect)
     builds = sorted(
         entry.name
         for entry in root.iterdir()
@@ -319,17 +314,3 @@ def _prune_dump_parts(directory: Path, kept: list[Path]) -> list[Path]:
             [entry.name for entry in removed],
         )
     return removed
-
-
-def _link_target(root: Path, link: str) -> str | None:
-    """The build id a promotion symlink names, or None if there is no link.
-
-    `promote` writes the target as a bare build id, so the link's own text is
-    the id. It is read with `readlink` rather than `resolve` so that a dangling
-    link - a `previous` whose directory a previous version of this code removed
-    - still protects the name rather than raising.
-    """
-    path = root / link
-    if not path.is_symlink():
-        return None
-    return os.path.basename(os.readlink(path))
