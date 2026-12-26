@@ -6,7 +6,9 @@ output: files in, files out, no table.
 
 A records file is one JSON object a line: `source`, where it is (`line`, [[lon, lat], ...], or
 `point`), and any of `speed_mph`, `speed_85th_mph` (measured), `lanes` (words), `width_ft` (curb to
-curb), `calming` (words), `count` (a day), `year`, `one_direction` and `street`.
+curb), `calming` (words), `count` (a day), `year`, `one_direction` and `street`. A `line` may also
+give `shoulder_left_ft` and `shoulder_right_ft`: the PAVED shoulder, on the line's own left and
+right, 0 only where the survey found none. Leave out a side that is blank, or not known to be paved.
 
 - A `line` is a way's record where it runs along the way's middle, unless another road is
   `CLOSER_M` nearer to it there (a highway beside its frontage road).
@@ -16,6 +18,10 @@ curb), `calming` (words), `count` (a day), `year`, `one_direction` and `street`.
 A line of only `source` and `dated` (words: "signs surveyed 2024") says how old a source is, the
 map's own sources included (`penndot`); it shows as the group's `dated`. Where posted speeds differ,
 `speeds_differ` lists each with who gives it.
+
+A way's shoulders become one `shoulder_ft`: the narrower side's, or on a one-way road the right-hand
+one's. It is given on country roads over `SHOULDER_CARS` a day, or of unknown traffic: elsewhere it
+hardly moves a level (the owner, 2026-12-26: "Probably only matters much for rural roads").
 
 A group whose ways have different line records is split, since a rater gives a group one level.
 """
@@ -38,11 +44,16 @@ from .rating_export import GROUPS, OTHERS, WAYS, Refused, _dump, _Group, band
 
 LINE_M, POINT_M, CLOSER_M, TURN_DEG = 15.0, 25.0, 5.0, 25.0
 CHUNK = 200_000
-FACTS = ("count", "speed_mph", "speed_85th_mph", "lanes", "width_ft", "calming")
+SIDES = ("shoulder_left_ft", "shoulder_right_ft")
+FACTS = (
+    "count", "speed_mph", "speed_85th_mph", "lanes", "width_ft", "calming", "shoulder_ft", *SIDES,
+)  # fmt: skip
+SHOULDER_CARS = 400  # Oregon's rural table gives a shoulder no weight below it
+REAL_SHOULDER_FT = 4  # the raters' brief: a real shoulder
 # Figures that differ from block to block: a group shows their range, and is not split by them.
 RANGES = {
     "count": "count_per_day", "year": "years", "width_ft": "width_ft",
-    "speed_85th_mph": "speed_85th_mph",
+    "speed_85th_mph": "speed_85th_mph", "shoulder_ft": "shoulder_ft",
 }  # fmt: skip
 # Not the roadway itself: a record of the street is not theirs.
 NOT_ROADS = frozenset(
@@ -89,11 +100,15 @@ def _metres(points: Iterable[Sequence[float]]) -> list[tuple[float, float]]:
     return [(p[0] * 82_700, p[1] * 110_950) for p in points]
 
 
-def _bearing(lines: np.ndarray, at: np.ndarray) -> np.ndarray:
+def _heading(lines: np.ndarray, at: np.ndarray) -> np.ndarray:
     a = shapely.line_interpolate_point(lines, np.maximum(at - 8, 0))
     b = shapely.line_interpolate_point(lines, at + 8)
     dy, dx = shapely.get_y(b) - shapely.get_y(a), shapely.get_x(b) - shapely.get_x(a)
-    return np.degrees(np.arctan2(dy, dx)) % 180
+    return np.degrees(np.arctan2(dy, dx)) % 360
+
+
+def _bearing(lines: np.ndarray, at: np.ndarray) -> np.ndarray:
+    return _heading(lines, at) % 180
 
 
 def _turn(a: np.ndarray, b: np.ndarray) -> np.ndarray:
@@ -104,7 +119,7 @@ def _turn(a: np.ndarray, b: np.ndarray) -> np.ndarray:
 class Records:
     def __init__(self, files: Sequence[Path]) -> None:
         self.said: list[dict] = []  # each different statement once
-        known: dict[str, int] = {}
+        self.known: dict[str, int] = {}
         shapes: dict[str, list] = {"line": [], "point": []}
         says: dict[str, list[int]] = {"line": [], "point": []}
         self.streets: list[str | None] = []
@@ -126,17 +141,65 @@ class Records:
                         self.streets.append(street)
                     else:
                         shapes[kind].append(shapely.LineString(_metres(where)))
-                    key = _dump(row)
-                    if key not in known:
-                        known[key] = len(self.said)
-                        self.said.append(row)
-                    says[kind].append(known[key])
+                    says[kind].append(self.number(row))
         if not self.said:
             raise Refused("the records files are empty")
+        self.shoulders = any(side in row for row in self.said for side in SIDES)
         self.lines, self.points = np.array(shapes["line"]), np.array(shapes["point"])
         self.line_says, self.point_says = says["line"], says["point"]
         self.line_tree = shapely.STRtree(self.lines)
         self.point_tree = shapely.STRtree(self.points)
+
+    def number(self, row: dict) -> int:
+        """The statement's place in `said`."""
+        key = _dump(row)
+        if key not in self.known:
+            self.known[key] = len(self.said)
+            self.said.append(row)
+        return self.known[key]
+
+    def turned(self, says: int) -> int:
+        """The statement as read from the other end of its line: left is right."""
+        row = self.said[says]
+        if not any(side in row for side in SIDES):
+            return says
+        swap = dict(zip(SIDES, reversed(SIDES), strict=True))
+        return self.number({swap.get(k, k): v for k, v in row.items()})
+
+    def with_shoulder(self, says: Iterable[int], road: dict) -> tuple[int, ...]:
+        """A way's statements with its two shoulders as the one a rider has (`shoulder_ft`)."""
+        kept: set[int] = set()
+        sides: dict[str, dict[str, float]] = defaultdict(dict)
+        years: dict[str, list[int]] = defaultdict(list)
+        for n in says:
+            row = self.said[n]
+            if not (mine := {side: row[side] for side in SIDES if side in row}):
+                kept.add(n)
+                continue
+            sides[row["source"]] |= mine
+            if "year" in row:
+                years[row["source"]].append(row["year"])
+            rest = {k: v for k, v in row.items() if k not in SIDES}
+            if any(fact in rest for fact in FACTS):
+                kept.add(self.number(rest))
+        if not _shoulder_matters(road):
+            return tuple(sorted(kept))
+        left, right = SIDES
+        for source, widths in sides.items():
+            row = {"source": source}
+            if road.get("facts", {}).get("oneway"):
+                ridden = left if road["tags"].get("oneway") == "-1" else right
+                if ridden not in widths:
+                    continue
+                row["shoulder_ft"] = widths[ridden]
+            else:
+                row["shoulder_ft"] = min(widths.values())
+                if len(widths) == 1 and row["shoulder_ft"]:
+                    row["shoulder_known"] = "one side only"
+            if years[source]:
+                row["year"] = min(years[source])
+            kept.add(self.number(row))
+        return tuple(sorted(kept))
 
     def along(self, ways: np.ndarray, roads: shapely.STRtree) -> list[tuple[int, ...]]:
         """For each way, the statements of the lines along its middle: the nearest of each
@@ -145,9 +208,10 @@ class Records:
         middle = shapely.line_interpolate_point(ways, half)
         w, r = self.line_tree.query(middle, predicate="dwithin", distance=LINE_M)
         there = shapely.line_locate_point(self.lines[r], middle[w])
-        heading = _bearing(self.lines[r], there)
-        along = _turn(_bearing(ways[w], half[w]), heading) <= TURN_DEG
-        w, r, there, heading = w[along], r[along], there[along], heading[along]
+        theirs, ours = _heading(self.lines[r], there), _heading(ways[w], half[w])
+        along = _turn(ours % 180, theirs % 180) <= TURN_DEG
+        against = (np.abs((ours - theirs + 180) % 360 - 180) > 90)[along]
+        w, r, there, heading = w[along], r[along], there[along], theirs[along] % 180
         near = shapely.distance(self.lines[r], middle[w])
         at = shapely.line_interpolate_point(self.lines[r], there)
         i, o = roads.query(at, predicate="dwithin", distance=LINE_M)
@@ -161,6 +225,8 @@ class Records:
             if k in lost:
                 continue
             says = self.line_says[r[k]]
+            if against[k]:
+                says = self.turned(says)
             row = self.said[says]
             what = (row["source"], *(fact in row for fact in FACTS))
             if what not in best[w[k]] or (near[k], says) < best[w[k]][what]:
@@ -173,12 +239,22 @@ def _read(path: Path) -> Iterator[dict]:
         yield from map(json.loads, lines)
 
 
+def _shoulder_matters(road: dict) -> bool:
+    cars = road.get("count")
+    if cars is None:
+        cars = (road.get("count_estimate") or {}).get("aadt")
+    return not road.get("facts", {}).get("town") and (cars is None or cars > SHOULDER_CARS)
+
+
 def _alike(row: dict) -> str:
-    """What of a statement splits a group: of the `RANGES` only a count's band, and no name.
+    """What of a statement splits a group: of the `RANGES` only a count's band and whether the
+    shoulder is a real one, and no name.
     Empty where nothing does."""
     kept = {k: v for k, v in row.items() if k not in RANGES and k != "street"}
     if "count" in row:
         kept["count"] = band(row["count"])
+    if "shoulder_ft" in row:
+        kept["shoulder_ft"] = row["shoulder_ft"] >= REAL_SHOULDER_FT
     return _dump(kept) if len(kept) > 1 else ""
 
 
@@ -242,6 +318,7 @@ def add(folder: Path, files: Sequence[Path], out: Path, say: Callable[[str], Non
     # Every road, those not to rate too: a record is theirs where they are nearer to it.
     ids: list[int | None] = []
     names: list[frozenset[frozenset[str]]] = []
+    ridden: dict[int, dict] = {}  # way -> what its shoulder depends on
     shapes = []
     seen = 0
     for name in (WAYS, OTHERS):
@@ -253,6 +330,9 @@ def add(folder: Path, files: Sequence[Path], out: Path, say: Callable[[str], Non
             points = decode(row["line"])
             if len(points) > 1:
                 ids.append(row.get("osm_way_id"))
+                if name == WAYS and records.shoulders:
+                    kept = ("facts", "tags", "count", "count_estimate")
+                    ridden[row["osm_way_id"]] = {k: row[k] for k in kept if k in row}
                 called = f"{tags.get('name', '')};{tags.get('ref', '')}".split(";")
                 names.append(frozenset(_words(n) for n in called if n.strip()))
                 shapes.append(shapely.LineString(_metres(points)))
@@ -262,6 +342,8 @@ def add(folder: Path, files: Sequence[Path], out: Path, say: Callable[[str], Non
     for start in range(0, to_rate, CHUNK):
         chunk = lines[start : min(start + CHUNK, to_rate)]
         for n, says in enumerate(records.along(chunk, roads), start):
+            if says and records.shoulders:
+                says = records.with_shoulder(says, ridden[ids[n]])
             if says:
                 found[ids[n]] = says
 
