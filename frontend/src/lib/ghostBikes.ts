@@ -7,9 +7,11 @@
  * The file is amenity-data/ghost-bikes.json, from OpenStreetMap. Loaded with its first use (app/GhostBikesOverlay.ts).
  */
 import { MTB_SIGN, ROAD_LABEL, accessibilityOn, darkMapOn } from "../stressStyle.js";
+import { haversineM, type LonLat } from "./geo.ts";
 import { t } from "./i18n.ts";
 import { MAP_LABEL_FONT } from "./mapGlyphs.ts";
 import { hexToRgb, nearPath, rasterise, type Pt, type Raster } from "./stationIcons.ts";
+import type { SpotRow } from "./spotNearby.ts";
 import { safeWebsite, type StopCardWords } from "./stopCard.ts";
 
 export interface GhostBike {
@@ -52,7 +54,7 @@ export function ghostBikeWords(g: GhostBike, riding = false): StopCardWords {
   return { title: g.n ?? GHOST_BIKE, lines: g.n ? [GHOST_BIKE] : [], ...(more && { more }) };
 }
 
-/** The summary and links, as written: English, whatever the app's language. */
+/** The summary and links. The summary and a publisher's name are English, whatever the app's language. */
 function aboutAndLinks(g: GhostBike): HTMLElement | undefined {
   const links = (Array.isArray(g.l) ? g.l : []).flatMap((link) => {
     const href = safeWebsite(link.u);
@@ -60,9 +62,9 @@ function aboutAndLinks(g: GhostBike): HTMLElement | undefined {
   });
   if (!g.a && links.length === 0) return undefined;
   const more = document.createElement("div");
-  more.lang = "en";
   if (g.a) {
     const about = document.createElement("p");
+    about.lang = "en";
     about.textContent = g.a;
     more.appendChild(about);
   }
@@ -82,12 +84,43 @@ function aboutAndLinks(g: GhostBike): HTMLElement | undefined {
   return more;
 }
 
+/**
+ * The nearest ghost bikes to a tapped spot, as rows of its card (lib/spotNearby.ts), so a rider with a screen reader or
+ * the keyboard reaches a name too: at most two, within a quarter mile (our defaults, unmeasured).
+ */
+export function ghostSpotRows(bikes: readonly GhostBike[], from: LonLat): SpotRow[] {
+  return bikes
+    .map((g) => ({ g, metres: haversineM(from, [g.x, g.y]) }))
+    .filter(({ metres }) => metres <= 400)
+    .sort((a, b) => a.metres - b.metres)
+    .slice(0, 2)
+    .map(({ g, metres }) => ({
+      id: `ghost-${g.id}`,
+      kind: "ghost",
+      point: [g.x, g.y],
+      name: g.n ?? GHOST_BIKE,
+      kindText: g.n ? GHOST_BIKE : "",
+      label: g.n ?? null,
+      icon: "bike",
+      words: (far) => {
+        const words = ghostBikeWords(g);
+        return { ...words, lines: [...words.lines, far] };
+      },
+      metres,
+    }));
+}
+
 export const GHOST_BIKES_SOURCE_ID = "ghost-bikes";
 export const GHOST_BIKES_LAYER = "ghost-bikes";
 export const GHOST_BIKES_MIN_ZOOM = 14;
 export const GHOST_NAME_MIN_ZOOM = 16;
 /** The sign's size, in CSS px. */
 export const GHOST_BIKE_PX = { width: 32, height: 24 };
+/** How far a press `dx`, `dy` px from a ghost bike's point is outside its sign, not its name; 0 on it. */
+export function offGhostBike(dx: number, dy: number, strong = accessibilityOn()): number {
+  const scale = strong ? MTB_SIGN.strongScale : 1;
+  return Math.max(Math.abs(dx) - (GHOST_BIKE_PX.width / 2) * scale, Math.abs(dy) - (GHOST_BIKE_PX.height / 2) * scale, 0);
+}
 export const ghostImage = (strong: boolean) => `ghost-bike${strong ? "-strong" : ""}`;
 
 const [SEAT, HEAD, CRANK, BACK, FRONT]: Pt[] = [[12.5, 7.5], [20.5, 7.5], [15.5, 16], [8.5, 16], [23.5, 16]];

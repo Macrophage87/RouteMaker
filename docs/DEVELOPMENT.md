@@ -6667,10 +6667,15 @@ puts it, at most two presses away.
   known place has a sign, one of four symbols, and "+N" for the lesser-known ones within 92 px (76 from zoom 13, 32
   from 15, none from 17). Best known is `s` in `places.json`, how many wikis cover it, then a website, hours and the
   id. Worked out over every place once per whole zoom, so panning never regroups. A press on "+N" zooms to where it
-  splits (`app/signPress.ts` finds the nearest sign within 44 px and leaves the route and other signs their presses).
+  splits (`app/signPress.ts` finds the nearest sign within 44 px and leaves the route and other signs their presses). The
+  seen signs are under the route; the same signs unseen over the map's names make those give way, and water and
+  restrooms are lifted over them while the layer is on.
 - **Ghost bikes** (the owner, 2026-12-26: "Don't drop the ghost bikes, but they should be something other than
   siteseeing"; `lib/ghostBikes.ts`, `app/GhostBikesOverlay.ts`): `amenity-data/ghost-bikes.json`, fetched when the
-  map first reaches zoom 14, in every mode with no switch. The card's title is the person's name where it is known.
+  map first reaches zoom 14, in every mode with no switch. The card's title is the person's name where it is known,
+  then `a`, a short summary, and `l`, up to three news links (`u` address, `t` title, `p` publisher, `d` date), where
+  the file has them; neither while riding, and never Ride here. The nearest two are in Go's tapped-spot list, for a
+  screen reader and the keyboard.
   Never in Places to see. The lazy files take nothing from `places.ts` or `waterRestrooms.ts`: that would split App's
   chunk and add 4 KB to the first load.
 - **Stop cards** (Stephen 2026-10-19: "when pressing on food or other stops provide information

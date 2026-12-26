@@ -217,7 +217,8 @@ type Layer = { id: string; paint: Record<string, unknown>; layout: Record<string
 
 /**
  * The layers, bottom first: the names, the "+N" tags, the signs. The map places the top one first, so a name gives way
- * to every sign and tag, and to a better-known place's name; a sign and its count always show.
+ * to every sign and tag, and to a better-known place's name. Towns' and trails' names are placed ahead of these
+ * (rideLabelOrder.ts raiseNames), so one can be over a sign's edge.
  */
 export function placeSignLayers(layer: string, source: string, dark = darkMapOn(), strong = accessibilityOn()): Layer[] {
   const scale = strong ? MTB_SIGN.strongScale : 1;

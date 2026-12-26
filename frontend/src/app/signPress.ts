@@ -1,15 +1,18 @@
 // A press on a map sign that may stand close to others: the nearest one, within 44 px across. A press right on another
-// sign, or just beside this one and on the route or another sign, is theirs. Loaded with the overlays that use it.
+// sign, or just beside this one and on the route or another sign, is theirs. A ghost bike is over the places to see:
+// where the two overlap it has the press, and its name beside it is no part of its sign. Loaded with the overlays that
+// use it.
 import type { Map as MapLibreMap, MapMouseEvent } from "maplibre-gl";
-import { GHOST_BIKES_LAYER } from "../lib/ghostBikes.ts";
-import { PLACES_LAYER } from "../lib/placeSigns.ts";
+import { GHOST_BIKES_LAYER, offGhostBike } from "../lib/ghostBikes.ts";
+import { PLACES_LAYER, PLACE_TAG_LAYER } from "../lib/placeSigns.ts";
 import { RAIL_LAYERS, STOP_LAYERS } from "../lib/railLayer.ts";
 import { ROUTE_LINE_LAYERS } from "../lib/routeTrailLayers.ts";
 import { stopLayers, stopPresses } from "./mapOverlay.ts";
 
 /** As lib/waterRestrooms.ts WATER_LAYER, not imported from there: that would split App's chunk (4 KB more on the first load); a test holds them equal. */
 export const WATER_LAYER = "water-restrooms";
-const RIVALS = [GHOST_BIKES_LAYER, PLACES_LAYER, RAIL_LAYERS.stations, RAIL_LAYERS.entrances, RAIL_LAYERS.elevators, ...STOP_LAYERS, WATER_LAYER];
+const PLACES = [PLACES_LAYER, PLACE_TAG_LAYER];
+const RIVALS = [RAIL_LAYERS.stations, RAIL_LAYERS.entrances, RAIL_LAYERS.elevators, ...STOP_LAYERS, WATER_LAYER];
 const LINES = [...ROUTE_LINE_LAYERS, "route-choice-line"];
 
 export interface PressedSign {
@@ -33,6 +36,14 @@ export function signAt(map: MapLibreMap, { x, y }: At, sign: PressedSign): strin
     const there = layers.filter((id) => map.getLayer(id) && map.getLayoutProperty(id, "visibility") !== "none");
     return there.length > 0 ? map.queryRenderedFeatures([[x - pad, y - pad], [x + pad, y + pad]], { layers: there }) : [];
   };
+  /** A ghost bike's sign within `pad`, whatever its name covers. */
+  const ghostAt = (pad: number) =>
+    hit([GHOST_BIKES_LAYER], pad).some((f) => {
+      if (f.geometry.type !== "Point") return false;
+      const at = map.project(f.geometry.coordinates as [number, number]);
+      return offGhostBike(x - at.x, y - at.y) <= pad;
+    });
+  const ghost = sign.layer === GHOST_BIKES_LAYER;
   const rivals = [...RIVALS, ...stopLayers].filter((id) => id !== sign.layer);
   let best: { id: string; off: number; d: number } | null = null;
   for (const f of hit([sign.layer, ...(sign.parts ?? [])], sign.slop)) {
@@ -46,7 +57,9 @@ export function signAt(map: MapLibreMap, { x, y }: At, sign: PressedSign): strin
   const name = best || !sign.names ? undefined : hit([sign.names], 0)[0]?.properties?.id;
   const id = best?.id ?? (typeof name === "string" ? name : null);
   if (id === null || hit(rivals, 0).length > 0) return null;
-  return best?.off === 0 || hit([...rivals, ...LINES], sign.slop).length === 0 ? id : null;
+  if (best?.off === 0) return ghost || !ghostAt(0) ? id : null;
+  if (ghost ? hit(PLACES, 0).length > 0 : ghostAt(sign.slop)) return null;
+  return hit([...rivals, ...LINES], sign.slop).length === 0 ? id : null;
 }
 
 /** Runs `run` with the sign a press is for, and keeps that press from the map (MapView's main click, stopCards). */

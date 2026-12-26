@@ -5,7 +5,7 @@ import assert from "node:assert/strict";
 import { Point, type Map as MapLibreMap } from "maplibre-gl";
 import { act } from "react";
 import { render } from "../testSupport/render.ts";
-import { GHOST_BIKES_LAYER, GHOST_BIKES_MIN_ZOOM, ghostBikesLayer } from "../lib/ghostBikes.ts";
+import { GHOST_BIKES_LAYER, GHOST_BIKES_MIN_ZOOM, ghostBikesLayer, ghostSpotRows } from "../lib/ghostBikes.ts";
 import { PLACES_LAYER, PLACE_NAME_LAYER, PLACE_TAG_LAYER } from "../lib/placeSigns.ts";
 import type { SightPlace } from "../lib/places.ts";
 import { ROUTE_BOTTOM_LAYER } from "../lib/railLayer.ts";
@@ -34,10 +34,10 @@ function standInMap(zoom: number, routeX = -1000) {
   const container = document.createElement("div");
   document.body.appendChild(container);
   Object.defineProperties(container, { clientWidth: { value: 400 }, clientHeight: { value: 600 } });
-  const layers: Array<{ id: string; source?: string }> = [{ id: "roads" }, { id: ROUTE_BOTTOM_LAYER }, { id: ROUTE_LINE_LAYER }, { id: "route-names" }];
+  const layers: Array<{ id: string; source?: string }> = [{ id: "roads" }, { id: ROUTE_BOTTOM_LAYER }, { id: ROUTE_LINE_LAYER }, { id: "route-name" }];
   const data = new Map<string, Feature[]>();
   const handlers = new Map<string, Set<(event: unknown) => void>>();
-  const eased: Array<{ zoom: number; center: number[] }> = [];
+  const eased: Array<{ zoom: number; center: number[]; padding?: { bottom: number } }> = [];
   let sets = 0;
   const scale = () => (512 * 2 ** zoom) / 360;
   const project = (at: [number, number] | { lng: number; lat: number }) => {
@@ -59,7 +59,7 @@ function standInMap(zoom: number, routeX = -1000) {
     on: (type: string, f: unknown) => void (typeof f === "function" && handlers.set(type, (handlers.get(type) ?? new Set()).add(f as never))),
     off: (type: string, f: unknown) => void handlers.get(type)?.delete(f as never),
     once: () => undefined,
-    easeTo: (to: { zoom: number; center: number[] }) => void eased.push(to),
+    easeTo: (to: { zoom: number; center: number[]; padding?: { bottom: number } }) => void eased.push(to),
     queryRenderedFeatures: ([[x0, y0], [x1, y1]]: number[][], { layers: asked }: { layers: string[] }) =>
       asked.flatMap((id): unknown[] => {
         if (id === ROUTE_LINE_LAYER) return x0 <= routeX && routeX <= x1 ? [{ properties: {}, geometry: { type: "LineString" } }] : [];
@@ -100,12 +100,12 @@ const PLACES = [
   { id: "a", name: "Washington Monument", category: "historic", lon: HOME[0], lat: HOME[1], wikis: 90 },
   { id: "b", name: "A small plaque", category: "historic", lon: HOME[0] + 0.002, lat: HOME[1] },
 ] as SightPlace[];
-const overlay = (stand: ReturnType<typeof standInMap>, on = true) => <PlacesOverlay getMap={() => stand.map} places={PLACES} on={on} words={sightWords} actionFor={action} />;
+const overlay = (stand: ReturnType<typeof standInMap>, on = true) => <PlacesOverlay getMap={() => stand.map} places={PLACES} on={on} words={sightWords} actionFor={action} framePadding={() => ({ top: 60, bottom: 300, left: 0, right: 0 })} />;
 
 test("zoomed out one sign stands for both, under the route; in close each has its own; off takes them away", async () => {
   const stand = standInMap(11);
   const screen = await render(overlay(stand));
-  assert.deepEqual(stand.order(), ["roads", PLACE_NAME_LAYER, PLACE_TAG_LAYER, PLACES_LAYER, ROUTE_BOTTOM_LAYER, ROUTE_LINE_LAYER, "route-names"]);
+  assert.deepEqual(stand.order(), ["roads", PLACE_NAME_LAYER, PLACE_TAG_LAYER, PLACES_LAYER, ROUTE_BOTTOM_LAYER, ROUTE_LINE_LAYER, "route-name"]);
   assert.deepEqual(stand.drawn(PLACES_LAYER).map((p) => [p.name, p.more]), [["Washington Monument", "+1"]]);
   const before = stand.sets();
   await stand.zoomTo(11.8);
@@ -113,7 +113,7 @@ test("zoomed out one sign stands for both, under the route; in close each has it
   await stand.zoomTo(17);
   assert.deepEqual(stand.drawn(PLACES_LAYER).map((p) => [p.name, p.more]), [["Washington Monument", undefined], ["A small plaque", undefined]]);
   await screen.rerender(overlay(stand, false));
-  assert.deepEqual(stand.order(), ["roads", ROUTE_BOTTOM_LAYER, ROUTE_LINE_LAYER, "route-names"]);
+  assert.deepEqual(stand.order(), ["roads", ROUTE_BOTTOM_LAYER, ROUTE_LINE_LAYER, "route-name"]);
 });
 
 test("a press on +1 zooms in and opens no card; a press on a single place opens its card", async () => {
@@ -122,6 +122,7 @@ test("a press on +1 zooms in and opens no card; a press on a single place opens 
   await stand.press(200, 300);
   assert.equal(stand.eased.length, 1);
   assert.ok(stand.eased[0].zoom > 11);
+  assert.equal(stand.eased[0].padding?.bottom, 300, "clear of the sheet");
   assert.equal(stand.card(), null);
   await stand.zoomTo(17);
   await stand.press(200, 300);
@@ -146,7 +147,7 @@ test("the ghost bikes are asked for at zoom 14, once, and drawn just over the ro
   let asked = 0;
   globalThis.fetch = (async () => ((asked += 1), new Response(JSON.stringify({ points: [{ id: "g", x: HOME[0], y: HOME[1], n: "Test Person" }, { id: "h", x: HOME[0] + 0.01, y: HOME[1] }] })))) as typeof fetch;
   const stand = standInMap(13.9);
-  await render(<GhostBikes getMap={() => stand.map} actionFor={action} />);
+  await render(<GhostBikes getMap={() => stand.map} riding={false} />);
   await stand.arrive(13.9);
   assert.equal(asked, 0);
   assert.equal(ghostBikesLayer().minzoom, GHOST_BIKES_MIN_ZOOM);
@@ -170,16 +171,38 @@ test("a ghost bike's card has the summary and web links only, and neither while 
   };
   globalThis.fetch = (async () => new Response(JSON.stringify({ points: [bike] }))) as typeof fetch;
   const stand = standInMap(16);
-  const screen = await render(<GhostBikes getMap={() => stand.map} actionFor={action} />);
+  const screen = await render(<GhostBikes getMap={() => stand.map} riding={false} />);
   await stand.arrive(16);
   await stand.press(200, 300);
+  assert.equal(stand.map.getContainer().querySelector(".maplibregl-popup .place-card button"), null, "no Ride here: a memorial is no destination");
   assert.match(stand.card() ?? "", /Ghost bike memorialA teacher who rode every day\.Test News, 2019/);
   const links = [...stand.map.getContainer().querySelectorAll<HTMLAnchorElement>(".maplibregl-popup a")];
   assert.deepEqual(links.map((a) => [a.href, a.textContent]), [["https://news.example/a", "Test News, 2019"]]);
-  await screen.rerender(<GhostBikes getMap={() => stand.map} actionFor={() => null} />);
+  await screen.rerender(<GhostBikes getMap={() => stand.map} riding />);
   await stand.press(200, 300);
   assert.match(stand.card() ?? "", /^Test PersonGhost bike memorial/);
   assert.doesNotMatch(stand.card() ?? "", /teacher|Test News/);
+});
+
+test("where a ghost bike and a place overlap the ghost bike has the press; beside both, the one it is on", async () => {
+  const dx = (px: number) => (px * 360) / (512 * 2 ** 17);
+  const bike = { id: "g", x: HOME[0] + dx(20), y: HOME[1], n: "Test Person" };
+  globalThis.fetch = (async () => new Response(JSON.stringify({ points: [bike] }))) as typeof fetch;
+  const stand = standInMap(17);
+  await render(<>{overlay(stand)}<GhostBikes getMap={() => stand.map} riding={false} /></>);
+  await stand.arrive(17);
+  const taken = (x: number) => stopCards(stand.map).hits({ x, y: 300 });
+  // The place's sign is 186 to 214, the ghost bike's 204 to 236.
+  for (const x of [186, 203, 210, 236]) assert.equal(taken(x), true, `the press at ${x} is a sign's`);
+  await stand.press(210, 300);
+  assert.match(stand.card() ?? "", /^Test Person/);
+  await stand.press(195, 300);
+  assert.match(stand.card() ?? "", /^Washington Monument/);
+});
+
+test("a tapped spot's list has the nearest ghost bikes by name, as memorials, never a sight", () => {
+  const rows = ghostSpotRows([{ id: "g", x: HOME[0], y: HOME[1], n: "Test Person" }, { id: "h", x: HOME[0] + 0.001, y: HOME[1] }, { id: "far", x: HOME[0] + 0.01, y: HOME[1] }], HOME);
+  assert.deepEqual(rows.map((r) => [r.kind, r.name, r.kindText]), [["ghost", "Test Person", "Ghost bike memorial"], ["ghost", "Ghost bike memorial", ""]]);
 });
 
 test("the water layer's id kept out of its module is the same", () => {

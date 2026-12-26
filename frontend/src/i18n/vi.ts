@@ -303,7 +303,7 @@ export const CATALOG: Readonly<Record<string, string>> = {
   "Phone's setting": "Cài đặt của điện thoại",
   "Always light": "Luôn sáng",
   "Always dark": "Luôn tối",
-  "Museums, gardens, viewpoints and more. +5 means 5 more close by: zoom in.": "Bảo tàng, vườn, điểm ngắm cảnh và hơn nữa. +5 nghĩa là còn 5 điểm gần đó: hãy phóng to.",
+  "Museums, gardens, viewpoints and more. Tap +5 to see 5 more.": "Bảo tàng, vườn, điểm ngắm cảnh và hơn nữa. Nhấn +5 để xem thêm 5 điểm.",
   "Ghost bike memorial": "Đài tưởng niệm xe đạp ma (ghost bike)",
   // The Campsites layer (lib/campsites.ts).
   "Campsites": "Chỗ cắm trại",

@@ -311,6 +311,8 @@ A peak is kept only when at least 3 wikis cover it (`PEAK_WIKIS`, our default, u
 
 `ghost-bikes.json` holds the ghost bikes (`memorial=ghost_bike`), which are not sights (the owner,
 2026-12-26), one per line: `id`, `x`, `y`, and `n`, the person's name, left out where nobody is named.
+Two more are for the card, where known: `a`, a sentence or two about the person, and `l`, up to three links to news
+and memorial pages (`u` address, `t` title, `p` publisher, `d` date as YYYY or YYYY-MM-DD).
 Of the 43 on 2026-12-26, 34 have a name.
 
 ### Status

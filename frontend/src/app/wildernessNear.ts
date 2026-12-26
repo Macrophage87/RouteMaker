@@ -1,8 +1,10 @@
-// The Wilderness areas on the map (app/WildernessOverlay.ts), in every mode: code and data wait until the view first
-// reaches one, so a DC or Baltimore rider never downloads the 103 KB file. Only this check is in the first load.
+// Two layers in every mode whose code and data wait until the view first needs them; only these checks are in the first
+// load. The Wilderness areas (app/WildernessOverlay.ts) wait until the view reaches one, so a DC or Baltimore rider never
+// downloads the 103 KB file; the ghost bikes (app/GhostBikesOverlay.ts), until the map is close enough to show them.
 import { createElement, useState } from "react";
 import type { Map as MapLibreMap } from "maplibre-gl";
-import type { StopActionFor } from "../lib/stopCard.ts";
+import type { LonLat } from "../lib/geo.ts";
+import type { SpotRow } from "../lib/spotNearby.ts";
 import { later } from "./later.tsx";
 import { useMap } from "./mapOverlay.ts";
 
@@ -60,6 +62,9 @@ const GhostBikesOverlay = later(() => import("./GhostBikesOverlay.ts").then((m) 
 const nearEnough = (map: MapLibreMap) => map.getZoom() >= 14;
 
 /** The ghost bikes (app/GhostBikesOverlay.ts), in every mode, once the map is close enough to show them. */
-export function GhostBikes({ getMap, actionFor }: { getMap: () => MapLibreMap | null; actionFor: StopActionFor }) {
-  return useNear(getMap, nearEnough) ? createElement(GhostBikesOverlay, { getMap, actionFor }) : null;
+export function GhostBikes({ getMap, riding }: { getMap: () => MapLibreMap | null; riding: boolean }) {
+  return useNear(getMap, nearEnough) ? createElement(GhostBikesOverlay, { getMap, riding }) : null;
 }
+
+/** The ghost bikes near a tapped spot, for its card's list; none where the file cannot be had. */
+export const ghostRowsNear = (at: LonLat): Promise<SpotRow[]> => import("./GhostBikesOverlay.ts").then((m) => m.ghostRowsNear(at)).catch(() => []);

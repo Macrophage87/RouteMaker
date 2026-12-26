@@ -303,7 +303,7 @@ export const CATALOG: Readonly<Record<string, string>> = {
   "Phone's setting": "የስልኩ ቅንብር",
   "Always light": "ሁልጊዜ ብሩህ",
   "Always dark": "ሁልጊዜ ጨለማ",
-  "Museums, gardens, viewpoints and more. +5 means 5 more close by: zoom in.": "ሙዚየሞች፣ የአትክልት ስፍራዎች፣ የመመልከቻ ቦታዎች እና ሌሎችም። +5 ማለት በአቅራቢያ 5 ተጨማሪ አለ፦ ካርታውን አጉላ።",
+  "Museums, gardens, viewpoints and more. Tap +5 to see 5 more.": "ሙዚየሞች፣ የአትክልት ስፍራዎች፣ የመመልከቻ ቦታዎች እና ሌሎችም። +5ን በመንካት 5 ተጨማሪ ይመልከቱ።",
   "Ghost bike memorial": "የብስክሌተኛ መታሰቢያ ነጭ ብስክሌት",
   // The Campsites layer (lib/campsites.ts).
   "Campsites": "የካምፕ ቦታዎች",

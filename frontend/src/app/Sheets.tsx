@@ -161,7 +161,7 @@ export interface LayersSheetProps {
 }
 
 export const PLACES_LAYER_TITLE = t("Places to see");
-export const PLACES_LAYER_HINT = t("Museums, gardens, viewpoints and more. +5 means 5 more close by: zoom in.");
+export const PLACES_LAYER_HINT = t("Museums, gardens, viewpoints and more. Tap +5 to see 5 more.");
 
 /** The Layers sheet: the map's switches, in the mockup's order, each section with its own key. */
 export function LayersSheet(props: LayersSheetProps) {

@@ -99,6 +99,7 @@ from __future__ import annotations
 
 import argparse
 import heapq
+import http.client
 import json
 import math
 import re
@@ -399,6 +400,10 @@ def _ask_wikidata(query: str) -> dict:
                 return json.load(answer)
         except urllib.error.HTTPError as error:
             if wait is None or error.code not in (429, 500, 502, 503, 504):
+                raise
+        except (OSError, http.client.HTTPException, json.JSONDecodeError):
+            # A timeout, a dropped connection or an answer cut short.
+            if wait is None:
                 raise
         time.sleep(wait)
     raise AssertionError("unreachable")

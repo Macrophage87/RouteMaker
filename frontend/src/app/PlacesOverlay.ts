@@ -22,9 +22,11 @@ export interface PlacesOverlayProps {
   /** A place's card (lib/stopWords.ts sightWords), given by App: imported here, it would split App's chunk. */
   words: (place: SightPlace, at: Date) => StopCardWords;
   actionFor: StopActionFor;
+  /** The map's part clear of the panel and the sheet (App framePadding). */
+  framePadding: () => { top: number; bottom: number; left: number; right: number };
 }
 
-export function PlacesOverlay({ getMap, places, on, words, actionFor }: PlacesOverlayProps) {
+export function PlacesOverlay({ getMap, places, on, words, actionFor, framePadding }: PlacesOverlayProps) {
   // The accessibility switch and the dark map change how the signs are drawn.
   const style = useStressStyle();
   const strong = accessibilityOn();
@@ -55,8 +57,10 @@ export function PlacesOverlay({ getMap, places, on, words, actionFor }: PlacesOv
           if (!sign) return;
           if (sign.others.length > 0) {
             closeStopCard();
-            const { clientWidth: width, clientHeight: height } = map.getContainer();
-            map.easeTo({ ...splitCamera(sign, map.getZoom(), signsAt, { width, height }), duration: window.matchMedia("(prefers-reduced-motion: reduce)").matches ? 0 : 600 });
+            const { clientWidth, clientHeight } = map.getContainer();
+            const padding = framePadding();
+            const view = { width: clientWidth - padding.left - padding.right, height: clientHeight - padding.top - padding.bottom };
+            map.easeTo({ ...splitCamera(sign, map.getZoom(), signsAt, view), padding, duration: window.matchMedia("(prefers-reduced-motion: reduce)").matches ? 0 : 600 });
             return;
           }
           const { place } = sign;
@@ -70,7 +74,7 @@ export function PlacesOverlay({ getMap, places, on, words, actionFor }: PlacesOv
         for (const id of LAYERS) if (map.getLayer(id)) map.removeLayer(id);
       };
     },
-    [shown, signsAt, style, words, actionFor],
+    [shown, signsAt, style, words, actionFor, framePadding],
   );
   return null;
 }

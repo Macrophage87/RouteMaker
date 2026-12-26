@@ -303,7 +303,7 @@ export const CATALOG: Readonly<Record<string, string>> = {
   "Phone's setting": "د تلیفون تنظیم",
   "Always light": "تل روښانه",
   "Always dark": "تل تیاره",
-  "Museums, gardens, viewpoints and more. +5 means 5 more close by: zoom in.": "موزیمونه، باغونه، د لیدو ځایونه او نور. +5 مانا نږدې 5 نور ځایونه: نقشه رالویه کړئ.",
+  "Museums, gardens, viewpoints and more. Tap +5 to see 5 more.": "موزیمونه، باغونه، د لیدو ځایونه او نور. د 5 نورو لیدو لپاره +5 ټک کړئ.",
   "Ghost bike memorial": "د سپین بایسکل یادګار",
   // The Campsites layer (lib/campsites.ts).
   "Campsites": "د خېمو ځایونه",
