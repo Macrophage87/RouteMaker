@@ -112,16 +112,24 @@ export interface View {
 }
 
 /**
+ * In a ride the box asked for is at least this wide and tall (the v0.51.0 battery review): twice a ride's close view was
+ * left about once a minute, and each ask wakes the phone's radio.
+ */
+export const RIDE_BOX_KM = 10;
+/** The most closures the server answers with (core.workzones.AREA_MOST): an answer this long may leave some out. */
+export const AREA_MOST = 60;
+
+/**
  * What to ask for the map's view: the view padded to twice its size around its middle, cut to the server's largest,
  * so small moves (the ride's follow camera eases every fix) stay inside what was asked and ask nothing more
- * (`viewInside`). Null when zoomed out.
+ * (`viewInside`). At least `km` each way. Null when zoomed out.
  */
-export function areaClosuresAsk(view: View, zoom: number, permits = false): { path: string; box: View } | null {
+export function areaClosuresAsk(view: View, zoom: number, permits = false, km = 0): { path: string; box: View } | null {
   if (zoom < AREA_MIN_ZOOM) return null;
   const cx = (view.west + view.east) / 2;
   const cy = (view.south + view.north) / 2;
-  const halfLon = Math.min((view.east - view.west) * 2, AREA_MAX_LON) / 2;
-  const halfLat = Math.min((view.north - view.south) * 2, AREA_MAX_LAT) / 2;
+  const halfLon = Math.min(Math.max((view.east - view.west) * 2, km / (111.3 * Math.cos((cy * Math.PI) / 180))), AREA_MAX_LON) / 2;
+  const halfLat = Math.min(Math.max((view.north - view.south) * 2, km / 111.3), AREA_MAX_LAT) / 2;
   const r = (v: number) => Math.round(v * 1e4) / 1e4;
   const box = { west: r(cx - halfLon), south: r(cy - halfLat), east: r(cx + halfLon), north: r(cy + halfLat) };
   const bbox = [box.west, box.south, box.east, box.north].join(",");
@@ -136,6 +144,15 @@ export function areaClosuresPath(view: View, zoom: number, permits = false): str
 /** Whether the view lies wholly inside what was asked. */
 export function viewInside(view: View, box: View | null): boolean {
   return !!box && view.west >= box.west && view.east <= box.east && view.south >= box.south && view.north <= box.north;
+}
+
+/** Those of a wide answer in reach of the box: only they are drawn, as each is a marker the map moves at every frame. */
+export function closuresNear(items: readonly ClosureItem[], box: View): ClosureItem[] {
+  return items.filter((item) => {
+    const lons = [item.point, ...item.line].map((p) => p[0]);
+    const lats = [item.point, ...item.line].map((p) => p[1]);
+    return Math.max(...lons) >= box.west && Math.min(...lons) <= box.east && Math.max(...lats) >= box.south && Math.min(...lats) <= box.north;
+  });
 }
 
 /** What tells two answers apart for the map: the same ids, ends and wording draw the same, so the map is left alone. */

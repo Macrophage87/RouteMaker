@@ -4,7 +4,7 @@
 type Row = Record<string, unknown>;
 /** `full`: the store whose writes are taken and then dropped, as when a transaction ends on a phone with no room left. */
 export const phone: { full: string | null } = { full: null };
-const databases = new Map<string, Map<string, { keyPath: string; rows: Map<string, Row> }>>();
+const databases = new Map<string, Map<string, { keyPath?: string; rows: Map<string, Row> }>>();
 
 /** An IndexedDB request: `run` now, its result told after the caller has set onsuccess. */
 function request(run: () => unknown) {
@@ -18,14 +18,14 @@ interface Range {
   upper: string;
 }
 
-function objectStore(name: string, { keyPath, rows }: { keyPath: string; rows: Map<string, Row> }) {
+function objectStore(name: string, { keyPath, rows }: { keyPath?: string; rows: Map<string, Row> }) {
   const keys = (range?: Range) => [...rows.keys()].filter((key) => !range || (key >= range.lower && key <= range.upper)).sort();
   return {
     get: (key: string) => request(() => structuredClone(rows.get(key))),
     getAll: (range?: Range) => request(() => keys(range).map((key) => structuredClone(rows.get(key)))),
     getAllKeys: (range?: Range) => request(() => keys(range)),
     count: () => request(() => rows.size),
-    put: (row: Row) => request(() => void (phone.full === name || rows.set(String(row[keyPath]), structuredClone(row)))),
+    put: (row: Row, key?: string) => request(() => void (phone.full === name || rows.set(String(keyPath ? row[keyPath] : key), structuredClone(row)))),
     delete: (key: string) => request(() => void rows.delete(key)),
     clear: () => request(() => rows.clear()),
   };
@@ -38,7 +38,7 @@ const indexedDb = {
     databases.set(name, stores);
     const opened = {
       result: {
-        createObjectStore: (store: string, { keyPath }: { keyPath: string }) => void stores.set(store, { keyPath, rows: new Map() }),
+        createObjectStore: (store: string, { keyPath }: { keyPath?: string } = {}) => void stores.set(store, { keyPath, rows: new Map() }),
         transaction: (store: string) => {
           const tx = { objectStore: () => objectStore(store, stores.get(store)), oncomplete: null as null | (() => void) };
           setImmediate(() => tx.oncomplete?.());
@@ -87,5 +87,5 @@ export function rowsOf<T>(database: string, store: string): T[] {
 /** Put a row there as an older version of the app would have left it. */
 export function putRow(database: string, store: string, row: object): void {
   const kept = databases.get(database)?.get(store);
-  if (kept) kept.rows.set(String((row as Row)[kept.keyPath]), structuredClone(row as Row));
+  if (kept) kept.rows.set(String((row as Row)[kept.keyPath!]), structuredClone(row as Row));
 }

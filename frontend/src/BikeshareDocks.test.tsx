@@ -1,0 +1,81 @@
+/** The docks on the map (BikeshareDocks.tsx) over a stand-in map: when a ride, whose map moves at every fix, asks for them. */
+import { test, type TestContext } from "node:test";
+import assert from "node:assert/strict";
+import { act } from "react";
+import { render } from "./testSupport/render.ts";
+import { BikeshareDocksOverlay } from "./BikeshareDocks.tsx";
+import { KNOWN_OPERATORS } from "./lib/bikeshareDocks.ts";
+
+/** The overlay over a view of about 350 by 780 m; `fixes` moves it 6 m a second, and answers how many times it asked. */
+async function docksOn(t: TestContext, riding: boolean, up = true) {
+  t.mock.timers.enable({ apis: ["setTimeout", "setInterval"] });
+  // happy-dom's window has timers of its own.
+  for (const name of ["setTimeout", "setInterval", "clearTimeout", "clearInterval"] as const) t.mock.method(window, name, (...args: unknown[]) => (globalThis[name] as (...a: unknown[]) => unknown)(...args));
+  const realFetch = globalThis.fetch;
+  const asked: string[] = [];
+  globalThis.fetch = (async (input: unknown) => {
+    asked.push(new URL(String(input), "http://localhost/").searchParams.get("bbox")!);
+    const answer = { availability: "live", as_of: null, docks: [], free_bikes: [], operators: [], credit: [] };
+    return new Response(up ? JSON.stringify(answer) : "{}", { status: up ? 200 : 503 });
+  }) as typeof fetch;
+  let south = 38.9;
+  const moved = new Set<() => void>();
+  const own: Record<string, unknown> = {
+    on: (type: string, run: () => void) => void (type === "moveend" && moved.add(run)),
+    getZoom: () => 16,
+    getBounds: () => ({ getWest: () => -77.002, getSouth: () => south, getEast: () => -76.998, getNorth: () => south + 0.007 }),
+    hasImage: () => true,
+  };
+  const map = new Proxy(own, { get: (it, name) => (name === "then" ? undefined : (it[name as string] ?? (() => undefined))) });
+  const settle = () => act(async () => void (await new Promise((done) => setImmediate(done))));
+  await render(
+    <BikeshareDocksOverlay active getMap={() => map as never} ask={["cabi"]} operators={KNOWN_OPERATORS} pixelRatio={1} riding={riding} onReport={() => undefined} />,
+  );
+  await settle();
+  return {
+    asked,
+    async fixes(n: number) {
+      const before = asked.length;
+      for (let i = 0; i < n; i++) {
+        south += 6 / 111_300;
+        moved.forEach((run) => run());
+        t.mock.timers.tick(1000);
+        await settle();
+      }
+      return asked.length - before;
+    },
+    done: () => void (globalThis.fetch = realFetch),
+  };
+}
+
+test("a ride asks for the docks past the view and then once a minute, not at every fix", async (t) => {
+  const page = await docksOn(t, true);
+  try {
+    const [w, s, e, n] = page.asked[0].split(",").map(Number);
+    assert.ok(w <= -77.005 && e >= -76.995 && s <= 38.894 && n >= 38.913, page.asked[0]);
+    assert.equal(await page.fixes(50), 0);
+    assert.ok((await page.fixes(130)) <= 3);
+  } finally {
+    page.done();
+  }
+});
+
+test("docks that could not be had in a ride wait for the minute's ask", async (t) => {
+  const page = await docksOn(t, true, false);
+  try {
+    assert.equal(await page.fixes(50), 0);
+    assert.equal(await page.fixes(15), 1);
+  } finally {
+    page.done();
+  }
+});
+
+test("off the bike the docks asked for are the view's own, again after each move", async (t) => {
+  const page = await docksOn(t, false);
+  try {
+    assert.equal(page.asked[0], "-77.002,38.9,-76.998,38.907");
+    assert.equal(await page.fixes(3), 3);
+  } finally {
+    page.done();
+  }
+});

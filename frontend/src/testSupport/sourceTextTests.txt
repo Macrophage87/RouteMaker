@@ -42,7 +42,6 @@ lib/favoritePlaces.test.ts
 lib/federalLand.test.ts
 lib/federalStops.test.ts
 lib/follow.test.ts
-lib/followCamera.test.ts
 lib/food.test.ts
 lib/format.test.ts
 lib/geolocation.test.ts

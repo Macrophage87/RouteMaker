@@ -30,7 +30,9 @@ import {
   MTB_TRAIL_LAYER_ID,
   MTB_TRAIL_CASING_LAYER_ID,
   mtbTrailHaloPaint,
+  MTB_LINE_LAYER_IDS,
   MTB_SIGN_LAYER_ID,
+  routableMtbLevel,
   mtbSignImage,
   MTB_AREA,
   MTB_AREA_LAYER_ID,
@@ -120,7 +122,9 @@ export interface OverlayMap {
 export function overlayLayerShown(id: string, visible: boolean, mass: boolean = massRideOn(), mtb: boolean = mtbTrailsOn()): boolean {
   // The mountain-bike trails are a map layer of their own (OWNER-DECISIONS 454): their switch alone, in every mode,
   // for the unrated trails' edge and line, each level's edge and line and the trail signs alike (456).
-  if (isMtbLayerId(id)) return mtb;
+  // But in Mountain Bike, with that switch off, the trails' lines and signs still draw its trails shared with ATVs, with
+  // the stress map, as the trails to ride do (stressStyle.js stressFilters, `mtbLayer`).
+  if (isMtbLayerId(id)) return mtb || (visible && !mass && routableMtbLevel() !== null && (id === MTB_SIGN_LAYER_ID || MTB_LINE_LAYER_IDS.includes(id)));
   return visible && (MASS_IDS.has(id) ? mass : !mass);
 }
 

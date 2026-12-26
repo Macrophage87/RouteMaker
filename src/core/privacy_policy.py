@@ -82,7 +82,7 @@ from . import account_deletion
 PATH = account_deletion.PRIVACY_PATH
 TITLE = "RouteMaker privacy policy"
 # Change with the text: the date a rider reads as when this page last said something new.
-LAST_UPDATED = ("2026-12-24", "December 24, 2026")
+LAST_UPDATED = ("2026-12-26", "December 26, 2026")
 # Unless the deployment sets PRIVACY_CONTACT (an e-mail address or a web address).
 CONTACT = "Questions, or a request about your data: ask the site's owner on Discord."
 CONTACT_LEAD = "Questions, or a request about your data: "
@@ -313,8 +313,8 @@ SECTIONS: list[tuple[str, str]] = [
                 "Saved routes are checked against new road closures, so My routes can warn you.",
                 "A route from a GPX file you opened or added also keeps the file as it came, with "
                 "any times, heart rate or other data in it.",
-                "Settings: favorite ride types, ride type and dials, map layers, and your rider "
-                "and bike weight.",
+                "Settings: favorite ride types, ride type and dials, map layers, the maps you save "
+                "in Layers, and your rider and bike weight.",
                 "My Go: the view the app opens in, your ride type, and Home (one point and its "
                 "label).",
                 "Favorites: the places you save, Work among them (each one point and its name).",
@@ -568,6 +568,8 @@ SECTIONS: list[tuple[str, str]] = [
                 "(distance, time, climb and the streets ridden), never your GPS track, with the "
                 "link and key of a ride you follow;",
                 "the map along your last ride’s route, for riding with no signal, for 24 hours;",
+                "the maps for no signal you download, and which parts your rides used and when; "
+                "never sent;",
                 "squares of map data you have looked at, or along a route you kept or rode, each "
                 "about 38 mi (61 km) wide, for use with no signal;",
                 "in the Android app, the site address.",

@@ -21,6 +21,7 @@ NAMES = (
     "signals",
     "sidewalk_price",
     "sidewalk_routes",
+    "spot_fix",
     "trace_corners",
 )
 SUITES = [REPO / "tests" / f"test_tile_build_{name}.py" for name in NAMES]
