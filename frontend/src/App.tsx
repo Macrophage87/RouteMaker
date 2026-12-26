@@ -8625,6 +8625,7 @@ export function App() {
         ask={docksAsk}
         operators={docksOperators}
         pixelRatio={Math.min(2, Math.max(1, Math.round(window.devicePixelRatio || 1)))}
+        riding={onBike}
         onReport={onDocksReport}
       />
       </RideGuard>
