@@ -5257,7 +5257,9 @@ def test_contours_and_photon_are_built_beside_the_rebuild_and_come_home_checksum
     assert calls.index("import_photon") < calls.index("ALTER SCHEMA live RENAME TO staging")
     contours = next(line for line in calls.splitlines() if "build_contours.py" in line)
     work = fake.root / "home" / "cloud-runs" / "cloud-20261011"
-    assert "--memory 2g" in contours and f"{work}/extras/contours/work:/work" in contours
+    # Auto: 64 GiB less the 44G rebuild, PostGIS's 4G, the system's 2G and Photon's 3G.
+    assert "--memory 11264m --memory-swap 11264m" in contours, contours
+    assert f"{work}/extras/contours/work:/work" in contours
     assert "basemap" not in contours, "never the served basemap"
     assert "photon-dump-usa-1.0-latest.jsonl.zst.md5" in calls
     assert "--speed-time 120" in calls, "a stalled download gives up and resumes"
@@ -5280,11 +5282,62 @@ def test_contours_and_photon_are_built_beside_the_rebuild_and_come_home_checksum
 
 
 def test_with_the_extras_on_postgis_gives_up_their_caps(fake, home, extras_env) -> None:
-    # 64 GiB less the 44G rebuild, 2 GiB for the system, 2 GB contours and 3 GB Photon.
+    # Auto: the topo lines take what is left, so PostGIS keeps its 4G.
     override, _ = _box_settings(
         fake, home, 64 * 1024 * 1024, 8, "--contours", "--photon", **extras_env
     )
-    assert override["services"]["postgis"]["deploy"]["resources"]["limits"]["memory"] == "13312M"
+    assert override["services"]["postgis"]["deploy"]["resources"]["limits"]["memory"] == "4096M"
+
+
+def test_contours_memory_sets_the_topo_lines_cap_and_postgis_keeps_the_rest(
+    fake, home, extras_env
+) -> None:
+    # 64 GiB less the 44G rebuild, 2 GiB for the system, 4 GB contours and 3 GB Photon.
+    override, _ = _box_settings(
+        fake,
+        home,
+        64 * 1024 * 1024,
+        8,
+        "--contours",
+        "--photon",
+        "--contours-memory",
+        "4G",
+        **extras_env,
+    )
+    assert override["services"]["postgis"]["deploy"]["resources"]["limits"]["memory"] == "11264M"
+    contours = next(line for line in fake.calls().splitlines() if "build_contours.py" in line)
+    assert "--memory 4096m --memory-swap 4096m" in contours, contours
+
+
+def test_auto_contours_memory_stops_at_16g_on_a_large_box(fake, home, extras_env) -> None:
+    # 128 GiB: 128 - 44 - 2 is 82 GiB beside the rebuild; the topo lines take 16, PostGIS 66.
+    override, _ = _box_settings(fake, home, 128 * 1024 * 1024, 8, "--contours", **extras_env)
+    contours = next(line for line in fake.calls().splitlines() if "build_contours.py" in line)
+    assert "--memory 16384m" in contours, contours
+    assert override["services"]["postgis"]["deploy"]["resources"]["limits"]["memory"] == "67584M"
+
+
+def test_a_contours_memory_that_does_not_fit_is_refused(fake, home, extras_env) -> None:
+    done, _ = box_run(fake, home, "--contours", "--contours-memory", "20G", **extras_env)
+
+    assert done.returncode != 0
+    assert "the extras' 20480 MiB do not fit" in done.stdout + done.stderr
+    assert "build_contours.py" not in fake.calls()
+
+
+def test_box_extra_by_hand_caps_the_topo_lines_from_the_box_memory(fake, tmp_path) -> None:
+    def contours(**env: str) -> str:
+        (fake.dir / "calls.log").write_text("")
+        extra = REPO / "scripts" / "cloud" / "box-extra.sh"
+        done = fake.run(extra, "contours", str(REPO), "dc-baltimore", str(tmp_path / "x"), **env)
+        assert done.returncode == 0, done.stdout + done.stderr
+        (tmp_path / "x" / "contours.pmtiles").unlink()
+        return next(line for line in fake.calls().splitlines() if "build_contours.py" in line)
+
+    # The box's memory less 8 GiB, 2 GiB at least; CLOUD_CONTOURS_MIB over both.
+    assert "--memory 57344m" in contours(CLOUD_MEMINFO=str(_meminfo(fake, 64 * 1024 * 1024)))
+    assert "--memory 2048m" in contours(CLOUD_MEMINFO=str(_meminfo(fake, 8 * 1024 * 1024)))
+    assert "--memory 3000m" in contours(CLOUD_CONTOURS_MIB="3000")
 
 
 def test_a_failed_extra_is_a_warning_and_the_map_still_comes_home(fake, home, extras_env) -> None:

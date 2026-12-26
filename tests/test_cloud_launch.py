@@ -596,6 +596,11 @@ def test_the_box_script_runs_with_its_one_time_setup(fake) -> None:
         "WATCH=s3://bucket/rebuild-checkpoints/transfer\nREGION=us-west-2\n"
     )
     assert "enable --now routemaker-idle-stop.timer" in Path(f"{log}.systemctl").read_text()
+    # needrestart lists, never restarts: an unattended upgrade restarted the run's jobs.
+    assert "could not keep needrestart" not in done.stdout
+    assert "$nrconf{restart} = 'l';\n" in (
+        box_root / "etc/needrestart/conf.d/50-routemaker.conf"
+    ).read_text()
     marker = fake.root / "box-state" / "current"
     launched, named = marker.read_text().split()
     assert named == URL and launched.isdigit()
@@ -1730,6 +1735,7 @@ def test_the_import_gets_no_allow_sha_mismatch_unless_asked(fake) -> None:
         (["--allow-commit", "abc123"], "whole 40-character commit"),
         (["--allow-commit", "c" * 40], "goes with --no-send"),
         (["--rebuild-memory", "lots"], "--rebuild-memory must look like 44G"),
+        (["--contours-memory", "2g"], "--contours-memory must look like 12G, or be auto"),
         (["--deadline-hours", "30"], "under --timeout-hours (30)"),
         (["--deadline-hours", "0"], "under --timeout-hours"),
     ],
@@ -1748,6 +1754,14 @@ def test_a_manifest_with_windows_line_ends_is_refused_at_once(fake) -> None:
 
     assert done.returncode == 2 and "Unix line ends" in done.stderr
     assert not fake.called("start-instances")
+
+
+def test_contours_memory_goes_to_the_box(fake) -> None:
+    done = fake.run("--contours", "--contours-memory", "12G", URL)
+
+    assert done.returncode == 0, done.stdout + done.stderr
+    _, ubuntu = fake.box_scripts()
+    assert "box_args=(--contours --contours-memory 12G )" in ubuntu
 
 
 def test_rebuild_memory_and_deadline_go_to_the_box_and_its_checks(fake) -> None:
