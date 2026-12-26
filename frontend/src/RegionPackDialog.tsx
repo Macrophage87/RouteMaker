@@ -424,6 +424,8 @@ export function RegionPackDialog({
   };
   const date = mapDateText(kept.map((k) => k.buildId).sort().at(-1) ?? "", language());
   const whole = shownBox === frames.all;
+  // An earlier server's whole packs have no squares to add along a ride: the switch would do nothing.
+  const addsAlone = !list || !!list.squares;
   return (
     <dialog
       ref={dialogRef}
@@ -491,24 +493,30 @@ export function RegionPackDialog({
               )}
             </section>
           )}
-          <section className="region-pack-rides">
-            <div className="setting-row">
-              <button type="button" role="switch" className="switch" aria-checked={rides.auto} aria-labelledby={`${headingId}-auto`} aria-describedby={`${headingId}-auto-how`} onClick={() => setRides({ ...rides, auto: !rides.auto })}>
-                <span id={`${headingId}-auto`} className="switch-label">
-                  {PACK_RIDES_AUTO}
-                </span>
-                <span className="switch-state" aria-hidden="true">
-                  {rides.auto ? t("On") : t("Off")}
-                </span>
-              </button>
-            </div>
-            <p id={`${headingId}-auto-how`}>{isPhone() && !browserConnection()?.type ? PACK_RIDES_ASKS : PACK_RIDES_ON_WIFI}</p>
-            {(rides.auto || keptIds.has(RIDES_ID)) && (
-              <div className="setting-row">
-                <SettingSelect label={PACK_RIDES_LIMIT} value={String(rides.limitMb)} options={RIDE_LIMITS_MB.map((mb) => [String(mb), limitText(mb)] as const)} onChange={(mb) => setRides({ ...rides, limitMb: Number(mb) })} />
-              </div>
-            )}
-          </section>
+          {(addsAlone || keptIds.has(RIDES_ID)) && (
+            <section className="region-pack-rides">
+              {addsAlone && (
+                <>
+                  <div className="setting-row">
+                    <button type="button" role="switch" className="switch" aria-checked={rides.auto} aria-labelledby={`${headingId}-auto`} aria-describedby={`${headingId}-auto-how`} onClick={() => setRides({ ...rides, auto: !rides.auto })}>
+                      <span id={`${headingId}-auto`} className="switch-label">
+                        {PACK_RIDES_AUTO}
+                      </span>
+                      <span className="switch-state" aria-hidden="true">
+                        {rides.auto ? t("On") : t("Off")}
+                      </span>
+                    </button>
+                  </div>
+                  <p id={`${headingId}-auto-how`}>{isPhone() && !browserConnection()?.type ? PACK_RIDES_ASKS : PACK_RIDES_ON_WIFI}</p>
+                </>
+              )}
+              {((addsAlone && rides.auto) || keptIds.has(RIDES_ID)) && (
+                <div className="setting-row">
+                  <SettingSelect label={PACK_RIDES_LIMIT} value={String(rides.limitMb)} options={RIDE_LIMITS_MB.map((mb) => [String(mb), limitText(mb)] as const)} onChange={(mb) => setRides({ ...rides, limitMb: Number(mb) })} />
+                </div>
+              )}
+            </section>
+          )}
           <div ref={listsRef}>
             {group("routes", PACK_CORRIDORS, corridors)}
             {group("areas", PACK_ALL_AREAS, areas)}

@@ -4902,9 +4902,9 @@ Check that each state's traffic count file reaches the new area ("Traffic counts
 whole map").
 
 When the area goes on, take its cities out of `CITIES_OUTSIDE` in `frontend/src/lib/geocode.ts` and
-reword `COVERS_LINE` beside it, or a search there says the map doesn't reach them: Roanoke, Norfolk
-and Virginia Beach with `virginia-rest`; Dover, Wilmington, Newark and Ocean City with
-`maryland-delaware`.
+reword `COVERS_LINE` beside it, or a search there says the map doesn't reach them. The same words are
+in `docs/generator/`, README.md, `mcp/`, `frontend/index.html`, the web manifest, `app/Planner.tsx`,
+`core/share_preview.py` and the share card (`scripts/make_share_images.py`).
 
 The owner, 2026-12-20: "Try to find a land manager or some relevant map every time you add a
 mountain trail." MORE's guide covers only the home box, so before an area goes on, list the land
