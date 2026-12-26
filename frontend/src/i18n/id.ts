@@ -303,7 +303,8 @@ export const CATALOG: Readonly<Record<string, string>> = {
   "Phone's setting": "Pengaturan ponsel",
   "Always light": "Selalu terang",
   "Always dark": "Selalu gelap",
-  "Museums, gardens, viewpoints and more. Places to see lists them.": "Museum, taman, titik pandang, dan lainnya. Tempat menarik mencantumkannya.",
+  "Museums, gardens, viewpoints and more. +5 means 5 more close by: zoom in.": "Museum, taman, titik pandang, dan lainnya. +5 berarti ada 5 lagi di dekatnya: perbesar peta.",
+  "Ghost bike memorial": "Memorial sepeda hantu (ghost bike)",
   // The Campsites layer (lib/campsites.ts).
   "Campsites": "Tempat berkemah",
   "Tap a tent for details.": "Ketuk tenda untuk detailnya.",

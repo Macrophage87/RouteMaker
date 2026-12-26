@@ -267,8 +267,8 @@ import { TrailMilesOverlay } from "./app/trailMilesOverlay.ts";
 import { loadRepair, nearestRepair, repairFoundSaid, repairTitle, REPAIR_NO_ORIGIN, REPAIR_UNAVAILABLE, type RepairNearby, type RepairPlace } from "./lib/repair.ts";
 import { loadPlaces, placesSaid, placesToSee, readPlacesLayer, savePlacesLayer, sightsForGo, PLACES_NONE, PLACES_PAGE, PLACES_UNAVAILABLE, type PlaceFilter, type SightPlace, type SightResult } from "./lib/places.ts";
 import { CAMPSITES_UNAVAILABLE, readCampsitesLayer, saveCampsitesLayer } from "./lib/campsitesPref.ts";
-import { FoodOverlay, PlacesOverlay, PlacesSheet, RepairSheet, RepairStandsOverlay } from "./app/PlacesSheets.tsx";
-import { Wilderness } from "./app/wildernessNear.ts";
+import { FoodOverlay, PlacesSheet, RepairSheet, RepairStandsOverlay } from "./app/PlacesSheets.tsx";
+import { GhostBikes, Wilderness } from "./app/wildernessNear.ts";
 import { closeStopCard, openStopCard, setStopCardFrame } from "./app/mapOverlay.ts";
 import { ADD_AS_STOP, ROUTE_HERE, type StopActionFor, type StopCardWords } from "./lib/stopCard.ts";
 import { foodWords, nearbyWords, repairWords, sightWords } from "./lib/stopWords.ts";
@@ -282,6 +282,7 @@ import { ScenicOverlay } from "./app/ScenicOverlay.tsx";
 import { IntervalsOverlay, useIntervals } from "./app/IntervalsOverlay.tsx";
 import { SurveyOverlay, useSurveySpots } from "./app/SurveyOverlay.tsx";
 // The Campsites layer: loaded the first time its switch is on.
+const PlacesOverlay = later(() => import("./app/PlacesOverlay.ts").then((m) => m.PlacesOverlay));
 const CampsitesOverlay = later(() => import("./app/CampsitesOverlay.ts").then((m) => m.CampsitesOverlay));
 // The same file for a ride's or Roam's Detour, with the layer off too: each fetches it as it opens.
 const loadCampsitesToRide = () => import("./lib/campsites.ts").then((m) => m.loadCampsitePlaces(campsitesUrl)).catch(() => null);
@@ -8558,11 +8559,14 @@ export function App() {
       <RideGuard on={onBike}>
       <RepairStandsOverlay getMap={getMap} places={Array.isArray(repairData) ? repairData : null} on={waterPrefs.on && !onBike} pixelRatio={Math.min(2, Math.max(1, Math.round(window.devicePixelRatio || 1)))} actionFor={stopActionFor} />
       <RacksOverlay getMap={getMap} racks={racks} on={waterPrefs.on && !onBike} pixelRatio={Math.min(2, Math.max(1, Math.round(window.devicePixelRatio || 1)))} actionFor={rackActionFor} />
-      <PlacesOverlay getMap={getMap} places={Array.isArray(placesData) ? placesData : null} on={placesOn && !onBike} actionFor={stopActionFor} />
+      <Once when={placesOn}>
+        <PlacesOverlay getMap={getMap} places={Array.isArray(placesData) ? placesData : null} on={placesOn && !onBike} words={sightWords} actionFor={stopActionFor} />
+      </Once>
       <Once when={campsitesOn}>
         <CampsitesOverlay getMap={getMap} url={campsitesUrl} on={campsitesOn} pixelRatio={Math.min(2, Math.max(1, Math.round(window.devicePixelRatio || 1)))} actionFor={stopActionFor} onMissing={setCampsitesMissing} />
       </Once>
       <Wilderness getMap={getMap} />
+      <GhostBikes getMap={getMap} actionFor={stopActionFor} />
       <FoodOverlay getMap={getMap} results={grocery ? null : foodAll} search={foodFound?.search ?? null} on={letteredOf === "food" && !onBike} actionFor={stopActionFor} />
       <TrailMilesOverlay getMap={getMap} data={trailMiles} pixelRatio={Math.min(2, Math.max(1, Math.round(window.devicePixelRatio || 1)))} />
       {/* Not in Go, and not on the Mass Ride map (lib/scenicLayer.ts scenicShown). */}

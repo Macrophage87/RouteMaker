@@ -303,7 +303,8 @@ export const CATALOG: Readonly<Record<string, string>> = {
   "Phone's setting": "Telefonun ayarı",
   "Always light": "Her zaman açık",
   "Always dark": "Her zaman koyu",
-  "Museums, gardens, viewpoints and more. Places to see lists them.": "Müzeler, bahçeler, manzara noktaları ve daha fazlası. Görülecek yerler bunları listeler.",
+  "Museums, gardens, viewpoints and more. +5 means 5 more close by: zoom in.": "Müzeler, bahçeler, manzara noktaları ve daha fazlası. +5, yakında 5 yer daha var demektir: yakınlaştırın.",
+  "Ghost bike memorial": "Hayalet bisiklet anıtı",
   // The Campsites layer (lib/campsites.ts).
   "Campsites": "Kamp yerleri",
   "Tap a tent for details.": "Ayrıntılar için bir çadıra dokunun.",

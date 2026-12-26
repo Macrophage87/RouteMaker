@@ -1,0 +1,99 @@
+/**
+ * Ghost bikes: white bikes where a cyclist was killed (the owner, 2026-12-26: "Don't drop the ghost bikes, but they
+ * should be something other than siteseeing", then "Put the person's name if known. Many riders know the person"). A
+ * small white bike on the map from zoom 14, the person's name beside it from 16, in every mode, with no switch, as the
+ * map's other signs of that kind. Never a place to see, in its lists or its counts.
+ *
+ * The file is amenity-data/ghost-bikes.json, from OpenStreetMap. Loaded with its first use (app/GhostBikesOverlay.ts).
+ */
+import { MTB_SIGN, ROAD_LABEL, accessibilityOn, darkMapOn } from "../stressStyle.js";
+import { t } from "./i18n.ts";
+import { MAP_LABEL_FONT } from "./mapGlyphs.ts";
+import { hexToRgb, nearPath, rasterise, type Pt, type Raster } from "./stationIcons.ts";
+import type { StopCardWords } from "./stopCard.ts";
+
+export interface GhostBike {
+  id: string;
+  /** Longitude and latitude. */
+  x: number;
+  y: number;
+  /** The person's name, where the map has it. */
+  n?: string;
+}
+
+export const GHOST_BIKE = t("Ghost bike memorial");
+
+/** The ghost bikes in the file; null if it is not the file's shape. */
+export function parseGhostBikes(value: unknown): GhostBike[] | null {
+  const points = (value as { points?: unknown } | null)?.points;
+  if (!Array.isArray(points)) return null;
+  return points.filter((p): p is GhostBike => typeof p?.id === "string" && Number.isFinite(p.x) && Number.isFinite(p.y));
+}
+
+/** The card: the person's name, then what it is. */
+export const ghostBikeWords = (g: GhostBike): StopCardWords => (g.n ? { title: g.n, lines: [GHOST_BIKE] } : { title: GHOST_BIKE, lines: [] });
+
+export const GHOST_BIKES_SOURCE_ID = "ghost-bikes";
+export const GHOST_BIKES_LAYER = "ghost-bikes";
+export const GHOST_BIKES_MIN_ZOOM = 14;
+export const GHOST_NAME_MIN_ZOOM = 16;
+/** The sign's size, in CSS px. */
+export const GHOST_BIKE_PX = { width: 32, height: 24 };
+export const ghostImage = (strong: boolean) => `ghost-bike${strong ? "-strong" : ""}`;
+
+const [SEAT, HEAD, CRANK, BACK, FRONT]: Pt[] = [[12.5, 7.5], [20.5, 7.5], [15.5, 16], [8.5, 16], [23.5, 16]];
+
+/** A white bicycle in a dark line, no square round it: a rack's, a shop's and a dock's bike are white in a colored one. */
+export function ghostBikeIcon(pixelRatio: number, scale = 1): Raster {
+  const density = pixelRatio * scale;
+  const white = hexToRgb("#ffffff");
+  const dark = hexToRgb("#1f2937");
+  const on = (x: number, y: number, pen: number) =>
+    [BACK, FRONT].some(([cx, cy]) => Math.abs(Math.hypot(x - cx, y - cy) - 5) <= pen / 2) ||
+    nearPath(x, y, pen, BACK, SEAT, CRANK, HEAD, FRONT) ||
+    nearPath(x, y, pen, SEAT, HEAD, [19.8, 4.6], [22.4, 4.6]) ||
+    nearPath(x, y, pen, BACK, CRANK) ||
+    nearPath(x, y, pen, SEAT, [11.8, 5], [10.2, 5], [13.6, 5]);
+  return rasterise(
+    Math.round(GHOST_BIKE_PX.width * density),
+    pixelRatio,
+    (px, py) => {
+      const x = px / density;
+      const y = py / density;
+      return on(x, y, 1.9) ? white : on(x, y, 4.9) ? dark : null;
+    },
+    Math.round(GHOST_BIKE_PX.height * density),
+  );
+}
+
+export function ghostBikesGeoJson(bikes: readonly GhostBike[]): object {
+  return {
+    type: "FeatureCollection",
+    features: bikes.map(({ id, x, y, n }) => ({ type: "Feature", properties: { id, ...(n ? { name: n } : {}) }, geometry: { type: "Point", coordinates: [x, y] } })),
+  };
+}
+
+/** The sign, never left out, and the name beside it where it is clear of the other names. */
+export function ghostBikesLayer(dark = darkMapOn(), strong = accessibilityOn()) {
+  const size = strong ? 18 : 14;
+  return {
+    id: GHOST_BIKES_LAYER,
+    type: "symbol",
+    source: GHOST_BIKES_SOURCE_ID,
+    minzoom: GHOST_BIKES_MIN_ZOOM,
+    layout: {
+      "icon-image": ghostImage(strong),
+      "icon-allow-overlap": true,
+      "icon-padding": 0,
+      "text-field": ["step", ["zoom"], "", GHOST_NAME_MIN_ZOOM, ["coalesce", ["get", "name"], ""]],
+      "text-font": [MAP_LABEL_FONT],
+      "text-size": size,
+      "text-max-width": 9,
+      "text-variable-anchor": ["left", "right", "top", "bottom"],
+      "text-radial-offset": ((GHOST_BIKE_PX.width / 2) * (strong ? MTB_SIGN.strongScale : 1) + 1) / size,
+      "text-justify": "auto",
+      "text-optional": true,
+    },
+    paint: { "text-color": dark ? "#ffffff" : "#1f2937", "text-halo-color": dark ? ROAD_LABEL.darkHalo : ROAD_LABEL.halo, "text-halo-width": strong ? 4 : 2.5 },
+  };
+}

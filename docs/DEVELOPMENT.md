@@ -6662,6 +6662,17 @@ puts it, at most two presses away.
   with its other buttons plain after it (the 2026-10-29 review).
   Food's numbered circle layer is gone; its list and markers use the letters. The Choose a
   station lists (Plan) are not lettered.
+- **Places to see on the map** (the owner, 2026-12-26: "maybe categorize them and clump them at a higher level",
+  then "B sounds good"; `lib/placeSigns.ts`, `app/PlacesOverlay.ts`, loaded with the switch's first use): the best
+  known place has a sign, one of four symbols, and "+N" for the lesser-known ones within 92 px (76 from zoom 13, 32
+  from 15, none from 17). Best known is `s` in `places.json`, how many wikis cover it, then a website, hours and the
+  id. Worked out over every place once per whole zoom, so panning never regroups. A press on "+N" zooms to where it
+  splits (`app/signPress.ts` finds the nearest sign within 44 px and leaves the route and other signs their presses).
+- **Ghost bikes** (the owner, 2026-12-26: "Don't drop the ghost bikes, but they should be something other than
+  siteseeing"; `lib/ghostBikes.ts`, `app/GhostBikesOverlay.ts`): `amenity-data/ghost-bikes.json`, fetched when the
+  map first reaches zoom 14, in every mode with no switch. The card's title is the person's name where it is known.
+  Never in Places to see. The lazy files take nothing from `places.ts` or `waterRestrooms.ts`: that would split App's
+  chunk and add 4 KB to the first load.
 - **Stop cards** (Stephen 2026-10-19: "when pressing on food or other stops provide information
   on what's there including a link to the website if available. Then offer a route/detour here",
   and "don't auto route"; `lib/stopCard.ts`, `lib/stopWords.ts`, `app/mapOverlay.ts` `stopCard`):

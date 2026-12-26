@@ -303,7 +303,8 @@ export const CATALOG: Readonly<Record<string, string>> = {
   "Phone's setting": "휴대폰 설정",
   "Always light": "항상 밝게",
   "Always dark": "항상 어둡게",
-  "Museums, gardens, viewpoints and more. Places to see lists them.": "박물관, 정원, 전망대 등. 가볼 만한 곳에서 목록을 볼 수 있습니다.",
+  "Museums, gardens, viewpoints and more. +5 means 5 more close by: zoom in.": "박물관, 정원, 전망대 등. +5는 가까이에 5곳이 더 있다는 뜻입니다. 확대해 보세요.",
+  "Ghost bike memorial": "고스트 바이크 추모비",
   // The Campsites layer (lib/campsites.ts).
   "Campsites": "캠핑장",
   "Tap a tent for details.": "텐트를 누르면 자세히 볼 수 있습니다.",

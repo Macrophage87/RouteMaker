@@ -303,7 +303,8 @@ export const CATALOG: Readonly<Record<string, string>> = {
   "Phone's setting": "Настройка телефона",
   "Always light": "Всегда светлая",
   "Always dark": "Всегда тёмная",
-  "Museums, gardens, viewpoints and more. Places to see lists them.": "Музеи, сады, смотровые площадки и другое. Их список — в разделе Достопримечательности.",
+  "Museums, gardens, viewpoints and more. +5 means 5 more close by: zoom in.": "Музеи, сады, смотровые площадки и другое. +5 — ещё 5 мест рядом: приблизьте карту.",
+  "Ghost bike memorial": "Мемориал «призрачный велосипед»",
   // The Campsites layer (lib/campsites.ts).
   "Campsites": "Места для палаток",
   "Tap a tent for details.": "Нажмите на палатку, чтобы узнать подробности.",

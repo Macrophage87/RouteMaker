@@ -1,0 +1,168 @@
+// The places-to-see signs and the ghost bikes, rendered with a stand-in map: what is drawn at each zoom, and what a
+// press does: a sign with "+N" zooms in, a place or a ghost bike opens its card, the route beside one keeps its press.
+import { afterEach, test } from "node:test";
+import assert from "node:assert/strict";
+import { Point, type Map as MapLibreMap } from "maplibre-gl";
+import { act } from "react";
+import { render } from "../testSupport/render.ts";
+import { GHOST_BIKES_LAYER, GHOST_BIKES_MIN_ZOOM, ghostBikesLayer } from "../lib/ghostBikes.ts";
+import { PLACES_LAYER, PLACE_NAME_LAYER, PLACE_TAG_LAYER } from "../lib/placeSigns.ts";
+import type { SightPlace } from "../lib/places.ts";
+import { ROUTE_BOTTOM_LAYER } from "../lib/railLayer.ts";
+import { ROUTE_LINE_LAYER } from "../lib/routeTrailLayers.ts";
+import { sightWords } from "../lib/stopWords.ts";
+import * as water from "../lib/waterRestrooms.ts";
+import { ROUTE_HERE, type StopActionFor } from "../lib/stopCard.ts";
+import { closeStopCard, stopCards } from "./mapOverlay.ts";
+import { PlacesOverlay } from "./PlacesOverlay.ts";
+import { WATER_LAYER } from "./signPress.ts";
+import { GhostBikes } from "./wildernessNear.ts";
+
+const realFetch = globalThis.fetch;
+afterEach(() => {
+  closeStopCard();
+  globalThis.fetch = realFetch;
+});
+
+const HOME: [number, number] = [-77.03, 38.89];
+interface Feature {
+  properties: Record<string, unknown>;
+  geometry: { type: "Point"; coordinates: [number, number] };
+}
+/** A map 400 px across round HOME, that draws each source's points and a route line at `routeX`. */
+function standInMap(zoom: number, routeX = -1000) {
+  const container = document.createElement("div");
+  document.body.appendChild(container);
+  Object.defineProperties(container, { clientWidth: { value: 400 }, clientHeight: { value: 600 } });
+  const layers: Array<{ id: string; source?: string }> = [{ id: "roads" }, { id: ROUTE_BOTTOM_LAYER }, { id: ROUTE_LINE_LAYER }, { id: "route-names" }];
+  const data = new Map<string, Feature[]>();
+  const handlers = new Map<string, Set<(event: unknown) => void>>();
+  const eased: Array<{ zoom: number; center: number[] }> = [];
+  let sets = 0;
+  const scale = () => (512 * 2 ** zoom) / 360;
+  const project = (at: [number, number] | { lng: number; lat: number }) => {
+    const [x, y] = Array.isArray(at) ? at : [at.lng, at.lat];
+    return new Point(200 + (x - HOME[0]) * scale(), 300 - (y - HOME[1]) * scale());
+  };
+  const map = {
+    getZoom: () => zoom,
+    getBounds: () => ({ getWest: () => -78, getEast: () => -76, getSouth: () => 38, getNorth: () => 40 }),
+    getSource: (id: string) => (data.has(id) ? { setData: (d: { features: Feature[] }) => void (data.set(id, d.features), (sets += 1)) } : undefined),
+    addSource: (id: string, s: { data: { features: Feature[] } }) => void (data.set(id, s.data.features), (sets += 1)),
+    getLayer: (id: string) => layers.find((l) => l.id === id),
+    getLayoutProperty: () => "visible",
+    getLayersOrder: () => layers.map((l) => l.id),
+    addLayer: (layer: { id: string }, before?: string) => void layers.splice(before ? layers.findIndex((l) => l.id === before) : layers.length, 0, layer),
+    removeLayer: (id: string) => void layers.splice(layers.findIndex((l) => l.id === id), 1),
+    hasImage: () => false,
+    addImage: () => undefined,
+    on: (type: string, f: unknown) => void (typeof f === "function" && handlers.set(type, (handlers.get(type) ?? new Set()).add(f as never))),
+    off: (type: string, f: unknown) => void handlers.get(type)?.delete(f as never),
+    once: () => undefined,
+    easeTo: (to: { zoom: number; center: number[] }) => void eased.push(to),
+    queryRenderedFeatures: ([[x0, y0], [x1, y1]]: number[][], { layers: asked }: { layers: string[] }) =>
+      asked.flatMap((id): unknown[] => {
+        if (id === ROUTE_LINE_LAYER) return x0 <= routeX && routeX <= x1 ? [{ properties: {}, geometry: { type: "LineString" } }] : [];
+        if (id !== PLACES_LAYER && id !== GHOST_BIKES_LAYER) return [];
+        return (data.get(layers.find((l) => l.id === id)!.source!) ?? []).filter((f) => {
+          const at = project(f.geometry.coordinates);
+          return at.x + 14 >= x0 && at.x - 14 <= x1 && at.y + 14 >= y0 && at.y - 14 <= y1;
+        });
+      }),
+    getContainer: () => container,
+    getCanvas: () => container,
+    getCanvasContainer: () => container,
+    _canvasContainer: container,
+    project,
+    _getUIString: () => "Close popup",
+    _camera: { transform: { getCoveringTilesDetailsProvider: () => ({ allowWorldCopies: () => false }), width: 400, height: 600 } },
+  };
+  const fire = (type: string, event: unknown = {}) => act(async () => [...(handlers.get(type) ?? [])].forEach((f) => f(event)));
+  return {
+    map: map as unknown as MapLibreMap,
+    order: () => layers.map((l) => l.id),
+    drawn: (source: string) => (data.get(source) ?? []).map((f) => f.properties),
+    sets: () => sets,
+    eased,
+    zoomTo: (to: number) => ((zoom = to), fire("zoom")),
+    arrive: async (to: number) => {
+      zoom = to;
+      await fire("moveend");
+      await act(async () => void (await new Promise((done) => setTimeout(done, 20))));
+    },
+    press: (x: number, y: number) => fire("click", { point: { x, y } }),
+    card: () => container.querySelector(".maplibregl-popup")?.textContent ?? null,
+  };
+}
+const action: StopActionFor = () => ({ text: ROUTE_HERE, run: () => undefined });
+
+const PLACES = [
+  { id: "a", name: "Washington Monument", category: "historic", lon: HOME[0], lat: HOME[1], wikis: 90 },
+  { id: "b", name: "A small plaque", category: "historic", lon: HOME[0] + 0.002, lat: HOME[1] },
+] as SightPlace[];
+const overlay = (stand: ReturnType<typeof standInMap>, on = true) => <PlacesOverlay getMap={() => stand.map} places={PLACES} on={on} words={sightWords} actionFor={action} />;
+
+test("zoomed out one sign stands for both, under the route; in close each has its own; off takes them away", async () => {
+  const stand = standInMap(11);
+  const screen = await render(overlay(stand));
+  assert.deepEqual(stand.order(), ["roads", PLACE_NAME_LAYER, PLACE_TAG_LAYER, PLACES_LAYER, ROUTE_BOTTOM_LAYER, ROUTE_LINE_LAYER, "route-names"]);
+  assert.deepEqual(stand.drawn(PLACES_LAYER).map((p) => [p.name, p.more]), [["Washington Monument", "+1"]]);
+  const before = stand.sets();
+  await stand.zoomTo(11.8);
+  assert.equal(stand.sets(), before, "nothing is redrawn within a whole zoom");
+  await stand.zoomTo(17);
+  assert.deepEqual(stand.drawn(PLACES_LAYER).map((p) => [p.name, p.more]), [["Washington Monument", undefined], ["A small plaque", undefined]]);
+  await screen.rerender(overlay(stand, false));
+  assert.deepEqual(stand.order(), ["roads", ROUTE_BOTTOM_LAYER, ROUTE_LINE_LAYER, "route-names"]);
+});
+
+test("a press on +1 zooms in and opens no card; a press on a single place opens its card", async () => {
+  const stand = standInMap(11);
+  await render(overlay(stand));
+  await stand.press(200, 300);
+  assert.equal(stand.eased.length, 1);
+  assert.ok(stand.eased[0].zoom > 11);
+  assert.equal(stand.card(), null);
+  await stand.zoomTo(17);
+  await stand.press(200, 300);
+  assert.match(stand.card() ?? "", new RegExp(`Washington Monument.*${ROUTE_HERE}`, "s"));
+});
+
+test("a press just beside a sign is its own, but the route's where the route runs there; the map's click is told", async () => {
+  const alone = standInMap(17);
+  const screen = await render(overlay(alone));
+  assert.equal(stopCards(alone.map).hits({ x: 180, y: 300 }), true);
+  assert.equal(stopCards(alone.map).hits({ x: 170, y: 300 }), false);
+  await screen.unmount();
+  const routed = standInMap(17, 178);
+  await render(overlay(routed));
+  await routed.press(180, 300);
+  assert.equal(routed.card(), null);
+  await routed.press(200, 300);
+  assert.match(routed.card() ?? "", /Washington Monument/);
+});
+
+test("the ghost bikes are asked for at zoom 14, once, and drawn just over the route's line", async () => {
+  let asked = 0;
+  globalThis.fetch = (async () => ((asked += 1), new Response(JSON.stringify({ points: [{ id: "g", x: HOME[0], y: HOME[1], n: "Test Person" }, { id: "h", x: HOME[0] + 0.01, y: HOME[1] }] })))) as typeof fetch;
+  const stand = standInMap(13.9);
+  await render(<GhostBikes getMap={() => stand.map} actionFor={action} />);
+  await stand.arrive(13.9);
+  assert.equal(asked, 0);
+  assert.equal(ghostBikesLayer().minzoom, GHOST_BIKES_MIN_ZOOM);
+  await stand.arrive(GHOST_BIKES_MIN_ZOOM);
+  assert.equal(asked, 1);
+  const order = stand.order();
+  assert.equal(order[order.indexOf(ROUTE_LINE_LAYER) + 1], GHOST_BIKES_LAYER);
+  await stand.arrive(16);
+  assert.equal(asked, 1);
+  await stand.press(200, 300);
+  assert.match(stand.card() ?? "", /^Test PersonGhost bike memorial/);
+  const other = stand.map.project([HOME[0] + 0.01, HOME[1]]);
+  await stand.press(other.x, other.y);
+  assert.match(stand.card() ?? "", /^Ghost bike memorial/);
+});
+
+test("the water layer's id kept out of its module is the same", () => {
+  assert.equal(WATER_LAYER, water.WATER_LAYER);
+});
