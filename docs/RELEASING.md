@@ -67,15 +67,17 @@ procedure"). A normal release takes about an hour. The owner is asked once.
    push that bumps the version, so if that run fails, run it by hand (Actions, Release, Run
    workflow, on main).
 6. **Beta.** The agent deploys the tag on its next pass (about 10 minutes): it pulls what the
-   workflow built. The release notes
+   workflow built (v0.51.0's front end is still built on the server, about 45 minutes). The release notes
    post to Discord by themselves. If it holds the tag, its report names the one line to send the
    owner: `auto-release.sh ship-held vX.Y.Z` with `--map RUN_URL`, `--no-map` or `--accept` as it
    says. No dry run first: ship-held makes every check before it changes anything. No tmux
    needed, except with `--map`: a dropped connection never leaves the site down, but with `--map`
    it rolls the deploy back (docs/BETA-RUNBOOK.md, ship-held).
    **Then try it.** Once the beta serves the new version, one agent does "The try-out" below.
-7. **A map.** The data pull request that follows a map build adds the map's notes,
-   `docs/releases/maps/<build>.md` (docs/releases/README.md, "Map releases"). Once that release
+7. **A map.** A mistake on some of its roads does not stop it: spot fix it on the machine serving
+   the map, the home PC or the beta (docs/OPERATIONS.md, "A mistake found in a finished map: stop, or
+   spot fix"). The data pull request that follows a map build adds the
+   map's notes, `docs/releases/maps/<build>.md` (docs/releases/README.md, "Map releases"). Once that release
    is deployed and the map is live on the beta, the agent publishes the map's data release on
    GitHub and posts the notes to the changelog, linked to each other (docs/BETA-RUNBOOK.md, "Map
    releases").

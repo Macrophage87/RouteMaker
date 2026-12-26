@@ -123,6 +123,7 @@ from . import (
     signals,
     source,
     source_read,
+    spot_fixes,
     stage_timing,
     states,
     tiles,
@@ -1062,6 +1063,9 @@ class RebuildContext:
     memory_failures: list[str] | None = None
     # The override report's text, when the report itself was not built in this process.
     override_summary: str | None = None
+    # The minor discrepancies fixed or listed so far (`pipeline.spot_fixes`), in every save
+    # point and the checkpoint: a resume writes the whole report.
+    spot_fixes: list[spot_fixes.SpotFix] = field(default_factory=list)
 
     reference: ReferenceData | None = None
     # The merged, *unclipped* extract FETCH_EXTRACT produced or reused, which is
@@ -1668,11 +1672,13 @@ def assert_calm_runs(
     path_sentinels: Sequence[int],
     street_sentinels: Sequence[int],
     floors: Sequence[int],
+    listed: list,
 ) -> None:
     """The z12-13 "where to ride" layer's runs came out of the rebuild: `calm_run_m`
     is written by this rebuild alone and the tiles filter on it silently, so a pass
     that lost the names or the geometry would promote a z12-13 map holding nothing
-    but the roads closed to cars."""
+    but the roads closed to cars. A sentinel that moved or was re-rated while the floors and
+    another sentinel hold goes in `listed` (`_sentinels_or_floors`)."""
     if summary.unset_named:
         raise ValidationFailed(
             f"{summary.unset_named} named ride-layer candidates are still at calm_run_m 0: "
@@ -1682,21 +1688,27 @@ def assert_calm_runs(
     wanted += [(way, CALM_ROAD_RUN_M, "road") for way in street_sentinels]
     # Every sentinel and the floors are checked before raising, so one cloud run
     # names every one that fails rather than the first.
-    problems = []
+    gaps = []
     for way, minimum, kind in wanted:
         if way not in summary.sentinels:
-            problems.append(
+            before = "not in the table"
+            words = (
                 f"the calm-run {kind} sentinel way {way} is not in the segment table; if the "
                 "extract split or replaced it, move the sentinel "
                 "(settings.REBUILD_SENTINEL_CALM_PATH_WAYS or _STREET_WAYS), don't drop it"
             )
         elif summary.sentinels[way] < minimum:
-            problems.append(
+            before = f"a run of {summary.sentinels[way]} m"
+            words = (
                 f"the calm-run {kind} sentinel way {way} came out at a run of "
                 f"{summary.sentinels[way]} m, not {minimum} m or more: the names or the "
                 "geometry were lost, and z12-13 would drop the long paths and calm roads"
             )
+        else:
+            continue
+        gaps.append((way, before, words))
     path_floor, street_floor = floors
+    problems = []
     if summary.path_rows < path_floor or summary.street_rows < street_floor:
         problems.append(
             f"{summary.path_rows} path rows are in a run of {CALM_PATH_RUN_M} m or more and "
@@ -1704,39 +1716,61 @@ def assert_calm_runs(
             f"the floors of {path_floor} and {street_floor} (settings.REBUILD_CALM_RUN_FLOORS): "
             "the ride layer did not come out of the rebuild"
         )
-    if problems:
-        raise ValidationFailed("; ".join(problems))
+    _sentinels_or_floors(spot_fixes.CALM_RUNS, len(wanted), gaps, problems, listed)
 
 
-def assert_long_trails(summary, sentinel_ways: Sequence[int], floors: Sequence[int]) -> None:
+def _sentinels_or_floors(
+    check: str, sentinels: int, gaps: Sequence[tuple], floors: Sequence[str], listed: list
+) -> None:
+    """Refuse a layer below its floors, or with every one of its `sentinels` in `gaps` (way,
+    what it is, the problem in words). Otherwise a gap is one road that moved or
+    was re-rated (F06, F07 and F24 each cost a whole build): it goes in `listed`."""
+    if floors or (gaps and len(gaps) >= sentinels):
+        raise ValidationFailed("; ".join([*(words for *_, words in gaps), *floors]))
+    listed.extend(
+        spot_fixes.SpotFix(spot_fixes.LISTED, check, way, found, "not changed", words)
+        for way, found, words in gaps
+    )
+
+
+def assert_long_trails(
+    summary,
+    sentinel_ways: Sequence[int],
+    floors: Sequence[int],
+    listed: list,
+) -> None:
     """The zoomed-out map's long trails came out of the rebuild (OWNER-DECISIONS
     375): the columns are written by this rebuild alone and the tiles filter on
     them silently, so a pass that lost the route relations or the names would
-    promote a z10-11 map holding little but the car-free roads."""
+    promote a z10-11 map holding little but the car-free roads. One sentinel of several
+    goes in `listed`, as in `assert_calm_runs`."""
     if summary.unjudged_bridges:
         raise ValidationFailed(
             f"{summary.unjudged_bridges} bridge candidates are still at trail_bridge 3: "
             "the bridge judging did not run to the end"
         )
     # Every sentinel and the floors are checked before raising, as in assert_calm_runs.
-    problems = []
+    gaps = []
     for way in sentinel_ways:
         if way not in summary.sentinels:
-            problems.append(
+            words = (
                 f"the long-trail sentinel way {way} is not in the segment table; if the "
                 "extract split or replaced it, move the sentinel "
                 "(settings.REBUILD_SENTINEL_LONG_TRAIL_WAYS), don't drop it"
             )
+            gaps.append((way, "not in the table", words))
             continue
         route, run = summary.sentinels[way]
         if route < LONG_TRAIL_SENTINEL_ROUTE or run < LONG_TRAIL_SENTINEL_RUN_M:
-            problems.append(
+            words = (
                 f"the long-trail sentinel way {way} came out at route level {route} and a "
                 f"run of {run} m, not a long bicycle route ({LONG_TRAIL_SENTINEL_ROUTE}) in a "
                 f"run of {LONG_TRAIL_SENTINEL_RUN_M} m or more: the route relations or the "
                 "names were lost, and z10-11 would drop the long trails"
             )
+            gaps.append((way, f"route level {route}, a run of {run} m", words))
     route_floor, run_floor = floors
+    problems = []
     if summary.on_long_route < route_floor or summary.in_long_run < run_floor:
         problems.append(
             f"{summary.on_long_route} rows are on a long route and {summary.in_long_run} in "
@@ -1744,8 +1778,7 @@ def assert_long_trails(summary, sentinel_ways: Sequence[int], floors: Sequence[i
             f"and {run_floor} (settings.REBUILD_LONG_TRAIL_FLOORS): the long trails did not "
             "come out of the rebuild"
         )
-    if problems:
-        raise ValidationFailed("; ".join(problems))
+    _sentinels_or_floors(spot_fixes.LONG_TRAILS, len(sentinel_ways), gaps, problems, listed)
 
 
 def is_rated_osm_closure(tags: dict[str, str]) -> bool:
@@ -2042,6 +2075,21 @@ def military_through_networks(
     return restricted_areas.through_networks(found, node_ids, outside_open)
 
 
+def _list_gone(context: RebuildContext, check: str, ways: Sequence[int]) -> None:
+    """List a closure check's ways the extract no longer has. The area's own rule still closes
+    whatever way took their place, and its floor still stops the build."""
+    why = "gone from OpenStreetMap or renumbered; replace it in the settings or the fixture"
+    spot_fixes.add(
+        context,
+        *(
+            spot_fixes.SpotFix(
+                spot_fixes.LISTED, check, way_id, "not in the extract", "not changed", why
+            )
+            for way_id in ways
+        ),
+    )
+
+
 def assert_military_closures(
     context: RebuildContext,
     sentinel_ways: Sequence[int],
@@ -2093,6 +2141,7 @@ def assert_military_closures(
         logger.warning(
             "military-closure sentinel ways not in the extract (renumbered?): %s", missing
         )
+        _list_gone(context, "military closures", missing)
     if wrong:
         raise ValidationFailed(
             f"ways {wrong} inside Joint Base Anacostia-Bolling are not closed to bicycles "
@@ -2156,6 +2205,7 @@ def assert_secured_closures(
         logger.warning(
             "secured-closure sentinel ways not in the extract (renumbered?): %s", missing_ways
         )
+        _list_gone(context, "secured closures", missing_ways)
     if wrong:
         raise ValidationFailed(
             f"ways {wrong} inside the James J. Rowley Training Center are not closed to "
@@ -2206,6 +2256,17 @@ def assert_works_closures(
                 min_present,
                 first,
                 last,
+            )
+            spot_fixes.add(
+                context,
+                spot_fixes.SpotFix(
+                    spot_fixes.LISTED,
+                    "works closures",
+                    f"Travilah quarry {first}..{last}",
+                    f"{checked} ways of {min_present}",
+                    "not changed",
+                    "fewer of the quarry's ways than expected: renumbered upstream?",
+                ),
             )
         if wrong:
             raise ValidationFailed(
@@ -2273,15 +2334,18 @@ def assert_zoo_rule(context: RebuildContext) -> None:
     """The Zoo rule (OWNER-DECISIONS 291(4); `routemaker.zoo`) still fits the extract:
     each of its seven hand-listed spur ways is there, a piece of the Rock Creek Trail
     inside the Zoo's outline is open, and so are at least the fixture's floor of trail
-    ways there (`zoo.check`). Like the
-    military and secured rules' checks, an upstream renumber or retag fails the rebuild
-    rather than silently ending a route to the Zoo short of the racks or cutting the
-    trail on every graph (hunt A5, 2026-11-08). Nothing is checked on an extract with
-    no way inside the Zoo (a test's)."""
+    ways there (`zoo.check`). An upstream retag fails the rebuild rather than cutting the
+    trail on every graph (hunt A5, 2026-11-08). Some of the spur's ways gone is listed: the Zoo
+    rule closes whatever took their place, so nothing opens, and a route to the Zoo may end
+    short of the racks until the fixture is refreshed. All of them gone fails it. Nothing is
+    checked on an extract with no way inside the Zoo (a test's)."""
+    gone: list[int] = []
     problems = zoo.check(
         ((way.osm_id, way.tags, way.coordinates) for way in context.ways),
         getattr(context, "no_bicycle", None) or {},
+        gone,
     )
+    _list_gone(context, "Zoo spur", gone)
     if problems:
         raise ValidationFailed("the Zoo rule no longer fits the extract: " + "; ".join(problems))
 
@@ -2301,12 +2365,19 @@ def _owner_calls_found(found: list[str], blocking: list[str]) -> None:
         raise ValidationFailed("; ".join(blocking))
 
 
-def assert_known_roads(schema: str, path, formula: Mapping[int, float] | None = None) -> list:
+def assert_known_roads(
+    schema: str,
+    path,
+    formula: Mapping[int, float] | None,
+    listed: list,
+) -> list:
     """Each road the owner has called (`REBUILD_KNOWN_ROADS`, `pipeline.known_roads`) came
     out at his level, read back from the staging schema by where it is, not by way id, so
     an override row a re-match lost is caught. Off with an empty path. With `formula` (way:
     its level before its override row), the formula's own level is read too, and a gap
-    there is listed, never refused (review 2026-12-02, R11)."""
+    there is listed, never refused (review 2026-12-02, R11). A few roads whose rows are gone
+    (moved or redrawn) go in `listed`; every one of them gone, or more than
+    `spot_fixes.MAX_LOST_ROADS`, refuses the build."""
     roads = known_roads.load(path)
     if not roads:
         return []
@@ -2330,8 +2401,23 @@ def assert_known_roads(schema: str, path, formula: Mapping[int, float] | None = 
         logger.info(
             "known road %s: %.0f%% at %s", tiers.road.name, 100 * tiers.share, tiers.road.wanted
         )
-        (lost if known_roads.unread(tiers) else gaps).extend(known_roads.problems(tiers))
-    _owner_calls_found(gaps, lost)
+        problems = known_roads.problems(tiers)
+        if known_roads.unread(tiers):
+            lost.append((tiers.road.name, "too few road rows", "; ".join(problems)))
+        else:
+            gaps.extend(problems)
+    refuse = (
+        _setting("REBUILD_OWNER_CALLS_REFUSE")
+        or len(lost) >= len(roads)
+        or len(lost) > spot_fixes.MAX_LOST_ROADS
+    )
+    _owner_calls_found(gaps, [words for *_, words in lost] if refuse else [])
+    listed.extend(
+        spot_fixes.SpotFix(
+            spot_fixes.LISTED, spot_fixes.KNOWN_ROADS, name, before, "not changed", words
+        )
+        for name, before, words in lost
+    )
     return read
 
 
@@ -2411,19 +2497,6 @@ def osm_tags_tier(result, tags: Mapping[str, str], ratings, *, urban: bool, owne
     return result
 
 
-def _own_avoid_kept(stress) -> bool:
-    """A way at Avoid that our own rules (the formula, before any agency's level or row) put
-    at Avoid: an agency's 5 read as 4.5 does not lower it (`agency_lts.apply`,
-    `overrides.stress_adjustment`)."""
-    if stress is None or stress.tier is not Stress.AVOID:
-        return False
-    own = getattr(stress, "formula_tier", None)
-    if own is None:
-        adjustment = getattr(stress, "adjustment", None)
-        own = getattr(adjustment, "computed_tier", None) if adjustment is not None else None
-    return own is not None and int(own) == int(Stress.AVOID)
-
-
 def assert_rating_rules(context: RebuildContext) -> None:
     """The owner's rating rules hold over the whole built table (review 2026-10-29;
     `pipeline.lts_sentinels`): the rural floor, Montgomery's 5 as 4.5 (Avoid where our own
@@ -2443,7 +2516,7 @@ def assert_rating_rules(context: RebuildContext) -> None:
     county_five = [
         way_id
         for way_id in lts_sentinels.county_five_ways(schema)
-        if not _own_avoid_kept(context.stress_by_way.get(way_id))
+        if not lts_sentinels.own_avoid_kept(context.stress_by_way.get(way_id))
     ]
     open_bans = [
         way_id
@@ -3497,6 +3570,7 @@ def build_handlers(
         context.drawn_singletracks = {int(w) for w in manifest.get("drawn_singletracks", [])}
         context.offroad_singletracks = {int(w) for w in manifest.get("offroad_singletracks", [])}
         context.override_summary = manifest.get("override_summary")
+        context.spot_fixes = spot_fixes.from_json(manifest.get("spot_fixes", []))
         read_at = manifest.get("overrides_read_at")
         context.overrides_read_at = datetime.fromisoformat(read_at) if read_at else None
 
@@ -3588,6 +3662,7 @@ def build_handlers(
             # rebuilds those graphs must open the same trails the checks expect.
             "drawn_singletracks": sorted(context.drawn_singletracks),
             "offroad_singletracks": sorted(context.offroad_singletracks),
+            "spot_fixes": spot_fixes.to_json(context.spot_fixes),
             "override_summary": report.summary() if report else context.override_summary,
             # When OVERRIDES read the override table, not when this was written: the
             # swap re-applies the road panel's edits made after it, and a resumed
@@ -5512,6 +5587,19 @@ def build_handlers(
         # stress map, as the owner ruled 2026-10-19, after the rules above so a way they
         # close keeps their reason, and after the DC Review list, which is the District's.
         reference = context.require_reference()
+        # What stops the build, raised together at the end of this stage; a few ways that broke
+        # a rating rule are put right here instead (`pipeline.spot_fixes`), each before
+        # anything reads it.
+        failures = _Failures()
+
+        def spot_fix(rows: Sequence[spot_fixes.SpotFix], problem: str | None) -> None:
+            spot_fixes.add(context, *rows)
+            if problem:
+                failures.messages.append(problem)
+
+        # A ban on the way's own ratings that the list of banned ways lost.
+        missed = lts_sentinels.banned_now(context.stress_by_way) - context.agency_prohibited
+        context.agency_prohibited = context.agency_prohibited | missed
         prohibited, prohibited_rows = agency_ratings.prohibited_closures(
             context.ways,
             context.agency_prohibited,
@@ -5522,6 +5610,7 @@ def build_handlers(
             },
         )
         nobike.reasons.update(prohibited)
+        spot_fix(*spot_fixes.closed_bans(sorted(missed & prohibited.keys())))
         context.agency_prohibited_open = {
             row.way_id
             for row in prohibited_rows
@@ -5566,6 +5655,12 @@ def build_handlers(
         context.aisle_links = nobike.aisle_links
         context.walk_bike = nobike.walk_bike
         context.sidewalk_rides = nobike.sidewalk_rides
+        # Before the sidewalks, which read the level of the road they run beside.
+        spot_fix(
+            *spot_fixes.fix_county_five(
+                context.stress_by_way, lts_sentinels.county_five_now(context.stress_by_way)
+            )
+        )
         decided = decide_sidewalks(
             context.ways,
             context.stress_by_way,
@@ -5695,6 +5790,30 @@ def build_handlers(
                 context.facility_shown_by_way.pop(way.osm_id, None)
             if car_free_tier_1(way, context.stress_by_way):
                 car_free_for_good += 1
+        # The roads' levels are final but for this: `car_free_tier_1` above is what left fire
+        # roads below the rural floor on 2026-10-31.
+        by_id = context.ways_by_id or {way.osm_id: way for way in context.ways}
+
+        def rating_tags(way) -> Mapping[str, str]:
+            return context.class_tags_by_way.get(way.osm_id, way.tags)
+
+        below = lts_sentinels.rural_lts1_now(
+            context.ways, context.stress_by_way, rating_tags, reference.urban_way_ids, drawn_road
+        )
+        spot_fix(
+            *spot_fixes.fix_rural_floor(
+                context.stress_by_way, below, {w: rating_tags(by_id[w]) for w in below}
+            )
+        )
+        # A ban still open here was reopened after it closed: other sets were worked out from
+        # that, so closing the way alone would not be clean. It stops the build.
+        still_open = sorted(
+            way_id
+            for way_id in lts_sentinels.banned_now(context.stress_by_way)
+            - context.agency_prohibited_open
+            if access_reason_of(by_id[way_id]) is None and drawn_road(by_id[way_id], trails=True)
+        )
+        failures.messages.extend(lts_sentinels.rating_rule_problems([], [], still_open))
         # Last, once every street's level is final (`rate_side_paths`).
         context.side_streets, stepped = rate_side_paths(context.ways, context.stress_by_way)
         logger.info("side paths and protected lanes beside a busy road, rated from it: %d", stepped)
@@ -5726,7 +5845,37 @@ def build_handlers(
             len(nobike.short_links),
             sum(nobike.short_links.values()),
         )
-        assert_closure_rules(context)
+        failures.check(assert_closure_rules, context)
+        write_spot_fixes()
+        failures.raise_if_any()
+
+    def drawn_road(way, trails: bool = False) -> bool:
+        """Whether the segment table will hold the way as a road or an alley, and, but with
+        `trails`, not as a trail-class way."""
+        ids = context.require_reference().sidepath_bridge_ids
+        if not trails and variants.is_trail_class(way.tags, way.osm_id, ids):
+            return False
+        return map_class_of(way.osm_id, way.tags) in (
+            facility.MapClass.ROAD,
+            facility.MapClass.ALLEY,
+        )
+
+    def access_reason_of(way) -> str | None:
+        """Why a bicycle may not use the way, or why an override reopened it, for the map's
+        road panel (OWNER-DECISIONS 441a); the router says whether it may."""
+        return facility.bike_access_reason(
+            way.tags,
+            no_bicycle=context.no_bicycle.get(way.osm_id),
+            overridden=way.osm_id in context.bicycle_override_ways,
+            side_path=way.osm_id in context.use_sidepath_paths,
+        )
+
+    def write_spot_fixes() -> None:
+        write_reports(
+            context.work_dir,
+            {spot_fixes.REPORT_NAME: spot_fixes.report_csv(context.spot_fixes)},
+            "spot fixes",
+        )
 
     @stage_timing.step
     def write_bike_bans(placed, parks) -> None:
@@ -6637,14 +6786,7 @@ def build_handlers(
                 map_class=way_map_class,
                 stress_half=writers._half(stress),
             )
-            # Why a bicycle may not use it, or why an override reopened it, for the map's
-            # road panel (OWNER-DECISIONS 441a); the router says whether it may.
-            access_reason = facility.bike_access_reason(
-                way.tags,
-                no_bicycle=context.no_bicycle.get(way.osm_id),
-                overridden=way.osm_id in context.bicycle_override_ways,
-                side_path=way.osm_id in context.use_sidepath_paths,
-            )
+            access_reason = access_reason_of(way)
             # On a `bicycle=use_sidepath` road, the side path it asks riders to use, for
             # the road panel (review RL-1); on a trail, the street it runs beside.
             side_name = (
@@ -6893,6 +7035,11 @@ def build_handlers(
         own = failures is None
         if own:
             failures = _Failures()
+        # Found again below: a resumed attempt may run these with other numbers.
+        context.spot_fixes = [
+            row for row in context.spot_fixes if row.check not in spot_fixes.STAGING_CHECKS
+        ]
+        listed: list[spot_fixes.SpotFix] = []
         try:
             failures.check(
                 assert_mass_capacity,
@@ -6907,6 +7054,7 @@ def build_handlers(
                 ),
                 sentinel_ways,
                 chunks.floors_for(_setting("REBUILD_LONG_TRAIL_FLOORS"), chunks.WHOLE_MAP_KEY),
+                listed,
             )
 
             calm_path_sentinels = tuple(_setting("REBUILD_SENTINEL_CALM_PATH_WAYS"))
@@ -6922,17 +7070,22 @@ def build_handlers(
                 calm_path_sentinels,
                 calm_street_sentinels,
                 chunks.floors_for(_setting("REBUILD_CALM_RUN_FLOORS"), chunks.WHOLE_MAP_KEY),
+                listed,
             )
             failures.check(
                 assert_known_roads,
                 context.staging_schema,
                 _setting("REBUILD_KNOWN_ROADS"),
                 context.derive_inputs["formula"] if context.derive_inputs else formula_levels(),
+                listed,
             )
         except Exception as error:
             if own and not isinstance(error, ValidationFailed):
                 failures.note_on(error)
             raise
+        finally:
+            spot_fixes.add(context, *listed)
+            write_spot_fixes()
         if own:
             failures.raise_if_any()
 
@@ -6952,6 +7105,8 @@ def build_handlers(
                     refresh_validation_fingerprint()
                 except Exception:  # noqa: BLE001 - checkpoints are best effort
                     bookkeeping_failed("recording the new validation numbers")
+            else:
+                write_spot_fixes()
             return
         failures = _Failures()
         try:
@@ -7028,6 +7183,7 @@ def build_handlers(
         manifest["fingerprint"]["validation"] = measure_fingerprint(context.merged_pbf)[
             "validation"
         ]
+        manifest["spot_fixes"] = spot_fixes.to_json(context.spot_fixes)
         checkpoint.atomic_write_json(checkpoint.classification_path(context.work_dir), manifest)
 
     def validate_tiles() -> None:

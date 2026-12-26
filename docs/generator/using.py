@@ -207,7 +207,7 @@ the walk with the bikes there now, and the ride's time and distance. "Estimate" 
 plan it. Walking being quicker, bike counts that may be out of date and a long walk are said above the options.</li>
 <li><strong>Ride types:</strong> <strong>Ride type</strong> in Go opens the everyday types and your starred ones on one
 screen; tap one to use it. <strong>More rides</strong> has the rest, search and the stars. <strong>Settings</strong> has the
-sliders and <strong>Go starts on</strong>. Plan has the same tiles, and <strong>What each does</strong> lists every type in words. An e-bike has tiles of its own: E-bike, Bikeshare e-bike and, with transit, My e-bike and Bikeshare e-bike. Bikeshare and transit types show only when you start near bikeshare or transit.
+sliders and <strong>Go starts on</strong>. Plan has the same tiles, and <strong>What each does</strong> lists every type in words. An e-bike has tiles of its own: E-bike, Bikeshare e-bike and, with transit, My e-bike and Bikeshare e-bike; Rebalance e-bike is under More rides. Bikeshare and transit types show only when you start near bikeshare or transit.
 The route's climb figure opens the ride settings at the Hills slider. After
 a change, a short line says what it did to the route, such as "Re-planned: flatter, 3 min less."</li>
 <li><strong>Shared places:</strong> a location shared from another app (a map pin or a link) opens in
@@ -859,6 +859,9 @@ again on its own: off the line it says and shows the way back to it, again every
 route." If the GPS is rough or stops while you are moving, it says "GPS is weak: turn cues paused." once, then lists
 the turns from the last good place. Far from the line on rough GPS, it never plans again by itself, and shows Reroute.</li>
 <li><strong>Legs drawn by hand</strong> have no directions: follow the line on the map.</li>
+<li><strong>Steep downhills</strong> are said once ahead on a bike ride, "In 500 feet, steep downhill.", where the
+route drops 10% or more over about 400 ft [120 m] (owner's choice). Not with Quiet, on long named trails, or on an
+offline route; routes over about 40 mi [60 km] can miss some.</li>
 <li><strong>Hazards riders marked</strong> are said ahead on a Mass Ride.</li>
 <li><strong>Stops out of order:</strong> stay about 30 seconds at a later stop and it counts; the rest go in the
 quickest order. It counts within 165 ft [50 m] of the stop and off the route's line only (our default, unmeasured):

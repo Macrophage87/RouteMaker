@@ -235,6 +235,13 @@ if [ "$1" = run ]; then
   exit 0
 fi
 # The rebuild container's restarts and whether it was OOM-killed (FAKE_DIR/inspect).
+if [ "$1" = inspect ] && [[ "$*" == *StartedAt* ]]; then
+  # One line of FAKE_DIR/started per question, the last one for good.
+  [ -s "$FAKE_DIR/started" ] || exit 0
+  head -n1 "$FAKE_DIR/started"
+  [ "$(wc -l <"$FAKE_DIR/started")" -le 1 ] || sed -i 1d "$FAKE_DIR/started"
+  exit 0
+fi
 if [ "$1" = inspect ]; then cat "$FAKE_DIR/inspect" 2>/dev/null || echo "0 false"; exit 0; fi
 # FAKE_DIR/rm_hang: Docker never answers a request to remove the places' container.
 [ "$*" = "rm -f rm-box-places" ] && [ -e "$FAKE_DIR/rm_hang" ] && sleep 60
@@ -467,7 +474,10 @@ case "$1" in
           fi
         fi
         echo "queued weekly_rebuild as job 7 on the rebuild queue. The rebuild service runs it." ;;
-      *unwedge_job*) echo "requeued" ;;
+      *unwedge_job*)
+        # FAKE_DIR/unwedge_refuses: the first try is refused (the heartbeat is still fresh).
+        ! rm "$FAKE_DIR/unwedge_refuses" 2>/dev/null || exit 1
+        echo "requeued" ;;
       *pg_restore*) cat >/dev/null; exit "$(cat "$FAKE_DIR/restore_rc" 2>/dev/null || echo 0)" ;;
       *pg_dump*) echo "DUMP of $all" ;;
       *import_cloud_build*) echo "import_cloud_build $all" ;;
@@ -2658,13 +2668,32 @@ def test_a_job_whose_retries_are_spent_ends_the_run(fake, home) -> None:
     assert "failed 2 times" in reason
 
 
-def test_a_worker_lost_twice_ends_the_run(fake, home) -> None:
-    (fake.dir / "job_status").write_text("doing\n" * 100)
+def test_a_first_start_never_requeues_the_job(fake, home) -> None:
+    """A worker whose heartbeat stopped can still be building: on 2026-12-25 the job was put
+    back on the queue under a running rebuild."""
+    assert send(fake, home).returncode == 0
+    (fake.dir / "job_status").write_text("doing\n" * 5 + "succeeded\n")
+    built_tiles(fake.root / "box" / "data")
 
-    done, reason = _failed_fast(fake, home, CLOUD_UNWEDGE_S="0")
+    done, _ = box(fake, CLOUD_UNWEDGE_S="0")
 
+    assert done.returncode == 0, done.stdout + done.stderr
+    assert "unwedge_job" not in fake.calls()
+
+
+def test_docker_restarting_under_the_build_requeues_the_job(fake, home) -> None:
+    """The first try is refused, as for a worker whose last heartbeat is still fresh."""
+    assert send(fake, home).returncode == 0
+    (fake.dir / "job_status").write_text("doing\n" * 6 + "succeeded\n")
+    (fake.dir / "started").write_text("10:00\n10:00\n12:00\n")
+    (fake.dir / "unwedge_refuses").touch()
+    built_tiles(fake.root / "box" / "data")
+
+    done, _ = box(fake, CLOUD_UNWEDGE_S="0")
+
+    assert done.returncode == 0, done.stdout + done.stderr
     assert fake.calls().count("unwedge_job 7") == 2
-    assert "lost its worker a second time" in reason
+    assert "had lost its worker" in done.stdout
 
 
 def test_the_box_keeps_a_one_line_report_of_its_step_in_the_bucket(fake, home) -> None:
@@ -3284,10 +3313,11 @@ def test_the_import_refuses_when_a_staging_schema_is_waiting(fake, result) -> No
     assert_nothing_installed(fake, result[1])
 
 
-def test_the_import_refuses_a_build_a_link_already_names(fake, result) -> None:
+@pytest.mark.parametrize("named", [BUILD, f"{BUILD}-1"])  # -1: a spot fixed copy of it
+def test_the_import_refuses_a_build_a_link_already_names(fake, result, named) -> None:
     _, data = result
-    (data / "tiles" / "ebike" / BUILD).mkdir(parents=True)
-    (data / "tiles" / "ebike" / "previous").symlink_to(BUILD)
+    (data / "tiles" / "ebike" / named).mkdir(parents=True)
+    (data / "tiles" / "ebike" / "previous").symlink_to(named)
 
     done = importing(fake, result)
 
@@ -4654,16 +4684,22 @@ def test_an_extract_without_its_record_is_still_sent(fake, home) -> None:
     assert listed == ["source.osm.pbf"]
 
 
-def test_an_import_keeps_only_this_builds_extract(fake, result) -> None:
+@pytest.mark.parametrize("served", ["20261002T000000Z", "20261002T000000Z-1"])
+def test_an_import_keeps_only_its_own_and_the_served_builds_extracts(fake, result, served) -> None:
+    """The served one is what spot_fix_routers reads until the swap."""
     _, data = result
-    older = data / "rebuild" / "cloud-extracts" / "20261001T000000Z"
-    older.mkdir(parents=True)
-    (older / "source.osm.pbf").write_text("old")
+    extracts = data / "rebuild" / "cloud-extracts"
+    for build in ("20261001T000000Z", "20261002T000000Z", BUILD):
+        (extracts / build).mkdir(parents=True)
+        (extracts / build / "source.osm.pbf").write_text("old")
+    (data / "tiles" / "standard").mkdir()
+    (data / "tiles" / "standard" / "current").symlink_to(served)
 
     done = importing(fake, result)
 
     assert done.returncode == 0, done.stdout + done.stderr
-    assert not (data / "rebuild" / "cloud-extracts").exists(), "an old run sent no extract"
+    # An old run sent no extract, so there is none of its own.
+    assert [p.name for p in extracts.iterdir()] == ["20261002T000000Z"]
 
 
 # --- the after-build files and new elevation tiles ------------------------------------

@@ -433,6 +433,34 @@ test("a steep downhill is said and on the small line near it, never in the next 
   await r.screen.unmount();
 });
 
+/** 300 m on A Street, then left onto B Street for the last 12 m. */
+function shortLastTurn(): Record<string, unknown> {
+  const left = { movement: "left", onto: "B Street", control: null, severity: null };
+  const stretch = (from_m: number, to_m: number, street: string, turn: unknown, text: string) => ({ kind: "stretch", from_m, to_m, from_mi: 0, to_mi: 0, street, tier: 1, facility: null, text, turn });
+  return routeOf([at(0, 0), at(300, 0), at(300, 12)], [stretch(0, 300, "A Street", null, "A Street."), stretch(300, 312, "B Street", left, "Left onto B Street.")]);
+}
+
+test("stopped just short of a last turn with no fix since (the app sends none standing still): the ride still arrives, a walk from the dock after it or not", async () => {
+  const [{ bikeshareRoute }, { rideLegOf }] = [await import("./testSupport/shareRide.ts"), await import("./lib/rideTrip.ts")];
+  const end = at(300, 12);
+  const walk_end = { geometry: { type: "LineString", coordinates: [end, at(300, 200)] }, distance_m: 188, duration_s: 150, to: "the finish" };
+  const shared = { ...shortLastTurn(), preset: "bikeshare", bikeshare: { ...bikeshareRoute().bikeshare!, walk_start: null, walk_end } };
+  const leg = rideLegOf(shared as never, [at(0, 0), at(300, 200)], false);
+  assert.ok(leg.trip?.onward?.length, "a walk follows the dock");
+  for (const [route, over] of [[shortLastTurn(), {}], [shared, { trip: leg.trip, points: leg.points, preset: leg.preset }]] as const) {
+    await withTicks(async (silent) => {
+      const r = await riding(route, over as Partial<Props>);
+      for (let e = 0; e < 299; e += 5) await r.go(at(e, 0), 5, 90);
+      await r.go(at(299, 0), 0, 90);
+      await silent(r, 90);
+      await r.done();
+      const card = r.card();
+      await r.screen.unmount();
+      assert.doesNotMatch(card, /B Street/, spoken.join(" | "));
+    });
+  }
+});
+
 test("the dock's sentence is not cut off by the walk's first turn", async () => {
   const synth = window.speechSynthesis as unknown as { speaking: boolean; speak: (u: { text: string }) => void; cancel: () => void };
   const real = { speak: synth.speak, cancel: synth.cancel };

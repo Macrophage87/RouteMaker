@@ -922,12 +922,12 @@ is kept. Every ride type starts the slider somewhere, and you can move it:</p>
 <thead><tr><th scope="col">Starts at</th><th scope="col">Ride types</th></tr></thead>
 <tbody>
 <tr><th scope="row">1%</th><td>Mass Ride</td></tr>
-<tr><th scope="row">4%</th><td>Bikeshare (classic bike), Bikeshare + transit, Cargo, Calm, Rebalance Ride</td></tr>
+<tr><th scope="row">4%</th><td>Bikeshare, Bikeshare + transit and Rebalance Ride (classic bike), Cargo, Calm</td></tr>
 <tr><th scope="row">5%</th><td>Group Ride, Tandem</td></tr>
-<tr><th scope="row">7%</th><td>Bikeshare (e-bike)</td></tr>
-<tr><th scope="row">8%, the middle</th><td>Everyday, Own Bike + transit, Trailmaxxing, Gravel, Road Bike</td></tr>
+<tr><th scope="row">7%</th><td>Bikeshare, Bikeshare + transit and Rebalance Ride (e-bike)</td></tr>
+<tr><th scope="row">8%, the middle</th><td>Everyday, Own Bike + transit (no motor), Trailmaxxing, Gravel, Road Bike</td></tr>
 <tr><th scope="row">11%</th><td>Direct</td></tr>
-<tr><th scope="row">12%</th><td>E-bike, Mountain Bike</td></tr>
+<tr><th scope="row">12%</th><td>E-bike, Own Bike + transit (e-bike), Mountain Bike</td></tr>
 <tr><th scope="row">The far right, Seeks hills</th><td>Mountain Goat</td></tr>
 </tbody>
 </table>
@@ -1372,9 +1372,13 @@ Avenue, on your left."</li>
 back within about 500 ft [150 m], is said at <strong>Full</strong>: "Bike lane ends on Connecticut Avenue Northwest." A turn onto an unnamed
 path that leads to a named one names it: "Right onto the path to Rock Creek Trail".</li>
 <li><strong>Long stretches and U-turns.</strong> At <strong>Full</strong>, just
-past a turn onto a stretch that runs on for a mile [1.6 km] or more, the ride says how far: "Continue on Washington
+past a turn, a change of name, a busy junction or a stop you turn back at, where the way runs on for a mile [1.6 km] or
+more, the ride says how far: "Continue on Washington
 and Old Dominion Trail for 2 miles." A route that turns back on the same way, at a dead end or past a via point on
 a spur, says so: "Make a U-turn on" the street in the directions, and "Make a U-turn" in the ride.</li>
+<li><strong>Steep downhills.</strong> On a bike, Ride says once, "In 500 feet, steep downhill.", where the route drops 10% or
+more on average over about 400 ft [120 m] (the owner's choice). Not at Quiet, nor on a named trail of 1.9 mi [3 km] or
+more (our default, unmeasured). On routes over about 40 mi [60 km] it misses some.</li>
 <li><strong>Crossings.</strong> Where you turn just past a busy road crossed straight over on a path, whatever the way turned onto, the
 cue says the crossing first: "Cross Saint Paul Street, then right onto Saint Paul Street bike lane"; the
 directions also name the crossing's control, such as "at a signal". A busy road a path crosses straight over with
@@ -1387,7 +1391,8 @@ up to more than 60 degrees, is said as one. A sideways step along one trail, rig
 [15 to 40 m], is said as its two turns even where no other way meets it (the Metropolitan Branch Trail at Aspen
 Street). It needs a straight step between the two corners and the trail running on beside where it was, so a tight
 S-bend is not said. Turns in quick succession, each within 330 ft [100 m] of the one before, are said together early,
-up to three of them: "Right onto 6th Street, then immediately bear left onto Rhode Island Avenue". Each turn
+up to three of them: "Right onto 6th Street, then immediately bear left onto Rhode Island Avenue" (just
+"then" from 130 ft [40 m] apart). Each turn
 still gets its own "now", said once you are past the turn before.</li>
 <li><strong>Trail names.</strong> A stretch of a long trail (longer than 0.25 mi [400 m]; not a
 national route such as the East Coast Greenway) that the map leaves unnamed is called by the trail's name, as the map labels it, before the name of the street it runs beside: the Metropolitan Branch
