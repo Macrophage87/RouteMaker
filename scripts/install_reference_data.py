@@ -54,6 +54,8 @@ volume-conflation stage (OWNER-DECISIONS 151, 159; PLAN.md item 183):
     --alexandria-streets alexandria-transport-streets.geojson    City of Alexandria, CC0
     --fdot fdot-max-speed.geojson --fdot fdot-lanes.geojson
     --fdot fdot-bike-lanes.geojson                               FDOT RCI (TDA layers)
+    --fl-county lee-road-centerlines.geojson --fl-county sarasota-streets.geojson
+                                                      Lee and Sarasota counties, speeds only
     --vdot-speed vdot-speed-1.geojson --vdot-lanes vdot-lanes-1.geojson  VDOT, per box; repeat
     --penndot penndot-roadwaysegments.geojson --penndot penndot-roadwayadmin.geojson \\
         --penndot penndot-roadwayshoulder.geojson --penndot penndot-pennsylvanialocalroads.geojson
@@ -720,6 +722,7 @@ def roadway_rows(
     penndot: Sequence[Path] = (),
     deldot: Sequence[Path] = (),
     wvdoh: Sequence[Path] = (),
+    fl_county: Sequence[Path] = (),
 ) -> list[dict]:
     """Agency street blocks in the shape `ReferenceData.load_road_blocks` reads.
 
@@ -797,6 +800,11 @@ def roadway_rows(
             (path, f"wvdoh-{index}", by_properties(agency_roads.parse_wvdoh))
             for index, path in enumerate(wvdoh, 1)
         ),
+        # Lee and Sarasota counties' street files, each known by its own fields.
+        *(
+            (path, f"flcounty-{index}", by_properties(agency_roads.parse_fl_county))
+            for index, path in enumerate(fl_county, 1)
+        ),
     )
     # A record touching two boxes is in both boxes' files: installed once.
     seen: set[tuple[str, object]] = set()
@@ -847,6 +855,9 @@ def roadway_rows(
                 contest = "-".join([layer, *sorted(facts.shoulder_ft)])
             elif prefix.startswith("fdot-"):
                 contest = f"fdot-{agency_roads.fdot_layer(properties)}"
+            elif prefix.startswith("flcounty-"):
+                # Drawn on the state's roads too, whose record must not lose its probes to it.
+                contest = facts.agency
             agency = prefix.split("-", 1)[0]
             pieces = [
                 piece
@@ -1125,6 +1136,16 @@ def main(argv: list[str] | None = None) -> int:
         ),
     )
     parser.add_argument(
+        "--fl-county",
+        type=Path,
+        action="append",
+        default=[],
+        help=(
+            "Lee County's Road Centerlines with Address Ranges or Sarasota County's Street "
+            "layer, GeoJSON as fetched; repeats"
+        ),
+    )
+    parser.add_argument(
         "--vdot-speed",
         type=Path,
         action="append",
@@ -1284,6 +1305,7 @@ def main(argv: list[str] | None = None) -> int:
         *args.penndot,
         *args.deldot,
         *args.wvdoh,
+        *args.fl_county,
         *args.state_layer,
         args.dc_pci,
         args.ddot_bus_lanes,
@@ -1413,6 +1435,7 @@ def main(argv: list[str] | None = None) -> int:
         *args.penndot,
         *args.deldot,
         *args.wvdoh,
+        *args.fl_county,
     )
     if any(street_layers) or state_roads:
         try:
@@ -1426,6 +1449,7 @@ def main(argv: list[str] | None = None) -> int:
                 args.penndot,
                 args.deldot,
                 args.wvdoh,
+                args.fl_county,
             )
         except InternalOnlySource as refused:
             parser.error(str(refused))

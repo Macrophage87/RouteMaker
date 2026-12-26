@@ -5078,7 +5078,7 @@ back through `lua/graph.lua`.
 
 | key | value |
 |---|---|
-| `maxspeed`, `lanes`, `oneway`, `bike`, `parking` | `dc-roadway-block`, `baltimore-centerline`, (`maxspeed` and `lanes` only) `fdot-rci`, `vdot` or `penndot`, (`bike` too, where OSM has no `cycleway` tag) `fdot-rci`, or (`maxspeed` only) `alexandria-transport-streets` where the agency's value took precedence, `osm` where the way's own tag stood, `default` where neither said and the classifier assumed |
+| `maxspeed`, `lanes`, `oneway`, `bike`, `parking` | `dc-roadway-block`, `baltimore-centerline`, (`maxspeed` and `lanes` only) `fdot-rci`, `vdot` or `penndot`, (`bike` too, where OSM has no `cycleway` tag) `fdot-rci`, or (`maxspeed` only) `alexandria-transport-streets`, `fl-lee` or `fl-sarasota` where the agency's value took precedence, `osm` where the way's own tag stood, `default` where neither said and the classifier assumed |
 | `shoulder`, `surface` | `penndot` (or `penndot-local`, `surface` only) where PennDOT's record filled what OSM's tags left unsaid; absent otherwise |
 | `aadt` | the agency of the count the classifier read (DDOT's or VDOT's where a count layer reached the way, `dc-roadway-block` where the block's filled in), or `none` |
 | `blocks` | the matched block ids (up to 12), `dc-<OBJECTID>-<part>` / `baltimore-<OBJECTID>-<part>` |

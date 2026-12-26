@@ -4475,6 +4475,11 @@ With Southwest Florida on:
   project files, `data/fdot-2026-11-23-wide/fdot-bike-lanes/`) and `--volume
   /data/reference/inputs/fdot-aadt.geojson --volume-source fdot
   --aadt-property AADT` (docs/SOURCES.md, "FDOT Roadway Characteristics Inventory").
+- The same run takes Lee and Sarasota counties' street files, for speeds the state's layer lacks:
+  `--fl-county .../lee-road-centerlines.geojson --fl-county .../sarasota-streets.geojson`
+  (docs/SOURCES.md, "Lee and Sarasota county street files"). `roadway.json` is written whole, so a
+  run without them drops them. Once a map built with them is live, credit both counties in
+  `frontend/src/lib/credits.json`.
 - `fetch_basemap.sh` and `import_photon.sh`, run with the same `RM_COVERAGE_AREAS`, take
   both boxes (the base map as one MultiPolygon region), and the place layers
   (`refresh_places.py`) keep points in either area.
@@ -4744,6 +4749,17 @@ fetch per box. Measured on them that day; the older areas' files come on top.
    done
    ```
 
+   And the two Florida counties' street files, from the project files
+   `data/fl-county-speeds-2026-12-26/` (download that folder to `~/rmdata/datasets/` too):
+
+   ```sh
+   for layer in lee-road-centerlines sarasota-streets; do
+     sudo mkdir -p "$DATA_ROOT/reference/inputs/$layer"
+     sudo cp ~/rmdata/datasets/fl-county-speeds-2026-12-26/$layer/$layer.geojson "$DATA_ROOT/reference/inputs/$layer/" || echo "NOT COPIED: $layer"
+     sudo chown -R 10001:10001 "$DATA_ROOT/reference/inputs/$layer" && sudo chmod -R a+rX "$DATA_ROOT/reference/inputs/$layer"
+   done
+   ```
+
 2. Install every street layer, count, signal list and federal file in one run, the older areas'
    too: `roadway.json`, `volume.json`, `signals.json` and `hpms-traffic.jsonl.gz` are each written
    whole. Every path is the container's. Paste it all; if a file is not where it says, the
@@ -4759,6 +4775,8 @@ fetch per box. Measured on them that day; the older areas' files come on top.
        --fdot /data/reference/inputs/fdot-max-speed.geojson \
        --fdot /data/reference/inputs/fdot-lanes.geojson \
        --fdot /data/reference/inputs/fdot-bike-lanes.geojson \
+       --fl-county /data/reference/inputs/lee-road-centerlines/lee-road-centerlines.geojson \
+       --fl-county /data/reference/inputs/sarasota-streets/sarasota-streets.geojson \
        --vdot-speed /data/reference/inputs/vdot-speed-1/vdot-speed-1.geojson \
        --vdot-lanes /data/reference/inputs/vdot-lanes-1/vdot-lanes-1.geojson \
        --vdot-speed /data/reference/inputs/vdot-speed-2/vdot-speed-2.geojson \

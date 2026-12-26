@@ -493,7 +493,7 @@ FIELD_NOTES = {
     "unpaved": "True where unpaved, false where paved, blank where not mapped.",
     "rough": "True where the surface is mapped as rough.",
     "lit": "Street lighting as mapped (blank where not mapped).",
-    "speed_mph": "The speed limit read, mph (blank where none was posted, or where it is "
+    "speed_mph": "The speed limit read, mph (blank where none is on record, or where it is "
     "PennDOT's, DelDOT's or WVDOH's, linked in the README).",
     "lanes": "Through lanes as read: in the busier direction of a two-way road (the same each "
     "way unless lanes_fewer says otherwise), or in the one direction of a one-way road "
