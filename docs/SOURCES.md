@@ -1400,6 +1400,40 @@ sample pages (`tests/data/closures`), and docs/OPERATIONS.md, "DC closures", has
       Monroe, Blue Ridge Parkway and Cumberland Gap now `virginia-rest`.
     - Left out, refused by bot screens: Roanoke city, Roanoke Valley Greenways, Lynchburg,
       Blacksburg, Chesapeake, Wilmington, Delaware State Parks, WV State Parks, WV DNR, DelDOT's pages.
+  - Added 2026-12-26, as the map came to serve the rest of Virginia, West Virginia and the Delmarva
+    (the owner, 2026-12-18: "update closure lists as we expand"): the gaps the 2026-12-24
+    closure-source survey found, each read as plain text that day with the agent's request, its
+    robots.txt allowing it:
+    - The rest of Virginia (`virginia-rest`): NPS, Blue Ridge Parkway, Road Status and Closures,
+      <https://www.nps.gov/blri/planyourvisit/roadclosures.htm> (`blri`, read with the Parkway's
+      alerts); Virginia Creeper Trail, Damascus area trail updates,
+      <https://visitdamascus.org/2025/10/24/damascus-area-trail-updates/> (`creeper`; a dated post,
+      so check it is still the one updated); Tobacco Heritage Trail, <https://tobaccoheritagetrail.org/>
+      (`tobacco`); Virginia State Parks False Cape, First Landing and Wilderness Road,
+      `https://www.dcr.virginia.gov/state-parks/<park>` (`falsecp`, `firstlnd`, `wildrd`); City of
+      Virginia Beach, Road Closures,
+      <https://virginiabeach.gov/services/transit-and-transportation/road-closures> (`vabeach`,
+      beside Public Works' `vbpw`)
+    - West Virginia (`west-virginia`): Greenbrier River Trail Association, Trail Alerts,
+      <https://www.greenbrierrivertrail.com/trail-alerts/> (`grrt`, closures by milepost); City of
+      Wheeling news, <https://www.wheelingwv.gov/news/category/416/> (`wheeling`)
+    - Maryland's Eastern Shore (`maryland-delaware`): Worcester County news,
+      <https://www.worcestermd.gov/news> (`worc`)
+    - Read now, in areas already served: Maryland DNR, Park Status Dashboard, every state park,
+      <https://dnr.maryland.gov/Pages/park-status-dashboard.aspx> (`mdparks`); Talbot County, Road
+      Closures, <https://www.talbotcountymd.gov/news/road-closures/> (`talbot`); Virginia State
+      Parks Pocahontas and York River (`pocahon`, `yorkriv`)
+    - Left out: WV State Parks' pages (readable now, but the Greenbrier River Trail's did not
+      carry the trail's bridge closures); Delaware State Parks and New Castle County (403);
+      Morgantown, Ocean City, Wicomico and Queen Anne's counties, Newport News, Salem and Radford
+      (their robots.txt bars Claude's agents); WV511's Road Closure Report (no closures in its
+      plain text; `wv511` reads Possible Travel Delays); the Virginia Creeper Trail Conservancy's
+      home page (it does not name the closed stretch's ends).
+    - Feeds found but not read, each needing a reader and a person's decision: DelDOT's TMC
+      advisories and restrictions (<https://tmc.deldot.gov/json/advisory.json>; no terms stated),
+      Wilmington's road closures layer (ArcGIS), Maryland CHART's events (overlapping the Road
+      Closure Reporter, already read statewide), VDOT 511 incidents through SmarterRoads (the
+      token's agreement; the work zones' key, `SMARTERROADS_TOKEN`).
 - Left out (bot screens refuse the worker): Sarasota County, the City of
   Sarasota, Lee and Collier counties, Naples, Venice, North Port, Florida State Parks, SWFWMD,
   the City of Pittsburgh, Allegheny and Westmoreland counties, Prince George's DPW&T, the City of

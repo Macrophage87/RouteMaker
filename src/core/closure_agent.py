@@ -583,6 +583,121 @@ SOURCES = (
             ),
         )
     ),
+    # Added 2026-12-26 as the map came to serve the rest of Virginia, West Virginia and the
+    # Delmarva (the owner, 2026-12-18: "update closure lists as we expand"): the gaps the
+    # 2026-12-24 closure-source survey found, each read as plain text that day with the agent's
+    # own request, its robots.txt allowing it. The Blue Ridge Parkway's road status page, which
+    # lists its closures by milepost and gate, is read with its alerts (`nps_units`), as Rock
+    # Creek's is. Maryland's state park dashboard and Talbot County's road closures are in the
+    # home box, so read now; the two Virginia state parks too, in `virginia`'s. Left out: WV State
+    # Parks' pages (readable now, but the Greenbrier River Trail's did not carry the bridge
+    # closures the trail's association lists), Delaware State Parks and New Castle County (403 to
+    # the agent), Morgantown, Ocean City, Wicomico and Queen Anne's counties, Newport News, Salem
+    # and Radford (their robots.txt bars Claude's agents), and WV511's Road Closure Report (no
+    # closures in its plain text; its Possible Travel Delays page is read, `wv511`).
+    Source(
+        "blri",
+        "NPS, Blue Ridge Parkway",
+        "https://www.nps.gov/blri/planyourvisit/roadclosures.htm",
+        nps_units.BY_CODE["blri"].place,
+        map_area=nps_units.VIRGINIA_REST,
+    ),
+    *(
+        Source(key, name, page, place, map_area=area)
+        for key, name, page, place, area in (
+            (
+                "creeper",
+                "Virginia Creeper Trail, Damascus area trail updates",
+                "https://visitdamascus.org/2025/10/24/damascus-area-trail-updates/",
+                "Virginia",
+                "virginia-rest",
+            ),
+            (
+                "tobacco",
+                "Tobacco Heritage Trail",
+                "https://tobaccoheritagetrail.org/",
+                "Virginia",
+                "virginia-rest",
+            ),
+            (
+                "falsecp",
+                "Virginia State Parks, False Cape",
+                "https://www.dcr.virginia.gov/state-parks/false-cape",
+                "Virginia Beach, Virginia",
+                "virginia-rest",
+            ),
+            (
+                "firstlnd",
+                "Virginia State Parks, First Landing",
+                "https://www.dcr.virginia.gov/state-parks/first-landing",
+                "Virginia Beach, Virginia",
+                "virginia-rest",
+            ),
+            (
+                "wildrd",
+                "Virginia State Parks, Wilderness Road",
+                "https://www.dcr.virginia.gov/state-parks/wilderness-road",
+                "Lee County, Virginia",
+                "virginia-rest",
+            ),
+            (
+                "vabeach",
+                "City of Virginia Beach, Road Closures",
+                "https://virginiabeach.gov/services/transit-and-transportation/road-closures",
+                "Virginia Beach, Virginia",
+                "virginia-rest",
+            ),
+            (
+                "grrt",
+                "Greenbrier River Trail Association, Trail Alerts",
+                "https://www.greenbrierrivertrail.com/trail-alerts/",
+                "West Virginia",
+                "west-virginia",
+            ),
+            (
+                "wheeling",
+                "City of Wheeling",
+                "https://www.wheelingwv.gov/news/category/416/",
+                "Wheeling, West Virginia",
+                "west-virginia",
+            ),
+            (
+                "worc",
+                "Worcester County",
+                "https://www.worcestermd.gov/news",
+                "Worcester County, Maryland",
+                "maryland-delaware",
+            ),
+            (
+                "mdparks",
+                "Maryland DNR, Park Status Dashboard",
+                "https://dnr.maryland.gov/Pages/park-status-dashboard.aspx",
+                "Maryland",
+                None,
+            ),
+            (
+                "talbot",
+                "Talbot County, Road Closures",
+                "https://www.talbotcountymd.gov/news/road-closures/",
+                "Talbot County, Maryland",
+                None,
+            ),
+            (
+                "pocahon",
+                "Virginia State Parks, Pocahontas",
+                "https://www.dcr.virginia.gov/state-parks/pocahontas",
+                "Chesterfield County, Virginia",
+                "virginia",
+            ),
+            (
+                "yorkriv",
+                "Virginia State Parks, York River",
+                "https://www.dcr.virginia.gov/state-parks/york-river",
+                "James City County, Virginia",
+                "virginia",
+            ),
+        )
+    ),
 )
 # Every other NPS unit in the areas we cover or are building (`routemaker.nps_units`, v0.44.0):
 # read by its alerts alone, all units' in one API call a run (`nps_alerts_all`); its home page
