@@ -53,7 +53,9 @@ export const BUDGET_KB = {
   // 963 since 2026-12-26: Ride's battery savings (the follow camera's frames, closures and stops asked for less often;
   // lib/followCamera.ts, MapView.tsx) took release/v0.52.0, with its map presets, from about 961.5 KB to 962.1 KB.
   // Copy embed code (lib/embedCode.ts) brought it to 962.7 KB.
-  firstLoad: 963,
+  // 964 since 2026-12-26: release/v0.53.0 measured 963.2 KB as built here; the places signs and ghost bikes, which load
+  // on first use, added 0.1 KB.
+  firstLoad: 964,
   // App's own chunk. 329 since v0.28.0: 323 KB measured with Ride mode on first use (it was 356 before); 362 in v0.27.1.
   // 332 since v0.30.0: the intuitiveness review's Plan changes (#1398) on top of Ride settings, Surface and own ride
   // types brought it to 329.7 KB. 335 since v0.30.3: Go's route card at a tapped spot (#1420) brought it to 332.7 KB.

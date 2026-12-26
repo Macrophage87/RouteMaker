@@ -62,7 +62,9 @@ export function tapCard(map: MapLibreMap, layer: string | string[], words: (id: 
 let stopPopup: Popup | null = null;
 let stopFrom: string | null = null;
 /** The layers whose points open a stop card, for MapView's main click (stopCards). */
-const stopLayers = new Set<string>();
+export const stopLayers = new Set<string>();
+/** Whether a press is for a sign that finds its own (app/signPress.ts). */
+export const stopPresses = new Set<(point: { x: number; y: number }) => boolean>();
 
 /** The map's part the panel does not cover, and whether motion is reduced (App sets them; lib/popupFit.ts). */
 let stopFrame: { padding: () => { top: number; left: number; bottom: number; right: number }; instant: () => boolean } | null = null;
@@ -158,6 +160,7 @@ export function stopCards(map: MapLibreMap): FeatureCards {
   return {
     open: () => stopPopup !== null && stopPopup.isOpen(),
     hits: ({ x, y }) => {
+      if ([...stopPresses].some((taken) => taken({ x, y }))) return true;
       const layers = [...stopLayers].filter((layer) => map.getLayer(layer) && map.getLayoutProperty(layer, "visibility") !== "none");
       if (layers.length === 0) return false;
       const slop = 6;

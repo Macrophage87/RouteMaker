@@ -269,8 +269,8 @@ import { TrailMilesOverlay } from "./app/trailMilesOverlay.ts";
 import { loadRepair, nearestRepair, repairFoundSaid, repairTitle, REPAIR_NO_ORIGIN, REPAIR_UNAVAILABLE, type RepairNearby, type RepairPlace } from "./lib/repair.ts";
 import { loadPlaces, placesSaid, placesToSee, readPlacesLayer, savePlacesLayer, sightsForGo, PLACES_NONE, PLACES_PAGE, PLACES_UNAVAILABLE, type PlaceFilter, type SightPlace, type SightResult } from "./lib/places.ts";
 import { CAMPSITES_UNAVAILABLE, readCampsitesLayer, saveCampsitesLayer } from "./lib/campsitesPref.ts";
-import { FoodOverlay, PlacesOverlay, PlacesSheet, RepairSheet, RepairStandsOverlay } from "./app/PlacesSheets.tsx";
-import { Wilderness } from "./app/wildernessNear.ts";
+import { FoodOverlay, PlacesSheet, RepairSheet, RepairStandsOverlay } from "./app/PlacesSheets.tsx";
+import { GhostBikes, ghostRowsNear, Wilderness } from "./app/wildernessNear.ts";
 import { closeStopCard, openStopCard, setStopCardFrame } from "./app/mapOverlay.ts";
 import { ADD_AS_STOP, ROUTE_HERE, type StopActionFor, type StopCardWords } from "./lib/stopCard.ts";
 import { foodWords, nearbyWords, repairWords, sightWords } from "./lib/stopWords.ts";
@@ -284,6 +284,7 @@ import { ScenicOverlay } from "./app/ScenicOverlay.tsx";
 import { IntervalsOverlay, useIntervals } from "./app/IntervalsOverlay.tsx";
 import { SurveyOverlay, useSurveySpots } from "./app/SurveyOverlay.tsx";
 // The Campsites layer: loaded the first time its switch is on.
+const PlacesOverlay = later(() => import("./app/PlacesOverlay.ts").then((m) => m.PlacesOverlay));
 const CampsitesOverlay = later(() => import("./app/CampsitesOverlay.ts").then((m) => m.CampsitesOverlay));
 // The same file for a ride's or Roam's Detour, with the layer off too: each fetches it as it opens.
 const loadCampsitesToRide = () => import("./lib/campsites.ts").then((m) => m.loadCampsitePlaces(campsitesUrl)).catch(() => null);
@@ -7210,6 +7211,7 @@ export function App() {
   // all on the map so you can select them", "For restaurants and the like, label them"): the places the map already
   // has, loaded the first time a card opens, the nearest few as labelled pins (app/spotPins.ts) while it is open.
   const spotOpen = goSpot !== null && mode === "go" && !onBike;
+  const [spotGhosts, setSpotGhosts] = useState<SpotRow[]>([]);
   const [spotFood, setSpotFood] = useState<{ at: LonLat; places: FoodPlace[] } | null>(null);
   useEffect(() => {
     if (!spotOpen) return;
@@ -7220,6 +7222,8 @@ export function App() {
     const at = goSpot!.point;
     let off = false;
     void foodWithin(at, SPOT_NEAR_M).then((places) => off || setSpotFood({ at, places: places ?? [] }));
+    setSpotGhosts([]);
+    void ghostRowsNear(at).then((rows) => off || setSpotGhosts(rows));
     return () => {
       off = true;
     };
@@ -7239,8 +7243,8 @@ export function App() {
   // The places, then the racks near the spot (Stephen, 2026-11-01: "show the nearby racks"), each a pin; the racks
   // join the list when their file is in, rather than holding it.
   const spotRows = useMemo(
-    () => (spotOpen && goSpot && spotReady ? [...spotNearby(goSpot.point, spotSources), ...(racks ? rackSpotRows(racksNear(goSpot.point, racks)) : [])] : null),
-    [spotOpen, goSpot, spotReady, spotSources, racks],
+    () => (spotOpen && goSpot && spotReady ? [...spotNearby(goSpot.point, spotSources), ...(racks ? rackSpotRows(racksNear(goSpot.point, racks)) : []), ...spotGhosts] : null),
+    [spotOpen, goSpot, spotReady, spotSources, racks, spotGhosts],
   );
   // The card's "Ride to the bike rack": the nearest rack, when one is near and the spot is not already at it.
   const spotRack = spotOpen && goSpot && racks ? rackOffer(goSpot.point, racks) : null;
@@ -7330,7 +7334,8 @@ export function App() {
     const map = mapRef.current;
     if (!row || !map) return;
     const words = row.words(spotFarLine(row.metres), new Date());
-    openStopCard(map, row.point, words, stopActionFor(row.point, words.title), focus);
+    // A ghost bike is no destination.
+    openStopCard(map, row.point, words, row.kind === "ghost" ? null : stopActionFor(row.point, words.title), focus);
   };
   useSpotPins(getMap, spotOpen && goSpot ? goSpot.point : null, spotRows, pickSpot, framePadding);
   // The street address when one is near ("1234 Franklin Street Northeast"; Stephen, 2026-10-29), else the street.
@@ -8590,11 +8595,14 @@ export function App() {
       <RideGuard on={onBike}>
       <RepairStandsOverlay getMap={getMap} places={Array.isArray(repairData) ? repairData : null} on={waterPrefs.on && !onBike} pixelRatio={Math.min(2, Math.max(1, Math.round(window.devicePixelRatio || 1)))} actionFor={stopActionFor} />
       <RacksOverlay getMap={getMap} racks={racks} on={waterPrefs.on && !onBike} pixelRatio={Math.min(2, Math.max(1, Math.round(window.devicePixelRatio || 1)))} actionFor={rackActionFor} />
-      <PlacesOverlay getMap={getMap} places={Array.isArray(placesData) ? placesData : null} on={placesOn && !onBike} actionFor={stopActionFor} />
+      <Once when={placesOn}>
+        <PlacesOverlay getMap={getMap} places={Array.isArray(placesData) ? placesData : null} on={placesOn && !onBike} words={sightWords} actionFor={stopActionFor} framePadding={framePadding} />
+      </Once>
       <Once when={campsitesOn}>
         <CampsitesOverlay getMap={getMap} url={campsitesUrl} on={campsitesOn} pixelRatio={Math.min(2, Math.max(1, Math.round(window.devicePixelRatio || 1)))} actionFor={stopActionFor} onMissing={setCampsitesMissing} />
       </Once>
       <Wilderness getMap={getMap} />
+      <GhostBikes getMap={getMap} riding={onBike} />
       <FoodOverlay getMap={getMap} results={grocery ? null : foodAll} search={foodFound?.search ?? null} on={letteredOf === "food" && !onBike} actionFor={stopActionFor} />
       <TrailMilesOverlay getMap={getMap} data={trailMiles} pixelRatio={Math.min(2, Math.max(1, Math.round(window.devicePixelRatio || 1)))} />
       {/* Not in Go, and not on the Mass Ride map (lib/scenicLayer.ts scenicShown). */}

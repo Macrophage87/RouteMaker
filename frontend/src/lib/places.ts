@@ -50,6 +50,8 @@ export interface SightPlace {
   website?: string;
   /** A covered bridge (bridge=covered, the file's "cv"): the Scenic layer draws it by name (lib/scenicLayer.ts). */
   covered?: true;
+  /** How many Wikipedias and sister wikis cover it (the file's "s"): the map's best known first. */
+  wikis?: number;
 }
 
 const text = (value: unknown): string | undefined => (typeof value === "string" && value.trim() ? value.trim() : undefined);
@@ -72,6 +74,7 @@ export function parsePlaces(value: unknown): SightPlace[] | null {
     const website = text(raw.web);
     if (website && /^https?:\/\//i.test(website)) place.website = website;
     if (raw.cv === 1 && category === "bridge") place.covered = true;
+    if (Number(raw.s) > 0) place.wikis = Number(raw.s);
     out.push(place);
   }
   return out;
@@ -178,34 +181,10 @@ export const PLACES_SOURCE_ID = "places-to-see";
 export const PLACES_LAYER = "places-to-see";
 /**
  * The owner, 2026-10-17: "For places to see, have these shown at a fairly wide zoom, probably as wide as possible."
- * So from the map's widest zoom (MapView's minZoom, 7), as small dots that grow as the map zooms in.
+ * So from the map's widest zoom (MapView's minZoom, 7), as signs that split as the map zooms in (lib/placeSigns.ts).
  */
 export const PLACES_MIN_ZOOM = 7;
-export const PLACES_COLOUR = "#7a2e8e";
 export const PLACES_PREF_KEY = "routemaker.placesLayer";
-
-export function placesGeoJson(places: readonly SightPlace[]): object {
-  return {
-    type: "FeatureCollection",
-    features: places.map((p) => ({ type: "Feature", properties: { id: p.id }, geometry: { type: "Point", coordinates: [p.lon, p.lat] } })),
-  };
-}
-
-/** A purple dot with a white ring: the tap card names the place and its category in words. */
-export function placesLayer(): Record<string, unknown> {
-  return {
-    id: PLACES_LAYER,
-    type: "circle",
-    source: PLACES_SOURCE_ID,
-    minzoom: PLACES_MIN_ZOOM,
-    paint: {
-      "circle-radius": ["interpolate", ["linear"], ["zoom"], PLACES_MIN_ZOOM, 2.5, 11, 3.5, 15, 6.5],
-      "circle-color": PLACES_COLOUR,
-      "circle-stroke-color": "#ffffff",
-      "circle-stroke-width": ["interpolate", ["linear"], ["zoom"], PLACES_MIN_ZOOM, 1, 11, 1.5],
-    },
-  };
-}
 
 type Store = Pick<Storage, "getItem" | "setItem">;
 
