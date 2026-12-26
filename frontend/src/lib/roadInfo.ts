@@ -684,8 +684,7 @@ export function infoSaid(state: InfoState): string {
   if (!info.found) return `${NO_ROAD}.`;
   if (closedToBikes(info)) return `${info.title}: Bikes not allowed here.`;
   const stress = stressPhrase(info);
-  const closed = info.open === false ? " Bikes not allowed here." : "";
-  return `${info.title}${stress ? `: ${stress}` : ""}.${closed}`;
+  return `${info.title}${stress ? `: ${stress}` : ""}.`;
 }
 
 /**

@@ -51,7 +51,6 @@ import {
   shownSections,
   cardFacts,
   cardLines,
-  closedToBikes,
   detailFacts,
   leadsWithLevel,
   levelBadge,
@@ -609,9 +608,9 @@ export function RoadInfoDialog({ request, hazards = null, massRide, station, rai
   const summary = ready ? [...shownSummary(ready, massRide), ...(mileRow ? [mileRow] : [])] : [];
   const lines = cardLines(ready, summary);
   const factsId = id("facts").replace(/[^A-Za-z0-9_-]/g, "");
-  // On a way closed to bikes that is all the card says, and the rating waits in Details and sources (the owner,
+  // On a way closed to bikes the card leads with that alone, and the rating waits in Details and sources (the owner,
   // 2026-12-26: "if bikes aren't allowed, then it's basically the only thing that matters").
-  const closed = closedToBikes(ready) && lines.first.some((row) => row.id === "bikes");
+  const closed = lines.first.some((row) => row.id === "bikes");
   const rating = (
     <>
       {ready && leadsWithLevel(ready) ? (
@@ -619,7 +618,7 @@ export function RoadInfoDialog({ request, hazards = null, massRide, station, rai
       ) : (
         <SummaryLines rows={summary.filter((row) => row.id === "stress" || row.id === "why")} label={t("Summary")} />
       )}
-      {ready && <RoadFacts facts={cardFacts(ready)} marks={ready.evidence != null} label={t("What the level rests on")} uid={factsId} />}
+      {ready && <RoadFacts facts={closed ? [...cardFacts(ready), ...detailFacts(ready)] : cardFacts(ready)} marks={ready.evidence != null} label={t("What the level rests on")} uid={factsId} />}
       <SummaryLines rows={lines.rest} label={t("More about this road")} />
       {ready && leadsWithLevel(ready) && whyFollowsFacts(ready) && <WhyLine words={ready.narrative as string} label />}
       {ready?.evidence && <EvidenceLine evidence={ready.evidence} />}
@@ -901,7 +900,7 @@ export function RoadInfoDialog({ request, hazards = null, massRide, station, rai
           >
             <summary>{DETAILS_TEXT}</summary>
             {closed && rating}
-            <RoadFacts facts={detailFacts(ready)} marks={ready.evidence != null} label={t("What the level rests on")} uid={factsId} />
+            {!closed && <RoadFacts facts={detailFacts(ready)} marks={ready.evidence != null} label={t("What the level rests on")} uid={factsId} />}
             {sections.map((section) => (
               <section key={section.id} className={`road-info-section road-info-${section.id}`} aria-labelledby={id(section.id)}>
                 <h3 id={id(section.id)}>{section.heading}</h3>

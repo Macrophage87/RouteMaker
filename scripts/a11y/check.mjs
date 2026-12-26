@@ -2469,7 +2469,7 @@ if (mine(34)) {
   check("road panel: the summary is a list of short lines in order, no source under each, and no Mass Ride line on another map",
     brief.tag === "UL" && !brief.sourcesInSummary && JSON.stringify(brief.lines) === JSON.stringify([
       "Traffic stress: LTS 3 · , For experienced cyclists", "Why: 30 mph, mixed traffic"]) && brief.moreName === "More about this road" &&
-      JSON.stringify(brief.more) === JSON.stringify(["Bikes: Allowed", "Speed: 30 mph (48 km/h), posted", "Lanes: 2 each way", "Traffic: 18,400 a day (DDOT 2024)", "Bike lane: Painted"]),
+      JSON.stringify(brief.more) === JSON.stringify(["Speed: 30 mph (48 km/h), posted", "Lanes: 2 each way", "Traffic: 18,400 a day (DDOT 2024)", "Bike lane: Painted"]),
     JSON.stringify({ lines: brief.lines, more: brief.more, moreName: brief.moreName }));
   const sumAx = await axNode(p, "dialog.road-info details > summary");
   check("road panel: Details and sources is a native disclosure, closed at first, and says so",

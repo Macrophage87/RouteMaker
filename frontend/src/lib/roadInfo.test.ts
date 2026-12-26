@@ -190,6 +190,8 @@ test("the live region says one short sentence: the name and the stress, and a cl
     infoSaid({ kind: "ready", info: closed }),
     "Connecticut Avenue Northwest: Bikes not allowed here.",
   );
+  // A mountain-bike trail off most routes is not one bikes may not use.
+  assert.doesNotMatch(infoSaid({ kind: "ready", info: { ...closed, mtb_trail: true } }), /not allowed/);
   const avoid: SegmentInfo = { ...INFO, summary: [{ id: "stress", label: "Traffic stress", value: "Avoid" }] };
   assert.equal(infoSaid({ kind: "ready", info: avoid }), "Connecticut Avenue Northwest: Avoid.");
   const older: SegmentInfo = { ...INFO, summary: undefined };
