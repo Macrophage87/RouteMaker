@@ -944,11 +944,24 @@ ride</a>.</li>
 WILDERNESS_ROUTES = next_map("0.50.0", "\nUntil the next map update, a route can still use a trail inside one.", "")
 
 MAP_LAYERS = f"""<h2 id="layers">Layers and the road panel</h2>
-<p>Layers turns the map's extras on and off: traffic stress, water and restrooms, stations, bikeshare,
-sights and trails. Each has its own key. Press and hold a road (or right-click it) to see why it got its stress
+<p>Under <strong>Show on the map</strong>, pick Standard, Simple, Trails, Training or Sightseeing.
+<strong>Choose layers</strong> has every switch, each with its own key. Press and hold a road (or right-click it) to see why it got its stress
 level.</p>
-{fig.USE_LAYERS}<h3>The map key</h3>
-<p>In Go, Layers opens with a short <strong>Map key</strong> in plain words: the stress levels, from "Calm:
+{fig.USE_LAYERS}<h3>Show on the map</h3>
+<ul>
+<li><strong>Standard</strong>: traffic stress, water and stations, plus the
+<a href="/about/trails.html#layers">layers your ride type adds</a>.</li>
+<li><strong>Simple</strong>: traffic stress alone.</li>
+<li><strong>Trails</strong>: traffic stress, water, mountain-bike trails and topo lines.</li>
+<li><strong>Training</strong>: traffic stress, water, climbs and interval stretches.</li>
+<li><strong>Sightseeing</strong>: Standard plus places to see, without your ride type's layers.</li>
+<li><strong>My map</strong>: change any switch and your own mix is kept here, on this device.</li>
+</ul>
+<p>In Plan, <strong>Save my map</strong> keeps My map under a name, up to 10, and <strong>Edit my maps</strong>
+renames or deletes them. Go lists them too. Signed in, they are on every device you sign in on. A layer's own
+settings, such as which climbs show, stay as you set them. The Mass Ride map has its switches alone.</p>
+<h3>The map key</h3>
+<p>In Go, Layers has a short <strong>Map key</strong> in plain words: the stress levels, from "Calm:
 comfortable for everyone" to "Best avoided". From zoom 15 the right half of a level's swatch is its half step. Under
 them, to read and not to tap, are the edges of an off-road path, a protected and a painted bike lane, and a Metro
 station's dot, colored by its line. Tap a level

@@ -2750,6 +2750,23 @@ name that ends with a street word ("Wisconsin Ave", `STREET_WORDS`) is a street
 search and is not asked again. If the second ask fails, the biased answer is
 returned as it was, not a 502.
 
+**A city behind a nearer partial match (2026-12-26).** With the four-state
+index, "Virginia Beach" searched with the map on DC listed Lake Barcroft Beach
+in Fairfax County first: Photon matched it by "Beach" in its name and
+"Virginia" in its address, and the bias put it ahead of a city about 140 mi
+(225 km) away. Now, in a biased search, a town, village or neighborhood named
+just the typed name (compared without case or punctuation,
+`geocode.plain_name`, `named_town`) goes first, whether it was in the biased
+answer or came from the second ask; the rest keep Photon's order. A biased
+answer whose rows share some but not all of the typed name's words of three or
+more letters (digits not counted), none named just it, is also asked again
+unbiased (`geocode.crowded_out`), so a search of two or more words with no row
+named just it ("giant food") makes a second Photon call, one after the other. A
+street typed with its compass point ("1600 Pennsylvania Ave NW") is still a
+street search and is asked once. A search that names no town ("coffee", "Main
+Street", a shop's name) keeps its nearest-first order. Our default, unmeasured
+against the live index.
+
 **What a client should do.** Keep one geocoding request in flight for the
 page, search and names together - the per-client slot is shared, so a second
 concurrent request waits (up to 1 s) and is then refused - and send search
@@ -6482,6 +6499,13 @@ and its header). What the panel shows is in `app/`, moved out unchanged:
   disclosure, closed to begin with, over the layers' own switches. A layer's extra control (the
   Climbs layer's "Show climbs from") goes inside, under that layer's switch; long help goes by
   the legend in the Legend sheet, not in Layers.
+- `lib/mapViews.ts`, `app/useMapViews.ts`, `app/MapViews.tsx`: "Show on the map", the sets of layers over the
+  sections (the owner, 2026-12-26), and "Choose layers", the fold the sections are in. The first holds
+  the rules (which layers each view sets, which view the layers are, what a page opens with), the second runs them
+  over App's layer switches, the third is what shows. The view chosen and My map are kept in
+  `routemaker.mapView`; the saved maps in `routemaker.myMaps` and the account's `maps`
+  (`app/MyMaps.tsx`, Plan alone, on first use). A new layer needs its key in `LAYER_KEYS` and its state in App's
+  `useMapViews` call; it is off in every built-in view unless named there.
 - `app/hooks.ts`: `useNarrow` (and `NARROW`), `useLongerThan`, `useSettled`.
 - `app/LiveMap.tsx`: `LiveMap`, the map with the rider's position, the ride's bottom panel's
   height and the elevation chart's scrub point read from their own stores
@@ -10194,7 +10218,9 @@ road's (I-66's mileposts beside the Custis Trail) and is left out. The file also
 piece of a named trail over 2 miles (3.2 km) drawn from cycleways and `bicycle=yes`/`designated`
 ways, from its mile 0 with `s`, the metres at the line's first point, but only where mile 0 is known:
 two or more of its posts that fit (posted miles grow 0.8 to 1.25 a mile along, none more than a
-quarter mile off; `s` their median), one post (`s` from it), or the build's `MILE_ZERO` table (the C&O
+quarter mile off; `s` their median; a long line whose measured miles drift slowly off its posts, as the
+C&O's does, is cut into 5-mile pieces that follow them), one post (`s` from it), the end of a line of the
+same trail under its other OSM name ("Canal Towpath", "Canal Trail"), or the build's `MILE_ZERO` table (the C&O
 Canal towpath and the Capital Crescent Trail from Georgetown, the Metropolitan Branch Trail from Union
 Station, the W&OD from Shirlington) with its mile-0 point within about a mile of the piece's end. Any
 other line is left out, so no mile is guessed: a trail not in the table and with no posts gets none,

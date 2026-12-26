@@ -159,7 +159,7 @@ Latest refresh (2026-12-23, `scripts/refresh_places.py` run on the cloud box by 
 | water-restrooms.json | 4,121 | 274,077 | `90380e88b32aa2056d1773b36f31edff2d9956bfb8d340fa81560e484afee88e` |
 | food.json | 26,856 | 3,868,926 | `3e5d0ccbbdc63685c665ffe1ee4f2e5814788816a1df8a88556f951d49545631` |
 | places.json | 4,830 | 482,323 | `11ccb99fabf3b8118a36ddc35a20c688721354aaa3900c9cf453cfe1ed50ea8a` |
-| trail-miles.json | 178 markers | 80,265 | `10a268e4160a5cb2085fa25f73ca328ac999ba93b5ad159e9dbf309a2d3b6dea` |
+| trail-miles.json (2026-12-26, below) | 178 markers | 96,857 | `ad1bb4347392dc4f697d44b1f6ff32a9630149c31554efe89566f45ec92e91c1` |
 | bike-parking.json | 7,961 | 422,337 | `4fd3582bf401fe9eff0403763e60a434c42021cb5e8491410aba06f82ee3f7d0` |
 
 On 2026-12-25 the private-land rule took 218 points out of water-restrooms.json (4,658 before): those
@@ -457,12 +457,16 @@ its one post, mile 0 at Farmville, stands in the middle of the line, so the mile
 are not known. The post stays.
 Not added (no agency mile 0 found): Western Maryland Rail Trail, Legacy Trail, B&A Trail, Panhandle Trail, Three Rivers Heritage Trail, Anacostia River Trail.
 
+2026-12-26: lines added by hand, from OSM relations 1392951 and 9773990 (the C&O) and 8010285 (the
+Virginia Capital Trail) and the file's own posts, as the script now draws them: the C&O from mile 106.5
+to Cumberland (184.6 measured) and from 9 to 19.6, and the Virginia Capital Trail from 20.6 to Richmond.
+The script had dropped the two long ones because their measured miles drift from the posts. The other
+lines and the posts are unchanged. The next full build replaces them.
+
 The Metropolitan Branch Trail has no line yet: in OSM its Union Station piece
 (1.6 mi) and its Brookland piece (1.8 mi) are about 2,500 ft (760 m) apart,
 near 38.926 to 38.932 N, more than the quarter-mile join, and each is under
-2 miles. The towpath named "Chesapeake and Ohio Canal Towpath" from about
-mile 9 to 13 (3.9 mi, near Great Falls) has no posts and is not at mile 0, so
-it has no line either.
+2 miles.
 
 To rebuild, from the repository root on that host:
 
