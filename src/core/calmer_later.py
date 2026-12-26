@@ -310,8 +310,7 @@ def remember(token: str, plan: str, until: float) -> None:
     keep(plan, {"token": token}, until, "plan")
 
 
-# The answer's own fields (`api.CalmSearchOut`) for a plan no calm search ran on, whose
-# `calm_search` is null: a far trip is looked at again all the same.
+# `api.CalmSearchOut`'s required fields, for a plan whose `calm_search` is null.
 NOT_SEARCHED = {"rate": 0.0, "rounds": 0, "excluded": 0, "limited": None}
 
 
