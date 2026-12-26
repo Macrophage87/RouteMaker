@@ -162,8 +162,10 @@ def test_the_apps_file_holds_the_list():
     found = mod.load()
     new = {p["id"]: p for p in mod.merge([], found)}
     assert {i for i in points if i.startswith("ghost-")} <= set(new)
+    by_id = {e["id"]: e for e in found}
+    mapped = [p for i, p in points.items() if not i.startswith("ghost-")]
     for i, p in new.items():
-        assert points.get(i, p) == p
+        assert points.get(i) == p or (i not in points and mod._mapped_as(by_id[i], mapped)), i
     for e in found:
         if e.get("osm") in points:
             shown = points[e["osm"]]

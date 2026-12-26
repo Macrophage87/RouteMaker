@@ -417,11 +417,7 @@ def test_bundled_file_is_well_formed(monkeypatch):
 
 
 def test_bundled_ghost_bikes_are_well_formed(monkeypatch):
-    monkeypatch.setenv(
-        "RM_COVERAGE_AREAS",
-        "dc-baltimore,virginia,western-md-pittsburgh,southwest-florida,"
-        "virginia-rest,west-virginia,maryland-delaware",
-    )
+    monkeypatch.setenv("RM_COVERAGE_AREAS", ",".join(mod.ghost_bikes.searched()))
     points = json.loads(mod.OUT.with_name(mod.GHOST_BIKES_NAME).read_text())["points"]
     assert points and len({p["id"] for p in points}) == len(points)
     sights = {p["id"] for p in json.loads(mod.OUT.read_text())["points"]}

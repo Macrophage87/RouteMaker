@@ -8584,7 +8584,7 @@ check to add more." OpenStreetMap has only some ghost bikes, so the rest are kep
    injuries, blame, drivers, relatives, or age under 18. No graphic links, social media or fundraisers.
    Have a second agent check each text against its links.
 6. Set the area's day in `searched`, run `python3 scripts/refresh_ghost_bikes.py --write`, correct the
-   counts in the README, run `tests/test_ghost_bikes.py`, and open a pull request into the next release.
+   counts in the README, run `tests/test_ghost_bikes.py` and `tests/test_build_places.py`, and open a pull request into the next release.
 
 ## Refreshing the places after a map rebuild
 

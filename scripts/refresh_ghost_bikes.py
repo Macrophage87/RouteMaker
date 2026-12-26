@@ -6,8 +6,9 @@
 For the monthly check, and after a change to ghost-bikes-found.json, without an extract
 (docs/OPERATIONS.md, "Ghost bikes: a new area, and the monthly check"). It asks the Overpass API
 (network, no key) for every ghost bike in the map areas the list names in `searched`, applies
-scripts/build_places.py's own rules, and prints what came, went and changed. Without --write it
-changes nothing. A map rebuild builds the same file from its extract (scripts/refresh_places.py).
+scripts/build_places.py's rules, and prints what came, went and changed. Without --write it changes
+nothing. A map rebuild builds the same file from its extract (scripts/refresh_places.py), and also
+leaves out any inside an airport, military site or prison, which this can't see.
 """
 
 from __future__ import annotations
