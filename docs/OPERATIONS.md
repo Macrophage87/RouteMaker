@@ -12464,7 +12464,7 @@ until that deployment's next map.
   `offline_sign`), so a phone's own route keeps off the crossings the site keeps off. For 497
   squares (2026-12-26) it added 3 MB in all. It runs in a process for each processor, 8 at most
   (`offline_junctions.WORKERS_MAX`), each with its own database connection, and gives what one
-  process gives: 10 minutes on 4 processors in place of about 48 on one, 0.8 GB of memory in all.
+  process gives: 10 minutes on 4 processors in place of 34 on one, 0.8 GB of memory in all.
   A map from before those tables is cut without prices. The same prices are kept beside the
   squares in `junction-prices.bin` (50 MB), and the network along a planned route
   (`POST /api/offline/network`) reads its own from there: about 0.1 to 0.2 s more a request, and
