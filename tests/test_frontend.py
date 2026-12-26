@@ -231,7 +231,7 @@ def test_the_apps_content_security_policy_is_asserted_where_ci_runs() -> None:
 
 
 def test_the_app_may_frame_its_own_pages() -> None:
-    """The check for a running test site is this site's page in a hidden frame (core/test_site.py)."""
+    """The check for a running test site loads this site in a hidden frame (core/test_site.py)."""
     policy = caddyfile_csp()
     frames = policy.get("frame-src") or policy.get("child-src") or policy["default-src"]
     assert "'self'" in frames, policy
