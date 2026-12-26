@@ -863,6 +863,40 @@ def test_a_span_looks_plan_searches_leg_by_leg(
     assert searched, "the look searched the trip leg by leg"
 
 
+@db
+@pytest.mark.parametrize("tight", [False, True])
+def test_an_everyday_trip_past_the_span_gets_a_look_that_searches(
+    client,
+    segments,  # noqa: F811
+    router,  # noqa: F811
+    held_threads,
+    monkeypatch,
+    tight,
+) -> None:
+    """Below the top of the slider the answer's `calm_search` is null past 60 km: its look ran
+    the same plan and skipped the search again (found in the review of #2076)."""
+    router(standard_router())
+    monkeypatch.setattr(ratelimit, "memory_tight", lambda: tight)
+    searched: list = []
+    real_long = refine.refine_long
+    monkeypatch.setattr(
+        refine, "refine_long", lambda trip, ctx: searched.append(1) or real_long(trip, ctx)
+    )
+    body = {**good_body(), "points": spanning(70)}
+    answered = plan_asking(client, body, HTTP_X_CALMER_LATER="1")
+    assert answered.status_code == 200
+    if tight:
+        assert answered.json()["calm_search"] is None and held_threads == []
+        return
+    assert answered.json()["calm_search"]["later"]
+    assert answered.json()["calm_search"]["limited"] is None, "the app says nothing new"
+    assert searched == []
+    monkeypatch.setattr(calmer_later, "_slot", lambda until, min_s: [])
+    monkeypatch.setattr(calmer_later, "_others_routing", lambda: False)
+    run_look(held_threads)
+    assert searched, "the look searched the trip leg by leg"
+
+
 def test_a_look_never_offers_a_route_too_long_for_its_guard(monkeypatch) -> None:
     # The look's route is weighed against the plan's ceiling and direct guard
     # (`refine.too_long`): one past them is never calmer, whatever its stress.

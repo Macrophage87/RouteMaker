@@ -11888,6 +11888,9 @@ def _plan(
         refine_limited = "quick"
     elif fixed:
         refine_limited = "follow" if following else "drawn"
+    if getattr(_follow_up.get(), "unsearched", None) is not None:
+        # The answer says it only at the top of the slider (`refined` below).
+        _follow_up.get().unsearched[variant] = refine_limited
     ceiling = None
     fitted_at = None
     fit, past, fit_unfinished = None, [], False

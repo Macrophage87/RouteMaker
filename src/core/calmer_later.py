@@ -140,7 +140,8 @@ class FollowUp:
     in `calmer` whether its own is calmer, never where it is too long for the plan's ceiling or
     direct guard (`refine.too_long`). `long`: the look searches leg by leg. `seeking`: the
     graphs whose plan followed up kept a climb or dirt seek's route, which a look never
-    searches."""
+    searches. `unsearched`: why each graph's search did not run (`routing._refine_limit`), None
+    where it did."""
 
     def __init__(
         self, budget_s: float | None = None, against: dict | None = None, long: bool = False
@@ -151,6 +152,7 @@ class FollowUp:
         self.trips: dict = {}
         self.calmer: dict = {}
         self.seeking: set = set()
+        self.unsearched: dict = {}
 
     def busy(self) -> bool:
         """Whether another plan wants the router (`_others_routing`): a long trip's look asks
@@ -369,9 +371,12 @@ def offer(
     `think`."""
     search = answered.get("calm_search") or {}
     limited = search.get("limited")
-    long = limited in LONG and not loop
     # A far trip thinks longer while the server is idle (Stephen, 2026-12-22); the look yields.
     far = far and not loop and limited is None
+    # Below the top of the slider the answer does not say its search did not run: without the
+    # reason, the look would skip its own search too.
+    why = original.unsearched.get(answered.get("variant")) if far else limited
+    long = why in LONG and not loop
     if not ENABLED or not (limited == "time" or long or far) or routing.cancel_seen():
         return answered
     if _store() is None:
