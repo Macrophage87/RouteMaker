@@ -12671,6 +12671,8 @@ span.route-sketch {
   position: sticky;
   bottom: 0;
   background: var(--bg);
+  /* The X's strip is above it: the row's full width keeps it to fewer lines, and leaves more words in view. */
+  margin-right: -34px;
   padding: 4px 0;
 }
 
