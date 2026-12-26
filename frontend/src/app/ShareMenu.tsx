@@ -1,7 +1,7 @@
 // One Share per route (the owner's call on the 2026-12-02 review, U1 and U3): Go had no way to send the route but
 // Share live, and Plan offered sharing under five names in four places. Now one button, "Share", opens its choices
 // in place: Go's are Send link and Share live; Plan's are Share route (it copies the link where there is no share
-// sheet), Share ride, Share live and Share as image, with how long the link is kept as a detail under them. A
+// sheet), Share ride, Share live, Share as image and Copy embed code, with how long the link is kept as a detail under them. A
 // choice closes the list, puts the focus back on Share and does what it says; what it did is said under the
 // button, outside the list, so it is heard however the list stands.
 import { Fragment, useId, useRef, useState, type ReactNode } from "react";

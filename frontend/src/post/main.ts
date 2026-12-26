@@ -11,7 +11,9 @@ import { followTheme } from "../lib/themeClock.ts";
 
 // The app's theme and the rider's Colors choice here too: the app's stylesheet, which comes with the charts, takes its
 // colours from the class, and so does the page's own CSS once it is set (core/route_posts.py STYLE).
-followTheme();
+const embed = document.getElementById("embed-data");
+// An embedded map's page is always light, like its map.
+if (!embed) followTheme();
 
 // A Network and advocacy post (core/network_posts.py) names this script too, for its headline map: its page is in
 // English, server-drawn, and has none of a route's charts, so only networkPage.ts loads.
@@ -21,7 +23,9 @@ const network = document.getElementById("network-data");
 const liveFigures = document.querySelector("figure.live[data-view]");
 if (network) void import("./networkPage.ts").then((page) => page.start());
 if (liveFigures) void import("./figureView.ts").then((figures) => figures.start());
-if (!network && !liveFigures) {
+// A shared route's map in another site's frame (core/route_embed.py) loads only its map.
+if (embed) void import("./embedMap.ts").then((page) => page.start());
+if (!network && !liveFigures && !embed) {
   void (language() === "es" ? loadLanguage("es") : Promise.resolve())
     .then(() => import("./postPage.tsx"))
     .then((page) => page.start());
