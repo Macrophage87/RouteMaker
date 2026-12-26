@@ -305,6 +305,8 @@ export const CATALOG: Readonly<Record<string, string>> = {
   "Always dark": "ኩሉ ግዜ ጸልማት",
   "Museums, gardens, viewpoints and more. Tap +5 to see 5 more.": "ቤተ መዘክራት፣ ስፍራታት ኣታኽልቲ፣ መርኣዪ ቦታታትን ካልእን። 5 ተወሳኺ ንምርኣይ +5 ጠውቕ።",
   "Ghost bike memorial": "መዘከርታ ብሽክለታ መንፈስ (Ghost bike)",
+  "No longer here": "ድሕሪ ሕጂ ኣብዚ የለን",
+  "May no longer be here": "ምናልባት ኣብዚ ኣይህሉን ይኸውን",
   // The Campsites layer (lib/campsites.ts).
   "Campsites": "ቦታታት ካምፕ",
   "Tap a tent for details.": "ዝርዝር ንምርኣይ ድንኳን ጠውቑ።",

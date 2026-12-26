@@ -88,7 +88,9 @@ function standInMap(zoom: number, routeX = -1000) {
     arrive: async (to: number) => {
       zoom = to;
       await fire("moveend");
-      await act(async () => void (await new Promise((done) => setTimeout(done, 20))));
+      // The lazy code and its file: until both are drawn, at most 2 s.
+      const settled = to < GHOST_BIKES_MIN_ZOOM ? 2 : 100;
+      for (let i = 0; i < settled && !data.has(GHOST_BIKES_SOURCE_ID); i += 1) await act(async () => void (await new Promise((done) => setTimeout(done, 20))));
     },
     press: (x: number, y: number) => fire("click", { point: { x, y } }),
     card: () => container.querySelector(".maplibregl-popup")?.textContent ?? null,

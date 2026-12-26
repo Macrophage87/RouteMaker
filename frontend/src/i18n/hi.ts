@@ -305,6 +305,8 @@ export const CATALOG: Readonly<Record<string, string>> = {
   "Always dark": "हमेशा गहरा",
   "Museums, gardens, viewpoints and more. Tap +5 to see 5 more.": "संग्रहालय, बगीचे, नज़ारे और भी बहुत कुछ। 5 और देखने के लिए +5 दबाएँ।",
   "Ghost bike memorial": "घोस्ट बाइक स्मारक",
+  "No longer here": "अब यहाँ नहीं है",
+  "May no longer be here": "शायद अब यहाँ न हो",
   // The Campsites layer (lib/campsites.ts).
   "Campsites": "कैंप की जगहें",
   "Tap a tent for details.": "जानकारी के लिए टेंट पर टैप करें।",

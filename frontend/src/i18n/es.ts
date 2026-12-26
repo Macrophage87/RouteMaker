@@ -1318,6 +1318,8 @@ export const ES: Readonly<Record<string, string>> = {
   "More:": "Más:",
   "Museums, gardens, viewpoints and more. Tap +5 to see 5 more.": "Museos, jardines, miradores y más. +5: hay 5 más al lado. Toca para acercar.",
   "Ghost bike memorial": "Bicicleta blanca en memoria",
+  "No longer here": "Ya no está aquí",
+  "May no longer be here": "Puede que ya no esté aquí",
   // The Campsites layer (lib/campsites.ts).
   "Campsites": "Campamentos",
   "Tap a tent for details.": "Toca una tienda para ver los detalles.",

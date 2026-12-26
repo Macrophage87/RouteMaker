@@ -305,6 +305,8 @@ export const CATALOG: Readonly<Record<string, string>> = {
   "Always dark": "一直深色",
   "Museums, gardens, viewpoints and more. Tap +5 to see 5 more.": "博物館、花園、觀景點等等。撳 +5 睇多 5 個。",
   "Ghost bike memorial": "幽靈單車紀念",
+  "No longer here": "已經唔喺度",
+  "May no longer be here": "可能已經唔喺度",
   // The Campsites layer (lib/campsites.ts).
   "Campsites": "露營地",
   "Tap a tent for details.": "撳帳篷睇詳情。",

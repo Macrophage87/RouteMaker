@@ -305,6 +305,8 @@ export const CATALOG: Readonly<Record<string, string>> = {
   "Always dark": "Her zaman koyu",
   "Museums, gardens, viewpoints and more. Tap +5 to see 5 more.": "Müzeler, bahçeler, manzara noktaları ve daha fazlası. 5 yer daha görmek için +5'e dokunun.",
   "Ghost bike memorial": "Hayalet bisiklet anıtı",
+  "No longer here": "Artık burada değil",
+  "May no longer be here": "Artık burada olmayabilir",
   // The Campsites layer (lib/campsites.ts).
   "Campsites": "Kamp yerleri",
   "Tap a tent for details.": "Ayrıntılar için bir çadıra dokunun.",

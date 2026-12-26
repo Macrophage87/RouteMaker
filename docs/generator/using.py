@@ -1077,7 +1077,8 @@ moved to its gate. Every named green place is named on
 the map: big parks such as Rock Creek Park from further out, cemeteries, smaller parks and golf courses close in.</li>
 <li><strong>Wilderness areas</strong> are tinted green-gray with a dashed edge and named with "No bikes". Federal law
 bars bikes there, except on the few routes a national park opens, such as Old Ingraham Highway in the Everglades.{WILDERNESS_ROUTES}</li>
-<li><strong>Ghost bikes</strong>: white bikes, close in, where cyclists were killed. Tap for the name and any news.</li>
+<li><strong>Ghost bikes</strong>: white bikes, close in, where cyclists were killed. An outline means the bike may be
+gone. Tap for the name, a few words and any news.</li>
 </ul>
 <h3>Finding things on the map</h3>
 <ul>

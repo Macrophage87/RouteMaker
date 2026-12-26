@@ -4,7 +4,8 @@
  * small white bike on the map from zoom 14, the person's name beside it from 16, in every mode, with no switch, as the
  * map's other signs of that kind. Never a place to see, in its lists or its counts.
  *
- * The file is amenity-data/ghost-bikes.json, from OpenStreetMap. Loaded with its first use (app/GhostBikesOverlay.ts).
+ * The file is amenity-data/ghost-bikes.json, from OpenStreetMap and our
+ * hand list (amenity-data/README.md). Loaded with its first use (app/GhostBikesOverlay.ts).
  */
 import { MTB_SIGN, ROAD_LABEL, accessibilityOn, darkMapOn } from "../stressStyle.js";
 import { haversineM, type LonLat } from "./geo.ts";
@@ -19,12 +20,16 @@ export interface GhostBike {
   /** Longitude and latitude. */
   x: number;
   y: number;
-  /** The person's name, where the map has it. */
+  /** The person's name, where known. */
   n?: string;
   /** Who the person was, in a sentence or two, from the articles below. */
   a?: string;
   /** News and memorial pages, at most three. */
   l?: GhostBikeLink[];
+  /** Not standing: removed ("r"), or not confirmed to be there ("u"). Drawn as an outline. */
+  g?: "r" | "u";
+  /** The point is only near the spot: a corner or a block. */
+  q?: 1;
 }
 
 export interface GhostBikeLink {
@@ -37,6 +42,8 @@ export interface GhostBikeLink {
 }
 
 export const GHOST_BIKE = t("Ghost bike memorial");
+const GONE = { r: t("No longer here"), u: t("May no longer be here") };
+const NEAR = t("Pin is approximate.");
 
 /** The ghost bikes in the file; null if it is not the file's shape. */
 export function parseGhostBikes(value: unknown): GhostBike[] | null {
@@ -51,7 +58,9 @@ export function parseGhostBikes(value: unknown): GhostBike[] | null {
  */
 export function ghostBikeWords(g: GhostBike, riding = false): StopCardWords {
   const more = riding ? undefined : aboutAndLinks(g);
-  return { title: g.n ?? GHOST_BIKE, lines: g.n ? [GHOST_BIKE] : [], ...(more && { more }) };
+  const gone = g.g && GONE[g.g];
+  const lines = [...(g.n ? [GHOST_BIKE] : []), ...(gone ? [gone] : []), ...(g.q ? [NEAR] : [])];
+  return { title: g.n ?? GHOST_BIKE, lines, ...(more && { more }) };
 }
 
 /** The summary and links. The summary and a publisher's name are English, whatever the app's language. */
@@ -121,12 +130,13 @@ export function offGhostBike(dx: number, dy: number, strong = accessibilityOn())
   const scale = strong ? MTB_SIGN.strongScale : 1;
   return Math.max(Math.abs(dx) - (GHOST_BIKE_PX.width / 2) * scale, Math.abs(dy) - (GHOST_BIKE_PX.height / 2) * scale, 0);
 }
-export const ghostImage = (strong: boolean) => `ghost-bike${strong ? "-strong" : ""}`;
+export const ghostImage = (strong: boolean, gone = false) => `ghost-bike${gone ? "-gone" : ""}${strong ? "-strong" : ""}`;
 
 const [SEAT, HEAD, CRANK, BACK, FRONT]: Pt[] = [[12.5, 7.5], [20.5, 7.5], [15.5, 16], [8.5, 16], [23.5, 16]];
 
-/** A white bicycle in a dark line, no square round it: a rack's, a shop's and a dock's bike are white in a colored one. */
-export function ghostBikeIcon(pixelRatio: number, scale = 1): Raster {
+/** A white bicycle in a dark line, no square round it: a rack's, a shop's and a dock's white in a colored one.
+ * `gone`: its outline only, see-through, for one that is not standing (the owner, 2026-12-26: "A ghost ghost bike"). */
+export function ghostBikeIcon(pixelRatio: number, scale = 1, gone = false): Raster {
   const density = pixelRatio * scale;
   const white = hexToRgb("#ffffff");
   const dark = hexToRgb("#1f2937");
@@ -142,6 +152,7 @@ export function ghostBikeIcon(pixelRatio: number, scale = 1): Raster {
     (px, py) => {
       const x = px / density;
       const y = py / density;
+      if (gone) return on(x, y, 2.2) ? null : on(x, y, 4) ? dark : on(x, y, 5.6) ? white : null;
       return on(x, y, 1.9) ? white : on(x, y, 4.9) ? dark : null;
     },
     Math.round(GHOST_BIKE_PX.height * density),
@@ -151,7 +162,7 @@ export function ghostBikeIcon(pixelRatio: number, scale = 1): Raster {
 export function ghostBikesGeoJson(bikes: readonly GhostBike[]): object {
   return {
     type: "FeatureCollection",
-    features: bikes.map(({ id, x, y, n }) => ({ type: "Feature", properties: { id, ...(n ? { name: n } : {}) }, geometry: { type: "Point", coordinates: [x, y] } })),
+    features: bikes.map(({ id, x, y, n, g }) => ({ type: "Feature", properties: { id, ...(n ? { name: n } : {}), ...(g ? { gone: true } : {}) }, geometry: { type: "Point", coordinates: [x, y] } })),
   };
 }
 
@@ -164,7 +175,7 @@ export function ghostBikesLayer(dark = darkMapOn(), strong = accessibilityOn()) 
     source: GHOST_BIKES_SOURCE_ID,
     minzoom: GHOST_BIKES_MIN_ZOOM,
     layout: {
-      "icon-image": ghostImage(strong),
+      "icon-image": ["case", ["has", "gone"], ghostImage(strong, true), ghostImage(strong)],
       "icon-allow-overlap": true,
       "icon-padding": 0,
       "text-field": ["step", ["zoom"], "", GHOST_NAME_MIN_ZOOM, ["coalesce", ["get", "name"], ""]],
