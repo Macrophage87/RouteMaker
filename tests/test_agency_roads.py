@@ -2643,6 +2643,7 @@ def test_fdot_bike_lanes_are_read_by_side_and_sharrows_are_no_lane() -> None:
     # The record does not say what separates it, so it is not taken for a protected lane.
     assert bike("R", "SEPERATED") == {"ob": A.BIKE_BUFFERED}
     assert bike("R", "SHARROW") is None
+    assert bike("R", "BUS-BIKE") is None
     assert bike("R", "UNDESIGNATED (OBSOLETE)") is None
 
 
@@ -2708,6 +2709,10 @@ def test_a_composite_total_on_a_lone_one_way_is_that_way_s_lanes() -> None:
     way = A.aggregate([("f", composite, True)])
     tags = {"highway": "primary", "oneway": "yes", "lanes": "2"}
     assert A.overlay(tags, way).tags["lanes"] == "3"
+    # FDOT's speed comes as a block of its own, with no lanes.
+    speed = A.parse_fdot_rci({"ROADWAY": "12000005", "ROAD_SIDE": "C", "SPEED": 45})
+    both = A.aggregate([("f", composite, True), ("s", speed, True)])
+    assert A.overlay(tags, both).tags["lanes"] == "3"
     # One carriageway of a road OSM divides: the composite is both together, halved.
     assert A.overlay(tags, way, paired=True).tags["lanes"] == "2"
     assert A.overlay(tags, way, divided=True).tags["lanes"] == "2"

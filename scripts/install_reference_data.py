@@ -839,10 +839,9 @@ def roadway_rows(
                 if (layer, object_id) in seen:
                     continue
                 seen.add((layer, object_id))
-            # PennDOT's layers share one centerline, so the matcher contests a way's probes
-            # within each layer (`conflation.road_facts_by_way`), whatever box's file it came
-            # in, and each side of its shoulders is a layer of its own. FDOT's do too, and
-            # each side of its bike lanes. The other layers keep the one contest they had.
+            # PennDOT's layers share one centerline, and so do FDOT's: each layer, whatever
+            # box's file it came in, and each side of a shoulder or bike lane is a contest of
+            # its own (`conflation.road_facts_by_way`). The others keep the one they had.
             contest = None
             if prefix.startswith("penndot-"):
                 contest = "-".join([layer, *sorted(facts.shoulder_ft)])

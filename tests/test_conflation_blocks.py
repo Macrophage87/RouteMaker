@@ -801,6 +801,9 @@ def test_fdots_lane_on_one_side_is_put_on_that_side() -> None:
     assert _lanes(_overlaid(with_line, _fdot_layers(centre, "R"))) == {"cycleway:right": "lane"}
     assert _lanes(_overlaid(against, _fdot_layers(centre, "R"))) == {"cycleway:left": "lane"}
     assert _lanes(_overlaid(with_line, _fdot_layers(centre, "R", "L"))) == {"cycleway:both": "lane"}
+    # OSM draws this one-way against its traffic, which still rides on the right.
+    drawn_back = _Way(36, {**THREE_OAKS, "oneway": "-1"}, line((300, 8), (0, 8)))
+    assert _lanes(_overlaid(drawn_back, _fdot_layers(centre, "R"))) == {"cycleway:left": "lane"}
     # The other side of a divided road has none of its own.
     other = _Way(33, {**THREE_OAKS, "oneway": "yes"}, line((300, -8), (0, -8)))
     assert _lanes(_overlaid(other, _fdot_layers(centre, "R"))) == {}
@@ -820,6 +823,14 @@ def test_fdots_lane_never_overrules_osm_or_reaches_a_slip_road(tags) -> None:
     way = _Way(34, {**THREE_OAKS, **tags}, line((0, 4), (300, 4)))
     overlay = _overlaid(way, _fdot_layers(line((0, 0), (300, 0)), "R", "L"))
     assert _lanes(overlay) == {k: v for k, v in tags.items() if k.startswith("cycleway")}
+
+
+@pytest.mark.parametrize(("end", "tags"), [(180, {}), (296, {"cycleway:right": "lane"})])
+def test_fdots_lane_on_part_of_a_way_is_not_written_on_all_of_it(end, tags) -> None:
+    way = _Way(37, dict(THREE_OAKS), line((0, 4), (300, 4)))
+    road = _fdot_layers(line((0, 0), (300, 0)))
+    lane = _fdot_layers(line((0, 0), (end, 0)), "R")[-1]
+    assert _lanes(_overlaid(way, [*road, lane])) == tags
 
 
 def test_a_road_fdot_has_no_lane_on_keeps_osms_lane() -> None:

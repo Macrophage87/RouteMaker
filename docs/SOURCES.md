@@ -418,9 +418,9 @@ item metadata, the licence texts verbatim) are in the fixture READMEs named belo
   `Annual_Average_Daily_Traffic_TDA` (item `ceb698fb86d446c08f0b8e54acab6293`, `AADT`).
   `Bike_Lane_TDA` (item `32b8fa6d23974ed7bed110ea93341a79`, `DESCR` by `ROAD_SIDE`; from 0.53).
   The posted speed and lane count are the state's record and win over OSM's on the state road
-  classes they are held to. The bike lane only fills a road OSM has no `cycleway` tag on; a
-  sharrow is not read as a lane, and a separated lane is read as a buffered one, since the
-  record does not say what separates it.
+  classes they are held to. The bike lane fills only roads with no `cycleway` tag in OSM,
+  where it covers nearly all of the mapped road. Sharrows are not lanes; separated lanes are
+  read as buffered, since the record does not say what separates them.
 - Licence: Florida public records (Florida Constitution article I, section 24; Florida Statutes chapter 119), which a state agency may not
   copyright without a statute allowing it: public domain (the owner, 2026-11-26, citing the
   Department of State's public records presentation,
