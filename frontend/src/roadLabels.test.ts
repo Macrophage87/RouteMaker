@@ -14,7 +14,7 @@ test("road names: both base map name layers are restyled, and only they, the pla
   // The state and county lines split the base map's boundaries layer in three (boundaryLines.test.ts).
   const split = new Set([BOUNDARY_LAYER_ID, BOUNDARY_LINE.state.id, BOUNDARY_LINE.county.id]);
   const before = (protomapsLayers("protomaps", namedFlavor("light"), { lang: "en" }) as Layer[]).filter((l) => !split.has(l.id));
-  // The big parks' names are a layer of the app's own, last (stressStyle.js parkNameLayer), and so are the spots' (below) and the Gulf's (lib/seaNames.ts).
+  // The big parks' names are a layer of the app's own, last (stressStyle.js parkNameLayer), and so are the spots' (below) and the sea names (lib/seaNames.ts).
   const after = shipped(false).filter((l) => !split.has(l.id) && l.id !== PARK_NAME_LAYER_ID && l.id !== SPOT_LAYER_ID && l.id !== SEA_NAME_LAYER_ID);
   assert.equal(after.length, before.length);
   for (const id of ROAD_LABEL_LAYER_IDS) assert.ok(before.some((l) => l.id === id), `${id} is in the base map`);

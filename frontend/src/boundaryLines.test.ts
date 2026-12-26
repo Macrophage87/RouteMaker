@@ -34,7 +34,7 @@ test("boundaries: the base map's layer becomes its other lines, then county, the
   const at = base().findIndex((l) => l.id === BOUNDARY_LAYER_ID);
   assert.ok(at > 0, "the base map has a boundaries layer");
   assert.deepEqual(ids.slice(at, at + 3), [BOUNDARY_LAYER_ID, BOUNDARY_LINE.county.id, BOUNDARY_LINE.state.id]);
-  // Two more for the split, one for the big parks' names, one for the spots nobody lives in (stressStyle.js PARK_NAME_LAYER_ID, SPOT_LAYER_ID) and one for the Gulf's name (lib/seaNames.ts).
+  // Two more for the split, one for the big parks' names, one for the spots nobody lives in (stressStyle.js PARK_NAME_LAYER_ID, SPOT_LAYER_ID) and one for the sea names (lib/seaNames.ts).
   assert.equal(ids.length, base().length + 5);
 });
 
