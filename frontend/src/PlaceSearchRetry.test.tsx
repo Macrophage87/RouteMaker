@@ -49,6 +49,14 @@ test("Enter after a failed search asks again", async () => {
   assert.equal(asked, 2);
 });
 
+test("Enter with a modifier key held after a failed search asks nothing more", async () => {
+  const input = await failedSearch();
+  for (const held of ["ctrlKey", "metaKey", "altKey", "shiftKey"] as const) await press(input, "Enter", { [held]: true });
+  await settle();
+  assert.equal(asked, 1);
+  assert.match(document.body.textContent ?? "", NOT_AVAILABLE);
+});
+
 test("places found are kept: the same words typed again ask nothing more", async () => {
   const input = await failedSearch();
   await typeIn(input, "Charleston");

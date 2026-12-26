@@ -559,7 +559,7 @@ export function PlaceSearch({
       onEmptyEnter();
       return;
     }
-    if (event.key === "Enter" && failedNow && active < 0 && enterPlaces.length === 0 && !event.nativeEvent.isComposing) {
+    if (event.key === "Enter" && failedNow && active < 0 && enterPlaces.length === 0 && !event.nativeEvent.isComposing && !(event.ctrlKey || event.metaKey || event.altKey || event.shiftKey)) {
       event.preventDefault();
       searchAgain();
       return;
