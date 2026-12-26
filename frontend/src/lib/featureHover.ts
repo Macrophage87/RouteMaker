@@ -46,8 +46,10 @@ export function trailHoverWords(properties: Record<string, unknown>, way = ""): 
   const set = mtbScaleWords(properties.mtb_scale, properties.mtb_imba);
   const scale = level ? (set ?? `rated ${MTB_LEVELS.find((l: { level: number }) => l.level === level.level)?.scale}`) : undefined;
   const title = named || "Mountain-bike trail";
-  const detail = level ? `${level.label}: ${scale} in OpenStreetMap` : "Not rated: no difficulty is mapped for this trail";
-  return { key: `trail|${way}|${title}|${level?.level ?? ""}`, title, detail };
+  const rated = level ? `${level.label}: ${scale} in OpenStreetMap` : "Not rated: no difficulty is mapped for this trail";
+  // What its yellow edge on the map means (stressStyle.js MTB_ATV_EDGE).
+  const atv = properties.atv === true;
+  return { key: `trail|${way}|${title}|${level?.level ?? ""}${atv ? "|atv" : ""}`, title, detail: atv ? `Shared with ATVs. ${rated}` : rated };
 }
 
 /** The highest grade a scale value names, held to the scale's `top` (`routemaker.singletrack.scale_grade`): `2+` 2, `1-2` 2. */

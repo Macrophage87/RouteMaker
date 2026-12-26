@@ -346,7 +346,7 @@ USE_LAYERS = """<figure id="fig-use-layers" class="has-narrow">
 <div class="fig-scroll fig-wide" tabindex="0" role="group" aria-label="Diagram, scrolls sideways on a narrow screen">
 <svg viewBox="0 0 760 256" role="img" aria-labelledby="fig-use-layers-t fig-use-layers-d" focusable="false" style="min-width:547px">
 <title id="fig-use-layers-t">The Layers sheet</title>
-<desc id="fig-use-layers-d">Layers has one row per section, each with one switch and its own key inside: Traffic stress, Water and restrooms, Rail stations, Bikeshare and e-bikes, Places to see, and Trails and terrain (in Go and Plan, Trails, terrain and training, with interval stretches). Plan
+<desc id="fig-use-layers-d">Under Choose layers, Layers has one row per section, each with one switch and its own key inside: Traffic stress, Water and restrooms, Rail stations, Bikeshare and e-bikes, Places to see, and Trails and terrain (in Go and Plan, Trails, terrain and training, with interval stretches). Plan
 also has Scenic and Potential closures, Go and Plan have Survey spots, and Mass Ride has federal land.</desc>
 <defs><marker id="ah-use-layers" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path class="ah" d="M0,0 L10,5 L0,10 z"/></marker></defs>
 <rect class="bxa" x="10" y="12" width="230" height="32" rx="6"/>
@@ -378,7 +378,7 @@ also has Scenic and Potential closures, Go and Plan have Survey spots, and Mass 
 <div class="fig-narrow">
 <svg viewBox="0 0 320 568" role="img" aria-labelledby="fig-use-layers-n-t fig-use-layers-n-d" focusable="false">
 <title id="fig-use-layers-n-t">The Layers sheet</title>
-<desc id="fig-use-layers-n-d">Layers has one row per section, each with one switch and its own key inside: Traffic stress, Water and restrooms, Rail stations, Bikeshare and e-bikes, Places to see, and Trails and terrain (in Go and Plan, Trails, terrain and training, with interval stretches). Plan
+<desc id="fig-use-layers-n-d">Under Choose layers, Layers has one row per section, each with one switch and its own key inside: Traffic stress, Water and restrooms, Rail stations, Bikeshare and e-bikes, Places to see, and Trails and terrain (in Go and Plan, Trails, terrain and training, with interval stretches). Plan
 also has Scenic and Potential closures, Go and Plan have Survey spots, and Mass Ride has federal land.</desc>
 <defs><marker id="ah-use-layers-n" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path class="ah" d="M0,0 L10,5 L0,10 z"/></marker></defs>
 <rect class="bxa" x="10" y="8" width="240" height="36" rx="6"/>

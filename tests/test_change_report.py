@@ -109,7 +109,11 @@ def test_the_facts_are_the_two_maps_figures(maps) -> None:
     assert found["areas"] == [
         {"name": "dc-baltimore", "label": "Washington, DC to Baltimore", "old": 8, "new": 8}
     ]
-    assert {t["name"]: (t["old"], t["new"]) for t in found["tables"]}["offline_way"] == (1, 1)
+    tables = {t["name"]: (t["old"], t["new"]) for t in found["tables"]}
+    assert tables["offline_way"] == (1, 1)
+    # What the junction prices of the no-signal squares are worked out from; each has its name.
+    assert tables["offline_barred"] == tables["offline_sign"] == (0, 0)
+    assert set(tables) == set(change_report.TABLES)
     assert found["stress_changes"][0].startswith("stress changes, live -> staging: 4 segments")
     assert "1 staging segments" in found["stress_changes"][1]
     assert not any(found["graphs"].values()) and len(found["graphs"]) == 8
