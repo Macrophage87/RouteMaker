@@ -2,7 +2,7 @@
  "version": 1,
  "decided": "2026-12-26",
  "decided_by": "the deployment owner",
- "status": "Approved by the owner 2026-12-26 (picked \"Load the 105\").",
+ "status": "Approved by the owner 2026-12-26 (picked \"Load the 105\"; the raters' levels for 13 streets after looking at what is along them: \"Accept what the rater argues\").",
  "annotations": "Virginia roads rated with a group of like roads before the map had their own traffic count, rated again on that count. The retire list holds the levels of the 2026-12-23 build; check it against the live rows when loading.",
  "retire": [
   {
@@ -1489,7 +1489,7 @@
     "public_note": "Short crossing of a highway's middle on a side street that carries about 2,000 cars a day (state count, 2024), with no bike lane.",
     "adjustment_id": "rerate-own-count-20261226-1"
    },
-   "reason": "Re-rate of 2026-12-26, lean rater brief; was 1, set with a group of like roads when the map had no count here. Blind ratings 2, 2 (one rater twice) and 2 (a second rater); the smallest move is used.",
+   "reason": "Re-rate of 2026-12-26, lean rater brief; was 1, set with a group of like roads when the map had no count here. Blind ratings 2, 2 (one rater twice) and 2 (a second rater); the smallest move is used; two more raters, shown the places mapped along it, if any, did not both give another level.",
    "evidence": "VDOT 2025 count file: 2000 over 100% (2024-05-20). Other facts of the 2026-12-23 map build.",
    "ways": [
     19968926
@@ -1525,7 +1525,7 @@
     "public_note": "Country road with no bike lane and about 1,500 cars a day on most of it (state count, 2025), far fewer at the quiet end.",
     "adjustment_id": "rerate-own-count-20261226-2"
    },
-   "reason": "Re-rate of 2026-12-26, lean rater brief; was 2, set with a group of like roads when the map had no count here. Blind ratings 2.5, 2.5 (one rater twice) and 2.5 (a second rater); the smallest move is used.",
+   "reason": "Re-rate of 2026-12-26, lean rater brief; was 2, set with a group of like roads when the map had no count here. Blind ratings 2.5, 2.5 (one rater twice) and 2.5 (a second rater); the smallest move is used; two more raters, shown the places mapped along it, if any, did not both give another level.",
    "evidence": "VDOT 2025 count file: 1500 over 74% (2025 (yearly figure)); 330 over 26% (2021-06-16). Other facts of the 2026-12-23 map build.",
    "ways": [
     20244926
@@ -1561,7 +1561,7 @@
     "public_note": "Dead-end country road, about 1,800 cars a day (state count, 2023), no bike lane.",
     "adjustment_id": "rerate-own-count-20261226-3"
    },
-   "reason": "Re-rate of 2026-12-26, lean rater brief; was 2, set with a group of like roads when the map had no count here. Blind ratings 3, 2.5 (one rater twice) and 2.5 (a second rater); the smallest move is used.",
+   "reason": "Re-rate of 2026-12-26, lean rater brief; was 2, set with a group of like roads when the map had no count here. Blind ratings 3, 2.5 (one rater twice) and 2.5 (a second rater); the smallest move is used; two more raters, shown the places mapped along it, if any, did not both give another level.",
    "evidence": "VDOT 2025 count file: 1800 over 100% (2023-09-07). Other facts of the 2026-12-23 map build.",
    "ways": [
     20379356
@@ -1596,7 +1596,7 @@
     "public_note": "One side of a divided street with no bike lane; the whole street carries about 1,700 cars a day (state count, 2017).",
     "adjustment_id": "rerate-own-count-20261226-4"
    },
-   "reason": "Re-rate of 2026-12-26, lean rater brief; was 1, set with a group of like roads when the map had no count here. Blind ratings 2, 2 (one rater twice) and 2 (a second rater); the smallest move is used.",
+   "reason": "Re-rate of 2026-12-26, lean rater brief; was 1, set with a group of like roads when the map had no count here. Blind ratings 2, 2 (one rater twice) and 2 (a second rater); the smallest move is used; two more raters, shown the places mapped along it, if any, did not both give another level.",
    "evidence": "VDOT 2025 count file: 1700 over 100% (2017-06-06). Other facts of the 2026-12-23 map build.",
    "ways": [
     750002909,
@@ -1646,7 +1646,7 @@
     "public_note": "Short street in a business area with no bike lane and about 2,900 cars a day (state count, 2020): steady traffic.",
     "adjustment_id": "rerate-own-count-20261226-5"
    },
-   "reason": "Re-rate of 2026-12-26, lean rater brief; was 1, set with a group of like roads when the map had no count here. Blind ratings 2.5, 2.5 (one rater twice) and 2.5 (a second rater); the smallest move is used.",
+   "reason": "Re-rate of 2026-12-26, lean rater brief; was 1, set with a group of like roads when the map had no count here. Blind ratings 2.5, 2.5 (one rater twice) and 2.5 (a second rater); the smallest move is used; two more raters, shown the places mapped along it, if any, did not both give another level.",
    "evidence": "VDOT 2025 count file: 2900 over 100% (2020-08-24). Other facts of the 2026-12-23 map build.",
    "ways": [
     20041286
@@ -1682,7 +1682,7 @@
     "public_note": "Short street feeding a highway, about 3,300 cars a day (state count, 2022), no bike lane: steady traffic.",
     "adjustment_id": "rerate-own-count-20261226-6"
    },
-   "reason": "Re-rate of 2026-12-26, lean rater brief; was 1, set with a group of like roads when the map had no count here. Blind ratings 2.5, 2.5 (one rater twice) and 2.5 (a second rater); the smallest move is used.",
+   "reason": "Re-rate of 2026-12-26, lean rater brief; was 1, set with a group of like roads when the map had no count here. Blind ratings 2.5, 2.5 (one rater twice) and 2.5 (a second rater); the smallest move is used; two more raters, shown the places mapped along it, if any, did not both give another level.",
    "evidence": "VDOT 2025 count file: 3300 over 100% (2022-01-26). Other facts of the 2026-12-23 map build.",
    "ways": [
     493510528
@@ -1717,7 +1717,7 @@
     "public_note": "Country road with no bike lane, no posted speed on record and about 1,600 cars a day (state count, 2025).",
     "adjustment_id": "rerate-own-count-20261226-7"
    },
-   "reason": "Re-rate of 2026-12-26, lean rater brief; was 2, set with a group of like roads when the map had no count here. Blind ratings 3, 3 (one rater twice) and 3 (a second rater); the smallest move is used.",
+   "reason": "Re-rate of 2026-12-26, lean rater brief; was 2, set with a group of like roads when the map had no count here. Blind ratings 3, 3 (one rater twice) and 3 (a second rater); the smallest move is used; two more raters, shown the places mapped along it, if any, did not both give another level.",
    "evidence": "VDOT 2025 count file: 1600 over 100% (2025 (yearly figure)). Other facts of the 2026-12-23 map build.",
    "ways": [
     1292960495
@@ -1753,7 +1753,7 @@
     "public_note": "Two-way street with no bike lane and about 3,900 cars a day (state count, 2024): steady traffic for a residential street.",
     "adjustment_id": "rerate-own-count-20261226-8"
    },
-   "reason": "Re-rate of 2026-12-26, lean rater brief; was 1, set with a group of like roads when the map had no count here. Blind ratings 2.5, 2.5 (one rater twice) and 2.5 (a second rater); the smallest move is used.",
+   "reason": "Re-rate of 2026-12-26, lean rater brief; was 1, set with a group of like roads when the map had no count here. Blind ratings 2.5, 2.5 (one rater twice) and 2.5 (a second rater); the smallest move is used; two more raters, shown the places mapped along it, if any, did not both give another level.",
    "evidence": "VDOT 2025 count file: 3900 over 75% (2024-03-07); 4200 over 25% (2024-03-07). Other facts of the 2026-12-23 map build.",
    "ways": [
     231003654
@@ -1789,7 +1789,7 @@
     "public_note": "One side of a divided street with no bike lane; the whole street carries about 4,200 cars a day (state count, 2024): steady traffic.",
     "adjustment_id": "rerate-own-count-20261226-9"
    },
-   "reason": "Re-rate of 2026-12-26, lean rater brief; was 1, set with a group of like roads when the map had no count here. Blind ratings 2.5, 2.5 (one rater twice) and 2.5 (a second rater); the smallest move is used.",
+   "reason": "Re-rate of 2026-12-26, lean rater brief; was 1, set with a group of like roads when the map had no count here. Blind ratings 2.5, 2.5 (one rater twice) and 2.5 (a second rater); the smallest move is used; two more raters, shown the places mapped along it, if any, did not both give another level.",
    "evidence": "VDOT 2025 count file: 4200 over 100% (2024-03-07). Other facts of the 2026-12-23 map build.",
    "ways": [
     19936653,
@@ -1832,7 +1832,7 @@
     "public_note": "Short crossing of a highway's middle on a side street that carries about 1,500 cars a day (state count, 2025), with no bike lane.",
     "adjustment_id": "rerate-own-count-20261226-10"
    },
-   "reason": "Re-rate of 2026-12-26, lean rater brief; was 2, set with a group of like roads when the map had no count here. Blind ratings 2.5, 2.5 (one rater twice) and 2.5 (a second rater); the smallest move is used.",
+   "reason": "Re-rate of 2026-12-26, lean rater brief; was 2, set with a group of like roads when the map had no count here. Blind ratings 2.5, 2.5 (one rater twice) and 2.5 (a second rater); the smallest move is used; two more raters, shown the places mapped along it, if any, did not both give another level.",
    "evidence": "VDOT 2025 count file: 1500 over 100% (2025-08-06). Other facts of the 2026-12-23 map build.",
    "ways": [
     1294755557
@@ -1867,7 +1867,7 @@
     "public_note": "Gravel country road with light traffic, about 420 cars a day at most (state count, 2023); the surface is loose.",
     "adjustment_id": "rerate-own-count-20261226-11"
    },
-   "reason": "Re-rate of 2026-12-26, lean rater brief; was 1.5, set with a group of like roads when the map had no count here. Blind ratings 2, 2 (one rater twice) and 2 (a second rater); the smallest move is used.",
+   "reason": "Re-rate of 2026-12-26, lean rater brief; was 1.5, set with a group of like roads when the map had no count here. Blind ratings 2, 2 (one rater twice) and 2 (a second rater); the smallest move is used; two more raters, shown the places mapped along it, if any, did not both give another level.",
    "evidence": "VDOT 2025 count file: 420 over 84% (2023-07-20); 110 over 16% (2020-09-15). Other facts of the 2026-12-23 map build.",
    "ways": [
     1240556747
@@ -1902,7 +1902,7 @@
     "public_note": "Country road with no bike lane, no posted speed on record and about 1,900 cars a day (state count, 2025).",
     "adjustment_id": "rerate-own-count-20261226-12"
    },
-   "reason": "Re-rate of 2026-12-26, lean rater brief; was 2, set with a group of like roads when the map had no count here. Blind ratings 3, 3 (one rater twice) and 3 (a second rater); the smallest move is used.",
+   "reason": "Re-rate of 2026-12-26, lean rater brief; was 2, set with a group of like roads when the map had no count here. Blind ratings 3, 3 (one rater twice) and 3 (a second rater); the smallest move is used; two more raters, shown the places mapped along it, if any, did not both give another level.",
    "evidence": "VDOT 2025 count file: 1900 over 100% (2025-07-07). Other facts of the 2026-12-23 map build.",
    "ways": [
     15492149
@@ -1938,7 +1938,7 @@
     "public_note": "Business-area street with no bike lane and about 4,100 cars a day on most of it (state count, 2021), far fewer at the dead end.",
     "adjustment_id": "rerate-own-count-20261226-13"
    },
-   "reason": "Re-rate of 2026-12-26, lean rater brief; was 1, set with a group of like roads when the map had no count here. Blind ratings 2.5, 2.5 (one rater twice) and 2.5 (a second rater); the smallest move is used.",
+   "reason": "Re-rate of 2026-12-26, lean rater brief; was 1, set with a group of like roads when the map had no count here. Blind ratings 2.5, 2.5 (one rater twice) and 2.5 (a second rater); the smallest move is used; two more raters, shown the places mapped along it, if any, did not both give another level.",
    "evidence": "VDOT 2025 count file: 4100 over 68% (2021-05-19); 690 over 32% (2024-04-22). Other facts of the 2026-12-23 map build.",
    "ways": [
     19962524
@@ -1965,16 +1965,15 @@
   {
    "kind": "stress",
    "value": {
-    "half": true,
-    "tier": 1,
+    "tier": 2,
     "display": "map",
     "category": "other",
     "visibility": "public",
     "annotation_status": "approved",
-    "public_note": "Residential street with no bike lane; most of it carries about 1,000 to 1,900 cars a day (state counts, 2017).",
+    "public_note": "Residential street with shops and repair garages at one end and no bike lane; most of it carries about 1,000 to 1,900 cars a day (state counts, 2017).",
     "adjustment_id": "rerate-own-count-20261226-14"
    },
-   "reason": "Re-rate of 2026-12-26, lean rater brief; was 1, set with a group of like roads when the map had no count here. Blind ratings 1.5, 1.5 (one rater twice) and 1.5 (a second rater); the smallest move is used.",
+   "reason": "Re-rate of 2026-12-26, lean rater brief; was 1, set with a group of like roads when the map had no count here. Blind ratings 1.5, 1.5 (one rater twice) and 1.5 (a second rater); then two more raters, shown the places mapped along it, if any, both gave this level.",
    "evidence": "VDOT 2025 count file: 1900 over 30% (2017-09-20); 1300 over 22% (2017-09-20); 1700 over 15% (2017-09-20); 1100 over 13% (2017-09-20); 1000 over 10% (2017-09-20); 70 over 10% (2017-05-31). Other facts of the 2026-12-23 map build.",
    "ways": [
     20289976
@@ -2009,7 +2008,7 @@
     "public_note": "Two-way street with no bike lane and about 2,700 cars a day (state count, 2020).",
     "adjustment_id": "rerate-own-count-20261226-15"
    },
-   "reason": "Re-rate of 2026-12-26, lean rater brief; was 1, set with a group of like roads when the map had no count here. Blind ratings 2, 2 (one rater twice) and 2 (a second rater); the smallest move is used.",
+   "reason": "Re-rate of 2026-12-26, lean rater brief; was 1, set with a group of like roads when the map had no count here. Blind ratings 2, 2 (one rater twice) and 2 (a second rater); the smallest move is used; two more raters, shown the places mapped along it, if any, did not both give another level.",
    "evidence": "VDOT 2025 count file: 2700 over 100% (2020-08-11). Other facts of the 2026-12-23 map build.",
    "ways": [
     210896480
@@ -2044,7 +2043,7 @@
     "public_note": "Two-way street with no bike lane and about 1,800 cars a day (state count, 2014).",
     "adjustment_id": "rerate-own-count-20261226-16"
    },
-   "reason": "Re-rate of 2026-12-26, lean rater brief; was 1, set with a group of like roads when the map had no count here. Blind ratings 2, 2 (one rater twice) and 2 (a second rater); the smallest move is used.",
+   "reason": "Re-rate of 2026-12-26, lean rater brief; was 1, set with a group of like roads when the map had no count here. Blind ratings 2, 2 (one rater twice) and 2 (a second rater); the smallest move is used; two more raters, shown the places mapped along it, if any, did not both give another level.",
    "evidence": "VDOT 2025 count file: 1800 over 100% (2014-07-21). Other facts of the 2026-12-23 map build.",
    "ways": [
     20017574
@@ -2079,7 +2078,7 @@
     "public_note": "Two-way street with no bike lane and about 2,000 cars a day (state count, 2018).",
     "adjustment_id": "rerate-own-count-20261226-17"
    },
-   "reason": "Re-rate of 2026-12-26, lean rater brief; was 1, set with a group of like roads when the map had no count here. Blind ratings 2, 2 (one rater twice) and 2 (a second rater); the smallest move is used.",
+   "reason": "Re-rate of 2026-12-26, lean rater brief; was 1, set with a group of like roads when the map had no count here. Blind ratings 2, 2 (one rater twice) and 2 (a second rater); the smallest move is used; two more raters, shown the places mapped along it, if any, did not both give another level.",
    "evidence": "VDOT 2025 count file: 2000 over 60% (2018-05-31); 2200 over 40% (2024-05-07). Other facts of the 2026-12-23 map build.",
    "ways": [
     19956553
@@ -2114,7 +2113,7 @@
     "public_note": "One side of a divided street with no bike lane; the whole street carries about 2,300 cars a day (state count, 2017).",
     "adjustment_id": "rerate-own-count-20261226-18"
    },
-   "reason": "Re-rate of 2026-12-26, lean rater brief; was 1, set with a group of like roads when the map had no count here. Blind ratings 2, 2 (one rater twice) and 2 (a second rater); the smallest move is used.",
+   "reason": "Re-rate of 2026-12-26, lean rater brief; was 1, set with a group of like roads when the map had no count here. Blind ratings 2, 2 (one rater twice) and 2 (a second rater); the smallest move is used; two more raters, shown the places mapped along it, if any, did not both give another level.",
    "evidence": "VDOT 2025 count file: 2300 over 94% (2017-07-11); 1400 over 6% (2017-07-11). Other facts of the 2026-12-23 map build.",
    "ways": [
     677166370,
@@ -2156,7 +2155,7 @@
     "public_note": "Short country road off a highway, about 2,000 cars a day (state count, 2025), no bike lane.",
     "adjustment_id": "rerate-own-count-20261226-19"
    },
-   "reason": "Re-rate of 2026-12-26, lean rater brief; was 2, set with a group of like roads when the map had no count here. Blind ratings 3, 3 (one rater twice) and 3 (a second rater); the smallest move is used.",
+   "reason": "Re-rate of 2026-12-26, lean rater brief; was 2, set with a group of like roads when the map had no count here. Blind ratings 3, 3 (one rater twice) and 3 (a second rater); the smallest move is used; two more raters, shown the places mapped along it, if any, did not both give another level.",
    "evidence": "VDOT 2025 count file: 2000 over 100% (2025 (yearly figure)). Other facts of the 2026-12-23 map build.",
    "ways": [
     20018282
@@ -2192,7 +2191,7 @@
     "public_note": "Two-way street with no bike lane and about 1,500 cars a day (state count, 2024).",
     "adjustment_id": "rerate-own-count-20261226-20"
    },
-   "reason": "Re-rate of 2026-12-26, lean rater brief; was 1, set with a group of like roads when the map had no count here. Blind ratings 1.5, 1.5 (one rater twice) and 2 (a second rater); the smallest move is used.",
+   "reason": "Re-rate of 2026-12-26, lean rater brief; was 1, set with a group of like roads when the map had no count here. Blind ratings 1.5, 1.5 (one rater twice) and 2 (a second rater); the smallest move is used; two more raters, shown the places mapped along it, if any, did not both give another level.",
    "evidence": "VDOT 2025 count file: 1500 over 100% (2024-05-07). Other facts of the 2026-12-23 map build.",
    "ways": [
     204435544
@@ -2228,7 +2227,7 @@
     "public_note": "Residential street off a main highway in a country area, about 1,500 cars a day (state count, 2025), no bike lane.",
     "adjustment_id": "rerate-own-count-20261226-21"
    },
-   "reason": "Re-rate of 2026-12-26, lean rater brief; was 2, set with a group of like roads when the map had no count here. Blind ratings 2.5, 2.5 (one rater twice) and 2.5 (a second rater); the smallest move is used.",
+   "reason": "Re-rate of 2026-12-26, lean rater brief; was 2, set with a group of like roads when the map had no count here. Blind ratings 2.5, 2.5 (one rater twice) and 2.5 (a second rater); the smallest move is used; two more raters, shown the places mapped along it, if any, did not both give another level.",
    "evidence": "VDOT 2025 count file: 1500 over 100% (2025-07-16). Other facts of the 2026-12-23 map build.",
    "ways": [
     19892680
@@ -2255,8 +2254,7 @@
   {
    "kind": "stress",
    "value": {
-    "half": true,
-    "tier": 2,
+    "tier": 3,
     "display": "map",
     "category": "other",
     "visibility": "public",
@@ -2264,7 +2262,7 @@
     "public_note": "Country road linking two counties, about 1,500 cars a day (state count, 2025), no bike lane.",
     "adjustment_id": "rerate-own-count-20261226-22"
    },
-   "reason": "Re-rate of 2026-12-26, lean rater brief; was 2, set with a group of like roads when the map had no count here. Blind ratings 3, 2.5 (one rater twice) and 3 (a second rater); the smallest move is used.",
+   "reason": "Re-rate of 2026-12-26, lean rater brief; was 2, set with a group of like roads when the map had no count here. Blind ratings 3, 2.5 (one rater twice) and 3 (a second rater); then two more raters, shown the places mapped along it, if any, both gave this level.",
    "evidence": "VDOT 2025 count file: 1500 over 100% (2025 (yearly figure)). Other facts of the 2026-12-23 map build.",
    "ways": [
     19775535,
@@ -2313,7 +2311,7 @@
     "public_note": "Road leading off a highway with no bike lane, no posted speed on record and about 2,500 cars a day (state count, 2021).",
     "adjustment_id": "rerate-own-count-20261226-23"
    },
-   "reason": "Re-rate of 2026-12-26, lean rater brief; was 2, set with a group of like roads when the map had no count here. Blind ratings 3, 3 (one rater twice) and 3 (a second rater); the smallest move is used.",
+   "reason": "Re-rate of 2026-12-26, lean rater brief; was 2, set with a group of like roads when the map had no count here. Blind ratings 3, 3 (one rater twice) and 3 (a second rater); the smallest move is used; two more raters, shown the places mapped along it, if any, did not both give another level.",
    "evidence": "VDOT 2025 count file: 2500 over 100% (2021-05-12). Other facts of the 2026-12-23 map build.",
    "ways": [
     20231726,
@@ -2362,7 +2360,7 @@
     "public_note": "Two-way street with no bike lane and about 1,800 cars a day (state count, 2024).",
     "adjustment_id": "rerate-own-count-20261226-24"
    },
-   "reason": "Re-rate of 2026-12-26, lean rater brief; was 1, set with a group of like roads when the map had no count here. Blind ratings 2, 2 (one rater twice) and 2 (a second rater); the smallest move is used.",
+   "reason": "Re-rate of 2026-12-26, lean rater brief; was 1, set with a group of like roads when the map had no count here. Blind ratings 2, 2 (one rater twice) and 2 (a second rater); the smallest move is used; two more raters, shown the places mapped along it, if any, did not both give another level.",
    "evidence": "VDOT 2025 count file: 1800 over 100% (2024-06-04). Other facts of the 2026-12-23 map build.",
    "ways": [
     19778144
@@ -2397,7 +2395,7 @@
     "public_note": "Two-way street with no bike lane and about 1,800 cars a day (state count, 2015).",
     "adjustment_id": "rerate-own-count-20261226-25"
    },
-   "reason": "Re-rate of 2026-12-26, lean rater brief; was 1, set with a group of like roads when the map had no count here. Blind ratings 2, 2 (one rater twice) and 2 (a second rater); the smallest move is used.",
+   "reason": "Re-rate of 2026-12-26, lean rater brief; was 1, set with a group of like roads when the map had no count here. Blind ratings 2, 2 (one rater twice) and 2 (a second rater); the smallest move is used; two more raters, shown the places mapped along it, if any, did not both give another level.",
    "evidence": "VDOT 2025 count file: 1800 over 100% (2015-08-11). Other facts of the 2026-12-23 map build.",
    "ways": [
     19967304
@@ -2432,7 +2430,7 @@
     "public_note": "Two-way street with no bike lane and about 1,600 cars a day (state count, 2021).",
     "adjustment_id": "rerate-own-count-20261226-26"
    },
-   "reason": "Re-rate of 2026-12-26, lean rater brief; was 1, set with a group of like roads when the map had no count here. Blind ratings 2, 2 (one rater twice) and 2 (a second rater); the smallest move is used.",
+   "reason": "Re-rate of 2026-12-26, lean rater brief; was 1, set with a group of like roads when the map had no count here. Blind ratings 2, 2 (one rater twice) and 2 (a second rater); the smallest move is used; two more raters, shown the places mapped along it, if any, did not both give another level.",
    "evidence": "VDOT 2025 count file: 1600 over 100% (2021-09-08). Other facts of the 2026-12-23 map build.",
    "ways": [
     19779045,
@@ -2482,7 +2480,7 @@
     "public_note": "Residential street with no bike lane; traffic runs from about 840 to 1,700 cars a day along it (state counts, 2024).",
     "adjustment_id": "rerate-own-count-20261226-27"
    },
-   "reason": "Re-rate of 2026-12-26, lean rater brief; was 1, set with a group of like roads when the map had no count here. Blind ratings 1.5, 1.5 (one rater twice) and 1.5 (a second rater); the smallest move is used.",
+   "reason": "Re-rate of 2026-12-26, lean rater brief; was 1, set with a group of like roads when the map had no count here. Blind ratings 1.5, 1.5 (one rater twice) and 1.5 (a second rater); the smallest move is used; two more raters, shown the places mapped along it, if any, did not both give another level.",
    "evidence": "VDOT 2025 count file: 1700 over 56% (2024-05-14); 840 over 31% (2024-05-14); 880 over 13% (2024-05-14). Other facts of the 2026-12-23 map build.",
    "ways": [
     19971378
@@ -2509,15 +2507,16 @@
   {
    "kind": "stress",
    "value": {
+    "half": true,
     "tier": 2,
     "display": "map",
     "category": "other",
     "visibility": "public",
     "annotation_status": "approved",
-    "public_note": "Two-way street with no bike lane and about 2,800 cars a day (state count, 2022).",
+    "public_note": "Two-way street with many businesses, so expect turning cars; about 2,800 cars a day (state count, 2022), no bike lane.",
     "adjustment_id": "rerate-own-count-20261226-28"
    },
-   "reason": "Re-rate of 2026-12-26, lean rater brief; was 1, set with a group of like roads when the map had no count here. Blind ratings 2, 2 (one rater twice) and 2 (a second rater); the smallest move is used.",
+   "reason": "Re-rate of 2026-12-26, lean rater brief; was 1, set with a group of like roads when the map had no count here. Blind ratings 2, 2 (one rater twice) and 2 (a second rater); then two more raters, shown the places mapped along it, if any, both gave this level.",
    "evidence": "VDOT 2025 count file: 2800 over 100% (2022-10-12). Other facts of the 2026-12-23 map build.",
    "ways": [
     493510522,
@@ -2609,7 +2608,7 @@
     "public_note": "Short street feeding a highway, about 4,700 cars a day (state count, 2021), no bike lane: steady traffic.",
     "adjustment_id": "rerate-own-count-20261226-29"
    },
-   "reason": "Re-rate of 2026-12-26, lean rater brief; was 1, set with a group of like roads when the map had no count here. Blind ratings 2.5, 2.5 (one rater twice) and 2.5 (a second rater); the smallest move is used.",
+   "reason": "Re-rate of 2026-12-26, lean rater brief; was 1, set with a group of like roads when the map had no count here. Blind ratings 2.5, 2.5 (one rater twice) and 2.5 (a second rater); the smallest move is used; two more raters, shown the places mapped along it, if any, did not both give another level.",
    "evidence": "VDOT 2025 count file: 4700 over 100% (2021-11-10). Other facts of the 2026-12-23 map build.",
    "ways": [
     19970350
@@ -2644,7 +2643,7 @@
     "public_note": "Dead-end country road with no bike lane, no posted speed on record and about 5,500 cars a day (state count, 2025): busy for a rural road.",
     "adjustment_id": "rerate-own-count-20261226-30"
    },
-   "reason": "Re-rate of 2026-12-26, lean rater brief; was 2, set with a group of like roads when the map had no count here. Blind ratings 4, 4 (one rater twice) and 4 (a second rater); the smallest move is used.",
+   "reason": "Re-rate of 2026-12-26, lean rater brief; was 2, set with a group of like roads when the map had no count here. Blind ratings 4, 4 (one rater twice) and 4 (a second rater); the smallest move is used; two more raters, shown the places mapped along it, if any, did not both give another level.",
    "evidence": "VDOT 2025 count file: 5500 over 100% (2025-09-03). Other facts of the 2026-12-23 map build.",
    "ways": [
     20352771,
@@ -2686,7 +2685,7 @@
     "public_note": "Two-way street with no bike lane and about 1,800 cars a day (state count, 2017).",
     "adjustment_id": "rerate-own-count-20261226-31"
    },
-   "reason": "Re-rate of 2026-12-26, lean rater brief; was 1, set with a group of like roads when the map had no count here. Blind ratings 2, 2 (one rater twice) and 2 (a second rater); the smallest move is used.",
+   "reason": "Re-rate of 2026-12-26, lean rater brief; was 1, set with a group of like roads when the map had no count here. Blind ratings 2, 2 (one rater twice) and 2 (a second rater); the smallest move is used; two more raters, shown the places mapped along it, if any, did not both give another level.",
    "evidence": "VDOT 2025 count file: 1800 over 100% (2017-06-06). Other facts of the 2026-12-23 map build.",
    "ways": [
     20292800
@@ -2713,6 +2712,7 @@
   {
    "kind": "stress",
    "value": {
+    "half": true,
     "tier": 2,
     "display": "map",
     "category": "other",
@@ -2721,7 +2721,7 @@
     "public_note": "Residential street with no bike lane; traffic grows from about 1,900 to 3,400 cars a day toward the main road (state counts, 2017).",
     "adjustment_id": "rerate-own-count-20261226-32"
    },
-   "reason": "Re-rate of 2026-12-26, lean rater brief; was 1, set with a group of like roads when the map had no count here. Blind ratings 2.5, 2 (one rater twice) and 2.5 (a second rater); the smallest move is used.",
+   "reason": "Re-rate of 2026-12-26, lean rater brief; was 1, set with a group of like roads when the map had no count here. Blind ratings 2.5, 2 (one rater twice) and 2.5 (a second rater); then two more raters, shown the places mapped along it, if any, both gave this level.",
    "evidence": "VDOT 2025 count file: 1900 over 51% (2017-06-06); 3400 over 47% (2017-06-06); 330 over 1% (2017-06-06). Other facts of the 2026-12-23 map build.",
    "ways": [
     20285861
@@ -2756,7 +2756,7 @@
     "public_note": "Two-way street with no bike lane and about 2,000 cars a day (state count, 2024).",
     "adjustment_id": "rerate-own-count-20261226-33"
    },
-   "reason": "Re-rate of 2026-12-26, lean rater brief; was 1, set with a group of like roads when the map had no count here. Blind ratings 2, 2 (one rater twice) and 2 (a second rater); the smallest move is used.",
+   "reason": "Re-rate of 2026-12-26, lean rater brief; was 1, set with a group of like roads when the map had no count here. Blind ratings 2, 2 (one rater twice) and 2 (a second rater); the smallest move is used; two more raters, shown the places mapped along it, if any, did not both give another level.",
    "evidence": "VDOT 2025 count file: 2000 over 100% (2024-05-20). Other facts of the 2026-12-23 map build.",
    "ways": [
     230995590
@@ -2792,7 +2792,7 @@
     "public_note": "Residential street with no bike lane; traffic runs from about 760 to 1,500 cars a day along it (state counts, 2018).",
     "adjustment_id": "rerate-own-count-20261226-34"
    },
-   "reason": "Re-rate of 2026-12-26, lean rater brief; was 1, set with a group of like roads when the map had no count here. Blind ratings 1.5, 1.5 (one rater twice) and 1.5 (a second rater); the smallest move is used.",
+   "reason": "Re-rate of 2026-12-26, lean rater brief; was 1, set with a group of like roads when the map had no count here. Blind ratings 1.5, 1.5 (one rater twice) and 1.5 (a second rater); the smallest move is used; two more raters, shown the places mapped along it, if any, did not both give another level.",
    "evidence": "VDOT 2025 count file: 1500 over 61% (2018-06-05); 760 over 24% (2018-06-05); 930 over 16% (2018-06-05). Other facts of the 2026-12-23 map build.",
    "ways": [
     608207784
@@ -2828,7 +2828,7 @@
     "public_note": "One side of a divided street with no bike lane; the whole street carries about 820 to 1,800 cars a day (state counts, 2018 and 2024).",
     "adjustment_id": "rerate-own-count-20261226-35"
    },
-   "reason": "Re-rate of 2026-12-26, lean rater brief; was 1, set with a group of like roads when the map had no count here. Blind ratings 1.5, 1.5 (one rater twice) and 1.5 (a second rater); the smallest move is used.",
+   "reason": "Re-rate of 2026-12-26, lean rater brief; was 1, set with a group of like roads when the map had no count here. Blind ratings 1.5, 1.5 (one rater twice) and 1.5 (a second rater); the smallest move is used; two more raters, shown the places mapped along it, if any, did not both give another level.",
    "evidence": "VDOT 2025 count file: 1500 over 41% (2018-06-05); 820 over 34% (2024-05-20); 1800 over 25% (2018-06-05). Other facts of the 2026-12-23 map build.",
    "ways": [
     19966569
@@ -2864,7 +2864,7 @@
     "public_note": "One side of a divided street with no bike lane; the whole street carries about 820 to 1,800 cars a day (state counts, 2018 and 2024).",
     "adjustment_id": "rerate-own-count-20261226-36"
    },
-   "reason": "Re-rate of 2026-12-26, lean rater brief; was 1, set with a group of like roads when the map had no count here. Blind ratings 1.5, 1.5 (one rater twice) and 1.5 (a second rater); the smallest move is used.",
+   "reason": "Re-rate of 2026-12-26, lean rater brief; was 1, set with a group of like roads when the map had no count here. Blind ratings 1.5, 1.5 (one rater twice) and 1.5 (a second rater); the smallest move is used; two more raters, shown the places mapped along it, if any, did not both give another level.",
    "evidence": "VDOT 2025 count file: 1500 over 45% (2018-06-05); 820 over 29% (2024-05-20); 1800 over 26% (2018-06-05). Other facts of the 2026-12-23 map build.",
    "ways": [
     19954663
@@ -2900,7 +2900,7 @@
     "public_note": "Two-way street with no bike lane and about 3,100 cars a day (state count, 2024).",
     "adjustment_id": "rerate-own-count-20261226-37"
    },
-   "reason": "Re-rate of 2026-12-26, lean rater brief; was 1, set with a group of like roads when the map had no count here. Blind ratings 2.5, 2.5 (one rater twice) and 2.5 (a second rater); the smallest move is used.",
+   "reason": "Re-rate of 2026-12-26, lean rater brief; was 1, set with a group of like roads when the map had no count here. Blind ratings 2.5, 2.5 (one rater twice) and 2.5 (a second rater); the smallest move is used; two more raters, shown the places mapped along it, if any, did not both give another level.",
    "evidence": "VDOT 2025 count file: 3100 over 100% (2024-04-30). Other facts of the 2026-12-23 map build.",
    "ways": [
     19964953
@@ -2936,7 +2936,7 @@
     "public_note": "Road through a built-up area near a highway, about 2,300 cars a day (state count, 2023), no bike lane.",
     "adjustment_id": "rerate-own-count-20261226-38"
    },
-   "reason": "Re-rate of 2026-12-26, lean rater brief; was 2, set with a group of like roads when the map had no count here. Blind ratings 3, 2.5 (one rater twice) and 3 (a second rater); the smallest move is used.",
+   "reason": "Re-rate of 2026-12-26, lean rater brief; was 2, set with a group of like roads when the map had no count here. Blind ratings 3, 2.5 (one rater twice) and 3 (a second rater); the smallest move is used; two more raters, shown the places mapped along it, if any, did not both give another level.",
    "evidence": "VDOT 2025 count file: 2300 over 100% (2023-06-15). Other facts of the 2026-12-23 map build.",
    "ways": [
     19979998
@@ -2971,7 +2971,7 @@
     "public_note": "Country road with no bike lane, no posted speed on record and about 4,000 cars a day (state count, 2025): busy for a rural road.",
     "adjustment_id": "rerate-own-count-20261226-39"
    },
-   "reason": "Re-rate of 2026-12-26, lean rater brief; was 2, set with a group of like roads when the map had no count here. Blind ratings 4, 4 (one rater twice) and 4 (a second rater); the smallest move is used.",
+   "reason": "Re-rate of 2026-12-26, lean rater brief; was 2, set with a group of like roads when the map had no count here. Blind ratings 4, 4 (one rater twice) and 4 (a second rater); the smallest move is used; two more raters, shown the places mapped along it, if any, did not both give another level.",
    "evidence": "VDOT 2025 count file: 4000 over 100% (2025 (yearly figure)). Other facts of the 2026-12-23 map build.",
    "ways": [
     422886105,
@@ -3020,7 +3020,7 @@
     "public_note": "Country road with no bike lane; traffic grows from about 1,200 to 4,000 cars a day along it (state counts, 2025).",
     "adjustment_id": "rerate-own-count-20261226-40"
    },
-   "reason": "Re-rate of 2026-12-26, lean rater brief; was 2, set with a group of like roads when the map had no count here. Blind ratings 4, 4 (one rater twice) and 4 (a second rater); the smallest move is used.",
+   "reason": "Re-rate of 2026-12-26, lean rater brief; was 2, set with a group of like roads when the map had no count here. Blind ratings 4, 4 (one rater twice) and 4 (a second rater); the smallest move is used; two more raters, shown the places mapped along it, if any, did not both give another level.",
    "evidence": "VDOT 2025 count file: 4000 over 74% (2025 (yearly figure)); 1200 over 26% (2025 (yearly figure)). Other facts of the 2026-12-23 map build.",
    "ways": [
     422886107
@@ -3056,7 +3056,7 @@
     "public_note": "Short dead-end road off a highway, about 1,600 cars a day (state count, 2023), no bike lane.",
     "adjustment_id": "rerate-own-count-20261226-41"
    },
-   "reason": "Re-rate of 2026-12-26, lean rater brief; was 2, set with a group of like roads when the map had no count here. Blind ratings 2.5, 3 (one rater twice) and 3 (a second rater); the smallest move is used.",
+   "reason": "Re-rate of 2026-12-26, lean rater brief; was 2, set with a group of like roads when the map had no count here. Blind ratings 2.5, 3 (one rater twice) and 3 (a second rater); the smallest move is used; two more raters, shown the places mapped along it, if any, did not both give another level.",
    "evidence": "VDOT 2025 count file: 1600 over 100% (2023-10-04). Other facts of the 2026-12-23 map build.",
    "ways": [
     19978908
@@ -3091,7 +3091,7 @@
     "public_note": "Country road with no bike lane, no posted speed on record and about 1,700 cars a day (state count, 2020).",
     "adjustment_id": "rerate-own-count-20261226-42"
    },
-   "reason": "Re-rate of 2026-12-26, lean rater brief; was 2, set with a group of like roads when the map had no count here. Blind ratings 3, 3 (one rater twice) and 3 (a second rater); the smallest move is used.",
+   "reason": "Re-rate of 2026-12-26, lean rater brief; was 2, set with a group of like roads when the map had no count here. Blind ratings 3, 3 (one rater twice) and 3 (a second rater); the smallest move is used; two more raters, shown the places mapped along it, if any, did not both give another level.",
    "evidence": "VDOT 2025 count file: 1700 over 100% (2020-08-26). Other facts of the 2026-12-23 map build.",
    "ways": [
     1157806549
@@ -3127,7 +3127,7 @@
     "public_note": "One side of a divided street with no bike lane; the whole street carries about 1,500 cars a day (state count, 2024).",
     "adjustment_id": "rerate-own-count-20261226-43"
    },
-   "reason": "Re-rate of 2026-12-26, lean rater brief; was 1, set with a group of like roads when the map had no count here. Blind ratings 1.5, 2 (one rater twice) and 2 (a second rater); the smallest move is used.",
+   "reason": "Re-rate of 2026-12-26, lean rater brief; was 1, set with a group of like roads when the map had no count here. Blind ratings 1.5, 2 (one rater twice) and 2 (a second rater); the smallest move is used; two more raters, shown the places mapped along it, if any, did not both give another level.",
    "evidence": "VDOT 2025 count file: 1500 over 100% (2024-05-01). Other facts of the 2026-12-23 map build.",
    "ways": [
     19961500,
@@ -3170,7 +3170,7 @@
     "public_note": "Dead-end road in a work area, about 1,800 cars a day (state count, 2022), no bike lane and no posted speed on record.",
     "adjustment_id": "rerate-own-count-20261226-44"
    },
-   "reason": "Re-rate of 2026-12-26, lean rater brief; was 2, set with a group of like roads when the map had no count here. Blind ratings 3, 2.5 (one rater twice) and 3 (a second rater); the smallest move is used.",
+   "reason": "Re-rate of 2026-12-26, lean rater brief; was 2, set with a group of like roads when the map had no count here. Blind ratings 3, 2.5 (one rater twice) and 3 (a second rater); the smallest move is used; two more raters, shown the places mapped along it, if any, did not both give another level.",
    "evidence": "VDOT 2025 count file: 1800 over 89% (2022-07-25); 1600 over 11% (2022-07-25). Other facts of the 2026-12-23 map build.",
    "ways": [
     20354473
@@ -3206,7 +3206,7 @@
     "public_note": "Dead-end road off a main road in a country area, about 1,600 cars a day (state count, 2023), no bike lane.",
     "adjustment_id": "rerate-own-count-20261226-45"
    },
-   "reason": "Re-rate of 2026-12-26, lean rater brief; was 2, set with a group of like roads when the map had no count here. Blind ratings 2.5, 2.5 (one rater twice) and 2.5 (a second rater); the smallest move is used.",
+   "reason": "Re-rate of 2026-12-26, lean rater brief; was 2, set with a group of like roads when the map had no count here. Blind ratings 2.5, 2.5 (one rater twice) and 2.5 (a second rater); the smallest move is used; two more raters, shown the places mapped along it, if any, did not both give another level.",
    "evidence": "VDOT 2025 count file: 1600 over 100% (2023-04-18). Other facts of the 2026-12-23 map build.",
    "ways": [
     20031397
@@ -3233,8 +3233,7 @@
   {
    "kind": "stress",
    "value": {
-    "half": true,
-    "tier": 2,
+    "tier": 3,
     "display": "map",
     "category": "other",
     "visibility": "public",
@@ -3242,7 +3241,7 @@
     "public_note": "Short piece of country road, about 1,600 cars a day (state count, 2025), no bike lane.",
     "adjustment_id": "rerate-own-count-20261226-46"
    },
-   "reason": "Re-rate of 2026-12-26, lean rater brief; was 2, set with a group of like roads when the map had no count here. Blind ratings 2.5, 3 (one rater twice) and 3 (a second rater); the smallest move is used.",
+   "reason": "Re-rate of 2026-12-26, lean rater brief; was 2, set with a group of like roads when the map had no count here. Blind ratings 2.5, 3 (one rater twice) and 3 (a second rater); then two more raters, shown the places mapped along it, if any, both gave this level.",
    "evidence": "VDOT 2025 count file: 1600 over 100% (2025 (yearly figure)). Other facts of the 2026-12-23 map build.",
    "ways": [
     20391637
@@ -3269,15 +3268,16 @@
   {
    "kind": "stress",
    "value": {
-    "tier": 3,
+    "half": true,
+    "tier": 2,
     "display": "map",
     "category": "other",
     "visibility": "public",
     "annotation_status": "approved",
-    "public_note": "Country road with no bike lane, no posted speed on record and about 2,300 cars a day (state count, 2023).",
+    "public_note": "Country road with a YMCA, library, church and park, so expect turning cars; about 2,300 cars a day (state count, 2023), no bike lane, no posted speed on record.",
     "adjustment_id": "rerate-own-count-20261226-47"
    },
-   "reason": "Re-rate of 2026-12-26, lean rater brief; was 2, set with a group of like roads when the map had no count here. Blind ratings 3, 3 (one rater twice) and 3 (a second rater); the smallest move is used.",
+   "reason": "Re-rate of 2026-12-26, lean rater brief; was 2, set with a group of like roads when the map had no count here. Blind ratings 3, 3 (one rater twice) and 3 (a second rater); then two more raters, shown the places mapped along it, if any, both gave this level.",
    "evidence": "VDOT 2025 count file: 2300 over 100% (2023-05-17). Other facts of the 2026-12-23 map build.",
    "ways": [
     20414809
@@ -3313,7 +3313,7 @@
     "public_note": "Country road with no bike lane and about 1,500 cars a day on most of it (state count, 2020), far fewer at the quiet end.",
     "adjustment_id": "rerate-own-count-20261226-48"
    },
-   "reason": "Re-rate of 2026-12-26, lean rater brief; was 2, set with a group of like roads when the map had no count here. Blind ratings 2.5, 2.5 (one rater twice) and 2.5 (a second rater); the smallest move is used.",
+   "reason": "Re-rate of 2026-12-26, lean rater brief; was 2, set with a group of like roads when the map had no count here. Blind ratings 2.5, 2.5 (one rater twice) and 2.5 (a second rater); the smallest move is used; two more raters, shown the places mapped along it, if any, did not both give another level.",
    "evidence": "VDOT 2025 count file: 1500 over 80% (2020-05-05); 320 over 10% (2023-05-09); 200 over 10% (2020-03-24). Other facts of the 2026-12-23 map build.",
    "ways": [
     20414232
@@ -3340,16 +3340,15 @@
   {
    "kind": "stress",
    "value": {
-    "half": true,
-    "tier": 1,
+    "tier": 2,
     "display": "map",
     "category": "other",
     "visibility": "public",
     "annotation_status": "approved",
-    "public_note": "Residential street with no bike lane and about 1,600 cars a day on most of it (state count, 2020), fewer at one end.",
+    "public_note": "Small-town street with a gas station, fire station and shops, no bike lane; about 1,600 cars a day on most of it (state count, 2020), fewer at one end.",
     "adjustment_id": "rerate-own-count-20261226-49"
    },
-   "reason": "Re-rate of 2026-12-26, lean rater brief; was 1, set with a group of like roads when the map had no count here. Blind ratings 2, 1.5 (one rater twice) and 2 (a second rater); the smallest move is used.",
+   "reason": "Re-rate of 2026-12-26, lean rater brief; was 1, set with a group of like roads when the map had no count here. Blind ratings 2, 1.5 (one rater twice) and 2 (a second rater); then two more raters, shown the places mapped along it, if any, both gave this level.",
    "evidence": "VDOT 2025 count file: 1600 over 72% (2020-09-23); 1100 over 24% (2017-08-01); 60 over 3% (2017-08-01). Other facts of the 2026-12-23 map build.",
    "ways": [
     20032882
@@ -3385,7 +3384,7 @@
     "public_note": "Two-way street with no bike lane and about 1,500 cars a day (state count, 2024).",
     "adjustment_id": "rerate-own-count-20261226-50"
    },
-   "reason": "Re-rate of 2026-12-26, lean rater brief; was 1, set with a group of like roads when the map had no count here. Blind ratings 1.5, 1.5 (one rater twice) and 2 (a second rater); the smallest move is used.",
+   "reason": "Re-rate of 2026-12-26, lean rater brief; was 1, set with a group of like roads when the map had no count here. Blind ratings 1.5, 1.5 (one rater twice) and 2 (a second rater); the smallest move is used; two more raters, shown the places mapped along it, if any, did not both give another level.",
    "evidence": "VDOT 2025 count file: 1500 over 100% (2024-05-21). Other facts of the 2026-12-23 map build.",
    "ways": [
     19959003
@@ -3420,7 +3419,7 @@
     "public_note": "Two-way street with no bike lane and about 2,500 cars a day (state count, 2017).",
     "adjustment_id": "rerate-own-count-20261226-51"
    },
-   "reason": "Re-rate of 2026-12-26, lean rater brief; was 1, set with a group of like roads when the map had no count here. Blind ratings 2, 2 (one rater twice) and 2 (a second rater); the smallest move is used.",
+   "reason": "Re-rate of 2026-12-26, lean rater brief; was 1, set with a group of like roads when the map had no count here. Blind ratings 2, 2 (one rater twice) and 2 (a second rater); the smallest move is used; two more raters, shown the places mapped along it, if any, did not both give another level.",
    "evidence": "VDOT 2025 count file: 2500 over 75% (2017-10-02); 2400 over 25% (2017-10-02). Other facts of the 2026-12-23 map build.",
    "ways": [
     20037692
@@ -3455,7 +3454,7 @@
     "public_note": "Two-way street with no bike lane and about 1,900 cars a day (state count, 2012).",
     "adjustment_id": "rerate-own-count-20261226-52"
    },
-   "reason": "Re-rate of 2026-12-26, lean rater brief; was 1, set with a group of like roads when the map had no count here. Blind ratings 2, 2 (one rater twice) and 2 (a second rater); the smallest move is used.",
+   "reason": "Re-rate of 2026-12-26, lean rater brief; was 1, set with a group of like roads when the map had no count here. Blind ratings 2, 2 (one rater twice) and 2 (a second rater); the smallest move is used; two more raters, shown the places mapped along it, if any, did not both give another level.",
    "evidence": "VDOT 2025 count file: 1900 over 54% (2012-02-15); 1800 over 46% (2012-02-15). Other facts of the 2026-12-23 map build.",
    "ways": [
     20037689
@@ -3490,7 +3489,7 @@
     "public_note": "Country road with no bike lane, no posted speed on record and about 1,700 cars a day (state count, 2025).",
     "adjustment_id": "rerate-own-count-20261226-53"
    },
-   "reason": "Re-rate of 2026-12-26, lean rater brief; was 2, set with a group of like roads when the map had no count here. Blind ratings 3, 3 (one rater twice) and 3 (a second rater); the smallest move is used.",
+   "reason": "Re-rate of 2026-12-26, lean rater brief; was 2, set with a group of like roads when the map had no count here. Blind ratings 3, 3 (one rater twice) and 3 (a second rater); the smallest move is used; two more raters, shown the places mapped along it, if any, did not both give another level.",
    "evidence": "VDOT 2025 count file: 1700 over 100% (2025 (yearly figure)). Other facts of the 2026-12-23 map build.",
    "ways": [
     19779880
@@ -3526,7 +3525,7 @@
     "public_note": "Two-way street with no bike lane and about 4,400 cars a day (state count, 2025): steady traffic for a residential street.",
     "adjustment_id": "rerate-own-count-20261226-54"
    },
-   "reason": "Re-rate of 2026-12-26, lean rater brief; was 1, set with a group of like roads when the map had no count here. Blind ratings 2.5, 2.5 (one rater twice) and 2.5 (a second rater); the smallest move is used.",
+   "reason": "Re-rate of 2026-12-26, lean rater brief; was 1, set with a group of like roads when the map had no count here. Blind ratings 2.5, 2.5 (one rater twice) and 2.5 (a second rater); the smallest move is used; two more raters, shown the places mapped along it, if any, did not both give another level.",
    "evidence": "VDOT 2025 count file: 4400 over 100% (2025-05-01). Other facts of the 2026-12-23 map build.",
    "ways": [
     19778692
@@ -3561,7 +3560,7 @@
     "public_note": "Two-way street with no bike lane and about 1,700 cars a day (state count, 2024).",
     "adjustment_id": "rerate-own-count-20261226-55"
    },
-   "reason": "Re-rate of 2026-12-26, lean rater brief; was 1, set with a group of like roads when the map had no count here. Blind ratings 2, 2 (one rater twice) and 2 (a second rater); the smallest move is used.",
+   "reason": "Re-rate of 2026-12-26, lean rater brief; was 1, set with a group of like roads when the map had no count here. Blind ratings 2, 2 (one rater twice) and 2 (a second rater); the smallest move is used; two more raters, shown the places mapped along it, if any, did not both give another level.",
    "evidence": "VDOT 2025 count file: 1700 over 100% (2024-04-22). Other facts of the 2026-12-23 map build.",
    "ways": [
     19965251,
@@ -3595,15 +3594,16 @@
   {
    "kind": "stress",
    "value": {
+    "half": true,
     "tier": 2,
     "display": "map",
     "category": "other",
     "visibility": "public",
     "annotation_status": "approved",
-    "public_note": "Residential street with no bike lane and about 2,300 cars a day on most of it (state count, 2022), fewer at one end.",
+    "public_note": "Street with a market and repair garage that also links larger roads; about 2,300 cars a day on most of it (state count, 2022), fewer at one end; no bike lane.",
     "adjustment_id": "rerate-own-count-20261226-56"
    },
-   "reason": "Re-rate of 2026-12-26, lean rater brief; was 1, set with a group of like roads when the map had no count here. Blind ratings 2, 2 (one rater twice) and 2 (a second rater); the smallest move is used.",
+   "reason": "Re-rate of 2026-12-26, lean rater brief; was 1, set with a group of like roads when the map had no count here. Blind ratings 2, 2 (one rater twice) and 2 (a second rater); then two more raters, shown the places mapped along it, if any, both gave this level.",
    "evidence": "VDOT 2025 count file: 2300 over 87% (2022-01-27); 1200 over 13% (2022-01-27). Other facts of the 2026-12-23 map build.",
    "ways": [
     20558055
@@ -3630,15 +3630,16 @@
   {
    "kind": "stress",
    "value": {
+    "half": true,
     "tier": 2,
     "display": "map",
     "category": "other",
     "visibility": "public",
     "annotation_status": "approved",
-    "public_note": "Street through a work area linking two roads, about 2,100 cars a day (state count, 2020), no bike lane.",
+    "public_note": "Street through a work area with repair garages and a fire station, so some trucks are likely; about 2,100 cars a day (state count, 2020), no bike lane.",
     "adjustment_id": "rerate-own-count-20261226-57"
    },
-   "reason": "Re-rate of 2026-12-26, lean rater brief; was 1, set with a group of like roads when the map had no count here. Blind ratings 2.5, 2 (one rater twice) and 2.5 (a second rater); the smallest move is used.",
+   "reason": "Re-rate of 2026-12-26, lean rater brief; was 1, set with a group of like roads when the map had no count here. Blind ratings 2.5, 2 (one rater twice) and 2.5 (a second rater); then two more raters, shown the places mapped along it, if any, both gave this level.",
    "evidence": "VDOT 2025 count file: 2100 over 100% (2020-04-28). Other facts of the 2026-12-23 map build.",
    "ways": [
     20295797
@@ -3674,7 +3675,7 @@
     "public_note": "Short residential street in a country area with no bike lane; the state counted about 2,600 cars a day in 2020.",
     "adjustment_id": "rerate-own-count-20261226-58"
    },
-   "reason": "Re-rate of 2026-12-26, lean rater brief; was 2, set with a group of like roads when the map had no count here. Blind ratings 2.5, 3 (one rater twice) and 3 (a second rater); the smallest move is used.",
+   "reason": "Re-rate of 2026-12-26, lean rater brief; was 2, set with a group of like roads when the map had no count here. Blind ratings 2.5, 3 (one rater twice) and 3 (a second rater); the smallest move is used; two more raters, shown the places mapped along it, if any, did not both give another level.",
    "evidence": "VDOT 2025 count file: 2600 over 100% (2020-09-22). Other facts of the 2026-12-23 map build.",
    "ways": [
     20039777
@@ -3710,7 +3711,7 @@
     "public_note": "Short bridge at the edge of a town, about 2,500 cars a day (state count, 2025), no bike lane.",
     "adjustment_id": "rerate-own-count-20261226-59"
    },
-   "reason": "Re-rate of 2026-12-26, lean rater brief; was 2, set with a group of like roads when the map had no count here. Blind ratings 2.5, 2.5 (one rater twice) and 2.5 (a second rater); the smallest move is used.",
+   "reason": "Re-rate of 2026-12-26, lean rater brief; was 2, set with a group of like roads when the map had no count here. Blind ratings 2.5, 2.5 (one rater twice) and 2.5 (a second rater); the smallest move is used; two more raters, shown the places mapped along it, if any, did not both give another level.",
    "evidence": "VDOT 2025 count file: 2500 over 100% (2025 (yearly figure)). Other facts of the 2026-12-23 map build.",
    "ways": [
     162033267
@@ -3746,7 +3747,7 @@
     "public_note": "Built-up street near many workplaces, about 2,300 cars a day (state count, 2025), no bike lane.",
     "adjustment_id": "rerate-own-count-20261226-60"
    },
-   "reason": "Re-rate of 2026-12-26, lean rater brief; was 2, set with a group of like roads when the map had no count here. Blind ratings 2.5, 2.5 (one rater twice) and 2.5 (a second rater); the smallest move is used.",
+   "reason": "Re-rate of 2026-12-26, lean rater brief; was 2, set with a group of like roads when the map had no count here. Blind ratings 2.5, 2.5 (one rater twice) and 2.5 (a second rater); the smallest move is used; two more raters, shown the places mapped along it, if any, did not both give another level.",
    "evidence": "VDOT 2025 count file: 2300 over 100% (2025 (yearly figure)). Other facts of the 2026-12-23 map build.",
    "ways": [
     20327553
@@ -3782,7 +3783,7 @@
     "public_note": "Built-up street near many workplaces, about 2,900 cars a day (state count, 2020), no bike lane.",
     "adjustment_id": "rerate-own-count-20261226-61"
    },
-   "reason": "Re-rate of 2026-12-26, lean rater brief; was 2, set with a group of like roads when the map had no count here. Blind ratings 2.5, 3 (one rater twice) and 3 (a second rater); the smallest move is used.",
+   "reason": "Re-rate of 2026-12-26, lean rater brief; was 2, set with a group of like roads when the map had no count here. Blind ratings 2.5, 3 (one rater twice) and 3 (a second rater); the smallest move is used; two more raters, shown the places mapped along it, if any, did not both give another level.",
    "evidence": "VDOT 2025 count file: 2900 over 83% (2020-08-12); 2300 over 17% (2025 (yearly figure)). Other facts of the 2026-12-23 map build.",
    "ways": [
     1351953182
@@ -3817,7 +3818,7 @@
     "public_note": "Country road with no bike lane, no posted speed on record and about 2,600 cars a day (state count, 2025).",
     "adjustment_id": "rerate-own-count-20261226-62"
    },
-   "reason": "Re-rate of 2026-12-26, lean rater brief; was 2, set with a group of like roads when the map had no count here. Blind ratings 3, 3 (one rater twice) and 3 (a second rater); the smallest move is used.",
+   "reason": "Re-rate of 2026-12-26, lean rater brief; was 2, set with a group of like roads when the map had no count here. Blind ratings 3, 3 (one rater twice) and 3 (a second rater); the smallest move is used; two more raters, shown the places mapped along it, if any, did not both give another level.",
    "evidence": "VDOT 2025 count file: 2600 over 100% (2025 (yearly figure)). Other facts of the 2026-12-23 map build.",
    "ways": [
     20020470,
@@ -3858,15 +3859,16 @@
   {
    "kind": "stress",
    "value": {
+    "half": true,
     "tier": 2,
     "display": "map",
     "category": "other",
     "visibility": "public",
     "annotation_status": "approved",
-    "public_note": "Two-way street with no bike lane and about 2,400 cars a day (state count, 2022).",
+    "public_note": "Two-way street with gas stations near its highway end and through traffic beyond; about 2,400 cars a day (state count, 2022), no bike lane.",
     "adjustment_id": "rerate-own-count-20261226-63"
    },
-   "reason": "Re-rate of 2026-12-26, lean rater brief; was 1, set with a group of like roads when the map had no count here. Blind ratings 2, 2 (one rater twice) and 2 (a second rater); the smallest move is used.",
+   "reason": "Re-rate of 2026-12-26, lean rater brief; was 1, set with a group of like roads when the map had no count here. Blind ratings 2, 2 (one rater twice) and 2 (a second rater); then two more raters, shown the places mapped along it, if any, both gave this level.",
    "evidence": "VDOT 2025 count file: 2400 over 100% (2022-01-27). Other facts of the 2026-12-23 map build.",
    "ways": [
     20557896
@@ -3893,16 +3895,15 @@
   {
    "kind": "stress",
    "value": {
-    "half": true,
-    "tier": 1,
+    "tier": 2,
     "display": "map",
     "category": "other",
     "visibility": "public",
     "annotation_status": "approved",
-    "public_note": "Two-way street with no bike lane and about 1,500 cars a day (state count, 2024).",
+    "public_note": "Two-way street near a high school, so busier at school times; about 1,500 cars a day (state count, 2024), no bike lane.",
     "adjustment_id": "rerate-own-count-20261226-64"
    },
-   "reason": "Re-rate of 2026-12-26, lean rater brief; was 1, set with a group of like roads when the map had no count here. Blind ratings 1.5, 2 (one rater twice) and 2 (a second rater); the smallest move is used.",
+   "reason": "Re-rate of 2026-12-26, lean rater brief; was 1, set with a group of like roads when the map had no count here. Blind ratings 1.5, 2 (one rater twice) and 2 (a second rater); then two more raters, shown the places mapped along it, if any, both gave this level.",
    "evidence": "VDOT 2025 count file: 1500 over 100% (2024-04-23). Other facts of the 2026-12-23 map build.",
    "ways": [
     204484333
@@ -3938,7 +3939,7 @@
     "public_note": "Short country road serving a school, about 1,700 cars a day (state count, 2023), no bike lane.",
     "adjustment_id": "rerate-own-count-20261226-65"
    },
-   "reason": "Re-rate of 2026-12-26, lean rater brief; was 2, set with a group of like roads when the map had no count here. Blind ratings 3, 2.5 (one rater twice) and 3 (a second rater); the smallest move is used.",
+   "reason": "Re-rate of 2026-12-26, lean rater brief; was 2, set with a group of like roads when the map had no count here. Blind ratings 3, 2.5 (one rater twice) and 3 (a second rater); the smallest move is used; two more raters, shown the places mapped along it, if any, did not both give another level.",
    "evidence": "VDOT 2025 count file: 1700 over 100% (2023-10-31). Other facts of the 2026-12-23 map build.",
    "ways": [
     20483715
@@ -3973,7 +3974,7 @@
     "public_note": "Far part of a residential street that carries about 2,800 cars a day (state count, 2020), with no bike lane.",
     "adjustment_id": "rerate-own-count-20261226-66"
    },
-   "reason": "Re-rate of 2026-12-26, lean rater brief; was 1, set with a group of like roads when the map had no count here. Blind ratings 2, 2 (one rater twice) and 2 (a second rater); the smallest move is used.",
+   "reason": "Re-rate of 2026-12-26, lean rater brief; was 1, set with a group of like roads when the map had no count here. Blind ratings 2, 2 (one rater twice) and 2 (a second rater); the smallest move is used; two more raters, shown the places mapped along it, if any, did not both give another level.",
    "evidence": "VDOT 2025 count file: 2800 over 100% (2020-09-15). Other facts of the 2026-12-23 map build.",
    "ways": [
     1266853602
@@ -4008,7 +4009,7 @@
     "public_note": "Residential street with no bike lane; most of it carries about 1,500 to 2,200 cars a day (state counts, 2017 to 2023).",
     "adjustment_id": "rerate-own-count-20261226-67"
    },
-   "reason": "Re-rate of 2026-12-26, lean rater brief; was 1, set with a group of like roads when the map had no count here. Blind ratings 2, 2 (one rater twice) and 2 (a second rater); the smallest move is used.",
+   "reason": "Re-rate of 2026-12-26, lean rater brief; was 1, set with a group of like roads when the map had no count here. Blind ratings 2, 2 (one rater twice) and 2 (a second rater); the smallest move is used; two more raters, shown the places mapped along it, if any, did not both give another level.",
    "evidence": "VDOT 2025 count file: 1600 over 20% (2017-06-14); 2200 over 18% (2023-04-18); 1900 over 18% (2017-06-14); 2000 over 11% (2017-06-14); 1700 over 10% (2017-06-14); 970 over 10% (2020-03-24); 1500 over 7% (2017-09-20); 2100 over 6% (2017-06-14). Other facts of the 2026-12-23 map build.",
    "ways": [
     20292369
@@ -4044,7 +4045,7 @@
     "public_note": "Far end of a longer country road that carries about 1,500 cars a day (state count, 2025), with no bike lane.",
     "adjustment_id": "rerate-own-count-20261226-68"
    },
-   "reason": "Re-rate of 2026-12-26, lean rater brief; was 2, set with a group of like roads when the map had no count here. Blind ratings 2.5, 2.5 (one rater twice) and 2.5 (a second rater); the smallest move is used.",
+   "reason": "Re-rate of 2026-12-26, lean rater brief; was 2, set with a group of like roads when the map had no count here. Blind ratings 2.5, 2.5 (one rater twice) and 2.5 (a second rater); the smallest move is used; two more raters, shown the places mapped along it, if any, did not both give another level.",
    "evidence": "VDOT 2025 count file: 1500 over 100% (2025 (yearly figure)). Other facts of the 2026-12-23 map build.",
    "ways": [
     20324861
@@ -4079,7 +4080,7 @@
     "public_note": "Road near a highway with no bike lane; traffic runs from about 2,300 to 3,000 cars a day along it (state counts, 2023).",
     "adjustment_id": "rerate-own-count-20261226-69"
    },
-   "reason": "Re-rate of 2026-12-26, lean rater brief; was 2, set with a group of like roads when the map had no count here. Blind ratings 3, 3 (one rater twice) and 3 (a second rater); the smallest move is used.",
+   "reason": "Re-rate of 2026-12-26, lean rater brief; was 2, set with a group of like roads when the map had no count here. Blind ratings 3, 3 (one rater twice) and 3 (a second rater); the smallest move is used; two more raters, shown the places mapped along it, if any, did not both give another level.",
    "evidence": "VDOT 2025 count file: 3000 over 68% (2023-06-15); 2300 over 32% (2023-06-15). Other facts of the 2026-12-23 map build.",
    "ways": [
     19979997
@@ -4114,7 +4115,7 @@
     "public_note": "One side of a divided street with no bike lane; the whole street carries about 1,600 cars a day (state count, 2024).",
     "adjustment_id": "rerate-own-count-20261226-70"
    },
-   "reason": "Re-rate of 2026-12-26, lean rater brief; was 1, set with a group of like roads when the map had no count here. Blind ratings 2, 2 (one rater twice) and 2 (a second rater); the smallest move is used.",
+   "reason": "Re-rate of 2026-12-26, lean rater brief; was 1, set with a group of like roads when the map had no count here. Blind ratings 2, 2 (one rater twice) and 2 (a second rater); the smallest move is used; two more raters, shown the places mapped along it, if any, did not both give another level.",
    "evidence": "VDOT 2025 count file: 1600 over 100% (2024-05-07). Other facts of the 2026-12-23 map build.",
    "ways": [
     1513098665,
@@ -4156,7 +4157,7 @@
     "public_note": "Two-way street with no bike lane and about 1,800 cars a day (state count, 2024).",
     "adjustment_id": "rerate-own-count-20261226-71"
    },
-   "reason": "Re-rate of 2026-12-26, lean rater brief; was 1, set with a group of like roads when the map had no count here. Blind ratings 2, 2 (one rater twice) and 2 (a second rater); the smallest move is used.",
+   "reason": "Re-rate of 2026-12-26, lean rater brief; was 1, set with a group of like roads when the map had no count here. Blind ratings 2, 2 (one rater twice) and 2 (a second rater); the smallest move is used; two more raters, shown the places mapped along it, if any, did not both give another level.",
    "evidence": "VDOT 2025 count file: 1800 over 100% (2024-05-06). Other facts of the 2026-12-23 map build.",
    "ways": [
     1572281268
@@ -4191,7 +4192,7 @@
     "public_note": "Short street in a built-up area off a highway, about 3,400 cars a day (state count, 2020), no bike lane: steady traffic.",
     "adjustment_id": "rerate-own-count-20261226-72"
    },
-   "reason": "Re-rate of 2026-12-26, lean rater brief; was 2, set with a group of like roads when the map had no count here. Blind ratings 3, 3.5 (one rater twice) and 3 (a second rater); the smallest move is used.",
+   "reason": "Re-rate of 2026-12-26, lean rater brief; was 2, set with a group of like roads when the map had no count here. Blind ratings 3, 3.5 (one rater twice) and 3 (a second rater); the smallest move is used; two more raters, shown the places mapped along it, if any, did not both give another level.",
    "evidence": "VDOT 2025 count file: 3400 over 100% (2020-07-14). Other facts of the 2026-12-23 map build.",
    "ways": [
     804904818
@@ -4226,7 +4227,7 @@
     "public_note": "One side of a divided street with no bike lane; the whole street carries about 1,700 cars a day (state count, 2017).",
     "adjustment_id": "rerate-own-count-20261226-73"
    },
-   "reason": "Re-rate of 2026-12-26, lean rater brief; was 1, set with a group of like roads when the map had no count here. Blind ratings 2, 2 (one rater twice) and 2 (a second rater); the smallest move is used.",
+   "reason": "Re-rate of 2026-12-26, lean rater brief; was 1, set with a group of like roads when the map had no count here. Blind ratings 2, 2 (one rater twice) and 2 (a second rater); the smallest move is used; two more raters, shown the places mapped along it, if any, did not both give another level.",
    "evidence": "VDOT 2025 count file: 1700 over 100% (2017-06-20). Other facts of the 2026-12-23 map build.",
    "ways": [
     677155473,
@@ -4268,7 +4269,7 @@
     "public_note": "Residential street with no bike lane and about 2,000 cars a day on most of it (state count, 2022), fewer at one end.",
     "adjustment_id": "rerate-own-count-20261226-74"
    },
-   "reason": "Re-rate of 2026-12-26, lean rater brief; was 1, set with a group of like roads when the map had no count here. Blind ratings 2, 2 (one rater twice) and 2 (a second rater); the smallest move is used.",
+   "reason": "Re-rate of 2026-12-26, lean rater brief; was 1, set with a group of like roads when the map had no count here. Blind ratings 2, 2 (one rater twice) and 2 (a second rater); the smallest move is used; two more raters, shown the places mapped along it, if any, did not both give another level.",
    "evidence": "VDOT 2025 count file: 2000 over 86% (2022-01-26); 870 over 14% (2022-01-26). Other facts of the 2026-12-23 map build.",
    "ways": [
     20554011
@@ -4304,7 +4305,7 @@
     "public_note": "Two-way street with no bike lane and about 3,000 cars a day (state count, 2024).",
     "adjustment_id": "rerate-own-count-20261226-75"
    },
-   "reason": "Re-rate of 2026-12-26, lean rater brief; was 1, set with a group of like roads when the map had no count here. Blind ratings 2.5, 2.5 (one rater twice) and 2.5 (a second rater); the smallest move is used.",
+   "reason": "Re-rate of 2026-12-26, lean rater brief; was 1, set with a group of like roads when the map had no count here. Blind ratings 2.5, 2.5 (one rater twice) and 2.5 (a second rater); the smallest move is used; two more raters, shown the places mapped along it, if any, did not both give another level.",
    "evidence": "VDOT 2025 count file: 3000 over 100% (2024-06-04). Other facts of the 2026-12-23 map build.",
    "ways": [
     543259104,
@@ -4338,8 +4339,7 @@
   {
    "kind": "stress",
    "value": {
-    "half": true,
-    "tier": 1,
+    "tier": 2,
     "display": "map",
     "category": "other",
     "visibility": "public",
@@ -4347,7 +4347,7 @@
     "public_note": "Two-way street with no bike lane and about 1,500 cars a day (state count, 2025).",
     "adjustment_id": "rerate-own-count-20261226-76"
    },
-   "reason": "Re-rate of 2026-12-26, lean rater brief; was 1, set with a group of like roads when the map had no count here. Blind ratings 1.5, 2 (one rater twice) and 2 (a second rater); the smallest move is used.",
+   "reason": "Re-rate of 2026-12-26, lean rater brief; was 1, set with a group of like roads when the map had no count here. Blind ratings 1.5, 2 (one rater twice) and 2 (a second rater); then two more raters, shown the places mapped along it, if any, both gave this level.",
    "evidence": "VDOT 2025 count file: 1500 over 100% (2025-02-18). Other facts of the 2026-12-23 map build.",
    "ways": [
     19968019
@@ -4374,15 +4374,16 @@
   {
    "kind": "stress",
    "value": {
+    "half": true,
     "tier": 2,
     "display": "map",
     "category": "other",
     "visibility": "public",
     "annotation_status": "approved",
-    "public_note": "Two-way street with no bike lane and about 2,900 cars a day (state count, 2022).",
+    "public_note": "Two-way street near a high school, with through traffic too; about 2,900 cars a day (state count, 2022), no bike lane.",
     "adjustment_id": "rerate-own-count-20261226-77"
    },
-   "reason": "Re-rate of 2026-12-26, lean rater brief; was 1, set with a group of like roads when the map had no count here. Blind ratings 2.5, 2 (one rater twice) and 2.5 (a second rater); the smallest move is used.",
+   "reason": "Re-rate of 2026-12-26, lean rater brief; was 1, set with a group of like roads when the map had no count here. Blind ratings 2.5, 2 (one rater twice) and 2.5 (a second rater); then two more raters, shown the places mapped along it, if any, both gave this level.",
    "evidence": "VDOT 2025 count file: 2900 over 100% (2022-02-09). Other facts of the 2026-12-23 map build.",
    "ways": [
     20556023
