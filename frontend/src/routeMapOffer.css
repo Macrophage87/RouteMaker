@@ -1,0 +1,26 @@
+/* The route's own map for no signal, above Start (RouteMapOffer.tsx): one quiet line, loaded with it. */
+.route-map-offer {
+  flex: 1 1 100%;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  font-size: 0.9rem;
+}
+.route-map-offer p {
+  flex: 1 1 8rem;
+  min-width: 0;
+  margin: 0;
+}
+.route-map-offer button {
+  flex: 0 0 auto;
+  min-width: 44px;
+  min-height: 44px;
+  white-space: nowrap;
+}
+/* Each as wide as what is in it, in any language: not the sheet's even buttons, which a longer word runs out of. */
+.route-map-offer button.secondary {
+  flex: 0 0 auto;
+  width: auto;
+  padding-inline: 12px;
+}

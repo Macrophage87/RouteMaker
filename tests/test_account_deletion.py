@@ -269,6 +269,9 @@ NOT_A_RIDERS_OWN = {
     # manage.py spot_fix, run by the owner on the server (core/spot_fix.py)
     "spot_fix",
     "spot_fix_undo",
+    # manage.py spot_fix_routers, likewise (core/router_fix.py)
+    "spot_fix_routers",
+    "spot_fix_routers_undo",
     "change",
     "delete",
     # signed out: the row names no account

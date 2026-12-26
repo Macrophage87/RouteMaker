@@ -197,10 +197,12 @@ Why line gives their reasons. Roads not yet rated are estimated from the same ta
     <ol>
       <li><strong>Speed.</strong> The posted speed limit, and in the City of Alexandria
       the limit the city records for the street. Where none is mapped, it uses the
-      legal default in the District, 20 mph [32 km/h] {c("ddot20")}. In Maryland's, Virginia's and
-      West Virginia's towns and cities it uses Maryland DOT's estimates by road type {c("mdot_lts")}, 25 to
-      35 mph [40 to 56 km/h]. Virginia's and West Virginia's minor through streets take those states'
-      own law, 25 mph [40 km/h], where Maryland's estimate is 30 mph [48 km/h]. Outside towns it uses 50 to 55 mph [80 to 89 km/h] on through
+      legal default in the District, 20 mph [32 km/h] {c("ddot20")}. In Maryland's, Virginia's,
+      West Virginia's, Delaware's and Pennsylvania's towns and cities it uses Maryland DOT's estimates by road
+      type {c("mdot_lts")}, 25 to 35 mph [40 to 56 km/h]. Virginia's, West Virginia's and Delaware's minor through
+      streets take those states' own law, 25 mph [40 km/h], where Maryland's estimate is 30 mph [48 km/h];
+      Pennsylvania's local streets take 25 mph [40 km/h] and its other town streets 35 mph [56 km/h]; in
+      Florida, homes and minor streets take 30 mph [48 km/h]. Outside towns it uses 50 to 55 mph [80 to 89 km/h] on through
       roads. Where in doubt it assumes the faster figure. Otherwise each state's legal default
       limits are used only for junction costs (see <a href="#junctions">Junction
       warnings</a>).</li>
@@ -450,13 +452,13 @@ carry about 3,275 cars a day; that figure is for the group, not River Road's own
 PLACES = f"""  <section>
     <h2 id="places">What each place tells us</h2>
 <p>Each place publishes different data, so the evidence behind a rating changes when you cross a line.
-    The District publishes the most; Virginia, Pennsylvania and West Virginia publish no stress ratings we can
-    use.</p>    <p>The District publishes its own stress ratings, street-by-street records of speed, lanes and bike lanes,
+    The District publishes the most; Virginia, Pennsylvania, West Virginia and Delaware have no
+    stress ratings we use.</p>    <p>The District publishes its own stress ratings, street-by-street records of speed, lanes and bike lanes,
     traffic counts, pavement condition and its own closure feeds. Montgomery County publishes its own ratings.
-    The rest of Maryland has the state's ratings on state roads only. In Virginia, Pennsylvania and West
-    Virginia a road's level rests on OpenStreetMap, traffic counts and riders' input. In Pennsylvania,
+    The rest of Maryland has the state's ratings on state roads only. In Virginia, Pennsylvania, West
+    Virginia and Delaware a road's level rests on OpenStreetMap, traffic counts and riders' input. In Pennsylvania,
     PennDOT's speed limits and lane counts win over the map's on state roads, and its shoulders and surfaces
-    fill what the map leaves out.</p>
+    fill what the map leaves out; Delaware's and West Virginia's speeds, lanes and surfaces work the same way.</p>
     
     <div class="table-wrap" tabindex="0" role="region" aria-label="What each place&#x27;s data covers">
 <table>
@@ -471,7 +473,8 @@ PLACES = f"""  <section>
 <tr><th scope="row">City of Alexandria</th><td>None</td><td>OpenStreetMap, with the city's recorded speed limits {c("alexandria")}</td><td>VDOT</td><td>VDOT work zones</td><td></td></tr>
 <tr><th scope="row">Pennsylvania (Pittsburgh's counties)</th><td>None</td><td>OpenStreetMap, with PennDOT's speeds and lanes on state roads, and its shoulders and surfaces where the map has none {c("ddot_volume")}</td><td>PennDOT</td><td>Trail alerts (Great Allegheny Passage, Montour Trail, Butler Freeport Community Trail), PennDOT District 9
 detours and Ross Township notices, read by the closure agent</td><td></td></tr>
-<tr><th scope="row">West Virginia</th><td>None</td><td>OpenStreetMap</td><td>None</td><td>WV511 travel delays and Monongahela National Forest alerts, read by the closure agent</td><td></td></tr>
+<tr><th scope="row">West Virginia</th><td>None</td><td>OpenStreetMap, with the state's speeds and lanes on state roads, and its surfaces where the map has none (not yet around Morgantown and the Eastern Panhandle)</td><td>The state's (the same)</td><td>WV511 travel delays, Monongahela National Forest alerts and some park, trail and city pages, read by the closure agent</td><td></td></tr>
+<tr><th scope="row">Delaware</th><td>None we use</td><td>OpenStreetMap, with the state's speeds and lanes on state roads, and its surfaces where the map has none</td><td>The state's</td><td>Delaware work zones; some park and city pages, read by the closure agent</td><td></td></tr>
 </tbody>
 </table>
 </div>

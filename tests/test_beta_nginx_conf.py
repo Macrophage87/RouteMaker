@@ -149,17 +149,24 @@ def test_a_region_pack_is_served_to_the_site_and_refused_elsewhere(tmp_path) -> 
     folder = site / "data" / "tiles" / "offline-packs" / "packs-20261115T125405Z"
     folder.mkdir(parents=True)
     (folder / "beltway.json.gz").write_bytes(b"pack bytes")
+    (folder / "sq--309_155.json.gz").write_bytes(b"square bytes")
+    (folder / "squares.json").write_text("{}")
     for path in (site / "data", *(site / "data").rglob("*")):
         path.chmod(0o755 if path.is_dir() else 0o644)
-    url = f"https://{SERVER_NAME}/offline-packs/packs-20261115T125405Z/beltway.json.gz"
+    base = f"https://{SERVER_NAME}/offline-packs/packs-20261115T125405Z"
+    url = f"{base}/beltway.json.gz"
+    ours = f"-H 'Referer: https://{SERVER_NAME}/'"
     get = f"curl -sk -o /dev/null -w '%{{http_code}} ' --resolve {SERVER_NAME}:443:127.0.0.1"
     result = in_nginx(
         site,
         "nginx -c /rmtest/nginx.conf && "
         f"curl -sk --resolve {SERVER_NAME}:443:127.0.0.1 -H 'Referer: https://{SERVER_NAME}/' {url}"
-        f" && echo && {get} {url} && {get} -H 'Referer: https://elsewhere.test/' {url}",
+        f" && echo && {get} {url} && {get} -H 'Referer: https://elsewhere.test/' {url}"
+        f" && {get} {ours} {base}/sq--309_155.json.gz && {get} {ours} {base}/squares.json",
     )
     assert result.returncode == 0, result.stderr
     body, codes = result.stdout.split("\n", 1)
     assert body == "pack bytes", result.stdout
-    assert codes.split() == ["403", "403"], "no Referer, or another site's: refused"
+    refused, square = codes.split()[:2], codes.split()[2:]
+    assert refused == ["403", "403"], "no Referer, or another site's: refused"
+    assert square[0] == "200" and square[1] != "200", "a square is served, the folder's list is not"

@@ -401,6 +401,40 @@ def promoted_build_id(tiles_dir: Path, variant: Variant, link: str = CURRENT) ->
     return os.readlink(path)
 
 
+# The levels lua/routemaker_remap.lua writes nothing different for.
+SAME_PRICE = ({1, 1.5, 2}, {4, 4.5})
+
+
+def same_price(one: float, other: float) -> bool:
+    """Whether the routers price a road the same at both levels."""
+    return one == other or any({one, other} <= alike for alike in SAME_PRICE)
+
+
+def spot_fix_of(graph: Path) -> dict:
+    """What `manage.py spot_fix_routers` recorded in the graph directory it made
+    (`pipeline.graph_patch`): the build it copied (`from`) and the levels it put in. {} for a
+    graph as it was built, or none."""
+    try:
+        return json.loads((graph / "build-config.json").read_text()).get("spot_fix") or {}
+    except (OSError, ValueError):
+        return {}
+
+
+def built_as(graph: Path) -> str:
+    """The build a graph directory, or a promotion link to one, is of: for a spot fixed copy, the
+    build it was copied from."""
+    name = os.path.basename(os.readlink(graph)) if graph.is_symlink() else graph.name
+    return spot_fix_of(graph).get("from", name)
+
+
+def builds_in_use(variant_root: Path) -> set[str]:
+    """The builds under one variant that must stay: what `current` and `previous` name, and the
+    one a spot fixed `current` was copied from (its undo, and what the next fix copies)."""
+    links = [link for name in (CURRENT, PREVIOUS) if (link := variant_root / name).is_symlink()]
+    names = {os.path.basename(os.readlink(link)) for link in links}
+    return names | {built_as(link) for link in links if link.name == CURRENT}
+
+
 @dataclass(frozen=True)
 class TileLinks:
     """What a variant's two links said at one moment. `None` means no link."""

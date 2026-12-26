@@ -5625,9 +5625,11 @@ class OfflineNetworkIn(Schema):
     description=(
         "Every way a bicycle may ride within about a mile of the line, cut at its junctions,"
         " with its stress level, one-way, walk and unpaved flags and name (format v1,"
-        " frontend lib/offlineRouter.ts), and `level_factor`, the ride type's price of each"
-        " level. Map data for an area: the line is not kept. 503 `not_built` until the first"
-        " map rebuild that writes it."
+        " frontend lib/offlineRouter.ts); `turns`, what the movements through its junctions cost"
+        " (pipeline.offline_turns), absent where the build has no junction prices; and"
+        " `level_factor`, the ride type's price of each level, then of the junctions"
+        " (core.offline_network.level_factors). Map data for an area: the line is not kept. 503"
+        " `not_built` until the first map rebuild that writes it."
     ),
 )
 # The last runs first, as on /api/route: the error guard, the site check, the content-type and
@@ -5667,11 +5669,13 @@ class OfflinePacksIn(Schema):
 @api.get(
     "/offline/packs",
     response={200: dict, 400: ErrorOut, 403: ErrorOut, 429: ErrorOut, 500: ErrorOut, 503: ErrorOut},
-    summary="The region packs for riding off grid, and the ride's prices for their levels",
+    summary="The maps for riding with no signal, and the ride's prices for their levels",
     description=(
-        "The whole road network of a riding area, an optional download (core.offline_packs):"
-        " each region's name, size and address (served by the web server under"
-        " /offline-packs/), `level_factor` as POST /offline/network answers it, and"
+        "The road network, an optional download (core.offline_packs): `maps`, each a named list"
+        " of quarter-degree squares, and `squares`, each square's bytes and SHA-256; a square's"
+        " file is `squares_dir` + `sq-` + its id + `.json.gz`, and maps overlap. A map built"
+        " before the squares lists whole `packs` instead. Also"
+        " `level_factor` as POST /offline/network answers it, and"
         " `level_factors`, each ride type's at its starting stress. 503"
         " `not_built` until the first map rebuild that builds them."
     ),
@@ -5686,6 +5690,8 @@ def offline_packs_view(request, params: Query[OfflinePacksIn]):
     if found is None:
         return Status(503, {"error": "not_built"})
     build = found["build_id"]
+    # Whole packs, from a manifest of them; none beside squares, so a phone from before the
+    # squares lists nothing and keeps what it has.
     packs = [
         {
             "id": pack["id"],
@@ -5700,8 +5706,25 @@ def offline_packs_view(request, params: Query[OfflinePacksIn]):
             # downloads this in its place (core.offline_packs.Region.replaces).
             "replaces": offline_packs.replaces(pack["id"]),
         }
-        for pack in found["packs"]
+        for pack in found.get("packs", [])
     ]
+    squares = {}
+    if found["v"] == offline_packs.SQUARES_VERSION:
+        squares = {
+            "squares_dir": f"/offline-packs/{found['dir']}/",
+            "squares": {i: [s["bytes"], s["sha256"]] for i, s in found["squares"].items()},
+            "maps": [
+                {
+                    "id": listed.id,
+                    "name": listed.name,
+                    "kind": listed.kind,
+                    "far": listed.far,
+                    "squares": listed.squares,
+                    "replaces": listed.replaces,
+                }
+                for listed in offline_packs.listed_maps(found["squares"])
+            ],
+        }
     factors = offline_network.level_factors(params.preset, params.stress, params.carrying)
     return {
         "build_id": build,
@@ -5716,6 +5739,7 @@ def offline_packs_view(request, params: Query[OfflinePacksIn]):
         # The home box, [west, south, east, north]: each pack's area is drawn in full (`area`), so
         # only a phone from before 2026-12-20 reads it.
         "box": list(settings.COVERAGE_BBOX),
+        **squares,
     }
 
 

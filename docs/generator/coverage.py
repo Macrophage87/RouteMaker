@@ -59,9 +59,22 @@ AREAS = [
         "also": f"Closures from road and park agency pages.{_LIVE_SOON}",
         "gaps": "No live times for Fort Myers buses. No bikeshare on the map.",
     },
-    {"key": "virginia-rest", "level": 0, "name": "The rest of Virginia"},
-    {"key": "west-virginia", "level": 0, "name": "The rest of West Virginia"},
-    {"key": "maryland-delaware", "level": 0, "name": "Delaware and Maryland's Eastern Shore"},
+    # On the map since the 2026-12-25 build (v0.52.0).
+    {
+        "key": "virginia-rest", "level": 1, "name": "The rest of Virginia",
+        "also": "Closures from some park, trail and city pages.",
+        "gaps": "Junctions are estimated.",
+    },
+    {
+        "key": "west-virginia", "level": 1, "name": "The rest of West Virginia",
+        "also": "Closures from some park, trail and city pages.",
+        "gaps": "Junctions are estimated.",
+    },
+    {
+        "key": "maryland-delaware", "level": 1, "name": "Delaware, Maryland's Eastern Shore and southern St. Mary's County",
+        "also": "Closures from some park and city pages, Maryland's and Delaware's work zones, and Maryland's Road Closure Reporter.",
+        "gaps": "Junctions are estimated.",
+    },
     # Pennsylvania to Maine in four parts, in this order (the owner, 2026-12-24); each goes on at level 1.
     {"key": "pennsylvania-south-jersey", "level": 0, "planned": True, "name": "Philadelphia, the rest of southern and western Pennsylvania, and South Jersey"},
     {"key": "new-york-city", "level": 0, "planned": True, "name": "New York City, Long Island and North Jersey"},
@@ -98,8 +111,8 @@ def _areas():
 
 
 INTRO = """
-<p class="lead">RouteMaker covers Washington, DC to Baltimore, Virginia from Richmond to the Shenandoah Valley,
-western Maryland and Pittsburgh, and Southwest Florida. Each area has a level, 0 to 4, for how much it has.</p>
+<p class="lead">RouteMaker covers DC, Maryland, Delaware, Virginia, West Virginia, Pittsburgh and
+Southwest Florida. Each area has a level, 0 to 4, for how much it has.</p>
 
 """
 
@@ -121,7 +134,7 @@ ride.</p>
 
 """
 
-NOW = f"""<h2 id="areas">Today, next and planned</h2>{OPEN}
+NOW = f"""<h2 id="areas">Today and planned</h2>{OPEN}
 {fig.today(AREAS)}
 <div class="table-wrap" tabindex="0" role="region" aria-label="Each area and its level">
 <table>
@@ -138,7 +151,7 @@ NOW = f"""<h2 id="areas">Today, next and planned</h2>{OPEN}
 
 LATER = f"""<h2 id="long-term">The long-term map</h2>{OPEN}
 <p>The plan is the lower 48 states, in {len(PIECES)} pieces: level 1 in as many places as possible first, then more
-where it's warranted. There are no dates, and no set order after the areas marked next or planned.</p>
+where it's warranted. There are no dates, and no set order after the areas marked planned.</p>
 {fig.long_term(AREAS, PIECES)}
 <details class="more"><summary>More: how levels and pieces are decided</summary>
 <div class="more-body">
