@@ -1,0 +1,86 @@
+/** The Layers sheet's map views in the whole App: a view picked, a switch changed, and the page opened again. */
+import assert from "node:assert/strict";
+import { test } from "node:test";
+import { openApp, type Page } from "./testSupport/openApp.ts";
+import { click } from "./testSupport/render.ts";
+
+const chosen = (page: Page) => page.container.querySelector('#sheet-layers .map-view[aria-pressed="true"]')?.textContent;
+const view = (page: Page, name: string) => [...page.container.querySelectorAll("#sheet-layers .map-view")].find((b) => b.textContent === name)!;
+const layer = (page: Page, id: string) => page.container.querySelector(`#${id}`)!;
+const isOn = (page: Page, id: string) => layer(page, id).getAttribute("aria-checked") === "true";
+const count = (page: Page) => page.container.querySelector(".layers-fold-count")?.textContent;
+const kept = () => Object.fromEntries(Object.keys(localStorage).map((key) => [key, localStorage.getItem(key)!]));
+const RAIL = "rail-section-switch";
+const CAMPSITES = "campsites-section-switch";
+const TOPO = "topo-lines-switch";
+
+test("a view picked, a switch changed, and both there after a reload, the station layer too", async () => {
+  let page = await openApp({ mode: "go", answer: () => null });
+  assert.equal(chosen(page), "Standard");
+  assert.equal(isOn(page, RAIL), true);
+  await click(view(page, "Simple"));
+  assert.equal(chosen(page), "Simple");
+  assert.equal(isOn(page, RAIL), false);
+  const simple = kept();
+  await page.unmount();
+
+  page = await openApp({ mode: "go", stored: simple, answer: () => null });
+  assert.equal(chosen(page), "Simple");
+  assert.equal(isOn(page, RAIL), false);
+  await click(layer(page, CAMPSITES));
+  assert.equal(chosen(page), "My map");
+  const mine = kept();
+  await page.unmount();
+
+  page = await openApp({ mode: "go", stored: mine, answer: () => null });
+  assert.equal(chosen(page), "My map");
+  assert.deepEqual([isOn(page, CAMPSITES), isOn(page, RAIL)], [true, false]);
+  assert.match(count(page) ?? "", /^\d on$/);
+  await click(view(page, "Standard"));
+  assert.deepEqual([isOn(page, CAMPSITES), isOn(page, RAIL)], [false, true]);
+  await page.unmount();
+});
+
+test("what a rider had on before the views stays as it was, as My map", async () => {
+  const page = await openApp({ mode: "plan", stored: { "routemaker.topoLines": "on", "routemaker.campsitesLayer": "on" }, answer: () => null });
+  assert.equal(chosen(page), "My map");
+  assert.equal(isOn(page, TOPO), true);
+  await page.unmount();
+});
+
+test("a new rider's Gravel link opens on Standard with the ride type's trails and topo lines, not kept as their own switches", async () => {
+  const page = await openApp({ hash: "#p=-77.03000,38.90000;-77.00000,38.91000&preset=gravel&v=2", answer: () => null });
+  assert.equal(chosen(page), "Standard");
+  assert.equal(isOn(page, TOPO), true);
+  assert.equal(isOn(page, "mtb-trails-switch"), true);
+  assert.equal(localStorage.getItem("routemaker.topoLines"), null);
+  await page.unmount();
+});
+
+const signedIn = (settings: object) => (path: string, body: any) => {
+  if (path === "/api/me" || path.startsWith("/api/me?")) return { signed_in: true, name: "Rider", can_change_lts: false };
+  if (path === "/api/me/settings") return body ? { ok: true } : { settings };
+  return null;
+};
+const saves = (page: Page) => page.asked.filter((r) => r.path === "/api/me/settings" && r.body);
+
+test("signing in: a view keeps its layers and saves nothing back; the account's maps are listed", async () => {
+  const maps = [{ id: "a1", name: "Camping", layers: { stress: true, campsites: true } }];
+  const page = await openApp({ mode: "go", answer: signedIn({ v: 1, topo: true, climbs: true, water: { on: false, basic: true, untreated: true }, maps }) });
+  await page.until(() => view(page, "Camping"));
+  assert.equal(chosen(page), "Standard");
+  assert.deepEqual([isOn(page, TOPO), isOn(page, "water-section-switch")], [false, true]);
+  // Past the save's settling (SAVE_SETTLE_MS): only what the account lacked, if anything, never its layers changed.
+  await page.wait(2300);
+  for (const save of saves(page)) assert.deepEqual([save.body.settings.topo, save.body.settings.climbs, save.body.settings.water.on, save.body.settings.maps], [true, true, false, maps]);
+  assert.ok(saves(page).length <= 1);
+  await page.unmount();
+});
+
+test("signing in with My map: the account's topo lines are taken into it", async () => {
+  const page = await openApp({ mode: "go", stored: { "routemaker.campsitesLayer": "on" }, answer: signedIn({ v: 1, topo: true }) });
+  await page.until(() => isOn(page, TOPO));
+  assert.equal(chosen(page), "My map");
+  assert.equal(isOn(page, CAMPSITES), true);
+  await page.unmount();
+});

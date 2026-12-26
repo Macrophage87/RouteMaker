@@ -2980,4 +2980,15 @@ export const CATALOG: Readonly<Record<string, string>> = {
   "Download areas, long routes, or maps along your rides.": "مناطق، مسیرهای طولانی یا نقشه‌های در طول سفرهایتان را دانلود کنید.",
   "With no signal, they find the way back to your route and plan new ones.": "بدون آنتن، راه بازگشت به مسیرتان را پیدا می‌کنند و مسیرهای تازه برنامه‌ریزی می‌کنند.",
   "They update when the map does.": "با به‌روز شدن نقشه، به‌روز می‌شوند.",
+  // Layers' map views (lib/mapViews.ts, 2026-12-26).
+  "Show on the map": "نمایش روی نقشه",
+  "Standard": "استاندارد",
+  "Simple": "ساده",
+  "Trails": "مسیرهای طبیعت",
+  "Training": "تمرین",
+  "Sightseeing": "گردشگری",
+  "My map": "نقشه من",
+  "Choose layers": "انتخاب لایه‌ها",
+  "{n} on": "{n} روشن",
+  "{name} is on.": "{name} روشن است.",
 };

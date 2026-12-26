@@ -77,9 +77,9 @@ test("choosing Mountain Bike starts a loop; staying on it, or another ride type,
   assert.equal(mtbChosen("default", "mountain-bike", looped), looped);
 });
 
-test("App turns the ride type's map layers on with the ride type, not as the rider's saved choice", () => {
+// The ride type's own layers, on with it on the Standard view, are in mapViews.test.ts and layerViews.test.tsx.
+test("App draws the trails up to the Mountain Bike level as routable", () => {
   const app = readFileSync(new URL("../App.tsx", import.meta.url), "utf8");
-  assert.match(app, /const turnOn = layersTurnedOn\(preset, id\);\s+if \(turnOn\.mtb\) setMtbTrails\(true, \{ remember: false \}\);\s+if \(turnOn\.topo\) setTopoLines\(true, \{ remember: false \}\);\s+if \(turnOn\.climbs\) setClimbsOnState\(true\);/);
   assert.match(app, /setRoutableMtb\(routableLevel\)/);
 });
 

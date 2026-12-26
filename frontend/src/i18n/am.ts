@@ -2980,4 +2980,15 @@ export const CATALOG: Readonly<Record<string, string>> = {
   "Download areas, long routes, or maps along your rides.": "አካባቢዎችን፣ ረጅም መንገዶችን ወይም በጉዞዎችዎ መንገድ ላይ ያሉ ካርታዎችን ያውርዱ።",
   "With no signal, they find the way back to your route and plan new ones.": "ምልክት በሌለበት ጊዜ ወደ መንገድዎ የሚመለሱበትን መንገድ ያገኛሉ እና አዲስ መንገዶችን ያቅዳሉ።",
   "They update when the map does.": "ካርታው ሲዘምን እነሱም ይዘምናሉ።",
+  // Layers' map views (lib/mapViews.ts, 2026-12-26).
+  "Show on the map": "በካርታው ላይ አሳይ",
+  "Standard": "መደበኛ",
+  "Simple": "ቀላል",
+  "Trails": "የተፈጥሮ መንገዶች",
+  "Training": "ልምምድ",
+  "Sightseeing": "ጉብኝት",
+  "My map": "የእኔ ካርታ",
+  "Choose layers": "ንብርብሮችን ይምረጡ",
+  "{n} on": "{n} በርተዋል",
+  "{name} is on.": "{name} በርቷል።",
 };
