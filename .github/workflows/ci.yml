@@ -33,14 +33,20 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - { name: "head crumbs a", ref: "8b1eb01c8", gl: "1", flags: "" }
-          - { name: "head crumbs b", ref: "8b1eb01c8", gl: "1", flags: "" }
-          - { name: "head crumbs c", ref: "8b1eb01c8", gl: "1", flags: "" }
-          - { name: "head crumbs d", ref: "8b1eb01c8", gl: "1", flags: "" }
-          - { name: "head plain a", ref: "8b1eb01c8", gl: "0", flags: "" }
-          - { name: "head plain b", ref: "8b1eb01c8", gl: "0", flags: "" }
-          - { name: "head plain c", ref: "8b1eb01c8", gl: "0", flags: "" }
-          - { name: "head plain d", ref: "8b1eb01c8", gl: "0", flags: "" }
+          - { name: "shm 2g a", ref: "8b1eb01c8", gl: "0", flags: "", shm: "2g" }
+          - { name: "shm 2g b", ref: "8b1eb01c8", gl: "0", flags: "", shm: "2g" }
+          - { name: "shm 2g c", ref: "8b1eb01c8", gl: "0", flags: "", shm: "2g" }
+          - { name: "shm 2g d", ref: "8b1eb01c8", gl: "0", flags: "", shm: "2g" }
+          - { name: "shm 2g e", ref: "8b1eb01c8", gl: "0", flags: "", shm: "2g" }
+          - { name: "shm 2g f", ref: "8b1eb01c8", gl: "0", flags: "", shm: "2g" }
+          - { name: "shm 4g a", ref: "8b1eb01c8", gl: "0", flags: "", shm: "4g" }
+          - { name: "shm 4g b", ref: "8b1eb01c8", gl: "0", flags: "", shm: "4g" }
+          - { name: "shm 4g c", ref: "8b1eb01c8", gl: "0", flags: "", shm: "4g" }
+          - { name: "shm 4g d", ref: "8b1eb01c8", gl: "0", flags: "", shm: "4g" }
+          - { name: "shm 4g e", ref: "8b1eb01c8", gl: "0", flags: "", shm: "4g" }
+          - { name: "shm 4g f", ref: "8b1eb01c8", gl: "0", flags: "", shm: "4g" }
+          - { name: "shm 4g g", ref: "8b1eb01c8", gl: "0", flags: "", shm: "4g" }
+          - { name: "shm 4g h", ref: "8b1eb01c8", gl: "0", flags: "", shm: "4g" }
     name: ${{ matrix.name }}
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
@@ -49,6 +55,7 @@ jobs:
       - name: The app at the ref, with this branch's driver
         env:
           PROBE_FLAGS: ${{ matrix.flags }}
+          PROBE_SHM: ${{ matrix.shm }}
         run: |
           grep -m1 "model name" /proc/cpuinfo | sed "s/^/CPU /"
           cp -r .probe /tmp/probe
@@ -61,7 +68,6 @@ jobs:
           node-version: "22"
           cache: npm
           cache-dependency-path: frontend/package-lock.json
-      - run: sudo apt-get update -qq; sudo apt-get install -y -qq strace gdb >/dev/null 2>&1 || true; sudo apt-get install -y -qq linux-tools-$(uname -r) >/dev/null 2>&1 || true
       - run: npm ci
         working-directory: frontend
       - env:
