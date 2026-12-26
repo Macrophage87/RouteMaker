@@ -101,6 +101,18 @@ test("the routable layer filters on mtb_level: trails up to the choice routable,
   }
 });
 
+test("a trail shared with ATVs keeps its own yellow-edged look in Mountain Bike, whatever the level", () => {
+  for (const chosen of [1, 2, 3, 4]) {
+    const filters = stressFilters("weekday_offpeak", false, false, chosen) as Record<string, unknown>;
+    for (const level of [undefined, 1, 4]) {
+      const trail = { tier: 1, facility: "none", trail: true, unpaved: true, mtb: true, atv: true, ...(level ? { mtb_level: level } : {}) };
+      const own = level ? mtbLevelLayerId(level) : "mtb-trail";
+      for (const id of [own, "mtb-trail-signs"]) assert.equal(draws(filters[id], id, trail), true, `${id}, choice ${chosen}`);
+      for (const id of Object.keys(filters).filter((key) => key.startsWith("stress-"))) assert.equal(draws(filters[id], id, trail), false, `${id}, choice ${chosen}`);
+    }
+  }
+});
+
 test("the map's level follows the ride type: set, cleared, and only to a level 1 to 4", () => {
   try {
     setRoutableMtb(3);

@@ -17,7 +17,9 @@ import {
   MTB_LABEL_MIN_ZOOM,
   MTB_LAYER_IDS,
   MTB_LINE_LAYER_IDS,
+  MTB_ATV_EDGE,
   MTB_HALO,
+  mtbEdgeColor,
   MTB_SIGN,
   MTB_SIGN_LAYER_ID,
   MTB_AREA_LAYER_ID,
@@ -44,6 +46,7 @@ import {
   stressFilters,
   stressOverlayLayers,
 } from "./stressStyle.js";
+import { paintAt } from "./testSupport/paintAt.ts";
 
 type Layer = { id: string; filter?: unknown; type: string; minzoom?: number; paint: Record<string, unknown> };
 type Shape = (typeof MTB_LEVELS)[number];
@@ -91,6 +94,18 @@ test("each level's colour is at least 3:1 from every surface of the base map, wi
   for (const shape of MTB_LEVELS as Shape[]) assert.ok(contrastRatio(shape.color, MTB_HALO.color) >= 4.5, `level ${shape.level} on white`);
 });
 
+// The owner, 2026-12-26: "For shared ATV trails on the map with mountain bike trails, where the map is a line and symbol on
+// white, have that white be a caution yellow."
+test("a trail shared with ATVs has a yellow edge, every other a white one; each line and sign color is 3:1 or more on the yellow", () => {
+  const casings = (mtbTrailLayers("stress") as Layer[]).filter((l) => l.id.includes("casing"));
+  assert.equal(casings.length, 5);
+  for (const casing of casings) {
+    assert.equal(paintAt(casing as never, "line-color", { mtb: true, atv: true }, 14), MTB_ATV_EDGE, casing.id);
+    assert.equal(paintAt(casing as never, "line-color", { mtb: true }, 14), MTB_HALO.color, casing.id);
+  }
+  for (const color of [...(MTB_LEVELS as Shape[]).map((l) => l.color), MTB_TRAIL.color, MTB_TRAIL.strongColor]) assert.ok(contrastRatio(color, MTB_ATV_EDGE) >= 3, `${color}: ${contrastRatio(color, MTB_ATV_EDGE).toFixed(2)}:1`);
+});
+
 test("each level has a trail sign of its own shape, named in words for the legend; the unrated trails a ring", () => {
   assert.deepEqual(
     MTB_LEVELS.map((l: Shape) => [l.level, l.sign, l.pattern]),
@@ -103,9 +118,9 @@ test("each level has a trail sign of its own shape, named in words for the legen
   );
   const signs = mtbSigns(false) as { id: string; level: number | null; shape: string; color: string }[];
   assert.deepEqual(new Set(signs.map((s) => s.shape)).size, signs.length, "no two signs share a shape");
-  assert.deepEqual(signs.at(-1), { id: mtbSignImageId(null), level: null, shape: "ring", color: MTB_TRAIL.color, scale: 1 });
+  assert.deepEqual(signs.at(-1), { id: mtbSignImageId(null), level: null, shape: "ring", color: MTB_TRAIL.color, outline: "#ffffff", scale: 1 });
   const strong = mtbSigns(true) as { id: string; color: string; scale: number }[];
-  assert.deepEqual(strong.at(-1), { id: mtbSignImageId(null, true), level: null, shape: "ring", color: MTB_TRAIL.strongColor, scale: MTB_SIGN.strongScale }, "the switch's darker ring, as the legend's");
+  assert.deepEqual(strong.at(-1), { id: mtbSignImageId(null, true), level: null, shape: "ring", color: MTB_TRAIL.strongColor, outline: "#ffffff", scale: MTB_SIGN.strongScale }, "the switch's darker ring, as the legend's");
   for (const shape of MTB_LEVELS as Shape[]) assert.equal(signs.find((s) => s.level === shape.level)!.color, shape.color);
 });
 
@@ -126,10 +141,10 @@ test("the layer: every white edge, then the unrated line and each level's, all s
         assert.equal(line.minzoom, MTB_MIN_ZOOM);
         const paint = mtbLevelPaint(shape.level, strong);
         assert.deepEqual(line.paint, paint.line);
-        assert.deepEqual(casing.paint, paint.casing);
+        assert.deepEqual(casing.paint, { ...paint.casing, "line-color": mtbEdgeColor });
         assert.equal(line.paint["line-color"], shape.color);
         assert.ok(!("line-dasharray" in line.paint), "a solid line (v0.45.0: no dashes)");
-        assert.equal(casing.paint["line-color"], MTB_HALO.color);
+        assert.equal(paint.casing["line-color"], MTB_HALO.color);
         assert.ok(!("line-dasharray" in casing.paint), "the shared solid white edge");
         const width = line.paint["line-width"] as number;
         assert.equal(width, strong ? MTB_LEVEL.strongWidth : MTB_LEVEL.width);
@@ -209,6 +224,9 @@ test("the signs: one symbol layer over the trails' lines, upright, spaced, givin
     };
     for (const level of [1, 2, 3, 4]) assert.equal(image({ mtb: true, mtb_level: level }), mtbSignImageId(level, strong));
     assert.equal(image({ mtb: true }), mtbSignImageId(null, strong));
+    // Yellow-edged on a trail shared with ATVs.
+    for (const level of [1, 2, 3, 4]) assert.equal(image({ mtb: true, atv: true, mtb_level: level }), mtbSignImageId(level, strong, true));
+    assert.equal(image({ mtb: true, atv: true }), mtbSignImageId(null, strong, true));
   }
   const all = (stressOverlayLayers("stress") as Layer[]).map((l) => l.id);
   for (const id of MTB_LINE_LAYER_IDS) assert.ok(all.indexOf(id) < all.indexOf(MTB_SIGN_LAYER_ID), `${id} under the signs`);

@@ -100,6 +100,7 @@ from pipeline.schema import (
     CAR_FREE_COLUMN,
     FACILITY_COLUMN,
     FACILITY_SHOWN_COLUMN,
+    HAZARD_COLUMN,
     MAP_CLASS_COLUMN,
     MASS_WIDTH_COLUMN,
     METRES_PER_MILE,
@@ -133,7 +134,7 @@ from pipeline.schema import (
     trails_predicate,
     validate_schema_name,
 )
-from routemaker import coverage, flow, sidewalks, unnamed
+from routemaker import coverage, flow, hazards, sidewalks, unnamed
 from routemaker.facility import SHARED_SIDEWALK_PREFIX
 
 from . import ratelimit, tile_cache
@@ -195,7 +196,8 @@ CONTENT_TYPE = "application/vnd.mapbox-vector-tile"
 # 17: a sidewalk's `sidewalk` (SIDEWALK_RULE), which the map leaves to the route.
 # 18: a blazed way with no name carries "Unnamed Trail" and its blaze (`unnamed_blazed`).
 # 19: `car_free_only` no longer on a road the tile holds anyway (a popular one, a long calm run).
-FORMAT_VERSION = 19
+# 20: a mountain-bike trail shared with ATVs carries `atv` (ATV_RULE).
+FORMAT_VERSION = 20
 
 # Five minutes (OWNER-DECISIONS 460.6, "5 min sounds good"): an instance admin's change in
 # the road panel (core.stress_edits) is in the tiles at once (z7-11: core.far_tiles), and other
@@ -520,6 +522,15 @@ ZOOMED_OUT_MTB = f"s.{MTB_ONLY_COLUMN}"
 # says which one set the level (lib/featureHover.ts). Left out where none is mapped: a table built
 # before the rebuild that keeps the scales carries neither, and the card says both as before.
 MTB_SCALE_PROPERTIES = {"mtb_scale": "mtb:scale", "mtb_imba": "mtb:scale:imba"}
+
+# A mountain-bike trail shared with ATVs and dirt bikes: `atv`, true or left out, which the map
+# draws on a yellow edge (the owner, 2026-12-26: "have that white be a caution yellow";
+# frontend/src/stressStyle.js, MTB_ATV_EDGE). From the way's hazards (`routemaker.hazards`), so a
+# trail its own tags open to bikes is marked too; only on a table with both columns.
+ATV_RULE = (
+    f"CASE WHEN s.{MTB_ONLY_COLUMN} "
+    f"AND '{hazards.ATV}' = ANY(string_to_array(s.{HAZARD_COLUMN}, ',')) THEN true END"
+)
 
 # The three columns the long-trails rule reads (OWNER-DECISIONS 375, 377), which the
 # rebuild writes from the OSM route relations and way names
@@ -888,6 +899,8 @@ def tile_sql(
     if optional >= UNNAMED_COLUMNS:
         carried["name"] = MTB_NAME_RULE
         carried[BLAZE_PROPERTY] = MTB_BLAZE_RULE
+    if HAZARD_COLUMN in optional and MTB_ONLY_COLUMN in optional:
+        carried["atv"] = ATV_RULE
     carried["sidewalk"] = sidewalk_rule(optional)
     if TRAIL_TAGS_COLUMN in optional and MTB_LEVEL_COLUMN in optional:
         for name, key in MTB_SCALE_PROPERTIES.items():
@@ -1030,6 +1043,7 @@ def live_state() -> tuple[int | None, frozenset[str], int]:
                     SIDEPATH_NAME_COLUMN,
                     TRAIL_LINK_COLUMN,
                     TRAIL_BLAZE_COLUMN,
+                    HAZARD_COLUMN,
                 ],
                 _table(),
             ],
@@ -1085,6 +1099,8 @@ ETAG_LETTERS = {
     TRAIL_LINK_COLUMN: "j",
     # `y` for a blaze's color (TRAIL_BLAZE_COLUMN): `b` and `c` are the bridge's and car-free's.
     TRAIL_BLAZE_COLUMN: "y",
+    # `q` for the ways' known hazards (ATV_RULE): `h` is the half step's.
+    HAZARD_COLUMN: "q",
 }
 
 
@@ -1096,14 +1112,14 @@ def etag_for(oid: int, optional: frozenset[str] = frozenset(), generation: int =
     # optional columns are in it because a column added to the live table in
     # place (the facility, by hand) changes the tiles but not the table's oid.
     # Each column by a letter of its own, so the tag fits the cache's 64-character
-    # key with all of them (a `+` and one letter each, twenty-five in all: `W/"stress-` and a
-    # ten-digit oid, `+` and twenty-five letters, `-v17"`, 51 characters), in the order of the
+    # key with all of them (a `+` and one letter each, twenty-six in all: `W/"stress-` and a
+    # ten-digit oid, `+` and twenty-six letters, `-v20"`, 52 characters), in the order of the
     # column names.
     carried = "".join(ETAG_LETTERS[column] for column in sorted(optional))
     # And the table's edit generation (`core.stress_edits`), once it has had one: an edit
     # updates rows in place, which changes the tiles and not the oid, so without it a
     # browser's revalidation would be answered 304 for the old tile. `-e` and up to six
-    # digits makes the longest tag 59 characters, inside the cache's 64.
+    # digits makes the longest tag 60 characters, inside the cache's 64.
     edited = f"-e{generation}" if generation else ""
     return f'W/"stress-{oid}{"+" + carried if carried else ""}{edited}-v{FORMAT_VERSION}"'
 

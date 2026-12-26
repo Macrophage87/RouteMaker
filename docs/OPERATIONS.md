@@ -10172,6 +10172,10 @@ Travilah quarry pit off Shady Grove Rd over nine ways tagged only `highway=track
   Code 20-14-8(a) says "a person" needs a permit; whether a cyclist does is unconfirmed: the
   trail authority, 1-800-592-2217.) Open on every graph: an owner's override, a path whose own
   `bicycle` tag is `yes|designated|permissive`, and a path in a bicycle route relation.
+  On the map the trail's white edge and its signs' outline are caution yellow (the owner,
+  2026-12-26), in every ride type: the tiles carry `atv` on a mountain-bike trail whose
+  `segment.hazard` names it (`core.stress_tiles.ATV_RULE`, FORMAT_VERSION 20). Mountain Bike keeps
+  that look at every level, so it never draws one as an ordinary trail to ride, switch on or off.
   `atv=yes` alone does not count (a community's golf-cart paths in Caroline County, MD, carry it
   with no motorcycle tag), and a track, service road or street with ATV tags is left to the
   other rules (Virginia's ATV tracks are `bicycle=designated`). A path whose own tags already

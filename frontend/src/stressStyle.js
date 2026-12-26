@@ -1811,6 +1811,9 @@ export const mtbHides = ["!=", ["get", "mtb"], true];
 /** A mountain-bike trail (the tiles' `mtb`). */
 export const isMtbTrail = ["==", ["get", "mtb"], true];
 
+/** A mountain-bike trail shared with ATVs and dirt bikes (the tiles' `atv`, core/stress_tiles.py ATV_RULE). */
+export const isAtvTrail = ["==", ["get", "atv"], true];
+
 /**
  * The unrated trails' look: a solid brown line (until 2026-10-21 mid-grey, #5f6368; dashed until v0.45.0) on the white
  * edge every mountain-bike trail has (MTB_HALO), with a small brown ring for its sign (MTB_SIGN).
@@ -1839,6 +1842,16 @@ export const MTB_TRAIL = {
  * not-for-routes mark (LTS 4's casing is white in the default and accessible palettes): the signs are (MTB_SIGN).
  */
 export const MTB_HALO = { color: "#ffffff", px: 1.5, strongPx: 2 };
+
+/**
+ * The edge and the signs' outline of a trail shared with ATVs and dirt bikes, in place of the white (the owner,
+ * 2026-12-26: "have that white be a caution yellow"). Every line and sign color is 3:1 or more on it, and the yellow is
+ * never the only cue: the trail's cards say what it is shared with. The shade is our default, unmeasured.
+ */
+export const MTB_ATV_EDGE = "#ffd60a";
+
+/** The trails' edge color on the map: white, or caution yellow on a trail shared with ATVs. */
+export const mtbEdgeColor = ["case", isAtvTrail, MTB_ATV_EDGE, MTB_HALO.color];
 
 /** The white edge's width under a line `width` px wide, plain or with the accessibility switch. */
 function mtbHaloWidth(width, strong) {
@@ -1946,13 +1959,16 @@ export const MTB_SIGN_LAYER_ID = "mtb-trail-signs";
  * The map image of a level's sign, or of the unrated trails' ring (`level` null); `strong`, the accessibility switch's,
  * drawn larger (not scaled up, so it stays sharp) and with the ring in its darker brown.
  */
-export const mtbSignImageId = (level, strong = false) => `mtb-sign-${level ?? "u"}${strong ? "-strong" : ""}`;
-/** Every sign the map draws, plain or with the switch: each level's shape and colour, then the unrated ring. */
-export function mtbSigns(strong = accessibilityOn()) {
-  const scale = mtbSignSize(strong);
+export const mtbSignImageId = (level, strong = false, atv = false) => `mtb-sign-${level ?? "u"}${atv ? "-atv" : ""}${strong ? "-strong" : ""}`;
+/**
+ * Every sign the map draws, plain or with the switch: each level's shape and colour, then the unrated ring; outlined in
+ * white, or (`atv`) in the yellow of a trail shared with ATVs.
+ */
+export function mtbSigns(strong = accessibilityOn(), atv = false) {
+  const look = { outline: atv ? MTB_ATV_EDGE : MTB_SIGN.outlineColor, scale: mtbSignSize(strong) };
   return [
-    ...MTB_LEVELS.map((l) => ({ id: mtbSignImageId(l.level, strong), level: l.level, shape: l.sign, color: l.color, scale })),
-    { id: mtbSignImageId(null, strong), level: null, shape: "ring", color: strong ? MTB_TRAIL.strongColor : MTB_TRAIL.color, scale },
+    ...MTB_LEVELS.map((l) => ({ id: mtbSignImageId(l.level, strong, atv), level: l.level, shape: l.sign, color: l.color, ...look })),
+    { id: mtbSignImageId(null, strong, atv), level: null, shape: "ring", color: strong ? MTB_TRAIL.strongColor : MTB_TRAIL.color, ...look },
   ];
 }
 
@@ -2178,9 +2194,10 @@ export function mtbSignLayers(sourceId = "stress", when = DEFAULT_WHEN, strong =
   ];
 }
 
-/** The signs' layer's `icon-image`: each level's sign, else the ring, in the switch's set (mtbSignImageId). */
+/** The signs' layer's `icon-image`: each level's sign, else the ring, in the switch's set, yellow-edged on an ATV trail (mtbSignImageId). */
 export function mtbSignImage(strong = accessibilityOn()) {
-  return ["match", ["get", "mtb_level"], ...MTB_LEVELS.flatMap((l) => [l.level, mtbSignImageId(l.level, strong)]), mtbSignImageId(null, strong)];
+  const set = (atv) => ["match", ["get", "mtb_level"], ...MTB_LEVELS.flatMap((l) => [l.level, mtbSignImageId(l.level, strong, atv)]), mtbSignImageId(null, strong, atv)];
+  return ["case", isAtvTrail, set(true), set(false)];
 }
 
 /** The signs' scale: larger with the accessibility switch (drawn so in the map's images and the legend's swatches). */
@@ -2198,8 +2215,8 @@ export function mtbTrailLayers(sourceId = "stress", when = DEFAULT_WHEN, strong 
   const filters = stressFilters(when);
   const base = { type: "line", source: sourceId, "source-layer": STRESS_TILE_LAYER, minzoom: MTB_MIN_ZOOM };
   return [
-    { id: MTB_TRAIL_CASING_LAYER_ID, ...base, filter: filters[MTB_TRAIL_CASING_LAYER_ID], paint: mtbTrailHaloPaint(strong) },
-    ...MTB_LEVELS.map(({ level }) => ({ id: mtbLevelCasingLayerId(level), ...base, filter: filters[mtbLevelCasingLayerId(level)], paint: mtbLevelPaint(level, strong).casing })),
+    { id: MTB_TRAIL_CASING_LAYER_ID, ...base, filter: filters[MTB_TRAIL_CASING_LAYER_ID], paint: { ...mtbTrailHaloPaint(strong), "line-color": mtbEdgeColor } },
+    ...MTB_LEVELS.map(({ level }) => ({ id: mtbLevelCasingLayerId(level), ...base, filter: filters[mtbLevelCasingLayerId(level)], paint: { ...mtbLevelPaint(level, strong).casing, "line-color": mtbEdgeColor } })),
     { id: MTB_TRAIL_LAYER_ID, ...base, filter: filters[MTB_TRAIL_LAYER_ID], paint: mtbTrailPaint(strong) },
     ...MTB_LEVELS.map(({ level }) => ({ id: mtbLevelLayerId(level), ...base, filter: filters[mtbLevelLayerId(level)], paint: mtbLevelPaint(level, strong).line })),
   ];
@@ -2272,11 +2289,12 @@ function stressFiltersOf(when, showHighLanes, routableMtb) {
   // A level (the Mountain Bike ride type, slice 6): the trails up to it are routable, the harder ones are not.
   const upTo = typeof routableMtb === "number" ? routableMtb : null;
   // Below MTB_MIN_ZOOM the overview line draws them (MTB_OVERVIEW_LAYER_ID), so no routable layer does.
-  const hidden = upTo !== null ? [["any", mtbHides, ["all", mtbWithin(upTo), [">=", ["zoom"], MTB_MIN_ZOOM]]]] : routableMtb ? [] : [mtbHides];
+  // Nor a trail shared with ATVs, whose yellow edge is only in the trails' own look (2026-12-26), ATV trails on or off.
+  const hidden = upTo !== null ? [["any", mtbHides, ["all", mtbWithin(upTo), ["!", isAtvTrail], [">=", ["zoom"], MTB_MIN_ZOOM]]]] : routableMtb ? [] : [mtbHides];
   // The not-for-routes lines: the mountain-bike trails, or nothing once they are routable (or, at a level,
-  // only the trails above it). The signs mark every one of them; the brown line and its white edge
+  // only the trails above it and those shared with ATVs). The signs mark every one of them; the brown line and its white edge
   // the unrated ones (no `mtb_level`), and each level's white edge and line the trails of that level (456).
-  const off = upTo !== null ? [["!", mtbWithin(upTo)]] : routableMtb ? [["boolean", false]] : [];
+  const off = upTo !== null ? [["any", ["!", mtbWithin(upTo)], isAtvTrail]] : routableMtb ? [["boolean", false]] : [];
   // The overview line: every mountain-bike trail, in the Mountain Bike ride type alone (its layer's zooms are z7-11).
   filters[MTB_OVERVIEW_LAYER_ID] = upTo !== null ? ["all", drawnAt(when), isMtbTrail] : ["boolean", false];
   filters[MTB_SIGN_LAYER_ID] = ["all", drawnAt(when), isMtbTrail, ...off];
