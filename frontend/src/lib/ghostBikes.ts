@@ -13,7 +13,7 @@ import { t } from "./i18n.ts";
 import { MAP_LABEL_FONT } from "./mapGlyphs.ts";
 import { hexToRgb, nearPath, rasterise, type Pt, type Raster } from "./stationIcons.ts";
 import type { SpotRow } from "./spotNearby.ts";
-import { safeWebsite, type StopCardWords } from "./stopCard.ts";
+import { aboutElement, safeWebsite, type StopCardWords } from "./stopCard.ts";
 
 export interface GhostBike {
   id: string;
@@ -71,12 +71,7 @@ function aboutAndLinks(g: GhostBike): HTMLElement | undefined {
   });
   if (!g.a && links.length === 0) return undefined;
   const more = document.createElement("div");
-  if (g.a) {
-    const about = document.createElement("p");
-    about.lang = "en";
-    about.textContent = g.a;
-    more.appendChild(about);
-  }
+  if (g.a) more.appendChild(aboutElement(g.a));
   for (const link of links) {
     const row = document.createElement("div");
     row.className = "station-actions place-card-actions";

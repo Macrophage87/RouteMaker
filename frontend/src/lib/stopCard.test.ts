@@ -39,7 +39,7 @@ test("food: kind, open now, then how far; the website kept", () => {
 test("a sight's hours say when it opens; a sight's detour is said", () => {
   const place = { id: "n2", lon: -77, lat: 38.9, category: "museum" as const, name: "Gallery", hours: "Tu-Su 10:00-17:00; PH off" };
   const words = sightWords(place, NOON, { place, metres: 0, detour: { alongM: 1609, offM: 200, extraM: 600 } });
-  assert.deepEqual(words.lines, ["Museum or gallery.", "Closed now · opens 10 AM tomorrow.", "+0.4 mi (0.6 km) detour."]);
+  assert.deepEqual(words.lines, ["Museum.", "Closed now · opens 10 AM tomorrow.", "+0.4 mi (0.6 km) detour."]);
 });
 
 test("a repair stand's kit and fee, and a nearest place's details and distance", () => {

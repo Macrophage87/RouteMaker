@@ -10389,7 +10389,9 @@ summary.closure-notices-heading {
 .place-card-actions a {
   display: inline-flex;
   align-items: center;
-  padding: 0 8px;
+  justify-content: center;
+  min-width: 44px;
+  padding: 0 4px;
 }
 .bikeshare-operator .toggle {
   display: flex;
@@ -12669,6 +12671,8 @@ span.route-sketch {
   position: sticky;
   bottom: 0;
   background: var(--bg);
+  /* The X's strip is above it: the row's full width keeps it to fewer lines, and leaves more words in view. */
+  margin-right: -34px;
   padding: 4px 0;
 }
 
