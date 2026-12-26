@@ -1301,7 +1301,7 @@ export const CATALOG: Readonly<Record<string, string>> = {
   "Show all {count}": "全部顯示（{count}）",
   "Also show": "一齊顯示",
   "Climbs": "上斜",
-  "From zoom {zoom}. Changes no route.": "由縮放 {zoom} 開始。唔會改任何路線。",
+  "Zoom in for smaller climbs. Changes no route.": "放大可以睇到較細嘅上坡。唔會改任何路線。",
   "Some on": "部分打開咗",
   "Some on: {layers}.": "部分打開咗：{layers}。",
   "{title} layers": "{title}圖層",
