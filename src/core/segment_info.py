@@ -2031,9 +2031,8 @@ def _setting_fact(row: dict) -> dict | None:
                 f"{setting.BAND_WORDS[band]}: {near_people} people and {near_jobs} jobs "
                 "within half a mile of a spot here",
                 RECORD,
-                CENSUS_PEOPLE_JOBS,
-                str(setting.BLOCKS_YEAR),
-                f"{SETTING_DETAIL}{homes_words} {level_reads}".strip(),
+                CENSUS_PEOPLE_JOBS,  # names both years itself, so no date
+                detail=f"{SETTING_DETAIL}{homes_words} {level_reads}".strip(),
                 input_=urban is not None,
             )
     if urban is None:
@@ -2301,6 +2300,8 @@ def card_fact(found: dict) -> dict:
                 detail = f"{usual[:1].upper()}{usual[1:]}. {detail}"
     elif id_ == "setting":
         value = value.replace(" of a spot here", "")
+        # "under 10 people and about 20 jobs" keeps its "about": "under" is not said of both.
+        value = re.sub(r"(about [\d,]+ people) and about ", r"\1, ", value)
     label = _CARD_LABELS.get(id_, found["label"])
     return {**found, "label": label, "value": value, "detail": detail}
 

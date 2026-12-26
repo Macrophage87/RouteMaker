@@ -40,7 +40,7 @@ function inOrder(text: string, parts: string[]) {
 
 test("a road: the level, a line a fact, bike access, then the raters' words as they wrote them", async () => {
   const screen = await card(ROAD);
-  inOrder(screen.text(), ["LTS 4", "3 each way", "30 mph (48 km/h)", "Not counted; about 1,200", "estimated", "Allowed", WHY, "Details and sources", "Urban"]);
+  inOrder(screen.text(), ["LTS 4", "3 each way", "30 mph (48 km/h)", "Not counted; about 1,200", "estimated", "Urban", "Allowed", WHY, "Details and sources"]);
   await click(screen.button("About Vehicles a day"));
   assert.match(screen.text(), /DDOT count, 2024\. Usually 400 to 3,000\./);
 });

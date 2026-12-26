@@ -312,7 +312,8 @@ def test_the_setting_line_names_the_band_and_the_people_and_jobs_behind_it():
         == "Urban: about 2,600 people and about 650 jobs within half a mile of a spot here"
     )
     assert fact["source"] == "U.S. Census Bureau (2020 people, 2023 jobs)"
-    assert fact["date"] == "2020"
+    # The source names both years, so no date follows it on the card.
+    assert fact["date"] is None
     assert "never changes the level" in fact["detail"]
     assert "Homes nearby: under 10." in fact["detail"]
     assert "inside a Census urban area" in fact["detail"]
@@ -348,6 +349,16 @@ def test_an_empty_place_says_under_ten_and_reads_remote():
         == "Remote: under 10 people and under 10 jobs within half a mile of a spot here"
     )
     assert "outside a Census urban area" in fact["detail"]
+
+
+def test_the_card_says_the_people_and_jobs_in_fewer_words():
+    def said(people, jobs):
+        return si.card_fact(by_id(si.road_facts(counted(people, jobs)))["setting"])["value"]
+
+    assert said(2_600, 650) == "Urban: about 2,600 people, 650 jobs within half a mile"
+    assert said(0, 3) == "Remote: under 10 people and under 10 jobs within half a mile"
+    # "under" is never read as covering a counted number.
+    assert said(0, 20).startswith("Remote: under 10 people and about ")
 
 
 def test_without_counts_the_line_says_urban_or_rural_as_before():
