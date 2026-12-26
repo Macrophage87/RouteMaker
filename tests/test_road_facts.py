@@ -315,10 +315,11 @@ def test_the_setting_line_names_the_band_and_the_people_and_jobs_behind_it():
     # The source names both years, so no date follows it on the card.
     assert fact["date"] is None
     assert fact["detail"] == (
-        "Counts are the average along this road. People and jobs a square mile: remote under 50, "
-        "rural under 500, suburban under 4,000, urban above that; dense core, 25,000 jobs or more. "
-        "Water counts as empty land. Homes nearby: under 10. The level reads only urban or rural: "
-        "urban here, inside a Census urban area."
+        "Counts are for an average half-mile circle (0.8 square miles) along this road. People "
+        "and jobs a square mile: remote under 50, rural under 500, suburban under 4,000, urban "
+        "above that; dense core, 25,000 jobs or more. Water counts as empty land. Homes nearby: "
+        "under 10. These bands never change the level, which counts this road as urban: inside a "
+        "Census urban area."
     )
     # Still an input: the urban/rural switch the level reads is part of the line.
     assert fact["input"] is True
@@ -375,4 +376,4 @@ def test_counts_without_the_urban_flag_are_shown_but_not_an_input():
     fact = by_id(si.road_facts(row))["setting"]
     assert fact["value"].startswith("Urban:")
     assert fact["input"] is False
-    assert fact["detail"].endswith("This never changes the level.")
+    assert fact["detail"].endswith("These bands never change the level.")

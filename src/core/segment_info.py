@@ -1922,9 +1922,9 @@ ATTR_SHORT = {
 CENSUS_URBAN = "U.S. Census urban areas (2020)"
 CENSUS_PEOPLE_JOBS = f"U.S. Census Bureau ({setting.BLOCKS_YEAR} people, {setting.LODES_YEAR} jobs)"
 SETTING_DETAIL = (
-    "Counts are the average along this road. People and jobs a square mile: remote under 50, "
-    "rural under 500, suburban under 4,000, urban above that; dense core, 25,000 jobs or more. "
-    "Water counts as empty land."
+    "Counts are for an average half-mile circle (0.8 square miles) along this road. People and "
+    "jobs a square mile: remote under 50, rural under 500, suburban under 4,000, urban above "
+    "that; dense core, 25,000 jobs or more. Water counts as empty land."
 )
 PCI_SOURCE = "DDOT pavement survey"
 PCI_SOURCE_LONG = "DDOT Pavement Condition Index (DC GIS), FY-25 survey"
@@ -2003,9 +2003,11 @@ def _setting_fact(row: dict) -> dict | None:
     area the level reads."""
     urban = row.get("road_urban")
     level_reads = {
-        True: "The level reads only urban or rural: urban here, inside a Census urban area.",
-        False: "The level reads only urban or rural: rural here, outside a Census urban area.",
-    }.get(urban, "This never changes the level.")
+        True: "These bands never change the level, which counts this road as urban: inside a Census "
+        "urban area.",
+        False: "These bands never change the level, which counts this road as rural: outside a Census "
+        "urban area.",
+    }.get(urban, "These bands never change the level.")
     sq_mi = row.get("setting_sq_mi")
     people, jobs = row.get("setting_people"), row.get("setting_jobs")
     if sq_mi and people is not None and jobs is not None:

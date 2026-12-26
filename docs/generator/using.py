@@ -1130,7 +1130,7 @@ allowed. An estimate says "estimated". {next_map("0.48.0", "From the next map up
 changes the level.</li>
 <li><strong>Setting:</strong> how built up it is, such as "Suburban: about 1,600 people, 390 jobs within half a
 mile" (from the 2020 Census and the Census Bureau's job counts). {next_map("0.47.0", "Outside the DC to Baltimore area the counts come with the next map update; until then the line there says just Urban or Rural.", "Where a road has no counts, the line says just Urban or Rural.")}
-The level reads only urban or rural, from Census urban areas {c("census")}.</li>
+The band never changes the level, which reads just urban or rural here, from Census urban areas {c("census")}.</li>
 <li><strong>Why:</strong> the raters' own words, under the facts. On a path or an Avoid road they are under the level.</li>
 <li><strong>How sure it is:</strong> "Strong evidence: 4 of 5 from records", or Some or Thin evidence, with a filled
 mark for each fact from a record and a hollow one for each estimate (our defaults, unmeasured).</li>
