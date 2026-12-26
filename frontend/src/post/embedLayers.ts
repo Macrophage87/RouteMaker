@@ -12,7 +12,7 @@ import { routeClasses } from "../lib/routeColours.ts";
 import { ROUTE_SOURCE, type RouteLineMap, addRouteLine } from "../lib/routeLine.ts";
 import { registerStressProtocol } from "../lib/stressProtocol.ts";
 import { type TopoMap, syncTopoLines } from "../lib/topoLines.ts";
-import { DEFAULT_WHEN, currentTiers, setMtbTrails } from "../stressStyle.js";
+import { DEFAULT_WHEN, setMtbTrails } from "../stressStyle.js";
 import type { EmbedData } from "./embedData.ts";
 
 function addLayers(map: maplibregl.Map, layers: readonly EmbedLayer[]): void {
@@ -34,21 +34,21 @@ export function drawLook(map: maplibregl.Map, data: EmbedData, layers: readonly 
   setRouteSections(map as unknown as RouteSectionsMap, route, false);
 }
 
-/** What the colors mean, calmest first. */
+/** What the colors mean, calmest first, each as the route draws it. */
 export function stressKey(doc: Document): HTMLElement {
   const key = doc.createElement("p");
   key.className = "key";
   key.append("Traffic stress:");
-  const add = (words: string, color: string, edge: string) => {
+  const words: Partial<Record<string, string>> = { path: "Off-road path", 1: "1 calm", 2: "2", 3: "3", 4: "4 busy", 5: "Best avoided" };
+  for (const { key: name, color, halo, ring } of routeClasses()) {
+    const label = words[name];
+    if (!label) continue;
     const item = doc.createElement("span");
     const swatch = doc.createElement("i");
     swatch.style.backgroundColor = color;
-    swatch.style.borderColor = edge;
-    item.append(swatch, words);
+    swatch.style.borderColor = name === "path" ? color : (ring ?? halo);
+    item.append(swatch, label);
     key.append(item);
-  };
-  const path = routeClasses().find(({ key: name }) => name === "path");
-  if (path) add("Off-road path", path.color, path.color);
-  for (const { tier, color, casing } of currentTiers()) add({ 1: "1 calm", 4: "4 busy", 5: "Avoid" }[tier as number] ?? String(tier), color, casing === "#ffffff" ? "#1c1917" : casing);
+  }
   return key;
 }

@@ -28,6 +28,7 @@ function pinElement({ text, label, kind }: EmbedPin): HTMLElement {
 
 function draw(host: HTMLElement, data: EmbedData): void {
   const layers = embedLayers(window.location.search);
+  // Before the map, which fits the route to the room the key leaves.
   if (layers.includes("stress") || data.route?.stress_spans?.length) host.after(stressKey(document));
   const map = new maplibregl.Map({
     container: host,
@@ -58,7 +59,8 @@ export function start(doc: Document = document): void {
   try {
     draw(host, data);
   } catch {
-    // No WebGL.
+    // No WebGL: the picture, which has no stress colors.
+    doc.querySelector(".key")?.remove();
     const picture = doc.createElement("img");
     picture.src = data.picture;
     picture.alt = "Map of the route";

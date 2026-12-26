@@ -6787,8 +6787,8 @@ Tests: `lib/sidebar.test.ts`.
 - **Since v0.33.0** (the owner's call on the 2026-12-02 review) every way to share a route is a choice of one
   Share button beside Start (`app/ShareMenu.tsx`): Plan's Share route (which copies the link where there is no
   share sheet; Copy link went), Share ride, Share live, Share as image and (v0.53.0) Copy embed code
-  (`lib/embedCode.ts`; the page it frames is `core/route_embed.py`, drawn by `post/embedLayers.ts` with the app's own
-  route line, `lib/routeLine.ts`, and layers), with how long the
+  (`lib/embedCode.ts`; the page it frames is `core/route_embed.py`, drawn by `post/embedLayers.ts` with the
+  app's route line (`lib/routeLine.ts`) and layers), with how long the
   link is kept under them; Go's Send link and Share live. The Save & load sheet and Save's saved line no longer have
   Share buttons.
   What follows is the history of each.

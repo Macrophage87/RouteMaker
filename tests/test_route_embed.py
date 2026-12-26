@@ -109,7 +109,17 @@ def test_it_sends_the_ratings_the_line_is_drawn_from_and_no_words_of_the_answer(
     assert {key: look["stress_spans"][0][key] for key in span} == span
     assert look["road_hazards"] == [{"from_m": 5, "to_m": 9, "kinds": ["rails"]}]
     assert "Elm Road" not in page.content.decode()
-    # An opened file's route has no ratings: the plain line.
+    # A Mass Ride's rider capacity is left out, so the line is in the key's stress colors.
+    mass = row(answer={"stress_spans": [{**span, "rpm": 90}]})
+    assert "rpm" not in data_of(get(f"/embed/{mass.pk}"))["route"]["stress_spans"][0]
+    # An opened file's ratings may be along another line than the file's.
+    opened = row(source="gpx", answer={"stress_spans": [span]})
+    assert data_of(get(f"/embed/{opened.pk}"))["route"] == {}
+    # Junk a hand-made share may hold.
+    junk = row(answer={"stress_spans": ["x", {}, span], "road_hazards": [{"from_m": 1}]})
+    look = data_of(get(f"/embed/{junk.pk}"))["route"]
+    assert len(look["stress_spans"]) == 1 and look["road_hazards"] == []
+    # A route with no answer: the plain line.
     assert data_of(get(f"/embed/{row(answer=None).pk}"))["route"] == {}
 
 

@@ -1326,8 +1326,8 @@ What the edge does with it (Caddyfile, `@frontend`):
   One of those, `/embed/<id>` (a shared route's map, `core/route_embed.py`), is the
   only page another site may frame: its policy says `frame-ancestors *` and it sends
   no `X-Frame-Options`. Neither edge may add a framing header of its own to it. An
-  embed fails while the beta's password is on: the page, its script and its base
-  map are behind it.
+  embed fails while the beta's password is on: the page, its script and its map
+  data are behind it.
 - `Referrer-Policy: same-origin`. MapLibre fetches the archive, the glyphs and
   the sprites on the page's own thread, and `/basemap/*` answers only a request
   whose `Origin` or `Referer` is this site (docs/OPERATIONS.md, "What the edge

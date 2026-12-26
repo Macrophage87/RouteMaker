@@ -14,7 +14,7 @@ import type { SaveBody } from "./savedRoutes.ts";
 import { previewImageOk } from "./sharedRoutes.ts";
 
 export const EMBED_LABEL = (): string => t("Copy embed code");
-export const EMBED_HINT = (): string => t("A map for your website, with your stress, trail and topo layers.");
+export const EMBED_HINT = (): string => t("For your website, with stress, trails and topo if on.");
 export const EMBED_COPIED = (): string => t("Embed code copied. Paste it into your page's HTML.");
 export const EMBED_COPY_FAILED = (): string => t("Could not copy the code. Select it below and copy it.");
 export const EMBED_HOME = (): string => t("Routes that start, end or stop at Home can't be embedded.");

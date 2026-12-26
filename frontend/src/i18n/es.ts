@@ -1426,7 +1426,7 @@ export const ES: Readonly<Record<string, string>> = {
   "Share as image": "Compartir como imagen",
   "Copy embed code": "Copiar código para insertar",
   "Embed code": "Código para insertar",
-  "A map for your website, with your stress, trail and topo layers.": "Un mapa para su sitio web, con sus capas de estrés, senderos y topografía.",
+  "For your website, with stress, trails and topo if on.": "Para su sitio web, con estrés, senderos y topografía si están activados.",
   "Embed code copied. Paste it into your page's HTML.": "Código copiado. Péguelo en el HTML de su página.",
   "Could not copy the code. Select it below and copy it.": "No se pudo copiar el código. Selecciónelo abajo y cópielo.",
   "Routes that start, end or stop at Home can't be embedded.": "Las rutas que empiezan, terminan o paran en Casa no se pueden insertar.",
