@@ -383,7 +383,7 @@ class Beta:
         self.rig, self.root = rig, root
         self.live, self.data, self.state = root / "src", root / "data", root / "state"
         self.incoming = incoming or root / "incoming"
-        self.log, self.root_dir = root / "compose.log", root / "root-part"
+        self.log = root / "compose.log"
         shutil.copytree(rig.root / "site", self.live)
         write(
             self.live / ".env",
@@ -418,14 +418,13 @@ class Beta:
             "CLOUD_ROUTER_WAIT_S": "0",
             "CLOUD_NOW_HM": "1500",
             "CLOUD_SYNC_WAIT_S": "1",
-            "CLOUD_ROOT_DIR": str(self.root_dir),
             "RM_CD_PAVED_MIN_MIB": "0",
             **more,
         }
 
-    def run(self, *args: str, through: str | None = None, as_user=(), **more: str):
+    def run(self, *args: str, through: str | None = None, **more: str):
         done = subprocess.run(
-            [*as_user, *self.command(*args)],
+            self.command(*args),
             env=self.env(through, **more),
             capture_output=True,
             text=True,
@@ -484,9 +483,7 @@ class Beta:
 
 @pytest.fixture(scope="module")
 def rig(tmp_path_factory):
-    # Under / rather than pytest's own 0700 folder, so another user can reach it (--no-sudo).
-    root = Path(f"/tmp/rm-rehearsal-{uuid.uuid4().hex[:8]}")
-    root.mkdir(mode=0o755)
+    root = tmp_path_factory.mktemp("rehearsal")
     rig = Rig(root)
     try:
         rig.start()
@@ -527,7 +524,7 @@ def test_a_download_that_drops_carries_on_and_changes_nothing_served(rig) -> Non
     assert "the download stopped; carrying on" in done.stdout
     assert "Test 4 of 4" in done.stdout and "import-result: PASSED" in done.stdout
     assert "MB/s" in done.stdout and "verified in" in done.stdout
-    assert "add --set-areas" in done.stdout, "the new area is said before the swap"
+    assert "will refuse" not in done.stdout, "a new area is no reason to refuse"
     assert beta.untouched(before)
 
 
@@ -659,7 +656,7 @@ def test_another_releases_map_is_refused_before_the_download(rig) -> None:
 def ready(rig):
     """A beta with the bundle downloaded, for the refusals: each leaves it as it was."""
     beta = rig.beta()
-    done = beta.run("--set-areas")
+    done = beta.run()
     assert done.returncode == 0, done.said
     return beta
 
@@ -668,26 +665,25 @@ def test_what_the_swap_refuses_changes_nothing(rig, ready) -> None:
     before = ready.tree()
     swap = lambda *a, **e: ready.run("--swap", *a, **e)  # noqa: E731
 
-    assert "is not for the map" in swap("--go", "0" * 12, "--set-areas").stderr
-    assert "no owner's go" in swap("--set-areas").stderr
-    assert "add --set-areas" in swap(*ready.go).stderr
-    assert "nightly backup" in swap(*ready.go, "--set-areas", CLOUD_NOW_HM="0610").stderr
+    assert "is not for the map" in swap("--go", "0" * 12).stderr
+    assert "no owner's go" in swap().stderr
+    assert "nightly backup" in swap(*ready.go, CLOUD_NOW_HM="0610").stderr
 
     env = ready.live / ".env"
     text = env.read_text()
     env.write_text(text.replace(HOME_AREAS, f"{HOME_AREAS},west-virginia"))
-    assert "it has no west-virginia" in swap(*ready.go, "--set-areas").stderr
+    assert "it has no west-virginia" in swap(*ready.go).stderr
     env.write_text(text)
 
     known = ready.live / "src/config/areas/pennsylvania-south-jersey.json"
     known.rename(known.with_suffix(".away"))
-    assert "this release does not know the area" in swap(*ready.go, "--set-areas").stderr
+    assert "this release does not know the area" in swap(*ready.go).stderr
     known.with_suffix(".away").rename(known)
 
     link = ready.data / "tiles/standard/current"
     link.unlink()
     link.symlink_to("20270201T000000Z")
-    assert "is older than the one the beta serves" in swap(*ready.go, "--set-areas").stderr
+    assert "is older than the one the beta serves" in swap(*ready.go).stderr
     link.unlink()
     link.symlink_to(OLD)
 
@@ -697,7 +693,7 @@ def test_what_the_swap_refuses_changes_nothing(rig, ready) -> None:
 def test_a_swap_stopped_twice_is_finished_by_the_same_command(rig, ready) -> None:
     before = ready.tree()
     held = subprocess.Popen(
-        ready.command("--set-areas", *ready.go, "--swap"),
+        ready.command(*ready.go, "--swap"),
         env=ready.env(),
         start_new_session=True,
         stdout=subprocess.DEVNULL,
@@ -722,31 +718,34 @@ def test_a_swap_stopped_twice_is_finished_by_the_same_command(rig, ready) -> Non
     reader.stdin.flush()
     time.sleep(1)
     half = ready.run(
-        "--set-areas", *ready.go, "--swap",
+        *ready.go, "--swap",
         RECEIVE_DATA_LOCK_TIMEOUT_MS="200", RECEIVE_DATA_SWAP_TRIES="2",
     )  # fmt: skip
     reader.communicate("COMMIT;\n")
     assert half.returncode == 2 and "db --update-data failed" in half.stderr, half.said
     assert ready.map_served() == OLD and ready.areas() == HOME_AREAS
-    assert "place search: 10 of 10" in half.stdout, "one search in each box of the new areas"
+    said = "This map adds pennsylvania-south-jersey. The swap turns it on."
+    assert half.stdout.index(said) < half.stdout.index("staging the new database tables")
+    assert "place search:" not in half.stdout, "the old map's place search is still served"
 
     # Whatever the hour: the graphs are in, so waiting for the backup would be worse.
-    done = ready.run("--set-areas", *ready.go, "--swap", CLOUD_NOW_HM="0610")
+    done = ready.run(*ready.go, "--swap", CLOUD_NOW_HM="0610")
 
     assert done.returncode == 0, done.said
     ready.is_new()
+    assert "place search: 10 of 10" in done.stdout, "one search in each box of the new areas"
     calls = ready.log.read_text()
     assert calls.index("restart valhalla-weekend") < calls.index("up -d api worker")
     assert calls.index("up -d api worker") < calls.index("predraw_stress_tiles")
 
     # Run once more by mistake: the same map again, with nothing lost.
-    assert ready.run("--set-areas", *ready.go, "--swap").returncode == 0
+    assert ready.run(*ready.go, "--swap").returncode == 0
     assert ready.map_served() == NEW and ready.areas() == NEW_AREAS
 
 
 def test_an_api_that_does_not_take_the_new_areas_gets_the_old_ones_back(rig) -> None:
     beta = rig.beta()
-    assert beta.run("--set-areas").returncode == 0
+    assert beta.run().returncode == 0
     wrapper = beta.live / "scripts/beta/beta-compose.sh"
     # The api is well only with the old areas.
     known = f'grep -q "^RM_COVERAGE_AREAS={HOME_AREAS}$" "{beta.live}/.env"'
@@ -756,54 +755,8 @@ def test_an_api_that_does_not_take_the_new_areas_gets_the_old_ones_back(rig) -> 
     )
     wrapper.write_text(text)
 
-    done = beta.run("--set-areas", *beta.go, "--swap", CLOUD_API_WAIT_S="1")
+    done = beta.run(*beta.go, "--swap", CLOUD_API_WAIT_S="1")
 
     assert done.returncode == 1, done.said
     assert "is served with the old areas" in done.stdout and "installed. Wait" not in done.stdout
     assert beta.map_served() == NEW and beta.areas() == HOME_AREAS
-
-
-def test_the_owners_one_sudo_then_a_swap_that_needs_none(rig) -> None:
-    if os.geteuid() != 0:
-        pytest.skip("the direct-to-beta rehearsal needs root to try another user")
-    beta = rig.beta()
-    docker_group = Path("/var/run/docker.sock").stat().st_gid
-    login = ["setpriv", "--reuid", "12345", "--regid", "12345", "--groups", str(docker_group)]
-    home = rig.root / "home"
-    home.mkdir(exist_ok=True)
-    home.chmod(0o777)
-    beta.incoming.mkdir()
-    beta.log.touch()
-    for path in (beta.incoming, beta.state, beta.live, beta.log, beta.root):
-        subprocess.run(["chown", "-R" if path != beta.root else "-h", "12345", path], check=True)
-    down = beta.run("--set-areas", as_user=login)
-    assert down.returncode == 0, down.said
-    line = next(s for s in down.stdout.splitlines() if "the owner first pastes: sudo " in s)
-    assert "--root-wait" in line and "--set-areas" in line
-    before = beta.tree()
-
-    none = beta.run("--no-sudo", "--set-areas", *beta.go, "--swap", as_user=login)
-    assert none.returncode == 2 and "no job is waiting" in none.stderr
-    assert beta.untouched(before)
-
-    # The owner starts it, thinks better of it, and starts it again.
-    assert beta.run("--root-wait", "--set-areas").returncode == 0
-    second = beta.run("--root-wait", "--set-areas")
-    assert second.returncode == 2 and "waiting or running already" in second.stderr
-    (beta.state / "map-files.go").write_text("stop\n")
-    for _ in range(50):
-        if (beta.root_dir / "rc").exists():
-            break
-        time.sleep(0.1)
-    assert (beta.root_dir / "rc").read_text() == "99\n" and beta.untouched(before)
-    (beta.state / "map-files.go").unlink()
-    started = beta.run("--root-wait", "--set-areas")
-    assert started.returncode == 0 and "You can close this window" in started.stdout
-
-    done = beta.run("--no-sudo", "--set-areas", *beta.go, "--swap", as_user=login)
-
-    assert done.returncode == 0, done.said + (beta.root_dir / "log").read_text()
-    beta.is_new()
-    dumps = list((beta.state / "cd/backups").glob("pre-update-*.dump"))
-    assert len(dumps) == 1 and dumps[0].stat().st_uid == 12345
-    assert not (beta.root_dir / "ready").exists()

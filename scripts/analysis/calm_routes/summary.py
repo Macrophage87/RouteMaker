@@ -171,7 +171,7 @@ def write(meta, new, old, run: str, wanted: int, old_failed: bool) -> str:
             "",
         ]
     else:
-        out += ["No place stands out under both readings of LTS 2.5; ranked.csv has every fix.", ""]
+        out += ["No place stands out under both readings of LTS 2.5; ranked.csv has the rest.", ""]
     out += ["## By where the trip starts", ""]
     was = {r["county"]: r for r in old["places"]["counties"]} if old else {}
     head = ["Home in", "Trips", "Calm if 2.5 is busy", "Calm if 2.5 is calm"]
@@ -203,9 +203,10 @@ def write(meta, new, old, run: str, wanted: int, old_failed: bool) -> str:
         "",
         "## Files",
         "",
-        "ranked.csv and ranked.geojson (every fix, ranked), map.png, detours.csv and detours/ (the "
-        "calm way around each place today), logs/."
-        + (" The old map's own files are in old-map/." if old else ""),
+        "ranked.csv (every fix worth 40 trips or more), ranked.geojson (the top places), map.png, "
+        "detours.csv and detours/ (the calm way around each place today), logs/."
+        + (" The old map's own files are in old-map/." if old else "")
+        + " All are deleted from the bucket after 14 days.",
         "",
         f"Census homes 2020, jobs {meta['lodes_year']}; places within {meta['buffer_mi']:g} mi "
         "count as ends. Map data © OpenStreetMap contributors (ODbL).",

@@ -22,7 +22,6 @@
 #   auto-release.sh hold vX.Y.Z [REASON]   keep a tag from being deployed (after a rollback by hand)
 #   auto-release.sh ship-held vX.Y.Z [--map RUN_URL | --no-map] [--accept] [--allow-sha-mismatch]
 #                                     [--go CODE] [--accept-later-overrides] [--allow-older-map]
-#                                     [--set-areas]
 #                                     [--junction-ratings] [--dry-run]
 #                                     the owner's one command for any held release: its code through
 #                                     the agent's deploy, then the cloud run's map if it needs one
@@ -875,15 +874,15 @@ hup_rolls_back=0
 # run's log. rollback-map is named only once the swap was committed: before that `live_old` is the
 # map before the served one, and it would go one map too far back.
 map_line() { # [swap]: the command that downloads this pass's map, or swaps it in, as it was asked for
-	echo "$RM_SRC/scripts/cloud/import-result.sh --beta${allow:+ --allow-sha-mismatch}${1:+${go_opts[*]:+ ${go_opts[*]}}${junctions:+ --junction-ratings} --swap}$([ -n "${1:-}" ] || echo "${set_areas:+ --set-areas}") ${map:-}"
+	echo "$RM_SRC/scripts/cloud/import-result.sh --beta${allow:+ --allow-sha-mismatch}${1:+${go_opts[*]:+ ${go_opts[*]}}${junctions:+ --junction-ratings} --swap} ${map:-}"
 }
 map_way_back() {
 	if grep -q '^receive-data: the swap is committed' "$run_log"; then
 		echo "The new map's tables are in. The way back to the old map: auto-release.sh rollback-map."
 	elif grep -q '^receive-data: tiles: .* current -> ' "$run_log"; then
-		echo "The new graphs are installed, all or some, but the tables are still the old map's. Put right what is named above and run the swap again ($(map_line swap)), or put the old graphs back by hand (docs/BETA-RUNBOOK.md, rollback A). Do NOT run rollback-map: its tables would go one map too far back."
+		echo "The new graphs are installed, all or some, but the tables are still the old map's. Do NOT run rollback-map: it would go one map too far back. Fix what is named above and swap again ($(map_line swap)), or put the old graphs back by hand (docs/BETA-RUNBOOK.md, rollback A)."
 	else
-		echo "Nothing was swapped: the old map is still served whole. Do NOT run rollback-map, which would go one map too far back. Put right what is named above, then download and swap again: $(map_line), then $(map_line swap)."
+		echo "Nothing was swapped: the old map is still served whole. Do NOT run rollback-map: it would go one map too far back. Fix what is named above, then: $(map_line), then $(map_line swap)."
 	fi
 }
 on_signal() { # signal-name exit-code
@@ -1634,15 +1633,13 @@ follow() { # output-file: shown as it grows until the pass ends; returns the pas
 #   --accept-later-overrides  install the map though home's ratings changed after the box read them
 #   --allow-older-map     with --map: install it though it is older than the one served, or one of
 #                         the two builds cannot be read
-#   --set-areas           with --map: the map has a new area and the beta is to serve it
-#                         (import-result.sh writes RM_COVERAGE_AREAS once the map is in)
 #   --junction-ratings    with --map: the map's rated junctions too, which change riders' routes;
 #                         without it the beta keeps the ones it has (receive-data.sh)
 #   --dry-run             the checks and the plan; changes nothing (downloads only the owner's go)
 # With --map, before anything changes, the tag's import-result.sh --check-go: the owner's go for
-# this run (import-result.sh --approve-beta at home, or --go) must be there, and the map must not be
-# older than the one served, or nothing ships.
-set_areas=""
+# this run (import-result.sh --approve-beta at home, or --go) must be there, the map must not be
+# older than the one served, and its areas must be ones the beta can serve, or nothing ships. A new
+# area is named there, and the swap turns it on.
 go_opts=() # what the go's check and the swap both take: --go, --accept-later-overrides, --allow-older-map
 ship_held_pass() { # tag map-url no-map allow dry accept junction-ratings
 	local tag=$1 map=$2 no_map=$3 allow=$4 dry=$5 accept=$6 junctions=$7 cur cur_sha new verdict gate_file why ci_image="" other hard map_reasons we_paused=0 rc import rerun
@@ -1759,17 +1756,17 @@ ship_held_pass() { # tag map-url no-map allow dry accept junction-ratings
 		import="$RM_SRC/scripts/cloud/import-result.sh"
 		map_importing="downloading and verifying"
 		say "step: download and verify the map ($map)"
-		if ! "$import" --beta --state "$RM_STATE" ${allow:+--allow-sha-mismatch} ${set_areas:+--set-areas} "$map" 2>&1 | tee -a "$run_log"; then
-			finish error "$tag's code is live, but the map did not download or verify (above); the old map is still served. Fix it, then: $(map_line), then $(map_line swap), and auto-release.sh resume"
+		if ! "$import" --beta --state "$RM_STATE" ${allow:+--allow-sha-mismatch} "$map" 2>&1 | tee -a "$run_log"; then
+			finish error "$tag's code is live, but the map did not download or verify (above); the old map is still served. Once fixed: $(map_line), then $(map_line swap), and auto-release.sh resume"
 			return 1
 		fi
 		map_importing="being swapped in"
-		say "step: swap the map in (sudo is asked for the files and the table rename)"
+		say "step: swap the map in"
 		"$import" --beta --state "$RM_STATE" ${allow:+--allow-sha-mismatch} ${go_opts[@]+"${go_opts[@]}"} ${junctions:+--junction-ratings} --swap "$map" 2>&1 | tee -a "$run_log"
 		swap_rc=${PIPESTATUS[0]}
 		if [ "$swap_rc" = 3 ]; then
 			# The map is in and good; only a trail router is not running (import-result.sh).
-			finish error "$tag's code is live and the map is swapped in, but a trail router did not start (above). Start it: $RM_SRC/scripts/beta/beta-compose.sh up -d --force-recreate <router>; run smoke-test.sh --local --trails; then auto-release.sh resume. Do not roll the map back for this"
+			finish error "$tag's code and map are live, but a trail router did not start (above). Do not roll the map back. Start it: $RM_SRC/scripts/beta/beta-compose.sh up -d --force-recreate <router>; then smoke-test.sh --local --trails; then auto-release.sh resume"
 			return 1
 		elif [ "$swap_rc" != 0 ]; then
 			finish error "$tag's code is live, but the map swap failed (above). $(map_way_back) Then auto-release.sh resume"
@@ -1822,7 +1819,6 @@ cmd_ship_held() {
 				[[ "$2" =~ ^[0-9a-fA-F]{12}$ ]] || die "--go takes the 12-character approval code from the change report, not '$2'"
 				go_opts+=(--go "$2"); shift ;;
 			--accept-later-overrides | --allow-older-map) go_opts+=("$1") ;;
-			--set-areas) go_opts+=("$1"); set_areas=1 ;;
 			--junction-ratings) junctions=1 ;;
 			--dry-run) dry=1 ;;
 			-*) die "ship-held: unknown option $1" ;;
@@ -1834,7 +1830,6 @@ cmd_ship_held() {
 	[ -z "$map" ] || [ "$no_map" = 0 ] || die "ship-held: --map or --no-map, not both"
 	[[ " ${go_opts[*]} " != *" --go "* ]] || [ -n "$map" ] || die "ship-held: --go goes with --map"
 	[[ " ${go_opts[*]} " != *" --allow-older-map "* ]] || [ -n "$map" ] || die "ship-held: --allow-older-map goes with --map"
-	[ -z "$set_areas" ] || [ -n "$map" ] || die "ship-held: --set-areas goes with --map"
 	[ -z "$junctions" ] || [ -n "$map" ] || die "ship-held: --junction-ratings goes with --map"
 	case "$map" in '' | s3://?*) ;; *) die "--map takes the cloud run's s3:// address" ;; esac
 	case "$map" in *[!A-Za-z0-9._~:/=+-]*) die "--map: an address with a character a run's address does not use" ;; esac

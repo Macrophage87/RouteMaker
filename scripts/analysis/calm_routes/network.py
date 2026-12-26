@@ -82,7 +82,7 @@ def proj(lon, lat):
 
 
 def line_m(pts):
-    """A piece's lon/lat points as metres on the flat map."""
+    """A piece's lon/lat points as meters on the flat map."""
     return np.c_[proj(pts[:, 0], pts[:, 1])]
 
 
@@ -209,7 +209,7 @@ def unrated_barriers(net: Net) -> list[int]:
 
 
 def ends(net: Net, orig, dest):
-    """Each trip's two ends on the calm network, and the metres from its blocks to them."""
+    """Each trip's two ends on the calm network, and the meters from its blocks to them."""
     b = net.S["blocks"]
     ck = net.block_keys(b.snap_edge.values, b.snap_end.values)
     return ck[orig], ck[dest], b.cacc.values[orig] + b.cacc.values[dest]
