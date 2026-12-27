@@ -268,6 +268,13 @@ function byClock(leg: OnBoardLeg, boardedAt: number, now: number): { at: number;
   return { at, left };
 }
 
+/** When the plan has the rider's train leave: the planned wait on, and for a timed one never before its own time (a rider early at the stop). */
+function plannedDeparture(leg: OnBoardLeg, since: number): number {
+  const waited = since + leg.waitS * 1000;
+  const timed = leg.departs && !leg.everyMin ? wallClockAt(leg.departs, since) : null;
+  return Math.max(waited, timed ?? 0);
+}
+
 /** The timetable's seconds from the boarding stop to a place along the line, in even running between two stops. */
 function secondsAt(leg: OnBoardLeg, alongM: number): number {
   const { stopsM } = lineOf(leg);
@@ -335,7 +342,7 @@ export function onBoardStep(leg: OnBoardLeg, state: OnBoardState, now: number, f
   } else if (now - Math.max(next.fixAt ?? next.since, next.awayAt ?? 0, next.boardedAt === null ? (next.resumedAt ?? 0) : 0) >= STALE_MS) {
     // No fix that places the rider for a while (underground with no Wi-Fi): the timetable, from the boarding seen,
     // else from the planned wait at the stop, or the last fix there if later (a train missed).
-    const planned = next.since + leg.waitS * 1000;
+    const planned = plannedDeparture(leg, next.since);
     if (next.boardedAt === null && now - planned >= STALE_MS) next.boardedAt = Math.max(planned, next.fixAt ?? 0, next.awayAt ?? 0);
     if (next.boardedAt !== null) {
       const from = { at: state.at, left: state.left ?? -1, boarded: state.boardedAt !== null };

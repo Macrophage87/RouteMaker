@@ -161,3 +161,18 @@ test("first seen on board between two stops: the timetable counts from where the
   const state = feed(built, onBoardStart(0), 100, 500).state;
   assert.equal(Math.round(state.boardedAt! / 1000), 70);
 });
+
+test("early for a timed train with no fix underground: not on board by the timetable before the train's own time", () => {
+  const { leg } = legOf([0, 2000, 4000], [0, 120, 240]);
+  const start = Date.parse("2026-11-03T18:20:00-05:00");
+  const leaves = Date.parse("2026-11-03T18:39:00-05:00");
+  const boardedBy = (over: Partial<typeof leg>) => {
+    let state = onBoardStart(start);
+    for (let at = start; state.boardedAt === null; at += 5000) state = onBoardStep({ ...leg, waitS: 300, ...over }, state, at).state;
+    return state.boardedAt;
+  };
+  assert.equal(boardedBy({ departs: "6:39 pm", everyMin: null }), leaves);
+  // One that has gone, and a train every few minutes: the planned wait.
+  assert.equal(boardedBy({ departs: "6:15 pm", everyMin: null }), start + 300_000);
+  assert.equal(boardedBy({ departs: "6:39 pm", everyMin: 6 }), start + 300_000);
+});
