@@ -278,6 +278,7 @@ export const SERVER: Readonly<Record<string, string>> = {
   "E-bikes up to 50 lb (23 kg) only.": "እስከ 50 lb (23 kg) የሚመዝን ኤሌክትሪክ ብስክሌት ብቻ።",
   "E-bikes up to 50 lb (23 kg) only, in the last car.": "እስከ 50 lb (23 kg) የሚመዝን ኤሌክትሪክ ብስክሌት ብቻ፣ በመጨረሻው ፉርጎ።",
   "E-bikes up to 55 lb (25 kg) only.": "እስከ 55 lb (25 kg) የሚመዝን ኤሌክትሪክ ብስክሌት ብቻ።",
+  "E-bikes up to 750 W and 28 mph (45 km/h), UL-listed battery only.": "እስከ 750 W እና 28 mph (45 km/h) የሆነ፣ UL የተመሰከረለት ባትሪ ያለው ኤሌክትሪክ ብስክሌት ብቻ።",
   "No dock within {distance} of the destination has a free slot right now. Move the destination.": "ከመድረሻው በ{distance} ውስጥ ያለ ምንም ጣቢያ አሁን ባዶ ቦታ የለውም። መድረሻውን ያንቀሳቅሱ።",
   "No bikeshare dock is within {distance} of the destination. Move the destination.": "ከመድረሻው በ{distance} ውስጥ ምንም ጣቢያ የለም። መድረሻውን ያንቀሳቅሱ።",
   "No dock within {distance} of the start has a classic bike right now. Try the other bike type, or move the start.": "ከመነሻው በ{distance} ውስጥ ያለ ምንም ጣቢያ አሁን ተራ ብስክሌት የለውም። ሌላውን የብስክሌት አይነት ይሞክሩ፣ ወይም መነሻውን ያንቀሳቅሱ።",

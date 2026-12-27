@@ -278,6 +278,7 @@ export const SERVER: Readonly<Record<string, string>> = {
   "E-bikes up to 50 lb (23 kg) only.": "শুধু 50 lb (23 kg) পর্যন্ত ই-বাইক।",
   "E-bikes up to 50 lb (23 kg) only, in the last car.": "শুধু 50 lb (23 kg) পর্যন্ত ই-বাইক, শেষ বগিতে।",
   "E-bikes up to 55 lb (25 kg) only.": "শুধু 55 lb (25 kg) পর্যন্ত ই-বাইক।",
+  "E-bikes up to 750 W and 28 mph (45 km/h), UL-listed battery only.": "শুধু 750 W ও 28 mph (45 km/h) পর্যন্ত ই-বাইক, UL-অনুমোদিত ব্যাটারিসহ।",
   "No dock within {distance} of the destination has a free slot right now. Move the destination.": "গন্তব্য থেকে {distance}-এর মধ্যে কোনো ডকে এখন খালি জায়গা নেই। গন্তব্য সরান।",
   "No bikeshare dock is within {distance} of the destination. Move the destination.": "গন্তব্য থেকে {distance}-এর মধ্যে কোনো ডক নেই। গন্তব্য সরান।",
   "No dock within {distance} of the start has a classic bike right now. Try the other bike type, or move the start.": "শুরু থেকে {distance}-এর মধ্যে কোনো ডকে এখন সাধারণ সাইকেল নেই। অন্য ধরনের সাইকেল চেষ্টা করুন, বা শুরু সরান।",

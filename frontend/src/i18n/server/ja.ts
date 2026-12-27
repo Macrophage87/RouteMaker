@@ -278,6 +278,7 @@ export const SERVER: Readonly<Record<string, string>> = {
   "E-bikes up to 50 lb (23 kg) only.": "電動自転車は50 lb (23 kg)まで。",
   "E-bikes up to 50 lb (23 kg) only, in the last car.": "電動自転車は50 lb (23 kg)まで、最後尾の車両のみ。",
   "E-bikes up to 55 lb (25 kg) only.": "電動自転車は55 lb (25 kg)まで。",
+  "E-bikes up to 750 W and 28 mph (45 km/h), UL-listed battery only.": "電動自転車は750 W、28 mph (45 km/h)まで。UL認証バッテリーに限ります。",
   "No dock within {distance} of the destination has a free slot right now. Move the destination.": "目的地から {distance} 以内に、今空きのあるステーションがありません。目的地を動かしてください。",
   "No bikeshare dock is within {distance} of the destination. Move the destination.": "目的地から {distance} 以内にステーションがありません。目的地を動かしてください。",
   "No dock within {distance} of the start has a classic bike right now. Try the other bike type, or move the start.": "出発地から {distance} 以内に、今通常の自転車があるステーションがありません。別の自転車の種類を試すか、出発地を動かしてください。",
