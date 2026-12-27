@@ -34,10 +34,12 @@ import {
   loadDocks,
   loadSystems,
   systemsGeoJson,
+  systemCounts,
   systemsPath,
   type Bounds,
   type DocksAnswer,
   type OperatorInfo,
+  type SystemInfo,
 } from "./lib/bikeshareDocks.ts";
 import { viewInside } from "./lib/closureMap.ts";
 import { ROUTE_BOTTOM_LAYER } from "./lib/railLayer.ts";
@@ -127,6 +129,7 @@ export function BikeshareDocksOverlay({
       let named = false;
       let namesAt = 0;
       let gone = false;
+      let names: SystemInfo[] = [];
       const draw = (answer: DocksAnswer | null) => {
         (map.getSource(DOCKS_SOURCE) as GeoJSONSource | undefined)?.setData((answer ? docksGeoJson(answer.docks, operators) : EMPTY) as never);
         (map.getSource(FREE_SOURCE) as GeoJSONSource | undefined)?.setData((answer ? freeGeoJson(answer.free_bikes, operators) : EMPTY) as never);
@@ -141,7 +144,10 @@ export function BikeshareDocksOverlay({
         const wide = around && (systems ? around : docksBox(around));
         const path = systems ?? docksPath(wide ?? view, zoom, ask);
         // Zoom 12 crossed: what was asked for was the other kind, services or docks.
-        if (named !== !!systems) box = null;
+        if (named !== !!systems) {
+          box = null;
+          closeStopCard(SYSTEM_LABELS);
+        }
         named = !!systems;
         if (moved && wide && path && viewInside(view, box)) return;
         controller?.abort();
@@ -163,7 +169,10 @@ export function BikeshareDocksOverlay({
           if (mine.signal.aborted) return;
           // A failed refresh keeps the last labels, but not old counts for long.
           if (found) namesAt = Date.now();
-          if (found || Date.now() - namesAt > NAMES_KEPT_MS) setSource(map, SYSTEMS_SOURCE, systemsGeoJson(found ?? [], operators));
+          if (found || Date.now() - namesAt > NAMES_KEPT_MS) {
+            names = found ?? [];
+            setSource(map, SYSTEMS_SOURCE, systemsGeoJson(names, operators));
+          }
           return;
         }
         // The view's zoom straight away, so a switch just turned on never reads "Zoom in" while it waits.
@@ -196,17 +205,17 @@ export function BikeshareDocksOverlay({
         map.easeTo({ center: event.lngLat, zoom: Math.min(map.getZoom() + 2, 16) });
       };
       const onSystem = (event: MapLayerMouseEvent) => {
-        const label = event.features?.[0];
-        if (!label) return;
+        const system = names.find((s) => s.operator === event.features?.[0]?.properties?.operator);
+        if (!system) return;
         // The label's own place, among its docks: the finger can be miles off it.
-        const at = (label.geometry as unknown as { coordinates: [number, number] }).coordinates;
+        const at: [number, number] = [system.lon, system.lat];
         const seeDocks = () => {
           closeStopCard(SYSTEM_LABELS);
           map.easeTo({ center: at, zoom: DOCKS_MIN_ZOOM + 0.5 });
         };
         void import("./app/bikeshareCard.ts").then(
-          ({ bikeshareCard }) => !gone && openStopCard(map, at, bikeshareCard(label.properties as Parameters<typeof bikeshareCard>[0], seeDocks), null, false, SYSTEM_LABELS),
-          seeDocks,
+          ({ bikeshareCard }) => !gone && openStopCard(map, at, bikeshareCard(system, systemCounts(system), seeDocks), null, false, SYSTEM_LABELS),
+          () => !gone && !system.closed && seeDocks(),
         );
       };
       map.on("moveend", onMove);

@@ -3,6 +3,7 @@
  * download the app"): its counts, its app, and its docks. Loaded on the first tap.
  */
 import { appLinkFor, BIKESHARE_APPS, type BikeshareApp } from "../lib/bikeshareApps.ts";
+import type { SystemInfo } from "../lib/bikeshareDocks.ts";
 import { t } from "../lib/i18n.ts";
 import type { StopCardWords } from "../lib/stopCard.ts";
 
@@ -17,7 +18,8 @@ const STORE: Readonly<Record<string, BikeshareApp>> = {
   },
 };
 
-export function bikeshareCard(system: { operator: string; name: string; counts: string; closed: boolean }, seeDocks: () => void): StopCardWords {
+/** `counts` is handed in: importing its maker here would split a file off the first load, which grew it by 1 KB. */
+export function bikeshareCard(system: SystemInfo, counts: string, seeDocks: () => void): StopCardWords {
   const row = document.createElement("div");
   row.className = "station-actions place-card-actions";
   const app = STORE[system.operator] ?? BIKESHARE_APPS[system.operator];
@@ -28,15 +30,20 @@ export function bikeshareCard(system: { operator: string; name: string; counts: 
     get.target = "_blank";
     get.rel = "noopener noreferrer";
     get.textContent = t("Get the {service} app", { service: app.name });
+    const tab = document.createElement("span");
+    tab.className = "visually-hidden";
+    tab.textContent = ` ${t("(opens in a new tab)")}`;
+    get.appendChild(tab);
     row.appendChild(get);
   }
   // Closed for the winter, its docks are off the map.
-  if (system.closed) return { title: system.name, lines: [system.counts], more: row };
+  const words = { title: system.name, lines: [counts], more: row };
+  if (system.closed) return words;
   const docks = document.createElement("button");
   docks.type = "button";
   docks.className = "secondary";
   docks.textContent = t("See docks");
   docks.addEventListener("click", seeDocks);
   row.appendChild(docks);
-  return { title: system.name, lines: [system.counts], more: row };
+  return words;
 }

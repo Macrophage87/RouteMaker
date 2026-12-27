@@ -3,6 +3,7 @@ import { test, type TestContext } from "node:test";
 import assert from "node:assert/strict";
 import { act } from "react";
 import { render } from "./testSupport/render.ts";
+import { Point } from "maplibre-gl";
 import { BikeshareDocksOverlay } from "./BikeshareDocks.tsx";
 import { stopLayers } from "./app/mapOverlay.ts";
 import { DOCK_CLUSTERS, KNOWN_OPERATORS, SYSTEMS_SOURCE, SYSTEM_LABELS } from "./lib/bikeshareDocks.ts";
@@ -28,13 +29,26 @@ async function docksOn(t: TestContext, riding: boolean, up = true, zoom = 16) {
   let south = 38.9;
   const moved = new Set<() => void>();
   const drawn = new Map<string, unknown>();
+  const taps = new Map<string, (event: unknown) => void>();
+  const container = document.createElement("div");
+  document.body.appendChild(container);
+  Object.defineProperties(container, { clientWidth: { value: 390 }, clientHeight: { value: 844 } });
   const own: Record<string, unknown> = {
-    on: (type: string, run: () => void) => void (type === "moveend" && moved.add(run)),
+    on: (type: string, run: (() => void) | string, tap?: (event: unknown) => void) => {
+      if (type === "moveend") moved.add(run as () => void);
+      if (type === "click" && tap) taps.set(run as string, tap);
+    },
     getSource: (id: string) => ({ setData: (data: unknown) => void drawn.set(id, data) }),
     getZoom: () => zoom,
     getBounds: () => ({ getWest: () => -77.002, getSouth: () => south, getEast: () => -76.998, getNorth: () => south + 0.007 }),
     hasImage: () => true,
-    getContainer: () => ({ clientWidth: 390, clientHeight: 844 }),
+    getContainer: () => container,
+    getCanvas: () => container,
+    getCanvasContainer: () => container,
+    _canvasContainer: container,
+    project: () => new Point(195, 422),
+    _getUIString: () => "Close popup",
+    _camera: { transform: { getCoveringTilesDetailsProvider: () => ({ allowWorldCopies: () => false }), locationToScreenPoint: () => new Point(195, 422), width: 390, height: 844 } },
     unproject: ([x, y]: [number, number]) => ({ lng: -77.2 + x / 1000, lat: south + (844 - y) / 1000 }),
   };
   const map = new Proxy(own, { get: (it, name) => (name === "then" ? undefined : (it[name as string] ?? (() => undefined))) });
@@ -47,6 +61,13 @@ async function docksOn(t: TestContext, riding: boolean, up = true, zoom = 16) {
     asked,
     paths,
     drawn,
+    card: () => container.querySelector(".maplibregl-popup"),
+    /** A finger on a service's name, some way off the name's own place. */
+    async tapName(operator: string) {
+      taps.get(SYSTEM_LABELS)!({ features: [{ properties: { operator } }], lngLat: { lng: -76, lat: 38 } });
+      await act(async () => void (await import("./app/bikeshareCard.ts")));
+      await settle();
+    },
     zoomTo: (to: number) => void (zoom = to),
     async fixes(n: number) {
       const before = asked.length;
@@ -58,7 +79,10 @@ async function docksOn(t: TestContext, riding: boolean, up = true, zoom = 16) {
       }
       return asked.length - before;
     },
-    done: () => void (globalThis.fetch = realFetch),
+    done: () => {
+      globalThis.fetch = realFetch;
+      container.remove();
+    },
   };
 }
 
@@ -111,3 +135,17 @@ for (const riding of [false, true]) {
     }
   });
 }
+
+test("a tap on a service's name opens its card, which goes once the docks take over", async (t) => {
+  const page = await docksOn(t, false, true, 11.5);
+  try {
+    await page.tapName("cabi");
+    const text = page.card()?.textContent ?? "";
+    assert.match(text, /Capital Bikeshare.*883 stations · 6,045 bikes.*Get the Capital Bikeshare app.*See docks/);
+    page.zoomTo(12.5);
+    await page.fixes(1);
+    assert.equal(page.card(), null);
+  } finally {
+    page.done();
+  }
+});
