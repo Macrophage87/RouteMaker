@@ -426,7 +426,9 @@ whole text. A sentence that says a station is closed or service is cut always sh
 <li><strong>The rest of a transit trip in Go</strong> is folded shut: <strong>Trips</strong> (the other ways, with their
 lines and minutes) and <strong>All steps</strong> (the waits, stops and turns). Plan shows them open.</li>
 <li><strong>Bikeshare options in Go</strong> are the docks to start from, lettered as on the map: each has its total time,
-the walk with the bikes there now, and the ride's time and distance. "Estimate" marks one not yet routed; tap it to
+the walk with the bikes there now, and the ride's time and distance. Where we have no live counts, a note says so instead. On an e-bike, Capital
+Bikeshare may add one that leaves the bike at your destination, outside a dock, for an extra fee
+(<a href="/about/ride-types.html#transit">Bikeshare</a>). "Estimate" marks one not yet routed; tap it to
 plan it. Walking being quicker, bike counts that may be out of date and a long walk are said above the options.</li>
 <li><strong>Ride types:</strong> <strong>Ride type</strong> in Go opens the everyday types and your starred ones on one
 screen; tap one to use it. <strong>More rides</strong> has the rest, search and the stars. <strong>Settings</strong> has the
@@ -736,7 +738,7 @@ it is kept private.</li>
 opens a map to tap: the areas, the long routes and what is on the phone, each to download, update or delete. Maps overlap; what two of them
 share is downloaded once. With no signal, a ride finds its way back to the route
 anywhere on a downloaded map, and Go plans a new route there too, shown as an <strong>Offline route</strong>: planned
-on the phone, it does not know closures or traffic lights, and goes by each stretch's stress alone; from the next map update it counts hard junctions too. It
+on the phone, it does not know closures or traffic lights, but it counts hard junctions. It
 is planned again on the server once there is a signal. Go plans it only when the planner cannot be reached, for a bike
 of your own from place to place, at the ride type's own settings (not transit, a share bike, a loop, a set
 distance, or a moved stress slider or load). With no signal, the search finds
@@ -1341,12 +1343,13 @@ keep it), and <strong>Ride to
 the nearest dock</strong> finds the closest dock with room, or the one that adds least to the ride.
 Stopping by a dock for a while marks the bike as docked; <strong>Restart the time</strong> starts the
 count again. At the last dock the button stays until you have walked about
-300 ft [90 m] away, for a dock found full. The ride also checks the planned docks' live counts about once a minute, and as you
-set off and near each dock. On the walk to the first
+300 ft [90 m] away, for a dock found full. Where the bikeshare has live counts (Capital Bikeshare, POGOH, Indego), the ride
+also checks the planned docks about once a minute, and as you set off and near each dock. Elsewhere, press
+<strong>Dock not working</strong> if there is no bike or no space. On the walk to the first
 dock, the card shows how many bikes of your kind are left; if it runs out of your kind of bike, the trip is planned again from a dock that has one. On the way to the
 last dock, if it fills up, the ride ends at the dock with room nearest to that one instead and the walk on starts from there.
 Each is said and shown once.
-Near the first dock, the top card has a button for the bikeshare's app, <strong>Dock not working</strong> (finds another dock with a bike) and
+Near the first dock, the top card has a button for the bikeshare's app or live map, <strong>Dock not working</strong> (finds another dock with a bike) and
 <strong>Got the bike</strong> (starts the turns; optional). The last dock has the first two.</li>
 <li><strong>Waiting for a train or bus</strong>, the turn card becomes a short boarding card. First come the
 trains or buses that will do, one row per end station, each line as a badge in its own color (Metro's lines and
@@ -1406,7 +1409,7 @@ also has Scenic and Potential closures, Go and Plan have Survey spots, and Mass 
 <rect class="bx" x="10" y="132" width="230" height="32" rx="6"/>
 <text class="tb" x="125.0" y="152.5" text-anchor="middle">Bikeshare and e-bikes</text>
 <rect x="252" y="140" width="30" height="16" rx="8" class="fillacc"/>
-<text class="ts" x="296" y="153" text-anchor="start">Capital Bikeshare docks, bikes and room</text>
+<text class="ts" x="296" y="153" text-anchor="start">Bikeshare docks, bikes and room</text>
 <rect class="bx" x="10" y="172" width="230" height="32" rx="6"/>
 <text class="tb" x="125.0" y="192.5" text-anchor="middle">Places to see</text>
 <rect x="252" y="180" width="30" height="16" rx="8" class="fillacc"/>
@@ -1441,7 +1444,7 @@ also has Scenic and Potential closures, Go and Plan have Survey spots, and Mass 
 <rect class="bx" x="10" y="308" width="240" height="36" rx="6"/>
 <text class="tb" x="130.0" y="331.5" text-anchor="middle">Bikeshare and e-bikes</text>
 <rect x="266" y="317" width="36" height="18" rx="9" class="fillacc"/>
-<text class="ts" x="14" y="366" text-anchor="start">Capital Bikeshare docks,</text>
+<text class="ts" x="14" y="366" text-anchor="start">Bikeshare docks,</text>
 <text class="ts" x="14" y="386" text-anchor="start">bikes and room</text>
 <rect class="bx" x="10" y="408" width="240" height="36" rx="6"/>
 <text class="tb" x="130.0" y="431.5" text-anchor="middle">Places to see</text>
@@ -1474,7 +1477,7 @@ settings, such as which climbs show, stay as you set them. The Mass Ride map has
 <h3>The map key</h3>
 <p>In Go, Layers has a short <strong>Map key</strong> in plain words: the stress levels, from "Calm:
 comfortable for everyone" to "Best avoided". From zoom 15 the right half of a level's swatch is its half step. Under
-them, to read and not to tap, are the edges of an off-road path, a protected and a painted bike lane, and a Metro
+them, to read and not to tap, are an off-road path, a protected and a painted bike lane, and a Metro
 station's dot, colored by its line. Tap a level
 in the key to fade it on the map so the rest stand out; tap it again or <strong>Show all</strong> to bring it back.
 In Plan, stress, surface and bike facilities are separate filters, each with its own <strong>Show all</strong>.
@@ -1489,6 +1492,8 @@ junction markers (a rated junction is a small dot in its level's color, which op
 <a href="/about/stress.html#junctions">Junction warnings</a>) and the route's hazard marks. The levels: <a href="/about/stress.html">Stress
 ratings</a>. Bike facilities are lines along both sides of the stress line: solid for a paved
 path, blocks for a protected lane and dots for a painted lane. Sharrows count as no facility.
+These edges start at zoom 13.5. Farther out, main paths are solid violet, protected lanes thinner solid blue-green,
+and the rest thin. High contrast shows the edges at every zoom.
 Zoomed out, a protected lane in the roadway shows with its street. At zoom 11 and further out, the stress map draws only the long trails, such as
 the Capital Crescent, the Metropolitan Branch Trail and the W&amp;OD, and roads closed to cars at set
 times. They show from the map's widest zoom, drawn above its main roads. The
@@ -1531,12 +1536,13 @@ stands.</li>
 <li><strong>Rail stations</strong>: Metro, MARC, the other rail systems' stations from zoom 10 and bus stops from zoom 16, with closed stations struck through and elevator
 outages on the station icons. A MARC station's card gives the next scheduled train each way, and names its line,
 such as Penn Line. Other rail stations are diamonds in their lines' colors; bus stops show a bus. Commuter bus stops are violet and show only fully zoomed in.
-Tap one for its times and whether bikes may board (bus stops: with a transit ride type). Live arrivals show where the agency publishes them, marked live. MARC and VRE cards have a <strong>Timetable</strong> of today's
-remaining trains.</li>
-<li><strong>Bikeshare and e-bikes</strong>: Capital Bikeshare docks, with the bikes, e-bikes and room
-at each, and POGOH's in Pittsburgh, from each system's live feed <span class="cite">(<a href="#ref-15" aria-label="Source 15">15</a>)</span>.</li>
-<li><strong>Places to see</strong>: museums, gardens, viewpoints and more. Off unless you turn it
-on.</li>
+Tap one for its times and whether bikes may board (bus stops: with a transit ride type). Live arrivals show where the agency publishes them, marked live. Commuter rail cards, such as MARC, VRE and SEPTA Regional Rail, have a
+<strong>Timetable</strong> of today's remaining trains.</li>
+<li><strong>Bikeshare and e-bikes</strong>: docks, with the bikes, e-bikes and room at each, from each
+system's live feed <span class="cite">(<a href="#ref-15" aria-label="Source 15">15</a>)</span>: Capital Bikeshare, POGOH in Pittsburgh and Indego in Philadelphia. Other
+cities' docks show without counts.</li>
+<li><strong>Places to see</strong>: museums, gardens, viewpoints and more, as brown signs. Tap +5 to see 5
+more. Tap a place for a brief description and links. Off by default.</li>
 <li><strong>Campsites</strong> (off by default): hiker-biker sites and campgrounds, as tents <span class="cite">(<a href="#ref-16" aria-label="Source 16">16</a>)</span>. A tap
 says if it is free, paid or needs a reservation, and its water, toilets and showers. Works offline once loaded.</li>
 <li><strong>Trails and terrain</strong> (in Go and Plan, <strong>Trails, terrain and training</strong>, which adds
@@ -1552,7 +1558,7 @@ road (LTS 3 or higher) crossing it, no sharp turn, and flat or uphill. Bollards 
 counted. A path or unpaved way that winds in a run of tight bends is left out (our default); a gentle curve, or a
 paved road, is not. A stretch lying mostly along a longer one ridden the same way (a loop road's
 sidepath) is left out, the longer kept. The pink deepens with the minutes, from pink through magenta to plum (pink to lavender on the dark map), in
-five bands the key lists: 3 to 5, 5 to 8, 8 to 12, 12 to 20 and 20 or more. Arrows mark one that holds one way only. There are 59,208 stretches in all (measured on the map built December 25, 2026).
+five bands the key lists: 3 to 5, 5 to 8, 8 to 12, 12 to 20 and 20 or more. Arrows mark one that holds one way only. There are 80,964 stretches in all (measured on the map built December 27, 2026).
 LTS 4 and Avoid roads are never one. With it on, <strong>Show intervals from</strong> picks 3, 5, 8, 12 or 20 minutes (our defaults),
 kept on this device. With a mouse, resting on a stretch shows a card: its length, rise and grade, about how many
 minutes, given as a rough guess with the speed it assumes (18 mph on the flat, slower up a climb; real speed
@@ -1588,6 +1594,8 @@ moved to its gate. Every named green place is named on
 the map: big parks such as Rock Creek Park from further out, cemeteries, smaller parks and golf courses close in.</li>
 <li><strong>Wilderness areas</strong> are tinted green-gray with a dashed edge and named with "No bikes". Federal law
 bars bikes there, except on the few routes a national park opens, such as Old Ingraham Highway in the Everglades.</li>
+<li><strong>Ghost bikes</strong>: white bikes, close in, where cyclists were killed. An outline means the bike may be
+gone. Tap for the name, a few words and any news; during a ride, only the name.</li>
 </ul>
 <h3>Finding things on the map</h3>
 <ul>
@@ -1624,18 +1632,22 @@ panel and in Where am I?. A mile with no post is marked too.</li>
 </ul>
 <h3>The road panel</h3>
 <ul>
-<li><strong>First</strong>, anything that stops you: bikes not allowed, walk your bike, or what to watch for.</li>
+<li><strong>First</strong>, anything that stops you: bikes not allowed (the rating then waits in Details and
+sources), walk your bike, or what to watch for.</li>
 <li><strong>The level</strong>, large and in the map's own color ("LTS 3, For experienced cyclists").</li>
-<li><strong>What the level rests on:</strong> one line per fact: lanes, speed limit, cars a day, bike lane, and whether bikes are
-allowed. An estimate says "estimated". Each line's (i) gives its source (and year, where the record has one).</li>
+<li><strong>Bike lane:</strong> protected, painted, separate or none. "None" means a source says so; "Not known" means
+our sources don't say. Buffers, one-side lanes, sharrows and shoulders are named too.</li>
+<li><strong>What the level rests on:</strong> one line per fact: lanes, speed limit and cars a day. An estimate says "estimated". A road nobody counted shows an estimate, marked as one. Each line's (i) gives its source (and year, where the record has one).</li>
+<li><strong>Bus lane</strong>, and whether bikes may use it; in DC, <strong>pavement</strong> from DDOT's survey. Neither
+changes the level.</li>
+<li><strong>Setting:</strong> how built up it is, such as "Suburban: about 1,600 people, 390 jobs within half a
+mile" (from the 2020 Census and the Census Bureau's job counts). Where a road has no counts, the line says just Urban or Rural.
+The band never changes the level, which reads just urban or rural here, from Census urban areas <span class="cite">(<a href="#ref-12" aria-label="Source 12">12</a>)</span>.</li>
 <li><strong>Why:</strong> the raters' own words, under the facts. On a path or an Avoid road they are under the level.</li>
 <li><strong>How sure it is:</strong> "Strong evidence: 4 of 5 from records", or Some or Thin evidence, with a filled
 mark for each fact from a record and a hollow one for each estimate (our defaults, unmeasured).</li>
-<li><strong>Details and sources</strong> has the rest: shoulder, bike lane width, parking beside the lane, and the setting, such
-as "Suburban: about 1,600 people and about 390 jobs within half a mile" (from the 2020 Census and the
-Census Bureau's job counts). Where a road has no counts, the line says just Urban or Rural. The band is a label only; whether the road is urban or rural, from Census
-urban areas <span class="cite">(<a href="#ref-12" aria-label="Source 12">12</a>)</span>, is what the level reads. In DC, pavement from DDOT's survey
-shows too; it does not change the level either. DDOT's bus lanes show too, and that bikes may use them; information only. A road nobody counted shows an estimate, marked as one. Paths and trails have no facts.</li>
+<li><strong>Details and sources</strong> has the rest: whether bikes are allowed, shoulder, bike lane width and parking beside the lane. Paths and
+trails have no facts.</li>
 <li><strong>Use this spot:</strong> <strong>Set as start</strong>, <strong>Add as stop</strong> (it asks for a name) or
 <strong>Set as end</strong> and, signed in, <strong>Save to Favorites</strong>. Home is set from the Home sheet.</li>
 <li><strong>Street View</strong>, the newest Mapillary photo facing along the road where there is one <span class="cite">(<a href="#ref-13" aria-label="Source 13">13</a>)</span>, and <strong>Edit in
@@ -1651,7 +1663,7 @@ other apps. <strong>My routes</strong> lists what you have saved.</p>
 <div class="fig-scroll fig-wide" tabindex="0" role="group" aria-label="Diagram, scrolls sideways on a narrow screen">
 <svg viewBox="0 0 760 286" role="img" aria-labelledby="fig-use-save-t fig-use-save-d" focusable="false" style="min-width:547px">
 <title id="fig-use-save-t">Where a route can go</title>
-<desc id="fig-use-save-d">From a route you can: Save route, to My routes, up to 200 with versions; Keep for offline, up to 10 on this device; Share it as a link, a ride link or an image; Export it as GPX, FIT, TCX, a PDF or a lock-screen image; or Send to Garmin or Send to Wahoo.</desc>
+<desc id="fig-use-save-d">From a route you can: Save route, to My routes, up to 200 with versions; Keep for offline, up to 10 on this device; Share it as a link, a ride link, an image or embed code; Export it as GPX, FIT, TCX, a PDF or a lock-screen image; or Send to Garmin or Send to Wahoo.</desc>
 <defs><marker id="ah-use-save" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path class="ah" d="M0,0 L10,5 L0,10 z"/></marker></defs>
 <rect class="bxa" x="10" y="115" width="150" height="50" rx="6"/>
 <text class="tb" x="85.0" y="144.5" text-anchor="middle">Your route</text>
@@ -1666,7 +1678,7 @@ other apps. <strong>My routes</strong> lists what you have saved.</p>
 <path class="ar" d="M162,140 L238,119" marker-end="url(#ah-use-save)"/>
 <rect class="bx" x="240" y="100" width="170" height="38" rx="6"/>
 <text class="tb" x="325.0" y="123.5" text-anchor="middle">Share</text>
-<text class="ts" x="422" y="124" text-anchor="start">a link, a ride link, or an image</text>
+<text class="ts" x="422" y="124" text-anchor="start">a link, a ride link, an image or embed code</text>
 <path class="ar" d="M162,140 L238,165" marker-end="url(#ah-use-save)"/>
 <rect class="bx" x="240" y="146" width="170" height="38" rx="6"/>
 <text class="tb" x="325.0" y="169.5" text-anchor="middle">Export</text>
@@ -1684,7 +1696,7 @@ other apps. <strong>My routes</strong> lists what you have saved.</p>
 <div class="fig-narrow">
 <svg viewBox="0 0 320 562" role="img" aria-labelledby="fig-use-save-n-t fig-use-save-n-d" focusable="false">
 <title id="fig-use-save-n-t">Where a route can go</title>
-<desc id="fig-use-save-n-d">From a route you can: Save route, to My routes, up to 200 with versions; Keep for offline, up to 10 on this device; Share it as a link, a ride link or an image; Export it as GPX, FIT, TCX, a PDF or a lock-screen image; or Send to Garmin or Send to Wahoo.</desc>
+<desc id="fig-use-save-n-d">From a route you can: Save route, to My routes, up to 200 with versions; Keep for offline, up to 10 on this device; Share it as a link, a ride link, an image or embed code; Export it as GPX, FIT, TCX, a PDF or a lock-screen image; or Send to Garmin or Send to Wahoo.</desc>
 <defs><marker id="ah-use-save-n" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path class="ah" d="M0,0 L10,5 L0,10 z"/></marker></defs>
 <rect class="bxa" x="10" y="8" width="300" height="40" rx="6"/>
 <text class="tb" x="160.0" y="33.5" text-anchor="middle">Your route</text>
@@ -1699,8 +1711,9 @@ other apps. <strong>My routes</strong> lists what you have saved.</p>
 <text class="ts" x="176.0" y="204.5" text-anchor="middle">up to 10, on this device</text>
 <path class="ar" d="M24,189 L40,189" marker-end="url(#ah-use-save-n)"/>
 <rect class="bx" x="42" y="234" width="268" height="74" rx="6"/>
-<text class="tb" x="176.0" y="266.5" text-anchor="middle">Share</text>
-<text class="ts" x="176.0" y="286.5" text-anchor="middle">a link, a ride link, or an image</text>
+<text class="tb" x="176.0" y="256.5" text-anchor="middle">Share</text>
+<text class="ts" x="176.0" y="276.5" text-anchor="middle">a link, a ride link,</text>
+<text class="ts" x="176.0" y="296.5" text-anchor="middle">an image or embed code</text>
 <path class="ar" d="M24,271 L40,271" marker-end="url(#ah-use-save-n)"/>
 <rect class="bx" x="42" y="316" width="268" height="74" rx="6"/>
 <text class="tb" x="176.0" y="338.5" text-anchor="middle">Export</text>
@@ -1776,7 +1789,8 @@ from My routes without signal, in the installed app, the Android app or a browse
 <ul>
 <li><strong>Share</strong>, beside Start ride in Go and GPX in Plan, holds every way to share the route. In Go:
 <strong>Send link</strong> and <strong>Share live</strong>. In Plan: <strong>Share route</strong>,
-<strong>Share ride</strong>, <strong>Share live</strong> and <strong>Share as image</strong>.</li>
+<strong>Share ride</strong>, <strong>Share live</strong>, <strong>Share as image</strong> and
+<strong>Copy embed code</strong>.</li>
 <li><strong>Send link</strong> and <strong>Share route</strong>: others can look the route over, change it, or ride
 it their own way. <strong>Share ride</strong>: everyone rides this exact route, never re-routed, with you leading,
 and each can choose to show where they are (see <a href="#suggest">ride links</a>). They open your device's share
@@ -1788,6 +1802,10 @@ can turn one off. The site makes up to 500 signed-out links a day in all, and an
 working links (our defaults): turn some off to share more.</li>
 <li><strong>Share as image</strong> (Plan) draws the route as a picture: Square 1080 × 1080, Portrait 1080 ×
 1350, Story 1080 × 1920 or Landscape 1200 × 630, with a QR code if you want one.</li>
+<li><strong>Copy embed code</strong> (Plan) copies HTML that puts the route's map on your website, with the
+stress, mountain-bike trail and topo layers on when you copy it. Visitors can open the route from it, with its name, stop names and notes. It lasts as long as the shared link, and each view counts
+as an open. Turn the link off in My routes and the map goes within 5 minutes. Routes that start, end or stop at Home
+can't be embedded.</li>
 <li>A shared link shows a preview in text messages, Discord and other chat apps: the route's line
 on a map of the streets, parks and water around it, with its distance and climb beside the RouteMaker
 icon. Where the route starts, ends or stops near Home, the part of it inside Home's circle and any pin
@@ -2278,21 +2296,21 @@ default).</li>
 </div></details>
 <h2 id="sources">Sources</h2>
 <ol class="refs">
-  <li id="ref-1">RouteMaker source: <a href="https://github.com/Macrophage87/RouteMaker/blob/v0.52.0/frontend/src/app/Go.tsx">Screens</a> (frontend/src/app/Go.tsx), <a href="https://github.com/Macrophage87/RouteMaker/blob/v0.52.0/frontend/src/app/Planner.tsx">Planner.tsx</a>, <a href="https://github.com/Macrophage87/RouteMaker/blob/v0.52.0/frontend/src/RideMode.tsx">RideMode.tsx</a>, <a href="https://github.com/Macrophage87/RouteMaker/blob/v0.52.0/frontend/src/GpxPanel.tsx">GpxPanel.tsx</a>, <a href="https://github.com/Macrophage87/RouteMaker/blob/v0.52.0/frontend/src/courseFiles.ts">courseFiles.ts</a>, <a href="https://github.com/Macrophage87/RouteMaker/blob/v0.52.0/frontend/src/app/Sheets.tsx">Sheets.tsx</a> (v0.52.0).</li>
+  <li id="ref-1">RouteMaker source: <a href="https://github.com/Macrophage87/RouteMaker/blob/v0.53.0/frontend/src/app/Go.tsx">Screens</a> (frontend/src/app/Go.tsx), <a href="https://github.com/Macrophage87/RouteMaker/blob/v0.53.0/frontend/src/app/Planner.tsx">Planner.tsx</a>, <a href="https://github.com/Macrophage87/RouteMaker/blob/v0.53.0/frontend/src/RideMode.tsx">RideMode.tsx</a>, <a href="https://github.com/Macrophage87/RouteMaker/blob/v0.53.0/frontend/src/GpxPanel.tsx">GpxPanel.tsx</a>, <a href="https://github.com/Macrophage87/RouteMaker/blob/v0.53.0/frontend/src/courseFiles.ts">courseFiles.ts</a>, <a href="https://github.com/Macrophage87/RouteMaker/blob/v0.53.0/frontend/src/app/Sheets.tsx">Sheets.tsx</a> (v0.53.0).</li>
   <li id="ref-2">NOAA Global Monitoring Laboratory. <a href="https://gml.noaa.gov/grad/solcalc/">Solar Calculator</a>. U.S. public domain.</li>
   <li id="ref-3">TopoGrafix. <a href="https://www.topografix.com/GPX/1/1/">GPX 1.1 schema</a> (1.1, 2004).</li>
   <li id="ref-4">Garmin. <a href="https://developer.garmin.com/fit/">FIT SDK: courses and course points</a>.</li>
   <li id="ref-5">District of Columbia. <a href="https://311.dc.gov/citizen/s/">DC 311 online</a>.</li>
-  <li id="ref-6">RouteMaker source: <a href="https://github.com/Macrophage87/RouteMaker/blob/v0.52.0/mobile/README.md">The Android app</a> (mobile/README.md) (v0.52.0).</li>
+  <li id="ref-6">RouteMaker source: <a href="https://github.com/Macrophage87/RouteMaker/blob/v0.53.0/mobile/README.md">The Android app</a> (mobile/README.md) (v0.53.0).</li>
   <li id="ref-7">Google. <a href="https://github.com/google/open-location-code/blob/main/Documentation/Specification/specification.md">Open Location Code Specification</a>.</li>
   <li id="ref-8">National Weather Service. <a href="https://www.weather.gov/documentation/services-web-api">API Web Service</a>. U.S. public domain.</li>
   <li id="ref-9">Open-Meteo. <a href="https://open-meteo.com/en/docs">Forecast API</a>. CC BY 4.0.</li>
-  <li id="ref-10">RouteMaker source: <a href="https://github.com/Macrophage87/RouteMaker/blob/v0.52.0/frontend/src/lib/geocode.ts">Search and weather rounding</a> (frontend/src/lib/geocode.ts), <a href="https://github.com/Macrophage87/RouteMaker/blob/v0.52.0/src/core/weather.py">src/core/weather.py</a> (v0.52.0).</li>
-  <li id="ref-11">RouteMaker source: <a href="https://github.com/Macrophage87/RouteMaker/blob/v0.52.0/src/core/calmer_later.py">The later calmer-route look and its corridors</a> (src/core/calmer_later.py) (v0.52.0).</li>
+  <li id="ref-10">RouteMaker source: <a href="https://github.com/Macrophage87/RouteMaker/blob/v0.53.0/frontend/src/lib/geocode.ts">Search and weather rounding</a> (frontend/src/lib/geocode.ts), <a href="https://github.com/Macrophage87/RouteMaker/blob/v0.53.0/src/core/weather.py">src/core/weather.py</a> (v0.53.0).</li>
+  <li id="ref-11">RouteMaker source: <a href="https://github.com/Macrophage87/RouteMaker/blob/v0.53.0/src/core/calmer_later.py">The later calmer-route look and its corridors</a> (src/core/calmer_later.py) (v0.53.0).</li>
   <li id="ref-12">U.S. Census Bureau. <a href="https://www.census.gov/geographies/mapping-files/time-series/geo/tiger-line-file.html">TIGER/Line Shapefiles, 2020 Urban Areas</a> (2024). U.S. public domain.</li>
   <li id="ref-13">Mapillary. <a href="https://www.mapillary.com/developer/api-documentation">API Documentation (API v4, images)</a>.</li>
   <li id="ref-14">District Department of Transportation. <a href="https://maps2.dcgis.dc.gov/dcgis/rest/services/DDOT/ProTrackPlusViews/MapServer/1">ProTrack+ capital projects</a>. DC GIS map service. CC BY 4.0. DC Water. <a href="https://geo.dcwater.com/arcgis/rest/services/Viewer/ActiveWorkZonesPublic/MapServer/0">Active work zones</a>. DC Water GIS map service. WSSC Water. <a href="https://gisportal.wsscwater.com/gis/rest/services/IYN/Water_Construction1/MapServer/0">Water main construction</a>. WSSC Water GIS map service.</li>
-  <li id="ref-15">Capital Bikeshare. <a href="https://gbfs.capitalbikeshare.com/gbfs/gbfs.json">Live station data (GBFS feed)</a>. Capital Bikeshare Data License Agreement. Also: <a href="https://capitalbikeshare.com/data-license-agreement">license</a>. POGOH (Bike Share Pittsburgh). <a href="https://pittsburgh.publicbikesystem.net/customer/gbfs/v2/gbfs.json">Live station data (GBFS feed)</a>. CC BY 4.0. Also: <a href="https://creativecommons.org/licenses/by/4.0/">license</a>.</li>
+  <li id="ref-15">Capital Bikeshare. <a href="https://gbfs.capitalbikeshare.com/gbfs/gbfs.json">Live station data (GBFS feed)</a>. Capital Bikeshare Data License Agreement. Also: <a href="https://capitalbikeshare.com/data-license-agreement">license</a>. POGOH (Bike Share Pittsburgh). <a href="https://pittsburgh.publicbikesystem.net/customer/gbfs/v2/gbfs.json">Live station data (GBFS feed)</a>. CC BY 4.0. Also: <a href="https://creativecommons.org/licenses/by/4.0/">license</a>. Indego (City of Philadelphia). <a href="https://gbfs.bcycle.com/2/bcycle_indego/gbfs.json">Live station data (GBFS feed)</a>. Public feed; no license stated.</li>
   <li id="ref-16">Recreation.gov. <a href="https://ridb.recreation.gov/">Recreation Information Database (RIDB)</a>. Free with the credit "Data Source: Recreation.gov". National Park Service. <a href="https://www.nps.gov/choh/planyourvisit/primitive-campsites.htm">Primitive Campsites, C&amp;O Canal</a>. U.S. public domain.</li>
   <li id="ref-17">OpenStreetMap contributors. <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>. ODbL 1.0.</li>
   <li id="ref-18">Garmin. <a href="https://developer.garmin.com/gc-developer-program/enterprise/courses-api/">Garmin Connect Developer Program: Courses API</a>. Garmin Connect Developer Program agreement.</li>
@@ -2300,13 +2318,13 @@ default).</li>
   <li id="ref-20">Fielding, Nottingham and Reschke. <a href="https://www.rfc-editor.org/rfc/rfc9110#section-7.1">HTTP Semantics</a> (RFC 9110, section 7.1, 2022). IETF.</li>
   <li id="ref-21">Morris Dworkin. <a href="https://csrc.nist.gov/pubs/sp/800/38/d/final">Recommendation for Block Cipher Modes of Operation: Galois/Counter Mode (GCM) and GMAC</a> (NIST SP 800-38D, 2007). National Institute of Standards and Technology.</li>
   <li id="ref-22">W3C Web Application Security Working Group. <a href="https://www.w3.org/TR/webcrypto/">Web Cryptography API Level 2</a> (Working Draft, AES-GCM and HKDF, 2026). W3C.</li>
-  <li id="ref-23">RouteMaker source: <a href="https://github.com/Macrophage87/RouteMaker/blob/v0.52.0/frontend/src/lib/rideSeal.ts">Ride link encryption</a> (frontend/src/lib/rideSeal.ts), <a href="https://github.com/Macrophage87/RouteMaker/blob/v0.52.0/src/core/ride_presence.py">server side, src/core/ride_presence.py</a> (v0.52.0).</li>
-  <li id="ref-24">RouteMaker source: <a href="https://github.com/Macrophage87/RouteMaker/blob/v0.52.0/src/core/feedback.py">Send feedback</a> (src/core/feedback.py) (v0.52.0).</li>
+  <li id="ref-23">RouteMaker source: <a href="https://github.com/Macrophage87/RouteMaker/blob/v0.53.0/frontend/src/lib/rideSeal.ts">Ride link encryption</a> (frontend/src/lib/rideSeal.ts), <a href="https://github.com/Macrophage87/RouteMaker/blob/v0.53.0/src/core/ride_presence.py">server side, src/core/ride_presence.py</a> (v0.53.0).</li>
+  <li id="ref-24">RouteMaker source: <a href="https://github.com/Macrophage87/RouteMaker/blob/v0.53.0/src/core/feedback.py">Send feedback</a> (src/core/feedback.py) (v0.53.0).</li>
 </ol>
 <p class="next">Next: <a href="/about/accessibility.html">Accessibility</a></p>
 </main>
 <footer>
-  <p>Part of RouteMaker's documentation. It describes version 0.52.0. The code is
+  <p>Part of RouteMaker's documentation. It describes version 0.53.0. The code is
   open source under the MIT license:
   <a href="https://github.com/Macrophage87/RouteMaker">github.com/Macrophage87/RouteMaker</a>.</p>
   <p><a href="/">Back to the map</a></p>

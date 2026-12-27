@@ -431,7 +431,8 @@ watch_api_log() {
 	# 500, 502, 504 and up: a 503 is the planner's own "busy, try again" when both routing
 	# slots are full, which the slow-plans check below reports as what it is.
 	n5=$(printf '%s\n' "$lines" | awk '$3 ~ /^5/ && $3 != 503' | grep -c .)
-	slow=$(printf '%s\n' "$lines" | awk -v s="${RM_ALERT_SLOW_S:-30}" '$2 ~ /^\/api\/route"?$/ && $5 >= s * 1000000' | grep -c .)
+	# The nightly scorecard's own long plans are not riders (scripts/route_scorecard.py's agent).
+	slow=$(printf '%s\n' "$api_log" | grep -v '"routemaker-scorecard"' | grep -oE '"[A-Z]+ [^" ]+" [0-9]{3} [0-9-]+ [0-9]+' | awk -v s="${RM_ALERT_SLOW_S:-30}" '$2 ~ /^\/api\/route"?$/ && $5 >= s * 1000000' | grep -c .)
 	if [ "$n5" -ge "${RM_ALERT_5XX:-3}" ]; then
 		cmd_send server-errors "5xx" "the api answered $n5 requests with a server error in the last 10 minutes:"$'\n'"$(printf '%s\n' "$lines" | awk '$3 ~ /^5/ && $3 != 503 { print $1, $2, $3 }' | tr -d '"' | sort | uniq -c | sort -rn | head -n 5)"
 	else

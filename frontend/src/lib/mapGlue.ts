@@ -6,19 +6,10 @@ import { ROUTE_BAND_LAYER_ID, paintRouteTrails } from "./routeTrailLayers.ts";
 import {
   DEFAULT_WHEN,
   FACILITIES,
-  facilityColour,
   STRESS_TILE_LAYER,
   currentTiers,
-  facilityLayerId,
   closeIn,
-  facilityWidthAt,
-  stressCasingLayers,
-  gapLayers,
-  ringLayers,
-  unknownSurfaceLayers,
   stressFilters,
-  stressLayers,
-  drawPriority,
   BUSY_MIN_TIER,
   overlayOpacities,
   setFadeRideTime,
@@ -52,9 +43,6 @@ import {
   roadLabelPaint,
   PLACE_LABEL_LAYER_IDS,
   placeLabelPaint,
-  unpavedLayers,
-  halfStepLayers,
-  halfRingLayers,
   scaledDash,
   HALF_STEP_DASH,
   HALF_STEP_TOP_DASH,
@@ -105,6 +93,8 @@ export interface OverlayMap {
   setLayoutProperty(id: string, name: string, value: unknown): void;
   setFilter(id: string, filter: unknown): void;
   setPaintProperty(id: string, name: string, value: unknown): void;
+  /** MapLibre's; a stand-in may leave it out. */
+  setLayerZoomRange?(id: string, minzoom: number, maxzoom: number): void;
   /** MapLibre's; a stand-in may leave it out (the base map's path names then stay as they are). */
   getFilter?(id: string): unknown;
   /** MapLibre's, for the mountain-bike trail signs' images (lib/mtbSigns.ts); a stand-in may leave them out. */
@@ -217,20 +207,13 @@ export function setStressWhen(map: OverlayMap, when: When): void {
   for (const [id, filter] of Object.entries(filters)) {
     if (map.getLayer(id)) map.setFilter(id, filter);
   }
-  for (const facility of FACILITIES) {
-    // The calm tiers' rails and the busy tiers' (stressStyle.js, facilityLayerId).
-    for (const id of [facilityLayerId(facility.facility), facilityLayerId(facility.facility, true)]) {
-      if (!map.getLayer(id)) continue;
-      map.setPaintProperty(id, "line-width", facilityWidthAt(facility, when));
-      // The dark map's rail colour where it has one, so a switch between light and dark repaints it.
-      map.setPaintProperty(id, "line-color", facilityColour(facility));
-    }
-  }
-  // The drawing priority reads the ride time too: a road closed to cars draws as a path.
-  for (const layer of [...stressLayers(STRESS_SOURCE_ID, when), ...stressCasingLayers(STRESS_SOURCE_ID, when)] as Array<{ id: string; paint: Record<string, unknown> }>) {
-    if (!map.getLayer(layer.id)) continue;
-    map.setLayoutProperty(layer.id, "line-sort-key", drawPriority(when));
-    // So does a path's slimmer edge (stressStyle.js, casingPaint).
+  for (const layer of stressRoadLayers(when)) {
+    const rail = /facility|far/.test(layer.id);
+    if (!map.getLayer(layer.id) || !(rail || layer.layout?.["line-sort-key"])) continue;
+    // The dark map's rail color where it has one, so a switch between light and dark repaints it.
+    if (rail) map.setPaintProperty(layer.id, "line-color", layer.paint["line-color"]);
+    // The drawing priority reads the ride time too: a road closed to cars draws as a path. So does a path's slimmer edge (stressStyle.js, casingPaint).
+    if (layer.layout?.["line-sort-key"]) map.setLayoutProperty(layer.id, "line-sort-key", layer.layout["line-sort-key"]);
     map.setPaintProperty(layer.id, "line-width", layer.paint["line-width"]);
   }
 }
@@ -267,6 +250,10 @@ export function setStressFade(map: OverlayMap | null, loaded: boolean, routeFade
   }
 }
 
+type RoadLayer = { id: string; paint: Record<string, unknown>; layout?: Record<string, unknown>; minzoom?: number; maxzoom?: number };
+/** The stress map's roads and trails as they draw now, each level's lines and rails (stressStyle.js, stressOverlayLayers). */
+const stressRoadLayers = (when: When, tiers = currentTiers()) => (stressOverlayLayers(STRESS_SOURCE_ID, when, tiers) as RoadLayer[]).filter((layer) => /^(stress|facility)-/.test(layer.id));
+
 /**
  * Paint the overlay in the palette and strength in use: each tier's line and
  * casing, in colour and width, and the facility rails, which sit outside the
@@ -279,11 +266,12 @@ export function setStressPalette(
   when: When = DEFAULT_WHEN,
   tiers: ReturnType<typeof currentTiers> = currentTiers(),
 ): void {
-  const layers = [...ringLayers(STRESS_SOURCE_ID, when, tiers), ...stressCasingLayers(STRESS_SOURCE_ID, when, tiers), ...gapLayers(STRESS_SOURCE_ID, when, tiers), ...unknownSurfaceLayers(STRESS_SOURCE_ID, when, tiers), ...stressLayers(STRESS_SOURCE_ID, when, tiers), ...unpavedLayers(STRESS_SOURCE_ID, when, tiers), ...halfRingLayers(STRESS_SOURCE_ID, when, tiers), ...halfStepLayers(STRESS_SOURCE_ID, when, tiers)];
   // The Mass Ride layers' casings are a pixel wider with the accessibility switch (massStyle.js).
   const mass = massLayers(STRESS_SOURCE_ID, STRESS_TILE_LAYER, accessibilityOn()).filter((l: { type: string }) => l.type === "line");
-  for (const layer of [...layers, ...mass] as Array<{ id: string; paint: Record<string, unknown> }>) {
+  for (const layer of [...stressRoadLayers(when, tiers), ...mass] as RoadLayer[]) {
     if (!map.getLayer(layer.id)) continue;
+    // The accessibility switch has no zoomed-out look: its own zooms (stressStyle.js, FAR_MAX_ZOOM).
+    if (!layer.id.startsWith("mass-")) map.setLayerZoomRange?.(layer.id, layer.minzoom ?? 0, layer.maxzoom ?? 24);
     map.setPaintProperty(layer.id, "line-color", layer.paint["line-color"]);
     map.setPaintProperty(layer.id, "line-width", layer.paint["line-width"]);
     // A casing is a ring around a faint line (stressStyle.js, FAINT), so its gap follows the line's width.
@@ -293,15 +281,6 @@ export function setStressPalette(
     // A half step's pattern: its own colours over its level's pattern, or the dash and its outline (the dash's
     // pattern in its own width, which the switch changes), as the palette has it (stressStyle.js, halfStep).
     if (layer.id.startsWith("stress-half-") && "line-dasharray" in layer.paint) map.setPaintProperty(layer.id, "line-dasharray", layer.paint["line-dasharray"]);
-  }
-  for (const facility of FACILITIES) {
-    // The calm tiers' rails and the busy tiers' (stressStyle.js, facilityLayerId).
-    for (const id of [facilityLayerId(facility.facility), facilityLayerId(facility.facility, true)]) {
-      if (!map.getLayer(id)) continue;
-      map.setPaintProperty(id, "line-width", facilityWidthAt(facility, when));
-      // The dark map's rail colour where it has one, so a switch between light and dark repaints it.
-      map.setPaintProperty(id, "line-color", facilityColour(facility));
-    }
   }
   // The unrated mountain-bike trails' line (452a): wider and darker with the accessibility switch, and its white edge wider.
   if (map.getLayer(MTB_TRAIL_LAYER_ID)) {
@@ -1081,9 +1060,9 @@ const WORLD: number[][] = [
 
 /**
  * What greys out the map beyond the covered area (owner request of
- * 2026-09-27): the world with the coverage ring as its hole, and the ring
- * again as a line for the edge. The ring is the API's own
- * (`core.api.coverage_ring`, the box its route validator enforces), so what
+ * 2026-09-27): the world with the coverage rings as its holes, and the rings
+ * again as lines for the edge. The rings are the API's own
+ * (`core.api.coverage_geometry`, the ground its route validator enforces), so what
  * the map shows as covered is what the planner accepts.
  */
 export function coverageMask(coverage: Coverage) {

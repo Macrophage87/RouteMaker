@@ -1148,6 +1148,7 @@ The amendments are in date order, then by OWNER-DECISIONS item number (the recor
   - The out-of-dock fees are published only on web pages, not in GBFS: members $2, non-members $3, waived for members parking within 40 m of a station with 3 or fewer free docks; $25 if the bike is left without being locked.
   - Per 244 ("never hard-coded") these are not built in. The plan's note may link to the operator's e-bike page for current parking rules.
   - Revisit if GBFS adds geofencing_zones or pricing for out-of-dock parking.
+  - New, 2026-12-27: DDOT publishes "Shared Mobility No Parking Zones" for DC (CC BY 4.0). Whether it matches the operator's app is unconfirmed, so it only withholds the ending outside a dock, which v0.53.0 offers elsewhere near Capital Bikeshare's docks (Stephen, 2026-12-27: "perhaps offer that as an option too"). docs/SOURCES.md, "Shared Mobility No Parking Zones".
 
   Status: a finding for FOLLOWUP-BIKESHARE; not in this release.
 

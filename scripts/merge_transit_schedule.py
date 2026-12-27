@@ -7,6 +7,7 @@ scripts/build_transit_schedule.py, then runs this over the folder it built them 
     <system>.json        the system's newly fetched feed, built
     seeds/<system>.json  its committed copy, built (src/core/transitdata/seeds)
     failed.json          {system: why its feed could not be fetched or built}
+    listed.json          the systems to keep, by id (every one in systems.json without it)
     before.json          the last refresh's outcomes
     held.json            the schedule held now
     held-older.json      the other copy, installed or stored, for an agency only it has
@@ -357,7 +358,7 @@ def _dumps(value) -> bytes:
     return json.dumps(value, separators=(",", ":")).encode()
 
 
-def read_json(path: Path) -> dict:
+def read_json(path: Path) -> dict | list:
     return json.loads(path.read_text()) if path.exists() else {}
 
 
@@ -368,9 +369,9 @@ def merge(folder: Path, start: date, new: Schedule, scratch: Path) -> tuple[dict
     be read and was not used."""
     failed, before = read_json(folder / "failed.json"), read_json(folder / "before.json")
     held, unread = held_ready(folder, start, scratch)
+    listed = read_json(folder / "listed.json") or [c["id"] for c in load_systems()]
     outcome = {}
-    for config in load_systems():
-        sid = config["id"]
+    for sid in listed:
         fetched, seed = (
             dict(read(path, start, scratch)).get(sid)
             for path in (folder / f"{sid}.json", folder / "seeds" / f"{sid}.json")

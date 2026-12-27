@@ -333,8 +333,10 @@ if [ "$command_name" = files ]; then
 		done
 	fi
 
-	if has_part elevation; then install_listed elevation/ 1; note "elevation installed"; fi
-	if has_part basemap; then install_listed basemap/ 1; note "basemap installed"; fi
+	# No delete for either: a bundle from the cloud box carries no contours.pmtiles (its topo lines
+	# travel apart), and an elevation tile it lacks is still the served map's on a rollback.
+	if has_part elevation; then install_listed elevation/ 0; note "elevation installed"; fi
+	if has_part basemap; then install_listed basemap/ 0; note "basemap installed"; fi
 
 	if has_part transit; then
 		# The transit ride types' schedule, beside the tile builds; the api reads it again when it

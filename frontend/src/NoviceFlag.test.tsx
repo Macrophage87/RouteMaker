@@ -38,7 +38,7 @@ function card(mode: "plan" | "go", novice: NoviceNote | null, taken: string[] = 
   const noop = () => {};
   const shown = route(novice);
   const actions: RouteActionsProps = {
-    shown, routedPoints: [], routedLoop: false, federalRoute: [], linkNote: "", shareImage: noop,
+    shown, routedPoints: [], routedLoop: false, federalRoute: [], linkNote: "", shareImage: noop, copyEmbed: noop,
     keepShown: false, keepForOffline: async () => undefined, keeping: false, keepSpoken: { text: "", count: 0 }, downloadRoute: noop, save: null, savedNote: null,
     share: { route: noop, ride: noop, said: { text: "", count: 0 }, box: "", keep: SHARE_KEEP_DEFAULT, onKeep: null },
   };
@@ -153,7 +153,7 @@ test("go, at peek: a busy stretch kept is counted with the alerts; a long calm r
 
 test("with no transit or bikeshare at the start (the owner, 2026-12-23) none is offered: a busy road is still flagged, a long way round says nothing", async () => {
   setRideSpot(() => [-77.05, 38.9]);
-  setRidePlaces({ bikeshare: [], transit: { step: 0.02, rail: {}, bus: {}, walk: {} } });
+  setRidePlaces({ bikeshare: [], rebalance: [], transit: { step: 0.02, rail: {}, bus: {}, walk: {} } });
   try {
     const busy = await card("go", BUSY);
     assert.ok(busy.get("group", FLAG));

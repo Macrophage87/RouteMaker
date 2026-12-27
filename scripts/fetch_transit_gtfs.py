@@ -10,7 +10,8 @@ need a developer key (WMATA Transit Data Terms of Use,
 <https://developer.wmata.com/license>; register at <https://developer.wmata.com/signup/>): it is
 read from the environment variable the system names (`WMATA_API_KEY`) and sent only as WMATA's
 `api_key` request header, never to another host by a redirect; it is never printed, logged or
-written. The other feeds need none.
+written. The other feeds need none. A feed marked `by_hand` (NJ TRANSIT's) is never fetched: save
+it in a browser and put it in the folder yourself (docs/OPERATIONS.md, "Files saved by hand").
 
     export WMATA_API_KEY=...   # in the shell, from the operator's own records
     python3 scripts/fetch_transit_gtfs.py --out-dir ~/rmdata/transit
@@ -128,6 +129,9 @@ def main(argv: list[str] | None = None) -> int:
         if feed["file"] in asked:
             continue
         asked.add(feed["file"])
+        if feed.get("by_hand"):
+            print(f"{feed['file']}: saved by hand, never fetched (docs/OPERATIONS.md)")
+            continue
         headers = {}
         if feed.get("key_env"):
             key = os.environ.get(feed["key_env"], "").strip()

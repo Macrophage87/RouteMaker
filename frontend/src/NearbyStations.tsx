@@ -67,6 +67,8 @@ function StationList({
     return () => controller.abort();
   }, [lon, lat, towardLon, towardLat, action, reload]);
 
+  // A system with no live counts never has a list: the plan's own note says so.
+  if (state.kind === "ready" && state.answer.counts_published === false) return null;
   const stations = state.kind === "ready" ? state.answer.stations : [];
   const status =
     state.kind === "loading"
