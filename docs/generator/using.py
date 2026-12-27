@@ -203,7 +203,9 @@ whole text. A sentence that says a station is closed or service is cut always sh
 <li><strong>The rest of a transit trip in Go</strong> is folded shut: <strong>Trips</strong> (the other ways, with their
 lines and minutes) and <strong>All steps</strong> (the waits, stops and turns). Plan shows them open.</li>
 <li><strong>Bikeshare options in Go</strong> are the docks to start from, lettered as on the map: each has its total time,
-the walk with the bikes there now, and the ride's time and distance. "Estimate" marks one not yet routed; tap it to
+the walk with the bikes there now, and the ride's time and distance. Where we have no live counts, a note says so instead. On an e-bike, Capital
+Bikeshare may add one that leaves the bike at your destination, outside a dock, for an extra fee
+(<a href="/about/ride-types.html#transit">Bikeshare</a>). "Estimate" marks one not yet routed; tap it to
 plan it. Walking being quicker, bike counts that may be out of date and a long walk are said above the options.</li>
 <li><strong>Ride types:</strong> <strong>Ride type</strong> in Go opens the everyday types and your starred ones on one
 screen; tap one to use it. <strong>More rides</strong> has the rest, search and the stars. <strong>Settings</strong> has the
@@ -907,8 +909,9 @@ keep it), and <strong>Ride to
 the nearest dock</strong> finds the closest dock with room, or the one that adds least to the ride.
 Stopping by a dock for a while marks the bike as docked; <strong>Restart the time</strong> starts the
 count again. At the last dock the button stays until you have walked about
-300 ft [90 m] away, for a dock found full. The ride also checks the planned docks' live counts about once a minute, and as you
-set off and near each dock. On the walk to the first
+300 ft [90 m] away, for a dock found full. Where the bikeshare has live counts (Capital Bikeshare, POGOH, Indego), the ride
+also checks the planned docks about once a minute, and as you set off and near each dock. Elsewhere, press
+<strong>Dock not working</strong> if there is no bike or no space. On the walk to the first
 dock, the card shows how many bikes of your kind are left; if it runs out of your kind of bike, the trip is planned again from a dock that has one. On the way to the
 last dock, if it fills up, the ride ends at the dock with room nearest to that one instead and the walk on starts from there.
 Each is said and shown once.
@@ -1029,8 +1032,8 @@ stands.</li>
 <li><strong>Rail stations</strong>: Metro, MARC, the other rail systems' stations from zoom 10 and bus stops from zoom 16, with closed stations struck through and elevator
 outages on the station icons. A MARC station's card gives the next scheduled train each way, and names its line,
 such as Penn Line. Other rail stations are diamonds in their lines' colors; bus stops show a bus. Commuter bus stops are violet and show only fully zoomed in.
-Tap one for its times and whether bikes may board (bus stops: with a transit ride type). Live arrivals show where the agency publishes them, marked live. MARC and VRE cards have a <strong>Timetable</strong> of today's
-remaining trains.</li>
+Tap one for its times and whether bikes may board (bus stops: with a transit ride type). Live arrivals show where the agency publishes them, marked live. Commuter rail cards, such as MARC, VRE and SEPTA Regional Rail, have a
+<strong>Timetable</strong> of today's remaining trains.</li>
 <li><strong>Bikeshare and e-bikes</strong>: docks, with the bikes, e-bikes and room at each, from each
 system's live feed {c("cabi_gbfs")}: Capital Bikeshare, POGOH in Pittsburgh and Indego in Philadelphia. Other
 cities' docks show without counts.</li>
@@ -1051,7 +1054,7 @@ road (LTS 3 or higher) crossing it, no sharp turn, and flat or uphill. Bollards 
 counted. A path or unpaved way that winds in a run of tight bends is left out (our default); a gentle curve, or a
 paved road, is not. A stretch lying mostly along a longer one ridden the same way (a loop road's
 sidepath) is left out, the longer kept. The pink deepens with the minutes, from pink through magenta to plum (pink to lavender on the dark map), in
-five bands the key lists: 3 to 5, 5 to 8, 8 to 12, 12 to 20 and 20 or more. Arrows mark one that holds one way only. There are 59,208 stretches in all (measured on the map built December 25, 2026).
+five bands the key lists: 3 to 5, 5 to 8, 8 to 12, 12 to 20 and 20 or more. Arrows mark one that holds one way only. There are 80,964 stretches in all (measured on the map built December 27, 2026).
 LTS 4 and Avoid roads are never one. With it on, <strong>Show intervals from</strong> picks 3, 5, 8, 12 or 20 minutes (our defaults),
 kept on this device. With a mouse, resting on a stretch shows a card: its length, rise and grade, about how many
 minutes, given as a rough guess with the speed it assumes (18 mph on the flat, slower up a climb; real speed
@@ -1088,7 +1091,7 @@ the map: big parks such as Rock Creek Park from further out, cemeteries, smaller
 <li><strong>Wilderness areas</strong> are tinted green-gray with a dashed edge and named with "No bikes". Federal law
 bars bikes there, except on the few routes a national park opens, such as Old Ingraham Highway in the Everglades.{WILDERNESS_ROUTES}</li>
 <li><strong>Ghost bikes</strong>: white bikes, close in, where cyclists were killed. An outline means the bike may be
-gone. Tap for the name, a few words and any news.</li>
+gone. Tap for the name, a few words and any news; during a ride, only the name.</li>
 </ul>
 <h3>Finding things on the map</h3>
 <ul>

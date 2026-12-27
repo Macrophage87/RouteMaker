@@ -21,7 +21,7 @@ c = REFS.c
 
 
 INTRO = f"""
-<p class="lead">RouteMaker plans bike routes in DC, Maryland, Delaware, Virginia, West Virginia, Pittsburgh and Southwest Florida. Its routes keep
+<p class="lead">RouteMaker plans bike routes in DC, Maryland, Delaware, Virginia, West Virginia, most of Pennsylvania, South Jersey and Southwest Florida. Its routes keep
 you away from heavy traffic. It rates every road and path for how stressful its traffic feels on a bike,
 then looks for the route with the least stress for the kind of ride you chose.</p>
 
@@ -94,7 +94,7 @@ are shown beside ours on the road panel, but never used as the level, and the ra
 exception: a road Maryland SHA rates 5 (bicycles prohibited) stays closed to bikes.</li>
 <li>Each night a rater looks again at up to 150 roads whose facts changed (our default, unmeasured), likeliest to change level first, and a second rater
 checks each answer. They are also shown what is along the road, such as a school or shops, which can explain a
-busy count. Where the two agree, the new level goes on the live map that night and into routes
+busy count. Where the two agree, the new level goes on the live map that night or the next, and into routes
 with the map's following update, and the change is logged. A road whose OpenStreetMap way was edited in the last 14 days waits, so a mistaken edit can be put
 right first (our default, unmeasured) {c("rm_rerate_agent")}.</li>
 <li>Every place publishes different data, so the evidence behind a rating changes when you cross a county or state line:

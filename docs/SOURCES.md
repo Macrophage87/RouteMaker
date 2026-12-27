@@ -442,7 +442,8 @@ item metadata, the licence texts verbatim) are in the fixture READMEs named belo
 
 ## Lee and Sarasota county street files (Southwest Florida)
 
-- Credit: `Lee County, Florida` and `Sarasota County, Florida`.
+- Credit: `Lee County, Florida`
+- Credit: `Sarasota County, Florida`
 - Layers, both ArcGIS feature services, whole county, fetched 2026-12-26 with
   `scripts/fetch_agency_layer.py` to the project files `data/fl-county-speeds-2026-12-26/`:
   - Lee County GIS, "Road Centerlines with Address Ranges" (item
@@ -556,8 +557,10 @@ item metadata, the licence texts verbatim) are in the fixture READMEs named belo
 
 ## State road layers, Pennsylvania to Maine
 
-- Credit: each agency and FHWA HPMS, added to the map's credits (`frontend/src/lib/credits.json`)
-  and the Acknowledgements page with the areas' first map; not used before then.
+- Credit: `NJDOT`
+- The others' credits, each agency and FHWA HPMS, are added to the map's credits
+  (`frontend/src/lib/credits.json`) and the Acknowledgements page with their areas' first map; not
+  used before then.
 - Whole-state files fetched 2026-12-24, read through one table (`routemaker.state_layers.ROADS`,
   `pipeline.agency_signals.STATE_SIGNALS`) by `scripts/install_reference_data.py --state-layer`.
   Speeds and lanes are held to the state road classes (`agency_roads.STATE_ROAD_HIGHWAYS`).
@@ -1139,7 +1142,7 @@ No credit: nothing from these is used.
   and cut to each area's boxes less the home box (`src/config/areas/*-outline.geojson`): the
   state file for Virginia, and the county file for Western Maryland and Pittsburgh (Garrett,
   Allegany and Washington MD; Allegheny, Armstrong, Beaver, Butler, Fayette, Greene, Somerset,
-  Washington and Westmoreland PA; Monongalia WV; v0.37.0, off until built), and the state file
+  Washington and Westmoreland PA; Monongalia WV; v0.37.0), and the state file
   again for the rest of Virginia, the rest of West Virginia, and Delaware with the rest of Maryland
   (`virginia-rest`, `west-virginia`, `maryland-delaware`; v0.47.0, on since v0.52.0; drawn by
   `scripts/areas/draw_outlines.py`). The four areas from Pennsylvania to Maine take the TIGER/Line
@@ -2933,7 +2936,7 @@ Each law's page was read 2026-12-16; the northeastern states' and cities' 2026-1
   figure.
 - Florida: Fla. Stat. 316.183(2) (<https://www.flsenate.gov/Laws/Statutes/2025/316.183>): 30 in a business or
   residence district, 55 elsewhere (`FL_URBAN_DEFAULT_MPH`).
-- Pennsylvania (v0.37.0, for the Western Maryland and Pittsburgh area, off until built): 75 Pa.C.S.
+- Pennsylvania (v0.37.0, for the Western Maryland and Pittsburgh area): 75 Pa.C.S.
   3362(a) (<https://www.palegis.us/statutes/consolidated/view-statute?txtType=HTM&ttl=75&div=0&chapter=33&section=62&subsctn=0>): 35 in an urban district, 25 in a residence district on a local road with no route
   number, 55 elsewhere. The 35 and 25 bind only where posted (3362(b)); an unposted town street is
   read at them (the owner, 2026-12-10: "Let's go with the statute speeds";
@@ -2997,7 +3000,7 @@ jurisdiction's own page that links it:
 - Maryland's numbered state roads, and Calvert County, which has no online form: MDOT SHA
   Customer Care (roads.maryland.gov, "Contact Us").
 
-Pennsylvania to Maine (four areas, off until built): eight more states and 96 places, the largest
+Pennsylvania to Maine (four areas; the first on with v0.53.0, the rest off until built): eight more states and 96 places, the largest
 first, each linked in `frontend/src/lib/report311Sites.ts` and read 2026-12-24. NJDOT, MassDOT,
 NHDOT, Hartford, Syracuse and Buffalo refuse automated reading (403), so their pages were not opened; they and their
 numbers are from a web search of 2026-12: open them by hand before their area goes on. On
@@ -3113,7 +3116,7 @@ boundaries; core/report_log.py).
   <https://dnr.maryland.gov/publiclands/Pages/eastern/tuckahoe.aspx>) for `maryland-delaware`,
   each read 2026-12-22 and placed by name; `LAND_MANAGERS` in `src/routemaker/more_links.py`.
   Links only.
-- **Pennsylvania to Maine trail land managers** (off until built): 285 entries in four areas (44
+- **Pennsylvania to Maine trail land managers** (the first area on with v0.53.0, the rest off until built): 285 entries in four areas (44
   in `pennsylvania-south-jersey`, 24 in `new-york-city`, 104 in `new-england`, 113 in
   `upstate-new-york`; a place on a border is in both), each linked to its manager's own page (state
   parks and forests, NYS DEC, the National Park Service, counties, towns and land trusts), read
