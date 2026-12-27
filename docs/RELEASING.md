@@ -83,7 +83,7 @@ procedure"). A normal release takes about an hour. The owner is asked once.
    GitHub and posts the notes to the changelog, linked to each other (docs/BETA-RUNBOOK.md, "Map
    releases").
 8. **After.** Merge main into the next release branch. Once a map
-   swap on the beta is confirmed, raise `MAP_RELEASE` in `docs/generator/common.py` (or set
+   swap on the beta is confirmed (or in the release itself, when its map ships with it), raise `MAP_RELEASE` in `docs/generator/common.py` (or set
    `DOCS_MAP_RELEASE`) to that map's release and rebuild the help pages, so "From the next map
    update" sentences it carries are said plainly.
 
