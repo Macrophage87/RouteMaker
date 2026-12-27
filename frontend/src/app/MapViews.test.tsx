@@ -73,10 +73,10 @@ test("a tap sets every layer, stays on the button and says so; a switch then mak
 test("a ride type a link or Undo sets brings its layers while the ride type's button is chosen alone, and takes them away again", async () => {
   const screen = await render(<Page edit={false} />);
   await act(async () => ride("gravel"));
-  assert.deepEqual(on(), ["stress", "water", "mtb", "topo"]);
+  assert.deepEqual(on(), ["stress", "water", "metro", "marc", "mtb", "topo"]);
   assert.equal(chosen(screen), "Ride type Gravel");
   await act(async () => ride("mountain-goat"));
-  assert.deepEqual(on(), ["stress", "water", "climbs", "topo"]);
+  assert.deepEqual(on(), ["stress", "water", "metro", "marc", "climbs", "topo"]);
   await click(screen.button("Simple"));
   await act(async () => ride("gravel"));
   assert.deepEqual(on(), ["stress"]);
@@ -91,7 +91,7 @@ test("a ride type the rider picks takes its layers on over My layers, which stay
   const screen = await render(<Page edit={false} />);
   await act(async () => change({ campsites: true }));
   await act(async () => pickRide("gravel"));
-  assert.deepEqual([chosen(screen), on()], ["Ride type Gravel", ["stress", "water", "mtb", "topo"]]);
+  assert.deepEqual([chosen(screen), on()], ["Ride type Gravel", ["stress", "water", "metro", "marc", "mtb", "topo"]]);
   await click(screen.button("My layers"));
   assert.deepEqual(on(), ["stress", "water", "metro", "marc", "campsites"]);
   // The same ride type again (a slider, an own type on it) changes nothing, nor is it a pick of the next one.
@@ -132,7 +132,7 @@ test("Plan: layers used for a ride type are its default, said and focused; picki
   assert.deepEqual([chosen(screen), on()], ["Ride type Gravel", ["stress", "campsites"]]);
   await click(screen.button("Reset Gravel"));
   await frame();
-  assert.deepEqual([chosen(screen), on()], ["Ride type Gravel", ["stress", "water", "mtb", "topo"]]);
+  assert.deepEqual([chosen(screen), on()], ["Ride type Gravel", ["stress", "water", "metro", "marc", "mtb", "topo"]]);
   assert.match(screen.text(), /Gravel is reset\./);
   assert.equal(screen.all("button", "Reset Gravel").length, 0);
   assert.equal(document.activeElement, screen.button("Ride type Gravel"));
@@ -288,7 +288,7 @@ test("Choose layers is one closed row with how many are on; the Mass Ride map ha
 test("what was said of one ride type is not said again after another", async () => {
   const screen = await render(<Page edit first="gravel" />);
   await frame();
-  await act(async () => change({ metro: true }));
+  await act(async () => change({ campsites: true }));
   await click(screen.button("Save layer settings"));
   await frame();
   await click(screen.button("Use for Gravel"));
