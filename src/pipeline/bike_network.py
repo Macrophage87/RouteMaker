@@ -587,7 +587,7 @@ def mark_strays(schema: str) -> dict[int, int]:
 # "There's still these tiny little bits that show up on higher zooms"). Here each zoom's own
 # drawn ways are cut into pieces, and one under ORPHAN_MIN_M is left out until the next zoom that
 # joins it up. Ways within STRAY_TOUCH_DEG count as joined: at these zooms the gap does not show.
-STRAY_TOUCH_DEG = 0.00025  # about 25 m (80 ft), 2 pixels at z12
+STRAY_TOUCH_DEG = 0.00025  # about 25 m (80 ft), 2 pixels at z12; our default, unmeasured
 STREET_STRAY_ZOOMS = (13, 12)
 
 # Every way that z12 or z13 draws, with the first of them that does.
