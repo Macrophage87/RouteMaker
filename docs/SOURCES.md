@@ -1195,7 +1195,7 @@ No credit: nothing from these is used.
   system alerts, from the operator's official GBFS 1.1 feed (discovery feed
   <https://gbfs.capitalbikeshare.com/gbfs/gbfs.json>, which lists the feeds on `gbfs.lyft.com`);
   the Bikeshare ride type's docks and bike counts and its lists of the nearest stations
-  (`core.gbfs`, `core.bikeshare`); from v0.51.0, each station's link into the operator's app
+  (`core.gbfs`, `core.bikeshare`); from v0.51.0, its link into the operator's app
   (`rental_uris`), opened as given when a rider at the dock presses the button named for the service; and, from v0.7.0, the docks and free e-bikes drawn on the map
   while their Layers switch is on (by default in the bikeshare ride types only), for the rider's map view only (`core.micromobility`, GET
   /api/bikeshare/docks: a bounded view, capped counts, no bike ids, nothing kept), a live
@@ -1313,8 +1313,9 @@ No credit: nothing from these is used.
 
 The button at a bikeshare's dock opens the operator's app (`frontend/src/lib/bikeshareApps.ts`, v0.53.1).
 Links only: nothing is read from these apps, nothing of the rider's is sent, and names are used in text
-only, with no logo. All were found and answered on 2026-12-27; none was opened on a phone.
+only, with no logo. All were found and answered on 2026-12-27; only Capital Bikeshare's was opened on a phone.
 
+- Capital Bikeshare: the link its feed gives at all 883 stations (`rental_uris`).
 - POGOH: PBSC, from <https://pogoh.com/blog/its-official-are-you-ready-to-pogoh/>.
 - RVA Bike Share: "Official RVA Bike Share", from the app stores (last updated August 2025); its own
   site was not read.

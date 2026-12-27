@@ -11279,10 +11279,9 @@ its open feed if it has one, else add it to `BTS` in that script and to `core.mi
 and `KNOWN_OPERATORS` (`frontend/src/lib/bikeshareDocks.ts`), and list those left out in docs/SOURCES.md.
 
 Every bikeshare comes with its app's button at the dock (the owner, 2026-12-27: "Add in each time we add a
-bikeshare"). If the feed's `rental_uris` open the app, there is nothing to do but name the system in
-`bikeshareApps.test.ts`. Otherwise add the app its own page tells riders to get, or its website if it has
-none, to `frontend/src/lib/bikeshareApps.ts` and to docs/SOURCES.md, "Apps at the dock". That test fails
-for a system with neither.
+bikeshare"). Add the app its own page tells riders to get to `frontend/src/lib/bikeshareApps.ts` and to
+docs/SOURCES.md, "Apps at the dock"; `bikeshareApps.test.ts` fails without it. For a system with no app,
+use its website, and first give the button a label for one: it says "App" today.
 
 An e-bike may end outside a dock only on a system whose own rules allow it: `Operator.outside_docks`
 in `core.micromobility`, true of Capital Bikeshare alone. Set it for a new system only after reading

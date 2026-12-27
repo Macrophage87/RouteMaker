@@ -354,9 +354,9 @@ test("still walking to the pick-up dock: Dock and Detour answer with the walk, a
 
 // The dock's own buttons (RideDockActions.tsx; Stephen, 2026-12-25), in the ride's top card.
 const LINK = "https://dc.lft.to/lastmile_qr_scan";
-const linked = (docks: Parameters<typeof docksAnswer>[0], app_links: unknown = { android: LINK, ios: LINK, web: LINK }) => {
+const linked = (docks: Parameters<typeof docksAnswer>[0], operator = "cabi") => {
   const answer = docksAnswer(docks);
-  return { ...answer, docks: answer.docks.map((d) => ({ ...d, operator: "cabi", app_links })) };
+  return { ...answer, docks: answer.docks.map((d) => ({ ...d, operator })) };
 };
 const actions = (r: { screen: { container: HTMLElement } }) => [...r.screen.container.querySelectorAll(".cue-card .ride-dock-action")].map((b) => b.textContent);
 const toPickup = async (r: Awaited<ReturnType<typeof shareRide>>, metres = [-300, -200, -90, -40, -20, 0]) => {
@@ -374,7 +374,7 @@ test("near the pick-up dock: the app's link, not working and got the bike; none 
     await toPickup(r, [-40, -20, 0]);
     assert.deepEqual(actions(r), ["Capital Bikeshare App", "Dock not working", "Got the bike"]);
     const link = r.screen.container.querySelector<HTMLAnchorElement>("a.ride-dock-action")!;
-    assert.equal(link.getAttribute("href"), LINK, "exactly the feed's: nothing of the rider's added");
+    assert.equal(link.getAttribute("href"), LINK, "nothing of the rider's added");
     assert.equal(link.rel, "noopener noreferrer");
     // Not pressed: riding off starts the turns by itself, and a focus left on a button stays in the ride screen.
     link.focus();
@@ -458,37 +458,23 @@ test("Dock not working at the drop-off: on to the closest dock with room, and fr
   }
 });
 
-test("a feed with no app link, or one that is not https: no app button, the other buttons as they are", async () => {
-  for (const links of [null, {}, { android: "javascript:alert(1)", web: "http://example.com" }]) {
-    const r = await shareRide(shareRoute(true), (url) => (url.startsWith("/api/bikeshare/docks") ? json(linked([{ dock: PICKUP, classic: 4, docks: 9 }], links)) : json({}, 404)), async () => false);
+test("the app is the dock's own system's; with the dock not looked up, the one the plan names", async () => {
+  for (const [operator, answered, expected] of [["indego", true, "Indego App"], ["cabi", false, "Capital Bikeshare App"]] as const) {
+    const route = shareRoute(true);
+    const r = await shareRide({ ...route, bikeshare: { ...route.bikeshare!, operator } } as RouteResponse, (url) => (answered && url.startsWith("/api/bikeshare/docks") ? json(linked([{ dock: PICKUP, classic: 4, docks: 9 }], operator)) : json({}, 404)), async () => false);
     try {
       await toPickup(r);
-      assert.deepEqual(actions(r), ["Dock not working", "Got the bike"]);
+      assert.deepEqual(actions(r), [expected, "Dock not working", "Got the bike"]);
     } finally {
       r.done();
     }
   }
 });
 
-test("Indego's feed links lead only to a web page: the button opens its own app's instead", async () => {
-  const feed = (url: string) => {
-    if (!url.startsWith("/api/bikeshare/docks")) return json({}, 404);
-    const answer = linked([{ dock: PICKUP, classic: 4, docks: 9 }]);
-    return json({ ...answer, docks: answer.docks.map((d) => ({ ...d, operator: "indego" })) });
-  };
-  const r = await shareRide(shareRoute(true), feed, async () => false);
-  try {
-    await toPickup(r);
-    assert.equal(r.screen.get("link", "Indego App").getAttribute("href"), "https://www.rideindego.com/how-it-works/");
-  } finally {
-    r.done();
-  }
-});
-
 // Richmond's docks (v0.53.0): places with no counts, no app link.
 const uncounted = (docks: WatchedDock[]) => {
   const answer = docksAnswer(docks.map((dock) => ({ dock, classic: 0, docks: 0 })));
-  return { ...answer, availability: "unknown", docks: answer.docks.map((d) => ({ ...d, operator: "rva", classic: null, ebikes: null, docks: null, app_links: {} })) };
+  return { ...answer, availability: "unknown", docks: answer.docks.map((d) => ({ ...d, operator: "rva", classic: null, ebikes: null, docks: null })) };
 };
 const richmondRoute = (walking: boolean, operator = "rva") => {
   const route = shareRoute(walking);

@@ -61,7 +61,7 @@ export interface ShareDocks {
   dropoff: WatchedDock | null;
   /** We have no counts of the system (Richmond's): its docks are not looked at, only Dock not working changes one. */
   uncounted?: boolean;
-  /** The system's id, where the plan says it: a dock not looked at still has its system's live map (RideDockActions.tsx). */
+  /** The system's id, where the plan says it: a dock not looked at still has its app's button (RideDockActions.tsx). */
   operator?: string;
 }
 
