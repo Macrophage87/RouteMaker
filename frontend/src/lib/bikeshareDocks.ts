@@ -441,7 +441,7 @@ export function systemsGeoJson(systems: readonly SystemInfo[], operators: readon
     type: "FeatureCollection",
     features: systems.map((s) => ({
       type: "Feature",
-      properties: { o: operatorIndex(operators, s.operator), name: s.name, counts: systemCounts(s), stations: s.stations },
+      properties: { operator: s.operator, o: operatorIndex(operators, s.operator), name: s.name, counts: systemCounts(s), stations: s.stations },
       geometry: { type: "Point", coordinates: [s.lon, s.lat] },
     })),
   };

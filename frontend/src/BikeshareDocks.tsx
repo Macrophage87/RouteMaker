@@ -7,7 +7,7 @@
  */
 import { useEffect, useRef } from "react";
 import type { GeoJSONSource, Map as MapLibreMap, MapLayerMouseEvent } from "maplibre-gl";
-import { coveredEdges, setSource, stopLayers, tapCard, useMap } from "./app/mapOverlay.ts";
+import { closeStopCard, coveredEdges, openStopCard, setSource, stopLayers, tapCard, useMap } from "./app/mapOverlay.ts";
 import {
   DOCKS_MIN_ZOOM,
   DOCKS_POLL_MS,
@@ -126,6 +126,7 @@ export function BikeshareDocksOverlay({
       let box: Bounds | null = null;
       let named = false;
       let namesAt = 0;
+      let gone = false;
       const draw = (answer: DocksAnswer | null) => {
         (map.getSource(DOCKS_SOURCE) as GeoJSONSource | undefined)?.setData((answer ? docksGeoJson(answer.docks, operators) : EMPTY) as never);
         (map.getSource(FREE_SOURCE) as GeoJSONSource | undefined)?.setData((answer ? freeGeoJson(answer.free_bikes, operators) : EMPTY) as never);
@@ -195,14 +196,23 @@ export function BikeshareDocksOverlay({
         map.easeTo({ center: event.lngLat, zoom: Math.min(map.getZoom() + 2, 16) });
       };
       const onSystem = (event: MapLayerMouseEvent) => {
+        const label = event.features?.[0];
+        if (!label) return;
         // The label's own place, among its docks: the finger can be miles off it.
-        const at = (event.features?.[0]?.geometry as { coordinates?: [number, number] } | undefined)?.coordinates;
-        map.easeTo({ center: at ?? event.lngLat, zoom: DOCKS_MIN_ZOOM + 0.5 });
+        const at = (label.geometry as unknown as { coordinates: [number, number] }).coordinates;
+        const seeDocks = () => {
+          closeStopCard(SYSTEM_LABELS);
+          map.easeTo({ center: at, zoom: DOCKS_MIN_ZOOM + 0.5 });
+        };
+        void import("./app/bikeshareCard.ts").then(
+          ({ bikeshareCard }) => !gone && openStopCard(map, at, bikeshareCard(label.properties as Parameters<typeof bikeshareCard>[0], seeDocks), null, false, SYSTEM_LABELS),
+          seeDocks,
+        );
       };
       map.on("moveend", onMove);
       map.on("click", DOCK_CLUSTERS, onCluster);
       map.on("click", SYSTEM_LABELS, onSystem);
-      // A press on either zooms in, and is no press on the map under it: no pin or point there.
+      // A press on either is its own, and no press on the map under it: no pin or point there.
       for (const id of [SYSTEM_LABELS, DOCK_CLUSTERS]) stopLayers.add(id);
       document.addEventListener("visibilitychange", onVisible);
       startPoll();
@@ -216,6 +226,8 @@ export function BikeshareDocksOverlay({
       });
       void refresh();
       return () => {
+        gone = true;
+        closeStopCard(SYSTEM_LABELS);
         controller?.abort();
         window.clearTimeout(settle);
         window.clearInterval(poll);

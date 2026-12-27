@@ -2245,6 +2245,8 @@ export const CATALOG: Readonly<Record<string, string>> = {
   "{n} open dock": "空位 {n} 個",
   "{n} open docks": "空位 {n} 個",
   "{n} stations": "{n} 個站點",
+  "Get the {service} app": "下載 {service} 應用程式",
+  "See docks": "睇站點",
   "{n} bike": "{n} 架單車",
   // ---- Barriers on a Cargo or Tandem route (lib/barriers.ts; backlog 2026-11-12 item 12), drafted by Claude ----
   "stile": "跨欄踏級",

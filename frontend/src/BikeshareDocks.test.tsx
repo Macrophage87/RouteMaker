@@ -28,12 +28,9 @@ async function docksOn(t: TestContext, riding: boolean, up = true, zoom = 16) {
   let south = 38.9;
   const moved = new Set<() => void>();
   const drawn = new Map<string, unknown>();
-  const taps = new Map<string, (event: unknown) => void>();
-  const eased: unknown[] = [];
   const own: Record<string, unknown> = {
-    on: (type: string, run: () => void, onLayer?: (event: unknown) => void) => void (type === "moveend" ? moved.add(run) : onLayer && taps.set(String(run), onLayer)),
+    on: (type: string, run: () => void) => void (type === "moveend" && moved.add(run)),
     getSource: (id: string) => ({ setData: (data: unknown) => void drawn.set(id, data) }),
-    easeTo: (to: unknown) => void eased.push(to),
     getZoom: () => zoom,
     getBounds: () => ({ getWest: () => -77.002, getSouth: () => south, getEast: () => -76.998, getNorth: () => south + 0.007 }),
     hasImage: () => true,
@@ -50,8 +47,6 @@ async function docksOn(t: TestContext, riding: boolean, up = true, zoom = 16) {
     asked,
     paths,
     drawn,
-    taps,
-    eased,
     zoomTo: (to: number) => void (zoom = to),
     async fixes(n: number) {
       const before = asked.length;
@@ -107,9 +102,6 @@ for (const riding of [false, true]) {
       assert.ok(stopLayers.has(SYSTEM_LABELS) && stopLayers.has(DOCK_CLUSTERS), "a press on one places no point");
       const { features } = page.drawn.get(SYSTEMS_SOURCE) as { features: Array<{ properties: Record<string, unknown>; geometry: { coordinates: number[] } }> };
       assert.deepEqual([features[0].properties.name, features[0].properties.counts], ["Capital Bikeshare", "883 stations · 6,045 bikes"]);
-      // A tap goes to the label's own place, wherever on the label the finger was.
-      page.taps.get(SYSTEM_LABELS)!({ lngLat: [-77.5, 38.2], features });
-      assert.deepEqual(page.eased, [{ center: [CABI.lon, CABI.lat], zoom: 12.5 }]);
       assert.equal(await page.fixes(3), riding ? 0 : 3);
       page.zoomTo(12.5);
       await page.fixes(1);

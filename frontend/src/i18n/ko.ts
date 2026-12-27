@@ -2245,6 +2245,8 @@ export const CATALOG: Readonly<Record<string, string>> = {
   "{n} open dock": "빈 거치대 {n}개",
   "{n} open docks": "빈 거치대 {n}개",
   "{n} stations": "대여소 {n}곳",
+  "Get the {service} app": "{service} 앱 받기",
+  "See docks": "대여소 보기",
   "{n} bike": "자전거 {n}대",
   // ---- Barriers on a Cargo or Tandem route (lib/barriers.ts; backlog 2026-11-12 item 12), drafted by Claude ----
   "stile": "울타리 넘는 디딤판",
