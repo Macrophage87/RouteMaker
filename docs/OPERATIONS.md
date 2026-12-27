@@ -12504,8 +12504,9 @@ Tailscale only, and run simulations on it. A chip at the bottom left reads "Test
 
 **No computer:** start the box in the AWS app, wait (about 5 minutes, not yet timed; longer the
 first time for a new map), then open the same address with Tailscale on. To stop, use **Stop
-instance** there, or leave it: it stops itself. If the site never comes up, stop the box and ask
-Claude.
+instance** there, or leave it: it stops itself. If the box stops again before
+the site is up, start it once more: the first start may only finish the build's last steps. Still no
+site: stop the box and ask Claude.
 
 **From the PC or a cloud thread** (set up below):
 
@@ -12590,9 +12591,9 @@ r7i.2xlarge in us-east-1, read 2026-12-23: four hours are about $2.15
 [spot](https://aws.amazon.com/ec2/spot/pricing/). An r7i.4xlarge is about twice that. The disk is
 paid already.
 
-Checked with stand-ins only (2026-12-26). Not yet run: a real box, map or phone, Tailscale, the
-document and its policies, the start at boot, a spot reclaim, and place search or a base map fetch
-in a session.
+Setup and a start have run on a real box, with a real map and Tailscale: under 3 minutes to a site
+that answers, place search included (2026-12-27). Checked with stand-ins only: the document and its
+policies, the start at boot, a spot reclaim, the simulations, and a base map fetch in a session.
 
 ## The Calm routes simulation
 
