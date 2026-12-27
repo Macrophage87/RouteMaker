@@ -34,7 +34,7 @@ import { darkMapOn } from "../stressStyle.js";
 import { t } from "./i18n.ts";
 
 export const STOPS_SOURCE = "transit-stops";
-export const [RAIL_STOPS, BUS_STOPS, STOP_NAMES, COMMUTER_STOPS] = STOP_LAYERS;
+export const [RAIL_STOPS, BUS_STOPS, STOP_NAMES, COMMUTER_STOPS, STREET_STOPS] = STOP_LAYERS;
 export const STOP_ICON = "transit-rail-stop";
 export const BUS_ICON = "transit-bus-stop";
 export const COMMUTER_BUS_ICON = "transit-commuter-bus-stop";
@@ -59,6 +59,14 @@ export const COMMUTER_MIN_ZOOM = 18;
 export const COMMUTER_TILE = "#7e22ce";
 export const COMMUTER_TILE_DARK_MAP = "#a78bfa";
 export const STOP_NAME_MIN_ZOOM = 12;
+/**
+ * A trolley's own stops, every few blocks (core.transit STREET_GAP_M), from here, and their names from street zoom (the
+ * owner, 2026-12-27: "Reduce the zoom that the trolley stops are shown at in Philly"). Our default: 160 m apart is 44 px here.
+ */
+export const STREET_MIN_ZOOM = 14;
+export const STREET_NAME_MIN_ZOOM = 16;
+/** Two systems' stops this close are one station, one mark: SEPTA's L and the trolley over it at Front and Girard, 10 m. */
+export const SAME_STATION_M = 30;
 /** A ferry dock's mark: a boat on a teal tile, 3.4:1 on the light map's land and 3.5:1 on its water, 8:1 on the dark one's. */
 export const DOCK_ICON = "transit-ferry-dock";
 export const DOCK_TILE = "#0f766e";
@@ -95,6 +103,8 @@ export interface MapStop {
   commuter?: boolean;
   /** A ferry dock; absent: not one. */
   ferry?: boolean;
+  /** A stop only lines that stop every few blocks serve, a trolley's (core.transit MapStop.street); absent: not one. */
+  street?: boolean;
 }
 
 /** The card's system line: the system's name, then its bike word where a bike may not board, only at some hours, or the rule is unclear. */
@@ -242,16 +252,23 @@ export function onDocksSeen(listener: () => void): () => void {
   return () => dockListeners.delete(listener);
 }
 
+const briefLabel = (stop: MapStop) => systemLabel({ ...stop, rule: undefined });
 const idOf = (stop: MapStop) => `stop:${stop.bus ? "b" : stop.ferry ? "f" : "r"}:${stop.lon},${stop.lat}`;
 
 /**
  * The stops as Stations for the card, and their features: a station within SHARED_STATION_M of one the map draws
  * from its own files (`drawn`) is that station, already there with its card, and left out; a ferry dock never is.
+ * Systems that share a station are one mark with all their lines' colours, faded only where none takes a bike and held
+ * back only where all stop at the street: drawn each, the last covered the others (the owner, 2026-12-27: "several
+ * stations for the SEPTA L show only the trolley").
  */
 export function stopFeatures(stops: readonly MapStop[], drawn: readonly Station[]) {
   const stations = new Map<string, Station>();
   const features = [];
-  for (const stop of stops) {
+  /** The rail stations so far with their systems, to find the one a stop shares. */
+  const rail: Array<{ station: Station; systems: string[]; brief: string[] }> = [];
+  // A station before the trolley stops at it, so it gives the mark its name and place.
+  for (const stop of [...stops].sort((a, b) => Number(a.street === true) - Number(b.street === true))) {
     const point: LonLat = [stop.lon, stop.lat];
     if (!stop.bus && !stop.ferry && drawn.some((s) => haversineM(s.point, point) <= SHARED_STATION_M)) continue;
     const id = idOf(stop);
@@ -266,11 +283,35 @@ export function stopFeatures(stops: readonly MapStop[], drawn: readonly Station[
     }
     if (stop.ferry) sawDock();
     const colors = stop.bus || stop.ferry ? [] : lineColours(stop.colors);
-    stations.set(id, { id, name: stop.name, point, metro: [], penn: false, elevators: [], osmElevators: [], entrances: [], system: systemLabel(stop), bus: stop.bus, ...(stop.ferry ? { ferry: true } : {}), ...(colors.length > 0 ? { colors } : {}) });
+    const near = stop.bus || stop.ferry ? undefined : rail
+      .filter((s) => s.systems[0] !== stop.system && haversineM(s.station.point, point) <= SAME_STATION_M)
+      .sort((a, b) => haversineM(a.station.point, point) - haversineM(b.station.point, point))[0];
+    if (near) {
+      const { station: at, systems, brief } = near;
+      at.shared ??= [{ system: at.system!, colors: at.colors ?? [] }];
+      const same = at.shared[systems.indexOf(stop.system)];
+      if (same) same.colors = lineColours([...same.colors, ...colors]);
+      else {
+        systems.push(stop.system);
+        brief.push(briefLabel(stop));
+        at.shared.push({ system: systemLabel(stop), colors });
+      }
+      // Without the hours a bike may not board: the card's rows say them.
+      at.system = brief.join(", ");
+      at.colors = lineColours(at.shared.flatMap((s) => s.colors));
+      const { properties } = features.find((f) => f.properties.id === at.id)!;
+      properties.icon = stopIconId(at.colors);
+      properties.faded &&= stop.bike === "no";
+      properties.street &&= stop.street === true;
+      continue;
+    }
+    const station: Station = { id, name: stop.name, point, metro: [], penn: false, elevators: [], osmElevators: [], entrances: [], system: systemLabel(stop), bus: stop.bus, ...(stop.ferry ? { ferry: true } : {}), ...(colors.length > 0 ? { colors } : {}) };
+    stations.set(id, station);
+    if (!stop.bus && !stop.ferry) rail.push({ station, systems: [stop.system], brief: [briefLabel(stop)] });
     features.push({
       type: "Feature" as const,
       geometry: { type: "Point" as const, coordinates: point },
-      properties: { kind: "station", id, name: stop.name, label: stopLabel(stop), bus: stop.bus, commuter: stop.bus && stop.commuter === true, faded: stop.bike === "no", icon: stop.ferry ? DOCK_ICON : stopIconId(colors) },
+      properties: { kind: "station", id, name: stop.name, label: stopLabel(stop), bus: stop.bus, commuter: stop.bus && stop.commuter === true, street: stop.street === true, faded: stop.bike === "no", icon: stop.ferry ? DOCK_ICON : stopIconId(colors) },
     });
   }
   return { stations, data: { type: "FeatureCollection" as const, features } };
@@ -280,6 +321,7 @@ export function stopFeatures(stops: readonly MapStop[], drawn: readonly Station[
 export function stopLayers(dark = darkMapOn()) {
   const bus = ["==", ["get", "bus"], true];
   const commuter = ["==", ["get", "commuter"], true];
+  const street = ["==", ["get", "street"], true];
   const faded = ["==", ["get", "faded"], true];
   const fade = (opacity: number) => ["case", faded, opacity, 1];
   const busLayer = (id: string, minzoom: number, filter: unknown[], icon: string) => ({
@@ -296,23 +338,25 @@ export function stopLayers(dark = darkMapOn()) {
     },
     paint: { "icon-opacity": fade(FADED_ICON) },
   });
+  const railLayer = (id: string, minzoom: number, filter: unknown[]) => ({
+    id,
+    type: "symbol",
+    source: STOPS_SOURCE,
+    minzoom,
+    filter,
+    layout: {
+      "icon-image": ["coalesce", ["get", "icon"], STOP_ICON],
+      "icon-size": ["interpolate", ["linear"], ["zoom"], RAIL_MIN_ZOOM, 0.6, 14, 1, 17, 1.25],
+      "icon-allow-overlap": true,
+      "icon-ignore-placement": DOT_IGNORES_NAMES,
+    },
+    paint: { "icon-opacity": fade(FADED_ICON) },
+  });
   return [
     busLayer(BUS_STOPS, BUS_MIN_ZOOM, ["all", bus, ["!", commuter]], BUS_ICON),
     busLayer(COMMUTER_STOPS, COMMUTER_MIN_ZOOM, ["all", bus, commuter], COMMUTER_BUS_ICON),
-    {
-      id: RAIL_STOPS,
-      type: "symbol",
-      source: STOPS_SOURCE,
-      minzoom: RAIL_MIN_ZOOM,
-      filter: ["!", bus],
-      layout: {
-        "icon-image": ["coalesce", ["get", "icon"], STOP_ICON],
-        "icon-size": ["interpolate", ["linear"], ["zoom"], RAIL_MIN_ZOOM, 0.6, 14, 1, 17, 1.25],
-        "icon-allow-overlap": true,
-        "icon-ignore-placement": DOT_IGNORES_NAMES,
-      },
-      paint: { "icon-opacity": fade(FADED_ICON) },
-    },
+    railLayer(STREET_STOPS, STREET_MIN_ZOOM, ["all", ["!", bus], street]),
+    railLayer(RAIL_STOPS, RAIL_MIN_ZOOM, ["all", ["!", bus], ["!", street]]),
     {
       id: STOP_NAMES,
       type: "symbol",
@@ -325,6 +369,8 @@ export function stopLayers(dark = darkMapOn()) {
         "text-field": [
           "step",
           ["zoom"],
+          ["case", ["any", bus, street], "", ["get", "label"]],
+          STREET_NAME_MIN_ZOOM,
           ["case", bus, "", ["get", "label"]],
           BUS_NAME_MIN_ZOOM,
           ["case", commuter, "", ["get", "label"]],
