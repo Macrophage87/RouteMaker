@@ -34,8 +34,10 @@ test("a bikeshare's card: its name, its counts, its app's store page and its doc
   assert.equal(cardOf("cabi", "Capital Bikeshare").querySelector("a")!.href, "https://capitalbikeshare.com/how-it-works");
 });
 
-test("a bikeshare with no live feed says that only its stations are shown", () => {
+test("a bikeshare with no live feed says that only its stations are shown; one that is late or down says so", () => {
   assert.deepEqual(linesOf(cardOf("rva", "RVA Bike Share", undefined, false, "none")), ["883 stations", "No live counts, stations only"]);
+  assert.equal(linesOf(cardOf("cabi", "Capital Bikeshare", undefined, false, "stale"))[1], "Counts may be out of date");
+  assert.equal(linesOf(cardOf("cabi", "Capital Bikeshare", undefined, false, "out"))[1], "Bike and dock counts unknown");
 });
 
 test("every bikeshare on the map has its app on its card", () => {
