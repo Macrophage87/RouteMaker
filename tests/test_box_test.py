@@ -477,6 +477,25 @@ def test_yield_leaves_a_launcher_s_power_off_in_place(box) -> None:
     assert not box.did("shutdown -c")
 
 
+def test_a_start_goes_on_when_its_window_closes(box) -> None:
+    ours, theirs = os.openpty()
+    going = subprocess.Popen(
+        # As its own session, with the window as its terminal: closing it sends the HUP.
+        ["setsid", "--ctty", "bash", str(box.scripts / "cloud" / "box-test.sh"), "start"],
+        env=box.env,
+        stdin=theirs,
+        stdout=theirs,
+        stderr=theirs,
+    )
+    os.close(theirs)
+    assert box.wait(lambda: "state=starting" in _read(box.session / "session"))
+    os.close(ours)
+
+    assert going.wait(60) == 0, _read(box.session / "box-test.log")
+    assert box.up()
+    assert "box-test: PASSED" in _read(box.session / "box-test.log")
+
+
 def test_yield_ends_a_session_that_is_still_starting_at_once(box) -> None:
     going = box.start_slowly()
     began = time.time()

@@ -601,6 +601,9 @@ start() {
 		esac
 	done
 	mkdir -p "$T"
+	# A window that closes (Session Manager's, ssh's) does not end it; the log goes on. Before the
+	# log's own process starts, which must outlive the window too.
+	trap '' HUP
 	sf_log_to "$T/box-test.log"
 	exec 9>>"$lock_file"
 	if ! flock -n 9; then
