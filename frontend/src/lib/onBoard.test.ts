@@ -264,7 +264,7 @@ test("a missed stop on good fixes is said once, and no walk is over meanwhile by
   }
   assert.equal(s.index, 1);
   assert.deepEqual(missed, ["You may have passed Union Station. Get off and go back, or plan again."]);
-  // At the stop, near the walk, on a rough fix, or for a moment: nothing.
+  // At the stop, near the walk, on a rough fix that may be there, or for a moment: nothing.
   const quiet = (point: LonLat, accuracy: number, n: number) => {
     let q = { ...onwardStart(TO_BUS, 0), index: 1, walk: walkStart() };
     let heard = 0;
@@ -277,7 +277,9 @@ test("a missed stop on good fixes is said once, and no walk is over meanwhile by
   };
   assert.equal(quiet(north(5800), 8, 10), 0);
   assert.equal(quiet([-77.003, 38.9 + 6200 / 111_195], 8, 10), 0);
-  assert.equal(quiet(north(7600), 300, 10), 0);
+  assert.equal(quiet(north(6650), 300, 10), 0);
+  // Under ground at a station well beyond, on its Wi-Fi: said all the same.
+  assert.equal(quiet(north(7600), 300, 10), 1);
   assert.equal(quiet(north(7600), 8, 2), 0);
 });
 
@@ -1003,4 +1005,58 @@ test("off a bus, the walk's cues wait for walking pace at the stop, or a while a
   assert.equal(go([[7160, 0], [7185, 5], [7201, 1]]).at(-1), true);
   // Put down short of it.
   assert.deepEqual(go([[7160, 0], [7161, 1], [7162, 1], [7163, 1], [7164, 1], [7165, 1]]), [false, false, false, false, true, true]);
+});
+
+test("off a train with a bus to walk to: a Wi-Fi fix on the platform ends no walk; at the stop, the bus is said", () => {
+  // The bus stops 90 m from the station, within a rough fix's reach.
+  const near = { ...BUS, text: "Board bus D80.", stops: BUS.stops!.map((stop, i) => ({ ...stop, point: north(6090 + i * 400) })), coordinates: [north(6090), north(6490), north(6890)] };
+  const parts = onwardOf([stepOf("walk", { route_line: true }), stepOf("enter", { seconds: 120 }), STEP, stepOf("exit"), stepOf("walk", { text: "Walk 2 min to the stop at Bus 0.", seconds: 120, to: "the stop at Bus 0", coordinates: [north(6000), north(6090)] }), near], 0);
+  let s = { ...onwardStart(parts, 0), index: 1, walk: walkStart() };
+  const go = (m: number, accuracy: number, at: number) => {
+    const out = onwardStep(parts, s, at, fix(north(m), accuracy, at), "full");
+    s = out.state as typeof s;
+    return out.said.join(" ");
+  };
+  assert.equal(go(6050, 150, 5000), "");
+  assert.equal(s.index, 1, "one rough fix");
+  // Carried on to the next station, six minutes there and back on its Wi-Fi.
+  for (let at = 10_000; at <= 360_000; at += 10_000) go(7300, 150, at);
+  assert.equal(s.index, 1, "carried past");
+  let said = "";
+  for (let i = 0; i <= 70; i += 1) said += go(6000 + Math.min(90, i * 1.3), 8, 400_000 + i * 1000);
+  assert.equal(s.index, 2);
+  assert.match(said, /D80/);
+});
+
+test("the line, its way and where to get off are said once on the platform, after the way in", () => {
+  const part = onwardOf([stepOf("walk", { route_line: true }), stepOf("enter", { seconds: 120 }), STEP], 0)[0] as OnwardPart & { kind: "transit" };
+  let s = onBoardStart(0);
+  const said: [number, string][] = [];
+  for (let at = 0; at <= 235_000; at += 5000) {
+    const out = onBoardStep(part.leg, s, at, null);
+    s = out.state;
+    out.said.forEach((text) => said.push([at, text]));
+  }
+  assert.deepEqual(said, [[120_000, "Red Line toward Shady Grove. Get off at Union Station."]]);
+});
+
+test("a bus: the next stop is said once it has left the one before, however long it stood there; a bike on its rack with the stop", () => {
+  const stops = [0, 600, 1200].map((m, i) => ({ name: `Bus ${i}`, point: north(m), after_s: i * 60 }));
+  const leg = onBoardLeg({ ...STEP, mode: "bus", lines: ["D80"], stops, coordinates: stops.map((stop) => stop.point) })!;
+  let s = onBoardStart(0);
+  let at = 0;
+  const go = (m: number) => {
+    const out = onBoardStep(leg, s, (at += 1000), fix(north(m), 8, at));
+    s = out.state;
+    return out.said;
+  };
+  const said: string[] = [];
+  for (let m = 0; m <= 600; m += 10) said.push(...go(m));
+  for (let i = 0; i < 40; i += 1) said.push(...go(600));
+  assert.deepEqual(said, []);
+  for (let m = 600; m <= 660; m += 10) said.push(...go(m));
+  assert.equal(said.length, 1);
+  assert.match(said[0], /^Next stop: Bus 2\. Press the stop button/);
+  for (let m = 660; m <= 1200; m += 10) said.push(...go(m));
+  assert.equal(said.slice(1).join(" "), "Get off here: Bus 2. Take your bike off the rack.");
 });

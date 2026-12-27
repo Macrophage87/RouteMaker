@@ -2,6 +2,7 @@
  * Following what comes after the line (onward.ts's parts): each fix, or the clock, into the walk or the train followed
  * now, and what Where am I? and the card say of it. Loaded with Ride mode alone, not with the page.
  */
+import { boardSaid } from "./boardSaid.ts";
 import { haversineM, type LonLat } from "./geo.ts";
 import { t } from "./i18n.ts";
 import { ARRIVED_SAID, inSentence, offThreshold, POOR_FIX_M, snap, type RideEvent, type RideFix, type Verbosity } from "./navigate.ts";
@@ -22,6 +23,9 @@ export const WALK_END_M = 40;
 export const WALK_TURN_DONE_M = 10;
 /** With a turn or crossing ahead, a rough fix ends no walk this soon after a good one. Our default, unmeasured. */
 export const WALK_ROUGH_MS = 15_000;
+/** Walking up to a train's station, no fix for GONE_IN_MS with the last good one this near its door: gone in. Our defaults, unmeasured. */
+const GONE_IN_M = 60;
+const GONE_IN_MS = 60_000;
 /** Off a train or bus, a good fix farther than this from its stop and from the way on is not where the plan has the rider. Our default, unmeasured. */
 export const MISSED_M = 400;
 /** And for this long, before it is said. Our default, unmeasured. */
@@ -77,20 +81,23 @@ function onNextLeg(walk: OnwardPart, next: OnwardPart | undefined, point: LonLat
 /**
  * The train or bus whose stop to get off a good fix says the rider missed, or got off before: off the ride they are
  * followed on, or, that ride taken as done, away from its stop and from the walk or the train after it (`onNextLeg` too). `past`: beyond
- * the stop, not short of it. After the last part nothing is: Ride the rest plans from wherever the rider is.
+ * the stop, not short of it. After the last part, only that: Ride the rest plans from wherever a rider off it is. A rough
+ * fix (Wi-Fi underground) says it only of a stop passed, by more than it may be out.
  */
 function missedStop(parts: readonly OnwardPart[], state: OnwardState, fix: RideFix): { index: number; name: string; past: boolean } | null {
   const part = parts[state.index];
-  if (!part) return null;
-  const riding = part.kind === "transit" && state.board?.boardedAt != null;
+  const riding = part?.kind === "transit" && state.board?.boardedAt != null;
   const index = riding ? state.index : state.index - 1;
   const ridden = parts[index];
   if (ridden?.kind !== "transit") return null;
   const stop = ridden.leg.stops[ridden.leg.stops.length - 1];
-  if (haversineM(fix.point, stop.point) <= MISSED_M) return null;
-  if (part.kind === "transit" ? !offLeg(part.leg, fix.point) : (snap(part.model, fix.point)?.offM ?? Infinity) <= MISSED_M) return null;
-  if (onNextLeg(part, parts[state.index + 1], fix.point)) return null;
-  return { index, name: stop.name, past: beyondLeg(ridden.leg, fix.point) };
+  const outByM = fix.accuracyM > POOR_FIX_M ? fix.accuracyM : 0;
+  if (haversineM(fix.point, stop.point) <= MISSED_M + outByM) return null;
+  const past = beyondLeg(ridden.leg, fix.point);
+  if (!past && (!part || outByM > 0)) return null;
+  if (part?.kind === "transit" && !offLeg(part.leg, fix.point, outByM)) return null;
+  if (part?.kind === "walk" && ((snap(part.model, fix.point)?.offM ?? Infinity) <= MISSED_M + outByM || onNextLeg(part, parts[state.index + 1], fix.point))) return null;
+  return { index, name: stop.name, past };
 }
 
 /** Said once of a stop missed: what the rider can do. Nothing is planned by itself (they may still be on the train). */
@@ -113,8 +120,10 @@ export function onwardStep(
 ): { state: OnwardState; events: RideEvent[]; said: string[]; missed?: string } {
   const out = followPart(parts, state, now, fix, level);
   const next = { ...out.state, missedSaid: state.missedSaid };
-  if (!fix || fix.accuracyM > POOR_FIX_M || next.index !== state.index) return { ...out, state: next };
+  if (!fix || fix.accuracyM > ROUGH_FIX_M || next.index !== state.index) return { ...out, state: next };
   const missed = missedStop(parts, next, fix);
+  // A rough fix that says nothing of it takes nothing back.
+  if (!missed && fix.accuracyM > POOR_FIX_M) return { ...out, state: next };
   next.missedSince = missed ? (state.missedSince ?? now) : null;
   if (!missed || next.missedSaid === missed.index || now - next.missedSince! < MISSED_MS) return { ...out, state: next };
   next.missedSaid = missed.index;
@@ -134,7 +143,8 @@ function followPart(
 ): { state: OnwardState; events: RideEvent[]; said: string[] } {
   const part = parts[state.index];
   if (!part) return { state, events: [], said: [] };
-  const next = parts[state.index + 1]?.said;
+  const following = parts[state.index + 1];
+  const next = following?.kind === "transit" ? boardSaid(following, now) : following?.said;
   const begins = next ? [next] : [];
   if (part.kind === "walk") {
     // Off a train or bus, not before it slows: "Get off here" comes 150 m before the stop, and the walk's line may run beside the track.
@@ -146,9 +156,13 @@ function followPart(
       const atStop = haversineM(fix.point, last.leg.stops[last.leg.stops.length - 1].point) <= Math.max(OFF_BUS_M, fix.accuracyM);
       if (slowAt === null || (!atStop && now - slowAt < OFF_BUS_MS)) return { state: { ...state, since: slowAt === null ? now : state.since, slowAt }, events: [], said: [] };
     }
+    // From a train to a bus, not yet seen up on the street: a rough fix may be from the platform, or the next station's. One away
+    // from the stop keeps the walk going (its time counts on from there), and none ends it before its planned time.
+    const under = last?.kind === "transit" && !last.leg.bus && !last.leg.ferry && following?.kind === "transit" && following.leg.bus && !state.walk?.goodFix;
+    if (under && fix && fix.accuracyM > POOR_FIX_M && fix.accuracyM <= ROUGH_FIX_M && haversineM(fix.point, following.leg.stops[0].point) > Math.max(AT_STOP_M, fix.accuracyM)) return { state: { ...state, since: now }, events: [], said: [] };
+    const early = under && now - state.since < (part.seconds ?? 0) * 1000;
     // Followed on past the line's own arrival, 20 m short of its end: a crossing there is still to be seen made.
     const out = fix ? walkStep(part.model, { ...(state.walk ?? walkStart()), arrived: false }, fix, level) : { state: state.walk ?? walkStart(), events: [] };
-    const following = parts[state.index + 1];
     const end = part.model.coordinates[part.model.coordinates.length - 1];
     const accuracy = fix ? Math.max(0, fix.accuracyM) : Infinity;
     // On good fixes, near its end as the crow flies is not the end while it has turns or crossings to say.
@@ -188,10 +202,12 @@ function followPart(
     const near = at === null && haversineM(part.model.coordinates[0], end) <= reachM;
     const outOfStation = !following && last?.kind === "transit" && !last.leg.bus && !last.leg.ferry;
     const toBus = following?.kind === "transit" && following.leg.bus && nextWalkTurn(part.model, { ...out.state, progressM: 0 }) !== null;
-    const unplaced = near && (toBus || outOfStation);
+    const unplaced = early || (near && (toBus || outOfStation));
+    const goneIn = !fix && following?.kind === "transit" && !following.leg.bus && !following.leg.ferry && !!lastGood && now - lastGood.at >= GONE_IN_MS && haversineM(lastGood.point, end) <= GONE_IN_M;
     const done =
       (still !== null && !(unplaced && outOfStation) && !ahead?.crossing && now - still.at >= WALK_STILL_MS) ||
       (timedOut && atStation) ||
+      goneIn ||
       (!elsewhere && (timedOut || (!toGo && at !== null && leftM <= doneM))) ||
       (!!fix && !held && !unplaced && !placed && !turnsLeft && accuracy <= AT_STOP_M && haversineM(fix.point, end) <= WALK_END_M) ||
       // At the stop the train leaves from, a rough fix too (a Wi-Fi fix on the platform).
@@ -298,8 +314,11 @@ export function gpsQuietHere(
   if (!line.arrived && !line.before) return parts[0]?.kind === "transit" && near(line.end);
   const index = state?.index ?? 0;
   const part = parts[index];
-  // All of them done with the last a train: up the stairs to the ride after it, or to the dock.
-  if (!part) return climbingOut(parts, state, now) && (line.goodAt ?? 0) <= (state?.since ?? 0);
+  // All of them done with the last a train: up the stairs to the ride after it, or to the dock; a good fix on the way in to its stop is not the street.
+  if (!part) {
+    const last = parts[index - 1];
+    return climbingOut(parts, state, now) && ((line.goodAt ?? 0) <= (state?.since ?? 0) || (last?.kind === "transit" && !last.leg.bus && near(last.leg.stops[last.leg.stops.length - 1].point)));
+  }
   if (part.kind === "transit") return true;
   // Out of the station: till the first good fix up top, for at most STATION_QUIET_MS (a walk with poor GPS all the way
   // is told so, as any walk is).
