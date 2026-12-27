@@ -1395,6 +1395,7 @@ export const CATALOG: Readonly<Record<string, string>> = {
   "Several lines: one slice each": "ብዙሓት መስመራት፦ ንነፍሲ ወከፍ ሓደ ክፋል",
   "Elevator, the way in with a bike (street zoom)": "ሊፍት፣ ብብሽክለታ መእተዊ (ቅርበት ጎደና)",
   "Stairs or escalator entrance (closer in)": "መእተዊ ደረጃ ወይ ተንቀሳቓሲ ደረጃ (ዝቐረበ)",
+  "Trolley stop": "መዕረፊ ትራም",
   "Bus stop": "መዕረፊ ኣውቶቡስ",
   "Commuter bus stop (closest zoom)": "መዕረፊ ኮሚውተር ኣውቶቡስ (ዝቐረበ ቅርበት)",
   "Ferry dock": "መዕረፊ ፈሪ",

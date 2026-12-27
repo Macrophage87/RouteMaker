@@ -1395,6 +1395,7 @@ export const CATALOG: Readonly<Record<string, string>> = {
   "Several lines: one slice each": "Plizyè liy: yon mòso chak",
   "Elevator, the way in with a bike (street zoom)": "Asansè, antre ak bisiklèt (zoom lari)",
   "Stairs or escalator entrance (closer in)": "Antre eskalye oswa eskalatè (pi pre)",
+  "Trolley stop": "Arè tramwe",
   "Bus stop": "Arè bis",
   "Commuter bus stop (closest zoom)": "Arè bis travayè (zoom ki pi pre)",
   "Ferry dock": "Waf feri",

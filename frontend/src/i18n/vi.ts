@@ -1395,6 +1395,7 @@ export const CATALOG: Readonly<Record<string, string>> = {
   "Several lines: one slice each": "Nhiều tuyến: mỗi tuyến một lát",
   "Elevator, the way in with a bike (street zoom)": "Thang máy, lối vào cho xe đạp (thu phóng đường phố)",
   "Stairs or escalator entrance (closer in)": "Lối vào bằng cầu thang hoặc thang cuốn (gần hơn)",
+  "Trolley stop": "Trạm xe điện",
   "Bus stop": "Trạm xe buýt",
   "Commuter bus stop (closest zoom)": "Trạm xe buýt đi làm (thu phóng gần nhất)",
   "Ferry dock": "Bến phà",

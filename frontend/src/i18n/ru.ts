@@ -1395,6 +1395,7 @@ export const CATALOG: Readonly<Record<string, string>> = {
   "Several lines: one slice each": "Несколько линий: по сектору на каждую",
   "Elevator, the way in with a bike (street zoom)": "Лифт, вход с велосипедом (масштаб улиц)",
   "Stairs or escalator entrance (closer in)": "Вход по лестнице или эскалатору (ближе)",
+  "Trolley stop": "Трамвайная остановка",
   "Bus stop": "Автобусная остановка",
   "Commuter bus stop (closest zoom)": "Остановка пригородного автобуса (максимальный масштаб)",
   "Ferry dock": "Паромный причал",

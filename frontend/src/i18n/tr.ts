@@ -1395,6 +1395,7 @@ export const CATALOG: Readonly<Record<string, string>> = {
   "Several lines: one slice each": "Birkaç hat: her birine bir dilim",
   "Elevator, the way in with a bike (street zoom)": "Asansör, bisikletle giriş (sokak yakınlığı)",
   "Stairs or escalator entrance (closer in)": "Merdiven veya yürüyen merdiven girişi (daha yakında)",
+  "Trolley stop": "Tramvay durağı",
   "Bus stop": "Otobüs durağı",
   "Commuter bus stop (closest zoom)": "Banliyö otobüsü durağı (en yakın zum)",
   "Ferry dock": "Feribot iskelesi",
