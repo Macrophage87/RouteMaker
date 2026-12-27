@@ -6450,10 +6450,11 @@ boxes are then `display: contents`).
 
 - **Order.** The sheet's head has the time and arrival (`SheetTime`, seen only: they are read with the totals), then
   `RouteSection` with `part="top"` (distance and climb, warnings, notes, the stress line with Details, the routes to choose
-  from), the card, then `RouteSection` with `part="rest"` (a trip's legs, the dawn and sunset line, GPX, Share, Compare, the
+  from; on a trip by train, bus or share bike, its legs first), the card, then `RouteSection` with `part="rest"` (the dawn and sunset line, GPX, Share, Compare, the
   folds). The two parts are one component, drawn twice with the same props. The second has the key of a computer's whole
   section (`route-more`), so a phone turned past 720 px keeps its folds open and the focus in them.
-- **Over the card on a trip by train or bus:** the first line and its station (`boardLine`, "Red Line from Union Station"); its steps are under the card.
+- **A trip of legs** (train, bus, share bike) is Go's list, a row a leg (`LegRows`), with "Leave by" for its first train where it is timed;
+  the other trips and all the steps are closed under it.
 - **Fits the half sheet.** At 411 and 390 px with 130% text the numbers and the folded card of a loop, a one-way ride and a
   Metro trip show without scrolling. So the stress line is in the rider's first unit alone (`stressShortParts`; Details and a
   screen reader have the whole line in both), and each route to choose from is its name and time over one short line

@@ -175,6 +175,7 @@ CATALOG: dict[str, str] = {
     "{board} at {time} {source}{from}": "{board}፣ መነሻ {time} {source}{from}",
     "{head}: you arrive {time}, {spare} min spare; {after}. {ride}.": "{head}፦ {time} ይደርሳሉ፣ ትርፍ {spare} ደቂቃ፤ {after}። {ride}።",
     "no later bus within the hour": "በአንድ ሰዓት ውስጥ ሌላ አውቶቡስ የለም",
+    "every {n} min": "በየ{n} ደቂቃ",
     "no later train within the hour": "በአንድ ሰዓት ውስጥ ሌላ ባቡር የለም",
     "no later ferry within the hour": "በአንድ ሰዓት ውስጥ ሌላ ፌሪ የለም",
     "next bus after that: {time} {source}": "ከዚያ ቀጣዩ አውቶቡስ፦ {time} {source}",

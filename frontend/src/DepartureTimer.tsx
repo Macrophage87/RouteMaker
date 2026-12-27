@@ -62,7 +62,7 @@ export function DepartureTimer({
     last.current = state.toDepartS;
     if (state.missed && !missedOnce.current) {
       missedOnce.current = true;
-      announce?.(riding ? `${mayHaveLeftText(departure)} ${nextAfterText(departure)}` : missedSaid(departure));
+      announce?.(riding ? `${mayHaveLeftText(departure)} ${nextAfterText(departure)}`.trimEnd() : missedSaid(departure));
       onMissed?.();
       return;
     }

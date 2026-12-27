@@ -329,7 +329,7 @@ export function stepText(step: TransitStep): string {
     case "exit":
       return lift ? t("About {m} min out of the station by the elevator.", { m }) : t("About {m} min out of the station.", { m });
     default: {
-      const line = step.lines.length > 0 ? step.lines.join(" / ") : (step.system ?? "");
+      const line = step.line ?? (step.lines.length > 0 ? step.lines.join(" / ") : (step.system ?? ""));
       const stops = step.stops ?? [];
       const off = stops.length > 0 ? stops[stops.length - 1].name : (step.to ?? "").replace(/^the stop at /, "") || null;
       const board = step.toward && step.toward !== off ? t("Board {line} toward {place}.", { line, place: step.toward }) : t("Board {line}.", { line });

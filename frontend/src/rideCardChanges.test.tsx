@@ -160,19 +160,20 @@ test("why the calm search stopped short shows over the card", async () => {
   assert.ok(shown(note) && after(note, row(page)!));
 });
 
-test("a trip by train says over the card which line it boards, and where", async () => {
+test("a trip by train: its legs over the card, the rest of it closed", async () => {
   const step = { text: "", seconds: 60, wait_s: 0, to: null, lines: [], with_bike: false, route_line: false, coordinates: [] };
   const at = { point: [-77.05, 38.9], after_s: 0 };
   const steps = [
     { ...step, mode: "ride", route_line: true, text: "Ride 1 min to Union Station." },
-    { ...step, mode: "metro", system: "Metro", lines: ["Red Line"], text: "Board the Red Line.", stops: [{ ...at, name: "Union Station" }, { ...at, name: "Bethesda" }] },
+    { ...step, mode: "metro", system: "Metro", to: "Bethesda", lines: ["Red Line"], text: "Board the Red Line.", stops: [{ ...at, name: "Union Station" }, { ...at, name: "Bethesda" }] },
   ];
   const transit = { mode: "bike-transit", key: "a", direct: false, options: [], total_s: 2400, minutes: 40, summary: "", bike_only_s: null, comparison: null, riding_quicker: false, steps, notes: [], day_type: "weekday", band: null, holiday: false, bike_blackout: false, scheduled: true, credits: [] };
   const page = await openApp({ mode: "plan", hash: TWO.replace("default", "bike-transit"), answer: site({ preset: "bike-transit", transit }) });
   await drawn(page);
-  const line = await page.until(() => page.container.querySelector(".board-line"));
-  assert.equal(line.textContent, "Red Line from Union Station");
-  assert.ok(after(line, row(page)!) && after(row(page)!, page.container.querySelector(".transit-fold")!));
+  const line = await page.until(() => page.container.querySelector(".leg-rows"));
+  assert.match(line.textContent ?? "", /Red Line to Bethesda/);
+  assert.ok(after(line, row(page)!));
+  assert.equal(page.container.querySelectorAll(".plan-trip details[open]").length, 0);
 });
 
 test("a Mass Ride says it covers DC only with its points folded too, once", async () => {

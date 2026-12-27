@@ -4297,7 +4297,7 @@ if (mine(3)) {
 if (mine(1)) {
   // At 375 px the plan reads in one column with nothing spilling sideways.
   const p = await open({ route: S_BIKESHARE_EBIKE, hash: "#p=-77.04000,38.91000;-77.01000,38.89000&preset=bikeshare&v=2&stress=80&hills=-20&bike=ebike", width: 375, height: 812, mobile: true });
-  const spill = await p.eval("(() => { const e = document.querySelector('.bikeshare'); return { client: e.clientWidth, scroll: e.scrollWidth }; })()");
+  const spill = await p.eval("(() => { const e = document.querySelector('.bikeshare'); e.closest('details').open = true; return { client: e.clientWidth, scroll: e.scrollWidth }; })()");
   check("bikeshare at 375 px: nothing spills sideways", spill.scroll <= spill.client + 1, JSON.stringify(spill));
   await p.shot(`${SHOTS}/bikeshare_375.png`);
   await p.close();

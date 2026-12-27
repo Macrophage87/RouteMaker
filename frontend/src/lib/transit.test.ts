@@ -11,7 +11,6 @@ import {
   OPTIONS_LABEL,
   alertHeadline,
   stopName,
-  STEPS_LABEL,
   closedName,
   drawOf,
   optionChosenSaid,
@@ -22,7 +21,6 @@ import {
   transitMarkers,
   transitOf,
   transitSaid,
-  transitTime,
   transitTimeName,
   withTransitOption,
   tripNotes,
@@ -97,7 +95,6 @@ const PLAN: TransitPlan = {
 const ROUTE = { attribution: ["© OpenStreetMap contributors"], bikeshare: null, transit: PLAN } as unknown as RouteResponse;
 
 test("the total is said 'about' and 'scheduled', with riding the whole way beside it", () => {
-  assert.equal(transitTime(PLAN), "about 28 min");
   assert.equal(transitOf(ROUTE), PLAN);
   assert.equal(transitOf({ transit: null }), null);
   const said = transitSaid(ROUTE)!;
@@ -191,16 +188,8 @@ test("a transit ride type has no loop", () => {
   assert.equal(loopView("bikeshare-transit", false, []), null);
 });
 
-test("the panel's steps are a labelled ordered list, with the total, comparison and notes as text", () => {
-  const summary = src("TransitSummary.tsx");
-  assert.equal(STEPS_LABEL, "Steps, in order");
-  assert.match(summary, /<ol className="transit-steps" aria-label=\{STEPS_LABEL\}>/);
-  // Go keeps the heading for a screen reader only: its sheet shows the time above (Stephen 2026-11-12).
-  assert.match(summary, /<h3 id=\{`\$\{id\}-heading`\} className=\{go \? "visually-hidden" : undefined\}>\n\s*<PresetName id=\{preset\} suffix=\{`: \$\{plan\.summary\.replace/);
-  assert.match(summary, /plan\.riding_quicker \? "transit-compare" : "transit-compare hint"/, "riding quicker is a plain line, not a warning box (P11)");
-  // The panel's time is the door-to-door total, named for a screen reader (rendered in tripFigures.test.tsx).
+test("Start follows the first riding leg, and the map's transit markers are named images", () => {
   const panel = src("app/RoutePanel.tsx");
-  assert.match(panel, /\{!go\.peek && transitFold\}/);
   // Start ride on a transit plan follows its first riding leg (lib/rideTrip.ts; rideTrip.test.ts).
   assert.match(panel, /const rideable = rideableRoute\(route\);/);
   // The map's markers are images with their whole text equivalent, not buttons.

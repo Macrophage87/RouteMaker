@@ -636,7 +636,9 @@ export interface TransitStep {
    * A Metro step's next trains its way now, from WMATA: "Live: Red Line toward Shady Grove in 3 min, 11 min."; a
    * Metrobus step's next buses (v0.9.0): "Live: bus 52 in 4 min, 13 min."
    */
-  live?: { text: string; minutes: number[]; source: "live" } | null;
+  live?: { text: string; minutes: number[]; lines?: string[]; source: "live" } | null;
+  /** The line of the departure taken, one of `lines`; null or absent where it has none of its own (an older API too). */
+  line?: string | null;
   /** This step is the route's own line (drawn as the route); its coordinates are empty. */
   route_line: boolean;
   coordinates: LonLat[];
@@ -721,6 +723,8 @@ export interface TransitDeparture {
   arrive_at: string;
   next: string | null;
   next_at: string | null;
+  /** The next one's line, where it is another on the same tracks: "Silver Line". Absent from an older API. */
+  next_line?: string | null;
   /** Time to spare at the stop, as planned. */
   spare_s: number;
   /** Under 5 minutes to spare: a countdown is shown. */
@@ -2055,8 +2059,9 @@ async function sendRoute(
   if (response.ok && looksLikeRoute(body)) {
     // The server's sentences in the rider's units order (metric mode, lib/units.ts).
     const route = unitsFirstDeep(body);
-    // A departure's countdown runs from this moment by the phone's clock, not the server's (review TB-6).
-    if (route.transit?.departure) noteArrived(route.transit.departure, Date.now());
+    // A departure's countdown runs from this moment by the phone's clock, not the server's (review TB-6); a trip planned
+    // to leave later (Plan's Leave at) has it run from then.
+    if (route.transit?.departure && !options.dials?.startAt) noteArrived(route.transit.departure, Date.now());
     const later = route.calm_search?.later;
     if (later && options.planId) laterPlans.set(later, options.planId);
     return { ok: true, route };

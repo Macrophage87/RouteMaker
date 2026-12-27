@@ -139,7 +139,7 @@ from datetime import UTC, date, datetime, timedelta
 from functools import lru_cache, partial
 from itertools import chain
 from pathlib import Path
-from typing import BinaryIO, Protocol
+from typing import BinaryIO, NamedTuple, Protocol
 
 from routemaker import compact
 from routemaker.geo import Point, haversine
@@ -551,6 +551,8 @@ class Hop:
     # The patterns whose trains make this ride now (a frequent service's every one that has a
     # departure coming, an infrequent one's the train taken), for the ends they are signed to.
     serving: tuple[int, ...] = ()
+    # The pattern each of `later` runs, in step with it: another line may be the next one.
+    later_by: tuple[int, ...] = ()
 
     @property
     def total_s(self) -> float:
@@ -2030,6 +2032,14 @@ def _pt(point) -> list[float]:
     return [round(point[0], 6), round(point[1], 6)]
 
 
+class Train(NamedTuple):
+    """One departure's own line, its vehicle in words and the stop it is signed to."""
+
+    line: str
+    vehicle: str
+    toward: str | None
+
+
 @dataclass(frozen=True)
 class Leg:
     mode: str
@@ -2046,6 +2056,12 @@ class Leg:
     depart: float | None = None  # an infrequent service: the departure taken
     after: float | None = None  # and the one after it
     later: tuple[float, ...] = ()  # the departures after `depart` that were seen, in order
+    # Each of `later`'s own train, in step with it; empty where they are all the leg's one line.
+    later_by: tuple[Train, ...] = ()
+    # The line of the departure taken, one of `lines` (every line that makes the ride).
+    taken: str | None = None
+    # The leg as the timetable has it, before a live departure named its train.
+    planned: Leg | None = None
     board_at: str | None = None  # a transit leg's first stop, by name
     service_day: date | None = None  # a transit leg's service day, for its clock times
     every: float | None = None  # a frequent service: minutes between departures
@@ -2103,25 +2119,54 @@ class Leg:
     def transit(self) -> bool:
         return self.mode in TRANSIT_MODES
 
+    @property
+    def planned_lines(self) -> tuple[str, ...]:
+        """The lines the timetable's own departures were planned on, as an option is named."""
+        return self.hop.routes if self.hop is not None else self.lines
+
+    @property
+    def after_line(self) -> str | None:
+        """The next one's line, where it is not the one taken."""
+        line = self.later_by[0].line if self.after is not None and self.later_by else None
+        return line if line != self.taken else None
+
+    def taking(self, depart: float) -> Leg:
+        """The leg on one of its later departures, named as that one."""
+        at = self.later.index(depart)
+        rest = self.later[at + 1 :]
+        leg = replace(self, depart=depart, after=rest[0] if rest else None, later=rest)
+        if not self.later_by:
+            return leg
+        train = self.later_by[at]
+        return replace(
+            leg,
+            later_by=self.later_by[at + 1 :],
+            taken=train.line,
+            vehicle=train.vehicle,
+            toward=train.toward,
+        )
+
     def _source_said(self) -> str:
         """`source` in a sentence, in the language in force ("scheduled", "live")."""
         return t("live") if self.live else t("scheduled")
 
     def _after_words(self) -> str:
         if self.after is None:
+            if self.live and self.every is not None:
+                # WMATA predicts a few trains ahead: the last of them is not the last train.
+                return t("every {n} min", n=max(1, round(self.every)))
             if self.mode == BUS:
                 return t("no later bus within the hour")
             if self.mode == FERRY:
                 return t("no later ferry within the hour")
             return t("no later train within the hour")
         time = clock(self.after, self.service_day)
+        source = self._source_said() + (f" ({self.after_line})" if self.after_line else "")
         if self.mode == BUS:
-            return t("next bus after that: {time} {source}", time=time, source=self._source_said())
+            return t("next bus after that: {time} {source}", time=time, source=source)
         if self.mode == FERRY:
-            return t(
-                "next ferry after that: {time} {source}", time=time, source=self._source_said()
-            )
-        return t("next train after that: {time} {source}", time=time, source=self._source_said())
+            return t("next ferry after that: {time} {source}", time=time, source=source)
+        return t("next train after that: {time} {source}", time=time, source=source)
 
     def _vehicle_said(self) -> str:
         """The vehicle as a sentence names it: the schedule's words in English ("the MARC Penn
@@ -2577,9 +2622,11 @@ def _hop(minute: float, entries, typical: bool = False) -> Hop:
             serving=tuple(sorted({e[2].index for e in entries})),
         )
     later_times = []
-    for dep in times:
+    later_by = []
+    for dep, index in sorted((at, e[2].index) for e in entries for at in e[0]):
         if dep >= (later_times[-1] if later_times else deps[0]) + 0.5:
             later_times.append(dep)
+            later_by.append(index)
     return Hop(
         (deps[0] - minute) * 60.0,
         ride,
@@ -2592,6 +2639,7 @@ def _hop(minute: float, entries, typical: bool = False) -> Hop:
         later_times[0] if later_times else None,
         tuple(later_times),
         serving=(pattern.index,),
+        later_by=tuple(later_by),
     )
 
 
@@ -2687,16 +2735,25 @@ def _transit_leg(
     to = schedule.stops[hop.path[-1]]
     stops, toward = _stops_of(schedule, hop)
     towards = _towards_of(schedule, hop)
+    # An infrequent service's next one can be another line's on the same tracks (Stephen,
+    # 2026-12-27: "the next useful train could be a different color"): each is named.
+    later_by = []
+    for index in hop.later_by:
+        ends = _towards_of(schedule, replace(hop, serving=(index,)))
+        route = schedule.patterns[index].route
+        later_by.append(Train(route, system.vehicle_words((route,)), ends[0][1] if ends else None))
+        towards += tuple(pair for pair in ends if pair not in towards)
+    lines = tuple(dict.fromkeys((*hop.routes, *(train.line for train in later_by))))
     if len({line for line, _end in towards}) > 1 and len({end for _line, end in towards}) > 1:
         # Several lines make the ride, each signed to its own end: no one end is said for them
         # all ("54 or 76 or 91 toward Mondawmin"). `towards` has each.
-        toward = None
+        toward = toward if hop.depart is not None else None
     return Leg(
         system.mode,
         hop.ride_s + (TRANSFER_S if change else 0.0),
         _track_of(schedule, hop),
         schedule.place(to),
-        hop.routes,
+        lines,
         hop.wait_s,
         change=change,
         bike=bike,
@@ -2705,6 +2762,8 @@ def _transit_leg(
         depart=hop.depart,
         after=hop.after,
         later=hop.later,
+        later_by=tuple(later_by),
+        taken=hop.routes[0] if hop.depart is not None else None,
         board_at=schedule.place(schedule.stops[hop.path[0]]),
         service_day=service_day,
         every=hop.every,
@@ -3321,7 +3380,10 @@ class Option:
     @property
     def signature(self) -> tuple:
         """What sets an option apart for the rider: its kind and its routes, in order."""
-        return (self.direct, tuple((leg.system, leg.lines) for leg in self.legs if leg.transit))
+        return (
+            self.direct,
+            tuple((leg.system, leg.planned_lines) for leg in self.legs if leg.transit),
+        )
 
     @property
     def scheduled(self) -> bool:
@@ -4689,11 +4751,19 @@ def _retimed(
                 if leg.live and leg.every is not None and not catchable:
                     # A frequent service whose predictions run out before the rider gets there:
                     # its timetable's wait again, half the interval, never a trip left out.
+                    own = leg.planned or leg
                     leg = replace(
                         leg,
+                        vehicle=own.vehicle,
+                        toward=own.toward,
+                        lines=own.lines,
+                        towards=own.towards,
+                        planned=None,
                         depart=None,
                         after=None,
                         later=(),
+                        later_by=(),
+                        taken=None,
                         live=False,
                         wait_s=leg.every * 30.0,
                     )
@@ -4735,8 +4805,7 @@ def _retimed(
                     )
                     return None, found
                 found.append(Missed(None, trip, index, leg))
-                rest = tuple(t for t in leg.later if t > catchable[0])
-                leg = replace(leg, depart=catchable[0], after=rest[0] if rest else None, later=rest)
+                leg = leg.taking(catchable[0])
             leg = replace(leg, wait_s=max(0.0, (leg.depart - arrive) * 60.0))
         out.append(leg)
         at += leg.total_s / 60.0
@@ -4776,6 +4845,7 @@ def departure(plan: Plan) -> dict | None:
             "arrive_at": _local(plan.when, reach),
             "next": None if leg.after is None else clock(leg.after, plan.when.service_day),
             "next_at": None if leg.after is None else _local(plan.when, leg.after),
+            "next_line": leg.after_line,
             "spare_s": round(leg.wait_s),
             "close": leg.wait_s < CLOSE_S,
             "planned_at": _local(plan.when, plan.when.minute),
@@ -4803,7 +4873,7 @@ def label(option: Option, mode: str) -> str:
     for leg in option.legs:
         if not leg.transit:
             continue
-        lines = " or ".join(leg.lines)
+        lines = " or ".join(leg.planned_lines)
         routes = lines.replace(" or ", t(" or "))
         if leg.mode == BUS:
             parts.append(t("bus {routes} to {place}", routes=routes, place=leg.to))
@@ -4855,7 +4925,7 @@ def option_legs(option: Option) -> list[dict]:
             entry = {
                 "mode": leg.mode,
                 "system": leg.system or None,
-                "lines": list(leg.lines),
+                "lines": list(leg.planned_lines),
                 "seconds": leg.total_s,
             }
         else:
@@ -5078,6 +5148,8 @@ def block(
                 "wait_s": round(leg.wait_s),
                 "to": leg.to,
                 "lines": list(leg.lines),
+                # The line of the departure taken, where the step has one of its own.
+                "line": leg.taken,
                 "system": leg.system or None,
                 "departs": None if leg.depart is None else clock(leg.depart, leg.service_day),
                 "every_min": None if leg.every is None else max(1, round(leg.every)),

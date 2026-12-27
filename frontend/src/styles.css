@@ -6799,9 +6799,6 @@ dialog.plan-ride-settings h2:focus {
   margin: 0 0 6px;
   font-size: 1rem;
 }
-.transit-total {
-  margin: 0 0 4px;
-}
 .transit-steps {
   margin: 8px 0;
   padding-inline-start: 1.6em;
@@ -14381,10 +14378,6 @@ button.weather-lead.weather-lead-quiet {
   height: 1px;
   overflow: hidden;
   clip-path: inset(50%);
-}
-
-.board-line {
-  margin: 2px 0;
 }
 
 /* After a change, with the points open: what the figures are, and Reset, stay in view. */

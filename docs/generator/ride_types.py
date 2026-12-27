@@ -312,8 +312,8 @@ reach its stop, with the trains and bikes there then.</p>
 and the end, and no via points.</li>
 <li>Each leg is planned as a trip of its own, leaving as you reach the stop before it. At a stop, once that leg
 is done, <strong>Start the next leg</strong> plans the rest again from where you are, leaving then.</li>
-<li>On Bikeshare you return the bike at each stop. The map and the route are the trip to stop 1; the Bikeshare
-panel lists each later trip's steps under <strong>From stop 2</strong> and so on, planned again at that stop with
+<li>On Bikeshare you return the bike at each stop. The map and the route are the trip to stop 1; <strong>Bikeshare
+plan</strong> lists each later trip's steps under <strong>From stop 2</strong> and so on, planned again at that stop with
 the bikes and docks free then. Its totals read <strong>To stop 1, not counting breaks</strong> and <strong>Whole
 trip, not counting breaks</strong>. A later trip that can't be planned now is noted, to be planned at its stop.</li>
 <li>With stops there are no pick-up and drop-off choices and no route options.</li>
@@ -326,13 +326,13 @@ transit) from a start and an end only {c("rm_mcp_server")}. Rebalance Ride takes
 VRE {c("vre")}, Pittsburgh's light rail and inclines, Norfolk's Tide, SEPTA, PATCO and NJ TRANSIT, and the buses of about 90 more
 agencies across the map (<a href="https://github.com/Macrophage87/RouteMaker/blob/v{VERSION}/docs/SOURCES.md#transit-timetables-gtfs-and-bike-rules-transit-assist">the list</a>). Where a system bars bikes, Own Bike + transit uses it only
 on a trip that parks yours first; where an agency states no rule, the plan says "Ask the driver about bikes."</li>
-<li>On a trip leaving now, each Metro step boards the next train WMATA predicts on its line and
-direction that you can reach the station in time for. Metrobus steps on the chosen trip board their
+<li>On a trip leaving now, each Metro step boards the next train WMATA predicts in its
+direction that you can reach the station in time for, of any line on the same tracks to your stop: the Silver Line as well as the Orange. Metrobus steps on the chosen trip board their
 next predicted bus. Those departures say "live"; the time on board stays the timetable's. A step with
 no prediction you can catch keeps its timetable time and says "scheduled". Every other system is
 always scheduled. The plan's total reads "Door-to-door time, with live departures".</li>
 <li>In Go, the trip's first screen has a row for each leg, such as "Red Line to Metro Center, every 6 min", the first
-train's with WMATA's next departures where it has them. How it compares with riding the whole way shows there only where riding is quicker.</li>
+train's with WMATA's next departures where it has them. Where the next one is another line's, its line is named. How it compares with riding the whole way shows there only where riding is quicker.</li>
 <li>Live Metro data also changes which trips are offered and their order. With Own Bike + transit, a trip that takes your bike
 through a station WMATA reports closed is dropped, unless every trip would be. A street elevator out at a station with no working spare, or a platform elevator out,
 moves the trip down the list as if it took 15 minutes longer (owner's choice), without changing its time, and the trip
@@ -381,7 +381,8 @@ transit</strong> adds a train or bus between walks. Both take up to 3 stops and 
 <li><strong>Walk + transit</strong> walks at each end with any train, light rail, incline or bus RouteMaker has a timetable
 for between, and walks the whole way where that is quickest or the
 trip is short. Walks are said turn by turn (<a href="/about/using.html#ride">Ride</a>).
-With a train or bus, it shows the door-to-door time, with no distance or stress bar.</li>
+With a train or bus, it shows the door-to-door time, with no distance.</li>
+<li>Walks have no stress bar: the levels are for riding.</li>
 <li>The traffic and hills sliders are for riding, so they are not shown.</li>
 <li><strong>Crossings:</strong> walks prefer a signal where they cross a busy road. An unsignaled crossing of a
 main road counts as 2 extra minutes, 4 on a highway, and a minute more with no crosswalk. An unsignaled slip lane
@@ -871,7 +872,7 @@ Both use the bikeshare where you start, except one closed for the winter.</p>
 <p><strong>No bike or no space?</strong> Press <strong>Dock not working</strong> for the next closest dock. Some systems have
 no live counts here; Richmond's are on its own map, one tap away.</p>
 <p><strong>Leaving an e-bike outside a dock</strong> (Capital Bikeshare only, extra fee): lock it to a public bike rack at
-your destination. Pick it in <strong>Bikeshare options</strong> in Go, or <strong>Where the ride ends</strong> in Plan. Not
+your destination. Pick it in <strong>Bikeshare options</strong> in Go, or <strong>Where the ride ends</strong> in Plan's <strong>Bikeshare plan</strong>. Not
 offered in DC's no-parking zones or more than about half a mile [800 m] from a dock.</p>
 <p>Walking speed is
 3 mph [4.8 km/h]. Every Bikeshare time also counts 60 seconds to take the bike and 30 seconds to return it, the

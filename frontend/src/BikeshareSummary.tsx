@@ -22,7 +22,7 @@ import {
   planHeading,
   totals,
 } from "./lib/bikeshare.ts";
-import { BikeshareNotes, Words } from "./BikeshareOptions.tsx";
+import { Words } from "./BikeshareOptions.tsx";
 import { formatDistance, formatDuration } from "./lib/format.ts";
 import { t } from "./lib/i18n.ts";
 
@@ -63,16 +63,13 @@ export function BikeshareSummary({
         {planHeading(plan)}
       </h3>
       {!go && (
-        <>
-          <ol className="bikeshare-steps">
-            {plan.steps.map((step, index) => (
-              <li key={index} className={`bikeshare-step bikeshare-${step.kind}`}>
-                {step.text}
-              </li>
-            ))}
-          </ol>
-          <BikeshareNotes plan={plan} />
-        </>
+        <ol className="bikeshare-steps">
+          {plan.steps.map((step, index) => (
+            <li key={index} className={`bikeshare-step bikeshare-${step.kind}`}>
+              {step.text}
+            </li>
+          ))}
+        </ol>
       )}
       {choice && (
         <fieldset className="bikeshare-endings">
