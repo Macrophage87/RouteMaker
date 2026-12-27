@@ -7908,6 +7908,9 @@ Claude credentials (Workload Identity Federation, above), and is off where the w
   (on there since 2026-12-22; before, `RATED_FACTS_CHECK_OFF` left the agent nothing to rate).
   A level set or Accepted in home's Review stores the live facts on the road's override row,
   which reaches the beta with the map update, so the road is not listed again until they move.
+  Triage (v0.53.0, the owner, 2026-12-27; `core.rerate_triage`): the roads whose level is likeliest
+  to change go first, by what changed, the level now and the length, as measured on the 28,205
+  ways re-rated on 2026-12-24. Roads listed for their Why note alone go last.
   A road whose OpenStreetMap way was edited
   less than `SETTLE_DAYS` (14, our default, unmeasured) ago, or whose edit date cannot be read,
   waits, so a mistaken or vandalised edit has time to be put right first, and is not read again
@@ -7929,7 +7932,12 @@ Claude credentials (Workload Identity Federation, above), and is off where the w
   rows and their own facts (a panel or Review edit's), the rater runs' facts files
   (`fixtures/rated-facts/`, in the api image: the 2026-11-13 re-rate's, and the 2026-11-01
   rating review's, written from the sweep's profiles by `scripts/analysis/review_facts.py`),
-  the agent's exported drafts and own-picks evidence sentences. Class and the `lanes` tag are not in the
+  the agent's exported drafts and own-picks evidence sentences. The facts override files' own groups
+  state are copied to `fixtures/rated-facts/override-groups.json`: run
+  `python scripts/analysis/group_facts.py` after adding such a file (a test says so). Until
+  v0.53.0 those roads were not checked, and the 2026-12-24 re-rate's
+  `rerate-facts-changed-20261224-<n>` rows were compared with the facts of the agent's draft n:
+  1,051 of the 1,391 roads waiting on the beta on 2026-12-27 were listed for that alone. Class and the `lanes` tag are not in the
   live table and stay the rebuild's to compare. The owner, 2026-12-10, on K St NE (re-rated on
   2026-11-13 from facts the next day's data fixes corrected, unnoticed for a month): "If that
   data was fixed a month ago, why is it taking a month to notice?"
@@ -7985,6 +7993,14 @@ Claude credentials (Workload Identity Federation, above), and is off where the w
   the api image carries for this) and the road: its level and the reason it was given, what
   changed, the road panel's facts from the live table, and riders' answers. A second ask, the
   skeptic, checks the answer. Both are blind to agency ratings.
+- **Batches (v0.53.0).** The owner, 2026-12-27: "Also do a batch submission". A night's roads are
+  asked as two batches (Message Batches API, half price; `core.rerate_batch`), one for the raters
+  and one for the skeptics, with the same questions, model and effort as before. The first road of
+  each goes directly, so that the batch finds the brief in the prompt cache; so does a road the
+  batch's model declines. Each batch is looked at every 30 s (our default, unmeasured) until 40 min
+  into the run (`BUDGET_S`). One still out then is kept in the agent's state row (`job`), the run
+  line says "N still being asked about", and the next night goes on with it before it takes new
+  roads. A road ruled on in Review meanwhile is left out.
 - **Drafts.** Each answer is a `RerateDraft` row: `agreed` where the skeptic agrees, `disputed`
   where not, or where the answer could not be loaded (a closed road, or a note over 200
   characters or about a neighbourhood's people). A newer draft supersedes older open ones it
@@ -7992,7 +8008,9 @@ Claude credentials (Workload Identity Federation, above), and is off where the w
   does not answer.
 - **Applied that night (2026-12-22).** The owner: "Let's have it change when that's the case,
   but be logged". Each run applies the agreed drafts (`apply_agreed`; before rating, and again
-  after it while time is left), at most `APPLY_PER_NIGHT` (150, our default, unmeasured), as a
+  after it), 25 to a transaction (`APPLY_AT_ONCE`) and until 48 min into the run
+  (`APPLY_UNTIL_S`; the rest go on the next night), at most `APPLY_PER_NIGHT` (150, our default,
+  unmeasured), as a
   stress edit with no person: the override row's source is `agent`, and the edit is in the
   admin's **Stress edits** history and the audit log. The map, route colors and ranking have it
   at once; the router's costs after the next rebuild or `spot_fix_routers`. A draft waits while the road's facts have
@@ -8008,9 +8026,11 @@ Claude credentials (Workload Identity Federation, above), and is off where the w
   make one. Each gives the road's name or route number, what changed, and the old and new evidence.
   A level kept the same, or put back after a map update, is not a change. A failed post is not tried
   again; the run line says "not posted to Discord".
-- **Caps.** At most `ROADS_PER_NIGHT` (150) roads a night and `MONTH_CAP_USD` ($60) a calendar
-  month, both our defaults, unmeasured. The spend is counted from each answer's own usage at
-  Opus 5.5's list prices and said in the run line, with the month's total. A road whose asks fail
+- **Caps.** At most `ROADS_PER_NIGHT` (150) new roads a night and `MONTH_CAP_USD` ($60) a calendar
+  month, both our defaults, unmeasured, and only as many as the month has $0.02 (`ROAD_USD`) left
+  for: the cost of a road on the beta before batches (599 roads to 2026-12-27). The spend is
+  counted from each answer's own usage at Opus 5.5's list prices, half in a batch, and said in
+  the run line, with the month's total. A road whose asks fail
   is tried again the next night, after three failures behind the others (the run line says how
   many: "failed 3 times or more"). An outage, a refused sign-in or a rate limit is not counted
   against the road.

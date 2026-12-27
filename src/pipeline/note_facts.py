@@ -12,6 +12,9 @@ few forms raters write the facts in:
 - lanes by direction: "one lane eastbound and two westbound", "2 lanes one way, 1 the other"
   (read as uneven lanes where it gives two figures; a note that ties lanes to a direction any
   other way is not read for lanes at all, never as "each way");
+- a figure given as a floor: "at least two lanes this way", "3 or more lanes each way", "over 20,000
+  cars a day", "one lane in at least one direction": more than it says is no disagreement, nor is a
+  figure inside a range ("2 to 4 lanes" where the map has 3);
 - a count: "9,000 cars a day", "about 12k vehicles/day", "8,000 to 15,000 cars a day". A count
   in a sentence or clause that speaks of another road ("the highway above carries 40,000 a
   day", `_OTHER_ROAD`) is not this road's and is not read; where the note gives several
@@ -24,7 +27,9 @@ that are neither the road's total nor its lanes a direction (a bare "2 lanes" is
 way, and a note that may be read right is not called wrong; on a one-way way, which may be one
 side of a divided road, the whole road's lanes are twice this side's unless the note calls the
 road one-way), and a count more than
-`COUNT_MARGIN` and more than `COUNT_FLOOR` cars a day outside the stated figure or range. A
+`COUNT_MARGIN` and more than `COUNT_FLOOR` cars a day outside the stated figure or range. Where
+the note speaks of a turn lane, more lanes on the map than it says are not a disagreement: the
+rater saw them and left them out. A
 note that states none of these, or a way with no such fact, is not compared. Used by the
 nightly rated-facts check (`core.rated_facts_live`) and
 `scripts/analysis/note_fact_mismatches.py`.
@@ -54,6 +59,7 @@ _WORDS = {
     "six": 6,
 }
 _N = r"(\d|a single|single|one|two|three|four|five|six|a)"
+_OR_MORE = r"(?: or more|\+)?"
 _KIND = r"(?:travel |through |traffic |general )?"
 _EACH = (
     r"(?:each way|in each direction|each direction|per direction|a direction|in both directions)"
@@ -61,9 +67,10 @@ _EACH = (
 _RANGE = rf"(?:{_N}\s*(?:to|-|or)\s*)?"
 # The note calls the road itself one-way ("two lanes one-way", "a one way street").
 _ONE_WAY_ROAD = re.compile(r"\bone-way\b|\bone way (?:street|road|pair)\b", re.I)
-_EACH_WAY = re.compile(rf"\b{_RANGE}{_N}[ -]{_KIND}lanes? (?:of traffic )?{_EACH}", re.I)
+_FIGURE = rf"{_RANGE}{_N}{_OR_MORE}[ -]{_KIND}lanes?"
+_EACH_WAY = re.compile(rf"\b{_FIGURE} (?:of traffic )?{_EACH}", re.I)
 # "N lanes" or "an N-lane road" not followed by a direction; not a bike, turn or parking lane.
-_TOTAL = re.compile(rf"\b{_RANGE}{_N}[ -]{_KIND}lanes?\b(?! (?:of traffic )?{_EACH})", re.I)
+_TOTAL = re.compile(rf"\b{_FIGURE}\b(?! (?:of traffic )?{_EACH})", re.I)
 # A figure the note gives as the map's or a tag's, not as the road's ("map tags 4 lanes but the
 # agency shows one"): not the rater's statement of the facts.
 # Lanes tied to one direction of travel: "one lane eastbound", "two westbound lanes", "2 lanes
@@ -92,6 +99,18 @@ _THIS_ROAD = re.compile(
 # Where a clause ends: a semicolon, or a sentence's end (a full stop not inside a number).
 _CLAUSE_END = re.compile(r";|[.!?](?=\s|$)")
 _QUOTED = re.compile(r"\b(?:tags?|tagged|mapped as|map says|osm says)\b[^.;:]{0,12}$", re.I)
+# A figure that is a floor: said before it ("at least two lanes"), after its number ("three or more
+# lanes"), or of the directions ("one lane in at least one direction").
+_FLOOR_BEFORE = re.compile(
+    r"(?<!\bno )(?<!\bnot )(?<!\bnever )(?<!\brarely )"
+    r"(?:\bat least|\bmore than|\bover|\babove)\s+(?:about\s+)?$",
+    re.I,
+)
+_FLOOR_IN = re.compile(r"\bor more\b|\d\+", re.I)
+_FLOOR_AFTER = re.compile(r"^[^,.;]{0,12}\bat least one (?:way|direction)\b", re.I)
+_TURN_LANE = re.compile(
+    r"(?<!\bno )(?<!\bwithout )(?<!\bwithout a )(?<!\bnot )\bturn(?:ing)?[ -]lanes?\b", re.I
+)
 _NUM = r"(\d{1,3}(?:,\d{3})+|\d+(?:\.\d+)?k?)"
 _COUNT = re.compile(
     rf"{_NUM}(?:\s*(?:to|-|–)\s*{_NUM})?(\+|\s*or more)?\s*"
@@ -115,6 +134,15 @@ def _count(text: str) -> int:
 def _figures(found: re.Match) -> tuple[int, ...]:
     """The lane figures a match gives: one, or both ends of a range ("2 to 3 lanes")."""
     return tuple(sorted({_lanes(n) for n in found.group(1, 2) if n}))
+
+
+def _floor(found: re.Match, note: str) -> bool:
+    """Whether a match's figure is the least there is, not the figure itself."""
+    return bool(
+        _FLOOR_BEFORE.search(note[: found.start()])
+        or _FLOOR_IN.search(found.group(0))
+        or _FLOOR_AFTER.search(note[found.end() :])
+    )
 
 
 def _first(pattern: re.Pattern, note: str) -> re.Match | None:
@@ -161,14 +189,16 @@ def _counts(note: str) -> list[tuple[int, int | None, tuple[int, int]]]:
         if low < MIN_COUNT or _OTHER_ROAD.search(_clause(note, found.start(), found.end())):
             continue
         # "30,000+": no upper end.
-        out.append((min(low, high), None if found.group(3) else max(low, high), found.span()))
+        open_end = found.group(3) or _FLOOR_BEFORE.search(note[: found.start()])
+        out.append((min(low, high), None if open_end else max(low, high), found.span()))
     return out
 
 
 def stated(note: str) -> dict:
     """{"lanes_each_way": (n, ...), "lanes_total": (n, ...), "lanes_split": (more, fewer),
-    "count": (low, high)}: the facts the note states, each left out where it states none (lanes
-    as the figures a range gives, "2 to 3 lanes"; high None: "30,000+")."""
+    "count": (low, high), "lanes_floor": True}: the facts the note states, each left out where it
+    states none (lanes as the figures a range gives, "2 to 3 lanes"; `lanes_floor` where they are
+    the least there are; high None: "30,000+")."""
     out: dict = {}
     note = note or ""
     directional = _by_direction(note)
@@ -192,6 +222,9 @@ def stated(note: str) -> dict:
             total = _first(_TOTAL, note)
             if total and total.group(2).lower() not in ("a", "single", "a single"):
                 out["lanes_total"] = _figures(total)
+        lanes = each or (total if "lanes_total" in out else None)
+        if lanes and _floor(lanes, note):
+            out["lanes_floor"] = True
     counts = _counts(note)
     if len({(low, high) for low, high, _ in counts}) == 1:
         out["count"] = counts[0][:2]
@@ -233,9 +266,16 @@ def disagreements(
     said = stated(note)
     out = []
     fewer = lanes_fewer if lanes_fewer and lanes and lanes_fewer < lanes else None
+    # More lanes than the note says are no disagreement where it gives a floor or left out turn
+    # lanes.
+    more_ok = said.get("lanes_floor") or bool(_TURN_LANE.search(note or ""))
+
+    def fits(n: int, figures: tuple[int, ...]) -> bool:
+        return figures[0] <= n and (n <= figures[-1] or more_ok)
+
     if lanes and "lanes_each_way" in said and not oneway:
         figures = said["lanes_each_way"]
-        if lanes not in figures or (fewer is not None and fewer not in figures):
+        if not fits(lanes, figures) or (fewer is not None and not fits(fewer, figures)):
             n = " to ".join(str(f) for f in figures)
             out.append(
                 f"says {n} {_plural(figures[-1])} each way, the map has {_lanes_text(lanes, fewer)}"
@@ -253,7 +293,7 @@ def disagreements(
         # A one-way way may be one carriageway of a divided road ("a 4-lane divided road" on a side
         # with 2), so the whole road's total is read too, unless the note calls the road one-way.
         whole = {lanes * 2} if oneway and not _ONE_WAY_ROAD.search(note) else set()
-        if not ({total, lanes} | whole) & set(figures):
+        if not any(fits(n, figures) for n in {total, lanes} | whole):
             where = f"{lanes} in this direction" if oneway else _lanes_text(lanes, fewer)
             n = " to ".join(str(f) for f in figures)
             out.append(f"says {n} {_plural(figures[-1])}, the map has {where}")
