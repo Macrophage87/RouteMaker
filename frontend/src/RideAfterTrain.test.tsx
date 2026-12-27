@@ -430,3 +430,25 @@ test("off the last train underground, on rough fixes up the stairs: no word of w
     await r.done();
   }
 });
+
+const cardOf = (r: Awaited<ReturnType<typeof trainRide>>) => r.screen.container.querySelector(".cue-card")?.textContent ?? "";
+
+test("Get off here is the card's first line from when it is said until the rider is off", async () => {
+  for (const mode of ["rail", "bus"] as const) {
+    const r = await trainRide({ mode });
+    try {
+      let shown = "";
+      for (let east = -2900; east < 0 && !r.said.some((s) => s.startsWith("Get off here")); east += 25) await r.fix(spot(east), 25);
+      shown = r.screen.container.querySelector(".ride-get-off")?.textContent ?? "";
+      assert.match(shown, /^Get off here: Penn\./);
+      assert.equal(/Take your bike off the rack\./.test(shown), mode === "bus", shown);
+      // Till the doors open, on a train still moving.
+      await r.go(spot(-100), spot(0), 10);
+      assert.match(cardOf(r), /Get off here: Penn\./);
+      await r.go(spot(0), spot(0, 30), 1.3);
+      assert.doesNotMatch(cardOf(r), /Get off here/);
+    } finally {
+      await r.done();
+    }
+  }
+});

@@ -2567,6 +2567,11 @@ export const ES: Readonly<Record<string, string>> = {
   "{system} {time} {source} leaves in {minutes} minutes.": "El {system} {time} ({source}) sale en {minutes} minutos.",
   "You may miss the {system} {time} {source}. Planning the next departure.": "Puede que pierdas el {system} {time} ({source}). Planeando la siguiente salida.",
   "The {system} {time} {source} may have left.": "Puede que el {system} {time} ({source}) ya haya salido.",
+  // The ride card (2026-12-27; drafts, need a native check).
+  "Take your bike off the rack.": "Baje su bicicleta del portabicicletas.",
+  "Walk to the bikeshare dock at {place}{distance}.": "Camine hasta la estación de bicicletas compartidas de {place}{distance}.",
+  "May have left": "Quizá ya salió",
+  "{vehicle} {time} {source} from {stop}.": "{vehicle} {time} ({source}) desde {stop}.",
   "None of your points is on federal land.": "Ninguno de tus puntos está en terreno federal.",
   "Home moved to your account.": "Casa se movió a tu cuenta.",
   "Your account's Home is unchanged.": "La Casa de tu cuenta no cambió.",

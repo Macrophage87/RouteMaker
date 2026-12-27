@@ -326,7 +326,7 @@ import {
   walkLineTurns,
 } from "./lib/rideTrip.ts";
 import { OFF_DOCK_M, WALKED_OFF_M, dockLeaveStep, goneIn, tripRideStart, tripStep, type DockLeave } from "./lib/tripRide.ts";
-import { gpsQuietHere, walkLeft, walkOverdue, onwardActive, onwardResumed, onwardStart, onwardStep, onwardWhere, rideWhere } from "./lib/onwardFollow.ts";
+import { gettingOff, gpsQuietHere, walkLeft, walkOverdue, onwardActive, onwardResumed, onwardStart, onwardStep, onwardWhere, rideWhere } from "./lib/onwardFollow.ts";
 import type { OnwardPart, OnwardState } from "./lib/onward.ts";
 import { arrivalLongPast, awayFromLine, nextStopNow, startsPastTrains, quietly, stationOfParts, stationQuietStart, stationQuietStep, type FromStation } from "./lib/stationQuiet.ts";
 import { carriesOn, trainArrivesAt } from "./lib/carryOn.ts";
@@ -2550,6 +2550,7 @@ export function RideMode({
       const next = parts[out.state.index];
       const longPast = reopened.current && !!state.board && next?.kind !== "transit" && arrivalLongPast(trainArrivesAt(parts, state), now);
       if (fix && fix.accuracyM <= POOR_FIX_M) reopened.current = false;
+      if (longPast) out.state.getOff = null;
       const lines = longPast
         ? []
         : out.said
@@ -4448,6 +4449,8 @@ export function RideMode({
     if (watchOnBoard.current === null || watchOnBoard.current === lowPower) return;
     startWatch();
   }, [lowPower, startWatch]);
+  // "Get off here", first on the card till the rider is off (`offTrain`: with only a ride after it, by the fixes since).
+  const getOff = following && !(onwardDone && offTrain) ? gettingOff(followed, onward, Date.now()) : null;
   const onwardWalkLine = onwardPart?.kind === "walk" ? walkTurnLine(onwardPart.model, onward?.walk ?? null) : null;
   // On a train or bus after the dock: off the bike however fast it goes.
   if (arrived && !before && !offBike && followed.slice(0, partIndex + 1).some((p, i) => p.kind === "transit" && (i < partIndex || onward?.board?.boardedAt != null))) setOffBike(true);
@@ -4942,7 +4945,11 @@ export function RideMode({
   }, [transitShown]);
   // A turn that seems ridden past stays on it, as on the ride's own card, not the turn after.
   const missedAt = ride.missed === undefined ? null : (model.cues.find((c) => c.index === ride.missed)?.atM ?? 0) - 2;
+  const getOffLine = getOff?.join(" ") ?? null;
+  const offPart = getOff ? followed[partIndex - 1] : null;
+  const getOffArrow = offPart?.kind === "transit" && offPart.leg.bus ? "bus" : "train";
   const cardNow = useMemo(() => {
+    if (getOffLine) return { ...noteCard(getOffLine), arrow: getOffArrow };
     if (arrived || onwardPart) return transitTurnCard(followed, onward, boardingLeg ? { leg: boardingLeg, next: boardingShown } : null, cardClock, before ? model.lengthM : (trip?.rest?.metres ?? null));
     const note = offNote ?? askNote;
     // Just off the train, not placed on the ride's line yet: the station still (lib/transitCard.ts stationCard).
@@ -4950,7 +4957,7 @@ export function RideMode({
     // Weak GPS: the card counts down from where the ride is reckoned to be (estimateStep), as the voice does.
     return note ? noteCard(note) : turnCard(model, missedAt ?? (progress !== null && ride.toStartM !== undefined ? progress - ride.toStartM : cardAtM(model, progress, estNow)));
     // eslint-disable-next-line react-hooks/exhaustive-deps -- unitsNow: the card's distance follows the units
-  }, [model, progress, estNow, missedAt, ride.toStartM, arrived, unitsNow, offNote, askNote, followed, onwardPart, onward, boardingLeg, boardingShown, cardClock, trip, before, fromStation]);
+  }, [model, progress, estNow, missedAt, ride.toStartM, arrived, unitsNow, offNote, askNote, followed, onwardPart, onward, boardingLeg, boardingShown, cardClock, trip, before, fromStation, getOffLine, getOffArrow]);
   useEffect(() => {
     showTurnCard(cardNow);
   }, [cardNow]);
@@ -5400,6 +5407,13 @@ export function RideMode({
                   {i < light.shown.length - 1 && " ·"}
                 </span>
               </Fragment>
+            ))}
+          </p>
+        )}
+        {getOff && !docking && (
+          <p className="cue-text ride-get-off">
+            {getOff.map((line) => (
+              <span key={line}>{line} </span>
             ))}
           </p>
         )}

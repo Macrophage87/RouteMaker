@@ -87,6 +87,8 @@ export interface OnwardState {
   before?: true;
   /** Where and since when they have stood near the last walk's end (WALK_STILL_MS); not kept over a restart. */
   still?: { point: LonLat; at: number } | null;
+  /** The stop to get off the train or bus just ridden was said as this part began: where the rider is, or by the timetable. */
+  getOff?: "here" | "timetable" | null;
   /** After a bus, since when the fixes are at walking pace (WALK_PACE_MS). */
   slowAt?: number | null;
 }

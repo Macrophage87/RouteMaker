@@ -2022,6 +2022,11 @@ export const CATALOG: Readonly<Record<string, string>> = {
   "{system} {time} {source} leaves in {minutes} minutes.": "{time} वाली {system} ({source}) {minutes} मिनट में रवाना होगी।",
   "You may miss the {system} {time} {source}. Planning the next departure.": "{time} वाली {system} ({source}) छूट सकती है। अगली रवानगी की योजना बन रही है।",
   "The {system} {time} {source} may have left.": "{time} वाली {system} ({source}) शायद जा चुकी है।",
+  // The ride card (2026-12-27; drafts, need a native check).
+  "Take your bike off the rack.": "रैक से अपनी साइकिल उतार लें।",
+  "Walk to the bikeshare dock at {place}{distance}.": "{place} पर बाइकशेयर डॉक तक पैदल चलें{distance}।",
+  "May have left": "शायद जा चुकी",
+  "{vehicle} {time} {source} from {stop}.": "{vehicle} {time} ({source}), {stop} से।",
   "{event} from {start} to {end}": "{event}, {start} से {end} तक",
   "{event} from {start}": "{event}, {start} से",
   "{event} until {end}": "{event}, {end} तक",

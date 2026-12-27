@@ -292,6 +292,9 @@ export function nextDepartureText(leg: Pick<OnBoardLeg, "everyMin" | "departs">,
   return at === null ? leg.departs : minutesOrTime(at, wallClockOf(leg.departs), nowMs);
 }
 
+/** Said and shown with the stop to get off a bus whose front rack has the rider's bike. */
+export const takeBikeOffRack = (): string => t("Take your bike off the rack.");
+
 /** The one after it, in case the rider can't make it (Stephen, 2026-11-03: "put the train after too"); null with none. */
 export function laterDepartureText(departure: { next?: string | null; next_at?: string | null } | null, nowMs: number): string | null {
   if (!departure?.next) return null;

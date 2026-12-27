@@ -5,7 +5,7 @@
 import { haversineM, type LonLat } from "./geo.ts";
 import { t } from "./i18n.ts";
 import { ARRIVED_SAID, inSentence, offThreshold, POOR_FIX_M, snap, type RideEvent, type RideFix, type Verbosity } from "./navigate.ts";
-import { onBoardWhere, AT_STOP_M, ROUGH_FIX_M, STALE_MS } from "./onBoard.ts";
+import { onBoardWhere, takeBikeOffRack, AT_STOP_M, ROUGH_FIX_M, STALE_MS } from "./onBoard.ts";
 import { beyondLeg, offLeg, onBoardStart, pastBoarding, onBoardStep } from "./onBoardStep.ts";
 import { OFF_BUS_M, OFF_BUS_MS, TRAIN_SPEED_MS, WALK_PACE_MS } from "./offTrain.ts";
 import { nextWalkTurn, walkAhead, walkStart, walkStep, walkTurnLine } from "./walkCues.ts";
@@ -26,6 +26,9 @@ export const WALK_ROUGH_MS = 15_000;
 export const MISSED_M = 400;
 /** And for this long, before it is said. Our default, unmeasured. */
 export const MISSED_MS = 15_000;
+/** "Get off here" stays on the card this long, or till this far along the walk after it (our defaults, unmeasured). */
+export const GET_OFF_SHOWN_MS = 60_000;
+export const OFF_WALKED_M = 20;
 /**
  * ...or standing still, within WALK_STILL_M, this near its end for this long, whatever is left of the line: a back door,
  * or a line that goes round to one (our defaults, unmeasured).
@@ -203,7 +206,22 @@ function followPart(
   }
   const out = onBoardStep(part.leg, state.board ?? onBoardStart(now), now, fix);
   if (!out.state.done) return { state: { ...state, board: out.state }, events: [], said: out.said };
-  return { state: begin(parts, state.index + 1, now), events: [], said: [...out.said, ...begins] };
+  const getOff = out.said.length === 0 ? null : out.state.guessed ? "timetable" : "here";
+  return { state: { ...begin(parts, state.index + 1, now), getOff }, events: [], said: [...out.said, ...begins] };
+}
+
+/**
+ * What the card says first from "Get off here" till the rider is off (it had gone on to the exit or the next train the
+ * moment it was said); null once they walk, board the next one, or are carried past. A walk after a train or bus counts
+ * its time from when that slows (followPart).
+ */
+export function gettingOff(parts: readonly OnwardPart[], state: OnwardState | null, now: number): string[] | null {
+  const ridden = state ? parts[state.index - 1] : undefined;
+  if (!state?.getOff || ridden?.kind !== "transit") return null;
+  if (now - state.since >= GET_OFF_SHOWN_MS || state.missedSince != null || state.board?.boardedAt != null || (state.walk?.progressM ?? 0) >= OFF_WALKED_M) return null;
+  const { stops, rack } = ridden.leg;
+  const { name } = stops[stops.length - 1];
+  return [state.getOff === "here" ? t("Get off here: {name}.", { name }) : t("Get off at {name}", { name }), ...(rack ? [takeBikeOffRack()] : [])];
 }
 
 /** A walk with no turn left to show, on the card: where it goes, or the finish, and how far. */

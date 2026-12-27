@@ -2022,6 +2022,11 @@ export const CATALOG: Readonly<Record<string, string>> = {
   "{system} {time} {source} leaves in {minutes} minutes.": "{system} ናይ {time} ({source}) ኣብ {minutes} ደቒቕ ይብገስ።",
   "You may miss the {system} {time} {source}. Planning the next departure.": "{system} ናይ {time} ({source}) ከምልጠኩም ይኽእል። ዝቕጽል ምብጋስ ይውጠን ኣሎ።",
   "The {system} {time} {source} may have left.": "{system} ናይ {time} ({source}) ከይዱ ክኸውን ይኽእል።",
+  // The ride card (2026-12-27; drafts, need a native check).
+  "Take your bike off the rack.": "ብሽክለታኹም ካብ መቐመጢ ኣውርዱ።",
+  "Walk to the bikeshare dock at {place}{distance}.": "ናብ {place} ናይ ሓባር ብሽክለታ መዕረፊ ብእግሪ ኪዱ{distance}።",
+  "May have left": "ከይዱ ክኸውን ይኽእል",
+  "{vehicle} {time} {source} from {stop}.": "{vehicle} {time} ({source}) ካብ {stop}።",
   "{event} from {start} to {end}": "{event} ካብ {start} ክሳብ {end}",
   "{event} from {start}": "{event} ካብ {start} ጀሚሩ",
   "{event} until {end}": "{event} ክሳብ {end}",

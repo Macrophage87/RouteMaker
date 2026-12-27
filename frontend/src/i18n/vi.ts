@@ -2022,6 +2022,11 @@ export const CATALOG: Readonly<Record<string, string>> = {
   "{system} {time} {source} leaves in {minutes} minutes.": "{system} lúc {time} ({source}) khởi hành sau {minutes} phút nữa.",
   "You may miss the {system} {time} {source}. Planning the next departure.": "Bạn có thể lỡ {system} lúc {time} ({source}). Đang lập kế hoạch cho chuyến tiếp theo.",
   "The {system} {time} {source} may have left.": "{system} lúc {time} ({source}) có thể đã khởi hành.",
+  // The ride card (2026-12-27; drafts, need a native check).
+  "Take your bike off the rack.": "Lấy xe đạp của bạn xuống khỏi giá.",
+  "Walk to the bikeshare dock at {place}{distance}.": "Đi bộ đến trạm xe đạp công cộng tại {place}{distance}.",
+  "May have left": "Có thể đã chạy",
+  "{vehicle} {time} {source} from {stop}.": "{vehicle} lúc {time} ({source}) từ {stop}.",
   "{event} from {start} to {end}": "{event} từ {start} đến {end}",
   "{event} from {start}": "{event} từ {start}",
   "{event} until {end}": "{event} đến {end}",
