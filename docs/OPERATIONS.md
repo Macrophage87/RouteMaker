@@ -9938,10 +9938,10 @@ says to walk the bike. The rebuild log's facility line counts them ("walkways at
 platforms walked").
 
 **Ferry docks (v0.54.0, with the next map update).** A ferry that OSM tags for bicycles
-(`bicycle=yes`, `designated` or `permissive`) often reaches the street only by a footway with no
-bicycle tag, which is closed: no route reached Tangier or Smith Island. `station_links.dock_links`
-walks the footways from each end of such a ferry to the nearest bicycle-open way, at most 820 ft
-(250 m; our default, the stations' own), as it does a station's (`rm:walk_link`). Only a footway
+(`bicycle=yes`, `designated`, `permissive` or `dismount`) often reaches the street only by a footway
+with no bicycle tag, which is closed. `station_links.dock_links` walks the footways from each end of
+such a ferry to the nearest bicycle-open way, at most 820 ft (250 m; the stations'
+default), as it does a station's (`rm:walk_link`); one already ridden stays ridden. Only a footway
 joined to the ferry's end counts, so a landing OSM joins to nothing (Reedville's) needs an OSM
 edit. The rebuild log counts them ("footways walked from ferry landings").
 

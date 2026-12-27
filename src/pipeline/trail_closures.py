@@ -542,7 +542,7 @@ def add_station_links(
     result: TrailClosures,
     ways: Iterable[Way],
     ways_in: Iterable[tuple[float, float]],
-    docks: Iterable[tuple[float, float]] = (),
+    docks: Iterable[tuple[float, float]],
 ) -> None:
     """Open the footways into Metro and MARC stations, and from the ferry landings `docks`, as
     walk-your-bike links (`routemaker.station_links`; the owner, 2026-10-20, 2026-12-27),
@@ -563,6 +563,8 @@ def add_station_links(
     closed = (set(result.reasons) - barred) | result.destination_only
     found = set(station_links.links(placed, ways_in, closed=closed))
     from_docks = set(station_links.dock_links(placed, docks, closed=closed))
+    # A footway already ridden stays ridden.
+    from_docks -= result.sidewalk_rides | result.sidewalk_links
     logger.info("footways walked from ferry landings: %d ways", len(from_docks))
     found |= from_docks
     walk(result, found)

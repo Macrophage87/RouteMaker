@@ -36,9 +36,9 @@ walkways, is walked too (`rm:platform_walk`), and is no facility. A named way or
 
 And the footways from a ferry's landing (`dock_links`; the owner, 2026-12-27, "Yes, turn it
 into a walk"): the Tangier and Smith Island ferries take bicycles, but their docks reach the
-street only by footways with no bicycle tag. From each end of a ferry that `bicycle=yes`,
-`designated` or `permissive` opens (`takes_bikes`), the same walk to the nearest bicycle-open
-way, over footways up to `WALK_MAX_M` long, since a pier is no sidewalk.
+street only by footways with no bicycle tag. From each end of a ferry that its bicycle
+tag opens (`takes_bikes`), the same walk to the nearest bicycle-open way, over
+footways up to `WALK_MAX_M` long, since a pier is no sidewalk.
 
 And an escalator (`highway=steps` with `conveying`) is closed to bicycles whatever its
 tags say (`ESCALATOR`): WMATA: "Use the elevators (never escalators)". Upstream opens
@@ -79,7 +79,7 @@ WAY_MAX_M = 150.0
 PLATFORM_REACH_M = 10.0
 # The bicycle values that open a platform walkway; `designated` is a signed trail.
 PLATFORM_WALK_BICYCLE = frozenset({"yes", "permissive"})
-FERRY_BICYCLE = PLATFORM_WALK_BICYCLE | {"designated"}
+FERRY_BICYCLE = PLATFORM_WALK_BICYCLE | {"designated", "dismount"}
 PLATFORM_WALK_HIGHWAY = frozenset({"footway", "path"})
 # A street elevator counts as a way in within this of a station node (about 1,000 ft).
 ELEVATOR_STATION_M = 300.0
@@ -228,7 +228,7 @@ def dock_links(
     """The footways to walk from a ferry's landings (`docks`: the ends of the ferries that
     take bicycles), as `links` finds a station's. Only a footway joined to the landing: one
     beside it has no way onto the ferry."""
-    return links(ways, docks, closed, seed_m=ON_WAY_IN_M, way_max_m=WALK_MAX_M)
+    return links(ways, docks, closed, ON_WAY_IN_M, WALK_MAX_M)
 
 
 State = tuple[int, bool]

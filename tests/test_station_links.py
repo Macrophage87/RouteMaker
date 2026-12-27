@@ -151,7 +151,7 @@ def test_the_rebuild_opens_station_links_and_closes_the_escalator():
     result = tc.closures(ways, {}, [])
     assert result.reasons.get(8) == sl.ESCALATOR
     tc.add_sidewalk_rides(result, ways)
-    tc.add_station_links(result, ways, [ELEVATOR])
+    tc.add_station_links(result, ways, [ELEVATOR], [])
     assert {1, 2, 4} <= result.walk_links
     assert {1, 2, 4} <= result.walk_bike, "the directions say walk your bike here"
     assert not ({1, 2, 4} & set(result.reasons))
@@ -326,3 +326,12 @@ def test_the_rebuild_walks_the_dock():
     tc.add_station_links(result, ways, [], [DOCK])
     assert result.walk_links == {1} and 1 in result.walk_bike
     assert 1 not in result.sidewalk_rides
+
+
+def test_a_sidewalk_already_ridden_to_a_ferry_stays_ridden():
+    ways = [way(*w) for w in tangier({**FOOTWAY, "footway": "sidewalk"})]
+    result = tc.closures(ways, {}, [])
+    tc.add_sidewalk_rides(result, ways)
+    assert 1 in result.sidewalk_rides
+    tc.add_station_links(result, ways, [], [DOCK])
+    assert 1 in result.sidewalk_rides and not result.walk_links
