@@ -287,6 +287,7 @@ CATALOG: dict[str, str] = {
     "E-bikes up to 50 lb (23 kg) only.": "Chỉ xe đạp điện nặng tối đa 50 lb (23 kg).",
     "E-bikes up to 50 lb (23 kg) only, in the last car.": "Chỉ xe đạp điện nặng tối đa 50 lb (23 kg), ở toa cuối.",
     "E-bikes up to 55 lb (25 kg) only.": "Chỉ xe đạp điện nặng tối đa 55 lb (25 kg).",
+    "E-bikes up to 750 W and 28 mph (45 km/h), UL-listed battery only.": "Chỉ xe đạp điện tối đa 750 W và 28 mph (45 km/h), pin có chứng nhận UL.",
     "No dock within {distance} of the destination has a free slot right now. Move the destination.": "Không trạm nào trong vòng {distance} quanh điểm đến còn chỗ trống lúc này. Hãy dời điểm đến.",
     "No bikeshare dock is within {distance} of the destination. Move the destination.": "Không có trạm nào trong vòng {distance} quanh điểm đến. Hãy dời điểm đến.",
     "No dock within {distance} of the start has a classic bike right now. Try the other bike type, or move the start.": "Không trạm nào trong vòng {distance} quanh điểm xuất phát có xe đạp thường lúc này. Hãy thử loại xe khác, hoặc dời điểm xuất phát.",
