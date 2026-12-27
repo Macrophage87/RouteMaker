@@ -1756,7 +1756,8 @@ What is posted, each as one short message starting "RouteMaker beta:":
 
 - **The site:** every 10 minutes a user timer runs the local smoke tests (`smoke-test.sh --local --trails`:
   health, a route, a route on each trail graph (Mountain Bike, Gravel, Road Bike), place search, a
-  tile; `export RM_ALERT_TRAILS=0` in `vars.sh` drops `--trails` on a host without trail routers) and `manage.py check_operations` in the worker (backups,
+  tile; `export RM_ALERT_TRAILS=0` in `vars.sh` drops `--trails` on a host without trail routers; a
+  planner that answers "busy" is asked again for up to a minute) and `manage.py check_operations` in the worker (backups,
   failed or wedged jobs, disk). A failure seen twice in a row is
   posted with its FAIL lines or the check's report; the same failure is posted again only once a
   day while it lasts, and "working again" when it clears. A check waits up to a minute for the
@@ -1775,7 +1776,7 @@ What is posted, each as one short message starting "RouteMaker beta:":
   - **server errors**: 3 or more 5xx answers in the api's access log over the last 10 minutes
     (not the planner's own 503 "busy", which the slow-plans count covers);
     and **slow plans**: 3 or more `/api/route` answers that took over 30 s (riders waiting for one
-    of the two routing slots).
+    of the two routing slots; the nightly scorecard's own plans are not counted).
   - **restarts**: any container whose restart count went up since the last check, with "killed for
     memory" when Docker says so. A deploy recreates containers and starts their counts again,
     which is not posted.

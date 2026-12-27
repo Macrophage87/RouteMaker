@@ -3517,6 +3517,49 @@ def test_the_local_smoke_test_warms_a_cold_stress_tile_and_asks_again(
         assert "FAIL  a stress tile (z12, central DC): expected 200, got 503" in done.stdout
 
 
+@needs_sh
+@pytest.mark.parametrize("answers_after", [2, None])
+def test_the_local_smoke_test_waits_out_a_busy_planner(
+    tmp_path: Path, answers_after: int | None
+) -> None:
+    """2026-12-27: the watch's plans were refused while the nightly scorecard planned from the
+    same address, and the alert went to @everyone. The smoke test asks as an address of its own
+    and again after "busy"; a planner that stays busy still fails."""
+    ratelimit = (REPO / "src" / "core" / "ratelimit.py").read_text()
+    refusals = re.findall(r'(?:client|deployment)_busy: str = "([^"]+)"', ratelimit)
+    assert len(refusals) == 2
+    for refusal in refusals:
+        stubs = tmp_path / refusal.split()[0]
+        stubs.mkdir()
+        asked = stubs / "asked"
+        curl = stubs / "curl"
+        curl.write_text(
+            "#!/usr/bin/env bash\n"
+            'case "$*" in\n'
+            f'  */api/route*) echo "$*" >>"{asked}"\n'
+            f'    if [ "$(wc -l <"{asked}")" -gt {answers_after or 10_000} ]; then\n'
+            '      echo \'"distance_m" "geometry"\'\n'
+            f'    else echo \'{{"error": "{refusal}"}}\'; fi ;;\n'
+            "  *http_code*) echo 200 ;;\n"
+            "  *) echo 'ok Union' ;;\n"
+            "esac\n"
+        )
+        curl.chmod(0o755)
+        (stubs / "sleep").write_text("#!/bin/sh\n")
+        (stubs / "sleep").chmod(0o755)
+        env = {"PATH": f"{stubs}:{os.environ['PATH']}", "RM_BETA_HOST": "beta.test"}
+        done = run("bash", "scripts/beta/smoke-test.sh", "--local", "--port", "1", env=env)
+        calls = asked.read_text().splitlines()
+        assert all("X-Forwarded-For: 192.0.2.1" in call for call in calls)
+        if answers_after:
+            assert done.returncode == 0, done.stdout
+            assert len(calls) == answers_after + 1
+        else:
+            assert done.returncode == 1, done.stdout
+            assert "FAIL  a route comes back" in done.stdout
+            assert len(calls) == 13  # once, then every 5 s for a minute
+
+
 def test_the_v0_7_0_server_steps_start_with_the_betas_name() -> None:
     """Review round 2, S1: without RM_BETA_HOST in .env nothing else in the list can run."""
     text = (REPO / "docs" / "BETA-RUNBOOK.md").read_text()
