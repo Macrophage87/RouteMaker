@@ -280,9 +280,9 @@ def area_rings() -> list[list[list[float]]]:
 
 # The land the areas are laid over, by scripts/areas/build_land.py (public domain).
 LAND = Path(__file__).resolve().parents[1] / "core" / "geodata" / "land.geojson"
-# How far past the areas' rectangle land is given, degrees: about half a wide screen at the map's
+# How far past the areas' rectangle land is given, degrees: half a 2,560 px screen at the map's
 # widest zoom, since its edge pans to the middle; past LAND_NEAR a coarser shore will do.
-LAND_FAR, LAND_NEAR = 6.0, 1.0
+LAND_FAR, LAND_NEAR = 8.0, 1.0
 LAND_FAR_SIMPLIFY = 0.03
 
 

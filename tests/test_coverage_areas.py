@@ -362,6 +362,16 @@ def test_the_land_outside_is_greyed_out_and_open_water_is_not(with_virginia) -> 
     assert edge.distance(Point(-76.02, 38.21)) > 0.02
 
 
+def test_florida_has_its_own_land_and_sea(two_areas) -> None:
+    from shapely.geometry import Point
+
+    land, _ = beyond()
+    for at in (BETWEEN, (-80.3, 25.8)):  # Jacksonville and Miami
+        assert land.contains(Point(at))
+    for at in (NAPLES, WHITE_HOUSE, (-83.5, 26.5), (-79.5, 26.5)):  # and the Gulf and the Atlantic
+        assert not land.intersects(Point(at))
+
+
 def test_the_land_is_drawn_for_every_known_area() -> None:
     """Else `python3 scripts/areas/build_land.py` and commit what it writes."""
     from config import settings as config_settings

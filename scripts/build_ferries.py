@@ -4,7 +4,7 @@
 
 Every route=ferry way in OpenStreetMap a passenger may take, with an end in a map area, served yet
 or not. Left out: private and abandoned ones, those that take no one on foot (rail floats), and
-boat tours, which end where they began.
+boat tours, which end where they began or say so in their names.
 "No bikes" is kept only where OSM says bicycle=no.
 
     PYTHONPATH=src python3 scripts/build_ferries.py --pbf <extract.osm.pbf>
@@ -20,6 +20,7 @@ from __future__ import annotations
 import argparse
 import json
 import math
+import re
 import sys
 from pathlib import Path
 
@@ -33,7 +34,8 @@ CLOSED = {"no", "private", "residents", "permit", "military", "customers"}
 # shows on the whole bay and a harbor's many short ones wait until there is room.
 SIMPLIFY_DEG = 0.0002
 ZOOM_FROM_KM = ((10, 7), (4, 9), (0, 11))
-
+# OSM tags none of these apart from a ferry anyone may take, only names them so.
+NOT_A_FERRY = re.compile(r"cruise|airboat|\btours?\b|\((private|inactive)\)", re.IGNORECASE)
 # A line whose ends are this near is a tour, not a crossing.
 TOUR_ENDS_KM = 0.05
 
@@ -46,6 +48,7 @@ def carries_people(tags: dict[str, str]) -> bool:
         and tags.get("foot") != "no"
         and tags.get("access") not in CLOSED
         and tags.get("abandoned") != "yes"
+        and not NOT_A_FERRY.search(tags.get("name") or "")
     )
 
 

@@ -1063,9 +1063,9 @@ const lines = (coordinates: number[][][]) =>
 
 /**
  * What greys out the map beyond the covered area (owner request of 2026-09-27): the land outside it, and the area's
- * edge where that runs over land. Open water stays water (Stephen, 2026-12-27: "We obviously aren't biking here, but
- * show the water"): `sea`, the world outside the areas, colours it where the base map's tiles end. All by the API's own
- * answer (`routemaker.coverage.land_beyond`); one without it greys out the world but the coverage rings, as before.
+ * edge where that runs over land. Open water stays water: `sea`, the world outside the areas, colours it where the
+ * base map's tiles end. All by the API's own answer (`routemaker.coverage.land_beyond`); one without it greys out the
+ * world but the coverage rings, as before.
  */
 export function coverageMask(coverage: Coverage) {
   const rings = coverageRings(coverage);

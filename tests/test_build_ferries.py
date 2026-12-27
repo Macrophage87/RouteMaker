@@ -34,7 +34,16 @@ def test_only_a_stated_no_is_no_bikes() -> None:
     assert "no_bikes" not in built(bicycle="dismount")[0]["properties"]
 
 
-@pytest.mark.parametrize("tags", [{"access": "private"}, {"foot": "no"}, {"abandoned": "yes"}])
+@pytest.mark.parametrize(
+    "tags",
+    [
+        {"access": "private"},
+        {"foot": "no"},
+        {"abandoned": "yes"},
+        {"name": "Everglades Airboat Route"},
+        {"name": "Beach Park Ferry (Private)"},
+    ],
+)
 def test_a_ferry_no_passenger_may_take_is_left_out(tags) -> None:
     assert built(**tags) == []
 

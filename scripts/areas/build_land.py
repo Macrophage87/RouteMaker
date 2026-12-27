@@ -13,8 +13,7 @@ Inputs, each unzipped into a folder of its own name under one folder, all public
 
     python3 scripts/areas/build_land.py /path/to/folder
 
-Cut to every known area's boxes and 6 degrees around, about half a wide screen at the map's
-widest zoom (its edge pans to the middle), coarser past the first degree.
+Cut to every known area's boxes and MARGIN around, coarser past NEAR.
 tests/test_coverage_areas.py fails when a new area reaches past it: run this again then.
 Needs pyshp and shapely.
 """
@@ -30,7 +29,7 @@ from draw_outlines import AREAS, HOME_BOX, ROOT, boxes_of, load
 OUT = ROOT / "src/core/geodata/land.geojson"
 FLORIDA_BOX = (-82.75, 25.65, -80.70, 27.45)
 # routemaker.coverage LAND_FAR and LAND_NEAR.
-MARGIN = 6.0
+MARGIN = 8.0
 NEAR = 1.0
 FAR_SIMPLIFY = 0.03
 # Degrees, our defaults: the shore to about 500 m, and no island under about 1 square km.
