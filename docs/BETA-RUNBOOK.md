@@ -375,6 +375,8 @@ CD agent's and the host's own, is kept outside this repository, with the owner):
   `catabus.rideralerts.com`, `emta.availtec.com`, `lats.rideralerts.com`,
   `part.rideralerts.com`, `realtime.lebanontransit.org`, `realtime.rabbittransit.org`,
   `rideata.rideralerts.com`, `svss.availtec.com`, `www.modeshift.app`.
+  NJ TRANSIT's timetables have no host here: the owner saves them by hand (docs/OPERATIONS.md, "Files
+  saved by hand"), and nothing on the server may fetch from its file host.
   `site.busride.org` is plain http (TCP 80). A host that is
   blocked or refuses the server costs nothing but freshness: its agency keeps the timetable held,
   and the operations page lists it.
@@ -496,7 +498,8 @@ releases included), or the next `files` installs a notice without it.
 The beta fetches the transit timetables itself (docs/OPERATIONS.md, "Transit schedule"), so the bundle
 needs none. If a schedule has been built at home (`$DATA_ROOT/tiles/transit/transit-schedule.json`),
 the `transit` part carries it, and the beta uses it until its own is newer; without it `ship-data.sh`
-warns and goes on. Sending the agencies' timetables to our own server is not
+warns and goes on. NJ TRANSIT's two files, saved by hand, are not in the bundle: they go straight to
+`tiles/transit-saved/` on the server (docs/OPERATIONS.md, "Files saved by hand"). Sending the agencies' timetables to our own server is not
 redistribution; the file is never committed (docs/SOURCES.md).
 
 It sends about 4 GB (see "What the bundle holds" below) and is resumable: if the connection drops the
