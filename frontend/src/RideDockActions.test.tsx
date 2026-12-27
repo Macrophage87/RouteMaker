@@ -12,13 +12,13 @@ const shops = (name: string, android: string, ios: number) => [`${name} App`, `h
 const BUTTONS: Record<string, string[]> = {
   cabi: ["Capital Bikeshare App", "https://dc.lft.to/lastmile_qr_scan", "https://dc.lft.to/lastmile_qr_scan"],
   pogoh: shops("PBSC", "pbsc.bikes", 557237724),
-  rva: ["Live map", "https://rvabikes.com/map", "https://rvabikes.com/map"],
+  rva: shops("RVA Bike Share", "com.bewegen.richmond", 1457731848),
   indego: shops("Indego", "com.bicycletransit.indego", 1071466134),
   danville: MOVATIC, chestertown: MOVATIC, susquecycle: MOVATIC, hershey: MOVATIC, lancaster: MOVATIC, wyoways: MOVATIC,
   meadville: shops("Koloni", "com.kolonishare", 1265110043),
 };
 
-test("at each system's dock the button opens its own app on the rider's phone, or its live map", async () => {
+test("at each system's dock the button opens its own app on the rider's phone", async () => {
   assert.deepEqual(Object.keys(BUTTONS).sort(), KNOWN_OPERATORS.map((o) => o.id).sort(), "a new system's link is written out here too");
   const own = Object.getOwnPropertyDescriptor(navigator, "userAgent");
   try {

@@ -1317,11 +1317,10 @@ only, with no logo. All were found and answered on 2026-12-27; only Capital Bike
 
 - Capital Bikeshare: the link its feed gives at all 883 stations (`rental_uris`).
 - POGOH: PBSC, from <https://pogoh.com/blog/its-official-are-you-ready-to-pogoh/>.
-- RVA Bike Share: none yet, so its button is "Live map" and opens its own site. Two apps are listed: Wegoshare's
-  "Official RVA Bike Share" (last updated August 2025) and Drop Mobility's "The Official RVA Bikeshare" (Google
-  Play, December 11, 2026). The city says Drop Mobility runs the system
-  (<https://www.rva.gov/public-works/pedestrian-bicycling-and-trails>), but which app unlocks a bike today
-  is not confirmed.
+- RVA Bike Share: Wegoshare's "Official RVA Bike Share" (last updated August 2025), the app its own site gives
+  (the owner looked, 2026-12-27). Look again before a later release: Drop Mobility, which the city says runs the system
+  (<https://www.rva.gov/public-works/pedestrian-bicycling-and-trails>), lists its own "The Official RVA
+  Bikeshare" (Google Play, December 11, 2026).
 - Indego: Indego, from <https://www.rideindego.com/how-it-works/>. Its feed's `rental_uris` redirect to
   a page for the BCycle app that does not name Indego, so they are not used.
 - Danville Rides, Chestertown Bike Share, SusqueCycle, Hershey Bike Share, Bike It Lancaster and
