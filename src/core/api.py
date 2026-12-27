@@ -7267,7 +7267,9 @@ def _transit_body(body: RouteIn, started: float | None) -> dict:
         if again.option.key != plan.option.key:
             # A walk drawn for the map, timed as walked, can no longer catch its departure, and
             # the trip went (transit.drawn; hunt 4, X4-1): the best left is planned, its own line
-            # routed or walked, and drawn in turn. Each pass drops one trip, so this ends.
+            # routed or walked, and drawn in turn. Each pass drops one trip, so this ends; it is
+            # not to be answered with again (`best_routed`).
+            done[:] = [trip for trip in done if trip[1].option.key != plan.option.key]
             return answered(*best_left(again))
         plan = again
         # An own e-bike taken aboard is flagged where the system bans or limits them.
@@ -7349,7 +7351,13 @@ def _transit_body(body: RouteIn, started: float | None) -> dict:
         # Their busy metres too, from the answers' own stress breakdowns, as the options say.
         busy = {index: _busy_m(a) for index, a in rides.items()}
         busy = {index: m for index, m in busy.items() if m is not None}
-        stayed = transit.with_rides(plan, seconds, busy, keep=True)
+        try:
+            stayed = transit.with_rides(plan, seconds, busy, keep=True)
+        except transit.NoTransit:
+            # The only trip left cannot be caught after all: one routed before it can.
+            if not done:
+                raise
+            return best_routed(dataclasses.replace(plan, options=[], chosen=0))
         if stayed.option.key != plan.option.key:
             # Its departure cannot be caught after all, and it was left out: one trip fewer.
             return best_left(stayed, passes)

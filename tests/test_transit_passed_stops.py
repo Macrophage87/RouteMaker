@@ -15,10 +15,14 @@ from dataclasses import replace
 import pytest
 from test_route_api import router, segments, standard_router
 from test_transit import (
+    CAPITOL_HILL,
     DOWNTOWN,
     SHARE,
+    SlowWalks,
     Straight,
     _dock,
+    _missable,
+    _shared,
     at,
     installed,
     plan_bike,
@@ -28,7 +32,7 @@ from test_transit import (
     stop_named,
 )
 
-from core import api, presets, routing, transit
+from core import api, gbfs, presets, routing, transit
 
 FIXTURES = (router, segments, installed, schedule)
 
@@ -290,3 +294,50 @@ def test_past_the_last_trip_routed_in_turn_the_best_of_them_is_the_answer(
     assert body["duration_s"] == 1200.0 and chosen["key"] == "t0"
     ride = next(s for s in trip["steps"] if s["mode"] == "ride")
     assert ride["seconds"] == 1200
+
+
+@pytest.mark.django_db(transaction=True)
+@pytest.mark.usefixtures("weekday_clock")
+def test_a_routed_trip_whose_walk_then_misses_its_bus_is_not_answered_with(
+    client, segments, router, installed, monkeypatch
+) -> None:
+    """The bus trip rides well as routed, then its walk, drawn, misses the bus: it is gone, though
+    the trips left route slower than it did."""
+    router(standard_router())
+    services = SlowWalks()
+    monkeypatch.setattr(gbfs.client, "snapshot", lambda: snapshot())
+    monkeypatch.setattr(transit, "RoutingServices", lambda *_args, **_kwargs: services)
+
+    def by_dock(key: str, seconds: float, east: float) -> transit.Option:
+        trip = _shared(seconds)
+        walk, ride = trip.legs
+        dock = (ride.coordinates[0][0] + east, ride.coordinates[0][1])
+        walk = replace(walk, coordinates=(walk.coordinates[0], dock))
+        return replace(
+            trip,
+            key=key,
+            legs=(walk, replace(ride, coordinates=(dock, ride.coordinates[1]))),
+        )
+
+    def planned(_schedule, _a, _b, when, *_args, **_kwargs):
+        moment = transit.moments_of(when)[0]
+        trips = [_missable(moment, "share"), by_dock("A", 1800.0, 0.0), by_dock("B", 2200.0, 0.004)]
+        return transit.Plan(presets.BIKESHARE_TRANSIT, trips, moment, [])
+
+    monkeypatch.setattr(transit, "plan_bikeshare", planned)
+    real, times = routing.plan, iter([200.0, 4000.0])
+
+    def plan(points, preset_name, **kwargs):
+        answer = real(points, preset_name, **kwargs)
+        answer["duration_s"] = next(times, 5000.0)
+        return answer
+
+    monkeypatch.setattr(routing, "plan", plan)
+    trip = post_transit(
+        client,
+        [CAPITOL_HILL, DOWNTOWN],
+        presets.BIKESHARE_TRANSIT,
+        depart_at="2026-09-30T08:00:00-04:00",
+    ).json()["transit"]
+    assert "bus-share" not in {o["key"] for o in trip["options"]}
+    assert trip["key"] == "A" and trip["steps"][-1]["mode"] == "bikeshare"
