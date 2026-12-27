@@ -11,6 +11,7 @@ import {
   COMMUTER_TILE,
   COMMUTER_TILE_DARK_MAP,
   FADED_ICON,
+  FADED_TROLLEY,
   FADED_NAME,
   RAIL_STOPS,
   STOPS_SOURCE,
@@ -20,6 +21,8 @@ import {
   STREET_MIN_ZOOM,
   STREET_NAME_MIN_ZOOM,
   STREET_STOPS,
+  TROLLEY_ICON,
+  trolleyIcon,
   attachTransitStops,
   busIcon,
   diamondIcon,
@@ -522,6 +525,24 @@ test("a station several systems share is one mark with every line's colours, a s
   assert.equal(stopFeatures([TROLLEY, near], []).data.features.length, 2);
   assert.equal(stopFeatures([TROLLEY, { ...near, bike: "yes" }], []).data.features.length, 2);
   assert.equal(stopFeatures([L, { ...B, lat: B.lat + 0.001 }], []).data.features.length, 2);
+});
+
+test("a trolley's own stop is a trolley on its lines' colours, a station it shares the diamond", async () => {
+  // The owner, 2026-12-27: "Give the trolley a different icon."
+  const icon = (...stops: MapStop[]) => stopFeatures(stops, []).data.features[0].properties.icon;
+  assert.equal(icon(TROLLEY), `${TROLLEY_ICON}:#5a960a`);
+  assert.equal(await evaluated(STREET_STOPS, "paint", "icon-opacity", stopFeatures([TROLLEY], []).data.features[0].properties), FADED_TROLLEY);
+  assert.equal(icon(TROLLEY, L), `${STOP_ICON}:#0097d6,#5a960a`);
+  for (const dark of [false, true]) {
+    const at = (colours: string[], x: number, y: number) => {
+      const { width, data } = trolleyIcon(2, dark, colours);
+      const i = (Math.floor((y * width) / 16) * width + Math.floor((x * width) / 16)) * 4;
+      return `#${[...data.slice(i, i + 3)].map((n) => n.toString(16).padStart(2, "0")).join("")}`;
+    };
+    // The tile, a colour each side; the trolley's front, white or near black by the tile.
+    assert.deepEqual([at(["#5a960a", "#ffd700"], 2.5, 8), at(["#5a960a", "#ffd700"], 13.5, 8)], ["#5a960a", "#ffd700"]);
+    assert.deepEqual([at(["#ffd700"], 5, 9.5), at(["#dc2e6b"], 5, 9.5)], [OUTLINE, "#ffffff"]);
+  }
 });
 
 test("the commuter bus tile is violet, told from the plain tile, and its bus readable on it on either map", () => {

@@ -1395,6 +1395,7 @@ export const CATALOG: Readonly<Record<string, string>> = {
   "Several lines: one slice each": "چند خط: یک برش برای هر کدام",
   "Elevator, the way in with a bike (street zoom)": "آسانسور، ورودی با دوچرخه (بزرگ‌نمایی خیابان)",
   "Stairs or escalator entrance (closer in)": "ورودی پله یا پله‌برقی (نزدیک‌تر)",
+  "Trolley stop": "ایستگاه تراموا",
   "Bus stop": "ایستگاه اتوبوس",
   "Commuter bus stop (closest zoom)": "ایستگاه اتوبوس رفت‌وآمد (بیشترین بزرگ‌نمایی)",
   "Ferry dock": "اسکلهٔ فری",

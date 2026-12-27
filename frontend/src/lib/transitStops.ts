@@ -22,6 +22,8 @@
  * diamond of its lines' colours, one wedge each as Metro's circles, ringed dark on the light map and light on the dark;
  * one whose lines have none is the same diamond in the one other-rail colour (OTHER_RAIL; the owner, 2026-12-20: "Pick
  * a color for the other rail infrastructure"). No track lines are drawn ("Tracks just make things confusing").
+ * A trolley's own stop is a trolley on a tile of its lines' colours (the owner, 2026-12-27: "Give the trolley a different
+ * icon"); at a station it shares with a railway, the diamond.
  * A ferry's dock is drawn as rail is, by zoom, as a white boat on a teal tile; two operators' docks at one point are one
  * mark, its card naming both.
  */
@@ -29,13 +31,14 @@ import type { LonLat } from "./geo.ts";
 import { haversineM } from "./geo.ts";
 import { DOT_IGNORES_NAMES, LABEL_FONT, ROUTE_BOTTOM_LAYER, STATION_NAME_SIZE, STOP_LAYERS, stationNamePaint } from "./railLayer.ts";
 import { SHARED_STATION_M, visibleLines, type RailVisibility, type Station } from "./railStations.ts";
-import { OTHER_RAIL, OUTLINE, OUTLINE_DARK_MAP, rasterise, hexToRgb, type Raster } from "./stationIcons.ts";
+import { OTHER_RAIL, OUTLINE, OUTLINE_DARK_MAP, rasterise, hexToRgb, nearPath, type Raster, type Rgb } from "./stationIcons.ts";
 import { darkMapOn } from "../stressStyle.js";
 import { t } from "./i18n.ts";
 
 export const STOPS_SOURCE = "transit-stops";
 export const [RAIL_STOPS, BUS_STOPS, STOP_NAMES, COMMUTER_STOPS, STREET_STOPS] = STOP_LAYERS;
 export const STOP_ICON = "transit-rail-stop";
+export const TROLLEY_ICON = "transit-trolley-stop";
 export const BUS_ICON = "transit-bus-stop";
 export const COMMUTER_BUS_ICON = "transit-commuter-bus-stop";
 /** As the server's (core.transit MAP_RAIL_MIN_ZOOM). */
@@ -82,8 +85,11 @@ export const DIAMOND_PX = 16;
 const SPLIT_LINES = 6;
 export const BUS_ICON_PX = 16;
 export const DOCK_ICON_PX = 18;
+export const TROLLEY_ICON_PX = 18;
 /** A stop a bike may not board at: its icon, and its name, this opaque; the name still 4.5:1 or more on the light map. */
 export const FADED_ICON = 0.4;
+/** A trolley's own stop, less faint: at 0.4 its drawing is lost on the streets under it. */
+export const FADED_TROLLEY = 0.8;
 export const FADED_NAME = 0.7;
 
 /** One stop as the API gives it. */
@@ -119,10 +125,17 @@ function lineColours(colours: readonly string[] | undefined): string[] {
   return [...new Set((colours ?? []).filter((c) => /^#[0-9a-f]{6}$/i.test(c)).map((c) => c.toLowerCase()))];
 }
 
-/** A station's icon name: the plain diamond, or one of its lines' colours ("transit-rail-stop:#fb1303,#00e9ff"). */
-export function stopIconId(colours?: readonly string[]): string {
+/** A station's icon name: the plain diamond, or one of its lines' colours ("transit-rail-stop:#fb1303,#00e9ff"); a trolley's stop the same, a trolley. */
+export function stopIconId(colours?: readonly string[], trolley = false): string {
   const drawn = lineColours(colours);
-  return drawn.length > 0 ? `${STOP_ICON}:${drawn.join(",")}` : STOP_ICON;
+  const icon = trolley ? TROLLEY_ICON : STOP_ICON;
+  return drawn.length > 0 ? `${icon}:${drawn.join(",")}` : icon;
+}
+
+/** The picture an icon name of `stopIconId` stands for. */
+function stopIcon(id: string, pixelRatio: number, dark: boolean): Raster {
+  const [icon, colours] = id.split(":");
+  return (icon === TROLLEY_ICON ? trolleyIcon : diamondIcon)(pixelRatio, dark, colours?.split(","));
 }
 
 /**
@@ -164,6 +177,35 @@ function inRound(u: number, x: number, y: number, x0: number, y0: number, x1: nu
   const cx = Math.min(Math.max(x, ax + rr), bx - rr);
   const cy = Math.min(Math.max(y, ay + rr), by - rr);
   return Math.hypot(x - cx, y - cy) <= rr;
+}
+
+const luminance = (rgb: Rgb) => rgb.map((v) => ((v / 255) <= 0.04045 ? v / 255 / 12.92 : ((v / 255 + 0.055) / 1.055) ** 2.4)).reduce((sum, v, i) => sum + v * [0.2126, 0.7152, 0.0722][i], 0);
+
+/**
+ * A trolley's stop: a trolley from the front (the pole's bow over the roof, one headlight, the rails) on a rounded tile of
+ * its lines' colours side by side, ringed as the diamonds are. The trolley is white or near black, whichever is told
+ * better from the tile's worst colour.
+ */
+export function trolleyIcon(pixelRatio = 2, dark = false, colours?: readonly string[]): Raster {
+  const size = Math.round(TROLLEY_ICON_PX * pixelRatio);
+  const u = size / 16;
+  const own = lineColours(colours);
+  const tiles = (own.length > 0 ? own : [OTHER_RAIL]).map(hexToRgb);
+  const ring = hexToRgb(dark ? OUTLINE_DARK_MAP : OUTLINE);
+  const onWhite = 1.05 / (Math.max(...tiles.map(luminance)) + 0.05);
+  const onBlack = (Math.min(...tiles.map(luminance)) + 0.05) / (luminance(hexToRgb(OUTLINE)) + 0.05);
+  const trolley = hexToRgb(onWhite > onBlack ? "#ffffff" : OUTLINE);
+  return rasterise(size, pixelRatio, (x, y) => {
+    if (!inRound(u, x, y, 0, 0, 16, 16, 3.5)) return null;
+    if (!inRound(u, x, y, 1.2, 1.2, 14.8, 14.8, 2.5)) return ring;
+    const tile = tiles[Math.min(tiles.length - 1, Math.floor((x / size) * tiles.length))];
+    const [px, py] = [x / u, y / u];
+    const bow = nearPath(px, py, 0.9, [5.6, 2.8], [10.4, 2.8]) || nearPath(px, py, 0.9, [8, 2.8], [8, 5]);
+    const rails = nearPath(px, py, 0.9, [5.8, 11.8], [4.6, 13.4]) || nearPath(px, py, 0.9, [10.2, 11.8], [11.4, 13.4]);
+    if (!inRound(u, x, y, 4.3, 4.3, 11.7, 12, 1.8)) return bow || rails ? trolley : tile;
+    const windshield = inRound(u, x, y, 5.5, 5.8, 10.5, 8.5, 0.5);
+    return windshield || Math.hypot(px - 8, py - 10.2) <= 0.9 ? tile : trolley;
+  });
 }
 
 /** A ferry dock: a boat from the side (hull, cabin, funnel) on a rounded tile. */
@@ -238,18 +280,19 @@ export function stopLabel(stop: Pick<MapStop, "name" | "bus">): string {
   return found[1];
 }
 
-/** Whether a dock has been drawn in this visit: the legend's row for them shows only then (RailStationsLegend.tsx). */
-let dockSeen = false;
-const dockListeners = new Set<() => void>();
-function sawDock() {
-  if (dockSeen) return;
-  dockSeen = true;
-  for (const listener of dockListeners) listener();
+/** The marks not every map has, a dock's and a trolley's, once drawn in this visit: the legend's rows for them show only then (RailStationsLegend.tsx). */
+const seen = new Set<string>();
+const seenListeners = new Set<() => void>();
+function saw(icon: string) {
+  if (seen.has(icon)) return;
+  seen.add(icon);
+  for (const listener of seenListeners) listener();
 }
-export const docksSeen = () => dockSeen;
-export function onDocksSeen(listener: () => void): () => void {
-  dockListeners.add(listener);
-  return () => dockListeners.delete(listener);
+export const docksSeen = () => seen.has(DOCK_ICON);
+export const trolleysSeen = () => seen.has(TROLLEY_ICON);
+export function onStopsSeen(listener: () => void): () => void {
+  seenListeners.add(listener);
+  return () => seenListeners.delete(listener);
 }
 
 const briefLabel = (stop: MapStop) => systemLabel({ ...stop, rule: undefined });
@@ -281,7 +324,8 @@ export function stopFeatures(stops: readonly MapStop[], drawn: readonly Station[
       if (stop.bike !== "no") features.find((f) => f.properties.id === id)!.properties.faded = false;
       continue;
     }
-    if (stop.ferry) sawDock();
+    if (stop.ferry) saw(DOCK_ICON);
+    if (stop.street) saw(TROLLEY_ICON);
     const colors = stop.bus || stop.ferry ? [] : lineColours(stop.colors);
     const near = stop.bus || stop.ferry ? undefined : rail
       .filter((s) => s.systems[0] !== stop.system && haversineM(s.station.point, point) <= SAME_STATION_M)
@@ -300,9 +344,9 @@ export function stopFeatures(stops: readonly MapStop[], drawn: readonly Station[
       at.system = brief.join(", ");
       at.colors = lineColours(at.shared.flatMap((s) => s.colors));
       const { properties } = features.find((f) => f.properties.id === at.id)!;
-      properties.icon = stopIconId(at.colors);
       properties.faded &&= stop.bike === "no";
       properties.street &&= stop.street === true;
+      properties.icon = stopIconId(at.colors, properties.street);
       continue;
     }
     const station: Station = { id, name: stop.name, point, metro: [], penn: false, elevators: [], osmElevators: [], entrances: [], system: systemLabel(stop), bus: stop.bus, ...(stop.ferry ? { ferry: true } : {}), ...(colors.length > 0 ? { colors } : {}) };
@@ -311,7 +355,7 @@ export function stopFeatures(stops: readonly MapStop[], drawn: readonly Station[
     features.push({
       type: "Feature" as const,
       geometry: { type: "Point" as const, coordinates: point },
-      properties: { kind: "station", id, name: stop.name, label: stopLabel(stop), bus: stop.bus, commuter: stop.bus && stop.commuter === true, street: stop.street === true, faded: stop.bike === "no", icon: stop.ferry ? DOCK_ICON : stopIconId(colors) },
+      properties: { kind: "station", id, name: stop.name, label: stopLabel(stop), bus: stop.bus, commuter: stop.bus && stop.commuter === true, street: stop.street === true, faded: stop.bike === "no", icon: stop.ferry ? DOCK_ICON : stopIconId(colors, stop.street) },
     });
   }
   return { stations, data: { type: "FeatureCollection" as const, features } };
@@ -338,7 +382,7 @@ export function stopLayers(dark = darkMapOn()) {
     },
     paint: { "icon-opacity": fade(FADED_ICON) },
   });
-  const railLayer = (id: string, minzoom: number, filter: unknown[]) => ({
+  const railLayer = (id: string, minzoom: number, filter: unknown[], faint: number) => ({
     id,
     type: "symbol",
     source: STOPS_SOURCE,
@@ -350,13 +394,13 @@ export function stopLayers(dark = darkMapOn()) {
       "icon-allow-overlap": true,
       "icon-ignore-placement": DOT_IGNORES_NAMES,
     },
-    paint: { "icon-opacity": fade(FADED_ICON) },
+    paint: { "icon-opacity": fade(faint) },
   });
   return [
     busLayer(BUS_STOPS, BUS_MIN_ZOOM, ["all", bus, ["!", commuter]], BUS_ICON),
     busLayer(COMMUTER_STOPS, COMMUTER_MIN_ZOOM, ["all", bus, commuter], COMMUTER_BUS_ICON),
-    railLayer(STREET_STOPS, STREET_MIN_ZOOM, ["all", ["!", bus], street]),
-    railLayer(RAIL_STOPS, RAIL_MIN_ZOOM, ["all", ["!", bus], ["!", street]]),
+    railLayer(STREET_STOPS, STREET_MIN_ZOOM, ["all", ["!", bus], street], FADED_TROLLEY),
+    railLayer(RAIL_STOPS, RAIL_MIN_ZOOM, ["all", ["!", bus], ["!", street]], FADED_ICON),
     {
       id: STOP_NAMES,
       type: "symbol",
@@ -397,14 +441,14 @@ export interface FlavourMap {
   setPaintProperty(id: string, name: string, value: unknown): void;
 }
 
-/** The coloured diamonds made so far, by icon name: their colours, redrawn with the map's flavour. */
-const colouredIcons = new Map<string, string[]>();
+/** The coloured stations' icons made so far, by name, redrawn with the map's flavour. */
+const colouredIcons = new Set<string>();
 
 /** Draw the stops' icons and paint again for the base map's flavour, as railLayer.ts setRailFlavour does the stations. */
 export function setStopsFlavour(map: FlavourMap, pixelRatio: number, dark: boolean): void {
-  for (const [id, colours] of [[STOP_ICON, []] as [string, string[]], ...colouredIcons]) {
+  for (const id of [STOP_ICON, ...colouredIcons]) {
     if (!map.hasImage(id)) continue;
-    const { width, height, data } = diamondIcon(pixelRatio, dark, colours);
+    const { width, height, data } = stopIcon(id, pixelRatio, dark);
     map.updateImage(id, { width, height, data });
   }
   for (const [id, commuter] of [[BUS_ICON, false], [COMMUTER_BUS_ICON, true]] as const) {
@@ -494,12 +538,11 @@ export function attachTransitStops(
       const { width, height, data, pixelRatio } = dockIcon(ratio, darkMapOn());
       map.addImage(DOCK_ICON, { width, height, data }, { pixelRatio });
     }
-    // Each set of lines' colours its diamond, made once.
-    for (const station of stations.values()) {
-      const id = stopIconId(station.colors);
-      if (id === STOP_ICON || map.hasImage(id)) continue;
-      colouredIcons.set(id, station.colors ?? []);
-      const { width, height, data, pixelRatio } = diamondIcon(ratio, darkMapOn(), station.colors);
+    // Each set of lines' colours its diamond or trolley, made once.
+    for (const { properties: { icon: id, bus } } of next.data.features) {
+      if (bus || map.hasImage(id)) continue;
+      colouredIcons.add(id);
+      const { width, height, data, pixelRatio } = stopIcon(id, ratio, darkMapOn());
       map.addImage(id, { width, height, data }, { pixelRatio });
     }
     (map.getSource(STOPS_SOURCE) as { setData?(data: unknown): void } | undefined)?.setData?.(next.data);

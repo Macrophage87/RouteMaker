@@ -48,3 +48,11 @@ test("a ferry dock has its row only once the map has drawn one", async () => {
   await act(async () => void stopFeatures([{ system: "Harbor Ferry", name: "Pier 1", lon: -74, lat: 40.7, bus: false, ferry: true }], []));
   assert.ok(labels().includes("Ferry dock"));
 });
+
+test("a trolley stop has its row only once the map has drawn one", async () => {
+  const screen = await render(<RailStationsLegend />);
+  const labels = () => [...screen.get("list", "Rail stations legend").querySelectorAll("li")].map((li) => li.textContent?.trim());
+  assert.ok(!labels().includes("Trolley stop"));
+  await act(async () => void stopFeatures([{ system: "SEPTA Trolley", name: "Walnut St", lon: -75.2, lat: 39.9, bus: false, street: true }], []));
+  assert.ok(labels().includes("Trolley stop"));
+});

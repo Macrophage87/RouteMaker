@@ -1395,6 +1395,7 @@ export const CATALOG: Readonly<Record<string, string>> = {
   "Several lines: one slice each": "여러 노선: 노선마다 한 칸",
   "Elevator, the way in with a bike (street zoom)": "엘리베이터, 자전거 출입구(거리 수준 확대)",
   "Stairs or escalator entrance (closer in)": "계단·에스컬레이터 출입구(더 확대)",
+  "Trolley stop": "노면전차 정류장",
   "Bus stop": "버스 정류장",
   "Commuter bus stop (closest zoom)": "통근 버스 정류장(최대 확대)",
   "Ferry dock": "페리 선착장",
