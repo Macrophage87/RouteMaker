@@ -3012,12 +3012,11 @@ export const CATALOG: Readonly<Record<string, string>> = {
   "They update when the map does.": "Peta ini diperbarui saat petanya berubah.",
   // Layers' map views (lib/mapViews.ts, 2026-12-26).
   "Show on the map": "Tampilkan di peta",
-  "Standard": "Standar",
   "Simple": "Sederhana",
   "Trails": "Jalur alam",
   "Training": "Latihan",
   "Sightseeing": "Wisata",
-  "My map": "Peta saya",
+  "My layers": "Lapisan saya",
   "Choose layers": "Pilih lapisan",
   "{n} on": "{n} aktif",
   "{name} is on.": "{name} aktif.",

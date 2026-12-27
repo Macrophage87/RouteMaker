@@ -3012,12 +3012,11 @@ export const CATALOG: Readonly<Record<string, string>> = {
   "They update when the map does.": "नक्शा बदलने पर ये भी अपडेट होते हैं।",
   // Layers' map views (lib/mapViews.ts, 2026-12-26).
   "Show on the map": "नक्शे पर दिखाएँ",
-  "Standard": "मानक",
   "Simple": "सरल",
   "Trails": "पगडंडियाँ",
   "Training": "अभ्यास",
   "Sightseeing": "दर्शनीय स्थल",
-  "My map": "मेरा नक्शा",
+  "My layers": "मेरी परतें",
   "Choose layers": "परतें चुनें",
   "{n} on": "{n} चालू",
   "{name} is on.": "{name} चालू है।",

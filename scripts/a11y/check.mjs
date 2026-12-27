@@ -1417,12 +1417,12 @@ if (mine(3)) {
   await p.eval("[...document.querySelectorAll('.bar-button')].find((b) => b.textContent.startsWith('Layers'))?.click(); true");
   await sleep(300);
   const look = () => p.eval(`(() => { const row = document.querySelector('.layers-fold > h3 button'); const views = [...document.querySelectorAll('.map-view')];
-    return { views: views.map((b) => b.textContent), on: views.filter((b) => b.getAttribute('aria-pressed') === 'true').map((b) => b.textContent + (b.querySelector('svg') ? ', checked' : '')),
+    return { views: views.map((b) => b.textContent), full: views[0].getBoundingClientRect().width > 250, on: views.filter((b) => b.getAttribute('aria-pressed') === 'true').map((b) => b.textContent + (b.querySelector('svg') ? ', checked' : '')),
       least: Math.min(...[...views, row].map((b) => b.getBoundingClientRect().height)), wide: [...views, row].some((b) => b.getBoundingClientRect().right > innerWidth),
       open: row.getAttribute('aria-expanded'), sections: document.getElementById(row.getAttribute('aria-controls')).getBoundingClientRect().height > 0 }; })()`);
   const at = await look();
-  check("map views: five, Standard pressed with a check, 44 px targets inside 320 px, the sections closed under Choose layers",
-    JSON.stringify(at.views) === JSON.stringify(["Standard", "Simple", "Trails", "Training", "Sightseeing"]) && JSON.stringify(at.on) === '["Standard, checked"]' && at.least >= 44 && !at.wide && at.open === "false" && !at.sections, JSON.stringify(at));
+  check("map views: five, the ride type first on its own row, pressed with a check, 44 px targets inside 320 px, the sections closed under Choose layers",
+    JSON.stringify(at.views) === JSON.stringify(["Ride type Everyday", "Simple", "Trails", "Training", "Sightseeing"]) && JSON.stringify(at.on) === '["Ride type Everyday, checked"]' && at.full && at.least >= 44 && !at.wide && at.open === "false" && !at.sections, JSON.stringify(at));
   await p.eval("[...document.querySelectorAll('.map-view')].find((b) => b.textContent === 'Simple').focus(); true");
   await p.key(" ", "Space", 32);
   await sleep(250);

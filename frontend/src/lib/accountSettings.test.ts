@@ -311,6 +311,23 @@ test("saved maps go with the account, and a late read merges them one by one", (
   assert.deepEqual([names.length, names.at(-1)], [10, "camping"]);
 });
 
+test("a ride type's default layers go with the account; a late read merges them type by type, a reset included", () => {
+  const store = new Memory();
+  const topo = { topo: true };
+  applyToDevice({ v: 1, rideLayers: { gravel: topo } }, store);
+  assert.deepEqual(deviceSettings(null, store).rideLayers, { gravel: topo });
+  assert.deepEqual(parseSettings({ v: 1, rideLayers: { gravel: topo, "A place": topo, walk: { stress: 1 } } })?.rideLayers, { gravel: topo });
+  // Since load, here: Gravel set back to ours, Walk saved. Another device's Tandem stays.
+  const atLoad = { v: 1, rideLayers: { gravel: topo } };
+  const late = signInLate({ v: 1, rideLayers: { gravel: topo, tandem: topo } }, { v: 1, rideLayers: { walk: topo } }, atLoad);
+  assert.deepEqual(late.save?.rideLayers, { tandem: topo, walk: topo });
+  // The last one reset: an empty list, which the next device takes.
+  const none = signInLate({ v: 1, rideLayers: { gravel: topo } }, { v: 1, rideLayers: {} }, atLoad).save!;
+  assert.deepEqual(none.rideLayers, {});
+  applyToDevice(none, store);
+  assert.deepEqual(deviceSettings(null, store).rideLayers, {});
+});
+
 test("a Units choice made while the account could not be read is kept by the next read, not undone", async () => {
   const store = new Memory();
   const unreadable = (async () => new Response("{}", { status: 503 })) as unknown as typeof fetch;

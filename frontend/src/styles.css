@@ -8107,6 +8107,15 @@ details.fold > summary .icon {
   border-color: var(--accent);
 }
 
+.map-view:first-child {
+  grid-column: 1 / -1;
+}
+
+.map-view small {
+  display: block;
+  font-weight: 400;
+}
+
 .map-view .icon {
   flex: none;
 }
@@ -14109,6 +14118,9 @@ dialog.plan-ride-settings .dial-ends {
   list-style: none;
   margin: 4px 0 0;
   padding: 0;
+}
+.survey-near li {
+  margin-top: 8px;
 }
 
 /* The ride weather sheet (WeatherSheet.tsx, Stephen 2026-12-03; mockups /mnt/project-files/mockups/weather-popup/). */

@@ -3012,12 +3012,11 @@ export const CATALOG: Readonly<Record<string, string>> = {
   "They update when the map does.": "地圖更新時佢哋都會更新。",
   // Layers' map views (lib/mapViews.ts, 2026-12-26).
   "Show on the map": "喺地圖顯示",
-  "Standard": "標準",
   "Simple": "簡單",
   "Trails": "山徑",
   "Training": "訓練",
   "Sightseeing": "觀光",
-  "My map": "我嘅地圖",
+  "My layers": "我嘅圖層",
   "Choose layers": "揀圖層",
   "{n} on": "開咗 {n} 個",
   "{name} is on.": "已開啟「{name}」。",
