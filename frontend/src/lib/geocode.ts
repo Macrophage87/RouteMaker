@@ -271,7 +271,9 @@ function sortOfPlace(place: Place): string {
  * search with no start known.
  */
 export function nearestFirst(places: readonly Place[], start: LonLat | null | undefined, query: string): Place[] {
-  if (!start || hasStreetAddress(query)) return [...places];
+  // A DC boundary stone from our own list leads only when it was asked for (core/boundary_stones.py).
+  const stone = places[0]?.osm_value === "boundary_stone" && !places[0].osm_id;
+  if (!start || stone || hasStreetAddress(query)) return [...places];
   // A kind of place ("grocery") is nearest first only: a store named "… Grocery" is not put ahead of a nearer one.
   const kind = isKindSearch(query);
   const fits = places.map((place) => (kind ? null : nameFit(place, query)));

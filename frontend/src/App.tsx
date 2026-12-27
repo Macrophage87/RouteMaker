@@ -270,7 +270,7 @@ import { loadRepair, nearestRepair, repairFoundSaid, repairTitle, REPAIR_NO_ORIG
 import { loadPlaces, placesSaid, placesToSee, readPlacesLayer, savePlacesLayer, sightsForGo, PLACES_NONE, PLACES_PAGE, PLACES_UNAVAILABLE, type PlaceFilter, type SightPlace, type SightResult } from "./lib/places.ts";
 import { CAMPSITES_UNAVAILABLE, readCampsitesLayer, saveCampsitesLayer } from "./lib/campsitesPref.ts";
 import { FoodOverlay, PlacesSheet, RepairSheet, RepairStandsOverlay } from "./app/PlacesSheets.tsx";
-import { GhostBikes, ghostRowsNear, PlanetWalk, Wilderness } from "./app/wildernessNear.ts";
+import { BoundaryStones, GhostBikes, ghostRowsNear, PlanetWalk, Wilderness } from "./app/wildernessNear.ts";
 import { closeStopCard, openStopCard, setStopCardFrame } from "./app/mapOverlay.ts";
 import { ADD_AS_STOP, ROUTE_HERE, type StopActionFor, type StopCardWords } from "./lib/stopCard.ts";
 import { foodWords, nearbyWords, repairWords, sightWords } from "./lib/stopWords.ts";
@@ -7360,8 +7360,7 @@ export function App() {
     const map = mapRef.current;
     if (!row || !map) return;
     const words = row.words(spotFarLine(row.metres), new Date());
-    // A ghost bike is no destination.
-    openStopCard(map, row.point, words, row.kind === "ghost" ? null : stopActionFor(row.point, words.title), focus);
+    openStopCard(map, row.point, words, row.noRide ? null : stopActionFor(row.point, words.title), focus);
   };
   useSpotPins(getMap, spotOpen && goSpot ? goSpot.point : null, spotRows, pickSpot, framePadding);
   // The street address when one is near ("1234 Franklin Street Northeast"; Stephen, 2026-10-29), else the street.
@@ -8633,6 +8632,7 @@ export function App() {
       <Wilderness getMap={getMap} />
       <GhostBikes getMap={getMap} riding={onBike} />
       <PlanetWalk getMap={getMap} riding={onBike} actionFor={stopActionFor} />
+      <BoundaryStones getMap={getMap} riding={onBike} actionFor={stopActionFor} />
       <FoodOverlay getMap={getMap} results={grocery ? null : foodAll} search={foodFound?.search ?? null} on={letteredOf === "food" && !onBike} actionFor={stopActionFor} />
       <TrailMilesOverlay getMap={getMap} data={trailMiles} pixelRatio={Math.min(2, Math.max(1, Math.round(window.devicePixelRatio || 1)))} />
       {/* Not in Go, and not on the Mass Ride map (lib/scenicLayer.ts scenicShown). */}

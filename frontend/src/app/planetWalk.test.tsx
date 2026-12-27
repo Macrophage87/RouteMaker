@@ -1,7 +1,6 @@
 // The Planet Walk on the B&A Trail: where its planets are, what a press on one says, and when its code is asked for.
 import { afterEach, test } from "node:test";
 import assert from "node:assert/strict";
-import { Point, type Map as MapLibreMap } from "maplibre-gl";
 import { act } from "react";
 import { haversineM } from "../lib/geo.ts";
 import { PLANET_PX, WALK_STOPS, planetIcon, walkSpotRows } from "../lib/planetWalk.ts";
@@ -10,6 +9,7 @@ import { ROUTE_NAME_LAYER_ID } from "../lib/routeNames.ts";
 import { setRideLabelOrder, type LabelHomes } from "../lib/rideLabelOrder.ts";
 import { ROUTE_HERE, type StopActionFor } from "../lib/stopCard.ts";
 import { render } from "../testSupport/render.ts";
+import { signsMap } from "../testSupport/signsMap.ts";
 import { closeStopCard } from "./mapOverlay.ts";
 import { INNER_MIN_ZOOM, PLANETS_MIN_ZOOM, planetsLayer } from "./PlanetWalkOverlay.ts";
 import { PLANETS_LAYER } from "./signPress.ts";
@@ -21,65 +21,7 @@ const MARS = WALK_STOPS.find((s) => s.id === "mars")!;
 
 const actionFor: StopActionFor = () => ({ text: ROUTE_HERE, run: () => undefined });
 
-/** A map 400 px across round `home`, with a route line along the trail. */
-function standIn(zoom: number, home = MARS.at) {
-  const container = document.createElement("div");
-  document.body.appendChild(container);
-  Object.defineProperties(container, { clientWidth: { value: 400 }, clientHeight: { value: 600 } });
-  const layers: Array<{ id: string }> = [{ id: "roads" }, { id: ROUTE_LINE_LAYER }, { id: ROUTE_NAME_LAYER_ID }, { id: "pins" }];
-  const handlers = new Map<string, Set<(event: unknown) => void>>();
-  const project = (at: [number, number] | { lng: number; lat: number }) => {
-    const [x, y] = Array.isArray(at) ? at : [at.lng, at.lat];
-    const scale = (512 * 2 ** zoom) / 360;
-    return new Point(200 + (x - home[0]) * scale, 300 - (y - home[1]) * scale);
-  };
-  let features: Array<{ properties: { id: string }; geometry: { type: string; coordinates: [number, number] } }> = [];
-  const map = {
-    getZoom: () => zoom,
-    getBounds: () => ({ getWest: () => home[0] - 0.01, getEast: () => home[0] + 0.01, getSouth: () => home[1] - 0.01, getNorth: () => home[1] + 0.01 }),
-    getSource: () => undefined,
-    addSource: (_id: string, s: { data: { features: typeof features } }) => void (features = s.data.features),
-    getLayer: (id: string) => layers.find((l) => l.id === id),
-    getLayoutProperty: () => "visible",
-    getLayersOrder: () => layers.map((l) => l.id),
-    addLayer: (layer: { id: string }, before?: string) => void layers.splice(before ? layers.findIndex((l) => l.id === before) : layers.length, 0, layer),
-    moveLayer: (id: string, before?: string) => {
-      const [moved] = layers.splice(layers.findIndex((l) => l.id === id), 1);
-      layers.splice(before ? layers.findIndex((l) => l.id === before) : layers.length, 0, moved);
-    },
-    removeLayer: (id: string) => void layers.splice(layers.findIndex((l) => l.id === id), 1),
-    hasImage: () => false,
-    addImage: () => undefined,
-    on: (type: string, f: unknown) => void (typeof f === "function" && handlers.set(type, (handlers.get(type) ?? new Set()).add(f as never))),
-    off: (type: string, f: unknown) => void handlers.get(type)?.delete(f as never),
-    once: () => undefined,
-    queryRenderedFeatures: ([[x0, y0], [x1, y1]]: number[][], { layers: asked }: { layers: string[] }) =>
-      asked.flatMap((id): unknown[] => {
-        if (id === ROUTE_LINE_LAYER) return [{ properties: {}, geometry: { type: "LineString" } }];
-        if (id !== PLANETS_LAYER) return [];
-        return features.filter((f) => {
-          const at = project(f.geometry.coordinates);
-          return at.x + 15 >= x0 && at.x - 15 <= x1 && at.y + 15 >= y0 && at.y - 15 <= y1;
-        });
-      }),
-    getContainer: () => container,
-    getCanvas: () => container,
-    getCanvasContainer: () => container,
-    _canvasContainer: container,
-    project,
-    _getUIString: () => "Close popup",
-    _camera: { transform: { getCoveringTilesDetailsProvider: () => ({ allowWorldCopies: () => false }), width: 400, height: 600 } },
-  };
-  return {
-    map: map as unknown as MapLibreMap,
-    order: () => layers.map((l) => l.id),
-    settle: async () => {
-      for (let i = 0; i < 50 && !layers.some((l) => l.id === PLANETS_LAYER); i += 1) await act(async () => void (await new Promise((done) => setTimeout(done, 20))));
-    },
-    press: (at: [number, number]) => act(async () => [...(handlers.get("click") ?? [])].forEach((f) => f({ point: project(at) }))),
-    popup: () => container.querySelector(".maplibregl-popup"),
-  };
-}
+const standIn = (zoom: number, home = MARS.at) => signsMap(PLANETS_LAYER, zoom, home);
 
 test("the Sun first, then each planet further out, in space and on the trail", () => {
   assert.equal(WALK_STOPS.length, 10);
