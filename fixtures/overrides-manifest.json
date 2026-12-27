@@ -320,8 +320,8 @@
   },
   {
    "file": "2026-12-26-own-count-rerate.json",
-   "state": "pending",
-   "note": "Virginia roads rated with a group of like roads before the map had their own count, re-rated on VDOT's 2025 count file: 105 ways in 77 groups, each up half a level or more, each retiring its live row (December sweep rows, in no file here, so `absent` on a fresh host). The owner's pick 2026-12-26 \"Load the 105\". 13 streets then took the level two more raters gave when shown the places along them (12 half a level up, Mann Road half a level down; the owner, \"Accept what the rater argues\"). Not loaded: it goes in as a spot fix after the Pennsylvania and South Jersey map, whose data copy began before it. Dry run first with load_overrides: expect 105 retire, 0 absent, 0 update; then spot_fix. How it was made: #2077's thread; drafts were checked by a second blind rater."
+   "state": "live",
+   "note": "Virginia roads rated with a group of like roads before the map had their own count, re-rated on VDOT's 2025 count file: 105 ways in 77 groups, each up half a level or more, each retiring its live row (December sweep rows, in no file here, so `absent` on a fresh host). The owner's pick 2026-12-26 \"Load the 105\". 13 streets then took the level two more raters gave when shown the places along them (12 half a level up, Mann Road half a level less than first drafted, so 2 to 2.5; the owner, \"Accept what the rater argues\"). Loaded on the PC with the owner's go (2026-12-27; 105 retired, 105 written). The Pennsylvania and South Jersey map was built from a data copy made before it, so that map needs it as a spot fix once installed. How it was made: #2077's thread; drafts were checked by a second blind rater."
   }
  ]
 }
