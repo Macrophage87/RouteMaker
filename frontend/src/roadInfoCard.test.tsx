@@ -2,9 +2,10 @@
 // line, and the raters' own words after the lines, or under the level where there are no lines.
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { click, render } from "./testSupport/render.ts";
+import { click, press, render } from "./testSupport/render.ts";
 import { RoadInfoDialog } from "./RoadInfoDialog.tsx";
 import type { RoadFact, SegmentInfo } from "./lib/roadInfo.ts";
+import { forgetMe } from "./lib/stressEditor.ts";
 
 const fact = (id: string, label: string, value: string, kind: RoadFact["kind"] = "record", detail = "Source: DDOT."): RoadFact => ({ id, label, value, kind, source: "DDOT count", date: "2024", detail, input: true });
 const WHY = "Primary, three lanes, posted 30 mph: heavy multilane traffic.";
@@ -112,4 +113,24 @@ test("with no start yet, the reason End and Stop share is said once", async () =
   const why = ["Set as end", "Add as stop"].map((name) => screen.button(name).getAttribute("aria-describedby"));
   assert.equal(why[0], why[1]);
   assert.equal(document.getElementById(why[0] as string)?.textContent, "Set a start first.");
+});
+
+test("back from a junction card's form, More is open and the form's button has the focus", async () => {
+  const answers: Record<string, unknown> = { "/api/me": { signed_in: true, can_suggest: true }, "/api/junction-suggestions/at": { lon: -77, lat: 38.9, name: "Oak Street and Elm Street", roads: ["Oak Street", "Elm Street"] }, "/api/segment-info": ROAD };
+  globalThis.fetch = (async (url: string) => {
+    const body = answers[new URL(String(url)).pathname];
+    return body ? new Response(JSON.stringify(body), { status: 200 }) : new Response("{}", { status: 503 });
+  }) as typeof fetch;
+  forgetMe();
+  try {
+    const screen = await render(<RoadInfoDialog request={{ point: [-77, 38.9], origin: "spot", junction: true }} massRide={false} station={null} plan={{ count: 2, loop: false }} onClose={() => {}} onPlace={() => {}} />);
+    const { act } = await import("react");
+    await act(() => new Promise((resolve) => setTimeout(resolve, 30)));
+    assert.ok(screen.container.querySelector(".suggest-junction"), "its form opens at once");
+    await press(screen.container.querySelector("dialog") as Element, "Escape");
+    assert.equal(screen.button("More").getAttribute("aria-expanded"), "true");
+    assert.equal(document.activeElement?.textContent, "Suggest a junction change");
+  } finally {
+    forgetMe();
+  }
 });

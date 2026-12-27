@@ -182,7 +182,7 @@ export const MASS_RIDE_LAYERS_NOTE = t("Mass Ride has its own layers, such as fe
 export function suggestSteps(touch: boolean): string[] {
   return [
     touch ? t("Press and hold a road.") : t("Right-click a road."),
-    t("Choose More › Suggest a change: its traffic stress, a junction or a Mass Ride hazard."),
+    t("Choose More, then what to suggest: its traffic stress, a junction or a Mass Ride hazard."),
   ];
 }
 export const SUGGEST_REVIEWED = t("An admin reviews each one before the map changes.");

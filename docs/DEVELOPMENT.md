@@ -6769,8 +6769,8 @@ puts it, at most two presses away.
   Plan's map has Eat, Water and Places to see chips behind one Find chip (`PlanMapChips`),
   which open the Find food, Nearest and Places to see sheets. `openOnto`/`backFrom` keep the way back through nested sheets; Back returns the
   focus to what opened the sheet, and a sheet's heading takes it on the way in.
-- **Road panel**: two or more ways to suggest (a road's level, a junction, a Mass Ride
-  hazard) are one "Suggest a change…" disclosure; one is its own button, as before.
+- **Road panel**: each way to suggest (a road's level, a junction, a Mass Ride
+  hazard) is its own button behind the card's More.
 - **Ride mode**: the 311 button (`lib/ride311.ts`), 60 px round on the right edge at thumb
   height, only while the rider's place on the route is inside DC; it opens a menu with the
   place line and the six problems as large buttons, and a pick opens "Report a problem to DC
@@ -9263,7 +9263,7 @@ way's OSM id and distance, and the credit; then one **More** button (2026-12-27,
 as buttons: "Street View" (its privacy note its description) and "Edit in OSM"
 (`https://www.openstreetmap.org/edit?way=ID`, hidden without a way id, its note "Needs an
 OpenStreetMap account. Don't copy from Google Street View."). "Change LTS" is an instance
-admin's third button in the row (StressEditor.tsx; docs/OPERATIONS.md, "Change LTS"); a rider
+admin's button behind More too (StressEditor.tsx; docs/OPERATIONS.md, "Change LTS"); a rider
 the suggestion setting allows gets "Suggest a change" there instead (SuggestChange.tsx,
 `core.suggestions`; the admin reviews in the Settings sheet, SuggestionReview.tsx, and "Send to
 Discord" builds the copy-paste poll in `core.suggestion_post`; docs/OPERATIONS.md, "Rider
