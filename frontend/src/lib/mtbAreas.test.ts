@@ -504,7 +504,6 @@ test("a state park the base map has only as a point (a protected_area, no polygo
   // Patapsco Valley and Gunpowder Falls State Parks, in our archive: a pois point, min_zoom 8, and no landuse polygon.
   const line = Array.from({ length: 41 }, (_, i) => [-76.8 + i * 0.001, 39.3]);
   const [area] = trailAreas([{ tile: null, level: 1, lines: [line] }]);
-  const thinY = area.samples![1];
   const point = (id: number, name: string, lon: number, lat: number, minZoom: number) => basePlace(id, name, "protected_area", [lon, lat, lon, lat], minZoom).poi;
   const state = point(1, "Patapsco Valley State Park", -76.79, 39.301, 8);
   assert.equal(areaName(area, namedPlaces([state], [])), "Patapsco Valley State Park", "its point among the trails");
@@ -517,9 +516,17 @@ test("a state park the base map has only as a point (a protected_area, no polygo
   assert.equal(areaName(run, namedPlaces([point(1, "Patapsco Valley State Park", -76.01, 39.301, 8)], [])), null, "most of the trails are not there");
   const [bent] = trailAreas([{ tile: null, level: 1, lines: [[...line, ...Array.from({ length: 41 }, (_, i) => [-76.76, 39.3 + i * 0.001])]] }]);
   assert.equal(areaName(bent, namedPlaces([point(1, "Patapsco Valley State Park", -76.79, 39.33, 8)], [])), null, "in the box, 2.6 km from a trail");
-  // A big park's samples stand for a kilometer or more each: a point beside its trail between two of them still names it.
-  const sparse = { ...area, total: 9000, samples: [-76.82, -76.79, -76.76].flatMap((lon) => [(lon + 180) / 360, thinY, 3000]) };
-  assert.equal(areaName(sparse, namedPlaces([point(1, "Patapsco Valley State Park", -76.805, 39.3, 8)], [])), "Patapsco Valley State Park");
+  // A big park's samples stand for a kilometer or more each: a point on its trail between two of them still names it.
+  const winding = Array.from({ length: 5001 }, (_, i) => [-76.8 + Math.abs((i % 200) - 100) * 0.001, 39.2 + i * 0.00002]);
+  const [big] = trailAreas([{ tile: null, level: 1, lines: [winding] }]);
+  assert.ok(big.total / AREA_SAMPLES > 1000, String(big.total));
+  for (let i = 2000; i < 2200; i += 7) assert.equal(areaName(big, namedPlaces([point(1, "Patapsco Valley State Park", winding[i][0], winding[i][1], 8)], [])), "Patapsco Valley State Park", String(i));
+  // Half of an even straight trail must be within 10 km of a point at its end: 19 km of trail is, 21 km is not.
+  for (const [km, name] of [[19, "Patapsco Valley State Park"], [21, null]] as const) {
+    const lon = (km * 1000) / eastWestM(1, 39.3);
+    const [straight] = trailAreas([{ tile: null, level: 1, lines: [Array.from({ length: 401 }, (_, i) => [-76.8 + (i / 400) * lon, 39.3])] }]);
+    assert.equal(areaName(straight, namedPlaces([point(1, "Patapsco Valley State Park", -76.8, 39.3, 8)], [])), name, `${km} km`);
+  }
   // Only when no polygon holds the trails: a sub-area's polygon names it before the state park's point.
   const avalon = basePlace(3, "Avalon Area", "nature_reserve", [-76.81, 39.29, -76.75, 39.31], 12);
   assert.equal(areaName(area, namedPlaces([state, avalon.poi], [avalon.landuse])), "Avalon Area");
