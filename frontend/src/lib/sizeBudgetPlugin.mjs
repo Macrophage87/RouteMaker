@@ -64,7 +64,9 @@ export const BUDGET_KB = {
   // took release/v0.53.0 from 967.4 KB to 968.4 KB.
   // 971 since 2026-12-27: every city's bikeshare (each system's row, docks without counts, parking outside a dock;
   // lib/bikeshareDocks.ts, BikeshareSummary.tsx) took release/v0.53.0 from 968.6 KB (as built here) to 970.0 KB.
-  firstLoad: 971,
+  // 972 since 2026-12-27: release/v0.54.0 with the ride types' layers and the ferries measured 971.1 KB as built here;
+  // actions drawn as buttons added 0.1 KB.
+  firstLoad: 972,
   // App's own chunk. 329 since v0.28.0: 323 KB measured with Ride mode on first use (it was 356 before); 362 in v0.27.1.
   // 332 since v0.30.0: the intuitiveness review's Plan changes (#1398) on top of Ride settings, Surface and own ride
   // types brought it to 329.7 KB. 335 since v0.30.3: Go's route card at a tapped spot (#1420) brought it to 332.7 KB.
