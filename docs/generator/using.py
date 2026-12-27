@@ -954,21 +954,21 @@ ride</a>.</li>
 WILDERNESS_ROUTES = next_map("0.50.0", "\nUntil the next map update, a route can still use a trail inside one.", "")
 
 MAP_LAYERS = f"""<h2 id="layers">Layers and the road panel</h2>
-<p>Under <strong>Show on the map</strong>, pick Standard, Simple, Trails, Training or Sightseeing.
+<p>Under <strong>Show on the map</strong>, pick your ride type, Simple, Trails, Training or Sightseeing.
 <strong>Choose layers</strong> has every switch, each with its own key. Press and hold a road (or right-click it) to see why it got its stress
 level.</p>
 {fig.USE_LAYERS}<h3>Show on the map</h3>
 <ul>
-<li><strong>Standard</strong>: traffic stress, water and stations, plus the
-<a href="/about/trails.html#layers">layers your ride type adds</a>.</li>
+<li><strong>Your ride type</strong>: the <a href="/about/trails.html#layers">layers it starts with</a>, or your own.</li>
 <li><strong>Simple</strong>: traffic stress alone.</li>
 <li><strong>Trails</strong>: traffic stress, water, mountain-bike trails and topo lines.</li>
 <li><strong>Training</strong>: traffic stress, water, climbs and interval stretches.</li>
-<li><strong>Sightseeing</strong>: Standard plus places to see, without your ride type's layers.</li>
-<li><strong>My map</strong>: change any switch and your own mix is kept here, on this device.</li>
+<li><strong>Sightseeing</strong>: traffic stress, water, stations and places to see.</li>
+<li><strong>My layers</strong>: change any switch and your own mix is kept here, on this device.</li>
 </ul>
-<p>In Plan, <strong>Save layer settings</strong> keeps My map under a name, up to 10, and <strong>Edit my maps</strong>
-renames or deletes them. Go lists them too. Signed in, they are on every device you sign in on. A layer's own
+<p>In Plan, <strong>Save layer settings</strong> has <strong>Use for</strong> your ride type: these layers then come on
+each time you pick it; <strong>Reset</strong> undoes that. It can also keep My layers under a name, up to 10;
+<strong>Edit saved layers</strong> renames or deletes them. Go uses them too. Signed in, they are on every device you sign in on. A layer's own
 settings, such as which climbs show, stay as you set them. The Mass Ride map has its switches alone.</p>
 <h3>The map key</h3>
 <p>In Go, Layers has a short <strong>Map key</strong> in plain words: the stress levels, from "Calm:

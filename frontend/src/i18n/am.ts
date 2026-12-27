@@ -3012,12 +3012,11 @@ export const CATALOG: Readonly<Record<string, string>> = {
   "They update when the map does.": "ካርታው ሲዘምን እነሱም ይዘምናሉ።",
   // Layers' map views (lib/mapViews.ts, 2026-12-26).
   "Show on the map": "በካርታው ላይ አሳይ",
-  "Standard": "መደበኛ",
   "Simple": "ቀላል",
   "Trails": "የተፈጥሮ መንገዶች",
   "Training": "ልምምድ",
   "Sightseeing": "ጉብኝት",
-  "My map": "የእኔ ካርታ",
+  "My layers": "የእኔ ንብርብሮች",
   "Choose layers": "ንብርብሮችን ይምረጡ",
   "{n} on": "{n} በርተዋል",
   "{name} is on.": "{name} በርቷል።",
