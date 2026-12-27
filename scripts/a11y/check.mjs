@@ -497,7 +497,8 @@ if (mine(3)) {
   // form and no Download GPX in it (intuitiveness review, Plan, #1398).
   await p.eval("document.querySelector('.plan-map-bar .save-route-open').focus(); true");
   await p.enter();
-  await p.waitFor("(() => { const t = document.querySelector('.plan-map-bar .save-route-said')?.textContent.trim() ?? ''; return t !== '' && !/^Keeping/.test(t); })()", 15000);
+  // Keeping the map asks for its tiles one about every half second, on purpose: 14 to 15 s here (2026-12-27).
+  await p.waitFor("(() => { const t = document.querySelector('.plan-map-bar .save-route-said')?.textContent.trim() ?? ''; return t !== '' && !/^Keeping/.test(t); })()", 30000);
   const kept = await p.eval("(() => { const s = document.querySelector('.plan-map-bar .save-route-said'); const a = s.querySelector('a.save-route-sync'); return { form: !!document.querySelector('.plan-map-bar .save-route-form'), status: s.getAttribute('role'), said: s.textContent.trim(), sync: a ? [a.textContent.trim(), a.getAttribute('href')] : null, focus: document.activeElement === document.querySelector('.plan-map-bar .save-route-open') }; })()");
   check("plan bar: signed out, Save keeps the route on this device, says so in its status line with Sign in to sync (to /auth/login), opens no form, and keeps the focus",
     !kept.form && kept.status === "status" && kept.said !== "" && JSON.stringify(kept.sync) === JSON.stringify(["Sign in to sync", "/auth/login"]) && kept.focus, JSON.stringify(kept));
