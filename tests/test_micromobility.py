@@ -7,6 +7,7 @@ from __future__ import annotations
 
 import json
 import re
+from dataclasses import replace
 from pathlib import Path
 
 import pytest
@@ -462,3 +463,55 @@ def test_pogoh_down_on_a_pittsburgh_view_is_unavailable(client, feeds, pogoh, mo
     data = client.get(DOCKS, {"bbox": PITTSBURGH, "operators": "cabi,pogoh"}).json()
     assert data["availability"] == "unavailable" and data["as_of"] is None
     assert data["docks"] == [] and data["credit"] == []
+
+
+# --- Zoomed out: each system's name and totals ---------------------------------------------------
+
+SYSTEMS = "/api/bikeshare/systems"
+REGION = "-81,36,-74,42"
+
+
+def test_zoomed_out_each_system_has_its_stations_and_the_bikes_to_take(client, feeds, pogoh):
+    response = client.get(SYSTEMS, {"bbox": REGION, "operators": "cabi,pogoh,rva"})
+    assert response.status_code == 200 and response["Cache-Control"] == "no-store"
+    found = {s["operator"]: s for s in response.json()["systems"]}
+    assert list(found) == ["cabi", "pogoh", "rva"]
+    # The bikes are those of the docks' own labels, added up.
+    docks = client.get(DOCKS, {"bbox": PITTSBURGH}).json()["docks"]
+    assert found["pogoh"]["name"] == "POGOH" and found["pogoh"]["stations"] == len(docks)
+    assert found["pogoh"]["bikes"] == sum(d["classic"] + d["ebikes"] for d in docks) > 0
+    # Richmond's are places only: no count is made up.
+    assert found["rva"]["stations"] > 0 and found["rva"]["bikes"] is None
+
+
+def test_a_system_is_named_in_the_view_and_counted_whole(client, feeds):
+    whole = client.get(SYSTEMS, {"bbox": REGION, "operators": "cabi"}).json()["systems"][0]
+    west = whole["lon"] - 0.0001
+    part = client.get(SYSTEMS, {"bbox": f"-78,36,{west},39.5", "operators": "cabi"}).json()
+    assert part["systems"][0]["lon"] <= west
+    assert part["systems"][0]["stations"] == whole["stations"]
+    assert part["systems"][0]["bikes"] == whole["bikes"]
+    none = client.get(SYSTEMS, {"bbox": "-77.6,38.6,-77.59,38.61", "operators": "cabi"}).json()
+    assert none["systems"] == []
+
+
+def test_a_station_that_does_not_rent_adds_no_bikes(feeds):
+    snapshot = gbfs.client.snapshot()
+    view = micromobility.parse_bbox(REGION, any_size=True)
+    before = micromobility.system_in(snapshot, view)
+    status = next(
+        s
+        for s in snapshot.status.values()
+        if s.bikes and s.renting and s.installed and not snapshot.reporting_stale(s)
+    )
+    shut = {**snapshot.status, status.station_id: replace(status, renting=False)}
+    after = micromobility.system_in(replace(snapshot, status=shut), view)
+    assert before.bikes - after.bikes == status.bikes and after.stations == before.stations
+
+
+def test_a_bad_view_is_refused_and_a_system_that_cannot_be_read_left_out(client, feeds):
+    for params in ({"bbox": "1,2,3"}, {"bbox": REGION, "operators": "nope"}):
+        assert client.get(SYSTEMS, params).status_code == 400
+    feeds.down = True
+    answer = client.get(SYSTEMS, {"bbox": REGION, "operators": "cabi,rva"}).json()
+    assert [s["operator"] for s in answer["systems"]] == ["rva"]

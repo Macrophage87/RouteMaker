@@ -13,6 +13,10 @@ view for the map, not the data handed on as a dataset (the Capital Bikeshare Dat
 Agreement forbids hosting or distributing the data as a stand-alone dataset; docs/SOURCES.md).
 A free bike's id is never passed on, and its position is rounded to about 36 ft (11 m).
 
+Zoomed out, GET /api/bikeshare/systems answers with one line per system in the view instead
+(Stephen, 2026-12-27: "show the bikeshare's name, with the number of stations and bikes"):
+`system_in`, its totals now.
+
 The operators (`OPERATORS`), all with Capital Bikeshare's defaults (one Layers switch shows them
 all): Capital Bikeshare; from v0.45.0 Pittsburgh's POGOH; from v0.53.0 the public docked systems
 with no feed we may use, whose docks are places without counts: Richmond's from OpenStreetMap,
@@ -400,8 +404,9 @@ def snapshots_near(
 Box = tuple[float, float, float, float]  # west, south, east, north
 
 
-def parse_bbox(text: str) -> Box:
-    """The view as west,south,east,north in degrees: in range, and not too big."""
+def parse_bbox(text: str, any_size: bool = False) -> Box:
+    """The view as west,south,east,north in degrees: in range, and not too big for docks (any
+    size, for systems)."""
     parts = text.split(",")
     if len(parts) != 4:
         raise ValueError("bbox is west,south,east,north")
@@ -411,6 +416,8 @@ def parse_bbox(text: str) -> Box:
         raise ValueError("bbox is four numbers") from error
     if not (-180 <= west < east <= 180 and -90 <= south < north <= 90):
         raise ValueError("bbox is west,south,east,north, each in range, west before east")
+    if any_size:
+        return west, south, east, north
     if east - west > MAX_SPAN_LON or north - south > MAX_SPAN_LAT:
         raise ValueError("zoom in: the view is too large to show docks")
     return west, south, east, north
@@ -439,6 +446,41 @@ class Dock:
     docks: int | None  # free slots
     closed: bool
     app_links: dict[str, str]  # into the operator's app (gbfs.app_links)
+
+
+@dataclass(frozen=True)
+class SystemTotals:
+    lon: float
+    lat: float
+    stations: int
+    bikes: int | None  # None: no counts of it
+
+
+def system_in(snapshot: gbfs.Snapshot, box: Box) -> SystemTotals | None:
+    """The whole system's stations and the bikes at them that can be taken now, placed at the
+    middle of its docks, or of those in the view where that middle is outside it. None: it has no
+    dock in the view. Bikes parked away from a dock are not counted: a feed's list of them may
+    hold docked ones too."""
+    seen = [s for s in snapshot.stations if _inside(s.lon, s.lat, box)]
+    if not seen:
+        return None
+
+    def middle(stations: list[gbfs.Station]) -> tuple[float, float]:
+        n = len(stations)
+        return sum(s.lon for s in stations) / n, sum(s.lat for s in stations) / n
+
+    lon, lat = middle(snapshot.stations)
+    if not _inside(lon, lat, box):
+        lon, lat = middle(seen)
+    bikes = None
+    if snapshot.status is not None:
+        found = (snapshot.status.get(s.station_id) for s in snapshot.stations)
+        bikes = sum(
+            s.bikes
+            for s in found
+            if s is not None and s.installed and s.renting and not snapshot.reporting_stale(s)
+        )
+    return SystemTotals(lon, lat, len(snapshot.stations), bikes)
 
 
 def docks_in(snapshot: gbfs.Snapshot, box: Box) -> list[Dock]:

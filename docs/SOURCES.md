@@ -1222,7 +1222,8 @@ No credit: nothing from these is used.
   (`core.gbfs`, `core.bikeshare`); from v0.51.0, each station's link into the operator's app
   (`rental_uris`), opened as given when a rider at the dock presses the button named for the service; and, from v0.7.0, the docks and free e-bikes drawn on the map
   while their Layers switch is on (by default in the bikeshare ride types only), for the rider's map view only (`core.micromobility`, GET
-  /api/bikeshare/docks: a bounded view, capped counts, no bike ids, nothing kept), a live
+  /api/bikeshare/docks: a bounded view, capped counts, no bike ids, nothing kept; zoomed out, GET
+  /api/bikeshare/systems: each system's name, stations and bikes now), a live
   display and not the data handed on as a dataset. Read live while a rider plans, about once a minute for the whole
   deployment, kept as one shared latest copy and never as history; there is no raw-file record and
   no sha256, because nothing is downloaded to keep. The sampled test fixtures

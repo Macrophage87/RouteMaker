@@ -4,17 +4,21 @@ import assert from "node:assert/strict";
 import { act } from "react";
 import { render } from "./testSupport/render.ts";
 import { BikeshareDocksOverlay } from "./BikeshareDocks.tsx";
-import { KNOWN_OPERATORS } from "./lib/bikeshareDocks.ts";
+import { stopLayers } from "./app/mapOverlay.ts";
+import { DOCK_CLUSTERS, KNOWN_OPERATORS, SYSTEM_LABELS } from "./lib/bikeshareDocks.ts";
 
 /** The overlay over a view of about 350 by 780 m; `fixes` moves it 6 m a second, and answers how many times it asked. */
-async function docksOn(t: TestContext, riding: boolean, up = true) {
+async function docksOn(t: TestContext, riding: boolean, up = true, zoom = 16) {
   t.mock.timers.enable({ apis: ["setTimeout", "setInterval"] });
   // happy-dom's window has timers of its own.
   for (const name of ["setTimeout", "setInterval", "clearTimeout", "clearInterval"] as const) t.mock.method(window, name, (...args: unknown[]) => (globalThis[name] as (...a: unknown[]) => unknown)(...args));
   const realFetch = globalThis.fetch;
   const asked: string[] = [];
+  const paths: string[] = [];
   globalThis.fetch = (async (input: unknown) => {
-    asked.push(new URL(String(input), "http://localhost/").searchParams.get("bbox")!);
+    const url = new URL(String(input), "http://localhost/");
+    asked.push(url.searchParams.get("bbox")!);
+    paths.push(url.pathname);
     const answer = { availability: "live", as_of: null, docks: [], free_bikes: [], operators: [], credit: [] };
     return new Response(up ? JSON.stringify(answer) : "{}", { status: up ? 200 : 503 });
   }) as typeof fetch;
@@ -22,9 +26,11 @@ async function docksOn(t: TestContext, riding: boolean, up = true) {
   const moved = new Set<() => void>();
   const own: Record<string, unknown> = {
     on: (type: string, run: () => void) => void (type === "moveend" && moved.add(run)),
-    getZoom: () => 16,
+    getZoom: () => zoom,
     getBounds: () => ({ getWest: () => -77.002, getSouth: () => south, getEast: () => -76.998, getNorth: () => south + 0.007 }),
     hasImage: () => true,
+    getContainer: () => ({ clientWidth: 390, clientHeight: 844 }),
+    unproject: ([x, y]: [number, number]) => ({ lng: -77.2 + x / 1000, lat: south + (844 - y) / 1000 }),
   };
   const map = new Proxy(own, { get: (it, name) => (name === "then" ? undefined : (it[name as string] ?? (() => undefined))) });
   const settle = () => act(async () => void (await new Promise((done) => setImmediate(done))));
@@ -34,6 +40,7 @@ async function docksOn(t: TestContext, riding: boolean, up = true) {
   await settle();
   return {
     asked,
+    paths,
     async fixes(n: number) {
       const before = asked.length;
       for (let i = 0; i < n; i++) {
@@ -79,3 +86,16 @@ test("off the bike the docks asked for are the view's own, again after each move
     page.done();
   }
 });
+
+for (const riding of [false, true]) {
+  test(`zoomed out the services are asked for, not the docks (${riding ? "in a ride" : "planning"})`, async (t) => {
+    const page = await docksOn(t, riding, true, 11.5);
+    try {
+      assert.deepEqual(page.paths, ["/api/bikeshare/systems"]);
+      assert.ok(stopLayers.has(SYSTEM_LABELS) && stopLayers.has(DOCK_CLUSTERS), "a press on one places no point");
+      assert.equal(await page.fixes(3), riding ? 0 : 3);
+    } finally {
+      page.done();
+    }
+  });
+}

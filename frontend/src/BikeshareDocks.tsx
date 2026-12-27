@@ -1,13 +1,15 @@
 /**
  * Bikeshare docks and free e-bikes on the map, and their section in Layers (v0.7.0; the rules, words and
  * drawing are lib/bikeshareDocks.ts's). The overlay draws only while its switch in Layers is on and asks
- * for the map's view after it moves and about every minute while the page is in front; nothing is asked when
- * the page is hidden, zoomed out past zoom 11, or every service is off.
+ * for the map's view after it moves and about every minute while the page is in front (zoomed out past zoom 12,
+ * for each service's name and counts instead of its docks); nothing is asked when the page is hidden or every
+ * service is off.
  */
 import { useEffect, useRef } from "react";
 import type { GeoJSONSource, Map as MapLibreMap, MapLayerMouseEvent } from "maplibre-gl";
-import { setSource, tapCard, useMap } from "./app/mapOverlay.ts";
+import { coveredEdges, setSource, stopLayers, tapCard, useMap } from "./app/mapOverlay.ts";
 import {
+  DOCKS_MIN_ZOOM,
   DOCKS_POLL_MS,
   DOCKS_SOURCE,
   DOCK_CLUSTERS,
@@ -16,6 +18,8 @@ import {
   DOCK_POINTS,
   FREE_POINTS,
   FREE_SOURCE,
+  SYSTEMS_SOURCE,
+  SYSTEM_LABELS,
   dockCard,
   dockKey,
   docksBox,
@@ -26,7 +30,11 @@ import {
   docksSource,
   freeBikeCard,
   freeGeoJson,
+  labelRoom,
   loadDocks,
+  loadSystems,
+  systemsGeoJson,
+  systemsPath,
   type Bounds,
   type DocksAnswer,
   type OperatorInfo,
@@ -49,6 +57,16 @@ const aroundView = (v: Bounds): Bounds => {
   const lat = Math.min(v.north - v.south, 0.01);
   return { west: v.west - lon, south: v.south - lat, east: v.east + lon, north: v.north + lat };
 };
+
+/** Where on the ground a service's label shows whole (lib/bikeshareDocks.ts labelRoom). */
+function labelView(map: MapLibreMap): Bounds {
+  const { clientWidth, clientHeight } = map.getContainer();
+  const { left, right, top, bottom } = labelRoom(clientWidth, clientHeight, coveredEdges());
+  const corners = [[left, top], [right, top], [left, bottom], [right, bottom]].map((p) => map.unproject(p as [number, number]));
+  const lons = corners.map((c) => c.lng);
+  const lats = corners.map((c) => c.lat);
+  return { west: Math.min(...lons), south: Math.min(...lats), east: Math.max(...lons), north: Math.max(...lats) };
+}
 
 export function BikeshareDocksOverlay({
   active,
@@ -91,9 +109,12 @@ export function BikeshareDocksOverlay({
       }
       if (!map.getSource(DOCKS_SOURCE)) map.addSource(DOCKS_SOURCE, docksSource(EMPTY) as never);
       setSource(map, FREE_SOURCE, EMPTY);
+      setSource(map, SYSTEMS_SOURCE, EMPTY);
       // Under the route: its own chosen docks keep their markers on top.
       const before = map.getLayer(ROUTE_BOTTOM_LAYER) ? ROUTE_BOTTOM_LAYER : undefined;
-      for (const layer of docksLayers(operators)) if (!map.getLayer(layer.id as string)) map.addLayer(layer as never, before);
+      for (const layer of docksLayers(operators)) if (!map.getLayer(layer.id as string)) map.addLayer(layer as never, layer.id === SYSTEM_LABELS ? undefined : before);
+      // On top, since the map places the top labels first: under the towns' names they were left out (seen 2026-12-27).
+      map.moveLayer(SYSTEM_LABELS);
       for (const id of DOCK_LAYERS) map.setLayoutProperty(id, "visibility", "visible");
 
       let latest: DocksAnswer | null = null;
@@ -109,9 +130,11 @@ export function BikeshareDocksOverlay({
         if (typeof document !== "undefined" && document.visibilityState === "hidden") return;
         const b = map.getBounds();
         const zoom = map.getZoom();
-        const view = { west: b.getWest(), south: b.getSouth(), east: b.getEast(), north: b.getNorth() };
-        const wide = ridingRef.current ? docksBox(aroundView(view)) : null;
-        const path = docksPath(wide ?? view, zoom, ask);
+        const view = zoom < DOCKS_MIN_ZOOM ? labelView(map) : { west: b.getWest(), south: b.getSouth(), east: b.getEast(), north: b.getNorth() };
+        const around = ridingRef.current ? aroundView(view) : null;
+        const systems = systemsPath(around ?? view, zoom, ask);
+        const wide = around && (systems ? around : docksBox(around));
+        const path = systems ?? docksPath(wide ?? view, zoom, ask);
         if (moved && wide && path && viewInside(view, box)) return;
         controller?.abort();
         box = path ? wide : null;
@@ -124,6 +147,15 @@ export function BikeshareDocksOverlay({
         }
         const mine = new AbortController();
         controller = mine;
+        if (systems) {
+          latest = null;
+          draw(null);
+          reportRef.current({ answer: null, asked: false, zoom });
+          const found = await loadSystems(systems, mine.signal);
+          // A failed refresh keeps the last labels.
+          if (found && !mine.signal.aborted) setSource(map, SYSTEMS_SOURCE, systemsGeoJson(found, operators));
+          return;
+        }
         // The view's zoom straight away, so a switch just turned on never reads "Zoom in" while it waits.
         if (!latest) reportRef.current({ answer: null, asked: false, zoom });
         const answer = await loadDocks(path, undefined, mine.signal);
@@ -153,8 +185,14 @@ export function BikeshareDocksOverlay({
       const onCluster = (event: MapLayerMouseEvent) => {
         map.easeTo({ center: event.lngLat, zoom: Math.min(map.getZoom() + 2, 16) });
       };
+      const onSystem = (event: MapLayerMouseEvent) => {
+        map.easeTo({ center: event.lngLat, zoom: DOCKS_MIN_ZOOM + 0.5 });
+      };
       map.on("moveend", onMove);
       map.on("click", DOCK_CLUSTERS, onCluster);
+      map.on("click", SYSTEM_LABELS, onSystem);
+      // A press on either zooms in, and is no press on the map under it: no pin or point there.
+      for (const id of [SYSTEM_LABELS, DOCK_CLUSTERS]) stopLayers.add(id);
       document.addEventListener("visibilitychange", onVisible);
       startPoll();
       const offDock = tapCard(map, [DOCK_POINTS, DOCK_LABELS], (id) => {
@@ -172,6 +210,8 @@ export function BikeshareDocksOverlay({
         window.clearInterval(poll);
         map.off("moveend", onMove);
         map.off("click", DOCK_CLUSTERS, onCluster);
+        map.off("click", SYSTEM_LABELS, onSystem);
+        for (const id of [SYSTEM_LABELS, DOCK_CLUSTERS]) stopLayers.delete(id);
         document.removeEventListener("visibilitychange", onVisible);
         offDock();
         offFree();

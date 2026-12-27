@@ -2247,6 +2247,8 @@ export const CATALOG: Readonly<Record<string, string>> = {
   "{n} e-bikes": "{n} vélos électriques",
   "{n} open dock": "{n} borne libre",
   "{n} open docks": "{n} bornes libres",
+  "{n} stations": "{n} stations",
+  "{n} bike": "{n} vélo",
   // ---- Barriers on a Cargo or Tandem route (lib/barriers.ts; backlog 2026-11-12 item 12), drafted by Claude ----
   "stile": "échalier",
   "kissing gate": "portillon en chicane",
