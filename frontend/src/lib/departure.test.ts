@@ -186,6 +186,8 @@ test("milestones are said once each at 10, 5 and 2 minutes, and a miss says what
   assert.equal(milestone(305, 299), 300);
   assert.equal(milestone(121, 119), 120);
   assert.equal(milestone(119, 100), null);
+  assert.equal(milestone(700, 40), null, "slept through: ten minutes would be untrue by now");
+  assert.equal(milestone(700, 295), 300);
   assert.equal(plain(milestoneSaid(DEPARTURE, 300)), "MARC 7:42 AM scheduled leaves in 5 minutes.");
   assert.equal(plain(missedSaid(DEPARTURE)), "You may miss the MARC 7:42 AM scheduled. Planning the next departure.");
   // Live times (v0.7) will say so with the same words.

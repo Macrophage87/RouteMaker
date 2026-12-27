@@ -898,6 +898,8 @@ const noSearch: DetourDeps["geocode"] = async () => ({ ok: false, status: 0 });
 
 /** How long off the train with the ride after it not started before "press Ride the rest" is said: longer than lib/offTrain.ts takes with rough fixes. Our default. */
 const REST_WAIT_SAID_MS = 75_000;
+/** A simulated ride's Next step says a handoff's words come up this shortly before where it lands (our default, unmeasured). */
+const STILL_SAID_MS = 120_000;
 
 export function RideMode({
   route: plannedRoute,
@@ -1534,6 +1536,8 @@ export function RideMode({
   const toastTimer = useHoldTimer(SAID_311_MS, () => setToast((t) => ({ text: "", n: t.n })));
   // A simulated ride's Next step is riding the way there at once: what comes up on it is neither said nor shown.
   const skipping = useRef(false);
+  /** The last of a handoff's words that came up on it. */
+  const onTheWay = useRef<{ text: string; at: number } | null>(null);
   const showToast = useCallback((text: string) => void (skipping.current || setToast((t) => ({ text, n: t.n + 1 }))), []);
   useEffect(() => {
     if (toast.text) toastTimer.timer.start();
@@ -1750,6 +1754,7 @@ export function RideMode({
       // A stop marked done that the line still runs through: ridden past, not arrived at; a turn said with it alone.
       const event = made.cue && markedCue(made.cue) ? made.turn : made;
       if (!event) continue;
+      if (skipping.current && event.cue?.kind === "end" && !event.respoken) onTheWay.current = { text: event.spoken, at: Date.now() };
       rideCueLog.made(event, onward ? null : rideRef.current.progressM, rideRef.current.fix?.accuracyM ?? 0, Date.now());
       const line = modelRef.current;
       const again =
@@ -1780,7 +1785,8 @@ export function RideMode({
   // rider's outputs, and through the polite region with "neither" chosen, since it changes what the rider
   // must do. Not with the voice as well: a screen reader on "voice" heard it twice (review RIDE-10).
   const notify = useCallback((text: string) => {
-    if (!text || skipping.current) return;
+    if (!text) return;
+    if (skipping.current) return void (onTheWay.current = { text, at: Date.now() });
     announcer.current?.note(text);
     if (prefsRef.current.output === "neither") setPolite((s) => ({ text, count: s.count + 1 }));
   }, []);
@@ -2934,8 +2940,8 @@ export function RideMode({
   }, [env, notify, pausedFixes]);
 
   // A simulated ride goes along this ride's trip, a re-route's line too (sim/simTrip.ts). Its Next step gives the fixes and
-  // the time of the way there in one go: nothing is said of it, and the line's place there is taken afresh, as on a new
-  // line, so its next turn is said again and nothing about the way is left waiting to be said.
+  // the time of the way there in one go: nothing is said of it but what was last said just before, and the line's place
+  // there is taken afresh, as on a new line, so its next turn is said again and nothing about the way is left waiting.
   const simRide = useRef({});
   useEffect(() => sim?.follow({ of: simRide.current, model, trip, steps: plannedRoute.transit?.steps ?? [], run: plannedRoute.preset === "run" }), [sim, model, trip, plannedRoute]);
   useEffect(() => sim?.hold(docking !== null), [sim, docking]);
@@ -2944,12 +2950,14 @@ export function RideMode({
     sim.hooks = {
       skip: () => {
         skipping.current = true;
+        onTheWay.current = null;
         announcer.current?.drop();
         announcer.current = new Announcer(() => undefined);
       },
       tick: (now) => everyTick.current(now),
       land: (atM, fix) => {
         skipping.current = false;
+        setToast((t) => ({ text: "", n: t.n }));
         announcer.current?.drop();
         // The gap kept between cues starts afresh too.
         announcer.current = new Announcer(deliver);
@@ -2957,7 +2965,12 @@ export function RideMode({
         const { walking: onWalk, atDock: byDock, walk } = tripRef.current;
         if (walk) tripRef.current.walk = { ...walk, said: {} };
         if (onwardRef.current?.walk) onwardRef.current = { ...onwardRef.current, walk: { ...onwardRef.current.walk, said: {} } };
-        if (atM === null || onWalk || byDock || rideRef.current.arrived) return;
+        if (atM === null || onWalk || byDock || rideRef.current.arrived) {
+          // A handoff's own words, come up just before: "Get off here" is for the place they are in now.
+          const last = onTheWay.current;
+          if (last && Date.now() - last.at <= STILL_SAID_MS) notify(last.text);
+          return;
+        }
         replanTicket.current += 1;
         setReplanning(false);
         setReplanNote("");
@@ -2977,7 +2990,7 @@ export function RideMode({
       sim.hooks = null;
       off.abort();
     };
-  }, [sim, deliver]);
+  }, [sim, deliver, notify]);
 
   useEffect(() => {
     ended.current = false;

@@ -206,6 +206,7 @@ function aboard(part: OnwardPart & { kind: "transit" }, mishaps: Mishaps): Made 
       while (seen < hops[0].gets && haversineM(spot(seen).point, stops[0].point) < BOARDED_M + 30) seen += 1;
       const off = hops[last - 1];
       const moments = [seen, ...(last > 1 ? [into(off, AT_STOP_M + 50, 0.45)] : []), arrives - (off.gets - off.leaves) * Math.min(0.35, (AT_STOP_M - 20) / Math.max(1, off.toM - off.fromM))];
+      if (past) moments.push(arrives + past);
       return {
         // Carried on past it and brought back, where a test asks for it.
         seconds: arrives + 2 * past,

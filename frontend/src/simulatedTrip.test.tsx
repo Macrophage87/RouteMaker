@@ -41,10 +41,10 @@ const dock = (name: string, point: LonLat) => ({ kind: "dock", name, lon: point[
 const onFoot = (from: LonLat, to: LonLat, name: string) => ({ geometry: { type: "LineString", coordinates: [from, to] }, distance_m: lengthM([from, to]), duration_s: lengthM([from, to]) / 1.34, to: name, turns: [] });
 
 /** The trip simulated; `after`: what a plan made on the way answers (else straight there by bike, on Last Street). */
-async function simulateTrip(route: object, preset: string, points = [HOME, GOAL], after: (body: any) => unknown = (body) => way(body.points, "Last Street", { preset: body.preset })) {
+async function simulateTrip(route: object, preset: string, points = [HOME, GOAL], after: (body: any) => unknown = (body) => way(body.points, "Last Street", { preset: body.preset }), stored: Record<string, string> = {}) {
   let plans = 0;
   const { page, sent } = await simulating(async () => {
-    const page = await openApp({ mode: "plan", hash: `#p=${points.map((p) => p.join(",")).join(";")}&preset=${preset}&v=2`, answer: (path, body) => (path === "/api/route" ? (plans++ ? after(body) : route) : path.startsWith("/api/transit/") ? { live: true } : null) });
+    const page = await openApp({ mode: "plan", stored, hash: `#p=${points.map((p) => p.join(",")).join(";")}&preset=${preset}&v=2`, answer: (path, body) => (path === "/api/route" ? (plans++ ? after(body) : route) : path.startsWith("/api/transit/") ? { live: true } : null) });
     await page.until(() => page.all("button", "Simulate ride")[0]);
     await page.wait(300);
     return page;
@@ -106,6 +106,14 @@ test("a train missed: the ride waits for the next one", async () => {
   const came = Date.now();
   await stepsThrough(page, [/Get off at Third Station/, /Arrived/], 8);
   assert.ok(Date.now() - came > 12 * 60_000);
+  await done(page);
+});
+
+test("a bus ridden past the stop: the ride notices by itself, and says so; its next stop too, though skipped through", async () => {
+  const steps = [step("walk", 600, { text: "Walk 10 min to First Station.", to: "First Station", route_line: true }), vehicle("bus", "D80"), step("walk", 600, { text: "Walk 11 min to your destination.", coordinates: [THIRD, GOAL] })];
+  const { page } = await simulateTrip(way([HOME, FIRST], "First Street", { preset: "walk-transit", transit: trip("walk-transit", steps) }), "walk-transit", [HOME, GOAL], undefined, { "routemaker.ride": JSON.stringify({ output: "neither", verbosity: "full", chosen: true }) });
+  dom.routemakerSim?.ridePastStop();
+  await stepsThrough(page, [/D80 toward Eastville/, /Next stop: Third Station\. Press the stop button to get off there\./, /Get off here: Third Station/, /You may have passed Third Station/, /Arrived/], 8);
   await done(page);
 });
 

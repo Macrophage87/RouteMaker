@@ -221,9 +221,12 @@ export function labelSide(board: { x: number; y: number }, ends: ReadonlyArray<{
   return nearest && nearest.y <= board.y ? "below" : "above";
 }
 
+/** A milestone crossed longer ago than this is no longer true to say: the page slept past it (our default, unmeasured). */
+const MILESTONE_LATE_S = 30;
+
 /** The milestone crossed between two readings of the time to the departure, if any. */
 export function milestone(beforeS: number, nowS: number): number | null {
-  for (const mark of MILESTONES_S) if (beforeS > mark && nowS <= mark) return mark;
+  for (const mark of MILESTONES_S) if (beforeS > mark && nowS <= mark && nowS > mark - MILESTONE_LATE_S) return mark;
   return null;
 }
 
