@@ -35,6 +35,7 @@ procedure"). A normal release takes about an hour. The owner is asked once.
    **Card check**, part of the simplicity lens (the owner, 2026-12-24: "Have this also be a release
    check for simplicity and clarity"). Read every card, sheet, popup and dialog on a 390 px phone,
    not only the changed ones, against "Text on cards" below. Each miss gets the shorter wording.
+   An action that looks like a link is a miss too ("Buttons and links" below), here and on every pull request.
    **Bug screen** (the owner, 2026-12-23: "also do a bug test screen on each release"). About six
    agents split the code changed since the last tag by area, and read each changed file whole with
    its callers. Each proves a bug by running the real code (a script, a rendered page, a fake
@@ -173,3 +174,14 @@ and not giant walls of text. Ordered lines over paragraphs like numbers too"):
 7. A screen reader hears everything the screen shows.
 8. A changed Go or Ride phrase is changed in all 20 languages.
 9. An agency's notice and a rater's reason are quoted, never reworded.
+
+## Buttons and links
+
+The owner's rule of 2026-12-27 (quoted in CLAUDE.md):
+
+1. Whatever does something in the app looks like a button. Blue or underlined text only goes to another
+   page or site.
+2. The main action is filled. The one beside it is `className="secondary"`.
+3. An action in a line of words, or one of many in a list, is `className="link"`: despite its name, the
+   app's quiet button, a thin outline in the text's color. It keeps many together light.
+4. No outline needed: an icon, a list row that opens, a line with an arrow that unfolds.

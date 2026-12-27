@@ -395,7 +395,7 @@ export function infoHelp(accessMode: boolean, go = false, touch = false): string
     touch
       ? t("Press and hold the map for the road there: its stress, speed and whether bikes may ride, and buttons to start, end or stop there.")
       : t("Right-click the map for the road there: its stress, speed and whether bikes may ride, and buttons to start, end or stop there."),
-    t("Street View and Edit in OSM are there too; Details and sources has every figure and where it came from."),
+    t("More: Street View, Edit in OSM; Details and sources has every figure and where it came from."),
     ...keys,
   ];
 }

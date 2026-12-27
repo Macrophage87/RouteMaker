@@ -1323,11 +1323,11 @@ REPORT = """  <section>
 <p>If the map data is wrong, fix it in OpenStreetMap; if the data is right but the rating feels wrong, suggest a change from the road panel.</p>    
     <ul>
       <li><strong>The map data is wrong or missing</strong> (a speed limit, a bike
-      lane, the number of lanes): use <strong>Edit in OSM</strong> in the road panel
+      lane, the number of lanes): use <strong>Edit in OSM</strong> under More in the road panel
       to fix it in OpenStreetMap. It needs a free OpenStreetMap account. Do not copy
       from Google Street View. The rating follows at a later map data update.</li>
       <li><strong>The data is right but the rating feels wrong</strong>: use
-      <strong>Suggest a change</strong> in the road panel, signed in or not, or use the Discord link in the beta
+      <strong>Suggest a change</strong> under More in the road panel, signed in or not, or use the Discord link in the beta
       notice (the "Beta" button in the map's corner). Include the page's address (it holds your
       route), the road, and what you expected.</li>
     </ul>

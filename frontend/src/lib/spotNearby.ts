@@ -29,7 +29,7 @@ import { REPAIR_CAUTION, sightFacts } from "./stopWords.ts";
 import type { WaterPoint } from "./waterRestrooms.ts";
 import { t } from "./i18n.ts";
 
-export type SpotKind = "food" | "water" | "restroom" | "repair" | "metro" | "sight" | "parking" | "ghost" | "planet";
+export type SpotKind = "food" | "water" | "restroom" | "repair" | "metro" | "sight" | "parking" | "ghost" | "planet" | "stone";
 
 /** A place the card may offer: its name and kind for the list and the pin, and its card's words at a distance. */
 export interface SpotPlace {
@@ -46,6 +46,8 @@ export interface SpotPlace {
   icon: IconName;
   /** The card's words (lib/stopCard.ts), with how far from the spot as its last fact. */
   words: (far: string, at: Date) => StopCardWords;
+  /** No destination: its card has no Ride here. */
+  noRide?: boolean;
 }
 
 export interface SpotRow extends SpotPlace {
@@ -69,7 +71,7 @@ export const ROAD_INFO_TEXT = t("Road info");
 /** The folded list's button: the same places as the pins, for a screen reader and the keyboard. */
 export const SPOT_LIST_TEXT = t("List");
 
-const KIND_SHORT: Record<Exclude<SpotKind, "ghost" | "planet">, string> = {
+const KIND_SHORT: Record<Exclude<SpotKind, "ghost" | "planet" | "stone">, string> = {
   food: t("Food"),
   water: t("Water"),
   restroom: t("Restroom"),

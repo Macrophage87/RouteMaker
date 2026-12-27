@@ -4498,6 +4498,11 @@ class TransitStepLiveOut(Schema):
         ' 13 min."'
     )
     minutes: list[int]
+    lines: list[str] = Field(
+        default_factory=list,
+        description="Each of `minutes`' own line, in step: lines that share the tracks to the"
+        " step's last stop all count. Empty for a bus.",
+    )
     source: Literal["live"] = "live"
 
 
@@ -4593,6 +4598,9 @@ class TransitStepOut(Schema):
     )
     to: str | None = Field(description="Where the step ends, by name; null: no name.")
     lines: list[str] = Field(description="Metro lines or bus routes that run it.")
+    line: str | None = Field(
+        default=None, description="The line of the departure taken, where the step names one."
+    )
     with_bike: bool = Field(description="Your own bike goes too (the elevator, the rack).")
     elevator: bool | None = Field(
         default=None, description="`enter` and `exit`: by the elevator. Null: an older plan."
@@ -4774,6 +4782,9 @@ class TransitDepartureOut(Schema):
     arrive_at: str = Field(description="When the rider reaches the stop, as planned.")
     next: str | None = Field(description="The departure after it, or null within the hour.")
     next_at: str | None
+    next_line: str | None = Field(
+        default=None, description='The next one\'s line, where it is another: "Silver Line".'
+    )
     spare_s: int = Field(description="Time to spare at the stop, as planned.")
     close: bool = Field(description="Under 5 minutes to spare: Go shows a countdown.")
     planned_at: str = Field(description="The moment the plan is for.")
@@ -6358,6 +6369,15 @@ class DocksOut(Schema):
     credit: list[str] = Field(description="The plain source citations of what is in the view.")
 
 
+def _operators_asked(text: str) -> list[micromobility.Operator]:
+    """The operators of a comma-separated list, each once; ValueError on one we don't know."""
+    wanted = list(dict.fromkeys(w.strip() for w in text.split(",") if w.strip()))
+    unknown = [w for w in wanted if w not in micromobility.BY_ID]
+    if unknown:
+        raise ValueError(f"unknown operator: {', '.join(unknown)}")
+    return [micromobility.BY_ID[w] for w in wanted]
+
+
 @api.get(
     "/bikeshare/docks",
     response={200: DocksOut, 400: ErrorOut, 429: ErrorOut, 500: ErrorOut},
@@ -6370,16 +6390,16 @@ def bikeshare_docks(request, params: Query[DocksIn], response: HttpResponse):
         box = micromobility.parse_bbox(params.bbox)
     except ValueError as error:
         return Status(400, {"error": str(error)})
-    wanted = [w.strip() for w in params.operators.split(",") if w.strip()]
-    unknown = [w for w in wanted if w not in micromobility.BY_ID]
-    if unknown:
-        return Status(400, {"error": f"unknown operator: {', '.join(unknown)}"})
+    try:
+        wanted = _operators_asked(params.operators)
+    except ValueError as error:
+        return Status(400, {"error": str(error)})
     docks: list[dict] = []
     free: list[dict] = []
     credit: list[str] = []
     availability = "unavailable"
     as_of: float | None = None
-    for operator in (micromobility.BY_ID[w] for w in dict.fromkeys(wanted)):
+    for operator in wanted:
         if not micromobility.offered(operator) or not micromobility.serves(operator, box):
             continue
         client = micromobility.client_for(operator)
@@ -6434,6 +6454,70 @@ def bikeshare_docks(request, params: Query[DocksIn], response: HttpResponse):
             "credit": credit,
         },
     )
+
+
+class SystemsIn(Schema):
+    bbox: str = Field(
+        max_length=120, description="The map's view, of any size: west,south,east,north."
+    )
+    operators: str = Field(
+        default=",".join(o.id for o in micromobility.OPERATORS if o.on_by_default),
+        max_length=400,
+        description="Comma-separated operator ids, as GET /api/bikeshare/docks takes them.",
+    )
+
+
+class SystemOut(Schema):
+    operator: str
+    name: str
+    lon: float = Field(description="Where to name it: the middle of its docks, in the view.")
+    lat: float
+    stations: int = Field(description="Its stations, in the view or not.")
+    bikes: int | None = Field(
+        description="Bikes at its stations that can be taken now; null when unknown."
+    )
+    closed: bool = Field(description="Closed for the winter (its months are our default).")
+
+
+class SystemsOut(Schema):
+    systems: list[SystemOut]
+
+
+@api.get(
+    "/bikeshare/systems",
+    response={200: SystemsOut, 400: ErrorOut, 429: ErrorOut, 500: ErrorOut},
+    summary="The bikeshare systems in a zoomed-out map view: stations, and bikes now",
+)
+@decorate_view(ratelimit.rate_limited(ratelimit.BIKESHARE_DOCKS), errors_as_json)
+def bikeshare_systems(request, params: Query[SystemsIn], response: HttpResponse):
+    response["Cache-Control"] = "no-store"
+    try:
+        box = micromobility.parse_bbox(params.bbox, any_size=True)
+        wanted = _operators_asked(params.operators)
+    except ValueError as error:
+        return Status(400, {"error": str(error)})
+    systems: list[dict] = []
+    for operator in wanted:
+        closed = micromobility.named(operator)
+        if closed is None or not micromobility.serves(operator, box):
+            continue
+        client = micromobility.client_for(operator)
+        if client is None or not operator.docked:
+            continue
+        try:
+            found = micromobility.system_in(client.snapshot(), box)
+        except gbfs.Unavailable:
+            continue
+        if found is not None:
+            systems.append(
+                {
+                    "operator": operator.id,
+                    "name": operator.name,
+                    **dataclasses.asdict(found),
+                    "closed": closed,
+                }
+            )
+    return Status(200, {"systems": systems})
 
 
 # --- Short map links (v0.7.0, "Open shared locations in RouteMaker"; core.share_links) -------
@@ -9162,11 +9246,9 @@ def box_ring(box) -> list[list[float]]:
 
 def coverage_geometry() -> dict:
     """The areas this API routes in (`routemaker.coverage`), the edges of the same ground
-    `RouteIn.inside_coverage` refuses points outside of; the front end greys out
-    everything beyond them, so what it shows as covered is what the API accepts. One
-    area is a Polygon, as it always was; more are a MultiPolygon, one polygon each. An
-    area with others joined to it (the home area with Virginia) is drawn as one, with no
-    seam between them (`coverage.area_rings`)."""
+    `RouteIn.inside_coverage` refuses points outside of. One area is a Polygon, as it always
+    was; more are a MultiPolygon, one polygon each. An area with others joined to it (the home
+    area with Virginia) is drawn as one, with no seam between them (`coverage.area_rings`)."""
     rings = coverage_areas.area_rings()
     if len(rings) == 1:
         return {"type": "Polygon", "coordinates": rings}
@@ -9194,6 +9276,8 @@ def coverage(request, response: HttpResponse):
             # Whether the live map is new enough for the ATV trails switch, which says so while it
             # is not. Left out where that is not known.
             **({} if atv_ready is None else {"atv_trails": atv_ready}),
+            # The land outside the areas, greyed out, and the areas' edges over land.
+            "beyond": coverage_areas.land_beyond(),
             # Where the bikeshare and transit ride types are offered (the owner, 2026-12-23).
             "ride_types": ride_places.described(
                 settings.TRANSIT_SCHEDULE_PATH, transit.moment_of(timezone.now()).service_day

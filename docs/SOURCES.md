@@ -241,6 +241,18 @@ item metadata, the licence texts verbatim) are in the fixture READMEs named belo
     so the app tells riders to check it. DC alone: none were found for Virginia or Maryland. New
     since OWNER-DECISIONS 305, which found no published map.
     Baltimore City DOT's racks added 2026-11-04 (see Open Baltimore below): 6,351 places.
+  - **Boundary Stones Location** (Office of the Chief Technology Officer; layer 42 of
+    <https://maps2.dcgis.dc.gov/dcgis/rest/services/DCGIS_DATA/Property_and_Land_WebMercator/MapServer>): the 2011
+    GPS survey of the original District's boundary stones, good to 5 cm. Retrieved 2026-12-27: 39 points, all but
+    SE 4. 38 of them place the stones in `frontend/src/lib/boundaryStones.ts`; SE 9 has moved since.
+
+## Nation's Capital Boundary Stones Committee (DC's boundary stones)
+
+- What: what stands at each stone (`frontend/src/lib/boundaryStones.ts`), and the places of SE 4 and SE 9, set or moved
+  in 2016. Nothing is copied: the cards state the facts in our own words and link each stone's page.
+- Source: <https://dcstones.org/>, its page on each stone, its map (updated 2026-09-11) and its May 2026 photos, and
+  <https://www.boundarystones.org/>, all read 2026-12-27.
+- To check again: SE 7, in storage since April 2024.
 
 ## DDOT Pavement Condition Index (DC-PCI)
 
@@ -799,6 +811,18 @@ item metadata, the licence texts verbatim) are in the fixture READMEs named belo
   (<https://www.law.cornell.edu/cfr/text/50/35.5>), wildlife refuges: "no other form of mechanized
   transport".
 
+## Land and open water past the map's edge (Census Bureau, Natural Earth)
+
+`src/core/geodata/land.geojson`, by `scripts/areas/build_land.py`, fetched 2026-12-27: the map greys
+out only land outside its areas, so open water shows as water. Both sources are public domain, no
+credit required.
+
+- US Census Bureau, 2023 cartographic boundary file `cb_2023_us_state_500k`: the states' shores.
+- Natural Earth 1:10m land, lakes and countries (<https://www.naturalearthdata.com/>): Canada.
+
+The ferry crossings (`frontend/src/amenity-data/ferries.json`, by `scripts/build_ferries.py`) are
+OpenStreetMap's, read 2026-12-27, ODbL.
+
 ## Pennsylvania's sidewalk law (75 Pa.C.S. 3508 and 102)
 
 - No credit: law. Read 2026-12-24 on the General Assembly's site. Section 3508(b)
@@ -1198,7 +1222,9 @@ No credit: nothing from these is used.
   (`core.gbfs`, `core.bikeshare`); from v0.51.0, its link into the operator's app
   (`rental_uris`), opened as given when a rider at the dock presses the button named for the service; and, from v0.7.0, the docks and free e-bikes drawn on the map
   while their Layers switch is on (by default in the bikeshare ride types only), for the rider's map view only (`core.micromobility`, GET
-  /api/bikeshare/docks: a bounded view, capped counts, no bike ids, nothing kept), a live
+  /api/bikeshare/docks: a bounded view, capped counts, no bike ids, nothing kept; zoomed out, GET
+  /api/bikeshare/systems: each system's name, stations and bikes now, its card linking to the operator's
+  app in the phone's store, <https://capitalbikeshare.com/how-it-works>), a live
   display and not the data handed on as a dataset. Read live while a rider plans, about once a minute for the whole
   deployment, kept as one shared latest copy and never as history; there is no raw-file record and
   no sha256, because nothing is downloaded to keep. The sampled test fixtures

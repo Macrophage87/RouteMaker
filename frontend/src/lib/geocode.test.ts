@@ -951,6 +951,14 @@ test("the places that answer the words by name come first, then the rest, each n
   assert.deepEqual(nearestFirst([fallsChurch, westminster, silverSpring], SCOTT_CIRCLE, "grocery"), [silverSpring, fallsChurch, westminster]);
 });
 
+test("a boundary stone asked for by its name stays ahead of the nearer pub called Boundary Stone", () => {
+  const row = (name: string, at: [number, number], osm_value: string, osm_id: number | null): Place => ({ name, label: name, lon: at[0], lat: at[1], kind: "house", osm_key: "historic", osm_value, osm_id });
+  const se8 = row("Boundary stone, SE 8", [-77.01425, 38.81092], "boundary_stone", null);
+  const pub = row("Boundary Stone", [-77.012737, 38.915273], "pub", 1785566200);
+  assert.deepEqual(nearestFirst([se8, pub], SCOTT_CIRCLE, "SE8 boundary stone"), [se8, pub]);
+  assert.deepEqual(nearestFirst([pub, se8], SCOTT_CIRCLE, "boundary stone"), [pub, se8]);
+});
+
 // The site's own answers for public places, in its order (GET /api/geocode, searched from downtown Washington,
 // 2026-12-24): [name, OSM key, value, lon, lat].
 const ANSWERS: Record<string, [string, string, string, number, number][]> = {

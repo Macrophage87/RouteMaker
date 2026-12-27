@@ -210,7 +210,7 @@ up to 10 a day and one per road, and e-mail addresses and phone numbers are take
 <a href="/privacy">Privacy</a>.</li>
 <li>The nightly re-rates (above) change a level only where two AI raters agree, and each change is logged.</li>
 <li>Each map update comes with a report of every rating that changed, by county, before the new map goes live.</li>
-<li>The 311 button, and Log for 311 when you right-click a road, add a problem to your 311 checklist in Reports,
+<li>The 311 button, and Log for 311 under More when you right-click a road, add a problem to your 311 checklist in Reports,
 under the website that takes it.</li>
 <li>More: <a href="/about/stress.html#corrections">corrections</a> and
 <a href="/about/stress.html#report">reporting a wrong rating</a>.</li>

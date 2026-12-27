@@ -6450,10 +6450,11 @@ boxes are then `display: contents`).
 
 - **Order.** The sheet's head has the time and arrival (`SheetTime`, seen only: they are read with the totals), then
   `RouteSection` with `part="top"` (distance and climb, warnings, notes, the stress line with Details, the routes to choose
-  from), the card, then `RouteSection` with `part="rest"` (a trip's legs, the dawn and sunset line, GPX, Share, Compare, the
+  from; on a trip by train, bus or share bike, its legs first), the card, then `RouteSection` with `part="rest"` (the dawn and sunset line, GPX, Share, Compare, the
   folds). The two parts are one component, drawn twice with the same props. The second has the key of a computer's whole
   section (`route-more`), so a phone turned past 720 px keeps its folds open and the focus in them.
-- **Over the card on a trip by train or bus:** the first line and its station (`boardLine`, "Red Line from Union Station"); its steps are under the card.
+- **A trip of legs** (train, bus, share bike) is Go's list, a row a leg (`LegRows`), with "Leave by" for its first train where it is timed;
+  the other trips and all the steps are closed under it.
 - **Fits the half sheet.** At 411 and 390 px with 130% text the numbers and the folded card of a loop, a one-way ride and a
   Metro trip show without scrolling. So the stress line is in the rider's first unit alone (`stressShortParts`; Details and a
   screen reader have the whole line in both), and each route to choose from is its name and time over one short line
@@ -6504,9 +6505,10 @@ and its header). What the panel shows is in `app/`, moved out unchanged:
 - `lib/mapViews.ts`, `app/useMapViews.ts`, `app/MapViews.tsx`: "Show on the map", the sets of layers over the
   sections (the owner, 2026-12-26), and "Choose layers", the fold the sections are in. The first holds
   the rules (which layers each view sets, which view the layers are, what a page opens with), the second runs them
-  over App's layer switches, the third is what shows. The view chosen and My map are kept in
-  `routemaker.mapView`; the saved maps in `routemaker.myMaps` and the account's `maps`
-  (`app/MyMaps.tsx`, Plan alone, on first use). A new layer needs its key in `LAYER_KEYS` and its state in App's
+  over App's layer switches, the third is what shows. The view chosen and My layers are kept in
+  `routemaker.mapView`; the saved sets in `routemaker.myMaps` and the account's `maps`, and the rider's own default for
+  a ride type in `routemaker.rideLayers` and the account's `rideLayers` (`app/MyMaps.tsx` and `lib/savedLayers.ts`, Plan
+  alone, on first use). Our default for each ride type is the table in `lib/presets.ts` (`rideTypeLayers`). A new layer needs its key in `LAYER_KEYS` and its state in App's
   `useMapViews` call; it is off in every built-in view unless named there.
 - `app/hooks.ts`: `useNarrow` (and `NARROW`), `useLongerThan`, `useSettled`.
 - `app/LiveMap.tsx`: `LiveMap`, the map with the rider's position, the ride's bottom panel's
@@ -6690,6 +6692,13 @@ puts it, at most two presses away.
   not standing, but maybe just an outline. A ghost ghost bike."). `q` marks an approximate spot.
   Never in Places to see. The lazy files take nothing from `places.ts` or `waterRestrooms.ts`: that would split App's
   chunk and add 4 KB to the first load.
+- **DC's boundary stones** (the owner, 2026-12-27: "Add all the DC boundary stones, with their own icon. People look
+  for these a lot."; `lib/boundaryStones.ts`, `app/BoundaryStonesOverlay.ts`): all 40 from zoom 12 (our default), in
+  every mode with no switch. The list is kept by hand (docs/SOURCES.md). The card says what stands there, whether it is
+  on private ground and where to look; NW 5, which nobody can reach or see, has no Ride here. The place
+  search answers from the same list (`core/boundary_stones.py`), since
+  OpenStreetMap lacks six of them. `app/stopSigns.ts` draws
+  them and the Planet Walk: the place to add another small set of stops with icons of their own.
 - **Stop cards** (Stephen 2026-10-19: "when pressing on food or other stops provide information
   on what's there including a link to the website if available. Then offer a route/detour here",
   and "don't auto route"; `lib/stopCard.ts`, `lib/stopWords.ts`, `app/mapOverlay.ts` `stopCard`):
@@ -6760,8 +6769,8 @@ puts it, at most two presses away.
   Plan's map has Eat, Water and Places to see chips behind one Find chip (`PlanMapChips`),
   which open the Find food, Nearest and Places to see sheets. `openOnto`/`backFrom` keep the way back through nested sheets; Back returns the
   focus to what opened the sheet, and a sheet's heading takes it on the way in.
-- **Road panel**: two or more ways to suggest (a road's level, a junction, a Mass Ride
-  hazard) are one "Suggest a change…" disclosure; one is its own button, as before.
+- **Road panel**: each way to suggest (a road's level, a junction, a Mass Ride
+  hazard) is its own button behind the card's More.
 - **Ride mode**: the 311 button (`lib/ride311.ts`), 60 px round on the right edge at thumb
   height, only while the rider's place on the route is inside DC; it opens a menu with the
   place line and the six problems as large buttons, and a pick opens "Report a problem to DC
@@ -9249,11 +9258,12 @@ or "Not allowed, military area", and "Room for: About 160 riders a minute" on th
 only); a line with nothing useful is left out, but bike access is always in Details and sources. A nearby
 station's pages follow, then a closed native `<details>` "Details and sources" with every
 section (a heading each, the figures a description list with the source in words), the
-way's OSM id and distance, and the credit; then the bottom action row (441m), links drawn
+way's OSM id and distance, and the credit; then one **More** button (2026-12-27, the owner:
+"Simplicity should be the default") that shows Add note, Save to Favorites and the action row (441m), links drawn
 as buttons: "Street View" (its privacy note its description) and "Edit in OSM"
 (`https://www.openstreetmap.org/edit?way=ID`, hidden without a way id, its note "Needs an
 OpenStreetMap account. Don't copy from Google Street View."). "Change LTS" is an instance
-admin's third button in the row (StressEditor.tsx; docs/OPERATIONS.md, "Change LTS"); a rider
+admin's button behind More too (StressEditor.tsx; docs/OPERATIONS.md, "Change LTS"); a rider
 the suggestion setting allows gets "Suggest a change" there instead (SuggestChange.tsx,
 `core.suggestions`; the admin reviews in the Settings sheet, SuggestionReview.tsx, and "Send to
 Discord" builds the copy-paste poll in `core.suggestion_post`; docs/OPERATIONS.md, "Rider

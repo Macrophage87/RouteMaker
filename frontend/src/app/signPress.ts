@@ -13,8 +13,10 @@ import { stopLayers, stopPresses } from "./mapOverlay.ts";
 export const WATER_LAYER = "water-restrooms";
 /** The Planet Walk's planets (app/PlanetWalkOverlay.ts). */
 export const PLANETS_LAYER = "planet-walk";
+/** DC's boundary stones (app/BoundaryStonesOverlay.ts). */
+export const STONES_LAYER = "boundary-stones";
 const PLACES = [PLACES_LAYER, PLACE_TAG_LAYER];
-const RIVALS = [RAIL_LAYERS.stations, RAIL_LAYERS.entrances, RAIL_LAYERS.elevators, ...STOP_LAYERS, WATER_LAYER, PLANETS_LAYER];
+const RIVALS = [RAIL_LAYERS.stations, RAIL_LAYERS.entrances, RAIL_LAYERS.elevators, ...STOP_LAYERS, WATER_LAYER, PLANETS_LAYER, STONES_LAYER];
 const LINES = [...ROUTE_LINE_LAYERS, "route-choice-line"];
 
 export interface PressedSign {

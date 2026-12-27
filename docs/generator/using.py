@@ -163,7 +163,7 @@ Other routes; Go's routes chip lists the routes planned at the top of the traffi
 options. All the thresholds here are our defaults, unmeasured.</li>
 <li><strong>Arrival time:</strong> beside the route's time, Go's route sheet and Plan's totals give when
 you would arrive if you left now, such as "1 h 48 min · arrive 8:27 AM" (in the app's language, with your device's 12- or 24-hour clock when the device is set to that language), kept up to date each minute. A screen
-reader hears "arriving about 8:27 AM if you leave now". In Go a transit trip shows it too, door to door with the waits, from when the trip was planned. A
+reader hears "arriving about 8:27 AM if you leave now". A transit trip shows it too, door to door with the waits, from when the trip was planned. A
 Bikeshare trip's time and arrival are door to door, its walks included. The arrival isn't shown when the <strong>When</strong> chosen isn't the time it is now, such as Weekend on a Tuesday
 (<strong>Now</strong> always is). With Plan's <strong>Leave at</strong> it is for leaving then, and a screen reader
 hears that day and time too.</li>
@@ -194,14 +194,14 @@ calmer way is too far past your target distance. Where the route has more than o
 their length in all and how many there are, and in Plan the tap lists each by its road, level and length, the
 worst first. A stretch no longer than a crossing, about 260 ft [80 m], is not listed, unless some of it is heavy
 traffic ridden on the road itself rather than across it; that is listed at any length.</li>
-<li><strong>A transit trip in Go</strong> shows when you would arrive, then a row for each leg: its icon, where it takes
+<li><strong>A transit trip</strong> shows when you would arrive, then a row for each leg: its icon, where it takes
 you, such as "Red Line to Metro Center", and its minutes, how often it runs or when it leaves. Parking your bike at the
-station, where the train takes none, is a row too.</li>
+station, where the train takes none, is a row too. Plan also says when to leave for a timed train or bus.</li>
 <li><strong>What may change a transit trip</strong> is above its rows: an elevator out, no bikes on the train, a departure
 you are cutting close, and live alerts. An alert is one line, such as "Red Line: single tracking"; tap it for the agency's
 whole text. A sentence that says a station is closed or service is cut always shows.</li>
-<li><strong>The rest of a transit trip in Go</strong> is folded shut: <strong>Trips</strong> (the other ways, with their
-lines and minutes) and <strong>All steps</strong> (the waits, stops and turns). Plan shows them open.</li>
+<li><strong>The rest of a transit trip</strong> is folded shut: <strong>Trips</strong> (the other ways, with their
+lines and minutes) and <strong>All steps</strong> (the waits, stops and turns).</li>
 <li><strong>Bikeshare options in Go</strong> are the docks to start from, lettered as on the map: each has its total time,
 the walk with the bikes there now, and the ride's time and distance. Where we have no live counts, a note says so instead. On an e-bike, Capital
 Bikeshare may add one that leaves the bike at your destination, outside a dock, for an extra fee
@@ -479,7 +479,7 @@ turns, waiting at lights, unpaved, and paths and protected lanes (a row that is 
 the better side marked. <strong>Use kept route</strong> brings it
 back and keeps the other to compare; <strong>Stop comparing</strong> drops it. Nothing is sent: the kept route stays
 on your device.</p>
-<p><strong>Stress and facilities</strong> gives each stress level's share and distance in one table, under the stress
+<p><strong>Stress and facilities</strong> (not on a walk) gives each stress level's share and distance in one table, under the stress
 bar, and the route's <strong>Turns</strong>, its <strong>Waiting at
 lights and stops</strong> (part of the moving time) and its <strong>Surface</strong>: "All paved", or the paved,
 gravel and dirt miles, from 0.05 mi [80 m] of unpaved riding, and the miles whose surface isn't mapped where they are
@@ -954,21 +954,21 @@ ride</a>.</li>
 WILDERNESS_ROUTES = next_map("0.50.0", "\nUntil the next map update, a route can still use a trail inside one.", "")
 
 MAP_LAYERS = f"""<h2 id="layers">Layers and the road panel</h2>
-<p>Under <strong>Show on the map</strong>, pick Standard, Simple, Trails, Training or Sightseeing.
+<p>Under <strong>Show on the map</strong>, pick your ride type, Simple, Trails, Training or Sightseeing.
 <strong>Choose layers</strong> has every switch, each with its own key. Press and hold a road (or right-click it) to see why it got its stress
 level.</p>
 {fig.USE_LAYERS}<h3>Show on the map</h3>
 <ul>
-<li><strong>Standard</strong>: traffic stress, water and stations, plus the
-<a href="/about/trails.html#layers">layers your ride type adds</a>.</li>
+<li><strong>Your ride type</strong>: the <a href="/about/trails.html#layers">layers it starts with</a>, or your own.</li>
 <li><strong>Simple</strong>: traffic stress alone.</li>
 <li><strong>Trails</strong>: traffic stress, water, mountain-bike trails and topo lines.</li>
 <li><strong>Training</strong>: traffic stress, water, climbs and interval stretches.</li>
-<li><strong>Sightseeing</strong>: Standard plus places to see, without your ride type's layers.</li>
-<li><strong>My map</strong>: change any switch and your own mix is kept here, on this device.</li>
+<li><strong>Sightseeing</strong>: traffic stress, water, stations and places to see.</li>
+<li><strong>My layers</strong>: change any switch and your own mix is kept here, on this device.</li>
 </ul>
-<p>In Plan, <strong>Save my map</strong> keeps My map under a name, up to 10, and <strong>Edit my maps</strong>
-renames or deletes them. Go lists them too. Signed in, they are on every device you sign in on. A layer's own
+<p>In Plan, <strong>Save layer settings</strong> has <strong>Use for</strong> your ride type: these layers then come on
+each time you pick it; <strong>Reset</strong> undoes that. It can also keep My layers under a name, up to 10;
+<strong>Edit saved layers</strong> renames or deletes them. Go uses them too. Signed in, they are on every device you sign in on. A layer's own
 settings, such as which climbs show, stay as you set them. The Mass Ride map has its switches alone.</p>
 <h3>The map key</h3>
 <p>In Go, Layers has a short <strong>Map key</strong> in plain words: the stress levels, from "Calm:
@@ -1090,10 +1090,13 @@ moved to its gate. Every named green place is named on
 the map: big parks such as Rock Creek Park from further out, cemeteries, smaller parks and golf courses close in.</li>
 <li><strong>Wilderness areas</strong> are tinted green-gray with a dashed edge and named with "No bikes". Federal law
 bars bikes there, except on the few routes a national park opens, such as Old Ingraham Highway in the Everglades.{WILDERNESS_ROUTES}</li>
+<li><strong>Ferries</strong> are dashed lines, marked "No bikes" where OpenStreetMap says so. Routes use only some.
+{next_map("0.54.0", "From the next map update, routes", "Routes")} may walk your bike along a dock's footpath. Check the schedule.</li>
+<li><strong>Gray land</strong> has no routes.</li>
 <li><strong>Ghost bikes</strong>: white bikes, close in, where cyclists were killed. An outline means the bike may be
 gone. Tap for the name, a few words and any news; during a ride, only the name.</li>
-<li><strong>The Planet Walk</strong> on the B&amp;A Trail, Glen Burnie to Severna Park: zoom in for the Sun, the planets
-and Pluto. Tap one for its distances.</li>
+<li><strong>DC's boundary stones</strong>: all 40, Virginia's too. Zoom in and tap one,
+or search "SW 4 boundary stone". An outline means the stone is gone.</li>
 </ul>
 <h3>Finding things on the map</h3>
 <ul>
@@ -1147,10 +1150,15 @@ mark for each fact from a record and a hollow one for each estimate (our default
 <li><strong>Details and sources</strong> has the rest: whether bikes are allowed, shoulder, bike lane width and parking beside the lane. Paths and
 trails have no facts.</li>
 <li><strong>Use this spot:</strong> <strong>Set as start</strong>, <strong>Add as stop</strong> (it asks for a name) or
-<strong>Set as end</strong> and, signed in, <strong>Save to Favorites</strong>. Home is set from the Home sheet.</li>
-<li><strong>Street View</strong>, the newest Mapillary photo facing along the road where there is one {c("mapillary_api")}, and <strong>Edit in
-OSM</strong> to fix OpenStreetMap, the map itself {c("osm")}.</li>
-<li><strong>Suggest a change…</strong>: a road's level, a junction, or a hazard on a Mass Ride.</li>
+<strong>Set as end</strong>.</li>
+<li><strong>Photo:</strong> the newest Mapillary one facing along the road, where there is one {c("mapillary_api")}.</li>
+<li><strong>More</strong> has the rest:
+<ul>
+<li><strong>Add note</strong> in Plan and, signed in, <strong>Save to Favorites</strong>. Home is set from the Home sheet.</li>
+<li><strong>Street View</strong>, and <strong>Edit in OSM</strong> to fix OpenStreetMap, the map itself {c("osm")}.</li>
+<li><strong>Suggest a change</strong> to a road's level, <strong>Suggest a junction change</strong>, or <strong>Mark a hazard</strong> on a Mass Ride.</li>
+<li><strong>Log for 311</strong>.</li>
+</ul></li>
 </ul>
 
 """
@@ -1367,7 +1375,7 @@ suggest a fix to the map. Ride links let a group see each other on the map; what
 only the group can read it.</p>
 {fig.USE_RIDELINK}<h3>Suggest a change</h3>
 <ul>
-<li>Press and hold a road (or right-click it), then <strong>Suggest a change…</strong>: a road's
+<li>Press and hold a road (or right-click it), then <strong>More</strong> and what to suggest: a road's
 traffic stress, a junction, or a hazard on a Mass Ride. <strong>The road at the map's center</strong>
 in Reports does the same without the map.</li>
 <li>Nothing changes until an admin reviews it. Admins work through suggestions, closures and hazards in
@@ -1377,7 +1385,7 @@ in Reports does the same without the map.</li>
 <ul>
 <li>During a ride, the <strong>311</strong> button shows all six problems at once: Pothole, Downed tree,
 Vehicle parked in a bike lane, Roadway or bikeway obstructed, Streetlight out and Something else. One tap
-logs it where you are, with no note to type. In Plan, the map's right-click or long-press menu has
+logs it where you are, with no note to type. In Plan, right-click or long-press a road, then <strong>More</strong> and
 <strong>Log for 311</strong>.</li>
 <li>The log is a checklist in Reports, grouped by the 311 website for each place (DC 311 {c("dc311")},
 Montgomery County, Prince George's County, Baltimore and others). Report each one there, then check it
