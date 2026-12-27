@@ -16,8 +16,6 @@ from pathlib import Path
 
 import pytest
 
-from core.micromobility import INDEGO_ALLOWED
-
 ABOUT = Path(__file__).resolve().parent.parent / "frontend" / "public" / "about"
 DOCS = (
     "how-it-works",
@@ -173,8 +171,8 @@ def test_the_acknowledgements_credit_every_source_the_map_credits() -> None:
         "Capital Bikeshare",
         # POGOH's docks in Pittsburgh (v0.45.0, CC BY 4.0).
         "POGOH",
-        # Indego's docks in Philadelphia, once they may be used (core.micromobility).
-        *(["Indego"] if INDEGO_ALLOWED else []),
+        # Indego's docks in Philadelphia (v0.53.0).
+        "Indego",
         # The smaller systems' docks (v0.53.0).
         "Bureau of Transportation Statistics",
         "TOPS",
@@ -189,9 +187,7 @@ def test_the_acknowledgements_credit_every_source_the_map_credits() -> None:
         "Park agency trail alerts",
     )
     # One name per map credit, in the same order: a new credit fails here until it is named.
-    # Indego's credit is kept for when it may be used, and names nothing until then.
-    held = () if INDEGO_ALLOWED else ("Indego",)
-    assert len(names) == len([c for c in map_credits if c["text"] not in held])
+    assert len(names) == len(map_credits)
     for credit in names:
         assert credit in page, credit
 

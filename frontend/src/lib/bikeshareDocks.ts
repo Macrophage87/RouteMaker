@@ -95,8 +95,7 @@ export const KNOWN_OPERATORS: readonly OperatorInfo[] = [
   { id: "pogoh", name: "POGOH", initial: "P", colour: "#00416b", licensed: true, on_by_default: true, docked: true },
   // Richmond's: its docks are places from OpenStreetMap, with no counts; its own live map has them.
   { id: "rva", name: "RVA Bike Share", initial: "R", colour: "#5b21b6", licensed: true, on_by_default: true, docked: true, live_map: "https://rvabikes.com/map" },
-  // Held until the owner answers on its data (core.micromobility INDEGO_ALLOWED; docs/SOURCES.md, "Indego").
-  { id: "indego", name: "Indego", initial: "I", colour: "#0b6b3a", licensed: false, on_by_default: true, docked: true },
+  { id: "indego", name: "Indego", initial: "I", colour: "#0b6b3a", licensed: true, on_by_default: true, docked: true },
   // Smaller systems (v0.53.0): places from the Bureau of Transportation Statistics, with no counts.
   { id: "danville", name: "Danville Rides", initial: "D", colour: "#1d4ed8", licensed: true, on_by_default: true, docked: true },
   { id: "chestertown", name: "Chestertown Bike Share", initial: "T", colour: "#9d174d", licensed: true, on_by_default: true, docked: true },

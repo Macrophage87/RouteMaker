@@ -1287,11 +1287,6 @@ No credit: nothing from these is used.
 
 ## Indego
 
-**Held (2026-12-27): not used until the owner says its data may be.** Nothing asks for it, and no
-rider sees it. To turn it on: `INDEGO_ALLOWED` in `src/core/micromobility.py`, `licensed` of its row in
-`frontend/src/lib/bikeshareDocks.ts`, then rebuild the help pages, and record the owner's answer here.
-What follows is how it works once on.
-
 - Credit: `Indego`
 - Dataset: station information and station status from Indego's GBFS 2.1 feed, Philadelphia
   (discovery feed <https://gbfs.bcycle.com/2/bcycle_indego/gbfs.json>, all its feeds on the same
@@ -1302,7 +1297,8 @@ What follows is how it works once on.
   the event entry "Philadelphia Marathon", is left out.
 - Publisher: the City of Philadelphia owns Indego; Revolution BTS runs it. Named in text only: no
   logo, no wording of affiliation or endorsement.
-- Licence: not stated in the feed, and not confirmed by the owner. What was found (2026-12-27): the
+- Licence: not stated in the feed. The owner chose to use it, credited to Indego, on 2026-12-27,
+  knowing that ("Use it"). What was found that day: the
   City (OTIS) told an OpenStreetMap mapper it has "no objections to the use of geodata derived from
   publicly available sources such as the GBFS feeds" (<https://www.openstreetmap.org/user/jcoscia/diary>);
   the Mobility Database labels the feed CC BY 4.0, its default for a feed that states none;

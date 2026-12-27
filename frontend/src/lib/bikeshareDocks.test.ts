@@ -148,8 +148,7 @@ test("choices: every service on by default, kept on the device; only licensed on
   kept.set(OPERATORS_PREF_KEY, JSON.stringify({ cabi: false }));
   assert.deepEqual(readOperatorChoices(KNOWN_OPERATORS, store), every(false));
   kept.set(OPERATORS_PREF_KEY, JSON.stringify({ cabi: true }));
-  // Indego is held until the owner answers on its data (docs/SOURCES.md): not asked for, though on.
-  assert.deepEqual(operatorsToAsk(readOperatorChoices(KNOWN_OPERATORS, store), KNOWN_OPERATORS), IDS.filter((id) => id !== "indego"));
+  assert.deepEqual(operatorsToAsk(readOperatorChoices(KNOWN_OPERATORS, store), KNOWN_OPERATORS), IDS);
   // With defaults of its own (off), a service added since keeps them, whatever the others' kept choice.
   const ownSwitch = KNOWN_OPERATORS.map((o) => (o.id === "pogoh" ? { ...o, on_by_default: false } : o));
   assert.deepEqual(readOperatorChoices(ownSwitch, store), { ...every(true), pogoh: false });
@@ -192,12 +191,12 @@ test("choices: off by default outside the bikeshare ride types, that choice kept
   assert.deepEqual(readOperatorChoices(KNOWN_OPERATORS, store, true), every(false));
 });
 
-test("the operators: on by default, and licensed but for Indego, which is held; drawn as the server's docks answer names them", () => {
+test("the operators: on by default and licensed; drawn as the server's docks answer names them", () => {
   // The same names, initials and colours as tests/test_micromobility.py's test_the_endpoint_answers_the_view
   // holds GET /api/bikeshare/docks to.
   assert.deepEqual(
     Object.fromEntries(KNOWN_OPERATORS.map((o) => [o.id, [o.name, o.initial, o.colour, o.licensed, o.on_by_default]])),
-    { cabi: ["Capital Bikeshare", "C", "#c8102e", true, true], pogoh: ["POGOH", "P", "#00416b", true, true], rva: ["RVA Bike Share", "R", "#5b21b6", true, true], indego: ["Indego", "I", "#0b6b3a", false, true],
+    { cabi: ["Capital Bikeshare", "C", "#c8102e", true, true], pogoh: ["POGOH", "P", "#00416b", true, true], rva: ["RVA Bike Share", "R", "#5b21b6", true, true], indego: ["Indego", "I", "#0b6b3a", true, true],
       danville: ["Danville Rides", "D", "#1d4ed8", true, true], chestertown: ["Chestertown Bike Share", "T", "#9d174d", true, true], susquecycle: ["SusqueCycle", "S", "#0f766e", true, true], hershey: ["Hershey Bike Share", "H", "#78350f", true, true],
       lancaster: ["Bike It Lancaster", "L", "#9a3412", true, true], wyoways: ["WYOways", "W", "#3730a3", true, true], meadville: ["Meadville Bikeshare", "M", "#3f6212", true, true] },
   );

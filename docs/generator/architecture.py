@@ -1,7 +1,7 @@
 """Architecture: the app, the router, the weekly map build and the services behind them.
 """
 
-from common import INDEGO, Refs, page
+from common import Refs, page
 from figures import architecture as fig
 
 REFS = Refs([
@@ -25,7 +25,7 @@ REFS = Refs([
     "gtfs",
     "gbfs",
     "pogoh_gbfs",
-    *(["indego_gbfs"] if INDEGO else []),
+    "indego_gbfs",
     "nws_api",
     "openmeteo",
     "noaa_coops",
@@ -509,9 +509,6 @@ requests, served by the web server.</li>
 
 """
 
-INDEGO_ROW = f"""<tr><th scope="row">Indego, Philadelphia (GBFS) {c("indego_gbfs")}</th><td>About every minute, when used</td><td>Docks, bikes and e-bikes</td></tr>
-""" if INDEGO else ""
-
 LIVE = f"""<h2 id="live">Live data</h2>
 <p>Closures, bikeshare docks, transit and park alerts are read by the server, from every 20 seconds to every 6 hours, and cached, so your browser talks only to RouteMaker.</p>
 {fig.LIVE_FLOW}<div class="table-wrap" tabindex="0" role="region" aria-label="Live data and how often it is read">
@@ -521,7 +518,8 @@ LIVE = f"""<h2 id="live">Live data</h2>
 <tbody>
 <tr><th scope="row">Capital Bikeshare (GBFS) {c("cabi_gbfs", "gbfs")}</th><td>About every minute</td><td>Docks, bikes and e-bikes available</td></tr>
 <tr><th scope="row">POGOH, Pittsburgh (GBFS) {c("pogoh_gbfs")}</th><td>About every minute, when used</td><td>Docks, bikes and e-bikes</td></tr>
-{INDEGO_ROW}<tr><th scope="row">WMATA {c("wmata", "gtfs")}</th><td>Every 20 to 45 seconds, when asked</td><td>Live departures in transit plans and in checks of a trip being ridden; next trains and buses, incidents, elevator outages</td></tr>
+<tr><th scope="row">Indego, Philadelphia (GBFS) {c("indego_gbfs")}</th><td>About every minute, when used</td><td>Docks, bikes and e-bikes</td></tr>
+<tr><th scope="row">WMATA {c("wmata", "gtfs")}</th><td>Every 20 to 45 seconds, when asked</td><td>Live departures in transit plans and in checks of a trip being ridden; next trains and buses, incidents, elevator outages</td></tr>
 <tr><th scope="row">Transit agencies' live arrivals (GTFS-realtime, or the agency's own) {c("gtfs")}</th><td>At most every 30 seconds, only while a stop's card is open</td><td>Next arrivals on a stop's or station's card</td></tr>
 <tr><th scope="row">Maryland, Virginia and Delaware work zones (WZDx) {c("md_wzdx")}</th><td>Every 5 minutes</td><td>Closures and lane closures</td></tr>
 <tr><th scope="row">Maryland Road Closure Reporter {c("mdclosures")}</th><td>Every 15 minutes</td><td>Closures posted by Maryland's counties and towns</td></tr>

@@ -5,12 +5,12 @@ AREAS below: change it there when a rating load, a feed or a map goes live, then
 outlines are coverage-map.json, drawn by scripts/areas/draw_coverage_map.py.
 """
 
-from common import INDEGO, OPEN, Refs, next_release, page
+from common import OPEN, Refs, next_release, page
 from figures import coverage as fig
 
 REFS = Refs([
     "gtfs",
-    ("cabi_gbfs", "pogoh_gbfs", *(["indego_gbfs"] if INDEGO else [])),
+    ("cabi_gbfs", "pogoh_gbfs", "indego_gbfs"),
     "rm_junctions",
     "rm_closure_agent",
     "census_cb",

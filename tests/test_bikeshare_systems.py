@@ -433,25 +433,8 @@ def indego_feed(url: str, timeout: float) -> bytes:
     return json.dumps({"last_updated": 1798358400, "ttl": 0, "data": docs[name]}).encode()
 
 
-@pytest.fixture
-def indego_on(monkeypatch):
-    """As it is once the owner says its data may be used (`micromobility.INDEGO_ALLOWED`)."""
-    on = replace(INDEGO, licensed=True)
-    operators = tuple(on if o.id == "indego" else o for o in micromobility.OPERATORS)
-    monkeypatch.setattr(micromobility, "OPERATORS", operators)
-    monkeypatch.setitem(micromobility.BY_ID, "indego", on)
-    return on
-
-
-def test_indego_is_held_and_never_asked() -> None:
-    assert not micromobility.INDEGO_ALLOWED and not INDEGO.licensed
-    assert not micromobility.offered(INDEGO) and micromobility.client_for(INDEGO) is None
-    assert micromobility.routing_for(PHILADELPHIA).id != "indego"
-    assert micromobility.routing_near([PHILADELPHIA]) == []
-
-
-def test_indego_turned_on_is_routed_with_near_philadelphia(indego_on) -> None:
-    assert micromobility.offered(indego_on) and micromobility.client_for(indego_on) is not None
+def test_indego_is_routed_with_near_philadelphia() -> None:
+    assert micromobility.offered(INDEGO) and micromobility.client_for(INDEGO) is not None
     assert micromobility.routing_for(PHILADELPHIA).id == "indego"
     assert [o.id for o in micromobility.routing_near([PHILADELPHIA])] == ["indego"]
 

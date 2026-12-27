@@ -38,10 +38,7 @@ def test_every_system_is_on_by_default():
     # POGOH is CC BY 4.0 (the owner, 2026-12-19), with Capital Bikeshare's defaults: one switch.
     ids = ["cabi", "pogoh", "rva", "indego", *BTS]
     assert [o.id for o in micromobility.OPERATORS] == ids
-    # Indego waits for the owner's word on its data (docs/SOURCES.md, "Indego").
-    held = [] if micromobility.INDEGO_ALLOWED else ["indego"]
-    usable = [o.id for o in micromobility.OPERATORS if micromobility.usable(o)]
-    assert usable == [i for i in ids if i not in held]
+    assert [o.id for o in micromobility.OPERATORS if micromobility.usable(o)] == ids
     assert [o.id for o in micromobility.OPERATORS if o.on_by_default] == ids
     pogoh = micromobility.BY_ID["pogoh"]
     assert pogoh.credit == "POGOH" and pogoh.docked

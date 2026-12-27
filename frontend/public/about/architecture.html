@@ -663,7 +663,7 @@ couple of minutes, so Undo is instant, and never written to disk.</p>
 <div class="more-body">
 
 <p>Each request has a time budget, a rate limit and a cap on plans in flight, so one busy rider cannot slow
-everyone else <span class="cite">(<a href="#ref-45" aria-label="Source 45">45</a>)</span>.</p>
+everyone else <span class="cite">(<a href="#ref-46" aria-label="Source 46">46</a>)</span>.</p>
 <div class="table-wrap" tabindex="0" role="region" aria-label="Planning limits">
 <table>
 <caption>Planning limits</caption>
@@ -849,19 +849,20 @@ requests, served by the web server.</li>
 <caption>Live data and how often it is read</caption>
 <thead><tr><th scope="col">Feed</th><th scope="col">Read</th><th scope="col">Used for</th></tr></thead>
 <tbody>
-<tr><th scope="row">Capital Bikeshare (GBFS) <span class="cite">(<a href="#ref-34" aria-label="Source 34">34</a>, <a href="#ref-19" aria-label="Source 19">19</a>)</span></th><td>About every minute</td><td>Docks, bikes and e-bikes available</td></tr>
+<tr><th scope="row">Capital Bikeshare (GBFS) <span class="cite">(<a href="#ref-35" aria-label="Source 35">35</a>, <a href="#ref-19" aria-label="Source 19">19</a>)</span></th><td>About every minute</td><td>Docks, bikes and e-bikes available</td></tr>
 <tr><th scope="row">POGOH, Pittsburgh (GBFS) <span class="cite">(<a href="#ref-20" aria-label="Source 20">20</a>)</span></th><td>About every minute, when used</td><td>Docks, bikes and e-bikes</td></tr>
-<tr><th scope="row">WMATA <span class="cite">(<a href="#ref-33" aria-label="Source 33">33</a>, <a href="#ref-18" aria-label="Source 18">18</a>)</span></th><td>Every 20 to 45 seconds, when asked</td><td>Live departures in transit plans and in checks of a trip being ridden; next trains and buses, incidents, elevator outages</td></tr>
+<tr><th scope="row">Indego, Philadelphia (GBFS) <span class="cite">(<a href="#ref-21" aria-label="Source 21">21</a>)</span></th><td>About every minute, when used</td><td>Docks, bikes and e-bikes</td></tr>
+<tr><th scope="row">WMATA <span class="cite">(<a href="#ref-34" aria-label="Source 34">34</a>, <a href="#ref-18" aria-label="Source 18">18</a>)</span></th><td>Every 20 to 45 seconds, when asked</td><td>Live departures in transit plans and in checks of a trip being ridden; next trains and buses, incidents, elevator outages</td></tr>
 <tr><th scope="row">Transit agencies' live arrivals (GTFS-realtime, or the agency's own) <span class="cite">(<a href="#ref-18" aria-label="Source 18">18</a>)</span></th><td>At most every 30 seconds, only while a stop's card is open</td><td>Next arrivals on a stop's or station's card</td></tr>
-<tr><th scope="row">Maryland, Virginia and Delaware work zones (WZDx) <span class="cite">(<a href="#ref-35" aria-label="Source 35">35</a>)</span></th><td>Every 5 minutes</td><td>Closures and lane closures</td></tr>
-<tr><th scope="row">Maryland Road Closure Reporter <span class="cite">(<a href="#ref-36" aria-label="Source 36">36</a>)</span></th><td>Every 15 minutes</td><td>Closures posted by Maryland's counties and towns</td></tr>
+<tr><th scope="row">Maryland, Virginia and Delaware work zones (WZDx) <span class="cite">(<a href="#ref-36" aria-label="Source 36">36</a>)</span></th><td>Every 5 minutes</td><td>Closures and lane closures</td></tr>
+<tr><th scope="row">Maryland Road Closure Reporter <span class="cite">(<a href="#ref-37" aria-label="Source 37">37</a>)</span></th><td>Every 15 minutes</td><td>Closures posted by Maryland's counties and towns</td></tr>
 <tr><th scope="row">Montgomery County DOT road closures</th><td>Every 15 minutes</td><td>Closures on Montgomery County's roads, which it does not post to the state's Reporter</td></tr>
-<tr><th scope="row">Metropolitan Police Department (MPD) <span class="cite">(<a href="#ref-37" aria-label="Source 37">37</a>)</span></th><td>Every 15 minutes, and hourly by the scheduled agent</td><td>Closures in the District</td></tr>
-<tr><th scope="row">AlertDC <span class="cite">(<a href="#ref-37" aria-label="Source 37">37</a>)</span></th><td>Every minute, read again only when the page changed (and at least every 15 minutes)</td><td>Closures in the District, police activity and crashes included</td></tr>
-<tr><th scope="row">DDOT project advisories <span class="cite">(<a href="#ref-38" aria-label="Source 38">38</a>)</span></th><td>By hand: each week a script lists new advisories, a reviewer reads each one, and its closures ship in the next release</td><td>Closures on DDOT's big projects</td></tr>
-<tr><th scope="row">Purple Line construction updates <span class="cite">(<a href="#ref-39" aria-label="Source 39">39</a>)</span></th><td>By hand: a reviewer reads each update and notice, and its closures ship in the next release</td><td>Closures for Purple Line construction</td></tr>
-<tr><th scope="row">Fairfax County Park Authority park alerts <span class="cite">(<a href="#ref-40" aria-label="Source 40">40</a>)</span></th><td>Every hour, by the scheduled agent in the next row</td><td>Trail and bridge closures in Fairfax County's parks</td></tr>
-<tr><th scope="row">About 70 park, trail and county alert pages <span class="cite">(<a href="#ref-43" aria-label="Source 43">43</a>)</span></th><td>Every
+<tr><th scope="row">Metropolitan Police Department (MPD) <span class="cite">(<a href="#ref-38" aria-label="Source 38">38</a>)</span></th><td>Every 15 minutes, and hourly by the scheduled agent</td><td>Closures in the District</td></tr>
+<tr><th scope="row">AlertDC <span class="cite">(<a href="#ref-38" aria-label="Source 38">38</a>)</span></th><td>Every minute, read again only when the page changed (and at least every 15 minutes)</td><td>Closures in the District, police activity and crashes included</td></tr>
+<tr><th scope="row">DDOT project advisories <span class="cite">(<a href="#ref-39" aria-label="Source 39">39</a>)</span></th><td>By hand: each week a script lists new advisories, a reviewer reads each one, and its closures ship in the next release</td><td>Closures on DDOT's big projects</td></tr>
+<tr><th scope="row">Purple Line construction updates <span class="cite">(<a href="#ref-40" aria-label="Source 40">40</a>)</span></th><td>By hand: a reviewer reads each update and notice, and its closures ship in the next release</td><td>Closures for Purple Line construction</td></tr>
+<tr><th scope="row">Fairfax County Park Authority park alerts <span class="cite">(<a href="#ref-41" aria-label="Source 41">41</a>)</span></th><td>Every hour, by the scheduled agent in the next row</td><td>Trail and bridge closures in Fairfax County's parks</td></tr>
+<tr><th scope="row">About 70 park, trail and county alert pages <span class="cite">(<a href="#ref-44" aria-label="Source 44">44</a>)</span></th><td>Every
 hour, day and night, a scheduled agent reads every item and closes on the live site the stretches it can place, a
 day at a time, extended while the alert stays and ended when it goes; what it cannot place goes to a reviewer. A page
 is read only while its area is served.</td><td>Trail and park closures, from NOVA Parks, the C&amp;O Canal and
@@ -869,11 +870,11 @@ Montgomery Parks to the Great Allegheny Passage and Southwest Florida's parks</t
 <tr><th scope="row">DC plow routes (DPW) and block conditions (DDOT)</th><td>Every 10 minutes, only when
 a plan for ice asks; between storms only the storm list</td><td>Descents on plowed DC streets count as
 clear</td></tr>
-<tr><th scope="row">DDOT TOPS permits <span class="cite">(<a href="#ref-41" aria-label="Source 41">41</a>)</span></th><td>Every hour</td><td>Plan's Potential closures layer only</td></tr>
-<tr><th scope="row">DDOT ProTrack+ capital projects <span class="cite">(<a href="#ref-42" aria-label="Source 42">42</a>)</span></th><td>Every 6 hours</td><td>Plan's Potential closures layer only</td></tr>
-<tr><th scope="row">DC Water active work zones <span class="cite">(<a href="#ref-42" aria-label="Source 42">42</a>)</span></th><td>Every 6 hours</td><td>Plan's Potential closures layer only</td></tr>
-<tr><th scope="row">WSSC Water main construction <span class="cite">(<a href="#ref-42" aria-label="Source 42">42</a>)</span></th><td>Every 6 hours</td><td>Plan's Potential closures layer only</td></tr>
-<tr><th scope="row">National Park Service alerts <span class="cite">(<a href="#ref-37" aria-label="Source 37">37</a>)</span></th><td>Every 30 minutes, and hourly by the closure agent</td><td>Park notes; closures the agent can place</td></tr>
+<tr><th scope="row">DDOT TOPS permits <span class="cite">(<a href="#ref-42" aria-label="Source 42">42</a>)</span></th><td>Every hour</td><td>Plan's Potential closures layer only</td></tr>
+<tr><th scope="row">DDOT ProTrack+ capital projects <span class="cite">(<a href="#ref-43" aria-label="Source 43">43</a>)</span></th><td>Every 6 hours</td><td>Plan's Potential closures layer only</td></tr>
+<tr><th scope="row">DC Water active work zones <span class="cite">(<a href="#ref-43" aria-label="Source 43">43</a>)</span></th><td>Every 6 hours</td><td>Plan's Potential closures layer only</td></tr>
+<tr><th scope="row">WSSC Water main construction <span class="cite">(<a href="#ref-43" aria-label="Source 43">43</a>)</span></th><td>Every 6 hours</td><td>Plan's Potential closures layer only</td></tr>
+<tr><th scope="row">National Park Service alerts <span class="cite">(<a href="#ref-38" aria-label="Source 38">38</a>)</span></th><td>Every 30 minutes, and hourly by the closure agent</td><td>Park notes; closures the agent can place</td></tr>
 <tr><th scope="row">Transit timetables (GTFS)</th><td>Every three days, at night</td><td>Scheduled transit times</td></tr>
 </tbody>
 </table>
@@ -906,11 +907,11 @@ Android's own share sheet for sharing a route or ride.</li>
 <h3 id="apps-accounts">Accounts and sign-in</h3>
 <ul>
 <li><strong>Discord</strong> sign-in asks only for the <code>identify</code> scope, your user id
-<span class="cite">(<a href="#ref-32" aria-label="Source 32">32</a>)</span>. <strong>Google or Apple</strong>, where set up, use OpenID Connect <span class="cite">(<a href="#ref-31" aria-label="Source 31">31</a>)</span>,
+<span class="cite">(<a href="#ref-33" aria-label="Source 33">33</a>)</span>. <strong>Google or Apple</strong>, where set up, use OpenID Connect <span class="cite">(<a href="#ref-32" aria-label="Source 32">32</a>)</span>,
 asking for nothing past the sign-in itself (Google's <code>openid</code> scope; no scope for Apple).</li>
 <li>RouteMaker trades the sign-in code once (for Google at oauth2.googleapis.com, for Apple at appleid.apple.com)
 and keeps no token. From Google or Apple it keeps only the account's subject identifier, keyed with HMAC
-<span class="cite">(<a href="#ref-30" aria-label="Source 30">30</a>)</span>, so the stored value is not the provider's id. Sign-in methods links them to one account.</li>
+<span class="cite">(<a href="#ref-31" aria-label="Source 31">31</a>)</span>, so the stored value is not the provider's id. Sign-in methods links them to one account.</li>
 <li><strong>Usage totals.</strong> The server adds one to a daily count per tool used (routes planned, searches,
 rides started, connector tools): each row is a day, a tool's name and a number, with no route, place, account,
 internet address or time of day. Connector calls marked as tests and ride links are not counted.</li>
@@ -1023,18 +1024,18 @@ Permanently or a date</td><td>Owner's choice</td></tr>
 decimal places, about 3 ft), day and level, with no account, address or time; 30 an hour per address. The map reads
 the last week's reports by box, spots to 4 places (about 36 ft); Ride does too, by the whole route's box, never your
 place.</li>
-<li><strong>Backups</strong> are encrypted with age <span class="cite">(<a href="#ref-28" aria-label="Source 28">28</a>)</span> to the site operator's X25519
-<span class="cite">(<a href="#ref-29" aria-label="Source 29">29</a>)</span> public key. The private key is kept off the server, so the server can write a backup but never
+<li><strong>Backups</strong> are encrypted with age <span class="cite">(<a href="#ref-29" aria-label="Source 29">29</a>)</span> to the site operator's X25519
+<span class="cite">(<a href="#ref-30" aria-label="Source 30">30</a>)</span> public key. The private key is kept off the server, so the server can write a backup but never
 read one.</li>
 </ul>
 <h3 id="apps-others">Other services the server contacts</h3>
 <ul>
 <li><strong>Weather.</strong> For the weather along a route, your browser sends this server a few points on the line
 still to ride or, in Roam, where you are. The server rounds each to 0.01 degree, about 0.7 mi [1.1 km], and asks the
-National Weather Service <span class="cite">(<a href="#ref-21" aria-label="Source 21">21</a>)</span> (api.weather.gov: alerts, and for Ride weather its point and gridpoint
-forecasts for heat and thunder) and Open-Meteo <span class="cite">(<a href="#ref-22" aria-label="Source 22">22</a>)</span> (rain, thunderstorms and wind) about the rounded
+National Weather Service <span class="cite">(<a href="#ref-22" aria-label="Source 22">22</a>)</span> (api.weather.gov: alerts, and for Ride weather its point and gridpoint
+forecasts for heat and thunder) and Open-Meteo <span class="cite">(<a href="#ref-23" aria-label="Source 23">23</a>)</span> (rain, thunderstorms and wind) about the rounded
 points, so they see this server, never you. It holds the answers 2 minutes in memory, logs no point and writes
-nothing. For Ride weather it also gets the line every 0.25 mi [400 m] and asks NOAA CO-OPS <span class="cite">(<a href="#ref-23" aria-label="Source 23">23</a>)</span> for
+nothing. For Ride weather it also gets the line every 0.25 mi [400 m] and asks NOAA CO-OPS <span class="cite">(<a href="#ref-24" aria-label="Source 24">24</a>)</span> for
 the nearest station's tides by station id only, and leaves tides out if NOAA takes over 3 seconds.</li>
 <li><strong>Garmin and Wahoo.</strong> When you connect one in Settings, Account, the server keeps that service's
 sign-in token, encrypted under a key that is never in the database. It contacts Garmin (diauth.garmin.com to sign in
@@ -1064,7 +1065,7 @@ there.</li>
 <h3 id="apps-ride">Live ride sharing</h3>
 <p>Share ride, Share live, Group Ride and Mass Ride links from the app are end-to-end encrypted: the server passes on
 sealed dots, alerts and the leader's path and, except where it keeps the key (below), cannot read them. Nothing about
-the method is secret; only the key is <span class="cite">(<a href="#ref-44" aria-label="Source 44">44</a>)</span>.</p>
+the method is secret; only the key is <span class="cite">(<a href="#ref-45" aria-label="Source 45">45</a>)</span>.</p>
 <figure id="fig-ride-seal" class="has-narrow">
 <div class="fig-scroll fig-wide" tabindex="0" role="group" aria-label="Diagram, scrolls sideways on a narrow screen">
 <svg viewBox="0 0 760 528" role="img" aria-labelledby="fig-ride-seal-t fig-ride-seal-d" focusable="false" style="min-width:547px">
@@ -1202,17 +1203,17 @@ the method is secret; only the key is <span class="cite">(<a href="#ref-44" aria
 </figure>
 <ul>
 <li><strong>The key</strong> is 16 random bytes from the browser's cryptographic random source
-(<code>crypto.getRandomValues</code> <span class="cite">(<a href="#ref-26" aria-label="Source 26">26</a>)</span>), or from the server's (Python's <code>secrets</code>
+(<code>crypto.getRandomValues</code> <span class="cite">(<a href="#ref-27" aria-label="Source 27">27</a>)</span>), or from the server's (Python's <code>secrets</code>
 module) for a ride post's link, written as 22 base64url characters in the link's fragment as <code>k=</code>. An
 older link's 32-byte, 43-character key still works. A browser never sends the fragment, the part after #, to any
-server <span class="cite">(<a href="#ref-27" aria-label="Source 27">27</a>)</span>.</li>
-<li><strong>Derivation.</strong> HKDF with SHA-256 <span class="cite">(<a href="#ref-24" aria-label="Source 24">24</a>)</span> (salt "routemaker ride seal v1") derives two
+server <span class="cite">(<a href="#ref-28" aria-label="Source 28">28</a>)</span>.</li>
+<li><strong>Derivation.</strong> HKDF with SHA-256 <span class="cite">(<a href="#ref-25" aria-label="Source 25">25</a>)</span> (salt "routemaker ride seal v1") derives two
 things from the key: with info "ride id", 256 bits written as 64 hex digits, the name the server knows the live ride
 by; with info "ride key", a 256-bit AES-GCM key that the browser keeps non-extractable (Web Crypto
-<span class="cite">(<a href="#ref-26" aria-label="Source 26">26</a>)</span>). The ride id cannot be turned back into the key.</li>
+<span class="cite">(<a href="#ref-27" aria-label="Source 27">27</a>)</span>). The ride id cannot be turned back into the key.</li>
 <li><strong>Sealing.</strong> Each dot, alert and leader path is written as JSON and padded with spaces to a whole
 number of 128 bytes (a dot), 512 bytes (an alert) or 4,096 bytes (a path), so its size gives away neither a role, an
-alert's kind nor the length of its words. It is then encrypted with AES-256-GCM <span class="cite">(<a href="#ref-25" aria-label="Source 25">25</a>)</span> under a fresh
+alert's kind nor the length of its words. It is then encrypted with AES-256-GCM <span class="cite">(<a href="#ref-26" aria-label="Source 26">26</a>)</span> under a fresh
 random 12-byte nonce, with its kind and the ride id bound in as associated data, so a dot cannot pass as an alert,
 nor one ride's data as another's. What is sent is the nonce, the ciphertext and GCM's 128-bit tag, in base64url.</li>
 <li><strong>Positions.</strong> Each phone sends its position as its GPS measures it, to 6 decimal places of a degree
@@ -1251,7 +1252,7 @@ blind stokers on tandems are part of the intended audience. Accessibility mode a
 database, and about 6,300 front-end tests in some 570 files, run in Node. A browser check drives the app in Chromium
 (through Playwright, offline, with the API mocked) for focus order, contrast and screen-reader names.</li>
 <li><strong>Route quality.</strong> A route scorecard plans the same 38 trips between public landmarks at each
-release and each map rebuild, scores them and compares them with the last run <span class="cite">(<a href="#ref-46" aria-label="Source 46">46</a>)</span>. It reports;
+release and each map rebuild, scores them and compares them with the last run <span class="cite">(<a href="#ref-47" aria-label="Source 47">47</a>)</span>. It reports;
 it does not block a release on its own.</li>
 <li><strong>Releases</strong> ship on release branches, are tested as a whole, and are tagged. Each release has
 short rider-facing notes.</li>
@@ -1280,32 +1281,33 @@ short rider-facing notes.</li>
   <li id="ref-18">MobilityData. <a href="https://gtfs.org/">GTFS: static and realtime transit data</a>.</li>
   <li id="ref-19">MobilityData. <a href="https://gbfs.org/">General Bikeshare Feed Specification</a>.</li>
   <li id="ref-20">POGOH (Bike Share Pittsburgh). <a href="https://pittsburgh.publicbikesystem.net/customer/gbfs/v2/gbfs.json">Live station data (GBFS feed)</a>. CC BY 4.0. Also: <a href="https://creativecommons.org/licenses/by/4.0/">license</a>.</li>
-  <li id="ref-21">National Weather Service. <a href="https://www.weather.gov/documentation/services-web-api">API Web Service</a>. U.S. public domain.</li>
-  <li id="ref-22">Open-Meteo. <a href="https://open-meteo.com/en/docs">Forecast API</a>. CC BY 4.0.</li>
-  <li id="ref-23">NOAA Center for Operational Oceanographic Products and Services. <a href="https://api.tidesandcurrents.noaa.gov/api/prod/">CO-OPS Data Retrieval API (tide predictions)</a>. U.S. public domain.</li>
-  <li id="ref-24">Krawczyk and Eronen. <a href="https://www.rfc-editor.org/rfc/rfc5869">HMAC-based Extract-and-Expand Key Derivation Function (HKDF)</a> (RFC 5869, 2010). IETF.</li>
-  <li id="ref-25">Morris Dworkin. <a href="https://csrc.nist.gov/pubs/sp/800/38/d/final">Recommendation for Block Cipher Modes of Operation: Galois/Counter Mode (GCM) and GMAC</a> (NIST SP 800-38D, 2007). National Institute of Standards and Technology.</li>
-  <li id="ref-26">W3C Web Application Security Working Group. <a href="https://www.w3.org/TR/webcrypto/">Web Cryptography API Level 2</a> (Working Draft, AES-GCM and HKDF, 2026). W3C.</li>
-  <li id="ref-27">Berners-Lee, Fielding and Masinter. <a href="https://www.rfc-editor.org/rfc/rfc3986#section-3.5">Uniform Resource Identifier (URI): Generic Syntax</a> (RFC 3986, section 3.5, 2005). IETF.</li>
-  <li id="ref-28">C2SP. <a href="https://github.com/C2SP/C2SP/blob/main/age.md">age: file encryption format</a> (v1).</li>
-  <li id="ref-29">Langley, Hamburg and Turner. <a href="https://www.rfc-editor.org/rfc/rfc7748">Elliptic Curves for Security</a> (RFC 7748, 2016). IETF.</li>
-  <li id="ref-30">Krawczyk, Bellare and Canetti. <a href="https://www.rfc-editor.org/rfc/rfc2104">HMAC: Keyed-Hashing for Message Authentication</a> (RFC 2104, 1997). IETF.</li>
-  <li id="ref-31">Sakimura, Bradley, Jones, de Medeiros and Mortimore. <a href="https://openid.net/specs/openid-connect-core-1_0.html">OpenID Connect Core 1.0 incorporating errata set 2</a> (2023). OpenID Foundation.</li>
-  <li id="ref-32">Discord. <a href="https://docs.discord.com/developers/topics/oauth2">OAuth2: scopes</a>. Discord Developer Documentation.</li>
-  <li id="ref-33">WMATA. <a href="https://developer.wmata.com/">Developer API and static GTFS</a>. WMATA Transit Data Terms of Use. Also: <a href="https://www.wmata.com/ride/guides/bikes/bikes-on-rail.html">Bikes on Metrorail</a>, <a href="https://www.wmata.com/ride/guides/bikes/bikes-on-bus.html">Bikes on Metrobus</a>.</li>
-  <li id="ref-34">Capital Bikeshare. <a href="https://gbfs.capitalbikeshare.com/gbfs/gbfs.json">Live station data (GBFS feed)</a>. Capital Bikeshare Data License Agreement. Also: <a href="https://capitalbikeshare.com/data-license-agreement">license</a>.</li>
-  <li id="ref-35">Maryland DOT State Highway Administration. <a href="https://filter.ritis.org/wzdx_v4.1/mdot.geojson">WZDx work zone feed</a> (v4.1). RITIS. CC0. Virginia Department of Transportation. <a href="https://smarterroads.vdot.virginia.gov/">SmarterRoads data portal</a>. SmarterRoads use agreement. U.S. Department of Transportation. <a href="https://github.com/usdot-jpo-ode/wzdx">Work Zone Data Exchange (WZDx) specification</a>.</li>
-  <li id="ref-36">Maryland DOT State Highway Administration. <a href="https://data.imap.maryland.gov/datasets/maryland-road-closures">Maryland Road Closures</a>. MD iMAP.</li>
-  <li id="ref-37">Metropolitan Police Department. <a href="https://mpdc.dc.gov/newsroom">Newsroom: traffic advisories</a>. DC Homeland Security and Emergency Management Agency. <a href="https://hsema.dc.gov/">AlertDC</a>. National Park Service. <a href="https://www.nps.gov/subjects/developer/api-documentation.htm">NPS API: alerts</a>. Public domain.</li>
-  <li id="ref-38">District Department of Transportation. <a href="https://projects.ddot.dc.gov/">Project sites: traffic advisories and construction updates</a>.</li>
-  <li id="ref-39">Maryland Transit Administration and Purple Line Transit Partners. <a href="https://purplelinemd.com/updates">Purple Line construction updates</a>.</li>
-  <li id="ref-40">Fairfax County Park Authority. <a href="https://www.fairfaxcounty.gov/parks/park-alerts">Park Alerts</a>.</li>
-  <li id="ref-41">District Department of Transportation. <a href="https://catalog.data.gov/dataset/occupancy-permits-via-ddot-tops">Occupancy permits via DDOT TOPS</a>. CC BY 4.0.</li>
-  <li id="ref-42">District Department of Transportation. <a href="https://maps2.dcgis.dc.gov/dcgis/rest/services/DDOT/ProTrackPlusViews/MapServer/1">ProTrack+ capital projects</a>. DC GIS map service. CC BY 4.0. DC Water. <a href="https://geo.dcwater.com/arcgis/rest/services/Viewer/ActiveWorkZonesPublic/MapServer/0">Active work zones</a>. DC Water GIS map service. WSSC Water. <a href="https://gisportal.wsscwater.com/gis/rest/services/IYN/Water_Construction1/MapServer/0">Water main construction</a>. WSSC Water GIS map service.</li>
-  <li id="ref-43">RouteMaker source: <a href="https://github.com/Macrophage87/RouteMaker/blob/v0.52.0/src/core/closure_agent.py">Closure agent and its pages</a> (src/core/closure_agent.py) (v0.52.0).</li>
-  <li id="ref-44">RouteMaker source: <a href="https://github.com/Macrophage87/RouteMaker/blob/v0.52.0/frontend/src/lib/rideSeal.ts">Ride link encryption</a> (frontend/src/lib/rideSeal.ts), <a href="https://github.com/Macrophage87/RouteMaker/blob/v0.52.0/src/core/ride_presence.py">server side, src/core/ride_presence.py</a> (v0.52.0).</li>
-  <li id="ref-45">RouteMaker source: <a href="https://github.com/Macrophage87/RouteMaker/blob/v0.52.0/src/core/routing.py">Route planning and the calm search</a> (src/core/routing.py), <a href="https://github.com/Macrophage87/RouteMaker/blob/v0.52.0/src/core/refine.py">refine.py</a> (v0.52.0).</li>
-  <li id="ref-46">RouteMaker source: <a href="https://github.com/Macrophage87/RouteMaker/blob/v0.52.0/docs/SCORECARD.md">Route scorecard: 38 test trips</a> (docs/SCORECARD.md) (v0.52.0).</li>
+  <li id="ref-21">Indego (City of Philadelphia). <a href="https://gbfs.bcycle.com/2/bcycle_indego/gbfs.json">Live station data (GBFS feed)</a>. Public feed; no license stated.</li>
+  <li id="ref-22">National Weather Service. <a href="https://www.weather.gov/documentation/services-web-api">API Web Service</a>. U.S. public domain.</li>
+  <li id="ref-23">Open-Meteo. <a href="https://open-meteo.com/en/docs">Forecast API</a>. CC BY 4.0.</li>
+  <li id="ref-24">NOAA Center for Operational Oceanographic Products and Services. <a href="https://api.tidesandcurrents.noaa.gov/api/prod/">CO-OPS Data Retrieval API (tide predictions)</a>. U.S. public domain.</li>
+  <li id="ref-25">Krawczyk and Eronen. <a href="https://www.rfc-editor.org/rfc/rfc5869">HMAC-based Extract-and-Expand Key Derivation Function (HKDF)</a> (RFC 5869, 2010). IETF.</li>
+  <li id="ref-26">Morris Dworkin. <a href="https://csrc.nist.gov/pubs/sp/800/38/d/final">Recommendation for Block Cipher Modes of Operation: Galois/Counter Mode (GCM) and GMAC</a> (NIST SP 800-38D, 2007). National Institute of Standards and Technology.</li>
+  <li id="ref-27">W3C Web Application Security Working Group. <a href="https://www.w3.org/TR/webcrypto/">Web Cryptography API Level 2</a> (Working Draft, AES-GCM and HKDF, 2026). W3C.</li>
+  <li id="ref-28">Berners-Lee, Fielding and Masinter. <a href="https://www.rfc-editor.org/rfc/rfc3986#section-3.5">Uniform Resource Identifier (URI): Generic Syntax</a> (RFC 3986, section 3.5, 2005). IETF.</li>
+  <li id="ref-29">C2SP. <a href="https://github.com/C2SP/C2SP/blob/main/age.md">age: file encryption format</a> (v1).</li>
+  <li id="ref-30">Langley, Hamburg and Turner. <a href="https://www.rfc-editor.org/rfc/rfc7748">Elliptic Curves for Security</a> (RFC 7748, 2016). IETF.</li>
+  <li id="ref-31">Krawczyk, Bellare and Canetti. <a href="https://www.rfc-editor.org/rfc/rfc2104">HMAC: Keyed-Hashing for Message Authentication</a> (RFC 2104, 1997). IETF.</li>
+  <li id="ref-32">Sakimura, Bradley, Jones, de Medeiros and Mortimore. <a href="https://openid.net/specs/openid-connect-core-1_0.html">OpenID Connect Core 1.0 incorporating errata set 2</a> (2023). OpenID Foundation.</li>
+  <li id="ref-33">Discord. <a href="https://docs.discord.com/developers/topics/oauth2">OAuth2: scopes</a>. Discord Developer Documentation.</li>
+  <li id="ref-34">WMATA. <a href="https://developer.wmata.com/">Developer API and static GTFS</a>. WMATA Transit Data Terms of Use. Also: <a href="https://www.wmata.com/ride/guides/bikes/bikes-on-rail.html">Bikes on Metrorail</a>, <a href="https://www.wmata.com/ride/guides/bikes/bikes-on-bus.html">Bikes on Metrobus</a>.</li>
+  <li id="ref-35">Capital Bikeshare. <a href="https://gbfs.capitalbikeshare.com/gbfs/gbfs.json">Live station data (GBFS feed)</a>. Capital Bikeshare Data License Agreement. Also: <a href="https://capitalbikeshare.com/data-license-agreement">license</a>.</li>
+  <li id="ref-36">Maryland DOT State Highway Administration. <a href="https://filter.ritis.org/wzdx_v4.1/mdot.geojson">WZDx work zone feed</a> (v4.1). RITIS. CC0. Virginia Department of Transportation. <a href="https://smarterroads.vdot.virginia.gov/">SmarterRoads data portal</a>. SmarterRoads use agreement. U.S. Department of Transportation. <a href="https://github.com/usdot-jpo-ode/wzdx">Work Zone Data Exchange (WZDx) specification</a>.</li>
+  <li id="ref-37">Maryland DOT State Highway Administration. <a href="https://data.imap.maryland.gov/datasets/maryland-road-closures">Maryland Road Closures</a>. MD iMAP.</li>
+  <li id="ref-38">Metropolitan Police Department. <a href="https://mpdc.dc.gov/newsroom">Newsroom: traffic advisories</a>. DC Homeland Security and Emergency Management Agency. <a href="https://hsema.dc.gov/">AlertDC</a>. National Park Service. <a href="https://www.nps.gov/subjects/developer/api-documentation.htm">NPS API: alerts</a>. Public domain.</li>
+  <li id="ref-39">District Department of Transportation. <a href="https://projects.ddot.dc.gov/">Project sites: traffic advisories and construction updates</a>.</li>
+  <li id="ref-40">Maryland Transit Administration and Purple Line Transit Partners. <a href="https://purplelinemd.com/updates">Purple Line construction updates</a>.</li>
+  <li id="ref-41">Fairfax County Park Authority. <a href="https://www.fairfaxcounty.gov/parks/park-alerts">Park Alerts</a>.</li>
+  <li id="ref-42">District Department of Transportation. <a href="https://catalog.data.gov/dataset/occupancy-permits-via-ddot-tops">Occupancy permits via DDOT TOPS</a>. CC BY 4.0.</li>
+  <li id="ref-43">District Department of Transportation. <a href="https://maps2.dcgis.dc.gov/dcgis/rest/services/DDOT/ProTrackPlusViews/MapServer/1">ProTrack+ capital projects</a>. DC GIS map service. CC BY 4.0. DC Water. <a href="https://geo.dcwater.com/arcgis/rest/services/Viewer/ActiveWorkZonesPublic/MapServer/0">Active work zones</a>. DC Water GIS map service. WSSC Water. <a href="https://gisportal.wsscwater.com/gis/rest/services/IYN/Water_Construction1/MapServer/0">Water main construction</a>. WSSC Water GIS map service.</li>
+  <li id="ref-44">RouteMaker source: <a href="https://github.com/Macrophage87/RouteMaker/blob/v0.52.0/src/core/closure_agent.py">Closure agent and its pages</a> (src/core/closure_agent.py) (v0.52.0).</li>
+  <li id="ref-45">RouteMaker source: <a href="https://github.com/Macrophage87/RouteMaker/blob/v0.52.0/frontend/src/lib/rideSeal.ts">Ride link encryption</a> (frontend/src/lib/rideSeal.ts), <a href="https://github.com/Macrophage87/RouteMaker/blob/v0.52.0/src/core/ride_presence.py">server side, src/core/ride_presence.py</a> (v0.52.0).</li>
+  <li id="ref-46">RouteMaker source: <a href="https://github.com/Macrophage87/RouteMaker/blob/v0.52.0/src/core/routing.py">Route planning and the calm search</a> (src/core/routing.py), <a href="https://github.com/Macrophage87/RouteMaker/blob/v0.52.0/src/core/refine.py">refine.py</a> (v0.52.0).</li>
+  <li id="ref-47">RouteMaker source: <a href="https://github.com/Macrophage87/RouteMaker/blob/v0.52.0/docs/SCORECARD.md">Route scorecard: 38 test trips</a> (docs/SCORECARD.md) (v0.52.0).</li>
 </ol>
 <p class="next">Next: <a href="/about/acknowledgements.html">Acknowledgements</a></p>
 </main>

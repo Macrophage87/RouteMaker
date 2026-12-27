@@ -11232,7 +11232,7 @@ route chart width estimate).
 
 The api container makes outbound HTTPS requests to each bikeshare operator's official GBFS feeds
 (Capital Bikeshare: `gbfs.capitalbikeshare.com`, `gbfs.lyft.com`; POGOH:
-`pittsburgh.publicbikesystem.net`; Indego, held for now: `gbfs.bcycle.com`; `core.gbfs`) while anyone is
+`pittsburgh.publicbikesystem.net`; Indego: `gbfs.bcycle.com`; `core.gbfs`) while anyone is
 planning a bikeshare route, asking for the nearest stations or looking at docks in that operator's
 area: **one reading an operator about every 60 s for the whole deployment**,
 not one per api worker, and none for an operator nobody is near. The workers share the latest reading

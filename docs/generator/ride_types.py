@@ -1,7 +1,7 @@
 """Ride types: what each ride type and the traffic slider change.
 """
 
-from common import INDEGO, VERSION, Refs, Text, page
+from common import VERSION, Refs, Text, page
 from figures import ride_types as fig
 
 REFS = Refs([
@@ -888,7 +888,7 @@ link.</p>
 <h3>Rebalance Ride</h3>
 <p>Moves a bikeshare bike from a crowded station to one that needs bikes. Rides like this can earn
 reward points (Bike Angels in the Capital Bikeshare app); the points show there, not in RouteMaker.</p>
-<p>Only around {"Washington, Pittsburgh and Philadelphia" if INDEGO else "Washington and Pittsburgh"}, which have live counts. It takes a start only: no destination, stops or route options. The plan walks to the crowded dock (at least
+<p>Only around Washington, Pittsburgh and Philadelphia, which have live counts. It takes a start only: no destination, stops or route options. The plan walks to the crowded dock (at least
 three quarters full) with the quickest walk among the 3 nearest, which are its 3 pick-up options, and the station list
 shows pick-up stations only. Its end is a guess: as you reach the dock, Ride holds and asks <strong>Where to dock?</strong>,
 with up to 3 docks that need bikes (at most a quarter full) from the live counts, nearest first. The ride goes to the one

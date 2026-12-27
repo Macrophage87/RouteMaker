@@ -25,12 +25,6 @@ RELEASE = tuple(int(p) for p in VERSION.split("."))
 MAP_RELEASE = tuple(int(p) for p in os.environ.get("DOCS_MAP_RELEASE", "0.50.0").split("."))
 
 
-# Whether Indego's data is in use (src/core/micromobility.py): held until the owner answers on it, so
-# the pages name it only then.
-_MICROMOBILITY = pathlib.Path(__file__).resolve().parents[2] / "src" / "core" / "micromobility.py"
-INDEGO = "\nINDEGO_ALLOWED = True\n" in _MICROMOBILITY.read_text(encoding="utf-8")
-
-
 def _v(release: str) -> tuple[int, ...]:
     return tuple(int(p) for p in release.split("."))
 

@@ -17,8 +17,7 @@ The operators (`OPERATORS`), all with Capital Bikeshare's defaults (one Layers s
 all): Capital Bikeshare; from v0.45.0 Pittsburgh's POGOH; from v0.53.0 the public docked systems
 with no feed we may use, whose docks are places without counts: Richmond's from OpenStreetMap,
 seven smaller ones from the Bureau of Transportation Statistics (scripts/build_bikeshare_docks.py;
-those left out, and why, are in docs/SOURCES.md). Philadelphia's Indego is built and held until the
-owner answers on its data (`INDEGO_ALLOWED`).
+those left out, and why, are in docs/SOURCES.md), and Philadelphia's Indego, with a live feed.
 
 Routing uses the one local to the trip (`routing_for`; v0.53.0, Stephen, 2026-12-27: "It shouldn't
 be hard to tell which bikeshare to use, they are separated by at least a hundred miles"). Each has
@@ -113,11 +112,6 @@ class Operator:
 
 BTS = "Bureau of Transportation Statistics"
 
-# Whether the owner has said Indego's data may be used: not yet (docs/SOURCES.md, "Indego"). True
-# turns it on, in the help pages too once they are rebuilt (docs/generator/common.py reads this
-# line). Its `licensed` in frontend/src/lib/bikeshareDocks.ts goes with it: a test holds them alike.
-INDEGO_ALLOWED = False
-
 
 def _bts(
     id: str,
@@ -211,7 +205,7 @@ OPERATORS: tuple[Operator, ...] = (
         colour="#0b6b3a",
         discovery_url="https://gbfs.bcycle.com/2/bcycle_indego/gbfs.json",
         hosts=frozenset({"gbfs.bcycle.com"}),
-        licensed=INDEGO_ALLOWED,  # docs/SOURCES.md, "Indego"
+        licensed=True,  # the owner, 2026-12-27: docs/SOURCES.md, "Indego"
         on_by_default=True,
         docked=True,
         credit="Indego",
