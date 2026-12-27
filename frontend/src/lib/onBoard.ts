@@ -10,7 +10,7 @@
  * from when the rider boarded (or, never seen boarding, from the planned wait after reaching the stop). The stops
  * only ever move on, never back, but where the timetable alone had moved them and the fixes then show a later train.
  */
-import type { TransitStep, TransitStop } from "./api.ts";
+import type { TimeSource, TransitStep, TransitStop } from "./api.ts";
 import { formatDuration } from "./format.ts";
 import { formatDurationSpoken } from "./spokenFigures.ts";
 import { haversineM, type LonLat } from "./geo.ts";
@@ -36,6 +36,8 @@ export const OFF_LINE_M = 600;
  * stops the bus there.
  */
 export const DWELL_S = 20;
+/** A bus's stop is left once a fix is this far past it: farther than its length or a fix may be out by. A train is longer: AT_STOP_M. Our default, unmeasured. */
+export const LEFT_BUS_M = 40;
 
 /** A transit step to follow: its stops (boarding first, the stop to get off last), its line and way. */
 export interface OnBoardLeg {
@@ -58,6 +60,10 @@ export interface OnBoardLeg {
   ferry?: boolean;
   /** From reaching the stop to the planned departure (seconds): the way into the station (`onwardOf`) and the wait, for the timetable's guess at when the rider boarded. */
   waitS: number;
+  /** The way into the station (seconds), already in `waitS`: on the platform, the line and its way are said again (onBoardStep). */
+  enterS?: number;
+  /** Where the step's own departure is from: "live" or the timetable. */
+  source?: TimeSource | null;
   /** A frequent service's minutes between departures; null for a timed one (its departure says when). */
   everyMin?: number | null;
   /** The line's track from the stop boarded to the one to get off (the feed's shapes.txt), where the API sent one; else none. */
@@ -93,6 +99,8 @@ export interface OnBoardState {
   resumedAt?: number;
   saidNext: boolean;
   saidOff: boolean;
+  /** The line, its way and the stop to get off, said on the platform. */
+  saidWay?: boolean;
   /** The stop to get off at is reached: the leg is done. */
   done: boolean;
   /** The last rough fix's place, which the next must agree with (byFix's `sure`). */
@@ -123,7 +131,7 @@ export function onBoardLeg(step: TransitStep, afterS: number | null = null): OnB
   const trains = step.towards?.length
     ? step.towards.map((w) => ({ line: w.line, toward: w.toward }))
     : [{ line, toward: step.toward ?? null }];
-  return { stops, line, trains, departs: step.departs ?? null, rack: step.mode === "bus" && step.with_bike, toward: step.toward ?? null, bus: step.mode === "bus", ferry: step.mode === "ferry", system: step.system ?? null, commuter: step.mode === "rail", waitS: step.wait_s, everyMin: step.every_min ?? null, afterS, track: (step.coordinates?.length ?? 0) > stops.length ? step.coordinates : null };
+  return { stops, line, trains, departs: step.departs ?? null, source: step.source, rack: step.mode === "bus" && step.with_bike, toward: step.toward ?? null, bus: step.mode === "bus", ferry: step.mode === "ferry", system: step.system ?? null, commuter: step.mode === "rail", waitS: step.wait_s, everyMin: step.every_min ?? null, afterS, track: (step.coordinates?.length ?? 0) > stops.length ? step.coordinates : null };
 }
 
 /** The card's lines: the stops still ahead, the next one marked; and how many are left. */

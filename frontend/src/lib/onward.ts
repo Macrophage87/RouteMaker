@@ -6,7 +6,7 @@
  * leg after the transit is Ride the rest's, as before, so the list stops there. The parts themselves; following them
  * is onwardFollow.ts, loaded with Ride mode alone.
  */
-import type { TransitStep } from "./api.ts";
+import type { TransitDeparture, TransitStep } from "./api.ts";
 import { haversineM, type LonLat } from "./geo.ts";
 import { t } from "./i18n.ts";
 import type { RideModel, RideState } from "./navigate.ts";
@@ -19,10 +19,12 @@ import { walkModel, type WalkPath } from "./walkCues.ts";
  * A walk, with its planned seconds (null: unknown), or a train or bus. `said`: the plan's words for it, said once as it
  * begins (a change of train, a walk to a named place, and each part before the line); absent where the line's end or the walk's start says them.
  * `step`: the train or bus's place in the plan's steps (its departure's, `transit.departure.step`); `ask`: where its next one is.
+ * `enter`: the way into its station; `departure`: the plan's timed one, where it is this part's; `rule`: its system's rule for
+ * a bike. What is said of a train or bus as it comes up is made of these (lib/boardSaid.ts), so no departure gone by is named.
  */
 export type OnwardPart =
   | { kind: "walk"; model: RideModel; to: string | null; seconds: number | null; said?: string }
-  | { kind: "transit"; leg: OnBoardLeg; said?: string; step?: number; ask?: NextVehicleAsk | null };
+  | { kind: "transit"; leg: OnBoardLeg; said?: string; step?: number; ask?: NextVehicleAsk | null; enter?: string; departure?: TransitDeparture | null; rule?: string };
 
 /** A walk is over with this much of it left, along it: up to WALK_END_M where the fix is rougher than this (indoors). */
 export const WALK_DONE_M = 25;
@@ -58,16 +60,16 @@ export function onwardOf(steps: readonly TransitStep[], after: number, words: (s
       // The trip's end from the stop to get off: every step after it, its wait too (as the plan's total adds them).
       const onBoard = onBoardLeg(step, steps.slice(i + 1).reduce((sum, later) => sum + later.seconds + later.wait_s, 0));
       // Followed from the station's door, so the way in is time before the train too.
-      const into = steps[i - 1]?.mode === "enter" ? steps[i - 1].seconds : 0;
-      const leg = onBoard && { ...onBoard, waitS: onBoard.waitS + into };
+      const enter = steps[i - 1]?.mode === "enter" ? steps[i - 1] : null;
+      const into = enter?.seconds ?? 0;
+      const leg = onBoard && { ...onBoard, waitS: onBoard.waitS + into, ...(into ? { enterS: into } : {}) };
       // A train right after another, at the same station: named with the next stop, so the rider knows it before the doors open.
       const last = parts.filter((part) => part.kind === "transit").at(-1);
       if (leg && last?.kind === "transit" && !leg.bus && step.lines.length > 0 && haversineM(last.leg.stops[last.leg.stops.length - 1].point, leg.stops[0].point) <= STATION_QUIET_M) {
         last.leg.change = step.lines.reduce((a, b) => t("{a} or {b}", { a, b }));
       }
-      // The first one after the line is said as the line ends (rideTrip.ts `finish`).
-      const saidAlready = until === undefined && !parts.some((part) => part.kind === "transit");
-      if (leg) parts.push({ kind: "transit", leg, step: i, ask: askOf(step), ...(saidAlready ? {} : { said: words(step) }) });
+      // (A bike parked on the way in has its own words: rideTrip.ts lockSaid.)
+      if (leg) parts.push({ kind: "transit", leg, step: i, ask: askOf(step), said: words(step), ...(enter && !enter.parks_bike ? { enter: words(enter) } : {}) });
     }
   }
   return parts;

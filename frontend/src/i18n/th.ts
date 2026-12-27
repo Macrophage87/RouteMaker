@@ -2113,6 +2113,8 @@ export const CATALOG: Readonly<Record<string, string>> = {
   "Board {line} toward {place}.": "ขึ้น {line} มุ่งหน้า {place}",
   "Board {line}.": "ขึ้น {line}",
   "Put your bike on the bus's front rack.": "วางจักรยานของคุณบนแร็คด้านหน้ารถบัส",
+  // Machine-drafted (off a bus, 2026-12-27), for a native speaker's review.
+  "Take your bike off the rack.": "นำจักรยานของคุณลงจากแร็ค",
   "Departs {time}.": "ออกเวลา {time}",
   "About {m} min on board to {place}.": "ประมาณ {m} นาทีบนรถไปยัง {place}",
   "About {m} min on board.": "ประมาณ {m} นาทีบนรถ",

@@ -2,11 +2,12 @@
  * Following a train or bus (lib/onBoard.ts): each fix, or the clock where none comes, moves the rider along its stops,
  * and says "Next stop" and "Get off here". Loaded with Ride mode alone, not with the page.
  */
+import { platformSaid } from "./boardSaid.ts";
 import { wallClockAt } from "./departure.ts";
 import { haversineM, type LonLat } from "./geo.ts";
 import { t } from "./i18n.ts";
 import { lineAlong, POOR_FIX_M, snap, type RideFix } from "./navigate.ts";
-import { AT_STOP_M, BOARDED_M, DWELL_S, OFF_LINE_M, ROUGH_FIX_M, STALE_MS, type OnBoardLeg, type OnBoardState } from "./onBoard.ts";
+import { AT_STOP_M, BOARDED_M, DWELL_S, LEFT_BUS_M, OFF_LINE_M, ROUGH_FIX_M, STALE_MS, type OnBoardLeg, type OnBoardState } from "./onBoard.ts";
 
 export function onBoardStart(now: number): OnBoardState {
   return { since: now, boardedAt: null, at: 0, fixAt: null, saidNext: false, saidOff: false, done: false };
@@ -106,9 +107,9 @@ function byFix(leg: OnBoardLeg, state: OnBoardState, fix: RideFix, now: number):
     // stop before: stops a block apart are not all reached at once.
     const gap = i > 0 ? m - line.stopsM[i - 1] : Infinity;
     if (m <= found.alongM + Math.min(Math.max(AT_STOP_M, accuracy / 2), 0.4 * gap)) at = i;
-    // And left once the fix is past it by the same margin, never more than 40% of the way to the next.
+    // And left once the fix is past it by the same margin (a bus by its own length), never more than 40% of the way to the next.
     const gapOn = i < last ? line.stopsM[i + 1] - m : Infinity;
-    if (m < found.alongM - Math.min(Math.max(AT_STOP_M, accuracy / 2), 0.4 * gapOn)) left = i;
+    if (m < found.alongM - Math.min(Math.max(leg.bus ? LEFT_BUS_M : AT_STOP_M, accuracy / 2), 0.4 * gapOn)) left = i;
   });
   const boarded = at >= 1 || (haversineM(fix.point, leg.stops[0].point) > Math.max(BOARDED_M, accuracy) && found.alongM > line.stopsM[0]);
   return { at, left: Math.min(left, at), boarded, alongM: found.alongM, sure: accuracy <= AT_STOP_M };
@@ -245,10 +246,16 @@ export function onBoardStep(leg: OnBoardLeg, state: OnBoardState, now: number, f
   }
   // (A state kept from before `atSince`, on Resume, starts its count now.)
   if (next.at > state.at || (next.boardedAt !== null && (state.boardedAt === null || state.atSince == null))) next.atSince = now;
+  // Counted from the last sure fix that has the train short of the stop or at it: still coming in, or its doors open.
+  else if (placed?.sure && placed.left < next.at) next.atSince = now;
   if (next.boardedAt !== null && next.at >= last - 1) next.warm = true;
   // A stop reached DWELL_S ago is left (the doors closed), fix or none: underground no fix may come till the next stop.
   if (next.boardedAt !== null && next.atSince != null && now - next.atSince >= DWELL_S * 1000) next.left = Math.max(next.left ?? -1, next.at);
   const off = leg.stops[last].name;
+  if (leg.enterS && !leg.bus && !leg.ferry && !next.saidWay && (next.boardedAt !== null || now - next.since >= leg.enterS * 1000)) {
+    next.saidWay = true;
+    if (next.boardedAt === null) said.push(platformSaid(leg));
+  }
   if (next.boardedAt !== null && (next.left ?? -1) >= last - 1 && !next.saidNext && next.at < last) {
     next.saidNext = true;
     const change = leg.change ? { line: leg.change } : null;
@@ -266,6 +273,7 @@ export function onBoardStep(leg: OnBoardLeg, state: OnBoardState, now: number, f
       // By the timetable, and the clock stood still meanwhile (the page hidden or closed): long past, it is not said.
       const late = estimated && now - (next.boardedAt + leg.stops[last].after_s * 1000) > 2 * STALE_MS;
       if (!late) said.push(estimated ? t("{name} should be about now, by the timetable. Get off there.", { name: off }) : t("Get off here: {name}.", { name: off }));
+      if (!late && leg.rack) said.push(t("Take your bike off the rack."));
     }
   }
   return { state: next, said };

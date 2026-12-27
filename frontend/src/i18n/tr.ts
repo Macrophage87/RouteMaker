@@ -2113,6 +2113,8 @@ export const CATALOG: Readonly<Record<string, string>> = {
   "Board {line} toward {place}.": "{line} hattına binin, {place} yönü.",
   "Board {line}.": "{line} hattına binin.",
   "Put your bike on the bus's front rack.": "Bisikletinizi otobüsün ön rafına koyun.",
+  // Machine-drafted (off a bus, 2026-12-27), for a native speaker's review.
+  "Take your bike off the rack.": "Bisikletinizi raftan indirin.",
   "Departs {time}.": "Kalkış {time}.",
   "About {m} min on board to {place}.": "{place} durağına araçta yaklaşık {m} dk.",
   "About {m} min on board.": "Araçta yaklaşık {m} dk.",

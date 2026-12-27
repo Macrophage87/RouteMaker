@@ -2113,6 +2113,8 @@ export const CATALOG: Readonly<Record<string, string>> = {
   "Board {line} toward {place}.": "{place} 방면 {line}에 타세요.",
   "Board {line}.": "{line}에 타세요.",
   "Put your bike on the bus's front rack.": "자전거를 버스 앞쪽 거치대에 실으세요.",
+  // Machine-drafted (off a bus, 2026-12-27), for a native speaker's review.
+  "Take your bike off the rack.": "자전거를 거치대에서 내리세요.",
   "Departs {time}.": "{time} 출발.",
   "About {m} min on board to {place}.": "{place}까지 탑승 약 {m}분.",
   "About {m} min on board.": "탑승 약 {m}분.",

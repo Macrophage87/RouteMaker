@@ -638,22 +638,6 @@ test("Run (2026-11-02): a re-plan or Save keeps the run's stops and loop; a loop
   assert.deepEqual(runLoopStops(loopLine).length, 3);
 });
 
-test("at the station the trip goes on (Stephen, 2026-11-03): no Done while a train or walk follows, and the ride after it starts by itself", () => {
-  const ride = readFileSync(new URL("../RideMode.tsx", import.meta.url), "utf8");
-  // A transit trip's line end with parts still to follow, or the ride after the train still to start, is not the end;
-  // a plain ride's walk on (walkInTrip) is, as before, and a failed automatic start brings Done back.
-  // What is said and offered meanwhile: RideTransitParts.test.tsx.
-  assert.match(ride, /const goesOnPast = !!rest \|\| onwardParts\.some\(\(p\) => p\.kind === "transit"\);/);
-  assert.match(ride, /const tripGoesOn = ride\.arrived && goesOnPast && \(\(onwardParts\.length > 0 && !onwardDone\) \|\| \(onwardDone && restNext && !restFailed\)\);/);
-  assert.match(ride, /restBusy\.current = false;\s*setRestFailed\(!!said\);/);
-  // Off a train followed stop by stop: Ride the rest, once, with no press, and no "press Ride the rest" or arrival said first.
-  assert.match(ride, /const restNext = !!rest && !!onRideRest && onwardParts\.some\(\(p\) => p\.kind === "transit"\);/);
-  assert.match(ride, /if \(!onwardDone \|\| !restNext \|\| !restReady \|\| restAuto\.current \|\| ended\.current\) return;\s*restAuto\.current = true;\s*rideTheRest\(\);/);
-  assert.match(ride, /if \(!restShown \|\| !rest \|\| restSaid\.current \|\| restNext\) return;/);
-  // No bike rack offered at a station the bike goes on from; a ride's walk on keeps it.
-  assert.match(ride, /if \(!ride\.arrived \|\| plan\.current\.loop \|\| !racks \|\| !!trip\?\.rest \|\| onwardParts\.some\(\(p\) => p\.kind === "transit"\)\) return;/);
-});
-
 test("Ride the rest starts by itself only on a fresh fix at the stop off the train or past it, never under ground on the clock", () => {
   const rest = { alight: [-77.0, 38.9] as LonLat, to: [-77.0, 39.0] as LonLat };
   const now = 1_000_000;

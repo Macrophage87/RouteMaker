@@ -2113,6 +2113,8 @@ export const CATALOG: Readonly<Record<string, string>> = {
   "Board {line} toward {place}.": "Embarque na {line} sentido {place}.",
   "Board {line}.": "Embarque na {line}.",
   "Put your bike on the bus's front rack.": "Coloque sua bicicleta no suporte dianteiro do ônibus.",
+  // Machine-drafted (off a bus, 2026-12-27), for a native speaker's review.
+  "Take your bike off the rack.": "Retire sua bicicleta do suporte.",
   "Departs {time}.": "Parte às {time}.",
   "About {m} min on board to {place}.": "Cerca de {m} min a bordo até {place}.",
   "About {m} min on board.": "Cerca de {m} min a bordo.",

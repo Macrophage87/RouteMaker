@@ -2113,6 +2113,8 @@ export const CATALOG: Readonly<Record<string, string>> = {
   "Board {line} toward {place}.": "搭往 {place} 方向嘅 {line}。",
   "Board {line}.": "搭 {line}。",
   "Put your bike on the bus's front rack.": "將單車放上巴士車頭嘅單車架。",
+  // Machine-drafted (off a bus, 2026-12-27), for a native speaker's review.
+  "Take your bike off the rack.": "將單車從車架攞落嚟。",
   "Departs {time}.": "{time} 開出。",
   "About {m} min on board to {place}.": "搭車大約{m}分鐘去{place}。",
   "About {m} min on board.": "搭車大約{m}分鐘。",

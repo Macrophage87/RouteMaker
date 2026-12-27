@@ -2113,6 +2113,8 @@ export const CATALOG: Readonly<Record<string, string>> = {
   "Board {line} toward {place}.": "ናብ {place} ዝኸይድ {line} ተሰቐሉ።",
   "Board {line}.": "{line} ተሰቐሉ።",
   "Put your bike on the bus's front rack.": "ብሽክለታኹም ኣብ ናይ ቅድሚት መቐመጢ ኣውቶቡስ ኣቐምጡ።",
+  // Machine-drafted (off a bus, 2026-12-27), for a native speaker's review.
+  "Take your bike off the rack.": "ብሽክለታኹም ካብ መቐመጢኣ ኣውርዱ።",
   "Departs {time}.": "ብ{time} ይብገስ።",
   "About {m} min on board to {place}.": "ክሳብ {place} ኣብ ተሽከርካሪ ኣስታት {m} ደቒቕ።",
   "About {m} min on board.": "ኣብ ተሽከርካሪ ኣስታት {m} ደቒቕ።",

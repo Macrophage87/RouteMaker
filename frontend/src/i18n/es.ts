@@ -2629,6 +2629,8 @@ export const ES: Readonly<Record<string, string>> = {
   "Board {line} toward {place}.": "Suba al {line} en dirección a {place}.",
   "Board {line}.": "Suba al {line}.",
   "Put your bike on the bus's front rack.": "Ponga su bicicleta en el portabicicletas delantero del autobús.",
+  // Machine-drafted (off a bus, 2026-12-27), for a native speaker's review.
+  "Take your bike off the rack.": "Quite su bicicleta del portabicicletas.",
   "Departs {time}.": "Sale a las {time}.",
   "About {m} min on board to {place}.": "Unos {m} min a bordo hasta {place}.",
   "About {m} min on board.": "Unos {m} min a bordo.",
