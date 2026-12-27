@@ -37,10 +37,10 @@ road panel or Review edit's own facts, written at the change (`Override.facts`),
 row is compared only where the live map applied it (`segment.stress_adjustment_id`), as the
 rebuild compares. Not done here,
 and left to the rebuild: a way split or merged since it was rated (`rated_facts.follow_rematch`).
-The live table's facility is the one its build worked out, so a rule change reaches this check with the
-rebuild that applies it. The rebuild's own list stays the
-authority: a road it listed is never listed again here, and a rebuild that writes the queue
-from its report clears this check's listings until the next night's.
+The live table's facility is the one its build worked out, so a rule change reaches this check
+with the rebuild that applies it. The rebuild's own list stays the authority: a road it listed
+is never listed again here, and a rebuild that writes the queue from its report clears this
+check's listings until the next night's.
 """
 
 from __future__ import annotations
