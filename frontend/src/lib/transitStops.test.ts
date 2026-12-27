@@ -511,14 +511,16 @@ test("a station several systems share is one mark with every line's colours, a s
     const { id, icon, faded, street, name } = data.features[0].properties;
     assert.deepEqual([icon, faded, street, name], [`${STOP_ICON}:#0097d6,#f26100,#5a960a`, false, false, "15th St/City Hall Station"]);
     assert.equal(stations.size, 1);
+    assert.equal(stations.get(id)?.system, "SEPTA L, SEPTA B, SEPTA Trolley · No bikes");
     assert.deepEqual(stations.get(id)?.shared, [
       { system: "SEPTA L · No bikes weekdays 6-9 am or 3-6 pm", colors: ["#0097d6"] },
       { system: "SEPTA B", colors: ["#f26100"] },
       { system: "SEPTA Trolley · No bikes", colors: ["#5a960a"] },
     ]);
   }
-  // One system's stops side by side stay two, and a station a block off is its own.
+  // One system's stops side by side stay two, whatever their bike words, and a station a block off is its own.
   assert.equal(stopFeatures([TROLLEY, near], []).data.features.length, 2);
+  assert.equal(stopFeatures([TROLLEY, { ...near, bike: "yes" }], []).data.features.length, 2);
   assert.equal(stopFeatures([L, { ...B, lat: B.lat + 0.001 }], []).data.features.length, 2);
 });
 

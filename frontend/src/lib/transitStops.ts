@@ -252,6 +252,7 @@ export function onDocksSeen(listener: () => void): () => void {
   return () => dockListeners.delete(listener);
 }
 
+const briefLabel = (stop: MapStop) => systemLabel({ ...stop, rule: undefined });
 const idOf = (stop: MapStop) => `stop:${stop.bus ? "b" : stop.ferry ? "f" : "r"}:${stop.lon},${stop.lat}`;
 
 /**
@@ -264,8 +265,8 @@ const idOf = (stop: MapStop) => `stop:${stop.bus ? "b" : stop.ferry ? "f" : "r"}
 export function stopFeatures(stops: readonly MapStop[], drawn: readonly Station[]) {
   const stations = new Map<string, Station>();
   const features = [];
-  /** The rail stations so far, to find the one a stop shares. */
-  const rail: Station[] = [];
+  /** The rail stations so far with their systems, to find the one a stop shares. */
+  const rail: Array<{ station: Station; systems: string[]; brief: string[] }> = [];
   // A station before the trolley stops at it, so it gives the mark its name and place.
   for (const stop of [...stops].sort((a, b) => Number(a.street === true) - Number(b.street === true))) {
     const point: LonLat = [stop.lon, stop.lat];
@@ -282,14 +283,21 @@ export function stopFeatures(stops: readonly MapStop[], drawn: readonly Station[
     }
     if (stop.ferry) sawDock();
     const colors = stop.bus || stop.ferry ? [] : lineColours(stop.colors);
-    const at = stop.bus || stop.ferry ? undefined : rail.find((s) => (s.shared ?? [s])[0].system !== systemLabel(stop) && haversineM(s.point, point) <= SAME_STATION_M);
-    if (at) {
-      const system = systemLabel(stop);
+    const near = stop.bus || stop.ferry ? undefined : rail
+      .filter((s) => s.systems[0] !== stop.system && haversineM(s.station.point, point) <= SAME_STATION_M)
+      .sort((a, b) => haversineM(a.station.point, point) - haversineM(b.station.point, point))[0];
+    if (near) {
+      const { station: at, systems, brief } = near;
       at.shared ??= [{ system: at.system!, colors: at.colors ?? [] }];
-      const same = at.shared.find((s) => s.system === system);
+      const same = at.shared[systems.indexOf(stop.system)];
       if (same) same.colors = lineColours([...same.colors, ...colors]);
-      else at.shared.push({ system, colors });
-      at.system = at.shared.map((s) => s.system).join(", ");
+      else {
+        systems.push(stop.system);
+        brief.push(briefLabel(stop));
+        at.shared.push({ system: systemLabel(stop), colors });
+      }
+      // Without the hours a bike may not board: the card's rows say them.
+      at.system = brief.join(", ");
       at.colors = lineColours(at.shared.flatMap((s) => s.colors));
       const { properties } = features.find((f) => f.properties.id === at.id)!;
       properties.icon = stopIconId(at.colors);
@@ -299,7 +307,7 @@ export function stopFeatures(stops: readonly MapStop[], drawn: readonly Station[
     }
     const station: Station = { id, name: stop.name, point, metro: [], penn: false, elevators: [], osmElevators: [], entrances: [], system: systemLabel(stop), bus: stop.bus, ...(stop.ferry ? { ferry: true } : {}), ...(colors.length > 0 ? { colors } : {}) };
     stations.set(id, station);
-    if (!stop.bus && !stop.ferry) rail.push(station);
+    if (!stop.bus && !stop.ferry) rail.push({ station, systems: [stop.system], brief: [briefLabel(stop)] });
     features.push({
       type: "Feature" as const,
       geometry: { type: "Point" as const, coordinates: point },
