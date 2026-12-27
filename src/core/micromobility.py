@@ -14,10 +14,11 @@ Agreement forbids hosting or distributing the data as a stand-alone dataset; doc
 A free bike's id is never passed on, and its position is rounded to about 36 ft (11 m).
 
 The operators (`OPERATORS`), all with Capital Bikeshare's defaults (one Layers switch shows them
-all): Capital Bikeshare; from v0.45.0 Pittsburgh's POGOH; from v0.53.0 Philadelphia's Indego, and
-the public docked systems with no feed we may use, whose docks are places without counts:
-Richmond's from OpenStreetMap, seven smaller ones from the Bureau of Transportation Statistics
-(scripts/build_bikeshare_docks.py; those left out, and why, are in docs/SOURCES.md).
+all): Capital Bikeshare; from v0.45.0 Pittsburgh's POGOH; from v0.53.0 the public docked systems
+with no feed we may use, whose docks are places without counts: Richmond's from OpenStreetMap,
+seven smaller ones from the Bureau of Transportation Statistics (scripts/build_bikeshare_docks.py;
+those left out, and why, are in docs/SOURCES.md). Philadelphia's Indego is built and held until the
+owner answers on its data (`INDEGO_ALLOWED`).
 
 Routing uses the one local to the trip (`routing_for`; v0.53.0, Stephen, 2026-12-27: "It shouldn't
 be hard to tell which bikeshare to use, they are separated by at least a hundred miles"). Each has
@@ -25,7 +26,8 @@ an `area` and is asked only for a view or a trip there, so one in DC never conta
 areas may overlap (Harrisburg's and Hershey's): there it is the one with the nearest dock. A ride
 takes and returns its bike in one system. A system is left out of routing, the ride types and the
 map while it is closed for its season (`closed_months`) and where its area is not on this
-deployment's map (`offered`).
+deployment's map (`offered`). A trip that starts in the area of one closed for its season, and of no
+open one, is told so (`closed_here`), never sent to the next city's docks.
 Lime and Veo were left out (the owner, 2026-10-15): Lime's feed is internal-only and Veo
 publishes no data terms, so neither has terms that allow display (docs/SOURCES.md). Another
 operator is added only once its licence has been read, confirmed by the owner and recorded in
@@ -47,7 +49,7 @@ from django.utils import timezone
 from routemaker import coverage, ridetime
 from routemaker.geo import Point, haversine
 
-from . import gbfs
+from . import gbfs, presets
 
 # The largest view answered, in degrees: about 13 by 14 miles (21 by 22 km) at DC's
 # latitude, the map at about zoom 11 on a large screen. The map asks from zoom 11 in.
@@ -85,8 +87,8 @@ class Operator:
     # Its own rules let an e-bike end outside a dock, locked to a public bike rack. Read on each
     # one's site (docs/SOURCES.md), never inferred from its feed; False until read.
     outside_docks: bool = False
-    # Its own live map, for riders to open where we may not show its counts. Never read by us.
-    live_map: str | None = None
+    # The kinds of bike it has, from its own or its city's page (docs/SOURCES.md). Both until known.
+    bikes: frozenset[str] = gbfs.BOTH_BIKES
     # The months it is off the street (1 to 12). Each is our default, unmeasured: none of these
     # systems publishes its dates (docs/SOURCES.md says what each rests on).
     closed_months: frozenset[int] = frozenset()
@@ -99,17 +101,22 @@ class Operator:
     @property
     def system(self) -> gbfs.System:
         return gbfs.System(
-            self.name,
-            self.credit,
-            self.counts,
-            self.ebike_page,
-            self.id,
-            self.live_map,
-            self.outside_docks,
+            name=self.name,
+            credit=self.credit,
+            counts=self.counts,
+            ebike_page=self.ebike_page,
+            id=self.id,
+            bikes=self.bikes,
+            outside_docks=self.outside_docks,
         )
 
 
 BTS = "Bureau of Transportation Statistics"
+
+# Whether the owner has said Indego's data may be used: not yet (docs/SOURCES.md, "Indego"). True
+# turns it on, in the help pages too once they are rebuilt (docs/generator/common.py reads this
+# line). Its `licensed` in frontend/src/lib/bikeshareDocks.ts goes with it: a test holds them alike.
+INDEGO_ALLOWED = False
 
 
 def _bts(
@@ -119,6 +126,7 @@ def _bts(
     colour: str,
     area: tuple[float, float, float, float],
     closed_months: frozenset[int] = frozenset(),
+    bikes: frozenset[str] = gbfs.BOTH_BIKES,
 ) -> Operator:
     """A docked system whose docks are the Bureau's list of them: places only (Stephen,
     2026-12-27: "Generally, add every transit system and bikeshare with the map"). Each `area` is
@@ -137,6 +145,7 @@ def _bts(
         area=area,
         docks_file=f"docks-{id}.json",
         closed_months=closed_months,
+        bikes=bikes,
     )
 
 
@@ -190,9 +199,10 @@ OPERATORS: tuple[Operator, ...] = (
         # 10 mi (8 to 16 km) of room each way (our default, unmeasured).
         area=(-77.65, 37.4, -77.25, 37.7),
         docks_file="docks-rva.json",
-        # Its site's terms bar scripts, so its counts are not read; riders may look (Stephen,
-        # 2026-12-27: "Richmond does have a live map").
-        live_map="https://rvabikes.com/map",
+        # Its site's terms bar scripts, so its counts are not read. Riders may look (Stephen,
+        # 2026-12-27: "Richmond does have a live map"): the app links to its map
+        # (frontend/src/lib/bikeshareDocks.ts).
+        bikes=frozenset({presets.BIKE_EBIKE}),
     ),
     Operator(
         id="indego",
@@ -201,7 +211,7 @@ OPERATORS: tuple[Operator, ...] = (
         colour="#0b6b3a",
         discovery_url="https://gbfs.bcycle.com/2/bcycle_indego/gbfs.json",
         hosts=frozenset({"gbfs.bcycle.com"}),
-        licensed=True,  # docs/SOURCES.md, "Indego", which says what its terms rest on
+        licensed=INDEGO_ALLOWED,  # docs/SOURCES.md, "Indego"
         on_by_default=True,
         docked=True,
         credit="Indego",
@@ -219,6 +229,7 @@ OPERATORS: tuple[Operator, ...] = (
         (-76.2, 39.1, -75.95, 39.32),
         # "During peak winter months" its bikes are taken in (Chestertown Spy, 2026-09-15).
         closed_months=frozenset({12, 1, 2}),
+        bikes=frozenset({presets.BIKE_CLASSIC}),
     ),
     _bts(
         "susquecycle",
@@ -268,12 +279,23 @@ def _today() -> date:
 def offered(operator: Operator, day: date | None = None) -> bool:
     """Whether riders are shown and routed to it on `day` (today): usable, not closed for its
     season, and on this deployment's map."""
+    return _on_map(operator) and not _closed(operator, day)
+
+
+def _on_map(operator: Operator) -> bool:
     west, south, east, north = operator.area
-    return (
-        usable(operator)
-        and (day or _today()).month not in operator.closed_months
-        and coverage.inside((west + east) / 2, (south + north) / 2)
-    )
+    return usable(operator) and coverage.inside((west + east) / 2, (south + north) / 2)
+
+
+def _closed(operator: Operator, day: date | None) -> bool:
+    return (day or _today()).month in operator.closed_months
+
+
+def closed_here(point, day: date | None = None) -> Operator | None:
+    """The system closed for its season on `day` (today) whose area holds the point, where no open
+    one's does; else None."""
+    here = [o for o in OPERATORS if o.docked and _on_map(o) and _off_m(o, point) == 0.0]
+    return here[0] if here and all(_closed(o, day) for o in here) else None
 
 
 def _off_m(operator: Operator, point) -> float:
@@ -298,7 +320,7 @@ def _to_dock_m(operator: Operator, point) -> float:
 def routing_for(point, day: date | None = None) -> Operator:
     """The operator a bikeshare ride from here uses on `day` (today): the one whose area holds the
     point, by the nearest dock where two do; else the nearest one's (whose docks are then too far
-    off, and the plan says so)."""
+    off, and the plan says so). Ask `closed_here` first."""
     docked = [o for o in OPERATORS if o.docked and offered(o, day)]
     here = [o for o in docked if _off_m(o, point) == 0.0]
     if len(here) > 1:

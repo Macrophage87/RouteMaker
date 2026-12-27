@@ -49,11 +49,18 @@ export function showsBikeshare(route: Pick<RouteResponse, "bikeshare"> | null | 
   return bikeshareOf(route) !== null;
 }
 
+/** What the server cites a bikeshare system's docks by (core.micromobility's `credit`). */
+const BIKESHARE_CREDITS: ReadonlySet<string> = new Set([...KNOWN_OPERATORS.map((o) => o.name), "OpenStreetMap", "Bureau of Transportation Statistics"]);
+
 /** The route panel's credits: the route's own, and the bikeshare source citation wherever bikeshare data is shown. */
 export function routeCredits(route: Pick<RouteResponse, "attribution" | "bikeshare" | "transit">): string[] {
   const credits = [...route.attribution];
   // A transit trip's own list the schedules it uses (each system's, from systems.json) and the bikeshare of each share ride.
-  const more = [bikeshareOf(route)?.credit, ...(route.transit?.credits ?? [])];
+  const transit = route.transit?.credits ?? [];
+  const more = [bikeshareOf(route)?.credit, ...transit];
+  // A trip planned before v0.53.0 names no bikeshare: it was Capital Bikeshare, the only one then.
+  const shares = route.transit?.mode === "bikeshare-transit" && route.transit.steps.some((s) => s.mode === "bikeshare");
+  if (shares && !transit.some((c) => BIKESHARE_CREDITS.has(c))) more.push("Capital Bikeshare");
   // Once each: docks from OpenStreetMap add nothing to the map's own credit.
   for (const credit of more) if (credit && !credits.some((c) => c.includes(credit))) credits.push(credit);
   return credits;
@@ -219,7 +226,7 @@ export function bikeshareNotes(plan: BikesharePlan): { shown: string[]; detail: 
   plan.notes.forEach((note, i) => {
     const kind = plan.note_kinds?.[i];
     if (kind === "counts") {
-      // "We don't have live counts for Hershey Bike Share. No bike or no space? Press Dock not working.", in the rider's language already.
+      // "We have no live counts for Hershey Bike Share. No bike or space when you get there? Press Dock not working.", in the rider's language already.
       if (uncounted) shown.push(note);
       return;
     }

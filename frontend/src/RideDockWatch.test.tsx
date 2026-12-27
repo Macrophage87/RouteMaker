@@ -487,8 +487,8 @@ test("docks with no live counts are never watched; Dock not working at the pick-
     await toPickup(r);
     await r.wait(120);
     assert.equal(r.looked.length, 0);
-    assert.deepEqual(actions(r), ["RVA Bike Share Live Map", "Dock not working", "Got the bike"]);
-    const map = r.screen.get("link", "RVA Bike Share Live Map");
+    assert.deepEqual(actions(r), ["Live map", "Dock not working", "Got the bike"]);
+    const map = r.screen.get("link", "RVA Bike Share Live map");
     assert.deepEqual([map.getAttribute("href"), map.getAttribute("target"), map.getAttribute("rel")], ["https://rvabikes.com/map", "_blank", "noopener noreferrer"]);
     await click(r.screen.button("Dock not working"));
     await r.wait(20);

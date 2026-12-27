@@ -62,7 +62,7 @@ from decimal import Decimal, InvalidOperation
 from pathlib import Path
 from typing import Any, Protocol
 
-from . import feed_sense
+from . import feed_sense, presets
 
 logger = logging.getLogger(__name__)
 
@@ -117,6 +117,9 @@ TYPES_FEED = "vehicle_types"
 CREDIT = "Capital Bikeshare"
 
 
+BOTH_BIKES = frozenset({presets.BIKE_CLASSIC, presets.BIKE_EBIKE})
+
+
 @dataclass(frozen=True)
 class System:
     """What a plan says of the bikeshare system its docks are from (`core.micromobility`)."""
@@ -128,7 +131,8 @@ class System:
     # Its own page on where an e-bike may be left (OWNER-DECISIONS 305), where it has one.
     ebike_page: str | None = None
     id: str = "cabi"  # the operator's (`core.micromobility.OPERATORS`)
-    live_map: str | None = None  # its own live map, for riders to open
+    # The kinds of bike it has. Both where that is not known, so neither is refused.
+    bikes: frozenset[str] = BOTH_BIKES
     # Its own rules let an e-bike end outside a dock. Never inferred from its feeds: POGOH lists an
     # empty `geofencing_zones`, and its bikes go back to a dock.
     outside_docks: bool = False

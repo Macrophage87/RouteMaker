@@ -122,10 +122,12 @@ class TestPlaces:
     ) -> None:
         """Rebalance Ride needs counts, which we have not of Richmond's."""
         described = ride_places.described(tmp_path / "none.json", SUMMER)
-        areas = {o.id: list(o.area) for o in micromobility.OPERATORS}
+        areas = {o.id: list(o.area) for o in micromobility.OPERATORS if o.licensed}
         assert described["bikeshare"] == list(areas.values())
         richmond = areas["rva"]
-        assert described["rebalance"] == [areas[i] for i in ("cabi", "pogoh", "indego")]
+        assert described["rebalance"] == [
+            areas[i] for i in ("cabi", "pogoh", "indego") if i in areas
+        ]
         assert richmond[0] < -77.436 < richmond[2] and richmond[1] < 37.5407 < richmond[3]
 
     def test_a_system_closed_for_the_winter_is_not_offered_then(self, tmp_path) -> None:
@@ -133,7 +135,7 @@ class TestPlaces:
             boxes = ride_places.described(tmp_path / "none.json", day)["bikeshare"]
             return {o.id for o in micromobility.OPERATORS if list(o.area) in boxes}
 
-        everything = {o.id for o in micromobility.OPERATORS}
+        everything = {o.id for o in micromobility.OPERATORS if o.licensed}
         winter = {"chestertown", "susquecycle", "wyoways", "meadville"}
         assert offered(date(2027, 1, 15)) == everything - winter
         assert offered(date(2027, 3, 15)) == everything - (winter - {"chestertown"})

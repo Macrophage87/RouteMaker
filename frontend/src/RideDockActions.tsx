@@ -23,8 +23,15 @@ export function RideDockActions({ dock, system, onNotWorking, onGotBike }: {
     <div className="ride-dock-actions">
       {/* The service's name on its map color (Stephen, 2026-12-25), never its logo: its marks need its written permission (docs/SOURCES.md). */}
       {href && operator && (
-        <a className="ride-dock-action" style={{ background: operator.colour }} href={href} target="_blank" rel="noopener noreferrer">
-          {app ? t("{service} App", { service: operator.name }) : t("{service} Live Map", { service: operator.name })}
+        <a
+          className="ride-dock-action"
+          style={{ background: operator.colour }}
+          href={href}
+          target="_blank"
+          rel="noopener noreferrer"
+          aria-label={app ? undefined : t("{service} Live map", { service: operator.name })}
+        >
+          {app ? t("{service} App", { service: operator.name }) : t("Live map")}
         </a>
       )}
       {onNotWorking && (

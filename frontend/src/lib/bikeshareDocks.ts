@@ -95,7 +95,8 @@ export const KNOWN_OPERATORS: readonly OperatorInfo[] = [
   { id: "pogoh", name: "POGOH", initial: "P", colour: "#00416b", licensed: true, on_by_default: true, docked: true },
   // Richmond's: its docks are places from OpenStreetMap, with no counts; its own live map has them.
   { id: "rva", name: "RVA Bike Share", initial: "R", colour: "#5b21b6", licensed: true, on_by_default: true, docked: true, live_map: "https://rvabikes.com/map" },
-  { id: "indego", name: "Indego", initial: "I", colour: "#0b6b3a", licensed: true, on_by_default: true, docked: true },
+  // Held until the owner answers on its data (core.micromobility INDEGO_ALLOWED; docs/SOURCES.md, "Indego").
+  { id: "indego", name: "Indego", initial: "I", colour: "#0b6b3a", licensed: false, on_by_default: true, docked: true },
   // Smaller systems (v0.53.0): places from the Bureau of Transportation Statistics, with no counts.
   { id: "danville", name: "Danville Rides", initial: "D", colour: "#1d4ed8", licensed: true, on_by_default: true, docked: true },
   { id: "chestertown", name: "Chestertown Bike Share", initial: "T", colour: "#9d174d", licensed: true, on_by_default: true, docked: true },
@@ -185,7 +186,6 @@ export function parseDocks(value: unknown): DocksAnswer | null {
       licensed: o.licensed === true,
       on_by_default: o.on_by_default === true,
       docked: o.docked === true,
-      ...(typeof o.live_map === "string" && o.live_map.startsWith("https://") ? { live_map: o.live_map } : {}),
     })),
     credit: Array.isArray(body.credit) ? body.credit.filter((c): c is string => typeof c === "string") : [],
   };
@@ -325,7 +325,7 @@ export function freeBikeCard(bike: FreeBike, operators: readonly OperatorInfo[],
 export const DOCKS_UNAVAILABLE = t("Bikeshare docks are unavailable for now; the map tries again in a minute.");
 export const DOCKS_ZOOM_IN = t("Zoom in to see bikeshare docks.");
 export const DOCKS_ALL_OFF = t("Bikeshare docks are off: switch them on to see the bikes.");
-export const DOCKS_HINT = t("Bikeshare docks and e-bikes. On in the bikeshare ride types.");
+export const DOCKS_HINT = t("On in the bikeshare ride types.");
 export const DOCKS_SECTION_TITLE = t("Bikeshare and e-bikes");
 
 /** The section's status line. */
@@ -369,6 +369,9 @@ const shown = (n: number | null) => (n === null ? "?" : String(n));
 export const dockKey = (dock: Pick<DockInfo, "operator" | "id">): string => `${dock.operator ?? "cabi"}:${dock.id}`;
 
 /** Each dock's operator as a number (its place in `operators`), so a count bubble keeps its docks' colour. */
+/** A dock of a system we have no counts of: its dot alone, with no label of question marks. */
+const uncounted = (d: DockInfo) => !d.closed && d.classic === null && d.ebikes === null && d.docks === null;
+
 const operatorIndex = (operators: readonly OperatorInfo[], id: string | undefined) => Math.max(0, operators.findIndex((o) => o.id === (id ?? "cabi")));
 
 export function docksGeoJson(docks: readonly DockInfo[], operators: readonly OperatorInfo[] = KNOWN_OPERATORS): object {
@@ -376,7 +379,7 @@ export function docksGeoJson(docks: readonly DockInfo[], operators: readonly Ope
     type: "FeatureCollection",
     features: docks.map((d) => ({
       type: "Feature",
-      properties: { id: dockKey(d), o: operatorIndex(operators, d.operator), c: shown(d.classic), e: shown(d.ebikes), d: shown(d.docks), closed: d.closed },
+      properties: { id: dockKey(d), o: operatorIndex(operators, d.operator), c: shown(d.classic), e: shown(d.ebikes), d: shown(d.docks), closed: d.closed, uncounted: uncounted(d) },
       geometry: { type: "Point", coordinates: [d.lon, d.lat] },
     })),
   };
@@ -454,7 +457,7 @@ export function docksLayers(operators: readonly OperatorInfo[] = KNOWN_OPERATORS
       id: DOCK_LABELS,
       type: "symbol",
       source: DOCKS_SOURCE,
-      filter: notCluster,
+      filter: ["all", notCluster, ["!", ["get", "uncounted"]]],
       minzoom: DOCK_LABELS_ZOOM,
       layout: {
         "text-field": ["case", ["get", "closed"], ["format", closedLabel(), {}], ["format", ...sign(BIKE_ICON, "c"), ...sign(BOLT_ICON, "e"), ...sign(SPACE_ICON, "d")]],

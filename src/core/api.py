@@ -2840,7 +2840,7 @@ class BikesharePlanOut(Schema):
             " one that needs bikes (at most 1/4 full)."
         ),
     )
-    ending: EndingName
+    ending: EndingName = Field(description="With stops, the last trip's; `endings` too.")
     start: BikeshareStopOut
     end: BikeshareStopOut
     walk_start: BikeshareWalkOut | None
@@ -6340,9 +6340,6 @@ class OperatorOut(Schema):
     licensed: bool = Field(description="False: its feed licence is not yet recorded; not shown.")
     on_by_default: bool
     docked: bool
-    live_map: str | None = Field(
-        default=None, description="Its own live map, where we may not show its counts."
-    )
 
 
 class DocksOut(Schema):
@@ -6429,7 +6426,6 @@ def bikeshare_docks(request, params: Query[DocksIn], response: HttpResponse):
                     "licensed": micromobility.usable(o),
                     "on_by_default": o.on_by_default,
                     "docked": o.docked,
-                    "live_map": o.live_map,
                 }
                 for o in micromobility.OPERATORS
             ],
@@ -6509,6 +6505,9 @@ def _bikeshare_body(body: RouteIn, started: float | None) -> dict:
 
     def docks_from(point: list[float]) -> gbfs.Snapshot:
         # The system local to where the ride starts: one system for a ride's both ends.
+        closed = micromobility.closed_here(point)
+        if closed is not None:
+            raise bikeshare.NoBikeshare(bikeshare.closed_said(closed.system))
         return gbfs.without_stations(micromobility.snapshot_for(point), body.avoid_stations)
 
     services = bikeshare.RoutingServices(
@@ -6542,7 +6541,8 @@ def _bikeshare_body(body: RouteIn, started: float | None) -> dict:
             body.points[number],
             body.points[number + 1],
             bike,
-            body.ending or bikeshare.ENDING_DOCK,
+            # Left outside a dock at the destination alone: at a stop the bike goes back to one.
+            (body.ending if number == last else None) or bikeshare.ENDING_DOCK,
             docks_from(body.points[number]),
             services,
             profile.speed_kmh,
@@ -6561,6 +6561,7 @@ def _bikeshare_body(body: RouteIn, started: float | None) -> dict:
     # planned again from the stop when the rider gets there (the bikes and docks free then).
     later = []
     note = None
+    final = None  # the trip to the destination, where the bike may be left outside a dock
     for number in range(1, last + 1):
         # A later trip is a preview, planned again at its stop: one that cannot be planned now
         # never refuses the trip whose first leg was found (the 2026-11-07 review).
@@ -6578,6 +6579,8 @@ def _bikeshare_body(body: RouteIn, started: float | None) -> dict:
             )
             note = LATER_NOT_PLANNED.format(stop=number)
             break
+        if number == last:
+            final = plan
         later.append(
             {
                 "stop": number,
@@ -6599,6 +6602,16 @@ def _bikeshare_body(body: RouteIn, started: float | None) -> dict:
             continue
         # Pick-up and drop-off pairs are the first trip's alone: none offered for the whole trip.
         share["options"] = []
+        # Where the bike is left is the last trip's: its choice, its fee or why not. Nothing of it
+        # is known while that trip is not planned.
+        if final is None:
+            share["endings"] = [e for e in share["endings"] if e["kind"] == bikeshare.ENDING_DOCK]
+        else:
+            share["ending"], share["endings"] = final["ending"], final["endings"]
+            said = zip(final["notes"], final["note_kinds"], strict=True)
+            outside = [text for text, kind in said if kind == "outside"]
+            share["notes"] = outside + share["notes"]
+            share["note_kinds"] = ["outside"] * len(outside) + share["note_kinds"]
         share["later"] = later
         share["later_note"] = note
         share["trip_total_s"] = None if note else round(share["total_s"] + later_total, 1)

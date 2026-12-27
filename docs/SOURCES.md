@@ -1272,6 +1272,11 @@ No credit: nothing from these is used.
   docks and say so, and Dock not working moves the rider to the next closest one. Riders get a link
   to the system's own live map, <https://rvabikes.com/map>, which opens on its site: it is not framed,
   fetched or copied here.
+- Its bikes are all e-bikes, so a classic bike is refused there: "a fleet of 300 pedal assisted electric
+  bikes" (City of Richmond, 2023-08-18,
+  <https://rva.gov/press-releases-and-announcements-public-works/news/rva-bikeshare-program-returns-august-21>;
+  the U.S. DOT has the same, <https://www.itskrs.its.dot.gov/2023-b01738>). Nothing newer was found. Not
+  read from the operator's site.
 - Publisher: OpenStreetMap contributors. RVA Bike Share is named in text only, as a description:
   no logo, no wording of affiliation or endorsement.
 - Licence: ODbL 1.0 (<https://www.openstreetmap.org/copyright>), locations only. The operator's own
@@ -1281,6 +1286,11 @@ No credit: nothing from these is used.
 - Records: docs/OPERATIONS.md, "Bikeshare feeds" and "Refreshing the places after a map rebuild".
 
 ## Indego
+
+**Held (2026-12-27): not used until the owner says its data may be.** Nothing asks for it, and no
+rider sees it. To turn it on: `INDEGO_ALLOWED` in `src/core/micromobility.py`, `licensed` of its row in
+`frontend/src/lib/bikeshareDocks.ts`, then rebuild the help pages, and record the owner's answer here.
+What follows is how it works once on.
 
 - Credit: `Indego`
 - Dataset: station information and station status from Indego's GBFS 2.1 feed, Philadelphia
@@ -1319,7 +1329,17 @@ No credit: nothing from these is used.
   | WYOways, Wyomissing, PA | 4 | | December to March: "closed for the Season" on its page, read 2026-12-24, with no dates |
   | Meadville Bikeshare, PA | 8 | Oil Heritage, Clarion, Buhl Park, Conneaut Lake and Lake Wilhelm: one dock each, too far off to ride between | December to March: April to November in a Shared-Use Mobility Center case study (2022, revised 2025) |
 
-  A closed system is not on the map, in the ride types or in routes. Eight of Lancaster's docks are
+  A closed system is not on the map, in the ride types or in routes; a trip from its area is told it is
+  closed for the season, with no dates.
+
+  Kinds of bike, from each one's page (read 2026-12-27). A kind a system is known not to have is refused;
+  where its page does not say, both are accepted:
+  - Chestertown: classic only, "10 pedal bikes" (<https://www.tandem-mobility.com/bikeshare-town-of-chestertown>).
+  - Lancaster: both, with a rate for each (<https://www.tandem-mobility.com/bike-it-lancaster>).
+  - Not said: Danville, SusqueCycle, Hershey and WYOways (`danville`, `susquecycle`, `hershey-bikes` and
+    `wyoways` on the same site), and Meadville (<https://www.catabus.org/bike-share>).
+
+  Eight of Lancaster's docks are
   over 500 ft (150 m) from any in the city's own map layer; its operator lists them, so they are kept.
 - Publisher: the Bureau of Transportation Statistics, U.S. Department of Transportation. The systems
   are named in text only: no logo, no wording of affiliation or endorsement.

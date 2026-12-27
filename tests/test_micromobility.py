@@ -38,7 +38,10 @@ def test_every_system_is_on_by_default():
     # POGOH is CC BY 4.0 (the owner, 2026-12-19), with Capital Bikeshare's defaults: one switch.
     ids = ["cabi", "pogoh", "rva", "indego", *BTS]
     assert [o.id for o in micromobility.OPERATORS] == ids
-    assert [o.id for o in micromobility.OPERATORS if micromobility.usable(o)] == ids
+    # Indego waits for the owner's word on its data (docs/SOURCES.md, "Indego").
+    held = [] if micromobility.INDEGO_ALLOWED else ["indego"]
+    usable = [o.id for o in micromobility.OPERATORS if micromobility.usable(o)]
+    assert usable == [i for i in ids if i not in held]
     assert [o.id for o in micromobility.OPERATORS if o.on_by_default] == ids
     pogoh = micromobility.BY_ID["pogoh"]
     assert pogoh.credit == "POGOH" and pogoh.docked
@@ -107,8 +110,8 @@ def test_the_front_end_knows_the_same_operators():
     text = (REPO / "frontend" / "src" / "lib" / "bikeshareDocks.ts").read_text()
     block = re.search(r"KNOWN_OPERATORS: readonly OperatorInfo\[\] = \[(.*?)\n\];", text, re.S)
     assert block, "KNOWN_OPERATORS not found"
-    maps = dict(re.findall(r'id: "([^"]+)".*?live_map: "([^"]+)"', block.group(1)))
-    assert maps == {o.id: o.live_map for o in micromobility.OPERATORS if o.live_map}
+    licensed = dict(re.findall(r'id: "([^"]+)".*?licensed: (true|false)', block.group(1)))
+    assert licensed == {o.id: str(o.licensed).lower() for o in micromobility.OPERATORS}
     known = re.findall(
         r'id: "([^"]+)", name: "([^"]+)", initial: "([^"]+)", colour: "([^"]+)"', block.group(1)
     )
@@ -227,9 +230,6 @@ def test_the_endpoint_answers_the_view(client, feeds):
         "lancaster": ("Bike It Lancaster", "L", "#9a3412"),
         "wyoways": ("WYOways", "W", "#3730a3"),
         "meadville": ("Meadville Bikeshare", "M", "#3f6212"),
-    }
-    assert {k: o["live_map"] for k, o in ops.items() if o["live_map"]} == {
-        "rva": "https://rvabikes.com/map"
     }
 
 

@@ -182,3 +182,8 @@ export function listPoint(action: StationAction, points: readonly LonLat[]): Lon
   if (action === "pickup") return points.length >= 1 ? points[0]! : null;
   return points.length >= 2 ? points[points.length - 1]! : null;
 }
+
+/** Whether there are stations to choose from: not where the plan's system has no live counts to list them by. */
+export function hasStationLists(plan: { counts_published?: boolean } | null): boolean {
+  return plan?.counts_published !== false;
+}

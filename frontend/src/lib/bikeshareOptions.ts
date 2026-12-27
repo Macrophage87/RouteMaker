@@ -120,20 +120,23 @@ export function optionFacts(option: BikeshareOption, plan: BikesharePlan, picked
     name: loose ? looseName.charAt(0).toUpperCase() + looseName.slice(1) : pickup.name,
     total: formatDuration(picked ? plan.total_s : option.total_s),
     walk: walkS > 0 ? formatDuration(walkS) : null,
-    bikes: loose ? null : bikesWords(start.availability === "unknown" ? null : (start.bikes_available ?? null), plan.bike === "ebike"),
+    // With no counts of the system the plan's note says so, once.
+    bikes: loose || plan.counts_published === false ? null : bikesWords(start.availability === "unknown" ? null : (start.bikes_available ?? null), plan.bike === "ebike"),
     ride: formatDuration(picked ? plan.ride_s : Math.max(0, option.total_s - pickup.walk_s - dropoff.walk_s - docks)),
     distance: formatDistance(picked ? plan.ride_m : option.ride_m),
     estimated: !picked && option.estimated,
     end: [
-      ...(dropoff.kind === "dock" ? [t("Return at {dock}", { dock: dropoff.name })] : [t("Leave at your destination"), t("Extra fee")]),
+      ...(dropoff.kind === "dock" ? [t("Return at {dock}", { dock: dropoff.name })] : [t("Leave at your destination, extra fee")]),
       ...(onward ? [t("{distance} to your destination", { distance: formatDistance(endM) })] : []),
     ],
   };
 }
 
-/** Every option leaves the bike at one place: said once, above them. */
-export function sameEnd(options: readonly BikeshareOption[]): boolean {
-  return options.every((o) => o.ending === options[0].ending && o.dropoff_station === options[0].dropoff_station);
+/** Where every option that ends at a dock returns the bike to the same one, its place in the list (the picked one's, if it can be): said once, above them. Else -1. */
+export function sharedEnd(options: readonly BikeshareOption[], picked: number): number {
+  const docked = options.filter((o) => o.ending === "dock");
+  if (docked.length === 0 || docked.some((o) => o.dropoff_station !== docked[0].dropoff_station)) return -1;
+  return options[picked]?.ending === "dock" ? picked : options.indexOf(docked[0]);
 }
 
 /** A lettered option's name, as the map's pin says it: "B: <the option's text>". */

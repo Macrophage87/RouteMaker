@@ -2,7 +2,7 @@
 """
 
 import sources
-from common import VERSION, next_map, page
+from common import INDEGO, VERSION, next_map, page
 from figures import acknowledgements as fig
 
 INTRO = f"""
@@ -124,6 +124,10 @@ change by the hour.</li>
 </ul>
 """
 
+INDEGO_ROW = """<tr><th scope="row"><a href="https://www.rideindego.com/">Indego</a></th><td>Live docks and bikes in Philadelphia; the link that opens its app at a dock
+(<a href="https://gbfs.bcycle.com/2/bcycle_indego/gbfs.json">live bikeshare feed, GBFS</a>)</td><td>Public feed; no license stated</td></tr>
+""" if INDEGO else ""
+
 LIVE = f"""<h2 id="live">Live and transit data</h2>
 <p>Live closures, bikeshare, transit and park alerts come from the agencies that run them.</p>
 <div class="table-wrap" tabindex="0" role="region" aria-label="Live and transit data">
@@ -134,9 +138,7 @@ LIVE = f"""<h2 id="live">Live and transit data</h2>
 <tr><th scope="row"><a href="https://capitalbikeshare.com/system-data">Capital Bikeshare</a></th><td>Live docks, bikes and e-bikes; the link that opens its app at a dock; trip history, for the popular bike corridors on the map</td><td><a href="https://capitalbikeshare.com/data-license-agreement">Data License Agreement</a></td></tr>
 <tr><th scope="row"><a href="https://pogoh.com/">POGOH</a></th><td>Live docks and bikes in Pittsburgh
 (<a href="https://pittsburgh.publicbikesystem.net/customer/gbfs/v2/gbfs.json">live bikeshare feed, GBFS</a>)</td><td><a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a></td></tr>
-<tr><th scope="row"><a href="https://www.rideindego.com/">Indego</a></th><td>Live docks and bikes in Philadelphia; the link that opens its app at a dock
-(<a href="https://gbfs.bcycle.com/2/bcycle_indego/gbfs.json">live bikeshare feed, GBFS</a>)</td><td>Public feed; no license stated</td></tr>
-<tr><th scope="row"><a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a></th><td>Where RVA Bike Share's docks are in Richmond, without live counts</td><td><a href="https://opendatacommons.org/licenses/odbl/1-0/">ODbL 1.0</a></td></tr>
+{INDEGO_ROW}<tr><th scope="row"><a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a></th><td>Where RVA Bike Share's docks are in Richmond, without live counts</td><td><a href="https://opendatacommons.org/licenses/odbl/1-0/">ODbL 1.0</a></td></tr>
 <tr><th scope="row"><a href="https://data.bts.gov/d/7m5x-ubud">Bureau of Transportation Statistics</a></th><td>Where the docks are, without live counts, of Danville Rides, Chestertown Bike Share, SusqueCycle, Hershey Bike Share, Bike It Lancaster, WYOways and Meadville Bikeshare</td><td>Public domain</td></tr>
 <tr><th scope="row"><a href="https://developer.wmata.com/">WMATA</a></th><td>Metro and Metrobus timetables, arrivals, incidents, elevator outages</td><td><a href="https://developer.wmata.com/license">Transit Data Terms of Use</a></td></tr>
 <tr><th scope="row"><a href="https://www.mta.maryland.gov/developer-resources">Maryland Transit Administration</a></th><td>MARC, Light RailLink, Metro SubwayLink, LocalLink and Commuter Bus timetables; MARC's live arrivals</td><td><a href="https://www.mta.maryland.gov/terms-conditions">MTA terms</a></td></tr>

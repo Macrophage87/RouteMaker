@@ -13,7 +13,7 @@ from pathlib import Path
 
 import pytest
 
-from core import bikeshare, gbfs, micromobility, no_parking, presets, transit
+from core import bikeshare, gbfs, micromobility, no_parking, presets, routing, transit
 from core.bikeshare import ENDING_DOCK, ENDING_OUTSIDE, NoBikeshare, WalkLeg
 from routemaker import lang
 
@@ -539,6 +539,19 @@ def test_an_outside_ending_goes_to_the_destination_and_says_what_to_know() -> No
     # And the dock ending is still on offer beside it, as the last option.
     assert next(e for e in plan["endings"] if e["kind"] == "dock")["offered"]
     assert plan["options"][-1]["ending"] == "dock" and plan["options"][-1]["dropoff_station"]
+
+
+@pytest.mark.parametrize("error", [routing.RouterUnavailable, routing.DeadlineExceeded])
+def test_a_walk_the_router_does_not_answer_costs_the_dock_option_never_the_plan(error) -> None:
+    class Slow(FakeServices):
+        def walk(self, a, b):
+            if b == NEAR_DUPONT and a != UNION:
+                raise error("no answer in time")
+            return super().walk(a, b)
+
+    plan = run(UNION, NEAR_DUPONT, bike="ebike", ending=ENDING_OUTSIDE, services=Slow())[0]
+    assert plan["bikeshare"]["ending"] == "outside_dock"
+    assert {o["ending"] for o in plan["bikeshare"]["options"]} == {"outside_dock"}
 
 
 def test_a_listed_but_empty_zone_feed_never_lets_a_docks_only_system_end_outside() -> None:

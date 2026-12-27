@@ -4300,7 +4300,6 @@ def plan_bikeshare(
         notes.append(
             t("Bike and dock availability is unknown right now: the nearest docks are used.")
         )
-    notes += [bikeshare.no_counts_said(s.system) for s in systems if not s.system.counts]
     # Bikeshare directly there first, so its ride has the router before anything else.
     direct = _share_direct(start, end, services, snapshot, party, bike)
     near_start, more_start = _candidates(
@@ -4350,6 +4349,10 @@ def plan_bikeshare(
     if walk_offered(start, end, walk_s(start, end), others):
         walk = _walk_whole(start, end, services)
     if direct is None and not found and not hops and walk is None:
+        for system in systems:
+            refused = bikeshare.no_such_bike(system.system, bike)
+            if refused is not None:
+                raise NoTransit(refused)
         if bike == presets.BIKE_EBIKE:
             raise NoTransit(
                 t(
@@ -5027,6 +5030,14 @@ def block(
     blackout = blackout_day(plan.moment) if plan.mode == presets.BIKE_TRANSIT else None
     if parked_for_metro_ban(option, blackout):
         notes = [note for note in notes if note != blackout_words(blackout)]
+    # The bikeshare systems this trip rides, each ride's own (a train between two cities can use
+    # both's): their credit, and what to know where we have no counts of them.
+    shared = dict.fromkeys(
+        micromobility.routing_for(leg.coordinates[-1], plan.when.service_day).system
+        for leg in option.legs
+        if leg.mode == SHARE and leg.coordinates
+    )
+    notes = notes + [bikeshare.no_counts_said(system) for system in shared if not system.counts]
     steps = []
     last_index = len(option.legs) - 1
     for index, leg in enumerate(option.legs):
@@ -5131,12 +5142,7 @@ def block(
         "live_times": live_times,
         "credits": [
             *(plan.credits[name] for name in used if plan.credits.get(name)),
-            # Each bikeshare ride's own system: a train between two cities can use both's.
-            *dict.fromkeys(
-                micromobility.routing_for(leg.coordinates[-1], plan.when.service_day).credit
-                for leg in option.legs
-                if leg.mode == SHARE and leg.coordinates
-            ),
+            *dict.fromkeys(system.credit for system in shared),
         ],
         "departure": departure(plan),
     }

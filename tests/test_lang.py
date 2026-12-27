@@ -96,7 +96,6 @@ def built_keys() -> set[str]:
     keys.add(trail_words.NATURAL_WORDS)
     # Why a chosen dock is refused, worded in the rider's language (the 2026-12-02 review, A4).
     keys |= set(bikeshare.WHY_NOT_WORDS)
-    keys |= {bikeshare.NO_COUNTS_NOTE, bikeshare.MAP_HAS_COUNTS_NOTE}
     return keys
 
 
@@ -438,12 +437,12 @@ class TestTransitAndBikeshareSteps:
         start = bikeshare.Pick("dock", "4th & E St NW", 0.0, 0.0, status=Status())
         end = bikeshare.Pick("dock", "Union Station", 0.0, 0.0, status=Status())
         walk = bikeshare.WalkLeg([], 400.0, 300.0)
-        english = bikeshare._start_step(start, "classic", walk, None)
+        english = bikeshare._start_step(start, "classic", walk)
         assert english == (
             "Walk 0.2 mi (0.4 km) to the dock at 4th & E St NW, take a classic bike (5 available)."
         )
         with lang.speaking("es"):
-            assert bikeshare._start_step(start, "classic", walk, None) == (
+            assert bikeshare._start_step(start, "classic", walk) == (
                 "Camine 0.2 mi (0.4 km) hasta la estación 4th & E St NW, tome una bicicleta"
                 " clásica (5 disponibles)."
             )

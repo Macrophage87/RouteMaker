@@ -6,7 +6,7 @@
  * dotted line.
  */
 import { useId } from "react";
-import type { BikesharePlan } from "./lib/api.ts";
+import type { BikeshareEnding, BikesharePlan } from "./lib/api.ts";
 import type { Ending } from "./lib/dials.ts";
 import {
   WALK_CASING,
@@ -45,7 +45,8 @@ export function BikeshareSummary({
   // Go's options list holds both endings (one control per feature); a trip with stops has no list.
   const choice = hasEndingChoice(plan) && !(go && plan.options?.length);
   const { shown, detail } = bikeshareNotes(plan);
-  const saidAbove = (text: string) => shown.includes(text);
+  // The dock's own words are the trip's steps, above.
+  const hinted = (ending: BikeshareEnding) => ending.kind === "outside_dock" && !shown.includes(ending.text);
   const rows = go
     ? [
         { label: t("Bike"), value: plan.bike === "ebike" ? t("E-bike") : t("Classic") },
@@ -72,6 +73,31 @@ export function BikeshareSummary({
           </ol>
           <BikeshareNotes plan={plan} />
         </>
+      )}
+      {choice && (
+        <fieldset className="bikeshare-endings">
+          <legend>{t("Where the ride ends")}</legend>
+          {offered.map((ending) => (
+            <div key={ending.kind}>
+              <label className="toggle">
+                <input
+                  type="radio"
+                  name={`${id}-ending`}
+                  checked={asked ? ending.kind === asked : ending.chosen}
+                  onChange={() => onEnding(ending.kind)}
+                  aria-describedby={!hinted(ending) ? undefined : `${id}-${ending.kind}`}
+                />
+                <span>{endingLabel(ending.kind)}</span>
+              </label>
+              {/* Beside the label, not in it: it can hold a link. */}
+              {hinted(ending) && (
+                <p id={`${id}-${ending.kind}`} className="hint">
+                  <Words text={ending.text} />
+                </p>
+              )}
+            </div>
+          ))}
+        </fieldset>
       )}
       {(plan.later ?? []).map((trip) => (
         <section key={trip.stop} className="bikeshare-later" aria-labelledby={`${id}-later-${trip.stop}`}>
@@ -121,33 +147,7 @@ export function BikeshareSummary({
           </li>
         )}
       </ul>
-      {choice ? (
-        <fieldset className="bikeshare-endings">
-          <legend>{t("Where the ride ends")}</legend>
-          {offered.map((ending) => (
-            <div key={ending.kind}>
-              <label className="toggle">
-                <input
-                  type="radio"
-                  name={`${id}-ending`}
-                  checked={asked ? ending.kind === asked : ending.chosen}
-                  onChange={() => onEnding(ending.kind)}
-                  aria-describedby={saidAbove(ending.text) ? undefined : `${id}-${ending.kind}`}
-                />
-                <span>{endingLabel(ending.kind)}</span>
-              </label>
-              {/* Beside the label, not in it: it can hold a link. */}
-              {!saidAbove(ending.text) && (
-                <p id={`${id}-${ending.kind}`} className="hint">
-                  <Words text={ending.text} />
-                </p>
-              )}
-            </div>
-          ))}
-        </fieldset>
-      ) : (
-        !go && <p className="hint bikeshare-ending">{offered[0]?.text}</p>
-      )}
+      {!choice && !go && <p className="hint bikeshare-ending">{offered[0]?.text}</p>}
       {declined.map((ending) => (
         <p key={ending.kind} className="hint bikeshare-ending-declined">
           <Words text={ending.reason_text ?? ""} />

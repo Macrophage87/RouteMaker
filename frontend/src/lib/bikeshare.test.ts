@@ -155,6 +155,22 @@ test("the plan's own panel prints the plan's credit, and the app's route credit 
   assert.doesNotMatch(app, /route\.attribution\.join/);
 });
 
+test("a bikeshare + transit trip planned before each system was named still credits Capital Bikeshare", () => {
+  const credits = (mode: string, step: string, cited: string[]) => routeCredits({ attribution: ["OpenStreetMap"], bikeshare: null, transit: { mode, steps: [{ mode: step }], credits: cited } } as never);
+  assert.deepEqual(credits("bikeshare-transit", "bikeshare", ["WMATA"]), ["OpenStreetMap", "WMATA", "Capital Bikeshare"]);
+  for (const cited of ["Capital Bikeshare", "POGOH"]) assert.deepEqual(credits("bikeshare-transit", "bikeshare", ["WMATA", cited]), ["OpenStreetMap", "WMATA", cited]);
+  assert.deepEqual(credits("bikeshare-transit", "bikeshare", ["OpenStreetMap"]), ["OpenStreetMap"], "Richmond's");
+  assert.deepEqual(credits("bikeshare-transit", "walk", ["WMATA"]), ["OpenStreetMap", "WMATA"], "no share ride");
+});
+
+test("the live map link's name has the words it shows, in every language", async () => {
+  const codes = ["am", "ar", "bn", "es", "fa", "fr", "hi", "ht", "id", "ja", "ko", "ps", "pt", "ru", "th", "ti", "tr", "vi", "yue", "zh"];
+  for (const code of codes) {
+    const words = Object.values(await import(`../i18n/${code}.ts`)).find((v): v is Record<string, string> => !!v && typeof v === "object" && "Live map" in v)!;
+    assert.ok(words["{service} Live map"].includes(words["Live map"]), code);
+  }
+});
+
 test("the map's credit is not part of the always-on credits, which would cite data not shown", () => {
   const style = read("lib/mapStyle.ts");
   assert.doesNotMatch(style, /Capital Bikeshare/);

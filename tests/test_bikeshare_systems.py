@@ -85,7 +85,6 @@ def test_a_system_whose_docks_cannot_be_read_does_not_win_the_overlap(monkeypatc
         (UNION, "cabi"),
         (PITTSBURGH, "pogoh"),
         (CAPITOL, "rva"),
-        (PHILADELPHIA, "indego"),
         # Outside every area: the nearest one's, whose docks are then too far off.
         (BALTIMORE, "cabi"),
         ([-77.46, 38.0], "rva"),
@@ -202,7 +201,7 @@ def richmond(monkeypatch, segment_schemas):
 
 
 def asked(**extra) -> dict:
-    return {"points": [CAPITOL, FAN], "preset": "bikeshare", "bike": "classic", **extra}
+    return {"points": [CAPITOL, FAN], "preset": "bikeshare", "bike": "ebike", **extra}
 
 
 @db
@@ -218,12 +217,15 @@ class TestRichmond:
         assert {plan["start"]["station_id"], plan["end"]["station_id"]} <= ids
         assert plan["availability"] == "unknown" and plan["counts_published"] is False
         said = (
-            "We can't show live counts for RVA Bike Share; its map has them. No bike or no space? "
+            "We have no live counts for RVA Bike Share. No bike or space when you get there? "
             "Press Dock not working."
         )
         assert plan["operator"] == "rva"
         assert plan["notes"][plan["note_kinds"].index("counts")] == said
         assert not any("could not be" in note for note in plan["notes"])
+        # Said once: the steps have no "(availability unknown)".
+        assert not any("unknown" in step["text"] for step in plan["steps"])
+        assert plan["steps"][0]["text"].endswith(", take an e-bike.")
         # Its docks are OpenStreetMap's, which the map already credits.
         assert plan["credit"] == "OpenStreetMap"
         assert "Capital Bikeshare" not in json.dumps(data)
@@ -231,10 +233,9 @@ class TestRichmond:
 
     def test_the_note_is_in_the_riders_language(self, client, richmond) -> None:
         plan = post(client, asked(lang="es")).json()["bikeshare"]
-        said = lang.catalog("es")[bikeshare.MAP_HAS_COUNTS_NOTE].replace(
-            "{system}", "RVA Bike Share"
-        )
-        assert said in plan["notes"]
+        with lang.speaking("es"):
+            said = bikeshare.no_counts_said(rva().system)
+        assert "RVA Bike Share" in said and "live counts" not in said and said in plan["notes"]
 
     def test_dock_not_working_moves_the_pick_up_to_the_next_closest(self, client, richmond) -> None:
         nearest = [s.station_id for s in by_distance(CAPITOL)]
@@ -258,9 +259,15 @@ class TestRichmond:
         response = post(client, {"points": [CAPITOL], "preset": "rebalance"})
         assert response.status_code == 422 and response.json()["code"] == "no_bikeshare"
         assert response.json()["error"] == (
-            "We don't have live counts for RVA Bike Share, so there is no telling which stations "
-            "are crowded. Try Bikeshare."
+            "Rebalance Ride needs live counts, and we have none for RVA Bike Share. Try Bikeshare."
         )
+
+    def test_a_classic_bike_is_refused_plainly_where_there_is_none(self, client, richmond) -> None:
+        response = post(client, asked(bike="classic"))
+        assert response.status_code == 422 and response.json() == {
+            "error": "RVA Bike Share has only e-bikes. Try Bikeshare e-bike.",
+            "code": "no_bikeshare",
+        }
 
     def test_the_station_list_says_there_are_no_counts(self, client, richmond) -> None:
         response = client.post(
@@ -302,7 +309,7 @@ class TestHershey:
             "Hummelstown Square",
         )
         said = (
-            "We don't have live counts for Hershey Bike Share. No bike or no space? "
+            "We have no live counts for Hershey Bike Share. No bike or space when you get there? "
             "Press Dock not working."
         )
         assert said in plan["notes"] and plan["operator"] == "hershey"
@@ -322,6 +329,72 @@ class TestHershey:
         view = {"bbox": "-76.89,40.20,-76.65,40.30"}
         data = client.get("/api/bikeshare/docks", view).json()
         assert {d["operator"] for d in data["docks"]} == {"hershey"}
+
+
+# --- Closed for the season, and the kinds of bike ---------------------------------------------
+
+READING = [-75.965, 40.33]
+HARRISBURG = [-76.8844, 40.2606]
+CHESTERTOWN = [-76.066, 39.21]
+MEADVILLE = [-80.15, 41.638]
+
+
+@db
+class TestClosedForTheSeason:
+    @pytest.fixture(autouse=True)
+    def winter(self, monkeypatch, weekday_clock, richmond) -> None:
+        now = datetime(2027, 1, 15, 12, 0, tzinfo=ridetime.ZONE)
+        monkeypatch.setattr(micromobility.timezone, "now", lambda: now)
+
+    @pytest.mark.parametrize(
+        ("start", "name"),
+        [
+            (READING, "WYOways"),
+            (HARRISBURG, "SusqueCycle"),
+            (CHESTERTOWN, "Chestertown Bike Share"),
+            (MEADVILLE, "Meadville Bikeshare"),
+        ],
+    )
+    @pytest.mark.parametrize("preset", ["bikeshare", "rebalance"])
+    def test_a_trip_from_there_is_told_so_and_no_other_citys_docks_are_looked_for(
+        self, client, start, name, preset
+    ) -> None:
+        points = [start] if preset == "rebalance" else [start, [start[0] + 0.01, start[1]]]
+        response = post(client, {"points": points, "preset": preset})
+        assert response.status_code == 422, response.content
+        assert response.json()["error"] == f"{name} is closed for the season."
+
+    def test_where_an_open_system_is_too_the_open_one_is_used(self) -> None:
+        between = [-76.75, 40.265]
+        assert micromobility.closed_here(between) is None
+        assert micromobility.routing_for(between).id == "hershey"
+
+    def test_it_is_open_again_in_its_season(self) -> None:
+        assert micromobility.closed_here(READING).id == "wyoways"
+        assert micromobility.closed_here(READING, date(2027, 6, 1)) is None
+
+
+def kinds() -> dict[str, set[str]]:
+    return {o.id: set(o.bikes) for o in micromobility.OPERATORS if len(o.bikes) == 1}
+
+
+def test_the_kinds_of_bike_known_and_either_accepted_where_they_are_not() -> None:
+    """docs/SOURCES.md says where each is read."""
+    assert kinds() == {"rva": {"ebike"}, "chestertown": {"classic"}}
+    for operator in micromobility.OPERATORS:
+        for bike in ("classic", "ebike"):
+            refused = bikeshare.no_such_bike(operator.system, bike)
+            assert (refused is None) is (bike in operator.bikes)
+    chestertown = micromobility.BY_ID["chestertown"].system
+    assert bikeshare.no_such_bike(chestertown, "ebike") == (
+        "Chestertown Bike Share has only classic bikes. Try Bikeshare."
+    )
+
+
+def test_a_transit_trip_takes_only_a_kind_the_system_has() -> None:
+    near = (1500.0, 1500.0, 1)
+    assert transit._docks(CAPITOL, FAN, rva(), *near, "classic") is None
+    assert transit._docks(CAPITOL, FAN, rva(), *near, "ebike") is not None
 
 
 # --- Indego -----------------------------------------------------------------------------------
@@ -358,6 +431,29 @@ def indego_feed(url: str, timeout: float) -> bytes:
     }
     name = url.rsplit("/", 1)[1].removesuffix(".json")
     return json.dumps({"last_updated": 1798358400, "ttl": 0, "data": docs[name]}).encode()
+
+
+@pytest.fixture
+def indego_on(monkeypatch):
+    """As it is once the owner says its data may be used (`micromobility.INDEGO_ALLOWED`)."""
+    on = replace(INDEGO, licensed=True)
+    operators = tuple(on if o.id == "indego" else o for o in micromobility.OPERATORS)
+    monkeypatch.setattr(micromobility, "OPERATORS", operators)
+    monkeypatch.setitem(micromobility.BY_ID, "indego", on)
+    return on
+
+
+def test_indego_is_held_and_never_asked() -> None:
+    assert not micromobility.INDEGO_ALLOWED and not INDEGO.licensed
+    assert not micromobility.offered(INDEGO) and micromobility.client_for(INDEGO) is None
+    assert micromobility.routing_for(PHILADELPHIA).id != "indego"
+    assert micromobility.routing_near([PHILADELPHIA]) == []
+
+
+def test_indego_turned_on_is_routed_with_near_philadelphia(indego_on) -> None:
+    assert micromobility.offered(indego_on) and micromobility.client_for(indego_on) is not None
+    assert micromobility.routing_for(PHILADELPHIA).id == "indego"
+    assert [o.id for o in micromobility.routing_near([PHILADELPHIA])] == ["indego"]
 
 
 def test_indegos_e_bikes_are_read_from_its_own_field_and_an_event_far_off_is_no_dock() -> None:
@@ -408,7 +504,7 @@ def test_a_share_ride_never_crosses_two_systems(schedule) -> None:  # noqa: F811
     both = (SHARE, richmond)
     # Within one city, that city's docks, whichever is listed first.
     for docks in (both, both[::-1]):
-        found = transit._docks(CAPITOL, FAN, docks, 1500.0, 1500.0, 1)
+        found = transit._docks(CAPITOL, FAN, docks, 1500.0, 1500.0, 1, "ebike")
         assert {p.station_id for p in found} <= {s.station_id for s in richmond.stations}
         found = transit._docks([-76.9945, 38.8836], [-77.0310, 38.8968], docks, 900.0, 900.0, 1)
         assert found[0].station_id == "a"
@@ -418,19 +514,32 @@ def test_a_share_ride_never_crosses_two_systems(schedule) -> None:  # noqa: F811
         system=micromobility.BY_ID["pogoh"].system,
     )
     only = replace(richmond, stations=by_distance(CAPITOL)[:1])
-    assert transit._docks(CAPITOL, FAN, (only, near), 1500.0, 900.0, 1) is None
+    assert transit._docks(CAPITOL, FAN, (only, near), 1500.0, 900.0, 1, "ebike") is None
 
 
-def test_a_transit_trip_says_which_system_has_no_counts(schedule) -> None:  # noqa: F811
+def test_a_transit_trip_says_it_has_no_counts_only_of_a_system_it_rides(
+    schedule,  # noqa: F811
+    monkeypatch,
+) -> None:
     when = datetime(2026, 9, 30, 8, 0, tzinfo=ridetime.ZONE)
     downtown = [-77.0310, 38.8968]
     plan = transit.plan_bikeshare(
         schedule, CAPITOL_HILL, downtown, when, Straight(), (SHARE, rva())
     )
-    assert bikeshare.no_counts_said(rva().system) in plan.notes
+    said = bikeshare.no_counts_said(rva().system)
     assert not any("availability is unknown" in note for note in plan.notes)
     ridden = replace(plan, chosen=next(i for i, o in enumerate(plan.options) if o.direct))
-    assert transit.block(ridden, schedule)["credits"] == ["Capital Bikeshare"]
+    block = transit.block(ridden, schedule)
+    assert block["credits"] == ["Capital Bikeshare"] and said not in block["notes"]
+    # The same ride were it Richmond's.
+    richmond = micromobility.BY_ID["rva"]
+    monkeypatch.setattr(micromobility, "routing_for", lambda point, day=None: richmond)
+    block = transit.block(ridden, schedule)
+    assert block["credits"] == ["OpenStreetMap"] and block["notes"].count(said) == 1
+    assert block["note_kinds"][block["notes"].index(said)] == "warning"
+    # Your own bike parked at the first station, a share bike at the other end: said there too.
+    own = replace(ridden, mode="bike-transit")
+    assert said in transit.block(own, schedule)["notes"]
 
 
 # --- The docks file's builder --------------------------------------------------------------------

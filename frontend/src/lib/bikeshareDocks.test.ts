@@ -148,7 +148,8 @@ test("choices: every service on by default, kept on the device; only licensed on
   kept.set(OPERATORS_PREF_KEY, JSON.stringify({ cabi: false }));
   assert.deepEqual(readOperatorChoices(KNOWN_OPERATORS, store), every(false));
   kept.set(OPERATORS_PREF_KEY, JSON.stringify({ cabi: true }));
-  assert.deepEqual(operatorsToAsk(readOperatorChoices(KNOWN_OPERATORS, store), KNOWN_OPERATORS), IDS);
+  // Indego is held until the owner answers on its data (docs/SOURCES.md): not asked for, though on.
+  assert.deepEqual(operatorsToAsk(readOperatorChoices(KNOWN_OPERATORS, store), KNOWN_OPERATORS), IDS.filter((id) => id !== "indego"));
   // With defaults of its own (off), a service added since keeps them, whatever the others' kept choice.
   const ownSwitch = KNOWN_OPERATORS.map((o) => (o.id === "pogoh" ? { ...o, on_by_default: false } : o));
   assert.deepEqual(readOperatorChoices(ownSwitch, store), { ...every(true), pogoh: false });
@@ -191,12 +192,12 @@ test("choices: off by default outside the bikeshare ride types, that choice kept
   assert.deepEqual(readOperatorChoices(KNOWN_OPERATORS, store, true), every(false));
 });
 
-test("the operators: all licensed and on by default, drawn as the server's docks answer names them", () => {
+test("the operators: on by default, and licensed but for Indego, which is held; drawn as the server's docks answer names them", () => {
   // The same names, initials and colours as tests/test_micromobility.py's test_the_endpoint_answers_the_view
   // holds GET /api/bikeshare/docks to.
   assert.deepEqual(
     Object.fromEntries(KNOWN_OPERATORS.map((o) => [o.id, [o.name, o.initial, o.colour, o.licensed, o.on_by_default]])),
-    { cabi: ["Capital Bikeshare", "C", "#c8102e", true, true], pogoh: ["POGOH", "P", "#00416b", true, true], rva: ["RVA Bike Share", "R", "#5b21b6", true, true], indego: ["Indego", "I", "#0b6b3a", true, true],
+    { cabi: ["Capital Bikeshare", "C", "#c8102e", true, true], pogoh: ["POGOH", "P", "#00416b", true, true], rva: ["RVA Bike Share", "R", "#5b21b6", true, true], indego: ["Indego", "I", "#0b6b3a", false, true],
       danville: ["Danville Rides", "D", "#1d4ed8", true, true], chestertown: ["Chestertown Bike Share", "T", "#9d174d", true, true], susquecycle: ["SusqueCycle", "S", "#0f766e", true, true], hershey: ["Hershey Bike Share", "H", "#78350f", true, true],
       lancaster: ["Bike It Lancaster", "L", "#9a3412", true, true], wyoways: ["WYOways", "W", "#3730a3", true, true], meadville: ["Meadville Bikeshare", "M", "#3f6212", true, true] },
   );
@@ -277,8 +278,13 @@ test("the map: docks grouped below zoom 14, labelled with the three signs from 1
   assert.equal((labels.layout as Record<string, unknown>)["text-allow-overlap"], false, "colliding labels are thinned");
   assert.equal(layers.find((l) => l.id === FREE_POINTS)!.minzoom, DOCK_LABELS_ZOOM);
   const geo = docksGeoJson(parseDocks(answer)!.docks) as { features: Array<{ properties: Record<string, unknown> }> };
-  assert.deepEqual(geo.features[1].properties, { id: "cabi:s2", o: 0, c: "0", e: "0", d: "1", closed: false }, "0 is shown as 0");
+  assert.deepEqual(geo.features[1].properties, { id: "cabi:s2", o: 0, c: "0", e: "0", d: "1", closed: false, uncounted: false }, "0 is shown as 0");
   assert.equal(geo.features[3].properties.c, "?");
+  // A system we have no counts of: its dots alone, no label of question marks; one count missing keeps its "?".
+  const none = { id: "x", name: "X", lon: 0, lat: 0, classic: null, ebikes: null, docks: null, closed: false, appLinks: {} };
+  const of = (over: object) => (docksGeoJson([{ ...none, ...over }] as never) as { features: Array<{ properties: Record<string, unknown> }> }).features[0].properties.uncounted;
+  assert.deepEqual([of({}), of({ docks: 3 }), of({ closed: true })], [true, false, false]);
+  assert.deepEqual(labels.filter, ["all", ["!", ["has", "point_count"]], ["!", ["get", "uncounted"]]]);
   const free = freeGeoJson([{ operator: "cabi", lon: 1, lat: 2 }], KNOWN_OPERATORS) as { features: Array<{ properties: Record<string, unknown> }> };
   assert.deepEqual(free.features[0].properties, { id: "0", op: "cabi", initial: "C" });
 });

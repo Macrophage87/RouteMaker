@@ -9603,7 +9603,7 @@ docs/OPERATIONS.md, "Transit schedule". The design note is plans/v0.6.0-transit-
   - "Capital Bikeshare App" (the service's name on its map color, no logo) is the station's own link from the feed (GBFS `rental_uris`; `core.gbfs.app_links`, `lib/dockApp.ts`): https
     only, no port or sign-in, checked on both sides, nothing added. Checked 2026-12-25: Capital Bikeshare's opens its Android app
     (its `assetlinks.json` names it), or its website without the app. Indego's
-    feed has links too. A system with no app link has "RVA Bike Share Live Map" there instead, where it has a live map of its
+    feed has links too. A system with no app link has "Live map" there instead, where it has a live map of its
     own (`KNOWN_OPERATORS`' `live_map`): opened in the browser, never framed or read. With neither, no button.
   - Docks with no live counts (Richmond's, and the systems from the Bureau of Transportation Statistics) are not watched on a Bikeshare ride (`lib/dockWatch.ts`, `uncounted`): Dock not
     working is how the rider says one is empty or full.
@@ -9651,8 +9651,10 @@ optionally `ending` (`dock`, or `outside_dock` for an e-bike) plans a walk, a ri
 a walk. Two points only. The answer is the ride leg's route body, with the walks, docks,
 availability, fee information and notes under `bikeshare` (`core.api.BikesharePlanOut`).
 
-- `core/micromobility.py`: the operators and their areas, which never overlap (a test). A trip uses the
-  one whose area holds its start, or else the nearest (`routing_for`), and only its docks. In a trip
+- `core/micromobility.py`: the operators and their areas. Only Harrisburg's and Hershey's overlap (a test):
+  there the nearest dock decides. A trip uses the one whose area holds its start, or else the nearest
+  (`routing_for`), and only its docks. A start in the area of one closed for its season, and of no open
+  one, is refused by its name (`closed_here`); so is a kind of bike it is known not to have (`Operator.bikes`). In a trip
   with stops, each leg uses the one at its own start; Bikeshare + transit takes docks local to each end,
   never one ride across two systems.
 - `core/gbfs.py`: each operator's official GBFS feeds, or for Richmond a committed station file with
@@ -9700,6 +9702,8 @@ availability, fee information and notes under `bikeshare` (`core.api.BikesharePl
   `geodata/no-parking-dc.json`) nor one the operator's feed bars. Else `endings[].reason` says why:
   `docks_only`, `far_from_docks` or `no_parking_zone`. The dock is the default. The other ending is one
   more of the plan's `options`, last, always from a dock; an option asked for again is listed alone.
+  With stops it is the last trip's alone: the bike goes back to a dock at each stop, and `endings` and the
+  `outside` note are the last trip's.
   Go picks it from its options list and has no other control for it; Plan has "Where the ride ends".
   In Go the ending goes back to a dock when the destination moves over 300 m (`endingLapses`; our
   default, unmeasured). A plan that ends so has an `outside` note (the fee, the rack, the app's

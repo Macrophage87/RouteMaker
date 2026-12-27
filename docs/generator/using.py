@@ -6,7 +6,7 @@ lib/deviceProfiles.ts, lib/offlineRoutes.ts, lib/savedRoutes.ts, lib/corridor.ts
 lib/rideDock.ts, lib/rideGroup.ts).
 """
 
-from common import Refs, next_map, page
+from common import INDEGO, Refs, next_map, page
 from figures import using as fig
 
 REFS = Refs([
@@ -24,7 +24,7 @@ REFS = Refs([
     "census",
     "mapillary_api",
     ("protrack", "dcwater", "wssc"),
-    ("cabi_gbfs", "pogoh_gbfs", "indego_gbfs"),
+    ("cabi_gbfs", "pogoh_gbfs", *(["indego_gbfs"] if INDEGO else [])),
     ("ridb", "choh_campsites"),
     "osm",
     "garmin_courses",
@@ -1030,7 +1030,7 @@ such as Penn Line. Other rail stations are diamonds in their lines' colors; bus 
 Tap one for its times and whether bikes may board (bus stops: with a transit ride type). Live arrivals show where the agency publishes them, marked live. MARC and VRE cards have a <strong>Timetable</strong> of today's
 remaining trains.</li>
 <li><strong>Bikeshare and e-bikes</strong>: docks, with the bikes, e-bikes and room at each, from each
-system's live feed {c("cabi_gbfs")}: Capital Bikeshare, POGOH in Pittsburgh and Indego in Philadelphia. Other
+system's live feed {c("cabi_gbfs")}: {"Capital Bikeshare, POGOH in Pittsburgh and Indego in Philadelphia" if INDEGO else "Capital Bikeshare, and POGOH in Pittsburgh"}. Other
 cities' docks show without counts.</li>
 <li><strong>Places to see</strong>: museums, gardens, viewpoints and more, as brown signs. Tap +5 to see 5
 more. Tap a place for a brief description and links. Off by default.</li>

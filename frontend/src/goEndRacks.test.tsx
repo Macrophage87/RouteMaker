@@ -74,7 +74,7 @@ test("Go's options list offers leaving an e-bike at the destination; picked, it 
   const options = () => [...page.container.querySelectorAll<HTMLButtonElement>(".go-bike-option")];
   await page.until(() => options().length === 2);
   assert.deepEqual(options().map((o) => o.getAttribute("aria-pressed")), ["true", "false"]);
-  assert.match(options()[1].textContent ?? "", /Leave at your destination.*Extra fee/);
+  assert.match(options()[1].textContent ?? "", /Leave at your destination, extra fee/);
   assert.equal(page.container.querySelectorAll(".bikeshare-endings").length, 0, "one control, not two");
   await click(options()[1]);
   await page.until(() => options()[1]?.getAttribute("aria-pressed") === "true");
@@ -82,4 +82,20 @@ test("Go's options list offers leaving an e-bike at the destination; picked, it 
   assert.deepEqual([sent.ending, sent.pickup_station, sent.dropoff_station], ["outside_dock", "p", undefined]);
   assert.equal(options().length, 2);
   await page.unmount();
+});
+
+test("Choose a station is offered where the plan's system has live counts, and not where it has none", async () => {
+  for (const counted of [true, false]) {
+    const page = await openApp({
+      mode: "plan",
+      hash: "#p=-77.03000,38.91000;-77.02000,38.92000&preset=bikeshare&v=2&bike=ebike",
+      answer: (path, body: any) =>
+        path === "/api/me" ? { signed_in: false }
+        : path === "/api/route" ? plannedRoute(body.points, { preset: "bikeshare", bikeshare: { ...sharePlan("dock"), counts_published: counted, availability: counted ? "live" : "unknown" } })
+        : null,
+    });
+    await page.until(() => page.container.querySelector(".bikeshare"));
+    assert.equal(page.container.querySelectorAll(".stations-fold").length, counted ? 1 : 0);
+    await page.unmount();
+  }
 });

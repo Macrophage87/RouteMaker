@@ -11201,7 +11201,7 @@ route chart width estimate).
 
 The api container makes outbound HTTPS requests to each bikeshare operator's official GBFS feeds
 (Capital Bikeshare: `gbfs.capitalbikeshare.com`, `gbfs.lyft.com`; POGOH:
-`pittsburgh.publicbikesystem.net`; Indego, v0.53.0: `gbfs.bcycle.com`; `core.gbfs`) while anyone is
+`pittsburgh.publicbikesystem.net`; Indego, held for now: `gbfs.bcycle.com`; `core.gbfs`) while anyone is
 planning a bikeshare route, asking for the nearest stations or looking at docks in that operator's
 area: **one reading an operator about every 60 s for the whole deployment**,
 not one per api worker, and none for an operator nobody is near. The workers share the latest reading
@@ -11232,7 +11232,7 @@ Richmond's RVA Bike Share (v0.53.0) has no feed we may read: its docks are the c
 `src/core/geodata/docks-rva.json`, from OpenStreetMap, with counts unknown. No request is made for
 it, and its own site must never be read by a script (docs/SOURCES.md, "RVA Bike Share"). The file is
 refreshed with the places ("Refreshing the places after a map rebuild"). Riders get a link to its own
-live map instead (`Operator.live_map`).
+live map instead (`live_map` in `frontend/src/lib/bikeshareDocks.ts`).
 
 Seven smaller systems (v0.53.0: Danville, Chestertown, Harrisburg, Hershey, Lancaster, Wyomissing and
 Meadville) are the same, from the Bureau of Transportation Statistics' yearly list, public domain:

@@ -380,6 +380,8 @@ def docks_between(
     trip, picked as `plan` picks its own (the few best at each end by `station_cost_m`, then the
     quickest pair, or one about as quick with more to spare), with the walks estimated from the
     straight line, so no router is asked. None where there is nothing to ride."""
+    if bike not in snapshot.system.bikes:
+        return None
 
     def near(point: LonLat, other: LonLat, within_m: float, usable, count: int) -> list[Pick]:
         # The nearest within reach, in the rule's order.
@@ -845,20 +847,28 @@ def outside_words(fee: dict | None, system: gbfs.System) -> str:
     return " ".join(said)
 
 
-# On every plan of a system whose counts we have not (Stephen, 2026-12-27: "You can still route to
-# the dock in Richmond. If there's no bikes there, press the dock not working button"); the second
-# where it has a live map riders can open.
-NO_COUNTS_NOTE = (
-    "We don't have live counts for {system}. No bike or no space? Press Dock not working."
-)
-MAP_HAS_COUNTS_NOTE = (
-    "We can't show live counts for {system}; its map has them. No bike or no space? Press Dock "
-    "not working."
-)
-
-
 def no_counts_said(system: gbfs.System) -> str:
-    return t(MAP_HAS_COUNTS_NOTE if system.live_map else NO_COUNTS_NOTE, system=system.name)
+    """On every plan of a system whose counts we have not (Stephen, 2026-12-27: "You can still route
+    to the dock in Richmond. If there's no bikes there, press the dock not working button")."""
+    return t(
+        "We have no live counts for {system}. No bike or space when you get there? "
+        "Press Dock not working.",
+        system=system.name,
+    )
+
+
+def closed_said(system: gbfs.System) -> str:
+    """No dates: these systems publish none, and ours are a guess (`Operator.closed_months`)."""
+    return t("{system} is closed for the season.", system=system.name)
+
+
+def no_such_bike(system: gbfs.System, bike: str) -> str | None:
+    """Why a system can't give a `bike`, where it is known to have none; else None."""
+    if bike in system.bikes:
+        return None
+    if bike == presets.BIKE_EBIKE:
+        return t("{system} has only classic bikes. Try Bikeshare.", system=system.name)
+    return t("{system} has only e-bikes. Try Bikeshare e-bike.", system=system.name)
 
 
 def fee_words(fee: dict | None) -> str:
@@ -919,8 +929,9 @@ def _walk_out(leg: WalkLeg | None, to_name: str) -> dict | None:
 
 
 def _start_step(
-    pick: Pick, bike: str, walk: WalkLeg, snapshot: gbfs.Snapshot, rebalance: bool = False
+    pick: Pick, bike: str, walk: WalkLeg, counted: bool = True, rebalance: bool = False
 ) -> str:
+    """`counted`: whether we have the system's counts; `no_counts_said` says it, once."""
     # In the language in force (`routemaker.lang`; routing audit D30); English as it was.
     if pick.kind == "free_bike":
         return t(
@@ -944,6 +955,10 @@ def _start_step(
         )
     )
     crowded = t(", which is crowded") if rebalance else ""
+    if not counted:
+        if bike == presets.BIKE_EBIKE:
+            return t("{lead}, take an e-bike.", lead=lead)
+        return t("{lead}, take a classic bike.", lead=lead)
     if bike == presets.BIKE_EBIKE:
         return t(
             "{lead}{crowded}, take an e-bike ({count}).", lead=lead, crowded=crowded, count=count
@@ -953,12 +968,16 @@ def _start_step(
     )
 
 
-def _end_step(pick: Pick, ride_m: float, bike: str, rebalance: bool = False) -> str:
+def _end_step(
+    pick: Pick, ride_m: float, bike: str, rebalance: bool = False, counted: bool = True
+) -> str:
     if pick.kind == "outside_dock":
         return t(
             "Ride {distance} to your destination and leave the e-bike there, outside a dock.",
             distance=miles(ride_m),
         )
+    if not counted:
+        return t("Ride {distance} to the dock at {place}.", distance=miles(ride_m), place=pick.name)
     st = pick.status
     if st is None:
         slots = t("availability unknown")
@@ -1018,11 +1037,13 @@ def plan(
     nothing to ride; routing's own errors pass through from the ride.
     """
     notes: list[str] = []
+    refused = no_such_bike(snapshot.system, bike)
+    if refused is not None and not rebalance:
+        raise NoBikeshare(refused)
     if rebalance and not snapshot.system.counts:
         raise NoBikeshare(
             t(
-                "We don't have live counts for {system}, so there is no telling which stations are "
-                "crowded. Try Bikeshare.",
+                "Rebalance Ride needs live counts, and we have none for {system}. Try Bikeshare.",
                 system=snapshot.system.name,
             )
         )
@@ -1360,8 +1381,9 @@ def plan(
         notes.append(walk_note)
         kinds[walk_note] = "walk_instead"
 
-    steps = [{"kind": "walk", "text": _start_step(start, bike, walk_start, snapshot, rebalance)}]
-    steps.append({"kind": "ride", "text": _end_step(end, ride_m, bike, rebalance)})
+    counted = snapshot.system.counts
+    steps = [{"kind": "walk", "text": _start_step(start, bike, walk_start, counted, rebalance)}]
+    steps.append({"kind": "ride", "text": _end_step(end, ride_m, bike, rebalance, counted)})
     if walk_end is not None:
         steps.append(
             {
@@ -1591,10 +1613,21 @@ def _options(
 def _dock_finishes(
     dest: LonLat, origin: LonLat, snapshot: gbfs.Snapshot, services, party: int
 ) -> list[tuple[Pick, WalkLeg | None]]:
-    """The docks to end at, each with its walk; none where there are none."""
+    """The docks to end at, each with its walk; none where there are none. The other ending is an
+    extra: a walk the router does not answer in time leaves its dock out, never the plan."""
+    from . import parallel, routing
+
     ends, _ = end_candidates(dest, snapshot, [], origin, party)
-    walked = [(pick, services.walk(pick.point, dest)) for _, pick in ends]
-    return [(pick, leg) for pick, leg in walked if leg is not None]
+    walks = [(pick, parallel.submit(services.walk, pick.point, dest)) for _, pick in ends]
+    found: list[tuple[Pick, WalkLeg | None]] = []
+    for pick, future in walks:
+        try:
+            leg = future.result()
+        except (routing.RouterUnavailable, routing.DeadlineExceeded):
+            continue
+        if leg is not None:
+            found.append((pick, leg))
+    return found
 
 
 def _other_ending(
