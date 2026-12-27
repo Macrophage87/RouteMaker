@@ -2060,6 +2060,8 @@ class Leg:
     later_by: tuple[Train, ...] = ()
     # The line of the departure taken, one of `lines` (every line that makes the ride).
     taken: str | None = None
+    # The leg as the timetable has it, before a live departure named its train.
+    planned: Leg | None = None
     board_at: str | None = None  # a transit leg's first stop, by name
     service_day: date | None = None  # a transit leg's service day, for its clock times
     every: float | None = None  # a frequent service: minutes between departures
@@ -4749,8 +4751,14 @@ def _retimed(
                 if leg.live and leg.every is not None and not catchable:
                     # A frequent service whose predictions run out before the rider gets there:
                     # its timetable's wait again, half the interval, never a trip left out.
+                    own = leg.planned or leg
                     leg = replace(
                         leg,
+                        vehicle=own.vehicle,
+                        toward=own.toward,
+                        lines=own.lines,
+                        towards=own.towards,
+                        planned=None,
                         depart=None,
                         after=None,
                         later=(),

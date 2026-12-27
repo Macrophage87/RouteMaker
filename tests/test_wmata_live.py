@@ -780,6 +780,9 @@ def test_a_ride_routed_slower_than_the_predictions_reach_waits_as_the_timetable_
     assert slow.option.key == chosen.option.key
     metro = transit_legs(slow.option)[0]
     assert not metro.live and metro.depart is None and metro.wait_s == metro.every * 30.0
+    # And named as the timetable has it, not as the train missed.
+    assert (metro.vehicle, metro.toward) == ("the Orange Line", "Metro Center")
+    assert metro.lines == ("Orange Line",) and metro.taken is None
     # Routed 5 min: the 8:07 is missed and the 8:11, another line's, is caught and named.
     first = transit_legs(chosen.option)[0]
     later = transit_legs(transit.with_rides(chosen, {0: 300.0}).option)[0]
@@ -790,6 +793,41 @@ def test_a_ride_routed_slower_than_the_predictions_reach_waits_as_the_timetable_
         "the Orange Line",
         None,
     )
+
+
+def test_a_branch_that_leaves_the_tracks_before_the_stop_is_not_boarded() -> None:
+    from dataclasses import replace
+
+    points = {s["name"]: tuple(s["point"]) for s in transit._typical_doc()["stations"]}
+    live = snapshot()
+    # The recorded stations and the trip's ends, by their place on the typical timetable.
+    names = ("Downtown Largo", "Stadium-Armory", "New Carrollton")
+    stations = live.stations | {
+        name: replace(
+            live.stations["D06"],
+            code=name,
+            name=name,
+            lon=points[name][0],
+            lat=points[name][1],
+            together=(),
+        )
+        for name in names
+    }
+    base = next(t for t in live.trains if t.station == "D06")
+    trains = tuple(
+        replace(base, line=line, destination=end, destination_code=end, group="1", minutes=m)
+        for line, end, m in (("Silver Line", names[0], 2), ("Orange Line", names[2], 5))
+    )
+    live = replace(live, stations=stations, trains=trains)
+
+    def coming(line: str, to: str) -> list[int]:
+        ends = (points["Eastern Market"], points[to])
+        leg = transit.Leg(transit.METRO, 900.0, ends, to=to, lines=(line,), system="Metro")
+        return [t.minutes for t in transit_live._coming(leg, live)]
+
+    assert coming("Orange Line", "New Carrollton") == [5]
+    assert coming("Blue Line", "Downtown Largo") == [2]
+    assert coming("Orange Line", "Stadium-Armory") == [2, 5]
 
 
 def test_a_line_counts_where_it_shares_the_tracks_the_whole_way() -> None:

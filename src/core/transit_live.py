@@ -448,6 +448,22 @@ def _toward(train: wmata_live.Train, board, alight, live: wmata_live.Snapshot) -
     return None
 
 
+def _elsewhere(train: wmata_live.Train, board, alight, live: wmata_live.Snapshot) -> bool:
+    """Whether the train is on a service of its line that calls at the boarding station and not at
+    the alighting one: a Silver Line train to Downtown Largo is not one for New Carrollton."""
+    end = _end(train, live)
+    if end is None or alight is None:
+        return False
+    services = [
+        order
+        for line, order in _line_orders()
+        if wmata_live.same_line(train.line, line)
+        and _place(board, order) is not None
+        and _place(end, order) is not None
+    ]
+    return bool(services) and all(_place(alight, order) is None for order in services)
+
+
 def _between(line: str, board, alight) -> set[tuple]:
     """The stops a line's services call at from one station to the other, either way."""
     found = set()
@@ -495,7 +511,13 @@ def _coming(leg: transit.Leg, live: wmata_live.Snapshot) -> list[wmata_live.Trai
     way = [
         t
         for t, ours in ways
-        if ours or (ours is None and t.group and (t.station, t.group) in tracks)
+        if ours
+        or (
+            ours is None
+            and t.group
+            and (t.station, t.group) in tracks
+            and not _elsewhere(t, board, alight, live)
+        )
     ]
     return sorted(way, key=lambda t: t.minutes)
 
@@ -558,6 +580,7 @@ def _caught(leg: transit.Leg, reach: float, departs: list) -> transit.Leg | None
         wait_s=(catch[0][0] - reach) * 60.0,
         first=None,
         live=True,
+        planned=leg,
     )
     lines = tuple(dict.fromkeys((*leg.lines, *(train.line for train in trains))))
     ends = {(train.line, train.toward): None for train in trains if train.toward}
