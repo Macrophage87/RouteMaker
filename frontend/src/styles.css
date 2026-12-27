@@ -10384,6 +10384,10 @@ summary.closure-notices-heading {
   }
 }
 /* v0.7.0: Go's More row (Repair, Sights), the map's tap cards in words, and the bikeshare services' swatches. */
+.place-card {
+  /* Not MapLibre's fixed 20 px: larger text needs taller lines. */
+  line-height: 1.45;
+}
 .place-card p {
   margin: 4px 0 0;
 }

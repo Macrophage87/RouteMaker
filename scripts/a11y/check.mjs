@@ -4279,10 +4279,10 @@ if (mine(3)) {
   const p = await open({ route: S_BIKESHARE_EBIKE, hash: link });
   const ending = await p.eval(`(() => ({
     legend: document.querySelector('fieldset.bikeshare-endings legend')?.textContent,
-    radios: [...document.querySelectorAll('fieldset.bikeshare-endings input[type=radio]')].map((e) => ({ checked: e.checked, name: e.closest('label').textContent })),
+    radios: [...document.querySelectorAll('fieldset.bikeshare-endings input[type=radio]')].map((e) => ({ checked: e.checked, name: e.closest('label').textContent, about: document.getElementById(e.getAttribute('aria-describedby'))?.textContent ?? '' })),
   }))()`);
   check("bikeshare e-bike: a choice of ending is a named radio group", ending.legend === "Where the ride ends" && ending.radios.length === 2 && ending.radios[0].checked && !ending.radios[1].checked, JSON.stringify(ending));
-  check("bikeshare e-bike: the out-of-dock ending shows the fee from the operator's data, as information", /Out-of-dock fee: 2\.00 USD/.test(ending.radios[1]?.name ?? "") && !/quote/i.test(ending.radios[1]?.name ?? ""), ending.radios[1]?.name);
+  check("bikeshare e-bike: the out-of-dock ending shows the fee from the operator's data, as information", /Out-of-dock fee: 2\.00 USD/.test(ending.radios[1]?.about ?? "") && !/quote/i.test(ending.radios[1]?.about ?? ""), JSON.stringify(ending.radios[1]));
   const before = p.routeRequests;
   await p.eval("document.querySelectorAll('fieldset.bikeshare-endings input[type=radio]')[1].click(); true");
   await sleep(1500);
