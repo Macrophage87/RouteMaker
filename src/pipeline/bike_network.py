@@ -30,7 +30,10 @@ from __future__ import annotations
 
 import heapq
 import logging
+import math
+from array import array
 from collections import defaultdict
+from collections.abc import Iterable
 
 from . import stage_timing
 from .schema import (
@@ -40,6 +43,7 @@ from .schema import (
     CAR_FREE_COLUMN,
     FACILITY_COLUMN,
     FACILITY_SHOWN_COLUMN,
+    MAIN_ZOOM_COLUMN,
     METRES_PER_MILE,
     MTB_ONLY_COLUMN,
     OVERVIEW_COLUMN,
@@ -102,7 +106,7 @@ WITH pts AS (
            round(ST_X(d.geom) * {grid})::bigint AS kx,
            round(ST_Y(d.geom) * {grid})::bigint AS ky
     FROM {schema}.segment AS s CROSS JOIN LATERAL ST_DumpPoints(s.geometry) AS d
-    WHERE s.map_class = 'road' AND NOT s.{mtb}
+    WHERE s.map_class = 'road' AND NOT s.{mtb}{only}
 ),
 shared AS (
     SELECT kx, ky FROM pts GROUP BY kx, ky HAVING count(DISTINCT id) > 1
@@ -253,7 +257,7 @@ def _spurs(graph: Graph, keep: set[int]) -> set[int]:
 
 def _graphs(cursor, schema: str, sql: str, margin: float = MARGIN_DEG):
     """Each box's Graph (BOX_DEG, with `margin` round it) that has rows of its own."""
-    cursor.execute(_VERTICES.format(schema=schema, mtb=MTB_ONLY_COLUMN, grid=_GRID))
+    cursor.execute(_VERTICES.format(schema=schema, mtb=MTB_ONLY_COLUMN, grid=_GRID, only=""))
     try:
         yield from _boxes(cursor, schema, sql, margin)
     finally:
@@ -878,6 +882,321 @@ def connect(schema: str) -> dict[str, int]:
             [sorted(ways | trails)],
         )
     return {"connecting ways": len(ways), "minor trails": len(trails)}
+
+
+# THE MAIN WAYS OF THE TRAIL NETWORK. `connect` keeps every off-road path that touches the trails,
+# so Columbia and Reston, where every cul-de-sac has one, drew as a bramble (the owner, 2026-12-27:
+# "this keeps looking like a jumbled mess"; "Other dense areas too"). One rule for every place,
+# with one length T, tells the main ways from the side paths, over the ways the z11 tiles draw by
+# their own rule (the long trails, the popular corridors, the long calm roads), the connectors and
+# every other off-road path:
+#   1. What the z11 tiles draw by their own rule is main. A connected piece with none of it starts
+#      from its longest through way, where that is T or longer.
+#   2. The way to the point farthest from everything drawn so far is main, again and again, while
+#      that point is T or more away. So no side path shorter than T is, and a main one runs to
+#      its end.
+#   3. So is a way left out between two drawn points where going round by the drawn ways is T or
+#      more longer, or where nothing drawn joins them ("make connections across from the MBT to
+#      Rock Creek trail").
+# A way the z11 map hides (`_drawn_from`, `_opening_view`, as for the stray bits) is in none of it:
+# it neither counts as drawn nor carries a join. A calm road that z11 draws and z10 does not may
+# still stand in for a join at z10; accepted.
+# T by zoom (11 stands for every zoom further out) halves as the map's scale doubles, so it stays
+# about as long on the screen. Our defaults, unmeasured. Each zoom starts from the one before.
+MAIN_REACH_M = {11: 1609.344, 12: 804.672, 13: 402.336}  # 1, 1/2 and 1/4 mile
+# A way is measured in parts of at most this, so the middle of a long one counts as a point too.
+MAIN_PART_M = 200.0
+# The connected pieces are read and marked in batches of about this many ways, to bound memory; a
+# bigger piece is one batch. Our default.
+MAIN_BATCH_WAYS = 100_000
+
+_MAIN_WAYS = """
+DROP TABLE IF EXISTS pg_temp.main_way;
+CREATE TEMP TABLE main_way AS
+SELECT s.id, COALESCE(({where}), false) AS seed,
+       ST_ClusterDBSCAN(s.geometry, eps := {touch}, minpoints := 1) OVER () AS piece
+FROM {schema}.segment AS s
+WHERE s.map_class = 'road' AND ({drawn_from}) = 12 AND {opening_view}
+  AND (({where}) OR {minor} OR s.{overview} = {connector});
+CREATE INDEX ON pg_temp.main_way (piece);
+ANALYZE pg_temp.main_way;
+"""
+
+
+class _Network:
+    """Ways as nodes and parts (MAIN_PART_M), with each node's distance to the nearest drawn one.
+    `rows`: (way, main already, x, y, metres along it), a way's rows together and in order."""
+
+    def __init__(self, rows: Iterable[tuple[int, bool, int, int, float]]) -> None:
+        self.ids = array("q")  # way: its segment id, zoom (0 not drawn) and first part
+        self.zoom = array("b")
+        self.first = array("q")
+        self.a, self.b, self.m, self.way = array("q"), array("q"), array("d"), array("q")
+        self.x, self.y = array("d"), array("d")  # node: degrees; NaN for a point inside a way
+        node_at: dict[tuple[int, int], int] = {}
+        seeds = []
+        before, before_m = -1, 0.0
+        for row, seed, kx, ky, at_m in rows:
+            node = node_at.get((kx, ky))
+            if node is None:
+                node = node_at[(kx, ky)] = self._node(kx / _GRID, ky / _GRID)
+            if not self.ids or self.ids[-1] != row:
+                if seed:
+                    seeds.append(len(self.ids))
+                self.ids.append(row)
+                self.zoom.append(0)
+                self.first.append(len(self.m))
+            else:
+                metres = float(at_m) - before_m
+                parts = max(1, math.ceil(metres / MAIN_PART_M))
+                for part in range(parts):
+                    end = node if part == parts - 1 else self._node(math.nan, math.nan)
+                    if end != before:
+                        self.a.append(before)
+                        self.b.append(end)
+                        self.m.append(metres / parts)
+                        self.way.append(len(self.ids) - 1)
+                    before = end
+            before, before_m = node, float(at_m)
+        self.first.append(len(self.m))
+        del node_at
+        self.parts: list[list[int]] = [[] for _ in self.x]
+        for part, (a, b) in enumerate(zip(self.a, self.b, strict=True)):
+            self.parts[a].append(part)
+            self.parts[b].append(part)
+        nodes = range(len(self.x))
+        self.away = array("d", [math.inf]) * len(nodes)  # metres to the nearest drawn node ...
+        self.nearest = array("q", nodes)  # ... which it is ...
+        self.back = array("q", [-1]) * len(nodes)  # ... and the part towards it
+        self.group = array("q", nodes)  # union-find: the nodes the drawn ways join
+        self.queue: list[tuple[float, int]] = []
+        for way in seeds:
+            self._draw(way, min(MAIN_REACH_M))
+
+    def _node(self, x: float, y: float) -> int:
+        self.x.append(x)
+        self.y.append(y)
+        return len(self.x) - 1
+
+    def _find(self, node: int) -> int:
+        group = self.group
+        while group[node] != node:
+            group[node] = group[group[node]]
+            node = group[node]
+        return node
+
+    def _draw(self, way: int, zoom: int) -> None:
+        if self.zoom[way]:
+            return
+        self.zoom[way] = zoom
+        for part in range(self.first[way], self.first[way + 1]):
+            a, b = self.a[part], self.b[part]
+            self.group[self._find(a)] = self._find(b)
+            for node in (a, b):
+                if self.away[node] > 0:
+                    self.away[node], self.nearest[node] = 0.0, node
+                    heapq.heappush(self.queue, (0.0, node))
+
+    def _spread(self) -> None:
+        """Bring `away` up to date with what was drawn since."""
+        away, queue = self.away, self.queue
+        while queue:
+            d, node = heapq.heappop(queue)
+            if d > away[node]:
+                continue
+            for part in self.parts[node]:
+                other = self.a[part] + self.b[part] - node
+                if d + self.m[part] < away[other]:
+                    away[other] = d + self.m[part]
+                    self.nearest[other], self.back[other] = self.nearest[node], part
+                    heapq.heappush(queue, (away[other], other))
+
+    def _way_back(self, node: int) -> list[int]:
+        """The ways from `node` to the nearest drawn node."""
+        found = []
+        while self.away[node] > 0:
+            part = self.back[node]
+            found.append(self.way[part])
+            node = self.a[part] + self.b[part] - node
+        return found
+
+    def _sweep(self, start: int) -> tuple[float, int, list[int], Iterable[int]]:
+        """The node farthest from `start`: (metres, node, the ways to it, every node reached)."""
+        best, back, queue = {start: 0.0}, {}, [(0.0, start)]
+        d, node = 0.0, start
+        while queue:
+            d_next, at = heapq.heappop(queue)
+            if d_next > best[at]:
+                continue
+            d, node = d_next, at
+            for part in self.parts[at]:
+                other = self.a[part] + self.b[part] - at
+                if d + self.m[part] < best.get(other, math.inf):
+                    best[other], back[other] = d + self.m[part], part
+                    heapq.heappush(queue, (best[other], other))
+        end, ways = node, []
+        while node != start:
+            ways.append(self.way[back[node]])
+            node = self.a[back[node]] + self.b[back[node]] - node
+        return d, end, ways, best
+
+    def _throughs(self) -> list[tuple[float, list[int]]]:
+        """The longest through way of each piece with nothing drawn: (metres, ways)."""
+        found, seen = [], bytearray(len(self.x))
+        for start in range(len(self.x)):
+            if seen[start] or self.away[start] < math.inf:
+                continue
+            _, end, _, piece = self._sweep(start)
+            for node in piece:
+                seen[node] = 1
+            metres, _, ways, _ = self._sweep(end)
+            found.append((metres, ways))
+        return found
+
+    def _round_within(self, start: int, end: int, limit: float) -> bool:
+        """Whether drawn ways go from `start` to `end` in less than `limit` metres."""
+        lat = 111_000.0  # a little under a degree's metres, so never more than the way itself
+        lon = lat * math.cos(math.radians(self.y[end])) if self.y[end] == self.y[end] else 0.0
+        best, queue = {start: 0.0}, [(0.0, start)]
+        while queue:
+            d, node = heapq.heappop(queue)
+            if node == end:
+                return True
+            if d > best[node]:
+                continue
+            for part in self.parts[node]:
+                if not self.zoom[self.way[part]]:
+                    continue
+                other = self.a[part] + self.b[part] - node
+                far = d + self.m[part]
+                if far >= limit or far >= best.get(other, math.inf):
+                    continue
+                straight = math.hypot(
+                    (self.x[other] - self.x[end]) * lon, (self.y[other] - self.y[end]) * lat
+                )
+                if far + straight >= limit:  # never so where either is NaN
+                    continue
+                best[other] = far
+                heapq.heappush(queue, (far, other))
+        return False
+
+    def _joins(self, zoom: int, reach: float) -> None:
+        shortest: dict[tuple[int, int], tuple[float, int]] = {}
+        for part, metres in enumerate(self.m):
+            a, b = self.a[part], self.b[part]
+            if self.zoom[self.way[part]] or self.nearest[a] == self.nearest[b]:
+                continue
+            ends = (self.nearest[a], self.nearest[b])
+            pair = (min(ends), max(ends))
+            join = (self.away[a] + metres + self.away[b], part)
+            if join[0] < math.inf and join < shortest.get(pair, (math.inf, 0)):
+                shortest[pair] = join
+        for (metres, part), (start, end) in sorted((j, pair) for pair, j in shortest.items()):
+            if self._find(start) == self._find(end) and self._round_within(
+                start, end, metres + reach
+            ):
+                continue
+            ways = self._way_back(self.a[part]) + self._way_back(self.b[part])
+            for way in [*ways, self.way[part]]:
+                self._draw(way, zoom)
+
+    def main(self) -> dict[int, int]:
+        """Each main way's zoom."""
+        self._spread()
+        throughs = self._throughs()
+        for zoom, reach in sorted(MAIN_REACH_M.items()):
+            for metres, ways in throughs:
+                if metres >= reach:
+                    for way in ways:
+                        self._draw(way, zoom)
+            self._spread()
+            far = [(-d, node) for node, d in enumerate(self.away) if reach <= d < math.inf]
+            heapq.heapify(far)
+            while far:
+                d, node = heapq.heappop(far)
+                now = self.away[node]
+                if now != -d:  # nearer since: back in its place
+                    if now >= reach:
+                        heapq.heappush(far, (-now, node))
+                    continue
+                for way in self._way_back(node):
+                    self._draw(way, zoom)
+                self._spread()
+            self._joins(zoom, reach)
+            self._spread()
+        return {self.ids[way]: zoom for way, zoom in enumerate(self.zoom) if zoom}
+
+
+@stage_timing.step
+def mark_main(schema: str) -> dict[int, int]:
+    """Set `main_zoom` (MAIN_ZOOM_COLUMN; see above) on the staging table, after `connect` and
+    `mark`, and before `mark_strays`, which reads it. An off-road path that is main from z11 and
+    that the z11 tiles would not draw, being in a piece too short for `connect`, becomes an
+    OVERVIEW_CONNECTOR, so they do. Returns the rows at each zoom."""
+    from django.db import connection, transaction
+
+    from core import stress_tiles
+
+    from .bikeshare_corridors import TOUCH_DEG
+    from .writers import refuse_live_schema
+
+    validate_schema_name(schema)
+    refuse_live_schema(schema)
+    stats = dict.fromkeys(MAIN_REACH_M, 0)
+    # One transaction: a server-side cursor needs it.
+    with transaction.atomic(), connection.cursor() as cursor:
+        # The z11 tiles' own rule, without the connectors.
+        optional = _columns(cursor, schema)
+        where, _ = stress_tiles.zoomed_out_where(
+            stress_tiles.TRAILS_NEAR, optional - {OVERVIEW_COLUMN}
+        )
+        cursor.execute(
+            _MAIN_WAYS.format(
+                schema=schema,
+                where=where,
+                touch=TOUCH_DEG,
+                drawn_from=_drawn_from(optional, "true", corridors=True),
+                opening_view=_opening_view(min(MAIN_REACH_M)),
+                overview=OVERVIEW_COLUMN,
+                minor=_MINOR_TRAIL_SQL,
+                connector=OVERVIEW_CONNECTOR,
+            )
+        )
+        cursor.execute("SELECT piece, count(*) FROM pg_temp.main_way GROUP BY piece ORDER BY piece")
+        batches: list[list[int]] = []  # first piece, last piece, ways
+        for piece, ways in cursor.fetchall():
+            if batches and batches[-1][2] + ways <= MAIN_BATCH_WAYS:
+                batches[-1][1:] = [piece, batches[-1][2] + ways]
+            else:
+                batches.append([piece, piece, ways])
+        for first, last, _ in batches:
+            only = (
+                " AND s.id IN (SELECT id FROM pg_temp.main_way "
+                f"WHERE piece BETWEEN {first} AND {last})"
+            )
+            cursor.execute(
+                _VERTICES.format(schema=schema, mtb=MTB_ONLY_COLUMN, grid=_GRID, only=only)
+            )
+            with connection.connection.cursor(name="main_ways") as rows:
+                rows.itersize = 20_000
+                rows.execute(
+                    "SELECT v.id, w.seed, v.kx, v.ky, v.at_m FROM pg_temp.bike_network_vertex AS v "
+                    "JOIN pg_temp.main_way AS w ON w.id = v.id ORDER BY v.id, v.n"
+                )
+                found = _Network(rows).main()
+            cursor.execute(
+                f"UPDATE {schema}.segment AS s SET {MAIN_ZOOM_COLUMN} = v.zoom, "
+                f"{OVERVIEW_COLUMN} = CASE WHEN v.zoom = {min(MAIN_REACH_M)} AND NOT w.seed "
+                f"THEN {OVERVIEW_CONNECTOR} ELSE s.{OVERVIEW_COLUMN} END "
+                "FROM unnest(%s::bigint[], %s::smallint[]) AS v (id, zoom) "
+                "JOIN pg_temp.main_way AS w ON w.id = v.id WHERE s.id = v.id",
+                [list(found), list(found.values())],
+            )
+            for zoom in found.values():
+                stats[zoom] += 1
+        cursor.execute("DROP TABLE pg_temp.main_way; DROP TABLE IF EXISTS "
+                       "pg_temp.bike_network_vertex")  # fmt: skip
+    return stats
 
 
 def _columns(cursor, schema: str) -> frozenset[str]:
