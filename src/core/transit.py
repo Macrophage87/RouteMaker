@@ -3503,9 +3503,10 @@ def _runs(day: _Day, patterns: list[Pattern]) -> bool:
     return False
 
 
-def _idle(day: _Day, stops) -> list[str]:
+def _idle(day: _Day, moments: list[Moment], stops) -> list[str]:
     """Plain words for the routes near the trip that have no service at this time (the owner:
-    "MARC Camden Line: no weekend service")."""
+    "MARC Camden Line: no weekend service"). Around midnight a route that leaves on the other
+    service day (`moments_of`) has service: its trips are offered."""
     schedule, moment = day.schedule, day.moment
     routes: dict[tuple[int, str], list[Pattern]] = {}
     for stop in stops:
@@ -3515,7 +3516,10 @@ def _idle(day: _Day, stops) -> list[str]:
                 routes.setdefault((pattern.system, pattern.route), []).append(pattern)
     notes = []
     running = running_services(schedule, moment)
+    others = [_other_day(day, other) for other in moments[1:]]
     for (system_index, route), found in sorted(routes.items()):
+        if any(_runs(other, found) for other in others):
+            continue
         system = schedule.systems[system_index]
         services = {s for p in found for s in p.trips}
         name = system.route_name(route)
@@ -3984,14 +3988,20 @@ def _credits(schedule: Schedule) -> dict[str, str]:
     return {s.name: s.credit for s in schedule.systems}
 
 
+def _other_day(day: _Day, moment: Moment) -> _Day:
+    """The same plan's day at another service day's moment."""
+    alt = _Day(day.schedule, moment, day.bike)
+    alt.pricing = day.pricing
+    alt.max_wait_min = day.max_wait_min
+    return alt
+
+
 def _search_days(day: _Day, moments: list[Moment], starts, ends, speed: float) -> list[Option]:
     """`_search` on the plan's service day and, from 11 pm to 5 am, the other one too (each
     option found there carries that day's moment)."""
     found = _search(day, starts, ends, speed)
     for other in moments[1:]:
-        alt = _Day(day.schedule, other, day.bike)
-        alt.pricing = day.pricing
-        alt.max_wait_min = day.max_wait_min
+        alt = _other_day(day, other)
         found += [replace(o, moment=other) for o in _search(alt, starts, ends, speed)]
     return found
 
@@ -4149,7 +4159,7 @@ def plan_bike(
                         distance=miles(reach_m),
                     )
                 )
-        notes += _idle(day, near_start + more_start + near_end + more_end)
+        notes += _idle(day, moments, near_start + more_start + near_end + more_end)
     if schedule.note:
         notes.append(schedule.note)
     return Plan(
@@ -4358,7 +4368,7 @@ def plan_bikeshare(
             hops = _hops(day, moments, hop_starts, hop_ends, BIKESHARE_SPEED_KMH)
         if not found and not hops:
             notes.append(no_transit_words())
-        notes += _idle(day, near_start + more_start + near_end + more_end)
+        notes += _idle(day, moments, near_start + more_start + near_end + more_end)
     if schedule.note:
         notes.append(schedule.note)
     # Walking the whole way: decided on the straight line's estimate (no router call where it
@@ -4432,7 +4442,7 @@ def plan_walk_transit(schedule, start, end, when: datetime, services: Services) 
         found = _search_days(day, moments, starts, ends, WALK_SPEED_KMH)
         if not found:
             notes.append(no_transit_words())
-        notes += _idle(day, near_start + more_start + near_end + more_end)
+        notes += _idle(day, moments, near_start + more_start + near_end + more_end)
     if schedule.note:
         notes.append(schedule.note)
     walk = None
