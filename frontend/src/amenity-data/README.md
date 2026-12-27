@@ -161,14 +161,15 @@ file's places kept their figures, and their tags (peak or waterfall, ghost bike,
 read by element id from the Overpass API that day (its data of 2026-12-26 14:25 UTC), as were the
 ghost bikes, then put through `scripts/build_places.py`'s own rules. The counts and articles are Wikidata's
 of the same day, and the towns were read from Overpass too. The rule against places inside airports, military sites and prisons was not run on ghost
-bikes that were not in the old file. The next refresh builds both from the extract.
+bikes that were not in the old file. ghost-bikes.json was made once more on 2026-12-27 by
+`scripts/refresh_ghost_bikes.py`, with Pennsylvania and South Jersey's. The next refresh builds both from the extract.
 
 | File | Entries | Bytes | sha256 |
 |---|---|---|---|
 | water-restrooms.json | 5,623 | 371,582 | `661572757485521c1f96ebca89b6fa36e7f02c148fb884d923f90a73972d6dcc` |
 | food.json | 35,835 | 5,151,477 | `5b5429781002148f73aba3de1f21cdf6cee73e092543778f3576a30793d4e6f9` |
 | places.json (2026-12-26, above) | 4,716 | 791,832 | `1e855d30b513284d4ce3a3cf6a4d325652363b12b0e0764b67117adfe6076702` |
-| ghost-bikes.json (2026-12-26, above) | 84 | 51,845 | `91b5d245d573f8db929c150040abaf5aa04d5960772d93f1ec6df714b4754b97` |
+| ghost-bikes.json (2026-12-27, Overpass) | 116 | 68,426 | `8629496e5ac2d8a946e6821ef272172b4c2a9c57ad984962a00bd04d3f6c2c80` |
 | trail-miles.json (2026-12-26, below) | 203 markers | 100,461 | `6a4c61e579554fd423b8183a0ecdf0082a7924061c838b8d4cc0511c4a34c168` |
 | bike-parking.json | 8,827 | 468,941 | `1eb6cb28a57f9d5dbdbef615f7bb7e0c7c103f0ba34f8c9549aa2e032829327e` |
 | campsites.json | 488 | 75,641 | `dc22911ea34e04aea399ac2ff336479c11261d4538a56a11144eccb1c7eea559` |
@@ -331,8 +332,8 @@ A peak is kept only when at least 3 wikis cover it (`PEAK_WIKIS`, our default, u
 2026-12-26), one per line: `id`, `x`, `y`, `n` (the person's name), `a` (a short text) and `l` (links:
 `u` address, `t` title, `p` publisher, `d` date), the last three left out where not known, and `g` on one
 drawn as an outline (`r` removed, `u` not confirmed), and `q`, `1` where the place is approximate. Of the
-84 on 2026-12-26, 43 are OpenStreetMap's and 41 are from the hand list (4 removed, 20 not confirmed); 80 have a
-name and 80 a text.
+116 on 2026-12-27, 52 are OpenStreetMap's (1 removed, 1 not confirmed) and 64 are from the hand list
+(9 removed, 23 not confirmed); 109 have a name and 107 a text.
 
 `ghost-bikes-found.json` is kept by hand (the owner, 2026-12-26: "See if you can extend the ghost bikes",
 "news articles, etc, maybe a short summary"). `scripts/ghost_bikes.py` checks it and lays it over

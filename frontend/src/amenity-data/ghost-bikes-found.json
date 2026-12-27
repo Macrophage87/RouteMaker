@@ -1,6 +1,6 @@
 {
  "about": "Ghost bikes OpenStreetMap misses, and the names, short texts and news links for those it has: a hand list, each fact from the page named. scripts/build_places.py lays the ones with a place over OpenStreetMap's (scripts/ghost_bikes.py) into ghost-bikes.json. A cyclist's death is not a ghost bike: an entry needs a source that says one was put there. standing: a source from 2021 or later shows it, or it is in OpenStreetMap; unverified: older or thinner word; removed: a source says so (these two are drawn as an outline); unplaced: no source says where, or that it was ever put there, not drawn. approximate: the source names a road, a block or a crash site, not the corner. about says who the person was, where and when, only as the links do: no injuries, blame, drivers, family names, or age of anyone under 18. Positions are corners from OpenStreetMap, the US Census geocoder or ghostbikes.org, never Google Maps or Street View. See README.md.",
- "read": "2026-12-26",
+ "read": "2026-12-27",
  "searched": {
   "dc-baltimore": "2026-12-26",
   "virginia": "2026-12-26",
@@ -8,7 +8,8 @@
   "southwest-florida": "2026-12-26",
   "virginia-rest": "2026-12-26",
   "west-virginia": "2026-12-26",
-  "maryland-delaware": "2026-12-26"
+  "maryland-delaware": "2026-12-26",
+  "pennsylvania-south-jersey": "2026-12-27"
  },
  "bikes": [
   {
@@ -2733,6 +2734,992 @@
     }
    ],
    "notes": "Probably at the crash site; the Slaughter Beach Road and Wells Road corner is 38.88747, -75.32534 in OSM. Not placed because no source puts the bike there."
+  },
+  {
+   "id": "ghost-emily-fredricks",
+   "osm": "n11737735063",
+   "name": "Emily Fredricks",
+   "status": "standing",
+   "about": "A 24-year-old executive pastry chef in Center City, killed at 11th and Spruce Streets while riding to work on November 29, 2017.",
+   "links": [
+    {
+     "url": "https://www.inquirer.com/philly/news/pennsylvania/philadelphia/ghost-bike-memorializes-philadelphia-center-city-woman-killed-by-trash-truck-20171223.html",
+     "title": "'Ghost bike' memorializes Philadelphia cyclist struck by trash truck",
+     "publisher": "The Philadelphia Inquirer",
+     "date": "2017-12-23"
+    }
+   ],
+   "sources": [
+    {
+     "url": "https://www.google.com/maps/d/viewer?mid=1O8df6U6JChY9NlnwIxAT0aLjcqo0gsM",
+     "read": "2026-12-27",
+     "says": "The Bicycle Coalition's map of ghost bikes: 1100 Spruce St, Emily Fredricks, existing"
+    }
+   ]
+  },
+  {
+   "id": "ghost-andy-mcnabb",
+   "osm": "n12007233105",
+   "name": "Andy McNabb",
+   "status": "standing",
+   "about": "A 35-year-old sculptor and architect, killed on Kitchens Lane in West Mount Airy in July 1993. The bike was placed in June 2024.",
+   "links": [
+    {
+     "url": "https://www.chestnuthilllocal.com/stories/new-ghost-bike-memorial-honors-local-crash-victims,32907",
+     "title": "New ‘ghost bike’ memorial honors local crash victims",
+     "publisher": "Chestnut Hill Local",
+     "date": "2024-07-11"
+    }
+   ]
+  },
+  {
+   "id": "ghost-will-lindsay",
+   "osm": "n13160214221",
+   "name": "Will Lindsay",
+   "status": "standing",
+   "about": "A 32-year-old from Havertown, killed on Ridge Avenue across from Laurel Hill Cemetery on July 12, 2020.",
+   "links": [
+    {
+     "url": "https://cbsnews.com/philadelphia/news/will-lindsay-killed-hit-run-strawberry-mansion-bike-ride",
+     "title": "Bicyclists Ride In Memory Of Man Killed By Hit-And-Run Driver In Philadelphia",
+     "publisher": "CBS Philadelphia",
+     "date": "2020-07-26"
+    },
+    {
+     "url": "https://bicyclecoalition.org/bicycling-community-rides-together-in-protest-and-memorial/",
+     "title": "Bicycling Community Rides Together in Protest and Memorial",
+     "publisher": "Bicycle Coalition of Greater Philadelphia",
+     "date": "2020-07-30"
+    }
+   ],
+   "notes": "The Coalition also spells it William Lindsey."
+  },
+  {
+   "id": "ghost-andrew-dormer",
+   "osm": "n13289271174",
+   "name": "Andrew Dormer",
+   "status": "standing",
+   "about": "Fatally injured while riding at Dupont and Wilde Streets in Manayunk on June 5, 2025. The bike was dedicated that November.",
+   "links": [
+    {
+     "url": "https://bicyclecoalition.org/families-call-for-action-at-world-day-of-remembrance-2025/",
+     "title": "Families Call for Action at World Day of Remembrance 2025",
+     "publisher": "Bicycle Coalition of Greater Philadelphia",
+     "date": "2025-11-21"
+    },
+    {
+     "url": "https://bicyclecoalition.org/61-year-old-bicyclist-succumbs-to-injuries-following-june-4th-crash-in-manayunk/",
+     "title": "Andrew Dormer Succumbs to Injuries Following June 5th Bicycle Crash in Manayunk",
+     "publisher": "Bicycle Coalition of Greater Philadelphia",
+     "date": "2025-06-27"
+    }
+   ]
+  },
+  {
+   "id": "ghost-kyle-shenandoah",
+   "osm": "n10606774209",
+   "name": "Kyle Shenandoah",
+   "status": "standing",
+   "sources": [
+    {
+     "url": "https://www.google.com/maps/d/viewer?mid=1O8df6U6JChY9NlnwIxAT0aLjcqo0gsM",
+     "read": "2026-12-27",
+     "says": "The Bicycle Coalition's map of ghost bikes: 34th and Grays Ferry, Kyle Shanandoah, December 15, 2019, existing"
+    },
+    {
+     "url": "https://lempieri.squarespace.com/ghost-bikes",
+     "read": "2026-12-27",
+     "says": "Photographs of ghost bikes, one of them Kyle Shenandoah, Philadelphia"
+    }
+   ],
+   "notes": "No news page found, so no text. Spelled as on the photographer’s page; the Coalition writes Shanandoah."
+  },
+  {
+   "id": "ghost-jamal-morris",
+   "osm": "n10983283163",
+   "name": "Jamal Morris",
+   "status": "unverified",
+   "about": "An engineer who lived in West Philadelphia, killed while riding his bicycle on Market Street in April 2016.",
+   "links": [
+    {
+     "url": "https://bicyclecoalition.org/roosevelt-blvd-speed-camera-bill-passes-how-we-got-here/",
+     "title": "Roosevelt Blvd Speed Camera Bill Passes: How We Got Here",
+     "publisher": "Bicycle Coalition of Greater Philadelphia",
+     "date": "2018-10-03"
+    },
+    {
+     "url": "https://bicyclecoalition.org/play-mini-golf-and-support-the-jamal-morris-foundation-on-september-22/",
+     "title": "Play Mini Golf and Support the Jamal Morris Foundation on September 22!",
+     "publisher": "Bicycle Coalition of Greater Philadelphia",
+     "date": "2018-08-27"
+    },
+    {
+     "url": "https://bicyclecoalition.org/for-immediate-release-families-for-safe-streets-greater-philadelphia-to-make-vision-zero-demands-on-2-28/",
+     "title": "Families for Safe Streets Greater Philadelphia to Make Vision Zero Demands on 2/28",
+     "publisher": "Bicycle Coalition of Greater Philadelphia",
+     "date": "2019-02-21"
+    }
+   ],
+   "sources": [
+    {
+     "url": "https://www.google.com/maps/d/viewer?mid=1O8df6U6JChY9NlnwIxAT0aLjcqo0gsM",
+     "read": "2026-12-27",
+     "says": "The Bicycle Coalition's map of ghost bikes: 45th and Market, Jamal Morris, April 12, 2016, stolen, will be replaced"
+    }
+   ],
+   "notes": "In OpenStreetMap, but the Coalition says it was stolen; not confirmed either way."
+  },
+  {
+   "id": "ghost-henry-avenue-wises-mill",
+   "osm": "n11388836399",
+   "status": "removed",
+   "sources": [
+    {
+     "url": "https://www.google.com/maps/d/viewer?mid=1O8df6U6JChY9NlnwIxAT0aLjcqo0gsM",
+     "read": "2026-12-27",
+     "says": "The Bicycle Coalition's map of ghost bikes: Henry and Wises Mill, removed at the request of the family"
+    }
+   ],
+   "notes": "In OpenStreetMap still. No name or text here, because the family asked for the bike to be taken away."
+  },
+  {
+   "id": "ghost-pablo-avendano",
+   "name": "Pablo Avendano",
+   "status": "standing",
+   "lat": 39.961711,
+   "lon": -75.154512,
+   "placement": "US Census geocoder, the corner of N 10th St and Spring Garden St, Philadelphia",
+   "about": "A bike messenger, called Osito, killed while riding on Spring Garden Street in 2018.",
+   "links": [
+    {
+     "url": "https://bicyclecoalition.org/8-bicyclists-to-be-remembered-at-tonights-ride-of-silence/",
+     "title": "8 Bicyclists to Be Remembered at Tonight’s Ride of Silence",
+     "publisher": "Bicycle Coalition of Greater Philadelphia",
+     "date": "2021-05-19"
+    },
+    {
+     "url": "https://bicyclecoalition.org/sneek-peek-into-ghost-ride/",
+     "title": "Cycling Through Story and Loss: Inside Agile Rascal’s Immersive ‘GHOST RIDE’",
+     "publisher": "Bicycle Coalition of Greater Philadelphia",
+     "date": "2024-08-30"
+    }
+   ],
+   "last_seen": "2021-05",
+   "sources": [
+    {
+     "url": "https://bicyclecoalition.org/8-bicyclists-to-be-remembered-at-tonights-ride-of-silence/",
+     "read": "2026-12-27",
+     "says": "Photo: Pablo Avendano's ghost bike and memorial at 10th and Spring Garden Sts"
+    },
+    {
+     "url": "https://www.google.com/maps/d/viewer?mid=1O8df6U6JChY9NlnwIxAT0aLjcqo0gsM",
+     "read": "2026-12-27",
+     "says": "The Bicycle Coalition's map of ghost bikes: North 10th Street and Spring Garden Street, existing"
+    }
+   ]
+  },
+  {
+   "id": "ghost-vijay-jay-mohan",
+   "name": "Vijay \"Jay\" Mohan",
+   "status": "standing",
+   "lat": 39.97238,
+   "lon": -75.166539,
+   "placement": "US Census geocoder, the corner of Ridge Ave and W Girard Ave, Philadelphia",
+   "about": "A Temple University film graduate who worked at Philly Community Access Media, killed at Ridge and Girard Avenues, a few blocks from his Brewerytown home, on May 10, 2015.",
+   "links": [
+    {
+     "url": "https://bicyclecoalition.org/what-is-a-ghost-bike/",
+     "title": "What is a Ghost Bike?",
+     "publisher": "Bicycle Coalition of Greater Philadelphia",
+     "date": "2022-09-08"
+    },
+    {
+     "url": "https://bicyclecoalition.org/remembrance-as-a-force-of-change/",
+     "title": "Remembrance as a Force of Change",
+     "publisher": "Bicycle Coalition of Greater Philadelphia",
+     "date": "2025-09-24"
+    }
+   ],
+   "last_seen": "2025-09",
+   "sources": [
+    {
+     "url": "https://bicyclecoalition.org/remembrance-as-a-force-of-change/",
+     "read": "2026-12-27",
+     "says": "Replaced twice since 2022, the second time in 2025 after it was stolen"
+    },
+    {
+     "url": "https://www.google.com/maps/d/viewer?mid=1O8df6U6JChY9NlnwIxAT0aLjcqo0gsM",
+     "read": "2026-12-27",
+     "says": "The Bicycle Coalition's map of ghost bikes: Ridge Avenue and West Girard Avenue, replacement installed in August 2025"
+    }
+   ]
+  },
+  {
+   "id": "ghost-tony-aparecio",
+   "name": "Antonio \"Tony\" Sandoval Aparecio",
+   "status": "standing",
+   "lat": 39.969515,
+   "lon": -75.139578,
+   "placement": "US Census geocoder, the corner of N 2nd St and W Girard Ave, Philadelphia",
+   "about": "A 38-year-old cook at Johnny Brenda’s for many years, killed at 2nd Street and Girard Avenue in Northern Liberties on May 10, 2014.",
+   "links": [
+    {
+     "url": "https://bicyclecoalition.org/need-accept-traffic-deaths-philadelphia/",
+     "title": "We Do Not Need to Accept Traffic Deaths in Philadelphia",
+     "publisher": "Bicycle Coalition of Greater Philadelphia",
+     "date": "2014-05-13"
+    },
+    {
+     "url": "https://www.inquirer.com/philly/news/pennsylvania/philadelphia/ghost-bike-memorializes-philadelphia-center-city-woman-killed-by-trash-truck-20171223.html",
+     "title": "'Ghost bike' memorializes Philadelphia cyclist struck by trash truck",
+     "publisher": "The Philadelphia Inquirer",
+     "date": "2017-12-23"
+    }
+   ],
+   "last_seen": "2023-12",
+   "sources": [
+    {
+     "url": "https://www.inquirer.com/philly/news/pennsylvania/philadelphia/ghost-bike-memorializes-philadelphia-center-city-woman-killed-by-trash-truck-20171223.html",
+     "read": "2026-12-27",
+     "says": "2017: a ghost bike has stood for four years at Second Street and Girard Avenue"
+    },
+    {
+     "url": "https://bicyclecoalition.org/ghost-bikes-and-what-you-can-do-during-the-holidays/",
+     "read": "2026-12-27",
+     "says": "December 2023: his ghost bike at 2nd and Girard needs replacing"
+    },
+    {
+     "url": "https://www.google.com/maps/d/viewer?mid=1O8df6U6JChY9NlnwIxAT0aLjcqo0gsM",
+     "read": "2026-12-27",
+     "says": "The Bicycle Coalition's map of ghost bikes: Girard Av and 2nd St, existing"
+    }
+   ],
+   "notes": "The Coalition's map carries no date of its own; it was last read 2026-12-27 and has entries from December 2025."
+  },
+  {
+   "id": "ghost-julian-angelucci",
+   "name": "Julian Angelucci",
+   "status": "removed",
+   "lat": 39.917263,
+   "lon": -75.164231,
+   "placement": "US Census geocoder, the corner of S 10th St and W Shunk St, Philadelphia",
+   "about": "A boy killed while crossing at 10th and Shunk Streets in South Philadelphia with his bicycle on May 18, 2018.",
+   "links": [
+    {
+     "url": "https://bicyclecoalition.org/at-julian-angelucci-memorial-a-call-to-end-the-south-philly-slide/",
+     "title": "At Julian Angelucci Memorial, a Call to End the ‘South Philly Slide’",
+     "publisher": "Bicycle Coalition of Greater Philadelphia",
+     "date": "2018-05-31"
+    },
+    {
+     "url": "https://bicyclecoalition.org/new-study-finds-few-motorists-face-charges-after-killing-pedestrians-cyclists-motorcyclists/",
+     "title": "New Study Finds Few Motorists Face Charges After Killing Pedestrians, Cyclists, Motorcyclists",
+     "publisher": "Bicycle Coalition of Greater Philadelphia",
+     "date": "2019-02-25"
+    }
+   ],
+   "last_seen": "2020-05",
+   "sources": [
+    {
+     "url": "https://bicyclecoalition.org/2020-ride-of-silence-still-on-pandemic-style/",
+     "read": "2026-12-27",
+     "says": "2020: a ghost bike at 10th and Shunk dedicated to Julian Angelucci"
+    },
+    {
+     "url": "https://www.google.com/maps/d/viewer?mid=1O8df6U6JChY9NlnwIxAT0aLjcqo0gsM",
+     "read": "2026-12-27",
+     "says": "The Bicycle Coalition's map of ghost bikes: South 10th Street and West Shunk Street, removed"
+    }
+   ]
+  },
+  {
+   "id": "ghost-tomas-montanez",
+   "name": "Tomas Montanez",
+   "status": "removed",
+   "lat": 40.010153,
+   "lon": -75.121469,
+   "placement": "US Census geocoder, the corner of Whitaker Ave and E Luzerne St, Philadelphia",
+   "about": "Killed while riding at Luzerne Street and Whitaker Avenue in Philadelphia on June 22, 2018.",
+   "links": [
+    {
+     "url": "https://bicyclecoalition.org/dump-truck-driver-kills-cyclist-in-hunting-park/",
+     "title": "Philadelphia Trucks Need Side Guard Requirements Now",
+     "publisher": "Bicycle Coalition of Greater Philadelphia",
+     "date": "2018-06-25"
+    }
+   ],
+   "sources": [
+    {
+     "url": "https://bicyclecoalition.org/dump-truck-driver-kills-cyclist-in-hunting-park/",
+     "read": "2026-12-27",
+     "says": "A ghost bike dedication at Whitaker and Luzerne that week"
+    },
+    {
+     "url": "https://bicyclecoalition.org/ghost-bikes-and-what-you-can-do-during-the-holidays/",
+     "read": "2026-12-27",
+     "says": "December 2023: his ghost bike at Whitaker and Luzerne needs replacing"
+    },
+    {
+     "url": "https://www.google.com/maps/d/viewer?mid=1O8df6U6JChY9NlnwIxAT0aLjcqo0gsM",
+     "read": "2026-12-27",
+     "says": "The Bicycle Coalition's map of ghost bikes: Whitaker and Luzerne, removed"
+    }
+   ]
+  },
+  {
+   "id": "ghost-george-gonzalez",
+   "name": "George Gonzalez",
+   "status": "removed",
+   "lat": 39.960231,
+   "lon": -75.137308,
+   "approximate": true,
+   "placement": "US Census geocoder, the corner of N Delaware Ave and Spring Garden St, Philadelphia, which the Coalition’s map names; the news says Delaware Avenue only",
+   "about": "A 26-year-old killed while riding on Delaware Avenue in Northern Liberties on July 26, 2007.",
+   "links": [
+    {
+     "url": "https://www.inquirer.com/philly/news/homepage/20090102_Ghost_Bikes_memorialize_dead_cyclists.html",
+     "title": "Ghost Bikes memorialize dead cyclists",
+     "publisher": "The Philadelphia Inquirer",
+     "date": "2009-01-02"
+    }
+   ],
+   "sources": [
+    {
+     "url": "https://www.inquirer.com/philly/news/homepage/20090102_Ghost_Bikes_memorialize_dead_cyclists.html",
+     "read": "2026-12-27",
+     "says": "His ghost bike, once chained to a stop sign, has been removed"
+    },
+    {
+     "url": "https://www.google.com/maps/d/viewer?mid=1O8df6U6JChY9NlnwIxAT0aLjcqo0gsM",
+     "read": "2026-12-27",
+     "says": "The Bicycle Coalition's map of ghost bikes: Columbus Blvd and Spring Garden St, removed"
+    }
+   ],
+   "notes": "The Inquirer writes Gonzales and July 26, the Coalition Gonzalez and July 29."
+  },
+  {
+   "id": "ghost-philadelphia-15th-market-2007",
+   "status": "removed",
+   "lat": 39.95243,
+   "lon": -75.165263,
+   "placement": "US Census geocoder, the corner of S 15th St and Market St, Philadelphia",
+   "about": "A cyclist whose name was not known, killed on March 3, 2007.",
+   "links": [
+    {
+     "url": "https://www.inquirer.com/philly/news/homepage/20090102_Ghost_Bikes_memorialize_dead_cyclists.html",
+     "title": "Ghost Bikes memorialize dead cyclists",
+     "publisher": "The Philadelphia Inquirer",
+     "date": "2009-01-02"
+    }
+   ],
+   "sources": [
+    {
+     "url": "https://www.inquirer.com/philly/news/homepage/20090102_Ghost_Bikes_memorialize_dead_cyclists.html",
+     "read": "2026-12-27",
+     "says": "Placed at a bike rack at 15th and Market Streets; it is also gone"
+    },
+    {
+     "url": "https://www.google.com/maps/d/viewer?mid=1O8df6U6JChY9NlnwIxAT0aLjcqo0gsM",
+     "read": "2026-12-27",
+     "says": "The Bicycle Coalition's map of ghost bikes: 15th and Market St, unknown cyclist, removed"
+    }
+   ]
+  },
+  {
+   "id": "ghost-riley-boyle",
+   "name": "Riley Boyle",
+   "status": "removed",
+   "lat": 39.97728,
+   "lon": -75.198242,
+   "placement": "OSM junction of Martin Luther King Jr Dr and Sweetbriar Dr, Philadelphia",
+   "about": "A boy from Bryn Mawr, killed while riding his bike on Martin Luther King Drive at Sweetbriar Drive on May 13, 2006.",
+   "links": [
+    {
+     "url": "https://www.inquirer.com/philly/news/homepage/20090102_Ghost_Bikes_memorialize_dead_cyclists.html",
+     "title": "Ghost Bikes memorialize dead cyclists",
+     "publisher": "The Philadelphia Inquirer",
+     "date": "2009-01-02"
+    }
+   ],
+   "last_seen": "2009-01",
+   "sources": [
+    {
+     "url": "https://www.inquirer.com/philly/news/homepage/20090102_Ghost_Bikes_memorialize_dead_cyclists.html",
+     "read": "2026-12-27",
+     "says": "2009: a small child's bicycle, painted white, is chained to a guardrail there"
+    },
+    {
+     "url": "https://www.google.com/maps/d/viewer?mid=1O8df6U6JChY9NlnwIxAT0aLjcqo0gsM",
+     "read": "2026-12-27",
+     "says": "The Bicycle Coalition's map of ghost bikes: Martin Luther King Junior Drive and Sweetbriar Drive, removed"
+    }
+   ]
+  },
+  {
+   "id": "ghost-nyier-nas-cunningham",
+   "name": "Nyier \"Nas\" Cunningham",
+   "status": "standing",
+   "lat": 39.969517,
+   "lon": -75.225372,
+   "placement": "US Census geocoder, the corner of N 52nd St and Wyalusing Ave, Philadelphia",
+   "about": "A 28-year-old killed while riding at 52nd Street and Wyalusing Avenue in West Philadelphia, near his home, on July 22, 2022.",
+   "links": [
+    {
+     "url": "https://www.fox29.com/news/police-pick-up-truck-located-in-philadelphia-hit-and-run-that-killed-cyclist-driver-still-sought",
+     "title": "Police: Pick-up truck located in Philadelphia hit-and-run that killed cyclist, driver still sought",
+     "publisher": "FOX 29 Philadelphia",
+     "date": "2022-07-22"
+    },
+    {
+     "url": "https://www.audacy.com/kywnewsradio/news/local/man-bike-killed-hit-and-run-driver-pickup-truck-west-philadelphia",
+     "title": "Bicyclist killed by hit-and-run driver of heavy-duty pickup truck in West Philadelphia",
+     "publisher": "KYW Newsradio",
+     "date": "2022-07-22"
+    }
+   ],
+   "sources": [
+    {
+     "url": "https://www.google.com/maps/d/viewer?mid=1O8df6U6JChY9NlnwIxAT0aLjcqo0gsM",
+     "read": "2026-12-27",
+     "says": "The Bicycle Coalition's map of ghost bikes: 52nd St and Wyalusing Ave, existing"
+    }
+   ],
+   "notes": "The Coalition's map carries no date of its own; it was last read 2026-12-27 and has entries from December 2025. Its note there still says the bike is to be installed soon."
+  },
+  {
+   "id": "ghost-jorge-andre-munoz",
+   "name": "Jorge André Muñoz Sánchez",
+   "status": "standing",
+   "lat": 39.956912,
+   "lon": -75.157185,
+   "placement": "US Census geocoder, the corner of N 11th St and Vine St, Philadelphia",
+   "about": "Killed in October 2018. A memorial ride to 11th and Vine Streets placed the bike on October 26, 2024.",
+   "links": [
+    {
+     "url": "https://bicyclecoalition.org/events/memorial-ride-for-jorge-andre/",
+     "title": "Memorial Ride for Jorge André",
+     "publisher": "Bicycle Coalition of Greater Philadelphia",
+     "date": "2024-10-26"
+    },
+    {
+     "url": "https://bicyclecoalition.org/2019-ride-of-silence-is-wednesday-may-15/",
+     "title": "2019 Ride of Silence is Wednesday, May 15",
+     "publisher": "Bicycle Coalition of Greater Philadelphia",
+     "date": "2019-05-13"
+    }
+   ],
+   "sources": [
+    {
+     "url": "https://bicyclecoalition.org/events/memorial-ride-for-jorge-andre/",
+     "read": "2026-12-27",
+     "says": "A memorial ride and angel bike placement on October 26, the sixth anniversary, to 11th and Vine"
+    },
+    {
+     "url": "https://www.google.com/maps/d/viewer?mid=1O8df6U6JChY9NlnwIxAT0aLjcqo0gsM",
+     "read": "2026-12-27",
+     "says": "The Bicycle Coalition's map of ghost bikes: 11th and Vine, existing"
+    }
+   ],
+   "notes": "An angel bike is the Coalition’s other name for a white memorial bike."
+  },
+  {
+   "id": "ghost-jason-lohr",
+   "name": "Jason Lohr",
+   "status": "standing",
+   "lat": 39.982338,
+   "lon": -75.126741,
+   "placement": "US Census geocoder, the corner of Frankford Ave and E Hagert St, Philadelphia, the crash’s corner; the map gives a point there and no street",
+   "about": "A long-time bartender at Atlantis: the Lost Bar who loved cycling, music and art, fatally injured at Frankford Avenue and East Hagert Street in Kensington in November 2024.",
+   "links": [
+    {
+     "url": "https://bicyclecoalition.org/jason-lohr-is-the-third-bicyclist-killed-in-philadelphia-this-year/",
+     "title": "Jason Lohr is the third bicyclist killed in Philadelphia this year",
+     "publisher": "Bicycle Coalition of Greater Philadelphia",
+     "date": "2024-12-12"
+    }
+   ],
+   "sources": [
+    {
+     "url": "https://www.google.com/maps/d/viewer?mid=1O8df6U6JChY9NlnwIxAT0aLjcqo0gsM",
+     "read": "2026-12-27",
+     "says": "The Bicycle Coalition's map of ghost bikes: a point there, Jason Lohr, December 6, 2024, existing"
+    }
+   ],
+   "notes": "The Coalition's map carries no date of its own; it was last read 2026-12-27 and has entries from December 2025."
+  },
+  {
+   "id": "ghost-billy-mcwilliams",
+   "name": "Billy McWilliams",
+   "status": "standing",
+   "lat": 40.091256,
+   "lon": -74.97648,
+   "placement": "US Census geocoder, the corner of Woodhaven Rd and Byberry Rd, Philadelphia",
+   "about": "Killed while riding on Woodhaven Road in Northeast Philadelphia on July 28, 2023.",
+   "links": [
+    {
+     "url": "https://bicyclecoalition.org/billy-mcwilliams-is-the-7th-bicyclist-killed-in-philadelphia-in-2023/",
+     "title": "Billy McWilliams is the 7th bicyclist killed in Philadelphia in 2023",
+     "publisher": "Bicycle Coalition of Greater Philadelphia",
+     "date": "2023-07-31"
+    },
+    {
+     "url": "https://bicyclecoalition.org/vigil-for-traffic-victims-draws-massive-crowd-of-neighbors-advocates-and-elected-officials/",
+     "title": "Vigil for Traffic Victims Draws Massive Crowd of Neighbors, Advocates, and Elected Officials",
+     "publisher": "Bicycle Coalition of Greater Philadelphia",
+     "date": "2024-07-24"
+    }
+   ],
+   "sources": [
+    {
+     "url": "https://www.google.com/maps/d/viewer?mid=1O8df6U6JChY9NlnwIxAT0aLjcqo0gsM",
+     "read": "2026-12-27",
+     "says": "The Bicycle Coalition's map of ghost bikes: Woodhaven Rd and Byberry Rd, existing"
+    }
+   ],
+   "notes": "The Coalition's map carries no date of its own; it was last read 2026-12-27 and has entries from December 2025."
+  },
+  {
+   "id": "ghost-jeff-ishibashi",
+   "name": "Jeff Ishibashi",
+   "status": "standing",
+   "lat": 39.945866,
+   "lon": -75.240266,
+   "placement": "US Census geocoder, the corner of Baltimore Ave and S 58th St, Philadelphia, the crash’s corner; the map says Baltimore Ave",
+   "about": "A 50-year-old member of the University of Pennsylvania research community, killed at Baltimore Avenue and 58th Street on May 8, 2025.",
+   "links": [
+    {
+     "url": "https://bicyclecoalition.org/statement-second-bicyclist-killed-in-philadelphia-in-2025/",
+     "title": "Jeff Ishibashi is the Second Bicyclist Killed in Philadelphia in 2025",
+     "publisher": "Bicycle Coalition of Greater Philadelphia",
+     "date": "2025-05-09"
+    }
+   ],
+   "sources": [
+    {
+     "url": "https://www.google.com/maps/d/viewer?mid=1O8df6U6JChY9NlnwIxAT0aLjcqo0gsM",
+     "read": "2026-12-27",
+     "says": "The Bicycle Coalition's map of ghost bikes: Baltimore Ave, Jeff Ishibashi, existing"
+    }
+   ],
+   "notes": "The Coalition's map carries no date of its own; it was last read 2026-12-27 and has entries from December 2025."
+  },
+  {
+   "id": "ghost-teddy-einstein",
+   "name": "Eduard \"Teddy\" Einstein",
+   "status": "standing",
+   "lat": 39.928273,
+   "lon": -75.274215,
+   "placement": "US Census geocoder, the corner of Providence Rd and E Penn Pines Blvd, Upper Darby",
+   "about": "A 38-year-old mathematics professor at Swarthmore College and a daily bike commuter, killed at Providence Road and Penn Pines Boulevard, Upper Darby, on December 3, 2025.",
+   "links": [
+    {
+     "url": "https://swarthmorephoenix.com/2026/04/02/memorial-bike-ride-and-dedication-ceremony-honor-late-swarthmore-professor/",
+     "title": "Memorial Bike Ride and Dedication Ceremony Honor Late Swarthmore Professor",
+     "publisher": "The Phoenix",
+     "date": "2026-04-02"
+    },
+    {
+     "url": "https://bicyclecoalition.org/teddy-einstein-killed-by-a-driver-in-a-bike-lane-on-bicyclists-baltimore-pike/",
+     "title": "Teddy Einstein Killed by a Driver in a Bike Lane on “Bicyclists’ Baltimore Pike”",
+     "publisher": "Bicycle Coalition of Greater Philadelphia",
+     "date": "2025-12-12"
+    }
+   ],
+   "last_seen": "2026-03",
+   "sources": [
+    {
+     "url": "https://swarthmorephoenix.com/2026/04/02/memorial-bike-ride-and-dedication-ceremony-honor-late-swarthmore-professor/",
+     "read": "2026-12-27",
+     "says": "March 28, 2026: the ghost bike was dedicated at Providence Road and East Penn Pines Boulevard"
+    }
+   ]
+  },
+  {
+   "id": "ghost-glenn-colville-jr",
+   "name": "Glenn Colville Jr.",
+   "status": "unverified",
+   "lat": 39.981481,
+   "lon": -75.117355,
+   "placement": "US Census geocoder, the corner of Aramingo Ave and E Lehigh Ave, Philadelphia",
+   "about": "A 43-year-old killed while riding at Aramingo and Lehigh Avenues in Port Richmond on April 12, 2026.",
+   "links": [
+    {
+     "url": "https://www.cbsnews.com/philadelphia/news/glenn-colville-cyclist-hit-and-run-vigil/",
+     "title": "Loved ones gather in Philadelphia’s Port Richmond neighborhood to remember cyclist killed in hit-and-run",
+     "publisher": "CBS Philadelphia",
+     "date": "2026-04-18"
+    },
+    {
+     "url": "https://www.audacy.com/kywnewsradio/news/local/port-richmond-bike-safety",
+     "title": "Biking advocates demand safety improvements at intersection of deadly hit-and-run in Port Richmond",
+     "publisher": "KYW Newsradio",
+     "date": "2026-05-27"
+    },
+    {
+     "url": "https://bicyclecoalition.org/glenn-richard-colville-jr-s-life-cut-short-by-traffic-violence/",
+     "title": "Glenn Richard Colville Jr.’s Life Cut Short by Traffic Violence",
+     "publisher": "Bicycle Coalition of Greater Philadelphia",
+     "date": "2026-04-20"
+    }
+   ],
+   "sources": [
+    {
+     "url": "https://bicyclecoalition.org/events/glenn-colville-jr-memorial-ride/",
+     "read": "2026-12-27",
+     "says": "August 14, 2026: a ride to install a ghost bike at Aramingo and Lehigh"
+    }
+   ],
+   "notes": "The page is the plan for the day. Make it standing once a page shows the bike in place."
+  },
+  {
+   "id": "ghost-samuel-ozer",
+   "name": "Samuel Ozer",
+   "status": "unverified",
+   "lat": 40.025528,
+   "lon": -75.202523,
+   "placement": "US Census geocoder, the corner of Henry Ave and Barnes St, Philadelphia",
+   "about": "A new graduate of AIM Academy, killed while riding on Henry Avenue at Barnes Street in Roxborough on June 21, 2020.",
+   "links": [
+    {
+     "url": "https://www.chestnuthilllocal.com/stories/new-ghost-bike-memorial-honors-local-crash-victims,32907",
+     "title": "New ‘ghost bike’ memorial honors local crash victims",
+     "publisher": "Chestnut Hill Local",
+     "date": "2024-07-11"
+    },
+    {
+     "url": "https://bicyclecoalition.org/ride-of-silence-honors-12-bicyclists-killed-in-greater-philadelphia-over-last-12-months/",
+     "title": "Ride of Silence Honors 12 Bicyclists Killed in Greater Philadelphia Over Last 12 Months",
+     "publisher": "Bicycle Coalition of Greater Philadelphia",
+     "date": "2022-05-19"
+    }
+   ],
+   "sources": [
+    {
+     "url": "https://www.chestnuthilllocal.com/stories/new-ghost-bike-memorial-honors-local-crash-victims,32907",
+     "read": "2026-12-27",
+     "says": "2024: the memorial placed at Henry and Barnes was struck twice by vehicles"
+    }
+   ],
+   "notes": "Not on the Coalition’s map."
+  },
+  {
+   "id": "ghost-john-chapman",
+   "name": "John Chapman",
+   "status": "unverified",
+   "lat": 40.310004,
+   "lon": -75.130484,
+   "placement": "US Census geocoder, the corner of State St and Main St, Doylestown",
+   "about": "A cyclist from Queens, New York, killed on Route 413 in Plumstead on May 28, 2011, while riding from Newark to Quakertown. This second bike was placed in Doylestown.",
+   "links": [
+    {
+     "url": "https://patch.com/pennsylvania/doylestown/ghost-bike-installed-in-doylestown",
+     "title": "\"Ghost Bike\" Installed in Doylestown",
+     "publisher": "Patch",
+     "date": "2011-07-13"
+    },
+    {
+     "url": "https://whyy.org/articles/ghost-bike-honors-cyclist-killed-in-bucks-county/",
+     "title": "‘Ghost Bike’ honors cyclist killed in Bucks County",
+     "publisher": "WHYY",
+     "date": "2011-07-13"
+    }
+   ],
+   "last_seen": "2011-07",
+   "sources": [
+    {
+     "url": "https://patch.com/pennsylvania/doylestown/ghost-bike-installed-in-doylestown",
+     "read": "2026-12-27",
+     "says": "2011: chained to a bike rack on State Street; another stands at the scene in Plumstead"
+    },
+    {
+     "url": "https://whyy.org/articles/ghost-bike-honors-cyclist-killed-in-bucks-county/",
+     "read": "2026-12-27",
+     "says": "2011: at State and Main streets"
+    }
+   ],
+   "notes": "The first one, on Route 413 (Durham Road) in Plumstead, has no corner in any source, so it is not placed."
+  },
+  {
+   "id": "ghost-leyla-monroy",
+   "name": "Leyla Monroy",
+   "status": "unplaced",
+   "placement": "Near the crash on Market Street, Harrisburg; the page names no corner",
+   "last_seen": "2022-07",
+   "sources": [
+    {
+     "url": "https://local21news.com/news/local/memorial-held-for-bicyclist-killed-in-harrisburg-crash",
+     "read": "2026-12-27",
+     "says": "July 2022: her friends placed a ghost bike near the crash site"
+    }
+   ]
+  },
+  {
+   "id": "ghost-susan-waskow",
+   "name": "Susan Waskow",
+   "status": "standing",
+   "lat": 40.390232,
+   "lon": -74.758326,
+   "placement": "US Census geocoder, the corner of E Broad St and Princeton Ave, Hopewell",
+   "about": "A Hopewell resident, 59, killed while riding at Broad Street and Princeton Avenue in Hopewell Borough on May 13, 2021.",
+   "links": [
+    {
+     "url": "https://planetprinceton.com/2021/05/18/hopewell-cyclist-dies-after-being-hit-by-an-suv-on-broad-street/",
+     "title": "Hopewell cyclist dies after being hit by an SUV on Broad Street",
+     "publisher": "Planet Princeton",
+     "date": "2021-05-18"
+    }
+   ],
+   "sources": [
+    {
+     "url": "https://www.google.com/maps/d/viewer?mid=1O8df6U6JChY9NlnwIxAT0aLjcqo0gsM",
+     "read": "2026-12-27",
+     "says": "The Bicycle Coalition's map of ghost bikes: East Broad Street and Princeton Avenue, existing"
+    }
+   ],
+   "notes": "The Coalition's map carries no date of its own; it was last read 2026-12-27 and has entries from December 2025."
+  },
+  {
+   "id": "ghost-johnny-and-matthew-gaudreau",
+   "name": "Johnny and Matthew Gaudreau",
+   "status": "standing",
+   "lat": 39.710664,
+   "lon": -75.383207,
+   "placement": "US Census geocoder, the corner of Pennsville Auburn Rd (CR 551) and Stumpy Ln, Oldmans Township",
+   "about": "Brothers and hockey players, Johnny in the NHL and Matthew in the AHL, killed while riding on County Route 551 near Stumpy Lane, Oldmans Township, on August 29, 2024.",
+   "links": [
+    {
+     "url": "https://bicyclecoalition.org/gaudreau-brothers-tragedy-sparks-urgent-call-for-street-safety/",
+     "title": "Gaudreau Brothers Tragedy Sparks Urgent Call for Street Safety",
+     "publisher": "Bicycle Coalition of Greater Philadelphia",
+     "date": "2024-08-30"
+    },
+    {
+     "url": "https://6abc.com/post/oldmans-township-bicyclistskilled-new-jersey-salem-county/15245621/",
+     "title": "NHL player Johnny Gaudreau, brother killed after being struck by suspected drunk driver in NJ",
+     "publisher": "6abc Philadelphia",
+     "date": "2024-08-30"
+    }
+   ],
+   "last_seen": "2024-09",
+   "sources": [
+    {
+     "url": "https://www.google.com/maps/d/viewer?mid=1O8df6U6JChY9NlnwIxAT0aLjcqo0gsM",
+     "read": "2026-12-27",
+     "says": "The Bicycle Coalition's map of ghost bikes: CR 551 and Stumpy Lane, dedicated September 15, 2024, existing"
+    }
+   ],
+   "notes": "The map has two points there, one for each brother; one entry here."
+  },
+  {
+   "id": "ghost-victoriano-choz",
+   "name": "Victoriano Choz",
+   "status": "standing",
+   "lat": 40.2005,
+   "lon": -74.730314,
+   "placement": "US Census geocoder, the corner of S Clinton Ave and Chambers St, Trenton",
+   "about": "A 19-year-old musician and mechanic, killed at Clinton Avenue and Chambers Street in Trenton on October 26, 2024.",
+   "links": [
+    {
+     "url": "https://bicyclecoalition.org/world-day-of-remembrance-2024/",
+     "title": "World Day of Remembrance 2024",
+     "publisher": "Bicycle Coalition of Greater Philadelphia",
+     "date": "2024-11-22"
+    },
+    {
+     "url": "https://bicyclecoalition.org/ride-of-silence-honors-13-bicyclists-killed-in-greater-philadelphia-over-last-12-months/",
+     "title": "Ride of Silence Honors 13 Bicyclists Killed in Greater Philadelphia Over Last 12 Months",
+     "publisher": "Bicycle Coalition of Greater Philadelphia",
+     "date": "2025-05-22"
+    }
+   ],
+   "last_seen": "2024-11",
+   "sources": [
+    {
+     "url": "https://bicyclecoalition.org/world-day-of-remembrance-2024/",
+     "read": "2026-12-27",
+     "says": "November 2024: a ghost bike was installed where he was killed"
+    },
+    {
+     "url": "https://www.google.com/maps/d/viewer?mid=1O8df6U6JChY9NlnwIxAT0aLjcqo0gsM",
+     "read": "2026-12-27",
+     "says": "The Bicycle Coalition's map of ghost bikes: E. Clinton and Chambers St, Trenton, existing"
+    }
+   ]
+  },
+  {
+   "id": "ghost-thaddeus-peterson",
+   "name": "Thaddeus Peterson",
+   "status": "standing",
+   "lat": 40.228352,
+   "lon": -74.741372,
+   "approximate": true,
+   "placement": "Middle of the OSM bridge of N Olden Ave over the Amtrak line, Trenton",
+   "last_seen": "2022-08",
+   "sources": [
+    {
+     "url": "https://www.google.com/maps/d/viewer?mid=1O8df6U6JChY9NlnwIxAT0aLjcqo0gsM",
+     "read": "2026-12-27",
+     "says": "The Bicycle Coalition's map of ghost bikes: N Olden Ave over Amtrak, May 11, 2022, existing, dedication and ride August 30, 2022"
+    }
+   ],
+   "notes": "No other page found, so no text."
+  },
+  {
+   "id": "ghost-kirsten-higley",
+   "name": "Kirsten Higley",
+   "status": "standing",
+   "lat": 40.007206,
+   "lon": -75.585473,
+   "approximate": true,
+   "placement": "US Census geocoder, the corner of E Boot Rd and Mary Jane Ln, West Goshen, the crash’s cross street in the news; the Coalition’s map says Boot Road and Hamlet Hill Drive, which the geocoder does not have",
+   "about": "A 32-year-old from Exton, killed while riding on East Boot Road in West Goshen in January 2013.",
+   "links": [
+    {
+     "url": "https://www.nbcphiladelphia.com/news/local/person-on-bike-hit-by-car-in-west-goshen/1963281/",
+     "title": "Woman on Bike Struck, Killed by Car in West Goshen",
+     "publisher": "NBC10 Philadelphia",
+     "date": "2013-01-21"
+    }
+   ],
+   "sources": [
+    {
+     "url": "https://www.google.com/maps/d/viewer?mid=1O8df6U6JChY9NlnwIxAT0aLjcqo0gsM",
+     "read": "2026-12-27",
+     "says": "The Bicycle Coalition's map of ghost bikes: Boot Road and Hamlet Hill Drive, existing, front wheel needs a minor repair"
+    }
+   ],
+   "notes": "The Coalition's map carries no date of its own; it was last read 2026-12-27 and has entries from December 2025. It gives December 24, 2014, but the news is of January 21, 2013."
+  },
+  {
+   "id": "ghost-andrea-gonzalez",
+   "name": "Andrea Gonzalez",
+   "status": "standing",
+   "lat": 39.96847,
+   "lon": -75.17135,
+   "approximate": true,
+   "placement": "Middle of Corinthian Gardens in OSM, Philadelphia",
+   "about": "An urban planner who loved bikepacking and worked at the Bicycle Coalition, killed in Cherry Hill on October 21, 2023. A memorial ride for her began at Corinthian Gardens.",
+   "links": [
+    {
+     "url": "https://bicyclecoalition.org/remembering-our-friend-and-colleague-andrea-gonzalez/",
+     "title": "Remembering Our Friend and Colleague Andrea Gonzalez",
+     "publisher": "Bicycle Coalition of Greater Philadelphia",
+     "date": "2023-11-14"
+    }
+   ],
+   "sources": [
+    {
+     "url": "https://www.google.com/maps/d/viewer?mid=1O8df6U6JChY9NlnwIxAT0aLjcqo0gsM",
+     "read": "2026-12-27",
+     "says": "The Bicycle Coalition's map of ghost bikes: Corinthian Gardens, Andrea Gonzalez, existing"
+    }
+   ],
+   "notes": "The bike is at the garden, not on Kresson Road, Cherry Hill, where she was killed."
+  },
+  {
+   "id": "ghost-mario-dadamo-iii",
+   "name": "Mario D'Adamo III",
+   "status": "unplaced",
+   "placement": "The loop road in FDR Park, Philadelphia; no source says where along it",
+   "about": "An attorney who represented children and indigent families, killed while riding on the loop road in FDR Park on August 4, 2023.",
+   "links": [
+    {
+     "url": "https://bicyclecoalition.org/remembering-mario-dadamo-iii-esq-ghost-bike-care/",
+     "title": "Remembering Mario D’Adamo III Esq. | Ghost Bike Care",
+     "publisher": "Bicycle Coalition of Greater Philadelphia",
+     "date": "2024-04-25"
+    }
+   ],
+   "last_seen": "2025-09",
+   "sources": [
+    {
+     "url": "https://bicyclecoalition.org/remembering-mario-dadamo-iii-esq-ghost-bike-care/",
+     "read": "2026-12-27",
+     "says": "April 2024: family and friends placed a ghost bike"
+    },
+    {
+     "url": "https://www.google.com/maps/d/viewer?mid=1O8df6U6JChY9NlnwIxAT0aLjcqo0gsM",
+     "read": "2026-12-27",
+     "says": "The Bicycle Coalition's map of ghost bikes: FDR Park Loop Road, existing"
+    }
+   ]
+  },
+  {
+   "id": "ghost-julie-galezniak",
+   "name": "Julie Galezniak",
+   "status": "unplaced",
+   "placement": "Sykesville Road, Chesterfield Township; no cross street in any source",
+   "about": "A Stratford resident who rode with several South Jersey bicycle clubs, killed on Sykesville Road in Chesterfield Township in December 2021.",
+   "links": [
+    {
+     "url": "https://bicyclecoalition.org/nj-resident-julie-galezniak-killed-by-aggressive-driver-on-well-known-dangerous-road/",
+     "title": "NJ Resident Julie Galezniak Killed by Aggressive Driver on Well-Known Dangerous Road",
+     "publisher": "Bicycle Coalition of Greater Philadelphia",
+     "date": "2021-12-09"
+    }
+   ],
+   "sources": [
+    {
+     "url": "https://bicyclecoalition.org/nj-resident-julie-galezniak-killed-by-aggressive-driver-on-well-known-dangerous-road/",
+     "read": "2026-12-27",
+     "says": "A ghost bike dedication on December 18, 2021"
+    },
+    {
+     "url": "https://www.google.com/maps/d/viewer?mid=1O8df6U6JChY9NlnwIxAT0aLjcqo0gsM",
+     "read": "2026-12-27",
+     "says": "The Bicycle Coalition's map of ghost bikes: Sykesville Rd, existing"
+    }
+   ]
+  },
+  {
+   "id": "ghost-ricci-branca",
+   "name": "Ricci Branca",
+   "status": "unplaced",
+   "placement": "Ocean Drive, Egg Harbor Township; no cross street in the source",
+   "sources": [
+    {
+     "url": "https://www.google.com/maps/d/viewer?mid=1O8df6U6JChY9NlnwIxAT0aLjcqo0gsM",
+     "read": "2026-12-27",
+     "says": "The Bicycle Coalition's map of ghost bikes: Ocean Drive, Egg Harbor Twp, July 18, 2006, existing"
+    }
+   ]
+  },
+  {
+   "id": "ghost-june-rodriguez",
+   "name": "June Rodriguez",
+   "status": "unplaced",
+   "placement": "West Philadelphia; the source names no street",
+   "sources": [
+    {
+     "url": "https://www.google.com/maps/d/viewer?mid=1O8df6U6JChY9NlnwIxAT0aLjcqo0gsM",
+     "read": "2026-12-27",
+     "says": "The Bicycle Coalition's map of ghost bikes: a point with this name, existing"
+    }
+   ]
+  },
+  {
+   "id": "ghost-linwood-2011",
+   "status": "unplaced",
+   "placement": "Linwood, New Jersey; no road given",
+   "sources": [
+    {
+     "url": "https://ghostbikes.org/ghostbikes.org/atlantic-county/index.html",
+     "read": "2026-12-27",
+     "says": "A ghost bike was placed in Linwood NJ in 2011"
+    }
+   ]
+  },
+  {
+   "id": "ghost-burlington-county-route-70",
+   "status": "unplaced",
+   "placement": "Route 70, Burlington County, New Jersey; no cross road given",
+   "sources": [
+    {
+     "url": "https://ghostbikes.org/ghostbikes.org/burlington-county/index.html",
+     "read": "2026-12-27",
+     "says": "A ghost bike was installed on Route 70 in 2011 or 2012"
+    }
+   ]
   }
  ]
 }
