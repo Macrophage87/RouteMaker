@@ -6641,6 +6641,9 @@ LATER_NOT_PLANNED = (
 # A transit plan's candidate legs are routed only this long after the request arrived; the rest
 # of the request's budget is the answer's own line (routing.plan).
 TRANSIT_CANDIDATES_S = 12
+# The trips planned in turn, at most, where one timed as routed is no longer the best. Our default
+# (unmeasured): each is one or two routed rides, inside the plan's own budget.
+BEST_LEFT_PASSES = 3
 
 # Said when the router did not draw the answer's line in time.
 UNROUTED_NOTE = (
@@ -6756,9 +6759,13 @@ def _walked_line(
         if turns != leg.turns:
             plan = _with_leg(plan, plan.ride, dataclasses.replace(leg, turns=turns))
         if seconds != leg.seconds:
-            timed = transit.with_rides(plan, {plan.ride: seconds})
+            # As walked it may no longer be the best (2026-12-27: a 43 min trip was kept above
+            # two of 27); the rider's own pick stays.
+            timed = transit.with_rides(
+                plan, {plan.ride: seconds}, keep=plan.picked or plan.option.hop
+            )
             if timed.option.key != plan.option.key:
-                # Its departure can no longer be caught, and the trip went: the best left.
+                # Its departure can no longer be caught, or another is now better: the best left.
                 plan = timed
                 if timed.option.walk or timed.legs[timed.ride].mode in (transit.WALK, transit.TAKE):
                     continue  # its own line walked, the same way
@@ -7089,8 +7096,29 @@ def _transit_body(body: RouteIn, started: float | None) -> dict:
             logger.warning("bikeshare feeds unavailable for a parked bike's trip: %s", error)
             return None
 
+    def own_bike_kmh() -> float:
+        options = presets.costing(body.preset, assist=motor)["bicycle"]
+        return presets.rider_speed(body.preset, body.cycling_speed_kmh) or options.get(
+            "cycling_speed",
+            presets.VALHALLA_DEFAULT_SPEED_KMH[options.get("bicycle_type", "Hybrid")],
+        )
+
+    def for_bikes(schedule: transit.Schedule, at: datetime) -> transit.Schedule:
+        """The schedule an own bike is planned on: a station whose elevators are all out is ranked
+        15 min down for it, so the next one over usually wins (Stephen, 2026-10-21). Those out
+        now, for a trip leaving while they are out (`transit_live.holding`)."""
+        blocked = transit_live.blocked_stations(live, transit.moment_of(at))
+        return transit.with_elevators_out(
+            schedule, [(station.lon, station.lat) for station in blocked]
+        )
+
     def search(
-        a: list[float], b: list[float], at: datetime, services=services, schedule=schedule
+        a: list[float],
+        b: list[float],
+        at: datetime,
+        services=services,
+        schedule=schedule,
+        asked: str | None = None,
     ) -> transit.Plan:
         if body.preset == presets.WALK:
             plan = transit.plan_walk(schedule, a, b, at, services)
@@ -7107,35 +7135,24 @@ def _transit_body(body: RouteIn, started: float | None) -> dict:
                 hop=body.novice_hop,
                 party=body.party or 1,
                 bike=bike,
+                asked=asked,
             )
             if share_note is not None:
                 plan.notes.insert(0, share_note)
         else:
-            options = presets.costing(body.preset, assist=motor)["bicycle"]
-            speed = presets.rider_speed(body.preset, body.cycling_speed_kmh) or options.get(
-                "cycling_speed",
-                presets.VALHALLA_DEFAULT_SPEED_KMH[options.get("bicycle_type", "Hybrid")],
-            )
-            # A station whose elevators are all out is ranked 15 min down for the bike, so the
-            # next one over usually wins (Stephen, 2026-10-21).
-            # Those out now, for a trip leaving while they are out (`transit_live.holding`).
-            blocked = transit_live.blocked_stations(live, transit.moment_of(at))
-            bike_schedule = transit.with_elevators_out(
-                schedule,
-                [(station.lon, station.lat) for station in blocked],
-            )
             # Never parked on a trip with stops: a round trip would end at home without the bike,
             # and such a trip has no other option to choose (`transit.joined`).
             plan = transit.plan_bike(
-                bike_schedule,
+                for_bikes(schedule, at),
                 a,
                 b,
                 at,
                 services,
-                speed,
+                own_bike_kmh(),
                 hop=body.novice_hop,
                 docks=docks,
                 park=len(body.points) == 2 and not body.keep_bike,
+                asked=asked,
             )
         return plan
 
@@ -7184,7 +7201,7 @@ def _transit_body(body: RouteIn, started: float | None) -> dict:
     asked_key = body.transit_option
     if asked_key is not None and len(body.points) > 2:
         asked_key = asked_key.split(transit.STOPS_KEY_SEP)[0]
-    found = chosen(search(start, end, when), asked_key)
+    found = chosen(search(start, end, when, asked=asked_key), asked_key)
 
     def with_later_legs(plan: transit.Plan) -> transit.Plan:
         """Stops (Stephen, 2026-11-03: "Each stop starts a new trip"): each leg after the first
@@ -7270,8 +7287,14 @@ def _transit_body(body: RouteIn, started: float | None) -> dict:
                 notes.append(text)
         return answer
 
+    routed_lines: dict[tuple, dict] = {}
+
     def line(points: list[list[float]]) -> dict | None:
-        """The answer's line routed, or None when the router did not answer in time."""
+        """The answer's line routed, or None when the router did not answer in time. Asked once:
+        the trip planned in another's place often has the same ride."""
+        ends = tuple(tuple(p) for p in points)
+        if ends in routed_lines:
+            return routed_lines[ends]
         try:
             answered = routing.plan(
                 points, leg_preset, long_ride=False, started=started, dials=dials
@@ -7281,6 +7304,7 @@ def _transit_body(body: RouteIn, started: float | None) -> dict:
             answered["novice"] = None
             # Novice prices its bike leg without a motor: the bike ridden still has one.
             answered["dials"]["assist"] = motor
+            routed_lines[ends] = answered
             return answered
         except (routing.RouterUnavailable, routing.DeadlineExceeded) as error:
             logger.warning("transit plan: the answer's line was not routed: %s", error)
@@ -7300,12 +7324,61 @@ def _transit_body(body: RouteIn, started: float | None) -> dict:
             return best_left(plan)
         return answer, plan, {}
 
-    def best_left(timed: transit.Plan) -> tuple[dict, transit.Plan, dict[int, dict]]:
+    def as_routed(plan: transit.Plan, answer: dict | None, lines: dict[int, dict], keep: bool):
+        """The plan with the chosen trip's rides timed as routed: the later rides' `lines`, and
+        the route line's own `answer` (None where it is not one ride of the trip). The waits for
+        infrequent departures are worked out again from them (transit.with_rides), and unless the
+        rider picked the trip (`keep`), each is got off at a stop its ride passes where that is
+        quicker (transit.at_passed_stops)."""
+        rides = dict(lines) if answer is None else {**lines, plan.ride: answer}
+        if not rides:
+            return plan
+        seconds = {index: float(a["duration_s"]) for index, a in rides.items()}
+        # Their busy metres too, from the answers' own stress breakdowns, as the options say.
+        busy = {index: _busy_m(a) for index, a in rides.items()}
+        busy = {index: m for index, m in busy.items() if m is not None}
+        if not keep and not plan.option.direct and plan.option.parked_at is None:
+            stayed = transit.with_rides(plan, seconds, busy, keep=True)
+            if stayed.option.key == plan.option.key:
+                own = body.preset == presets.BIKE_TRANSIT
+                again = transit.at_passed_stops(
+                    stayed,
+                    for_bikes(schedule, when) if own else schedule,
+                    start,
+                    end,
+                    {
+                        index: a.get("geometry", {}).get("coordinates") or []
+                        for index, a in rides.items()
+                    },
+                    own_bike_kmh() if own else transit.BIKESHARE_SPEED_KMH,
+                    None if own else share_snapshot,
+                    body.party or 1,
+                    bike or presets.BIKE_CLASSIC,
+                    ready=trains_running,
+                )
+                return dataclasses.replace(again, chosen=0)
+            return stayed
+        return transit.with_rides(plan, seconds, busy, keep=keep)
+
+    def trains_running(plan: transit.Plan) -> transit.Plan:
+        """`plan`'s trips on the live trains, less those through a station closed to them."""
+        plan = transit_live.with_live_trains(plan, live)
+        now = transit_live.holding(live, plan.moment)
+        if now is None or plan.mode != presets.BIKE_TRANSIT:
+            return plan
+        open_ones = [o for o in plan.options if not transit_live.closed_on(o, now)]
+        return dataclasses.replace(plan, options=open_ones, chosen=0)
+
+    def best_left(
+        timed: transit.Plan, before: tuple | None = None, passes: int = BEST_LEFT_PASSES
+    ) -> tuple[dict, transit.Plan, dict[int, dict]]:
         """The trip planned in place of the chosen one: its departure cannot be caught after
         all and it was left out, or as routed it is no longer the best. Its own line is routed
-        (or drawn start to end, or walked), and its later rides routed for their colours. Their
-        times stay the plan's own: timing them again could drop this option too (a walked line
-        that does is replaced in turn, `walked`)."""
+        (or drawn start to end, or walked), and its later rides routed for their colours. It is
+        timed as routed too, and where that puts yet another first, that one is planned, up to
+        `passes` times: kept at its straight line's time, it was promised in 58 min and ridden in
+        85 (2026-12-27). `before`: the answer, plan and lines already routed for a trip that can
+        still be taken, given back where the router has no time left for this one."""
         leg = timed.legs[timed.ride]
         if timed.option.walk:
             return walked(timed)
@@ -7335,8 +7408,22 @@ def _transit_body(body: RouteIn, started: float | None) -> dict:
                 if isinstance(pending, Future):
                     pending.cancel()
         if answer is None:
+            if before is not None:
+                return before
             answer, timed = unrouted(points, timed)
-        return answer, timed, lines
+            return answer, timed, lines
+        # A ride drawn start to end in place of one of a few yards times nothing.
+        own_line = answer if not again_whole or timed.option.direct else None
+        again = as_routed(timed, own_line, lines, keep=False)
+        if again.option.key == timed.option.key:
+            return answer, again, lines
+        kept = next((i for i, o in enumerate(again.options) if o.key == timed.option.key), None)
+        here = None
+        if kept is not None:
+            here = (answer, dataclasses.replace(again, chosen=kept), lines)
+        if passes > 1:
+            return best_left(again, here, passes - 1)
+        return here or before or (answer, timed, lines)
 
     if found.option.walk:
         return answered(*walked(found))
@@ -7380,25 +7467,19 @@ def _transit_body(body: RouteIn, started: float | None) -> dict:
         if answer is None:
             answer, found = unrouted([ride_from, ride_to], found)
             retime = False
-        # Each routed ride's own time (the later rides' too); the waits for infrequent
-        # departures are worked out again from them (transit.with_rides).
-        routed = {index: float(a["duration_s"]) for index, a in lines.items()}
-        if retime:
-            routed[found.ride] = float(answer["duration_s"])
-        # Their busy metres too, from the answers' own stress breakdowns, as the options say.
-        busy = {index: _busy_m(a) for index, a in lines.items()}
-        if retime:
-            busy[found.ride] = _busy_m(answer)
-        busy = {index: m for index, m in busy.items() if m is not None}
         # The rider's own pick stays chosen; otherwise the best once routed is (Stephen,
         # 2026-10-21: a trip that came out at 34 min stayed chosen above riding at 31). Novice
         # and Nervous's hop, chosen because the rider asked to skip the busy stretch, stays too.
         keep = (body.transit_option is not None and found.asked is None) or found.option.hop
-        timed = transit.with_rides(found, routed, busy, keep=keep) if routed else found
+        timed = as_routed(found, answer if retime else None, lines, keep)
         if timed.option.key != found.option.key:
             # The chosen trip's departure cannot be caught after all and it was left out, or
             # as routed it is no longer the best: the best left is planned (`best_left`).
-            answer, timed, lines = best_left(timed)
+            kept = next((i for i, o in enumerate(timed.options) if o.key == found.option.key), None)
+            here = None
+            if kept is not None:
+                here = (answer, dataclasses.replace(timed, chosen=kept), lines)
+            answer, timed, lines = best_left(timed, here)
         found = timed
     finally:
         # A later ride not started yet is not asked; one still running past its wait is left
