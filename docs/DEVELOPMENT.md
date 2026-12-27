@@ -9609,7 +9609,7 @@ docs/OPERATIONS.md, "Transit schedule". The design note is plans/v0.6.0-transit-
   - With no GPS on the platform, the minutes into the station ("enter" step) count before the train's clock.
   - `missedStop` says once that a stop seems past, or not reached yet, after `MISSED_MS` (15 s) of good fixes
     `MISSED_M` (400 m) from the way on. It asks for no route. Past `OFF_LINE_M` (600 m) from the line
-    (`lib/onBoard.ts`), the timetable moves nothing.
+    (`lib/onBoardStep.ts`), the timetable moves nothing.
   - Boarded at another of its stops (`onNextLeg`: past its first stop, over 150 m from the walk's line), nothing is missed, and it is
     followed at the walk's end or its time over. A train's walk is over by its time within `STATION_QUIET_M` (250 m) of the station.
   - The pick-up dock's count (`lib/dockWatch.ts`) is asked at the first fix, each minute, and once more within

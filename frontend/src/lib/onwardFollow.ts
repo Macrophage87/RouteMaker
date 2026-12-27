@@ -5,7 +5,8 @@
 import { haversineM, type LonLat } from "./geo.ts";
 import { t } from "./i18n.ts";
 import { ARRIVED_SAID, inSentence, offThreshold, POOR_FIX_M, snap, type RideEvent, type RideFix, type Verbosity } from "./navigate.ts";
-import { beyondLeg, offLeg, onBoardStart, pastBoarding, onBoardStep, onBoardWhere, AT_STOP_M, ROUGH_FIX_M, STALE_MS } from "./onBoard.ts";
+import { onBoardWhere, AT_STOP_M, ROUGH_FIX_M, STALE_MS } from "./onBoard.ts";
+import { beyondLeg, offLeg, onBoardStart, pastBoarding, onBoardStep } from "./onBoardStep.ts";
 import { OFF_BUS_M, OFF_BUS_MS, TRAIN_SPEED_MS, WALK_PACE_MS } from "./offTrain.ts";
 import { nextWalkTurn, walkAhead, walkStart, walkStep, walkTurnLine } from "./walkCues.ts";
 import { formatDistance, spokenDistance } from "./format.ts";

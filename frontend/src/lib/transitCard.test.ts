@@ -4,7 +4,8 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import type { TransitStep } from "./api.ts";
 import type { LonLat } from "./geo.ts";
-import { onBoardLeg, onBoardStart, type OnBoardState } from "./onBoard.ts";
+import { onBoardLeg, type OnBoardState } from "./onBoard.ts";
+import { onBoardStart } from "./onBoardStep.ts";
 import { boardingNext, onBoardTurnCard, plannedNext, transitTurnCard, waitingCard } from "./transitCard.ts";
 import type { OnwardPart } from "./onward.ts";
 

@@ -4,7 +4,8 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import type { TransitStep } from "./api.ts";
 import type { LonLat } from "./geo.ts";
-import { onBoardLeg, onBoardStart, onBoardStep, type OnBoardState } from "./onBoard.ts";
+import { onBoardLeg, type OnBoardState } from "./onBoard.ts";
+import { onBoardStart, onBoardStep } from "./onBoardStep.ts";
 
 const MILE = 1609.34;
 const north = (m: number): LonLat => [-76.6, 39 + m / 111_195];
