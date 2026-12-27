@@ -4186,6 +4186,9 @@ at a time. The answers, the minted node ids and their order are the same as befo
 (`tests/test_border_batch.py`). With no state row in the table, which is the case on a fresh
 deployment, no vertex is in a state, so the stage logs a warning (`no state polygon in the
 jurisdiction table`) and inserts no border nodes, as it always did there.
+So `border_crossing` stays empty and no route changes for it, and the change report does not
+list it. If states are ever entered, bike ride types still send a zero charge
+(`presets._NO_STATE_CROSSING_PENALTY`), but Run and walking legs would pay Valhalla's default.
 
 ### What is kept
 
