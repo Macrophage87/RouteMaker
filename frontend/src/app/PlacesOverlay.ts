@@ -60,7 +60,9 @@ export function PlacesOverlay({ getMap, places, on, words, actionFor, framePaddi
             const { clientWidth, clientHeight } = map.getContainer();
             const padding = framePadding();
             const view = { width: clientWidth - padding.left - padding.right, height: clientHeight - padding.top - padding.bottom };
-            map.easeTo({ ...splitCamera(sign, map.getZoom(), signsAt, view), padding, duration: window.matchMedia("(prefers-reduced-motion: reduce)").matches ? 0 : 600 });
+            // Moved by offset, not padding: easeTo leaves its padding on the map, and the next fitBounds adds its own to it.
+            const offset: [number, number] = [(padding.left - padding.right) / 2, (padding.top - padding.bottom) / 2];
+            map.easeTo({ ...splitCamera(sign, map.getZoom(), signsAt, view), padding: { top: 0, bottom: 0, left: 0, right: 0 }, offset, duration: window.matchMedia("(prefers-reduced-motion: reduce)").matches ? 0 : 600 });
             return;
           }
           const { place } = sign;
