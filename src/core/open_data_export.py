@@ -103,6 +103,16 @@ def _select(columns: frozenset[str]) -> str:
     )
 
 
+def _stream(sql: str, size: int) -> Iterator[tuple]:
+    """A query's rows, `size` in memory at a time: the export runs in 256M on the beta."""
+    # Inside a transaction, so the server-side cursor is not declared WITH HOLD, which would
+    # have PostgreSQL copy every row and its geometry before the first fetch.
+    with transaction.atomic(), connection.chunked_cursor() as cursor:
+        cursor.execute(sql)
+        while chunk := cursor.fetchmany(size):
+            yield from chunk
+
+
 def road_rows(
     schema: str | None = None, comparison: open_data.Comparison | None = None
 ) -> Iterator[tuple[dict, bytes]]:
@@ -111,32 +121,23 @@ def road_rows(
     schema = schema or _schema()
     columns = live_columns(schema)
     names = [*ROAD_COLUMNS, "length_m"]
-    # Inside a transaction, so the server-side cursor is not declared WITH HOLD, which would
-    # have PostgreSQL copy every row and its geometry before the first fetch.
-    with transaction.atomic(), connection.chunked_cursor() as cursor:
-        cursor.execute(
-            f"SELECT {_select(columns)}, ST_Length(s.geometry::geography), "
-            f"ST_AsBinary(s.geometry) FROM {schema}.segment s ORDER BY s.osm_way_id, s.ordinal"
-        )
-        while True:
-            chunk = cursor.fetchmany(10_000)
-            if not chunk:
-                break
-            for record in chunk:
-                row = dict(zip(names, record[:-1], strict=True))
-                if isinstance(row["stress_ratings"], str):
-                    row["stress_ratings"] = json.loads(row["stress_ratings"])
-                if comparison is not None:
-                    comparison.add(row, row["length_m"] or 0.0)
-                yield open_data.road_row(row, ACCESS_WORDS), bytes(record[-1])
+    sql = (
+        f"SELECT {_select(columns)}, ST_Length(s.geometry::geography), "
+        f"ST_AsBinary(s.geometry) FROM {schema}.segment s ORDER BY s.osm_way_id, s.ordinal"
+    )
+    for record in _stream(sql, 2_000):
+        row = dict(zip(names, record[:-1], strict=True))
+        if isinstance(row["stress_ratings"], str):
+            row["stress_ratings"] = json.loads(row["stress_ratings"])
+        if comparison is not None:
+            comparison.add(row, row["length_m"] or 0.0)
+        yield open_data.road_row(row, ACCESS_WORDS), bytes(record[-1])
 
 
 def rating_rows(schema: str | None = None) -> Iterator[tuple[dict, bytes]]:
     """Each reviewed rating row, every way it covers collected into one feature."""
     schema = schema or _schema()
-    with connection.cursor() as cursor:
-        cursor.execute(
-            f"""SELECT stress_adjustment_id, max(stress_tier), bool_or(stress_half),
+    sql = f"""SELECT stress_adjustment_id, max(stress_tier), bool_or(stress_half),
                        max(stress_computed_tier), max(stress_adjustment_direction),
                        max(stress_adjustment_category), max(stress_adjustment_note),
                        max(stress_adjustment_display),
@@ -148,21 +149,18 @@ def rating_rows(schema: str | None = None) -> Iterator[tuple[dict, bytes]]:
                 FROM {schema}.segment
                 WHERE stress_adjustment_id IS NOT NULL
                 GROUP BY stress_adjustment_id ORDER BY stress_adjustment_id"""
-        )
-        keys = (
-            "row_id", "tier", "half", "computed_tier", "direction", "category", "note",
-            "display", "formula", "formula_half", "ways", "length_m",
-        )  # fmt: skip
-        for record in cursor.fetchall():
-            yield open_data.owner_row(dict(zip(keys, record[:-1], strict=True))), bytes(record[-1])
+    keys = (
+        "row_id", "tier", "half", "computed_tier", "direction", "category", "note",
+        "display", "formula", "formula_half", "ways", "length_m",
+    )  # fmt: skip
+    for record in _stream(sql, 1_000):
+        yield open_data.owner_row(dict(zip(keys, record[:-1], strict=True))), bytes(record[-1])
 
 
 def trail_rows(schema: str | None = None) -> Iterator[tuple[dict, bytes]]:
     """The named long trails, one feature a name."""
     schema = schema or _schema()
-    with connection.cursor() as cursor:
-        cursor.execute(
-            f"""SELECT trail_name, sum(ST_Length(geometry::geography)),
+    sql = f"""SELECT trail_name, sum(ST_Length(geometry::geography)),
                        sum(CASE WHEN is_unpaved THEN ST_Length(geometry::geography) ELSE 0 END)
                            / NULLIF(sum(ST_Length(geometry::geography)), 0),
                        count(DISTINCT osm_way_id),
@@ -170,27 +168,23 @@ def trail_rows(schema: str | None = None) -> Iterator[tuple[dict, bytes]]:
                 FROM {schema}.segment
                 WHERE trail_name IS NOT NULL
                 GROUP BY trail_name ORDER BY trail_name"""
-        )
-        for name, length_m, unpaved, ways, wkb in cursor.fetchall():
-            row = {"name": name, "length_m": length_m, "unpaved_share": unpaved, "ways": ways}
-            yield open_data.trail_row(row), bytes(wkb)
+    for name, length_m, unpaved, ways, wkb in _stream(sql, 100):
+        row = {"name": name, "length_m": length_m, "unpaved_share": unpaved, "ways": ways}
+        yield open_data.trail_row(row), bytes(wkb)
 
 
 def junction_rows() -> Iterator[tuple[dict, bytes]]:
     """The raters' junction ratings, one point per node (empty until they are loaded)."""
-    with connection.cursor() as cursor:
-        cursor.execute(
-            """SELECT junction, node, control, cross_stress, cross_delay_s, left_stress,
+    sql = """SELECT junction, node, control, cross_stress, cross_delay_s, left_stress,
                       left_delay_s, along_stress, along_delay_s, ST_X(location), ST_Y(location)
                FROM core_junctionrater ORDER BY junction, node"""
-        )
-        keys = (
-            "junction", "node", "control", "cross_stress", "cross_delay_s", "left_stress",
-            "left_delay_s", "along_stress", "along_delay_s",
-        )  # fmt: skip
-        for record in cursor.fetchall():
-            row = dict(zip(keys, record[:-2], strict=True))
-            yield open_data.junction_row(row), files.point_wkb(record[-2], record[-1])
+    keys = (
+        "junction", "node", "control", "cross_stress", "cross_delay_s", "left_stress",
+        "left_delay_s", "along_stress", "along_delay_s",
+    )  # fmt: skip
+    for record in _stream(sql, 10_000):
+        row = dict(zip(keys, record[:-2], strict=True))
+        yield open_data.junction_row(row), files.point_wkb(record[-2], record[-1])
 
 
 def junction_count() -> int:
@@ -357,20 +351,19 @@ def export(
 
     for name, geometry, fields, source in layers:
         gpkg.layer(name, geometry, fields, open_data.LAYER_DESCRIPTIONS[name])
-        table = files.CsvLayer(folder / "csv" / f"{name}.csv", name, fields)
-        rows = []
+        beside = [files.CsvLayer(folder / "csv" / f"{name}.csv", name, fields)]
+        if name != "roads":
+            beside.append(files.GeoJsonLayer(folder / "geojson" / f"{name}.geojson", name))
 
-        def tee(rows_in, table=table, keep=name != "roads", rows=rows):
+        def tee(rows_in, beside=beside):
             for item in rows_in:
-                table.add((item,))
-                if keep:
-                    rows.append(item)
+                for table in beside:
+                    table.add((item,))
                 yield item
 
         result.counts[name] = gpkg.add(name, tee(source()))
-        table.close()
-        if name != "roads":
-            files.write_geojson(folder / "geojson" / f"{name}.geojson", name, rows)
+        for table in beside:
+            table.close()
     gpkg.about(files.about_rows(built))
     gpkg.close()
     result.indexed = files.add_spatial_index(gpkg.path, [n for n, *_ in layers])

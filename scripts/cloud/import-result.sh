@@ -64,15 +64,20 @@
 #   Without --swap: downloads RUN_URL/beta/ to --incoming and runs receive-data.sh verify.
 #   The download replaces whatever bundle --incoming held (home's or an earlier run's): files
 #   beta/ does not hold are deleted, and any whose time differs is downloaded again.
+#   Four numbered checks come first: the bundle is whole; it was built at this checkout's commit;
+#   its areas (a new one: this release knows it, and its elevation tiles and base map come too);
+#   room for the download, the install and the database copy, in GB. A download that drops is
+#   tried again and keeps every finished file; a file that fails its checksum is fetched once
+#   more. It needs no sudo, touches nothing under DATA_ROOT, and ends with its size and speed.
 #   The box's topo lines and place search index, when it made them, are downloaded from
-#   RUN_URL/out/ to <incoming>.box-extras, checked against out/SHA256SUMS, and the index
-#   unpacked to DATA_ROOT/photon.next, as at home.
+#   RUN_URL/out/ to <incoming>.box-extras and checked against out/SHA256SUMS.
 #   With --swap: refuses unless the owner's go (--approve-beta, below) names this run's bundle
 #   and says home's ratings did not change after the box read them (or --accept-later-overrides),
 #   or --go gives this bundle's code; refuses a map older than the one served (--allow-older-map),
 #   and unless what is in --incoming was downloaded from this run, and,
 #   where continuous deployment is installed, unless it is paused with no pass running and
-#   no deploy left half done. Then receive-data.sh verify, `db --update-data --stage-only`
+#   no deploy left half done. Nor near the nightly backup or during a pre-draw, unless this map's
+#   graphs are in already. Then receive-data.sh verify, `db --update-data --stage-only`
 #   (the bundle's live tables restored beside the served ones while the beta serves),
 #   `files` (sudo; each graph's old build stays as `previous`), `db --update-data` (sudo;
 #   after its own safety dump, one short transaction renames the staged tables in; resets
@@ -80,11 +85,16 @@
 #   every data update does; the api and worker are never stopped), restarts the four routers
 #   one at a time (and starts the trail
 #   routers whose tiles are there, then writes the settings rows: sync_upstreams, then warms
-#   them: scripts/beta/warm-routers.sh), installs the topo lines and the place search index
-#   as the swap at home does, starts the
+#   them: scripts/beta/warm-routers.sh). For a map with a new area it says so before anything
+#   changes ("This map adds X. The swap turns it on."), and after sync_upstreams writes the
+#   map's areas to .env's RM_COVERAGE_AREAS and starts the api and worker again (away for
+#   about 40 seconds), putting the old areas back if the api does not come up. It installs the
+#   topo lines and the place search index as the swap at home does (sudo), asks the
+#   all-way stops again (mark_all_way_stops --again), starts the
 #   stress-tile pre-draw in the background, and runs the local smoke test, retried while the
 #   app and routers start. Then run smoke-test.sh --public yourself. Rollback is the
 #   runbook's (rollback A for the tiles, the pre-update dump for the database).
+#   Which areas each build was made for is kept in <state>/map-areas, for rollback-map.
 #   It holds the deploy agent's lock from its checks to its end, so the router timer
 #   (restart-routers.sh) never restarts a router under it. It exits 3, without its
 #   "installed." line, when a trail router it started is not running: start that router and
@@ -97,8 +107,8 @@
 #
 # Options:
 #   --beta                  the beta server's mode (above)
-#   --check-go              --beta: check the owner's go against RUN_URL/beta/, and that the map
-#                           is not older than the one served, and stop
+#   --check-go              --beta: check the map's areas, the owner's go against RUN_URL/beta/,
+#                           and that the map is not older than the one served, and stop
 #   --go CODE               --beta: the approval code on the box's change report, in place of
 #                           beta-go.txt. It cannot tell whether home's ratings changed after the
 #                           box read them, so it needs --accept-later-overrides too
@@ -127,10 +137,13 @@
 #   -h, --help
 # Environment (for tests): CLOUD_AWS [aws], CLOUD_DOCKER [docker], CLOUD_SUDO [sudo],
 # CLOUD_GIT [git], CLOUD_RECEIVE, CLOUD_BETA_COMPOSE, CLOUD_SMOKE [the scripts/beta/ ones],
-# CLOUD_WARM [scripts/beta/warm-routers.sh], CLOUD_MEMINFO [/proc/meminfo, the --beta router
-# gate's], RM_CD_PAVED_MIN_MIB [11004],
+# CLOUD_WARM [scripts/beta/warm-routers.sh], CLOUD_PREDRAW [scripts/beta/predraw.sh],
+# CLOUD_LOCK_WAIT_S [900, the longest wait for the deploy agent's lock],
+# CLOUD_MEMINFO [/proc/meminfo, the --beta router gate's], RM_CD_PAVED_MIN_MIB [11004],
 # CLOUD_SMOKE_TRIES [20], CLOUD_SMOKE_WAIT_S [15], CLOUD_ROUTER_WAIT_S [180, the longest wait for a restarted router to answer],
-# CLOUD_PHOTON_WAIT_S [300, the longest wait for a recreated photon to answer].
+# CLOUD_PHOTON_WAIT_S [300, the longest wait for a recreated photon to answer],
+# CLOUD_SYNC_TRIES [10], CLOUD_SYNC_WAIT_S [30], CLOUD_API_WAIT_S [300], CLOUD_NOW_HM [the UTC time
+# now, HHMM].
 set -Eeuo pipefail
 
 here=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
@@ -206,23 +219,56 @@ psql_() { compose exec -T postgis psql -U "$pguser" -d "$pgdb" -AtX -v ON_ERROR_
 # can set apart from .env) must be the ones this deployment serves. A run whose in/MANIFEST.txt
 # names no areas (sent before areas existed) built the home area alone; one that cannot be read
 # says nothing about its areas, so the swap stops.
+# Sets `built` to the areas the run was built for: from file $1 when it is there, else from
+# in/MANIFEST.txt. Fails when that cannot be read.
+read_built_areas() {
+	local sent
+	if [ -s "${1:-}" ]; then built=$(cat "$1"); return 0; fi
+	sent=$(aws_ s3 cp "$url/in/MANIFEST.txt" - --only-show-errors) || return 1
+	built=$(sed -n 's/^areas=//p' <<<"$sent" | tail -n1)
+	built=${built:-dc-baltimore}
+	[[ "$built" =~ ^[a-z]+(-[a-z]+)*(,[a-z]+(-[a-z]+)*)*$ ]] || die "$url/in/MANIFEST.txt names odd areas: $built"
+}
+served_areas() { local v; v=$(env_value RM_COVERAGE_AREAS | tr -d "' "); echo "${v:-dc-baltimore}"; }
 sorted_areas() { tr ',' '\n' <<<"$1" | sort -u | paste -sd, -; }
 areas_check() {
-	local sent built served
-	if ! sent=$(aws_ s3 cp "$url/in/MANIFEST.txt" - --only-show-errors); then
+	local served
+	if ! read_built_areas "${1:-}"; then
 		[ "$allow_areas" = 1 ] ||
 			die "cannot read $url/in/MANIFEST.txt, which names the areas the map was built for. Signed in to AWS? Right --profile? If the file is gone (the bucket keeps runs 14 days), pass --allow-other-areas once you know the areas match"
 		note "WARNING: cannot read $url/in/MANIFEST.txt; the map's areas are not checked (--allow-other-areas)"
 		return 0
 	fi
-	built=$(sed -n 's/^areas=//p' <<<"$sent" | tail -n1)
-	built=${built:-dc-baltimore}
-	served=$(env_value RM_COVERAGE_AREAS | tr -d "'")
-	served=${served:-dc-baltimore}
+	served=$(served_areas)
 	[ "$(sorted_areas "$built")" != "$(sorted_areas "$served")" ] || return 0
 	[ "$allow_areas" = 1 ] ||
 		die "run $run was made for the areas $built and $env_file serves $served; set RM_COVERAGE_AREAS to the build's areas first, or pass --allow-other-areas"
 	note "WARNING: run $run was made for $built and $env_file serves $served (--allow-other-areas)"
+}
+
+# --- room on disk, by the disk each need lands on ---
+# The disk a path is on, by its nearest folder that exists (--stage may not yet).
+declare -A room_need room_path room_what
+room_add() {
+	local at=$1 bytes=$2 what=$3 dev
+	[ "$bytes" -gt 0 ] || return 0
+	until [ -e "$at" ]; do at=$(dirname "$at"); done
+	dev=$(stat -c %d "$at") || die "cannot stat $at"
+	room_need[$dev]=$((${room_need[$dev]:-0} + bytes))
+	room_path[$dev]=${room_path[$dev]:-$at}
+	room_what[$dev]="${room_what[$dev]:+${room_what[$dev]}, }$what $((bytes / 1073741824)) GB"
+}
+gb() { awk -v b="$1" 'BEGIN { printf "%.1f", b / 1073741824 }'; }
+room_check() { # what to do when a disk is short
+	local dev need at free
+	for dev in "${!room_need[@]}"; do
+		need=${room_need[$dev]} at=${room_path[$dev]}
+		free=$(df -B1 --output=avail "$at" | tail -n1 | tr -d ' ')
+		# What the caller deletes first counts as free (the beta's earlier bundle).
+		[ "$dev" != "${room_freed_dev:-}" ] || free=$((free + room_freed))
+		[ "$free" -gt $((need + need / 10)) ] ||
+			die "the disk under $at has $((free / 1073741824)) GB free and needs $((need / 1073741824)) GB (${room_what[$dev]}) and a margin; $1"
+	done
 }
 
 # --- the box's extras (--contours, --photon) ----------------------------------------------
@@ -232,7 +278,7 @@ extra_warn() { note "WARNING: $*"; }
 photon_check() { python3 "$here/photon_check.py" "$@"; }
 # This deployment's own boxes, as import_photon.sh would trim to them.
 here_boxes() {
-	RM_COVERAGE_AREAS=$(env_value RM_COVERAGE_AREAS) bash "$live_dir/scripts/import_photon.sh" --print-boxes | tr '\n' ' '
+	RM_COVERAGE_AREAS=${target_areas:-$(env_value RM_COVERAGE_AREAS)} bash "$live_dir/scripts/import_photon.sh" --print-boxes | tr '\n' ' '
 }
 # $1: a folder with the run's out/ MANIFEST.txt and photon.tar, both checked against
 # SHA256SUMS. Unpacks the index to DATA_ROOT/photon.next, marked with this run.
@@ -247,7 +293,7 @@ photon_unpack() {
 		return 0
 	fi
 	if ! mine=$(here_boxes) || ! photon_check same-boxes "$boxes" "$mine"; then
-		extra_warn "the box's place search index covers $boxes, and this deployment's areas ($(env_value RM_COVERAGE_AREAS)) are $mine; not unpacked"
+		extra_warn "the box's place search index covers $boxes, and this deployment's areas (${target_areas:-$(env_value RM_COVERAGE_AREAS)}) are $mine; not unpacked"
 		return 0
 	fi
 	if [ "$($SUDO cat "$next/.cloud-run" 2>/dev/null)" = "$url" ] ||
@@ -398,6 +444,124 @@ if [ "$beta" = 1 ]; then
 	routers=(valhalla-standard valhalla-no-trail valhalla-ebike valhalla-weekend)
 	bx="${incoming%/}.box-extras"
 	incoming_mark=.routemaker-incoming
+	target_areas="" added_areas=""
+	bundle_value() { sed -n "s/^$1=//p" "$2/MANIFEST.txt" | tail -n1; }
+	current_build() { basename "$(readlink "$data_root/tiles/standard/current" 2>/dev/null)" 2>/dev/null || true; }
+	# Does the base map whose stamp is file $1 hold every box of the areas $2?
+	basemap_covers() {
+		local want have
+		want=$(RM_COVERAGE_AREAS=$2 sh "$here/../fetch_basemap.sh" --print-stamps | sed -n 's/^\.region\.source .*bbox=//p' | tr ';' '\n' | LC_ALL=C sort) || return 1
+		have=$(sed -n 's/.*bbox=//p' "$1" 2>/dev/null | tail -n1 | tr ';' '\n' | LC_ALL=C sort)
+		[ -n "$want" ] && [ -z "$(LC_ALL=C comm -23 <(echo "$want") <(echo "$have"))" ]
+	}
+	# The map's areas against .env's, with the bundle's MANIFEST.txt in $2. $1: stop (nothing is
+	# installed) or warn (the download, which serves nothing). A map with a new area needs that
+	# area's elevation tiles and base map, and a release that knows it. Then sets target_areas
+	# (all the map's areas: the swap writes them to .env) and added_areas (say_added's).
+	beta_areas() {
+		local how=$1 dir=$2 served a gained="" lost="" stamp parts areas_dir="$here/../../src/config/areas"
+		refuse() { if [ "$how" = stop ]; then die "$*; nothing was changed"; else note "WARNING: --swap will refuse this map: $*"; fi; }
+		if [ "$allow_areas" = 1 ] || ! read_built_areas "$dir/.cloud-areas"; then
+			if [ "$how" = stop ]; then areas_check "$dir/.cloud-areas"; else note "WARNING: the map's areas are not checked"; fi
+			return 0
+		fi
+		served=$(served_areas)
+		parts=" $(bundle_value parts "$dir") "
+		# The bundle's own base map replaces the served one, so it is the one that must do.
+		stamp="$data_root/basemap/.region.source"
+		if [[ "$parts" == *" basemap "* ]]; then
+			stamp="$dir/basemap/.region.source"
+			[ -e "$stamp" ] || { mkdir -p "$dir/basemap" && aws_ s3 cp "$url/beta/basemap/.region.source" "$stamp" --only-show-errors; } ||
+				{ refuse "cannot read the bundle's basemap/.region.source"; return 0; }
+			basemap_covers "$stamp" "$built" || { refuse "the bundle's base map does not cover the map's areas ($built)"; return 0; }
+		fi
+		[ "$(sorted_areas "$built")" != "$(sorted_areas "$served")" ] || return 0
+		for a in ${built//,/ }; do [[ ",$served," == *",$a,"* ]] || gained+=" $a"; done
+		for a in ${served//,/ }; do [[ ",$built," == *",$a,"* ]] || lost+=" $a"; done
+		[ -z "$lost" ] ||
+			{ refuse "run $run was made for the areas $built and $env_file serves $served: it has no$lost, which riders use now"; return 0; }
+		for a in $gained; do
+			case "$a" in dc-baltimore | southwest-florida) continue ;; esac
+			[ -d "$areas_dir" ] || { note "WARNING: no $areas_dir here, so whether this release knows $a is not checked"; continue; }
+			[ -f "$areas_dir/$a.json" ] ||
+				{ refuse "this release does not know the area $a; ship the release the map was built from first (auto-release.sh ship-held vX.Y.Z --no-map)"; return 0; }
+		done
+		[[ "$parts" == *" elevation "* ]] ||
+			{ refuse "the map has the new area$gained and its bundle no elevation tiles (an older box-rebuild.sh made it)"; return 0; }
+		basemap_covers "$stamp" "$built" ||
+			{ refuse "the map has the new area$gained, and neither its bundle nor $data_root/basemap has a base map of it. Launch with --basemap, or fetch it here (docs/OPERATIONS.md, \"The base map\", with RM_COVERAGE_AREAS=$built)"; return 0; }
+		[ -w "$env_file" ] || { refuse "the map adds$gained, and $env_file cannot be written to turn it on"; return 0; }
+		target_areas=$built added_areas=${gained# }
+	}
+	# Said once the map is approved, before anything changes.
+	say_added() {
+		case "$added_areas" in
+			"") ;;
+			*" "*) note "This map adds ${added_areas// /, }. The swap turns them on." ;;
+			*) note "This map adds $added_areas. The swap turns it on." ;;
+		esac
+	}
+	# Which areas a build was made for, for rollback-map (scripts/beta/auto-release.sh): one line
+	# a build, the newest 10 kept.
+	remember_areas() { # build areas
+		local f="$beta_state/map-areas"
+		[ -n "$1" ] && mkdir -p "$beta_state" || return 0
+		{ awk -v b="$1" '$1 != b' "$f" 2>/dev/null || true; echo "$1 $2"; } | tail -n 10 >"$f.part" && mv "$f.part" "$f"
+	}
+	write_areas() { # areas
+		local line="RM_COVERAGE_AREAS=$1"
+		if grep -q '^RM_COVERAGE_AREAS=' "$env_file"; then sed -i "s/^RM_COVERAGE_AREAS=.*/$line/" "$env_file"
+		else [ -z "$(tail -c1 "$env_file")" ] || echo >>"$env_file"; echo "$line" >>"$env_file"; fi
+		[ "$(env_value RM_COVERAGE_AREAS)" = "$1" ]
+	}
+	api_up() { # the api and worker started on .env as it is, and the api healthy
+		local start=$SECONDS
+		"$bcompose" up -d api worker </dev/null || return 1
+		until [ "$("$bcompose" ps api --format '{{.Health}}' </dev/null 2>/dev/null)" = healthy ]; do
+			[ $((SECONDS - start)) -lt "${CLOUD_API_WAIT_S:-300}" ] || return 1
+			sleep 3
+		done
+	}
+	switch_areas() {
+		local before
+		before=$(served_areas)
+		note "serving the map's areas: RM_COVERAGE_AREAS=$target_areas (the api is away for about 40 seconds)"
+		if write_areas "$target_areas" && api_up; then return 0; fi
+		note "the api did not come up on the new areas; putting $before back"
+		if write_areas "$before" && api_up; then
+			note "WARNING: the new map is served with the old areas ($before). Look at: $bcompose logs --tail 50 api"
+		else
+			note "WARNING: the api is not healthy with the old areas either. Look at: $bcompose logs --tail 50 api"
+		fi
+		return 1
+	}
+	# Room for what is still to come, summed for each disk: the download, then the install's
+	# copy, the database's second copy (receive-data.sh asks 3 times the live tables) and its
+	# safety dump (about the bundle's own dump), and the box's extras.
+	beta_room() { # download-bytes bundle-dir dump-bytes extras-download-bytes extras-install-bytes
+		local live
+		live=$("$bcompose" exec -T postgis psql -U "$pguser" -d "$pgdb" -AtX -c "select coalesce(sum(pg_total_relation_size(c.oid)), 0)::bigint from pg_class c join pg_namespace n on n.oid = c.relnamespace where n.nspname = '$live_schema' and c.relkind in ('r', 'm')" </dev/null 2>/dev/null) || live=""
+		[[ "$live" =~ ^[0-9]+$ ]] || { note "WARNING: postgis did not say how large the live tables are; their copy is not counted"; live=0; }
+		room_need=() room_path=() room_what=()
+		room_add "$incoming" "$1" download
+		room_add "$incoming" "$4" "topo lines and place search"
+		room_add "$data_root" "$(bundle_value bytes "$2" | grep -E '^[0-9]+$' || echo 0)" install
+		room_add "$data_root" "$5" "their install"
+		room_add "$data_root/postgres" $((live * 3)) "database copy"
+		room_add "$data_root/backups" "$3" "safety dump"
+	}
+	live_schema=$(env_value ROUTEMAKER_LIVE_SCHEMA); live_schema=${live_schema:-live}
+	case "$pguser$pgdb$live_schema" in *[!A-Za-z0-9_]*) die "odd database, user or schema name in $env_file" ;; esac
+	room_help="grow the disk, or remove what nothing serves (graph builds under $data_root/tiles that no current or previous link names, $data_root/photon.prev)"
+	# The nightly backup reads every table for minutes and would hold up the table rename.
+	near_backup() {
+		local m="" h="" now
+		read -r m h < <(sed -n 's/^NIGHTLY_BACKUP_CRON = "\([0-9]\{1,2\}\) \([0-9]\{1,2\}\) \* \* \*"$/\1 \2/p' "$live_dir/src/config/procrastinate.py" 2>/dev/null | tail -n1) || true
+		now=${CLOUD_NOW_HM:-$(date -u +%H%M)}
+		now=$((10#${now:0:2} * 60 + 10#${now:2:2}))
+		# From 90 minutes before it (the staging and the files take about that long) to 30 after.
+		[ $(((now - (10#${h:-7} * 60 + 10#${m:-0}) + 90 + 1440) % 1440)) -lt 120 ]
+	}
 	# The owner's go (--approve-beta at home): for this run, for the bundle in $1 (its
 	# MANIFEST.txt and SHA256SUMS), and home's ratings unchanged since the box read them. Or
 	# --go: the code on the change report (box-rebuild.sh), which is the start of the same sha256.
@@ -464,9 +628,11 @@ if [ "$beta" = 1 ]; then
 		aws_ s3 cp "$url/beta/MANIFEST.txt" "$gd/MANIFEST.txt" --only-show-errors &&
 			aws_ s3 cp "$url/beta/SHA256SUMS" "$gd/SHA256SUMS" --only-show-errors ||
 			{ rm -rf "$gd"; die "$url/beta/ has no finished bundle"; }
+		beta_areas stop "$gd"
 		go_check "$gd"
 		older_check "$gd"
-		rm -rf "$gd"
+		say_added
+		rm -rf "${gd:?}"
 		exit 0
 	fi
 	# The box's extras from RUN_URL/out/, each checked against out/SHA256SUMS.
@@ -506,8 +672,6 @@ if [ "$beta" = 1 ]; then
 			rm -rf "${bx:?}"
 			return 0
 		fi
-		photon_unpack "$bx"
-		rm -f "${bx:?}/photon.tar"
 		echo "$url" >"$bx/.cloud-run"
 	}
 
@@ -524,26 +688,110 @@ if [ "$beta" = 1 ]; then
 			[ ! -e "$incoming/.cloud-run" ] && [ ! -d "$incoming/.rsync-partial" ]; then
 			die "$incoming holds files but no bundle; it is not \$RM_INCOMING? Empty it or name the right folder"
 		fi
+		sf_begin import-result 4
+		pre=$(mktemp -d) rc=0
+		trap 'rc=$?; rm -rf "${pre:?}"; sf_finish "$rc"' EXIT
+		sf_test "the bundle in $url/beta/ is whole (MANIFEST.txt, SHA256SUMS, and every file it counts)"
+		aws_ s3 cp "$url/beta/MANIFEST.txt" "$pre/MANIFEST.txt" --only-show-errors &&
+			aws_ s3 cp "$url/beta/SHA256SUMS" "$pre/SHA256SUMS" --only-show-errors &&
+			aws_ s3 ls --recursive "$url/beta/" >"$pre/listing" ||
+			die "$url/beta/ has no finished bundle: the box ran without --beta-bundle, or its upload did not finish"
+		# "date time size key", the key whole (the fonts' folders have spaces in their names).
+		prefix=${url#s3://}
+		prefix="${prefix#*/}/beta/"
+		get=0 dump_bytes=0 total=0
+		while read -r _ _ size key; do
+			name=${key#"$prefix"}
+			[ -n "$name" ] && [ "$name" != "$key" ] || continue
+			printf '%s\n' "$name" >>"$pre/names"
+			total=$((total + size))
+			[ "$name" != db/routemaker.dump ] || dump_bytes=$size
+			[ "$(stat -c %s "$incoming/$name" 2>/dev/null)" = "$size" ] || get=$((get + size))
+		done <"$pre/listing"
+		counted=$(bundle_value files "$pre")
+		there=$(grep -cvxE 'MANIFEST\.txt|SHA256SUMS' "$pre/names") || there=0
+		[ -z "$counted" ] || [ "$there" = "$counted" ] ||
+			die "$url/beta/ holds $there files and its MANIFEST.txt counts $counted: an unfinished upload, or the bucket's 14-day rule"
+		sf_pass
+		sf_test "this checkout is on the commit the bundle was built at"
+		sent_sha=$(bundle_value git_sha "$pre")
+		here_sha=$("$GIT" -c safe.directory="$live_dir" -C "$live_dir" rev-parse HEAD 2>/dev/null) || here_sha=unknown
+		if [ -z "$sent_sha" ] || [ "$sent_sha" = "$here_sha" ]; then sf_pass
+		elif [ "$allow_mismatch" = 1 ]; then sf_skip "WARNING: built at $sent_sha, this checkout is $here_sha (--allow-sha-mismatch)"
+		else die "the bundle was built at $sent_sha and this checkout is $here_sha. Ship that release first (auto-release.sh ship-held vX.Y.Z --no-map), or pass --allow-sha-mismatch if only scripts or docs differ; nothing was downloaded"; fi
+		sf_test "the map's areas against this server's (a WARNING here is what --swap refuses)"
+		beta_areas warn "$pre"
+		sf_pass
+		sf_test "room for the download, the install and the database copy"
+		# What the bundle there now holds and this one does not goes first, so its room counts.
 		mkdir -p "$incoming"
 		touch "$incoming/$incoming_mark"
-		note "downloading $url/beta/ to $incoming"
+		(cd "$incoming" && find . -type f ! -name "$incoming_mark" -printf '%P\n') | LC_ALL=C sort |
+			LC_ALL=C comm -23 - <(LC_ALL=C sort "$pre/names") >"$pre/stale"
+		room_freed=0 room_freed_dev=$(stat -c %d "$incoming")
+		while IFS= read -r name; do room_freed=$((room_freed + $(stat -c %s "$incoming/$name"))); done <"$pre/stale"
+		extras=0 extras_in=0
+		for f in contours.pmtiles photon.tar; do
+			size=$(aws_ s3 ls "$url/out/$f" 2>/dev/null | awk 'NR == 1 { print $3 }') || size=0
+			extras=$((extras + ${size:-0}))
+			extras_in=$((extras_in + ${size:-0}))
+			# The index is unpacked beside the served one; photon_unpack asks twice the tar.
+			[ "$f" != photon.tar ] || extras_in=$((extras_in + ${size:-0}))
+		done
+		beta_room "$get" "$pre" "$dump_bytes" "$extras" "$extras_in"
+		for dev in "${!room_need[@]}"; do note "${room_path[$dev]}: needs $(gb "${room_need[$dev]}") GB (${room_what[$dev]})"; done
+		room_check "$room_help. Nothing was downloaded or deleted"
+		sf_pass
+
+		note "downloading $url/beta/ to $incoming: $(gb "$get") of $(gb "$total") GB still to fetch"
 		if [ -s "$incoming/MANIFEST.txt" ]; then
-			note "replacing the bundle there before (created $(sed -n 's/^created=//p' "$incoming/MANIFEST.txt" | tail -n1 | grep . || echo "at an unknown time")); files this run does not hold are deleted"
+			note "replacing the bundle there before (created $({ bundle_value created_utc "$incoming"; bundle_value created "$incoming"; } | grep . || echo "at an unknown time")); files this run does not hold are deleted"
 		fi
 		# The old manifest and checksums first, so a download that stops is one verify refuses.
-		rm -f "$incoming/SHA256SUMS" "$incoming/MANIFEST.txt" "$incoming/.cloud-run"
+		rm -f "${incoming:?}/SHA256SUMS" "${incoming:?}/MANIFEST.txt" "${incoming:?}/.cloud-run" "${incoming:?}/.cloud-areas"
+		while IFS= read -r name; do rm -f -- "${incoming:?}/${name:?}"; done <"$pre/stale"
 		# $RM_INCOMING holds one bundle at a time, whether ship-data.sh sent it from home or a
 		# cloud run: --delete removes an earlier bundle's files (an unlisted leftover is otherwise
 		# only skipped by receive-data.sh, but a stale file of the same name and size was kept by
 		# a plain sync and failed verify, 2026-12-19), and --exact-timestamps downloads any file
 		# whose time differs from the object's, newer or older. The mark is kept.
-		aws_ s3 sync "$url/beta/" "$incoming/" --delete --exact-timestamps --exclude "$incoming_mark" --only-show-errors
+		# Run again after a drop: each finished file has its object's time and size, so only the
+		# rest is fetched (a file cut part way starts over).
+		sync_down() {
+			local try=1 tries=${CLOUD_SYNC_TRIES:-10}
+			until aws_ s3 sync "$url/beta/" "$incoming/" --delete --exact-timestamps --exclude "$incoming_mark" --only-show-errors; do
+				[ "$try" -lt "$tries" ] || die "the download stopped $tries times; finished files are kept. Run the same command again to carry on"
+				try=$((try + 1))
+				note "the download stopped; carrying on in ${CLOUD_SYNC_WAIT_S:-30} s (try $try of $tries; finished files are kept)"
+				sleep "${CLOUD_SYNC_WAIT_S:-30}"
+			done
+		}
+		began=$SECONDS
+		sync_down
+		took=$((SECONDS - began))
 		[ -s "$incoming/MANIFEST.txt" ] && [ -s "$incoming/SHA256SUMS" ] ||
 			die "$url/beta/ has no finished bundle: the box ran without --beta-bundle, or its upload did not finish"
-		receive_ verify
+		cmp -s "$pre/MANIFEST.txt" "$incoming/MANIFEST.txt" && cmp -s "$pre/SHA256SUMS" "$incoming/SHA256SUMS" ||
+			die "$url/beta/ changed during the download; run this again"
+		note "downloaded $(gb "$get") GB in $took s ($((get / 1000000 / (took > 0 ? took : 1))) MB/s)"
+		began=$SECONDS
+		if ! receive_ verify 2>&1 | tee "$pre/verify"; then
+			# sha256sum --quiet names each bad file, "<path>: FAILED". Deleted, they are fetched
+			# again; kept, a sync would take their size and time for whole files.
+			sed -n 's/: FAILED\( open or read\)\{0,1\}$//p' "$pre/verify" >"$pre/bad"
+			[ -s "$pre/bad" ] || die "the bundle did not verify (above)"
+			note "$(wc -l <"$pre/bad") file(s) failed their checksum; fetching them once more"
+			while IFS= read -r name; do rm -f -- "${incoming:?}/${name:?}"; done <"$pre/bad"
+			sync_down
+			receive_ verify || die "the bundle still does not verify: the copy in the bucket is damaged. Do not install it"
+		fi
+		note "verified in $((SECONDS - began)) s"
+		if read_built_areas; then echo "$built" >"$incoming/.cloud-areas"; fi
 		echo "$url" >"$incoming/.cloud-run"
 		beta_fetch_extras
-		note "downloaded and verified. To install it: scripts/cloud/import-result.sh --beta ${profile:+--profile $profile }--swap $url"
+		other_dir=""
+		[ "$incoming" = "$(realpath -m "${RM_INCOMING:-$incoming}")" ] || other_dir="--incoming $incoming "
+		note "downloaded and verified. To install it: scripts/cloud/import-result.sh --beta ${profile:+--profile $profile }$other_dir--swap $url"
 		exit 0
 	fi
 
@@ -565,20 +813,38 @@ if [ "$beta" = 1 ]; then
 	fi
 	[ -s "$incoming/MANIFEST.txt" ] && [ "$(cat "$incoming/.cloud-run" 2>/dev/null)" = "$url" ] ||
 		die "$incoming does not hold this run's bundle: run this without --swap first"
-	areas_check
+	beta_areas stop "$incoming"
 	go_check "$incoming"
 	older_check "$incoming"
+	say_added
+	old_build=$(current_build)
+	new_build=$(bundle_value tiles "$incoming" | tr ' ' '\n' | sed -n 's/^standard=//p')
+	# Once this map's graphs are in, the sooner its tables follow the better, whatever the hour.
+	if [ "$old_build" != "$new_build" ]; then
+		! near_backup || die "the nightly backup is near, and it would hold up the table rename: run this again from 30 minutes after it. Nothing was changed"
+		! grep -q '[p]redraw_stress_tiles' <<<"$("$bcompose" top worker </dev/null 2>/dev/null)" ||
+			die "a stress-tile pre-draw is running; run this again after it. Nothing was changed"
+		beta_room 0 "$incoming" "$(stat -c %s "$incoming/db/routemaker.dump" 2>/dev/null || echo 0)" 0 \
+			$(($(stat -c %s "$bx/contours.pmtiles" 2>/dev/null || echo 0) + $(stat -c %s "$bx/photon.tar" 2>/dev/null || echo 0) * 2))
+		room_check "$room_help. Nothing was changed"
+	fi
 	receive_ verify
 	# The staging swap (the owner, 2026-11-02): the slow restore runs beside the served tables
 	# first, while the beta serves; the tile links and the rename then follow within seconds.
 	# The api and worker are never stopped.
+	# The night agent's ratings that this swap resets, kept as a record (the agent puts its own
+	# back the next night).
+	(umask 077; mkdir -p "$beta_state"; "$bcompose" exec -T api ./manage.py rerate_drafts --export </dev/null >"$beta_state/rerate-export-before-$new_build.json" 2>/dev/null) ||
+		note "WARNING: could not export the re-rate drafts (rerate_drafts --export); going on"
 	note "staging the new database tables beside the served ones (the beta keeps serving)"
 	receive_ db --update-data ${junction_opt[@]+"${junction_opt[@]}"} --stage-only ||
 		die "staging the database failed; nothing served has changed. Look at the error above, then run --swap again"
 	note "installing the graphs (each one's old build stays as \`previous\`)"
-	sudo_receive files
+	remember_areas "$old_build" "$(served_areas)"
+	sudo_receive files ||
+		die "the files did not install (above). The old map is still served, but some graph files may be the new map's. Run --swap again; do not run rollback-map"
 	if ! sudo_receive db --update-data ${junction_opt[@]+"${junction_opt[@]}"}; then
-		die "db --update-data failed. If it said \"the swap is committed\" above, the beta serves the new tables: restart the routers by hand (${routers[*]}), then \`$bcompose up -d --force-recreate\` each trail router whose tiles are here, \`sync_upstreams\` and the stress-tile pre-draw. Otherwise its swap rolled back in one transaction, so the database is as it was and the beta still serves it; the new graphs are installed (rollback A puts the old ones back), or run --swap again"
+		die "db --update-data failed. If it said \"the swap is committed\" above, the new tables are served: restart the routers by hand (${routers[*]}), then \`$bcompose up -d --force-recreate\` each trail router whose tiles are here, \`sync_upstreams\` and the stress-tile pre-draw. Otherwise the database is as it was and still served, with the new graphs installed: run --swap again, or put the old graphs back (rollback A)"
 	fi
 	# One at a time, so only one ride type is briefly unanswered at once; the api plans a ride
 	# whose router does not answer on the standard graph meanwhile (while the standard router
@@ -648,6 +914,11 @@ if [ "$beta" = 1 ]; then
 	# (receive-data.sh runs it too, when the api is up; run again here, it changes nothing).
 	"$bcompose" exec -T api ./manage.py sync_upstreams </dev/null ||
 		note "WARNING: sync_upstreams failed; run it once the api is up: $bcompose exec -T api ./manage.py sync_upstreams"
+	areas_rc=0
+	remember_areas "$new_build" "$(served_areas)"
+	if [ -n "$target_areas" ]; then
+		if switch_areas; then remember_areas "$new_build" "$target_areas"; else areas_rc=1; fi
+	fi
 	# Warmed on the new graphs before the smoke test and the pre-draw (scripts/beta/warm-routers.sh:
 	# each router this swap restarted or started, its tiles.tar read on the host, outside its small
 	# cap, then one short route). After sync_upstreams, so the api the warm-up route goes through
@@ -660,9 +931,16 @@ if [ "$beta" = 1 ]; then
 	else
 		note "no $warm_sh here; the routers are not warmed"
 	fi
-	if [ "$(cat "$bx/.cloud-run" 2>/dev/null)" = "$url" ]; then contours_install "$bx/contours.pmtiles"; fi
+	if [ "$(cat "$bx/.cloud-run" 2>/dev/null)" = "$url" ]; then
+		contours_install "$bx/contours.pmtiles"
+		photon_unpack "$bx"
+	fi
 	photon_swap
 	rm -rf "${bx:?}"
+	# The router's stop signs are the map's, so each all-way stop is asked again.
+	note "asking the all-way stops again (mark_all_way_stops --again)"
+	"$bcompose" exec -T api ./manage.py mark_all_way_stops --again </dev/null >"$beta_state/all-way-stops.log" 2>&1 ||
+		note "WARNING: the all-way stops were not all asked: $(tail -n 1 "$beta_state/all-way-stops.log")"
 	note "drawing the stress tiles again, in the background: $beta_state/predraw.log"
 	mkdir -p "$beta_state"
 	# Not holding the deploy lock (fd 8) for the pre-draw's hour.
@@ -683,23 +961,27 @@ if [ "$beta" = 1 ]; then
 	until "$smoke" --local; do
 		tries=$((tries - 1))
 		if [ "$tries" -le 0 ]; then
-			note "WARNING: the local smoke test still fails. The data is installed; look at it before the testers do"
+			note "WARNING: the local smoke test still fails (above). The map is in; check the site before the testers use it"
 			smoke_rc=1
 			break
 		fi
 		note "the smoke test failed; the app may still be starting, so trying again"
 		sleep "${CLOUD_SMOKE_WAIT_S:-15}"
 	done
+	if [ "$areas_rc" != 0 ]; then
+		note "the map is in, but not its new areas (WARNING above). Fix the cause and run --swap again; leave deployment paused"
+		exit 1
+	fi
 	if [ "$trail_rc" != 0 ]; then
 		# Not "installed": a caller that goes on to resume deployment must stop here.
-		note "a trail router is not running (the WARNING above). Start it, run $smoke --local --trails, then resume continuous deployment"
+		note "the map is in, but a trail router is not running (WARNING above). Start it, run $smoke --local --trails, then resume deployment"
 		# Exit 3 says the map is good and only a router needs starting; with the local smoke
 		# test failing too, the map itself may be bad (exit 1).
 		[ "$smoke_rc" = 0 ] || exit 1
 		exit 3
 	fi
-	note "installed. Wait for \"predraw exit 0\" in $beta_state/predraw.log, run $smoke --public,"
-	note "then resume continuous deployment if it was paused: \"$beta_state/cd/bin/auto-release.sh\" resume"
+	note "installed. When $beta_state/predraw.log ends in \"predraw exit 0\", run $smoke --public"
+	note "then, if you paused deployment: \"$beta_state/cd/bin/auto-release.sh\" resume"
 	exit "$smoke_rc"
 fi
 
@@ -881,17 +1163,6 @@ while read -r _ _ size key; do
 	if [ "$installed" = 1 ]; then case "$name" in tiles-*.tar) continue ;; esac; fi
 	[ -e "$stage/$name" ] || want=$((want + size))
 done <<<"$everything"
-# The disk a path is on, by its nearest folder that exists (--stage may not yet).
-declare -A room_need room_path room_what
-room_add() {
-	local at=$1 bytes=$2 what=$3 dev
-	[ "$bytes" -gt 0 ] || return 0
-	until [ -e "$at" ]; do at=$(dirname "$at"); done
-	dev=$(stat -c %d "$at") || die "cannot stat $at"
-	room_need[$dev]=$((${room_need[$dev]:-0} + bytes))
-	room_path[$dev]=${room_path[$dev]:-$at}
-	room_what[$dev]="${room_what[$dev]:+${room_what[$dev]}, }$what $((bytes / 1073741824)) GB"
-}
 room_add "$stage" "$want" download
 room_add "$data_root/rebuild" "$unpacked" "reports and extract"
 if [ "$installed" = 0 ]; then
@@ -912,12 +1183,7 @@ if [ "$installed" = 0 ]; then
 		room_add "$stage" "${last:-0}" "safety dump"
 	fi
 fi
-for dev in "${!room_need[@]}"; do
-	need=${room_need[$dev]} at=${room_path[$dev]}
-	free=$(df -B1 --output=avail "$at" | tail -n1 | tr -d ' ')
-	[ "$free" -gt $((need + need / 10)) ] ||
-		die "the disk under $at has $((free / 1073741824)) GB free and needs $((need / 1073741824)) GB (${room_what[$dev]}) and a margin; make room first (old runs' files under ~/cloud-runs), or skip the safety dump with --no-safety-dump"
-done
+room_check "make room first (old runs' files under ~/cloud-runs), or skip the safety dump with --no-safety-dump"
 sf_pass
 sf_test "sudo, for the graphs' files under DATA_ROOT"
 sf_sudo_first "the graphs' files under DATA_ROOT" || die "sudo was not given; nothing was downloaded or installed"

@@ -60,7 +60,8 @@ item metadata, the licence texts verbatim) are in the fixture READMEs named belo
   restrooms layer, by `scripts/build_water_restrooms.py`); the same README's "Places to
   eat" (restaurants, cafes and the like, farm stands and markets, the planner's Find food
   search, by `scripts/build_food.py`); and its "Places to see" (points of interest by
-  category, by `scripts/build_places.py`); its "Campsites" (`scripts/build_campsites.py`); and
+  category, and the ghost bikes, by `scripts/build_places.py`, with the hand list
+  `frontend/src/amenity-data/ghost-bikes-found.json`, each entry with its news or memorial pages, read 2026-12-26); its "Campsites" (`scripts/build_campsites.py`); and
   its "Trail mile markers" (posted trail mile
   markers and the long named trails' lines, for the 311 report, "Where am I?", the road panel and
   the markers on the map, by `scripts/build_trail_miles.py`; their mile 0 and posts from the
@@ -229,6 +230,16 @@ item metadata, the licence texts verbatim) are in the fixture READMEs named belo
     over OpenStreetMap's within 25 m (from 2026-11-04 OSM lockers and bike rooms are always kept). OpenStreetMap's public amenity=bicycle_parking fills the
     rest of the region: `--pbf` on the PC, 2026-11-01, from the 2026-10-31 extract, 2,753
     places, 439 dropped for a DDOT rack within 25 m, 2,314 kept (ODbL 1.0); 6,228 places in all.
+  - **Shared Mobility No Parking Zones** (District Department of Transportation), layer
+    <https://maps2.dcgis.dc.gov/dcgis/rest/services/DCGIS_DATA/Transportation_Shared_Mobility_WebMercator/MapServer/7>;
+    catalog page <https://catalog.data.gov/dataset/shared-mobility-no-parking-zones>; licence CC BY
+    4.0. 252 areas "where parking is prohibited" for shared scooters and permitted e-bikes, fetched
+    2026-12-27 with `scripts/build_no_parking_zones.py` into `src/core/geodata/no-parking-dc.json`,
+    each outline simplified by at most 3 ft (0.9 m). Used only to withhold the offer to leave a
+    Capital Bikeshare e-bike outside a dock there (`core.no_parking`; v0.53.0). Unconfirmed: whether
+    they match the shaded areas in Capital Bikeshare's app, which its licence bars us from copying,
+    so the app tells riders to check it. DC alone: none were found for Virginia or Maryland. New
+    since OWNER-DECISIONS 305, which found no published map.
     Baltimore City DOT's racks added 2026-11-04 (see Open Baltimore below): 6,351 places.
 
 ## DDOT Pavement Condition Index (DC-PCI)
@@ -408,15 +419,18 @@ item metadata, the licence texts verbatim) are in the fixture READMEs named belo
   for riders on the beta (the owner, 2026-12-08).
 - Publisher: Florida Department of Transportation, Transportation Data and Analytics
   Office (TDA), on FDOT's ArcGIS organisation (`services1.arcgis.com/O1JpcwDW8sjYuddV`),
-  updated weekly from the Roadway Characteristics Inventory (RCI). State roads only.
+  updated weekly from the Roadway Characteristics Inventory (RCI). State roads and the larger
+  county roads (Three Oaks Parkway is one).
 - Layers read by the rebuild (`scripts/install_reference_data.py --fdot`, `--volume
   --volume-source fdot`; `routemaker.agency_roads.parse_fdot_rci`):
   `Maximum_Speed_Limit_TDA` (item `4a61f17ab4784202ae10d7d5fb3bf9de`, `SPEED`),
   `Number_Of_Lanes_TDA` (item `3f217f88f25347709458ee7f9f651e03`, `LANE_CNT`) and
   `Annual_Average_Daily_Traffic_TDA` (item `ceb698fb86d446c08f0b8e54acab6293`, `AADT`).
-  `Bike_Lane_TDA` (item `32b8fa6d23974ed7bed110ea93341a79`) is kept as raw data for the
-  raters; the build reads bike lanes from OSM. The posted speed and lane count are the
-  state's record and win over OSM's on the state road classes they are held to.
+  `Bike_Lane_TDA` (item `32b8fa6d23974ed7bed110ea93341a79`, `DESCR` by `ROAD_SIDE`; from 0.53).
+  The posted speed and lane count are the state's record and win over OSM's on the state road
+  classes they are held to. The bike lane fills only roads with no `cycleway` tag in OSM,
+  where it covers nearly all of the mapped road. Sharrows are not lanes; separated lanes are
+  read as buffered, since the record does not say what separates them.
 - Licence: Florida public records (Florida Constitution article I, section 24; Florida Statutes chapter 119), which a state agency may not
   copyright without a statute allowing it: public domain (the owner, 2026-11-26, citing the
   Department of State's public records presentation,
@@ -425,6 +439,41 @@ item metadata, the licence texts verbatim) are in the fixture READMEs named belo
 - Downloaded 2026-11-23 for the Southwest Florida box, each with its README (source,
   licence text, time, count, sha256), to the project files `data/fdot-2026-11-23-wide/`
   (the wider box, Sarasota to Shark Valley; `data/fdot-2026-11-23/` is the first, smaller box).
+
+## Lee and Sarasota county street files (Southwest Florida)
+
+- Credit: `Lee County, Florida`
+- Credit: `Sarasota County, Florida`
+- Layers, both ArcGIS feature services, whole county, fetched 2026-12-26 with
+  `scripts/fetch_agency_layer.py` to the project files `data/fl-county-speeds-2026-12-26/`:
+  - Lee County GIS, "Road Centerlines with Address Ranges" (item
+    `c0bbf975391043dc856b462088478f0e`, 80,294 rows), `SpeedLimit`. `SPEED_DISPATCH` is for
+    emergency vehicles and is not read.
+  - Sarasota County, "Street" (item `aac0a6700a8f42398682e691de2f5348`, 35,089 rows),
+    `speedlimit`; its server needs `--order-by objectid`.
+- Read by the rebuild for the speed only (`scripts/install_reference_data.py --fl-county`;
+  `routemaker.agency_roads.parse_fl_county`). Neither county says its figures are posted, so they
+  fill a road only where FDOT and OpenStreetMap give no limit, only on a way of the same name,
+  and the road card says "recorded by the county".
+- Left out: each county's default (25 in Lee, 71% of rows; 30 in Sarasota, 68%), the
+  City of Venice's (25 in Sarasota's file) and figures under 25. On those streets the speed stays an estimate.
+- Checked 2026-12-26 by miles matched, exact figure (OpenStreetMap's Florida extract of that week;
+  FDOT's 2026-11-23 layer, freeways left out):
+
+  | | Against OSM's limits | Against FDOT's |
+  | --- | --- | --- |
+  | Lee, figures kept | 76% of 622 mi | 81% of 531 mi |
+  | Lee, the default 25 | 22% of 141 mi | 3% of 32 mi |
+  | Sarasota, figures kept | 87% of 213 mi | 80% of 252 mi |
+  | Sarasota, the default 30 | 22% of 121 mi | 52% of 38 mi |
+
+  Many of OSM's Florida limits name FDOT's 2011 layer as their source, so the two columns are not
+  independent. Roads given a limit neither source had: about 1,000 mi in Lee, 730 in Sarasota.
+- License: Florida public records, public domain (the owner, 2026-11-26; "FDOT Roadway
+  Characteristics Inventory" above). Both counties disclaim accuracy and liability; the text is in
+  each download's README.
+- Collier County publishes no speed layer we found; Charlotte County only gives limits at about 240
+  count stations.
 
 ## PennDOT road layers (Western Maryland and Pittsburgh)
 
@@ -508,8 +557,10 @@ item metadata, the licence texts verbatim) are in the fixture READMEs named belo
 
 ## State road layers, Pennsylvania to Maine
 
-- Credit: each agency and FHWA HPMS, added to the map's credits (`frontend/src/lib/credits.json`)
-  and the Acknowledgements page with the areas' first map; not used before then.
+- Credit: `NJDOT`
+- The others' credits, each agency and FHWA HPMS, are added to the map's credits
+  (`frontend/src/lib/credits.json`) and the Acknowledgements page with their areas' first map; not
+  used before then.
 - Whole-state files fetched 2026-12-24, read through one table (`routemaker.state_layers.ROADS`,
   `pipeline.agency_signals.STATE_SIGNALS`) by `scripts/install_reference_data.py --state-layer`.
   Speeds and lanes are held to the state road classes (`agency_roads.STATE_ROAD_HIGHWAYS`).
@@ -603,6 +654,25 @@ item metadata, the licence texts verbatim) are in the fixture READMEs named belo
   copyright without a statute allowing it: public domain (the owner, 2026-11-26, citing the
   Department of State's public records presentation,
   <https://soe.dos.state.fl.us/pdf/GC_Presentation-Public_Records-Final_20191210.pdf>). Published in the public data release.
+
+## Wikidata (how well known a place is, and its article)
+
+- Dataset: Wikidata's count of the Wikipedias and sister wikis covering an item (`wikibase:sitelinks`),
+  from its query service, <https://query.wikidata.org/>, for the items OpenStreetMap's `wikidata`
+  tags name, and the titles of the English Wikipedia articles on them, or on a place of the same name
+  at the same spot; retrieved 2026-12-26.
+- Use: which places to see the map shows first, which peaks count as one, and the Wikipedia link on a
+  place's card (`scripts/build_places.py --wikidata`; `s` and `w` in `frontend/src/amenity-data/places.json`);
+  also facts for the brief descriptions, below.
+- Licence: CC0 (<https://www.wikidata.org/wiki/Wikidata:Licensing>). No credit is required.
+
+## Descriptions of places to see
+
+- What: a sentence on a place's card, kept in `frontend/src/amenity-data/place-descriptions.json`, each with the
+  kind of source it was written from. Written from 2026-12-26 on.
+- Sources: the place's English Wikipedia article (text CC BY-SA 4.0; none is copied, and the card links the
+  article), its Wikidata item (CC0), its own website (the card links it), or its OpenStreetMap tags (ODbL 1.0).
+- Licence: our own words, stating facts from those sources.
 
 ## Recreation.gov (campsites)
 
@@ -1072,7 +1142,7 @@ No credit: nothing from these is used.
   and cut to each area's boxes less the home box (`src/config/areas/*-outline.geojson`): the
   state file for Virginia, and the county file for Western Maryland and Pittsburgh (Garrett,
   Allegany and Washington MD; Allegheny, Armstrong, Beaver, Butler, Fayette, Greene, Somerset,
-  Washington and Westmoreland PA; Monongalia WV; v0.37.0, off until built), and the state file
+  Washington and Westmoreland PA; Monongalia WV; v0.37.0), and the state file
   again for the rest of Virginia, the rest of West Virginia, and Delaware with the rest of Maryland
   (`virginia-rest`, `west-virginia`, `maryland-delaware`; v0.47.0, on since v0.52.0; drawn by
   `scripts/areas/draw_outlines.py`). The four areas from Pennsylvania to Maine take the TIGER/Line
@@ -1104,6 +1174,9 @@ No credit: nothing from these is used.
   113,247 bytes); the full set is not yet downloaded, so no sizes or sha256 yet. A cloud run with
   `--census` downloads each state's pair and logs its sha256 (OPERATIONS.md, "The Census setting
   file on the box").
+  The Calm routes simulation (OPERATIONS.md) reads the same blocks files, the LODES files of 2022
+  and the **TIGER/Line 2020 county outlines** (`tl_2020_us_county.zip` from
+  <https://www2.census.gov/geo/tiger/TIGER2020/COUNTY/>), for its own reports alone.
 
 ## Photon
 
@@ -1151,7 +1224,13 @@ No credit: nothing from these is used.
   agreement forbids handing the data on as a stand-alone dataset. First built 2026-10-21 from October
   2025 to September 2026: 870 docks, 42,133 dock pairs, about 11,900 trips a day. The trip files hold
   docks and times, never the path ridden, so the corridors are modelled, not observed.
-- Not used: the operator's no-parking zones, which exist only inside its app (OWNER-DECISIONS 305);
+- Out-of-dock e-bike parking (v0.53.0): its e-bike page
+  (<https://capitalbikeshare.com/how-it-works/ebike>, read 2026-12-27) lets an e-bike be locked to a
+  public bike rack in the service area for an extra fee. The amounts are not in the feed, so the app
+  says "Extra fee" and links the page.
+- Not used: the operator's no-parking zones, which exist only inside its app (OWNER-DECISIONS 305;
+  its feeds still list no `geofencing_zones`, 2026-12-27). DC's own zones are used instead: "Shared
+  Mobility No Parking Zones", under "DC Open Data";
   its undocumented map endpoints and its points values (OWNER-DECISIONS 451).
 - Records: docs/OPERATIONS.md, "Bikeshare feeds"; docs/DEVELOPMENT.md, "Bikeshare".
 
@@ -1167,21 +1246,127 @@ No credit: nothing from these is used.
   counts, nothing kept), and it is asked only for a view near Pittsburgh. A dock's e-bikes are its
   electric bicycles in `vehicle_types_available`, since the feed has no `num_ebikes_available`
   (`core.gbfs.parse_status`); where neither can be read, the map says the e-bikes are unknown,
-  not 0. Not used for routing: the Bikeshare ride types plan with Capital
-  Bikeshare only. The sampled test fixtures (`tests/data/gbfs_pogoh`) are a test sample.
+  not 0. From v0.53.0 the bikeshare ride types also plan with it near Pittsburgh, from one reading
+  shared by the api workers (`core.gbfs`). Its feed lists `geofencing_zones` with no areas in it, and its
+  bikes go back to a station, so no ending outside a dock is offered. The sampled test fixtures
+  (`tests/data/gbfs_pogoh`) are a test sample.
 - Publisher: Bike Share Pittsburgh, which runs POGOH (<https://pogoh.com>). Named in text only:
   no logo, no wording of affiliation or endorsement.
 - Licence: CC BY 4.0 (<https://creativecommons.org/licenses/by/4.0/>). That is the label on the
   Mobility Database's listing of the feed (<https://mobilitydatabase.org/feeds/gbfs/gbfs-pittsburgh>);
-  the feed itself carries no `license_url`. The owner confirmed the licence on 2026-12-19 ("It's
+  the feed itself carries no `license_url`, and that label is the database's default for a feed
+  that states none, not a grant from the operator (found 2026-12-27). The county's open data portal
+  (WPRDC) lists POGOH's data as "License not specified". POGOH's own data page says "We invite
+  planners, developers, researchers and anyone interested ... to examine this data". The owner confirmed the licence on 2026-12-19 ("It's
   CC-BY 4.0"). Attribution required: the map's credits name "POGOH (CC BY 4.0)", linked to the
   licence, and a dock's card says "Source: POGOH open data." Not legal advice.
 - Records: docs/OPERATIONS.md, "Bikeshare feeds"; deploy/beta/env.beta.template (the egress host).
 
+## RVA Bike Share
+
+- Credit: `OpenStreetMap` (one map credit with the section on OpenStreetMap)
+- Dataset: the places and names of RVA Bike Share's docks in Richmond, Virginia, from OpenStreetMap
+  (`amenity=bicycle_rental`, `network=RVA Bike Share`), committed as `src/core/geodata/docks-rva.json`
+  by `scripts/build_bikeshare_docks.py` (17 docks, 2026-12-27; v0.53.0). A dock is named by the
+  streets it stands at when OpenStreetMap has no name for it. Four mapped docks that are gone are
+  left out, listed in the script. Five stations open today are not in OpenStreetMap, so not here:
+  East End Library, Abner Clay, Carter Jones, Oak Grove and Blackwell. No live feed was found, so
+  bikes, e-bikes and free slots are unknown, never 0: the bikeshare ride types plan to the nearest
+  docks and say so, and Dock not working moves the rider to the next closest one. Riders get a link
+  to the system's own live map, <https://rvabikes.com/map>, which opens on its site: it is not framed,
+  fetched or copied here.
+- Its bikes are all e-bikes, so a classic bike is refused there: "a fleet of 300 pedal assisted electric
+  bikes" (City of Richmond, 2023-08-18,
+  <https://rva.gov/press-releases-and-announcements-public-works/news/rva-bikeshare-program-returns-august-21>;
+  the U.S. DOT has the same, <https://www.itskrs.its.dot.gov/2023-b01738>). Nothing newer was found. Not
+  read from the operator's site.
+- Publisher: OpenStreetMap contributors. RVA Bike Share is named in text only, as a description:
+  no logo, no wording of affiliation or endorsement.
+- Licence: ODbL 1.0 (<https://www.openstreetmap.org/copyright>), locations only. The operator's own
+  site bars automated scripts and showing or copying its content without written consent
+  (<https://rvabikes.com/terms-of-use>, read again 2026-12-27; its live map is part of it), so nothing
+  here ever reads it and its counts are not shown.
+- Records: docs/OPERATIONS.md, "Bikeshare feeds" and "Refreshing the places after a map rebuild".
+
+## Indego
+
+- Credit: `Indego`
+- Dataset: station information and station status from Indego's GBFS 2.1 feed, Philadelphia
+  (discovery feed <https://gbfs.bcycle.com/2/bcycle_indego/gbfs.json>, all its feeds on the same
+  host; 331 stations, 2026-12-27; v0.53.0). Used as Capital Bikeshare's is: docks on the map, the
+  bikeshare ride types near Philadelphia, and each station's link into the operator's app. It is
+  asked only for a place near Philadelphia, about once a minute, and only the latest reading is
+  kept. Its e-bikes are in a field of its own (`core.gbfs`). A station outside its area, such as
+  the event entry "Philadelphia Marathon", is left out.
+- Publisher: the City of Philadelphia owns Indego; Revolution BTS runs it. Named in text only: no
+  logo, no wording of affiliation or endorsement.
+- Licence: not stated in the feed. The owner chose to use it, credited to Indego, on 2026-12-27,
+  knowing that ("Use it"). What was found that day: the
+  City (OTIS) told an OpenStreetMap mapper it has "no objections to the use of geodata derived from
+  publicly available sources such as the GBFS feeds" (<https://www.openstreetmap.org/user/jcoscia/diary>);
+  the Mobility Database labels the feed CC BY 4.0, its default for a feed that states none;
+  OpenDataPhilly says the City "reserves all rights in the database" and gives it "as is"; the
+  terms of Indego's website bar commercial use of the website. Not legal advice.
+- Records: docs/OPERATIONS.md, "Bikeshare feeds"; deploy/beta/env.beta.template (the egress host).
+
+## Bureau of Transportation Statistics
+
+- Credit: `Bureau of Transportation Statistics`
+- Dataset: where the docks of seven public bikeshares with no open live feed are, from "Bikeshare
+  Docked Stations" (<https://data.bts.gov/d/7m5x-ubud>, the 2026 rows, as of 2026-08; v0.53.0;
+  Stephen, 2026-12-27: "Generally, add every transit system and bikeshare with the map"). Committed
+  as `src/core/geodata/docks-<id>.json` by `scripts/build_bikeshare_docks.py --bts`. Bikes and free
+  slots are unknown, never 0, as in Richmond.
+
+  | System | Docks | Left out of its rows | Closed (our default, unmeasured), and what it rests on |
+  | --- | --- | --- | --- |
+  | Danville Rides, VA | 5 | Danville Holding (storage) | None found |
+  | Chestertown Bike Share, MD | 2 | | December to February: its bikes go in "during peak winter months" (Chestertown Spy, 2026-09-15) |
+  | SusqueCycle, Harrisburg, PA | 10 | | December to March: its 2025 report speaks of "extending the operating season", with no dates |
+  | Hershey Bike Share, PA | 9 | | None found |
+  | Bike It Lancaster, PA | 18 | Warehouse (likely storage) | None found |
+  | WYOways, Wyomissing, PA | 4 | | December to March: "closed for the Season" on its page, read 2026-12-24, with no dates |
+  | Meadville Bikeshare, PA | 8 | Oil Heritage, Clarion, Buhl Park, Conneaut Lake and Lake Wilhelm: one dock each, too far off to ride between | December to March: April to November in a Shared-Use Mobility Center case study (2022, revised 2025) |
+
+  A closed system is not on the map, in the ride types or in routes; a trip from its area is told it is
+  closed for the season, with no dates.
+
+  Kinds of bike, from each one's page (read 2026-12-27). A kind a system is known not to have is refused;
+  where its page does not say, both are accepted:
+  - Chestertown: classic only, "10 pedal bikes" (<https://www.tandem-mobility.com/bikeshare-town-of-chestertown>).
+  - Lancaster: both, with a rate for each (<https://www.tandem-mobility.com/bike-it-lancaster>).
+  - Not said: Danville, SusqueCycle, Hershey and WYOways (`danville`, `susquecycle`, `hershey-bikes` and
+    `wyoways` on the same site), and Meadville (<https://www.catabus.org/bike-share>).
+
+  Eight of Lancaster's docks are
+  over 500 ft (150 m) from any in the city's own map layer; its operator lists them, so they are kept.
+- Publisher: the Bureau of Transportation Statistics, U.S. Department of Transportation. The systems
+  are named in text only: no logo, no wording of affiliation or endorsement.
+- Licence: "Public Domain U.S. Government", on the dataset's page.
+- Records: docs/OPERATIONS.md, "Bikeshare feeds" and "Refreshing the places after a map rebuild".
+
+## Docked bikeshares left out
+
+Looked at on 2026-12-24 to 27 for the areas mapped then, and Pennsylvania and South Jersey. One is
+added when it is open to the public, has two or more docks, and their places come from a source whose
+terms allow it. Left out:
+
+- No source we may use: Reading Hospital Bike Share, PA (2 docks), and goLehigh, Bethlehem, PA
+  (3 stations), are only on their operators' pages, which state no license.
+- One dock, or one we can place: Wheeling, WV; downtown Salem, VA; Gloucester Township, NJ; Oil
+  Heritage, Titusville and Franklin, PA (one of its five has a place).
+- Loans from a desk, or a library's: Cape Henlopen and Trap Pond, DE; Camden County and Collingswood,
+  NJ; Bike Schuylkill, Pottstown, PA; Lackawanna, PA (also off this map).
+- Students, staff or residents only: Washington College SGA, MD; George Mason, VA; Janelia, VA;
+  Marshall, WV; Stockton, NJ; Allegheny College, Franklin & Marshall, Muhlenberg, Shippensburg and
+  Lynnewood Gardens, PA.
+- Gone, or never opened, as far as we found: Towson, MD; West Virginia Wesleyan, WV; York, PA (closed 2020).
+- Southwest Florida (Sarasota to Naples and Shark Valley): no docked system found.
+
 ## Other bikeshare and e-bike operators (left out)
 
-Capital Bikeshare is the only service routing uses; it and Pittsburgh's POGOH are the services on
-the map (`core.micromobility.OPERATORS`). The dockless e-bike operators in DDOT's and the counties' permit
+The services on the map and in routes are the sections above (`core.micromobility.OPERATORS`); a trip
+uses the one where it starts. The dockless e-bike operators in DDOT's and the counties' permit
 programs were left out because neither has usable terms (the owner, 2026-10-15):
 
 - Lime: its feed is internal-only; there is no public feed with terms to use.
@@ -1189,7 +1374,9 @@ programs were left out because neither has usable terms (the owner, 2026-10-15):
 
 Neither is listed, fetched or shown, and the Layers sheet has no switch for either. Another
 operator is added only once its public GBFS feed and its licence or terms have been read, the owner
-has confirmed them (as for Capital Bikeshare and POGOH), and a section for it is added here with its Credit,
+has confirmed them (as for Capital Bikeshare and POGOH; for a docked system on the map whose terms
+plainly allow display, the owner's go of 2026-12-27, "add every transit system and bikeshare with the
+map", is that), and a section for it is added here with its Credit,
 Dataset and Licence lines; then it is listed with `licensed` set in `core.micromobility`
 (tests/test_micromobility.py holds every licensed operator to its section here). A feed whose terms
 do not allow display stays out.
@@ -1438,6 +1625,57 @@ sample pages (`tests/data/closures`), and docs/OPERATIONS.md, "DC closures", has
       Wilmington's road closures layer (ArcGIS), Maryland CHART's events (overlapping the Road
       Closure Reporter, already read statewide), VDOT 511 incidents through SmarterRoads (the
       token's agreement; the work zones' key, `SMARTERROADS_TOKEN`).
+  - Added 2026-12-27 for Pennsylvania and South Jersey (`pennsylvania-south-jersey`; the owner,
+    2026-12-18, as above), each opened that day with the agent's request, its robots.txt allowing it:
+    - South Jersey and Mercer County: Gloucester County, Road Work Updates,
+      <https://www.gloucestercountynj.gov/561/Road-Work-Updates> (`glouco`); North Wildwood's
+      boardwalk reconstruction, <https://northwildwood.com/boardwalk-reconstruction-notice-winter-2026-27/>
+      (`nwildwd`, one winter's page: drop it after March 2027); Princeton news,
+      <https://www.princetonnj.gov/m/newsflash> (`princetn`); West Windsor Township, Road Notices,
+      <https://www.westwindsortwp.gov/departments/engineering/road_notices.php> (`wwindsor`); Edwin
+      B. Forsythe refuge, <https://www.fws.gov/locations/edwin-b-forsythe-national-wildlife-refuge>
+      (`forsythe`)
+    - The Delaware: Joint Toll Bridge Commission, <https://www.drjtbc.org/newsroom/> (`drjtbc`);
+      Friends of the Delaware Canal, Current Conditions,
+      <https://fodc.org/category/current-conditions/> (`delcanal`, closures by milepost)
+    - Philadelphia and its suburbs: special event road closures,
+      <https://www.phila.gov/departments/office-of-special-events/events/upcoming-special-event-road-closures/>
+      (`phlroads`); John Heinz refuge,
+      <https://www.fws.gov/locations/john-heinz-national-wildlife-refuge-tinicum> (`heinz`); Chester
+      County's Chester Valley, Schuylkill River and Struble trails,
+      `https://www.chesco.org/<4643/Chester-Valley-Trail | 4644/Schuylkill-River-Trail | 4645/Struble-Trail>`
+      (`chescocv`, `chescosr`, `chescost`); Montgomery County's Trail Alerts and Closures and
+      Detours, `https://www.montgomerycountypa.gov/departments/...` (`montcotr`, `montcord`); East
+      Goshen, <https://eastgoshen.org/news/> (`egoshen`); Lower Providence,
+      <https://www.lowerprovidence.org/m/newsflash> (`lowprov`); Whitemarsh,
+      <https://www.whitemarshtwp.org/m/newsflash> (`whitemar`); Willistown,
+      <https://www.willistown.pa.us/AlertCenter.aspx> (`willisto`); Phoenixville,
+      <https://www.phoenixville.org/2614/Borough-Capital-Projects> (`phoenixv`); Pottstown,
+      <https://www.pottstown.org/AlertCenter.aspx> (`pottstwn`)
+    - The rest of Pennsylvania: York County, <https://yorkcountypa.gov/m/newsflash> (`yorkco`); City
+      of York, <https://www.yorkcity.org/city-services/departments/public-works/street-closings/>
+      (`yorkcity`); Londonderry Township,
+      <https://www.londonderrypa.org/departments_services/road_closures.php> (`londond`); Indiana
+      Borough, <https://www.indianaboro.com/news/categories/road-alerts> (`indiana`); Rails to Trails
+      of Central Pennsylvania (the Lower Trail), <https://rttcpa.org/news.shtml> (`rttcpa`); DCNR's
+      Rothrock, Michaux, Bald Eagle and Cornplanter state forests,
+      `https://www.pa.gov/agencies/dcnr/recreation/where-to-go/state-forests/find-a-forest/<forest>/advisories`
+      (`rothrock`, `michaux`, `baldeagl`, `cornplan`)
+    - NPS: Valley Forge's conditions page, <https://www.nps.gov/vafo/planyourvisit/conditions.htm>,
+      with its alerts (`vafo`); by alerts alone, Independence, Gettysburg, Eisenhower, Hopewell
+      Furnace, Lower Delaware, Great Egg Harbor River, New Jersey Pinelands and Allegheny Portage
+      Railroad (moved here from `western-md-pittsburgh`, whose boxes stop short of it)
+    - Left out: closures by night only, which would be drawn all day (Cherry Hill, Burlington County
+      Bridge Commission, Schuylkill Banks); the Delaware River Port Authority's walkway page (one of
+      the Ben Franklin Bridge's two is often closed, and the page could close the bridge); the
+      Philadelphia streets and parks departments (titles only); pages with no ends or no days
+      (Strasburg and Upper Providence, Delaware County, townships; CAGA; Berks and Salem counties);
+      Galloway (empty that day); New Garden and Millcreek (long news pages); Mercer and Atlantic
+      counties and New Jersey's state parks (refused the agent).
+    - Feeds found but not read, each needing a reader: Harrisburg's road closures layer (ArcGIS),
+      PennDOT District 6's bulletin (a sheet), Camden County's weekly road work (RSS), Philadelphia's
+      street permits, SEPTA's bus detours, PennDOT's closed bridges layer, Montgomery County's road
+      conditions, 511NJ's RSS and New Jersey's work zones (its `vehicle_impact` is not usable).
 - Left out (bot screens refuse the worker): Sarasota County, the City of
   Sarasota, Lee and Collier counties, Naples, Venice, North Port, Florida State Parks, SWFWMD,
   the City of Pittsburgh, Allegheny and Westmoreland counties, Prince George's DPW&T, the City of
@@ -2017,8 +2255,8 @@ app; where no terms are published, the agency publishes the feed openly for apps
 - **Breeze (Sarasota County):** `https://breezerider.tripsparkhost.com/gtfs/Realtime/GTFS_TripUpdates.pb`,
   no key (the same TripSpark host as its static GTFS).
 
-**Ready, but used by no system until its area joins the map** (2026-12-24): New York's buses and
-NJ TRANSIT. The code and the server's variables exist; nothing is fetched until a system in
+**Ready, but used by no system yet** (2026-12-24): New York's buses, until their area joins the map,
+and NJ TRANSIT, until the owner's account is approved (its timetables: "Added 2026-12-27", below). The code and the server's variables exist; nothing is fetched until a system in
 systems.json carries one of the `live` blocks below. Both agencies' terms ask an app to say so when
 its data may be more than a minute old, so each credit ends "may not be real time". No request has
 been made with an account yet: try each once by hand when its account exists.
@@ -2062,16 +2300,23 @@ not used: GRTC (`http://grtcbustracker.com/gtfsrt/trips`, plain HTTP only) and C
 Charlottesville (`https://s3.amazonaws.com/etatransit.gtfs/catpublic.etaspot.net/trip_updates.pb`,
 a vendor's bucket whose stop ids could not be checked against the city's static GTFS).
 
-**Read by the code, used by no system yet** (`src/core/live_readers.py`, `live.kind` and
-`live.urls`): the readers for three agencies outside today's map, each to be put in systems.json
-when its area is added. Checked against the real feeds and timetables on 2026-12-24:
+**SEPTA** (v0.53.0; shown once `pennsylvania-south-jersey` is on the map), credit "Data: SEPTA":
 
-- **SEPTA Regional Rail** (`kind` `septa-rail`):
+- **The M, the trolleys and the buses** (GTFS-realtime, no key):
+  `https://www3.septa.org/gtfsrt/septa-pa-us/Trip/rtTripUpdates.pb`. Read 2026-12-27 at 3 am: every
+  stop id of its 647 buses and 9 trolleys is the timetable's; no M train was running (2026-12-24: 45
+  of 45). The L and the B are not in it, so their times are scheduled.
+- **Regional Rail** (`live.kind` `septa-rail`, `src/core/live_readers.py`; checked 2026-12-24):
   `https://www3.septa.org/api/Arrivals/index.php?station=NAME&results=N`, no key; the station's
   name is sent to SEPTA. What its answers mean is in `core/live_readers.py`. Terms,
   <https://www3.septa.org/developer/>: a "non-exclusive, limited and revocable right to use,
   reproduce and redistribute the Trip Planning Data", no commercial use of SEPTA's trademarks;
-  written for the timetable, with the live answers not named. Credit "Data: SEPTA".
+  written for the timetable, with the live answers not named.
+
+**Read by the code, used by no system yet** (`src/core/live_readers.py`, `live.kind` and
+`live.urls`): the readers for two agencies outside today's map, each to be put in systems.json
+when its area is added. Checked against the real feeds and timetables on 2026-12-24:
+
 - **PATH** (`kind` `path`): `https://www.panynj.gov/bin/portauthority/ridepath.json`. What PATH's
   own site reads; undocumented, and no terms found for it or the timetable. Ask before using it.
   Credit "Data: PATH".
@@ -2086,6 +2331,181 @@ when its area is added. Checked against the real feeds and timetables on 2026-12
   before the subway is added:** we show a feed as live until it is 3 minutes old, and nothing on the
   card says so by itself. The `credit` of the MTA's buses above answers the same terms, so give
   both systems that line, "Data: MTA, may not be real time", not a bare "Data: MTA".
+
+### SEPTA (v0.53.0; shown once `pennsylvania-south-jersey` is on the map)
+
+Six systems from two zips SEPTA posts for apps, <https://www3.septa.org/developer/> (terms above):
+`https://www3.septa.org/developer/google_bus.zip` (the L, B and M, the trolleys and the buses) and
+`https://www3.septa.org/developer/google_rail.zip` (Regional Rail, all 13 lines, Cynwyd's few
+weekday trains included). They run 2026-12-20 to 2027-02-20. Never committed.
+
+- **Bikes**, <https://wwww.septa.org/bikes/> (read 2026-12-27; SEPTA's own address has four w's):
+  - The L: none weekdays 6 to 9 am and 3 to 6 pm. The B and M: up to two a car at any time, on the
+    M at the back.
+  - Regional Rail: none weekdays on trains reaching Center City 6 to 9:30 am or leaving it 4 to
+    6:30 pm. Center City is five stations: Penn Medicine, 30th Street, Suburban, Jefferson and
+    Temple University. Neither ban holds on six holidays.
+  - Buses: the front rack, no motorized bikes.
+  - Trolleys: none. The page says so of the subway-surface lines (the T); for the G and D it is
+    the timetable's `bikes_allowed` and SEPTA's "Trolleys cannot accommodate bikes",
+    <https://wwww.septa.org/news/bike-and-septa-to-work/>.
+  - A barred train is offered with the bike parked at the station, flagged, never left out.
+- **Colors.** The L, B, M and trolleys: the feed's own. Regional Rail: the feed and SEPTA's 2026 map
+  give all 13 lines one slate, so each has its color from SEPTA's own 2019 timetable
+  (<https://github.com/septadev/GTFS/releases/tag/v201909080>; Media/Elwyn's is Media/Wawa's now).
+- **Stop names** leave out SEPTA's code for the side of the corner ("- MBNS", "- 2 FS").
+- **Size** (measured 2026-12-27, cloud machine): the six builds took 21 s of processor time and 182 MB
+  at the most (the buses), of 512 MB allowed; 13,354 stops.
+
+### Added 2026-12-27: the rest of today's map, Pennsylvania and South Jersey (v0.53.0)
+
+The owner, 2026-12-27: "Generally, add every transit system and bikeshare with the map." So every
+public fixed-route system with a loadable timetable goes in, however few its trips: the "at least
+hourly" bar for rail, above, no longer keeps a line out. Still left out: a system that needs a
+reservation or packed bikes, one for members only, one whose timetable has ended or is about to with
+no newer one posted, and one that needs a login or whose terms are not settled. Each feed was
+fetched and built on 2026-12-27; the bike pages were read 2026-12-24. As above, the feeds' terms were not read one by
+one; no host's robots.txt bars the addresses added (read 2026-12-27). "Unclear": no rule was found on the
+agency's own pages, or they refused the cloud (GoPGC, TTA, New River Transit and GET).
+
+**On today's map** (37):
+
+| System | Feed | Bikes, from |
+| --- | --- | --- |
+| GLTC (Greater Lynchburg Transit Company) | `https://gtfs.gltc.cadavl.com/GLTC/GTFS/GTFS_GLTC.zip` | Yes: <https://gltconline.com/bikes-on-buses/>. Use the front bike rack. |
+| Valley Metro (Greater Roanoke Transit Company) | `https://vmgoapp.com/gtfs` | Yes: <https://www.valleymetro.com/rider-resources>. Use the front bike rack. |
+| Blacksburg Transit (Town of Blacksburg) | `https://www.bt4uclassic.org/gtfs/google_transit.zip` | Yes: <https://ridebt.org/bikes-scooters-buses>. Use the front bike rack; no e-bikes. |
+| Radford Transit (City of Radford) | `https://passio3.com/radford/passioTransit/gtfs/google_transit.zip` | Yes: <https://radfordtransit.com/how-to-ride/bikes-on-buses/>. Use the front bike rack. |
+| BRITE (Central Shenandoah Planning District Commission) | `https://data.trilliumtransit.com/gtfs/brite-va-us/brite-va-us.zip` | Yes: <https://www.britebus.org/safety-rider-tips/>. Use the front bike rack. |
+| Suffolk Transit (City of Suffolk) | `https://www.suffolkva.us/DocumentCenter/View/5568/Suffolk-Transit-GTFS` | Yes: <https://www.suffolkva.us/1780/Bike-Rack-Instructions>. Use the front bike rack. |
+| Danville Transit (City of Danville) | `https://data.trilliumtransit.com/gtfs/danville-va-us/danville-va-us.zip` | Unclear: <https://www.danvilleva.gov/508/Mass-Transit>. |
+| Bristol Virginia Transit (City of Bristol, Virginia) | `https://data.trilliumtransit.com/gtfs/bristol-va-us/bristol-va-us.zip` | Unclear: <https://www.bristolva.gov/196/Transit>. |
+| Mountain Lynx (District Three Governmental Cooperative) | `https://data.trilliumtransit.com/gtfs/districtthree-va-us/districtthree-va-us.zip` | Unclear: <https://district-three.org/index.php/public-transit/>. |
+| Pulaski Area Transit (New River Valley Senior Services) | `https://data.trilliumtransit.com/gtfs/pulaski-va-us/pulaski-va-us.zip` | Unclear: <https://www.pulaskitransit.org/>. |
+| Four County Transit (Appalachian Agency for Senior Citizens) | `https://data.trilliumtransit.com/gtfs/fourcounty-va-us/fourcounty-va-us.zip` | Unclear: <https://www.fourcountytransit.org/>. |
+| Graham Transit (Town of Bluefield, Virginia) | `https://data.trilliumtransit.com/gtfs/grahamtransit-va-us/grahamtransit-va-us.zip` | Unclear: <https://www.bluefieldva.org/our_services/transportation.php>. |
+| RADAR (Unified Human Services Transportation Systems) | `https://data.trilliumtransit.com/gtfs/radar-va-us/radar-va-us.zip` | Unclear: <https://radartransit.org/>. |
+| ACTS (Town of Altavista) | `https://data.trilliumtransit.com/gtfs/altavista-va-us/altavista-va-us.zip` | Unclear: <https://www.altavistava.gov/government/town_departments/transportation/index.php>. |
+| Blackstone Area Bus (Town of Blackstone) | `https://data.trilliumtransit.com/gtfs/blackstone-va-us/blackstone-va-us.zip` | Unclear: <https://www.blackstonebus.com/>. |
+| GET (Greensville County) | `https://data.trilliumtransit.com/gtfs/get-va-us/get-va-us.zip` | Unclear: <https://www.greensvillecountyva.gov/index.php/departments/transportation>. |
+| Bay Transit (Bay Aging) | `https://data.trilliumtransit.com/gtfs/baytransit-va-us/baytransit-va-us.zip` | Unclear: <https://baytransit.org/>. |
+| STAR Transit (Accomack-Northampton Transportation District Commission) | `https://data.trilliumtransit.com/gtfs/startransit-va-us/startransit-va-us.zip` | Yes: <https://mystartransit.org/services/>. Outside rack; ask the driver before using it. |
+| Tide Light Rail (Hampton Roads Transit) | `https://gtfs.gohrt.com/gtfs/google_transit.zip` | Yes: <https://gohrt.com/2026/04/pedal-to-a-healthier-you-during-hampton-roads-bike-month-in-may/>. Walk your bike on; use the storage racks. |
+| KRT (Kanawha Valley Regional Transportation Authority) | `https://gtfs.krt.cadavl.com/KRT/GTFS/GTFS_KRT.zip` | Unclear: <https://rideonkrt.com/>. |
+| TTA (Tri-State Transit Authority) | `https://tta-wv.com/tta-gtfs.zip` | Unclear: <https://www.tta-wv.com/>. |
+| Easy Rider (Mid-Ohio Valley Transit Authority) | `https://rapid.nationalrtap.org/GTFSFileManagement/UserUploadFiles/13612/MOVTA.zip` | Yes: <https://easyriderbus.com/bicycle-guide/>. Use the front bike rack. |
+| PVTA (Potomac Valley Transit Authority) | `https://rapid.nationalrtap.org/GTFSFileManagement/UserUploadFiles/12017/feed.zip` | Unclear: <https://www.potomacvalleytransit.org/>. |
+| New River Transit (New River Transit Authority) | `https://passio3.com/beckley/passioTransit/gtfs/google_transit.zip` | Unclear: <https://newrivertransitauthority.org/>. |
+| Bluefield Area Transit (City of Bluefield, West Virginia) | `https://irp.cdn-website.com/5879227c/files/uploaded/GTFS.zip` | Unclear: <https://ridethebatbus.com/>. |
+| CENTRA (Central West Virginia Transit Authority) | `https://centrabus.com/centra_google_transit.zip` | Unclear: <https://centrabus.com/>. |
+| FMCTA (Fairmont-Marion County Transit Authority) | `https://fmcta.com/gtfs/google_transit.zip` | Unclear: <https://fmcta.com/>. |
+| Country Roads Transit (Randolph County Senior Center) | `https://countryroadstransit.com/wp-content/uploads/feedCRT.zip` | Unclear: <https://countryroadstransit.com/>. |
+| Here & There Transit (Barbour County Senior Center) | `https://hereandtheretransit.com/GTFS/HereThereGTFS.zip` | Unclear: <https://hereandtheretransit.com/>. |
+| Tri River Transit (Tri River Transit Authority) | `https://passio3.com/tririver/passioTransit/gtfs/google_transit.zip` | Unclear: <https://tririver.org/>. |
+| Harpers Ferry park shuttle (National Park Service) | `https://passio3.com/harpersferry/passioTransit/gtfs/google_transit.zip` | Yes: <https://www.nps.gov/hafe/planyourvisit/gettingaround.htm>. Limited room for bikes; ask the driver. |
+| GoPGC (formerly TheBus; Prince George's County) | `https://gtfs.remix.com/prince_georges_county_md_us.zip` | Unclear: <https://www.princegeorgescountymd.gov/departments-offices/public-works-transportation/metro-and-transportation/prince-georges-countys-gopgc>. |
+| Cecil Transit (Cecil County) | `https://passio3.com/cecil/passioTransit/gtfs/google_transit.zip` | Unclear: <https://www.cecilcountymd.gov/>. |
+| Shore Transit (Tri-County Council for the Lower Eastern Shore) | `https://myride.shoretransit.org/gtfs/google_transit.zip` | None: <https://shoretransit.org/wp-content/uploads/2026/09/432-eff-982026_PrintView.pdf>. No bikes. |
+| Delmarva Community Transit (Delmarva Community Services) | `https://rapid.nationalrtap.org/GTFSFileManagement/UserUploadFiles/13663/dcsdct_gtfs.zip` | Unclear: <https://www.mustbus.org/home>. |
+| DART First State (Delaware Transit Corporation) | `https://dartfirststate.com/RiderInfo/Routes/gtfs_data/dartfirststate_de_us.zip` | Yes: <https://dartfirststate.com/Programs/Bike/index.shtml>. Use the front bike rack; no e-bikes. |
+| TACT (Mid-County Transit Authority (Town and Country Transit)) | `https://tact.rideralerts.com/InfoPoint/GTFS-Zip.ashx` | Yes: <https://www.tactbus.com/faq>. Use the front bike rack. |
+
+**Once `pennsylvania-south-jersey` is served** (14, SEPTA's six above and NJ TRANSIT's four below):
+
+| System | Feed | Bikes, from |
+| --- | --- | --- |
+| PATCO (Port Authority Transit Corporation (DRPA)) | `https://rapid.nationalrtap.org/GTFSFileManagement/UserUploadFiles/13562/PATCO_GTFS.zip` | Yes: <https://www.ridepatco.org/travel/bicycles.html>. Bike area only, turned away when full; no cargo bikes. |
+| ChescoBus (TMACC) | `https://www.modeshift.app/api/v1/0045359e-7cae-4a10-b680-cafe365c6554/transport/gtfs/gtfs.zip` | Yes: <https://tmacc.org/wp-content/uploads/2025/05/SCCOOT_Schedule_0425.pdf>. Use the front bike rack. |
+| PART (Borough of Pottstown) | `https://part.rideralerts.com/InfoPoint/gtfs-zip.ashx` | Yes: <https://pottstownarearapidtransit.com/downloads/PART_BikeRidePolicy.pdf>. Use the front bike rack; no motorized bikes. |
+| BARTA (South Central Transit Authority) | `https://busfinder.bartabus.com/InfoPoint/GTFS-Zip.ashx` | Yes: <https://www.bartabus.com/service-information/bike-rack-information>. Use the front bike rack; no motorized bikes. |
+| Red Rose Transit (South Central Transit Authority) | `https://busfinder.redrosetransit.com/InfoPoint/GTFS-Zip.ashx` | Yes: <https://www.redrosetransit.com/service-information/bike-rack-information>. Use the front bike rack. |
+| Lebanon Transit (County of Lebanon Transit Authority) | `https://realtime.lebanontransit.org/InfoPoint/GTFS-Zip.ashx` | Yes: <https://lebanontransit.org/resources/faqs/>. Use the front bike rack. |
+| rabbittransit (Susquehanna Regional Transportation Authority) | `https://realtime.rabbittransit.org/InfoPoint/GTFS-Zip.ashx` | Yes: <https://www.rabbittransit.org/how-to-ride/bikes-strollers/>. Use the front bike rack. |
+| rabbittransit Capital Region (Susquehanna Regional Transportation Authority) | `https://cat.rideralerts.com/InfoPoint/GTFS-Zip.ashx` | Yes: <https://www.rabbittransit.org/how-to-ride/bikes-strollers/>. Use the front bike rack. |
+| LATS (Lower Anthracite Transit System (Borough of Mount Carmel)) | `https://lats.rideralerts.com/InfoPoint/GTFS-Zip.ashx` | Unclear: <https://www.loweranthracitetransit.com/>. |
+| Amtran (Altoona Metro Transit) | `https://amtran.rideralerts.com/InfoPoint/GTFS-Zip.ashx` | Yes: <https://amtran.org/bicycle-policy>. Use the front bike rack. |
+| ATA (Area Transportation Authority of North Central PA) | `https://rideata.rideralerts.com/InfoPoint/GTFS-Zip.ashx` | Unclear: <https://www.rideata.com/>. |
+| SVSS (Mercer County Regional Council of Governments) | `https://svss.availtec.com/InfoPoint/GTFS-Zip.ashx` | Unclear: <https://mcrcog.com/index.php/site/svss>. |
+| CATA (Crawford Area Transportation Authority) | `https://catabus.rideralerts.com/InfoPoint/GTFS-Zip.ashx` | Unclear: <https://www.catabus.org/>. |
+| The e (Erie Metropolitan Transit Authority) | `https://emta.availtec.com/InfoPoint/GTFS-Zip.ashx` | Yes: <https://ride-the-e.com/programs/bike/>. Use the front bike rack. |
+
+- **Colors.** All from the feeds.
+- **Holidays.** Six feeds run service on holidays the agency's own page says it does not (Valley Metro, RADAR,
+  Tri River Transit, Radford Transit, LATS and BARTA): `no_service` names them. Good Friday (RADAR), Easter
+  (LATS) and Tri River's other days can't be named there. Suffolk Transit, Cecil Transit and ChescoBus also list New Year's Day
+  service; no page of theirs that says otherwise was found.
+- **Dates that run out.** When read, BARTA's timetable ran to 2027-01-02 and rabbittransit Capital Region's to 2026-12-31; both addresses serve whatever is current. GoPGC's, dated
+  2026-11-13, runs to 2027-12-31.
+- **KRT's route 99** is the Holly Jolly Brawley Trolley, a holiday special its file still runs in
+  January: `skip_routes` leaves it out.
+- **Live times** (GTFS-realtime, no key, no published terms). Asked at 3:16 am on 2026-12-27, all answered
+  but only New River Transit had a bus running (its 9 stop ids and 2 trip ids are the
+  timetable's); the others' stop ids all matched on 2026-12-24. HRT's feed, above, has the Tide too.
+  - GLTC: `https://gtfsrt.gltc.cadavl.com/ProfilGtfsRt2_0RSProducer-GLTC/TripUpdate.pb`
+  - Valley Metro: `https://vmgoapp.com/gtfs-rt/tripupdates`
+  - Radford Transit: `https://passio3.com/radford/passioTransit/gtfs/realtime/tripUpdates`
+  - Tide Light Rail: `https://gtfs.gohrt.com/gtfs-rt/TripUpdates.pb`
+  - KRT: `https://gtfsrt.krt.cadavl.com/ProfilGtfsRt2_0RSProducer-KRT/TripUpdate.pb`
+  - New River Transit: `https://passio3.com/beckley/passioTransit/gtfs/realtime/tripUpdates`
+  - Harpers Ferry park shuttle: `https://passio3.com/harpersferry/passioTransit/gtfs/realtime/tripUpdates`
+  - Cecil Transit: `https://passio3.com/cecil/passioTransit/gtfs/realtime/tripUpdates`
+  - Shore Transit: `https://myride.shoretransit.org/gtfs/GTFS_TripUpdates.pb`
+  - TACT: `https://tact.rideralerts.com/InfoPoint/GTFS-Realtime.ashx?Type=TripUpdate`
+  - PART: `https://part.rideralerts.com/InfoPoint/GTFS-Realtime.ashx?Type=TripUpdate` (once its area is on the map)
+  - BARTA: `https://busfinder.bartabus.com/InfoPoint/GTFS-Realtime.ashx?Type=TripUpdate` (once its area is on the map)
+  - Red Rose Transit: `https://busfinder.redrosetransit.com/InfoPoint/GTFS-Realtime.ashx?Type=TripUpdate` (once its area is on the map)
+  - Lebanon Transit: `https://realtime.lebanontransit.org/InfoPoint/GTFS-Realtime.ashx?Type=TripUpdate` (once its area is on the map)
+  - rabbittransit: `https://realtime.rabbittransit.org/InfoPoint/GTFS-Realtime.ashx?Type=TripUpdate` (once its area is on the map)
+  - rabbittransit Capital Region: `https://cat.rideralerts.com/InfoPoint/GTFS-Realtime.ashx?Type=TripUpdate` (once its area is on the map)
+  - LATS: `https://lats.rideralerts.com/InfoPoint/GTFS-Realtime.ashx?Type=TripUpdate` (once its area is on the map)
+  - Amtran: `https://amtran.rideralerts.com/InfoPoint/GTFS-Realtime.ashx?Type=TripUpdate` (once its area is on the map)
+  - ATA: `https://rideata.rideralerts.com/InfoPoint/GTFS-Realtime.ashx?Type=TripUpdate` (once its area is on the map)
+  - SVSS: `https://svss.availtec.com/InfoPoint/GTFS-Realtime.ashx?Type=TripUpdate` (once its area is on the map)
+  - CATA: `https://catabus.rideralerts.com/InfoPoint/GTFS-Realtime.ashx?Type=TripUpdate` (once its area is on the map)
+  - The e: `https://emta.availtec.com/InfoPoint/GTFS-Realtime.ashx?Type=TripUpdate` (once its area is on the map)
+  - Left off: BRITE and Tri River Transit answered with no trips both days, so their ids are
+    unchecked; GoPGC and DART First State need a Swiftly key.
+- **NJ TRANSIT, from files saved by hand** (four systems, once `pennsylvania-south-jersey` is served).
+  The owner, 2026-12-27, with the developer account still pending: "Can you at least get the schedule
+  and stops?" So scheduled times only; live times wait for the account.
+  - **Feeds.** `rail_data.zip` (the trains, the Atlantic City Line and the River LINE; the Hudson-Bergen
+    and Newark light rail wait for New York's area) and `bus_data.zip`, under
+    `https://content.njtransit.com/sites/default/files/developers-resources/`. That host's robots.txt
+    disallows everything, so no code fetches from it: the owner saves the files in a browser
+    (docs/OPERATIONS.md, "Files saved by hand"). They are never committed.
+  - **Terms**, <https://developer.njtransit.com/terms/>, read 2026-12-27. The data feeds are "available for
+    public use"; NJ TRANSIT "makes this Data Feed available to App developers who agree to the provisions
+    of this access agreement", which authorizes hosting the data on our own server and giving it to
+    riders from there. The terms do not say whether the files may be used before an account is approved.
+  - **How we meet them.** Riders are served from our server, never NJ TRANSIT's. The credit says
+    "Timetable obtained from NJ TRANSIT; may not be real time", the wording asked for data more than a
+    minute old; nothing says it is accurate, complete, timely or licensed. No logo is used.
+  - **Not settled.** Developers "must use the Data as-is", though an app may use "some but not all": we
+    keep part of each file, take the usual run time between stops, and write stop names in
+    ordinary capitals, less a "#" at the end. The credit is on a planned trip, not on a stop's card, which says "scheduled".
+  - **Bikes**, <https://www.njtransit.com/bikes>. Trains: none weekdays into Hoboken, New York or Newark 6-10
+    am or out of them 4-7 pm, on ten holidays and two holy days' eves, and into New York 9 am-noon and
+    out 5-8 pm on weekends on three lines. Atlantic City Line: any train. River LINE: none weekdays
+    6-9:30 am or 4-7 pm but on holidays, which the page does not name (we take six). Buses: the front rack or
+    luggage bay; no rack into New York City.
+- **Left out: the county shuttles NJ TRANSIT hosts** (SJTA, Atlantic County, Gloucester's Commodore,
+  BurLINK). They were built and work; their files are on the same host, and wait for the account
+  or for the owner to save them too.
+- **Left out: Ocean City's Beach Bus.** Its file is under a folder the town's robots.txt disallows, and no
+  page was found that publishes the link. Ask the town.
+- **Left out, by name and why:** a list of all 528 systems found from Virginia to Maine, with why, is kept with
+  the owner's project files. On today's map: HRT's ferry (the app's shared words for a first ferry are not
+  written; docs/OPERATIONS.md, "Ferries"); Amtrak, FlixBus, Greyhound and the Virginia Breeze
+  (a bike is reserved or packed); Shuttle-UM (its page says some routes need a university ID, and which could not
+  be read); Jaunt CONNECT, OVRTA (Wheeling), Queen Anne's County Ride and Mountain Transit Authority
+  (Summersville), whose files end between 2026-12-31 and 2027-01-10;
+  Chincoteague's Pony Express and the Yorktown Trolley, whose files run their summer and event service every day of
+  the year; Weirton Transit and the
+  Buckwheat Express, whose files have ended; and WVU's PRT, whose site refuses the cloud.
+- **Size** (measured 2026-12-27, a cloud machine, without WMATA's): 88 of the 93 systems of today's map
+  fetched and built in 78 s and stored in 2.1 MB; before these it was 51 of 56, 72 s and 1.7 MB. With
+  Pennsylvania and South Jersey, 107 of 113 in 79 s (67 s of processor time, 200 MB at the most in one
+  process) and 3.2 MB; 66,385 stops.
 
 ### Metro's typical timetable (until WMATA's rail GTFS is built)
 
@@ -2248,7 +2668,10 @@ plan names its source. No key is needed for any of them.
 
 - **The T's stations.** PRT's feed does not say which stations have high platforms. A bike boards
   and leaves only at the stations it names "... STATION" (23 of 51: downtown, the Overbrook and
-  South Hills stations), our stand-in, not PRT's list; the street stops are left out
+  South Hills stations), our stand-in, not PRT's list, and at Washington Junction, which PRT names
+  among its high platforms
+  (<https://www.rideprt.org/about-us/projects-and-programs/high-platform-station-improvement-project/>,
+  read 2026-12-27); the street stops are left out
   (`bike.stations_named`). Where one side of a stop is named "KILLARNEY" and the other "KILLARNEY
   STATION", the two are one station, taking a bike. Midday the Red and Silver Lines run about every 20 minutes, the inclines
   every 15.
@@ -2267,7 +2690,7 @@ harder", and Hagerstown "prohibits it". So a system that bars bikes is in, for w
 Bikeshare + 🚶🚆🚌 (`bike.vehicle` none; Own Bike + 🚆🚌 takes it only with the bike parked at the stop; its stop cards say "No
 bikes"), and a bus agency whose own pages state no bike rule counts as a rack on every bus,
 flagged (`bike.unclear`; its cards say "Bike rule unclear", and a plan with a bike says "Ask the
-driver about bikes."). Rail still needs at least hourly midday service. Feeds were found
+driver about bikes."). Rail still needed at least hourly midday service, until v0.53.0. Feeds were found
 through each agency's site, MDOT MTA's list of Maryland's local systems
 (<https://www.mta.maryland.gov/lots>) and the Mobility Database catalog
 (`https://files.mobilitydatabase.org/feeds_v2.csv`), which led to the agency's own (or its
@@ -2328,18 +2751,16 @@ stated, or e-bikes are allowed (Metrobus, PRT, GRTC, MCAT and CAT say so), and n
 | BTA | No e-bikes. | <https://www.butlertransitauthority.com/Files/Admin/PDFs/Micromobility-Policy.pdf> |
 | IndiGO | No e-bikes. | <https://www.indigobus.com/bike-n-ride> |
 | CamTran | No e-bikes. | <https://www.camtranbus.com/services/rider-services/> |
+| Blacksburg Transit | No e-bikes. | <https://ridebt.org/bikes-scooters-buses> (read 2026-12-24) |
+| DART First State | No e-bikes. | <https://dartfirststate.com/Programs/Bike/pdfs/bikeracks.pdf> (read 2026-12-24) |
+| PATCO | E-bikes up to 750 W and 28 mph (45 km/h), UL-listed battery only. | <https://www.ridepatco.org/travel/bicycles.html> (read 2026-12-24) |
+| PART | No motorized bikes. | <https://pottstownarearapidtransit.com/downloads/PART_BikeRidePolicy.pdf> (read 2026-12-24) |
+| BARTA | No motorized bikes. | <https://www.bartabus.com/service-information/bike-rack-information> (read 2026-12-24) |
 
-- **Not added.** Prince George's GoPGC (formerly TheBus): MDOT MTA's list still points at a
-  Trillium address that is now empty, and no other feed was found (the county's pages refused the
-  cloud); racks were going on in 2015 (the owner's Washington Post link), no county rule was
-  found: unclear, so it goes in once a feed turns up. Queen Anne's County Ride: its feed holds 10
-  trips and ends 2026-12-31. Fairmont (FMCTA): no feed and no rule found. Demand-response services
-  (Charlotte County, Garrett, Jaunt's, CORTRAN) are not timetabled. HRT's ferry: none is
-  installed yet (docs/OPERATIONS.md, "Ferries"). Cecil, Shore and Ocean City are east of the map,
-  and Miami-Dade's buses do not  reach it.
-- **Outside the map.** Norfolk's Tide, Roanoke's Valley Metro, Blacksburg Transit and Lynchburg's
-  GLTC have no stop in the map's areas, so they are left out until their area is built.
-  IndiGO and CamTran stay: each has stops inside (Blairsville, Windber).
+- **Not added** (2026-12-18). Demand-response services (Charlotte County, Garrett, Jaunt's, CORTRAN)
+  are not timetabled. Miami-Dade's buses do not reach the map. The systems first left out as past
+  the map's edge or without a feed (GoPGC, Fairmont, Cecil, Shore Transit, the Tide,
+  Roanoke, Blacksburg, Lynchburg) came in v0.53.0 ("Added 2026-12-27", above).
 
 ### Limits
 
@@ -2515,7 +2936,7 @@ Each law's page was read 2026-12-16; the northeastern states' and cities' 2026-1
   figure.
 - Florida: Fla. Stat. 316.183(2) (<https://www.flsenate.gov/Laws/Statutes/2025/316.183>): 30 in a business or
   residence district, 55 elsewhere (`FL_URBAN_DEFAULT_MPH`).
-- Pennsylvania (v0.37.0, for the Western Maryland and Pittsburgh area, off until built): 75 Pa.C.S.
+- Pennsylvania (v0.37.0, for the Western Maryland and Pittsburgh area): 75 Pa.C.S.
   3362(a) (<https://www.palegis.us/statutes/consolidated/view-statute?txtType=HTM&ttl=75&div=0&chapter=33&section=62&subsctn=0>): 35 in an urban district, 25 in a residence district on a local road with no route
   number, 55 elsewhere. The 35 and 25 bind only where posted (3362(b)); an unposted town street is
   read at them (the owner, 2026-12-10: "Let's go with the statute speeds";
@@ -2579,10 +3000,16 @@ jurisdiction's own page that links it:
 - Maryland's numbered state roads, and Calvert County, which has no online form: MDOT SHA
   Customer Care (roads.maryland.gov, "Contact Us").
 
-Pennsylvania to Maine (four areas, off until built): eight more states and 96 places, the largest
+Pennsylvania to Maine (four areas; the first on with v0.53.0, the rest off until built): eight more states and 96 places, the largest
 first, each linked in `frontend/src/lib/report311Sites.ts` and read 2026-12-24. NJDOT, MassDOT,
 NHDOT, Hartford, Syracuse and Buffalo refuse automated reading (403), so their pages were not opened; they and their
-numbers are from a web search of 2026-12: open them by hand before their area goes on. The
+numbers are from a web search of 2026-12: open them by hand before their area goes on. On
+2026-12-27, 41 more towns of over 20,000 people in Pennsylvania and South Jersey were added, each
+page answering that day; that area's older links were opened again, and all answered but NJDOT's (still
+403). Not added, as they refused or bar automated reading: in New Jersey Hamilton (Mercer County),
+Monroe (Gloucester County) and Mount Laurel, with Mercer, Atlantic, Cumberland and Salem counties;
+in Pennsylvania Lower Merion, Upper Merion, Falls, Radnor, Tredyffrin, Susquehanna, Horsham, Silver
+Spring and Springfield (Montgomery County). The
 SeeClickFix portals were not opened either: each address is the one the city's own site links.
 Everywhere else goes to the state's page.
 
@@ -2689,7 +3116,7 @@ boundaries; core/report_log.py).
   <https://dnr.maryland.gov/publiclands/Pages/eastern/tuckahoe.aspx>) for `maryland-delaware`,
   each read 2026-12-22 and placed by name; `LAND_MANAGERS` in `src/routemaker/more_links.py`.
   Links only.
-- **Pennsylvania to Maine trail land managers** (off until built): 285 entries in four areas (44
+- **Pennsylvania to Maine trail land managers** (the first area on with v0.53.0, the rest off until built): 285 entries in four areas (44
   in `pennsylvania-south-jersey`, 24 in `new-york-city`, 104 in `new-england`, 113 in
   `upstate-new-york`; a place on a border is in both), each linked to its manager's own page (state
   parks and forests, NYS DEC, the National Park Service, counties, towns and land trusts), read

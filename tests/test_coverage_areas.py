@@ -319,15 +319,14 @@ def test_the_home_area_is_one_rectangle_with_virginia_pass_1(with_virginia) -> N
     assert coverage.areas()[coverage.HOME] == (-79.49, 37.1, -76.02, 39.72)
 
 
-def test_the_home_area_is_one_ring_with_virginia(with_virginia) -> None:
-    from shapely.geometry import Polygon, box
+def test_the_map_is_drawn_to_virginias_outline(with_virginia) -> None:
+    from shapely.geometry import Polygon, box, shape
     from shapely.ops import unary_union
 
-    rings = coverage.area_rings()
-    assert len(rings) == 1
-    union = unary_union([box(*b) for b in coverage.boxes()])
-    assert list(union.interiors) == []  # the files are drawn with no gap inside
-    assert Polygon(rings[0]).equals(union)
+    outline = shape(coverage.outline_geometry(with_virginia.COVERAGE_JOINED["virginia"]["outline"]))
+    drawn = unary_union([Polygon(ring) for ring in coverage.area_rings()])
+    assert drawn.symmetric_difference(unary_union([box(*HOME), outline])).area < 1e-9
+    assert sum(Polygon(r).contains(box(*HOME).centroid) for r in coverage.area_rings()) == 1
 
 
 def test_a_tile_across_two_virginia_boxes_is_not_cut_at_their_seam(with_virginia) -> None:

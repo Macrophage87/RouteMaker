@@ -272,6 +272,7 @@ database initialised with the old one. The required values and what is optional:
 | `GARMIN_CLIENT_ID`, `GARMIN_CLIENT_SECRET`, `GARMIN_REDIRECT_URI` | no | Garmin Connect (`core/garmin.py`): the Connect Developer Program app's client id and secret from Garmin's developer portal, and `https://beta.example.org/auth/garmin/callback`, which must match the portal's redirect exactly. Empty: Settings offers no Garmin connection. The host must reach `diauth.garmin.com` and `apis.garmin.com` (443). In the portal, point the deregistration notice at `https://beta.example.org/garmin/deregistrations`. Then `beta-compose.sh up -d api`. |
 | `WAHOO_CLIENT_ID`, `WAHOO_CLIENT_SECRET`, `WAHOO_REDIRECT_URI` | no | Wahoo (`core/wahoo.py`): the Wahoo Cloud API app's client id and secret from Wahoo's developer portal, and `https://beta.example.org/auth/wahoo/callback`, which must match the portal's redirect exactly. Empty: Settings offers no Wahoo connection. The host must reach `api.wahooligan.com` (443). Then `beta-compose.sh up -d api`. |
 | `HEALTHCHECK_PING_URL` | no | The off-host uptime check's ping address (Healthchecks.io), read by `alert.sh heartbeat` on the host, never by a container ("Alerts", below). The owner pastes it himself. Empty or absent: nothing is pinged. No restart needed. |
+| `TEST_SITE_URL` | no | The test box's address, `https://NAME.TAILNET.ts.net` (`core/test_site.py`; docs/OPERATIONS.md, "The test box"), read by the api and given to instance admins only. Private: the owner adds the line to `.env` by hand (not in `env.beta.template`), then `beta-compose.sh up -d api`. Empty: no link. |
 | `PRIVACY_CONTACT` | no | The privacy policy's contact (`/privacy`, `core/privacy_policy.py`): an e-mail address or a web address, read by the api. Empty: the page says to ask the site's owner on Discord. The owner fills it in; then `beta-compose.sh up -d api`. |
 | `PRIVACY_HOSTING` | no | Who hosts the server, named in the privacy policy's "Where your data is kept" (Garmin's developer program asks for every party that stores riders' data), for example `Amazon Web Services (AWS)`. Empty: the page says the owner runs it at home or with a hosting company, which is vaguer than Garmin wants, so set it on beta. Not in `env.beta.template`: add the line to `.env` by hand, then `beta-compose.sh up -d api`. |
 | `PRIVACY_OPERATOR` | no | Who runs the site, named in the privacy policy's Contact section (`/privacy`, `core/privacy_policy.py`; GDPR asks for the controller's identity), read by the api. Empty: the page names nobody. The owner fills it in by hand in `.env` (not in `env.beta.template`); then `beta-compose.sh up -d api`. |
@@ -288,7 +289,7 @@ Outbound hosts the app reaches at runtime (v0.7.0; all TCP 443; the full server 
 CD agent's and the host's own, is kept outside this repository, with the owner):
 
 - **api:** `gbfs.capitalbikeshare.com`, `gbfs.lyft.com` (bikeshare); `pittsburgh.publicbikesystem.net`
-  (POGOH docks on the map, v0.45.0); `api.wmata.com` (with
+  (POGOH, v0.45.0); `gbfs.bcycle.com` (Indego, v0.53.0); `api.wmata.com` (with
   `WMATA_API_KEY`); `graph.mapillary.com` and `*.fbcdn.net` (with `MAPILLARY_ACCESS_TOKEN`: the
   server fetches the street photo's file and serves the browser its own copy); `app.311.dc.gov`
   (with `DC311_API_KEY`); the short map links a shared place is followed through
@@ -313,7 +314,14 @@ CD agent's and the host's own, is kept outside this repository, with the owner):
   `raildata.njtransit.com` and `pcsdata.njtransit.com` (with `NJTRANSIT_USERNAME` and
   `NJTRANSIT_PASSWORD`);
   `api.wmata.com` (Metrobus, with `WMATA_API_KEY`) is already listed.
-  **Not needed yet** (allow each when its area is added): `www3.septa.org`, `www.panynj.gov`,
+  from v0.53.0, `gtfsrt.gltc.cadavl.com`, `gtfsrt.krt.cadavl.com`, `myride.shoretransit.org`,
+  `tact.rideralerts.com`, `vmgoapp.com`; and once `pennsylvania-south-jersey` is served,
+  `www3.septa.org` (SEPTA), `amtran.rideralerts.com`, `busfinder.bartabus.com`,
+  `busfinder.redrosetransit.com`, `cat.rideralerts.com`, `catabus.rideralerts.com`,
+  `emta.availtec.com`, `lats.rideralerts.com`, `part.rideralerts.com`,
+  `realtime.lebanontransit.org`, `realtime.rabbittransit.org`, `rideata.rideralerts.com`,
+  `svss.availtec.com`.
+  **Not needed yet** (allow each when its area is added): `www.panynj.gov`,
   `api-endpoint.mta.info`.
 - **worker** (`refresh_dc_closures`, every 15 minutes): `maps2.dcgis.dc.gov`, `mpdc.dc.gov`,
   `trainingtrack.hsema.dc.gov`, `developer.nps.gov` (with `NPS_API_KEY`), `geo.dcwater.com` and
@@ -326,7 +334,8 @@ CD agent's and the host's own, is kept outside this repository, with the owner):
   Photon and the Valhalla containers on the compose network, as the api does.
 - **worker** (`run_closure_agent`, every hour, with the `ANTHROPIC_*` variables;
   docs/OPERATIONS.md, "The closure agent on the worker"): `api.anthropic.com`,
-  `nominatim.openstreetmap.org`, `api.openstreetmap.org`, `discord.com`, and the agencies' pages:
+  `nominatim.openstreetmap.org`, `api.openstreetmap.org`, `discord.com`, `overpass-api.de` (the
+  re-rate agent's places, v0.53.0), and the agencies' pages:
   `www.novaparks.com`, `www.nps.gov`, `www.aacounty.org`, `www.fairfaxcounty.gov`,
   `www.montgomeryparks.org`, `www.baltimorecountymd.gov`, `laurelmd.gov`, `mpdc.dc.gov`,
   `www.frederickcountymd.gov`, `www.harfordcountymd.gov`, `www.washco-md.net`,
@@ -342,7 +351,14 @@ CD agent's and the host's own, is kept outside this repository, with the owner):
   `visitdamascus.org`, `tobaccoheritagetrail.org`, `virginiabeach.gov`,
   `www.greenbrierrivertrail.com`, `www.wheelingwv.gov`, `www.worcestermd.gov` (v0.52.0); and from
   v0.52.0, whatever the map serves, `dnr.maryland.gov` (Maryland's park dashboard) and
-  `www.talbotcountymd.gov`.
+  `www.talbotcountymd.gov`; and once `pennsylvania-south-jersey` is served (v0.53.0; `www.pa.gov`,
+  `www.fws.gov` and `www.nps.gov` too, above),
+  `www.gloucestercountynj.gov`, `northwildwood.com`, `www.princetonnj.gov`,
+  `www.westwindsortwp.gov`, `www.drjtbc.org`, `fodc.org`, `www.chesco.org`, `eastgoshen.org`,
+  `www.lowerprovidence.org`, `www.montgomerycountypa.gov`, `www.phila.gov`,
+  `www.phoenixville.org`, `www.pottstown.org`, `www.whitemarshtwp.org`, `www.willistown.pa.us`,
+  `yorkcountypa.gov`, `www.yorkcity.org`, `www.indianaboro.com`, `www.londonderrypa.org`,
+  `rttcpa.org`.
 - **worker** (`refresh_transit_schedule`, at night every third day; docs/OPERATIONS.md, "Transit
   schedule"): the agencies' timetables, `annapolis.maps.arcgis.com`, `api.wmata.com`,
   `apps.charlottesville.gov`, `atcgtfsdownload.itcurves.us`, `bcta.rideralerts.com`,
@@ -356,7 +372,19 @@ CD agent's and the host's own, is kept outside this repository, with the owner):
   `www.fredericksburgva.gov`, `www.leefl.gov`, `www.loudoun.gov`, `www.montgomerycountymd.gov`,
   `www.portauthority.org`, `www.ridegrtc.com`, and where some of them redirect (seen 2026-12-23):
   `mdotmta-gtfs.s3.amazonaws.com`, `mcg.montgomerycountymd.gov`, `lfportal.loudoun.gov`,
-  `www.dashbus.com`, `www.omniride.com`. `site.busride.org` is plain http (TCP 80). A host that is
+  `www.dashbus.com`, `www.omniride.com`;
+  from v0.53.0, `centrabus.com`, `countryroadstransit.com`, `dartfirststate.com`, `fmcta.com`,
+  `gtfs.gltc.cadavl.com`, `gtfs.krt.cadavl.com`, `gtfs.remix.com`, `hereandtheretransit.com`,
+  `irp.cdn-website.com`, `myride.shoretransit.org`, `tact.rideralerts.com`,
+  `tta-wv.com`, `vmgoapp.com`, `www.bt4uclassic.org`, `www.suffolkva.us`; and
+  once `pennsylvania-south-jersey` is served, `www3.septa.org` (SEPTA), `amtran.rideralerts.com`,
+  `busfinder.bartabus.com`, `busfinder.redrosetransit.com`, `cat.rideralerts.com`,
+  `catabus.rideralerts.com`, `emta.availtec.com`, `lats.rideralerts.com`,
+  `part.rideralerts.com`, `realtime.lebanontransit.org`, `realtime.rabbittransit.org`,
+  `rideata.rideralerts.com`, `svss.availtec.com`, `www.modeshift.app`.
+  NJ TRANSIT's timetables have no host here: the owner saves them by hand (docs/OPERATIONS.md, "Files
+  saved by hand"), and nothing on the server may fetch from its file host.
+  `site.busride.org` is plain http (TCP 80). A host that is
   blocked or refuses the server costs nothing but freshness: its agency keeps the timetable held,
   and the operations page lists it.
 
@@ -477,7 +505,8 @@ releases included), or the next `files` installs a notice without it.
 The beta fetches the transit timetables itself (docs/OPERATIONS.md, "Transit schedule"), so the bundle
 needs none. If a schedule has been built at home (`$DATA_ROOT/tiles/transit/transit-schedule.json`),
 the `transit` part carries it, and the beta uses it until its own is newer; without it `ship-data.sh`
-warns and goes on. Sending the agencies' timetables to our own server is not
+warns and goes on. NJ TRANSIT's two files, saved by hand, are not in the bundle: they go straight to
+`tiles/transit-saved/` on the server (docs/OPERATIONS.md, "Files saved by hand"). Sending the agencies' timetables to our own server is not
 redistribution; the file is never committed (docs/SOURCES.md).
 
 It sends about 4 GB (see "What the bundle holds" below) and is resumable: if the connection drops the
@@ -1041,8 +1070,9 @@ so if that ship used another `--report-url`, the agent's next front-end build ke
 
 A rebuild run on the cloud box with `--beta-bundle` brings the tiles and database by S3
 instead of step 1: `scripts/cloud/import-result.sh --beta "$RUN_URL"`, then `--beta --swap`,
-which runs steps 2 to 5 below except `smoke-test.sh --public`, which you run once the
-pre-draw has finished (OPERATIONS.md, "The beta server from the same run"). `--swap` needs the
+which exports the re-rate drafts, then runs steps 2 to 5 below except `smoke-test.sh --public`,
+which you run once the pre-draw has finished. A map with a new area turns that area on
+(OPERATIONS.md, "The beta server from the same run"). `--swap` needs the
 owner's go for the run (`import-result.sh --approve-beta "$RUN_URL"` at home, after review, or
 `--go CODE --accept-later-overrides` with the change report's approval code), and refuses a map older than the one served unless given `--allow-older-map` (OPERATIONS.md,
 "Box straight to beta"). Pause
@@ -1593,7 +1623,9 @@ junction ratings stay the newer ones, as in "B by rename"; the rated junctions g
 update switched them (`--keep-ratings` leaves them). If a release has since changed those tables it
 stops before anything moves; if the tables' transaction fails (a long reader, such as the nightly
 backup), it puts the graphs back, and nothing has changed. Because it trades places, running it again puts
-the newer map back. A Photon index has no `previous`: it is not rolled back. Any other failure part-way
+the newer map back. If the map brought or dropped an area, `RM_COVERAGE_AREAS` goes back with it and the api
+and worker start again; when the older map's areas are not recorded it says so, and you check them. A Photon
+index has no `previous`: it is not rolled back. Any other failure part-way
 marks the agent BROKEN with what moved.
 
 **`ship-held vX.Y.Z --map RUN_URL`** replaces the per-release hand-ship scripts for a release held
@@ -1604,6 +1636,8 @@ agent's deploy (with its automatic rollback), then runs `scripts/cloud/import-re
 RUN_URL` and `--swap RUN_URL` (which asks for sudo for the files and the table rename, restarts the
 routers one at a time, pre-draws and smoke-tests), and resumes the agent if it paused it.
 `--junction-ratings` also switches in the map's rated junctions ("New data only", step 3).
+A map with a new area is named before anything changes, and the swap turns the area on
+(OPERATIONS.md, "The beta server from the same run").
 `--go CODE --accept-later-overrides` approves the map by the code on its change report, in place of
 `--approve-beta` at home. A map older than the one served is refused
 before anything changes, unless given `--allow-older-map` (OPERATIONS.md, "Box straight to beta").
@@ -1732,7 +1766,8 @@ What is posted, each as one short message starting "RouteMaker beta:":
 
 - **The site:** every 10 minutes a user timer runs the local smoke tests (`smoke-test.sh --local --trails`:
   health, a route, a route on each trail graph (Mountain Bike, Gravel, Road Bike), place search, a
-  tile; `export RM_ALERT_TRAILS=0` in `vars.sh` drops `--trails` on a host without trail routers) and `manage.py check_operations` in the worker (backups,
+  tile; `export RM_ALERT_TRAILS=0` in `vars.sh` drops `--trails` on a host without trail routers; a
+  planner that answers "busy" is asked again for up to a minute) and `manage.py check_operations` in the worker (backups,
   failed or wedged jobs, disk). A failure seen twice in a row is
   posted with its FAIL lines or the check's report; the same failure is posted again only once a
   day while it lasts, and "working again" when it clears. A check waits up to a minute for the
@@ -1751,7 +1786,7 @@ What is posted, each as one short message starting "RouteMaker beta:":
   - **server errors**: 3 or more 5xx answers in the api's access log over the last 10 minutes
     (not the planner's own 503 "busy", which the slow-plans count covers);
     and **slow plans**: 3 or more `/api/route` answers that took over 30 s (riders waiting for one
-    of the two routing slots).
+    of the two routing slots; the nightly scorecard's own plans are not counted).
   - **restarts**: any container whose restart count went up since the last check, with "killed for
     memory" when Docker says so. A deploy recreates containers and starts their counts again,
     which is not posted.
@@ -1863,16 +1898,18 @@ mkdir -p "$RM_STATE/discord"; printf '%s\n' 'CHANNEL_ID' >"$RM_STATE/discord/cha
 `$RM_STATE/data-release/log`; Arlington is left out of its comparison,
 and PennDOT's, DelDOT's and WVDOH's speeds, lanes and counts are blank and linked), then the bot posts the
 notes to the changelog ending with a link to it. The release links back to the notes file. With
-no token, the post has no link. A failure or missing notes is reported once a day; a failed data
+no token, the post has no link; once a token is stored, the live map's data still goes out, with
+no second post. A missing token, missing notes or a failure is reported once a day; a failed data
 release is retried a day later. By hand: `"${RM_PY:-python3}" "$RM_SRC/scripts/discord_reports.py" --dir "$RM_STATE/discord" map-changelog BUILD "$RM_SRC/docs/releases/maps/BUILD.md" --dry-run`.
 
 The token, once: on GitHub, Settings, Developer settings, Fine-grained tokens, Generate new token;
 repository access "Only select repositories", Macrophage87/RouteMaker; permission Contents "Read
-and write"; nothing else. On the server, paste it where the prompt waits (it is not echoed):
+and write"; nothing else. It expires: store a new one the same way. On the server, paste it where
+the prompt waits (it is not echoed):
 
 ```sh
 . "$HOME/routemaker-beta-state/vars.sh"
-(umask 077; mkdir -p "$RM_STATE/github" && read -rs -p 'token: ' t && printf '%s\n' "$t" >"$RM_STATE/github/data-release-token"); echo
+( umask 077; RM_STATE="$RM_STATE" bash -c 'mkdir -p "$RM_STATE/github" && read -rs -p "Paste the token, then press Enter: " t && [ -n "$t" ] && cd "$RM_STATE/github" && rm -f token.new && printf "%s\n" "$t" >token.new && mv token.new data-release-token && echo " PASSED: token saved" || echo " FAILED: nothing saved"' )
 ```
 
 Without `changelog-channel` the agent falls back to the old release webhook

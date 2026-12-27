@@ -926,3 +926,25 @@ test("Show all at a ride's start keeps the ride's busy fade", () => {
     setRideFocus(map as never, false, null);
   }
 });
+
+test("the key draws a path and a protected lane as the map does: one solid line zoomed out, edges from z13.5, always edges with the accessibility switch (2026-12-27)", async () => {
+  const strokes = async (zoom: number) => {
+    const page = await render(<StressLegend facilities={new Set(["path", "protected"])} zoom={zoom} shown />);
+    try {
+      return ["Path", "Protected"].map((name) => {
+        const row = [...page.container.querySelectorAll(".legend-facilities .legend-toggle")].find((b) => b.textContent === name)!;
+        return [...row.querySelectorAll("line")].map((l) => l.getAttribute("stroke-dasharray"));
+      });
+    } finally {
+      await page.unmount();
+    }
+  };
+  assert.deepEqual(await strokes(12), [[null], [null]]);
+  assert.deepEqual((await strokes(13.5)).map((lines) => lines.length), [2, 2]);
+  setAccessibility(true, { remember: false });
+  try {
+    assert.deepEqual((await strokes(12)).map((lines) => lines.length), [2, 2]);
+  } finally {
+    setAccessibility(false, { remember: false });
+  }
+});

@@ -47,8 +47,8 @@ export const SOUTHWEST_FLORIDA_BBOX: Box = [-82.75, 25.65, -80.7, 27.45];
  * serves (with last visit's rings before them meanwhile, lib/openingView.ts). They are only a start: nothing a link
  * names is dropped for being outside them (lib/planHash.ts); the site refuses a point it does not serve itself.
  * A later area (Southwest Florida, the owner, 2026-11-23) is its own island of roads, so a point is covered in any of
- * them and the land between them is not. An area of several boxes (the home area with Virginia joined, the owner,
- * 2026-12-08) is one ring around them, not a rectangle.
+ * them and the land between them is not. An area with others joined to it (Virginia, the owner, 2026-12-08)
+ * is drawn to their outlines, with a ring of its own for each piece across the water.
  */
 let areas: readonly (readonly LonLat[])[] = [COVERAGE_BBOX, SOUTHWEST_FLORIDA_BBOX].map(boxRing);
 /** Whether GET /api/coverage has said which areas the site serves. */
@@ -141,7 +141,7 @@ export function knownOutside(point: LonLat): boolean {
 }
 
 export function insideCoverage(point: LonLat): boolean {
-  return areaOf(point) !== null;
+  return areas.some((ring) => inRing(ring, point));
 }
 
 /** How long a location outside the areas held so far waits for GET /api/coverage (our default). */

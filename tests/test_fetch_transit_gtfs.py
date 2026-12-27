@@ -63,6 +63,21 @@ def test_an_error_page_or_an_incomplete_zip_keeps_the_last_good_copy(tmp_path, m
         assert (tmp_path / "README.md").read_text() == before, "both rows are kept"
 
 
+def test_a_feed_saved_by_hand_is_never_asked_for(tmp_path, monkeypatch, capsys) -> None:
+    def asked(url, headers):
+        raise AssertionError(url)
+
+    monkeypatch.setattr(fetch_gtfs, "fetch", asked)
+    mine = tmp_path / "njt-bus-gtfs.zip"
+    mine.write_bytes(GOOD)
+
+    only = ["--only", "njt-rail", "--only", "njt-river-line", "--only", "njt-bus"]
+    assert fetch_gtfs.main(["--out-dir", str(tmp_path), *only]) == 0
+
+    assert mine.read_bytes() == GOOD, "the owner's file is left as it is"
+    assert capsys.readouterr().out.count("saved by hand, never fetched") == 2
+
+
 def test_the_readme_keeps_the_rows_of_feeds_not_fetched_this_time(tmp_path, monkeypatch) -> None:
     monkeypatch.setattr(fetch_gtfs, "fetch", lambda url, headers: GOOD)
     fetch_gtfs.main(["--out-dir", str(tmp_path), "--only", "vre"])

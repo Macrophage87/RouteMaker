@@ -125,6 +125,18 @@ test("a route that comes before the map is ready gets its docks, transit steps, 
   assert.match(screen.container.querySelector(".departure-label")?.textContent ?? "", /MARC/);
 });
 
+test("the map credits the plan's own bikeshare while its walks are drawn, and nothing once it is gone", async () => {
+  const props = (credit: string | null) => propsWith({ route: { ...ROUTE, transit: null, bikeshare: credit && { ...ROUTE.bikeshare, credit } } });
+  const screen = await render(<MapView {...props("POGOH")} />);
+  const map = maps[maps.length - 1];
+  await act(async () => map.fire("load"));
+  // MapLibre shows a source's attribution while a layer of it is visible.
+  const shown = () => [(map.sources["bikeshare-walk"] as { attribution?: string }).attribution, map.getLayoutProperty("bikeshare-walk", "visibility")];
+  assert.deepEqual(shown(), ["POGOH", "visible"]);
+  await screen.rerender(<MapView {...props(null)} />);
+  assert.deepEqual(shown(), ["", "none"]);
+});
+
 /** The map with a transit trip of these steps, drawn: its page and its sources. */
 async function tripMap(steps: object[]) {
   const route = { ...ROUTE, bikeshare: null, transit: { ...ROUTE.transit, departure: null, steps } };
