@@ -60,7 +60,9 @@ export const BUDGET_KB = {
   // 963.2 KB (release/v0.53.0 as built here) to 966.0 KB.
   // 968 since 2026-12-26: release/v0.53.0 measured 967.0 KB as built here; the test map's chip (lib/testMap.ts) and the
   // Account tab's place for the test site's link, whose own code loads later, added 0.4 KB.
-  firstLoad: 968,
+  // 969 since 2026-12-27: the map's simpler zoomed-out lines (stressStyle.js farLayers, and the key's swatches for them)
+  // took release/v0.53.0 from 967.4 KB to 968.4 KB.
+  firstLoad: 969,
   // App's own chunk. 329 since v0.28.0: 323 KB measured with Ride mode on first use (it was 356 before); 362 in v0.27.1.
   // 332 since v0.30.0: the intuitiveness review's Plan changes (#1398) on top of Ride settings, Surface and own ride
   // types brought it to 329.7 KB. 335 since v0.30.3: Go's route card at a tapped spot (#1420) brought it to 332.7 KB.

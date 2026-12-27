@@ -2370,6 +2370,13 @@ function stressFiltersOf(when, showHighLanes, routableMtb, mtbLayer) {
     filters[facilityLayerId(facility.facility)] = [...filter, ["<", tier, BUSY_MIN_TIER], ...cut];
     filters[facilityLayerId(facility.facility, true)] = [...filter, [">=", tier, BUSY_MIN_TIER], ...cut];
   }
+  // The zoomed-out look (FAR_MAX_ZOOM): the calm ways in one layer each, a main path and a protected lane in their own.
+  const calm = ["all", drawnAt(when), ...hidden, alleyDrawn, openingViewKeeps, notSidewalk, ["<", ["case", carFreeNow(when), 1, ["to-number", ["get", "tier"], 0]], BUSY_MIN_TIER]];
+  const isProtected = ["==", facilityAt(when), "protected"];
+  filters["stress-far"] = filters["stress-casing-far"] = [...calm, ["match", tierAt(when), [1, 2], true, false], ["!", isMainPath(when)], ["!", isProtected]];
+  // Both kinds are in the city ladder from z12, so what it leaves out (an orphan, a spur) is left out here.
+  filters["facility-path-far"] = [...calm, isMainPath(when), cityShown(CITY_LADDER.major)];
+  filters["facility-protected-far"] = [...calm, isProtected, cityShown(CITY_LADDER.major)];
   return filters;
 }
 
@@ -2390,6 +2397,106 @@ export const drawPriority = (when = DEFAULT_WHEN) => [
   ["case", ["==", ["get", "calm"], true], CALM_STREET_PRIORITY, 0],
   ["to-number", ["get", "popular"], 0],
 ];
+
+/**
+ * THE ZOOMED-OUT LOOK (2026-12-27, the owner: "this keeps looking like a jumbled mess", "Other dense areas too"; he chose
+ * "Yes, both parts" on the pictures). Below FAR_MAX_ZOOM a line is one line: a main off-road path (`isMainPath`) solid in
+ * the path rail's violet, a calm protected lane solid in its rail's color, any other calm way a solid line of its level,
+ * and the ways that only fill in (`isQuiet`) thin and pale with no edge. Rails, dashes, half steps and surface marks come
+ * at FAR_MAX_ZOOM, a clean step: the map can only blend a width or a fade that differs by street from one whole zoom to the next.
+ * The path stays 1.4 times or more as wide as the lane, the cue that is not color (violet and teal are 9 CIEDE2000 apart to a protanope).
+ * With the accessibility switch none of it draws, and the map is as it was at every zoom (`farLook`).
+ */
+export const FAR_MAX_ZOOM = 13.5;
+export const FAR_WIDTHS = { path: [7, 3, 10, 3.5, 11, 3.85, 12, 4.2, 13.5, 5], protected: [7, 2, 10, 2.5, 11, 2.75, 12, 3, 13.5, 3.5] };
+/** The light map's protected lane there: its rail's #115e59 is 11 CIEDE2000 from the thin lines' green; this is 21, 34 from LTS 2, and 3:1 on land, park and water. */
+export const FAR_PROTECTED_LIGHT = "#0e7490";
+/** A quiet way: its share of the width, and of its color over the land's (`ink`: LTS 1, LTS 2, and the light map's dark green), 3:1 on the land. */
+export const QUIET = { widthScale: 0.55, ink: [0.6, 0.8], lightInk: 0.85, land: ["#e2dfda", "#2a2c30"], busy: 0.5, busyEdge: 0.55 };
+
+/** A path drawn as a main one: named, marked `main` by the map build, closed to cars now, or a popular one of known paved surface (290, 376). */
+const isMainPath = (when) => ["all", ["==", facilityAt(when), "path"], ["any", ["has", "trail_name"], ["==", ["get", "main"], true], carFreeNow(when), ["all", [">=", popularClass, 1], railSurface]]];
+/** A way that only fills in: any other path, a lower popular class, a join, and a plain street outside a city grid. Never one closed to cars at set times, nor a mountain-bike trail, which only Mountain Bike draws here, to ride. */
+const isQuiet = [
+  "all",
+  ["!", ["any", ["has", "trail_name"], ["has", "car_free"], ["has", "car_free_only"], isMtbTrail]],
+  [
+    "case",
+    ["==", ["get", "facility"], "path"],
+    ["!", isMainPath(DEFAULT_WHEN)],
+    ["==", ["get", "facility"], "protected"],
+    false,
+    ["==", popularClass, 3],
+    false,
+    ["any", [">=", popularClass, 1], ["match", overview, [1, 4], true, false], ["all", ["!", isDense], ["==", ["coalesce", ["get", "facility"], "none"], "none"], ["!=", ["get", "calm"], true]]],
+  ],
+];
+
+/** A color at `ink` of its strength over the land: opaque, so the round ends of a pale line's pieces do not show as beads. */
+function overLand(color, ink, dark) {
+  const at = (hex, i) => parseInt(hex.slice(i, i + 2), 16);
+  return "#" + [1, 3, 5].map((i) => Math.round(at(color, i) * ink + at(QUIET.land[+dark], i) * (1 - ink)).toString(16).padStart(2, "0")).join("");
+}
+
+/** A facility's one line zoomed out, its color and width at FAR_MAX_ZOOM, for the map and its key; null where it has none (a painted lane, or with the accessibility switch). */
+export function farLine(facility) {
+  const widths = FAR_WIDTHS[facility.facility];
+  if (!widths || accessibilityOn()) return null;
+  return { color: facility.facility === "protected" && !darkMapOn() ? FAR_PROTECTED_LIGHT : facilityColour(facility), width: widths.at(-1) };
+}
+
+/** The zoomed-out look's four layers, over the detailed calm ones they stand in for. */
+export function farLayers(sourceId = "stress", when = DEFAULT_WHEN, tiers = currentTiers()) {
+  const filters = stressFilters(when);
+  const dark = !!tiers[0].darkMap;
+  const byTier = (of) => ["match", tierAt(when), 2, of(tiers[1], 1), of(tiers[0], 0)];
+  // On the light map a pale line with no edge vanishes, so a quiet way takes LTS 1's edge color, by surface.
+  const pale = dark
+    ? byTier((t, i) => byUnpaved(...[t.unpavedColor, t.color, t.gravelColor].map((c) => overLand(c, QUIET.ink[i], dark))))
+    : byUnpaved(...[tiers[0].unpavedCasing, tiers[0].casing, tiers[0].gravelCasing].map((c) => overLand(c, QUIET.lightInk, dark)));
+  const clear = "rgba(0, 0, 0, 0)";
+  const width = (extra) => smoothWidth((row) => byTier((t) => ["+", extra, ["*", ["case", isQuiet, QUIET.widthScale, 1], zoomedOutLine(t, row)]]));
+  const layer = (id, paint, sort) => ({
+    id,
+    type: "line",
+    source: sourceId,
+    "source-layer": STRESS_TILE_LAYER,
+    ...(tiers[0].strong ? { minzoom: 24 } : { maxzoom: FAR_MAX_ZOOM }),
+    filter: filters[id],
+    layout: { "line-cap": "round", "line-join": "round", ...(sort && { "line-sort-key": ["+", ["case", isQuiet, -100, 0], ["*", -50, tierAt(when)], drawPriority(when)] }) },
+    paint,
+  });
+  const solid = (name) => {
+    const facility = FACILITIES.find((f) => f.facility === name);
+    return layer(`facility-${name}-far`, { "line-color": (farLine(facility) ?? facility).color, "line-width": ["interpolate", ["linear"], ["zoom"], ...FAR_WIDTHS[name]], "line-opacity": 1 });
+  };
+  return [
+    // No edge on the dark map, where each line is 3:1 on the land alone.
+    layer("stress-casing-far", { "line-color": ["case", isQuiet, clear, dark ? clear : byTier((t) => byUnpaved(t.unpavedCasing, t.casing, t.gravelCasing))], "line-width": width(CASING_EXTRA_PX), "line-opacity": ladderOpacity() }, true),
+    layer("stress-far", { "line-color": ["case", isQuiet, pale, byTier((t) => byUnpaved(t.unpavedColor, t.color, t.gravelColor))], "line-width": width(0), "line-opacity": ladderOpacity() }, true),
+    solid("protected"),
+    solid("path"),
+  ];
+}
+
+/** A busy road's line or edge until SOLID_MIN_ZOOM: a quiet one slimmer, its color fainter and its edge lighter but still 3:1 (FAINT). */
+function quietBusy(layer) {
+  const edge = layer.id.startsWith("stress-casing-");
+  if (!edge && !/^stress-\d$/.test(layer.id)) return layer;
+  const scaled = (curve, scale, from) => curve.map((v, i) => (i >= from && (i - from) % 2 === 0 && (curve[i + 1] ?? 99) <= SOLID_MIN_ZOOM ? ["case", isQuiet, ["*", scale, v], v] : v));
+  const width = edge ? "line-gap-width" : "line-width";
+  return {
+    ...layer,
+    paint: { ...layer.paint, "line-opacity": scaled(layer.paint["line-opacity"], edge ? QUIET.busyEdge / FAINT.edgeOpacity : QUIET.busy, 2), [width]: scaled(layer.paint[width], QUIET.widthScale, 4) },
+  };
+}
+
+/** The busy layers, then the calm ones, as the zoomed-out look has them: a calm way's, and every painted lane's dots, from FAR_MAX_ZOOM. */
+function farLook(busy, calm, tiers) {
+  if (tiers[0].strong) return [...busy, ...calm];
+  const near = (layer) => ({ ...layer, minzoom: Math.max(FAR_MAX_ZOOM, layer.minzoom ?? 0) });
+  return [...busy.map((layer) => (layer.id === "facility-lane-busy" ? near(layer) : quietBusy(layer))), ...calm.map(near)];
+}
 
 /** The tier a per-tier layer (`stress-<kind>-<tier>`) draws. */
 const tierOfLayer = (layer) => Number(layer.id.match(/-(\d)$/)?.[1] ?? 0);
@@ -2994,7 +3101,7 @@ export function fadedOpacity(value, faded) {
 }
 
 /** Every layer that draws a road or trail of the stress map: a tier's, a half step's, the surface-unknown lines and the rails. */
-const ROAD_LAYER = /^(?:stress-(?:(?:casing|gap|ring|unpaved|half-ring|half-outline|half)-)?\d|stress-unknown(?:-casing)?|facility-[a-z]+(?:-busy)?)$/;
+const ROAD_LAYER = /^(?:stress-(?:(?:casing|gap|ring|unpaved|half-ring|half-outline|half)-)?\d|stress-unknown(?:-casing)?|stress-(?:casing-)?far|facility-[a-z]+(?:-busy|-far)?)$/;
 const MTB_LEVEL_LAYER = /^mtb-level-(?:casing-)?(\d)$/;
 
 /** Whether a feature's value is one of `keys` (a filter expression); null for none. */
@@ -3259,20 +3366,29 @@ export function stressOverlayLayers(sourceId = "stress", when = DEFAULT_WHEN, ti
     // does not paint over the path or the calm street that crosses it.
     // The rings, the half steps' with them (halfRingLayers), under the rails.
     ...calmestOnTop([...ringLayers(sourceId, when, tiers), ...halfRingLayers(sourceId, when, tiers)]),
-    ...facilityLayers(sourceId, when, highStressLanesOn(), true),
-    ...tierGroup(stressCasingLayers(sourceId, when, tiers)),
-    ...tierGroup(gapLayers(sourceId, when, tiers)),
-    ...tierGroup(stressLayers(sourceId, when, tiers)),
-    ...tierGroup(unpavedLayers(sourceId, when, tiers)),
-    ...tierGroup(halfStepLayers(sourceId, when, tiers)),
-    ...facilityLayers(sourceId, when),
-    ...tierGroup(stressCasingLayers(sourceId, when, tiers), true),
-    ...tierGroup(gapLayers(sourceId, when, tiers), true),
-    ...unknownSurfaceLayers(sourceId, when, tiers),
-    ...tierGroup(stressLayers(sourceId, when, tiers), true),
-    ...tierGroup(unpavedLayers(sourceId, when, tiers), true),
-    // Half steps' dashes from street level (441r-441v, 458), over their lower level's line.
-    ...tierGroup(halfStepLayers(sourceId, when, tiers), true),
+    ...farLook(
+      [
+        ...facilityLayers(sourceId, when, highStressLanesOn(), true),
+        ...tierGroup(stressCasingLayers(sourceId, when, tiers)),
+        ...tierGroup(gapLayers(sourceId, when, tiers)),
+        ...tierGroup(stressLayers(sourceId, when, tiers)),
+        ...tierGroup(unpavedLayers(sourceId, when, tiers)),
+        ...tierGroup(halfStepLayers(sourceId, when, tiers)),
+      ],
+      [
+        ...facilityLayers(sourceId, when),
+        ...tierGroup(stressCasingLayers(sourceId, when, tiers), true),
+        ...tierGroup(gapLayers(sourceId, when, tiers), true),
+        ...unknownSurfaceLayers(sourceId, when, tiers),
+        ...tierGroup(stressLayers(sourceId, when, tiers), true),
+        ...tierGroup(unpavedLayers(sourceId, when, tiers), true),
+        // Half steps' dashes from street level (441r-441v, 458), over their lower level's line.
+        ...tierGroup(halfStepLayers(sourceId, when, tiers), true),
+      ],
+      tiers,
+    ),
+    // Zoomed out, the calm ways in one line each (2026-12-27).
+    ...farLayers(sourceId, when, tiers),
     // The major trails' names (2026-10-21), over every line.
     ...trailLabelLayers(sourceId, when),
     // The mountain-bike trails' signs (v0.45.0), then their names (2026-10-10), over every routable line, so a route

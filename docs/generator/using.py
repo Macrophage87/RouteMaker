@@ -970,7 +970,7 @@ settings, such as which climbs show, stay as you set them. The Mass Ride map has
 <h3>The map key</h3>
 <p>In Go, Layers has a short <strong>Map key</strong> in plain words: the stress levels, from "Calm:
 comfortable for everyone" to "Best avoided". From zoom 15 the right half of a level's swatch is its half step. Under
-them, to read and not to tap, are the edges of an off-road path, a protected and a painted bike lane, and a Metro
+them, to read and not to tap, are an off-road path, a protected and a painted bike lane, and a Metro
 station's dot, colored by its line. Tap a level
 in the key to fade it on the map so the rest stand out; tap it again or <strong>Show all</strong> to bring it back.
 In Plan, stress, surface and bike facilities are separate filters, each with its own <strong>Show all</strong>.
@@ -985,6 +985,8 @@ junction markers (a rated junction is a small dot in its level's color, which op
 <a href="/about/stress.html#junctions">Junction warnings</a>) and the route's hazard marks. The levels: <a href="/about/stress.html">Stress
 ratings</a>. Bike facilities are lines along both sides of the stress line: solid for a paved
 path, blocks for a protected lane and dots for a painted lane. Sharrows count as no facility.
+These edges start at zoom 13.5. Farther out, main paths are solid violet, protected lanes thinner solid blue-green,
+and the rest thin. High contrast shows the edges at every zoom.
 Zoomed out, a protected lane in the roadway shows with its street. At zoom 11 and further out, the stress map draws only the long trails, such as
 the Capital Crescent, the Metropolitan Branch Trail and the W&amp;OD, and roads closed to cars at set
 times. They show from the map's widest zoom, drawn above its main roads. The
