@@ -82,7 +82,7 @@ from . import account_deletion
 PATH = account_deletion.PRIVACY_PATH
 TITLE = "RouteMaker privacy policy"
 # Change with the text: the date a rider reads as when this page last said something new.
-LAST_UPDATED = ("2026-12-26", "December 26, 2026")
+LAST_UPDATED = ("2026-12-27", "December 27, 2026")
 # Unless the deployment sets PRIVACY_CONTACT (an e-mail address or a web address).
 CONTACT = "Questions, or a request about your data: ask the site's owner on Discord."
 CONTACT_LEAD = "Questions, or a request about your data: "
@@ -510,7 +510,8 @@ SECTIONS: list[tuple[str, str]] = [
                 "Mapillary, for a street photo: a small box around a point on the road, never "
                 "your position.",
                 "WMATA and other transit agencies’ live feeds and timetables, for trains, buses "
-                "and elevator outages.",
+                "and elevator outages. SEPTA is sent the name of the Regional Rail station whose "
+                "card you open, to find its trains; nothing says who asked.",
                 "The National Weather Service and Open-Meteo, for weather alerts, rain and the "
                 "hourly forecast along your route: points on it rounded to about 0.7 mi (1.1 km), "
                 "never your exact position. Answers are kept 2 minutes, by the rounded point.",

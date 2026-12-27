@@ -373,12 +373,40 @@ def test_systems_json_colours_stand_in_where_the_feed_gives_a_line_none(tmp_path
 # feed gave each (fetched 2026-12-20; "" = none): a feed that changes later is caught by the
 # build's own warning (test_a_rail_line_left_without_a_colour_is_warned_of). Metro and MARC are
 # drawn in the map's own colours.
+SEPTA_RAIL = tuple(
+    f"{name} Line"
+    for name in (
+        "Airport",
+        "Chestnut Hill East",
+        "Chestnut Hill West",
+        "Cynwyd",
+        "Fox Chase",
+        "Lansdale/Doylestown",
+        "Manayunk/Norristown",
+        "Media/Wawa",
+        "Paoli/Thorndale",
+        "Trenton",
+        "Warminster",
+        "West Trenton",
+        "Wilmington/Newark",
+    )
+)
 FEED_LINES = {
     "mta-light-rail": {"LIGHT RAILLINK": "007499"},
     "mta-metro": {"METRO SUBWAYLINK": "008000"},
     "vre": {"Fredericksburg Line": "ff0000", "Manassas Line": "6496ff"},
     "prt-light-rail": {"Red Line": "FB1303", "Blue Line": "00E9FF", "Silver Line": "DBDBDB"},
     "prt-inclines": {"Monongahela Incline": "", "Duquesne Incline": ""},
+    "septa-metro-l": {"L1": "0097D6"},
+    "septa-metro-b": dict.fromkeys(("B1", "B2", "B3"), "F26100"),
+    "septa-metro-m": {"M1": "5F249F"},
+    "septa-trolley": {
+        **dict.fromkeys(("T1", "T2", "T3", "T4", "T5"), "5A960A"),
+        "G1": "FFD700",
+        **dict.fromkeys(("D1", "D2"), "DC2E6B"),
+    },
+    # Its feed gives all 13 lines one slate.
+    "septa-regional-rail": dict.fromkeys(SEPTA_RAIL, "4F758B"),
 }
 
 
@@ -400,6 +428,8 @@ def test_every_rail_line_has_a_colour(monkeypatch) -> None:
     # The inclines (our pick) differ from each other and from the T's lines.
     pittsburgh = [every[n] for n in (*FEED_LINES["prt-light-rail"], *FEED_LINES["prt-inclines"])]
     assert len(set(pittsburgh)) == len(pittsburgh)
+    # Thirteen of SEPTA's trains share its Center City stations: each has a color of its own.
+    assert len({every[name] for name in SEPTA_RAIL}) == 13
 
 
 def test_a_rail_line_left_without_a_colour_is_warned_of(tmp_path) -> None:
@@ -567,6 +597,22 @@ def test_a_pattern_keeps_where_riders_get_on_and_off_and_no_stop_with_neither(tm
     assert coach["trips"] == {"0": [(7 * 60 + 10) * 2]}
     # Most buses take anyone anywhere: nothing is written for them.
     assert "no_board" not in local and "no_alight" not in local
+
+
+def test_trips_that_all_start_before_3_am_of_their_day_still_have_run_times(tmp_path) -> None:
+    # SEPTA's owl trips are at 00:30 of their own day, not 24:30 of the day before.
+    built, _report = _one_bus(tmp_path, {"Owl": [("A", "00:30", 0, 0), ("B", "00:50", 0, 0)]})
+    schedule = transit.parse(built)
+    a, b = (next(s.index for s in schedule.stops if s.name == name) for name in "AB")
+    _when, day = _day_at(schedule, 0, 20)
+    assert day.reach(a, 20.0)[b].ride_s == 20 * 60
+
+
+def test_a_stops_name_leaves_out_septas_code_for_its_side_of_the_corner(tmp_path) -> None:
+    names = ("Broad St & Snyder Av - MBNS", "Chester Rd & 5th St - 2 FS", "Dock 5 - North")
+    built, _report = _one_bus(tmp_path, {"9": [(n, f"08:{i}0", 0, 0) for i, n in enumerate(names)]})
+    said = [s.name for s in transit.parse(built).stops]
+    assert [name.rsplit(" - ")[-1] for name in said] == [said[0], said[1], "North"]
 
 
 def test_a_repeated_trip_is_timed_from_its_first_stop_though_that_is_left_out(tmp_path) -> None:

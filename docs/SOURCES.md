@@ -2122,16 +2122,23 @@ not used: GRTC (`http://grtcbustracker.com/gtfsrt/trips`, plain HTTP only) and C
 Charlottesville (`https://s3.amazonaws.com/etatransit.gtfs/catpublic.etaspot.net/trip_updates.pb`,
 a vendor's bucket whose stop ids could not be checked against the city's static GTFS).
 
-**Read by the code, used by no system yet** (`src/core/live_readers.py`, `live.kind` and
-`live.urls`): the readers for three agencies outside today's map, each to be put in systems.json
-when its area is added. Checked against the real feeds and timetables on 2026-12-24:
+**SEPTA** (v0.53.0; shown once `pennsylvania-south-jersey` is on the map), credit "Data: SEPTA":
 
-- **SEPTA Regional Rail** (`kind` `septa-rail`):
+- **The M, the trolleys and the buses** (GTFS-realtime, no key):
+  `https://www3.septa.org/gtfsrt/septa-pa-us/Trip/rtTripUpdates.pb`. Read 2026-12-27 at 3 am: every
+  stop id of its 647 buses and 9 trolleys is the timetable's; no M train was running (2026-12-24: 45
+  of 45). The L and the B are not in it, so their times are scheduled.
+- **Regional Rail** (`live.kind` `septa-rail`, `src/core/live_readers.py`; checked 2026-12-24):
   `https://www3.septa.org/api/Arrivals/index.php?station=NAME&results=N`, no key; the station's
   name is sent to SEPTA. What its answers mean is in `core/live_readers.py`. Terms,
   <https://www3.septa.org/developer/>: a "non-exclusive, limited and revocable right to use,
   reproduce and redistribute the Trip Planning Data", no commercial use of SEPTA's trademarks;
-  written for the timetable, with the live answers not named. Credit "Data: SEPTA".
+  written for the timetable, with the live answers not named.
+
+**Read by the code, used by no system yet** (`src/core/live_readers.py`, `live.kind` and
+`live.urls`): the readers for two agencies outside today's map, each to be put in systems.json
+when its area is added. Checked against the real feeds and timetables on 2026-12-24:
+
 - **PATH** (`kind` `path`): `https://www.panynj.gov/bin/portauthority/ridepath.json`. What PATH's
   own site reads; undocumented, and no terms found for it or the timetable. Ask before using it.
   Credit "Data: PATH".
@@ -2146,6 +2153,31 @@ when its area is added. Checked against the real feeds and timetables on 2026-12
   before the subway is added:** we show a feed as live until it is 3 minutes old, and nothing on the
   card says so by itself. The `credit` of the MTA's buses above answers the same terms, so give
   both systems that line, "Data: MTA, may not be real time", not a bare "Data: MTA".
+
+### SEPTA (v0.53.0; shown once `pennsylvania-south-jersey` is on the map)
+
+Six systems from two zips SEPTA posts for apps, <https://www3.septa.org/developer/> (terms above):
+`https://www3.septa.org/developer/google_bus.zip` (the L, B and M, the trolleys and the buses) and
+`https://www3.septa.org/developer/google_rail.zip` (Regional Rail, all 13 lines, Cynwyd's few
+weekday trains included). They run 2026-12-20 to 2027-02-20. Never committed.
+
+- **Bikes**, <https://wwww.septa.org/bikes/> (read 2026-12-27; SEPTA's own address has four w's):
+  - The L: none weekdays 6 to 9 am and 3 to 6 pm. The B and M: up to two a car at any time, on the
+    M at the back.
+  - Regional Rail: none weekdays on trains reaching Center City 6 to 9:30 am or leaving it 4 to
+    6:30 pm. Center City is five stations: Penn Medicine, 30th Street, Suburban, Jefferson and
+    Temple University. Neither ban holds on six holidays.
+  - Buses: the front rack, no motorized bikes.
+  - Trolleys: none. The page says so of the subway-surface lines (the T); for the G and D it is
+    the timetable's `bikes_allowed` and SEPTA's "Trolleys cannot accommodate bikes",
+    <https://wwww.septa.org/news/bike-and-septa-to-work/>.
+  - A barred train is offered with the bike parked at the station, flagged, never left out.
+- **Colors.** The L, B, M and trolleys: the feed's own. Regional Rail: the feed and SEPTA's 2026 map
+  give all 13 lines one slate, so each has its color from SEPTA's own 2019 timetable
+  (<https://github.com/septadev/GTFS/releases/tag/v201909080>; Media/Elwyn's is Media/Wawa's now).
+- **Stop names** leave out SEPTA's code for the side of the corner ("- MBNS", "- 2 FS").
+- **Size** (measured 2026-12-27, cloud machine): the six builds took 21 s of processor time and 182 MB
+  at the most (the buses), of 512 MB allowed; 13,354 stops.
 
 ### Metro's typical timetable (until WMATA's rail GTFS is built)
 

@@ -3,7 +3,7 @@ core.live_arrivals `kind`, `urls`; core.gtfs_rt's NYCT extension): SEPTA Regiona
 answers, PATH's one file and the subway's several feeds. The answers in tests/data/live_arrivals are
 real ones of 2026-12-24, trimmed to a few trains; the timetable is a small one written here in GTFS
 with the agencies' own stop ids, line names and those trains' own times, and built by
-scripts/build_transit_schedule.py. No system in systems.json uses any of this yet."""
+scripts/build_transit_schedule.py. Of these, systems.json has SEPTA's alone so far."""
 
 from __future__ import annotations
 

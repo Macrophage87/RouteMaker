@@ -278,11 +278,20 @@ def _build(folder: Path, system: str, zipped: Path, start: str, building) -> str
     return f"it could not be built: {why}" if why else None
 
 
+def _listed() -> list[dict]:
+    """systems.json's systems, but for those whose map area is not served (transit.off_map)."""
+    from . import transit
+
+    off = transit.off_map()
+    systems = json.loads(SYSTEMS_PATH.read_text())["systems"]
+    return [s for s in systems if s["id"] not in off]
+
+
 def refresh() -> str:
     """Fetch and build every feed, put them together with what is held, and store the result.
     Answers the run's detail; raises `NothingFetched`, with the carried-over schedule stored,
     where no feed could be fetched."""
-    listed = json.loads(SYSTEMS_PATH.read_text())["systems"]
+    listed = _listed()
     feeds: dict[str, list[dict]] = {}
     for system in listed:
         feeds.setdefault(system["feed"]["file"], []).append(system)
@@ -309,6 +318,7 @@ def refresh() -> str:
                 if why
             }
         (folder / "failed.json").write_text(json.dumps(failed))
+        (folder / "listed.json").write_text(json.dumps([s["id"] for s in listed]))
         (folder / "seeds").mkdir()
         for system in listed:
             seed = SEEDS / system["feed"]["file"]
@@ -353,11 +363,14 @@ def summary(feeds: dict[str, dict]) -> str:
 
 
 def refresh_if_due() -> str:
-    """`refresh`, unless one was completed under three days ago and its schedule is there: a
-    restored database has neither row (no dump carries them)."""
-    completed = status().get("completed")
+    """`refresh`, unless one of the same systems was completed under three days ago and its schedule
+    is there: a restored database has neither row (no dump carries them), and a system comes or goes
+    with systems.json or the map's areas (`_listed`)."""
+    last = status()
+    completed = last.get("completed")
     if (
         completed
+        and set(last.get("feeds") or {}) == {s["id"] for s in _listed()}
         and stored_built() is not None
         and timezone.now() - datetime.fromisoformat(completed) < REFRESH_EVERY
     ):

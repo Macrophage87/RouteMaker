@@ -212,6 +212,8 @@ class TestPage:
             "in memory for 2 minutes",  # route_cache
             "shown to everyone on the Mass Ride map",  # mass_hazards.approved_layer
             "posts what you type to the project's Discord",  # core.feedback
+            # live_readers: septa-rail asks by station
+            "SEPTA is sent the name of the Regional Rail station whose card you open",
             "Your survey count",  # models.SurveyTally
             "Which spots you answered stays on your device",  # surveySpots.ts SURVEY_DONE_KEY
             # gpxImport.ts: the file as it came
@@ -225,7 +227,7 @@ class TestPage:
             assert claim in text, claim
         assert "Map tile requests show which area" not in text
         assert "done list" not in text and "e-mail" not in text
-        assert privacy_policy.LAST_UPDATED == ("2026-12-26", "December 26, 2026")
+        assert privacy_policy.LAST_UPDATED == ("2026-12-27", "December 27, 2026")
 
     def test_paragraphs_are_short(self) -> None:
         # Plain and concise: every paragraph and list item outside a details box is short.

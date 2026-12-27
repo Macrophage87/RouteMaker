@@ -314,7 +314,8 @@ CD agent's and the host's own, is kept outside this repository, with the owner):
   `raildata.njtransit.com` and `pcsdata.njtransit.com` (with `NJTRANSIT_USERNAME` and
   `NJTRANSIT_PASSWORD`);
   `api.wmata.com` (Metrobus, with `WMATA_API_KEY`) is already listed.
-  **Not needed yet** (allow each when its area is added): `www3.septa.org`, `www.panynj.gov`,
+  once `pennsylvania-south-jersey` is served, `www3.septa.org` (SEPTA; v0.53.0).
+  **Not needed yet** (allow each when its area is added): `www.panynj.gov`,
   `api-endpoint.mta.info`.
 - **worker** (`refresh_dc_closures`, every 15 minutes): `maps2.dcgis.dc.gov`, `mpdc.dc.gov`,
   `trainingtrack.hsema.dc.gov`, `developer.nps.gov` (with `NPS_API_KEY`), `geo.dcwater.com` and
@@ -358,7 +359,8 @@ CD agent's and the host's own, is kept outside this repository, with the owner):
   `www.fredericksburgva.gov`, `www.leefl.gov`, `www.loudoun.gov`, `www.montgomerycountymd.gov`,
   `www.portauthority.org`, `www.ridegrtc.com`, and where some of them redirect (seen 2026-12-23):
   `mdotmta-gtfs.s3.amazonaws.com`, `mcg.montgomerycountymd.gov`, `lfportal.loudoun.gov`,
-  `www.dashbus.com`, `www.omniride.com`. `site.busride.org` is plain http (TCP 80). A host that is
+  `www.dashbus.com`, `www.omniride.com`; once `pennsylvania-south-jersey` is served,
+  `www3.septa.org` (SEPTA; v0.53.0). `site.busride.org` is plain http (TCP 80). A host that is
   blocked or refuses the server costs nothing but freshness: its agency keeps the timetable held,
   and the operations page lists it.
 

@@ -897,13 +897,17 @@ def _systems(doc: dict) -> list[System]:
     ]
 
 
+# SEPTA's codes for the side of the corner a stop is on (far, near, mid-block), not for riders:
+# "Broad St & Snyder Av - MBNS", "Chester Rd & 5th St - 2 FS".
+_CORNER_SIDE = re.compile(r" - (?:\d )?(?:MB)?[FN]S(?: \d)?$")
+
+
 def _stop(i: int, s: dict, systems: list[System], one: Callable) -> Stop:
     system = systems[int(s["system"])]
+    name = _CORNER_SIDE.sub("", s["name"])
     return Stop(
         i,
-        bus_stop_name(s["name"])
-        if system.mode == BUS
-        else plain_case(station_name(s["name"], system.name)),
+        bus_stop_name(name) if system.mode == BUS else plain_case(station_name(name, system.name)),
         one(tuple(s["point"])),
         one(tuple(s.get("bike_entrance") or s["point"])),
         # Every station takes a bike (`EVERY_STATION_TAKES_A_BIKE`); a bus stop, at the curb;
@@ -1107,6 +1111,22 @@ _loaded: tuple[tuple, Schedule] | None = None
 _broken: dict[tuple, str] = {}
 
 
+@lru_cache(maxsize=1)
+def _areas_of(path: Path = SYSTEMS_PATH) -> dict[str, str]:
+    """The map area (systems.json `area`) of each system added before its area is served, by id."""
+    systems = json.loads(path.read_text())["systems"]
+    return {s["id"]: s["area"] for s in systems if s.get("area")}
+
+
+def off_map() -> frozenset[str]:
+    """The systems, by id, whose map area this deployment does not serve (`RM_COVERAGE_AREAS`):
+    not fetched (core.transit_refresh), and left out of any schedule that has them."""
+    from django.conf import settings
+
+    served = {*settings.COVERAGE_AREAS, *settings.COVERAGE_JOINED}
+    return frozenset(sid for sid, area in _areas_of().items() if area not in served)
+
+
 def load(path: Path, day: date | None = None) -> Schedule:
     """The current schedule: the file installed at `path` or the one the worker's refresh stored
     in the database (core.transit_refresh), whichever was built later, with Metro on its typical
@@ -1126,11 +1146,12 @@ def load(path: Path, day: date | None = None) -> Schedule:
         return typical_only(day)  # only the stored copy, and it is broken
     if not schedule.covers(day):
         return _typical_beyond(day, schedule.start, schedule.last_day)
-    ended = {s.index for s in schedule.systems if s.last_day is not None and s.last_day < day}
+    off = {s.index for s in schedule.systems if s.id in off_map()}
+    ended = {s.index for s in schedule.systems if s.last_day is not None and s.last_day < day} - off
     waiting = {s.index for s in schedule.systems if s.first_day is not None and s.first_day > day}
     # A system's rows are in the order they start: the last that has started is in force.
     in_force = {s.id: s.index for s in schedule.systems if s.index not in waiting}
-    gone = ended | waiting | {s.index for s in schedule.systems} - set(in_force.values())
+    gone = off | ended | waiting | {s.index for s in schedule.systems} - set(in_force.values())
     return _without(schedule, frozenset(gone), frozenset(ended)) if gone else schedule
 
 
@@ -1817,9 +1838,10 @@ def schedule_alert(path: Path, today: date | None = None) -> str | None:
             f" not been refreshed{see}"
         )
     feeds = refresh_status().get("feeds") or {}
+    off = off_map()
     for system in schedule.systems:
         end = system.last_day
-        if end is None or end >= schedule.last_day:
+        if system.id in off or end is None or end >= schedule.last_day:
             continue
         then = [s.first_day for s in schedule.systems[system.index + 1 :] if s.id == system.id]
         if any(first is None or first <= end + timedelta(days=1) for first in then):

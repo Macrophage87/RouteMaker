@@ -1,5 +1,5 @@
 {
-  "about": "The transit systems the transit ride types use (core.transit), each from its own static GTFS, fetched and compacted every few days by the worker (core.transit_refresh; docs/OPERATIONS.md, 'Transit schedule'): a new agency is one more entry here. The feeds and the schedule built from them are not committed (docs/SOURCES.md), but for LeeTran's, in seeds/: its site refuses servers. `bike.vehicle`: all = every trip takes a bike; trip = only trips with GTFS bikes_allowed 1; offpeak = every trip outside weekday rush (06:00-09:30, 15:00-19:00); none = no bike by the agency's own rule: walk + transit still takes it, and a rider may park the bike and ride (the owner, 2026-12-18: \"there's options that don't require bikes, like walk plus transit\"). `bike.ebike`: the agency's own page bans or limits e-bikes, in one short line with its source (read 2026-12-25; core.transit.ebike_notes says it on a trip that takes an own e-bike aboard; nothing where the page says nothing). `bike.bans` (core.transit_bans, whose docstring has the keys): when and which way bikes are barred, by day, hours, route and direction, from the agency's own page; `rule` then says it in a line, shown on the stations' cards. SEPTA's feed marks its barred trips bikes_allowed 2 and every other trip 0, never 1, so `trip` would bar every train, and some trips it marks 2 its page allows: its rule belongs in `bans` with `vehicle` all. Where any of these keeps a bike off, Own Bike + transit may offer the trip with the bike parked at the station, flagged (the owner, 2026-12-24). `bike.unclear`: a bus agency whose own pages state no bike rule, taken as a bike on the rack (the owner, 2026-12-18: \"It's very rare to have transit not include bikes\"); its stops' cards say \"Bike rule unclear\". `bike.station`: elevator = the map's Metro elevators (WMATA); station = every station of the system (the owner, 2026-10-12: \"I believe all stations have ways to board with either ramps or elevators. Most people can carry bikes up and down stairs in a pinch.\"); any = a bus stop at the curb. `mode`: metro, rail, light-rail, subway, bus or ferry (core.transit.TRANSIT_MODES; an unknown one is read as rail). A ferry's docks are kept as stations: on the map from the rail stations' zooms with a mark of their own, 2 min to board and to get off, and its `bike.rule` is the only word said about the bike. `words` names a vehicle in a step: {route} is the route's name. `route_name`: long = a route is named by GTFS route_long_name first (\"Fredericksburg Line\", not VRE's short name \"2\"); line = named from the long name's first part (MARC's \"PENN - WASHINGTON\" is \"Penn Line\": every MARC route's short name is \"MARC\"). `idle_notes`: say plainly when a route near the trip has no service at that time. `route_types`: only routes of these GTFS route types, where one agency's feed holds several systems (PRT's buses, the T and its inclines share one zip, fetched once). `bike.no_routes`: the routes whose vehicles carry no bike by the agency's rule, matched in full against the route's short name (their trips stay for walking). `skip_routes`: routes of the feed that no rider can take, matched the same way and left out (Fairfax Connector's test routes). `no_service`: holidays the agency does not run on by its own page (`source`), whatever its feed says (scripts/build_transit_schedule.py HOLIDAYS). `colors` (with `colors_source`: the agency's page, or \"our pick\" where it publishes none): a rail line's color by name where the feed's route_color gives none; every rail line has one (the owner, 2026-12-20: \"Each line should have a color\"; tests/test_transit_systems.py FEED_LINES). Track lines are never drawn. `live`: the agency's GTFS-realtime TripUpdates feed (`url`; `key_env` and `key_header` where it needs a key, off until the host sets it; `credit`, said with its live times; `urls`: more addresses of the same system; `kind`: `septa-rail` or `path` where the answer is not GTFS-realtime (core.live_readers)), read while a stop's card is open (core.live_arrivals; the owner, 2026-12-20: \"When pressing the bus stop, look up the live data\"; docs/SOURCES.md has each feed's terms). `bike.stations_named`: a bike boards and leaves only at stations whose GTFS name this finds on either side's platform (the T: high platforms only). Rail is listed where the agency's own rule lets a bike on and service is reasonably frequent (our judgment, not measured; the owner, 2026-12-18: rail \"if they allow bikes and have reasonable headways\"); every fixed-route bus agency with a current feed and stops in the map's areas (the owner: \"Do all the busses too\"), with its bike rule, none, or unclear.",
+  "about": "The transit systems the transit ride types use (core.transit), each from its own static GTFS, fetched and compacted every few days by the worker (core.transit_refresh; docs/OPERATIONS.md, 'Transit schedule'): a new agency is one more entry here. The feeds and the schedule built from them are not committed (docs/SOURCES.md), but for LeeTran's, in seeds/: its site refuses servers. `bike.vehicle`: all = every trip takes a bike; trip = only trips with GTFS bikes_allowed 1; offpeak = every trip outside weekday rush (06:00-09:30, 15:00-19:00); none = no bike by the agency's own rule: walk + transit still takes it, and a rider may park the bike and ride (the owner, 2026-12-18: \"there's options that don't require bikes, like walk plus transit\"). `bike.ebike`: the agency's own page bans or limits e-bikes, in one short line with its source (read 2026-12-25; core.transit.ebike_notes says it on a trip that takes an own e-bike aboard; nothing where the page says nothing). `bike.bans` (core.transit_bans, whose docstring has the keys): when and which way bikes are barred, by day, hours, route and direction, from the agency's own page; `rule` then says it in a line, shown on the stations' cards. `area`: the joined map area (config/areas) a system belongs to, where it was added before that area is served: until RM_COVERAGE_AREAS names it, the system is not fetched, stored or shown (core.transit.off_map). SEPTA's feed marks its barred trips bikes_allowed 2 and every other trip 0, never 1, so `trip` would bar every train, and some trips it marks 2 its page allows: its rule is in `bans` with `vehicle` all. Where any of these keeps a bike off, Own Bike + transit may offer the trip with the bike parked at the station, flagged (the owner, 2026-12-24). `bike.unclear`: a bus agency whose own pages state no bike rule, taken as a bike on the rack (the owner, 2026-12-18: \"It's very rare to have transit not include bikes\"); its stops' cards say \"Bike rule unclear\". `bike.station`: elevator = the map's Metro elevators (WMATA); station = every station of the system (the owner, 2026-10-12: \"I believe all stations have ways to board with either ramps or elevators. Most people can carry bikes up and down stairs in a pinch.\"); any = a bus stop at the curb. `mode`: metro, rail, light-rail, subway, bus or ferry (core.transit.TRANSIT_MODES; an unknown one is read as rail). A ferry's docks are kept as stations: on the map from the rail stations' zooms with a mark of their own, 2 min to board and to get off, and its `bike.rule` is the only word said about the bike. `words` names a vehicle in a step: {route} is the route's name. `route_name`: long = a route is named by GTFS route_long_name first (\"Fredericksburg Line\", not VRE's short name \"2\"); line = named from the long name's first part (MARC's \"PENN - WASHINGTON\" is \"Penn Line\": every MARC route's short name is \"MARC\"). `idle_notes`: say plainly when a route near the trip has no service at that time. `route_types`: only routes of these GTFS route types, where one agency's feed holds several systems (PRT's buses, the T and its inclines share one zip, fetched once). `bike.no_routes`: the routes whose vehicles carry no bike by the agency's rule, matched in full against the route's short name (their trips stay for walking). `skip_routes`: routes of the feed that no rider can take, matched the same way and left out (Fairfax Connector's test routes). `no_service`: holidays the agency does not run on by its own page (`source`), whatever its feed says (scripts/build_transit_schedule.py HOLIDAYS). `colors` (with `colors_source`: the agency's page, or \"our pick\" where it publishes none): a rail line's color by name where the feed's route_color gives none, or one for them all (SEPTA's Regional Rail: SEPTA's own colors by line, from its 2019 feed); every rail line has one (the owner, 2026-12-20: \"Each line should have a color\"; tests/test_transit_systems.py FEED_LINES). Track lines are never drawn. `live`: the agency's GTFS-realtime TripUpdates feed (`url`; `key_env` and `key_header` where it needs a key, off until the host sets it; `credit`, said with its live times; `urls`: more addresses of the same system; `kind`: `septa-rail` or `path` where the answer is not GTFS-realtime (core.live_readers)), read while a stop's card is open (core.live_arrivals; the owner, 2026-12-20: \"When pressing the bus stop, look up the live data\"; docs/SOURCES.md has each feed's terms). `bike.stations_named`: a bike boards and leaves only at stations whose GTFS name this finds on either side's platform (the T: high platforms only). Rail is listed where the agency's own rule lets a bike on and service is reasonably frequent (our judgment, not measured; the owner, 2026-12-18: rail \"if they allow bikes and have reasonable headways\"); every fixed-route bus agency with a current feed and stops in the map's areas (the owner: \"Do all the busses too\"), with its bike rule, none, or unclear.",
   "systems": [
     {
       "id": "wmata-rail",
@@ -1085,6 +1085,150 @@
       },
       "credit": "Collier Area Transit GTFS (scheduled times)",
       "live": {"url": "https://gtfsrt.cat.cadavl.com/ProfilGtfsRt2_0RSProducer-CAT/TripUpdate.pb", "credit": "Data: Collier Area Transit", "terms": "https://www.ridecat.com/"}
+    },
+    {
+      "id": "septa-metro-l",
+      "name": "SEPTA L",
+      "operator": "SEPTA",
+      "area": "pennsylvania-south-jersey",
+      "mode": "subway",
+      "words": "SEPTA {route}",
+      "idle_notes": false,
+      "feed": {"file": "septa-bus-gtfs.zip", "url": "https://www3.septa.org/developer/google_bus.zip"},
+      "route_types": [1],
+      "skip_routes": "B[0-9]|M[0-9]",
+      "bike": {
+        "vehicle": "all",
+        "station": "station",
+        "rule": "No bikes weekdays 6-9 am or 3-6 pm.",
+        "source": "https://wwww.septa.org/bikes/",
+        "bans": [
+          {"days": ["weekday"], "from": "06:00", "to": "09:00", "except": ["01-01", "memorial-day", "07-04", "labor-day", "thanksgiving", "12-25"]},
+          {"days": ["weekday"], "from": "15:00", "to": "18:00", "except": ["01-01", "memorial-day", "07-04", "labor-day", "thanksgiving", "12-25"]}
+        ]
+      },
+      "credit": "SEPTA GTFS (scheduled times)"
+    },
+    {
+      "id": "septa-metro-b",
+      "name": "SEPTA B",
+      "operator": "SEPTA",
+      "area": "pennsylvania-south-jersey",
+      "mode": "subway",
+      "words": "SEPTA {route}",
+      "idle_notes": false,
+      "feed": {"file": "septa-bus-gtfs.zip", "url": "https://www3.septa.org/developer/google_bus.zip"},
+      "route_types": [1],
+      "skip_routes": "L[0-9]|M[0-9]",
+      "bike": {
+        "vehicle": "all",
+        "station": "station",
+        "rule": "At most 2 bikes a car.",
+        "source": "https://wwww.septa.org/bikes/"
+      },
+      "colors": {"B1": "#F26100", "B2": "#F26100", "B3": "#F26100"},
+      "colors_source": "https://www3.septa.org/developer/",
+      "credit": "SEPTA GTFS (scheduled times)"
+    },
+    {
+      "id": "septa-metro-m",
+      "name": "SEPTA M",
+      "operator": "SEPTA",
+      "area": "pennsylvania-south-jersey",
+      "mode": "rail",
+      "words": "SEPTA {route}",
+      "idle_notes": false,
+      "feed": {"file": "septa-bus-gtfs.zip", "url": "https://www3.septa.org/developer/google_bus.zip"},
+      "route_types": [1],
+      "skip_routes": "B[0-9]|L[0-9]",
+      "bike": {
+        "vehicle": "all",
+        "station": "station",
+        "rule": "At most 2 bikes a car, at the back.",
+        "source": "https://wwww.septa.org/bikes/"
+      },
+      "credit": "SEPTA GTFS (scheduled times)",
+      "live": {"url": "https://www3.septa.org/gtfsrt/septa-pa-us/Trip/rtTripUpdates.pb", "credit": "Data: SEPTA", "terms": "https://www3.septa.org/developer/"}
+    },
+    {
+      "id": "septa-trolley",
+      "name": "SEPTA Trolley",
+      "operator": "SEPTA",
+      "area": "pennsylvania-south-jersey",
+      "mode": "light-rail",
+      "words": "SEPTA {route}",
+      "idle_notes": false,
+      "feed": {"file": "septa-bus-gtfs.zip", "url": "https://www3.septa.org/developer/google_bus.zip"},
+      "route_types": [0],
+      "bike": {
+        "vehicle": "none",
+        "station": "station",
+        "rule": "No bikes.",
+        "source": "https://wwww.septa.org/bikes/"
+      },
+      "credit": "SEPTA GTFS (scheduled times)",
+      "live": {"url": "https://www3.septa.org/gtfsrt/septa-pa-us/Trip/rtTripUpdates.pb", "credit": "Data: SEPTA", "terms": "https://www3.septa.org/developer/"}
+    },
+    {
+      "id": "septa-bus",
+      "name": "SEPTA Bus",
+      "operator": "SEPTA",
+      "area": "pennsylvania-south-jersey",
+      "mode": "bus",
+      "words": "SEPTA bus {route}",
+      "idle_notes": false,
+      "feed": {"file": "septa-bus-gtfs.zip", "url": "https://www3.septa.org/developer/google_bus.zip"},
+      "route_types": [3, 11],
+      "bike": {
+        "vehicle": "all",
+        "station": "any",
+        "rule": "Use the front bike rack.",
+        "source": "https://wwww.septa.org/bikes/",
+        "ebike": {"rule": "No motorized bikes.", "source": "https://wwww.septa.org/bikes/"}
+      },
+      "credit": "SEPTA GTFS (scheduled times)",
+      "live": {"url": "https://www3.septa.org/gtfsrt/septa-pa-us/Trip/rtTripUpdates.pb", "credit": "Data: SEPTA", "terms": "https://www3.septa.org/developer/"}
+    },
+    {
+      "id": "septa-regional-rail",
+      "name": "SEPTA Regional Rail",
+      "operator": "SEPTA",
+      "area": "pennsylvania-south-jersey",
+      "mode": "rail",
+      "words": "the {route}",
+      "route_name": "long",
+      "idle_notes": true,
+      "feed": {"file": "septa-rail-gtfs.zip", "url": "https://www3.septa.org/developer/google_rail.zip"},
+      "bike": {
+        "vehicle": "all",
+        "station": "station",
+        "rule": "None weekdays to Center City 6-9:30 am or from it 4-6:30 pm.",
+        "source": "https://wwww.septa.org/bikes/",
+        "bans": [
+          {"days": ["weekday"], "from": "06:00", "to": "09:30", "arriving": ["Penn Medicine Station", "Gray 30th St Station", "Suburban Station", "Jefferson Station", "Temple University"],
+           "except": ["01-01", "memorial-day", "07-04", "labor-day", "thanksgiving", "12-25"]},
+          {"days": ["weekday"], "from": "16:00", "to": "18:30", "leaving": ["Penn Medicine Station", "Gray 30th St Station", "Suburban Station", "Jefferson Station", "Temple University"],
+           "except": ["01-01", "memorial-day", "07-04", "labor-day", "thanksgiving", "12-25"]}
+        ]
+      },
+      "colors": {
+        "Airport Line": "#91456C",
+        "Chestnut Hill East Line": "#94763C",
+        "Chestnut Hill West Line": "#00B4B2",
+        "Cynwyd Line": "#6F549E",
+        "Fox Chase Line": "#FF823D",
+        "Lansdale/Doylestown Line": "#775B49",
+        "Manayunk/Norristown Line": "#EE4C69",
+        "Media/Wawa Line": "#007CC8",
+        "Paoli/Thorndale Line": "#20825C",
+        "Trenton Line": "#F683C9",
+        "Warminster Line": "#F7AF42",
+        "West Trenton Line": "#5D5EBC",
+        "Wilmington/Newark Line": "#8AD16B"
+      },
+      "colors_source": "https://github.com/septadev/GTFS/releases/tag/v201909080",
+      "credit": "SEPTA GTFS (scheduled times)",
+      "live": {"kind": "septa-rail", "url": "https://www3.septa.org/api/Arrivals/index.php", "credit": "Data: SEPTA", "terms": "https://www3.septa.org/developer/"}
     }
   ]
 }

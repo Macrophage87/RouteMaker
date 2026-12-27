@@ -1,8 +1,9 @@
 """Bans on bikes by day, hour and direction (core.transit_bans, systems.json `bike.bans`), and the
 trip that parks the bike where one stands in the way (core.transit `_parked`).
 
-tests/data/transit_bans.json has nine agencies' own rules, with their pages; none is in
-systems.json yet. Each is judged on a line of three or four stations whose times are arithmetic.
+tests/data/transit_bans.json has seven agencies' own rules, with their pages; none is in
+systems.json yet. SEPTA's two are read from systems.json. Each is judged on a line of a few
+stations whose times are arithmetic.
 The plans run on test_transit.py's fixture.
 """
 
@@ -38,6 +39,8 @@ from core import gbfs, transit, transit_bans
 router, segments = API_FIXTURES
 REPO = Path(__file__).resolve().parents[1]
 RULES = json.loads((Path(__file__).parent / "data" / "transit_bans.json").read_text())
+_SYSTEMS = json.loads((REPO / "src/core/transitdata/systems.json").read_text())["systems"]
+RULES |= {s["id"]: s["bike"] for s in _SYSTEMS if "bans" in s["bike"]}
 AGENCIES = [key for key in RULES if key != "about"]
 # A Wednesday, a Saturday and a Sunday with nothing special about them.
 WEDNESDAY, SATURDAY, SUNDAY = date(2027, 1, 13), date(2027, 1, 16), date(2027, 1, 17)
@@ -137,13 +140,17 @@ def test_septa_judges_the_hour_in_center_city_and_not_where_the_rider_boards() -
     assert in_at(WEDNESDAY, "8:45", "9:25", "9:30", "9:35", "9:40")
     assert not in_at(WEDNESDAY, "8:55", "9:35", "9:40", "9:45", "9:50")
     # The ride out of the city on the same morning, on a train that has run through it too.
-    morning = run("7:00", "7:40", "7:45", "7:50", "7:55")
-    assert not barred("septa-regional-rail", WEDNESDAY, morning, CITY[2], "Temple University")
+    morning = {**run("7:00", "7:40", "7:45", "7:50", "7:55"), "Wayne Junction": "8:05"}
+    assert not barred(
+        "septa-regional-rail", WEDNESDAY, morning, "Temple University", "Wayne Junction"
+    )
     # In the evening the other way round: out is barred, in is not, and a rider who stays on
     # through the city is on a train leaving it.
     evening = run("15:50", "16:30", "16:35", "16:40", "16:45")
     assert not barred("septa-regional-rail", WEDNESDAY, evening, "Paoli", CITY[2])
-    assert barred("septa-regional-rail", WEDNESDAY, evening, "Paoli", "Temple University")
+    assert not barred("septa-regional-rail", WEDNESDAY, evening, "Paoli", "Temple University")
+    beyond = {**evening, "Wayne Junction": "16:55"}
+    assert barred("septa-regional-rail", WEDNESDAY, beyond, "Paoli", "Wayne Junction")
     # It left the city at 6:25; the rider boards past it at 6:40, and is on that train.
     late = {**out("18:10", "18:15", "18:20", "18:25", "19:05"), "Exton": "19:15"}
     assert barred("septa-regional-rail", WEDNESDAY, late, "Paoli", "Exton")
