@@ -1622,6 +1622,57 @@ sample pages (`tests/data/closures`), and docs/OPERATIONS.md, "DC closures", has
       Wilmington's road closures layer (ArcGIS), Maryland CHART's events (overlapping the Road
       Closure Reporter, already read statewide), VDOT 511 incidents through SmarterRoads (the
       token's agreement; the work zones' key, `SMARTERROADS_TOKEN`).
+  - Added 2026-12-27 for Pennsylvania and South Jersey (`pennsylvania-south-jersey`; the owner,
+    2026-12-18, as above), each opened that day with the agent's request, its robots.txt allowing it:
+    - South Jersey and Mercer County: Gloucester County, Road Work Updates,
+      <https://www.gloucestercountynj.gov/561/Road-Work-Updates> (`glouco`); North Wildwood's
+      boardwalk reconstruction, <https://northwildwood.com/boardwalk-reconstruction-notice-winter-2026-27/>
+      (`nwildwd`, one winter's page: drop it after March 2027); Princeton news,
+      <https://www.princetonnj.gov/m/newsflash> (`princetn`); West Windsor Township, Road Notices,
+      <https://www.westwindsortwp.gov/departments/engineering/road_notices.php> (`wwindsor`); Edwin
+      B. Forsythe refuge, <https://www.fws.gov/locations/edwin-b-forsythe-national-wildlife-refuge>
+      (`forsythe`)
+    - The Delaware: Joint Toll Bridge Commission, <https://www.drjtbc.org/newsroom/> (`drjtbc`);
+      Friends of the Delaware Canal, Current Conditions,
+      <https://fodc.org/category/current-conditions/> (`delcanal`, closures by milepost)
+    - Philadelphia and its suburbs: special event road closures,
+      <https://www.phila.gov/departments/office-of-special-events/events/upcoming-special-event-road-closures/>
+      (`phlroads`); John Heinz refuge,
+      <https://www.fws.gov/locations/john-heinz-national-wildlife-refuge-tinicum> (`heinz`); Chester
+      County's Chester Valley, Schuylkill River and Struble trails,
+      `https://www.chesco.org/<4643/Chester-Valley-Trail | 4644/Schuylkill-River-Trail | 4645/Struble-Trail>`
+      (`chescocv`, `chescosr`, `chescost`); Montgomery County's Trail Alerts and Closures and
+      Detours, `https://www.montgomerycountypa.gov/departments/...` (`montcotr`, `montcord`); East
+      Goshen, <https://eastgoshen.org/news/> (`egoshen`); Lower Providence,
+      <https://www.lowerprovidence.org/m/newsflash> (`lowprov`); Whitemarsh,
+      <https://www.whitemarshtwp.org/m/newsflash> (`whitemar`); Willistown,
+      <https://www.willistown.pa.us/AlertCenter.aspx> (`willisto`); Phoenixville,
+      <https://www.phoenixville.org/2614/Borough-Capital-Projects> (`phoenixv`); Pottstown,
+      <https://www.pottstown.org/AlertCenter.aspx> (`pottstwn`)
+    - The rest of Pennsylvania: York County, <https://yorkcountypa.gov/m/newsflash> (`yorkco`); City
+      of York, <https://www.yorkcity.org/city-services/departments/public-works/street-closings/>
+      (`yorkcity`); Londonderry Township,
+      <https://www.londonderrypa.org/departments_services/road_closures.php> (`londond`); Indiana
+      Borough, <https://www.indianaboro.com/news/categories/road-alerts> (`indiana`); Rails to Trails
+      of Central Pennsylvania (the Lower Trail), <https://rttcpa.org/news.shtml> (`rttcpa`); DCNR's
+      Rothrock, Michaux, Bald Eagle and Cornplanter state forests,
+      `https://www.pa.gov/agencies/dcnr/recreation/where-to-go/state-forests/find-a-forest/<forest>/advisories`
+      (`rothrock`, `michaux`, `baldeagl`, `cornplan`)
+    - NPS: Valley Forge's conditions page, <https://www.nps.gov/vafo/planyourvisit/conditions.htm>,
+      with its alerts (`vafo`); by alerts alone, Independence, Gettysburg, Eisenhower, Hopewell
+      Furnace, Lower Delaware, Great Egg Harbor River, New Jersey Pinelands and Allegheny Portage
+      Railroad (moved here from `western-md-pittsburgh`, whose boxes stop short of it)
+    - Left out: closures by night only, which would be drawn all day (Cherry Hill, Burlington County
+      Bridge Commission, Schuylkill Banks); the Delaware River Port Authority's walkway page (one of
+      the Ben Franklin Bridge's two is often closed, and the page could close the bridge); the
+      Philadelphia streets and parks departments (titles only); pages with no ends or no days
+      (Strasburg and Upper Providence, Delaware County, townships; CAGA; Berks and Salem counties);
+      Galloway (empty that day); New Garden and Millcreek (long news pages); Mercer and Atlantic
+      counties and New Jersey's state parks (refused the agent).
+    - Feeds found but not read, each needing a reader: Harrisburg's road closures layer (ArcGIS),
+      PennDOT District 6's bulletin (a sheet), Camden County's weekly road work (RSS), Philadelphia's
+      street permits, SEPTA's bus detours, PennDOT's closed bridges layer, Montgomery County's road
+      conditions, 511NJ's RSS and New Jersey's work zones (its `vehicle_impact` is not usable).
 - Left out (bot screens refuse the worker): Sarasota County, the City of
   Sarasota, Lee and Collier counties, Naples, Venice, North Port, Florida State Parks, SWFWMD,
   the City of Pittsburgh, Allegheny and Westmoreland counties, Prince George's DPW&T, the City of
@@ -2949,7 +3000,13 @@ jurisdiction's own page that links it:
 Pennsylvania to Maine (four areas, off until built): eight more states and 96 places, the largest
 first, each linked in `frontend/src/lib/report311Sites.ts` and read 2026-12-24. NJDOT, MassDOT,
 NHDOT, Hartford, Syracuse and Buffalo refuse automated reading (403), so their pages were not opened; they and their
-numbers are from a web search of 2026-12: open them by hand before their area goes on. The
+numbers are from a web search of 2026-12: open them by hand before their area goes on. On
+2026-12-27, 41 more towns of over 20,000 people in Pennsylvania and South Jersey were added, each
+page answering that day; that area's older links were opened again, and all answered but NJDOT's (still
+403). Not added, as they refused or bar automated reading: in New Jersey Hamilton (Mercer County),
+Monroe (Gloucester County) and Mount Laurel, with Mercer, Atlantic, Cumberland and Salem counties;
+in Pennsylvania Lower Merion, Upper Merion, Falls, Radnor, Tredyffrin, Susquehanna, Horsham, Silver
+Spring and Springfield (Montgomery County). The
 SeeClickFix portals were not opened either: each address is the one the city's own site links.
 Everywhere else goes to the state's page.
 

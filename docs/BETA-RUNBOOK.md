@@ -351,7 +351,14 @@ CD agent's and the host's own, is kept outside this repository, with the owner):
   `visitdamascus.org`, `tobaccoheritagetrail.org`, `virginiabeach.gov`,
   `www.greenbrierrivertrail.com`, `www.wheelingwv.gov`, `www.worcestermd.gov` (v0.52.0); and from
   v0.52.0, whatever the map serves, `dnr.maryland.gov` (Maryland's park dashboard) and
-  `www.talbotcountymd.gov`.
+  `www.talbotcountymd.gov`; and once `pennsylvania-south-jersey` is served (v0.53.0; `www.pa.gov`,
+  `www.fws.gov` and `www.nps.gov` too, above),
+  `www.gloucestercountynj.gov`, `northwildwood.com`, `www.princetonnj.gov`,
+  `www.westwindsortwp.gov`, `www.drjtbc.org`, `fodc.org`, `www.chesco.org`, `eastgoshen.org`,
+  `www.lowerprovidence.org`, `www.montgomerycountypa.gov`, `www.phila.gov`,
+  `www.phoenixville.org`, `www.pottstown.org`, `www.whitemarshtwp.org`, `www.willistown.pa.us`,
+  `yorkcountypa.gov`, `www.yorkcity.org`, `www.indianaboro.com`, `www.londonderrypa.org`,
+  `rttcpa.org`.
 - **worker** (`refresh_transit_schedule`, at night every third day; docs/OPERATIONS.md, "Transit
   schedule"): the agencies' timetables, `annapolis.maps.arcgis.com`, `api.wmata.com`,
   `apps.charlottesville.gov`, `atcgtfsdownload.itcurves.us`, `bcta.rideralerts.com`,
@@ -1901,7 +1908,8 @@ and write"; nothing else. It expires: store a new one the same way. On the serve
 the prompt waits (it is not echoed):
 
 ```sh
-bash -c '. "$HOME/routemaker-beta-state/vars.sh"; umask 077; mkdir -p "$RM_STATE/github" && read -rs -p "Paste the token, then press Enter: " t && [ -n "$t" ] && cd "$RM_STATE/github" && rm -f token.new && printf "%s\n" "$t" >token.new && mv token.new data-release-token && echo " PASSED: token saved" || echo " FAILED: nothing saved"'
+. "$HOME/routemaker-beta-state/vars.sh"
+( umask 077; RM_STATE="$RM_STATE" bash -c 'mkdir -p "$RM_STATE/github" && read -rs -p "Paste the token, then press Enter: " t && [ -n "$t" ] && cd "$RM_STATE/github" && rm -f token.new && printf "%s\n" "$t" >token.new && mv token.new data-release-token && echo " PASSED: token saved" || echo " FAILED: nothing saved"' )
 ```
 
 Without `changelog-channel` the agent falls back to the old release webhook
