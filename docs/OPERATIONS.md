@@ -4777,6 +4777,7 @@ fetch per box. Measured on them that day; the older areas' files come on top.
    `data/fl-county-speeds-2026-12-26/` (download that folder to `~/rmdata/datasets/` too):
 
    ```sh
+   export DATA_ROOT=/srv/routemaker/data   # the same value as DATA_ROOT in .env
    for layer in lee-road-centerlines sarasota-streets; do
      sudo mkdir -p "$DATA_ROOT/reference/inputs/$layer"
      sudo cp ~/rmdata/datasets/fl-county-speeds-2026-12-26/$layer/$layer.geojson "$DATA_ROOT/reference/inputs/$layer/" || echo "NOT COPIED: $layer"
