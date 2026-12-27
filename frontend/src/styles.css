@@ -10477,6 +10477,15 @@ summary.closure-notices-heading {
   min-width: 44px;
   padding: 0 4px;
 }
+/* A bikeshare's app (app/bikeshareCard.ts): a link drawn as the primary button. */
+.place-card-actions a.card-button {
+  padding: 0 14px;
+  border-radius: 8px;
+  background: var(--accent);
+  color: var(--accent-text);
+  font-weight: 700;
+  text-decoration: none;
+}
 .bikeshare-operator .toggle {
   display: flex;
   align-items: center;

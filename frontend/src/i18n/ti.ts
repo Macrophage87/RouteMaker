@@ -2241,6 +2241,11 @@ export const CATALOG: Readonly<Record<string, string>> = {
   "{n} e-bikes": "{n} ኤሌክትሪክ ብሽክሌታት",
   "{n} open dock": "{n} ባዶ ቦታ",
   "{n} open docks": "{n} ባዶ ቦታታት",
+  "{n} stations": "{n} መደበራት",
+  "Get the {service} app": "መተግበሪ {service} ረኸቡ",
+  "Closed for the winter": "ንወቕቲ ቁሪ ተዓጽዩ",
+  "See docks": "መደበራት ርኣዩ",
+  "{n} bike": "{n} ብሽክሌታ",
   // ---- Barriers on a Cargo or Tandem route (lib/barriers.ts; backlog 2026-11-12 item 12), drafted by Claude ----
   "stile": "ናይ ሓጹር መሳገሪ ደረጃ",
   "kissing gate": "ጸቢብ ናይ ሓጹር ማዕጾ",
