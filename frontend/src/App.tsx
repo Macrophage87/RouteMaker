@@ -95,6 +95,8 @@ import {
   routingStep,
   type DrawnPlan,
   OLD_FIGURES,
+  STILL_PLANNING,
+  notWrittenOut,
 } from "./lib/planFirst.ts";
 import { KEPT_SAID, STOPPED_SAID, USED_KEPT_SAID, compareRows, sameRoute } from "./lib/compareRoutes.ts";
 import { PlanPanel } from "./app/PlanPanel.tsx";
@@ -148,9 +150,9 @@ import type { RebalanceDocked } from "./lib/rebalanceDock.ts";
 import { REBALANCE_ENDS_AT_DOCK, REBALANCE_NEXT_SAID, readDay, recordTrip, restoreDay, tripOf, type RebalanceDay } from "./lib/rebalanceDay.ts";
 import type { RideStats } from "./lib/rideStats.ts";
 import { readHeadingUp, readRidePrefs, readRideText, writeHeadingUp, writeRidePrefs, writeRideText, type RidePrefs, type RideTextSize } from "./lib/rideOutput.ts";
-import { activePins, chosenSaid, withStations, type NearbyStation, type Pins, type StationAction } from "./lib/stations.ts";
+import { activePins, chosenSaid, hasStationLists, withStations, type NearbyStation, type Pins, type StationAction } from "./lib/stations.ts";
 import { bikeshareOf } from "./lib/bikeshare.ts";
-import { carries, easyMtbOn, fitTrailLevel, hillsWords, offersParty, partyOf, plainPreset, rideStart, seeksClimbs, stressMax, stressWords, trailsAreOff, type Bike, type Dials } from "./lib/dials.ts";
+import { carries, easyMtbOn, fitTrailLevel, hillsWords, offersParty, partyOf, plainPreset, rideStart, seeksClimbs, stressMax, stressWords, trailsAreOff, type Bike, type Dials, type Ending } from "./lib/dials.ts";
 import { PartySize } from "./PartySize.tsx";
 import { WeightStore, defaultSplit, withWeight, type StoredWeight } from "./lib/weight.ts";
 import { readSpeed, withSpeed, writeSpeed } from "./lib/ridingSpeed.ts";
@@ -160,7 +162,7 @@ import { RAIL_STATIONS, WMATA_SLUGS, stationEntranceForPlace } from "./lib/railD
 import { federalShown, type FederalData } from "./lib/federalLand.ts";
 import { FEDERAL_POINTS_NONE, type FederalStatus } from "./lib/federalLegend.ts";
 import { federalAreaAt, federalRouteLines, pointAreas, stopWarningShort } from "./lib/federalStops.ts";
-import { addCoverageMask, coverageBoxes, coverageRings, fetchCoverage, watchForCapacity, watchForFacilities, watchCentre, watchZoom } from "./lib/mapGlue.ts";
+import { addCoverageMask, coverageRings, fetchCoverage, watchForCapacity, watchForFacilities, watchCentre, watchZoom } from "./lib/mapGlue.ts";
 import { STILL_RIDING_SAID, forgetStaleRideEntry, holdBackDuringRide } from "./lib/rideBack.ts";
 import { RIDE_PANEL_OPEN, closeIdlePanels, watchIdleRecentre } from "./lib/idleRecentre.ts";
 import { afterHistoryStep } from "./lib/rideFocus.ts";
@@ -267,8 +269,8 @@ import { TrailMilesOverlay } from "./app/trailMilesOverlay.ts";
 import { loadRepair, nearestRepair, repairFoundSaid, repairTitle, REPAIR_NO_ORIGIN, REPAIR_UNAVAILABLE, type RepairNearby, type RepairPlace } from "./lib/repair.ts";
 import { loadPlaces, placesSaid, placesToSee, readPlacesLayer, savePlacesLayer, sightsForGo, PLACES_NONE, PLACES_PAGE, PLACES_UNAVAILABLE, type PlaceFilter, type SightPlace, type SightResult } from "./lib/places.ts";
 import { CAMPSITES_UNAVAILABLE, readCampsitesLayer, saveCampsitesLayer } from "./lib/campsitesPref.ts";
-import { FoodOverlay, PlacesOverlay, PlacesSheet, RepairSheet, RepairStandsOverlay } from "./app/PlacesSheets.tsx";
-import { Wilderness } from "./app/wildernessNear.ts";
+import { FoodOverlay, PlacesSheet, RepairSheet, RepairStandsOverlay } from "./app/PlacesSheets.tsx";
+import { GhostBikes, ghostRowsNear, Wilderness } from "./app/wildernessNear.ts";
 import { closeStopCard, openStopCard, setStopCardFrame } from "./app/mapOverlay.ts";
 import { ADD_AS_STOP, ROUTE_HERE, type StopActionFor, type StopCardWords } from "./lib/stopCard.ts";
 import { foodWords, nearbyWords, repairWords, sightWords } from "./lib/stopWords.ts";
@@ -282,6 +284,7 @@ import { ScenicOverlay } from "./app/ScenicOverlay.tsx";
 import { IntervalsOverlay, useIntervals } from "./app/IntervalsOverlay.tsx";
 import { SurveyOverlay, useSurveySpots } from "./app/SurveyOverlay.tsx";
 // The Campsites layer: loaded the first time its switch is on.
+const PlacesOverlay = later(() => import("./app/PlacesOverlay.ts").then((m) => m.PlacesOverlay));
 const CampsitesOverlay = later(() => import("./app/CampsitesOverlay.ts").then((m) => m.CampsitesOverlay));
 // The same file for a ride's or Roam's Detour, with the layer off too: each fetches it as it opens.
 const loadCampsitesToRide = () => import("./lib/campsites.ts").then((m) => m.loadCampsitePlaces(campsitesUrl)).catch(() => null);
@@ -338,7 +341,7 @@ import { BACK_LABEL, POPUP_VIEWS, ROUTE_FOLD_GROUP, SHEET_TITLES, backFrom, open
 import { announceLevel, readAnnounceChoice, saysExtra, writeAnnounceChoice, type AnnounceChoice, type AnnounceLevel } from "./lib/announceLevel.ts";
 import { letterKeyIndex, letterPlaces, placeLetter, type LetteredPlace } from "./lib/letteredPlaces.ts";
 import { detourShownSaid, frameAround, rideOpenPadding } from "./lib/detourSearch.ts";
-import { FIRST_ANSWER_PINS, keepOptions, keepsFirst, optionName, optionPins, optionReplaySaid, optionSaid, optionsKey, pickedOption, replayFor, replaysFirst, sentPlanKey, stationlessUnavailable, type FirstAnswer, type KeptOptions } from "./lib/bikeshareOptions.ts";
+import { FIRST_ANSWER_PINS, endingLapses, keepOptions, keepsFirst, optionName, optionPins, optionReplaySaid, optionSaid, optionsKey, pickedOption, replayFor, replaysFirst, sentPlanKey, stationlessUnavailable, type FirstAnswer, type KeptOptions } from "./lib/bikeshareOptions.ts";
 import { GO_LOCATION_OFF, goStartSaid, GO_START_UNAVAILABLE, ROAM_LOCATION_OFF, goStartNone, GO_PICK_LOOK_MS, goHereStart, goRough, goRoughAgain, goRoughTriesAfter, GO_ROUGH_AGAIN_MS, GO_ROUGH_TRIES, GO_FOLLOW_MS, goFollowTo, goBackInViewLooks, goOutsideLooksAgain, goWarmDue, goPickStart, goDestinationLocating, goDestinationNeedsStart, goPickAction, goPlaceName, goStartLine, YOUR_LOCATION, goTapRoutedSaid, goTapSetsEnd, goPressLocatingSaid, goPressNeedsStartSaid, goDestinationNeedsStartBecause, goPressNeedsStartBecause, GO_PRESS_LOCATING_SAY_MS, hasPlanLink, laterMyGoApplies, mapEditsLocked, modeSaid, openingMode, readLastReview, readTabMode, reopenReview, shouldAskGoStart, switchModes, writeLastReview, writeTabMode, type AppMode, type GoStart } from "./lib/appMode.ts";
 // The phone's planner for no signal (lib/offlinePlan.ts) and the kept maps for no signal (lib/regionPack.ts) load when
 // first needed, so they stay out of the first load's size budget; `offlineLib` is the planner once it is in.
@@ -416,6 +419,7 @@ import { LOAD_ROUTE, keptChoice, withFollow, withGpxChoice, type GpxChoice } fro
 import { SIMULATE_BIKE_ONLY, SIMULATE_RIDE, askBeforeStart, cannotSimulate, looksLikePhone, rememberStartAnyway, simulatesRides } from "./lib/startOnComputer.ts";
 import { openSimWindow, simNow, type SimRide } from "./lib/simWindow.ts";
 import type { ShareCardSource } from "./ShareCardDialog.tsx";
+import { EMBED_LAYERS, embedPressed } from "./lib/embedCode.ts";
 const WeatherSheet = later(() => import("./WeatherSheet.tsx").then((m) => m.WeatherSheet));
 // The ice and snow card (2026-12-06): on the few days it shows, so loaded then (the first-load budget).
 const IceCard = later(() => import("./IceCard.tsx").then((m) => m.IceCard));
@@ -4478,7 +4482,8 @@ export function App() {
     if (exact) {
       // Permanently and Until a date are a signed-in owner's (core.shared_routes.OWNER_KEEPS); signed out, the year.
       const keepChoice = me.signed_in ? shareKeep : SHARE_KEEP_DEFAULT;
-      const keep = JSON.stringify(keepFields(keepChoice));
+      // Home too: a link made before it was set or moved may not be embedded or pictured as this one would.
+      const keep = JSON.stringify([keepFields(keepChoice), myGo.home?.point]);
       const before = sharedLine.current?.of === exact.of && sharedLine.current.keep === keep ? sharedLine.current : null;
       const id = before?.id ?? newSharedId();
       const body = before ? null : sharedBody(id, exact.save, keepChoice, previewImageOk(exact.save.line, exact.save.inputs.points, myGo.home, me.signed_in));
@@ -4501,6 +4506,35 @@ export function App() {
     if (await kept) return link;
     if (sharedLine.current?.kept === kept) sharedLine.current = null;
     return null;
+  };
+  // Copy embed code (lib/embedCode.ts), a choice of Plan's Share: the exact line kept as Share keeps it, and the code
+  // that shows it on another site copied inside the press. A line not kept is tried again under a new id next time.
+  const copyEmbed = async () => {
+    const press = ++sharePresses.current;
+    setShareSaid((before) => ({ text: "", count: before.count }));
+    setShareBox("");
+    const exact = shareExact();
+    let sent: Promise<boolean> | null = null;
+    const { said, box } = await embedPressed({
+      origin,
+      save: exact?.save ?? null,
+      wait: notWrittenOut(onScreen()) ?? STILL_PLANNING,
+      layers: EMBED_LAYERS.filter((layer) => ({ stress: stressVisible && stress === "available", mtb: showMtbTrails, topo: showTopoLines })[layer]),
+      home: myGo.home,
+      keep: () => {
+        const { kept } = sharedLinkNow();
+        sent = kept;
+        const line = sharedLine.current;
+        return kept && line?.kept === kept ? { id: line.id, kept } : null;
+      },
+      notKept: () => {
+        if (sharedLine.current?.kept === sent) sharedLine.current = null;
+      },
+      copy: (text) => copyText(text, navigator.clipboard, selectionCopy),
+    });
+    if (press !== sharePresses.current) return;
+    setShareSaid((before) => ({ text: said, count: before.count + 1 }));
+    setShareBox(box);
   };
   // The sharer's token and its leader key, made before the press: the share sheet needs the press's own activation,
   // which an await before it would spend. A new pair after each ride shared.
@@ -6644,6 +6678,15 @@ export function App() {
   useEffect(() => {
     setKeptOptions((kept) => keepOptions(kept, bikeshareOf(route), optionsKey(routedPoints, route?.preset ?? "")));
   }, [route, routedPoints]);
+  // An e-bike left outside a dock, picked for one destination, is not carried to the next (it costs extra).
+  const endingFor = useRef<{ end: LonLat; ending: Ending | undefined } | null>(null);
+  useEffect(() => {
+    if (points.length < 2) return;
+    const end = points[points.length - 1];
+    const lapses = mode === "go" && endingLapses(endingFor.current, end);
+    endingFor.current = { end, ending: lapses ? "dock" : dials.ending };
+    if (lapses) setDials((d) => ({ ...d, ending: "dock" }));
+  }, [points, dials.ending, mode]);
   // Novice and Nervous where only a busy road connects (v0.7.0): both transit trips found in the background, so they
   // show beside the bike route unasked, each with its time; a later route's offer asks again. One after the other, and a
   // busy planner is asked once more after its Retry-After: both at once, its small pool refused the second (v0.48.2).
@@ -7194,6 +7237,7 @@ export function App() {
   // all on the map so you can select them", "For restaurants and the like, label them"): the places the map already
   // has, loaded the first time a card opens, the nearest few as labelled pins (app/spotPins.ts) while it is open.
   const spotOpen = goSpot !== null && mode === "go" && !onBike;
+  const [spotGhosts, setSpotGhosts] = useState<SpotRow[]>([]);
   const [spotFood, setSpotFood] = useState<{ at: LonLat; places: FoodPlace[] } | null>(null);
   useEffect(() => {
     if (!spotOpen) return;
@@ -7204,6 +7248,8 @@ export function App() {
     const at = goSpot!.point;
     let off = false;
     void foodWithin(at, SPOT_NEAR_M).then((places) => off || setSpotFood({ at, places: places ?? [] }));
+    setSpotGhosts([]);
+    void ghostRowsNear(at).then((rows) => off || setSpotGhosts(rows));
     return () => {
       off = true;
     };
@@ -7223,8 +7269,8 @@ export function App() {
   // The places, then the racks near the spot (Stephen, 2026-11-01: "show the nearby racks"), each a pin; the racks
   // join the list when their file is in, rather than holding it.
   const spotRows = useMemo(
-    () => (spotOpen && goSpot && spotReady ? [...spotNearby(goSpot.point, spotSources), ...(racks ? rackSpotRows(racksNear(goSpot.point, racks)) : [])] : null),
-    [spotOpen, goSpot, spotReady, spotSources, racks],
+    () => (spotOpen && goSpot && spotReady ? [...spotNearby(goSpot.point, spotSources), ...(racks ? rackSpotRows(racksNear(goSpot.point, racks)) : []), ...spotGhosts] : null),
+    [spotOpen, goSpot, spotReady, spotSources, racks, spotGhosts],
   );
   // The card's "Ride to the bike rack": the nearest rack, when one is near and the spot is not already at it.
   const spotRack = spotOpen && goSpot && racks ? rackOffer(goSpot.point, racks) : null;
@@ -7245,7 +7291,7 @@ export function App() {
   // Go's route to a place, picked or pressed (Stephen, 2026-11-01: "by map press or by selecting a location"): the
   // racks near its end are pins, and "End at the bike rack" under the route card moves the end to the nearest. Only on a
   // trip that ends with a bike to lock (parksBike).
-  const goEnd = mode === "go" && parksBike(shown?.preset ?? preset, dials.bike) && !onBike && !riding && points.length >= 2 && !loopVias ? points[points.length - 1] : null;
+  const goEnd = mode === "go" && parksBike(shown?.preset ?? preset, bikeshareOf(shown)?.ending === "outside_dock") && !onBike && !riding && points.length >= 2 && !loopVias ? points[points.length - 1] : null;
   // At a rack already, the offer is the next one, for a full rack (Stephen, 2026-11-01: "In DC often the problem is
   // that Bike racks are full. So maybe a way to find other ones"): each press tries the nearest not yet tried.
   const endAtRackNow = goEnd && racks ? rackAt(goEnd, racks) : null;
@@ -7314,7 +7360,8 @@ export function App() {
     const map = mapRef.current;
     if (!row || !map) return;
     const words = row.words(spotFarLine(row.metres), new Date());
-    openStopCard(map, row.point, words, stopActionFor(row.point, words.title), focus);
+    // A ghost bike is no destination.
+    openStopCard(map, row.point, words, row.kind === "ghost" ? null : stopActionFor(row.point, words.title), focus);
   };
   useSpotPins(getMap, spotOpen && goSpot ? goSpot.point : null, spotRows, pickSpot, framePadding);
   // The street address when one is near ("1234 Franklin Street Northeast"; Stephen, 2026-10-29), else the street.
@@ -7997,7 +8044,7 @@ export function App() {
   };
   // A bikeshare ride's station choice (the Points section's, before): under Route, closed, as the mockup has it.
   const stations =
-    usesBikeshare(preset) && points.length > 0 ? (
+    usesBikeshare(preset) && points.length > 0 && hasStationLists(bikeshareOf(shown)) ? (
       <Fold title={t("Choose a station")} icon="bikeshare" className="stations-fold">
         <NearbyStations
           points={points}
@@ -8016,7 +8063,7 @@ export function App() {
   const actions = {
     // Signed out, Plan's Save route keeps the route on this device (intuitiveness review, 2026-11-21), so More has no
     // second Keep for offline then.
-    routedLoop, linkNote, shareImage: () => setShareCardOpen(true), keepShown: keepShown && me.signed_in, keepForOffline, keeping, keepSpoken,
+    routedLoop, linkNote, shareImage: () => setShareCardOpen(true), copyEmbed: () => void copyEmbed(), keepShown: keepShown && me.signed_in, keepForOffline, keeping, keepSpoken,
     downloadRoute,
     // The one Share's choices (RoutePanel.tsx ShareMenu; the owner's call on the 2026-12-02 review): the link through
     // the share sheet, and Plan's Share ride; how long the link is kept is Plan's, signed in.
@@ -8499,8 +8546,8 @@ export function App() {
               keepAreas(rings);
               // A first fix far away, judged before the areas came, is kept now.
               if (hereRef.current) writeLastSpot(hereRef.current.point);
-              // A map with a second area (Southwest Florida) has its beaches (lib/beaches.ts).
-              if (coverageBoxes(coverage).length > 1) void loadBeaches(beachesUrl).then(setBeachData);
+              // A map with Southwest Florida (Naples) has its beaches (lib/beaches.ts).
+              if (insideCoverage([-81.795, 26.142])) void loadBeaches(beachesUrl).then(setBeachData);
               const [w, s, e, n] = coverageEnvelope();
               map.setMaxBounds([
                 [w - MAX_BOUNDS_PAD, s - MAX_BOUNDS_PAD],
@@ -8577,11 +8624,14 @@ export function App() {
       <RideGuard on={onBike}>
       <RepairStandsOverlay getMap={getMap} places={Array.isArray(repairData) ? repairData : null} on={waterPrefs.on && !onBike} pixelRatio={Math.min(2, Math.max(1, Math.round(window.devicePixelRatio || 1)))} actionFor={stopActionFor} />
       <RacksOverlay getMap={getMap} racks={racks} on={waterPrefs.on && !onBike} pixelRatio={Math.min(2, Math.max(1, Math.round(window.devicePixelRatio || 1)))} actionFor={rackActionFor} />
-      <PlacesOverlay getMap={getMap} places={Array.isArray(placesData) ? placesData : null} on={placesOn && !onBike} actionFor={stopActionFor} />
+      <Once when={placesOn}>
+        <PlacesOverlay getMap={getMap} places={Array.isArray(placesData) ? placesData : null} on={placesOn && !onBike} words={sightWords} actionFor={stopActionFor} framePadding={framePadding} />
+      </Once>
       <Once when={campsitesOn}>
         <CampsitesOverlay getMap={getMap} url={campsitesUrl} on={campsitesOn} pixelRatio={Math.min(2, Math.max(1, Math.round(window.devicePixelRatio || 1)))} actionFor={stopActionFor} onMissing={setCampsitesMissing} />
       </Once>
       <Wilderness getMap={getMap} />
+      <GhostBikes getMap={getMap} riding={onBike} />
       <FoodOverlay getMap={getMap} results={grocery ? null : foodAll} search={foodFound?.search ?? null} on={letteredOf === "food" && !onBike} actionFor={stopActionFor} />
       <TrailMilesOverlay getMap={getMap} data={trailMiles} pixelRatio={Math.min(2, Math.max(1, Math.round(window.devicePixelRatio || 1)))} />
       {/* Not in Go, and not on the Mass Ride map (lib/scenicLayer.ts scenicShown). */}

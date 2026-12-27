@@ -20,6 +20,8 @@ test("a bus by its route, MARC and VRE by their line, Baltimore's light rail and
   assert.deepEqual(lineMark("VRE", "Fredericksburg Line", "rail"), { mark: "🚆Fredericksburg", spoken: "VRE Fredericksburg Line" });
   assert.equal(lineMark("VRE", "Manassas Line").mark, "🚆Manassas");
   assert.deepEqual(lineMark("Light RailLink", "Light RailLink", "light-rail"), { mark: "🚈", spoken: "Light RailLink" });
+  assert.deepEqual(lineMark("River LINE", "River LINE", "light-rail"), { mark: "🚈", spoken: "River LINE" });
+  assert.deepEqual(lineMark("Atlantic City Rail Line", "Atlantic City Rail Line", "rail"), { mark: "🚆Atlantic City Rail", spoken: "Atlantic City Rail Line" });
   assert.deepEqual(lineMark("Metro SubwayLink", "Metro SubwayLink", "subway"), { mark: "🚇", spoken: "Metro SubwayLink" });
 });
 

@@ -1772,6 +1772,18 @@ def test_ship_data_refuses_a_contour_builds_leftovers_in_the_basemap(tmp_path: P
     done = run(*args)
     assert "left from scripts/build_contours.py" not in done.stderr, done.stderr
 
+    # --without contours (the cloud box): the base map alone, whatever else is beside it.
+    for name in ("fonts", "sprites", ".contours-work"):
+        (data / "basemap" / name).mkdir()
+        (data / "basemap" / name / "a file").write_text(name)
+    for name in (".region.source", ".assets.source", "contours.pmtiles"):
+        (data / "basemap" / name).write_text(name)
+    done = run(*args, "--without", "contours", "--without", "transit", "--without", "packs")
+    assert done.returncode == 0, done.stderr
+    sums = (tmp_path / "stage" / "SHA256SUMS").read_text()
+    assert "basemap/region.pmtiles" in sums and "basemap/fonts/a file" in sums
+    assert "contours" not in sums
+
 
 def _bundle(tmp_path: Path, sha: str | None = None) -> Path:
     """A minimal bundle: one file, its SHA256SUMS and a manifest with no parts to install."""
@@ -2673,6 +2685,37 @@ def test_ship_data_sends_the_transit_schedule_beside_the_tiles_when_it_is_built(
 
 
 @needs_sh
+def test_ship_data_keeps_its_own_copy_of_what_a_running_photon_rewrites(tmp_path: Path) -> None:
+    """Map 20261225T141750Z: Photon replaced five state files during a long send, so the send
+    failed. Its big index files stay links."""
+    live, data, stage = tmp_path / "live", tmp_path / "data", tmp_path / "stage"
+    live.mkdir()
+    (live / "compose.yaml").write_text("services: {}\n")
+    (live / ".env").write_text(f"DATA_ROOT={data}\n")
+    shard = data / "photon" / "photon_data" / "node_1" / "data" / "0"
+    (shard / "_state").mkdir(parents=True)
+    (shard / "index").mkdir()
+    (shard / "_state" / "retention-leases-13.st").write_text("13")
+    (shard / "index" / "_0.cfs").write_text("index")
+    logs = data / "photon" / "photon_data" / "node_1" / "logs"
+    logs.mkdir()
+    (logs / "photon.log").write_text("one")
+    args = ["bash", SHIP, "--live-dir", str(live), "--stage", str(stage), "--no-transfer"]
+    for part in ("db", "frontend", "tiles", "elevation", "basemap", "transit", "packs"):
+        args += ["--without", part]
+    for _ in range(2):  # a second run starts from a clean stage, never through its links
+        done = run(*args)
+        assert done.returncode == 0, done.stderr
+    (shard / "_state" / "retention-leases-13.st").rename(shard / "_state" / "leases-14.st")
+    (logs / "photon.log").write_text("one two")
+    checked = subprocess.run(["sha256sum", "-c", "--quiet", "SHA256SUMS"], cwd=stage)
+    assert checked.returncode == 0
+    assert len((stage / "SHA256SUMS").read_text().splitlines()) == 3
+    staged = stage / shard.relative_to(data) / "index" / "_0.cfs"
+    assert staged.is_symlink() and staged.resolve() == (shard / "index" / "_0.cfs").resolve()
+
+
+@needs_sh
 def test_receive_files_installs_the_transit_schedule_beside_the_tiles(tmp_path: Path) -> None:
     if shutil.which("rsync") is None or shutil.which("sha256sum") is None:
         pytest.skip("needs rsync and sha256sum")
@@ -3472,6 +3515,49 @@ def test_the_local_smoke_test_warms_a_cold_stress_tile_and_asks_again(
         assert done.returncode == 1, done.stdout
         assert "NOTE  the stress tile was cold" not in done.stdout
         assert "FAIL  a stress tile (z12, central DC): expected 200, got 503" in done.stdout
+
+
+@needs_sh
+@pytest.mark.parametrize("answers_after", [2, None])
+def test_the_local_smoke_test_waits_out_a_busy_planner(
+    tmp_path: Path, answers_after: int | None
+) -> None:
+    """2026-12-27: the watch's plans were refused while the nightly scorecard planned from the
+    same address, and the alert went to @everyone. The smoke test asks as an address of its own
+    and again after "busy"; a planner that stays busy still fails."""
+    ratelimit = (REPO / "src" / "core" / "ratelimit.py").read_text()
+    refusals = re.findall(r'(?:client|deployment)_busy: str = "([^"]+)"', ratelimit)
+    assert len(refusals) == 2
+    for refusal in refusals:
+        stubs = tmp_path / refusal.split()[0]
+        stubs.mkdir()
+        asked = stubs / "asked"
+        curl = stubs / "curl"
+        curl.write_text(
+            "#!/usr/bin/env bash\n"
+            'case "$*" in\n'
+            f'  */api/route*) echo "$*" >>"{asked}"\n'
+            f'    if [ "$(wc -l <"{asked}")" -gt {answers_after or 10_000} ]; then\n'
+            '      echo \'"distance_m" "geometry"\'\n'
+            f'    else echo \'{{"error": "{refusal}"}}\'; fi ;;\n'
+            "  *http_code*) echo 200 ;;\n"
+            "  *) echo 'ok Union' ;;\n"
+            "esac\n"
+        )
+        curl.chmod(0o755)
+        (stubs / "sleep").write_text("#!/bin/sh\n")
+        (stubs / "sleep").chmod(0o755)
+        env = {"PATH": f"{stubs}:{os.environ['PATH']}", "RM_BETA_HOST": "beta.test"}
+        done = run("bash", "scripts/beta/smoke-test.sh", "--local", "--port", "1", env=env)
+        calls = asked.read_text().splitlines()
+        assert all("X-Forwarded-For: 192.0.2.1" in call for call in calls)
+        if answers_after:
+            assert done.returncode == 0, done.stdout
+            assert len(calls) == answers_after + 1
+        else:
+            assert done.returncode == 1, done.stdout
+            assert "FAIL  a route comes back" in done.stdout
+            assert len(calls) == 13  # once, then every 5 s for a minute
 
 
 def test_the_v0_7_0_server_steps_start_with_the_betas_name() -> None:

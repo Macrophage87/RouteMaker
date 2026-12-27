@@ -24,7 +24,7 @@ REFS = Refs([
     "census",
     "mapillary_api",
     ("protrack", "dcwater", "wssc"),
-    ("cabi_gbfs", "pogoh_gbfs"),
+    ("cabi_gbfs", "pogoh_gbfs", "indego_gbfs"),
     ("ridb", "choh_campsites"),
     "osm",
     "garmin_courses",
@@ -203,7 +203,9 @@ whole text. A sentence that says a station is closed or service is cut always sh
 <li><strong>The rest of a transit trip in Go</strong> is folded shut: <strong>Trips</strong> (the other ways, with their
 lines and minutes) and <strong>All steps</strong> (the waits, stops and turns). Plan shows them open.</li>
 <li><strong>Bikeshare options in Go</strong> are the docks to start from, lettered as on the map: each has its total time,
-the walk with the bikes there now, and the ride's time and distance. "Estimate" marks one not yet routed; tap it to
+the walk with the bikes there now, and the ride's time and distance. Where we have no live counts, a note says so instead. On an e-bike, Capital
+Bikeshare may add one that leaves the bike at your destination, outside a dock, for an extra fee
+(<a href="/about/ride-types.html#transit">Bikeshare</a>). "Estimate" marks one not yet routed; tap it to
 plan it. Walking being quicker, bike counts that may be out of date and a long walk are said above the options.</li>
 <li><strong>Ride types:</strong> <strong>Ride type</strong> in Go opens the everyday types and your starred ones on one
 screen; tap one to use it. <strong>More rides</strong> has the rest, search and the stars. <strong>Settings</strong> has the
@@ -907,12 +909,13 @@ keep it), and <strong>Ride to
 the nearest dock</strong> finds the closest dock with room, or the one that adds least to the ride.
 Stopping by a dock for a while marks the bike as docked; <strong>Restart the time</strong> starts the
 count again. At the last dock the button stays until you have walked about
-300 ft [90 m] away, for a dock found full. The ride also checks the planned docks' live counts about once a minute, and as you
-set off and near each dock. On the walk to the first
+300 ft [90 m] away, for a dock found full. Where the bikeshare has live counts (Capital Bikeshare, POGOH, Indego), the ride
+also checks the planned docks about once a minute, and as you set off and near each dock. Elsewhere, press
+<strong>Dock not working</strong> if there is no bike or no space. On the walk to the first
 dock, the card shows how many bikes of your kind are left; if it runs out of your kind of bike, the trip is planned again from a dock that has one. On the way to the
 last dock, if it fills up, the ride ends at the dock with room nearest to that one instead and the walk on starts from there.
 Each is said and shown once.
-Near the first dock, the top card has a button for the bikeshare's app, <strong>Dock not working</strong> (finds another dock with a bike) and
+Near the first dock, the top card has a button for the bikeshare's app or live map, <strong>Dock not working</strong> (finds another dock with a bike) and
 <strong>Got the bike</strong> (starts the turns; optional). The last dock has the first two.</li>
 <li><strong>Waiting for a train or bus</strong>, the turn card becomes a short boarding card. First come the
 trains or buses that will do, one row per end station, each line as a badge in its own color (Metro's lines and
@@ -970,7 +973,7 @@ settings, such as which climbs show, stay as you set them. The Mass Ride map has
 <h3>The map key</h3>
 <p>In Go, Layers has a short <strong>Map key</strong> in plain words: the stress levels, from "Calm:
 comfortable for everyone" to "Best avoided". From zoom 15 the right half of a level's swatch is its half step. Under
-them, to read and not to tap, are the edges of an off-road path, a protected and a painted bike lane, and a Metro
+them, to read and not to tap, are an off-road path, a protected and a painted bike lane, and a Metro
 station's dot, colored by its line. Tap a level
 in the key to fade it on the map so the rest stand out; tap it again or <strong>Show all</strong> to bring it back.
 In Plan, stress, surface and bike facilities are separate filters, each with its own <strong>Show all</strong>.
@@ -985,6 +988,8 @@ junction markers (a rated junction is a small dot in its level's color, which op
 <a href="/about/stress.html#junctions">Junction warnings</a>) and the route's hazard marks. The levels: <a href="/about/stress.html">Stress
 ratings</a>. Bike facilities are lines along both sides of the stress line: solid for a paved
 path, blocks for a protected lane and dots for a painted lane. Sharrows count as no facility.
+These edges start at zoom 13.5. Farther out, main paths are solid violet, protected lanes thinner solid blue-green,
+and the rest thin. High contrast shows the edges at every zoom.
 Zoomed out, a protected lane in the roadway shows with its street. At zoom 11 and further out, the stress map draws only the long trails, such as
 the Capital Crescent, the Metropolitan Branch Trail and the W&amp;OD, and roads closed to cars at set
 times. They show from the map's widest zoom, drawn above its main roads. The
@@ -1027,12 +1032,13 @@ stands.</li>
 <li><strong>Rail stations</strong>: Metro, MARC, the other rail systems' stations from zoom 10 and bus stops from zoom 16, with closed stations struck through and elevator
 outages on the station icons. A MARC station's card gives the next scheduled train each way, and names its line,
 such as Penn Line. Other rail stations are diamonds in their lines' colors; bus stops show a bus. Commuter bus stops are violet and show only fully zoomed in.
-Tap one for its times and whether bikes may board (bus stops: with a transit ride type). Live arrivals show where the agency publishes them, marked live. MARC and VRE cards have a <strong>Timetable</strong> of today's
-remaining trains.</li>
-<li><strong>Bikeshare and e-bikes</strong>: Capital Bikeshare docks, with the bikes, e-bikes and room
-at each, and POGOH's in Pittsburgh, from each system's live feed {c("cabi_gbfs")}.</li>
-<li><strong>Places to see</strong>: museums, gardens, viewpoints and more. Off unless you turn it
-on.</li>
+Tap one for its times and whether bikes may board (bus stops: with a transit ride type). Live arrivals show where the agency publishes them, marked live. Commuter rail cards, such as MARC, VRE and SEPTA Regional Rail, have a
+<strong>Timetable</strong> of today's remaining trains.</li>
+<li><strong>Bikeshare and e-bikes</strong>: docks, with the bikes, e-bikes and room at each, from each
+system's live feed {c("cabi_gbfs")}: Capital Bikeshare, POGOH in Pittsburgh and Indego in Philadelphia. Other
+cities' docks show without counts.</li>
+<li><strong>Places to see</strong>: museums, gardens, viewpoints and more, as brown signs. Tap +5 to see 5
+more. Tap a place for a brief description and links. Off by default.</li>
 <li><strong>Campsites</strong> (off by default): hiker-biker sites and campgrounds, as tents {c("ridb")}. A tap
 says if it is free, paid or needs a reservation, and its water, toilets and showers. Works offline once loaded.</li>
 <li><strong>Trails and terrain</strong> (in Go and Plan, <strong>Trails, terrain and training</strong>, which adds
@@ -1048,7 +1054,7 @@ road (LTS 3 or higher) crossing it, no sharp turn, and flat or uphill. Bollards 
 counted. A path or unpaved way that winds in a run of tight bends is left out (our default); a gentle curve, or a
 paved road, is not. A stretch lying mostly along a longer one ridden the same way (a loop road's
 sidepath) is left out, the longer kept. The pink deepens with the minutes, from pink through magenta to plum (pink to lavender on the dark map), in
-five bands the key lists: 3 to 5, 5 to 8, 8 to 12, 12 to 20 and 20 or more. Arrows mark one that holds one way only. There are 59,208 stretches in all (measured on the map built December 25, 2026).
+five bands the key lists: 3 to 5, 5 to 8, 8 to 12, 12 to 20 and 20 or more. Arrows mark one that holds one way only. There are 80,964 stretches in all (measured on the map built December 27, 2026).
 LTS 4 and Avoid roads are never one. With it on, <strong>Show intervals from</strong> picks 3, 5, 8, 12 or 20 minutes (our defaults),
 kept on this device. With a mouse, resting on a stretch shows a card: its length, rise and grade, about how many
 minutes, given as a rough guess with the speed it assumes (18 mph on the flat, slower up a climb; real speed
@@ -1084,6 +1090,8 @@ moved to its gate. Every named green place is named on
 the map: big parks such as Rock Creek Park from further out, cemeteries, smaller parks and golf courses close in.</li>
 <li><strong>Wilderness areas</strong> are tinted green-gray with a dashed edge and named with "No bikes". Federal law
 bars bikes there, except on the few routes a national park opens, such as Old Ingraham Highway in the Everglades.{WILDERNESS_ROUTES}</li>
+<li><strong>Ghost bikes</strong>: white bikes, close in, where cyclists were killed. An outline means the bike may be
+gone. Tap for the name, a few words and any news; during a ride, only the name.</li>
 </ul>
 <h3>Finding things on the map</h3>
 <ul>
@@ -1120,18 +1128,22 @@ panel and in Where am I?. A mile with no post is marked too.</li>
 </ul>
 <h3>The road panel</h3>
 <ul>
-<li><strong>First</strong>, anything that stops you: bikes not allowed, walk your bike, or what to watch for.</li>
+<li><strong>First</strong>, anything that stops you: bikes not allowed (the rating then waits in Details and
+sources), walk your bike, or what to watch for.</li>
 <li><strong>The level</strong>, large and in the map's own color ("LTS 3, For experienced cyclists").</li>
-<li><strong>What the level rests on:</strong> one line per fact: lanes, speed limit, cars a day, bike lane, and whether bikes are
-allowed. An estimate says "estimated". Each line's (i) gives its source (and year, where the record has one).</li>
+<li><strong>Bike lane:</strong> protected, painted, separate or none. "None" means a source says so; "Not known" means
+our sources don't say. {next_map("0.53.0", "From the next map update: None, buffers, one-side lanes, sharrows and shoulders too.", "Buffers, one-side lanes, sharrows and shoulders are named too.")}</li>
+<li><strong>What the level rests on:</strong> one line per fact: lanes, speed limit and cars a day. An estimate says "estimated". {next_map("0.48.0", "From the next map update, a road nobody counted shows an estimate, marked as one.", "A road nobody counted shows an estimate, marked as one.")} Each line's (i) gives its source (and year, where the record has one).</li>
+<li><strong>Bus lane</strong>, and whether bikes may use it; in DC, <strong>pavement</strong> from DDOT's survey. Neither
+changes the level.</li>
+<li><strong>Setting:</strong> how built up it is, such as "Suburban: about 1,600 people, 390 jobs within half a
+mile" (from the 2020 Census and the Census Bureau's job counts). {next_map("0.47.0", "Outside the DC to Baltimore area the counts come with the next map update; until then the line there says just Urban or Rural.", "Where a road has no counts, the line says just Urban or Rural.")}
+The band never changes the level, which reads just urban or rural here, from Census urban areas {c("census")}.</li>
 <li><strong>Why:</strong> the raters' own words, under the facts. On a path or an Avoid road they are under the level.</li>
 <li><strong>How sure it is:</strong> "Strong evidence: 4 of 5 from records", or Some or Thin evidence, with a filled
 mark for each fact from a record and a hollow one for each estimate (our defaults, unmeasured).</li>
-<li><strong>Details and sources</strong> has the rest: shoulder, bike lane width, parking beside the lane, and the setting, such
-as "Suburban: about 1,600 people and about 390 jobs within half a mile" (from the 2020 Census and the
-Census Bureau's job counts). {next_map("0.47.0", "Outside the DC to Baltimore area the counts come with the next map update; until then the line there says just Urban or Rural.", "Where a road has no counts, the line says just Urban or Rural.")} The band is a label only; whether the road is urban or rural, from Census
-urban areas {c("census")}, is what the level reads. In DC, pavement from DDOT's survey
-shows too; it does not change the level either.{next_map("0.46.0", " From the next map update, DDOT's bus lanes show too, and that bikes may use them; information only.", " DDOT's bus lanes show too, and that bikes may use them; information only.")} {next_map("0.48.0", "From the next map update, a road nobody counted shows an estimate, marked as one.", "A road nobody counted shows an estimate, marked as one.")} Paths and trails have no facts.</li>
+<li><strong>Details and sources</strong> has the rest: whether bikes are allowed, shoulder, bike lane width and parking beside the lane. Paths and
+trails have no facts.</li>
 <li><strong>Use this spot:</strong> <strong>Set as start</strong>, <strong>Add as stop</strong> (it asks for a name) or
 <strong>Set as end</strong> and, signed in, <strong>Save to Favorites</strong>. Home is set from the Home sheet.</li>
 <li><strong>Street View</strong>, the newest Mapillary photo facing along the road where there is one {c("mapillary_api")}, and <strong>Edit in
@@ -1198,7 +1210,8 @@ from My routes without signal, in the installed app, the Android app or a browse
 <ul>
 <li><strong>Share</strong>, beside Start ride in Go and GPX in Plan, holds every way to share the route. In Go:
 <strong>Send link</strong> and <strong>Share live</strong>. In Plan: <strong>Share route</strong>,
-<strong>Share ride</strong>, <strong>Share live</strong> and <strong>Share as image</strong>.</li>
+<strong>Share ride</strong>, <strong>Share live</strong>, <strong>Share as image</strong> and
+<strong>Copy embed code</strong>.</li>
 <li><strong>Send link</strong> and <strong>Share route</strong>: others can look the route over, change it, or ride
 it their own way. <strong>Share ride</strong>: everyone rides this exact route, never re-routed, with you leading,
 and each can choose to show where they are (see <a href="#suggest">ride links</a>). They open your device's share
@@ -1210,6 +1223,10 @@ can turn one off. The site makes up to 500 signed-out links a day in all, and an
 working links (our defaults): turn some off to share more.</li>
 <li><strong>Share as image</strong> (Plan) draws the route as a picture: Square 1080 × 1080, Portrait 1080 ×
 1350, Story 1080 × 1920 or Landscape 1200 × 630, with a QR code if you want one.</li>
+<li><strong>Copy embed code</strong> (Plan) copies HTML that puts the route's map on your website, with the
+stress, mountain-bike trail and topo layers on when you copy it. Visitors can open the route from it, with its name, stop names and notes. It lasts as long as the shared link, and each view counts
+as an open. Turn the link off in My routes and the map goes within 5 minutes. Routes that start, end or stop at Home
+can't be embedded.</li>
 <li>A shared link shows a preview in text messages, Discord and other chat apps: the route's line
 on a map of the streets, parks and water around it, with its distance and climb beside the RouteMaker
 icon. Where the route starts, ends or stops near Home, the part of it inside Home's circle and any pin

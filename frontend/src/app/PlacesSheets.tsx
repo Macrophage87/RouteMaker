@@ -1,13 +1,13 @@
 // v0.7.0's place sheets: Go's Repair and Sights (behind the More chip; the owner, 2026-10-14: "Make sure that go
 // stays clean, but they can find it there. Plan can have more complexity"), and Plan's Places to see. Each list
 // is lettered as the map's markers are (lib/letteredPlaces.ts); a Go row has Ride here first, as Eat's and Water's rows do,
-// and Show on map, which opens the place's card on the map (what's there, its website: lib/stopCard.ts). App.tsx keeps
+// and Show on map, which opens the place's card on the map (what's there, its links: lib/stopCard.ts). App.tsx keeps
 // the state; the lists are lib/repair.ts's and lib/places.ts's.
 import { useId, useMemo, useRef } from "react";
 import type { Map as MapLibreMap } from "maplibre-gl";
 import { setSource, stopCard, useMap } from "./mapOverlay.ts";
-import { foodWords, repairWords, sightWords } from "../lib/stopWords.ts";
-import type { StopActionFor } from "../lib/stopCard.ts";
+import { foodWords, repairWords } from "../lib/stopWords.ts";
+import { sightLinks, type StopActionFor } from "../lib/stopCard.ts";
 import { Icon } from "../Icon.tsx";
 import { SheetFrame } from "../Sidebar.tsx";
 import { placeLetter, SHOW_ALL_ON_MAP } from "../lib/letteredPlaces.ts";
@@ -27,16 +27,12 @@ import {
 } from "../lib/repair.ts";
 import {
   CATEGORIES,
-  PLACES_LAYER,
   PLACES_NOTE,
   PLACES_PAGE,
-  PLACES_SOURCE_ID,
   categoryOf,
-  placesGeoJson,
-  placesLayer,
+  kindText,
   sightHowFar,
   type PlaceFilter,
-  type SightPlace,
   type SightResult,
 } from "../lib/places.ts";
 import { WATER_MIN_ZOOM } from "../lib/waterRestrooms.ts";
@@ -125,18 +121,17 @@ export function RepairSheet({
 
 /** One place's row: the letter, the category's emoji (decorative) and words, the name and how far. */
 function SightRow({ result, index, hours }: { result: SightResult; index: number; hours?: string }) {
-  const category = categoryOf(result.place);
   return (
     <span>
       <span aria-hidden="true" className="place-emoji">
-        {category.emoji}
+        {categoryOf(result.place).emoji}
       </span>{" "}
       {/* The map's marker shows the name (Stephen 2026-10-29: "Named, not lettered"); the letter, its key's, is heard. */}
       <strong>
         <span className="visually-hidden">{placeLetter(index)}. </span>
         {result.place.name}
       </strong>{" "}
-      <RowLines lines={[`${category.one}.`, ...(hours ? [`${hours}.`] : []), `${sightHowFar(result)}.`]} />
+      <RowLines lines={[`${kindText(result.place)}.`, ...(hours ? [`${hours}.`] : []), `${sightHowFar(result)}.`]} />
     </span>
   );
 }
@@ -220,11 +215,11 @@ export function PlacesSheet(props: PlacesSheetProps) {
                     {t("Add as stop")}
                   </button>
                 )}
-                {r.place.website && (
-                  <a className="food-web" href={r.place.website} target="_blank" rel="noopener noreferrer" aria-label={t("Website: {place} (opens in a new tab)", { place: r.place.name })}>
-                    {t("Website")}
+                {sightLinks(r.place).map((link) => (
+                  <a key={link.text} className="food-web" href={link.href} target="_blank" rel="noopener noreferrer" aria-label={link.label}>
+                    {link.text}
                   </a>
-                )}
+                ))}
               </span>
             </li>
           ))}
@@ -243,7 +238,7 @@ export function PlacesSheet(props: PlacesSheetProps) {
 /** The views these sheets are, for App's lettered places. */
 export const PLACE_VIEWS: readonly PanelView[] = ["repair", "places"];
 
-// --- The map: repair stands (with the water layer's switch) and the places to see layer ------------
+// --- The map: repair stands (with the water layer's switch) ------------
 
 /** The repair stands, drawn with the Water and restrooms layer's switch (the owner: "just the stands"). */
 export function RepairStandsOverlay({ getMap, places, on, pixelRatio, actionFor }: { getMap: () => MapLibreMap | null; places: readonly RepairPlace[] | null; on: boolean; pixelRatio: number; actionFor: StopActionFor }) {
@@ -265,29 +260,6 @@ export function RepairStandsOverlay({ getMap, places, on, pixelRatio, actionFor 
       }, actionFor);
     },
     [places, on, pixelRatio, actionFor],
-  );
-  return null;
-}
-
-/** The places to see layer: one switch in Layers, off by default. */
-export function PlacesOverlay({ getMap, places, on, actionFor }: { getMap: () => MapLibreMap | null; places: readonly SightPlace[] | null; on: boolean; actionFor: StopActionFor }) {
-  useMap(
-    getMap,
-    (map) => {
-      if (!places || places.length === 0) {
-        if (map.getLayer(PLACES_LAYER)) map.setLayoutProperty(PLACES_LAYER, "visibility", "none");
-        return;
-      }
-      setSource(map, PLACES_SOURCE_ID, placesGeoJson(places));
-      if (!map.getLayer(PLACES_LAYER)) map.addLayer(placesLayer() as never, map.getLayer(ROUTE_BOTTOM_LAYER) ? ROUTE_BOTTOM_LAYER : undefined);
-      map.setLayoutProperty(PLACES_LAYER, "visibility", on ? "visible" : "none");
-      const byId = new Map(places.map((p) => [p.id, p]));
-      return stopCard(map, PLACES_LAYER, (id) => {
-        const p = byId.get(id);
-        return p ? { point: [p.lon, p.lat], words: sightWords(p, new Date()) } : null;
-      }, actionFor);
-    },
-    [places, on, actionFor],
   );
   return null;
 }

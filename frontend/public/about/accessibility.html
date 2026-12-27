@@ -331,7 +331,9 @@ and the ride carries on, and the page reloads when you press Done on the ride su
 </div></details>
 <h2 id="seeing">Seeing the map</h2>
 <p>High contrast makes the map and the panels stronger. The stress map, which shows each road's Level of Traffic
-Stress (LTS), never relies on color alone: each level has its own dash pattern and width.</p>
+Stress (LTS), does not rely on color alone close in: from zoom 13.5 each level has its own dash pattern and width.
+Zoomed out further, LTS 1 and 2 are both solid lines, and main paths and protected lanes show no level; High contrast
+keeps every pattern at every zoom.</p>
 <figure id="fig-a11y-dashes" class="has-narrow">
 <div class="fig-scroll fig-wide" tabindex="0" role="group" aria-label="Diagram, scrolls sideways on a narrow screen">
 <svg viewBox="0 0 760 214" role="img" aria-labelledby="fig-a11y-dashes-t fig-a11y-dashes-d" focusable="false" style="min-width:547px">
@@ -437,7 +439,8 @@ a second, rather than smoothly.</li>
 </table>
 </div>
 <ul>
-<li>Zoomed out the lines are thinner: 0.7 of these widths at zoom 7, 0.8 at 10, 0.9 at 11 and full from 12. Closer in they are wider: 1.25
+<li>Zoomed out the lines are thinner: 0.7 of these widths at zoom 7, 0.8 at 10, 0.9 at 11 and full from 12. Below zoom 13.5 minor paths and streets are about half that, and a main path is one solid
+line at least 1.4 times as wide as a protected lane's. High contrast keeps the edges and dashes. Closer in they are wider: 1.25
 times at zoom 16, 1.5 at 17 and 1.8 at 18. High contrast adds 0.5 px, and its dark edge is 1.5 px a side, not 1 <span class="cite">(<a href="#ref-6" aria-label="Source 6">6</a>)</span>.</li>
 <li>The share of the line that is inked, times its width, rises
 from LTS 1 to Avoid, so a busier road looks heavier even without color (owner's choice) <span class="cite">(<a href="#ref-6" aria-label="Source 6">6</a>)</span>.</li>
@@ -445,7 +448,7 @@ from LTS 1 to Avoid, so a busier road looks heavier even without color (owner's 
 contrast they add a dash of the next level's color instead, outlined in navy on 2.5 and in white on 4.5.</li>
 <li>Each line has a casing, a solid edge under it, so every level is at least 3:1 against every surface of the base
 map and the legend's panel: WCAG 1.4.11 Non-text Contrast <span class="cite">(<a href="#ref-5" aria-label="Source 5">5</a>)</span>. A test measures this from the colors
-(stressContrast.test.ts) <span class="cite">(<a href="#ref-6" aria-label="Source 6">6</a>)</span>.</li>
+(stressContrast.test.ts) <span class="cite">(<a href="#ref-6" aria-label="Source 6">6</a>)</span>. Below zoom 13.5, without High contrast, minor calm lines, and all calm lines on the dark map, have no edge and are 3:1 on the land alone.</li>
 <li>High contrast switches to a color-blind-friendly palette. It is tested by simulating protan, deutan and tritan
 vision at full severity (Machado and others' model) <span class="cite">(<a href="#ref-7" aria-label="Source 7">7</a>)</span> and holding neighboring levels at least 20 apart in
 CIEDE2000 color difference <span class="cite">(<a href="#ref-8" aria-label="Source 8">8</a>)</span>, and LTS 2 and 3 at least 35. Its colors also get darker level by level, by at
@@ -904,23 +907,23 @@ or click (during a ride, Detour's Campsite lists the three nearest).</li>
 
 <h2 id="sources">Sources</h2>
 <ol class="refs">
-  <li id="ref-1">RouteMaker source: <a href="https://github.com/Macrophage87/RouteMaker/blob/v0.52.0/frontend/src/lib/accessibilitySwitch.ts">Accessibility settings</a> (frontend/src/lib/accessibilitySwitch.ts), <a href="https://github.com/Macrophage87/RouteMaker/blob/v0.52.0/frontend/src/lib/accessMode.ts">accessMode.ts</a>, <a href="https://github.com/Macrophage87/RouteMaker/blob/v0.52.0/frontend/src/lib/announceLevel.ts">announceLevel.ts</a>, <a href="https://github.com/Macrophage87/RouteMaker/blob/v0.52.0/frontend/src/lib/rideOutput.ts">rideOutput.ts</a> (v0.52.0).</li>
+  <li id="ref-1">RouteMaker source: <a href="https://github.com/Macrophage87/RouteMaker/blob/v0.53.0/frontend/src/lib/accessibilitySwitch.ts">Accessibility settings</a> (frontend/src/lib/accessibilitySwitch.ts), <a href="https://github.com/Macrophage87/RouteMaker/blob/v0.53.0/frontend/src/lib/accessMode.ts">accessMode.ts</a>, <a href="https://github.com/Macrophage87/RouteMaker/blob/v0.53.0/frontend/src/lib/announceLevel.ts">announceLevel.ts</a>, <a href="https://github.com/Macrophage87/RouteMaker/blob/v0.53.0/frontend/src/lib/rideOutput.ts">rideOutput.ts</a> (v0.53.0).</li>
   <li id="ref-2">W3C. <a href="https://www.w3.org/TR/mediaqueries-5/#prefers-contrast">Media Queries Level 5: prefers-contrast and forced-colors</a>.</li>
   <li id="ref-3">Braille Institute. <a href="https://www.brailleinstitute.org/freefont/">Atkinson Hyperlegible</a>. SIL Open Font License 1.1. Also: <a href="https://github.com/googlefonts/atkinson-hyperlegible-next">Atkinson Hyperlegible Next</a>.</li>
-  <li id="ref-4">RouteMaker source: <a href="https://github.com/Macrophage87/RouteMaker/blob/v0.52.0/mobile/README.md">The Android app</a> (mobile/README.md) (v0.52.0).</li>
+  <li id="ref-4">RouteMaker source: <a href="https://github.com/Macrophage87/RouteMaker/blob/v0.53.0/mobile/README.md">The Android app</a> (mobile/README.md) (v0.53.0).</li>
   <li id="ref-5">W3C. <a href="https://www.w3.org/TR/WCAG22/">Web Content Accessibility Guidelines (WCAG) 2.2</a> (2023).</li>
-  <li id="ref-6">RouteMaker source: <a href="https://github.com/Macrophage87/RouteMaker/blob/v0.52.0/frontend/src/stressStyle.js">Stress line patterns and colors</a> (frontend/src/stressStyle.js), <a href="https://github.com/Macrophage87/RouteMaker/blob/v0.52.0/frontend/src/stressContrast.test.ts">contrast tests, stressContrast.test.ts</a>, <a href="https://github.com/Macrophage87/RouteMaker/blob/v0.52.0/frontend/src/darkMap.test.ts">shield contrast test, darkMap.test.ts</a> (v0.52.0).</li>
+  <li id="ref-6">RouteMaker source: <a href="https://github.com/Macrophage87/RouteMaker/blob/v0.53.0/frontend/src/stressStyle.js">Stress line patterns and colors</a> (frontend/src/stressStyle.js), <a href="https://github.com/Macrophage87/RouteMaker/blob/v0.53.0/frontend/src/stressContrast.test.ts">contrast tests, stressContrast.test.ts</a>, <a href="https://github.com/Macrophage87/RouteMaker/blob/v0.53.0/frontend/src/darkMap.test.ts">shield contrast test, darkMap.test.ts</a> (v0.53.0).</li>
   <li id="ref-7">Machado, Oliveira and Fernandes. <a href="https://www.inf.ufrgs.br/~oliveira/pubs_files/CVD_Simulation/CVD_Simulation.html">A Physiologically-based Model for Simulation of Color Vision Deficiency</a> (IEEE Transactions on Visualization and Computer Graphics 15(6), 1291-1298, doi:10.1109/TVCG.2009.113, 2009).</li>
   <li id="ref-8">Sharma, Wu and Dalal. <a href="https://hajim.rochester.edu/ece/sites/gsharma/ciede2000/">The CIEDE2000 Color-Difference Formula: Implementation Notes, Supplementary Test Data, and Mathematical Observations</a> (Color Research and Application 30(1), 21-30, 2005).</li>
   <li id="ref-9">Android Developers. <a href="https://developer.android.com/develop/ui/views/theming/darktheme">Implement dark theme</a>.</li>
   <li id="ref-10">Android Developers. <a href="https://developer.android.com/develop/ui/views/notifications/live-update">Create live update notifications</a>.</li>
   <li id="ref-11">Android Developers. <a href="https://developer.android.com/develop/ui/views/picture-in-picture">Use picture-in-picture (PiP)</a>.</li>
-  <li id="ref-12">RouteMaker source: <a href="https://github.com/Macrophage87/RouteMaker/blob/v0.52.0/scripts/a11y/check.mjs">The browser accessibility check</a> (scripts/a11y/check.mjs), <a href="https://github.com/Macrophage87/RouteMaker/blob/v0.52.0/.github/workflows/ci.yml">the a11y run in CI, .github/workflows/ci.yml</a> (v0.52.0).</li>
+  <li id="ref-12">RouteMaker source: <a href="https://github.com/Macrophage87/RouteMaker/blob/v0.53.0/scripts/a11y/check.mjs">The browser accessibility check</a> (scripts/a11y/check.mjs), <a href="https://github.com/Macrophage87/RouteMaker/blob/v0.53.0/.github/workflows/ci.yml">the a11y run in CI, .github/workflows/ci.yml</a> (v0.53.0).</li>
 </ol>
 <p class="next">Next: <a href="/about/ride-types.html">Ride types</a></p>
 </main>
 <footer>
-  <p>Part of RouteMaker's documentation. It describes version 0.52.0. The code is
+  <p>Part of RouteMaker's documentation. It describes version 0.53.0. The code is
   open source under the MIT license:
   <a href="https://github.com/Macrophage87/RouteMaker">github.com/Macrophage87/RouteMaker</a>.</p>
   <p><a href="/">Back to the map</a></p>

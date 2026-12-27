@@ -4984,14 +4984,14 @@ def test_the_no_trail_graph_closes_contraflow_and_nothing_else_moves(workspace) 
 
         with connection.cursor() as cursor:
             cursor.execute(
-                "SELECT DISTINCT osm_way_id, facility, facility_shown, stress_tier "
+                "SELECT DISTINCT osm_way_id, facility, facility_shown, bike_space, stress_tier "
                 f"FROM {context.staging_schema}.segment WHERE osm_way_id = %s",
                 [one_way],
             )
             # The map draws the contraflow lane (`facility_shown`, one direction
             # only); the routing price above stays on the rider with the traffic.
             assert cursor.fetchall() == [
-                (one_way, "none", "lane", int(context.stress_by_way[one_way].tier))
+                (one_way, "none", "lane", "sharrows", int(context.stress_by_way[one_way].tier))
             ]
     finally:
         shutil.rmtree(root, ignore_errors=True)

@@ -5,35 +5,27 @@
  *
  * The data comes from the API's `bikeshare` object, planned server side from the operator's
  * GBFS feeds; the page fetches nothing from the operator and keeps nothing of it. The
- * controls and the markers say "Bikeshare" and name no operator and show no mark; the one
- * place the operator is named is the plain source citation, `BIKESHARE_CREDIT`
- * (OWNER-DECISIONS 301), shown wherever bikeshare data is.
+ * controls and the markers say "Bikeshare" and name no operator and show no mark; the
+ * places the operator is named are the plain source citation, the plan's own `credit` (OWNER-DECISIONS 301: "sources
+ * need citing"; 304: the name alone), shown wherever bikeshare data is, and the note where we have no live counts of a system.
  */
 import type { BikeshareEnding, BikesharePlan, BikeshareStop, RouteResponse } from "./api.ts";
+import { KNOWN_OPERATORS, type OperatorInfo } from "./bikeshareDocks.ts";
 import type { Bike, Ending } from "./dials.ts";
 import { formatDistance, formatDuration } from "./format.ts";
 import type { LonLat } from "./geo.ts";
 import { t } from "./i18n.ts";
 
-/**
- * The source citation (OWNER-DECISIONS 301: "Even if the license doesn't require crediting
- * them, sources need citing."), as the operator's name alone (OWNER-DECISIONS 304: "don't clog
- * up the map with extra words"): plain text, no logo, no brand styling, no wording of
- * affiliation. The fuller description is in docs/OPERATIONS.md. The same words as `core.gbfs.CREDIT`, which tests/test_bikeshare_api.py holds
- * this to. The owner confirms the wording.
- */
-export const BIKESHARE_CREDIT = "Capital Bikeshare";
-
-/** The operator's page on e-bike parking rules (OWNER-DECISIONS 305), shown as text and a link. */
+/** The operator's page on e-bike fees and parking rules (OWNER-DECISIONS 305), linked and never copied. */
 export const EBIKE_PAGE = "https://capitalbikeshare.com/how-it-works/ebike";
 
-/** A sentence as text and links: the e-bike page's address becomes a link, the rest stays text. */
+/** A sentence as text and links: the e-bike page's address becomes a named link, the rest stays text. */
 export function linkParts(text: string): { text: string; href?: string }[] {
   const at = text.indexOf(EBIKE_PAGE);
   if (at < 0) return [{ text }];
   const parts: { text: string; href?: string }[] = [];
   if (at > 0) parts.push({ text: text.slice(0, at) });
-  parts.push({ text: EBIKE_PAGE, href: EBIKE_PAGE });
+  parts.push({ text: t("Fees and parking rules"), href: EBIKE_PAGE });
   const rest = text.slice(at + EBIKE_PAGE.length);
   if (rest) parts.push({ text: rest });
   return parts;
@@ -57,15 +49,20 @@ export function showsBikeshare(route: Pick<RouteResponse, "bikeshare"> | null | 
   return bikeshareOf(route) !== null;
 }
 
+/** What the server cites a bikeshare system's docks by (core.micromobility's `credit`). */
+const BIKESHARE_CREDITS: ReadonlySet<string> = new Set([...KNOWN_OPERATORS.map((o) => o.name), "OpenStreetMap", "Bureau of Transportation Statistics"]);
+
 /** The route panel's credits: the route's own, and the bikeshare source citation wherever bikeshare data is shown. */
 export function routeCredits(route: Pick<RouteResponse, "attribution" | "bikeshare" | "transit">): string[] {
   const credits = [...route.attribution];
-  if (bikeshareOf(route) && !credits.includes(BIKESHARE_CREDIT)) credits.push(BIKESHARE_CREDIT);
-  // A transit ride type's schedule sources (each system's, from systems.json), and the operator's wherever its docks are used.
-  if (route.transit) {
-    if (route.transit.mode === "bikeshare-transit" && !credits.includes(BIKESHARE_CREDIT)) credits.push(BIKESHARE_CREDIT);
-    for (const credit of route.transit.credits) if (!credits.includes(credit)) credits.push(credit);
-  }
+  // A transit trip's own list the schedules it uses (each system's, from systems.json) and the bikeshare of each share ride.
+  const transit = route.transit?.credits ?? [];
+  const more = [bikeshareOf(route)?.credit, ...transit];
+  // A trip planned before v0.53.0 names no bikeshare: it was Capital Bikeshare, the only one then.
+  const shares = route.transit?.mode === "bikeshare-transit" && route.transit.steps.some((s) => s.mode === "bikeshare");
+  if (shares && !transit.some((c) => BIKESHARE_CREDITS.has(c))) more.push("Capital Bikeshare");
+  // Once each: docks from OpenStreetMap add nothing to the map's own credit.
+  for (const credit of more) if (credit && !credits.some((c) => c.includes(credit))) credits.push(credit);
   return credits;
 }
 
@@ -210,6 +207,11 @@ export function laterTripsNote(): string {
   );
 }
 
+/** The system whose own live map to open, where the plan has no counts of it (Richmond's). */
+export function liveMapOf(plan: BikesharePlan): OperatorInfo | null {
+  return (plan.counts_published === false && KNOWN_OPERATORS.find((o) => o.id === plan.operator && o.live_map)) || null;
+}
+
 /**
  * The plan's notes by where they are said (core/bikeshare.py note_kinds): `shown`, what changes the choice, one short
  * line each, never folded; `detail`, why the plan is as it is. An older plan's come with no kind: all shown, as written.
@@ -219,10 +221,15 @@ export function bikeshareNotes(plan: BikesharePlan): { shown: string[]; detail: 
   if (!plan.note_kinds) return { shown: [...plan.notes, ...later], detail: [] };
   const shown: string[] = [];
   const detail: string[] = [];
-  if (plan.availability !== "live") shown.push(plan.availability === "stale" ? t("Counts may be out of date") : t("Bike and dock counts unknown"));
+  const uncounted = plan.counts_published === false;
+  if (plan.availability !== "live" && !uncounted) shown.push(plan.availability === "stale" ? t("Counts may be out of date") : t("Bike and dock counts unknown"));
   plan.notes.forEach((note, i) => {
     const kind = plan.note_kinds?.[i];
-    if (kind === "counts") return;
+    if (kind === "counts") {
+      // "We have no live counts for Hershey Bike Share. No bike or space when you get there? Press Dock not working.", in the rider's language already.
+      if (uncounted) shown.push(note);
+      return;
+    }
     if (kind === "walk_instead" && plan.walk_instead) {
       const { duration_s } = plan.walk_instead;
       const time = formatDuration(duration_s);
@@ -248,7 +255,8 @@ export function laterHeading(stop: number): string {
 export function endingChoices(plan: BikesharePlan): { offered: BikeshareEnding[]; declined: BikeshareEnding[] } {
   return {
     offered: plan.endings.filter((e) => e.offered),
-    declined: plan.endings.filter((e) => !e.offered && e.reason !== "classic_bikes_end_at_docks"),
+    // A system whose bikes all go back to a dock has no such ending to explain; one asked for has said why in the notes.
+    declined: plan.endings.filter((e) => !e.offered && e.reason !== "classic_bikes_end_at_docks" && e.reason !== "docks_only" && !plan.notes.includes(e.reason_text ?? "")),
   };
 }
 

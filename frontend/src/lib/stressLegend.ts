@@ -22,6 +22,8 @@ import {
   FACILITIES,
   darkMapOn,
   facilityColour,
+  FAR_MAX_ZOOM,
+  farLine,
   LEGEND_SWATCH_PX,
   MTB_TRAILS_ROUTABLE,
   MTB_TRAIL,
@@ -147,8 +149,9 @@ export function stressZoomHint(zoom: number | null): string {
     `Below zoom ${LONG_TRAILS_MAX_ZOOM}: only named trails and the main corridors. ${ROUTE_AT_EVERY_ZOOM} ${everyTrailFrom(quiet)} ` +
     `Busy roads (LTS 3 and up), quiet streets and footways: from zoom ${quiet}, busy roads faint until zoom ${SOLID_MIN_ZOOM}. ` +
     `In dense cities, zoom ${CITY_LADDER.major}: paths, protected lanes, popular corridors, long calm streets and their links. ` +
-    `In dense cities, zoom ${CITY_LADDER.lane}: painted lanes. In dense cities, zoom ${CITY_LADDER.street}: every other street and path. ${SIDEWALKS_NOTE} ` +
+    `In dense cities, zoom ${CITY_LADDER.lane}: streets with painted lanes. In dense cities, zoom ${CITY_LADDER.street}: every other street and path. ${SIDEWALKS_NOTE} ` +
     `A busy road beside its bike lane or path: from zoom ${BESIDE_ROAD_MIN_ZOOM}, faint. Alleys: from zoom ${ALLEY_MIN_ZOOM}, faint. ` +
+    (accessibilityOn() ? "" : `Bike lane edges and surface marks: from zoom ${FAR_MAX_ZOOM}. `) +
     `Not marked: expressways and other roads closed to bikes, and streets with no stress rating. ` +
     `Not drawn: most roads inside cemeteries, parking lots, military bases, airports, secure sites and gated communities. ` +
     `Below zoom ${min}: nothing.`;
@@ -453,8 +456,16 @@ export function MtbLevelSwatch({ shape, strong }: { shape: MtbLevel; strong: boo
 
 type Facility = (typeof FACILITIES)[number];
 
+/** A facility's swatch while the map draws it as one solid line (stressStyle.js FAR_MAX_ZOOM, 2026-12-27), or null: as the map has it, so the key needs no words on it. */
+const farSwatch = (facility: Facility, zoom: number | null, className?: string) => {
+  const far = zoom !== null && zoom < FAR_MAX_ZOOM ? farLine(facility) : null;
+  return far && h("svg", { width: SVG_WIDTH, height: 14, "aria-hidden": "true", className }, line(7, far.color, far.width));
+};
+
 /** A facility's swatch: its rails, with the casing of LTS 1's line over them. */
-export function FacilitySwatch({ facility, rails, casing }: { facility: Facility; rails: number; casing: number }): ReactElement {
+export function FacilitySwatch({ facility, rails, casing, zoom = null }: { facility: Facility; rails: number; casing: number; zoom?: number | null }): ReactElement {
+  const far = farSwatch(facility, zoom);
+  if (far) return far;
   return h(
     "svg",
     { width: SVG_WIDTH, height: 14, "aria-hidden": "true" },
@@ -468,7 +479,9 @@ export function FacilitySwatch({ facility, rails, casing }: { facility: Facility
 const GO_FACILITY_SCALE = 1.4;
 
 /** Go's swatch for a bike facility (2026-12-24): its edges on LTS 1's line, as the map draws them. */
-function GoFacilitySwatch({ facility, tier, widths }: { facility: Facility; tier: Tier; widths: ReturnType<typeof legendWidths> }): ReactElement {
+function GoFacilitySwatch({ facility, tier, widths, zoom }: { facility: Facility; tier: Tier; widths: ReturnType<typeof legendWidths>; zoom: number | null }): ReactElement {
+  const far = farSwatch(facility, zoom, `go-facility-${facility.facility}`);
+  if (far) return far;
   const rails = widths.rails[facility.facility];
   const height = Math.ceil(rails * GO_FACILITY_SCALE);
   const at = (stroke: string, width: number, dash?: readonly number[] | null) => line(height / 2, stroke, width * GO_FACILITY_SCALE, dashPx(dash, width * GO_FACILITY_SCALE));
@@ -789,7 +802,7 @@ export function StressLegend({
         "facilities",
         [
           ...FACILITIES.filter((facility) => facilities.has(facility.facility) || faded.facilities.includes(facility.facility)).map((facility) =>
-            toggle(faded, "facilities", facility.facility, h(FacilitySwatch, { facility, rails: widths.rails[facility.facility], casing: widths.facilityCasing }), facility.short, facility.label, describedBy),
+            toggle(faded, "facilities", facility.facility, h(FacilitySwatch, { facility, rails: widths.rails[facility.facility], casing: widths.facilityCasing, zoom }), facility.short, facility.label, describedBy),
           ),
           // Sharrows are no facility: said in the row, not a note of its own.
           toggle(faded, "facilities", "none", lts1, "None", NONE_FACILITY_LEGEND, describedBy),
@@ -856,7 +869,7 @@ export function GoMapKey({ stations, stationColours, levels = true, zoom = null 
       { className: "legend go-key" },
       ...(levels ? FACILITIES : []).map((facility) => {
         const words = GO_KEY_FACILITIES[facility.facility];
-        return row(facility.facility, h(GoFacilitySwatch, { facility, tier: all[0], widths }), words, words);
+        return row(facility.facility, h(GoFacilitySwatch, { facility, tier: all[0], widths, zoom }), words, words);
       }),
       stations
         ? row(

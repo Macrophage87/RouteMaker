@@ -33,6 +33,7 @@ import {
   legend,
   FACILITIES,
   facilityLayers,
+  farLayers,
   CASING_EXTRA_PX,
   relativeLuminance,
   contrastRatio,
@@ -257,6 +258,10 @@ test("the overlay is added casings first: every casing under every tier", () => 
   const halves = halfStepLayers("s").map((l) => l.id);
   const gaps = gapLayers("s").map((l) => l.id);
   const unknown = unknownSurfaceLayers("s").map((l) => l.id);
+  // The zoomed-out look (2026-12-27), over the lines it stands in for: edges, lines, protected lanes, then the main paths on top.
+  const far = farLayers("s").map((l) => l.id);
+  assert.deepEqual(far, ["stress-casing-far", "stress-far", "facility-protected-far", "facility-path-far"]);
+  assert.deepEqual(ids.slice(ids.indexOf(far[0]), ids.indexOf("trail-name")), far);
   assert.deepEqual(unknown, ["stress-unknown-casing", "stress-unknown"], "the surface-unknown trail's edge, then its line (OWNER-DECISIONS 376)");
   assert.deepEqual(gaps, ["stress-gap-2", "stress-gap-3", "stress-gap-4", "stress-gap-5"], "LTS 2's own gap colour (OWNER-DECISIONS 356), and what fills a busy road's ring of an edge (2026-12-24)");
   const rings = [...ringLayers("s"), ...halfRingLayers("s")].map((l) => l.id);
@@ -289,7 +294,7 @@ test("the overlay is added casings first: every casing under every tier", () => 
   assert.deepEqual(ids.slice(-mass.length - 4, -mass.length - 3), trailNames);
   const overview = mtbOverviewLayers("s").map((l) => l.id);
   assert.deepEqual(ids.slice(mtb.length, mtb.length + 1), overview, "Mountain Bike's zoomed-out line (2026-10-28), over the trail layer's and under every routable line");
-  assert.deepEqual([...ids].sort(), [...mtb, ...overview, ...rings, ...rails, ...tiers, ...casings, ...gaps, ...unknown, ...marks, ...halves, ...trailNames, ...areas, ...signs, ...names, ...mass].sort(), "each layer once");
+  assert.deepEqual([...ids].sort(), [...mtb, ...overview, ...rings, ...rails, ...tiers, ...casings, ...gaps, ...unknown, ...marks, ...halves, ...far, ...trailNames, ...areas, ...signs, ...names, ...mass].sort(), "each layer once");
   // A half step's outline under its dash, both over every tier line (458).
   for (let tier = 1; tier <= 4; tier++) assert.ok(ids.indexOf(`stress-half-outline-${tier}`) < ids.indexOf(`stress-half-${tier}`));
   // The mountain-bike layer under everything, so every routable line draws over it.
@@ -417,10 +422,13 @@ test("an unknown tier's rails still show beyond the casing", () => {
 // weekends only" (OWNER-DECISIONS 67).
 function drawnBy(when, properties) {
   return stressOverlayLayers("stress", when)
-    .filter((layer) => draws(layer, properties))
+    .filter((layer) => shownAt(layer, 14) && draws(layer, properties))
     .map((layer) => layer.id)
     .sort();
 }
+
+/** Whether a layer's own zooms cover this one (the zoomed-out look ends at FAR_MAX_ZOOM, 2026-12-27; farLook.test.ts holds it). */
+const shownAt = (layer, zoom) => zoom >= (layer.minzoom ?? 0) && zoom < (layer.maxzoom ?? 24);
 
 // A path of known (paved) surface: the surface-unknown one is drawn as its own (OWNER-DECISIONS 376).
 const ASPATH = ["facility-path", "stress-1", "stress-casing-1"];
@@ -499,7 +507,7 @@ test("stressFilters covers every overlay layer, and a style with them validates"
 function drawnAtZoom(properties, zoom) {
   const out = {};
   for (const layer of stressOverlayLayers("stress")) {
-    if (!draws(layer, properties, zoom)) continue;
+    if (!shownAt(layer, zoom) || !draws(layer, properties, zoom)) continue;
     const opacity = paintValue(layer, "line-opacity", properties, zoom);
     if (opacity > 0) out[layer.id] = { opacity, width: paintValue(layer, "line-width", properties, zoom) };
   }
@@ -519,7 +527,8 @@ test("busy roads are faint at z12-13 and solid from z14; quiet streets and paths
   // "Show them faintly" (76), then "Make solid at 14" (77).
   assert.equal(SOLID_MIN_ZOOM, 14);
   for (const tier of [3, 4, 5]) {
-    const f = { tier };
+    // A street in a city grid that is a top corridor: a plain one is fainter still zoomed out (2026-12-27).
+    const f = { tier, popular: 3 };
     const faint = drawnAtZoom(f, 12)[`stress-${tier}`];
     const solid = drawnAtZoom(f, 14)[`stress-${tier}`];
     const shape = STRESS_TIERS.find((t) => t.tier === tier);
@@ -550,7 +559,8 @@ test("a busy road beside a separately mapped bike lane is hidden until z15 and t
   const track = { tier: 1, facility: "protected", trail: true, unpaved: false };
   for (const zoom of [10, 12, 14]) {
     const lines = drawnAtZoom(track, zoom);
-    assert.deepEqual(Object.keys(lines).sort(), ["facility-protected", "stress-1", "stress-casing-1"]);
+    // One solid line zoomed out (2026-12-27), its rails and level closer in.
+    assert.deepEqual(Object.keys(lines).sort(), zoom < 13.5 ? ["facility-protected-far"] : ["facility-protected", "stress-1", "stress-casing-1"]);
     for (const line of Object.values(lines)) assert.equal(line.opacity, 1);
   }
 });
