@@ -27,6 +27,10 @@ read by hand.
   (`like_counts`), and the rater is given each way's count, never a range; the spot's other
   ways are split off into items of their own by count (`count_groups`), each keyed by its
   first way, so each is rated and none is lost (the count split off is logged).
+- **Batches.** The owner, 2026-12-27: "Also do a batch submission". A night's roads are asked as
+  one batch for the rater and one for the skeptic, at half price (`core.rerate_batch`), waited for
+  until `BUDGET_S`. A batch still out then is kept in the state and gone on with the next night,
+  before any new road is asked about.
 - **Drafts.** Each answer is a `RerateDraft`: `agreed` where the skeptic agrees, `disputed`
   where not or where the answer could not be a loadable row (a closed road, or a note the loader
   refuses: `note_problem`). A newer draft supersedes the older open ones it wholly covers, and
@@ -39,14 +43,16 @@ read by hand.
   `manage.py rerate_drafts --export` takes them to home.
 - **Cost.** At most `ROADS_PER_NIGHT` roads a night and `MONTH_CAP_USD` a calendar month, both
   our defaults (unmeasured); the spend is counted from each answer's own usage (`PRICES`) and
-  said in the run line. A road whose asks fail is tried again the next night, after
+  said in the run line; new roads are taken only while the month has `ROAD_USD` left for each. A
+  road whose asks fail is tried again the next night, after
   `ASK_TRIES` nights behind the others, and is counted in the run line. An outage is not the
-  road's failure (`_service_down`).
+  road's failure (`rerate_batch.service_down`).
 - **Off** where the worker has no Claude credentials (`closure_agent.credentials`); agreed
   drafts are still applied.
 
-Kept in one `BikeshareFeedCache` row (`KEY`), saved after every road: the month's spend, the
-tries of roads whose asks failed, and when each unsettled way may be read again.
+Kept in one `BikeshareFeedCache` row (`KEY`), saved after every step: the month's spend, the
+roads being asked about with the answers so far, the tries of roads whose asks failed, and when
+each unsettled way may be read again.
 docs/OPERATIONS.md, "The re-rate agent on the worker".
 """
 
@@ -55,6 +61,7 @@ from __future__ import annotations
 import hashlib
 import json
 import logging
+import os
 import re
 import time
 import urllib.parse
@@ -63,17 +70,19 @@ from dataclasses import dataclass, field
 from datetime import datetime, timedelta
 from pathlib import Path
 
-from django.db import connection
+from django.db import connection, transaction
 from django.utils import timezone
 
 from . import (
     closure_agent,
     rated_facts_live,
     rating_feed,
+    rerate_batch,
     rerate_triage,
     stress_edits,
     stress_review,
 )
+from .junction_batch import Caller, as_caller
 from .models import BikeshareFeedCache, Override, RerateDraft, ReviewItem, ReviewRuling
 
 log = logging.getLogger(__name__)
@@ -88,6 +97,9 @@ ASK_TIMEOUT_S = 180.0
 # the owner's API credits (he has $200 a month, 2026-11-28) with room for the closure agent.
 ROADS_PER_NIGHT = 150
 MONTH_CAP_USD = 60.0
+# What a road may cost, both asks: the beta's mean at full price, 599 roads to 2026-12-27. As a
+# batch it should be about half.
+ROAD_USD = 0.02
 ASK_TRIES = 3
 SETTLE_DAYS = 14
 # The most agreed drafts applied to the map a night (our default, unmeasured): the nightly
@@ -100,10 +112,9 @@ OSM_GAP_S = 1.0
 # How far back survey answers are read: every answer within it is weighed, and a spot whose
 # newest answers have a draft is not asked again (`RerateDraft.key`).
 SURVEY_DAYS = 120
-# The run's own budget, inside the task's deadline (config.procrastinate RERATE_AGENT_TIMEOUT_S,
-# 55 min): a road started just before it can take 2 reads (1 min) and 2 asks x 2 tries x
-# ASK_TIMEOUT_S (12 min), so
-# the last road ends before the deadline and its spend is saved (v0.34.0 review).
+# The run's own budget for reading and asking, inside the task's deadline (config.procrastinate
+# RERATE_AGENT_TIMEOUT_S, 55 min): an ask started just before it can take 2 tries x ASK_TIMEOUT_S.
+# What is not answered by then goes on the next night (`rerate_batch`).
 BUDGET_S = 40 * 60
 # When putting levels on the map stops, so the run ends and posts inside the deadline; what is left
 # goes on the next night. On 2026-12-27 it had no end and the run was cut off at 55 min.
@@ -111,9 +122,9 @@ APPLY_UNTIL_S = 48 * 60
 # How many drafts go on the map in one transaction (`stress_edits.together`; our default,
 # unmeasured).
 APPLY_AT_ONCE = 25
-# US dollars per million tokens: input, cache write (five minutes), cache read, output.
-# Anthropic's list prices for Claude Opus 5.5 (2026-11).
-PRICES = {MODEL: (4.0, 5.0, 0.20, 20.0)}
+# US dollars per million tokens: input, cache write (an hour), cache read, output. Anthropic's
+# list prices for Claude Opus 5.5 (2026-12); a batch is `rerate_batch.DISCOUNT` of them.
+PRICES = {MODEL: (4.0, 8.0, 0.20, 20.0)}
 OSM_WAY = "https://api.openstreetmap.org/api/0.6/way/{}.json"
 OVERPASS = "https://overpass-api.de/api/interpreter?"
 # What can draw traffic to a road, looked for within this far of it (our default, unmeasured).
@@ -190,9 +201,11 @@ def brief() -> str:
 
 
 def _system(task: str) -> list[dict]:
-    # The brief first and cached: every ask of the night reads the same words.
+    # The brief first and cached for an hour, as long as a batch may take: every ask reads the
+    # same words.
+    cached = {"type": "ephemeral", "ttl": "1h"}
     return [
-        {"type": "text", "text": brief(), "cache_control": {"type": "ephemeral"}},
+        {"type": "text", "text": brief(), "cache_control": cached},
         {"type": "text", "text": f"{DATA_ONLY}\n\n{task}"},
     ]
 
@@ -341,53 +354,55 @@ class Spend:
     usd: float = 0.0
     tokens: int = 0
 
-    def add(self, usage) -> float:
+    def add(self, usage, batched: bool = False) -> float:
         fresh = int(getattr(usage, "input_tokens", 0) or 0)
         wrote = int(getattr(usage, "cache_creation_input_tokens", 0) or 0)
         read = int(getattr(usage, "cache_read_input_tokens", 0) or 0)
         out = int(getattr(usage, "output_tokens", 0) or 0)
         price_in, price_write, price_read, price_out = PRICES[MODEL]
         usd = (fresh * price_in + wrote * price_write + read * price_read + out * price_out) / 1e6
+        usd *= rerate_batch.DISCOUNT if batched else 1.0
         self.usd += usd
         self.tokens += fresh + wrote + read + out
         return usd
 
 
-def _ask(
-    client, task: str, schema: dict, content: str, effort: str, spend: Spend
-) -> tuple[dict, float]:
-    response = client.beta.messages.create(
-        model=MODEL,
-        max_tokens=MAX_TOKENS,
-        betas=["server-side-fallback-2026-07-01"],
-        fallbacks="default",
-        system=_system(task),
-        messages=[{"role": "user", "content": content}],
-        output_config={"effort": effort, "format": {"type": "json_schema", "schema": schema}},
-    )
-    usd = spend.add(response.usage)
-    if response.stop_reason != "end_turn":
-        raise ValueError(f"the answer stopped ({response.stop_reason})")
-    # The last text: where one model declined and another went on, the answer is the second's.
-    answer = [b.text for b in response.content if b.type == "text"][-1]
-    return json.loads(answer), usd
+def _params(task: str, schema: dict, content: str, effort: str) -> dict:
+    return {
+        "model": MODEL,
+        "max_tokens": MAX_TOKENS,
+        "system": _system(task),
+        "messages": [{"role": "user", "content": content}],
+        "output_config": {"effort": effort, "format": {"type": "json_schema", "schema": schema}},
+    }
 
 
-def rate(road: Road, client, spend: Spend) -> dict:
-    """The rater's answer and the skeptic's, as a draft's fields."""
-    rated, usd = _ask(client, RATER_TASK, RATER_SCHEMA, road.text(), RATER_EFFORT, spend)
+def rater_params(road: dict) -> dict:
+    """The rater's question about a road of a job (`_prepared`)."""
+    return _params(RATER_TASK, RATER_SCHEMA, road["asked"], RATER_EFFORT)
+
+
+def skeptic_params(road: dict) -> dict:
+    """The skeptic's, on the rater's answer (`road["rate"]`)."""
     said = (
-        f"{road.text()}\n\nThe rater's answer:\n<rating>\n"
-        f"{json.dumps(rated, sort_keys=True)}\n</rating>"
+        f"{road['asked']}\n\nThe rater's answer:\n<rating>\n"
+        f"{json.dumps(road['rate'], sort_keys=True)}\n</rating>"
     )
-    risks = fact_risks(road)
-    if risks:
+    if road["risks"]:
         # A second look by fact risk: the skeptic is told which facts to weigh by name.
         said += (
             "\n\nCheck the level against these facts in particular, and that the answer's "
-            "`why` states them as the facts above give them: " + "; ".join(risks) + "."
+            "`why` states them as the facts above give them: " + "; ".join(road["risks"]) + "."
         )
-    checked, more = _ask(client, SKEPTIC_TASK, SKEPTIC_SCHEMA, said, SKEPTIC_EFFORT, spend)
+    return _params(SKEPTIC_TASK, SKEPTIC_SCHEMA, said, SKEPTIC_EFFORT)
+
+
+STAGES = (("rate", rater_params), ("check", skeptic_params))
+
+
+def answered(road: dict) -> dict:
+    """The rater's answer and the skeptic's, as a draft's fields."""
+    rated, checked = road["rate"], road["check"]
     agreed = bool(checked.get("agree")) and checked.get("level") == rated["level"]
     why = rated["why"].strip()[:2000]
     refused = note_problem(rated["level"], why)
@@ -402,7 +417,7 @@ def rate(road: Road, client, spend: Spend) -> dict:
         "skeptic_level": checked.get("level") or "",
         "skeptic_why": skeptic_why,
         "status": RerateDraft.Status.AGREED if agreed else RerateDraft.Status.DISPUTED,
-        "cost_usd": round(usd + more, 4),
+        "cost_usd": round(road["usd"], 4),
     }
 
 
@@ -437,19 +452,22 @@ def _old_why(row: Override | None) -> str:
     return str(value.get("public_note") or row.evidence or "")[:1500]
 
 
+def ruled_on() -> set[str]:
+    """The keys of the facts_changed roads somebody ruled on, as Review reads them
+    (`stress_review._standing`): an undone ruling is gone, and any ruling stands only for the
+    inputs it was made on (a level set there stores its facts, so the road comes back only when
+    they move again)."""
+    ruled = ReviewRuling.objects.filter(
+        queue=ReviewItem.Queue.FACTS_CHANGED, undone_at__isnull=True
+    ).values_list("osm_way_id", "inputs")
+    return {f"f:{way}:{inputs}" for way, inputs in ruled}
+
+
 def changed_roads(schema: str) -> list[Road]:
     """The facts_changed queue's roads nobody has ruled on and no draft has answered, the most
     worth asking about first (`core.rerate_triage`)."""
     queue = ReviewItem.Queue.FACTS_CHANGED
-    # As Review reads them (`stress_review._standing`): an undone ruling is gone, and any ruling
-    # stands only for the inputs it was made on (a level set there stores its facts, so the road
-    # comes back only when they move again).
-    standing: dict[int, set] = {}
-    for way, inputs in ReviewRuling.objects.filter(queue=queue, undone_at__isnull=True).values_list(
-        "osm_way_id", "inputs"
-    ):
-        standing.setdefault(way, set()).add(inputs)
-    done = set(RerateDraft.objects.values_list("key", flat=True))
+    done = ruled_on() | set(RerateDraft.objects.values_list("key", flat=True))
     out = []
     worth: dict[str, float] = {}
     items = (
@@ -459,8 +477,7 @@ def changed_roads(schema: str) -> list[Road]:
     )
     for item in items.iterator(chunk_size=500):
         key = f"f:{item.osm_way_id}:{item.inputs}"
-        ruled = standing.get(item.osm_way_id, set())
-        if key in done or item.inputs in ruled:
+        if key in done:
             continue
         changed = item.reason.removeprefix("Facts changed since rated: ")
         worth[key] = rerate_triage.worth(changed, item.new_step, item.length_m)
@@ -634,21 +651,6 @@ def _tries_key(key: str) -> str:
     return hashlib.md5(key.encode(), usedforsecurity=False).hexdigest()[:16]
 
 
-def _service_down(error: Exception) -> bool:
-    """Whether an ask failed for want of the service (no connection, a refused sign-in, a rate
-    limit, a server error), which any other road's would have too."""
-    import anthropic
-
-    if isinstance(error, anthropic.APITimeoutError):
-        return False  # may be this road's own: a long answer
-    status = getattr(error, "status_code", None) or 0
-    return (
-        isinstance(error, (ConnectionError, anthropic.APIConnectionError))
-        or status in (401, 403, 429)
-        or status >= 500
-    )
-
-
 def run(
     client=None,
     get_json=None,
@@ -678,6 +680,14 @@ def _run(client, get_json, now: datetime, clock, sleep, tally: Tally) -> str:
     def late() -> bool:
         return clock() - started > APPLY_UNTIL_S
 
+    def asked_long_enough() -> bool:
+        return clock() - started > BUDGET_S
+
+    def wait_for_token(seconds: float) -> None:
+        if asked_long_enough():
+            raise ConnectionError("out of time waiting for a new sign-in")
+        sleep(seconds)
+
     if client is None and not closure_agent.credentials():
         # Drafts already agreed still reach the map: applying them asks nothing of Claude.
         tally.off = True
@@ -686,7 +696,16 @@ def _run(client, get_json, now: datetime, clock, sleep, tally: Tally) -> str:
     if client is None:
         import anthropic
 
-        client = anthropic.Anthropic(timeout=ASK_TIMEOUT_S, max_retries=1)
+        # A token file is good for one sign-in: refused, it waits for the next (`Caller`).
+        caller = Caller(
+            lambda: anthropic.Anthropic(timeout=ASK_TIMEOUT_S, max_retries=1),
+            token_file=os.environ.get("ANTHROPIC_IDENTITY_TOKEN_FILE", "").strip() or None,
+            sleep=wait_for_token,
+            log=log.info,
+            windows=[],
+        )
+    else:
+        caller = as_caller(client)
     get_json = get_json or closure_agent._osm_getter()
     schema = stress_edits.live_schema()
     state = _state()
@@ -703,8 +722,17 @@ def _run(client, get_json, now: datetime, clock, sleep, tally: Tally) -> str:
     # Applied first, so the rating's time budget can never starve it (v0.46.0 review); tonight's
     # own agreed drafts are applied after the rating while time is left.
     apply_agreed(schema, now, tally, late)
-    done = set(RerateDraft.objects.values_list("key", flat=True))
-    roads = survey_roads(schema, now.date(), done) + changed_roads(schema)
+    # The roads being asked about, with their answers so far: last night's, where its batch was
+    # still out.
+    job: dict = state.get("job") or {"roads": []}
+    job.pop("first", None)  # the brief is out of the cache by now
+    ruled = ruled_on()  # since it was picked
+    job["roads"] = [road for road in job["roads"] if road["key"] not in ruled]
+    asking = {road["key"] for road in job["roads"]}
+    done = asking | set(RerateDraft.objects.values_list("key", flat=True))
+    roads = survey_roads(schema, now.date(), done)
+    roads += [road for road in changed_roads(schema) if road.key not in asking]
+    listed = len(asking) + len(roads)
 
     def failing(road: Road) -> bool:
         return tries.get(_tries_key(road.key), 0) >= ASK_TRIES
@@ -714,22 +742,72 @@ def _run(client, get_json, now: datetime, clock, sleep, tally: Tally) -> str:
     made = {"agreed": 0, "disputed": 0}
     waiting = failed = capped = osm_reads = 0
     settle = now - timedelta(days=SETTLE_DAYS)
-    asked = 0
+    asked = len(asking)
     unseen = misses = 0  # roads rated without their places; reads failed in a row
 
     def save() -> None:
-        # After every road, so a run cut short still counts what it spent.
-        state.update(spent_usd=round(spent + spend.usd, 4), tries=tries, settle_until=until)
+        # After every step, so a run cut short still counts what it spent and goes on from there.
+        state.update(
+            spent_usd=round(spent + spend.usd, 4),
+            tries=tries,
+            settle_until=until,
+            job=job if job["roads"] else None,
+        )
         _save(state)
         tally.rated, tally.disputed = sum(made.values()), made["disputed"]
         tally.failed = failed
         tally.usd, tally.month_usd = spend.usd, spent + spend.usd
 
+    def lost(road: dict, error: Exception) -> None:
+        nonlocal failed
+        log.info("re-rate agent: way %s failed (%s)", road["way"], type(error).__name__)
+        tries[_tries_key(road["key"])] = tries.get(_tries_key(road["key"]), 0) + 1
+        failed += 1
+
+    def finish() -> bool:
+        """Ask the job's questions and keep its drafts; whether every road was answered."""
+        nonlocal failed, job
+        over = False
+        try:
+            over = all(
+                rerate_batch.ask_all(
+                    job,
+                    stage,
+                    params_of,
+                    caller,
+                    spend=spend,
+                    save=save,
+                    late=asked_long_enough,
+                    sleep=sleep,
+                    failed=lost,
+                )
+                for stage, params_of in STAGES
+            )
+        except rerate_batch.Unreachable as error:
+            log.info("re-rate agent: the service is down (%s)", error)
+            if not job.get("batch") and not any("rate" in road for road in job["roads"]):
+                # Nothing asked yet: listed again with the facts of the day.
+                failed += len(job["roads"])
+                job = {"roads": []}
+        with transaction.atomic():
+            for road in [road for road in job["roads"] if "check" in road]:
+                job["roads"].remove(road)
+                try:
+                    fields = answered(road)
+                except Exception as error:  # noqa: BLE001 - an answer that cannot be read
+                    lost(road, error)
+                    continue
+                made[_keep(road, fields, schema)] += 1
+                tries.pop(_tries_key(road["key"]), None)
+            save()
+        return over
+
+    # Last night's first; while its batch is still out no new road is taken.
+    free = finish() if job["roads"] else True
+    room = min(ROADS_PER_NIGHT, int((MONTH_CAP_USD - spent - spend.usd) / ROAD_USD))
+    picked: list[dict] = []
     for road in roads:
-        if asked >= ROADS_PER_NIGHT or spent + spend.usd >= MONTH_CAP_USD:
-            capped += 1
-            continue
-        if clock() - started > BUDGET_S:
+        if not free or len(picked) >= room or asked_long_enough():
             capped += 1
             continue
         if road.source == RerateDraft.Source.FACTS_CHANGED:
@@ -757,48 +835,55 @@ def _run(client, get_json, now: datetime, clock, sleep, tally: Tally) -> str:
                 misses += 1
                 log.info("re-rate agent: places not read (%s)", type(error).__name__)
         unseen += road.places is None
-        asked += 1
-        try:
-            fields = rate(road, client, spend)
-        except Exception as error:  # noqa: BLE001 - tried again the next night
-            log.info("re-rate agent: way %s failed (%s)", road.way, type(error).__name__)
-            if not _service_down(error):
-                tries[_tries_key(road.key)] = tries.get(_tries_key(road.key), 0) + 1
-            failed += 1
-            save()
-            continue
-        supersede(road.ways or [road.way], schema)
-        RerateDraft.objects.create(
-            key=road.key,
-            source=road.source,
-            osm_way_id=road.way,
-            ways=road.ways,
-            name=road.name[:200],
-            old_step=road.old_step,
-            old_adjustment=_adjustment(road.way),
-            was={str(w): getattr(_pinned(w), "value", None) for w in road.ways or [road.way]},
-            asked=road.text(),
-            facts=stored_facts(schema, road.way),
-            **fields,
-        )
-        made[fields["status"]] += 1
-        tries.pop(_tries_key(road.key), None)
-        save()
+        picked.append(_prepared(road, schema))
+    if picked:
+        asked += len(picked)
+        job = {"roads": picked}
+        finish()
     save()
-    tally.later = waiting + capped
+    tally.later = waiting + capped + len(job["roads"])
     apply_agreed(schema, now, tally, late)
     week = f" | {week_line(now)}" if now.weekday() == 0 else ""
     often = sum(map(failing, roads))
     given_up = f" ({often} failed {ASK_TRIES} times or more)" if often else ""
+    still_out = f" {len(job['roads'])} still being asked about;" if job["roads"] else ""
     return (
-        f"asked {asked} of {len(roads)} roads: {made['agreed']} agreed,"
+        f"asked {asked} of {listed} roads: {made['agreed']} agreed,"
         f" {made['disputed']} disputed,"
         f" {failed} failed{given_up}, {waiting} waiting for a settled edit,"
-        f" {capped} held for the caps;"
+        f" {capped} held for the caps;{still_out}"
         f"{f' {unseen} rated without the places along them;' if unseen else ''}"
         f" ${spend.usd:.2f} tonight ({spend.tokens:,} tokens), ${spent + spend.usd:.2f} in {month}"
         f" of ${MONTH_CAP_USD:.0f}; {tally.line()}{week}"
     )
+
+
+def _prepared(road: Road, schema: str) -> dict:
+    """A road as its job keeps it: what is asked, and what its draft will hold."""
+    ways = road.ways or [road.way]
+    return {
+        "key": road.key,
+        "source": road.source,
+        "way": road.way,
+        "ways": ways,
+        "name": road.name[:200],
+        "old_step": road.old_step,
+        "old_adjustment": _adjustment(road.way),
+        "was": {str(w): getattr(_pinned(w), "value", None) for w in ways},
+        "asked": road.text(),
+        "facts": stored_facts(schema, road.way),
+        "risks": fact_risks(road),
+    }
+
+
+def _keep(road: dict, fields: dict, schema: str) -> str:
+    """The draft of a road both have answered (`answered`); its status."""
+    supersede(road["ways"], schema)
+    same = ("key", "source", "ways", "name", "old_step", "old_adjustment", "was", "asked", "facts")
+    draft = RerateDraft.objects.create(
+        osm_way_id=road["way"], **{name: road[name] for name in same}, **fields
+    )
+    return draft.status
 
 
 def supersede(ways: list[int], schema: str | None = None) -> None:

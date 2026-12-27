@@ -7963,6 +7963,14 @@ Claude credentials (Workload Identity Federation, above), and is off where the w
   the api image carries for this) and the road: its level and the reason it was given, what
   changed, the road panel's facts from the live table, and riders' answers. A second ask, the
   skeptic, checks the answer. Both are blind to agency ratings.
+- **Batches (v0.53.0).** The owner, 2026-12-27: "Also do a batch submission". A night's roads are
+  asked as two batches (Message Batches API, half price; `core.rerate_batch`), one for the raters
+  and one for the skeptics, with the same questions, model and effort as before. The first road of
+  each goes directly, so that the batch finds the brief in the prompt cache; so does a road the
+  batch's model declines. Each batch is looked at every 30 s (our default, unmeasured) until 40 min
+  into the run (`BUDGET_S`). One still out then is kept in the agent's state row (`job`), the run
+  line says "N still being asked about", and the next night goes on with it before it takes new
+  roads. A road ruled on in Review meanwhile is left out.
 - **Drafts.** Each answer is a `RerateDraft` row: `agreed` where the skeptic agrees, `disputed`
   where not, or where the answer could not be loaded (a closed road, or a note over 200
   characters or about a neighbourhood's people). A newer draft supersedes older open ones it
@@ -7988,9 +7996,11 @@ Claude credentials (Workload Identity Federation, above), and is off where the w
   make one. Each gives the road's name or route number, what changed, and the old and new evidence.
   A level kept the same, or put back after a map update, is not a change. A failed post is not tried
   again; the run line says "not posted to Discord".
-- **Caps.** At most `ROADS_PER_NIGHT` (150) roads a night and `MONTH_CAP_USD` ($60) a calendar
-  month, both our defaults, unmeasured. The spend is counted from each answer's own usage at
-  Opus 5.5's list prices and said in the run line, with the month's total. A road whose asks fail
+- **Caps.** At most `ROADS_PER_NIGHT` (150) new roads a night and `MONTH_CAP_USD` ($60) a calendar
+  month, both our defaults, unmeasured, and only as many as the month has $0.02 (`ROAD_USD`) left
+  for: the cost of a road on the beta before batches (599 roads to 2026-12-27). The spend is
+  counted from each answer's own usage at Opus 5.5's list prices, half in a batch, and said in
+  the run line, with the month's total. A road whose asks fail
   is tried again the next night, after three failures behind the others (the run line says how
   many: "failed 3 times or more"). An outage, a refused sign-in or a rate limit is not counted
   against the road.
