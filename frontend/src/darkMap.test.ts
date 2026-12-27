@@ -542,7 +542,7 @@ function fakeMap(ids: readonly string[]) {
 }
 
 test("the switch is in place: the base paint, the sprite, the root's class, the overlay's colours by the palette's repaint, and back", () => {
-  const ids = [...(basemapLayers("light") as Array<{ id: string }>).map((l) => l.id), "coverage-mask", "coverage-edge", "route-casing", "stress-lts1"];
+  const ids = [...(basemapLayers("light") as Array<{ id: string }>).map((l) => l.id), "coverage-sea", "coverage-land", "coverage-mask", "coverage-edge", "route-casing", "stress-lts1"];
   const map = fakeMap(ids);
   const classes = new Set<string>();
   const root = { classList: { toggle: (name: string, on: boolean) => (on ? classes.add(name) : classes.delete(name)) } };
@@ -559,6 +559,8 @@ test("the switch is in place: the base paint, the sprite, the root's class, the 
     assert.deepEqual(map.sprites, [spriteFor("https://x.example", "dark")]);
     assert.ok(classes.has(MAP_DARK_CLASS));
     assert.equal(map.paint.get("earth|fill-color"), flavourColours("dark").earth);
+    assert.equal(map.paint.get("coverage-land|fill-color"), flavourColours("dark").earth);
+    assert.equal(map.paint.get("coverage-sea|fill-color"), flavourColours("dark").water);
     assert.equal(map.paint.get("coverage-mask|fill-color"), MASK_DARK);
     // Nothing the base map does not have is touched: the route and the stress lines are the palette's.
     assert.ok(![...map.paint.keys()].some((k) => k.startsWith("route-") || k.startsWith("stress-")));
@@ -569,6 +571,8 @@ test("the switch is in place: the base paint, the sprite, the root's class, the 
     assert.equal(darkMapOn(), false);
     assert.equal(told, 2);
     assert.equal(map.paint.get("earth|fill-color"), flavourColours("light").earth);
+    assert.equal(map.paint.get("coverage-land|fill-color"), flavourColours("light").earth);
+    assert.equal(map.paint.get("coverage-sea|fill-color"), flavourColours("light").water);
     assert.equal(map.paint.get("coverage-mask|fill-color"), coverageMaskLayers()[0].paint["fill-color"]);
     assert.ok(!classes.has(MAP_DARK_CLASS));
     assert.equal(map.sprites.at(-1), spriteFor("https://x.example", "light"));

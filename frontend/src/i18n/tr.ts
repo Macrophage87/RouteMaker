@@ -3011,12 +3011,11 @@ export const CATALOG: Readonly<Record<string, string>> = {
   "They update when the map does.": "Harita güncellenince onlar da güncellenir.",
   // Layers' map views (lib/mapViews.ts, 2026-12-26).
   "Show on the map": "Haritada göster",
-  "Standard": "Standart",
   "Simple": "Sade",
   "Trails": "Patikalar",
   "Training": "Antrenman",
   "Sightseeing": "Gezi",
-  "My map": "Haritam",
+  "My layers": "Katmanlarım",
   "Choose layers": "Katman seç",
   "{n} on": "{n} açık",
   "{name} is on.": "{name} açık.",

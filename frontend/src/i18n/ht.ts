@@ -3011,12 +3011,11 @@ export const CATALOG: Readonly<Record<string, string>> = {
   "They update when the map does.": "Yo mete ajou lè kat la chanje.",
   // Layers' map views (lib/mapViews.ts, 2026-12-26).
   "Show on the map": "Montre sou kat la",
-  "Standard": "Estanda",
   "Simple": "Senp",
   "Trails": "Santye",
   "Training": "Antrennman",
   "Sightseeing": "Vizit touris",
-  "My map": "Kat pa m",
+  "My layers": "Kouch mwen yo",
   "Choose layers": "Chwazi kouch yo",
   "{n} on": "{n} limen",
   "{name} is on.": "{name} limen.",
