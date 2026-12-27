@@ -3,7 +3,7 @@
  * counts as reached 150 m before it (lib/onBoard.ts AT_STOP_M), so a ride started at the first fix near it was planned
  * from a moving train. Only fixes say it, never the clock: a few sure ones in a row that go no faster than a rider, or,
  * where the fixes stay rough between tall buildings, about a minute of those. Clear of the train's track, faster ones
- * will do: a rider who sets off at 18 mph; off a bus or ferry, which has no track to be clear of, those well past the stop, though no faster than 20 mph, as a bus may have gone on with them. (A train standing or creeping short of the stop looks like a rider: not told apart.)
+ * will do: a rider who sets off at 18 mph; off a bus or ferry, which has no track to be clear of, those well past the stop, though no faster than 20 mph, as a bus may have gone on with them, and by the stop only a walker's pace. (A train standing or creeping short of the stop looks like a rider: not told apart.)
  */
 import { haversineM, type LonLat } from "./geo.ts";
 import { OFF_FIXES, OFF_MS, OFF_SURE_M, POOR_FIX_M, lineAlong, snap, type RideFix } from "./navigate.ts";
@@ -14,6 +14,14 @@ import { CARRIED_SPEED_MS } from "./stationQuiet.ts";
 export const TRAIN_SPEED_MS = 6.7;
 /** Well past a bus's or ferry's stop, faster than this (about 20 mph) may be the bus gone on with the rider. Our default, unmeasured. */
 export const PAST_STOP_SPEED_MS = 8.9;
+/**
+ * Off a bus, its walk, or the ride after it, begins at walking pace (WALK_PACE_MS) within OFF_BUS_M of the stop, or after
+ * OFF_BUS_MS at that pace (put down elsewhere): not on a bus slowing for its stop, or held at a light before it. Our
+ * defaults, unmeasured.
+ */
+export const WALK_PACE_MS = 2.5;
+export const OFF_BUS_M = 15;
+export const OFF_BUS_MS = 20_000;
 /** Fixes that stay rough (worse than OFF_SURE_M, POOR_FIX_M or better) this long will do. Our default, unmeasured. */
 export const OFF_ROUGH_MS = 60_000;
 /** No fix for this long: the fixes before say nothing of now, and the count starts again. Our default, unmeasured. */
@@ -40,15 +48,21 @@ export function clearOfTrack(track: LonLat[] | null, fix: RideFix): boolean {
   return haversineM(back, fix.point) ** 2 < haversineM(back, end) ** 2 + at.offM ** 2 + haversineM(back, end) * at.offM;
 }
 
-/** The same off a bus or ferry: a sure fix more than STATION_QUIET_M from the stop to get off, which was reached before this counts. */
-function clearOfStop(stop: LonLat, fix: RideFix): boolean {
-  return fix.accuracyM <= OFF_SURE_M && haversineM(stop, fix.point) > STATION_QUIET_M;
+/** What fixes must be to be a rider's, off this train, bus or ferry: no faster than `most`, for at least `forMs`. */
+export interface OffRule {
+  most: number;
+  forMs: number;
 }
 
-/** The fastest a fix may be and still be a rider's, off this train, bus or ferry (`stop`, where they get off). */
-export function riderSpeed(rail: boolean, track: LonLat[] | null, stop: LonLat, fix: RideFix): number {
-  if (rail) return clearOfTrack(track, fix) ? CARRIED_SPEED_MS : TRAIN_SPEED_MS;
-  return clearOfStop(stop, fix) ? PAST_STOP_SPEED_MS : TRAIN_SPEED_MS;
+/**
+ * The rule for this fix; `stop`: where they get off. By a bus's or ferry's stop (STATION_QUIET_M), a walker's pace, as it
+ * goes no faster than a rider itself on the way in; well past it, a rider's.
+ */
+export function offRule(rail: boolean, track: LonLat[] | null, stop: LonLat, fix: RideFix): OffRule {
+  if (rail) return { most: clearOfTrack(track, fix) ? CARRIED_SPEED_MS : TRAIN_SPEED_MS, forMs: OFF_MS };
+  const fromStopM = haversineM(stop, fix.point);
+  if (fromStopM <= STATION_QUIET_M) return { most: WALK_PACE_MS, forMs: fromStopM <= Math.max(OFF_BUS_M, fix.accuracyM) ? OFF_MS : OFF_BUS_MS };
+  return { most: fix.accuracyM <= OFF_SURE_M ? PAST_STOP_SPEED_MS : TRAIN_SPEED_MS, forMs: OFF_MS };
 }
 
 /** Fixes in a row at no more than TRAIN_SPEED_MS: when they began and how many were sure; `from`: the one the speed is counted from. */
@@ -68,8 +82,8 @@ export interface OffTrain {
 
 export const OFF_TRAIN_START: OffTrain = { run: null, off: false };
 
-/** One fix; `near`: it is by the stop to get off, or past it (rideTrip.ts restNear); `clear`: `most`: the fastest it may be, more once clear of its track (clearOfTrack) or stop (clearOfStop). A fix worse than POOR_FIX_M counts for nothing. */
-export function offTrainStep(state: OffTrain, fix: RideFix, near: boolean, most = TRAIN_SPEED_MS): OffTrain {
+/** One fix; `near`: it is by the stop to get off, or past it (rideTrip.ts restNear); `most` and `forMs`: offRule. A fix worse than POOR_FIX_M counts for nothing. */
+export function offTrainStep(state: OffTrain, fix: RideFix, near: boolean, { most, forMs }: OffRule = { most: TRAIN_SPEED_MS, forMs: OFF_MS }): OffTrain {
   if (!(fix.accuracyM <= POOR_FIX_M)) return state;
   const sure = fix.accuracyM <= OFF_SURE_M;
   const here = { point: fix.point, accuracyM: fix.accuracyM, at: fix.at };
@@ -82,6 +96,6 @@ export function offTrainStep(state: OffTrain, fix: RideFix, near: boolean, most 
   const wentM = haversineM(run.from.point, fix.point) - run.from.accuracyM - fix.accuracyM;
   if (seconds > 0 && wentM / seconds > most) return start();
   const next: Run = { ...run, from: seconds * 1000 >= SPEED_OVER_MS ? here : run.from, last: fix.at, sure: run.sure + (sure ? 1 : 0), sureSince: run.sureSince ?? (sure ? fix.at : null) };
-  const off = state.off || (next.sure >= OFF_FIXES && next.sureSince !== null && sure && fix.at - next.sureSince >= OFF_MS) || fix.at - next.since >= OFF_ROUGH_MS;
+  const off = state.off || (next.sure >= OFF_FIXES && next.sureSince !== null && sure && fix.at - next.sureSince >= forMs) || fix.at - next.since >= OFF_ROUGH_MS;
   return { run: next, off };
 }

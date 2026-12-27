@@ -6,7 +6,7 @@ import { haversineM, type LonLat } from "./geo.ts";
 import { t } from "./i18n.ts";
 import { ARRIVED_SAID, inSentence, offThreshold, POOR_FIX_M, snap, type RideEvent, type RideFix, type Verbosity } from "./navigate.ts";
 import { beyondLeg, offLeg, onBoardStart, pastBoarding, onBoardStep, onBoardWhere, AT_STOP_M, ROUGH_FIX_M, STALE_MS } from "./onBoard.ts";
-import { TRAIN_SPEED_MS } from "./offTrain.ts";
+import { OFF_BUS_M, OFF_BUS_MS, TRAIN_SPEED_MS, WALK_PACE_MS } from "./offTrain.ts";
 import { nextWalkTurn, walkAhead, walkStart, walkStep, walkTurnLine } from "./walkCues.ts";
 import { formatDistance, spokenDistance } from "./format.ts";
 import { arrivalClock } from "./arrival.ts";
@@ -31,13 +31,6 @@ export const MISSED_MS = 15_000;
  */
 export const WALK_STILL_MS = 30_000;
 export const WALK_STILL_M = 10;
-/**
- * Off a bus, its walk begins at walking pace (WALK_PACE_MS) within OFF_BUS_M of the stop, or after OFF_BUS_MS at that pace
- * (put down elsewhere): not on a bus held at a light before its stop. Our defaults, unmeasured.
- */
-export const WALK_PACE_MS = 2.5;
-export const OFF_BUS_M = 15;
-export const OFF_BUS_MS = 20_000;
 /**
  * A walk not seen to end (its GPS lost on the way down to a platform, a door off its line) is taken as walked once its
  * planned time has gone this many times over, plus WALK_SLACK_S: the train after it is then followed, or the ride may

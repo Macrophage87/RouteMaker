@@ -363,6 +363,24 @@ test("a bus that stops at the rider's stop and goes on with them starts no ride"
   }
 });
 
+test("a bus crawling up to the rider's stop, or held at the light before it, starts no ride; the rider walking off it does", async () => {
+  const r = await trainRide({ mode: "bus" });
+  try {
+    await r.go(spot(-2900), spot(-140), 12);
+    assert.ok(r.said.some((text) => text.startsWith("Get off here: Penn.")), r.said.join(" | "));
+    // 13 mph in traffic, 10 s at the light, then on to the stop.
+    await r.go(spot(-140), spot(-60), 6);
+    for (let s = 0; s < 10; s += 1) await r.fix(spot(-60), 0);
+    await r.go(spot(-60), spot(-16), 5);
+    assert.equal(r.rests.length, 0, "still on the bus");
+    await r.go(spot(-10), spot(0), 2);
+    await r.go(spot(0), spot(0, 14), 1.3);
+    assert.equal(r.rests.length, 1);
+  } finally {
+    await r.done();
+  }
+});
+
 test("put away on the train and opened again well on from the station: the ride from there, not a missed stop", async () => {
   for (const north of [700, 1200]) {
     const r = await trainRide({ track: true });
