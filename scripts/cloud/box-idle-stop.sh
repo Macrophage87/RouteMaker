@@ -13,6 +13,7 @@
 #
 # Busy, never stopped, while any of these is seen (and when one cannot be checked):
 #   - box-rebuild.sh or box-extra.sh running, or a lock they hold (~ubuntu/cloud-runs)
+#   - a test session or a simulation (box-test.sh), by its lock there; it has its own idle stop
 #   - an SSM command running (ssm-document-worker) or a Session Manager session open
 #     (ssm-session-worker), or anyone logged in (who)
 #   - an `aws s3 cp|sync|mv` on the box
@@ -124,7 +125,7 @@ running 'box-rebuild\.sh|box-extra\.sh' && busy job "box-rebuild.sh or box-extra
 # Read from the kernel's list, never by taking a lock (that could make a starting
 # box-rebuild.sh think another copy runs).
 held=$(cat "$LOCKS" 2>/dev/null) || busy unknown "cannot read $LOCKS"
-for lock in "$runs/.box-rebuild.lock" "$runs"/*/state/*.lock; do
+for lock in "$runs/.box-rebuild.lock" "$runs/.box-test.lock" "$runs/.box-test.sim.lock" "$runs"/*/state/*.lock; do
 	[ -e "$lock" ] || continue
 	inode=$(stat -c %i "$lock" 2>/dev/null) || busy unknown "cannot stat $lock"
 	[[ "$held" != *":$inode "* ]] || busy job "$lock is held"

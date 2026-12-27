@@ -10,6 +10,7 @@ here touches a stack, a server, GitHub or the network.
 from __future__ import annotations
 
 import base64
+import contextlib
 import hashlib
 import json
 import os
@@ -3249,6 +3250,30 @@ def test_rollback_map_trades_the_graphs_and_tables_and_a_second_run_undoes_it(be
     assert (std / "current").readlink() == Path("b2")
 
 
+def test_rollback_map_takes_the_areas_back_with_the_map_and_forward_again(beta: Beta) -> None:
+    _two_builds(beta)
+    env_file = beta.src / ".env"
+    with env_file.open("a") as out:
+        out.write("RM_COVERAGE_AREAS=dc-baltimore,virginia\n")
+    (beta.state / "map-areas").write_text("b1 dc-baltimore\nb2 dc-baltimore,virginia\n")
+    env = {**UP, "STUB_ROUTERS_UP": "1", "STUB_LIVE_OLD": "1"}
+
+    done = beta.agent("rollback-map", **env)
+
+    assert done.returncode == 0, done.stdout + done.stderr
+    assert "RM_COVERAGE_AREAS=dc-baltimore\n" in env_file.read_text()
+    _order(beta.calls(), "RENAME TO live_swap", "up -d api worker", "predraw_stress_tiles")
+    assert beta.agent("rollback-map", **env).returncode == 0
+    assert "RM_COVERAGE_AREAS=dc-baltimore,virginia\n" in env_file.read_text()
+
+
+def test_rollback_map_says_when_the_older_maps_areas_are_not_known(beta: Beta) -> None:
+    _two_builds(beta)
+    done = beta.agent("rollback-map", **UP, STUB_ROUTERS_UP="1", STUB_LIVE_OLD="1")
+    assert done.returncode == 0, done.stdout + done.stderr
+    assert "no record of the areas map b1 was built for" in done.stdout
+
+
 def test_rollback_map_still_goes_back_to_an_older_build(beta: Beta) -> None:
     # The refusal of an older map (import-result.sh --beta) is not in its way.
     old, new = "20261211T070000Z", "20261218T135804Z"
@@ -4068,6 +4093,58 @@ def test_ship_held_at_a_terminal_finishes_after_the_terminal_goes(beta: Beta) ->
     _order(beta.calls(), "stop api worker", "migrate --noinput", "up -d api worker", "smoke")
 
 
+# systemd's own reading of a unit's command line: `$$` is `$`, `${NAME}` its value.
+STUB_SYSTEMD_RUN = """#!PYTHON
+import os, re, subprocess, sys
+args = sys.argv[1:]
+env = dict(os.environ)
+while args[0].startswith("--"):
+    option = args.pop(0)
+    if option.startswith("--setenv="):
+        name, _, value = option[len("--setenv="):].partition("=")
+        env[name] = value
+def read(word):
+    return re.sub(
+        r"\\$(?:\\$|\\{(\\w+)\\})", lambda m: env.get(m[1], "") if m[1] else "$", word
+    )
+subprocess.Popen(
+    [read(a) for a in args], env=env, start_new_session=True,
+    stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
+)
+"""
+
+
+def test_the_view_follows_a_pass_systemd_runs_to_its_end(beta: Beta) -> None:
+    # v0.52.0: systemd made the wrapper's `$$` a `$`, so the pid file held "$" and the view said
+    # "FAILED: the pass ended without a result" while the pass went on.
+    _map_release(beta, MIG)
+    stubs = {
+        "systemd-run": STUB_SYSTEMD_RUN.replace("PYTHON", sys.executable),
+        "systemctl": "#!/bin/sh\nexit 0\n",
+        "loginctl": "#!/bin/sh\necho yes\n",
+    }
+    for name, text in stubs.items():
+        (beta.bin / name).write_text(text)
+        (beta.bin / name).chmod(0o755)
+    master, slave = os.openpty()
+    view = subprocess.Popen(
+        ["bash", str(AGENT), "ship-held", "v0.2.0", "--no-map"],
+        stdin=slave,
+        stdout=slave,
+        stderr=slave,
+        env=beta.env(STUB_SLEEP_AT_MIGRATE="3", STUB_PENDING="1", **UP),
+        start_new_session=True,
+    )
+    os.close(slave)
+    seen = b""
+    with contextlib.suppress(OSError):  # the terminal's end, once the view has gone
+        while chunk := os.read(master, 65536):
+            seen += chunk
+    os.close(master)
+    assert view.wait(30) == 0, seen
+    assert b"without a result" not in seen and b"result: deployed: v0.2.0" in seen, seen
+
+
 def test_ship_held_with_a_map_rolls_back_when_its_terminal_closes(beta: Beta) -> None:
     # It stays in the terminal (the swap's sudo is asked there), so a HUP rolls the code back now.
     _map_release(beta, MIG)
@@ -4366,7 +4443,20 @@ def test_a_new_maps_notes_are_posted_once_dated_the_day_it_went_live(beta: Beta)
     assert (beta.state / "alerts" / "map-posted").read_text().splitlines()[-1] == MAP_BUILD
     beta.agent("run", **env)
     assert len(_map_posts(beta)) == 1
-    assert not (beta.tmp / "data-release.log").exists()  # no token: no data release
+    # No token: no data release, and the owner is told. Stored later, it goes out, with no
+    # second post (map 20261225T141750Z: the post went first, and nothing said why).
+    assert not (beta.tmp / "data-release.log").exists()
+    assert any(
+        a.startswith(f"send|data-release|no-token {MAP_BUILD}|") and "token" in a
+        for a in _alerts(beta)
+    )
+    (beta.state / "github").mkdir()
+    (beta.state / "github" / "data-release-token").write_text("github_pat_x\n")
+    beta.agent("run", **env)
+    assert _wait_for(beta.tmp / "data-release.log").startswith(f"{MAP_BUILD} ")
+    (beta.state / "data-release" / "released").write_text(f"{MAP_BUILD} https://x/y\n")
+    beta.agent("run", **env)
+    assert len(_map_posts(beta)) == 1
 
 
 def test_a_spot_fixed_copy_of_a_map_is_that_map(beta: Beta) -> None:

@@ -1,0 +1,35 @@
+{
+ "source": "Bureau of Transportation Statistics, Bikeshare Docked Stations (public domain), as of 2026-08, by scripts/build_bikeshare_docks.py",
+ "stations": [
+  {
+   "station_id": "bts-133-biscuitville",
+   "name": "Biscuitville",
+   "lon": -79.403603,
+   "lat": 36.594964
+  },
+  {
+   "station_id": "bts-133-crossing-at-the-dan",
+   "name": "Crossing at the Dan",
+   "lon": -79.384375,
+   "lat": 36.585506
+  },
+  {
+   "station_id": "bts-133-dan-daniel",
+   "name": "Dan Daniel",
+   "lon": -79.374044,
+   "lat": 36.574683
+  },
+  {
+   "station_id": "bts-133-main-st-plaza",
+   "name": "Main St Plaza",
+   "lon": -79.389856,
+   "lat": 36.588308
+  },
+  {
+   "station_id": "bts-133-sandy-creek",
+   "name": "Sandy Creek",
+   "lon": -79.41651,
+   "lat": 36.59021
+  }
+ ]
+}

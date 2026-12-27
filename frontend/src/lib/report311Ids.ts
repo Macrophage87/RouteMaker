@@ -31,5 +31,11 @@ export const JURISDICTION_IDS: ReadonlySet<string> = new Set(
     saratoga-county-ny fl sarasota-county manatee-county charlotte-county lee-county collier-county
     hendry-county glades-county miami-dade sarasota-city venice north-port longboat-key cape-coral fort-myers
     bonita-springs estero fort-myers-beach naples marco-island clewiston south-bay punta-gorda sanibel
+    washington-township-gloucester-nj egg-harbor-township galloway-nj pennsauken ewing-nj deptford willingboro
+    lawrence-township-mercer-nj west-windsor-nj east-windsor-nj lower-township-nj moorestown medford-nj millville-nj
+    middletown-township-bucks manheim-township norristown hampden-township warminster york-township swatara
+    east-hempfield warrington-pa montgomery-township-pa upper-moreland lower-providence exeter-township-pa
+    upper-providence-montgomery marple west-goshen dover-township-pa pottstown carlisle muhlenberg-township
+    west-whiteland lower-allen buckingham-township-pa whitpain lower-southampton phoenixville whitemarsh
   `.trim().split(/\s+/),
 );

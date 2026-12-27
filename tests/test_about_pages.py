@@ -158,6 +158,10 @@ def test_the_acknowledgements_credit_every_source_the_map_credits() -> None:
         "PennDOT",
         "DelDOT",
         "WVDOH",
+        # The new map's (v0.53.0): New Jersey's counts and two Florida counties' speeds.
+        "NJDOT",
+        "Lee County",
+        "Sarasota County",
         # The NCR road centerlines (v0.40.0, `pipeline.nps_roads`).
         "National Park Service",
         # The Campsites layer (v0.48.0).
@@ -171,6 +175,10 @@ def test_the_acknowledgements_credit_every_source_the_map_credits() -> None:
         "Capital Bikeshare",
         # POGOH's docks in Pittsburgh (v0.45.0, CC BY 4.0).
         "POGOH",
+        # Indego's docks in Philadelphia (v0.53.0).
+        "Indego",
+        # The smaller systems' docks (v0.53.0).
+        "Bureau of Transportation Statistics",
         "TOPS",
         "Metropolitan Police",
         "DDOT project traffic advisories",

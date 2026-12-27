@@ -14,7 +14,9 @@ the repository's `.gitignore` ignores every directory of that name.
 | `water-restrooms.json` | public water (drinking fountains and taps; untreated springs, wells and taps), public restrooms (flush, portable or pit, type not mapped), public bike repair stands, and bike shops (for Go's Repair chip only) in the coverage box | OpenStreetMap, via the project's own extract, by `scripts/build_water_restrooms.py`; plus the open units of `throne-restrooms.json` | **ODbL 1.0** (a produced work of the extract) | the map's existing "© OpenStreetMap contributors (ODbL)" |
 | `bike-parking.json` | bike racks: DDOT's public racks in DC with their number of racks (racks within 15 m joined into one place); Baltimore City DOT's installed racks, scooter corrals with bike racks and 2021 public rack inventory in Baltimore (`--baltimore`; a city rack wins within 25 m, except over OSM lockers or a bike room); OpenStreetMap's public amenity=bicycle_parking elsewhere, from the extract with `--pbf` on the PC (a DDOT or Baltimore rack wins within 25 m, except over OSM lockers or a bike room), for Go's rack pins and offers and the racks layer (`lib/bikeParking.ts`) | DC Open Data, DDOT Public Bike Racks (item `650302fe184a4ebf84ca355e6f31fa18`); BCDOT's Baltimore City Bike Racks and Scooter Parking Map (web map `b14d91d49b584dfdb1c6ca3713a30231`); OpenStreetMap via the extract; all by `scripts/build_bike_parking.py` | **CC BY 4.0** (DDOT); **open**, Baltimore City Code Art. 1 §9-1(h) (BCDOT); **ODbL 1.0** (OSM) | the map's existing "DC Open Data (CC BY 4.0, adapted)" and "© OpenStreetMap contributors (ODbL)" |
 | `food.json` | places to eat (restaurants, fast food, cafes, ice cream, pubs, beer gardens, food courts, farm stands and markets) in the coverage box, for the planner's Find food search | OpenStreetMap, via the project's own extract, by `scripts/build_food.py` | **ODbL 1.0** (a produced work of the extract) | the map's existing "© OpenStreetMap contributors (ODbL)" |
-| `places.json` | places to see (museums, historic sites, lighthouses, gardens, viewpoints, markets, zoos, waterfalls and peaks, bridges, breweries and wineries) in the coverage box, for Plan's Places to see tab, Go's Sights and the Places to see layer | OpenStreetMap, via the project's own extract, by `scripts/build_places.py` | **ODbL 1.0** (a produced work of the extract) | the map's existing "© OpenStreetMap contributors (ODbL)" |
+| `places.json` | places to see (museums, historic sites, lighthouses, gardens, viewpoints, markets, zoos, waterfalls and peaks, bridges, breweries and wineries) in the coverage box, for Plan's Places to see tab, Go's Sights and the Places to see layer | OpenStreetMap, via the project's own extract, by `scripts/build_places.py`; how many wikis cover each place, from Wikidata (`--wikidata`); the brief descriptions of `place-descriptions.json`, kept by hand (`scripts/place_descriptions.py`) | **ODbL 1.0** (a produced work of the extract); **CC0** (Wikidata); our own words (the descriptions) | the map's existing "© OpenStreetMap contributors (ODbL)" |
+| `ghost-bikes.json` | ghost bikes, the memorials to riders killed there, each with the person's name, a short text and news links where known; apart from the places to see | OpenStreetMap, via the project's own extract, by `scripts/build_places.py`; plus the entries of `ghost-bikes-found.json` that have a place (`scripts/ghost_bikes.py`) | **ODbL 1.0** (a produced work of the extract); facts with sources (the hand list) | the map's existing "© OpenStreetMap contributors (ODbL)" |
+| `ghost-bikes-found.json` | the ghost bikes OpenStreetMap misses, and names, short texts and news links for those it has: a hand list, read by the build, not by the front end | news, bike groups' and memorial pages, each with its URL and the date read; positions from OpenStreetMap's junctions, the US Census Bureau geocoder (public domain) or ghostbikes.org (never Google Maps or Street View) | facts with sources, the texts our own words; no article text copied | none needed; the card links the articles |
 | `campsites.json` | campsites a rider with a tent can use, each with its kind (hiker-biker, free, paid and first come, reservation required, details unknown), for the Campsites layer | OpenStreetMap, via the project's own extract; `ridb-campsites.json` (Recreation.gov) and `agency-campsites.json` (a hand list from the managing agencies' own pages, most on the C&O Canal, the Great Allegheny Passage and the Montour Trail); by `scripts/build_campsites.py` | **ODbL 1.0** (OSM); free with the credit (Recreation.gov); **public domain** (NPS); facts with sources (the other agencies) | the "© OpenStreetMap contributors (ODbL)", "Data Source: Recreation.gov", "National Park Service, C&O Canal" "Great Allegheny Passage Conservancy" and "Montour Trail Council" credits |
 | `wilderness.json` | federal Wilderness areas, where bikes are not allowed, drawn on the map (`src/app/WildernessOverlay.ts`) | Wilderness Connect, University of Montana, by `scripts/build_wilderness.py` | free for any use, credit requested | "Wilderness Connect, University of Montana" |
 | `trail-miles.json` | trail mile markers (posted figures, each with its named trail) and a line from mile 0 for each long trail whose mile 0 is known (its own posts, or a short table of known trails), for the 311 report, "Where am I?", the road panel and the markers on the map | OpenStreetMap, via the project's own extract, by `scripts/build_trail_miles.py` | **ODbL 1.0** (a produced work of the extract) | the map's existing "© OpenStreetMap contributors (ODbL)"; the tap card says "From OpenStreetMap." |
@@ -152,18 +154,19 @@ The file also has `"also"`, naming the Throne list as the second source.
 
 ## Status
 
-Latest refresh (2026-12-25, `scripts/refresh_places.py` run on the cloud box by v0.50.0, from the 2026-12-25 extract of build 20261225T141750Z: DC-Baltimore, Virginia, West Virginia, Maryland, Delaware, western Maryland to Pittsburgh and Southwest Florida; DDOT's and BCDOT's racks kept from 2026-12-20). water-restrooms.json and campsites.json were then built again on the PC from the same extract by the scripts of v0.52.0's release branch, for the private-land rule and the rule for where a rider could stop. The dated figures below each section are their first builds.
+Latest refresh (2026-12-27, `scripts/refresh_places.py` run on the cloud box by release/v0.53.0 at 4136380a, from the 2026-12-27 extract of build 20261227T015857Z: Pennsylvania and South Jersey added to the areas before; DDOT's and BCDOT's racks kept from 2026-12-20), taken whole from the run's `after-build.tar`. ghost-bikes.json was then made again the same day by `scripts/refresh_ghost_bikes.py`, with the hand list's Pennsylvania and South Jersey entries. The dated figures below each section are their first builds.
 
 | File | Entries | Bytes | sha256 |
 |---|---|---|---|
-| water-restrooms.json | 5,623 | 371,582 | `661572757485521c1f96ebca89b6fa36e7f02c148fb884d923f90a73972d6dcc` |
-| food.json | 35,835 | 5,151,477 | `5b5429781002148f73aba3de1f21cdf6cee73e092543778f3576a30793d4e6f9` |
-| places.json | 7,997 | 769,558 | `dc5bd825af0a9e4a147bad1cfd1b8071b1b6e57e989906870ed5ec9c52c42237` |
-| trail-miles.json (2026-12-26, below) | 203 markers | 100,461 | `6a4c61e579554fd423b8183a0ecdf0082a7924061c838b8d4cc0511c4a34c168` |
-| bike-parking.json | 8,827 | 468,941 | `1eb6cb28a57f9d5dbdbef615f7bb7e0c7c103f0ba34f8c9549aa2e032829327e` |
-| campsites.json | 488 | 75,641 | `dc22911ea34e04aea399ac2ff336479c11261d4538a56a11144eccb1c7eea559` |
+| water-restrooms.json | 7,746 | 513,601 | `56365b81a52e54cf533e202f991e62053bc8265ea330ac1b2a84ff7ff6b448f0` |
+| food.json | 48,889 | 7,012,475 | `17c3b4dfbe5a50938db79a47ae4d7b4826bbc5a88a15e4af4b4a0cef304487c9` |
+| places.json | 7,738 | 1,196,659 | `2d3b09bdf61a934e371c8431edf3ecc1d18320b2ec9b020b80809516be993b37` |
+| ghost-bikes.json (2026-12-27, Overpass) | 116 | 67,215 | `dfb2cced7281310dd24e2ddff3131cd73215077da53a9d67aa18be3b4c510069` |
+| trail-miles.json | 305 markers | 118,932 | `0a907f267f37bf495f0a3b2f9663251e95bff14b522f3b90c75b6f624fe2af4b` |
+| bike-parking.json | 10,169 | 540,026 | `13575271727f9d7df7407f01651b12f6c33b54caf10570ea8256b0fc67e1c942` |
+| campsites.json | 814 | 122,561 | `0d10439b9538dd1d53e4659db348750a19c9e72006069a32535c88274eeeff62` |
 
-The refresh before it (2026-12-23, from the extract of build 20261223T101817Z) held 4,121 (after both rules), 26,856, 4,830, 178 markers, 7,961 and 249.
+The refresh before it (2026-12-25, from the extract of build 20261225T141750Z, some files made again on 2026-12-26) held 5,623, 35,835, 4,716, 84, 203 markers, 8,827 and 488.
 
 Generated on the build host on 2026-10-18 for v0.9.0, from the 2026-10-09 extract
 (`<DATA_ROOT>/extracts/source.osm.pbf`), with the rules above and the v0.7.0 stands
@@ -292,9 +295,59 @@ One place per line, short keys:
 | `x`, `y` | longitude, latitude (5 decimals; an area, a closed way or a relation, at the point deepest inside it over all its outer rings, and an open way halfway along it: `build_places.representative_point`) |
 | `k` | category: `museum`, `historic`, `lighthouse`, `garden`, `viewpoint`, `market`, `zoo`, `nature`, `bridge`, `drink` |
 | `n` | `name`; a covered bridge's `bridge:name` where it has one |
+| `t` | what it is, where the category's own word is not exact: `gallery`, `farm`, `peak`, `memorial`, `war`, `statue`, `monument`, `ruins`, `battlefield`, `fort`, `botanical` (`build_places.kind_of`) |
 | `h` | `opening_hours`, as mapped |
-| `web` | `website` (or `contact:website`), only an `http(s)://` address |
+| `web` | `website` (or `contact:website`, or `url`), only an `http(s)://` address |
 | `cv` | `1` on a covered bridge (`bridge=covered`), left out otherwise: the Scenic layer (v0.8.0, `src/lib/scenicLayer.ts`) draws the covered bridges and the viewpoints from this file |
+| `s` | how many Wikipedias and sister wikis cover the place (Wikidata's sitelinks count for its OSM `wikidata` item), left out at none: the map shows the best known first |
+| `w` | the title of its English Wikipedia article, where one is known |
+| `c` | its mapped town, else a city within 5 miles (8 km), else the nearest town or village: for the card's first line where there is no `d`, and the web search where there is no `web` or `w` |
+| `d` | a brief description, from `place-descriptions.json` |
+
+Every place has a link (2026-12-26): 1,044 a website, 771 an article (319 of them both), 3,220 only the web
+search. Four websites taken over by casino or betting pages are left out (`build_places.TAKEN_OVER`). An article comes from the place's Wikidata item or `wikipedia` tag; 65 are matched by an equal name
+within 500 m, or 150 m where the title says more than the name. All 66 first found were read against
+Wikidata's description and position: 65 are the place (a farmers market's is on the neighborhood it is in), and
+the 150 m came from the wrong one, a statue.
+
+`place-descriptions.json` is kept by hand (the owner, 2026-12-26: "Links and a brief description"), one entry
+per OSM element: `n`, the place's name when the text was written; `d`, the text, one line of at most 25 words
+that ends with a period; `s`, what it was written from: `wikipedia`, `wikidata`, `website` (the place's own) or
+`osm` (its tags). The texts are in our own words and say only what that source says. A place that is renamed or
+gone loses its text. `python3 scripts/place_descriptions.py [part.json ...]` checks the list, joins new texts
+to it and lays it over `places.json`, with no extract or network; `scripts/build_places.py` lays it too.
+
+A peak is kept only when at least 3 wikis cover it (`PEAK_WIKIS`, our default, unmeasured); the other
+3,250 named peaks of 2026-12-25 are left out, and every named waterfall is kept.
+
+`ghost-bikes.json` holds the ghost bikes (`memorial=ghost_bike`), which are not sights (the owner,
+2026-12-26), one per line: `id`, `x`, `y`, `n` (the person's name), `a` (a short text) and `l` (links:
+`u` address, `t` title, `p` publisher, `d` date), the last three left out where not known, and `g` on one
+drawn as an outline (`r` removed, `u` not confirmed), and `q`, `1` where the place is approximate. Of the
+84 on 2026-12-26, 43 are OpenStreetMap's and 41 are from the hand list (4 removed, 20 not confirmed); 80 have a
+name and 80 a text.
+
+`ghost-bikes-found.json` is kept by hand (the owner, 2026-12-26: "See if you can extend the ghost bikes",
+"news articles, etc, maybe a short summary"). `scripts/ghost_bikes.py` checks it and lays it over
+OpenStreetMap's:
+
+| Key | What |
+| --- | --- |
+| `id` | `ghost-...`, ours |
+| `osm` | the OpenStreetMap ghost bike the entry adds to; its `name` wins. Left out on one OpenStreetMap misses |
+| `name` | the person's name, left out when no source gives it |
+| `status` | `standing`: a source from 2021 or later shows it, or OpenStreetMap has it. `unverified`: older or thinner word. `unplaced`: no source says where, or that it was ever put there. `removed`: a source says so. `unverified` and `removed` are drawn as an outline, `unplaced` not at all |
+| `lat`, `lon`, `placement` | where, and how that was found: the corner a source names, not the bike's own spot |
+| `approximate` | `true` where the source names a road, a block or the crash site, not the corner |
+| `about` | at most 35 words: who the person was, where and when, only as its links say. No injuries, blame, drivers or family names, and no age for anyone under 18 |
+| `links` | at most 3 pages, news first |
+| `last_seen`, `sources`, `notes` | our evidence, never shown |
+
+A cyclist's death is not a ghost bike: an entry needs a source that says one was put there. When a mapper
+adds one to OpenStreetMap, the build joins the two: the same surname within 1,600 ft (500 m), or an unnamed
+one within 160 ft (50 m) (our defaults, unmeasured); it is then a standing one. To add one, or to mark one gone, change this file and
+run `python3 scripts/refresh_ghost_bikes.py --write`. `searched` names each map area we have looked in, and
+when (docs/OPERATIONS.md, "Ghost bikes: a new area, and the monthly check").
 
 ### Status
 
@@ -320,7 +373,10 @@ inside airports, military sites and prisons (airport 11, military 143).
 To rebuild, on the build host, from the repository root:
 
     .venv311/bin/python scripts/build_places.py \
-        --pbf <DATA_ROOT>/extracts/source.osm.pbf
+        --pbf <DATA_ROOT>/extracts/source.osm.pbf [--wikidata]
+
+Without `--wikidata` each place keeps the count and the article in the file; with it both are asked for
+again (network, about 130 questions), which a map with a new area needs, or its places have none and its peaks are left out.
 
 It prints the places by category, how many were left out inside airports,
 military sites and prisons, and the file's size. Record the counts, size and

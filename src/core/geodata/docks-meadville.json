@@ -1,0 +1,53 @@
+{
+ "source": "Bureau of Transportation Statistics, Bikeshare Docked Stations (public domain), as of 2026-08, by scripts/build_bikeshare_docks.py",
+ "stations": [
+  {
+   "station_id": "bts-162-bessemer-st-trailhead",
+   "name": "Bessemer St Trailhead",
+   "lon": -80.157413,
+   "lat": 41.643516
+  },
+  {
+   "station_id": "bts-162-bicentennial-park",
+   "name": "Bicentennial Park",
+   "lon": -80.16103,
+   "lat": 41.636807
+  },
+  {
+   "station_id": "bts-162-cata-office",
+   "name": "CATA Office",
+   "lon": -80.155896,
+   "lat": 41.635925
+  },
+  {
+   "station_id": "bts-162-ernst-trailhead",
+   "name": "Ernst Trailhead",
+   "lon": -80.163735,
+   "lat": 41.620022
+  },
+  {
+   "station_id": "bts-162-lincoln-ave-playground",
+   "name": "Lincoln Ave Playground",
+   "lon": -80.161533,
+   "lat": 41.650683
+  },
+  {
+   "station_id": "bts-162-market-house",
+   "name": "Market House",
+   "lon": -80.153629,
+   "lat": 41.638694
+  },
+  {
+   "station_id": "bts-162-pelletier-library-allegheny-college",
+   "name": "Pelletier Library (Allegheny College)",
+   "lon": -80.145879,
+   "lat": 41.647203
+  },
+  {
+   "station_id": "bts-162-ymca",
+   "name": "YMCA",
+   "lon": -80.149848,
+   "lat": 41.637193
+  }
+ ]
+}

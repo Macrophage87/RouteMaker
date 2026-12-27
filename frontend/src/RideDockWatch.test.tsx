@@ -469,3 +469,58 @@ test("a feed with no app link, or one that is not https: no app button, the othe
     }
   }
 });
+
+// Richmond's docks (v0.53.0): places with no counts, no app link.
+const uncounted = (docks: WatchedDock[]) => {
+  const answer = docksAnswer(docks.map((dock) => ({ dock, classic: 0, docks: 0 })));
+  return { ...answer, availability: "unknown", docks: answer.docks.map((d) => ({ ...d, operator: "rva", classic: null, ebikes: null, docks: null, app_links: {} })) };
+};
+const richmondRoute = (walking: boolean, operator = "rva") => {
+  const route = shareRoute(walking);
+  return { ...route, bikeshare: { ...route.bikeshare!, availability: "unknown", counts_published: false, operator } } as RouteResponse;
+};
+
+test("docks with no live counts are never watched; Dock not working at the pick-up asks for the next by its id, with the system's live map in the app button's place", async () => {
+  const asked: unknown[][] = [];
+  const r = await shareRide(richmondRoute(true), (url) => (url.startsWith("/api/bikeshare/docks") ? json(uncounted([PICKUP, ROOM])) : json({}, 404)), (async (...args: unknown[]) => (asked.push(args), true)) as never);
+  try {
+    await toPickup(r);
+    await r.wait(120);
+    assert.equal(r.looked.length, 0);
+    assert.deepEqual(actions(r), ["Live map", "Dock not working", "Got the bike"]);
+    const map = r.screen.get("link", "RVA Bike Share Live map");
+    assert.deepEqual([map.getAttribute("href"), map.getAttribute("target"), map.getAttribute("rel")], ["https://rvabikes.com/map", "_blank", "noopener noreferrer"]);
+    await click(r.screen.button("Dock not working"));
+    await r.wait(20);
+    assert.equal(asked[0][5], PICKUP.name);
+  } finally {
+    r.done();
+  }
+});
+
+test("a system with no counts and no live map: no button for one", async () => {
+  const r = await shareRide(richmondRoute(true, "hershey"), () => json({}, 404), async () => false);
+  try {
+    await toPickup(r);
+    assert.deepEqual(actions(r), ["Dock not working", "Got the bike"]);
+  } finally {
+    r.done();
+  }
+});
+
+test("Dock not working at a drop-off with no live counts: on to the closest other dock", async () => {
+  const r = await shareRide(richmondRoute(false), (url, body) => {
+    if (url.startsWith("/api/bikeshare/docks")) return json(uncounted([DROPOFF, ROOM, BY_RIDER]));
+    if (url === "/api/route" && body?.points) return json(lineRoute(body.points[0], body.points[1], "default"));
+    return json({}, 404);
+  });
+  try {
+    for (let m = 0; m <= 2000; m += 40) await r.fix(along(m), 90);
+    await r.wait(20);
+    await click(r.screen.button("Dock not working"));
+    await r.until(() => r.asked.some((a) => a.preset !== "walk"));
+    assert.deepEqual(r.asked.filter((a) => a.preset !== "walk").at(-1)!.points[1], ROOM.at);
+  } finally {
+    r.done();
+  }
+});

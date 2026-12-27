@@ -2635,7 +2635,8 @@ the tests (`tests/test_stress_tiles.py`) and for looking at one by hand.
 
 **The covered area.** `GET /api/coverage` (Ninja, in `core/api.py`) is the
 area routes may be planned in, as a GeoJSON polygon feature - the
-`settings.COVERAGE_BBOX` the route validator enforces, which the map greys
+ground the route validator enforces (`routemaker.coverage.inside`: the home box, the joined
+areas' outlines and the later areas' boxes), which the map greys
 out the rest of. `tests/test_coverage_api.py` holds every edge of it to the
 validator.
 
@@ -2648,8 +2649,9 @@ place is sent for it.
  "transit": {"step": 0.02, "rail": {"1945": [-3853, 12]}, "bus": {}, "walk": {"1945": [-3850, 4]}}}
 ```
 
-`bikeshare` is the area of the operator routing uses (`micromobility.ROUTING`); a box, since its
-license keeps its dock feed out of what we hand on. `transit` is rows of squares `step` degrees a
+`bikeshare` is the area of each bikeshare operator (`micromobility.OPERATORS`); boxes, since Capital
+Bikeshare's license keeps its dock feed out of what we hand on. `rebalance` is those of them with live
+counts, where Rebalance Ride shows. `transit` is rows of squares `step` degrees a
 side in reach, by bike or on foot, of a stop in the timetable `transit.load` plans on, as runs: twelve
 squares from x -3853 in row 1945; a point's square is its degrees over `step`, rounded down. With
 28,000 stops it is about 3 KB gzipped, made once per timetable file and worker, reading the
@@ -5078,7 +5080,7 @@ back through `lua/graph.lua`.
 
 | key | value |
 |---|---|
-| `maxspeed`, `lanes`, `oneway`, `bike`, `parking` | `dc-roadway-block`, `baltimore-centerline`, (`maxspeed` and `lanes` only) `fdot-rci`, `vdot` or `penndot`, or (`maxspeed` only) `alexandria-transport-streets` where the agency's value took precedence, `osm` where the way's own tag stood, `default` where neither said and the classifier assumed |
+| `maxspeed`, `lanes`, `oneway`, `bike`, `parking` | `dc-roadway-block`, `baltimore-centerline`, (`maxspeed` and `lanes` only) `fdot-rci`, `vdot` or `penndot`, (`bike` too, where OSM has no `cycleway` tag) `fdot-rci`, or (`maxspeed` only) `alexandria-transport-streets`, `fl-lee` or `fl-sarasota` where the agency's value took precedence, `osm` where the way's own tag stood, `default` where neither said and the classifier assumed |
 | `shoulder`, `surface` | `penndot` (or `penndot-local`, `surface` only) where PennDOT's record filled what OSM's tags left unsaid; absent otherwise |
 | `aadt` | the agency of the count the classifier read (DDOT's or VDOT's where a count layer reached the way, `dc-roadway-block` where the block's filled in), or `none` |
 | `blocks` | the matched block ids (up to 12), `dc-<OBJECTID>-<part>` / `baltimore-<OBJECTID>-<part>` |
@@ -6662,6 +6664,32 @@ puts it, at most two presses away.
   with its other buttons plain after it (the 2026-10-29 review).
   Food's numbered circle layer is gone; its list and markers use the letters. The Choose a
   station lists (Plan) are not lettered.
+- **Places to see on the map** (the owner, 2026-12-26: "maybe categorize them and clump them at a higher level",
+  then "B sounds good"; `lib/placeSigns.ts`, `app/PlacesOverlay.ts`, loaded with the switch's first use): the best
+  known place has a sign, one of four symbols, and "+N" for the lesser-known ones within 92 px (76 from zoom 13, 32
+  from 15, none from 17). Best known is `s` in `places.json`, how many wikis cover it, then a website, hours and the
+  id. Worked out over every place once per whole zoom, so panning never regroups. A press on "+N" zooms to where it
+  splits (`app/signPress.ts` finds the nearest sign within 44 px and leaves the route and other signs their presses). The
+  signs are under the route, and a town or station name can print over one.
+- **Links for places to see** (the owner, 2026-12-26: "Add links to more information for all the attractions";
+  `lib/stopCard.ts` `sightLinks`): the card and Plan's list link the website (`web`) and the Wikipedia article
+  (`w`); with neither, a DuckDuckGo search for the name and its town (`c`), and nothing about the rider.
+- **Descriptions of places to see** (the owner, 2026-12-26: "Links and a brief description"; `lib/stopWords.ts`
+  `sightFacts`): the card says what the place is (`t`, else its category), then its description (`d`, English,
+  from `place-descriptions.json`), or with none the town ("Waterfall near Luray."). On cards only; the lists' rows
+  stay short.
+- **Ghost bikes** (the owner, 2026-12-26: "Don't drop the ghost bikes, but they should be something other than
+  siteseeing"; `lib/ghostBikes.ts`, `app/GhostBikesOverlay.ts`): `amenity-data/ghost-bikes.json`, fetched when the
+  map first reaches zoom 14, in every mode with no switch. The card's title is the person's name where it is known,
+  then `a`, a short summary, and `l`, up to three news links (`u` address, `t` title, `p` publisher, `d` date), where
+  the file has them; neither while riding, and never Ride here. The nearest two are in Go's tapped-spot list, for a
+  screen reader and the keyboard.
+  The names OpenStreetMap lacks, the texts, the links and the bikes it misses are a hand list,
+  `amenity-data/ghost-bikes-found.json` (its README), laid over it by `scripts/ghost_bikes.py`. `g` marks one that is
+  gone (`r`) or not confirmed (`u`): an outline sign and a line on the card (the owner, 2026-12-26: "Show them even if
+  not standing, but maybe just an outline. A ghost ghost bike."). `q` marks an approximate spot.
+  Never in Places to see. The lazy files take nothing from `places.ts` or `waterRestrooms.ts`: that would split App's
+  chunk and add 4 KB to the first load.
 - **Stop cards** (Stephen 2026-10-19: "when pressing on food or other stops provide information
   on what's there including a link to the website if available. Then offer a route/detour here",
   and "don't auto route"; `lib/stopCard.ts`, `lib/stopWords.ts`, `app/mapOverlay.ts` `stopCard`):
@@ -6786,8 +6814,11 @@ Tests: `lib/sidebar.test.ts`.
   "Beta" chip in the map's bottom-left corner, lib/betaBanner.ts.)
 - **Since v0.33.0** (the owner's call on the 2026-12-02 review) every way to share a route is a choice of one
   Share button beside Start (`app/ShareMenu.tsx`): Plan's Share route (which copies the link where there is no
-  share sheet; Copy link went), Share ride, Share live and Share as image, with how long the link is kept under
-  them; Go's Send link and Share live. The Save & load sheet and Save's saved line no longer have Share buttons.
+  share sheet; Copy link went), Share ride, Share live, Share as image and (v0.53.0) Copy embed code
+  (`lib/embedCode.ts`; the page it frames is `core/route_embed.py`, drawn by `post/embedLayers.ts` with the
+  app's route line (`lib/routeLine.ts`) and layers), with how long the
+  link is kept under them; Go's Send link and Share live. The Save & load sheet and Save's saved line no longer have
+  Share buttons.
   What follows is the history of each.
 - **Copy link** copies `linkToCopy`: this page and `encodePlan(points, preset, dials)`,
   the fragment App writes to the address bar, which never holds the weight (313). Its
@@ -6864,8 +6895,12 @@ Tests: `lib/sidebar.test.ts`.
   the network under 800 m that could not be joined ("If it doesn't connect to anything, don't
   include it") and 3 a dead end of 800 m or less off it, sidewalks not counted ("all these
   cul-de-sacs") wait for z14; 3 only where the ladder would not draw the way anyway. Zoomed out,
-  `segment.stray_zoom` (10 or 11, `bike_network.mark_strays`) leaves out of the z10 or z11 tiles
-  a piece of what they draw under a mile long ("These bits too"). The graph is worked in
+  `segment.stray_zoom` (9, 10 or 11, `bike_network.mark_strays`) leaves out of the tiles at that zoom
+  and wider a piece of what the map draws there under a mile long ("These bits too"). At z12 and z13 `stray_zoom`
+  12 or 13 (`bike_network.mark_street_strays`) does the same for a piece of what that zoom draws
+  under 800 m (half a mile) in all, counting ways within about 25 m as joined: the tile carries it
+  as `overview` 2 (the owner, 2026-12-27: "these tiny little bits that show up on higher zooms").
+  Both passes read `cityShown`'s rule in SQL (`bike_network._drawn_from`, and `openingViewKeeps`'s in `_opening_view`), so change both. The graph is worked in
   0.05-degree boxes with a 0.02-degree margin, cut at shared vertices. Lanes,
   paths, trails and unpaved roads keep their widths (the owner, 2026-10-21). MapLibre
   draws text from glyph files, not web fonts, and the style has one glyph URL template (the
@@ -9191,14 +9226,15 @@ cap; an unavailable one is `aria-disabled` with its reason beside it and as its
 description), say "Stop 2 set here." and the like, and close the panel, the focus going
 back to what opened it (the map, after a long press). Then (2026-12-24, one label and value a line): what stops or
 warns a rider ("Bikes: Not allowed, military area", "Walk your bike", "Watch for"), the big level, the facts in view
-(`cardFacts`: lanes, speed limit, cars a day, bike lane, bus lane, pavement; "estimated" beside an estimate, the source
-and note behind each (i)), bike access and the other `summary` lines, the raters' why word for word (under the level on
-a path and on Avoid), and the evidence line; the setting and the unmapped shoulder, lane width and parking are in Details
+(`cardFacts`: bike lane ("Not known" where no source says, never "None"; `core.segment_info.no_lane_words`, `routemaker.bike_space`), lanes, speed limit, cars a day, bus lane, pavement, setting; "estimated" beside an estimate, the source
+and note behind each (i)), the other `summary` lines (bike access only where it is not a plain "Allowed"), the raters' why word for word (under the level on
+a path and on Avoid), and the evidence line. On a way closed to bikes (`closedToBikes`) the level and all after it
+wait in Details and sources (2026-12-26). The unmapped shoulder, lane width and parking are in Details
 and sources. An older API's `summary` is a list, one short line a fact with no source under it
 ("Traffic stress: LTS 3 · For experienced cyclists", "Why", "Speed", "Lanes", "Traffic:
 22,000 a day (DDOT 2024)", "Bike lane", "Surface" off a plain paved road, "Bikes: Allowed"
 or "Not allowed, military area", and "Room for: About 160 riders a minute" on the Mass Ride map
-only); a line with nothing useful is left out, but bike access is always said. A nearby
+only); a line with nothing useful is left out, but bike access is always in Details and sources. A nearby
 station's pages follow, then a closed native `<details>` "Details and sources" with every
 section (a heading each, the figures a description list with the source in words), the
 way's OSM id and distance, and the credit; then the bottom action row (441m), links drawn
@@ -9238,7 +9274,7 @@ high-stress road"; the answer's `step` is 3 or 3.5) and `stress_rule` in plain w
 (posted 55 mph)"), an override's tier before it and its category; where the
 override row's approved public note (display `map` or `route_only`) is the Why line itself, in the
 details and the summary, in place of that line (`override_note`; from v0.17.0,
-the owner 2026-11-01; since 2026-12-09 a `route_only` note is the Why line on a click too, the owner: "why not provide the evidence"); the lanes, "each
+the owner 2026-11-01; since 2026-12-09 a `route_only` note is the Why line on a click too, the owner: "why not provide the evidence"); a note written for a group of like roads gives the group's usual count, so on a road with its own count or an estimate the Why line is that road's own facts instead (`own_evidence_words`), and on one with neither the figure is said as other roads' ("similar counted roads carry about 170 cars a day", `plain_group_note`; the owner, 2026-12-26: "these vehicle counts disagree"); the lanes, "each
 way" or, where `road_oneway` is true (a one-way street, or one carriageway of a divided
 road), "in this direction", since `road_lanes` counts one direction; and
 the speed limit, posted (with `attr_sources`' source) or assumed (the classifier's figure
@@ -9465,8 +9501,8 @@ docs/OPERATIONS.md, "Transit schedule". The design note is plans/v0.6.0-transit-
   page takes the word from it (`sourceWord`, `lib/departure.ts`), so live times (v0.7) can say
   "live" without new UI.
 - **Times.** A service-day minute is real elapsed time from GTFS's zero (noon less 12 hours), so
-  daylight-saving days are right. From 1 to 5 am both service days are searched (owl trips past
-  27:00 included). Stops without times (not timepoints) are interpolated by the build.
+  daylight-saving days are right. From 11 pm to 5 am both service days are searched (owl trips past
+  27:00, and SEPTA's from 00:00 of the new day). Stops without times (not timepoints) are interpolated by the build.
 - **Router budget.** The direct ride is routed first. Candidate legs are capped at 5 s a call and
   `MAX_ROUTER_CALLS` (eight: three stations each end, the direct ride and walking the whole way),
   and stop 12 s into the request (`api.TRANSIT_CANDIDATES_S`); a refusal, a
@@ -9571,7 +9607,11 @@ docs/OPERATIONS.md, "Transit schedule". The design note is plans/v0.6.0-transit-
   pick-up until off with the bike, and at the drop-off until walked off (no Got the bike there).
   - "Capital Bikeshare App" (the service's name on its map color, no logo) is the station's own link from the feed (GBFS `rental_uris`; `core.gbfs.app_links`, `lib/dockApp.ts`): https
     only, no port or sign-in, checked on both sides, nothing added. Checked 2026-12-25: Capital Bikeshare's opens its Android app
-    (its `assetlinks.json` names it), or its website without the app. POGOH's feed gives none, so no button.
+    (its `assetlinks.json` names it), or its website without the app. Indego's
+    feed has links too. A system with no app link has "Live map" there instead, where it has a live map of its
+    own (`KNOWN_OPERATORS`' `live_map`): opened in the browser, never framed or read. With neither, no button.
+  - Docks with no live counts (Richmond's, and the systems from the Bureau of Transportation Statistics) are not watched on a Bikeshare ride (`lib/dockWatch.ts`, `uncounted`): Dock not
+    working is how the rider says one is empty or full.
   - Dock not working, at the pick-up, plans the trip again with `avoid_stations` (POST /api/route): a Bikeshare trip starts at
     the nearest other dock with a bike, a transit trip at the best other one. At the drop-off, it is the dock button's
     closest dock with room. Such a dock is not used again on that ride, unless the ride is resumed after a reload.
@@ -9616,9 +9656,16 @@ optionally `ending` (`dock`, or `outside_dock` for an e-bike) plans a walk, a ri
 a walk. Two points only. The answer is the ride leg's route body, with the walks, docks,
 availability, fee information and notes under `bikeshare` (`core.api.BikesharePlanOut`).
 
-- `core/gbfs.py`: the operator's official GBFS feeds. One live copy for the whole deployment, not one
+- `core/micromobility.py`: the operators and their areas. Only Harrisburg's and Hershey's overlap (a test):
+  there the nearest dock decides. A trip uses the one whose area holds its start, or else the nearest
+  (`routing_for`), and only its docks. A start in the area of one closed for its season, and of no open
+  one, is refused by its name (`closed_here`); so is a kind of bike it is known not to have (`Operator.bikes`). In a trip
+  with stops, each leg uses the one at its own start; Bikeshare + transit takes docks local to each end,
+  never one ride across two systems.
+- `core/gbfs.py`: each operator's official GBFS feeds, or for Richmond a committed station file with
+  counts unknown (`StationFile`). One live copy for the whole deployment, not one
   per api worker: a worker looks at its own memory (`CACHE_TTL_S` 60 s), then at the shared copy
-  (`DatabaseStore`: the single row of `core.models.BikeshareFeedCache`, replaced in place at each
+  (`DatabaseStore`: the operator's row of `core.models.BikeshareFeedCache`, replaced in place at each
   refresh, with a PostgreSQL advisory lock so only one worker reads the feeds while the others wait up
   to `SHARED_WAIT_S` for its row), and only then reads the feeds. A `STALE_GRACE_S` of 120 s serves the
   last copy when a refresh fails, and `FAILURE_PAUSE_S` 15 s (noted in the row, so every worker
@@ -9652,29 +9699,42 @@ availability, fee information and notes under `bikeshare` (`core.api.BikesharePl
 - The ride leg is `routing.plan` on the `bikeshare` preset: stress 80 with the stress-averse
   exposure weights (casual riders, calm by default), classic hills -60 at 13 km/h (8 mph), e-bike
   hills -20 at 20 km/h (12 mph) on the e-bike graph. The sliders still apply.
-- The out-of-dock ending (244) needs the operator's `geofencing_zones` (GBFS 2.1) and a destination in
-  no zone that bars ending a ride. The operator publishes none today, so only docks are offered, and
-  the answer says why (`endings[].reason`). The fee is read from `system_pricing_plans`, matched by
-  what the plan says (`gbfs.OUT_OF_DOCK`); with none named the answer says the fee is not in the
-  operator's data. Fees are shown as information, never as a quote, and none is built in.
+- The out-of-dock ending (244; Stephen, 2026-12-27: "perhaps offer that as an option too") is for an
+  e-bike of a system whose own rules allow it (`Operator.outside_docks`: Capital Bikeshare alone),
+  never inferred from a feed's zones. It is offered (`bikeshare.outside_offer`) where a dock is within
+  `OUTSIDE_NEAR_DOCK_M` (800 m, about 0.5 mi: our default, unmeasured, since the service area is not
+  published as data) and the destination is in none of DC's no-parking zones (`core.no_parking`,
+  `geodata/no-parking-dc.json`) nor one the operator's feed bars. Else `endings[].reason` says why:
+  `docks_only`, `far_from_docks` or `no_parking_zone`. The dock is the default. The other ending is one
+  more of the plan's `options`, last, always from a dock; an option asked for again is listed alone.
+  With stops it is the last trip's alone: the bike goes back to a dock at each stop, and `endings` and the
+  `outside` note are the last trip's.
+  Go picks it from its options list and has no other control for it; Plan has "Where the ride ends".
+  In Go the ending goes back to a dock when the destination moves over 300 m (`endingLapses`; our
+  default, unmeasured). A plan that ends so has an `outside` note (the fee, the rack, the app's
+  no-parking areas), and only then does Go show the bike racks at the end ("End at the bike rack").
+  The fee is read from `system_pricing_plans`, matched by what the plan says (`gbfs.OUT_OF_DOCK`); with
+  none named it is "Extra fee" with a link to the operator's page. None is built in.
 - Tiles: the standard graph is built with `include_pedestrian: true`; a pedestrian route over it was
   checked on 2026-10-04 (Union Station to the Capitol area, 1.04 km). The graph's stress remap can
   make a cycleway cost like a path closed to pedestrians for bicycles only; walking uses Valhalla's
   own pedestrian costing and is not routed by stress.
 - Tests: `tests/test_gbfs.py`, `tests/test_bikeshare.py`, `tests/test_bikeshare_api.py`,
-  `tests/test_bikeshare_shared.py` (the shared copy), `tests/test_bikeshare_nearby.py` (the nearest
+  `tests/test_no_parking.py`, `tests/test_bikeshare_shared.py` (the shared copy), `tests/test_bikeshare_nearby.py` (the nearest
   stations, stale stations, a chosen station) (fixtures in `tests/data/gbfs`, a sample and not a
   dataset), `frontend/src/lib/bikeshare.test.ts`, `frontend/src/lib/stations.test.ts`, sections 23 and 24 of
   `scripts/a11y/check.mjs`, and `scripts/mutants_bikeshare.py`.
 
 Source citation and licence notes (OWNER-DECISIONS 301, 304, 305): the map attribution and the route
-credits say "Capital Bikeshare" and nothing more (`core.gbfs.CREDIT`, `BIKESHARE_CREDIT` in
-`frontend/src/lib/bikeshare.ts`; a test holds them equal). What it cites is the operator's official GBFS
+credits name the system the plan used and nothing more ("Capital Bikeshare"; for Richmond,
+"OpenStreetMap", where its docks come from). The plan carries it (`core.gbfs`, `System.credit`). For
+Capital Bikeshare, what it cites is the operator's official GBFS
 feed, operated by Lyft, used under the operator's Data License Agreement (item 300: official endpoints
 only, short in-memory caching, no republishing, no logos, no implied affiliation, nothing tied to users).
-Out-of-dock endings stay off for good: the operator's no-parking zones exist only inside its app, with no
-public map or feed, so using them would breach the licence. The plan says so in plain words and links
-https://capitalbikeshare.com/how-it-works/ebike for the current parking rules. No fee is built in.
+The operator's own no-parking zones exist only inside its app, and taking them from there would breach
+the licence. DC's published zones are used instead, only to withhold the outside ending; we have not
+confirmed that the two match, so the plan tells the rider to check the app
+(docs/SOURCES.md, "Shared Mobility No Parking Zones").
 
 ### The nearest stations to pick up from or return to (OWNER-DECISIONS 466, 466a)
 

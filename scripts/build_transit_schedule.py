@@ -678,10 +678,13 @@ def patterns(
         if not pattern["shape"] and shape_of.get(trip):
             pattern["shape"] = shape_of[trip]
         for first in starts:
+            # A trip that starts before 3 am of its own service day (SEPTA's) is a late-night one:
+            # a pattern of such trips alone had no run times, and every plan near it failed.
             band = band_index(first / 60)
-            if band is not None:
-                soon = "1" in services[service][:RUN_TIME_DAYS]
-                pattern["runs" if soon else "later"].setdefault(band, []).append(runs)
+            if band is None:
+                band = len(BANDS) - 1
+            soon = "1" in services[service][:RUN_TIME_DAYS]
+            pattern["runs" if soon else "later"].setdefault(band, []).append(runs)
             pattern["trips"].setdefault(service, []).append((first // 60) * 2 + bike)
     out = []
     for (name, stops, no_board, no_alight), found_pattern in sorted(found.items()):
@@ -1058,6 +1061,9 @@ def build(
                 long_first=config.get("route_name") == "long",
                 line=config.get("route_name") == "line",
             )
+            # A line the agency's riders know by another name (systems.json `lines_said`).
+            said = config.get("lines_said") or {}
+            names = {rid: said.get(name, name) for rid, name in names.items()}
             found = patterns(
                 feed,
                 calendar,

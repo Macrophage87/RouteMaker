@@ -4,11 +4,13 @@ on in PARTS' order. Drawn by scripts/areas/draw_north_outlines.py."""
 from __future__ import annotations
 
 import pytest
-from shapely.geometry import LineString, Point, box
+from pydantic import ValidationError
+from shapely.geometry import LineString, Point, Polygon, box
 from shapely.ops import unary_union
 from test_area_virginia_wv_delmarva import HOME, _joined, area_file, outline_of
 from test_area_virginia_wv_delmarva import JOINED as EARLIER
 
+from core.api import RouteIn, coverage_geometry
 from pipeline import preflight, source
 from routemaker import coverage, state_law
 
@@ -158,3 +160,37 @@ def test_the_parts_are_served_only_by_name(settings) -> None:
 def test_the_wilderness_file_covers_the_parts(settings) -> None:
     _joined(settings, (*EARLIER, *PARTS))
     preflight.check_wilderness()
+
+
+@pytest.mark.parametrize(
+    "outside",
+    [
+        (-75.4714, 40.6023),  # Allentown
+        (-75.3705, 40.6259),  # Bethlehem
+        (-77.8600, 40.7934),  # State College
+        (-77.7780, 40.9135),  # Bellefonte
+    ],
+)
+def test_a_town_the_map_has_no_roads_for_is_refused(settings, outside) -> None:
+    """In a box of the area, outside its outline: planned from the nearest road miles away
+    until 2026-12-27."""
+    _joined(settings, (*EARLIER, "pennsylvania-south-jersey"))
+    city_hall = [-75.1636, 39.9526]
+    assert coverage.area_of(*outside) == coverage.HOME
+    for points in ([list(outside), city_hall], [city_hall, list(outside)]):
+        with pytest.raises(ValidationError, match="outside the area this map covers"):
+            RouteIn(points=points, preset="default")
+    RouteIn(points=[city_hall, [-76.8844, 40.2644]], preset="default")  # Harrisburg
+    hop = RouteIn(points=[city_hall, city_hall], preset="novice", novice_hop=[list(outside)] * 2)
+    assert hop.novice_hop is None
+    geometry = coverage_geometry()
+    assert geometry["type"] == "MultiPolygon"
+    drawn = unary_union([Polygon(rings[0]) for rings in geometry["coordinates"]])
+    assert not drawn.covers(Point(*outside)) and drawn.covers(Point(*city_hall))
+
+
+def test_every_place_and_ferry_is_inside_once_its_part_is_on(settings) -> None:
+    _joined(settings, (*EARLIER, *PARTS))
+    assert all(coverage.inside(*p) for places in INSIDE.values() for p in places.values())
+    assert coverage.inside(-75.03, 38.86)  # the Cape May ferry, on the water
+    assert coverage.inside(-75.25, 39.2)  # Delaware Bay, between the outlines

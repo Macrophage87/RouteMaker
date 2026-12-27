@@ -14,6 +14,10 @@ again is in docs/OPERATIONS.md, "The Intervals layer".
 
 ## Status
 
+Written on the cloud box on 2026-12-27 by `manage.py build_intervals` (release/v0.53.0, 4136380a), from map build 20261227T015857Z (cloud run cloud-20261226-pasj; areas dc-baltimore, maryland-delaware, pennsylvania-south-jersey, southwest-florida, virginia, virginia-rest, west-virginia and western-md-pittsburgh) and that build's own extract, and taken from the run's `after-build.tar`: **80,964 stretches**. 29,998,407 bytes, sha256 `3c20a697c55267cf36d4ac4bea9b30be721f834481782de892d7a81514256fd0`. It goes with that map: ship it with the swap, not before.
+
+## Earlier file (2026-12-25)
+
 Written on the cloud box on 2026-12-25 by `manage.py build_intervals` (v0.50.0, 651e487e), from map build 20261225T141750Z (cloud run cloud-20261225-vrest; areas dc-baltimore, maryland-delaware, southwest-florida, virginia, virginia-rest, west-virginia and western-md-pittsburgh) and that build's own extract, and taken from the run's `after-build.tar`: **59,208 stretches** (6,090 both ways, 53,118 one way). 23,188,406 bytes, sha256 `1fa8c2e432213624638d90dff421d815aa69cd0cbb939877d2cddbe94e6f97a9`. It goes with that map: ship it with the swap, not before.
 
 ## Earlier file (2026-12-23)

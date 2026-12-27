@@ -21,15 +21,15 @@ import { haversineM, type LonLat } from "./geo.ts";
 import type { GeoResult } from "./geocode.ts";
 import type { IconName } from "./iconPaths.ts";
 import { metroPlaces, waterPlaces, type NearestPlace } from "./nearest.ts";
-import { categoryOf, type SightPlace } from "./places.ts";
+import { kindText, type SightPlace } from "./places.ts";
 import { repairDetails, type RepairPlace } from "./repair.ts";
 import type { Station } from "./railStations.ts";
 import type { StopCardWords } from "./stopCard.ts";
-import { REPAIR_CAUTION } from "./stopWords.ts";
+import { REPAIR_CAUTION, sightFacts } from "./stopWords.ts";
 import type { WaterPoint } from "./waterRestrooms.ts";
 import { t } from "./i18n.ts";
 
-export type SpotKind = "food" | "water" | "restroom" | "repair" | "metro" | "sight" | "parking";
+export type SpotKind = "food" | "water" | "restroom" | "repair" | "metro" | "sight" | "parking" | "ghost";
 
 /** A place the card may offer: its name and kind for the list and the pin, and its card's words at a distance. */
 export interface SpotPlace {
@@ -69,7 +69,7 @@ export const ROAD_INFO_TEXT = t("Road info");
 /** The folded list's button: the same places as the pins, for a screen reader and the keyboard. */
 export const SPOT_LIST_TEXT = t("List");
 
-const KIND_SHORT: Record<SpotKind, string> = {
+const KIND_SHORT: Record<Exclude<SpotKind, "ghost">, string> = {
   food: t("Food"),
   water: t("Water"),
   restroom: t("Restroom"),
@@ -161,10 +161,10 @@ export function sightSpotPlaces(places: readonly SightPlace[]): SpotPlace[] {
     kind: "sight" as const,
     point: [place.lon, place.lat] as LonLat,
     name: place.name,
-    kindText: categoryOf(place).one,
+    kindText: kindText(place),
     label: place.name || null,
     icon: "star" as const,
-    words: (far: string) => ({ title: place.name, lines: [`${categoryOf(place).one}.`, far], website: place.website }),
+    words: (far: string) => sightFacts(place, [far]),
   }));
 }
 

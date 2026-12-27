@@ -40,7 +40,7 @@ import { COVERAGE_BBOX, SOUTHWEST_FLORIDA_BBOX, type Box, type LonLat } from "./
 // the owner, 2026-12-08), western Maryland to Pittsburgh's (western-md-pittsburgh.json), and Southwest Florida's.
 const virginia = JSON.parse(readFileSync(new URL("../../../src/config/areas/virginia.json", import.meta.url), "utf8")) as { boxes: Box[] };
 const westernMd = JSON.parse(readFileSync(new URL("../../../src/config/areas/western-md-pittsburgh.json", import.meta.url), "utf8")) as { boxes: Box[] };
-const laterAreas = ["virginia-rest", "west-virginia", "maryland-delaware"].flatMap(
+const laterAreas = ["virginia-rest", "west-virginia", "maryland-delaware", "pennsylvania-south-jersey"].flatMap(
   (name) => (JSON.parse(readFileSync(new URL(`../../../src/config/areas/${name}.json`, import.meta.url), "utf8")) as { boxes: Box[] }).boxes,
 );
 const SERVED_BOXES: readonly Box[] = [COVERAGE_BBOX, ...virginia.boxes, ...westernMd.boxes, ...laterAreas, SOUTHWEST_FLORIDA_BBOX];
@@ -219,8 +219,8 @@ test("the ride's Next rack says the new rack's line as well as showing it", () =
   assert.match(press, /notify\(rideNextRackLine\(haversineM\(rackFrom, at\), compassWord\(rackFrom, at\)\)\)/);
 });
 
-test("a bike is locked at the end of a ride on your own bike or a share e-bike; not on foot or on a share bike left at a dock", () => {
-  for (const preset of ["default", "ebike", "bike-transit", "mass-ride"] as const) assert.equal(parksBike(preset, "classic"), true, preset);
-  for (const preset of ["walk", "walk-transit", "run", "bikeshare", "rebalance", "bikeshare-transit"] as const) assert.equal(parksBike(preset, "classic"), false, preset);
-  assert.equal(parksBike("bikeshare", "ebike"), true);
+test("a bike is locked at the end of a ride on your own bike or on a share e-bike left outside a dock; not on foot or on a share bike left at a dock", () => {
+  for (const preset of ["default", "ebike", "bike-transit", "mass-ride"] as const) assert.equal(parksBike(preset, false), true, preset);
+  for (const preset of ["walk", "walk-transit", "run", "bikeshare", "rebalance", "bikeshare-transit"] as const) assert.equal(parksBike(preset, false), false, preset);
+  assert.equal(parksBike("bikeshare", true), true);
 });
