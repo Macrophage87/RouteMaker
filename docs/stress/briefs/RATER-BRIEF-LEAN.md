@@ -271,8 +271,8 @@ or more, or when you rate a busy or main road calm.
 | Florida | 30 | 55 | A county or city may post 20 or 25 after a study | Allowed, with a pedestrian's rights and duties, unless a local law bars it | Fla. Stat. 316.183(2), 316.189, 316.2065(9)-(10) |
 | Pennsylvania | 35 in an urban district; 25 in a residence district on a local, unnumbered road (both bind only where posted; an unposted town street is read at them) | 55 | Freeways closed to bikes unless PennDOT allows them | Allowed, yielding to walkers, except in a business district unless signs allow it, and not where a usable bike lane runs beside the sidewalk; barred in Philadelphia for riders 12 and over unless signs allow it | 75 Pa.C.S. 3362, 3508, 3511; Phila. Code 12-808 |
 | New Jersey | 25; 35 in a suburban business or residence district where posted | 50 | | No statewide rule found; some towns bar it, often in business districts | N.J.S.A. 39:4-98 |
-| New York | None in state law: the map's 25 on residential streets, 30 on collectors and 35 on main streets is our default, not law | 55 | Each village, town and city can set its own | Left to each town | N.Y. Veh. & Traf. Law 1180(b) |
-| New York City | 25 | 25 | | Barred | N.Y. Veh. & Traf. Law 1642; NYC Admin. Code 19-176 |
+| New York | No town figure (55 by law); unposted, the map assumes 25 residential, 30 collector, 35 main street | 55 | Cities, villages and some towns set their own | No statewide rule found; left to each city, town or village | N.Y. Veh. & Traf. Law 1180(b), 1622, 1662-a |
+| New York City | 25 | 25 | | Barred unless signs allow it, or for riders 12 and under on wheels under 26 inches | N.Y. Veh. & Traf. Law 1642; NYC Admin. Code 19-176; 34 RCNY 4-07(c)(3) |
 
 The sidewalk column says whether a rider may be there, not what riding there is like: rate that
 from the sidewalk's own facts (width, driveways, walkers), as the bike-facility section says.
