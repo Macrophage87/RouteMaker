@@ -1,0 +1,58 @@
+{
+  "schemaVersion": "2.2",
+  "description": "RouteMaker's test box: one action of scripts/cloud/box-test.sh, as ubuntu. docs/OPERATIONS.md, The test box.",
+  "parameters": {
+    "Action": {
+      "type": "String",
+      "description": "What to do.",
+      "allowedValues": ["start", "status", "sim", "summary", "stop"]
+    },
+    "Hours": {
+      "type": "String",
+      "description": "start: the hours after which the box powers itself off.",
+      "default": "4",
+      "allowedPattern": "^([1-9]|1[0-2])$"
+    },
+    "Run": {
+      "type": "String",
+      "description": "start: the run whose map the box must hold. Empty: whichever it holds.",
+      "default": "",
+      "allowedPattern": "^([a-z0-9][a-z0-9-]{0,62})?$"
+    },
+    "Sim": {
+      "type": "String",
+      "description": "sim: its name, a file in scripts/cloud/sims.",
+      "default": "",
+      "allowedPattern": "^([a-z0-9][a-z0-9-]{0,39})?$"
+    },
+    "SimArgs": {
+      "type": "String",
+      "description": "sim: its arguments, with spaces between them.",
+      "default": "",
+      "allowedPattern": "^[A-Za-z0-9._,:=/+ -]{0,1000}$"
+    }
+  },
+  "mainSteps": [
+    {
+      "action": "aws:runShellScript",
+      "name": "boxTest",
+      "precondition": { "StringEquals": ["platformType", "Linux"] },
+      "inputs": {
+        "timeoutSeconds": "3600",
+        "runCommand": [
+          "action='{{ Action }}' hours='{{ Hours }}' run='{{ Run }}' sim='{{ Sim }}' sim_args='{{ SimArgs }}'",
+          "box=/home/ubuntu/RouteMaker/scripts/cloud/box-test.sh",
+          "[ -f \"$box\" ] || { echo 'NOT SET UP: this box has no box-test.sh'; exit 3; }",
+          "set -f",
+          "case \"$action\" in",
+          "start) set -- start --hours \"$hours\" $run ;;",
+          "sim) set -- sim --detach \"$sim\" $sim_args ;;",
+          "status|summary|stop) set -- \"$action\" ;;",
+          "*) exit 2 ;;",
+          "esac",
+          "exec sudo -iu ubuntu bash \"$box\" \"$@\" 2>&1"
+        ]
+      }
+    }
+  ]
+}

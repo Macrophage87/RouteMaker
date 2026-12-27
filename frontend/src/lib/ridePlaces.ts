@@ -1,6 +1,6 @@
 /**
  * Which ride types make sense where the trip starts (the owner, 2026-12-23: "Hide options that wouldn't make sense
- * like bikeshare where there isn't one"): bikeshare ones only where the bikeshare routing uses is, transit ones only
+ * like bikeshare where there isn't one"): bikeshare ones only where a bikeshare routing uses is, transit ones only
  * in reach of a station or bus stop the planner has.
  *
  * Where they are comes from GET /api/coverage (`properties.ride_types`, core/ride_places.py), the same for everyone,
@@ -19,6 +19,8 @@ type Rows = Readonly<Record<string, readonly number[]>>;
 
 export interface RidePlaces {
   bikeshare: readonly (readonly number[])[] | null;
+  /** Those whose docks say how full they are, which Rebalance Ride needs. */
+  rebalance: readonly (readonly number[])[] | null;
   /** Where a station or a bus stop is a bike ride away, and where either is a walk away. */
   transit: { step: number; rail: Rows; bus: Rows; walk: Rows } | null;
 }
@@ -26,6 +28,7 @@ export interface RidePlaces {
 /** What is there: true too where it is not known. */
 export interface Here {
   bikeshare: boolean;
+  rebalance: boolean;
   /** In reach by bike. */
   rail: boolean;
   bus: boolean;
@@ -37,11 +40,13 @@ const isRows = (value: unknown): value is Rows => typeof value === "object" && v
 
 /** GET /api/coverage's `properties.ride_types`; a part missing or not understood is null (hide nothing for it). */
 export function parseRidePlaces(properties: Record<string, unknown> | null | undefined): RidePlaces {
-  const raw = (properties?.ride_types ?? {}) as { bikeshare?: unknown; transit?: { step?: unknown; rail?: unknown; bus?: unknown; walk?: unknown } };
-  const boxes = raw.bikeshare;
+  const raw = (properties?.ride_types ?? {}) as { bikeshare?: unknown; rebalance?: unknown; transit?: { step?: unknown; rail?: unknown; bus?: unknown; walk?: unknown } };
+  const boxes = (value: unknown) => (Array.isArray(value) && value.every((box) => Array.isArray(box) && box.length === 4) ? value : null);
   const transit = raw.transit;
   return {
-    bikeshare: Array.isArray(boxes) && boxes.every((box) => Array.isArray(box) && box.length === 4) ? boxes : null,
+    bikeshare: boxes(raw.bikeshare),
+    // An older server's one system had counts.
+    rebalance: boxes(raw.rebalance ?? raw.bikeshare),
     transit:
       transit && typeof transit.step === "number" && transit.step > 0 && isRows(transit.rail) && isRows(transit.bus) && isRows(transit.walk)
         ? { step: transit.step, rail: transit.rail, bus: transit.bus, walk: transit.walk }
@@ -57,10 +62,12 @@ function inRows(rows: Rows, step: number, [lon, lat]: LonLat): boolean {
 }
 
 export function whatIsAt(places: RidePlaces | null, at: LonLat | null): Here {
-  const { bikeshare = null, transit = null } = places ?? {};
-  if (!at) return { bikeshare: true, rail: true, bus: true, walkTransit: true };
+  const { bikeshare = null, rebalance = null, transit = null } = places ?? {};
+  if (!at) return { bikeshare: true, rebalance: true, rail: true, bus: true, walkTransit: true };
+  const inBoxes = (boxes: RidePlaces["bikeshare"]) => !boxes || boxes.some(([w, s, e, n]) => at[0] >= w && at[0] <= e && at[1] >= s && at[1] <= n);
   return {
-    bikeshare: !bikeshare || bikeshare.some(([w, s, e, n]) => at[0] >= w && at[0] <= e && at[1] >= s && at[1] <= n),
+    bikeshare: inBoxes(bikeshare),
+    rebalance: inBoxes(rebalance),
     rail: !transit || inRows(transit.rail, transit.step, at),
     bus: !transit || inRows(transit.bus, transit.step, at),
     walkTransit: !transit || inRows(transit.walk, transit.step, at),
@@ -70,7 +77,8 @@ export function whatIsAt(places: RidePlaces | null, at: LonLat | null): Here {
 /** Whether a ride type makes sense there. */
 export function makesSense(ride: RideId, here: Here): boolean {
   const id = partsOf(ride).preset;
-  if (id === "bikeshare" || id === "rebalance") return here.bikeshare;
+  if (id === "bikeshare") return here.bikeshare;
+  if (id === "rebalance") return here.rebalance;
   if (id === "bike-transit") return here.rail || here.bus;
   if (id === "walk-transit") return here.walkTransit;
   return id !== "bikeshare-transit" || (here.bikeshare && (here.rail || here.bus));
@@ -89,7 +97,7 @@ const answers = new Map<string, Here>();
 
 function hereNow(): Here {
   const here = whatIsAt(places, places && spot());
-  const key = `${here.bikeshare}${here.rail}${here.bus}${here.walkTransit}`;
+  const key = `${here.bikeshare}${here.rebalance}${here.rail}${here.bus}${here.walkTransit}`;
   if (!answers.has(key)) answers.set(key, here);
   return answers.get(key)!;
 }

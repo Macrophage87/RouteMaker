@@ -9,7 +9,7 @@ import type { RoadFact, SegmentInfo } from "./lib/roadInfo.ts";
 const fact = (id: string, label: string, value: string, kind: RoadFact["kind"] = "record", detail = "Source: DDOT."): RoadFact => ({ id, label, value, kind, source: "DDOT count", date: "2024", detail, input: true });
 const WHY = "Primary, three lanes, posted 30 mph: heavy multilane traffic.";
 const ROAD: SegmentInfo = {
-  found: true, title: "16th Street Northwest", kind: "Main road", tier: 4, step: 4, open: true, osm_way_id: 1, distance_m: 3, sections: [], attribution: ["© OpenStreetMap contributors (ODbL)"],
+  found: true, title: "16th Street Northwest", kind: "Main road", tier: 4, step: 4, open: true, osm_way_id: 1, distance_m: 3, sections: [{ id: "access", heading: "Bike access", rows: [{ label: "Bike access", value: "Open to bicycles", source: null }] }], attribution: ["© OpenStreetMap contributors (ODbL)"],
   summary: [
     { id: "stress", label: "Traffic stress", value: "LTS 4 · High stress: busy, fast traffic" },
     { id: "why", label: "Why", value: WHY },
@@ -38,19 +38,47 @@ function inOrder(text: string, parts: string[]) {
   }
 }
 
-test("a road: the level, a line a fact, bike access, then the raters' words as they wrote them", async () => {
+test("a road: the level, a line a fact, then the raters' words as they wrote them", async () => {
   const screen = await card(ROAD);
-  inOrder(screen.text(), ["LTS 4", "3 each way", "30 mph (48 km/h)", "Not counted; about 1,200", "estimated", "Allowed", WHY, "Details and sources", "Urban"]);
+  inOrder(screen.text(), ["LTS 4", "3 each way", "30 mph (48 km/h)", "Not counted; about 1,200", "estimated", "Urban", WHY, "Details and sources", "Open to bicycles"]);
+  assert.doesNotMatch(screen.text(), /Allowed/);
   await click(screen.button("About Vehicles a day"));
   assert.match(screen.text(), /DDOT count, 2024\. Usually 400 to 3,000\./);
 });
 
-test("a road closed to bikes says so before its level", async () => {
-  const summary = ROAD.summary?.map((row) => (row.id === "bikes" ? { ...row, value: "Not allowed, military area" } : row));
-  inOrder((await card({ ...ROAD, open: false, summary })).text(), ["Not allowed, military area", "LTS 4", "3 each way"]);
+test("the bike lane is the first line under the level, and an unknown one is not called an estimate", async () => {
+  const withLane = (value: string, kind: RoadFact["kind"]) => ({ ...ROAD, facts: [...(ROAD.facts ?? []).filter((f) => f.id !== "traffic"), fact("facility", "Bike lane", value, kind)] });
+  inOrder((await card(withLane("Painted, buffered", "record"))).text(), ["LTS 4", "Bike lane", "Painted, buffered", "3 each way"]);
+  const unknown = (await card(withLane("Not known", "estimated"))).text();
+  inOrder(unknown, ["LTS 4", "Not known", "3 each way"]);
+  assert.doesNotMatch(unknown, /estimated/);
+});
+
+const withBikes = (value: string) => ROAD.summary?.map((row) => (row.id === "bikes" ? { ...row, value } : row));
+
+test("a road closed to bikes says only that, with its rating in Details and sources", async () => {
+  const text = (await card({ ...ROAD, open: false, summary: withBikes("Not allowed, military area") })).text();
+  inOrder(text, ["Not allowed, military area", "Details and sources", "LTS 4", "3 each way", WHY]);
+  assert.equal(text.split("LTS 4").length, 2, "the level once");
+});
+
+test("a closed road keeps what to watch for in view", async () => {
+  const summary = [...(withBikes("Not allowed, military area") ?? []), { id: "hazard", label: "Watch for", value: "Steps" }];
+  inOrder((await card({ ...ROAD, open: false, summary })).text(), ["Not allowed, military area", "Steps", "Details and sources", "LTS 4"]);
+});
+
+test("a mountain-bike trail off most routes keeps its rating on the card", async () => {
+  const summary = [...(ROAD.summary ?? []).filter((row) => row.id !== "bikes"), { id: "routes", label: "Routes", value: "Mountain Bike only" }];
+  inOrder((await card({ ...ROAD, open: false, mtb_trail: true, summary })).text(), ["LTS 4", "Mountain Bike only", "Details and sources"]);
+});
+
+test("bike access that is not a plain yes stays on the card", async () => {
+  for (const value of ["Legal, but riders are asked to use the side path", "Not known right now"]) {
+    inOrder((await card({ ...ROAD, summary: withBikes(value) })).text(), ["LTS 4", value, WHY, "Details and sources"]);
+  }
 });
 
 test("an Avoid road, and a path with no facts, keep the reason with the level", async () => {
   inOrder((await card({ ...ROAD, tier: 5, step: 5 })).text(), ["Avoid", WHY, "3 each way"]);
-  inOrder((await card({ ...ROAD, tier: 1, step: 1, facts: [] })).text(), ["LTS 1", WHY, "Allowed"]);
+  inOrder((await card({ ...ROAD, tier: 1, step: 1, facts: [] })).text(), ["LTS 1", WHY, "Surface"]);
 });

@@ -11,6 +11,7 @@ import {
   FACT_KIND_WORDS,
   factInfoLabel,
   factNote,
+  NO_RECORD_VALUES,
   type RoadEvidence,
   type RoadFact,
 } from "./lib/roadInfo.ts";
@@ -101,8 +102,7 @@ export function RoadFacts({ facts, marks, label, uid }: { facts: RoadFact[]; mar
                 {fact.value}
               </span>
               {fact.kind === "estimated" ? (
-                // "Not counted" alone already says there is no record.
-                fact.value !== "Not counted" && (
+                !NO_RECORD_VALUES.includes(fact.value) && (
                   <>
                     {" "}
                     <span className="road-facts-estimated">{FACT_KIND_WORDS.estimated}</span>

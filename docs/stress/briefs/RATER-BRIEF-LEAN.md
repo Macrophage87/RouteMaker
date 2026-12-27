@@ -53,6 +53,18 @@ never "2 lanes each way".
 wrong (far from the older count, more than the lanes plausibly carry, or far above the street's
 counts nearby): weigh it against the road's lanes, class and role, and say which you rated on.
 
+**When the count and the surroundings disagree** (a high count with few homes, or a low one on a
+road that looks busy), look for the reason before you settle on a level:
+- What the road leads to. A school, YMCA, church, shops, gas station, factory or power plant can
+  explain a count of a size it would plausibly draw, even on a dead end.
+- Whether drivers have another way. A road that is the only or the shortest link can be busy with
+  few homes on it. Say so only where the facts show it.
+- Whether the count is another road's, or more than the lanes carry. Neither reason above explains
+  that.
+
+If you find no reason, that alone does not make the count wrong: weigh it as above. Then consider
+how the traffic moves: slow and turning, trucks, or fast through traffic.
+
 **Bike facilities:** see the next section.
 
 **Country, two lanes, no 4 ft shoulder** (cars a day): under 400: 2. 400 to 1,500: 2.5.
@@ -193,6 +205,12 @@ the load is added (docs/stress/overrides.md, `walkers`).
   and role.
 - The town or country flag can be wrong. Go with what is on the ground when speed, homes and
   surroundings clearly disagree with it.
+- `shoulder_ft` in a record is the paved shoulder the agency measured, in feet, on the narrower side
+  (a one-way road's right side); two figures are the least and most along the group. 4 ft or more
+  is a real shoulder; 1 to 3 ft is little help. 0 means none was found. No `shoulder_ft` means
+  unknown, not none, as for the ways outside `on_ways`; `one side only` means the other side is
+  unknown. Width does not say whether a shoulder is clean, has rumble strips, or ends at bridges and
+  turn lanes.
 - A shoulder with no width given is worth about half a level, not a whole one.
 - Ramps and short links take the level of the calmer road they join, and no less than 3 at a
   highway interchange.
@@ -210,7 +228,7 @@ the load is added (docs/stress/overrides.md, `walkers`).
 - Country collectors with no count have been over-rated from a default 55 mph; residential-tagged
   country roads with a real count of several hundred a day have been under-rated as town streets.
 - Jobs nearby say little about a residential street. Few homes nearby say little about a road that
-  links places.
+  links places or ends at one.
 
 ## Rules that are not judgment
 
@@ -234,7 +252,8 @@ A JSON array, one object per group id:
 On a shared path add `"walkers": "few"`, `"steady"` or `"crowded"` (see "Walkers on shared
 paths are not stress"); leave it out on a road.
 
-`why` is one or two plain sentences a rider can read. Fill `departed_from_starting_point` with the
+`why` is one or two plain sentences a rider can read. For a group of roads, give a count as other
+roads' ("similar counted roads carry about 170 cars a day"), never as a "member" or "median". Fill `departed_from_starting_point` with the
 reason when you departed by a level or more. Set `second_look` true when you are torn by 1.5 levels
 or more, or when you rate a busy or main road calm.
 

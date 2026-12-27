@@ -106,10 +106,11 @@ class Box:
         self.log = tmp / "calls.log"
         self.body = tmp / "body.json"
 
-    def run(self, **env: str) -> subprocess.CompletedProcess:
+    def run(self, stdout=subprocess.PIPE, **env: str) -> subprocess.CompletedProcess:
         return subprocess.run(
             ["bash", str(SCRIPT), BUILD, str(self.notes), "v0.46.0"],
-            capture_output=True,
+            stdout=stdout,
+            stderr=subprocess.PIPE,
             text=True,
             check=False,
             env={
@@ -243,6 +244,26 @@ def test_a_failed_upload_is_recorded_for_the_next_try(box) -> None:
     assert done.returncode == 1 and "the next try replaces the files" in done.stdout
     assert box.released() == ""
     assert (box.state / "data-release" / "failed").exists()
+
+
+def test_an_older_map_after_a_rollback_is_not_the_latest_release(box) -> None:
+    released = box.state / "data-release" / "released"
+    released.parent.mkdir(parents=True, exist_ok=True)
+    released.write_text("20261225T141750Z https://x/y\n")
+    assert box.run().returncode == 0
+    assert json.loads(box.body.read_text())["make_latest"] == "false"
+
+
+def test_its_output_stays_in_the_log_it_trims(box) -> None:
+    # The agent opens the log for it (`>>`): the trim must not put another file in its place.
+    log = box.state / "data-release" / "log"
+    log.parent.mkdir(parents=True, exist_ok=True)
+    log.write_text("".join(f"old {n}\n" for n in range(2100)))
+    with log.open("a") as out:
+        done = box.run(stdout=out)
+    assert done.returncode == 0
+    lines = log.read_text().splitlines()
+    assert lines[0] == "old 100" and any("published: https://" in line for line in lines[-3:])
 
 
 def test_no_token_is_a_failure_before_anything_runs(box) -> None:

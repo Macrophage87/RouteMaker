@@ -210,6 +210,93 @@ def test_on_ways_counts_ways_and_not_their_counts(rate):
     ]
 
 
+def shoulder(ways: list[dict]) -> dict:
+    return {n: w.get("agency_records") for n, w in ways.items()}
+
+
+def test_a_country_roads_shoulder_is_the_narrower_side_or_a_one_ways_right(rate):
+    survey = {"source": "State", "line": east(0), "year": 2022}
+    sides = [{**survey, "shoulder_left_ft": 2}, {**survey, "shoulder_right_ft": 8}]
+    back = encoded(east(0)[::-1])
+    one_way = {"path": False, "oneway": True}
+    reverse = {"highway": "tertiary", "oneway": "-1"}
+    said = lambda ft: [{"source": "State", "shoulder_ft": ft, "year": 2022}]  # noqa: E731
+    for more, ft in (
+        ({}, 2),
+        ({"facts": one_way}, 8),
+        ({"facts": one_way, "line": back}, 2),  # drawn the other way: the line's left
+        ({"facts": one_way, "tags": reverse}, 2),
+    ):
+        ways, _, _ = rate([way(1, east(0), count=2000) | more], sides)
+        assert shoulder(ways) == {1: said(ft)}
+
+
+def test_a_side_that_is_not_known_is_never_read_as_none(rate):
+    survey = {"source": "State", "line": east(0), "shoulder_right_ft": 6, "shoulder_left_ft": None}
+    known = {"source": "State", "shoulder_ft": 6, "shoulder_known": "one side only"}
+    assert shoulder(rate([way(1, east(0), count=2000)], [survey])[0]) == {1: [known]}
+    against = way(1, east(0)[::-1], count=2000, facts={"path": False, "oneway": True})
+    assert shoulder(rate([against], [survey])[0]) == {1: None}
+
+
+@pytest.mark.parametrize("order", [1, -1])
+def test_the_next_stretchs_shoulder_does_not_replace_the_ways_own(rate, order):
+    own = {"source": "S", "line": east(0), "speed_mph": 55}
+    own |= {"shoulder_left_ft": 2, "shoulder_right_ft": 8, "year": 2022}
+    middle = (east(0)[0][0] + east(0)[-1][0]) / 2 + 3 / 82_700
+    onward = [[middle, east(0)[0][1]], [middle + 0.002, east(0)[0][1]]]
+    beyond = {"source": "S", "line": onward, "speed_mph": 35, "shoulder_left_ft": 10, "year": 2004}
+    ways, _, _ = rate([way(1, east(0), count=2000)], [own, beyond][::order])
+    assert sorted(ways[1]["agency_records"], key=len) == [
+        {"source": "S", "speed_mph": 55, "year": 2022},
+        {"source": "S", "shoulder_ft": 2, "year": 2022},
+    ]
+
+
+def test_a_side_not_known_does_not_split_a_group_and_is_said(rate):
+    one = {"source": "S", "line": east(0), "shoulder_right_ft": 0}
+    both = {"source": "S", "line": east(1), "shoulder_left_ft": 2, "shoulder_right_ft": 2}
+    _, groups, _ = rate([way(n, east(n), count=2000) for n in range(2)], [one, both])
+    assert [g["agency_records"] for g in groups] == [
+        [
+            {"source": "S", "shoulder_ft": 0, "shoulder_known": "one side only", "on_ways": 1},
+            {"source": "S", "shoulder_ft": 2, "on_ways": 1},
+        ]
+    ]
+
+
+@pytest.mark.parametrize(
+    "more, given",
+    [
+        ({"count": 401}, True),
+        ({"count": 400}, False),
+        ({"count_estimate": {"aadt": 90, "source": "census"}}, False),
+        ({}, True),  # traffic unknown
+        ({"count": 5000, "facts": {"path": False, "town": True}}, False),
+    ],
+)
+def test_a_shoulder_is_given_only_where_it_can_move_a_level(rate, more, given):
+    record = {"source": "S", "line": east(0), "speed_mph": 55}
+    record |= {"shoulder_left_ft": 6, "shoulder_right_ft": 6}
+    ways, _, _ = rate([way(1, east(0), **more)], [record])
+    assert ways[1]["agency_records"][0] == {"source": "S", "speed_mph": 55}
+    assert [r["shoulder_ft"] for r in ways[1]["agency_records"][1:]] == [6] * given
+
+
+def test_a_real_shoulder_splits_a_group_and_a_foot_more_does_not(rate):
+    _, groups, _ = rate(
+        [way(n, east(n), count=2000) for n in range(4)],
+        [
+            {"source": "S", "line": east(n), "shoulder_left_ft": ft, "shoulder_right_ft": ft}
+            for n, ft in enumerate((0, 3, 4, 8))
+        ],
+    )
+    assert [g["agency_records"] for g in groups] == [
+        [{"source": "S", "shoulder_ft": [0, 3]}],
+        [{"source": "S", "shoulder_ft": [4, 8]}],
+    ]
+
+
 @pytest.mark.parametrize(
     "ours, theirs",
     [("14th Street Northwest", "14TH ST NW"), ("Mount Vernon Avenue", "MT VERNON AV")],

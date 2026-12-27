@@ -69,6 +69,7 @@ import { BROADCAST_ABOUT, BROADCAST_LABEL, SHARE_LABEL, SHARE_LIVE_HINT, SHARE_R
 import { BROADCAST_HOLD_HINT } from "../lib/broadcastQr.ts";
 import { useHold } from "../lib/useHold.ts";
 import { SHARE_IMAGE_LABEL } from "../lib/shareCardBasics.ts";
+import { EMBED_HINT, EMBED_LABEL } from "../lib/embedCode.ts";
 import {
   SHARE_DELETE_AFTER_LABEL,
   SHARE_KEEP_LABEL,
@@ -155,6 +156,8 @@ export interface RouteActionsProps {
   linkNote: string;
   /** Opens Share as image (ShareCardDialog), a choice of Plan's Share. */
   shareImage: () => void;
+  /** Copies the code that shows the route's map on another site (lib/embedCode.ts), a choice of Plan's Share. */
+  copyEmbed: () => void;
   keepShown: boolean;
   keepForOffline: () => Promise<unknown>;
   keeping: boolean;
@@ -480,6 +483,7 @@ export const RouteSection = planScoped(function RouteSection(props: RouteSection
       ride={{ onStart: startRide, onStartChoice: startChoice, busy: startBusy, onBroadcast: broadcastRide?.onPress ?? null, onBroadcastHold: broadcastRide?.onHold ?? null, broadcastNote: broadcastRide?.note, startRef: startRideRef, waits: props.startWaits, mapOffer: props.mapOffer }}
       rideSize={rideSizeOf({ rideSize })}
       onEnding={(ending) => setDials((d) => ({ ...d, ending }))}
+      ending={dials.ending ?? "dock"}
       water={waterStatus === "ready" ? { items: waterAlong, onAddStop: addWaterStop } : null}
       climbs={climbsAlong}
       actions={{ ...actions, shown, routedPoints, federalRoute }}
@@ -654,12 +658,12 @@ const ShareKeepField = planScoped(function ShareKeepField({ value, onChange }: {
 
 /**
  * The row under Plan's route: Download GPX as an icon button, then Share (ShareMenu: Share route, Share ride,
- * Share live, Share as image, and how long the link is kept), Compare (Keep to compare), and Keep for offline where
+ * Share live, Share as image, Copy embed code, and how long the link is kept), Compare (Keep to compare), and Keep for offline where
  * offered (the owner's choice 8; the 2026-12-02 call folding Plan's sharing into one Share). The said lines stay outside
  * Share's list, so a press is heard however it stands. `start` is Start ride for while the map bar is away.
  */
 const RouteActions = planScoped(function RouteActions(props: RouteActionsProps & { start: ReactNode; live: ShareChoice | null; compare: PlanCompare | null }) {
-  const { compare, linkNote, shareImage, keepShown, keepForOffline, keeping, keepSpoken, start, downloadRoute, share, live } = props;
+  const { compare, linkNote, shareImage, copyEmbed, keepShown, keepForOffline, keeping, keepSpoken, start, downloadRoute, share, live } = props;
   return (
     <div className="route-actions">
       <div className="route-actions-row">
@@ -678,6 +682,7 @@ const RouteActions = planScoped(function RouteActions(props: RouteActionsProps &
             ...(live ? [{ ...live, hint: SHARE_LIVE_HINT() }] : []),
             // Its QR code's link keeps as chosen under these choices.
             { key: "image", label: SHARE_IMAGE_LABEL(), onPress: shareImage, dialog: true },
+            { key: "embed", label: EMBED_LABEL(), onPress: copyEmbed, about: EMBED_HINT(), hint: EMBED_HINT() },
           ]}
           detail={share.onKeep && <ShareKeepField value={share.keep} onChange={share.onKeep} />}
           said={share.said}
@@ -993,6 +998,7 @@ export const RouteSummary = planScoped(function RouteSummary({
   ride,
   rideSize,
   onEnding,
+  ending,
   water,
   climbs,
   actions,
@@ -1043,6 +1049,8 @@ export const RouteSummary = planScoped(function RouteSummary({
   /** Mass Ride's anticipated ride size, riders (PLAN items 128, 139): the corker load's group length. */
   rideSize: number;
   onEnding: (ending: Ending) => void;
+  /** The bikeshare ending asked for: the next plan's, in Plan until Update route. */
+  ending?: Ending;
   transitControls?: TransitControls & { busy: boolean };
   /** Water and restrooms along the route, once loaded (listed with the map layer off too); else null. */
   water: { items: WaterAlong[] | null; onAddStop: (item: WaterAlong) => void } | null;
@@ -1325,7 +1333,7 @@ export const RouteSummary = planScoped(function RouteSummary({
     // The bikeshare plan, as a fold kept open in Plan (the mockup's table: "Same: a fold, open"). Go keeps it
     // closed under the trip time: the answer first, the stations behind a tap.
     <Fold title={t("Bikeshare plan")} open={!goMode} className="bikeshare-fold" icon="bikeshare">
-      <BikeshareSummary plan={bikeshare} onEnding={onEnding} go={goMode} />
+      <BikeshareSummary plan={bikeshare} ending={ending} onEnding={onEnding} go={goMode} />
     </Fold>
   ) : null;
 
