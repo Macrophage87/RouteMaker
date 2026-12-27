@@ -2,6 +2,7 @@
 // load. The Wilderness areas (app/WildernessOverlay.ts) wait until the view reaches one, so a DC or Baltimore rider never
 // downloads the 103 KB file; the ghost bikes (app/GhostBikesOverlay.ts), until the map is close enough to show them; the Planet Walk
 // (app/PlanetWalkOverlay.ts) and DC's boundary stones (app/BoundaryStonesOverlay.ts), until it is close in on them.
+// The ferry crossings (app/FerriesOverlay.ts) show from far out, so theirs only wait until the page has started.
 import { createElement, useState } from "react";
 import type { Map as MapLibreMap } from "maplibre-gl";
 import type { LonLat } from "../lib/geo.ts";
@@ -58,6 +59,10 @@ const nearWilderness = (map: MapLibreMap) => {
 export function Wilderness({ getMap }: { getMap: () => MapLibreMap | null }) {
   return useNear(getMap, nearWilderness) ? createElement(WildernessOverlay, { getMap }) : null;
 }
+
+/** The ferry crossings (app/FerriesOverlay.ts), in every mode; apart so the first load does not wait on their code or file. */
+const FerriesOverlay = later(() => import("./FerriesOverlay.ts").then((m) => m.FerriesOverlay));
+export const Ferries = ({ getMap }: { getMap: () => MapLibreMap | null }) => createElement(FerriesOverlay, { getMap });
 
 const GhostBikesOverlay = later(() => import("./GhostBikesOverlay.ts").then((m) => m.GhostBikesOverlay));
 /** The zoom they show from (lib/ghostBikes.ts GHOST_BIKES_MIN_ZOOM, not imported for the reason NEAR_ZOOM is not). */

@@ -2014,7 +2014,7 @@ Mountain Bike's trails need none: they are read through `segment_ride_geom_idx`.
 planned in as a GeoJSON polygon feature - `settings.COVERAGE_BBOX` with the joined areas'
 outlines, and each later area's box: what the route endpoint's validator enforces - with an hour's `Cache-Control`, limited
 to 60 a minute per address (`core.ratelimit.COVERAGE`). The map greys out
-everything outside it. Its `properties.ride_types` says where the bikeshare and transit
+the land outside it (`properties.beyond`, `routemaker.coverage.land_beyond`); open water stays water. Its `properties.ride_types` says where the bikeshare and transit
 ride types show (docs/DEVELOPMENT.md); a newly loaded timetable's stops count within the hour.
 `properties.atv_trails` is false while the Mountain Bike graph served is older than
 `core.routing.ATV_FIRST_BUILD`, and the answer is then kept 5 minutes, not an hour.
@@ -4530,7 +4530,7 @@ With Southwest Florida on:
 - `fetch_basemap.sh` and `import_photon.sh`, run with the same `RM_COVERAGE_AREAS`, take
   both boxes (the base map as one MultiPolygon region), and the place layers
   (`refresh_places.py`) keep points in either area.
-- The app reads the areas from GET /api/coverage: a grey mask with a hole for each area,
+- The app reads the areas from GET /api/coverage: a grey mask over the land outside them,
   and a map that pans over the rectangle around them.
 
 ## Joined areas: turning on Virginia
@@ -5081,6 +5081,9 @@ wilderness area; it doesn't check the rest.
 - **National parks:** each park's own bicycle rule (`restricted_areas.NPS_PARK_RULES`); without one
   untagged dirt trails close.
 - **Wilderness:** `python3 scripts/build_wilderness.py`, then commit both files it writes.
+- **Ferries and open water:** `scripts/build_ferries.py` (from the area's extract, or Overpass), and
+  `scripts/areas/build_land.py` when `tests/test_coverage_areas.py` says the area reaches past the
+  land file; commit what they write.
 - **Contours and elevation:** `scripts/build_contours.py` ("Topo lines"); the rebuild fetches the
   router's elevation itself.
 - **Other files made per area:** base map, Photon, places, packs and state labels, as the "Joined

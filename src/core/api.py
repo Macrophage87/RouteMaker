@@ -9162,11 +9162,9 @@ def box_ring(box) -> list[list[float]]:
 
 def coverage_geometry() -> dict:
     """The areas this API routes in (`routemaker.coverage`), the edges of the same ground
-    `RouteIn.inside_coverage` refuses points outside of; the front end greys out
-    everything beyond them, so what it shows as covered is what the API accepts. One
-    area is a Polygon, as it always was; more are a MultiPolygon, one polygon each. An
-    area with others joined to it (the home area with Virginia) is drawn as one, with no
-    seam between them (`coverage.area_rings`)."""
+    `RouteIn.inside_coverage` refuses points outside of. One area is a Polygon, as it always
+    was; more are a MultiPolygon, one polygon each. An area with others joined to it (the home
+    area with Virginia) is drawn as one, with no seam between them (`coverage.area_rings`)."""
     rings = coverage_areas.area_rings()
     if len(rings) == 1:
         return {"type": "Polygon", "coordinates": rings}
@@ -9194,6 +9192,8 @@ def coverage(request, response: HttpResponse):
             # Whether the live map is new enough for the ATV trails switch, which says so while it
             # is not. Left out where that is not known.
             **({} if atv_ready is None else {"atv_trails": atv_ready}),
+            # The land outside the areas, greyed out, and the areas' edges over land.
+            "beyond": coverage_areas.land_beyond(),
             # Where the bikeshare and transit ride types are offered (the owner, 2026-12-23).
             "ride_types": ride_places.described(
                 settings.TRANSIT_SCHEDULE_PATH, transit.moment_of(timezone.now()).service_day

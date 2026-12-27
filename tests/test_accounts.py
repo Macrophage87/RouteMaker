@@ -153,6 +153,30 @@ class TestSettings:
             r = send(client, "post", "/api/me/settings", {"settings": {"v": 1, "maps": bad}}, csrf)
             assert r.status_code == 400, bad
 
+    def test_a_ride_types_own_layers_are_kept_and_checked(self) -> None:
+        # The owner, 2026-12-27: "allow the user to save those defaults for the specific ride type".
+        client, user, csrf = signed_in()
+        gravel = {"topo": True, "water": False, "a_later_layer": True}
+        for rides in ({"gravel": gravel, "walk-transit": gravel}, {}):
+            doc = {"v": 1, "rideLayers": rides}
+            r = send(client, "post", "/api/me/settings", {"settings": doc}, csrf)
+            assert r.status_code == 200
+            assert AccountSettings.objects.get(user=user).data == doc
+        for bad in (
+            ["gravel"],
+            {"gravel": True},
+            {"gravel": {}},
+            {"gravel": {"topo": 1}},
+            {"gravel": {"a place, 38.9": True}},
+            {"gravel": {f"l{i}": True for i in range(41)}},
+            {"A place": gravel},
+            {"x" * 33: gravel},
+            {f"t{i}": gravel for i in range(33)},
+        ):
+            doc = {"v": 1, "rideLayers": bad}
+            r = send(client, "post", "/api/me/settings", {"settings": doc}, csrf)
+            assert r.status_code == 400, bad
+
     def test_the_rider_and_bike_weight_is_kept(self) -> None:
         # The owner, 2026-10-19: "Weight should be retained for signed in users".
         client, user, csrf = signed_in()

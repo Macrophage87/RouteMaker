@@ -3009,12 +3009,11 @@ export const CATALOG: Readonly<Record<string, string>> = {
   "They update when the map does.": "کله چې نقشه تازه شي، دوی هم تازه کېږي.",
   // Layers' map views (lib/mapViews.ts, 2026-12-26).
   "Show on the map": "په نقشه کې ښودل",
-  "Standard": "معیاري",
   "Simple": "ساده",
   "Trails": "د طبیعت لارې",
   "Training": "تمرین",
   "Sightseeing": "سیاحت",
-  "My map": "زما نقشه",
+  "My layers": "زما پوړونه",
   "Choose layers": "پوړونه وټاکئ",
   "{n} on": "{n} روښانه",
   "{name} is on.": "{name} روښانه دی.",
