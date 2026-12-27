@@ -79,6 +79,8 @@ function transitRows(plan: TransitPlan, lineM: number | undefined): LegRow[] {
 function bikeshareRows(plan: BikesharePlan): LegRow[] {
   const { start, end } = plan;
   const later = plan.later ?? [];
+  // With no counts of the system the plan's note says so, once.
+  const counted = plan.counts_published !== false;
   // A trip with stops: these rows go to stop 1, then one row for each later trip.
   const last = later.length > 0 || plan.later_note ? t("Stop {number}", { number: 1 }) : null;
   const rows: LegRow[] = [];
@@ -87,11 +89,11 @@ function bikeshareRows(plan: BikesharePlan): LegRow[] {
       icon: "walk",
       title: walkTo(start.kind === "free_bike" ? t("the e-bike parked outside a dock") : start.name),
       time: formatDuration(plan.walk_start.duration_s),
-      hint: [start.kind === "dock" && dockCountWords(start, plan.bike, true)],
+      hint: [counted && start.kind === "dock" && dockCountWords(start, plan.bike, true)],
     });
   }
   const docked = end.kind === "dock";
-  rows.push({ icon: "bikeshare", title: rideTo(docked ? end.name : last), time: formatDuration(plan.ride_s), hint: [docked && dockCountWords(end, plan.bike, false)] });
+  rows.push({ icon: "bikeshare", title: rideTo(docked ? end.name : last), time: formatDuration(plan.ride_s), hint: [counted && docked && dockCountWords(end, plan.bike, false)] });
   if (plan.walk_end) rows.push({ icon: "walk", title: walkTo(last), time: formatDuration(plan.walk_end.duration_s) });
   for (const trip of later) rows.push({ icon: "bikeshare", title: laterHeading(trip.stop), time: formatDuration(trip.total_s) });
   return rows;

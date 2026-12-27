@@ -230,6 +230,16 @@ item metadata, the licence texts verbatim) are in the fixture READMEs named belo
     over OpenStreetMap's within 25 m (from 2026-11-04 OSM lockers and bike rooms are always kept). OpenStreetMap's public amenity=bicycle_parking fills the
     rest of the region: `--pbf` on the PC, 2026-11-01, from the 2026-10-31 extract, 2,753
     places, 439 dropped for a DDOT rack within 25 m, 2,314 kept (ODbL 1.0); 6,228 places in all.
+  - **Shared Mobility No Parking Zones** (District Department of Transportation), layer
+    <https://maps2.dcgis.dc.gov/dcgis/rest/services/DCGIS_DATA/Transportation_Shared_Mobility_WebMercator/MapServer/7>;
+    catalog page <https://catalog.data.gov/dataset/shared-mobility-no-parking-zones>; licence CC BY
+    4.0. 252 areas "where parking is prohibited" for shared scooters and permitted e-bikes, fetched
+    2026-12-27 with `scripts/build_no_parking_zones.py` into `src/core/geodata/no-parking-dc.json`,
+    each outline simplified by at most 3 ft (0.9 m). Used only to withhold the offer to leave a
+    Capital Bikeshare e-bike outside a dock there (`core.no_parking`; v0.53.0). Unconfirmed: whether
+    they match the shaded areas in Capital Bikeshare's app, which its licence bars us from copying,
+    so the app tells riders to check it. DC alone: none were found for Virginia or Maryland. New
+    since OWNER-DECISIONS 305, which found no published map.
     Baltimore City DOT's racks added 2026-11-04 (see Open Baltimore below): 6,351 places.
 
 ## DDOT Pavement Condition Index (DC-PCI)
@@ -1211,7 +1221,13 @@ No credit: nothing from these is used.
   agreement forbids handing the data on as a stand-alone dataset. First built 2026-10-21 from October
   2025 to September 2026: 870 docks, 42,133 dock pairs, about 11,900 trips a day. The trip files hold
   docks and times, never the path ridden, so the corridors are modelled, not observed.
-- Not used: the operator's no-parking zones, which exist only inside its app (OWNER-DECISIONS 305);
+- Out-of-dock e-bike parking (v0.53.0): its e-bike page
+  (<https://capitalbikeshare.com/how-it-works/ebike>, read 2026-12-27) lets an e-bike be locked to a
+  public bike rack in the service area for an extra fee. The amounts are not in the feed, so the app
+  says "Extra fee" and links the page.
+- Not used: the operator's no-parking zones, which exist only inside its app (OWNER-DECISIONS 305;
+  its feeds still list no `geofencing_zones`, 2026-12-27). DC's own zones are used instead: "Shared
+  Mobility No Parking Zones", under "DC Open Data";
   its undocumented map endpoints and its points values (OWNER-DECISIONS 451).
 - Records: docs/OPERATIONS.md, "Bikeshare feeds"; docs/DEVELOPMENT.md, "Bikeshare".
 
@@ -1227,21 +1243,127 @@ No credit: nothing from these is used.
   counts, nothing kept), and it is asked only for a view near Pittsburgh. A dock's e-bikes are its
   electric bicycles in `vehicle_types_available`, since the feed has no `num_ebikes_available`
   (`core.gbfs.parse_status`); where neither can be read, the map says the e-bikes are unknown,
-  not 0. Not used for routing: the Bikeshare ride types plan with Capital
-  Bikeshare only. The sampled test fixtures (`tests/data/gbfs_pogoh`) are a test sample.
+  not 0. From v0.53.0 the bikeshare ride types also plan with it near Pittsburgh, from one reading
+  shared by the api workers (`core.gbfs`). Its feed lists `geofencing_zones` with no areas in it, and its
+  bikes go back to a station, so no ending outside a dock is offered. The sampled test fixtures
+  (`tests/data/gbfs_pogoh`) are a test sample.
 - Publisher: Bike Share Pittsburgh, which runs POGOH (<https://pogoh.com>). Named in text only:
   no logo, no wording of affiliation or endorsement.
 - Licence: CC BY 4.0 (<https://creativecommons.org/licenses/by/4.0/>). That is the label on the
   Mobility Database's listing of the feed (<https://mobilitydatabase.org/feeds/gbfs/gbfs-pittsburgh>);
-  the feed itself carries no `license_url`. The owner confirmed the licence on 2026-12-19 ("It's
+  the feed itself carries no `license_url`, and that label is the database's default for a feed
+  that states none, not a grant from the operator (found 2026-12-27). The county's open data portal
+  (WPRDC) lists POGOH's data as "License not specified". POGOH's own data page says "We invite
+  planners, developers, researchers and anyone interested ... to examine this data". The owner confirmed the licence on 2026-12-19 ("It's
   CC-BY 4.0"). Attribution required: the map's credits name "POGOH (CC BY 4.0)", linked to the
   licence, and a dock's card says "Source: POGOH open data." Not legal advice.
 - Records: docs/OPERATIONS.md, "Bikeshare feeds"; deploy/beta/env.beta.template (the egress host).
 
+## RVA Bike Share
+
+- Credit: `OpenStreetMap` (one map credit with the section on OpenStreetMap)
+- Dataset: the places and names of RVA Bike Share's docks in Richmond, Virginia, from OpenStreetMap
+  (`amenity=bicycle_rental`, `network=RVA Bike Share`), committed as `src/core/geodata/docks-rva.json`
+  by `scripts/build_bikeshare_docks.py` (17 docks, 2026-12-27; v0.53.0). A dock is named by the
+  streets it stands at when OpenStreetMap has no name for it. Four mapped docks that are gone are
+  left out, listed in the script. Five stations open today are not in OpenStreetMap, so not here:
+  East End Library, Abner Clay, Carter Jones, Oak Grove and Blackwell. No live feed was found, so
+  bikes, e-bikes and free slots are unknown, never 0: the bikeshare ride types plan to the nearest
+  docks and say so, and Dock not working moves the rider to the next closest one. Riders get a link
+  to the system's own live map, <https://rvabikes.com/map>, which opens on its site: it is not framed,
+  fetched or copied here.
+- Its bikes are all e-bikes, so a classic bike is refused there: "a fleet of 300 pedal assisted electric
+  bikes" (City of Richmond, 2023-08-18,
+  <https://rva.gov/press-releases-and-announcements-public-works/news/rva-bikeshare-program-returns-august-21>;
+  the U.S. DOT has the same, <https://www.itskrs.its.dot.gov/2023-b01738>). Nothing newer was found. Not
+  read from the operator's site.
+- Publisher: OpenStreetMap contributors. RVA Bike Share is named in text only, as a description:
+  no logo, no wording of affiliation or endorsement.
+- Licence: ODbL 1.0 (<https://www.openstreetmap.org/copyright>), locations only. The operator's own
+  site bars automated scripts and showing or copying its content without written consent
+  (<https://rvabikes.com/terms-of-use>, read again 2026-12-27; its live map is part of it), so nothing
+  here ever reads it and its counts are not shown.
+- Records: docs/OPERATIONS.md, "Bikeshare feeds" and "Refreshing the places after a map rebuild".
+
+## Indego
+
+- Credit: `Indego`
+- Dataset: station information and station status from Indego's GBFS 2.1 feed, Philadelphia
+  (discovery feed <https://gbfs.bcycle.com/2/bcycle_indego/gbfs.json>, all its feeds on the same
+  host; 331 stations, 2026-12-27; v0.53.0). Used as Capital Bikeshare's is: docks on the map, the
+  bikeshare ride types near Philadelphia, and each station's link into the operator's app. It is
+  asked only for a place near Philadelphia, about once a minute, and only the latest reading is
+  kept. Its e-bikes are in a field of its own (`core.gbfs`). A station outside its area, such as
+  the event entry "Philadelphia Marathon", is left out.
+- Publisher: the City of Philadelphia owns Indego; Revolution BTS runs it. Named in text only: no
+  logo, no wording of affiliation or endorsement.
+- Licence: not stated in the feed. The owner chose to use it, credited to Indego, on 2026-12-27,
+  knowing that ("Use it"). What was found that day: the
+  City (OTIS) told an OpenStreetMap mapper it has "no objections to the use of geodata derived from
+  publicly available sources such as the GBFS feeds" (<https://www.openstreetmap.org/user/jcoscia/diary>);
+  the Mobility Database labels the feed CC BY 4.0, its default for a feed that states none;
+  OpenDataPhilly says the City "reserves all rights in the database" and gives it "as is"; the
+  terms of Indego's website bar commercial use of the website. Not legal advice.
+- Records: docs/OPERATIONS.md, "Bikeshare feeds"; deploy/beta/env.beta.template (the egress host).
+
+## Bureau of Transportation Statistics
+
+- Credit: `Bureau of Transportation Statistics`
+- Dataset: where the docks of seven public bikeshares with no open live feed are, from "Bikeshare
+  Docked Stations" (<https://data.bts.gov/d/7m5x-ubud>, the 2026 rows, as of 2026-08; v0.53.0;
+  Stephen, 2026-12-27: "Generally, add every transit system and bikeshare with the map"). Committed
+  as `src/core/geodata/docks-<id>.json` by `scripts/build_bikeshare_docks.py --bts`. Bikes and free
+  slots are unknown, never 0, as in Richmond.
+
+  | System | Docks | Left out of its rows | Closed (our default, unmeasured), and what it rests on |
+  | --- | --- | --- | --- |
+  | Danville Rides, VA | 5 | Danville Holding (storage) | None found |
+  | Chestertown Bike Share, MD | 2 | | December to February: its bikes go in "during peak winter months" (Chestertown Spy, 2026-09-15) |
+  | SusqueCycle, Harrisburg, PA | 10 | | December to March: its 2025 report speaks of "extending the operating season", with no dates |
+  | Hershey Bike Share, PA | 9 | | None found |
+  | Bike It Lancaster, PA | 18 | Warehouse (likely storage) | None found |
+  | WYOways, Wyomissing, PA | 4 | | December to March: "closed for the Season" on its page, read 2026-12-24, with no dates |
+  | Meadville Bikeshare, PA | 8 | Oil Heritage, Clarion, Buhl Park, Conneaut Lake and Lake Wilhelm: one dock each, too far off to ride between | December to March: April to November in a Shared-Use Mobility Center case study (2022, revised 2025) |
+
+  A closed system is not on the map, in the ride types or in routes; a trip from its area is told it is
+  closed for the season, with no dates.
+
+  Kinds of bike, from each one's page (read 2026-12-27). A kind a system is known not to have is refused;
+  where its page does not say, both are accepted:
+  - Chestertown: classic only, "10 pedal bikes" (<https://www.tandem-mobility.com/bikeshare-town-of-chestertown>).
+  - Lancaster: both, with a rate for each (<https://www.tandem-mobility.com/bike-it-lancaster>).
+  - Not said: Danville, SusqueCycle, Hershey and WYOways (`danville`, `susquecycle`, `hershey-bikes` and
+    `wyoways` on the same site), and Meadville (<https://www.catabus.org/bike-share>).
+
+  Eight of Lancaster's docks are
+  over 500 ft (150 m) from any in the city's own map layer; its operator lists them, so they are kept.
+- Publisher: the Bureau of Transportation Statistics, U.S. Department of Transportation. The systems
+  are named in text only: no logo, no wording of affiliation or endorsement.
+- Licence: "Public Domain U.S. Government", on the dataset's page.
+- Records: docs/OPERATIONS.md, "Bikeshare feeds" and "Refreshing the places after a map rebuild".
+
+## Docked bikeshares left out
+
+Looked at on 2026-12-24 to 27 for the areas mapped then, and Pennsylvania and South Jersey. One is
+added when it is open to the public, has two or more docks, and their places come from a source whose
+terms allow it. Left out:
+
+- No source we may use: Reading Hospital Bike Share, PA (2 docks), and goLehigh, Bethlehem, PA
+  (3 stations), are only on their operators' pages, which state no license.
+- One dock, or one we can place: Wheeling, WV; downtown Salem, VA; Gloucester Township, NJ; Oil
+  Heritage, Titusville and Franklin, PA (one of its five has a place).
+- Loans from a desk, or a library's: Cape Henlopen and Trap Pond, DE; Camden County and Collingswood,
+  NJ; Bike Schuylkill, Pottstown, PA; Lackawanna, PA (also off this map).
+- Students, staff or residents only: Washington College SGA, MD; George Mason, VA; Janelia, VA;
+  Marshall, WV; Stockton, NJ; Allegheny College, Franklin & Marshall, Muhlenberg, Shippensburg and
+  Lynnewood Gardens, PA.
+- Gone, or never opened, as far as we found: Towson, MD; West Virginia Wesleyan, WV; York, PA (closed 2020).
+- Southwest Florida (Sarasota to Naples and Shark Valley): no docked system found.
+
 ## Other bikeshare and e-bike operators (left out)
 
-Capital Bikeshare is the only service routing uses; it and Pittsburgh's POGOH are the services on
-the map (`core.micromobility.OPERATORS`). The dockless e-bike operators in DDOT's and the counties' permit
+The services on the map and in routes are the sections above (`core.micromobility.OPERATORS`); a trip
+uses the one where it starts. The dockless e-bike operators in DDOT's and the counties' permit
 programs were left out because neither has usable terms (the owner, 2026-10-15):
 
 - Lime: its feed is internal-only; there is no public feed with terms to use.

@@ -747,7 +747,8 @@ class RouteIn(Schema):
         description=(
             "Bikeshare e-bike only (OWNER-DECISIONS 244): `dock` ends at the nearest dock with a"
             " free slot, `outside_dock` at the destination itself, outside a dock, where the"
-            " operator's zone data allows it (otherwise the plan ends at a dock and says why)."
+            " system's rules allow it (Capital Bikeshare's, for an extra fee), a dock is near and"
+            " it is in no known no-parking zone (otherwise the plan ends at a dock and says why)."
             " Absent: dock."
         ),
     )
@@ -2728,14 +2729,14 @@ class BikeshareFeeOut(Schema):
 
 class BikeshareEndingOut(Schema):
     """One way to end the ride (OWNER-DECISIONS 244). An E-bike has two: the dock, and the
-    destination outside a dock where the operator's zone data allows it."""
+    destination outside a dock where the system's rules allow it."""
 
     kind: Literal["dock", "outside_dock"]
     offered: bool
     chosen: bool = Field(description="Whether this plan ends this way.")
     reason: str | None = Field(
         description=(
-            "Why an ending is not offered: `no_zone_data`, `zones_unreadable`,"
+            "Why an ending is not offered: `docks_only`, `far_from_docks`,"
             " `no_parking_zone` or `classic_bikes_end_at_docks`."
         )
     )
@@ -2841,7 +2842,7 @@ class BikesharePlanOut(Schema):
             " one that needs bikes (at most 1/4 full)."
         ),
     )
-    ending: EndingName
+    ending: EndingName = Field(description="With stops, the last trip's; `endings` too.")
     start: BikeshareStopOut
     end: BikeshareStopOut
     walk_start: BikeshareWalkOut | None
@@ -2861,7 +2862,17 @@ class BikesharePlanOut(Schema):
         description="Walking, riding, and taking and returning the bike, without stops."
     )
     availability: Literal["live", "stale", "unknown"] = Field(
-        description="`unknown`: the operator's availability feed could not be read."
+        description="`unknown`: the system's live counts could not be read, or we have none."
+    )
+    counts_published: bool = Field(
+        default=True,
+        description=(
+            "False: we have no live counts of the system (Richmond's RVA Bike Share), so"
+            " `availability` is always `unknown`."
+        ),
+    )
+    operator: str = Field(
+        default="cabi", description="The system's id, as GET /api/bikeshare/docks lists them."
     )
     endings: list[BikeshareEndingOut]
     pricing: list[BikeshareFeeOut] = Field(
@@ -2875,8 +2886,9 @@ class BikesharePlanOut(Schema):
         default_factory=list,
         description=(
             "Each of `notes`' kind, in the same order: `counts` unknown or old (`availability` says"
-            " which), `long_walk`, `walk_instead`, `operator` the operator's alert, `detail` why"
-            " the plan is as it is. Empty: an older plan."
+            " which), `long_walk`, `walk_instead`, `operator` the operator's alert, `outside` what"
+            " to know before leaving an e-bike outside a dock, or why not to, `detail` why the plan"
+            " is as it is. Empty: an older plan."
         ),
     )
     walk_instead: BikeshareWalkInsteadOut | None = Field(
@@ -2886,7 +2898,8 @@ class BikesharePlanOut(Schema):
         default_factory=list,
         description=(
             "Up to three pick-up and drop-off pairs: this plan's own (the quickest, or one within"
-            " a minute of it with more bikes and slots to spare), then the others, quickest first."
+            " a minute of it with more bikes and slots to spare), then the others, quickest first,"
+            " then, for an e-bike that may be left outside a dock, one with the other `ending`."
             " Bikeshare plans only. Another is planned by sending its `pickup_station`,"
             " `dropoff_station` and `ending`; that answer lists only the pair asked for, so keep"
             " this list."
@@ -6195,7 +6208,14 @@ class NearbyStationOut(Schema):
 class NearbyStationsOut(Schema):
     action: Literal["pickup", "dropoff"]
     availability: Literal["live", "stale", "unknown"] = Field(
-        description="`unknown`: the operator's availability feed could not be read; none listed."
+        description="`unknown`: the system's live counts could not be read; none listed."
+    )
+    counts_published: bool = Field(
+        default=True,
+        description=(
+            "False: we have no live counts of the system (Richmond's RVA Bike Share), so"
+            " `availability` is always `unknown`."
+        ),
     )
     stations: list[NearbyStationOut] = Field(
         description=(
@@ -6226,7 +6246,7 @@ class NearbyStationsOut(Schema):
 def bikeshare_stations(request, body: NearbyStationsIn, response: HttpResponse):
     response["Cache-Control"] = "no-store"
     try:
-        snapshot = gbfs.client.snapshot()
+        snapshot = micromobility.snapshot_for(body.point)
     except gbfs.Unavailable:
         refusal = JsonResponse(
             {
@@ -6262,14 +6282,15 @@ def bikeshare_stations(request, body: NearbyStationsIn, response: HttpResponse):
                 }
                 for s in found
             ],
-            "credit": gbfs.CREDIT,
+            "credit": snapshot.system.credit,
+            "counts_published": snapshot.system.counts,
         },
     )
 
 
 # --- Bikeshare docks and free e-bikes on the map (v0.7.0; core.micromobility) ----------------
 #
-# GET /api/bikeshare/docks?bbox=west,south,east,north&operators=cabi answers the docks and
+# GET /api/bikeshare/docks?bbox=west,south,east,north answers the docks and
 # free e-bikes in the rider's map view, from each operator's one shared live copy. The view is
 # bounded and the counts capped (core.micromobility), nothing is kept, and an operator whose
 # licence is not recorded is never contacted: it is listed, with `licensed` false, and nothing
@@ -6283,9 +6304,11 @@ class DocksIn(Schema):
     )
     operators: str = Field(
         default=",".join(o.id for o in micromobility.OPERATORS if o.on_by_default),
-        max_length=120,
+        max_length=400,
         description=(
-            "Comma-separated operator ids to show (cabi, pogoh). Default: those on by default."
+            "Comma-separated operator ids to show (`operators` in the answer). Default: those"
+            " on by default. Only the ones serving the view are asked, and none that is closed"
+            " for its season."
         ),
     )
 
@@ -6357,7 +6380,7 @@ def bikeshare_docks(request, params: Query[DocksIn], response: HttpResponse):
     availability = "unavailable"
     as_of: float | None = None
     for operator in (micromobility.BY_ID[w] for w in dict.fromkeys(wanted)):
-        if not micromobility.serves(operator, box):
+        if not micromobility.offered(operator) or not micromobility.serves(operator, box):
             continue
         client = micromobility.client_for(operator)
         if client is None:
@@ -6378,13 +6401,14 @@ def bikeshare_docks(request, params: Query[DocksIn], response: HttpResponse):
             {"operator": operator.id, "lon": lon, "lat": lat}
             for lon, lat in micromobility.free_bikes_in(snapshot, box)
         ]
-        # Each operator serves its own area, so a view meets one: its availability is said.
+        # A view meets one operator's area, or two whose counts are both unknown: the first's
+        # availability is said.
         if operator.docked and availability == "unavailable":
             availability = (
                 "unknown" if snapshot.status is None else ("stale" if snapshot.stale else "live")
             )
             as_of = snapshot.as_of
-        if mine or bikes:
+        if (mine or bikes) and operator.credit not in credit:
             credit.append(operator.credit)
         docks += mine[: micromobility.MAX_DOCKS - len(docks)]
         free += bikes[: micromobility.MAX_FREE_BIKES - len(free)]
@@ -6480,7 +6504,14 @@ def _bikeshare_body(body: RouteIn, started: float | None) -> dict:
     deadline = routing.Deadline(
         started + routing.PLAN_BUDGET_S - routing.ANSWER_RESERVE_S, routing.ROUTER_TIMEOUT_S
     )
-    snapshot = gbfs.without_stations(gbfs.client.snapshot(), body.avoid_stations)
+
+    def docks_from(point: list[float]) -> gbfs.Snapshot:
+        # The system local to where the ride starts: one system for a ride's both ends.
+        closed = micromobility.closed_here(point)
+        if closed is not None:
+            raise bikeshare.NoBikeshare(bikeshare.closed_said(closed.system))
+        return gbfs.without_stations(micromobility.snapshot_for(point), body.avoid_stations)
+
     services = bikeshare.RoutingServices(
         deadline,
         lambda points: routing.plan(
@@ -6495,7 +6526,7 @@ def _bikeshare_body(body: RouteIn, started: float | None) -> dict:
             None,
             bike,
             bikeshare.ENDING_DOCK,
-            snapshot,
+            docks_from(body.points[0]),
             services,
             profile.speed_kmh,
             pickup_station=body.pickup_station,
@@ -6512,8 +6543,9 @@ def _bikeshare_body(body: RouteIn, started: float | None) -> dict:
             body.points[number],
             body.points[number + 1],
             bike,
-            body.ending or bikeshare.ENDING_DOCK,
-            snapshot,
+            # Left outside a dock at the destination alone: at a stop the bike goes back to one.
+            (body.ending if number == last else None) or bikeshare.ENDING_DOCK,
+            docks_from(body.points[number]),
             services,
             profile.speed_kmh,
             pickup_station=body.pickup_station if number == 0 else None,
@@ -6531,6 +6563,7 @@ def _bikeshare_body(body: RouteIn, started: float | None) -> dict:
     # planned again from the stop when the rider gets there (the bikes and docks free then).
     later = []
     note = None
+    final = None  # the trip to the destination, where the bike may be left outside a dock
     for number in range(1, last + 1):
         # A later trip is a preview, planned again at its stop: one that cannot be planned now
         # never refuses the trip whose first leg was found (the 2026-11-07 review).
@@ -6548,6 +6581,8 @@ def _bikeshare_body(body: RouteIn, started: float | None) -> dict:
             )
             note = LATER_NOT_PLANNED.format(stop=number)
             break
+        if number == last:
+            final = plan
         later.append(
             {
                 "stop": number,
@@ -6569,6 +6604,16 @@ def _bikeshare_body(body: RouteIn, started: float | None) -> dict:
             continue
         # Pick-up and drop-off pairs are the first trip's alone: none offered for the whole trip.
         share["options"] = []
+        # Where the bike is left is the last trip's: its choice, its fee or why not. Nothing of it
+        # is known while that trip is not planned.
+        if final is None:
+            share["endings"] = [e for e in share["endings"] if e["kind"] == bikeshare.ENDING_DOCK]
+        else:
+            share["ending"], share["endings"] = final["ending"], final["endings"]
+            said = zip(final["notes"], final["note_kinds"], strict=True)
+            outside = [text for text, kind in said if kind == "outside"]
+            share["notes"] = outside + share["notes"]
+            share["note_kinds"] = ["outside"] * len(outside) + share["note_kinds"]
         share["later"] = later
         share["later_note"] = note
         share["trip_total_s"] = None if note else round(share["total_s"] + later_total, 1)
@@ -6915,7 +6960,9 @@ def _transit_body(body: RouteIn, started: float | None) -> dict:
     share_snapshot = share_note = None
     if body.preset == presets.BIKESHARE_TRANSIT:
         try:
-            share_snapshot = gbfs.without_stations(gbfs.client.snapshot(), body.avoid_stations)
+            share_snapshot = micromobility.snapshots_near(
+                body.points, body.avoid_stations, transit.moment_of(when).service_day
+            )
         except gbfs.Unavailable as error:
             logger.warning("bikeshare feeds unavailable for a transit plan: %s", error)
             share_snapshot = gbfs.Snapshot(fetched_at=0.0, stations=[], status={})
@@ -7021,11 +7068,12 @@ def _transit_body(body: RouteIn, started: float | None) -> dict:
     # where they can say (hunt 2, T9: `transit_live.holiday_day_type`); Sunday's otherwise.
     schedule = transit_live.with_holiday_service(schedule, live)
 
-    def docks() -> gbfs.Snapshot | None:
+    def docks() -> list[gbfs.Snapshot] | None:
         # Asked for only once a trip on foot is found that a bike is barred from
         # (`transit._parked`): other plans never wait for this feed.
         try:
-            return gbfs.client.snapshot()
+            day = transit.moment_of(when).service_day
+            return micromobility.snapshots_near(body.points, day=day) or None
         except gbfs.Unavailable as error:
             logger.warning("bikeshare feeds unavailable for a parked bike's trip: %s", error)
             return None

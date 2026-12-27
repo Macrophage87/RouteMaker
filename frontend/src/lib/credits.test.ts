@@ -50,6 +50,10 @@ test("the credits are short source names, exactly these, OpenStreetMap first (OW
       "Capital Bikeshare",
       // v0.45.0: POGOH's docks in Pittsburgh (CC BY 4.0, the owner 2026-12-19), linked to the licence.
       "POGOH (CC BY 4.0)",
+      // v0.53.0: Philadelphia's; Richmond's docks are OpenStreetMap's, credited above.
+      "Indego",
+      // v0.53.0: the docks of the smaller systems with no feed (public domain).
+      "Bureau of Transportation Statistics",
       // DC's closures (v0.7.0 plan, "DC closures source"), the DDOT credit in the words the plan gives it.
       "Road closures: DDOT (TOPS permits), CC BY 4.0",
       "MPD traffic advisories",

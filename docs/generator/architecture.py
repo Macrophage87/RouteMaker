@@ -25,6 +25,7 @@ REFS = Refs([
     "gtfs",
     "gbfs",
     "pogoh_gbfs",
+    "indego_gbfs",
     "nws_api",
     "openmeteo",
     "noaa_coops",
@@ -516,7 +517,8 @@ LIVE = f"""<h2 id="live">Live data</h2>
 <thead><tr><th scope="col">Feed</th><th scope="col">Read</th><th scope="col">Used for</th></tr></thead>
 <tbody>
 <tr><th scope="row">Capital Bikeshare (GBFS) {c("cabi_gbfs", "gbfs")}</th><td>About every minute</td><td>Docks, bikes and e-bikes available</td></tr>
-<tr><th scope="row">POGOH, Pittsburgh (GBFS) {c("pogoh_gbfs")}</th><td>About every minute, when shown</td><td>Docks, bikes and e-bikes</td></tr>
+<tr><th scope="row">POGOH, Pittsburgh (GBFS) {c("pogoh_gbfs")}</th><td>About every minute, when used</td><td>Docks, bikes and e-bikes</td></tr>
+<tr><th scope="row">Indego, Philadelphia (GBFS) {c("indego_gbfs")}</th><td>About every minute, when used</td><td>Docks, bikes and e-bikes</td></tr>
 <tr><th scope="row">WMATA {c("wmata", "gtfs")}</th><td>Every 20 to 45 seconds, when asked</td><td>Live departures in transit plans and in checks of a trip being ridden; next trains and buses, incidents, elevator outages</td></tr>
 <tr><th scope="row">Transit agencies' live arrivals (GTFS-realtime, or the agency's own) {c("gtfs")}</th><td>At most every 30 seconds, only while a stop's card is open</td><td>Next arrivals on a stop's or station's card</td></tr>
 <tr><th scope="row">Maryland, Virginia and Delaware work zones (WZDx) {c("md_wzdx")}</th><td>Every 5 minutes</td><td>Closures and lane closures</td></tr>

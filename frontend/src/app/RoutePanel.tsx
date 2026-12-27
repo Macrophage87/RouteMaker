@@ -483,6 +483,7 @@ export const RouteSection = planScoped(function RouteSection(props: RouteSection
       ride={{ onStart: startRide, onStartChoice: startChoice, busy: startBusy, onBroadcast: broadcastRide?.onPress ?? null, onBroadcastHold: broadcastRide?.onHold ?? null, broadcastNote: broadcastRide?.note, startRef: startRideRef, waits: props.startWaits, mapOffer: props.mapOffer }}
       rideSize={rideSizeOf({ rideSize })}
       onEnding={(ending) => setDials((d) => ({ ...d, ending }))}
+      ending={dials.ending ?? "dock"}
       water={waterStatus === "ready" ? { items: waterAlong, onAddStop: addWaterStop } : null}
       climbs={climbsAlong}
       actions={{ ...actions, shown, routedPoints, federalRoute }}
@@ -997,6 +998,7 @@ export const RouteSummary = planScoped(function RouteSummary({
   ride,
   rideSize,
   onEnding,
+  ending,
   water,
   climbs,
   actions,
@@ -1047,6 +1049,8 @@ export const RouteSummary = planScoped(function RouteSummary({
   /** Mass Ride's anticipated ride size, riders (PLAN items 128, 139): the corker load's group length. */
   rideSize: number;
   onEnding: (ending: Ending) => void;
+  /** The bikeshare ending asked for: the next plan's, in Plan until Update route. */
+  ending?: Ending;
   transitControls?: TransitControls & { busy: boolean };
   /** Water and restrooms along the route, once loaded (listed with the map layer off too); else null. */
   water: { items: WaterAlong[] | null; onAddStop: (item: WaterAlong) => void } | null;
@@ -1329,7 +1333,7 @@ export const RouteSummary = planScoped(function RouteSummary({
     // The bikeshare plan, as a fold kept open in Plan (the mockup's table: "Same: a fold, open"). Go keeps it
     // closed under the trip time: the answer first, the stations behind a tap.
     <Fold title={t("Bikeshare plan")} open={!goMode} className="bikeshare-fold" icon="bikeshare">
-      <BikeshareSummary plan={bikeshare} onEnding={onEnding} go={goMode} />
+      <BikeshareSummary plan={bikeshare} ending={ending} onEnding={onEnding} go={goMode} />
     </Fold>
   ) : null;
 

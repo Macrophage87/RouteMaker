@@ -38,6 +38,7 @@ def test_every_extract_snapshot_and_builder_is_listed() -> None:
         "campsites",
         "restricted-sites",
         "beaches",
+        "bikeshare-docks",
         "barriers",
     }
     for snapshot in mod.SNAPSHOTS:
@@ -121,6 +122,25 @@ def test_campgrounds_fetches_recreation_gov_again_for_the_campsites_alone(tmp_pa
     pbf, calls, run = _setup(tmp_path, monkeypatch)
     mod.main(["--pbf", str(pbf), "--campgrounds"], run=run)
     assert {c[0]: c[2] for c in calls if c[2]} == {"campsites": ["--fetch-ridb"]}
+
+
+def test_docks_fetches_the_bureaus_list_and_covers_every_docks_file(tmp_path, monkeypatch):
+    pbf, calls, run = _setup(tmp_path, monkeypatch)
+    mod.main(["--pbf", str(pbf), "--docks"], run=run)
+    assert {c[0]: c[2] for c in calls if c[2]} == {"bikeshare-docks": ["--bts"]}
+    named = {mod.DOCKS, *mod.BTS_DOCKS}
+    assert named == set(mod.DOCKS.parent.glob("docks-*.json")) and len(named) == 8
+
+
+def test_zones_fetches_dcs_no_parking_zones_only_when_asked(tmp_path, monkeypatch):
+    assert mod.ZONES_SNAPSHOT.path.is_file() and mod.read_items(mod.ZONES_SNAPSHOT)
+    pbf, calls, run = _setup(tmp_path, monkeypatch)
+    mod.main(["--pbf", str(pbf)], run=run)
+    assert "no-parking-zones" not in [c[0] for c in calls]
+    mod.main(["--pbf", str(pbf), "--zones"], run=run)
+    assert calls[-1] == ("no-parking-zones", [], [])
+    # Not from the extract, so its day is not the extract's.
+    assert "no-parking-zones" not in json.loads(mod.AS_OF.read_text())["extract"]
 
 
 def test_wikidata_is_asked_for_the_places_alone(tmp_path, monkeypatch):

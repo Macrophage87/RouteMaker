@@ -364,7 +364,7 @@ also has Scenic and Potential closures, Go and Plan have Survey spots, and Mass 
 <rect class="bx" x="10" y="132" width="230" height="32" rx="6"/>
 <text class="tb" x="125.0" y="152.5" text-anchor="middle">Bikeshare and e-bikes</text>
 <rect x="252" y="140" width="30" height="16" rx="8" class="fillacc"/>
-<text class="ts" x="296" y="153" text-anchor="start">Capital Bikeshare docks, bikes and room</text>
+<text class="ts" x="296" y="153" text-anchor="start">Bikeshare docks, bikes and room</text>
 <rect class="bx" x="10" y="172" width="230" height="32" rx="6"/>
 <text class="tb" x="125.0" y="192.5" text-anchor="middle">Places to see</text>
 <rect x="252" y="180" width="30" height="16" rx="8" class="fillacc"/>
@@ -399,7 +399,7 @@ also has Scenic and Potential closures, Go and Plan have Survey spots, and Mass 
 <rect class="bx" x="10" y="308" width="240" height="36" rx="6"/>
 <text class="tb" x="130.0" y="331.5" text-anchor="middle">Bikeshare and e-bikes</text>
 <rect x="266" y="317" width="36" height="18" rx="9" class="fillacc"/>
-<text class="ts" x="14" y="366" text-anchor="start">Capital Bikeshare docks,</text>
+<text class="ts" x="14" y="366" text-anchor="start">Bikeshare docks,</text>
 <text class="ts" x="14" y="386" text-anchor="start">bikes and room</text>
 <rect class="bx" x="10" y="408" width="240" height="36" rx="6"/>
 <text class="tb" x="130.0" y="431.5" text-anchor="middle">Places to see</text>

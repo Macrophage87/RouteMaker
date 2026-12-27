@@ -3,7 +3,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import type { BikeshareOption, BikesharePlan } from "./api.ts";
-import { FIRST_ANSWER_PINS, keepOptions, keepsFirst, optionName, optionPins, optionReplaySaid, optionsKey, pickedOption, replayFor, replaysFirst, sentPlanKey, stationlessUnavailable } from "./bikeshareOptions.ts";
+import { FIRST_ANSWER_PINS, keepOptions, keepsFirst, optionName, optionPins, optionReplaySaid, optionsKey, pickedOption, replayFor, replaysFirst, sentPlanKey, stationlessUnavailable, endingLapses } from "./bikeshareOptions.ts";
 import { withStations } from "./stations.ts";
 import { readFileSync } from "node:fs";
 import type { LonLat } from "./geo.ts";
@@ -124,4 +124,13 @@ test("App replays the first answer for a free e-bike's option and keeps a pinned
   // The free e-bike's branch never sets the pins that would let the server choose again.
   const free = pick.slice(pick.indexOf("if (replaysFirst(option))"), pick.indexOf("setStationPins(optionPins("));
   assert.doesNotMatch(free, /optionPins\(/);
+});
+
+test("an ending outside a dock is kept as the end moves to a rack nearby, not to another destination", () => {
+  const end: [number, number] = [-77.046, 38.9105];
+  const was = { end, ending: "outside_dock" as const };
+  assert.equal(endingLapses(was, [-77.0462, 38.911]), false);
+  assert.equal(endingLapses(was, [-77.03, 38.92]), true);
+  assert.equal(endingLapses({ end, ending: "dock" }, [-77.03, 38.92]), false);
+  assert.equal(endingLapses(null, end), false);
 });

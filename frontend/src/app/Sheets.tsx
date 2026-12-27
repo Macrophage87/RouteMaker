@@ -147,7 +147,7 @@ export interface LayersSheetProps {
   placesStatus: string;
   /** The Campsites layer (lib/campsites.ts): one switch, off by default. */
   campsites: { on: boolean; onChange: (on: boolean) => void; status: string };
-  /** Bikeshare docks and free e-bikes (v0.7.0; BikeshareDocks.tsx): Capital Bikeshare's switch. */
+  /** Bikeshare docks and free e-bikes (v0.7.0; BikeshareDocks.tsx): one switch for every city's. */
   bikeshare: { operators: readonly OperatorInfo[]; choices: Record<string, boolean>; onChange: (next: Record<string, boolean>) => void; status: string };
   /** The Scenic layer (v0.8.0; lib/scenicLayer.ts): one switch, off by default; null in Go, which leaves it out. */
   scenic: { on: boolean; onChange: (on: boolean) => void; status: string } | null;
