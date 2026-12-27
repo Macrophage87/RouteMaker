@@ -2683,6 +2683,17 @@ class TestCityGrid:
         (inside,) = decode(client.get(url(z, tx, ty)).content)["stress"].features
         assert len(inside.lines) == 1  # the one street the west tile draws: the grid is past it
 
+    def test_a_stray_bit_at_zoom_9_is_drawn_from_10(self, client, segment_schemas) -> None:
+        live, _ = segment_schemas
+        middle = insert_streets(live, 1)
+        with connection.cursor() as cursor:
+            cursor.execute(f"UPDATE {live}.segment SET stray_zoom = 9, bike_popular = 3")
+        drawn = [
+            bool(decode(client.get(url(*tile_of(*middle, z))).content).get("stress"))
+            for z in (7, 9, 10, 11)
+        ]
+        assert drawn == [False, False, True, True]
+
     def test_a_stray_bit_is_an_orphan_up_to_its_zoom(self, client, segment_schemas) -> None:
         """`stray_zoom` 12: left out at z12 (`overview` 2, which the map does not draw), and as
         it was at z13 (`pipeline.bike_network.mark_street_strays`)."""

@@ -6893,12 +6893,12 @@ Tests: `lib/sidebar.test.ts`.
   the network under 800 m that could not be joined ("If it doesn't connect to anything, don't
   include it") and 3 a dead end of 800 m or less off it, sidewalks not counted ("all these
   cul-de-sacs") wait for z14; 3 only where the ladder would not draw the way anyway. Zoomed out,
-  `segment.stray_zoom` (10 or 11, `bike_network.mark_strays`) leaves out of the z10 or z11 tiles
-  a piece of what they draw under a mile long ("These bits too"). At z12 and z13 `stray_zoom`
+  `segment.stray_zoom` (9, 10 or 11, `bike_network.mark_strays`) leaves out of the tiles at that zoom
+  and wider a piece of what the map draws there under a mile long ("These bits too"). At z12 and z13 `stray_zoom`
   12 or 13 (`bike_network.mark_street_strays`) does the same for a piece of what that zoom draws
   under 800 m (half a mile) in all, counting ways within about 25 m as joined: the tile carries it
   as `overview` 2 (the owner, 2026-12-27: "these tiny little bits that show up on higher zooms").
-  Both passes read `cityShown`'s rule in SQL (`bike_network._drawn_from`), so change both. The graph is worked in
+  Both passes read `cityShown`'s rule in SQL (`bike_network._drawn_from`, and `openingViewKeeps`'s in `_opening_view`), so change both. The graph is worked in
   0.05-degree boxes with a 0.02-degree margin, cut at shared vertices. Lanes,
   paths, trails and unpaved roads keep their widths (the owner, 2026-10-21). MapLibre
   draws text from glyph files, not web fonts, and the style has one glyph URL template (the

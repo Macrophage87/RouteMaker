@@ -13,8 +13,10 @@ import time
 
 from django.conf import settings
 from django.core.management.base import BaseCommand, CommandError
+from django.db import DatabaseError
 
 from core.management.commands.import_cloud_build import staging_segments
+from core.runs import jobs_in_flight
 from pipeline import bike_network
 
 
@@ -22,10 +24,15 @@ class Command(BaseCommand):
     help = "Leave short bits that join nothing off the zoomed-out map, in the staging schema."
 
     def handle(self, *args, **options) -> None:
+        if jobs_in_flight("weekly_rebuild"):
+            raise CommandError("FAILED: a rebuild is queued or running, and it writes staging")
         staging = settings.SEGMENT_SCHEMA_STAGING
         if not staging_segments(staging):
             raise CommandError(f"FAILED: there is no map waiting in {staging}")
         start = time.monotonic()
-        marked = bike_network.remark_strays(staging)
+        try:
+            marked = bike_network.remark_strays(staging)
+        except DatabaseError as error:
+            raise CommandError(f"FAILED, nothing changed: {error}") from error
         rows = ", ".join(f"zoom {zoom}: {n}" for zoom, n in sorted(marked.items()))
         self.stdout.write(f"PASSED in {time.monotonic() - start:.0f} s. Rows left out by {rows}")

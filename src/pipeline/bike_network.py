@@ -490,8 +490,9 @@ def _box(graph: Graph) -> tuple[set[int], set[int], set[int]]:
 # neither: `cityShown` (frontend/src/stressStyle.js) in SQL, so change both. `outside`: where
 # the way is out of a city grid. Zoom 11 and wider draw a way by zoom 12's rule, out of any grid.
 # A road with car-free times counts as drawn at any ride time, so nothing is left out for a piece
-# that is whole at weekends.
-def _drawn_from(optional: frozenset[str], outside: str) -> str:
+# that is whole at weekends. `corridors`: the zoom 7-11 tiles, which name the top popular
+# corridors too.
+def _drawn_from(optional: frozenset[str], outside: str, corridors: bool = False) -> str:
     from core import stress_tiles
 
     link = f"s.{ROAD_LINK_COLUMN}"
@@ -500,14 +501,17 @@ def _drawn_from(optional: frozenset[str], outside: str) -> str:
     busy = f"(s.stress_tier > {CALM_ROAD_MAX_TIER} AND NOT {car_free})"
     calm = f"({stress_tiles.CALM_STREET_RULE}) IS TRUE"
     facility = f"COALESCE(s.{FACILITY_SHOWN_COLUMN}, s.{FACILITY_COLUMN})"
+    named = f"({stress_tiles.trail_name_rule(True, corridors)}) IS NOT NULL"
+    # A named trail's sidewalk is drawn (`notSidewalk`; Key Bridge).
+    sidewalk = f"(({stress_tiles.sidewalk_rule(optional)}) IS TRUE AND NOT {named})"
     rung = (
         f"CASE WHEN {popular} >= {POPULAR_PRIORITY_MIN_CLASS} THEN 12 WHEN {busy} THEN NULL "
         f"WHEN {facility} IN ('path', 'protected') OR {calm} OR {car_free} "
-        f"OR ({stress_tiles.trail_name_rule(True)}) IS NOT NULL THEN 12 "
+        f"OR {named} THEN 12 "
         f"WHEN {facility} = 'lane' OR {popular} >= 1 THEN 13 END"
     )
     return (
-        f"CASE WHEN ({stress_tiles.sidewalk_rule(optional)}) IS TRUE OR s.{MTB_ONLY_COLUMN} "
+        f"CASE WHEN {sidewalk} OR s.{MTB_ONLY_COLUMN} "
         f"OR ({busy} AND s.{SEPARATE_BIKEWAY_COLUMN}) OR s.{OVERVIEW_COLUMN} = {OVERVIEW_ORPHAN} "
         "THEN NULL "
         f"WHEN s.{OVERVIEW_COLUMN} IN ({OVERVIEW_LINK}, {OVERVIEW_CONNECTOR}) AND NOT {link} "
@@ -517,18 +521,41 @@ def _drawn_from(optional: frozenset[str], outside: str) -> str:
     )
 
 
+def _opening_view(zoom: int) -> str:
+    """What the map keeps of the tiles below zoom 12, over `s`: `openingViewKeeps`
+    (frontend/src/stressStyle.js) in SQL, so change both."""
+    from core import stress_tiles
+
+    popular = f"s.{BIKE_POPULAR_COLUMN}"
+    facility = f"COALESCE(s.{FACILITY_SHOWN_COLUMN}, s.{FACILITY_COLUMN})"
+    long_way = (
+        f"({stress_tiles.trail_name_rule(True, True)}) IS NOT NULL "
+        f"OR cardinality(s.{CAR_FREE_COLUMN}) > 0"
+    )
+    if zoom < LONG_TRAILS_MAX_ZOOM:
+        return f"({popular} = 3 OR {long_way})"
+    return (
+        f"({popular} <> {POPULAR_PRIORITY_MIN_CLASS} OR {facility} IN ('path', 'protected') "
+        f"OR {long_way})"
+    )
+
+
+# Further out than this the map keeps only the named trails, the top corridors and the car-free
+# roads (frontend/src/stressStyle.js).
+LONG_TRAILS_MAX_ZOOM = 10
+
 STRAY_MIN_M = 1609.344  # a mile
 
 # The zoomed-out ways in pieces under STRAY_MIN_M, or of connectors alone (minor trails aside).
-# Ways the map hides there (`_drawn_from`: orphans, sidewalks, ramps, a busy road beside its own
-# bikeway) and ways already left out at z11 anchor nothing.
+# Ways the map hides there (`_drawn_from`, `_opening_view`: orphans, sidewalks, ramps, a busy
+# road beside its own bikeway) and ways already left out nearer in anchor nothing.
 _STRAYS = """
 WITH drawn AS (
     SELECT s.id, s.geometry, ST_Length(s.geometry::geography) AS m, s.{overview} AS overview,
         {minor} AS minor
     FROM {schema}.segment AS s
     WHERE s.map_class = 'road' AND ({where})
-        AND ({drawn_from}) = 12 AND s.{column} = 0
+        AND ({drawn_from}) = 12 AND {opening_view} AND s.{column} = 0
 ), pieces AS (
     SELECT id, m, overview, minor,
         ST_ClusterDBSCAN(geometry, eps := %(touch)s, minpoints := 1) OVER () AS piece
@@ -546,9 +573,9 @@ WHERE s.id = p.id AND s.{column} = 0
 @stage_timing.step
 def mark_strays(schema: str) -> dict[int, int]:
     """Set `stray_zoom` (STRAY_ZOOM_COLUMN): a way the z11 tiles draw in a piece under
-    STRAY_MIN_M is left out at z11 and below (11); else one the z7-10 tiles draw in such a
-    piece is left out there (10). So is a piece of connectors alone. The owner, 2026-10-23,
-    circling short bits at zoom 10-11: "These bits too".
+    STRAY_MIN_M is left out at z11 and below (11); else one the z10 map draws in such a piece
+    is left out at z7-10 (10), and one the z9 map does, at z7-9 (9). So is a piece of
+    connectors alone. The owner, 2026-10-23, circling short bits at zoom 10-11: "These bits too".
     Returns the rows at each zoom, for the log."""
     from django.db import connection
 
@@ -562,7 +589,11 @@ def mark_strays(schema: str) -> dict[int, int]:
     with connection.cursor() as cursor:
         optional = _columns(cursor, schema)
         stats = {}
-        for zoom, level in ((11, stress_tiles.TRAILS_NEAR), (10, stress_tiles.TRAILS)):
+        for zoom, level in (
+            (11, stress_tiles.TRAILS_NEAR),
+            (10, stress_tiles.TRAILS),
+            (9, stress_tiles.TRAILS),
+        ):
             where, _ = stress_tiles.zoomed_out_where(level, optional)
             cursor.execute(
                 _STRAYS.format(
@@ -570,7 +601,8 @@ def mark_strays(schema: str) -> dict[int, int]:
                     where=where,
                     column=STRAY_ZOOM_COLUMN,
                     overview=OVERVIEW_COLUMN,
-                    drawn_from=_drawn_from(optional, "true"),
+                    drawn_from=_drawn_from(optional, "true", corridors=True),
+                    opening_view=_opening_view(zoom),
                     connector=OVERVIEW_CONNECTOR,
                     minor=_MINOR_TRAIL_SQL,
                 ),
@@ -657,20 +689,18 @@ def mark_street_strays(schema: str) -> dict[int, int]:
                 box=BOX_DEG,
             )
         )
-        try:
-            cursor.execute("SELECT DISTINCT bx, by FROM pg_temp.bike_network_drawn ORDER BY 1, 2")
-            for bx, by in cursor.fetchall():
-                for zoom in STREET_STRAY_ZOOMS:
-                    cursor.execute(
-                        _STREET_STRAYS.format(schema=schema, column=STRAY_ZOOM_COLUMN),
-                        {"bx": bx, "west": bx * BOX_DEG, "east": (bx + 1) * BOX_DEG,
-                         "by": by, "south": by * BOX_DEG, "north": (by + 1) * BOX_DEG,
-                         "margin": MARGIN_DEG, "touch": STRAY_TOUCH_DEG,
-                         "stray_min": ORPHAN_MIN_M, "zoom": zoom},
-                    )  # fmt: skip
-                    stats[zoom] += cursor.rowcount
-        finally:
-            cursor.execute("DROP TABLE IF EXISTS pg_temp.bike_network_drawn")
+        cursor.execute("SELECT DISTINCT bx, by FROM pg_temp.bike_network_drawn ORDER BY 1, 2")
+        for bx, by in cursor.fetchall():
+            for zoom in STREET_STRAY_ZOOMS:
+                cursor.execute(
+                    _STREET_STRAYS.format(schema=schema, column=STRAY_ZOOM_COLUMN),
+                    {"bx": bx, "west": bx * BOX_DEG, "east": (bx + 1) * BOX_DEG,
+                     "by": by, "south": by * BOX_DEG, "north": (by + 1) * BOX_DEG,
+                     "margin": MARGIN_DEG, "touch": STRAY_TOUCH_DEG,
+                     "stray_min": ORPHAN_MIN_M, "zoom": zoom},
+                )  # fmt: skip
+                stats[zoom] += cursor.rowcount
+        cursor.execute("DROP TABLE pg_temp.bike_network_drawn")
     return stats
 
 
@@ -690,7 +720,7 @@ def remark_strays(schema: str) -> dict[int, int]:
                 f"ALTER TABLE {schema}.segment "
                 f"DROP CONSTRAINT IF EXISTS segment_{STRAY_ZOOM_COLUMN}_check, "
                 f"ADD CONSTRAINT segment_{STRAY_ZOOM_COLUMN}_check "
-                f"CHECK ({STRAY_ZOOM_COLUMN} IN (0, 10, 11, 12, 13))"
+                f"CHECK ({STRAY_ZOOM_COLUMN} IN (0, 9, 10, 11, 12, 13))"
             )
             cursor.execute(
                 f"UPDATE {schema}.segment SET {STRAY_ZOOM_COLUMN} = 0 "
