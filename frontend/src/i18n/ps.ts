@@ -2242,6 +2242,11 @@ export const CATALOG: Readonly<Record<string, string>> = {
   "{n} e-bikes": "{n} برېښنايي بايسکلونه",
   "{n} open dock": "{n} خالي ځای",
   "{n} open docks": "{n} خالي ځایونه",
+  "{n} stations": "{n} سټېشنونه",
+  "Get the {service} app": "د {service} اپلیکیشن ترلاسه کړئ",
+  "Closed for the winter": "د ژمي لپاره تړلی",
+  "See docks": "تمځایونه وګورئ",
+  "{n} bike": "{n} بايسکل",
   // ---- Barriers on a Cargo or Tandem route (lib/barriers.ts; backlog 2026-11-12 item 12), drafted by Claude ----
   "stile": "د کټارې د تېرېدو زینه",
   "kissing gate": "تنګه کږه دروازه",
