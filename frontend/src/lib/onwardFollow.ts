@@ -300,7 +300,8 @@ export function gpsQuietHere(
   if (!line.arrived && !line.before) return parts[0]?.kind === "transit" && near(line.end);
   const index = state?.index ?? 0;
   const part = parts[index];
-  if (!part) return !!line.before && climbingOut(parts, state, now) && (line.goodAt ?? 0) <= (state?.since ?? 0);
+  // All of them done with the last a train: up the stairs to the ride after it, or to the dock.
+  if (!part) return climbingOut(parts, state, now) && (line.goodAt ?? 0) <= (state?.since ?? 0);
   if (part.kind === "transit") return true;
   // Out of the station: till the first good fix up top, for at most STATION_QUIET_MS (a walk with poor GPS all the way
   // is told so, as any walk is).

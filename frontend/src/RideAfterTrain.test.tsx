@@ -390,3 +390,21 @@ test("resumed on the first ride where it passes near the last station: that ride
     await r.done();
   }
 });
+
+test("off the last train underground, on rough fixes up the stairs: no word of weak GPS; up on the street with it still weak, there is", async () => {
+  const r = await trainRide();
+  try {
+    // Into the station on a Wi-Fi fix, then a minute and a half of them on the way out.
+    await r.go(spot(-2900), spot(0), 25, 120);
+    assert.ok(r.said.includes("Get off here: Penn."), r.said.join(" | "));
+    for (let s = 0; s < 90; s += 1) await r.fix(spot(20, 10), 1, 120);
+    const weak = () => r.said.filter((text) => text.includes("GPS is weak"));
+    assert.deepEqual(weak(), []);
+    assert.ok(!r.screen.container.textContent?.includes("GPS is weak"));
+    // Only so long: the way out does not take five minutes.
+    for (let s = 0; s < 260; s += 2) await r.fix(spot(20, 10), 1, 120, 2);
+    assert.equal(weak().length, 1);
+  } finally {
+    await r.done();
+  }
+});
