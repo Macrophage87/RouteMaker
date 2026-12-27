@@ -2616,7 +2616,8 @@ day").
 ## Transit schedule (TRANSIT-ASSIST, v0.6.0)
 
 The Own Bike + 🚆🚌 and Bikeshare + 🚶🚆🚌 ride types and the map's stops read one schedule, built from
-the agencies' GTFS. **It keeps itself current; there is nothing to do by hand.**
+the agencies' GTFS. **It keeps itself current; there is nothing to do by
+hand, except for the files saved by hand, below.**
 
 **How it stays current.** Each night at 05:17 UTC the worker's `refresh_transit_schedule` looks at the
 last refresh. If it is three days old, or there is none (the first night after a deploy or a
@@ -2660,7 +2661,7 @@ the whole schedule again, so free disk space on the host.
   hosts") and on the server's outbound list, and its line in docs/SOURCES.md. If the help page
   "Where it works" lists it as missing, update `AREAS` in `docs/generator/coverage.py`.
 - **A system of an area not on the map yet** (v0.53.0) has its area's key in systems.json `area`
-  (SEPTA's six and 14 more: `pennsylvania-south-jersey`). While `RM_COVERAGE_AREAS` does not serve that area,
+  (SEPTA's six and 18 more: `pennsylvania-south-jersey`). While `RM_COVERAGE_AREAS` does not serve that area,
   the refresh does not fetch, keep or report it, no alert names it, and nothing of it shows even if
   a schedule still has it. (The by-hand fetch script below takes every system, whatever the area.) Turned on, it comes with that night's refresh (05:17 UTC), not three days
   later: "Run it now", above, brings it at once. Its host must be on the server's outbound list
@@ -2671,6 +2672,32 @@ the whole schedule again, so free disk space on the host.
   <https://www.leefl.gov/620/General-Transit-Feed-Specification> in a browser, save the zip, and run
   `python3 scripts/trim_gtfs.py <zip> src/core/transitdata/seeds/leetran-gtfs.zip`; the next release
   carries it. Only an agency whose data may be republished can have one (docs/SOURCES.md).
+- **Files saved by hand** (v0.53.0). NJ TRANSIT's trains, Atlantic City Line, River LINE and buses. Its
+  file host's robots.txt asks every program to stay away, so no code of ours has the address and the
+  owner saves the files in a browser (systems.json `feed.by_hand`). The refresh reads them on the
+  server from `$RM_DATA/tiles/transit-saved/`, which the worker already sees, read-only, inside the
+  tiles folder. Never commit them.
+  - **Save**, in a browser, after deleting any older copy from the folder (or the browser names the new
+    one `rail_data (1).zip`): <https://content.njtransit.com/sites/default/files/developers-resources/rail_data.zip>
+    and <https://content.njtransit.com/sites/default/files/developers-resources/bus_data.zip>.
+  - **Send**, from the folder they were saved in: `scp rail_data.zip bus_data.zip "$RM_SSH_HOST":`
+  - **Put in place**, on the server; the names must be these:
+
+        . "$HOME/routemaker-beta-state/vars.sh"
+        sudo install -D -m 644 ~/rail_data.zip "$RM_DATA/tiles/transit-saved/njt-rail-gtfs.zip"
+        sudo install -D -m 644 ~/bus_data.zip "$RM_DATA/tiles/transit-saved/njt-bus-gtfs.zip"
+
+  - Then "Run it now", above, or wait for the next refresh (three days at most). Before their area is
+    on, nothing reads them.
+  - **Renew** when `check_operations` says "save a new njt-rail-gtfs.zip by hand once its
+    agency has posted one": it starts three
+    weeks before the timetable ends. Save sooner after a schedule change: nothing tells us of one.
+  - With no file the agency is left out, and the refresh's detail says so in a line; with none, one
+    that cannot be read, or one that ends within two weeks and sooner than the one held, it keeps the
+    one held. An older file that still has more than two weeks to run is used, so don't put one back.
+  - `ship-data.sh` does not carry the folder, and `receive-data.sh` leaves it alone.
+  - Once NJ TRANSIT approves the owner's account, the timetables can come through its own API instead,
+    with the account's token (`core.njt_token` logs in already; the timetable call is not written).
 - **Holidays a feed gets wrong.** systems.json `no_service` names the days an agency says it does not
   run (Collier CAT's feed lists service on them all).
 
@@ -2680,6 +2707,7 @@ stored copy that cannot be read gives way to the file. The file can be built on 
 
     export WMATA_API_KEY=...   # in the shell, from your own records; never in a committed file
     python3 scripts/fetch_transit_gtfs.py --out-dir ~/rmdata/transit
+    # NJ TRANSIT's two, saved by hand (above), go in the same folder under their systems.json names
     python3 scripts/build_transit_schedule.py --feeds ~/rmdata/transit \
         --out "$DATA_ROOT/tiles/transit/transit-schedule.json"
 
@@ -2791,10 +2819,10 @@ and Mid Mon Valley's 2027-01-17: the build warns, as above.
 
 **Every system comes with its area (v0.53.0).** The owner, 2026-12-27: "Generally, add every transit
 system and bikeshare with the map." 37 more systems on today's map, the Tide, Roanoke's Valley Metro,
-Blacksburg Transit, GLTC, Delaware's DART and GoPGC among them, and 14 for `pennsylvania-south-jersey`:
-PATCO and the bus agencies. However few its trips, a public fixed-route system goes in; what still
+Blacksburg Transit, GLTC, Delaware's DART and GoPGC among them, and 18 for `pennsylvania-south-jersey`:
+PATCO, the bus agencies, and NJ TRANSIT's four from files saved by hand (above). However few its trips, a public fixed-route system goes in; what still
 keeps one out is under "When the map grows to a new area". docs/SOURCES.md, "Added 2026-12-27", has
-each one's rule, who was left out (NJ TRANSIT for now), and the refresh's time and size.
+each one's rule, who was left out, and the refresh's time and size.
 
 **Addresses that move.** GRTC, St. Mary's STS, FXBGO and the Charm City Circulator are fetched from an
 address with a date or version in it. When one is reported as not fetched (HTTP 404), find the new
@@ -2807,7 +2835,7 @@ only through the published GTFS.
 
 **Alerts.** `manage.py check_operations` (exit 1) and the admin operations page name each agency whose
 timetable is about to run out, the day it ends and why no newer one is in: three weeks ahead where its
-feed cannot be fetched, one week where it can (agencies mostly post the next timetable near the end),
+feed cannot be fetched or is saved by hand, one week where it can (agencies mostly post the next timetable near the end),
 and for two weeks after. The check reads only the stored schedule's dates: the refresh reads a new
 schedule whole, as the api does, before it is stored, and a run whose result the api could not read
 fails and keeps the one held. So the check is silent about a stored schedule whose stops or patterns
@@ -2875,8 +2903,8 @@ the card says the next arrivals, "live"; a line with none keeps its timetable ti
   - `SWIFTLY_API_KEY`: MDOT MTA's Light RailLink, Metro SubwayLink, LocalLink and Commuter Bus,
     and RTA Central Maryland (Swiftly's API key; its license asks for end-user terms, docs/SOURCES.md).
   - `MTA_BUS_API_KEY`: New York's buses. `NJTRANSIT_USERNAME` and `NJTRANSIT_PASSWORD` (both, or
-    it is off): NJ TRANSIT. No system uses these three until its area joins the map; the `live`
-    blocks to add then are in docs/SOURCES.md.
+    it is off): NJ TRANSIT. No system uses these three yet; the `live` blocks to add, New York's with
+    its area and NJ TRANSIT's once the owner's account is approved, are in docs/SOURCES.md.
   A key is sent only in its feed's header, never in a log line or a page, nor in a URL, except to
   an agency that documents only an address parameter (`key_param`: the MTA's buses).
 - **NJ TRANSIT's token.** The name and password log in for a token that lasts about a day, shared by
@@ -4741,8 +4769,10 @@ first. Still needed before the first goes on: its agency road layers and counts 
 `docker compose exec worker ./manage.py refresh_transit_schedule`, or wait for the night's. To check:
 it prints SEPTA's six systems, and Suburban Station's card on a weekday says "live" and "Data: SEPTA".
 PATCO's and 13 bus agencies' timetables come on with it, in the same refresh; allow their hosts too
-(docs/BETA-RUNBOOK.md, "Outbound hosts"). NJ TRANSIT waits for the owner's account (docs/SOURCES.md,
-"Added 2026-12-27").
+(docs/BETA-RUNBOOK.md, "Outbound hosts"). NJ TRANSIT's trains and buses come on with it too, from the
+files the owner has saved on the server ("Files saved by hand", above): put them there first.
+The refresh then prints `njt-rail`, `njt-atlantic-city-line` and `njt-river-line`, and `njt-bus` once
+the bus file is there. Its live times wait for the owner's account.
 
 **New York's own wilderness is not closed yet.** The state bars bikes in the Adirondacks' wilderness
 areas (6 NYCRR 196.7(b)) and manages the Catskills' the same way; `wilderness.geojson` holds only
