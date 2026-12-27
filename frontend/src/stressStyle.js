@@ -2416,10 +2416,10 @@ export const QUIET = { widthScale: 0.55, ink: [0.6, 0.8], lightInk: 0.85, land: 
 
 /** A path drawn as a main one: named, marked `main` by the map build, closed to cars now, or a popular one of known paved surface (290, 376). */
 const isMainPath = (when) => ["all", ["==", facilityAt(when), "path"], ["any", ["has", "trail_name"], ["==", ["get", "main"], true], carFreeNow(when), ["all", [">=", popularClass, 1], railSurface]]];
-/** A way that only fills in: any other path, a lower popular class, a join, and a plain street outside a city grid. Never one closed to cars at set times. */
+/** A way that only fills in: any other path, a lower popular class, a join, and a plain street outside a city grid. Never one closed to cars at set times, nor a mountain-bike trail, which only Mountain Bike draws here, to ride. */
 const isQuiet = [
   "all",
-  ["!", ["any", ["has", "trail_name"], ["has", "car_free"], ["has", "car_free_only"]]],
+  ["!", ["any", ["has", "trail_name"], ["has", "car_free"], ["has", "car_free_only"], isMtbTrail]],
   [
     "case",
     ["==", ["get", "facility"], "path"],

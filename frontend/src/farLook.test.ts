@@ -18,6 +18,7 @@ import {
   contrastRatio,
   setAccessibility,
   setDarkMap,
+  setRoutableMtb,
   setShown,
   showAllOnMap,
   stressOverlayLayers,
@@ -123,6 +124,17 @@ for (const dark of [false, true]) {
       }
     }));
 }
+
+test("in Mountain Bike a trail to ride keeps its full width below z13.5, not a minor path's", () => {
+  setRoutableMtb(2);
+  try {
+    const trail = { ...TRAIL, unpaved: true, mtb: true, mtb_level: 1, overview: 4 };
+    const width = (props: Props) => Math.max(...drawn(props, 12).filter((l) => l.id === "stress-far").map((l) => l.width));
+    assert.ok(width(trail) > 1.5 * width({ ...TRAIL, unpaved: true, overview: 4 }));
+  } finally {
+    setRoutableMtb(null);
+  }
+});
 
 test("a calm street that leads keeps its full width and level color: an edge on the light map, none on the dark, no dashes", () => {
   for (const tier of [1, 2] as const) {

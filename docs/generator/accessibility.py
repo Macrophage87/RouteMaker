@@ -121,7 +121,7 @@ instead follow your phone's setting, or stay always light or always dark. During
 from sunset to sunrise unless you chose Always light, and in a tunnel the whole screen turns dark, panels included, then goes
 back to your Colors choice once you are out. The map's zoom buttons, scale and credits turn dark
 whenever the map does. The stress colors stay the same; on the dark map, a line whose color would not stand out gets a light
-edge (white, or pale red on LTS 4; on calm streets from zoom 13.5), and a path's side lines are pale violet. Windows' contrast themes are supported {c("w3c_mq5")}.</li>
+edge (white, or pale red on LTS 4), and a path's side lines are pale violet. Windows' contrast themes are supported {c("w3c_mq5")}.</li>
 <li><strong>Less motion.</strong> When your device asks for reduced motion, the turning section arrows
 and the sliding of points as you reorder them are turned off. At the start of a ride, the map turns to the phone's compass in a jump, at most once
 a second, rather than smoothly.</li>
@@ -141,8 +141,8 @@ a second, rather than smoothly.</li>
 </table>
 </div>
 <ul>
-<li>Zoomed out the lines are thinner: 0.7 of these widths at zoom 7, 0.8 at 10, 0.9 at 11 and full from 12. Below zoom 13.5 minor paths and streets are about half that, a main path is one solid
-line and a protected lane another, the path at least 1.4 times as wide, so they differ by more than color. High contrast keeps the edges and dashes instead. Closer in they are wider: 1.25
+<li>Zoomed out the lines are thinner: 0.7 of these widths at zoom 7, 0.8 at 10, 0.9 at 11 and full from 12. Below zoom 13.5 minor paths and streets are about half that, and a main path is one solid
+line at least 1.4 times as wide as a protected lane's. High contrast keeps the edges and dashes. Closer in they are wider: 1.25
 times at zoom 16, 1.5 at 17 and 1.8 at 18. High contrast adds 0.5 px, and its dark edge is 1.5 px a side, not 1 {c("rm_stress_style")}.</li>
 <li>The share of the line that is inked, times its width, rises
 from LTS 1 to Avoid, so a busier road looks heavier even without color (owner's choice) {c("rm_stress_style")}.</li>
@@ -150,7 +150,7 @@ from LTS 1 to Avoid, so a busier road looks heavier even without color (owner's 
 contrast they add a dash of the next level's color instead, outlined in navy on 2.5 and in white on 4.5.</li>
 <li>Each line has a casing, a solid edge under it, so every level is at least 3:1 against every surface of the base
 map and the legend's panel: WCAG 1.4.11 Non-text Contrast {c("wcag22")}. A test measures this from the colors
-(stressContrast.test.ts) {c("rm_stress_style")}. Below zoom 13.5, without High contrast, minor lines have no edge and are 3:1 on the land alone.</li>
+(stressContrast.test.ts) {c("rm_stress_style")}. Below zoom 13.5, without High contrast, minor lines, and all calm lines on the dark map, have no edge and are 3:1 on the land alone.</li>
 <li>High contrast switches to a color-blind-friendly palette. It is tested by simulating protan, deutan and tritan
 vision at full severity (Machado and others' model) {c("machado2009")} and holding neighboring levels at least 20 apart in
 CIEDE2000 color difference {c("sharma2005")}, and LTS 2 and 3 at least 35. Its colors also get darker level by level, by at

@@ -151,7 +151,7 @@ export function stressZoomHint(zoom: number | null): string {
     `In dense cities, zoom ${CITY_LADDER.major}: paths, protected lanes, popular corridors, long calm streets and their links. ` +
     `In dense cities, zoom ${CITY_LADDER.lane}: streets with painted lanes. In dense cities, zoom ${CITY_LADDER.street}: every other street and path. ${SIDEWALKS_NOTE} ` +
     `A busy road beside its bike lane or path: from zoom ${BESIDE_ROAD_MIN_ZOOM}, faint. Alleys: from zoom ${ALLEY_MIN_ZOOM}, faint. ` +
-    (accessibilityOn() ? "" : `Edges, dashes and dots: from zoom ${FAR_MAX_ZOOM}. `) +
+    (accessibilityOn() ? "" : `Bike lane edges and surface marks: from zoom ${FAR_MAX_ZOOM}. `) +
     `Not marked: expressways and other roads closed to bikes, and streets with no stress rating. ` +
     `Not drawn: most roads inside cemeteries, parking lots, military bases, airports, secure sites and gated communities. ` +
     `Below zoom ${min}: nothing.`;
