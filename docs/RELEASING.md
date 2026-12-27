@@ -177,13 +177,11 @@ and not giant walls of text. Ordered lines over paragraphs like numbers too"):
 
 ## Buttons and links
 
-The owner, 2026-12-27: "don't have actions show up as links, they should be buttons. People think blue
-underlines are external links."
+The owner's rule of 2026-12-27 (quoted in CLAUDE.md):
 
 1. Whatever does something in the app looks like a button. Blue or underlined text only goes to another
    page or site.
 2. The main action is filled. The one beside it is `className="secondary"`.
 3. An action in a line of words, or one of many in a list, is `className="link"`: despite its name, the
    app's quiet button, a thin outline in the text's color. It keeps many together light.
-4. No outline needed: an icon, a list row that opens, a line with an arrow that unfolds. Never blue
-   underlined text.
+4. No outline needed: an icon, a list row that opens, a line with an arrow that unfolds.

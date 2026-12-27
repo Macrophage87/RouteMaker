@@ -421,8 +421,16 @@ a.link::before {
   color: inherit;
 }
 
-:is(.notice, .note-line) button.link::before {
+:is(.notice, .note-line) button.link::before,
+.ride-alert-banner .call-911::before {
   border-color: currentColor;
+}
+
+/* Forced colors shows the button's own border: one outline, not two. */
+@media (forced-colors: active) {
+  button.link::before {
+    content: none;
+  }
 }
 
 /* An X, a saved route's name and a trip's "more" with its arrow: a list row or an icon, no outline. */
@@ -3882,6 +3890,10 @@ dialog.popup-sheet:modal > .sheet-header .popup-close {
   .panel .ride-line-button {
     border: 1px solid ButtonText;
   }
+
+  .panel .bar-button[aria-current="true"] {
+    border-top-width: 4px;
+  }
 }
 
 /* The junction markers in the legend (JunctionLegend) */
@@ -4365,11 +4377,9 @@ dialog.popup-sheet:modal > .sheet-header .popup-close {
 .pc-key-fold > summary,
 .pc-table-fold > summary {
   min-height: 44px;
-  display: flex;
-  align-items: center;
+  align-content: center;
   cursor: pointer;
   font-size: 13px;
-  color: var(--accent);
 }
 
 /* No scroll box of its own: a scrolling region would need a tab stop, so the cells wrap instead. */
@@ -12424,8 +12434,10 @@ span.route-sketch {
 
 /* Saved routes in Save & load: the name with More beside it, its line under; GPX, Rename, Versions and Delete behind More. */
 .my-route-open {
+  color: var(--text);
   font-weight: 700;
   text-align: left;
+  text-decoration: none;
 }
 .my-route-more {
   order: 1;
@@ -12816,7 +12828,7 @@ span.route-sketch {
   white-space: nowrap;
 }
 .go-favorite-unset {
-  color: var(--accent);
+  border: 1px solid var(--swatch-border);
 }
 .go-favorites-actions {
   margin-top: 8px;

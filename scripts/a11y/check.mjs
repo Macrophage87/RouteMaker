@@ -6429,15 +6429,15 @@ if (mine(2)) for (const [label, size] of [["phone", { width: 390, height: 844, m
     const probe = document.body.appendChild(Object.assign(document.createElement('a'), { href: '#', textContent: '.' }));
     const blue = getComputedStyle(probe).color;
     probe.remove();
-    return [...document.querySelectorAll('button')].filter((b) => b.checkVisibility({ visibilityProperty: true }) && b.getBoundingClientRect().height > 0).map((b) => {
-      const s = getComputedStyle(b), quiet = b.classList.contains('link'), row = b.matches('.ride-consent-close, .my-route-open, .load-route-more');
+    return [...document.querySelectorAll('button, a.link')].filter((b) => b.checkVisibility({ visibilityProperty: true }) && b.getBoundingClientRect().height > 0).map((b) => {
+      const s = getComputedStyle(b), edge = getComputedStyle(b, '::before'), quiet = b.classList.contains('link'), row = b.matches('.ride-consent-close, .my-route-open, .load-route-more');
       return { where: ${JSON.stringify(where)}, name: (b.getAttribute('aria-label') || b.textContent).trim().slice(0, 40), quiet,
-        ok: !s.textDecorationLine.includes('underline') && (!quiet || (s.color !== blue && b.getBoundingClientRect().height >= 44 && (row || getComputedStyle(b, '::before').borderTopStyle === 'solid'))) };
+        ok: !s.textDecorationLine.includes('underline') && (!quiet || (s.color !== blue && b.getBoundingClientRect().height >= 44 && (row || (edge.content !== 'none' && edge.borderTopStyle === 'solid')))) };
     });
   })()`)));
   await look("Plan");
   await p.shot(`${SHOTS}/buttons_plan_${label}.png`);
-  await p.eval("[...document.querySelectorAll('.route-info-button')].find((b) => b.checkVisibility())?.click(); true");
+  await p.eval("[...document.querySelectorAll('.route-info-button')].find((b) => b.checkVisibility()).click(); true");
   await sleep(300);
   await look("Details");
   for (const sheet of ["Save & load", "Settings"]) {
