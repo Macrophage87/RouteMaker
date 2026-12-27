@@ -96,6 +96,7 @@ def built_keys() -> set[str]:
     keys.add(trail_words.NATURAL_WORDS)
     # Why a chosen dock is refused, worded in the rider's language (the 2026-12-02 review, A4).
     keys |= set(bikeshare.WHY_NOT_WORDS)
+    keys |= {bikeshare.NO_COUNTS_NOTE, bikeshare.MAP_HAS_COUNTS_NOTE}
     return keys
 
 

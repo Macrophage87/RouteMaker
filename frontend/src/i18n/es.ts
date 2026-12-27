@@ -3385,6 +3385,7 @@ export const ES: Readonly<Record<string, string>> = {
   "Only {count} at {dock} now: changed to {place}.": "Solo {count} en {dock} ahora: cambiado a {place}.",
   // At a share bike's dock (RideDockActions.tsx)
   "{service} App": "App de {service}",
+  "{service} Live Map": "Mapa en vivo de {service}",
   "Dock not working": "La estación no funciona",
   "Got the bike": "Ya tengo la bici",
   "Finding another dock.": "Buscando otra estación.",

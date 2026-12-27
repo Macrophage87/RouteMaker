@@ -126,6 +126,7 @@ class TestBikeshareAnswer:
             "options",
             "credit",
             "counts_published",
+            "operator",
             "later",
             "trip_total_s",
             "later_note",

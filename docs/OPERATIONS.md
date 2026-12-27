@@ -8665,7 +8665,8 @@ it. It writes, in the checkout it runs from:
   api image copies it too);
 - `frontend/src/beach-data/beaches.json` (the Southwest Florida beaches and their tide-line
   paths, `scripts/build_beaches.py`; empty from an extract without that area);
-- `src/core/geodata/docks-rva.json` (Richmond's bikeshare docks, `scripts/build_bikeshare_docks.py`);
+- `src/core/geodata/docks-rva.json` (Richmond's bikeshare docks, `scripts/build_bikeshare_docks.py`), and with `--docks`
+  the other `docks-*.json` files, from the Bureau of Transportation Statistics' yearly list (network, no key);
 - `src/core/geodata/barriers.json` (with the extract's day as its `built`); the census's coverage
   report goes to `~/barrier-census-<day>.md`, kept with the release's notes, never committed.
 
@@ -8678,7 +8679,7 @@ when they matter, and commit the files on a branch for the next release. A build
 stops the run before `as-of.json` is written and prints the `git restore` line for the files it
 had already changed.
 
-The front-end files reach riders with the next front-end build; `barriers.json`, `docks-rva.json` and
+The front-end files reach riders with the next front-end build; `barriers.json`, the `docks-*.json` files and
 `restricted-sites.json` reach the router with the next api image (a hand ship). Riders see the dates in Settings, About, under the version: "Map data from
 Nov 10, 2026. Places and racks from Oct 9, 2026." The map's day is the live standard graph's build
 day (`GET /api/coverage`'s `properties.map_data`, from the `valhalla_upstream` row), so it moves
@@ -11153,14 +11154,28 @@ then be dropped. The full source reference (data, operator, licence, retrieval) 
 docs/SOURCES.md, "Capital Bikeshare".
 
 The operators are listed in `core.micromobility.OPERATORS`, each with its area; all share one Layers
-switch. A trip uses the operator whose area holds its start, or else the nearest. Every feed's host
+switch. A trip uses the operator whose area holds its start (the one with the nearest dock where two do,
+as between Harrisburg and Hershey), or else the nearest. One is left out while its area is not on this
+deployment's map, and in its `closed_months` (Chestertown, Harrisburg, Wyomissing and Meadville close for
+the winter; the months are our defaults, docs/SOURCES.md). Every feed's host
 must be on the egress list (deploy/beta/env.beta.template). If one does not answer, only its own
 docks and rides are affected.
 
 Richmond's RVA Bike Share (v0.53.0) has no feed we may read: its docks are the committed
 `src/core/geodata/docks-rva.json`, from OpenStreetMap, with counts unknown. No request is made for
 it, and its own site must never be read by a script (docs/SOURCES.md, "RVA Bike Share"). The file is
-refreshed with the places ("Refreshing the places after a map rebuild").
+refreshed with the places ("Refreshing the places after a map rebuild"). Riders get a link to its own
+live map instead (`Operator.live_map`).
+
+Seven smaller systems (v0.53.0: Danville, Chestertown, Harrisburg, Hershey, Lancaster, Wyomissing and
+Meadville) are the same, from the Bureau of Transportation Statistics' yearly list, public domain:
+
+    PYTHONPATH=src python3 scripts/build_bikeshare_docks.py --bts
+
+It says each system's count before and after, and `CHECK` for one it kept as it was. A new map area gets
+its bikeshares in the same release: look for each public docked system there with two or more docks, use
+its open feed if it has one, else add it to `BTS` in that script and to `core.micromobility.OPERATORS`
+and `KNOWN_OPERATORS` (`frontend/src/lib/bikeshareDocks.ts`), and list those left out in docs/SOURCES.md.
 
 `POST /api/bikeshare/stations` (the nearest stations to pick up from or return to,
 OWNER-DECISIONS 466a) has its own limit, `ratelimit.BIKESHARE_STATIONS`, 60 a minute per client

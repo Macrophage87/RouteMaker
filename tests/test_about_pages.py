@@ -173,6 +173,8 @@ def test_the_acknowledgements_credit_every_source_the_map_credits() -> None:
         "POGOH",
         # Indego's docks in Philadelphia (v0.53.0).
         "Indego",
+        # The smaller systems' docks (v0.53.0).
+        "Bureau of Transportation Statistics",
         "TOPS",
         "Metropolitan Police",
         "DDOT project traffic advisories",

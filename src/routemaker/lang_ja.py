@@ -321,6 +321,7 @@ CATALOG: dict[str, str] = {
     "No dock within {distance} of the start has {n} e-bikes right now. Try the other bike type, or move the start.": "出発地から {distance} 以内に、今電動自転車が {n} 台あるステーションがありません。別の自転車の種類を試すか、出発地を動かしてください。",
     "No dock within {distance} of the start has {n} classic bikes right now. Try the other bike type, or move the start.": "出発地から {distance} 以内に、今通常の自転車が {n} 台あるステーションがありません。別の自転車の種類を試すか、出発地を動かしてください。",
     "No dock within {distance} of the destination has {n} free slots right now. Move the destination.": "目的地から {distance} 以内に、今空きが {n} 台分あるステーションがありません。目的地を動かしてください。",
-    "{system} has no live counts. No bike or no space? Press Dock not working.": "{system}は現在の台数を公開していません。自転車や空きがないときは「ポート故障」を押してください。",
-    "{system} has no live counts, so there is no telling which stations are crowded. Try Bikeshare.": "{system}は現在の台数を公開していないため、どこが混んでいるか分かりません。シェアサイクルをお試しください。",
+    "We can't show live counts for {system}; its map has them. No bike or no space? Press Dock not working.": "{system}の現在の台数はここでは表示できません。公式マップで確認できます。自転車や空きがないときは「ポート故障」を押してください。",
+    "We don't have live counts for {system}. No bike or no space? Press Dock not working.": "{system}の現在の台数は分かりません。自転車や空きがないときは「ポート故障」を押してください。",
+    "We don't have live counts for {system}, so there is no telling which stations are crowded. Try Bikeshare.": "{system}の現在の台数が分からないため、どこが混んでいるか分かりません。シェアサイクルをお試しください。",
 }

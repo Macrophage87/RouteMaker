@@ -14,12 +14,12 @@
  * labelled "Closed". Labels that would collide are left out by the map, not crowded.
  *
  * Free e-bikes: a ⚡ in the operator's colour with its initial beside it, so colour is never the only cue. The
- * services are Capital Bikeshare and, with its defaults, Pittsburgh's POGOH (v0.45.0), Richmond's RVA Bike Share and
- * Philadelphia's Indego (v0.53.0), so the Layers sheet's bikeshare section keeps its one switch for them all
+ * services are Capital Bikeshare and, with its defaults, Pittsburgh's POGOH (v0.45.0), and from v0.53.0 every other
+ * city's in KNOWN_OPERATORS, so the Layers sheet's bikeshare section keeps its one switch for them all
  * (lib/bikeshareSection.ts; a service with other defaults would get a switch of its own there). Lime and Veo were
  * left out (the owner 2026-10-15: neither has usable terms; docs/SOURCES.md). Each dock's dot and count bubble is
  * in its operator's colour, and its card names the operator in words ("Source: POGOH open data.", or a line of its own
- * where the source is not the operator, as Richmond's is not; a view meets one operator's area, core.micromobility), so
+ * where the source is not the operator, as Richmond's is not), so
  * colour is never the only cue there either.
  *
  * The owner, 2026-10-19: "Put a white bubble around the bikeshare docks so they pop out." From zoom 14 each dock
@@ -70,6 +70,8 @@ export interface OperatorInfo {
   licensed: boolean;
   on_by_default: boolean;
   docked: boolean;
+  /** Its own live map, a page to open where we may not show its counts; never framed or read by us. */
+  live_map?: string | null;
 }
 
 /** The answer (core.api.DocksOut). */
@@ -91,9 +93,17 @@ export const KNOWN_OPERATORS: readonly OperatorInfo[] = [
   { id: "cabi", name: "Capital Bikeshare", initial: "C", colour: "#c8102e", licensed: true, on_by_default: true, docked: true },
   // On by default as Capital Bikeshare is (one switch for all); false gives it a switch of its own, off.
   { id: "pogoh", name: "POGOH", initial: "P", colour: "#00416b", licensed: true, on_by_default: true, docked: true },
-  // Richmond's: its docks are places from OpenStreetMap, with no counts.
-  { id: "rva", name: "RVA Bike Share", initial: "R", colour: "#5b21b6", licensed: true, on_by_default: true, docked: true },
+  // Richmond's: its docks are places from OpenStreetMap, with no counts; its own live map has them.
+  { id: "rva", name: "RVA Bike Share", initial: "R", colour: "#5b21b6", licensed: true, on_by_default: true, docked: true, live_map: "https://rvabikes.com/map" },
   { id: "indego", name: "Indego", initial: "I", colour: "#0b6b3a", licensed: true, on_by_default: true, docked: true },
+  // Smaller systems (v0.53.0): places from the Bureau of Transportation Statistics, with no counts.
+  { id: "danville", name: "Danville Rides", initial: "D", colour: "#1d4ed8", licensed: true, on_by_default: true, docked: true },
+  { id: "chestertown", name: "Chestertown Bike Share", initial: "T", colour: "#9d174d", licensed: true, on_by_default: true, docked: true },
+  { id: "susquecycle", name: "SusqueCycle", initial: "S", colour: "#0f766e", licensed: true, on_by_default: true, docked: true },
+  { id: "hershey", name: "Hershey Bike Share", initial: "H", colour: "#78350f", licensed: true, on_by_default: true, docked: true },
+  { id: "lancaster", name: "Bike It Lancaster", initial: "L", colour: "#9a3412", licensed: true, on_by_default: true, docked: true },
+  { id: "wyoways", name: "WYOways", initial: "W", colour: "#3730a3", licensed: true, on_by_default: true, docked: true },
+  { id: "meadville", name: "Meadville Bikeshare", initial: "M", colour: "#3f6212", licensed: true, on_by_default: true, docked: true },
 ];
 
 export const DOCKS_MIN_ZOOM = 11;
@@ -175,6 +185,7 @@ export function parseDocks(value: unknown): DocksAnswer | null {
       licensed: o.licensed === true,
       on_by_default: o.on_by_default === true,
       docked: o.docked === true,
+      ...(typeof o.live_map === "string" && o.live_map.startsWith("https://") ? { live_map: o.live_map } : {}),
     })),
     credit: Array.isArray(body.credit) ? body.credit.filter((c): c is string => typeof c === "string") : [],
   };

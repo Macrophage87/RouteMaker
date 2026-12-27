@@ -321,6 +321,7 @@ CATALOG: dict[str, str] = {
     "No dock within {distance} of the start has {n} e-bikes right now. Try the other bike type, or move the start.": "起点 {distance} 内现在没有有 {n} 辆电动自行车的桩点。试试另一种车型，或移动起点。",
     "No dock within {distance} of the start has {n} classic bikes right now. Try the other bike type, or move the start.": "起点 {distance} 内现在没有有 {n} 辆普通自行车的桩点。试试另一种车型，或移动起点。",
     "No dock within {distance} of the destination has {n} free slots right now. Move the destination.": "终点 {distance} 内现在没有有 {n} 个空位的桩点。请移动终点。",
-    "{system} has no live counts. No bike or no space? Press Dock not working.": "{system} 没有实时数量。没有车或没有空位？请按“站点故障”。",
-    "{system} has no live counts, so there is no telling which stations are crowded. Try Bikeshare.": "{system} 没有实时数量，所以不知道哪些桩点车多。试试共享单车。",
+    "We can't show live counts for {system}; its map has them. No bike or no space? Press Dock not working.": "我们无法显示 {system} 的实时数量，其地图上有。没有车或没有空位？请按“站点故障”。",
+    "We don't have live counts for {system}. No bike or no space? Press Dock not working.": "我们没有 {system} 的实时数量。没有车或没有空位？请按“站点故障”。",
+    "We don't have live counts for {system}, so there is no telling which stations are crowded. Try Bikeshare.": "我们没有 {system} 的实时数量，所以不知道哪些桩点车多。试试共享单车。",
 }

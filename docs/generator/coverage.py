@@ -25,7 +25,7 @@ LEVELS = [
     (0, "Scheduled", "Planned, not on the map yet."),
     (1, "Roads and trails", "Roads and paths rated for traffic stress, trails included. Junctions are estimated. "
         "Links to local 311 sites."),
-    (2, "Transit", f'Bus and train timetables {c("gtfs")}, and bikeshare where there is one {c("cabi_gbfs")}.'),
+    (2, "Transit", f'Bus and train timetables {c("gtfs")}, and the local bikeshare where there is one {c("cabi_gbfs")}.'),
     (3, "Rated junctions", f'Junctions rated one move at a time, not estimated {c("rm_junctions")}.'),
     (4, "Live updates", f'Closures found automatically {c("rm_closure_agent")}, and live train and bus times.'),
 ]
@@ -47,7 +47,11 @@ AREAS = [
     {
         "key": "virginia", "level": 2, "name": "Virginia: Richmond, Charlottesville and the Shenandoah Valley",
         "also": f"Closures from trail, park and city pages.{_LIVE_SOON}",
-        "gaps": "Junctions are estimated. No bikeshare on the map.",
+        "gaps": next_release(
+            "0.53.0",
+            "Junctions are estimated. No bikeshare on the map.",
+            "Junctions are estimated. No live counts for Richmond's bikeshare.",
+        ),
     },
     {
         "key": "western-md-pittsburgh", "level": 2, "name": "Western Maryland and Pittsburgh",

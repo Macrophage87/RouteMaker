@@ -59,8 +59,10 @@ export interface ShareDocks {
   bike: Bike;
   pickup: WatchedDock | null;
   dropoff: WatchedDock | null;
-  /** The system publishes no counts (Richmond's): its docks are not looked at, only Dock not working changes one. */
+  /** We have no counts of the system (Richmond's): its docks are not looked at, only Dock not working changes one. */
   uncounted?: boolean;
+  /** The system's id, where the plan says it: a dock not looked at still has its system's live map (RideDockActions.tsx). */
+  operator?: string;
 }
 
 /** The drop-off changed on the way: the dock, the ride to it and the walk on from it. */

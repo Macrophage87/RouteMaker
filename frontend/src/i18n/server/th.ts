@@ -311,6 +311,7 @@ export const SERVER: Readonly<Record<string, string>> = {
   "No dock within {distance} of the start has {n} e-bikes right now. Try the other bike type, or move the start.": "ตอนนี้ไม่มีจุดจอดในระยะ {distance} จากจุดเริ่มต้นที่มีจักรยานไฟฟ้า {n} คัน ลองจักรยานอีกแบบ หรือย้ายจุดเริ่มต้น",
   "No dock within {distance} of the start has {n} classic bikes right now. Try the other bike type, or move the start.": "ตอนนี้ไม่มีจุดจอดในระยะ {distance} จากจุดเริ่มต้นที่มีจักรยานธรรมดา {n} คัน ลองจักรยานอีกแบบ หรือย้ายจุดเริ่มต้น",
   "No dock within {distance} of the destination has {n} free slots right now. Move the destination.": "ตอนนี้ไม่มีจุดจอดในระยะ {distance} จากปลายทางที่มีช่องว่าง {n} ช่อง ย้ายปลายทาง",
-  "{system} has no live counts. No bike or no space? Press Dock not working.": "{system} ไม่มีจำนวนแบบเรียลไทม์ ไม่มีจักรยานหรือไม่มีที่ว่าง? กด สถานีเสีย",
-  "{system} has no live counts, so there is no telling which stations are crowded. Try Bikeshare.": "{system} ไม่มีจำนวนแบบเรียลไทม์ จึงไม่รู้ว่าสถานีไหนแน่น ลองจักรยานสาธารณะ",
+  "We can't show live counts for {system}; its map has them. No bike or no space? Press Dock not working.": "เราแสดงจำนวนแบบเรียลไทม์ของ {system} ไม่ได้ ดูได้ในแผนที่ของระบบ ไม่มีจักรยานหรือไม่มีที่ว่าง? กด สถานีเสีย",
+  "We don't have live counts for {system}. No bike or no space? Press Dock not working.": "เราไม่มีจำนวนแบบเรียลไทม์ของ {system} ไม่มีจักรยานหรือไม่มีที่ว่าง? กด สถานีเสีย",
+  "We don't have live counts for {system}, so there is no telling which stations are crowded. Try Bikeshare.": "เราไม่มีจำนวนแบบเรียลไทม์ของ {system} จึงไม่รู้ว่าสถานีไหนแน่น ลองจักรยานสาธารณะ",
 };

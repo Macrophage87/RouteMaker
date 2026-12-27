@@ -124,6 +124,14 @@ def test_campgrounds_fetches_recreation_gov_again_for_the_campsites_alone(tmp_pa
     assert {c[0]: c[2] for c in calls if c[2]} == {"campsites": ["--fetch-ridb"]}
 
 
+def test_docks_fetches_the_bureaus_list_and_covers_every_docks_file(tmp_path, monkeypatch):
+    pbf, calls, run = _setup(tmp_path, monkeypatch)
+    mod.main(["--pbf", str(pbf), "--docks"], run=run)
+    assert {c[0]: c[2] for c in calls if c[2]} == {"bikeshare-docks": ["--bts"]}
+    named = {mod.DOCKS, *mod.BTS_DOCKS}
+    assert named == set(mod.DOCKS.parent.glob("docks-*.json")) and len(named) == 8
+
+
 def test_wikidata_is_asked_for_the_places_alone(tmp_path, monkeypatch):
     pbf, calls, run = _setup(tmp_path, monkeypatch)
     mod.main(["--pbf", str(pbf), "--wikidata"], run=run)

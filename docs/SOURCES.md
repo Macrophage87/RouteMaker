@@ -1251,11 +1251,15 @@ No credit: nothing from these is used.
   left out, listed in the script. Five stations open today are not in OpenStreetMap, so not here:
   East End Library, Abner Clay, Carter Jones, Oak Grove and Blackwell. No live feed was found, so
   bikes, e-bikes and free slots are unknown, never 0: the bikeshare ride types plan to the nearest
-  docks and say so, and Dock not working moves the rider to the next closest one.
+  docks and say so, and Dock not working moves the rider to the next closest one. Riders get a link
+  to the system's own live map, <https://rvabikes.com/map>, which opens on its site: it is not framed,
+  fetched or copied here.
 - Publisher: OpenStreetMap contributors. RVA Bike Share is named in text only, as a description:
   no logo, no wording of affiliation or endorsement.
 - Licence: ODbL 1.0 (<https://www.openstreetmap.org/copyright>), locations only. The operator's own
-  site bars automated scripts (<https://rvabikes.com/terms-of-use>), so nothing here ever reads it.
+  site bars automated scripts and showing or copying its content without written consent
+  (<https://rvabikes.com/terms-of-use>, read again 2026-12-27; its live map is part of it), so nothing
+  here ever reads it and its counts are not shown.
 - Records: docs/OPERATIONS.md, "Bikeshare feeds" and "Refreshing the places after a map rebuild".
 
 ## Indego
@@ -1278,10 +1282,54 @@ No credit: nothing from these is used.
   terms of Indego's website bar commercial use of the website. Not legal advice.
 - Records: docs/OPERATIONS.md, "Bikeshare feeds"; deploy/beta/env.beta.template (the egress host).
 
+## Bureau of Transportation Statistics
+
+- Credit: `Bureau of Transportation Statistics`
+- Dataset: where the docks of seven public bikeshares with no open live feed are, from "Bikeshare
+  Docked Stations" (<https://data.bts.gov/d/7m5x-ubud>, the 2026 rows, as of 2026-08; v0.53.0;
+  Stephen, 2026-12-27: "Generally, add every transit system and bikeshare with the map"). Committed
+  as `src/core/geodata/docks-<id>.json` by `scripts/build_bikeshare_docks.py --bts`. Bikes and free
+  slots are unknown, never 0, as in Richmond.
+
+  | System | Docks | Left out of its rows | Closed (our default, unmeasured), and what it rests on |
+  | --- | --- | --- | --- |
+  | Danville Rides, VA | 5 | Danville Holding (storage) | None found |
+  | Chestertown Bike Share, MD | 2 | | December to February: its bikes go in "during peak winter months" (Chestertown Spy, 2026-09-15) |
+  | SusqueCycle, Harrisburg, PA | 10 | | December to March: its 2025 report speaks of "extending the operating season", with no dates |
+  | Hershey Bike Share, PA | 9 | | None found |
+  | Bike It Lancaster, PA | 18 | Warehouse (likely storage) | None found |
+  | WYOways, Wyomissing, PA | 4 | | December to March: "closed for the Season" on its page, read 2026-12-24, with no dates |
+  | Meadville Bikeshare, PA | 8 | Oil Heritage, Clarion, Buhl Park, Conneaut Lake and Lake Wilhelm: one dock each, too far off to ride between | December to March: April to November in a Shared-Use Mobility Center case study (2022, revised 2025) |
+
+  A closed system is not on the map, in the ride types or in routes. Eight of Lancaster's docks are
+  over 500 ft (150 m) from any in the city's own map layer; its operator lists them, so they are kept.
+- Publisher: the Bureau of Transportation Statistics, U.S. Department of Transportation. The systems
+  are named in text only: no logo, no wording of affiliation or endorsement.
+- Licence: "Public Domain U.S. Government", on the dataset's page.
+- Records: docs/OPERATIONS.md, "Bikeshare feeds" and "Refreshing the places after a map rebuild".
+
+## Docked bikeshares left out
+
+Looked at on 2026-12-24 to 27 for the areas mapped then, and Pennsylvania and South Jersey. One is
+added when it is open to the public, has two or more docks, and their places come from a source whose
+terms allow it. Left out:
+
+- No source we may use: Reading Hospital Bike Share, PA (2 docks), and goLehigh, Bethlehem, PA
+  (3 stations), are only on their operators' pages, which state no license.
+- One dock, or one we can place: Wheeling, WV; downtown Salem, VA; Gloucester Township, NJ; Oil
+  Heritage, Titusville and Franklin, PA (one of its five has a place).
+- Loans from a desk, or a library's: Cape Henlopen and Trap Pond, DE; Camden County and Collingswood,
+  NJ; Bike Schuylkill, Pottstown, PA; Lackawanna, PA (also off this map).
+- Students, staff or residents only: Washington College SGA, MD; George Mason, VA; Janelia, VA;
+  Marshall, WV; Stockton, NJ; Allegheny College, Franklin & Marshall, Muhlenberg, Shippensburg and
+  Lynnewood Gardens, PA.
+- Gone, or never opened, as far as we found: Towson, MD; West Virginia Wesleyan, WV; York, PA (closed 2020).
+- Southwest Florida (Sarasota to Naples and Shark Valley): no docked system found.
+
 ## Other bikeshare and e-bike operators (left out)
 
-Capital Bikeshare, POGOH, RVA Bike Share and Indego are the services on the map and in routes
-(`core.micromobility.OPERATORS`); a trip uses the one where it starts. The dockless e-bike operators in DDOT's and the counties' permit
+The services on the map and in routes are the sections above (`core.micromobility.OPERATORS`); a trip
+uses the one where it starts. The dockless e-bike operators in DDOT's and the counties' permit
 programs were left out because neither has usable terms (the owner, 2026-10-15):
 
 - Lime: its feed is internal-only; there is no public feed with terms to use.

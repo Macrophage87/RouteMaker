@@ -321,6 +321,7 @@ CATALOG: dict[str, str] = {
     "No dock within {distance} of the start has {n} e-bikes right now. Try the other bike type, or move the start.": "Okenn estasyon nan {distance} depa a pa gen {n} bisiklèt elektrik kounye a. Eseye lòt kalite bisiklèt la, oswa deplase depa a.",
     "No dock within {distance} of the start has {n} classic bikes right now. Try the other bike type, or move the start.": "Okenn estasyon nan {distance} depa a pa gen {n} bisiklèt klasik kounye a. Eseye lòt kalite bisiklèt la, oswa deplase depa a.",
     "No dock within {distance} of the destination has {n} free slots right now. Move the destination.": "Okenn estasyon nan {distance} destinasyon an pa gen {n} plas lib kounye a. Deplase destinasyon an.",
-    "{system} has no live counts. No bike or no space? Press Dock not working.": "{system} pa bay kantite an dirèk. Pa gen bisiklèt oswa pa gen plas? Peze Estasyon an pa mache.",
-    "{system} has no live counts, so there is no telling which stations are crowded. Try Bikeshare.": "{system} pa bay kantite an dirèk, kidonk pa gen mwayen pou konnen ki estasyon ki plen. Eseye Bisiklèt pataje.",
+    "We can't show live counts for {system}; its map has them. No bike or no space? Press Dock not working.": "Nou pa ka montre kantite an dirèk pou {system}; kat li a genyen yo. Pa gen bisiklèt oswa pa gen plas? Peze Estasyon an pa mache.",
+    "We don't have live counts for {system}. No bike or no space? Press Dock not working.": "Nou pa gen kantite an dirèk pou {system}. Pa gen bisiklèt oswa pa gen plas? Peze Estasyon an pa mache.",
+    "We don't have live counts for {system}, so there is no telling which stations are crowded. Try Bikeshare.": "Nou pa gen kantite an dirèk pou {system}, kidonk pa gen mwayen pou konnen ki estasyon ki plen. Eseye Bisiklèt pataje.",
 }

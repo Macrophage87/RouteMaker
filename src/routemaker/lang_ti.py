@@ -321,6 +321,7 @@ CATALOG: dict[str, str] = {
     "No dock within {distance} of the start has {n} e-bikes right now. Try the other bike type, or move the start.": "ካብ መበገሲ ኣብ ውሽጢ {distance} ዝኾነ መዕረፊ ሕጂ {n} ኤሌክትሪካዊ ብሽክለታታት የብሉን። ካልእ ዓይነት ብሽክለታ ፈትኑ፣ ወይ መበገሲ ኣግዕዙ።",
     "No dock within {distance} of the start has {n} classic bikes right now. Try the other bike type, or move the start.": "ካብ መበገሲ ኣብ ውሽጢ {distance} ዝኾነ መዕረፊ ሕጂ {n} ልሙዳት ብሽክለታታት የብሉን። ካልእ ዓይነት ብሽክለታ ፈትኑ፣ ወይ መበገሲ ኣግዕዙ።",
     "No dock within {distance} of the destination has {n} free slots right now. Move the destination.": "ካብ መዕለቢ ኣብ ውሽጢ {distance} ዝኾነ መዕረፊ ሕጂ {n} ባዶ ቦታታት የብሉን። መዕለቢ ኣግዕዙ።",
-    "{system} has no live counts. No bike or no space? Press Dock not working.": "{system} ቀጥታ ብዝሒ የብሉን። ብሽክለታ ወይ ባዶ ቦታ የለን? መዕረፊ ኣይሰርሕን ዝብል ጽቐጡ።",
-    "{system} has no live counts, so there is no telling which stations are crowded. Try Bikeshare.": "{system} ቀጥታ ብዝሒ የብሉን፣ ስለዚ ኣየኖት መዕረፊታት ከም ዝመልኡ ኣይፍለጥን። ናይ ሓባር ብሽክለታ ፈትኑ።",
+    "We can't show live counts for {system}; its map has them. No bike or no space? Press Dock not working.": "ናይ {system} ቀጥታ ብዝሒ ከነርኢ ኣይንኽእልን፤ ኣብ ካርታኡ ኣሎ። ብሽክለታ ወይ ባዶ ቦታ የለን? መዕረፊ ኣይሰርሕን ዝብል ጽቐጡ።",
+    "We don't have live counts for {system}. No bike or no space? Press Dock not working.": "ናይ {system} ቀጥታ ብዝሒ የብልናን። ብሽክለታ ወይ ባዶ ቦታ የለን? መዕረፊ ኣይሰርሕን ዝብል ጽቐጡ።",
+    "We don't have live counts for {system}, so there is no telling which stations are crowded. Try Bikeshare.": "ናይ {system} ቀጥታ ብዝሒ የብልናን፣ ስለዚ ኣየኖት መዕረፊታት ከም ዝመልኡ ኣይፍለጥን። ናይ ሓባር ብሽክለታ ፈትኑ።",
 }

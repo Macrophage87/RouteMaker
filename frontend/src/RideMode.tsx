@@ -5536,6 +5536,7 @@ export function RideMode({
         {actionDock && (
           <RideDockActions
             dock={dockSeen[dockKey(nearPickup ? "pickup" : "dropoff", actionDock)]}
+            system={shareDocks?.operator}
             onNotWorking={!nearPickup || onNewPickup ? () => void dockNotWorking() : undefined}
             onGotBike={canTakeBike ? gotBike : undefined}
           />

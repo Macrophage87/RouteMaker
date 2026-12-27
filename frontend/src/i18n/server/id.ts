@@ -311,6 +311,7 @@ export const SERVER: Readonly<Record<string, string>> = {
   "No dock within {distance} of the start has {n} e-bikes right now. Try the other bike type, or move the start.": "Tidak ada dok dalam {distance} dari awal yang punya {n} sepeda listrik sekarang. Coba jenis sepeda lain, atau pindahkan awal.",
   "No dock within {distance} of the start has {n} classic bikes right now. Try the other bike type, or move the start.": "Tidak ada dok dalam {distance} dari awal yang punya {n} sepeda klasik sekarang. Coba jenis sepeda lain, atau pindahkan awal.",
   "No dock within {distance} of the destination has {n} free slots right now. Move the destination.": "Tidak ada dok dalam {distance} dari tujuan yang punya {n} slot kosong sekarang. Pindahkan tujuan.",
-  "{system} has no live counts. No bike or no space? Press Dock not working.": "{system} tidak punya jumlah langsung. Tidak ada sepeda atau tempat kosong? Tekan Dok rusak.",
-  "{system} has no live counts, so there is no telling which stations are crowded. Try Bikeshare.": "{system} tidak punya jumlah langsung, jadi tidak diketahui stasiun mana yang penuh. Coba Sepeda sewa.",
+  "We can't show live counts for {system}; its map has them. No bike or no space? Press Dock not working.": "Kami tidak bisa menampilkan jumlah langsung {system}; petanya menampilkannya. Tidak ada sepeda atau tempat kosong? Tekan Dok rusak.",
+  "We don't have live counts for {system}. No bike or no space? Press Dock not working.": "Kami tidak punya jumlah langsung {system}. Tidak ada sepeda atau tempat kosong? Tekan Dok rusak.",
+  "We don't have live counts for {system}, so there is no telling which stations are crowded. Try Bikeshare.": "Kami tidak punya jumlah langsung {system}, jadi tidak diketahui stasiun mana yang penuh. Coba Sepeda sewa.",
 };

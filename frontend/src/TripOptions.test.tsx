@@ -80,6 +80,18 @@ test("Go's Bikeshare fold has what the rows leave out; Plan keeps the steps; the
   await planned.unmount();
 });
 
+test("a system with a live map of its own: its link is by the notes, in Go and Plan; one without has no link", async () => {
+  const noted = (operator: string) => plan({ availability: "unknown", counts_published: false, operator, notes: ["A note."], note_kinds: ["counts"] });
+  for (const ui of [<BikeshareNotes plan={noted("rva")} />, <BikeshareSummary plan={noted("rva")} onEnding={() => {}} />]) {
+    const screen = await render(ui);
+    assert.equal(screen.get("link", "RVA Bike Share Live Map").getAttribute("href"), "https://rvabikes.com/map");
+    assert.equal(screen.get("link", "RVA Bike Share Live Map").getAttribute("target"), "_blank");
+    await screen.unmount();
+  }
+  const without = await render(<BikeshareNotes plan={noted("hershey")} />);
+  assert.equal(without.all("link").length, 0);
+});
+
 // ---- Transit ----
 const step = (over: object) => ({ mode: "ride", text: "", seconds: 60, wait_s: 0, to: null, lines: [], with_bike: true, route_line: false, coordinates: [], ...over }) as unknown as TransitStep;
 const RED = step({ mode: "metro", system: "Metro", lines: ["Red Line"], to: "Metro Center", toward: "Shady Grove", every_min: 6, seconds: 960, wait_s: 180, source: "scheduled", stops: [{ name: "Takoma", point: [0, 0] }, { name: "Metro Center", point: [0, 0] }] });

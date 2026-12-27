@@ -40,7 +40,7 @@ export interface NearbyStation {
 export interface NearbyStationsAnswer {
   action: StationAction;
   availability: "live" | "stale" | "unknown";
-  /** False: the system publishes no live counts (Richmond's), so there is never a list. Absent from an older server. */
+  /** False: we have no live counts of the system (Richmond's), so there is never a list. Absent from an older server. */
   counts_published?: boolean;
   stations: NearbyStation[];
   credit: string;

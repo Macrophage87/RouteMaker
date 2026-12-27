@@ -62,6 +62,9 @@ const answer = {
   credit: ["Capital Bikeshare"],
 };
 
+/** Every service, in the server's order. */
+const IDS = ["cabi", "pogoh", "rva", "indego", "danville", "chestertown", "susquecycle", "hershey", "lancaster", "wyoways", "meadville"];
+
 test("the view asked for is the map's, cut to the server's largest around its middle", () => {
   assert.deepEqual(docksBox({ west: -77.1, south: 38.85, east: -77.0, north: 38.95 }), { west: -77.1, south: 38.85, east: -77.0, north: 38.95 });
   const big = docksBox({ west: -78, south: 38, east: -76, north: 40 });
@@ -85,7 +88,7 @@ test("the answer is checked: bad rows are dropped, names filled, counts kept nul
   assert.equal(parsed.free_bikes.length, 1);
   assert.deepEqual(
     parsed.operators.map((o) => o.id),
-    ["cabi", "pogoh", "rva", "indego"],
+    IDS,
   );
   // A dock with no operator is Capital Bikeshare's (a server from before v0.45.0); one with an operator keeps it.
   assert.equal(parsed.docks[0].operator, "cabi");
@@ -133,7 +136,7 @@ test("choices: every service on by default, kept on the device; only licensed on
   // Lime and Veo were left out (the owner, 2026-10-15): neither has usable terms. POGOH is CC BY 4.0 (2026-12-19).
   assert.deepEqual(
     KNOWN_OPERATORS.map((o) => o.id),
-    ["cabi", "pogoh", "rva", "indego"],
+    IDS,
   );
   const kept = new Map<string, string>();
   const store = { getItem: (k: string) => kept.get(k) ?? null, setItem: (k: string, v: string) => void kept.set(k, v) };
@@ -145,7 +148,7 @@ test("choices: every service on by default, kept on the device; only licensed on
   kept.set(OPERATORS_PREF_KEY, JSON.stringify({ cabi: false }));
   assert.deepEqual(readOperatorChoices(KNOWN_OPERATORS, store), every(false));
   kept.set(OPERATORS_PREF_KEY, JSON.stringify({ cabi: true }));
-  assert.deepEqual(operatorsToAsk(readOperatorChoices(KNOWN_OPERATORS, store), KNOWN_OPERATORS), ["cabi", "pogoh", "rva", "indego"]);
+  assert.deepEqual(operatorsToAsk(readOperatorChoices(KNOWN_OPERATORS, store), KNOWN_OPERATORS), IDS);
   // With defaults of its own (off), a service added since keeps them, whatever the others' kept choice.
   const ownSwitch = KNOWN_OPERATORS.map((o) => (o.id === "pogoh" ? { ...o, on_by_default: false } : o));
   assert.deepEqual(readOperatorChoices(ownSwitch, store), { ...every(true), pogoh: false });
@@ -193,8 +196,12 @@ test("the operators: all licensed and on by default, drawn as the server's docks
   // holds GET /api/bikeshare/docks to.
   assert.deepEqual(
     Object.fromEntries(KNOWN_OPERATORS.map((o) => [o.id, [o.name, o.initial, o.colour, o.licensed, o.on_by_default]])),
-    { cabi: ["Capital Bikeshare", "C", "#c8102e", true, true], pogoh: ["POGOH", "P", "#00416b", true, true], rva: ["RVA Bike Share", "R", "#5b21b6", true, true], indego: ["Indego", "I", "#0b6b3a", true, true] },
+    { cabi: ["Capital Bikeshare", "C", "#c8102e", true, true], pogoh: ["POGOH", "P", "#00416b", true, true], rva: ["RVA Bike Share", "R", "#5b21b6", true, true], indego: ["Indego", "I", "#0b6b3a", true, true],
+      danville: ["Danville Rides", "D", "#1d4ed8", true, true], chestertown: ["Chestertown Bike Share", "T", "#9d174d", true, true], susquecycle: ["SusqueCycle", "S", "#0f766e", true, true], hershey: ["Hershey Bike Share", "H", "#78350f", true, true],
+      lancaster: ["Bike It Lancaster", "L", "#9a3412", true, true], wyoways: ["WYOways", "W", "#3730a3", true, true], meadville: ["Meadville Bikeshare", "M", "#3f6212", true, true] },
   );
+  // A live map to open, where we may not show the counts it has (Stephen, 2026-12-27).
+  assert.deepEqual(KNOWN_OPERATORS.filter((o) => o.live_map).map((o) => [o.id, o.live_map]), [["rva", "https://rvabikes.com/map"]]);
   // The server's word wins over the list known here, and a service it adds is kept after them.
   const told = [
     { ...KNOWN_OPERATORS[1], colour: "#123456", initial: "G", on_by_default: false },
@@ -208,6 +215,7 @@ test("the operators: all licensed and on by default, drawn as the server's docks
       ["pogoh", "G", "#123456", false],
       ["rva", "R", "#5b21b6", true],
       ["indego", "I", "#0b6b3a", true],
+      ...KNOWN_OPERATORS.slice(4).map((o) => [o.id, o.initial, o.colour, true]),
       ["new", "N", "#000000", false],
     ],
   );
@@ -239,7 +247,8 @@ test("POGOH's docks are drawn in its own navy, a white mark readable on it, and 
     ],
   );
   assert.deepEqual(parsed.docks.map(dockKey), ["pogoh:2", "cabi:2"]);
-  assert.deepEqual(dockColour(KNOWN_OPERATORS), ["match", ["get", "o"], 1, pogoh.colour, 2, "#5b21b6", 3, "#0b6b3a", "#c8102e"]);
+  assert.deepEqual(dockColour(KNOWN_OPERATORS), ["match", ["get", "o"], 1, pogoh.colour, 2, "#5b21b6", 3, "#0b6b3a", ...KNOWN_OPERATORS.slice(4).flatMap((o, i) => [i + 4, o.colour]), "#c8102e"]);
+  for (const o of KNOWN_OPERATORS) assert.ok(contrastRatio(o.colour, "#ffffff") >= 4.5, o.name);
   const layers = docksLayers(KNOWN_OPERATORS);
   const paint = (id: string) => layers.find((l) => l.id === id)!.paint as Record<string, unknown>;
   assert.deepEqual(paint(DOCK_CLUSTERS)["circle-color"], dockColour(KNOWN_OPERATORS));
@@ -278,7 +287,7 @@ test("the signs are drawn: a white glyph on each colour", () => {
   const images = docksImages(KNOWN_OPERATORS, 2);
   assert.deepEqual(
     images.map(([id]) => id),
-    [BIKE_ICON, BOLT_ICON, SPACE_ICON, BUBBLE_ICON, "free-bike-cabi", "free-bike-pogoh", "free-bike-rva", "free-bike-indego"],
+    [BIKE_ICON, BOLT_ICON, SPACE_ICON, BUBBLE_ICON, ...IDS.map((id) => `free-bike-${id}`)],
   );
   for (const [id, raster] of images) {
     let white = 0;

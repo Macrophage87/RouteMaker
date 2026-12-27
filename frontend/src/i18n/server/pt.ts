@@ -311,6 +311,7 @@ export const SERVER: Readonly<Record<string, string>> = {
   "No dock within {distance} of the start has {n} e-bikes right now. Try the other bike type, or move the start.": "Nenhuma estação a menos de {distance} do início tem {n} bicicletas elétricas agora. Tente o outro tipo de bicicleta, ou mude o início.",
   "No dock within {distance} of the start has {n} classic bikes right now. Try the other bike type, or move the start.": "Nenhuma estação a menos de {distance} do início tem {n} bicicletas clássicas agora. Tente o outro tipo de bicicleta, ou mude o início.",
   "No dock within {distance} of the destination has {n} free slots right now. Move the destination.": "Nenhuma estação a menos de {distance} do destino tem {n} vagas livres agora. Mude o destino.",
-  "{system} has no live counts. No bike or no space? Press Dock not working.": "{system} não informa quantas bicicletas e vagas há. Sem bicicleta ou sem vaga? Toque em Estação com defeito.",
-  "{system} has no live counts, so there is no telling which stations are crowded. Try Bikeshare.": "{system} não informa quantas bicicletas e vagas há, então não dá para saber quais estações estão cheias. Tente Bicicleta compartilhada.",
+  "We can't show live counts for {system}; its map has them. No bike or no space? Press Dock not working.": "Não podemos mostrar quantas bicicletas e vagas há no {system}; o mapa dele mostra. Sem bicicleta ou sem vaga? Toque em Estação com defeito.",
+  "We don't have live counts for {system}. No bike or no space? Press Dock not working.": "Não sabemos quantas bicicletas e vagas há no {system}. Sem bicicleta ou sem vaga? Toque em Estação com defeito.",
+  "We don't have live counts for {system}, so there is no telling which stations are crowded. Try Bikeshare.": "Não sabemos quantas bicicletas e vagas há no {system}, então não dá para saber quais estações estão cheias. Tente Bicicleta compartilhada.",
 };

@@ -8,6 +8,7 @@ import {
   WALK_DASH,
   linkParts,
   bikeshareNotes,
+  liveMapOf,
   bikeLabel,
   bikeshareOf,
   bikeshareSaid,
@@ -126,10 +127,18 @@ test("the credit is the plan's own system's, and docks from OpenStreetMap add no
 });
 
 test("a system with no live counts says so with its own note, never that the counts could not be had", () => {
-  const note = "RVA Bike Share has no live counts. No bike or no space? Press Dock not working.";
+  const note = "We can't show live counts for RVA Bike Share; its map has them. No bike or no space? Press Dock not working.";
   const richmond = plan({ availability: "unknown", counts_published: false, notes: [note, "Why."], note_kinds: ["counts", "detail"] });
   assert.deepEqual(bikeshareNotes(richmond), { shown: [note], detail: ["Why."] });
   assert.deepEqual(bikeshareNotes({ ...richmond, counts_published: true }).shown, ["Bike and dock counts unknown"]);
+});
+
+test("only a system with a live map of its own, whose counts we have not, has one to open", () => {
+  const without = { availability: "unknown", counts_published: false } as const;
+  assert.equal(liveMapOf(plan({ ...without, operator: "rva" }))?.live_map, "https://rvabikes.com/map");
+  assert.equal(liveMapOf(plan({ ...without, operator: "hershey" })), null);
+  assert.equal(liveMapOf(plan(without)), null, "an older plan");
+  assert.equal(liveMapOf(plan({ operator: "cabi" })), null);
 });
 
 test("an ordinary route shows no bikeshare credit", () => {

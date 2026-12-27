@@ -4247,14 +4247,7 @@ def plan_bikeshare(
         notes.append(
             t("Bike and dock availability is unknown right now: the nearest docks are used.")
         )
-    notes += [
-        t(
-            "{system} has no live counts. No bike or no space? Press Dock not working.",
-            system=s.system.name,
-        )
-        for s in systems
-        if not s.system.counts
-    ]
+    notes += [bikeshare.no_counts_said(s.system) for s in systems if not s.system.counts]
     # Bikeshare directly there first, so its ride has the router before anything else.
     direct = _share_direct(start, end, services, snapshot, party, bike)
     near_start, more_start = _candidates(
@@ -5087,7 +5080,7 @@ def block(
             *(plan.credits[name] for name in used if plan.credits.get(name)),
             # Each bikeshare ride's own system: a train between two cities can use both's.
             *dict.fromkeys(
-                micromobility.routing_for(leg.coordinates[-1]).credit
+                micromobility.routing_for(leg.coordinates[-1], plan.when.service_day).credit
                 for leg in option.legs
                 if leg.mode == SHARE and leg.coordinates
             ),

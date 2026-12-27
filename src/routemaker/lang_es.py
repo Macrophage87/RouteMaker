@@ -500,6 +500,7 @@ ES: dict[str, str] = {
     "No dock within {distance} of the start has {n} e-bikes right now. Try the other bike type, or move the start.": "Ninguna estación a menos de {distance} del inicio tiene {n} bicicletas eléctricas ahora. Pruebe el otro tipo de bicicleta, o mueva el inicio.",
     "No dock within {distance} of the start has {n} classic bikes right now. Try the other bike type, or move the start.": "Ninguna estación a menos de {distance} del inicio tiene {n} bicicletas clásicas ahora. Pruebe el otro tipo de bicicleta, o mueva el inicio.",
     "No dock within {distance} of the destination has {n} free slots right now. Move the destination.": "Ninguna estación a menos de {distance} del destino tiene {n} espacios libres ahora. Mueva el destino.",
-    "{system} has no live counts. No bike or no space? Press Dock not working.": "{system} no publica cuántas bicicletas y espacios hay. ¿No hay bicicleta o espacio? Pulse La estación no funciona.",
-    "{system} has no live counts, so there is no telling which stations are crowded. Try Bikeshare.": "{system} no publica cuántas bicicletas y espacios hay, así que no se sabe qué estaciones están llenas. Pruebe Bicicleta compartida.",
+    "We can't show live counts for {system}; its map has them. No bike or no space? Press Dock not working.": "No podemos mostrar cuántas bicicletas y espacios hay en {system}; su mapa sí lo muestra. ¿No hay bicicleta o espacio? Pulse La estación no funciona.",
+    "We don't have live counts for {system}. No bike or no space? Press Dock not working.": "No sabemos cuántas bicicletas y espacios hay en {system}. ¿No hay bicicleta o espacio? Pulse La estación no funciona.",
+    "We don't have live counts for {system}, so there is no telling which stations are crowded. Try Bikeshare.": "No sabemos cuántas bicicletas y espacios hay en {system}, así que no se sabe qué estaciones están llenas. Pruebe Bicicleta compartida.",
 }

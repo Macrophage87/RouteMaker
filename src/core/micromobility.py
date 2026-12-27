@@ -14,13 +14,18 @@ Agreement forbids hosting or distributing the data as a stand-alone dataset; doc
 A free bike's id is never passed on, and its position is rounded to about 36 ft (11 m).
 
 The operators (`OPERATORS`), all with Capital Bikeshare's defaults (one Layers switch shows them
-all): Capital Bikeshare; from v0.45.0 Pittsburgh's POGOH; from v0.53.0 Richmond's RVA Bike Share
-(its docks from OpenStreetMap, with no counts: it has no feed we may use) and Philadelphia's Indego.
+all): Capital Bikeshare; from v0.45.0 Pittsburgh's POGOH; from v0.53.0 Philadelphia's Indego, and
+the public docked systems with no feed we may use, whose docks are places without counts:
+Richmond's from OpenStreetMap, seven smaller ones from the Bureau of Transportation Statistics
+(scripts/build_bikeshare_docks.py; those left out, and why, are in docs/SOURCES.md).
 
 Routing uses the one local to the trip (`routing_for`; v0.53.0, Stephen, 2026-12-27: "It shouldn't
 be hard to tell which bikeshare to use, they are separated by at least a hundred miles"). Each has
-an `area`, no two of which meet, and is asked only for a view or a trip there, so one in DC never
-contacts POGOH. A ride takes and returns its bike in one system.
+an `area` and is asked only for a view or a trip there, so one in DC never contacts POGOH. Two
+areas may overlap (Harrisburg's and Hershey's): there it is the one with the nearest dock. A ride
+takes and returns its bike in one system. A system is left out of routing, the ride types and the
+map while it is closed for its season (`closed_months`) and where its area is not on this
+deployment's map (`offered`).
 Lime and Veo were left out (the owner, 2026-10-15): Lime's feed is internal-only and Veo
 publishes no data terms, so neither has terms that allow display (docs/SOURCES.md). Another
 operator is added only once its licence has been read, confirmed by the owner and recorded in
@@ -34,8 +39,12 @@ from __future__ import annotations
 
 import threading
 from dataclasses import dataclass
+from datetime import date
 from pathlib import Path
 
+from django.utils import timezone
+
+from routemaker import coverage, ridetime
 from routemaker.geo import Point, haversine
 
 from . import gbfs
@@ -73,15 +82,53 @@ class Operator:
     # places only, no counts.
     docks_file: str | None = None
     ebike_page: str | None = None
+    # Its own live map, for riders to open where we may not show its counts. Never read by us.
+    live_map: str | None = None
+    # The months it is off the street (1 to 12). Each is our default, unmeasured: none of these
+    # systems publishes its dates (docs/SOURCES.md says what each rests on).
+    closed_months: frozenset[int] = frozenset()
 
     @property
     def counts(self) -> bool:
-        """Whether it says how many bikes and free docks there are."""
+        """Whether we have its counts of bikes and free docks."""
         return self.docks_file is None
 
     @property
     def system(self) -> gbfs.System:
-        return gbfs.System(self.name, self.credit, self.counts, self.ebike_page)
+        return gbfs.System(
+            self.name, self.credit, self.counts, self.ebike_page, self.id, self.live_map
+        )
+
+
+BTS = "Bureau of Transportation Statistics"
+
+
+def _bts(
+    id: str,
+    name: str,
+    initial: str,
+    colour: str,
+    area: tuple[float, float, float, float],
+    closed_months: frozenset[int] = frozenset(),
+) -> Operator:
+    """A docked system whose docks are the Bureau's list of them: places only (Stephen,
+    2026-12-27: "Generally, add every transit system and bikeshare with the map"). Each `area` is
+    its docks' with about 5 to 10 mi (8 to 16 km) of room (our default, unmeasured)."""
+    return Operator(
+        id=id,
+        name=name,
+        initial=initial,
+        colour=colour,
+        discovery_url=None,
+        hosts=frozenset(),
+        licensed=True,  # docs/SOURCES.md, "Bureau of Transportation Statistics"
+        on_by_default=True,
+        docked=True,
+        credit=BTS,
+        area=area,
+        docks_file=f"docks-{id}.json",
+        closed_months=closed_months,
+    )
 
 
 OPERATORS: tuple[Operator, ...] = (
@@ -133,6 +180,9 @@ OPERATORS: tuple[Operator, ...] = (
         # 10 mi (8 to 16 km) of room each way (our default, unmeasured).
         area=(-77.65, 37.4, -77.25, 37.7),
         docks_file="docks-rva.json",
+        # Its site's terms bar scripts, so its counts are not read; riders may look (Stephen,
+        # 2026-12-27: "Richmond does have a live map").
+        live_map="https://rvabikes.com/map",
     ),
     Operator(
         id="indego",
@@ -150,6 +200,45 @@ OPERATORS: tuple[Operator, ...] = (
         # in New Jersey (-75.1247, 39.8276), is outside it.
         area=(-75.35, 39.85, -74.95, 40.15),
     ),
+    _bts("danville", "Danville Rides", "D", "#1d4ed8", (-79.55, 36.45, -79.25, 36.7)),
+    _bts(
+        "chestertown",
+        "Chestertown Bike Share",
+        "T",
+        "#9d174d",
+        (-76.2, 39.1, -75.95, 39.32),
+        # "During peak winter months" its bikes are taken in (Chestertown Spy, 2026-09-15).
+        closed_months=frozenset({12, 1, 2}),
+    ),
+    _bts(
+        "susquecycle",
+        "SusqueCycle",
+        "S",
+        "#0f766e",
+        (-77.02, 40.15, -76.74, 40.38),
+        # Its 2025 report speaks of "extending the operating season" and gives no dates.
+        closed_months=frozenset({12, 1, 2, 3}),
+    ),
+    _bts("hershey", "Hershey Bike Share", "H", "#78350f", (-76.84, 40.15, -76.54, 40.38)),
+    _bts("lancaster", "Bike It Lancaster", "L", "#9a3412", (-76.45, 39.92, -76.15, 40.16)),
+    _bts(
+        "wyoways",
+        "WYOways",
+        "W",
+        "#3730a3",
+        (-76.1, 40.21, -75.83, 40.44),
+        # Its page: "closed for the Season" (read 2026-12-24), back "with warmer weather".
+        closed_months=frozenset({12, 1, 2, 3}),
+    ),
+    _bts(
+        "meadville",
+        "Meadville Bikeshare",
+        "M",
+        "#3f6212",
+        (-80.28, 41.52, -80.0, 41.75),
+        # April to November (a Shared-Use Mobility Center case study, 2022, revised 2025).
+        closed_months=frozenset({12, 1, 2, 3}),
+    ),
 )
 GEODATA = Path(__file__).resolve().parent / "geodata"
 BY_ID = {o.id: o for o in OPERATORS}
@@ -162,6 +251,21 @@ def usable(operator: Operator) -> bool:
     )
 
 
+def _today() -> date:
+    return timezone.now().astimezone(ridetime.ZONE).date()
+
+
+def offered(operator: Operator, day: date | None = None) -> bool:
+    """Whether riders are shown and routed to it on `day` (today): usable, not closed for its
+    season, and on this deployment's map."""
+    west, south, east, north = operator.area
+    return (
+        usable(operator)
+        and (day or _today()).month not in operator.closed_months
+        and coverage.inside((west + east) / 2, (south + north) / 2)
+    )
+
+
 def _off_m(operator: Operator, point) -> float:
     """How far the point is outside the operator's area, in metres; 0 inside it."""
     west, south, east, north = operator.area
@@ -170,19 +274,36 @@ def _off_m(operator: Operator, point) -> float:
     return haversine(Point(lon, lat), nearest)
 
 
-def routing_for(point) -> Operator:
-    """The operator a bikeshare ride from here uses: the one whose area holds the point, else the
-    nearest one's (whose docks are then too far off, and the plan says so)."""
-    return min((o for o in OPERATORS if usable(o) and o.docked), key=lambda o: _off_m(o, point))
+def _to_dock_m(operator: Operator, point) -> float:
+    """How far the operator's nearest dock is, in metres; infinite where they cannot be read."""
+    client = client_for(operator)
+    try:
+        stations = client.snapshot().stations if client is not None else []
+    except gbfs.Unavailable:
+        stations = []
+    here = Point(point[0], point[1])
+    return min((haversine(here, Point(s.lon, s.lat)) for s in stations), default=float("inf"))
 
 
-def routing_near(points) -> list[Operator]:
+def routing_for(point, day: date | None = None) -> Operator:
+    """The operator a bikeshare ride from here uses on `day` (today): the one whose area holds the
+    point, by the nearest dock where two do; else the nearest one's (whose docks are then too far
+    off, and the plan says so)."""
+    docked = [o for o in OPERATORS if o.docked and offered(o, day)]
+    here = [o for o in docked if _off_m(o, point) == 0.0]
+    if len(here) > 1:
+        return min(here, key=lambda o: _to_dock_m(o, point))
+    # The home area's is always on the map.
+    return here[0] if here else min(docked, key=lambda o: _off_m(o, point))
+
+
+def routing_near(points, day: date | None = None) -> list[Operator]:
     """The operators whose areas hold any of the points: those a trip by transit can use, each at
     its own end."""
     return [
         o
         for o in OPERATORS
-        if usable(o) and o.docked and any(_off_m(o, point) == 0.0 for point in points)
+        if o.docked and offered(o, day) and any(_off_m(o, point) == 0.0 for point in points)
     ]
 
 
@@ -231,12 +352,14 @@ def snapshot_for(point) -> gbfs.Snapshot:
     return client.snapshot()
 
 
-def snapshots_near(points, avoid: list[str] | None = None) -> list[gbfs.Snapshot]:
+def snapshots_near(
+    points, avoid: list[str] | None = None, day: date | None = None
+) -> list[gbfs.Snapshot]:
     """The docks of each system a transit trip between the points can use, less the stations the
     rider found not working. Raises `gbfs.Unavailable` only where none of them can be read."""
     found: list[gbfs.Snapshot] = []
     failed: gbfs.Unavailable | None = None
-    for operator in routing_near(points):
+    for operator in routing_near(points, day):
         client = client_for(operator)
         assert client is not None
         try:

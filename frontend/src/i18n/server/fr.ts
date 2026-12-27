@@ -311,6 +311,7 @@ export const SERVER: Readonly<Record<string, string>> = {
   "No dock within {distance} of the start has {n} e-bikes right now. Try the other bike type, or move the start.": "Aucune station à moins de {distance} du départ n'a {n} vélos électriques pour le moment. Essayez l'autre type de vélo, ou déplacez le départ.",
   "No dock within {distance} of the start has {n} classic bikes right now. Try the other bike type, or move the start.": "Aucune station à moins de {distance} du départ n'a {n} vélos classiques pour le moment. Essayez l'autre type de vélo, ou déplacez le départ.",
   "No dock within {distance} of the destination has {n} free slots right now. Move the destination.": "Aucune station à moins de {distance} de la destination n'a {n} places libres pour le moment. Déplacez la destination.",
-  "{system} has no live counts. No bike or no space? Press Dock not working.": "{system} ne publie pas de comptes en direct. Pas de vélo ou pas de place ? Appuyez sur Station en panne.",
-  "{system} has no live counts, so there is no telling which stations are crowded. Try Bikeshare.": "{system} ne publie pas de comptes en direct, donc impossible de savoir quelles stations sont pleines. Essayez Vélo partagé.",
+  "We can't show live counts for {system}; its map has them. No bike or no space? Press Dock not working.": "Nous ne pouvons pas afficher les comptes en direct de {system} ; sa carte les montre. Pas de vélo ou pas de place ? Appuyez sur Station en panne.",
+  "We don't have live counts for {system}. No bike or no space? Press Dock not working.": "Nous n'avons pas les comptes en direct de {system}. Pas de vélo ou pas de place ? Appuyez sur Station en panne.",
+  "We don't have live counts for {system}, so there is no telling which stations are crowded. Try Bikeshare.": "Nous n'avons pas les comptes en direct de {system}, donc impossible de savoir quelles stations sont pleines. Essayez Vélo partagé.",
 };

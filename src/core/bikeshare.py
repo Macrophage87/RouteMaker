@@ -59,7 +59,7 @@ The plan
    Every dock is of one system, the one local to the start (`core.micromobility.routing_for`).
 4. Fallback: a nearer dock that has no such bike, or no free slot, is passed
    over with a note. With no availability feed every dock counts and the
-   notes say availability is unknown. A system that publishes no counts (Richmond's RVA Bike
+   notes say availability is unknown. A system whose counts we have not (Richmond's RVA Bike
    Share) plans the same way, always, and its note says to press Dock not working.
 5. E-bike endings (244): the plan ends at a dock, and also offers ending at the
    destination outside a dock where that is allowed: where the operator
@@ -837,10 +837,20 @@ def outside_reason(reason: str, system: gbfs.System) -> str:
     return f"{words}; see the operator's e-bike page for current parking rules: {system.ebike_page}"
 
 
-# On every plan of a system that publishes no counts (Richmond's; Stephen, 2026-12-27: "You can
-# still route to the dock in Richmond. If there's no bikes there, press the dock not working
-# button").
-NO_COUNTS_NOTE = "{system} has no live counts. No bike or no space? Press Dock not working."
+# On every plan of a system whose counts we have not (Stephen, 2026-12-27: "You can still route to
+# the dock in Richmond. If there's no bikes there, press the dock not working button"); the second
+# where it has a live map riders can open.
+NO_COUNTS_NOTE = (
+    "We don't have live counts for {system}. No bike or no space? Press Dock not working."
+)
+MAP_HAS_COUNTS_NOTE = (
+    "We can't show live counts for {system}; its map has them. No bike or no space? Press Dock "
+    "not working."
+)
+
+
+def no_counts_said(system: gbfs.System) -> str:
+    return t(MAP_HAS_COUNTS_NOTE if system.live_map else NO_COUNTS_NOTE, system=system.name)
 
 
 def fee_words(fee: dict | None) -> str:
@@ -1007,7 +1017,7 @@ def plan(
     if rebalance and not snapshot.system.counts:
         raise NoBikeshare(
             t(
-                "{system} has no live counts, so there is no telling which stations are "
+                "We don't have live counts for {system}, so there is no telling which stations are "
                 "crowded. Try Bikeshare.",
                 system=snapshot.system.name,
             )
@@ -1280,7 +1290,7 @@ def plan(
     kinds: dict[str, str] = {}
     said = len(notes)
     if not snapshot.system.counts:
-        notes.append(t(NO_COUNTS_NOTE, system=snapshot.system.name))
+        notes.append(no_counts_said(snapshot.system))
     elif snapshot.status is None:
         notes.append(
             "The operator's availability data could not be read, so whether a dock has a bike "
@@ -1427,6 +1437,7 @@ def plan(
         "options": options,
         "credit": snapshot.system.credit,
         "counts_published": snapshot.system.counts,
+        "operator": snapshot.system.id,
     }
     # The chosen option carries the routed ride's own figures, not the estimate; the others'
     # rides are scaled by how its own came out against its estimate.

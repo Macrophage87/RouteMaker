@@ -9603,8 +9603,9 @@ docs/OPERATIONS.md, "Transit schedule". The design note is plans/v0.6.0-transit-
   - "Capital Bikeshare App" (the service's name on its map color, no logo) is the station's own link from the feed (GBFS `rental_uris`; `core.gbfs.app_links`, `lib/dockApp.ts`): https
     only, no port or sign-in, checked on both sides, nothing added. Checked 2026-12-25: Capital Bikeshare's opens its Android app
     (its `assetlinks.json` names it), or its website without the app. Indego's
-    feed has links too. POGOH's gives none and Richmond has no feed, so no button there.
-  - Docks with no live counts (Richmond) are not watched on a Bikeshare ride (`lib/dockWatch.ts`, `uncounted`): Dock not
+    feed has links too. A system with no app link has "RVA Bike Share Live Map" there instead, where it has a live map of its
+    own (`KNOWN_OPERATORS`' `live_map`): opened in the browser, never framed or read. With neither, no button.
+  - Docks with no live counts (Richmond's, and the systems from the Bureau of Transportation Statistics) are not watched on a Bikeshare ride (`lib/dockWatch.ts`, `uncounted`): Dock not
     working is how the rider says one is empty or full.
   - Dock not working, at the pick-up, plans the trip again with `avoid_stations` (POST /api/route): a Bikeshare trip starts at
     the nearest other dock with a bike, a transit trip at the best other one. At the drop-off, it is the dock button's

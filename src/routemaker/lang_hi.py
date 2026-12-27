@@ -321,6 +321,7 @@ CATALOG: dict[str, str] = {
     "No dock within {distance} of the start has {n} e-bikes right now. Try the other bike type, or move the start.": "शुरुआत से {distance} के भीतर किसी डॉक में अभी {n} ई-बाइक नहीं हैं। दूसरी तरह की साइकिल आज़माएँ, या शुरुआत हटाएँ।",
     "No dock within {distance} of the start has {n} classic bikes right now. Try the other bike type, or move the start.": "शुरुआत से {distance} के भीतर किसी डॉक में अभी {n} साधारण साइकिलें नहीं हैं। दूसरी तरह की साइकिल आज़माएँ, या शुरुआत हटाएँ।",
     "No dock within {distance} of the destination has {n} free slots right now. Move the destination.": "मंज़िल से {distance} के भीतर किसी डॉक में अभी {n} खाली जगहें नहीं हैं। मंज़िल हटाएँ।",
-    "{system} has no live counts. No bike or no space? Press Dock not working.": "{system} की लाइव गिनती नहीं मिलती। साइकिल या खाली जगह नहीं है? डॉक खराब है दबाएँ।",
-    "{system} has no live counts, so there is no telling which stations are crowded. Try Bikeshare.": "{system} की लाइव गिनती नहीं मिलती, इसलिए पता नहीं कौन-से स्टेशन भरे हैं। बाइकशेयर आज़माएँ।",
+    "We can't show live counts for {system}; its map has them. No bike or no space? Press Dock not working.": "हम {system} की लाइव गिनती नहीं दिखा सकते; वह उसके नक्शे पर है। साइकिल या खाली जगह नहीं है? डॉक खराब है दबाएँ।",
+    "We don't have live counts for {system}. No bike or no space? Press Dock not working.": "हमारे पास {system} की लाइव गिनती नहीं है। साइकिल या खाली जगह नहीं है? डॉक खराब है दबाएँ।",
+    "We don't have live counts for {system}, so there is no telling which stations are crowded. Try Bikeshare.": "हमारे पास {system} की लाइव गिनती नहीं है, इसलिए पता नहीं कौन-से स्टेशन भरे हैं। बाइकशेयर आज़माएँ।",
 }

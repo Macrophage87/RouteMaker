@@ -321,6 +321,7 @@ CATALOG: dict[str, str] = {
     "No dock within {distance} of the start has {n} e-bikes right now. Try the other bike type, or move the start.": "له پیل څخه په {distance} کې هېڅ سټېشن اوس {n} برېښنايي بایسکلونه نه لري. بل ډول بایسکل وازمویئ، یا پیل بدل کړئ.",
     "No dock within {distance} of the start has {n} classic bikes right now. Try the other bike type, or move the start.": "له پیل څخه په {distance} کې هېڅ سټېشن اوس {n} عادي بایسکلونه نه لري. بل ډول بایسکل وازمویئ، یا پیل بدل کړئ.",
     "No dock within {distance} of the destination has {n} free slots right now. Move the destination.": "له منزل څخه په {distance} کې هېڅ سټېشن اوس {n} خالي ځایونه نه لري. منزل بدل کړئ.",
-    "{system} has no live counts. No bike or no space? Press Dock not working.": "{system} ژوندۍ شمېرې نه لري. بایسکل یا خالي ځای نشته؟ «سټېشن خراب دی» کېکاږئ.",
-    "{system} has no live counts, so there is no telling which stations are crowded. Try Bikeshare.": "{system} ژوندۍ شمېرې نه لري، نو نه پوهېږو چې کوم سټېشنونه ډک دي. شریک بایسکل وازمویئ.",
+    "We can't show live counts for {system}; its map has them. No bike or no space? Press Dock not working.": "موږ د {system} ژوندۍ شمېرې نه شو ښودلی؛ د هغه په نقشه کې شته. بایسکل یا خالي ځای نشته؟ «سټېشن خراب دی» کېکاږئ.",
+    "We don't have live counts for {system}. No bike or no space? Press Dock not working.": "موږ د {system} ژوندۍ شمېرې نه لرو. بایسکل یا خالي ځای نشته؟ «سټېشن خراب دی» کېکاږئ.",
+    "We don't have live counts for {system}, so there is no telling which stations are crowded. Try Bikeshare.": "موږ د {system} ژوندۍ شمېرې نه لرو، نو نه پوهېږو چې کوم سټېشنونه ډک دي. شریک بایسکل وازمویئ.",
 }

@@ -1,17 +1,25 @@
 #!/usr/bin/env python3
-"""The docks of a bikeshare with no feed we may use, from OpenStreetMap (Stephen, 2026-12-27:
-"You can still route to the dock in Richmond").
+"""The docks of the bikeshares with no feed we may use, which `core.micromobility` plans from with
+every count unknown: one src/core/geodata/docks-<operator id>.json each.
 
-RVA Bike Share, Richmond, publishes no feed that we found, and its site's terms bar automated
-scripts, so neither its site nor any list copied from it is read here: only OpenStreetMap's
+Richmond's are from OpenStreetMap (Stephen, 2026-12-27: "You can still route to the dock in
+Richmond"). RVA Bike Share, Richmond, publishes no feed that we found, and its site's terms bar
+automated scripts, so neither its site nor any list copied from it is read: only OpenStreetMap's
 `amenity=bicycle_rental` nodes with its `network`. They have no names, so each dock is named by the
-streets it is by. Writes src/core/geodata/docks-rva.json, which `core.micromobility` plans from
-with every count unknown.
+streets it is by.
 
     PYTHONPATH=src python3 scripts/build_bikeshare_docks.py --pbf <extract.osm.pbf>
 
 `--pbf` also takes a small .osm file. An extract with none of the docks leaves the file as it is.
 scripts/refresh_places.py runs it after each map rebuild. Needs osmium.
+
+The rest (`BTS`) are from the Bureau of Transportation Statistics' yearly list of docked bikeshare
+stations (Stephen, 2026-12-27: "Generally, add every transit system and bikeshare with the map"),
+public domain, fetched only when asked (network, no key):
+
+    PYTHONPATH=src python3 scripts/build_bikeshare_docks.py --bts
+
+A system the list no longer has, or has under half the docks of, keeps its file and is said.
 """
 
 from __future__ import annotations
@@ -19,12 +27,20 @@ from __future__ import annotations
 import argparse
 import json
 import math
+import re
 import sys
+import time
+import urllib.error
+import urllib.parse
+import urllib.request
 from collections import defaultdict
+from collections.abc import Callable
 from pathlib import Path
+from typing import NamedTuple
 
 ROOT = Path(__file__).resolve().parents[1]
-OUT = ROOT / "src/core/geodata/docks-rva.json"
+GEODATA = ROOT / "src/core/geodata"
+OUT = GEODATA / "docks-rva.json"
 
 NETWORK = "RVA Bike Share"
 # OpenStreetMap nodes with no station running there, checked 2026-12-24: a dock that is gone would
@@ -207,11 +223,127 @@ def build(docks: list[dict], ways: list[Way]) -> dict:
     }
 
 
-def main(argv: list[str] | None = None) -> int:
+# --- The Bureau of Transportation Statistics' list ------------------------------------------------
+
+BTS_URL = "https://data.bts.gov/resource/7m5x-ubud.json"
+
+
+class Listed(NamedTuple):
+    """One system in the Bureau's list."""
+
+    system_id: str
+    name: str  # as the list has it, for this file's reader
+    # Rows that are no dock of the system's a rider can use, and why.
+    leave_out: dict[str, str] = {}  # noqa: RUF012
+
+
+ALONE = "one dock, too far from the rest to ride between"
+BTS: dict[str, Listed] = {
+    "danville": Listed("133", "Danville Rides", {"Danville Holding": "where bikes are stored"}),
+    "chestertown": Listed("193", "Chestertown"),
+    "susquecycle": Listed("186", "SusqueCycle"),
+    "hershey": Listed("173", "Hershey Bike Share"),
+    "lancaster": Listed("175", "Bike It Lancaster", {"Warehouse": "likely where bikes are stored"}),
+    "wyoways": Listed("191", "WYOways"),
+    "meadville": Listed(
+        "162",
+        "Meadville/Lake Wilhelm Bikeshare",
+        {
+            name: ALONE
+            for name in ("Oil Heritage", "Clarion", "Buhl Park", "Conneaut Lake", "Lake Wilhelm")
+        },
+    ),
+}
+
+
+def fetch_bts() -> list[dict]:
+    """The latest year's rows of the systems in `BTS`."""
+
+    def ask(**params: str) -> list[dict]:
+        url = f"{BTS_URL}?{urllib.parse.urlencode({f'${k}': v for k, v in params.items()})}"
+        for wait in (10, 30, None):  # the service is often "unavailable" for a moment
+            try:
+                with urllib.request.urlopen(url, timeout=60) as response:  # noqa: S310 - fixed https
+                    found = json.load(response)
+                break
+            except urllib.error.HTTPError as error:
+                if error.code != 503 or wait is None:
+                    raise
+                time.sleep(wait)
+        if not isinstance(found, list):  # an error is an object
+            raise ValueError(f"the Bureau's list could not be read: {str(found)[:200]}")
+        return found
+
+    year = ask(select="max(year) as year")[0]["year"]
+    ids = ",".join(f"'{listed.system_id}'" for listed in BTS.values())
+    return ask(where=f"year='{year}' and system_id in ({ids})", limit="5000")
+
+
+def slug(name: str) -> str:
+    return re.sub(r"[^a-z0-9]+", "-", name.lower()).strip("-")[:48]
+
+
+def from_bts(listed: Listed, rows: list[dict]) -> dict:
+    """The system's docks. Its name for a dock is in `fac_name`, or in `bike_id` where that is
+    empty ("-")."""
+    stations = {}
+    for row in rows:
+        if row.get("system_id") != listed.system_id:
+            continue
+        names = (str(row.get(key) or "").strip() for key in ("fac_name", "bike_id"))
+        name = next((n for n in names if n not in ("", "-")), None)
+        if name is None or name in listed.leave_out:
+            continue
+        # The id is the name's, since the list's own row ids are new each year.
+        station_id = f"bts-{listed.system_id}-{slug(name)}"
+        stations[station_id] = {
+            "station_id": station_id,
+            "name": name,
+            "lon": round(float(row["longitude"]), 6),
+            "lat": round(float(row["latitude"]), 6),
+        }
+    of = max((str(r.get("asofdate", "")) for r in rows), default="")
+    return {
+        "source": (
+            "Bureau of Transportation Statistics, Bikeshare Docked Stations "
+            f"(public domain), as of {of[:4]}-{of[4:]}, by scripts/build_bikeshare_docks.py"
+        ),
+        "stations": [stations[key] for key in sorted(stations)],
+    }
+
+
+def write_bts(rows: list[dict], folder: Path) -> list[str]:
+    """Each system's file, and a line on each."""
+    said = []
+    for operator, listed in BTS.items():
+        out = folder / f"docks-{operator}.json"
+        doc = from_bts(listed, rows)
+        count = len(doc["stations"])
+        had = len(json.loads(out.read_text("utf-8"))["stations"]) if out.is_file() else 0
+        if count < 2 or count * 2 < had:
+            said.append(f"docks: CHECK {listed.name}: {had} -> {count}; {out.name} kept as it is")
+            continue
+        out.write_text(json.dumps(doc, indent=1, ensure_ascii=False) + "\n", encoding="utf-8")
+        said.append(f"docks: {listed.name}: {had} -> {count}")
+    return said
+
+
+def main(argv: list[str] | None = None, fetch: Callable[[], list[dict]] = fetch_bts) -> int:
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
-    parser.add_argument("--pbf", type=Path, required=True)
+    parser.add_argument("--pbf", type=Path, help="the map's extract, for Richmond's docks")
     parser.add_argument("--out", type=Path, default=OUT)
+    parser.add_argument(
+        "--bts", action="store_true", help="fetch the Bureau's list for the others (network)"
+    )
+    parser.add_argument("--bts-out", type=Path, default=GEODATA, help=argparse.SUPPRESS)
     args = parser.parse_args(argv)
+    if not (args.pbf or args.bts):
+        parser.error("give --pbf, --bts or both")
+    if args.bts:
+        for line in write_bts(fetch(), args.bts_out):
+            print(line)
+    if args.pbf is None:
+        return 0
     docks, ways = read(args.pbf)
     if not docks:
         print(f"docks: none of {NETWORK}'s in this extract; {args.out.name} kept as it is")

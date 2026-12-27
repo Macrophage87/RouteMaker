@@ -14,6 +14,7 @@ import pytest
 from core import micromobility, ride_places, transit
 
 DAY = date(2026, 12, 23)
+SUMMER = date(2027, 6, 15)  # no system closed for its season
 
 # Points in town, away from any station or stop by name.
 DC = (-77.0365, 38.8977)
@@ -93,6 +94,7 @@ def described(tmp_path):
     return ride_places.described(path, DAY)
 
 
+@pytest.mark.usefixtures("every_area")
 class TestPlaces:
     def test_dc_has_everything(self, described) -> None:
         assert at(described, DC) == {"bikeshare": True, "bike": True, "walk": True}
@@ -116,14 +118,33 @@ class TestPlaces:
         assert not any(at(described, LURAY).values())
 
     def test_bikeshare_is_every_systems_area_and_rebalance_those_with_counts(
-        self, described
+        self, tmp_path
     ) -> None:
-        """Richmond's publishes no counts, which Rebalance Ride needs."""
+        """Rebalance Ride needs counts, which we have not of Richmond's."""
+        described = ride_places.described(tmp_path / "none.json", SUMMER)
         areas = {o.id: list(o.area) for o in micromobility.OPERATORS}
         assert described["bikeshare"] == list(areas.values())
-        richmond = areas.pop("rva")
-        assert described["rebalance"] == list(areas.values())
+        richmond = areas["rva"]
+        assert described["rebalance"] == [areas[i] for i in ("cabi", "pogoh", "indego")]
         assert richmond[0] < -77.436 < richmond[2] and richmond[1] < 37.5407 < richmond[3]
+
+    def test_a_system_closed_for_the_winter_is_not_offered_then(self, tmp_path) -> None:
+        def offered(day: date) -> set[str]:
+            boxes = ride_places.described(tmp_path / "none.json", day)["bikeshare"]
+            return {o.id for o in micromobility.OPERATORS if list(o.area) in boxes}
+
+        everything = {o.id for o in micromobility.OPERATORS}
+        winter = {"chestertown", "susquecycle", "wyoways", "meadville"}
+        assert offered(date(2027, 1, 15)) == everything - winter
+        assert offered(date(2027, 3, 15)) == everything - (winter - {"chestertown"})
+        assert offered(date(2027, 4, 1)) == everything
+
+
+def test_a_system_off_this_deployments_map_is_not_offered(tmp_path, settings) -> None:
+    settings.COVERAGE_JOINED = {}
+    boxes = ride_places.described(tmp_path / "none.json", SUMMER)["bikeshare"]
+    # Chestertown is inside the home map.
+    assert boxes == [list(micromobility.BY_ID[i].area) for i in ("cabi", "chestertown")]
 
 
 class TestTransitSquares:

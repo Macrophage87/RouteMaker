@@ -6826,6 +6826,12 @@ dialog.plan-ride-settings h2:focus {
   padding: 0;
   list-style: none;
 }
+/* A system's own live map: a line of its own, so a full tap target. */
+.bikeshare-notes a {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+}
 /* The map's lines and dock marks, a row each; the numbers as the markers' badges, one round and one square-cornered. */
 .trip-key {
   margin: 8px 0;

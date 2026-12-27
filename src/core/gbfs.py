@@ -121,10 +121,12 @@ class System:
 
     name: str = CREDIT
     credit: str = CREDIT  # the source citation (OWNER-DECISIONS 301)
-    # False: it publishes no counts (its docks are a list of places), so none are ever expected.
+    # False: we have no counts of it (its docks are a list of places), so none are ever expected.
     counts: bool = True
     # Its own page on where an e-bike may be left (OWNER-DECISIONS 305), where it has one.
     ebike_page: str | None = None
+    id: str = "cabi"  # the operator's (`core.micromobility.OPERATORS`)
+    live_map: str | None = None  # its own live map, for riders to open
 
     def cited_after(self, sources: list[str]) -> list[str]:
         """The sources with this system's citation, once: docks from OpenStreetMap need no second

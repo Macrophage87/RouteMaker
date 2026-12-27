@@ -321,6 +321,7 @@ CATALOG: dict[str, str] = {
     "No dock within {distance} of the start has {n} e-bikes right now. Try the other bike type, or move the start.": "출발지 {distance} 안에 지금 전기자전거가 {n}대 있는 대여소가 없습니다. 다른 자전거 종류를 시도하거나 출발지를 옮기세요.",
     "No dock within {distance} of the start has {n} classic bikes right now. Try the other bike type, or move the start.": "출발지 {distance} 안에 지금 일반 자전거가 {n}대 있는 대여소가 없습니다. 다른 자전거 종류를 시도하거나 출발지를 옮기세요.",
     "No dock within {distance} of the destination has {n} free slots right now. Move the destination.": "도착지 {distance} 안에 지금 빈 거치대가 {n}개 있는 대여소가 없습니다. 도착지를 옮기세요.",
-    "{system} has no live counts. No bike or no space? Press Dock not working.": "{system}은(는) 실시간 대수를 제공하지 않습니다. 자전거나 빈자리가 없으면 '대여소 고장'을 누르세요.",
-    "{system} has no live counts, so there is no telling which stations are crowded. Try Bikeshare.": "{system}은(는) 실시간 대수를 제공하지 않아 어느 대여소가 붐비는지 알 수 없습니다. 공유자전거를 시도하세요.",
+    "We can't show live counts for {system}; its map has them. No bike or no space? Press Dock not working.": "{system}의 실시간 대수는 여기에 표시할 수 없으며, 해당 지도에서 볼 수 있습니다. 자전거나 빈자리가 없으면 '대여소 고장'을 누르세요.",
+    "We don't have live counts for {system}. No bike or no space? Press Dock not working.": "{system}의 실시간 대수 정보가 없습니다. 자전거나 빈자리가 없으면 '대여소 고장'을 누르세요.",
+    "We don't have live counts for {system}, so there is no telling which stations are crowded. Try Bikeshare.": "{system}의 실시간 대수 정보가 없어 어느 대여소가 붐비는지 알 수 없습니다. 공유자전거를 시도하세요.",
 }

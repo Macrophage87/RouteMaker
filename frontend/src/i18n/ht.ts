@@ -2692,6 +2692,7 @@ export const CATALOG: Readonly<Record<string, string>> = {
   "Only {count} at {dock} now: changed to {place}.": "Sèlman {count} nan {dock} kounye a: chanje pou {place}.",
   // At a share bike's dock (RideDockActions.tsx)
   "{service} App": "App {service}",
+  "{service} Live Map": "Kat an dirèk {service}",
   "Dock not working": "Estasyon an pa mache",
   "Got the bike": "Mwen gen bisiklèt la",
   "Finding another dock.": "N ap chèche yon lòt estasyon.",

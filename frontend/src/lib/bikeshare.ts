@@ -7,9 +7,10 @@
  * GBFS feeds; the page fetches nothing from the operator and keeps nothing of it. The
  * controls and the markers say "Bikeshare" and name no operator and show no mark; the
  * places the operator is named are the plain source citation, the plan's own `credit` (OWNER-DECISIONS 301: "sources
- * need citing"; 304: the name alone), shown wherever bikeshare data is, and the note that a system has no live counts.
+ * need citing"; 304: the name alone), shown wherever bikeshare data is, and the note where we have no live counts of a system.
  */
 import type { BikeshareEnding, BikesharePlan, BikeshareStop, RouteResponse } from "./api.ts";
+import { KNOWN_OPERATORS, type OperatorInfo } from "./bikeshareDocks.ts";
 import type { Bike, Ending } from "./dials.ts";
 import { formatDistance, formatDuration } from "./format.ts";
 import type { LonLat } from "./geo.ts";
@@ -199,6 +200,11 @@ export function laterTripsNote(): string {
   );
 }
 
+/** The system whose own live map to open, where the plan has no counts of it (Richmond's). */
+export function liveMapOf(plan: BikesharePlan): OperatorInfo | null {
+  return (plan.counts_published === false && KNOWN_OPERATORS.find((o) => o.id === plan.operator && o.live_map)) || null;
+}
+
 /**
  * The plan's notes by where they are said (core/bikeshare.py note_kinds): `shown`, what changes the choice, one short
  * line each, never folded; `detail`, why the plan is as it is. An older plan's come with no kind: all shown, as written.
@@ -213,7 +219,7 @@ export function bikeshareNotes(plan: BikesharePlan): { shown: string[]; detail: 
   plan.notes.forEach((note, i) => {
     const kind = plan.note_kinds?.[i];
     if (kind === "counts") {
-      // "RVA Bike Share has no live counts. No bike or no space? Press Dock not working.", in the rider's language already.
+      // "We don't have live counts for Hershey Bike Share. No bike or no space? Press Dock not working.", in the rider's language already.
       if (uncounted) shown.push(note);
       return;
     }

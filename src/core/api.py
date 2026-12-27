@@ -2859,14 +2859,17 @@ class BikesharePlanOut(Schema):
         description="Walking, riding, and taking and returning the bike, without stops."
     )
     availability: Literal["live", "stale", "unknown"] = Field(
-        description="`unknown`: the system's live counts could not be read, or it has none."
+        description="`unknown`: the system's live counts could not be read, or we have none."
     )
     counts_published: bool = Field(
         default=True,
         description=(
-            "False: the system publishes no live counts (Richmond's RVA Bike Share), so"
+            "False: we have no live counts of the system (Richmond's RVA Bike Share), so"
             " `availability` is always `unknown`."
         ),
+    )
+    operator: str = Field(
+        default="cabi", description="The system's id, as GET /api/bikeshare/docks lists them."
     )
     endings: list[BikeshareEndingOut]
     pricing: list[BikeshareFeeOut] = Field(
@@ -6205,7 +6208,7 @@ class NearbyStationsOut(Schema):
     counts_published: bool = Field(
         default=True,
         description=(
-            "False: the system publishes no live counts (Richmond's RVA Bike Share), so"
+            "False: we have no live counts of the system (Richmond's RVA Bike Share), so"
             " `availability` is always `unknown`."
         ),
     )
@@ -6296,10 +6299,11 @@ class DocksIn(Schema):
     )
     operators: str = Field(
         default=",".join(o.id for o in micromobility.OPERATORS if o.on_by_default),
-        max_length=120,
+        max_length=400,
         description=(
-            "Comma-separated operator ids to show (cabi, pogoh, rva, indego). Default: those"
-            " on by default. Only the ones serving the view are asked."
+            "Comma-separated operator ids to show (`operators` in the answer). Default: those"
+            " on by default. Only the ones serving the view are asked, and none that is closed"
+            " for its season."
         ),
     )
 
@@ -6333,6 +6337,9 @@ class OperatorOut(Schema):
     licensed: bool = Field(description="False: its feed licence is not yet recorded; not shown.")
     on_by_default: bool
     docked: bool
+    live_map: str | None = Field(
+        default=None, description="Its own live map, where we may not show its counts."
+    )
 
 
 class DocksOut(Schema):
@@ -6371,7 +6378,7 @@ def bikeshare_docks(request, params: Query[DocksIn], response: HttpResponse):
     availability = "unavailable"
     as_of: float | None = None
     for operator in (micromobility.BY_ID[w] for w in dict.fromkeys(wanted)):
-        if not micromobility.serves(operator, box):
+        if not micromobility.offered(operator) or not micromobility.serves(operator, box):
             continue
         client = micromobility.client_for(operator)
         if client is None:
@@ -6392,13 +6399,14 @@ def bikeshare_docks(request, params: Query[DocksIn], response: HttpResponse):
             {"operator": operator.id, "lon": lon, "lat": lat}
             for lon, lat in micromobility.free_bikes_in(snapshot, box)
         ]
-        # Each operator serves its own area, so a view meets one: its availability is said.
+        # A view meets one operator's area, or two whose counts are both unknown: the first's
+        # availability is said.
         if operator.docked and availability == "unavailable":
             availability = (
                 "unknown" if snapshot.status is None else ("stale" if snapshot.stale else "live")
             )
             as_of = snapshot.as_of
-        if mine or bikes:
+        if (mine or bikes) and operator.credit not in credit:
             credit.append(operator.credit)
         docks += mine[: micromobility.MAX_DOCKS - len(docks)]
         free += bikes[: micromobility.MAX_FREE_BIKES - len(free)]
@@ -6418,6 +6426,7 @@ def bikeshare_docks(request, params: Query[DocksIn], response: HttpResponse):
                     "licensed": micromobility.usable(o),
                     "on_by_default": o.on_by_default,
                     "docked": o.docked,
+                    "live_map": o.live_map,
                 }
                 for o in micromobility.OPERATORS
             ],
@@ -6933,7 +6942,9 @@ def _transit_body(body: RouteIn, started: float | None) -> dict:
     share_snapshot = share_note = None
     if body.preset == presets.BIKESHARE_TRANSIT:
         try:
-            share_snapshot = micromobility.snapshots_near(body.points, body.avoid_stations)
+            share_snapshot = micromobility.snapshots_near(
+                body.points, body.avoid_stations, transit.moment_of(when).service_day
+            )
         except gbfs.Unavailable as error:
             logger.warning("bikeshare feeds unavailable for a transit plan: %s", error)
             share_snapshot = gbfs.Snapshot(fetched_at=0.0, stations=[], status={})
@@ -7043,7 +7054,8 @@ def _transit_body(body: RouteIn, started: float | None) -> dict:
         # Asked for only once a trip on foot is found that a bike is barred from
         # (`transit._parked`): other plans never wait for this feed.
         try:
-            return micromobility.snapshots_near(body.points) or None
+            day = transit.moment_of(when).service_day
+            return micromobility.snapshots_near(body.points, day=day) or None
         except gbfs.Unavailable as error:
             logger.warning("bikeshare feeds unavailable for a parked bike's trip: %s", error)
             return None

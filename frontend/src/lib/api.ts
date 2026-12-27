@@ -918,8 +918,10 @@ export interface BikesharePlan {
   dock_s?: number;
   total_s: number;
   availability: "live" | "stale" | "unknown";
-  /** False: the system publishes no live counts (Richmond's), so `availability` is always unknown. Absent from an older plan. */
+  /** False: we have no live counts of the system (Richmond's), so `availability` is always unknown. Absent from an older plan. */
   counts_published?: boolean;
+  /** The system's id (lib/bikeshareDocks.ts KNOWN_OPERATORS). Absent from an older plan. */
+  operator?: string;
   endings: BikeshareEnding[];
   pricing: BikeshareFee[];
   pricing_note: string | null;

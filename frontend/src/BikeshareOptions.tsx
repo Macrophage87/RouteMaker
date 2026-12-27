@@ -6,7 +6,7 @@
 import { useId } from "react";
 import type { BikeshareOption, BikesharePlan } from "./lib/api.ts";
 import { Icon } from "./Icon.tsx";
-import { bikeshareNotes } from "./lib/bikeshare.ts";
+import { bikeshareNotes, liveMapOf } from "./lib/bikeshare.ts";
 import { optionFacts, sameEnd } from "./lib/bikeshareOptions.ts";
 import { t } from "./lib/i18n.ts";
 import { placeLetter } from "./lib/letteredPlaces.ts";
@@ -15,12 +15,20 @@ import { rideWord } from "./lib/transit.ts";
 /** What changes the choice, a line each: never behind a tap. */
 export function BikeshareNotes({ plan }: { plan: BikesharePlan }) {
   const { shown } = bikeshareNotes(plan);
+  const system = liveMapOf(plan);
   if (shown.length === 0) return null;
   return (
     <ul className="bikeshare-notes" role="list" aria-label={t("Notes on this plan")}>
       {shown.map((note) => (
         <li key={note}>{note}</li>
       ))}
+      {system?.live_map && (
+        <li>
+          <a href={system.live_map} target="_blank" rel="noopener noreferrer">
+            {t("{service} Live Map", { service: system.name })}
+          </a>
+        </li>
+      )}
     </ul>
   );
 }
