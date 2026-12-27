@@ -130,6 +130,7 @@ class Agencies:
 @pytest.fixture
 def agencies(monkeypatch, settings, tmp_path) -> Agencies:
     settings.TRANSIT_SCHEDULE_PATH = tmp_path / "transit-schedule.json"
+    settings.TRANSIT_SAVED_DIR = tmp_path / "saved"
     monkeypatch.setattr(transit_refresh, "SEEDS", tmp_path / "no-seeds")
     for system in SYSTEMS:
         monkeypatch.delenv(system["feed"].get("key_env", "NONE"), raising=False)
@@ -201,6 +202,88 @@ def test_a_system_waits_for_its_area_and_comes_the_night_after_it_is_on(
     assert "septa-bus" not in ids(transit.load(path, TODAY + timedelta(days=1)))
     assert "septa" not in (transit.schedule_alert(path, date(2027, 5, 25)) or "").lower()
     assert "septa-bus" not in night(2)[1]
+
+
+# --- a timetable the owner saves by hand ---
+
+NJT = ("njt-rail", "njt-atlantic-city-line", "njt-river-line", "njt-bus")
+
+
+@db
+def test_a_timetable_saved_by_hand_is_read_from_its_folder_and_never_asked_for(
+    agencies, monkeypatch, settings
+) -> None:
+    path, saved = settings.TRANSIT_SCHEDULE_PATH, settings.TRANSIT_SAVED_DIR
+    settings.COVERAGE_AREAS = [*settings.COVERAGE_AREAS, "pennsylvania-south-jersey"]
+    agencies.zips = {"mcat": feed(date(2026, 1, 1), date(2027, 6, 1))}
+
+    def night(days: int) -> tuple[str, set[str]]:
+        on(monkeypatch, TODAY + timedelta(days=days))
+        said = transit_refresh.refresh()
+        return said, ids(transit.load(path, TODAY + timedelta(days=days)))
+
+    # No folder: left out, said in the run's detail, and no alert.
+    said, shown = night(0)
+    assert "njt-bus: no file saved by hand that can be read; left out" in said
+    assert "mcat" in shown and not shown & set(NJT)
+    assert "NJ TRANSIT" not in (transit.schedule_alert(path, TODAY) or "")
+
+    # Saved: in, with the owner told three weeks before it ends, not one, to save another.
+    saved.mkdir()
+    file = saved / "njt-bus-gtfs.zip"
+    file.write_bytes(feed(date(2026, 1, 1), date(2027, 1, 31), "551"))
+    said, shown = night(1)
+    assert "njt-bus" not in said and "njt-bus" in shown
+    assert "NJ TRANSIT" not in (transit.schedule_alert(path, date(2027, 1, 10)) or "")
+    alert = transit.schedule_alert(path, date(2027, 1, 12))
+    assert "NJ TRANSIT's timetable runs out on 2027-01-31, 20 day(s) left;" in alert
+    assert "save a new njt-bus-gtfs.zip by hand" in alert
+
+    # An older file, a broken one and none each keep what is held.
+    older = feed(date(2026, 1, 1), date(2026, 12, 28), "551")
+    for body, why in (
+        (older, "sooner than the one held"),
+        (b"<html>", "could not be built"),
+        (None, "no file saved by hand"),
+    ):
+        file.write_bytes(body) if body else file.unlink()
+        said, shown = night(2)
+        line = next(s for s in said.split(" | ") if s.startswith("njt-bus:"))
+        assert why in line and "kept the one held, to 2027-01-31" in line
+        assert "njt-bus" in shown
+
+    assert not [s for s in agencies.given if s.startswith("njt")], "never fetched"
+
+
+@db
+def test_one_file_saved_by_hand_gives_each_of_its_systems(agencies, monkeypatch, settings) -> None:
+    settings.COVERAGE_AREAS = [*settings.COVERAGE_AREAS, "pennsylvania-south-jersey"]
+    settings.TRANSIT_SAVED_DIR.mkdir()
+    agencies.zips = {"mcat": feed(date(2026, 1, 1), date(2027, 6, 1))}
+    # One light-rail route: the River LINE's, and neither railroad's.
+    (settings.TRANSIT_SAVED_DIR / "njt-rail-gtfs.zip").write_bytes(
+        feed(date(2026, 1, 1), date(2027, 6, 1), "RIVER", kind=0)
+    )
+    on(monkeypatch, TODAY)
+    transit_refresh.refresh()
+
+    shown = ids(transit.load(settings.TRANSIT_SCHEDULE_PATH, TODAY))
+    assert shown & set(NJT) == {"njt-river-line"}
+
+
+@db
+def test_a_file_saved_by_hand_does_not_hide_that_nothing_could_be_fetched(
+    agencies, monkeypatch, settings
+) -> None:
+    settings.COVERAGE_AREAS = [*settings.COVERAGE_AREAS, "pennsylvania-south-jersey"]
+    settings.TRANSIT_SAVED_DIR.mkdir()
+    (settings.TRANSIT_SAVED_DIR / "njt-bus-gtfs.zip").write_bytes(
+        feed(date(2026, 1, 1), date(2027, 6, 1))
+    )
+    on(monkeypatch, TODAY)
+    with pytest.raises(transit_refresh.NothingFetched, match="outbound"):
+        transit_refresh.refresh()
+    assert "njt-bus" in ids(transit.load(settings.TRANSIT_SCHEDULE_PATH, TODAY))
 
 
 # --- the refresh ---------------------------------------------------------------------------
@@ -1117,4 +1200,5 @@ def test_the_runbook_lists_every_timetable_host() -> None:
     runbook = (REPO / "docs/BETA-RUNBOOK.md").read_text()
     section = runbook[runbook.index("(`refresh_transit_schedule`") :]
     listed = set(re.findall(r"`([a-z0-9.-]+\.[a-z]+)`", section[: section.index("\n- **")]))
-    assert {s["feed"]["url"].split("/")[2] for s in SYSTEMS} <= listed
+    fetched = [s["feed"] for s in SYSTEMS if not s["feed"].get("by_hand")]
+    assert {f["url"].split("/")[2] for f in fetched} <= listed

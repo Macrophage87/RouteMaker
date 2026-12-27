@@ -293,8 +293,27 @@ def test_every_system_names_its_bike_rule_and_the_agency_source() -> None:
             assert s["colors_source"].startswith(("https://", "our pick")), s["id"]
             assert all(re.fullmatch("#[0-9A-Fa-f]{6}", c) for c in s["colors"].values()), s["id"]
         # Systems sharing a zip share its address.
-        assert urls.setdefault(s["feed"]["file"], s["feed"]["url"]) == s["feed"]["url"], s["id"]
+        # One saved by hand has none, so nothing can fetch it.
+        assert ("url" in s["feed"]) != bool(s["feed"].get("by_hand")), s["id"]
+        url = s["feed"].get("url", "by hand")
+        assert urls.setdefault(s["feed"]["file"], url) == url, s["id"]
         assert s["mode"] != "bus" or s["bike"]["station"] == "any", s["id"]
+
+
+def test_nj_transits_files_are_saved_by_hand_and_nothing_names_the_host_they_are_on() -> None:
+    systems = {s["id"]: s for s in json.loads(SYSTEMS.read_text())["systems"]}
+    njt = {sid: s for sid, s in systems.items() if s["operator"] == "NJ TRANSIT"}
+
+    assert set(njt) == {"njt-rail", "njt-atlantic-city-line", "njt-river-line", "njt-bus"}
+    for sid, s in njt.items():
+        assert s["feed"]["by_hand"] is True and "live" not in s, sid
+        assert s["area"] == "pennsylvania-south-jersey", sid
+        # Its terms: obtained from it, never implied real time, accurate, licensed or served by it.
+        assert s["credit"] == "Timetable obtained from NJ TRANSIT; may not be real time", sid
+    # Its robots.txt asks every program to stay away (docs/SOURCES.md): no code has the address.
+    code = [p for top in ("src", "scripts") for p in (REPO / top).rglob("*") if p.is_file()]
+    host = b"content." + b"njtransit.com"
+    assert not [p for p in code if "__pycache__" not in p.parts and host in p.read_bytes()]
 
 
 def test_a_bus_agency_with_no_stated_rule_is_unclear_and_one_that_bars_bikes_is_none() -> None:
@@ -415,11 +434,19 @@ FEED_LINES = {
 }
 
 
+# TO CHECK once the owner has saved NJ TRANSIT's rail file: its lines and their route_color have
+# not been copied from it, so they are not in FEED_LINES. Until then the build's own warning
+# ("no colour for") is what finds a line with none. Then move them up and delete this.
+LINES_NOT_READ = {"njt-rail", "njt-atlantic-city-line", "njt-river-line"}
+
+
 def test_every_rail_line_has_a_colour(monkeypatch) -> None:
     # The owner, 2026-12-20: "Each line should have a color". A rail system added later is
     # checked here too: its feed's lines go in FEED_LINES, with systems.json colours where none.
     systems = json.loads(SYSTEMS.read_text())["systems"]
-    rail = [s for s in systems if s["mode"] != "bus" and s["id"] not in build._MAP_DRAWN]
+    drawn = [s for s in systems if s["mode"] != "bus" and s["id"] not in build._MAP_DRAWN]
+    assert {s["id"] for s in drawn} >= LINES_NOT_READ
+    rail = [s for s in drawn if s["id"] not in LINES_NOT_READ]
     assert sorted(s["id"] for s in rail) == sorted(FEED_LINES)
     every: dict[str, str] = {}
     for config in rail:

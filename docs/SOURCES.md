@@ -2079,8 +2079,8 @@ app; where no terms are published, the agency publishes the feed openly for apps
 - **Breeze (Sarasota County):** `https://breezerider.tripsparkhost.com/gtfs/Realtime/GTFS_TripUpdates.pb`,
   no key (the same TripSpark host as its static GTFS).
 
-**Ready, but used by no system until its area joins the map** (2026-12-24): New York's buses and
-NJ TRANSIT. The code and the server's variables exist; nothing is fetched until a system in
+**Ready, but used by no system yet** (2026-12-24): New York's buses, until their area joins the map,
+and NJ TRANSIT, until the owner's account is approved (its timetables: "Added 2026-12-27", below). The code and the server's variables exist; nothing is fetched until a system in
 systems.json carries one of the `live` blocks below. Both agencies' terms ask an app to say so when
 its data may be more than a minute old, so each credit ends "may not be real time". No request has
 been made with an account yet: try each once by hand when its account exists.
@@ -2234,7 +2234,7 @@ agency's own pages, or they refused the cloud (GoPGC, TTA, New River Transit and
 | DART First State (Delaware Transit Corporation) | `https://dartfirststate.com/RiderInfo/Routes/gtfs_data/dartfirststate_de_us.zip` | Yes: <https://dartfirststate.com/Programs/Bike/index.shtml>. Use the front bike rack; no e-bikes. |
 | TACT (Mid-County Transit Authority (Town and Country Transit)) | `https://tact.rideralerts.com/InfoPoint/GTFS-Zip.ashx` | Yes: <https://www.tactbus.com/faq>. Use the front bike rack. |
 
-**Once `pennsylvania-south-jersey` is served** (14, and SEPTA's six above):
+**Once `pennsylvania-south-jersey` is served** (14, SEPTA's six above and NJ TRANSIT's four below):
 
 | System | Feed | Bikes, from |
 | --- | --- | --- |
@@ -2289,11 +2289,32 @@ agency's own pages, or they refused the cloud (GoPGC, TTA, New River Transit and
   - The e: `https://emta.availtec.com/InfoPoint/GTFS-Realtime.ashx?Type=TripUpdate` (once its area is on the map)
   - Left off: BRITE and Tri River Transit answered with no trips both days, so their ids are
     unchecked; GoPGC and DART First State need a Swiftly key.
-- **Left out until the owner settles it: NJ TRANSIT.** Its trains, River LINE, Atlantic City Line and
-  buses, and four county shuttles it hosts (SJTA, Atlantic County, Gloucester's Commodore, BurLINK), were
-  built and work. But `content.njtransit.com/robots.txt` disallows everything, and its terms
-  (<https://developer.njtransit.com/terms/>, read 2026-12-27) offer the files to developers who register
-  and agree. They go in once the owner has that account.
+- **NJ TRANSIT, from files saved by hand** (four systems, once `pennsylvania-south-jersey` is served).
+  The owner, 2026-12-27, with the developer account still pending: "Can you at least get the schedule
+  and stops?" So scheduled times only; live times wait for the account.
+  - **Feeds.** `rail_data.zip` (the trains, the Atlantic City Line and the River LINE; the Hudson-Bergen
+    and Newark light rail wait for New York's area) and `bus_data.zip`, under
+    `https://content.njtransit.com/sites/default/files/developers-resources/`. That host's robots.txt
+    disallows everything, so no code fetches from it: the owner saves the files in a browser
+    (docs/OPERATIONS.md, "Files saved by hand"). They are never committed.
+  - **Terms**, <https://developer.njtransit.com/terms/>, read 2026-12-27. The data feeds are "available for
+    public use"; NJ TRANSIT "makes this Data Feed available to App developers who agree to the provisions
+    of this access agreement", which authorizes hosting the data on our own server and giving it to
+    riders from there. The terms do not say whether the files may be used before an account is approved.
+  - **How we meet them.** Riders are served from our server, never NJ TRANSIT's. The credit says
+    "Timetable obtained from NJ TRANSIT; may not be real time", the wording asked for data more than a
+    minute old; nothing says it is accurate, complete, timely or licensed. No logo is used.
+  - **Not settled.** Developers "must use the Data as-is", though an app may use "some but not all": we
+    keep part of each file, take the usual run time between stops, and write station names in
+    ordinary capitals. The credit is on a planned trip, not on a stop's card, which says "scheduled".
+  - **Bikes**, <https://www.njtransit.com/bikes>. Trains: none weekdays into Hoboken, New York or Newark 6-10
+    am or out of them 4-7 pm, on ten holidays and two holy days' eves, and into New York 9 am-noon and
+    out 5-8 pm on weekends on three lines. Atlantic City Line: any train. River LINE: none weekdays
+    6-9:30 am or 4-7 pm but on holidays, which the page does not name (we take six). Buses: the front rack or
+    luggage bay; no rack into New York City.
+- **Left out: the county shuttles NJ TRANSIT hosts** (SJTA, Atlantic County, Gloucester's Commodore,
+  BurLINK). They were built and work; their files are on the same host, and wait for the account
+  or for the owner to save them too.
 - **Left out: Ocean City's Beach Bus.** Its file is under a folder the town's robots.txt disallows, and no
   page was found that publishes the link. Ask the town.
 - **Left out, by name and why:** a list of all 528 systems found from Virginia to Maine, with why, is kept with

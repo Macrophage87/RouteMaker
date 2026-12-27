@@ -1124,6 +1124,14 @@ def _areas_of(path: Path = SYSTEMS_PATH) -> dict[str, str]:
     return {s["id"]: s["area"] for s in systems if s.get("area")}
 
 
+@lru_cache(maxsize=1)
+def _saved_by_hand(path: Path = SYSTEMS_PATH) -> dict[str, str]:
+    """The file of each system whose timetable the owner saves by hand (systems.json
+    `feed.by_hand`), by id."""
+    systems = json.loads(path.read_text())["systems"]
+    return {s["id"]: s["feed"]["file"] for s in systems if s["feed"].get("by_hand")}
+
+
 def off_map() -> frozenset[str]:
     """The systems, by id, whose map area this deployment does not serve (`RM_COVERAGE_AREAS`):
     not fetched (core.transit_refresh), and left out of any schedule that has them."""
@@ -1865,7 +1873,10 @@ def schedule_alert(path: Path, today: date | None = None) -> str | None:
         else:
             line = f"transit: {system.name}'s timetable runs out on {end}, {left} day(s) left"
         why = came.get("why")
-        if fetched:
+        if system.id in _saved_by_hand():
+            file = _saved_by_hand()[system.id]
+            lines.append(f"{line}; save a new {file} by hand" + (f" ({why})" if why else "") + see)
+        elif fetched:
             lines.append(f"{line}; {why or 'its agency has not posted a newer one yet'}")
         else:
             lines.append(line + (f"; its feed was not fetched: {why}" if why else "") + see)
