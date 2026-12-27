@@ -135,17 +135,11 @@ def test_in_both_boxes_and_neither_outline_the_first_listed_wins(settings, tmp_p
     assert coverage.joined_area_of(-78.8, 39.1) == "first"  # in neither outline
 
 
-@pytest.mark.parametrize("names", [(NAME,), ("virginia", NAME)])
-def test_the_home_area_is_one_ring(settings, names) -> None:
-    from shapely.geometry import Polygon, box
-    from shapely.ops import unary_union
-
-    settings.COVERAGE_JOINED = joined(*names)
-    rings = coverage.area_rings()
-    assert len(rings) == 1
-    union = unary_union([box(*b) for b in coverage.boxes()])
-    assert list(union.interiors) == []
-    assert Polygon(rings[0]).equals(union)
+def test_a_town_in_a_box_but_outside_the_outline_is_refused(settings) -> None:
+    settings.COVERAGE_JOINED = joined(NAME)
+    assert coverage.area_of(*KINGWOOD) == coverage.HOME  # in a box
+    assert not coverage.inside(*KINGWOOD)
+    assert all(coverage.inside(*place) for place in INSIDE)
 
 
 def test_the_clip_takes_the_outline_not_the_boxes(tmp_path, settings) -> None:

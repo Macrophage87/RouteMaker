@@ -2635,7 +2635,8 @@ the tests (`tests/test_stress_tiles.py`) and for looking at one by hand.
 
 **The covered area.** `GET /api/coverage` (Ninja, in `core/api.py`) is the
 area routes may be planned in, as a GeoJSON polygon feature - the
-`settings.COVERAGE_BBOX` the route validator enforces, which the map greys
+ground the route validator enforces (`routemaker.coverage.inside`: the home box, the joined
+areas' outlines and the later areas' boxes), which the map greys
 out the rest of. `tests/test_coverage_api.py` holds every edge of it to the
 validator.
 
