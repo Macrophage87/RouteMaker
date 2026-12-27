@@ -323,8 +323,8 @@ transit) from a start and an end only {c("rm_mcp_server")}. Rebalance Ride takes
 <h3>Systems, limits and live data</h3>
 <ul>
 <li>Systems: Metro and Metrobus {c("wmata")}, MARC, Light RailLink and Metro SubwayLink {c("mta")},
-VRE {c("vre")}, Pittsburgh's light rail and inclines, and the buses of about 50 more agencies,
-Baltimore to Richmond, Pittsburgh and Southwest Florida (<a href="https://github.com/Macrophage87/RouteMaker/blob/v{VERSION}/docs/SOURCES.md#added-2026-12-18-the-bus-agencies-and-pittsburghs-rail">the list</a>). Where a system bars bikes, Own Bike + transit uses it only
+VRE {c("vre")}, Pittsburgh's light rail and inclines, Norfolk's Tide, SEPTA, PATCO and NJ TRANSIT, and the buses of about 90 more
+agencies across the map (<a href="https://github.com/Macrophage87/RouteMaker/blob/v{VERSION}/docs/SOURCES.md#transit-timetables-gtfs-and-bike-rules-transit-assist">the list</a>). Where a system bars bikes, Own Bike + transit uses it only
 on a trip that parks yours first; where an agency states no rule, the plan says "Ask the driver about bikes."</li>
 <li>On a trip leaving now, each Metro step boards the next train WMATA predicts on its line and
 direction that you can reach the station in time for. Metrobus steps on the chosen trip board their
@@ -378,8 +378,8 @@ WALK = """<h2 id="walk">Walk and Walk + transit</h2>
 <p><strong>Walk</strong> goes on foot the whole way, on sidewalks, paths and crosswalks. <strong>Walk +
 transit</strong> adds a train or bus between walks. Both take up to 3 stops and give turn-by-turn directions.</p><ul>
 <li><strong>Pace:</strong> 3 mph [4.8 km/h] on foot (our default, not measured).</li>
-<li><strong>Walk + transit</strong> walks at each end with Metro, MARC, VRE, Light RailLink, Metro SubwayLink,
-Pittsburgh's light rail, its inclines or a bus between, and walks the whole way where that is quickest or the
+<li><strong>Walk + transit</strong> walks at each end with any train, light rail, incline or bus RouteMaker has a timetable
+for between, and walks the whole way where that is quickest or the
 trip is short. Walks are said turn by turn (<a href="/about/using.html#ride">Ride</a>).
 With a train or bus, it shows the door-to-door time, with no distance or stress bar.</li>
 <li>The traffic and hills sliders are for riding, so they are not shown.</li>

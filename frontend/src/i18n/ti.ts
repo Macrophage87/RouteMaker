@@ -1522,7 +1522,7 @@ export const CATALOG: Readonly<Record<string, string>> = {
   "No route joins these points. Try moving a point or another ride type.": "ነዞም ነጥብታት ዘራኽብ መንገዲ የለን። ሓደ ነጥቢ ምንቅስቓስ፣ ወይ ካልእ ዓይነት ጉዕዞ ፈትን።",
   "Planner busy": "መዳለዊ ተጸሚዱ ኣሎ",
   "Try again in a moment.": "ድሕሪ ሓንቲ ደቒቕ ፈትን።",
-  "RouteMaker covers DC, Maryland, Delaware, Virginia, West Virginia, Pittsburgh and Southwest Florida.": "RouteMaker ንDC፣ ሜሪላንድ፣ ደላዌር፣ ቨርጂንያ፣ ዌስት ቨርጂንያ፣ ፒትስበርግን ደቡብ ምዕራብ ፍሎሪዳን ይሽፍን።",
+  "RouteMaker covers DC, Maryland, Delaware, Virginia, West Virginia, most of Pennsylvania, South Jersey and Southwest Florida.": "RouteMaker ንDC፣ ሜሪላንድ፣ ደላዌር፣ ቨርጂንያ፣ ዌስት ቨርጂንያ፣ መብዛሕትኡ ፔንስልቫንያ፣ ደቡብ ኒው ጀርሲን ደቡብ ምዕራብ ፍሎሪዳን ይሽፍን።",
   "Nothing found. Check the spelling, or try a street address.": "ዋላ ሓንቲ ኣይተረኽበን። ፊደላት ኣረጋግጽ ወይ ኣድራሻ ጎደና ፈትን።",
   "Zoom in": "ኣቕርብ",
   "Zoom out": "ኣርሕቕ",

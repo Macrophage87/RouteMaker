@@ -1522,7 +1522,7 @@ export const CATALOG: Readonly<Record<string, string>> = {
   "No route joins these points. Try moving a point or another ride type.": "冇路線連到呢啲點。試下移動一個點，或者換行程類型。",
   "Planner busy": "規劃器好忙",
   "Try again in a moment.": "遲啲再試。",
-  "RouteMaker covers DC, Maryland, Delaware, Virginia, West Virginia, Pittsburgh and Southwest Florida.": "RouteMaker 覆蓋華盛頓特區、馬里蘭州、特拉華州、維珍尼亞州、西維珍尼亞州、匹茲堡同佛羅里達州西南部。",
+  "RouteMaker covers DC, Maryland, Delaware, Virginia, West Virginia, most of Pennsylvania, South Jersey and Southwest Florida.": "RouteMaker 覆蓋華盛頓特區、馬里蘭州、特拉華州、維珍尼亞州、西維珍尼亞州、賓夕法尼亞州大部分地區、新澤西州南部同佛羅里達州西南部。",
   "Nothing found. Check the spelling, or try a street address.": "搵唔到。請檢查串法或者試下街道地址。",
   "Zoom in": "放大",
   "Zoom out": "縮細",

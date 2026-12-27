@@ -203,8 +203,9 @@ to date.</p>
 <figcaption>Everything runs as Docker containers on one machine. Only the web server is reachable from the internet. {c("rm_repo")}</figcaption>
 </figure><ul>
 <li><strong>Web server:</strong> Caddy {c("caddy")} (2.10) in the standard setup (the beta uses nginx). It handles encryption (TLS),
-serves the app's files and the map archives, and passes everything else to the app server. It refuses to be framed
-by other sites and sends a strict content security policy.</li>
+serves the app's files and the map archives, and passes everything else to the app server. It sends a strict
+content security policy, and no page may be framed by another site except a shared route's embedded map
+(<a href="#apps">Sharing</a>).</li>
 <li><strong>App server:</strong> Django and Django Ninja {c("django")} under gunicorn: 7 worker processes unless set
 (our default), each request ended at 100 seconds. It holds the planning API, accounts, saved and shared routes, and
 the stress tiles.</li>
@@ -245,11 +246,11 @@ back.</p>
 <div class="fig-scroll fig-wide" tabindex="0" role="group" aria-label="Diagram, scrolls sideways on a narrow screen">
 <svg viewBox="0 0 900 310" role="img" aria-labelledby="fig-rebuild-t fig-rebuild-d" focusable="false" style="min-width:600px">
 <title id="fig-rebuild-t">The map rebuild</title>
-<desc id="fig-rebuild-d">Nine stages in order. 1 Fetch OpenStreetMap for DC, Maryland, Delaware, Virginia, West Virginia, Pennsylvania and Florida. 2 Load reference data: traffic counts and agency ratings. 3 Elevation from USGS 3DEP. 4 Estimate every road from traffic counts and the LTS tables. 5 Apply the raters&#x27; levels, which win. 6 Tag the stress levels into the map data. 7 Write and check road segments. 8 Build tiles for eight Valhalla graphs. 9 Swap the new map live, keeping the old one. A change report by county is checked before the swap.</desc>
+<desc id="fig-rebuild-d">Nine stages in order. 1 Fetch OpenStreetMap for DC, Maryland, Delaware, Virginia, West Virginia, Pennsylvania, New Jersey and Florida. 2 Load reference data: traffic counts and agency ratings. 3 Elevation from USGS 3DEP. 4 Estimate every road from traffic counts and the LTS tables. 5 Apply the raters&#x27; levels, which win. 6 Tag the stress levels into the map data. 7 Write and check road segments. 8 Build tiles for eight Valhalla graphs. 9 Swap the new map live, keeping the old one. A change report by county is checked before the swap.</desc>
 <defs><marker id="ah-rebuild" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path class="ah" d="M0,0 L10,5 L0,10 z"/></marker></defs>
 <rect class="bx" x="10" y="10" width="240" height="58" rx="6"/>
 <text class="tb" x="130.0" y="35.5" text-anchor="middle">1. Fetch</text>
-<text class="ts" x="130.0" y="51.5" text-anchor="middle">OSM for DC, MD, VA, WV, PA, FL</text>
+<text class="ts" x="130.0" y="51.5" text-anchor="middle">OpenStreetMap, state by state</text>
 <path class="ar" d="M250,39 L308,39" marker-end="url(#ah-rebuild)"/>
 <rect class="bx" x="310" y="10" width="240" height="58" rx="6"/>
 <text class="tb" x="430.0" y="35.5" text-anchor="middle">2. Reference</text>
@@ -288,11 +289,11 @@ back.</p>
 <div class="fig-narrow">
 <svg viewBox="0 0 320 664" role="img" aria-labelledby="fig-rebuild-n-t fig-rebuild-n-d" focusable="false">
 <title id="fig-rebuild-n-t">The map rebuild</title>
-<desc id="fig-rebuild-n-d">Nine stages in order. 1 Fetch OpenStreetMap for DC, Maryland, Delaware, Virginia, West Virginia, Pennsylvania and Florida. 2 Load reference data: traffic counts and agency ratings. 3 Elevation from USGS 3DEP. 4 Estimate every road from traffic counts and the LTS tables. 5 Apply the raters&#x27; levels, which win. 6 Tag the stress levels into the map data. 7 Write and check road segments. 8 Build tiles for eight Valhalla graphs. 9 Swap the new map live, keeping the old one. A change report by county is checked before the swap.</desc>
+<desc id="fig-rebuild-n-d">Nine stages in order. 1 Fetch OpenStreetMap for DC, Maryland, Delaware, Virginia, West Virginia, Pennsylvania, New Jersey and Florida. 2 Load reference data: traffic counts and agency ratings. 3 Elevation from USGS 3DEP. 4 Estimate every road from traffic counts and the LTS tables. 5 Apply the raters&#x27; levels, which win. 6 Tag the stress levels into the map data. 7 Write and check road segments. 8 Build tiles for eight Valhalla graphs. 9 Swap the new map live, keeping the old one. A change report by county is checked before the swap.</desc>
 <defs><marker id="ah-rebuild-n" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path class="ah" d="M0,0 L10,5 L0,10 z"/></marker></defs>
 <rect class="bx" x="10" y="8" width="300" height="50" rx="6"/>
 <text class="tb" x="160.0" y="28.5" text-anchor="middle">1. Fetch</text>
-<text class="ts" x="160.0" y="48.5" text-anchor="middle">OSM for DC, MD, VA, WV, PA, FL</text>
+<text class="ts" x="160.0" y="48.5" text-anchor="middle">OpenStreetMap, state by state</text>
 <path class="ar" d="M160,58 L160,72" marker-end="url(#ah-rebuild-n)"/>
 <rect class="bx" x="10" y="74" width="300" height="50" rx="6"/>
 <text class="tb" x="160.0" y="94.5" text-anchor="middle">2. Reference</text>
@@ -340,7 +341,7 @@ builds each router graph.</p>
 <li><strong>When.</strong> Scheduled, it runs each Tuesday at 08:00 UTC (our default). The schedule can be paused
 and the rebuild run by hand instead, for example on a rented cloud machine, with the finished map copied in. While
 RouteMaker is under active development the schedule is paused and the map is rebuilt by hand; the map in service
-was built on December 25, 2026.</li>
+was built on December 27, 2026.</li>
 <li><strong>On a rented cloud machine.</strong> The server sends the machine a copy of the map's database (no
 accounts, and no names on the ratings) and its inputs, in parts, each file checked by its SHA-256. If the connection drops or the
 computer sending them restarts, sending again carries on from the last part, and the machine starts only once
@@ -491,7 +492,7 @@ has room to fit along it.</figcaption>
 <ul>
 <li><strong>Stress tiles</strong> are Mapbox Vector Tiles {c("mvt_spec")}, drawn by PostGIS's ST_AsMVT
 {c("postgis_mvt")} for zooms 7 to 16. Zooms 7 to 11 hold the long traffic-free trails, the
-busiest bike corridors, long calm roads and mountain-bike trails; from 12 every road is drawn,
+busiest bike corridors, long calm roads and mountain-bike trails; from 12 every road is drawn, except short bits that join nothing until zoom 14,
 merged one feature per class; from 14 one feature per segment (our defaults). The map asks for nothing past zoom
 14 and draws 15 and 16 from it.</li>
 <li><strong>Caching.</strong> A tile's ETag is the live road table's identity, which a rebuild replaces, so a
@@ -529,7 +530,7 @@ LIVE = f"""<h2 id="live">Live data</h2>
 <tr><th scope="row">DDOT project advisories {c("ddot_projects")}</th><td>By hand: each week a script lists new advisories, a reviewer reads each one, and its closures ship in the next release</td><td>Closures on DDOT's big projects</td></tr>
 <tr><th scope="row">Purple Line construction updates {c("purpleline")}</th><td>By hand: a reviewer reads each update and notice, and its closures ship in the next release</td><td>Closures for Purple Line construction</td></tr>
 <tr><th scope="row">Fairfax County Park Authority park alerts {c("fcpa_alerts")}</th><td>Every hour, by the scheduled agent in the next row</td><td>Trail and bridge closures in Fairfax County's parks</td></tr>
-<tr><th scope="row">About 70 park, trail and county alert pages {c("rm_closure_agent")}</th><td>Every
+<tr><th scope="row">About 110 park, trail, city and county alert pages {c("rm_closure_agent")}</th><td>Every
 hour, day and night, a scheduled agent reads every item and closes on the live site the stretches it can place, a
 day at a time, extended while the alert stays and ended when it goes; what it cannot place goes to a reviewer. A page
 is read only while its area is served.</td><td>Trail and park closures, from NOVA Parks, the C&amp;O Canal and
@@ -647,7 +648,8 @@ JPEG with only what draws the picture; a figure can also be drawn live from one 
 switch back to the picture. Data files (CSV, GeoJSON or JSON) download as they were sent.</li>
 <li><strong>Sharing.</strong> A shared route stores the exact line under a random link. Where the route starts, ends
 or stops near Home, its preview image leaves out the route and pins inside Home's circle and keeps the map
-there.</li>
+there. <strong>Copy embed code</strong> shares it as a live map for another website, at /embed/ and the link's id: the one
+page other sites may frame. It sets no cookie, and a route that starts, ends or stops at Home has none.</li>
 </ul>
 <h3 id="apps-ride">Live ride sharing</h3>
 <p>Share ride, Share live, Group Ride and Mass Ride links from the app are end-to-end encrypted: the server passes on
@@ -700,8 +702,8 @@ to do everything. Thousands of automated tests guard each release.</p>
 <li><strong>Accessibility</strong> is a requirement, not an extra: WCAG 2.2 AA {c("wcag22")} for everything outside the
 map canvas, nothing shown by color alone, and a non-map way to do every route-shaping action. Screen-reader users and
 blind stokers on tandems are part of the intended audience. Accessibility mode adds keyboard map tools.</li>
-<li><strong>Tests</strong> (counted on this release's code): about 15,700 Python tests, run against a real PostGIS
-database, and about 6,300 front-end tests in some 570 files, run in Node. A browser check drives the app in Chromium
+<li><strong>Tests</strong> (counted on this release's code): about 16,100 Python tests, run against a real PostGIS
+database, and about 6,500 front-end tests in some 580 files, run in Node. A browser check drives the app in Chromium
 (through Playwright, offline, with the API mocked) for focus order, contrast and screen-reader names.</li>
 <li><strong>Route quality.</strong> A route scorecard plans the same 38 trips between public landmarks at each
 release and each map rebuild, scores them and compares them with the last run {c("rm_scorecard")}. It reports;

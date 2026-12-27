@@ -1522,7 +1522,7 @@ export const CATALOG: Readonly<Record<string, string>> = {
   "No route joins these points. Try moving a point or another ride type.": "Không có tuyến nối các điểm này. Thử dời một điểm, hoặc loại chuyến khác.",
   "Planner busy": "Bộ lập tuyến đang bận",
   "Try again in a moment.": "Thử lại sau ít phút.",
-  "RouteMaker covers DC, Maryland, Delaware, Virginia, West Virginia, Pittsburgh and Southwest Florida.": "RouteMaker phủ DC, Maryland, Delaware, Virginia, Tây Virginia, Pittsburgh và Tây Nam Florida.",
+  "RouteMaker covers DC, Maryland, Delaware, Virginia, West Virginia, most of Pennsylvania, South Jersey and Southwest Florida.": "RouteMaker phủ DC, Maryland, Delaware, Virginia, Tây Virginia, phần lớn Pennsylvania, miền nam New Jersey và Tây Nam Florida.",
   "Nothing found. Check the spelling, or try a street address.": "Không tìm thấy gì. Kiểm tra chính tả hoặc thử địa chỉ đường.",
   "Zoom in": "Phóng to",
   "Zoom out": "Thu nhỏ",
