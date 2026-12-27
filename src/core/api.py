@@ -7436,7 +7436,7 @@ def _transit_body(body: RouteIn, started: float | None) -> dict:
             return best_left(stayed, passes)
         done.append((answer, stayed, lines))
         if keep:
-            return answer, stayed, lines
+            return answer, others_timed(stayed), lines
         best = stayed
         if passes > 1:
             own = body.preset == presets.BIKE_TRANSIT
@@ -7459,6 +7459,26 @@ def _transit_body(body: RouteIn, started: float | None) -> dict:
         if best.option.key == stayed.option.key:
             return answer, best, lines
         return best_left(best, passes - 1) if passes > 1 else best_routed(best)
+
+    def others_timed(kept: transit.Plan) -> transit.Plan:
+        """The trip the rider picked, still chosen, with the trips listed above it timed as routed
+        too, as many as are tried when none is picked. Left at their straight lines' times, one
+        already found to take 85 min was offered again at 58, above the 64 picked (2026-12-27)."""
+        plan, tried = kept, {kept.option.key}
+        for _ in range(BEST_LEFT_PASSES - 1):
+            top = dataclasses.replace(plan, chosen=0, picked=False)
+            if top.option.key in tried:
+                break
+            tried.add(top.option.key)
+            try:
+                _, timed, _ = best_left(top, passes=1)
+            except transit.NoTransit:
+                break
+            others = [o for o in timed.options if o.key != kept.option.key]
+            options = transit.in_order([*others, kept.option])
+            chosen = next(i for i, o in enumerate(options) if o.key == kept.option.key)
+            plan = dataclasses.replace(kept, options=options, chosen=chosen)
+        return plan
 
     def best_routed(plan: transit.Plan) -> tuple[dict, transit.Plan, dict[int, dict]]:
         """The best of the trips already routed (`done`), chosen in `plan`."""

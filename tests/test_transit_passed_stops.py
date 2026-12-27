@@ -298,6 +298,47 @@ def test_past_the_last_trip_routed_in_turn_the_best_of_them_is_the_answer(
 
 @pytest.mark.django_db(transaction=True)
 @pytest.mark.usefixtures("weekday_clock")
+def test_a_picked_trip_is_not_listed_under_one_at_its_straight_line_time(
+    client, segments, router, installed, monkeypatch
+) -> None:
+    """The trip picked at NoMa took 64 min, and the one at Rhode Island Ave was offered above it at
+    58 again: 85 when picked."""
+    router(standard_router())
+    real, real_bike = routing.plan, transit.plan_bike
+
+    def two(*args, **kwargs):
+        found = real_bike(*args, **kwargs)
+        trip = next(o for o in found.options if not o.direct)
+        (x, y), rest = trip.legs[0].coordinates[0], trip.legs[1:]
+        rest = tuple(leg for leg in rest if leg.mode != transit.RIDE)
+
+        def by(key: str, seconds: float, east: float) -> transit.Option:
+            ends = ((x, y), (x + east, y))
+            ride = replace(trip.legs[0], seconds=seconds, coordinates=ends, penalty_s=0.0)
+            return replace(trip, key=key, legs=(ride, *rest))
+
+        return replace(found, options=[by("short", 300.0, 0.03), by("picked", 600.0, 0.02)])
+
+    def plan(points, preset_name, **kwargs):
+        answer = real(points, preset_name, **kwargs)
+        far = points[-1][0] - points[0][0] > 0.025
+        answer["duration_s"] = 3000.0 if far else 900.0
+        return answer
+
+    monkeypatch.setattr(transit, "plan_bike", two)
+    monkeypatch.setattr(transit, "at_passed_stops", lambda plan, *_args, **_kwargs: plan)
+    monkeypatch.setattr(routing, "plan", plan)
+    body = post_transit(client, [DOWNTOWN, PAST], transit_option="picked").json()
+    trip = body["transit"]
+    times = {o["key"]: o["total_s"] for o in trip["options"]}
+    assert [o["key"] for o in trip["options"] if o["chosen"]] == ["picked"]
+    assert body["duration_s"] == 900.0 and not trip["asked_gone"]
+    assert [o["key"] for o in trip["options"]] == ["picked", "short"]
+    assert times["short"] - times["picked"] >= 2000
+
+
+@pytest.mark.django_db(transaction=True)
+@pytest.mark.usefixtures("weekday_clock")
 def test_a_routed_trip_whose_walk_then_misses_its_bus_is_not_answered_with(
     client, segments, router, installed, monkeypatch
 ) -> None:
