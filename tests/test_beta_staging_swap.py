@@ -541,7 +541,7 @@ def rollback_map(*args: str, fails: bool = False, break_after_graphs: str = "") 
         'step() { shift; "$@"; }\nbc() { shift 3; "$@"; }\nsay() { echo "$*" >&2; }\n'
         'finish() { say "$*"; }\nleftover() { echo none; }\nmap_variants() { echo standard; }\n'
         f'swap_links() {{ echo "moved $1"; {break_after_graphs or ":"}; }}\n'
-        "for f in sync_rows routers predraw wait_healthy smoke deployed_tag; do"
+        "for f in sync_rows routers predraw map_areas_back wait_healthy smoke deployed_tag; do"
         ' eval "$f() { :; }"; done\n'
         "cd_dir=$(mktemp -d); run_log=/dev/null; report=/dev/null; RM_DATA=/nowhere; map_moved=\n"
     )

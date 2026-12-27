@@ -497,7 +497,8 @@ if (mine(3)) {
   // form and no Download GPX in it (intuitiveness review, Plan, #1398).
   await p.eval("document.querySelector('.plan-map-bar .save-route-open').focus(); true");
   await p.enter();
-  await p.waitFor("(() => { const t = document.querySelector('.plan-map-bar .save-route-said')?.textContent.trim() ?? ''; return t !== '' && !/^Keeping/.test(t); })()", 15000);
+  // Keeping the map asks for its tiles one about every half second, on purpose: 14 to 15 s here (2026-12-27).
+  await p.waitFor("(() => { const t = document.querySelector('.plan-map-bar .save-route-said')?.textContent.trim() ?? ''; return t !== '' && !/^Keeping/.test(t); })()", 30000);
   const kept = await p.eval("(() => { const s = document.querySelector('.plan-map-bar .save-route-said'); const a = s.querySelector('a.save-route-sync'); return { form: !!document.querySelector('.plan-map-bar .save-route-form'), status: s.getAttribute('role'), said: s.textContent.trim(), sync: a ? [a.textContent.trim(), a.getAttribute('href')] : null, focus: document.activeElement === document.querySelector('.plan-map-bar .save-route-open') }; })()");
   check("plan bar: signed out, Save keeps the route on this device, says so in its status line with Sign in to sync (to /auth/login), opens no form, and keeps the focus",
     !kept.form && kept.status === "status" && kept.said !== "" && JSON.stringify(kept.sync) === JSON.stringify(["Sign in to sync", "/auth/login"]) && kept.focus, JSON.stringify(kept));
@@ -2469,7 +2470,7 @@ if (mine(34)) {
   check("road panel: the summary is a list of short lines in order, no source under each, and no Mass Ride line on another map",
     brief.tag === "UL" && !brief.sourcesInSummary && JSON.stringify(brief.lines) === JSON.stringify([
       "Traffic stress: LTS 3 · , For experienced cyclists", "Why: 30 mph, mixed traffic"]) && brief.moreName === "More about this road" &&
-      JSON.stringify(brief.more) === JSON.stringify(["Bikes: Allowed", "Speed: 30 mph (48 km/h), posted", "Lanes: 2 each way", "Traffic: 18,400 a day (DDOT 2024)", "Bike lane: Painted"]),
+      JSON.stringify(brief.more) === JSON.stringify(["Speed: 30 mph (48 km/h), posted", "Lanes: 2 each way", "Traffic: 18,400 a day (DDOT 2024)", "Bike lane: Painted"]),
     JSON.stringify({ lines: brief.lines, more: brief.more, moreName: brief.moreName }));
   const sumAx = await axNode(p, "dialog.road-info details > summary");
   check("road panel: Details and sources is a native disclosure, closed at first, and says so",
@@ -4278,10 +4279,10 @@ if (mine(3)) {
   const p = await open({ route: S_BIKESHARE_EBIKE, hash: link });
   const ending = await p.eval(`(() => ({
     legend: document.querySelector('fieldset.bikeshare-endings legend')?.textContent,
-    radios: [...document.querySelectorAll('fieldset.bikeshare-endings input[type=radio]')].map((e) => ({ checked: e.checked, name: e.closest('label').textContent })),
+    radios: [...document.querySelectorAll('fieldset.bikeshare-endings input[type=radio]')].map((e) => ({ checked: e.checked, name: e.closest('label').textContent, about: document.getElementById(e.getAttribute('aria-describedby'))?.textContent ?? '' })),
   }))()`);
   check("bikeshare e-bike: a choice of ending is a named radio group", ending.legend === "Where the ride ends" && ending.radios.length === 2 && ending.radios[0].checked && !ending.radios[1].checked, JSON.stringify(ending));
-  check("bikeshare e-bike: the out-of-dock ending shows the fee from the operator's data, as information", /Out-of-dock fee: 2\.00 USD/.test(ending.radios[1]?.name ?? "") && !/quote/i.test(ending.radios[1]?.name ?? ""), ending.radios[1]?.name);
+  check("bikeshare e-bike: the out-of-dock ending shows the fee from the operator's data, as information", /Out-of-dock fee: 2\.00 USD/.test(ending.radios[1]?.about ?? "") && !/quote/i.test(ending.radios[1]?.about ?? ""), JSON.stringify(ending.radios[1]));
   const before = p.routeRequests;
   await p.eval("document.querySelectorAll('fieldset.bikeshare-endings input[type=radio]')[1].click(); true");
   await sleep(1500);
@@ -5018,13 +5019,13 @@ if (mine(8)) {
   const box = await p.eval("(() => { const s = document.getElementById('__share'); if (!s) return null; const r = s.getBoundingClientRect(); return { w: r.width, h: r.height }; })()");
   check("share: a choice named Share route under the route's one Share, 44 px or more each way", ax?.role === "button" && ax?.name === "Share route" && box && box.w >= 44 && box.h >= 44, JSON.stringify({ ax, box }));
   // How long the link is kept is chosen only when signed in since e9bef8d6 ("Limit shared routes: owner-only keepings"):
-  // under the choices (Share ride, Share live, Share as image after Share route), signed in only.
+  // under the choices (Share ride, Share live, Share as image, Copy embed code after Share route), signed in only.
   const tabOrder = async (page) => {
     await page.eval("document.getElementById('__share').focus(); true");
     const order = [];
-    for (let i = 0; i < 4; i += 1) {
+    for (let i = 0; i < 5; i += 1) {
       await page.tab();
-      order.push(await page.eval("(() => { const e = document.activeElement; return e?.matches('.share-choice-ride') ? 'ride' : e?.matches('.share-choice-live') ? 'live' : e?.matches('.share-choice-image') ? 'image' : e?.closest('.route-actions .share-keep') && e.tagName === 'SELECT' ? 'keep' : (e?.outerHTML.slice(0, 80) ?? ''); })()"));
+      order.push(await page.eval("(() => { const e = document.activeElement; return e?.matches('.share-choice-ride') ? 'ride' : e?.matches('.share-choice-live') ? 'live' : e?.matches('.share-choice-image') ? 'image' : e?.matches('.share-choice-embed') ? 'embed' : e?.closest('.route-actions .share-keep') && e.tagName === 'SELECT' ? 'keep' : (e?.outerHTML.slice(0, 80) ?? ''); })()"));
     }
     return { order, keep: await page.eval("!!document.querySelector('.route-actions .share-keep')") };
   };
@@ -5034,8 +5035,8 @@ if (mine(8)) {
   await sleep(200);
   const signedIn = await tabOrder(q);
   await q.close();
-  check("share: after Share route come Share ride, Share live and Share as image, then how long the link is kept (signed in; signed out there is no such choice)",
-    JSON.stringify(signedIn.order) === JSON.stringify(["ride", "live", "image", "keep"]) && JSON.stringify(signedOut.order.slice(0, 3)) === JSON.stringify(["ride", "live", "image"]) && !signedOut.order.includes("keep") && !signedOut.keep,
+  check("share: after Share route come Share ride, Share live, Share as image and Copy embed code, then how long the link is kept (signed in; signed out there is no such choice)",
+    JSON.stringify(signedIn.order) === JSON.stringify(["ride", "live", "image", "embed", "keep"]) && JSON.stringify(signedOut.order.slice(0, 4)) === JSON.stringify(["ride", "live", "image", "embed"]) && !signedOut.order.includes("keep") && !signedOut.keep,
     JSON.stringify({ signedIn, signedOut }));
   await p.eval("document.getElementById('__share').focus(); true");
   await p.enter();

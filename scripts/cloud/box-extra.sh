@@ -1,9 +1,9 @@
 #!/usr/bin/env bash
 # One of box-rebuild.sh's background jobs, started by it beside the rebuild when the run was
-# launched with --contours or --photon. Run ON THE BOX, by box-rebuild.sh; docs/OPERATIONS.md,
+# launched with --contours, --photon or --basemap. Run ON THE BOX, by box-rebuild.sh; docs/OPERATIONS.md,
 # "Rebuilding on the cloud box", "Topo lines and place search on the box".
 #
-#   box-extra.sh contours|photon BUILD_DIR AREAS DIR
+#   box-extra.sh contours|photon|basemap BUILD_DIR AREAS DIR
 #
 #   contours  scripts/build_contours.py for AREAS in GDAL's pinned image, its downloads kept in
 #             DIR/work until it succeeds (a restart fetches nothing again). Its memory cap is
@@ -20,12 +20,17 @@
 #             The download is made only because the launch named --photon: that flag is the
 #             owner's yes to this one download (docs/DEPLOYMENT.md, "Photon", step 1)
 #
-# Exits 0 once the file is written. Environment: CLOUD_CONTOURS_MIB (above); for tests,
+#   basemap   scripts/fetch_basemap.sh for AREAS into CLOUD_DATA_ROOT/basemap, in the pinned curl
+#             image as uid 10001 (docs/OPERATIONS.md, "The base map"), where the beta's bundle
+#             and a copy of the site on this box both read it. Writes DIR/basemap.txt (its stamps)
+#
+# Exits 0 once the file is written. Environment: CLOUD_CONTOURS_MIB and CLOUD_DATA_ROOT (above),
+# CLOUD_BASEMAP_LIMIT_S [7200, the longest the base map may take]; for tests,
 # CLOUD_DOCKER [docker], CLOUD_CURL [curl], CLOUD_IMPORT_PHOTON [BUILD_DIR/scripts/import_photon.sh],
 # CLOUD_MEMINFO [/proc/meminfo].
 set -Eeuo pipefail
 
-[ $# = 4 ] || { echo "usage: box-extra.sh contours|photon BUILD_DIR AREAS DIR" >&2; exit 2; }
+[ $# = 4 ] || { echo "usage: box-extra.sh contours|photon|basemap BUILD_DIR AREAS DIR" >&2; exit 2; }
 job=$1 build=$2 areas=$3 dir=$4
 DOCKER=${CLOUD_DOCKER:-docker}
 CURL=${CLOUD_CURL:-curl}
@@ -93,6 +98,26 @@ case "$job" in
 		mv "$dir/photon.tar.part" "$dir/photon.tar"
 		rm -rf "${dir:?}/index" "$dump" "$dump.md5"
 		note "done: index $(du -h "$dir/photon.tar" | cut -f1)"
+		;;
+	basemap)
+		data=${CLOUD_DATA_ROOT:-}
+		[ -d "${data:-/nonexistent}/basemap" ] || { note "no CLOUD_DATA_ROOT/basemap to write (${data:-CLOUD_DATA_ROOT is not set})"; exit 2; }
+		image=docker.io/curlimages/curl@sha256:58adaa4e8dca9c988bae2aba4ab3434a0bb2da16bbe3f92dec39ec7785166777
+		"$DOCKER" rm -f rm-box-basemap >/dev/null 2>&1 || true
+		note "fetching the base map for $areas"
+		# The script is copied out first: uid 10001 may not reach into the box user's home.
+		install -m 644 "$build/scripts/fetch_basemap.sh" "$dir/fetch_basemap.sh"
+		rc=0
+		timeout "${CLOUD_BASEMAP_LIMIT_S:-7200}" "$DOCKER" run --rm --name rm-box-basemap -u 10001:10001 \
+			-e DATA_ROOT="$data" -e RM_COVERAGE_AREAS="$areas" -v "$data/basemap:$data/basemap" \
+			-v "$dir/fetch_basemap.sh:/fetch_basemap.sh:ro" --entrypoint sh "$image" /fetch_basemap.sh </dev/null || rc=$?
+		if [ "$rc" != 0 ]; then
+			"$DOCKER" rm -f rm-box-basemap >/dev/null 2>&1 || true
+			note "fetch_basemap.sh failed ($rc)"
+			exit 1
+		fi
+		cat "$data/basemap/.region.source" "$data/basemap/.assets.source" >"$dir/basemap.txt"
+		note "done: $(du -h "$data/basemap/region.pmtiles" | cut -f1)"
 		;;
 	*) echo "box-extra.sh: no job $job" >&2; exit 2 ;;
 esac

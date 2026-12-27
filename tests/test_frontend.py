@@ -230,6 +230,13 @@ def test_the_apps_content_security_policy_is_asserted_where_ci_runs() -> None:
         assert policy.get(directive) == ["'self'"], policy
 
 
+def test_the_app_may_frame_its_own_pages() -> None:
+    """The check for a running test site loads this site in a hidden frame (core/test_site.py)."""
+    policy = caddyfile_csp()
+    frames = policy.get("frame-src") or policy.get("child-src") or policy["default-src"]
+    assert "'self'" in frames, policy
+
+
 def test_no_directive_lets_in_a_wildcard_or_another_host() -> None:
     """Every request the app makes is to this site (PLAN.md:15), so no source
     list names a host, a scheme that reaches one, or `*`. `data:` and `blob:`
@@ -270,7 +277,9 @@ def test_ci_typechecks_tests_and_builds_the_front_end_before_pytest() -> None:
     pkg = json.loads((REPO / "frontend" / "package.json").read_text())
     assert pkg["scripts"]["build"].startswith("tsc --noEmit && "), pkg["scripts"]["build"]
     script = (REPO / "scripts" / "beta" / "frontend-build.sh").read_text()
-    assert "'umask 022 && npm test && npx tsc --noEmit && npx vite build" in script
+    # The steps a run without --no-tests takes, and that every run is given them.
+    assert "\nsteps='npm test && npx tsc --noEmit && npx vite build" in script
+    assert 'sh -c "umask 022 && $steps"' in script
     assert pytest_at and front[0] < pytest_at[0], "the front end is built after pytest reads it"
     for job in (steps, checks):
         node = [s for s in job if str(s.get("uses", "")).startswith("actions/setup-node")]

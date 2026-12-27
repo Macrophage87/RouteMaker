@@ -317,6 +317,11 @@
    "file": "2026-12-13-baltimore-shared-paths-walkers.json",
    "state": "pending",
    "note": "Walker loads on the downtown Jones Falls Trail and the Baltimore Waterfront Promenade (114 ways, 11 groups): walkers-only rows that add `walkers` to each way's existing stress row and keep its level, half step and everything else (a floor of 1 where a way has none). The owner's pick 2026-12-13 \"Next rebuild\"; held out of the 2026-12-22 map. Not loaded; load with the owner's go for this file, after the live files above, dry run first."
+  },
+  {
+   "file": "2026-12-26-own-count-rerate.json",
+   "state": "live",
+   "note": "Virginia roads rated with a group of like roads before the map had their own count, re-rated on VDOT's 2025 count file: 105 ways in 77 groups, each up half a level or more, each retiring its live row (December sweep rows, in no file here, so `absent` on a fresh host). The owner's pick 2026-12-26 \"Load the 105\". 13 streets then took the level two more raters gave when shown the places along them (12 half a level up, Mann Road half a level less than first drafted, so 2 to 2.5; the owner, \"Accept what the rater argues\"). Loaded on the PC with the owner's go (2026-12-27; 105 retired, 105 written). The Pennsylvania and South Jersey map was built from a data copy made before it, so that map needs it as a spot fix once installed. How it was made: #2077's thread; drafts were checked by a second blind rater."
   }
  ]
 }
