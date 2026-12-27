@@ -80,3 +80,33 @@ test("a bus out and back along one street: nothing on the way out past the stop'
     assert.ok(said[1].t * v >= 3400 && said[1].t * v < 4000, JSON.stringify(said));
   }
 });
+
+/** A leg whose track goes `points` (east, north, in metres), its stops at some of them. */
+function bentLeg(points: [number, number][], stopsAt: number[], afterS: number[], mode = "rail") {
+  const place = ([x, y]: [number, number]): LonLat => [-76.6 + x / (111_195 * Math.cos((39 * Math.PI) / 180)), 39 + y / 111_195];
+  const track = points.map(place);
+  const step = { mode, lines: ["Penn Line"], wait_s: 0, toward: "North", with_bike: false, coordinates: track, stops: stopsAt.map((p, i) => ({ name: `S${i}`, point: track[p], after_s: afterS[i] })) } as unknown as TransitStep;
+  /** The place `m` metres along the track. */
+  const at = (m: number): LonLat => {
+    let left = m;
+    for (let i = 1; i < points.length; i += 1) {
+      const [a, b] = [points[i - 1], points[i]];
+      const long = Math.hypot(b[0] - a[0], b[1] - a[1]);
+      if (left <= long || i === points.length - 1) return place([a[0] + ((b[0] - a[0]) * Math.min(left, long)) / long, a[1] + ((b[1] - a[1]) * Math.min(left, long)) / long]);
+      left -= long;
+    }
+    return track[0];
+  };
+  return { leg: onBoardLeg(step)!, at };
+}
+
+test("a line that bends into the rider's stop: \"Get off here\" within 150 m of it along the track, not where a straight line would have it", () => {
+  // From S1 the track goes 4 km north, then comes round to S2 from the side: 1,000 m east, 300 m back south.
+  const built = bentLeg([[0, 0], [0, 2000], [0, 6000], [500, 6000], [1000, 5700]], [0, 1, 4], [0, 3600, 7200]);
+  const lengthM = 6000 + 500 + Math.hypot(500, 300);
+  const v = 15;
+  const { said } = ride(built, (t) => Math.min(lengthM, t * v), 1, Math.ceil(lengthM / v) + 60);
+  assert.deepEqual(said.map((s) => s.text), ["Next stop: S2. Get off there.", "Get off here: S2."]);
+  const short = lengthM - said[1].t * v;
+  assert.ok(short <= 151 && short >= 100, `${Math.round(short)} m short`);
+});

@@ -127,9 +127,45 @@ export function onBoardStart(now: number): OnBoardState {
   return { since: now, boardedAt: null, at: 0, fixAt: null, saidNext: false, saidOff: false, done: false };
 }
 
-function along(leg: OnBoardLeg): { coordinates: LonLat[]; along: Float64Array } {
+/** The line a leg runs on, and how far along it each stop is. */
+interface LegLine {
+  coordinates: LonLat[];
+  along: Float64Array;
+  stopsM: ArrayLike<number>;
+}
+
+const LINES = new WeakMap<OnBoardLeg, LegLine>();
+
+/**
+ * The leg's track, each stop at its place on it, on from the stop before; or the straight lines between the stops, where
+ * there is no track or a stop is not on it in its turn. Straight lines cut a curve: "Get off here", said AT_STOP_M short
+ * of the stop, came 400 m short along a commuter line that bends into its station.
+ */
+function lineOf(leg: OnBoardLeg): LegLine {
+  const known = LINES.get(leg);
+  if (known) return known;
+  const line = onTrack(leg) ?? straightLine(leg);
+  LINES.set(leg, line);
+  return line;
+}
+
+function straightLine(leg: OnBoardLeg): LegLine {
   const coordinates = leg.stops.map((s) => s.point);
-  return { coordinates, along: lineAlong(coordinates) };
+  const along = lineAlong(coordinates);
+  return { coordinates, along, stopsM: along };
+}
+
+function onTrack(leg: OnBoardLeg): LegLine | null {
+  if (!leg.track) return null;
+  const line = { coordinates: leg.track, along: lineAlong(leg.track) };
+  const stopsM: number[] = [];
+  for (const stop of leg.stops) {
+    const before = stopsM[stopsM.length - 1] ?? -1;
+    const at = snap(line, stop.point, Math.max(0, before));
+    if (!at || at.offM > AT_STOP_M || at.alongM <= before) return null;
+    stopsM.push(at.alongM);
+  }
+  return { ...line, stopsM };
 }
 
 /** The fastest a train is taken to go between fixes, for the window a fix is looked for in (metres a second). */
@@ -163,8 +199,8 @@ interface Placed {
 function byFix(leg: OnBoardLeg, state: OnBoardState, fix: RideFix, now: number): Placed | null {
   const accuracy = fix.accuracyM > 0 ? fix.accuracyM : 0;
   if (accuracy > ROUGH_FIX_M) return null;
-  const line = along(leg);
-  const stop = line.along[state.at];
+  const line = lineOf(leg);
+  const stop = line.stopsM[state.at];
   // (A state kept from before `seen`, on Resume, counts from its last stop.)
   const seen = state.seen ?? { alongM: stop, at: state.fixAt ?? state.since };
   const from = Math.max(stop, seen.alongM);
@@ -175,17 +211,18 @@ function byFix(leg: OnBoardLeg, state: OnBoardState, fix: RideFix, now: number):
   if (found.alongM >= edge - EDGE_M && found.offM > AT_STOP_M) return null;
   let at = 0;
   let left = -1;
-  const last = line.along.length - 1;
-  line.along.forEach((m, i) => {
+  const last = leg.stops.length - 1;
+  leg.stops.forEach((_, i) => {
+    const m = line.stopsM[i];
     // A stop is reached within AT_STOP_M of it (half a rough fix's accuracy), never more than 40% of the way from the
     // stop before: stops a block apart are not all reached at once.
-    const gap = i > 0 ? m - line.along[i - 1] : Infinity;
+    const gap = i > 0 ? m - line.stopsM[i - 1] : Infinity;
     if (m <= found.alongM + Math.min(Math.max(AT_STOP_M, accuracy / 2), 0.4 * gap)) at = i;
     // And left once the fix is past it by the same margin, never more than 40% of the way to the next.
-    const gapOn = i < last ? line.along[i + 1] - m : Infinity;
+    const gapOn = i < last ? line.stopsM[i + 1] - m : Infinity;
     if (m < found.alongM - Math.min(Math.max(AT_STOP_M, accuracy / 2), 0.4 * gapOn)) left = i;
   });
-  const boarded = at >= 1 || (haversineM(fix.point, leg.stops[0].point) > Math.max(BOARDED_M, accuracy) && found.alongM > 0);
+  const boarded = at >= 1 || (haversineM(fix.point, leg.stops[0].point) > Math.max(BOARDED_M, accuracy) && found.alongM > line.stopsM[0]);
   return { at, left: Math.min(left, at), boarded, alongM: found.alongM, sure: accuracy <= AT_STOP_M };
 }
 
@@ -194,7 +231,7 @@ function byFix(leg: OnBoardLeg, state: OnBoardState, fix: RideFix, now: number):
  * the straight lines between its stops, given half the longest hop (a line bends between stops far apart).
  */
 export function offLeg(leg: OnBoardLeg, point: LonLat): boolean {
-  const line = leg.track ? { coordinates: leg.track, along: lineAlong(leg.track) } : along(leg);
+  const line = leg.track ? { coordinates: leg.track, along: lineAlong(leg.track) } : straightLine(leg);
   const hop = leg.track ? 0 : line.along.reduce((most, m, i) => (i > 0 ? Math.max(most, m - line.along[i - 1]) : most), 0);
   const found = snap(line, point);
   return !found || found.offM > Math.max(OFF_LINE_M, hop / 2);
@@ -202,16 +239,16 @@ export function offLeg(leg: OnBoardLeg, point: LonLat): boolean {
 
 /** Whether a place off the ride is beyond the stop to get off (the end of the line is its nearest point), not short of it. */
 export function beyondLeg(leg: OnBoardLeg, point: LonLat): boolean {
-  const line = along(leg);
+  const line = lineOf(leg);
   const found = snap(line, point);
-  return !!found && found.alongM >= line.along[line.along.length - 1] - 1;
+  return !!found && found.alongM >= line.stopsM[leg.stops.length - 1] - 1;
 }
 
 /** Whether a place is on this ride past its boarding stop (by AT_STOP_M), and no farther than that past the one to get off. */
 export function pastBoarding(leg: OnBoardLeg, point: LonLat): boolean {
   if (offLeg(leg, point)) return false;
-  const found = snap(along(leg), point);
-  return !!found && found.alongM > AT_STOP_M && (!beyondLeg(leg, point) || haversineM(point, leg.stops[leg.stops.length - 1].point) <= AT_STOP_M);
+  const found = snap(lineOf(leg), point);
+  return !!found && found.alongM > lineOf(leg).stopsM[0] + AT_STOP_M && (!beyondLeg(leg, point) || haversineM(point, leg.stops[leg.stops.length - 1].point) <= AT_STOP_M);
 }
 
 /** Where the timetable puts the train `now`: the last stop it has reached, and the last it has left (DWELL_S on). */
