@@ -88,6 +88,19 @@ test("a station is a diamond: filled at its middle, empty at its corners", () =>
   assert.ok(px(icon, c, 1)[0] < 60 && px(diamondIcon(2, true), c, 1)[0] > 200);
 });
 
+test("a station of thirteen lines is in their colours, not mostly the white between them", () => {
+  // Philadelphia's Suburban Station.
+  const thirteen = Array.from({ length: 13 }, (_, i) => `#${(0x203040 + i * 0x050301).toString(16)}`);
+  const white = (count: number) => {
+    const { data } = diamondIcon(2, false, thirteen.slice(0, count));
+    let n = 0;
+    for (let i = 0; i < data.length; i += 4) if (data[i + 3] > 0 && data[i] > 200) n += 1;
+    return n;
+  };
+  assert.equal(white(13), 0);
+  assert.ok(white(4) > 0);
+});
+
 // The owner, 2026-12-20: "Pittsburgh has colored lines on its light rail. Use those colors". PRT's own feed's colours.
 const RED = "#FB1303";
 const BLUE = "#00E9FF";

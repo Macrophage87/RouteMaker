@@ -32,6 +32,7 @@ from core.models import BikeshareFeedCache
 
 REPO = Path(__file__).resolve().parents[1]
 SYSTEMS = json.loads((REPO / "src/core/transitdata/systems.json").read_text())["systems"]
+LISTED = [s for s in SYSTEMS if "area" not in s]  # on the map whatever the areas served
 FILE_OF = {s["id"]: s["feed"]["file"] for s in SYSTEMS}
 TODAY = date(2026, 12, 23)
 FT_MYERS = (-81.87, 26.64)
@@ -56,7 +57,9 @@ merge = _module("merge_transit_schedule")
 trim = _module("trim_gtfs")
 
 
-def feed(first: date, last: date, route: str = "10", trips: int = 4, times: str = "") -> bytes:
+def feed(
+    first: date, last: date, route: str = "10", trips: int = 4, times: str = "", kind: int = 3
+) -> bytes:
     """A GTFS zip of one bus route, two stops, every day from `first` to `last`."""
 
     def table(*rows) -> str:
@@ -80,7 +83,9 @@ def feed(first: date, last: date, route: str = "10", trips: int = 4, times: str 
                 ["ALL", *[1] * 7, f"{first:%Y%m%d}", f"{last:%Y%m%d}"],
             ),
         )
-        out.writestr("routes.txt", table(["route_id", "route_short_name"], ["r", route]))
+        out.writestr(
+            "routes.txt", table(["route_id", "route_short_name", "route_type"], ["r", route, kind])
+        )
         out.writestr(
             "stops.txt",
             table(
@@ -164,6 +169,40 @@ def runs_on(schedule, system: str, day: date) -> bool:
     return any(p.system == index and active & p.trips.keys() for p in schedule.patterns)
 
 
+# --- a system of an area not on the map yet ---
+
+
+@db
+def test_a_system_waits_for_its_area_and_comes_the_night_after_it_is_on(
+    agencies, monkeypatch, settings
+) -> None:
+    path = settings.TRANSIT_SCHEDULE_PATH
+    long = feed(date(2026, 1, 1), date(2027, 6, 1))
+    # SEPTA's five in one zip are fetched once, in the name of the first.
+    agencies.zips = {"mcat": long, "septa-metro-l": long}
+
+    def night(days: int, *areas: str) -> tuple[str, set[str]]:
+        settings.COVERAGE_AREAS = [*served, *areas]
+        on(monkeypatch, TODAY + timedelta(days=days))
+        said = transit_refresh.refresh_if_due()
+        return said, ids(transit.load(path, TODAY + timedelta(days=days)))
+
+    served = list(settings.COVERAGE_AREAS)
+    said, shown = night(0)
+    assert "septa" not in said and "septa-bus" not in shown
+    assert not [s for s in (*agencies.given, *transit_refresh.status()["feeds"]) if "septa" in s]
+    assert night(1)[0].startswith("not due")
+    # On: fetched that night, not when three days are up.
+    said, shown = night(1, "pennsylvania-south-jersey")
+    assert not said.startswith("not due") and {"mcat", "septa-bus"} <= shown
+    # Off again: gone at once though the stored schedule has it, with no alert, and then dropped.
+    settings.COVERAGE_AREAS = served
+    monkeypatch.setattr(transit, "_stored_seen", None)
+    assert "septa-bus" not in ids(transit.load(path, TODAY + timedelta(days=1)))
+    assert "septa" not in (transit.schedule_alert(path, date(2027, 5, 25)) or "").lower()
+    assert "septa-bus" not in night(2)[1]
+
+
 # --- the refresh ---------------------------------------------------------------------------
 
 
@@ -179,7 +218,7 @@ def test_a_refresh_brings_in_a_new_agency_and_updates_the_old_ones(
     }
     on(monkeypatch, TODAY)
     detail = transit_refresh.refresh_if_due()
-    assert detail.startswith(f"2 of {len(SYSTEMS)} timetables fetched | ")
+    assert detail.startswith(f"2 of {len(LISTED)} timetables fetched | ")
 
     schedule = transit.load(path, TODAY)
     assert ids(schedule) == {"mcat", "collier-cat", "wmata-rail"}  # Metro on its typical one
@@ -280,7 +319,11 @@ def test_an_agency_only_the_older_copy_has_is_kept(agencies, monkeypatch, settin
     install(path, {"marc": GOOD}, TODAY, built="2027-12-31T00:00:00+00:00")
     agencies.zips = {"breeze": GOOD}
     transit_refresh.refresh()
-    assert {o for o in FILE_OF if outcome(o)["from"] != "none"} == {"mcat", "marc", "breeze"}
+    assert {s["id"] for s in LISTED if outcome(s["id"])["from"] != "none"} == {
+        "mcat",
+        "marc",
+        "breeze",
+    }
 
 
 @db

@@ -2659,6 +2659,12 @@ the whole schedule again, so free disk space on the host.
 - **A new agency** is one more entry in systems.json, its host in docs/BETA-RUNBOOK.md ("Outbound
   hosts") and on the server's outbound list, and its line in docs/SOURCES.md. If the help page
   "Where it works" lists it as missing, update `AREAS` in `docs/generator/coverage.py`.
+- **A system of an area not on the map yet** (v0.53.0) has its area's key in systems.json `area`
+  (SEPTA's six and 14 more: `pennsylvania-south-jersey`). While `RM_COVERAGE_AREAS` does not serve that area,
+  the refresh does not fetch, keep or report it, no alert names it, and nothing of it shows even if
+  a schedule still has it. (The by-hand fetch script below takes every system, whatever the area.) Turned on, it comes with that night's refresh (05:17 UTC), not three days
+  later: "Run it now", above, brings it at once. Its host must be on the server's outbound list
+  first. A system added to systems.json is fetched the next night in the same way.
 - **A site that refuses servers.** LeeTran's (leefl.gov) answers 403 to them. A trimmed copy of its
   timetable is committed in `src/core/transitdata/seeds/`, used when the fetch fails and it runs
   longer than what is held. When the alert says LeeTran is running out, open
@@ -2704,7 +2710,8 @@ draws nothing new. A stop's card asks `GET /api/transit/station-times` with `bus
 (the buses within 30 m), with `ferry=1` for a ferry dock, and its trains otherwise.
 
 **Ferries (v0.50.0).** A systems.json entry with `mode` `ferry` is a scheduled ferry; none is
-installed yet. Where a feed also has buses or trains, `route_types` `[4]` takes the ferries alone.
+installed yet (Norfolk's, route 90 of `hrt-gtfs.zip`, waits for the words below). Where a feed also has
+buses or trains, `route_types` `[4]` takes the ferries alone.
 A dock is kept as a station: shown from zoom 10, with next departures each way and a Timetable. Its
 map mark is a boat on a teal tile, and operators whose docks share a point share one mark. No line
 is drawn on the map but a planned trip's. A trip allows 2 minutes to board and 2 to get off
@@ -2732,6 +2739,8 @@ metro-typical.json from each line's page (`https://www.wmata.com/ridertools/line
 
 **What the build does.**
 
+- A trip that starts before 3 am of its own service day (SEPTA's owl buses) counts as late night.
+  Before v0.53.0 a pattern with only such trips had no run times, and every plan near it failed.
 - Rail lines follow their tracks (Stephen, 2026-11-04: "Can't you find the shape files for the
   routes?"). The build reads each rail feed's `shapes.txt` and stores each pattern's track, cut at
   its stops; the report says "<system>: N of M patterns follow their track". A feed with no
@@ -2750,7 +2759,8 @@ Connector, DASH, ART, CUE, Loudoun County Transit (local buses only: `bike.no_ro
 bike off its commuter routes, which need a permit), OmniRide (none on its commuter Express buses
 or route 60), Frederick TransIT, RTA, GRTC, Charlottesville CAT, WATA, HRT's buses, PRT's buses,
 light rail (bikes on and off only at the stations PRT's feed names "... STATION", our stand-in
-for its high platforms) and inclines, Mountain Line (Morgantown), MCAT, LeeTran and Collier CAT,
+for its high platforms, and Washington Junction) and inclines, Mountain Line (Morgantown), MCAT, LeeTran
+and Collier CAT,
 each with its agency's bike rule and page. A system missing its zip is left out, as before, so
 the fetch and build need nothing new; just run them. Measured 2026-12-18 from the cloud with
 every new feed but Mountain Line, LeeTran and Collier CAT (their servers refused the cloud) and
@@ -2765,13 +2775,12 @@ Transit) is in the file: walk + transit and Bikeshare + 🚶🚆🚌 ride it, Ow
 bike parked at the stop, flagged, and its stops are on the map, their cards saying "No bikes". A bus agency whose own
 pages state no bike rule has `bike.unclear` (vehicle `all`): every ride type takes it, a plan with a
 bike says its rule ("Ask the driver about bikes."), and its cards say "Bike rule unclear".
-Rail keeps the bar of at least hourly through a weekday midday, so Amtrak stays out. Added:
+Rail kept the bar of at least hourly through a weekday midday until v0.53.0 (below). Added:
 MDOT MTA Commuter Bus, Annapolis Transit, Anne Arundel County's buses, the Towson Loop, the Charm
 City Circulator, Harford Transit LINK, Carroll Transit, Charles County VanGO, Calvert, St. Mary's
 STS, Washington County Transit, Allegany County Transit, PanTran (Martinsburg), FXBGO, WinTran,
-Virginia Regional Transit, HDPT (Harrisonburg), Petersburg Area Transit, Farmville Area Bus, HRT's
-Tide (light rail; `route_types` 0 of `hrt-gtfs.zip`), Valley Metro (Roanoke), Blacksburg Transit,
-GLTC (Lynchburg), and Beaver County, Butler, New Castle, Westmoreland, Mid Mon Valley, Freedom
+Virginia Regional Transit, HDPT (Harrisonburg), Petersburg Area Transit, Farmville Area Bus, and Beaver County,
+Butler, New Castle, Westmoreland, Mid Mon Valley, Freedom
 Transit, FACT, IndiGO and CamTran in Pennsylvania, and Breeze (Sarasota); docs/SOURCES.md has each
 one's rule and page. Measured 2026-12-18 from the cloud with every feed but WMATA's, Mountain Line,
 LeeTran, Collier CAT and FXBGO (their servers refused the cloud; the host fetches them): the fetch
@@ -2779,6 +2788,13 @@ took 62 s, the build 25 s, and the file grew from 7.0 MB to 9.3 MB (1.6 MB gzipp
 3,288 patterns). The api reads and parses that file in 0.6 s (`transit.load`, measured 2026-12-19,
 three runs 0.61 to 0.63 s), once per change of the file. Freedom Transit's feed then ended 2026-12-31
 and Mid Mon Valley's 2027-01-17: the build warns, as above.
+
+**Every system comes with its area (v0.53.0).** The owner, 2026-12-27: "Generally, add every transit
+system and bikeshare with the map." 37 more systems on today's map, the Tide, Roanoke's Valley Metro,
+Blacksburg Transit, GLTC, Delaware's DART and GoPGC among them, and 14 for `pennsylvania-south-jersey`:
+PATCO and the bus agencies. However few its trips, a public fixed-route system goes in; what still
+keeps one out is under "When the map grows to a new area". docs/SOURCES.md, "Added 2026-12-27", has
+each one's rule, who was left out (NJ TRANSIT for now), and the refresh's time and size.
 
 **Addresses that move.** GRTC, St. Mary's STS, FXBGO and the Charm City Circulator are fetched from an
 address with a date or version in it. When one is reported as not fetched (HTTP 404), find the new
@@ -4720,6 +4736,14 @@ still show Canada on the base map, with no roads to ride.
 Each has its 311 sites and trail land managers; docs/SOURCES.md lists the 311 pages to open by hand
 first. Still needed before the first goes on: its agency road layers and counts (below), and its place files.
 
+**SEPTA comes on with `pennsylvania-south-jersey`** (v0.53.0; "Transit schedule", above). Allow
+`www3.septa.org` for the api and the worker, turn the area on, then run
+`docker compose exec worker ./manage.py refresh_transit_schedule`, or wait for the night's. To check:
+it prints SEPTA's six systems, and Suburban Station's card on a weekday says "live" and "Data: SEPTA".
+PATCO's and 13 bus agencies' timetables come on with it, in the same refresh; allow their hosts too
+(docs/BETA-RUNBOOK.md, "Outbound hosts"). NJ TRANSIT waits for the owner's account (docs/SOURCES.md,
+"Added 2026-12-27").
+
 **New York's own wilderness is not closed yet.** The state bars bikes in the Adirondacks' wilderness
 areas (6 NYCRR 196.7(b)) and manages the Catskills' the same way; `wilderness.geojson` holds only
 the federal ones. DEC's layer of both ("NYS DEC Lands", `CLASS = 'WILDERNESS'`) says "Secondary
@@ -4889,14 +4913,35 @@ The five levels of support (the owner, 2026-12-23), shown to riders on the help 
 
 - **Level 0:** scheduled.
 - **Level 1:** road ratings, with trails and the like, and 311 links; junctions are estimated.
-- **Level 2:** the transit network, mostly just the schedule, and bikeshare where available.
+- **Level 2:** the transit network, mostly just the schedule, and docked bikeshare where there is one.
+  Every new area comes with both.
 - **Level 3:** rated junctions.
 - **Level 4:** automated closures and transit times.
 
-Start with as much on level 1 as possible and build up as warranted. So a new area needs its 311
-sites before it goes on, and its closure sources only when it goes to level 4 (the owner,
-2026-12-23: "311 at level 1, closures at level 4"). When an area's level or extras change, edit
+The owner, 2026-12-27: "Generally, add every transit system and bikeshare with the map. It's often a
+lot less work than the map itself." So a new area opens at level 2: level 1's work, with every public
+transit timetable and docked bikeshare in it (below). Levels 3 and 4 come later, as warranted. A new
+area needs its 311 sites before it goes on, and its closure sources only when it goes to level 4 (the
+owner, 2026-12-23: "311 at level 1, closures at level 4"). When an area's level or extras change, edit
 `AREAS` in `docs/generator/coverage.py` and rebuild the pages.
+
+**Transit and bikeshare, before an area goes on:**
+
+- List every public system with stops inside the area's outline, not just its state. Add each one
+  whose timetable loads to `src/core/transitdata/systems.json`, with the area's key in `area`, so it
+  stays hidden until the area is served ("Transit schedule", above). Copy the bike rule from the
+  agency's own page. A ban is flagged, never a reason to leave the system out; a bus agency that
+  states no rule is `unclear`; a rail line needs the agency's rule and a color.
+- Leave out, and tell the owner, any that needs a login, has unsettled terms, posts no feed, or keeps
+  its file where the host's robots.txt bars it. Leave out one for members only, one that needs a
+  reservation or a packed bike, and one whose file has ended.
+- Live times go on only where the feed needs no key (or its key is set) and its stop ids are the
+  timetable's. Otherwise the schedule goes on alone.
+- Add each docked bikeshare with a public live feed. The owner's words above are the standing go, so
+  don't ask again for each; but read its feed's terms first, and leave out, and tell the owner, one
+  whose terms are missing or don't allow it (docs/SOURCES.md, "Other bikeshare and e-bike operators").
+- Add their hosts to docs/BETA-RUNBOOK.md ("Outbound hosts") and their lines to docs/SOURCES.md, then
+  time a refresh with the area on (docs/SOURCES.md, "Added 2026-12-27", has the last).
 
 The owner, 2026-12-18: "Make it a standing rule to update closure lists as we expand." Before an
 area goes to level 4, add its closure sources:
@@ -5003,7 +5048,7 @@ wilderness area; it doesn't check the rest.
 - **Other files made per area:** base map, Photon, places, packs and state labels, as the "Joined
   areas" sections above run them; bridges with a rule of their own (`fixtures/crossings/`). On the
   cloud box, launch with `--basemap`.
-- **Transit and bikeshare:** only from level 2.
+- **Transit and bikeshare:** nothing in the build. Both come with every new area, by the steps above.
 - **Ratings:** decide with the owner whether the area is reviewed or stays on the formula; add its
   known roads (`fixtures/known-roads/`).
 
@@ -7833,6 +7878,9 @@ Claude credentials (Workload Identity Federation, above), and is off where the w
   (on there since 2026-12-22; before, `RATED_FACTS_CHECK_OFF` left the agent nothing to rate).
   A level set or Accepted in home's Review stores the live facts on the road's override row,
   which reaches the beta with the map update, so the road is not listed again until they move.
+  Triage (v0.53.0, the owner, 2026-12-27; `core.rerate_triage`): the roads whose level is likeliest
+  to change go first, by what changed, the level now and the length, as measured on the 28,205
+  ways re-rated on 2026-12-24. Roads listed for their Why note alone go last.
   A road whose OpenStreetMap way was edited
   less than `SETTLE_DAYS` (14, our default, unmeasured) ago, or whose edit date cannot be read,
   waits, so a mistaken or vandalised edit has time to be put right first, and is not read again
@@ -7854,7 +7902,12 @@ Claude credentials (Workload Identity Federation, above), and is off where the w
   rows and their own facts (a panel or Review edit's), the rater runs' facts files
   (`fixtures/rated-facts/`, in the api image: the 2026-11-13 re-rate's, and the 2026-11-01
   rating review's, written from the sweep's profiles by `scripts/analysis/review_facts.py`),
-  the agent's exported drafts and own-picks evidence sentences. Class and the `lanes` tag are not in the
+  the agent's exported drafts and own-picks evidence sentences. The facts override files' own groups
+  state are copied to `fixtures/rated-facts/override-groups.json`: run
+  `python scripts/analysis/group_facts.py` after adding such a file (a test says so). Until
+  v0.53.0 those roads were not checked, and the 2026-12-24 re-rate's
+  `rerate-facts-changed-20261224-<n>` rows were compared with the facts of the agent's draft n:
+  1,051 of the 1,391 roads waiting on the beta on 2026-12-27 were listed for that alone. Class and the `lanes` tag are not in the
   live table and stay the rebuild's to compare. The owner, 2026-12-10, on K St NE (re-rated on
   2026-11-13 from facts the next day's data fixes corrected, unnoticed for a month): "If that
   data was fixed a month ago, why is it taking a month to notice?"
@@ -7910,6 +7963,14 @@ Claude credentials (Workload Identity Federation, above), and is off where the w
   the api image carries for this) and the road: its level and the reason it was given, what
   changed, the road panel's facts from the live table, and riders' answers. A second ask, the
   skeptic, checks the answer. Both are blind to agency ratings.
+- **Batches (v0.53.0).** The owner, 2026-12-27: "Also do a batch submission". A night's roads are
+  asked as two batches (Message Batches API, half price; `core.rerate_batch`), one for the raters
+  and one for the skeptics, with the same questions, model and effort as before. The first road of
+  each goes directly, so that the batch finds the brief in the prompt cache; so does a road the
+  batch's model declines. Each batch is looked at every 30 s (our default, unmeasured) until 40 min
+  into the run (`BUDGET_S`). One still out then is kept in the agent's state row (`job`), the run
+  line says "N still being asked about", and the next night goes on with it before it takes new
+  roads. A road ruled on in Review meanwhile is left out.
 - **Drafts.** Each answer is a `RerateDraft` row: `agreed` where the skeptic agrees, `disputed`
   where not, or where the answer could not be loaded (a closed road, or a note over 200
   characters or about a neighbourhood's people). A newer draft supersedes older open ones it
@@ -7917,7 +7978,9 @@ Claude credentials (Workload Identity Federation, above), and is off where the w
   does not answer.
 - **Applied that night (2026-12-22).** The owner: "Let's have it change when that's the case,
   but be logged". Each run applies the agreed drafts (`apply_agreed`; before rating, and again
-  after it while time is left), at most `APPLY_PER_NIGHT` (150, our default, unmeasured), as a
+  after it), 25 to a transaction (`APPLY_AT_ONCE`) and until 48 min into the run
+  (`APPLY_UNTIL_S`; the rest go on the next night), at most `APPLY_PER_NIGHT` (150, our default,
+  unmeasured), as a
   stress edit with no person: the override row's source is `agent`, and the edit is in the
   admin's **Stress edits** history and the audit log. The map, route colors and ranking have it
   at once; the router's costs after the next rebuild or `spot_fix_routers`. A draft waits while the road's facts have
@@ -7933,9 +7996,11 @@ Claude credentials (Workload Identity Federation, above), and is off where the w
   make one. Each gives the road's name or route number, what changed, and the old and new evidence.
   A level kept the same, or put back after a map update, is not a change. A failed post is not tried
   again; the run line says "not posted to Discord".
-- **Caps.** At most `ROADS_PER_NIGHT` (150) roads a night and `MONTH_CAP_USD` ($60) a calendar
-  month, both our defaults, unmeasured. The spend is counted from each answer's own usage at
-  Opus 5.5's list prices and said in the run line, with the month's total. A road whose asks fail
+- **Caps.** At most `ROADS_PER_NIGHT` (150) new roads a night and `MONTH_CAP_USD` ($60) a calendar
+  month, both our defaults, unmeasured, and only as many as the month has $0.02 (`ROAD_USD`) left
+  for: the cost of a road on the beta before batches (599 roads to 2026-12-27). The spend is
+  counted from each answer's own usage at Opus 5.5's list prices, half in a batch, and said in
+  the run line, with the month's total. A road whose asks fail
   is tried again the next night, after three failures behind the others (the run line says how
   many: "failed 3 times or more"). An outage, a refused sign-in or a rate limit is not counted
   against the road.

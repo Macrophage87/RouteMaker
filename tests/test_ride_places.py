@@ -161,6 +161,16 @@ class TestTransitSquares:
         path.write_text(text)
         assert set(ride_places.described(path, DAY)) == {"bikeshare", "rebalance"}
 
+    def test_a_system_whose_area_is_off_the_map_is_not_counted(
+        self, tmp_path, monkeypatch, settings
+    ) -> None:
+        path = schedule(tmp_path / "area.json", [(WINCHESTER, BUS)])
+        name = json.loads(path.read_text())["systems"][BUS]["id"]
+        monkeypatch.setattr(transit, "_areas_of", lambda: {name: "somewhere"})
+        assert not at(ride_places.described(path, DAY), WINCHESTER)["bike"]
+        settings.COVERAGE_JOINED = {"somewhere": {"boxes": ()}}
+        assert at(ride_places.described(path, DAY), WINCHESTER)["bike"]
+
     def test_a_timetable_that_does_not_reach_the_day_is_not_counted(self, tmp_path) -> None:
         path = schedule(tmp_path / "old.json", [(WINCHESTER, BUS)], start="2026-01-01", days=30)
         assert not at(ride_places.described(path, DAY), WINCHESTER)["bike"]

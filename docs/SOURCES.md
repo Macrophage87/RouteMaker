@@ -1355,7 +1355,9 @@ programs were left out because neither has usable terms (the owner, 2026-10-15):
 
 Neither is listed, fetched or shown, and the Layers sheet has no switch for either. Another
 operator is added only once its public GBFS feed and its licence or terms have been read, the owner
-has confirmed them (as for Capital Bikeshare and POGOH), and a section for it is added here with its Credit,
+has confirmed them (as for Capital Bikeshare and POGOH; for a docked system on the map whose terms
+plainly allow display, the owner's go of 2026-12-27, "add every transit system and bikeshare with the
+map", is that), and a section for it is added here with its Credit,
 Dataset and Licence lines; then it is listed with `licensed` set in `core.micromobility`
 (tests/test_micromobility.py holds every licensed operator to its section here). A feed whose terms
 do not allow display stays out.
@@ -2228,16 +2230,23 @@ not used: GRTC (`http://grtcbustracker.com/gtfsrt/trips`, plain HTTP only) and C
 Charlottesville (`https://s3.amazonaws.com/etatransit.gtfs/catpublic.etaspot.net/trip_updates.pb`,
 a vendor's bucket whose stop ids could not be checked against the city's static GTFS).
 
-**Read by the code, used by no system yet** (`src/core/live_readers.py`, `live.kind` and
-`live.urls`): the readers for three agencies outside today's map, each to be put in systems.json
-when its area is added. Checked against the real feeds and timetables on 2026-12-24:
+**SEPTA** (v0.53.0; shown once `pennsylvania-south-jersey` is on the map), credit "Data: SEPTA":
 
-- **SEPTA Regional Rail** (`kind` `septa-rail`):
+- **The M, the trolleys and the buses** (GTFS-realtime, no key):
+  `https://www3.septa.org/gtfsrt/septa-pa-us/Trip/rtTripUpdates.pb`. Read 2026-12-27 at 3 am: every
+  stop id of its 647 buses and 9 trolleys is the timetable's; no M train was running (2026-12-24: 45
+  of 45). The L and the B are not in it, so their times are scheduled.
+- **Regional Rail** (`live.kind` `septa-rail`, `src/core/live_readers.py`; checked 2026-12-24):
   `https://www3.septa.org/api/Arrivals/index.php?station=NAME&results=N`, no key; the station's
   name is sent to SEPTA. What its answers mean is in `core/live_readers.py`. Terms,
   <https://www3.septa.org/developer/>: a "non-exclusive, limited and revocable right to use,
   reproduce and redistribute the Trip Planning Data", no commercial use of SEPTA's trademarks;
-  written for the timetable, with the live answers not named. Credit "Data: SEPTA".
+  written for the timetable, with the live answers not named.
+
+**Read by the code, used by no system yet** (`src/core/live_readers.py`, `live.kind` and
+`live.urls`): the readers for two agencies outside today's map, each to be put in systems.json
+when its area is added. Checked against the real feeds and timetables on 2026-12-24:
+
 - **PATH** (`kind` `path`): `https://www.panynj.gov/bin/portauthority/ridepath.json`. What PATH's
   own site reads; undocumented, and no terms found for it or the timetable. Ask before using it.
   Credit "Data: PATH".
@@ -2252,6 +2261,160 @@ when its area is added. Checked against the real feeds and timetables on 2026-12
   before the subway is added:** we show a feed as live until it is 3 minutes old, and nothing on the
   card says so by itself. The `credit` of the MTA's buses above answers the same terms, so give
   both systems that line, "Data: MTA, may not be real time", not a bare "Data: MTA".
+
+### SEPTA (v0.53.0; shown once `pennsylvania-south-jersey` is on the map)
+
+Six systems from two zips SEPTA posts for apps, <https://www3.septa.org/developer/> (terms above):
+`https://www3.septa.org/developer/google_bus.zip` (the L, B and M, the trolleys and the buses) and
+`https://www3.septa.org/developer/google_rail.zip` (Regional Rail, all 13 lines, Cynwyd's few
+weekday trains included). They run 2026-12-20 to 2027-02-20. Never committed.
+
+- **Bikes**, <https://wwww.septa.org/bikes/> (read 2026-12-27; SEPTA's own address has four w's):
+  - The L: none weekdays 6 to 9 am and 3 to 6 pm. The B and M: up to two a car at any time, on the
+    M at the back.
+  - Regional Rail: none weekdays on trains reaching Center City 6 to 9:30 am or leaving it 4 to
+    6:30 pm. Center City is five stations: Penn Medicine, 30th Street, Suburban, Jefferson and
+    Temple University. Neither ban holds on six holidays.
+  - Buses: the front rack, no motorized bikes.
+  - Trolleys: none. The page says so of the subway-surface lines (the T); for the G and D it is
+    the timetable's `bikes_allowed` and SEPTA's "Trolleys cannot accommodate bikes",
+    <https://wwww.septa.org/news/bike-and-septa-to-work/>.
+  - A barred train is offered with the bike parked at the station, flagged, never left out.
+- **Colors.** The L, B, M and trolleys: the feed's own. Regional Rail: the feed and SEPTA's 2026 map
+  give all 13 lines one slate, so each has its color from SEPTA's own 2019 timetable
+  (<https://github.com/septadev/GTFS/releases/tag/v201909080>; Media/Elwyn's is Media/Wawa's now).
+- **Stop names** leave out SEPTA's code for the side of the corner ("- MBNS", "- 2 FS").
+- **Size** (measured 2026-12-27, cloud machine): the six builds took 21 s of processor time and 182 MB
+  at the most (the buses), of 512 MB allowed; 13,354 stops.
+
+### Added 2026-12-27: the rest of today's map, Pennsylvania and South Jersey (v0.53.0)
+
+The owner, 2026-12-27: "Generally, add every transit system and bikeshare with the map." So every
+public fixed-route system with a loadable timetable goes in, however few its trips: the "at least
+hourly" bar for rail, above, no longer keeps a line out. Still left out: a system that needs a
+reservation or packed bikes, one for members only, one whose timetable has ended or is about to with
+no newer one posted, and one that needs a login or whose terms are not settled. Each feed was
+fetched and built on 2026-12-27; the bike pages were read 2026-12-24. As above, the feeds' terms were not read one by
+one; no host's robots.txt bars the addresses added (read 2026-12-27). "Unclear": no rule was found on the
+agency's own pages, or they refused the cloud (GoPGC, TTA, New River Transit and GET).
+
+**On today's map** (37):
+
+| System | Feed | Bikes, from |
+| --- | --- | --- |
+| GLTC (Greater Lynchburg Transit Company) | `https://gtfs.gltc.cadavl.com/GLTC/GTFS/GTFS_GLTC.zip` | Yes: <https://gltconline.com/bikes-on-buses/>. Use the front bike rack. |
+| Valley Metro (Greater Roanoke Transit Company) | `https://vmgoapp.com/gtfs` | Yes: <https://www.valleymetro.com/rider-resources>. Use the front bike rack. |
+| Blacksburg Transit (Town of Blacksburg) | `https://www.bt4uclassic.org/gtfs/google_transit.zip` | Yes: <https://ridebt.org/bikes-scooters-buses>. Use the front bike rack; no e-bikes. |
+| Radford Transit (City of Radford) | `https://passio3.com/radford/passioTransit/gtfs/google_transit.zip` | Yes: <https://radfordtransit.com/how-to-ride/bikes-on-buses/>. Use the front bike rack. |
+| BRITE (Central Shenandoah Planning District Commission) | `https://data.trilliumtransit.com/gtfs/brite-va-us/brite-va-us.zip` | Yes: <https://www.britebus.org/safety-rider-tips/>. Use the front bike rack. |
+| Suffolk Transit (City of Suffolk) | `https://www.suffolkva.us/DocumentCenter/View/5568/Suffolk-Transit-GTFS` | Yes: <https://www.suffolkva.us/1780/Bike-Rack-Instructions>. Use the front bike rack. |
+| Danville Transit (City of Danville) | `https://data.trilliumtransit.com/gtfs/danville-va-us/danville-va-us.zip` | Unclear: <https://www.danvilleva.gov/508/Mass-Transit>. |
+| Bristol Virginia Transit (City of Bristol, Virginia) | `https://data.trilliumtransit.com/gtfs/bristol-va-us/bristol-va-us.zip` | Unclear: <https://www.bristolva.gov/196/Transit>. |
+| Mountain Lynx (District Three Governmental Cooperative) | `https://data.trilliumtransit.com/gtfs/districtthree-va-us/districtthree-va-us.zip` | Unclear: <https://district-three.org/index.php/public-transit/>. |
+| Pulaski Area Transit (New River Valley Senior Services) | `https://data.trilliumtransit.com/gtfs/pulaski-va-us/pulaski-va-us.zip` | Unclear: <https://www.pulaskitransit.org/>. |
+| Four County Transit (Appalachian Agency for Senior Citizens) | `https://data.trilliumtransit.com/gtfs/fourcounty-va-us/fourcounty-va-us.zip` | Unclear: <https://www.fourcountytransit.org/>. |
+| Graham Transit (Town of Bluefield, Virginia) | `https://data.trilliumtransit.com/gtfs/grahamtransit-va-us/grahamtransit-va-us.zip` | Unclear: <https://www.bluefieldva.org/our_services/transportation.php>. |
+| RADAR (Unified Human Services Transportation Systems) | `https://data.trilliumtransit.com/gtfs/radar-va-us/radar-va-us.zip` | Unclear: <https://radartransit.org/>. |
+| ACTS (Town of Altavista) | `https://data.trilliumtransit.com/gtfs/altavista-va-us/altavista-va-us.zip` | Unclear: <https://www.altavistava.gov/government/town_departments/transportation/index.php>. |
+| Blackstone Area Bus (Town of Blackstone) | `https://data.trilliumtransit.com/gtfs/blackstone-va-us/blackstone-va-us.zip` | Unclear: <https://www.blackstonebus.com/>. |
+| GET (Greensville County) | `https://data.trilliumtransit.com/gtfs/get-va-us/get-va-us.zip` | Unclear: <https://www.greensvillecountyva.gov/index.php/departments/transportation>. |
+| Bay Transit (Bay Aging) | `https://data.trilliumtransit.com/gtfs/baytransit-va-us/baytransit-va-us.zip` | Unclear: <https://baytransit.org/>. |
+| STAR Transit (Accomack-Northampton Transportation District Commission) | `https://data.trilliumtransit.com/gtfs/startransit-va-us/startransit-va-us.zip` | Yes: <https://mystartransit.org/services/>. Outside rack; ask the driver before using it. |
+| Tide Light Rail (Hampton Roads Transit) | `https://gtfs.gohrt.com/gtfs/google_transit.zip` | Yes: <https://gohrt.com/2026/04/pedal-to-a-healthier-you-during-hampton-roads-bike-month-in-may/>. Walk your bike on; use the storage racks. |
+| KRT (Kanawha Valley Regional Transportation Authority) | `https://gtfs.krt.cadavl.com/KRT/GTFS/GTFS_KRT.zip` | Unclear: <https://rideonkrt.com/>. |
+| TTA (Tri-State Transit Authority) | `https://tta-wv.com/tta-gtfs.zip` | Unclear: <https://www.tta-wv.com/>. |
+| Easy Rider (Mid-Ohio Valley Transit Authority) | `https://rapid.nationalrtap.org/GTFSFileManagement/UserUploadFiles/13612/MOVTA.zip` | Yes: <https://easyriderbus.com/bicycle-guide/>. Use the front bike rack. |
+| PVTA (Potomac Valley Transit Authority) | `https://rapid.nationalrtap.org/GTFSFileManagement/UserUploadFiles/12017/feed.zip` | Unclear: <https://www.potomacvalleytransit.org/>. |
+| New River Transit (New River Transit Authority) | `https://passio3.com/beckley/passioTransit/gtfs/google_transit.zip` | Unclear: <https://newrivertransitauthority.org/>. |
+| Bluefield Area Transit (City of Bluefield, West Virginia) | `https://irp.cdn-website.com/5879227c/files/uploaded/GTFS.zip` | Unclear: <https://ridethebatbus.com/>. |
+| CENTRA (Central West Virginia Transit Authority) | `https://centrabus.com/centra_google_transit.zip` | Unclear: <https://centrabus.com/>. |
+| FMCTA (Fairmont-Marion County Transit Authority) | `https://fmcta.com/gtfs/google_transit.zip` | Unclear: <https://fmcta.com/>. |
+| Country Roads Transit (Randolph County Senior Center) | `https://countryroadstransit.com/wp-content/uploads/feedCRT.zip` | Unclear: <https://countryroadstransit.com/>. |
+| Here & There Transit (Barbour County Senior Center) | `https://hereandtheretransit.com/GTFS/HereThereGTFS.zip` | Unclear: <https://hereandtheretransit.com/>. |
+| Tri River Transit (Tri River Transit Authority) | `https://passio3.com/tririver/passioTransit/gtfs/google_transit.zip` | Unclear: <https://tririver.org/>. |
+| Harpers Ferry park shuttle (National Park Service) | `https://passio3.com/harpersferry/passioTransit/gtfs/google_transit.zip` | Yes: <https://www.nps.gov/hafe/planyourvisit/gettingaround.htm>. Limited room for bikes; ask the driver. |
+| GoPGC (formerly TheBus; Prince George's County) | `https://gtfs.remix.com/prince_georges_county_md_us.zip` | Unclear: <https://www.princegeorgescountymd.gov/departments-offices/public-works-transportation/metro-and-transportation/prince-georges-countys-gopgc>. |
+| Cecil Transit (Cecil County) | `https://passio3.com/cecil/passioTransit/gtfs/google_transit.zip` | Unclear: <https://www.cecilcountymd.gov/>. |
+| Shore Transit (Tri-County Council for the Lower Eastern Shore) | `https://myride.shoretransit.org/gtfs/google_transit.zip` | None: <https://shoretransit.org/wp-content/uploads/2026/09/432-eff-982026_PrintView.pdf>. No bikes. |
+| Delmarva Community Transit (Delmarva Community Services) | `https://rapid.nationalrtap.org/GTFSFileManagement/UserUploadFiles/13663/dcsdct_gtfs.zip` | Unclear: <https://www.mustbus.org/home>. |
+| DART First State (Delaware Transit Corporation) | `https://dartfirststate.com/RiderInfo/Routes/gtfs_data/dartfirststate_de_us.zip` | Yes: <https://dartfirststate.com/Programs/Bike/index.shtml>. Use the front bike rack; no e-bikes. |
+| TACT (Mid-County Transit Authority (Town and Country Transit)) | `https://tact.rideralerts.com/InfoPoint/GTFS-Zip.ashx` | Yes: <https://www.tactbus.com/faq>. Use the front bike rack. |
+
+**Once `pennsylvania-south-jersey` is served** (14, and SEPTA's six above):
+
+| System | Feed | Bikes, from |
+| --- | --- | --- |
+| PATCO (Port Authority Transit Corporation (DRPA)) | `https://rapid.nationalrtap.org/GTFSFileManagement/UserUploadFiles/13562/PATCO_GTFS.zip` | Yes: <https://www.ridepatco.org/travel/bicycles.html>. Bike area only, turned away when full; no cargo bikes. |
+| ChescoBus (TMACC) | `https://www.modeshift.app/api/v1/0045359e-7cae-4a10-b680-cafe365c6554/transport/gtfs/gtfs.zip` | Yes: <https://tmacc.org/wp-content/uploads/2025/05/SCCOOT_Schedule_0425.pdf>. Use the front bike rack. |
+| PART (Borough of Pottstown) | `https://part.rideralerts.com/InfoPoint/gtfs-zip.ashx` | Yes: <https://pottstownarearapidtransit.com/downloads/PART_BikeRidePolicy.pdf>. Use the front bike rack; no motorized bikes. |
+| BARTA (South Central Transit Authority) | `https://busfinder.bartabus.com/InfoPoint/GTFS-Zip.ashx` | Yes: <https://www.bartabus.com/service-information/bike-rack-information>. Use the front bike rack; no motorized bikes. |
+| Red Rose Transit (South Central Transit Authority) | `https://busfinder.redrosetransit.com/InfoPoint/GTFS-Zip.ashx` | Yes: <https://www.redrosetransit.com/service-information/bike-rack-information>. Use the front bike rack. |
+| Lebanon Transit (County of Lebanon Transit Authority) | `https://realtime.lebanontransit.org/InfoPoint/GTFS-Zip.ashx` | Yes: <https://lebanontransit.org/resources/faqs/>. Use the front bike rack. |
+| rabbittransit (Susquehanna Regional Transportation Authority) | `https://realtime.rabbittransit.org/InfoPoint/GTFS-Zip.ashx` | Yes: <https://www.rabbittransit.org/how-to-ride/bikes-strollers/>. Use the front bike rack. |
+| rabbittransit Capital Region (Susquehanna Regional Transportation Authority) | `https://cat.rideralerts.com/InfoPoint/GTFS-Zip.ashx` | Yes: <https://www.rabbittransit.org/how-to-ride/bikes-strollers/>. Use the front bike rack. |
+| LATS (Lower Anthracite Transit System (Borough of Mount Carmel)) | `https://lats.rideralerts.com/InfoPoint/GTFS-Zip.ashx` | Unclear: <https://www.loweranthracitetransit.com/>. |
+| Amtran (Altoona Metro Transit) | `https://amtran.rideralerts.com/InfoPoint/GTFS-Zip.ashx` | Yes: <https://amtran.org/bicycle-policy>. Use the front bike rack. |
+| ATA (Area Transportation Authority of North Central PA) | `https://rideata.rideralerts.com/InfoPoint/GTFS-Zip.ashx` | Unclear: <https://www.rideata.com/>. |
+| SVSS (Mercer County Regional Council of Governments) | `https://svss.availtec.com/InfoPoint/GTFS-Zip.ashx` | Unclear: <https://mcrcog.com/index.php/site/svss>. |
+| CATA (Crawford Area Transportation Authority) | `https://catabus.rideralerts.com/InfoPoint/GTFS-Zip.ashx` | Unclear: <https://www.catabus.org/>. |
+| The e (Erie Metropolitan Transit Authority) | `https://emta.availtec.com/InfoPoint/GTFS-Zip.ashx` | Yes: <https://ride-the-e.com/programs/bike/>. Use the front bike rack. |
+
+- **Colors.** All from the feeds.
+- **Holidays.** Six feeds run service on holidays the agency's own page says it does not (Valley Metro, RADAR,
+  Tri River Transit, Radford Transit, LATS and BARTA): `no_service` names them. Good Friday (RADAR), Easter
+  (LATS) and Tri River's other days can't be named there. Suffolk Transit, Cecil Transit and ChescoBus also list New Year's Day
+  service; no page of theirs that says otherwise was found.
+- **Dates that run out.** When read, BARTA's timetable ran to 2027-01-02 and rabbittransit Capital Region's to 2026-12-31; both addresses serve whatever is current. GoPGC's, dated
+  2026-11-13, runs to 2027-12-31.
+- **KRT's route 99** is the Holly Jolly Brawley Trolley, a holiday special its file still runs in
+  January: `skip_routes` leaves it out.
+- **Live times** (GTFS-realtime, no key, no published terms). Asked at 3:16 am on 2026-12-27, all answered
+  but only New River Transit had a bus running (its 9 stop ids and 2 trip ids are the
+  timetable's); the others' stop ids all matched on 2026-12-24. HRT's feed, above, has the Tide too.
+  - GLTC: `https://gtfsrt.gltc.cadavl.com/ProfilGtfsRt2_0RSProducer-GLTC/TripUpdate.pb`
+  - Valley Metro: `https://vmgoapp.com/gtfs-rt/tripupdates`
+  - Radford Transit: `https://passio3.com/radford/passioTransit/gtfs/realtime/tripUpdates`
+  - Tide Light Rail: `https://gtfs.gohrt.com/gtfs-rt/TripUpdates.pb`
+  - KRT: `https://gtfsrt.krt.cadavl.com/ProfilGtfsRt2_0RSProducer-KRT/TripUpdate.pb`
+  - New River Transit: `https://passio3.com/beckley/passioTransit/gtfs/realtime/tripUpdates`
+  - Harpers Ferry park shuttle: `https://passio3.com/harpersferry/passioTransit/gtfs/realtime/tripUpdates`
+  - Cecil Transit: `https://passio3.com/cecil/passioTransit/gtfs/realtime/tripUpdates`
+  - Shore Transit: `https://myride.shoretransit.org/gtfs/GTFS_TripUpdates.pb`
+  - TACT: `https://tact.rideralerts.com/InfoPoint/GTFS-Realtime.ashx?Type=TripUpdate`
+  - PART: `https://part.rideralerts.com/InfoPoint/GTFS-Realtime.ashx?Type=TripUpdate` (once its area is on the map)
+  - BARTA: `https://busfinder.bartabus.com/InfoPoint/GTFS-Realtime.ashx?Type=TripUpdate` (once its area is on the map)
+  - Red Rose Transit: `https://busfinder.redrosetransit.com/InfoPoint/GTFS-Realtime.ashx?Type=TripUpdate` (once its area is on the map)
+  - Lebanon Transit: `https://realtime.lebanontransit.org/InfoPoint/GTFS-Realtime.ashx?Type=TripUpdate` (once its area is on the map)
+  - rabbittransit: `https://realtime.rabbittransit.org/InfoPoint/GTFS-Realtime.ashx?Type=TripUpdate` (once its area is on the map)
+  - rabbittransit Capital Region: `https://cat.rideralerts.com/InfoPoint/GTFS-Realtime.ashx?Type=TripUpdate` (once its area is on the map)
+  - LATS: `https://lats.rideralerts.com/InfoPoint/GTFS-Realtime.ashx?Type=TripUpdate` (once its area is on the map)
+  - Amtran: `https://amtran.rideralerts.com/InfoPoint/GTFS-Realtime.ashx?Type=TripUpdate` (once its area is on the map)
+  - ATA: `https://rideata.rideralerts.com/InfoPoint/GTFS-Realtime.ashx?Type=TripUpdate` (once its area is on the map)
+  - SVSS: `https://svss.availtec.com/InfoPoint/GTFS-Realtime.ashx?Type=TripUpdate` (once its area is on the map)
+  - CATA: `https://catabus.rideralerts.com/InfoPoint/GTFS-Realtime.ashx?Type=TripUpdate` (once its area is on the map)
+  - The e: `https://emta.availtec.com/InfoPoint/GTFS-Realtime.ashx?Type=TripUpdate` (once its area is on the map)
+  - Left off: BRITE and Tri River Transit answered with no trips both days, so their ids are
+    unchecked; GoPGC and DART First State need a Swiftly key.
+- **Left out until the owner settles it: NJ TRANSIT.** Its trains, River LINE, Atlantic City Line and
+  buses, and four county shuttles it hosts (SJTA, Atlantic County, Gloucester's Commodore, BurLINK), were
+  built and work. But `content.njtransit.com/robots.txt` disallows everything, and its terms
+  (<https://developer.njtransit.com/terms/>, read 2026-12-27) offer the files to developers who register
+  and agree. They go in once the owner has that account.
+- **Left out: Ocean City's Beach Bus.** Its file is under a folder the town's robots.txt disallows, and no
+  page was found that publishes the link. Ask the town.
+- **Left out, by name and why:** a list of all 528 systems found from Virginia to Maine, with why, is kept with
+  the owner's project files. On today's map: HRT's ferry (the app's shared words for a first ferry are not
+  written; docs/OPERATIONS.md, "Ferries"); Amtrak, FlixBus, Greyhound and the Virginia Breeze
+  (a bike is reserved or packed); Shuttle-UM (its page says some routes need a university ID, and which could not
+  be read); Jaunt CONNECT, OVRTA (Wheeling), Queen Anne's County Ride and Mountain Transit Authority
+  (Summersville), whose files end between 2026-12-31 and 2027-01-10;
+  Chincoteague's Pony Express and the Yorktown Trolley, whose files run their summer and event service every day of
+  the year; Weirton Transit and the
+  Buckwheat Express, whose files have ended; and WVU's PRT, whose site refuses the cloud.
+- **Size** (measured 2026-12-27, a cloud machine, without WMATA's): 88 of the 93 systems of today's map
+  fetched and built in 78 s and stored in 2.1 MB; before these it was 51 of 56, 72 s and 1.7 MB. With
+  Pennsylvania and South Jersey, 107 of 113 in 79 s (67 s of processor time, 200 MB at the most in one
+  process) and 3.2 MB; 66,385 stops.
 
 ### Metro's typical timetable (until WMATA's rail GTFS is built)
 
@@ -2414,7 +2577,10 @@ plan names its source. No key is needed for any of them.
 
 - **The T's stations.** PRT's feed does not say which stations have high platforms. A bike boards
   and leaves only at the stations it names "... STATION" (23 of 51: downtown, the Overbrook and
-  South Hills stations), our stand-in, not PRT's list; the street stops are left out
+  South Hills stations), our stand-in, not PRT's list, and at Washington Junction, which PRT names
+  among its high platforms
+  (<https://www.rideprt.org/about-us/projects-and-programs/high-platform-station-improvement-project/>,
+  read 2026-12-27); the street stops are left out
   (`bike.stations_named`). Where one side of a stop is named "KILLARNEY" and the other "KILLARNEY
   STATION", the two are one station, taking a bike. Midday the Red and Silver Lines run about every 20 minutes, the inclines
   every 15.
@@ -2433,7 +2599,7 @@ harder", and Hagerstown "prohibits it". So a system that bars bikes is in, for w
 Bikeshare + 🚶🚆🚌 (`bike.vehicle` none; Own Bike + 🚆🚌 takes it only with the bike parked at the stop; its stop cards say "No
 bikes"), and a bus agency whose own pages state no bike rule counts as a rack on every bus,
 flagged (`bike.unclear`; its cards say "Bike rule unclear", and a plan with a bike says "Ask the
-driver about bikes."). Rail still needs at least hourly midday service. Feeds were found
+driver about bikes."). Rail still needed at least hourly midday service, until v0.53.0. Feeds were found
 through each agency's site, MDOT MTA's list of Maryland's local systems
 (<https://www.mta.maryland.gov/lots>) and the Mobility Database catalog
 (`https://files.mobilitydatabase.org/feeds_v2.csv`), which led to the agency's own (or its
@@ -2494,18 +2660,16 @@ stated, or e-bikes are allowed (Metrobus, PRT, GRTC, MCAT and CAT say so), and n
 | BTA | No e-bikes. | <https://www.butlertransitauthority.com/Files/Admin/PDFs/Micromobility-Policy.pdf> |
 | IndiGO | No e-bikes. | <https://www.indigobus.com/bike-n-ride> |
 | CamTran | No e-bikes. | <https://www.camtranbus.com/services/rider-services/> |
+| Blacksburg Transit | No e-bikes. | <https://ridebt.org/bikes-scooters-buses> (read 2026-12-24) |
+| DART First State | No e-bikes. | <https://dartfirststate.com/Programs/Bike/pdfs/bikeracks.pdf> (read 2026-12-24) |
+| PATCO | E-bikes up to 750 W and 28 mph (45 km/h), UL-listed battery only. | <https://www.ridepatco.org/travel/bicycles.html> (read 2026-12-24) |
+| PART | No motorized bikes. | <https://pottstownarearapidtransit.com/downloads/PART_BikeRidePolicy.pdf> (read 2026-12-24) |
+| BARTA | No motorized bikes. | <https://www.bartabus.com/service-information/bike-rack-information> (read 2026-12-24) |
 
-- **Not added.** Prince George's GoPGC (formerly TheBus): MDOT MTA's list still points at a
-  Trillium address that is now empty, and no other feed was found (the county's pages refused the
-  cloud); racks were going on in 2015 (the owner's Washington Post link), no county rule was
-  found: unclear, so it goes in once a feed turns up. Queen Anne's County Ride: its feed holds 10
-  trips and ends 2026-12-31. Fairmont (FMCTA): no feed and no rule found. Demand-response services
-  (Charlotte County, Garrett, Jaunt's, CORTRAN) are not timetabled. HRT's ferry: none is
-  installed yet (docs/OPERATIONS.md, "Ferries"). Cecil, Shore and Ocean City are east of the map,
-  and Miami-Dade's buses do not  reach it.
-- **Outside the map.** Norfolk's Tide, Roanoke's Valley Metro, Blacksburg Transit and Lynchburg's
-  GLTC have no stop in the map's areas, so they are left out until their area is built.
-  IndiGO and CamTran stay: each has stops inside (Blairsville, Windber).
+- **Not added** (2026-12-18). Demand-response services (Charlotte County, Garrett, Jaunt's, CORTRAN)
+  are not timetabled. Miami-Dade's buses do not reach the map. The systems first left out as past
+  the map's edge or without a feed (GoPGC, Fairmont, Cecil, Shore Transit, the Tide,
+  Roanoke, Blacksburg, Lynchburg) came in v0.53.0 ("Added 2026-12-27", above).
 
 ### Limits
 

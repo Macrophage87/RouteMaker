@@ -342,6 +342,7 @@ def test_a_bus_stop_named_with_a_plus_is_said_as_two_streets() -> None:
         "OAK BLVD & ELM RD opp nb": "Oak Blvd & Elm Rd",
         "Oak Ave & Elm St fs sb": "Oak Ave & Elm St",
     }
+    said["Clothier, call 304-824-2944 for a 3/4 mile deviation"] = "Clothier"  # Tri River's
     assert {name: transit.bus_stop_name(name) for name in said} == said
 
 

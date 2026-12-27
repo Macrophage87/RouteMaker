@@ -141,8 +141,9 @@ LIVE = f"""<h2 id="live">Live and transit data</h2>
 <tr><th scope="row"><a href="https://developer.wmata.com/">WMATA</a></th><td>Metro and Metrobus timetables, arrivals, incidents, elevator outages</td><td><a href="https://developer.wmata.com/license">Transit Data Terms of Use</a></td></tr>
 <tr><th scope="row"><a href="https://www.mta.maryland.gov/developer-resources">Maryland Transit Administration</a></th><td>MARC, Light RailLink, Metro SubwayLink, LocalLink and Commuter Bus timetables; MARC's live arrivals</td><td><a href="https://www.mta.maryland.gov/terms-conditions">MTA terms</a></td></tr>
 <tr><th scope="row"><a href="https://www.vre.org/">Virginia Railway Express</a></th><td>VRE timetables and live arrivals</td><td>VRE developer terms</td></tr>
-<tr><th scope="row"><a href="https://github.com/Macrophage87/RouteMaker/blob/v{VERSION}/docs/SOURCES.md#added-2026-12-18-the-bus-agencies-and-pittsburghs-rail">Bus agencies and Pittsburgh Regional Transit</a></th><td>Bus, light rail
-and incline timetables, live arrivals where the agency publishes them, and bike rules; each plan names its
+<tr><th scope="row"><a href="https://www3.septa.org/developer/">SEPTA</a></th><td>Subway, trolley, bus and Regional Rail timetables and live arrivals, once the Philadelphia area is on the map</td><td><a href="https://www3.septa.org/developer/">SEPTA's developer terms</a></td></tr>
+<tr><th scope="row"><a href="https://github.com/Macrophage87/RouteMaker/blob/v{VERSION}/docs/SOURCES.md#added-2026-12-18-the-bus-agencies-and-pittsburghs-rail">Bus agencies, Pittsburgh Regional Transit, Hampton Roads Transit and, once the Philadelphia area is on the map, PATCO</a></th><td>Bus, light rail,
+subway and incline timetables, live arrivals where the agency publishes them, and bike rules; each plan names its
 agency</td><td>Each agency's own; not yet read one by one</td></tr>
 <tr><th scope="row"><a href="https://snow.dc.gov/">DC DPW plow routes and DDOT snow conditions</a></th><td>Which
 DC streets the plows have finished in a storm</td><td>Public map service, no license stated</td></tr>

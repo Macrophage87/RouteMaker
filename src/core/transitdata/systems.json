@@ -1,5 +1,5 @@
 {
-  "about": "The transit systems the transit ride types use (core.transit), each from its own static GTFS, fetched and compacted every few days by the worker (core.transit_refresh; docs/OPERATIONS.md, 'Transit schedule'): a new agency is one more entry here. The feeds and the schedule built from them are not committed (docs/SOURCES.md), but for LeeTran's, in seeds/: its site refuses servers. `bike.vehicle`: all = every trip takes a bike; trip = only trips with GTFS bikes_allowed 1; offpeak = every trip outside weekday rush (06:00-09:30, 15:00-19:00); none = no bike by the agency's own rule: walk + transit still takes it, and a rider may park the bike and ride (the owner, 2026-12-18: \"there's options that don't require bikes, like walk plus transit\"). `bike.ebike`: the agency's own page bans or limits e-bikes, in one short line with its source (read 2026-12-25; core.transit.ebike_notes says it on a trip that takes an own e-bike aboard; nothing where the page says nothing). `bike.bans` (core.transit_bans, whose docstring has the keys): when and which way bikes are barred, by day, hours, route and direction, from the agency's own page; `rule` then says it in a line, shown on the stations' cards. SEPTA's feed marks its barred trips bikes_allowed 2 and every other trip 0, never 1, so `trip` would bar every train, and some trips it marks 2 its page allows: its rule belongs in `bans` with `vehicle` all. Where any of these keeps a bike off, Own Bike + transit may offer the trip with the bike parked at the station, flagged (the owner, 2026-12-24). `bike.unclear`: a bus agency whose own pages state no bike rule, taken as a bike on the rack (the owner, 2026-12-18: \"It's very rare to have transit not include bikes\"); its stops' cards say \"Bike rule unclear\". `bike.station`: elevator = the map's Metro elevators (WMATA); station = every station of the system (the owner, 2026-10-12: \"I believe all stations have ways to board with either ramps or elevators. Most people can carry bikes up and down stairs in a pinch.\"); any = a bus stop at the curb. `mode`: metro, rail, light-rail, subway, bus or ferry (core.transit.TRANSIT_MODES; an unknown one is read as rail). A ferry's docks are kept as stations: on the map from the rail stations' zooms with a mark of their own, 2 min to board and to get off, and its `bike.rule` is the only word said about the bike. `words` names a vehicle in a step: {route} is the route's name. `route_name`: long = a route is named by GTFS route_long_name first (\"Fredericksburg Line\", not VRE's short name \"2\"); line = named from the long name's first part (MARC's \"PENN - WASHINGTON\" is \"Penn Line\": every MARC route's short name is \"MARC\"). `idle_notes`: say plainly when a route near the trip has no service at that time. `route_types`: only routes of these GTFS route types, where one agency's feed holds several systems (PRT's buses, the T and its inclines share one zip, fetched once). `bike.no_routes`: the routes whose vehicles carry no bike by the agency's rule, matched in full against the route's short name (their trips stay for walking). `skip_routes`: routes of the feed that no rider can take, matched the same way and left out (Fairfax Connector's test routes). `no_service`: holidays the agency does not run on by its own page (`source`), whatever its feed says (scripts/build_transit_schedule.py HOLIDAYS). `colors` (with `colors_source`: the agency's page, or \"our pick\" where it publishes none): a rail line's color by name where the feed's route_color gives none; every rail line has one (the owner, 2026-12-20: \"Each line should have a color\"; tests/test_transit_systems.py FEED_LINES). Track lines are never drawn. `live`: the agency's GTFS-realtime TripUpdates feed (`url`; `key_env` and `key_header` where it needs a key, off until the host sets it; `credit`, said with its live times; `urls`: more addresses of the same system; `kind`: `septa-rail` or `path` where the answer is not GTFS-realtime (core.live_readers)), read while a stop's card is open (core.live_arrivals; the owner, 2026-12-20: \"When pressing the bus stop, look up the live data\"; docs/SOURCES.md has each feed's terms). `bike.stations_named`: a bike boards and leaves only at stations whose GTFS name this finds on either side's platform (the T: high platforms only). Rail is listed where the agency's own rule lets a bike on and service is reasonably frequent (our judgment, not measured; the owner, 2026-12-18: rail \"if they allow bikes and have reasonable headways\"); every fixed-route bus agency with a current feed and stops in the map's areas (the owner: \"Do all the busses too\"), with its bike rule, none, or unclear.",
+  "about": "The transit systems the transit ride types use (core.transit), each from its own static GTFS, fetched and compacted every few days by the worker (core.transit_refresh; docs/OPERATIONS.md, 'Transit schedule'): a new agency is one more entry here. The feeds and the schedule built from them are not committed (docs/SOURCES.md), but for LeeTran's, in seeds/: its site refuses servers. `bike.vehicle`: all = every trip takes a bike; trip = only trips with GTFS bikes_allowed 1; offpeak = every trip outside weekday rush (06:00-09:30, 15:00-19:00); none = no bike by the agency's own rule: walk + transit still takes it, and a rider may park the bike and ride (the owner, 2026-12-18: \"there's options that don't require bikes, like walk plus transit\"). `bike.ebike`: the agency's own page bans or limits e-bikes, in one short line with its source (read 2026-12-25; core.transit.ebike_notes says it on a trip that takes an own e-bike aboard; nothing where the page says nothing). `bike.bans` (core.transit_bans, whose docstring has the keys): when and which way bikes are barred, by day, hours, route and direction, from the agency's own page; `rule` then says it in a line, shown on the stations' cards. `area`: the joined map area (config/areas) a system belongs to, where it was added before that area is served: until RM_COVERAGE_AREAS names it, the system is not fetched, stored or shown (core.transit.off_map). SEPTA's feed marks its barred trips bikes_allowed 2 and every other trip 0, never 1, so `trip` would bar every train, and some trips it marks 2 its page allows: its rule is in `bans` with `vehicle` all. Where any of these keeps a bike off, Own Bike + transit may offer the trip with the bike parked at the station, flagged (the owner, 2026-12-24). `bike.unclear`: a bus agency whose own pages state no bike rule, taken as a bike on the rack (the owner, 2026-12-18: \"It's very rare to have transit not include bikes\"); its stops' cards say \"Bike rule unclear\". `bike.station`: elevator = the map's Metro elevators (WMATA); station = every station of the system (the owner, 2026-10-12: \"I believe all stations have ways to board with either ramps or elevators. Most people can carry bikes up and down stairs in a pinch.\"); any = a bus stop at the curb. `mode`: metro, rail, light-rail, subway, bus or ferry (core.transit.TRANSIT_MODES; an unknown one is read as rail). A ferry's docks are kept as stations: on the map from the rail stations' zooms with a mark of their own, 2 min to board and to get off, and its `bike.rule` is the only word said about the bike. `words` names a vehicle in a step: {route} is the route's name. `route_name`: long = a route is named by GTFS route_long_name first (\"Fredericksburg Line\", not VRE's short name \"2\"); line = named from the long name's first part (MARC's \"PENN - WASHINGTON\" is \"Penn Line\": every MARC route's short name is \"MARC\"). `idle_notes`: say plainly when a route near the trip has no service at that time. `route_types`: only routes of these GTFS route types, where one agency's feed holds several systems (PRT's buses, the T and its inclines share one zip, fetched once). `bike.no_routes`: the routes whose vehicles carry no bike by the agency's rule, matched in full against the route's short name (their trips stay for walking). `skip_routes`: routes of the feed that no rider can take, matched the same way and left out (Fairfax Connector's test routes). `no_service`: holidays the agency does not run on by its own page (`source`), whatever its feed says (scripts/build_transit_schedule.py HOLIDAYS). `colors` (with `colors_source`: the agency's page, or \"our pick\" where it publishes none): a rail line's color by name where the feed's route_color gives none, or one for them all (SEPTA's Regional Rail: SEPTA's own colors by line, from its 2019 feed); every rail line has one (the owner, 2026-12-20: \"Each line should have a color\"; tests/test_transit_systems.py FEED_LINES). Track lines are never drawn. `live`: the agency's GTFS-realtime TripUpdates feed (`url`; `key_env` and `key_header` where it needs a key, off until the host sets it; `credit`, said with its live times; `urls`: more addresses of the same system; `kind`: `septa-rail` or `path` where the answer is not GTFS-realtime (core.live_readers)), read while a stop's card is open (core.live_arrivals; the owner, 2026-12-20: \"When pressing the bus stop, look up the live data\"; docs/SOURCES.md has each feed's terms). `bike.stations_named`: a bike boards and leaves only at stations whose GTFS name this finds on either side's platform (the T: high platforms only). Every public fixed-route system with a current feed is listed, rail and bus, however few its trips (the owner, 2026-12-27: \"add every transit system and bikeshare with the map\"), but those that need a reservation, a packed bike or a login. Each has its bike rule, none, or unclear.",
   "systems": [
     {
       "id": "wmata-rail",
@@ -57,7 +57,7 @@
       "bike": {
         "vehicle": "all",
         "station": "station",
-        "rule": "Ride in the car marked for bikes.",
+        "rule": "Bring two bungee cords; ride in a car marked for bikes.",
         "source": "https://www.mta.maryland.gov/MARCbikes",
         "ebike": {"rule": "E-bikes up to 50 lb (23 kg) only.", "source": "https://www.mta.maryland.gov/bike"}
       },
@@ -388,7 +388,7 @@
       "bike": {
         "vehicle": "all",
         "station": "station",
-        "stations_named": "STATION$",
+        "stations_named": "STATION$|^WASHINGTON JUNCTION$",
         "rule": "High-platform stations only; use the wheelchair space.",
         "source": "https://www.rideprt.org/Services/bikes/"
       },
@@ -1085,6 +1085,1244 @@
       },
       "credit": "Collier Area Transit GTFS (scheduled times)",
       "live": {"url": "https://gtfsrt.cat.cadavl.com/ProfilGtfsRt2_0RSProducer-CAT/TripUpdate.pb", "credit": "Data: Collier Area Transit", "terms": "https://www.ridecat.com/"}
+    },
+    {
+      "id": "septa-metro-l",
+      "name": "SEPTA L",
+      "operator": "SEPTA",
+      "area": "pennsylvania-south-jersey",
+      "mode": "subway",
+      "words": "SEPTA {route}",
+      "idle_notes": false,
+      "feed": {"file": "septa-bus-gtfs.zip", "url": "https://www3.septa.org/developer/google_bus.zip"},
+      "route_types": [1],
+      "skip_routes": "B[0-9]|M[0-9]",
+      "bike": {
+        "vehicle": "all",
+        "station": "station",
+        "rule": "No bikes weekdays 6-9 am or 3-6 pm.",
+        "source": "https://wwww.septa.org/bikes/",
+        "bans": [
+          {"days": ["weekday"], "from": "06:00", "to": "09:00", "except": ["01-01", "memorial-day", "07-04", "labor-day", "thanksgiving", "12-25"]},
+          {"days": ["weekday"], "from": "15:00", "to": "18:00", "except": ["01-01", "memorial-day", "07-04", "labor-day", "thanksgiving", "12-25"]}
+        ]
+      },
+      "credit": "SEPTA GTFS (scheduled times)"
+    },
+    {
+      "id": "septa-metro-b",
+      "name": "SEPTA B",
+      "operator": "SEPTA",
+      "area": "pennsylvania-south-jersey",
+      "mode": "subway",
+      "words": "SEPTA {route}",
+      "idle_notes": false,
+      "feed": {"file": "septa-bus-gtfs.zip", "url": "https://www3.septa.org/developer/google_bus.zip"},
+      "route_types": [1],
+      "skip_routes": "L[0-9]|M[0-9]",
+      "bike": {
+        "vehicle": "all",
+        "station": "station",
+        "rule": "At most 2 bikes a car.",
+        "source": "https://wwww.septa.org/bikes/"
+      },
+      "colors": {"B1": "#F26100", "B2": "#F26100", "B3": "#F26100"},
+      "colors_source": "https://www3.septa.org/developer/",
+      "credit": "SEPTA GTFS (scheduled times)"
+    },
+    {
+      "id": "septa-metro-m",
+      "name": "SEPTA M",
+      "operator": "SEPTA",
+      "area": "pennsylvania-south-jersey",
+      "mode": "rail",
+      "words": "SEPTA {route}",
+      "idle_notes": false,
+      "feed": {"file": "septa-bus-gtfs.zip", "url": "https://www3.septa.org/developer/google_bus.zip"},
+      "route_types": [1],
+      "skip_routes": "B[0-9]|L[0-9]",
+      "bike": {
+        "vehicle": "all",
+        "station": "station",
+        "rule": "At most 2 bikes a car, at the back.",
+        "source": "https://wwww.septa.org/bikes/"
+      },
+      "credit": "SEPTA GTFS (scheduled times)",
+      "live": {"url": "https://www3.septa.org/gtfsrt/septa-pa-us/Trip/rtTripUpdates.pb", "credit": "Data: SEPTA", "terms": "https://www3.septa.org/developer/"}
+    },
+    {
+      "id": "septa-trolley",
+      "name": "SEPTA Trolley",
+      "operator": "SEPTA",
+      "area": "pennsylvania-south-jersey",
+      "mode": "light-rail",
+      "words": "SEPTA {route}",
+      "idle_notes": false,
+      "feed": {"file": "septa-bus-gtfs.zip", "url": "https://www3.septa.org/developer/google_bus.zip"},
+      "route_types": [0],
+      "bike": {
+        "vehicle": "none",
+        "station": "station",
+        "rule": "No bikes.",
+        "source": "https://wwww.septa.org/news/bike-and-septa-to-work/"
+      },
+      "credit": "SEPTA GTFS (scheduled times)",
+      "live": {"url": "https://www3.septa.org/gtfsrt/septa-pa-us/Trip/rtTripUpdates.pb", "credit": "Data: SEPTA", "terms": "https://www3.septa.org/developer/"}
+    },
+    {
+      "id": "septa-bus",
+      "name": "SEPTA Bus",
+      "operator": "SEPTA",
+      "area": "pennsylvania-south-jersey",
+      "mode": "bus",
+      "words": "SEPTA bus {route}",
+      "idle_notes": false,
+      "feed": {"file": "septa-bus-gtfs.zip", "url": "https://www3.septa.org/developer/google_bus.zip"},
+      "route_types": [3, 11],
+      "bike": {
+        "vehicle": "all",
+        "station": "any",
+        "rule": "Use the front bike rack.",
+        "source": "https://wwww.septa.org/bikes/",
+        "ebike": {"rule": "No motorized bikes.", "source": "https://wwww.septa.org/bikes/"}
+      },
+      "credit": "SEPTA GTFS (scheduled times)",
+      "live": {"url": "https://www3.septa.org/gtfsrt/septa-pa-us/Trip/rtTripUpdates.pb", "credit": "Data: SEPTA", "terms": "https://www3.septa.org/developer/"}
+    },
+    {
+      "id": "septa-regional-rail",
+      "name": "SEPTA Regional Rail",
+      "operator": "SEPTA",
+      "area": "pennsylvania-south-jersey",
+      "mode": "rail",
+      "words": "the {route}",
+      "route_name": "long",
+      "idle_notes": true,
+      "feed": {"file": "septa-rail-gtfs.zip", "url": "https://www3.septa.org/developer/google_rail.zip"},
+      "bike": {
+        "vehicle": "all",
+        "station": "station",
+        "rule": "No bikes weekdays to Center City 6-9:30 am, from it 4-6:30 pm.",
+        "source": "https://wwww.septa.org/bikes/",
+        "bans": [
+          {"days": ["weekday"], "from": "06:00", "to": "09:30", "arriving": ["Penn Medicine Station", "Gray 30th St Station", "Suburban Station", "Jefferson Station", "Temple University"],
+           "except": ["01-01", "memorial-day", "07-04", "labor-day", "thanksgiving", "12-25"]},
+          {"days": ["weekday"], "from": "16:00", "to": "18:30", "leaving": ["Penn Medicine Station", "Gray 30th St Station", "Suburban Station", "Jefferson Station", "Temple University"],
+           "except": ["01-01", "memorial-day", "07-04", "labor-day", "thanksgiving", "12-25"]}
+        ]
+      },
+      "colors": {
+        "Airport Line": "#91456C",
+        "Chestnut Hill East Line": "#94763C",
+        "Chestnut Hill West Line": "#00B4B2",
+        "Cynwyd Line": "#6F549E",
+        "Fox Chase Line": "#FF823D",
+        "Lansdale/Doylestown Line": "#775B49",
+        "Manayunk/Norristown Line": "#EE4C69",
+        "Media/Wawa Line": "#007CC8",
+        "Paoli/Thorndale Line": "#20825C",
+        "Trenton Line": "#F683C9",
+        "Warminster Line": "#F7AF42",
+        "West Trenton Line": "#5D5EBC",
+        "Wilmington/Newark Line": "#8AD16B"
+      },
+      "colors_source": "https://github.com/septadev/GTFS/releases/tag/v201909080",
+      "credit": "SEPTA GTFS (scheduled times)",
+      "live": {"kind": "septa-rail", "url": "https://www3.septa.org/api/Arrivals/index.php", "credit": "Data: SEPTA", "terms": "https://www3.septa.org/developer/"}
+    },
+    {
+      "id": "gltc",
+      "name": "GLTC",
+      "operator": "Greater Lynchburg Transit Company",
+      "mode": "bus",
+      "words": "GLTC {route}",
+      "idle_notes": false,
+      "feed": {
+        "file": "gltc-gtfs.zip",
+        "url": "https://gtfs.gltc.cadavl.com/GLTC/GTFS/GTFS_GLTC.zip"
+      },
+      "bike": {
+        "station": "any",
+        "vehicle": "all",
+        "rule": "Use the front bike rack.",
+        "source": "https://gltconline.com/bikes-on-buses/"
+      },
+      "credit": "GLTC GTFS (scheduled times)",
+      "live": {"url": "https://gtfsrt.gltc.cadavl.com/ProfilGtfsRt2_0RSProducer-GLTC/TripUpdate.pb", "credit": "Data: GLTC", "terms": "https://gltconline.com/"}
+    },
+    {
+      "id": "valley-metro-roanoke",
+      "name": "Valley Metro",
+      "operator": "Greater Roanoke Transit Company",
+      "mode": "bus",
+      "words": "Valley Metro {route}",
+      "idle_notes": false,
+      "feed": {
+        "file": "valley-metro-roanoke-gtfs.zip",
+        "url": "https://vmgoapp.com/gtfs"
+      },
+      "bike": {
+        "station": "any",
+        "vehicle": "all",
+        "rule": "Use the front bike rack.",
+        "source": "https://www.valleymetro.com/rider-resources"
+      },
+      "no_service": {
+        "days": ["New Year's Day", "Memorial Day", "July 4", "Labor Day", "Thanksgiving", "Christmas"],
+        "source": "https://www.valleymetro.com/ride-valley-metro"
+      },
+      "credit": "Valley Metro GTFS (scheduled times)",
+      "live": {"url": "https://vmgoapp.com/gtfs-rt/tripupdates", "credit": "Data: Valley Metro", "terms": "https://www.valleymetro.com/"}
+    },
+    {
+      "id": "blacksburg-transit",
+      "name": "Blacksburg Transit",
+      "operator": "Town of Blacksburg",
+      "mode": "bus",
+      "words": "Blacksburg Transit {route}",
+      "idle_notes": false,
+      "feed": {
+        "file": "blacksburg-transit-gtfs.zip",
+        "url": "https://www.bt4uclassic.org/gtfs/google_transit.zip"
+      },
+      "bike": {
+        "station": "any",
+        "vehicle": "all",
+        "rule": "Use the front bike rack; no e-bikes.",
+        "source": "https://ridebt.org/bikes-scooters-buses",
+        "ebike": {"rule": "No e-bikes.", "source": "https://ridebt.org/bikes-scooters-buses"}
+      },
+      "credit": "Blacksburg Transit GTFS (scheduled times)"
+    },
+    {
+      "id": "radford-transit",
+      "name": "Radford Transit",
+      "operator": "City of Radford",
+      "mode": "bus",
+      "words": "Radford Transit {route}",
+      "idle_notes": false,
+      "feed": {
+        "file": "radford-transit-gtfs.zip",
+        "url": "https://passio3.com/radford/passioTransit/gtfs/google_transit.zip"
+      },
+      "bike": {
+        "station": "any",
+        "vehicle": "all",
+        "rule": "Use the front bike rack.",
+        "source": "https://radfordtransit.com/how-to-ride/bikes-on-buses/"
+      },
+      "no_service": {
+        "days": ["New Year's Day", "Memorial Day", "July 4", "Thanksgiving", "Christmas"],
+        "source": "https://radfordtransit.com/routes/"
+      },
+      "credit": "Radford Transit GTFS (scheduled times)",
+      "live": {"url": "https://passio3.com/radford/passioTransit/gtfs/realtime/tripUpdates", "credit": "Data: Radford Transit", "terms": "https://radfordtransit.com/"}
+    },
+    {
+      "id": "brite",
+      "name": "BRITE",
+      "operator": "Central Shenandoah Planning District Commission",
+      "mode": "bus",
+      "words": "BRITE {route}",
+      "idle_notes": false,
+      "feed": {
+        "file": "brite-gtfs.zip",
+        "url": "https://data.trilliumtransit.com/gtfs/brite-va-us/brite-va-us.zip"
+      },
+      "route_name": "long",
+      "bike": {
+        "station": "any",
+        "vehicle": "all",
+        "rule": "Use the front bike rack.",
+        "source": "https://www.britebus.org/safety-rider-tips/"
+      },
+      "credit": "BRITE GTFS (scheduled times)"
+    },
+    {
+      "id": "suffolk-transit",
+      "name": "Suffolk Transit",
+      "operator": "City of Suffolk",
+      "mode": "bus",
+      "words": "Suffolk Transit {route}",
+      "idle_notes": false,
+      "feed": {
+        "file": "suffolk-transit-gtfs.zip",
+        "url": "https://www.suffolkva.us/DocumentCenter/View/5568/Suffolk-Transit-GTFS"
+      },
+      "route_name": "long",
+      "bike": {
+        "station": "any",
+        "vehicle": "all",
+        "rule": "Use the front bike rack.",
+        "source": "https://www.suffolkva.us/1780/Bike-Rack-Instructions"
+      },
+      "credit": "Suffolk Transit GTFS (scheduled times)"
+    },
+    {
+      "id": "danville-transit",
+      "name": "Danville Transit",
+      "operator": "City of Danville",
+      "mode": "bus",
+      "words": "Danville Transit {route}",
+      "idle_notes": false,
+      "feed": {
+        "file": "danville-transit-gtfs.zip",
+        "url": "https://data.trilliumtransit.com/gtfs/danville-va-us/danville-va-us.zip"
+      },
+      "route_name": "long",
+      "bike": {
+        "station": "any",
+        "vehicle": "all",
+        "unclear": true,
+        "rule": "Ask the driver about bikes.",
+        "source": "https://www.danvilleva.gov/508/Mass-Transit"
+      },
+      "credit": "Danville Transit GTFS (scheduled times)"
+    },
+    {
+      "id": "bristol-va-transit",
+      "name": "Bristol Virginia Transit",
+      "operator": "City of Bristol, Virginia",
+      "mode": "bus",
+      "words": "Bristol Virginia Transit {route}",
+      "idle_notes": false,
+      "feed": {
+        "file": "bristol-va-transit-gtfs.zip",
+        "url": "https://data.trilliumtransit.com/gtfs/bristol-va-us/bristol-va-us.zip"
+      },
+      "route_name": "long",
+      "bike": {
+        "station": "any",
+        "vehicle": "all",
+        "unclear": true,
+        "rule": "Ask the driver about bikes.",
+        "source": "https://www.bristolva.gov/196/Transit"
+      },
+      "credit": "Bristol Virginia Transit GTFS (scheduled times)"
+    },
+    {
+      "id": "mountain-lynx",
+      "name": "Mountain Lynx",
+      "operator": "District Three Governmental Cooperative",
+      "mode": "bus",
+      "words": "Mountain Lynx {route}",
+      "idle_notes": false,
+      "feed": {
+        "file": "mountain-lynx-gtfs.zip",
+        "url": "https://data.trilliumtransit.com/gtfs/districtthree-va-us/districtthree-va-us.zip"
+      },
+      "route_name": "long",
+      "bike": {
+        "station": "any",
+        "vehicle": "all",
+        "unclear": true,
+        "rule": "Ask the driver about bikes.",
+        "source": "https://district-three.org/index.php/public-transit/"
+      },
+      "credit": "Mountain Lynx GTFS (scheduled times)"
+    },
+    {
+      "id": "pulaski-area-transit",
+      "name": "Pulaski Area Transit",
+      "operator": "New River Valley Senior Services",
+      "mode": "bus",
+      "words": "Pulaski Area Transit {route}",
+      "idle_notes": false,
+      "feed": {
+        "file": "pulaski-area-transit-gtfs.zip",
+        "url": "https://data.trilliumtransit.com/gtfs/pulaski-va-us/pulaski-va-us.zip"
+      },
+      "route_name": "long",
+      "bike": {
+        "station": "any",
+        "vehicle": "all",
+        "unclear": true,
+        "rule": "Ask the driver about bikes.",
+        "source": "https://www.pulaskitransit.org/"
+      },
+      "credit": "Pulaski Area Transit GTFS (scheduled times)"
+    },
+    {
+      "id": "four-county-transit",
+      "name": "Four County Transit",
+      "operator": "Appalachian Agency for Senior Citizens",
+      "mode": "bus",
+      "words": "Four County Transit {route}",
+      "idle_notes": false,
+      "feed": {
+        "file": "four-county-transit-gtfs.zip",
+        "url": "https://data.trilliumtransit.com/gtfs/fourcounty-va-us/fourcounty-va-us.zip"
+      },
+      "route_name": "long",
+      "bike": {
+        "station": "any",
+        "vehicle": "all",
+        "unclear": true,
+        "rule": "Ask the driver about bikes.",
+        "source": "https://www.fourcountytransit.org/"
+      },
+      "credit": "Four County Transit GTFS (scheduled times)"
+    },
+    {
+      "id": "graham-transit",
+      "name": "Graham Transit",
+      "operator": "Town of Bluefield, Virginia",
+      "mode": "bus",
+      "words": "Graham Transit {route}",
+      "idle_notes": false,
+      "feed": {
+        "file": "graham-transit-gtfs.zip",
+        "url": "https://data.trilliumtransit.com/gtfs/grahamtransit-va-us/grahamtransit-va-us.zip"
+      },
+      "route_name": "long",
+      "bike": {
+        "station": "any",
+        "vehicle": "all",
+        "unclear": true,
+        "rule": "Ask the driver about bikes.",
+        "source": "https://www.bluefieldva.org/our_services/transportation.php"
+      },
+      "credit": "Graham Transit GTFS (scheduled times)"
+    },
+    {
+      "id": "radar",
+      "name": "RADAR",
+      "operator": "Unified Human Services Transportation Systems",
+      "mode": "bus",
+      "words": "RADAR {route}",
+      "idle_notes": false,
+      "feed": {
+        "file": "radar-gtfs.zip",
+        "url": "https://data.trilliumtransit.com/gtfs/radar-va-us/radar-va-us.zip"
+      },
+      "route_name": "long",
+      "bike": {
+        "station": "any",
+        "vehicle": "all",
+        "unclear": true,
+        "rule": "Ask the driver about bikes.",
+        "source": "https://radartransit.org/"
+      },
+      "no_service": {
+        "days": ["New Year's Day", "Memorial Day", "July 4", "Labor Day", "Thanksgiving", "Christmas"],
+        "source": "https://radartransit.org/ridership-information/maury-express/"
+      },
+      "credit": "RADAR GTFS (scheduled times)"
+    },
+    {
+      "id": "altavista-acts",
+      "name": "ACTS",
+      "operator": "Town of Altavista",
+      "mode": "bus",
+      "words": "the ACTS bus",
+      "idle_notes": false,
+      "feed": {
+        "file": "altavista-acts-gtfs.zip",
+        "url": "https://data.trilliumtransit.com/gtfs/altavista-va-us/altavista-va-us.zip"
+      },
+      "route_name": "long",
+      "bike": {
+        "station": "any",
+        "vehicle": "all",
+        "unclear": true,
+        "rule": "Ask the driver about bikes.",
+        "source": "https://www.altavistava.gov/government/town_departments/transportation/index.php"
+      },
+      "credit": "ACTS GTFS (scheduled times)"
+    },
+    {
+      "id": "blackstone-area-bus",
+      "name": "Blackstone Area Bus",
+      "operator": "Town of Blackstone",
+      "mode": "bus",
+      "words": "Blackstone Area Bus {route}",
+      "idle_notes": false,
+      "feed": {
+        "file": "blackstone-area-bus-gtfs.zip",
+        "url": "https://data.trilliumtransit.com/gtfs/blackstone-va-us/blackstone-va-us.zip"
+      },
+      "route_name": "long",
+      "bike": {
+        "station": "any",
+        "vehicle": "all",
+        "unclear": true,
+        "rule": "Ask the driver about bikes.",
+        "source": "https://www.blackstonebus.com/"
+      },
+      "credit": "Blackstone Area Bus GTFS (scheduled times)"
+    },
+    {
+      "id": "greensville-emporia-transit",
+      "name": "GET",
+      "operator": "Greensville County",
+      "mode": "bus",
+      "words": "the GET bus",
+      "idle_notes": false,
+      "feed": {
+        "file": "greensville-emporia-transit-gtfs.zip",
+        "url": "https://data.trilliumtransit.com/gtfs/get-va-us/get-va-us.zip"
+      },
+      "bike": {
+        "station": "any",
+        "vehicle": "all",
+        "unclear": true,
+        "rule": "Ask the driver about bikes.",
+        "source": "https://www.greensvillecountyva.gov/index.php/departments/transportation"
+      },
+      "credit": "GET GTFS (scheduled times)"
+    },
+    {
+      "id": "bay-transit",
+      "name": "Bay Transit",
+      "operator": "Bay Aging",
+      "mode": "bus",
+      "words": "Bay Transit {route}",
+      "idle_notes": false,
+      "feed": {
+        "file": "bay-transit-gtfs.zip",
+        "url": "https://data.trilliumtransit.com/gtfs/baytransit-va-us/baytransit-va-us.zip"
+      },
+      "route_name": "long",
+      "bike": {
+        "station": "any",
+        "vehicle": "all",
+        "unclear": true,
+        "rule": "Ask the driver about bikes.",
+        "source": "https://baytransit.org/"
+      },
+      "credit": "Bay Transit GTFS (scheduled times)"
+    },
+    {
+      "id": "star-transit",
+      "name": "STAR Transit",
+      "operator": "Accomack-Northampton Transportation District Commission",
+      "mode": "bus",
+      "words": "STAR Transit {route}",
+      "idle_notes": false,
+      "feed": {
+        "file": "star-transit-gtfs.zip",
+        "url": "https://data.trilliumtransit.com/gtfs/startransit-va-us/startransit-va-us.zip"
+      },
+      "route_name": "long",
+      "bike": {
+        "station": "any",
+        "vehicle": "all",
+        "rule": "Outside rack; ask the driver before using it.",
+        "source": "https://mystartransit.org/services/"
+      },
+      "credit": "STAR Transit GTFS (scheduled times)"
+    },
+    {
+      "id": "hrt-tide",
+      "name": "Tide Light Rail",
+      "operator": "Hampton Roads Transit",
+      "mode": "light-rail",
+      "words": "the {route}",
+      "idle_notes": true,
+      "feed": {
+        "file": "hrt-gtfs.zip",
+        "url": "https://gtfs.gohrt.com/gtfs/google_transit.zip"
+      },
+      "route_name": "long",
+      "route_types": [0],
+      "bike": {
+        "station": "station",
+        "vehicle": "all",
+        "rule": "Walk your bike on; use the storage racks.",
+        "source": "https://gohrt.com/2026/04/pedal-to-a-healthier-you-during-hampton-roads-bike-month-in-may/"
+      },
+      "credit": "Hampton Roads Transit GTFS (scheduled times)",
+      "live": {"url": "https://gtfs.gohrt.com/gtfs-rt/TripUpdates.pb", "credit": "Data: Hampton Roads Transit", "terms": "https://gohrt.com/"}
+    },
+    {
+      "id": "krt-charleston",
+      "name": "KRT",
+      "operator": "Kanawha Valley Regional Transportation Authority",
+      "mode": "bus",
+      "words": "KRT {route}",
+      "idle_notes": false,
+      "feed": {
+        "file": "krt-charleston-gtfs.zip",
+        "url": "https://gtfs.krt.cadavl.com/KRT/GTFS/GTFS_KRT.zip"
+      },
+      "skip_routes": "99",
+      "bike": {
+        "station": "any",
+        "vehicle": "all",
+        "unclear": true,
+        "rule": "Ask the driver about bikes.",
+        "source": "https://rideonkrt.com/"
+      },
+      "credit": "KRT GTFS (scheduled times)",
+      "live": {"url": "https://gtfsrt.krt.cadavl.com/ProfilGtfsRt2_0RSProducer-KRT/TripUpdate.pb", "credit": "Data: KRT", "terms": "https://rideonkrt.com/"}
+    },
+    {
+      "id": "tta-huntington",
+      "name": "TTA",
+      "operator": "Tri-State Transit Authority",
+      "mode": "bus",
+      "words": "TTA {route}",
+      "idle_notes": false,
+      "feed": {
+        "file": "tta-huntington-gtfs.zip",
+        "url": "https://tta-wv.com/tta-gtfs.zip"
+      },
+      "bike": {
+        "station": "any",
+        "vehicle": "all",
+        "unclear": true,
+        "rule": "Ask the driver about bikes.",
+        "source": "https://www.tta-wv.com/"
+      },
+      "credit": "TTA GTFS (scheduled times)"
+    },
+    {
+      "id": "movta-easy-rider",
+      "name": "Easy Rider",
+      "operator": "Mid-Ohio Valley Transit Authority",
+      "mode": "bus",
+      "words": "Easy Rider {route}",
+      "idle_notes": false,
+      "feed": {
+        "file": "movta-easy-rider-gtfs.zip",
+        "url": "https://rapid.nationalrtap.org/GTFSFileManagement/UserUploadFiles/13612/MOVTA.zip"
+      },
+      "bike": {
+        "station": "any",
+        "vehicle": "all",
+        "rule": "Use the front bike rack.",
+        "source": "https://easyriderbus.com/bicycle-guide/"
+      },
+      "credit": "Easy Rider GTFS (scheduled times)"
+    },
+    {
+      "id": "pvta-potomac-valley",
+      "name": "PVTA",
+      "operator": "Potomac Valley Transit Authority",
+      "mode": "bus",
+      "words": "PVTA {route}",
+      "idle_notes": false,
+      "feed": {
+        "file": "pvta-potomac-valley-gtfs.zip",
+        "url": "https://rapid.nationalrtap.org/GTFSFileManagement/UserUploadFiles/12017/feed.zip"
+      },
+      "route_name": "long",
+      "bike": {
+        "station": "any",
+        "vehicle": "all",
+        "unclear": true,
+        "rule": "Ask the driver about bikes.",
+        "source": "https://www.potomacvalleytransit.org/"
+      },
+      "credit": "PVTA GTFS (scheduled times)"
+    },
+    {
+      "id": "nrta-beckley",
+      "name": "New River Transit",
+      "operator": "New River Transit Authority",
+      "mode": "bus",
+      "words": "New River Transit {route}",
+      "idle_notes": false,
+      "feed": {
+        "file": "nrta-beckley-gtfs.zip",
+        "url": "https://passio3.com/beckley/passioTransit/gtfs/google_transit.zip"
+      },
+      "route_name": "long",
+      "bike": {
+        "station": "any",
+        "vehicle": "all",
+        "unclear": true,
+        "rule": "Ask the driver about bikes.",
+        "source": "https://newrivertransitauthority.org/"
+      },
+      "credit": "New River Transit GTFS (scheduled times)",
+      "live": {"url": "https://passio3.com/beckley/passioTransit/gtfs/realtime/tripUpdates", "credit": "Data: New River Transit", "terms": "https://newrivertransitauthority.org/"}
+    },
+    {
+      "id": "bluefield-area-transit",
+      "name": "Bluefield Area Transit",
+      "operator": "City of Bluefield, West Virginia",
+      "mode": "bus",
+      "words": "Bluefield Area Transit {route}",
+      "idle_notes": false,
+      "feed": {
+        "file": "bluefield-area-transit-gtfs.zip",
+        "url": "https://irp.cdn-website.com/5879227c/files/uploaded/GTFS.zip"
+      },
+      "route_name": "long",
+      "bike": {
+        "station": "any",
+        "vehicle": "all",
+        "unclear": true,
+        "rule": "Ask the driver about bikes.",
+        "source": "https://ridethebatbus.com/"
+      },
+      "credit": "Bluefield Area Transit GTFS (scheduled times)"
+    },
+    {
+      "id": "centra",
+      "name": "CENTRA",
+      "operator": "Central West Virginia Transit Authority",
+      "mode": "bus",
+      "words": "CENTRA {route}",
+      "idle_notes": false,
+      "feed": {
+        "file": "centra-gtfs.zip",
+        "url": "https://centrabus.com/centra_google_transit.zip"
+      },
+      "route_name": "long",
+      "bike": {
+        "station": "any",
+        "vehicle": "all",
+        "unclear": true,
+        "rule": "Ask the driver about bikes.",
+        "source": "https://centrabus.com/"
+      },
+      "credit": "CENTRA GTFS (scheduled times)"
+    },
+    {
+      "id": "fmcta-fairmont",
+      "name": "FMCTA",
+      "operator": "Fairmont-Marion County Transit Authority",
+      "mode": "bus",
+      "words": "FMCTA {route}",
+      "idle_notes": false,
+      "feed": {
+        "file": "fmcta-fairmont-gtfs.zip",
+        "url": "https://fmcta.com/gtfs/google_transit.zip"
+      },
+      "bike": {
+        "station": "any",
+        "vehicle": "all",
+        "unclear": true,
+        "rule": "Ask the driver about bikes.",
+        "source": "https://fmcta.com/"
+      },
+      "credit": "FMCTA GTFS (scheduled times)"
+    },
+    {
+      "id": "country-roads-transit",
+      "name": "Country Roads Transit",
+      "operator": "Randolph County Senior Center",
+      "mode": "bus",
+      "words": "Country Roads Transit {route}",
+      "idle_notes": false,
+      "feed": {
+        "file": "country-roads-transit-gtfs.zip",
+        "url": "https://countryroadstransit.com/wp-content/uploads/feedCRT.zip"
+      },
+      "route_name": "long",
+      "bike": {
+        "station": "any",
+        "vehicle": "all",
+        "unclear": true,
+        "rule": "Ask the driver about bikes.",
+        "source": "https://countryroadstransit.com/"
+      },
+      "credit": "Country Roads Transit GTFS (scheduled times)"
+    },
+    {
+      "id": "here-and-there-transit",
+      "name": "Here & There Transit",
+      "operator": "Barbour County Senior Center",
+      "mode": "bus",
+      "words": "Here & There Transit {route}",
+      "idle_notes": false,
+      "feed": {
+        "file": "here-and-there-transit-gtfs.zip",
+        "url": "https://hereandtheretransit.com/GTFS/HereThereGTFS.zip"
+      },
+      "route_name": "long",
+      "bike": {
+        "station": "any",
+        "vehicle": "all",
+        "unclear": true,
+        "rule": "Ask the driver about bikes.",
+        "source": "https://hereandtheretransit.com/"
+      },
+      "credit": "Here & There Transit GTFS (scheduled times)"
+    },
+    {
+      "id": "tri-river-transit",
+      "name": "Tri River Transit",
+      "operator": "Tri River Transit Authority",
+      "mode": "bus",
+      "words": "Tri River Transit {route}",
+      "idle_notes": false,
+      "feed": {
+        "file": "tri-river-transit-gtfs.zip",
+        "url": "https://passio3.com/tririver/passioTransit/gtfs/google_transit.zip"
+      },
+      "route_name": "long",
+      "bike": {
+        "station": "any",
+        "vehicle": "all",
+        "unclear": true,
+        "rule": "Ask the driver about bikes.",
+        "source": "https://tririver.org/"
+      },
+      "no_service": {
+        "days": ["New Year's Day", "Memorial Day", "July 4", "Labor Day", "Thanksgiving", "Christmas"],
+        "source": "https://tririver.org/rider-guide/"
+      },
+      "credit": "Tri River Transit GTFS (scheduled times)"
+    },
+    {
+      "id": "harpers-ferry-park-shuttle",
+      "name": "Harpers Ferry park shuttle",
+      "operator": "National Park Service",
+      "mode": "bus",
+      "words": "the Harpers Ferry park shuttle",
+      "idle_notes": false,
+      "feed": {
+        "file": "harpers-ferry-park-shuttle-gtfs.zip",
+        "url": "https://passio3.com/harpersferry/passioTransit/gtfs/google_transit.zip"
+      },
+      "route_name": "long",
+      "bike": {
+        "station": "any",
+        "vehicle": "all",
+        "rule": "Limited room for bikes; ask the driver.",
+        "source": "https://www.nps.gov/hafe/planyourvisit/gettingaround.htm"
+      },
+      "credit": "Harpers Ferry park shuttle GTFS (scheduled times)",
+      "live": {"url": "https://passio3.com/harpersferry/passioTransit/gtfs/realtime/tripUpdates", "credit": "Data: Harpers Ferry park shuttle", "terms": "https://www.nps.gov/hafe/"}
+    },
+    {
+      "id": "pgc-thebus",
+      "name": "GoPGC",
+      "operator": "Prince George's County",
+      "mode": "bus",
+      "words": "GoPGC {route}",
+      "idle_notes": false,
+      "feed": {
+        "file": "pgc-thebus-gtfs.zip",
+        "url": "https://gtfs.remix.com/prince_georges_county_md_us.zip"
+      },
+      "bike": {
+        "station": "any",
+        "vehicle": "all",
+        "unclear": true,
+        "rule": "Ask the driver about bikes.",
+        "source": "https://www.princegeorgescountymd.gov/departments-offices/public-works-transportation/metro-and-transportation/prince-georges-countys-gopgc"
+      },
+      "credit": "GoPGC GTFS (scheduled times)"
+    },
+    {
+      "id": "cecil-transit",
+      "name": "Cecil Transit",
+      "operator": "Cecil County",
+      "mode": "bus",
+      "words": "Cecil Transit {route}",
+      "idle_notes": false,
+      "feed": {
+        "file": "cecil-transit-gtfs.zip",
+        "url": "https://passio3.com/cecil/passioTransit/gtfs/google_transit.zip"
+      },
+      "route_name": "long",
+      "bike": {
+        "station": "any",
+        "vehicle": "all",
+        "unclear": true,
+        "rule": "Ask the driver about bikes.",
+        "source": "https://www.cecilcountymd.gov/"
+      },
+      "credit": "Cecil Transit GTFS (scheduled times)",
+      "live": {"url": "https://passio3.com/cecil/passioTransit/gtfs/realtime/tripUpdates", "credit": "Data: Cecil Transit", "terms": "https://www.cecilcountymd.gov/"}
+    },
+    {
+      "id": "shore-transit",
+      "name": "Shore Transit",
+      "operator": "Tri-County Council for the Lower Eastern Shore",
+      "mode": "bus",
+      "words": "Shore Transit {route}",
+      "idle_notes": false,
+      "feed": {
+        "file": "shore-transit-gtfs.zip",
+        "url": "https://myride.shoretransit.org/gtfs/google_transit.zip"
+      },
+      "bike": {
+        "station": "any",
+        "vehicle": "none",
+        "rule": "No bikes.",
+        "source": "https://shoretransit.org/wp-content/uploads/2026/09/432-eff-982026_PrintView.pdf"
+      },
+      "credit": "Shore Transit GTFS (scheduled times)",
+      "live": {"url": "https://myride.shoretransit.org/gtfs/GTFS_TripUpdates.pb", "credit": "Data: Shore Transit", "terms": "https://shoretransit.org/"}
+    },
+    {
+      "id": "delmarva-community-transit",
+      "name": "Delmarva Community Transit",
+      "operator": "Delmarva Community Services",
+      "mode": "bus",
+      "words": "Delmarva Community Transit {route}",
+      "idle_notes": false,
+      "feed": {
+        "file": "delmarva-community-transit-gtfs.zip",
+        "url": "https://rapid.nationalrtap.org/GTFSFileManagement/UserUploadFiles/13663/dcsdct_gtfs.zip"
+      },
+      "bike": {
+        "station": "any",
+        "vehicle": "all",
+        "unclear": true,
+        "rule": "Ask the driver about bikes.",
+        "source": "https://www.mustbus.org/home"
+      },
+      "credit": "Delmarva Community Transit GTFS (scheduled times)"
+    },
+    {
+      "id": "dart-first-state",
+      "name": "DART First State",
+      "operator": "Delaware Transit Corporation",
+      "mode": "bus",
+      "words": "DART {route}",
+      "idle_notes": false,
+      "feed": {
+        "file": "dart-first-state-gtfs.zip",
+        "url": "https://dartfirststate.com/RiderInfo/Routes/gtfs_data/dartfirststate_de_us.zip"
+      },
+      "bike": {
+        "station": "any",
+        "vehicle": "all",
+        "rule": "Use the front bike rack; no e-bikes.",
+        "source": "https://dartfirststate.com/Programs/Bike/index.shtml",
+        "ebike": {"rule": "No e-bikes.", "source": "https://dartfirststate.com/Programs/Bike/pdfs/bikeracks.pdf"}
+      },
+      "credit": "DART First State GTFS (scheduled times)"
+    },
+    {
+      "id": "tact",
+      "name": "TACT",
+      "operator": "Mid-County Transit Authority (Town and Country Transit)",
+      "mode": "bus",
+      "words": "TACT {route}",
+      "idle_notes": false,
+      "feed": {
+        "file": "tact-gtfs.zip",
+        "url": "https://tact.rideralerts.com/InfoPoint/GTFS-Zip.ashx"
+      },
+      "route_name": "long",
+      "bike": {
+        "station": "any",
+        "vehicle": "all",
+        "rule": "Use the front bike rack.",
+        "source": "https://www.tactbus.com/faq"
+      },
+      "credit": "TACT GTFS (scheduled times)",
+      "live": {"url": "https://tact.rideralerts.com/InfoPoint/GTFS-Realtime.ashx?Type=TripUpdate", "credit": "Data: TACT", "terms": "https://www.tactbus.com/"}
+    },
+    {
+      "id": "patco",
+      "name": "PATCO",
+      "operator": "Port Authority Transit Corporation (DRPA)",
+      "area": "pennsylvania-south-jersey",
+      "mode": "subway",
+      "words": "the PATCO Speedline",
+      "idle_notes": true,
+      "feed": {
+        "file": "patco-gtfs.zip",
+        "url": "https://rapid.nationalrtap.org/GTFSFileManagement/UserUploadFiles/13562/PATCO_GTFS.zip"
+      },
+      "route_name": "long",
+      "bike": {
+        "station": "station",
+        "vehicle": "all",
+        "rule": "Bike area only, turned away when full; no cargo bikes.",
+        "source": "https://www.ridepatco.org/travel/bicycles.html",
+        "ebike": {"rule": "E-bikes up to 750 W and 28 mph (45 km/h), UL-listed battery only.", "source": "https://www.ridepatco.org/travel/bicycles.html"}
+      },
+      "credit": "PATCO GTFS (scheduled times)"
+    },
+    {
+      "id": "chescobus",
+      "name": "ChescoBus",
+      "operator": "TMACC",
+      "area": "pennsylvania-south-jersey",
+      "mode": "bus",
+      "words": "ChescoBus {route}",
+      "idle_notes": false,
+      "feed": {
+        "file": "chescobus-gtfs.zip",
+        "url": "https://www.modeshift.app/api/v1/0045359e-7cae-4a10-b680-cafe365c6554/transport/gtfs/gtfs.zip"
+      },
+      "bike": {
+        "station": "any",
+        "vehicle": "all",
+        "rule": "Use the front bike rack.",
+        "source": "https://tmacc.org/wp-content/uploads/2025/05/SCCOOT_Schedule_0425.pdf"
+      },
+      "credit": "ChescoBus GTFS (scheduled times)"
+    },
+    {
+      "id": "part-pottstown",
+      "name": "PART",
+      "operator": "Borough of Pottstown",
+      "area": "pennsylvania-south-jersey",
+      "mode": "bus",
+      "words": "PART {route}",
+      "idle_notes": false,
+      "feed": {
+        "file": "part-pottstown-gtfs.zip",
+        "url": "https://part.rideralerts.com/InfoPoint/gtfs-zip.ashx"
+      },
+      "route_name": "long",
+      "bike": {
+        "station": "any",
+        "vehicle": "all",
+        "rule": "Use the front bike rack; no motorized bikes.",
+        "source": "https://pottstownarearapidtransit.com/downloads/PART_BikeRidePolicy.pdf",
+        "ebike": {"rule": "No motorized bikes.", "source": "https://pottstownarearapidtransit.com/downloads/PART_BikeRidePolicy.pdf"}
+      },
+      "credit": "PART GTFS (scheduled times)",
+      "live": {"url": "https://part.rideralerts.com/InfoPoint/GTFS-Realtime.ashx?Type=TripUpdate", "credit": "Data: PART", "terms": "https://pottstownarearapidtransit.com/"}
+    },
+    {
+      "id": "barta",
+      "name": "BARTA",
+      "operator": "South Central Transit Authority",
+      "area": "pennsylvania-south-jersey",
+      "mode": "bus",
+      "words": "BARTA {route}",
+      "idle_notes": false,
+      "feed": {
+        "file": "barta-gtfs.zip",
+        "url": "https://busfinder.bartabus.com/InfoPoint/GTFS-Zip.ashx"
+      },
+      "bike": {
+        "station": "any",
+        "vehicle": "all",
+        "rule": "Use the front bike rack; no motorized bikes.",
+        "source": "https://www.bartabus.com/service-information/bike-rack-information",
+        "ebike": {"rule": "No motorized bikes.", "source": "https://www.bartabus.com/service-information/bike-rack-information"}
+      },
+      "no_service": {
+        "days": ["New Year's Day", "Christmas"],
+        "source": "https://www.bartabus.com/news-updates/barta-holiday-service-changes-rider-alert"
+      },
+      "credit": "BARTA GTFS (scheduled times)",
+      "live": {"url": "https://busfinder.bartabus.com/InfoPoint/GTFS-Realtime.ashx?Type=TripUpdate", "credit": "Data: BARTA", "terms": "https://www.bartabus.com/"}
+    },
+    {
+      "id": "red-rose-transit",
+      "name": "Red Rose Transit",
+      "operator": "South Central Transit Authority",
+      "area": "pennsylvania-south-jersey",
+      "mode": "bus",
+      "words": "Red Rose Transit {route}",
+      "idle_notes": false,
+      "feed": {
+        "file": "red-rose-transit-gtfs.zip",
+        "url": "https://busfinder.redrosetransit.com/InfoPoint/GTFS-Zip.ashx"
+      },
+      "bike": {
+        "station": "any",
+        "vehicle": "all",
+        "rule": "Use the front bike rack.",
+        "source": "https://www.redrosetransit.com/service-information/bike-rack-information"
+      },
+      "credit": "Red Rose Transit GTFS (scheduled times)",
+      "live": {"url": "https://busfinder.redrosetransit.com/InfoPoint/GTFS-Realtime.ashx?Type=TripUpdate", "credit": "Data: Red Rose Transit", "terms": "https://www.redrosetransit.com/"}
+    },
+    {
+      "id": "lebanon-transit",
+      "name": "Lebanon Transit",
+      "operator": "County of Lebanon Transit Authority",
+      "area": "pennsylvania-south-jersey",
+      "mode": "bus",
+      "words": "Lebanon Transit {route}",
+      "idle_notes": false,
+      "feed": {
+        "file": "lebanon-transit-gtfs.zip",
+        "url": "https://realtime.lebanontransit.org/InfoPoint/GTFS-Zip.ashx"
+      },
+      "route_name": "long",
+      "bike": {
+        "station": "any",
+        "vehicle": "all",
+        "rule": "Use the front bike rack.",
+        "source": "https://lebanontransit.org/resources/faqs/"
+      },
+      "credit": "Lebanon Transit GTFS (scheduled times)",
+      "live": {"url": "https://realtime.lebanontransit.org/InfoPoint/GTFS-Realtime.ashx?Type=TripUpdate", "credit": "Data: Lebanon Transit", "terms": "https://lebanontransit.org/"}
+    },
+    {
+      "id": "rabbittransit",
+      "name": "rabbittransit",
+      "operator": "Susquehanna Regional Transportation Authority",
+      "area": "pennsylvania-south-jersey",
+      "mode": "bus",
+      "words": "rabbittransit {route}",
+      "idle_notes": false,
+      "feed": {
+        "file": "rabbittransit-gtfs.zip",
+        "url": "https://realtime.rabbittransit.org/InfoPoint/GTFS-Zip.ashx"
+      },
+      "bike": {
+        "station": "any",
+        "vehicle": "all",
+        "rule": "Use the front bike rack.",
+        "source": "https://www.rabbittransit.org/how-to-ride/bikes-strollers/"
+      },
+      "credit": "rabbittransit GTFS (scheduled times)",
+      "live": {"url": "https://realtime.rabbittransit.org/InfoPoint/GTFS-Realtime.ashx?Type=TripUpdate", "credit": "Data: rabbittransit", "terms": "https://www.rabbittransit.org/about/developer-resources/"}
+    },
+    {
+      "id": "rabbittransit-capital",
+      "name": "rabbittransit Capital Region",
+      "operator": "Susquehanna Regional Transportation Authority",
+      "area": "pennsylvania-south-jersey",
+      "mode": "bus",
+      "words": "rabbittransit Capital Region {route}",
+      "idle_notes": false,
+      "feed": {
+        "file": "rabbittransit-capital-gtfs.zip",
+        "url": "https://cat.rideralerts.com/InfoPoint/GTFS-Zip.ashx"
+      },
+      "bike": {
+        "station": "any",
+        "vehicle": "all",
+        "rule": "Use the front bike rack.",
+        "source": "https://www.rabbittransit.org/how-to-ride/bikes-strollers/"
+      },
+      "credit": "rabbittransit GTFS (scheduled times)",
+      "live": {"url": "https://cat.rideralerts.com/InfoPoint/GTFS-Realtime.ashx?Type=TripUpdate", "credit": "Data: rabbittransit", "terms": "https://www.rabbittransit.org/about/developer-resources/"}
+    },
+    {
+      "id": "lats",
+      "name": "LATS",
+      "operator": "Lower Anthracite Transit System (Borough of Mount Carmel)",
+      "area": "pennsylvania-south-jersey",
+      "mode": "bus",
+      "words": "LATS {route}",
+      "idle_notes": false,
+      "feed": {
+        "file": "lats-gtfs.zip",
+        "url": "https://lats.rideralerts.com/InfoPoint/GTFS-Zip.ashx"
+      },
+      "route_name": "long",
+      "bike": {
+        "station": "any",
+        "vehicle": "all",
+        "unclear": true,
+        "rule": "Ask the driver about bikes.",
+        "source": "https://www.loweranthracitetransit.com/"
+      },
+      "no_service": {
+        "days": ["New Year's Day", "Memorial Day", "July 4", "Labor Day", "Thanksgiving", "Christmas"],
+        "source": "https://www.loweranthracitetransit.com/holidays"
+      },
+      "credit": "LATS GTFS (scheduled times)",
+      "live": {"url": "https://lats.rideralerts.com/InfoPoint/GTFS-Realtime.ashx?Type=TripUpdate", "credit": "Data: LATS", "terms": "https://www.loweranthracitetransit.com/"}
+    },
+    {
+      "id": "amtran",
+      "name": "Amtran",
+      "operator": "Altoona Metro Transit",
+      "area": "pennsylvania-south-jersey",
+      "mode": "bus",
+      "words": "Amtran {route}",
+      "idle_notes": false,
+      "feed": {
+        "file": "amtran-gtfs.zip",
+        "url": "https://amtran.rideralerts.com/InfoPoint/GTFS-Zip.ashx"
+      },
+      "bike": {
+        "station": "any",
+        "vehicle": "all",
+        "rule": "Use the front bike rack.",
+        "source": "https://amtran.org/bicycle-policy"
+      },
+      "credit": "Amtran GTFS (scheduled times)",
+      "live": {"url": "https://amtran.rideralerts.com/InfoPoint/GTFS-Realtime.ashx?Type=TripUpdate", "credit": "Data: Amtran", "terms": "https://amtran.org/"}
+    },
+    {
+      "id": "ata",
+      "name": "ATA",
+      "operator": "Area Transportation Authority of North Central PA",
+      "area": "pennsylvania-south-jersey",
+      "mode": "bus",
+      "words": "ATA {route}",
+      "idle_notes": false,
+      "feed": {
+        "file": "ata-gtfs.zip",
+        "url": "https://rideata.rideralerts.com/InfoPoint/GTFS-Zip.ashx"
+      },
+      "route_name": "long",
+      "bike": {
+        "station": "any",
+        "vehicle": "all",
+        "unclear": true,
+        "rule": "Ask the driver about bikes.",
+        "source": "https://www.rideata.com/"
+      },
+      "credit": "ATA GTFS (scheduled times)",
+      "live": {"url": "https://rideata.rideralerts.com/InfoPoint/GTFS-Realtime.ashx?Type=TripUpdate", "credit": "Data: ATA", "terms": "https://www.rideata.com/"}
+    },
+    {
+      "id": "shenango-valley",
+      "name": "SVSS",
+      "operator": "Mercer County Regional Council of Governments",
+      "area": "pennsylvania-south-jersey",
+      "mode": "bus",
+      "words": "SVSS {route}",
+      "idle_notes": false,
+      "feed": {
+        "file": "shenango-valley-gtfs.zip",
+        "url": "https://svss.availtec.com/InfoPoint/GTFS-Zip.ashx"
+      },
+      "route_name": "long",
+      "bike": {
+        "station": "any",
+        "vehicle": "all",
+        "unclear": true,
+        "rule": "Ask the driver about bikes.",
+        "source": "https://mcrcog.com/index.php/site/svss"
+      },
+      "credit": "SVSS GTFS (scheduled times)",
+      "live": {"url": "https://svss.availtec.com/InfoPoint/GTFS-Realtime.ashx?Type=TripUpdate", "credit": "Data: SVSS", "terms": "https://mcrcog.com/index.php/site/svss"}
+    },
+    {
+      "id": "cata-crawford",
+      "name": "CATA",
+      "operator": "Crawford Area Transportation Authority",
+      "area": "pennsylvania-south-jersey",
+      "mode": "bus",
+      "words": "CATA {route}",
+      "idle_notes": false,
+      "feed": {
+        "file": "cata-crawford-gtfs.zip",
+        "url": "https://catabus.rideralerts.com/InfoPoint/GTFS-Zip.ashx"
+      },
+      "bike": {
+        "station": "any",
+        "vehicle": "all",
+        "unclear": true,
+        "rule": "Ask the driver about bikes.",
+        "source": "https://www.catabus.org/"
+      },
+      "credit": "CATA GTFS (scheduled times)",
+      "live": {"url": "https://catabus.rideralerts.com/InfoPoint/GTFS-Realtime.ashx?Type=TripUpdate", "credit": "Data: CATA", "terms": "https://www.catabus.org/"}
+    },
+    {
+      "id": "emta-erie",
+      "name": "The e",
+      "operator": "Erie Metropolitan Transit Authority",
+      "area": "pennsylvania-south-jersey",
+      "mode": "bus",
+      "words": "the e {route}",
+      "idle_notes": false,
+      "feed": {
+        "file": "emta-erie-gtfs.zip",
+        "url": "https://emta.availtec.com/InfoPoint/GTFS-Zip.ashx"
+      },
+      "bike": {
+        "station": "any",
+        "vehicle": "all",
+        "rule": "Use the front bike rack.",
+        "source": "https://ride-the-e.com/programs/bike/"
+      },
+      "credit": "The e GTFS (scheduled times)",
+      "live": {"url": "https://emta.availtec.com/InfoPoint/GTFS-Realtime.ashx?Type=TripUpdate", "credit": "Data: The e", "terms": "https://ride-the-e.com/"}
     }
   ]
 }
