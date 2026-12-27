@@ -5384,8 +5384,8 @@ export function RideMode({
                   <>
                   {/* Off the train, the way out of the station to the ride. */}
                   {onwardDone && tripGoesOn && wayOut && <p className="cue-text">{wayOut}</p>}
-                  {/* Everything after the line done: arrived, never the line's end words again. */}
-                  <p className="cue-text">{onwardDone ? (tripGoesOn && rest ? rest.text : arrivedShown(destinationName)) : (trip?.finish?.shown ?? arrivedShown(destinationName))}</p>
+                  {/* Everything after the line done: the ride still to go, planned or not yet; else arrived, never the line's end words again. */}
+                  <p className="cue-text">{onwardDone ? (rest ? rest.text : arrivedShown(destinationName)) : (trip?.finish?.shown ?? arrivedShown(destinationName))}</p>
                   </>
                 )}
                 {/* Off a train, the exit first; then the walk's turns, each with its arrow as a ride's. */}

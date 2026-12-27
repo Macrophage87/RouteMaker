@@ -58,6 +58,10 @@ test("a closure's answer is never asked again by itself: only the rider's press 
     await act(async () => void window.dispatchEvent(new Event("online")));
     await r.go(spot(0, 30), spot(0, 60), 1.3);
     assert.equal(r.rests.length, 1);
+    // Not at the destination: the card says the ride still to go, over its button, never "Arrived".
+    const card = r.screen.container.querySelector(".cue-card")?.textContent ?? "";
+    assert.match(card, /Ride 10 min to your destination\./);
+    assert.doesNotMatch(card, /Arrived/);
   } finally {
     await r.done();
   }
