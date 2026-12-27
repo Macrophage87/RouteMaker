@@ -1150,10 +1150,15 @@ mark for each fact from a record and a hollow one for each estimate (our default
 <li><strong>Details and sources</strong> has the rest: whether bikes are allowed, shoulder, bike lane width and parking beside the lane. Paths and
 trails have no facts.</li>
 <li><strong>Use this spot:</strong> <strong>Set as start</strong>, <strong>Add as stop</strong> (it asks for a name) or
-<strong>Set as end</strong> and, signed in, <strong>Save to Favorites</strong>. Home is set from the Home sheet.</li>
-<li><strong>Street View</strong>, the newest Mapillary photo facing along the road where there is one {c("mapillary_api")}, and <strong>Edit in
-OSM</strong> to fix OpenStreetMap, the map itself {c("osm")}.</li>
-<li><strong>Suggest a change…</strong>: a road's level, a junction, or a hazard on a Mass Ride.</li>
+<strong>Set as end</strong>.</li>
+<li><strong>Photo:</strong> the newest Mapillary one facing along the road, where there is one {c("mapillary_api")}.</li>
+<li><strong>More</strong> has the rest:
+<ul>
+<li><strong>Add note</strong> in Plan and, signed in, <strong>Save to Favorites</strong>. Home is set from the Home sheet.</li>
+<li><strong>Street View</strong>, and <strong>Edit in OSM</strong> to fix OpenStreetMap, the map itself {c("osm")}.</li>
+<li><strong>Suggest a change</strong> to a road's level, <strong>Suggest a junction change</strong>, or <strong>Mark a hazard</strong> on a Mass Ride.</li>
+<li><strong>Log for 311</strong>.</li>
+</ul></li>
 </ul>
 
 """
@@ -1370,7 +1375,7 @@ suggest a fix to the map. Ride links let a group see each other on the map; what
 only the group can read it.</p>
 {fig.USE_RIDELINK}<h3>Suggest a change</h3>
 <ul>
-<li>Press and hold a road (or right-click it), then <strong>Suggest a change…</strong>: a road's
+<li>Press and hold a road (or right-click it), then <strong>More</strong> and what to suggest: a road's
 traffic stress, a junction, or a hazard on a Mass Ride. <strong>The road at the map's center</strong>
 in Reports does the same without the map.</li>
 <li>Nothing changes until an admin reviews it. Admins work through suggestions, closures and hazards in
@@ -1380,7 +1385,7 @@ in Reports does the same without the map.</li>
 <ul>
 <li>During a ride, the <strong>311</strong> button shows all six problems at once: Pothole, Downed tree,
 Vehicle parked in a bike lane, Roadway or bikeway obstructed, Streetlight out and Something else. One tap
-logs it where you are, with no note to type. In Plan, the map's right-click or long-press menu has
+logs it where you are, with no note to type. In Plan, right-click or long-press a road, then <strong>More</strong> and
 <strong>Log for 311</strong>.</li>
 <li>The log is a checklist in Reports, grouped by the 311 website for each place (DC 311 {c("dc311")},
 Montgomery County, Prince George's County, Baltimore and others). Report each one there, then check it

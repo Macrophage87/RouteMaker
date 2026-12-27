@@ -15,7 +15,7 @@ test("the 311 checklist's how-to: the ride's 311 button or holding a road, as th
 });
 
 test("suggesting a change: press and hold on a phone, right-click on a computer, as two steps", () => {
-  const change = "Choose Suggest a change: its traffic stress, a junction or a Mass Ride hazard.";
+  const change = "Choose More, then what to suggest: its traffic stress, a junction or a Mass Ride hazard.";
   assert.deepEqual(suggestSteps(true), ["Press and hold a road.", change]);
   assert.deepEqual(suggestSteps(false), ["Right-click a road.", change]);
 });
