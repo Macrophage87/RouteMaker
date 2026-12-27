@@ -9495,8 +9495,8 @@ docs/OPERATIONS.md, "Transit schedule". The design note is plans/v0.6.0-transit-
   page takes the word from it (`sourceWord`, `lib/departure.ts`), so live times (v0.7) can say
   "live" without new UI.
 - **Times.** A service-day minute is real elapsed time from GTFS's zero (noon less 12 hours), so
-  daylight-saving days are right. From 1 to 5 am both service days are searched (owl trips past
-  27:00 included). Stops without times (not timepoints) are interpolated by the build.
+  daylight-saving days are right. From 11 pm to 5 am both service days are searched (owl trips past
+  27:00, and SEPTA's from 00:00 of the new day). Stops without times (not timepoints) are interpolated by the build.
 - **Router budget.** The direct ride is routed first. Candidate legs are capped at 5 s a call and
   `MAX_ROUTER_CALLS` (eight: three stations each end, the direct ride and walking the whole way),
   and stop 12 s into the request (`api.TRANSIT_CANDIDATES_S`); a refusal, a

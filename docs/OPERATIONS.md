@@ -2659,6 +2659,12 @@ the whole schedule again, so free disk space on the host.
 - **A new agency** is one more entry in systems.json, its host in docs/BETA-RUNBOOK.md ("Outbound
   hosts") and on the server's outbound list, and its line in docs/SOURCES.md. If the help page
   "Where it works" lists it as missing, update `AREAS` in `docs/generator/coverage.py`.
+- **A system of an area not on the map yet** (v0.53.0) has its area's key in systems.json `area`
+  (SEPTA's six: `pennsylvania-south-jersey`). While `RM_COVERAGE_AREAS` does not serve that area,
+  the refresh does not fetch, keep or report it, no alert names it, and nothing of it shows even if
+  a schedule still has it. (The by-hand fetch script below takes every system, whatever the area.) Turned on, it comes with that night's refresh (05:17 UTC), not three days
+  later: "Run it now", above, brings it at once. Its host must be on the server's outbound list
+  first. A system added to systems.json is fetched the next night in the same way.
 - **A site that refuses servers.** LeeTran's (leefl.gov) answers 403 to them. A trimmed copy of its
   timetable is committed in `src/core/transitdata/seeds/`, used when the fetch fails and it runs
   longer than what is held. When the alert says LeeTran is running out, open
@@ -2732,6 +2738,8 @@ metro-typical.json from each line's page (`https://www.wmata.com/ridertools/line
 
 **What the build does.**
 
+- A trip that starts before 3 am of its own service day (SEPTA's owl buses) counts as late night.
+  Before v0.53.0 a pattern with only such trips had no run times, and every plan near it failed.
 - Rail lines follow their tracks (Stephen, 2026-11-04: "Can't you find the shape files for the
   routes?"). The build reads each rail feed's `shapes.txt` and stores each pattern's track, cut at
   its stops; the report says "<system>: N of M patterns follow their track". A feed with no
@@ -4719,6 +4727,11 @@ still show Canada on the base map, with no roads to ride.
 
 Each has its 311 sites and trail land managers; docs/SOURCES.md lists the 311 pages to open by hand
 first. Still needed before the first goes on: its agency road layers and counts (below), and its place files.
+
+**SEPTA comes on with `pennsylvania-south-jersey`** (v0.53.0; "Transit schedule", above). Allow
+`www3.septa.org` for the api and the worker, turn the area on, then run
+`docker compose exec worker ./manage.py refresh_transit_schedule`, or wait for the night's. To check:
+it prints SEPTA's six systems, and Suburban Station's card on a weekday says "live" and "Data: SEPTA".
 
 **New York's own wilderness is not closed yet.** The state bars bikes in the Adirondacks' wilderness
 areas (6 NYCRR 196.7(b)) and manages the Catskills' the same way; `wilderness.geojson` holds only
