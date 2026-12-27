@@ -500,13 +500,7 @@ test("the faint edge is at least a pixel wide each side, not a hairline the anti
   assert.ok(FAINT.edgePx >= 1);
 });
 
-test("the map adds the route's halo between its casing and its sections, coloured by the feature, and the legend draws it too", () => {
-  const mapView = readFileSync(new URL("./MapView.tsx", import.meta.url), "utf8");
-  const at = (id: string) => mapView.indexOf(`id: "${id}"`);
-  assert.ok(at("route-casing") >= 0 && at("route-casing") < at("route-halo") && at("route-halo") < at("route-stress"));
-  const halo = mapView.slice(at("route-halo"), at("route-stress"));
-  assert.match(halo, /"line-color": \["get", "halo"\]/);
-  assert.match(halo, /"line-width": closeIn\(\["coalesce", \["get", "haloWidth"\], ROUTE_HALO_WIDTH\]\)/);
+test("the legend draws the route's halo between its casing and its sections, as the map does (lib/routeLine.test.ts)", () => {
   const legendSource = readFileSync(new URL("./FacilityBreakdown.tsx", import.meta.url), "utf8");
   const casingAt = legendSource.indexOf("stroke={casing}");
   const haloAt = legendSource.indexOf("stroke={row.halo}");

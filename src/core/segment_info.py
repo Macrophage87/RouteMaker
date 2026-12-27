@@ -34,6 +34,7 @@ from pipeline import bus_lanes
 from pipeline.schema import TRAIL_TAGS_COLUMN, validate_schema_name
 from routemaker import (
     agency_lts,
+    bike_space,
     coverage,
     flow,
     hazards,
@@ -196,6 +197,8 @@ ATTR_SOURCES = {
     "baltimore-centerline": "Open Baltimore street centerline",
     "alexandria-transport-streets": "City of Alexandria Transport Streets",
     "fdot-rci": "FDOT Roadway Characteristics Inventory",
+    "fl-lee": "Lee County road centerlines",
+    "fl-sarasota": "Sarasota County street file",
     "vdot": "VDOT posted speed limits and lane inventory",
     "penndot": "PennDOT Roadway Management System",
     "penndot-local": "PennDOT local roads",
@@ -211,6 +214,8 @@ ATTR_SOURCES = {
 }
 # The sources whose speed is the city's record for the street rather than a posted sign.
 CITY_RECORDED = frozenset({"alexandria-transport-streets"})
+# And the county's.
+COUNTY_RECORDED = frozenset({"fl-lee", "fl-sarasota"})
 
 FACILITY_WORDS = {
     "path": "Traffic-free path",
@@ -365,6 +370,8 @@ ACCESS_WORDS = {
 OPTIONAL_COLUMNS = (
     "facility",
     "facility_shown",
+    "bike_space",
+    "separate_bikeway",
     "car_free_when",
     "map_class",
     "road_speed_mph",
@@ -877,7 +884,63 @@ def override_note(row: dict) -> str | None:
         return None
     if row.get("stress_adjustment_id") is None:
         return None
-    return str(note)
+    if gives_group_count(str(note)):
+        # Its own count or estimate stands beside this line, and a group's figure read as a
+        # count that disagrees (the owner, 2026-12-26: "these vehicle counts disagree"): the
+        # road's own facts say why instead.
+        if row.get("volume_aadt") is not None or estimated_traffic(row):
+            if own_evidence_words(row):
+                return None
+    return plain_group_note(str(note))
+
+
+# A note written for a group of like roads gives the group's usual count, not this road's:
+# "Country residential roads, typical counted member about 170 cars a day (VDOT)." Only where
+# its first clause names several roads: one road's own usual count stays as written.
+_SEVERAL_ROADS = re.compile(
+    r"^[^;,.]*\b(?:roads|streets|lanes|routes|pieces|halves|ways)\b(?! each| per)", re.I
+)
+_GROUP_COUNT = re.compile(
+    r"(?: and)?[,;:]?\s+(?:"
+    r"(?:counts on half the miles give a |counted members )?(?:typical|typically|median)"
+    r"(?: counted)?(?: member)?(?: of)?(?: about)? "
+    r"(?P<a>\d[\d,]*(?:,? (?:at most|and up to) \d[\d,]*)?) cars a day(?: where counted)?"
+    r"|about (?P<b>\d[\d,]*) cars a day (?:typical|where counted)"
+    r")\b(?: on part\b)?"
+)
+# The raters' working words in those notes, in a rider's.
+_GROUP_WORDS = (
+    (re.compile(r", \d+% counted(?=\))"), ""),
+    (re.compile(r"\ba few busier members up to (?=\d)"), "a few carry up to "),
+    (re.compile(r"\b(a few|some) ((?:much )?busier) members\b"), r"\1 are \2"),
+    (re.compile(r"\bcounted members\b"), "counted roads"),
+    (
+        re.compile(r"\b(?:quiet typical member|typical member quiet|ordinary members are quiet)\b"),
+        "usually quiet",
+    ),
+    (
+        re.compile(r"\b(?:typical|ordinary) member is a quiet (\w+ (?:road|street))\b"),
+        r"mostly quiet \1s",
+    ),
+    (re.compile(r"\bthe typical member carries\b"), "most carry"),
+    (re.compile(r"\bmost members\b"), "most"),
+)
+
+
+def gives_group_count(note: str) -> bool:
+    return bool(_SEVERAL_ROADS.search(note) and _GROUP_COUNT.search(note))
+
+
+def plain_group_note(note: str) -> str:
+    """A rating note with its group's usual count said as other roads' ("similar counted roads
+    carry about 170 cars a day") and without the raters' word "member"; any other note as is."""
+    if gives_group_count(note):
+        note = _GROUP_COUNT.sub(
+            lambda m: f"; similar counted roads carry about {m['a'] or m['b']} cars a day", note, 1
+        )
+    for found, words in _GROUP_WORDS:
+        note = found.sub(words, note)
+    return note
 
 
 OWN_EVIDENCE_WORDS = "Rated from this road's own evidence"
@@ -1190,9 +1253,12 @@ def _attr(row: dict, key: str) -> str | None:
 
 
 def _speed_how(row: dict) -> str:
-    """How a known speed is known: "posted", or "recorded by the city" where it is
-    Alexandria's street record rather than a sign seen (PLAN.md item 183)."""
-    return "recorded by the city" if _attr(row, "maxspeed") in CITY_RECORDED else "posted"
+    """How a known speed is known: "posted", or "recorded by the city" (Alexandria, PLAN.md
+    item 183) or "by the county" (Lee, Sarasota) where it is a street record, not a sign seen."""
+    source = _attr(row, "maxspeed")
+    if source in COUNTY_RECORDED:
+        return "recorded by the county"
+    return "recorded by the city" if source in CITY_RECORDED else "posted"
 
 
 def lanes_words(row: dict) -> str:
@@ -1288,24 +1354,64 @@ def traffic_rows(row: dict) -> list[dict]:
 CONTRAFLOW_WORDS = ", against the one-way traffic only"
 
 
+# A road's bike lane line where its class is `none`, by `segment.bike_space`
+# (`routemaker.bike_space`), in a few words.
+BIKE_SPACE_WORDS = {
+    bike_space.PROTECTED_ONE_SIDE: "Protected, one side only",
+    bike_space.LANE_ONE_SIDE: "Painted, one side only",
+    bike_space.ONE_SIDE_AND_SEPARATE: "On one side, separate bikeway on the other",
+    bike_space.SEPARATE: "Separate bikeway alongside",
+    bike_space.BUS: "Shared with buses",
+    bike_space.SHARROWS: "Sharrows only",
+    bike_space.SHOULDER: "Shoulder only",
+    bike_space.NONE: "None",
+}
+BIKE_LANE_UNKNOWN = "Not known"
+_ONE_SIDE = (bike_space.PROTECTED_ONE_SIDE, bike_space.LANE_ONE_SIDE)
+
+
+def no_lane_words(row: dict) -> tuple[str, str | None]:
+    """What a road of class `none` has for bikes, as (words, source code): "None" only where a
+    source says none, and BIKE_LANE_UNKNOWN with no source where nothing does (the owner,
+    2026-12-26, on Three Oaks Parkway: a lane our sources lack must not read as none)."""
+    space = row.get("bike_space")
+    if row.get("separate_bikeway") and space in (None, bike_space.SHOULDER, bike_space.NONE):
+        space = bike_space.SEPARATE
+    recorded_none = _attr(row, "bike_none")
+    if space in (None, bike_space.NONE) and recorded_none and "bike_space" in row:
+        return BIKE_SPACE_WORDS[bike_space.NONE], recorded_none
+    if space in BIKE_SPACE_WORDS:
+        # The lanes an agency's record writes; sharrows and the like are OSM's, a shoulder either's.
+        key = "shoulder" if space == bike_space.SHOULDER else "bike"
+        written = space in (*_ONE_SIDE, bike_space.SHOULDER) and _attr(row, key)
+        return BIKE_SPACE_WORDS[space], written if written and written != "default" else "osm"
+    return BIKE_LANE_UNKNOWN, None
+
+
 def riding_rows(row: dict) -> list[dict]:
     rows = []
     facility = row.get("facility")
     shown = row.get("facility_shown")
     if facility in FACILITY_WORDS:
         value = FACILITY_WORDS[facility]
+        source = OSM if row.get("is_trail_class") else _attr_short(row, "bike")[1]
         if shown in FACILITY_WORDS:
             value = FACILITY_WORDS[shown] + CONTRAFLOW_WORDS
         if facility == "none" and row.get("is_trail_class"):
             # A path the classifier does not count as a bike facility: a footway, a
             # sidewalk, a path not open to bicycles. It is not "shared with traffic".
             value = "None: a path not marked for bicycles"
+        elif value == FACILITY_WORDS["none"]:
+            value, code = no_lane_words(row)
+            source = ATTR_SOURCES.get(code) if code else None
+        elif facility == "lane" and not shown and row.get("bike_space") == bike_space.BUFFERED:
+            value = "Painted bike lane with a buffer"
         when = [w for w in row.get("car_free_when") or [] if isinstance(w, str)]
         if when:
             value += (
                 f"; closed to cars at set times ({', '.join(w.replace('_', ' ') for w in when)})"
             )
-        rows.append(_row("Bike facility", value, OSM))
+        rows.append(_row("Bike facility", value, source))
     elif "facility" not in row:
         rows.append(
             _row(
@@ -1907,6 +2013,8 @@ ATTR_SHORT = {
     "baltimore-centerline": "Baltimore City street record",
     "alexandria-transport-streets": "City of Alexandria street record",
     "fdot-rci": "FDOT road record",
+    "fl-lee": "Lee County road record",
+    "fl-sarasota": "Sarasota County road record",
     "vdot": "VDOT road record",
     "penndot": "PennDOT road record",
     "penndot-local": "PennDOT road record",
@@ -1922,13 +2030,9 @@ ATTR_SHORT = {
 CENSUS_URBAN = "U.S. Census urban areas (2020)"
 CENSUS_PEOPLE_JOBS = f"U.S. Census Bureau ({setting.BLOCKS_YEAR} people, {setting.LODES_YEAR} jobs)"
 SETTING_DETAIL = (
-    f"People and homes come from the {setting.BLOCKS_YEAR} Census and jobs from the Census "
-    f"Bureau's {setting.LODES_YEAR} jobs by block ({setting.LODES_VERSION}). They are counted "
-    "within half a mile of this road and shown as the average for a half-mile circle around a "
-    "spot on it. Remote is under 50 people and jobs a square mile, rural under 500, suburban "
-    "under 4,000, urban above that, and a dense core has 25,000 jobs a square mile or more. "
-    "Water counts as empty land, so a shoreline road can read one band lower. This label "
-    "never changes the level."
+    "Counts are for an average half-mile circle (0.8 square miles) along this road. People and "
+    "jobs a square mile: remote under 50, rural under 500, suburban under 4,000, urban above "
+    "that; dense core, 25,000 jobs or more. Water counts as empty land."
 )
 PCI_SOURCE = "DDOT pavement survey"
 PCI_SOURCE_LONG = "DDOT Pavement Condition Index (DC GIS), FY-25 survey"
@@ -1940,6 +2044,7 @@ FACT_USE = {
     "lanes": "Through lanes in one direction, without turn lanes. More lanes rate higher.",
     "facility": "A painted lane rates calmer than mixed traffic. A protected lane or a path is "
     "rated on its own.",
+    "sharrows": "Bike symbols in the traffic lane. No effect on the level.",
     "shoulder": "On a country road a wide shoulder lowers the level.",
     "lane_width": "A narrow painted lane rates higher than a wide one.",
     "parking": "Parked cars beside a painted lane add door and pull-out risk.",
@@ -2000,6 +2105,13 @@ def _assumed_speed(row: dict) -> tuple[float | None, str]:
     return None, "Nothing posted"
 
 
+def may_have_lane(row: dict) -> bool:
+    """Whether an unknown bike lane is worth a line: not on a road closed to bikes, nor on an
+    alley, driveway or parking aisle."""
+    open_ = ACCESS_WORDS.get(row.get("bike_access_reason") or "", (True, ""))[0]
+    return open_ and row.get("map_class") in (None, "road")
+
+
 def _setting_fact(row: dict) -> dict | None:
     """Every road's setting (the owner, 2026-11-13: "We can include setting as something
     for everything", "Setting can have in it people and jobs within a half mile"): the
@@ -2007,11 +2119,11 @@ def _setting_fact(row: dict) -> dict | None:
     area the level reads."""
     urban = row.get("road_urban")
     level_reads = {
-        True: "For the level, this road is urban: it lies inside a Census urban area, where "
-        "the city tables apply.",
-        False: "For the level, this road is rural: it lies outside a Census urban area, so "
-        "the rural table applies, with its own speeds and shoulders.",
-    }.get(urban, "")
+        True: "These bands never change the level, which counts this road as urban: inside a "
+        "Census urban area.",
+        False: "These bands never change the level, which counts this road as rural: outside a "
+        "Census urban area.",
+    }.get(urban, "These bands never change the level.")
     sq_mi = row.get("setting_sq_mi")
     people, jobs = row.get("setting_people"), row.get("setting_jobs")
     if sq_mi and people is not None and jobs is not None:
@@ -2031,9 +2143,8 @@ def _setting_fact(row: dict) -> dict | None:
                 f"{setting.BAND_WORDS[band]}: {near_people} people and {near_jobs} jobs "
                 "within half a mile of a spot here",
                 RECORD,
-                CENSUS_PEOPLE_JOBS,
-                str(setting.BLOCKS_YEAR),
-                f"{SETTING_DETAIL}{homes_words} {level_reads}".strip(),
+                CENSUS_PEOPLE_JOBS,  # names both years itself, so no date
+                detail=f"{SETTING_DETAIL}{homes_words} {level_reads}",
                 input_=urban is not None,
             )
     if urban is None:
@@ -2152,23 +2263,51 @@ def road_facts(row: dict) -> list[dict]:
             )
         )
     facility = row.get("facility_shown") or row.get("facility")
-    # "None" is a record only where a source said so: an agency's street record, or OSM's own
-    # cycleway tags on the way. A way with no bike tags at all has no line: absence is not a
-    # record (the review of e054a670).
-    said_none = (_attr(row, "bike") or "default") != "default"
-    if facility in FACILITY_SHORT and (facility != "none" or said_none):
+    if facility in FACILITY_SHORT:
         short, long = _attr_short(row, "bike")
+        value = FACILITY_SHORT[facility]
+        if facility == "lane" and row.get("bike_space") == bike_space.BUFFERED:
+            value = "Painted, buffered"
         against = " (against traffic only)" if row.get("facility_shown") else ""
         facts.append(
             fact(
                 "facility",
                 "Bike lane",
-                FACILITY_SHORT[facility] + against,
+                value + against,
                 RECORD,
                 short,
                 detail=f"Source: {long}. {FACT_USE['facility']}",
             )
         )
+    elif facility == "none":
+        value, code = no_lane_words(row)
+        use = FACT_USE["sharrows" if row.get("bike_space") == bike_space.SHARROWS else "facility"]
+        if code:
+            facts.append(
+                fact(
+                    "facility",
+                    "Bike lane",
+                    value,
+                    RECORD,
+                    ATTR_SHORT.get(code, OSM),
+                    detail=f"Source: {ATTR_SOURCES.get(code, OSM)}. {use}",
+                    # As before 0.53: a none nobody wrote down on the way is no record of the
+                    # level's, so the evidence line does not count it.
+                    input_=(_attr(row, "bike") or "default") != "default",
+                )
+            )
+        elif may_have_lane(row):
+            facts.append(
+                fact(
+                    "facility",
+                    "Bike lane",
+                    BIKE_LANE_UNKNOWN,
+                    ESTIMATED,
+                    None,
+                    detail="Our sources don't say.",
+                    input_=False,
+                )
+            )
     for line in bus_lane_rows(row):
         facts.append(
             fact(
@@ -2222,7 +2361,6 @@ FACILITY_SHORT = {
     "path": "Traffic-free path",
     "protected": "Protected",
     "lane": "Painted",
-    "none": "None",
 }
 PCI_WORDS = {pavement.GOOD: "Good", pavement.FAIR: "Fair", pavement.POOR: "Poor"}
 # The classifier's estimates with no record of their own to show (`stress.QUANTITY_OF_ASSUMED`
@@ -2301,6 +2439,8 @@ def card_fact(found: dict) -> dict:
                 detail = f"{usual[:1].upper()}{usual[1:]}. {detail}"
     elif id_ == "setting":
         value = value.replace(" of a spot here", "")
+        # "under 10 people and about 20 jobs" keeps its "about": "under" is not said of both.
+        value = re.sub(r"(about [\d,]+ people) and about ", r"\1, ", value)
     label = _CARD_LABELS.get(id_, found["label"])
     return {**found, "label": label, "value": value, "detail": detail}
 

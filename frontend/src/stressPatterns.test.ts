@@ -246,7 +246,8 @@ test("an unnamed unpaved trail gets no path rail and a named one does, at every 
 });
 
 test("an unpaved trail still draws its tier's line and the dotted mark, and the other rails ignore the surface", () => {
-  const all = stressOverlayLayers("s") as Layer[];
+  // Street zooms; zoomed out a trail is one line (farLook.test.ts).
+  const all = (stressOverlayLayers("s") as Array<Layer & { maxzoom?: number }>).filter((l) => (l.maxzoom ?? 24) > 14);
   const trail = { tier: 1, facility: "path", trail: true, unpaved: true };
   const drawn = all.filter((l) => draws(l, trail)).map((l) => l.id);
   assert.deepEqual(drawn.sort(), ["stress-1", "stress-casing-1", "stress-unpaved-1"].sort());

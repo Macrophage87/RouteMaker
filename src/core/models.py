@@ -1417,14 +1417,15 @@ class LiveEditGeneration(models.Model):
 
 
 class BikeshareFeedCache(models.Model):
-    """The bikeshare operator's latest GBFS feeds, one copy for all API workers
+    """Each bikeshare operator's latest GBFS feeds, one copy for all API workers
     (core.gbfs.DatabaseStore).
 
-    There is exactly one row ( = "current"), replaced in place at every refresh,
-    about once a minute: the feeds as the operator published them, and when they were
-    read. Nothing here is history: an earlier reading is overwritten, no row is added per
+    There is exactly one row an operator (Capital Bikeshare's is "current", another's
+    "gbfs-<id>"), replaced in place at every refresh, about once a minute: the feeds as the
+    operator published them, and when they were read. Nothing here is history: an earlier
+    reading is overwritten, no row is added per
     reading or per station, and nothing is personal. It exists so that the deployment makes
-    one request to the operator's feeds a minute rather than one a worker (the operator's
+    one request to an operator's feeds a minute rather than one a worker (the operator's
     data licence, OWNER-DECISIONS 300, allows a product to use the feeds, not to hold a
     stand-alone dataset). It is excluded from the nightly dump and from the beta's data
     shipment, and refills itself.
