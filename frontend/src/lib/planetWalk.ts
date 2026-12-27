@@ -46,7 +46,9 @@ const PLUTO = WALK_STOPS[WALK_STOPS.length - 1];
 
 /** "36 million mi (57.9 million km)". */
 function spaceDistance(miles: number): string {
-  const say = new Intl.NumberFormat(locale(), { notation: "compact", compactDisplay: "long", maximumSignificantDigits: 3 });
+  // Pashto has no words for these in Intl ("2.8G"): all the digits.
+  const words = locale().startsWith("ps") ? {} : ({ notation: "compact", compactDisplay: "long" } as const);
+  const say = new Intl.NumberFormat(locale(), { ...words, maximumSignificantDigits: 3 });
   return both(`${say.format(miles)} mi`, `${say.format((miles * METRES_PER_MILE) / 1000)} km`);
 }
 

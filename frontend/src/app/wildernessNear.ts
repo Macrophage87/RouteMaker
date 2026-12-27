@@ -8,6 +8,7 @@ import type { LonLat } from "../lib/geo.ts";
 import type { SpotRow } from "../lib/spotNearby.ts";
 import { later } from "./later.tsx";
 import { useMap } from "./mapOverlay.ts";
+import type { PlanetWalkProps } from "./PlanetWalkOverlay.ts";
 
 const WildernessOverlay = later(() => import("./WildernessOverlay.ts").then((m) => m.WildernessOverlay));
 
@@ -79,8 +80,8 @@ const nearPlanets = (map: MapLibreMap) => {
 };
 
 /** The Planet Walk on the B&A Trail, in every mode, once the map is close in on it. */
-export function PlanetWalk({ getMap, riding }: { getMap: () => MapLibreMap | null; riding: boolean }) {
-  return useNear(getMap, nearPlanets) ? createElement(PlanetWalkOverlay, { getMap, riding }) : null;
+export function PlanetWalk(props: PlanetWalkProps) {
+  return useNear(props.getMap, nearPlanets) ? createElement(PlanetWalkOverlay, props) : null;
 }
 
 const planetRowsNear = async (at: LonLat): Promise<SpotRow[]> => {

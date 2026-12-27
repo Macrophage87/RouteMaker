@@ -8632,7 +8632,7 @@ export function App() {
       </Once>
       <Wilderness getMap={getMap} />
       <GhostBikes getMap={getMap} riding={onBike} />
-      <PlanetWalk getMap={getMap} riding={onBike} />
+      <PlanetWalk getMap={getMap} riding={onBike} actionFor={stopActionFor} />
       <FoodOverlay getMap={getMap} results={grocery ? null : foodAll} search={foodFound?.search ?? null} on={letteredOf === "food" && !onBike} actionFor={stopActionFor} />
       <TrailMilesOverlay getMap={getMap} data={trailMiles} pixelRatio={Math.min(2, Math.max(1, Math.round(window.devicePixelRatio || 1)))} />
       {/* Not in Go, and not on the Mass Ride map (lib/scenicLayer.ts scenicShown). */}

@@ -7,6 +7,8 @@ import { haversineM } from "../lib/geo.ts";
 import { PLANET_PX, WALK_STOPS, planetIcon, walkSpotRows } from "../lib/planetWalk.ts";
 import { ROUTE_LINE_LAYER } from "../lib/routeTrailLayers.ts";
 import { ROUTE_NAME_LAYER_ID } from "../lib/routeNames.ts";
+import { setRideLabelOrder, type LabelHomes } from "../lib/rideLabelOrder.ts";
+import { ROUTE_HERE, type StopActionFor } from "../lib/stopCard.ts";
 import { render } from "../testSupport/render.ts";
 import { closeStopCard } from "./mapOverlay.ts";
 import { INNER_MIN_ZOOM, PLANETS_MIN_ZOOM, planetsLayer } from "./PlanetWalkOverlay.ts";
@@ -16,6 +18,8 @@ import { PLANET_WALK_BOX, PlanetWalk, ghostRowsNear } from "./wildernessNear.ts"
 afterEach(() => closeStopCard());
 
 const MARS = WALK_STOPS.find((s) => s.id === "mars")!;
+
+const actionFor: StopActionFor = () => ({ text: ROUTE_HERE, run: () => undefined });
 
 /** A map 400 px across round `home`, with a route line along the trail. */
 function standIn(zoom: number, home = MARS.at) {
@@ -39,6 +43,10 @@ function standIn(zoom: number, home = MARS.at) {
     getLayoutProperty: () => "visible",
     getLayersOrder: () => layers.map((l) => l.id),
     addLayer: (layer: { id: string }, before?: string) => void layers.splice(before ? layers.findIndex((l) => l.id === before) : layers.length, 0, layer),
+    moveLayer: (id: string, before?: string) => {
+      const [moved] = layers.splice(layers.findIndex((l) => l.id === id), 1);
+      layers.splice(before ? layers.findIndex((l) => l.id === before) : layers.length, 0, moved);
+    },
     removeLayer: (id: string) => void layers.splice(layers.findIndex((l) => l.id === id), 1),
     hasImage: () => false,
     addImage: () => undefined,
@@ -89,7 +97,7 @@ test("the Sun first, then each planet further out, in space and on the trail", (
 
 test("a press on a planet, on the route too, gives both its distances and NASA's page; riding, no link", async () => {
   const stand = standIn(16);
-  const screen = await render(<PlanetWalk getMap={() => stand.map} riding={false} />);
+  const screen = await render(<PlanetWalk getMap={() => stand.map} riding={false} actionFor={actionFor} />);
   await stand.settle();
   assert.deepEqual(stand.order(), ["roads", ROUTE_LINE_LAYER, ROUTE_NAME_LAYER_ID, PLANETS_LAYER, "pins"]);
   await stand.press(MARS.at);
@@ -97,15 +105,31 @@ test("a press on a planet, on the route too, gives both its distances and NASA's
   assert.equal(stand.popup()!.querySelector("strong")?.textContent, "Mars");
   assert.deepEqual(lines, ["Planet Walk, B&A Trail", "From the Sun: 142 million mi (229 million km)", "From the walk's start: 0.2 mi (0.3 km)", "Pin is approximate."]);
   assert.deepEqual([...stand.popup()!.querySelectorAll("a")].map((a) => [a.textContent, a.href]), [["NASA", "https://science.nasa.gov/mars/"]]);
-  await screen.rerender(<PlanetWalk getMap={() => stand.map} riding />);
+  assert.equal(stand.popup()!.querySelector("button")?.textContent, ROUTE_HERE);
+  await screen.rerender(<PlanetWalk getMap={() => stand.map} riding actionFor={() => null} />);
   await stand.press(MARS.at);
   assert.equal(stand.popup()!.querySelector("strong")?.textContent, "Mars");
   assert.equal(stand.popup()!.querySelector("a"), null);
 });
 
+test("a ride that starts and ends leaves the map's layers as they were", async () => {
+  const stand = standIn(16);
+  const overlay = (riding: boolean) => <PlanetWalk getMap={() => stand.map} riding={riding} actionFor={actionFor} />;
+  const screen = await render(overlay(false));
+  await stand.settle();
+  const before = stand.order();
+  const homes: LabelHomes = new Map();
+  for (const riding of [true, false]) {
+    setRideLabelOrder(stand.map as never, riding, homes);
+    await screen.rerender(overlay(riding));
+  }
+  assert.deepEqual(stand.order(), before);
+  assert.equal((planetsLayer().layout as Record<string, unknown>)["icon-ignore-placement"], true, "it takes no fountain's or name's place");
+});
+
 test("not asked for further out, or away from the trail", async () => {
   for (const stand of [standIn(PLANETS_MIN_ZOOM - 0.1), standIn(16, [-77.03, 38.89])]) {
-    await render(<PlanetWalk getMap={() => stand.map} riding={false} />);
+    await render(<PlanetWalk getMap={() => stand.map} riding={false} actionFor={actionFor} />);
     await act(async () => void (await new Promise((done) => setTimeout(done, 60))));
     assert.ok(!stand.order().includes(PLANETS_LAYER));
   }
