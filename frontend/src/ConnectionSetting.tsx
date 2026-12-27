@@ -115,9 +115,9 @@ function ConnectionSetting({ service, origin = window.location.origin, returned 
         </div>
       ) : (
         state?.available && (
-          // A link: it leaves for the service's page and comes back here.
+          // A link in code, a button to look at: it leaves for the service's page and comes back here.
           <p className="hint sign-in-line">
-            <a href={service.connectPath}>{t("Connect {service}", { service: service.label })}</a>
+            <a className="link" href={service.connectPath}>{t("Connect {service}", { service: service.label })}</a>
           </p>
         )
       )}
