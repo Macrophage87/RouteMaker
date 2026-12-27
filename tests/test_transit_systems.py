@@ -410,6 +410,8 @@ FEED_LINES = {
     },
     # Its feed gives all 13 lines one slate.
     "septa-regional-rail": dict.fromkeys(SEPTA_RAIL, "4F758B"),
+    "hrt-tide": {"Tide Light Rail": "CC66FF"},
+    "patco": {"High Speed Line": "BC0035"},
 }
 
 
@@ -495,11 +497,14 @@ def test_commuter_coaches_take_no_bike_and_local_buses_keep_their_racks() -> Non
         assert not coach("omniride", route), route
 
 
-def test_no_system_lies_wholly_outside_the_map() -> None:
-    ids = {s["id"] for s in json.loads(SYSTEMS.read_text())["systems"]}
+def test_a_system_outside_the_first_areas_names_the_area_it_waits_for() -> None:
+    systems = {s["id"]: s.get("area") for s in json.loads(SYSTEMS.read_text())["systems"]}
 
-    # Norfolk's Tide, Roanoke, Blacksburg and Lynchburg have no stop in any area.
-    assert not ids & {"hrt-tide", "valley-metro", "blacksburg-transit", "gltc"}
+    # Norfolk's Tide, Roanoke, Blacksburg and Lynchburg came with the rest of Virginia.
+    here = {"hrt-tide", "valley-metro-roanoke", "blacksburg-transit", "gltc", "dart-first-state"}
+    assert {systems[sid] for sid in here} == {None}
+    waiting = {"patco", "chescobus", "barta", "emta-erie"}
+    assert {systems[sid] for sid in waiting} == {"pennsylvania-south-jersey"}
 
 
 def test_placeholder_and_map_drawn_colours_are_left_out(monkeypatch) -> None:

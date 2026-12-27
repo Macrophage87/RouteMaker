@@ -314,7 +314,13 @@ CD agent's and the host's own, is kept outside this repository, with the owner):
   `raildata.njtransit.com` and `pcsdata.njtransit.com` (with `NJTRANSIT_USERNAME` and
   `NJTRANSIT_PASSWORD`);
   `api.wmata.com` (Metrobus, with `WMATA_API_KEY`) is already listed.
-  once `pennsylvania-south-jersey` is served, `www3.septa.org` (SEPTA; v0.53.0).
+  from v0.53.0, `gtfsrt.gltc.cadavl.com`, `gtfsrt.krt.cadavl.com`, `myride.shoretransit.org`,
+  `tact.rideralerts.com`, `vmgoapp.com`; and once `pennsylvania-south-jersey` is served,
+  `www3.septa.org` (SEPTA), `amtran.rideralerts.com`, `busfinder.bartabus.com`,
+  `busfinder.redrosetransit.com`, `cat.rideralerts.com`, `catabus.rideralerts.com`,
+  `emta.availtec.com`, `lats.rideralerts.com`, `part.rideralerts.com`,
+  `realtime.lebanontransit.org`, `realtime.rabbittransit.org`, `rideata.rideralerts.com`,
+  `svss.availtec.com`.
   **Not needed yet** (allow each when its area is added): `www.panynj.gov`,
   `api-endpoint.mta.info`.
 - **worker** (`refresh_dc_closures`, every 15 minutes): `maps2.dcgis.dc.gov`, `mpdc.dc.gov`,
@@ -359,8 +365,17 @@ CD agent's and the host's own, is kept outside this repository, with the owner):
   `www.fredericksburgva.gov`, `www.leefl.gov`, `www.loudoun.gov`, `www.montgomerycountymd.gov`,
   `www.portauthority.org`, `www.ridegrtc.com`, and where some of them redirect (seen 2026-12-23):
   `mdotmta-gtfs.s3.amazonaws.com`, `mcg.montgomerycountymd.gov`, `lfportal.loudoun.gov`,
-  `www.dashbus.com`, `www.omniride.com`; once `pennsylvania-south-jersey` is served,
-  `www3.septa.org` (SEPTA; v0.53.0). `site.busride.org` is plain http (TCP 80). A host that is
+  `www.dashbus.com`, `www.omniride.com`;
+  from v0.53.0, `centrabus.com`, `countryroadstransit.com`, `dartfirststate.com`, `fmcta.com`,
+  `gtfs.gltc.cadavl.com`, `gtfs.krt.cadavl.com`, `gtfs.remix.com`, `hereandtheretransit.com`,
+  `irp.cdn-website.com`, `myride.shoretransit.org`, `tact.rideralerts.com`,
+  `tta-wv.com`, `vmgoapp.com`, `www.bt4uclassic.org`, `www.suffolkva.us`; and
+  once `pennsylvania-south-jersey` is served, `www3.septa.org` (SEPTA), `amtran.rideralerts.com`,
+  `busfinder.bartabus.com`, `busfinder.redrosetransit.com`, `cat.rideralerts.com`,
+  `catabus.rideralerts.com`, `emta.availtec.com`, `lats.rideralerts.com`,
+  `part.rideralerts.com`, `realtime.lebanontransit.org`, `realtime.rabbittransit.org`,
+  `rideata.rideralerts.com`, `svss.availtec.com`, `www.modeshift.app`.
+  `site.busride.org` is plain http (TCP 80). A host that is
   blocked or refuses the server costs nothing but freshness: its agency keeps the timetable held,
   and the operations page lists it.
 
