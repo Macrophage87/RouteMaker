@@ -27,6 +27,17 @@
   }
 }
 
+/* What to press on the ride itself, on a line of its own; always in the page, so it is read out as it comes. */
+.sim-press {
+  flex-basis: 100%;
+  margin: 0;
+  font-size: 1.1rem;
+}
+
+.sim-press:empty {
+  position: absolute;
+}
+
 .sim-bar strong {
   margin-inline-end: auto;
   font-size: 1.1rem;

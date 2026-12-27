@@ -577,9 +577,10 @@ in case you lose signal. It's built for a phone on your handlebars.</p>{fig.USE_
 </div>
 {fig.USE_OFFROUTE}
 <p>In a computer's browser, <strong>Simulate ride</strong> takes the place of Start ride: it rides the route at 12 mph
-[19 km/h] in a phone-size window.
-<strong>Pause</strong> (P) stops it; <strong>Next turn</strong> (N) skips to 300 ft [90 m] before the next turn or stop.
-Click once for the voice. Your location isn't used and nothing is saved. Bike routes only. The installed app starts a real
+[19 km/h] in a phone-size window, with its walks, waits, trains, buses and docks by the plan's times.
+<strong>Pause</strong> (P) stops it; <strong>Next step</strong> (N) skips to what comes next: 300 ft [90 m] before a turn,
+the dock or station, your train, your stop. The simulated clock moves on with it, so live train times stop.
+Click once for the voice. Your location isn't used and nothing is saved. The installed app starts a real
 ride, as does <strong>Share live</strong>, which asks first on a computer.</p>
 
 <ul>

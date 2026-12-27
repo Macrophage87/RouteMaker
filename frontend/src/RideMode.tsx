@@ -1532,7 +1532,9 @@ export function RideMode({
   // for SAID_311_MS and held while focused or hovered; it is said through the rider's outputs as well.
   const [toast, setToast] = useState({ text: "", n: 0 });
   const toastTimer = useHoldTimer(SAID_311_MS, () => setToast((t) => ({ text: "", n: t.n })));
-  const showToast = useCallback((text: string) => setToast((t) => ({ text, n: t.n + 1 })), []);
+  // A simulated ride's Next step is riding the way there at once: what comes up on it is neither said nor shown.
+  const skipping = useRef(false);
+  const showToast = useCallback((text: string) => void (skipping.current || setToast((t) => ({ text, n: t.n + 1 }))), []);
   useEffect(() => {
     if (toast.text) toastTimer.timer.start();
     else toastTimer.timer.reset();
@@ -1778,7 +1780,7 @@ export function RideMode({
   // rider's outputs, and through the polite region with "neither" chosen, since it changes what the rider
   // must do. Not with the voice as well: a screen reader on "voice" heard it twice (review RIDE-10).
   const notify = useCallback((text: string) => {
-    if (!text) return;
+    if (!text || skipping.current) return;
     announcer.current?.note(text);
     if (prefsRef.current.output === "neither") setPolite((s) => ({ text, count: s.count + 1 }));
   }, []);
@@ -2931,24 +2933,40 @@ export function RideMode({
     ));
   }, [env, notify, pausedFixes]);
 
-  // A simulated ride goes along this ride's line, a re-route's too. Its Next turn places the ride there afresh, as on a new
-  // line: never off route for the way skipped, and nothing about it left waiting to be said.
-  useEffect(() => sim?.follow(model), [sim, model]);
+  // A simulated ride goes along this ride's trip, a re-route's line too (sim/simTrip.ts). Its Next step gives the fixes and
+  // the time of the way there in one go: nothing is said of it, and the line's place there is taken afresh, as on a new
+  // line, so its next turn is said again and nothing about the way is left waiting to be said.
+  const simRide = useRef({});
+  useEffect(() => sim?.follow({ of: simRide.current, model, trip, steps: plannedRoute.transit?.steps ?? [], run: plannedRoute.preset === "run" }), [sim, model, trip, plannedRoute]);
+  useEffect(() => sim?.hold(docking !== null), [sim, docking]);
   useEffect(() => {
     if (!sim) return;
-    sim.onJump = (atM, fix) => {
-      announcer.current?.drop();
-      // The gap kept between cues starts afresh too: the way between was not ridden.
-      announcer.current = new Announcer(deliver);
-      rideVoice.stop();
-      replanTicket.current += 1;
-      setReplanning(false);
-      setReplanNote("");
-      statsRef.current = statsPause(statsRef.current);
-      paceRef.current = { ...paceRef.current, haltS: 0, last: null };
-      const fresh: RideState = { ...startState(), fix, goodFix: fix, goodAt: fix.at, progressM: atM, fromM: 0, speedMs: fix.speedMs ?? 0 };
-      rideRef.current = fresh;
-      setRide(fresh);
+    sim.hooks = {
+      skip: () => {
+        skipping.current = true;
+        announcer.current?.drop();
+        announcer.current = new Announcer(() => undefined);
+      },
+      tick: (now) => everyTick.current(now),
+      land: (atM, fix) => {
+        skipping.current = false;
+        announcer.current?.drop();
+        // The gap kept between cues starts afresh too.
+        announcer.current = new Announcer(deliver);
+        rideVoice.stop();
+        const { walking: onWalk, atDock: byDock, walk } = tripRef.current;
+        if (walk) tripRef.current.walk = { ...walk, said: {} };
+        if (onwardRef.current?.walk) onwardRef.current = { ...onwardRef.current, walk: { ...onwardRef.current.walk, said: {} } };
+        if (atM === null || onWalk || byDock || rideRef.current.arrived) return;
+        replanTicket.current += 1;
+        setReplanning(false);
+        setReplanNote("");
+        statsRef.current = statsPause(statsRef.current);
+        paceRef.current = { ...paceRef.current, haltS: 0, last: null };
+        const fresh: RideState = { ...startState(), fix, goodFix: fix, goodAt: fix.at, progressM: atM, fromM: 0, speedMs: fix.speedMs ?? 0 };
+        rideRef.current = fresh;
+        setRide(fresh);
+      },
     };
     // Its window has had no press of its own yet, and a browser speaks only after one: unlocked by the first.
     const unlock = () => window.speechSynthesis?.speaking || window.speechSynthesis?.pending || primeRideVoice(prefsRef.current);
@@ -2956,7 +2974,7 @@ export function RideMode({
     const off = new AbortController();
     for (const press of presses) window.addEventListener(press, () => { off.abort(); unlock(); }, { signal: off.signal });
     return () => {
-      sim.onJump = null;
+      sim.hooks = null;
       off.abort();
     };
   }, [sim, deliver]);
@@ -5097,6 +5115,8 @@ export function RideMode({
   // Off the train but no fresh fix there yet (under ground, or off at another stop): the button, for a press.
   const restOffered = restShown || lastLeg || (onwardDone && restNext);
   const sheetShown = notesShown || restOffered || aheadShown || !!sim;
+  // A simulated trip is over once everything after its line is too.
+  const simOver = ride.arrived && !tripGoesOn && !atMidStop && !restNext && (onwardParts.length === 0 || onwardDone);
   // The map's scales and credits sit at the bottom of the screen in a ride (the owner, 2026-10-17: "on the bottom
   // of the page in a ride"), just above the bottom panel while it shows (styles.css --ride-sheet-h).
   const sheetRef = useRef<HTMLDivElement>(null);
@@ -6141,7 +6161,7 @@ export function RideMode({
               </p>
             </div>
           )}
-          {sim?.bar(ride.arrived)}
+          {sim?.bar(simOver, atMidStop ? NEXT_LEG : restOffered ? RIDE_REST : null)}
         </div>
       )}
       <dialog

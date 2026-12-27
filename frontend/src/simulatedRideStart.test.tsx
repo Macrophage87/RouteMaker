@@ -46,24 +46,23 @@ test("on a computer the press opens a phone-size window and hands it the route, 
   await page.unmount();
 });
 
-test("a walk cannot be simulated, nor a trip by train or share bike: the button says so and opens nothing", async () => {
+test("a walk, a run, a trip by train and a trip with a stop are simulated too", async () => {
   device(true);
-  dom.open = () => assert.fail("no window");
-  const steps = [{ mode: "walk", text: "Walk.", seconds: 300, wait_s: 0, to: null, lines: [], with_bike: false, route_line: true, coordinates: [], turns: [] }];
-  const walk = { mode: "walk", key: "w", options: [], steps, total_s: 300, minutes: 5, summary: "Walk.", bike_only_s: null, departure: null, credits: [], notes: [] };
-  const train = { ...walk, mode: "bike-transit", steps: [{ ...steps[0], mode: "ride" }] };
+  const step = { mode: "walk", text: "Walk.", seconds: 300, wait_s: 0, to: null, lines: [], with_bike: false, route_line: true, coordinates: [], turns: [] };
+  const walk = { mode: "walk", key: "w", options: [], steps: [step], total_s: 300, minutes: 5, summary: "Walk.", bike_only_s: null, departure: null, credits: [], notes: [], direct: true };
+  const train = { ...walk, mode: "bike-transit", steps: [{ ...step, mode: "ride" }], direct: false };
+  const stopped = { ...walk, key: "w+w", steps: [step, { ...step, route_line: false }], stop_steps: [1] };
   for (const mode of ["go", "plan"] as const) {
-    for (const route of [{ transit: walk, preset: "walk" }, { preset: "run" }, { transit: train, preset: "bike-transit" }]) {
+    for (const route of [{ transit: walk, preset: "walk" }, { preset: "run" }, { transit: train, preset: "bike-transit" }, { transit: stopped, preset: "walk" }]) {
+      let opened = 0;
+      dom.open = (() => ({ n: ++opened })) as unknown as typeof open;
       const page = await planned(mode, {}, (path) => (path === "/api/route" ? { ...turning(), ...route } : null));
       const about = `${mode} ${route.preset}`;
       const button = await page.until(() => page.all("button", "Simulate ride")[0]);
-      assert.equal(button.getAttribute("aria-disabled"), "true", about);
-      const why = document.getElementById(button.getAttribute("aria-describedby") ?? "");
-      assert.equal(why?.textContent, "Bike routes only.", about);
-      assert.equal(why?.closest(".visually-hidden"), null, `${about}: seen, not only said`);
+      assert.equal(button.getAttribute("aria-disabled"), null, about);
       await click(button);
-      await page.wait(300);
-      assert.equal(page.all("button", "Next turn").length, 0);
+      assert.equal(opened, 1, about);
+      assert.doesNotMatch(page.container.textContent ?? "", /Bike routes only/);
       await page.unmount();
     }
   }
