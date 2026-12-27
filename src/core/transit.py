@@ -899,7 +899,7 @@ def _systems(doc: dict) -> list[System]:
 
 # SEPTA's codes for the side of the corner a stop is on (far, near, mid-block), not for riders:
 # "Broad St & Snyder Av - MBNS", "Chester Rd & 5th St - 2 FS".
-_CORNER_SIDE = re.compile(r" - (?:\d )?(?:MB)?[FN]S(?: \d)?$")
+_CORNER_SIDE = re.compile(r" - (?:\d )?(?:MB[FN]S?|[FN]S)(?: \d| layover)?$")
 
 
 def _stop(i: int, s: dict, systems: list[System], one: Callable) -> Stop:
@@ -1944,18 +1944,26 @@ def moment_of(when: datetime) -> Moment:
     return _moment(when, service_day)
 
 
-# Between these local minutes a trip may be on either service day: the day before's owl trips
-# (GTFS times past 24:00, even past 27:00) and the new day's first trips. Both are searched.
-BOTH_DAYS = (60, 300)
+# From 11 pm to 5 am a trip may be on either service day: the day before's owl trips (GTFS times
+# past 24:00, even past 27:00) and the new day's first, which SEPTA has from 00:00. Both are
+# searched. Our defaults.
+BOTH_DAYS = (23 * 60, 5 * 60)
 
 
 def moments_of(when: datetime) -> list[Moment]:
-    """The moment on its service day, then, around 1 to 5 am, on the other one too."""
+    """The moment on its service day, then, from 11 pm to 5 am, on the other one too (before
+    midnight that is the next day, at a minute below zero)."""
     first = moment_of(when)
     local = when.astimezone(ZONE)
-    if not BOTH_DAYS[0] <= local.hour * 60 + local.minute < BOTH_DAYS[1]:
+    minute = local.hour * 60 + local.minute
+    if BOTH_DAYS[1] <= minute < BOTH_DAYS[0]:
         return [first]
-    other = local.date() if first.service_day != local.date() else local.date() - timedelta(days=1)
+    if minute >= BOTH_DAYS[0]:
+        other = local.date() + timedelta(days=1)
+    elif first.service_day != local.date():
+        other = local.date()
+    else:
+        other = local.date() - timedelta(days=1)
     return [first, _moment(when, other)]
 
 
@@ -3803,6 +3811,13 @@ def station_times(
     if not schedule.covers(moment.service_day):
         return []
     active = schedule.active(moment.service_day)
+    # The new day's trips before 3 am (SEPTA has them on it, not past 24:00 of the day before) are
+    # tonight's: their services, and the minutes from one day's zero to the other's.
+    tonight = None
+    after = moment.service_day + timedelta(days=1)
+    if schedule.covers(after):
+        shift = (day_zero(after) - day_zero(moment.service_day)).total_seconds() / 60.0
+        tonight = (schedule.active(after), shift)
     morning = None
     if moment.service_day != moment.date and schedule.covers(moment.date):
         morning = (schedule.active(moment.date), moment.date)
@@ -3833,30 +3848,40 @@ def station_times(
             routes.setdefault(pattern.route, {}).setdefault(direction, []).append((pattern, pos))
         for route, ways in routes.items():
             out.extend(
-                _line_times(schedule, active, moment, morning, stop, system, route, ways, timetable)
+                _line_times(
+                    schedule, active, moment, tonight, morning, stop, system, route, ways, timetable
+                )
             )
     return out
 
 
 def _line_times(
-    schedule, active, moment, morning, stop, system, route, ways, timetable=False
+    schedule, active, moment, tonight, morning, stop, system, route, ways, timetable=False
 ) -> list[LineTime]:
-    """One route's `LineTime`s at a stop, from its patterns there by direction; `morning` (the
-    services and date of the new day, after midnight) gives a finished way its first train."""
+    """One route's `LineTime`s at a stop, from its patterns there by direction. `tonight`: the
+    next day's services and how many minutes later it starts, for its trips before 3 am, read as
+    tonight's. `morning` (the services and date of the new day, after midnight) gives a finished
+    way its first train from 3 am."""
     # direction -> (every departure today, the next ones: minute, pattern, service day or None)
     found: dict[int, tuple[list[float], list[tuple[float, Pattern, date | None]]]] = {}
     for direction, entries in sorted(ways.items()):
         today: list[float] = []
         upcoming: list[tuple[float, Pattern, date | None]] = []
         for pattern, pos in entries:
-            for at in _departures_at(active, pattern, pos):
+            departures = _departures_at(active, pattern, pos)
+            if tonight is not None:
+                early = _departures_at(tonight[0], pattern, pos)
+                departures += [at + tonight[1] for at in early if at < DAY_START_MIN]
+            for at in departures:
                 today.append(at)
                 if at >= moment.minute:
                     upcoming.append((at, pattern, None))
         if not upcoming and morning is not None:
             for pattern, pos in entries:
                 upcoming.extend(
-                    (at, pattern, morning[1]) for at in _departures_at(morning[0], pattern, pos)
+                    (at, pattern, morning[1])
+                    for at in _departures_at(morning[0], pattern, pos)
+                    if at >= DAY_START_MIN
                 )
         upcoming.sort(key=lambda t: (t[0], t[1].index))
         found[direction] = (today, upcoming)
@@ -3922,7 +3947,7 @@ def _credits(schedule: Schedule) -> dict[str, str]:
 
 
 def _search_days(day: _Day, moments: list[Moment], starts, ends, speed: float) -> list[Option]:
-    """`_search` on the plan's service day and, around 1 to 5 am, the other one too (each
+    """`_search` on the plan's service day and, from 11 pm to 5 am, the other one too (each
     option found there carries that day's moment)."""
     found = _search(day, starts, ends, speed)
     for other in moments[1:]:

@@ -213,7 +213,7 @@ class TestPage:
             "shown to everyone on the Mass Ride map",  # mass_hazards.approved_layer
             "posts what you type to the project's Discord",  # core.feedback
             # live_readers: septa-rail asks by station
-            "SEPTA is sent the name of the Regional Rail station whose card you open",
+            "SEPTA gets the name of the Regional Rail station whose card you open",
             "Your survey count",  # models.SurveyTally
             "Which spots you answered stays on your device",  # surveySpots.ts SURVEY_DONE_KEY
             # gpxImport.ts: the file as it came

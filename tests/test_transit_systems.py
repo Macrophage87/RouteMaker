@@ -14,6 +14,9 @@ import sys
 from datetime import date, datetime
 from pathlib import Path
 
+from django.conf import settings
+from test_transit import NoWalks
+
 from core import transit
 
 REPO = Path(__file__).resolve().parents[1]
@@ -606,6 +609,54 @@ def test_trips_that_all_start_before_3_am_of_their_day_still_have_run_times(tmp_
     a, b = (next(s.index for s in schedule.stops if s.name == name) for name in "AB")
     _when, day = _day_at(schedule, 0, 20)
     assert day.reach(a, 20.0)[b].ride_s == 20 * 60
+
+
+def test_a_trip_after_midnight_dated_the_new_day_is_planned_and_on_the_card(tmp_path) -> None:
+    # SEPTA's 12:30 am bus is 00:30 of the new day. Tuesday is the 15th; the stops are a mile apart.
+    built, _report = _one_bus(
+        tmp_path,
+        {
+            "17": [("A", "00:30", 0, 0), ("B", "00:36", 0, 0)],
+            "9": [("A", "06:00", 0, 0), ("B", "06:06", 0, 0)],
+        },
+    )
+    schedule = transit.parse(built)
+    a, b = ([-76.8, 39.2], [-76.8, 39.215])
+
+    def said(hour: int, minute: int, day: int = 16):
+        when = datetime(2026, 12, day, hour, minute, tzinfo=transit.ZONE)
+        plan = transit.plan_walk_transit(schedule, a, b, when, NoWalks())
+        rides = [
+            transit.clock(leg.depart, leg.service_day)
+            for o in plan.options
+            for leg in o.legs
+            if leg.transit
+        ]
+        card = {
+            t.route: t.depart and transit.clock(t.depart, t.service_day or date(2026, 12, day - 1))
+            for t in transit.station_times(schedule, a, when, bus=True)
+            if t.toward == "B" or t.kind == "none"
+        }
+        return rides, card
+
+    assert said(0, 20) == (["12:30 am"], {"17": "12:30 am", "9": "6:00 am"})
+    # Gone: not said to be next.
+    assert said(1, 0) == ([], {"17": None, "9": "6:00 am"})
+    # And asked for just before midnight, the evening before.
+    rides, _card = said(23, 50, 15)
+    assert rides == ["12:30 am"]
+    late = transit.station_times(
+        schedule, a, datetime(2026, 12, 15, 23, 50, tzinfo=transit.ZONE), bus=True
+    )
+    assert transit.clock(next(t.depart for t in late if t.route == "17"), date(2026, 12, 15)) == (
+        "12:30 am"
+    )
+
+
+def test_every_area_a_system_waits_for_is_one_of_the_maps() -> None:
+    # A misspelled one would hide its system for good.
+    waiting = {s["area"] for s in json.loads(SYSTEMS.read_text())["systems"] if "area" in s}
+    assert waiting <= {*settings.KNOWN_COVERAGE_AREAS, *settings.KNOWN_JOINED_AREAS}
 
 
 def test_a_stops_name_leaves_out_septas_code_for_its_side_of_the_corner(tmp_path) -> None:

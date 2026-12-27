@@ -1164,7 +1164,7 @@
         "vehicle": "none",
         "station": "station",
         "rule": "No bikes.",
-        "source": "https://wwww.septa.org/bikes/"
+        "source": "https://wwww.septa.org/news/bike-and-septa-to-work/"
       },
       "credit": "SEPTA GTFS (scheduled times)",
       "live": {"url": "https://www3.septa.org/gtfsrt/septa-pa-us/Trip/rtTripUpdates.pb", "credit": "Data: SEPTA", "terms": "https://www3.septa.org/developer/"}
@@ -1202,7 +1202,7 @@
       "bike": {
         "vehicle": "all",
         "station": "station",
-        "rule": "None weekdays to Center City 6-9:30 am or from it 4-6:30 pm.",
+        "rule": "No bikes weekdays to Center City 6-9:30 am, from it 4-6:30 pm.",
         "source": "https://wwww.septa.org/bikes/",
         "bans": [
           {"days": ["weekday"], "from": "06:00", "to": "09:30", "arriving": ["Penn Medicine Station", "Gray 30th St Station", "Suburban Station", "Jefferson Station", "Temple University"],

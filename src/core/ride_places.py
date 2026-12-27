@@ -99,14 +99,15 @@ def _read(path: Path) -> tuple[tuple, _Read] | None:
 
 def _in_force(systems: list[dict], day: date) -> list[int]:
     """The systems (by index) whose timetables run on `day`, as `transit.load` picks them: of an
-    agency's, the last that has started, unless it has ended."""
+    agency's, the last that has started, unless it has ended or its map area is off."""
 
     def on(system: dict, key: str) -> date | None:
         return date.fromisoformat(system[key]) if system.get(key) else None
 
+    off = transit.off_map()
     latest: dict[str, int] = {}
     for i, system in enumerate(systems):
-        if (on(system, "first_day") or day) <= day:
+        if system["id"] not in off and (on(system, "first_day") or day) <= day:
             latest[system["id"]] = i
     return [i for i in latest.values() if (on(systems[i], "last_day") or day) >= day]
 
@@ -155,7 +156,7 @@ def _transit(path: Path, day: date) -> dict:
     (its typical timetable where the schedule has none or does not reach the day)."""
     global _answer
     found = _read(path)
-    asked = (found and found[0], day)
+    asked = (found and found[0], day, transit.off_map())
     if _answer is not None and _answer[0] == asked:
         return _answer[1]
     rail = {cell(row["point"]) for row in transit._typical_doc()["stations"]}

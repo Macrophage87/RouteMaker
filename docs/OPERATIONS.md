@@ -2662,7 +2662,7 @@ the whole schedule again, so free disk space on the host.
 - **A system of an area not on the map yet** (v0.53.0) has its area's key in systems.json `area`
   (SEPTA's six: `pennsylvania-south-jersey`). While `RM_COVERAGE_AREAS` does not serve that area,
   the refresh does not fetch, keep or report it, no alert names it, and nothing of it shows even if
-  a schedule still has it. Turned on, it comes with that night's refresh (05:17 UTC), not three days
+  a schedule still has it. (The by-hand fetch script below takes every system, whatever the area.) Turned on, it comes with that night's refresh (05:17 UTC), not three days
   later: "Run it now", above, brings it at once. Its host must be on the server's outbound list
   first. A system added to systems.json is fetched the next night in the same way.
 - **A site that refuses servers.** LeeTran's (leefl.gov) answers 403 to them. A trimmed copy of its

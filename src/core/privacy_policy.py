@@ -510,8 +510,8 @@ SECTIONS: list[tuple[str, str]] = [
                 "Mapillary, for a street photo: a small box around a point on the road, never "
                 "your position.",
                 "WMATA and other transit agencies’ live feeds and timetables, for trains, buses "
-                "and elevator outages. SEPTA is sent the name of the Regional Rail station whose "
-                "card you open, to find its trains; nothing says who asked.",
+                "and elevator outages. SEPTA gets the name of the Regional Rail station whose "
+                "card you open, nothing about you.",
                 "The National Weather Service and Open-Meteo, for weather alerts, rain and the "
                 "hourly forecast along your route: points on it rounded to about 0.7 mi (1.1 km), "
                 "never your exact position. Answers are kept 2 minutes, by the rounded point.",
