@@ -7324,41 +7324,68 @@ def _transit_body(body: RouteIn, started: float | None) -> dict:
             return best_left(plan)
         return answer, plan, {}
 
-    def as_routed(plan: transit.Plan, answer: dict | None, lines: dict[int, dict], keep: bool):
-        """The plan with the chosen trip's rides timed as routed: the later rides' `lines`, and
-        the route line's own `answer` (None where it is not one ride of the trip). The waits for
-        infrequent departures are worked out again from them (transit.with_rides), and unless the
-        rider picked the trip (`keep`), each is got off at a stop its ride passes where that is
-        quicker (transit.at_passed_stops)."""
-        rides = dict(lines) if answer is None else {**lines, plan.ride: answer}
+    # Each trip routed for this answer and still caught, as (answer, plan, lines).
+    done: list[tuple[dict, transit.Plan, dict[int, dict]]] = []
+
+    def settled(
+        plan: transit.Plan,
+        answer: dict,
+        lines: dict[int, dict],
+        timed: bool,
+        keep: bool = False,
+        passes: int = BEST_LEFT_PASSES,
+    ) -> tuple[dict, transit.Plan, dict[int, dict]]:
+        """The chosen trip with its rides timed as routed: the later rides' `lines`, and the route
+        line's own `answer` (`timed`: it is a ride of the trip). The waits for infrequent
+        departures are worked out again (transit.with_rides). Unless the rider picked the trip
+        (`keep`), it is got off at a stop its ride passes where that is quicker
+        (transit.at_passed_stops), and where another trip is now the best, that one is planned, up
+        to `passes` in all: kept at its straight line's time, one was promised in 58 min and
+        ridden in 85 (2026-12-27). After the last, the best of those routed is the answer."""
+        rides = {**lines, plan.ride: answer} if timed else dict(lines)
         if not rides:
-            return plan
+            return answer, plan, lines
         seconds = {index: float(a["duration_s"]) for index, a in rides.items()}
         # Their busy metres too, from the answers' own stress breakdowns, as the options say.
         busy = {index: _busy_m(a) for index, a in rides.items()}
         busy = {index: m for index, m in busy.items() if m is not None}
-        if not keep and not plan.option.direct and plan.option.parked_at is None:
-            stayed = transit.with_rides(plan, seconds, busy, keep=True)
-            if stayed.option.key == plan.option.key:
-                own = body.preset == presets.BIKE_TRANSIT
-                again = transit.at_passed_stops(
-                    stayed,
-                    for_bikes(schedule, when) if own else schedule,
-                    start,
-                    end,
-                    {
-                        index: a.get("geometry", {}).get("coordinates") or []
-                        for index, a in rides.items()
-                    },
-                    own_bike_kmh() if own else transit.BIKESHARE_SPEED_KMH,
-                    None if own else share_snapshot,
-                    body.party or 1,
-                    bike or presets.BIKE_CLASSIC,
-                    ready=trains_running,
-                )
-                return dataclasses.replace(again, chosen=0)
-            return stayed
-        return transit.with_rides(plan, seconds, busy, keep=keep)
+        stayed = transit.with_rides(plan, seconds, busy, keep=True)
+        if stayed.option.key != plan.option.key:
+            # Its departure cannot be caught after all, and it was left out: one trip fewer.
+            return best_left(stayed, passes)
+        done.append((answer, stayed, lines))
+        if keep:
+            return answer, stayed, lines
+        best = stayed
+        if passes > 1:
+            own = body.preset == presets.BIKE_TRANSIT
+            best = transit.at_passed_stops(
+                stayed,
+                for_bikes(schedule, when) if own else schedule,
+                start,
+                end,
+                {
+                    index: a.get("geometry", {}).get("coordinates") or []
+                    for index, a in rides.items()
+                },
+                own_bike_kmh() if own else transit.BIKESHARE_SPEED_KMH,
+                None if own else share_snapshot,
+                body.party or 1,
+                bike,
+                ready=trains_running,
+            )
+        best = dataclasses.replace(best, chosen=0)
+        if best.option.key == stayed.option.key:
+            return answer, best, lines
+        return best_left(best, passes - 1) if passes > 1 else best_routed(best)
+
+    def best_routed(plan: transit.Plan) -> tuple[dict, transit.Plan, dict[int, dict]]:
+        """The best of the trips already routed (`done`), chosen in `plan`."""
+        answer, was, lines = min(done, key=lambda trip: transit.rank_key(trip[1].option))
+        options = [o for o in plan.options if o.key != was.option.key] + [was.option]
+        options = transit.in_order(options)
+        chosen = next(i for i, o in enumerate(options) if o.key == was.option.key)
+        return answer, dataclasses.replace(plan, options=options, chosen=chosen), lines
 
     def trains_running(plan: transit.Plan) -> transit.Plan:
         """`plan`'s trips on the live trains, less those through a station closed to them."""
@@ -7370,15 +7397,15 @@ def _transit_body(body: RouteIn, started: float | None) -> dict:
         return dataclasses.replace(plan, options=open_ones, chosen=0)
 
     def best_left(
-        timed: transit.Plan, before: tuple | None = None, passes: int = BEST_LEFT_PASSES
+        timed: transit.Plan, passes: int = BEST_LEFT_PASSES
     ) -> tuple[dict, transit.Plan, dict[int, dict]]:
         """The trip planned in place of the chosen one: its departure cannot be caught after
         all and it was left out, or as routed it is no longer the best. Its own line is routed
-        (or drawn start to end, or walked), and its later rides routed for their colours. It is
-        timed as routed too, and where that puts yet another first, that one is planned, up to
-        `passes` times: kept at its straight line's time, it was promised in 58 min and ridden in
-        85 (2026-12-27). `before`: the answer, plan and lines already routed for a trip that can
-        still be taken, given back where the router has no time left for this one."""
+        (or drawn start to end, or walked), and its later rides routed for their colours, and
+        it is timed by them in turn (`settled`). Where the router has no time left for it, the best
+        trip already routed is given back."""
+        if any(trip[1].option.key == timed.option.key for trip in done):
+            return best_routed(timed)
         leg = timed.legs[timed.ride]
         if timed.option.walk:
             return walked(timed)
@@ -7408,22 +7435,13 @@ def _transit_body(body: RouteIn, started: float | None) -> dict:
                 if isinstance(pending, Future):
                     pending.cancel()
         if answer is None:
-            if before is not None:
-                return before
+            if done:
+                return best_routed(timed)
             answer, timed = unrouted(points, timed)
             return answer, timed, lines
         # A ride drawn start to end in place of one of a few yards times nothing.
-        own_line = answer if not again_whole or timed.option.direct else None
-        again = as_routed(timed, own_line, lines, keep=False)
-        if again.option.key == timed.option.key:
-            return answer, again, lines
-        kept = next((i for i, o in enumerate(again.options) if o.key == timed.option.key), None)
-        here = None
-        if kept is not None:
-            here = (answer, dataclasses.replace(again, chosen=kept), lines)
-        if passes > 1:
-            return best_left(again, here, passes - 1)
-        return here or before or (answer, timed, lines)
+        own_line = not again_whole or timed.option.direct
+        return settled(timed, answer, lines, own_line, passes=passes)
 
     if found.option.walk:
         return answered(*walked(found))
@@ -7471,16 +7489,7 @@ def _transit_body(body: RouteIn, started: float | None) -> dict:
         # 2026-10-21: a trip that came out at 34 min stayed chosen above riding at 31). Novice
         # and Nervous's hop, chosen because the rider asked to skip the busy stretch, stays too.
         keep = (body.transit_option is not None and found.asked is None) or found.option.hop
-        timed = as_routed(found, answer if retime else None, lines, keep)
-        if timed.option.key != found.option.key:
-            # The chosen trip's departure cannot be caught after all and it was left out, or
-            # as routed it is no longer the best: the best left is planned (`best_left`).
-            kept = next((i for i, o in enumerate(timed.options) if o.key == found.option.key), None)
-            here = None
-            if kept is not None:
-                here = (answer, dataclasses.replace(timed, chosen=kept), lines)
-            answer, timed, lines = best_left(timed, here)
-        found = timed
+        answer, found, lines = settled(found, answer, lines, retime, keep)
     finally:
         # A later ride not started yet is not asked; one still running past its wait is left
         # to its own deadline, not waited for.

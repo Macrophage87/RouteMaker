@@ -28,7 +28,7 @@ from test_transit import (
     stop_named,
 )
 
-from core import presets, routing, transit
+from core import api, presets, routing, transit
 
 FIXTURES = (router, segments, installed, schedule)
 
@@ -194,3 +194,99 @@ def test_the_answer_gets_off_at_the_passed_stop_and_counts_its_ride_as_routed(
     again = post_transit(client, [DOWNTOWN, PAST], transit_option=chosen["key"]).json()["transit"]
     assert next(o for o in again["options"] if o["chosen"])["key"] == chosen["key"]
     assert not again["asked_gone"]
+
+
+def test_a_routed_ride_between_two_trains_keeps_its_time(schedule) -> None:
+    """Looking for passed stops searched the trip again, its middle ride timed from the straight
+    line once more, and that "saved" minutes."""
+    baltimore = [-76.6200, 39.3000]
+    plan = transit.plan_bike(schedule, PAST, baltimore, at(2026, 9, 30, 7, 0), Straight(), 18.0)
+    number, option = next(
+        (i, o)
+        for i, o in enumerate(plan.options)
+        if sum(leg.transit for leg in o.legs) == 2
+        and any(x.mode == transit.RIDE for x in o.legs[2:-2])
+    )
+    plan = replace(plan, chosen=number)
+    middle = next(i for i, x in enumerate(option.legs) if i > 1 and x.mode == transit.RIDE)
+    timed = transit.with_rides(plan, {0: 1200.0, middle: 900.0})
+    ends = [leg.coordinates for leg in timed.legs]
+    lines = {0: [ends[0][0], CAPITOL_SOUTH, ends[0][-1]], middle: list(ends[middle])}
+    out = transit.at_passed_stops(timed, schedule, PAST, baltimore, lines, 18.0)
+    for trip in out.options:
+        assert trip.key != timed.option.key or trip.total_s == timed.option.total_s
+        for leg in trip.legs:
+            if leg.mode == transit.RIDE and leg.coordinates == ends[middle]:
+                assert leg.seconds == 900.0
+
+
+def test_a_picked_trip_is_listed_beside_the_best_of_its_kind() -> None:
+    train = transit.Leg(transit.METRO, 600.0, system="Metro")
+    slow = transit.Option("a1>p1>e2", (train, transit.Leg(transit.WALK, 900.0)))
+    quick = transit.Option("a1>p1>e3", (train, transit.Leg(transit.WALK, 300.0)))
+    ranked = transit._ranked(None, [slow, quick], asked=lambda key: key == slow.key)
+    assert ranked == [quick, slow]
+    assert transit._ranked(None, [slow, quick]) == [quick]
+
+
+@pytest.mark.django_db(transaction=True)
+@pytest.mark.usefixtures("weekday_clock")
+@pytest.mark.parametrize("swapped", [False, True])
+def test_past_the_last_trip_routed_in_turn_the_best_of_them_is_the_answer(
+    client, segments, router, installed, monkeypatch, swapped
+) -> None:
+    """Six trips a minute apart on paper, each slower than the last as routed: the first is the
+    best of those routed, never the last, nor one at its paper time."""
+    router(standard_router())
+    real, real_bike = routing.plan, transit.plan_bike
+    seen: dict = {}
+
+    def six(*args, **kwargs):
+        found = real_bike(*args, **kwargs)
+        trip = next(o for o in found.options if not o.direct)
+        ride = trip.legs[0]
+        x, y = ride.coordinates[0]
+        rest = [leg for leg in trip.legs[1:] if leg.mode != transit.RIDE]
+        return replace(
+            found,
+            options=[
+                replace(
+                    trip,
+                    key=f"t{n}",
+                    legs=(
+                        replace(
+                            ride,
+                            seconds=300.0 + 60 * n,
+                            coordinates=((x, y), (x + 0.02 + 0.002 * n, y)),
+                            penalty_s=0.0,
+                        ),
+                        *rest,
+                    ),
+                )
+                for n in range(6)
+            ],
+        )
+
+    def plan(points, preset_name, **kwargs):
+        answer = real(points, preset_name, **kwargs)
+        number = seen.setdefault((tuple(points[0]), tuple(points[-1])), len(seen))
+        answer["duration_s"] = 1200.0 + 300 * number
+        return answer
+
+    def at_another_stop(plan, *_args, **_kwargs):
+        """The trip just routed, swapped for one at a stop it passed that looks no slower."""
+        options = list(plan.options)
+        options[plan.chosen] = replace(plan.option, key=plan.option.key + "x")
+        return replace(plan, options=options)
+
+    monkeypatch.setattr(transit, "plan_bike", six)
+    stays = lambda plan, *_args, **_kwargs: plan  # noqa: E731
+    monkeypatch.setattr(transit, "at_passed_stops", at_another_stop if swapped else stays)
+    monkeypatch.setattr(routing, "plan", plan)
+    body = post_transit(client, [DOWNTOWN, PAST]).json()
+    trip = body["transit"]
+    chosen = next(o for o in trip["options"] if o["chosen"])
+    assert len(seen) <= api.BEST_LEFT_PASSES
+    assert body["duration_s"] == 1200.0 and chosen["key"] == "t0"
+    ride = next(s for s in trip["steps"] if s["mode"] == "ride")
+    assert ride["seconds"] == 1200

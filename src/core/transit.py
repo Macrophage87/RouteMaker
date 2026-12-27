@@ -3565,7 +3565,7 @@ def _ranked(
 
     def order(option: Option) -> tuple:
         aboard = sum(leg.seconds for leg in option.legs if leg.transit)
-        return (not asked(option.key), round(option.score_s), aboard, option.key)
+        return (round(option.score_s), aboard, option.key)
 
     best: dict[tuple, tuple[tuple, Option]] = {}
     for option in transit:
@@ -3573,16 +3573,16 @@ def _ranked(
         held = best.get(option.signature)
         if held is None or ranked < held[0]:
             best[option.signature] = (ranked, option)
-    kept = [
-        option
-        for _order, option in sorted(
-            best.values(), key=lambda held: (held[0][0], held[1].score_s, held[1].key)
-        )[:TRANSIT_OPTIONS]
-    ]
+    kept = sorted((option for _order, option in best.values()), key=lambda o: (o.score_s, o.key))
+    kept = kept[:TRANSIT_OPTIONS]
     if hops:
         hop = min(hops, key=lambda o: (o.score_s, o.key))
         kept = [o for o in kept if o.signature != hop.signature]
         kept = kept[: TRANSIT_OPTIONS - 1] + [hop]
+    picked = min((o for o in transit if asked(o.key)), key=order, default=None)
+    if picked is not None and picked not in kept:
+        # Beside the best of its kind, which a check on the way may offer in its place.
+        kept.append(picked)
     kept += [o for o in (direct, walk, parked) if o is not None]
     # A tie to the minute (the same train) goes to the simpler trip: fewer transit legs.
     return in_order(kept)
@@ -4784,6 +4784,28 @@ def _from_passed(
     return out
 
 
+def _changed_alike(found: Option, option: Option, moment: Moment) -> Option | None:
+    """`found` with its change timed as `option`'s is, which may be routed already; None where it is
+    that trip again, or takes other systems or changes elsewhere."""
+    if found.key == option.key:
+        return None
+    a, b = ([i for i, leg in enumerate(o.legs) if leg.transit] for o in (found, option))
+    if [found.legs[i].system for i in a] != [option.legs[i].system for i in b]:
+        return None
+    if len(b) == 1:
+        return found
+    changes = [
+        (o.legs[at[0]].hop.path[-1], o.legs[at[1]].hop.path[0])
+        for o, at in ((found, a), (option, b))
+    ]
+    if changes[0] != changes[1]:
+        return None
+    between = option.legs[b[0] + 1 : b[1]]
+    legs = [*found.legs[: a[0] + 1], *between, *found.legs[a[1] :]]
+    timed, _missed = _retimed(moment.minute, legs, found.key)
+    return None if timed is None else replace(found, legs=tuple(timed))
+
+
 def at_passed_stops(
     plan: Plan,
     schedule: Schedule,
@@ -4852,11 +4874,10 @@ def at_passed_stops(
         moment = option.moment or plan.moment
         day = _Day(schedule, moment, bike=own)
         day.max_wait_min = wait_cap_min(plan.bike_only_s) if own else day.max_wait_min
-        systems = [option.legs[i].system for i in aboard]
         same = [
-            replace(o, moment=option.moment)
+            replace(alike, moment=option.moment)
             for o in _search(day, starts, ends, speed_kmh)
-            if [leg.system for leg in o.legs if leg.transit] == systems
+            if (alike := _changed_alike(o, option, moment)) is not None
         ]
         if not same:
             continue
