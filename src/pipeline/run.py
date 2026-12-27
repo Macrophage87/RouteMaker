@@ -7006,6 +7006,9 @@ def build_handlers(
             "zoomed-out stray bits left out (rows by zoom)": lambda: bike_network.mark_strays(
                 schema
             ),
+            "stray bits left out at zoom 12-13 (rows by zoom)": lambda: (
+                bike_network.mark_street_strays(schema)
+            ),
         }
         recorded = checkpoint.has_step_table(schema)
         for name, work in steps.items():

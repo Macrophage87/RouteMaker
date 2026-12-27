@@ -6,7 +6,10 @@ Rock Creek trail ... Include the minor trails and connections to them"."""
 
 from __future__ import annotations
 
+from io import StringIO
+
 import pytest
+from django.core.management import CommandError, call_command
 from django.db import connection
 
 from pipeline import bike_network as bn
@@ -184,6 +187,103 @@ class TestMark:
 
 
 @pytest.mark.django_db(transaction=True)
+class TestStreetStrays:
+    """The owner, 2026-12-27, of the city at zoom 12-13: "There's still these tiny little bits
+    that show up on higher zooms. Can you take them out"."""
+
+    def city(self, schema) -> None:
+        """A grid of plain LTS 2 streets dense enough for the city ladder, which draws none."""
+        with connection.cursor() as cursor:
+            cursor.execute(
+                f"INSERT INTO {schema}.segment (osm_way_id, ordinal, geometry, stress_tier, "
+                "stress_rule) SELECT 1000 + row_number() OVER (), 0, ST_SetSRID(ST_MakeLine("
+                "ST_MakePoint(%(lon)s + (x + .5) * %(step)s, %(lat)s + (y + .5) * %(step)s), "
+                "ST_MakePoint(%(lon)s + (x + .5 + d) * %(step)s, "
+                "%(lat)s + (y + 1.5 - d) * %(step)s)), 4326), 2, 'x' "
+                "FROM generate_series(-12, 24) AS x, generate_series(-12, 24) AS y, "
+                "generate_series(0, 1) AS d",
+                {"lon": LON, "lat": LAT, "step": STEP},
+            )
+
+    def test_a_bit_joined_only_through_streets_not_drawn_is_left_out(self, segment_schemas) -> None:
+        _, staging = segment_schemas
+        self.city(staging)
+        insert(staging, 1, (0, 0), (12, 0), facility="protected")  # 1,040 m
+        insert(staging, 2, (0, 5), (3, 5), facility="protected")  # 260 m on its own
+        lane(staging, 3, (0, 9), (10, 9))  # 870 m, drawn from z13 ...
+        insert(staging, 4, (10, 9), (12, 9), facility="protected")  # ... joining this from z13
+        stats = bn.mark_street_strays(staging)
+        marks = found(staging, "stray_zoom")
+        assert {way: marks[way] for way in (1, 2, 3, 4)} == {1: 0, 2: 13, 3: 0, 4: 12}
+        assert {marks[way] for way in marks if way >= 1000} == {0}
+        assert stats == {13: 1, 12: 1}
+
+    def test_a_join_to_a_lane_not_drawn_yet_is_left_out_with_it(self, segment_schemas) -> None:
+        _, staging = segment_schemas
+        self.city(staging)
+        lane(staging, 1, (0, 0), (12, 0))
+        insert(staging, 2, (6, 0), (6, 2), overview=bn.OVERVIEW_LINK)
+        bn.mark_street_strays(staging)
+        marks = found(staging, "stray_zoom")
+        assert marks[1] == 0 and marks[2] == 12
+
+    def test_a_small_gap_does_not_make_a_stray(self, segment_schemas) -> None:
+        _, staging = segment_schemas
+        self.city(staging)
+        insert(staging, 1, (0, 0), (10, 0), facility="protected")
+        insert(staging, 2, (10.2, 0), (12, 0), facility="protected")  # 17 m on
+        insert(staging, 3, (0, 1), (2, 1), facility="protected")  # 111 m away
+        bn.mark_street_strays(staging)
+        marks = found(staging, "stray_zoom")
+        assert (marks[1], marks[2], marks[3]) == (0, 0, 13)
+
+    def test_a_country_street_keeps_the_roads_it_joins(self, segment_schemas) -> None:
+        """Outside a city grid every road is drawn from z12, a busy one too."""
+        _, staging = segment_schemas
+        insert(staging, 1, (0, 0), (12, 0), tier=4)
+        insert(staging, 2, (3, 0), (3, 2), tier=1)
+        insert(staging, 3, (40, 40), (42, 40), tier=1)  # joins nothing
+        bn.mark_street_strays(staging)
+        assert found(staging, "stray_zoom") == {1: 0, 2: 0, 3: 13}
+
+    def test_a_piece_across_two_boxes_is_judged_whole(self, segment_schemas) -> None:
+        """The box edge is at -77.05, x = -20."""
+        _, staging = segment_schemas
+        insert(staging, 1, (-21, 0), (-15, 0), facility="path", is_trail_class=True)
+        insert(staging, 2, (-15, 0), (-9, 0), facility="path", is_trail_class=True)
+        insert(staging, 3, (-21, 9), (-19, 9), facility="path", is_trail_class=True)
+        insert(staging, 4, (-19, 9), (-17, 9), facility="path", is_trail_class=True)
+        bn.mark_street_strays(staging)
+        assert found(staging, "stray_zoom") == {1: 0, 2: 0, 3: 13, 4: 13}
+
+    def test_a_built_map_in_staging_is_marked_again(self, segment_schemas) -> None:
+        """`manage.py mark_stray_bits`, on a table whose check knows only 10 and 11."""
+        _, staging = segment_schemas
+        insert(staging, 1, (0, 0), (12, 0), stray_zoom=11)  # an old mark, no longer so
+        insert(staging, 2, (40, 40), (42, 40), tier=1)
+        with connection.cursor() as cursor:
+            cursor.execute(
+                f"ALTER TABLE {staging}.segment DROP CONSTRAINT segment_stray_zoom_check, "
+                "ADD CONSTRAINT segment_stray_zoom_check CHECK (stray_zoom IN (0, 10, 11))"
+            )
+        for _ in range(2):
+            out = StringIO()
+            call_command("mark_stray_bits", stdout=out)
+            assert out.getvalue().startswith("PASSED")
+            assert found(staging, "stray_zoom") == {1: 0, 2: 13}
+
+    def test_the_command_says_when_no_map_waits(self, segment_schemas) -> None:
+        with pytest.raises(CommandError, match="FAILED: there is no map waiting"):
+            call_command("mark_stray_bits")
+
+    def test_the_live_table_is_refused(self, segment_schemas) -> None:
+        live, _ = segment_schemas
+        for work in (bn.mark_street_strays, bn.remark_strays):
+            with pytest.raises(Exception, match="live"):
+                work(live)
+
+
+@pytest.mark.django_db(transaction=True)
 class TestZoomedOut:
     def test_a_short_bit_is_left_out_at_zoom_11_and_a_long_one_stays(self, segment_schemas) -> None:
         _, staging = segment_schemas
@@ -199,6 +299,17 @@ class TestZoomedOut:
         insert(staging, 2, (2, 0), (25, 0), bike_popular=2)  # ... on 2,000 m of class 2
         bn.mark_strays(staging)
         assert found(staging, "stray_zoom") == {1: 10, 2: 0}
+
+    def test_a_way_the_map_hides_there_joins_nothing(self, segment_schemas) -> None:
+        """A busy road beside its own bikeway and a ramp are in the tile, but not drawn."""
+        _, staging = segment_schemas
+        insert(staging, 1, (0, 0), (2, 0), bike_popular=3)  # 174 m ...
+        insert(staging, 2, (2, 0), (25, 0), tier=4, bike_popular=3, separate_bikeway=True)
+        insert(staging, 3, (0, 9), (2, 9), bike_popular=3)
+        insert(staging, 4, (2, 9), (25, 9), tier=4, road_link=True, overview=4)
+        bn.mark_strays(staging)
+        marks = found(staging, "stray_zoom")
+        assert marks[1] == marks[3] == 11
 
     def test_a_connector_that_joins_nothing_drawn_is_left_out(self, segment_schemas) -> None:
         """A mile and more of connector alone, or touching only an orphan the map hides."""

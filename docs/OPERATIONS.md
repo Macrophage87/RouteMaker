@@ -11716,6 +11716,19 @@ the defaults, so build those here.
    on a line of their own and do not hold the swap; a reopening undone after the dump is
    flagged as still open in this build.
 
+   **A map built before v0.53.0's stray-bit fix** (`pipeline.bike_network.mark_street_strays`)
+   still draws short bits of line alone at zoom 7 to 13. Mark them while the map waits in
+   `staging`, after any spot fix of its ratings and before the swap; no rebuild is needed:
+
+   ```sh
+   docker compose exec -T rebuild python manage.py mark_stray_bits
+   ```
+
+   It prints the rows left out by zoom and ends PASSED or FAILED. It is all or nothing, may be
+   run again, refuses the live table, and changes one display column (`segment.stray_zoom`), so
+   routing is untouched. The pre-draw after the swap draws the tiles from it: nothing else to
+   redraw. It took 53 s on 3.1 million rows (copies of central DC, 2026-12-27).
+
 4. **Here:** swap.
 
    ```sh

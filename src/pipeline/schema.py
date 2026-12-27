@@ -574,8 +574,9 @@ OVERVIEW_SPUR = 3
 OVERVIEW_CONNECTOR = 4
 # The zoomed-out tiles' stray bits (`pipeline.bike_network.mark_strays`; "These bits too"):
 # the highest zoom, 10 or 11, whose tile leaves the way out because what that tile draws
-# of it joins nothing longer than STRAY_MIN_M; 0 for every other way. Read by the tile
-# query, not carried.
+# of it joins nothing longer than STRAY_MIN_M; or 12 or 13, the highest zoom the map would
+# draw it alone at in a city (`mark_street_strays`), whose tiles carry it as an
+# OVERVIEW_ORPHAN; 0 for every other way. Read by the tile query, not carried.
 STRAY_ZOOM_COLUMN = "stray_zoom"
 # The zoomed-out tiles keep them beside the long trails, with the calm roads in a run as long
 # as the long trails' paved bar ("Where it's out further, we can mostly focus on the longer
@@ -906,7 +907,7 @@ CREATE TABLE {schema}.segment (
     -- The zoomed-out map's network marks (OVERVIEW_COLUMN, STRAY_ZOOM_COLUMN;
     -- `pipeline.bike_network`). Display only.
     overview        smallint    NOT NULL DEFAULT 0 CHECK (overview BETWEEN 0 AND 4),
-    stray_zoom      smallint    NOT NULL DEFAULT 0 CHECK (stray_zoom IN (0, 10, 11)),
+    stray_zoom      smallint    NOT NULL DEFAULT 0 CHECK (stray_zoom IN (0, 10, 11, 12, 13)),
     CONSTRAINT segment_key UNIQUE (osm_way_id, ordinal)
 );
 

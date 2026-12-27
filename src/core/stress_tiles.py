@@ -110,6 +110,7 @@ from pipeline.schema import (
     MTB_ONLY_COLUMN,
     OVERVIEW_COLUMN,
     OVERVIEW_CONNECTOR,
+    OVERVIEW_ORPHAN,
     RIDE_ROAD_RUN_MI,
     ROAD_LINK_COLUMN,
     ROADSIDE_COLUMN,
@@ -882,6 +883,12 @@ def tile_sql(
             carried[name] = OPTIONAL_EXPRESSIONS.get(name, f"s.{column}")
         elif name in FALLBACKS:
             carried[name] = FALLBACKS[name]
+    if level.dense and OVERVIEW_COLUMN in optional and STRAY_ZOOM_COLUMN in optional:
+        # A bit this zoom would draw alone is an orphan here (`bike_network.mark_street_strays`).
+        carried["overview"] = (
+            f"CASE WHEN s.{STRAY_ZOOM_COLUMN} >= %(z)s THEN {OVERVIEW_ORPHAN} "
+            f"ELSE {OPTIONAL_EXPRESSIONS['overview']} END"
+        )
     if FACILITY_SHOWN_COLUMN in optional and FACILITY_COLUMN in optional:
         carried["facility"] = f"COALESCE(s.{FACILITY_SHOWN_COLUMN}, s.{FACILITY_COLUMN})"
     has_facility = FACILITY_COLUMN in optional

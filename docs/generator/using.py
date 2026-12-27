@@ -950,6 +950,12 @@ ride</a>.</li>
 # Beside the wilderness areas' line. A quoted text in an f-string of the same quotes needs Python 3.12; CI has 3.11.
 WILDERNESS_ROUTES = next_map("0.50.0", "\nUntil the next map update, a route can still use a trail inside one.", "")
 
+STRAY_BITS = next_map(
+    "0.53.0",
+    " From the next map update, bits under half a mile that would float alone at zoom 12 or 13 wait too.",
+    " Bits under half a mile that would float alone at zoom 12 or 13 wait too.",
+)
+
 MAP_LAYERS = f"""<h2 id="layers">Layers and the road panel</h2>
 <p>Under <strong>Show on the map</strong>, pick Standard, Simple, Trails, Training or Sightseeing.
 <strong>Choose layers</strong> has every switch, each with its own key. Press and hold a road (or right-click it) to see why it got its stress
@@ -1002,7 +1008,7 @@ trails, and the minor trails that join them, show with the long trails, and stra
 join nothing are left off at zoom 11 and below. From zoom 12 a short street or two (up to about 650 ft [200 m]) linking two bike
 lanes or paths, a calm street joining a short bit of lane or path to the rest, and a single busy block (up to
 about 820 ft [250 m]) in a street drawn at zoom 12 or 13 show from zoom 12, while a short bit that joins
-nothing and a dead end such as a cul-de-sac wait for zoom 14. A calm dead end with no bike lane or path stays
+nothing and a dead end such as a cul-de-sac wait for zoom 14.{STRAY_BITS} A calm dead end with no bike lane or path stays
 thinner and paler until zoom 16 (not with High contrast). On- and off-ramps wait for zoom 14 everywhere
 unless they have a bike lane or path or are a popular corridor.
 Where lines cross, the calmer way is drawn on top.</li>
