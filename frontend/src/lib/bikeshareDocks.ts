@@ -8,9 +8,7 @@
  * should be turned off by default outside of it." So the switch is on by default in the Bikeshare, Bikeshare +
  * Transit and Rebalance ride types and off by default in the others, each choice kept on the device apart. From
  * GET /api/bikeshare/docks for the map's view (core.micromobility), about every minute while the page is in
- * front. Below zoom 12 each service is one label, its name with its stations and bikes (the owner, 2026-12-27:
- * "When zoomed out and bikeshare docks are on, show the bikeshare's name, with the number of stations and bikes"; GET
- * /api/bikeshare/systems). From 12 to 14 the docks are count bubbles and free e-bikes are hidden; from 14 each dock is labelled
+ * front. Below zoom 12 each service is one label: name, stations, bikes (GET /api/bikeshare/systems). From 12 to 14 the docks are count bubbles and free e-bikes are hidden; from 14 each dock is labelled
  * 🚲 5 ⚡ 2 🅿️ 3 (classic bikes, e-bikes, open docks; 0 is shown as 0). The three signs are drawn here as small
  * images (a map label cannot draw colour emoji), so they look the same on every phone. A closed dock is grey,
  * labelled "Closed". Labels that would collide are left out by the map, not crowded.

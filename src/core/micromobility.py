@@ -25,7 +25,7 @@ those left out, and why, are in docs/SOURCES.md), and Philadelphia's Indego, wit
 
 Routing uses the one local to the trip (`routing_for`; v0.53.0, Stephen, 2026-12-27: "It shouldn't
 be hard to tell which bikeshare to use, they are separated by at least a hundred miles"). Each has
-an `area` and is asked only for a view or a trip there, so one in DC never contacts POGOH. Two
+an `area` and is asked only for a view or a trip there, so one in DC alone never contacts POGOH. Two
 areas may overlap (Harrisburg's and Hershey's): there it is the one with the nearest dock. A ride
 takes and returns its bike in one system. A system is left out of routing, the ride types and the
 map while it is closed for its season (`closed_months`) and where its area is not on this
@@ -55,7 +55,7 @@ from routemaker.geo import Point, haversine
 from . import gbfs, presets
 
 # The largest view answered, in degrees: about 13 by 14 miles (21 by 22 km) at DC's
-# latitude, the map at about zoom 11 on a large screen. The map asks from zoom 11 in.
+# latitude, the map at about zoom 11 on a large screen. The map asks from zoom 12 in.
 MAX_SPAN_LON = 0.25
 MAX_SPAN_LAT = 0.2
 MAX_DOCKS = 500

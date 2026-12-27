@@ -51,6 +51,8 @@ export interface DocksReport {
 
 const EMPTY = { type: "FeatureCollection", features: [] };
 const MOVE_SETTLE_MS = 400;
+/** How long names and counts stay up while refreshes fail (our default, unmeasured). */
+const NAMES_KEPT_MS = 3 * DOCKS_POLL_MS;
 /** The view and as much again on each side, to about 1 km: a minute's ride, when the poll asks again anyway. */
 const aroundView = (v: Bounds): Bounds => {
   const lon = Math.min(v.east - v.west, 0.012);
@@ -122,6 +124,8 @@ export function BikeshareDocksOverlay({
       let settle = 0;
       // What a ride last asked for. The minute's poll asks again whatever came of it.
       let box: Bounds | null = null;
+      let named = false;
+      let namesAt = 0;
       const draw = (answer: DocksAnswer | null) => {
         (map.getSource(DOCKS_SOURCE) as GeoJSONSource | undefined)?.setData((answer ? docksGeoJson(answer.docks, operators) : EMPTY) as never);
         (map.getSource(FREE_SOURCE) as GeoJSONSource | undefined)?.setData((answer ? freeGeoJson(answer.free_bikes, operators) : EMPTY) as never);
@@ -135,6 +139,9 @@ export function BikeshareDocksOverlay({
         const systems = systemsPath(around ?? view, zoom, ask);
         const wide = around && (systems ? around : docksBox(around));
         const path = systems ?? docksPath(wide ?? view, zoom, ask);
+        // Zoom 12 crossed: what was asked for was the other kind, services or docks.
+        if (named !== !!systems) box = null;
+        named = !!systems;
         if (moved && wide && path && viewInside(view, box)) return;
         controller?.abort();
         box = path ? wide : null;
@@ -152,8 +159,10 @@ export function BikeshareDocksOverlay({
           draw(null);
           reportRef.current({ answer: null, asked: false, zoom });
           const found = await loadSystems(systems, mine.signal);
-          // A failed refresh keeps the last labels.
-          if (found && !mine.signal.aborted) setSource(map, SYSTEMS_SOURCE, systemsGeoJson(found, operators));
+          if (mine.signal.aborted) return;
+          // A failed refresh keeps the last labels, but not old counts for long.
+          if (found) namesAt = Date.now();
+          if (found || Date.now() - namesAt > NAMES_KEPT_MS) setSource(map, SYSTEMS_SOURCE, systemsGeoJson(found ?? [], operators));
           return;
         }
         // The view's zoom straight away, so a switch just turned on never reads "Zoom in" while it waits.
@@ -186,7 +195,9 @@ export function BikeshareDocksOverlay({
         map.easeTo({ center: event.lngLat, zoom: Math.min(map.getZoom() + 2, 16) });
       };
       const onSystem = (event: MapLayerMouseEvent) => {
-        map.easeTo({ center: event.lngLat, zoom: DOCKS_MIN_ZOOM + 0.5 });
+        // The label's own place, among its docks: the finger can be miles off it.
+        const at = (event.features?.[0]?.geometry as { coordinates?: [number, number] } | undefined)?.coordinates;
+        map.easeTo({ center: at ?? event.lngLat, zoom: DOCKS_MIN_ZOOM + 0.5 });
       };
       map.on("moveend", onMove);
       map.on("click", DOCK_CLUSTERS, onCluster);

@@ -5,7 +5,9 @@ import { act } from "react";
 import { render } from "./testSupport/render.ts";
 import { BikeshareDocksOverlay } from "./BikeshareDocks.tsx";
 import { stopLayers } from "./app/mapOverlay.ts";
-import { DOCK_CLUSTERS, KNOWN_OPERATORS, SYSTEM_LABELS } from "./lib/bikeshareDocks.ts";
+import { DOCK_CLUSTERS, KNOWN_OPERATORS, SYSTEMS_SOURCE, SYSTEM_LABELS } from "./lib/bikeshareDocks.ts";
+
+const CABI = { operator: "cabi", name: "Capital Bikeshare", lon: -77.07, lat: 38.9, stations: 883, bikes: 6045 };
 
 /** The overlay over a view of about 350 by 780 m; `fixes` moves it 6 m a second, and answers how many times it asked. */
 async function docksOn(t: TestContext, riding: boolean, up = true, zoom = 16) {
@@ -19,13 +21,19 @@ async function docksOn(t: TestContext, riding: boolean, up = true, zoom = 16) {
     const url = new URL(String(input), "http://localhost/");
     asked.push(url.searchParams.get("bbox")!);
     paths.push(url.pathname);
+    if (url.pathname.endsWith("/systems") && up) return new Response(JSON.stringify({ systems: [CABI] }));
     const answer = { availability: "live", as_of: null, docks: [], free_bikes: [], operators: [], credit: [] };
     return new Response(up ? JSON.stringify(answer) : "{}", { status: up ? 200 : 503 });
   }) as typeof fetch;
   let south = 38.9;
   const moved = new Set<() => void>();
+  const drawn = new Map<string, unknown>();
+  const taps = new Map<string, (event: unknown) => void>();
+  const eased: unknown[] = [];
   const own: Record<string, unknown> = {
-    on: (type: string, run: () => void) => void (type === "moveend" && moved.add(run)),
+    on: (type: string, run: () => void, onLayer?: (event: unknown) => void) => void (type === "moveend" ? moved.add(run) : onLayer && taps.set(String(run), onLayer)),
+    getSource: (id: string) => ({ setData: (data: unknown) => void drawn.set(id, data) }),
+    easeTo: (to: unknown) => void eased.push(to),
     getZoom: () => zoom,
     getBounds: () => ({ getWest: () => -77.002, getSouth: () => south, getEast: () => -76.998, getNorth: () => south + 0.007 }),
     hasImage: () => true,
@@ -41,6 +49,10 @@ async function docksOn(t: TestContext, riding: boolean, up = true, zoom = 16) {
   return {
     asked,
     paths,
+    drawn,
+    taps,
+    eased,
+    zoomTo: (to: number) => void (zoom = to),
     async fixes(n: number) {
       const before = asked.length;
       for (let i = 0; i < n; i++) {
@@ -93,7 +105,15 @@ for (const riding of [false, true]) {
     try {
       assert.deepEqual(page.paths, ["/api/bikeshare/systems"]);
       assert.ok(stopLayers.has(SYSTEM_LABELS) && stopLayers.has(DOCK_CLUSTERS), "a press on one places no point");
+      const { features } = page.drawn.get(SYSTEMS_SOURCE) as { features: Array<{ properties: Record<string, unknown>; geometry: { coordinates: number[] } }> };
+      assert.deepEqual([features[0].properties.name, features[0].properties.counts], ["Capital Bikeshare", "883 stations · 6,045 bikes"]);
+      // A tap goes to the label's own place, wherever on the label the finger was.
+      page.taps.get(SYSTEM_LABELS)!({ lngLat: [-77.5, 38.2], features });
+      assert.deepEqual(page.eased, [{ center: [CABI.lon, CABI.lat], zoom: 12.5 }]);
       assert.equal(await page.fixes(3), riding ? 0 : 3);
+      page.zoomTo(12.5);
+      await page.fixes(1);
+      assert.equal(page.paths.at(-1), "/api/bikeshare/docks", "zoomed in: the docks at once");
     } finally {
       page.done();
     }
