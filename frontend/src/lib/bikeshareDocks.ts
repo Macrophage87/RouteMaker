@@ -153,6 +153,8 @@ export interface SystemInfo {
   stations: number;
   /** Null when we have no counts of it. */
   bikes: number | null;
+  /** Closed for the winter. */
+  closed: boolean;
 }
 
 /** The request for the services in a zoomed-out view, or null from the docks' own zoom in, or with every service off. */
@@ -179,7 +181,7 @@ export function parseSystems(value: unknown): SystemInfo[] | null {
   return (list as Array<Record<string, unknown> | null>).flatMap((s) => {
     const stations = count(s?.stations);
     if (!s || typeof s.operator !== "string" || typeof s.name !== "string" || typeof s.lon !== "number" || typeof s.lat !== "number" || !stations) return [];
-    return [{ operator: s.operator, name: s.name, lon: s.lon, lat: s.lat, stations, bikes: count(s.bikes) }];
+    return [{ operator: s.operator, name: s.name, lon: s.lon, lat: s.lat, stations, bikes: count(s.bikes), closed: s.closed === true }];
   });
 }
 
@@ -424,9 +426,10 @@ export function docksGeoJson(docks: readonly DockInfo[], operators: readonly Ope
   };
 }
 
-/** "802 stations · 4,912 bikes" under a service's name; its stations alone where its bikes are not known. */
-export function systemCounts(system: Pick<SystemInfo, "stations" | "bikes">): string {
+/** "802 stations · 4,912 bikes" under a service's name; its stations alone where its bikes are not known; or that it is closed. */
+export function systemCounts(system: Pick<SystemInfo, "stations" | "bikes" | "closed">): string {
   const line = (lang?: Language) => {
+    if (system.closed) return t("Closed for the winter", undefined, lang);
     const n = (v: number) => v.toLocaleString(locale(lang));
     const stations = t("{n} stations", { n: n(system.stations) }, lang);
     if (system.bikes === null) return stations;
@@ -441,7 +444,7 @@ export function systemsGeoJson(systems: readonly SystemInfo[], operators: readon
     type: "FeatureCollection",
     features: systems.map((s) => ({
       type: "Feature",
-      properties: { operator: s.operator, o: operatorIndex(operators, s.operator), name: s.name, counts: systemCounts(s), stations: s.stations },
+      properties: { operator: s.operator, o: operatorIndex(operators, s.operator), name: s.name, counts: systemCounts(s), stations: s.stations, closed: s.closed },
       geometry: { type: "Point", coordinates: [s.lon, s.lat] },
     })),
   };

@@ -17,7 +17,7 @@ const STORE: Readonly<Record<string, BikeshareApp>> = {
   },
 };
 
-export function bikeshareCard(system: { operator: string; name: string; counts: string }, seeDocks: () => void): StopCardWords {
+export function bikeshareCard(system: { operator: string; name: string; counts: string; closed: boolean }, seeDocks: () => void): StopCardWords {
   const row = document.createElement("div");
   row.className = "station-actions place-card-actions";
   const app = STORE[system.operator] ?? BIKESHARE_APPS[system.operator];
@@ -30,6 +30,8 @@ export function bikeshareCard(system: { operator: string; name: string; counts: 
     get.textContent = t("Get the {service} app", { service: app.name });
     row.appendChild(get);
   }
+  // Closed for the winter, its docks are off the map.
+  if (system.closed) return { title: system.name, lines: [system.counts], more: row };
   const docks = document.createElement("button");
   docks.type = "button";
   docks.className = "secondary";

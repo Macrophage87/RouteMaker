@@ -385,12 +385,13 @@ test("zoomed out, each service is named with its stations and its bikes, and the
   assert.deepEqual(labelRoom(390, 844, { top: 60, left: 0, bottom: 420, right: 0 }), { left: 95, right: 295, top: 40, bottom: 349 });
   assert.deepEqual(labelRoom(150, 300, { top: 0, left: 0, bottom: 0, right: 0 }), { left: 0, right: 150, top: 0, bottom: 300 });
   assert.equal(parseSystems({ error: "x" }), null);
-  const cabi = { operator: "cabi", name: "Capital Bikeshare", lon: -77, lat: 38.9, stations: 802, bikes: 4912 };
-  const rva = { operator: "rva", name: "RVA Bike Share", lon: -77.4, lat: 37.5, stations: 18, bikes: null };
+  const cabi = { operator: "cabi", name: "Capital Bikeshare", lon: -77, lat: 38.9, stations: 802, bikes: 4912, closed: false };
+  const rva = { operator: "rva", name: "RVA Bike Share", lon: -77.4, lat: 37.5, stations: 18, bikes: null, closed: false };
   const systems = parseSystems({ systems: [cabi, rva, { ...rva, stations: 0 }, null] })!;
   const { features } = systemsGeoJson(systems) as { features: Array<{ properties: Record<string, unknown> }> };
   assert.deepEqual(features.map((f) => [f.properties.name, f.properties.counts]), [["Capital Bikeshare", "802 stations · 4,912 bikes"], ["RVA Bike Share", "18 stations"]]);
-  assert.equal(systemCounts({ stations: 9, bikes: 1 }), "9 stations · 1 bike");
+  assert.equal(systemCounts({ stations: 9, bikes: 1, closed: false }), "9 stations · 1 bike");
+  assert.equal(systemCounts({ stations: 5, bikes: null, closed: true }), "Closed for the winter");
   const layers = docksLayers();
   assert.equal(layers.find((l) => l.id === SYSTEM_LABELS)!.maxzoom, DOCKS_MIN_ZOOM);
   for (const id of [DOCK_CLUSTERS, DOCK_CLUSTER_COUNT, DOCK_POINTS]) assert.equal(layers.find((l) => l.id === id)!.minzoom, DOCKS_MIN_ZOOM, `${id} takes over from the names`);
@@ -400,10 +401,10 @@ test("a service's counts are in the page's language where the map's font has its
   try {
     setCatalogForTest("fr", { "{n} stations": "{n} stations", "{n} bikes": "{n} vélos" });
     setLanguageForTest("fr");
-    assert.match(systemCounts({ stations: 802, bikes: 4912 }), /^802 stations · 4\s912 vélos$/);
+    assert.match(systemCounts({ stations: 802, bikes: 4912, closed: false }), /^802 stations · 4\s912 vélos$/);
     setCatalogForTest("ko", { "{n} stations": "대여소 {n}곳", "{n} bikes": "자전거 {n}대" });
     setLanguageForTest("ko");
-    assert.equal(systemCounts({ stations: 802, bikes: 4912 }), "802 stations · 4,912 bikes");
+    assert.equal(systemCounts({ stations: 802, bikes: 4912, closed: false }), "802 stations · 4,912 bikes");
   } finally {
     setLanguageForTest("en");
   }

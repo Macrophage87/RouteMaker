@@ -6476,6 +6476,7 @@ class SystemOut(Schema):
     bikes: int | None = Field(
         description="Bikes at its stations that can be taken now; null when unknown."
     )
+    closed: bool = Field(description="Closed for the winter (its months are our default).")
 
 
 class SystemsOut(Schema):
@@ -6497,7 +6498,8 @@ def bikeshare_systems(request, params: Query[SystemsIn], response: HttpResponse)
         return Status(400, {"error": str(error)})
     systems: list[dict] = []
     for operator in wanted:
-        if not micromobility.offered(operator) or not micromobility.serves(operator, box):
+        closed = micromobility.named(operator)
+        if closed is None or not micromobility.serves(operator, box):
             continue
         client = micromobility.client_for(operator)
         if client is None or not operator.docked:
@@ -6508,7 +6510,12 @@ def bikeshare_systems(request, params: Query[SystemsIn], response: HttpResponse)
             continue
         if found is not None:
             systems.append(
-                {"operator": operator.id, "name": operator.name, **dataclasses.asdict(found)}
+                {
+                    "operator": operator.id,
+                    "name": operator.name,
+                    **dataclasses.asdict(found),
+                    "closed": closed,
+                }
             )
     return Status(200, {"systems": systems})
 

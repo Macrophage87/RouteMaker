@@ -289,6 +289,11 @@ def _closed(operator: Operator, day: date | None) -> bool:
     return (day or _today()).month in operator.closed_months
 
 
+def named(operator: Operator, day: date | None = None) -> bool | None:
+    """Whether a zoomed-out map names it: None no; else whether it is closed for the winter."""
+    return _closed(operator, day) if _on_map(operator) else None
+
+
 def closed_here(point, day: date | None = None) -> Operator | None:
     """The system closed for its season on `day` (today) whose area holds the point, where no open
     one's does; else None."""

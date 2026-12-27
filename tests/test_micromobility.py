@@ -8,6 +8,7 @@ from __future__ import annotations
 import json
 import re
 from dataclasses import replace
+from datetime import date
 from pathlib import Path
 
 import pytest
@@ -515,3 +516,11 @@ def test_a_bad_view_is_refused_and_a_system_that_cannot_be_read_left_out(client,
     feeds.down = True
     answer = client.get(SYSTEMS, {"bbox": REGION, "operators": "cabi,rva"}).json()
     assert [s["operator"] for s in answer["systems"]] == ["rva"]
+
+
+@pytest.mark.parametrize(("month", "closed"), [(1, True), (6, False)])
+def test_a_system_closed_for_the_winter_is_named_as_closed(client, db, monkeypatch, month, closed):
+    monkeypatch.setattr(micromobility, "_today", lambda: date(2027, month, 15))
+    answer = client.get(SYSTEMS, {"bbox": REGION, "operators": "chestertown,hershey"}).json()
+    found = {s["operator"]: s["closed"] for s in answer["systems"]}
+    assert found == {"chestertown": closed, "hershey": False}
