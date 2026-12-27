@@ -189,7 +189,9 @@ def test_the_acknowledgements_credit_every_source_the_map_credits() -> None:
         "Park agency trail alerts",
     )
     # One name per map credit, in the same order: a new credit fails here until it is named.
-    assert len(names) == len(map_credits)
+    # Indego's credit is kept for when it may be used, and names nothing until then.
+    held = () if INDEGO_ALLOWED else ("Indego",)
+    assert len(names) == len([c for c in map_credits if c["text"] not in held])
     for credit in names:
         assert credit in page, credit
 

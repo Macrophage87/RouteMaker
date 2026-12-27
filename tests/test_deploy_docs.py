@@ -1949,6 +1949,8 @@ def test_bump_version_sets_every_copy(tmp_path: Path, monkeypatch: pytest.Monkey
     (tmp_path / "frontend/public/about").mkdir(parents=True)
     for name in (
         "pyproject.toml",
+        # The help pages name Indego by its flag here (docs/generator/common.py).
+        "src/core/micromobility.py",
         "src/routemaker/__init__.py",
         "mcp/routemaker_mcp.py",
         "frontend/package.json",
