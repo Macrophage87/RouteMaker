@@ -1,5 +1,5 @@
 // Layers' "Show on the map" as a rider sees it, over a stand-in for App's layers: the buttons, the fold, and Plan's
-// Save my map and Edit my maps with where the focus goes.
+// Save layer settings and Edit my maps with where the focus goes.
 import assert from "node:assert/strict";
 import { before, beforeEach, test } from "node:test";
 import { act, useState } from "react";
@@ -99,7 +99,7 @@ test("Plan: My map is saved under a name, which is then chosen and focused; a vi
   await frame();
   assert.equal(screen.container.querySelector(".map-view-links"), null, "nothing to save or edit");
   await act(async () => change({ campsites: true }));
-  await click(screen.button("Save my map"));
+  await click(screen.button("Save layer settings"));
   await frame();
   const box = () => screen.get("textbox", "Name") as HTMLInputElement;
   assert.equal(document.activeElement, box());
@@ -114,7 +114,7 @@ test("Plan: My map is saved under a name, which is then chosen and focused; a vi
   assert.equal(document.activeElement?.textContent, "Camping");
   await act(async () => change({ places: true }));
   assert.equal(chosen(screen), "My map");
-  await click(screen.button("Save my map"));
+  await click(screen.button("Save layer settings"));
   await frame();
   await typeIn(box(), "camping");
   await click(screen.button("Replace Camping"));
@@ -122,11 +122,11 @@ test("Plan: My map is saved under a name, which is then chosen and focused; a vi
   assert.equal(mapsNow()[0].layers.places, true);
   // Cancel goes back to its button.
   await act(async () => change({ places: false }));
-  await click(screen.button("Save my map"));
+  await click(screen.button("Save layer settings"));
   await frame();
   await click(screen.button("Cancel"));
   await frame();
-  assert.equal(document.activeElement, screen.button("Save my map"));
+  assert.equal(document.activeElement, screen.button("Save layer settings"));
 });
 
 test("Plan: a saved map is renamed; deleted, the next one's Delete has the focus, its layers stay as My map, and Undo brings it back", async () => {
@@ -193,7 +193,7 @@ test("at ten maps a new name asks for one to be deleted; the same name still rep
   const screen = await render(<Page edit />);
   await frame();
   await act(async () => change({ campsites: true }));
-  await click(screen.button("Save my map"));
+  await click(screen.button("Save layer settings"));
   await frame();
   await typeIn(screen.get("textbox", "Name") as HTMLInputElement, "One more");
   await click(screen.button("Save"));

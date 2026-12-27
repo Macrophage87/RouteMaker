@@ -1,9 +1,10 @@
 /**
  * The rider's saved maps in Plan's Layers (lib/mapViews.ts; the owner, 2026-12-26: "with the options to set your own"):
- * Save my map's name box, and Edit my maps' list with Rename and Delete, as own ride types are saved and removed
+ * Save layer settings's name box, and Edit my maps' list with Rename and Delete, as own ride types are saved and removed
  * (SaveOwnRideType.tsx, RideTypePopup.tsx MyRides). Loaded on first use.
  */
 import { useEffect, useId, useRef, useState, type RefObject } from "react";
+import { Icon } from "../Icon.tsx";
 import { t } from "../lib/i18n.ts";
 import { MAPS_MAX, MAP_NAME_MAX, MINE, mapNamed, ownName, savedView, setMaps, useMaps, viewNameTaken, withMap, type Layers, type MyMap, type ViewId } from "../lib/mapViews.ts";
 import { planScoped } from "../lib/planScope.ts";
@@ -63,7 +64,7 @@ const NameForm = planScoped(function NameForm({ start = "", submit, problem, onN
   );
 });
 
-/** Save my map: `onDone` gets the map saved, or null for Cancel. */
+/** Save layer settings: `onDone` gets the map saved, or null for Cancel. */
 const SaveMap = planScoped(function SaveMap({ layers, onDone }: { layers: Layers; onDone: (map: MyMap | null) => void }) {
   const saved = useMaps();
   const taken = t("That name is taken.");
@@ -161,7 +162,7 @@ const EditMaps = planScoped(function EditMaps({ chosen, choose, toGroup }: { cho
   );
 });
 
-/** Under the views in Plan: Save my map while My map is chosen, Edit my maps while there are any, and what each opens. */
+/** Under the views in Plan: Save layer settings while My map is chosen, Edit my maps while there are any, and what each opens. */
 export const PlanMaps = planScoped(function PlanMaps({ views, open, choose, group }: { views: MapViews; open: boolean; choose: (view: ViewId) => void; group: RefObject<HTMLElement | null> }) {
   const { chosen, saved, layers } = views;
   const [form, setForm] = useState<"save" | "edit" | null>(null);
@@ -177,8 +178,9 @@ export const PlanMaps = planScoped(function PlanMaps({ views, open, choose, grou
     <>
       <div className="map-view-links">
         {saving && form !== "save" && (
-          <button type="button" ref={saveRef} className="link" onClick={() => setForm("save")}>
-            {t("Save my map")}
+          <button type="button" ref={saveRef} className="secondary" onClick={() => setForm("save")}>
+            <Icon name="save" size={20} />
+            {t("Save layer settings")}
           </button>
         )}
         {(saved.length > 0 || editing) && (
@@ -193,7 +195,7 @@ export const PlanMaps = planScoped(function PlanMaps({ views, open, choose, grou
           onDone={(map) => {
             setForm(null);
             if (map) choose(savedView(map.id));
-            // The form goes: the focus to the saved map's button, or back to Save my map.
+            // The form goes: the focus to the saved map's button, or back to Save layer settings.
             requestAnimationFrame(() => (map ? group.current?.querySelector<HTMLElement>('[aria-pressed="true"]') : saveRef.current)?.focus());
           }}
         />

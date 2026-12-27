@@ -91,7 +91,7 @@ async function saveCamping(answer: Parameters<typeof openApp>[0]["answer"]) {
   await page.until(() => page.asked.some((r) => r.path === "/api/me/settings"));
   await page.wait(200);
   await click(page.button("Layers"));
-  await click(await page.until(() => page.all("button", "Save my map")[0]));
+  await click(await page.until(() => page.all("button", "Save layer settings")[0]));
   const name = await page.until(() => page.container.querySelector<HTMLInputElement>(".map-name input"));
   assert.ok(shown(name));
   await typeIn(name, "Camping");
