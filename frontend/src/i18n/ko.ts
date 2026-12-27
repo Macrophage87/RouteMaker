@@ -2245,6 +2245,8 @@ export const CATALOG: Readonly<Record<string, string>> = {
   "{n} stations": "대여소 {n}곳",
   "Get the {service} app": "{service} 앱 받기",
   "Closed for the winter": "겨울철 휴업",
+  "Live bike counts": "실시간 자전거 수",
+  "No live counts, stations only": "실시간 정보 없음, 대여소만 표시",
   "See docks": "대여소 보기",
   "{n} bike": "자전거 {n}대",
   // ---- Barriers on a Cargo or Tandem route (lib/barriers.ts; backlog 2026-11-12 item 12), drafted by Claude ----

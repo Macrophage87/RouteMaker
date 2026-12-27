@@ -6476,6 +6476,9 @@ class SystemOut(Schema):
     bikes: int | None = Field(
         description="Bikes at its stations that can be taken now; null when unknown."
     )
+    counts: Literal["live", "stale", "none", "out"] = Field(
+        description="Its bike counts: live, old, never published to us, or not to be had now."
+    )
     closed: bool = Field(description="Closed for the winter (its months are our default).")
 
 
