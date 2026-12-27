@@ -153,6 +153,8 @@ export interface SystemInfo {
   stations: number;
   /** Null when we have no counts of it. */
   bikes: number | null;
+  /** Its bike counts: live, old, "none" with no live feed, or "out" when they cannot be had now. */
+  counts: string;
   /** Closed for the winter. */
   closed: boolean;
 }
@@ -181,7 +183,7 @@ export function parseSystems(value: unknown): SystemInfo[] | null {
   return (list as Array<Record<string, unknown> | null>).flatMap((s) => {
     const stations = count(s?.stations);
     if (!s || typeof s.operator !== "string" || typeof s.name !== "string" || typeof s.lon !== "number" || typeof s.lat !== "number" || !stations) return [];
-    return [{ operator: s.operator, name: s.name, lon: s.lon, lat: s.lat, stations, bikes: count(s.bikes), closed: s.closed === true }];
+    return [{ operator: s.operator, name: s.name, lon: s.lon, lat: s.lat, stations, bikes: count(s.bikes), counts: String(s.counts), closed: s.closed === true }];
   });
 }
 

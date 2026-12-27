@@ -2245,6 +2245,8 @@ export const CATALOG: Readonly<Record<string, string>> = {
   "{n} stations": "{n} stations",
   "Get the {service} app": "Obtenir l'application {service}",
   "Closed for the winter": "Fermé pour l'hiver",
+  "Live bike counts": "Nombre de vélos en direct",
+  "No live counts, stations only": "Pas de données en direct, stations seulement",
   "See docks": "Voir les stations",
   "{n} bike": "{n} vélo",
   // ---- Barriers on a Cargo or Tandem route (lib/barriers.ts; backlog 2026-11-12 item 12), drafted by Claude ----

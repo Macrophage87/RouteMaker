@@ -2245,6 +2245,8 @@ export const CATALOG: Readonly<Record<string, string>> = {
   "{n} stations": "{n} ጣቢያዎች",
   "Get the {service} app": "የ{service} መተግበሪያን ያግኙ",
   "Closed for the winter": "ለቅዝቃዜው ወቅት ተዘግቷል",
+  "Live bike counts": "የብስክሌት ቁጥሮች በቀጥታ",
+  "No live counts, stations only": "ቀጥታ ቁጥሮች የሉም፣ ጣቢያዎች ብቻ",
   "See docks": "ጣቢያዎችን ይመልከቱ",
   "{n} bike": "{n} ብስክሌት",
   // ---- Barriers on a Cargo or Tandem route (lib/barriers.ts; backlog 2026-11-12 item 12), drafted by Claude ----

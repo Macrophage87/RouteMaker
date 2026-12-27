@@ -459,6 +459,8 @@ class SystemTotals:
     lat: float
     stations: int
     bikes: int | None  # None: no counts of it
+    # "live"; "stale"; "none": no live feed, only its stations; "out": not to be had now.
+    counts: str
 
 
 def system_in(snapshot: gbfs.Snapshot, box: Box) -> SystemTotals | None:
@@ -485,7 +487,11 @@ def system_in(snapshot: gbfs.Snapshot, box: Box) -> SystemTotals | None:
             for s in found
             if s is not None and s.installed and s.renting and not snapshot.reporting_stale(s)
         )
-    return SystemTotals(lon, lat, len(snapshot.stations), bikes)
+    if bikes is not None:
+        counts = "stale" if snapshot.stale else "live"
+    else:
+        counts = "none" if "station_status" in snapshot.unlisted else "out"
+    return SystemTotals(lon, lat, len(snapshot.stations), bikes, counts)
 
 
 def docks_in(snapshot: gbfs.Snapshot, box: Box) -> list[Dock]:
