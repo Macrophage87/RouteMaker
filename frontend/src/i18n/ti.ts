@@ -407,7 +407,7 @@ export const CATALOG: Readonly<Record<string, string>> = {
   "Slide to end": "ንምውዳእ ስሓብ",
   "Calmer": "ዝያዳ ህዱእ",
   "Flatter": "ጽፉፍ",
-  "More: change the route or the map, and ride settings": "ተወሳኺ፦ መንገዲ ወይ ካርታ ቀይር፣ ከምኡውን ቅጥዕታት ጉዕዞ",
+  "More: large text, share live, change the route, and ride settings": "ተወሳኺ፦ ዓቢ ጽሑፍ፣ ብቐጥታ ኣካፍል፣ መንገዲ ቀይር፣ ከምኡውን ቅጥዕታት ጉዕዞ",
   "Ride settings": "ቅጥዕታት ጉዕዞ",
   "Change the route": "መንገዲ ቀይር",
   "Share live": "ብቐጥታ ኣካፍል",

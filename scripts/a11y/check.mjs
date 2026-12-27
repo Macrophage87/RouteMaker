@@ -3387,7 +3387,7 @@ if (mine(44)) {
   const ax311 = await axNode(p, ".ride-311-button");
   check("ride 311 button: a round button of about 60 px at the right edge, in the lower half (thumb height), named Log for 311 with its visible 311, closed",
     !!b311 && b311.w >= 56 && b311.w <= 72 && b311.h >= 56 && b311.round && b311.right <= 24 && b311.mid >= 45 && b311.mid <= 96 && b311.text === "311" && b311.expanded === "false" && ax311?.role === "button" && ax311?.name === "Log for 311" &&
-      JSON.stringify(rail.map((x) => x.name).filter((n) => !/^Share live/.test(n))) === JSON.stringify(["Where am I?", "Detour: water, restroom, food, repair, campsite or search", "Log for 311", "More: change the route or the map, and ride settings"]) && rail.every((x) => x.round && x.w >= 44),
+      JSON.stringify(rail.map((x) => x.name).filter((n) => !/^Share live/.test(n))) === JSON.stringify(["Where am I?", "Detour: water, restroom, food, repair, campsite or search", "Log for 311", "More: large text, share live, change the route, and ride settings"]) && rail.every((x) => x.round && x.w >= 44),
     JSON.stringify({ b311, ax311, rail }));
   // The top row (the owner, 2026-10-19: "switch end ride and road closed"): End ride, then Road closed ahead with its
   // words (2026-10-20), one line. P4: its words are "Go round" (it marks the road ahead closed and finds a way round),
@@ -3547,9 +3547,9 @@ if (mine(44)) {
   const bubbles = await p.eval(`(() => { const g = document.querySelector('.ride .ride-settings-button'); const row = document.getElementById(g.getAttribute('aria-controls')); const m = g.getBoundingClientRect();
     const list = [...row.querySelectorAll('button')].filter((b) => b.getClientRects().length > 0).map((b) => { const r = b.getBoundingClientRect(); const word = b.querySelector('.ride-word'); return { name: b.getAttribute('aria-label'), pressed: b.getAttribute('aria-pressed'), w: Math.round(r.width), h: Math.round(r.height), round: parseFloat(getComputedStyle(b).borderRadius) >= r.width / 2 - 1, word: word && word.getClientRects().length ? word.textContent : null, left: r.right <= m.left + 1, onScreen: r.left >= 0 && r.top >= 0 }; });
     return { expanded: g.getAttribute('aria-expanded'), shown: !row.hidden, panelShown: !!document.querySelector('.ride-settings-dialog')?.open, list }; })()`);
-  check("ride: More (Stephen 2026-10-26) opens bubbles to its left, each with its word: Large text, Less traffic, Fewer hills, the two graphs of the next 2 miles (#913), Ride weather (v0.34.0) and Ride settings, each a pill 44 px or more and on screen; the settings stay closed",
-    bubbles.expanded === "true" && bubbles.shown && !bubbles.panelShown && JSON.stringify(bubbles.list.map((x) => x.name)) === JSON.stringify(["Large text", "Less traffic: plan again from here", "Fewer hills: plan again from here", "Traffic stress graph", "Elevation graph", "Ride weather", "Ride settings"]) &&
-      JSON.stringify(bubbles.list.map((x) => x.word)) === JSON.stringify(["Text", "Calmer", "Flatter", "Stress", "Elevation", "Weather", "Settings"]) && bubbles.list.every((x) => x.w >= 44 && x.h >= 44 && x.left && x.onScreen), JSON.stringify(bubbles));
+  check("ride: More (Stephen 2026-10-26) opens bubbles to its left, each with its word: Large text, Share live, Less traffic, Fewer hills, the two graphs of the next 2 miles (#913), Ride weather (v0.34.0) and Ride settings, each a pill 44 px or more and on screen; the settings stay closed",
+    bubbles.expanded === "true" && bubbles.shown && !bubbles.panelShown && JSON.stringify(bubbles.list.map((x) => x.name)) === JSON.stringify(["Large text", "Share live: share a link others follow you with", "Less traffic: plan again from here", "Fewer hills: plan again from here", "Traffic stress graph", "Elevation graph", "Ride weather", "Ride settings"]) &&
+      JSON.stringify(bubbles.list.map((x) => x.word)) === JSON.stringify(["Text", "Share live", "Calmer", "Flatter", "Stress", "Elevation", "Weather", "Settings"]) && bubbles.list.every((x) => x.w >= 44 && x.h >= 44 && x.left && x.onScreen), JSON.stringify(bubbles));
   await p.shot(`${SHOTS}/ride_more_320.png`);
   await p.eval("document.querySelector('.ride .ride-settings-bubble').click(); true");
   await sleep(200);

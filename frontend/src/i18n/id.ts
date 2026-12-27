@@ -407,7 +407,7 @@ export const CATALOG: Readonly<Record<string, string>> = {
   "Slide to end": "Geser untuk mengakhiri",
   "Calmer": "Lebih tenang",
   "Flatter": "Lebih datar",
-  "More: change the route or the map, and ride settings": "Lainnya: ubah rute atau peta, dan pengaturan perjalanan",
+  "More: large text, share live, change the route, and ride settings": "Lainnya: teks besar, bagikan langsung, ubah rute, dan pengaturan perjalanan",
   "Ride settings": "Pengaturan perjalanan",
   "Change the route": "Ubah rute",
   "Share live": "Bagikan langsung",

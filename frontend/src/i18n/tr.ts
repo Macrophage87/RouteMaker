@@ -407,7 +407,7 @@ export const CATALOG: Readonly<Record<string, string>> = {
   "Slide to end": "Bitirmek için kaydır",
   "Calmer": "Daha sakin",
   "Flatter": "Daha düz",
-  "More: change the route or the map, and ride settings": "Daha fazla: rotayı veya haritayı değiştir, sürüş ayarları",
+  "More: large text, share live, change the route, and ride settings": "Daha fazla: büyük yazı, canlı paylaş, rotayı değiştir, sürüş ayarları",
   "Ride settings": "Sürüş ayarları",
   "Change the route": "Rotayı değiştir",
   "Share live": "Canlı paylaş",

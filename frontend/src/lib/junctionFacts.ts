@@ -727,8 +727,9 @@ export async function attachJunctionFacts(
     if (above) above.after(figure);
     else body.prepend(figure);
     // A route's own junction has two lists: its own movement, then the others behind a fold, where the impossible go.
+    // With its own movement alone, what is not possible is left to the drawing.
     const lists = [...body.querySelectorAll(".junction-card-moves")];
-    const list = lists.at(-1);
+    const list = lists.at(-1)?.querySelector(".junction-card-yours") ? undefined : lists.at(-1);
     const main = busiestRoad(facts.roads);
     // The list's rows, named by the road instead of "Crossing" and the like.
     if (main) {

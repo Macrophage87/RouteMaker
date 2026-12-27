@@ -403,7 +403,7 @@ export const ES: Readonly<Record<string, string>> = {
   "Move it to the end to end the ride": "Deslícelo hasta el final para terminar el recorrido",
   "Ride settings": "Ajustes del recorrido",
   "Change the route": "Cambiar la ruta",
-  "More: change the route or the map, and ride settings": "Más: cambiar la ruta o el mapa, y ajustes del recorrido",
+  "More: large text, share live, change the route, and ride settings": "Más: texto grande, compartir en vivo, cambiar la ruta y ajustes del recorrido",
   "Ride buttons": "Botones del recorrido",
   "The route now starts where you are.": "La ruta ahora empieza donde está usted.",
   "Route start unchanged.": "El inicio de la ruta no cambió.",

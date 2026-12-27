@@ -407,7 +407,7 @@ export const CATALOG: Readonly<Record<string, string>> = {
   "Slide to end": "밀어서 종료",
   "Calmer": "더 조용한 길",
   "Flatter": "더 평탄한 길",
-  "More: change the route or the map, and ride settings": "더보기: 경로나 지도 변경, 라이드 설정",
+  "More: large text, share live, change the route, and ride settings": "더보기: 큰 글씨, 실시간 공유, 경로 변경, 라이드 설정",
   "Ride settings": "라이드 설정",
   "Change the route": "경로 변경",
   "Share live": "실시간 공유",

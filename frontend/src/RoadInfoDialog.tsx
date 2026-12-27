@@ -60,13 +60,12 @@ import {
   subtitle,
   valueParts,
   wayRows,
-  whyFollowsFacts,
   type SummaryRow,
   type InfoRequest,
   type InfoState,
 } from "./lib/roadInfo.ts";
 import type { PlaceChoice } from "./lib/geocode.ts";
-import { EvidenceLine, LevelBox, RoadFacts, WhyLine } from "./RoadFacts.tsx";
+import { EvidenceLine, LevelBox, RoadFacts } from "./RoadFacts.tsx";
 import { SAVE_SPOT_TEXT } from "./lib/favoritePlaces.ts";
 import { stationLinks } from "./lib/stationLinks.ts";
 import { TIMETABLE_WORD, hasTimetable, requestStationTimes, stationCardRows, timesLabel, type TimesRow } from "./lib/stationTimes.ts";
@@ -613,13 +612,12 @@ export function RoadInfoDialog({ request, hazards = null, massRide, station, rai
   const rating = (
     <>
       {ready && leadsWithLevel(ready) ? (
-        <LevelBox tier={ready.tier as number} half={(ready.step ?? 0) % 1 !== 0} badge={levelBadge(ready) as string} words={levelWords(ready)} narrative={whyFollowsFacts(ready) ? null : (ready.narrative as string)} />
+        <LevelBox tier={ready.tier as number} half={(ready.step ?? 0) % 1 !== 0} badge={levelBadge(ready) as string} words={levelWords(ready)} narrative={ready.narrative as string} />
       ) : (
         <SummaryLines rows={summary.filter((row) => row.id === "stress" || row.id === "why")} label={t("Summary")} />
       )}
       {ready && <RoadFacts facts={closed ? [...cardFacts(ready), ...detailFacts(ready)] : cardFacts(ready)} marks={ready.evidence != null} label={t("What the level rests on")} uid={factsId} />}
       <SummaryLines rows={lines.rest} label={t("More about this road")} />
-      {ready && leadsWithLevel(ready) && whyFollowsFacts(ready) && <WhyLine words={ready.narrative as string} label />}
       {ready?.evidence && <EvidenceLine evidence={ready.evidence} />}
     </>
   );

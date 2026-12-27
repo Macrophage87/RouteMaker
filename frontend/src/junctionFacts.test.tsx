@@ -440,4 +440,10 @@ test("on a route's own junction both lists name the road, and a move not possibl
   assert.match(mine, /Rhode Island Ave NE/);
   assert.doesNotMatch(mine, /not possible/);
   assert.match(others, /Rhode Island Ave NE.*Left turn at Rhode Island Ave NE: not possible here/);
+  // Its own movement the only one rated: what is not possible is left to the drawing, not listed in view.
+  const one = moves.filter((m) => m.move === "cross");
+  const [lone] = junctionItems({ intersections: [{ ...item, m: 0, lon: J.lon, lat: J.lat, severity: "red", reason: "Crossing a road", movement: "straight", control: "stop", kind: "crossing", rated: { move: "cross", level: 4, moves: one } } as never] });
+  const only = junctionCardBody(lone);
+  await attachJunctionFacts(only, J, one, "cross", undefined, answering({ ...FACTS, roads }));
+  assert.doesNotMatch(only.querySelector(".junction-card-moves")?.textContent ?? "", /not possible/);
 });

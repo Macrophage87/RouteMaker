@@ -407,7 +407,7 @@ export const CATALOG: Readonly<Record<string, string>> = {
   "Slide to end": "スライドで終了",
   "Calmer": "静かな道",
   "Flatter": "平坦な道",
-  "More: change the route or the map, and ride settings": "その他：ルートや地図の変更、ライドの設定",
+  "More: large text, share live, change the route, and ride settings": "その他：大きな文字、ライブ共有、ルートの変更、ライドの設定",
   "Ride settings": "ライドの設定",
   "Change the route": "ルートを変更",
   "Share live": "ライブ共有",

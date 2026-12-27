@@ -407,7 +407,7 @@ export const CATALOG: Readonly<Record<string, string>> = {
   "Slide to end": "د پای لپاره کش کړئ",
   "Calmer": "آرامه",
   "Flatter": "هوار",
-  "More: change the route or the map, and ride settings": "نور: لار یا نقشه بدلول، او د سفر تنظیمات",
+  "More: large text, share live, change the route, and ride settings": "نور: لوی متن، ژوندۍ شریکول، لار بدلول، او د سفر تنظیمات",
   "Ride settings": "د سفر تنظیمات",
   "Change the route": "لار بدلول",
   "Share live": "ژوندۍ شریکول",

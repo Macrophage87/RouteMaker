@@ -3,7 +3,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { act, type ComponentProps } from "react";
-import { click, render } from "./testSupport/render.ts";
+import { click, press, render } from "./testSupport/render.ts";
 import { RIDE_MORE_NAME, RideMode } from "./RideMode.tsx";
 import type { RouteResponse } from "./lib/api.ts";
 import { startDials } from "./lib/dials.ts";
@@ -39,6 +39,8 @@ test("Text and Share live are in More, first, and a press there does it and clos
   await click(more);
   await click(screen.button("Large text"));
   assert.deepEqual(sizes, ["large"]);
+  await press(more, "t");
+  assert.deepEqual(sizes, ["large", "large"], "T works with More closed");
   assert.equal(more.getAttribute("aria-expanded"), "false");
   await click(more);
   await click(screen.button(/^Share live/));
@@ -87,23 +89,27 @@ test("Topo lines are a switch in Ride settings, on only once the server has them
     await click(screen.get("button", RIDE_MORE_NAME));
     await click(screen.button("Ride settings"));
     const row = () => screen.container.querySelector<HTMLElement>(".ride-settings-dialog .ride-topo")!;
-    const press = async () => {
+    const turn = async () => {
       await click(row().querySelector<HTMLButtonElement>("[role=switch]")!);
       await act(async () => void (await new Promise((resolve) => setTimeout(resolve, 20))));
     };
     const on = () => row().querySelector("[role=switch]")!.getAttribute("aria-checked");
-    await press();
+    await turn();
     assert.equal(on(), "false");
     assert.match(row().textContent ?? "", /Topo lines need a connection\./);
     topo = async () => ({ ok: false });
-    await press();
+    await turn();
     assert.match(row().textContent ?? "", /Topo lines are not available on this server yet\./);
+    // Opened again, the old reason is gone.
+    await click(screen.button("Done"));
+    await click(screen.button("Ride settings"));
+    assert.equal(row().querySelector(".hint"), null);
     topo = async () => ({ ok: true });
-    await press();
+    await turn();
     assert.equal(on(), "true");
     assert.equal(topoLinesOn(), true, "the same switch as Map layers'");
     assert.equal(row().querySelector(".hint"), null);
-    await press();
+    await turn();
     assert.equal(on(), "false");
   } finally {
     setTopoLines(false, { remember: false });

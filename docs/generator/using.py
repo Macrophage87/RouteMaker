@@ -750,7 +750,7 @@ on this device. On a day with possible ice or snow, a <strong>snowflake</strong>
 (<a href="#winter">Snow and ice</a>). Until GPS knows which way you are going, which needs you moving, the map turns to the way the phone
 faces, from its compass; on an iPhone, Start ride or Roam asks for motion and orientation access first.
 A screen reader hears More's buttons in full, such as "Less traffic: plan again from here",
-the gear as "Ride settings", and the button as "More: change the route or the map, and ride settings".</li>
+the gear as "Ride settings", and the button as "More: large text, share live, change the route, and ride settings".</li>
 <li>The stops still ahead are drawn on the ride's map with their numbers and names; via
 points are not.</li>
 <li><strong>Away from the start.</strong> When the ride's first good GPS fix (within 165 ft [50 m]) finds you more
@@ -1133,7 +1133,7 @@ panel and in Where am I?. A mile with no post is marked too.</li>
 <ul>
 <li><strong>First</strong>, anything that stops you: bikes not allowed (the rating then waits in Details and
 sources), walk your bike, or what to watch for.</li>
-<li><strong>The level</strong>, large and in the map's own color ("LTS 3, For experienced cyclists").</li>
+<li><strong>The level and why</strong>, in one box: the level large and in the map's own color ("LTS 3, For experienced cyclists"), and under it why, in the raters' own words.</li>
 <li><strong>Bike lane:</strong> protected, painted, separate or none. "None" means a source says so; "Not known" means
 our sources don't say. {next_map("0.53.0", "From the next map update: None, buffers, one-side lanes, sharrows and shoulders too.", "Buffers, one-side lanes, sharrows and shoulders are named too.")}</li>
 <li><strong>What the level rests on:</strong> one line per fact: lanes, speed limit and cars a day. An estimate says "estimated". {next_map("0.48.0", "From the next map update, a road nobody counted shows an estimate, marked as one.", "A road nobody counted shows an estimate, marked as one.")} Each line's (i) gives its source (and year, where the record has one).</li>
@@ -1142,7 +1142,6 @@ changes the level.</li>
 <li><strong>Setting:</strong> how built up it is, such as "Suburban: about 1,600 people, 390 jobs within half a
 mile" (from the 2020 Census and the Census Bureau's job counts). {next_map("0.47.0", "Outside the DC to Baltimore area the counts come with the next map update; until then the line there says just Urban or Rural.", "Where a road has no counts, the line says just Urban or Rural.")}
 The band never changes the level, which reads just urban or rural here, from Census urban areas {c("census")}.</li>
-<li><strong>Why:</strong> the raters' own words, under the facts. On a path or an Avoid road they are under the level.</li>
 <li><strong>How sure it is:</strong> "Strong evidence: 4 of 5 from records", or Some or Thin evidence, with a filled
 mark for each fact from a record and a hollow one for each estimate (our defaults, unmeasured).</li>
 <li><strong>Details and sources</strong> has the rest: whether bikes are allowed, shoulder, bike lane width and parking beside the lane. Paths and
