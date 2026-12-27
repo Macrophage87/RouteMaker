@@ -202,3 +202,26 @@ def test_the_scan_lists_each_mismatched_way_once(tmp_path) -> None:
         ("1", "says 2 lanes each way, the map has 2 one way, 1 the other"),
         ("3", "says 10,030 a day, the count is 32,676"),
     ]
+
+
+@pytest.mark.parametrize(
+    ("note", "facts", "disagrees"),
+    [
+        ("At least two lanes this way at 35 mph.", {"lanes": 4, "oneway": True}, False),
+        ("At least two lanes this way at 35 mph.", {"lanes": 1, "oneway": True}, False),
+        ("Three or more lanes, one-way road, 40 mph.", {"lanes": 1, "oneway": True}, True),
+        ("At least two lanes each way at 35 mph.", {"lanes": 3}, False),
+        ("At least two lanes each way at 35 mph.", {"lanes": 1}, True),
+        ("One lane in at least one direction at 35 mph.", {"lanes": 2}, False),
+        ("Secondary road, 2 to 4 lanes.", {"lanes": 3, "oneway": True}, False),
+        ("2 lanes each way plus a turn lane, posted 30.", {"lanes": 3}, False),
+        ("2 lanes each way plus a turn lane, posted 30.", {"lanes": 1}, True),
+        ("Two lanes each way, posted 30.", {"lanes": 3}, True),
+        ("Divided road, over 20,000 cars a day.", {"count": 31000}, False),
+        ("Divided road, over 20,000 cars a day.", {"count": 9000}, True),
+    ],
+)
+def test_a_figure_given_as_a_floor_or_a_range_is_not_a_disagreement(note, facts, disagrees):
+    """The 2026-12-24 raters' words, listed as wrong on the beta (2026-12-27)."""
+    found = note_facts.disagreements(note, **{"lanes": None, **facts})
+    assert bool(found) == disagrees, found

@@ -52,6 +52,7 @@ from __future__ import annotations
 import hashlib
 import json
 import logging
+from contextlib import contextmanager
 from dataclasses import dataclass, field
 from datetime import datetime, timedelta
 
@@ -697,6 +698,21 @@ def bump_generation(schema: str, ways: list[int]) -> int:
     return new
 
 
+@contextmanager
+def together(schema: str, way_ids: list[int]):
+    """Many edits as one transaction, the cached tiles refreshed once at its end: give each `apply`
+    `bump=False` and add the ways it changed to the list this yields. Every edit re-keys the
+    whole tile cache, which took the nightly re-rate about 5 s a road (the beta,
+    2026-12-25). `way_ids` is every way that may be edited, locked in order first, so two
+    writers cannot wait on each other."""
+    changed: list[int] = []
+    with transaction.atomic():
+        _lock_ways(way_ids)
+        yield changed
+        if changed:
+            bump_generation(schema, sorted(set(changed)))
+
+
 def facts_at_edit(schema: str, way_ids: list[int]) -> dict[int, dict]:
     """{way: the facts the live map holds now} (`rated_facts_live.facts_now`), stored on the
     edit's rows so the nightly check notices when the road moves under the level the editor
@@ -746,6 +762,7 @@ def apply(
     batch: bool = False,
     source: str = Override.Source.PANEL,
     adjustment_id: str | None = None,
+    bump: bool = True,
 ) -> EditResult:
     """Make the change, at once. Raises EditRefused (Invalid, NotFound or Stale).
 
@@ -753,7 +770,8 @@ def apply(
     `batch` is Review's: the ways are the roads an admin chose from a list, up to
     `MAX_BATCH_WAYS`, not a named stretch, and are still one edit with one undo.
     `source` and `adjustment_id` are the re-rate agent's (`rerate_agent.apply_agreed`, with no
-    actor): its rows say they are the agent's, and carry its draft's id."""
+    actor): its rows say they are the agent's, and carry its draft's id. `bump` False is for
+    many edits in one transaction (`together`), whose cached tiles are refreshed once for all."""
     way_ids = sorted(set(int(w) for w in way_ids))
     most = MAX_BATCH_WAYS if batch else MAX_WAYS
     if not way_ids or len(way_ids) > most:
@@ -873,7 +891,10 @@ def apply(
                         "changed": changed,
                     }
                 )
-            generation = bump_generation(schema, way_ids)
+            if bump:
+                generation = bump_generation(schema, way_ids)
+            else:
+                generation = stress_tiles.live_state()[2] + 1  # the one `together` will make
             edit = StressEdit.objects.create(
                 at=now,
                 action=StressEdit.Action.SET,

@@ -29,13 +29,14 @@ Runs on the worker (`config.procrastinate.check_rated_facts`), where the re-rate
 where there is no rebuild container (the beta's is parked). The api image does not carry the
 override files (some 430 MB), so the facts a row was rated from are read as the rebuild would
 read them, from what the worker has: the applied rows in the database, then by each row's
-adjustment id the rater runs' facts files (`fixtures/rated-facts/`, copied into the image for
-this), then the re-rate agent's own draft for a row it wrote (`RerateDraft.facts`), then an
+adjustment id the facts files (`fixtures/rated-facts/`, copied into the image for this: the
+rater runs', and the `facts` the override files' own groups state,
+`scripts/analysis/group_facts.py`), then the re-rate agent's own draft for a row it wrote (`RerateDraft.facts`), then an
 own-picks evidence sentence (`rated_facts.from_evidence`); a road panel or Review edit's own
 facts, written at the change (`Override.facts`), come first. A row is compared only where the
 live map applied it (`segment.stress_adjustment_id`), as the rebuild compares. Not done here,
-and left to the rebuild: a way split or merged since it was rated (`rated_facts.follow_rematch`),
-and the `facts` object of a row a file states (read from the file there). The live
+and left to the rebuild: a way split or merged since it was rated (`rated_facts.follow_rematch`).
+The live
 table's facility is the one its build worked out, so a rule change reaches this check with the
 rebuild that applies it. The rebuild's own list stays the
 authority: a road it listed is never listed again here, and a rebuild that writes the queue
@@ -78,8 +79,8 @@ def _sidecars(directory: Path = RATED_FACTS_DIR) -> dict[str, dict]:
 
 def _drafts() -> dict[str, dict]:
     """{adjustment id: facts} of the re-rate agent's exported drafts (`rerate_agent`'s file
-    names each row `<ADJUSTMENT_PREFIX><day>-<draft id>`)."""
-    from .rerate_agent import ADJUSTMENT_PREFIX
+    names each row `<ADJUSTMENT_PREFIX><day>-<draft id>`; `rerate_agent.draft_of`)."""
+    from .rerate_agent import ADJUSTMENT_PREFIX, draft_of
 
     by_id = {
         # The way's own count is one way's: a group of several is compared on its band, as
@@ -95,10 +96,7 @@ def _drafts() -> dict[str, dict]:
     ).values_list("value", flat=True)
     for value in rows.iterator(chunk_size=CHUNK):
         adjustment = str(value.get("adjustment_id") or "")
-        try:
-            draft = int(adjustment.rsplit("-", 1)[1])
-        except (IndexError, ValueError):
-            continue
+        draft = draft_of(adjustment)
         if draft in by_id:
             out[adjustment] = by_id[draft]
     return out

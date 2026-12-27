@@ -412,3 +412,96 @@ def test_note_only_listings_are_capped_a_night_and_kept_once_listed(
         )
     )
     assert listed == {8202, 8203, 8204}
+
+
+@db
+def test_another_re_rates_row_is_never_read_as_a_draft_s(segment_schemas, stored) -> None:
+    """The beta, 2026-12-27: the 2026-12-24 re-rate's `rerate-facts-changed-20261224-<n>` was
+    taken for the agent's draft n, so 11th St NW was compared with another road's facts."""
+    from core.models import RerateDraft
+
+    schema, _ = segment_schemas
+    draft = RerateDraft.objects.create(
+        key="f:1:x",
+        source="facts_changed",
+        osm_way_id=1,
+        ways=[1],
+        level="3",
+        status="applied",
+        facts={"speed_mph": 30, "count_band": [7861, 7861], "count": 7861},
+    )
+    adjustment = f"rerate-facts-changed-20261224-{draft.pk}"
+    make_segment(
+        schema,
+        CALVERT,
+        3,
+        road_speed_mph=25,
+        road_lanes=1,
+        volume_aadt=4071,
+        facility="none",
+        stress_adjustment_id=adjustment,
+    )
+    pin_noted(CALVERT, adjustment, "One lane each way at 25 mph with about 4,100 cars a day.")
+    live_check.check(schema)
+    assert not ReviewItem.objects.filter(queue=QUEUE).exists()
+    # Its own facts, from the facts files, are what it is compared with.
+    stored[adjustment] = {"speed_mph": 25, "count_band": [2000, 2000]}
+    live_check.check(schema)
+    assert "count 2,000-2,000 a day -> 4,071 a day" in ReviewItem.objects.get().reason
+
+
+def test_the_image_has_the_facts_of_every_group_that_states_them() -> None:
+    """The server has the facts files only, not the override files (docker/api.Dockerfile)."""
+    from scripts.analysis import group_facts
+
+    assert group_facts.OUT.read_text() == group_facts.body(), (
+        "run python scripts/analysis/group_facts.py"
+    )
+    facts = live_check._sidecars()["rerate-facts-changed-20261224-368"]
+    assert facts["speed_mph"] == 25 and facts["count_band"] == [4071, 4071]
+
+
+@db
+def test_the_roads_likeliest_to_change_are_asked_about_first(segment_schemas) -> None:
+    """The owner, 2026-12-27: "we should make a mechanism for triaging these roads"."""
+    listed = {
+        1: ("count now 9,000 a day (none when rated)", 4.0, 900),
+        2: (f"{live_check.NOTE_DISAGREES} (says 2 lanes, the map has 3 in this direction)", 1, 900),
+        3: ("count now 1,800 a day (none when rated)", 1.0, 400),
+        4: ("speed 30 -> 40 mph; count 2,000 -> 9,000 a day", 2.0, 5000),
+        5: ("speed 30 -> 35 mph", 4.5, 90000),
+    }
+    for way, (reason, step, length) in listed.items():
+        ReviewItem.objects.create(
+            queue=QUEUE,
+            osm_way_id=way,
+            new_step=step,
+            length_m=length,
+            score=length,
+            inputs="x",
+            reason=f"Facts changed since rated: {reason}",
+        )
+    roads = rerate_agent.changed_roads(segment_schemas[0])
+    assert [r.way for r in roads] == [4, 3, 5, 2, 1]
+
+
+@pytest.mark.parametrize(
+    ("changed", "what"),
+    [
+        ("count now 1,100 a day (none when rated)", {"count new"}),
+        ("count 5,900-7,800 a day -> 12,000 a day", {"count moved"}),
+        ("speed now read: 30 mph (none when rated)", {"speed new"}),
+        ("speed 50 mph when rated, none read now", {"speed lost"}),
+        ("speed 30 -> 25 mph; count 60 -> 5,372 a day", {"speed moved", "count moved"}),
+        ("lanes each way unmapped -> 2; class primary -> trunk", {"lanes unmapped", "class"}),
+        ("lanes each way 1 -> 3; bike facility lane -> none", {"lanes moved", "facility"}),
+        (
+            "lanes each way 1 -> 3; note disagrees with facts (says 1 lane; says 900 a day)",
+            {"lanes moved", "note"},
+        ),
+    ],
+)
+def test_what_changed_is_read_from_the_queues_words(changed, what) -> None:
+    from core import rerate_triage
+
+    assert rerate_triage.kinds(changed) == what
