@@ -11731,6 +11731,13 @@ the defaults, so build those here.
    routing is untouched. The pre-draw after the swap draws the tiles from it: nothing else to
    redraw. It took 73 s on 3.1 million rows (copies of central DC, 2026-12-27).
 
+   On the beta the waiting map is in `live_next`, after `receive-data.sh ... db --update-data
+   --stage-only` and before the swap:
+
+   ```sh
+   scripts/beta/beta-compose.sh exec -T -e ROUTEMAKER_STAGING_SCHEMA=live_next worker ./manage.py mark_stray_bits
+   ```
+
 4. **Here:** swap.
 
    ```sh
