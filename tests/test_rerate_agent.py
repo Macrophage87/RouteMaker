@@ -1063,3 +1063,81 @@ def test_places_are_not_asked_for_all_night_of_a_server_that_is_down(changed, do
     )
     assert len(asked) == reads
     assert f"{5 - reads + len(down)} rated without the places" in line
+
+
+# --- Many drafts on the map at once, and inside the deadline (2026-12-27) --------------------
+
+
+def drafts_on(schema, n: int) -> list[RerateDraft]:
+    found = [agreed(schema)]
+    for way in range(WAY + 1, WAY + n):
+        make_segment(schema, way, 2, road_lanes=1, facility="none")
+        facts = agent.stored_facts(schema, way)
+        found.append(
+            agreed(
+                schema, key=f"k{way}", osm_way_id=way, ways=[way], old_adjustment="", facts=facts
+            )
+        )
+    return found
+
+
+@db
+def test_the_tile_cache_is_refreshed_once_for_many_drafts(changed, monkeypatch) -> None:
+    from core import stress_edits
+
+    bumped = []
+    real = stress_edits.bump_generation
+    monkeypatch.setattr(
+        stress_edits, "bump_generation", lambda s, ways: bumped.append(ways) or real(s, ways)
+    )
+    drafts_on(changed, 3)
+    assert agent.apply_agreed(changed, NOW) == "applied 3 to the map"
+    assert bumped == [[WAY, WAY + 1, WAY + 2]]
+    assert {e.generation for e in StressEdit.objects.all()} == {1}
+    # A map update put home's rows back: all are put on again, with one refresh.
+    home_update(changed)
+    for way in (WAY + 1, WAY + 2):
+        assert live_row(changed, way)["stress_tier"] == 3
+    agent.apply_agreed(changed, NOW + timedelta(days=1))
+    assert len(bumped) == 2
+
+
+@db
+def test_a_draft_that_fails_undoes_its_batch_and_is_not_posted(changed, monkeypatch) -> None:
+    first, second = drafts_on(changed, 2)
+    real = agent._apply
+
+    def apply(draft, *args):
+        if draft.pk == second.pk:
+            raise RuntimeError("connection lost")
+        return real(draft, *args)
+
+    monkeypatch.setattr(agent, "_apply", apply)
+    tally = agent.Tally()
+    with pytest.raises(RuntimeError):
+        agent.apply_agreed(changed, NOW, tally)
+    first.refresh_from_db()
+    assert first.status == RerateDraft.Status.AGREED and tally.changes == []
+    assert live_row(changed, WAY)["stress_tier"] == 3 and live_override().source == "file"
+
+
+@db
+def test_what_is_left_when_time_runs_out_goes_on_the_next_night(changed, monkeypatch) -> None:
+    monkeypatch.setattr(agent, "APPLY_AT_ONCE", 1)
+    drafts_on(changed, 3)
+    late = iter([False, True])
+    line = agent.apply_agreed(changed, NOW, late=lambda: next(late))
+    assert line == "applied 1 to the map; held 2 (2 out of time)"
+    assert agent.apply_agreed(changed, NOW) == "applied 2 to the map"
+
+
+def test_putting_levels_on_the_map_ends_inside_the_task_deadline() -> None:
+    from config.procrastinate import RERATE_AGENT_TIMEOUT_S
+
+    assert agent.BUDGET_S < agent.APPLY_UNTIL_S <= RERATE_AGENT_TIMEOUT_S - 5 * 60
+
+
+def test_only_the_agents_own_adjustment_ids_name_a_draft() -> None:
+    assert agent.draft_of("rerate-facts-2026-12-02-368") == 368
+    for other in ("rerate-facts-changed-20261224-368", "rerate-md-r00001-0", "edit-5", ""):
+        assert agent.draft_of(other) is None

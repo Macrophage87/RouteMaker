@@ -7878,6 +7878,9 @@ Claude credentials (Workload Identity Federation, above), and is off where the w
   (on there since 2026-12-22; before, `RATED_FACTS_CHECK_OFF` left the agent nothing to rate).
   A level set or Accepted in home's Review stores the live facts on the road's override row,
   which reaches the beta with the map update, so the road is not listed again until they move.
+  Triage (v0.53.0, the owner, 2026-12-27; `core.rerate_triage`): the roads whose level is likeliest
+  to change go first, by what changed, the level now and the length, as measured on the 28,205
+  ways re-rated on 2026-12-24. Roads listed for their Why note alone go last.
   A road whose OpenStreetMap way was edited
   less than `SETTLE_DAYS` (14, our default, unmeasured) ago, or whose edit date cannot be read,
   waits, so a mistaken or vandalised edit has time to be put right first, and is not read again
@@ -7899,7 +7902,12 @@ Claude credentials (Workload Identity Federation, above), and is off where the w
   rows and their own facts (a panel or Review edit's), the rater runs' facts files
   (`fixtures/rated-facts/`, in the api image: the 2026-11-13 re-rate's, and the 2026-11-01
   rating review's, written from the sweep's profiles by `scripts/analysis/review_facts.py`),
-  the agent's exported drafts and own-picks evidence sentences. Class and the `lanes` tag are not in the
+  the agent's exported drafts and own-picks evidence sentences. The facts override files' own groups
+  state are copied to `fixtures/rated-facts/override-groups.json`: run
+  `python scripts/analysis/group_facts.py` after adding such a file (a test says so). Until
+  v0.53.0 those roads were not checked, and the 2026-12-24 re-rate's
+  `rerate-facts-changed-20261224-<n>` rows were compared with the facts of the agent's draft n:
+  1,051 of the 1,391 roads waiting on the beta on 2026-12-27 were listed for that alone. Class and the `lanes` tag are not in the
   live table and stay the rebuild's to compare. The owner, 2026-12-10, on K St NE (re-rated on
   2026-11-13 from facts the next day's data fixes corrected, unnoticed for a month): "If that
   data was fixed a month ago, why is it taking a month to notice?"
@@ -7962,7 +7970,9 @@ Claude credentials (Workload Identity Federation, above), and is off where the w
   does not answer.
 - **Applied that night (2026-12-22).** The owner: "Let's have it change when that's the case,
   but be logged". Each run applies the agreed drafts (`apply_agreed`; before rating, and again
-  after it while time is left), at most `APPLY_PER_NIGHT` (150, our default, unmeasured), as a
+  after it), 25 to a transaction (`APPLY_AT_ONCE`) and until 48 min into the run
+  (`APPLY_UNTIL_S`; the rest go on the next night), at most `APPLY_PER_NIGHT` (150, our default,
+  unmeasured), as a
   stress edit with no person: the override row's source is `agent`, and the edit is in the
   admin's **Stress edits** history and the audit log. The map, route colors and ranking have it
   at once; the router's costs after the next rebuild or `spot_fix_routers`. A draft waits while the road's facts have
