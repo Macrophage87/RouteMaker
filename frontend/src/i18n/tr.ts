@@ -1522,7 +1522,7 @@ export const CATALOG: Readonly<Record<string, string>> = {
   "No route joins these points. Try moving a point or another ride type.": "Bu noktaları birleştiren rota yok. Bir noktayı taşımayı veya başka bir sürüş türünü deneyin.",
   "Planner busy": "Planlayıcı meşgul",
   "Try again in a moment.": "Birazdan tekrar deneyin.",
-  "RouteMaker covers DC, Maryland, Delaware, Virginia, West Virginia, Pittsburgh and Southwest Florida.": "RouteMaker DC, Maryland, Delaware, Virginia, Batı Virginia, Pittsburgh ve Güneybatı Florida'yı kapsar.",
+  "RouteMaker covers DC, Maryland, Delaware, Virginia, West Virginia, most of Pennsylvania, South Jersey and Southwest Florida.": "RouteMaker DC, Maryland, Delaware, Virginia, Batı Virginia, Pennsylvania'nın büyük bölümü, New Jersey'nin güneyi ve Güneybatı Florida'yı kapsar.",
   "Nothing found. Check the spelling, or try a street address.": "Hiçbir şey bulunamadı. Yazımı kontrol edin veya bir sokak adresi deneyin.",
   "Zoom in": "Yakınlaştır",
   "Zoom out": "Uzaklaştır",

@@ -37,7 +37,7 @@ function standInMap(zoom: number, routeX = -1000) {
   const layers: Array<{ id: string; source?: string }> = [{ id: "roads" }, { id: ROUTE_BOTTOM_LAYER }, { id: ROUTE_LINE_LAYER }, { id: "route-name" }];
   const data = new Map<string, Feature[]>();
   const handlers = new Map<string, Set<(event: unknown) => void>>();
-  const eased: Array<{ zoom: number; center: number[]; padding?: { bottom: number } }> = [];
+  const eased: Array<{ zoom: number; center: number[]; padding?: { bottom: number }; offset?: [number, number] }> = [];
   let sets = 0;
   const scale = () => (512 * 2 ** zoom) / 360;
   const project = (at: [number, number] | { lng: number; lat: number }) => {
@@ -59,7 +59,7 @@ function standInMap(zoom: number, routeX = -1000) {
     on: (type: string, f: unknown) => void (typeof f === "function" && handlers.set(type, (handlers.get(type) ?? new Set()).add(f as never))),
     off: (type: string, f: unknown) => void handlers.get(type)?.delete(f as never),
     once: () => undefined,
-    easeTo: (to: { zoom: number; center: number[]; padding?: { bottom: number } }) => void eased.push(to),
+    easeTo: (to: { zoom: number; center: number[]; padding?: { bottom: number }; offset?: [number, number] }) => void eased.push(to),
     queryRenderedFeatures: ([[x0, y0], [x1, y1]]: number[][], { layers: asked }: { layers: string[] }) =>
       asked.flatMap((id): unknown[] => {
         if (id === ROUTE_LINE_LAYER) return x0 <= routeX && routeX <= x1 ? [{ properties: {}, geometry: { type: "LineString" } }] : [];
@@ -124,7 +124,8 @@ test("a press on +1 zooms in and opens no card; a press on a single place opens 
   await stand.press(200, 300);
   assert.equal(stand.eased.length, 1);
   assert.ok(stand.eased[0].zoom > 11);
-  assert.equal(stand.eased[0].padding?.bottom, 300, "clear of the sheet");
+  assert.deepEqual(stand.eased[0].offset, [0, -120], "clear of the sheet");
+  assert.deepEqual(stand.eased[0].padding, { top: 0, bottom: 0, left: 0, right: 0 }, "nothing left for the next route's framing to add to");
   assert.equal(stand.card(), null);
   await stand.zoomTo(17);
   await stand.press(200, 300);

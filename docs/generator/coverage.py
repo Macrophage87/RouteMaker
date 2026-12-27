@@ -89,7 +89,7 @@ AREAS = [
         "key": "pennsylvania-south-jersey", "level": next_map("0.53.0", 0, 2),
         "name": "Philadelphia, the rest of southern and western Pennsylvania, and South Jersey",
         "also": "Closures from some park, trail, city and county pages. Live arrivals where the agency publishes them.",
-        "gaps": "Junctions are estimated. No live times for NJ TRANSIT. No bikeshare on the map.",
+        "gaps": "Junctions are estimated. No live times for NJ TRANSIT. Live bikeshare counts only in Philadelphia.",
     },
     {"key": "northern-pennsylvania", "level": 0, "planned": True, "name": "Northern Pennsylvania"},
     {"key": "new-york-city", "level": 0, "planned": True, "name": "New York City, Long Island and North Jersey"},

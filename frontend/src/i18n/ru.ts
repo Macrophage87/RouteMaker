@@ -1522,7 +1522,7 @@ export const CATALOG: Readonly<Record<string, string>> = {
   "No route joins these points. Try moving a point or another ride type.": "Нет маршрута, соединяющего эти точки. Попробуйте сдвинуть точку или выбрать другой тип поездки.",
   "Planner busy": "Планировщик занят",
   "Try again in a moment.": "Попробуйте через минуту.",
-  "RouteMaker covers DC, Maryland, Delaware, Virginia, West Virginia, Pittsburgh and Southwest Florida.": "RouteMaker охватывает округ Колумбия, Мэриленд, Делавэр, Виргинию, Западную Виргинию, Питтсбург и юго-запад Флориды.",
+  "RouteMaker covers DC, Maryland, Delaware, Virginia, West Virginia, most of Pennsylvania, South Jersey and Southwest Florida.": "RouteMaker охватывает округ Колумбия, Мэриленд, Делавэр, Виргинию, Западную Виргинию, большую часть Пенсильвании, юг Нью-Джерси и юго-запад Флориды.",
   "Nothing found. Check the spelling, or try a street address.": "Ничего не найдено. Проверьте написание или попробуйте адрес.",
   "Zoom in": "Приблизить",
   "Zoom out": "Отдалить",
