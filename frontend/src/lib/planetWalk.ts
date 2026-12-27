@@ -7,14 +7,13 @@
  * where Maryland's aerial photos show them (MD iMAP, 3 in), 4.68 mi apart along OpenStreetMap's trail; the chart says 4.70.
  * No source maps the planets, so each is put at its chart distance along the trail from the Sun and marked approximate.
  */
-import { both, formatDistance } from "./format.ts";
+import { METRES_PER_MILE, formatDistance, formatSpaceMiles } from "./format.ts";
 import { haversineM, type LonLat } from "./geo.ts";
-import { locale, t } from "./i18n.ts";
+import { t } from "./i18n.ts";
 import type { SpotRow } from "./spotNearby.ts";
 import { hexToRgb, rasterise, type Raster, type Rgb } from "./stationIcons.ts";
 import type { StopCardWords } from "./stopCard.ts";
 
-const METRES_PER_MILE = 1609.344;
 export const PLANET_WALK = t("Planet Walk, B&A Trail");
 
 export interface WalkStop {
@@ -44,14 +43,6 @@ export const WALK_STOPS: readonly WalkStop[] = [
 ];
 const PLUTO = WALK_STOPS[WALK_STOPS.length - 1];
 
-/** "36 million mi (57.9 million km)". */
-function spaceDistance(miles: number): string {
-  // Pashto has no words for these in Intl ("2.8G"): all the digits.
-  const words = locale().startsWith("ps") ? {} : ({ notation: "compact", compactDisplay: "long" } as const);
-  const say = new Intl.NumberFormat(locale(), { ...words, maximumSignificantDigits: 3 });
-  return both(`${say.format(miles)} mi`, `${say.format((miles * METRES_PER_MILE) / 1000)} km`);
-}
-
 /** `riding`: no link to read on the move. */
 export function walkWords(s: WalkStop, riding = false): StopCardWords {
   const lines =
@@ -59,7 +50,7 @@ export function walkWords(s: WalkStop, riding = false): StopCardWords {
       ? [PLANET_WALK, t("To Pluto: {distance}", { distance: formatDistance(PLUTO.walk * METRES_PER_MILE) })]
       : [
           PLANET_WALK,
-          t("From the Sun: {distance}", { distance: spaceDistance(s.space) }),
+          t("From the Sun: {distance}", { distance: formatSpaceMiles(s.space) }),
           t("From the walk's start: {distance}", { distance: formatDistance(s.walk * METRES_PER_MILE) }),
           ...(s.id === "pluto" ? [] : [t("Pin is approximate.")]),
         ];
