@@ -42,6 +42,8 @@ export interface RideApproach {
   at: LonLat;
   /** The dock's name ("Walk to <name>, <distance>."); null where the steps before the line are said instead. */
   name: string | null;
+  /** That is a bikeshare dock, often named as its station is. */
+  dock?: boolean;
   /** The walk's length on the plan, where it has one. */
   metres: number | null;
   /** After the walk: the dock's bike count ("5 classic bikes available."), or the steps' own words. */
@@ -87,6 +89,8 @@ export interface RideTrip {
   finish: TripWords | null;
   /** The line's end on the card on the way to it, where the trip goes on from there: "Walk to Brookland-CUA.", "Dock at X." */
   ends?: string | null;
+  /** The line's end by name, where the trip goes on from there; absent: the line ends the trip. */
+  endsAt?: string | null;
   /** The departure of a train or bus followed (DepartureTimer), where the plan has one: its part's `step` is the same. */
   departure: TransitDeparture | null;
   /**
@@ -233,6 +237,11 @@ function distanceWords(metres: number | null): TripWords {
   return metres === null ? { shown: "", spoken: "" } : { shown: `, ${formatDistance(metres)}`, spoken: `, ${spokenDistance(metres)}` };
 }
 
+/** "Walk to the bikeshare dock at Pentagon City Metro / 12th St & S Hayes St, 110 ft (34 m).": a dock is not its station. */
+export function walkToText(place: string, distance: string, dock = false): string {
+  return dock ? t("Walk to the bikeshare dock at {place}{distance}.", { place, distance }) : t("Walk to {place}{distance}.", { place, distance });
+}
+
 /**
  * The walk as the card shows it and as it is said: "Walk to <dock>, 0.2 mi (0.3 km). 5 classic bikes
  * available."; the distance is the plan's, then from the rider's fix as the crow flies once there is one.
@@ -242,7 +251,7 @@ export function approachWords(approach: RideApproach, here: LonLat | null): Trip
   const far = distanceWords(here ? haversineM(here, approach.at) : approach.metres);
   const extra = approach.extra ? ` ${approach.extra}` : "";
   return {
-    shown: `${t("Walk to {place}{distance}.", { place: approach.name, distance: far.shown })}${extra}`,
+    shown: `${walkToText(approach.name, far.shown, approach.dock)}${extra}`,
     spoken: `${t("Walk to {place}{distance}.", { place: approach.name, distance: far.spoken })}${extra}`,
   };
 }
@@ -267,6 +276,7 @@ function bikeshareTrip(route: RouteResponse): RideTrip | null {
     approach = {
       at,
       name: start.kind === "free_bike" ? t("the e-bike parked outside a dock") : start.name,
+      dock: start.kind === "dock",
       metres: plan.walk_start.distance_m,
       extra: start.kind === "dock" && start.availability === "known" ? `${dockCountWords(start, plan.bike, true)}.` : "",
       first: "",
@@ -289,7 +299,7 @@ function bikeshareTrip(route: RouteResponse): RideTrip | null {
   const dockOf = (stop: typeof start) => (stop.kind === "dock" ? { at: [stop.lon, stop.lat] as LonLat, name: stop.name } : null);
   const shareDocks = plan.rebalance ? null : { bike: plan.bike, pickup: approach ? dockOf(start) : null, dropoff: dockOf(end), ...(plan.counts_published === false ? { uncounted: true } : {}), ...(plan.operator ? { operator: plan.operator } : {}) };
   const ends = end.kind === "dock" ? t("Dock at {place}.", { place: end.name }) : null;
-  return { approach, finish, ends, departure: null, rest: null, shareBike: true, sharePlan: true, shareDocks, onward: after ? [after] : [] };
+  return { approach, finish, ends, endsAt: ends && end.name, departure: null, rest: null, shareBike: true, sharePlan: true, shareDocks, onward: after ? [after] : [] };
 }
 
 /**
@@ -377,7 +387,7 @@ function transitTrip(route: RouteResponse, destination: LonLat | null): RideTrip
     if (lock && parts?.[0].kind === "transit") parts[0] = { ...parts[0], said: `${lock} ${parts[0].said ?? ""}`.trim() };
     if (take && take.to) {
       const metres = take.coordinates.length >= 2 ? pathLengthM(take.coordinates) : null;
-      approach = { at, name: take.to, metres, extra: "", first: "", reached: takeSaid(take.to, bikeOf(take)), walk: walkOf(take) };
+      approach = { at, name: take.to, dock: true, metres, extra: "", first: "", reached: takeSaid(take.to, bikeOf(take)), walk: walkOf(take) };
     } else {
       // Followed as parts, only the way out of the last station is left to say (none: the ride itself).
       const left = parts ? before.slice(before.map(isTransitStep).lastIndexOf(true) + 1) : before;
@@ -449,7 +459,7 @@ function transitTrip(route: RouteResponse, destination: LonLat | null): RideTrip
   // The line's end by name, where it is not the destination.
   const goesTo = finish && lineStep.to;
   const ends = dock || (goesTo ? (onFoot ? t("Walk to {place}{distance}.", { place: goesTo, distance: "" }) : t("Ride to {place}.", { place: goesTo })) : null);
-  return { approach, finish, ends, departure, boardingNote: boardAt > line ? dock || lock || null : null, rest, shareBike: lineStep.mode === "bikeshare", shareDocks, onward: onwardOf(steps, line, planWords), ...(onFoot ? { onFoot } : {}) };
+  return { approach, finish, ends, endsAt: goesTo ? lineStep.to : null, departure, boardingNote: boardAt > line ? dock || lock || null : null, rest, shareBike: lineStep.mode === "bikeshare", shareDocks, onward: onwardOf(steps, line, planWords), ...(onFoot ? { onFoot } : {}) };
 }
 
 const parkedAt = (plan: TransitPlan): string | null => plan.options.find((o) => o.chosen)?.parked_at ?? null;

@@ -1938,7 +1938,6 @@ export const CATALOG: Readonly<Record<string, string>> = {
   "Stops ahead": "ኣብ ቅድሚት ዘለዉ መዓርፎታት",
   "get off": "ውረዱ",
   "next": "ዝቕጽል",
-  "next, get off": "ዝቕጽል፡ ውረዱ",
   "{line} toward {place}": "{line} ናብ {place}",
   "Avoid stairs on walks": "ብእግሪ ክትከዱ ከለኹም ደረጃታት ኣወግዱ",
   "Walks keep off steps where a ramp or elevator is near. Kept on this device.": "ራምፕ ወይ ሊፍት ኣብ ቀረባ ኣብ ዘለዎ፡ ጉዕዞ ብእግሪ ደረጃታት የወግድ። ኣብዚ መሳርሒ ይዕቀብ።",

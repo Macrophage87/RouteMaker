@@ -11,6 +11,7 @@ import { OFF_BUS_M, OFF_BUS_MS, TRAIN_SPEED_MS, WALK_PACE_MS } from "./offTrain.
 import { nextWalkTurn, walkAhead, walkStart, walkStep, walkTurnLine } from "./walkCues.ts";
 import { formatDistance, spokenDistance } from "./format.ts";
 import { arrivalClock } from "./arrival.ts";
+import { walkToText } from "./rideTrip.ts";
 import { STATION_QUIET_M, WALK_DONE_M, type OnwardPart, type OnwardState } from "./onward.ts";
 
 /**
@@ -202,7 +203,9 @@ function followPart(
     if (!done) return { state: { ...state, walk: out.state, still }, events: out.events, said: [] };
     const said = state.index === parts.length - 1 && !timedOut ? [t(ARRIVED_SAID)] : [];
     // No turn of it is said with what comes next, nor after the arrival.
-    return { state: begin(parts, state.index + 1, now), events: [], said: [...said, ...begins] };
+    // Over before a step of it was walked (the next stop is right there): the rider is still getting off.
+    const getOff = gettingOff(parts, state, now) ? state.getOff : null;
+    return { state: { ...begin(parts, state.index + 1, now), getOff }, events: [], said: [...said, ...begins] };
   }
   const out = onBoardStep(part.leg, state.board ?? onBoardStart(now), now, fix);
   if (!out.state.done) return { state: { ...state, board: out.state }, events: [], said: out.said };
@@ -216,7 +219,7 @@ function followPart(
  * its time from when that slows (followPart).
  */
 export function gettingOff(parts: readonly OnwardPart[], state: OnwardState | null, now: number): string[] | null {
-  const ridden = state ? parts[state.index - 1] : undefined;
+  const ridden = state ? parts.slice(0, state.index).filter((p) => p.kind === "transit").at(-1) : undefined;
   if (!state?.getOff || ridden?.kind !== "transit") return null;
   if (now - state.since >= GET_OFF_SHOWN_MS || state.missedSince != null || state.board?.boardedAt != null || (state.walk?.progressM ?? 0) >= OFF_WALKED_M) return null;
   const { stops, rack } = ridden.leg;
@@ -233,7 +236,7 @@ export function walkLeft(parts: readonly OnwardPart[], state: OnwardState): stri
   // Never less than straight there: far off the line, the nearest point on it may be its end.
   const distance = formatDistance(Math.max(part.model.lengthM - (state.walk?.progressM ?? 0), at ? haversineM(at, end) : 0));
   const place = walkTo(parts, state.index);
-  return place ? t("Walk to {place}{distance}.", { place, distance: `, ${distance}` }) : t("Walk {distance} to the finish.", { distance });
+  return place ? walkToText(place, `, ${distance}`, part.dock) : t("Walk {distance} to the finish.", { distance });
 }
 
 /** Where a walk goes, by name; null: the destination. */
@@ -261,8 +264,7 @@ export function onwardWhere(parts: readonly OnwardPart[], state: OnwardState | n
     // arrived when I haven't"; a walk to the destination has none, and fell back on the line's "You have arrived").
     const place = walkTo(parts, current.index);
     if (place) {
-      const to = t("Walk to {place}{distance}.", { place, distance: "" });
-      return { shown: [to], spoken: to };
+      return { shown: [walkToText(place, "", part.dock)], spoken: t("Walk to {place}{distance}.", { place, distance: "" }) };
     }
     const leftM = Math.max(0, part.model.lengthM - (walk.progressM ?? 0));
     return {

@@ -1938,7 +1938,6 @@ export const CATALOG: Readonly<Record<string, string>> = {
   "Stops ahead": "مخکې تمځایونه",
   "get off": "کوز شئ",
   "next": "بل",
-  "next, get off": "بل، کوز شئ",
   "{line} toward {place}": "{line} د {place} په لور",
   "Avoid stairs on walks": "د تګ پر مهال له زینو ډډه وکړئ",
   "Walks keep off steps where a ramp or elevator is near. Kept on this device.": "پلي تګ له زینو ډډه کوي چېرې چې رمپ یا لفټ نږدې وي. په دې وسیله ساتل کېږي.",

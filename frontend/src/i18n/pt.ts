@@ -1938,7 +1938,6 @@ export const CATALOG: Readonly<Record<string, string>> = {
   "Stops ahead": "Próximas paradas",
   "get off": "desça",
   "next": "próxima",
-  "next, get off": "próxima, desça",
   "{line} toward {place}": "{line} sentido {place}",
   "Avoid stairs on walks": "Evitar escadas a pé",
   "Walks keep off steps where a ramp or elevator is near. Kept on this device.": "Os trechos a pé evitam escadas onde houver perto uma rampa ou um elevador. Guardado neste dispositivo.",

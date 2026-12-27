@@ -1938,7 +1938,6 @@ export const CATALOG: Readonly<Record<string, string>> = {
   "Stops ahead": "앞으로의 정류장",
   "get off": "하차",
   "next": "다음",
-  "next, get off": "다음, 하차",
   "{line} toward {place}": "{line} {place} 방면",
   "Avoid stairs on walks": "걸을 때 계단 피하기",
   "Walks keep off steps where a ramp or elevator is near. Kept on this device.": "경사로나 엘리베이터가 가까이 있으면 도보 경로는 계단을 피합니다. 이 기기에 저장됩니다.",

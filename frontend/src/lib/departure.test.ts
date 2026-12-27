@@ -7,6 +7,7 @@ import {
   MILESTONES_S,
   clockOf,
   countdown,
+  departureAheadText,
   departureText,
   labelSide,
   mapLabel,
@@ -231,4 +232,9 @@ test("a time the API wrote in English words shows on the phone's own clock, as a
   // Anything else as it came.
   assert.equal(wallClockOf("soon", "en-GB"), "soon");
   assert.equal(wallClockOf("13:05 pm", "en-GB"), "13:05 pm");
+});
+
+test("on the way to a later train, its time and the one after, without the arrival and spare time that go stale", () => {
+  assert.doesNotMatch(departureAheadText(DEPARTURE), /arrive|spare/);
+  assert.match(departureAheadText(DEPARTURE), /scheduled from .*\. Next after that:/);
 });

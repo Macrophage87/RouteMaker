@@ -18,11 +18,12 @@ import { walkModel, type WalkPath } from "./walkCues.ts";
 /**
  * A walk, with its planned seconds (null: unknown), or a train or bus. `said`: the plan's words for it, said once as it
  * begins (a change of train, a walk to a named place, and each part before the line); absent where the line's end or the walk's start says them.
+ * `dock`: the walk is to a bikeshare dock; `into`: the way into the station, on the waiting card till its seconds have passed.
  * `step`: the train or bus's place in the plan's steps (its departure's, `transit.departure.step`); `ask`: where its next one is.
  */
 export type OnwardPart =
-  | { kind: "walk"; model: RideModel; to: string | null; seconds: number | null; said?: string }
-  | { kind: "transit"; leg: OnBoardLeg; said?: string; step?: number; ask?: NextVehicleAsk | null };
+  | { kind: "walk"; model: RideModel; to: string | null; seconds: number | null; said?: string; dock?: boolean }
+  | { kind: "transit"; leg: OnBoardLeg; said?: string; step?: number; ask?: NextVehicleAsk | null; into?: { text: string; seconds: number } };
 
 /** A walk is over with this much of it left, along it: up to WALK_END_M where the fix is rougher than this (indoors). */
 export const WALK_DONE_M = 25;
@@ -51,15 +52,16 @@ export function onwardOf(steps: readonly TransitStep[], after: number, words: (s
       const before = parts[parts.length - 1];
       const part = walkPart({ coordinates: step.coordinates, turns: step.turns ?? [], to: step.to }, step.seconds, before?.kind === "transit" && !before.leg.bus && !before.leg.ferry);
       // After the line, its first walk is said as the line ends; a later one is, where it goes somewhere with a name.
-      if (part) parts.push(until === undefined && !(parts.length > 0 && step.to) ? part : { ...part, said: words(step) });
+      const walk = part && step.mode === "take" ? { ...part, dock: true } : part;
+      if (walk) parts.push(until === undefined && !(parts.length > 0 && step.to) ? walk : { ...walk, said: words(step) });
       // A walk to a dock: the share bike's ride after it is Ride the rest's.
       if (step.mode === "take") break;
     } else if (draw === "transit") {
       // The trip's end from the stop to get off: every step after it, its wait too (as the plan's total adds them).
       const onBoard = onBoardLeg(step, steps.slice(i + 1).reduce((sum, later) => sum + later.seconds + later.wait_s, 0));
       // Followed from the station's door, so the way in is time before the train too.
-      const into = steps[i - 1]?.mode === "enter" ? steps[i - 1].seconds : 0;
-      const leg = onBoard && { ...onBoard, waitS: onBoard.waitS + into };
+      const enter = steps[i - 1]?.mode === "enter" ? steps[i - 1] : null;
+      const leg = onBoard && { ...onBoard, waitS: onBoard.waitS + (enter?.seconds ?? 0) };
       // A train right after another, at the same station: named with the next stop, so the rider knows it before the doors open.
       const last = parts.filter((part) => part.kind === "transit").at(-1);
       if (leg && last?.kind === "transit" && !leg.bus && step.lines.length > 0 && haversineM(last.leg.stops[last.leg.stops.length - 1].point, leg.stops[0].point) <= STATION_QUIET_M) {
@@ -67,7 +69,9 @@ export function onwardOf(steps: readonly TransitStep[], after: number, words: (s
       }
       // The first one after the line is said as the line ends (rideTrip.ts `finish`).
       const saidAlready = until === undefined && !parts.some((part) => part.kind === "transit");
-      if (leg) parts.push({ kind: "transit", leg, step: i, ask: askOf(step), ...(saidAlready ? {} : { said: words(step) }) });
+      // How long the way in takes, never which way ("Not all stations require an elevator", Stephen, 2026-11-03).
+      const into = enter && !leg?.bus && !leg?.ferry ? { into: { text: t("About {m} min into the station.", { m: Math.max(1, Math.round(enter.seconds / 60)) }), seconds: enter.seconds } } : {};
+      if (leg) parts.push({ kind: "transit", leg, step: i, ask: askOf(step), ...into, ...(saidAlready ? {} : { said: words(step) }) });
     }
   }
   return parts;

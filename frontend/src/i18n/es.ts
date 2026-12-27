@@ -2430,7 +2430,6 @@ export const ES: Readonly<Record<string, string>> = {
   "Stops ahead": "Paradas por delante",
   "get off": "bájese",
   "next": "próxima",
-  "next, get off": "próxima, bájese",
   "{line} toward {place}": "{line} en dirección a {place}",
   "Avoid stairs on walks": "Evitar escaleras al caminar",
   "Walks keep off steps where a ramp or elevator is near. Kept on this device.": "Los tramos a pie evitan las escaleras donde hay cerca una rampa o un ascensor. Se guarda en este dispositivo.",

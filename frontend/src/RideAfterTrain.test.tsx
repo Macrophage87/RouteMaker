@@ -61,6 +61,10 @@ test("a closure's answer is never asked again by itself: only the rider's press 
     // Not at the destination: the card says the ride still to go, over its button, never "Arrived".
     const card = r.screen.container.querySelector(".cue-card")?.textContent ?? "";
     assert.match(card, /Ride 10 min to your destination\./);
+    // Why it did not start is shown as well as said, and End ride stays a slide miles from the end.
+    assert.match(card, /Closed on the way: K Street\./);
+    assert.doesNotMatch(card, /Done/);
+    assert.match(card, /Slide to end/);
     assert.doesNotMatch(card, /Arrived/);
   } finally {
     await r.done();

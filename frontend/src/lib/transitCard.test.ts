@@ -97,3 +97,21 @@ test("off the last train: its station and how far the ride or walk goes, until t
   const boat = parts.map((part) => (part.kind === "transit" ? { ...part, leg: { ...part.leg, ferry: true } } : part));
   assert.equal(transitTurnCard(boat, { index: 2, board: null }, null, T0, 1931)?.arrow, "ferry");
 });
+
+test("a departure that may have left is never the next one: the one after it is, and its own time is said as left", () => {
+  const plain = (text: string | null) => text?.replace(/\s/gu, " ") ?? null;
+  const iso = (min: number) => new Date(T0 + min * 60_000).toISOString();
+  const departure = { departs: "12:25 pm", departs_at: iso(-3), next: "1:25 pm", next_at: iso(57) };
+  const none = { trains: [], asOf: null };
+  const shown = boardingNext({ ...LEG, everyMin: null }, departure, none, T0);
+  assert.equal(shown.next, "57 min");
+  assert.equal(shown.first?.text, "57 min");
+  assert.equal(shown.later, null);
+  assert.match(plain(shown.left) ?? "", /^\d{1,2}:\d\d [AP]M$/);
+  // Just due, it is still the next.
+  assert.equal(boardingNext({ ...LEG, everyMin: null }, { ...departure, departs_at: iso(-1) }, none, T0).next, "Now");
+  // With none after it, there is no next to show.
+  const last = boardingNext({ ...LEG, everyMin: null }, { ...departure, next: null as never, next_at: null as never }, none, T0);
+  assert.equal(last.next, null);
+  assert.equal(last.first, null);
+});

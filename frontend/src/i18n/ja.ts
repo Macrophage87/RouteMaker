@@ -1938,7 +1938,6 @@ export const CATALOG: Readonly<Record<string, string>> = {
   "Stops ahead": "この先の停車駅",
   "get off": "降車",
   "next": "次",
-  "next, get off": "次、降車",
   "{line} toward {place}": "{line} {place} 方面",
   "Avoid stairs on walks": "徒歩で階段を避ける",
   "Walks keep off steps where a ramp or elevator is near. Kept on this device.": "スロープやエレベーターが近くにあれば、徒歩では階段を避けます。この端末に保存されます。",
