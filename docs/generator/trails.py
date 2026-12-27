@@ -1013,10 +1013,11 @@ MAP_LAYERS = f"""<h2 id="layers">Layers each ride type turns on</h2><!--open-->
 <caption>The map layers on for each ride type</caption>
 <thead><tr><th scope="col">Ride type</th><th scope="col">Layers</th></tr></thead>
 <tbody>
-<tr><th scope="row">Gravel, Mountain Bike</th><td>Traffic stress, water, mountain-bike trails, topo lines</td></tr>
-<tr><th scope="row">Mountain Goat</th><td>Traffic stress, water, climbs, topo lines</td></tr>
-<tr><th scope="row">Road Bike</th><td>Traffic stress, water, climbs</td></tr>
-<tr><th scope="row">Rebalance Ride</th><td>Traffic stress, stations</td></tr>
+<tr><th scope="row">Gravel, Mountain Bike</th><td>Traffic stress, water, stations, mountain-bike trails, topo lines</td></tr>
+<tr><th scope="row">Mountain Goat</th><td>Traffic stress, water, stations, climbs, topo lines</td></tr>
+<tr><th scope="row">Road Bike</th><td>Traffic stress, water, stations, climbs</td></tr>
+<tr><th scope="row">Rebalance Ride</th><td>Traffic stress, stations, bikeshare docks</td></tr>
+<tr><th scope="row">Bikeshare, with or without transit</th><td>Traffic stress, water, stations, bikeshare docks</td></tr>
 <tr><th scope="row">Every other ride type</th><td>Traffic stress, water, stations</td></tr>
 </tbody>
 </table>
