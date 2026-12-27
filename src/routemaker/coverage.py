@@ -14,6 +14,10 @@ An area may be more than one box. A joined area (`settings.COVERAGE_JOINED`;
 Virginia, Stephen 2026-12-08) is more of the home map beyond the home box, its
 roads joined to the home area's: its boxes are the home area's too, so a point in
 any of them is in the home area and a route runs from DC into Virginia.
+
+A joined area's roads are clipped to its outline, not its boxes, so what a point is judged by
+(`inside`) and what the map draws as covered (`area_rings`) is the outline too: a town in a
+box's corner, with no roads on the map, is outside (Allentown beside Philadelphia's area).
 """
 
 from __future__ import annotations
@@ -148,8 +152,56 @@ def box_of(lon: float, lat: float) -> Box | None:
 
 
 def inside(lon: float, lat: float) -> bool:
-    """Whether the point is in any of the map's areas."""
-    return area_of(lon, lat) is not None
+    """Whether the map has the ground at the point: in the home box, in a joined area's
+    outline, or in a later area's box."""
+    if in_box(_settings().COVERAGE_BBOX, lon, lat):
+        return True
+    name = area_of(lon, lat)
+    if name != HOME:
+        return name is not None
+    outlined = _joined_outlines()
+    if outlined is None:
+        return True
+    from django.contrib.gis.geos import Point
+
+    return _home_ground(*outlined)[1].covers(Point(lon, lat))
+
+
+def _joined_outlines() -> tuple[tuple[Box, ...], tuple[str, ...]] | None:
+    """The home area as its road clip takes it: (boxes, outline paths), a joined area with no
+    outline by its boxes; None while no joined area has an outline."""
+    chosen, outlines = [tuple(_settings().COVERAGE_BBOX)], []
+    for area in (getattr(_settings(), "COVERAGE_JOINED", None) or {}).values():
+        if area.get("outline"):
+            outlines.append(str(area["outline"]))
+        else:
+            chosen.extend(tuple(b) for b in area["boxes"])
+    return (tuple(chosen), tuple(outlines)) if outlines else None
+
+
+def _home_ground(chosen: tuple[Box, ...], outlines: tuple[str, ...]):
+    """(rings, prepared): the union of the boxes and outlines, by its outer edges only. A gap
+    it surrounds is open water (Delaware Bay, the James), so a point there is taken. One per
+    thread, as `_outline_shape`."""
+    from django.contrib.gis.geos import GEOSGeometry, MultiPolygon, Polygon
+
+    kept = getattr(_outlines, "ground", None)
+    if kept is None or kept[0] != (chosen, outlines):
+        shapes = [Polygon.from_bbox(box) for box in chosen]
+        shapes += [GEOSGeometry(json.dumps(outline_geometry(path))) for path in outlines]
+        union = shapes[0]
+        for shape in shapes[1:]:
+            union = union.union(shape)
+        parts = [union] if union.geom_type == "Polygon" else list(union)
+        filled = MultiPolygon([Polygon(part.exterior_ring) for part in parts])
+        rings = [_counter_clockwise([list(p) for p in part.exterior_ring]) for part in parts]
+        kept = _outlines.ground = ((chosen, outlines), (rings, filled.prepared))
+    return kept[1]
+
+
+def _counter_clockwise(ring: list[list[float]]) -> list[list[float]]:
+    twice = sum(a[0] * b[1] - b[0] * a[1] for a, b in zip(ring, ring[1:], strict=False))
+    return ring if twice > 0 else ring[::-1]
 
 
 def one_area(points: Iterable[Sequence[float]]) -> str | None:
@@ -212,13 +264,17 @@ def outline_geometry(path) -> dict:
 
 
 def area_rings() -> list[list[list[float]]]:
-    """Each area's edge as closed rings of [lon, lat], the home area first: the outline
-    of the union of its boxes (one ring for a single box), counter-clockwise. A joined
-    area's boxes meet the home box's, so the home area stays one ring and the map draws
-    no seam between its boxes (`core.api.coverage_geometry`)."""
+    """The areas' edges as closed rings of [lon, lat], counter-clockwise, the home area first:
+    what `inside` judges by, so the map greys out what a route would be refused for
+    (`core.api.coverage_geometry`). The home area is the outer edges of its box and the joined
+    areas' outlines together, with no seam between them; a later area is its box."""
     rings: list[list[list[float]]] = []
-    for boxes_of in area_boxes().values():
-        rings.extend(union_rings(boxes_of))
+    outlined = _joined_outlines()
+    for name, boxes_of in area_boxes().items():
+        if name == HOME and outlined is not None:
+            rings.extend(_home_ground(*outlined)[0])
+        else:
+            rings.extend(union_rings(boxes_of))
     return rings
 
 

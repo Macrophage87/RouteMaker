@@ -48,7 +48,9 @@ from .schema import (
     OVERVIEW_ORPHAN,
     OVERVIEW_SPUR,
     RIDE_ROAD_RUN_MI,
+    ROAD_LINK_COLUMN,
     ROADSIDE_COLUMN,
+    SEPARATE_BIKEWAY_COLUMN,
     STRAY_ZOOM_COLUMN,
     TRAIL_NAME_COLUMN,
     validate_schema_name,
@@ -67,6 +69,10 @@ MARGIN_DEG = 0.02  # about 1 mi, more than every distance above
 
 # Vertex coordinates are matched at 1e-7 degrees (about 1 cm), OSM's own precision.
 _GRID = 10_000_000
+
+# The popular corridors a city grid draws from z12, busy or not (frontend/src/stressStyle.js,
+# POPULAR_PRIORITY_MIN_CLASS).
+POPULAR_PRIORITY_MIN_CLASS = 2
 
 # The bike network as the zoomed-out map draws it (frontend/src/stressStyle.js, the city
 # ladder): a bike facility, a popular corridor, a link, a named trail, a road closed to cars at
@@ -480,18 +486,76 @@ def _box(graph: Graph) -> tuple[set[int], set[int], set[int]]:
     return links, orphans, spurs
 
 
+# The first zoom (12 or 13) whose map draws a way, over the segment table as `s`; null for
+# neither: `cityShown` (frontend/src/stressStyle.js) in SQL, so change both. `outside`: where
+# the way is out of a city grid. Zoom 11 and wider draw a way by zoom 12's rule, out of any grid.
+# A road with car-free times counts as drawn at any ride time, so nothing is left out for a piece
+# that is whole at weekends. `corridors`: the zoom 7-11 tiles, which name the top popular
+# corridors too.
+def _drawn_from(optional: frozenset[str], outside: str, corridors: bool = False) -> str:
+    from core import stress_tiles
+
+    link = f"s.{ROAD_LINK_COLUMN}"
+    popular = f"s.{BIKE_POPULAR_COLUMN}"
+    car_free = f"cardinality(s.{CAR_FREE_COLUMN}) > 0"
+    busy = f"(s.stress_tier > {CALM_ROAD_MAX_TIER} AND NOT {car_free})"
+    calm = f"({stress_tiles.CALM_STREET_RULE}) IS TRUE"
+    facility = f"COALESCE(s.{FACILITY_SHOWN_COLUMN}, s.{FACILITY_COLUMN})"
+    named = f"({stress_tiles.trail_name_rule(True, corridors)}) IS NOT NULL"
+    # A named trail's sidewalk is drawn (`notSidewalk`; Key Bridge).
+    sidewalk = f"(({stress_tiles.sidewalk_rule(optional)}) IS TRUE AND NOT {named})"
+    rung = (
+        f"CASE WHEN {popular} >= {POPULAR_PRIORITY_MIN_CLASS} THEN 12 WHEN {busy} THEN NULL "
+        f"WHEN {facility} IN ('path', 'protected') OR {calm} OR {car_free} "
+        f"OR {named} THEN 12 "
+        f"WHEN {facility} = 'lane' OR {popular} >= 1 THEN 13 END"
+    )
+    return (
+        f"CASE WHEN {sidewalk} OR s.{MTB_ONLY_COLUMN} "
+        f"OR ({busy} AND s.{SEPARATE_BIKEWAY_COLUMN}) OR s.{OVERVIEW_COLUMN} = {OVERVIEW_ORPHAN} "
+        "THEN NULL "
+        f"WHEN s.{OVERVIEW_COLUMN} IN ({OVERVIEW_LINK}, {OVERVIEW_CONNECTOR}) AND NOT {link} "
+        "THEN 12 "
+        f"WHEN s.{OVERVIEW_COLUMN} = {OVERVIEW_SPUR} THEN CASE WHEN NOT ({calm}) THEN {rung} END "
+        f"WHEN ({outside}) AND NOT {link} THEN 12 ELSE {rung} END"
+    )
+
+
+def _opening_view(zoom: int) -> str:
+    """What the map keeps of the tiles below zoom 12, over `s`: `openingViewKeeps`
+    (frontend/src/stressStyle.js) in SQL, so change both."""
+    from core import stress_tiles
+
+    popular = f"s.{BIKE_POPULAR_COLUMN}"
+    facility = f"COALESCE(s.{FACILITY_SHOWN_COLUMN}, s.{FACILITY_COLUMN})"
+    long_way = (
+        f"({stress_tiles.trail_name_rule(True, True)}) IS NOT NULL "
+        f"OR cardinality(s.{CAR_FREE_COLUMN}) > 0"
+    )
+    if zoom < LONG_TRAILS_MAX_ZOOM:
+        return f"({popular} = 3 OR {long_way})"
+    return (
+        f"({popular} <> {POPULAR_PRIORITY_MIN_CLASS} OR {facility} IN ('path', 'protected') "
+        f"OR {long_way})"
+    )
+
+
+# Further out than this the map keeps only the named trails, the top corridors and the car-free
+# roads (frontend/src/stressStyle.js).
+LONG_TRAILS_MAX_ZOOM = 10
+
 STRAY_MIN_M = 1609.344  # a mile
 
 # The zoomed-out ways in pieces under STRAY_MIN_M, or of connectors alone (minor trails aside).
-# Orphans and ways already left out at z11 are not drawn there (stressStyle.js cityShown), so
-# they anchor nothing.
+# Ways the map hides there (`_drawn_from`, `_opening_view`: orphans, sidewalks, ramps, a busy
+# road beside its own bikeway) and ways already left out nearer in anchor nothing.
 _STRAYS = """
 WITH drawn AS (
     SELECT s.id, s.geometry, ST_Length(s.geometry::geography) AS m, s.{overview} AS overview,
         {minor} AS minor
     FROM {schema}.segment AS s
     WHERE s.map_class = 'road' AND ({where})
-        AND s.{overview} <> {orphan} AND s.{column} = 0
+        AND ({drawn_from}) = 12 AND {opening_view} AND s.{column} = 0
 ), pieces AS (
     SELECT id, m, overview, minor,
         ST_ClusterDBSCAN(geometry, eps := %(touch)s, minpoints := 1) OVER () AS piece
@@ -509,9 +573,9 @@ WHERE s.id = p.id AND s.{column} = 0
 @stage_timing.step
 def mark_strays(schema: str) -> dict[int, int]:
     """Set `stray_zoom` (STRAY_ZOOM_COLUMN): a way the z11 tiles draw in a piece under
-    STRAY_MIN_M is left out at z11 and below (11); else one the z7-10 tiles draw in such a
-    piece is left out there (10). So is a piece of connectors alone. The owner, 2026-10-23,
-    circling short bits at zoom 10-11: "These bits too".
+    STRAY_MIN_M is left out at z11 and below (11); else one the z10 map draws in such a piece
+    is left out at z7-10 (10), and one the z9 map does, at z7-9 (9). So is a piece of
+    connectors alone. The owner, 2026-10-23, circling short bits at zoom 10-11: "These bits too".
     Returns the rows at each zoom, for the log."""
     from django.db import connection
 
@@ -525,7 +589,11 @@ def mark_strays(schema: str) -> dict[int, int]:
     with connection.cursor() as cursor:
         optional = _columns(cursor, schema)
         stats = {}
-        for zoom, level in ((11, stress_tiles.TRAILS_NEAR), (10, stress_tiles.TRAILS)):
+        for zoom, level in (
+            (11, stress_tiles.TRAILS_NEAR),
+            (10, stress_tiles.TRAILS),
+            (9, stress_tiles.TRAILS),
+        ):
             where, _ = stress_tiles.zoomed_out_where(level, optional)
             cursor.execute(
                 _STRAYS.format(
@@ -533,7 +601,8 @@ def mark_strays(schema: str) -> dict[int, int]:
                     where=where,
                     column=STRAY_ZOOM_COLUMN,
                     overview=OVERVIEW_COLUMN,
-                    orphan=OVERVIEW_ORPHAN,
+                    drawn_from=_drawn_from(optional, "true", corridors=True),
+                    opening_view=_opening_view(zoom),
                     connector=OVERVIEW_CONNECTOR,
                     minor=_MINOR_TRAIL_SQL,
                 ),
@@ -541,6 +610,123 @@ def mark_strays(schema: str) -> dict[int, int]:
             )
             stats[zoom] = cursor.rowcount
     return stats
+
+
+# THE STRAY BITS AT ZOOM 12-13. `mark` finds the pieces of the whole bike network that join
+# nothing, but at z12 and z13 the map draws only part of it in a city grid: a painted lane waits
+# for z13, and a busy street that is no main corridor and every plain street for z14. So a bit
+# joined to the rest only through ways not drawn yet floated alone (the owner, 2026-12-27:
+# "There's still these tiny little bits that show up on higher zooms"). Here each zoom's own
+# drawn ways are cut into pieces, and one under ORPHAN_MIN_M is left out until the next zoom that
+# joins it up. Ways within STRAY_TOUCH_DEG count as joined: at these zooms the gap does not show.
+STRAY_TOUCH_DEG = 0.00025  # about 25 m (80 ft), 2 pixels at z12; our default, unmeasured
+STREET_STRAY_ZOOMS = (13, 12)
+
+# Every way that z12 or z13 draws, with the first of them that does.
+_STREETS_DRAWN = """
+DROP TABLE IF EXISTS pg_temp.bike_network_drawn;
+CREATE TEMP TABLE bike_network_drawn AS
+WITH ways AS (
+    SELECT s.id, floor(ST_X(p.start) / {cell}) AS cx, floor(ST_Y(p.start) / {cell}) AS cy,
+        ST_Length(ST_Transform(s.geometry, 3857)) AS road_m
+    FROM {schema}.segment AS s,
+        LATERAL (SELECT ST_Transform(ST_StartPoint(s.geometry), 3857) AS start) AS p
+    WHERE s.map_class = 'road'
+), cells AS (
+    SELECT cx, cy, sum(road_m) AS road_m FROM ways GROUP BY cx, cy
+), shown AS (
+    SELECT s.id, s.geometry, {drawn_from} AS from_zoom
+    FROM {schema}.segment AS s JOIN ways USING (id) JOIN cells USING (cx, cy)
+)
+SELECT id, geometry, from_zoom, ST_Length(geometry::geography) AS m,
+    floor(ST_X(ST_StartPoint(geometry)) / {box})::int AS bx,
+    floor(ST_Y(ST_StartPoint(geometry)) / {box})::int AS by
+FROM shown WHERE from_zoom IS NOT NULL;
+CREATE INDEX ON pg_temp.bike_network_drawn USING gist (geometry);
+ANALYZE pg_temp.bike_network_drawn;
+"""
+
+# A piece that reaches past the margin is longer than ORPHAN_MIN_M inside it, so a box judges
+# every piece of its own rows rightly.
+_STREET_STRAYS = """
+WITH near AS (
+    SELECT id, m, bx = %(bx)s AND by = %(by)s AS own,
+        ST_ClusterDBSCAN(geometry, eps := %(touch)s, minpoints := 1) OVER () AS piece
+    FROM pg_temp.bike_network_drawn
+    WHERE from_zoom <= %(zoom)s
+        AND geometry && ST_MakeEnvelope(%(west)s - %(margin)s, %(south)s - %(margin)s,
+                                        %(east)s + %(margin)s, %(north)s + %(margin)s, 4326)
+), short AS (
+    SELECT piece FROM near GROUP BY piece HAVING sum(m) < %(stray_min)s AND bool_or(own)
+)
+UPDATE {schema}.segment AS s SET {column} = %(zoom)s
+FROM near JOIN short USING (piece)
+WHERE s.id = near.id AND near.own AND s.{column} < %(zoom)s
+"""
+
+
+@stage_timing.step
+def mark_street_strays(schema: str) -> dict[int, int]:
+    """Set `stray_zoom` to 13 or 12 on the bits the z13 or z12 map would draw alone (see
+    above). Runs after `mark_strays`. A zoom draws every way a wider one does, but for ramps, so
+    a bit stray at one is stray at each wider one too. Returns the rows at each zoom."""
+    from django.db import connection
+
+    from core import stress_tiles
+
+    from .writers import refuse_live_schema
+
+    validate_schema_name(schema)
+    refuse_live_schema(schema)
+    stats = dict.fromkeys(STREET_STRAY_ZOOMS, 0)
+    with connection.cursor() as cursor:
+        optional = _columns(cursor, schema)
+        cursor.execute(
+            _STREETS_DRAWN.format(
+                schema=schema,
+                drawn_from=_drawn_from(optional, f"cells.road_m < {stress_tiles.DENSE_ROAD_M}"),
+                cell=stress_tiles.DENSE_CELL_M,
+                box=BOX_DEG,
+            )
+        )
+        cursor.execute("SELECT DISTINCT bx, by FROM pg_temp.bike_network_drawn ORDER BY 1, 2")
+        for bx, by in cursor.fetchall():
+            for zoom in STREET_STRAY_ZOOMS:
+                cursor.execute(
+                    _STREET_STRAYS.format(schema=schema, column=STRAY_ZOOM_COLUMN),
+                    {"bx": bx, "west": bx * BOX_DEG, "east": (bx + 1) * BOX_DEG,
+                     "by": by, "south": by * BOX_DEG, "north": (by + 1) * BOX_DEG,
+                     "margin": MARGIN_DEG, "touch": STRAY_TOUCH_DEG,
+                     "stray_min": ORPHAN_MIN_M, "zoom": zoom},
+                )  # fmt: skip
+                stats[zoom] += cursor.rowcount
+        cursor.execute("DROP TABLE pg_temp.bike_network_drawn")
+    return stats
+
+
+def remark_strays(schema: str) -> dict[int, int]:
+    """Both passes again, from nothing, on a map already built and waiting in staging
+    (`manage.py mark_stray_bits`), all or nothing. A table built before zoom 12-13 were marked has
+    a check that refuses 12 and 13, so it is replaced."""
+    from django.db import connection, transaction
+
+    from .writers import refuse_live_schema
+
+    validate_schema_name(schema)
+    refuse_live_schema(schema)
+    with transaction.atomic():
+        with connection.cursor() as cursor:
+            cursor.execute(
+                f"ALTER TABLE {schema}.segment "
+                f"DROP CONSTRAINT IF EXISTS segment_{STRAY_ZOOM_COLUMN}_check, "
+                f"ADD CONSTRAINT segment_{STRAY_ZOOM_COLUMN}_check "
+                f"CHECK ({STRAY_ZOOM_COLUMN} IN (0, 9, 10, 11, 12, 13))"
+            )
+            cursor.execute(
+                f"UPDATE {schema}.segment SET {STRAY_ZOOM_COLUMN} = 0 "
+                f"WHERE {STRAY_ZOOM_COLUMN} <> 0"
+            )
+        return mark_strays(schema) | mark_street_strays(schema)
 
 
 # THE TRAILS JOINED UP ZOOMED OUT ("make connections across from the MBT to Rock Creek trail

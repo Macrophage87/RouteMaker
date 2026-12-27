@@ -376,7 +376,7 @@ the order a request meets it:
 | Requests per client | 60 per fixed 60 s window, per address (IPv6 per /64) | 429, `Retry-After` the rest of the window |
 | Routes in flight per client | 1; a second only while at least 2 of the api's slots would stay free after it (so never, on the default pool of 3) | 429, `Retry-After: 2` |
 | Routes in flight, whole api | `WEB_CONCURRENCY` less 2, less `GEOCODE_CONCURRENCY` (3 at compose's default of 7 workers) | 503, `Retry-After: 2` (`ratelimit.ROUTING_BUSY_RETRY_S`) |
-| Points, coverage, preset | 2 to 200 points (each 25 counts as one plan on the routing limit), each inside `COVERAGE_BBOX`; `default`, `group-ride`, `mass-ride` | 400 |
+| Points, coverage, preset | 2 to 200 points (each 25 counts as one plan on the routing limit), each inside the covered area (`routemaker.coverage`); `default`, `group-ride`, `mass-ride` | 400 |
 | Long ride | Past 93 mi (150 km) of straight line between consecutive points, a signed-out request without `"confirm_long": true` | 409 `{"error", "code": "confirm_long", "span_km"}`, the router not called |
 | Long rides in flight | 1 per client and 1 for the whole api, signed in or not, on top of the slots above | 503 (the deployment's slot is taken first, so the per-client 429 does not arise on a long pool of 1), `Retry-After: 5` |
 | Length ceiling | 200 km of straight line, however asked | 400 "too long" |
@@ -2011,15 +2011,15 @@ smaller, took 1.6 s), with the same `indisvalid` check before and after as above
 Mountain Bike's trails need none: they are read through `segment_ride_geom_idx`.
 
 **The covered area.** `GET /api/coverage` answers the area routes may be
-planned in as a GeoJSON polygon feature - `settings.COVERAGE_BBOX`, the box the
-route endpoint's validator enforces - with an hour's `Cache-Control`, limited
+planned in as a GeoJSON polygon feature - `settings.COVERAGE_BBOX` with the joined areas'
+outlines, and each later area's box: what the route endpoint's validator enforces - with an hour's `Cache-Control`, limited
 to 60 a minute per address (`core.ratelimit.COVERAGE`). The map greys out
 everything outside it. Its `properties.ride_types` says where the bikeshare and transit
 ride types show (docs/DEVELOPMENT.md); a newly loaded timetable's stops count within the hour.
 `properties.atv_trails` is false while the Mountain Bike graph served is older than
 `core.routing.ATV_FIRST_BUILD`, and the answer is then kept 5 minutes, not an hour.
-Should the region become a drawn polygon, the validator
-and this endpoint change together (`core.api.coverage_ring`).
+The validator and this endpoint read the same ground (`routemaker.coverage`), so a town in a
+joined area's box but outside its outline, where the map has no roads, is grayed out and refused.
 
 ## Change LTS: an instance admin's stress edits (OWNER-DECISIONS 441g, 441h, 460)
 
@@ -11747,6 +11747,19 @@ the defaults, so build those here.
    on a line of their own and do not hold the swap; a reopening undone after the dump is
    flagged as still open in this build.
 
+   **A map built before v0.53.0's stray-bit fix** (`pipeline.bike_network.mark_street_strays`)
+   still draws short bits of line alone at zoom 7 to 13. Mark them while the map waits in
+   `staging`, before the swap; no rebuild is needed. A later spot fix leaves the marks as they are:
+
+   ```sh
+   docker compose exec -T rebuild python manage.py mark_stray_bits
+   ```
+
+   It prints the rows left out by zoom and ends PASSED or FAILED. It is all or nothing, may be
+   run again, refuses the live table, and changes one display column (`segment.stray_zoom`), so
+   routing is untouched. The pre-draw after the swap draws the tiles from it: nothing else to
+   redraw. It took 73 s on 3.1 million rows (copies of central DC, 2026-12-27).
+
 4. **Here:** swap.
 
    ```sh
@@ -12535,8 +12548,9 @@ Tailscale only, and run simulations on it. A chip at the bottom left reads "Test
 
 **No computer:** start the box in the AWS app, wait (about 5 minutes, not yet timed; longer the
 first time for a new map), then open the same address with Tailscale on. To stop, use **Stop
-instance** there, or leave it: it stops itself. If the site never comes up, stop the box and ask
-Claude.
+instance** there, or leave it: it stops itself. If the box stops again before
+the site is up, start it once more: the first start may only finish the build's last steps. Still no
+site: stop the box and ask Claude.
 
 **From the PC or a cloud thread** (set up below):
 
@@ -12621,9 +12635,9 @@ r7i.2xlarge in us-east-1, read 2026-12-23: four hours are about $2.15
 [spot](https://aws.amazon.com/ec2/spot/pricing/). An r7i.4xlarge is about twice that. The disk is
 paid already.
 
-Checked with stand-ins only (2026-12-26). Not yet run: a real box, map or phone, Tailscale, the
-document and its policies, the start at boot, a spot reclaim, and place search or a base map fetch
-in a session.
+Setup and a start have run on a real box, with a real map and Tailscale: under 3 minutes to a site
+that answers, place search included (2026-12-27). Checked with stand-ins only: the document and its
+policies, the start at boot, a spot reclaim, the simulations, and a base map fetch in a session.
 
 ## The Calm routes simulation
 

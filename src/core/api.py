@@ -1133,7 +1133,9 @@ class RouteIn(Schema):
         if not points:
             return points
         route = info.data.get("points") or []
-        if coverage_areas.one_area([*route, *points]) is None:
+        if coverage_areas.one_area([*route, *points]) is None or not all(
+            coverage_areas.inside(*p) for p in points
+        ):
             return None
         return points
 
@@ -9159,12 +9161,12 @@ def box_ring(box) -> list[list[float]]:
 
 
 def coverage_geometry() -> dict:
-    """The areas this API routes in (`routemaker.coverage`), the edges of the same boxes
+    """The areas this API routes in (`routemaker.coverage`), the edges of the same ground
     `RouteIn.inside_coverage` refuses points outside of; the front end greys out
     everything beyond them, so what it shows as covered is what the API accepts. One
     area is a Polygon, as it always was; more are a MultiPolygon, one polygon each. An
-    area of several boxes (the home area with Virginia joined) is the one ring around
-    them (`coverage.area_rings`), so the map draws no seam between them."""
+    area with others joined to it (the home area with Virginia) is drawn as one, with no
+    seam between them (`coverage.area_rings`)."""
     rings = coverage_areas.area_rings()
     if len(rings) == 1:
         return {"type": "Polygon", "coordinates": rings}

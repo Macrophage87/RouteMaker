@@ -477,6 +477,44 @@ def test_yield_leaves_a_launcher_s_power_off_in_place(box) -> None:
     assert not box.did("shutdown -c")
 
 
+def _type_a_start(box) -> tuple[subprocess.Popen, int]:
+    """`start` typed at a shell in a window of its own; the window's other end."""
+    ours, theirs = os.openpty()
+    shell = subprocess.Popen(
+        ["setsid", "--ctty", "bash", "--norc", "-i"],
+        env=box.env,
+        stdin=theirs,
+        stdout=theirs,
+        stderr=theirs,
+    )
+    os.close(theirs)
+    os.write(ours, f"bash {box.scripts}/cloud/box-test.sh start\n".encode())
+    assert box.wait(lambda: "state=starting" in _read(box.session / "session"))
+    return shell, ours
+
+
+def test_a_start_goes_on_when_its_window_closes(box) -> None:
+    shell, window = _type_a_start(box)
+    os.close(window)
+
+    assert box.wait(lambda: "box-test: PASSED" in _read(box.session / "box-test.log"), 60)
+    assert box.up()
+    shell.wait(10)
+
+
+def test_a_start_stopped_with_ctrl_c_puts_everything_back(box) -> None:
+    (box.dir / "slow_base_map").touch()
+    (box.data_root / "basemap" / ".region.source").unlink()
+    shell, window = _type_a_start(box)
+    assert box.wait(lambda: box.did("fetch_basemap.sh:ro"))
+    os.write(window, b"\x03")
+
+    assert box.wait(lambda: "box-test: FAILED" in _read(box.session / "box-test.log"), 30)
+    assert box.schemas() == "staging old" and not box.up()
+    os.close(window)
+    shell.wait(10)
+
+
 def test_yield_ends_a_session_that_is_still_starting_at_once(box) -> None:
     going = box.start_slowly()
     began = time.time()
