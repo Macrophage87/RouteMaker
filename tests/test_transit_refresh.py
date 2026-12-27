@@ -262,13 +262,16 @@ def test_one_file_saved_by_hand_gives_each_of_its_systems(agencies, monkeypatch,
     agencies.zips = {"mcat": feed(date(2026, 1, 1), date(2027, 6, 1))}
     # One light-rail route: the River LINE's, and neither railroad's.
     (settings.TRANSIT_SAVED_DIR / "njt-rail-gtfs.zip").write_bytes(
-        feed(date(2026, 1, 1), date(2027, 6, 1), "RIVER", kind=0)
+        feed(date(2026, 1, 1), date(2027, 6, 1), "Riverline Light Rail", kind=0)
     )
     on(monkeypatch, TODAY)
     transit_refresh.refresh()
 
-    shown = ids(transit.load(settings.TRANSIT_SCHEDULE_PATH, TODAY))
-    assert shown & set(NJT) == {"njt-river-line"}
+    schedule = transit.load(settings.TRANSIT_SCHEDULE_PATH, TODAY)
+    assert ids(schedule) & set(NJT) == {"njt-river-line"}
+    # Its one line has its system's name, so a trip and its bike ban say it once.
+    river = next(s for s in schedule.systems if s.id == "njt-river-line")
+    assert {p.route for p in schedule.patterns if p.system == river.index} == {river.name}
 
 
 @db

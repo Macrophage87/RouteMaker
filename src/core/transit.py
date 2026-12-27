@@ -461,10 +461,7 @@ class System:
         return self.words.format(route=" or ".join(named))
 
     def route_name(self, route: str) -> str:
-        """A route as a note names it: "MARC Camden Line", "Metro Orange Line". A system said
-        without its route is one line, named by the system: "River LINE"."""
-        if "{route}" not in self.words:
-            return self.name
+        """A route as a note names it: "MARC Camden Line", "Metro Orange Line"."""
         if route.lower() in self.name.lower():
             return self.name
         if self.name.lower() in route.lower():

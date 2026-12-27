@@ -2385,6 +2385,7 @@
       "idle_notes": true,
       "feed": {"file": "njt-rail-gtfs.zip", "by_hand": true},
       "route_name": "long",
+      "lines_said": {"Riverline Light Rail": "River LINE"},
       "route_types": [0],
       "skip_routes": "HBLR|NLR",
       "bike": {

@@ -306,15 +306,6 @@ def test_no_two_systems_share_a_name() -> None:
     assert len(names) == len(set(names))
 
 
-def test_a_one_line_systems_notes_name_it_once() -> None:
-    river = {"name": "River LINE", "words": "the River LINE"}
-    marc = {"name": "MARC", "words": "the MARC {route}"}
-    at = {"index": 0, "id": "x", "mode": "rail", "credit": "", "idle_notes": True, "vehicle": "all"}
-    line, two = (transit.System(**at, **s, rule="", source="") for s in (river, marc))
-    assert line.route_name("Riverline Light Rail") == "River LINE"
-    assert two.route_name("Camden Line") == "MARC Camden Line"
-
-
 def test_nj_transits_files_are_saved_by_hand_and_nothing_names_the_host_they_are_on() -> None:
     systems = {s["id"]: s for s in json.loads(SYSTEMS.read_text())["systems"]}
     njt = {sid: s for sid, s in systems.items() if s["operator"] == "NJ TRANSIT"}
@@ -459,7 +450,7 @@ FEED_LINES = {
         "Raritan Valley Line": "F2A537",
     },
     "njt-atlantic-city-line": {"Atlantic City Rail Line": "075AAA"},
-    "njt-river-line": {"Riverline Light Rail": "00008B"},
+    "njt-river-line": {"River LINE": "00008B"},
 }
 
 
