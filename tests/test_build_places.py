@@ -551,7 +551,7 @@ def test_bundled_file_is_well_formed(monkeypatch):
     monkeypatch.setenv(
         "RM_COVERAGE_AREAS",
         "dc-baltimore,virginia,western-md-pittsburgh,southwest-florida,"
-        "virginia-rest,west-virginia,maryland-delaware",
+        "virginia-rest,west-virginia,maryland-delaware,pennsylvania-south-jersey",
     )
     doc = json.loads(mod.OUT.read_text())
     assert doc["source"] == mod.SOURCE
@@ -570,7 +570,9 @@ def test_bundled_file_is_well_formed(monkeypatch):
 
 
 def test_bundled_ghost_bikes_are_well_formed(monkeypatch):
-    monkeypatch.setenv("RM_COVERAGE_AREAS", ",".join(mod.ghost_bikes.searched()))
+    # OSM's own come with a new area's map, before that area is searched for more.
+    areas = [*mod.ghost_bikes.searched(), "pennsylvania-south-jersey"]
+    monkeypatch.setenv("RM_COVERAGE_AREAS", ",".join(dict.fromkeys(areas)))
     points = json.loads(mod.OUT.with_name(mod.GHOST_BIKES_NAME).read_text())["points"]
     assert points and len({p["id"] for p in points}) == len(points)
     sights = {p["id"] for p in json.loads(mod.OUT.read_text())["points"]}

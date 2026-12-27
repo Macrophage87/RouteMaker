@@ -716,7 +716,7 @@ def test_the_committed_file_keeps_to_the_rules() -> None:
         assert _near(points, lon, lat) == []
     assert not [n for n in named if mod.A_PITCH.match(n) or n.endswith(" Loop")]
     # The forest is a pin at its headquarters, with its permit.
-    (forest,) = [p for n, p in named.items() if n.startswith("Green Ridge")]
+    (forest,) = [p for n, p in named.items() if n.startswith("Green Ridge State Forest")]
     assert forest["pm"] == 1 and _near([forest], -78.4431, 39.66508, 0.001)
 
 
