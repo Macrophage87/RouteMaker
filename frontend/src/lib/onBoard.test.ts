@@ -6,7 +6,7 @@ import { readFileSync } from "node:fs";
 import type { TransitStep } from "./api.ts";
 import type { LonLat } from "./geo.ts";
 import { ARRIVED_SAID, pointAt, type RideFix } from "./navigate.ts";
-import { CARD_STOPS_AHEAD, DWELL_S, STALE_MS, boardingGroups, moreStopsText, onBoardCardRows, onBoardWhere, lineColour, onBoardFeatures, onBoardPath, onBoardSecondsLeft, onBoardSecondsTo, laterDepartureText, lineBadge, lowPowerOnBoard, nextDepartureText, onBoardLeg, onBoardRows, stopsLeftText, type OnBoardLeg, type OnBoardState } from "./onBoard.ts";
+import { CARD_STOPS_AHEAD, DWELL_S, STALE_MS, boardingGroups, moreStopsText, onBoardCardRows, onBoardWhere, lineColour, onBoardFeatures, onBoardPath, onBoardSecondsLeft, onBoardSecondsTo, laterDepartureText, lineBadge, lowPowerOnBoard, leftText, nextDepartureText, onBoardLeg, onBoardRows, stopsLeftText, type OnBoardLeg, type OnBoardState } from "./onBoard.ts";
 import { offLeg, onBoardStart, onBoardStep } from "./onBoardStep.ts";
 import { liveForBoarding, liveNextText } from "./liveBoarding.ts";
 import { onwardOf, type OnwardPart } from "./onward.ts";
@@ -363,8 +363,11 @@ test("waiting to board, the card's next departure: a timed one's minutes, a freq
   const plain = (text: string | null) => text?.replace(/\s/gu, " ") ?? null;
   assert.equal(plain(nextDepartureText({ everyMin: null }, timed, at - 75 * 60_000)), "6:27 PM");
   assert.equal(nextDepartureText({ everyMin: null }, timed, at + 1000), "Now");
-  // Long past: the time alone, never "Now" for ever.
-  assert.equal(plain(nextDepartureText({ everyMin: null }, timed, at + 5 * 60_000)), "6:27 PM");
+  // Two minutes past it may have left: never the next one any more, and its time is said as that.
+  assert.equal(nextDepartureText({ everyMin: null }, timed, at + 5 * 60_000), null);
+  assert.equal(plain(leftText({ everyMin: null }, timed, at + 5 * 60_000)), "6:27 PM");
+  assert.equal(leftText({ everyMin: null }, timed, at + 60_000), null);
+  assert.equal(plain(leftText({ everyMin: null, departs: "6:27 pm" }, null, at + 5 * 60_000)), "6:27 PM");
   assert.equal(nextDepartureText({ everyMin: 5 }, null, at), "every 5 min");
   // The plan's countdown is another step's: the step's own time, its minutes within the hour.
   assert.equal(plain(nextDepartureText({ everyMin: null, departs: "7:42 am" }, null, at)), "7:42 AM");

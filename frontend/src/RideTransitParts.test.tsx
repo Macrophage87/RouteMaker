@@ -300,8 +300,11 @@ test("a train before the line is followed: its walk's turns, boarding card, stop
   try {
     for (let m = -100; m < 60; m += 20) await r.fix(at(0, m));
     assert.match(r.card(), /Green/);
-    assert.match(r.card(), /Get off\s*Archives/);
+    // The walk first, then which train and when; the rest of it at the station.
+    assert.match(r.card(), /Walk \d min to .*Green.*Next train/);
+    assert.doesNotMatch(r.card(), /Get off/);
     await r.fix(at(0, 100));
+    assert.match(r.card(), /Get off\s*Archives/);
     await r.fix(at(0, 100));
     // On the train, only rough fixes: the stops are followed and no GPS note is given.
     for (const m of [600, 1200, 1700, 2000]) await r.fix(at(m, 100), 30, 120);
@@ -324,7 +327,7 @@ test("a train before the line is followed: its walk's turns, boarding card, stop
     // On the bike, the line's own card.
     for (const m of [4030, 4100, 4200]) await r.fix(at(m, 300));
     assert.doesNotMatch(r.card(), /Archives|Take|classic bike/);
-    assert.match(r.card(), /To the end/);
+    assert.match(r.card(), /To 4th St/);
   } finally {
     r.done();
   }
@@ -367,7 +370,7 @@ for (const { how, fixes } of [
       for (const m of [900, 1900, 2000, 3000]) await r.fix(at(m, 100), 40);
       assert.match(r.card(), /Archives/);
       for (const m of fixes) await r.fix(at(m, 300));
-      assert.match(r.card(), /To the end/);
+      assert.match(r.card(), /To 4th St|Take a bike/);
       assert.doesNotMatch(r.card(), /Archives/);
     } finally {
       r.done();
@@ -450,7 +453,9 @@ test("at the station on time, no missed train and nothing being planned; two min
     }
     await act(() => new Promise((resolve) => setTimeout(resolve, 1100)));
     await r.fix(at(1000), 1);
-    assert.match(r.card(), /The MARC 12:24\sPM scheduled may have left\./);
+    // Never the next train any more: the one after it is.
+    assert.match(r.card(), /May have left\s*12:24\sPM\s*Next train\s*(59 min|1:25\sPM)/);
+    assert.ok(r.said.some((line) => /The MARC 12:24\sPM scheduled may have left\./.test(line)), r.said.join("\n"));
     assert.doesNotMatch(r.card() + r.said.join("\n"), /You may miss|Planning/);
   } finally {
     r.done();

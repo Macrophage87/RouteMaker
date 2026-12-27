@@ -40,6 +40,10 @@ export const CLOSE_S = 300;
  * (lib/onBoard.ts timeAndMinutes), and time for a rider on board to be seen moving. Our default, unmeasured.
  */
 export const LEFT_AFTER_S = 120;
+/** Whether a departure can still be the next one: its time is not yet LEFT_AFTER_S past. */
+export function stillAhead(atMs: number, nowMs: number): boolean {
+  return nowMs - atMs < LEFT_AFTER_S * 1000;
+}
 /** Said once each, as the departure comes nearer: 10, 5 and 2 minutes. */
 export const MILESTONES_S = [600, 300, 120] as const;
 
@@ -185,6 +189,13 @@ export function departureText(departure: TransitDeparture): string {
   return `${first} ${nextAfterText(departure)}`.trimEnd();
 }
 
+/** The same on the way to it: without the arrival and the time to spare, true when planned and stale once riding. */
+export function departureAheadText(departure: TransitDeparture): string {
+  const words = { vehicle: vehicleName(departure.vehicle), time: clockOf(departure.departs_at), source: sourceWord(departure) };
+  const first = departure.board_at ? t("{vehicle} {time} {source} from {stop}.", { ...words, stop: departure.board_at }) : `${words.vehicle} ${words.time} ${words.source}.`;
+  return `${first} ${nextAfterText(departure)}`.trimEnd();
+}
+
 /** "Next after that: 8:15 AM scheduled." */
 export function nextAfterText(departure: Pick<TransitDeparture, "next_at" | "next_line" | "source">): string {
   return departure.next_at
@@ -198,7 +209,7 @@ export function nextAfterText(departure: Pick<TransitDeparture, "next_at" | "nex
 export function mapLabel(departure: TransitDeparture, nowMs: number, riding = false): string {
   const now = countdown(departure, nowMs, riding);
   // Riding, its time alone: the boarding card counts down to it, and the time to spare was the way there's.
-  if (riding) return `${departure.system} ${clockOf(departure.departs_at)} ${sourceWord(departure)}`;
+  if (riding) return `${departure.system} ${clockOf(now.missed && departure.next_at ? departure.next_at : departure.departs_at)} ${sourceWord(departure)}`;
   if (now.missed) return t("{system} {time} {source} · missed", departs(departure));
   if (now.close) return t("{system} {time} {source} · {spare} spare", { ...departs(departure), spare: mmss(now.spareS) });
   return t("{system} {time} {source} · {minutes} min spare", { ...departs(departure), minutes: Math.round(departure.spare_s / 60) });

@@ -1938,7 +1938,6 @@ export const CATALOG: Readonly<Record<string, string>> = {
   "Stops ahead": "Arrêts à venir",
   "get off": "descendez",
   "next": "prochain",
-  "next, get off": "prochain, descendez",
   "{line} toward {place}": "{line} direction {place}",
   "Avoid stairs on walks": "Éviter les escaliers à pied",
   "Walks keep off steps where a ramp or elevator is near. Kept on this device.": "Les trajets à pied évitent les escaliers quand une rampe ou un ascenseur est proche. Conservé sur cet appareil.",
@@ -2022,6 +2021,11 @@ export const CATALOG: Readonly<Record<string, string>> = {
   "{system} {time} {source} leaves in {minutes} minutes.": "Le {system} de {time} ({source}) part dans {minutes} minutes.",
   "You may miss the {system} {time} {source}. Planning the next departure.": "Vous risquez de manquer le {system} de {time} ({source}). Recherche du départ suivant.",
   "The {system} {time} {source} may have left.": "Le {system} de {time} ({source}) est peut-être déjà parti.",
+  // The ride card (2026-12-27; drafts, need a native check).
+  "Take your bike off the rack.": "Retirez votre vélo du porte-vélos.",
+  "Walk to the bikeshare dock at {place}{distance}.": "Marchez jusqu'à la station de vélos en libre-service {place}{distance}.",
+  "May have left": "Peut-être parti",
+  "{vehicle} {time} {source} from {stop}.": "{vehicle} de {time} ({source}) depuis {stop}.",
   "{event} from {start} to {end}": "{event} de {start} à {end}",
   "{event} from {start}": "{event} à partir de {start}",
   "{event} until {end}": "{event} jusqu'à {end}",
@@ -2114,7 +2118,6 @@ export const CATALOG: Readonly<Record<string, string>> = {
   "Board {line}.": "Montez dans {line}.",
   "Put your bike on the bus's front rack.": "Mettez votre vélo sur le porte-vélos avant du bus.",
   // Machine-drafted (off a bus, 2026-12-27), for a native speaker's review.
-  "Take your bike off the rack.": "Retirez votre vélo du porte-vélos.",
   "Departs {time}.": "Départ à {time}.",
   "About {m} min on board to {place}.": "Environ {m} min à bord jusqu'à {place}.",
   "About {m} min on board.": "Environ {m} min à bord.",

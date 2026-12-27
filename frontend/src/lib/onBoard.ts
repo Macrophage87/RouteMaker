@@ -16,7 +16,7 @@ import { formatDurationSpoken } from "./spokenFigures.ts";
 import { haversineM, type LonLat } from "./geo.ts";
 import { t } from "./i18n.ts";
 import { METRO_LINES, PENN_COLOUR } from "./railStations.ts";
-import { clockOf, wallClockAt, wallClockOf } from "./departure.ts";
+import { clockOf, stillAhead, wallClockAt, wallClockOf } from "./departure.ts";
 import { TRANSIT_COLOUR } from "./transit.ts";
 
 /** The roughest fix that places the rider among the stops: a Wi-Fi fix underground. */
@@ -296,8 +296,24 @@ export function nextDepartureText(leg: Pick<OnBoardLeg, "everyMin" | "departs">,
   if (leg.everyMin) return t("every {min} min", { min: String(leg.everyMin) });
   // The plan's countdown is another step's: the step's own time, counted down the same way.
   if (!leg.departs) return null;
-  const at = wallClockAt(leg.departs, nowMs);
+  const at = stepDepartsAt(leg.departs, nowMs);
   return at === null ? leg.departs : minutesOrTime(at, wallClockOf(leg.departs), nowMs);
+}
+
+/** Said and shown with the stop to get off a bus whose front rack has the rider's bike. */
+export const takeBikeOffRack = (): string => t("Take your bike off the rack.");
+
+/** A step's own time, which carries no date: hours past, it is the next day's (our default, unmeasured). */
+function stepDepartsAt(departs: string, nowMs: number): number | null {
+  const at = wallClockAt(departs, nowMs);
+  return at !== null && nowMs - at > 6 * 3_600_000 ? at + 24 * 3_600_000 : at;
+}
+
+/** The time of the planned departure that may have left by now (it is never shown as the next one); null while it is ahead. */
+export function leftText(leg: Pick<OnBoardLeg, "everyMin" | "departs">, departure: { departs: string; departs_at: string } | null, nowMs: number): string | null {
+  const at = departure ? Date.parse(departure.departs_at) : leg.departs && !leg.everyMin ? stepDepartsAt(leg.departs, nowMs) : null;
+  if (at === null || !Number.isFinite(at) || stillAhead(at, nowMs)) return null;
+  return departure ? clockOf(departure.departs_at) : wallClockOf(leg.departs!);
 }
 
 /** The one after it, in case the rider can't make it (Stephen, 2026-11-03: "put the train after too"); null with none. */
@@ -307,16 +323,16 @@ export function laterDepartureText(departure: { next?: string | null; next_at?: 
 }
 
 /** The minutes to a departure, or its time on the phone's clock (lib/departure.ts clockOf), never the API's English "8:15 am". */
-function timeAndMinutes(words: string, iso: string, nowMs: number): string {
+function timeAndMinutes(words: string, iso: string, nowMs: number): string | null {
   const at = Date.parse(iso);
   if (!Number.isFinite(at)) return wallClockOf(words);
   return minutesOrTime(at, clockOf(iso), nowMs);
 }
 
-function minutesOrTime(at: number, time: string, nowMs: number): string {
+function minutesOrTime(at: number, time: string, nowMs: number): string | null {
   const min = Math.ceil((at - nowMs) / 60_000);
-  // Due: "Now" for two minutes, then the time alone (it may have left).
-  if (min <= 0) return min > -2 ? t("Now") : time;
+  // Due: "Now" for two minutes; then it may have left (`leftText`), so it is no next one.
+  if (min <= 0) return stillAhead(at, nowMs) ? t("Now") : null;
   return min < 60 ? t("{min} min", { min: String(min) }) : time;
 }
 

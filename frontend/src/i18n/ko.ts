@@ -1938,7 +1938,6 @@ export const CATALOG: Readonly<Record<string, string>> = {
   "Stops ahead": "앞으로의 정류장",
   "get off": "하차",
   "next": "다음",
-  "next, get off": "다음, 하차",
   "{line} toward {place}": "{line} {place} 방면",
   "Avoid stairs on walks": "걸을 때 계단 피하기",
   "Walks keep off steps where a ramp or elevator is near. Kept on this device.": "경사로나 엘리베이터가 가까이 있으면 도보 경로는 계단을 피합니다. 이 기기에 저장됩니다.",
@@ -2022,6 +2021,11 @@ export const CATALOG: Readonly<Record<string, string>> = {
   "{system} {time} {source} leaves in {minutes} minutes.": "{time} {system} ({source}) 출발까지 {minutes}분 남았습니다.",
   "You may miss the {system} {time} {source}. Planning the next departure.": "{time} {system} ({source}) 탑승이 어려울 수 있습니다. 다음 출발편으로 다시 계획합니다.",
   "The {system} {time} {source} may have left.": "{time} {system} ({source}) 이미 출발했을 수 있습니다.",
+  // The ride card (2026-12-27; drafts, need a native check).
+  "Take your bike off the rack.": "거치대에서 자전거를 내리세요.",
+  "Walk to the bikeshare dock at {place}{distance}.": "{place} 공공자전거 대여소까지 걷기{distance}.",
+  "May have left": "이미 출발했을 수 있음",
+  "{vehicle} {time} {source} from {stop}.": "{vehicle} {time} ({source}), {stop}에서 출발.",
   "{event} from {start} to {end}": "{event} ({start}부터 {end}까지)",
   "{event} from {start}": "{event} ({start}부터)",
   "{event} until {end}": "{event} ({end}까지)",
@@ -2114,7 +2118,6 @@ export const CATALOG: Readonly<Record<string, string>> = {
   "Board {line}.": "{line}에 타세요.",
   "Put your bike on the bus's front rack.": "자전거를 버스 앞쪽 거치대에 실으세요.",
   // Machine-drafted (off a bus, 2026-12-27), for a native speaker's review.
-  "Take your bike off the rack.": "자전거를 거치대에서 내리세요.",
   "Departs {time}.": "{time} 출발.",
   "About {m} min on board to {place}.": "{place}까지 탑승 약 {m}분.",
   "About {m} min on board.": "탑승 약 {m}분.",

@@ -6,6 +6,7 @@
  */
 import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 import "./simRide.css";
+import { clockOf } from "../lib/departure.ts";
 import { typesText } from "../lib/editHistory.ts";
 import type { LonLat } from "../lib/geo.ts";
 import { t } from "../lib/i18n.ts";
@@ -61,7 +62,7 @@ export class SimRider {
   private readonly mishaps: Mishaps = { missTrain: false, ridePast: false };
   private noWifi = false;
   /** Something on the ride screen waits for the rider's choice: they stand where they are. */
-  private held = false;
+  held = false;
   private readonly start: LonLat;
   private readonly watchers = new Map<number, Watcher>();
   private readonly listeners = new Set<() => void>();
@@ -134,6 +135,7 @@ export class SimRider {
   hold(held: boolean): void {
     this.held = held;
     this.changed();
+    this.listeners.forEach((tell) => tell());
   }
 
   /** Whether there is a moment left to skip to. */
@@ -195,7 +197,7 @@ export class SimRider {
     this.mishaps.missTrain = true;
   }
 
-  /** For tests: carried on past the next stop to get off, about a mile, and back. */
+  /** For tests: carried on past the next stop to get off, about a mile, and back; before boarding or on the way. */
   ridePastStop(): void {
     this.mishaps.ridePast = true;
   }
@@ -434,17 +436,25 @@ function Sign({ path }: { path: string }) {
 export function SimBar({ rider, over, press }: { rider: SimRider; over: boolean; press: string | null }) {
   const paused = useSyncExternalStore(rider.subscribe, () => rider.paused);
   const canStep = useSyncExternalStore(rider.subscribe, () => rider.canStep);
+  // Held till the rider picks where to dock, on the card: Next step says so when pressed.
+  const held = useSyncExternalStore(rider.subscribe, () => rider.held);
   const [told, setTold] = useState(false);
+  // The simulated clock, so a wait skipped over is seen to have passed; a skip runs the timer at once (SimClock.catchUp).
+  const [, setTick] = useState(0);
+  useEffect(() => {
+    const timer = window.setInterval(() => setTick((n) => n + 1), 1000);
+    return () => window.clearInterval(timer);
+  }, []);
   // The one off switch for single keys (lib/planKeys.ts).
   const keys = readPlanKeys();
   const label = useRef<HTMLElement>(null);
   const next = () => {
     if (rider.canStep) rider.nextStep();
-    else setTold(press !== null);
+    else setTold(press !== null || rider.held);
   };
   const nextNow = useRef(next);
   nextNow.current = next;
-  useEffect(() => setTold(false), [press, canStep]);
+  useEffect(() => setTold(false), [press, canStep, held]);
   // The focus on a button that goes with the arrival stays in the row.
   useEffect(() => {
     if (over && document.activeElement === document.body) label.current?.focus({ preventScroll: true });
@@ -470,15 +480,17 @@ export function SimBar({ rider, over, press }: { rider: SimRider; over: boolean;
   }, [rider, over]);
   return (
     <div className="sim-bar">
-      <p role="status" className="sim-press">{told && press ? t("Press {button} when you are ready.", { button: press }) : ""}</p>
-      <strong ref={label} tabIndex={-1}>{t("Simulated")}</strong>
+      <p role="status" className="sim-press">{!told ? "" : held ? t("Where to dock?") : press ? t("Press {button} when you are ready.", { button: press }) : ""}</p>
+      <strong ref={label} tabIndex={-1}>
+        {t("Simulated")} {!over && <span className="sim-clock">{clockOf(new Date(rider.clock.now()).toISOString())}</span>}
+      </strong>
       {!over && (
         <>
           <button type="button" className="secondary" aria-keyshortcuts={keys ? "P" : undefined} onClick={() => rider.setPaused(!paused)}>
             <Sign path={paused ? PLAY : PAUSE} />
             {paused ? t("Play") : t("Pause")}
           </button>
-          <button type="button" className="secondary" aria-keyshortcuts={keys ? "N" : undefined} aria-disabled={(!canStep && !press) || undefined} onClick={next}>
+          <button type="button" className="secondary" aria-keyshortcuts={keys ? "N" : undefined} aria-disabled={(!canStep && !press && !held) || undefined} onClick={next}>
             <Sign path={NEXT} />
             {t("Next step")}
           </button>

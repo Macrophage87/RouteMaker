@@ -1938,7 +1938,6 @@ export const CATALOG: Readonly<Record<string, string>> = {
   "Stops ahead": "Остановки впереди",
   "get off": "выход",
   "next": "следующая",
-  "next, get off": "следующая, выход",
   "{line} toward {place}": "{line} в сторону {place}",
   "Avoid stairs on walks": "Избегать лестниц пешком",
   "Walks keep off steps where a ramp or elevator is near. Kept on this device.": "Пешие участки обходят лестницы, где рядом есть пандус или лифт. Хранится на этом устройстве.",
@@ -2022,6 +2021,11 @@ export const CATALOG: Readonly<Record<string, string>> = {
   "{system} {time} {source} leaves in {minutes} minutes.": "{system} в {time} ({source}) отправляется через {minutes} мин.",
   "You may miss the {system} {time} {source}. Planning the next departure.": "Вы можете не успеть на {system} в {time} ({source}). Планируем следующее отправление.",
   "The {system} {time} {source} may have left.": "{system} в {time} ({source}), возможно, уже отправился.",
+  // The ride card (2026-12-27; drafts, need a native check).
+  "Take your bike off the rack.": "Снимите велосипед с багажника.",
+  "Walk to the bikeshare dock at {place}{distance}.": "Пешком до станции велопроката {place}{distance}.",
+  "May have left": "Возможно, ушёл",
+  "{vehicle} {time} {source} from {stop}.": "{vehicle} в {time} ({source}), посадка: {stop}.",
   "{event} from {start} to {end}": "{event} с {start} до {end}",
   "{event} from {start}": "{event} с {start}",
   "{event} until {end}": "{event} до {end}",
@@ -2114,7 +2118,6 @@ export const CATALOG: Readonly<Record<string, string>> = {
   "Board {line}.": "Садитесь на {line}.",
   "Put your bike on the bus's front rack.": "Поставьте велосипед на передний багажник автобуса.",
   // Machine-drafted (off a bus, 2026-12-27), for a native speaker's review.
-  "Take your bike off the rack.": "Снимите велосипед с крепления.",
   "Departs {time}.": "Отправление в {time}.",
   "About {m} min on board to {place}.": "Около {m} мин в пути до {place}.",
   "About {m} min on board.": "Около {m} мин в пути.",

@@ -1938,7 +1938,6 @@ export const CATALOG: Readonly<Record<string, string>> = {
   "Stops ahead": "ከፊት ያሉ ማቆሚያዎች",
   "get off": "ይውረዱ",
   "next": "ቀጣይ",
-  "next, get off": "ቀጣይ፣ ይውረዱ",
   "{line} toward {place}": "{line} ወደ {place}",
   "Avoid stairs on walks": "በእግር ሲሄዱ ደረጃዎችን ያስወግዱ",
   "Walks keep off steps where a ramp or elevator is near. Kept on this device.": "ራምፕ ወይም ሊፍት በአቅራቢያ ባለበት የእግር መንገዶች ደረጃዎችን ያስወግዳሉ። በዚህ መሣሪያ ላይ ይቀመጣል።",
@@ -2022,6 +2021,11 @@ export const CATALOG: Readonly<Record<string, string>> = {
   "{system} {time} {source} leaves in {minutes} minutes.": "የ{time} {system} ({source}) በ{minutes} ደቂቃ ውስጥ ይነሳል።",
   "You may miss the {system} {time} {source}. Planning the next departure.": "የ{time} {system} ({source}) ሊያመልጥዎ ይችላል። ቀጣዩን መነሻ በማቀድ ላይ።",
   "The {system} {time} {source} may have left.": "የ{time} {system} ({source}) ሄዶ ሊሆን ይችላል።",
+  // The ride card (2026-12-27; drafts, need a native check).
+  "Take your bike off the rack.": "ብስክሌትዎን ከመደርደሪያው ያውርዱ።",
+  "Walk to the bikeshare dock at {place}{distance}.": "ወደ {place} የጋራ ብስክሌት ማቆሚያ በእግር ይሂዱ{distance}።",
+  "May have left": "ሄዶ ሊሆን ይችላል",
+  "{vehicle} {time} {source} from {stop}.": "{vehicle} {time} ({source}) ከ{stop}።",
   "{event} from {start} to {end}": "{event} ከ{start} እስከ {end}",
   "{event} from {start}": "{event} ከ{start} ጀምሮ",
   "{event} until {end}": "{event} እስከ {end}",
@@ -2114,7 +2118,6 @@ export const CATALOG: Readonly<Record<string, string>> = {
   "Board {line}.": "{line} ይሳፈሩ።",
   "Put your bike on the bus's front rack.": "ብስክሌትዎን በአውቶቡሱ የፊት መደርደሪያ ላይ ያድርጉ።",
   // Machine-drafted (off a bus, 2026-12-27), for a native speaker's review.
-  "Take your bike off the rack.": "ብስክሌትዎን ከመደርደሪያው ያውርዱ።",
   "Departs {time}.": "በ{time} ይነሳል።",
   "About {m} min on board to {place}.": "እስከ {place} በተሽከርካሪው ላይ ገደማ {m} ደቂቃ።",
   "About {m} min on board.": "በተሽከርካሪው ላይ ገደማ {m} ደቂቃ።",

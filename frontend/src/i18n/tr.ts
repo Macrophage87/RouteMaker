@@ -1938,7 +1938,6 @@ export const CATALOG: Readonly<Record<string, string>> = {
   "Stops ahead": "Sıradaki duraklar",
   "get off": "inin",
   "next": "sonraki",
-  "next, get off": "sonraki, inin",
   "{line} toward {place}": "{line}, {place} yönü",
   "Avoid stairs on walks": "Yürürken merdivenlerden kaçın",
   "Walks keep off steps where a ramp or elevator is near. Kept on this device.": "Yürüyüşler, yakında rampa ya da asansör olduğunda merdivenlerden kaçınır. Bu cihazda saklanır.",
@@ -2022,6 +2021,11 @@ export const CATALOG: Readonly<Record<string, string>> = {
   "{system} {time} {source} leaves in {minutes} minutes.": "{time} {system} ({source}) {minutes} dakika sonra kalkıyor.",
   "You may miss the {system} {time} {source}. Planning the next departure.": "{time} {system} ({source}) seferini kaçırabilirsiniz. Sonraki kalkış planlanıyor.",
   "The {system} {time} {source} may have left.": "{time} {system} ({source}) kalkmış olabilir.",
+  // The ride card (2026-12-27; drafts, need a native check).
+  "Take your bike off the rack.": "Bisikletinizi raftan indirin.",
+  "Walk to the bikeshare dock at {place}{distance}.": "{place} paylaşımlı bisiklet istasyonuna yürüyün{distance}.",
+  "May have left": "Kalkmış olabilir",
+  "{vehicle} {time} {source} from {stop}.": "{vehicle} {time} ({source}), kalkış yeri {stop}.",
   "{event} from {start} to {end}": "{event}, {start} ile {end} arası",
   "{event} from {start}": "{event}, {start} itibarıyla",
   "{event} until {end}": "{event}, {end} saatine kadar",
@@ -2114,7 +2118,6 @@ export const CATALOG: Readonly<Record<string, string>> = {
   "Board {line}.": "{line} hattına binin.",
   "Put your bike on the bus's front rack.": "Bisikletinizi otobüsün ön rafına koyun.",
   // Machine-drafted (off a bus, 2026-12-27), for a native speaker's review.
-  "Take your bike off the rack.": "Bisikletinizi raftan indirin.",
   "Departs {time}.": "Kalkış {time}.",
   "About {m} min on board to {place}.": "{place} durağına araçta yaklaşık {m} dk.",
   "About {m} min on board.": "Araçta yaklaşık {m} dk.",

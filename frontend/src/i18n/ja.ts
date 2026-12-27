@@ -1938,7 +1938,6 @@ export const CATALOG: Readonly<Record<string, string>> = {
   "Stops ahead": "この先の停車駅",
   "get off": "降車",
   "next": "次",
-  "next, get off": "次、降車",
   "{line} toward {place}": "{line} {place} 方面",
   "Avoid stairs on walks": "徒歩で階段を避ける",
   "Walks keep off steps where a ramp or elevator is near. Kept on this device.": "スロープやエレベーターが近くにあれば、徒歩では階段を避けます。この端末に保存されます。",
@@ -2022,6 +2021,11 @@ export const CATALOG: Readonly<Record<string, string>> = {
   "{system} {time} {source} leaves in {minutes} minutes.": "{time}発の{system}（{source}）はあと{minutes}分で発車します。",
   "You may miss the {system} {time} {source}. Planning the next departure.": "{time}発の{system}（{source}）に間に合わないかもしれません。次の便で計画し直しています。",
   "The {system} {time} {source} may have left.": "{time}発の{system}（{source}）はもう発車したかもしれません。",
+  // The ride card (2026-12-27; drafts, need a native check).
+  "Take your bike off the rack.": "ラックから自転車を降ろします。",
+  "Walk to the bikeshare dock at {place}{distance}.": "{place}のシェアサイクルポートまで徒歩{distance}。",
+  "May have left": "発車済みかも",
+  "{vehicle} {time} {source} from {stop}.": "{vehicle} {time}発（{source}）、{stop}から。",
   "{event} from {start} to {end}": "{event}（{start}から{end}まで）",
   "{event} from {start}": "{event}（{start}から）",
   "{event} until {end}": "{event}（{end}まで）",
@@ -2114,7 +2118,6 @@ export const CATALOG: Readonly<Record<string, string>> = {
   "Board {line}.": "{line} に乗ります。",
   "Put your bike on the bus's front rack.": "自転車をバス前部のラックに載せます。",
   // Machine-drafted (off a bus, 2026-12-27), for a native speaker's review.
-  "Take your bike off the rack.": "自転車をラックから降ろしてください。",
   "Departs {time}.": "{time} 発。",
   "About {m} min on board to {place}.": "{place}まで乗車約{m}分。",
   "About {m} min on board.": "乗車約{m}分。",

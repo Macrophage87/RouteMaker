@@ -9,6 +9,7 @@ import { wallClockAt } from "../lib/departure.ts";
 import { haversineM, type LonLat } from "../lib/geo.ts";
 import { bearingOf, moved, onLine, straightOn } from "../lib/lineTrack.ts";
 import { ARRIVE_M, lineAlong, snap, type Cue, type RideModel } from "../lib/navigate.ts";
+import { METRES_PER_MILE } from "../lib/format.ts";
 import { AT_STOP_M, BOARDED_M, DWELL_S, type OnBoardLeg } from "../lib/onBoard.ts";
 import type { OnwardPart } from "../lib/onward.ts";
 import type { RideTrip } from "../lib/rideTrip.ts";
@@ -17,7 +18,7 @@ import type { SimJourney } from "../lib/simWindow.ts";
 /** 12 mph, an everyday rider; 3 mph on foot; a 10-minute mile (our defaults, unmeasured). */
 export const RIDE_MS = 12 * 0.44704;
 export const WALK_MS = 3 * 0.44704;
-const RUN_MS = 1609.344 / 600;
+const RUN_MS = METRES_PER_MILE / 600;
 /** Next step lands this far before a turn, a stop or the end: 300 ft, 100 ft on foot (our defaults, unmeasured). */
 export const NEXT_TURN_M = 91.44;
 const NEXT_WALK_TURN_M = 30.48;
@@ -30,7 +31,7 @@ const AT_END_S = 5;
 const AT_DOCK_S = 20;
 /** Up from a train whose way out the plan does not time (our default, unmeasured). */
 const WAY_OUT_S = 60;
-/** Standing on the street till the ride after the train is planned (our default, unmeasured). */
+/** Standing on the street till the ride after the train or bus is planned: 15 s was too short after a bus (our default, unmeasured). */
 const ON_STREET_S = 30;
 /** A train is at the platform this long before it leaves (our default, unmeasured). */
 const TRAIN_IN_S = 5;
@@ -199,24 +200,30 @@ function aboard(part: OnwardPart & { kind: "transit" }, mishaps: Mishaps): Made 
     worth: true,
     from: stops[0].point,
     begin: () => {
-      const past = mishaps.ridePast ? PAST_STOP_M / PAST_STOP_MS : 0;
-      mishaps.ridePast = false;
+      // Asked for before boarding or any time on the way.
+      let past = 0;
+      const carriedOn = () => {
+        if (mishaps.ridePast) past = PAST_STOP_M / PAST_STOP_MS;
+        mishaps.ridePast = false;
+        return past;
+      };
       // Seen on board; the stop before the rider's left ("Next stop"); by the rider's own ("Get off here").
       let seen = hops[0].leaves;
       while (seen < hops[0].gets && haversineM(spot(seen).point, stops[0].point) < BOARDED_M + 30) seen += 1;
       const off = hops[last - 1];
       const moments = [seen, ...(last > 1 ? [into(off, AT_STOP_M + 50, 0.45)] : []), arrives - (off.gets - off.leaves) * Math.min(0.35, (AT_STOP_M - 20) / Math.max(1, off.toM - off.fromM))];
-      if (past) moments.push(arrives + past);
       return {
         // Carried on past it and brought back, where a test asks for it.
-        seconds: arrives + 2 * past,
+        get seconds() {
+          return arrives + 2 * carriedOn();
+        },
         under: wifi(leg),
         at: (s) => {
-          if (s <= arrives || !past) return spot(s);
+          if (s <= arrives || !carriedOn()) return spot(s);
           const out = s - arrives;
           return { ...straightOn(line, line.lengthM, PAST_STOP_MS * Math.min(out, Math.max(0, 2 * past - out))), speedMs: PAST_STOP_MS };
         },
-        next: (s) => moments.find((at) => at > s + 1) ?? null,
+        next: (s) => [...moments, ...(carriedOn() ? [arrives + past] : [])].find((at) => at > s + 1) ?? null,
       };
     },
   };

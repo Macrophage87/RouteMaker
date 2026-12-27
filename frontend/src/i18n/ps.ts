@@ -1938,7 +1938,6 @@ export const CATALOG: Readonly<Record<string, string>> = {
   "Stops ahead": "مخکې تمځایونه",
   "get off": "کوز شئ",
   "next": "بل",
-  "next, get off": "بل، کوز شئ",
   "{line} toward {place}": "{line} د {place} په لور",
   "Avoid stairs on walks": "د تګ پر مهال له زینو ډډه وکړئ",
   "Walks keep off steps where a ramp or elevator is near. Kept on this device.": "پلي تګ له زینو ډډه کوي چېرې چې رمپ یا لفټ نږدې وي. په دې وسیله ساتل کېږي.",
@@ -2022,6 +2021,11 @@ export const CATALOG: Readonly<Record<string, string>> = {
   "{system} {time} {source} leaves in {minutes} minutes.": "د {time} {system} ({source}) په {minutes} دقیقو کې حرکت کوي.",
   "You may miss the {system} {time} {source}. Planning the next departure.": "کېدای شي د {time} {system} ({source}) درنه پاتې شي. راتلونکی حرکت پلانول کېږي.",
   "The {system} {time} {source} may have left.": "کېدای شي د {time} {system} ({source}) تللی وي.",
+  // The ride card (2026-12-27; drafts, need a native check).
+  "Take your bike off the rack.": "خپل بایسکل له ریک څخه ښکته کړئ.",
+  "Walk to the bikeshare dock at {place}{distance}.": "پلی د {place} شریک بایسکل ځای ته لاړ شئ{distance}.",
+  "May have left": "کېدای شي تللی وي",
+  "{vehicle} {time} {source} from {stop}.": "{vehicle} په {time} ({source}) له {stop} څخه.",
   "{event} from {start} to {end}": "{event} له {start} څخه تر {end} پورې",
   "{event} from {start}": "{event} له {start} څخه",
   "{event} until {end}": "{event} تر {end} پورې",
@@ -2114,7 +2118,6 @@ export const CATALOG: Readonly<Record<string, string>> = {
   "Board {line}.": "په {line} کې سپاره شئ.",
   "Put your bike on the bus's front rack.": "خپل بایسکل د بس په مخکیني ریک کېږدئ.",
   // Machine-drafted (off a bus, 2026-12-27), for a native speaker's review.
-  "Take your bike off the rack.": "خپل بایسکل له ریک څخه راکوز کړئ.",
   "Departs {time}.": "وتل {time}.",
   "About {m} min on board to {place}.": "شاوخوا {m} دقیقې په موټر کې تر {place} پورې.",
   "About {m} min on board.": "شاوخوا {m} دقیقې په موټر کې.",

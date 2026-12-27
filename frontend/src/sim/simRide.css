@@ -38,9 +38,16 @@
   position: absolute;
 }
 
+/* "Simulated 4:54 PM": the time under the word where the buttons leave no room beside it. */
 .sim-bar strong {
-  margin-inline-end: auto;
+  flex: 1 1 5em;
+  min-width: 0;
   font-size: 1.1rem;
+}
+
+.sim-clock {
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
 }
 
 .sim-bar strong:focus {

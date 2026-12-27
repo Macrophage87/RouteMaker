@@ -254,7 +254,7 @@ export function tripDockedAt(trip: RideTrip, was: WatchedDock, dock: WatchedDock
   const lead = trip.lead === undefined ? {} : { lead: reword(trip.lead, spokenDistance(metres)) };
   const after = walk ? [walk.part, ...(onward[0]?.kind === "walk" ? onward.slice(1) : onward)] : onward;
   const shareDocks = trip.shareDocks ? { ...trip.shareDocks, dropoff: dock } : trip.shareDocks;
-  return { ...trip, finish, ...lead, onward: after, shareDocks, boardingNote: trip.boardingNote === before ? now : trip.boardingNote, ends: trip.ends === before ? now : trip.ends };
+  return { ...trip, finish, ...lead, onward: after, shareDocks, boardingNote: trip.boardingNote === before ? now : trip.boardingNote, ends: trip.ends === before ? now : trip.ends, endsAt: trip.endsAt === was.name ? dock.name : trip.endsAt };
 }
 
 /**

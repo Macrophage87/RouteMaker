@@ -61,6 +61,10 @@ test("a closure's answer is never asked again by itself: only the rider's press 
     // Not at the destination: the card says the ride still to go, over its button, never "Arrived".
     const card = r.screen.container.querySelector(".cue-card")?.textContent ?? "";
     assert.match(card, /Ride 10 min to your destination\./);
+    // Why it did not start is shown as well as said, and End ride stays a slide miles from the end.
+    assert.match(card, /Closed on the way: K Street\./);
+    assert.doesNotMatch(card, /Done/);
+    assert.match(card, /Slide to end/);
     assert.doesNotMatch(card, /Arrived/);
   } finally {
     await r.done();
@@ -502,5 +506,27 @@ test("no fix after the last stop: the way out first, and in the end Ride the res
     assert.equal(r.rests.length, 0);
   } finally {
     await r.done();
+  }
+});
+
+const cardOf = (r: Awaited<ReturnType<typeof trainRide>>) => r.screen.container.querySelector(".cue-card")?.textContent ?? "";
+
+test("Get off here is the card's first line from when it is said until the rider is off", async () => {
+  for (const mode of ["rail", "bus"] as const) {
+    const r = await trainRide({ mode });
+    try {
+      let shown = "";
+      for (let east = -2900; east < 0 && !r.said.some((s) => s.startsWith("Get off here")); east += 25) await r.fix(spot(east), 25);
+      shown = r.screen.container.querySelector(".ride-get-off")?.textContent ?? "";
+      assert.match(shown, /^Get off here: Penn\./);
+      assert.equal(/Take your bike off the rack\./.test(shown), mode === "bus", shown);
+      // Till the doors open, on a train still moving.
+      await r.go(spot(-100), spot(0), 10);
+      assert.match(cardOf(r), /Get off here: Penn\./);
+      await r.go(spot(0), spot(0, 30), 1.3);
+      assert.doesNotMatch(cardOf(r), /Get off here/);
+    } finally {
+      await r.done();
+    }
   }
 });

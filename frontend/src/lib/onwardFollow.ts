@@ -6,12 +6,13 @@ import { boardSaid } from "./boardSaid.ts";
 import { haversineM, type LonLat } from "./geo.ts";
 import { t } from "./i18n.ts";
 import { ARRIVED_SAID, inSentence, offThreshold, POOR_FIX_M, snap, type RideEvent, type RideFix, type Verbosity } from "./navigate.ts";
-import { onBoardWhere, AT_STOP_M, ROUGH_FIX_M, STALE_MS } from "./onBoard.ts";
+import { onBoardWhere, takeBikeOffRack, AT_STOP_M, ROUGH_FIX_M, STALE_MS } from "./onBoard.ts";
 import { beyondLeg, offLeg, onBoardStart, pastBoarding, onBoardStep } from "./onBoardStep.ts";
 import { OFF_BUS_M, OFF_BUS_MS, TRAIN_SPEED_MS, WALK_PACE_MS } from "./offTrain.ts";
 import { nextWalkTurn, walkAhead, walkStart, walkStep, walkTurnLine } from "./walkCues.ts";
 import { formatDistance, spokenDistance } from "./format.ts";
 import { arrivalClock } from "./arrival.ts";
+import { walkToText } from "./rideTrip.ts";
 import { STATION_QUIET_M, WALK_DONE_M, type OnwardPart, type OnwardState } from "./onward.ts";
 
 /**
@@ -30,6 +31,9 @@ const GONE_IN_MS = 60_000;
 export const MISSED_M = 400;
 /** And for this long, before it is said. Our default, unmeasured. */
 export const MISSED_MS = 15_000;
+/** "Get off here" stays on the card this long, or till this far along the walk after it (our defaults, unmeasured). */
+export const GET_OFF_SHOWN_MS = 60_000;
+export const OFF_WALKED_M = 20;
 /**
  * ...or standing still, within WALK_STILL_M, this near its end for this long, whatever is left of the line: a back door,
  * or a line that goes round to one (our defaults, unmeasured).
@@ -215,11 +219,28 @@ function followPart(
     if (!done) return { state: { ...state, walk: out.state, still }, events: out.events, said: [] };
     const said = state.index === parts.length - 1 && !timedOut ? [t(ARRIVED_SAID)] : [];
     // No turn of it is said with what comes next, nor after the arrival.
-    return { state: begin(parts, state.index + 1, now), events: [], said: [...said, ...begins] };
+    // Over before a step of it was walked (the next stop is right there): the rider is still getting off.
+    const getOff = gettingOff(parts, state, now) ? state.getOff : null;
+    return { state: { ...begin(parts, state.index + 1, now), getOff }, events: [], said: [...said, ...begins] };
   }
   const out = onBoardStep(part.leg, state.board ?? onBoardStart(now), now, fix);
   if (!out.state.done) return { state: { ...state, board: out.state }, events: [], said: out.said };
-  return { state: begin(parts, state.index + 1, now), events: [], said: [...out.said, ...begins] };
+  const getOff = out.said.length === 0 ? null : out.state.guessed ? "timetable" : "here";
+  return { state: { ...begin(parts, state.index + 1, now), getOff }, events: [], said: [...out.said, ...begins] };
+}
+
+/**
+ * What the card says first from "Get off here" till the rider is off (it had gone on to the exit or the next train the
+ * moment it was said); null once they walk, board the next one, or are carried past. A walk after a train or bus counts
+ * its time from when that slows (followPart).
+ */
+export function gettingOff(parts: readonly OnwardPart[], state: OnwardState | null, now: number): string[] | null {
+  const ridden = state ? parts.slice(0, state.index).filter((p) => p.kind === "transit").at(-1) : undefined;
+  if (!state?.getOff || ridden?.kind !== "transit") return null;
+  if (now - state.since >= GET_OFF_SHOWN_MS || state.missedSince != null || state.board?.boardedAt != null || (state.walk?.progressM ?? 0) >= OFF_WALKED_M) return null;
+  const { stops, rack } = ridden.leg;
+  const { name } = stops[stops.length - 1];
+  return [state.getOff === "here" ? t("Get off here: {name}.", { name }) : t("Get off at {name}", { name }), ...(rack ? [takeBikeOffRack()] : [])];
 }
 
 /** A walk with no turn left to show, on the card: where it goes, or the finish, and how far. */
@@ -231,7 +252,7 @@ export function walkLeft(parts: readonly OnwardPart[], state: OnwardState): stri
   // Never less than straight there: far off the line, the nearest point on it may be its end.
   const distance = formatDistance(Math.max(part.model.lengthM - (state.walk?.progressM ?? 0), at ? haversineM(at, end) : 0));
   const place = walkTo(parts, state.index);
-  return place ? t("Walk to {place}{distance}.", { place, distance: `, ${distance}` }) : t("Walk {distance} to the finish.", { distance });
+  return place ? walkToText(place, `, ${distance}`, part.dock) : t("Walk {distance} to the finish.", { distance });
 }
 
 /** Where a walk goes, by name; null: the destination. */
@@ -259,8 +280,7 @@ export function onwardWhere(parts: readonly OnwardPart[], state: OnwardState | n
     // arrived when I haven't"; a walk to the destination has none, and fell back on the line's "You have arrived").
     const place = walkTo(parts, current.index);
     if (place) {
-      const to = t("Walk to {place}{distance}.", { place, distance: "" });
-      return { shown: [to], spoken: to };
+      return { shown: [walkToText(place, "", part.dock)], spoken: t("Walk to {place}{distance}.", { place, distance: "" }) };
     }
     const leftM = Math.max(0, part.model.lengthM - (walk.progressM ?? 0));
     return {

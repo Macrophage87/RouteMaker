@@ -2430,7 +2430,6 @@ export const ES: Readonly<Record<string, string>> = {
   "Stops ahead": "Paradas por delante",
   "get off": "bájese",
   "next": "próxima",
-  "next, get off": "próxima, bájese",
   "{line} toward {place}": "{line} en dirección a {place}",
   "Avoid stairs on walks": "Evitar escaleras al caminar",
   "Walks keep off steps where a ramp or elevator is near. Kept on this device.": "Los tramos a pie evitan las escaleras donde hay cerca una rampa o un ascensor. Se guarda en este dispositivo.",
@@ -2567,6 +2566,11 @@ export const ES: Readonly<Record<string, string>> = {
   "{system} {time} {source} leaves in {minutes} minutes.": "El {system} {time} ({source}) sale en {minutes} minutos.",
   "You may miss the {system} {time} {source}. Planning the next departure.": "Puede que pierdas el {system} {time} ({source}). Planeando la siguiente salida.",
   "The {system} {time} {source} may have left.": "Puede que el {system} {time} ({source}) ya haya salido.",
+  // The ride card (2026-12-27; drafts, need a native check).
+  "Take your bike off the rack.": "Baje su bicicleta del portabicicletas.",
+  "Walk to the bikeshare dock at {place}{distance}.": "Camine hasta la estación de bicicletas compartidas de {place}{distance}.",
+  "May have left": "Quizá ya salió",
+  "{vehicle} {time} {source} from {stop}.": "{vehicle} {time} ({source}) desde {stop}.",
   "None of your points is on federal land.": "Ninguno de tus puntos está en terreno federal.",
   "Home moved to your account.": "Casa se movió a tu cuenta.",
   "Your account's Home is unchanged.": "La Casa de tu cuenta no cambió.",
@@ -2630,7 +2634,6 @@ export const ES: Readonly<Record<string, string>> = {
   "Board {line}.": "Suba al {line}.",
   "Put your bike on the bus's front rack.": "Ponga su bicicleta en el portabicicletas delantero del autobús.",
   // Machine-drafted (off a bus, 2026-12-27), for a native speaker's review.
-  "Take your bike off the rack.": "Quite su bicicleta del portabicicletas.",
   "Departs {time}.": "Sale a las {time}.",
   "About {m} min on board to {place}.": "Unos {m} min a bordo hasta {place}.",
   "About {m} min on board.": "Unos {m} min a bordo.",
