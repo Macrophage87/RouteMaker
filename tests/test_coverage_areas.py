@@ -329,6 +329,58 @@ def test_the_map_is_drawn_to_virginias_outline(with_virginia) -> None:
     assert sum(Polygon(r).contains(box(*HOME).centroid) for r in coverage.area_rings()) == 1
 
 
+def beyond():
+    from shapely.geometry import MultiLineString, MultiPolygon
+
+    found = coverage.land_beyond()
+    land = MultiPolygon([(part[0], part[1:]) for part in found["land"]])
+    return land, MultiLineString(found["edge"])
+
+
+def test_the_land_outside_is_greyed_out_and_open_water_is_not(with_virginia) -> None:
+    from shapely.geometry import Point
+
+    land, edge = beyond()
+    greyed = {
+        "Harrisburg": (-76.88, 40.27),
+        "Raleigh": (-78.64, 35.78),
+        "Pittsburgh": (-79.99, 40.44),
+    }
+    for name, at in greyed.items():
+        assert land.contains(Point(at)), name
+    clear = {
+        "the Atlantic": (-74.5, 37.5),
+        "the lower bay": (-76.05, 37.4),
+        "Delaware Bay": (-75.2, 39.05),
+        "Richmond, on the map": (-77.43, 37.54),
+        "the White House, on the map": WHITE_HOUSE,
+    }
+    for name, at in clear.items():
+        assert not land.intersects(Point(at)), name
+    # The home box's east side crosses land north of the bay; its south-east corner is in the bay.
+    assert edge.distance(Point(-76.02, 39.68)) < 0.001
+    assert edge.distance(Point(-76.02, 38.21)) > 0.02
+
+
+def test_the_land_is_drawn_for_every_known_area() -> None:
+    """Else `python3 scripts/areas/build_land.py` and commit what it writes."""
+    from config import settings as config_settings
+
+    boxes = [HOME, FLORIDA]
+    for name in config_settings.KNOWN_JOINED_AREAS:
+        boxes += [tuple(b) for b in settings_module_joined(name)["boxes"]]
+    west, south, east, north = coverage.envelope(boxes)
+    pad = coverage.LAND_FAR
+    w, s, e, n = json.loads(coverage.LAND.read_text())["properties"]["box"]
+    assert w <= west - pad and s <= south - pad and e >= east + pad and n >= north + pad
+
+
+@pytest.mark.django_db
+def test_coverage_serves_the_land_beyond(client) -> None:
+    beyond = client.get("/api/coverage").json()["properties"]["beyond"]
+    assert beyond["land"] and beyond["edge"]
+
+
 def test_a_tile_across_two_virginia_boxes_is_not_cut_at_their_seam(with_virginia) -> None:
     assert coverage.box_meeting(-78.5, 38.1, -78.4, 38.3) == coverage.areas()[coverage.HOME]
 

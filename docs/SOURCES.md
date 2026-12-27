@@ -811,6 +811,18 @@ item metadata, the licence texts verbatim) are in the fixture READMEs named belo
   (<https://www.law.cornell.edu/cfr/text/50/35.5>), wildlife refuges: "no other form of mechanized
   transport".
 
+## Land and open water past the map's edge (Census Bureau, Natural Earth)
+
+`src/core/geodata/land.geojson`, by `scripts/areas/build_land.py`, fetched 2026-12-27: the map greys
+out only land outside its areas, so open water shows as water. Both sources are public domain, no
+credit required.
+
+- US Census Bureau, 2023 cartographic boundary file `cb_2023_us_state_500k`: the states' shores.
+- Natural Earth 1:10m land, lakes and countries (<https://www.naturalearthdata.com/>): Canada.
+
+The ferry crossings (`frontend/src/amenity-data/ferries.json`, by `scripts/build_ferries.py`) are
+OpenStreetMap's, read 2026-12-27, ODbL.
+
 ## Pennsylvania's sidewalk law (75 Pa.C.S. 3508 and 102)
 
 - No credit: law. Read 2026-12-24 on the General Assembly's site. Section 3508(b)

@@ -517,6 +517,7 @@ test("the Wilderness areas are lazy too: most riders never come near one", () =>
   assert.deepEqual(precacheList(names), ["/assets/index-1.js"]);
   assert.equal(ruleFor(get("/assets/wilderness-Ef56.json"), ORIGIN), "lazy");
   assert.equal(ruleFor(get("/assets/ghost-bikes-Ef56.json"), ORIGIN), "lazy");
+  assert.equal(ruleFor(get("/assets/ferries-Ef56.json"), ORIGIN), "lazy");
 });
 
 test("install does not fetch a lazy asset", async () => {

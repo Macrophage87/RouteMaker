@@ -1058,32 +1058,42 @@ const WORLD: number[][] = [
   [-180, -85.0511],
 ];
 
+const lines = (coordinates: number[][][]) =>
+  coordinates.map((line) => ({ type: "Feature" as const, properties: { part: "edge" }, geometry: { type: "LineString" as const, coordinates: line } }));
+
 /**
- * What greys out the map beyond the covered area (owner request of
- * 2026-09-27): the world with the coverage rings as its holes, and the rings
- * again as lines for the edge. The rings are the API's own
- * (`core.api.coverage_geometry`, the ground its route validator enforces), so what
- * the map shows as covered is what the planner accepts.
+ * What greys out the map beyond the covered area (owner request of 2026-09-27): the land outside it, and the area's
+ * edge where that runs over land. Open water stays water (Stephen, 2026-12-27: "We obviously aren't biking here, but
+ * show the water"): `sea`, the world outside the areas, colours it where the base map's tiles end. All by the API's own
+ * answer (`routemaker.coverage.land_beyond`); one without it greys out the world but the coverage rings, as before.
  */
 export function coverageMask(coverage: Coverage) {
   const rings = coverageRings(coverage);
+  // A hole winds the other way from its outer ring (RFC 7946 3.1.6); one hole per area.
+  const outside = { type: "Polygon" as const, coordinates: [WORLD, ...rings.map((ring) => [...ring].reverse())] };
+  const beyond = landBeyond(coverage);
   return {
     type: "FeatureCollection" as const,
-    features: [
-      {
-        type: "Feature" as const,
-        properties: { part: "mask" },
-        // A hole winds the other way from its outer ring (RFC 7946 3.1.6); one hole per area.
-        geometry: { type: "Polygon" as const, coordinates: [WORLD, ...rings.map((ring) => [...ring].reverse())] },
-      },
-      ...rings.map((ring) => ({
-        type: "Feature" as const,
-        properties: { part: "edge" },
-        geometry: { type: "LineString" as const, coordinates: ring },
-      })),
-    ],
+    features: beyond
+      ? [
+          { type: "Feature" as const, properties: { part: "sea" }, geometry: outside },
+          { type: "Feature" as const, properties: { part: "mask" }, geometry: { type: "MultiPolygon" as const, coordinates: beyond.land } },
+          ...lines(beyond.edge),
+        ]
+      : [{ type: "Feature" as const, properties: { part: "mask" }, geometry: outside }, ...lines(rings)],
   };
 }
+
+function landBeyond(coverage: Coverage): { land: number[][][][]; edge: number[][][] } | null {
+  const beyond = coverage.properties?.beyond as { land?: number[][][][]; edge?: number[][][] } | undefined;
+  return Array.isArray(beyond?.land) && Array.isArray(beyond.edge) ? { land: beyond.land, edge: beyond.edge } : null;
+}
+
+/** Under the base map's own land, bottom first: the open water, and the land beyond, in its colours (`water`, `earth`), for where its tiles end. */
+export const COVERAGE_GROUND = [
+  { id: "coverage-sea", part: "sea", like: "water" },
+  { id: "coverage-land", part: "mask", like: "earth" },
+] as const;
 
 /**
  * The mask's two layers, bottom first, as the light map draws them: a pale
@@ -1115,7 +1125,7 @@ export const coverageMaskLayers = (strong: boolean = accessibilityOn()) => [
 export interface MaskMap {
   getSource(id: string): unknown;
   addSource(id: string, source: object): void;
-  getStyle(): { layers: ReadonlyArray<{ id: string; type: string; source?: string }> };
+  getStyle(): { layers: ReadonlyArray<{ id: string; type: string; source?: string; paint?: Record<string, unknown> }> };
   addLayer(layer: object, beforeId?: string): void;
 }
 
@@ -1132,6 +1142,12 @@ export function addCoverageMask(map: MaskMap, coverage: Coverage): boolean {
   const layers = map.getStyle().layers;
   const label = firstBaseLabel(layers);
   const before = layers.find((layer) => layer.id === label || overlay.has(layer.id))?.id;
+  if (landBeyond(coverage)) {
+    for (const { id, part, like } of COVERAGE_GROUND) {
+      const colour = layers.find((layer) => layer.id === like)?.paint?.["fill-color"];
+      if (colour) map.addLayer({ id, type: "fill", source: COVERAGE_SOURCE_ID, filter: ["==", ["get", "part"], part], paint: { "fill-color": colour } }, "earth");
+    }
+  }
   // Its dark-map paint while the dark map shows (lib/darkPaint.ts; the owner, 2026-11-01: battery audit).
   for (const layer of coverageMaskLayers()) map.addLayer(withDarkPaint({ ...layer }), before);
   return true;

@@ -5078,6 +5078,9 @@ wilderness area; it doesn't check the rest.
 - **National parks:** each park's own bicycle rule (`restricted_areas.NPS_PARK_RULES`); without one
   untagged dirt trails close.
 - **Wilderness:** `python3 scripts/build_wilderness.py`, then commit both files it writes.
+- **Ferries and open water:** `scripts/build_ferries.py` (from the area's extract, or Overpass), and
+  `scripts/areas/build_land.py` when `tests/test_coverage_areas.py` says the area reaches past the
+  land file; commit what they write.
 - **Contours and elevation:** `scripts/build_contours.py` ("Topo lines"); the rebuild fetches the
   router's elevation itself.
 - **Other files made per area:** base map, Photon, places, packs and state labels, as the "Joined
