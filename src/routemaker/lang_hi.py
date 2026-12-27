@@ -295,6 +295,7 @@ CATALOG: dict[str, str] = {
     "E-bikes up to 50 lb (23 kg) only.": "केवल 50 lb (23 kg) तक की ई-बाइक।",
     "E-bikes up to 50 lb (23 kg) only, in the last car.": "केवल 50 lb (23 kg) तक की ई-बाइक, आख़िरी डिब्बे में।",
     "E-bikes up to 55 lb (25 kg) only.": "केवल 55 lb (25 kg) तक की ई-बाइक।",
+    "E-bikes up to 750 W and 28 mph (45 km/h), UL-listed battery only.": "केवल 750 W और 28 mph (45 km/h) तक की ई-बाइक, UL-प्रमाणित बैटरी के साथ।",
     "No dock within {distance} of the destination has a free slot right now. Move the destination.": "मंज़िल से {distance} के भीतर किसी डॉक में अभी खाली जगह नहीं है। मंज़िल हटाएँ।",
     "No bikeshare dock is within {distance} of the destination. Move the destination.": "मंज़िल से {distance} के भीतर कोई डॉक नहीं है। मंज़िल हटाएँ।",
     "No dock within {distance} of the start has a classic bike right now. Try the other bike type, or move the start.": "शुरुआत से {distance} के भीतर किसी डॉक में अभी साधारण साइकिल नहीं है। दूसरी तरह की साइकिल आज़माएँ, या शुरुआत हटाएँ।",

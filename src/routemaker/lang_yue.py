@@ -295,6 +295,7 @@ CATALOG: dict[str, str] = {
     "E-bikes up to 50 lb (23 kg) only.": "電動單車最重50 lb (23 kg)。",
     "E-bikes up to 50 lb (23 kg) only, in the last car.": "電動單車最重50 lb (23 kg)，只限最後一卡。",
     "E-bikes up to 55 lb (25 kg) only.": "電動單車最重55 lb (25 kg)。",
+    "E-bikes up to 750 W and 28 mph (45 km/h), UL-listed battery only.": "電動單車最高750 W同28 mph (45 km/h)，電池要有UL認證。",
     "No dock within {distance} of the destination has a free slot right now. Move the destination.": "目的地 {distance} 內而家冇站有空位。移吓目的地。",
     "No bikeshare dock is within {distance} of the destination. Move the destination.": "目的地 {distance} 內冇站。移吓目的地。",
     "No dock within {distance} of the start has a classic bike right now. Try the other bike type, or move the start.": "起點 {distance} 內而家冇站有普通單車。試吓另一種單車，或者移吓起點。",

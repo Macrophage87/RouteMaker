@@ -295,6 +295,7 @@ CATALOG: dict[str, str] = {
     "E-bikes up to 50 lb (23 kg) only.": "یوازې تر 50 lb (23 kg) پورې برېښنايي بایسکل.",
     "E-bikes up to 50 lb (23 kg) only, in the last car.": "یوازې تر 50 lb (23 kg) پورې برېښنايي بایسکل، په وروستي واګون کې.",
     "E-bikes up to 55 lb (25 kg) only.": "یوازې تر 55 lb (25 kg) پورې برېښنايي بایسکل.",
+    "E-bikes up to 750 W and 28 mph (45 km/h), UL-listed battery only.": "یوازې تر 750 W او 28 mph (45 km/h) پورې برېښنايي بایسکل، د UL تصدیق شوې بټرۍ سره.",
     "No dock within {distance} of the destination has a free slot right now. Move the destination.": "له منزل څخه په {distance} کې هېڅ سټېشن اوس خالي ځای نه لري. منزل بدل کړئ.",
     "No bikeshare dock is within {distance} of the destination. Move the destination.": "له منزل څخه په {distance} کې هېڅ سټېشن نشته. منزل بدل کړئ.",
     "No dock within {distance} of the start has a classic bike right now. Try the other bike type, or move the start.": "له پیل څخه په {distance} کې هېڅ سټېشن اوس عادي بایسکل نه لري. بل ډول بایسکل وازمویئ، یا پیل بدل کړئ.",

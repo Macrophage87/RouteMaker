@@ -726,6 +726,8 @@ def test_the_fixture_fingerprints_load_by_kind_and_way() -> None:
         # fingerprinted by earlier files
         + 1011  # facts-changed re-rate (#1972, loaded 2026-12-24): 33,336 ways, 32,325 of them
         # already fingerprinted by earlier files
+        + 105  # Virginia roads re-rated on their own count (#2079, #2083, loaded 2026-12-27): 105
+        # ways no earlier file fingerprints
     )
     assert ("access", 50426889) in found and ("stress", 1562097556) in found
 

@@ -83,7 +83,10 @@ def test_no_other_page_is_let_out_of_the_framing_rule() -> None:
     src = Path(route_embed.__file__).parents[1]
     loose = re.compile(r"xframe_options_(?:exempt|sameorigin)|frame-ancestors (?!'none')")
     found = {p.name for p in src.rglob("*.py") if loose.search(p.read_text(encoding="utf-8"))}
-    assert found == {"route_embed.py"}
+    # test_site.py lets only our own pages frame it ('self'), and says nothing else (#2073).
+    assert found == {"route_embed.py", "test_site.py"}
+    ours = (src / "core/test_site.py").read_text(encoding="utf-8")
+    assert "frame-ancestors 'self'\"" in ours and "SAMEORIGIN" in ours
 
 
 @db

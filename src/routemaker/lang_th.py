@@ -295,6 +295,7 @@ CATALOG: dict[str, str] = {
     "E-bikes up to 50 lb (23 kg) only.": "จักรยานไฟฟ้าไม่เกิน 50 lb (23 kg) เท่านั้น",
     "E-bikes up to 50 lb (23 kg) only, in the last car.": "จักรยานไฟฟ้าไม่เกิน 50 lb (23 kg) เท่านั้น ในตู้สุดท้าย",
     "E-bikes up to 55 lb (25 kg) only.": "จักรยานไฟฟ้าไม่เกิน 55 lb (25 kg) เท่านั้น",
+    "E-bikes up to 750 W and 28 mph (45 km/h), UL-listed battery only.": "จักรยานไฟฟ้าไม่เกิน 750 W และ 28 mph (45 km/h) ที่ใช้แบตเตอรี่รับรองโดย UL เท่านั้น",
     "No dock within {distance} of the destination has a free slot right now. Move the destination.": "ตอนนี้ไม่มีจุดจอดในระยะ {distance} จากปลายทางที่มีช่องว่าง ย้ายปลายทาง",
     "No bikeshare dock is within {distance} of the destination. Move the destination.": "ไม่มีจุดจอดในระยะ {distance} จากปลายทาง ย้ายปลายทาง",
     "No dock within {distance} of the start has a classic bike right now. Try the other bike type, or move the start.": "ตอนนี้ไม่มีจุดจอดในระยะ {distance} จากจุดเริ่มต้นที่มีจักรยานธรรมดา ลองจักรยานอีกแบบ หรือย้ายจุดเริ่มต้น",
