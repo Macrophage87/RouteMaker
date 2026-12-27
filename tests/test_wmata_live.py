@@ -813,6 +813,15 @@ def test_predictions_that_run_out_before_the_rider_gets_there_keep_the_timetable
     caught = transit_live._caught(leg, 500.0, [498.0, 503.0, 509.0])
     assert caught.live and caught.depart == 503.0 and caught.after == 509.0
     assert caught.wait_s == pytest.approx(180.0)
+    assert "; next train after that:" in caught.words()
+
+
+def test_the_last_train_predicted_is_not_said_to_be_the_last_train() -> None:
+    """Stephen, 2026-12-27: "no later train within the hour" on an Orange Line every 12 minutes."""
+    leg = transit.Leg(transit.METRO, 600.0, system="Metro", wait_s=300.0, every=12.0)
+    last = transit_live._caught(leg, 500.0, [498.0, 511.0])
+    assert last.after is None
+    assert "; every 12 min." in last.words() and "no later" not in last.words()
 
 
 def red_line(live: wmata_live.Snapshot, start: str, end: str) -> transit.Leg:

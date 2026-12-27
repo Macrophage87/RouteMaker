@@ -51,6 +51,16 @@ test("a live train: its own time, the one after it from WMATA's minutes, no seco
   await screen.unmount();
 });
 
+test("the last train WMATA predicts is not the last train: how often it runs, never that none follows", async () => {
+  const orange = { ...TRIP[2], source: "live", every_min: 12 };
+  const live = await render(<LegRows route={transit([step({ to: "Takoma" }), TRIP[1], orange as TransitStep], timed({ source: "live", next_at: null }))} leaveBy="Leave by 12:40 PM" />);
+  assert.match(rows()[1], /live Toward Vienna · every 12 min · Leave by 12:40 PM$/);
+  await live.unmount();
+  const timetabled = await render(<LegRows route={transit([step({ to: "Takoma" }), TRIP[1], TRIP[2]], timed({ next_at: null }))} />);
+  assert.match(rows()[1], /scheduled Toward Vienna · No later one within the hour\.$/);
+  await timetabled.unmount();
+});
+
 test("cutting it close: how soon to leave for the first train, or that the change is tight", async () => {
   const close = { close: true, departs_at: at(5), arrive_at: at(3), spare_s: 120 };
   const first = await render(<LegRows route={transit([step({ to: "Takoma" }), TRIP[1], TRIP[2]], timed(close))} />);

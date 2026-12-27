@@ -15,7 +15,6 @@ import { formatDistance } from "./format.ts";
 import type { LonLat } from "./geo.ts";
 import { englishOf, language, t } from "./i18n.ts";
 import { isTransit, presetSaid, rideIdOf, type PresetId } from "./presets.ts";
-import { stressShares } from "./profileChart.ts";
 import { routeSections, usableSpans, type RouteSection } from "./routeColours.ts";
 import { legName, type LegWords } from "./transitMarks.ts";
 
@@ -31,19 +30,12 @@ export function transitOf(route: Pick<RouteResponse, "transit"> | null | undefin
   return route?.transit ?? null;
 }
 
-/** The route's door-to-door time as the totals show it: "about 28 min". */
-export function transitTime(plan: TransitPlan): string {
-  return t("about {minutes} min", { minutes: plan.minutes });
-}
-
 /** The total's name: live where a departure is WMATA's prediction, scheduled where the trip rides transit. */
 export function transitTimeName(plan: Pick<TransitPlan, "scheduled" | "live_times">): string {
   if (plan.live_times) return t("Door-to-door time, with live departures");
   return plan.scheduled ? t("Door-to-door time, scheduled") : t("Door-to-door time");
 }
 
-/** The list's name, which a screen reader announces with the list. */
-export const STEPS_LABEL = t("Steps, in order");
 /**
  * The options' list's name (the owner, 2026-10-12: riding directly there always). Stephen, 2026-10-21: "order by time
  * to get there with a penalty for time taken on busy roads and intersections", each row saying its busy riding,
@@ -281,20 +273,6 @@ export function tripStressSpans(route: Pick<RouteResponse, "stress_spans"> & Par
     at += spans[spans.length - 1].to_m;
   }
   return out.length > 0 ? out : route.stress_spans;
-}
-
-/**
- * A ride step's traffic stress in words, as the route chart's summary says the route's
- * ("Traffic stress along it: 19% traffic-free path, 69% LTS 2, 12% LTS 3."), so a screen reader
- * hears every ride's stress the same way. `spans`: the route's own, for the route line's step.
- * Null where the step has none.
- */
-export function stepStressSaid(step: Pick<TransitStep, "mode" | "route_line" | "coordinates" | "stress_spans">, routeSpans?: readonly StressSpan[]): string | null {
-  if (drawOf(step) !== "ride") return null;
-  const spans = step.route_line ? routeSpans : rideSections(step) ? step.stress_spans : null;
-  if (!usableSpans(spans)) return null;
-  const shares = stressShares(spans, 0);
-  return shares ? t("Traffic stress along it: {shares}.", { shares }) : null;
 }
 
 /**

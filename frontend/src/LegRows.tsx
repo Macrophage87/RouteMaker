@@ -1,5 +1,5 @@
 /**
- * Go's trip of more than one leg (transit, Bikeshare), one row a leg: its icon, where it takes the rider, its time, and
+ * A trip of more than one leg (transit, Bikeshare) in Go and in Plan, one row a leg: its icon, where it goes, its time, and
  * a small line only where that helps (which way the train goes, the bikes at the dock). A real list, read in riding
  * order. The full steps stay behind their fold (TransitSummary.tsx, BikeshareSummary.tsx).
  */
@@ -40,7 +40,7 @@ function nextLive(plan: TransitPlan, step: TransitStep): string | null {
   return (at >= 0 && clocks[at + 1]) || null;
 }
 
-function transitRows(plan: TransitPlan, lineM: number | undefined): LegRow[] {
+function transitRows(plan: TransitPlan, lineM: number | undefined, leaveBy: string | null): LegRow[] {
   const rows: LegRow[] = [];
   const rideM = (step: TransitStep) => (step.route_line ? lineM : step.distance_m) ?? 0;
   const rides = plan.steps.filter((step) => drawOf(step) === "ride");
@@ -62,14 +62,16 @@ function transitRows(plan: TransitPlan, lineM: number | undefined): LegRow[] {
       const departure = plan.departure?.step === index ? plan.departure : null;
       const line = linesMark(step.system, step.lines, step.mode, legWords()).spoken;
       const after = departure ? departure.next_at && clockOf(departure.next_at) : nextLive(plan, step);
-      const next = after ? t("Next {time}", { time: after }).replaceAll(" ", "\u00a0") : departure && t("No later one within the hour.");
       const clock = departure ? clockOf(departure.departs_at) : (step.departs ?? step.first_train);
+      // WMATA's minutes end after a few trains: the last of them is not the last train.
+      const every = clock && step.every_min ? t("every {min} min", { min: step.every_min }) : null;
+      const next = after ? t("Next {time}", { time: after }).replaceAll(" ", "\u00a0") : departure && (departure.source === "live" ? every : t("No later one within the hour."));
       rows.push({
         icon,
         title: to ? t("{line} to {place}", { line, place: to }) : line,
         time: departure && clock ? clock : clock ? wallClockOf(clock) : step.every_min ? t("every {min} min", { min: step.every_min }) : formatDuration(step.seconds),
         source: departure || step.source ? sourceWord(departure ?? step) : undefined,
-        hint: [step.toward && t("Toward {place}", { place: stopName(step.toward) }), next],
+        hint: [step.toward && t("Toward {place}", { place: stopName(step.toward) }), next, departure && leaveBy],
       });
     }
   });
@@ -101,11 +103,12 @@ function bikeshareRows(plan: BikesharePlan): LegRow[] {
 
 /**
  * `rideBar`: a trip of two or more bike rides, whose stress bars are each in its ride's row; null for a ride whose
- * stress is not known, which is said; undefined for one too short to have any.
+ * stress is not known, which is said; undefined for one too short to have any. `leaveBy`: Plan's one line more, when to
+ * leave for the first timed train or bus.
  */
-export function LegRows({ route, announce, onMissed, rideBar }: { route: Pick<RouteResponse, "transit" | "bikeshare"> & Partial<Pick<RouteResponse, "distance_m">>; announce?: (text: string) => void; onMissed?: () => void; rideBar?: (step: number, name: string) => ReactNode }) {
+export function LegRows({ route, announce, onMissed, rideBar, leaveBy = null }: { route: Pick<RouteResponse, "transit" | "bikeshare"> & Partial<Pick<RouteResponse, "distance_m">>; announce?: (text: string) => void; onMissed?: () => void; rideBar?: (step: number, name: string) => ReactNode; leaveBy?: string | null }) {
   const { transit, bikeshare } = route;
-  const rows = transit ? transitRows(transit, route.distance_m) : bikeshare ? bikeshareRows(bikeshare) : [];
+  const rows = transit ? transitRows(transit, route.distance_m, leaveBy) : bikeshare ? bikeshareRows(bikeshare) : [];
   return (
     <>
       {transit && <TransitWarnings plan={transit} parked />}

@@ -312,8 +312,8 @@ reach its stop, with the trains and bikes there then.</p>
 and the end, and no via points.</li>
 <li>Each leg is planned as a trip of its own, leaving as you reach the stop before it. At a stop, once that leg
 is done, <strong>Start the next leg</strong> plans the rest again from where you are, leaving then.</li>
-<li>On Bikeshare you return the bike at each stop. The map and the route are the trip to stop 1; the Bikeshare
-panel lists each later trip's steps under <strong>From stop 2</strong> and so on, planned again at that stop with
+<li>On Bikeshare you return the bike at each stop. The map and the route are the trip to stop 1; <strong>Bikeshare
+plan</strong> lists each later trip's steps under <strong>From stop 2</strong> and so on, planned again at that stop with
 the bikes and docks free then. Its totals read <strong>To stop 1, not counting breaks</strong> and <strong>Whole
 trip, not counting breaks</strong>. A later trip that can't be planned now is noted, to be planned at its stop.</li>
 <li>With stops there are no pick-up and drop-off choices and no route options.</li>
@@ -871,7 +871,7 @@ Both use the bikeshare where you start, except one closed for the winter.</p>
 <p><strong>No bike or no space?</strong> Press <strong>Dock not working</strong> for the next closest dock. Some systems have
 no live counts here; Richmond's are on its own map, one tap away.</p>
 <p><strong>Leaving an e-bike outside a dock</strong> (Capital Bikeshare only, extra fee): lock it to a public bike rack at
-your destination. Pick it in <strong>Bikeshare options</strong> in Go, or <strong>Where the ride ends</strong> in Plan. Not
+your destination. Pick it in <strong>Bikeshare options</strong> in Go, or <strong>Where the ride ends</strong> in Plan's <strong>Bikeshare plan</strong>. Not
 offered in DC's no-parking zones or more than about half a mile [800 m] from a dock.</p>
 <p>Walking speed is
 3 mph [4.8 km/h]. Every Bikeshare time also counts 60 seconds to take the bike and 30 seconds to return it, the

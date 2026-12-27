@@ -175,6 +175,7 @@ CATALOG: dict[str, str] = {
     "{board} at {time} {source}{from}": "{board} เวลา {time} ({source}){from}",
     "{head}: you arrive {time}, {spare} min spare; {after}. {ride}.": "{head}: คุณจะถึงเวลา {time} (เหลือเวลา {spare} นาที) {after} {ride}",
     "no later bus within the hour": "ไม่มีรถบัสคันอื่นภายในหนึ่งชั่วโมง",
+    "every {n} min": "ทุก {n} นาที",
     "no later train within the hour": "ไม่มีรถไฟขบวนอื่นภายในหนึ่งชั่วโมง",
     "no later ferry within the hour": "ไม่มีเรือเฟอร์รีลำอื่นภายในหนึ่งชั่วโมง",
     "next bus after that: {time} {source}": "รถบัสคันถัดไป: {time} ({source})",

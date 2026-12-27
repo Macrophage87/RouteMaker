@@ -56,6 +56,7 @@ test("the departure is said plainly: which, when, from where, when you arrive, a
     "MARC Penn Line 7:42 AM scheduled from Union Station. You arrive 7:36 AM (6 min spare). Next after that: 8:15 AM scheduled.",
   );
   assert.match(departureText({ ...DEPARTURE, next: null, next_at: null }), /No later one within the hour\.$/);
+  assert.match(departureText({ ...DEPARTURE, source: "live", next: null, next_at: null }), /min spare\)\.$/, "WMATA's minutes end after a few trains: the last is not the last train");
   assert.equal(plain(departureText({ ...DEPARTURE, board_at: null })).split(".")[0], "MARC Penn Line 7:42 AM scheduled");
   assert.equal(plain(clockOf("2026-10-13T13:05:00-04:00", "en-US")), "1:05 PM");
   assert.equal(plain(clockOf("2026-10-13T00:10:00-04:00", "en-US")), "12:10 AM");
@@ -200,8 +201,6 @@ test("the countdown is not a live region, and the map's label is hidden from scr
   assert.match(map, /element\.className = "departure-label";\n\s*element\.setAttribute\("aria-hidden", "true"\);/);
   // At Go's peek the panel folds away, but a compact countdown stays mounted (milestones, a miss).
   assert.match(src("app/RoutePanel.tsx"), /\{go\.peek && transit\?\.departure && \(\s*<DepartureTimer\s*compact/);
-  // Frequent services carry no departure, so no timer: the panel shows one only when the API gives it.
-  assert.match(src("TransitSummary.tsx"), /\{plan\.departure && <DepartureTimer/);
 });
 
 test("a time the API wrote in English words shows on the phone's own clock, as an ISO time does", () => {

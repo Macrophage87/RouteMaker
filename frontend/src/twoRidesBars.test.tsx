@@ -147,7 +147,23 @@ test("at peek: one bar of both rides, its tap to the worst of them, and none whe
   assert.equal(figures().length, 0);
 });
 
-test("Plan is as it was: one bar", async () => {
+test("Plan: each ride's bar in its row, as in Go", async () => {
   await card(trip([OWN, TRAIN, LATER]), { mode: "plan" });
-  assert.equal(figures().length, 1);
+  assert.equal(figures().length, 2);
+  assert.ok(rowOf("Ride to your destination").contains(figures()[1]));
+});
+
+test("Plan says when to leave for the first timed train; Go, at a change, and cutting it close do not", async () => {
+  const departure = { step: 1, system: "Metro", vehicle: "the Red Line", board_at: "Takoma", departs: "", departs_at: "2026-12-27T15:48:00-05:00", arrive_at: "2026-12-27T15:37:00-05:00", next: null, next_at: null, spare_s: 660, close: false, planned_at: "2026-12-27T15:32:00-05:00", source: "live", point: null, label: "" };
+  const seen = async (over: object, mode: "go" | "plan", steps = [OWN, TRAIN, LATER]) => {
+    const at = trip(steps);
+    const screen = await card({ ...at, transit: { ...at.transit!, departure: { ...departure, ...over } } } as RouteResponse, { mode } as never);
+    const found = /Leave by\s([\d:]+)/.exec(screen.text())?.[1] ?? null;
+    await screen.unmount();
+    return found;
+  };
+  assert.equal(await seen({}, "plan"), "3:43");
+  assert.equal(await seen({}, "go"), null);
+  assert.equal(await seen({ spare_s: 120 }, "plan"), null, "its countdown says it");
+  assert.equal(await seen({ step: 2 }, "plan", [OWN, TRAIN, TRAIN, LATER]), null);
 });

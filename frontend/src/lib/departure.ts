@@ -180,14 +180,16 @@ export function departureText(departure: TransitDeparture): string {
   const first = departure.board_at
     ? t("{vehicle} {time} {source} from {stop}. You arrive {arrival} ({minutes} min spare).", words)
     : t("{vehicle} {time} {source}. You arrive {arrival} ({minutes} min spare).", words);
-  return `${first} ${nextAfterText(departure)}`;
+  return `${first} ${nextAfterText(departure)}`.trimEnd();
 }
 
 /** "Next after that: 8:15 AM scheduled." */
 export function nextAfterText(departure: Pick<TransitDeparture, "next_at" | "source">): string {
   return departure.next_at
     ? t("Next after that: {time} {source}.", { time: clockOf(departure.next_at), source: sourceWord(departure) })
-    : t("No later one within the hour.");
+    : departure.source === "live"
+      ? "" // WMATA predicts a few trains ahead: the last of them is not the last train.
+      : t("No later one within the hour.");
 }
 
 /** The map's label at the boarding stop: the departure and its time to spare, counted down when cutting it close. */

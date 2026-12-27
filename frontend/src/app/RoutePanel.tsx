@@ -12,7 +12,7 @@ import { climbKnown } from "../lib/climbKnown.ts";
 import { formatClimb, formatDistance, formatDuration, unbroken } from "../lib/format.ts";
 import { leaveNowArrival } from "../lib/arrival.ts";
 import { startMs } from "../lib/startTime.ts";
-import { presetLabel, presetSaid, rideIdOf, type PresetId } from "../lib/presets.ts";
+import { rideIdOf, type PresetId } from "../lib/presets.ts";
 import { firstWordAndRest, t } from "../lib/i18n.ts";
 import { heldBusyText } from "../lib/heldBusy.ts";
 import { NOVICE_TRANSIT_CHOICES, noviceBusyFlagged, noviceFlagDetail, noviceOfferText, noviceStretchLines, noviceTripLine, noviceTripShort, type NoviceTrip } from "../lib/noviceOffer.ts";
@@ -53,7 +53,8 @@ import { LegRows } from "../LegRows.tsx";
 import { CheckAlerts } from "../TransitAlerts.tsx";
 import { TransitSummary } from "../TransitSummary.tsx";
 import { DepartureTimer } from "../DepartureTimer.tsx";
-import { LITTLE_M, drawOf, transitOf, transitTime, transitTimeName, walkToTransit } from "../lib/transit.ts";
+import { CLOSE_S, clockOf } from "../lib/departure.ts";
+import { LITTLE_M, atChange, drawOf, transitOf, transitTimeName, walkToTransit } from "../lib/transit.ts";
 import { bikeshareOf, doorToDoor, routeCredits } from "../lib/bikeshare.ts";
 import { rideSizeOf, type Dials, type Ending } from "../lib/dials.ts";
 import { CAPACITY_FOLD_TITLE, capacitySummary } from "../lib/massCapacity.ts";
@@ -97,7 +98,6 @@ import type { IconName } from "../lib/iconPaths.ts";
 import { Icon } from "../Icon.tsx";
 import { planScoped } from "../lib/planScope.ts";
 import { OLD_FIGURES } from "../lib/planFirst.ts";
-import { boardLine } from "../lib/rideCard.ts";
 import { descriptionEntries } from "../lib/routeDescription.ts";
 import { PLAN_NOTE_ID } from "./PlanPanel.tsx";
 import { later } from "./later.tsx";
@@ -950,7 +950,7 @@ export const StressFigure = planScoped(function StressFigure({ segments, go, lin
 const routeTime = (route: RouteResponse) => {
   const transit = transitOf(route);
   const bikeshare = bikeshareOf(route);
-  return transit ? transitTime(transit) : formatDuration(bikeshare ? doorToDoor(bikeshare).seconds : route.duration_s);
+  return transit ? t("{min} min", { min: transit.minutes }) : formatDuration(bikeshare ? doorToDoor(bikeshare).seconds : route.duration_s);
 };
 
 /**
@@ -961,10 +961,17 @@ export const SheetTime = planScoped(function SheetTime({ route, arriveMs, starts
   return (
     <p className={old ? "sheet-time totals-old" : "sheet-time"} aria-hidden="true">
       <strong>{routeTime(route)}</strong>
-      {arriveMs !== null && !transitOf(route) && <span>{leaveNowArrival(arriveMs, undefined, startsMs).shown}</span>}
+      {arriveMs !== null && <span>{leaveNowArrival(arriveMs, undefined, startsMs).shown}</span>}
     </p>
   );
 });
+
+/** "Leave by 3:42 PM": when to set off to be at the stop as it leaves, down to the minute; null when cutting it close, which has its countdown. */
+function leaveByText(departure: { planned_at: string; spare_s: number }): string | null {
+  const planned = Date.parse(departure.planned_at);
+  if (departure.spare_s < CLOSE_S || !Number.isFinite(planned)) return null;
+  return t("Leave by {time}", { time: clockOf(new Date(planned + departure.spare_s * 1000).toISOString()) }).replaceAll(" ", "\u00a0");
+}
 
 const climbCount = (n: number) => (n === 1 ? t("1 climb") : t("{count} climbs", { count: n }));
 
@@ -1102,8 +1109,8 @@ export const RouteSummary = planScoped(function RouteSummary({
   const noLine = noBike !== null || walkToTransit(route);
   // From the route's sections where it has them, so a half step is its own colour here as on the line.
   const segments = capacity || noLine ? [] : stressSegments(route.stress_m, route.stress_spans);
-  // Go: a trip of two or more rides has each one's bar in its own row; at peek, with no rows, one bar of them all.
-  const rides = useMemo(() => (mode === "go" ? rideStresses(route) : null), [mode, route]);
+  // A trip of two or more rides has each one's bar in its own row; at peek, with no rows, one bar of them all.
+  const rides = useMemo(() => rideStresses(route), [route]);
   const together = useMemo(() => (rides && go.peek ? ridesTogether(rides) : null), [rides, go.peek]);
   const rideBar = rides
     ? (step: number, name: string) => {
@@ -1136,16 +1143,15 @@ export const RouteSummary = planScoped(function RouteSummary({
   // A transit ride type (lib/transit.ts): the line is the first ride; the trip, its total and its steps are `transit`.
   const transit = transitOf(route);
   const timeName = transit ? transitTimeName(transit) : !bikeshare ? t("Moving time") : doorToDoor(bikeshare).whole ? t("Door-to-door time") : t("To stop 1, not counting breaks");
-  // Go's is short: its name still says scheduled or live, and so does each train's row.
-  const timeText = transit && mode === "go" ? t("{min} min", { min: transit.minutes }) : routeTime(route);
+  // Short: its name still says scheduled or live, and so does each train's row.
+  const timeText = routeTime(route);
   // A trip that rides across a street to the train has no ride to speak of: its length is in its row (LegRows.tsx).
   const littleRide = transit !== null && !walksLine(route) && trip.distance_m < LITTLE_M;
   const timeShown = (
     <>
       {/* <bdi>: "31 min" keeps its order on a right-to-left page (DC's languages, 2026-10-28). */}
       <bdi>{timeText}</bdi>
-      {/* A transit trip's arrival in Go only (the 2026-11-12 backlog's scope: Plan's transit panel unchanged). */}
-      {arriveMs != null && !(transit && mode !== "go") && <ArriveAt arriveMs={arriveMs} startsMs={startsMs} />}
+      {arriveMs != null && <ArriveAt arriveMs={arriveMs} startsMs={startsMs} />}
     </>
   );
   const calm = mode === "go" ? calmPercent(route.stress_m) : quietPercent(route.stress_m);
@@ -1330,9 +1336,8 @@ export const RouteSummary = planScoped(function RouteSummary({
   // At peek the notes are folded away, but a calmer route found stays above Start: its one Use it, never two.
   const calmerAtPeek = noteListOf(notes.filter((note) => note.key === "calmer-found"));
   const bikeshareFold = bikeshare ? (
-    // The bikeshare plan, as a fold kept open in Plan (the mockup's table: "Same: a fold, open"). Go keeps it
-    // closed under the trip time: the answer first, the stations behind a tap.
-    <Fold title={t("Bikeshare plan")} open={!goMode} className="bikeshare-fold" icon="bikeshare">
+    // Closed in Plan as in Go (Stephen, 2026-12-27): the trip's rows are the answer, the rest is behind a tap.
+    <Fold title={t("Bikeshare plan")} open={false} className="bikeshare-fold" icon="bikeshare">
       <BikeshareSummary plan={bikeshare} ending={ending} onEnding={onEnding} go={goMode} />
     </Fold>
   ) : null;
@@ -1340,31 +1345,19 @@ export const RouteSummary = planScoped(function RouteSummary({
   // The trip's own ride type, not the chip last pressed: offline, a kept transit plan stands in for whatever
   // was asked (seen live: "Default trip" over a transit plan; backlog 2026-11-12).
   const tripRide = rideIdOf(route.preset ?? preset, route.dials);
-  const transitSummary = transit ? (
+  const transitFolds = transit ? (
     <TransitSummary
       plan={transit}
-      lineSpans={route.stress_spans}
       preset={tripRide}
       onPick={transitControls?.onPick}
       busy={transitControls?.busy}
-      announce={transitControls?.announce}
-      onMissed={transitControls?.onMissed}
       onRideRest={restOffered(rideTripOf(route, points)) ? transitControls?.onRideRest : undefined}
       // A ride not routed in time has no length to add: the list's estimate then.
       rideM={transit.steps.every((step) => drawOf(step) !== "ride" || step.route_line || step.distance_m != null) ? trip.distance_m : null}
-      go={goMode}
     />
   ) : null;
-  // Plan: the trip, as a fold kept open: the step list is the plan (the owner, 2026-10-12: "a clear step list"). Go: the
-  // trip on the sheet itself, its steps folded inside it (Stephen 2026-11-12), with no fold title repeating the ride type.
-  const transitFold =
-    transit && !goMode ? (
-      <Fold title={t("{ride} trip", { ride: presetLabel(tripRide) })} said={t("{ride} trip", { ride: presetSaid(tripRide) })} open className="transit-fold" icon="train">
-        {transitSummary}
-      </Fold>
-    ) : (
-      transitSummary
-    );
+  // Riding the whole way is quicker: said, right under the time.
+  const quicker = transit?.riding_quicker && !transit.direct && transit.bike_only_s !== null && <p className="go-quicker">{t("Quicker to ride: {time}", { time: formatDuration(transit.bike_only_s) })}</p>;
 
   if (goMode) {
     // Go (the approved mockup's route sheets): the time big, the distance and climb in a line, Info, the
@@ -1425,7 +1418,7 @@ export const RouteSummary = planScoped(function RouteSummary({
         </div>
         {/* Only where riding the whole way is quicker: "Transit saves about 112 min" told a rider who chose transit what
             the time above already says (intuitiveness review, 2026-11-21). */}
-        {!go.peek && transit?.riding_quicker && !transit.direct && transit.bike_only_s !== null && <p className="go-quicker">{t("Quicker to ride: {time}", { time: formatDuration(transit.bike_only_s) })}</p>}
+        {!go.peek && quicker}
         {go.peek && calmerAtPeek}
         {/* An NWS alert, one line under the totals (the owner's P1: it sat after the ride types), red for Severe or
             Extreme; its notice behind the link. At peek the totals count it. */}
@@ -1451,7 +1444,7 @@ export const RouteSummary = planScoped(function RouteSummary({
         {!go.peek && bikeshare && <BikeshareNotes plan={bikeshare} />}
         {!go.peek && go.options && bikeshare && <BikeshareOptions options={go.options} plan={bikeshare} />}
         {!go.peek && bikeshareFold}
-        {!go.peek && transitFold}
+        {!go.peek && transitFolds}
         {!go.peek && <CapacityShort route={route} corkers={corkerShort(route, profile, rideSize)} />}
         {/* The route's warnings next, on the half sheet's first screen (Stephen 2026-11-12: answer, stress, warnings,
             stops, ride type): a rider who taps Start from there has seen a closure, rain or the sunset first. */}
@@ -1526,8 +1519,17 @@ export const RouteSummary = planScoped(function RouteSummary({
   // Plan on a phone with a route: the numbers, the warnings, the stress and the routes to choose from, then the ride card
   // (RideCard.tsx), then the rest. `part` left out (a computer): all in one, as below.
   const top = part === "top";
-  // The trip's steps are under the card: here, the line it boards and where.
-  const board = top && transit && boardLine(transit);
+  // A trip of trains or a share bike: Go's rows, then what they leave out, closed.
+  const tripRows = (transit || bikeshare) && (
+    <div className="plan-trip">
+      {quicker}
+      <LegRows route={route} announce={transitControls?.announce} onMissed={transitControls?.onMissed} rideBar={rideBar} leaveBy={transit?.departure && !atChange(transit) ? leaveByText(transit.departure) : null} />
+      {transit && <CheckAlerts plan={transit} />}
+      {bikeshare && <BikeshareNotes plan={bikeshare} />}
+      {transitFolds}
+      {bikeshareFold}
+    </div>
+  );
   // Not warnings, and in Details in full: how the loop comes back, a mild detour, how the search went, how much is trail.
   // The light times are no warning either, and the map has them: under the card.
   const warned = noteListOf(notes.filter((note) => !(["loop", "calm", "mtb-note", "light"].includes(note.key) || note.className.startsWith("hint detour"))));
@@ -1542,6 +1544,7 @@ export const RouteSummary = planScoped(function RouteSummary({
       text
     );
   };
+  const stress = !rides && segments.length > 0 && <StressFigure segments={segments} route={route} line={groupLine} short={top ? { open: info, button: infoButton } : undefined} />;
   const totals = (
     <div className={edited ? "totals-row totals-edited" : "totals-row"}>
       <h3 className="visually-hidden">{t("Totals")}</h3>
@@ -1551,7 +1554,7 @@ export const RouteSummary = planScoped(function RouteSummary({
           <dd>{timeShown}</dd>
         </div>
         {/* No distance ridden or climb on a transit option with no ride (P10): "No bike on this option" says why. */}
-        {!noLine && (
+        {!noLine && !littleRide && (
           <>
             <div className="stat-distance">
               <dt className="visually-hidden">{transit && !walksLine(route) ? t("Distance ridden") : t("Distance")}</dt>
@@ -1580,17 +1583,16 @@ export const RouteSummary = planScoped(function RouteSummary({
           </>
         )}
       </dl>
-      {!(top && segments.length > 0) && infoButton}
+      {!(top && stress) && infoButton}
     </div>
   );
   const capacityStats = <CapacityStats route={route} corkers={corkerFigure(route, profile, rideSize)} />;
-  const stress = segments.length > 0 && <StressFigure segments={segments} route={route} line={groupLine} short={top ? { open: info, button: infoButton } : undefined} />;
   if (top) {
     return (
       <div className="summary plan-top">
         {totals}
         {noBike && startHint}
-        {board && <p className="board-line">{board}</p>}
+        {tripRows}
         {alerts}
         {warned}
         {actions.savedNote}
@@ -1603,10 +1605,9 @@ export const RouteSummary = planScoped(function RouteSummary({
   }
   return (
     <div className="summary">
-      {bikeshareFold}
       {!part && totals}
       {!part && infoBody}
-      {transitFold}
+      {!part && tripRows}
       {part && stations}
       {part && check}
       {!part && (

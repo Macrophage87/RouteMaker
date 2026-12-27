@@ -194,14 +194,14 @@ calmer way is too far past your target distance. Where the route has more than o
 their length in all and how many there are, and in Plan the tap lists each by its road, level and length, the
 worst first. A stretch no longer than a crossing, about 260 ft [80 m], is not listed, unless some of it is heavy
 traffic ridden on the road itself rather than across it; that is listed at any length.</li>
-<li><strong>A transit trip in Go</strong> shows when you would arrive, then a row for each leg: its icon, where it takes
+<li><strong>A transit trip</strong> shows when you would arrive, then a row for each leg: its icon, where it takes
 you, such as "Red Line to Metro Center", and its minutes, how often it runs or when it leaves. Parking your bike at the
-station, where the train takes none, is a row too.</li>
+station, where the train takes none, is a row too. Plan also says when to leave for a timed train or bus.</li>
 <li><strong>What may change a transit trip</strong> is above its rows: an elevator out, no bikes on the train, a departure
 you are cutting close, and live alerts. An alert is one line, such as "Red Line: single tracking"; tap it for the agency's
 whole text. A sentence that says a station is closed or service is cut always shows.</li>
-<li><strong>The rest of a transit trip in Go</strong> is folded shut: <strong>Trips</strong> (the other ways, with their
-lines and minutes) and <strong>All steps</strong> (the waits, stops and turns). Plan shows them open.</li>
+<li><strong>The rest of a transit trip</strong> is folded shut: <strong>Trips</strong> (the other ways, with their
+lines and minutes) and <strong>All steps</strong> (the waits, stops and turns).</li>
 <li><strong>Bikeshare options in Go</strong> are the docks to start from, lettered as on the map: each has its total time,
 the walk with the bikes there now, and the ride's time and distance. Where we have no live counts, a note says so instead. On an e-bike, Capital
 Bikeshare may add one that leaves the bike at your destination, outside a dock, for an extra fee

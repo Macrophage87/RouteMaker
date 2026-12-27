@@ -259,6 +259,7 @@ ES: dict[str, str] = {
         "{head}: llegada {time}, {spare} min de margen; {after}. {ride}."
     ),
     "no later bus within the hour": "no hay otro autobús en la próxima hora",
+    "every {n} min": "cada {n} min",
     "no later train within the hour": "no hay otro tren en la próxima hora",
     "no later ferry within the hour": "no hay otro ferry en la próxima hora",
     "next bus after that: {time} {source}": "siguiente autobús: {time} {source}",

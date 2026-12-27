@@ -2109,6 +2109,9 @@ class Leg:
 
     def _after_words(self) -> str:
         if self.after is None:
+            if self.live and self.every is not None:
+                # WMATA predicts a few trains ahead: the last of them is not the last train.
+                return t("every {n} min", n=max(1, round(self.every)))
             if self.mode == BUS:
                 return t("no later bus within the hour")
             if self.mode == FERRY:

@@ -14378,10 +14378,6 @@ button.weather-lead.weather-lead-quiet {
   color: var(--accent);
 }
 
-.board-line {
-  margin: 2px 0;
-}
-
 /* After a change, with the points open: what the figures are, and Reset, stay in view. */
 .plan-panel:has(.plan-note) {
   position: sticky;
