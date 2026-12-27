@@ -8426,7 +8426,8 @@ details.fold > summary .icon {
   white-space: nowrap;
 }
 
-/* Short of room, each button a pill: its icon, then its word, 44 px high, right-aligned in the column. */
+/* Short of room, and always in More (a column short enough to leave the next stop in view), each button a pill: its icon, then its word, 44 px high, right-aligned in the column. */
+.ride .ride-more-bubbles .ride-round,
 .ride .ride-rail-pill .ride-round,
 .ride .ride-rail-pill .ride-311-button {
   width: auto;
@@ -8440,6 +8441,7 @@ details.fold > summary .icon {
   border-radius: 22px;
 }
 
+.ride .ride-more-bubbles .ride-word,
 .ride .ride-rail-pill .ride-word {
   position: static;
   transform: none;
@@ -8463,14 +8465,9 @@ details.fold > summary .icon {
 
 .ride-rail-icons .ride-more-bubbles {
   right: calc(100% + 12px);
-  gap: 12px;
 }
 
-.ride-rail-icons.ride-rail-pill .ride-more-bubbles {
-  right: calc(100% + 8px);
-  gap: 6px;
-}
-
+.ride .ride-rail-icons .ride-more-bubbles .ride-round,
 .ride .ride-rail-icons.ride-rail-pill .ride-round,
 .ride .ride-rail-icons.ride-rail-pill .ride-311-button {
   width: 44px;
@@ -8503,48 +8500,13 @@ details.fold > summary .icon {
   bottom: 0;
   display: flex;
   flex-direction: column-reverse;
-  align-items: center;
-  gap: 24px;
+  align-items: flex-end;
+  gap: 6px;
   width: max-content;
 }
 
 .ride-rail-pill .ride-more-bubbles {
   right: calc(100% + 10px);
-  align-items: flex-end;
-  gap: 6px;
-}
-
-/* More's bubbles are always pills, the word beside the icon: a column short enough to leave the next stop in view. */
-.ride .ride-rail .ride-more-bubbles {
-  align-items: flex-end;
-  gap: 6px;
-}
-
-.ride .ride-rail .ride-more-bubbles .ride-round {
-  width: auto;
-  min-width: 44px;
-  height: 44px;
-  flex-direction: row;
-  gap: 4px;
-  padding: 0 10px 0 8px;
-  border-radius: 22px;
-}
-
-.ride .ride-rail .ride-more-bubbles .ride-word {
-  position: static;
-  transform: none;
-  padding: 0;
-  background: none;
-  color: inherit;
-  font-size: 15px;
-}
-
-.ride .ride-rail-icons .ride-more-bubbles .ride-round {
-  width: 44px;
-  flex-direction: column;
-  gap: 0;
-  padding: 0;
-  border-radius: 50%;
 }
 
 .ride-more-bubbles[hidden] {
