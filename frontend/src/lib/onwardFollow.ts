@@ -188,11 +188,15 @@ function followPart(
       if (haversineM(fix.point, end) > WALK_END_M) still = null;
       else if (!still || haversineM(fix.point, still.point) > WALK_STILL_M) still = { point: fix.point, at: now };
     }
-    // A walk to a bus that starts within a rough fix's reach of the stop: such a fix says nothing before a good one.
+    // A walk to a bus that starts within a rough fix's reach of the stop, or one out of a station to a dock or the finish
+    // as near: such a fix says nothing before a good one (it may be from the platform).
     const reachM = Math.max(AT_STOP_M, accuracy);
-    const unplaced = at === null && following?.kind === "transit" && following.leg.bus && nextWalkTurn(part.model, { ...out.state, progressM: 0 }) !== null && haversineM(part.model.coordinates[0], end) <= reachM;
+    const near = at === null && haversineM(part.model.coordinates[0], end) <= reachM;
+    const outOfStation = !following && last?.kind === "transit" && !last.leg.bus && !last.leg.ferry;
+    const toBus = following?.kind === "transit" && following.leg.bus && nextWalkTurn(part.model, { ...out.state, progressM: 0 }) !== null;
+    const unplaced = near && (toBus || outOfStation);
     const done =
-      (still !== null && !ahead?.crossing && now - still.at >= WALK_STILL_MS) ||
+      (still !== null && !(unplaced && outOfStation) && !ahead?.crossing && now - still.at >= WALK_STILL_MS) ||
       (timedOut && atStation) ||
       (!elsewhere && (timedOut || (!toGo && at !== null && leftM <= doneM))) ||
       (!!fix && !held && !unplaced && !placed && !turnsLeft && accuracy <= AT_STOP_M && haversineM(fix.point, end) <= WALK_END_M) ||
