@@ -13,7 +13,7 @@ import type { MapViews } from "./useMapViews.ts";
 
 export const PlanMaps = later(() => import("./MyMaps.tsx").then((m) => m.PlanMaps));
 
-/** `edit`: Plan's Save my map and Edit my maps. `open`: the sheet shows; closed, a form left open goes. */
+/** `edit`: Plan's Save layer settings and Edit my maps. `open`: the sheet shows; closed, a form left open goes. */
 export const ViewButtons = planScoped(function ViewButtons({ views, edit, open }: { views: MapViews; edit: boolean; open: boolean }) {
   const { chosen, saved, mine, pick } = views;
   const [picked, setPicked] = useState<ViewId | null>(null);

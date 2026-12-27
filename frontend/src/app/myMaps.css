@@ -1,9 +1,17 @@
-/* Save my map and Edit my maps (MyMaps.tsx), loaded with them. */
+/* Save layer settings and Edit my maps (MyMaps.tsx), loaded with them. */
 .map-view-links {
   display: flex;
   flex-wrap: wrap;
+  align-items: center;
   gap: 0 16px;
-  margin-top: 4px;
+  margin-top: 8px;
+}
+
+.map-view-links .secondary {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 44px;
 }
 
 .map-view-links .link {

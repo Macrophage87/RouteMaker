@@ -3686,7 +3686,7 @@ export const ES: Readonly<Record<string, string>> = {
   "Choose layers": "Elegir capas",
   "{n} on": "Activas: {n}",
   "{name} is on.": "{name} está activado.",
-  "Save my map": "Guardar mi mapa",
+  "Save layer settings": "Guardar ajustes de capas",
   "Edit my maps": "Editar mis mapas",
   "Replace {name}": "Reemplazar {name}",
   "That name is taken.": "Ese nombre ya está en uso.",
