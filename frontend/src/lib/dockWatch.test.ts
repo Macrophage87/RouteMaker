@@ -267,7 +267,8 @@ test("a Bikeshare + transit trip docked elsewhere: the dock renamed in its finis
   const on = walkOnTo(trip, was);
   assert.deepEqual(on, { at: at(1100, 0), to: "Eastern Market station" });
   const docked = tripDockedAt(trip, was, NEW_DOCK, walkOnFrom(walkAnswer(NEW_DOCK.at, on.at, 500), on.to), false);
-  assert.match(docked.finish!.shown, /^Dock at 3rd & H St NE\. Walk 2 min to Eastern Market station\./);
+  assert.match(docked.finish!.shown, /^Dock at 3rd & H St NE\. Walk to Eastern Market station, 0\.3 mi \(0\.5 km\)\./);
+  assert.doesNotMatch(docked.finish!.spoken, /2 min/, "the planned walk's minutes are not the new one's");
   assert.equal(docked.boardingNote, "Dock at 3rd & H St NE.");
   assert.equal(trip.onward!.length, 2, "planned: the walk to the station, then the train");
   assert.equal(docked.onward!.length, 2, "the walk replaced, the train kept");

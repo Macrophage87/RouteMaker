@@ -5,6 +5,7 @@
 import { haversineM, type LonLat } from "./geo.ts";
 import { ARRIVE_M, POOR_FIX_M, START_M, WINDOW_AHEAD_M, cueSpoken, offThreshold, snap, startState, step, type RideEvent, type RideFix, type RideModel, type RideState, type Verbosity } from "./navigate.ts";
 import { WALK_DONE_M } from "./onward.ts";
+import { boardSaid, finishSaid } from "./boardSaid.ts";
 import { approachStartSaid, withFinish, type RideApproach, type RideTrip } from "./rideTrip.ts";
 import { DOCKED_M } from "./rideDock.ts";
 import { footStep, walkStart, walkStep } from "./walkCues.ts";
@@ -205,8 +206,11 @@ export function tripStep(
     const reached = riding || slow || (toDock ? good && atStart(approach, fix, walked) : approachReached(model, approach, fix, walked));
     const reachedFrom = !s.aboard || (good && !reached) ? null : (s.reachedFrom ?? (reached ? { point: fix.point, at: fix.at } : null));
     if (!reached || (s.aboard && !(reachedFrom && offBoard(approach, reachedFrom, fix)))) {
-      if (good && !walkSaid) {
-        notes.push(approachStartSaid(approach));
+      // Begun at the station, maybe with no good fix there: its train is said at any.
+      const first = approach.parts?.[0];
+      const train = first?.kind === "transit" ? first : null;
+      if ((good || train) && !walkSaid) {
+        notes.push(train ? boardSaid(train, fix.at) : approachStartSaid(approach));
         walkSaid = true;
       }
       const ride = { ...s.ride, fix, goodFix: good ? fix : s.ride.goodFix };
@@ -232,17 +236,21 @@ export function tripStep(
     const out = step(model, from, fix, level, false);
     const { alongside: _along, ...was } = out.state;
     const on = was.off ? { ...was, off: false, offSince: null, offCount: 0 } : was;
+    // Still at it or on the last steps to it, no bike yet: "Take a classic bike." alone, the line's turns once going away from it or at a riding speed.
+    const away = !!left && haversineM(fix.point, approach!.at) > haversineM(left.point, approach!.at);
+    const waits = !away && !((fix.speedMs ?? 0) >= RIDING_MS);
+    const said = waits ? from.said : was.said;
     // Walked back along it: placed on it afresh.
-    const ride = was.backAtM === undefined ? on : { ...startState(), fix, goodFix: was.goodFix, said: was.said };
-    const events = out.events.filter((e) => e.kind === "cue");
-    return { state: { ride, walking: false, atDock, left, dockAt, pace, walkSaid, lastGood, walk: s.walk ?? null }, events: withFinish(events, trip?.finish ?? null), notes };
+    const ride = was.backAtM === undefined ? { ...on, said } : { ...startState(), fix, goodFix: was.goodFix, said };
+    const events = waits ? [] : out.events.filter((e) => e.kind === "cue");
+    return { state: { ride, walking: false, atDock, left, dockAt, pace, walkSaid, lastGood, walk: s.walk ?? null }, events: withFinish(events, finishSaid(trip, fix.at)), notes };
   }
   const undockAt = share && (s.walking || s.atDock) ? (dockAt ?? (riding ? pace?.from?.at : undefined) ?? fix.at) : undefined;
   if (trip?.onFoot) {
     // On foot the line is never off route nor re-planned (lib/walkCues.ts footStep's rule); its end is the trip's.
     const walked = footStep(model, s.ride, fix, level);
     const { ride, events, heldSince } = boardingStep(model, trip, walked.state, walked.events, fix, s.heldSince ?? null);
-    return { state: { ride, walking: false, walkSaid, lastGood, walk: s.walk ?? null, heldSince }, events: withFinish(events, trip.finish), notes };
+    return { state: { ride, walking: false, walkSaid, lastGood, walk: s.walk ?? null, heldSince }, events: withFinish(events, finishSaid(trip, fix.at)), notes };
   }
   let out = step(model, from, fix, level, replan);
   // Not off route while still at the start (START_M): the ride has not moved off yet.
@@ -250,7 +258,7 @@ export function tripStep(
     out = { state: { ...out.state, off: false, offSince: null, offCount: 0 }, events: out.events.filter((e) => e.kind !== "off-route") };
   }
   const { ride, events } = boardingStep(model, trip, out.state, out.events, fix, null);
-  return { state: { ride, walking: false, walkSaid, lastGood, walk: s.walk ?? null }, events: withFinish(events, trip?.finish ?? null), notes, undockAt };
+  return { state: { ride, walking: false, walkSaid, lastGood, walk: s.walk ?? null }, events: withFinish(events, finishSaid(trip, fix.at)), notes, undockAt };
 }
 
 /** A fix this good says whether the rider is at the stop. Our default, unmeasured. */
@@ -328,5 +336,5 @@ export function goneIn(model: RideModel, trip: RideTrip | null, s: TripRide, goo
   const stood = m > AT_DOOR_M && !!s.lastGood.stood && s.lastGood.at - s.lastGood.stood.at >= STOOD_MS;
   if (m > GONE_IN_M || now - Math.max(goodAt, s.lastGood.at) < GONE_IN_MS + (m / WALK_MPS) * 1000 + (stood ? STOOD_WAIT_MS : 0) || crossingAhead(model, ride)) return null;
   const there = arrivedAt(model, ride);
-  return { ride: there.ride, events: withFinish(there.events, trip?.finish ?? null) };
+  return { ride: there.ride, events: withFinish(there.events, finishSaid(trip, now)) };
 }
