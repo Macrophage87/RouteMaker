@@ -461,7 +461,6 @@ export const CATALOG: Readonly<Record<string, string>> = {
   "Docked at {dock}.": "በ{dock} ተመልሷል።",
   "Undocked about {time}.": "ገደማ {time} ተወስዷል።",
   "Skip": "ዝለል",
-  "Topo": "የመሬት አቀማመጥ",
   "Resume": "ቀጥል",
   "Lowest {height}": "ዝቅተኛው {height}",
   "Highest {height}": "ከፍተኛው {height}",

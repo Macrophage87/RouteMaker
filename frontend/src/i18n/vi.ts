@@ -461,7 +461,6 @@ export const CATALOG: Readonly<Record<string, string>> = {
   "Docked at {dock}.": "Đã trả xe tại {dock}.",
   "Undocked about {time}.": "Đã lấy xe lúc khoảng {time}.",
   "Skip": "Bỏ qua",
-  "Topo": "Địa hình",
   "Resume": "Tiếp tục",
   "Lowest {height}": "Thấp nhất {height}",
   "Highest {height}": "Cao nhất {height}",

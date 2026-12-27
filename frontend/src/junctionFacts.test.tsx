@@ -427,3 +427,17 @@ test("on a route's junction card the rows take the road's name and keep this rou
   const ways = [...card.querySelectorAll("button.junction-way")].map((b) => b.getAttribute("aria-label") ?? "");
   assert.ok(ways.some((w) => w.includes("Across Rhode Island Ave NE")), "the way-in buttons say it the same way");
 });
+
+test("on a route's own junction both lists name the road, and a move not possible goes behind the fold with the others", async () => {
+  const { junctionCardBody } = await import("./lib/junctionCard.ts");
+  const { junctionItems } = await import("./lib/intersectionMarkers.ts");
+  const moves = J.moves.filter((m) => m.move !== "left");
+  const [item] = junctionItems({ intersections: [{ m: 0, lon: J.lon, lat: J.lat, severity: "red", reason: "Crossing a road", crossed_tier: 4, movement: "straight", control: "stop", kind: "crossing", cost_ft: 4000, calm_mi: 0.76, calm_km: 1.22, rated: { move: "cross", level: 4, moves } } as never] });
+  const card = junctionCardBody(item);
+  const roads = [{ ...FACTS.roads[0], no_entry: [90, 270], no_exit: [90, 270] }, FACTS.roads[1]];
+  await attachJunctionFacts(card, J, moves, "cross", undefined, answering({ ...FACTS, roads }));
+  const [mine, others] = [...card.querySelectorAll(".junction-card-moves")].map((list) => list.textContent ?? "");
+  assert.match(mine, /Rhode Island Ave NE/);
+  assert.doesNotMatch(mine, /not possible/);
+  assert.match(others, /Rhode Island Ave NE.*Left turn at Rhode Island Ave NE: not possible here/);
+});

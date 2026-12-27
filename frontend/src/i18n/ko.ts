@@ -461,7 +461,6 @@ export const CATALOG: Readonly<Record<string, string>> = {
   "Docked at {dock}.": "{dock}에 반납했습니다.",
   "Undocked about {time}.": "약 {time}에 대여했습니다.",
   "Skip": "건너뛰기",
-  "Topo": "지형",
   "Resume": "재개",
   "Lowest {height}": "최저 {height}",
   "Highest {height}": "최고 {height}",

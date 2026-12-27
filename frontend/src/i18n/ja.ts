@@ -461,7 +461,6 @@ export const CATALOG: Readonly<Record<string, string>> = {
   "Docked at {dock}.": "{dock}に返却しました。",
   "Undocked about {time}.": "約{time}に貸し出し。",
   "Skip": "スキップ",
-  "Topo": "地形",
   "Resume": "再開",
   "Lowest {height}": "最低 {height}",
   "Highest {height}": "最高 {height}",

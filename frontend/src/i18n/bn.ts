@@ -461,7 +461,6 @@ export const CATALOG: Readonly<Record<string, string>> = {
   "Docked at {dock}.": "{dock}-এ ফেরত দেওয়া হয়েছে।",
   "Undocked about {time}.": "প্রায় {time}-এ নেওয়া হয়েছে।",
   "Skip": "বাদ দিন",
-  "Topo": "ভূমিরূপ",
   "Resume": "চালিয়ে যান",
   "Lowest {height}": "সর্বনিম্ন {height}",
   "Highest {height}": "সর্বোচ্চ {height}",

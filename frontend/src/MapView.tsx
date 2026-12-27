@@ -3819,7 +3819,15 @@ function showClosureCard(map: MapLibreMap, at: LonLat, card: ClosureCard | Closu
     list.className = "closure-card-list";
     card.entries.forEach((entry, index) => {
       const row = document.createElement("li");
-      row.append(...closureCardParts(entry, card.entryHeadings, (bypass) => onAction(bypass, index)));
+      const parts = closureCardParts(entry, card.entryHeadings, (bypass) => onAction(bypass, index));
+      // Park notices are the agency's own paragraphs: the titles in view, each opening its text.
+      if (entry.notice) {
+        const fold = document.createElement("details");
+        const title = document.createElement("summary");
+        title.append(parts[0]);
+        fold.append(title, ...parts.slice(1));
+        row.append(fold);
+      } else row.append(...parts);
       list.append(row);
     });
     body.append(heading, list);

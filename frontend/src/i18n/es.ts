@@ -536,7 +536,6 @@ export const ES: Readonly<Record<string, string>> = {
   Calmer: "Más tranquila",
   Flatter: "Más plano",
   Skip: "Saltar",
-  Topo: "Relieve",
   "Change what to find": "Cambiar qué buscar",
   "{place} · {distance} ahead": "{place} · {distance} adelante",
   "{place} · {distance} behind": "{place} · {distance} atrás",
@@ -3717,4 +3716,6 @@ export const ES: Readonly<Record<string, string>> = {
   "In a private yard. Look from the street.": "En un jardín privado. Mírelo desde la calle.",
   "In a private back yard. Ask first.": "En un patio trasero privado. Pida permiso antes.",
   "Inside a federal fence. No visitors.": "Dentro de una cerca federal. No se admiten visitas.",
+  "Other moves and cost": "Otros movimientos y costo",
+  "Other moves": "Otros movimientos",
 };

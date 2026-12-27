@@ -461,7 +461,6 @@ export const CATALOG: Readonly<Record<string, string>> = {
   "Docked at {dock}.": "{dock} istasyonuna bırakıldı.",
   "Undocked about {time}.": "Yaklaşık {time} alındı.",
   "Skip": "Atla",
-  "Topo": "Topo",
   "Resume": "Sürdür",
   "Lowest {height}": "En düşük {height}",
   "Highest {height}": "En yüksek {height}",

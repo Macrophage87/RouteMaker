@@ -2853,6 +2853,11 @@ ul.station-links {
   margin: 6px 0 0;
   padding: 0;
 }
+.junction-card-more > summary {
+  min-height: 44px;
+  padding: 12px 0;
+  cursor: pointer;
+}
 /* A movement to a row: its name, its level, its wait. */
 .junction-card-moves li {
   display: flex;
@@ -5553,6 +5558,15 @@ dialog.plan-ride-settings h2:focus {
 }
 .ride-settings-dialog .contrast-row .switch {
   width: 100%;
+}
+.ride-settings-dialog .ride-topo {
+  margin-bottom: 8px;
+}
+.ride-settings-dialog .ride-topo .switch {
+  min-height: 44px;
+}
+.ride-settings-dialog .ride-topo .hint {
+  margin: 4px 0 0;
 }
 
 /* Larger than the panel's buttons, at every text size (the owner, 2026-10-20: "End ride and road closed could have larger font in general"). */
@@ -8500,6 +8514,37 @@ details.fold > summary .icon {
   gap: 6px;
 }
 
+/* More's bubbles are always pills, the word beside the icon: a column short enough to leave the next stop in view. */
+.ride .ride-rail .ride-more-bubbles {
+  align-items: flex-end;
+  gap: 6px;
+}
+
+.ride .ride-rail .ride-more-bubbles .ride-round {
+  width: auto;
+  min-width: 44px;
+  height: 44px;
+  flex-direction: row;
+  gap: 4px;
+  padding: 0 10px 0 8px;
+  border-radius: 22px;
+}
+
+.ride .ride-rail .ride-more-bubbles .ride-word {
+  position: static;
+  transform: none;
+  padding: 0;
+  background: none;
+  color: inherit;
+  font-size: 15px;
+}
+
+.ride .ride-rail-icons .ride-more-bubbles .ride-round {
+  width: 44px;
+  padding: 0;
+  border-radius: 50%;
+}
+
 .ride-more-bubbles[hidden] {
   display: none;
 }
@@ -10374,6 +10419,12 @@ details.fold > summary .icon {
   margin-top: 8px;
   padding-top: 8px;
   border-top: 1px solid var(--swatch-border);
+}
+/* A park notice in a list: its title, opening its text. */
+.closure-card-list summary {
+  min-height: 44px;
+  padding: 10px 0;
+  cursor: pointer;
 }
 .closure-notices-heading {
   font-size: 1rem;

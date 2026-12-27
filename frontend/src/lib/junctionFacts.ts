@@ -726,11 +726,13 @@ export async function attachJunctionFacts(
     const above = body.querySelector(".junction-card-where") ?? body.querySelector(".junction-control") ?? body.firstElementChild;
     if (above) above.after(figure);
     else body.prepend(figure);
-    const list = body.querySelector(".junction-card-moves");
+    // A route's own junction has two lists: its own movement, then the others behind a fold, where the impossible go.
+    const lists = [...body.querySelectorAll(".junction-card-moves")];
+    const list = lists.at(-1);
     const main = busiestRoad(facts.roads);
     // The list's rows, named by the road instead of "Crossing" and the like.
-    if (list && main) {
-      for (const row of list.querySelectorAll<HTMLElement>("li[data-move]")) {
+    if (main) {
+      for (const row of lists.flatMap((each) => [...each.querySelectorAll<HTMLElement>("li[data-move]")])) {
         const label = row.querySelector(".junction-move-label");
         if (label) label.textContent = movementWords(row.dataset.move as RatedMove["move"], main);
       }

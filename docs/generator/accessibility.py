@@ -115,7 +115,7 @@ Atkinson Hyperlegible lacks some of their letters, and the other scripts (Arabic
 the device's fonts for their letters. Street names sit on a white outline (a dark one on the dark map) so they stay readable over the colored
 lines.</li>
 <li><strong>Text size.</strong> Panels follow your browser's or phone's zoom. During a ride, the
-<strong>Large text</strong> button (Text) makes the next turn as big as it fits on the top half of the
+<strong>Large text</strong> button (More, then Text) makes the next turn as big as it fits on the top half of the
 screen, with no ride text under 16 pt.</li>
 <li><strong>Light and dark colors</strong> follow the sun unless you choose otherwise: light by day and dark
 from sunset to sunrise, the map included, which can save battery (below). Settings, Display, Colors can
@@ -369,7 +369,7 @@ hears it, such as "Runs north to south."</li>
 </ul>
 <h3>The ride screen</h3>
 <ul>
-<li>The <strong>Large text</strong> button (T on a keyboard, in the ride panel) turns large text on and off; a screen
+<li>The <strong>Large text</strong> button (T on a keyboard, or More, then Text) turns large text on and off; a screen
 reader hears whether it is pressed, and each press says "Large text on" or "off".</li>
 <li>With <strong>Say cues with</strong> set to <strong>My screen reader</strong>, the map is hidden from
 the screen reader during a ride, so swiping goes from the next turn straight to the ride's buttons.</li>

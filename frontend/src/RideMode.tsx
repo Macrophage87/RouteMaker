@@ -1423,12 +1423,13 @@ export function RideMode({
   const railRef = useRef<HTMLDivElement>(null);
   // Icons only (Settings > Display): read as the ride opens; the buttons' names are unchanged either way.
   const [iconsOnly] = useState(() => readRideIconsOnly());
-  // Short of room even for pills (a Mass Ride with Large text on a small phone; Stephen 2026-11-07): Text, then Share
-  // live, move into More's bubbles (lib/railFit.ts railMoves), so the rest keep 44 px and stay clear of Send alert.
-  const railMovable = onBroadcast && !ride.arrived ? 2 : 1;
-  const { fit: railFit, moved: railMoved } = useRailFitMoves(railRef, iconsOnly, railMovable);
-  const textInMore = railMoved >= 1;
-  const broadcastInMore = railMoved >= 2;
+  // Text and Share live are in More (Stephen 2026-12-27: "Simplicity should be the default"), but Share live stays in
+  // the rail while the ride is being shared, so it is not forgotten. Short of room even for pills (a Mass Ride with
+  // Large text on a small phone) it moves into More after all (lib/railFit.ts railMoves), and More itself shows it on.
+  const sharingLive = !!onBroadcast && !ride.arrived && (broadcasting || passingOn);
+  const { fit: railFit, moved: railMoved } = useRailFitMoves(railRef, iconsOnly, sharingLive ? 1 : 0);
+  const liveInRail = sharingLive && railMoved === 0;
+  const liveOnMore = sharingLive && !liveInRail;
   const [settingsOpen, setSettingsOpen] = useState(false);
   const settingsPanel = useRef<HTMLDialogElement>(null);
   const settingsTitle = useRef<HTMLHeadingElement>(null);
@@ -3721,6 +3722,8 @@ export function RideMode({
   const topoOn = useTopoLines();
   const topoFound = useRef(false);
   const topoBusy = useRef(false);
+  // Why they did not turn on, under the switch: the toast is behind the settings popup.
+  const [topoWhy, setTopoWhy] = useState("");
   const toggleTopo = async () => {
     if (topoOn) {
       setTopoLines(false);
@@ -3734,11 +3737,14 @@ export function RideMode({
       topoBusy.current = false;
       if (ended.current) return;
       if (found !== "yes") {
-        answer(found === "offline" ? RIDE_TOPO_OFFLINE : TOPO_LINES_ROW_UNAVAILABLE);
+        const why = found === "offline" ? RIDE_TOPO_OFFLINE : TOPO_LINES_ROW_UNAVAILABLE;
+        setTopoWhy(why);
+        answer(why);
         return;
       }
       topoFound.current = true;
     }
+    setTopoWhy("");
     setTopoLines(true);
     answer(RIDE_TOPO_ON);
   };
@@ -5233,33 +5239,20 @@ export function RideMode({
     }
   }, [ride.off, show311]);
 
-  // The rail's Text and Share live buttons: in the rail or, short of room, in More (railMoved above), where a press
-  // closes More as its other press-once bubbles do. Moving one remounts it: a focus it held goes to More, not the page.
+  // Share live: in the rail while on, else in More, where a press closes More as its other press-once bubbles do.
+  // Moving it remounts it: a focus it held goes to More, not the page.
   useEffect(() => {
     if (document.activeElement === document.body || document.activeElement === null) settingsButton.current?.focus();
-  }, [textInMore, broadcastInMore]);
-  const textButton = (
-    <button
-      type="button"
-      className="ride-round ride-text-size"
-      onClick={textInMore ? () => fromMore(cycleText) : cycleText}
-      aria-keyshortcuts="T"
-      aria-pressed={textSize === "large"}
-      aria-label={RIDE_TEXT_BUTTON}
-      title={RIDE_TEXT_BUTTON}
-    >
-      <Icon name="textsize" size={24} />
-      <span className="ride-word" aria-hidden="true">{t("Text")}</span>
-    </button>
-  );
+  }, [liveInRail]);
+  const broadcastName = `${broadcasting ? t("{name}: on. Share the link again", { name: RIDE_BROADCAST_NAME }) : passingOn ? t("{name}: pass on the link to this ride", { name: RIDE_BROADCAST_NAME }) : t("{name}: share a link others follow you with", { name: RIDE_BROADCAST_NAME })}${riders === null ? "" : `. ${countText(riders)}`}`;
   const broadcastButton = (
     <button
       type="button"
-      className={`ride-round broadcast-hold${broadcasting ? " ride-round-on" : ""}`}
-      onClick={broadcastInMore ? () => fromMore(() => void broadcast()) : () => void broadcast()}
+      className={`ride-round broadcast-hold${sharingLive ? " ride-round-on" : ""}`}
+      onClick={liveInRail ? () => void broadcast() : () => fromMore(() => void broadcast())}
       {...broadcastHold}
       aria-describedby={onBroadcastHold ? broadcastHoldId : undefined}
-      aria-label={`${broadcasting ? t("{name}: on. Share the link again", { name: RIDE_BROADCAST_NAME }) : passingOn ? t("{name}: pass on the link to this ride", { name: RIDE_BROADCAST_NAME }) : t("{name}: share a link others follow you with", { name: RIDE_BROADCAST_NAME })}${riders === null ? "" : `. ${countText(riders)}`}`}
+      aria-label={broadcastName}
       title={RIDE_BROADCAST_NAME}
     >
       <Icon name="broadcast" size={riders === null ? 24 : 20} />
@@ -5684,10 +5677,8 @@ export function RideMode({
             <Icon name="locate" size={24} />
             <span className="ride-word" aria-hidden="true">{railWord("Locate")}</span>
           </button>
-          {/* Large text on and off (the owner, 2026-10-20), shown pressed while on; in More when the rail is short. */}
-          {!textInMore && textButton}
-          {/* Broadcast (Stephen 2026-10-24: "Let people broadcast from a ride"): as Roam's, shown on while this rider leads. */}
-          {onBroadcast && !ride.arrived && !broadcastInMore && broadcastButton}
+          {/* Broadcast (Stephen 2026-10-24: "Let people broadcast from a ride"): here only while the ride is shared live. */}
+          {liveInRail && broadcastButton}
           {onBroadcast && onBroadcastHold && (
             <span id={broadcastHoldId} className="visually-hidden">
               {BROADCAST_HOLD_HINT}
@@ -5986,9 +5977,8 @@ export function RideMode({
           {/* More, at the end of the side buttons (a gear for the settings since v0.9.0, the owner, 2026-10-18: "Move
               settings to a gear icon in the rack"; More since 2026-10-24). It opens a row of bubbles to its left
               (Stephen 2026-10-26): the route's changes, each one press, a new route from here (not on a route everyone
-              shares, `fixed`, nor once arrived), the symbols alone on screen (2026-10-23: "Symbol should be clear"),
-              Topo lines on or off (2026-10-26, always there: it changes the map, not the route), and Settings, opening
-              the ride's settings as a popup (2026-11-03). */}
+              shares, `fixed`, nor once arrived), the symbols alone on screen (2026-10-23: "Symbol should be clear"), and
+              Settings, opening the ride's settings as a popup (2026-11-03). */}
           <div
             className="ride-pop ride-more"
             onKeyDown={(event) => {
@@ -6004,20 +5994,32 @@ export function RideMode({
             <button
               type="button"
               ref={settingsButton}
-              className="ride-round ride-settings-button"
-              aria-label={RIDE_MORE_NAME}
+              className={`ride-round ride-settings-button${liveOnMore ? " ride-round-on" : ""}`}
+              aria-label={liveOnMore ? `${RIDE_MORE_NAME}. ${broadcastName}` : RIDE_MORE_NAME}
               title={RIDE_SETTINGS_TEXT}
               aria-expanded={moreOpen}
               aria-controls={`${settingsId}-more`}
               data-idle-close
               onClick={toggleMore}
             >
-              <Icon name="more" size={24} />
+              <Icon name={liveOnMore ? "broadcast" : "more"} size={24} />
               <span className="ride-word" aria-hidden="true">{RIDE_SETTINGS_TEXT}</span>
             </button>
             <div id={`${settingsId}-more`} className="ride-more-bubbles" role="group" aria-label={RIDE_MORE_NAME} hidden={!moreOpen}>
-              {textInMore && textButton}
-              {onBroadcast && !ride.arrived && broadcastInMore && broadcastButton}
+              {/* Large text on and off (the owner, 2026-10-20), shown pressed while on. */}
+              <button
+                type="button"
+                className="ride-round ride-text-size"
+                onClick={() => fromMore(cycleText)}
+                aria-keyshortcuts="T"
+                aria-pressed={textSize === "large"}
+                aria-label={RIDE_TEXT_BUTTON}
+                title={RIDE_TEXT_BUTTON}
+              >
+                <Icon name="textsize" size={24} />
+                <span className="ride-word" aria-hidden="true">{t("Text")}</span>
+              </button>
+              {onBroadcast && !ride.arrived && !liveInRail && broadcastButton}
               {!fixed &&
                 !ride.arrived &&
                 (["calmer", "flatter"] as const).map((which) => (
@@ -6056,17 +6058,6 @@ export function RideMode({
                   <span className="ride-word" aria-hidden="true">{AHEAD_WORD[view]}</span>
                 </button>
               ))}
-              <button
-                type="button"
-                className="ride-round ride-topo"
-                onClick={() => fromMore(() => void toggleTopo())}
-                aria-label={TOPO_LINES_LABEL}
-                aria-pressed={topoOn}
-                title={TOPO_LINES_LABEL}
-              >
-                <Icon name="topo" size={24} />
-                <span className="ride-word" aria-hidden="true">{t("Topo")}</span>
-              </button>
               <button
                 type="button"
                 className="ride-round ride-weather-bubble"
@@ -6168,6 +6159,14 @@ export function RideMode({
           <ThemeSetting idBase={`${settingsId}-display`} />
           <ContrastRow idBase={`${settingsId}-contrast`} />
           <UnitsSetting idBase={`${settingsId}-display`} saveNow={saveSettingsNow} inRide />
+          {/* Topo lines (Stephen 2026-10-26: "allow topo lines to be toggled on and off during a ride"). */}
+          <div className="ride-topo">
+            <button type="button" role="switch" className="switch" aria-checked={topoOn} aria-labelledby={`${settingsId}-topo`} onClick={() => void toggleTopo()}>
+              <span id={`${settingsId}-topo`} className="switch-label">{TOPO_LINES_LABEL}</span>
+              <span className="switch-state" aria-hidden="true">{topoOn ? t("On") : t("Off")}</span>
+            </button>
+            {topoWhy && !topoOn && <p className="hint">{topoWhy}</p>}
+          </div>
           {/* The cues' two pickers, what each level says behind its (i): the whole popup fits a phone without scrolling.
               No heading switch: the compass button on the map turns the map (Stephen 2026-11-03: "Turn the map to my
               heading is already established with the compass"). */}

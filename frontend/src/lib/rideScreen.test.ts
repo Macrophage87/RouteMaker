@@ -69,7 +69,7 @@ test("the side buttons' words: under the round buttons where they fit, else 44 p
   assert.doesNotMatch(css, /wrap-reverse/);
   assert.match(css, /\.ride \.ride-rail-pill \.ride-round,\s*\.ride \.ride-rail-pill \.ride-311-button \{[^}]*height: 44px;/);
   // Each button's word, its name unchanged; Roam's three too, and no button added to Roam.
-  for (const word of ["Locate", "Text", "Share live", "Detour", "Dock", "Topo", "Settings"]) {
+  for (const word of ["Locate", "Text", "Share live", "Detour", "Dock", "Settings"]) {
     assert.match(ride, new RegExp(`<span className="ride-word" aria-hidden="true">\\{(?:t|railWord)\\("${word}"\\)\\}</span>`), word);
   }
   assert.match(ride, /<span className="ride-word" aria-hidden="true">\{RIDE_SETTINGS_TEXT\}<\/span>/);
@@ -98,7 +98,6 @@ test("icons only on the side buttons (Stephen 2026-10-29): off by default, kept 
   assert.ok(ICON_GAP_PX >= GAP_PX);
   // Ride and Roam mark the rail; the words go from the screen only, each button keeps its aria-label.
   assert.match(roam, /const railFit = useRailFit\(railRef, iconsOnly\);/);
-  assert.match(ride, /const \{ fit: railFit, moved: railMoved \} = useRailFitMoves\(railRef, iconsOnly, railMovable\);/);
   for (const mode of [ride, roam]) {
     assert.match(mode, /\$\{iconsOnly \? " ride-rail-icons" : ""\}/);
   }
@@ -189,20 +188,14 @@ test("the rail starts below the ride group's bar where the bar is over it, so Se
   assert.match(src, /barsChanged\?\.observe\(element\.closest\("\.app"\) \?\? document\.body, \{ childList: true, subtree: true \}\);/);
 });
 
-test("short of room even for pills, Text then Share live move into More, so the rest keep 44 px (Stephen 2026-11-07)", async () => {
+test("short of room even for pills, the last buttons move into More, so the rest keep 44 px (Stephen 2026-11-07)", async () => {
   const { railMoves, railLeastPx } = await import("./railFit.ts");
   // A Mass Ride with Large text at 360x640: 232 px under Send alert for six buttons (294 px as pills).
   assert.equal(railLeastPx(6), 294);
   assert.equal(railMoves(294, 6, 2), 0);
   assert.equal(railMoves(232, 6, 2), 2);
   assert.equal(railMoves(244, 6, 2), 1);
-  // Only Text can move (no Share live): one moves, even where the rest still do not fit.
+  // Only one can move: it does, even where the rest still do not fit.
   assert.equal(railMoves(100, 6, 1), 1);
   assert.equal(railMoves(100, 6, 0), 0);
-  const ride = readFileSync(new URL("../RideMode.tsx", import.meta.url), "utf8");
-  assert.match(ride, /const railMovable = onBroadcast && !ride\.arrived \? 2 : 1;/);
-  assert.match(ride, /\{!textInMore && textButton\}/);
-  assert.match(ride, /\{onBroadcast && !ride\.arrived && !broadcastInMore && broadcastButton\}/);
-  // In More, first, beside the button that opens it.
-  assert.match(ride, /className="ride-more-bubbles" role="group" aria-label=\{RIDE_MORE_NAME\} hidden=\{!moreOpen\}>\s*\{textInMore && textButton\}\s*\{onBroadcast && !ride\.arrived && broadcastInMore && broadcastButton\}/);
 });
