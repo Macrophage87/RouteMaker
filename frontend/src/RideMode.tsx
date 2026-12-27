@@ -5636,7 +5636,7 @@ export function RideMode({
                 <span className="ride-togo-figures">
                   {vehicleName(timedFirst.vehicle)} {clockOf(timedFirst.departs_at)}
                 </span>
-                {!timedFirst.next_at && <span style={{ overflow: "hidden", textOverflow: "ellipsis" }}>{t("No later one within the hour.")}</span>}
+                {!timedFirst.next_at && timedFirst.source !== "live" && <span style={{ overflow: "hidden", textOverflow: "ellipsis" }}>{t("No later one within the hour.")}</span>}
               </p>
             )}
             <dl>

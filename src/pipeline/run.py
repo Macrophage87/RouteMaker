@@ -1180,6 +1180,9 @@ class RebuildContext:
     # The node ids of the extract's rail platforms (`pipeline.station_links.read_platform_nodes`):
     # the `bicycle=yes` walkways at them are walked (`routemaker.station_links.platform_walks`).
     platform_nodes: set[int] = field(default_factory=set)
+    # The ends of the ferries that take bicycles (`pipeline.station_links.read_docks`): the
+    # footways from them are walked (`routemaker.station_links.dock_links`).
+    ferry_docks: list = field(default_factory=list)
     # The ways in a hiking, bicycle or mountain-bike route relation
     # (`pipeline.route_relations.read_routes`), read in FETCH_EXTRACT's one pass
     # (`pipeline.source_read`) for the golf rule; None where that pass did not run.
@@ -1233,7 +1236,7 @@ class RebuildContext:
     calm_road_bike_sidewalks: set[int] = field(default_factory=set)
     # The whole sidewalk decision (`decide_sidewalks`), which each graph's tags read.
     sidewalk_sets: SidewalkSets | None = None
-    # Footways into rail stations opened as walk-your-bike links
+    # Footways into rail stations and from ferries opened as walk-your-bike links
     # (`routemaker.station_links`), all of them in `walk_bike` too.
     walk_links: set[int] = field(default_factory=set)
     # Walkways at rail platforms that `bicycle=yes` opens, walked and no facility
@@ -3997,6 +4000,7 @@ def build_handlers(
         context.station_ways_in = read.station_ways_in
         # And their platforms (the owner, 2026-10-27), for the walkways at them.
         context.platform_nodes = read.platform_nodes
+        context.ferry_docks = read.ferry_docks
         # The hiking and bicycle route relations, for the golf rule (`classify_facilities`).
         context.way_routes = read.way_routes
         del read
@@ -5651,7 +5655,9 @@ def build_handlers(
         context.short_links_mtb = nobike.short_links_mtb
         trail_closures.add_sidewalk_rides(nobike, context.ways)
         walk_barred_sidewalks(nobike, context.ways, opened)
-        trail_closures.add_station_links(nobike, context.ways, context.station_ways_in)
+        trail_closures.add_station_links(
+            nobike, context.ways, context.station_ways_in, context.ferry_docks
+        )
         trail_closures.add_platform_walks(nobike, context.ways, context.platform_nodes)
         trail_closures.add_aisle_links(nobike, context.ways)
         context.aisle_links = nobike.aisle_links
@@ -6232,7 +6238,7 @@ def build_handlers(
                     derived["atv"] = True
                 if way.osm_id in context.destination_only:
                     derived["destination_only"] = zoo.DESTINATION_ONLY
-                # A footway into a rail station (`routemaker.station_links`):
+                # A footway into a rail station or from a ferry (`routemaker.station_links`):
                 # lua/routemaker_remap.lua opens it as `bicycle=dismount`, walk your bike.
                 if way.osm_id in context.walk_links:
                     derived["walk_link"] = True

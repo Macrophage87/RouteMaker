@@ -24,19 +24,19 @@ test("each view's layers, everything else off", () => {
 
 test("each ride type's default layers, and the rider's own in their place", () => {
   const ours: Partial<Record<PresetId, string[]>> = {
-    "road-bike": ["stress", "water", "climbs"],
-    "mountain-goat": ["stress", "water", "climbs", "topo"],
-    gravel: ["stress", "water", "mtb", "topo"],
-    "mountain-bike": ["stress", "water", "mtb", "topo"],
+    "road-bike": ["stress", "water", "metro", "marc", "climbs"],
+    "mountain-goat": ["stress", "water", "metro", "marc", "climbs", "topo"],
+    gravel: ["stress", "water", "metro", "marc", "mtb", "topo"],
+    "mountain-bike": ["stress", "water", "metro", "marc", "mtb", "topo"],
     rebalance: ["stress", "metro", "marc"],
   };
   for (const { id } of PRESETS) assert.deepEqual(on(builtInLayers("standard", id)), ours[id] ?? ["stress", "water", "metro", "marc"], id);
   const rides = withRideLayers({}, "gravel", { ...standard, scenic: true });
   assert.deepEqual(on(builtInLayers("standard", "gravel", rides)), ["stress", "water", "metro", "marc", "scenic"]);
-  assert.deepEqual(on(builtInLayers("standard", "road-bike", rides)), ["stress", "water", "climbs"]);
+  assert.deepEqual(on(builtInLayers("standard", "road-bike", rides)), ["stress", "water", "metro", "marc", "climbs"]);
   assert.deepEqual(on(builtInLayers("trails", "gravel", rides)), ["stress", "water", "mtb", "topo"]);
   // A layer that came after it was saved is as ours has it.
-  assert.deepEqual(on(builtInLayers("standard", "gravel", { gravel: { topo: false } })), ["stress", "water", "mtb"]);
+  assert.deepEqual(on(builtInLayers("standard", "gravel", { gravel: { topo: false } })), ["stress", "water", "metro", "marc", "mtb"]);
 });
 
 test("a ride type's default saved: without the docks on bikeshare, gone where it is ours, and only what makes sense read back", () => {
@@ -59,7 +59,7 @@ test("a switch changed: the view it now is, else My layers, which records it", (
   assert.equal(afterChange({ ...standard, places: true }, changed, [], "default", false).chosen, "sightseeing");
   assert.equal(afterChange(camping, STANDARD, saved, "default", false).chosen, savedView("a1"));
   // Where the ride type's and another view are the same layers, the ride type's.
-  assert.equal(afterChange(builtInLayers("trails", "gravel"), changed, [], "gravel", false).chosen, "standard");
+  assert.equal(afterChange(builtInLayers("standard", "gravel"), changed, [{ id: "g1", name: "Same", layers: builtInLayers("standard", "gravel") }], "gravel", false).chosen, "standard");
 });
 
 test("a layer this page does not know is ignored in matching, left alone on the map, and kept in My layers and a saved set", () => {
@@ -86,7 +86,7 @@ test("the first load since the views came changes no layer of the rider's: the r
   // Topo lines turned off by hand on Gravel stay off.
   assert.deepEqual(viewAtLoad(null, [], standard, "gravel", false), { chosen: "mine", mine: standard, layers: standard });
   // A new rider's link with Gravel: its own layers, as if chosen.
-  assert.deepEqual(on(viewAtLoad(null, [], standard, "gravel", true).layers), ["stress", "water", "mtb", "topo"]);
+  assert.deepEqual(on(viewAtLoad(null, [], standard, "gravel", true).layers), ["stress", "water", "metro", "marc", "mtb", "topo"]);
   // The ride types' layers of before v0.54.0 are not the rider's own mix.
   for (const [ride, layers] of [["gravel", { mtb: true, topo: true }], ["mountain-goat", { climbs: true, topo: true }], ["road-bike", {}], ["walk", {}]] as const)
     assert.equal(viewAtLoad(null, [], { ...standard, ...layers }, ride, false).chosen, "standard", ride);

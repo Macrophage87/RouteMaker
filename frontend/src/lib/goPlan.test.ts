@@ -507,8 +507,8 @@ test("go start: App asks once when Go opens, says the start politely, and says w
   const goPart = panel.slice(panel.indexOf("if (goMode) {"));
   const at = (needle: string) => goPart.indexOf(needle);
   assert.ok(at('<div className="go-head">') < at("<StressFigure"));
-  for (const later of ["<BikeshareOptions", "{!go.peek && bikeshareFold}", "{!go.peek && transitFold}"]) assert.ok(at("<StressFigure") < at(later), later);
-  assert.match(panel, /<Fold title=\{t\("Bikeshare plan"\)\} open=\{!goMode\}/);
+  for (const later of ["<BikeshareOptions", "{!go.peek && bikeshareFold}", "{!go.peek && transitFolds}"]) assert.ok(at("<StressFigure") < at(later), later);
+  assert.match(panel, /<Fold title=\{t\("Bikeshare plan"\)\} open=\{false\}/);
 });
 
 // ---- Announcements, Brief or Full (the owner, 2026-10-11 20:23 UTC) ----

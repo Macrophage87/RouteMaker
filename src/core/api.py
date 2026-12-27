@@ -4498,6 +4498,11 @@ class TransitStepLiveOut(Schema):
         ' 13 min."'
     )
     minutes: list[int]
+    lines: list[str] = Field(
+        default_factory=list,
+        description="Each of `minutes`' own line, in step: lines that share the tracks to the"
+        " step's last stop all count. Empty for a bus.",
+    )
     source: Literal["live"] = "live"
 
 
@@ -4593,6 +4598,9 @@ class TransitStepOut(Schema):
     )
     to: str | None = Field(description="Where the step ends, by name; null: no name.")
     lines: list[str] = Field(description="Metro lines or bus routes that run it.")
+    line: str | None = Field(
+        default=None, description="The line of the departure taken, where the step names one."
+    )
     with_bike: bool = Field(description="Your own bike goes too (the elevator, the rack).")
     elevator: bool | None = Field(
         default=None, description="`enter` and `exit`: by the elevator. Null: an older plan."
@@ -4774,6 +4782,9 @@ class TransitDepartureOut(Schema):
     arrive_at: str = Field(description="When the rider reaches the stop, as planned.")
     next: str | None = Field(description="The departure after it, or null within the hour.")
     next_at: str | None
+    next_line: str | None = Field(
+        default=None, description='The next one\'s line, where it is another: "Silver Line".'
+    )
     spare_s: int = Field(description="Time to spare at the stop, as planned.")
     close: bool = Field(description="Under 5 minutes to spare: Go shows a countdown.")
     planned_at: str = Field(description="The moment the plan is for.")

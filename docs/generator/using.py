@@ -163,7 +163,7 @@ Other routes; Go's routes chip lists the routes planned at the top of the traffi
 options. All the thresholds here are our defaults, unmeasured.</li>
 <li><strong>Arrival time:</strong> beside the route's time, Go's route sheet and Plan's totals give when
 you would arrive if you left now, such as "1 h 48 min · arrive 8:27 AM" (in the app's language, with your device's 12- or 24-hour clock when the device is set to that language), kept up to date each minute. A screen
-reader hears "arriving about 8:27 AM if you leave now". In Go a transit trip shows it too, door to door with the waits, from when the trip was planned. A
+reader hears "arriving about 8:27 AM if you leave now". A transit trip shows it too, door to door with the waits, from when the trip was planned. A
 Bikeshare trip's time and arrival are door to door, its walks included. The arrival isn't shown when the <strong>When</strong> chosen isn't the time it is now, such as Weekend on a Tuesday
 (<strong>Now</strong> always is). With Plan's <strong>Leave at</strong> it is for leaving then, and a screen reader
 hears that day and time too.</li>
@@ -194,14 +194,14 @@ calmer way is too far past your target distance. Where the route has more than o
 their length in all and how many there are, and in Plan the tap lists each by its road, level and length, the
 worst first. A stretch no longer than a crossing, about 260 ft [80 m], is not listed, unless some of it is heavy
 traffic ridden on the road itself rather than across it; that is listed at any length.</li>
-<li><strong>A transit trip in Go</strong> shows when you would arrive, then a row for each leg: its icon, where it takes
+<li><strong>A transit trip</strong> shows when you would arrive, then a row for each leg: its icon, where it takes
 you, such as "Red Line to Metro Center", and its minutes, how often it runs or when it leaves. Parking your bike at the
-station, where the train takes none, is a row too.</li>
+station, where the train takes none, is a row too. Plan also says when to leave for a timed train or bus.</li>
 <li><strong>What may change a transit trip</strong> is above its rows: an elevator out, no bikes on the train, a departure
 you are cutting close, and live alerts. An alert is one line, such as "Red Line: single tracking"; tap it for the agency's
 whole text. A sentence that says a station is closed or service is cut always shows.</li>
-<li><strong>The rest of a transit trip in Go</strong> is folded shut: <strong>Trips</strong> (the other ways, with their
-lines and minutes) and <strong>All steps</strong> (the waits, stops and turns). Plan shows them open.</li>
+<li><strong>The rest of a transit trip</strong> is folded shut: <strong>Trips</strong> (the other ways, with their
+lines and minutes) and <strong>All steps</strong> (the waits, stops and turns).</li>
 <li><strong>Bikeshare options in Go</strong> are the docks to start from, lettered as on the map: each has its total time,
 the walk with the bikes there now, and the ride's time and distance. Where we have no live counts, a note says so instead. On an e-bike, Capital
 Bikeshare may add one that leaves the bike at your destination, outside a dock, for an extra fee
@@ -479,7 +479,7 @@ turns, waiting at lights, unpaved, and paths and protected lanes (a row that is 
 the better side marked. <strong>Use kept route</strong> brings it
 back and keeps the other to compare; <strong>Stop comparing</strong> drops it. Nothing is sent: the kept route stays
 on your device.</p>
-<p><strong>Stress and facilities</strong> gives each stress level's share and distance in one table, under the stress
+<p><strong>Stress and facilities</strong> (not on a walk) gives each stress level's share and distance in one table, under the stress
 bar, and the route's <strong>Turns</strong>, its <strong>Waiting at
 lights and stops</strong> (part of the moving time) and its <strong>Surface</strong>: "All paved", or the paved,
 gravel and dirt miles, from 0.05 mi [80 m] of unpaved riding, and the miles whose surface isn't mapped where they are
@@ -1092,7 +1092,7 @@ the map: big parks such as Rock Creek Park from further out, cemeteries, smaller
 <li><strong>Wilderness areas</strong> are tinted green-gray with a dashed edge and named with "No bikes". Federal law
 bars bikes there, except on the few routes a national park opens, such as Old Ingraham Highway in the Everglades.{WILDERNESS_ROUTES}</li>
 <li><strong>Ferries</strong> are dashed lines, marked "No bikes" where OpenStreetMap says so. Routes use only some.
-Check the schedule.</li>
+{next_map("0.54.0", "From the next map update, routes", "Routes")} may walk your bike along a dock's footpath. Check the schedule.</li>
 <li><strong>Gray land</strong> has no routes.</li>
 <li><strong>Ghost bikes</strong>: white bikes, close in, where cyclists were killed. An outline means the bike may be
 gone. Tap for the name, a few words and any news; during a ride, only the name.</li>
