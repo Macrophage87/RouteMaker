@@ -60,7 +60,11 @@ test("a frequent live train (the API sends no departure for one): how often it r
   const go = await render(<LegRows route={transit(steps)} />);
   assert.match(rows()[1], /every 12 min$/);
   await go.unmount();
-  const close = await render(<LegRows route={transit([...steps.slice(0, 2), { ...orange, wait_s: 120 }])} leaveBy />);
+  const soon = await render(<LegRows route={transit([...steps.slice(0, 2), { ...orange, wait_s: 120 }])} leaveBy />);
+  assert.match(soon.text(), /Leave by/, "little to spare, and no countdown to say so");
+  await soon.unmount();
+  const close = await render(<LegRows route={transit(steps, timed({ close: true, spare_s: 120 }))} leaveBy />);
+  assert.match(close.text(), /Leave within/);
   assert.doesNotMatch(close.text(), /Leave by/);
   await close.unmount();
 });

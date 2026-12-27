@@ -8,7 +8,7 @@ import type { BikesharePlan, RouteResponse, TransitPlan, TransitStep } from "./l
 import { DepartureTimer } from "./DepartureTimer.tsx";
 import { Icon } from "./Icon.tsx";
 import { bikeLabel, dockCountWords, laterHeading } from "./lib/bikeshare.ts";
-import { CLOSE_S, clockOf, sourceWord, wallClockAt, wallClockOf } from "./lib/departure.ts";
+import { clockOf, countdown, sourceWord, wallClockAt, wallClockOf } from "./lib/departure.ts";
 import { formatDistance, formatDuration } from "./lib/format.ts";
 import type { IconName } from "./lib/iconPaths.ts";
 import { t } from "./lib/i18n.ts";
@@ -42,12 +42,12 @@ function nextLive(plan: TransitPlan, step: TransitStep): string | null {
 
 /**
  * "Leave by 3:42 PM": when to set off to be at the first train or bus as it leaves, down to the minute. Null where that
- * one has no time of its own, and when cutting it close, which has its countdown.
+ * one has no time of its own, and while its countdown shows (cutting it close).
  */
 function leaveByText(plan: TransitPlan, index: number): string | null {
   const step = plan.steps[index];
   const departs = step.departs ? wallClockAt(step.departs, Date.now()) : null;
-  if (departs === null || step.wait_s < CLOSE_S) return null;
+  if (departs === null || (plan.departure?.step === index && countdown(plan.departure, Date.now()).close)) return null;
   const way = plan.steps.slice(0, index).reduce((sum, before) => sum + before.seconds + before.wait_s, 0);
   return t("Leave by {time}", { time: clockOf(new Date(departs - way * 1000).toISOString()) }).replaceAll(" ", "\u00a0");
 }

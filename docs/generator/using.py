@@ -479,7 +479,7 @@ turns, waiting at lights, unpaved, and paths and protected lanes (a row that is 
 the better side marked. <strong>Use kept route</strong> brings it
 back and keeps the other to compare; <strong>Stop comparing</strong> drops it. Nothing is sent: the kept route stays
 on your device.</p>
-<p><strong>Stress and facilities</strong> gives each stress level's share and distance in one table, under the stress
+<p><strong>Stress and facilities</strong> (not on a walk) gives each stress level's share and distance in one table, under the stress
 bar, and the route's <strong>Turns</strong>, its <strong>Waiting at
 lights and stops</strong> (part of the moving time) and its <strong>Surface</strong>: "All paved", or the paved,
 gravel and dirt miles, from 0.05 mi [80 m] of unpaved riding, and the miles whose surface isn't mapped where they are

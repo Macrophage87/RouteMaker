@@ -77,7 +77,9 @@ export function countdown(departure: Pick<TransitDeparture, "departs_at" | "plan
   const spareS = departure.spare_s - elapsed;
   const toDepartS = arrived === undefined ? (departs - nowMs) / 1000 : (departs - planned) / 1000 - elapsed;
   if (riding) return { toDepartS, spareS: toDepartS, close: toDepartS <= CLOSE_S, missed: toDepartS <= -LEFT_AFTER_S };
-  return { toDepartS, spareS, close: spareS < CLOSE_S, missed: spareS < 0 };
+  // A trip planned to leave later (Leave at) is not being cut close before its time to leave.
+  const ahead = arrived === undefined && nowMs < planned;
+  return { toDepartS, spareS, close: !ahead && spareS < CLOSE_S, missed: spareS < 0 };
 }
 
 /** A count of seconds as the timer shows it: "04:09", "1:02:03"; never below zero. */

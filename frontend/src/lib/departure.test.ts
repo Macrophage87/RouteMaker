@@ -168,6 +168,9 @@ test("TB-6: requestRoute notes when a plan with a departure arrived", async () =
   const later = ahead.route.transit!.departure!;
   assert.equal(countdown(later, Date.now() + 3_600_000).missed, false);
   assert.equal(countdown(later, tomorrow + 120_000).spareS, 240);
+  const tight = { ...later, spare_s: 120 };
+  assert.equal(countdown(tight, Date.now()).close, false, "no countdown the day before");
+  assert.equal(countdown(tight, tomorrow).close, true);
 });
 
 test("the timer reads mm:ss, never below zero", () => {

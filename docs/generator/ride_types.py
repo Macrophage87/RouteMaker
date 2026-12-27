@@ -381,7 +381,8 @@ transit</strong> adds a train or bus between walks. Both take up to 3 stops and 
 <li><strong>Walk + transit</strong> walks at each end with any train, light rail, incline or bus RouteMaker has a timetable
 for between, and walks the whole way where that is quickest or the
 trip is short. Walks are said turn by turn (<a href="/about/using.html#ride">Ride</a>).
-With a train or bus, it shows the door-to-door time, with no distance or stress bar.</li>
+With a train or bus, it shows the door-to-door time, with no distance.</li>
+<li>Walks have no stress bar: the levels are for riding.</li>
 <li>The traffic and hills sliders are for riding, so they are not shown.</li>
 <li><strong>Crossings:</strong> walks prefer a signal where they cross a busy road. An unsignaled crossing of a
 main road counts as 2 extra minutes, 4 on a highway, and a minute more with no crosswalk. An unsignaled slip lane
