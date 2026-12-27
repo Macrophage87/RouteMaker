@@ -1,7 +1,8 @@
 /**
  * The Planet Walk on the B&A Trail, Glen Burnie to Severna Park (the owner, 2026-12-27: "as more of an easter egg"): a
  * sculpture of the Sun, one of Pluto, and a marker for each planet between, the solar system to scale. Loaded once the
- * map is close in on that trail (app/wildernessNear.ts).
+ * map is close in on that trail (app/wildernessNear.ts). A hidden surprise (the owner, 2026-12-27): leave it out of the
+ * patch notes and the help pages.
  *
  * Both distances are the walk's own chart, friendsofaatrails.org/planet-walk (read 2026-12-27). The Sun and Pluto stand
  * where Maryland's aerial photos show them (MD iMAP, 3 in), 4.68 mi apart along OpenStreetMap's trail; the chart says 4.70.
