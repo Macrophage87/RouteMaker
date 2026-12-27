@@ -5823,6 +5823,18 @@ def _sidewalks_held(trip: dict, answer: dict, ctx, deadline: Deadline) -> tuple[
     return answer, "priced"
 
 
+def faster_way_for(preset_name: str, stress_dial: float, wait_weight: float, ice: float) -> bool:
+    """Whether the plan reads the router's alternatives for a much faster one
+    (`refine.much_faster`; Stephen, 2026-12-27): Everyday, where the calm search or a wait
+    weight does not already rank them, and not on a plan for ice, which has its own rule."""
+    return (
+        preset_name == "default"
+        and presets.calm_rate_for(stress_dial) <= 0
+        and wait_weight <= 1
+        and ice <= 0
+    )
+
+
 def _early_alternates_wanted(
     stress_dial, request, points, quick, fixed, loop, long_calm, preset_name, long_ride,
     climb_seek, deadline,
@@ -11975,6 +11987,9 @@ def _plan(
     # Routes to choose from beside the answer: at the top of the slider, never on a Mass Ride,
     # and not where the request wants the route alone (a ride's re-plan, review speed-5).
     offering = maxcalm and preset_name != "mass-ride" and candidates
+    faster_way = faster_way_for(
+        preset_name, stress_dial, presets.wait_weight_for(preset_name, dials.wait_weight), ice_ride
+    )
     refine_context = refine.Context(
         walkers_daytime=walkers_daytime,
         variant=variant,
@@ -12033,8 +12048,11 @@ def _plan(
             or presets.wait_weight_for(preset_name, dials.wait_weight) > 1
             # And on a plan for ice: an alternative round a bridge or a descent.
             or ice_ride > 0
+            # And on Everyday, for a much faster way (`refine.much_faster`).
+            or faster_way
         )
         and alternates_span_ok(points),
+        faster_way=faster_way,
         # Ranked for the ice alone (a dry plan here does not rank them): read for the ice
         # pool, where the ice is priced and `ice_way_ok` holds, never taken on the dry score.
         alternates_for_ice=ice_ride > 0
