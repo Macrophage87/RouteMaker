@@ -8,7 +8,7 @@ the server's nightly check (`core.rated_facts_live`) has only `fixtures/rated-fa
 image, so it could not check those roads: the 33,336 ways re-rated on 2026-12-24 were compared
 with nothing, or with another road's facts. This copies them there by adjustment id, for every
 live or pending file of the override manifest. Run it after adding a file whose groups carry
-`facts`; `--check` (tests/test_rated_facts.py) says whether the file is up to date.
+`facts`; `--check` (tests/test_rated_facts_live.py) says whether the file is up to date.
 """
 
 from __future__ import annotations

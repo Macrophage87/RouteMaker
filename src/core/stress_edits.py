@@ -52,6 +52,7 @@ from __future__ import annotations
 import hashlib
 import json
 import logging
+from collections.abc import Iterable
 from contextlib import contextmanager
 from dataclasses import dataclass, field
 from datetime import datetime, timedelta
@@ -307,7 +308,7 @@ def write_rows(schema: str, states: dict) -> int:
     return changed
 
 
-def _lock_ways(way_ids: list[int]) -> None:
+def _lock_ways(way_ids: Iterable[int]) -> None:
     with connection.cursor() as cursor:
         for way in sorted(way_ids):
             cursor.execute("SELECT pg_advisory_xact_lock(%s)", [_LOCK_BASE + int(way)])
@@ -701,16 +702,17 @@ def bump_generation(schema: str, ways: list[int]) -> int:
 @contextmanager
 def together(schema: str, way_ids: list[int]):
     """Many edits as one transaction, the cached tiles refreshed once at its end: give each `apply`
-    `bump=False` and add the ways it changed to the list this yields. Every edit re-keys the
+    `bump=False` and add its edit to the list this yields. Every edit re-keys the
     whole tile cache, which took the nightly re-rate about 5 s a road (the beta,
     2026-12-25). `way_ids` is every way that may be edited, locked in order first, so two
     writers cannot wait on each other."""
-    changed: list[int] = []
+    edits: list[StressEdit] = []
     with transaction.atomic():
         _lock_ways(way_ids)
-        yield changed
-        if changed:
-            bump_generation(schema, sorted(set(changed)))
+        yield edits
+        if edits:
+            generation = bump_generation(schema, sorted({w for e in edits for w in e.osm_way_ids}))
+            StressEdit.objects.filter(pk__in=[e.pk for e in edits]).update(generation=generation)
 
 
 def facts_at_edit(schema: str, way_ids: list[int]) -> dict[int, dict]:
@@ -891,10 +893,7 @@ def apply(
                         "changed": changed,
                     }
                 )
-            if bump:
-                generation = bump_generation(schema, way_ids)
-            else:
-                generation = stress_tiles.live_state()[2] + 1  # the one `together` will make
+            generation = bump_generation(schema, way_ids) if bump else 0  # `together` sets it
             edit = StressEdit.objects.create(
                 at=now,
                 action=StressEdit.Action.SET,
@@ -1325,6 +1324,8 @@ def reapply_since(since: datetime | None) -> int:
                 edit.save(update_fields=["reapplied_to"])
 
     with transaction.atomic():
+        # Every way in order first, as `together` does, so the two cannot wait on each other.
+        _lock_ways({int(w) for ways in edits.values_list("osm_way_ids", flat=True) for w in ways})
         for edit in edits.order_by("id"):
             _lock_ways([int(w) for w in edit.osm_way_ids])
             live = replayable_ways(edit)

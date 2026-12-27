@@ -101,10 +101,16 @@ _CLAUSE_END = re.compile(r";|[.!?](?=\s|$)")
 _QUOTED = re.compile(r"\b(?:tags?|tagged|mapped as|map says|osm says)\b[^.;:]{0,12}$", re.I)
 # A figure that is a floor: said before it ("at least two lanes"), after its number ("three or more
 # lanes"), or of the directions ("one lane in at least one direction").
-_FLOOR_BEFORE = re.compile(r"(?:\bat least|\bmore than|\bover|\babove)\s+(?:about\s+)?$", re.I)
+_FLOOR_BEFORE = re.compile(
+    r"(?<!\bno )(?<!\bnot )(?<!\bnever )(?<!\brarely )"
+    r"(?:\bat least|\bmore than|\bover|\babove)\s+(?:about\s+)?$",
+    re.I,
+)
 _FLOOR_IN = re.compile(r"\bor more\b|\d\+", re.I)
 _FLOOR_AFTER = re.compile(r"^[^,.;]{0,12}\bat least one (?:way|direction)\b", re.I)
-_TURN_LANE = re.compile(r"\bturn(?:ing)?[ -]lanes?\b", re.I)
+_TURN_LANE = re.compile(
+    r"(?<!\bno )(?<!\bwithout )(?<!\bwithout a )(?<!\bnot )\bturn(?:ing)?[ -]lanes?\b", re.I
+)
 _NUM = r"(\d{1,3}(?:,\d{3})+|\d+(?:\.\d+)?k?)"
 _COUNT = re.compile(
     rf"{_NUM}(?:\s*(?:to|-|–)\s*{_NUM})?(\+|\s*or more)?\s*"

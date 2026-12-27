@@ -31,13 +31,13 @@ override files (some 430 MB), so the facts a row was rated from are read as the 
 read them, from what the worker has: the applied rows in the database, then by each row's
 adjustment id the facts files (`fixtures/rated-facts/`, copied into the image for this: the
 rater runs', and the `facts` the override files' own groups state,
-`scripts/analysis/group_facts.py`), then the re-rate agent's own draft for a row it wrote (`RerateDraft.facts`), then an
-own-picks evidence sentence (`rated_facts.from_evidence`); a road panel or Review edit's own
-facts, written at the change (`Override.facts`), come first. A row is compared only where the
-live map applied it (`segment.stress_adjustment_id`), as the rebuild compares. Not done here,
+`scripts/analysis/group_facts.py`), then the re-rate agent's own draft for a row it wrote
+(`RerateDraft.facts`), then an own-picks evidence sentence (`rated_facts.from_evidence`); a
+road panel or Review edit's own facts, written at the change (`Override.facts`), come first. A
+row is compared only where the live map applied it (`segment.stress_adjustment_id`), as the
+rebuild compares. Not done here,
 and left to the rebuild: a way split or merged since it was rated (`rated_facts.follow_rematch`).
-The live
-table's facility is the one its build worked out, so a rule change reaches this check with the
+The live table's facility is the one its build worked out, so a rule change reaches this check with the
 rebuild that applies it. The rebuild's own list stays the
 authority: a road it listed is never listed again here, and a rebuild that writes the queue
 from its report clears this check's listings until the next night's.

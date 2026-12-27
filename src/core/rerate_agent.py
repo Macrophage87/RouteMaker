@@ -34,8 +34,8 @@ read by hand.
 - **Applied.** The owner, 2026-12-22: "Let's have it change when that's the case, but be
   logged". Agreed drafts go on the live map as stress edits with no person (`apply_agreed`),
   unless the road's facts or level changed since, `APPLY_AT_ONCE` to a transaction, until
-  `APPLY_UNTIL_S` into the run (the rest the next night); a beta map update that drops one is answered
-  the next night (`_safety_net`). Each run is posted to Discord (core.rating_feed).
+  `APPLY_UNTIL_S` into the run (the rest the next night); a beta map update that drops one is
+  answered the next night (`_safety_net`). Each run is posted to Discord (core.rating_feed).
   `manage.py rerate_drafts --export` takes them to home.
 - **Cost.** At most `ROADS_PER_NIGHT` roads a night and `MONTH_CAP_USD` a calendar month, both
   our defaults (unmeasured); the spend is counted from each answer's own usage (`PRICES`) and
@@ -673,17 +673,21 @@ def run(
 
 
 def _run(client, get_json, now: datetime, clock, sleep, tally: Tally) -> str:
+    started = clock()
+
+    def late() -> bool:
+        return clock() - started > APPLY_UNTIL_S
+
     if client is None and not closure_agent.credentials():
         # Drafts already agreed still reach the map: applying them asks nothing of Claude.
         tally.off = True
-        line = apply_agreed(now=now, tally=tally)
+        line = apply_agreed(now=now, tally=tally, late=late)
         return f"off: the worker has no Claude credentials; {line}"
     if client is None:
         import anthropic
 
         client = anthropic.Anthropic(timeout=ASK_TIMEOUT_S, max_retries=1)
     get_json = get_json or closure_agent._osm_getter()
-    started = clock()
     schema = stress_edits.live_schema()
     state = _state()
     month = now.strftime("%Y-%m")
@@ -698,9 +702,6 @@ def _run(client, get_json, now: datetime, clock, sleep, tally: Tally) -> str:
 
     # Applied first, so the rating's time budget can never starve it (v0.46.0 review); tonight's
     # own agreed drafts are applied after the rating while time is left.
-    def late() -> bool:
-        return clock() - started > APPLY_UNTIL_S
-
     apply_agreed(schema, now, tally, late)
     done = set(RerateDraft.objects.values_list("key", flat=True))
     roads = survey_roads(schema, now.date(), done) + changed_roads(schema)
@@ -1025,9 +1026,9 @@ def facts_moved(schema: str, draft: RerateDraft) -> list[str]:
     return rated_facts.changes(rated_facts_live.comparable(facts, now["trail"]), now)
 
 
-def _apply(draft: RerateDraft, schema: str, ways: list[int], now: datetime, changed: list[int]):
+def _apply(draft: RerateDraft, schema: str, ways: list[int], now: datetime, edits: list):
     """Apply the draft's level to `ways` as one stress edit with no actor; the edit. Inside
-    `stress_edits.together`, whose list of ways is `changed`. It is
+    `stress_edits.together`, whose list is `edits`. It is
     stamped as it is made, never with `now`, the run's start: a map build that read its
     overrides in between has only later edits replayed on it."""
     step = step_of(draft.level)
@@ -1057,7 +1058,7 @@ def _apply(draft: RerateDraft, schema: str, ways: list[int], now: datetime, chan
         adjustment_id=f"{ADJUSTMENT_PREFIX}{day}-{draft.pk}",
         bump=False,
     ).edit
-    changed.extend(ways)
+    edits.append(edit)
     return edit
 
 
@@ -1169,13 +1170,13 @@ def _safety_net(schema: str, now: datetime, tally: Tally, late) -> None:
     # Only these are read whole: the list grows until the drafts are exported.
     wanted = [pk for pk, edit in applied.items() if edit in undone or edit not in present]
     for drafts in _batches(sorted(wanted), late):
-        with stress_edits.together(schema, _ways_of(drafts)) as changed:
+        with stress_edits.together(schema, _ways_of(drafts)) as edits:
             for draft in drafts:
-                _put_back(draft, schema, now, tally, draft.applied_edit in undone, changed)
+                _put_back(draft, schema, now, tally, draft.applied_edit in undone, edits)
 
 
 def _put_back(
-    draft: RerateDraft, schema: str, now: datetime, tally: Tally, undone: bool, changed: list[int]
+    draft: RerateDraft, schema: str, now: datetime, tally: Tally, undone: bool, edits: list
 ) -> None:
     if undone:
         _replaced(draft, "undone")
@@ -1198,7 +1199,7 @@ def _put_back(
         tally.held["facts moved"] += 1
         return
     try:
-        edit = _apply(draft, schema, missing, now, changed)
+        edit = _apply(draft, schema, missing, now, edits)
     except stress_edits.EditRefused as error:
         log.info("re-rate agent: draft %s not applied again (%s)", draft.pk, error.message)
         tally.held["refused"] += 1
@@ -1237,11 +1238,11 @@ def apply_agreed(
     for drafts in _batches(agreed, late):
         looked += len(drafts)
         applied: list[RerateDraft] = []
-        with stress_edits.together(schema, _ways_of(drafts)) as changed:
+        with stress_edits.together(schema, _ways_of(drafts)) as edits:
             for draft in drafts:
                 if tally.applied + len(applied) >= APPLY_PER_NIGHT:
                     tally.held["the nightly cap"] += 1
-                elif _put_on(draft, schema, now, tally, changed):
+                elif _put_on(draft, schema, now, tally, edits):
                     applied.append(draft)
         # Counted once they are kept: a batch that fails is undone whole.
         tally.applied += len(applied)
@@ -1251,9 +1252,7 @@ def apply_agreed(
     return tally.line()
 
 
-def _put_on(
-    draft: RerateDraft, schema: str, now: datetime, tally: Tally, changed: list[int]
-) -> bool:
+def _put_on(draft: RerateDraft, schema: str, now: datetime, tally: Tally, edits: list) -> bool:
     """Apply one agreed draft; whether it is on the map."""
     if step_of(draft.level) is None or not draft.ways:
         tally.held["not a level"] += 1
@@ -1279,7 +1278,7 @@ def _put_on(
         draft.was = {str(w): getattr(_pinned(w), "value", None) for w in draft.ways}
         draft.save(update_fields=["was"])
     try:
-        edit = _apply(draft, schema, list(draft.ways), now, changed)
+        edit = _apply(draft, schema, list(draft.ways), now, edits)
     except stress_edits.EditRefused as error:
         log.info("re-rate agent: draft %s not applied (%s)", draft.pk, error.message)
         tally.held["refused"] += 1
