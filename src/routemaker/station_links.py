@@ -34,11 +34,17 @@ walkways, is walked too (`rm:platform_walk`), and is no facility. A named way or
 `bicycle=designated` is a trail someone signed and is left alone, as is one longer than
 `WAY_MAX_M`.
 
+And the footways from a ferry's landing (`dock_links`; the owner, 2026-12-27, "Yes, turn it
+into a walk"): the Tangier and Smith Island ferries take bicycles, but their docks reach the
+street only by footways with no bicycle tag. From each end of a ferry that `bicycle=yes`,
+`designated` or `permissive` opens (`takes_bikes`), the same walk to the nearest bicycle-open
+way, over footways up to `WALK_MAX_M` long, since a pier is no sidewalk.
+
 And an escalator (`highway=steps` with `conveying`) is closed to bicycles whatever its
 tags say (`ESCALATOR`): WMATA: "Use the elevators (never escalators)". Upstream opens
 steps to bicycles by class.
 
-Pure: `pipeline.station_links.read_ways_in` reads the extract's ways in, and
+Pure: `pipeline.station_links` reads the extract's ways in and ferry landings, and
 `pipeline.trail_closures` asks `links` with the rebuild's ways.
 """
 
@@ -73,6 +79,7 @@ WAY_MAX_M = 150.0
 PLATFORM_REACH_M = 10.0
 # The bicycle values that open a platform walkway; `designated` is a signed trail.
 PLATFORM_WALK_BICYCLE = frozenset({"yes", "permissive"})
+FERRY_BICYCLE = PLATFORM_WALK_BICYCLE | {"designated"}
 PLATFORM_WALK_HIGHWAY = frozenset({"footway", "path"})
 # A street elevator counts as a way in within this of a station node (about 1,000 ft).
 ELEVATOR_STATION_M = 300.0
@@ -116,6 +123,11 @@ def ways_in(
     return ways + bare
 
 
+def takes_bikes(tags: dict[str, str]) -> bool:
+    """A ferry whose own tag opens it to bicycles."""
+    return tags.get("route") == "ferry" and tags.get("bicycle") in FERRY_BICYCLE
+
+
 class _Grid:
     """Points by a cell about SEED_M across, for the ways in near a node."""
 
@@ -151,6 +163,8 @@ def links(
     ways: Sequence[Placed],
     points: Iterable[tuple[float, float]],
     closed: Set[int] = frozenset(),
+    seed_m: float = SEED_M,
+    way_max_m: float = WAY_MAX_M,
 ) -> dict[int, float]:
     """The footways to open as walk-your-bike links into a station, each with the
     shortest walk (metres) it is part of. `ways` as `sidewalks.links` takes them (only a
@@ -165,7 +179,7 @@ def links(
         return {}
     adjacent: dict[int, list[tuple[int, float, int]]] = defaultdict(list)
     tunnels: set[int] = set()
-    # Each way in's footway nodes within SEED_M, with how far each is from it.
+    # Each way in's footway nodes within `seed_m`, with how far each is from it.
     seeds: dict[int, dict[int, float]] = defaultdict(dict)
     for osm_id, tags, node_ids, coords in ways:
         if osm_id in closed or len(node_ids) < 2 or not is_link_candidate(tags):
@@ -175,13 +189,13 @@ def links(
             for i, (a, b) in enumerate(zip(coords, coords[1:], strict=False))
             if a is not None and b is not None
         ]
-        if sum(m for _i, m in steps) > WAY_MAX_M:
+        if sum(m for _i, m in steps) > way_max_m:
             continue  # a tag opens the whole way: a long one is never a link
         if is_tunnel(tags):
             tunnels.add(osm_id)
         for node, coord in zip(node_ids, coords, strict=False):
             if coord is not None:
-                for way_in, metres in grid.near(coord, SEED_M):
+                for way_in, metres in grid.near(coord, seed_m):
                     seeds[way_in][node] = min(metres, seeds[way_in].get(node, metres))
         for i, step in steps:
             adjacent[node_ids[i]].append((node_ids[i + 1], step, osm_id))
@@ -204,6 +218,17 @@ def links(
             for way in used:
                 found[way] = min(metres, found.get(way, metres))
     return found
+
+
+def dock_links(
+    ways: Sequence[Placed],
+    docks: Iterable[tuple[float, float]],
+    closed: Set[int] = frozenset(),
+) -> dict[int, float]:
+    """The footways to walk from a ferry's landings (`docks`: the ends of the ferries that
+    take bicycles), as `links` finds a station's. Only a footway joined to the landing: one
+    beside it has no way onto the ferry."""
+    return links(ways, docks, closed, seed_m=ON_WAY_IN_M, way_max_m=WALK_MAX_M)
 
 
 State = tuple[int, bool]

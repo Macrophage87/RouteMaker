@@ -9937,6 +9937,14 @@ remap writes `bicycle=dismount`, it is no facility, the map does not draw it, an
 says to walk the bike. The rebuild log's facility line counts them ("walkways at rail
 platforms walked").
 
+**Ferry docks (v0.54.0, with the next map update).** A ferry that OSM tags for bicycles
+(`bicycle=yes`, `designated` or `permissive`) often reaches the street only by a footway with no
+bicycle tag, which is closed: no route reached Tangier or Smith Island. `station_links.dock_links`
+walks the footways from each end of such a ferry to the nearest bicycle-open way, at most 820 ft
+(250 m; our default, the stations' own), as it does a station's (`rm:walk_link`). Only a footway
+joined to the ferry's end counts, so a landing OSM joins to nothing (Reedville's) needs an OSM
+edit. The rebuild log counts them ("footways walked from ferry landings").
+
 **Trailhead parking aisles (v0.12.5, with the next map update).** Valhalla makes every
 parking aisle destination-only (a 600 s penalty to enter), so a trail that starts in a
 parking lot was cut off from the road beside it. The owner reported the Rock Creek Trail

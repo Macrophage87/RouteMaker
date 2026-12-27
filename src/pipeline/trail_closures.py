@@ -27,6 +27,7 @@ walked where a trail or a short link needs one to reach the street.
 
 from __future__ import annotations
 
+import logging
 from collections import Counter
 from collections.abc import Collection, Iterable, Mapping, Sequence, Set
 from dataclasses import dataclass, field
@@ -62,6 +63,8 @@ from .restricted_areas import (
     ways_inside,
 )
 from .variants import Variant
+
+logger = logging.getLogger(__name__)
 
 # The hook for per-park rules (OWNER-DECISIONS 291(6): "Tags now, parks after
 # review"). The general NPS rule (36 CFR 4.30) now closes every unpaved way, and every
@@ -536,31 +539,36 @@ def walk(result: TrailClosures, walked: Set[int]) -> None:
 
 
 def add_station_links(
-    result: TrailClosures, ways: Iterable[Way], ways_in: Iterable[tuple[float, float]]
+    result: TrailClosures,
+    ways: Iterable[Way],
+    ways_in: Iterable[tuple[float, float]],
+    docks: Iterable[tuple[float, float]] = (),
 ) -> None:
-    """Open the footways into Metro and MARC stations as walk-your-bike links
-    (`routemaker.station_links`; the owner, 2026-10-20), after every closure is in
-    `result.reasons` and the ridden sidewalks are found (`add_sidewalk_rides`), and flag
-    them `walk_bike`. A sidewalk the law bars riding on may be part of one: it is walked."""
+    """Open the footways into Metro and MARC stations, and from the ferry landings `docks`, as
+    walk-your-bike links (`routemaker.station_links`; the owner, 2026-10-20, 2026-12-27),
+    after every closure is in `result.reasons` and the ridden sidewalks are found
+    (`add_sidewalk_rides`), and flag them `walk_bike`. A sidewalk the law bars
+    riding on may be part of one: it is walked."""
     ways = list(ways)
     barred = barred_sidewalks(result, ways)
-    found = station_links.links(
-        [
-            (
-                way.osm_id,
-                way.tags,
-                way.node_ids,
-                node_coordinates(way) if sidewalks.is_link_candidate(way.tags) else (),
-            )
-            for way in ways
-        ],
-        ways_in,
-        closed=(set(result.reasons) - barred) | result.destination_only,
-    )
-    walk(result, set(found))
-    # Walked, not ridden: a station's footway is no last-resort sidewalk.
-    result.sidewalk_rides -= set(found)
-    result.sidewalk_links -= set(found)
+    placed = [
+        (
+            way.osm_id,
+            way.tags,
+            way.node_ids,
+            node_coordinates(way) if sidewalks.is_link_candidate(way.tags) else (),
+        )
+        for way in ways
+    ]
+    closed = (set(result.reasons) - barred) | result.destination_only
+    found = set(station_links.links(placed, ways_in, closed=closed))
+    from_docks = set(station_links.dock_links(placed, docks, closed=closed))
+    logger.info("footways walked from ferry landings: %d ways", len(from_docks))
+    found |= from_docks
+    walk(result, found)
+    # Walked, not ridden: a station's or landing's footway is no last-resort sidewalk.
+    result.sidewalk_rides -= found
+    result.sidewalk_links -= found
 
 
 def add_platform_walks(
