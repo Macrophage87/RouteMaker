@@ -2332,6 +2332,10 @@ dialog.go-spot {
   background: var(--bg-soft);
 }
 
+.road-info-more-list {
+  margin-top: 8px;
+}
+
 /* The stress editor (StressEditor.tsx), in the road panel in place of the action row: one
    column, controls at least 44px tall, nothing that scrolls sideways at 375px. */
 .stress-editor h3 {
@@ -2717,11 +2721,6 @@ dialog.go-spot {
 
 .road-info-status {
   margin: 10px 0 0;
-}
-
-.road-info-credit-short {
-  margin: 8px 0 0;
-  font-size: 0.8125rem;
 }
 
 .road-info-body a {
@@ -8833,8 +8832,7 @@ details.fold > summary .icon {
   margin: 0 0 6px;
 }
 
-/* The road panel's "Suggest a change…": the ways to suggest, shown under it. */
-.road-info-suggest[hidden],
+/* The road panel's six 311 problems, shown under Log for 311. */
 .road-info-311[hidden] {
   display: none;
 }

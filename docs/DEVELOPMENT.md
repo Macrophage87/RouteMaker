@@ -9258,7 +9258,8 @@ or "Not allowed, military area", and "Room for: About 160 riders a minute" on th
 only); a line with nothing useful is left out, but bike access is always in Details and sources. A nearby
 station's pages follow, then a closed native `<details>` "Details and sources" with every
 section (a heading each, the figures a description list with the source in words), the
-way's OSM id and distance, and the credit; then the bottom action row (441m), links drawn
+way's OSM id and distance, and the credit; then one **More** button (2026-12-27, the owner:
+"Simplicity should be the default") that shows Add note, Save to Favorites and the action row (441m), links drawn
 as buttons: "Street View" (its privacy note its description) and "Edit in OSM"
 (`https://www.openstreetmap.org/edit?way=ID`, hidden without a way id, its note "Needs an
 OpenStreetMap account. Don't copy from Google Street View."). "Change LTS" is an instance

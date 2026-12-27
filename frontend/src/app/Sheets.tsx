@@ -901,9 +901,9 @@ export interface SuggestSheetProps {
 
 /**
  * Reports (Suggest until 2026-10-21; the owner's choice 6): the one way in to the suggest tools. Each starts from a road on the map
- * (the road panel's "Suggest a change…": a road's level, a junction, a Mass Ride hazard), so this says how
+ * (the road panel's More, Suggest a change: a road's level, a junction, a Mass Ride hazard), so this says how
  * to get there and opens the panel at the map's centre. The 311 checklist (Report311Log.tsx) lists the problems
- * logged from a ride's 311 button or the road panel's Log for 311, by the website that takes them.
+ * logged from a ride's 311 button or the road panel's Log for 311 (in More), by the website that takes them.
  */
 export function SuggestSheet({ nav, roadInfoAtCentre, onReview }: SuggestSheetProps) {
   const [info, setInfo] = useState(false);

@@ -82,3 +82,34 @@ test("an Avoid road, and a path with no facts, keep the reason with the level", 
   inOrder((await card({ ...ROAD, tier: 5, step: 5 })).text(), ["Avoid", WHY, "3 each way"]);
   inOrder((await card({ ...ROAD, tier: 1, step: 1, facts: [] })).text(), ["LTS 1", WHY, "Surface"]);
 });
+
+/** Not behind a closed More. */
+const inView = (el: Element) => el.closest("[hidden]") === null;
+
+test("the card shows Start, End and Stop, and keeps the rest behind More", async () => {
+  const screen = await card(ROAD);
+  const visible = () => [...screen.container.querySelectorAll("button, a")].filter(inView).map((el) => el.textContent);
+  const waits = ["Street View", "Edit in OSM", "Log for 311"];
+  for (const name of ["Set as start", "Set as end", "Add as stop", "More"]) assert.ok(visible().includes(name), name);
+  assert.deepEqual(visible().filter((name) => waits.includes(name)), []);
+  assert.equal(screen.button("More").getAttribute("aria-expanded"), "false");
+  await click(screen.button("More"));
+  assert.equal(screen.button("More").getAttribute("aria-expanded"), "true");
+  assert.deepEqual(visible().filter((name) => waits.includes(name)), waits);
+});
+
+test("a mountain bike trail links to its keeper's page, outside More, in a new tab", async () => {
+  const more = { label: "Rosaryville State Park on MORE", url: "https://more-mtb.org/products/rosaryville-state-park" };
+  const link = [...(await card({ ...ROAD, mtb_trail: true, more })).container.querySelectorAll("a")].find((a) => a.getAttribute("href") === more.url);
+  assert.ok(link && inView(link));
+  assert.match(link.textContent ?? "", /Rosaryville State Park on MORE \(opens in a new tab\)/);
+  assert.equal(link.getAttribute("rel"), "noopener noreferrer");
+});
+
+test("with no start yet, the reason End and Stop share is said once", async () => {
+  const screen = await card(ROAD);
+  assert.equal(screen.text().split("Set a start first.").length, 2);
+  const why = ["Set as end", "Add as stop"].map((name) => screen.button(name).getAttribute("aria-describedby"));
+  assert.equal(why[0], why[1]);
+  assert.equal(document.getElementById(why[0] as string)?.textContent, "Set a start first.");
+});
