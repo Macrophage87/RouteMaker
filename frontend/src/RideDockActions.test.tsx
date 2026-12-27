@@ -2,6 +2,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { render } from "./testSupport/render.ts";
 import { RideDockActions } from "./RideDockActions.tsx";
+import { KNOWN_OPERATORS } from "./lib/bikeshareDocks.ts";
 
 const ANDROID = "Mozilla/5.0 (Linux; Android 14; Pixel 8) Chrome/131.0 Mobile";
 const IPHONE = "Mozilla/5.0 (iPhone; CPU iPhone OS 17_5 like Mac OS X)";
@@ -18,6 +19,7 @@ const BUTTONS: Record<string, string[]> = {
 };
 
 test("at each system's dock the button opens its own app on the rider's phone, or its live map", async () => {
+  assert.deepEqual(Object.keys(BUTTONS).sort(), KNOWN_OPERATORS.map((o) => o.id).sort(), "a new system's link is written out here too");
   const own = Object.getOwnPropertyDescriptor(navigator, "userAgent");
   try {
     for (const [i, phone] of [ANDROID, IPHONE].entries()) {
