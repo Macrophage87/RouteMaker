@@ -117,6 +117,21 @@ test("a bus ridden past the stop: the ride notices by itself, and says so; its n
   await done(page);
 });
 
+test("ridden past the stop when asked for on the way, not only before boarding; the row has the simulated time", async () => {
+  const steps = [step("walk", 600, { text: "Walk 10 min to First Station.", to: "First Station", route_line: true }), vehicle("bus", "D80", { with_bike: true }), step("walk", 600, { text: "Walk 11 min to your destination.", coordinates: [THIRD, GOAL] })];
+  const { page } = await simulateTrip(way([HOME, FIRST], "First Street", { preset: "walk-transit", transit: trip("walk-transit", steps) }), "walk-transit", [HOME, GOAL], undefined, { "routemaker.ride": JSON.stringify({ output: "neither", verbosity: "full", chosen: true }) });
+  await stepsThrough(page, [/D80 toward Eastville/, /Get off at Third Station/]);
+  dom.routemakerSim?.ridePastStop();
+  const row = () => page.container.querySelector(".sim-clock")?.textContent;
+  const before = row();
+  assert.match(before ?? "", /^\d{1,2}:\d\d\s[AP]M$/);
+  // Off the bus, the bike first; then carried past it.
+  await stepsThrough(page, [/Get off here: Third Station\. Take your bike off the rack\./, /You may have passed Third Station/], 8);
+  assert.notEqual(row(), before);
+  await stepsThrough(page, [/Arrived/], 8);
+  await done(page);
+});
+
 test("Pause while waiting stops the time too, and Play goes on from there", async () => {
   const { page } = await simulateTrip(byBike(enter, metro, exit), "bike-transit");
   await stepsThrough(page, [/Red Line toward Eastville/]);
@@ -164,7 +179,10 @@ test("Bikeshare: the walk to the dock, the bike, the ride, the dock and the walk
   const [from, to] = [at(0, 150), at(4000, 150)];
   const share = { bike: "classic", ending: "dock", start: dock("Oak Dock", HOME), end: dock("Elm Dock", THIRD), walk_start: onFoot(from, HOME, "Oak Dock"), walk_end: onFoot(THIRD, to, "your destination"), ride_m: 4000, ride_s: 900, walk_m: 300, walk_s: 220, total_s: 1120, availability: "live", endings: [], steps: [], summary: "Bikeshare.", options: [], notes: [], credit: "" };
   const { page } = await simulateTrip(way([HOME, THIRD], "First Street", { preset: "bikeshare", bikeshare: share }), "bikeshare", [from, to]);
-  await stepsThrough(page, [/Walk .*Oak Dock/, /Take a bike/, /Dock at Elm Dock/, /Walk .*finish/, /Arrived/]);
+  await stepsThrough(page, [/Walk to the bikeshare dock at Oak Dock/, /Take a bike/, /To Elm Dock/, /Dock at Elm Dock/, /Walk .*finish/]);
+  // A walk is left: End ride is a slide till the door.
+  assert.equal(page.all("button", /^Done/).length, 0);
+  await stepsThrough(page, [/Arrived/]);
   await done(page);
 });
 
@@ -179,7 +197,7 @@ test("Bikeshare and Metro: the share bike to the station, docked, the train, and
     step("walk", 220, { text: "Walk 4 min to your destination.", coordinates: [THIRD, at(4000, 300)] }),
   ];
   const { page } = await simulateTrip(way([HOME, at(720)], "First Street", { preset: "bikeshare-transit", transit: trip("bikeshare-transit", steps) }), "bikeshare-transit", [at(0, 80), at(4000, 300)]);
-  await stepsThrough(page, [/Oak Dock/, /Take a bike/, /Elm Dock/, /Red Line toward Eastville/, /Get off at Third Station/, /1 stop left/, /Walk .*(finish|destination)/, /Arrived/]);
+  await stepsThrough(page, [/Oak Dock/, /Take a bike/, /Elm Dock/, /Walk to First Station.*Red Line toward Eastville/, /into the station\..*Red Line toward Eastville/, /Get off at Third Station/, /1 stop left/, /Walk .*(finish|destination)/, /Arrived/]);
   await done(page);
 });
 
