@@ -158,6 +158,10 @@ def test_the_acknowledgements_credit_every_source_the_map_credits() -> None:
         "PennDOT",
         "DelDOT",
         "WVDOH",
+        # The new map's (v0.53.0): New Jersey's counts and two Florida counties' speeds.
+        "NJDOT",
+        "Lee County",
+        "Sarasota County",
         # The NCR road centerlines (v0.40.0, `pipeline.nps_roads`).
         "National Park Service",
         # The Campsites layer (v0.48.0).

@@ -4522,8 +4522,8 @@ With Southwest Florida on:
 - The same run takes Lee and Sarasota counties' street files, for speeds the state's layer lacks:
   `--fl-county .../lee-road-centerlines.geojson --fl-county .../sarasota-streets.geojson`
   (docs/SOURCES.md, "Lee and Sarasota county street files"). `roadway.json` is written whole, so a
-  run without them drops them. Once a map built with them is live, credit both counties in
-  `frontend/src/lib/credits.json`.
+  run without them drops them. Both counties are credited in `frontend/src/lib/credits.json`
+  since v0.53.0.
 - `fetch_basemap.sh` and `import_photon.sh`, run with the same `RM_COVERAGE_AREAS`, take
   both boxes (the base map as one MultiPolygon region), and the place layers
   (`refresh_places.py`) keep points in either area.

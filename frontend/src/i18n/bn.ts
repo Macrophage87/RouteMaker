@@ -1522,7 +1522,7 @@ export const CATALOG: Readonly<Record<string, string>> = {
   "No route joins these points. Try moving a point or another ride type.": "এই বিন্দুগুলো জোড়ার কোনো পথ নেই। একটি বিন্দু সরান, বা অন্য সফরের ধরন চেষ্টা করুন।",
   "Planner busy": "পরিকল্পক ব্যস্ত",
   "Try again in a moment.": "এক মিনিট পরে চেষ্টা করুন।",
-  "RouteMaker covers DC, Maryland, Delaware, Virginia, West Virginia, Pittsburgh and Southwest Florida.": "RouteMaker DC, মেরিল্যান্ড, ডেলাওয়্যার, ভার্জিনিয়া, পশ্চিম ভার্জিনিয়া, পিটসবার্গ আর দক্ষিণ-পশ্চিম ফ্লোরিডায় আছে।",
+  "RouteMaker covers DC, Maryland, Delaware, Virginia, West Virginia, most of Pennsylvania, South Jersey and Southwest Florida.": "RouteMaker DC, মেরিল্যান্ড, ডেলাওয়্যার, ভার্জিনিয়া, পশ্চিম ভার্জিনিয়া, পেনসিলভানিয়ার বেশির ভাগ, দক্ষিণ নিউ জার্সি আর দক্ষিণ-পশ্চিম ফ্লোরিডায় আছে।",
   "Nothing found. Check the spelling, or try a street address.": "কিছু পাওয়া যায়নি। বানান দেখুন বা রাস্তার ঠিকানা চেষ্টা করুন।",
   "Zoom in": "জুম ইন",
   "Zoom out": "জুম আউট",

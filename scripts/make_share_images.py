@@ -36,9 +36,9 @@ TEXT = (31, 41, 51)
 QUIET = (75, 85, 99)
 TAGLINE = (
     "Bike route planning tool for DC,",
-    "Maryland, Delaware, Virginia,",
-    "West Virginia, Pittsburgh",
-    "and Southwest Florida",
+    "Maryland, Delaware, Virginia, West",
+    "Virginia, most of Pennsylvania,",
+    "South Jersey and Southwest Florida",
 )
 
 

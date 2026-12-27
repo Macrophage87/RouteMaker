@@ -426,7 +426,9 @@ whole text. A sentence that says a station is closed or service is cut always sh
 <li><strong>The rest of a transit trip in Go</strong> is folded shut: <strong>Trips</strong> (the other ways, with their
 lines and minutes) and <strong>All steps</strong> (the waits, stops and turns). Plan shows them open.</li>
 <li><strong>Bikeshare options in Go</strong> are the docks to start from, lettered as on the map: each has its total time,
-the walk with the bikes there now, and the ride's time and distance. "Estimate" marks one not yet routed; tap it to
+the walk with the bikes there now, and the ride's time and distance. Where we have no live counts, a note says so instead. On an e-bike, Capital
+Bikeshare may add one that leaves the bike at your destination, outside a dock, for an extra fee
+(<a href="/about/ride-types.html#transit">Bikeshare</a>). "Estimate" marks one not yet routed; tap it to
 plan it. Walking being quicker, bike counts that may be out of date and a long walk are said above the options.</li>
 <li><strong>Ride types:</strong> <strong>Ride type</strong> in Go opens the everyday types and your starred ones on one
 screen; tap one to use it. <strong>More rides</strong> has the rest, search and the stars. <strong>Settings</strong> has the
@@ -736,7 +738,7 @@ it is kept private.</li>
 opens a map to tap: the areas, the long routes and what is on the phone, each to download, update or delete. Maps overlap; what two of them
 share is downloaded once. With no signal, a ride finds its way back to the route
 anywhere on a downloaded map, and Go plans a new route there too, shown as an <strong>Offline route</strong>: planned
-on the phone, it does not know closures or traffic lights, and goes by each stretch's stress alone; from the next map update it counts hard junctions too. It
+on the phone, it does not know closures or traffic lights, but it counts hard junctions. It
 is planned again on the server once there is a signal. Go plans it only when the planner cannot be reached, for a bike
 of your own from place to place, at the ride type's own settings (not transit, a share bike, a loop, a set
 distance, or a moved stress slider or load). With no signal, the search finds
@@ -1341,8 +1343,9 @@ keep it), and <strong>Ride to
 the nearest dock</strong> finds the closest dock with room, or the one that adds least to the ride.
 Stopping by a dock for a while marks the bike as docked; <strong>Restart the time</strong> starts the
 count again. At the last dock the button stays until you have walked about
-300 ft [90 m] away, for a dock found full. The ride also checks the planned docks' live counts about once a minute, and as you
-set off and near each dock. On the walk to the first
+300 ft [90 m] away, for a dock found full. Where the bikeshare has live counts (Capital Bikeshare, POGOH, Indego), the ride
+also checks the planned docks about once a minute, and as you set off and near each dock. Elsewhere, press
+<strong>Dock not working</strong> if there is no bike or no space. On the walk to the first
 dock, the card shows how many bikes of your kind are left; if it runs out of your kind of bike, the trip is planned again from a dock that has one. On the way to the
 last dock, if it fills up, the ride ends at the dock with room nearest to that one instead and the walk on starts from there.
 Each is said and shown once.
@@ -1533,8 +1536,8 @@ stands.</li>
 <li><strong>Rail stations</strong>: Metro, MARC, the other rail systems' stations from zoom 10 and bus stops from zoom 16, with closed stations struck through and elevator
 outages on the station icons. A MARC station's card gives the next scheduled train each way, and names its line,
 such as Penn Line. Other rail stations are diamonds in their lines' colors; bus stops show a bus. Commuter bus stops are violet and show only fully zoomed in.
-Tap one for its times and whether bikes may board (bus stops: with a transit ride type). Live arrivals show where the agency publishes them, marked live. MARC and VRE cards have a <strong>Timetable</strong> of today's
-remaining trains.</li>
+Tap one for its times and whether bikes may board (bus stops: with a transit ride type). Live arrivals show where the agency publishes them, marked live. Commuter rail cards, such as MARC, VRE and SEPTA Regional Rail, have a
+<strong>Timetable</strong> of today's remaining trains.</li>
 <li><strong>Bikeshare and e-bikes</strong>: docks, with the bikes, e-bikes and room at each, from each
 system's live feed <span class="cite">(<a href="#ref-15" aria-label="Source 15">15</a>)</span>: Capital Bikeshare, POGOH in Pittsburgh and Indego in Philadelphia. Other
 cities' docks show without counts.</li>
@@ -1555,7 +1558,7 @@ road (LTS 3 or higher) crossing it, no sharp turn, and flat or uphill. Bollards 
 counted. A path or unpaved way that winds in a run of tight bends is left out (our default); a gentle curve, or a
 paved road, is not. A stretch lying mostly along a longer one ridden the same way (a loop road's
 sidepath) is left out, the longer kept. The pink deepens with the minutes, from pink through magenta to plum (pink to lavender on the dark map), in
-five bands the key lists: 3 to 5, 5 to 8, 8 to 12, 12 to 20 and 20 or more. Arrows mark one that holds one way only. There are 59,208 stretches in all (measured on the map built December 25, 2026).
+five bands the key lists: 3 to 5, 5 to 8, 8 to 12, 12 to 20 and 20 or more. Arrows mark one that holds one way only. There are 80,964 stretches in all (measured on the map built December 27, 2026).
 LTS 4 and Avoid roads are never one. With it on, <strong>Show intervals from</strong> picks 3, 5, 8, 12 or 20 minutes (our defaults),
 kept on this device. With a mouse, resting on a stretch shows a card: its length, rise and grade, about how many
 minutes, given as a rough guess with the speed it assumes (18 mph on the flat, slower up a climb; real speed
@@ -1592,7 +1595,7 @@ the map: big parks such as Rock Creek Park from further out, cemeteries, smaller
 <li><strong>Wilderness areas</strong> are tinted green-gray with a dashed edge and named with "No bikes". Federal law
 bars bikes there, except on the few routes a national park opens, such as Old Ingraham Highway in the Everglades.</li>
 <li><strong>Ghost bikes</strong>: white bikes, close in, where cyclists were killed. An outline means the bike may be
-gone. Tap for the name, a few words and any news.</li>
+gone. Tap for the name, a few words and any news; during a ride, only the name.</li>
 </ul>
 <h3>Finding things on the map</h3>
 <ul>
@@ -1633,7 +1636,7 @@ panel and in Where am I?. A mile with no post is marked too.</li>
 sources), walk your bike, or what to watch for.</li>
 <li><strong>The level</strong>, large and in the map's own color ("LTS 3, For experienced cyclists").</li>
 <li><strong>Bike lane:</strong> protected, painted, separate or none. "None" means a source says so; "Not known" means
-our sources don't say. From the next map update: None, buffers, one-side lanes, sharrows and shoulders too.</li>
+our sources don't say. Buffers, one-side lanes, sharrows and shoulders are named too.</li>
 <li><strong>What the level rests on:</strong> one line per fact: lanes, speed limit and cars a day. An estimate says "estimated". A road nobody counted shows an estimate, marked as one. Each line's (i) gives its source (and year, where the record has one).</li>
 <li><strong>Bus lane</strong>, and whether bikes may use it; in DC, <strong>pavement</strong> from DDOT's survey. Neither
 changes the level.</li>
@@ -1660,7 +1663,7 @@ other apps. <strong>My routes</strong> lists what you have saved.</p>
 <div class="fig-scroll fig-wide" tabindex="0" role="group" aria-label="Diagram, scrolls sideways on a narrow screen">
 <svg viewBox="0 0 760 286" role="img" aria-labelledby="fig-use-save-t fig-use-save-d" focusable="false" style="min-width:547px">
 <title id="fig-use-save-t">Where a route can go</title>
-<desc id="fig-use-save-d">From a route you can: Save route, to My routes, up to 200 with versions; Keep for offline, up to 10 on this device; Share it as a link, a ride link or an image; Export it as GPX, FIT, TCX, a PDF or a lock-screen image; or Send to Garmin or Send to Wahoo.</desc>
+<desc id="fig-use-save-d">From a route you can: Save route, to My routes, up to 200 with versions; Keep for offline, up to 10 on this device; Share it as a link, a ride link, an image or embed code; Export it as GPX, FIT, TCX, a PDF or a lock-screen image; or Send to Garmin or Send to Wahoo.</desc>
 <defs><marker id="ah-use-save" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path class="ah" d="M0,0 L10,5 L0,10 z"/></marker></defs>
 <rect class="bxa" x="10" y="115" width="150" height="50" rx="6"/>
 <text class="tb" x="85.0" y="144.5" text-anchor="middle">Your route</text>
@@ -1675,7 +1678,7 @@ other apps. <strong>My routes</strong> lists what you have saved.</p>
 <path class="ar" d="M162,140 L238,119" marker-end="url(#ah-use-save)"/>
 <rect class="bx" x="240" y="100" width="170" height="38" rx="6"/>
 <text class="tb" x="325.0" y="123.5" text-anchor="middle">Share</text>
-<text class="ts" x="422" y="124" text-anchor="start">a link, a ride link, or an image</text>
+<text class="ts" x="422" y="124" text-anchor="start">a link, a ride link, an image or embed code</text>
 <path class="ar" d="M162,140 L238,165" marker-end="url(#ah-use-save)"/>
 <rect class="bx" x="240" y="146" width="170" height="38" rx="6"/>
 <text class="tb" x="325.0" y="169.5" text-anchor="middle">Export</text>
@@ -1693,7 +1696,7 @@ other apps. <strong>My routes</strong> lists what you have saved.</p>
 <div class="fig-narrow">
 <svg viewBox="0 0 320 562" role="img" aria-labelledby="fig-use-save-n-t fig-use-save-n-d" focusable="false">
 <title id="fig-use-save-n-t">Where a route can go</title>
-<desc id="fig-use-save-n-d">From a route you can: Save route, to My routes, up to 200 with versions; Keep for offline, up to 10 on this device; Share it as a link, a ride link or an image; Export it as GPX, FIT, TCX, a PDF or a lock-screen image; or Send to Garmin or Send to Wahoo.</desc>
+<desc id="fig-use-save-n-d">From a route you can: Save route, to My routes, up to 200 with versions; Keep for offline, up to 10 on this device; Share it as a link, a ride link, an image or embed code; Export it as GPX, FIT, TCX, a PDF or a lock-screen image; or Send to Garmin or Send to Wahoo.</desc>
 <defs><marker id="ah-use-save-n" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path class="ah" d="M0,0 L10,5 L0,10 z"/></marker></defs>
 <rect class="bxa" x="10" y="8" width="300" height="40" rx="6"/>
 <text class="tb" x="160.0" y="33.5" text-anchor="middle">Your route</text>
@@ -1708,8 +1711,9 @@ other apps. <strong>My routes</strong> lists what you have saved.</p>
 <text class="ts" x="176.0" y="204.5" text-anchor="middle">up to 10, on this device</text>
 <path class="ar" d="M24,189 L40,189" marker-end="url(#ah-use-save-n)"/>
 <rect class="bx" x="42" y="234" width="268" height="74" rx="6"/>
-<text class="tb" x="176.0" y="266.5" text-anchor="middle">Share</text>
-<text class="ts" x="176.0" y="286.5" text-anchor="middle">a link, a ride link, or an image</text>
+<text class="tb" x="176.0" y="256.5" text-anchor="middle">Share</text>
+<text class="ts" x="176.0" y="276.5" text-anchor="middle">a link, a ride link,</text>
+<text class="ts" x="176.0" y="296.5" text-anchor="middle">an image or embed code</text>
 <path class="ar" d="M24,271 L40,271" marker-end="url(#ah-use-save-n)"/>
 <rect class="bx" x="42" y="316" width="268" height="74" rx="6"/>
 <text class="tb" x="176.0" y="338.5" text-anchor="middle">Export</text>

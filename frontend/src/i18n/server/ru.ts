@@ -286,6 +286,7 @@ export const SERVER: Readonly<Record<string, string>> = {
   "E-bikes up to 50 lb (23 kg) only.": "Электровелосипеды только до 50 lb (23 kg).",
   "E-bikes up to 50 lb (23 kg) only, in the last car.": "Электровелосипеды только до 50 lb (23 kg), в последнем вагоне.",
   "E-bikes up to 55 lb (25 kg) only.": "Электровелосипеды только до 55 lb (25 kg).",
+  "E-bikes up to 750 W and 28 mph (45 km/h), UL-listed battery only.": "Электровелосипеды только до 750 W и 28 mph (45 km/h), с батареей, сертифицированной UL.",
   "No dock within {distance} of the destination has a free slot right now. Move the destination.": "Ни на одной станции в пределах {distance} от пункта назначения сейчас нет свободного места. Переместите пункт назначения.",
   "No bikeshare dock is within {distance} of the destination. Move the destination.": "В пределах {distance} от пункта назначения нет станций. Переместите пункт назначения.",
   "No dock within {distance} of the start has a classic bike right now. Try the other bike type, or move the start.": "Ни на одной станции в пределах {distance} от старта сейчас нет обычного велосипеда. Попробуйте другой тип велосипеда или переместите старт.",

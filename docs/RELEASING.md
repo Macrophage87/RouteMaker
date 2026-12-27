@@ -74,6 +74,7 @@ procedure"). A normal release takes about an hour. The owner is asked once.
    needed, except with `--map`: a dropped connection never leaves the site down, but with `--map`
    it rolls the deploy back (docs/BETA-RUNBOOK.md, ship-held).
    **Then try it.** Once the beta serves the new version, one agent does "The try-out" below.
+   Then "Clean up the beta".
 7. **A map.** A mistake on some of its roads does not stop it: spot fix it on the machine serving
    the map, the home PC or the beta (docs/OPERATIONS.md, "A mistake found in a finished map: stop, or
    spot fix"). The data pull request that follows a map build adds the
@@ -82,7 +83,7 @@ procedure"). A normal release takes about an hour. The owner is asked once.
    GitHub and posts the notes to the changelog, linked to each other (docs/BETA-RUNBOOK.md, "Map
    releases").
 8. **After.** Merge main into the next release branch. Once a map
-   swap on the beta is confirmed, raise `MAP_RELEASE` in `docs/generator/common.py` (or set
+   swap on the beta is confirmed (or in the release itself, when its map ships with it), raise `MAP_RELEASE` in `docs/generator/common.py` (or set
    `DOCS_MAP_RELEASE`) to that map's release and rebuild the help pages, so "From the next map
    update" sentences it carries are said plainly.
 
@@ -117,6 +118,22 @@ these ten:
 It archives every route it made and saves
 `/mnt/project-files/releases/vX.Y.Z/review/try-out.md`: what it did, what it saw, what it couldn't
 try. A rider-facing bug goes into the next release, or a patch if it is serious.
+
+## Clean up the beta, after each try-out
+
+The owner, 2026-12-27: "make sure to delete anything that isn't needed on beta after it ships. It
+should have a cleanup step." After the try-out passes, the owner is happy and one nightly backup
+has run, he pastes a page of its own to the Claude on the beta. Never part of the install.
+
+- **Goes:** graph builds no `current` or `previous` link names, the map's download, databases left
+  from an earlier swap, RouteMaker's images older than the last release.
+- **Stays:** the live map and one step back, every backup and Docker volume, and other projects'
+  things. No `prune` commands.
+- It lists first and deletes only that list, after the smoke tests; sudo is one line of the owner's.
+- S3 is cheaper than the beta's drive, but its bucket deletes a map run after 14 days. Lengthen
+  that rule first if an old map must be kept.
+
+Start from the last release's page, `/mnt/project-files/releases/vX.Y.Z/review/cleanup-step.md`.
 
 ## Is it working?
 

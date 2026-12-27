@@ -1522,7 +1522,7 @@ export const CATALOG: Readonly<Record<string, string>> = {
   "No route joins these points. Try moving a point or another ride type.": "Okenn wout pa konekte pwen sa yo. Eseye deplase yon pwen oswa yon lòt tip woulib.",
   "Planner busy": "Planifikatè a okipe",
   "Try again in a moment.": "Eseye ankò nan yon ti moman.",
-  "RouteMaker covers DC, Maryland, Delaware, Virginia, West Virginia, Pittsburgh and Southwest Florida.": "RouteMaker kouvri DC, Maryland, Delaware, Vijini, Vijini Oksidantal, Pittsburgh ak Sidwès Florid.",
+  "RouteMaker covers DC, Maryland, Delaware, Virginia, West Virginia, most of Pennsylvania, South Jersey and Southwest Florida.": "RouteMaker kouvri DC, Maryland, Delaware, Vijini, Vijini Oksidantal, pifò nan Pennsilvani, sid New Jersey ak Sidwès Florid.",
   "Nothing found. Check the spelling, or try a street address.": "Anyen pa jwenn. Tcheke òtograf la, oswa eseye yon adrès.",
   "Zoom in": "Rapwoche",
   "Zoom out": "Elwaye",

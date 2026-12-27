@@ -697,6 +697,24 @@ def test_a_trip_after_midnight_dated_the_new_day_is_planned_and_on_the_card(tmp_
     )
 
 
+def test_a_line_offered_after_midnight_is_not_said_to_have_no_service(tmp_path) -> None:
+    # The 12:05 am trip is the new day's (Wednesday the 16th's), asked for either side of midnight.
+    built, _report = _one_bus(tmp_path, {"17": [("A", "00:05", 0, 0), ("B", "00:11", 0, 0)]})
+    built["systems"][0]["idle_notes"] = True
+    schedule = transit.parse(built)
+    a, b = ([-76.8, 39.2], [-76.8, 39.215])
+    for when in (datetime(2026, 12, 15, 23, 50), datetime(2026, 12, 16, 0, 2)):
+        plan = transit.plan_walk_transit(
+            schedule, a, b, when.replace(tzinfo=transit.ZONE), NoWalks()
+        )
+        assert any(leg.transit for o in plan.options for leg in o.legs), when
+        assert not [note for note in plan.notes if "no service" in note], when
+    # Gone at 1 am: said.
+    late = datetime(2026, 12, 16, 1, 0, tzinfo=transit.ZONE)
+    notes = transit.plan_walk_transit(schedule, a, b, late, NoWalks()).notes
+    assert any("no service at this time" in note for note in notes)
+
+
 def test_every_area_a_system_waits_for_is_one_of_the_maps() -> None:
     # A misspelled one would hide its system for good.
     waiting = {s["area"] for s in json.loads(SYSTEMS.read_text())["systems"] if "area" in s}
