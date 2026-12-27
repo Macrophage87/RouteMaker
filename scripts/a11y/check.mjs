@@ -5018,7 +5018,7 @@ if (mine(8)) {
   const box = await p.eval("(() => { const s = document.getElementById('__share'); if (!s) return null; const r = s.getBoundingClientRect(); return { w: r.width, h: r.height }; })()");
   check("share: a choice named Share route under the route's one Share, 44 px or more each way", ax?.role === "button" && ax?.name === "Share route" && box && box.w >= 44 && box.h >= 44, JSON.stringify({ ax, box }));
   // How long the link is kept is chosen only when signed in since e9bef8d6 ("Limit shared routes: owner-only keepings"):
-  // under the choices (Share ride, Share live, Share as image, For a website after Share route), signed in only.
+  // under the choices (Share ride, Share live, Share as image, Copy embed code after Share route), signed in only.
   const tabOrder = async (page) => {
     await page.eval("document.getElementById('__share').focus(); true");
     const order = [];
@@ -5034,7 +5034,7 @@ if (mine(8)) {
   await sleep(200);
   const signedIn = await tabOrder(q);
   await q.close();
-  check("share: after Share route come Share ride, Share live, Share as image and the website choice, then how long the link is kept (signed in; signed out there is no such choice)",
+  check("share: after Share route come Share ride, Share live, Share as image and Copy embed code, then how long the link is kept (signed in; signed out there is no such choice)",
     JSON.stringify(signedIn.order) === JSON.stringify(["ride", "live", "image", "embed", "keep"]) && JSON.stringify(signedOut.order.slice(0, 4)) === JSON.stringify(["ride", "live", "image", "embed"]) && !signedOut.order.includes("keep") && !signedOut.keep,
     JSON.stringify({ signedIn, signedOut }));
   await p.eval("document.getElementById('__share').focus(); true");
