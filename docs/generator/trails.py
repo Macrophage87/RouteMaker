@@ -1021,7 +1021,7 @@ MAP_LAYERS = f"""<h2 id="layers">Layers each ride type turns on</h2><!--open-->
 </tbody>
 </table>
 </div>
-<p>Pick a ride type and its layers come on. Simple, Trails, Training, Sightseeing or layers you saved stay as they are.
+<p>Pick a ride type and its layers come on. Simple, Trails, Training, Sightseeing or layers you saved stay as they are, unless you saved your own for that ride type.
 Change a switch and your mix becomes My layers, one tap away after you change ride type. In Plan, save your own layers for
 a ride type: see <a href="/about/using.html#layers">Layers</a>. The Mass Ride map has its own switches. {c("rm_mtb_plan")}</p>
 <p>Trails, climbs and topo lines are under Layers, Choose layers, Trails and terrain (in Go and Plan, Trails, terrain and training, where

@@ -29,7 +29,7 @@ const WithRide = planScoped(function WithRide({ preset, words }: { preset: Prese
 });
 
 /** One name box with its button and Cancel; `problem` says in a line why a name cannot be used. `focus`: it is what opened. */
-const NameForm = planScoped(function NameForm({ start = "", focus = true, submit, problem, onName, onCancel }: { start?: string; focus?: boolean; submit: (name: string) => string; problem: (name: string) => string | null; onName: (name: string) => void; onCancel: () => void }) {
+const NameForm = planScoped(function NameForm({ label, start = "", focus = true, submit, problem, onName, onCancel }: { label?: string; start?: string; focus?: boolean; submit: (name: string) => string; problem: (name: string) => string | null; onName: (name: string) => void; onCancel: () => void }) {
   const [name, setName] = useState(start);
   const [said, setSaid] = useState("");
   const input = useRef<HTMLInputElement>(null);
@@ -53,7 +53,7 @@ const NameForm = planScoped(function NameForm({ start = "", focus = true, submit
         input.current?.focus();
       }}
     >
-      <label htmlFor={id}>{t("Name")}</label>
+      <label htmlFor={id}>{label ?? t("Name")}</label>
       <input
         id={id}
         ref={input}
@@ -90,6 +90,7 @@ const SaveNamed = planScoped(function SaveNamed({ layers, onDone }: { layers: La
   const full = t("Save up to {max}. Delete one first.", { max: MAPS_MAX });
   return (
     <NameForm
+      label={t("Or save under a name")}
       focus={false}
       submit={(name) => {
         const same = mapNamed(saved, name);
@@ -189,7 +190,7 @@ const EditMaps = planScoped(function EditMaps({ chosen, choose, toGroup }: { cho
 export const PlanMaps = planScoped(function PlanMaps({ views, open, choose, group }: { views: MapViews; open: boolean; choose: (view: ViewId, quiet?: boolean) => void; group: RefObject<HTMLElement | null> }) {
   const { chosen, saved, rides, layers, preset, bikeshare } = views;
   const [form, setForm] = useState<"save" | "edit" | null>(null);
-  const [said, setSaid] = useState<{ preset: PresetId; reset: boolean } | null>(null);
+  const [said, setSaid] = useState<{ reset: boolean } | null>(null);
   const saveRef = useRef<HTMLButtonElement>(null);
   const firstRef = useRef<HTMLButtonElement>(null);
   const canSave = !sameLayers(layers, builtInLayers("standard", preset, rides), bikeshare);
@@ -199,6 +200,7 @@ export const PlanMaps = planScoped(function PlanMaps({ views, open, choose, grou
     if (!open || chosen !== "standard") setSaid(null);
     if (!open || !canSave) setForm((was) => (open && was === "edit" ? was : null));
   }, [open, canSave, chosen]);
+  useEffect(() => setSaid(null), [preset]);
   useEffect(() => {
     if (saving) firstRef.current?.focus();
   }, [saving]);
@@ -210,7 +212,7 @@ export const PlanMaps = planScoped(function PlanMaps({ views, open, choose, grou
     rideLayers.set(withRideLayers(rides, preset, next, bikeshare));
     setForm(null);
     choose("standard", true);
-    setSaid({ preset, reset: next === null });
+    setSaid({ reset: next === null });
     toChosen();
   };
   /** The name box goes: the focus to the saved set's button, or back to Save layer settings. */
@@ -225,7 +227,7 @@ export const PlanMaps = planScoped(function PlanMaps({ views, open, choose, grou
     <>
       {/* Always in the page, so it is heard. */}
       <p className="hint map-said" role="status">
-        {said?.preset === preset && <WithRide preset={preset} words={(name) => (said.reset ? t("{name} is reset.", { name }) : t("Saved for {name}.", { name }))} />}
+        {said && <WithRide preset={preset} words={(name) => (said.reset ? t("{name} is reset.", { name }) : t("Saved for {name}.", { name }))} />}
       </p>
       {(canSave || reset || saved.length > 0 || editing) && (
         <div className="map-view-actions">

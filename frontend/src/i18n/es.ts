@@ -3688,6 +3688,7 @@ export const ES: Readonly<Record<string, string>> = {
   "Save layer settings": "Guardar ajustes de capas",
   "Edit saved layers": "Editar capas guardadas",
   "Use for {name}": "Usar para {name}",
+  "Or save under a name": "O guardar con un nombre",
   "Saved for {name}.": "Guardado para {name}.",
   "Reset {name}": "Restablecer {name}",
   "{name} is reset.": "Se restableció {name}.",

@@ -3,7 +3,7 @@
  * they want it"): "Show on the map", one button a view (lib/mapViews.ts), the ride type's own first, and "Choose layers",
  * the fold every section is in. Plan can also save layers and edit the saved ones (MyMaps.tsx, loaded on first use).
  */
-import { useId, useRef, useState, type ReactNode } from "react";
+import { useEffect, useId, useRef, useState, type ReactNode } from "react";
 import { Icon } from "../Icon.tsx";
 import { t } from "../lib/i18n.ts";
 import { BUILT_IN, MINE, savedView, viewName, type ViewId } from "../lib/mapViews.ts";
@@ -19,6 +19,8 @@ export const PlanMaps = later(() => import("./MyMaps.tsx").then((m) => m.PlanMap
 export const ViewButtons = planScoped(function ViewButtons({ views, edit, open }: { views: MapViews; edit: boolean; open: boolean }) {
   const { chosen, saved, mine, preset, pick } = views;
   const [picked, setPicked] = useState<ViewId | null>(null);
+  // A new ride type: what was said of the last one is over.
+  useEffect(() => setPicked(null), [preset]);
   const group = useRef<HTMLDivElement>(null);
   const id = useId();
   const choices: Array<[ViewId, string]> = [...BUILT_IN.map((view): [ViewId, string] => [view, view === "standard" ? presetSaid(preset) : viewName(view)]), ...saved.map((map): [ViewId, string] => [savedView(map.id), map.name])];

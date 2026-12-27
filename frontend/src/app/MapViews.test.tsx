@@ -111,12 +111,12 @@ test("Plan: layers used for a ride type are its default, said and focused; picki
   await click(screen.button("Save layer settings"));
   await frame();
   assert.equal(document.activeElement, screen.button("Use for Gravel"));
-  assert.equal(screen.all("textbox", "Name").length, 0, "a name is for My layers alone");
+  assert.equal(screen.all("textbox", "Or save under a name").length, 0, "a name is for My layers alone");
   await click(screen.button("Cancel"));
   await act(async () => change({ campsites: true }));
   await click(screen.button("Save layer settings"));
   await frame();
-  assert.ok(screen.get("textbox", "Name"));
+  assert.ok(screen.get("textbox", "Or save under a name"));
   await click(screen.button("Use for Gravel"));
   await frame();
   assert.equal(chosen(screen), "Ride type Gravel");
@@ -170,7 +170,7 @@ test("Plan: My layers is saved under a name, which is then chosen and focused; a
   await act(async () => change({ campsites: true }));
   await click(screen.button("Save layer settings"));
   await frame();
-  const box = () => screen.get("textbox", "Name") as HTMLInputElement;
+  const box = () => screen.get("textbox", "Or save under a name") as HTMLInputElement;
   assert.equal(document.activeElement?.textContent, "Use for Everyday");
   await typeIn(box(), "Trails");
   await click(screen.button("Save"));
@@ -264,11 +264,11 @@ test("at ten maps a new name asks for one to be deleted; the same name still rep
   await act(async () => change({ campsites: true }));
   await click(screen.button("Save layer settings"));
   await frame();
-  await typeIn(screen.get("textbox", "Name") as HTMLInputElement, "One more");
+  await typeIn(screen.get("textbox", "Or save under a name") as HTMLInputElement, "One more");
   await click(screen.button("Save"));
   assert.match(screen.text(), /Save up to 10\. Delete one first\./);
   assert.equal(maps.now().length, 10);
-  assert.ok(await (async () => (await typeIn(screen.get("textbox", "Name") as HTMLInputElement, "map 3"), screen.button("Replace Map 3")))());
+  assert.ok(await (async () => (await typeIn(screen.get("textbox", "Or save under a name") as HTMLInputElement, "map 3"), screen.button("Replace Map 3")))());
 });
 
 test("Choose layers is one closed row with how many are on; the Mass Ride map has the sections alone", async () => {
@@ -283,4 +283,22 @@ test("Choose layers is one closed row with how many are on; the Mass Ride map ha
   await screen.rerender(<ChooseLayers fold={false} on={3}><p>Every switch</p></ChooseLayers>);
   assert.equal(screen.container.querySelector("button"), null);
   assert.equal(shown(inside), true, "the same sections, still open where they were");
+});
+
+test("what was said of one ride type is not said again after another", async () => {
+  const screen = await render(<Page edit first="gravel" />);
+  await frame();
+  await act(async () => change({ metro: true }));
+  await click(screen.button("Save layer settings"));
+  await frame();
+  await click(screen.button("Use for Gravel"));
+  await frame();
+  assert.match(screen.text(), /Saved for Gravel\./);
+  await act(async () => pickRide("tandem"));
+  await act(async () => pickRide("gravel"));
+  assert.doesNotMatch(screen.text(), /Saved for Gravel\./);
+  await click(screen.button("Ride type Gravel"));
+  assert.match(screen.text(), /Gravel is on\./);
+  await act(async () => pickRide("tandem"));
+  assert.doesNotMatch(screen.text(), /is on\./);
 });
