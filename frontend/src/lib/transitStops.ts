@@ -89,7 +89,7 @@ export const TROLLEY_ICON_PX = 18;
 /** A stop a bike may not board at: its icon, and its name, this opaque; the name still 4.5:1 or more on the light map. */
 export const FADED_ICON = 0.4;
 /** A trolley's own stop, less faint: at 0.4 its drawing is lost on the streets under it. */
-export const FADED_TROLLEY = 0.8;
+export const FADED_TROLLEY = 0.85;
 export const FADED_NAME = 0.7;
 
 /** One stop as the API gives it. */
@@ -325,7 +325,6 @@ export function stopFeatures(stops: readonly MapStop[], drawn: readonly Station[
       continue;
     }
     if (stop.ferry) saw(DOCK_ICON);
-    if (stop.street) saw(TROLLEY_ICON);
     const colors = stop.bus || stop.ferry ? [] : lineColours(stop.colors);
     const near = stop.bus || stop.ferry ? undefined : rail
       .filter((s) => s.systems[0] !== stop.system && haversineM(s.station.point, point) <= SAME_STATION_M)
@@ -358,6 +357,7 @@ export function stopFeatures(stops: readonly MapStop[], drawn: readonly Station[
       properties: { kind: "station", id, name: stop.name, label: stopLabel(stop), bus: stop.bus, commuter: stop.bus && stop.commuter === true, street: stop.street === true, faded: stop.bike === "no", icon: stop.ferry ? DOCK_ICON : stopIconId(colors, stop.street) },
     });
   }
+  if (features.some((f) => f.properties.street)) saw(TROLLEY_ICON);
   return { stations, data: { type: "FeatureCollection" as const, features } };
 }
 

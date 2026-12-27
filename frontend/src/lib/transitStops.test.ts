@@ -532,6 +532,7 @@ test("a trolley's own stop is a trolley on its lines' colours, a station it shar
   const icon = (...stops: MapStop[]) => stopFeatures(stops, []).data.features[0].properties.icon;
   assert.equal(icon(TROLLEY), `${TROLLEY_ICON}:#5a960a`);
   assert.equal(await evaluated(STREET_STOPS, "paint", "icon-opacity", stopFeatures([TROLLEY], []).data.features[0].properties), FADED_TROLLEY);
+  assert.equal(icon(TROLLEY, { ...TROLLEY, system: "Streetcar", colors: ["#ffd700"] }), `${TROLLEY_ICON}:#5a960a,#ffd700`);
   assert.equal(icon(TROLLEY, L), `${STOP_ICON}:#0097d6,#5a960a`);
   for (const dark of [false, true]) {
     const at = (colours: string[], x: number, y: number) => {
@@ -543,6 +544,22 @@ test("a trolley's own stop is a trolley on its lines' colours, a station it shar
     assert.deepEqual([at(["#5a960a", "#ffd700"], 2.5, 8), at(["#5a960a", "#ffd700"], 13.5, 8)], ["#5a960a", "#ffd700"]);
     assert.deepEqual([at(["#ffd700"], 5, 9.5), at(["#dc2e6b"], 5, 9.5)], [OUTLINE, "#ffffff"]);
   }
+});
+
+test("the map is given each trolley's own picture, and again for a dark map", async () => {
+  const images = new Map<string, Uint8Array>();
+  const map = {
+    getSource: () => undefined, addSource() {}, addLayer() {}, getLayer: () => undefined, hasImage: (id: string) => images.has(id),
+    addImage: (id: string, image: { data: Uint8Array }) => void images.set(id, image.data), updateImage: (id: string, image: { data: Uint8Array }) => void images.set(id, image.data),
+    setLayoutProperty() {}, setPaintProperty() {}, getZoom: () => 14,
+    getBounds: () => ({ getWest: () => -75.2, getSouth: () => 39.9, getEast: () => -75.1, getNorth: () => 40 }), on() {},
+  };
+  attachTransitStops(map, { rail: () => ({ metro: true, marc: true }), stations: [], pixelRatio: 1, fetchImpl: async () => new Response(JSON.stringify({ stops: [TROLLEY] })) });
+  const id = `${TROLLEY_ICON}:#5a960a`;
+  for (let i = 0; i < 100 && !images.has(id); i += 1) await new Promise((resolve) => setTimeout(resolve, 5));
+  assert.deepEqual(images.get(id), trolleyIcon(1, false, TROLLEY.colors).data);
+  setStopsFlavour(map, 1, true);
+  assert.deepEqual(images.get(id), trolleyIcon(1, true, TROLLEY.colors).data);
 });
 
 test("the commuter bus tile is violet, told from the plain tile, and its bus readable on it on either map", () => {

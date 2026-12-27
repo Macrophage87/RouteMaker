@@ -2758,7 +2758,8 @@ car (Thai, Vietnamese, Pashto).
 line the feed gives none takes one from systems.json `colors`, `colors_source`: the agency's page,
 or "our pick", as for PRT's inclines). Every rail line has one (the owner, 2026-12-20: "Each line
 should have a color"; a new rail line goes in tests/test_transit_systems.py `FEED_LINES`). The map
-draws such a station as a diamond of its lines' colours and its card with each line's chip; a bus
+draws such a station as a diamond of its lines' colours (a `street` stop as a trolley on a tile of
+them) and its card with each line's chip; a bus
 gets none. A station with none (an older schedule) is the green `OTHER_RAIL` diamond until the file
 is rebuilt. No track lines.
 
