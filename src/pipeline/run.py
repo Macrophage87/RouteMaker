@@ -7003,6 +7003,7 @@ def build_handlers(
             "bike network for the zoomed-out map (links, orphans, dead ends)": lambda: (
                 bike_network.mark(schema)
             ),
+            "main ways of the trail network (rows by zoom)": lambda: bike_network.mark_main(schema),
             "zoomed-out stray bits left out (rows by zoom)": lambda: bike_network.mark_strays(
                 schema
             ),

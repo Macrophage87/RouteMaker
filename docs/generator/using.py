@@ -1000,7 +1000,7 @@ Painted lanes and the other corridors follow at zoom 13. Every other street and 
 zoom 14 (most sidewalks show only on a route that rides them, but one that carries a trail's name, such as Key
 Bridge's, is drawn), and the base map still shows the streets until then.
 The network also joins up. At zoom 10 and 11 the calmest streets between the
-trails, and the minor trails that join them, show with the long trails, and stray bits under a mile long that
+trails, and the minor trails that join them, show with the long trails{next_map("0.54.0", "", " (a side path that reaches under a mile from them waits for zoom 12)")}, and stray bits under a mile long that
 join nothing are left off at zoom 11 and below. From zoom 12 a short street or two (up to about 650 ft [200 m]) linking two bike
 lanes or paths, a calm street joining a short bit of lane or path to the rest, and a single busy block (up to
 about 820 ft [250 m]) in a street drawn at zoom 12 or 13 show from zoom 12, while a short bit that joins

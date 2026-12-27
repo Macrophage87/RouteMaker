@@ -6891,7 +6891,7 @@ Tests: `lib/sidebar.test.ts`.
   its nearest other piece within a cost of 800 m (half a mile), or 3 km (1.9 mi) between two
   pieces of a mile or more, plus every off-road path in a joined piece of a mile or more (the
   owner: "make connections across from the MBT to Rock Creek trail ... Include the minor
-  trails"); both draw from z12, busy or not (a ramp still waits for z14), and 4 also zoomed out with the long trails, from z7 (`popular_and_calm`). The joins found in every box are taken shortest first (Kruskal) and kept only where the pieces they join reach a mile; the search for them passes through smaller pieces and uses a 0.04-degree margin. A run of ways of LTS 3 or more, 820 ft (250 m) or less in all and running straight on (within 30 degrees), is a join too (`overview` 1) when it leaves a drawn way going on in the same direction and comes to another, or to a drawn street it meets in a T (no road going on straight); a drawn way's end up to 80 ft (25 m) on along the run counts as met (an offset junction). So a calm street does not break at a busy block or two. A join inside a bit that joins nothing becomes an orphan with it. 2 a bit of
+  trails"); both draw from z12, busy or not (a ramp still waits for z14), and 4 also zoomed out with the long trails, from z7, where it is a main way (`popular_and_calm`; `main_zoom`, below). The joins found in every box are taken shortest first (Kruskal) and kept only where the pieces they join reach a mile; the search for them passes through smaller pieces and uses a 0.04-degree margin. A run of ways of LTS 3 or more, 820 ft (250 m) or less in all and running straight on (within 30 degrees), is a join too (`overview` 1) when it leaves a drawn way going on in the same direction and comes to another, or to a drawn street it meets in a T (no road going on straight); a drawn way's end up to 80 ft (25 m) on along the run counts as met (an offset junction). So a calm street does not break at a busy block or two. A join inside a bit that joins nothing becomes an orphan with it. 2 a bit of
   the network under 800 m that could not be joined ("If it doesn't connect to anything, don't
   include it") and 3 a dead end of 800 m or less off it, sidewalks not counted ("all these
   cul-de-sacs") wait for z14; 3 only where the ladder would not draw the way anyway. Zoomed out,
@@ -6900,7 +6900,19 @@ Tests: `lib/sidebar.test.ts`.
   12 or 13 (`bike_network.mark_street_strays`) does the same for a piece of what that zoom draws
   under 800 m (half a mile) in all, counting ways within about 25 m as joined: the tile carries it
   as `overview` 2 (the owner, 2026-12-27: "these tiny little bits that show up on higher zooms").
-  Both passes read `cityShown`'s rule in SQL (`bike_network._drawn_from`, and `openingViewKeeps`'s in `_opening_view`), so change both. The graph is worked in
+  Both passes read `cityShown`'s rule in SQL (`bike_network._drawn_from`, and `openingViewKeeps`'s in
+  `_opening_view`), so change both. `segment.main_zoom`
+  (`bike_network.mark_main`, after `mark`; the owner, 2026-12-27, of Columbia and Reston: "this keeps
+  looking like a jumbled mess"; "Other dense areas too") tells the network's main ways from its side
+  paths by one length for each zoom; the rule is the comment above `MAIN_REACH_M`. The
+  column holds the smallest zoom it is main from (11, 12, 13, else 0). The z7-11 tiles hold an
+  `overview` 4 way only where that is 11, or where they draw it by their own rule; every tile
+  carries `main` (true, or left out) for its own zoom. A path main from 11 that `connect` left at 0
+  becomes a 4 there, so those tiles draw it. A table without the column draws as
+  before, so `FORMAT_VERSION` did not change (ETag letter `M`). It works a whole connected piece at
+  a time, not the boxes. It runs before both stray passes, so a scrap left alone
+  by a side path the tiles drop is a stray too; `manage.py mark_stray_bits` reads `main_zoom` where
+  the table has it and never changes it. The graph of the other steps is worked in
   0.05-degree boxes with a 0.02-degree margin, cut at shared vertices. Lanes,
   paths, trails and unpaved roads keep their widths (the owner, 2026-10-21). MapLibre
   draws text from glyph files, not web fonts, and the style has one glyph URL template (the
