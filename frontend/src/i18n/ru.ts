@@ -3012,12 +3012,11 @@ export const CATALOG: Readonly<Record<string, string>> = {
   "They update when the map does.": "Они обновляются вместе с картой.",
   // Layers' map views (lib/mapViews.ts, 2026-12-26).
   "Show on the map": "Показать на карте",
-  "Standard": "Стандартная",
   "Simple": "Простая",
   "Trails": "Тропы",
   "Training": "Тренировка",
   "Sightseeing": "Достопримечательности",
-  "My map": "Моя карта",
+  "My layers": "Мои слои",
   "Choose layers": "Выбрать слои",
   "{n} on": "Вкл.: {n}",
   "{name} is on.": "{name}: включено.",

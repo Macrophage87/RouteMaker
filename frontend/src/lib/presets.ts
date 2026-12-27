@@ -9,6 +9,7 @@
  * presetDescription), so a Spanish page shows the Spanish; the ids are what is sent and kept.
  */
 import { t } from "./i18n.ts";
+import type { LayerKey } from "./mapViews.ts";
 
 /**
  * The ride types that reach a place on foot, with no bike of your own (Stephen 2026-10-19): Bikeshare docks the bike
@@ -366,21 +367,31 @@ export function presetSaid(id: RideId): string {
   return said ? t(said) : id;
 }
 
+/** The layers of every ride type not named below. */
+const EVERY_RIDE = ["stress", "water", "metro", "marc"] as const;
+
 /**
- * The map layers a ride type has of its own (the owner, 2026-10-19: "When gravel or mtb are selected, show the
- * trails and topo automatically" and "likewise do topo and climbs for mountain goat"): on with it, and off again after
- * it, while the map is on the Standard view (lib/mapViews.ts; the owner, 2026-12-26). Not remembered as the rider's own
- * choice; turning one off makes it My map, which no ride type changes.
+ * The layers on the map for each ride type (the owner, 2026-12-27: "reasonable default layer settings for each ride
+ * type"; which ones is our default, unmeasured), until the rider saves their own (lib/mapViews.ts RideLayers). An e-bike
+ * ride type and the rider's own have their base type's; the Mass Ride map has its own switches. Walk keeps the stress
+ * map, though its colors rate cycling: without it the map loses the small streets, the paths and the trails' names.
  */
-export interface RideTypeLayers {
-  mtb: boolean;
-  topo: boolean;
-  climbs: boolean;
+const RIDE_LAYERS: Readonly<Partial<Record<PresetId, readonly LayerKey[]>>> = {
+  "road-bike": ["stress", "water", "climbs"],
+  "mountain-goat": ["stress", "water", "climbs", "topo"],
+  gravel: ["stress", "water", "mtb", "topo"],
+  "mountain-bike": ["stress", "water", "mtb", "topo"],
+  rebalance: ["stress", "metro", "marc"],
+};
+
+export function rideTypeLayers(id: PresetId): readonly LayerKey[] {
+  return RIDE_LAYERS[id] ?? EVERY_RIDE;
 }
 
-export function rideTypeLayers(id: string): RideTypeLayers {
-  const offRoad = id === "mountain-bike" || id === "gravel";
-  return { mtb: offRoad, topo: offRoad || id === "mountain-goat", climbs: id === "mountain-goat" };
+/** What they were until v0.54.0: a device from before the views is compared with these (lib/mapViews.ts viewAtLoad). */
+export function oldRideTypeLayers(id: PresetId): readonly LayerKey[] {
+  if (id === "gravel" || id === "mountain-bike") return [...EVERY_RIDE, "mtb", "topo"];
+  return id === "mountain-goat" ? [...EVERY_RIDE, "climbs", "topo"] : EVERY_RIDE;
 }
 
 /**

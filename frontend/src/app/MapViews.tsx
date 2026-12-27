@@ -1,29 +1,32 @@
 /**
  * The top of the Layers sheet (the owner, 2026-12-26: "aim for simplicity and clarity. Allow complexity, but only if
- * they want it"): "Show on the map", one button a view (lib/mapViews.ts), and "Choose layers", the fold every section
- * is in. Plan can also save My map under a name and edit the saved ones (MyMaps.tsx, loaded on first use).
+ * they want it"): "Show on the map", one button a view (lib/mapViews.ts), the ride type's own first, and "Choose layers",
+ * the fold every section is in. Plan can also save layers and edit the saved ones (MyMaps.tsx, loaded on first use).
  */
 import { useId, useRef, useState, type ReactNode } from "react";
 import { Icon } from "../Icon.tsx";
 import { t } from "../lib/i18n.ts";
 import { BUILT_IN, MINE, savedView, viewName, type ViewId } from "../lib/mapViews.ts";
 import { planScoped } from "../lib/planScope.ts";
+import { PresetName } from "../lib/presetName.ts";
+import { presetSaid } from "../lib/presets.ts";
 import { later } from "./later.tsx";
 import type { MapViews } from "./useMapViews.ts";
 
 export const PlanMaps = later(() => import("./MyMaps.tsx").then((m) => m.PlanMaps));
 
-/** `edit`: Plan's Save layer settings and Edit my maps. `open`: the sheet shows; closed, a form left open goes. */
+/** `edit`: Plan's Save layer settings, Reset and Edit saved layers. `open`: the sheet shows; closed, a form left open goes. */
 export const ViewButtons = planScoped(function ViewButtons({ views, edit, open }: { views: MapViews; edit: boolean; open: boolean }) {
-  const { chosen, saved, mine, pick } = views;
+  const { chosen, saved, mine, preset, pick } = views;
   const [picked, setPicked] = useState<ViewId | null>(null);
   const group = useRef<HTMLDivElement>(null);
   const id = useId();
-  const choices: Array<[ViewId, string]> = [...BUILT_IN.map((view): [ViewId, string] => [view, viewName(view)]), ...saved.map((map): [ViewId, string] => [savedView(map.id), map.name])];
+  const choices: Array<[ViewId, string]> = [...BUILT_IN.map((view): [ViewId, string] => [view, view === "standard" ? presetSaid(preset) : viewName(view)]), ...saved.map((map): [ViewId, string] => [savedView(map.id), map.name])];
   if (mine) choices.push([MINE, viewName(MINE)]);
   const said = picked === chosen ? choices.find(([view]) => view === picked)?.[1] : undefined;
-  const choose = (view: ViewId) => {
-    setPicked(view);
+  // `quiet`: what chose it says so itself.
+  const choose = (view: ViewId, quiet = false) => {
+    setPicked(quiet ? null : view);
     pick(view);
   };
   return (
@@ -32,7 +35,15 @@ export const ViewButtons = planScoped(function ViewButtons({ views, edit, open }
       <div ref={group} className="map-view-grid" role="group" aria-labelledby={id} tabIndex={-1}>
         {choices.map(([view, name]) => (
           <button key={view} type="button" className="map-view" aria-pressed={view === chosen} onClick={() => choose(view)}>
-            <span>{name}</span>
+            <span>
+              {view === "standard" ? (
+                <>
+                  <small>{t("Ride type")}</small> <PresetName id={preset} />
+                </>
+              ) : (
+                name
+              )}
+            </span>
             {view === chosen && <Icon name="check" size={18} />}
           </button>
         ))}
