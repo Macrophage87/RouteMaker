@@ -2,7 +2,7 @@
  * The link from a dock into its operator's own app (Stephen, 2026-12-25: "show a link to the respective bikeshare app
  * when they are at a dock"). It is the operator's, from its feed (GBFS `rental_uris`, core/gbfs.py app_links): on a
  * phone with the app it opens there (Capital Bikeshare's opens its unlock scanner), without it the operator's web page.
- * A feed with no link (POGOH's) has no button. Outside data, so it is checked here too, and opened exactly as given:
+ * A system whose feed has no working link has its app in lib/bikeshareApps.ts. Outside data, so it is checked here too, and opened exactly as given:
  * nothing of the rider's is added to it.
  */
 import { isIos } from "./installOffer.ts";

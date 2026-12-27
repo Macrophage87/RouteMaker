@@ -470,6 +470,21 @@ test("a feed with no app link, or one that is not https: no app button, the othe
   }
 });
 
+test("Indego's feed links lead only to a web page: the button opens its own app's instead", async () => {
+  const feed = (url: string) => {
+    if (!url.startsWith("/api/bikeshare/docks")) return json({}, 404);
+    const answer = linked([{ dock: PICKUP, classic: 4, docks: 9 }]);
+    return json({ ...answer, docks: answer.docks.map((d) => ({ ...d, operator: "indego" })) });
+  };
+  const r = await shareRide(shareRoute(true), feed, async () => false);
+  try {
+    await toPickup(r);
+    assert.equal(r.screen.get("link", "Indego App").getAttribute("href"), "https://www.rideindego.com/how-it-works/");
+  } finally {
+    r.done();
+  }
+});
+
 // Richmond's docks (v0.53.0): places with no counts, no app link.
 const uncounted = (docks: WatchedDock[]) => {
   const answer = docksAnswer(docks.map((dock) => ({ dock, classic: 0, docks: 0 })));
@@ -480,16 +495,16 @@ const richmondRoute = (walking: boolean, operator = "rva") => {
   return { ...route, bikeshare: { ...route.bikeshare!, availability: "unknown", counts_published: false, operator } } as RouteResponse;
 };
 
-test("docks with no live counts are never watched; Dock not working at the pick-up asks for the next by its id, with the system's live map in the app button's place", async () => {
+test("docks with no live counts are never watched; Dock not working at the pick-up asks for the next by its id, with the system's app", async () => {
   const asked: unknown[][] = [];
   const r = await shareRide(richmondRoute(true), (url) => (url.startsWith("/api/bikeshare/docks") ? json(uncounted([PICKUP, ROOM])) : json({}, 404)), (async (...args: unknown[]) => (asked.push(args), true)) as never);
   try {
     await toPickup(r);
     await r.wait(120);
     assert.equal(r.looked.length, 0);
-    assert.deepEqual(actions(r), ["Live map", "Dock not working", "Got the bike"]);
-    const map = r.screen.get("link", "RVA Bike Share Live map");
-    assert.deepEqual([map.getAttribute("href"), map.getAttribute("target"), map.getAttribute("rel")], ["https://rvabikes.com/map", "_blank", "noopener noreferrer"]);
+    assert.deepEqual(actions(r), ["RVA Bike Share App", "Dock not working", "Got the bike"]);
+    const app = r.screen.get("link", "RVA Bike Share App");
+    assert.deepEqual([app.getAttribute("href"), app.getAttribute("target"), app.getAttribute("rel")], ["https://rvabikes.com/map", "_blank", "noopener noreferrer"], "a computer has no app");
     await click(r.screen.button("Dock not working"));
     await r.wait(20);
     assert.equal(asked[0][5], PICKUP.name);
@@ -498,11 +513,11 @@ test("docks with no live counts are never watched; Dock not working at the pick-
   }
 });
 
-test("a system with no counts and no live map: no button for one", async () => {
+test("a system on a shared app: the button has that app's name, as the rider's phone does", async () => {
   const r = await shareRide(richmondRoute(true, "hershey"), () => json({}, 404), async () => false);
   try {
     await toPickup(r);
-    assert.deepEqual(actions(r), ["Dock not working", "Got the bike"]);
+    assert.deepEqual(actions(r), ["Movatic App", "Dock not working", "Got the bike"]);
   } finally {
     r.done();
   }
