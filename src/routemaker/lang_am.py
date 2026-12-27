@@ -321,4 +321,6 @@ CATALOG: dict[str, str] = {
     "No dock within {distance} of the start has {n} e-bikes right now. Try the other bike type, or move the start.": "ከመነሻው በ{distance} ውስጥ ያለ ምንም ጣቢያ አሁን {n} ኤሌክትሪክ ብስክሌቶች የሉትም። ሌላውን የብስክሌት አይነት ይሞክሩ፣ ወይም መነሻውን ያንቀሳቅሱ።",
     "No dock within {distance} of the start has {n} classic bikes right now. Try the other bike type, or move the start.": "ከመነሻው በ{distance} ውስጥ ያለ ምንም ጣቢያ አሁን {n} ተራ ብስክሌቶች የሉትም። ሌላውን የብስክሌት አይነት ይሞክሩ፣ ወይም መነሻውን ያንቀሳቅሱ።",
     "No dock within {distance} of the destination has {n} free slots right now. Move the destination.": "ከመድረሻው በ{distance} ውስጥ ያለ ምንም ጣቢያ አሁን {n} ባዶ ቦታዎች የሉትም። መድረሻውን ያንቀሳቅሱ።",
+    "{system} has no live counts. No bike or no space? Press Dock not working.": "{system} የቀጥታ ብዛት የለውም። ብስክሌት ወይም ባዶ ቦታ የለም? ጣቢያው አይሰራም የሚለውን ይጫኑ።",
+    "{system} has no live counts, so there is no telling which stations are crowded. Try Bikeshare.": "{system} የቀጥታ ብዛት የለውም፣ ስለዚህ የትኞቹ ጣቢያዎች እንደተጨናነቁ አይታወቅም። የጋራ ብስክሌት ይሞክሩ።",
 }

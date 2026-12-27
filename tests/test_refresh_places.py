@@ -38,6 +38,7 @@ def test_every_extract_snapshot_and_builder_is_listed() -> None:
         "campsites",
         "restricted-sites",
         "beaches",
+        "bikeshare-docks",
         "barriers",
     }
     for snapshot in mod.SNAPSHOTS:

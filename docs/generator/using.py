@@ -24,7 +24,7 @@ REFS = Refs([
     "census",
     "mapillary_api",
     ("protrack", "dcwater", "wssc"),
-    ("cabi_gbfs", "pogoh_gbfs"),
+    ("cabi_gbfs", "pogoh_gbfs", "indego_gbfs"),
     ("ridb", "choh_campsites"),
     "osm",
     "garmin_courses",
@@ -1029,8 +1029,9 @@ outages on the station icons. A MARC station's card gives the next scheduled tra
 such as Penn Line. Other rail stations are diamonds in their lines' colors; bus stops show a bus. Commuter bus stops are violet and show only fully zoomed in.
 Tap one for its times and whether bikes may board (bus stops: with a transit ride type). Live arrivals show where the agency publishes them, marked live. MARC and VRE cards have a <strong>Timetable</strong> of today's
 remaining trains.</li>
-<li><strong>Bikeshare and e-bikes</strong>: Capital Bikeshare docks, with the bikes, e-bikes and room
-at each, and POGOH's in Pittsburgh, from each system's live feed {c("cabi_gbfs")}.</li>
+<li><strong>Bikeshare and e-bikes</strong>: docks, with the bikes, e-bikes and room at each, from each
+system's live feed {c("cabi_gbfs")}: Capital Bikeshare, POGOH in Pittsburgh and Indego in Philadelphia. RVA Bike Share's
+docks in Richmond have no live counts.</li>
 <li><strong>Places to see</strong>: museums, gardens, viewpoints and more, as brown signs. Tap +5 to see 5
 more. Tap a place for a brief description and links. Off by default.</li>
 <li><strong>Campsites</strong> (off by default): hiker-biker sites and campgrounds, as tents {c("ridb")}. A tap

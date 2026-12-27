@@ -321,4 +321,6 @@ CATALOG: dict[str, str] = {
     "No dock within {distance} of the start has {n} e-bikes right now. Try the other bike type, or move the start.": "起點 {distance} 內而家冇站有 {n} 架電動單車。試吓另一種單車，或者移吓起點。",
     "No dock within {distance} of the start has {n} classic bikes right now. Try the other bike type, or move the start.": "起點 {distance} 內而家冇站有 {n} 架普通單車。試吓另一種單車，或者移吓起點。",
     "No dock within {distance} of the destination has {n} free slots right now. Move the destination.": "目的地 {distance} 內而家冇站有 {n} 個空位。移吓目的地。",
+    "{system} has no live counts. No bike or no space? Press Dock not working.": "{system} 冇實時數目。冇車或者冇位？撳「站點壞咗」。",
+    "{system} has no live counts, so there is no telling which stations are crowded. Try Bikeshare.": "{system} 冇實時數目，所以唔知邊個站多車。試吓共享單車。",
 }

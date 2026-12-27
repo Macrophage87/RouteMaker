@@ -56,9 +56,11 @@ The plan
    every walk estimated (`docks_between`).
    The answer's `options` are the plan's own pair, then the quickest others, up
    to `OPTION_COUNT`.
+   Every dock is of one system, the one local to the start (`core.micromobility.routing_for`).
 4. Fallback: a nearer dock that has no such bike, or no free slot, is passed
    over with a note. With no availability feed every dock counts and the
-   notes say availability is unknown.
+   notes say availability is unknown. A system that publishes no counts (Richmond's RVA Bike
+   Share) plans the same way, always, and its note says to press Dock not working.
 5. E-bike endings (244): the plan ends at a dock, and also offers ending at the
    destination outside a dock where that is allowed: where the operator
    publishes geofencing zones and the destination is in none that bar ending a
@@ -806,26 +808,39 @@ def outside_offer(bike: str, snapshot: gbfs.Snapshot, dest: LonLat) -> dict:
     return {"offered": True, "reason": None, "fee": fee}
 
 
-# The operator's own page on e-bike parking rules, given as text and a link (OWNER-DECISIONS 305:
-# the no-parking zones exist only inside the operator's app, with no public map or feed, so using
-# them would breach the data licence; the plan stays docks-only).
-EBIKE_PAGE = "https://capitalbikeshare.com/how-it-works/ebike"
-
+# Why ending outside a dock is not offered. Where the operator has a page of its own on e-bike
+# parking rules, `outside_reason` gives its address (OWNER-DECISIONS 305: the no-parking zones exist
+# only inside that operator's app, with no public map or feed, so using them would breach the
+# data licence; the plan stays docks-only).
 OUTSIDE_REASON_WORDS = {
     "classic_bikes_end_at_docks": "A classic bike is returned to a dock.",
     "no_zone_data": (
-        "Ending outside a dock isn't offered because no-parking zones aren't published; see "
-        f"the operator's e-bike page for current parking rules: {EBIKE_PAGE}"
+        "Ending outside a dock isn't offered because no-parking zones aren't published"
     ),
     "zones_unreadable": (
-        "Ending outside a dock isn't offered because no-parking zones could not be read just "
-        f"now; see the operator's e-bike page for current parking rules: {EBIKE_PAGE}"
+        "Ending outside a dock isn't offered because no-parking zones could not be read just now"
     ),
     "no_parking_zone": (
         "Ending an e-bike outside a dock is not offered here: the destination is in a zone "
         "where the operator does not allow it or asks for a dock."
     ),
 }
+
+
+def outside_reason(reason: str, system: gbfs.System) -> str:
+    """Why ending outside a dock is not offered, with the operator's own page where it has one."""
+    words = OUTSIDE_REASON_WORDS[reason]
+    if words.endswith("."):
+        return words
+    if system.ebike_page is None:
+        return f"{words}."
+    return f"{words}; see the operator's e-bike page for current parking rules: {system.ebike_page}"
+
+
+# On every plan of a system that publishes no counts (Richmond's; Stephen, 2026-12-27: "You can
+# still route to the dock in Richmond. If there's no bikes there, press the dock not working
+# button").
+NO_COUNTS_NOTE = "{system} has no live counts. No bike or no space? Press Dock not working."
 
 
 def fee_words(fee: dict | None) -> str:
@@ -989,6 +1004,14 @@ def plan(
     nothing to ride; routing's own errors pass through from the ride.
     """
     notes: list[str] = []
+    if rebalance and not snapshot.system.counts:
+        raise NoBikeshare(
+            t(
+                "{system} has no live counts, so there is no telling which stations are "
+                "crowded. Try Bikeshare.",
+                system=snapshot.system.name,
+            )
+        )
     if rebalance and snapshot.status is None:
         raise NoBikeshare(
             t(
@@ -1006,7 +1029,7 @@ def plan(
     )
     use_outside = ending == ENDING_OUTSIDE and offer["offered"]
     if ending == ENDING_OUTSIDE and not use_outside:
-        notes.append(OUTSIDE_REASON_WORDS[offer["reason"]] + " The plan ends at a dock.")
+        notes.append(outside_reason(offer["reason"], snapshot.system) + " The plan ends at a dock.")
 
     nearest_start: tuple[float, Pick] | None = None
     nearest_end: tuple[float, Pick] | None = None
@@ -1256,7 +1279,9 @@ def plan(
     # are about (`note_kinds`); the rest say why the plan is as it is.
     kinds: dict[str, str] = {}
     said = len(notes)
-    if snapshot.status is None:
+    if not snapshot.system.counts:
+        notes.append(t(NO_COUNTS_NOTE, system=snapshot.system.name))
+    elif snapshot.status is None:
         notes.append(
             "The operator's availability data could not be read, so whether a dock has a bike "
             "or a free slot is unknown; docks were chosen by distance alone."
@@ -1267,7 +1292,11 @@ def plan(
             "ago and may have changed."
         )
     kinds.update(dict.fromkeys(notes[said:], "counts"))
-    if bike == presets.BIKE_EBIKE and snapshot.free_bikes is None:
+    if (
+        bike == presets.BIKE_EBIKE
+        and snapshot.free_bikes is None
+        and "free_bike_status" not in snapshot.unlisted
+    ):
         notes.append("Free-floating e-bikes could not be checked, so only docks were considered.")
     said = len(notes)
     for alert in (snapshot.alerts or [])[:2]:
@@ -1345,14 +1374,16 @@ def plan(
                 "offered": offer["offered"],
                 "chosen": use_outside,
                 "reason": offer["reason"],
-                "reason_text": None if offer["offered"] else OUTSIDE_REASON_WORDS[offer["reason"]],
+                "reason_text": (
+                    None if offer["offered"] else outside_reason(offer["reason"], snapshot.system)
+                ),
                 "fee": offer["fee"],
                 "fee_text": fee_words(offer["fee"]) if offer["offered"] else None,
                 "walk_m": None,
                 "text": (
                     "End at your destination, outside a dock. " + fee_words(offer["fee"])
                     if offer["offered"]
-                    else OUTSIDE_REASON_WORDS[offer["reason"]]
+                    else outside_reason(offer["reason"], snapshot.system)
                 ),
             }
         )
@@ -1394,7 +1425,8 @@ def plan(
         "note_kinds": [kinds.get(note, "detail") for note in notes],
         "walk_instead": _walk_instead(direct, total_s),
         "options": options,
-        "credit": gbfs.CREDIT,
+        "credit": snapshot.system.credit,
+        "counts_published": snapshot.system.counts,
     }
     # The chosen option carries the routed ride's own figures, not the estimate; the others'
     # rides are scaled by how its own came out against its estimate.
@@ -1407,7 +1439,7 @@ def plan(
         options[0]["text"] = _option_text(options[0])
         if not rebalance:
             _rank_rest(options)
-    body["attribution"] = [*ride.get("attribution", []), gbfs.CREDIT]
+    body["attribution"] = snapshot.system.cited_after(ride.get("attribution", []))
     # The standard way through a closure (v0.8.2) is a bike plan's: a share bike's ride
     # leg sits between walks it does not carry.
     body["closure_through"] = None
@@ -1417,7 +1449,7 @@ def plan(
         # and the operator's credit (the review of 351e65b).
         around = dict(body["avoid_alternate"])
         around["bikeshare"] = alternate_block(body["bikeshare"], around, direct)
-        around["attribution"] = [*around.get("attribution", []), gbfs.CREDIT]
+        around["attribution"] = snapshot.system.cited_after(around.get("attribution", []))
         body["avoid_alternate"] = around
     return body
 

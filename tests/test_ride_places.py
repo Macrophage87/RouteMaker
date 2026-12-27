@@ -8,7 +8,6 @@ import base64
 import gzip
 import json
 from datetime import UTC, date, datetime
-from types import SimpleNamespace
 
 import pytest
 
@@ -98,9 +97,8 @@ class TestPlaces:
     def test_dc_has_everything(self, described) -> None:
         assert at(described, DC) == {"bikeshare": True, "bike": True, "walk": True}
 
-    def test_pittsburgh_has_transit_and_no_bikeshare_routing(self, described) -> None:
-        """POGOH's docks are on the map, but no Bikeshare route is planned there."""
-        assert at(described, PITTSBURGH) == {"bikeshare": False, "bike": True, "walk": True}
+    def test_pittsburgh_has_transit_and_pogoh(self, described) -> None:
+        assert at(described, PITTSBURGH) == {"bikeshare": True, "bike": True, "walk": True}
 
     def test_a_town_with_only_a_bus(self, described) -> None:
         assert at(described, WINCHESTER) == {"bikeshare": False, "bike": True, "walk": True}
@@ -117,8 +115,15 @@ class TestPlaces:
     def test_a_town_with_none(self, described) -> None:
         assert not any(at(described, LURAY).values())
 
-    def test_bikeshare_is_the_area_of_the_operator_routing_uses(self, described) -> None:
-        assert described["bikeshare"] == [list(micromobility.ROUTING.area)]
+    def test_bikeshare_is_every_systems_area_and_rebalance_those_with_counts(
+        self, described
+    ) -> None:
+        """Richmond's publishes no counts, which Rebalance Ride needs."""
+        areas = {o.id: list(o.area) for o in micromobility.OPERATORS}
+        assert described["bikeshare"] == list(areas.values())
+        richmond = areas.pop("rva")
+        assert described["rebalance"] == list(areas.values())
+        assert richmond[0] < -77.436 < richmond[2] and richmond[1] < 37.5407 < richmond[3]
 
 
 class TestTransitSquares:
@@ -133,7 +138,7 @@ class TestTransitSquares:
         """Unknown hides nothing, and the coverage answer still stands."""
         path = tmp_path / "bad.json"
         path.write_text(text)
-        assert set(ride_places.described(path, DAY)) == {"bikeshare"}
+        assert set(ride_places.described(path, DAY)) == {"bikeshare", "rebalance"}
 
     def test_a_timetable_that_does_not_reach_the_day_is_not_counted(self, tmp_path) -> None:
         path = schedule(tmp_path / "old.json", [(WINCHESTER, BUS)], start="2026-01-01", days=30)
@@ -206,8 +211,3 @@ class TestTransitSquares:
         monkeypatch.setattr(transit, "load", lambda *_: pytest.fail("loaded"))
         path = schedule(tmp_path / "s.json", [(DC, BUS)])
         assert "transit" in ride_places.described(path, DAY)
-
-
-def test_no_area_known_leaves_bikeshare_unsaid(tmp_path, monkeypatch) -> None:
-    monkeypatch.setattr(micromobility, "ROUTING", SimpleNamespace(area=None))
-    assert "bikeshare" not in ride_places.described(tmp_path / "none.json", DAY)

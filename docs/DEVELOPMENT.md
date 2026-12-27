@@ -2648,8 +2648,9 @@ place is sent for it.
  "transit": {"step": 0.02, "rail": {"1945": [-3853, 12]}, "bus": {}, "walk": {"1945": [-3850, 4]}}}
 ```
 
-`bikeshare` is the area of the operator routing uses (`micromobility.ROUTING`); a box, since its
-license keeps its dock feed out of what we hand on. `transit` is rows of squares `step` degrees a
+`bikeshare` is the area of each bikeshare operator (`micromobility.OPERATORS`); boxes, since Capital
+Bikeshare's license keeps its dock feed out of what we hand on. `rebalance` is those of them with live
+counts, where Rebalance Ride shows. `transit` is rows of squares `step` degrees a
 side in reach, by bike or on foot, of a stop in the timetable `transit.load` plans on, as runs: twelve
 squares from x -3853 in row 1945; a point's square is its degrees over `step`, rounded down. With
 28,000 stops it is about 3 KB gzipped, made once per timetable file and worker, reading the
@@ -9601,7 +9602,10 @@ docs/OPERATIONS.md, "Transit schedule". The design note is plans/v0.6.0-transit-
   pick-up until off with the bike, and at the drop-off until walked off (no Got the bike there).
   - "Capital Bikeshare App" (the service's name on its map color, no logo) is the station's own link from the feed (GBFS `rental_uris`; `core.gbfs.app_links`, `lib/dockApp.ts`): https
     only, no port or sign-in, checked on both sides, nothing added. Checked 2026-12-25: Capital Bikeshare's opens its Android app
-    (its `assetlinks.json` names it), or its website without the app. POGOH's feed gives none, so no button.
+    (its `assetlinks.json` names it), or its website without the app. Indego's
+    feed has links too. POGOH's gives none and Richmond has no feed, so no button there.
+  - Docks with no live counts (Richmond) are not watched on a Bikeshare ride (`lib/dockWatch.ts`, `uncounted`): Dock not
+    working is how the rider says one is empty or full.
   - Dock not working, at the pick-up, plans the trip again with `avoid_stations` (POST /api/route): a Bikeshare trip starts at
     the nearest other dock with a bike, a transit trip at the best other one. At the drop-off, it is the dock button's
     closest dock with room. Such a dock is not used again on that ride, unless the ride is resumed after a reload.
@@ -9646,9 +9650,14 @@ optionally `ending` (`dock`, or `outside_dock` for an e-bike) plans a walk, a ri
 a walk. Two points only. The answer is the ride leg's route body, with the walks, docks,
 availability, fee information and notes under `bikeshare` (`core.api.BikesharePlanOut`).
 
-- `core/gbfs.py`: the operator's official GBFS feeds. One live copy for the whole deployment, not one
+- `core/micromobility.py`: the operators and their areas, which never overlap (a test). A trip uses the
+  one whose area holds its start, or else the nearest (`routing_for`), and only its docks. In a trip
+  with stops, each leg uses the one at its own start; Bikeshare + transit takes docks local to each end,
+  never one ride across two systems.
+- `core/gbfs.py`: each operator's official GBFS feeds, or for Richmond a committed station file with
+  counts unknown (`StationFile`). One live copy for the whole deployment, not one
   per api worker: a worker looks at its own memory (`CACHE_TTL_S` 60 s), then at the shared copy
-  (`DatabaseStore`: the single row of `core.models.BikeshareFeedCache`, replaced in place at each
+  (`DatabaseStore`: the operator's row of `core.models.BikeshareFeedCache`, replaced in place at each
   refresh, with a PostgreSQL advisory lock so only one worker reads the feeds while the others wait up
   to `SHARED_WAIT_S` for its row), and only then reads the feeds. A `STALE_GRACE_S` of 120 s serves the
   last copy when a refresh fails, and `FAILURE_PAUSE_S` 15 s (noted in the row, so every worker
@@ -9698,8 +9707,9 @@ availability, fee information and notes under `bikeshare` (`core.api.BikesharePl
   `scripts/a11y/check.mjs`, and `scripts/mutants_bikeshare.py`.
 
 Source citation and licence notes (OWNER-DECISIONS 301, 304, 305): the map attribution and the route
-credits say "Capital Bikeshare" and nothing more (`core.gbfs.CREDIT`, `BIKESHARE_CREDIT` in
-`frontend/src/lib/bikeshare.ts`; a test holds them equal). What it cites is the operator's official GBFS
+credits name the system the plan used and nothing more ("Capital Bikeshare"; for Richmond,
+"OpenStreetMap", where its docks come from). The plan carries it (`core.gbfs`, `System.credit`). For
+Capital Bikeshare, what it cites is the operator's official GBFS
 feed, operated by Lyft, used under the operator's Data License Agreement (item 300: official endpoints
 only, short in-memory caching, no republishing, no logos, no implied affiliation, nothing tied to users).
 Out-of-dock endings stay off for good: the operator's no-parking zones exist only inside its app, with no

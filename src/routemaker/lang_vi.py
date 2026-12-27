@@ -321,4 +321,6 @@ CATALOG: dict[str, str] = {
     "No dock within {distance} of the start has {n} e-bikes right now. Try the other bike type, or move the start.": "Không trạm nào trong vòng {distance} quanh điểm xuất phát có {n} xe đạp điện lúc này. Hãy thử loại xe khác, hoặc dời điểm xuất phát.",
     "No dock within {distance} of the start has {n} classic bikes right now. Try the other bike type, or move the start.": "Không trạm nào trong vòng {distance} quanh điểm xuất phát có {n} xe đạp thường lúc này. Hãy thử loại xe khác, hoặc dời điểm xuất phát.",
     "No dock within {distance} of the destination has {n} free slots right now. Move the destination.": "Không trạm nào trong vòng {distance} quanh điểm đến còn {n} chỗ trống lúc này. Hãy dời điểm đến.",
+    "{system} has no live counts. No bike or no space? Press Dock not working.": "{system} không có số liệu trực tiếp. Không có xe hoặc hết chỗ? Nhấn Trạm bị hỏng.",
+    "{system} has no live counts, so there is no telling which stations are crowded. Try Bikeshare.": "{system} không có số liệu trực tiếp, nên không biết trạm nào đang đầy. Hãy thử Xe đạp chia sẻ.",
 }

@@ -321,4 +321,6 @@ CATALOG: dict[str, str] = {
     "No dock within {distance} of the start has {n} e-bikes right now. Try the other bike type, or move the start.": "শুরু থেকে {distance}-এর মধ্যে কোনো ডকে এখন {n}টি ই-বাইক নেই। অন্য ধরনের সাইকেল চেষ্টা করুন, বা শুরু সরান।",
     "No dock within {distance} of the start has {n} classic bikes right now. Try the other bike type, or move the start.": "শুরু থেকে {distance}-এর মধ্যে কোনো ডকে এখন {n}টি সাধারণ সাইকেল নেই। অন্য ধরনের সাইকেল চেষ্টা করুন, বা শুরু সরান।",
     "No dock within {distance} of the destination has {n} free slots right now. Move the destination.": "গন্তব্য থেকে {distance}-এর মধ্যে কোনো ডকে এখন {n}টি খালি জায়গা নেই। গন্তব্য সরান।",
+    "{system} has no live counts. No bike or no space? Press Dock not working.": "{system}-এর লাইভ সংখ্যা নেই। সাইকেল বা খালি জায়গা নেই? ডক নষ্ট চাপুন।",
+    "{system} has no live counts, so there is no telling which stations are crowded. Try Bikeshare.": "{system}-এর লাইভ সংখ্যা নেই, তাই কোন স্টেশনগুলো ভরা জানা যাচ্ছে না। বাইকশেয়ার চেষ্টা করুন।",
 }

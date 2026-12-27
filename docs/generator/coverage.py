@@ -10,7 +10,7 @@ from figures import coverage as fig
 
 REFS = Refs([
     "gtfs",
-    ("cabi_gbfs", "pogoh_gbfs"),
+    ("cabi_gbfs", "pogoh_gbfs", "indego_gbfs"),
     "rm_junctions",
     "rm_closure_agent",
     "census_cb",

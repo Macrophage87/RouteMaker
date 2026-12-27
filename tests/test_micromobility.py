@@ -30,12 +30,13 @@ def feeds(monkeypatch, db):
 # --- The operators ------------------------------------------------------------------------
 
 
-def test_capital_bikeshare_and_pogoh_both_on_by_default():
+def test_every_system_is_on_by_default():
     # Lime (internal-only) and Veo (no published data terms) were left out (the owner, 2026-10-15);
     # POGOH is CC BY 4.0 (the owner, 2026-12-19), with Capital Bikeshare's defaults: one switch.
-    assert [o.id for o in micromobility.OPERATORS] == ["cabi", "pogoh"]
-    assert [o.id for o in micromobility.OPERATORS if micromobility.usable(o)] == ["cabi", "pogoh"]
-    assert [o.id for o in micromobility.OPERATORS if o.on_by_default] == ["cabi", "pogoh"]
+    ids = ["cabi", "pogoh", "rva", "indego"]
+    assert [o.id for o in micromobility.OPERATORS] == ids
+    assert [o.id for o in micromobility.OPERATORS if micromobility.usable(o)] == ids
+    assert [o.id for o in micromobility.OPERATORS if o.on_by_default] == ids
     pogoh = micromobility.BY_ID["pogoh"]
     assert pogoh.credit == "POGOH" and pogoh.docked
     assert pogoh.hosts == frozenset({"pittsburgh.publicbikesystem.net"})
@@ -70,6 +71,7 @@ def test_an_operator_without_a_licence_is_never_fetched():
         on_by_default=False,
         docked=False,
         credit="Other",
+        area=(0.0, 0.0, 1.0, 1.0),
     )
     assert not micromobility.usable(unlicensed) and micromobility.client_for(unlicensed) is None
 
@@ -203,12 +205,14 @@ def test_the_endpoint_answers_the_view(client, feeds):
     ops = {o["id"]: o for o in data["operators"]}
     assert ops["cabi"]["licensed"] and ops["cabi"]["on_by_default"]
     assert ops["pogoh"]["licensed"] and ops["pogoh"]["on_by_default"]
-    assert list(ops) == ["cabi", "pogoh"]
+    assert list(ops) == [o.id for o in micromobility.OPERATORS]
     # Each operator's colour and initial, as the front end draws them (lib/bikeshareDocks.ts
     # KNOWN_OPERATORS, whose test holds it to these).
     assert {k: (o["name"], o["initial"], o["colour"]) for k, o in ops.items()} == {
         "cabi": ("Capital Bikeshare", "C", "#c8102e"),
         "pogoh": ("POGOH", "P", "#00416b"),
+        "rva": ("RVA Bike Share", "R", "#5b21b6"),
+        "indego": ("Indego", "I", "#0b6b3a"),
     }
 
 

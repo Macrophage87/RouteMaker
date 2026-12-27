@@ -13,11 +13,14 @@ view for the map, not the data handed on as a dataset (the Capital Bikeshare Dat
 Agreement forbids hosting or distributing the data as a stand-alone dataset; docs/SOURCES.md).
 A free bike's id is never passed on, and its position is rounded to about 36 ft (11 m).
 
-The operators (`OPERATORS`): Capital Bikeshare, shown by default and the only one routing uses,
-and, from v0.45.0, Pittsburgh's POGOH (CC BY 4.0, confirmed by the owner 2026-12-19), on the map
-only, with Capital Bikeshare's defaults (one Layers switch shows both). Each operator has an
-`area` and is asked only for a view that meets it, so a view of DC never contacts POGOH and one
-of Pittsburgh never contacts Capital Bikeshare.
+The operators (`OPERATORS`), all with Capital Bikeshare's defaults (one Layers switch shows them
+all): Capital Bikeshare; from v0.45.0 Pittsburgh's POGOH; from v0.53.0 Richmond's RVA Bike Share
+(its docks from OpenStreetMap, with no counts: it has no feed we may use) and Philadelphia's Indego.
+
+Routing uses the one local to the trip (`routing_for`; v0.53.0, Stephen, 2026-12-27: "It shouldn't
+be hard to tell which bikeshare to use, they are separated by at least a hundred miles"). Each has
+an `area`, no two of which meet, and is asked only for a view or a trip there, so one in DC never
+contacts POGOH. A ride takes and returns its bike in one system.
 Lime and Veo were left out (the owner, 2026-10-15): Lime's feed is internal-only and Veo
 publishes no data terms, so neither has terms that allow display (docs/SOURCES.md). Another
 operator is added only once its licence has been read, confirmed by the owner and recorded in
@@ -31,6 +34,9 @@ from __future__ import annotations
 
 import threading
 from dataclasses import dataclass
+from pathlib import Path
+
+from routemaker.geo import Point, haversine
 
 from . import gbfs
 
@@ -60,9 +66,22 @@ class Operator:
     # Docked (stations) as well as free bikes.
     docked: bool
     credit: str
-    # Where its docks are (west, south, east, north, with room to grow): a view outside it is not
-    # asked of its feed. None: anywhere.
-    area: tuple[float, float, float, float] | None = None
+    # Where its docks are (west, south, east, north, with room to grow): a view or a trip outside
+    # it is not asked of its feed, and a station outside it is not a dock.
+    area: tuple[float, float, float, float]
+    # Its docks in a file of the repository (`GEODATA`), for an operator with no feed we may use:
+    # places only, no counts.
+    docks_file: str | None = None
+    ebike_page: str | None = None
+
+    @property
+    def counts(self) -> bool:
+        """Whether it says how many bikes and free docks there are."""
+        return self.docks_file is None
+
+    @property
+    def system(self) -> gbfs.System:
+        return gbfs.System(self.name, self.credit, self.counts, self.ebike_page)
 
 
 OPERATORS: tuple[Operator, ...] = (
@@ -80,6 +99,7 @@ OPERATORS: tuple[Operator, ...] = (
         # Its docks run from Reston and Tysons to Bowie, Gaithersburg to National Harbor and
         # Mount Vernon (about -77.40 to -76.84, 38.70 to 39.15); the box gives room for more.
         area=(-77.6, 38.6, -76.6, 39.3),
+        ebike_page=gbfs.CAPITAL_BIKESHARE.ebike_page,
     ),
     Operator(
         id="pogoh",
@@ -98,26 +118,83 @@ OPERATORS: tuple[Operator, ...] = (
         # 11 to 13 mi (18 to 21 km) of room each way for new docks (our default, unmeasured).
         area=(-80.25, 40.25, -79.65, 40.65),
     ),
+    Operator(
+        id="rva",
+        name="RVA Bike Share",
+        initial="R",
+        colour="#5b21b6",
+        discovery_url=None,
+        hosts=frozenset(),
+        licensed=True,  # docs/SOURCES.md, "RVA Bike Share" (OpenStreetMap, ODbL)
+        on_by_default=True,
+        docked=True,
+        credit="OpenStreetMap",  # where its docks are from
+        # Its docks lie within -77.48 to -77.41, 37.48 to 37.57 (2026-12-27); the box gives 5 to
+        # 10 mi (8 to 16 km) of room each way (our default, unmeasured).
+        area=(-77.65, 37.4, -77.25, 37.7),
+        docks_file="docks-rva.json",
+    ),
+    Operator(
+        id="indego",
+        name="Indego",
+        initial="I",
+        colour="#0b6b3a",
+        discovery_url="https://gbfs.bcycle.com/2/bcycle_indego/gbfs.json",
+        hosts=frozenset({"gbfs.bcycle.com"}),
+        licensed=True,  # docs/SOURCES.md, "Indego", which says what its terms rest on
+        on_by_default=True,
+        docked=True,
+        credit="Indego",
+        # Philadelphia west of the Delaware River's bend and Lower Merion, where it is growing
+        # (our default, unmeasured). The feed's "Philadelphia Marathon" entry, at a made-up place
+        # in New Jersey (-75.1247, 39.8276), is outside it.
+        area=(-75.35, 39.85, -74.95, 40.15),
+    ),
 )
+GEODATA = Path(__file__).resolve().parent / "geodata"
 BY_ID = {o.id: o for o in OPERATORS}
-# The one operator routing uses (`core.gbfs`): where its bikes are, the bikeshare ride types are
-# offered (`core.ride_places`).
-ROUTING = BY_ID["cabi"]
 
 
 def usable(operator: Operator) -> bool:
-    """Whether the operator's feed may be fetched and shown: licensed and its feed known."""
-    return operator.licensed and operator.discovery_url is not None
+    """Whether the operator's docks may be read and shown: licensed, and its feed or file known."""
+    return operator.licensed and (
+        operator.discovery_url is not None or operator.docks_file is not None
+    )
 
 
-# One cache per other operator, made the first time it is asked for (Capital Bikeshare's is
-# `gbfs.client`, shared by every worker). In memory only: a minute's copy, as gbfs's.
-_clients: dict[str, gbfs.Gbfs] = {}
+def _off_m(operator: Operator, point) -> float:
+    """How far the point is outside the operator's area, in metres; 0 inside it."""
+    west, south, east, north = operator.area
+    lon, lat = point[0], point[1]
+    nearest = Point(min(max(lon, west), east), min(max(lat, south), north))
+    return haversine(Point(lon, lat), nearest)
+
+
+def routing_for(point) -> Operator:
+    """The operator a bikeshare ride from here uses: the one whose area holds the point, else the
+    nearest one's (whose docks are then too far off, and the plan says so)."""
+    return min((o for o in OPERATORS if usable(o) and o.docked), key=lambda o: _off_m(o, point))
+
+
+def routing_near(points) -> list[Operator]:
+    """The operators whose areas hold any of the points: those a trip by transit can use, each at
+    its own end."""
+    return [
+        o
+        for o in OPERATORS
+        if usable(o) and o.docked and any(_off_m(o, point) == 0.0 for point in points)
+    ]
+
+
+# One client per other operator, made the first time it is asked for (Capital Bikeshare's is
+# `gbfs.client`). Each keeps its live copy as that one does, shared by every worker
+# (`gbfs.DatabaseStore.of`).
+_clients: dict[str, gbfs.Gbfs | gbfs.StationFile] = {}
 _clients_lock = threading.Lock()
 
 
-def client_for(operator: Operator) -> gbfs.Gbfs | None:
-    """The operator's live copy, or None when its feed may not be fetched."""
+def client_for(operator: Operator) -> gbfs.Gbfs | gbfs.StationFile | None:
+    """The operator's docks as they are now, or None when they may not be read."""
     if not usable(operator):
         return None
     if operator.id == "cabi":
@@ -125,16 +202,50 @@ def client_for(operator: Operator) -> gbfs.Gbfs | None:
     with _clients_lock:
         found = _clients.get(operator.id)
         if found is None:
-            hosts = operator.hosts
-
-            def fetch(url: str, timeout: float) -> bytes:
-                return gbfs.http_get(url, timeout, hosts)
-
-            found = gbfs.Gbfs(
-                fetch, discovery_url=operator.discovery_url or "", allowed=gbfs.hosts_only(hosts)
-            )
-            _clients[operator.id] = found
+            found = _clients[operator.id] = _client(operator)
         return found
+
+
+def _client(operator: Operator) -> gbfs.Gbfs | gbfs.StationFile:
+    if operator.docks_file is not None:
+        return gbfs.StationFile(GEODATA / operator.docks_file, operator.system)
+    hosts = operator.hosts
+
+    def fetch(url: str, timeout: float) -> bytes:
+        return gbfs.http_get(url, timeout, hosts)
+
+    return gbfs.Gbfs(
+        fetch,
+        discovery_url=operator.discovery_url or "",
+        store=gbfs.DatabaseStore.of(operator.id),
+        allowed=gbfs.hosts_only(hosts),
+        system=operator.system,
+        area=operator.area,
+    )
+
+
+def snapshot_for(point) -> gbfs.Snapshot:
+    """The docks of the system a bikeshare ride from here uses. Raises `gbfs.Unavailable`."""
+    client = client_for(routing_for(point))
+    assert client is not None  # `routing_for` picks a usable one
+    return client.snapshot()
+
+
+def snapshots_near(points, avoid: list[str] | None = None) -> list[gbfs.Snapshot]:
+    """The docks of each system a transit trip between the points can use, less the stations the
+    rider found not working. Raises `gbfs.Unavailable` only where none of them can be read."""
+    found: list[gbfs.Snapshot] = []
+    failed: gbfs.Unavailable | None = None
+    for operator in routing_near(points):
+        client = client_for(operator)
+        assert client is not None
+        try:
+            found.append(gbfs.without_stations(client.snapshot(), avoid))
+        except gbfs.Unavailable as error:
+            failed = error
+    if failed is not None and not found:
+        raise failed
+    return found
 
 
 Box = tuple[float, float, float, float]  # west, south, east, north
@@ -157,9 +268,7 @@ def parse_bbox(text: str) -> Box:
 
 
 def serves(operator: Operator, box: Box) -> bool:
-    """Whether the view meets the operator's area (always, for one with none)."""
-    if operator.area is None:
-        return True
+    """Whether the view meets the operator's area."""
     west, south, east, north = box
     a_west, a_south, a_east, a_north = operator.area
     return west <= a_east and a_west <= east and south <= a_north and a_south <= north

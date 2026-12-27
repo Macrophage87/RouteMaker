@@ -311,4 +311,6 @@ export const SERVER: Readonly<Record<string, string>> = {
   "No dock within {distance} of the start has {n} e-bikes right now. Try the other bike type, or move the start.": "هیچ ایستگاهی در فاصلهٔ {distance} از شروع الان {n} دوچرخه برقی ندارد. نوع دیگر دوچرخه را امتحان کنید، یا شروع را جابه‌جا کنید.",
   "No dock within {distance} of the start has {n} classic bikes right now. Try the other bike type, or move the start.": "هیچ ایستگاهی در فاصلهٔ {distance} از شروع الان {n} دوچرخه معمولی ندارد. نوع دیگر دوچرخه را امتحان کنید، یا شروع را جابه‌جا کنید.",
   "No dock within {distance} of the destination has {n} free slots right now. Move the destination.": "هیچ ایستگاهی در فاصلهٔ {distance} از مقصد الان {n} جای خالی ندارد. مقصد را جابه‌جا کنید.",
+  "{system} has no live counts. No bike or no space? Press Dock not working.": "{system} تعداد زنده ندارد. دوچرخه یا جای خالی نیست؟ «ایستگاه خراب است» را بزنید.",
+  "{system} has no live counts, so there is no telling which stations are crowded. Try Bikeshare.": "{system} تعداد زنده ندارد، پس معلوم نیست کدام ایستگاه‌ها شلوغ‌اند. دوچرخه اشتراکی را امتحان کنید.",
 };

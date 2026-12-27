@@ -4577,7 +4577,7 @@ export function RideMode({
   const nearDropoff = dockLeg === "dropoff" && ride.progressM !== null && !ride.off && model.lengthM - ride.progressM <= DROPOFF_NEAR_M;
   const dockLook = nearDropoff ? 4 : !pickupAt || !goodAt ? 0 : atDock ? 3 : haversineM(goodAt, pickupAt) > NEAR_DOCK_M ? 1 : 2;
   useEffect(() => {
-    if (!dockLeg || !shareDocks) return;
+    if (!dockLeg || !shareDocks || shareDocks.uncounted) return;
     const dock = shareDocks[dockLeg];
     if (!dock) return;
     let busy = false;

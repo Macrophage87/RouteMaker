@@ -4,7 +4,6 @@ import { readFileSync } from "node:fs";
 import type { BikesharePlan, RouteResponse } from "./api.ts";
 import { requestRoute, describeError } from "./api.ts";
 import {
-  BIKESHARE_CREDIT,
   EBIKE_PAGE,
   WALK_DASH,
   linkParts,
@@ -89,7 +88,7 @@ function plan(over: Partial<BikesharePlan> = {}): BikesharePlan {
     ],
     summary: "Bikeshare, classic bike: about 19 min in all. Walk to the dock.",
     notes: [],
-    credit: BIKESHARE_CREDIT,
+    credit: "Capital Bikeshare",
     ...over,
   };
 }
@@ -111,26 +110,32 @@ function route(bikeshare: BikesharePlan | null, attribution = ["© OpenStreetMap
 
 // --- The credit (OWNER-DECISIONS 301) ----------------------------------------------------
 
-test("the source citation is plain, factual and names no affiliation", () => {
-  assert.equal(BIKESHARE_CREDIT, "Capital Bikeshare");
-  assert.ok(BIKESHARE_CREDIT.split(" ").length <= 2, "the name alone, no extra words");
-  assert.doesNotMatch(BIKESHARE_CREDIT, /official|partner|endorse|approved|affiliat|powered by|in association|GBFS|Lyft|<|http/i);
-});
-
 test("the route panel's credits include the source citation whenever bikeshare data is shown", () => {
   const withPlan = route(plan(), ["© OpenStreetMap contributors, ODbL"]);
-  assert.ok(routeCredits(withPlan).includes(BIKESHARE_CREDIT));
+  assert.ok(routeCredits(withPlan).includes("Capital Bikeshare"));
   // Even from an API that did not put it in the attribution list.
-  assert.equal(routeCredits(withPlan).filter((c) => c === BIKESHARE_CREDIT).length, 1);
+  assert.equal(routeCredits(withPlan).filter((c) => c === "Capital Bikeshare").length, 1);
   // Once only where the API did.
-  const listed = route(plan(), ["© OpenStreetMap contributors, ODbL", BIKESHARE_CREDIT]);
-  assert.equal(routeCredits(listed).filter((c) => c === BIKESHARE_CREDIT).length, 1);
+  const listed = route(plan(), ["© OpenStreetMap contributors, ODbL", "Capital Bikeshare"]);
+  assert.equal(routeCredits(listed).filter((c) => c === "Capital Bikeshare").length, 1);
+});
+
+test("the credit is the plan's own system's, and docks from OpenStreetMap add nothing to the map's own", () => {
+  assert.deepEqual(routeCredits(route(plan({ credit: "POGOH" }))), ["© OpenStreetMap contributors, ODbL", "POGOH"]);
+  assert.deepEqual(routeCredits(route(plan({ credit: "OpenStreetMap" }))), ["© OpenStreetMap contributors, ODbL"]);
+});
+
+test("a system with no live counts says so with its own note, never that the counts could not be had", () => {
+  const note = "RVA Bike Share has no live counts. No bike or no space? Press Dock not working.";
+  const richmond = plan({ availability: "unknown", counts_published: false, notes: [note, "Why."], note_kinds: ["counts", "detail"] });
+  assert.deepEqual(bikeshareNotes(richmond), { shown: [note], detail: ["Why."] });
+  assert.deepEqual(bikeshareNotes({ ...richmond, counts_published: true }).shown, ["Bike and dock counts unknown"]);
 });
 
 test("an ordinary route shows no bikeshare credit", () => {
   const ordinary = route(null);
   assert.equal(showsBikeshare(ordinary), false);
-  assert.ok(!routeCredits(ordinary).includes(BIKESHARE_CREDIT));
+  assert.ok(!routeCredits(ordinary).includes("Capital Bikeshare"));
 });
 
 test("the plan's own panel prints the plan's credit, and the app's route credit line uses routeCredits", () => {
@@ -139,18 +144,6 @@ test("the plan's own panel prints the plan's credit, and the app's route credit 
   const app = appSource();
   assert.match(app, /routeCredits\(route\)/);
   assert.doesNotMatch(app, /route\.attribution\.join/);
-});
-
-test("the map's attribution shows the citation exactly while a bikeshare plan is drawn", () => {
-  const map = read("MapView.tsx");
-  // The walk source carries the citation as its attribution; MapLibre shows a source's
-  // attribution while a layer of it is visible, and the layers are visible only with a plan.
-  assert.match(map, /addSource\(WALK_SOURCE, \{[^}]*attribution: BIKESHARE_CREDIT/);
-  assert.match(map, /const visibility = plan \? "visible" : "none"/);
-  for (const id of ["bikeshare-walk-casing", "bikeshare-walk"]) {
-    assert.match(map, new RegExp(`id: "${id}"[\\s\\S]*?visibility: "none"`));
-  }
-  assert.match(map, /syncBikeshare\(map, props\.route\)/);
 });
 
 test("the map's credit is not part of the always-on credits, which would cite data not shown", () => {
@@ -170,7 +163,7 @@ test("the ride type and controls say Bikeshare generically, with no operator nam
     read("BikeshareSummary.tsx"),
     read("DialsPanel.tsx"),
     read("RideTypePicker.tsx"),
-    read("MapView.tsx").replace(BIKESHARE_CREDIT, ""),
+    read("MapView.tsx"),
   ].join("\n");
   assert.doesNotMatch(shown, /Capital Bikeshare|Lyft|CaBi|Capital/i);
   // No image, no brand colour: text and shapes only.

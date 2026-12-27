@@ -42,7 +42,7 @@ Bikeshare + transit each have an e-bike ride type beside them.</li>
 <li><strong>Group:</strong> Group Ride and Mass Ride.</li>
 <li>In Go, <strong>Ride type</strong> opens the common ones on one screen; <strong>More rides</strong> has the rest, and
 <strong>Settings</strong> the sliders.</li>
-<li>Bikeshare ride types show only where Capital Bikeshare runs, and transit ones only near a stop RouteMaker has a
+<li>Bikeshare ride types show only where there is a bikeshare, and transit ones only near a stop RouteMaker has a
 timetable for, judged where the trip starts. The one you are using always shows.</li>
 </ul>
 <p class="find"><strong>Looking for something else?</strong> How the costs work: <a href="/about/routing.html">Routing</a>. The off-road ride types in depth: <a href="/about/trails.html">Mountain Bike, Mountain Goat and Gravel</a>. Big group rides: <a href="/about/mass-ride.html">Mass Ride</a>.</p>
@@ -863,10 +863,12 @@ TRANSIT = f"""<h2 id="transit">Bikeshare</h2>
 <text class="ts" x="10" y="412" text-anchor="start">riding, from live availability.</text>
 </svg>
 </div>
-<figcaption>Capital Bikeshare's live station feed {c("cabi_gbfs")}. Bikeshare e-bike can end outside a dock where that is allowed.</figcaption>
+<figcaption>Each system's live station feed, such as Capital Bikeshare's {c("cabi_gbfs")}. Bikeshare e-bike can end outside a dock where that is allowed.</figcaption>
 </figure><h3>Bikeshare</h3>
 
-<p>Capital Bikeshare only. <strong>Bikeshare</strong> is a classic bike (slower, avoids hills);
+<p>It uses the bikeshare where you start: Capital Bikeshare around Washington, RVA Bike Share in Richmond, POGOH in
+Pittsburgh or Indego in Philadelphia. Richmond's has no live counts, so if a dock has no bike or no space, press
+<strong>Dock not working</strong> for the next closest one. <strong>Bikeshare</strong> is a classic bike (slower, avoids hills);
 <strong>Bikeshare e-bike</strong>, beside it, is an e-bike. Walking speed is
 3 mph [4.8 km/h]. Every Bikeshare time also counts 60 seconds to take the bike and 30 seconds to return it, the
 defaults of another trip planner, OpenTripPlanner, not measured here. Stations that have not reported for 30 minutes are ignored. A dock that adds less than
@@ -882,7 +884,7 @@ link.</p>
 <h3>Rebalance Ride</h3>
 <p>Moves a bikeshare bike from a crowded station to one that needs bikes. Rides like this can earn
 reward points (Bike Angels in the Capital Bikeshare app); the points show there, not in RouteMaker.</p>
-<p>It takes a start only, with no destination, stops or route options. The plan walks to the crowded dock (at least
+<p>It needs live counts, so it is not offered in Richmond. It takes a start only, with no destination, stops or route options. The plan walks to the crowded dock (at least
 three quarters full) with the quickest walk among the 3 nearest, which are its 3 pick-up options, and the station list
 shows pick-up stations only. Its end is a guess: as you reach the dock, Ride holds and asks <strong>Where to dock?</strong>,
 with up to 3 docks that need bikes (at most a quarter full) from the live counts, nearest first. The ride goes to the one

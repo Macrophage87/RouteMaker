@@ -130,7 +130,7 @@ test("a party: fewer bikes or free slots than riders is short, said with what is
 test("the look asks the docks endpoint for a small box around the dock", () => {
   const path = watchPath(PICKUP)!;
   assert.match(path, /^\/api\/bikeshare\/docks\?bbox=/);
-  assert.match(path, /operators=cabi$/);
+  assert.doesNotMatch(path, /operators=/, "whichever system is there");
 });
 
 test("the words, in English and through the catalog", () => {

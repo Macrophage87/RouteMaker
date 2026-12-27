@@ -469,3 +469,46 @@ test("a feed with no app link, or one that is not https: no app button, the othe
     }
   }
 });
+
+// Richmond's docks (v0.53.0): places with no counts, no app link.
+const uncounted = (docks: WatchedDock[]) => {
+  const answer = docksAnswer(docks.map((dock) => ({ dock, classic: 0, docks: 0 })));
+  return { ...answer, availability: "unknown", docks: answer.docks.map((d) => ({ ...d, operator: "rva", classic: null, ebikes: null, docks: null, app_links: {} })) };
+};
+const richmondRoute = (walking: boolean) => {
+  const route = shareRoute(walking);
+  return { ...route, bikeshare: { ...route.bikeshare!, availability: "unknown", counts_published: false } } as RouteResponse;
+};
+
+test("docks with no live counts are never watched; Dock not working at the pick-up asks for the next by its id, with no app button", async () => {
+  const asked: unknown[][] = [];
+  const r = await shareRide(richmondRoute(true), (url) => (url.startsWith("/api/bikeshare/docks") ? json(uncounted([PICKUP, ROOM])) : json({}, 404)), (async (...args: unknown[]) => (asked.push(args), true)) as never);
+  try {
+    await toPickup(r);
+    await r.wait(120);
+    assert.equal(r.looked.length, 0);
+    assert.deepEqual(actions(r), ["Dock not working", "Got the bike"]);
+    await click(r.screen.button("Dock not working"));
+    await r.wait(20);
+    assert.equal(asked[0][5], PICKUP.name);
+  } finally {
+    r.done();
+  }
+});
+
+test("Dock not working at a drop-off with no live counts: on to the closest other dock", async () => {
+  const r = await shareRide(richmondRoute(false), (url, body) => {
+    if (url.startsWith("/api/bikeshare/docks")) return json(uncounted([DROPOFF, ROOM, BY_RIDER]));
+    if (url === "/api/route" && body?.points) return json(lineRoute(body.points[0], body.points[1], "default"));
+    return json({}, 404);
+  });
+  try {
+    for (let m = 0; m <= 2000; m += 40) await r.fix(along(m), 90);
+    await r.wait(20);
+    await click(r.screen.button("Dock not working"));
+    await r.until(() => r.asked.some((a) => a.preset !== "walk"));
+    assert.deepEqual(r.asked.filter((a) => a.preset !== "walk").at(-1)!.points[1], ROOM.at);
+  } finally {
+    r.done();
+  }
+});

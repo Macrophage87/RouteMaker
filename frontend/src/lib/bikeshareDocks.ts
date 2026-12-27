@@ -14,12 +14,13 @@
  * labelled "Closed". Labels that would collide are left out by the map, not crowded.
  *
  * Free e-bikes: a ⚡ in the operator's colour with its initial beside it, so colour is never the only cue. The
- * services are Capital Bikeshare and, from v0.45.0, Pittsburgh's POGOH (CC BY 4.0, the owner 2026-12-19), with
- * Capital Bikeshare's defaults, so the Layers sheet's bikeshare section keeps its one switch for both
+ * services are Capital Bikeshare and, with its defaults, Pittsburgh's POGOH (v0.45.0), Richmond's RVA Bike Share and
+ * Philadelphia's Indego (v0.53.0), so the Layers sheet's bikeshare section keeps its one switch for them all
  * (lib/bikeshareSection.ts; a service with other defaults would get a switch of its own there). Lime and Veo were
  * left out (the owner 2026-10-15: neither has usable terms; docs/SOURCES.md). Each dock's dot and count bubble is
- * in its operator's colour, and its card names the operator in words ("Source: POGOH open data."; a view meets
- * one operator's area, core.micromobility), so colour is never the only cue there either.
+ * in its operator's colour, and its card names the operator in words ("Source: POGOH open data.", or a line of its own
+ * where the source is not the operator, as Richmond's is not; a view meets one operator's area, core.micromobility), so
+ * colour is never the only cue there either.
  *
  * The owner, 2026-10-19: "Put a white bubble around the bikeshare docks so they pop out." From zoom 14 each dock
  * and its counts sit on one white, grey-edged bubble (a stretched image behind the label, wide enough on the left
@@ -88,8 +89,11 @@ export interface DocksAnswer {
  */
 export const KNOWN_OPERATORS: readonly OperatorInfo[] = [
   { id: "cabi", name: "Capital Bikeshare", initial: "C", colour: "#c8102e", licensed: true, on_by_default: true, docked: true },
-  // On by default as Capital Bikeshare is (one switch for both); false gives it a switch of its own, off.
+  // On by default as Capital Bikeshare is (one switch for all); false gives it a switch of its own, off.
   { id: "pogoh", name: "POGOH", initial: "P", colour: "#00416b", licensed: true, on_by_default: true, docked: true },
+  // Richmond's: its docks are places from OpenStreetMap, with no counts.
+  { id: "rva", name: "RVA Bike Share", initial: "R", colour: "#5b21b6", licensed: true, on_by_default: true, docked: true },
+  { id: "indego", name: "Indego", initial: "I", colour: "#0b6b3a", licensed: true, on_by_default: true, docked: true },
 ];
 
 export const DOCKS_MIN_ZOOM = 11;
@@ -118,12 +122,15 @@ export function docksBox(view: Bounds): Bounds {
   return { west: r(cx - halfLon), south: r(Math.max(-90, cy - halfLat)), east: r(cx + halfLon), north: r(Math.min(90, cy + halfLat)) };
 }
 
-/** The request's path, or null when there is nothing to ask (zoomed out, or every operator off). */
-export function docksPath(view: Bounds, zoom: number, operators: readonly string[]): string | null {
-  if (zoom < DOCKS_MIN_ZOOM || operators.length === 0) return null;
+/**
+ * The request's path, or null when there is nothing to ask (zoomed out, or every operator off). With no `operators`, the
+ * server answers for whichever system serves the place.
+ */
+export function docksPath(view: Bounds, zoom: number, operators?: readonly string[]): string | null {
+  if (zoom < DOCKS_MIN_ZOOM || operators?.length === 0) return null;
   const b = docksBox(view);
   const bbox = [b.west, b.south, b.east, b.north].join(",");
-  return `/api/bikeshare/docks?bbox=${encodeURIComponent(bbox)}&operators=${encodeURIComponent(operators.join(","))}`;
+  return `/api/bikeshare/docks?bbox=${encodeURIComponent(bbox)}${operators ? `&operators=${encodeURIComponent(operators.join(","))}` : ""}`;
 }
 
 const count = (v: unknown): number | null => (typeof v === "number" && Number.isFinite(v) && v >= 0 ? Math.round(v) : null);
@@ -213,7 +220,7 @@ function defaultStore(): Store | null {
 
 /**
  * Each operator on or off: what was kept, else its default. In a bikeshare ride type that is the operator's own
- * (Capital Bikeshare and POGOH on); in any other ride type every operator is off. A service added since the choice
+ * (all of KNOWN_OPERATORS on); in any other ride type every operator is off. A service added since the choice
  * was kept (POGOH, v0.45.0) follows the kept choice of a service with its defaults, since one switch shows them
  * both (lib/bikeshareSection.ts): a rider who switched bikeshare off does not find it on again.
  */
@@ -292,9 +299,10 @@ function freshness(answer: Pick<DocksAnswer, "availability" | "as_of">): string[
 
 const sourceLine = (credit: readonly string[]) => (credit.length ? [`Source: ${credit.join(" and ")} open data.`] : []);
 
-/** A dock's card, in words. */
-export function dockCard(dock: DockInfo, answer: Pick<DocksAnswer, "availability" | "as_of" | "credit">): string[] {
-  return [dock.name, ...dockCounts(dock), ...freshness(answer), ...sourceLine(answer.credit)];
+/** A dock's card, in words; the operator's name on a line of its own where the source does not say it. */
+export function dockCard(dock: DockInfo, answer: Pick<DocksAnswer, "availability" | "as_of" | "credit">, operators: readonly OperatorInfo[] = KNOWN_OPERATORS): string[] {
+  const name = operators.find((o) => o.id === dock.operator)?.name;
+  return [dock.name, ...(name && !answer.credit.includes(name) ? [name] : []), ...dockCounts(dock), ...freshness(answer), ...sourceLine(answer.credit)];
 }
 
 /** A free e-bike's card, in words: the operator's name, never only its colour. */
@@ -306,7 +314,7 @@ export function freeBikeCard(bike: FreeBike, operators: readonly OperatorInfo[],
 export const DOCKS_UNAVAILABLE = t("Bikeshare docks are unavailable for now; the map tries again in a minute.");
 export const DOCKS_ZOOM_IN = t("Zoom in to see bikeshare docks.");
 export const DOCKS_ALL_OFF = t("Bikeshare docks are off: switch them on to see the bikes.");
-export const DOCKS_HINT = t("Capital Bikeshare and POGOH docks and e-bikes. On in the bikeshare ride types.");
+export const DOCKS_HINT = t("Bikeshare docks and e-bikes. On in the bikeshare ride types.");
 export const DOCKS_SECTION_TITLE = t("Bikeshare and e-bikes");
 
 /** The section's status line. */

@@ -1,0 +1,399 @@
+"""Bikeshare routed with whichever system is local (Stephen, 2026-12-27: "It shouldn't be hard to
+tell which bikeshare to use, they are separated by at least a hundred miles"), Richmond's docks
+with no live counts among them ("You can still route to the dock in Richmond. If there's no bikes
+there, press the dock not working button")."""
+
+from __future__ import annotations
+
+import importlib.util
+import json
+from dataclasses import replace
+from datetime import datetime
+from itertools import combinations
+from pathlib import Path
+
+import pytest
+from test_bikeshare import DUPONT, UNION
+from test_bikeshare_api import Routers, world  # noqa: F401
+from test_gbfs import Clock
+from test_route_api import db, post
+from test_transit import CAPITOL_HILL, SHARE, Straight, schedule  # noqa: F401
+from test_transit import _dock as transit_dock
+
+from config import settings as config_settings
+from core import bikeshare, gbfs, micromobility, routing, transit
+from core.models import BikeshareFeedCache
+from routemaker import lang, ridetime
+from routemaker.geo import Point, haversine
+
+REPO = Path(__file__).resolve().parents[1]
+pytestmark = pytest.mark.usefixtures("weekday_clock")
+
+# In Richmond: by the Capitol, and out on Main Street by Morris Street.
+CAPITOL = [-77.4360, 37.5400]
+FAN = [-77.4580, 37.5480]
+PITTSBURGH = [-79.9500, 40.4400]
+PHILADELPHIA = [-75.1640, 39.9530]
+BALTIMORE = [-76.6122, 39.2904]
+
+
+def rva() -> gbfs.Snapshot:
+    return micromobility.snapshot_for(CAPITOL)
+
+
+def by_distance(point) -> list[gbfs.Station]:
+    here = Point(*point)
+    return sorted(rva().stations, key=lambda s: haversine(here, Point(s.lon, s.lat)))
+
+
+# --- Which system -----------------------------------------------------------------------------
+
+
+def test_no_two_systems_areas_meet() -> None:
+    for a, b in combinations(micromobility.OPERATORS, 2):
+        assert not micromobility.serves(a, b.area), (a.id, b.id)
+
+
+@pytest.mark.parametrize(
+    ("point", "system"),
+    [
+        (UNION, "cabi"),
+        (PITTSBURGH, "pogoh"),
+        (CAPITOL, "rva"),
+        (PHILADELPHIA, "indego"),
+        # Outside every area: the nearest one's, whose docks are then too far off.
+        (BALTIMORE, "cabi"),
+        ([-77.46, 38.0], "rva"),
+    ],
+)
+def test_a_ride_uses_the_system_where_it_starts(point, system) -> None:
+    assert micromobility.routing_for(point).id == system
+
+
+def test_a_transit_trip_has_the_system_at_each_end() -> None:
+    def ids(*points):
+        return [o.id for o in micromobility.routing_near(points)]
+
+    assert ids(UNION, DUPONT) == ["cabi"]
+    assert ids(CAPITOL, UNION) == ["cabi", "rva"]
+    assert ids([-78.2, 38.9]) == []
+
+
+def test_one_system_that_cannot_be_read_leaves_the_other(monkeypatch) -> None:
+    class Down:
+        def snapshot(self):
+            raise gbfs.Unavailable("down")
+
+    monkeypatch.setattr(gbfs, "client", Down())
+    assert [s.system.name for s in micromobility.snapshots_near([CAPITOL, UNION])] == [
+        "RVA Bike Share"
+    ]
+    with pytest.raises(gbfs.Unavailable):
+        micromobility.snapshots_near([UNION, DUPONT])
+    assert micromobility.snapshots_near([[-78.2, 38.9]]) == []
+
+
+# --- Richmond's docks -------------------------------------------------------------------------
+
+
+def test_richmonds_docks_are_places_with_names_and_no_counts() -> None:
+    snapshot = rva()
+    assert len(snapshot.stations) == 17
+    west, south, east, north = micromobility.BY_ID["rva"].area
+    assert all(west < s.lon < east and south < s.lat < north for s in snapshot.stations)
+    names = [s.name for s in snapshot.stations]
+    assert len(set(names)) == 17 and all(" & " in name for name in names)
+    assert snapshot.status is None and not snapshot.system.counts
+    docks = micromobility.docks_in(snapshot, (-77.5, 37.45, -77.4, 37.6))
+    assert len(docks) == 17
+    assert all((d.classic, d.ebikes, d.docks, d.closed) == (None,) * 3 + (False,) for d in docks)
+
+
+def test_a_docks_file_that_cannot_be_read_is_unavailable(tmp_path) -> None:
+    system = micromobility.BY_ID["rva"].system
+    with pytest.raises(gbfs.Unavailable):
+        gbfs.StationFile(tmp_path / "none.json", system).snapshot()
+    empty = tmp_path / "empty.json"
+    empty.write_text('{"stations": []}')
+    with pytest.raises(gbfs.Unavailable):
+        gbfs.StationFile(empty, system).snapshot()
+
+
+@pytest.fixture
+def richmond(monkeypatch, segment_schemas, settings):
+    """The routers answering by straight lines, and Capital Bikeshare's feed never asked."""
+
+    class Never:
+        def snapshot(self):
+            raise AssertionError("Capital Bikeshare asked for a ride in Richmond")
+
+    settings.COVERAGE_JOINED = {"virginia": config_settings._joined_area("virginia")}
+    routers = Routers()
+    monkeypatch.setattr(routing, "_transport", routers)
+    monkeypatch.setattr(gbfs, "client", Never())
+    return routers
+
+
+def asked(**extra) -> dict:
+    return {"points": [CAPITOL, FAN], "preset": "bikeshare", "bike": "classic", **extra}
+
+
+@db
+class TestRichmond:
+    def test_a_ride_is_planned_dock_to_dock_and_says_to_press_dock_not_working(
+        self, client, richmond
+    ) -> None:
+        response = post(client, asked(party=2))
+        assert response.status_code == 200, response.content
+        data = response.json()
+        plan = data["bikeshare"]
+        ids = {s.station_id for s in rva().stations}
+        assert {plan["start"]["station_id"], plan["end"]["station_id"]} <= ids
+        assert plan["availability"] == "unknown" and plan["counts_published"] is False
+        said = "RVA Bike Share has no live counts. No bike or no space? Press Dock not working."
+        assert plan["notes"][plan["note_kinds"].index("counts")] == said
+        assert not any("could not be" in note for note in plan["notes"])
+        # Its docks are OpenStreetMap's, which the map already credits.
+        assert plan["credit"] == "OpenStreetMap"
+        assert "Capital Bikeshare" not in json.dumps(data)
+        assert sum("OpenStreetMap" in credit for credit in data["attribution"]) == 1
+
+    def test_the_note_is_in_the_riders_language(self, client, richmond) -> None:
+        plan = post(client, asked(lang="es")).json()["bikeshare"]
+        said = lang.catalog("es")[bikeshare.NO_COUNTS_NOTE].replace("{system}", "RVA Bike Share")
+        assert said in plan["notes"]
+
+    def test_dock_not_working_moves_the_pick_up_to_the_next_closest(self, client, richmond) -> None:
+        nearest = [s.station_id for s in by_distance(CAPITOL)]
+        for broken in range(1, 4):
+            plan = post(client, asked(avoid_stations=nearest[:broken])).json()["bikeshare"]
+            assert plan["start"]["station_id"] == nearest[broken]
+
+    def test_dock_not_working_moves_the_drop_off_to_another(self, client, richmond) -> None:
+        nearest = [s.station_id for s in by_distance(FAN)]
+        first = post(client, asked()).json()["bikeshare"]["end"]["station_id"]
+        assert first == nearest[0]
+        again = post(client, asked(avoid_stations=[first])).json()["bikeshare"]
+        assert again["end"]["station_id"] == nearest[1]
+
+    def test_a_dock_the_rider_chose_is_kept(self, client, richmond) -> None:
+        second = by_distance(CAPITOL)[1].station_id
+        plan = post(client, asked(pickup_station=second)).json()["bikeshare"]
+        assert plan["start"]["station_id"] == second
+
+    def test_rebalance_ride_is_refused_plainly(self, client, richmond) -> None:
+        response = post(client, {"points": [CAPITOL], "preset": "rebalance"})
+        assert response.status_code == 422 and response.json()["code"] == "no_bikeshare"
+        assert response.json()["error"] == (
+            "RVA Bike Share has no live counts, so there is no telling which stations are "
+            "crowded. Try Bikeshare."
+        )
+
+    def test_the_station_list_says_there_are_no_counts(self, client, richmond) -> None:
+        response = client.post(
+            "/api/bikeshare/stations",
+            json.dumps({"point": CAPITOL, "action": "pickup"}),
+            content_type="application/json",
+        )
+        data = response.json()
+        assert response.status_code == 200, response.content
+        assert (data["stations"], data["availability"]) == ([], "unknown")
+        assert data["counts_published"] is False
+
+    def test_the_map_shows_its_docks(self, client, richmond) -> None:
+        data = client.get("/api/bikeshare/docks", {"bbox": "-77.50,37.47,-77.40,37.58"}).json()
+        assert {d["operator"] for d in data["docks"]} == {"rva"} and len(data["docks"]) == 17
+        assert data["availability"] == "unknown" and data["credit"] == ["OpenStreetMap"]
+
+    def test_a_place_with_no_dock_in_reach_is_refused(self, client, richmond) -> None:
+        """One system's docks for a ride's both ends: no other system's is looked for."""
+        response = post(client, asked(points=[CAPITOL, [-77.46, 37.75]]))
+        assert response.status_code == 422 and response.json()["code"] == "no_bikeshare"
+
+
+# --- Indego -----------------------------------------------------------------------------------
+
+INDEGO = micromobility.BY_ID["indego"]
+HOST = "https://gbfs.bcycle.com/2/bcycle_indego"
+
+
+def indego_feed(url: str, timeout: float) -> bytes:
+    """Made-up stations in the shape of Indego's GBFS 2.1 feeds (2026-12-27)."""
+    names = ("station_information", "station_status")
+    docs = {
+        "gbfs": {"en": {"feeds": [{"name": n, "url": f"{HOST}/{n}.json"} for n in names]}},
+        "station_information": {
+            "stations": [
+                {"station_id": "i1", "name": "A St", "lon": -75.164, "lat": 39.953},
+                {"station_id": "ev", "name": "An event", "lon": -75.12473, "lat": 39.82759},
+            ]
+        },
+        "station_status": {
+            "stations": [
+                {
+                    "station_id": "i1",
+                    "num_bikes_available": 6,
+                    "num_bikes_available_types": {"electric": 5, "smart": 0, "classic": 1},
+                    "num_docks_available": 9,
+                    "is_installed": 1,
+                    "is_renting": 1,
+                    "is_returning": 1,
+                    "last_reported": 1798358400,
+                }
+            ]
+        },
+    }
+    name = url.rsplit("/", 1)[1].removesuffix(".json")
+    return json.dumps({"last_updated": 1798358400, "ttl": 0, "data": docs[name]}).encode()
+
+
+def test_indegos_e_bikes_are_read_from_its_own_field_and_an_event_far_off_is_no_dock() -> None:
+    client = gbfs.Gbfs(
+        indego_feed,
+        Clock(),
+        discovery_url=INDEGO.discovery_url,
+        wall=lambda: 1798358460.0,
+        allowed=gbfs.hosts_only(INDEGO.hosts),
+        system=INDEGO.system,
+        area=INDEGO.area,
+    )
+    snapshot = client.snapshot()
+    assert [s.name for s in snapshot.stations] == ["A St"]
+    status = snapshot.status["i1"]
+    assert (status.classic, status.ebikes, status.docks, status.ebikes_known) == (1, 5, 9, True)
+    assert snapshot.system.name == "Indego"
+
+
+# --- The shared copy ----------------------------------------------------------------------------
+
+
+@pytest.mark.django_db(transaction=True)
+def test_each_system_has_a_shared_copy_and_a_turn_of_its_own() -> None:
+    cabi, pogoh = gbfs.DatabaseStore(), gbfs.DatabaseStore.of("pogoh")
+    cabi.save(gbfs.Stored(1.0, {"a": 1}, (), (), None))
+    assert pogoh.load() is None
+    pogoh.save(gbfs.Stored(2.0, {"b": 2}, (), (), None))
+    pogoh.mark_failed(3.0)
+    assert (cabi.load().docs, pogoh.load().docs) == ({"a": 1}, {"b": 2})
+    assert cabi.load().failed_wall is None and pogoh.load().failed_wall == 3.0
+    keys = {cabi.key, pogoh.key}
+    assert set(BikeshareFeedCache.objects.values_list("key", flat=True)) == keys and len(keys) == 2
+    stores = [cabi, *(gbfs.DatabaseStore.of(o.id) for o in micromobility.OPERATORS)]
+    assert len({s._lock_key for s in stores}) == len(stores)
+    assert all(-(2**63) <= s._lock_key < 2**63 for s in stores)
+    longest = BikeshareFeedCache._meta.get_field("key").max_length
+    assert all(len(s.key) <= longest for s in stores)
+
+
+# --- Bikeshare + transit ------------------------------------------------------------------------
+
+
+def test_a_share_ride_never_crosses_two_systems(schedule) -> None:  # noqa: F811
+    """A train between two cities: each end's docks are its own city's, and no ride takes a bike in
+    one and returns it in the other."""
+    richmond = rva()
+    both = (SHARE, richmond)
+    # Within one city, that city's docks, whichever is listed first.
+    for docks in (both, both[::-1]):
+        found = transit._docks(CAPITOL, FAN, docks, 1500.0, 1500.0, 1)
+        assert {p.station_id for p in found} <= {s.station_id for s in richmond.stations}
+        found = transit._docks([-76.9945, 38.8836], [-77.0310, 38.8968], docks, 900.0, 900.0, 1)
+        assert found[0].station_id == "a"
+    # Two docks of different systems, each right at its end: no ride.
+    near = replace(
+        gbfs.Snapshot(0.0, [transit_dock("z", "Z", *FAN, 5, 5)[0]], status=None),
+        system=micromobility.BY_ID["pogoh"].system,
+    )
+    only = replace(richmond, stations=by_distance(CAPITOL)[:1])
+    assert transit._docks(CAPITOL, FAN, (only, near), 1500.0, 900.0, 1) is None
+
+
+def test_a_transit_trip_says_which_system_has_no_counts(schedule) -> None:  # noqa: F811
+    when = datetime(2026, 9, 30, 8, 0, tzinfo=ridetime.ZONE)
+    downtown = [-77.0310, 38.8968]
+    plan = transit.plan_bikeshare(
+        schedule, CAPITOL_HILL, downtown, when, Straight(), (SHARE, rva())
+    )
+    assert "RVA Bike Share has no live counts. No bike or no space? Press Dock not working." in (
+        plan.notes
+    )
+    assert not any("availability is unknown" in note for note in plan.notes)
+    ridden = replace(plan, chosen=next(i for i, o in enumerate(plan.options) if o.direct))
+    assert transit.block(ridden, schedule)["credits"] == ["Capital Bikeshare"]
+
+
+# --- The docks file's builder --------------------------------------------------------------------
+
+spec = importlib.util.spec_from_file_location(
+    "build_bikeshare_docks", REPO / "scripts" / "build_bikeshare_docks.py"
+)
+builder = importlib.util.module_from_spec(spec)
+spec.loader.exec_module(builder)
+
+
+def way(name, *nodes, path=False):
+    return (name, path, [(i, lon, lat) for i, lon, lat in nodes])
+
+
+def test_a_dock_is_named_by_its_street_and_the_nearest_one_that_meets_it() -> None:
+    main = way(
+        "West Main Street", (1, -77.4600, 37.547), (2, -77.4570, 37.547), (3, -77.4550, 37.547)
+    )
+    morris = way("South Morris Street", (2, -77.4570, 37.547), (4, -77.4570, 37.544))
+    other = way("Far Avenue", (1, -77.4600, 37.547), (5, -77.4600, 37.544))
+    trail = way("A Trail", (6, -77.4580, 37.54702), (7, -77.4560, 37.54702), path=True)
+    ways = [main, morris, other, trail]
+    # Beside the trail, on the street; the nearer corner.
+    assert builder.named((-77.4573, 37.54702), ways) == "W Main St & S Morris St"
+    # One street's two halves are no corner.
+    east = way("East Main Street", (2, -77.4570, 37.547), (8, -77.4540, 37.547))
+    assert builder.named((-77.4573, 37.54702), [main, east]) == "W Main St"
+    assert builder.named((-77.40, 37.50), ways) is None
+
+
+def test_two_docks_at_one_corner_are_told_apart() -> None:
+    main = way("Main Street", (1, -77.460, 37.547), (2, -77.457, 37.547))
+    docks = [
+        {"id": 9, "lon": -77.4580, "lat": 37.547, "capacity": 8},
+        {"id": 8, "lon": -77.4581, "lat": 37.547, "capacity": None},
+    ]
+    built = builder.build(docks, [main])["stations"]
+    assert [(s["station_id"], s["name"], s.get("capacity")) for s in built] == [
+        ("osm-node-8", "Main St (1)", None),
+        ("osm-node-9", "Main St (2)", 8),
+    ]
+
+
+OSM = """<?xml version="1.0"?><osm version="0.6">
+<node id="1" lat="37.5470" lon="-77.4600"/><node id="2" lat="37.5470" lon="-77.4570"/>
+<node id="3" lat="37.5440" lon="-77.4570"/>
+<node id="10" lat="37.5470" lon="-77.4572"><tag k="amenity" v="bicycle_rental"/>
+ <tag k="network" v="{network}"/><tag k="capacity" v="12"/></node>
+<node id="7687696012" lat="37.5471" lon="-77.4590"><tag k="amenity" v="bicycle_rental"/>
+ <tag k="network" v="{network}"/></node>
+<way id="20"><nd ref="1"/><nd ref="2"/><tag k="highway" v="residential"/>
+ <tag k="name" v="West Main Street"/></way>
+<way id="21"><nd ref="2"/><nd ref="3"/><tag k="highway" v="residential"/>
+ <tag k="name" v="South Morris Street"/></way></osm>"""
+
+
+def test_the_builder_reads_an_extract_and_leaves_out_docks_that_are_gone(tmp_path) -> None:
+    pytest.importorskip("osmium")
+    source, out = tmp_path / "in.osm", tmp_path / "out.json"
+    source.write_text(OSM.format(network=builder.NETWORK))
+    assert builder.main(["--pbf", str(source), "--out", str(out)]) == 0
+    built = json.loads(out.read_text())["stations"]
+    assert [(s["station_id"], s["name"], s["capacity"]) for s in built] == [
+        ("osm-node-10", "W Main St & S Morris St", 12)
+    ]
+    # A map without Richmond keeps the file as it is.
+    source.write_text(OSM.format(network="Another"))
+    before = out.read_text()
+    assert builder.main(["--pbf", str(source), "--out", str(out)]) == 0
+    assert out.read_text() == before
+
+
+def test_the_committed_file_has_none_of_the_docks_that_are_gone() -> None:
+    ids = {s.station_id for s in rva().stations}
+    assert len(builder.GONE) == 4
+    assert not ids & {f"osm-node-{node}" for node in builder.GONE}

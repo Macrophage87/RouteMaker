@@ -8,7 +8,6 @@ fixtures, through `core.gbfs.Gbfs`'s fetch). Nothing is fetched and nothing is s
 from __future__ import annotations
 
 import copy
-import re
 from pathlib import Path
 
 import pytest
@@ -27,10 +26,6 @@ from core import bikeshare, gbfs, presets, routing, walk_turns
 from routemaker.geo import Point, haversine
 
 pytestmark = pytest.mark.usefixtures("weekday_clock")
-
-FRONTEND_BIKESHARE = (
-    Path(__file__).resolve().parents[1] / "frontend" / "src" / "lib" / "bikeshare.ts"
-).read_text()
 
 
 class Routers:
@@ -130,6 +125,7 @@ class TestBikeshareAnswer:
             "walk_instead",
             "options",
             "credit",
+            "counts_published",
             "later",
             "trip_total_s",
             "later_note",
@@ -269,16 +265,11 @@ class TestBikeshareAnswer:
         assert data["bikeshare"]["credit"] == gbfs.CREDIT
         assert data["attribution"][-1] == gbfs.CREDIT
 
-    def test_the_front_ends_credit_is_the_apis(self) -> None:
-        found = re.search(r'BIKESHARE_CREDIT =\s*"([^"]+)"', FRONTEND_BIKESHARE)
-        assert found and found.group(1) == gbfs.CREDIT
-
     def test_the_credit_names_the_operator_only_as_a_plain_source_note(self) -> None:
         assert gbfs.CREDIT == "Capital Bikeshare"
         # The operator is named nowhere else in what a rider is shown: the rest of the words say
         # "Bikeshare" or "the operator".
         for text in bikeshare.OUTSIDE_REASON_WORDS.values():
-            text = text.replace(bikeshare.EBIKE_PAGE, "")  # the operator's own page, as a link
             assert "Capital" not in text and "Lyft" not in text
         for source in (Path(bikeshare.__file__).read_text(),):
             assert "Capital" not in source.replace("Capital Bikeshare Data", "")

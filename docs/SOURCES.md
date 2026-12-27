@@ -1227,21 +1227,61 @@ No credit: nothing from these is used.
   counts, nothing kept), and it is asked only for a view near Pittsburgh. A dock's e-bikes are its
   electric bicycles in `vehicle_types_available`, since the feed has no `num_ebikes_available`
   (`core.gbfs.parse_status`); where neither can be read, the map says the e-bikes are unknown,
-  not 0. Not used for routing: the Bikeshare ride types plan with Capital
-  Bikeshare only. The sampled test fixtures (`tests/data/gbfs_pogoh`) are a test sample.
+  not 0. From v0.53.0 the bikeshare ride types also plan with it near Pittsburgh, from one reading
+  shared by the api workers (`core.gbfs`). The sampled test fixtures (`tests/data/gbfs_pogoh`) are a test sample.
 - Publisher: Bike Share Pittsburgh, which runs POGOH (<https://pogoh.com>). Named in text only:
   no logo, no wording of affiliation or endorsement.
 - Licence: CC BY 4.0 (<https://creativecommons.org/licenses/by/4.0/>). That is the label on the
   Mobility Database's listing of the feed (<https://mobilitydatabase.org/feeds/gbfs/gbfs-pittsburgh>);
-  the feed itself carries no `license_url`. The owner confirmed the licence on 2026-12-19 ("It's
+  the feed itself carries no `license_url`, and that label is the database's default for a feed
+  that states none, not a grant from the operator (found 2026-12-27). The county's open data portal
+  (WPRDC) lists POGOH's data as "License not specified". POGOH's own data page says "We invite
+  planners, developers, researchers and anyone interested ... to examine this data". The owner confirmed the licence on 2026-12-19 ("It's
   CC-BY 4.0"). Attribution required: the map's credits name "POGOH (CC BY 4.0)", linked to the
   licence, and a dock's card says "Source: POGOH open data." Not legal advice.
 - Records: docs/OPERATIONS.md, "Bikeshare feeds"; deploy/beta/env.beta.template (the egress host).
 
+## RVA Bike Share
+
+- Credit: `OpenStreetMap` (one map credit with the section on OpenStreetMap)
+- Dataset: the places and names of RVA Bike Share's docks in Richmond, Virginia, from OpenStreetMap
+  (`amenity=bicycle_rental`, `network=RVA Bike Share`), committed as `src/core/geodata/docks-rva.json`
+  by `scripts/build_bikeshare_docks.py` (17 docks, 2026-12-27; v0.53.0). A dock is named by the
+  streets it stands at when OpenStreetMap has no name for it. Four mapped docks that are gone are
+  left out, listed in the script. Five stations open today are not in OpenStreetMap, so not here:
+  East End Library, Abner Clay, Carter Jones, Oak Grove and Blackwell. No live feed was found, so
+  bikes, e-bikes and free slots are unknown, never 0: the bikeshare ride types plan to the nearest
+  docks and say so, and Dock not working moves the rider to the next closest one.
+- Publisher: OpenStreetMap contributors. RVA Bike Share is named in text only, as a description:
+  no logo, no wording of affiliation or endorsement.
+- Licence: ODbL 1.0 (<https://www.openstreetmap.org/copyright>), locations only. The operator's own
+  site bars automated scripts (<https://rvabikes.com/terms-of-use>), so nothing here ever reads it.
+- Records: docs/OPERATIONS.md, "Bikeshare feeds" and "Refreshing the places after a map rebuild".
+
+## Indego
+
+- Credit: `Indego`
+- Dataset: station information and station status from Indego's GBFS 2.1 feed, Philadelphia
+  (discovery feed <https://gbfs.bcycle.com/2/bcycle_indego/gbfs.json>, all its feeds on the same
+  host; 331 stations, 2026-12-27; v0.53.0). Used as Capital Bikeshare's is: docks on the map, the
+  bikeshare ride types near Philadelphia, and each station's link into the operator's app. It is
+  asked only for a place near Philadelphia, about once a minute, and only the latest reading is
+  kept. Its e-bikes are in a field of its own (`core.gbfs`). A station outside its area, such as
+  the event entry "Philadelphia Marathon", is left out.
+- Publisher: the City of Philadelphia owns Indego; Revolution BTS runs it. Named in text only: no
+  logo, no wording of affiliation or endorsement.
+- Licence: not stated in the feed, and not confirmed by the owner. What was found (2026-12-27): the
+  City (OTIS) told an OpenStreetMap mapper it has "no objections to the use of geodata derived from
+  publicly available sources such as the GBFS feeds" (<https://www.openstreetmap.org/user/jcoscia/diary>);
+  the Mobility Database labels the feed CC BY 4.0, its default for a feed that states none;
+  OpenDataPhilly says the City "reserves all rights in the database" and gives it "as is"; the
+  terms of Indego's website bar commercial use of the website. Not legal advice.
+- Records: docs/OPERATIONS.md, "Bikeshare feeds"; deploy/beta/env.beta.template (the egress host).
+
 ## Other bikeshare and e-bike operators (left out)
 
-Capital Bikeshare is the only service routing uses; it and Pittsburgh's POGOH are the services on
-the map (`core.micromobility.OPERATORS`). The dockless e-bike operators in DDOT's and the counties' permit
+Capital Bikeshare, POGOH, RVA Bike Share and Indego are the services on the map and in routes
+(`core.micromobility.OPERATORS`); a trip uses the one where it starts. The dockless e-bike operators in DDOT's and the counties' permit
 programs were left out because neither has usable terms (the owner, 2026-10-15):
 
 - Lime: its feed is internal-only; there is no public feed with terms to use.

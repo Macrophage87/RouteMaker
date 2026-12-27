@@ -146,7 +146,7 @@ from routemaker.geo import Point, haversine
 from routemaker.lang import spanish, t
 from routemaker.ridetime import ZONE, is_federal_holiday
 
-from . import bikeshare, gbfs, presets, transit_bans, transit_pack, walk_turns
+from . import bikeshare, gbfs, micromobility, presets, transit_bans, transit_pack, walk_turns
 
 logger = logging.getLogger(__name__)
 
@@ -3093,19 +3093,32 @@ def _walk_from(
     return _End(stop.index, legs, f"e{stop.index}")
 
 
+Docks = gbfs.Snapshot | Sequence[gbfs.Snapshot]
+
+
+def _dock_systems(docks: Docks) -> Sequence[gbfs.Snapshot]:
+    """The bikeshare systems a trip can use, one snapshot each: a train between two cities has
+    each city's own at its end (`core.micromobility.snapshots_near`)."""
+    return (docks,) if isinstance(docks, gbfs.Snapshot) else docks
+
+
 def _docks(
     a,
     b,
-    snapshot: gbfs.Snapshot,
+    snapshot: Docks,
     from_a_m: float,
     from_b_m: float,
     party: int,
     bike: str = presets.BIKE_CLASSIC,
 ):
-    """The docks of a share-bike ride from `a` to `b`, within reach of each, as Bikeshare picks
-    its own (`bikeshare.docks_between`); None where there is no ride to make."""
+    """The docks of a share-bike ride from `a` to `b`, within reach of each and of one system, as
+    Bikeshare picks its own (`bikeshare.docks_between`); None where there is no ride to make."""
     speed = SHARE_SPEED_KMH[bike]
-    return bikeshare.docks_between(a, b, snapshot, from_a_m, from_b_m, speed, party, bike)
+    for system in _dock_systems(snapshot):
+        found = bikeshare.docks_between(a, b, system, from_a_m, from_b_m, speed, party, bike)
+        if found is not None:
+            return found
+    return None
 
 
 def _share_legs(
@@ -3139,7 +3152,7 @@ def _share_to(
     schedule: Schedule,
     stop: Stop,
     start,
-    snapshot: gbfs.Snapshot,
+    snapshot: Docks,
     party: int = 1,
     bike: str = presets.BIKE_CLASSIC,
 ) -> _End | None:
@@ -3158,7 +3171,7 @@ def _share_from(
     schedule: Schedule,
     stop: Stop,
     end,
-    snapshot: gbfs.Snapshot,
+    snapshot: Docks,
     party: int = 1,
     bike: str = presets.BIKE_CLASSIC,
 ) -> _End | None:
@@ -3178,7 +3191,7 @@ def _foot_ends(
     near: list[Stop],
     more: list[Stop],
     services: Services | None,
-    snapshot: gbfs.Snapshot | None,
+    snapshot: Docks | None,
     party: int = 1,
     bike: str = presets.BIKE_CLASSIC,
 ) -> dict[int, _End]:
@@ -3934,7 +3947,7 @@ def plan_bike(
     services: Services,
     speed_kmh: float,
     hop: list | None = None,
-    docks: Callable[[], gbfs.Snapshot | None] | None = None,
+    docks: Callable[[], Docks | None] | None = None,
     park: bool = True,
 ) -> Plan:
     """Own Bike + 🚆🚌: the bike goes the whole way. Riding directly there, and up to two
@@ -4085,7 +4098,7 @@ def _parked(
     ridden: list[_End],
     speed_kmh: float,
     services: Services,
-    docks: Callable[[], gbfs.Snapshot | None] | None,
+    docks: Callable[[], Docks | None] | None,
     quickest_s: float,
 ) -> Option | None:
     """The best trip that leaves the rider's own bike at the first station because a train or bus
@@ -4121,7 +4134,7 @@ def _parked(
     def quicker(seconds: float) -> bool:
         return quickest_s == math.inf or minutes(seconds) < minutes(quickest_s)
 
-    def first_barred(snapshot: gbfs.Snapshot | None, last_leg: bool) -> Option | None:
+    def first_barred(snapshot: Docks | None, last_leg: bool) -> Option | None:
         """The best trip quick enough that a train or bus bars the bike from; without
         `last_leg`, quick enough before its last leg, which a bikeshare bike may shorten."""
         ends = _foot_ends(schedule, end, near_end, more_end, None, snapshot)
@@ -4229,10 +4242,19 @@ def plan_bikeshare(
     day = _Day(schedule, moment, bike=False)
     found: list[Option] = []
     notes = _window_note(schedule, moment)
-    if snapshot.status is None:
+    systems = _dock_systems(snapshot)
+    if any(s.status is None and s.system.counts for s in systems):
         notes.append(
             t("Bike and dock availability is unknown right now: the nearest docks are used.")
         )
+    notes += [
+        t(
+            "{system} has no live counts. No bike or no space? Press Dock not working.",
+            system=s.system.name,
+        )
+        for s in systems
+        if not s.system.counts
+    ]
     # Bikeshare directly there first, so its ride has the router before anything else.
     direct = _share_direct(start, end, services, snapshot, party, bike)
     near_start, more_start = _candidates(
@@ -5061,7 +5083,15 @@ def block(
         "scheduled": option.scheduled,
         # A departure on the chosen trip is WMATA's prediction (its step says "live").
         "live_times": live_times,
-        "credits": [plan.credits[name] for name in used if plan.credits.get(name)],
+        "credits": [
+            *(plan.credits[name] for name in used if plan.credits.get(name)),
+            # Each bikeshare ride's own system: a train between two cities can use both's.
+            *dict.fromkeys(
+                micromobility.routing_for(leg.coordinates[-1]).credit
+                for leg in option.legs
+                if leg.mode == SHARE and leg.coordinates
+            ),
+        ],
         "departure": departure(plan),
     }
     band = band_index(plan.when.minute)

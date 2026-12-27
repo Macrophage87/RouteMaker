@@ -8665,6 +8665,7 @@ it. It writes, in the checkout it runs from:
   api image copies it too);
 - `frontend/src/beach-data/beaches.json` (the Southwest Florida beaches and their tide-line
   paths, `scripts/build_beaches.py`; empty from an extract without that area);
+- `src/core/geodata/docks-rva.json` (Richmond's bikeshare docks, `scripts/build_bikeshare_docks.py`);
 - `src/core/geodata/barriers.json` (with the extract's day as its `built`); the census's coverage
   report goes to `~/barrier-census-<day>.md`, kept with the release's notes, never committed.
 
@@ -8677,7 +8678,7 @@ when they matter, and commit the files on a branch for the next release. A build
 stops the run before `as-of.json` is written and prints the `git restore` line for the files it
 had already changed.
 
-The front-end files reach riders with the next front-end build; `barriers.json` and
+The front-end files reach riders with the next front-end build; `barriers.json`, `docks-rva.json` and
 `restricted-sites.json` reach the router with the next api image (a hand ship). Riders see the dates in Settings, About, under the version: "Map data from
 Nov 10, 2026. Places and racks from Oct 9, 2026." The map's day is the live standard graph's build
 day (`GET /api/coverage`'s `properties.map_data`, from the `valhalla_upstream` row), so it moves
@@ -11130,11 +11131,14 @@ route chart width estimate).
 
 ## Bikeshare feeds
 
-The api container makes outbound HTTPS requests to the bikeshare operator's official GBFS feeds
-(`gbfs.capitalbikeshare.com`, `gbfs.lyft.com`; `core.gbfs`) while anyone is planning a Bikeshare
-route or asking for the nearest stations: **one reading about every 60 s for the whole deployment**,
-not one per api worker. The workers share the latest reading through one row of the
-`bikeshare_feed_cache` table (`core.models.BikeshareFeedCache`), replaced in place at each refresh;
+The api container makes outbound HTTPS requests to each bikeshare operator's official GBFS feeds
+(Capital Bikeshare: `gbfs.capitalbikeshare.com`, `gbfs.lyft.com`; POGOH:
+`pittsburgh.publicbikesystem.net`; Indego, v0.53.0: `gbfs.bcycle.com`; `core.gbfs`) while anyone is
+planning a bikeshare route, asking for the nearest stations or looking at docks in that operator's
+area: **one reading an operator about every 60 s for the whole deployment**,
+not one per api worker, and none for an operator nobody is near. The workers share the latest reading
+through one row an operator of the
+`bikeshare_feed_cache` table (`core.models.BikeshareFeedCache`), each with its own advisory lock and replaced in place at each refresh;
 the worker that finds it out of date and wins a PostgreSQL advisory lock reads the feeds, and the
 others use its row (or wait up to 6 s for it). Nothing is kept as history: no earlier reading, no
 counts over time, no row per station or reading; the table is excluded from the nightly dump and
@@ -11148,12 +11152,15 @@ for 30 minutes counts as unavailable. The operator may end the data licence at w
 then be dropped. The full source reference (data, operator, licence, retrieval) is in
 docs/SOURCES.md, "Capital Bikeshare".
 
-From v0.45.0 the map also shows Pittsburgh's POGOH docks (`core.micromobility`, with Capital
-Bikeshare's defaults under the same Layers switch; docs/SOURCES.md, "POGOH"): the api reads
-`pittsburgh.publicbikesystem.net` only while a rider with bikeshare docks on looks at a map view
-near Pittsburgh (and never reads Capital Bikeshare's feed for one), at most once a minute a
-process, kept in memory only (no shared row). That host is on the egress list (deploy/beta/env.beta.template). If
-it does not answer, the Layers sheet says the docks are unavailable; nothing else depends on it.
+The operators are listed in `core.micromobility.OPERATORS`, each with its area; all share one Layers
+switch. A trip uses the operator whose area holds its start, or else the nearest. Every feed's host
+must be on the egress list (deploy/beta/env.beta.template). If one does not answer, only its own
+docks and rides are affected.
+
+Richmond's RVA Bike Share (v0.53.0) has no feed we may read: its docks are the committed
+`src/core/geodata/docks-rva.json`, from OpenStreetMap, with counts unknown. No request is made for
+it, and its own site must never be read by a script (docs/SOURCES.md, "RVA Bike Share"). The file is
+refreshed with the places ("Refreshing the places after a map rebuild").
 
 `POST /api/bikeshare/stations` (the nearest stations to pick up from or return to,
 OWNER-DECISIONS 466a) has its own limit, `ratelimit.BIKESHARE_STATIONS`, 60 a minute per client

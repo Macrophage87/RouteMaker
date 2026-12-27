@@ -3,17 +3,17 @@
 
 Backlog item "Data that says how old it is" (2026-11-13): the places riders act on in the moment
 (Find food, Places to see, ghost bikes, water and restrooms, repair stands, racks, trail mile
-markers, campsites), the restricted sites and their gates, and the barrier list Cargo and Tandem
-plan round are committed files built from the extract by hand, and nothing in the rebuild refreshed
-them, so they drifted weeks behind the map. This runs each builder against the rebuild's own
-extract, then writes `frontend/src/amenity-data/as-of.json`, the dates Settings' About line shows
-("Places and racks from Nov 10, 2026"), and prints a short change report (each file's count before
-and after, how many added and removed) for the rebuild's thread. It reads only the extract (and,
-with --cities, DDOT's and BCDOT's rack layers, and with --campgrounds, Recreation.gov's export); it
-writes only the files below, in this checkout. Check the report, then commit the files: the
-front-end files reach riders with the next front-end build, `barriers.json` and
-`restricted-sites.json` reach the router with the next api image (a hand ship). docs/OPERATIONS.md,
-"Refreshing the places after a map rebuild".
+markers, campsites), the restricted sites and their gates, Richmond's bikeshare docks, and the
+barrier list Cargo and Tandem plan round are committed files built from the extract by hand, and
+nothing in the rebuild refreshed them, so they drifted weeks behind the map. This runs each builder
+against the rebuild's own extract, then writes `frontend/src/amenity-data/as-of.json`, the dates
+Settings' About line shows ("Places and racks from Nov 10, 2026"), and prints a short change report
+(each file's count before and after, how many added and removed) for the rebuild's thread. It reads
+only the extract (and, with --cities, DDOT's and BCDOT's rack layers, and with --campgrounds,
+Recreation.gov's export); it writes only the files below, in this checkout. Check the report, then
+commit the files: the front-end files reach riders with the next front-end build, `barriers.json`,
+`docks-rva.json` and `restricted-sites.json` reach the router with the next api image (a hand ship).
+docs/OPERATIONS.md, "Refreshing the places after a map rebuild".
 
 Run on the build host with pyosmium (the builders need it), under the heavy-job lock: each
 builder reads the whole extract in turn, one at a time.
@@ -51,6 +51,8 @@ AMENITY = REPO / "frontend" / "src" / "amenity-data"
 RIDB_CUT = AMENITY / "ridb-campsites.json"
 AS_OF = AMENITY / "as-of.json"
 BARRIERS = REPO / "src" / "core" / "geodata" / "barriers.json"
+# Richmond's bikeshare docks, which have no feed (core.micromobility).
+DOCKS = REPO / "src" / "core" / "geodata" / "docks-rva.json"
 
 # A refreshed file with fewer than this share of the items it had is called out at the top of the
 # report: a builder that read a truncated or wrong extract writes a small file, not an error. Our
@@ -92,6 +94,10 @@ def _beach_items(doc: dict) -> list[str]:
     """The beaches by OSM id and the tide-line paths by way id (scripts/build_beaches.py)."""
     props = [f.get("properties", {}) for f in doc.get("features", [])]
     return [str(p.get("osm") or f"path-{p.get('way')}") for p in props]
+
+
+def _dock_items(doc: dict) -> list[str]:
+    return [str(s.get("station_id")) for s in doc.get("stations", [])]
 
 
 def _barrier_items(doc: dict) -> list[str]:
@@ -162,6 +168,13 @@ SNAPSHOTS: tuple[Snapshot, ...] = (
         "build_beaches.py",
         lambda pbf, _: ["--pbf", str(pbf)],
         _beach_items,
+    ),
+    Snapshot(
+        "bikeshare-docks",
+        DOCKS,
+        "build_bikeshare_docks.py",
+        lambda pbf, _: ["--pbf", str(pbf)],
+        _dock_items,
     ),
     Snapshot(
         "barriers",

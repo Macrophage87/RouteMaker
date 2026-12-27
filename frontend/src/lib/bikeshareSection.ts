@@ -1,9 +1,9 @@
 /**
  * The Layers sheet's bikeshare section (v0.7.0; lib/bikeshareDocks.ts), a LayerSection (lib/layerSection.ts).
- * Services with the same defaults share the section's one switch: Capital Bikeshare and (v0.45.0) Pittsburgh's
- * POGOH are both on by default in the bikeshare ride types, so the switch shows or hides both, with no list
+ * Services with the same defaults share the section's one switch: every city's bikeshare is on by default in
+ * the bikeshare ride types, so the switch shows or hides them all, with no list
  * inside and no "Some on" (a view meets one of them, core.micromobility). Should a service's defaults differ
- * (POGOH's on_by_default false, in core.micromobility and KNOWN_OPERATORS), each service gets a switch of its own
+ * (one's on_by_default false, in core.micromobility and KNOWN_OPERATORS), each service gets a switch of its own
  * inside, with its colour and initial. Lime and Veo were left out (the owner 2026-10-15). Plain createElement, so
  * node --test renders it.
  */
