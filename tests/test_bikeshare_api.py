@@ -270,8 +270,6 @@ class TestBikeshareAnswer:
         assert gbfs.CREDIT == "Capital Bikeshare"
         # The operator is named nowhere else in what a rider is shown: the rest of the words say
         # "Bikeshare" or "the operator".
-        for text in bikeshare.OUTSIDE_REASON_WORDS.values():
-            assert "Capital" not in text and "Lyft" not in text
         for source in (Path(bikeshare.__file__).read_text(),):
             assert "Capital" not in source.replace("Capital Bikeshare Data", "")
 
@@ -333,14 +331,14 @@ class TestBikeshareDegrades:
         assert response.json()["code"] == "no_bikeshare"
         assert "No dock within" in response.json()["error"]
 
-    def test_an_ebike_asking_to_end_outside_a_dock_without_zone_data_ends_at_a_dock(
+    def test_an_ebike_asking_to_end_outside_a_dock_in_a_no_parking_zone_ends_at_a_dock(
         self, client, world
     ) -> None:
         data = post(client, body("ebike", ending="outside_dock")).json()
         plan = data["bikeshare"]
         assert plan["ending"] == "dock"
         outside = next(e for e in plan["endings"] if e["kind"] == "outside_dock")
-        assert not outside["offered"] and outside["reason"] == "no_zone_data"
+        assert not outside["offered"] and outside["reason"] == "no_parking_zone"
 
 
 @db

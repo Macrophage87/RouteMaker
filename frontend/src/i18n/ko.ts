@@ -2770,6 +2770,8 @@ export const CATALOG: Readonly<Record<string, string>> = {
   "{n} bikes": "{n}대",
   "Return at {dock}": "{dock}에 반납",
   "Leave at your destination": "목적지에 두기",
+  "Extra fee": "추가 요금",
+  "Fees and parking rules": "요금 및 주차 규칙",
   "{distance} to your destination": "목적지까지 {distance}",
   "no service": "운행 없음",
   "closure": "폐쇄",

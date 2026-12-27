@@ -19,37 +19,22 @@ import {
   hasEndingChoice,
   laterHeading,
   laterTripsNote,
-  linkParts,
   planHeading,
   totals,
 } from "./lib/bikeshare.ts";
-import { BikeshareNotes } from "./BikeshareOptions.tsx";
+import { BikeshareNotes, Words } from "./BikeshareOptions.tsx";
 import { formatDistance, formatDuration } from "./lib/format.ts";
 import { t } from "./lib/i18n.ts";
 
-/** A sentence of the API's words, its e-bike page address as a real link. */
-function Words({ text }: { text: string }) {
-  return (
-    <>
-      {linkParts(text).map((part, index) =>
-        part.href ? (
-          <a key={index} href={part.href} target="_blank" rel="noopener noreferrer">
-            {part.text}
-          </a>
-        ) : (
-          <span key={index}>{part.text}</span>
-        ),
-      )}
-    </>
-  );
-}
-
 export function BikeshareSummary({
   plan,
+  ending: asked,
   onEnding,
   go = false,
 }: {
   plan: BikesharePlan;
+  /** The ending asked for, picked but perhaps not planned yet; the plan's own without one. */
+  ending?: Ending;
   /** Plan this ending instead (an e-bike's choice). */
   onEnding: (ending: Ending) => void;
   /** Go's fold: what the trip's rows and options above do not say. Plan has no such rows, so it lists the steps and totals. */
@@ -57,8 +42,10 @@ export function BikeshareSummary({
 }) {
   const id = useId();
   const { offered, declined } = endingChoices(plan);
-  const choice = hasEndingChoice(plan);
-  const { detail } = bikeshareNotes(plan);
+  // Go's options list holds both endings (one control per feature); a trip with stops has no list.
+  const choice = hasEndingChoice(plan) && !(go && plan.options?.length);
+  const { shown, detail } = bikeshareNotes(plan);
+  const saidAbove = (text: string) => shown.includes(text);
   const rows = go
     ? [
         { label: t("Bike"), value: plan.bike === "ebike" ? t("E-bike") : t("Classic") },
@@ -138,18 +125,24 @@ export function BikeshareSummary({
         <fieldset className="bikeshare-endings">
           <legend>{t("Where the ride ends")}</legend>
           {offered.map((ending) => (
-            <label key={ending.kind} className="toggle">
-              <input
-                type="radio"
-                name={`${id}-ending`}
-                checked={ending.chosen}
-                onChange={() => onEnding(ending.kind)}
-              />
-              <span>
-                {endingLabel(ending.kind)}
-                <span className="hint">{ending.text}</span>
-              </span>
-            </label>
+            <div key={ending.kind}>
+              <label className="toggle">
+                <input
+                  type="radio"
+                  name={`${id}-ending`}
+                  checked={asked ? ending.kind === asked : ending.chosen}
+                  onChange={() => onEnding(ending.kind)}
+                  aria-describedby={saidAbove(ending.text) ? undefined : `${id}-${ending.kind}`}
+                />
+                <span>{endingLabel(ending.kind)}</span>
+              </label>
+              {/* Beside the label, not in it: it can hold a link. */}
+              {!saidAbove(ending.text) && (
+                <p id={`${id}-${ending.kind}`} className="hint">
+                  <Words text={ending.text} />
+                </p>
+              )}
+            </div>
           ))}
         </fieldset>
       ) : (

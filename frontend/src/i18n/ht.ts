@@ -2770,6 +2770,8 @@ export const CATALOG: Readonly<Record<string, string>> = {
   "{n} bikes": "{n} bisiklèt",
   "Return at {dock}": "Remèt li nan {dock}",
   "Leave at your destination": "Kite l kote ou prale a",
+  "Extra fee": "Frè anplis",
+  "Fees and parking rules": "Frè ak règ estasyonman",
   "{distance} to your destination": "{distance} rive kote ou prale",
   "no service": "pa gen sèvis",
   "closure": "fèmti",

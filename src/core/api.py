@@ -747,7 +747,8 @@ class RouteIn(Schema):
         description=(
             "Bikeshare e-bike only (OWNER-DECISIONS 244): `dock` ends at the nearest dock with a"
             " free slot, `outside_dock` at the destination itself, outside a dock, where the"
-            " operator's zone data allows it (otherwise the plan ends at a dock and says why)."
+            " system's rules allow it (Capital Bikeshare's, for an extra fee), a dock is near and"
+            " it is in no known no-parking zone (otherwise the plan ends at a dock and says why)."
             " Absent: dock."
         ),
     )
@@ -2726,14 +2727,14 @@ class BikeshareFeeOut(Schema):
 
 class BikeshareEndingOut(Schema):
     """One way to end the ride (OWNER-DECISIONS 244). An E-bike has two: the dock, and the
-    destination outside a dock where the operator's zone data allows it."""
+    destination outside a dock where the system's rules allow it."""
 
     kind: Literal["dock", "outside_dock"]
     offered: bool
     chosen: bool = Field(description="Whether this plan ends this way.")
     reason: str | None = Field(
         description=(
-            "Why an ending is not offered: `no_zone_data`, `zones_unreadable`,"
+            "Why an ending is not offered: `docks_only`, `far_from_docks`,"
             " `no_parking_zone` or `classic_bikes_end_at_docks`."
         )
     )
@@ -2883,8 +2884,9 @@ class BikesharePlanOut(Schema):
         default_factory=list,
         description=(
             "Each of `notes`' kind, in the same order: `counts` unknown or old (`availability` says"
-            " which), `long_walk`, `walk_instead`, `operator` the operator's alert, `detail` why"
-            " the plan is as it is. Empty: an older plan."
+            " which), `long_walk`, `walk_instead`, `operator` the operator's alert, `outside` what"
+            " to know before leaving an e-bike outside a dock, or why not to, `detail` why the plan"
+            " is as it is. Empty: an older plan."
         ),
     )
     walk_instead: BikeshareWalkInsteadOut | None = Field(
@@ -2894,7 +2896,8 @@ class BikesharePlanOut(Schema):
         default_factory=list,
         description=(
             "Up to three pick-up and drop-off pairs: this plan's own (the quickest, or one within"
-            " a minute of it with more bikes and slots to spare), then the others, quickest first."
+            " a minute of it with more bikes and slots to spare), then the others, quickest first,"
+            " then, for an e-bike that may be left outside a dock, one with the other `ending`."
             " Bikeshare plans only. Another is planned by sending its `pickup_station`,"
             " `dropoff_station` and `ending`; that answer lists only the pair asked for, so keep"
             " this list."

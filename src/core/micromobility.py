@@ -82,6 +82,9 @@ class Operator:
     # places only, no counts.
     docks_file: str | None = None
     ebike_page: str | None = None
+    # Its own rules let an e-bike end outside a dock, locked to a public bike rack. Read on each
+    # one's site (docs/SOURCES.md), never inferred from its feed; False until read.
+    outside_docks: bool = False
     # Its own live map, for riders to open where we may not show its counts. Never read by us.
     live_map: str | None = None
     # The months it is off the street (1 to 12). Each is our default, unmeasured: none of these
@@ -96,7 +99,13 @@ class Operator:
     @property
     def system(self) -> gbfs.System:
         return gbfs.System(
-            self.name, self.credit, self.counts, self.ebike_page, self.id, self.live_map
+            self.name,
+            self.credit,
+            self.counts,
+            self.ebike_page,
+            self.id,
+            self.live_map,
+            self.outside_docks,
         )
 
 
@@ -147,6 +156,7 @@ OPERATORS: tuple[Operator, ...] = (
         # Mount Vernon (about -77.40 to -76.84, 38.70 to 39.15); the box gives room for more.
         area=(-77.6, 38.6, -76.6, 39.3),
         ebike_page=gbfs.CAPITAL_BIKESHARE.ebike_page,
+        outside_docks=True,
     ),
     Operator(
         id="pogoh",

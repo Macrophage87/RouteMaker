@@ -9692,17 +9692,26 @@ availability, fee information and notes under `bikeshare` (`core.api.BikesharePl
 - The ride leg is `routing.plan` on the `bikeshare` preset: stress 80 with the stress-averse
   exposure weights (casual riders, calm by default), classic hills -60 at 13 km/h (8 mph), e-bike
   hills -20 at 20 km/h (12 mph) on the e-bike graph. The sliders still apply.
-- The out-of-dock ending (244) needs the operator's `geofencing_zones` (GBFS 2.1) and a destination in
-  no zone that bars ending a ride. The operator publishes none today, so only docks are offered, and
-  the answer says why (`endings[].reason`). The fee is read from `system_pricing_plans`, matched by
-  what the plan says (`gbfs.OUT_OF_DOCK`); with none named the answer says the fee is not in the
-  operator's data. Fees are shown as information, never as a quote, and none is built in.
+- The out-of-dock ending (244; Stephen, 2026-12-27: "perhaps offer that as an option too") is for an
+  e-bike of a system whose own rules allow it (`Operator.outside_docks`: Capital Bikeshare alone),
+  never inferred from a feed's zones. It is offered (`bikeshare.outside_offer`) where a dock is within
+  `OUTSIDE_NEAR_DOCK_M` (800 m, about 0.5 mi: our default, unmeasured, since the service area is not
+  published as data) and the destination is in none of DC's no-parking zones (`core.no_parking`,
+  `geodata/no-parking-dc.json`) nor one the operator's feed bars. Else `endings[].reason` says why:
+  `docks_only`, `far_from_docks` or `no_parking_zone`. The dock is the default. The other ending is one
+  more of the plan's `options`, last, always from a dock; an option asked for again is listed alone.
+  Go picks it from its options list and has no other control for it; Plan has "Where the ride ends".
+  In Go the ending goes back to a dock when the destination moves over 300 m (`endingLapses`; our
+  default, unmeasured). A plan that ends so has an `outside` note (the fee, the rack, the app's
+  no-parking areas), and only then does Go show the bike racks at the end ("End at the bike rack").
+  The fee is read from `system_pricing_plans`, matched by what the plan says (`gbfs.OUT_OF_DOCK`); with
+  none named it is "Extra fee" with a link to the operator's page. None is built in.
 - Tiles: the standard graph is built with `include_pedestrian: true`; a pedestrian route over it was
   checked on 2026-10-04 (Union Station to the Capitol area, 1.04 km). The graph's stress remap can
   make a cycleway cost like a path closed to pedestrians for bicycles only; walking uses Valhalla's
   own pedestrian costing and is not routed by stress.
 - Tests: `tests/test_gbfs.py`, `tests/test_bikeshare.py`, `tests/test_bikeshare_api.py`,
-  `tests/test_bikeshare_shared.py` (the shared copy), `tests/test_bikeshare_nearby.py` (the nearest
+  `tests/test_no_parking.py`, `tests/test_bikeshare_shared.py` (the shared copy), `tests/test_bikeshare_nearby.py` (the nearest
   stations, stale stations, a chosen station) (fixtures in `tests/data/gbfs`, a sample and not a
   dataset), `frontend/src/lib/bikeshare.test.ts`, `frontend/src/lib/stations.test.ts`, sections 23 and 24 of
   `scripts/a11y/check.mjs`, and `scripts/mutants_bikeshare.py`.
@@ -9713,9 +9722,10 @@ credits name the system the plan used and nothing more ("Capital Bikeshare"; for
 Capital Bikeshare, what it cites is the operator's official GBFS
 feed, operated by Lyft, used under the operator's Data License Agreement (item 300: official endpoints
 only, short in-memory caching, no republishing, no logos, no implied affiliation, nothing tied to users).
-Out-of-dock endings stay off for good: the operator's no-parking zones exist only inside its app, with no
-public map or feed, so using them would breach the licence. The plan says so in plain words and links
-https://capitalbikeshare.com/how-it-works/ebike for the current parking rules. No fee is built in.
+The operator's own no-parking zones exist only inside its app, and taking them from there would breach
+the licence. DC's published zones are used instead, only to withhold the outside ending; we have not
+confirmed that the two match, so the plan tells the rider to check the app
+(docs/SOURCES.md, "Shared Mobility No Parking Zones").
 
 ### The nearest stations to pick up from or return to (OWNER-DECISIONS 466, 466a)
 

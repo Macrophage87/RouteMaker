@@ -3462,6 +3462,8 @@ export const ES: Readonly<Record<string, string>> = {
   "{n} bikes": "{n} bicicletas",
   "Return at {dock}": "Devuelva en {dock}",
   "Leave at your destination": "Déjela en su destino",
+  "Extra fee": "Cargo adicional",
+  "Fees and parking rules": "Cargos y reglas de estacionamiento",
   "{distance} to your destination": "{distance} hasta su destino",
   "no service": "sin servicio",
   "closure": "cierre",

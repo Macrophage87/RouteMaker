@@ -34,8 +34,10 @@ station_information, station_status (with `num_ebikes_available`,
 `num_bikes_disabled`, `num_docks_disabled` and `last_reported`),
 free_bike_status (every free bike `electric_bike`), system_pricing_plans (one
 plan, the e-bike single ride), system_alerts. It publishes no
-`geofencing_zones`, and its pricing plan carries no out-of-dock fee. Both are
-handled as absent, never guessed (`core.bikeshare`).
+`geofencing_zones`, and its pricing plan carries no out-of-dock fee. The fee is
+handled as absent, never guessed, and whether an e-bike may end outside a dock is
+a fact about the system (`System.outside_docks`), never read from its zones
+(`core.bikeshare`).
 """
 
 from __future__ import annotations
@@ -127,6 +129,9 @@ class System:
     ebike_page: str | None = None
     id: str = "cabi"  # the operator's (`core.micromobility.OPERATORS`)
     live_map: str | None = None  # its own live map, for riders to open
+    # Its own rules let an e-bike end outside a dock. Never inferred from its feeds: POGOH lists an
+    # empty `geofencing_zones`, and its bikes go back to a dock.
+    outside_docks: bool = False
 
     def cited_after(self, sources: list[str]) -> list[str]:
         """The sources with this system's citation, once: docks from OpenStreetMap need no second
@@ -134,7 +139,9 @@ class System:
         return sources if any(self.credit in s for s in sources) else [*sources, self.credit]
 
 
-CAPITAL_BIKESHARE = System(ebike_page="https://capitalbikeshare.com/how-it-works/ebike")
+CAPITAL_BIKESHARE = System(
+    ebike_page="https://capitalbikeshare.com/how-it-works/ebike", outside_docks=True
+)
 
 
 class Unavailable(Exception):
@@ -290,7 +297,7 @@ class Zones:
             if _bars_ending(rule):
                 return False
         for rings, rules in self.polygons:
-            if _in_polygon(lon, lat, rings) and any(_bars_ending(rule) for rule in rules):
+            if in_polygon(lon, lat, rings) and any(_bars_ending(rule) for rule in rules):
                 return False
         return True
 
@@ -311,7 +318,7 @@ def _in_ring(lon: float, lat: float, ring: tuple[tuple[float, float], ...]) -> b
     return inside
 
 
-def _in_polygon(lon: float, lat: float, rings: tuple[tuple[tuple[float, float], ...], ...]) -> bool:
+def in_polygon(lon: float, lat: float, rings: tuple[tuple[tuple[float, float], ...], ...]) -> bool:
     if not rings or not _in_ring(lon, lat, rings[0]):
         return False
     return not any(_in_ring(lon, lat, hole) for hole in rings[1:])

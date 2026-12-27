@@ -2770,6 +2770,8 @@ export const CATALOG: Readonly<Record<string, string>> = {
   "{n} bikes": "عدد الدراجات: {n}",
   "Return at {dock}": "الإعادة في {dock}",
   "Leave at your destination": "اتركها عند وجهتك",
+  "Extra fee": "رسوم إضافية",
+  "Fees and parking rules": "الرسوم وقواعد الوقوف",
   "{distance} to your destination": "{distance} إلى وجهتك",
   "no service": "لا خدمة",
   "closure": "إغلاق",

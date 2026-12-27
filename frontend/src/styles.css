@@ -6880,11 +6880,9 @@ dialog.plan-ride-settings h2:focus {
   border: 1px solid var(--border);
   border-radius: 6px;
 }
-.bikeshare-endings .toggle {
-  align-items: flex-start;
-}
 .bikeshare-endings .hint {
-  display: block;
+  margin: 0 0 8px;
+  padding-inline-start: 28px;
 }
 
 /* Mountain Bike's hardest trail level (slice 6): one 44 px row per level, its words under its name. */

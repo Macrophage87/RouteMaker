@@ -58,6 +58,8 @@ BARRIERS = REPO / "src" / "core" / "geodata" / "barriers.json"
 # Richmond's bikeshare docks, which have no feed (core.micromobility), and the other systems' that
 # --docks also writes, from the Bureau of Transportation Statistics; each of those has its own date.
 DOCKS = REPO / "src" / "core" / "geodata" / "docks-rva.json"
+# DC's no-parking zones, from its map service alone: fetched only when asked (`--zones`).
+ZONES = REPO / "src" / "core" / "geodata" / "no-parking-dc.json"
 BTS_DOCKS = tuple(p for p in sorted(DOCKS.parent.glob("docks-*.json")) if p != DOCKS)
 
 # A refreshed file with fewer than this share of the items it had is called out at the top of the
@@ -104,6 +106,10 @@ def _beach_items(doc: dict) -> list[str]:
 
 def _dock_items(doc: dict) -> list[str]:
     return [str(s.get("station_id")) for s in doc.get("stations", [])]
+
+
+def _zone_items(doc: dict) -> list[str]:
+    return [json.dumps(rings[0][:3]) for rings in doc.get("polygons", [])]
 
 
 def _barrier_items(doc: dict) -> list[str]:
@@ -201,6 +207,11 @@ SNAPSHOTS: tuple[Snapshot, ...] = (
     ),
 )
 
+# Not from the extract, so not dated by it: run only with `--zones`.
+ZONES_SNAPSHOT = Snapshot(
+    "no-parking-zones", ZONES, "build_no_parking_zones.py", lambda _pbf, _day: [], _zone_items
+)
+
 
 def read_items(snapshot: Snapshot) -> list[str]:
     if not snapshot.path.is_file():
@@ -273,6 +284,11 @@ def main(argv: list[str] | None = None, run: Callable[..., None] = run_builder) 
         action="store_true",
         help="fetch the Bureau of Transportation Statistics' bikeshare docks again (network)",
     )
+    parser.add_argument(
+        "--zones",
+        action="store_true",
+        help="fetch DC's no-parking zones for shared e-bikes again (network)",
+    )
     parser.add_argument("--extract-date", help="the extract's day, YYYY-MM-DD (default: its mtime)")
     parser.add_argument("--python", default=sys.executable, help=argparse.SUPPRESS)
     args = parser.parse_args(argv)
@@ -282,8 +298,9 @@ def main(argv: list[str] | None = None, run: Callable[..., None] = run_builder) 
 
     lines = []
     done: list[Path] = []
-    before = {s.name: read_items(s) for s in SNAPSHOTS}
-    for snapshot in SNAPSHOTS:
+    snapshots = (*SNAPSHOTS, ZONES_SNAPSHOT) if args.zones else SNAPSHOTS
+    before = {s.name: read_items(s) for s in snapshots}
+    for snapshot in snapshots:
         if snapshot.written_with:
             lines.append(change_line(snapshot.name, before[snapshot.name], read_items(snapshot)))
             continue

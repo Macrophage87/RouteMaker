@@ -58,7 +58,7 @@ test("two return docks are said in each option; an e-bike left at the destinatio
   const blind = { ...dock("P St", 0, 60, 80), availability: "unknown", bikes_available: null };
   const list = [option("x", 0, 900, 3000, { pickup: loose, dropoff: out, dropoff_station: null, ending: "outside_dock" }), option("P St", 0, 900, 3000, { pickup: blind })];
   const ebike = await render(<BikeshareOptions options={choices({ list, picked: -1 })} plan={plan({ bike: "ebike" })} />);
-  assert.match(plain(ebike.all("button")[0]), /E-bike parked outside a dock.*Leave at your destination$/);
+  assert.match(plain(ebike.all("button")[0]), /E-bike parked outside a dock.*Leave at your destination.*Extra fee$/);
   assert.match(plain(ebike.all("button")[1]), /Bikes unknown/);
   await ebike.unmount();
   const rebalance = await render(<BikeshareOptions options={choices()} plan={plan({ rebalance: true })} />);
@@ -78,6 +78,38 @@ test("Go's Bikeshare fold has what the rows leave out; Plan keeps the steps; the
   const planned = await render(<BikeshareSummary plan={noted} onEnding={() => {}} />);
   assert.match(planned.text(), /Walk to the dock\.[\s\S]*Bike and dock counts unknown/);
   await planned.unmount();
+});
+
+test("an e-bike that may be left outside a dock: the dock first and chosen; Plan has the choice, Go only its options list", async () => {
+  const said = "Extra fee. Lock it to a public bike rack. Check the Capital Bikeshare app for shaded no-parking areas. https://capitalbikeshare.com/how-it-works/ebike";
+  const ending = (kind: string, chosen: boolean, text: string) => ({ kind, offered: true, chosen, reason: null, reason_text: null, fee: null, fee_text: null, walk_m: null, text });
+  const both = (outside: boolean, over: object = {}) =>
+    plan({ bike: "ebike", options: [option("P St", 0, 60, 900)], endings: [ending("dock", !outside, "End at the dock at 20th St."), ending("outside_dock", outside, said)], ...over });
+  const picked: string[] = [];
+  const planned = await render(<BikeshareSummary plan={both(false)} onEnding={(e) => picked.push(e)} />);
+  const [atDock, outside] = planned.all("radio") as HTMLInputElement[];
+  assert.ok(atDock.checked && !outside.checked);
+  assert.equal(planned.get("link", "Fees and parking rules").getAttribute("href"), "https://capitalbikeshare.com/how-it-works/ebike");
+  assert.match(planned.text(), /Extra fee\. Lock it to a public bike rack\./);
+  await click(outside);
+  assert.deepEqual(picked, ["outside_dock"]);
+  await planned.unmount();
+  // Picked and not planned yet (Plan's Update route): the pick shows.
+  const waiting = await render(<BikeshareSummary plan={both(false)} ending="outside_dock" onEnding={() => {}} />);
+  assert.deepEqual((waiting.all("radio") as HTMLInputElement[]).map((r) => r.checked), [false, true]);
+  await waiting.unmount();
+  const go = await render(<BikeshareSummary plan={both(false)} onEnding={() => {}} go />);
+  assert.equal(go.all("radio").length, 0);
+  await go.unmount();
+  // Stops have no options list, so the choice stays in the fold.
+  const stops = await render(<BikeshareSummary plan={both(false, { options: [] })} onEnding={() => {}} go />);
+  assert.equal(stops.all("radio").length, 2);
+  await stops.unmount();
+  // Picked: what to know is said in view, with the link.
+  const notes = await render(<BikeshareNotes plan={both(true, { notes: [said], note_kinds: ["outside"] })} />);
+  assert.match(notes.text(), /Lock it to a public bike rack\./);
+  assert.equal(notes.all("link").length, 1);
+  await notes.unmount();
 });
 
 test("a system with a live map of its own: its link is by the notes, in Go and Plan; one without has no link", async () => {

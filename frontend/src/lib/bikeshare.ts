@@ -16,16 +16,16 @@ import { formatDistance, formatDuration } from "./format.ts";
 import type { LonLat } from "./geo.ts";
 import { t } from "./i18n.ts";
 
-/** The operator's page on e-bike parking rules (OWNER-DECISIONS 305), shown as text and a link. */
+/** The operator's page on e-bike fees and parking rules (OWNER-DECISIONS 305), linked and never copied. */
 export const EBIKE_PAGE = "https://capitalbikeshare.com/how-it-works/ebike";
 
-/** A sentence as text and links: the e-bike page's address becomes a link, the rest stays text. */
+/** A sentence as text and links: the e-bike page's address becomes a named link, the rest stays text. */
 export function linkParts(text: string): { text: string; href?: string }[] {
   const at = text.indexOf(EBIKE_PAGE);
   if (at < 0) return [{ text }];
   const parts: { text: string; href?: string }[] = [];
   if (at > 0) parts.push({ text: text.slice(0, at) });
-  parts.push({ text: EBIKE_PAGE, href: EBIKE_PAGE });
+  parts.push({ text: t("Fees and parking rules"), href: EBIKE_PAGE });
   const rest = text.slice(at + EBIKE_PAGE.length);
   if (rest) parts.push({ text: rest });
   return parts;
@@ -248,7 +248,8 @@ export function laterHeading(stop: number): string {
 export function endingChoices(plan: BikesharePlan): { offered: BikeshareEnding[]; declined: BikeshareEnding[] } {
   return {
     offered: plan.endings.filter((e) => e.offered),
-    declined: plan.endings.filter((e) => !e.offered && e.reason !== "classic_bikes_end_at_docks"),
+    // A system whose bikes all go back to a dock has no such ending to explain; one asked for has said why in the notes.
+    declined: plan.endings.filter((e) => !e.offered && e.reason !== "classic_bikes_end_at_docks" && e.reason !== "docks_only" && !plan.notes.includes(e.reason_text ?? "")),
   };
 }
 

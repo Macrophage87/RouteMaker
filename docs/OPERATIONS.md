@@ -8667,6 +8667,8 @@ it. It writes, in the checkout it runs from:
   paths, `scripts/build_beaches.py`; empty from an extract without that area);
 - `src/core/geodata/docks-rva.json` (Richmond's bikeshare docks, `scripts/build_bikeshare_docks.py`), and with `--docks`
   the other `docks-*.json` files, from the Bureau of Transportation Statistics' yearly list (network, no key);
+- with `--zones`, `src/core/geodata/no-parking-dc.json` (where DC lets no shared e-bike be parked,
+  `scripts/build_no_parking_zones.py`; network, no key); it is not in `as-of.json`, and names its own day;
 - `src/core/geodata/barriers.json` (with the extract's day as its `built`); the census's coverage
   report goes to `~/barrier-census-<day>.md`, kept with the release's notes, never committed.
 
@@ -8679,8 +8681,8 @@ when they matter, and commit the files on a branch for the next release. A build
 stops the run before `as-of.json` is written and prints the `git restore` line for the files it
 had already changed.
 
-The front-end files reach riders with the next front-end build; `barriers.json`, the `docks-*.json` files and
-`restricted-sites.json` reach the router with the next api image (a hand ship). Riders see the dates in Settings, About, under the version: "Map data from
+The front-end files reach riders with the next front-end build; `barriers.json`, the `docks-*.json` files,
+`no-parking-dc.json` and `restricted-sites.json` reach the router with the next api image (a hand ship). Riders see the dates in Settings, About, under the version: "Map data from
 Nov 10, 2026. Places and racks from Oct 9, 2026." The map's day is the live standard graph's build
 day (`GET /api/coverage`'s `properties.map_data`, from the `valhalla_upstream` row), so it moves
 with a map swap by itself; the places' day is the oldest in `as-of.json`, so it moves only with
@@ -11176,6 +11178,13 @@ It says each system's count before and after, and `CHECK` for one it kept as it 
 its bikeshares in the same release: look for each public docked system there with two or more docks, use
 its open feed if it has one, else add it to `BTS` in that script and to `core.micromobility.OPERATORS`
 and `KNOWN_OPERATORS` (`frontend/src/lib/bikeshareDocks.ts`), and list those left out in docs/SOURCES.md.
+
+An e-bike may end outside a dock only on a system whose own rules allow it: `Operator.outside_docks`
+in `core.micromobility`, true of Capital Bikeshare alone. Set it for a new system only after reading
+that on its site, never from its feed's `geofencing_zones` (POGOH lists an empty one, and its bikes go
+back to a dock). Refresh DC's no-parking zones with the places (`--zones`), or alone:
+
+    PYTHONPATH=src python3 scripts/build_no_parking_zones.py
 
 `POST /api/bikeshare/stations` (the nearest stations to pick up from or return to,
 OWNER-DECISIONS 466a) has its own limit, `ratelimit.BIKESHARE_STATIONS`, 60 a minute per client

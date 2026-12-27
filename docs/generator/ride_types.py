@@ -863,12 +863,15 @@ TRANSIT = f"""<h2 id="transit">Bikeshare</h2>
 <text class="ts" x="10" y="412" text-anchor="start">riding, from live availability.</text>
 </svg>
 </div>
-<figcaption>Each system's live station feed, such as Capital Bikeshare's {c("cabi_gbfs")}. Bikeshare e-bike can end outside a dock where that is allowed.</figcaption>
+<figcaption>Each system's live station feed, such as Capital Bikeshare's {c("cabi_gbfs")}.</figcaption>
 </figure><h3>Bikeshare</h3>
 
 <p>It uses the local bikeshare where you start, such as Capital Bikeshare around Washington. Some systems' live counts
 aren't in RouteMaker: if a dock has no bike or no space, press <strong>Dock not working</strong> for the next closest one.
-For RVA Bike Share in Richmond, <strong>RVA Bike Share Live Map</strong> opens its own map with the counts. A system that closes for the winter isn't offered then. <strong>Bikeshare</strong> is a classic bike (slower, avoids hills);
+For RVA Bike Share in Richmond, <strong>RVA Bike Share Live Map</strong> opens its own map with the counts. A system that closes for the winter isn't offered then.
+A Capital Bikeshare e-bike can also be locked to a public bike rack at your destination, for an extra fee: pick it from
+the <strong>Bikeshare options</strong> in Go, or <strong>Where the ride ends</strong> in Plan. It isn't offered in DC's no-parking zones
+or more than about half a mile [800 m] from a dock. <strong>Bikeshare</strong> is a classic bike (slower, avoids hills);
 <strong>Bikeshare e-bike</strong>, beside it, is an e-bike. Walking speed is
 3 mph [4.8 km/h]. Every Bikeshare time also counts 60 seconds to take the bike and 30 seconds to return it, the
 defaults of another trip planner, OpenTripPlanner, not measured here. Stations that have not reported for 30 minutes are ignored. A dock that adds less than

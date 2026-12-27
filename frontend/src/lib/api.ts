@@ -591,7 +591,7 @@ export interface BikeshareEnding {
   kind: Ending;
   offered: boolean;
   chosen: boolean;
-  reason: "no_zone_data" | "zones_unreadable" | "no_parking_zone" | "classic_bikes_end_at_docks" | null;
+  reason: "docks_only" | "far_from_docks" | "no_parking_zone" | "classic_bikes_end_at_docks" | null;
   reason_text: string | null;
   fee: BikeshareFee | null;
   fee_text: string | null;
@@ -929,13 +929,14 @@ export interface BikesharePlan {
   /** The plan in plain words, US units first, for reading aloud. */
   summary: string;
   notes: string[];
-  /** Each note's kind, in order: counts, long_walk, walk_instead, operator or detail. Absent from an older plan. */
+  /** Each note's kind, in order: counts, long_walk, walk_instead, operator, outside or detail. Absent from an older plan. */
   note_kinds?: string[];
   /** Walking the whole way, where it is as quick or quicker. */
   walk_instead?: { distance_m: number; duration_s: number } | null;
   /**
    * Up to three pick-up and drop-off pairs, from docks chosen by the walk plus the extra riding each adds (stations
-   * on the rider's way first; the owner, 2026-10-11): this plan's own, then the others, quickest first. To
+   * on the rider's way first; the owner, 2026-10-11): this plan's own, then the others, quickest first, then one with
+   * the other ending where an e-bike may be left outside a dock. To
    * plan another, send its `pickup_station`, `dropoff_station` and `ending`; that answer lists only
    * the pair asked for, so keep this list. Absent from an older server.
    */

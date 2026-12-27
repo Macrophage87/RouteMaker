@@ -6,11 +6,28 @@
 import { useId } from "react";
 import type { BikeshareOption, BikesharePlan } from "./lib/api.ts";
 import { Icon } from "./Icon.tsx";
-import { bikeshareNotes, liveMapOf } from "./lib/bikeshare.ts";
+import { bikeshareNotes, linkParts, liveMapOf } from "./lib/bikeshare.ts";
 import { optionFacts, sameEnd } from "./lib/bikeshareOptions.ts";
 import { t } from "./lib/i18n.ts";
 import { placeLetter } from "./lib/letteredPlaces.ts";
 import { rideWord } from "./lib/transit.ts";
+
+/** A sentence of the API's words, its e-bike page address as a real link. */
+export function Words({ text }: { text: string }) {
+  return (
+    <>
+      {linkParts(text).map((part, index) =>
+        part.href ? (
+          <a key={index} href={part.href} target="_blank" rel="noopener noreferrer">
+            {part.text}
+          </a>
+        ) : (
+          <span key={index}>{part.text}</span>
+        ),
+      )}
+    </>
+  );
+}
 
 /** What changes the choice, a line each: never behind a tap. */
 export function BikeshareNotes({ plan }: { plan: BikesharePlan }) {
@@ -20,7 +37,9 @@ export function BikeshareNotes({ plan }: { plan: BikesharePlan }) {
   return (
     <ul className="bikeshare-notes" role="list" aria-label={t("Notes on this plan")}>
       {shown.map((note) => (
-        <li key={note}>{note}</li>
+        <li key={note}>
+          <Words text={note} />
+        </li>
       ))}
       {system?.live_map && (
         <li>

@@ -230,6 +230,16 @@ item metadata, the licence texts verbatim) are in the fixture READMEs named belo
     over OpenStreetMap's within 25 m (from 2026-11-04 OSM lockers and bike rooms are always kept). OpenStreetMap's public amenity=bicycle_parking fills the
     rest of the region: `--pbf` on the PC, 2026-11-01, from the 2026-10-31 extract, 2,753
     places, 439 dropped for a DDOT rack within 25 m, 2,314 kept (ODbL 1.0); 6,228 places in all.
+  - **Shared Mobility No Parking Zones** (District Department of Transportation), layer
+    <https://maps2.dcgis.dc.gov/dcgis/rest/services/DCGIS_DATA/Transportation_Shared_Mobility_WebMercator/MapServer/7>;
+    catalog page <https://catalog.data.gov/dataset/shared-mobility-no-parking-zones>; licence CC BY
+    4.0. 252 areas "where parking is prohibited" for shared scooters and permitted e-bikes, fetched
+    2026-12-27 with `scripts/build_no_parking_zones.py` into `src/core/geodata/no-parking-dc.json`,
+    each outline simplified by at most 3 ft (0.9 m). Used only to withhold the offer to leave a
+    Capital Bikeshare e-bike outside a dock there (`core.no_parking`; v0.53.0). Unconfirmed: whether
+    they match the shaded areas in Capital Bikeshare's app, which its licence bars us from copying,
+    so the app tells riders to check it. DC alone: none were found for Virginia or Maryland. New
+    since OWNER-DECISIONS 305, which found no published map.
     Baltimore City DOT's racks added 2026-11-04 (see Open Baltimore below): 6,351 places.
 
 ## DDOT Pavement Condition Index (DC-PCI)
@@ -1211,7 +1221,13 @@ No credit: nothing from these is used.
   agreement forbids handing the data on as a stand-alone dataset. First built 2026-10-21 from October
   2025 to September 2026: 870 docks, 42,133 dock pairs, about 11,900 trips a day. The trip files hold
   docks and times, never the path ridden, so the corridors are modelled, not observed.
-- Not used: the operator's no-parking zones, which exist only inside its app (OWNER-DECISIONS 305);
+- Out-of-dock e-bike parking (v0.53.0): its e-bike page
+  (<https://capitalbikeshare.com/how-it-works/ebike>, read 2026-12-27) lets an e-bike be locked to a
+  public bike rack in the service area for an extra fee. The amounts are not in the feed, so the app
+  says "Extra fee" and links the page.
+- Not used: the operator's no-parking zones, which exist only inside its app (OWNER-DECISIONS 305;
+  its feeds still list no `geofencing_zones`, 2026-12-27). DC's own zones are used instead: "Shared
+  Mobility No Parking Zones", under "DC Open Data";
   its undocumented map endpoints and its points values (OWNER-DECISIONS 451).
 - Records: docs/OPERATIONS.md, "Bikeshare feeds"; docs/DEVELOPMENT.md, "Bikeshare".
 
@@ -1228,7 +1244,9 @@ No credit: nothing from these is used.
   electric bicycles in `vehicle_types_available`, since the feed has no `num_ebikes_available`
   (`core.gbfs.parse_status`); where neither can be read, the map says the e-bikes are unknown,
   not 0. From v0.53.0 the bikeshare ride types also plan with it near Pittsburgh, from one reading
-  shared by the api workers (`core.gbfs`). The sampled test fixtures (`tests/data/gbfs_pogoh`) are a test sample.
+  shared by the api workers (`core.gbfs`). Its feed lists `geofencing_zones` with no areas in it, and its
+  bikes go back to a station, so no ending outside a dock is offered. The sampled test fixtures
+  (`tests/data/gbfs_pogoh`) are a test sample.
 - Publisher: Bike Share Pittsburgh, which runs POGOH (<https://pogoh.com>). Named in text only:
   no logo, no wording of affiliation or endorsement.
 - Licence: CC BY 4.0 (<https://creativecommons.org/licenses/by/4.0/>). That is the label on the

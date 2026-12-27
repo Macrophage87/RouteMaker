@@ -2770,6 +2770,8 @@ export const CATALOG: Readonly<Record<string, string>> = {
   "{n} bikes": "{n} بایسکلونه",
   "Return at {dock}": "په {dock} کې یې ورکړئ",
   "Leave at your destination": "په منزل کې یې پرېږدئ",
+  "Extra fee": "اضافي فیس",
+  "Fees and parking rules": "فیسونه او د پارکولو قواعد",
   "{distance} to your destination": "تر منزله {distance}",
   "no service": "خدمت نشته",
   "closure": "بندېدل",

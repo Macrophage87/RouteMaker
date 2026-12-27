@@ -5884,7 +5884,11 @@ RIDE_OPTIONS = {
     "ending": {
         "type": "string",
         "enum": ["dock", "outside_dock"],
-        "description": "Bikeshare e-bike only: end at a dock or at the destination itself.",
+        "description": (
+            "Bikeshare e-bike only: end at a dock (default) or `outside_dock`, at the destination"
+            " itself. Only Capital Bikeshare allows that, for an extra fee, locked to a public"
+            " bike rack; elsewhere, or in a no-parking zone, the plan ends at a dock and says why."
+        ),
     },
     "depart_at": {
         "type": "string",

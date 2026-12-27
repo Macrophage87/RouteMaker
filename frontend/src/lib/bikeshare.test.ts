@@ -181,16 +181,9 @@ test("the ride type and controls say Bikeshare generically, with no operator nam
 
 // --- Walk legs and docks ---------------------------------------------------------------------
 
-test("the e-bike page address is shown as text and as a link, and fees are not built in", () => {
-  const said = `Ending outside a dock isn't offered because no-parking zones aren't published; see the operator's e-bike page for current parking rules: ${EBIKE_PAGE}`;
-  const parts = linkParts(said);
-  assert.equal(parts.map((p) => p.text).join(""), said);
-  assert.deepEqual(parts.filter((p) => p.href), [{ text: EBIKE_PAGE, href: "https://capitalbikeshare.com/how-it-works/ebike" }]);
+test("the e-bike page address in a sentence becomes a named link", () => {
+  assert.deepEqual(linkParts(`Check the app: ${EBIKE_PAGE}`), [{ text: "Check the app: " }, { text: "Fees and parking rules", href: "https://capitalbikeshare.com/how-it-works/ebike" }]);
   assert.deepEqual(linkParts("no address"), [{ text: "no address" }]);
-  const panel = read("BikeshareSummary.tsx");
-  assert.match(panel, /<Words text=\{ending\.reason_text/);
-  assert.match(panel, /<Words text=\{note\}/);
-  assert.doesNotMatch(read("lib/bikeshare.ts") + panel, /\$\d|\d\.\d\d USD/);
 });
 
 test("walk legs are drawn as their own dotted line, told apart by pattern", () => {
@@ -300,30 +293,17 @@ test("the notes that change the choice are a short line each, the operator's own
 
 // --- Endings ----------------------------------------------------------------------------------------------
 
-test("an e-bike's ending is a choice only where an out-of-dock ending is offered", () => {
-  const dockOnly = plan({
-    bike: "ebike",
-    endings: [
-      plan().endings[0],
-      {
-        kind: "outside_dock", offered: false, chosen: false, reason: "no_zone_data", fee: null, fee_text: null, walk_m: null,
-        reason_text: "Ending outside a dock isn't offered because no-parking zones aren't published; see the operator's e-bike page for current parking rules: " + EBIKE_PAGE, text: "",
-      },
-    ],
-  });
-  assert.equal(hasEndingChoice(dockOnly), false);
-  assert.equal(endingChoices(dockOnly).declined[0].reason, "no_zone_data");
-  const both = plan({
-    bike: "ebike",
-    endings: [
-      plan().endings[0],
-      { kind: "outside_dock", offered: true, chosen: false, reason: null, reason_text: null, fee: { name: "x", price: "2.00", currency: "USD", description: "d" }, fee_text: "The operator's data lists x.", walk_m: null, text: "End at your destination, outside a dock." },
-    ],
-  });
-  assert.equal(hasEndingChoice(both), true);
+test("an e-bike's ending is a choice only where an out-of-dock ending is offered; why not is said once, and never of a docks-only system", () => {
+  const outside = (over: object) => ({ kind: "outside_dock" as const, offered: false, chosen: false, reason: null, reason_text: null, fee: null, fee_text: null, walk_m: null, text: "", ...over });
+  const ebike = (over: object, notes: string[] = []) => plan({ bike: "ebike", notes, endings: [plan().endings[0], outside(over)] });
+  const barred = { reason: "no_parking_zone" as const, reason_text: "Your destination is in a no-parking area for e-bikes, so end at a dock." };
+  assert.equal(hasEndingChoice(ebike(barred)), false);
+  assert.equal(endingChoices(ebike(barred)).declined[0].reason, "no_parking_zone");
+  assert.equal(endingChoices(ebike(barred, [barred.reason_text])).declined.length, 0, "the notes say it");
+  assert.equal(endingChoices(ebike({ reason: "docks_only", reason_text: "POGOH bikes are returned to a dock." })).declined.length, 0);
+  assert.equal(hasEndingChoice(ebike({ offered: true })), true);
   // A classic's list never shows an "outside a dock" refusal.
-  const classic = plan({ endings: [plan().endings[0]] });
-  assert.equal(endingChoices(classic).declined.length, 0);
+  assert.equal(endingChoices(plan({ endings: [plan().endings[0]] })).declined.length, 0);
 });
 
 // --- Dials, request and link ---------------------------------------------------------------------------------
