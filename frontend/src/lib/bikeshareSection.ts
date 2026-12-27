@@ -26,7 +26,9 @@ export function oneSwitch(licensed: readonly OperatorInfo[]): boolean {
 export function BikeshareSection({ operators, choices, onChange, status }: BikeshareSectionProps): ReactElement {
   const licensed = operators.filter((o) => o.licensed);
   const together = oneSwitch(licensed);
-  const all = (on: boolean) => Object.fromEntries(licensed.map((o) => [o.id, on]));
+  // A service still held takes the switch's choice too, so it is on once it may be shown.
+  const all = (on: boolean) =>
+    Object.fromEntries(operators.filter((o) => o.on_by_default === licensed[0]?.on_by_default).map((o) => [o.id, on]));
   return h(
     LayerSection,
     {

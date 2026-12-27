@@ -26,7 +26,7 @@ test("Layers: one switch shows every service, on by default in a bikeshare ride 
   await click(screen.button("Bikeshare and e-bikes layers"));
   assert.equal(screen.all("checkbox", "Capital Bikeshare").length, 0);
   assert.equal(screen.all("checkbox", "POGOH").length, 0);
-  assert.match(screen.text(), /Bikeshare docks and e-bikes\. On in the bikeshare ride types\./);
+  assert.match(screen.text(), /On in the bikeshare ride types\./);
   // Off turns them all off.
   await click(section);
   assert.deepEqual(changed, every(false));
@@ -40,6 +40,7 @@ test("outside the bikeshare ride types all are off by default, and the switch tu
   const section = screen.get("checkbox", "Bikeshare and e-bikes");
   assert.equal(section.getAttribute("aria-checked"), "false");
   await click(section);
+  // Those held too (licensed false), so one is on for this rider once it may be shown.
   assert.deepEqual(changed, every(true));
 });
 

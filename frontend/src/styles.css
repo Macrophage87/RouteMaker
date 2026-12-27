@@ -6826,9 +6826,10 @@ dialog.plan-ride-settings h2:focus {
   padding: 0;
   list-style: none;
 }
-/* A system's own live map: a line of its own, so a full tap target. */
+/* A system's live map, or its fees page after a note: a line of its own, so a full tap target. */
 .bikeshare-notes a {
-  display: inline-flex;
+  display: flex;
+  width: fit-content;
   align-items: center;
   min-height: 44px;
 }
