@@ -1,7 +1,10 @@
-// The Wilderness areas on the map (app/WildernessOverlay.ts), in every mode: code and data wait until the view first
-// reaches one, so a DC or Baltimore rider never downloads the 103 KB file. Only this check is in the first load.
+// Two layers in every mode whose code and data wait until the view first needs them; only these checks are in the first
+// load. The Wilderness areas (app/WildernessOverlay.ts) wait until the view reaches one, so a DC or Baltimore rider never
+// downloads the 103 KB file; the ghost bikes (app/GhostBikesOverlay.ts), until the map is close enough to show them.
 import { createElement, useState } from "react";
 import type { Map as MapLibreMap } from "maplibre-gl";
+import type { LonLat } from "../lib/geo.ts";
+import type { SpotRow } from "../lib/spotNearby.ts";
 import { later } from "./later.tsx";
 import { useMap } from "./mapOverlay.ts";
 
@@ -25,16 +28,15 @@ export const WILDERNESS_BOXES = [
   [-67.4, 44.8, -67.1, 45.2], // Moosehorn
 ];
 
-export function Wilderness({ getMap }: { getMap: () => MapLibreMap | null }) {
+/** Whether the view has reached what `reached` looks for, from the first time on. */
+function useNear(getMap: () => MapLibreMap | null, reached: (map: MapLibreMap) => boolean): boolean {
   const [near, setNear] = useState(false);
   useMap(
     getMap,
     (map) => {
       if (near) return;
       const look = () => {
-        if (map.getZoom() < NEAR_ZOOM) return;
-        const b = map.getBounds();
-        if (WILDERNESS_BOXES.some(([w, s, e, n]) => b.getWest() < e && b.getEast() > w && b.getSouth() < n && b.getNorth() > s)) setNear(true);
+        if (reached(map)) setNear(true);
       };
       look();
       map.on("moveend", look);
@@ -42,5 +44,27 @@ export function Wilderness({ getMap }: { getMap: () => MapLibreMap | null }) {
     },
     [near],
   );
-  return near ? createElement(WildernessOverlay, { getMap }) : null;
+  return near;
 }
+
+const nearWilderness = (map: MapLibreMap) => {
+  if (map.getZoom() < NEAR_ZOOM) return false;
+  const b = map.getBounds();
+  return WILDERNESS_BOXES.some(([w, s, e, n]) => b.getWest() < e && b.getEast() > w && b.getSouth() < n && b.getNorth() > s);
+};
+
+export function Wilderness({ getMap }: { getMap: () => MapLibreMap | null }) {
+  return useNear(getMap, nearWilderness) ? createElement(WildernessOverlay, { getMap }) : null;
+}
+
+const GhostBikesOverlay = later(() => import("./GhostBikesOverlay.ts").then((m) => m.GhostBikesOverlay));
+/** The zoom they show from (lib/ghostBikes.ts GHOST_BIKES_MIN_ZOOM, not imported for the reason NEAR_ZOOM is not). */
+const nearEnough = (map: MapLibreMap) => map.getZoom() >= 14;
+
+/** The ghost bikes (app/GhostBikesOverlay.ts), in every mode, once the map is close enough to show them. */
+export function GhostBikes({ getMap, riding }: { getMap: () => MapLibreMap | null; riding: boolean }) {
+  return useNear(getMap, nearEnough) ? createElement(GhostBikesOverlay, { getMap, riding }) : null;
+}
+
+/** The ghost bikes near a tapped spot, for its card's list; none where the file cannot be had. */
+export const ghostRowsNear = (at: LonLat): Promise<SpotRow[]> => import("./GhostBikesOverlay.ts").then((m) => m.ghostRowsNear(at)).catch(() => []);

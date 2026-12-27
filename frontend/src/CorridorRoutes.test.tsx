@@ -59,7 +59,7 @@ test("Go takes the one route found, without the other corridors", () => {
 function section(mode: "go" | "plan", answer: RouteResponse) {
   const noop = () => {};
   const actions: Omit<RouteActionsProps, "shown" | "routedPoints" | "federalRoute"> = {
-    routedLoop: false, linkNote: "", shareImage: noop,
+    routedLoop: false, linkNote: "", shareImage: noop, copyEmbed: noop,
     keepShown: false, keepForOffline: async () => undefined, keeping: false, keepSpoken: { text: "", count: 0 }, downloadRoute: noop, save: null, savedNote: null,
     share: { route: noop, ride: noop, said: { text: "", count: 0 }, box: "", keep: SHARE_KEEP_DEFAULT, onKeep: null },
   };

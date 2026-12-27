@@ -163,7 +163,8 @@ def road(**columns) -> dict:
         "volume_year": None,
         "is_trail_class": False,
         "facility": "none",
-        "attr_sources": json.dumps({"bike": "dc-roadway-block"}),
+        "attr_sources": json.dumps({"bike": "dc-roadway-block", "bike_none": "dc-roadway-block"}),
+        "bike_space": None,
         **columns,
     }
 

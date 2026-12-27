@@ -90,6 +90,9 @@ import { later } from "./later.tsx";
 import { ChooseLayers, ViewButtons } from "./MapViews.tsx";
 import type { MapViews } from "./useMapViews.ts";
 
+// An admin's only: loaded when the Account tab opens.
+const SiteSwitch = later(() => import("../SiteSwitch.tsx").then((m) => m.SiteSwitch));
+
 // The 311 checklist, with every 311 website, on first use (the first-load budget).
 const Report311Log = later(() => import("../Report311Log.tsx").then((m) => m.Report311Log));
 // Settings' maps for no signal row loads on first use (app/later.tsx), so it stays out of the first load's size budget.
@@ -144,7 +147,7 @@ export interface LayersSheetProps {
   placesStatus: string;
   /** The Campsites layer (lib/campsites.ts): one switch, off by default. */
   campsites: { on: boolean; onChange: (on: boolean) => void; status: string };
-  /** Bikeshare docks and free e-bikes (v0.7.0; BikeshareDocks.tsx): Capital Bikeshare's switch. */
+  /** Bikeshare docks and free e-bikes (v0.7.0; BikeshareDocks.tsx): one switch for every city's. */
   bikeshare: { operators: readonly OperatorInfo[]; choices: Record<string, boolean>; onChange: (next: Record<string, boolean>) => void; status: string };
   /** The Scenic layer (v0.8.0; lib/scenicLayer.ts): one switch, off by default; null in Go, which leaves it out. */
   scenic: { on: boolean; onChange: (on: boolean) => void; status: string } | null;
@@ -161,7 +164,7 @@ export interface LayersSheetProps {
 }
 
 export const PLACES_LAYER_TITLE = t("Places to see");
-export const PLACES_LAYER_HINT = t("Museums, gardens, viewpoints and more. Places to see lists them.");
+export const PLACES_LAYER_HINT = t("Museums, gardens, viewpoints and more. Tap +5 to see 5 more.");
 
 /** The Layers sheet: the map's switches, in the mockup's order, each section with its own key. */
 export function LayersSheet(props: LayersSheetProps) {
@@ -858,6 +861,8 @@ export function SettingsSheet(props: SettingsSheetProps) {
           )}
         </section>
       )}
+      {/* An instance admin's way to the test site while it runs, and the way back from it; nothing for anyone else. */}
+      {nav.view === "settings" && tab === "account" && <SiteSwitch />}
       {/* The installable app (WEB-NAV-plan.md section 8, P4), under its own heading when the browser offers it. The
           routes saved and kept for offline are in Save & load (YourRoutes.tsx; the owner, 2026-10-18). */}
       <InstallOffer idBase="settings-install" onSay={announce} />

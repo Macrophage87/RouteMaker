@@ -271,6 +271,8 @@ services:
       # Riders' feedback (core.feedback): the Discord forum webhook. Unset, no Send feedback
       # entry. A secret, read by this service alone.
       FEEDBACK_WEBHOOK_URL: ${FEEDBACK_WEBHOOK_URL:-}
+      # The test site's address (core.test_site), given to instance admins only. Unset, nothing shows.
+      TEST_SITE_URL: ${TEST_SITE_URL:-}
       # The privacy policy's contact (core.privacy_policy): unset, it says to ask on Discord.
       PRIVACY_CONTACT: ${PRIVACY_CONTACT:-}
       # Who hosts the server, named by the privacy policy: unset, it says the site's owner runs it.

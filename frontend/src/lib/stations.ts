@@ -40,6 +40,8 @@ export interface NearbyStation {
 export interface NearbyStationsAnswer {
   action: StationAction;
   availability: "live" | "stale" | "unknown";
+  /** False: we have no live counts of the system (Richmond's), so there is never a list. Absent from an older server. */
+  counts_published?: boolean;
   stations: NearbyStation[];
   credit: string;
 }
@@ -179,4 +181,9 @@ export function listToward(action: StationAction, points: readonly LonLat[]): Lo
 export function listPoint(action: StationAction, points: readonly LonLat[]): LonLat | null {
   if (action === "pickup") return points.length >= 1 ? points[0]! : null;
   return points.length >= 2 ? points[points.length - 1]! : null;
+}
+
+/** Whether there are stations to choose from: not where the plan's system has no live counts to list them by. */
+export function hasStationLists(plan: { counts_published?: boolean } | null): boolean {
+  return plan?.counts_published !== false;
 }

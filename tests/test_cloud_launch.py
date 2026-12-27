@@ -362,9 +362,9 @@ def test_the_extras_are_off_unless_asked_for_and_passed_on_when_they_are(fake) -
 
 
 def test_contours_and_photon_are_passed_to_the_box(fake) -> None:
-    assert fake.run(URL, "--contours", "--photon", "--census").returncode == 0
+    assert fake.run(URL, "--contours", "--photon", "--basemap", "--census").returncode == 0
     _root, ubuntu = fake.box_scripts()
-    assert "box_args=(--contours --photon --census )" in ubuntu
+    assert "box_args=(--contours --photon --basemap --census )" in ubuntu
 
 
 def test_notes_go_to_the_box_with_the_boxs_federation_ids(fake) -> None:
