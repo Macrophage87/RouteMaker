@@ -3,6 +3,9 @@
  * add a bikeshare"). The feeds' own links (GBFS `rental_uris`) are not used: Capital Bikeshare's is the one below at every
  * dock, Indego's lead only to a BCycle web page, and the others have none.
  *
+ * Richmond's is not here: two companies each list an app for it, and we could not tell which unlocks a bike, so its dock
+ * has its Live map (KNOWN_OPERATORS' `live_map`) instead.
+ *
  * The app is named as the rider's phone names it. Each is the one the operator's own page tells riders to get
  * (docs/SOURCES.md, "Apps at the dock"). A shop's page has an Open button where the app is installed; Movatic's link is
  * its own, which its site declares for the app on both phones, and leads to the shop without it.
@@ -33,7 +36,6 @@ export const BIKESHARE_APPS: Readonly<Record<string, BikeshareApp>> = {
   // Opens its unlock scanner, or its website without the app (Stephen's Android phone, 2026-12-25).
   cabi: { name: "Capital Bikeshare", web: "https://dc.lft.to/lastmile_qr_scan" },
   pogoh: shops("PBSC", "pbsc.bikes", 557237724, "https://pogoh.com/how-it-works/"),
-  rva: shops("RVA Bike Share", "com.bewegen.richmond", 1457731848, "https://rvabikes.com/map"),
   indego: shops("Indego", "com.bicycletransit.indego", 1071466134, "https://www.rideindego.com/how-it-works/"),
   danville: MOVATIC,
   chestertown: MOVATIC,

@@ -61,7 +61,7 @@ export interface ShareDocks {
   dropoff: WatchedDock | null;
   /** We have no counts of the system (Richmond's): its docks are not looked at, only Dock not working changes one. */
   uncounted?: boolean;
-  /** The system's id, where the plan says it: a dock not looked at still has its app's button (RideDockActions.tsx). */
+  /** The system's id, where the plan says it: a dock not looked at still has its app or live map (RideDockActions.tsx). */
   operator?: string;
 }
 
@@ -137,7 +137,7 @@ export function watchPath(dock: WatchedDock): string | null {
 /**
  * One look at the planned dock: when it is short now for the `party` (dockOut) and not told of before (`told`, which
  * this adds it to), what is left there (0 for none); null otherwise, a failed look included. `counted`: given what is
- * there at each good look, told of or not (the card's count). `seen`: given the feed's own dock (its app's link, its id).
+ * there at each good look, told of or not (the card's count). `seen`: given the feed's own dock (its id, its system).
  */
 export async function dockRunOut(
   leg: DockLeg,

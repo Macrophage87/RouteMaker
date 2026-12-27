@@ -7,9 +7,9 @@ const ANDROID = { userAgent: "Mozilla/5.0 (Linux; Android 14; Pixel 8) Chrome/13
 const IPHONE = { userAgent: "Mozilla/5.0 (iPhone; CPU iPhone OS 17_5 like Mac OS X)" };
 const PC = { userAgent: "Mozilla/5.0 (Windows NT 10.0; Win64; x64)", platform: "Win32", maxTouchPoints: 0 };
 
-test("every bikeshare has its app at the dock", () => {
+test("every bikeshare has its app at the dock, or its own live map", () => {
   // A new system fails here until it has one (docs/OPERATIONS.md, "Bikeshare feeds").
-  assert.deepEqual(Object.keys(BIKESHARE_APPS).sort(), KNOWN_OPERATORS.map((o) => o.id).sort());
+  assert.deepEqual(Object.keys(BIKESHARE_APPS).sort(), KNOWN_OPERATORS.filter((o) => !o.live_map).map((o) => o.id).sort());
 });
 
 test("each phone gets its own shop's page or the app's own link, a computer the web's", () => {
@@ -21,4 +21,8 @@ test("each phone gets its own shop's page or the app's own link, a computer the 
     }
     assert.equal(new URL(app.web).protocol, "https:", id);
   }
+});
+
+test("an iPad that says it is a Mac gets the App Store", () => {
+  assert.equal(appLinkFor(BIKESHARE_APPS.pogoh, { userAgent: "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7)", platform: "MacIntel", maxTouchPoints: 5 }), "https://apps.apple.com/us/app/id557237724");
 });
