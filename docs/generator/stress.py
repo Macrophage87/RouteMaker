@@ -28,6 +28,7 @@ REFS = Refs([
     "pa3508",
     "pa102",
     "balt_sidewalk",
+    "phila_sidewalk",
     "namacomp",
     "furth2026",
     "md_speed_law",
@@ -102,7 +103,9 @@ LEVELS = f"""  <section>
     <h2 id="levels">The levels</h2>
 <p>The scale is Level of Traffic Stress (LTS), a widely used four-level scale {c("mekuria", "furth")}, plus RouteMaker's own fifth level, Avoid. Below are the words
     the road panel and legend use. On the map each level also has its own line width and dash, so it reads without
-    color.</p>    
+    color. Zoomed out (below zoom 13.5), main paths are solid violet and protected lanes a thinner blue-green, whatever
+    their level, and other LTS 1 and 2 lines lose their dashes and surface marks. High contrast keeps them at every
+    zoom.</p>    
     <ul class="levels">
       <li>
         <svg width="64" height="14" viewBox="0 0 64 14" aria-hidden="true" focusable="false"><line x1="2" y1="7" x2="62" y2="7" stroke="#2f5d47" stroke-width="5.5"/><line x1="2" y1="7" x2="62" y2="7" stroke="#b3e6e0" stroke-width="3"/></svg>
@@ -198,8 +201,8 @@ Why line gives their reasons. Roads not yet rated are estimated from the same ta
       <li><strong>Speed.</strong> The posted speed limit, and in the City of Alexandria
       the limit the city records for the street. Where none is mapped, it uses the
       legal default in the District, 20 mph [32 km/h] {c("ddot20")}. In Maryland's, Virginia's,
-      West Virginia's, Delaware's and Pennsylvania's towns and cities it uses Maryland DOT's estimates by road
-      type {c("mdot_lts")}, 25 to 35 mph [40 to 56 km/h]. Virginia's, West Virginia's and Delaware's minor through
+      West Virginia's, Delaware's, Pennsylvania's and New Jersey's towns and cities it uses Maryland DOT's estimates by road
+      type {c("mdot_lts")}, 25 to 35 mph [40 to 56 km/h]. Virginia's, West Virginia's, Delaware's and New Jersey's minor through
       streets take those states' own law, 25 mph [40 km/h], where Maryland's estimate is 30 mph [48 km/h];
       Pennsylvania's local streets take 25 mph [40 km/h] and its other town streets 35 mph [56 km/h]; in
       Florida, homes and minor streets take 30 mph [48 km/h]. Outside towns it uses 50 to 55 mph [80 to 89 km/h] on through
@@ -393,7 +396,7 @@ WHICH_RATING = f"""  <section>
 
 REVIEW = """  <section>
     <h2 id="review">The 2026 review of every road</h2>
-<p>In November 2026 every road open to bikes, about 78,900 miles [127,000 km], was rated again from all
+<p>In November 2026 every road then on the map and open to bikes, about 78,900 miles [127,000 km], was rated again from all
     the data we hold. Where a new level differed from an agency's, the estimate or the map, a second reviewer
     checked it. Each state's results were approved before they were loaded.</p>    <p>The first review began on 1 November 2026. Each road was rated from everything RouteMaker holds about
     it: its posted or default speed, lanes, traffic count, bike lane or path, road type, and every agency rating
@@ -452,10 +455,10 @@ carry about 3,275 cars a day; that figure is for the group, not River Road's own
 PLACES = f"""  <section>
     <h2 id="places">What each place tells us</h2>
 <p>Each place publishes different data, so the evidence behind a rating changes when you cross a line.
-    The District publishes the most; Virginia, Pennsylvania, West Virginia and Delaware have no
+    The District publishes the most; Virginia, Pennsylvania, New Jersey, West Virginia and Delaware have no
     stress ratings we use.</p>    <p>The District publishes its own stress ratings, street-by-street records of speed, lanes and bike lanes,
     traffic counts, pavement condition and its own closure feeds. Montgomery County publishes its own ratings.
-    The rest of Maryland has the state's ratings on state roads only. In Virginia, Pennsylvania, West
+    The rest of Maryland has the state's ratings on state roads only. In Virginia, Pennsylvania, New Jersey, West
     Virginia and Delaware a road's level rests on OpenStreetMap, traffic counts and riders' input. In Pennsylvania,
     PennDOT's speed limits and lane counts win over the map's on state roads, and its shoulders and surfaces
     fill what the map leaves out; Delaware's and West Virginia's speeds, lanes and surfaces work the same way.</p>
@@ -471,8 +474,9 @@ PLACES = f"""  <section>
 <tr><th scope="row">Baltimore City</th><td>Maryland's LTS on state roads; none elsewhere</td><td>OpenStreetMap, with the city's speeds, one-way streets, bike lanes and trails {c("baltimore")}</td><td>Maryland, state roads</td><td>Maryland work zones</td><td></td></tr>
 <tr><th scope="row">Virginia: Arlington, Fairfax and others</th><td>None</td><td>OpenStreetMap</td><td>VDOT</td><td>VDOT work zones</td><td>Arlington's Bike Comfort Index cited in our review notes; Fairfax's map for comparison only</td></tr>
 <tr><th scope="row">City of Alexandria</th><td>None</td><td>OpenStreetMap, with the city's recorded speed limits {c("alexandria")}</td><td>VDOT</td><td>VDOT work zones</td><td></td></tr>
-<tr><th scope="row">Pennsylvania (Pittsburgh's counties)</th><td>None</td><td>OpenStreetMap, with PennDOT's speeds and lanes on state roads, and its shoulders and surfaces where the map has none {c("ddot_volume")}</td><td>PennDOT</td><td>Trail alerts (Great Allegheny Passage, Montour Trail, Butler Freeport Community Trail), PennDOT District 9
-detours and Ross Township notices, read by the closure agent</td><td></td></tr>
+<tr><th scope="row">Pennsylvania</th><td>None</td><td>OpenStreetMap, with PennDOT's speeds and lanes on state roads, and its shoulders and surfaces where the map has none {c("ddot_volume")}</td><td>PennDOT</td><td>Trail alerts (such as the Great Allegheny Passage, Montour Trail and
+Chester Valley Trail), PennDOT District 9 detours, and some county, town, park and state forest pages, read by the closure agent</td><td></td></tr>
+<tr><th scope="row">New Jersey</th><td>None</td><td>OpenStreetMap, with federal speeds and lanes on main roads where the map has none</td><td>NJDOT</td><td>Some park, county and town pages, read by the closure agent</td><td></td></tr>
 <tr><th scope="row">West Virginia</th><td>None</td><td>OpenStreetMap, with the state's speeds and lanes on state roads, and its surfaces where the map has none (not yet around Morgantown and the Eastern Panhandle)</td><td>The state's (the same)</td><td>WV511 travel delays, Monongahela National Forest alerts and some park, trail and city pages, read by the closure agent</td><td></td></tr>
 <tr><th scope="row">Delaware</th><td>None we use</td><td>OpenStreetMap, with the state's speeds and lanes on state roads, and its surfaces where the map has none</td><td>The state's</td><td>Delaware work zones; some park and city pages, read by the closure agent</td><td></td></tr>
 </tbody>
@@ -741,7 +745,7 @@ AVOID = f"""  <section>
 <tr><th scope="row">Sidewalk with no bike tag, beside a 4.5 or Avoid road</th><td>LTS 3</td><td>Last resort; not on Road Bike, any e-bike ride or Mass Ride</td></tr>
 <tr><th scope="row">Sidewalk with no bike tag, beside a calmer road</th><td>LTS 4</td><td>Only where nothing else connects</td></tr>
 <tr><th scope="row">Sidewalk with no bike tag in a Pennsylvania business district</th><td>{next_map("0.50.0", "Closed from the next map update", "Closed")}</td><td>State law; walked where a trail needs it (below)</td></tr>
-<tr><th scope="row">Sidewalk with no bike tag in Baltimore City</th><td>{next_map("0.50.0", "Closed from the next map update", "Closed")}</td><td>City law; walked where a trail needs it (below)</td></tr>
+<tr><th scope="row">Sidewalk with no bike tag in Baltimore City or Philadelphia</th><td>{next_map("0.50.0", "Closed from the next map update", "Closed")}</td><td>City law; walked where a trail needs it (below)</td></tr>
 <tr><th scope="row">Short footway, crosswalk or link joining bike ways</th><td>LTS 3</td><td>Up to 33 ft to 500 ft [10 to 150 m] by kind (below)</td></tr>
 <tr><th scope="row">Informal path of 160 ft [50 m] or less joining dead ends</th><td>Walked</td><td>Directions say to walk your bike</td></tr>
 </tbody>
@@ -822,8 +826,8 @@ Road at Ammendale Road). A crosswalk over a slip lane adds a wait to the route's
     closed to bikes by state law {c("pa3508")}: where businesses line at least 300 ft [91 m] of a 600 ft [183 m]
     stretch, both sides added {c("pa102")}. RouteMaker works this out from OpenStreetMap, so it can miss some.
     Crosswalks, sidewalks marked open to bikes and bike routes stay open. Where a trail ends on a closed sidewalk,
-    walk your bike to the street. {next_map("0.50.0", "The same update closes Baltimore City's sidewalks", "Baltimore City's sidewalks are closed")}
-    the same way, by city law {c("balt_sidewalk")}.</p>
+    walk your bike to the street. {next_map("0.50.0", "The same update closes Baltimore City's and Philadelphia's sidewalks", "Baltimore City's and Philadelphia's sidewalks are closed")}
+    the same way, by city law {c("balt_sidewalk", "phila_sidewalk")}.</p>
     <h3>Mountain-bike and dirt trails</h3>
     <p>Mountain-bike trails are closed on most ride types. Mountain Bike rides them up to the hardest level you
     choose, and so do the everyday ride types with one of Surface's MTB trail choices. Gravel and Mountain Goat ride

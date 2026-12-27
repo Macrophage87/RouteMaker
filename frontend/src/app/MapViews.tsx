@@ -11,7 +11,7 @@ import { planScoped } from "../lib/planScope.ts";
 import { later } from "./later.tsx";
 import type { MapViews } from "./useMapViews.ts";
 
-const PlanMaps = later(() => import("./MyMaps.tsx").then((m) => m.PlanMaps));
+export const PlanMaps = later(() => import("./MyMaps.tsx").then((m) => m.PlanMaps));
 
 /** `edit`: Plan's Save my map and Edit my maps. `open`: the sheet shows; closed, a form left open goes. */
 export const ViewButtons = planScoped(function ViewButtons({ views, edit, open }: { views: MapViews; edit: boolean; open: boolean }) {

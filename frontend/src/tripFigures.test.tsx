@@ -31,7 +31,7 @@ function share(extra: object = {}) {
 const noop = () => {};
 function card(mode: "plan" | "go", shown: RouteResponse) {
   const actions: RouteActionsProps = {
-    shown, routedPoints: [], routedLoop: false, federalRoute: [], linkNote: "", shareImage: noop,
+    shown, routedPoints: [], routedLoop: false, federalRoute: [], linkNote: "", shareImage: noop, copyEmbed: noop,
     keepShown: false, keepForOffline: async () => undefined, keeping: false, keepSpoken: { text: "", count: 0 }, downloadRoute: noop, save: null, savedNote: null,
     share: { route: noop, ride: noop, said: { text: "", count: 0 }, box: "", keep: SHARE_KEEP_DEFAULT, onKeep: null },
   };

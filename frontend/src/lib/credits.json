@@ -23,6 +23,9 @@
   { "text": "PennDOT", "html": "PennDOT" },
   { "text": "DelDOT", "html": "DelDOT" },
   { "text": "WVDOH", "html": "WVDOH" },
+  { "text": "NJDOT", "html": "NJDOT" },
+  { "text": "Lee County, Florida", "html": "Lee County, Florida" },
+  { "text": "Sarasota County, Florida", "html": "Sarasota County, Florida" },
   {
     "text": "National Park Service, National Capital Region",
     "html": "National Park Service, National Capital Region"
@@ -38,6 +41,8 @@
     "text": "POGOH (CC BY 4.0)",
     "html": "POGOH (<a href=\"https://creativecommons.org/licenses/by/4.0/\">CC BY 4.0</a>)"
   },
+  { "text": "Indego", "html": "Indego" },
+  { "text": "Bureau of Transportation Statistics", "html": "Bureau of Transportation Statistics" },
   {
     "text": "Road closures: DDOT (TOPS permits), CC BY 4.0",
     "html": "Road closures: DDOT (TOPS permits), <a href=\"https://creativecommons.org/licenses/by/4.0/\">CC BY 4.0</a>"

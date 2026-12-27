@@ -56,16 +56,20 @@ The plan
    every walk estimated (`docks_between`).
    The answer's `options` are the plan's own pair, then the quickest others, up
    to `OPTION_COUNT`.
+   Every dock is of one system, the one local to the start (`core.micromobility.routing_for`).
 4. Fallback: a nearer dock that has no such bike, or no free slot, is passed
    over with a note. With no availability feed every dock counts and the
-   notes say availability is unknown.
+   notes say availability is unknown. A system whose counts we have not (Richmond's RVA Bike
+   Share) plans the same way, always, and its note says to press Dock not working.
 5. E-bike endings (244): the plan ends at a dock, and also offers ending at the
-   destination outside a dock where that is allowed: where the operator
-   publishes geofencing zones and the destination is in none that bar ending a
-   ride. With no zone data, only docks are offered, and the answer says why.
-   The out-of-dock fee is read from the operator's pricing plans, never
-   assumed; where no plan names one the answer says so. Fees are the
-   operator's information, not a quote.
+   destination outside a dock (`outside_offer`) where the system's own rules allow it
+   (`System.outside_docks`, true of one system so far, whose e-bikes may be locked to a
+   public bike rack in its service area), a dock is within `OUTSIDE_NEAR_DOCK_M` of the
+   destination, and it is in no known no-parking zone (`core.no_parking`, DC's, and the
+   operator's own where its feed has them). The dock is the default; the other ending is
+   the last of the plan's `options`. The out-of-dock fee is read from the operator's
+   pricing plans, never assumed; where no plan names one the answer says "Extra fee" with
+   the operator's page.
 
 Rebalance Ride (REBALANCE-RIDE; Stephen, 2026-10-12)
 ----------------------------------------------------
@@ -110,7 +114,7 @@ from typing import Protocol
 from routemaker.geo import Point, haversine
 from routemaker.lang import t
 
-from . import gbfs, presets, walk_turns
+from . import gbfs, no_parking, presets, walk_turns
 
 LonLat = list[float]
 
@@ -376,6 +380,8 @@ def docks_between(
     trip, picked as `plan` picks its own (the few best at each end by `station_cost_m`, then the
     quickest pair, or one about as quick with more to spare), with the walks estimated from the
     straight line, so no router is asked. None where there is nothing to ride."""
+    if bike not in snapshot.system.bikes:
+        return None
 
     def near(point: LonLat, other: LonLat, within_m: float, usable, count: int) -> list[Pick]:
         # The nearest within reach, in the rule's order.
@@ -783,17 +789,29 @@ def nearby_stations(
 # --- E-bike endings ---------------------------------------------------------------
 
 
+# How near a dock the destination must be for a bike to be left there: the service area's edge is
+# not published as data, and a place this near a dock is plausibly inside it. About 0.5 mi. Our
+# default (unmeasured).
+OUTSIDE_NEAR_DOCK_M = 800.0
+
+
 def outside_offer(bike: str, snapshot: gbfs.Snapshot, dest: LonLat) -> dict:
-    """Whether a ride may end outside a dock at `dest`, and what the operator says it
-    costs. Only an E-bike can end outside a dock (244), and only where zone data says
-    so: with none, only docks are offered."""
-    if bike != presets.BIKE_EBIKE:
-        return {"offered": False, "reason": "classic_bikes_end_at_docks", "fee": None}
-    if snapshot.zones is None:
-        reason = "zones_unreadable" if "geofencing_zones" in snapshot.failed else "no_zone_data"
+    """Whether a ride may end outside a dock at `dest`, and what the operator says it costs:
+    an E-bike (244), of a system whose own rules allow it, near enough to its docks, in no
+    no-parking zone. A feed's zones only ever withhold it: an empty list of them allows nothing."""
+
+    def no(reason: str) -> dict:
         return {"offered": False, "reason": reason, "fee": None}
-    if not snapshot.zones.allows_ending(dest[0], dest[1]):
-        return {"offered": False, "reason": "no_parking_zone", "fee": None}
+
+    if bike != presets.BIKE_EBIKE:
+        return no("classic_bikes_end_at_docks")
+    if not snapshot.system.outside_docks:
+        return no("docks_only")
+    if not any(_distance([s.lon, s.lat], dest) <= OUTSIDE_NEAR_DOCK_M for s in snapshot.stations):
+        return no("far_from_docks")
+    zones = snapshot.zones
+    if no_parking.in_zone(*dest) or (zones is not None and not zones.allows_ending(*dest)):
+        return no("no_parking_zone")
     plan = gbfs.out_of_dock_fee(snapshot.pricing or [])
     fee = None
     if plan is not None:
@@ -806,37 +824,58 @@ def outside_offer(bike: str, snapshot: gbfs.Snapshot, dest: LonLat) -> dict:
     return {"offered": True, "reason": None, "fee": fee}
 
 
-# The operator's own page on e-bike parking rules, given as text and a link (OWNER-DECISIONS 305:
-# the no-parking zones exist only inside the operator's app, with no public map or feed, so using
-# them would breach the data licence; the plan stays docks-only).
-EBIKE_PAGE = "https://capitalbikeshare.com/how-it-works/ebike"
+def outside_reason(reason: str, system: gbfs.System) -> str:
+    """Why ending outside a dock is not offered, in one line."""
+    if reason == "classic_bikes_end_at_docks":
+        return t("A classic bike is returned to a dock.")
+    if reason == "docks_only":
+        return t("{system} bikes are returned to a dock.", system=system.name)
+    if reason == "far_from_docks":
+        return t(
+            "Your destination may be outside the {system} service area, so end at a dock.",
+            system=system.name,
+        )
+    return t("Your destination is in a no-parking area for e-bikes, so end at a dock.")
 
-OUTSIDE_REASON_WORDS = {
-    "classic_bikes_end_at_docks": "A classic bike is returned to a dock.",
-    "no_zone_data": (
-        "Ending outside a dock isn't offered because no-parking zones aren't published; see "
-        f"the operator's e-bike page for current parking rules: {EBIKE_PAGE}"
-    ),
-    "zones_unreadable": (
-        "Ending outside a dock isn't offered because no-parking zones could not be read just "
-        f"now; see the operator's e-bike page for current parking rules: {EBIKE_PAGE}"
-    ),
-    "no_parking_zone": (
-        "Ending an e-bike outside a dock is not offered here: the destination is in a zone "
-        "where the operator does not allow it or asks for a dock."
-    ),
-}
+
+def outside_words(fee: dict | None, system: gbfs.System) -> str:
+    """What to know before leaving an e-bike outside a dock, with the operator's page."""
+    said = [fee_words(fee), t("Lock it to a public bike rack.")]
+    said.append(t("Check the {system} app for shaded no-parking areas.", system=system.name))
+    if system.ebike_page:
+        said.append(system.ebike_page)
+    return " ".join(said)
+
+
+def no_counts_said(system: gbfs.System) -> str:
+    """On every plan of a system whose counts we have not (Stephen, 2026-12-27: "You can still route
+    to the dock in Richmond. If there's no bikes there, press the dock not working button")."""
+    return t(
+        "We have no live counts for {system}. No bike or space when you get there? "
+        "Press Dock not working.",
+        system=system.name,
+    )
+
+
+def closed_said(system: gbfs.System) -> str:
+    """No dates: these systems publish none, and ours are a guess (`Operator.closed_months`)."""
+    return t("{system} is closed for the season.", system=system.name)
+
+
+def no_such_bike(system: gbfs.System, bike: str) -> str | None:
+    """Why a system can't give a `bike`, where it is known to have none; else None."""
+    if bike in system.bikes:
+        return None
+    if bike == presets.BIKE_EBIKE:
+        return t("{system} has only classic bikes. Try Bikeshare.", system=system.name)
+    return t("{system} has only e-bikes. Try Bikeshare e-bike.", system=system.name)
 
 
 def fee_words(fee: dict | None) -> str:
+    """The out-of-dock fee as the operator's data has it, never a figure of our own."""
     if fee is None:
-        return (
-            "The operator's data does not state the out-of-dock fee; check the operator's own "
-            "information before leaving a bike outside a dock."
-        )
-    price = f"{fee['price']} {fee['currency']}"
-    said = fee["description"] or fee["name"]
-    return f"The operator's data lists {fee['name']}: {price}. {said}".strip()
+        return t("Extra fee.")
+    return t("Extra fee: {price}.", price=f"{fee['price']} {fee['currency']}".strip())
 
 
 def pricing_note(snapshot: gbfs.Snapshot, bike: str) -> str | None:
@@ -890,8 +929,9 @@ def _walk_out(leg: WalkLeg | None, to_name: str) -> dict | None:
 
 
 def _start_step(
-    pick: Pick, bike: str, walk: WalkLeg, snapshot: gbfs.Snapshot, rebalance: bool = False
+    pick: Pick, bike: str, walk: WalkLeg, counted: bool = True, rebalance: bool = False
 ) -> str:
+    """`counted`: whether we have the system's counts; `no_counts_said` says it, once."""
     # In the language in force (`routemaker.lang`; routing audit D30); English as it was.
     if pick.kind == "free_bike":
         return t(
@@ -915,6 +955,10 @@ def _start_step(
         )
     )
     crowded = t(", which is crowded") if rebalance else ""
+    if not counted:
+        if bike == presets.BIKE_EBIKE:
+            return t("{lead}, take an e-bike.", lead=lead)
+        return t("{lead}, take a classic bike.", lead=lead)
     if bike == presets.BIKE_EBIKE:
         return t(
             "{lead}{crowded}, take an e-bike ({count}).", lead=lead, crowded=crowded, count=count
@@ -924,12 +968,16 @@ def _start_step(
     )
 
 
-def _end_step(pick: Pick, ride_m: float, bike: str, rebalance: bool = False) -> str:
+def _end_step(
+    pick: Pick, ride_m: float, bike: str, rebalance: bool = False, counted: bool = True
+) -> str:
     if pick.kind == "outside_dock":
         return t(
             "Ride {distance} to your destination and leave the e-bike there, outside a dock.",
             distance=miles(ride_m),
         )
+    if not counted:
+        return t("Ride {distance} to the dock at {place}.", distance=miles(ride_m), place=pick.name)
     st = pick.status
     if st is None:
         slots = t("availability unknown")
@@ -989,6 +1037,16 @@ def plan(
     nothing to ride; routing's own errors pass through from the ride.
     """
     notes: list[str] = []
+    refused = no_such_bike(snapshot.system, bike)
+    if refused is not None and not rebalance:
+        raise NoBikeshare(refused)
+    if rebalance and not snapshot.system.counts:
+        raise NoBikeshare(
+            t(
+                "Rebalance Ride needs live counts, and we have none for {system}. Try Bikeshare.",
+                system=snapshot.system.name,
+            )
+        )
     if rebalance and snapshot.status is None:
         raise NoBikeshare(
             t(
@@ -1006,7 +1064,7 @@ def plan(
     )
     use_outside = ending == ENDING_OUTSIDE and offer["offered"]
     if ending == ENDING_OUTSIDE and not use_outside:
-        notes.append(OUTSIDE_REASON_WORDS[offer["reason"]] + " The plan ends at a dock.")
+        notes.append(outside_reason(offer["reason"], snapshot.system))
 
     nearest_start: tuple[float, Pick] | None = None
     nearest_end: tuple[float, Pick] | None = None
@@ -1249,14 +1307,33 @@ def plan(
             )
         )
     options = _options(pairs, bike, use_outside, snapshot, no_destination=dest is None)
+    # The other ending, last (244). Not where the rider asked for this very pair again: that
+    # answer lists it alone (frontend lib/bikeshareOptions.ts).
+    pinned_pair = bool(pickup_station) and (use_outside or bool(dropoff_station))
+    if offer["offered"] and not pinned_pair:
+        if use_outside:
+            others = _dock_finishes(dest, origin, snapshot, services, party)
+        else:
+            others = [(Pick("outside_dock", "your destination", dest[0], dest[1]), None)]
+        other = _other_ending(starts, others, origin, dest, speed_kmh, bike, snapshot)
+        if other is not None:
+            options.append({**other, "rank": len(options) + 1, "chosen": False})
 
     ride = services.ride(start.point, end.point)
 
     # Availability and data notes. `kinds`: the ones the app shows by themselves, by what they
     # are about (`note_kinds`); the rest say why the plan is as it is.
     kinds: dict[str, str] = {}
+    if ending == ENDING_OUTSIDE and not use_outside:
+        kinds[outside_reason(offer["reason"], snapshot.system)] = "outside"
+    if use_outside:
+        words = outside_words(offer["fee"], snapshot.system)
+        notes.insert(0, words)
+        kinds[words] = "outside"
     said = len(notes)
-    if snapshot.status is None:
+    if not snapshot.system.counts:
+        notes.append(no_counts_said(snapshot.system))
+    elif snapshot.status is None:
         notes.append(
             "The operator's availability data could not be read, so whether a dock has a bike "
             "or a free slot is unknown; docks were chosen by distance alone."
@@ -1267,7 +1344,11 @@ def plan(
             "ago and may have changed."
         )
     kinds.update(dict.fromkeys(notes[said:], "counts"))
-    if bike == presets.BIKE_EBIKE and snapshot.free_bikes is None:
+    if (
+        bike == presets.BIKE_EBIKE
+        and snapshot.free_bikes is None
+        and "free_bike_status" not in snapshot.unlisted
+    ):
         notes.append("Free-floating e-bikes could not be checked, so only docks were considered.")
     said = len(notes)
     for alert in (snapshot.alerts or [])[:2]:
@@ -1300,8 +1381,9 @@ def plan(
         notes.append(walk_note)
         kinds[walk_note] = "walk_instead"
 
-    steps = [{"kind": "walk", "text": _start_step(start, bike, walk_start, snapshot, rebalance)}]
-    steps.append({"kind": "ride", "text": _end_step(end, ride_m, bike, rebalance)})
+    counted = snapshot.system.counts
+    steps = [{"kind": "walk", "text": _start_step(start, bike, walk_start, counted, rebalance)}]
+    steps.append({"kind": "ride", "text": _end_step(end, ride_m, bike, rebalance, counted)})
     if walk_end is not None:
         steps.append(
             {
@@ -1345,14 +1427,16 @@ def plan(
                 "offered": offer["offered"],
                 "chosen": use_outside,
                 "reason": offer["reason"],
-                "reason_text": None if offer["offered"] else OUTSIDE_REASON_WORDS[offer["reason"]],
+                "reason_text": (
+                    None if offer["offered"] else outside_reason(offer["reason"], snapshot.system)
+                ),
                 "fee": offer["fee"],
                 "fee_text": fee_words(offer["fee"]) if offer["offered"] else None,
                 "walk_m": None,
                 "text": (
-                    "End at your destination, outside a dock. " + fee_words(offer["fee"])
+                    outside_words(offer["fee"], snapshot.system)
                     if offer["offered"]
-                    else OUTSIDE_REASON_WORDS[offer["reason"]]
+                    else outside_reason(offer["reason"], snapshot.system)
                 ),
             }
         )
@@ -1394,7 +1478,9 @@ def plan(
         "note_kinds": [kinds.get(note, "detail") for note in notes],
         "walk_instead": _walk_instead(direct, total_s),
         "options": options,
-        "credit": gbfs.CREDIT,
+        "credit": snapshot.system.credit,
+        "counts_published": snapshot.system.counts,
+        "operator": snapshot.system.id,
     }
     # The chosen option carries the routed ride's own figures, not the estimate; the others'
     # rides are scaled by how its own came out against its estimate.
@@ -1407,7 +1493,7 @@ def plan(
         options[0]["text"] = _option_text(options[0])
         if not rebalance:
             _rank_rest(options)
-    body["attribution"] = [*ride.get("attribution", []), gbfs.CREDIT]
+    body["attribution"] = snapshot.system.cited_after(ride.get("attribution", []))
     # The standard way through a closure (v0.8.2) is a bike plan's: a share bike's ride
     # leg sits between walks it does not carry.
     body["closure_through"] = None
@@ -1417,7 +1503,7 @@ def plan(
         # and the operator's credit (the review of 351e65b).
         around = dict(body["avoid_alternate"])
         around["bikeshare"] = alternate_block(body["bikeshare"], around, direct)
-        around["attribution"] = [*around.get("attribution", []), gbfs.CREDIT]
+        around["attribution"] = snapshot.system.cited_after(around.get("attribution", []))
         body["avoid_alternate"] = around
     return body
 
@@ -1467,7 +1553,7 @@ def _option_text(option: dict) -> str:
     # A Rebalance Ride has no destination to be on the way to, nor a walk after the ride.
     first += f", {pickup['way_text']}." if pickup.get("way_text") else "."
     if dropoff["kind"] == "outside_dock":
-        second = "Leave the e-bike at your destination, outside a dock."
+        second = "Leave the e-bike at your destination, outside a dock, for an extra fee."
     elif not dropoff.get("way_text"):
         second = f"Return at {dropoff['name']}."
     else:
@@ -1524,6 +1610,55 @@ def _options(
     return out
 
 
+def _dock_finishes(
+    dest: LonLat, origin: LonLat, snapshot: gbfs.Snapshot, services, party: int
+) -> list[tuple[Pick, WalkLeg | None]]:
+    """The docks to end at, each with its walk; none where there are none. The other ending is an
+    extra: a walk the router does not answer in time leaves its dock out, never the plan."""
+    from . import parallel, routing
+
+    ends, _ = end_candidates(dest, snapshot, [], origin, party)
+    walks = [(pick, parallel.submit(services.walk, pick.point, dest)) for _, pick in ends]
+    found: list[tuple[Pick, WalkLeg | None]] = []
+    for pick, future in walks:
+        try:
+            leg = future.result()
+        except (routing.RouterUnavailable, routing.DeadlineExceeded):
+            continue
+        if leg is not None:
+            found.append((pick, leg))
+    return found
+
+
+def _other_ending(
+    starts: list[tuple[Pick, WalkLeg]],
+    finishes: list[tuple[Pick, WalkLeg | None]],
+    origin: LonLat,
+    dest: LonLat,
+    speed_kmh: float,
+    bike: str,
+    snapshot: gbfs.Snapshot,
+) -> dict | None:
+    """The quickest pair with the ending the plan does not have, as an option; None where there is
+    none. Always from a dock: a free-floating e-bike has no id to ask for again."""
+    pairs = []
+    for s_pick, s_walk in starts:
+        for e_pick, e_walk in finishes:
+            if s_pick.station_id is None or s_pick.station_id == e_pick.station_id:
+                continue
+            if _distance(s_pick.point, e_pick.point) < MIN_RIDE_M:
+                continue
+            total = s_walk.duration_s + DOCK_S + (e_walk.duration_s if e_walk else 0.0)
+            total += _ride_s(s_pick.point, e_pick.point, speed_kmh)
+            s_extra = extra_riding_m(s_pick.point, origin, dest)
+            e_extra = extra_riding_m(e_pick.point, dest, origin) if e_walk else 0.0
+            pairs.append((0.0, total, s_pick, s_walk, s_extra, e_pick, e_walk, e_extra))
+    if not pairs:
+        return None
+    best = min(pairs, key=lambda p: p[1])
+    return _options([best], bike, best[6] is None, snapshot)[0]
+
+
 def _scale_rides(options: list[dict], time_ratio: float, length_ratio: float) -> None:
     """The options not chosen, their estimated rides scaled as the chosen one's changed: they
     share most of its trip, so its waits and winding streets are theirs too. Without it the
@@ -1540,8 +1675,11 @@ def _scale_rides(options: list[dict], time_ratio: float, length_ratio: float) ->
 
 
 def _rank_rest(options: list[dict]) -> None:
-    """The options after the plan's own, quickest first again once their rides are scaled."""
-    options[1:] = sorted(options[1:], key=lambda o: o["total_s"])
+    """The options after the plan's own, quickest first again once their rides are scaled, the
+    other ending's last."""
+    options[1:] = sorted(
+        options[1:], key=lambda o: (o["ending"] != options[0]["ending"], o["total_s"])
+    )
     for rank, option in enumerate(options, start=1):
         option["rank"] = rank
 

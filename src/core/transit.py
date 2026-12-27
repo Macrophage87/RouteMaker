@@ -146,7 +146,7 @@ from routemaker.geo import Point, haversine
 from routemaker.lang import spanish, t
 from routemaker.ridetime import ZONE, is_federal_holiday
 
-from . import bikeshare, gbfs, presets, transit_bans, transit_pack, walk_turns
+from . import bikeshare, gbfs, micromobility, presets, transit_bans, transit_pack, walk_turns
 
 logger = logging.getLogger(__name__)
 
@@ -781,7 +781,7 @@ _NAME_SHORT = {
 }
 _NAME_ACRONYMS = frozenset(
     {"BWI", "CMU", "UPMC", "CCAC", "PRT", "MTA", "MARC", "WMATA", "NIH", "VRE", "USA", "YMCA"}
-    | {"NSU", "EVMC", "ICTC", "VTC", "DMV"}
+    | {"MSU", "NSU", "EVMC", "ICTC", "VTC", "DMV"}
 )
 _NAME_ORDINAL = frozenset({"ST", "ND", "RD", "TH"})
 _NAME_ROMAN = re.compile(r"^(?:X{0,3})(?:IX|IV|V?I{0,3})$")
@@ -832,12 +832,19 @@ def plain_case(name: str) -> str:
 _STOP_CODES = re.compile(r"(?:\s+(?:nb|sb|eb|wb|fs|ns|mb|opp))+$")
 
 
+# What Tri River Transit's feed ends every stop's name with: "Clothier, call 304-824-2944 for a 3/4
+# mile deviation".
+_STOP_CALL = re.compile(r", call [\d-]+ for .*$")
+
+
 def bus_stop_name(name: str) -> str:
     """A bus stop's name as it is said: WMATA's feed joins the two streets with a plus and writes
     them its own way ("M St NW+31 St NW", "Pennsylvania Av NW+22 St NW", "Friendship Heights+Bay
     C"): "M St NW & 31st St NW", "Pennsylvania Ave NW & 22nd St NW", "Friendship Heights, Bay C".
     A name with no plus is as given (its capitals as `plain_case` has them), less the codes it
-    ends with ("GAY ST & LOMBARD ST nb": "Gay St & Lombard St")."""
+    ends with ("GAY ST & LOMBARD ST nb": "Gay St & Lombard St"), a number to call and the "#" many
+    of NJ TRANSIT's end with."""
+    name = _STOP_CALL.sub("", name).rstrip("# ") or name
     name = plain_case(_STOP_CODES.sub("", name) or name)
     if "+" not in name:
         return name
@@ -897,13 +904,17 @@ def _systems(doc: dict) -> list[System]:
     ]
 
 
+# SEPTA's codes for the side of the corner a stop is on (far, near, mid-block), not for riders:
+# "Broad St & Snyder Av - MBNS", "Chester Rd & 5th St - 2 FS".
+_CORNER_SIDE = re.compile(r" - (?:\d )?(?:MB[FN]S?|[FN]S)(?: \d| layover)?$")
+
+
 def _stop(i: int, s: dict, systems: list[System], one: Callable) -> Stop:
     system = systems[int(s["system"])]
+    name = _CORNER_SIDE.sub("", s["name"])
     return Stop(
         i,
-        bus_stop_name(s["name"])
-        if system.mode == BUS
-        else plain_case(station_name(s["name"], system.name)),
+        bus_stop_name(name) if system.mode == BUS else plain_case(station_name(name, system.name)),
         one(tuple(s["point"])),
         one(tuple(s.get("bike_entrance") or s["point"])),
         # Every station takes a bike (`EVERY_STATION_TAKES_A_BIKE`); a bus stop, at the curb;
@@ -1107,6 +1118,30 @@ _loaded: tuple[tuple, Schedule] | None = None
 _broken: dict[tuple, str] = {}
 
 
+@lru_cache(maxsize=1)
+def _areas_of(path: Path = SYSTEMS_PATH) -> dict[str, str]:
+    """The map area (systems.json `area`) of each system added before its area is served, by id."""
+    systems = json.loads(path.read_text())["systems"]
+    return {s["id"]: s["area"] for s in systems if s.get("area")}
+
+
+@lru_cache(maxsize=1)
+def _saved_by_hand(path: Path = SYSTEMS_PATH) -> dict[str, str]:
+    """The file of each system whose timetable the owner saves by hand (systems.json
+    `feed.by_hand`), by id."""
+    systems = json.loads(path.read_text())["systems"]
+    return {s["id"]: s["feed"]["file"] for s in systems if s["feed"].get("by_hand")}
+
+
+def off_map() -> frozenset[str]:
+    """The systems, by id, whose map area this deployment does not serve (`RM_COVERAGE_AREAS`):
+    not fetched (core.transit_refresh), and left out of any schedule that has them."""
+    from django.conf import settings
+
+    served = {*settings.COVERAGE_AREAS, *settings.COVERAGE_JOINED}
+    return frozenset(sid for sid, area in _areas_of().items() if area not in served)
+
+
 def load(path: Path, day: date | None = None) -> Schedule:
     """The current schedule: the file installed at `path` or the one the worker's refresh stored
     in the database (core.transit_refresh), whichever was built later, with Metro on its typical
@@ -1126,11 +1161,12 @@ def load(path: Path, day: date | None = None) -> Schedule:
         return typical_only(day)  # only the stored copy, and it is broken
     if not schedule.covers(day):
         return _typical_beyond(day, schedule.start, schedule.last_day)
-    ended = {s.index for s in schedule.systems if s.last_day is not None and s.last_day < day}
+    off = {s.index for s in schedule.systems if s.id in off_map()}
+    ended = {s.index for s in schedule.systems if s.last_day is not None and s.last_day < day} - off
     waiting = {s.index for s in schedule.systems if s.first_day is not None and s.first_day > day}
     # A system's rows are in the order they start: the last that has started is in force.
     in_force = {s.id: s.index for s in schedule.systems if s.index not in waiting}
-    gone = ended | waiting | {s.index for s in schedule.systems} - set(in_force.values())
+    gone = off | ended | waiting | {s.index for s in schedule.systems} - set(in_force.values())
     return _without(schedule, frozenset(gone), frozenset(ended)) if gone else schedule
 
 
@@ -1817,9 +1853,10 @@ def schedule_alert(path: Path, today: date | None = None) -> str | None:
             f" not been refreshed{see}"
         )
     feeds = refresh_status().get("feeds") or {}
+    off = off_map()
     for system in schedule.systems:
         end = system.last_day
-        if end is None or end >= schedule.last_day:
+        if system.id in off or end is None or end >= schedule.last_day:
             continue
         then = [s.first_day for s in schedule.systems[system.index + 1 :] if s.id == system.id]
         if any(first is None or first <= end + timedelta(days=1) for first in then):
@@ -1837,7 +1874,11 @@ def schedule_alert(path: Path, today: date | None = None) -> str | None:
         else:
             line = f"transit: {system.name}'s timetable runs out on {end}, {left} day(s) left"
         why = came.get("why")
-        if fetched:
+        if system.id in _saved_by_hand():
+            file = _saved_by_hand()[system.id]
+            ask = f"save a new {file} by hand once its agency has posted one"
+            lines.append(f"{line}; {ask}" + (f" ({why})" if why else "") + see)
+        elif fetched:
             lines.append(f"{line}; {why or 'its agency has not posted a newer one yet'}")
         else:
             lines.append(line + (f"; its feed was not fetched: {why}" if why else "") + see)
@@ -1922,18 +1963,26 @@ def moment_of(when: datetime) -> Moment:
     return _moment(when, service_day)
 
 
-# Between these local minutes a trip may be on either service day: the day before's owl trips
-# (GTFS times past 24:00, even past 27:00) and the new day's first trips. Both are searched.
-BOTH_DAYS = (60, 300)
+# From 11 pm to 5 am a trip may be on either service day: the day before's owl trips (GTFS times
+# past 24:00, even past 27:00) and the new day's first, which SEPTA has from 00:00. Both are
+# searched. Our defaults.
+BOTH_DAYS = (23 * 60, 5 * 60)
 
 
 def moments_of(when: datetime) -> list[Moment]:
-    """The moment on its service day, then, around 1 to 5 am, on the other one too."""
+    """The moment on its service day, then, from 11 pm to 5 am, on the other one too (before
+    midnight that is the next day, at a minute below zero)."""
     first = moment_of(when)
     local = when.astimezone(ZONE)
-    if not BOTH_DAYS[0] <= local.hour * 60 + local.minute < BOTH_DAYS[1]:
+    minute = local.hour * 60 + local.minute
+    if BOTH_DAYS[1] <= minute < BOTH_DAYS[0]:
         return [first]
-    other = local.date() if first.service_day != local.date() else local.date() - timedelta(days=1)
+    if minute >= BOTH_DAYS[0]:
+        other = local.date() + timedelta(days=1)
+    elif first.service_day != local.date():
+        other = local.date()
+    else:
+        other = local.date() - timedelta(days=1)
     return [first, _moment(when, other)]
 
 
@@ -3093,19 +3142,32 @@ def _walk_from(
     return _End(stop.index, legs, f"e{stop.index}")
 
 
+Docks = gbfs.Snapshot | Sequence[gbfs.Snapshot]
+
+
+def _dock_systems(docks: Docks) -> Sequence[gbfs.Snapshot]:
+    """The bikeshare systems a trip can use, one snapshot each: a train between two cities has
+    each city's own at its end (`core.micromobility.snapshots_near`)."""
+    return (docks,) if isinstance(docks, gbfs.Snapshot) else docks
+
+
 def _docks(
     a,
     b,
-    snapshot: gbfs.Snapshot,
+    snapshot: Docks,
     from_a_m: float,
     from_b_m: float,
     party: int,
     bike: str = presets.BIKE_CLASSIC,
 ):
-    """The docks of a share-bike ride from `a` to `b`, within reach of each, as Bikeshare picks
-    its own (`bikeshare.docks_between`); None where there is no ride to make."""
+    """The docks of a share-bike ride from `a` to `b`, within reach of each and of one system, as
+    Bikeshare picks its own (`bikeshare.docks_between`); None where there is no ride to make."""
     speed = SHARE_SPEED_KMH[bike]
-    return bikeshare.docks_between(a, b, snapshot, from_a_m, from_b_m, speed, party, bike)
+    for system in _dock_systems(snapshot):
+        found = bikeshare.docks_between(a, b, system, from_a_m, from_b_m, speed, party, bike)
+        if found is not None:
+            return found
+    return None
 
 
 def _share_legs(
@@ -3139,7 +3201,7 @@ def _share_to(
     schedule: Schedule,
     stop: Stop,
     start,
-    snapshot: gbfs.Snapshot,
+    snapshot: Docks,
     party: int = 1,
     bike: str = presets.BIKE_CLASSIC,
 ) -> _End | None:
@@ -3158,7 +3220,7 @@ def _share_from(
     schedule: Schedule,
     stop: Stop,
     end,
-    snapshot: gbfs.Snapshot,
+    snapshot: Docks,
     party: int = 1,
     bike: str = presets.BIKE_CLASSIC,
 ) -> _End | None:
@@ -3178,7 +3240,7 @@ def _foot_ends(
     near: list[Stop],
     more: list[Stop],
     services: Services | None,
-    snapshot: gbfs.Snapshot | None,
+    snapshot: Docks | None,
     party: int = 1,
     bike: str = presets.BIKE_CLASSIC,
 ) -> dict[int, _End]:
@@ -3441,9 +3503,10 @@ def _runs(day: _Day, patterns: list[Pattern]) -> bool:
     return False
 
 
-def _idle(day: _Day, stops) -> list[str]:
+def _idle(day: _Day, moments: list[Moment], stops) -> list[str]:
     """Plain words for the routes near the trip that have no service at this time (the owner:
-    "MARC Camden Line: no weekend service")."""
+    "MARC Camden Line: no weekend service"). Around midnight a route that leaves on the other
+    service day (`moments_of`) has service: its trips are offered."""
     schedule, moment = day.schedule, day.moment
     routes: dict[tuple[int, str], list[Pattern]] = {}
     for stop in stops:
@@ -3453,13 +3516,22 @@ def _idle(day: _Day, stops) -> list[str]:
                 routes.setdefault((pattern.system, pattern.route), []).append(pattern)
     notes = []
     running = running_services(schedule, moment)
+    others = [_other_day(day, other) for other in moments[1:]]
     for (system_index, route), found in sorted(routes.items()):
+        if any(_runs(other, found) for other in others):
+            continue
         system = schedule.systems[system_index]
         services = {s for p in found for s in p.trips}
         name = system.route_name(route)
         # After midnight a line that runs on the new date is not "no weekend service": it is
         # out of its hours (`closed_stations`' rule).
         if not services & running:
+            # Weekends, NJ TRANSIT's Raritan Valley Line runs, but not to New York: a line with
+            # trains at its other stops is not said to have none.
+            along = {p for f in found for stop in f.stops for p, _pos in schedule.at_stop[stop]}
+            line = (p for p in map(schedule.patterns.__getitem__, along) if p.route == route)
+            if any(p.system == system_index and running & p.trips.keys() for p in line):
+                continue
             if moment.holiday:
                 notes.append(f"{name}: no holiday service.")
             elif moment.weekend:
@@ -3781,6 +3853,13 @@ def station_times(
     if not schedule.covers(moment.service_day):
         return []
     active = schedule.active(moment.service_day)
+    # The new day's trips before 3 am (SEPTA has them on it, not past 24:00 of the day before) are
+    # tonight's: their services, and the minutes from one day's zero to the other's.
+    tonight = None
+    after = moment.service_day + timedelta(days=1)
+    if schedule.covers(after):
+        shift = (day_zero(after) - day_zero(moment.service_day)).total_seconds() / 60.0
+        tonight = (schedule.active(after), shift)
     morning = None
     if moment.service_day != moment.date and schedule.covers(moment.date):
         morning = (schedule.active(moment.date), moment.date)
@@ -3811,30 +3890,40 @@ def station_times(
             routes.setdefault(pattern.route, {}).setdefault(direction, []).append((pattern, pos))
         for route, ways in routes.items():
             out.extend(
-                _line_times(schedule, active, moment, morning, stop, system, route, ways, timetable)
+                _line_times(
+                    schedule, active, moment, tonight, morning, stop, system, route, ways, timetable
+                )
             )
     return out
 
 
 def _line_times(
-    schedule, active, moment, morning, stop, system, route, ways, timetable=False
+    schedule, active, moment, tonight, morning, stop, system, route, ways, timetable=False
 ) -> list[LineTime]:
-    """One route's `LineTime`s at a stop, from its patterns there by direction; `morning` (the
-    services and date of the new day, after midnight) gives a finished way its first train."""
+    """One route's `LineTime`s at a stop, from its patterns there by direction. `tonight`: the
+    next day's services and how many minutes later it starts, for its trips before 3 am, read as
+    tonight's. `morning` (the services and date of the new day, after midnight) gives a finished
+    way its first train from 3 am."""
     # direction -> (every departure today, the next ones: minute, pattern, service day or None)
     found: dict[int, tuple[list[float], list[tuple[float, Pattern, date | None]]]] = {}
     for direction, entries in sorted(ways.items()):
         today: list[float] = []
         upcoming: list[tuple[float, Pattern, date | None]] = []
         for pattern, pos in entries:
-            for at in _departures_at(active, pattern, pos):
+            departures = _departures_at(active, pattern, pos)
+            if tonight is not None:
+                early = _departures_at(tonight[0], pattern, pos)
+                departures += [at + tonight[1] for at in early if at < DAY_START_MIN]
+            for at in departures:
                 today.append(at)
                 if at >= moment.minute:
                     upcoming.append((at, pattern, None))
         if not upcoming and morning is not None:
             for pattern, pos in entries:
                 upcoming.extend(
-                    (at, pattern, morning[1]) for at in _departures_at(morning[0], pattern, pos)
+                    (at, pattern, morning[1])
+                    for at in _departures_at(morning[0], pattern, pos)
+                    if at >= DAY_START_MIN
                 )
         upcoming.sort(key=lambda t: (t[0], t[1].index))
         found[direction] = (today, upcoming)
@@ -3899,14 +3988,20 @@ def _credits(schedule: Schedule) -> dict[str, str]:
     return {s.name: s.credit for s in schedule.systems}
 
 
+def _other_day(day: _Day, moment: Moment) -> _Day:
+    """The same plan's day at another service day's moment."""
+    alt = _Day(day.schedule, moment, day.bike)
+    alt.pricing = day.pricing
+    alt.max_wait_min = day.max_wait_min
+    return alt
+
+
 def _search_days(day: _Day, moments: list[Moment], starts, ends, speed: float) -> list[Option]:
-    """`_search` on the plan's service day and, around 1 to 5 am, the other one too (each
+    """`_search` on the plan's service day and, from 11 pm to 5 am, the other one too (each
     option found there carries that day's moment)."""
     found = _search(day, starts, ends, speed)
     for other in moments[1:]:
-        alt = _Day(day.schedule, other, day.bike)
-        alt.pricing = day.pricing
-        alt.max_wait_min = day.max_wait_min
+        alt = _other_day(day, other)
         found += [replace(o, moment=other) for o in _search(alt, starts, ends, speed)]
     return found
 
@@ -3934,7 +4029,7 @@ def plan_bike(
     services: Services,
     speed_kmh: float,
     hop: list | None = None,
-    docks: Callable[[], gbfs.Snapshot | None] | None = None,
+    docks: Callable[[], Docks | None] | None = None,
     park: bool = True,
 ) -> Plan:
     """Own Bike + 🚆🚌: the bike goes the whole way. Riding directly there, and up to two
@@ -4064,7 +4159,7 @@ def plan_bike(
                         distance=miles(reach_m),
                     )
                 )
-        notes += _idle(day, near_start + more_start + near_end + more_end)
+        notes += _idle(day, moments, near_start + more_start + near_end + more_end)
     if schedule.note:
         notes.append(schedule.note)
     return Plan(
@@ -4085,7 +4180,7 @@ def _parked(
     ridden: list[_End],
     speed_kmh: float,
     services: Services,
-    docks: Callable[[], gbfs.Snapshot | None] | None,
+    docks: Callable[[], Docks | None] | None,
     quickest_s: float,
 ) -> Option | None:
     """The best trip that leaves the rider's own bike at the first station because a train or bus
@@ -4121,7 +4216,7 @@ def _parked(
     def quicker(seconds: float) -> bool:
         return quickest_s == math.inf or minutes(seconds) < minutes(quickest_s)
 
-    def first_barred(snapshot: gbfs.Snapshot | None, last_leg: bool) -> Option | None:
+    def first_barred(snapshot: Docks | None, last_leg: bool) -> Option | None:
         """The best trip quick enough that a train or bus bars the bike from; without
         `last_leg`, quick enough before its last leg, which a bikeshare bike may shorten."""
         ends = _foot_ends(schedule, end, near_end, more_end, None, snapshot)
@@ -4229,7 +4324,8 @@ def plan_bikeshare(
     day = _Day(schedule, moment, bike=False)
     found: list[Option] = []
     notes = _window_note(schedule, moment)
-    if snapshot.status is None:
+    systems = _dock_systems(snapshot)
+    if any(s.status is None and s.system.counts for s in systems):
         notes.append(
             t("Bike and dock availability is unknown right now: the nearest docks are used.")
         )
@@ -4272,7 +4368,7 @@ def plan_bikeshare(
             hops = _hops(day, moments, hop_starts, hop_ends, BIKESHARE_SPEED_KMH)
         if not found and not hops:
             notes.append(no_transit_words())
-        notes += _idle(day, near_start + more_start + near_end + more_end)
+        notes += _idle(day, moments, near_start + more_start + near_end + more_end)
     if schedule.note:
         notes.append(schedule.note)
     # Walking the whole way: decided on the straight line's estimate (no router call where it
@@ -4282,6 +4378,10 @@ def plan_bikeshare(
     if walk_offered(start, end, walk_s(start, end), others):
         walk = _walk_whole(start, end, services)
     if direct is None and not found and not hops and walk is None:
+        for system in systems:
+            refused = bikeshare.no_such_bike(system.system, bike)
+            if refused is not None:
+                raise NoTransit(refused)
         if bike == presets.BIKE_EBIKE:
             raise NoTransit(
                 t(
@@ -4342,7 +4442,7 @@ def plan_walk_transit(schedule, start, end, when: datetime, services: Services) 
         found = _search_days(day, moments, starts, ends, WALK_SPEED_KMH)
         if not found:
             notes.append(no_transit_words())
-        notes += _idle(day, near_start + more_start + near_end + more_end)
+        notes += _idle(day, moments, near_start + more_start + near_end + more_end)
     if schedule.note:
         notes.append(schedule.note)
     walk = None
@@ -4959,6 +5059,14 @@ def block(
     blackout = blackout_day(plan.moment) if plan.mode == presets.BIKE_TRANSIT else None
     if parked_for_metro_ban(option, blackout):
         notes = [note for note in notes if note != blackout_words(blackout)]
+    # The bikeshare systems this trip rides, each ride's own (a train between two cities can use
+    # both's): their credit, and what to know where we have no counts of them.
+    shared = dict.fromkeys(
+        micromobility.routing_for(leg.coordinates[-1], plan.when.service_day).system
+        for leg in option.legs
+        if leg.mode == SHARE and leg.coordinates
+    )
+    notes = notes + [bikeshare.no_counts_said(system) for system in shared if not system.counts]
     steps = []
     last_index = len(option.legs) - 1
     for index, leg in enumerate(option.legs):
@@ -5061,7 +5169,10 @@ def block(
         "scheduled": option.scheduled,
         # A departure on the chosen trip is WMATA's prediction (its step says "live").
         "live_times": live_times,
-        "credits": [plan.credits[name] for name in used if plan.credits.get(name)],
+        "credits": [
+            *(plan.credits[name] for name in used if plan.credits.get(name)),
+            *dict.fromkeys(system.credit for system in shared),
+        ],
         "departure": departure(plan),
     }
     band = band_index(plan.when.minute)

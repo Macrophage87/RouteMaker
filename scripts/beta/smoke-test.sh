@@ -72,8 +72,10 @@ ok() { printf 'PASS  %s\n' "$1"; }
 bad() { printf 'FAIL  %s\n' "$1"; fails=$((fails + 1)); }
 
 # curl wrapper: common options; credentials, when given, go in on stdin as a curl config.
+# --local asks as an address of its own (192.0.2.1, reserved for documentation): the api plans one
+# route at a time per address, and the nightly scorecard also plans from 127.0.0.1.
 curl_run() {
-	local args=(--silent --show-error --max-time 90 -H "Host: $host")
+	local args=(--silent --show-error --max-time 90 -H "Host: $host" -H "X-Forwarded-For: 192.0.2.1")
 	[ "$mode" = public ] && args=(--silent --show-error --max-time 90)
 	if [ -n "${AUTH:-}" ] && [ -n "${BETA_USER:-}" ] && [ -n "${BETA_PASSWORD:-}" ]; then
 		printf 'user = "%s:%s"\n' "$BETA_USER" "$BETA_PASSWORD" | curl -K - "${args[@]}" "$@"
@@ -91,10 +93,20 @@ check_status() { # description expected-code curl-args...
 	if [ "$got" = "$expected" ]; then ok "$description ($got)"; else bad "$description: expected $expected, got $got"; fi
 }
 
+# The planner's two "busy" answers (src/core/ratelimit.py), and how long this run asks again after
+# them, in all its checks together. A planner still busy after that fails the check.
+busy='already has a route being planned; try again|The planner is busy; try again'
+busy_wait_s=${RM_SMOKE_BUSY_WAIT_S:-60} # our default, unmeasured
+
 check_body() { # description grep-pattern curl-args...
 	local description=$1 pattern=$2 body
 	shift 2
 	body=$(curl_run "$@") || body=""
+	while [ "$busy_wait_s" -gt 0 ] && grep -Eq "$busy" <<<"$body"; do
+		sleep 5
+		busy_wait_s=$((busy_wait_s - 5))
+		body=$(curl_run "$@") || body=""
+	done
 	if grep -Eq "$pattern" <<<"$body"; then ok "$description"; else bad "$description: no match for /$pattern/ in: ${body:0:200}"; fi
 }
 

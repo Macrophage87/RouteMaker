@@ -1,0 +1,59 @@
+{
+ "source": "Bureau of Transportation Statistics, Bikeshare Docked Stations (public domain), as of 2026-08, by scripts/build_bikeshare_docks.py",
+ "stations": [
+  {
+   "station_id": "bts-173-academic-hope-building",
+   "name": "Academic Hope Building",
+   "lon": -76.667516,
+   "lat": 40.265658
+  },
+  {
+   "station_id": "bts-173-biomedical-research-building",
+   "name": "Biomedical Research Building",
+   "lon": -76.676528,
+   "lat": 40.263038
+  },
+  {
+   "station_id": "bts-173-cocoa-beanery-hershey-west-end",
+   "name": "Cocoa Beanery-Hershey West End",
+   "lon": -76.688351,
+   "lat": 40.263022
+  },
+  {
+   "station_id": "bts-173-east-campus",
+   "name": "East Campus",
+   "lon": -76.659276,
+   "lat": 40.26944
+  },
+  {
+   "station_id": "bts-173-fitness-center-univ-manor-west",
+   "name": "Fitness Center-Univ Manor West",
+   "lon": -76.681528,
+   "lat": 40.264708
+  },
+  {
+   "station_id": "bts-173-hcar-building-west-end",
+   "name": "HCAR Building-West End",
+   "lon": -76.6876,
+   "lat": 40.261728
+  },
+  {
+   "station_id": "bts-173-hummelstown-square",
+   "name": "Hummelstown Square",
+   "lon": -76.708135,
+   "lat": 40.265543
+  },
+  {
+   "station_id": "bts-173-university-manor-east",
+   "name": "University Manor East",
+   "lon": -76.673545,
+   "lat": 40.265478
+  },
+  {
+   "station_id": "bts-173-westview-parking-garage",
+   "name": "Westview Parking Garage",
+   "lon": -76.682321,
+   "lat": 40.26366
+  }
+ ]
+}

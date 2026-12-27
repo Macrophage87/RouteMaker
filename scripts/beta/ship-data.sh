@@ -44,7 +44,8 @@
 # READ-ONLY on the live stack: it reads files under DATA_ROOT and runs pg_dump, psql SELECTs
 # and pg_restore --list through `docker compose exec`. It writes only into --stage (default
 # ~/beta-bundle), which it refuses to place inside DATA_ROOT or the live checkout. The stage
-# holds symlinks to the big live files, not copies, so staging costs almost no disk.
+# holds symlinks to the big live files, not copies, so staging costs almost no disk (Photon's
+# small state files and logs, which it rewrites while it runs, are copied).
 #
 # Resumable: rsync keeps partial files (--partial-dir), so rerunning the same command after a
 # dropped connection picks up where it stopped. The remote's old SHA256SUMS and MANIFEST.txt are
@@ -67,7 +68,9 @@
 #                        for Linux x64 (in WSL with no Linux node, `npm ci` is Windows npm: install
 #                        it in the pinned image instead; frontend-build.sh refuses a Windows one)
 #   --without PART       leave a part out: tiles, elevation, basemap, photon, transit, packs, frontend, db
-#                        (repeatable; for an update that changes only some of them)
+#                        (repeatable; for an update that changes only some of them). Also contours:
+#                        the basemap part goes without contours.pmtiles (the cloud box, which
+#                        sends the topo lines apart)
 #   --with-tile-dirs     also send each build's unpacked tiles/ directory (about 0.5 GB each);
 #                        only for a build made here: the cloud box does not send it home
 #   --no-transfer        build and verify the stage, send nothing
@@ -242,7 +245,7 @@ while [ $# -gt 0 ]; do
 		--node-modules) [ $# -ge 2 ] || die "$1 needs a value"; node_modules=$2; shift 2 ;;
 		--without)
 			[ $# -ge 2 ] || die "$1 needs a value"
-			case "$2" in tiles | elevation | basemap | photon | transit | packs | frontend | db) without[$2]=1 ;; *) die "--without: unknown part '$2'" ;; esac
+			case "$2" in tiles | elevation | basemap | photon | transit | packs | frontend | db | contours) without[$2]=1 ;; *) die "--without: unknown part '$2'" ;; esac
 			shift 2
 			;;
 		--with-tile-dirs) with_tile_dirs=1; shift ;;
@@ -363,15 +366,29 @@ if want basemap; then
 	[ -f "$data_root/basemap/region.pmtiles" ] || die "no $data_root/basemap/region.pmtiles"
 	# The whole directory is shipped, so a contour build's leftovers (a --keep-work or failed run of
 	# scripts/build_contours.py: gigabytes of DEM and line files, or a half-written archive) would go too.
-	for leftover in .contours-work .contours.pmtiles.part; do
-		[ ! -e "$data_root/basemap/$leftover" ] ||
-			die "$data_root/basemap/$leftover is left from scripts/build_contours.py; delete it (or finish the build) before shipping (docs/OPERATIONS.md, \"Topo lines\")"
-	done
-	link "$data_root/basemap" "$stage/basemap"
+	# --without contours links the base map's own files one by one instead.
+	if want contours; then
+		for leftover in .contours-work .contours.pmtiles.part; do
+			[ ! -e "$data_root/basemap/$leftover" ] ||
+				die "$data_root/basemap/$leftover is left from scripts/build_contours.py; delete it (or finish the build) before shipping (docs/OPERATIONS.md, \"Topo lines\")"
+		done
+		link "$data_root/basemap" "$stage/basemap"
+	else
+		for f in region.pmtiles fonts sprites .region.source .assets.source; do
+			[ -e "$data_root/basemap/$f" ] || die "no $data_root/basemap/$f: the base map is not whole (scripts/fetch_basemap.sh)"
+			link "$data_root/basemap/$f" "$stage/basemap/$f"
+		done
+	fi
 fi
 if want photon; then
 	[ -d "$data_root/photon/photon_data" ] || die "no Photon index at $data_root/photon/photon_data"
-	link "$data_root/photon" "$stage/photon"
+	mkdir -p "$stage/photon"
+	cp -as "$(cd "$data_root/photon" && pwd -P)/." "$stage/photon/"
+	# A running Photon rewrites its state files and logs: copied, or a long send misses them at
+	# the end and their checksums no longer match (map 20261225T141750Z, 2026-12-26).
+	while IFS= read -r -d '' f; do
+		cp -L --remove-destination -- "$(readlink "$f")" "$f" || die "Photon replaced a file while it was being copied; run this again"
+	done < <(find "$stage/photon" -type l \( -path '*/_state/*' -o -path '*/logs/*' -o -name '*.log' \) -print0)
 fi
 
 # --- maps for no signal -----------------------------------------------------------------------------

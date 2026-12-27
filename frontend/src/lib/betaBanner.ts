@@ -24,6 +24,7 @@ import { GUIDES_PAGE } from "./mapInfo.ts";
 import { createElement as h, useId, useRef, useState, type ReactElement } from "react";
 import { t } from "./i18n.ts";
 import { installState } from "./installOffer.ts";
+import { testMapText } from "./testMap.ts";
 
 export const BETA_BANNER_TEXT = t("Beta: routes may use some paths where bikes aren't allowed. Something wrong? Tell us on");
 
@@ -100,6 +101,8 @@ export function BetaChip(props: Props): ReactElement | null {
   const chip = useRef<HTMLButtonElement>(null);
   const noteId = `beta-note-${useId().replace(/:/g, "")}`;
   if (!props.enabled) return null;
+  // On the test box the chip says so, and its text is its name.
+  const testMap = testMapText();
   const link = (href: string, text: string) =>
     h(
       "a",
@@ -127,12 +130,12 @@ export function BetaChip(props: Props): ReactElement | null {
         type: "button",
         ref: chip,
         className: "beta-chip-button",
-        "aria-label": BETA_NOTICE_NAME,
+        "aria-label": testMap ?? BETA_NOTICE_NAME,
         "aria-expanded": open,
         "aria-controls": noteId,
         onClick: () => setOpen(!open),
       },
-      BETA_CHIP_TEXT,
+      testMap ?? BETA_CHIP_TEXT,
     ),
     h(
       "section",

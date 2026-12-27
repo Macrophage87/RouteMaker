@@ -14,6 +14,9 @@ place, in no dump and no data shipment): the worker cannot write the tiles folde
 file is in. A second, small row says when the last refresh was and where each agency's timetable
 came from. core.transit reads whichever of the row and the file was built later.
 
+A feed marked `by_hand` is never fetched: its zip is one the owner saved in a browser and put in
+`settings.TRANSIT_SAVED_DIR`. With none there its agency is left out, or keeps what is held.
+
 WMATA's key goes to the fetch of WMATA's feeds alone, in its environment, and is never stored
 or logged.
 """
@@ -97,6 +100,8 @@ _ENVIRONMENT = (
 )
 
 
+# Why a `by_hand` feed was not read.
+NOT_SAVED = "no file saved by hand that can be read"
 # Why a feed was not started: the next refresh starts it first.
 NOT_REACHED = "not reached in time"
 
@@ -245,8 +250,17 @@ def _held(folder: Path) -> datetime | None:
 
 
 def _one_feed(folder: Path, systems: list[dict], start: str, ends: float, building) -> str | None:
-    """Fetch one feed and build each system it holds; None, or why not."""
+    """Fetch one feed, or read the one saved by hand, and build each system it holds; None, or
+    why not."""
     feed = systems[0]["feed"]
+    if feed.get("by_hand"):
+        saved = Path(settings.TRANSIT_SAVED_DIR) / feed["file"]
+        if not os.access(saved, os.R_OK):
+            return NOT_SAVED
+        if time.monotonic() > ends:
+            return NOT_REACHED
+        whys = [_build(folder, s["id"], saved, start, building) for s in systems]
+        return next((why for why in whys if why), None)
     extra = {}
     if feed.get("key_env"):
         key = os.environ.get(feed["key_env"], "").strip()
@@ -278,11 +292,20 @@ def _build(folder: Path, system: str, zipped: Path, start: str, building) -> str
     return f"it could not be built: {why}" if why else None
 
 
+def _listed() -> list[dict]:
+    """systems.json's systems, but for those whose map area is not served (transit.off_map)."""
+    from . import transit
+
+    off = transit.off_map()
+    systems = json.loads(SYSTEMS_PATH.read_text())["systems"]
+    return [s for s in systems if s["id"] not in off]
+
+
 def refresh() -> str:
     """Fetch and build every feed, put them together with what is held, and store the result.
     Answers the run's detail; raises `NothingFetched`, with the carried-over schedule stored,
     where no feed could be fetched."""
-    listed = json.loads(SYSTEMS_PATH.read_text())["systems"]
+    listed = _listed()
     feeds: dict[str, list[dict]] = {}
     for system in listed:
         feeds.setdefault(system["feed"]["file"], []).append(system)
@@ -309,6 +332,7 @@ def refresh() -> str:
                 if why
             }
         (folder / "failed.json").write_text(json.dumps(failed))
+        (folder / "listed.json").write_text(json.dumps([s["id"] for s in listed]))
         (folder / "seeds").mkdir()
         for system in listed:
             seed = SEEDS / system["feed"]["file"]
@@ -326,6 +350,10 @@ def refresh() -> str:
             raise RuntimeError(f"the timetables could not be put together: {why}")
         outcome = json.loads((folder / "outcome.json").read_text())
         body = (folder / "schedule.json.gz").read_bytes()
+    # A file saved by hand says nothing of the network, and only the owner can renew it.
+    for system in listed:
+        if system["feed"].get("by_hand"):
+            outcome["feeds"][system["id"]]["fetched"] = False
     fetched = sum(o["fetched"] for o in outcome["feeds"].values())
     _store(body, outcome, fetched)
     for line in outcome["unread"]:
@@ -353,11 +381,14 @@ def summary(feeds: dict[str, dict]) -> str:
 
 
 def refresh_if_due() -> str:
-    """`refresh`, unless one was completed under three days ago and its schedule is there: a
-    restored database has neither row (no dump carries them)."""
-    completed = status().get("completed")
+    """`refresh`, unless one of the same systems was completed under three days ago and its schedule
+    is there: a restored database has neither row (no dump carries them), and a system comes or goes
+    with systems.json or the map's areas (`_listed`)."""
+    last = status()
+    completed = last.get("completed")
     if (
         completed
+        and set(last.get("feeds") or {}) == {s["id"] for s in _listed()}
         and stored_built() is not None
         and timezone.now() - datetime.fromisoformat(completed) < REFRESH_EVERY
     ):

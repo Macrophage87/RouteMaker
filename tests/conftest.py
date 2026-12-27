@@ -560,6 +560,16 @@ def weekday_clock(monkeypatch):
     return pinned
 
 
+@pytest.fixture
+def every_area(settings):
+    """Every joined area on the map, as a deployment that serves them all has it."""
+    from config import settings as configured
+
+    settings.COVERAGE_JOINED = {
+        n: configured._joined_area(n) for n in configured.KNOWN_JOINED_AREAS
+    }
+
+
 # The production list, read before any test patches it (pinned in test_states).
 try:
     from pipeline import states as _states
