@@ -150,13 +150,15 @@ test("what is live now is not asked once the simulated clock has moved on; a pla
   await page.unmount();
 });
 
-test("own bike on a bus's rack: the stop, the bus, and Ride the rest is the rider's own press if they press it", async () => {
+test("own bike on a bus's rack: the stop, the bus, and the ride from its last stop by itself; no Ride the rest to press before it", async () => {
   const { page, planned } = await simulateTrip(byBike(vehicle("bus", "D80", { with_bike: true })), "bike-transit");
-  await stepsThrough(page, [/D80 toward Eastville/, /Get off at Third Station/, /1 stop left/, /Ride the rest/]);
-  await press(page, "Ride the rest");
-  await says(page, /Last Street|The end of the route/);
+  for (const look of [/D80 toward Eastville/, /Get off at Third Station/, /1 stop left/]) {
+    await stepsThrough(page, [look]);
+    assert.equal(page.all("button", "Ride the rest").length, 0, `${look}`);
+  }
+  assert.equal(planned().length, 0);
+  await stepsThrough(page, [/Last Street|The end of the route/, /Arrived/]);
   assert.equal(planned().length, 1);
-  await stepsThrough(page, [/Arrived/]);
   await done(page);
 });
 

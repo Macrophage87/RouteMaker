@@ -31,7 +31,7 @@ const AT_DOCK_S = 20;
 /** Up from a train whose way out the plan does not time (our default, unmeasured). */
 const WAY_OUT_S = 60;
 /** Standing on the street till the ride after the train is planned (our default, unmeasured). */
-const ON_STREET_S = 15;
+const ON_STREET_S = 30;
 /** A train is at the platform this long before it leaves (our default, unmeasured). */
 const TRAIN_IN_S = 5;
 /** A wait the plan does not time (our default, unmeasured). */

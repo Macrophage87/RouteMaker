@@ -430,3 +430,77 @@ test("off the last train underground, on rough fixes up the stairs: no word of w
     await r.done();
   }
 });
+
+test("Ride the rest is not offered on the train or bus, nor at the stop before the last, but once the rider is off it", async () => {
+  for (const mode of ["rail", "bus"] as const) {
+    const r = await trainRide({ mode, rest: ["Can't reach the planner."] });
+    const offered = () => r.screen.all("button", /Ride the rest/).length > 0;
+    try {
+      // Rough fixes underground, then good ones all the way in.
+      await r.go(spot(-2900), spot(-1500), 15, 120);
+      assert.ok(!offered(), `${mode}: on the way`);
+      await r.go(spot(-1500), spot(-20), 15);
+      assert.ok(!offered(), `${mode}: coming in`);
+      await r.go(spot(0), spot(0, 60), 1.3);
+      await r.settle();
+      assert.equal(r.rests.length, 1);
+      assert.ok(offered(), `${mode}: off it`);
+    } finally {
+      await r.done();
+    }
+  }
+});
+
+test("carried past the last stop, a ride after it: that it may have been passed is said, never to press Ride the rest", async () => {
+  const r = await trainRide({ track: true });
+  try {
+    await r.go(spot(-2900), spot(3000), 20);
+    assert.equal(r.said.filter((s) => s === "You may have passed Penn. Get off and go back, or plan again.").length, 1, r.said.join(" | "));
+    assert.ok(!r.said.some((s) => s.includes("Ride the rest")), r.said.join(" | "));
+    assert.equal(r.rests.length, 0);
+  } finally {
+    await r.done();
+  }
+});
+
+test("at the first station, the train still to take: no Done, and no Ride the rest", async () => {
+  const r = await trainRide({ fresh: true });
+  try {
+    await r.go(spot(-9500), spot(-9000), 5);
+    await r.settle();
+    assert.equal(r.rests.length, 0);
+    assert.ok(r.screen.all("button", /^Done|Ride the rest/).length === 0);
+  } finally {
+    await r.done();
+  }
+});
+
+test("a train rolling up to its platform at a rider's pace starts no ride; the rider walking off it does", async () => {
+  const r = await trainRide({ track: true });
+  try {
+    await r.go(spot(-2900), spot(-140), 20);
+    await r.go(spot(-140), spot(0), 4.5);
+    assert.equal(r.rests.length, 0, "still on the train");
+    await r.go(spot(0), spot(0, 30), 1.3);
+    assert.equal(r.rests.length, 1);
+  } finally {
+    await r.done();
+  }
+});
+
+test("no fix after the last stop: the way out first, and in the end Ride the rest is offered and said", async () => {
+  const r = await trainRide();
+  try {
+    await intoPenn(r);
+    const offered = () => r.screen.all("button", /Ride the rest/).length > 0;
+    assert.ok(!offered());
+    r.wait(310);
+    // The page looks every few seconds.
+    await act(async () => void (await new Promise((resolve) => setTimeout(resolve, 5300))));
+    assert.ok(offered());
+    assert.ok(r.said.some((s) => s.includes("Press Ride the rest")), r.said.join(" | "));
+    assert.equal(r.rests.length, 0);
+  } finally {
+    await r.done();
+  }
+});
