@@ -1060,9 +1060,9 @@ const WORLD: number[][] = [
 
 /**
  * What greys out the map beyond the covered area (owner request of
- * 2026-09-27): the world with the coverage ring as its hole, and the ring
- * again as a line for the edge. The ring is the API's own
- * (`core.api.coverage_ring`, the box its route validator enforces), so what
+ * 2026-09-27): the world with the coverage rings as its holes, and the rings
+ * again as lines for the edge. The rings are the API's own
+ * (`core.api.coverage_geometry`, the ground its route validator enforces), so what
  * the map shows as covered is what the planner accepts.
  */
 export function coverageMask(coverage: Coverage) {

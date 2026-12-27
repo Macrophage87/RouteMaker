@@ -295,9 +295,10 @@ COVERAGE_AREA_LABELS = {
 # in RM_COVERAGE_AREAS like any area, once its first map is built. Unlike Southwest Florida
 # its roads join the home area's, so a route runs from one into the other (DC to Richmond):
 # to `routemaker.coverage` its boxes are part of the home area. Each is a file in
-# config/areas/ (`<name>.json`): its boxes, where points are taken and the base map, places
-# and elevation are fetched, and an outline (`<name>-outline.geojson`) the road clip takes
-# instead of the boxes, so a box's corner of a neighboring state brings in no roads.
+# config/areas/ (`<name>.json`): its boxes, where the base map, places
+# and elevation are fetched, and an outline (`<name>-outline.geojson`) the road clip and
+# `coverage.inside` take instead of the boxes, so a box's corner of a neighboring state
+# brings in no roads and no points.
 # Virginia, pass 1 (Stephen, 2026-11-14; 2026-12-08: "stick to the previous bounds", "not the whole
 # state just yet"): with the home box, west to -78.76 and south to 37.1. Western Maryland and
 # greater Pittsburgh (Stephen, 2026-12-10: "After Virginia, I'd like to do another section for

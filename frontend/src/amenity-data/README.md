@@ -154,26 +154,19 @@ The file also has `"also"`, naming the Throne list as the second source.
 
 ## Status
 
-Latest refresh (2026-12-25, `scripts/refresh_places.py` run on the cloud box by v0.50.0, from the 2026-12-25 extract of build 20261225T141750Z: DC-Baltimore, Virginia, West Virginia, Maryland, Delaware, western Maryland to Pittsburgh and Southwest Florida; DDOT's and BCDOT's racks kept from 2026-12-20). water-restrooms.json and campsites.json were then built again on the PC from the same extract by the scripts of v0.52.0's release branch, for the private-land rule and the rule for where a rider could stop. The dated figures below each section are their first builds.
-
-places.json and ghost-bikes.json were made again on 2026-12-26, not from an extract: the 2026-12-25
-file's places kept their figures, and their tags (peak or waterfall, ghost bike, Wikidata item) were
-read by element id from the Overpass API that day (its data of 2026-12-26 14:25 UTC), as were the
-ghost bikes, then put through `scripts/build_places.py`'s own rules. The counts and articles are Wikidata's
-of the same day, and the towns were read from Overpass too. The rule against places inside airports, military sites and prisons was not run on ghost
-bikes that were not in the old file. The next refresh builds both from the extract.
+Latest refresh (2026-12-27, `scripts/refresh_places.py` run on the cloud box by release/v0.53.0 at 4136380a, from the 2026-12-27 extract of build 20261227T015857Z: Pennsylvania and South Jersey added to the areas before; DDOT's and BCDOT's racks kept from 2026-12-20), taken whole from the run's `after-build.tar`. The dated figures below each section are their first builds.
 
 | File | Entries | Bytes | sha256 |
 |---|---|---|---|
-| water-restrooms.json | 5,623 | 371,582 | `661572757485521c1f96ebca89b6fa36e7f02c148fb884d923f90a73972d6dcc` |
-| food.json | 35,835 | 5,151,477 | `5b5429781002148f73aba3de1f21cdf6cee73e092543778f3576a30793d4e6f9` |
-| places.json (2026-12-26, above) | 4,716 | 791,832 | `1e855d30b513284d4ce3a3cf6a4d325652363b12b0e0764b67117adfe6076702` |
-| ghost-bikes.json (2026-12-26, above) | 84 | 51,845 | `91b5d245d573f8db929c150040abaf5aa04d5960772d93f1ec6df714b4754b97` |
-| trail-miles.json (2026-12-26, below) | 203 markers | 100,461 | `6a4c61e579554fd423b8183a0ecdf0082a7924061c838b8d4cc0511c4a34c168` |
-| bike-parking.json | 8,827 | 468,941 | `1eb6cb28a57f9d5dbdbef615f7bb7e0c7c103f0ba34f8c9549aa2e032829327e` |
-| campsites.json | 488 | 75,641 | `dc22911ea34e04aea399ac2ff336479c11261d4538a56a11144eccb1c7eea559` |
+| water-restrooms.json | 7,746 | 513,601 | `56365b81a52e54cf533e202f991e62053bc8265ea330ac1b2a84ff7ff6b448f0` |
+| food.json | 48,889 | 7,012,475 | `17c3b4dfbe5a50938db79a47ae4d7b4826bbc5a88a15e4af4b4a0cef304487c9` |
+| places.json | 7,738 | 1,196,659 | `2d3b09bdf61a934e371c8431edf3ecc1d18320b2ec9b020b80809516be993b37` |
+| ghost-bikes.json | 91 | 52,208 | `55fd0a998775e9ce3781a60a6310265051dbdbddf9c49b79139feb60f1dae7fd` |
+| trail-miles.json | 305 markers | 118,932 | `0a907f267f37bf495f0a3b2f9663251e95bff14b522f3b90c75b6f624fe2af4b` |
+| bike-parking.json | 10,169 | 540,026 | `13575271727f9d7df7407f01651b12f6c33b54caf10570ea8256b0fc67e1c942` |
+| campsites.json | 814 | 122,561 | `0d10439b9538dd1d53e4659db348750a19c9e72006069a32535c88274eeeff62` |
 
-The refresh before it (2026-12-23, from the extract of build 20261223T101817Z) held 4,121 (after both rules), 26,856, 4,830, 178 markers, 7,961 and 249.
+The refresh before it (2026-12-25, from the extract of build 20261225T141750Z, some files made again on 2026-12-26) held 5,623, 35,835, 4,716, 84, 203 markers, 8,827 and 488.
 
 Generated on the build host on 2026-10-18 for v0.9.0, from the 2026-10-09 extract
 (`<DATA_ROOT>/extracts/source.osm.pbf`), with the rules above and the v0.7.0 stands

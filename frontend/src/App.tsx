@@ -162,7 +162,7 @@ import { RAIL_STATIONS, WMATA_SLUGS, stationEntranceForPlace } from "./lib/railD
 import { federalShown, type FederalData } from "./lib/federalLand.ts";
 import { FEDERAL_POINTS_NONE, type FederalStatus } from "./lib/federalLegend.ts";
 import { federalAreaAt, federalRouteLines, pointAreas, stopWarningShort } from "./lib/federalStops.ts";
-import { addCoverageMask, coverageBoxes, coverageRings, fetchCoverage, watchForCapacity, watchForFacilities, watchCentre, watchZoom } from "./lib/mapGlue.ts";
+import { addCoverageMask, coverageRings, fetchCoverage, watchForCapacity, watchForFacilities, watchCentre, watchZoom } from "./lib/mapGlue.ts";
 import { STILL_RIDING_SAID, forgetStaleRideEntry, holdBackDuringRide } from "./lib/rideBack.ts";
 import { RIDE_PANEL_OPEN, closeIdlePanels, watchIdleRecentre } from "./lib/idleRecentre.ts";
 import { afterHistoryStep } from "./lib/rideFocus.ts";
@@ -8537,8 +8537,8 @@ export function App() {
               keepAreas(rings);
               // A first fix far away, judged before the areas came, is kept now.
               if (hereRef.current) writeLastSpot(hereRef.current.point);
-              // A map with a second area (Southwest Florida) has its beaches (lib/beaches.ts).
-              if (coverageBoxes(coverage).length > 1) void loadBeaches(beachesUrl).then(setBeachData);
+              // A map with Southwest Florida (Naples) has its beaches (lib/beaches.ts).
+              if (insideCoverage([-81.795, 26.142])) void loadBeaches(beachesUrl).then(setBeachData);
               const [w, s, e, n] = coverageEnvelope();
               map.setMaxBounds([
                 [w - MAX_BOUNDS_PAD, s - MAX_BOUNDS_PAD],
