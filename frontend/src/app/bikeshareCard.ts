@@ -18,6 +18,14 @@ const STORE: Readonly<Record<string, BikeshareApp>> = {
   },
 };
 
+/** Whether its counts are live (Stephen, 2026-12-27: "whether there's a live feed or if only stations are shown"). */
+const FEED: Readonly<Record<string, string>> = {
+  live: t("Live bike counts"),
+  stale: t("Counts may be out of date"),
+  none: t("No live counts, stations only"),
+  out: t("Bike and dock counts unknown"),
+};
+
 /** `counts` is handed in: importing its maker here would split a file off the first load, which grew it by 1 KB. */
 export function bikeshareCard(system: SystemInfo, counts: string, seeDocks: () => void): StopCardWords {
   const row = document.createElement("div");
@@ -37,13 +45,12 @@ export function bikeshareCard(system: SystemInfo, counts: string, seeDocks: () =
     row.appendChild(get);
   }
   // Closed for the winter, its docks are off the map.
-  const words = { title: system.name, lines: [counts], more: row };
-  if (system.closed) return words;
+  if (system.closed) return { title: system.name, lines: [counts], more: row };
   const docks = document.createElement("button");
   docks.type = "button";
   docks.className = "secondary";
   docks.textContent = t("See docks");
   docks.addEventListener("click", seeDocks);
   row.appendChild(docks);
-  return words;
+  return { title: system.name, lines: [counts, FEED[system.counts]].filter(Boolean), more: row };
 }

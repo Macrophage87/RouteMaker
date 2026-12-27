@@ -909,6 +909,10 @@ def station_stop_key(
     entrances: dict[str, list] = {}
     # A parentless platform's station name -> the first such platform's id (its station)
     sides: dict[str, str] = {}
+    # SEPTA's M calls at an "Employee Platform - Employees Only": no rider can use it.
+    rows = {
+        i: r for i, r in rows.items() if "employees only" not in (r.get("stop_name") or "").lower()
+    }
     for row in rows.values():
         if row.get("location_type") == "2" and row.get("parent_station"):
             entrances.setdefault(row["parent_station"], []).append(_round(_point(row)))

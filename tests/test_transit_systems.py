@@ -632,6 +632,19 @@ def _day_at(schedule, hour: int, minute: int):
     return when, transit._Day(schedule, transit.moment_of(when), bike=False)
 
 
+def test_a_platform_for_employees_only_is_no_stop(tmp_path) -> None:
+    # SEPTA's M calls at one between 69th Street and Parkview, and its feed lets riders on there.
+    folder = _feed(tmp_path / "feed")
+    rows = (folder / "stops.txt").read_text()
+    (folder / "stops.txt").write_text(
+        rows.replace("PALM GARDEN", "Employee Platform - Employees Only")
+    )
+    stops = build._Stops()
+    key = build.station_stop_key(build.open_feed(folder), stops, 0)
+    assert key("r2") is None
+    assert stops.rows[key("r1")]["name"] == "STEEL PLAZA STATION"
+
+
 def test_a_pattern_keeps_where_riders_get_on_and_off_and_no_stop_with_neither(tmp_path) -> None:
     doc, _report = _one_bus(
         tmp_path, {"320": COACH, "54": [(s, c, "", "") for s, c, *_ in COACH[1:]]}

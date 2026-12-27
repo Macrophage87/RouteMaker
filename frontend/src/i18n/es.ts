@@ -1329,6 +1329,8 @@ export const ES: Readonly<Record<string, string>> = {
   "{n} stations": "{n} estaciones",
   "Get the {service} app": "Obtener la app {service}",
   "Closed for the winter": "Cerrado por el invierno",
+  "Live bike counts": "Número de bicicletas en vivo",
+  "No live counts, stations only": "Sin datos en vivo, solo estaciones",
   "See docks": "Ver estaciones",
   "{n} bike": "{n} bicicleta",
   "GPX file: the file you opened, as it came.": "Archivo GPX: el archivo que abrió, tal como llegó.",
