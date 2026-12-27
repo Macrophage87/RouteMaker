@@ -1,12 +1,12 @@
 // Layers' "Show on the map" as a rider sees it, over a stand-in for App's layers: the buttons, the fold, and Plan's
 // Save my map and Edit my maps with where the focus goes.
 import assert from "node:assert/strict";
-import { beforeEach, test } from "node:test";
+import { before, beforeEach, test } from "node:test";
 import { act, useState } from "react";
 import { LAYER_KEYS, builtInLayers, mapsNow, setMaps, type Layers } from "../lib/mapViews.ts";
 import type { PresetId } from "../lib/presets.ts";
 import { click, render, shown, type as typeIn, type Screen } from "../testSupport/render.ts";
-import { ChooseLayers, ViewButtons } from "./MapViews.tsx";
+import { ChooseLayers, PlanMaps, ViewButtons } from "./MapViews.tsx";
 import { useMapViews, type MapViews } from "./useMapViews.ts";
 
 const standard = builtInLayers("standard", "default");
@@ -29,6 +29,8 @@ function Page({ edit, start = standard }: { edit: boolean; start?: Layers }) {
   return <ViewButtons views={views} edit={edit} open />;
 }
 
+// Plan's part is loaded on first use, and on a busy computer its code can take longer than frame() waits.
+before(() => PlanMaps.load());
 beforeEach(() => {
   remembered = [];
   setMaps([]);

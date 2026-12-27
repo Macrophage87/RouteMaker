@@ -4,11 +4,11 @@ import { readFileSync } from "node:fs";
 import type { BikesharePlan, RouteResponse } from "./api.ts";
 import { requestRoute, describeError } from "./api.ts";
 import {
-  BIKESHARE_CREDIT,
   EBIKE_PAGE,
   WALK_DASH,
   linkParts,
   bikeshareNotes,
+  liveMapOf,
   bikeLabel,
   bikeshareOf,
   bikeshareSaid,
@@ -89,7 +89,7 @@ function plan(over: Partial<BikesharePlan> = {}): BikesharePlan {
     ],
     summary: "Bikeshare, classic bike: about 19 min in all. Walk to the dock.",
     notes: [],
-    credit: BIKESHARE_CREDIT,
+    credit: "Capital Bikeshare",
     ...over,
   };
 }
@@ -111,26 +111,40 @@ function route(bikeshare: BikesharePlan | null, attribution = ["© OpenStreetMap
 
 // --- The credit (OWNER-DECISIONS 301) ----------------------------------------------------
 
-test("the source citation is plain, factual and names no affiliation", () => {
-  assert.equal(BIKESHARE_CREDIT, "Capital Bikeshare");
-  assert.ok(BIKESHARE_CREDIT.split(" ").length <= 2, "the name alone, no extra words");
-  assert.doesNotMatch(BIKESHARE_CREDIT, /official|partner|endorse|approved|affiliat|powered by|in association|GBFS|Lyft|<|http/i);
-});
-
 test("the route panel's credits include the source citation whenever bikeshare data is shown", () => {
   const withPlan = route(plan(), ["© OpenStreetMap contributors, ODbL"]);
-  assert.ok(routeCredits(withPlan).includes(BIKESHARE_CREDIT));
+  assert.ok(routeCredits(withPlan).includes("Capital Bikeshare"));
   // Even from an API that did not put it in the attribution list.
-  assert.equal(routeCredits(withPlan).filter((c) => c === BIKESHARE_CREDIT).length, 1);
+  assert.equal(routeCredits(withPlan).filter((c) => c === "Capital Bikeshare").length, 1);
   // Once only where the API did.
-  const listed = route(plan(), ["© OpenStreetMap contributors, ODbL", BIKESHARE_CREDIT]);
-  assert.equal(routeCredits(listed).filter((c) => c === BIKESHARE_CREDIT).length, 1);
+  const listed = route(plan(), ["© OpenStreetMap contributors, ODbL", "Capital Bikeshare"]);
+  assert.equal(routeCredits(listed).filter((c) => c === "Capital Bikeshare").length, 1);
+});
+
+test("the credit is the plan's own system's, and docks from OpenStreetMap add nothing to the map's own", () => {
+  assert.deepEqual(routeCredits(route(plan({ credit: "POGOH" }))), ["© OpenStreetMap contributors, ODbL", "POGOH"]);
+  assert.deepEqual(routeCredits(route(plan({ credit: "OpenStreetMap" }))), ["© OpenStreetMap contributors, ODbL"]);
+});
+
+test("a system with no live counts says so with its own note, never that the counts could not be had", () => {
+  const note = "We can't show live counts for RVA Bike Share; its map has them. No bike or no space? Press Dock not working.";
+  const richmond = plan({ availability: "unknown", counts_published: false, notes: [note, "Why."], note_kinds: ["counts", "detail"] });
+  assert.deepEqual(bikeshareNotes(richmond), { shown: [note], detail: ["Why."] });
+  assert.deepEqual(bikeshareNotes({ ...richmond, counts_published: true }).shown, ["Bike and dock counts unknown"]);
+});
+
+test("only a system with a live map of its own, whose counts we have not, has one to open", () => {
+  const without = { availability: "unknown", counts_published: false } as const;
+  assert.equal(liveMapOf(plan({ ...without, operator: "rva" }))?.live_map, "https://rvabikes.com/map");
+  assert.equal(liveMapOf(plan({ ...without, operator: "hershey" })), null);
+  assert.equal(liveMapOf(plan(without)), null, "an older plan");
+  assert.equal(liveMapOf(plan({ operator: "cabi" })), null);
 });
 
 test("an ordinary route shows no bikeshare credit", () => {
   const ordinary = route(null);
   assert.equal(showsBikeshare(ordinary), false);
-  assert.ok(!routeCredits(ordinary).includes(BIKESHARE_CREDIT));
+  assert.ok(!routeCredits(ordinary).includes("Capital Bikeshare"));
 });
 
 test("the plan's own panel prints the plan's credit, and the app's route credit line uses routeCredits", () => {
@@ -141,16 +155,20 @@ test("the plan's own panel prints the plan's credit, and the app's route credit 
   assert.doesNotMatch(app, /route\.attribution\.join/);
 });
 
-test("the map's attribution shows the citation exactly while a bikeshare plan is drawn", () => {
-  const map = read("MapView.tsx");
-  // The walk source carries the citation as its attribution; MapLibre shows a source's
-  // attribution while a layer of it is visible, and the layers are visible only with a plan.
-  assert.match(map, /addSource\(WALK_SOURCE, \{[^}]*attribution: BIKESHARE_CREDIT/);
-  assert.match(map, /const visibility = plan \? "visible" : "none"/);
-  for (const id of ["bikeshare-walk-casing", "bikeshare-walk"]) {
-    assert.match(map, new RegExp(`id: "${id}"[\\s\\S]*?visibility: "none"`));
+test("a bikeshare + transit trip planned before each system was named still credits Capital Bikeshare", () => {
+  const credits = (mode: string, step: string, cited: string[]) => routeCredits({ attribution: ["OpenStreetMap"], bikeshare: null, transit: { mode, steps: [{ mode: step }], credits: cited } } as never);
+  assert.deepEqual(credits("bikeshare-transit", "bikeshare", ["WMATA"]), ["OpenStreetMap", "WMATA", "Capital Bikeshare"]);
+  for (const cited of ["Capital Bikeshare", "POGOH"]) assert.deepEqual(credits("bikeshare-transit", "bikeshare", ["WMATA", cited]), ["OpenStreetMap", "WMATA", cited]);
+  assert.deepEqual(credits("bikeshare-transit", "bikeshare", ["OpenStreetMap"]), ["OpenStreetMap"], "Richmond's");
+  assert.deepEqual(credits("bikeshare-transit", "walk", ["WMATA"]), ["OpenStreetMap", "WMATA"], "no share ride");
+});
+
+test("the live map link's name has the words it shows, in every language", async () => {
+  const codes = ["am", "ar", "bn", "es", "fa", "fr", "hi", "ht", "id", "ja", "ko", "ps", "pt", "ru", "th", "ti", "tr", "vi", "yue", "zh"];
+  for (const code of codes) {
+    const words = Object.values(await import(`../i18n/${code}.ts`)).find((v): v is Record<string, string> => !!v && typeof v === "object" && "Live map" in v)!;
+    assert.ok(words["{service} Live map"].includes(words["Live map"]), code);
   }
-  assert.match(map, /syncBikeshare\(map, props\.route\)/);
 });
 
 test("the map's credit is not part of the always-on credits, which would cite data not shown", () => {
@@ -170,7 +188,7 @@ test("the ride type and controls say Bikeshare generically, with no operator nam
     read("BikeshareSummary.tsx"),
     read("DialsPanel.tsx"),
     read("RideTypePicker.tsx"),
-    read("MapView.tsx").replace(BIKESHARE_CREDIT, ""),
+    read("MapView.tsx"),
   ].join("\n");
   assert.doesNotMatch(shown, /Capital Bikeshare|Lyft|CaBi|Capital/i);
   // No image, no brand colour: text and shapes only.
@@ -179,16 +197,9 @@ test("the ride type and controls say Bikeshare generically, with no operator nam
 
 // --- Walk legs and docks ---------------------------------------------------------------------
 
-test("the e-bike page address is shown as text and as a link, and fees are not built in", () => {
-  const said = `Ending outside a dock isn't offered because no-parking zones aren't published; see the operator's e-bike page for current parking rules: ${EBIKE_PAGE}`;
-  const parts = linkParts(said);
-  assert.equal(parts.map((p) => p.text).join(""), said);
-  assert.deepEqual(parts.filter((p) => p.href), [{ text: EBIKE_PAGE, href: "https://capitalbikeshare.com/how-it-works/ebike" }]);
+test("the e-bike page address in a sentence becomes a named link", () => {
+  assert.deepEqual(linkParts(`Check the app: ${EBIKE_PAGE}`), [{ text: "Check the app: " }, { text: "Fees and parking rules", href: "https://capitalbikeshare.com/how-it-works/ebike" }]);
   assert.deepEqual(linkParts("no address"), [{ text: "no address" }]);
-  const panel = read("BikeshareSummary.tsx");
-  assert.match(panel, /<Words text=\{ending\.reason_text/);
-  assert.match(panel, /<Words text=\{note\}/);
-  assert.doesNotMatch(read("lib/bikeshare.ts") + panel, /\$\d|\d\.\d\d USD/);
 });
 
 test("walk legs are drawn as their own dotted line, told apart by pattern", () => {
@@ -298,30 +309,17 @@ test("the notes that change the choice are a short line each, the operator's own
 
 // --- Endings ----------------------------------------------------------------------------------------------
 
-test("an e-bike's ending is a choice only where an out-of-dock ending is offered", () => {
-  const dockOnly = plan({
-    bike: "ebike",
-    endings: [
-      plan().endings[0],
-      {
-        kind: "outside_dock", offered: false, chosen: false, reason: "no_zone_data", fee: null, fee_text: null, walk_m: null,
-        reason_text: "Ending outside a dock isn't offered because no-parking zones aren't published; see the operator's e-bike page for current parking rules: " + EBIKE_PAGE, text: "",
-      },
-    ],
-  });
-  assert.equal(hasEndingChoice(dockOnly), false);
-  assert.equal(endingChoices(dockOnly).declined[0].reason, "no_zone_data");
-  const both = plan({
-    bike: "ebike",
-    endings: [
-      plan().endings[0],
-      { kind: "outside_dock", offered: true, chosen: false, reason: null, reason_text: null, fee: { name: "x", price: "2.00", currency: "USD", description: "d" }, fee_text: "The operator's data lists x.", walk_m: null, text: "End at your destination, outside a dock." },
-    ],
-  });
-  assert.equal(hasEndingChoice(both), true);
+test("an e-bike's ending is a choice only where an out-of-dock ending is offered; why not is said once, and never of a docks-only system", () => {
+  const outside = (over: object) => ({ kind: "outside_dock" as const, offered: false, chosen: false, reason: null, reason_text: null, fee: null, fee_text: null, walk_m: null, text: "", ...over });
+  const ebike = (over: object, notes: string[] = []) => plan({ bike: "ebike", notes, endings: [plan().endings[0], outside(over)] });
+  const barred = { reason: "no_parking_zone" as const, reason_text: "Your destination is in a no-parking area for e-bikes, so end at a dock." };
+  assert.equal(hasEndingChoice(ebike(barred)), false);
+  assert.equal(endingChoices(ebike(barred)).declined[0].reason, "no_parking_zone");
+  assert.equal(endingChoices(ebike(barred, [barred.reason_text])).declined.length, 0, "the notes say it");
+  assert.equal(endingChoices(ebike({ reason: "docks_only", reason_text: "POGOH bikes are returned to a dock." })).declined.length, 0);
+  assert.equal(hasEndingChoice(ebike({ offered: true })), true);
   // A classic's list never shows an "outside a dock" refusal.
-  const classic = plan({ endings: [plan().endings[0]] });
-  assert.equal(endingChoices(classic).declined.length, 0);
+  assert.equal(endingChoices(plan({ endings: [plan().endings[0]] })).declined.length, 0);
 });
 
 // --- Dials, request and link ---------------------------------------------------------------------------------

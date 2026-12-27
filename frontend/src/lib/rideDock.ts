@@ -10,7 +10,7 @@
  *   enough; at any other, DOCK_STILL_MS, longer than a red light on a corner with a dock (the review). "Restart the time" in its menu does it by
  *   hand. Rough: the app cannot see the dock's own clock, so it says "about".
  * - Two ways (the owner: "give options for closest or shortest detour"): the closest dock by bike, or the one
- *   that adds least to the ride. The Capital Bikeshare docks near the rider with room to dock (GET
+ *   that adds least to the ride. The local bikeshare's docks near the rider with room to dock (GET
  *   /api/bikeshare/docks, the map's own source), the likeliest few in straight lines measured by bike (POST
  *   /api/nearest), and the pick becomes a detour stop: the ride goes there and then on, as the water and
  *   restroom detours do.
@@ -27,7 +27,7 @@ import { t } from "./i18n.ts";
 export const DOCK_NAME = t("Ride to the nearest dock");
 export const dockFinding = (way: "closest" | "detour"): string =>
   way === "closest" ? t("Finding the closest dock with room.") : t("Finding the dock with room that adds least to the ride.");
-export const DOCK_NONE = t("No Capital Bikeshare dock with room was found nearby.");
+export const DOCK_NONE = t("No bikeshare dock with room was found nearby.");
 export const DOCK_UNAVAILABLE = t("Bikeshare docks are unavailable for now; try again shortly.");
 /** Stopped this long within DOCKED_M of a dock (moving under DOCK_STILL_M): taken as docked. */
 export const DOCK_STILL_MS = 150_000;
@@ -78,7 +78,7 @@ export function dockAt(point: LonLat, docks: readonly DockInfo[]): DockInfo | nu
 
 /** The docks right around a point (a small box), for dockAt. */
 export async function docksAround(point: LonLat, docks: (path: string) => Promise<DocksAnswer | null>): Promise<DockInfo[]> {
-  const path = docksPath(around(point, { lon: 0.003, lat: 0.002 }), ZOOM, ["cabi"]);
+  const path = docksPath(around(point, { lon: 0.003, lat: 0.002 }), ZOOM);
   const answer = path ? await docks(path) : null;
   return answer?.docks ?? [];
 }
@@ -191,7 +191,7 @@ async function docksNear(deps: Pick<DockDeps, "here" | "docks" | "room" | "full"
   const out = [...(full ? [full] : []), ...(deps.broken ?? [])];
   let places: NearestPlace[] | null = null;
   for (const span of wide ? [WIDE_SPAN] : [NEAR_SPAN, WIDE_SPAN]) {
-    const path = docksPath(around(full?.at ?? deps.here, span), ZOOM, ["cabi"]);
+    const path = docksPath(around(full?.at ?? deps.here, span), ZOOM);
     const answer = path ? await deps.docks(path) : null;
     if (!answer || answer.availability === "unavailable") continue;
     places = docksWithRoom(answer.docks, deps.room).filter((place) => out.every((dock) => place.title !== dock.name && haversineM(place.point, dock.at) > DOCKED_M));

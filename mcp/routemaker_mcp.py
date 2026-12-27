@@ -46,7 +46,7 @@ from pathlib import Path
 from xml.sax.saxutils import escape
 
 SERVER_NAME = "routemaker"
-SERVER_VERSION = "0.52.0"
+SERVER_VERSION = "0.53.0"
 PROTOCOL_VERSIONS = ("2025-06-18", "2025-03-26", "2024-11-05")
 
 METRES_PER_MILE = 1609.344
@@ -5743,10 +5743,10 @@ RIDE_OPTIONS = {
             " road bike, off gravel, dirt and winding trails where there is a paved way round,"
             " fewer turns. cargo: cargo"
             " bike (carrying, assist). tandem: a bicycle built for two, no narrow barriers,"
-            " fewer turns, gentler climbs. ebike: e-bike rules and pace. bikeshare: Capital"
-            " Bikeshare dock to dock (two points). rebalance: from the start alone (one point),"
-            " the nearest crowded station to the nearest one that needs bikes. bike-transit"
-            " and bikeshare-transit:"
+            " fewer turns, gentler climbs. ebike: e-bike rules and pace. bikeshare: the"
+            " local bikeshare, dock to dock (two points). rebalance: from the start alone"
+            " (one point), the nearest crowded station to the nearest one that needs bikes."
+            " bike-transit and bikeshare-transit:"
             " bike plus Metro and bus (two points; depart_at, transit_option). walk: on foot,"
             " turn by turn (two points). walk-transit: on foot plus Metro and bus (two points;"
             " depart_at, transit_option). run: a run on foot, trails, paths and quiet streets"
@@ -5884,7 +5884,11 @@ RIDE_OPTIONS = {
     "ending": {
         "type": "string",
         "enum": ["dock", "outside_dock"],
-        "description": "Bikeshare e-bike only: end at a dock or at the destination itself.",
+        "description": (
+            "Bikeshare e-bike only: end at a dock (default) or `outside_dock`, at the destination"
+            " itself. Only Capital Bikeshare allows that, for an extra fee, locked to a public"
+            " bike rack; elsewhere, or in a no-parking zone, the plan ends at a dock and says why."
+        ),
     },
     "depart_at": {
         "type": "string",
@@ -6807,7 +6811,8 @@ TOOLS = [
         "title": "Find a place",
         "description": (
             "Search RouteMaker's place search (DC, Maryland, Delaware, Virginia, West Virginia,"
-            " Pittsburgh and Southwest Florida, where the site serves them) for a place,"
+            " most of Pennsylvania, South Jersey and Southwest Florida, where the site serves them)"
+            " for a place,"
             " address or street;"
             " returns up to five matches with [lon, lat]. Give near (a point of the route) to"
             " search around it: a road name such as 'Moore Road' exists in several counties."
@@ -11644,8 +11649,9 @@ def prompt_text(name: str, arguments: dict) -> dict:
 # The playbook in the server's instructions: which ride type for which ask, and the order of
 # calls, kept short (the tool descriptions hold the detail).
 PLAYBOOK = (
-    "RouteMaker plans bike routes in DC, Maryland, Delaware, Virginia, West Virginia, Pittsburgh"
-    " and Southwest Florida (Sarasota to Naples and Shark Valley), where the site serves them."
+    "RouteMaker plans bike routes in DC, Maryland, Delaware, Virginia, West Virginia, most of"
+    " Pennsylvania, South Jersey and Southwest Florida (Sarasota to Naples and Shark"
+    " Valley), where the site serves them."
     " Florida is not joined to the rest: no route goes between. Routes are rated by"
     " traffic stress (LTS 1 calmest to 4, plus Avoid)."
     " Pick the ride type that fits: stress 80 for 'low stress', trailmaxxing for the calmest,"

@@ -93,6 +93,5 @@ test("the station lists (crowded to pick up, low to return) and the route option
   assert.deepEqual(activePins("rebalance", [start], pins), { pickup: pins.pickup });
   assert.deepEqual(activePins("bikeshare", [start, end], pins), pins);
   const app = appSource();
-  assert.match(app, /usesBikeshare\(preset\) && points\.length > 0 \? \(\s*<Fold title=\{t\("Choose a station"\)\}/);
   assert.match(app, /mode === "go" && usesBikeshare\(preset\) && shown/);
 });

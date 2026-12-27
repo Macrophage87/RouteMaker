@@ -1,0 +1,17 @@
+{
+ "source": "Bureau of Transportation Statistics, Bikeshare Docked Stations (public domain), as of 2026-08, by scripts/build_bikeshare_docks.py",
+ "stations": [
+  {
+   "station_id": "bts-193-marina",
+   "name": "Marina",
+   "lon": -76.064622,
+   "lat": 39.206006
+  },
+  {
+   "station_id": "bts-193-washington-college",
+   "name": "Washington College",
+   "lon": -76.070153,
+   "lat": 39.217648
+  }
+ ]
+}

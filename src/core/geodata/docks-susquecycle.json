@@ -1,0 +1,65 @@
+{
+ "source": "Bureau of Transportation Statistics, Bikeshare Docked Stations (public domain), as of 2026-08, by scripts/build_bikeshare_docks.py",
+ "stations": [
+  {
+   "station_id": "bts-186-block-party",
+   "name": "Block Party",
+   "lon": -76.880384,
+   "lat": 40.260709
+  },
+  {
+   "station_id": "bts-186-city-island",
+   "name": "City Island",
+   "lon": -76.882841,
+   "lat": 40.266243
+  },
+  {
+   "station_id": "bts-186-market-square",
+   "name": "Market Square",
+   "lon": -76.881736,
+   "lat": 40.259612
+  },
+  {
+   "station_id": "bts-186-mulder-square",
+   "name": "Mulder Square",
+   "lon": -76.885909,
+   "lat": 40.273512
+  },
+  {
+   "station_id": "bts-186-paxtang-parkway",
+   "name": "Paxtang Parkway",
+   "lon": -76.868732,
+   "lat": 40.263218
+  },
+  {
+   "station_id": "bts-186-state-street",
+   "name": "State Street",
+   "lon": -76.88681,
+   "lat": 40.263116
+  },
+  {
+   "station_id": "bts-186-strawberry-square",
+   "name": "Strawberry Square",
+   "lon": -76.882036,
+   "lat": 40.261724
+  },
+  {
+   "station_id": "bts-186-transit-park",
+   "name": "Transit Park",
+   "lon": -76.876006,
+   "lat": 40.263693
+  },
+  {
+   "station_id": "bts-186-transportation-center",
+   "name": "Transportation Center",
+   "lon": -76.876124,
+   "lat": 40.263529
+  },
+  {
+   "station_id": "bts-186-tri-county-community-action",
+   "name": "Tri-county Community Action",
+   "lon": -76.86458,
+   "lat": 40.262751
+  }
+ ]
+}
