@@ -186,9 +186,9 @@ export function departureText(departure: TransitDeparture): string {
 }
 
 /** "Next after that: 8:15 AM scheduled." */
-export function nextAfterText(departure: Pick<TransitDeparture, "next_at" | "source">): string {
+export function nextAfterText(departure: Pick<TransitDeparture, "next_at" | "next_line" | "source">): string {
   return departure.next_at
-    ? t("Next after that: {time} {source}.", { time: clockOf(departure.next_at), source: sourceWord(departure) })
+    ? t("Next after that: {time} {source}.", { time: clockOf(departure.next_at), source: `${sourceWord(departure)}${departure.next_line ? ` (${departure.next_line})` : ""}` })
     : departure.source === "live"
       ? "" // WMATA predicts a few trains ahead: the last of them is not the last train.
       : t("No later one within the hour.");

@@ -32,12 +32,13 @@ const walkTo = (place: string | null) => (place ? t("Walk to {place}", { place }
 const rideTo = (place: string | null) => (place ? t("Ride to {place}", { place }) : t("Ride to your destination"));
 
 /** The live train after the one taken: the step's next trains, in minutes from when WMATA was read. */
-function nextLive(plan: TransitPlan, step: TransitStep): string | null {
+function nextLive(plan: TransitPlan, step: TransitStep): { time: string; line?: string | null } | null {
   const read = Date.parse(plan.live?.as_of ?? "");
   if (!step.live || !step.departs || !Number.isFinite(read)) return null;
   const clocks = step.live.minutes.map((minutes) => clockOf(new Date(read + minutes * 60_000).toISOString()));
   const at = clocks.indexOf(wallClockOf(step.departs));
-  return (at >= 0 && clocks[at + 1]) || null;
+  const line = step.live.lines?.[at + 1];
+  return at >= 0 && clocks[at + 1] ? { time: clocks[at + 1], line: line === step.line ? null : line } : null;
 }
 
 /**
@@ -73,12 +74,13 @@ function transitRows(plan: TransitPlan, lineM: number | undefined, leaveBy: bool
       rows.push({ icon, ride: index, title: rideTo(to), time: formatDuration(step.seconds), hint: [own && rideM(step) >= 10 && formatDistance(rideM(step))] });
     else {
       const departure = plan.departure?.step === index ? plan.departure : null;
-      const line = linesMark(step.system, step.lines, step.mode, legWords()).spoken;
-      const after = departure ? departure.next_at && clockOf(departure.next_at) : nextLive(plan, step);
+      const named = (lines: readonly string[]) => linesMark(step.system, lines, step.mode, legWords()).spoken;
+      const line = named(step.line ? [step.line] : step.lines);
+      const after = departure ? departure.next_at && { time: clockOf(departure.next_at), line: departure.next_line } : nextLive(plan, step);
       const clock = departure ? clockOf(departure.departs_at) : (step.departs ?? step.first_train);
       // WMATA's minutes end after a few trains: the last of them is not the last train.
       const every = clock && step.every_min ? t("every {min} min", { min: step.every_min }) : null;
-      const next = after ? t("Next {time}", { time: after }).replaceAll(" ", "\u00a0") : (departure ?? step).source === "live" ? every : departure && t("No later one within the hour.");
+      const next = after ? `${t("Next {time}", { time: after.time }).replaceAll(" ", "\u00a0")}${after.line ? ` (${named([after.line])})` : ""}` : (departure ?? step).source === "live" ? every : departure && t("No later one within the hour.");
       rows.push({
         icon,
         title: to ? t("{line} to {place}", { line, place: to }) : line,

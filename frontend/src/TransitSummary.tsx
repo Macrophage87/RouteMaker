@@ -160,7 +160,7 @@ function StepRows({ steps }: { steps: readonly TransitStep[] }) {
         const icon = <Icon name={stepIcon(steps, index)} />;
         const time = <bdi className="leg-time">{formatDuration(step.seconds)}</bdi>;
         if (drawOf(step) === "transit") {
-          const line = linesMark(step.system, step.lines, step.mode, legWords()).spoken;
+          const line = linesMark(step.system, step.line ? [step.line] : step.lines, step.mode, legWords()).spoken;
           return (
             <Fragment key={index}>
               {step.wait_s > 0 && (

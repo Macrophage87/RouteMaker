@@ -856,7 +856,11 @@ def test_a_weekday_vre_trip_plans_with_the_bike_and_says_the_rule_once(
 ) -> None:
     plan = plan_bike(vre_schedule, OLD_TOWN, NOMA, at(2026, 9, 30, 6, 0))
     best = plan.options[0]
-    assert [(leg.system, leg.lines) for leg in transit_legs(best)] == [("VRE", ("Manassas Line",))]
+    [train] = transit_legs(best)
+    assert (train.system, train.taken) == ("VRE", "Manassas Line")
+    # The next one is the other line's, on the same tracks: named, and both make the ride.
+    assert train.lines == ("Manassas Line", "Fredericksburg Line")
+    assert train.after_line == "Fredericksburg Line"
     out = transit.block(plan, vre_schedule)
     assert out["credits"] == ["VRE GTFS (scheduled times)"]
     # Its row's legs name VRE and the line, for the mark "🚆Manassas" (lib/transitMarks.ts).

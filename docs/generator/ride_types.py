@@ -326,13 +326,13 @@ transit) from a start and an end only {c("rm_mcp_server")}. Rebalance Ride takes
 VRE {c("vre")}, Pittsburgh's light rail and inclines, Norfolk's Tide, SEPTA, PATCO and NJ TRANSIT, and the buses of about 90 more
 agencies across the map (<a href="https://github.com/Macrophage87/RouteMaker/blob/v{VERSION}/docs/SOURCES.md#transit-timetables-gtfs-and-bike-rules-transit-assist">the list</a>). Where a system bars bikes, Own Bike + transit uses it only
 on a trip that parks yours first; where an agency states no rule, the plan says "Ask the driver about bikes."</li>
-<li>On a trip leaving now, each Metro step boards the next train WMATA predicts on its line and
-direction that you can reach the station in time for. Metrobus steps on the chosen trip board their
+<li>On a trip leaving now, each Metro step boards the next train WMATA predicts in its
+direction that you can reach the station in time for, of any line on the same tracks to your stop: the Silver Line as well as the Orange. Metrobus steps on the chosen trip board their
 next predicted bus. Those departures say "live"; the time on board stays the timetable's. A step with
 no prediction you can catch keeps its timetable time and says "scheduled". Every other system is
 always scheduled. The plan's total reads "Door-to-door time, with live departures".</li>
 <li>In Go, the trip's first screen has a row for each leg, such as "Red Line to Metro Center, every 6 min", the first
-train's with WMATA's next departures where it has them. How it compares with riding the whole way shows there only where riding is quicker.</li>
+train's with WMATA's next departures where it has them. Where the next one is another line's, its line is named. How it compares with riding the whole way shows there only where riding is quicker.</li>
 <li>Live Metro data also changes which trips are offered and their order. With Own Bike + transit, a trip that takes your bike
 through a station WMATA reports closed is dropped, unless every trip would be. A street elevator out at a station with no working spare, or a platform elevator out,
 moves the trip down the list as if it took 15 minutes longer (owner's choice), without changing its time, and the trip

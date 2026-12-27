@@ -448,12 +448,37 @@ def _toward(train: wmata_live.Train, board, alight, live: wmata_live.Snapshot) -
     return None
 
 
+def _between(line: str, board, alight) -> set[tuple]:
+    """The stops a line's services call at from one station to the other, either way."""
+    found = set()
+    for name, order in _line_orders():
+        if wmata_live.same_line(name, line):
+            at, off = _place(board, order), _place(alight, order)
+            if at is not None and off is not None and at != off:
+                found.add(order[min(at, off) : max(at, off) + 1])
+    return found
+
+
+def _same_ride(line: str, lines, board, alight) -> bool:
+    """Whether `line` is one of the step's `lines`, or shares their tracks the whole way: the
+    Silver Line does for Potomac Ave to Metro Center, and a train of any color there is the rider's
+    (Stephen, 2026-12-27). The Blue Line's long way round from Pentagon to L'Enfant Plaza is not
+    the Yellow Line's."""
+    if not lines or any(wmata_live.same_line(line, own) for own in lines):
+        return True
+    if alight is None:
+        return False
+    here = _between(line, board, alight)
+    return any(here & _between(own, board, alight) for own in lines)
+
+
 def _when(trains: list[wmata_live.Train]) -> str:
     return ", ".join(wmata_live.train_minutes(t) for t in trains[:TRAINS_SHOWN])
 
 
 def _coming(leg: transit.Leg, live: wmata_live.Snapshot) -> list[wmata_live.Train]:
-    """A Metro step's next trains at its boarding station, its line and its way, soonest first.
+    """A Metro step's next trains at its boarding station, soonest first: its lines and any that
+    share their tracks to its last stop (`_same_ride`), its way.
     Its way is the trains signed to a stop ahead (`_toward`), and a train whose last stop no line
     order places, on their track (WMATA's `Group`, one per way at a platform), unless trains the
     other way use that track too (single tracking)."""
@@ -461,12 +486,9 @@ def _coming(leg: transit.Leg, live: wmata_live.Snapshot) -> list[wmata_live.Trai
     if board is None:
         return []
     lines = set(leg.lines)
-    trains = [
-        t
-        for t in live.trains_at(board)
-        if t.minutes is not None
-        and (not lines or any(wmata_live.same_line(t.line, line) for line in lines))
-    ]
+    here = live.trains_at(board)
+    same = {line: _same_ride(line, lines, board, alight) for line in {t.line for t in here}}
+    trains = [t for t in here if t.minutes is not None and same[t.line]]
     ways = [(t, _toward(t, board, alight, live)) for t in trains]
     tracks = {(t.station, t.group) for t, ours in ways if ours and t.group}
     tracks -= {(t.station, t.group) for t, ours in ways if ours is False}
@@ -484,9 +506,11 @@ def step_live(leg: transit.Leg, live: wmata_live.Snapshot) -> dict | None:
     if not trains:
         return None
     first = trains[0]
+    alike = [t for t in trains if (t.line, t.destination) == (first.line, first.destination)]
     return {
-        "text": f"Live: {first.line} toward {first.destination} in {_when(trains)}.",
+        "text": f"Live: {first.line} toward {first.destination} in {_when(alike)}.",
         "minutes": [t.minutes for t in trains[:TRAINS_SHOWN]],
+        "lines": [t.line for t in trains[:TRAINS_SHOWN]],
         "source": "live",
     }
 
@@ -514,23 +538,33 @@ def _for_now(moment: transit.Moment, as_of: float | None, now: float) -> bool:
     return abs(_minute(moment, now) - moment.minute) * 60.0 <= NOW_S
 
 
-def _caught(leg: transit.Leg, reach: float, departs: list[float]) -> transit.Leg | None:
+def _caught(leg: transit.Leg, reach: float, departs: list) -> transit.Leg | None:
     """The step timed on the first predicted departure the rider reaches the stop for (`reach`,
     service-day minutes), the rest seen after it kept for a rider who misses it; None where the
-    predictions run out before the rider gets there."""
-    catch = sorted(t for t in departs if reach - 1e-6 <= t <= reach + transit.MAX_WAIT_MIN)
+    predictions run out before the rider gets there. Each is its minute, or its minute and its
+    `transit.Train`, by which the step names it and the next."""
+    given = [d if isinstance(d, tuple) else (d, None) for d in departs]
+    catch = sorted(
+        (d for d in given if reach - 1e-6 <= d[0] <= reach + transit.MAX_WAIT_MIN),
+        key=lambda d: d[0],
+    )
     if not catch:
         return None
-    rest = tuple(catch[1:])
-    return replace(
+    trains = tuple(train for _t, train in catch if train is not None)
+    leg = replace(
         leg,
-        depart=catch[0],
-        after=rest[0] if rest else None,
-        later=rest,
-        wait_s=(catch[0] - reach) * 60.0,
+        later=tuple(t for t, _train in catch),
+        later_by=trains if len(trains) == len(catch) else (),
+        wait_s=(catch[0][0] - reach) * 60.0,
         first=None,
         live=True,
     )
+    lines = tuple(dict.fromkeys((*leg.lines, *(train.line for train in trains))))
+    ends = {(train.line, train.toward): None for train in trains if train.toward}
+    if lines != leg.lines:
+        new = [pair for pair in ends if pair[0] not in leg.lines]
+        leg = replace(leg, lines=lines, towards=(*leg.towards, *new))
+    return leg.taking(catch[0][0])
 
 
 def _timed(option: transit.Option, moment: transit.Moment, departs_for) -> transit.Option:
@@ -558,6 +592,13 @@ def _timed(option: transit.Option, moment: transit.Moment, departs_for) -> trans
     return option if retimed is None else replace(option, legs=tuple(retimed))
 
 
+def _train(leg: transit.Leg, train: wmata_live.Train, live: wmata_live.Snapshot) -> transit.Train:
+    """A predicted train as the step names it: its line as the step spells it, and its last stop."""
+    line = next((own for own in leg.lines if wmata_live.same_line(train.line, own)), train.line)
+    end = _end(train, live)
+    return transit.Train(line, f"the {line}", end.name if end is not None else train.destination)
+
+
 def with_live_trains(
     plan: transit.Plan, live: wmata_live.Snapshot | None, now: float | None = None
 ) -> transit.Plan:
@@ -575,7 +616,10 @@ def with_live_trains(
         def departs_for(_index, leg):
             if leg.system != METRO:
                 return None
-            return [_minute(moment, live.as_of + t.minutes * 60.0) for t in _coming(leg, live)]
+            return [
+                (_minute(moment, live.as_of + t.minutes * 60.0), _train(leg, t, live))
+                for t in _coming(leg, live)
+            ]
 
         return _timed(option, moment, departs_for)
 
