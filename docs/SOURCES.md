@@ -1142,7 +1142,7 @@ No credit: nothing from these is used.
   Washington and Westmoreland PA; Monongalia WV; v0.37.0, off until built), and the state file
   again for the rest of Virginia, the rest of West Virginia, and Delaware with the rest of Maryland
   (`virginia-rest`, `west-virginia`, `maryland-delaware`; v0.47.0, on since v0.52.0; drawn by
-  `scripts/areas/draw_outlines.py`). The four areas from Pennsylvania to Maine take the TIGER/Line
+  `scripts/areas/draw_outlines.py`). The areas from Pennsylvania to Maine take the TIGER/Line
   2023 counties and states instead (`tl_2023_us_county.zip`, `tl_2023_us_state.zip`, public domain,
   from <https://www2.census.gov/geo/tiger/TIGER2023/>, read 2026-12-24), which run out over the water
   and hold the Canadian line (`scripts/areas/draw_north_outlines.py`). Pennsylvania's
@@ -2997,7 +2997,7 @@ jurisdiction's own page that links it:
 - Maryland's numbered state roads, and Calvert County, which has no online form: MDOT SHA
   Customer Care (roads.maryland.gov, "Contact Us").
 
-Pennsylvania to Maine (four areas, off until built): eight more states and 96 places, the largest
+Pennsylvania to Maine (off until built): eight more states and 96 places, the largest
 first, each linked in `frontend/src/lib/report311Sites.ts` and read 2026-12-24. NJDOT, MassDOT,
 NHDOT, Hartford, Syracuse and Buffalo refuse automated reading (403), so their pages were not opened; they and their
 numbers are from a web search of 2026-12: open them by hand before their area goes on. On
@@ -3113,9 +3113,9 @@ boundaries; core/report_log.py).
   <https://dnr.maryland.gov/publiclands/Pages/eastern/tuckahoe.aspx>) for `maryland-delaware`,
   each read 2026-12-22 and placed by name; `LAND_MANAGERS` in `src/routemaker/more_links.py`.
   Links only.
-- **Pennsylvania to Maine trail land managers** (off until built): 285 entries in four areas (44
-  in `pennsylvania-south-jersey`, 24 in `new-york-city`, 104 in `new-england`, 113 in
-  `upstate-new-york`; a place on a border is in both), each linked to its manager's own page (state
+- **Pennsylvania to Maine trail land managers** (off until built): 288 entries in five areas (44
+  in `pennsylvania-south-jersey`, 35 in `northern-pennsylvania`, 24 in `new-york-city`, 104 in
+  `new-england`, 81 in `upstate-new-york`; a place on a border is in both), each linked to its manager's own page (state
   parks and forests, NYS DEC, the National Park Service, counties, towns and land trusts), read
   2026-12-24 and placed by OpenStreetMap outlines read the same day;
   `src/core/geodata/land-managers-<area>.json`, written by `scripts/build_land_managers.py`. Not

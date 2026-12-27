@@ -287,6 +287,7 @@ def test_a_pittsburgh_or_western_maryland_trail_links_its_land_manager() -> None
 def test_a_trail_from_pennsylvania_to_maine_links_its_land_manager() -> None:
     for area, point, system, site in (
         ("pennsylvania-south-jersey", (-75.216, 40.05), "Wissahickon Valley Park", "phila.gov"),
+        ("northern-pennsylvania", (-75.624, 40.652), "Trexler Nature Preserve", "wildlandspa.org"),
         ("new-york-city", (-73.475, 40.835), "Stillwell Woods Preserve", "nassaucountyny.gov"),
         ("new-england", (-70.992, 42.491), "Lynn Woods", "lynnma.gov"),
         ("upstate-new-york", (-76.298, 42.76), "Bear Swamp State Forest", "dec.ny.gov"),
