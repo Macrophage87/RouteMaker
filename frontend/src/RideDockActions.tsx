@@ -2,7 +2,7 @@
  * The buttons at a share bike's dock (Stephen, 2026-12-25): "one that links to the bikeshare app, and another to be used
  * if that dock isn't working and to route to the closest next one", and "the third just when they have the bike, so
  * navigation starts, it's optional to press". At the drop-off, the first two. Every system has its
- * app's button (Stephen, 2026-12-27; lib/bikeshareApps.ts), or its own live map's where we know no app (Richmond).
+ * app's button (Stephen, 2026-12-27; lib/bikeshareApps.ts), or its own live map's where we know no app.
  */
 import { appLinkFor, BIKESHARE_APPS } from "./lib/bikeshareApps.ts";
 import { KNOWN_OPERATORS, type DockInfo } from "./lib/bikeshareDocks.ts";
