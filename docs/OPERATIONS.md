@@ -11283,7 +11283,8 @@ and `KNOWN_OPERATORS` (`frontend/src/lib/bikeshareDocks.ts`), and list those lef
 
 Every bikeshare comes with its app's button at the dock (the owner, 2026-12-27: "Add in each time we add a
 bikeshare"). Add the app its own page tells riders to get to `frontend/src/lib/bikeshareApps.ts` and to
-docs/SOURCES.md, "Apps at the dock"; `bikeshareApps.test.ts` fails without it. For a system with no app,
+docs/SOURCES.md, "Apps at the dock", and its Android package to `<queries>` in
+`mobile/android/app/src/main/AndroidManifest.xml`; `bikeshareApps.test.ts` fails without them. For a system with no app,
 or none we can be sure of, set `live_map` in `KNOWN_OPERATORS` to its own map page: the button then says "Live map".
 
 An e-bike may end outside a dock only on a system whose own rules allow it: `Operator.outside_docks`
