@@ -4553,7 +4553,7 @@ export function RideMode({
   dockLegRef.current = dockLeg;
   const toldDocks = useRef(new Set<string>());
   const askedAtDock = useRef(false);
-  // Each planned dock as the feed last had it (its id, its app's link), by its key.
+  // Each planned dock as the feed last had it (its id, its system), by its key.
   const [dockSeen, setDockSeen] = useState<Record<string, DockInfo>>({});
   const dockWatchRef = useRef({ rideToDock, onNewPickup });
   dockWatchRef.current = { rideToDock, onNewPickup };
