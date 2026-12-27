@@ -241,6 +241,18 @@ item metadata, the licence texts verbatim) are in the fixture READMEs named belo
     so the app tells riders to check it. DC alone: none were found for Virginia or Maryland. New
     since OWNER-DECISIONS 305, which found no published map.
     Baltimore City DOT's racks added 2026-11-04 (see Open Baltimore below): 6,351 places.
+  - **Boundary Stones Location** (Office of the Chief Technology Officer; layer 42 of
+    <https://maps2.dcgis.dc.gov/dcgis/rest/services/DCGIS_DATA/Property_and_Land_WebMercator/MapServer>): the 2011
+    GPS survey of the original District's boundary stones, good to 5 cm. Retrieved 2026-12-27: 39 points, all but
+    SE 4. 38 of them place the stones in `frontend/src/lib/boundaryStones.ts`; SE 9 has moved since.
+
+## Nation's Capital Boundary Stones Committee (DC's boundary stones)
+
+- What: what stands at each stone (`frontend/src/lib/boundaryStones.ts`), and the places of SE 4 and SE 9, set or moved
+  in 2016. Nothing is copied: the cards state the facts in our own words and link each stone's page.
+- Source: <https://dcstones.org/>, its page on each stone, its map (updated 2026-09-11) and its May 2026 photos, and
+  <https://www.boundarystones.org/>, all read 2026-12-27.
+- To check again: SE 7, in storage since April 2024.
 
 ## DDOT Pavement Condition Index (DC-PCI)
 

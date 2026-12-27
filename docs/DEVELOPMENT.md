@@ -6690,6 +6690,13 @@ puts it, at most two presses away.
   not standing, but maybe just an outline. A ghost ghost bike."). `q` marks an approximate spot.
   Never in Places to see. The lazy files take nothing from `places.ts` or `waterRestrooms.ts`: that would split App's
   chunk and add 4 KB to the first load.
+- **DC's boundary stones** (the owner, 2026-12-27: "Add all the DC boundary stones, with their own icon. People look
+  for these a lot."; `lib/boundaryStones.ts`, `app/BoundaryStonesOverlay.ts`): all 40 from zoom 12 (our default), in
+  every mode with no switch. The list is kept by hand (docs/SOURCES.md). The card says what stands there, whether it is
+  on private ground and where to look; NW 5, which nobody can reach or see, has no Ride here. The place
+  search answers from the same list ("make sure you can find them in photon too"; `core/boundary_stones.py`), since
+  OpenStreetMap lacks six of them. `app/stopSigns.ts` draws
+  them and the Planet Walk: the place to add another small set of stops with icons of their own.
 - **Stop cards** (Stephen 2026-10-19: "when pressing on food or other stops provide information
   on what's there including a link to the website if available. Then offer a route/detour here",
   and "don't auto route"; `lib/stopCard.ts`, `lib/stopWords.ts`, `app/mapOverlay.ts` `stopCard`):

@@ -106,6 +106,7 @@ export function ghostSpotRows(bikes: readonly GhostBike[], from: LonLat): SpotRo
       kindText: g.n ? GHOST_BIKE : "",
       label: g.n ?? null,
       icon: "bike",
+      noRide: true,
       words: (far) => {
         const words = ghostBikeWords(g);
         return { ...words, lines: [...words.lines, far] };

@@ -155,7 +155,7 @@ export function walkGeoJson(): object {
     type: "FeatureCollection",
     features: WALK_STOPS.map(({ id, name, at, walk }) => ({
       type: "Feature",
-      properties: { id, name, inner: walk > 0 && walk < 0.5 },
+      properties: { id, icon: id, name, inner: walk > 0 && walk < 0.5 },
       geometry: { type: "Point", coordinates: at },
     })),
   };

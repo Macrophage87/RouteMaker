@@ -35,6 +35,7 @@ import urllib.request
 
 from django.conf import settings
 
+from core import boundary_stones
 from routemaker import coverage
 from routemaker.describe import ROUTE_NUMBER
 from routemaker.geo import Point, haversine
@@ -435,7 +436,24 @@ def tag_phrase(q: str) -> str:
 def search(
     q: str, *, lat: float | None = None, lon: float | None = None, limit: int, lang: str
 ) -> list[dict]:
-    """Places matching `q` inside the coverage box, nearest `lat, lon` first when given."""
+    """Places matching `q` inside the coverage box, nearest `lat, lon` first when given. DC's
+    boundary stones come from our own list (core.boundary_stones), under a place named just
+    what was typed: the Boundary Stone is a pub too."""
+    stones = boundary_stones.asked(q)
+    if stones is None:
+        return _search(q, lat=lat, lon=lon, limit=limit, lang=lang)
+    near = (lon, lat) if lat is not None and lon is not None else None
+    ours = boundary_stones.rows(stones, near)
+    try:
+        found = _search(q, lat=lat, lon=lon, limit=limit, lang=lang)
+    except Unavailable:
+        found = []
+    others = [row for row in found if not boundary_stones.is_one(row)]
+    named = [row for row in others if plain_name(row["name"]) == plain_name(q)]
+    return (named + ours + [row for row in others if row not in named])[:limit]
+
+
+def _search(q: str, *, lat: float | None, lon: float | None, limit: int, lang: str) -> list[dict]:
     tag = TAG_SEARCHES.get(tag_phrase(q))
     if tag is not None and lat is not None and lon is not None:
         answer = _get(
