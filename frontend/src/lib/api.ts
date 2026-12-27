@@ -2055,8 +2055,9 @@ async function sendRoute(
   if (response.ok && looksLikeRoute(body)) {
     // The server's sentences in the rider's units order (metric mode, lib/units.ts).
     const route = unitsFirstDeep(body);
-    // A departure's countdown runs from this moment by the phone's clock, not the server's (review TB-6).
-    if (route.transit?.departure) noteArrived(route.transit.departure, Date.now());
+    // A departure's countdown runs from this moment by the phone's clock, not the server's (review TB-6); a trip planned
+    // to leave later (Plan's Leave at) has it run from then.
+    if (route.transit?.departure && !options.dials?.startAt) noteArrived(route.transit.departure, Date.now());
     const later = route.calm_search?.later;
     if (later && options.planId) laterPlans.set(later, options.planId);
     return { ok: true, route };

@@ -51,12 +51,26 @@ test("a live train: its own time, the one after it from WMATA's minutes, no seco
   await screen.unmount();
 });
 
-test("the last train WMATA predicts is not the last train: how often it runs, never that none follows", async () => {
-  const orange = { ...TRIP[2], source: "live", every_min: 12 };
-  const live = await render(<LegRows route={transit([step({ to: "Takoma" }), TRIP[1], orange as TransitStep], timed({ source: "live", next_at: null }))} leaveBy="Leave by 12:40 PM" />);
-  assert.match(rows()[1], /live Toward Vienna · every 12 min · Leave by 12:40 PM$/);
+test("a frequent live train (the API sends no departure for one): how often it runs, never that none follows, and in Plan when to leave", async () => {
+  const orange = step({ ...TRIP[2], departs: "3:48 pm", source: "live", every_min: 12, wait_s: 660 });
+  const steps = [step({ to: "Takoma", seconds: 120 }), step({ mode: "enter", seconds: 125 }), orange];
+  const plan = await render(<LegRows route={transit(steps)} leaveBy />);
+  assert.match(rows()[1], /3:48 PM live Toward Vienna · every 12 min · Leave by 3:43 PM$/, "4 min 5 s before it, to the minute before");
+  await plan.unmount();
+  const go = await render(<LegRows route={transit(steps)} />);
+  assert.match(rows()[1], /every 12 min$/);
+  await go.unmount();
+  const close = await render(<LegRows route={transit([...steps.slice(0, 2), { ...orange, wait_s: 120 }])} leaveBy />);
+  assert.doesNotMatch(close.text(), /Leave by/);
+  await close.unmount();
+});
+
+test("the last of WMATA's live times is not called the last train; a timetable's is", async () => {
+  const steps = [step({ to: "Takoma" }), TRIP[1], TRIP[2]];
+  const live = await render(<LegRows route={transit(steps, timed({ source: "live", next_at: null }))} />);
+  assert.match(rows()[1], /live Toward Vienna$/);
   await live.unmount();
-  const timetabled = await render(<LegRows route={transit([step({ to: "Takoma" }), TRIP[1], TRIP[2]], timed({ next_at: null }))} />);
+  const timetabled = await render(<LegRows route={transit(steps, timed({ next_at: null }))} />);
   assert.match(rows()[1], /scheduled Toward Vienna · No later one within the hour\.$/);
   await timetabled.unmount();
 });

@@ -12,7 +12,7 @@ import { climbKnown } from "../lib/climbKnown.ts";
 import { formatClimb, formatDistance, formatDuration, unbroken } from "../lib/format.ts";
 import { leaveNowArrival } from "../lib/arrival.ts";
 import { startMs } from "../lib/startTime.ts";
-import { rideIdOf, type PresetId } from "../lib/presets.ts";
+import { ON_FOOT_PRESETS, rideIdOf, type PresetId } from "../lib/presets.ts";
 import { firstWordAndRest, t } from "../lib/i18n.ts";
 import { heldBusyText } from "../lib/heldBusy.ts";
 import { NOVICE_TRANSIT_CHOICES, noviceBusyFlagged, noviceFlagDetail, noviceOfferText, noviceStretchLines, noviceTripLine, noviceTripShort, type NoviceTrip } from "../lib/noviceOffer.ts";
@@ -53,8 +53,7 @@ import { LegRows } from "../LegRows.tsx";
 import { CheckAlerts } from "../TransitAlerts.tsx";
 import { TransitSummary } from "../TransitSummary.tsx";
 import { DepartureTimer } from "../DepartureTimer.tsx";
-import { CLOSE_S, clockOf } from "../lib/departure.ts";
-import { LITTLE_M, atChange, drawOf, transitOf, transitTimeName, walkToTransit } from "../lib/transit.ts";
+import { LITTLE_M, drawOf, transitOf, transitTimeName, walkToTransit } from "../lib/transit.ts";
 import { bikeshareOf, doorToDoor, routeCredits } from "../lib/bikeshare.ts";
 import { rideSizeOf, type Dials, type Ending } from "../lib/dials.ts";
 import { CAPACITY_FOLD_TITLE, capacitySummary } from "../lib/massCapacity.ts";
@@ -574,8 +573,8 @@ export const RouteSection = planScoped(function RouteSection(props: RouteSection
           </button>
         </div>
       )}
-      {!goMode && !part && stations}
       {summary}
+      {!goMode && !part && stations}
     </section>
   );
 });
@@ -966,13 +965,6 @@ export const SheetTime = planScoped(function SheetTime({ route, arriveMs, starts
   );
 });
 
-/** "Leave by 3:42 PM": when to set off to be at the stop as it leaves, down to the minute; null when cutting it close, which has its countdown. */
-function leaveByText(departure: { planned_at: string; spare_s: number }): string | null {
-  const planned = Date.parse(departure.planned_at);
-  if (departure.spare_s < CLOSE_S || !Number.isFinite(planned)) return null;
-  return t("Leave by {time}", { time: clockOf(new Date(planned + departure.spare_s * 1000).toISOString()) }).replaceAll(" ", "\u00a0");
-}
-
 const climbCount = (n: number) => (n === 1 ? t("1 climb") : t("{count} climbs", { count: n }));
 
 /** " · arrive 8:27 AM" after the route's time: when the ride ends if it starts now, as the ride shows it. */
@@ -1107,8 +1099,10 @@ export const RouteSummary = planScoped(function RouteSummary({
   // A walk to the train, the train and more walks: the line is the first walk alone, so its length ("220 ft") and stress
   // are not the trip's, and are left out as well (2026-12-24).
   const noLine = noBike !== null || walkToTransit(route);
+  // Nor are a walk's roads rated: no bar all "not rated", and no fold to say it again.
+  const onFoot = ON_FOOT_PRESETS.includes(preset);
   // From the route's sections where it has them, so a half step is its own colour here as on the line.
-  const segments = capacity || noLine ? [] : stressSegments(route.stress_m, route.stress_spans);
+  const segments = capacity || noLine || onFoot ? [] : stressSegments(route.stress_m, route.stress_spans);
   // A trip of two or more rides has each one's bar in its own row; at peek, with no rows, one bar of them all.
   const rides = useMemo(() => rideStresses(route), [route]);
   const together = useMemo(() => (rides && go.peek ? ridesTogether(rides) : null), [rides, go.peek]);
@@ -1523,7 +1517,7 @@ export const RouteSummary = planScoped(function RouteSummary({
   const tripRows = (transit || bikeshare) && (
     <div className="plan-trip">
       {quicker}
-      <LegRows route={route} announce={transitControls?.announce} onMissed={transitControls?.onMissed} rideBar={rideBar} leaveBy={transit?.departure && !atChange(transit) ? leaveByText(transit.departure) : null} />
+      <LegRows route={route} announce={transitControls?.announce} onMissed={transitControls?.onMissed} rideBar={rideBar} leaveBy />
       {transit && <CheckAlerts plan={transit} />}
       {bikeshare && <BikeshareNotes plan={bikeshare} />}
       {transitFolds}
@@ -1571,7 +1565,7 @@ export const RouteSummary = planScoped(function RouteSummary({
                     <bdi>{figure(formatClimb(trip.climb_m))}</bdi>
                   </dd>
                 </div>
-                <div className={top && !info ? "total-descent visually-hidden" : "total-descent"}>
+                <div className={info ? "total-descent" : "total-descent visually-hidden"}>
                   <dt className="visually-hidden">{t("Descent")}</dt>
                   <dd>
                     <span aria-hidden="true">↓ </span>
@@ -1680,7 +1674,7 @@ export const RouteSummary = planScoped(function RouteSummary({
           <CapacityFigures route={route} />
         </Fold>
       )}
-      {!capacity && (
+      {!capacity && !onFoot && (
         <Fold
           title={ROUTE_FOLDS.facilities.title}
           heading={ROUTE_FOLDS.facilities.title}

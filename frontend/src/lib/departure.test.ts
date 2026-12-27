@@ -20,6 +20,7 @@ import {
   wallClockOf,
 } from "./departure.ts";
 import { loadLanguage, setLanguageForTest } from "./i18n.ts";
+import { startDials } from "./dials.ts";
 
 // Spanish's catalog is fetched on choosing it (lib/i18n.ts loadLanguage), as the app does before it starts.
 await loadLanguage("es");
@@ -156,6 +157,17 @@ test("TB-6: requestRoute notes when a plan with a departure arrived", async () =
   const departure = result.route.transit!.departure!;
   // Arrived now by this clock, whatever the plan's own moment says: next to nothing is spent yet.
   assert.ok(countdown(departure, Date.now()).spareS > 359);
+  // Planned with Leave at for tomorrow: the time to spare is not spent before then.
+  const tomorrow = Date.now() + 86_400_000;
+  const iso = (min: number) => new Date(tomorrow + min * 60_000).toISOString();
+  const ahead = await requestRoute([[-77.04, 38.91], [-77.01, 38.89]], "bike-transit", {
+    dials: { ...startDials("bike-transit"), startAt: "2026-10-14T07:00" },
+    fetchImpl: async () => new Response(JSON.stringify({ ...route, transit: { departure: { ...DEPARTURE, planned_at: iso(0), departs_at: iso(42), arrive_at: iso(36) } } }), { status: 200, headers: { "Content-Type": "application/json" } }),
+  });
+  assert.ok(ahead.ok);
+  const later = ahead.route.transit!.departure!;
+  assert.equal(countdown(later, Date.now() + 3_600_000).missed, false);
+  assert.equal(countdown(later, tomorrow + 120_000).spareS, 240);
 });
 
 test("the timer reads mm:ss, never below zero", () => {

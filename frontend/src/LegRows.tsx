@@ -8,7 +8,7 @@ import type { BikesharePlan, RouteResponse, TransitPlan, TransitStep } from "./l
 import { DepartureTimer } from "./DepartureTimer.tsx";
 import { Icon } from "./Icon.tsx";
 import { bikeLabel, dockCountWords, laterHeading } from "./lib/bikeshare.ts";
-import { clockOf, sourceWord, wallClockOf } from "./lib/departure.ts";
+import { CLOSE_S, clockOf, sourceWord, wallClockAt, wallClockOf } from "./lib/departure.ts";
 import { formatDistance, formatDuration } from "./lib/format.ts";
 import type { IconName } from "./lib/iconPaths.ts";
 import { t } from "./lib/i18n.ts";
@@ -40,10 +40,23 @@ function nextLive(plan: TransitPlan, step: TransitStep): string | null {
   return (at >= 0 && clocks[at + 1]) || null;
 }
 
-function transitRows(plan: TransitPlan, lineM: number | undefined, leaveBy: string | null): LegRow[] {
+/**
+ * "Leave by 3:42 PM": when to set off to be at the first train or bus as it leaves, down to the minute. Null where that
+ * one has no time of its own, and when cutting it close, which has its countdown.
+ */
+function leaveByText(plan: TransitPlan, index: number): string | null {
+  const step = plan.steps[index];
+  const departs = step.departs ? wallClockAt(step.departs, Date.now()) : null;
+  if (departs === null || step.wait_s < CLOSE_S) return null;
+  const way = plan.steps.slice(0, index).reduce((sum, before) => sum + before.seconds + before.wait_s, 0);
+  return t("Leave by {time}", { time: clockOf(new Date(departs - way * 1000).toISOString()) }).replaceAll(" ", "\u00a0");
+}
+
+function transitRows(plan: TransitPlan, lineM: number | undefined, leaveBy: boolean): LegRow[] {
   const rows: LegRow[] = [];
   const rideM = (step: TransitStep) => (step.route_line ? lineM : step.distance_m) ?? 0;
   const rides = plan.steps.filter((step) => drawOf(step) === "ride");
+  const first = plan.steps.findIndex((step) => drawOf(step) === "transit");
   // The time's line above has the length of a trip's one ride, where it has a real one.
   const own = rides.length > 1 || rides.reduce((sum, step) => sum + rideM(step), 0) < LITTLE_M;
   plan.steps.forEach((step, index) => {
@@ -65,13 +78,13 @@ function transitRows(plan: TransitPlan, lineM: number | undefined, leaveBy: stri
       const clock = departure ? clockOf(departure.departs_at) : (step.departs ?? step.first_train);
       // WMATA's minutes end after a few trains: the last of them is not the last train.
       const every = clock && step.every_min ? t("every {min} min", { min: step.every_min }) : null;
-      const next = after ? t("Next {time}", { time: after }).replaceAll(" ", "\u00a0") : departure && (departure.source === "live" ? every : t("No later one within the hour."));
+      const next = after ? t("Next {time}", { time: after }).replaceAll(" ", "\u00a0") : (departure ?? step).source === "live" ? every : departure && t("No later one within the hour.");
       rows.push({
         icon,
         title: to ? t("{line} to {place}", { line, place: to }) : line,
         time: departure && clock ? clock : clock ? wallClockOf(clock) : step.every_min ? t("every {min} min", { min: step.every_min }) : formatDuration(step.seconds),
         source: departure || step.source ? sourceWord(departure ?? step) : undefined,
-        hint: [step.toward && t("Toward {place}", { place: stopName(step.toward) }), next, departure && leaveBy],
+        hint: [step.toward && t("Toward {place}", { place: stopName(step.toward) }), next, leaveBy && index === first && leaveByText(plan, index)],
       });
     }
   });
@@ -104,9 +117,9 @@ function bikeshareRows(plan: BikesharePlan): LegRow[] {
 /**
  * `rideBar`: a trip of two or more bike rides, whose stress bars are each in its ride's row; null for a ride whose
  * stress is not known, which is said; undefined for one too short to have any. `leaveBy`: Plan's one line more, when to
- * leave for the first timed train or bus.
+ * leave for the first train or bus, where it is timed.
  */
-export function LegRows({ route, announce, onMissed, rideBar, leaveBy = null }: { route: Pick<RouteResponse, "transit" | "bikeshare"> & Partial<Pick<RouteResponse, "distance_m">>; announce?: (text: string) => void; onMissed?: () => void; rideBar?: (step: number, name: string) => ReactNode; leaveBy?: string | null }) {
+export function LegRows({ route, announce, onMissed, rideBar, leaveBy = false }: { route: Pick<RouteResponse, "transit" | "bikeshare"> & Partial<Pick<RouteResponse, "distance_m">>; announce?: (text: string) => void; onMissed?: () => void; rideBar?: (step: number, name: string) => ReactNode; leaveBy?: boolean }) {
   const { transit, bikeshare } = route;
   const rows = transit ? transitRows(transit, route.distance_m, leaveBy) : bikeshare ? bikeshareRows(bikeshare) : [];
   return (
