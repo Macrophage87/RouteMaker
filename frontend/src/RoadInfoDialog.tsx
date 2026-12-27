@@ -768,7 +768,7 @@ export function RoadInfoDialog({ request, hazards = null, massRide, station, rai
             <span className="road-info-label">{t("Rider-marked hazard:")}</span> {hazardPanelText(hazard)}
           </p>
         )}
-        {/* What stops a rider, the level, its facts, then why (the owner, 2026-12-24: "Ordered lines over paragraph"). */}
+        {/* What stops a rider, the level and its why, then the facts (the owner, 2026-12-24: "Ordered lines over paragraph"). */}
         <SummaryLines rows={lines.first} label={t("Summary")} first />
         {!closed && rating}
         {/* A mountain-bike trail's elevation profile (the owner, 2026-10-19; lib/trailProfile.ts). */}
