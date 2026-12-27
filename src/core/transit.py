@@ -832,12 +832,18 @@ def plain_case(name: str) -> str:
 _STOP_CODES = re.compile(r"(?:\s+(?:nb|sb|eb|wb|fs|ns|mb|opp))+$")
 
 
+# What Tri River Transit's feed ends every stop's name with: "Clothier, call 304-824-2944 for a 3/4
+# mile deviation".
+_STOP_CALL = re.compile(r", call [\d-]+ for .*$")
+
+
 def bus_stop_name(name: str) -> str:
     """A bus stop's name as it is said: WMATA's feed joins the two streets with a plus and writes
     them its own way ("M St NW+31 St NW", "Pennsylvania Av NW+22 St NW", "Friendship Heights+Bay
     C"): "M St NW & 31st St NW", "Pennsylvania Ave NW & 22nd St NW", "Friendship Heights, Bay C".
     A name with no plus is as given (its capitals as `plain_case` has them), less the codes it
-    ends with ("GAY ST & LOMBARD ST nb": "Gay St & Lombard St")."""
+    ends with ("GAY ST & LOMBARD ST nb": "Gay St & Lombard St") and a number to call."""
+    name = _STOP_CALL.sub("", name)
     name = plain_case(_STOP_CODES.sub("", name) or name)
     if "+" not in name:
         return name

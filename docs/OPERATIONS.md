@@ -2660,7 +2660,7 @@ the whole schedule again, so free disk space on the host.
   hosts") and on the server's outbound list, and its line in docs/SOURCES.md. If the help page
   "Where it works" lists it as missing, update `AREAS` in `docs/generator/coverage.py`.
 - **A system of an area not on the map yet** (v0.53.0) has its area's key in systems.json `area`
-  (SEPTA's six: `pennsylvania-south-jersey`). While `RM_COVERAGE_AREAS` does not serve that area,
+  (SEPTA's six and 14 more: `pennsylvania-south-jersey`). While `RM_COVERAGE_AREAS` does not serve that area,
   the refresh does not fetch, keep or report it, no alert names it, and nothing of it shows even if
   a schedule still has it. (The by-hand fetch script below takes every system, whatever the area.) Turned on, it comes with that night's refresh (05:17 UTC), not three days
   later: "Run it now", above, brings it at once. Its host must be on the server's outbound list
@@ -2710,7 +2710,8 @@ draws nothing new. A stop's card asks `GET /api/transit/station-times` with `bus
 (the buses within 30 m), with `ferry=1` for a ferry dock, and its trains otherwise.
 
 **Ferries (v0.50.0).** A systems.json entry with `mode` `ferry` is a scheduled ferry; none is
-installed yet. Where a feed also has buses or trains, `route_types` `[4]` takes the ferries alone.
+installed yet (Norfolk's, route 90 of `hrt-gtfs.zip`, waits for the words below). Where a feed also has
+buses or trains, `route_types` `[4]` takes the ferries alone.
 A dock is kept as a station: shown from zoom 10, with next departures each way and a Timetable. Its
 map mark is a boat on a teal tile, and operators whose docks share a point share one mark. No line
 is drawn on the map but a planned trip's. A trip allows 2 minutes to board and 2 to get off
@@ -2758,7 +2759,8 @@ Connector, DASH, ART, CUE, Loudoun County Transit (local buses only: `bike.no_ro
 bike off its commuter routes, which need a permit), OmniRide (none on its commuter Express buses
 or route 60), Frederick TransIT, RTA, GRTC, Charlottesville CAT, WATA, HRT's buses, PRT's buses,
 light rail (bikes on and off only at the stations PRT's feed names "... STATION", our stand-in
-for its high platforms) and inclines, Mountain Line (Morgantown), MCAT, LeeTran and Collier CAT,
+for its high platforms, and Washington Junction) and inclines, Mountain Line (Morgantown), MCAT, LeeTran
+and Collier CAT,
 each with its agency's bike rule and page. A system missing its zip is left out, as before, so
 the fetch and build need nothing new; just run them. Measured 2026-12-18 from the cloud with
 every new feed but Mountain Line, LeeTran and Collier CAT (their servers refused the cloud) and
@@ -2773,13 +2775,12 @@ Transit) is in the file: walk + transit and Bikeshare + 🚶🚆🚌 ride it, Ow
 bike parked at the stop, flagged, and its stops are on the map, their cards saying "No bikes". A bus agency whose own
 pages state no bike rule has `bike.unclear` (vehicle `all`): every ride type takes it, a plan with a
 bike says its rule ("Ask the driver about bikes."), and its cards say "Bike rule unclear".
-Rail keeps the bar of at least hourly through a weekday midday, so Amtrak stays out. Added:
+Rail kept the bar of at least hourly through a weekday midday until v0.53.0 (below). Added:
 MDOT MTA Commuter Bus, Annapolis Transit, Anne Arundel County's buses, the Towson Loop, the Charm
 City Circulator, Harford Transit LINK, Carroll Transit, Charles County VanGO, Calvert, St. Mary's
 STS, Washington County Transit, Allegany County Transit, PanTran (Martinsburg), FXBGO, WinTran,
-Virginia Regional Transit, HDPT (Harrisonburg), Petersburg Area Transit, Farmville Area Bus, HRT's
-Tide (light rail; `route_types` 0 of `hrt-gtfs.zip`), Valley Metro (Roanoke), Blacksburg Transit,
-GLTC (Lynchburg), and Beaver County, Butler, New Castle, Westmoreland, Mid Mon Valley, Freedom
+Virginia Regional Transit, HDPT (Harrisonburg), Petersburg Area Transit, Farmville Area Bus, and Beaver County,
+Butler, New Castle, Westmoreland, Mid Mon Valley, Freedom
 Transit, FACT, IndiGO and CamTran in Pennsylvania, and Breeze (Sarasota); docs/SOURCES.md has each
 one's rule and page. Measured 2026-12-18 from the cloud with every feed but WMATA's, Mountain Line,
 LeeTran, Collier CAT and FXBGO (their servers refused the cloud; the host fetches them): the fetch
@@ -2787,6 +2788,13 @@ took 62 s, the build 25 s, and the file grew from 7.0 MB to 9.3 MB (1.6 MB gzipp
 3,288 patterns). The api reads and parses that file in 0.6 s (`transit.load`, measured 2026-12-19,
 three runs 0.61 to 0.63 s), once per change of the file. Freedom Transit's feed then ended 2026-12-31
 and Mid Mon Valley's 2027-01-17: the build warns, as above.
+
+**Every system comes with its area (v0.53.0).** The owner, 2026-12-27: "Generally, add every transit
+system and bikeshare with the map." 37 more systems on today's map, the Tide, Roanoke's Valley Metro,
+Blacksburg Transit, GLTC, Delaware's DART and GoPGC among them, and 14 for `pennsylvania-south-jersey`:
+PATCO and the bus agencies. However few its trips, a public fixed-route system goes in; what still
+keeps one out is under "When the map grows to a new area". docs/SOURCES.md, "Added 2026-12-27", has
+each one's rule, who was left out (NJ TRANSIT for now), and the refresh's time and size.
 
 **Addresses that move.** GRTC, St. Mary's STS, FXBGO and the Charm City Circulator are fetched from an
 address with a date or version in it. When one is reported as not fetched (HTTP 404), find the new
@@ -4732,6 +4740,9 @@ first. Still needed before the first goes on: its agency road layers and counts 
 `www3.septa.org` for the api and the worker, turn the area on, then run
 `docker compose exec worker ./manage.py refresh_transit_schedule`, or wait for the night's. To check:
 it prints SEPTA's six systems, and Suburban Station's card on a weekday says "live" and "Data: SEPTA".
+PATCO's and 13 bus agencies' timetables come on with it, in the same refresh; allow their hosts too
+(docs/BETA-RUNBOOK.md, "Outbound hosts"). NJ TRANSIT waits for the owner's account (docs/SOURCES.md,
+"Added 2026-12-27").
 
 **New York's own wilderness is not closed yet.** The state bars bikes in the Adirondacks' wilderness
 areas (6 NYCRR 196.7(b)) and manages the Catskills' the same way; `wilderness.geojson` holds only
@@ -4902,14 +4913,35 @@ The five levels of support (the owner, 2026-12-23), shown to riders on the help 
 
 - **Level 0:** scheduled.
 - **Level 1:** road ratings, with trails and the like, and 311 links; junctions are estimated.
-- **Level 2:** the transit network, mostly just the schedule, and bikeshare where available.
+- **Level 2:** the transit network, mostly just the schedule, and docked bikeshare where there is one.
+  Every new area comes with both.
 - **Level 3:** rated junctions.
 - **Level 4:** automated closures and transit times.
 
-Start with as much on level 1 as possible and build up as warranted. So a new area needs its 311
-sites before it goes on, and its closure sources only when it goes to level 4 (the owner,
-2026-12-23: "311 at level 1, closures at level 4"). When an area's level or extras change, edit
+The owner, 2026-12-27: "Generally, add every transit system and bikeshare with the map. It's often a
+lot less work than the map itself." So a new area opens at level 2: level 1's work, with every public
+transit timetable and docked bikeshare in it (below). Levels 3 and 4 come later, as warranted. A new
+area needs its 311 sites before it goes on, and its closure sources only when it goes to level 4 (the
+owner, 2026-12-23: "311 at level 1, closures at level 4"). When an area's level or extras change, edit
 `AREAS` in `docs/generator/coverage.py` and rebuild the pages.
+
+**Transit and bikeshare, before an area goes on:**
+
+- List every public system with stops inside the area's outline, not just its state. Add each one
+  whose timetable loads to `src/core/transitdata/systems.json`, with the area's key in `area`, so it
+  stays hidden until the area is served ("Transit schedule", above). Copy the bike rule from the
+  agency's own page. A ban is flagged, never a reason to leave the system out; a bus agency that
+  states no rule is `unclear`; a rail line needs the agency's rule and a color.
+- Leave out, and tell the owner, any that needs a login, has unsettled terms, posts no feed, or keeps
+  its file where the host's robots.txt bars it. Leave out one for members only, one that needs a
+  reservation or a packed bike, and one whose file has ended.
+- Live times go on only where the feed needs no key (or its key is set) and its stop ids are the
+  timetable's. Otherwise the schedule goes on alone.
+- Add each docked bikeshare with a public live feed. The owner's words above are the standing go, so
+  don't ask again for each; but read its feed's terms first, and leave out, and tell the owner, one
+  whose terms are missing or don't allow it (docs/SOURCES.md, "Other bikeshare and e-bike operators").
+- Add their hosts to docs/BETA-RUNBOOK.md ("Outbound hosts") and their lines to docs/SOURCES.md, then
+  time a refresh with the area on (docs/SOURCES.md, "Added 2026-12-27", has the last).
 
 The owner, 2026-12-18: "Make it a standing rule to update closure lists as we expand." Before an
 area goes to level 4, add its closure sources:
@@ -5016,7 +5048,7 @@ wilderness area; it doesn't check the rest.
 - **Other files made per area:** base map, Photon, places, packs and state labels, as the "Joined
   areas" sections above run them; bridges with a rule of their own (`fixtures/crossings/`). On the
   cloud box, launch with `--basemap`.
-- **Transit and bikeshare:** only from level 2.
+- **Transit and bikeshare:** nothing in the build. Both come with every new area, by the steps above.
 - **Ratings:** decide with the owner whether the area is reviewed or stays on the formula; add its
   known roads (`fixtures/known-roads/`).
 

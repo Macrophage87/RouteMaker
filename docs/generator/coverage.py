@@ -30,7 +30,11 @@ LEVELS = [
     (4, "Live updates", f'Closures found automatically {c("rm_closure_agent")}, and live train and bus times.'),
 ]
 
+# Their bus agencies, and the Tide, came with v0.53.0 (the owner, 2026-12-27: "add every transit
+# system and bikeshare with the map").
+_TRANSIT_IN = next_release("0.53.0", 1, 2)
 _LIVE_SOON = next_release("0.48.0", "", " Live arrivals where the agency publishes them.")
+_LIVE_TOO = next_release("0.53.0", "", " Live arrivals where the agency publishes them.")
 
 # `also` is what an area has past its level; `gaps`, what is missing within it. At level 0, `planned`
 # has no build of its map yet; the others are next.
@@ -52,7 +56,7 @@ AREAS = [
     {
         "key": "western-md-pittsburgh", "level": 2, "name": "Western Maryland and Pittsburgh",
         "also": f"Closures from trail, park and road agency pages.{_LIVE_SOON}",
-        "gaps": "Junctions are estimated. No buses in Morgantown.",
+        "gaps": next_release("0.53.0", "Junctions are estimated. No buses in Morgantown.", "Junctions are estimated. Few buses in Morgantown."),
     },
     {
         "key": "southwest-florida", "level": 3, "name": "Southwest Florida",
@@ -61,21 +65,21 @@ AREAS = [
     },
     # On the map since the 2026-12-25 build (v0.52.0).
     {
-        "key": "virginia-rest", "level": 1, "name": "The rest of Virginia",
-        "also": "Closures from some park, trail and city pages.",
+        "key": "virginia-rest", "level": _TRANSIT_IN, "name": "The rest of Virginia",
+        "also": f"Closures from some park, trail and city pages.{_LIVE_TOO}",
         "gaps": "Junctions are estimated.",
     },
     {
-        "key": "west-virginia", "level": 1, "name": "The rest of West Virginia",
-        "also": "Closures from some park, trail and city pages.",
-        "gaps": "Junctions are estimated.",
+        "key": "west-virginia", "level": _TRANSIT_IN, "name": "The rest of West Virginia",
+        "also": f"Closures from some park, trail and city pages.{_LIVE_TOO}",
+        "gaps": "Junctions are estimated." + next_release("0.53.0", "", " No buses in Wheeling, Weirton or Summersville."),
     },
     {
-        "key": "maryland-delaware", "level": 1, "name": "Delaware, Maryland's Eastern Shore and southern St. Mary's County",
-        "also": "Closures from some park and city pages, Maryland's and Delaware's work zones, and Maryland's Road Closure Reporter.",
-        "gaps": "Junctions are estimated.",
+        "key": "maryland-delaware", "level": _TRANSIT_IN, "name": "Delaware, Maryland's Eastern Shore and southern St. Mary's County",
+        "also": "Closures from some park and city pages, Maryland's and Delaware's work zones, and Maryland's Road Closure Reporter." + _LIVE_TOO,
+        "gaps": "Junctions are estimated." + next_release("0.53.0", "", " No live times for DART buses."),
     },
-    # Pennsylvania to Maine in four parts, in this order (the owner, 2026-12-24); each goes on at level 1.
+    # Pennsylvania to Maine in four parts, in this order (the owner, 2026-12-24); each goes on at level 2.
     {"key": "pennsylvania-south-jersey", "level": 0, "planned": True, "name": "Philadelphia, the rest of southern and western Pennsylvania, and South Jersey"},
     {"key": "new-york-city", "level": 0, "planned": True, "name": "New York City, Long Island and North Jersey"},
     {"key": "new-england", "level": 0, "planned": True, "name": "New England and the lower Hudson Valley"},
@@ -150,7 +154,7 @@ NOW = f"""<h2 id="areas">Today and planned</h2>{OPEN}
 """
 
 LATER = f"""<h2 id="long-term">The long-term map</h2>{OPEN}
-<p>The plan is the lower 48 states, in {len(PIECES)} pieces: level 1 in as many places as possible first, then more
+<p>The plan is the lower 48 states, in {len(PIECES)} pieces: level 2 in as many places as possible first, then more
 where it's warranted. There are no dates, and no set order after the areas marked planned.</p>
 {fig.long_term(AREAS, PIECES)}
 <details class="more"><summary>More: how levels and pieces are decided</summary>

@@ -781,11 +781,13 @@ def test_dc_to_baltimore_takes_marc_with_the_bike(schedule) -> None:
     assert [(leg.system, leg.lines) for leg in transit_legs(best)] == [("MARC", ("Penn Line",))]
     out = transit.block(plan, schedule)
     assert out["credits"] == ["MDOT MTA GTFS (scheduled times)"]
-    assert any(n == "MARC: ride in the car marked for bikes." for n in out["notes"])
+    assert any(
+        n == "MARC: bring two bungee cords; ride in a car marked for bikes." for n in out["notes"]
+    )
     assert transit.SCHEDULED_WORDS in out["notes"]
     # Each note's kind, so the app never reads a sentence to know what it is about.
     kinds = dict(zip(out["notes"], out["note_kinds"], strict=True))
-    assert kinds["MARC: ride in the car marked for bikes."] == "rule"
+    assert kinds["MARC: bring two bungee cords; ride in a car marked for bikes."] == "rule"
     assert kinds[transit.SCHEDULED_WORDS] == "times"
     # Each rule is said once, however many legs ride that system.
     assert len(out["notes"]) == len(set(out["notes"]))
