@@ -13,6 +13,7 @@ import CREDITS_DATA from "./credits.json" with { type: "json" };
 import { protocolUrl } from "./stressProtocol.ts";
 import { refreshTiles, revSuffix } from "./tileRev.ts";
 import { t } from "./i18n.ts";
+import { SEA_NAME_SOURCE_ID, seaNameSource } from "./seaNames.ts";
 
 export const BASEMAP_SOURCE_ID = "protomaps";
 
@@ -108,6 +109,7 @@ export function buildStyle(origin: string, basemapLayers: readonly unknown[], fl
         // Stated, because the archive's own attribution names only OSM.
         attribution: BASEMAP.attribution,
       },
+      [SEA_NAME_SOURCE_ID]: seaNameSource(),
     },
     layers: [...basemapLayers],
   };

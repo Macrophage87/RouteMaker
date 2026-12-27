@@ -34,8 +34,10 @@ station_information, station_status (with `num_ebikes_available`,
 `num_bikes_disabled`, `num_docks_disabled` and `last_reported`),
 free_bike_status (every free bike `electric_bike`), system_pricing_plans (one
 plan, the e-bike single ride), system_alerts. It publishes no
-`geofencing_zones`, and its pricing plan carries no out-of-dock fee. Both are
-handled as absent, never guessed (`core.bikeshare`).
+`geofencing_zones`, and its pricing plan carries no out-of-dock fee. The fee is
+handled as absent, never guessed, and whether an e-bike may end outside a dock is
+a fact about the system (`System.outside_docks`), never read from its zones
+(`core.bikeshare`).
 """
 
 from __future__ import annotations
@@ -50,15 +52,17 @@ import time
 import urllib.error
 import urllib.parse
 import urllib.request
+import zlib
 from collections.abc import Callable, Iterator
 from concurrent.futures import ThreadPoolExecutor
 from concurrent.futures import TimeoutError as FutureTimeout
 from contextlib import contextmanager
 from dataclasses import dataclass, field, replace
 from decimal import Decimal, InvalidOperation
+from pathlib import Path
 from typing import Any, Protocol
 
-from . import feed_sense
+from . import feed_sense, presets
 
 logger = logging.getLogger(__name__)
 
@@ -111,6 +115,37 @@ TYPES_FEED = "vehicle_types"
 # citation of (the official GBFS feed, operated by Lyft, under its data licence) is
 # in docs/OPERATIONS.md and docs/DEVELOPMENT.md, not on the map.
 CREDIT = "Capital Bikeshare"
+
+
+BOTH_BIKES = frozenset({presets.BIKE_CLASSIC, presets.BIKE_EBIKE})
+
+
+@dataclass(frozen=True)
+class System:
+    """What a plan says of the bikeshare system its docks are from (`core.micromobility`)."""
+
+    name: str = CREDIT
+    credit: str = CREDIT  # the source citation (OWNER-DECISIONS 301)
+    # False: we have no counts of it (its docks are a list of places), so none are ever expected.
+    counts: bool = True
+    # Its own page on where an e-bike may be left (OWNER-DECISIONS 305), where it has one.
+    ebike_page: str | None = None
+    id: str = "cabi"  # the operator's (`core.micromobility.OPERATORS`)
+    # The kinds of bike it has. Both where that is not known, so neither is refused.
+    bikes: frozenset[str] = BOTH_BIKES
+    # Its own rules let an e-bike end outside a dock. Never inferred from its feeds: POGOH lists an
+    # empty `geofencing_zones`, and its bikes go back to a dock.
+    outside_docks: bool = False
+
+    def cited_after(self, sources: list[str]) -> list[str]:
+        """The sources with this system's citation, once: docks from OpenStreetMap need no second
+        one beside the map's own."""
+        return sources if any(self.credit in s for s in sources) else [*sources, self.credit]
+
+
+CAPITAL_BIKESHARE = System(
+    ebike_page="https://capitalbikeshare.com/how-it-works/ebike", outside_docks=True
+)
 
 
 class Unavailable(Exception):
@@ -208,7 +243,7 @@ class StationStatus:
     last_reported: int | None = None
     # False where the feed gives no `num_ebikes_available` and its vehicle types could not be
     # read either: `ebikes` (0) is then not a count, and the map says the e-bikes are unknown
-    # (core.micromobility.docks_in). Routing reads Capital Bikeshare, which publishes the count.
+    # (core.micromobility.docks_in). Every system routing uses publishes the count or its types.
     ebikes_known: bool = True
 
     @property
@@ -266,7 +301,7 @@ class Zones:
             if _bars_ending(rule):
                 return False
         for rings, rules in self.polygons:
-            if _in_polygon(lon, lat, rings) and any(_bars_ending(rule) for rule in rules):
+            if in_polygon(lon, lat, rings) and any(_bars_ending(rule) for rule in rules):
                 return False
         return True
 
@@ -287,7 +322,7 @@ def _in_ring(lon: float, lat: float, ring: tuple[tuple[float, float], ...]) -> b
     return inside
 
 
-def _in_polygon(lon: float, lat: float, rings: tuple[tuple[tuple[float, float], ...], ...]) -> bool:
+def in_polygon(lon: float, lat: float, rings: tuple[tuple[tuple[float, float], ...], ...]) -> bool:
     if not rings or not _in_ring(lon, lat, rings[0]):
         return False
     return not any(_in_ring(lon, lat, hole) for hole in rings[1:])
@@ -406,6 +441,17 @@ def parse_vehicle_types(doc) -> dict[str, tuple[str, str]] | None:
 ELECTRIC_PROPULSION = frozenset({"electric_assist", "electric"})
 
 
+def _bcycle_counts(item: dict) -> tuple[int, int] | None:
+    """(bikes, e-bikes) at a BCycle dock (Indego's), from its own `num_bikes_available_types`
+    ({"classic": 1, "smart": 0, "electric": 5}), a field GBFS does not have. None: not there."""
+    listed = item.get("num_bikes_available_types")
+    if "num_ebikes_available" in item or not isinstance(listed, dict):
+        return None
+    if "electric" not in listed:
+        return None
+    return _count(item.get("num_bikes_available")), _count(listed["electric"])
+
+
 def _typed_counts(item: dict, types: dict[str, tuple[str, str]]) -> tuple[int, int] | None:
     """(bicycles, electric bicycles) at a GBFS 2.x dock from `vehicle_types_available`, where
     the feed gives no `num_ebikes_available` and its vehicle types are known. A vehicle of
@@ -434,7 +480,7 @@ def parse_status(doc, types: dict[str, tuple[str, str]] | None = None) -> dict[s
     for item in _doc_list(doc, "stations"):
         if not isinstance(item, dict) or not isinstance(item.get("station_id"), str):
             continue
-        typed = _typed_counts(item, types or {})
+        typed = _bcycle_counts(item) or _typed_counts(item, types or {})
         published = "num_ebikes_available" in item
         status[item["station_id"]] = StationStatus(
             station_id=item["station_id"],
@@ -589,6 +635,8 @@ class Snapshot:
     # When the feeds were read, in epoch seconds (the wall clock): what a station's
     # `last_reported` is measured against. None: not judged (a snapshot built by hand).
     as_of: float | None = None
+    # Whose docks these are. One snapshot holds one system's, so a ride never crosses two.
+    system: System = CAPITAL_BIKESHARE
 
     def reporting_stale(self, status: StationStatus) -> bool:
         """Whether the station has not reported for `STATION_STALE_S` (OWNER-DECISIONS 466:
@@ -662,16 +710,33 @@ class SharedStore(Protocol):
 
 
 class DatabaseStore:
-    """The shared copy in PostgreSQL: one row of `core.models.BikeshareFeedCache`, replaced
-    at every refresh. The turn to refresh is a session advisory lock, so only one worker
-    reads the operator's feeds however many are running."""
+    """The shared copy in PostgreSQL: one row of `core.models.BikeshareFeedCache` per operator,
+    replaced at every refresh. The turn to refresh is a session advisory lock, one per operator
+    too, so only one worker reads an operator's feeds however many are running."""
 
     LOCK_KEY = 0x62696B65  # "bike"
+
+    def __init__(self, key: str | None = None, lock_key: int = LOCK_KEY) -> None:
+        # Capital Bikeshare's row and lock by default (`BikeshareFeedCache.CURRENT`).
+        self._key = key
+        self._lock_key = lock_key
+
+    @classmethod
+    def of(cls, operator_id: str) -> DatabaseStore:
+        """Another operator's row and lock (`core.micromobility`)."""
+        key = f"gbfs-{operator_id}"
+        return cls(key, zlib.crc32(key.encode()))
+
+    @property
+    def key(self) -> str:
+        from .models import BikeshareFeedCache
+
+        return self._key or BikeshareFeedCache.CURRENT
 
     def load(self) -> Stored | None:
         from .models import BikeshareFeedCache
 
-        row = BikeshareFeedCache.objects.filter(key=BikeshareFeedCache.CURRENT).first()
+        row = BikeshareFeedCache.objects.filter(key=self.key).first()
         if row is None:
             return None
         payload = row.payload if isinstance(row.payload, dict) else {}
@@ -690,7 +755,7 @@ class DatabaseStore:
         from .models import BikeshareFeedCache
 
         BikeshareFeedCache.objects.update_or_create(
-            key=BikeshareFeedCache.CURRENT,
+            key=self.key,
             defaults={
                 "payload": {
                     "docs": stored.docs,
@@ -712,7 +777,7 @@ class DatabaseStore:
         from .models import BikeshareFeedCache
 
         BikeshareFeedCache.objects.update_or_create(
-            key=BikeshareFeedCache.CURRENT,
+            key=self.key,
             defaults={"failed_at": datetime.fromtimestamp(wall, UTC)},
         )
 
@@ -721,14 +786,14 @@ class DatabaseStore:
         from django.db import connection
 
         with connection.cursor() as cursor:
-            cursor.execute("SELECT pg_try_advisory_lock(%s)", [self.LOCK_KEY])
+            cursor.execute("SELECT pg_try_advisory_lock(%s)", [self._lock_key])
             got = bool(cursor.fetchone()[0])
         try:
             yield got
         finally:
             if got:
                 with connection.cursor() as cursor:
-                    cursor.execute("SELECT pg_advisory_unlock(%s)", [self.LOCK_KEY])
+                    cursor.execute("SELECT pg_advisory_unlock(%s)", [self._lock_key])
 
 
 class Gbfs:
@@ -748,9 +813,15 @@ class Gbfs:
         wall: Callable[[], float] = time.time,
         sleep: Callable[[float], None] = time.sleep,
         allowed: Callable[[str], bool] = allowed_url,
+        system: System = CAPITAL_BIKESHARE,
+        area: tuple[float, float, float, float] | None = None,
     ) -> None:
         self._fetch = fetch
         self._allowed = allowed
+        self._system = system
+        # A station outside this box (west, south, east, north) is not a dock of the system's:
+        # Indego lists an event at a made-up place. None: every station is kept.
+        self._area = area
         self._clock = clock
         self._wall = wall
         self._sleep = sleep
@@ -944,6 +1015,13 @@ class Gbfs:
                 continue
             results[name] = parsed
         stations = results.get(REQUIRED_FEED)
+        if stations and self._area is not None:
+            west, south, east, north = self._area
+            stations = [
+                s
+                for s in stations  # type: ignore[attr-defined]
+                if west <= s.lon <= east and south <= s.lat <= north
+            ]
         if not stations:
             raise Unavailable("station_information could not be read")
         return Snapshot(
@@ -957,8 +1035,36 @@ class Gbfs:
             unlisted=frozenset(unlisted),
             failed=frozenset(failed - {REQUIRED_FEED}),
             as_of=as_of,
+            system=self._system,
         )
 
 
 # The one cache of the process, which the API reads; its copy is shared by every worker.
 client = Gbfs(store=DatabaseStore())
+
+
+class StationFile:
+    """The docks of an operator with no feed we may use, from a file in the repository
+    (`scripts/build_bikeshare_docks.py`): where they are and nothing more. `snapshot()` answers as
+    `Gbfs`'s does, with every count unknown."""
+
+    def __init__(self, path: Path, system: System) -> None:
+        self._path = path
+        self._system = system
+        self._snapshot: Snapshot | None = None
+
+    def snapshot(self) -> Snapshot:
+        if self._snapshot is None:
+            try:
+                stations = parse_stations({"data": json.loads(self._path.read_text("utf-8"))})
+            except (OSError, ValueError) as error:
+                raise Unavailable(f"{self._path.name} could not be read") from error
+            if not stations:
+                raise Unavailable(f"{self._path.name} lists no docks")
+            self._snapshot = Snapshot(
+                fetched_at=0.0,
+                stations=stations,
+                unlisted=frozenset(OPTIONAL_FEEDS),
+                system=self._system,
+            )
+        return self._snapshot

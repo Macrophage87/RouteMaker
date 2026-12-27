@@ -13,7 +13,7 @@ from pathlib import Path
 
 import pytest
 
-from core import bikeshare, gbfs, presets, transit
+from core import bikeshare, gbfs, micromobility, no_parking, presets, routing, transit
 from core.bikeshare import ENDING_DOCK, ENDING_OUTSIDE, NoBikeshare, WalkLeg
 from routemaker import lang
 
@@ -114,12 +114,11 @@ class FakeServices:
         }
 
 
-def run(origin, dest, bike="classic", ending=ENDING_DOCK, snap=None, services=None):
+def run(origin, dest, bike="classic", ending=ENDING_DOCK, snap=None, services=None, **pins):
     services = services or FakeServices(ride_speed_kmh=presets.BIKESHARE_BIKES[bike].speed_kmh)
     snap = snap or snapshot()
-    body = bikeshare.plan(
-        origin, dest, bike, ending, snap, services, presets.BIKESHARE_BIKES[bike].speed_kmh
-    )
+    speed = presets.BIKESHARE_BIKES[bike].speed_kmh
+    body = bikeshare.plan(origin, dest, bike, ending, snap, services, speed, **pins)
     return body, services
 
 
@@ -457,81 +456,126 @@ def test_without_the_free_bike_feed_only_docks_are_considered_and_it_says_so() -
 # --- E-bike endings (244) ----------------------------------------------------------
 
 
-def test_with_no_zone_data_only_a_dock_ending_is_offered() -> None:
-    body, services = run(UNION, DUPONT, bike="ebike")
-    plan = body["bikeshare"]
-    kinds = {e["kind"]: e for e in plan["endings"]}
-    assert kinds["dock"]["offered"] and kinds["dock"]["chosen"]
-    assert (
-        not kinds["outside_dock"]["offered"] and kinds["outside_dock"]["reason"] == "no_zone_data"
+# By the shops west of Dupont Circle: near its docks, and in none of DC's no-parking zones. The
+# circle itself (DUPONT) is one.
+NEAR_DUPONT = [-77.0460, 38.9105]
+NO_ZONES = gbfs.parse_zones(
+    {"data": {"geofencing_zones": {"type": "FeatureCollection", "features": []}}}
+)
+POGOH_SYSTEM = micromobility.BY_ID["pogoh"].system
+PAGE = "https://capitalbikeshare.com/how-it-works/ebike"
+
+
+def outside_of(plan: dict) -> dict:
+    return next(e for e in plan["endings"] if e["kind"] == "outside_dock")
+
+
+def fee_plans(price: str) -> list[gbfs.PricingPlan]:
+    return gbfs.parse_pricing(
+        {"data": {"plans": [{"plan_id": "x", "name": "Out of dock fee", "price": price}]}}
     )
-    text = kinds["outside_dock"]["reason_text"]
-    assert "no-parking zones aren't published" in text
-    assert text.endswith("https://capitalbikeshare.com/how-it-works/ebike")
-    assert plan["ending"] == "dock"
 
 
-def test_an_outside_ending_asked_for_without_zone_data_falls_back_to_a_dock_with_a_note() -> None:
-    body, services = run(UNION, DUPONT, bike="ebike", ending=ENDING_OUTSIDE)
-    plan = body["bikeshare"]
-    assert plan["ending"] == "dock" and plan["end"]["kind"] == "dock"
-    assert any("isn't offered" in n and "The plan ends at a dock." in n for n in plan["notes"])
-    assert services.rides[0][1] != DUPONT  # never the destination itself
+def test_only_capital_bikeshare_lets_an_ebike_end_outside_a_dock() -> None:
+    assert [o.id for o in micromobility.OPERATORS if o.outside_docks] == ["cabi"]
+    assert [o.id for o in micromobility.OPERATORS if o.system.outside_docks] == ["cabi"]
 
 
-def test_with_zones_the_destination_outside_a_dock_is_offered_with_its_fee_from_the_feed() -> None:
-    zones = gbfs.parse_zones(
-        {"data": {"geofencing_zones": {"type": "FeatureCollection", "features": []}}}
+def test_an_outside_ending_is_offered_beside_the_dock_which_stays_the_default() -> None:
+    plan = run(UNION, NEAR_DUPONT, bike="ebike")[0]["bikeshare"]
+    dock = next(e for e in plan["endings"] if e["kind"] == "dock")
+    assert plan["ending"] == "dock" and dock["chosen"] and not outside_of(plan)["chosen"]
+    assert outside_of(plan)["offered"] and outside_of(plan)["fee"] is None
+    assert outside_of(plan)["text"] == (
+        "Extra fee. Lock it to a public bike rack. Check the Capital Bikeshare app for shaded "
+        f"no-parking areas. {PAGE}"
     )
-    pricing = gbfs.parse_pricing(
-        {
-            "data": {
-                "plans": [
-                    {
-                        "plan_id": "EBIKE_SINGLE_RIDE",
-                        "name": "EBIKE SINGLE RIDE",
-                        "price": "1.00",
-                        "description": "$1.00 unlock",
-                    },
-                    {
-                        "plan_id": "OUT_OF_DOCK",
-                        "name": "Out-of-dock parking fee",
-                        "price": "7.25",
-                        "currency": "USD",
-                        "description": "Leaving an e-bike outside a dock costs $7.25.",
-                    },
-                ]
-            }
-        }
-    )
-    snap = snapshot(zones=zones, pricing=pricing)
-    body, services = run(UNION, DUPONT, bike="ebike", ending=ENDING_OUTSIDE, snap=snap)
+    assert "outside" not in plan["note_kinds"]
+
+
+def test_the_outside_ending_is_the_last_option_and_from_a_dock() -> None:
+    # A free e-bike by the rider starts the plan; it has no id, so the outside option has a dock's.
+    snap = snapshot(free_bikes=free(UNION[0] + 0.0001, UNION[1]))
+    for free_start, plan in (
+        (False, run(UNION, NEAR_DUPONT, bike="ebike")[0]["bikeshare"]),
+        (True, run(UNION, NEAR_DUPONT, bike="ebike", snap=snap)[0]["bikeshare"]),
+    ):
+        assert (plan["start"]["kind"] == "free_bike") is free_start
+        options = plan["options"]
+        assert [o["ending"] for o in options[:-1]] == ["dock"] * (len(options) - 1)
+        assert options[0]["chosen"] and len(options) <= bikeshare.OPTION_COUNT + 1
+        last = options[-1]
+        assert last["ending"] == "outside_dock" and not last["chosen"]
+        assert last["pickup_station"] and last["dropoff_station"] is None
+        assert last["dropoff"]["kind"] == "outside_dock" and last["dropoff"]["walk_m"] == 0
+        assert "for an extra fee" in last["text"]
+        assert [o["rank"] for o in options] == list(range(1, len(options) + 1))
+
+
+def test_an_option_asked_for_again_lists_that_pair_alone() -> None:
+    options = run(UNION, NEAR_DUPONT, bike="ebike")[0]["bikeshare"]["options"]
+    for option in (options[0], options[-1]):
+        again = run(
+            UNION,
+            NEAR_DUPONT,
+            bike="ebike",
+            ending=option["ending"],
+            pickup_station=option["pickup_station"],
+            dropoff_station=option["dropoff_station"],
+        )[0]["bikeshare"]
+        assert len(again["options"]) == 1 and again["ending"] == option["ending"]
+        assert again["options"][0]["pickup_station"] == option["pickup_station"]
+
+
+def test_an_outside_ending_goes_to_the_destination_and_says_what_to_know() -> None:
+    body, services = run(UNION, NEAR_DUPONT, bike="ebike", ending=ENDING_OUTSIDE)
     plan = body["bikeshare"]
     assert plan["ending"] == "outside_dock" and plan["end"]["kind"] == "outside_dock"
     assert plan["walk_end"] is None
-    assert services.rides[0][1] == DUPONT  # the ride goes to the destination
-    outside = next(e for e in plan["endings"] if e["kind"] == "outside_dock")
-    assert outside["offered"] and outside["chosen"]
-    # The fee is whatever the feed says, never a built-in figure.
-    assert outside["fee"]["price"] == "7.25" and "7.25" in outside["fee_text"]
+    assert services.rides[0][1] == NEAR_DUPONT  # the ride goes to the destination
+    assert plan["note_kinds"][0] == "outside"
+    assert plan["notes"][0].startswith("Extra fee. Lock it to a public bike rack.")
     assert any("leave the e-bike there, outside a dock" in s["text"] for s in plan["steps"])
-    # And the dock ending is still on offer beside it.
+    # And the dock ending is still on offer beside it, as the last option.
     assert next(e for e in plan["endings"] if e["kind"] == "dock")["offered"]
+    assert plan["options"][-1]["ending"] == "dock" and plan["options"][-1]["dropoff_station"]
 
 
-def test_the_fee_is_never_hard_coded() -> None:
-    zones = gbfs.parse_zones(
-        {"data": {"geofencing_zones": {"type": "FeatureCollection", "features": []}}}
-    )
+@pytest.mark.parametrize("error", [routing.RouterUnavailable, routing.DeadlineExceeded])
+def test_a_walk_the_router_does_not_answer_costs_the_dock_option_never_the_plan(error) -> None:
+    class Slow(FakeServices):
+        def walk(self, a, b):
+            if b == NEAR_DUPONT and a != UNION:
+                raise error("no answer in time")
+            return super().walk(a, b)
+
+    plan = run(UNION, NEAR_DUPONT, bike="ebike", ending=ENDING_OUTSIDE, services=Slow())[0]
+    assert plan["bikeshare"]["ending"] == "outside_dock"
+    assert {o["ending"] for o in plan["bikeshare"]["options"]} == {"outside_dock"}
+
+
+def test_a_listed_but_empty_zone_feed_never_lets_a_docks_only_system_end_outside() -> None:
+    """POGOH's feed lists `geofencing_zones` with no features (2026-12-27), and its bikes go back
+    to a station."""
+    assert NO_ZONES is not None and NO_ZONES.allows_ending(*NEAR_DUPONT)
+    snap = snapshot(zones=NO_ZONES, system=POGOH_SYSTEM)
+    for ending in (ENDING_DOCK, ENDING_OUTSIDE):
+        body, services = run(UNION, NEAR_DUPONT, bike="ebike", ending=ending, snap=snap)
+        plan = body["bikeshare"]
+        assert not outside_of(plan)["offered"] and outside_of(plan)["reason"] == "docks_only"
+        assert plan["ending"] == "dock" and plan["end"]["kind"] == "dock"
+        assert {o["ending"] for o in plan["options"]} == {"dock"}
+        assert services.rides[0][1] != NEAR_DUPONT
+        said = "POGOH bikes are returned to a dock."
+        assert (said in plan["notes"]) is (ending == ENDING_OUTSIDE)
+
+
+def test_the_fee_is_the_feeds_and_never_hard_coded() -> None:
     for price in ("3.10", "12.00"):
-        pricing = gbfs.parse_pricing(
-            {"data": {"plans": [{"plan_id": "x", "name": "Out of dock fee", "price": price}]}}
-        )
-        plan = run(UNION, DUPONT, bike="ebike", snap=snapshot(zones=zones, pricing=pricing))[0][
-            "bikeshare"
-        ]
-        outside = next(e for e in plan["endings"] if e["kind"] == "outside_dock")
+        snap = snapshot(pricing=fee_plans(price))
+        outside = outside_of(run(UNION, NEAR_DUPONT, bike="ebike", snap=snap)[0]["bikeshare"])
         assert outside["fee"]["price"] == price
+        assert outside["fee_text"] == f"Extra fee: {price} USD."
     # And no money figure is written into the planner's own text.
     source = Path(bikeshare.__file__).read_text()
     assert "$" not in source
@@ -539,56 +583,50 @@ def test_the_fee_is_never_hard_coded() -> None:
         assert literal not in source, literal
 
 
-def test_with_zones_but_no_fee_plan_the_fee_is_said_to_be_unstated() -> None:
-    zones = gbfs.parse_zones(
-        {"data": {"geofencing_zones": {"type": "FeatureCollection", "features": []}}}
-    )
-    plan = run(UNION, DUPONT, bike="ebike", ending=ENDING_OUTSIDE, snap=snapshot(zones=zones))[0][
-        "bikeshare"
-    ]
-    outside = next(e for e in plan["endings"] if e["kind"] == "outside_dock")
-    assert outside["offered"] and outside["fee"] is None
-    assert "does not state the out-of-dock fee" in outside["fee_text"]
-
-
-def test_never_outside_a_dock_in_a_no_parking_zone() -> None:
-    zones = gbfs.parse_zones(ZONE_ALL_SQUARE)
-    dest = [-77.0436, 38.9096]  # inside the square
-    assert zones is not None and not zones.allows_ending(*dest)
-    body, services = run(
-        UNION, dest, bike="ebike", ending=ENDING_OUTSIDE, snap=snapshot(zones=zones)
-    )
+def test_never_outside_a_dock_in_dcs_no_parking_zone() -> None:
+    assert no_parking.in_zone(*DUPONT) and not no_parking.in_zone(*NEAR_DUPONT)
+    body, services = run(UNION, DUPONT, bike="ebike", ending=ENDING_OUTSIDE)
     plan = body["bikeshare"]
-    outside = next(e for e in plan["endings"] if e["kind"] == "outside_dock")
-    assert not outside["offered"] and outside["reason"] == "no_parking_zone"
+    assert not outside_of(plan)["offered"] and outside_of(plan)["reason"] == "no_parking_zone"
     assert plan["ending"] == "dock" and plan["end"]["kind"] == "dock"
-    assert services.rides[0][1] != dest
-    assert any("destination is in a zone" in n for n in plan["notes"])
+    assert services.rides[0][1] != DUPONT
+    said = "Your destination is in a no-parking area for e-bikes, so end at a dock."
+    assert plan["notes"][0] == said and plan["note_kinds"][0] == "outside"
+    assert {o["ending"] for o in plan["options"]} == {"dock"}
 
 
-def test_just_outside_the_zone_is_offered() -> None:
+def test_never_outside_a_dock_in_a_zone_the_operators_own_feed_bars() -> None:
     zones = gbfs.parse_zones(ZONE_ALL_SQUARE)
-    plan = run(UNION, [-77.0300, 38.9096], bike="ebike", snap=snapshot(zones=zones))[0]["bikeshare"]
-    assert next(e for e in plan["endings"] if e["kind"] == "outside_dock")["offered"]
+    inside, clear = [-77.0445, 38.9096], [-77.0320, 38.9070]
+    assert zones is not None and not zones.allows_ending(*inside) and zones.allows_ending(*clear)
+    assert not no_parking.in_zone(*inside) and not no_parking.in_zone(*clear)
+    for dest, offered in ((inside, False), (clear, True)):
+        plan = run(UNION, dest, bike="ebike", snap=snapshot(zones=zones))[0]["bikeshare"]
+        assert outside_of(plan)["offered"] is offered
 
 
-def test_zones_that_could_not_be_read_are_not_guessed() -> None:
-    snap = snapshot(zones=None, failed=frozenset({"geofencing_zones"}), unlisted=frozenset())
-    plan = run(UNION, DUPONT, bike="ebike", ending=ENDING_OUTSIDE, snap=snap)[0]["bikeshare"]
-    outside = next(e for e in plan["endings"] if e["kind"] == "outside_dock")
-    assert not outside["offered"] and outside["reason"] == "zones_unreadable"
+def test_never_outside_a_dock_far_from_the_docks() -> None:
+    far = min(
+        ([DUPONT[0] - d / 1000, DUPONT[1] + d / 1000] for d in range(1, 60)),
+        key=lambda p: abs(min(_metres(p, s) for s in STATIONS) - 1200),
+    )
+    plan = run(UNION, far, bike="ebike", ending=ENDING_OUTSIDE)[0]["bikeshare"]
+    assert not outside_of(plan)["offered"] and outside_of(plan)["reason"] == "far_from_docks"
     assert plan["ending"] == "dock"
+    assert plan["notes"][0] == (
+        "Your destination may be outside the Capital Bikeshare service area, so end at a dock."
+    )
+
+
+def _metres(point: list[float], station: gbfs.Station) -> float:
+    return bikeshare._distance(point, [station.lon, station.lat])
 
 
 def test_a_classic_bike_ends_at_a_dock_and_lists_no_outside_ending() -> None:
-    zones = gbfs.parse_zones(
-        {"data": {"geofencing_zones": {"type": "FeatureCollection", "features": []}}}
-    )
-    plan = run(UNION, DUPONT, bike="classic", ending=ENDING_OUTSIDE, snap=snapshot(zones=zones))[0][
-        "bikeshare"
-    ]
+    plan = run(UNION, NEAR_DUPONT, bike="classic", ending=ENDING_OUTSIDE)[0]["bikeshare"]
     assert plan["ending"] == "dock"
     assert [e["kind"] for e in plan["endings"]] == ["dock"]
+    assert {o["ending"] for o in plan["options"]} == {"dock"}
 
 
 def test_the_dock_ending_names_the_walk() -> None:
@@ -714,17 +752,3 @@ def test_the_nearest_free_floating_bikes_are_the_ones_considered() -> None:
     plan = run(east(0), east(4000), bike="ebike", snap=snap)[0]["bikeshare"]
     assert plan["start"]["kind"] == "free_bike"
     assert plan["start"]["lon"] == pytest.approx(east(60)[0], abs=1e-5)
-
-
-def test_a_dock_ending_asked_for_is_not_changed_to_outside_where_zones_allow_it() -> None:
-    zones = gbfs.parse_zones(
-        {"data": {"geofencing_zones": {"type": "FeatureCollection", "features": []}}}
-    )
-    body, services = run(
-        UNION, DUPONT, bike="ebike", ending=ENDING_DOCK, snap=snapshot(zones=zones)
-    )
-    plan = body["bikeshare"]
-    assert plan["ending"] == "dock" and plan["end"]["kind"] == "dock"
-    assert services.rides[0][1] != DUPONT
-    outside = next(e for e in plan["endings"] if e["kind"] == "outside_dock")
-    assert outside["offered"] and not outside["chosen"]

@@ -268,7 +268,7 @@ def test_bundled_file_is_well_formed(monkeypatch):
     monkeypatch.setenv(
         "RM_COVERAGE_AREAS",
         "dc-baltimore,virginia,western-md-pittsburgh,southwest-florida,"
-        "virginia-rest,west-virginia,maryland-delaware",
+        "virginia-rest,west-virginia,maryland-delaware,pennsylvania-south-jersey",
     )
     doc = json.loads(mod.OUT.read_text())
     assert doc["source"] == mod.SOURCE

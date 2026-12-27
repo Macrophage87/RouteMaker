@@ -1235,6 +1235,44 @@ def test_a_wvdoh_road_layer_with_z_and_m_installs_the_blocks_of_its_flat_version
     assert module.roadway_rows(None, None, wvdoh=[measured]) == expected
 
 
+def test_fdots_layers_and_bike_lane_sides_are_installed_as_layers_of_their_own(tmp_path) -> None:
+    """They share one centerline, so in one contest a road took its lanes and lost its speed."""
+    paths = []
+    for name, records in (
+        ("speed", [{"ROAD_SIDE": "C", "SPEED": 45}]),
+        ("lanes", [{"ROAD_SIDE": "L", "LANE_CNT": 2}, {"ROAD_SIDE": "R", "LANE_CNT": 2}]),
+        ("bike", [{"ROAD_SIDE": s, "DESCR": "DESIGNATED"} for s in "LR"]),
+    ):
+        path = tmp_path / f"fdot-{name}.geojson"
+        path.write_text(
+            json.dumps(
+                geojson(
+                    [
+                        {
+                            "type": "Feature",
+                            "properties": {"FID": n, "ROADWAY": "12000597", **record},
+                            "geometry": {
+                                "type": "LineString",
+                                "coordinates": [[-81.7884, 26.4313], [-81.7887, 26.4513]],
+                            },
+                        }
+                        for n, record in enumerate(records)
+                    ]
+                )
+            )
+        )
+        paths.append(path)
+    rows = install_module().roadway_rows(None, None, fdot=paths)
+    assert [row["layer"] for row in rows] == [
+        "fdot-speed",
+        "fdot-lanes",
+        "fdot-lanes",
+        "fdot-bike-l",
+        "fdot-bike-r",
+    ]
+    assert len({row["id"] for row in rows}) == len(rows)
+
+
 def county(name: str, statefp: str, west: float, south: float, side: float = 0.5) -> dict:
     ring = [
         [west, south],

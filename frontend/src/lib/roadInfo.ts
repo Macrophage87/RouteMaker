@@ -567,8 +567,9 @@ export function shownFacts(info: SegmentInfo): RoadFact[] {
   return Array.isArray(info.facts) ? info.facts : [];
 }
 
-/** The facts in view on the card, in the order a rider needs them; the rest wait in Details and sources. */
-const CARD_FACTS = ["lanes", "speed", "traffic", "facility", "bus_lane", "bus_lane_osm", "pavement"];
+/** The facts in view on the card, in the order a rider needs them (bike lane first: the owner, 2026-12-26, "bike
+ * infrastructure needs to be a headline fact"); the rest wait in Details and sources. */
+const CARD_FACTS = ["facility", "lanes", "speed", "traffic", "bus_lane", "bus_lane_osm", "pavement", "setting"];
 export function cardFacts(info: SegmentInfo): RoadFact[] {
   return CARD_FACTS.flatMap((id) => shownFacts(info).filter((fact) => fact.id === id));
 }
@@ -576,11 +577,17 @@ export function detailFacts(info: SegmentInfo): RoadFact[] {
   return shownFacts(info).filter((fact) => !CARD_FACTS.includes(fact.id));
 }
 
+/** A way bikes may not use. A mountain-bike trail outside the routes is not one: its lines say what it is. */
+export function closedToBikes(info: SegmentInfo | null): boolean {
+  return info?.open === false && info.mtb_trail !== true;
+}
+
 /** The summary's lines on the card but the level and its why (LevelBox says those): what stops or warns a rider
- * first (`first`, over the level), then the rest, bike access leading. */
+ * first (`first`, over the level), then the rest, bike access leading. Plain "Allowed" is left to the Bike access
+ * row in Details and sources (the owner, 2026-12-26: "if they are, it's extra info"). */
 export function cardLines(info: SegmentInfo | null, rows: SummaryRow[]): { first: SummaryRow[]; rest: SummaryRow[] } {
-  const closed = info?.open === false && info.mtb_trail !== true;
-  const lines = rows.filter((r) => r.id !== "stress" && r.id !== "why");
+  const closed = closedToBikes(info);
+  const lines = rows.filter((r) => r.id !== "stress" && r.id !== "why" && !(r.id === "bikes" && r.value === "Allowed"));
   const first = lines.filter((r) => r.id === "walk" || r.id === "hazard" || (closed && r.id === "bikes"));
   const bikesFirst = (a: SummaryRow, b: SummaryRow) => Number(b.id === "bikes") - Number(a.id === "bikes");
   return { first: first.sort(bikesFirst), rest: lines.filter((r) => !first.includes(r)).sort(bikesFirst) };
@@ -596,6 +603,9 @@ export const FACT_KIND_WORDS: Record<RoadFact["kind"], string> = {
   record: t("from a record"),
   estimated: t("estimated"),
 };
+
+/** Values that already say there is no record, so "estimated" is not said beside them. */
+export const NO_RECORD_VALUES: readonly string[] = ["Not counted", "Not known"];
 
 /** The line under a fact: its source and date, "DDOT count, 2023". */
 export function factSourceLine(fact: RoadFact): string {
@@ -664,17 +674,17 @@ function stressPhrase(info: SegmentInfo): string | null {
 
 /**
  * What the live region says once the answer is in, one short sentence: "Connecticut
- * Avenue Northwest: LTS 3, for experienced cyclists." and, on a closed way, "Bikes not
- * allowed here."
+ * Avenue Northwest: LTS 3, for experienced cyclists." or, on a closed way, "Connecticut
+ * Avenue Northwest: Bikes not allowed here."
  */
 export function infoSaid(state: InfoState): string {
   if (state.kind === "loading") return "";
   if (state.kind === "error") return state.message;
   const { info } = state;
   if (!info.found) return `${NO_ROAD}.`;
+  if (closedToBikes(info)) return `${info.title}: Bikes not allowed here.`;
   const stress = stressPhrase(info);
-  const closed = info.open === false ? " Bikes not allowed here." : "";
-  return `${info.title}${stress ? `: ${stress}` : ""}.${closed}`;
+  return `${info.title}${stress ? `: ${stress}` : ""}.`;
 }
 
 /**

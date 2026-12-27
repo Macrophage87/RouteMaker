@@ -33,7 +33,7 @@ function trip(steps: object[]): RouteResponse {
 const noop = () => {};
 function card(shown: RouteResponse, { mode = "go", peek = false, onWorst = noop as (line: LonLat[]) => void, options = null as never } = {}) {
   const actions: RouteActionsProps = {
-    shown, routedPoints: [], routedLoop: false, federalRoute: [], linkNote: "", shareImage: noop,
+    shown, routedPoints: [], routedLoop: false, federalRoute: [], linkNote: "", shareImage: noop, copyEmbed: noop,
     keepShown: false, keepForOffline: async () => undefined, keeping: false, keepSpoken: { text: "", count: 0 }, downloadRoute: noop, save: null, savedNote: null,
     share: { route: noop, ride: noop, said: { text: "", count: 0 }, box: "", keep: SHARE_KEEP_DEFAULT, onKeep: null },
   };

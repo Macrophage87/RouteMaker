@@ -205,6 +205,40 @@ class TestThePlan:
         assert running.cancelled is True
         route_cache.clear()
 
+    def test_a_far_trip_with_no_calm_search_is_answered_with_its_look(
+        self,
+        client,
+        segments,  # noqa: F811
+        router,  # noqa: F811
+        held_threads,
+        monkeypatch,
+        settings,
+    ) -> None:
+        """Richmond to Williamsburg on beta (0.52): `calm_search` null, so the answer
+        named the look alone, failed its own schema and was a 500; the kept answer too."""
+        settings.ROUTE_CACHE_TTL_S = route_cache.TTL_S
+        route_cache.clear()
+        router(standard_router())
+        monkeypatch.setattr(refine, "LONG_CALM_SPAN_M", 1.0)
+        monkeypatch.setattr(ratelimit, "memory_tight", lambda: False)
+        monkeypatch.setattr(calmer_later, "calmer", lambda new, old, ctx: True)
+        real = routing.plan_onward
+        monkeypatch.setattr(
+            routing, "plan_onward", lambda *a, **k: {**real(*a, **k), "calm_search": None}
+        )
+        assert plan_asking(client).json()["calm_search"] is None
+        route_cache.clear()
+        answers = [plan_asking(client, HTTP_X_CALMER_LATER="1") for _ in range(2)]
+        assert [a.status_code for a in answers] == [200, 200]
+        first, again = (a.json()["calm_search"] for a in answers)
+        assert first["later"] and again["later"] == first["later"]
+        assert first["limited"] is None and first["rounds"] == 0
+        run_look(held_threads)
+        found = client.get(f"/api/route/calmer/{first['later']}")
+        assert found.status_code == 200 and found.json()["state"] == "found"
+        assert found.json()["route"]["calm_search"]["later"] is None
+        route_cache.clear()
+
     def test_a_calmer_route_found_is_offered_whole(
         self,
         client,
@@ -827,6 +861,70 @@ def test_a_span_looks_plan_searches_leg_by_leg(
     monkeypatch.setattr(calmer_later, "_others_routing", lambda: False)
     look.target(*look.args)
     assert searched, "the look searched the trip leg by leg"
+
+
+@db
+@pytest.mark.parametrize("tight", [False, True])
+def test_an_everyday_trip_past_the_span_gets_a_look_that_searches(
+    client,
+    segments,  # noqa: F811
+    router,  # noqa: F811
+    held_threads,
+    monkeypatch,
+    tight,
+) -> None:
+    """At stress 80 or below the answer's `calm_search` is null past 60 km: its look ran
+    the same plan and skipped the search again (found in the review of #2076)."""
+    router(standard_router())
+    monkeypatch.setattr(ratelimit, "memory_tight", lambda: tight)
+    searched: list = []
+    real_long = refine.refine_long
+    monkeypatch.setattr(
+        refine, "refine_long", lambda trip, ctx: searched.append(1) or real_long(trip, ctx)
+    )
+    body = {**good_body(), "points": spanning(70)}
+    answered = plan_asking(client, body, HTTP_X_CALMER_LATER="1")
+    assert answered.status_code == 200
+    if tight:
+        assert answered.json()["calm_search"] is None and held_threads == []
+        return
+    assert answered.json()["calm_search"]["later"]
+    assert answered.json()["calm_search"]["limited"] is None, "the app says nothing new"
+    assert searched == []
+    monkeypatch.setattr(calmer_later, "_slot", lambda until, min_s: [])
+    monkeypatch.setattr(calmer_later, "_others_routing", lambda: False)
+    run_look(held_threads)
+    assert searched, "the look searched the trip leg by leg"
+
+
+@pytest.mark.parametrize(
+    "why, long", [(None, False), ("span", True), ("long_ride", True), ("mass_ride", False)]
+)
+def test_a_far_look_is_long_only_where_the_search_was_skipped_for_length(
+    why, long, held_threads, monkeypatch
+) -> None:
+    monkeypatch.setattr(ratelimit, "memory_tight", lambda: False)
+    original = calmer_later.FollowUp()
+    original.final("standard", {"legs": []}, None, None)
+    original.unsearched["standard"] = why
+    answered = {"variant": "standard", "calm_search": None}
+    calmer_later.offer(answered, original, None, routing.clock(), far=True)
+    assert held_threads[0].args[7] is long
+
+
+@db
+@pytest.mark.parametrize("km, why", [(40, None), (70, "span"), (160, "long_ride")])
+def test_a_plan_keeps_why_its_search_did_not_run(
+    segments,  # noqa: F811
+    router,  # noqa: F811
+    km,
+    why,
+) -> None:
+    router(standard_router())
+    kept = calmer_later.FollowUp()
+    with routing.following_up(kept):
+        routing.plan(spanning(km), "default", long_ride=km > 150, dials=routing.Dials(stress=70))
+    assert set(kept.unsearched.values()) == {why}
 
 
 def test_a_look_never_offers_a_route_too_long_for_its_guard(monkeypatch) -> None:

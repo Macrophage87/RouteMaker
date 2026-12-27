@@ -23,6 +23,19 @@ read, the keys of each entry and the one-way rule are in `pipeline.climb_layer`'
 
 ## Status
 
+Written on the cloud box on 2026-12-27 by `manage.py build_climbs` (release/v0.53.0, 4136380a), from map build 20261227T015857Z (cloud run cloud-20261226-pasj; areas dc-baltimore, maryland-delaware, pennsylvania-south-jersey, southwest-florida, virginia, virginia-rest, west-virginia and western-md-pittsburgh), named from that build's extract, and taken from the run's `after-build.tar`: **75,684 climbs** (75,191 named). 34,479,960 bytes, sha256 `4c72130408c5ed5ed054712992416daa719a8b95fa1f2bf71990efa42d52036f`. It goes with that map: ship it with the swap, not before.
+
+| Category | Climbs |
+| --- | --- |
+| HC | 1 |
+| 1 | 9 |
+| 2 | 632 |
+| 3 | 4,249 |
+| 4 | 19,986 |
+| 5 | 50,807 |
+
+## Earlier file (2026-12-25)
+
 Written on the cloud box on 2026-12-25 by `manage.py build_climbs` (v0.50.0, 651e487e), from map build 20261225T141750Z (cloud run cloud-20261225-vrest; areas dc-baltimore, maryland-delaware, southwest-florida, virginia, virginia-rest, west-virginia and western-md-pittsburgh), named from that build's extract, and taken from the run's `after-build.tar`: **56,615 climbs** (56,184 named). 27,224,203 bytes, sha256 `61e990dd8cf511edc617f8efea6aa4052f90a0d0e63a8c540dc29588a031c30f`. The file of 2026-12-23 held 23,977. It goes with that map: ship it with the swap, not before.
 
 | Category | Climbs |

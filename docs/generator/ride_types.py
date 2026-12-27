@@ -42,7 +42,7 @@ Bikeshare + transit each have an e-bike ride type beside them.</li>
 <li><strong>Group:</strong> Group Ride and Mass Ride.</li>
 <li>In Go, <strong>Ride type</strong> opens the common ones on one screen; <strong>More rides</strong> has the rest, and
 <strong>Settings</strong> the sliders.</li>
-<li>Bikeshare ride types show only where Capital Bikeshare runs, and transit ones only near a stop RouteMaker has a
+<li>Bikeshare ride types show only where there is a bikeshare, and transit ones only near a stop RouteMaker has a
 timetable for, judged where the trip starts. The one you are using always shows.</li>
 </ul>
 <p class="find"><strong>Looking for something else?</strong> How the costs work: <a href="/about/routing.html">Routing</a>. The off-road ride types in depth: <a href="/about/trails.html">Mountain Bike, Mountain Goat and Gravel</a>. Big group rides: <a href="/about/mass-ride.html">Mass Ride</a>.</p>
@@ -323,8 +323,8 @@ transit) from a start and an end only {c("rm_mcp_server")}. Rebalance Ride takes
 <h3>Systems, limits and live data</h3>
 <ul>
 <li>Systems: Metro and Metrobus {c("wmata")}, MARC, Light RailLink and Metro SubwayLink {c("mta")},
-VRE {c("vre")}, Pittsburgh's light rail and inclines, and the buses of about 50 more agencies,
-Baltimore to Richmond, Pittsburgh and Southwest Florida (<a href="https://github.com/Macrophage87/RouteMaker/blob/v{VERSION}/docs/SOURCES.md#added-2026-12-18-the-bus-agencies-and-pittsburghs-rail">the list</a>). Where a system bars bikes, Own Bike + transit uses it only
+VRE {c("vre")}, Pittsburgh's light rail and inclines, Norfolk's Tide, SEPTA, PATCO and NJ TRANSIT, and the buses of about 90 more
+agencies across the map (<a href="https://github.com/Macrophage87/RouteMaker/blob/v{VERSION}/docs/SOURCES.md#transit-timetables-gtfs-and-bike-rules-transit-assist">the list</a>). Where a system bars bikes, Own Bike + transit uses it only
 on a trip that parks yours first; where an agency states no rule, the plan says "Ask the driver about bikes."</li>
 <li>On a trip leaving now, each Metro step boards the next train WMATA predicts on its line and
 direction that you can reach the station in time for. Metrobus steps on the chosen trip board their
@@ -378,8 +378,8 @@ WALK = """<h2 id="walk">Walk and Walk + transit</h2>
 <p><strong>Walk</strong> goes on foot the whole way, on sidewalks, paths and crosswalks. <strong>Walk +
 transit</strong> adds a train or bus between walks. Both take up to 3 stops and give turn-by-turn directions.</p><ul>
 <li><strong>Pace:</strong> 3 mph [4.8 km/h] on foot (our default, not measured).</li>
-<li><strong>Walk + transit</strong> walks at each end with Metro, MARC, VRE, Light RailLink, Metro SubwayLink,
-Pittsburgh's light rail, its inclines or a bus between, and walks the whole way where that is quickest or the
+<li><strong>Walk + transit</strong> walks at each end with any train, light rail, incline or bus RouteMaker has a timetable
+for between, and walks the whole way where that is quickest or the
 trip is short. Walks are said turn by turn (<a href="/about/using.html#ride">Ride</a>).
 With a train or bus, it shows the door-to-door time, with no distance or stress bar.</li>
 <li>The traffic and hills sliders are for riding, so they are not shown.</li>
@@ -863,11 +863,17 @@ TRANSIT = f"""<h2 id="transit">Bikeshare</h2>
 <text class="ts" x="10" y="412" text-anchor="start">riding, from live availability.</text>
 </svg>
 </div>
-<figcaption>Capital Bikeshare's live station feed {c("cabi_gbfs")}. Bikeshare e-bike can end outside a dock where that is allowed.</figcaption>
+<figcaption>Each system's live station feed, such as Capital Bikeshare's {c("cabi_gbfs")}.</figcaption>
 </figure><h3>Bikeshare</h3>
 
-<p>Capital Bikeshare only. <strong>Bikeshare</strong> is a classic bike (slower, avoids hills);
-<strong>Bikeshare e-bike</strong>, beside it, is an e-bike. Walking speed is
+<p><strong>Bikeshare</strong> is a classic bike (slower, avoids hills); <strong>Bikeshare e-bike</strong> is an e-bike.
+Both use the bikeshare where you start, except one closed for the winter.</p>
+<p><strong>No bike or no space?</strong> Press <strong>Dock not working</strong> for the next closest dock. Some systems have
+no live counts here; Richmond's are on its own map, one tap away.</p>
+<p><strong>Leaving an e-bike outside a dock</strong> (Capital Bikeshare only, extra fee): lock it to a public bike rack at
+your destination. Pick it in <strong>Bikeshare options</strong> in Go, or <strong>Where the ride ends</strong> in Plan. Not
+offered in DC's no-parking zones or more than about half a mile [800 m] from a dock.</p>
+<p>Walking speed is
 3 mph [4.8 km/h]. Every Bikeshare time also counts 60 seconds to take the bike and 30 seconds to return it, the
 defaults of another trip planner, OpenTripPlanner, not measured here. Stations that have not reported for 30 minutes are ignored. A dock that adds less than
 165 ft [50 m] of riding counts as "on your way". Of docks within a minute of the quickest, the plan takes the ones with
@@ -882,7 +888,7 @@ link.</p>
 <h3>Rebalance Ride</h3>
 <p>Moves a bikeshare bike from a crowded station to one that needs bikes. Rides like this can earn
 reward points (Bike Angels in the Capital Bikeshare app); the points show there, not in RouteMaker.</p>
-<p>It takes a start only, with no destination, stops or route options. The plan walks to the crowded dock (at least
+<p>Only around Washington, Pittsburgh and Philadelphia, which have live counts. It takes a start only: no destination, stops or route options. The plan walks to the crowded dock (at least
 three quarters full) with the quickest walk among the 3 nearest, which are its 3 pick-up options, and the station list
 shows pick-up stations only. Its end is a guess: as you reach the dock, Ride holds and asks <strong>Where to dock?</strong>,
 with up to 3 docks that need bikes (at most a quarter full) from the live counts, nearest first. The ride goes to the one
