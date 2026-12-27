@@ -8,7 +8,7 @@
  * stations are half a mile and more apart, so a fix up to ROUGH_FIX_M counts here (turn-by-turn wants POOR_FIX_M).
  * With no fix for STALE_MS, the timetable says where the train should be: the step's scheduled seconds between stops,
  * from when the rider boarded (or, never seen boarding, from the planned wait after reaching the stop). The stops
- * only ever move on, never back.
+ * only ever move on, never back, but where the timetable alone had moved them and the fixes then show a later train.
  */
 import type { TransitStep, TransitStop } from "./api.ts";
 import { formatDuration } from "./format.ts";
@@ -100,6 +100,10 @@ export interface OnBoardState {
   pending?: { at: number; left?: number; boarded: boolean; alongM?: number; fixAt?: number } | null;
   /** The furthest place along the line a fix has shown, and that fix's time: where the next fix is looked for from (byFix). */
   seen?: { alongM: number; at: number } | null;
+  /** Where the fixes had the rider when the timetable took over; null or absent: the stops are the fixes' own. */
+  guessed?: { at: number; left: number; boarded: boolean } | null;
+  /** The last fix placed found the train behind the timetable: with the next one saying so too, the timetable is put back. */
+  late?: boolean;
 }
 
 /**
@@ -200,13 +204,14 @@ function byFix(leg: OnBoardLeg, state: OnBoardState, fix: RideFix, now: number):
   const accuracy = fix.accuracyM > 0 ? fix.accuracyM : 0;
   if (accuracy > ROUGH_FIX_M) return null;
   const line = lineOf(leg);
-  const stop = line.stopsM[state.at];
+  // From the last stop a fix knew of: the timetable may have run ahead of a late train.
+  const stop = line.stopsM[state.guessed ? state.guessed.at : state.at];
   // (A state kept from before `seen`, on Resume, counts from its last stop.)
   const seen = state.seen ?? { alongM: stop, at: state.fixAt ?? state.since };
   const from = Math.max(stop, seen.alongM);
   const gapS = Math.max(0, (now - seen.at) / 1000);
   const edge = from + AHEAD_M + TRAIN_MS * gapS;
-  const found = snap(line, fix.point, stop - BEHIND_M, edge, 15, from);
+  const found = snap(line, fix.point, stop - BEHIND_M, edge, 15, Math.max(from, line.stopsM[state.at]));
   if (!found || found.offM > Math.max(OFF_LINE_M, 2 * accuracy)) return null;
   if (found.alongM >= edge - EDGE_M && found.offM > AT_STOP_M) return null;
   let at = 0;
@@ -263,6 +268,16 @@ function byClock(leg: OnBoardLeg, boardedAt: number, now: number): { at: number;
   return { at, left };
 }
 
+/** The timetable's seconds from the boarding stop to a place along the line, in even running between two stops. */
+function secondsAt(leg: OnBoardLeg, alongM: number): number {
+  const { stopsM } = lineOf(leg);
+  const i = leg.stops.findIndex((_, k) => stopsM[k] > alongM);
+  if (i === 0) return 0;
+  if (i < 0) return leg.stops[leg.stops.length - 1].after_s;
+  const [from, to] = [leg.stops[i - 1].after_s, leg.stops[i].after_s];
+  return from + ((to - from) * (alongM - stopsM[i - 1])) / (stopsM[i] - stopsM[i - 1]);
+}
+
 /**
  * A fix (or none: the clock alone, from the ride screen's timer) into the leg. `said`: what the ride says now, in
  * order, through the rider's outputs (the voice, a screen reader). A rough fix alone never brings the stop to get off
@@ -286,16 +301,33 @@ export function onBoardStep(leg: OnBoardLeg, state: OnBoardState, now: number, f
     next.fixAt = fixAt;
     next.awayAt = null;
     const pending = state.pending ?? null;
-    const agreed = placed.sure || (pending !== null && pending.boarded && placed.boarded);
+    const agreed = placed.sure || (pending !== null && pending.boarded === placed.boarded);
     const at = placed.sure ? placed.at : pending && agreed ? Math.min(pending.at, placed.at) : Math.min(placed.at, last - 2);
     const left = placed.sure ? placed.left : pending && agreed ? Math.min(pending.left ?? -1, placed.left) : Math.min(placed.left, last - 2);
+    const guessed = state.guessed ?? null;
+    // Still at the boarding stop, where only the timetable had the rider on board; or not as far as it has the train.
+    const waiting = !placed.boarded && guessed !== null && !guessed.boarded;
+    if (agreed) next.late = next.boardedAt !== null && (waiting || at < byClock(leg, next.boardedAt, now).at);
+    if (agreed && next.late && state.late) {
+      // The train is late, by two fixes in a row: the timetable counts on from where they have it.
+      const known = Math.max(at, guessed ? guessed.at : next.at);
+      if (guessed && (known < next.at || waiting)) {
+        next.at = known;
+        next.left = Math.max(left, guessed.left);
+        next.atSince = now;
+        next.saidNext = false;
+        next.warm = known >= last - 1;
+      }
+      next.boardedAt = waiting ? null : now - secondsAt(leg, Math.max(placed.alongM, state.seen?.alongM ?? 0)) * 1000;
+    }
+    if (agreed && (!next.late || state.late)) next.guessed = null;
     const boarding = placed.boarded && agreed && next.boardedAt === null;
     if (boarding || next.boardedAt !== null) {
       next.at = Math.max(next.at, at);
       next.left = Math.max(next.left ?? -1, left);
     }
-    // First seen on board at a stop past the first: the train left the first that stop's run before now.
-    if (boarding) next.boardedAt = now - leg.stops[Math.min(next.at, last)].after_s * 1000;
+    // First seen on board some way on, often a stop or two: the train left the first stop that long before now.
+    if (boarding) next.boardedAt = now - Math.max(leg.stops[Math.min(next.at, last)].after_s, secondsAt(leg, placed.alongM)) * 1000;
     // Where the rider is for sure (a rough fix with the one before it: the nearer of the two, at that one's time), once on board.
     const place = placed.sure ? { alongM: placed.alongM, at: fixAt! } : pending && agreed && pending.alongM !== undefined ? { alongM: Math.min(pending.alongM, placed.alongM), at: pending.fixAt ?? fixAt! } : null;
     if (place && next.boardedAt !== null) next.seen = { alongM: Math.max(place.alongM, state.seen?.alongM ?? 0), at: place.at };
@@ -306,6 +338,7 @@ export function onBoardStep(leg: OnBoardLeg, state: OnBoardState, now: number, f
     const planned = next.since + leg.waitS * 1000;
     if (next.boardedAt === null && now - planned >= STALE_MS) next.boardedAt = Math.max(planned, next.fixAt ?? 0, next.awayAt ?? 0);
     if (next.boardedAt !== null) {
+      const from = { at: state.at, left: state.left ?? -1, boarded: state.boardedAt !== null };
       const clock = byClock(leg, next.boardedAt, now);
       if (clock.at > next.at) {
         next.at = clock.at;
@@ -315,6 +348,7 @@ export function onBoardStep(leg: OnBoardLeg, state: OnBoardState, now: number, f
         next.left = clock.left;
         estimated = true;
       }
+      if (estimated || !from.boarded) next.guessed = state.guessed ?? from;
     }
   }
   // (A state kept from before `atSince`, on Resume, starts its count now.)

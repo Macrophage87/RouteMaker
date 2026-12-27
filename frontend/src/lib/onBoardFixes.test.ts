@@ -110,3 +110,54 @@ test("a line that bends into the rider's stop: \"Get off here\" within 150 m of 
   const short = lengthM - said[1].t * v;
   assert.ok(short <= 151 && short >= 100, `${Math.round(short)} m short`);
 });
+
+/** `t` seconds on, a fix at `m` metres or none: the state after, and what is said. */
+function feed(built: ReturnType<typeof legOf>, state: OnBoardState, t: number, m: number | null, accuracyM = 10) {
+  return onBoardStep(built.leg, state, t * 1000, m === null ? null : { point: built.at(m), accuracyM, speedMs: null, headingDeg: null, at: t * 1000 });
+}
+
+test("a train that comes late, after the timetable had the rider on board: back to waiting on two fixes at the stop, then followed as it runs", () => {
+  const built = legOf([0, 2000, 4000, 6000], [0, 120, 240, 360]);
+  let state = onBoardStart(0);
+  // No fix on the way in: by the timetable the train has left and is two stops on.
+  for (let t = 1; t <= 260; t += 1) state = feed(built, state, t, null).state;
+  assert.equal(state.at, 2);
+  // One fix at the boarding stop may be a stray one; the next one agrees.
+  state = feed(built, state, 261, 10).state;
+  assert.equal(state.at, 2);
+  state = feed(built, state, 262, 15).state;
+  assert.equal(state.boardedAt, null);
+  assert.equal(state.at, 0);
+  // The train comes at 400 s and does 15 m/s.
+  const said: { t: number; text: string }[] = [];
+  for (let t = 263; t <= 900; t += 1) {
+    const out = feed(built, state, t, Math.min(6000, Math.max(10, (t - 400) * 15)));
+    state = out.state;
+    for (const text of out.said) said.push({ t, text });
+  }
+  assert.deepEqual(said.map((s) => s.text), ["Next stop: S3. Get off there.", "Get off here: S3."]);
+  assert.ok(said[1].t >= 400 + 5800 / 15, JSON.stringify(said));
+});
+
+test("a train running late, seen by fixes and then lost underground: the timetable goes on from where it was, not from its planned time", () => {
+  const built = legOf([0, 2000, 4000, 6000, 8000], [0, 120, 240, 360, 480]);
+  let state = onBoardStart(0);
+  // Half the speed of the plan.
+  for (let t = 1; t <= 400; t += 1) state = feed(built, state, t, t * 8).state;
+  assert.equal(state.at, 1, "3,200 m on");
+  // Then no fixes. Due at the rider's stop at 480 s by the plan; from here it is 288 s more.
+  const said: { t: number; text: string }[] = [];
+  for (let t = 401; t <= 900; t += 1) {
+    const out = feed(built, state, t, null);
+    state = out.state;
+    for (const text of out.said) said.push({ t, text });
+  }
+  const off = said.find((s) => s.text.startsWith("S4 should be about now"));
+  assert.ok(off && off.t > 640 && off.t < 710, JSON.stringify(said));
+});
+
+test("first seen on board between two stops: the timetable counts from where the train is, not from the stop behind it", () => {
+  const built = legOf([0, 2000, 4000], [0, 120, 240]);
+  const state = feed(built, onBoardStart(0), 100, 500).state;
+  assert.equal(Math.round(state.boardedAt! / 1000), 70);
+});
