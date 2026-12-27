@@ -4745,14 +4745,16 @@ Huntington).
 
 ## Joined areas: Pennsylvania to Maine
 
-Four areas (the owner, 2026-12-24), each off until its first map is built, turned on one after
-another, each with every one before it:
+Five areas (the owner, 2026-12-24), each off until its first map is built, turned on in this
+order, each with every one before it. The second and third share a build (the owner, 2026-12-27):
 
 1. `pennsylvania-south-jersey` (PA, NJ): Pennsylvania but Pittsburgh's nine counties and the
-   northeast, and South Jersey.
-2. `new-york-city` (NY, NJ): the city, Long Island, Westchester, Rockland, Putnam and North Jersey.
-3. `new-england` (CT, RI, MA, VT, NH, ME, NY): with Orange, Dutchess and Columbia Counties NY.
-4. `upstate-new-york` (NY, PA, NJ): with northeast Pennsylvania and Warren County NJ.
+   next area's, and South Jersey.
+2. `northern-pennsylvania` (PA, NJ): the 24 counties of the north-central and northeast (State
+   College, Williamsport, Scranton, Allentown, Easton), and Warren County NJ.
+3. `new-york-city` (NY, NJ): the city, Long Island, Westchester, Rockland, Putnam and North Jersey.
+4. `new-england` (CT, RI, MA, VT, NH, ME, NY): with Orange, Dutchess and Columbia Counties NY.
+5. `upstate-new-york` (NY): the rest of New York.
 
 They follow the three areas above, by name:
 `RM_COVERAGE_AREAS=dc-baltimore,virginia,western-md-pittsburgh,virginia-rest,west-virginia,maryland-delaware,pennsylvania-south-jersey`
@@ -4784,7 +4786,7 @@ Settle this before `upstate-new-york` goes on.
 
 ### Road data, Virginia to Maine
 
-The reference folder for all eleven areas (docs/SOURCES.md, "State road layers, Pennsylvania to
+The reference folder for every area (docs/SOURCES.md, "State road layers, Pennsylvania to
 Maine"). The nine new states' files are whole states, fetched 2026-12-24, so there is nothing to
 fetch per box. Measured on them that day; the older areas' files come on top.
 
