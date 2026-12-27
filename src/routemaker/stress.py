@@ -656,7 +656,8 @@ class StressResult:
     # pairs, on a way an agency's street layer was matched to: `maxspeed`,
     # `lanes`, `oneway`, `bike`, `parking` and `aadt` (and PennDOT's `shoulder` and
     # `surface`) each name the agency (`dc-roadway-block`, `baltimore-centerline`,
-    # `alexandria-transport-streets`, `fdot-rci`, `vdot`, `penndot`, `penndot-local`)
+    # `alexandria-transport-streets`, `fdot-rci`, `vdot`, `penndot`, `penndot-local`,
+    # `fl-lee`, `fl-sarasota`)
     # where its value took precedence, `osm` where the way's own tag stood,
     # `default` where neither said and the classifier assumed. Empty on a way no
     # agency layer reached.

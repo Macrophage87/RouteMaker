@@ -1,0 +1,118 @@
+{
+ "source": "OpenStreetMap contributors (ODbL), by scripts/build_bikeshare_docks.py",
+ "stations": [
+  {
+   "station_id": "osm-node-5835317997",
+   "name": "E Canal St & S 8th St",
+   "lon": -77.439258,
+   "lat": 37.537118,
+   "capacity": 13
+  },
+  {
+   "station_id": "osm-node-7687401756",
+   "name": "N Laurel St & Cathedral Pl",
+   "lon": -77.450982,
+   "lat": 37.547364,
+   "capacity": 8
+  },
+  {
+   "station_id": "osm-node-7687696011",
+   "name": "N Morris St & W Main St",
+   "lon": -77.456598,
+   "lat": 37.547004,
+   "capacity": 14
+  },
+  {
+   "station_id": "osm-node-7687696016",
+   "name": "Idlewood Ave & S Allen Ave",
+   "lon": -77.464929,
+   "lat": 37.544819,
+   "capacity": 13
+  },
+  {
+   "station_id": "osm-node-7687696018",
+   "name": "Albemarle St & S Laurel St",
+   "lon": -77.451546,
+   "lat": 37.54045,
+   "capacity": 11
+  },
+  {
+   "station_id": "osm-node-7687696019",
+   "name": "Tredegar St & S 5th St",
+   "lon": -77.444108,
+   "lat": 37.535105,
+   "capacity": 14
+  },
+  {
+   "station_id": "osm-node-7687696020",
+   "name": "E Grace St & N 6th St",
+   "lon": -77.437012,
+   "lat": 37.541273,
+   "capacity": 12
+  },
+  {
+   "station_id": "osm-node-7687696022",
+   "name": "N 9th St & E Marshall St",
+   "lon": -77.433261,
+   "lat": 37.541199,
+   "capacity": 11
+  },
+  {
+   "station_id": "osm-node-7687696023",
+   "name": "S 14th St & Dock St",
+   "lon": -77.433005,
+   "lat": 37.533542,
+   "capacity": 10
+  },
+  {
+   "station_id": "osm-node-7687696028",
+   "name": "N 15th St & E Main St",
+   "lon": -77.430127,
+   "lat": 37.534616,
+   "capacity": 12
+  },
+  {
+   "station_id": "osm-node-7687696029",
+   "name": "E Clay St & N 23rd St",
+   "lon": -77.419129,
+   "lat": 37.534652,
+   "capacity": 11
+  },
+  {
+   "station_id": "osm-node-10972281496",
+   "name": "Hawthorne Ave & Dupont Circle",
+   "lon": -77.441417,
+   "lat": 37.568441
+  },
+  {
+   "station_id": "osm-node-10972281497",
+   "name": "E Essex St & North Ave",
+   "lon": -77.43238,
+   "lat": 37.570275
+  },
+  {
+   "station_id": "osm-node-10972281499",
+   "name": "E Grace St & E Broad St",
+   "lon": -77.410224,
+   "lat": 37.52476
+  },
+  {
+   "station_id": "osm-node-10972313632",
+   "name": "Warwick Rd & Broad Rock Blvd",
+   "lon": -77.479405,
+   "lat": 37.483421
+  },
+  {
+   "station_id": "osm-node-13101071286",
+   "name": "N 1st St & E Franklin St",
+   "lon": -77.442744,
+   "lat": 37.543245
+  },
+  {
+   "station_id": "osm-node-13101112196",
+   "name": "U St & N 20th St",
+   "lon": -77.413072,
+   "lat": 37.544747
+  }
+ ]
+}

@@ -369,7 +369,10 @@ def test_a_loose_e_bike_that_is_the_quickest_start_is_kept_over_a_dock_with_more
     )
     plan = run(START, GOAL, bike="ebike", snap=snap)[0]["bikeshare"]
     assert plan["start"]["kind"] == "free_bike"
-    assert [o["pickup"]["kind"] for o in plan["options"]] == ["free_bike", "dock", "dock"]
+    to_docks = [o for o in plan["options"] if o["ending"] == "dock"]
+    assert [o["pickup"]["kind"] for o in to_docks] == ["free_bike", "dock", "dock"]
+    # And the one that leaves the bike at the destination, last, from a dock.
+    assert [o["pickup"]["kind"] for o in plan["options"][3:]] == ["dock"]
     # The end is still the dock with slots to spare.
     assert plan["end"]["name"] == "Many slots"
 

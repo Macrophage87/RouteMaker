@@ -932,8 +932,8 @@ def test_watch_plans_on_the_trail_graphs_unless_switched_off(box: Box) -> None:
     assert (box.tmp / "smoke.log").read_text().splitlines() == ["--local --trails", "--local"]
 
 
-def log_line(path: str, status: int, micros: int) -> str:
-    return f'[12/Nov/2026:20:00:00 +0000] "POST {path}" {status} 120 {micros} "Mozilla/5.0"\n'
+def log_line(path: str, status: int, micros: int, agent: str = "Mozilla/5.0") -> str:
+    return f'[12/Nov/2026:20:00:00 +0000] "POST {path}" {status} 120 {micros} "{agent}"\n'
 
 
 def test_server_errors_in_the_api_log_are_posted_then_cleared(box: Box) -> None:
@@ -963,6 +963,26 @@ def test_slow_route_plans_are_posted(box: Box) -> None:
     posts = box.posts()
     assert len(posts) == 1
     assert "3 route plans took over 30 s" in posts[0]
+
+
+def test_the_scorecards_own_slow_plans_are_not_posted(box: Box) -> None:
+    """2026-12-27: the nightly scorecard's long trips were reported as riders waiting. The agent
+    is the one scripts/route_scorecard.py sends."""
+    agent = "routemaker-scorecard"
+    assert f'"User-Agent": "{agent}"' in (REPO / "scripts" / "route_scorecard.py").read_text()
+    box.hook()
+    scorecard = log_line("/api/route", 200, 40_000_000, agent) * 5
+    riders = log_line("/api/route", 200, 31_000_000)
+    (box.tmp / "api-log").write_text(scorecard + riders * 2)
+    box.run("watch")
+    assert box.posts() == []
+    (box.tmp / "api-log").write_text(scorecard + riders * 3)
+    box.run("watch")
+    assert "3 route plans took over 30 s" in box.posts()[0]
+    # Its server errors still count: a broken planner is broken for riders too.
+    (box.tmp / "api-log").write_text(log_line("/api/route", 500, 1000, agent) * 3)
+    box.run("watch")
+    assert any("3 requests with a server error" in post for post in box.posts())
 
 
 def test_a_restart_or_memory_kill_is_posted_once(box: Box) -> None:

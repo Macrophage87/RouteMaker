@@ -287,7 +287,7 @@ function bikeshareTrip(route: RouteResponse): RideTrip | null {
   const after = plan.walk_end ? walkPart({ coordinates: plan.walk_end.geometry.coordinates, turns: plan.walk_end.turns ?? [], to: null }, plan.walk_end.duration_s) : null;
   // A Rebalance Ride's docks are its point (a crowded one to an emptier one): not watched for bikes and room.
   const dockOf = (stop: typeof start) => (stop.kind === "dock" ? { at: [stop.lon, stop.lat] as LonLat, name: stop.name } : null);
-  const shareDocks = plan.rebalance ? null : { bike: plan.bike, pickup: approach ? dockOf(start) : null, dropoff: dockOf(end) };
+  const shareDocks = plan.rebalance ? null : { bike: plan.bike, pickup: approach ? dockOf(start) : null, dropoff: dockOf(end), ...(plan.counts_published === false ? { uncounted: true } : {}), ...(plan.operator ? { operator: plan.operator } : {}) };
   const ends = end.kind === "dock" ? t("Dock at {place}.", { place: end.name }) : null;
   return { approach, finish, ends, departure: null, rest: null, shareBike: true, sharePlan: true, shareDocks, onward: after ? [after] : [] };
 }

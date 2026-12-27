@@ -110,6 +110,7 @@ from pipeline.schema import (
     MTB_ONLY_COLUMN,
     OVERVIEW_COLUMN,
     OVERVIEW_CONNECTOR,
+    OVERVIEW_ORPHAN,
     RIDE_ROAD_RUN_MI,
     ROAD_LINK_COLUMN,
     ROADSIDE_COLUMN,
@@ -844,7 +845,9 @@ def drawn_where(level: Level, optional: frozenset[str]) -> str:
         where, _ = zoomed_out_where(level, optional)
         if STRAY_ZOOM_COLUMN in optional:
             # A stray bit of what this zoom draws ("These bits too": `pipeline.bike_network`).
-            where = f"({where}) AND s.{STRAY_ZOOM_COLUMN} < {level.min_zoom}"
+            # One left out only further out than the level's nearest zoom: `tile_sql`.
+            top = max(z for z in range(MIN_ZOOM, MAX_ZOOM + 1) if level_for(z) is level)
+            where = f"({where}) AND s.{STRAY_ZOOM_COLUMN} < {top}"
         if MTB_ONLY_COLUMN in optional:
             # Every mountain-bike trail at every zoom (ZOOMED_OUT_MTB): the map draws them this far
             # out only in the Mountain Bike ride type, and every other ride type leaves them out.
@@ -882,6 +885,12 @@ def tile_sql(
             carried[name] = OPTIONAL_EXPRESSIONS.get(name, f"s.{column}")
         elif name in FALLBACKS:
             carried[name] = FALLBACKS[name]
+    if level.dense and OVERVIEW_COLUMN in optional and STRAY_ZOOM_COLUMN in optional:
+        # A bit this zoom would draw alone is an orphan here (`bike_network.mark_street_strays`).
+        carried["overview"] = (
+            f"CASE WHEN s.{STRAY_ZOOM_COLUMN} >= %(z)s THEN {OVERVIEW_ORPHAN} "
+            f"ELSE {OPTIONAL_EXPRESSIONS['overview']} END"
+        )
     if FACILITY_SHOWN_COLUMN in optional and FACILITY_COLUMN in optional:
         carried["facility"] = f"COALESCE(s.{FACILITY_SHOWN_COLUMN}, s.{FACILITY_COLUMN})"
     has_facility = FACILITY_COLUMN in optional
@@ -922,6 +931,10 @@ def tile_sql(
             # IS NOT TRUE: a term is null where the road has no such figure (`calm_run_m`).
             carried["car_free_only"] = f"CASE WHEN ({kept}) IS NOT TRUE THEN {expression} END"
     where = drawn_where(level, optional)
+    if level.predicate is not None and STRAY_ZOOM_COLUMN in optional:
+        where = f"({where}) AND s.{STRAY_ZOOM_COLUMN} < %(z)s"
+        if MTB_ONLY_COLUMN in optional:
+            where = f"({where} OR s.{MTB_ONLY_COLUMN} AND ({drawn_where(level, optional)}))"
     carried.pop("map_class", None)
     if MAP_CLASS_COLUMN in optional and not level.merged:
         carried["alley"] = f"CASE WHEN s.{MAP_CLASS_COLUMN} = 'alley' THEN true END"

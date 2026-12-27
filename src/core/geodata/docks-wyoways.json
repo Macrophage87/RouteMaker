@@ -1,0 +1,29 @@
+{
+ "source": "Bureau of Transportation Statistics, Bikeshare Docked Stations (public domain), as of 2026-08, by scripts/build_bikeshare_docks.py",
+ "stations": [
+  {
+   "station_id": "bts-191-high-road-and-flannery-field",
+   "name": "High Road and Flannery Field",
+   "lon": -75.96982,
+   "lat": 40.321989
+  },
+  {
+   "station_id": "bts-191-innovation-way-fourth-street",
+   "name": "Innovation Way & Fourth Street",
+   "lon": -75.955432,
+   "lat": 40.341667
+  },
+  {
+   "station_id": "bts-191-quarry-lot",
+   "name": "Quarry Lot",
+   "lon": -75.976804,
+   "lat": 40.306364
+  },
+  {
+   "station_id": "bts-191-west-reading",
+   "name": "West Reading",
+   "lon": -75.948973,
+   "lat": 40.327866
+  }
+ ]
+}

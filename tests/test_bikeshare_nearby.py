@@ -365,7 +365,13 @@ class TestStationsEndpoint:
         assert response.status_code == 200, response.content
         assert response["Cache-Control"] == "no-store"
         data = response.json()
-        assert set(data) == {"action", "availability", "stations", "credit"}
+        assert set(data) == {
+            "action",
+            "availability",
+            "counts_published",
+            "stations",
+            "credit",
+        }
         assert data["action"] == "pickup" and data["availability"] == "live"
         assert data["credit"] == gbfs.CREDIT
         found = data["stations"]

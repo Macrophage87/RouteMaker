@@ -125,23 +125,17 @@ def test_the_skeptic_is_told_which_risky_facts_to_check() -> None:
     assert rerate_agent.fact_risks(_road(si.traffic_rows(plain))) == []
 
 
-def test_the_skeptics_ask_names_the_risks(monkeypatch) -> None:
-    asked: list[str] = []
-    answers = iter(
-        [
-            {"level": "3.5", "confidence": "medium", "why": "Two lanes one way, one the other."},
-            {"agree": True, "level": "3.5", "why": "fits"},
-        ]
-    )
-
-    def ask(client, task, schema, content, effort, spend):
-        asked.append(content)
-        return next(answers), 0.0
-
-    monkeypatch.setattr(rerate_agent, "_ask", ask)
-    monkeypatch.setattr(rerate_agent, "note_problem", lambda level, why: None)
+def test_the_skeptics_ask_names_the_risks() -> None:
     road_ = _road(si.traffic_rows(BRIDGE))
-    rerate_agent.rate(road_, None, rerate_agent.Spend())
+    item = {
+        "asked": road_.text(),
+        "risks": rerate_agent.fact_risks(road_),
+        "rate": {"level": "3.5", "confidence": "medium", "why": "Two lanes one way, one back."},
+    }
+    asked = [
+        params(item)["messages"][0]["content"]
+        for params in (rerate_agent.rater_params, rerate_agent.skeptic_params)
+    ]
     assert "in particular" not in asked[0]
     assert "the lanes differ by direction" in asked[1]
     assert "the count may be wrong" in asked[1]

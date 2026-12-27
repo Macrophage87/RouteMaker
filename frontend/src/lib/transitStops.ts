@@ -70,6 +70,8 @@ export const BUS_GRID = 0.05;
 export const RAIL_SPAN = 6;
 export const BUS_SPAN = 0.3;
 export const DIAMOND_PX = 16;
+/** The most lines whose wedges in a station's diamond have white between them. */
+const SPLIT_LINES = 6;
 export const BUS_ICON_PX = 16;
 export const DOCK_ICON_PX = 18;
 /** A stop a bike may not board at: its icon, and its name, this opaque; the name still 4.5:1 or more on the light map. */
@@ -114,7 +116,8 @@ export function stopIconId(colours?: readonly string[]): string {
 }
 
 /**
- * A station: a diamond of its lines' colours, one wedge each from twelve o'clock clockwise split by thin white lines,
+ * A station: a diamond of its lines' colours, one wedge each from twelve o'clock clockwise split by thin white lines
+ * (up to SPLIT_LINES of them: past that, as at Philadelphia's Suburban Station's thirteen, the white would hide the colours),
  * or OTHER_RAIL where it has none, ringed as Metro's circles are (dark on the light map, light on the dark one), so a
  * pale line (the T's Silver) keeps its edge.
  */
@@ -134,7 +137,7 @@ export function diamondIcon(pixelRatio = 2, dark = false, colours?: readonly str
     if (d > c) return null;
     if (d > c - 1.5 * pixelRatio) return ring;
     if (lines.length === 1) return lines[0];
-    for (let k = 0; k < lines.length; k += 1) {
+    for (let k = 0; k < lines.length && lines.length <= SPLIT_LINES; k += 1) {
       const theta = k * wedge;
       if (dx * Math.sin(theta) - dy * Math.cos(theta) > 0 && Math.abs(dx * Math.cos(theta) + dy * Math.sin(theta)) < gap) return white;
     }

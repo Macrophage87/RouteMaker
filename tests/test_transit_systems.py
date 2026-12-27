@@ -14,6 +14,9 @@ import sys
 from datetime import date, datetime
 from pathlib import Path
 
+from django.conf import settings
+from test_transit import NoWalks
+
 from core import transit
 
 REPO = Path(__file__).resolve().parents[1]
@@ -290,8 +293,33 @@ def test_every_system_names_its_bike_rule_and_the_agency_source() -> None:
             assert s["colors_source"].startswith(("https://", "our pick")), s["id"]
             assert all(re.fullmatch("#[0-9A-Fa-f]{6}", c) for c in s["colors"].values()), s["id"]
         # Systems sharing a zip share its address.
-        assert urls.setdefault(s["feed"]["file"], s["feed"]["url"]) == s["feed"]["url"], s["id"]
+        # One saved by hand has none, so nothing can fetch it.
+        assert ("url" in s["feed"]) != bool(s["feed"].get("by_hand")), s["id"]
+        url = s["feed"].get("url", "by hand")
+        assert urls.setdefault(s["feed"]["file"], url) == url, s["id"]
         assert s["mode"] != "bus" or s["bike"]["station"] == "any", s["id"]
+
+
+def test_no_two_systems_share_a_name() -> None:
+    # A trip finds a system's bike rule by its name: two "NJ TRANSIT"s gave the trains the buses'.
+    names = [s["name"] for s in json.loads(SYSTEMS.read_text())["systems"]]
+    assert len(names) == len(set(names))
+
+
+def test_nj_transits_files_are_saved_by_hand_and_nothing_names_the_host_they_are_on() -> None:
+    systems = {s["id"]: s for s in json.loads(SYSTEMS.read_text())["systems"]}
+    njt = {sid: s for sid, s in systems.items() if s["operator"] == "NJ TRANSIT"}
+
+    assert set(njt) == {"njt-rail", "njt-atlantic-city-line", "njt-river-line", "njt-bus"}
+    for sid, s in njt.items():
+        assert s["feed"]["by_hand"] is True and "live" not in s, sid
+        assert s["area"] == "pennsylvania-south-jersey", sid
+        # Its terms: obtained from it, never implied real time, accurate, licensed or served by it.
+        assert s["credit"] == "Timetable obtained from NJ TRANSIT; may not be real time", sid
+    # Its robots.txt asks every program to stay away (docs/SOURCES.md): no code has the address.
+    code = [p for top in ("src", "scripts") for p in (REPO / top).rglob("*") if p.is_file()]
+    host = b"content." + b"njtransit.com"
+    assert not [p for p in code if "__pycache__" not in p.parts and host in p.read_bytes()]
 
 
 def test_a_bus_agency_with_no_stated_rule_is_unclear_and_one_that_bars_bikes_is_none() -> None:
@@ -373,12 +401,56 @@ def test_systems_json_colours_stand_in_where_the_feed_gives_a_line_none(tmp_path
 # feed gave each (fetched 2026-12-20; "" = none): a feed that changes later is caught by the
 # build's own warning (test_a_rail_line_left_without_a_colour_is_warned_of). Metro and MARC are
 # drawn in the map's own colours.
+SEPTA_RAIL = tuple(
+    f"{name} Line"
+    for name in (
+        "Airport",
+        "Chestnut Hill East",
+        "Chestnut Hill West",
+        "Cynwyd",
+        "Fox Chase",
+        "Lansdale/Doylestown",
+        "Manayunk/Norristown",
+        "Media/Wawa",
+        "Paoli/Thorndale",
+        "Trenton",
+        "Warminster",
+        "West Trenton",
+        "Wilmington/Newark",
+    )
+)
 FEED_LINES = {
     "mta-light-rail": {"LIGHT RAILLINK": "007499"},
     "mta-metro": {"METRO SUBWAYLINK": "008000"},
     "vre": {"Fredericksburg Line": "ff0000", "Manassas Line": "6496ff"},
     "prt-light-rail": {"Red Line": "FB1303", "Blue Line": "00E9FF", "Silver Line": "DBDBDB"},
     "prt-inclines": {"Monongahela Incline": "", "Duquesne Incline": ""},
+    "septa-metro-l": {"L1": "0097D6"},
+    "septa-metro-b": dict.fromkeys(("B1", "B2", "B3"), "F26100"),
+    "septa-metro-m": {"M1": "5F249F"},
+    "septa-trolley": {
+        **dict.fromkeys(("T1", "T2", "T3", "T4", "T5"), "5A960A"),
+        "G1": "FFD700",
+        **dict.fromkeys(("D1", "D2"), "DC2E6B"),
+    },
+    # Its feed gives all 13 lines one slate.
+    "septa-regional-rail": dict.fromkeys(SEPTA_RAIL, "4F758B"),
+    "hrt-tide": {"Tide Light Rail": "CC66FF"},
+    "patco": {"High Speed Line": "BC0035"},
+    # The file the owner saved 2026-12-27.
+    "njt-rail": {
+        "Montclair-Boonton Line": "E66859",
+        **dict.fromkeys(("Main/Bergen County Line", "Port Jervis Line"), "FFD411"),
+        "Morris & Essex Line": "08A652",
+        "Gladstone Branch": "A4C9AA",
+        "Meadowlands Rail Line": "C1AA72",
+        **dict.fromkeys(("Northeast Corridor", "Princeton Shuttle"), "DD3439"),
+        "North Jersey Coast Line": "03A3DF",
+        "Pascack Valley Line": "94219A",
+        "Raritan Valley Line": "F2A537",
+    },
+    "njt-atlantic-city-line": {"Atlantic City Rail Line": "075AAA"},
+    "njt-river-line": {"River LINE": "00008B"},
 }
 
 
@@ -400,6 +472,8 @@ def test_every_rail_line_has_a_colour(monkeypatch) -> None:
     # The inclines (our pick) differ from each other and from the T's lines.
     pittsburgh = [every[n] for n in (*FEED_LINES["prt-light-rail"], *FEED_LINES["prt-inclines"])]
     assert len(set(pittsburgh)) == len(pittsburgh)
+    # Thirteen of SEPTA's trains share its Center City stations: each has a color of its own.
+    assert len({every[name] for name in SEPTA_RAIL}) == 13
 
 
 def test_a_rail_line_left_without_a_colour_is_warned_of(tmp_path) -> None:
@@ -462,11 +536,14 @@ def test_commuter_coaches_take_no_bike_and_local_buses_keep_their_racks() -> Non
         assert not coach("omniride", route), route
 
 
-def test_no_system_lies_wholly_outside_the_map() -> None:
-    ids = {s["id"] for s in json.loads(SYSTEMS.read_text())["systems"]}
+def test_a_system_outside_the_first_areas_names_the_area_it_waits_for() -> None:
+    systems = {s["id"]: s.get("area") for s in json.loads(SYSTEMS.read_text())["systems"]}
 
-    # Norfolk's Tide, Roanoke, Blacksburg and Lynchburg have no stop in any area.
-    assert not ids & {"hrt-tide", "valley-metro", "blacksburg-transit", "gltc"}
+    # Norfolk's Tide, Roanoke, Blacksburg and Lynchburg came with the rest of Virginia.
+    here = {"hrt-tide", "valley-metro-roanoke", "blacksburg-transit", "gltc", "dart-first-state"}
+    assert {systems[sid] for sid in here} == {None}
+    waiting = {"patco", "chescobus", "barta", "emta-erie"}
+    assert {systems[sid] for sid in waiting} == {"pennsylvania-south-jersey"}
 
 
 def test_placeholder_and_map_drawn_colours_are_left_out(monkeypatch) -> None:
@@ -567,6 +644,88 @@ def test_a_pattern_keeps_where_riders_get_on_and_off_and_no_stop_with_neither(tm
     assert coach["trips"] == {"0": [(7 * 60 + 10) * 2]}
     # Most buses take anyone anywhere: nothing is written for them.
     assert "no_board" not in local and "no_alight" not in local
+
+
+def test_trips_that_all_start_before_3_am_of_their_day_still_have_run_times(tmp_path) -> None:
+    # SEPTA's owl trips are at 00:30 of their own day, not 24:30 of the day before.
+    built, _report = _one_bus(tmp_path, {"Owl": [("A", "00:30", 0, 0), ("B", "00:50", 0, 0)]})
+    schedule = transit.parse(built)
+    a, b = (next(s.index for s in schedule.stops if s.name == name) for name in "AB")
+    _when, day = _day_at(schedule, 0, 20)
+    assert day.reach(a, 20.0)[b].ride_s == 20 * 60
+
+
+def test_a_trip_after_midnight_dated_the_new_day_is_planned_and_on_the_card(tmp_path) -> None:
+    # SEPTA's 12:30 am bus is 00:30 of the new day. Tuesday is the 15th; the stops are a mile apart.
+    built, _report = _one_bus(
+        tmp_path,
+        {
+            "17": [("A", "00:30", 0, 0), ("B", "00:36", 0, 0)],
+            "9": [("A", "06:00", 0, 0), ("B", "06:06", 0, 0)],
+        },
+    )
+    schedule = transit.parse(built)
+    a, b = ([-76.8, 39.2], [-76.8, 39.215])
+
+    def said(hour: int, minute: int, day: int = 16):
+        when = datetime(2026, 12, day, hour, minute, tzinfo=transit.ZONE)
+        plan = transit.plan_walk_transit(schedule, a, b, when, NoWalks())
+        rides = [
+            transit.clock(leg.depart, leg.service_day)
+            for o in plan.options
+            for leg in o.legs
+            if leg.transit
+        ]
+        card = {
+            t.route: t.depart and transit.clock(t.depart, t.service_day or date(2026, 12, day - 1))
+            for t in transit.station_times(schedule, a, when, bus=True)
+            if t.toward == "B" or t.kind == "none"
+        }
+        return rides, card
+
+    assert said(0, 20) == (["12:30 am"], {"17": "12:30 am", "9": "6:00 am"})
+    # Gone: not said to be next.
+    assert said(1, 0) == ([], {"17": None, "9": "6:00 am"})
+    # And asked for just before midnight, the evening before.
+    rides, _card = said(23, 50, 15)
+    assert rides == ["12:30 am"]
+    late = transit.station_times(
+        schedule, a, datetime(2026, 12, 15, 23, 50, tzinfo=transit.ZONE), bus=True
+    )
+    assert transit.clock(next(t.depart for t in late if t.route == "17"), date(2026, 12, 15)) == (
+        "12:30 am"
+    )
+
+
+def test_a_line_offered_after_midnight_is_not_said_to_have_no_service(tmp_path) -> None:
+    # The 12:05 am trip is the new day's (Wednesday the 16th's), asked for either side of midnight.
+    built, _report = _one_bus(tmp_path, {"17": [("A", "00:05", 0, 0), ("B", "00:11", 0, 0)]})
+    built["systems"][0]["idle_notes"] = True
+    schedule = transit.parse(built)
+    a, b = ([-76.8, 39.2], [-76.8, 39.215])
+    for when in (datetime(2026, 12, 15, 23, 50), datetime(2026, 12, 16, 0, 2)):
+        plan = transit.plan_walk_transit(
+            schedule, a, b, when.replace(tzinfo=transit.ZONE), NoWalks()
+        )
+        assert any(leg.transit for o in plan.options for leg in o.legs), when
+        assert not [note for note in plan.notes if "no service" in note], when
+    # Gone at 1 am: said.
+    late = datetime(2026, 12, 16, 1, 0, tzinfo=transit.ZONE)
+    notes = transit.plan_walk_transit(schedule, a, b, late, NoWalks()).notes
+    assert any("no service at this time" in note for note in notes)
+
+
+def test_every_area_a_system_waits_for_is_one_of_the_maps() -> None:
+    # A misspelled one would hide its system for good.
+    waiting = {s["area"] for s in json.loads(SYSTEMS.read_text())["systems"] if "area" in s}
+    assert waiting <= {*settings.KNOWN_COVERAGE_AREAS, *settings.KNOWN_JOINED_AREAS}
+
+
+def test_a_stops_name_leaves_out_septas_code_for_its_side_of_the_corner(tmp_path) -> None:
+    names = ("Broad St & Snyder Av - MBNS", "Chester Rd & 5th St - 2 FS", "Dock 5 - North")
+    built, _report = _one_bus(tmp_path, {"9": [(n, f"08:{i}0", 0, 0) for i, n in enumerate(names)]})
+    said = [s.name for s in transit.parse(built).stops]
+    assert [name.rsplit(" - ")[-1] for name in said] == [said[0], said[1], "North"]
 
 
 def test_a_repeated_trip_is_timed_from_its_first_stop_though_that_is_left_out(tmp_path) -> None:

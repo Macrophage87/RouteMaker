@@ -140,7 +140,8 @@ class FollowUp:
     in `calmer` whether its own is calmer, never where it is too long for the plan's ceiling or
     direct guard (`refine.too_long`). `long`: the look searches leg by leg. `seeking`: the
     graphs whose plan followed up kept a climb or dirt seek's route, which a look never
-    searches."""
+    searches. `unsearched`: why each graph's search did not run (`routing._refine_limit`), None
+    where it did."""
 
     def __init__(
         self, budget_s: float | None = None, against: dict | None = None, long: bool = False
@@ -151,6 +152,7 @@ class FollowUp:
         self.trips: dict = {}
         self.calmer: dict = {}
         self.seeking: set = set()
+        self.unsearched: dict = {}
 
     def busy(self) -> bool:
         """Whether another plan wants the router (`_others_routing`): a long trip's look asks
@@ -310,6 +312,16 @@ def remember(token: str, plan: str, until: float) -> None:
     keep(plan, {"token": token}, until, "plan")
 
 
+# `api.CalmSearchOut`'s required fields, for a plan whose `calm_search` is null.
+NOT_SEARCHED = {"rate": 0.0, "rounds": 0, "excluded": 0, "limited": None}
+
+
+def _named(answered: dict, token: str | None) -> dict:
+    """`answered` with its look's `token` in `calm_search`, whole where it had none."""
+    search = answered.get("calm_search") or NOT_SEARCHED
+    return {**answered, "calm_search": {**search, "later": token}}
+
+
 def again(answered: dict, plan: str) -> dict:
     """The kept answer of `plan` with the look first started for it, while that look is under
     way or has found a route: asked again within two minutes, the trip has no look of its own
@@ -317,7 +329,7 @@ def again(answered: dict, plan: str) -> dict:
     token = read(plan, "plan").get("token")
     if token is None or read(token)["state"] == NONE:
         return answered
-    return {**answered, "calm_search": {**(answered.get("calm_search") or {}), "later": token}}
+    return _named(answered, token)
 
 
 # A look's thread name; config.gunicorn_conf reads it to keep a worker running a look.
@@ -359,9 +371,12 @@ def offer(
     `think`."""
     search = answered.get("calm_search") or {}
     limited = search.get("limited")
-    long = limited in LONG and not loop
     # A far trip thinks longer while the server is idle (Stephen, 2026-12-22); the look yields.
     far = far and not loop and limited is None
+    # At stress 80 or below (`presets.STRESS_TODAYS_TOP`) the answer does not say its search did
+    # not run: without the reason, the look would skip its own search too.
+    why = original.unsearched.get(answered.get("variant")) if far else limited
+    long = why in LONG and not loop
     if not ENABLED or not (limited == "time" or long or far) or routing.cancel_seen():
         return answered
     if _store() is None:
@@ -390,7 +405,7 @@ def offer(
     before = exposure_of(answered)
     most_s = TYPED_BUDGET_S if typed and (long or long_trip or think) else BUDGET_S
     _start(LOOK_THREAD, context.run, _run, token, against, before, plan, until, min_s, long, most_s)
-    return {**answered, "calm_search": {**search, "later": token}}
+    return _named(answered, token)
 
 
 def _run(
@@ -427,8 +442,8 @@ def _run(
             and look.calmer.get(answered.get("variant"))
             and not answered_busier(answered, before)
         ):
-            search = answered.get("calm_search") or {}
-            route = {**answered, "calm_search": {**search, "limited": None, "later": None}}
+            route = _named(answered, None)
+            route["calm_search"]["limited"] = None
             said = {"state": FOUND, "route": with_corridors(route, before)}
     except routing.PlanCancelled:
         logger.info("a later look for a calmer route gave way")
