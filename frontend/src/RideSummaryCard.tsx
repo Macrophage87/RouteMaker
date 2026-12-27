@@ -323,7 +323,7 @@ export function RideSummaryCard({
             {t("Done")}
           </button>
         )}
-        {/* Undo, as a text link (the UI review, 2026-10-28): the same ride again, from its figures so far. */}
+        {/* Undo, as a quiet button (the UI review, 2026-10-28): the same ride again, from its figures so far. */}
         <button type="button" className="link ride-summary-keep" onClick={onUndo}>
           {t("Keep riding")}
         </button>
