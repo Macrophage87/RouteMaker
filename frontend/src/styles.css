@@ -2249,6 +2249,10 @@ dialog.go-spot {
   grid-template-columns: auto 1fr;
 }
 
+.road-info-first .road-info-line-bikes {
+  font-size: 1.25rem;
+}
+
 .road-info-label {
   font-weight: 600;
 }
@@ -6822,6 +6826,13 @@ dialog.plan-ride-settings h2:focus {
   padding: 0;
   list-style: none;
 }
+/* A system's live map, or its fees page after a note: a line of its own, so a full tap target. */
+.bikeshare-notes a {
+  display: flex;
+  width: fit-content;
+  align-items: center;
+  min-height: 44px;
+}
 /* The map's lines and dock marks, a row each; the numbers as the markers' badges, one round and one square-cornered. */
 .trip-key {
   margin: 8px 0;
@@ -6870,11 +6881,9 @@ dialog.plan-ride-settings h2:focus {
   border: 1px solid var(--border);
   border-radius: 6px;
 }
-.bikeshare-endings .toggle {
-  align-items: flex-start;
-}
 .bikeshare-endings .hint {
-  display: block;
+  margin: 0 0 8px;
+  padding-inline-start: 28px;
 }
 
 /* Mountain Bike's hardest trail level (slice 6): one 44 px row per level, its words under its name. */
@@ -10375,6 +10384,10 @@ summary.closure-notices-heading {
   }
 }
 /* v0.7.0: Go's More row (Repair, Sights), the map's tap cards in words, and the bikeshare services' swatches. */
+.place-card {
+  /* Not MapLibre's fixed 20 px: larger text needs taller lines. */
+  line-height: 1.45;
+}
 .place-card p {
   margin: 4px 0 0;
 }
@@ -10389,7 +10402,9 @@ summary.closure-notices-heading {
 .place-card-actions a {
   display: inline-flex;
   align-items: center;
-  padding: 0 8px;
+  justify-content: center;
+  min-width: 44px;
+  padding: 0 4px;
 }
 .bikeshare-operator .toggle {
   display: flex;
@@ -10963,6 +10978,7 @@ summary.closure-notices-heading {
   flex-wrap: nowrap;
 }
 #sheet-settings .delete-account,
+#sheet-settings .site-switch,
 #sheet-settings .privacy-link {
   margin: 4px 0;
 }
@@ -11527,6 +11543,7 @@ summary.closure-notices-heading {
 /* The Delete account (Settings > Account) and Privacy policy (Settings > About) links (core.account_deletion, core.privacy_policy): full-size
    targets, not hint text. */
 .delete-account a,
+.site-switch a,
 .privacy-link a {
   display: inline-flex;
   align-items: center;
@@ -12669,6 +12686,8 @@ span.route-sketch {
   position: sticky;
   bottom: 0;
   background: var(--bg);
+  /* The X's strip is above it: the row's full width keeps it to fewer lines, and leaves more words in view. */
+  margin-right: -34px;
   padding: 4px 0;
 }
 

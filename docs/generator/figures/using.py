@@ -364,7 +364,7 @@ also has Scenic and Potential closures, Go and Plan have Survey spots, and Mass 
 <rect class="bx" x="10" y="132" width="230" height="32" rx="6"/>
 <text class="tb" x="125.0" y="152.5" text-anchor="middle">Bikeshare and e-bikes</text>
 <rect x="252" y="140" width="30" height="16" rx="8" class="fillacc"/>
-<text class="ts" x="296" y="153" text-anchor="start">Capital Bikeshare docks, bikes and room</text>
+<text class="ts" x="296" y="153" text-anchor="start">Bikeshare docks, bikes and room</text>
 <rect class="bx" x="10" y="172" width="230" height="32" rx="6"/>
 <text class="tb" x="125.0" y="192.5" text-anchor="middle">Places to see</text>
 <rect x="252" y="180" width="30" height="16" rx="8" class="fillacc"/>
@@ -399,7 +399,7 @@ also has Scenic and Potential closures, Go and Plan have Survey spots, and Mass 
 <rect class="bx" x="10" y="308" width="240" height="36" rx="6"/>
 <text class="tb" x="130.0" y="331.5" text-anchor="middle">Bikeshare and e-bikes</text>
 <rect x="266" y="317" width="36" height="18" rx="9" class="fillacc"/>
-<text class="ts" x="14" y="366" text-anchor="start">Capital Bikeshare docks,</text>
+<text class="ts" x="14" y="366" text-anchor="start">Bikeshare docks,</text>
 <text class="ts" x="14" y="386" text-anchor="start">bikes and room</text>
 <rect class="bx" x="10" y="408" width="240" height="36" rx="6"/>
 <text class="tb" x="130.0" y="431.5" text-anchor="middle">Places to see</text>
@@ -418,7 +418,7 @@ USE_SAVE = """<figure id="fig-use-save" class="has-narrow">
 <div class="fig-scroll fig-wide" tabindex="0" role="group" aria-label="Diagram, scrolls sideways on a narrow screen">
 <svg viewBox="0 0 760 286" role="img" aria-labelledby="fig-use-save-t fig-use-save-d" focusable="false" style="min-width:547px">
 <title id="fig-use-save-t">Where a route can go</title>
-<desc id="fig-use-save-d">From a route you can: Save route, to My routes, up to 200 with versions; Keep for offline, up to 10 on this device; Share it as a link, a ride link or an image; Export it as GPX, FIT, TCX, a PDF or a lock-screen image; or Send to Garmin or Send to Wahoo.</desc>
+<desc id="fig-use-save-d">From a route you can: Save route, to My routes, up to 200 with versions; Keep for offline, up to 10 on this device; Share it as a link, a ride link, an image or embed code; Export it as GPX, FIT, TCX, a PDF or a lock-screen image; or Send to Garmin or Send to Wahoo.</desc>
 <defs><marker id="ah-use-save" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path class="ah" d="M0,0 L10,5 L0,10 z"/></marker></defs>
 <rect class="bxa" x="10" y="115" width="150" height="50" rx="6"/>
 <text class="tb" x="85.0" y="144.5" text-anchor="middle">Your route</text>
@@ -433,7 +433,7 @@ USE_SAVE = """<figure id="fig-use-save" class="has-narrow">
 <path class="ar" d="M162,140 L238,119" marker-end="url(#ah-use-save)"/>
 <rect class="bx" x="240" y="100" width="170" height="38" rx="6"/>
 <text class="tb" x="325.0" y="123.5" text-anchor="middle">Share</text>
-<text class="ts" x="422" y="124" text-anchor="start">a link, a ride link, or an image</text>
+<text class="ts" x="422" y="124" text-anchor="start">a link, a ride link, an image or embed code</text>
 <path class="ar" d="M162,140 L238,165" marker-end="url(#ah-use-save)"/>
 <rect class="bx" x="240" y="146" width="170" height="38" rx="6"/>
 <text class="tb" x="325.0" y="169.5" text-anchor="middle">Export</text>
@@ -451,7 +451,7 @@ USE_SAVE = """<figure id="fig-use-save" class="has-narrow">
 <div class="fig-narrow">
 <svg viewBox="0 0 320 562" role="img" aria-labelledby="fig-use-save-n-t fig-use-save-n-d" focusable="false">
 <title id="fig-use-save-n-t">Where a route can go</title>
-<desc id="fig-use-save-n-d">From a route you can: Save route, to My routes, up to 200 with versions; Keep for offline, up to 10 on this device; Share it as a link, a ride link or an image; Export it as GPX, FIT, TCX, a PDF or a lock-screen image; or Send to Garmin or Send to Wahoo.</desc>
+<desc id="fig-use-save-n-d">From a route you can: Save route, to My routes, up to 200 with versions; Keep for offline, up to 10 on this device; Share it as a link, a ride link, an image or embed code; Export it as GPX, FIT, TCX, a PDF or a lock-screen image; or Send to Garmin or Send to Wahoo.</desc>
 <defs><marker id="ah-use-save-n" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path class="ah" d="M0,0 L10,5 L0,10 z"/></marker></defs>
 <rect class="bxa" x="10" y="8" width="300" height="40" rx="6"/>
 <text class="tb" x="160.0" y="33.5" text-anchor="middle">Your route</text>
@@ -466,8 +466,9 @@ USE_SAVE = """<figure id="fig-use-save" class="has-narrow">
 <text class="ts" x="176.0" y="204.5" text-anchor="middle">up to 10, on this device</text>
 <path class="ar" d="M24,189 L40,189" marker-end="url(#ah-use-save-n)"/>
 <rect class="bx" x="42" y="234" width="268" height="74" rx="6"/>
-<text class="tb" x="176.0" y="266.5" text-anchor="middle">Share</text>
-<text class="ts" x="176.0" y="286.5" text-anchor="middle">a link, a ride link, or an image</text>
+<text class="tb" x="176.0" y="256.5" text-anchor="middle">Share</text>
+<text class="ts" x="176.0" y="276.5" text-anchor="middle">a link, a ride link,</text>
+<text class="ts" x="176.0" y="296.5" text-anchor="middle">an image or embed code</text>
 <path class="ar" d="M24,271 L40,271" marker-end="url(#ah-use-save-n)"/>
 <rect class="bx" x="42" y="316" width="268" height="74" rx="6"/>
 <text class="tb" x="176.0" y="338.5" text-anchor="middle">Export</text>

@@ -121,6 +121,10 @@ def build_city_extract(path: Path) -> None:
     ways[5102] = ([523, 524, 525], {"highway": "cycleway"})
     ways[5103] = ([node_at(0, 0), 520], {"highway": "footway", "footway": "sidewalk"})
     ways[5104] = ([525, node_at(SIDE - 1, 6)], {"highway": "residential", "name": "Join Lane"})
+    # A ring street on its own: no dead end, and drawn alone at zoom 12-13 (mark_street_strays).
+    for i, (dx, dy) in enumerate(((0, 0), (1, 0), (1, 1))):
+        nodes[540 + i] = (WEST + dx * STEP, SOUTH + (SIDE + 3 + dy) * STEP, {})
+    ways[5105] = ([540, 541, 542, 540], {"highway": "residential", "name": "Ring Court"})
     try:
         for node_id in sorted(nodes):
             lon, lat, tags = nodes[node_id]
@@ -293,6 +297,7 @@ def _derive_steps() -> list[tuple[object, str]]:
         (bike_network, "connect"),
         (bike_network, "mark"),
         (bike_network, "mark_strays"),
+        (bike_network, "mark_street_strays"),
     ]
 
 

@@ -5,12 +5,12 @@ AREAS below: change it there when a rating load, a feed or a map goes live, then
 outlines are coverage-map.json, drawn by scripts/areas/draw_coverage_map.py.
 """
 
-from common import OPEN, Refs, next_release, page
+from common import OPEN, Refs, next_map, next_release, page
 from figures import coverage as fig
 
 REFS = Refs([
     "gtfs",
-    ("cabi_gbfs", "pogoh_gbfs"),
+    ("cabi_gbfs", "pogoh_gbfs", "indego_gbfs"),
     "rm_junctions",
     "rm_closure_agent",
     "census_cb",
@@ -25,12 +25,16 @@ LEVELS = [
     (0, "Scheduled", "Planned, not on the map yet."),
     (1, "Roads and trails", "Roads and paths rated for traffic stress, trails included. Junctions are estimated. "
         "Links to local 311 sites."),
-    (2, "Transit", f'Bus and train timetables {c("gtfs")}, and bikeshare where there is one {c("cabi_gbfs")}.'),
+    (2, "Transit", f'Bus and train timetables {c("gtfs")}, and the local bikeshare where there is one {c("cabi_gbfs")}.'),
     (3, "Rated junctions", f'Junctions rated one move at a time, not estimated {c("rm_junctions")}.'),
     (4, "Live updates", f'Closures found automatically {c("rm_closure_agent")}, and live train and bus times.'),
 ]
 
+# Their bus agencies, and the Tide, came with v0.53.0 (the owner, 2026-12-27: "add every transit
+# system and bikeshare with the map").
+_TRANSIT_IN = next_release("0.53.0", 1, 2)
 _LIVE_SOON = next_release("0.48.0", "", " Live arrivals where the agency publishes them.")
+_LIVE_TOO = next_release("0.53.0", "", " Live arrivals where the agency publishes them.")
 
 # `also` is what an area has past its level; `gaps`, what is missing within it. At level 0, `planned`
 # has no build of its map yet; the others are next.
@@ -47,12 +51,16 @@ AREAS = [
     {
         "key": "virginia", "level": 2, "name": "Virginia: Richmond, Charlottesville and the Shenandoah Valley",
         "also": f"Closures from trail, park and city pages.{_LIVE_SOON}",
-        "gaps": "Junctions are estimated. No bikeshare on the map.",
+        "gaps": next_release(
+            "0.53.0",
+            "Junctions are estimated. No bikeshare on the map.",
+            "Junctions are estimated. No live counts for Richmond's bikeshare.",
+        ),
     },
     {
         "key": "western-md-pittsburgh", "level": 2, "name": "Western Maryland and Pittsburgh",
         "also": f"Closures from trail, park and road agency pages.{_LIVE_SOON}",
-        "gaps": "Junctions are estimated. No buses in Morgantown.",
+        "gaps": next_release("0.53.0", "Junctions are estimated. No buses in Morgantown.", "Junctions are estimated. Few buses in Morgantown."),
     },
     {
         "key": "southwest-florida", "level": 3, "name": "Southwest Florida",
@@ -61,22 +69,28 @@ AREAS = [
     },
     # On the map since the 2026-12-25 build (v0.52.0).
     {
-        "key": "virginia-rest", "level": 1, "name": "The rest of Virginia",
-        "also": "Closures from some park, trail and city pages.",
+        "key": "virginia-rest", "level": _TRANSIT_IN, "name": "The rest of Virginia",
+        "also": f"Closures from some park, trail and city pages.{_LIVE_TOO}",
         "gaps": "Junctions are estimated.",
     },
     {
-        "key": "west-virginia", "level": 1, "name": "The rest of West Virginia",
-        "also": "Closures from some park, trail and city pages.",
-        "gaps": "Junctions are estimated.",
+        "key": "west-virginia", "level": _TRANSIT_IN, "name": "The rest of West Virginia",
+        "also": f"Closures from some park, trail and city pages.{_LIVE_TOO}",
+        "gaps": "Junctions are estimated." + next_release("0.53.0", "", " No buses in Wheeling, Weirton or Summersville."),
     },
     {
-        "key": "maryland-delaware", "level": 1, "name": "Delaware, Maryland's Eastern Shore and southern St. Mary's County",
-        "also": "Closures from some park and city pages, Maryland's and Delaware's work zones, and Maryland's Road Closure Reporter.",
-        "gaps": "Junctions are estimated.",
+        "key": "maryland-delaware", "level": _TRANSIT_IN, "name": "Delaware, Maryland's Eastern Shore and southern St. Mary's County",
+        "also": "Closures from some park and city pages, Maryland's and Delaware's work zones, and Maryland's Road Closure Reporter." + _LIVE_TOO,
+        "gaps": "Junctions are estimated." + next_release("0.53.0", "", " No live times for DART buses."),
     },
-    # Pennsylvania to Maine in four parts, in this order (the owner, 2026-12-24); each goes on at level 1.
-    {"key": "pennsylvania-south-jersey", "level": 0, "planned": True, "name": "Philadelphia, the rest of southern and western Pennsylvania, and South Jersey"},
+    # Pennsylvania to Maine in four parts, in this order (the owner, 2026-12-24); each goes on at level 2.
+    # The first says so once v0.53.0's map is in service (common.MAP_RELEASE).
+    {
+        "key": "pennsylvania-south-jersey", "level": next_map("0.53.0", 0, 2),
+        "name": "Philadelphia, the rest of southern and western Pennsylvania, and South Jersey",
+        "also": "Closures from some park, trail, city and county pages. Live arrivals where the agency publishes them.",
+        "gaps": "Junctions are estimated. No live times for NJ TRANSIT. Live bikeshare counts only in Philadelphia.",
+    },
     {"key": "new-york-city", "level": 0, "planned": True, "name": "New York City, Long Island and North Jersey"},
     {"key": "new-england", "level": 0, "planned": True, "name": "New England and the lower Hudson Valley"},
     {"key": "upstate-new-york", "level": 0, "planned": True, "name": "Upstate New York and northeast Pennsylvania"},
@@ -110,8 +124,10 @@ def _areas():
     return "\n".join(rows)
 
 
-INTRO = """
-<p class="lead">RouteMaker covers DC, Maryland, Delaware, Virginia, West Virginia, Pittsburgh and
+_PLACES = next_map("0.53.0", "Pittsburgh and", "most of Pennsylvania, South Jersey and")
+
+INTRO = f"""
+<p class="lead">RouteMaker covers DC, Maryland, Delaware, Virginia, West Virginia, {_PLACES}
 Southwest Florida. Each area has a level, 0 to 4, for how much it has.</p>
 
 """
@@ -150,7 +166,7 @@ NOW = f"""<h2 id="areas">Today and planned</h2>{OPEN}
 """
 
 LATER = f"""<h2 id="long-term">The long-term map</h2>{OPEN}
-<p>The plan is the lower 48 states, in {len(PIECES)} pieces: level 1 in as many places as possible first, then more
+<p>The plan is the lower 48 states, in {len(PIECES)} pieces: level 2 in as many places as possible first, then more
 where it's warranted. There are no dates, and no set order after the areas marked planned.</p>
 {fig.long_term(AREAS, PIECES)}
 <details class="more"><summary>More: how levels and pieces are decided</summary>

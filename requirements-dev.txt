@@ -30,6 +30,13 @@ gunicorn==26.2.0
 # imports it.
 anthropic==2.10.0
 shapely
+# The Calm routes simulation, which tests/test_calm_routes.py runs on a made-up town. On the test
+# box they come from docker/requirements-calm-routes.txt; neither image of the site has them.
+numpy
+pandas
+scipy
+pyshp
+matplotlib
 
 # Used by the worker-schedule tests to derive each alert window from its cron
 # expression rather than restate it. A transitive dependency of procrastinate,

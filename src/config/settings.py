@@ -145,6 +145,10 @@ DC311_API_KEY = os.environ.get("DC311_API_KEY", "").strip()
 # webhook the words are posted to. Unset (the default), the app shows no Send feedback entry. A
 # secret, set by the owner in the deployment's environment file.
 FEEDBACK_WEBHOOK_URL = os.environ.get("FEEDBACK_WEBHOOK_URL", "").strip()
+# The test site's address (core.test_site; docs/OPERATIONS.md, "The test box"): with it, an
+# instance admin's Settings offers the test site while it is running. Private: only an instance
+# admin is ever given it. Unset (the default), nothing shows.
+TEST_SITE_URL = os.environ.get("TEST_SITE_URL", "").strip()
 # The closure agent's posts to the owner's Discord #closure-feed (core.closure_feed), made by the
 # owner's bot: its token (a secret; empty, nothing is posted) and the channel's name or id.
 CLOSURE_FEED_BOT_TOKEN = os.environ.get("CLOSURE_FEED_BOT_TOKEN", "").strip()
@@ -217,6 +221,9 @@ TILES_DIR = DATA_ROOT / "tiles"
 # Never committed: the agencies' terms. With neither, transit plans use Metro alone. Under the tiles
 # folder, which the API already mounts read-only, so no new mount (and no missing bind source).
 TRANSIT_SCHEDULE_PATH = TILES_DIR / "transit" / "transit-schedule.json"
+# The timetables the owner saves in a browser (systems.json `feed.by_hand`), read by the worker's
+# refresh. Not in transit/, which receive-data.sh empties of all but what a bundle lists.
+TRANSIT_SAVED_DIR = TILES_DIR / "transit-saved"
 ELEVATION_DIR = DATA_ROOT / "elevation"
 # The base map (scripts/fetch_basemap.sh), which the link preview's picture draws behind the route
 # (core.preview_basemap). Mounted read-only into the API; absent, the picture has a plain
@@ -288,9 +295,10 @@ COVERAGE_AREA_LABELS = {
 # in RM_COVERAGE_AREAS like any area, once its first map is built. Unlike Southwest Florida
 # its roads join the home area's, so a route runs from one into the other (DC to Richmond):
 # to `routemaker.coverage` its boxes are part of the home area. Each is a file in
-# config/areas/ (`<name>.json`): its boxes, where points are taken and the base map, places
-# and elevation are fetched, and an outline (`<name>-outline.geojson`) the road clip takes
-# instead of the boxes, so a box's corner of a neighboring state brings in no roads.
+# config/areas/ (`<name>.json`): its boxes, where the base map, places
+# and elevation are fetched, and an outline (`<name>-outline.geojson`) the road clip and
+# `coverage.inside` take instead of the boxes, so a box's corner of a neighboring state
+# brings in no roads and no points.
 # Virginia, pass 1 (Stephen, 2026-11-14; 2026-12-08: "stick to the previous bounds", "not the whole
 # state just yet"): with the home box, west to -78.76 and south to 37.1. Western Maryland and
 # greater Pittsburgh (Stephen, 2026-12-10: "After Virginia, I'd like to do another section for

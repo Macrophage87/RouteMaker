@@ -148,9 +148,8 @@ class Source:
 
 
 # Pages whose places lie outside every area's boxes, not read until a box takes them in
-# (tests/test_closure_agent.py): alpo (east of western Maryland and Pittsburgh), deso (north of
-# Southwest Florida).
-BEYOND_BOXES = frozenset({"alpo", "deso"})
+# (tests/test_closure_agent.py): deso (north of Southwest Florida).
+BEYOND_BOXES = frozenset({"deso"})
 # Pages not asked for at all for now, their entry kept: pgparks, as Nixle's terms bar automated
 # reading (the owner, 2026-12-24: "Let's pause it right now then", until Nixle's owner, Everbridge,
 # answers). To read a page again, take its key out and put back its host (env.beta.template,
@@ -695,6 +694,202 @@ SOURCES = (
                 "https://www.dcr.virginia.gov/state-parks/york-river",
                 "James City County, Virginia",
                 "virginia",
+            ),
+        )
+    ),
+    # Added 2026-12-27 for Pennsylvania and South Jersey (the owner, 2026-12-18: "update closure
+    # lists as we expand"), each opened that day with the agent's own request, its robots.txt
+    # allowing it. Valley Forge's conditions page is read with its alerts (`nps_units`). North
+    # Wildwood's page is one winter's: drop it once the boardwalk reopens (planned for March 2027).
+    # Left out: closures by night only, which would be drawn all day (Cherry Hill's detours,
+    # Burlington County Bridge Commission, the Schuylkill Banks); the Ben Franklin Bridge's
+    # walkways, where one of the two is often closed and the page could close the bridge; pages of
+    # titles alone (Philadelphia's streets and parks departments); pages that name no ends or no
+    # days (Strasburg and Upper Providence townships, CAGA, Berks and Salem counties); and those
+    # that refuse the agent (Mercer and Atlantic counties, New Jersey's state parks).
+    Source(
+        "vafo",
+        "NPS, Valley Forge",
+        "https://www.nps.gov/vafo/planyourvisit/conditions.htm",
+        nps_units.BY_CODE["vafo"].place,
+        map_area=nps_units.PENNSYLVANIA_SOUTH_JERSEY,
+    ),
+    *(
+        Source(key, name, page, place, map_area=nps_units.PENNSYLVANIA_SOUTH_JERSEY)
+        for key, name, page, place in (
+            (
+                "glouco",
+                "Gloucester County, Road Work Updates",
+                "https://www.gloucestercountynj.gov/561/Road-Work-Updates",
+                "Gloucester County, New Jersey",
+            ),
+            (
+                "nwildwd",
+                "North Wildwood, boardwalk reconstruction, winter 2026-27",
+                "https://northwildwood.com/boardwalk-reconstruction-notice-winter-2026-27/",
+                "North Wildwood, New Jersey",
+            ),
+            (
+                "princetn",
+                "Princeton news",
+                "https://www.princetonnj.gov/m/newsflash",
+                "Princeton, New Jersey",
+            ),
+            (
+                "wwindsor",
+                "West Windsor Township, Road Notices",
+                "https://www.westwindsortwp.gov/departments/engineering/road_notices.php",
+                "West Windsor Township, New Jersey",
+            ),
+            (
+                "drjtbc",
+                "Delaware River Joint Toll Bridge Commission",
+                "https://www.drjtbc.org/newsroom/",
+                "Bucks County, Pennsylvania",
+            ),
+            (
+                "forsythe",
+                "Edwin B. Forsythe National Wildlife Refuge",
+                "https://www.fws.gov/locations/edwin-b-forsythe-national-wildlife-refuge",
+                "Atlantic County, New Jersey",
+            ),
+            (
+                "delcanal",
+                "Friends of the Delaware Canal, Current Conditions",
+                "https://fodc.org/category/current-conditions/",
+                "Bucks County, Pennsylvania",
+            ),
+            (
+                "chescocv",
+                "Chester County, Chester Valley Trail",
+                "https://www.chesco.org/4643/Chester-Valley-Trail",
+                "Chester County, Pennsylvania",
+            ),
+            (
+                "chescosr",
+                "Chester County, Schuylkill River Trail",
+                "https://www.chesco.org/4644/Schuylkill-River-Trail",
+                "Chester County, Pennsylvania",
+            ),
+            (
+                "chescost",
+                "Chester County, Struble Trail",
+                "https://www.chesco.org/4645/Struble-Trail",
+                "Chester County, Pennsylvania",
+            ),
+            (
+                "egoshen",
+                "East Goshen Township news",
+                "https://eastgoshen.org/news/",
+                "East Goshen Township, Pennsylvania",
+            ),
+            (
+                "lowprov",
+                "Lower Providence Township news",
+                "https://www.lowerprovidence.org/m/newsflash",
+                "Lower Providence Township, Pennsylvania",
+            ),
+            (
+                "montcotr",
+                "Montgomery County, Trail Alerts",
+                "https://www.montgomerycountypa.gov/departments/parks-trails-historic-sites/trails/trail-alerts",
+                "Montgomery County, Pennsylvania",
+            ),
+            (
+                "montcord",
+                "Montgomery County, Closures and Detours",
+                "https://www.montgomerycountypa.gov/departments/assets-infrastructure/roads-bridges/closures-detours",
+                "Montgomery County, Pennsylvania",
+            ),
+            (
+                "phlroads",
+                "City of Philadelphia, Upcoming Special Event Road Closures",
+                "https://www.phila.gov/departments/office-of-special-events/events/upcoming-special-event-road-closures/",
+                "Philadelphia, Pennsylvania",
+            ),
+            (
+                "heinz",
+                "John Heinz National Wildlife Refuge at Tinicum",
+                "https://www.fws.gov/locations/john-heinz-national-wildlife-refuge-tinicum",
+                "Delaware County, Pennsylvania",
+            ),
+            (
+                "phoenixv",
+                "Borough of Phoenixville, Capital Projects",
+                "https://www.phoenixville.org/2614/Borough-Capital-Projects",
+                "Phoenixville, Pennsylvania",
+            ),
+            (
+                "pottstwn",
+                "Borough of Pottstown, Alert Center",
+                "https://www.pottstown.org/AlertCenter.aspx",
+                "Pottstown, Pennsylvania",
+            ),
+            (
+                "whitemar",
+                "Whitemarsh Township news",
+                "https://www.whitemarshtwp.org/m/newsflash",
+                "Whitemarsh Township, Pennsylvania",
+            ),
+            (
+                "willisto",
+                "Willistown Township, Alert Center",
+                "https://www.willistown.pa.us/AlertCenter.aspx",
+                "Willistown Township, Pennsylvania",
+            ),
+            (
+                "yorkco",
+                "York County news",
+                "https://yorkcountypa.gov/m/newsflash",
+                "York County, Pennsylvania",
+            ),
+            (
+                "yorkcity",
+                "City of York, Street Closings",
+                "https://www.yorkcity.org/city-services/departments/public-works/street-closings/",
+                "York, Pennsylvania",
+            ),
+            (
+                "rothrock",
+                "Pennsylvania DCNR, Rothrock State Forest advisories",
+                "https://www.pa.gov/agencies/dcnr/recreation/where-to-go/state-forests/find-a-forest/rothrock/advisories",
+                "Pennsylvania",
+            ),
+            (
+                "michaux",
+                "Pennsylvania DCNR, Michaux State Forest advisories",
+                "https://www.pa.gov/agencies/dcnr/recreation/where-to-go/state-forests/find-a-forest/michaux/advisories",
+                "Pennsylvania",
+            ),
+            (
+                "baldeagl",
+                "Pennsylvania DCNR, Bald Eagle State Forest advisories",
+                "https://www.pa.gov/agencies/dcnr/recreation/where-to-go/state-forests/find-a-forest/bald-eagle/advisories",
+                "Pennsylvania",
+            ),
+            (
+                "cornplan",
+                "Pennsylvania DCNR, Cornplanter State Forest advisories",
+                "https://www.pa.gov/agencies/dcnr/recreation/where-to-go/state-forests/find-a-forest/cornplanter/advisories",
+                "Pennsylvania",
+            ),
+            (
+                "indiana",
+                "Indiana Borough, Road Alerts",
+                "https://www.indianaboro.com/news/categories/road-alerts",
+                "Indiana, Pennsylvania",
+            ),
+            (
+                "londond",
+                "Londonderry Township, Road Closures",
+                "https://www.londonderrypa.org/departments_services/road_closures.php",
+                "Londonderry Township, Pennsylvania",
+            ),
+            (
+                "rttcpa",
+                "Rails to Trails of Central Pennsylvania, Lower Trail",
+                "https://rttcpa.org/news.shtml",
+                "Blair County, Pennsylvania",
             ),
         )
     ),

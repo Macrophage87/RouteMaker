@@ -40,6 +40,7 @@ LOGGED = {
     f"/api/me/shared-routes/{SHARE}/revoke": "/api/me/shared-routes/:id/revoke",
     f"/s/{SHARE}": "/s/:id",
     f"/s/{SHARE}/preview.png": "/s/:id/preview.png",
+    f"/embed/{SHARE}": "/embed/:id",
     "/mcp/gpx/tok_abc.def-123": "/mcp/gpx/:token",
     "/routes/mall-loop/photos/send/tok_abc:def-123": "/routes/:slug/photos/send/:token",
     "/network/gaps/figures/send/tok_abc:def-123": "/network/:slug/figures/send/:token",

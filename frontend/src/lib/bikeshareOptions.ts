@@ -4,13 +4,14 @@
  * lettered, on the map and by key).
  *
  * A Bikeshare answer lists up to three pick-up and drop-off pairs (`bikeshare.options`, #94), the first being
- * the plan routed. Go shows them as buttons lettered A, B, C, each named by the option's own `text`; a press
+ * the plan routed, and after them one that leaves an e-bike outside a dock where that is allowed. Go shows them as buttons lettered A, B, C, each named by the option's own `text`; a press
  * re-plans that pair (its stations and ending). A re-plan's answer lists only the pair asked for, so the first
  * answer's list is kept for the same start and end. The ranking is the server's, unchanged.
  */
 import type { BikeshareOption, BikesharePlan } from "./api.ts";
+import type { Ending } from "./dials.ts";
 import { formatDistance, formatDuration } from "./format.ts";
-import type { LonLat } from "./geo.ts";
+import { haversineM, type LonLat } from "./geo.ts";
 import { t } from "./i18n.ts";
 import type { Pins } from "./stations.ts";
 
@@ -73,6 +74,17 @@ export function optionPins(option: BikeshareOption, points: readonly LonLat[]): 
   return pins;
 }
 
+/** A new end this near the last is the same trip's (its bike rack, a nudged pin); our default (unmeasured), metres. */
+const SAME_END_M = 300;
+
+/**
+ * Whether Go goes back to ending at a dock: leaving the bike outside one costs extra, so it is picked for one
+ * destination and never carried to the next. `was`: the last end planned and its ending.
+ */
+export function endingLapses(was: { end: LonLat; ending: Ending | undefined } | null, end: LonLat): boolean {
+  return was !== null && was.ending === "outside_dock" && haversineM(was.end, end) > SAME_END_M;
+}
+
 /** An option's few facts (Go's rows). The picked one's are its plan's own, routed; another's ride is an estimate. */
 export interface OptionFacts {
   name: string;
@@ -108,20 +120,23 @@ export function optionFacts(option: BikeshareOption, plan: BikesharePlan, picked
     name: loose ? looseName.charAt(0).toUpperCase() + looseName.slice(1) : pickup.name,
     total: formatDuration(picked ? plan.total_s : option.total_s),
     walk: walkS > 0 ? formatDuration(walkS) : null,
-    bikes: loose ? null : bikesWords(start.availability === "unknown" ? null : (start.bikes_available ?? null), plan.bike === "ebike"),
+    // With no counts of the system the plan's note says so, once.
+    bikes: loose || plan.counts_published === false ? null : bikesWords(start.availability === "unknown" ? null : (start.bikes_available ?? null), plan.bike === "ebike"),
     ride: formatDuration(picked ? plan.ride_s : Math.max(0, option.total_s - pickup.walk_s - dropoff.walk_s - docks)),
     distance: formatDistance(picked ? plan.ride_m : option.ride_m),
     estimated: !picked && option.estimated,
     end: [
-      dropoff.kind === "dock" ? t("Return at {dock}", { dock: dropoff.name }) : t("Leave at your destination"),
+      ...(dropoff.kind === "dock" ? [t("Return at {dock}", { dock: dropoff.name })] : [t("Leave at your destination, extra fee")]),
       ...(onward ? [t("{distance} to your destination", { distance: formatDistance(endM) })] : []),
     ],
   };
 }
 
-/** Every option leaves the bike at one place: said once, above them. */
-export function sameEnd(options: readonly BikeshareOption[]): boolean {
-  return options.every((o) => o.ending === options[0].ending && o.dropoff_station === options[0].dropoff_station);
+/** Where every option that ends at a dock returns the bike to the same one, its place in the list (the picked one's, if it can be): said once, above them. Else -1. */
+export function sharedEnd(options: readonly BikeshareOption[], picked: number): number {
+  const docked = options.filter((o) => o.ending === "dock");
+  if (docked.length === 0 || docked.some((o) => o.dropoff_station !== docked[0].dropoff_station)) return -1;
+  return options[picked]?.ending === "dock" ? picked : options.indexOf(docked[0]);
 }
 
 /** A lettered option's name, as the map's pin says it: "B: <the option's text>". */

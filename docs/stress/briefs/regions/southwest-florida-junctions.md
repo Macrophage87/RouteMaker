@@ -42,7 +42,8 @@ search across fast six-lane traffic is usually a minute or more at busy times.
 
 ## Data you will see
 
-Speeds, lane counts and traffic counts on state roads come from FDOT (Roadway Characteristics
-Inventory and AADT); elsewhere from OpenStreetMap. A missing signal tag is common on
+Speeds, lane counts and traffic counts on state and larger county roads come from FDOT (Roadway
+Characteristics Inventory and AADT), and so do bike lanes where OpenStreetMap has none; elsewhere
+from OpenStreetMap. A missing signal tag is common on
 suburban junctions; if a junction of two six-lane arterials has no signal tag, the tag is probably
 missing: say so and set `second_look`. Do not rate from crash records or Street View.

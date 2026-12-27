@@ -39,7 +39,7 @@ test("Go's light line says sunset and dusk in the rider's language", async () =>
       onEnding={noop} water={null} climbs={null} mode="go" preset="default" go={{ onGroupRideNoTrails: noop, peek: false, full: false, options: null }}
       weather={null} light={light}
       actions={{
-        shown: route, routedPoints: [], routedLoop: false, federalRoute: [], linkNote: "", shareImage: noop,
+        shown: route, routedPoints: [], routedLoop: false, federalRoute: [], linkNote: "", shareImage: noop, copyEmbed: noop,
         keepShown: false, keepForOffline: async () => undefined, keeping: false, keepSpoken: { text: "", count: 0 }, downloadRoute: noop, save: null, savedNote: null,
         share: { route: noop, ride: noop, said: { text: "", count: 0 }, box: "", keep: SHARE_KEEP_DEFAULT, onKeep: null },
       }}

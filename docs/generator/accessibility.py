@@ -96,7 +96,9 @@ and the ride carries on, and the page reloads when you press Done on the ride su
 
 SEEING = f"""<h2 id="seeing">Seeing the map</h2>
 <p>High contrast makes the map and the panels stronger. The stress map, which shows each road's Level of Traffic
-Stress (LTS), never relies on color alone: each level has its own dash pattern and width.</p>
+Stress (LTS), does not rely on color alone close in: from zoom 13.5 each level has its own dash pattern and width.
+Zoomed out further, LTS 1 and 2 are both solid lines, and main paths and protected lanes show no level; High contrast
+keeps every pattern at every zoom.</p>
 {fig.A11Y_DASHES}
 <ul>
 <li><strong>High contrast</strong> (Settings, Display) draws the stress lines and their outlines
@@ -141,7 +143,8 @@ a second, rather than smoothly.</li>
 </table>
 </div>
 <ul>
-<li>Zoomed out the lines are thinner: 0.7 of these widths at zoom 7, 0.8 at 10, 0.9 at 11 and full from 12. Closer in they are wider: 1.25
+<li>Zoomed out the lines are thinner: 0.7 of these widths at zoom 7, 0.8 at 10, 0.9 at 11 and full from 12. Below zoom 13.5 minor paths and streets are about half that, and a main path is one solid
+line at least 1.4 times as wide as a protected lane's. High contrast keeps the edges and dashes. Closer in they are wider: 1.25
 times at zoom 16, 1.5 at 17 and 1.8 at 18. High contrast adds 0.5 px, and its dark edge is 1.5 px a side, not 1 {c("rm_stress_style")}.</li>
 <li>The share of the line that is inked, times its width, rises
 from LTS 1 to Avoid, so a busier road looks heavier even without color (owner's choice) {c("rm_stress_style")}.</li>
@@ -149,7 +152,7 @@ from LTS 1 to Avoid, so a busier road looks heavier even without color (owner's 
 contrast they add a dash of the next level's color instead, outlined in navy on 2.5 and in white on 4.5.</li>
 <li>Each line has a casing, a solid edge under it, so every level is at least 3:1 against every surface of the base
 map and the legend's panel: WCAG 1.4.11 Non-text Contrast {c("wcag22")}. A test measures this from the colors
-(stressContrast.test.ts) {c("rm_stress_style")}.</li>
+(stressContrast.test.ts) {c("rm_stress_style")}. Below zoom 13.5, without High contrast, minor calm lines, and all calm lines on the dark map, have no edge and are 3:1 on the land alone.</li>
 <li>High contrast switches to a color-blind-friendly palette. It is tested by simulating protan, deutan and tritan
 vision at full severity (Machado and others' model) {c("machado2009")} and holding neighboring levels at least 20 apart in
 CIEDE2000 color difference {c("sharma2005")}, and LTS 2 and 3 at least 35. Its colors also get darker level by level, by at

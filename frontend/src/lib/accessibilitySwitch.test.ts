@@ -592,7 +592,7 @@ test("repaint wiring: the overlay's lines and casings, in colour and width, and 
     // Its width and its colour (the dark map's where it has one, facilityColour), each once.
     assert.deepEqual(
       paint.filter(([id]) => id === `facility-${facility.facility}`).map(([, name]) => name),
-      ["line-width", "line-color"],
+      ["line-color", "line-width"],
       "each rail's width and colour are set once",
     );
   }

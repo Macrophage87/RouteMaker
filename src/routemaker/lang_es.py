@@ -281,6 +281,14 @@ ES: dict[str, str] = {
     "{lead}{crowded}, take a classic bike ({count}).": (
         "{lead}{crowded}, tome una bicicleta clásica ({count})."
     ),
+    "Extra fee.": "Cargo adicional.",
+    "Extra fee: {price}.": "Cargo adicional: {price}.",
+    "Lock it to a public bike rack.": "Asegúrela con candado a un estacionamiento público de bicicletas.",
+    "Check the {system} app for shaded no-parking areas.": "Vea en la app de {system} las zonas sombreadas donde no se puede estacionar.",
+    "{system} bikes are returned to a dock.": "Las bicicletas de {system} se devuelven en una estación.",
+    "Your destination may be outside the {system} service area, so end at a dock.": "Su destino puede estar fuera del área de servicio de {system}; termine en una estación.",
+    "Your destination is in a no-parking area for e-bikes, so end at a dock.": "En su destino no se pueden estacionar bicicletas eléctricas; termine en una estación.",
+    "A classic bike is returned to a dock.": "Una bicicleta clásica se devuelve en una estación.",
     "Ride {distance} to your destination and leave the e-bike there, outside a dock.": (
         "Vaya en bicicleta {distance} hasta su destino y deje allí la bicicleta eléctrica,"
         " fuera de una estación."
@@ -466,6 +474,7 @@ ES: dict[str, str] = {
     "E-bikes up to 50 lb (23 kg) only.": "Solo bicicletas eléctricas de hasta 50 lb (23 kg).",
     "E-bikes up to 50 lb (23 kg) only, in the last car.": "Solo bicicletas eléctricas de hasta 50 lb (23 kg), en el último vagón.",
     "E-bikes up to 55 lb (25 kg) only.": "Solo bicicletas eléctricas de hasta 55 lb (25 kg).",
+    "E-bikes up to 750 W and 28 mph (45 km/h), UL-listed battery only.": "Solo bicicletas eléctricas de hasta 750 W y 28 mph (45 km/h), con batería certificada por UL.",
     "No dock within {distance} of the destination has a free slot right now. Move the destination.": "Ninguna estación a menos de {distance} del destino tiene un espacio libre ahora. Mueva el destino.",
     "No bikeshare dock is within {distance} of the destination. Move the destination.": "No hay ninguna estación a menos de {distance} del destino. Mueva el destino.",
     "No dock within {distance} of the start has a classic bike right now. Try the other bike type, or move the start.": "Ninguna estación a menos de {distance} del inicio tiene una bicicleta clásica ahora. Pruebe el otro tipo de bicicleta, o mueva el inicio.",
@@ -500,4 +509,12 @@ ES: dict[str, str] = {
     "No dock within {distance} of the start has {n} e-bikes right now. Try the other bike type, or move the start.": "Ninguna estación a menos de {distance} del inicio tiene {n} bicicletas eléctricas ahora. Pruebe el otro tipo de bicicleta, o mueva el inicio.",
     "No dock within {distance} of the start has {n} classic bikes right now. Try the other bike type, or move the start.": "Ninguna estación a menos de {distance} del inicio tiene {n} bicicletas clásicas ahora. Pruebe el otro tipo de bicicleta, o mueva el inicio.",
     "No dock within {distance} of the destination has {n} free slots right now. Move the destination.": "Ninguna estación a menos de {distance} del destino tiene {n} espacios libres ahora. Mueva el destino.",
+    "We have no live counts for {system}. No bike or space when you get there? Press Dock not working.": "No sabemos cuántas bicicletas y espacios hay en {system}. ¿No hay bicicleta o espacio? Pulse La estación no funciona.",
+    "Rebalance Ride needs live counts, and we have none for {system}. Try Bikeshare.": "Paseo de redistribución necesita cantidades en vivo y no tenemos las de {system}. Pruebe Bicicleta compartida.",
+    "{system} is closed for the season.": "{system} está cerrado por la temporada.",
+    "{system} has only e-bikes. Try Bikeshare e-bike.": "{system} solo tiene bicicletas eléctricas. Pruebe Bici eléctrica compartida.",
+    "{system} has only classic bikes. Try Bikeshare.": "{system} solo tiene bicicletas clásicas. Pruebe Bicicleta compartida.",
+    "{lead}, take an e-bike.": "{lead}, tome una bicicleta eléctrica.",
+    "{lead}, take a classic bike.": "{lead}, tome una bicicleta clásica.",
+    "Ride {distance} to the dock at {place}.": "Vaya en bicicleta {distance} hasta la estación {place}.",
 }

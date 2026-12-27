@@ -8,7 +8,6 @@ fixtures, through `core.gbfs.Gbfs`'s fetch). Nothing is fetched and nothing is s
 from __future__ import annotations
 
 import copy
-import re
 from pathlib import Path
 
 import pytest
@@ -23,14 +22,10 @@ from test_route_api import (
     trace_answer,
 )
 
-from core import bikeshare, gbfs, presets, routing, walk_turns
+from core import bikeshare, gbfs, no_parking, presets, routing, walk_turns
 from routemaker.geo import Point, haversine
 
 pytestmark = pytest.mark.usefixtures("weekday_clock")
-
-FRONTEND_BIKESHARE = (
-    Path(__file__).resolve().parents[1] / "frontend" / "src" / "lib" / "bikeshare.ts"
-).read_text()
 
 
 class Routers:
@@ -130,6 +125,8 @@ class TestBikeshareAnswer:
             "walk_instead",
             "options",
             "credit",
+            "counts_published",
+            "operator",
             "later",
             "trip_total_s",
             "later_note",
@@ -269,17 +266,10 @@ class TestBikeshareAnswer:
         assert data["bikeshare"]["credit"] == gbfs.CREDIT
         assert data["attribution"][-1] == gbfs.CREDIT
 
-    def test_the_front_ends_credit_is_the_apis(self) -> None:
-        found = re.search(r'BIKESHARE_CREDIT =\s*"([^"]+)"', FRONTEND_BIKESHARE)
-        assert found and found.group(1) == gbfs.CREDIT
-
     def test_the_credit_names_the_operator_only_as_a_plain_source_note(self) -> None:
         assert gbfs.CREDIT == "Capital Bikeshare"
         # The operator is named nowhere else in what a rider is shown: the rest of the words say
         # "Bikeshare" or "the operator".
-        for text in bikeshare.OUTSIDE_REASON_WORDS.values():
-            text = text.replace(bikeshare.EBIKE_PAGE, "")  # the operator's own page, as a link
-            assert "Capital" not in text and "Lyft" not in text
         for source in (Path(bikeshare.__file__).read_text(),):
             assert "Capital" not in source.replace("Capital Bikeshare Data", "")
 
@@ -341,14 +331,14 @@ class TestBikeshareDegrades:
         assert response.json()["code"] == "no_bikeshare"
         assert "No dock within" in response.json()["error"]
 
-    def test_an_ebike_asking_to_end_outside_a_dock_without_zone_data_ends_at_a_dock(
+    def test_an_ebike_asking_to_end_outside_a_dock_in_a_no_parking_zone_ends_at_a_dock(
         self, client, world
     ) -> None:
         data = post(client, body("ebike", ending="outside_dock")).json()
         plan = data["bikeshare"]
         assert plan["ending"] == "dock"
         outside = next(e for e in plan["endings"] if e["kind"] == "outside_dock")
-        assert not outside["offered"] and outside["reason"] == "no_zone_data"
+        assert not outside["offered"] and outside["reason"] == "no_parking_zone"
 
 
 @db
@@ -391,6 +381,62 @@ class TestBikeshareStops:
         assert plan["later"][0]["end"]["station_id"] == end_drop
         # The first trip's own pairs are not offered for the whole trip.
         assert plan["options"] == []
+
+    # Clear of DC's no-parking zones, and in one (geodata/no-parking-dc.json), each by docks.
+    CLEAR = [-77.0412, 38.9120]
+
+    def outside(self, client, stop: list[float], dest: list[float], **extra) -> dict:
+        asked = body(points=[UNION, stop, dest], bike="ebike", ending="outside_dock", **extra)
+        response = post(client, asked)
+        assert response.status_code == 200, response.content
+        return response.json()["bikeshare"]
+
+    @pytest.mark.parametrize("stop_barred", [False, True])
+    def test_the_bike_is_left_outside_a_dock_at_the_destination_alone(
+        self, client, world, monkeypatch, stop_barred
+    ) -> None:
+        """The destination decides, never the stop, where the bike goes back to a dock."""
+        stop, dest = [-77.0365, 38.8977], self.CLEAR
+        monkeypatch.setattr(
+            no_parking, "in_zone", lambda lon, lat: stop_barred and [lon, lat] == stop
+        )
+        plan = self.outside(client, stop, dest)
+        assert plan["end"]["kind"] == "dock"
+        assert plan["later"][0]["end"]["kind"] == "outside_dock"
+        assert "leave the e-bike there, outside a dock" in plan["later"][0]["steps"][-1]["text"]
+        assert plan["ending"] == "outside_dock"
+        dock, out = plan["endings"]
+        assert (dock["chosen"], out["chosen"], out["offered"]) == (False, True, True)
+        # Its fee and what to know are said once, for the last trip.
+        assert plan["note_kinds"].count("outside") == 1
+        assert plan["notes"][plan["note_kinds"].index("outside")] == out["text"]
+
+    def test_a_destination_that_bars_it_is_said_and_every_trip_ends_at_a_dock(
+        self, client, world, monkeypatch
+    ) -> None:
+        stop, dest = [-77.0365, 38.8977], self.CLEAR
+        monkeypatch.setattr(no_parking, "in_zone", lambda lon, lat: [lon, lat] == dest)
+        plan = self.outside(client, stop, dest)
+        assert {plan["end"]["kind"], plan["later"][0]["end"]["kind"]} == {"dock"}
+        assert plan["ending"] == "dock"
+        said = "Your destination is in a no-parking area for e-bikes, so end at a dock."
+        assert plan["notes"][plan["note_kinds"].index("outside")] == said
+        assert [e["offered"] for e in plan["endings"]] == [True, False]
+
+    def test_the_choice_is_not_offered_while_the_last_trip_is_not_planned(
+        self, client, world, monkeypatch
+    ) -> None:
+        stop = [-77.0365, 38.8977]
+        planned = bikeshare.plan
+
+        def none_from_the_stop(start, end, *args, **kwargs):
+            if list(start) == stop:
+                raise bikeshare.NoBikeshare("no bike near there")
+            return planned(start, end, *args, **kwargs)
+
+        monkeypatch.setattr(bikeshare, "plan", none_from_the_stop)
+        plan = self.outside(client, stop, self.CLEAR)
+        assert [e["kind"] for e in plan["endings"]] == ["dock"] and plan["later_note"]
 
     def test_a_later_trip_not_planned_now_never_refuses_the_first(
         self, client, world, monkeypatch
