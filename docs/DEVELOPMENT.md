@@ -9620,7 +9620,8 @@ docs/OPERATIONS.md, "Transit schedule". The design note is plans/v0.6.0-transit-
   - "Capital Bikeshare App" (the service's name on its map color, no logo) opens the app, by the link in `lib/bikeshareApps.ts`, which has each
     system's (v0.53.1), nothing added. A system without an app there has "Live map" (`KNOWN_OPERATORS`' `live_map`); none does today. Checked 2026-12-25: Capital Bikeshare's opens its Android app
     (its `assetlinks.json` names it), or its website without the app. Each app is
-    named as the rider's phone names it: "Movatic App" at a SusqueCycle dock. On a computer it opens a web page. The feeds'
+    named as the rider's phone names it: "Movatic App" at a SusqueCycle dock. In our Android app (v0.54.0) the button opens the
+    installed app itself (`AppsPlugin.java`), else its Google Play page; Capital Bikeshare's keeps its link, which opens the scanner. On a computer it opens a web page. The feeds'
     own links (`app_links` in the docks answer) are not used. On a trip with transit, a dock whose lookup fails has no app
     button: the plan does not name its system.
   - Docks with no live counts (Richmond's, and the systems from the Bureau of Transportation Statistics) are not watched on a Bikeshare ride (`lib/dockWatch.ts`, `uncounted`): Dock not

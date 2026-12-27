@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
-import { appLinkFor, BIKESHARE_APPS } from "./bikeshareApps.ts";
+import { APPS_PLUGIN, appLinkFor, BIKESHARE_APPS } from "./bikeshareApps.ts";
 import { KNOWN_OPERATORS } from "./bikeshareDocks.ts";
 
 const ANDROID = { userAgent: "Mozilla/5.0 (Linux; Android 14; Pixel 8) Chrome/131.0 Mobile" };
@@ -32,4 +32,9 @@ test("our Android app may open each one: its manifest names every package", () =
   const named = [...manifest.matchAll(/<package android:name="([\w.]+)" \/>/g)].map((m) => m[1]).filter((p) => p !== "com.garmin.android.apps.connectmobile");
   const ours = new Set(Object.values(BIKESHARE_APPS).flatMap((app) => app.android ?? []));
   assert.deepEqual(named.sort(), [...ours].sort());
+  // Without these the button would quietly keep its link.
+  const java = (name: string) => readFileSync(new URL(`../../../mobile/android/app/src/main/java/org/routemaker/phone/${name}.java`, import.meta.url), "utf8");
+  assert.ok(java("AppsPlugin").includes(`@CapacitorPlugin(name = "${APPS_PLUGIN}")`));
+  assert.match(java("AppsPlugin"), /public void open\(PluginCall call\)/);
+  assert.match(java("MainActivity"), /registerPlugin\(AppsPlugin\.class\);/);
 });

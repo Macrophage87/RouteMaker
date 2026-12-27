@@ -80,7 +80,7 @@ test("in our Android app the button opens the installed app; without it, or in a
     assert.deepEqual(windows, []);
     refuse = true;
     await tap("indego");
-    assert.equal(windows.length, 1, "a refused call still opens the link");
+    assert.deepEqual(windows, ["https://www.rideindego.com/how-it-works/"], "a refused call still opens the link");
   } finally {
     delete scope.Capacitor;
     window.open = open;
