@@ -26,6 +26,7 @@ from core import (
     mass_tiles,
     network_posts,
     privacy_policy,
+    route_embed,
     route_posts,
     share_preview,
     sign_in_views,
@@ -45,6 +46,8 @@ urlpatterns = [
     # A shared route's link and its preview (core.share_preview).
     path("s/<str:route_id>", share_preview.share_page, name="share-page"),
     path("s/<str:route_id>/preview.png", share_preview.share_image, name="share-image"),
+    # A shared route's map for another site's page (core.route_embed).
+    path("embed/<str:route_id>", route_embed.embed_page, name="route-embed"),
     # The app's own address as a link fetcher sees it (the edge sends a fetcher's GET / here).
     path("link-preview", share_preview.site_page, name="link-preview"),
     path("auth/login", auth_views.login_start, name="login"),

@@ -2,7 +2,7 @@
 # Tests and builds the beta front end the one way every beta path does: ship-data.sh
 # --build-frontend at home, the release agent (auto-release.sh) on the server, and CI.
 #
-#   scripts/beta/frontend-build.sh [--docker-opt OPT]... REPO NODE_MODULES OUT [REPORT_URL]
+#   scripts/beta/frontend-build.sh [--no-tests] [--docker-opt OPT]... REPO NODE_MODULES OUT [REPORT_URL]
 #   scripts/beta/frontend-build.sh --check NODE_MODULES
 #   scripts/beta/frontend-build.sh --print-image
 #
@@ -10,6 +10,8 @@
 #   NODE_MODULES  node_modules for REPO/frontend/package-lock.json, installed for Linux x64
 #   OUT           where the built front end goes (vite empties it when the build runs)
 #   REPORT_URL    the beta notice's "Report a problem" link (VITE_BETA_REPORT_URL), or nothing
+#   --no-tests    only vite build: for the test box (scripts/cloud/box-test.sh), whose app nobody
+#                 is served but the owner. Never for the beta
 #   --docker-opt  an extra `docker run` option, such as --memory=1536m (repeatable)
 #   --check       only check that NODE_MODULES was installed for Linux x64, and stop
 #   --print-image print the pinned node image and stop (CI pulls it with this)
@@ -44,10 +46,12 @@ check_platform() { # node_modules
 }
 
 opts=()
+steps='npm test && npx tsc --noEmit && npx vite build --outDir /out --emptyOutDir'
 while [ $# -gt 0 ]; do
 	case "$1" in
 		--print-image) echo "$NODE_IMAGE"; exit 0 ;;
 		--check) [ $# -eq 2 ] || die "--check takes NODE_MODULES"; check_platform "$2"; exit 0 ;;
+		--no-tests) steps=${steps#npm test && npx tsc --noEmit && }; shift ;;
 		--docker-opt) [ $# -ge 2 ] || die "$1 needs a value"; opts+=("$2"); shift 2 ;;
 		--) shift; break ;;
 		-*) die "unknown option $1" ;;
@@ -72,7 +76,7 @@ status=0
 "${DOCKER:-docker}" run --rm --pull never --network none -u "$(id -u):$(id -g)" -e HOME=/tmp \
 	-e VITE_BETA=1 -e VITE_BETA_REPORT_URL="$report_url" \
 	-v "$repo:/repo:ro" -v "$nm:/repo/frontend/node_modules" -v "$out:/out" ${opts[@]+"${opts[@]}"} -w /repo/frontend \
-	"$NODE_IMAGE" sh -c 'umask 022 && npm test && npx tsc --noEmit && npx vite build --outDir /out --emptyOutDir' </dev/null || status=$?
+	"$NODE_IMAGE" sh -c "umask 022 && $steps" </dev/null || status=$?
 rm -rf "$nm/.vite-temp"
 [ "$status" = 0 ] || exit "$status"
 [ -f "$out/index.html" ] || die "the build made no index.html"

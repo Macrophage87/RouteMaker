@@ -2632,6 +2632,70 @@ def test_fdot_speed_and_lanes_are_read_by_side() -> None:
     assert A.parse_fdot_rci({"ROADWAY": "1", "ROAD_SIDE": "C", "SPEED": 0}) is None
 
 
+def lee(speed, **more):
+    return A.parse_fl_county(
+        {"SpeedLimit": speed, "SPEED_DISPATCH": 60, "Full_St_Name": "CORKSCREW ROAD"}
+        | {"RoadClass": "H"}
+        | more
+    )
+
+
+def sarasota(speed, **more):
+    return A.parse_fl_county(
+        {"speedlimit": speed, "full_name": "VERNA RD", "class": "A30", "lifecyclestatus": 2} | more
+    )
+
+
+def test_the_florida_counties_speeds_are_read_without_their_defaults() -> None:
+    assert lee(45).speed_mph == sarasota(45).speed_mph == {A.REPORTED: 45}
+    assert (lee(45).agency, lee(45).name) == (A.LEE_AGENCY, "CORKSCREW ROAD")
+    assert (sarasota(45).agency, sarasota(45).name) == (A.SARASOTA_AGENCY, "VERNA RD")
+    # Each county's default is no limit, and is a real figure in the other's file.
+    assert lee(25) is None and lee(30).speed_mph == {A.REPORTED: 30}
+    assert sarasota(30) is None and sarasota(25).speed_mph == {A.REPORTED: 25}
+    # So is Venice's, on the streets that city keeps.
+    assert sarasota(25, maintenanceentity="CV") is None
+    assert sarasota(35, maintenanceentity="CV").speed_mph == {A.REPORTED: 35}
+    assert lee(10) is None and lee(None) is None and sarasota(15) is None
+    assert sarasota(99) is None and sarasota(45, lifecyclestatus=1) is None
+
+
+def test_a_florida_county_speed_only_fills_a_gap() -> None:
+    way = {"highway": "secondary", "name": "Corkscrew Road"}
+    state = A.parse_fdot_rci({"ROADWAY": "12000597", "ROAD_SIDE": "C", "SPEED": 40})
+    lanes = A.parse_fdot_rci({"ROADWAY": "12000597", "ROAD_SIDE": "C", "LANE_CNT": 4})
+
+    def read(tags, *records):
+        blocks = [(str(n), record, True) for n, record in enumerate(records)]
+        return A.overlay(tags, A.aggregate(blocks))
+
+    alone = read(way, lee(45))
+    assert (alone.tags["maxspeed"], alone.sources["maxspeed"]) == ("45 mph", A.LEE_AGENCY)
+    mapped = read(way | {"maxspeed": "35 mph"}, lee(45))
+    assert (mapped.tags["maxspeed"], mapped.sources["maxspeed"]) == ("35 mph", "osm")
+    posted = read(way, lee(45), state)
+    assert (posted.tags["maxspeed"], posted.sources["maxspeed"]) == ("40 mph", A.FDOT_AGENCY)
+    # The state's lanes beside the county's speed: each keeps its own source.
+    both = read(way, lee(45), lanes)
+    assert (both.tags["maxspeed"], both.sources["maxspeed"]) == ("45 mph", A.LEE_AGENCY)
+    assert (both.tags["lanes:forward"], both.sources["lanes"]) == ("2", A.FDOT_AGENCY)
+
+
+def test_fdot_bike_lanes_are_read_by_side_and_sharrows_are_no_lane() -> None:
+    def bike(side, descr):
+        row = A.parse_fdot_rci({"ROADWAY": "12000597", "ROAD_SIDE": side, "DESCR": descr})
+        return row and row.bike
+
+    assert bike("R", "DESIGNATED") == {"ob": A.BIKE_LANE}
+    assert bike("L", "DESIGNATED") == {"ib": A.BIKE_LANE}
+    assert bike("C", "BUFFERED") == {"ib": A.BIKE_BUFFERED, "ob": A.BIKE_BUFFERED}
+    # The record does not say what separates it, so it is not taken for a protected lane.
+    assert bike("R", "SEPERATED") == {"ob": A.BIKE_BUFFERED}
+    assert bike("R", "SHARROW") is None
+    assert bike("R", "BUS-BIKE") is None
+    assert bike("R", "UNDESIGNATED (OBSOLETE)") is None
+
+
 def test_baltimore_s_speed_fills_a_way_tagged_only_with_a_zone() -> None:
     """`maxspeed=US:urban` names the law, not a sign (review 2026-12-02, R13): the way is
     unposted, so Baltimore's posted figure fills it and the panel names Baltimore."""
@@ -2694,6 +2758,10 @@ def test_a_composite_total_on_a_lone_one_way_is_that_way_s_lanes() -> None:
     way = A.aggregate([("f", composite, True)])
     tags = {"highway": "primary", "oneway": "yes", "lanes": "2"}
     assert A.overlay(tags, way).tags["lanes"] == "3"
+    # FDOT's speed comes as a block of its own, with no lanes.
+    speed = A.parse_fdot_rci({"ROADWAY": "12000005", "ROAD_SIDE": "C", "SPEED": 45})
+    both = A.aggregate([("f", composite, True), ("s", speed, True)])
+    assert A.overlay(tags, both).tags["lanes"] == "3"
     # One carriageway of a road OSM divides: the composite is both together, halved.
     assert A.overlay(tags, way, paired=True).tags["lanes"] == "2"
     assert A.overlay(tags, way, divided=True).tags["lanes"] == "2"
@@ -2717,3 +2785,16 @@ def test_a_paired_carriageway_keeps_osm_parking_over_the_whole_road_count() -> N
     none = A.overlay(tags, way_facts(parking_lanes=0), paired=True)
     assert none.tags["parking:both"] == "no"
     assert A.overlay(tags, way_facts(parking_lanes=2)).tags["parking:both"] == "parallel"
+
+
+def test_the_record_s_none_is_said_only_where_no_block_has_a_lane() -> None:
+    """`bike_none`, the road card's "None" (`core.segment_info.no_lane_words`)."""
+    street = {"highway": "residential"}
+    assert A.overlay(street, way_facts()).sources["bike_none"] == A.DC_AGENCY
+    # A lane on some block, a completed project's, or a bikeway of its own is no none.
+    assert "bike_none" not in A.overlay(street, way_facts(bike_recorded=True)).sources
+    assert "bike_none" not in A.overlay(street, way_facts(), project_lane=True).sources
+    assert "bike_none" not in A.overlay(street, way_facts(), separate_road=True).sources
+    # Another agency's silence says nothing.
+    penndot = A.WayFacts(agency=A.PENNDOT_AGENCY, blocks=("b1",))
+    assert "bike_none" not in A.overlay(street, penndot).sources

@@ -28,3 +28,9 @@ test("a station is a button named in one sentence, its facts shown apart, and pr
   await click(again);
   assert.deepEqual(chosen, ["s1", null]);
 });
+
+test("a system with no live counts has no station list", async () => {
+  globalThis.fetch = (async () => new Response(JSON.stringify({ action: "pickup", availability: "unknown", counts_published: false, stations: [], credit: "OpenStreetMap" }))) as typeof fetch;
+  const screen = await render(<NearbyStations points={[[-77.436, 37.54]]} pins={{}} startOnly onChoose={() => undefined} />);
+  assert.equal(screen.text().trim(), "");
+});

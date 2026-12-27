@@ -129,10 +129,10 @@ Delmarva build is counted at 3.8 million ways and should still fit one box.
 5. **Compact records** for the after phase, then the graph build measured over several states.
 6. **The store and the queue.**
 7. **Grow outward** from today's map: Pennsylvania and New York, New England, the Carolinas,
-   Georgia and Florida, then west. A suggestion. Aim for level 1 first, in as many places as
-   possible, and build up as warranted (the owner, 2026-12-23; docs/OPERATIONS.md, "When the
-   map grows to a new area"). Level 1 needs the state's law, road data, ratings, 311 links and
-   its trails' land managers.
+   Georgia and Florida, then west. A suggestion. Aim for level 2 first, in as many places as
+   possible, and build up as warranted (the owner, 2026-12-23 and 2026-12-27; docs/OPERATIONS.md,
+   "When the map grows to a new area"). Level 1 needs the state's law, road data, ratings, 311
+   links and its trails' land managers; level 2 adds every transit timetable and docked bikeshare.
 
 ## Groundwork already built
 
