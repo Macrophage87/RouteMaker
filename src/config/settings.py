@@ -221,6 +221,9 @@ TILES_DIR = DATA_ROOT / "tiles"
 # Never committed: the agencies' terms. With neither, transit plans use Metro alone. Under the tiles
 # folder, which the API already mounts read-only, so no new mount (and no missing bind source).
 TRANSIT_SCHEDULE_PATH = TILES_DIR / "transit" / "transit-schedule.json"
+# The timetables the owner saves in a browser (systems.json `feed.by_hand`), read by the worker's
+# refresh. Not in transit/, which receive-data.sh empties of all but what a bundle lists.
+TRANSIT_SAVED_DIR = TILES_DIR / "transit-saved"
 ELEVATION_DIR = DATA_ROOT / "elevation"
 # The base map (scripts/fetch_basemap.sh), which the link preview's picture draws behind the route
 # (core.preview_basemap). Mounted read-only into the API; absent, the picture has a plain

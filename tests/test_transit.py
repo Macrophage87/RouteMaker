@@ -893,6 +893,28 @@ def test_vre_runs_weekdays_only_and_says_so_at_weekends(vre_schedule) -> None:
     assert {c.reason for c in vre} == {"no VRE weekend service"}
 
 
+def test_a_line_with_weekend_trains_only_elsewhere_is_not_said_to_have_none(vre_schedule) -> None:
+    # NJ TRANSIT's Raritan Valley Line runs at weekends, but not to New York.
+    when = at(2026, 10, 3, 10, 0)
+    vre = next(s.index for s in vre_schedule.systems if s.id == "vre")
+    patterns = vre_schedule.patterns
+    manassas = next(p for p in patterns if (p.system, p.route) == (vre, "Manassas Line"))
+    today = next(iter(transit.running_services(vre_schedule, transit.moment_of(when))))
+    far = replace(
+        manassas,
+        index=len(patterns),
+        stops=manassas.stops[:2],
+        trips={today: next(iter(manassas.trips.values()))},
+    )
+    names = {vre_schedule.stops[i].name for i in far.stops}
+    assert not names & {"Alexandria", "L'Enfant", "Union Station VRE"}
+    schedule = replace(vre_schedule, patterns=[*patterns, far])
+
+    notes = plan_bike(schedule, OLD_TOWN, NOMA, when).notes
+    assert "VRE Fredericksburg Line: no weekend service." in notes
+    assert not any("Manassas" in note for note in notes)
+
+
 def test_a_vre_station_says_its_next_train_each_way_and_none_at_weekends(vre_schedule) -> None:
     alexandria = [-77.0618, 38.8064]
     weekday = [

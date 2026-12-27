@@ -1061,6 +1061,9 @@ def build(
                 long_first=config.get("route_name") == "long",
                 line=config.get("route_name") == "line",
             )
+            # A line the agency's riders know by another name (systems.json `lines_said`).
+            said = config.get("lines_said") or {}
+            names = {rid: said.get(name, name) for rid, name in names.items()}
             found = patterns(
                 feed,
                 calendar,

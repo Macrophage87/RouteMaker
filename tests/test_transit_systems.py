@@ -293,8 +293,33 @@ def test_every_system_names_its_bike_rule_and_the_agency_source() -> None:
             assert s["colors_source"].startswith(("https://", "our pick")), s["id"]
             assert all(re.fullmatch("#[0-9A-Fa-f]{6}", c) for c in s["colors"].values()), s["id"]
         # Systems sharing a zip share its address.
-        assert urls.setdefault(s["feed"]["file"], s["feed"]["url"]) == s["feed"]["url"], s["id"]
+        # One saved by hand has none, so nothing can fetch it.
+        assert ("url" in s["feed"]) != bool(s["feed"].get("by_hand")), s["id"]
+        url = s["feed"].get("url", "by hand")
+        assert urls.setdefault(s["feed"]["file"], url) == url, s["id"]
         assert s["mode"] != "bus" or s["bike"]["station"] == "any", s["id"]
+
+
+def test_no_two_systems_share_a_name() -> None:
+    # A trip finds a system's bike rule by its name: two "NJ TRANSIT"s gave the trains the buses'.
+    names = [s["name"] for s in json.loads(SYSTEMS.read_text())["systems"]]
+    assert len(names) == len(set(names))
+
+
+def test_nj_transits_files_are_saved_by_hand_and_nothing_names_the_host_they_are_on() -> None:
+    systems = {s["id"]: s for s in json.loads(SYSTEMS.read_text())["systems"]}
+    njt = {sid: s for sid, s in systems.items() if s["operator"] == "NJ TRANSIT"}
+
+    assert set(njt) == {"njt-rail", "njt-atlantic-city-line", "njt-river-line", "njt-bus"}
+    for sid, s in njt.items():
+        assert s["feed"]["by_hand"] is True and "live" not in s, sid
+        assert s["area"] == "pennsylvania-south-jersey", sid
+        # Its terms: obtained from it, never implied real time, accurate, licensed or served by it.
+        assert s["credit"] == "Timetable obtained from NJ TRANSIT; may not be real time", sid
+    # Its robots.txt asks every program to stay away (docs/SOURCES.md): no code has the address.
+    code = [p for top in ("src", "scripts") for p in (REPO / top).rglob("*") if p.is_file()]
+    host = b"content." + b"njtransit.com"
+    assert not [p for p in code if "__pycache__" not in p.parts and host in p.read_bytes()]
 
 
 def test_a_bus_agency_with_no_stated_rule_is_unclear_and_one_that_bars_bikes_is_none() -> None:
@@ -412,6 +437,20 @@ FEED_LINES = {
     "septa-regional-rail": dict.fromkeys(SEPTA_RAIL, "4F758B"),
     "hrt-tide": {"Tide Light Rail": "CC66FF"},
     "patco": {"High Speed Line": "BC0035"},
+    # The file the owner saved 2026-12-27.
+    "njt-rail": {
+        "Montclair-Boonton Line": "E66859",
+        **dict.fromkeys(("Main/Bergen County Line", "Port Jervis Line"), "FFD411"),
+        "Morris & Essex Line": "08A652",
+        "Gladstone Branch": "A4C9AA",
+        "Meadowlands Rail Line": "C1AA72",
+        **dict.fromkeys(("Northeast Corridor", "Princeton Shuttle"), "DD3439"),
+        "North Jersey Coast Line": "03A3DF",
+        "Pascack Valley Line": "94219A",
+        "Raritan Valley Line": "F2A537",
+    },
+    "njt-atlantic-city-line": {"Atlantic City Rail Line": "075AAA"},
+    "njt-river-line": {"River LINE": "00008B"},
 }
 
 

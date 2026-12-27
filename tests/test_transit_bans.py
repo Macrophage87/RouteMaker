@@ -1,9 +1,9 @@
 """Bans on bikes by day, hour and direction (core.transit_bans, systems.json `bike.bans`), and the
 trip that parks the bike where one stands in the way (core.transit `_parked`).
 
-tests/data/transit_bans.json has seven agencies' own rules, with their pages; none is in
-systems.json yet. SEPTA's two are read from systems.json. Each is judged on a line of a few
-stations whose times are arithmetic.
+tests/data/transit_bans.json has six agencies' own rules, with their pages; none is in
+systems.json yet. SEPTA's and NJ TRANSIT's are read from systems.json. Each is judged on a line
+of a few stations whose times are arithmetic.
 The plans run on test_transit.py's fixture.
 """
 

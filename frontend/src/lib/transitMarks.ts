@@ -101,7 +101,7 @@ export function lineMark(system: string | null | undefined, line: string, mode?:
       return { mark: `${BUS}${line}`, spoken: line ? `${words.bus} ${line}` : words.bus };
     case "rail": {
       const bare = bareLine(line);
-      return { mark: `${TRAIN}${bare}`, spoken: [name, bare ? lineWords(line) : ""].filter(Boolean).join(" ") || words.train };
+      return { mark: `${TRAIN}${bare}`, spoken: [name, bare && line !== name ? lineWords(line) : ""].filter(Boolean).join(" ") || words.train };
     }
     case "light-rail":
       // A system of several lines names the line too: "PRT Light Rail RED".
