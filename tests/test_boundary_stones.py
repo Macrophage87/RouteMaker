@@ -34,6 +34,9 @@ def test_every_stone_is_found_the_ways_people_name_it(stone):
             f"boundary stone {own[:2].lower()} {own[2:]}",
             f"Boundary stone, {own[:2]} {own[2:]}",
             f"dc boundary marker {own[:2]}-{own[2:]}",
+            f"{own[0]}.{own[1]}. {own[2:]} boundary stone",
+            f"{side[:5]} {side[5:]} No{own[2:]} boundary stone",
+            boundary_stones.rows([stone], None)[0]["label"],
             f"{side.title()} No. {own[2:]} Boundary Marker of the Original District of Columbia",
         ]
     assert [_ids(q) for q in asks] == [[own]] * len(asks)
@@ -42,6 +45,15 @@ def test_every_stone_is_found_the_ways_people_name_it(stone):
 def test_a_side_or_all_of_them():
     assert _ids("southwest boundary stones") == [f"SW{n}" for n in range(1, 10)]
     assert len(_ids("dc boundary stones")) == len(_ids("boundary sto")) == 40
+    assert len(_ids("DC's boundary stones near me")) == len(_ids("boundary stone northe")) == 40
+    assert _ids("boundary stones chevy chase") == ["NW6", "NW7", "NW8", "NW9"]
+
+
+def test_a_stone_that_is_not_there_says_so():
+    labels = {s["id"]: boundary_stones.rows([s], None)[0]["label"] for s in boundary_stones.STONES}
+    assert labels["SE7"] == "Boundary stone, SE 7, Oxon Hill, in storage"
+    unseen = {s["id"] for s in boundary_stones.STONES if s.get("gone") or s.get("noRide")}
+    assert unseen == set(boundary_stones.MISSING)
 
 
 @pytest.mark.parametrize(
@@ -54,6 +66,9 @@ def test_a_side_or_all_of_them():
         "Stone Ave NE",
         "SW 4",
         "Cornerstone Church",
+        "cornerstone",
+        "cornerstone c",
+        "Cornerstone Columbia",
         "northeast boundary",
     ],
 )

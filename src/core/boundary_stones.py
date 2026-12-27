@@ -30,54 +30,74 @@ QUADRANTS = {
 }
 CORNERS = ("north", "south", "east", "west")
 NUMBERS = ("one", "two", "three", "four", "five", "six", "seven", "eight", "nine")
+NUMBERS += tuple("123456789")
+# What a row says of a stone nobody will find standing there.
+MISSING = {"NE1": "plaque only", "SE7": "in storage", "NW5": "closed to visitors"}
+TOWNS = {t for s in STONES for t in s["town"].casefold().split()} - {"washington"}
+STONE_WORDS = ("stone", "stones", "marker", "markers")
 # What else a search for a stone may say; any other word means another place ("Boundary Stone
 # pub", "Boundary Street").
-FILLER = frozenset(
-    "the of dc d c washington original district columbia federal historic no number intermediate"
-    " corner".split()
-)
+FILLER = {
+    *"the of dc d c washington original district columbia federal historic".split(),
+    *"no number intermediate corner in near me nearby".split(),
+    *" ".join(MISSING.values()).split(),
+}
 # How near one of ours a Photon row for a stone stands: OpenStreetMap has one 280 ft (85 m) off.
 SAME_STONE_M = 150
 _OSM_STONE = re.compile(r"boundary (stone|marker)|cornerstone", re.IGNORECASE)
 
 
+def _words(q: str) -> list[str]:
+    """Its words, with "S.W. 4", "sw4" and "south west 4" all as a side, then a number."""
+    text = re.sub(r"['\u2019]s\b", "", q.casefold())
+    text = re.sub(r"\b([ns])\.\s?([ew])\b", r"\1\2", text)
+    text = re.sub(r"\b(north|south)[\s-]+(east|west)\b", r"\1\2", text)
+    return re.findall(r"[^\W\d_]+|\d+", text)
+
+
 def asked(q: str) -> list[dict] | None:
-    """The stones a search is for: one by its number or corner, a side's nine, all 40 for
+    """The stones a search is for: one by its number or corner, a side's or a town's, all 40 for
     "boundary stones", or None when it is for something else."""
-    text = re.sub(r"\b([ns][ew])[\s#.-]*([1-9])\b", r"\1 \2", q.casefold())
-    words = re.findall(r"[^\W_]+", text)
+    words = _words(q)
     side = number = corner = None
-    boundary = stone = False
+    boundary = stone = cornerstone = False
+    towns = set()
     for i, word in enumerate(words):
+        # The last word may still be being typed: "boundary sto", "boundary stone northe".
+        last = i == len(words) - 1
         if word == "boundary":
             boundary = True
         elif word in ("cornerstone", "cornerstones"):
-            boundary = stone = True
+            cornerstone = True
         elif word in QUADRANTS and side is None:
             side = QUADRANTS[word]
         elif word in CORNERS and corner is None:
             corner = word.upper()
-        elif re.fullmatch(r"[1-9]", word) and number is None:
-            number = word
         elif word in NUMBERS and number is None:
-            number = str(NUMBERS.index(word) + 1)
-        elif word in ("stone", "stones", "marker", "markers") or (
-            # Still being typed: "boundary sto".
-            i == len(words) - 1 and len(word) >= 3 and "stones".startswith(word)
+            number = str(NUMBERS.index(word) % 9 + 1)
+        elif word in STONE_WORDS or (
+            last and len(word) >= 3 and any(w.startswith(word) for w in STONE_WORDS)
         ):
             stone = True
-        elif word not in FILLER:
+        elif word in TOWNS:
+            towns.add(word)
+        elif word not in FILLER and not (
+            last and any(w.startswith(word) for w in (*QUADRANTS, *CORNERS, *TOWNS))
+        ):
             return None
-    if not (boundary and stone):
+    # "Cornerstone" alone is a church or a bank.
+    if not (boundary and (stone or cornerstone) or cornerstone and corner and not side):
         return None
-    if corner is not None:
-        # "North east 4": not a corner, and no side we can be sure of.
-        return [s for s in STONES if s["id"] == corner] if side is None and number is None else None
-    if side is None:
-        return STONES if number is None else [s for s in STONES if s["id"].endswith(number)]
-    return [
-        s for s in STONES if s["id"] == f"{side}{number}" or not number and s["id"][:-1] == side
+    if corner:
+        return None if side or number else [s for s in STONES if s["id"] == corner]
+    found = [
+        s
+        for s in STONES
+        if (not side or s["id"][:-1] == side) and (not number or s["id"][-1] == number)
     ]
+    # A town typed with a stone's own name only says where it is.
+    in_town = [s for s in found if towns & set(s["town"].casefold().split())]
+    return in_town or found
 
 
 def _name(stone: dict) -> str:
@@ -93,7 +113,9 @@ def rows(stones: list[dict], near: tuple[float, float] | None) -> list[dict]:
     return [
         {
             "name": _name(stone),
-            "label": f"{_name(stone)}, {stone['town']}",
+            "label": ", ".join(
+                filter(None, (_name(stone), stone["town"], MISSING.get(stone["id"])))
+            ),
             "lon": stone["at"][0],
             "lat": stone["at"][1],
             "kind": "other",

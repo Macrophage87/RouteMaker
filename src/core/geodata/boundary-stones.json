@@ -33,10 +33,10 @@
 {"id": "SE1", "at": [-76.922293, 38.88264], "town": "Washington", "where": "Across Southern Avenue from D Street, by the cemetery wall.", "set": 1792},
 {"id": "SE2", "at": [-76.935424, 38.87241], "town": "Capitol Heights", "where": "Front yard on Southern Avenue.", "set": 1792, "land": "yard"},
 {"id": "SE3", "at": [-76.948571, 38.862161], "town": "Suitland", "where": "On the Maryland side of Southern Avenue.", "set": 1792},
-{"id": "SE4", "at": [-76.961891, 38.851756], "town": "Temple Hills", "where": "Beside Southern Avenue. The first stone is on show in the US Capitol Visitor Center.", "set": 2016, "replaced": true},
+{"id": "SE4", "at": [-76.961891, 38.851756], "town": "Temple Hills", "where": "Beside Southern Avenue. The original is in the Capitol Visitor Center.", "set": 2016, "replaced": true},
 {"id": "SE5", "at": [-76.974839, 38.841683], "town": "Temple Hills", "where": "By the sidewalk in front of Southern Avenue Metro station.", "set": 1792},
 {"id": "SE6", "at": [-76.987973, 38.831437], "town": "Oxon Hill", "where": "On the lawn at 901 Southern Avenue.", "set": 1792},
 {"id": "SE7", "at": [-77.001096, 38.821197], "town": "Oxon Hill", "where": "It stood beside Indian Head Highway, just southeast of Southern Avenue.", "set": 1792, "gone": "stored"},
 {"id": "SE8", "at": [-77.01425, 38.81092], "town": "Washington", "where": "Behind the Blue Plains impound lot. Swampy, on foot from the Oxon Cove trail.", "set": 2016, "replaced": true},
-{"id": "SE9", "at": [-77.023569, 38.803728], "town": "Washington", "where": "In the woods between I-295 and the river. A long, marshy walk from the Oxon Cove trail.", "set": 1792, "moved": true}
+{"id": "SE9", "at": [-77.023569, 38.803728], "town": "Washington", "where": "In the woods by the river. A long, marshy walk from the Oxon Cove trail.", "set": 1792, "moved": true}
 ]

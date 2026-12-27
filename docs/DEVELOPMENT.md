@@ -6694,7 +6694,7 @@ puts it, at most two presses away.
   for these a lot."; `lib/boundaryStones.ts`, `app/BoundaryStonesOverlay.ts`): all 40 from zoom 12 (our default), in
   every mode with no switch. The list is kept by hand (docs/SOURCES.md). The card says what stands there, whether it is
   on private ground and where to look; NW 5, which nobody can reach or see, has no Ride here. The place
-  search answers from the same list ("make sure you can find them in photon too"; `core/boundary_stones.py`), since
+  search answers from the same list (`core/boundary_stones.py`), since
   OpenStreetMap lacks six of them. `app/stopSigns.ts` draws
   them and the Planet Walk: the place to add another small set of stops with icons of their own.
 - **Stop cards** (Stephen 2026-10-19: "when pressing on food or other stops provide information
