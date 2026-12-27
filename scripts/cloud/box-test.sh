@@ -601,10 +601,11 @@ start() {
 		esac
 	done
 	mkdir -p "$T"
-	# A window that closes (Session Manager's, ssh's) does not end it; the log goes on. Before the
-	# log's own process starts, which must outlive the window too.
-	trap '' HUP
+	# Goes on when its window closes. Set before the log's tee starts, which must outlive the window
+	# too, and a Ctrl-C, so that start_failed can still write.
+	trap '' HUP INT
 	sf_log_to "$T/box-test.log"
+	trap - INT
 	exec 9>>"$lock_file"
 	if ! flock -n 9; then
 		[ "$(field state)" = ready ] || die "another box-test.sh is starting or ending a session; look with: box-test.sh status"
@@ -918,6 +919,7 @@ setup() {
 	sf_log_to "$T/box-test.log"
 	sf_begin box-test 4
 	trap last_line EXIT
+	trap 'exit 129' HUP # else a closed window reads PASSED in the log
 	! held "$build_lock" || die "BUILD IN PROGRESS: box-rebuild.sh is running; run setup when it is done"
 	sf_test "Tailscale is installed, from its own package source"
 	if ! command -v "$TAILSCALE" >/dev/null 2>&1; then

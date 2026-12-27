@@ -12504,8 +12504,9 @@ Tailscale only, and run simulations on it. A chip at the bottom left reads "Test
 
 **No computer:** start the box in the AWS app, wait (about 5 minutes, not yet timed; longer the
 first time for a new map), then open the same address with Tailscale on. To stop, use **Stop
-instance** there, or leave it: it stops itself. The first start after a build may only tidy up and
-power off again: start it once more. If the site still does not come up, stop the box and ask Claude.
+instance** there, or leave it: it stops itself. If the box stops again before
+the site is up, start it once more: the first start may only finish the build's last steps. Still no
+site: stop the box and ask Claude.
 
 **From the PC or a cloud thread** (set up below):
 
