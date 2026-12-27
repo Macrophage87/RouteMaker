@@ -375,12 +375,13 @@ const EVERY_RIDE = ["stress", "water", "metro", "marc"] as const;
  * type"; which ones is our default, unmeasured), until the rider saves their own (lib/mapViews.ts RideLayers). An e-bike
  * ride type and the rider's own have their base type's; the Mass Ride map has its own switches. Walk keeps the stress
  * map, though its colors rate cycling: without it the map loses the small streets, the paths and the trails' names.
+ * Rail is on for every one (the owner, 2026-12-27: "keep rail on... that's how they get around").
  */
 const RIDE_LAYERS: Readonly<Partial<Record<PresetId, readonly LayerKey[]>>> = {
-  "road-bike": ["stress", "water", "climbs"],
-  "mountain-goat": ["stress", "water", "climbs", "topo"],
-  gravel: ["stress", "water", "mtb", "topo"],
-  "mountain-bike": ["stress", "water", "mtb", "topo"],
+  "road-bike": [...EVERY_RIDE, "climbs"],
+  "mountain-goat": [...EVERY_RIDE, "climbs", "topo"],
+  gravel: [...EVERY_RIDE, "mtb", "topo"],
+  "mountain-bike": [...EVERY_RIDE, "mtb", "topo"],
   rebalance: ["stress", "metro", "marc"],
 };
 

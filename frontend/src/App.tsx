@@ -8196,6 +8196,7 @@ export function App() {
     onWorst: (line: LonLat[]) => {
       if (line.length === 0) return;
       if (goSheet === "full") setGoSheet("half");
+      if (planSize === "full") setPlanSize("half");
       requestAnimationFrame(() => {
         const map = mapRef.current;
         if (!map) return;

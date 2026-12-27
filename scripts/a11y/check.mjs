@@ -4297,7 +4297,7 @@ if (mine(3)) {
 if (mine(1)) {
   // At 375 px the plan reads in one column with nothing spilling sideways.
   const p = await open({ route: S_BIKESHARE_EBIKE, hash: "#p=-77.04000,38.91000;-77.01000,38.89000&preset=bikeshare&v=2&stress=80&hills=-20&bike=ebike", width: 375, height: 812, mobile: true });
-  const spill = await p.eval("(() => { const e = document.querySelector('.bikeshare'); return { client: e.clientWidth, scroll: e.scrollWidth }; })()");
+  const spill = await p.eval("(() => { const e = document.querySelector('.bikeshare'); e.closest('details').open = true; return { client: e.clientWidth, scroll: e.scrollWidth }; })()");
   check("bikeshare at 375 px: nothing spills sideways", spill.scroll <= spill.client + 1, JSON.stringify(spill));
   await p.shot(`${SHOTS}/bikeshare_375.png`);
   await p.close();
@@ -6417,6 +6417,41 @@ if (mine(3)) {
   await p.escape();
   const viaEscape = await p.waitFor(onButton, 3000);
   check("my routes popup: Enter on My routes opens it again, and Escape goes back to Save & load with the focus on My routes", reopened && viaEscape, await focused(p));
+  await p.close();
+}
+
+// ---- Buttons look like buttons (the owner, 2026-12-27: "People think blue underlines are external links"): no button
+// shown is underlined, and a quiet one (className "link") has its outline, a full-size target and never a link's color ----
+if (mine(2)) for (const [label, size] of [["phone", { width: 390, height: 844, mobile: true }], ["computer", { width: 1280, height: 900 }]]) {
+  const p = await open({ ...size, ride: false });
+  const seen = [];
+  const look = async (where) => seen.push(...(await p.eval(`(() => {
+    const probe = document.body.appendChild(Object.assign(document.createElement('a'), { href: '#', textContent: '.' }));
+    const blue = getComputedStyle(probe).color;
+    probe.remove();
+    return [...document.querySelectorAll('button, a.link')].filter((b) => b.checkVisibility({ visibilityProperty: true }) && b.getBoundingClientRect().height > 0).map((b) => {
+      const s = getComputedStyle(b), edge = getComputedStyle(b, '::before'), quiet = b.classList.contains('link'), row = b.matches('.ride-consent-close, .my-route-open, .load-route-more');
+      return { where: ${JSON.stringify(where)}, name: (b.getAttribute('aria-label') || b.textContent).trim().slice(0, 40), quiet,
+        ok: !s.textDecorationLine.includes('underline') && (!quiet || (s.color !== blue && b.getBoundingClientRect().height >= 44 && (row || (edge.content !== 'none' && edge.borderTopStyle === 'solid')))) };
+    });
+  })()`)));
+  await look("Plan");
+  await p.shot(`${SHOTS}/buttons_plan_${label}.png`);
+  await p.eval("[...document.querySelectorAll('.route-info-button')].find((b) => b.checkVisibility()).click(); true");
+  await sleep(300);
+  await look("Details");
+  for (const sheet of ["Save & load", "Settings"]) {
+    await openSheet(p, sheet);
+    await look(sheet);
+    await p.shot(`${SHOTS}/buttons_${sheet.replace(/\W+/g, "_")}_${label}.png`);
+  }
+  await p.eval("document.querySelector('.maplibregl-ctrl-attrib-button').click(); true");
+  await sleep(300);
+  await look("Help");
+  await p.shot(`${SHOTS}/buttons_help_${label}.png`);
+  const bad = seen.filter((x) => !x.ok);
+  check(`buttons (${label}): none shown is underlined, and each quiet one is outlined, 44 px tall and not a link's color`,
+    seen.filter((x) => x.quiet).length >= 3 && bad.length === 0, JSON.stringify({ shown: seen.length, quiet: seen.filter((x) => x.quiet).length, bad }));
   await p.close();
 }
 

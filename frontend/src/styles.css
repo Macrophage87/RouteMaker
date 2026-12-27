@@ -375,17 +375,56 @@ button[aria-busy="true"] {
   cursor: progress;
 }
 
-button.link,
 .panel-toggle {
   background: transparent;
   color: var(--accent);
-  border-color: transparent;
+  border-color: var(--border);
   padding: 2px 6px;
+  display: none;
 }
 
-.panel-toggle {
-  border-color: var(--border);
-  display: none;
+/* A quiet button, for an action beside words or one of many in a list. Never blue or underlined: riders read that as
+   a link to another site (the owner, 2026-12-27; docs/RELEASING.md "Buttons and links"). Its outline is drawn 5 px
+   inside a 44 px target, so a row of them stays light. */
+button.link,
+a.link {
+  position: relative;
+  min-height: 44px;
+  box-sizing: border-box;
+  padding: 9px 10px;
+  background: transparent;
+  color: var(--text);
+  border-color: transparent;
+}
+
+/* An action that leaves and comes back (Connect Garmin) is a link in the page's code, drawn the same. */
+a.link {
+  display: inline-block;
+  text-decoration: none;
+}
+
+button.link::before,
+a.link::before {
+  content: "";
+  position: absolute;
+  inset: 4px 0;
+  border: 1px solid var(--swatch-border);
+  border-radius: 6px;
+  pointer-events: none;
+}
+
+:is(.notice, .note-line) button.link {
+  color: inherit;
+}
+
+:is(.notice, .note-line) button.link::before,
+.ride-alert-banner .call-911::before {
+  border-color: currentColor;
+}
+
+/* An X, a saved route's name and a trip's "more" with its arrow: a list row or an icon, no outline. */
+button:is(.ride-consent-close, .my-route-open, .load-route-more)::before {
+  content: none;
 }
 
 a {
@@ -2274,25 +2313,8 @@ dialog.go-spot {
   gap: 8px;
 }
 
-.road-info-body a.road-info-button {
-  display: inline-flex;
-  align-items: center;
-  min-height: 44px;
-  box-sizing: border-box;
-  padding: 6px 14px;
-  border: 1px solid var(--swatch-border);
-  border-radius: 6px;
-  color: var(--text);
-  text-decoration: none;
-  font-weight: 600;
-}
-
-.road-info-body a.road-info-button:hover {
-  text-decoration: underline;
-}
-
 /* Change LTS (OWNER-DECISIONS 441m) is a button, drawn as the links beside it. */
-.road-info-body button.road-info-button {
+.road-info-body .road-info-button {
   display: inline-flex;
   align-items: center;
   min-height: 44px;
@@ -2302,11 +2324,12 @@ dialog.go-spot {
   border-radius: 6px;
   background: transparent;
   color: var(--text);
+  text-decoration: none;
   font-weight: 600;
 }
 
-.road-info-body button.road-info-button:hover {
-  text-decoration: underline;
+.road-info-body .road-info-button:hover {
+  background: var(--bg-soft);
 }
 
 /* The stress editor (StressEditor.tsx), in the road panel in place of the action row: one
@@ -3336,7 +3359,6 @@ dialog.weight-dialog h2 {
   min-height: 44px;
 }
 
-.panel button.link,
 .panel .toggle {
   min-height: 44px;
 }
@@ -3373,11 +3395,6 @@ button.secondary,
 
 .more-tips {
   margin-top: 4px;
-}
-
-.tips-toggle {
-  padding: 0 4px;
-  text-decoration: underline;
 }
 
 .tips-body[hidden] {
@@ -3714,7 +3731,7 @@ details.zoom-notes {
 .bar-button[aria-current="true"] {
   color: var(--accent);
   font-weight: 700;
-  text-decoration: underline;
+  box-shadow: inset 0 3px 0 var(--accent);
 }
 
 /* A sheet: Back and a heading over its content */
@@ -3845,6 +3862,15 @@ dialog.popup-sheet:modal > .sheet-header .popup-close {
   .panel .bar-button,
   .panel .ride-line-button {
     border: 1px solid ButtonText;
+  }
+
+  .panel .bar-button[aria-current="true"] {
+    border-top-width: 4px;
+  }
+
+  /* A quiet button's own border shows here: one outline, not two. */
+  button.link::before {
+    content: none;
   }
 }
 
@@ -4329,11 +4355,9 @@ dialog.popup-sheet:modal > .sheet-header .popup-close {
 .pc-key-fold > summary,
 .pc-table-fold > summary {
   min-height: 44px;
-  display: flex;
-  align-items: center;
+  align-content: center;
   cursor: pointer;
   font-size: 13px;
-  color: var(--accent);
 }
 
 /* No scroll box of its own: a scrolling region would need a tab stop, so the cells wrap instead. */
@@ -5777,7 +5801,6 @@ dialog.plan-ride-settings h2:focus {
   font-size: 16pt;
   min-height: 48px;
   text-align: start;
-  padding-inline: 0;
 }
 
 .ride-summary-felt h3 {
@@ -5875,10 +5898,9 @@ dialog.plan-ride-settings h2:focus {
   font-size: max(16pt, 1.375rem);
 }
 
-/* Keep riding (Undo before): a text link beside a filled Done (the UI review, 2026-10-28). */
+/* Keep riding (Undo before): a quiet button beside a filled Done (the UI review, 2026-10-28). */
 .ride-summary-actions .ride-summary-keep {
   flex: none;
-  text-decoration: underline;
 }
 
 /* Where, how far and how long, first (the UI review, 2026-10-28). */
@@ -6415,12 +6437,6 @@ dialog.plan-ride-settings h2:focus {
   margin: 0;
 }
 
-.ride .wake-note .wake-how {
-  min-height: 44px;
-  padding: 0 8px;
-  text-decoration: underline;
-}
-
 .wake-steps[hidden] {
   display: none;
 }
@@ -6443,13 +6459,8 @@ dialog.plan-ride-settings h2:focus {
 .ride-menu .detour-picked {
   display: flex;
   align-items: center;
-  gap: 4px;
+  gap: 8px;
   margin: 6px 0 0;
-}
-
-.ride-menu .detour-picked button {
-  min-height: 44px;
-  text-decoration: underline;
 }
 
 /*
@@ -6787,9 +6798,6 @@ dialog.plan-ride-settings h2:focus {
 .transit h3 {
   margin: 0 0 6px;
   font-size: 1rem;
-}
-.transit-total {
-  margin: 0 0 4px;
 }
 .transit-steps {
   margin: 8px 0;
@@ -7796,7 +7804,6 @@ details.fold > summary .icon {
 /* A note's one button (the calmer route's Use it): a full touch target. */
 .note-action {
   min-width: 44px;
-  min-height: 44px;
 }
 
 /* Weather along the route (lib/weather.ts): the whole line wraps, so the NWS link is never cut off. */
@@ -8299,8 +8306,8 @@ details.fold > summary .icon {
   opacity: 0.85;
 }
 
-/* Go's climb figure, a button that looks like the figure (P3): a dotted underline says it can be pressed, and its
-   44 px target overlaps the lines above and below rather than spacing them out. */
+/* Go's climb figure, a button (P3): a thin outline round the figure says it can be pressed, and its 44 px target
+   overlaps the lines above and below rather than spacing them out. */
 .panel .go-climb,
 .go-climb {
   display: inline-flex;
@@ -8308,14 +8315,22 @@ details.fold > summary .icon {
   gap: 4px;
   min-height: 44px;
   margin: -10px 0;
-  padding: 0 2px;
+  position: relative;
+  padding: 0 6px;
   background: none;
   border: 0;
   border-radius: 6px;
   color: inherit;
   font: inherit;
-  text-decoration: underline dotted;
-  text-underline-offset: 4px;
+}
+
+.go-climb::before {
+  content: "";
+  position: absolute;
+  inset: 8px 0;
+  border: 1px solid var(--swatch-border);
+  border-radius: 6px;
+  pointer-events: none;
 }
 
 /*
@@ -8845,10 +8860,6 @@ details.fold > summary .icon {
   height: auto;
   padding: 0 9px;
   gap: 5px;
-}
-
-.panel .section-tools .tips-toggle {
-  text-decoration: none;
 }
 
 .ride-line-summary {
@@ -10731,10 +10742,6 @@ summary.closure-notices-heading {
   min-width: 0;
 }
 
-.point-editor .point-cancel {
-  min-height: 44px;
-}
-
 .plan-route .route-button {
   flex: 1 1 auto;
 }
@@ -11981,7 +11988,6 @@ summary.closure-notices-heading {
 .panel .go-stop-row .go-add-stop-open {
   flex: 1 0 auto;
   justify-content: center;
-  padding: 0 4px;
   white-space: nowrap;
 }
 
@@ -12399,20 +12405,18 @@ span.route-sketch {
   flex: none;
   min-height: 44px;
   font-weight: 700;
-  color: inherit;
-  text-decoration: underline;
 }
 .load-route-archived {
   display: block;
-  min-height: 44px;
   margin-top: 8px;
-  text-decoration: underline;
 }
 
 /* Saved routes in Save & load: the name with More beside it, its line under; GPX, Rename, Versions and Delete behind More. */
 .my-route-open {
+  color: var(--text);
   font-weight: 700;
   text-align: left;
+  text-decoration: none;
 }
 .my-route-more {
   order: 1;
@@ -12597,11 +12601,6 @@ span.route-sketch {
   font-size: 1rem;
   padding: 8px;
 }
-/* "+ Details" (v0.40.0): a gloved thumb's 44 px, not the link's text height. */
-.stop-details-more {
-  min-height: 44px;
-}
-
 /* Restarting part way (2026-10-24): one stop a row, big enough to tick on the bike; the list scrolls past a screenful. */
 .restart-stops {
   list-style: none;
@@ -12808,7 +12807,7 @@ span.route-sketch {
   white-space: nowrap;
 }
 .go-favorite-unset {
-  color: var(--accent);
+  border: 1px solid var(--swatch-border);
 }
 .go-favorites-actions {
   margin-top: 8px;
@@ -13502,7 +13501,6 @@ button.route-note:focus-visible {
 }
 .check-route .check-stretch {
   display: block;
-  padding: 0;
   text-align: start;
 }
 .check-route .check-way {
@@ -14380,15 +14378,6 @@ button.weather-lead.weather-lead-quiet {
   height: 1px;
   overflow: hidden;
   clip-path: inset(50%);
-}
-
-/* A phone card's Details is a link, as the app's others. */
-.panel .plan-top .route-info-button {
-  color: var(--accent);
-}
-
-.board-line {
-  margin: 2px 0;
 }
 
 /* After a change, with the points open: what the figures are, and Reset, stay in view. */
