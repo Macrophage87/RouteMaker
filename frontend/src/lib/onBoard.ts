@@ -88,7 +88,7 @@ export interface OnBoardState {
   warm?: boolean;
   /** The last usable fix's time. */
   fixAt: number | null;
-  /** When a good fix last put the rider off this ride altogether (`offLeg`): the timetable moves nothing on meanwhile. */
+  /** When a fix last put the rider off this ride altogether (`offLeg`): the timetable moves nothing on meanwhile. */
   awayAt?: number | null;
   /** When the ride was resumed: the timetable waits STALE_MS from then for a fix, as none came while the page was gone. */
   resumedAt?: number;
@@ -210,7 +210,9 @@ function byFix(leg: OnBoardLeg, state: OnBoardState, fix: RideFix, now: number):
   const seen = state.seen ?? { alongM: stop, at: state.fixAt ?? state.since };
   const from = Math.max(stop, seen.alongM);
   const gapS = Math.max(0, (now - seen.at) / 1000);
-  const edge = from + AHEAD_M + TRAIN_MS * gapS;
+  // On from the last rough fix too: the next one is to agree with it, however far on it was.
+  const rough = state.pending?.alongM !== undefined && state.pending.fixAt !== undefined ? state.pending.alongM + AHEAD_M + (TRAIN_MS * Math.max(0, now - state.pending.fixAt)) / 1000 : 0;
+  const edge = Math.max(from + AHEAD_M + TRAIN_MS * gapS, rough);
   const found = snap(line, fix.point, stop - BEHIND_M, edge, 15, Math.max(from, line.stopsM[state.at]));
   if (!found || found.offM > Math.max(OFF_LINE_M, 2 * accuracy)) return null;
   if (found.alongM >= edge - EDGE_M && found.offM > AT_STOP_M) return null;
@@ -233,13 +235,14 @@ function byFix(leg: OnBoardLeg, state: OnBoardState, fix: RideFix, now: number):
 
 /**
  * Whether a place is nowhere on this ride: farther than OFF_LINE_M from the whole of its track, or, with no track, from
- * the straight lines between its stops, given half the longest hop (a line bends between stops far apart).
+ * the straight lines between its stops, given half the longest hop (a line bends between stops far apart). `outByM`: how
+ * far out the place itself may be.
  */
-export function offLeg(leg: OnBoardLeg, point: LonLat): boolean {
+export function offLeg(leg: OnBoardLeg, point: LonLat, outByM = 0): boolean {
   const line = leg.track ? { coordinates: leg.track, along: lineAlong(leg.track) } : straightLine(leg);
   const hop = leg.track ? 0 : line.along.reduce((most, m, i) => (i > 0 ? Math.max(most, m - line.along[i - 1]) : most), 0);
   const found = snap(line, point);
-  return !found || found.offM > Math.max(OFF_LINE_M, hop / 2);
+  return !found || found.offM > Math.max(OFF_LINE_M, hop / 2) + outByM;
 }
 
 /** Whether a place off the ride is beyond the stop to get off (the end of the line is its nearest point), not short of it. */
@@ -302,8 +305,9 @@ export function onBoardStep(leg: OnBoardLeg, state: OnBoardState, now: number, f
   const fresh = fix !== null && fixAt !== null && now - fixAt < STALE_MS && fixAt >= (state.fixAt ?? -Infinity);
   const placed = fresh ? byFix(leg, state, fix, now) : null;
   let estimated = false;
-  // A good fix off this ride altogether (off early, never boarded): the timetable says nothing of this rider.
-  if (fresh && !placed && fix.accuracyM <= POOR_FIX_M && offLeg(leg, fix.point)) next.awayAt = fixAt;
+  // A fix off this ride altogether (off early, never boarded, on the other line that goes there too), a rough one by more
+  // than it may be out by: the timetable says nothing of this rider.
+  if (fresh && !placed && fix.accuracyM <= ROUGH_FIX_M && offLeg(leg, fix.point, fix.accuracyM > POOR_FIX_M ? fix.accuracyM : 0)) next.awayAt = fixAt;
   if (placed) {
     next.fixAt = fixAt;
     next.awayAt = null;

@@ -176,3 +176,19 @@ test("early for a timed train with no fix underground: not on board by the timet
   assert.equal(boardedBy({ departs: "6:15 pm", everyMin: null }), start + 300_000);
   assert.equal(boardedBy({ departs: "6:39 pm", everyMin: 6 }), start + 300_000);
 });
+
+test("on the other line that goes there too, seen by rough fixes underground: no \"Get off\" by the planned line's timetable", () => {
+  const built = legOf([0, 2000, 4000, 6000], [0, 120, 240, 360]);
+  // Its way round is 3 km to the side and takes 900 s; a Wi-Fi fix, 300 m out, each minute.
+  const aside = (m: number): LonLat => [north(m)[0] + (m > 0 && m < 6000 ? 3000 : 0) / (111_195 * Math.cos((39 * Math.PI) / 180)), north(m)[1]];
+  let state = onBoardStart(0);
+  const said: { t: number; text: string }[] = [];
+  for (let t = 1; t <= 960; t += 1) {
+    const fix = t % 60 === 0 ? { point: aside(Math.min(6000, (t * 6000) / 900)), accuracyM: 300, speedMs: null, headingDeg: null, at: t * 1000 } : null;
+    const out = onBoardStep(built.leg, state, t * 1000, fix);
+    state = out.state;
+    for (const text of out.said) said.push({ t, text });
+  }
+  assert.ok(said.every((s) => s.t >= 900), JSON.stringify(said));
+  assert.equal(said.at(-1)?.text, "Get off here: S3.");
+});
