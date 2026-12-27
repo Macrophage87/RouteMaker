@@ -287,6 +287,7 @@ CATALOG: dict[str, str] = {
     "E-bikes up to 50 lb (23 kg) only.": "ክሳብ 50 lb (23 kg) ዝምዘን ኤሌክትሪካዊ ብሽክለታ ጥራይ።",
     "E-bikes up to 50 lb (23 kg) only, in the last car.": "ክሳብ 50 lb (23 kg) ዝምዘን ኤሌክትሪካዊ ብሽክለታ ጥራይ፣ ኣብ መወዳእታ ፉርጎ።",
     "E-bikes up to 55 lb (25 kg) only.": "ክሳብ 55 lb (25 kg) ዝምዘን ኤሌክትሪካዊ ብሽክለታ ጥራይ።",
+    "E-bikes up to 750 W and 28 mph (45 km/h), UL-listed battery only.": "ክሳብ 750 W ን 28 mph (45 km/h) ን ዝኾነ፣ ብ UL ዝተመስከረሉ ባትሪ ዘለዎ ኤሌክትሪካዊ ብሽክለታ ጥራይ።",
     "No dock within {distance} of the destination has a free slot right now. Move the destination.": "ካብ መዕለቢ ኣብ ውሽጢ {distance} ዝኾነ መዕረፊ ሕጂ ባዶ ቦታ የብሉን። መዕለቢ ኣግዕዙ።",
     "No bikeshare dock is within {distance} of the destination. Move the destination.": "ካብ መዕለቢ ኣብ ውሽጢ {distance} ዝኾነ መዕረፊ የለን። መዕለቢ ኣግዕዙ።",
     "No dock within {distance} of the start has a classic bike right now. Try the other bike type, or move the start.": "ካብ መበገሲ ኣብ ውሽጢ {distance} ዝኾነ መዕረፊ ሕጂ ልሙድ ብሽክለታ የብሉን። ካልእ ዓይነት ብሽክለታ ፈትኑ፣ ወይ መበገሲ ኣግዕዙ።",
