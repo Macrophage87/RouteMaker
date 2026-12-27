@@ -154,14 +154,14 @@ The file also has `"also"`, naming the Throne list as the second source.
 
 ## Status
 
-Latest refresh (2026-12-27, `scripts/refresh_places.py` run on the cloud box by release/v0.53.0 at 4136380a, from the 2026-12-27 extract of build 20261227T015857Z: Pennsylvania and South Jersey added to the areas before; DDOT's and BCDOT's racks kept from 2026-12-20), taken whole from the run's `after-build.tar`. The dated figures below each section are their first builds.
+Latest refresh (2026-12-27, `scripts/refresh_places.py` run on the cloud box by release/v0.53.0 at 4136380a, from the 2026-12-27 extract of build 20261227T015857Z: Pennsylvania and South Jersey added to the areas before; DDOT's and BCDOT's racks kept from 2026-12-20), taken whole from the run's `after-build.tar`. ghost-bikes.json was then made again the same day by `scripts/refresh_ghost_bikes.py`, with the hand list's Pennsylvania and South Jersey entries. The dated figures below each section are their first builds.
 
 | File | Entries | Bytes | sha256 |
 |---|---|---|---|
 | water-restrooms.json | 7,746 | 513,601 | `56365b81a52e54cf533e202f991e62053bc8265ea330ac1b2a84ff7ff6b448f0` |
 | food.json | 48,889 | 7,012,475 | `17c3b4dfbe5a50938db79a47ae4d7b4826bbc5a88a15e4af4b4a0cef304487c9` |
 | places.json | 7,738 | 1,196,659 | `2d3b09bdf61a934e371c8431edf3ecc1d18320b2ec9b020b80809516be993b37` |
-| ghost-bikes.json | 91 | 52,208 | `55fd0a998775e9ce3781a60a6310265051dbdbddf9c49b79139feb60f1dae7fd` |
+| ghost-bikes.json (2026-12-27, Overpass) | 116 | 67,215 | `dfb2cced7281310dd24e2ddff3131cd73215077da53a9d67aa18be3b4c510069` |
 | trail-miles.json | 305 markers | 118,932 | `0a907f267f37bf495f0a3b2f9663251e95bff14b522f3b90c75b6f624fe2af4b` |
 | bike-parking.json | 10,169 | 540,026 | `13575271727f9d7df7407f01651b12f6c33b54caf10570ea8256b0fc67e1c942` |
 | campsites.json | 814 | 122,561 | `0d10439b9538dd1d53e4659db348750a19c9e72006069a32535c88274eeeff62` |

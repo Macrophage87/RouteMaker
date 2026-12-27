@@ -8,14 +8,20 @@ area's boxes (`config.settings.KNOWN_COVERAGE_AREAS`, config/areas/*.json), each
 through one from outside (the Appalachian, Potomac Heritage and North Country trails, the C&O
 Canal, Everglades by Shark Valley, De Soto by Sarasota) and every Virginia unit. Left out: units
 that are a single building (a house, a theatre), routes drawn only on the map (the national
-historic trails other than these, the Chesapeake Bay office) and those in no area (Philadelphia,
-Gettysburg, the rest of Florida).
+historic trails other than these, the Chesapeake Bay office) and those in no area (then Philadelphia
+and Gettysburg; the rest of Florida).
 
 The owner, 2026-12-22, the next build: "the rest of Virginia", all of West Virginia and "All of
 the delmarva peninsula" (areas `virginia-rest`, `west-virginia`, `maryland-delaware`): their
 units added, and the Virginia units outside the `virginia` area's boxes moved to `virginia-rest`,
 read once it is served. Captain John Smith Chesapeake and Overmountain Victory, national historic
 trails drawn only on the map, are left out as the others are.
+
+Pennsylvania and South Jersey (area `pennsylvania-south-jersey`, 2026-12-27): its units added, and
+the Allegheny Portage Railroad's moved to it, from western Maryland and Pittsburgh, whose boxes
+stop short of it. Left out by the same rule: Philadelphia's single buildings (Edgar Allan Poe,
+Gloria Dei, Thaddeus Kosciuszko) and the national historic trails (Washington-Rochambeau, Captain
+John Smith).
 """
 
 from __future__ import annotations
@@ -29,6 +35,7 @@ SOUTHWEST_FLORIDA = "southwest-florida"
 VIRGINIA_REST = "virginia-rest"
 WEST_VIRGINIA = "west-virginia"
 MARYLAND_DELAWARE = "maryland-delaware"
+PENNSYLVANIA_SOUTH_JERSEY = "pennsylvania-south-jersey"
 
 
 @dataclass(frozen=True)
@@ -141,12 +148,6 @@ UNITS = (
     NpsUnit("gari", "Gauley River National Recreation Area", WEST_VIRGINIA, "West Virginia"),
     NpsUnit("blue", "Bluestone National Scenic River", WEST_VIRGINIA, "West Virginia"),
     # Western Maryland and Pittsburgh, with the GAP corridor's Somerset County.
-    NpsUnit(
-        "alpo",
-        "Allegheny Portage Railroad National Historic Site",
-        WESTERN_MD_PITTSBURGH,
-        "Pennsylvania",
-    ),
     NpsUnit("flni", "Flight 93 National Memorial", WESTERN_MD_PITTSBURGH, "Pennsylvania"),
     NpsUnit("fone", "Fort Necessity National Battlefield", WESTERN_MD_PITTSBURGH, "Pennsylvania"),
     NpsUnit(
@@ -157,6 +158,37 @@ UNITS = (
     ),
     NpsUnit("jofl", "Johnstown Flood National Memorial", WESTERN_MD_PITTSBURGH, "Pennsylvania"),
     NpsUnit("noco", "North Country National Scenic Trail", WESTERN_MD_PITTSBURGH, "Pennsylvania"),
+    # Pennsylvania and South Jersey (2026-12-27): read once served.
+    NpsUnit(
+        "alpo",
+        "Allegheny Portage Railroad National Historic Site",
+        PENNSYLVANIA_SOUTH_JERSEY,
+        "Pennsylvania",
+    ),
+    NpsUnit(
+        "vafo", "Valley Forge National Historical Park", PENNSYLVANIA_SOUTH_JERSEY, "Pennsylvania"
+    ),
+    NpsUnit(
+        "inde",
+        "Independence National Historical Park",
+        PENNSYLVANIA_SOUTH_JERSEY,
+        "Philadelphia, Pennsylvania",
+    ),
+    NpsUnit("gett", "Gettysburg National Military Park", PENNSYLVANIA_SOUTH_JERSEY, "Pennsylvania"),
+    NpsUnit("eise", "Eisenhower National Historic Site", PENNSYLVANIA_SOUTH_JERSEY, "Pennsylvania"),
+    NpsUnit(
+        "hofu", "Hopewell Furnace National Historic Site", PENNSYLVANIA_SOUTH_JERSEY, "Pennsylvania"
+    ),
+    NpsUnit(
+        "lode",
+        "Lower Delaware National Wild and Scenic River",
+        PENNSYLVANIA_SOUTH_JERSEY,
+        "Pennsylvania",
+    ),
+    NpsUnit("greg", "Great Egg Harbor River", PENNSYLVANIA_SOUTH_JERSEY, "New Jersey"),
+    NpsUnit(
+        "pine", "New Jersey Pinelands National Reserve", PENNSYLVANIA_SOUTH_JERSEY, "New Jersey"
+    ),
     # Southwest Florida, Sarasota to Naples and Shark Valley.
     NpsUnit("bicy", "Big Cypress National Preserve", SOUTHWEST_FLORIDA, "Florida"),
     NpsUnit("ever", "Everglades National Park", SOUTHWEST_FLORIDA, "Florida"),

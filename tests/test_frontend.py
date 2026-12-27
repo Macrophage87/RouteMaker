@@ -277,7 +277,9 @@ def test_ci_typechecks_tests_and_builds_the_front_end_before_pytest() -> None:
     pkg = json.loads((REPO / "frontend" / "package.json").read_text())
     assert pkg["scripts"]["build"].startswith("tsc --noEmit && "), pkg["scripts"]["build"]
     script = (REPO / "scripts" / "beta" / "frontend-build.sh").read_text()
-    assert "'umask 022 && npm test && npx tsc --noEmit && npx vite build" in script
+    # The steps a run without --no-tests takes, and that every run is given them.
+    assert "\nsteps='npm test && npx tsc --noEmit && npx vite build" in script
+    assert 'sh -c "umask 022 && $steps"' in script
     assert pytest_at and front[0] < pytest_at[0], "the front end is built after pytest reads it"
     for job in (steps, checks):
         node = [s for s in job if str(s.get("uses", "")).startswith("actions/setup-node")]
