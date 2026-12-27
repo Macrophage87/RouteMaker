@@ -341,3 +341,23 @@ def test_a_routed_trip_whose_walk_then_misses_its_bus_is_not_answered_with(
     ).json()["transit"]
     assert "bus-share" not in {o["key"] for o in trip["options"]}
     assert trip["key"] == "A" and trip["steps"][-1]["mode"] == "bikeshare"
+
+
+def test_a_direct_bus_is_found_past_the_nearest_stops(schedule, monkeypatch) -> None:
+    """Harrisburg's bus 9 and Richmond's Pulse stop within reach, past the 8 nearest stops."""
+    bus = next(p for p in schedule.patterns if schedule.systems[p.system].mode == transit.BUS)
+    start, end = (list(schedule.stops[bus.stops[i]].point) for i in (0, -1))
+    start[0] += 0.002  # a short walk from the stop
+
+    def buses(plan) -> set[str]:
+        return {leg.lines[0] for o in plan.options for leg in o.legs if leg.mode == transit.BUS}
+
+    near = transit.plan_walk_transit(schedule, start, end, WHEN, Straight())
+    assert bus.route in buses(near)
+    monkeypatch.setattr(transit, "BUS_STOPS_NEAR", 0)
+    for plan in (
+        transit.plan_walk_transit(schedule, start, end, WHEN, Straight()),
+        transit.plan_bike(schedule, start, end, WHEN, Straight(), 18.0),
+        transit.plan_bikeshare(schedule, start, end, WHEN, Straight(), SHARE),
+    ):
+        assert bus.route in buses(plan), plan.mode

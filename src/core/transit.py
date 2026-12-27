@@ -3475,8 +3475,14 @@ def _transfer(day: _Day, a: Stop, b: Stop, speed: float) -> tuple[list[Leg], flo
     return legs, _total(legs)
 
 
-def _search(day: _Day, starts: list[_End], ends: dict[int, _End], speed: float) -> list[Option]:
-    """Every start, one or two transit legs (`MAX_LEGS`), and an end."""
+def _search(
+    day: _Day,
+    starts: list[_End],
+    ends: dict[int, _End],
+    speed: float,
+    max_legs: int = MAX_LEGS,
+) -> list[Option]:
+    """Every start, one or two transit legs (`max_legs`), and an end."""
     schedule = day.schedule
     # The patterns that reach an end, and the stops a second leg may board them at.
     end_patterns: dict[int, int] = {}
@@ -3500,7 +3506,7 @@ def _search(day: _Day, starts: list[_End], ends: dict[int, _End], speed: float) 
             key = f"{start.key}>p{hop.pattern}"
             if stop in ends:
                 found.append(Option(f"{key}>{ends[stop].key}", tuple(legs + ends[stop].legs)))
-            if MAX_LEGS < 2:
+            if max_legs < 2:
                 continue
             here = schedule.stops[stop]
             for _distance_m, next_stop in schedule.near(here.point, TRANSFER_M):
@@ -4107,14 +4113,61 @@ def _other_day(day: _Day, moment: Moment) -> _Day:
     return alt
 
 
-def _search_days(day: _Day, moments: list[Moment], starts, ends, speed: float) -> list[Option]:
+def _search_days(
+    day: _Day, moments: list[Moment], starts, ends, speed: float, max_legs: int = MAX_LEGS
+) -> list[Option]:
     """`_search` on the plan's service day and, from 11 pm to 5 am, the other one too (each
     option found there carries that day's moment)."""
-    found = _search(day, starts, ends, speed)
+    found = _search(day, starts, ends, speed, max_legs)
     for other in moments[1:]:
         alt = _other_day(day, other)
-        found += [replace(o, moment=other) for o in _search(alt, starts, ends, speed)]
+        found += [replace(o, moment=other) for o in _search(alt, starts, ends, speed, max_legs)]
     return found
+
+
+def _line_stops(schedule: Schedule, near, bike: bool, *, boarding: bool) -> dict[tuple, Stop]:
+    """Each bus line's nearest stop among `near` (nearest first), each way of it a line of its own:
+    its other way stops across the street."""
+    found: dict[tuple, Stop] = {}
+    for _distance_m, stop in near:
+        if stop.rail or (bike and not stop.bike) or not schedule.serves(stop.index, boarding):
+            continue
+        for index, _pos in schedule.at_stop.get(stop.index, ()):
+            pattern = schedule.patterns[index]
+            found.setdefault((pattern.system, pattern.route, pattern.stops[-1]), stop)
+    return found
+
+
+def _direct_buses(
+    day: _Day,
+    moments: list[Moment],
+    ends_near: tuple,
+    tried: tuple[Iterable[int], Iterable[int]],
+    board: Callable[[Stop], _End | None],
+    leave: Callable[[Stop], _End | None],
+    speed: float,
+) -> list[Option]:
+    """The trips on one bus that stops within reach of both ends (`ends_near`: the stops near the
+    start and near the end), at stops the search did not try (`tried`). Downtown the nearest
+    `BUS_STOPS_NEAR` are one block's, and the direct bus went unseen (2026-12-27: from Harrisburg's
+    Capitol a 55 min walk, with bus 9 from Market Square 0.3 mi off; Richmond's Pulse the same)."""
+    on = _line_stops(day.schedule, ends_near[0], day.bike, boarding=True)
+    off = _line_stops(day.schedule, ends_near[1], day.bike, boarding=False)
+    lines = [
+        line
+        for line in on.keys() & off.keys()
+        if on[line].index not in tried[0] or off[line].index not in tried[1]
+    ]
+    starts = [board(stop) for stop in {on[line].index: on[line] for line in lines}.values()]
+    ends = {stop.index: leave(stop) for stop in {off[k].index: off[k] for k in lines}.values()}
+    return _search_days(
+        day,
+        moments,
+        [start for start in starts if start is not None],
+        {stop: end for stop, end in ends.items() if end is not None},
+        speed,
+        max_legs=1,
+    )
 
 
 def _hop_stops(schedule: Schedule, point, other, bike: bool, *, boarding: bool) -> list[Stop]:
@@ -4221,7 +4274,16 @@ def plan_bike(
         }
         for s in more_end:
             ends[s.index] = _ride_from(schedule, end, s, None, speed_kmh, day.pricing)
-        found = _worth_the_wait(_search_days(day, moments, starts, ends, speed_kmh), direct.total_s)
+        found = _search_days(day, moments, starts, ends, speed_kmh) + _direct_buses(
+            day,
+            moments,
+            (by_start, by_end),
+            ({e.stop for e in starts}, ends),
+            lambda stop: _ride_to(schedule, start, stop, None, speed_kmh, day.pricing),
+            lambda stop: _ride_from(schedule, end, stop, None, speed_kmh, day.pricing),
+            speed_kmh,
+        )
+        found = _worth_the_wait(found, direct.total_s)
         if hop:
             hop_starts = [
                 _ride_to(schedule, start, s, None, speed_kmh, day.pricing)
@@ -4473,7 +4535,20 @@ def plan_bikeshare(
             on,
         )
         ends = _foot_ends(schedule, end, near_end, more_end, services, snapshot, party, bike)
-        found = _search_days(day, moments, starts, ends, BIKESHARE_SPEED_KMH)
+        found = _search_days(day, moments, starts, ends, BIKESHARE_SPEED_KMH) + _direct_buses(
+            day,
+            moments,
+            tuple(schedule.near(point, WALK_TO_STOP_M) for point in (start, end)),
+            ({e.stop for e in starts}, ends),
+            lambda stop: _quicker(
+                _walk_to(schedule, stop, start),
+                _share_to(schedule, stop, start, snapshot, party, bike),
+            ),
+            lambda stop: _foot_ends(schedule, end, [], [stop], None, snapshot, party, bike).get(
+                stop.index
+            ),
+            BIKESHARE_SPEED_KMH,
+        )
         if hop:
             hop_starts = _best_few(
                 [
@@ -4561,7 +4636,15 @@ def plan_walk_transit(schedule, start, end, when: datetime, services: Services) 
             if walked is not None:
                 ends[s.index] = walked
         # A transfer between stops is walked, at a walker's pace.
-        found = _search_days(day, moments, starts, ends, WALK_SPEED_KMH)
+        found = _search_days(day, moments, starts, ends, WALK_SPEED_KMH) + _direct_buses(
+            day,
+            moments,
+            tuple(schedule.near(point, WALK_TO_STOP_M) for point in (start, end)),
+            ({e.stop for e in starts}, ends),
+            lambda stop: _walk_to(schedule, stop, start),
+            lambda stop: _walk_from(schedule, stop, end),
+            WALK_SPEED_KMH,
+        )
         if not found:
             notes.append(no_transit_words())
         notes += _idle(day, moments, near_start + more_start + near_end + more_end)
