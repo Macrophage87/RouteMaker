@@ -5,7 +5,7 @@ AREAS below: change it there when a rating load, a feed or a map goes live, then
 outlines are coverage-map.json, drawn by scripts/areas/draw_coverage_map.py.
 """
 
-from common import OPEN, Refs, next_release, page
+from common import OPEN, Refs, next_map, next_release, page
 from figures import coverage as fig
 
 REFS = Refs([
@@ -80,7 +80,13 @@ AREAS = [
         "gaps": "Junctions are estimated." + next_release("0.53.0", "", " No live times for DART buses."),
     },
     # Pennsylvania to Maine in four parts, in this order (the owner, 2026-12-24); each goes on at level 2.
-    {"key": "pennsylvania-south-jersey", "level": 0, "planned": True, "name": "Philadelphia, the rest of southern and western Pennsylvania, and South Jersey"},
+    # The first says so once v0.53.0's map is in service (common.MAP_RELEASE).
+    {
+        "key": "pennsylvania-south-jersey", "level": next_map("0.53.0", 0, 2),
+        "name": "Philadelphia, the rest of southern and western Pennsylvania, and South Jersey",
+        "also": "Closures from some park, trail, city and county pages. Live arrivals where the agency publishes them.",
+        "gaps": "Junctions are estimated. No live times for NJ TRANSIT. No bikeshare on the map.",
+    },
     {"key": "new-york-city", "level": 0, "planned": True, "name": "New York City, Long Island and North Jersey"},
     {"key": "new-england", "level": 0, "planned": True, "name": "New England and the lower Hudson Valley"},
     {"key": "upstate-new-york", "level": 0, "planned": True, "name": "Upstate New York and northeast Pennsylvania"},
@@ -114,8 +120,10 @@ def _areas():
     return "\n".join(rows)
 
 
-INTRO = """
-<p class="lead">RouteMaker covers DC, Maryland, Delaware, Virginia, West Virginia, Pittsburgh and
+_PLACES = next_map("0.53.0", "Pittsburgh and", "most of Pennsylvania, South Jersey and")
+
+INTRO = f"""
+<p class="lead">RouteMaker covers DC, Maryland, Delaware, Virginia, West Virginia, {_PLACES}
 Southwest Florida. Each area has a level, 0 to 4, for how much it has.</p>
 
 """
