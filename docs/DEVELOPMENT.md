@@ -9605,8 +9605,8 @@ docs/OPERATIONS.md, "Transit schedule". The design note is plans/v0.6.0-transit-
   when the kept bike is cleared (`off`, with a changed drop-off, whose walk is still to come).
 - **Buttons at the dock** (`RideDockActions.tsx`; Stephen, 2026-12-25), in the top card from `NEAR_DOCK_M` (100 m) before the
   pick-up until off with the bike, and at the drop-off until walked off (no Got the bike there).
-  - "Capital Bikeshare App" (the service's name on its map color, no logo) opens the app, by the link in `lib/bikeshareApps.ts`, which has every
-    system's (v0.53.1), nothing added. Checked 2026-12-25: Capital Bikeshare's opens its Android app
+  - "Capital Bikeshare App" (the service's name on its map color, no logo) opens the app, by the link in `lib/bikeshareApps.ts`, which has each
+    system's (v0.53.1), nothing added. Richmond's dock has "Live map" there (`KNOWN_OPERATORS`' `live_map`). Checked 2026-12-25: Capital Bikeshare's opens its Android app
     (its `assetlinks.json` names it), or its website without the app. Each app is
     named as the rider's phone names it: "Movatic App" at a SusqueCycle dock. On a computer it opens a web page. The feeds'
     own links (`app_links` in the docks answer) are not used. On a trip with transit, a dock whose lookup fails has no app

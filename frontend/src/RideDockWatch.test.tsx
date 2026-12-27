@@ -481,16 +481,16 @@ const richmondRoute = (walking: boolean, operator = "rva") => {
   return { ...route, bikeshare: { ...route.bikeshare!, availability: "unknown", counts_published: false, operator } } as RouteResponse;
 };
 
-test("docks with no live counts are never watched; Dock not working at the pick-up asks for the next by its id, with the system's app", async () => {
+test("docks with no live counts are never watched; Dock not working at the pick-up asks for the next by its id, with the system's live map in the app's place", async () => {
   const asked: unknown[][] = [];
   const r = await shareRide(richmondRoute(true), (url) => (url.startsWith("/api/bikeshare/docks") ? json(uncounted([PICKUP, ROOM])) : json({}, 404)), (async (...args: unknown[]) => (asked.push(args), true)) as never);
   try {
     await toPickup(r);
     await r.wait(120);
     assert.equal(r.looked.length, 0);
-    assert.deepEqual(actions(r), ["RVA Bike Share App", "Dock not working", "Got the bike"]);
-    const app = r.screen.get("link", "RVA Bike Share App");
-    assert.deepEqual([app.getAttribute("href"), app.getAttribute("target"), app.getAttribute("rel")], ["https://rvabikes.com/map", "_blank", "noopener noreferrer"], "a computer has no app");
+    assert.deepEqual(actions(r), ["Live map", "Dock not working", "Got the bike"]);
+    const map = r.screen.get("link", "RVA Bike Share Live map");
+    assert.deepEqual([map.getAttribute("href"), map.getAttribute("target"), map.getAttribute("rel")], ["https://rvabikes.com/map", "_blank", "noopener noreferrer"]);
     await click(r.screen.button("Dock not working"));
     await r.wait(20);
     assert.equal(asked[0][5], PICKUP.name);
