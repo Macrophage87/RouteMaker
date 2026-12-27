@@ -3009,12 +3009,11 @@ export const CATALOG: Readonly<Record<string, string>> = {
   "They update when the map does.": "تُحدَّث عند تحديث الخريطة.",
   // Layers' map views (lib/mapViews.ts, 2026-12-26).
   "Show on the map": "العرض على الخريطة",
-  "Standard": "قياسي",
   "Simple": "بسيط",
   "Trails": "الدروب",
   "Training": "التدريب",
   "Sightseeing": "معالم سياحية",
-  "My map": "خريطتي",
+  "My layers": "طبقاتي",
   "Choose layers": "اختيار الطبقات",
   "{n} on": "المفعّلة: {n}",
   "{name} is on.": "{name} مفعّل.",

@@ -270,7 +270,7 @@ import { loadRepair, nearestRepair, repairFoundSaid, repairTitle, REPAIR_NO_ORIG
 import { loadPlaces, placesSaid, placesToSee, readPlacesLayer, savePlacesLayer, sightsForGo, PLACES_NONE, PLACES_PAGE, PLACES_UNAVAILABLE, type PlaceFilter, type SightPlace, type SightResult } from "./lib/places.ts";
 import { CAMPSITES_UNAVAILABLE, readCampsitesLayer, saveCampsitesLayer } from "./lib/campsitesPref.ts";
 import { FoodOverlay, PlacesSheet, RepairSheet, RepairStandsOverlay } from "./app/PlacesSheets.tsx";
-import { BoundaryStones, GhostBikes, ghostRowsNear, PlanetWalk, Wilderness } from "./app/wildernessNear.ts";
+import { BoundaryStones, Ferries, GhostBikes, ghostRowsNear, PlanetWalk, Wilderness } from "./app/wildernessNear.ts";
 import { closeStopCard, openStopCard, setStopCardFrame } from "./app/mapOverlay.ts";
 import { ADD_AS_STOP, ROUTE_HERE, type StopActionFor, type StopCardWords } from "./lib/stopCard.ts";
 import { foodWords, nearbyWords, repairWords, sightWords } from "./lib/stopWords.ts";
@@ -373,7 +373,7 @@ import { installState } from "./lib/installOffer.ts";
 import { fetchMe, NO_ME, type Me } from "./lib/stressEditor.ts";
 import { reloadFavorites, useFavoriteRides } from "./lib/favoriteRides.ts";
 import { parseRidePlaces, setRidePlaces, setRideSpot } from "./lib/ridePlaces.ts";
-import { mapsKept, mapsNow, mapsPending, mapsSignedOut, readView, reloadMaps, viewAtLoad, type Layers } from "./lib/mapViews.ts";
+import { layersKept, layersSignedOut, maps, readView, reloadLayers, rideLayers, viewAtLoad, type Layers } from "./lib/mapViews.ts";
 import { useMapViews } from "./app/useMapViews.ts";
 import { goRide, matchingOwn, ownNow, ownSetup, reloadOwn, setGoOwn, setGoRide, useOwnRideTypes, type OwnRideType } from "./lib/ownRideTypes.ts";
 import { takesGoDefault, type GoDefault } from "./lib/rideTypeCards.ts";
@@ -889,7 +889,7 @@ export function App() {
       survey: readSurveyLayer(), scenic: readScenicLayer(), permits: readPermitsLayer(),
     };
     const untouched = storedTopoLines() === null && storedMtbTrails() === null && !climbsKept();
-    const start = viewAtLoad(readView(), mapsNow(), now, preset, untouched);
+    const start = viewAtLoad(readView(), maps.now(), now, preset, untouched, rideLayers.now());
     const layers: Layers = { ...now, ...start.layers };
     setMtbTrails(layers.mtb, { remember: false });
     setTopoLines(layers.topo, { remember: false });
@@ -2379,9 +2379,11 @@ export function App() {
     if (!live()) return true;
     if (account === undefined) return false;
     const device = deviceNow();
-    // Saved maps the account never answered for (a page closed at once, a failed save) are changes too, whenever made.
-    const mapsWere = mapsPending();
+    // Saved layers the account never answered for (a page closed at once, a failed save) are changes too, whenever made.
+    const mapsWere = maps.pending();
+    const ridesWere = rideLayers.pending();
     if (mapsWere && settingsAtLoad.current) settingsAtLoad.current.maps = mapsWere;
+    if (ridesWere && settingsAtLoad.current) settingsAtLoad.current.rideLayers = ridesWere;
     const step = signInLate(account, device, settingsAtLoad.current ?? device, unitsPending());
     // A pending Units choice is done with once the account holds it. A save that fails keeps it pending, and leaves
     // the account's copy as the last saved, so the next change here sends the whole of it again (the auto-save).
@@ -2392,7 +2394,7 @@ export function App() {
     if (!step.save) setUnitsPending(false);
     const save = (doc: SettingsDoc) => void saveSettings(origin, doc).then((saved) => {
       keep(saved);
-      if (saved) mapsKept(doc.maps);
+      if (saved) layersKept(doc);
     });
     if (step.kind === "push-device") {
       lastSettings.current = device;
@@ -2401,7 +2403,7 @@ export function App() {
       applyToDevice(step.doc);
       reloadFavorites();
       reloadOwn();
-      reloadMaps();
+      reloadLayers();
       if (accountMyGoRead.current) startGoOn(myGoRef.current.ride);
       // The account's weight, or cleared when it was cleared elsewhere; an account from before it kept one
       // leaves this device's, which the save below then puts in the account.
@@ -2420,7 +2422,7 @@ export function App() {
         else void chooseUnits(step.doc.units);
       }
       lastSettings.current = step.doc;
-      if (!step.save) mapsKept(step.doc.maps);
+      if (!step.save) layersKept(step.doc);
       // What was changed on this device since load goes to the account (auto-save waits for this read).
       if (step.save) {
         lastSettings.current = step.save;
@@ -2463,7 +2465,7 @@ export function App() {
         // server answered signed out (fetchMe's NO_ME is also its answer with no signal, signed in or not).
         if (found !== NO_ME) {
           report311Log().signOut();
-          mapsSignedOut();
+          layersSignedOut();
         }
         // Signed out (or the account's copy is from before a sign-out): this device's My Go.
         // Not with no signal (NO_ME): the account's copy, Home and places, is what Go has then (Go with no signal).
@@ -4174,8 +4176,9 @@ export function App() {
     rideTouched.current = true;
     const ride = rideIdOf(id, next);
     noteReplan(id, ride === rideInUse ? null : presetSaid(ride));
-    // The ride type's own map layers come and go with it on the Standard view (app/useMapViews.ts); Mountain Bike's
-    // loop is on in `next` (mtbChosen).
+    // Its layers come with it (app/useMapViews.ts), but on the Mass Ride map, which has no views; Mountain Bike's loop is
+    // on in `next` (mtbChosen).
+    if (!isMassRide(id) || !capacityTiles) views.ridePicked(id);
     // Into or out of riding on foot, a point at a Metro station moves to the way in for the new ride type: its
     // elevator with a bike, its nearest entrance on foot (railStations.ts, stationMoves). One edit with the ride
     // type, so Undo puts both back; the point keeps its kind (a via, a drawn leg) and its station's name, and is said.
@@ -4861,11 +4864,11 @@ export function App() {
       void saveSettings(window.location.origin, doc).then((saved) => {
         if (!saved) return;
         setUnitsPending(false);
-        mapsKept(doc.maps);
+        layersKept(doc);
       });
     }, SAVE_SETTLE_MS);
     return () => window.clearTimeout(timer);
-  }, [me.signed_in, settingsSynced, preset, dials, waterPrefs, climbsOn, climbsFrom, showTopoLines, favoriteRides, ownRides, views.saved, weight, ridingSpeed]);
+  }, [me.signed_in, settingsSynced, preset, dials, waterPrefs, climbsOn, climbsFrom, showTopoLines, favoriteRides, ownRides, views.saved, views.rides, weight, ridingSpeed]);
   const answerHome = (move: boolean) => {
     const offer = homeAsk;
     if (!offer) return;
@@ -8397,7 +8400,7 @@ export function App() {
           const saved = await saveSettings(window.location.origin, doc);
           if (saved) {
             lastSettings.current = doc;
-            mapsKept(doc.maps);
+            layersKept(doc);
           }
           return saved;
         };
@@ -8630,6 +8633,7 @@ export function App() {
         <CampsitesOverlay getMap={getMap} url={campsitesUrl} on={campsitesOn} pixelRatio={Math.min(2, Math.max(1, Math.round(window.devicePixelRatio || 1)))} actionFor={stopActionFor} onMissing={setCampsitesMissing} />
       </Once>
       <Wilderness getMap={getMap} />
+      <Ferries getMap={getMap} />
       <GhostBikes getMap={getMap} riding={onBike} />
       <PlanetWalk getMap={getMap} riding={onBike} actionFor={stopActionFor} />
       <BoundaryStones getMap={getMap} riding={onBike} actionFor={stopActionFor} />

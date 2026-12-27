@@ -3009,12 +3009,11 @@ export const CATALOG: Readonly<Record<string, string>> = {
   "They update when the map does.": "Chúng cập nhật khi bản đồ thay đổi.",
   // Layers' map views (lib/mapViews.ts, 2026-12-26).
   "Show on the map": "Hiện trên bản đồ",
-  "Standard": "Tiêu chuẩn",
   "Simple": "Đơn giản",
   "Trails": "Đường mòn",
   "Training": "Luyện tập",
   "Sightseeing": "Tham quan",
-  "My map": "Bản đồ của tôi",
+  "My layers": "Lớp bản đồ của tôi",
   "Choose layers": "Chọn lớp bản đồ",
   "{n} on": "{n} đang bật",
   "{name} is on.": "Đã bật {name}.",

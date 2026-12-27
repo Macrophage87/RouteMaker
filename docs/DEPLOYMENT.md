@@ -1064,7 +1064,7 @@ missing deploy step, not a broken stack.
   pre-flight query in docs/OPERATIONS.md ("The migration", under the road
   panel's stress editor) before the deploy that brings it.
 - **`/api/coverage`** (GET) is the area routes may be planned in, as GeoJSON;
-  the map greys out everything outside it. No sign-in, an hour's cache.
+  the map greys out the land outside it. No sign-in, an hour's cache.
 - **`/auth/login`** is the sign-in entry, and the only one. It starts the
   Discord authorize round-trip; `/auth/callback` finishes it and must match the
   redirect URI registered on the Discord application exactly.
@@ -1370,7 +1370,7 @@ What the map shows and credits:
   while the API is down) it hides the toggle and the legend and says the stress
   map is unavailable, and planning carries on - every route still reports its
   metres per stress tier.
-- Everything outside the covered area (`/api/coverage`) is greyed out, with a
+- The land outside the covered area (`/api/coverage`) is greyed out, with a
   thin dark line at the edge, over the base map and under its labels and the
   overlay; the planner says "Gray areas are outside what RouteMaker covers."
   If `/api/coverage` does not answer, the map is shown without the mask.
