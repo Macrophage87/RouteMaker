@@ -1092,8 +1092,6 @@ the map: big parks such as Rock Creek Park from further out, cemeteries, smaller
 bars bikes there, except on the few routes a national park opens, such as Old Ingraham Highway in the Everglades.{WILDERNESS_ROUTES}</li>
 <li><strong>Ghost bikes</strong>: white bikes, close in, where cyclists were killed. An outline means the bike may be
 gone. Tap for the name, a few words and any news; during a ride, only the name.</li>
-<li><strong>The Planet Walk</strong> on the B&amp;A Trail, Glen Burnie to Severna Park: zoom in for the Sun, the planets
-and Pluto. Tap one for its distances.</li>
 <li><strong>DC's boundary stones</strong>: all 40, Virginia's too. Zoom in and tap one,
 or search "SW 4 boundary stone". An outline means the stone is gone.</li>
 </ul>
