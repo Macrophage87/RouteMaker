@@ -443,6 +443,7 @@ class TestAnswer:
             "Speed limit: 20 mph (32 km/h), estimated (Nothing posted; read from the road's type)",
             "Vehicles a day: Not counted, estimated (Read from the road's type)",
             "Lanes: 1 each way, estimated (Not mapped)",
+            "Bike lane: Not known, estimated",
         ]
         assert body["evidence"]["words"] == "Thin evidence: 0 of 3 from records"
 
@@ -1040,6 +1041,18 @@ class TestWords:
             "value"
         ] == "20 mph (32 km/h), posted"
 
+    @pytest.mark.parametrize("county", ["fl-lee", "fl-sarasota"])
+    def test_a_florida_county_s_speed_is_named_as_its_record(self, county) -> None:
+        row = {
+            "stress_tier": 3,
+            "stress_assumed": "[]",
+            "road_speed_mph": 45,
+            "attr_sources": json.dumps({"maxspeed": county}),
+        }
+        speed = {f["id"]: f for f in segment_info.road_facts(row)}["speed"]
+        assert speed["value"] == "45 mph (72 km/h), recorded by the county"
+        assert "County road record" in json.dumps(speed)
+
 
 class TestAccessReason:
     @pytest.mark.parametrize(
@@ -1429,6 +1442,105 @@ def test_a_public_note_still_wins_over_the_roads_facts() -> None:
     summary = {r["id"]: r for r in segment_info._summary_rows(row, {}, None)}
     assert summary["why"]["value"] == "Quiet farm road with long sightlines."
     assert segment_info.narrative(row, []) == "Quiet farm road with long sightlines."
+
+
+GROUP_NOTE = "Country residential roads, typical counted member about 170 cars a day (VDOT)."
+
+
+def _why_lines(row: dict, kind: str) -> set[str]:
+    """The Why of the details, the summary and the card, which must agree."""
+    details = {r["label"]: r for r in segment_info.stress_rows(row, kind)}["Why"]["value"]
+    router = {"classification": "residential"}
+    summary = {r["id"]: r for r in segment_info._summary_rows(row, router, None)}["why"]["value"]
+    return {w.rstrip(".") for w in (details, summary, segment_info.narrative(row, [], kind))}
+
+
+def test_a_groups_count_never_sits_beside_the_roads_own() -> None:
+    """Old Bethel Church Road (the owner, 2026-12-26: "these vehicle counts disagree"): the card
+    said 230 vehicles a day and its Why line 170, the usual count of the roads rated with it."""
+    row = _noteless_rural_row(
+        stress_adjustment_note=GROUP_NOTE,
+        stress_adjustment_display="map",
+        volume_aadt=230,
+        volume_source="vdot",
+    )
+    kind = segment_info.road_kind({"classification": "residential"}, row)[0]
+    assert _why_lines(row, kind) == {
+        "Rural residential street, about 230 cars a day; no posted limit"
+    }
+
+
+def test_a_groups_count_never_sits_beside_an_estimate() -> None:
+    """The estimate is also "typical of counted roads like this one", so 170 beside it would be
+    two figures for the same thing."""
+    row = _noteless_rural_row(
+        stress_adjustment_note=GROUP_NOTE,
+        stress_adjustment_display="map",
+        volume_estimate=json.dumps({"aadt": 230, "low": 60, "high": 700, "source": "roads"}),
+    )
+    kind = segment_info.road_kind({"classification": "residential"}, row)[0]
+    assert _why_lines(row, kind) == {"Rural residential street; no traffic count or posted limit"}
+
+
+def test_a_groups_count_on_an_uncounted_road_is_said_as_other_roads() -> None:
+    row = _noteless_rural_row(stress_adjustment_note=GROUP_NOTE, stress_adjustment_display="map")
+    assert _why_lines(row, "Residential street") == {
+        "Country residential roads; similar counted roads carry about 170 cars a day (VDOT)"
+    }
+
+
+@pytest.mark.parametrize(
+    ("note", "plain"),
+    [
+        (
+            "Town streets, median 200 cars a day where counted (VDOT); a few busier members.",
+            "Town streets; similar counted roads carry about 200 cars a day (VDOT); "
+            "a few are busier.",
+        ),
+        (
+            "Minor roads; counts on half the miles give a median of 270 cars a day.",
+            "Minor roads; similar counted roads carry about 270 cars a day.",
+        ),
+        (
+            "Gravel country roads, about 1,070 cars a day typical (VDOT).",
+            "Gravel country roads; similar counted roads carry about 1,070 cars a day (VDOT).",
+        ),
+        (
+            "Streets such as Amy Drive, 25 mph default; ordinary members are quiet.",
+            "Streets such as Amy Drive, 25 mph default; usually quiet.",
+        ),
+        (
+            "Country state routes (SR 621), median 160, at most 580 cars a day (VDOT): quiet.",
+            "Country state routes (SR 621); similar counted roads carry about 160, "
+            "at most 580 cars a day (VDOT): quiet.",
+        ),
+        (
+            "Country residential roads, no counts; ordinary member is a quiet back road.",
+            "Country residential roads, no counts; mostly quiet back roads.",
+        ),
+        # This road's own range and count: as written.
+        *[
+            (own, own)
+            for own in (
+                "Herndon Parkway, 8,100 to 13,000 cars a day (median 10,000), no bike lane.",
+                "Two-lane collector, about 6,200 cars a day (state count), no bike lane.",
+                "Two-lane road with a grass median, 6,200 cars a day.",
+                "Kerill Road, 1.4 miles in town, median about 850 cars a day.",
+                "MD 24 expressway, two lanes each way, about 41,700 cars a day where counted.",
+            )
+        ],
+    ],
+)
+def test_a_group_note_in_plain_words(note: str, plain: str) -> None:
+    assert segment_info.plain_group_note(note) == plain
+
+
+def test_a_roads_own_figures_stay_beside_its_count() -> None:
+    note = "Two-lane collector, about 6,200 cars a day (state count), no bike lane."
+    row = _noteless_rural_row(
+        stress_adjustment_note=note, stress_adjustment_display="map", volume_aadt=6200
+    )
+    assert segment_info.override_note(row) == note
 
 
 def test_montgomery_countys_five_keeps_its_own_words() -> None:

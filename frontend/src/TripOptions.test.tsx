@@ -58,9 +58,17 @@ test("two return docks are said in each option; an e-bike left at the destinatio
   const blind = { ...dock("P St", 0, 60, 80), availability: "unknown", bikes_available: null };
   const list = [option("x", 0, 900, 3000, { pickup: loose, dropoff: out, dropoff_station: null, ending: "outside_dock" }), option("P St", 0, 900, 3000, { pickup: blind })];
   const ebike = await render(<BikeshareOptions options={choices({ list, picked: -1 })} plan={plan({ bike: "ebike" })} />);
-  assert.match(plain(ebike.all("button")[0]), /E-bike parked outside a dock.*Leave at your destination$/);
+  assert.match(plain(ebike.all("button")[0]), /E-bike parked outside a dock.*Leave at your destination, extra fee$/);
   assert.match(plain(ebike.all("button")[1]), /Bikes unknown/);
   await ebike.unmount();
+  // The docks' one end is said once, above, whichever card is picked; the other card says its own.
+  for (const picked of [0, 2]) {
+    const apart = { ...option("P St", 3, 900, 3000, { dropoff: out }), dropoff_station: null, ending: "outside_dock" };
+    const once = await render(<BikeshareOptions options={choices({ list: [OPTIONS[0], OPTIONS[1], apart] as never, picked })} plan={plan({ bike: "ebike" })} />);
+    assert.equal(once.text().match(/Return at /g)?.length, 1);
+    assert.deepEqual(once.all("button").map((b) => /Leave at your destination, extra fee$/.test(plain(b))), [false, false, true]);
+    await once.unmount();
+  }
   const rebalance = await render(<BikeshareOptions options={choices()} plan={plan({ rebalance: true })} />);
   assert.doesNotMatch(rebalance.text(), /to your destination/);
   await rebalance.unmount();
@@ -78,6 +86,73 @@ test("Go's Bikeshare fold has what the rows leave out; Plan keeps the steps; the
   const planned = await render(<BikeshareSummary plan={noted} onEnding={() => {}} />);
   assert.match(planned.text(), /Walk to the dock\.[\s\S]*Bike and dock counts unknown/);
   await planned.unmount();
+});
+
+test("an e-bike that may be left outside a dock: the dock first and chosen; Plan has the choice, Go only its options list", async () => {
+  const said = "Extra fee. Lock it to a public bike rack. Check the Capital Bikeshare app for shaded no-parking areas. https://capitalbikeshare.com/how-it-works/ebike";
+  const ending = (kind: string, chosen: boolean, text: string) => ({ kind, offered: true, chosen, reason: null, reason_text: null, fee: null, fee_text: null, walk_m: null, text });
+  const both = (outside: boolean, over: object = {}) =>
+    plan({ bike: "ebike", options: [option("P St", 0, 60, 900)], endings: [ending("dock", !outside, "End at the dock at 20th St."), ending("outside_dock", outside, said)], ...over });
+  const picked: string[] = [];
+  const planned = await render(<BikeshareSummary plan={both(false)} onEnding={(e) => picked.push(e)} />);
+  const [atDock, outside] = planned.all("radio") as HTMLInputElement[];
+  assert.ok(atDock.checked && !outside.checked);
+  assert.equal(planned.get("link", "Fees and parking rules").getAttribute("href"), "https://capitalbikeshare.com/how-it-works/ebike");
+  assert.match(planned.text(), /Extra fee\. Lock it to a public bike rack\./);
+  await click(outside);
+  assert.deepEqual(picked, ["outside_dock"]);
+  await planned.unmount();
+  // Picked and not planned yet (Plan's Update route): the pick shows.
+  const waiting = await render(<BikeshareSummary plan={both(false)} ending="outside_dock" onEnding={() => {}} />);
+  assert.deepEqual((waiting.all("radio") as HTMLInputElement[]).map((r) => r.checked), [false, true]);
+  await waiting.unmount();
+  const go = await render(<BikeshareSummary plan={both(false)} onEnding={() => {}} go />);
+  assert.equal(go.all("radio").length, 0);
+  await go.unmount();
+  // Stops have no options list, so the choice stays in the fold.
+  const stops = await render(<BikeshareSummary plan={both(false, { options: [] })} onEnding={() => {}} go />);
+  assert.equal(stops.all("radio").length, 2);
+  await stops.unmount();
+  // Picked: what to know is said in view, with the link.
+  const notes = await render(<BikeshareNotes plan={both(true, { notes: [said], note_kinds: ["outside"] })} />);
+  assert.match(notes.text(), /Lock it to a public bike rack\./);
+  assert.equal(notes.all("link").length, 1);
+  await notes.unmount();
+});
+
+test("a system with no live counts: unknown is said in the note alone, not on each card or row; one whose counts are out says it there", async () => {
+  const at = (counts_published: boolean) => plan({ availability: "unknown", counts_published, operator: "hershey", notes: ["A note."], note_kinds: ["counts"], start: { ...dock("P St", 0, 60, 80), availability: "unknown", bikes_available: null }, end: { ...dock("20th St", 0, 60, 80), availability: "unknown", bikes_available: null }, walk_start: { distance_m: 80, duration_s: 60, geometry: { type: "LineString", coordinates: [] }, to: "" } });
+  for (const counted of [false, true]) {
+    const cards = await render(<BikeshareOptions options={choices()} plan={at(counted)} />);
+    assert.equal(/unknown/i.test(cards.text()), counted);
+    await cards.unmount();
+    const rows = await render(<LegRows route={{ bikeshare: at(counted) }} />);
+    assert.equal(/unknown/i.test(rows.text()), counted);
+    await rows.unmount();
+  }
+});
+
+test("where the ride ends is asked right after the notes, and only leaving it outside has more to say", async () => {
+  const text = "Extra fee. Lock it to a public bike rack.";
+  const endings = [{ kind: "dock", offered: true, chosen: true, text: "End at the dock at 20th St." }, { kind: "outside_dock", offered: true, chosen: false, text }];
+  const screen = await render(<BikeshareSummary plan={plan({ bike: "ebike", options: [], endings, notes: ["A note."], note_kinds: ["operator"] })} onEnding={() => {}} />);
+  const choice = document.querySelector(".bikeshare-endings")!;
+  assert.equal(choice.previousElementSibling, document.querySelector(".bikeshare-notes"));
+  assert.deepEqual([...choice.querySelectorAll(".hint")].map(plain), [text]);
+  assert.doesNotMatch(screen.text(), /End at the dock at/);
+  await screen.unmount();
+});
+
+test("a system with a live map of its own: its link is by the notes, in Go and Plan; one without has no link", async () => {
+  const noted = (operator: string) => plan({ availability: "unknown", counts_published: false, operator, notes: ["A note."], note_kinds: ["counts"] });
+  for (const ui of [<BikeshareNotes plan={noted("rva")} />, <BikeshareSummary plan={noted("rva")} onEnding={() => {}} />]) {
+    const screen = await render(ui);
+    assert.equal(screen.get("link", "RVA Bike Share Live map").getAttribute("href"), "https://rvabikes.com/map");
+    assert.equal(screen.get("link", "RVA Bike Share Live map").getAttribute("target"), "_blank");
+    await screen.unmount();
+  }
+  const without = await render(<BikeshareNotes plan={noted("hershey")} />);
+  assert.equal(without.all("link").length, 0);
 });
 
 // ---- Transit ----

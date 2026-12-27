@@ -1,0 +1,113 @@
+{
+ "source": "Bureau of Transportation Statistics, Bikeshare Docked Stations (public domain), as of 2026-08, by scripts/build_bikeshare_docks.py",
+ "stations": [
+  {
+   "station_id": "bts-175-amtrak",
+   "name": "Amtrak",
+   "lon": -76.307812,
+   "lat": 40.054044
+  },
+  {
+   "station_id": "bts-175-brightside",
+   "name": "Brightside",
+   "lon": -76.315388,
+   "lat": 40.023847
+  },
+  {
+   "station_id": "bts-175-college-avenue",
+   "name": "College Avenue",
+   "lon": -76.321025,
+   "lat": 40.039573
+  },
+  {
+   "station_id": "bts-175-college-square",
+   "name": "College Square",
+   "lon": -76.319876,
+   "lat": 40.051151
+  },
+  {
+   "station_id": "bts-175-culliton-park",
+   "name": "Culliton Park",
+   "lon": -76.30798,
+   "lat": 40.03441
+  },
+  {
+   "station_id": "bts-175-musser-park",
+   "name": "Musser Park",
+   "lon": -76.30021,
+   "lat": 40.04116
+  },
+  {
+   "station_id": "bts-175-n-lime-st",
+   "name": "N Lime St",
+   "lon": -76.30309,
+   "lat": 40.04829
+  },
+  {
+   "station_id": "bts-175-north-museum",
+   "name": "North Museum",
+   "lon": -76.31991,
+   "lat": 40.04326
+  },
+  {
+   "station_id": "bts-175-reservoir-park",
+   "name": "Reservoir Park",
+   "lon": -76.288422,
+   "lat": 40.040682
+  },
+  {
+   "station_id": "bts-175-rodney-park",
+   "name": "Rodney Park",
+   "lon": -76.317263,
+   "lat": 40.034859
+  },
+  {
+   "station_id": "bts-175-rotary-park",
+   "name": "Rotary Park",
+   "lon": -76.309371,
+   "lat": 40.045614
+  },
+  {
+   "station_id": "bts-175-ruby-street",
+   "name": "Ruby Street",
+   "lon": -76.32001,
+   "lat": 40.0379
+  },
+  {
+   "station_id": "bts-175-sixth-ward-park",
+   "name": "Sixth Ward Park",
+   "lon": -76.293106,
+   "lat": 40.051742
+  },
+  {
+   "station_id": "bts-175-south-duke-street",
+   "name": "South Duke Street",
+   "lon": -76.2984,
+   "lat": 40.032275
+  },
+  {
+   "station_id": "bts-175-the-common-wheel",
+   "name": "The Common Wheel",
+   "lon": -76.30682,
+   "lat": 40.04338
+  },
+  {
+   "station_id": "bts-175-the-science-factory",
+   "name": "The Science Factory",
+   "lon": -76.29658,
+   "lat": 40.04652
+  },
+  {
+   "station_id": "bts-175-west-king-street",
+   "name": "West King Street",
+   "lon": -76.30619,
+   "lat": 40.038203
+  },
+  {
+   "station_id": "bts-175-west-orange-street",
+   "name": "West Orange Street",
+   "lon": -76.30712,
+   "lat": 40.0393
+  }
+ ]
+}

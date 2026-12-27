@@ -284,6 +284,7 @@ def test_the_readme_links_every_source_left_out_and_names_no_server():
     for name, url, _why in open_data.LINKED_NOT_INCLUDED:
         assert url in text and name in text
     assert "ODbL" in text and "OpenStreetMap" in text
+    assert "FDOT" in text and "DISCLAIMER OF LIABILITY" in text
     assert not re.search(r"routemakerdc|amazonaws", text, re.IGNORECASE)
 
 
@@ -294,7 +295,7 @@ def test_the_readme_names_the_areas_the_export_covers():
     )
     assert "areas: Washington, DC to Baltimore and Southwest Florida," in both
     home = files.readme("2026-11-05", layers, areas=["Washington, DC to Baltimore"])
-    assert "area: Washington, DC to Baltimore," in home and "Florida" not in home
+    assert "area: Washington, DC to Baltimore," in home and "Southwest Florida" not in home
     # By default, the configured areas (tests run with the home area only).
     assert "area: Washington, DC to Baltimore," in files.readme("2026-11-05", layers)
 

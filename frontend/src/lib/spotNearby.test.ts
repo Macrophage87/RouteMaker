@@ -123,7 +123,7 @@ test("spot nearby: named places are labelled on the map; water, restrooms and re
   ]);
   assert.equal(repair[0].words("far.", new Date()).title, "Repair stand, Dupont stand");
   const sight = sightSpotPlaces([{ id: "s1", lon: SPOT[0], lat: SPOT[1], category: "museum", name: "Phillips Collection" } as SightPlace]);
-  assert.deepEqual([sight[0].name, sight[0].kindText, sight[0].label], ["Phillips Collection", "Museum or gallery", "Phillips Collection"]);
+  assert.deepEqual([sight[0].name, sight[0].kindText, sight[0].label], ["Phillips Collection", "Museum", "Phillips Collection"]);
   const dupont: Station = { id: "metro-1", name: "Dupont Circle", point: [-77.0434, 38.9096], metro: ["red"], penn: false, elevators: [], osmElevators: [], entrances: [] };
   const metro = metroSpotPlaces([dupont, { ...dupont, id: "marc-1", name: "Odenton", metro: [] }]).find((m) => m.name === "Dupont Circle");
   assert.ok(metro, "Dupont Circle is a Metro station");

@@ -61,7 +61,7 @@ export function ScenicOverlay({ getMap, on, places, placesOn }: { getMap: () => 
       setSource(map, SCENIC_POINTS_SOURCE, scenicPointsGeoJson(places));
       const before = map.getLayer(ROUTE_BOTTOM_LAYER) ? ROUTE_BOTTOM_LAYER : undefined;
       for (const layer of scenicPointLayers()) if (!map.getLayer(layer.id as string)) map.addLayer(layer as never, before);
-      // Places to see draws the same bridges and viewpoints while it is on: one dot, not two.
+      // Places to see has the same bridges and viewpoints while it is on, some inside a "+N" until zoomed in: one mark, not two.
       const shown = on && !placesOn;
       for (const id of SCENIC_POINT_LAYERS) map.setLayoutProperty(id, "visibility", shown ? "visible" : "none");
       const byId = new Map(places.map((p) => [p.id, p]));

@@ -21,7 +21,7 @@ KNOWN_AREAS = (*config_settings.KNOWN_COVERAGE_AREAS, *config_settings.KNOWN_JOI
 # An area on purpose without a page for the closure agent to read, with why.
 LEVEL_1 = "level 1: closure sources wait for level 4 (docs/OPERATIONS.md)"
 NO_CLOSURE_PAGES: dict[str, str] = dict.fromkeys(
-    ("pennsylvania-south-jersey", "new-york-city", "new-england", "upstate-new-york"), LEVEL_1
+    ("new-york-city", "new-england", "upstate-new-york"), LEVEL_1
 )
 # Only what has its sample trip, or its name and states: the test of each list names the rest once.
 TRIPS = [a for a in KNOWN_AREAS if a in AREAS]

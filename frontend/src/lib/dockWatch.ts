@@ -59,6 +59,10 @@ export interface ShareDocks {
   bike: Bike;
   pickup: WatchedDock | null;
   dropoff: WatchedDock | null;
+  /** We have no counts of the system (Richmond's): its docks are not looked at, only Dock not working changes one. */
+  uncounted?: boolean;
+  /** The system's id, where the plan says it: a dock not looked at still has its system's live map (RideDockActions.tsx). */
+  operator?: string;
 }
 
 /** The drop-off changed on the way: the dock, the ride to it and the walk on from it. */
@@ -127,7 +131,7 @@ export function dockOut(found: DockInfo | null, leg: DockLeg, bike: Bike, party 
 /** The small box asked for around the planned dock, at the map's dock zoom. */
 export function watchPath(dock: WatchedDock): string | null {
   const [lon, lat] = dock.at;
-  return docksPath({ west: lon - 0.003, south: lat - 0.002, east: lon + 0.003, north: lat + 0.002 }, 15, ["cabi"]);
+  return docksPath({ west: lon - 0.003, south: lat - 0.002, east: lon + 0.003, north: lat + 0.002 }, 15);
 }
 
 /**

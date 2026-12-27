@@ -169,10 +169,10 @@ test("a closed station is said in words, not by colour alone", () => {
   assert.equal(closedName({ name: "Camden Station", reason: "no MARC weekend service" }), "Camden Station, closed: no MARC weekend service");
 });
 
-test("the credits carry the schedule's source, and the operator's on Bikeshare + 🚶🚆🚌", () => {
+test("the credits carry the schedule's source, and each share ride's system, from the plan", () => {
   assert.deepEqual(routeCredits(ROUTE), ["© OpenStreetMap contributors", "WMATA GTFS (scheduled times)"]);
-  const share = { ...ROUTE, transit: { ...PLAN, mode: "bikeshare-transit" } } as RouteResponse;
-  assert.deepEqual(routeCredits(share), ["© OpenStreetMap contributors", "Capital Bikeshare", "WMATA GTFS (scheduled times)"]);
+  const share = { ...ROUTE, transit: { ...PLAN, mode: "bikeshare-transit", credits: [...PLAN.credits, "POGOH"] } } as RouteResponse;
+  assert.deepEqual(routeCredits(share), ["© OpenStreetMap contributors", "WMATA GTFS (scheduled times)", "POGOH"]);
   const both = { ...ROUTE, transit: { ...PLAN, credits: ["WMATA GTFS (scheduled times)", "MDOT MTA GTFS (scheduled times)"] } } as RouteResponse;
   assert.deepEqual(routeCredits(both), ["© OpenStreetMap contributors", "WMATA GTFS (scheduled times)", "MDOT MTA GTFS (scheduled times)"]);
 });

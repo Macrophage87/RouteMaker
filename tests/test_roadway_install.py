@@ -12,11 +12,12 @@ import json
 import logging
 import subprocess
 import sys
+from types import SimpleNamespace
 
 import pytest
 from rebuild_fixtures import REPO
 
-from pipeline.conflation import conflate_blocks
+from pipeline.conflation import conflate_blocks, road_facts_by_way
 from pipeline.run import ReferenceData
 from routemaker import agency_roads as A
 
@@ -327,3 +328,52 @@ def test_vdot_layers_install_speeds_and_lanes_by_carriageway(tmp_path) -> None:
     assert A.lanes_per_direction(by_id["vdot-lanes-1-1-0"]) == 3
     assert A.lanes_per_direction(by_id["vdot-lanes-1-2-0"]) == 3
     assert A.lanes_per_direction(by_id["vdot-lanes-1-3-0"]) == 2
+
+
+def test_the_florida_counties_install_in_contests_of_their_own(tmp_path) -> None:
+    """A county line drawn on the state's leaves the state's record its share of the way, and
+    a road only the county records takes the county's speed."""
+    road = [[-81.7900, 26.4500], [-81.7900, 26.4540]]
+    far = [[-81.7800, 26.4500], [-81.7800, 26.4540]]
+
+    def lee(object_id, name, coordinates, speed):
+        properties = {"OBJECTID": object_id, "Full_St_Name": name, "SpeedLimit": speed}
+        properties |= {"SPEED_DISPATCH": speed, "RoadClass": "H"}
+        return {"type": "Feature", "geometry": line(coordinates), "properties": properties}
+
+    state = {"FID": 1, "ROADWAY": "12000597", "ROAD_SIDE": "C", "SPEED": 45}
+    fdot = tmp_path / "fdot-max-speed.geojson"
+    fdot.write_text(collection([{"type": "Feature", "geometry": line(road), "properties": state}]))
+    county = tmp_path / "lee-road-centerlines.geojson"
+    county.write_text(
+        collection(
+            [
+                lee(1, "THREE OAKS PARKWAY", road, 40),
+                lee(2, "VIA COCONUT POINT", far, 35),
+                lee(3, "ELSEWHERE LANE", far, 25),
+            ]
+        )
+    )
+    done = install(tmp_path, "--fdot", fdot, "--fl-county", county)
+    blocks = ReferenceData.load_road_blocks(tmp_path / "data" / "reference" / "roadway.json")
+    assert len(blocks) == 3, done.stderr
+    assert {b.layer for b in blocks if b.facts.agency == A.LEE_AGENCY} == {A.LEE_AGENCY}
+
+    def way(osm_id, name, coordinates):
+        tags = {"highway": "secondary", "name": name}
+        return SimpleNamespace(
+            osm_id=osm_id, name=name, tags=tags, coordinates=[tuple(c) for c in coordinates]
+        )
+
+    ways = [
+        way(1, "Three Oaks Parkway", road),
+        way(2, "Via Coconut Point", far),
+        way(3, None, far),
+    ]
+    facts, _ = road_facts_by_way(ways, [(w.osm_id, w.coordinates, False) for w in ways], blocks)
+    read = {w.osm_id: A.overlay(w.tags, facts[w.osm_id]) for w in ways if w.osm_id in facts}
+    # An unnamed way takes no county record.
+    assert {i: (o.tags["maxspeed"], o.sources["maxspeed"]) for i, o in read.items()} == {
+        1: ("45 mph", A.FDOT_AGENCY),
+        2: ("35 mph", A.LEE_AGENCY),
+    }

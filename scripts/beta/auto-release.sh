@@ -359,12 +359,13 @@ release_notes() { # alert
 # per build served by tiles/standard/current whose notes, docs/releases/maps/<build>.md, are in the
 # deployed release: with a token, scripts/beta/data-release.sh first (detached; passes wait for it,
 # a failed one is retried a day later), then the bot's changelog post linking it. The first pass
-# records every map already on disk as posted, but the live one if its notes are here. Missing
-# notes or a failed data release are reported once a day. Never fails the pass.
+# records every map already on disk as posted, but the live one if its notes are here. A map whose
+# post went out first (the token was missing) still gets its data release, and no second post.
+# Missing notes, a missing token or a failed data release are reported once a day. Never fails the pass.
 map_notes() { # alert
 	local link="$RM_DATA/tiles/standard/current" posted="$RM_STATE/alerts/map-posted"
 	local discord="$RM_STATE/discord" script="$RM_SRC/scripts/discord_reports.py"
-	local dr="$RM_STATE/data-release" build notes day data="" since
+	local dr="$RM_STATE/data-release" build notes day data="" since done_post=no
 	[ -L "$link" ] || return 0
 	build=$(basename "$(readlink "$link")")
 	build=${build%%-*} # a spot fixed copy of a map (<build>-1, spot_fix_routers) is that map
@@ -375,11 +376,12 @@ map_notes() { # alert
 			{ if [ -f "$RM_SRC/docs/releases/maps/$build.md" ]; then grep -vxF "$build"; else cat; fi; } >"$posted.new"
 		mv "$posted.new" "$posted"
 	fi
-	! grep -qxF "$build" "$posted" || return 0
+	! grep -qxF "$build" "$posted" || done_post=yes
 	[ -s "$discord/bot-token" ] && [ -s "$discord/changelog-channel" ] && [ -f "$script" ] || return 0
 	[ "$(gitc rev-parse HEAD 2>/dev/null)" = "$(deployed_sha)" ] || return 0
 	notes="$RM_SRC/docs/releases/maps/$build.md"
 	if [ ! -f "$notes" ]; then
+		[ "$done_post" = no ] || return 0
 		[ ! -x "$1" ] || "$1" send map-notes "$build" \
 			"map $build is live on beta, but docs/releases/maps/$build.md is not in the deployed release; its changelog post and data release follow once a release brings it" \
 			>>"$run_log" 2>&1 </dev/null
@@ -404,7 +406,12 @@ map_notes() { # alert
 		fi
 		# Says so only after a failure was reported (alert.sh clear).
 		[ ! -x "$1" ] || "$1" clear data-release "the data release for map $build is on GitHub: $data" >>"$run_log" 2>&1 </dev/null
+	else
+		# An id of its own: alert.sh would hold back a failure right after it as a repeat.
+		[ ! -x "$1" ] || "$1" send data-release "no-token $build" \
+			"map $build has no data release: no GitHub token on the server (docs/BETA-RUNBOOK.md, Map releases)" >>"$run_log" 2>&1 </dev/null
 	fi
+	[ "$done_post" = no ] || return 0
 	day=$(TZ=America/New_York date -d "@$(stat -c %Y -- "$link")" +%F)
 	{
 		if timeout 120 "$py" "$script" --dir "$discord" map-changelog "$build" "$notes" --live-date "$day" ${data:+--data "$data"}; then
@@ -880,9 +887,9 @@ map_way_back() {
 	if grep -q '^receive-data: the swap is committed' "$run_log"; then
 		echo "The new map's tables are in. The way back to the old map: auto-release.sh rollback-map."
 	elif grep -q '^receive-data: tiles: .* current -> ' "$run_log"; then
-		echo "The new graphs are installed, all or some, but the tables are still the old map's. Put right what is named above and run the swap again ($(map_line swap)), or put the old graphs back by hand (docs/BETA-RUNBOOK.md, rollback A). Do NOT run rollback-map: its tables would go one map too far back."
+		echo "The new graphs are installed, all or some, but the tables are still the old map's. Do NOT run rollback-map: it would go one map too far back. Fix what is named above and swap again ($(map_line swap)), or put the old graphs back by hand (docs/BETA-RUNBOOK.md, rollback A)."
 	else
-		echo "Nothing was swapped: the old map is still served whole. Do NOT run rollback-map, which would go one map too far back. Put right what is named above, then download and swap again: $(map_line), then $(map_line swap)."
+		echo "Nothing was swapped: the old map is still served whole. Do NOT run rollback-map: it would go one map too far back. Fix what is named above, then: $(map_line), then $(map_line swap)."
 	fi
 }
 on_signal() { # signal-name exit-code
@@ -1578,8 +1585,9 @@ detach() { # command args...
 	# Without linger the user manager stops at logout and would TERM the unit: setsid instead.
 	if [ "$how" = auto ] && command -v systemd-run >/dev/null 2>&1 && systemctl --user show-environment >/dev/null 2>&1 \
 		&& [ "$(loginctl show-user "$(id -un)" -p Linger --value 2>/dev/null)" = yes ]; then
+		# systemd turns each $$ into $ (v0.52.0: the pid file held "$", read as a pass that had ended).
 		systemd-run --user --quiet --collect --unit="routemaker-$1-$(utc)" --setenv=RM_CD_DETACHED=1 \
-			--setenv="PATH=$PATH" --setenv="RM_VARS=$vars" "$(command -v bash)" -c "$wrapper" "$out" bash "$self" "$@" \
+			--setenv="PATH=$PATH" --setenv="RM_VARS=$vars" "$(command -v bash)" -c "${wrapper//\$/\$\$}" "$out" bash "$self" "$@" \
 			</dev/null >/dev/null 2>&1 || die "systemd-run could not start $1; nothing has changed (RM_CD_DETACH=setsid tries without it)"
 	else
 		RM_CD_DETACHED=1 setsid bash -c "$wrapper" "$out" bash "$self" "$@" </dev/null >/dev/null 2>&1 &
@@ -1637,8 +1645,9 @@ follow() { # output-file: shown as it grows until the pass ends; returns the pas
 #                         without it the beta keeps the ones it has (receive-data.sh)
 #   --dry-run             the checks and the plan; changes nothing (downloads only the owner's go)
 # With --map, before anything changes, the tag's import-result.sh --check-go: the owner's go for
-# this run (import-result.sh --approve-beta at home, or --go) must be there, and the map must not be
-# older than the one served, or nothing ships.
+# this run (import-result.sh --approve-beta at home, or --go) must be there, the map must not be
+# older than the one served, and its areas must be ones the beta can serve, or nothing ships. A new
+# area is named there, and the swap turns it on.
 go_opts=() # what the go's check and the swap both take: --go, --accept-later-overrides, --allow-older-map
 ship_held_pass() { # tag map-url no-map allow dry accept junction-ratings
 	local tag=$1 map=$2 no_map=$3 allow=$4 dry=$5 accept=$6 junctions=$7 cur cur_sha new verdict gate_file why ci_image="" other hard map_reasons we_paused=0 rc import rerun
@@ -1756,16 +1765,16 @@ ship_held_pass() { # tag map-url no-map allow dry accept junction-ratings
 		map_importing="downloading and verifying"
 		say "step: download and verify the map ($map)"
 		if ! "$import" --beta --state "$RM_STATE" ${allow:+--allow-sha-mismatch} "$map" 2>&1 | tee -a "$run_log"; then
-			finish error "$tag's code is live, but the map did not download or verify (above); the old map is still served. Fix it, then: $(map_line), then $(map_line swap), and auto-release.sh resume"
+			finish error "$tag's code is live, but the map did not download or verify (above); the old map is still served. Once fixed: $(map_line), then $(map_line swap), and auto-release.sh resume"
 			return 1
 		fi
 		map_importing="being swapped in"
-		say "step: swap the map in (sudo is asked for the files and the table rename)"
+		say "step: swap the map in"
 		"$import" --beta --state "$RM_STATE" ${allow:+--allow-sha-mismatch} ${go_opts[@]+"${go_opts[@]}"} ${junctions:+--junction-ratings} --swap "$map" 2>&1 | tee -a "$run_log"
 		swap_rc=${PIPESTATUS[0]}
 		if [ "$swap_rc" = 3 ]; then
 			# The map is in and good; only a trail router is not running (import-result.sh).
-			finish error "$tag's code is live and the map is swapped in, but a trail router did not start (above). Start it: $RM_SRC/scripts/beta/beta-compose.sh up -d --force-recreate <router>; run smoke-test.sh --local --trails; then auto-release.sh resume. Do not roll the map back for this"
+			finish error "$tag's code and map are live, but a trail router did not start (above). Do not roll the map back. Start it: $RM_SRC/scripts/beta/beta-compose.sh up -d --force-recreate <router>; then smoke-test.sh --local --trails; then auto-release.sh resume"
 			return 1
 		elif [ "$swap_rc" != 0 ]; then
 			finish error "$tag's code is live, but the map swap failed (above). $(map_way_back) Then auto-release.sh resume"
@@ -1783,10 +1792,12 @@ ship_held_pass() { # tag map-url no-map allow dry accept junction-ratings
 # The owner's go for the map, checked by the tag's own import-result.sh (the checkout is still on
 # the deployed release, whose copy may not know --check-go).
 map_go_check() { # commit map-url
-	local tmp rc
+	local tmp rc paths=(scripts)
 	tmp=$(mktemp -d)
-	if ! gitc archive "$1" scripts | tar -x -C "$tmp"; then
-		rm -rf "$tmp"; say "could not export $1's scripts/"; return 1
+	# The areas' files too: a map with an area the tag does not know is refused.
+	! gitc cat-file -e "$1:src/config/areas" 2>/dev/null || paths+=(src/config/areas)
+	if ! gitc archive "$1" "${paths[@]}" | tar -x -C "$tmp"; then
+		rm -rf "$tmp"; say "could not export $1's ${paths[*]}"; return 1
 	fi
 	bash "$tmp/scripts/cloud/import-result.sh" --beta --live-dir "$RM_SRC" --state "$RM_STATE" --check-go ${go_opts[@]+"${go_opts[@]}"} "$2" 2>&1 | tee -a "$run_log"
 	rc=${PIPESTATUS[0]}
@@ -2082,6 +2093,24 @@ swap_tables() { # keep-ratings(0|1): live and live_old trade names in one transa
 		-c "ALTER SCHEMA live_old RENAME TO live" -c "ALTER SCHEMA live_swap RENAME TO live_old" \
 		-c "TRUNCATE public.stress_tile_cache" </dev/null
 }
+# The areas of the map now served, as import-result.sh --beta kept them in $RM_STATE/map-areas
+# ("<build> <areas>" a line): the map before a new area must not be served with that area on.
+map_areas_back() {
+	local build want now
+	build=$(basename "$(readlink "$RM_DATA/tiles/standard/current")")
+	now=$(env_value RM_COVERAGE_AREAS); now=${now:-dc-baltimore}
+	want=$(awk -v b="$build" '$1 == b { v = $2 } END { print v }' "$RM_STATE/map-areas" 2>/dev/null) || want=""
+	[ "$want" != "$now" ] || return 0
+	if ! [[ "$want" =~ ^[a-z]+(-[a-z]+)*(,[a-z]+(-[a-z]+)*)*$ ]]; then
+		say "note: no record of the areas map $build was built for; RM_COVERAGE_AREAS stays $now. If that names an area this map lacks, set it in .env by hand, then: $RM_SRC/scripts/beta/beta-compose.sh up -d api worker"
+		return 0
+	fi
+	set_map_areas() {
+		sed -i "s/^RM_COVERAGE_AREAS=.*/RM_COVERAGE_AREAS=$1/" "$RM_SRC/.env" && [ "$(env_value RM_COVERAGE_AREAS)" = "$1" ]
+	}
+	step "set RM_COVERAGE_AREAS to $want, this map's areas" set_map_areas "$want" || return 1
+	step "start the api and worker on them" bc up -d api worker </dev/null
+}
 rollback_map_pass() { # dry-run graphs-only keep-ratings
 	local dry=$1 graphs_only=$2 keep_ratings=$3 variants v tables=0 r ok=1 done_what="" mark misfit served=""
 	[ ! -f "$cd_dir/BROKEN" ] || { finish broken "a rollback failed earlier and needs the owner (see $cd_dir/BROKEN)"; return 1; }
@@ -2154,6 +2183,7 @@ rollback_map_pass() { # dry-run graphs-only keep-ratings
 	done
 	# Warmed: the routers this pass restarted, and only those.
 	[ "${#restarted[@]}" = 0 ] || warm_routers "${restarted[@]}"
+	if [ "$tables" = 1 ]; then { map_areas_back && wait_healthy; } || ok=0; fi
 	if [ "$tables" = 1 ]; then predraw || say "WARNING: the pre-draw did not finish cleanly; tiles not yet drawn are drawn on request"; fi
 	{ wait_healthy && smoke; } || ok=0
 	if [ "$ok" = 1 ]; then
