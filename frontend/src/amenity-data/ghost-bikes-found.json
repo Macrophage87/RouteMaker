@@ -2848,12 +2848,6 @@
      "date": "2018-10-03"
     },
     {
-     "url": "https://bicyclecoalition.org/play-mini-golf-and-support-the-jamal-morris-foundation-on-september-22/",
-     "title": "Play Mini Golf and Support the Jamal Morris Foundation on September 22!",
-     "publisher": "Bicycle Coalition of Greater Philadelphia",
-     "date": "2018-08-27"
-    },
-    {
      "url": "https://bicyclecoalition.org/for-immediate-release-families-for-safe-streets-greater-philadelphia-to-make-vision-zero-demands-on-2-28/",
      "title": "Families for Safe Streets Greater Philadelphia to Make Vision Zero Demands on 2/28",
      "publisher": "Bicycle Coalition of Greater Philadelphia",
@@ -3156,24 +3150,48 @@
    ]
   },
   {
+   "id": "ghost-barbara-friedes",
+   "name": "Dr. Barbara Friedes",
+   "status": "standing",
+   "lat": 39.947784,
+   "lon": -75.17118,
+   "placement": "US Census geocoder, the corner of S 18th St and Spruce St, Philadelphia",
+   "about": "A 30-year-old doctor who treated children with cancer at Children's Hospital of Philadelphia, killed while riding at 18th and Spruce Streets on July 17, 2024.",
+   "links": [
+    {
+     "url": "https://whyy.org/articles/chop-doctor-barbara-friedes-memorial-philadelphia/",
+     "title": "Family of CHOP doctor killed while riding bike in Center City places memorial in her honor",
+     "publisher": "WHYY",
+     "date": "2024-09-29"
+    }
+   ],
+   "last_seen": "2024-09",
+   "sources": [
+    {
+     "url": "https://whyy.org/articles/chop-doctor-barbara-friedes-memorial-philadelphia/",
+     "read": "2026-12-27",
+     "says": "September 2024: her family placed a white bike near where she was killed"
+    },
+    {
+     "url": "https://www.google.com/maps/d/viewer?mid=1O8df6U6JChY9NlnwIxAT0aLjcqo0gsM",
+     "read": "2026-12-27",
+     "says": "The Bicycle Coalition's map of ghost bikes: 18th and Spruce, existing"
+    }
+   ]
+  },
+  {
    "id": "ghost-nyier-nas-cunningham",
    "name": "Nyier \"Nas\" Cunningham",
-   "status": "standing",
+   "status": "unverified",
    "lat": 39.969517,
    "lon": -75.225372,
    "placement": "US Census geocoder, the corner of N 52nd St and Wyalusing Ave, Philadelphia",
    "about": "A 28-year-old killed while riding at 52nd Street and Wyalusing Avenue in West Philadelphia, near his home, on July 22, 2022.",
    "links": [
     {
-     "url": "https://www.fox29.com/news/police-pick-up-truck-located-in-philadelphia-hit-and-run-that-killed-cyclist-driver-still-sought",
-     "title": "Police: Pick-up truck located in Philadelphia hit-and-run that killed cyclist, driver still sought",
-     "publisher": "FOX 29 Philadelphia",
-     "date": "2022-07-22"
-    },
-    {
-     "url": "https://www.audacy.com/kywnewsradio/news/local/man-bike-killed-hit-and-run-driver-pickup-truck-west-philadelphia",
-     "title": "Bicyclist killed by hit-and-run driver of heavy-duty pickup truck in West Philadelphia",
-     "publisher": "KYW Newsradio",
+     "url": "https://www.inquirer.com/news/philadelphia/west-philadelphia-parkside-nyier-nas-cunningham-bicycle-fatal-hit-and-run-20220722.html",
+     "title": "Musician killed by hit-and-run driver in West Philadelphia while biking a few blocks from home",
+     "publisher": "The Philadelphia Inquirer",
      "date": "2022-07-22"
     }
    ],
@@ -3193,7 +3211,7 @@
    "lat": 39.956912,
    "lon": -75.157185,
    "placement": "US Census geocoder, the corner of N 11th St and Vine St, Philadelphia",
-   "about": "Killed in October 2018. A memorial ride to 11th and Vine Streets placed the bike on October 26, 2024.",
+   "about": "Killed while riding in October 2018. A memorial ride to place the bike was planned for October 26, 2024.",
    "links": [
     {
      "url": "https://bicyclecoalition.org/events/memorial-ride-for-jorge-andre/",
@@ -3254,14 +3272,8 @@
    "lat": 40.091256,
    "lon": -74.97648,
    "placement": "US Census geocoder, the corner of Woodhaven Rd and Byberry Rd, Philadelphia",
-   "about": "Killed while riding on Woodhaven Road in Northeast Philadelphia on July 28, 2023.",
+   "about": "Killed while riding on Woodhaven Road in Northeast Philadelphia in 2023.",
    "links": [
-    {
-     "url": "https://bicyclecoalition.org/billy-mcwilliams-is-the-7th-bicyclist-killed-in-philadelphia-in-2023/",
-     "title": "Billy McWilliams is the 7th bicyclist killed in Philadelphia in 2023",
-     "publisher": "Bicycle Coalition of Greater Philadelphia",
-     "date": "2023-07-31"
-    },
     {
      "url": "https://bicyclecoalition.org/vigil-for-traffic-victims-draws-massive-crowd-of-neighbors-advocates-and-elected-officials/",
      "title": "Vigil for Traffic Victims Draws Massive Crowd of Neighbors, Advocates, and Elected Officials",
@@ -3337,10 +3349,8 @@
   {
    "id": "ghost-glenn-colville-jr",
    "name": "Glenn Colville Jr.",
-   "status": "unverified",
-   "lat": 39.981481,
-   "lon": -75.117355,
-   "placement": "US Census geocoder, the corner of Aramingo Ave and E Lehigh Ave, Philadelphia",
+   "status": "unplaced",
+   "placement": "Aramingo and Lehigh Avenues, Philadelphia; no source shows the bike was put there",
    "about": "A 43-year-old killed while riding at Aramingo and Lehigh Avenues in Port Richmond on April 12, 2026.",
    "links": [
     {
@@ -3517,7 +3527,7 @@
    "lat": 40.2005,
    "lon": -74.730314,
    "placement": "US Census geocoder, the corner of S Clinton Ave and Chambers St, Trenton",
-   "about": "A 19-year-old musician and mechanic, killed at Clinton Avenue and Chambers Street in Trenton on October 26, 2024.",
+   "about": "A 19-year-old musician and mechanic, killed while riding in Trenton on October 26, 2024.",
    "links": [
     {
      "url": "https://bicyclecoalition.org/world-day-of-remembrance-2024/",
