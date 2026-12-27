@@ -4762,7 +4762,9 @@ they leave no county out from the North Carolina line to Maine. The outlines are
 still show Canada on the base map, with no roads to ride.
 
 Each has its 311 sites and trail land managers; docs/SOURCES.md lists the 311 pages to open by hand
-first. Still needed before the first goes on: its agency road layers and counts (below), and its place files.
+first. `pennsylvania-south-jersey` has its closure pages and ghost bikes too (v0.53.0): allow the pages'
+hosts for the worker (docs/BETA-RUNBOOK.md, "Outbound hosts"). The closure agent's first day there
+may hold some closures over `NEW_PER_DAY` (12) to the next, and alert that it did. Still needed before the first goes on: its agency road layers and counts (below), and its place files.
 
 **SEPTA comes on with `pennsylvania-south-jersey`** (v0.53.0; "Transit schedule", above). Allow
 `www3.septa.org` for the api and the worker, turn the area on, then run
@@ -7782,7 +7784,7 @@ is more useful", then "Should we expand further than just those 3 agencies? ther
 - **NPS alerts** (v0.44.0, `closure_agent.nps_alerts`): each NPS park's page is followed by its
   Park Closure, Danger and Caution alerts from `developer.nps.gov` (`NPS_API_KEY`, header). Without
   the key: page only, and the run line says so.
-- **All NPS units in our areas** (v0.44.0, `routemaker.nps_units`, 70): the rest are read by
+- **All NPS units in our areas** (v0.44.0, `routemaker.nps_units`, 83): the rest are read by
   alerts alone, one API call a run. A failed call changes nothing. Add a unit to `UNITS`.
 - **Pausing one page** (`closure_agent.PAUSED`): a key in it is not asked for, nor alerted on. Its
   closures in force are neither extended nor ended, so an undated one lapses by the next day's end and

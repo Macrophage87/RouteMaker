@@ -351,7 +351,14 @@ CD agent's and the host's own, is kept outside this repository, with the owner):
   `visitdamascus.org`, `tobaccoheritagetrail.org`, `virginiabeach.gov`,
   `www.greenbrierrivertrail.com`, `www.wheelingwv.gov`, `www.worcestermd.gov` (v0.52.0); and from
   v0.52.0, whatever the map serves, `dnr.maryland.gov` (Maryland's park dashboard) and
-  `www.talbotcountymd.gov`.
+  `www.talbotcountymd.gov`; and once `pennsylvania-south-jersey` is served (v0.53.0; `www.pa.gov`,
+  `www.fws.gov` and `www.nps.gov` too, above),
+  `www.gloucestercountynj.gov`, `northwildwood.com`, `www.princetonnj.gov`,
+  `www.westwindsortwp.gov`, `www.drjtbc.org`, `fodc.org`, `www.chesco.org`, `eastgoshen.org`,
+  `www.lowerprovidence.org`, `www.montgomerycountypa.gov`, `www.phila.gov`,
+  `www.phoenixville.org`, `www.pottstown.org`, `www.whitemarshtwp.org`, `www.willistown.pa.us`,
+  `yorkcountypa.gov`, `www.yorkcity.org`, `www.indianaboro.com`, `www.londonderrypa.org`,
+  `rttcpa.org`.
 - **worker** (`refresh_transit_schedule`, at night every third day; docs/OPERATIONS.md, "Transit
   schedule"): the agencies' timetables, `annapolis.maps.arcgis.com`, `api.wmata.com`,
   `apps.charlottesville.gov`, `atcgtfsdownload.itcurves.us`, `bcta.rideralerts.com`,

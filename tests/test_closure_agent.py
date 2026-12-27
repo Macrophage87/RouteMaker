@@ -1079,7 +1079,6 @@ def test_pages_beyond_their_areas_boxes_are_not_read(every_area, settings) -> No
 
     # Each one's place, all outside its area's boxes; when the boxes take one in, read it.
     beyond = {
-        "alpo": [(-78.55, 40.46)],  # east of western Maryland and Pittsburgh's western box
         "deso": [(-82.64, 27.52)],  # north of Southwest Florida's box
     }
     assert set(beyond) == agent.BEYOND_BOXES
@@ -1425,6 +1424,7 @@ def test_every_nps_unit_in_our_areas_is_a_source() -> None:
         "virginia-rest",
         "west-virginia",
         "maryland-delaware",
+        "pennsylvania-south-jersey",
     }
     # The parks the DC notices cover keep their pages; every other unit is read by its alerts.
     assert set(agent.dc_closures.NPS_PARKS) <= set(nps_units.BY_CODE)
@@ -1705,6 +1705,68 @@ def test_the_pages_added_with_the_next_build_in_areas_served_before_are_read_now
     # The Parkway's road status page is read with its alerts, once the rest of Virginia is.
     blri = agent.BY_KEY["blri"]
     assert not blri.alerts_only and blri.page.endswith("/blri/planyourvisit/roadclosures.htm")
+
+
+# Pennsylvania and South Jersey (2026-12-27): each page and unit with a place it closes ways in.
+PENNSYLVANIA_SOUTH_JERSEY = {
+    "glouco": (-75.15, 39.72),
+    "nwildwd": (-74.80, 39.00),
+    "princetn": (-74.66, 40.35),
+    "wwindsor": (-74.62, 40.29),
+    "drjtbc": (-74.94, 40.37),  # New Hope
+    "forsythe": (-74.42, 39.47),
+    "delcanal": (-74.95, 40.36),
+    "chescocv": (-75.60, 40.03),
+    "chescosr": (-75.52, 40.13),
+    "chescost": (-75.72, 40.02),
+    "egoshen": (-75.55, 39.99),
+    "lowprov": (-75.42, 40.15),
+    "montcotr": (-75.34, 40.11),
+    "montcord": (-75.34, 40.11),
+    "phlroads": (-75.16, 39.95),
+    "heinz": (-75.26, 39.89),
+    "phoenixv": (-75.52, 40.13),
+    "pottstwn": (-75.65, 40.245),
+    "whitemar": (-75.25, 40.11),
+    "willisto": (-75.49, 40.00),
+    "yorkco": (-76.73, 39.96),
+    "yorkcity": (-76.73, 39.96),
+    "rothrock": (-77.75, 40.70),
+    "michaux": (-77.40, 39.95),
+    "baldeagl": (-77.30, 40.90),
+    "cornplan": (-79.35, 41.48),
+    "indiana": (-79.15, 40.62),
+    "londond": (-76.70, 40.18),
+    "rttcpa": (-78.20, 40.55),
+    "vafo": (-75.44, 40.10),
+    "alpo": (-78.55, 40.46),  # beyond western Maryland and Pittsburgh's boxes until this area
+    "inde": (-75.15, 39.95),
+    "gett": (-77.23, 39.82),
+    "eise": (-77.26, 39.79),
+    "hofu": (-75.77, 40.20),
+    "lode": (-74.95, 40.36),
+    "greg": (-74.73, 39.45),
+    "pine": (-74.60, 39.80),
+}
+
+
+def test_pennsylvania_and_south_jerseys_pages_wait_for_their_area(settings) -> None:
+    from config import settings as config_settings
+
+    area = "pennsylvania-south-jersey"
+    here = {key for key, s in agent.BY_KEY.items() if s.map_area == area}
+    assert here == set(PENNSYLVANIA_SOUTH_JERSEY)
+    boxes = config_settings._joined_area(area)["boxes"]
+    _next_build_areas(settings, TODAY + NEXT)
+    for key, (lon, lat) in PENNSYLVANIA_SOUTH_JERSEY.items():
+        assert any(coverage.in_box(box, lon, lat) for box in boxes), key
+        assert not agent.served(agent.BY_KEY[key]), key
+    _next_build_areas(settings, (*TODAY, *NEXT, area))
+    for key in PENNSYLVANIA_SOUTH_JERSEY:
+        assert agent.served(agent.BY_KEY[key]), key
+    # Valley Forge's conditions page is read with its alerts.
+    vafo = agent.BY_KEY["vafo"]
+    assert not vafo.alerts_only and vafo.page.endswith("/vafo/planyourvisit/conditions.htm")
 
 
 @db
