@@ -2326,7 +2326,7 @@
     },
     {
       "id": "njt-rail",
-      "name": "NJ TRANSIT",
+      "name": "NJ TRANSIT Rail",
       "operator": "NJ TRANSIT",
       "area": "pennsylvania-south-jersey",
       "mode": "rail",
@@ -2377,7 +2377,7 @@
     },
     {
       "id": "njt-river-line",
-      "name": "Riverline Light Rail",
+      "name": "River LINE",
       "operator": "NJ TRANSIT",
       "area": "pennsylvania-south-jersey",
       "mode": "light-rail",
@@ -2401,13 +2401,14 @@
     },
     {
       "id": "njt-bus",
-      "name": "NJ TRANSIT",
+      "name": "NJ TRANSIT Bus",
       "operator": "NJ TRANSIT",
       "area": "pennsylvania-south-jersey",
       "mode": "bus",
       "words": "NJ TRANSIT bus {route}",
       "idle_notes": false,
       "feed": {"file": "njt-bus-gtfs.zip", "by_hand": true},
+      "route_types": [3],
       "bike": {
         "station": "any",
         "vehicle": "all",

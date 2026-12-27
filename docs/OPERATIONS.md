@@ -2616,7 +2616,8 @@ day").
 ## Transit schedule (TRANSIT-ASSIST, v0.6.0)
 
 The Own Bike + 🚆🚌 and Bikeshare + 🚶🚆🚌 ride types and the map's stops read one schedule, built from
-the agencies' GTFS. **It keeps itself current; there is nothing to do by hand.**
+the agencies' GTFS. **It keeps itself current; there is nothing to do by
+hand, except for the files saved by hand, below.**
 
 **How it stays current.** Each night at 05:17 UTC the worker's `refresh_transit_schedule` looks at the
 last refresh. If it is three days old, or there is none (the first night after a deploy or a
@@ -2676,7 +2677,8 @@ the whole schedule again, so free disk space on the host.
   owner saves the files in a browser (systems.json `feed.by_hand`). The refresh reads them on the
   server from `$RM_DATA/tiles/transit-saved/`, which the worker already sees, read-only, inside the
   tiles folder. Never commit them.
-  - **Save**, in a browser: <https://content.njtransit.com/sites/default/files/developers-resources/rail_data.zip>
+  - **Save**, in a browser, after deleting any older copy from the folder (or the browser names the new
+    one `rail_data (1).zip`): <https://content.njtransit.com/sites/default/files/developers-resources/rail_data.zip>
     and <https://content.njtransit.com/sites/default/files/developers-resources/bus_data.zip>.
   - **Send**, from the folder they were saved in: `scp rail_data.zip bus_data.zip "$RM_SSH_HOST":`
   - **Put in place**, on the server; the names must be these:
@@ -2687,7 +2689,8 @@ the whole schedule again, so free disk space on the host.
 
   - Then "Run it now", above, or wait for the next refresh (three days at most). Before their area is
     on, nothing reads them.
-  - **Renew** when `check_operations` says "save a new njt-rail-gtfs.zip by hand": it starts three
+  - **Renew** when `check_operations` says "save a new njt-rail-gtfs.zip by hand once its
+    agency has posted one": it starts three
     weeks before the timetable ends. Save sooner after a schedule change: nothing tells us of one.
   - With no file the agency is left out, and the refresh's detail says so in a line; with none, one
     that cannot be read, or one that ends within two weeks and sooner than the one held, it keeps the
@@ -4767,8 +4770,9 @@ first. Still needed before the first goes on: its agency road layers and counts 
 it prints SEPTA's six systems, and Suburban Station's card on a weekday says "live" and "Data: SEPTA".
 PATCO's and 13 bus agencies' timetables come on with it, in the same refresh; allow their hosts too
 (docs/BETA-RUNBOOK.md, "Outbound hosts"). NJ TRANSIT's trains and buses come on with it too, from the
-files the owner has saved on the server ("Files saved by hand", above): put them there first. Its live
-times wait for the owner's account.
+files the owner has saved on the server ("Files saved by hand", above): put them there first.
+The refresh then prints `njt-rail`, `njt-atlantic-city-line` and `njt-river-line`, and `njt-bus` once
+the bus file is there. Its live times wait for the owner's account.
 
 **New York's own wilderness is not closed yet.** The state bars bikes in the Adirondacks' wilderness
 areas (6 NYCRR 196.7(b)) and manages the Catskills' the same way; `wilderness.geojson` holds only

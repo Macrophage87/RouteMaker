@@ -2305,8 +2305,8 @@ agency's own pages, or they refused the cloud (GoPGC, TTA, New River Transit and
     "Timetable obtained from NJ TRANSIT; may not be real time", the wording asked for data more than a
     minute old; nothing says it is accurate, complete, timely or licensed. No logo is used.
   - **Not settled.** Developers "must use the Data as-is", though an app may use "some but not all": we
-    keep part of each file, take the usual run time between stops, and write station names in
-    ordinary capitals. The credit is on a planned trip, not on a stop's card, which says "scheduled".
+    keep part of each file, take the usual run time between stops, and write stop names in
+    ordinary capitals, less a "#" at the end. The credit is on a planned trip, not on a stop's card, which says "scheduled".
   - **Bikes**, <https://www.njtransit.com/bikes>. Trains: none weekdays into Hoboken, New York or Newark 6-10
     am or out of them 4-7 pm, on ten holidays and two holy days' eves, and into New York 9 am-noon and
     out 5-8 pm on weekends on three lines. Atlantic City Line: any train. River LINE: none weekdays

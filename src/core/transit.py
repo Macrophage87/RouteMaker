@@ -461,7 +461,10 @@ class System:
         return self.words.format(route=" or ".join(named))
 
     def route_name(self, route: str) -> str:
-        """A route as a note names it: "MARC Camden Line", "Metro Orange Line"."""
+        """A route as a note names it: "MARC Camden Line", "Metro Orange Line". A system said
+        without its route is one line, named by the system: "River LINE"."""
+        if "{route}" not in self.words:
+            return self.name
         if route.lower() in self.name.lower():
             return self.name
         if self.name.lower() in route.lower():
@@ -781,7 +784,7 @@ _NAME_SHORT = {
 }
 _NAME_ACRONYMS = frozenset(
     {"BWI", "CMU", "UPMC", "CCAC", "PRT", "MTA", "MARC", "WMATA", "NIH", "VRE", "USA", "YMCA"}
-    | {"NSU", "EVMC", "ICTC", "VTC", "DMV"}
+    | {"MSU", "NSU", "EVMC", "ICTC", "VTC", "DMV"}
 )
 _NAME_ORDINAL = frozenset({"ST", "ND", "RD", "TH"})
 _NAME_ROMAN = re.compile(r"^(?:X{0,3})(?:IX|IV|V?I{0,3})$")
@@ -842,8 +845,9 @@ def bus_stop_name(name: str) -> str:
     them its own way ("M St NW+31 St NW", "Pennsylvania Av NW+22 St NW", "Friendship Heights+Bay
     C"): "M St NW & 31st St NW", "Pennsylvania Ave NW & 22nd St NW", "Friendship Heights, Bay C".
     A name with no plus is as given (its capitals as `plain_case` has them), less the codes it
-    ends with ("GAY ST & LOMBARD ST nb": "Gay St & Lombard St") and a number to call."""
-    name = _STOP_CALL.sub("", name)
+    ends with ("GAY ST & LOMBARD ST nb": "Gay St & Lombard St"), a number to call and the "#" many
+    of NJ TRANSIT's end with."""
+    name = _STOP_CALL.sub("", name).rstrip("# ") or name
     name = plain_case(_STOP_CODES.sub("", name) or name)
     if "+" not in name:
         return name
@@ -1875,7 +1879,8 @@ def schedule_alert(path: Path, today: date | None = None) -> str | None:
         why = came.get("why")
         if system.id in _saved_by_hand():
             file = _saved_by_hand()[system.id]
-            lines.append(f"{line}; save a new {file} by hand" + (f" ({why})" if why else "") + see)
+            ask = f"save a new {file} by hand once its agency has posted one"
+            lines.append(f"{line}; {ask}" + (f" ({why})" if why else "") + see)
         elif fetched:
             lines.append(f"{line}; {why or 'its agency has not posted a newer one yet'}")
         else:
@@ -3507,6 +3512,12 @@ def _idle(day: _Day, stops) -> list[str]:
         # After midnight a line that runs on the new date is not "no weekend service": it is
         # out of its hours (`closed_stations`' rule).
         if not services & running:
+            # Weekends, NJ TRANSIT's Raritan Valley Line runs, but not to New York: a line with
+            # trains at its other stops is not said to have none.
+            along = {p for f in found for stop in f.stops for p, _pos in schedule.at_stop[stop]}
+            line = (p for p in map(schedule.patterns.__getitem__, along) if p.route == route)
+            if any(p.system == system_index and running & p.trips.keys() for p in line):
+                continue
             if moment.holiday:
                 notes.append(f"{name}: no holiday service.")
             elif moment.weekend:

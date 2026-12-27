@@ -300,6 +300,21 @@ def test_every_system_names_its_bike_rule_and_the_agency_source() -> None:
         assert s["mode"] != "bus" or s["bike"]["station"] == "any", s["id"]
 
 
+def test_no_two_systems_share_a_name() -> None:
+    # A trip finds a system's bike rule by its name: two "NJ TRANSIT"s gave the trains the buses'.
+    names = [s["name"] for s in json.loads(SYSTEMS.read_text())["systems"]]
+    assert len(names) == len(set(names))
+
+
+def test_a_one_line_systems_notes_name_it_once() -> None:
+    river = {"name": "River LINE", "words": "the River LINE"}
+    marc = {"name": "MARC", "words": "the MARC {route}"}
+    at = {"index": 0, "id": "x", "mode": "rail", "credit": "", "idle_notes": True, "vehicle": "all"}
+    line, two = (transit.System(**at, **s, rule="", source="") for s in (river, marc))
+    assert line.route_name("Riverline Light Rail") == "River LINE"
+    assert two.route_name("Camden Line") == "MARC Camden Line"
+
+
 def test_nj_transits_files_are_saved_by_hand_and_nothing_names_the_host_they_are_on() -> None:
     systems = {s["id"]: s for s in json.loads(SYSTEMS.read_text())["systems"]}
     njt = {sid: s for sid, s in systems.items() if s["operator"] == "NJ TRANSIT"}
@@ -431,22 +446,28 @@ FEED_LINES = {
     "septa-regional-rail": dict.fromkeys(SEPTA_RAIL, "4F758B"),
     "hrt-tide": {"Tide Light Rail": "CC66FF"},
     "patco": {"High Speed Line": "BC0035"},
+    # The file the owner saved 2026-12-27.
+    "njt-rail": {
+        "Montclair-Boonton Line": "E66859",
+        **dict.fromkeys(("Main/Bergen County Line", "Port Jervis Line"), "FFD411"),
+        "Morris & Essex Line": "08A652",
+        "Gladstone Branch": "A4C9AA",
+        "Meadowlands Rail Line": "C1AA72",
+        **dict.fromkeys(("Northeast Corridor", "Princeton Shuttle"), "DD3439"),
+        "North Jersey Coast Line": "03A3DF",
+        "Pascack Valley Line": "94219A",
+        "Raritan Valley Line": "F2A537",
+    },
+    "njt-atlantic-city-line": {"Atlantic City Rail Line": "075AAA"},
+    "njt-river-line": {"Riverline Light Rail": "00008B"},
 }
-
-
-# TO CHECK once the owner has saved NJ TRANSIT's rail file: its lines and their route_color have
-# not been copied from it, so they are not in FEED_LINES. Until then the build's own warning
-# ("no colour for") is what finds a line with none. Then move them up and delete this.
-LINES_NOT_READ = {"njt-rail", "njt-atlantic-city-line", "njt-river-line"}
 
 
 def test_every_rail_line_has_a_colour(monkeypatch) -> None:
     # The owner, 2026-12-20: "Each line should have a color". A rail system added later is
     # checked here too: its feed's lines go in FEED_LINES, with systems.json colours where none.
     systems = json.loads(SYSTEMS.read_text())["systems"]
-    drawn = [s for s in systems if s["mode"] != "bus" and s["id"] not in build._MAP_DRAWN]
-    assert {s["id"] for s in drawn} >= LINES_NOT_READ
-    rail = [s for s in drawn if s["id"] not in LINES_NOT_READ]
+    rail = [s for s in systems if s["mode"] != "bus" and s["id"] not in build._MAP_DRAWN]
     assert sorted(s["id"] for s in rail) == sorted(FEED_LINES)
     every: dict[str, str] = {}
     for config in rail:

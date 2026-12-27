@@ -236,8 +236,8 @@ def test_a_timetable_saved_by_hand_is_read_from_its_folder_and_never_asked_for(
     assert "njt-bus" not in said and "njt-bus" in shown
     assert "NJ TRANSIT" not in (transit.schedule_alert(path, date(2027, 1, 10)) or "")
     alert = transit.schedule_alert(path, date(2027, 1, 12))
-    assert "NJ TRANSIT's timetable runs out on 2027-01-31, 20 day(s) left;" in alert
-    assert "save a new njt-bus-gtfs.zip by hand" in alert
+    assert "NJ TRANSIT Bus's timetable runs out on 2027-01-31, 20 day(s) left;" in alert
+    assert "save a new njt-bus-gtfs.zip by hand once its agency has posted one" in alert
 
     # An older file, a broken one and none each keep what is held.
     older = feed(date(2026, 1, 1), date(2026, 12, 28), "551")
@@ -269,6 +269,23 @@ def test_one_file_saved_by_hand_gives_each_of_its_systems(agencies, monkeypatch,
 
     shown = ids(transit.load(settings.TRANSIT_SCHEDULE_PATH, TODAY))
     assert shown & set(NJT) == {"njt-river-line"}
+
+
+@db
+def test_a_rail_file_saved_under_the_bus_files_name_never_shows_as_buses(
+    agencies, monkeypatch, settings
+) -> None:
+    settings.COVERAGE_AREAS = [*settings.COVERAGE_AREAS, "pennsylvania-south-jersey"]
+    settings.TRANSIT_SAVED_DIR.mkdir()
+    agencies.zips = {"mcat": feed(date(2026, 1, 1), date(2027, 6, 1))}
+    (settings.TRANSIT_SAVED_DIR / "njt-bus-gtfs.zip").write_bytes(
+        feed(date(2026, 1, 1), date(2027, 6, 1), "NEC", kind=2)
+    )
+    on(monkeypatch, TODAY)
+    said = transit_refresh.refresh()
+
+    assert "njt-bus: " in said
+    assert not ids(transit.load(settings.TRANSIT_SCHEDULE_PATH, TODAY)) & set(NJT)
 
 
 @db
