@@ -24,7 +24,7 @@ REFS = Refs([
     "census",
     "mapillary_api",
     ("protrack", "dcwater", "wssc"),
-    ("cabi_gbfs", "pogoh_gbfs"),
+    ("cabi_gbfs", "pogoh_gbfs", "indego_gbfs"),
     ("ridb", "choh_campsites"),
     "osm",
     "garmin_courses",
@@ -912,7 +912,7 @@ set off and near each dock. On the walk to the first
 dock, the card shows how many bikes of your kind are left; if it runs out of your kind of bike, the trip is planned again from a dock that has one. On the way to the
 last dock, if it fills up, the ride ends at the dock with room nearest to that one instead and the walk on starts from there.
 Each is said and shown once.
-Near the first dock, the top card has a button for the bikeshare's app, <strong>Dock not working</strong> (finds another dock with a bike) and
+Near the first dock, the top card has a button for the bikeshare's app or live map, <strong>Dock not working</strong> (finds another dock with a bike) and
 <strong>Got the bike</strong> (starts the turns; optional). The last dock has the first two.</li>
 <li><strong>Waiting for a train or bus</strong>, the turn card becomes a short boarding card. First come the
 trains or buses that will do, one row per end station, each line as a badge in its own color (Metro's lines and
@@ -1031,8 +1031,9 @@ outages on the station icons. A MARC station's card gives the next scheduled tra
 such as Penn Line. Other rail stations are diamonds in their lines' colors; bus stops show a bus. Commuter bus stops are violet and show only fully zoomed in.
 Tap one for its times and whether bikes may board (bus stops: with a transit ride type). Live arrivals show where the agency publishes them, marked live. MARC and VRE cards have a <strong>Timetable</strong> of today's
 remaining trains.</li>
-<li><strong>Bikeshare and e-bikes</strong>: Capital Bikeshare docks, with the bikes, e-bikes and room
-at each, and POGOH's in Pittsburgh, from each system's live feed {c("cabi_gbfs")}.</li>
+<li><strong>Bikeshare and e-bikes</strong>: docks, with the bikes, e-bikes and room at each, from each
+system's live feed {c("cabi_gbfs")}: Capital Bikeshare, POGOH in Pittsburgh and Indego in Philadelphia. Other
+cities' docks show without counts.</li>
 <li><strong>Places to see</strong>: museums, gardens, viewpoints and more, as brown signs. Tap +5 to see 5
 more. Tap a place for a brief description and links. Off by default.</li>
 <li><strong>Campsites</strong> (off by default): hiker-biker sites and campgrounds, as tents {c("ridb")}. A tap

@@ -1346,7 +1346,7 @@ set off and near each dock. On the walk to the first
 dock, the card shows how many bikes of your kind are left; if it runs out of your kind of bike, the trip is planned again from a dock that has one. On the way to the
 last dock, if it fills up, the ride ends at the dock with room nearest to that one instead and the walk on starts from there.
 Each is said and shown once.
-Near the first dock, the top card has a button for the bikeshare's app, <strong>Dock not working</strong> (finds another dock with a bike) and
+Near the first dock, the top card has a button for the bikeshare's app or live map, <strong>Dock not working</strong> (finds another dock with a bike) and
 <strong>Got the bike</strong> (starts the turns; optional). The last dock has the first two.</li>
 <li><strong>Waiting for a train or bus</strong>, the turn card becomes a short boarding card. First come the
 trains or buses that will do, one row per end station, each line as a badge in its own color (Metro's lines and
@@ -1406,7 +1406,7 @@ also has Scenic and Potential closures, Go and Plan have Survey spots, and Mass 
 <rect class="bx" x="10" y="132" width="230" height="32" rx="6"/>
 <text class="tb" x="125.0" y="152.5" text-anchor="middle">Bikeshare and e-bikes</text>
 <rect x="252" y="140" width="30" height="16" rx="8" class="fillacc"/>
-<text class="ts" x="296" y="153" text-anchor="start">Capital Bikeshare docks, bikes and room</text>
+<text class="ts" x="296" y="153" text-anchor="start">Bikeshare docks, bikes and room</text>
 <rect class="bx" x="10" y="172" width="230" height="32" rx="6"/>
 <text class="tb" x="125.0" y="192.5" text-anchor="middle">Places to see</text>
 <rect x="252" y="180" width="30" height="16" rx="8" class="fillacc"/>
@@ -1441,7 +1441,7 @@ also has Scenic and Potential closures, Go and Plan have Survey spots, and Mass 
 <rect class="bx" x="10" y="308" width="240" height="36" rx="6"/>
 <text class="tb" x="130.0" y="331.5" text-anchor="middle">Bikeshare and e-bikes</text>
 <rect x="266" y="317" width="36" height="18" rx="9" class="fillacc"/>
-<text class="ts" x="14" y="366" text-anchor="start">Capital Bikeshare docks,</text>
+<text class="ts" x="14" y="366" text-anchor="start">Bikeshare docks,</text>
 <text class="ts" x="14" y="386" text-anchor="start">bikes and room</text>
 <rect class="bx" x="10" y="408" width="240" height="36" rx="6"/>
 <text class="tb" x="130.0" y="431.5" text-anchor="middle">Places to see</text>
@@ -1535,8 +1535,9 @@ outages on the station icons. A MARC station's card gives the next scheduled tra
 such as Penn Line. Other rail stations are diamonds in their lines' colors; bus stops show a bus. Commuter bus stops are violet and show only fully zoomed in.
 Tap one for its times and whether bikes may board (bus stops: with a transit ride type). Live arrivals show where the agency publishes them, marked live. MARC and VRE cards have a <strong>Timetable</strong> of today's
 remaining trains.</li>
-<li><strong>Bikeshare and e-bikes</strong>: Capital Bikeshare docks, with the bikes, e-bikes and room
-at each, and POGOH's in Pittsburgh, from each system's live feed <span class="cite">(<a href="#ref-15" aria-label="Source 15">15</a>)</span>.</li>
+<li><strong>Bikeshare and e-bikes</strong>: docks, with the bikes, e-bikes and room at each, from each
+system's live feed <span class="cite">(<a href="#ref-15" aria-label="Source 15">15</a>)</span>: Capital Bikeshare, POGOH in Pittsburgh and Indego in Philadelphia. Other
+cities' docks show without counts.</li>
 <li><strong>Places to see</strong>: museums, gardens, viewpoints and more, as brown signs. Tap +5 to see 5
 more. Tap a place for a brief description and links. Off by default.</li>
 <li><strong>Campsites</strong> (off by default): hiker-biker sites and campgrounds, as tents <span class="cite">(<a href="#ref-16" aria-label="Source 16">16</a>)</span>. A tap
@@ -2305,7 +2306,7 @@ default).</li>
   <li id="ref-12">U.S. Census Bureau. <a href="https://www.census.gov/geographies/mapping-files/time-series/geo/tiger-line-file.html">TIGER/Line Shapefiles, 2020 Urban Areas</a> (2024). U.S. public domain.</li>
   <li id="ref-13">Mapillary. <a href="https://www.mapillary.com/developer/api-documentation">API Documentation (API v4, images)</a>.</li>
   <li id="ref-14">District Department of Transportation. <a href="https://maps2.dcgis.dc.gov/dcgis/rest/services/DDOT/ProTrackPlusViews/MapServer/1">ProTrack+ capital projects</a>. DC GIS map service. CC BY 4.0. DC Water. <a href="https://geo.dcwater.com/arcgis/rest/services/Viewer/ActiveWorkZonesPublic/MapServer/0">Active work zones</a>. DC Water GIS map service. WSSC Water. <a href="https://gisportal.wsscwater.com/gis/rest/services/IYN/Water_Construction1/MapServer/0">Water main construction</a>. WSSC Water GIS map service.</li>
-  <li id="ref-15">Capital Bikeshare. <a href="https://gbfs.capitalbikeshare.com/gbfs/gbfs.json">Live station data (GBFS feed)</a>. Capital Bikeshare Data License Agreement. Also: <a href="https://capitalbikeshare.com/data-license-agreement">license</a>. POGOH (Bike Share Pittsburgh). <a href="https://pittsburgh.publicbikesystem.net/customer/gbfs/v2/gbfs.json">Live station data (GBFS feed)</a>. CC BY 4.0. Also: <a href="https://creativecommons.org/licenses/by/4.0/">license</a>.</li>
+  <li id="ref-15">Capital Bikeshare. <a href="https://gbfs.capitalbikeshare.com/gbfs/gbfs.json">Live station data (GBFS feed)</a>. Capital Bikeshare Data License Agreement. Also: <a href="https://capitalbikeshare.com/data-license-agreement">license</a>. POGOH (Bike Share Pittsburgh). <a href="https://pittsburgh.publicbikesystem.net/customer/gbfs/v2/gbfs.json">Live station data (GBFS feed)</a>. CC BY 4.0. Also: <a href="https://creativecommons.org/licenses/by/4.0/">license</a>. Indego (City of Philadelphia). <a href="https://gbfs.bcycle.com/2/bcycle_indego/gbfs.json">Live station data (GBFS feed)</a>. Public feed; no license stated.</li>
   <li id="ref-16">Recreation.gov. <a href="https://ridb.recreation.gov/">Recreation Information Database (RIDB)</a>. Free with the credit "Data Source: Recreation.gov". National Park Service. <a href="https://www.nps.gov/choh/planyourvisit/primitive-campsites.htm">Primitive Campsites, C&amp;O Canal</a>. U.S. public domain.</li>
   <li id="ref-17">OpenStreetMap contributors. <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>. ODbL 1.0.</li>
   <li id="ref-18">Garmin. <a href="https://developer.garmin.com/gc-developer-program/enterprise/courses-api/">Garmin Connect Developer Program: Courses API</a>. Garmin Connect Developer Program agreement.</li>

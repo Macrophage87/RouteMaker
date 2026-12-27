@@ -5743,10 +5743,10 @@ RIDE_OPTIONS = {
             " road bike, off gravel, dirt and winding trails where there is a paved way round,"
             " fewer turns. cargo: cargo"
             " bike (carrying, assist). tandem: a bicycle built for two, no narrow barriers,"
-            " fewer turns, gentler climbs. ebike: e-bike rules and pace. bikeshare: Capital"
-            " Bikeshare dock to dock (two points). rebalance: from the start alone (one point),"
-            " the nearest crowded station to the nearest one that needs bikes. bike-transit"
-            " and bikeshare-transit:"
+            " fewer turns, gentler climbs. ebike: e-bike rules and pace. bikeshare: the"
+            " local bikeshare, dock to dock (two points). rebalance: from the start alone"
+            " (one point), the nearest crowded station to the nearest one that needs bikes."
+            " bike-transit and bikeshare-transit:"
             " bike plus Metro and bus (two points; depart_at, transit_option). walk: on foot,"
             " turn by turn (two points). walk-transit: on foot plus Metro and bus (two points;"
             " depart_at, transit_option). run: a run on foot, trails, paths and quiet streets"
@@ -5884,7 +5884,11 @@ RIDE_OPTIONS = {
     "ending": {
         "type": "string",
         "enum": ["dock", "outside_dock"],
-        "description": "Bikeshare e-bike only: end at a dock or at the destination itself.",
+        "description": (
+            "Bikeshare e-bike only: end at a dock (default) or `outside_dock`, at the destination"
+            " itself. Only Capital Bikeshare allows that, for an extra fee, locked to a public"
+            " bike rack; elsewhere, or in a no-parking zone, the plan ends at a dock and says why."
+        ),
     },
     "depart_at": {
         "type": "string",

@@ -150,9 +150,9 @@ import type { RebalanceDocked } from "./lib/rebalanceDock.ts";
 import { REBALANCE_ENDS_AT_DOCK, REBALANCE_NEXT_SAID, readDay, recordTrip, restoreDay, tripOf, type RebalanceDay } from "./lib/rebalanceDay.ts";
 import type { RideStats } from "./lib/rideStats.ts";
 import { readHeadingUp, readRidePrefs, readRideText, writeHeadingUp, writeRidePrefs, writeRideText, type RidePrefs, type RideTextSize } from "./lib/rideOutput.ts";
-import { activePins, chosenSaid, withStations, type NearbyStation, type Pins, type StationAction } from "./lib/stations.ts";
+import { activePins, chosenSaid, hasStationLists, withStations, type NearbyStation, type Pins, type StationAction } from "./lib/stations.ts";
 import { bikeshareOf } from "./lib/bikeshare.ts";
-import { carries, easyMtbOn, fitTrailLevel, hillsWords, offersParty, partyOf, plainPreset, rideStart, seeksClimbs, stressMax, stressWords, trailsAreOff, type Bike, type Dials } from "./lib/dials.ts";
+import { carries, easyMtbOn, fitTrailLevel, hillsWords, offersParty, partyOf, plainPreset, rideStart, seeksClimbs, stressMax, stressWords, trailsAreOff, type Bike, type Dials, type Ending } from "./lib/dials.ts";
 import { PartySize } from "./PartySize.tsx";
 import { WeightStore, defaultSplit, withWeight, type StoredWeight } from "./lib/weight.ts";
 import { readSpeed, withSpeed, writeSpeed } from "./lib/ridingSpeed.ts";
@@ -341,7 +341,7 @@ import { BACK_LABEL, POPUP_VIEWS, ROUTE_FOLD_GROUP, SHEET_TITLES, backFrom, open
 import { announceLevel, readAnnounceChoice, saysExtra, writeAnnounceChoice, type AnnounceChoice, type AnnounceLevel } from "./lib/announceLevel.ts";
 import { letterKeyIndex, letterPlaces, placeLetter, type LetteredPlace } from "./lib/letteredPlaces.ts";
 import { detourShownSaid, frameAround, rideOpenPadding } from "./lib/detourSearch.ts";
-import { FIRST_ANSWER_PINS, keepOptions, keepsFirst, optionName, optionPins, optionReplaySaid, optionSaid, optionsKey, pickedOption, replayFor, replaysFirst, sentPlanKey, stationlessUnavailable, type FirstAnswer, type KeptOptions } from "./lib/bikeshareOptions.ts";
+import { FIRST_ANSWER_PINS, endingLapses, keepOptions, keepsFirst, optionName, optionPins, optionReplaySaid, optionSaid, optionsKey, pickedOption, replayFor, replaysFirst, sentPlanKey, stationlessUnavailable, type FirstAnswer, type KeptOptions } from "./lib/bikeshareOptions.ts";
 import { GO_LOCATION_OFF, goStartSaid, GO_START_UNAVAILABLE, ROAM_LOCATION_OFF, goStartNone, GO_PICK_LOOK_MS, goHereStart, goRough, goRoughAgain, goRoughTriesAfter, GO_ROUGH_AGAIN_MS, GO_ROUGH_TRIES, GO_FOLLOW_MS, goFollowTo, goBackInViewLooks, goOutsideLooksAgain, goWarmDue, goPickStart, goDestinationLocating, goDestinationNeedsStart, goPickAction, goPlaceName, goStartLine, YOUR_LOCATION, goTapRoutedSaid, goTapSetsEnd, goPressLocatingSaid, goPressNeedsStartSaid, goDestinationNeedsStartBecause, goPressNeedsStartBecause, GO_PRESS_LOCATING_SAY_MS, hasPlanLink, laterMyGoApplies, mapEditsLocked, modeSaid, openingMode, readLastReview, readTabMode, reopenReview, shouldAskGoStart, switchModes, writeLastReview, writeTabMode, type AppMode, type GoStart } from "./lib/appMode.ts";
 // The phone's planner for no signal (lib/offlinePlan.ts) and the kept maps for no signal (lib/regionPack.ts) load when
 // first needed, so they stay out of the first load's size budget; `offlineLib` is the planner once it is in.
@@ -6678,6 +6678,15 @@ export function App() {
   useEffect(() => {
     setKeptOptions((kept) => keepOptions(kept, bikeshareOf(route), optionsKey(routedPoints, route?.preset ?? "")));
   }, [route, routedPoints]);
+  // An e-bike left outside a dock, picked for one destination, is not carried to the next (it costs extra).
+  const endingFor = useRef<{ end: LonLat; ending: Ending | undefined } | null>(null);
+  useEffect(() => {
+    if (points.length < 2) return;
+    const end = points[points.length - 1];
+    const lapses = mode === "go" && endingLapses(endingFor.current, end);
+    endingFor.current = { end, ending: lapses ? "dock" : dials.ending };
+    if (lapses) setDials((d) => ({ ...d, ending: "dock" }));
+  }, [points, dials.ending, mode]);
   // Novice and Nervous where only a busy road connects (v0.7.0): both transit trips found in the background, so they
   // show beside the bike route unasked, each with its time; a later route's offer asks again. One after the other, and a
   // busy planner is asked once more after its Retry-After: both at once, its small pool refused the second (v0.48.2).
@@ -7282,7 +7291,7 @@ export function App() {
   // Go's route to a place, picked or pressed (Stephen, 2026-11-01: "by map press or by selecting a location"): the
   // racks near its end are pins, and "End at the bike rack" under the route card moves the end to the nearest. Only on a
   // trip that ends with a bike to lock (parksBike).
-  const goEnd = mode === "go" && parksBike(shown?.preset ?? preset, dials.bike) && !onBike && !riding && points.length >= 2 && !loopVias ? points[points.length - 1] : null;
+  const goEnd = mode === "go" && parksBike(shown?.preset ?? preset, bikeshareOf(shown)?.ending === "outside_dock") && !onBike && !riding && points.length >= 2 && !loopVias ? points[points.length - 1] : null;
   // At a rack already, the offer is the next one, for a full rack (Stephen, 2026-11-01: "In DC often the problem is
   // that Bike racks are full. So maybe a way to find other ones"): each press tries the nearest not yet tried.
   const endAtRackNow = goEnd && racks ? rackAt(goEnd, racks) : null;
@@ -8035,7 +8044,7 @@ export function App() {
   };
   // A bikeshare ride's station choice (the Points section's, before): under Route, closed, as the mockup has it.
   const stations =
-    usesBikeshare(preset) && points.length > 0 ? (
+    usesBikeshare(preset) && points.length > 0 && hasStationLists(bikeshareOf(shown)) ? (
       <Fold title={t("Choose a station")} icon="bikeshare" className="stations-fold">
         <NearbyStations
           points={points}

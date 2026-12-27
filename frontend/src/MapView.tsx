@@ -126,7 +126,6 @@ import { LongPress, isInfoKey, liftOpenedInfo, repeatsInfoAsk, type InfoRequest 
 import { fetchMe } from "./lib/stressEditor.ts";
 import { JUNCTION_SUGGEST_TEXT } from "./lib/junctionSuggest.ts";
 import {
-  BIKESHARE_CREDIT,
   WALK_CASING,
   WALK_CASING_WIDTH,
   WALK_COLOUR,
@@ -1748,7 +1747,7 @@ export function MapView(props: Props) {
         source: ACCURACY_SOURCE,
         paint: { "line-color": "#1d4ed8", "line-width": 1.5, "line-opacity": 0.6 },
       }, "route-casing");
-      map.addSource(WALK_SOURCE, { type: "geojson", data: walkFeatures(null), attribution: BIKESHARE_CREDIT });
+      map.addSource(WALK_SOURCE, { type: "geojson", data: walkFeatures(null), attribution: "" });
       map.addLayer({
         id: "bikeshare-walk-casing",
         type: "line",
@@ -4020,6 +4019,8 @@ function syncBikeshare(map: MapLibreMap, route: RouteResponse | null): void {
   const source = map.getSource(WALK_SOURCE) as GeoJSONSource | undefined;
   if (!source) return;
   const plan = bikeshareOf(route);
+  // The plan's own system, read by the attribution control as the visibility below changes (syncTransit).
+  (source as unknown as { attribution?: string }).attribution = plan?.credit ?? "";
   source.setData(walkFeatures(plan));
   const visibility = plan ? "visible" : "none";
   for (const id of ["bikeshare-walk-casing", "bikeshare-walk"]) {

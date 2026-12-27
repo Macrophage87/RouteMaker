@@ -6,9 +6,10 @@ The answer is the same for everyone and rides on GET /api/coverage (`properties.
 device decides with it (frontend/src/lib/ridePlaces.ts), so where the rider is or starts is never
 asked for here.
 
-- `bikeshare`: the boxes of the bikeshare operator routing uses (`micromobility.ROUTING`), its
-  `area`. A box, not its docks: the operator's license keeps its live feed out of anything handed
-  on as data (docs/SOURCES.md, "Capital Bikeshare").
+- `bikeshare`: the box of each bikeshare operator routing uses that day (`micromobility.offered`:
+  not one closed for its season), its `area`. A box, not its docks: Capital Bikeshare's license
+  keeps its live feed out of anything handed on as data (docs/SOURCES.md, "Capital Bikeshare").
+- `rebalance`: those of them whose counts we have, which Rebalance Ride needs.
 - `transit`: the squares, `STEP` degrees a side, near enough to a stop the planner has: `rail` and
   `bus` by bike (`BIKE_REACH_M` of a station, `transit.RIDE_TO_STOP_M` of a bus stop), `walk` to
   either on foot (`transit.WALK_TO_STATION_M`, `transit.WALK_TO_STOP_M`). A ferry dock counts
@@ -182,9 +183,9 @@ def described(path: Path, day: date) -> dict:
     """`properties.ride_types`. A part that cannot be said is left out, and the lists then hide
     nothing for it: never a failure of the coverage answer."""
     out: dict = {}
-    area = micromobility.ROUTING.area
-    if area is not None:
-        out["bikeshare"] = [list(area)]
+    routed = [o for o in micromobility.OPERATORS if o.docked and micromobility.offered(o, day)]
+    out["bikeshare"] = [list(o.area) for o in routed]
+    out["rebalance"] = [list(o.area) for o in routed if o.counts]
     try:
         out["transit"] = _transit(path, day)
     except Exception:  # noqa: BLE001 - a list of ride types must not fail the map's own area

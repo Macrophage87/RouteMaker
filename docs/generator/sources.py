@@ -277,6 +277,10 @@ REGISTRY: dict[str, Source] = {
                          accessed="2026-12-19", license="CC BY 4.0",
                          url="https://pittsburgh.publicbikesystem.net/customer/gbfs/v2/gbfs.json",
                          also=(("license", "https://creativecommons.org/licenses/by/4.0/"),)),
+    # v0.53.0: Indego's docks, on the map and in routes (docs/SOURCES.md, "Indego").
+    "indego_gbfs": Source(author="Indego (City of Philadelphia)", title="Live station data (GBFS feed)",
+                          accessed="2026-12-27", license="Public feed; no license stated",
+                          url="https://gbfs.bcycle.com/2/bcycle_indego/gbfs.json"),
     "wmata": Source(author="WMATA", title="Developer API and static GTFS", accessed=T,
                     license="WMATA Transit Data Terms of Use", url="https://developer.wmata.com/",
                     also=(("Bikes on Metrorail", "https://www.wmata.com/ride/guides/bikes/bikes-on-rail.html"),
