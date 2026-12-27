@@ -1,12 +1,14 @@
-// Two layers in every mode whose code and data wait until the view first needs them; only these checks are in the first
+// Three layers in every mode whose code and data wait until the view first needs them; only these checks are in the first
 // load. The Wilderness areas (app/WildernessOverlay.ts) wait until the view reaches one, so a DC or Baltimore rider never
-// downloads the 103 KB file; the ghost bikes (app/GhostBikesOverlay.ts), until the map is close enough to show them.
+// downloads the 103 KB file; the ghost bikes (app/GhostBikesOverlay.ts), until the map is close enough to show them; the Planet Walk
+// (app/PlanetWalkOverlay.ts), until it is close in on that trail.
 import { createElement, useState } from "react";
 import type { Map as MapLibreMap } from "maplibre-gl";
 import type { LonLat } from "../lib/geo.ts";
 import type { SpotRow } from "../lib/spotNearby.ts";
 import { later } from "./later.tsx";
 import { useMap } from "./mapOverlay.ts";
+import type { PlanetWalkProps } from "./PlanetWalkOverlay.ts";
 
 const WildernessOverlay = later(() => import("./WildernessOverlay.ts").then((m) => m.WildernessOverlay));
 
@@ -66,5 +68,27 @@ export function GhostBikes({ getMap, riding }: { getMap: () => MapLibreMap | nul
   return useNear(getMap, nearEnough) ? createElement(GhostBikesOverlay, { getMap, riding }) : null;
 }
 
-/** The ghost bikes near a tapped spot, for its card's list; none where the file cannot be had. */
-export const ghostRowsNear = (at: LonLat): Promise<SpotRow[]> => import("./GhostBikesOverlay.ts").then((m) => m.ghostRowsNear(at)).catch(() => []);
+const loadPlanets = () => import("./PlanetWalkOverlay.ts");
+const PlanetWalkOverlay = later(() => loadPlanets().then((m) => m.PlanetWalkOverlay));
+/** West, south, east, north, round the walk and a quarter mile more (the test holds it to that). */
+export const PLANET_WALK_BOX = [-76.622, 39.093, -76.564, 39.155];
+const nearPlanets = (map: MapLibreMap) => {
+  if (map.getZoom() < 13) return false; // PlanetWalkOverlay.ts PLANETS_MIN_ZOOM
+  const [w, s, e, n] = PLANET_WALK_BOX;
+  const b = map.getBounds();
+  return b.getWest() < e && b.getEast() > w && b.getSouth() < n && b.getNorth() > s;
+};
+
+/** The Planet Walk on the B&A Trail, in every mode, once the map is close in on it. */
+export function PlanetWalk(props: PlanetWalkProps) {
+  return useNear(props.getMap, nearPlanets) ? createElement(PlanetWalkOverlay, props) : null;
+}
+
+const planetRowsNear = async (at: LonLat): Promise<SpotRow[]> => {
+  const [w, s, e, n] = PLANET_WALK_BOX;
+  return at[0] > w && at[0] < e && at[1] > s && at[1] < n ? (await loadPlanets()).walkSpotRows(at) : [];
+};
+
+/** The ghost bikes and planets near a tapped spot, for its card's list; none where their code or file cannot be had. */
+export const ghostRowsNear = (at: LonLat): Promise<SpotRow[]> =>
+  Promise.all([import("./GhostBikesOverlay.ts").then((m) => m.ghostRowsNear(at)), planetRowsNear(at)].map((rows) => rows.catch(() => []))).then((rows) => rows.flat());
