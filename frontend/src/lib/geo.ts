@@ -156,7 +156,12 @@ export function settleCoverage(): void {
 
 /** Until `point` can be judged: at once inside the areas held, else once the site has said its own, or AREAS_WAIT_MS. */
 export async function untilJudged(point: LonLat): Promise<void> {
-  if (served || insideCoverage(point)) return;
+  if (!insideCoverage(point)) await untilAreasKnown();
+}
+
+/** Until the site has said its areas, or AREAS_WAIT_MS. */
+export async function untilAreasKnown(): Promise<void> {
+  if (served) return;
   let timer: ReturnType<typeof setTimeout> | undefined;
   await Promise.race([coverageAsked, new Promise<void>((resolve) => (timer = setTimeout(resolve, AREAS_WAIT_MS)))]);
   clearTimeout(timer);
