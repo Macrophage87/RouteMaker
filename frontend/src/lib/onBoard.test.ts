@@ -831,6 +831,18 @@ test("a last walk has arrived by the way left along it, not as the crow flies; i
   assert.deepEqual(walk([...upTo(100), east(84, 70), east(84, 85)]), [ARRIVED_SAID]);
 });
 
+test("off a train to a dock by the station: rough fixes from the platform do not end the walk, the first good ones up top do", () => {
+  const out = walkPart({ coordinates: [north(6000), north(6034)], turns: [], to: "7th & F St NW", seconds: 60 } as never)!;
+  const parts: OnwardPart[] = [{ kind: "transit", leg: LEG }, out];
+  let s = { index: 1, since: 0, board: null, walk: walkStart() } as ReturnType<typeof onwardStart>;
+  const go = (m: number, acc: number, at: number) => (s = onwardStep(parts, s, at, fix(north(m), acc, at), "full").state);
+  // A minute on the platform and the stairs, by Wi-Fi.
+  for (let t = 2; t <= 60; t += 2) go(6010, 100, t * 1000);
+  assert.equal(s.index, 1, "still on the way out");
+  for (const [m, t] of [[6010, 62], [6020, 66], [6030, 70], [6034, 74]] as const) go(m, 8, t * 1000);
+  assert.equal(s.index, 2, "at the dock");
+});
+
 test("a walk whose line goes round to the front: standing at the back door is arriving, waiting for a light on the way is not", () => {
   const at = (e: number, n: number): [number, number] => [-77 + e / 86_600, 38.9 + n / 111_200];
   // Past the building's side, round it and back: at the back door, 28 m from the end, some 200 m of the line are left.

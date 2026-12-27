@@ -338,3 +338,16 @@ test("at the dock the card says to take a bike, where and how many, until it is 
     r.done();
   }
 });
+
+test("walking on from the drop-off: the card says the way left, no more to dock", async () => {
+  const r = await shareRide(bikeshareRoute());
+  try {
+    await toTheDropoff(r);
+    assert.match(r.card(), /Dock at Union Station/);
+    await r.go([at(2000), at(2000, -150)], 1.4);
+    assert.doesNotMatch(r.card(), /Dock at/);
+    assert.match(r.card(), /Walk \d+ ft \(\d+ m\) to the finish\./);
+  } finally {
+    r.done();
+  }
+});
