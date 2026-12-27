@@ -2242,6 +2242,11 @@ export const CATALOG: Readonly<Record<string, string>> = {
   "{n} e-bikes": "{n} elektrikli bisiklet",
   "{n} open dock": "{n} boş park yeri",
   "{n} open docks": "{n} boş park yeri",
+  "{n} stations": "{n} istasyon",
+  "Get the {service} app": "{service} uygulamasını edinin",
+  "Closed for the winter": "Kış için kapalı",
+  "See docks": "İstasyonları gör",
+  "{n} bike": "{n} bisiklet",
   // ---- Barriers on a Cargo or Tandem route (lib/barriers.ts; backlog 2026-11-12 item 12), drafted by Claude ----
   "stile": "çit basamağı",
   "kissing gate": "dar zikzak kapı",

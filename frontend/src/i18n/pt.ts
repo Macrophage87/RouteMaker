@@ -2242,6 +2242,11 @@ export const CATALOG: Readonly<Record<string, string>> = {
   "{n} e-bikes": "{n} elétricas",
   "{n} open dock": "{n} vaga livre",
   "{n} open docks": "{n} vagas livres",
+  "{n} stations": "{n} estações",
+  "Get the {service} app": "Baixar o app {service}",
+  "Closed for the winter": "Fechado no inverno",
+  "See docks": "Ver estações",
+  "{n} bike": "{n} bicicleta",
   // ---- Barriers on a Cargo or Tandem route (lib/barriers.ts; backlog 2026-11-12 item 12), drafted by Claude ----
   "stile": "escada de cerca",
   "kissing gate": "portão em V",

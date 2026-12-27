@@ -72,6 +72,9 @@ export function setStopCardFrame(frame: typeof stopFrame) {
   stopFrame = frame;
 }
 
+/** The map's part the panel does not cover, as setStopCardFrame gives it; the whole map before that. */
+export const coveredEdges = () => stopFrame?.padding() ?? { top: 0, left: 0, bottom: 0, right: 0 };
+
 /** Close the stop card, if one is open (only if `layer`'s dot opened it, when given). */
 export function closeStopCard(layer?: string) {
   if (layer !== undefined && stopFrom !== layer) return;

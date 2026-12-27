@@ -140,7 +140,7 @@ CALMER_LATER = Limit(scope="calmer-later", requests=60, window_s=60)
 # for several; it reads the shared one-minute copy of the operator's feed, never the feed itself.
 BIKESHARE_STATIONS = Limit(scope="bikeshare-stations", requests=60, window_s=60)
 
-# The docks and free e-bikes in the map's view (GET /api/bikeshare/docks, v0.7.0): asked about
+# The docks in the map's view (GET /api/bikeshare/docks, or /systems zoomed out): asked about
 # once a minute while a bikeshare ride type's map is shown, and again after the map moves, so a
 # minute of panning asks for several; each reads the shared copies, never the feeds themselves.
 BIKESHARE_DOCKS = Limit(scope="bikeshare-docks", requests=120, window_s=60)

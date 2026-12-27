@@ -6369,6 +6369,15 @@ class DocksOut(Schema):
     credit: list[str] = Field(description="The plain source citations of what is in the view.")
 
 
+def _operators_asked(text: str) -> list[micromobility.Operator]:
+    """The operators of a comma-separated list, each once; ValueError on one we don't know."""
+    wanted = list(dict.fromkeys(w.strip() for w in text.split(",") if w.strip()))
+    unknown = [w for w in wanted if w not in micromobility.BY_ID]
+    if unknown:
+        raise ValueError(f"unknown operator: {', '.join(unknown)}")
+    return [micromobility.BY_ID[w] for w in wanted]
+
+
 @api.get(
     "/bikeshare/docks",
     response={200: DocksOut, 400: ErrorOut, 429: ErrorOut, 500: ErrorOut},
@@ -6381,16 +6390,16 @@ def bikeshare_docks(request, params: Query[DocksIn], response: HttpResponse):
         box = micromobility.parse_bbox(params.bbox)
     except ValueError as error:
         return Status(400, {"error": str(error)})
-    wanted = [w.strip() for w in params.operators.split(",") if w.strip()]
-    unknown = [w for w in wanted if w not in micromobility.BY_ID]
-    if unknown:
-        return Status(400, {"error": f"unknown operator: {', '.join(unknown)}"})
+    try:
+        wanted = _operators_asked(params.operators)
+    except ValueError as error:
+        return Status(400, {"error": str(error)})
     docks: list[dict] = []
     free: list[dict] = []
     credit: list[str] = []
     availability = "unavailable"
     as_of: float | None = None
-    for operator in (micromobility.BY_ID[w] for w in dict.fromkeys(wanted)):
+    for operator in wanted:
         if not micromobility.offered(operator) or not micromobility.serves(operator, box):
             continue
         client = micromobility.client_for(operator)
@@ -6445,6 +6454,70 @@ def bikeshare_docks(request, params: Query[DocksIn], response: HttpResponse):
             "credit": credit,
         },
     )
+
+
+class SystemsIn(Schema):
+    bbox: str = Field(
+        max_length=120, description="The map's view, of any size: west,south,east,north."
+    )
+    operators: str = Field(
+        default=",".join(o.id for o in micromobility.OPERATORS if o.on_by_default),
+        max_length=400,
+        description="Comma-separated operator ids, as GET /api/bikeshare/docks takes them.",
+    )
+
+
+class SystemOut(Schema):
+    operator: str
+    name: str
+    lon: float = Field(description="Where to name it: the middle of its docks, in the view.")
+    lat: float
+    stations: int = Field(description="Its stations, in the view or not.")
+    bikes: int | None = Field(
+        description="Bikes at its stations that can be taken now; null when unknown."
+    )
+    closed: bool = Field(description="Closed for the winter (its months are our default).")
+
+
+class SystemsOut(Schema):
+    systems: list[SystemOut]
+
+
+@api.get(
+    "/bikeshare/systems",
+    response={200: SystemsOut, 400: ErrorOut, 429: ErrorOut, 500: ErrorOut},
+    summary="The bikeshare systems in a zoomed-out map view: stations, and bikes now",
+)
+@decorate_view(ratelimit.rate_limited(ratelimit.BIKESHARE_DOCKS), errors_as_json)
+def bikeshare_systems(request, params: Query[SystemsIn], response: HttpResponse):
+    response["Cache-Control"] = "no-store"
+    try:
+        box = micromobility.parse_bbox(params.bbox, any_size=True)
+        wanted = _operators_asked(params.operators)
+    except ValueError as error:
+        return Status(400, {"error": str(error)})
+    systems: list[dict] = []
+    for operator in wanted:
+        closed = micromobility.named(operator)
+        if closed is None or not micromobility.serves(operator, box):
+            continue
+        client = micromobility.client_for(operator)
+        if client is None or not operator.docked:
+            continue
+        try:
+            found = micromobility.system_in(client.snapshot(), box)
+        except gbfs.Unavailable:
+            continue
+        if found is not None:
+            systems.append(
+                {
+                    "operator": operator.id,
+                    "name": operator.name,
+                    **dataclasses.asdict(found),
+                    "closed": closed,
+                }
+            )
+    return Status(200, {"systems": systems})
 
 
 # --- Short map links (v0.7.0, "Open shared locations in RouteMaker"; core.share_links) -------
