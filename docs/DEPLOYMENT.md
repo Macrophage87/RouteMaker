@@ -1285,7 +1285,7 @@ What the edge does with it (Caddyfile, `@frontend`):
   with the app's headers and `no-cache`; `/about/stress` and `/about/stress/`
   redirect to it (302, as the preset links, so a browser keeps nothing for
   good). The beta's nginx template serves it the same way.
-- `/about/how-it-works.html`, `/about/using.html`, `/about/accessibility.html`, `/about/routing.html`, `/about/ride-types.html`,
+- `/about/how-it-works.html`, `/about/using.html`, `/about/accessibility.html`, `/about/routing.html`, `/about/rating-examples.html`, `/about/ride-types.html`,
   `/about/mass-ride.html`, `/about/trails.html`, `/about/coverage.html`, `/about/architecture.html`,
   `/about/assistants.html` and `/about/acknowledgements.html` are the rest of the rider-facing documentation
   (the owner, 2026-10-19), served like the stress page and replaced by a rename

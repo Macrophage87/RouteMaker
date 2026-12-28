@@ -188,7 +188,7 @@ RATING = f"""  <section>
     <h2 id="rating">How a road gets its rating</h2>
 <p>AI raters set each road's level by following our written guideline, which starts from the
 published LTS tables {c("furth")}. They weigh speed, lanes, bike lanes, traffic and road type. The road panel's
-Why line gives their reasons. Roads not yet rated are estimated from the same tables.</p>    <p>The raters use all the data held for a road: OpenStreetMap, traffic counts, speeds, lanes, bike
+Why line gives their reasons. Roads not yet rated are estimated from the same tables. <a href="/about/rating-examples.html">Rating examples</a> shows why we use raters.</p>    <p>The raters use all the data held for a road: OpenStreetMap, traffic counts, speeds, lanes, bike
     facilities and riders' input. They may depart from the published criteria, saying why; big departures get a
     second, skeptical review. Montgomery County's, the District Department of Transportation's (DDOT) and the
     Maryland State Highway Administration's (SHA) ratings are shown beside ours on the road panel, never used as
