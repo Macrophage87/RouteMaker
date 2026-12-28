@@ -12,7 +12,8 @@
 # notes are in the deployed release; never by hand while a pass may start it. Runs from a copy of
 # itself under $RM_STATE/data-release, so a deploy that checks out another release never edits it
 # while it runs. One at a time (flock on $RM_STATE/data-release/lock).
-#   1. room: at least RM_DATA_RELEASE_MIN_GB [10] free under $RM_DATA/exports
+#   1. room: at least RM_DATA_RELEASE_MIN_GB [10] free under $RM_DATA/exports, a folder this user
+#      owns (made once with sudo: docs/BETA-RUNBOOK.md, Map releases)
 #   2. `manage.py export_open_data` in the small one-shot migrate container (256M; never a second
 #      api, docs/BETA-RUNBOOK.md rule 2), reading the live tables, into $RM_DATA/exports/BUILD,
 #      files named for the build's day, with the checkout's bike-parking file, without Arlington
@@ -80,7 +81,9 @@ gh_() { curl -sS --fail-with-body --max-time "${2:-60}" -H @"$hdr" "${@:3}" "$1"
 
 # 1. room
 out="$RM_DATA/exports/$build"
-mkdir -p "$RM_DATA/exports"
+# $RM_DATA is root's on the beta, so this folder is made once with sudo (12-27: it never had been).
+mkdir -p "$RM_DATA/exports" 2>/dev/null && [ -w "$RM_DATA/exports" ] && [ -x "$RM_DATA/exports" ] ||
+	fail "$(id -un) cannot make or write $RM_DATA/exports; make it once with sudo (docs/BETA-RUNBOOK.md, Map releases)"
 free_gb=$(($(df -Pk "$RM_DATA/exports" | awk 'NR==2 {print $4}') / 1048576))
 [ "$free_gb" -ge "${RM_DATA_RELEASE_MIN_GB:-10}" ] ||
 	fail "$free_gb GB free under $RM_DATA/exports; it needs ${RM_DATA_RELEASE_MIN_GB:-10}"
