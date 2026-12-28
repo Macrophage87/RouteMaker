@@ -82,5 +82,5 @@ test("a rider who sets off at 18 mph from the first fix is off the train once cl
   assert.equal(ride((s) => [-360 + 8 * s, 20], 8), null);
   assert.equal(ride((s) => [0, 20 * s], 20), null);
   // Between tall buildings: a minute of rough fixes, though faster than a walk.
-  assert.equal(ride((s) => [0, 5 * s], 5, 35, 120), 79);
+  assert.equal(ride((s) => [0, 5 * s], 5, 35, 120), 60);
 });
