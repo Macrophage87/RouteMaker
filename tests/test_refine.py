@@ -1507,6 +1507,44 @@ class TestRouterAlternates:
     def test_a_faster_way_out_of_its_bounds_is_not_taken(self, monkeypatch, change, why) -> None:
         assert self.faster(monkeypatch, **change) == "o", why
 
+    def test_the_bounds_are_the_first_routes_not_the_last_taken(self, monkeypatch) -> None:
+        def way(name, lts3, time_s, shift):
+            tiers = "1" * (40 - lts3) + "3" * lts3
+            return dataclasses.replace(
+                analysis(name, tiers, cost_s=4100.0, shift=shift), time_s=time_s
+            )
+
+        orig = dataclasses.replace(analysis("o", self.SLOW), time_s=1200.0, junction_delay_s=600.0)
+        AlternatesWorld(
+            monkeypatch,
+            {"o": orig, "a": way("a", 3, 1300.0, 200), "b": way("b", 7, 900.0, 400)},
+            [routing.RouterRefused(400, 442, "")] * 4,
+            [trip_of("o", 4.0), trip_of("a", 4.0), trip_of("b", 4.0)],
+        )
+        ctx = self.ctx(rate=0.0)
+        ctx.faster_way = True
+        kept, _info = refine.refine(trip_of("o", 4.0), ctx)
+        assert kept["legs"][0]["shape"] == "a"
+
+    def test_a_round_cannot_give_the_time_back(self, monkeypatch) -> None:
+        first = []
+
+        def back(trip, best, *args):
+            orig = dataclasses.replace(analysis("o", self.SLOW), time_s=1200.0)
+            first.append(trip["legs"][0]["shape"])
+            return dataclasses.replace(orig, junction_delay_s=600.0), trip_of("o", 4.0)
+
+        monkeypatch.setattr(refine, "_search", back)
+        assert self.faster(monkeypatch) == "a"
+        assert first == ["a"]
+
+    def test_a_known_hazard_road_counts_as_lts4(self) -> None:
+        orig = dataclasses.replace(analysis("o", self.SLOW), time_s=1200.0, junction_delay_s=600.0)
+        alt = dataclasses.replace(analysis("a", self.FASTER), time_s=1000.0)
+        assert refine.much_faster(alt, orig)
+        priced = [routing.PieceClass("4", "none"), *alt.classes[1:]]
+        assert not refine.much_faster(dataclasses.replace(alt, classes=priced), orig)
+
     def test_none_is_asked_where_junctions_cost_little(self, monkeypatch) -> None:
         orig = dataclasses.replace(analysis("o", self.SLOW), junction_delay_s=299.0)
         world = AlternatesWorld(monkeypatch, {"o": orig}, [routing.RouterRefused(400, 442, "")], [])
