@@ -86,6 +86,7 @@ import {
   setRideFocus,
   routeOverlayFade,
   setHazardData,
+  centredIn,
 } from "./lib/mapGlue.ts";
 import { focusFeatures, type LegFocus } from "./lib/legFocus.ts";
 import { dragPreview, legOfSegment, nearestOnPath } from "./lib/lineEdit.ts";
@@ -3241,7 +3242,7 @@ export function MapView(props: Props) {
       center: [found.lon, found.lat],
       zoom: Math.max(map.getZoom(), 15),
       duration: 500,
-      padding: callbacks.current.framePadding(),
+      ...centredIn(callbacks.current.framePadding()),
     });
     openCard(found, "list");
   }, [props.junctionFocus]);
@@ -3306,7 +3307,7 @@ export function MapView(props: Props) {
     } else {
       scrubMarker.current.setLngLat(point);
     }
-    if (!map.getBounds().contains(point)) map.easeTo({ center: point, duration: 250, padding: callbacks.current.framePadding() });
+    if (!map.getBounds().contains(point)) map.easeTo({ center: point, duration: 250, ...centredIn(callbacks.current.framePadding()) });
   }, [props.scrubPoint]);
 
   // Ride mode's "you" marker and the follow camera.

@@ -163,7 +163,7 @@ import { RAIL_STATIONS, WMATA_SLUGS, stationEntranceForPlace } from "./lib/railD
 import { federalShown, type FederalData } from "./lib/federalLand.ts";
 import { FEDERAL_POINTS_NONE, type FederalStatus } from "./lib/federalLegend.ts";
 import { federalAreaAt, federalRouteLines, pointAreas, stopWarningShort } from "./lib/federalStops.ts";
-import { addCoverageMask, coverageRings, fetchCoverage, watchForCapacity, watchForFacilities, watchCentre, watchZoom } from "./lib/mapGlue.ts";
+import { addCoverageMask, centredIn, coverageRings, fetchCoverage, watchForCapacity, watchForFacilities, watchCentre, watchZoom } from "./lib/mapGlue.ts";
 import { STILL_RIDING_SAID, forgetStaleRideEntry, holdBackDuringRide } from "./lib/rideBack.ts";
 import { RIDE_PANEL_OPEN, closeIdlePanels, watchIdleRecentre } from "./lib/idleRecentre.ts";
 import { afterHistoryStep } from "./lib/rideFocus.ts";
@@ -5264,7 +5264,7 @@ export function App() {
   };
   // A click on Plan's chart (Enter from the keyboard): the map centred on that spot, clear of the panels and the dock.
   const centreOn = (point: LonLat) =>
-    mapRef.current?.easeTo({ center: point, padding: framePadding(), duration: window.matchMedia("(prefers-reduced-motion: reduce)").matches ? 0 : 400 });
+    mapRef.current?.easeTo({ center: point, ...centredIn(framePadding()), duration: window.matchMedia("(prefers-reduced-motion: reduce)").matches ? 0 : 400 });
   // Download GPX: an opened file not edited since downloads as it came; otherwise the route on screen.
   // `said` (the GPX sheet's) gets the line saying what was saved, once it is, for the sheet's status region.
   const downloadRoute = (said?: (line: string) => void) => {
