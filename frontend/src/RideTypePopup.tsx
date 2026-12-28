@@ -105,7 +105,7 @@ export interface PlanParts {
   /** The ride type and dials that Use this would give. */
   setupOf: (choice: Choice) => { preset: PresetId; dials: Dials };
   /** Change settings: picks it, and opens Ride settings on it. */
-  onAdjust?: (choice: Choice) => void;
+  onAdjust: (choice: Choice) => void;
   onPassengers: () => void;
   /** Create, once the popup has closed. */
   onCreate: () => void;
@@ -226,8 +226,8 @@ export const RideTypePopup = planScoped(function RideTypePopup({ preset, dials, 
           <button type="button" onClick={() => plan.onAsk(null)}>
             {t("Back")}
           </button>
-          {plan.onAdjust && !onFoot(setup.preset) && (
-            <button type="button" onClick={() => plan.onAdjust?.(choice)}>
+          {!onFoot(setup.preset) && (
+            <button type="button" onClick={() => plan.onAdjust(choice)}>
               {t("Change settings")}
             </button>
           )}

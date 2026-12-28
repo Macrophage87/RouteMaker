@@ -24,7 +24,7 @@ import { PresetName } from "./lib/presetName.ts";
 import { CARRYINGS, carries, type Carrying, type Dials } from "./lib/dials.ts";
 import { choose, closesDialog, isCustom, nextFocus } from "./lib/rideTypeDialog.ts";
 import { mtbChosen } from "./lib/mtbMode.ts";
-import { matchingOwn, ownSetup, requestCreate, useOwnRideTypes, type OwnRideType } from "./lib/ownRideTypes.ts";
+import { matchingOwn, ownSetup, requestCreate, requestSettings, useOwnRideTypes, type OwnRideType } from "./lib/ownRideTypes.ts";
 import { ownSummary, type GoDefault } from "./lib/rideTypeCards.ts";
 import { lookAgain } from "./lib/ridePlaces.ts";
 import type { Choice } from "./RideTypePopup.tsx";
@@ -38,8 +38,6 @@ interface Props {
   go?: GoDefault;
   /** On Plan's ride card (app/RideCard.tsx): the button is the ride type's name alone. */
   card?: boolean;
-  /** Opens Ride settings, for a tile's Change settings. */
-  onSettings?: () => void;
 }
 
 /** Go's tiles (RideTypePopup.tsx), with their pictures, loaded on first use: the first screen's size. */
@@ -47,7 +45,7 @@ export const RideTypeTiles = later(() => import("./RideTypePopup.tsx").then((m) 
 
 const FOCUSABLE = "button:not([disabled]), [href], input:not([disabled]), select:not([disabled]), summary, [tabindex]:not([tabindex='-1'])";
 
-export const RideTypePicker = planScoped(function RideTypePicker({ preset, dials, onChoose, go, card, onSettings }: Props) {
+export const RideTypePicker = planScoped(function RideTypePicker({ preset, dials, onChoose, go, card }: Props) {
   const dialogRef = useRef<HTMLDialogElement>(null);
   const openerRef = useRef<HTMLButtonElement>(null);
   // Its tiles are in the page only while it is open, so each opening starts at the first of its views.
@@ -129,7 +127,7 @@ export const RideTypePicker = planScoped(function RideTypePicker({ preset, dials
     onChoose(setup.preset, setup.dials);
     toSettings.current = true;
     close();
-    onSettings?.();
+    requestSettings();
   };
 
   const onKeyDown = (event: KeyboardEvent<HTMLDialogElement>) => {
@@ -238,7 +236,7 @@ export const RideTypePicker = planScoped(function RideTypePicker({ preset, dials
                 asked: asked?.choice ?? null,
                 onAsk: ask,
                 setupOf,
-                onAdjust: onSettings && adjust,
+                onAdjust: adjust,
                 onPassengers: () => pick("cargo", "people"),
                 // Create (the owner, 2026-11-21): Ride settings opens with its name box ready.
                 onCreate: () => {
