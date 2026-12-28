@@ -634,6 +634,7 @@ test("a missed stop is said once and stays the card's first line till the rider 
     assert.equal(times(r.said, new RegExp(missed)), 1, r.said.join("\n"));
     for (let i = 0; i < 12; i += 1) await r.fix(at(6000), 10);
     assert.equal(first(), missed);
+    assert.doesNotMatch(r.card(), /Cross G Street/, "the walk from the stop is not theirs yet");
     // On the way back, till near the stop: the way out of it again.
     for (let m = 5800; m >= 5000; m -= 200) await r.fix(at(m), 10);
     assert.equal(first(), missed);

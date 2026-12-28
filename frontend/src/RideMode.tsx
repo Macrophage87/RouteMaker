@@ -5506,11 +5506,11 @@ export function RideMode({
                 )}
                 {/* Off a train, the exit first; then the walk's turns, each with its arrow as a ride's. */}
                 {exitShown && !missedHere && <p className="cue-text">{onwardExit}</p>}
-                {onwardWalkLine && onwardPart?.kind === "walk" && <WalkTurnCard model={onwardPart.model} state={onward?.walk ?? null} weak={!!gps} />}
-                {/* Past its last turn (or with none), where the walk goes and how far. */}
-                {!before && (walkingOn || boardingLeg) && !onwardWalkLine && onward && onwardPart?.kind === "walk" && <p className="cue-text">{walkLeft(followed, onward)}</p>}
+                {onwardWalkLine && !missedHere && onwardPart?.kind === "walk" && <WalkTurnCard model={onwardPart.model} state={onward?.walk ?? null} weak={!!gps} />}
+                {/* Past its last turn (or with none), where the walk goes and how far; not from a stop missed. */}
+                {!before && !missedHere && (walkingOn || boardingLeg) && !onwardWalkLine && onward && onwardPart?.kind === "walk" && <p className="cue-text">{walkLeft(followed, onward)}</p>}
                 {/* Where the walk goes, under its turn. */}
-                {(before || onwardWalkLine) && onwardPart?.kind === "walk" && onwardPart.said && <p className="cue-then">{[onwardPart.said, before && dockLeg === "pickup" && pickupLeft].filter(Boolean).join(" ")}</p>}
+                {(before || onwardWalkLine) && !missedHere && onwardPart?.kind === "walk" && onwardPart.said && <p className="cue-then">{[onwardPart.said, before && dockLeg === "pickup" && pickupLeft].filter(Boolean).join(" ")}</p>}
                 {/* Then the first train or bus still to board: its line, way, stop to get off and next departure as rows. */}
                 {boardingLeg && <BoardingCard leg={boardingLeg} departure={boardingDeparture} into={into} onWay={onwardPart?.kind === "walk"} onNext={setBoardingShown} />}
                 {/* Its rule for a bike, else only heard: under the train and its time, never in their place. */}
