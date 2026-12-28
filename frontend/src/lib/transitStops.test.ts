@@ -11,11 +11,18 @@ import {
   COMMUTER_TILE,
   COMMUTER_TILE_DARK_MAP,
   FADED_ICON,
+  FADED_TROLLEY,
   FADED_NAME,
   RAIL_STOPS,
   STOPS_SOURCE,
   STOP_ICON,
+  RAIL_MIN_ZOOM,
   STOP_NAMES,
+  STREET_MIN_ZOOM,
+  STREET_NAME_MIN_ZOOM,
+  STREET_STOPS,
+  TROLLEY_ICON,
+  trolleyIcon,
   attachTransitStops,
   busIcon,
   diamondIcon,
@@ -166,7 +173,7 @@ test("the layer asks for its box, draws the answer, and opens a stop's card by i
   let on = true;
   const { map, layers, layout, sources, images } = standIn(13, [-80.1, 40.4, -79.9, 40.5]);
   const stops = attachTransitStops(map, { rail: () => ({ metro: on, marc: on }), stations: [UNION], pixelRatio: 2, fetchImpl });
-  assert.deepEqual([...layers.keys()], [BUS_STOPS, COMMUTER_STOPS, RAIL_STOPS, STOP_NAMES]);
+  assert.deepEqual([...layers.keys()], [BUS_STOPS, COMMUTER_STOPS, STREET_STOPS, RAIL_STOPS, STOP_NAMES]);
   assert.ok(images.has(STOP_ICON));
   await settle();
   assert.deepEqual(asked, ["/api/transit/stops?w=-81&s=40&e=-79&n=41&zoom=10"]);
@@ -202,7 +209,7 @@ test("the bus signs go under the base map's names, the stations under the route"
   const add = map.addLayer;
   map.addLayer = (layer: { id: string }, before?: string) => (under.set(layer.id, before), add(layer));
   attachTransitStops(map, { rail: () => ({ metro: true, marc: true }), stations: [], pixelRatio: 1, fetchImpl: async () => new Response("{}", { status: 503 }) });
-  assert.deepEqual([...under], [[BUS_STOPS, BUS_UNDER], [COMMUTER_STOPS, BUS_UNDER], [RAIL_STOPS, "route-casing"], [STOP_NAMES, "route-casing"]]);
+  assert.deepEqual([...under], [[BUS_STOPS, BUS_UNDER], [COMMUTER_STOPS, BUS_UNDER], [STREET_STOPS, "route-casing"], [RAIL_STOPS, "route-casing"], [STOP_NAMES, "route-casing"]]);
 });
 
 test("a T station's lines' colours draw its diamond, made once, and its card has them; the map flipped dark redraws it", async () => {
@@ -476,6 +483,83 @@ test("a commuter bus stop is its own colour and shows, with its name, only fully
   // A rail station is never one.
   const [railP] = stopFeatures([{ ...STATION_SQUARE, commuter: true }], []).data.features.map((f) => f.properties);
   assert.equal(railP.commuter, false);
+});
+
+/** Philadelphia: 15th Street, one point for the L, the Broad Street line and the trolleys; and a trolley's own stop. */
+const FIFTEENTH = { name: "15th St/City Hall Station", lon: -75.1652, lat: 39.9525, bus: false };
+const TROLLEY: MapStop = { ...FIFTEENTH, system: "SEPTA Trolley", bike: "no", colors: ["#5A960A"], street: true };
+const L: MapStop = { ...FIFTEENTH, system: "SEPTA L", colors: ["#0097D6"], rule: "No bikes weekdays 6-9 am or 3-6 pm." };
+const B: MapStop = { ...FIFTEENTH, system: "SEPTA B", colors: ["#F26100"] };
+
+test("a trolley's own stops show only closer in than stations, their names closer still", async () => {
+  // The owner, 2026-12-27: "Reduce the zoom that the trolley stops are shown at in Philly".
+  const [own, station] = stopFeatures([{ ...TROLLEY, name: "Walnut St" }, { ...L, lon: -75.2 }], []).data.features.map((f) => f.properties).sort((a, b) => Number(b.street) - Number(a.street));
+  assert.equal(await kept(RAIL_STOPS, station, RAIL_MIN_ZOOM), true);
+  assert.equal(await kept(RAIL_STOPS, own, MAP_MAX_ZOOM), false);
+  assert.equal(await kept(STREET_STOPS, station, MAP_MAX_ZOOM), false);
+  assert.equal(await kept(STREET_STOPS, own, STREET_MIN_ZOOM - 0.1), false);
+  assert.equal(await kept(STREET_STOPS, own, STREET_MIN_ZOOM), true);
+  const name = async (p: Record<string, unknown>, zoom: number) => String(await evaluated(STOP_NAMES, "layout", "text-field", p, zoom));
+  assert.equal(await name(own, STREET_NAME_MIN_ZOOM - 0.1), "");
+  assert.equal(await name(own, STREET_NAME_MIN_ZOOM), "Walnut St");
+  assert.equal(await name(station, 13), "15th St/City Hall");
+});
+
+test("a station several systems share is one mark with every line's colours, a station for any of them", () => {
+  // The owner, 2026-12-27: "several stations for the SEPTA L show only the trolley". In any order; at one point or a street's width apart.
+  const near = { ...TROLLEY, name: "Market St & 15th St", lat: TROLLEY.lat + 0.0001 };
+  for (const stops of [[L, B, TROLLEY], [near, L, B]]) {
+    const { stations, data } = stopFeatures(stops, []);
+    assert.equal(data.features.length, 1);
+    const { id, icon, faded, street, name } = data.features[0].properties;
+    assert.deepEqual([icon, faded, street, name], [`${STOP_ICON}:#0097d6,#f26100,#5a960a`, false, false, "15th St/City Hall Station"]);
+    assert.equal(stations.size, 1);
+    assert.equal(stations.get(id)?.system, "SEPTA L, SEPTA B, SEPTA Trolley · No bikes");
+    assert.deepEqual(stations.get(id)?.shared, [
+      { system: "SEPTA L · No bikes weekdays 6-9 am or 3-6 pm", colors: ["#0097d6"] },
+      { system: "SEPTA B", colors: ["#f26100"] },
+      { system: "SEPTA Trolley · No bikes", colors: ["#5a960a"] },
+    ]);
+  }
+  // One system's stops side by side stay two, whatever their bike words, and a station a block off is its own.
+  assert.equal(stopFeatures([TROLLEY, near], []).data.features.length, 2);
+  assert.equal(stopFeatures([TROLLEY, { ...near, bike: "yes" }], []).data.features.length, 2);
+  assert.equal(stopFeatures([L, { ...B, lat: B.lat + 0.001 }], []).data.features.length, 2);
+});
+
+test("a trolley's own stop is a trolley on its lines' colours, a station it shares the diamond", async () => {
+  // The owner, 2026-12-27: "Give the trolley a different icon."
+  const icon = (...stops: MapStop[]) => stopFeatures(stops, []).data.features[0].properties.icon;
+  assert.equal(icon(TROLLEY), `${TROLLEY_ICON}:#5a960a`);
+  assert.equal(await evaluated(STREET_STOPS, "paint", "icon-opacity", stopFeatures([TROLLEY], []).data.features[0].properties), FADED_TROLLEY);
+  assert.equal(icon(TROLLEY, { ...TROLLEY, system: "Streetcar", colors: ["#ffd700"] }), `${TROLLEY_ICON}:#5a960a,#ffd700`);
+  assert.equal(icon(TROLLEY, L), `${STOP_ICON}:#0097d6,#5a960a`);
+  for (const dark of [false, true]) {
+    const at = (colours: string[], x: number, y: number) => {
+      const { width, data } = trolleyIcon(2, dark, colours);
+      const i = (Math.floor((y * width) / 16) * width + Math.floor((x * width) / 16)) * 4;
+      return `#${[...data.slice(i, i + 3)].map((n) => n.toString(16).padStart(2, "0")).join("")}`;
+    };
+    // The tile, a colour each side; the trolley's front, white or near black by the tile.
+    assert.deepEqual([at(["#5a960a", "#ffd700"], 2.5, 8), at(["#5a960a", "#ffd700"], 13.5, 8)], ["#5a960a", "#ffd700"]);
+    assert.deepEqual([at(["#ffd700"], 5, 9.5), at(["#dc2e6b"], 5, 9.5)], [OUTLINE, "#ffffff"]);
+  }
+});
+
+test("the map is given each trolley's own picture, and again for a dark map", async () => {
+  const images = new Map<string, Uint8Array>();
+  const map = {
+    getSource: () => undefined, addSource() {}, addLayer() {}, getLayer: () => undefined, hasImage: (id: string) => images.has(id),
+    addImage: (id: string, image: { data: Uint8Array }) => void images.set(id, image.data), updateImage: (id: string, image: { data: Uint8Array }) => void images.set(id, image.data),
+    setLayoutProperty() {}, setPaintProperty() {}, getZoom: () => 14,
+    getBounds: () => ({ getWest: () => -75.2, getSouth: () => 39.9, getEast: () => -75.1, getNorth: () => 40 }), on() {},
+  };
+  attachTransitStops(map, { rail: () => ({ metro: true, marc: true }), stations: [], pixelRatio: 1, fetchImpl: async () => new Response(JSON.stringify({ stops: [TROLLEY] })) });
+  const id = `${TROLLEY_ICON}:#5a960a`;
+  for (let i = 0; i < 100 && !images.has(id); i += 1) await new Promise((resolve) => setTimeout(resolve, 5));
+  assert.deepEqual(images.get(id), trolleyIcon(1, false, TROLLEY.colors).data);
+  setStopsFlavour(map, 1, true);
+  assert.deepEqual(images.get(id), trolleyIcon(1, true, TROLLEY.colors).data);
 });
 
 test("the commuter bus tile is violet, told from the plain tile, and its bus readable on it on either map", () => {

@@ -8,7 +8,7 @@
  * should be turned off by default outside of it." So the switch is on by default in the Bikeshare, Bikeshare +
  * Transit and Rebalance ride types and off by default in the others, each choice kept on the device apart. From
  * GET /api/bikeshare/docks for the map's view (core.micromobility), about every minute while the page is in
- * front. Below zoom 14 the docks are count bubbles and free e-bikes are hidden; from 14 each dock is labelled
+ * front. Below zoom 12 each service is one label: name, stations, bikes (GET /api/bikeshare/systems). From 12 to 14 the docks are count bubbles and free e-bikes are hidden; from 14 each dock is labelled
  * 🚲 5 ⚡ 2 🅿️ 3 (classic bikes, e-bikes, open docks; 0 is shown as 0). The three signs are drawn here as small
  * images (a map label cannot draw colour emoji), so they look the same on every phone. A closed dock is grey,
  * labelled "Closed". Labels that would collide are left out by the map, not crowded.
@@ -34,10 +34,9 @@
  */
 import { CLIMB_FONT } from "./climbs.ts";
 import { arc, bikeGlyph, hexToRgb, inPolygon, nearPath, rasterise, signIcon, type Glyph, type Pt, type Raster, type Rgb } from "./stationIcons.ts";
-import { locale, t } from "./i18n.ts";
+import { locale, t, type Language } from "./i18n.ts";
 import { unitsFirstDeep } from "./format.ts";
 import { ASK_TIME_LIMIT_MS, withTimeLimit } from "./api.ts";
-import { appLinks, type AppLinks } from "./dockApp.ts";
 
 export interface DockInfo {
   /** The operator's id (core.api.DockOut); "cabi" where an older server gave none. */
@@ -51,8 +50,6 @@ export interface DockInfo {
   ebikes: number | null;
   docks: number | null;
   closed: boolean;
-  /** https links into the operator's own app, from its feed (lib/dockApp.ts); absent where it gives none. */
-  appLinks?: AppLinks;
 }
 
 export interface FreeBike {
@@ -106,7 +103,8 @@ export const KNOWN_OPERATORS: readonly OperatorInfo[] = [
   { id: "meadville", name: "Meadville Bikeshare", initial: "M", colour: "#3f6212", licensed: true, on_by_default: true, docked: true },
 ];
 
-export const DOCKS_MIN_ZOOM = 11;
+/** Below it each service is one label. Our choice: under 12 a computer's view is wider than the server's largest for docks. */
+export const DOCKS_MIN_ZOOM = 12;
 export const DOCK_LABELS_ZOOM = 14;
 export const DOCKS_POLL_MS = 60_000;
 /** The largest view the server answers (core.micromobility.MAX_SPAN_*), a hair under. */
@@ -143,6 +141,49 @@ export function docksPath(view: Bounds, zoom: number, operators?: readonly strin
   return `/api/bikeshare/docks?bbox=${encodeURIComponent(bbox)}${operators ? `&operators=${encodeURIComponent(operators.join(","))}` : ""}`;
 }
 
+/** One service, zoomed out (core.api.SystemOut). */
+export interface SystemInfo {
+  operator: string;
+  name: string;
+  lon: number;
+  lat: number;
+  stations: number;
+  /** Null when we have no counts of it. */
+  bikes: number | null;
+  /** Its bike counts: live, old, "none" with no live feed, or "out" when they cannot be had now. */
+  counts: string;
+  /** Closed for the winter. */
+  closed: boolean;
+}
+
+/** The request for the services in a zoomed-out view, or null from the docks' own zoom in, or with every service off. */
+export function systemsPath(view: Bounds, zoom: number, operators: readonly string[]): string | null {
+  if (zoom >= DOCKS_MIN_ZOOM || operators.length === 0) return null;
+  const r = (v: number, most: number) => Math.round(Math.min(most, Math.max(-most, v)) * 1e4) / 1e4;
+  const bbox = [r(view.west, 180), r(view.south, 90), r(view.east, 180), r(view.north, 90)].join(",");
+  return `/api/bikeshare/systems?bbox=${encodeURIComponent(bbox)}&operators=${encodeURIComponent(operators.join(","))}`;
+}
+
+/** The room a service's label needs around its place, in CSS pixels: it is about 190 wide and starts 24 under the place. */
+const LABEL_ROOM = { x: 95, top: -20, bottom: 75 };
+
+/** The part of a map, in its own pixels, where a service's label shows whole: clear of `covered` (the panel) and the edges. */
+export function labelRoom(width: number, height: number, covered: { top: number; left: number; bottom: number; right: number }) {
+  const room = { left: covered.left + LABEL_ROOM.x, right: width - covered.right - LABEL_ROOM.x, top: covered.top + LABEL_ROOM.top, bottom: height - covered.bottom - LABEL_ROOM.bottom };
+  return room.right > room.left && room.bottom > room.top ? room : { left: 0, right: width, top: 0, bottom: height };
+}
+
+/** The services in the answer; null if it is not the answer's shape. */
+export function parseSystems(value: unknown): SystemInfo[] | null {
+  const list = (value as { systems?: unknown } | null)?.systems;
+  if (!Array.isArray(list)) return null;
+  return (list as Array<Record<string, unknown> | null>).flatMap((s) => {
+    const stations = count(s?.stations);
+    if (!s || typeof s.operator !== "string" || typeof s.name !== "string" || typeof s.lon !== "number" || typeof s.lat !== "number" || !stations) return [];
+    return [{ operator: s.operator, name: s.name, lon: s.lon, lat: s.lat, stations, bikes: count(s.bikes), counts: String(s.counts), closed: s.closed === true }];
+  });
+}
+
 const count = (v: unknown): number | null => (typeof v === "number" && Number.isFinite(v) && v >= 0 ? Math.round(v) : null);
 
 /** The answer, checked; null if it is not the answer's shape. */
@@ -163,7 +204,6 @@ export function parseDocks(value: unknown): DocksAnswer | null {
       ebikes: count(d.ebikes),
       docks: count(d.docks),
       closed: d.closed === true,
-      appLinks: appLinks(d.app_links),
     });
   }
   const free = (body.free_bikes as unknown as Array<Record<string, unknown>>).filter(
@@ -190,24 +230,22 @@ export function parseDocks(value: unknown): DocksAnswer | null {
   };
 }
 
-export function loadDocks(
-  path: string,
-  fetcher: (url: string, init?: RequestInit) => Promise<{ ok: boolean; json(): Promise<unknown> }> = (u, init) => fetch(u, init),
-  signal?: AbortSignal,
-): Promise<DocksAnswer | null> {
+type Fetcher = (url: string, init?: RequestInit) => Promise<{ ok: boolean; json(): Promise<unknown> }>;
+
+export function loadDocks(path: string, fetcher: Fetcher = (u, init) => fetch(u, init), signal?: AbortSignal): Promise<DocksAnswer | null> {
   // A time limit, as every request a rider waits on has (lib/api.ts withTimeLimit): the ride's dock button among them.
-  return withTimeLimit(ASK_TIME_LIMIT_MS, (cut) => fetchDocksOnce(path, fetcher, cut), () => null, signal);
+  return withTimeLimit(ASK_TIME_LIMIT_MS, (cut) => askOnce(path, fetcher, cut, (body) => parseDocks(unitsFirstDeep(body))), () => null, signal);
 }
 
-async function fetchDocksOnce(
-  path: string,
-  fetcher: (url: string, init?: RequestInit) => Promise<{ ok: boolean; json(): Promise<unknown> }>,
-  signal: AbortSignal,
-): Promise<DocksAnswer | null> {
+export function loadSystems(path: string, signal?: AbortSignal, fetcher: Fetcher = (u, init) => fetch(u, init)): Promise<SystemInfo[] | null> {
+  return withTimeLimit(ASK_TIME_LIMIT_MS, (cut) => askOnce(path, fetcher, cut, parseSystems), () => null, signal);
+}
+
+async function askOnce<T>(path: string, fetcher: Fetcher, signal: AbortSignal, parse: (body: unknown) => T | null): Promise<T | null> {
   try {
     const response = await fetcher(path, { signal, credentials: "same-origin" });
     if (!response.ok) return null;
-    return parseDocks(unitsFirstDeep(await response.json()));
+    return parse(await response.json());
   } catch {
     return null;
   }
@@ -341,12 +379,14 @@ export function docksStatus(answer: DocksAnswer | null, asked: boolean, zoom: nu
 
 export const DOCKS_SOURCE = "bikeshare-docks";
 export const FREE_SOURCE = "bikeshare-free";
+export const SYSTEMS_SOURCE = "bikeshare-systems";
+export const SYSTEM_LABELS = "bikeshare-system-labels";
 export const DOCK_CLUSTERS = "bikeshare-dock-clusters";
 export const DOCK_CLUSTER_COUNT = "bikeshare-dock-cluster-count";
 export const DOCK_POINTS = "bikeshare-dock-points";
 export const DOCK_LABELS = "bikeshare-dock-labels";
 export const FREE_POINTS = "bikeshare-free-points";
-export const DOCK_LAYERS = [DOCK_CLUSTERS, DOCK_CLUSTER_COUNT, DOCK_LABELS, DOCK_POINTS, FREE_POINTS] as const;
+export const DOCK_LAYERS = [SYSTEM_LABELS, DOCK_CLUSTERS, DOCK_CLUSTER_COUNT, DOCK_LABELS, DOCK_POINTS, FREE_POINTS] as const;
 
 export const DOCK_COLOUR = "#c8102e";
 export const CLOSED_COLOUR = "#6b7280";
@@ -384,6 +424,32 @@ export function docksGeoJson(docks: readonly DockInfo[], operators: readonly Ope
   };
 }
 
+/** "802 stations · 4,912 bikes"; the stations alone where the bikes are not known; or that it is closed. */
+export function systemCounts(system: SystemInfo, lang?: Language): string {
+  if (system.closed) return t("Closed for the winter", undefined, lang);
+  const n = (v: number) => v.toLocaleString(locale(lang));
+  const stations = t("{n} stations", { n: n(system.stations) }, lang);
+  if (system.bikes === null) return stations;
+  return `${stations} · ${system.bikes === 1 ? t("{n} bike", { n: n(1) }, lang) : t("{n} bikes", { n: n(system.bikes) }, lang)}`;
+}
+
+/** The same on the map: in English where its font lacks the language's letters. */
+function mapCounts(system: SystemInfo): string {
+  const words = systemCounts(system);
+  return mapCanWrite(words) ? words : systemCounts(system, "en");
+}
+
+export function systemsGeoJson(systems: readonly SystemInfo[], operators: readonly OperatorInfo[] = KNOWN_OPERATORS): object {
+  return {
+    type: "FeatureCollection",
+    features: systems.map((s) => ({
+      type: "Feature",
+      properties: { operator: s.operator, o: operatorIndex(operators, s.operator), name: s.name, counts: mapCounts(s), stations: s.stations },
+      geometry: { type: "Point", coordinates: [s.lon, s.lat] },
+    })),
+  };
+}
+
 /** Free e-bikes; `id` is their place in the answer (the feed's own ids are never sent). */
 export function freeGeoJson(bikes: readonly FreeBike[], operators: readonly OperatorInfo[]): object {
   const initials = new Map(operators.map((o) => [o.id, o.initial]));
@@ -417,6 +483,9 @@ const HALO = { "text-halo-color": "#ffffff", "text-halo-width": 1.5 };
  */
 export const BUBBLE_PADDING = [3, 4, 3, 23];
 
+/** Whether the map's font (CLIMB_FONT) has the words' letters: Latin, Vietnamese's and Cyrillic, and the spaces numbers are grouped with. */
+const mapCanWrite = (words: string) => /^[\u0000-\u052f\u1e00-\u1eff\s\u2019]*$/.test(words);
+
 /**
  * A closed dock's words on the map ("Dock closed": named, so a language agrees "closed" with its word for a dock), in the language in force where the map's font (CLIMB_FONT) has its letters (Latin,
  * Vietnamese's and Cyrillic); in English where it has none (Ethiopic, Arabic, the CJK and Indic scripts), so the
@@ -424,7 +493,7 @@ export const BUBBLE_PADDING = [3, 4, 3, 23];
  */
 export function closedLabel(): string {
   const word = t("Dock closed");
-  return /^[\u0000-\u052f\u1e00-\u1eff\s]*$/.test(word) ? word : "Dock closed";
+  return mapCanWrite(word) ? word : "Dock closed";
 }
 
 /** The layers, bottom to top. */
@@ -433,9 +502,32 @@ export function docksLayers(operators: readonly OperatorInfo[] = KNOWN_OPERATORS
   const sign = (icon: string, field: string) => [["image", icon], {}, ["concat", " ", ["get", field], "  "], {}];
   return [
     {
+      // Zoomed out, each service's name and counts on a white bubble; where two collide, the one with more stations.
+      id: SYSTEM_LABELS,
+      type: "symbol",
+      source: SYSTEMS_SOURCE,
+      maxzoom: DOCKS_MIN_ZOOM,
+      layout: {
+        "text-field": ["format", ["get", "name"], { "text-color": colour }, "\n", {}, ["get", "counts"], { "font-scale": 0.85 }],
+        "text-font": [CLIMB_FONT],
+        "text-size": 15,
+        "text-max-width": 30,
+        // Off the city's own name, at about the same place: under it, or over it or to a side where two services meet.
+        "text-variable-anchor": ["top", "bottom", "left", "right"],
+        "text-radial-offset": 1.6,
+        "text-justify": "center",
+        "symbol-sort-key": ["-", ["get", "stations"]],
+        "icon-image": BUBBLE_ICON,
+        "icon-text-fit": "both",
+        "icon-text-fit-padding": [4, 7, 4, 7],
+      },
+      paint: { "text-color": "#111827" },
+    },
+    {
       id: DOCK_CLUSTERS,
       type: "circle",
       source: DOCKS_SOURCE,
+      minzoom: DOCKS_MIN_ZOOM,
       filter: isCluster,
       paint: {
         "circle-color": colour,
@@ -448,6 +540,7 @@ export function docksLayers(operators: readonly OperatorInfo[] = KNOWN_OPERATORS
       id: DOCK_CLUSTER_COUNT,
       type: "symbol",
       source: DOCKS_SOURCE,
+      minzoom: DOCKS_MIN_ZOOM,
       filter: isCluster,
       layout: { "text-field": ["get", "point_count_abbreviated"], "text-font": [CLIMB_FONT], "text-size": 12, "text-allow-overlap": true },
       paint: { "text-color": "#ffffff" },
@@ -479,6 +572,7 @@ export function docksLayers(operators: readonly OperatorInfo[] = KNOWN_OPERATORS
       id: DOCK_POINTS,
       type: "circle",
       source: DOCKS_SOURCE,
+      minzoom: DOCKS_MIN_ZOOM,
       filter: notCluster,
       paint: {
         "circle-color": ["case", ["get", "closed"], CLOSED_COLOUR, colour],

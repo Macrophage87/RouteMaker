@@ -32,7 +32,7 @@ test("a hold (a press held, a right-click, the menu key) shows the code, and the
   // Beside Start, on the ride screen and in Roam, each said to screen readers.
   // Share's Share live choice holds too: ShareLink.test.tsx, rendered.
   for (const page of [ride, roam]) {
-    assert.match(page, /onClick=\{(?:broadcastInMore \? \(\) => fromMore\(\(\) => void broadcast\(\)\) : )?\(\) => void broadcast\(\)\}\s*\{\.\.\.broadcastHold\}\s*aria-describedby=\{onBroadcastHold \? broadcastHoldId : undefined\}/);
+    assert.match(page, /onClick=\{(?:liveInRail \? )?\(\) => void broadcast\(\)(?: : \(\) => fromMore\(\(\) => void broadcast\(\)\))?\}\s*\{\.\.\.broadcastHold\}\s*aria-describedby=\{onBroadcastHold \? broadcastHoldId : undefined\}/);
     assert.match(page, /\{BROADCAST_HOLD_HINT\}/);
   }
   assert.match(app, /broadcastRide: \{ onPress: broadcastRide, onHold: broadcastQr, note: broadcastNote \}/);

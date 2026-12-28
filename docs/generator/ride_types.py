@@ -870,7 +870,7 @@ TRANSIT = f"""<h2 id="transit">Bikeshare</h2>
 <p><strong>Bikeshare</strong> is a classic bike (slower, avoids hills); <strong>Bikeshare e-bike</strong> is an e-bike.
 Both use the bikeshare where you start, except one closed for the winter.</p>
 <p><strong>No bike or no space?</strong> Press <strong>Dock not working</strong> for the next closest dock. Some systems have
-no live counts here; Richmond's are on its own map, one tap away.</p>
+no live counts here. For Richmond's, tap <strong>Live map</strong> on the planned trip, before you start.</p>
 <p><strong>Leaving an e-bike outside a dock</strong> (Capital Bikeshare only, extra fee): lock it to a public bike rack at
 your destination. Pick it in <strong>Bikeshare options</strong> in Go, or <strong>Where the ride ends</strong> in Plan's <strong>Bikeshare plan</strong>. Not
 offered in DC's no-parking zones or more than about half a mile [800 m] from a dock.</p>
