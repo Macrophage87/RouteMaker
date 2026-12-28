@@ -1545,6 +1545,13 @@ class TestRouterAlternates:
         priced = [routing.PieceClass("4", "none"), *alt.classes[1:]]
         assert not refine.much_faster(dataclasses.replace(alt, classes=priced), orig)
 
+    def test_unrated_way_does_not_pass_as_calm(self) -> None:
+        orig = dataclasses.replace(analysis("o", self.SLOW), time_s=1200.0, junction_delay_s=600.0)
+        alt = dataclasses.replace(analysis("a", self.FASTER), time_s=1000.0)
+        unrated = [routing.PieceClass("unknown", "none") if c[0] == "3" else c for c in alt.classes]
+        assert refine.much_faster(alt, orig)
+        assert not refine.much_faster(dataclasses.replace(alt, classes=unrated), orig)
+
     def test_added_steepness_comes_off_the_time_saved(self) -> None:
         """Everyday starts left of the hills slider's middle: a steep way is no shortcut."""
         orig = dataclasses.replace(analysis("o", self.SLOW), time_s=1200.0, junction_delay_s=600.0)

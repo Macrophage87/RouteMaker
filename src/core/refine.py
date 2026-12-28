@@ -3993,9 +3993,10 @@ FASTER_WAY_LTS3_M = 400.0
 def much_faster(read: Analysis, best: Analysis) -> bool:
     """Whether `read` may replace `best` for its time though it is busier: much faster door to
     door, with at least as much LTS 1, no more LTS 4 or Avoid (a trace's rounding aside), no
-    more red or Avoid junctions, and at most FASTER_WAY_LTS3_M more LTS 3. Rated metres, not
-    hill-weighted, so a half step counts in its lower level, as the rider is shown it. The
-    steepness it adds, at the hills slider's price (`steep_s`), comes off the time it saves."""
+    more red or Avoid junctions, no more unrated way, which would pass as calm, and at most
+    FASTER_WAY_LTS3_M more LTS 3. Rated metres, not hill-weighted, so a half step counts in its
+    lower level, as the rider is shown it. The steepness it adds, at the hills slider's price
+    (`steep_s`), comes off the time it saves."""
     saved = door_s(best) - door_s(read) - max(0.0, read.steep_s - best.steep_s)
     if saved < max(FASTER_WAY_SAVES_S, FASTER_WAY_SAVES_SHARE * door_s(best)):
         return False
@@ -4006,6 +4007,7 @@ def much_faster(read: Analysis, best: Analysis) -> bool:
     priced_then, _ = rated_metres(best.pieces, best.classes)
     return (
         now["1"] >= then["1"]
+        and now["unknown"] <= then["unknown"] + LTS4_SLACK_M
         and now["3"] <= then["3"] + FASTER_WAY_LTS3_M
         and now["4"] + now["5"] <= then["4"] + then["5"] + LTS4_SLACK_M
         and priced["4"] + priced["5"] <= priced_then["4"] + priced_then["5"] + LTS4_SLACK_M
