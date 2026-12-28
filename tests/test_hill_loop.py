@@ -6,6 +6,7 @@ from __future__ import annotations
 
 import json
 import math
+import random
 
 import pytest
 
@@ -141,6 +142,17 @@ class TestSearch:
         # With no turns either way, the higher one.
         best = find(Plain(both, winds=1.25), both, miles=7)[0]
         assert max(p[0] for p in best.line) == pytest.approx(fiddly.summit[0], abs=1e-3)
+
+    def test_a_start_no_single_climb_is_worth_leaving_still_gets_its_loop(self) -> None:
+        # Every way out and home has more turns than one hill earns; several hills earn them.
+        paper = hill_loop.Paper(START, HILLS)
+        for (a, b), metres in paper.straight.items():
+            turns = 15.0 if hill_loop.HOME in (a, b) else 0.0
+            paper.known[a, b] = hill_loop.Stretch([], metres, 0.0, turns=turns)
+        loop = tuple(range(6))
+        rng = random.Random(hill_loop.SEED)
+        assert hill_loop.solve(paper, 20 * MILE, 3, rng) == []
+        assert hill_loop.solve(paper, 20 * MILE, 3, rng, [loop])
 
     def test_no_climbs_and_a_router_that_answers_nothing_are_no_loops(self) -> None:
         assert find(Plain(), []) == []

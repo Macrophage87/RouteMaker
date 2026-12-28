@@ -51,9 +51,6 @@ RETRACE_COST = 0.10
 # counts for more), so a loop takes long climbs over a zigzag of short ones (the owner,
 # 2026-12-28, "yes" to charging for turns).
 TURN_COST = 3.0
-# The share of that charge put on a way not yet ridden: with all of it, unridden ways look worse
-# than ridden ones and the search stops before it has tried them.
-UNRIDDEN_TURNS = 0.75
 # A loop may run this much over the length asked, and one this much under it is still near it.
 OVER = 1.05
 # What a loop on paper may be: ridden whole it mostly comes out a little shorter.
@@ -238,8 +235,7 @@ class Paper:
         metres = sum(s.metres for s, _m in ways)
         if straight > 0 and metres > 0:
             self.circuity = min(max(metres / straight, 1.0), 2.0)
-            charge = UNRIDDEN_TURNS * TURN_COST
-            self.rate = sum(s.climb_m - charge * s.turns for s, _m in ways) / metres
+            self.rate = sum(s.climb_m - TURN_COST * s.turns for s, _m in ways) / metres
 
     def tables(self) -> tuple[dict, dict]:
         """Each way's and each climb's (metres, worth)."""
@@ -343,7 +339,7 @@ def solve(
     now: list[int] = []
     now_worth = -math.inf
     for turn in range(TRIES):
-        if turn % 25 == 0:
+        if turn % 25 == 0 or not now:
             left, now_worth = [], -math.inf
             if 0 < turn // 25 <= len(begun):
                 left = list(begun[turn // 25 - 1])
@@ -360,7 +356,7 @@ def solve(
             left = [c for c in now if c not in gone]
         order = grow(left, measure(left)[0], noise=0.8 if turn else 0.0)
         if not order:
-            return []
+            continue
         worth = measure(order)[1]
         found[tuple(order)] = worth
         if worth >= now_worth:
