@@ -1339,7 +1339,8 @@ No credit: nothing from these is used.
 
 The button at a bikeshare's dock opens the operator's app (`frontend/src/lib/bikeshareApps.ts`, v0.53.1).
 Links only: nothing is read from these apps, nothing of the rider's is sent, and names are used in text
-only, with no logo. All were found and answered on 2026-12-27; only Capital Bikeshare's was opened on a phone.
+only, with no logo. All were found and answered on 2026-12-27, and the owner opened them on Android that day.
+Our Android app opens the installed app by its package name instead (v0.54.0), except Capital Bikeshare's.
 
 - Capital Bikeshare: the link its feed gives at all 883 stations (`rental_uris`).
 - POGOH: PBSC, from <https://pogoh.com/blog/its-official-are-you-ready-to-pogoh/>.
@@ -1352,7 +1353,7 @@ only, with no logo. All were found and answered on 2026-12-27; only Capital Bike
 - Danville Rides, Chestertown Bike Share, SusqueCycle, Hershey Bike Share, Bike It Lancaster and
   WYOways: Movatic, from each one's page on <https://www.tandem-mobility.com>. The link is Movatic's own,
   <https://qr.movatic.co/movatic>: its site declares that address for its iPhone app and the whole site for its
-  Android app, and it leads to the app store on a phone without the app.
+  Android app (`com.movatic.userapp`), and it leads to the app store on a phone without the app.
 - Meadville Bikeshare: Koloni, from <https://www.catabus.org/bike-share>.
 
 ## Bureau of Transportation Statistics

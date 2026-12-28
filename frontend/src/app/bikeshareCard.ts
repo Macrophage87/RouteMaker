@@ -13,7 +13,7 @@ const STORE: Readonly<Record<string, BikeshareApp>> = {
   cabi: {
     name: "Capital Bikeshare",
     web: "https://capitalbikeshare.com/how-it-works",
-    android: "https://play.google.com/store/apps/details?id=com.motivateco.capitalbikeshare",
+    android: "com.motivateco.capitalbikeshare",
     ios: "https://apps.apple.com/us/app/capital-bikeshare/id1233403073",
   },
 };
