@@ -4,10 +4,12 @@ link between the two"), against a stub compose (the export) and a stub curl (Git
 
 from __future__ import annotations
 
+import hashlib
 import json
 import os
 import shutil
 import subprocess
+import zipfile
 from pathlib import Path
 
 import pytest
@@ -69,6 +71,8 @@ if "/releases/assets/" in url:
 if "/assets?name=" in url:
     if os.environ.get("STUB_UPLOAD_FAIL") and url.endswith(os.environ["STUB_UPLOAD_FAIL"]):
         print('{"message": "boom"}'); sys.exit(22)
+    import shutil
+    shutil.copy(args[args.index("-T") + 1], os.environ["STUB_KEPT"])
     print("{}"); sys.exit(0)
 sys.exit(3)
 """
@@ -81,6 +85,10 @@ class Box:
         (self.src / "scripts" / "beta").mkdir(parents=True)
         (self.src / "frontend" / "src" / "amenity-data").mkdir(parents=True)
         (self.src / "frontend" / "src" / "amenity-data" / "bike-parking.json").write_text("{}\n")
+        shutil.copytree(REPO / "scripts" / "rating_model", self.src / "scripts" / "rating_model")
+        shutil.copy(REPO / "LICENSE", self.src / "LICENSE")
+        self.kept = tmp / "kept"
+        self.kept.mkdir()
         compose = self.src / "scripts" / "beta" / "beta-compose.sh"
         compose.write_text(STUB_COMPOSE)
         compose.chmod(0o755)
@@ -120,6 +128,7 @@ class Box:
                 "STUB_LOG": str(self.log),
                 "STUB_BODY": str(self.body),
                 "STUB_TILES": str(self.tiles),
+                "STUB_KEPT": str(self.kept),
                 **env,
             },
         )
@@ -137,7 +146,7 @@ def box(tmp_path: Path) -> Box:
     return Box(tmp_path)
 
 
-def test_it_exports_makes_the_release_with_the_notes_and_uploads_the_four_files(box) -> None:
+def test_it_exports_makes_the_release_with_the_notes_and_uploads_the_five_files(box) -> None:
     done = box.run()
     assert done.returncode == 0, done.stdout + done.stderr
     calls = box.calls()
@@ -161,12 +170,46 @@ def test_it_exports_makes_the_release_with_the_notes_and_uploads_the_four_files(
         "routemaker-data-2026-12-22-csv.zip",
         "routemaker-data-2026-12-22-geojson.zip",
         "routemaker-data-2026-12-22-gpkg.zip",
+        "routemaker-rating-models-2026-12-18.zip",
     ]
+    assert "`rating-models` zip" in text
     assert box.released() == f"{BUILD} https://github.com/x/y/releases/tag/data-2026-12-18\n"
     assert not (box.data / "exports" / BUILD).exists()  # on GitHub now
     # Run again: published already, nothing sent.
     box.log.unlink()
     assert box.run().returncode == 0 and "curl" not in box.calls()
+
+
+def test_the_rating_models_go_out_as_they_are_in_the_checkout_with_their_checksum(box) -> None:
+    done = box.run()
+    assert done.returncode == 0, done.stdout + done.stderr
+    name = "routemaker-rating-models-2026-12-18"
+    model = REPO / "scripts" / "rating_model"
+    files = {str(f.relative_to(model)): f for f in model.rglob("*")} | {"LICENSE": REPO / "LICENSE"}
+    with zipfile.ZipFile(box.kept / f"{name}.zip") as z:
+        assert sorted(z.namelist()) == [
+            f"{name}/{n}"
+            for n in (
+                "LICENSE",
+                "README.md",
+                "features.py",
+                "models/junctions.json.xz",
+                "models/streets.json.xz",
+                "rating_model.py",
+            )
+        ]
+        for n in z.namelist():
+            assert z.read(n) == files[n.removeprefix(f"{name}/")].read_bytes()
+    digest = hashlib.sha256((box.kept / f"{name}.zip").read_bytes()).hexdigest()
+    sums = (box.kept / "routemaker-data-2026-12-22-SHA256SUMS").read_text()
+    assert sums == f"sums\n{digest}  {name}.zip\n"
+
+
+def test_missing_models_stop_the_release_before_github(box) -> None:
+    (box.src / "scripts" / "rating_model" / "models" / "streets.json.xz").unlink()
+    done = box.run()
+    assert done.returncode == 1 and "could not zip the rating models" in done.stdout
+    assert "/releases" not in box.calls()
 
 
 def test_a_spot_fixed_copy_of_the_map_is_that_map(box) -> None:
@@ -227,7 +270,7 @@ def test_a_release_left_part_way_has_its_files_replaced(box) -> None:
     deleted = [n for n, line in enumerate(lines) if "/releases/assets/99" in line]
     uploads = [n for n, line in enumerate(lines) if "/releases/7/assets?name=" in line]
     assert len(deleted) == 1 and "-X DELETE" in lines[deleted[0]]
-    assert len(uploads) == 4 and deleted[0] < uploads[0]
+    assert len(uploads) == 5 and deleted[0] < uploads[0]
     assert all(" -T " in lines[n] for n in uploads)  # streamed, never read into memory
 
 
