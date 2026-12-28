@@ -1059,6 +1059,11 @@ test("the street or station the words ask for comes first", () => {
   assert.equal(nameFit(street, "Wisconsin Ave SE"), null);
   assert.equal(nameFit({ ...street, name: "Dupont Circle Northwest" }, "Dupont Circle"), null, "a circle is as often the neighborhood");
   assert.equal(nameFit({ ...street, name: "Mount Vernon Trail", osm_value: "cycleway" }, "Mt Vernon Trail"), "asked");
+  // A station by a train's words, whose own name has none of them.
+  const station = { name: "Exton", kind: "house", osm_key: "railway", osm_value: "station" };
+  for (const typed of ["Exton train station", "Exton Amtrak", "Exton light rail"]) assert.equal(nameFit(station, typed), "asked", typed);
+  assert.equal(nameFit({ ...station, name: "Trenton Transit Center" }, "Trenton train station"), "equal");
+  assert.equal(nameFit({ ...station, osm_key: "place", osm_value: "town" }, "Exton train station"), null);
 });
 
 test("a longer name the server puts first is not passed by a shop across town named just the word", () => {

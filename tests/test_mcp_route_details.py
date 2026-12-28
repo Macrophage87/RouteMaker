@@ -591,6 +591,21 @@ def test_the_place_named_every_word_typed_comes_before_a_nearer_one_named_some()
     assert mcp.pick_place("Amtrak Station", [station, police], crystal_city)[0] is police
 
 
+def test_a_station_asked_for_is_taken_ahead_of_the_town_named_the_same() -> None:
+    tag = {"osm_key": "railway", "osm_value": "station"}
+    town = _found("Exton", "Exton, West Whiteland Township, Chester", -75.6208, 40.029, "district")
+    station = {**_found("Exton", "Exton, Chester, Pennsylvania", -75.6217, 40.0193), **tag}
+    place = _found("Station Place", "Station Place, Exton", -75.6039, 40.0114, "street")
+    for text in ("Exton, PA station", "Exton train station", "Exton SEPTA"):
+        chosen, _ = mcp.pick_place(text, [town, place, station], [(-75.6, 40.0)])
+        assert chosen is station, text
+    assert mcp.pick_place("Exton, PA", [town, station], [(-75.6, 40.0)])[0] is town
+    assert mcp.asked_stations("Exton Police Station", [station]) == []
+    # From far off too, where only a street with some of the words is near.
+    road = _found("Station Road", "Station Road, Laurel", -76.85, 39.1, "street")
+    assert mcp.pick_place("Exton station", [road, station], [(-76.85, 39.1)])[0] is station
+
+
 def test_a_near_place_in_the_town_typed_is_not_left_for_one_far_off() -> None:
     laurel, olney = [(-76.8483, 39.0993)], [(-77.0669, 39.1532)]
     near = _found("Safeway", "Safeway, Laurel, Prince George's", -76.86, 39.09)
