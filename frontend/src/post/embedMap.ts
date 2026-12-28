@@ -37,8 +37,8 @@ function draw(host: HTMLElement, data: EmbedData): void {
     container: host,
     style: mapStyle(),
     bounds: data.line.reduce((all, at) => all.extend(at), new maplibregl.LngLatBounds()),
-    // More at the bottom, clear of the folded credits.
-    fitBoundsOptions: { padding: { top: 40, right: 40, bottom: 60, left: 40 }, maxZoom: 16 },
+    // More at the right, clear of the zoom buttons, and at the bottom, clear of the folded credits.
+    fitBoundsOptions: { padding: { top: 40, right: 60, bottom: 60, left: 40 }, maxZoom: 16 },
     attributionControl: false,
     cooperativeGestures: true,
     transformRequest: mapGlyphRequest,
