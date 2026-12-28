@@ -14,7 +14,8 @@
 import { MAX_POINTS, addPoint, haversineM, insideCoverage, knownOutside, type LonLat } from "./geo.ts";
 import { formatDistance } from "./format.ts";
 import { t } from "./i18n.ts";
-import { ASK_TIME_LIMIT_MS, parseRetryAfter, withTimeLimit } from "./api.ts";
+import { ASK_TIME_LIMIT_MS, notOurs, parseRetryAfter, withTimeLimit } from "./api.ts";
+import { OUT, answerOrOut } from "./plannerOut.ts";
 import { pointName } from "./summary.ts";
 import { namePoints, namingShown } from "./pointKinds.ts";
 
@@ -191,8 +192,8 @@ const SPELLED: Readonly<Record<string, string>> = {
 const DIRECTION_WORDS: ReadonlySet<string> = new Set(["north", "south", "east", "west", "northeast", "northwest", "southeast", "southwest"]);
 /** Street words that name a neighborhood, a park or a station as often ("Dupont Circle"): typing one does not ask for the street. */
 const PLACE_OR_STREET: ReadonlySet<string> = new Set(["circle", "square", "place", "plaza", "row", "walk"]);
-/** Words that ask for a station (src/core/geocode.py STATION_WORDS, accents off). */
-const STATION_WORDS: ReadonlySet<string> = new Set(["metro", "station", "subway", "estacion"]);
+/** Words that ask for a station (src/core/geocode.py STATION_WORDS and TRAIN_WORDS, accents off). */
+const STATION_WORDS: ReadonlySet<string> = new Set(["metro", "station", "subway", "estacion", "train", "rail", "amtrak", "marc", "vre", "septa", "patco"]);
 
 /** A name's words to compare whole: apostrophes dropped, short forms spelled out, no leading "the". */
 function nameWords(text: string): string[] {
@@ -229,13 +230,21 @@ export function nameFit(place: Kinded, query: string): "asked" | "equal" | "comp
   const own = nameWords(place.name);
   let completes = false;
   let equal = false;
+  if (isStation(place)) {
+    // The words before a comma ("Union Station, Washington"), or all ("Exton, PA train station"), without a state last.
+    for (const typed of [query.split(",", 1)[0], query].map(nameWords)) {
+      while (typed.length > 1 && (typed[typed.length - 1] === "dc" || STATE_WORDS.has(typed[typed.length - 1]))) typed.pop();
+      if (typed.length < 2 || !STATION_WORDS.has(typed[typed.length - 1])) continue;
+      const long = own.filter((w) => w.length >= 3);
+      if (long.length > 0 && long.every((w) => typed.includes(w))) return "asked";
+      // "Trenton, NJ train station" is the Trenton Transit Center.
+      const rest = typed.filter((w) => !STATION_WORDS.has(w) && !STATE_WORDS.has(w) && w !== "light");
+      equal ||= rest.length > 0 && rest.every((w, i) => w === own[i]);
+    }
+  }
   for (const typed of typedNames(query)) {
     if (typed.length === 0 || own.length === 0) continue;
     const last = typed.length - 1;
-    if (isStation(place) && last > 0 && STATION_WORDS.has(typed[last])) {
-      const long = own.filter((w) => w.length >= 3);
-      if (long.length > 0 && long.every((w) => typed.includes(w))) return "asked";
-    }
     const same = own.length === typed.length && own.every((w, i) => w === typed[i]);
     if (isStreet(place)) {
       const street = DIRECTION_WORDS.has(typed[last]) ? typed[last - 1] : typed[last];
@@ -271,7 +280,9 @@ function sortOfPlace(place: Place): string {
  * search with no start known.
  */
 export function nearestFirst(places: readonly Place[], start: LonLat | null | undefined, query: string): Place[] {
-  if (!start || hasStreetAddress(query)) return [...places];
+  // A DC boundary stone from our own list leads only when it was asked for (core/boundary_stones.py).
+  const stone = places[0]?.osm_value === "boundary_stone" && !places[0].osm_id;
+  if (!start || stone || hasStreetAddress(query)) return [...places];
   // A kind of place ("grocery") is nearest first only: a store named "… Grocery" is not put ahead of a nearer one.
   const kind = isKindSearch(query);
   const fits = places.map((place) => (kind ? null : nameFit(place, query)));
@@ -378,6 +389,7 @@ async function fetchPlacesOnce(url: string, fetchImpl: FetchLike | undefined, si
     return { ok: false, status: 0 };
   }
   if (!response.ok) {
+    if (notOurs(response.status, await response.json().catch(() => null))) return { ok: false, status: 0 };
     const retryAfterS = parseRetryAfter(response.headers.get("Retry-After"));
     return { ok: false, status: response.status, ...(retryAfterS === undefined ? {} : { retryAfterS }) };
   }
@@ -710,20 +722,31 @@ type FetchPlaces = (url: string) => Promise<GeoResult>;
 
 /**
  * How the search box asks: through the page's gate, ahead of any name waiting. Where the server cannot be reached (no
- * signal), `offline` answers instead when it finds anything (Go with no signal: lib/offlineSearch.ts).
+ * signal, or no answer: lib/plannerOut.ts) or the search is down, `offline` answers instead when it finds anything (Go
+ * with no signal: lib/offlineSearch.ts). A 502 or 503 is asked once more first (`busy`): a search just started is slow once.
  */
 export function searchSender(
   gate: GeoGate,
   bias: () => LonLat | undefined,
   fetchImpl: FetchPlaces = (url) => fetchPlaces(url),
   offline?: (query: string, near: LonLat | undefined) => Promise<Place[]>,
+  answered: (ask: Promise<GeoResult>) => Promise<GeoResult | typeof OUT> = (ask) => answerOrOut(ask),
 ): (query: string) => Promise<GeoResult> {
+  // The search last refused as busy, so its second try is known.
+  let refused: string | null = null;
   return (query) =>
     gate.run(async () => {
-      const result = await fetchImpl(searchUrl(query, bias()));
-      if (result.ok || result.status !== 0 || !offline) return result;
+      const ask = fetchImpl(searchUrl(query, bias()));
+      if (!offline) return ask;
+      const result = await answered(ask);
+      if (result !== OUT) {
+        const again = refused === query;
+        refused = !result.ok && (result.status === 502 || result.status === 503) ? query : null;
+        if (result.ok || (result.status !== 0 && result.status < 500) || (refused !== null && !again)) return result;
+      }
       const places = await offline(query, bias()).catch(() => []);
-      return places.length ? { ok: true as const, places, attribution: ["© OpenStreetMap contributors"] } : result;
+      if (places.length) return { ok: true as const, places, attribution: ["© OpenStreetMap contributors"] };
+      return result === OUT ? ask : result;
     }, true);
 }
 
@@ -820,6 +843,8 @@ export interface PointRow {
   role: string;
   place: { name: string; label: string } | undefined;
   coords: string;
+  /** A via point: only shapes the route. */
+  via?: boolean;
 }
 
 /**
@@ -850,6 +875,7 @@ export function pointRows(
     role: !named ? pointName(index, points.length, loop) : vias > 1 && named[index].role === "via" ? t("Via point {number}", { number: (via += 1) }) : namingShown(named[index]),
     place: names.name(point),
     coords: coordinatesText(point),
+    ...(named?.[index].role === "via" ? { via: true } : {}),
   }));
 }
 

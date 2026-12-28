@@ -43,7 +43,6 @@ SIDE_TABLES = (
     "offline_place",
     "offline_barred",
     "offline_sign",
-    "border_crossing",
 )
 
 

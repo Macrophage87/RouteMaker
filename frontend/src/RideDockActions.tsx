@@ -4,7 +4,7 @@
  * navigation starts, it's optional to press". At the drop-off, the first two. Every system has its
  * app's button (Stephen, 2026-12-27; lib/bikeshareApps.ts), or its own live map's where we know no app.
  */
-import { appLinkFor, BIKESHARE_APPS } from "./lib/bikeshareApps.ts";
+import { appLinkFor, BIKESHARE_APPS, openInstalled } from "./lib/bikeshareApps.ts";
 import { KNOWN_OPERATORS, type DockInfo } from "./lib/bikeshareDocks.ts";
 import { t } from "./lib/i18n.ts";
 
@@ -29,6 +29,7 @@ export function RideDockActions({ dock, system, onNotWorking, onGotBike }: {
           href={href}
           target="_blank"
           rel="noopener noreferrer"
+          onClick={(e) => app && openInstalled(app) && e.preventDefault()}
           aria-label={app ? undefined : t("{service} Live map", { service: operator.name })}
         >
           {app ? t("{service} App", { service: app.name }) : t("Live map")}

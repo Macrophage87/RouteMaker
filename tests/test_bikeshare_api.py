@@ -361,6 +361,9 @@ class TestBikeshareStops:
         alone = post(client, body(points=[stop, DUPONT])).json()["bikeshare"]
         [later] = plan["later"]
         assert later["stop"] == 1
+        # Asked again from a stop already reached, its stops go on from the trip's count.
+        again = post(client, body(points=[UNION, stop, DUPONT], stops_done=1)).json()["bikeshare"]
+        assert [trip["stop"] for trip in again["later"]] == [2]
         assert later["start"] == alone["start"] and later["end"] == alone["end"]
         assert later["steps"] == alone["steps"] and later["total_s"] == alone["total_s"]
         assert plan["trip_total_s"] == round(plan["total_s"] + alone["total_s"], 1)

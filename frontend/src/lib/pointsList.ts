@@ -11,11 +11,36 @@ import { createElement as h, Fragment, type ReactElement } from "react";
 import { t } from "./i18n.ts";
 import { placeArea, type PointRow } from "./geocode.ts";
 import { ICON_PATHS } from "./iconPaths.ts";
+import { viasSaid } from "./pointKinds.ts";
 import { rowShift, type PointMover } from "./pointMover.ts";
 import { ExactSpot } from "../ExactSpot.tsx";
 
 /** The grip's description, read after its name (lib/pointMover.ts says the three ways). */
 export const MOVE_HINT = t("Drag, or press for Up and Down.");
+
+/** Via points in a row past which the list folds them into one line, as a hilly loop's twenty or so (our default). */
+export const VIAS_SHOWN = 5;
+
+/** The list's items with each long run of via points folded into one, still in the list's order. */
+function foldVias(rows: readonly PointRow[], items: ReactElement[], kept: (index: number) => boolean): ReactElement[] {
+  const out: ReactElement[] = [];
+  for (let at = 0; at < rows.length; ) {
+    let end = at;
+    while (end < rows.length && rows[end].via && !kept(end)) end += 1;
+    if (end - at > VIAS_SHOWN) {
+      const n = end - at;
+      out.push(
+        h("li", { key: `vias-${at}`, className: "points-fold" }, h("details", null, h("summary", null, viasSaid(n)), h("ol", { className: "points" }, items.slice(at, end)))),
+      );
+      at = end;
+    } else {
+      end = Math.max(end, at + 1);
+      out.push(...items.slice(at, end));
+      at = end;
+    }
+  }
+  return out;
+}
 
 export interface PointsListProps {
   rows: readonly PointRow[];
@@ -55,13 +80,10 @@ export interface PointsListProps {
 
 export function PointsList({ rows, warnings, onRemove, removeRef, onChange, changeable, editor, mover, slots = [], exact }: PointsListProps): ReactElement {
   const grips = mover && slots.length >= 2 && !editor ? mover : null;
-  const list = h(
-    "ol",
-    { className: grips?.drag ? "points points-dragging" : "points" },
-    rows.map(({ role, place, coords }, index) => {
+  const items = rows.map(({ role, place, coords }, index) => {
       const federal = warnings?.[index] ?? null;
       if (editor && editor.index === index) {
-        return h("li", { key: index, className: "point-editing" }, h("span", { className: "point-name" }, role), editor.node);
+        return h("li", { key: index, "data-point": index, className: "point-editing" }, h("span", { className: "point-name" }, role), editor.node);
       }
       // A named point: its street or neighbourhood under the name, its coordinates in the title only (P10: "38.9120,
       // -77.0390" told a rider nothing). A point not yet named shows its coordinates, all there is.
@@ -122,7 +144,7 @@ export function PointsList({ rows, warnings, onRemove, removeRef, onChange, chan
           : null;
       return h(
         "li",
-        { key: index, className: classes || undefined, style: shift ? { transform: `translateY(${shift}px)` } : undefined },
+        { key: index, "data-point": index, className: classes || undefined, style: shift ? { transform: `translateY(${shift}px)` } : undefined },
         grip,
         h("span", { className: "point-name" }, role),
         change
@@ -150,7 +172,11 @@ export function PointsList({ rows, warnings, onRemove, removeRef, onChange, chan
         // On a line of its own under the point, after Remove so the Tab order is the order shown.
         exactBox,
       );
-    }),
+    });
+  const list = h(
+    "ol",
+    { className: grips?.drag ? "points points-dragging" : "points" },
+    foldVias(rows, items, (index) => !!warnings?.[index] || !!exact?.shown(index)),
   );
   return grips
     ? h(Fragment, null, list, h("span", { id: "point-move-hint", hidden: true }, MOVE_HINT))

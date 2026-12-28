@@ -467,6 +467,7 @@ class TestEveryRideType:
 
 @db
 class TestTheSearchInTheAnswer:
+    @pytest.mark.usefixtures("everyday_at_the_middle")
     def test_a_default_ride_over_a_red_crossing_asks_the_router_once_more_without_the_approach(
         self, client, arterial, router
     ) -> None:
@@ -648,6 +649,7 @@ class TestDetour:
         router(world(length_km=2.8))
         assert post(client, good_body()).json()["detour"] is None
 
+    @pytest.mark.usefixtures("everyday_at_the_middle")
     def test_a_longer_route_is_compared_with_the_direct_one(
         self, client, arterial, router, long_way_kept
     ) -> None:
@@ -835,6 +837,7 @@ class TestDetour:
         assert len(probes) == 1
         assert detour["basis"] == "direct_route"
 
+    @pytest.mark.usefixtures("everyday_at_the_middle")
     def test_above_default_it_is_probed(self, client, arterial, router) -> None:
         answer = route_answer([(VERTICES, 4.2, [1.0] * 5)])
         fake = router(

@@ -87,7 +87,10 @@ export default defineConfig({
             // The app modules the loader, App and the post page all import. Left in the automatic chunks, they would
             // share one with the bundler's own helpers, which both vendor chunks import, and tie those to app releases;
             // the build warns if that happens again (src/lib/appPreloadPlugin.mjs vendorLeaks).
-            { name: "boot", test: /[\\/]src[\\/](styles\.css|fonts[\\/]fonts\.css|lib[\\/](accessMode|i18n|installOffer)\.ts)$/ },
+            { name: "boot", test: /[\\/]src[\\/]lib[\\/](accessMode|i18n|installOffer)\.ts$/ },
+            // The app's stylesheet apart from them: with it in "boot", any page using lib/i18n.ts took the whole app's look,
+            // and the rating examples help page (src/post/spotMaps.ts) has its own.
+            { name: "styles", test: /[\\/]src[\\/](styles\.css|fonts[\\/]fonts\.css)$/ },
           ],
         },
       },

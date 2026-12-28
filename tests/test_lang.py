@@ -85,7 +85,7 @@ def built_keys() -> set[str]:
     keys.add(workzones.BLOCKED_TEXT)
     keys.add(workzones.rules.DISCLAIMER)
     keys |= set(route_hazards.SHORT_WORDS.values())
-    keys |= {w.split(": ", 1)[1] for w in hazards.WORDS.values()}
+    keys |= {w.split(": ", 1)[1] for w in route_hazards._WORDS.values()}
     keys |= set(steep_grades._STEEP_WORDS.values())
     keys |= {f"{avoid_junctions.NOUN} ahead at {{where}}", avoid_junctions.PLEA}
     keys.add(routing.NOT_PUBLIC_NOTE)

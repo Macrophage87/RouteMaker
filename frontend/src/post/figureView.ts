@@ -13,6 +13,9 @@
  * Maps load MapLibre only when a figure needs one, and each is drawn when it comes near the screen. Without WebGL, or
  * when the data does not load, the figure stays the picture it was.
  */
+// The app's stylesheet too, whose colors and fonts this page is drawn with.
+import "../styles.css";
+import "../fonts/fonts.css";
 
 export interface BinnedView {
   kind: "areas" | "points";

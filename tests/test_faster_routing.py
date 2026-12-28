@@ -50,6 +50,7 @@ def timing_parts(response) -> dict[str, str]:
 
 @db
 class TestServerTiming:
+    @pytest.mark.usefixtures("everyday_at_the_middle")
     def test_a_route_says_each_phase_its_router_calls_and_its_total(
         self, client, segments, router
     ) -> None:
@@ -84,6 +85,7 @@ class TestServerTiming:
         )
         assert steps <= phases + 1.0
 
+    @pytest.mark.usefixtures("everyday_at_the_middle")
     def test_a_request_that_asks_gets_its_timing_in_the_answer(
         self, client, segments, router
     ) -> None:
@@ -331,6 +333,7 @@ def four_legs() -> list[list[tuple[float, float]]]:
 
 @db
 class TestParallel:
+    @pytest.mark.usefixtures("everyday_at_the_middle")
     def test_a_routes_legs_are_traced_together_within_the_bound(
         self, client, segments, monkeypatch, settings
     ) -> None:

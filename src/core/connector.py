@@ -85,6 +85,9 @@ CALL_BUDGET_S = 55
 # drawing the route): a long ride at Trailmaxxing's top could otherwise plan for 90 s of
 # gunicorn's 100 (#1693). Our default, unmeasured.
 AFTER_PLAN_S = 15
+# How much later a plan's budget may start where a loop search went before it (`loop_miles`), so
+# that the longest one (50 s) still ends inside CALL_BUDGET_S. Our default.
+LOOP_HEAD_START_S = 5
 MAX_REDIRECT_URIS = 5
 MAX_BODY_BYTES = 64 * 1024
 # What draft_route_post says of a route the admin's own checks refuse for their Home.
@@ -141,6 +144,7 @@ class InProcessApi:
         # When the /mcp request began: the site's plan budget counts from it, so the plan that
         # follows a few place searches still ends inside gunicorn's 100 s.
         self._started = getattr(request, "routing_started", None)
+        self._loop_found = False
         self._host = request.get_host()
         self._secure = request.is_secure()
         self.user = user
@@ -198,9 +202,14 @@ class InProcessApi:
         asked = dict(headers or {})
         if isinstance(since, (int, float)):
             asked["X-Queued-S"] = str(max(0, int(time.time() - since)))
+        started = self._started
+        if self._loop_found and started is not None:
+            # The loop search took the first part of the call: the plan's budget counts from
+            # after it, but for LOOP_HEAD_START_S at most.
+            started = min(routing.clock(), started + LOOP_HEAD_START_S)
         for attempt in range(2):
             status, payload, response = self._request(
-                "POST", "/api/route", body, headers=asked or None
+                "POST", "/api/route", body, headers=asked or None, started=started
             )
             if status == 200 and isinstance(payload, dict):
                 if since is not None:
@@ -308,6 +317,11 @@ class InProcessApi:
 
     def scenic_roads(self, near, miles, designation=""):
         return self._module.Api.scenic_roads(self, near, miles, designation)
+
+    def loop_shapes(self, body):
+        found = self._module.Api.loop_shapes(self, body)
+        self._loop_found = True
+        return found
 
     def climbs_near(self, near, miles, **filters):
         return self._module.Api.climbs_near(self, near, miles, **filters)

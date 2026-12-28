@@ -1,13 +1,10 @@
 /**
- * A transit ride type's trip in the route panel (TRANSIT-ASSIST): the options, quickest first, as a
- * labelled list of buttons (riding the whole way is always one; the owner, 2026-10-12), then the
- * chosen one's scheduled total, the time of riding the whole way (said plainly when it is quicker),
- * the steps as a real ordered list named "Steps, in order" (ride, dock, walk, board, ride), the notes,
- * a legend that names each line on the map in words, and the source citations. Plain words, so a
- * screen reader hears the same plan the map draws, in the order it is ridden.
+ * What a transit trip's rows (LegRows.tsx) leave out, in Go and in Plan alike (Stephen, 2026-12-27: "Simplicity should be
+ * the default, unless people are intentionally going down the rabbit hole"), each behind its own fold: the other trips,
+ * then every step (the stations, the waits, the stops, the turns) with the notes and the map's key.
  */
 import { Fragment, useId } from "react";
-import type { StressSpan, TransitOption, TransitPlan, TransitStep } from "./lib/api.ts";
+import type { TransitOption, TransitPlan, TransitStep } from "./lib/api.ts";
 import { WALK_CASING, WALK_COLOUR, WALK_DASH, WALK_LINE_WIDTH } from "./lib/bikeshare.ts";
 import type { RideId } from "./lib/presets.ts";
 import { PresetName } from "./lib/presetName.ts";
@@ -16,27 +13,22 @@ import {
   OPTIONS_LABEL,
   RIDE_COLOUR,
   RIDE_LINE_WIDTH,
-  STEPS_LABEL,
   TRANSIT_COLOUR,
   TRANSIT_DASH,
   TRANSIT_LINE_WIDTH,
   accessWords,
-  atChange,
   drawOf,
   legWords,
   optionFigures,
   optionLegs,
   rideWord,
   stepIcon,
-  stepStressSaid,
   tripNotes,
 } from "./lib/transit.ts";
 import { linesMark } from "./lib/transitMarks.ts";
 import { formatDuration } from "./lib/format.ts";
 import { placeLetter } from "./lib/letteredPlaces.ts";
-import { CheckAlerts, TransitAlerts, TransitWarnings } from "./TransitAlerts.tsx";
 import { Icon } from "./Icon.tsx";
-import { DepartureTimer } from "./DepartureTimer.tsx";
 import { RIDE_REST, RIDE_REST_HINT } from "./lib/rideTrip.ts";
 import { t } from "./lib/i18n.ts";
 import { walkTurnTexts } from "./lib/walkCues.ts";
@@ -108,7 +100,7 @@ function Facts({ facts }: { facts: readonly string[] }) {
   ));
 }
 
-/** One trip of the list, in Go and in Plan: its lines and its time, then the few figures that tell it from the others. */
+/** One trip of the list: its lines and its time, then the few figures that tell it from the others. */
 function OptionWords({ option, index, rideM }: { option: TransitOption; index: number; rideM?: number | null }) {
   const legs = optionLegs(option);
   const figures = optionFigures(option, option.chosen ? rideM : null);
@@ -160,7 +152,7 @@ function OptionWords({ option, index, rideM }: { option: TransitOption; index: n
   );
 }
 
-/** Go's steps, a row each with its minutes: what the rows above leave out (the stations, the waits, the stops, the turns). */
+/** The steps, a row each with its minutes: what the rows above leave out (the stations, the waits, the stops, the turns). */
 function StepRows({ steps }: { steps: readonly TransitStep[] }) {
   return (
     <ol className="transit-steps step-rows" role="list" aria-label={t("All steps")}>
@@ -168,7 +160,7 @@ function StepRows({ steps }: { steps: readonly TransitStep[] }) {
         const icon = <Icon name={stepIcon(steps, index)} />;
         const time = <bdi className="leg-time">{formatDuration(step.seconds)}</bdi>;
         if (drawOf(step) === "transit") {
-          const line = linesMark(step.system, step.lines, step.mode, legWords()).spoken;
+          const line = linesMark(step.system, step.line ? [step.line] : step.lines, step.mode, legWords()).spoken;
           return (
             <Fragment key={index}>
               {step.wait_s > 0 && (
@@ -231,35 +223,20 @@ export function TransitSummary({
   preset,
   onPick,
   busy = false,
-  announce,
-  onMissed,
-  lineSpans,
   onRideRest,
   rideM,
-  go = false,
 }: {
   plan: TransitPlan;
-  /** The route's own stress sections: its line is the first ride's, said in that step's words. */
-  lineSpans?: readonly StressSpan[];
   /** The ride type, for the heading: its name (emoji kept from a screen reader) and the total. */
   preset: RideId;
   /** Plan another option, by its key; absent, the options are listed but not pressable. */
   onPick?: (key: string) => void;
   /** A plan is on its way: the buttons wait. */
   busy?: boolean;
-  /** The page's status line, for the departure's milestones and a miss. */
-  announce?: (text: string) => void;
-  /** The departure would be missed: plan again, for the next one. */
-  onMissed?: () => void;
   /** The chosen trip's rides, routed, in metres: its row's figure, over the list's estimate. */
   rideM?: number | null;
   /** Ride the rest (lib/rideTrip.ts), where the trip has a riding leg after its transit. */
   onRideRest?: () => void;
-  /**
-   * Go's sheet (Stephen 2026-11-12, "Fold the steps shut in Go"): the warnings, the alerts and the trip's legs are above
-   * (LegRows.tsx); here the other trips, then the full steps with the map's key, each behind its own fold.
-   */
-  go?: boolean;
 }) {
   const id = useId();
   const notes = tripNotes(plan).steps;
@@ -280,23 +257,6 @@ export function TransitSummary({
           </button>
         </li>
       ))}
-    </ol>
-  );
-  const steps = (
-    <ol className="transit-steps" aria-label={STEPS_LABEL}>
-      {plan.steps.map((step, index) => {
-        // Each ride's traffic stress, in the route chart's words (every ride's, the first's too).
-        const stress = stepStressSaid(step, lineSpans);
-        return (
-          <li key={index} className={`transit-step transit-${step.mode}`}>
-            <Icon name={stepIcon(plan.steps, index)} size={16} />
-            <span className="transit-step-text">{step.text}</span>
-            {stress && <span className="transit-step-stress"> {stress}</span>}
-            {step.live && <span className="transit-step-live"> {step.live.text}</span>}
-            <StepMore step={step} />
-          </li>
-        );
-      })}
     </ol>
   );
   const rideRest = onRideRest && (
@@ -321,51 +281,26 @@ export function TransitSummary({
       {plan.steps.some((step) => step.every_min && !step.departs) && <p className="hint transit-note">{t("Waits are averages.")}</p>}
     </>
   );
-  const head = (
-    <h3 id={`${id}-heading`} className={go ? "visually-hidden" : undefined}>
-      <PresetName id={preset} suffix={`: ${plan.summary.replace(/\.$/, "")}`} />
-    </h3>
-  );
-  if (go) {
-    return (
-      <section className="transit transit-go" aria-labelledby={`${id}-heading`}>
-        {head}
-        {options && (
-          <details>
-            <summary>
-              {t("Trips")} <bdi className="fold-note">{t("{min} min", { min: plan.options.map((option) => option.minutes).join(" · ") })}</bdi>
-            </summary>
-            {options}
-          </details>
-        )}
-        <details>
-          <summary>{t("All steps")}</summary>
-          <StepRows steps={plan.steps} />
-          {noteList}
-          {about}
-        </details>
-        {rideRest}
-      </section>
-    );
-  }
   return (
-    <section className="transit" aria-labelledby={`${id}-heading`}>
-      {head}
-      {options}
-      <p className="transit-total">
-        <strong>{plan.summary}</strong>
-      </p>
-      {plan.departure && <DepartureTimer departure={plan.departure} change={atChange(plan)} announce={announce} onMissed={onMissed} />}
-      {/* Riding the whole way quicker is a plain line, not a warning box (P11): nothing is wrong. */}
-      {plan.comparison && <p className={plan.riding_quicker ? "transit-compare" : "transit-compare hint"}>{plan.comparison}</p>}
-      <TransitWarnings plan={plan} />
-      <TransitAlerts plan={plan} />
-      {steps}
+    <section className="transit transit-go" aria-labelledby={`${id}-heading`}>
+      <h3 id={`${id}-heading`} className="visually-hidden">
+        <PresetName id={preset} suffix={`: ${plan.summary.replace(/\.$/, "")}`} />
+      </h3>
+      {options && (
+        <details>
+          <summary>
+            {t("Trips")} <bdi className="fold-note">{t("{min} min", { min: plan.options.map((option) => option.minutes).join(" · ") })}</bdi>
+          </summary>
+          {options}
+        </details>
+      )}
+      <details>
+        <summary>{t("All steps")}</summary>
+        <StepRows steps={plan.steps} />
+        {noteList}
+        {about}
+      </details>
       {rideRest}
-      {noteList}
-      <CheckAlerts plan={plan} />
-      {about}
-      {/* The trip's sources (its schedules and WMATA's live data) are in the route's Info, once (P10). */}
     </section>
   );
 }

@@ -1,5 +1,5 @@
 /**
- * On a planned route, above Start in Go and Plan: the maps for no signal along it, where the phone lacks squares it passes
+ * On a planned route, above Start in Go and Plan: the fallback maps along it, where the phone lacks squares it passes
  * through (the owner, 2026-12-25: "maybe offer to add on the squares that would cover most of a planned route before
  * starting"). One line, Add and Close; the squares join "Along your rides" (lib/ridePool.ts). Only for a route of
  * ROUTE_OFFER_MIN_MILES or more; not again for that ground once closed, nor at all once closed on ROUTE_OFFER_CLOSES
@@ -7,7 +7,7 @@
  * Start never waits for it: a download under way goes on. Another route planned meanwhile has its own offer after it.
  *
  * role="status", so it is said politely; nothing takes the focus; each button is 44 px. On first use, as the rest of the
- * maps for no signal are, so the first load stays in its size budget.
+ * fallback maps are, so the first load stays in its size budget.
  */
 import { useEffect, useId, useMemo, useRef, useState, useSyncExternalStore, type RefObject } from "react";
 import { Icon } from "./Icon.tsx";
@@ -40,7 +40,7 @@ import {
 } from "./lib/regionPack.ts";
 import "./routeMapOffer.css";
 
-const offerText = (size: string) => t("Map for no signal along this route: {size}", { size });
+const offerText = (size: string) => t("Fallback map along this route: {size}", { size });
 const ADD = t("Add");
 export function RouteMapOffer({
   line,

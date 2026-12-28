@@ -1,4 +1,5 @@
-"""The extract's ways into rail stations and its platforms (`routemaker.station_links`)."""
+"""The extract's ways into rail stations, its platforms and its ferry landings
+(`routemaker.station_links`)."""
 
 from __future__ import annotations
 
@@ -8,7 +9,7 @@ import osmium
 
 from routemaker import station_links
 
-from . import stage_timing
+from . import node_index, stage_timing
 
 # The nodes `WaysIn` reads: osmium's tag filter lets only these through on its own pass.
 WAYS_IN_TAGS = (
@@ -65,6 +66,33 @@ class Platforms(osmium.SimpleHandler):
     def way(self, way) -> None:  # noqa: N802 - osmium's callback name
         if station_links.is_platform({tag.k: tag.v for tag in way.tags}):
             self.nodes.update(node.ref for node in way.nodes)
+
+
+class Docks(osmium.SimpleHandler):
+    """The ends of every ferry that takes bicycles (`station_links.takes_bikes`), as points.
+    Reads only ways with a `route` tag."""
+
+    KEYS = ("route",)
+
+    def __init__(self) -> None:
+        super().__init__()
+        self.points: list[tuple[float, float]] = []
+
+    def way(self, way) -> None:  # noqa: N802 - osmium's callback name
+        if len(way.nodes) < 2 or not station_links.takes_bikes({t.k: t.v for t in way.tags}):
+            return
+        for node in (way.nodes[0], way.nodes[-1]):
+            if node.location.valid():
+                self.points.append((node.lon, node.lat))
+
+
+@stage_timing.step
+def read_docks(pbf: str | Path) -> list[tuple[float, float]]:
+    """The ends of every ferry that takes bicycles, for `station_links.dock_links`."""
+    handler = Docks()
+    with node_index.beside(pbf) as idx:
+        handler.apply_file(str(pbf), locations=True, idx=idx)
+    return handler.points
 
 
 @stage_timing.step
