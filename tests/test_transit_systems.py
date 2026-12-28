@@ -312,7 +312,9 @@ def test_nj_transits_files_are_saved_by_hand_and_nothing_names_the_host_they_are
 
     assert set(njt) == {"njt-rail", "njt-atlantic-city-line", "njt-river-line", "njt-bus"}
     for sid, s in njt.items():
-        assert s["feed"]["by_hand"] is True and "live" not in s, sid
+        assert s["feed"]["by_hand"] is True, sid
+        # Live with the owner's account: the rail service for all but the buses.
+        assert s["live"]["login"] == ("njt-bus" if sid == "njt-bus" else "njt-rail"), sid
         assert s["area"] == "pennsylvania-south-jersey", sid
         # Its terms: obtained from it, never implied real time, accurate, licensed or served by it.
         assert s["credit"] == "Timetable obtained from NJ TRANSIT; may not be real time", sid

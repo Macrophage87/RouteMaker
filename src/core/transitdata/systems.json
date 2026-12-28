@@ -2353,7 +2353,8 @@
           {"dates": ["2027-10-10", "2028-09-29"], "why": "The day before Yom Kippur", "source": "https://www.hebcal.com/holidays/yom-kippur"}
         ]
       },
-      "credit": "Timetable obtained from NJ TRANSIT; may not be real time"
+      "credit": "Timetable obtained from NJ TRANSIT; may not be real time",
+      "live": {"url": "https://raildata.njtransit.com/api/GTFSRT/getTripUpdates", "login": "njt-rail", "credit": "Data: NJ TRANSIT, may not be real time", "terms": "https://developer.njtransit.com/terms/"}
     },
     {
       "id": "njt-atlantic-city-line",
@@ -2373,7 +2374,8 @@
         "rule": "Bikes on any train, at any time.",
         "source": "https://www.njtransit.com/bikes"
       },
-      "credit": "Timetable obtained from NJ TRANSIT; may not be real time"
+      "credit": "Timetable obtained from NJ TRANSIT; may not be real time",
+      "live": {"url": "https://raildata.njtransit.com/api/GTFSRT/getTripUpdates", "login": "njt-rail", "credit": "Data: NJ TRANSIT, may not be real time", "terms": "https://developer.njtransit.com/terms/"}
     },
     {
       "id": "njt-river-line",
@@ -2398,7 +2400,8 @@
           {"days": ["weekday"], "from": "16:00", "to": "19:00", "except": ["01-01", "memorial-day", "07-04", "labor-day", "thanksgiving", "12-25"]}
         ]
       },
-      "credit": "Timetable obtained from NJ TRANSIT; may not be real time"
+      "credit": "Timetable obtained from NJ TRANSIT; may not be real time",
+      "live": {"url": "https://raildata.njtransit.com/api/GTFSRT/getTripUpdates", "login": "njt-rail", "credit": "Data: NJ TRANSIT, may not be real time", "terms": "https://developer.njtransit.com/terms/"}
     },
     {
       "id": "njt-bus",
@@ -2416,7 +2419,8 @@
         "rule": "Front rack or luggage bay; no rack into New York City.",
         "source": "https://www.njtransit.com/bikes"
       },
-      "credit": "Timetable obtained from NJ TRANSIT; may not be real time"
+      "credit": "Timetable obtained from NJ TRANSIT; may not be real time",
+      "live": {"url": "https://pcsdata.njtransit.com/api/GTFSG2/getTripUpdates", "login": "njt-bus", "credit": "Data: NJ TRANSIT, may not be real time", "terms": "https://developer.njtransit.com/terms/"}
     }
   ]
 }

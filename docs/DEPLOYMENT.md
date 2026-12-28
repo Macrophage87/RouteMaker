@@ -343,8 +343,8 @@ until `api` is recreated.
 
 **`MTA_BUS_API_KEY`, `NJTRANSIT_USERNAME`, `NJTRANSIT_PASSWORD`: rotate at the agency, then
 here, then `up -d api`.** The owner's key for New York's buses and account for NJ TRANSIT's live
-arrivals on a stop's card (core/live_arrivals.py). No system uses them until its area joins the
-map. Optional (empty, those cards say scheduled times), held by `api` alone and never logged. The
+arrivals on a stop's card (core/live_arrivals.py). New York's is not used until its area
+joins the map; NJ TRANSIT's is, from v0.54.0. Optional (empty, those cards say scheduled times), held by `api` alone and never logged. The
 MTA's key goes in the feed's address, the only way the MTA documents, over HTTPS. NJ TRANSIT's
 name and password are sent only to its login; the day's token is kept in the database, sealed
 under a subkey of `KEY_ENCRYPTION_KEY`, and stays in use after a rotation until it is refused or
