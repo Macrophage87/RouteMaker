@@ -260,6 +260,22 @@ def test_the_route_says_each_hazard_stretch_once_in_riding_order():
     assert route_hazards.along([(0, 5)], pieces, [()] * 5) == []
 
 
+def test_a_ferry_the_route_takes_is_said_with_no_hazard_column():
+    """Norfolk to Portsmouth was "ride the whole way", 12 min, at 2 am (2026-12-27)."""
+    from core import route_hazards
+    from core.routing import Piece
+
+    name = "Waterside, Norfolk - High Street, Portsmouth"
+    boat = Piece(2, -76.29, 36.84, 1100.0, names=(name,), use="ferry")
+    pieces = [_piece(1, 500.0, "Main Street"), boat, _piece(3, 400.0, "High Street")]
+    for kinds in ([(), (), ()], []):
+        (found,) = route_hazards.along([(0, 3)], pieces, kinds)
+        assert (found["from_m"], found["to_m"], found["kinds"]) == (500, 1600, ["ferry"])
+    assert found["text"] == (
+        f"Ferry on {name}, 0.3 to 1.0 mi (0.5 to 1.6 km): check its times, fare and bike rules."
+    )
+
+
 def test_a_walk_between_legs_counts_toward_the_distance():
     from core import route_hazards
 

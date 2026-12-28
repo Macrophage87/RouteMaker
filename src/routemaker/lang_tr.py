@@ -88,6 +88,8 @@ CATALOG: dict[str, str] = {
     "Cobblestones": "Parke taşı",
     "Rails in the road": "Yoldaki raylar",
     "Shared with ATVs and dirt bikes": "ATV ve arazi motosikletleriyle ortak",
+    "Ferry": "Feribot",
+    "check its times, fare and bike rules": "saatlerine, ücretine ve bisiklet kurallarına bakın",
     "a trail permit may be required": "patika izni gerekebilir",
     "bumpy, and slippery when wet": "sarsıntılı ve ıslakken kaygan",
     "cross them square on, a wheel can drop into the groove": "rayları dik açıyla geçin, tekerlek oluğa düşebilir",

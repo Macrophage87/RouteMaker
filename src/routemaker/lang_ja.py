@@ -88,6 +88,8 @@ CATALOG: dict[str, str] = {
     "Cobblestones": "石畳",
     "Rails in the road": "路面のレール",
     "Shared with ATVs and dirt bikes": "ATVやオフロードバイクと共用",
+    "Ferry": "フェリー",
+    "check its times, fare and bike rules": "時刻、運賃、自転車の規則を確認してください",
     "a trail permit may be required": "トレイルの許可証が必要な場合があります",
     "bumpy, and slippery when wet": "でこぼこで、濡れると滑りやすい",
     "cross them square on, a wheel can drop into the groove": "直角に渡ってください。車輪が溝に落ちることがあります",

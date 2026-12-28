@@ -110,6 +110,8 @@ ES: dict[str, str] = {
     "Cobblestones": "Adoquines",
     "Rails in the road": "Rieles en la calle",
     "Shared with ATVs and dirt bikes": "Compartido con ATV y motos de tierra",
+    "Ferry": "Ferry",
+    "check its times, fare and bike rules": "consulte horarios, tarifa y reglas para bicicletas",
     "a trail permit may be required": "puede requerirse un permiso para el sendero",
     "bumpy, and slippery when wet": "irregulares y resbaladizos cuando están mojados",
     "cross them square on, a wheel can drop into the groove": (

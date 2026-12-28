@@ -309,6 +309,11 @@ def _month(number: int) -> str:
     return months[number - 1]
 
 
+# A timetable that has ended is said with a trip that starts or ends within this of one of its
+# stops: as far as a station is walked to (`WALK_TO_STATION_M`).
+SAID_NEAR_M = 1609.0
+
+
 def day_said(day: date) -> str:
     """A date as a note says it, in the language in force: "July 4"."""
     return t("{month} {number}", month=_month(day.month), number=day.day)
@@ -672,6 +677,12 @@ class Schedule:
     def note(self) -> str:
         """`said`, in the language in force; "" for none."""
         return " ".join(words() for words in self.said)
+
+    def note_by(self, *points: LonLat) -> str:
+        """`note`, without a system that has ended and has no stop near any of `points`: a trip
+        inside DC said that three bus systems of Pennsylvania were not planned."""
+        said = (w for w in self.said if (by := getattr(w, "by", None)) is None or by(points))
+        return " ".join(words() for words in said)
 
     def active(self, day: date) -> frozenset[int]:
         """The services running on the service day `day`."""
@@ -1207,17 +1218,26 @@ def _without(schedule: Schedule, gone: frozenset[int], ended: frozenset[int]) ->
         trimmed = _listed_without(schedule, kept, rest)
     if METRO_SYSTEM not in kept_ids:
         trimmed = with_typical_metro(trimmed)
-    trimmed.said = tuple(
-        partial(ended_words, s.name, s.last_day)
-        for s in schedule.systems
-        if s.index in ended and s.id not in kept_ids
-    )
+    said = []
+    for system in schedule.systems:
+        if system.index in ended and system.id not in kept_ids:
+            words = partial(ended_words, system.name, system.last_day)
+            words.by = partial(_stops_by, schedule, system.index)
+            said.append(words)
+    trimmed.said = tuple(said)
     for old in [k for k, v in _trimmed.items() if v[0] is not schedule]:
         del _trimmed[old]
     while len(_trimmed) >= TRIMMED_KEPT:
         del _trimmed[next(iter(_trimmed))]
     _trimmed[key] = (schedule, trimmed)
     return trimmed
+
+
+def _stops_by(schedule: Schedule, system: int, points: Iterable[LonLat]) -> bool:
+    """Whether `system` has a stop within `SAID_NEAR_M` of any of `points`."""
+    return any(
+        stop.system == system for point in points for _m, stop in schedule.near(point, SAID_NEAR_M)
+    )
 
 
 def _packed_without(schedule: Schedule, kept: list[System], rest: tuple) -> Schedule:
@@ -2487,10 +2507,22 @@ class _Day:
                     runs = pattern.runs_at(trips[0][1])
                 ride = float(max(0, runs[later] - runs[pos]))
                 groups.setdefault(to, []).append((deps, ride, pattern, pos, later))
-        out = {
-            to: _hop(minute, entries, schedule.systems[schedule.stops[to].system].typical)
-            for to, entries in groups.items()
-        }
+
+        def ran(entries, since: float) -> bool:
+            for _deps, _ride, pattern, pos, _later in entries:
+                left = (pattern.index, pos, since)
+                if left not in before:
+                    trips = self.trips_from(pattern, pos, since)
+                    before[left] = bool(trips) and trips[0][0] < minute
+                if before[left]:
+                    return True
+            return False
+
+        before: dict[tuple, bool] = {}
+        out = {}
+        for to, entries in groups.items():
+            system = schedule.systems[schedule.stops[to].system]
+            out[to] = _hop(minute, entries, system.typical, system.mode == RAIL, ran)
         self._cache[key] = (patterns, targets, out)
         return out
 
@@ -2584,9 +2616,23 @@ def _expected_ride(entries, times) -> float:
     return sum(w * e[1] for w, e in zip(weights, entries, strict=True)) / total
 
 
-def _hop(minute: float, entries, typical: bool = False) -> Hop:
+def _hop(
+    minute: float,
+    entries,
+    typical: bool = False,
+    timed: bool = False,
+    ran: Callable[[list, float], bool] = lambda _entries, _since: True,
+) -> Hop:
     """The ride to one stop from the patterns that go there, the quickest door to door taken.
     On Metro's typical timetable the wait is always `typical_wait_min`, never a departure.
+
+    `timed`: commuter rail, whose trains are met by the timetable however many lines share the
+    track: SEPTA's at Jefferson came out at a 2 min wait, half the mean gap of its lines, when the
+    next was 4 min off, so changing to it beat the direct train it was.
+
+    `ran(entries, since)`: whether any of them left between `since` and `minute`. Where none did,
+    the first is the day's first, and is waited for: half an interval of a service not yet
+    started promised a 5:59 am train at a station whose first is 6:04.
 
     A frequent service's wait is half the headway of every pattern it merges, so its ride is
     what boarding the first to come gives: their rides weighted by their departures. It was the
@@ -2595,12 +2641,29 @@ def _hop(minute: float, entries, typical: bool = False) -> Hop:
     than either bus (hunt M3). Each quicker set of patterns alone (`_ride_groups`) is a
     strategy too, frequent or waited for at its next departure, and the quickest is taken:
     waiting for the S9 (6 + 12 min) beats boarding the first bus (3 + about 21)."""
+
+    def interval(group, times) -> float:
+        every = math.inf if timed else running_headway(minute, times)
+        return every if every == math.inf or started(group, times, every) else math.inf
+
+    def started(group, times, every: float) -> bool:
+        # One within half an interval is caught in the wait counted.
+        return times[0] - minute <= every / 2.0 or ran(group, minute - every - 1.0)
+
+    def typical_wait(group, times) -> tuple[float, float | None, float | None]:
+        """`typical_wait_min`, and `typical_first`."""
+        wait, gap = typical_wait_min(minute, times)
+        first = typical_first(minute, times)
+        if first is None and gap is not None and not started(group, times, gap):
+            wait, first = times[0] - minute, times[0]
+        return wait, gap, first
+
     best = None
     for group in _ride_groups(entries):
         times = sorted(t for deps, *_rest in group for t in deps)
-        every = running_headway(minute, times)
+        every = interval(group, times)
         if typical or every <= FREQUENT_MIN:
-            wait = typical_wait_min(minute, times)[0] if typical else every / 2.0
+            wait = typical_wait(group, times)[0] if typical else every / 2.0
             cost = wait + _expected_ride(group, times) / 60.0
         else:
             cost = min(e[0][0] + e[1] / 60.0 for e in group) - minute
@@ -2611,12 +2674,11 @@ def _hop(minute: float, entries, typical: bool = False) -> Hop:
     first = min(entries, key=lambda e: (e[0][0] + e[1] / 60.0, e[2].index))
     deps, ride, pattern, pos, later = first
     path = pattern.stops[pos : later + 1]
-    every = running_headway(minute, times)
+    every = interval(entries, times)
     if typical or every <= FREQUENT_MIN:
         routes = tuple(sorted({e[2].route for e in entries}))
         ride = _expected_ride(entries, times)
-        wait, gap = typical_wait_min(minute, times) if typical else (every / 2.0, every)
-        first = typical_first(minute, times) if typical else None
+        wait, gap, first = typical_wait(entries, times) if typical else (every / 2.0, every, None)
         return Hop(
             wait * 60.0,
             ride,
@@ -3643,16 +3705,21 @@ def _idle(day: _Day, moments: list[Moment], stops) -> list[str]:
         if any(_runs(other, found) for other in others):
             continue
         system = schedule.systems[system_index]
+
+        def line(system_index=system_index, route=route, found=found) -> list[Pattern]:
+            """The line's patterns at any stop of those found, not only at the stops tried."""
+            along = {p for f in found for stop in f.stops for p, _pos in schedule.at_stop[stop]}
+            patterns = map(schedule.patterns.__getitem__, sorted(along))
+            return [p for p in patterns if p.system == system_index and p.route == route]
+
         services = {s for p in found for s in p.trips}
         name = system.route_name(route)
         # After midnight a line that runs on the new date is not "no weekend service": it is
         # out of its hours (`closed_stations`' rule).
         if not services & running:
             # Weekends, NJ TRANSIT's Raritan Valley Line runs, but not to New York: a line with
-            # trains at its other stops is not said to have none.
-            along = {p for f in found for stop in f.stops for p, _pos in schedule.at_stop[stop]}
-            line = (p for p in map(schedule.patterns.__getitem__, along) if p.route == route)
-            if any(p.system == system_index and running & p.trips.keys() for p in line):
+            # trains elsewhere is not said to have none.
+            if any(running & p.trips.keys() for p in line()):
                 continue
             if moment.holiday:
                 notes.append(f"{name}: no holiday service.")
@@ -3664,7 +3731,10 @@ def _idle(day: _Day, moments: list[Moment], stops) -> list[str]:
         on_foot = _Day(schedule, moment, bike=False)
         on_foot.max_wait_min = day.max_wait_min
         if not _runs(on_foot, found):
-            notes.append(f"{name}: no service at this time.")
+            # SEPTA's Lansdale Line was said to have none at 8 am, five trains in the hour: only
+            # its few longer runs called at the stops tried.
+            if not _runs(on_foot, line()):
+                notes.append(f"{name}: no service at this time.")
         elif day.blackout and system.id == METRO_SYSTEM:
             continue  # said once, by the blackout note
         elif day.bike and not _runs(day, found):
@@ -4343,8 +4413,8 @@ def plan_bike(
                     )
                 )
         notes += _idle(day, moments, near_start + more_start + near_end + more_end)
-    if schedule.note:
-        notes.append(schedule.note)
+    if note := schedule.note_by(start, end):
+        notes.append(note)
     return Plan(
         presets.BIKE_TRANSIT,
         _ranked(direct, found, hops=hops, parked=parked, asked=_asked_for(schedule, asked)),
@@ -4571,8 +4641,8 @@ def plan_bikeshare(
         if not found and not hops:
             notes.append(no_transit_words())
         notes += _idle(day, moments, near_start + more_start + near_end + more_end)
-    if schedule.note:
-        notes.append(schedule.note)
+    if note := schedule.note_by(start, end):
+        notes.append(note)
     # Walking the whole way: decided on the straight line's estimate (no router call where it
     # is plainly out), then walked by the router for its time and line.
     others = [o for o in (direct, *found, *hops) if o is not None]
@@ -4653,8 +4723,8 @@ def plan_walk_transit(schedule, start, end, when: datetime, services: Services) 
         if not found:
             notes.append(no_transit_words())
         notes += _idle(day, moments, near_start + more_start + near_end + more_end)
-    if schedule.note:
-        notes.append(schedule.note)
+    if note := schedule.note_by(start, end):
+        notes.append(note)
     walk = None
     if walk_offered(start, end, walk_s(start, end), found) or (
         not found and _distance(start, end) <= WALK_FALLBACK_M

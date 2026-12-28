@@ -2363,7 +2363,7 @@ class DescriptionEntryOut(Schema):
             "(OWNER-DECISIONS 275); null where that is `text`."
         ),
     )
-    kinds: list[Literal["cobbles", "rails", "atv"]] | None = Field(
+    kinds: list[Literal["cobbles", "rails", "atv", "ferry"]] | None = Field(
         default=None,
         description='On a "hazard": what it is, for the ride to word itself; null elsewhere.',
     )
@@ -2985,12 +2985,12 @@ class MassHazardSpanOut(Schema):
 
 class RoadHazardSpanOut(Schema):
     """A known hazard the route rides (v0.10.0; `core.route_hazards`): cobblestones or rails
-    in the road, or a trail shared with ATVs and dirt bikes (`atv`), in whole metres along the
-    traced route as `stress_spans` are measured."""
+    in the road, a trail shared with ATVs and dirt bikes (`atv`), or a ferry, in whole metres
+    along the traced route as `stress_spans` are measured."""
 
     from_m: int
     to_m: int
-    kinds: list[Literal["cobbles", "rails", "atv"]]
+    kinds: list[Literal["cobbles", "rails", "atv", "ferry"]]
     road: str
     text: str = Field(description="One plain sentence, US units first with the metric once.")
 
@@ -3777,7 +3777,7 @@ class RouteBody(Schema):
     # A Mass Ride's road capacity for its ride size and its corkers. Additive: null on every
     # other ride type.
     mass_capacity: MassCapacityOut | None = None
-    # The known hazards it rides (v0.10.0; cobbles, rails, ATV trails), in riding order.
+    # The known hazards it rides (v0.10.0; cobbles, rails, ATV trails, ferries), in riding order.
     # Additive: empty where it rides none or the table predates them.
     road_hazards: list[RoadHazardSpanOut] | None = None
     # The scenic designations it rides (v0.12.3; rustic roads, byways, the East Coast

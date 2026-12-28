@@ -88,6 +88,8 @@ CATALOG: dict[str, str] = {
     "Cobblestones": "ډبرین فرش",
     "Rails in the road": "په سړک کې پټلۍ",
     "Shared with ATVs and dirt bikes": "له ATV او غرنیو موټرسایکلونو سره شریک",
+    "Ferry": "فېري",
+    "check its times, fare and bike rules": "مهالوېش، کرایه او د بایسکل قواعد یې وګورئ",
     "a trail permit may be required": "ښايي د لارې جواز ته اړتیا وي",
     "bumpy, and slippery when wet": "ټکان لرونکی، او لوند وي نو ښوییدونکی",
     "cross them square on, a wheel can drop into the groove": "په سمه زاویه ترې تېر شئ، څرخ کېدای شي په چاوده کې ولوېږي",

@@ -246,9 +246,36 @@ def test_before_a_frequent_services_first_departure_the_wait_is_until_it() -> No
     assert early.later[:2] == (6 * 60 + 12, 6 * 60 + 24)
     leg = transit._transit_leg(buses, early, False, False, date(2026, 11, 4))
     assert leg.words().startswith("Board bus S2 at 6:00 am scheduled")
-    # Within one interval of the first bus, and all day after it, a rider just turns up.
-    for minute in (5 * 60 + 50, 6 * 60 + 1, 12 * 60):
+    # Once a bus has left, or one is within half an interval, a rider just turns up.
+    for minute in (5 * 60 + 55, 6 * 60 + 1, 12 * 60):
         assert hop(minute).frequent and hop(minute).wait_s == 6 * 60, minute
+    # A bit before the first, half an interval is a bus that does not run (Stephen's panel,
+    # 2026-12-27: a 5:59 am train from a station whose first is 6:04).
+    before = hop(5 * 60 + 50)
+    assert not before.frequent and (before.depart, before.wait_s) == (6 * 60, 10 * 60)
+
+
+def test_metros_typical_first_train_is_waited_for_in_full() -> None:
+    class P:
+        index, route, system, stops = 0, "Orange Line", 0, (1, 2)
+
+    entries = [([364.0, 378.0, 392.0, 406.0], 600.0, P(), 0, 1)]
+    hop = transit._hop(352.0, entries, True, ran=lambda _entries, _since: False)
+    assert (hop.wait_s, hop.first, hop.every) == (12 * 60, 364, 14)
+    hop = transit._hop(352.0, entries, True)
+    assert (hop.wait_s, hop.first) == (7 * 60, None)
+
+
+def test_commuter_rail_is_met_by_its_timetable_however_many_lines_share_the_track() -> None:
+    """SEPTA at Jefferson: four trains in 12 min are not "every 4 min; about 2 min wait"."""
+
+    class P:
+        index, route, system, stops = 0, "Paoli/Thorndale Line", 0, (1, 2)
+
+    entries = [([487.0, 491.0, 495.0, 499.0], 600.0, P(), 0, 1)]
+    assert transit._hop(483.0, entries).wait_s == 2 * 60
+    hop = transit._hop(483.0, entries, timed=True)
+    assert not hop.frequent and (hop.depart, hop.wait_s) == (487, 4 * 60)
 
 
 def test_frequent_means_every_gap_short_over_three_or_four_departures() -> None:
@@ -2585,6 +2612,9 @@ def test_a_system_whose_feed_ends_inside_the_window_is_left_out_after_it_not_clo
     plan = plan_bike(after, NOMA, BALTIMORE, at(2026, 10, 21, 12, 0))
     assert not any(leg.system == "MARC" for o in plan.options for leg in transit_legs(o))
     assert after.note in plan.notes
+    # Said of a trip near its stops alone.
+    assert after.note_by(NOMA, [-80.0, 40.44]) == after.note
+    assert after.note_by([-80.0, 40.44], [-79.95, 40.44]) == ""
 
     assert "MARC's timetable runs out on 2026-10-20, 3 day(s) left" in transit.schedule_alert(
         path, date(2026, 10, 18)

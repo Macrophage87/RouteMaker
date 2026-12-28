@@ -88,6 +88,8 @@ CATALOG: dict[str, str] = {
     "Cobblestones": "পাথরের মেঝে",
     "Rails in the road": "রাস্তায় রেললাইন",
     "Shared with ATVs and dirt bikes": "ATV ও ডার্ট বাইকের সাথে ভাগ করা",
+    "Ferry": "ফেরি",
+    "check its times, fare and bike rules": "সময়সূচি, ভাড়া ও সাইকেলের নিয়ম দেখে নিন",
     "a trail permit may be required": "ট্রেইলের অনুমতিপত্র লাগতে পারে",
     "bumpy, and slippery when wet": "এবড়োখেবড়ো, আর ভেজা থাকলে পিছল",
     "cross them square on, a wheel can drop into the groove": "সোজা আড়াআড়ি পার হন, চাকা খাঁজে পড়ে যেতে পারে",

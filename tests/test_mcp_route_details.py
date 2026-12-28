@@ -534,6 +534,63 @@ def test_a_match_in_the_town_typed_after_the_comma_comes_first() -> None:
     assert chosen is old_town and others == [wiehle]
 
 
+def _found(name: str, label: str, lon: float, lat: float, kind: str = "house") -> dict:
+    return {"name": name, "label": label, "lon": lon, "lat": lat, "kind": kind}
+
+
+HADDONFIELD = (-75.037671, 39.891502)
+
+
+def test_a_town_typed_with_its_state_is_taken_however_far() -> None:
+    """The place search's own answers (2026-12-27): "Absecon, NJ" from Haddonfield was taken as a
+    street in East Greenwich Township, and "Haddonfield, NJ" from Absecon was asked back."""
+    town = _found("Absecon", "Absecon, Atlantic, New Jersey", -74.495708, 39.42845, "city")
+    office = _found("Absecon", "Absecon, Atlantic, New Jersey", -74.501592, 39.423972)
+    court = _found(
+        "Absecon Court",
+        "Absecon Court, East Greenwich Township, Gloucester",
+        -75.230663,
+        39.814515,
+        "street",
+    )
+    for text in ("Absecon, NJ", "Absecon NJ", "absecon, new jersey"):
+        chosen, others = mcp.pick_place(text, [town, office, court], [HADDONFIELD])
+        assert chosen is town and others == [court], text
+    # With no state, or another's, it may be the street near the route.
+    for text in ("Absecon", "Absecon, PA"):
+        assert mcp.pick_place(text, [town, office, court], [HADDONFIELD])[0] is court, text
+    home = _found("Haddonfield", "Haddonfield, Camden, New Jersey", *HADDONFIELD, "city")
+    road = _found(
+        "Haddonfield Berlin Road",
+        "Haddonfield Berlin Road, Voorhees Township, Camden",
+        -74.946298,
+        39.815916,
+        "street",
+    )
+    assert mcp.pick_place("Haddonfield, NJ", [home, road], [(-74.5016, 39.424)])[0] is home
+    # West Virginia is not Virginia.
+    there = _found("Union", "Union, Monroe, West Virginia", -80.54, 37.59, "city")
+    assert mcp.named_town("Union, WV", [there]) == [there]
+    assert mcp.named_town("Union, VA", [there]) == []
+
+
+def test_the_place_named_every_word_typed_comes_before_a_nearer_one_named_some() -> None:
+    """ "Fredericksburg Amtrak Station" on a trip to Crystal City was the Amtrak Police in DC."""
+    station = _found(
+        "Fredericksburg Amtrak",
+        "Fredericksburg Amtrak, Battlefield Industrial Park, Darbytown",
+        -77.456933,
+        38.298433,
+    )
+    police = _found("Amtrak Police", "Amtrak Police, Near Northeast, NoMa", -77.006575, 38.898252)
+    crystal_city = [(-77.0502, 38.8462)]
+    chosen, others = mcp.pick_place(
+        "Fredericksburg Amtrak Station", [station, police], crystal_city
+    )
+    assert chosen is station and others == [police]
+    assert mcp.pick_place("Amtrak Station", [station, police], crystal_city)[0] is police
+
+
 def test_a_town_that_is_found_nearest_is_still_taken() -> None:
     """The control: "Laurel, MD" from Columbia Mall, the town first in the search."""
     laurel = {**LEESBURG, "name": "Laurel", "label": "Laurel, Prince George's County, Maryland"}
