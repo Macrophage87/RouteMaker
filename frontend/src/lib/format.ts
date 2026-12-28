@@ -237,6 +237,14 @@ export function formatDistance(metres: number): string {
   return both(`${milesFigure(metres)} mi`, `${kmFigure(metres)} km`);
 }
 
+/** A distance in space, "36 million mi (57.9 million km)" (lib/planetWalk.ts). */
+export function formatSpaceMiles(miles: number): string {
+  // Pashto has no words for these in Intl ("2.8G"): all the digits.
+  const words = locale().startsWith("ps") ? {} : ({ notation: "compact", compactDisplay: "long" } as const);
+  const say = new Intl.NumberFormat(locale(), { ...words, maximumSignificantDigits: 3 });
+  return both(`${say.format(miles)} mi`, `${say.format((miles * METRES_PER_MILE) / 1000)} km`);
+}
+
 /**
  * The rider's first unit alone, "4.7 mi" (or "7.6 km" in metric mode); below a tenth of a mile "500 ft" ("150 m"). For
  * Ride mode's To stop and To the end rows, which stay one line each on a phone with large text (Stephen 2026-11-30:

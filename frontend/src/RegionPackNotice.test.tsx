@@ -1,4 +1,4 @@
-// Go and Plan's "Map for no signal is out of date", as the rider sees it (rendered, not read as source). The owner,
+// Go and Plan's "Fallback map is out of date", as the rider sees it (rendered, not read as source). The owner,
 // 2026-12-20: "We should automatically update over wifi, or at least prompt for an update if out of date".
 import { beforeEach, test } from "node:test";
 import assert from "node:assert/strict";
@@ -74,7 +74,7 @@ test("on mobile data the rider is asked; Update downloads it and the notice goes
   const screen = await render(<RegionPackNotice fetcher={server} store={store} />);
   await act(async () => void (await refreshKeptPacks(server, store, NOW, { type: "cellular" }, true)));
   assert.deepEqual(asked, ["/api/offline/packs?preset=default"], "nothing downloaded by itself");
-  assert.match(screen.text(), /Map for no signal is out of date/);
+  assert.match(screen.text(), /Fallback map is out of date/);
   const status = screen.container.ownerDocument.querySelector('[role="status"]');
   assert.match(status?.textContent ?? "", /out of date/, "said politely, not as an alert");
   const update = screen.button("Update (32 MB)");
@@ -111,7 +111,7 @@ test("Close keeps it away for that map, and it comes back for the next one", asy
   // A newer map is built: asked again.
   build = "20261227T000000Z";
   await act(async () => void (await refreshKeptPacks(server, memoryStore(), NOW + 2 * PACK_ASK_EVERY_MS, { type: "cellular" }, true)));
-  assert.match(screen.text(), /Map for no signal is out of date/);
+  assert.match(screen.text(), /Fallback map is out of date/);
   assert.ok(screen.button("Update (32 MB)"));
 });
 
@@ -126,7 +126,7 @@ test("the maps along the rider's rides out of date: asked once, and Update bring
   now.list = squareListing(newer, [], "20270101T000000Z");
   await refreshKeptPacks(now.fetcher, store, NOW, { type: "cellular" }, true);
   const screen = await render(<RegionPackNotice fetcher={now.fetcher} store={store} />);
-  assert.match(screen.text(), /Map for no signal is out of date/);
+  assert.match(screen.text(), /Fallback map is out of date/);
   await click(screen.button(/^Update/));
   await settle();
   assert.doesNotMatch(screen.text(), /out of date/);

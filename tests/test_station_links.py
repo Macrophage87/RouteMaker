@@ -151,7 +151,7 @@ def test_the_rebuild_opens_station_links_and_closes_the_escalator():
     result = tc.closures(ways, {}, [])
     assert result.reasons.get(8) == sl.ESCALATOR
     tc.add_sidewalk_rides(result, ways)
-    tc.add_station_links(result, ways, [ELEVATOR])
+    tc.add_station_links(result, ways, [ELEVATOR], [])
     assert {1, 2, 4} <= result.walk_links
     assert {1, 2, 4} <= result.walk_bike, "the directions say walk your bike here"
     assert not ({1, 2, 4} & set(result.reasons))
@@ -279,3 +279,59 @@ def test_a_walk_starts_in_reach_in_northern_maine_too():
     for i in range(50):
         here = (-68.0 + i * 0.00007, lat)
         assert sl._Grid([(here[0] + step, lat)]).near(here, sl.SEED_M), here
+
+
+# --- Ferry docks (the owner, 2026-12-27, "Yes, turn it into a walk") -------------------------
+
+DOCK = at(0.0, 0.0)
+
+
+def tangier(dock_tags=None, dock_m: float = 34.0):
+    """Tangier's dock: a footway with no bicycle tag from the ferry's end to a street, and a
+    footway beside the landing that the ferry does not join."""
+    return [
+        placed(1, dock_tags or FOOTWAY, [(0.0, 0.0), (dock_m, 0.0)]),
+        placed(2, {"highway": "residential"}, [(dock_m, -100.0), (dock_m, 0.0), (dock_m, 100.0)]),
+        placed(3, FOOTWAY, [(0.0, 10.0), (dock_m, 100.0)]),
+    ]
+
+
+def test_a_dock_is_walked_to_the_street_and_no_footway_beside_it():
+    assert set(sl.dock_links(tangier(), [DOCK])) == {1}
+    assert sl.dock_links(tangier(), []) == {}
+
+
+def test_a_pier_may_be_longer_than_a_stations_footway_but_not_past_the_walk():
+    assert set(sl.dock_links(tangier(dock_m=227.0), [DOCK])) == {1}, "Fort Mott's pier"
+    assert sl.dock_links(tangier(dock_m=260.0), [DOCK]) == {}
+
+
+def test_a_dock_closed_to_people_or_to_bicycles_stays_closed():
+    for tags in ({"bicycle": "no"}, {"access": "private"}, {"foot": "no"}):
+        assert sl.dock_links(tangier({**FOOTWAY, **tags}), [DOCK]) == {}, tags
+    assert sl.dock_links(tangier(), [DOCK], closed={1}) == {}
+
+
+def test_only_a_ferry_tagged_for_bicycles_has_a_dock_to_walk():
+    assert sl.takes_bikes({"route": "ferry", "bicycle": "yes"})
+    assert not sl.takes_bikes({"route": "ferry"})
+    assert not sl.takes_bikes({"route": "ferry", "bicycle": "no"})
+    assert not sl.takes_bikes({"route": "bicycle", "bicycle": "yes"})
+
+
+def test_the_rebuild_walks_the_dock():
+    ways = [way(*w) for w in tangier()]
+    result = tc.closures(ways, {}, [])
+    tc.add_sidewalk_rides(result, ways)
+    tc.add_station_links(result, ways, [], [DOCK])
+    assert result.walk_links == {1} and 1 in result.walk_bike
+    assert 1 not in result.sidewalk_rides
+
+
+def test_a_sidewalk_already_ridden_to_a_ferry_stays_ridden():
+    ways = [way(*w) for w in tangier({**FOOTWAY, "footway": "sidewalk"})]
+    result = tc.closures(ways, {}, [])
+    tc.add_sidewalk_rides(result, ways)
+    assert 1 in result.sidewalk_rides
+    tc.add_station_links(result, ways, [], [DOCK])
+    assert 1 in result.sidewalk_rides and not result.walk_links

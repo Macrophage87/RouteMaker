@@ -161,10 +161,11 @@ class TestSearch:
     def test_every_search_is_fenced_to_the_coverage_box(self, client, photon) -> None:
         fake = photon(answer())
         get(client, SEARCH, q="Union Station")
-        ((path, params),) = fake.calls
-        assert path == "/api"
         west, south, east, north = settings.COVERAGE_BBOX
-        assert [float(x) for x in params["bbox"].split(",")] == [west, south, east, north]
+        assert len(fake.calls) == 2  # the words, then the stations so named
+        for path, params in fake.calls:
+            assert path == "/api"
+            assert [float(x) for x in params["bbox"].split(",")] == [west, south, east, north]
 
     def test_a_result_outside_the_box_is_dropped(self, client, photon) -> None:
         photon(answer(feature(*OUTSIDE, name="Union Station", type="other"), LINCOLN))
@@ -670,7 +671,8 @@ class TestSearch:
     ) -> None:
         fake = photon(answer())
         assert get(client, SEARCH, q=q).json()["results"] == []
-        assert len(fake.calls) == 1
+        # A station typed is asked for by its tag as well.
+        assert len([params for _path, params in fake.calls if "osm_tag" not in params]) == 1
 
     @pytest.mark.parametrize(
         ("typed", "split"),
@@ -1931,6 +1933,50 @@ class TestStations:
         assert "railway:station" in calls[1]["osm_tag"]
         assert calls[1]["lat"] == 38.97
 
+    def test_a_train_station_is_found_though_photon_has_nothing_by_those_words(
+        self, monkeypatch
+    ) -> None:
+        """The owner, 2026-12-27: "fix the search data then". The stations were there; "train",
+        "light rail" and a state typed with "station" were not in their names."""
+
+        def station(name):
+            tags = dict(osm_type="N", osm_key="railway", osm_value="station")
+            return feature(-77.0, 38.9 + len(name) / 100, name=name, type="house", **tags)
+
+        asked: list[str] = []
+
+        def fake(path: str, params: dict) -> dict:
+            if "osm_tag" not in params:
+                return answer()
+            asked.append(params["q"])
+            return answer(station("Trenton Transit Center"), station("Trenton"), station("Ewing"))
+
+        monkeypatch.setattr(geocode, "_get", fake)
+        found = geocode.search("Trenton, NJ train station", limit=6, lang="en")
+        assert asked == ["Trenton, New Jersey"]
+        assert [row["name"] for row in found] == ["Trenton", "Trenton Transit Center"]
+
+    def test_a_station_found_with_its_town_goes_first_and_a_town_so_named_stays(
+        self, monkeypatch
+    ) -> None:
+        def row(name, key, value):
+            tags = dict(osm_type="N", osm_key=key, osm_value=value)
+            return feature(-77.0, 38.9 + len(value) / 100, name=name, type="house", **tags)
+
+        both = answer(row("Exton", "place", "town"), row("Exton", "railway", "station"))
+        monkeypatch.setattr(geocode, "_get", lambda _path, _params: both)
+        found = geocode.search("Exton, PA station", limit=6, lang="en")
+        assert [r["osm_value"] for r in found] == ["station", "town"]
+
+        def fairfax(_path, params):
+            if "osm_tag" in params:
+                return answer(row("Fairfax-GMU", "railway", "station"))
+            return answer(row("Fairfax Station", "place", "hamlet"))
+
+        monkeypatch.setattr(geocode, "_get", fairfax)
+        found = geocode.search("Fairfax Station, VA", limit=6, lang="en")
+        assert [r["name"] for r in found] == ["Fairfax Station"]
+
     def test_no_second_ask_when_the_station_is_there(self, monkeypatch) -> None:
         station = feature(
             -77.0074,
@@ -2014,12 +2060,33 @@ class TestStations:
     @pytest.mark.parametrize(
         ("typed", "part"),
         [
-            ("Takoma Metro", "Takoma"),
-            ("Union station", "Union"),
+            ("Takoma Metro", ("Takoma", None)),
+            ("Union station", ("Union", None)),
+            ("Exton, PA station", ("Exton", "Pennsylvania")),
+            ("Exton train station", ("Exton", None)),
+            ("Exton train station, Pennsylvania", ("Exton", "Pennsylvania")),
+            ("Aberdeen Amtrak", ("Aberdeen", None)),
+            ("Burlington Towne Centre Light Rail Station", ("Burlington Towne Centre", None)),
+            ("Timonium light rail", ("Timonium", None)),
+            ("Union, WV station", ("Union", "West Virginia")),
+            ("Burke Rail", None),
+            ("Train station", None),
+            ("Exton Police Station", None),
+            ("Amtrak", None),
+            ("light rail", None),
+            ("light rail station, MD", None),
+            ("Metro station", None),
+            ("West Virginia station", None),
+            ("Union Station, Washington, DC 20002", ("Union", None)),
+            ("Union Station, D.C.", ("Union", None)),
+            ("Takoma Metro, Takoma Park, MD", ("Takoma", None)),
+            ("Shake Shack, Union Station", None),
+            ("Union Station Drive NE", None),
+            ("Laurel Station Road", None),
             ("Main St stop", None),
             ("Metro", None),
             ("Takoma", None),
-            ("Silver Spring Metro, MD", "Silver Spring"),
+            ("Silver Spring Metro, MD", ("Silver Spring", "Maryland")),
         ],
     )
     def test_station_part(self, typed, part) -> None:

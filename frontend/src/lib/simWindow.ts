@@ -13,6 +13,8 @@ import type { LeftRide } from "./rideResume.ts";
 import type { RideGeoEnv } from "./rideWatch.ts";
 import type { RideFix, RideModel } from "./navigate.ts";
 import type { RouteNote } from "./routeNotes.ts";
+import type { RideTrip } from "./rideTrip.ts";
+import type { TransitStep } from "./api.ts";
 
 /** The window's name: a second press uses the same window. */
 const NAME = "routemaker-simulated-ride";
@@ -20,6 +22,26 @@ const NAME = "routemaker-simulated-ride";
 const WIDTH = 430;
 const HEIGHT = 930;
 const HANDED = "routemakerSimulatedRide";
+
+/** What Ride mode rides, as it has it: `of` is one for each ride screen, a new one a new ride. */
+export interface SimJourney {
+  of: object;
+  model: RideModel;
+  trip: RideTrip | null;
+  /** The plan's steps, none on a plain route. */
+  steps: readonly TransitStep[];
+  run: boolean;
+}
+
+/** Next step rides the way there in one go, its fixes given as ever. */
+export interface RideHooks {
+  /** It begins: nothing is said till it lands. */
+  skip(): void;
+  /** Ride mode's own timer, as it would run on the way. */
+  tick(now: number): void;
+  /** There, just before the fix that says so: `atM` along the line, null off it. */
+  land(atM: number | null, fix: RideFix): void;
+}
 
 /** A simulated ride under way, as App and Ride mode see it. */
 export interface SimRide {
@@ -29,12 +51,14 @@ export interface SimRide {
   names: readonly { point: LonLat; name: string; label: string }[];
   /** In place of the browser's location, which is never read. */
   env: RideGeoEnv;
-  /** The label, with Pause and Next turn till the ride has arrived. */
-  bar(arrived: boolean): ReactNode;
-  /** Ride mode's line, at the start and after each re-route: ridden from here on. */
-  follow(model: RideModel): void;
-  /** Ride mode's answer to Next turn: the ride placed `atM` along its line. */
-  onJump: ((atM: number, fix: RideFix) => void) | null;
+  /** The label, with Pause and Next step till the trip is `over`. */
+  bar(over: boolean): ReactNode;
+  /** Ride mode's trip, at the start and after each re-route: ridden from here on. */
+  follow(journey: SimJourney): void;
+  /** The ride screen waits for the rider to choose: they stand meanwhile. */
+  hold(held: boolean): void;
+  /** Ride mode's part in Next step. */
+  hooks: RideHooks | null;
   /** Closes the window; where the ride is in the planner's own window, gives the page back its location, network and storage. */
   end(): void;
 }

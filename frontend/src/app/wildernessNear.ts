@@ -1,12 +1,15 @@
-// Two layers in every mode whose code and data wait until the view first needs them; only these checks are in the first
+// Four layers in every mode whose code and data wait until the view first needs them; only these checks are in the first
 // load. The Wilderness areas (app/WildernessOverlay.ts) wait until the view reaches one, so a DC or Baltimore rider never
-// downloads the 103 KB file; the ghost bikes (app/GhostBikesOverlay.ts), until the map is close enough to show them.
+// downloads the 103 KB file; the ghost bikes (app/GhostBikesOverlay.ts), until the map is close enough to show them; the Planet Walk
+// (app/PlanetWalkOverlay.ts) and DC's boundary stones (app/BoundaryStonesOverlay.ts), until it is close in on them.
+// The ferry crossings (app/FerriesOverlay.ts) show from far out, so theirs only wait until the page has started.
 import { createElement, useState } from "react";
 import type { Map as MapLibreMap } from "maplibre-gl";
 import type { LonLat } from "../lib/geo.ts";
 import type { SpotRow } from "../lib/spotNearby.ts";
 import { later } from "./later.tsx";
 import { useMap } from "./mapOverlay.ts";
+import type { StopSignsProps } from "./stopSigns.ts";
 
 const WildernessOverlay = later(() => import("./WildernessOverlay.ts").then((m) => m.WildernessOverlay));
 
@@ -57,6 +60,10 @@ export function Wilderness({ getMap }: { getMap: () => MapLibreMap | null }) {
   return useNear(getMap, nearWilderness) ? createElement(WildernessOverlay, { getMap }) : null;
 }
 
+/** The ferry crossings (app/FerriesOverlay.ts), in every mode; apart so the first load does not wait on their code or file. */
+const FerriesOverlay = later(() => import("./FerriesOverlay.ts").then((m) => m.FerriesOverlay));
+export const Ferries = ({ getMap }: { getMap: () => MapLibreMap | null }) => createElement(FerriesOverlay, { getMap });
+
 const GhostBikesOverlay = later(() => import("./GhostBikesOverlay.ts").then((m) => m.GhostBikesOverlay));
 /** The zoom they show from (lib/ghostBikes.ts GHOST_BIKES_MIN_ZOOM, not imported for the reason NEAR_ZOOM is not). */
 const nearEnough = (map: MapLibreMap) => map.getZoom() >= 14;
@@ -66,5 +73,30 @@ export function GhostBikes({ getMap, riding }: { getMap: () => MapLibreMap | nul
   return useNear(getMap, nearEnough) ? createElement(GhostBikesOverlay, { getMap, riding }) : null;
 }
 
-/** The ghost bikes near a tapped spot, for its card's list; none where the file cannot be had. */
-export const ghostRowsNear = (at: LonLat): Promise<SpotRow[]> => import("./GhostBikesOverlay.ts").then((m) => m.ghostRowsNear(at)).catch(() => []);
+type StopSignsFile = { Overlay: (props: StopSignsProps) => null; rowsNear: (at: LonLat) => SpotRow[] };
+type Box = readonly [west: number, south: number, east: number, north: number];
+/** A set of stops with icons of its own (app/stopSigns.ts), its code asked for once the map is at `zoom` and in `box`. */
+function stopSigns(load: () => Promise<StopSignsFile>, zoom: number, [w, s, e, n]: Box) {
+  const Overlay = later(() => load().then((m) => m.Overlay));
+  const near = (map: MapLibreMap) => {
+    const b = map.getBounds();
+    return map.getZoom() >= zoom && b.getWest() < e && b.getEast() > w && b.getSouth() < n && b.getNorth() > s;
+  };
+  return {
+    Signs: (props: StopSignsProps) => (useNear(props.getMap, near) ? createElement(Overlay, props) : null),
+    rows: async (at: LonLat) => (at[0] > w && at[0] < e && at[1] > s && at[1] < n ? (await load()).rowsNear(at) : []),
+  };
+}
+
+/** Round the walk and a quarter mile more (the tests hold both boxes to that), from PlanetWalkOverlay.ts PLANETS_MIN_ZOOM. */
+export const PLANET_WALK_BOX: Box = [-76.622, 39.093, -76.564, 39.155];
+const planets = stopSigns(() => import("./PlanetWalkOverlay.ts"), 13, PLANET_WALK_BOX);
+export const PlanetWalk = planets.Signs;
+/** Round DC's first border, from BoundaryStonesOverlay.ts STONES_MIN_ZOOM. */
+export const STONES_BOX: Box = [-77.178, 38.786, -76.904, 39];
+const stones = stopSigns(() => import("./BoundaryStonesOverlay.ts"), 12, STONES_BOX);
+export const BoundaryStones = stones.Signs;
+
+/** The ghost bikes, planets and boundary stones near a tapped spot, for its card's list; none where their code or file cannot be had. */
+export const ghostRowsNear = (at: LonLat): Promise<SpotRow[]> =>
+  Promise.all([import("./GhostBikesOverlay.ts").then((m) => m.ghostRowsNear(at)), planets.rows(at), stones.rows(at)].map((rows) => rows.catch(() => []))).then((rows) => rows.flat());

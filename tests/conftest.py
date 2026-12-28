@@ -542,6 +542,21 @@ def _collect_osm_leftovers(request):
 
 
 @pytest.fixture
+def everyday_at_the_middle(monkeypatch):
+    """Everyday's hills slider at the middle (8%) and not its own start (6%, 2026-12-28), for the
+    tests that script or count the router's calls one by one: below the middle a plan also asks
+    for the router's alternatives and the middle's route (`routing.no_busier_than_middle`)."""
+    from dataclasses import replace
+    from types import MappingProxyType
+
+    from core import presets
+
+    everyday = replace(presets.PRESETS["default"], hills=0)
+    table = MappingProxyType({**presets.PRESETS, "default": everyday})
+    monkeypatch.setattr(presets, "PRESETS", table)
+
+
+@pytest.fixture
 def weekday_clock(monkeypatch):
     """The ride time `core.routing` reads (`timezone.now`, behind `default_when`
     and `planning_time`) pinned to a Wednesday midday, so a route test plans a

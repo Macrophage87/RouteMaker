@@ -24,7 +24,7 @@ import { isTransit, onFoot, usesBikeshare, type PresetId } from "./presets.ts";
 import { BIKESHARE_HILLS, isBike, offersAssist, offersBike, type Bike, type Dials } from "./dials.ts";
 import { ridesHidden } from "./nativeShell.ts";
 import { pointAlong } from "./lightTimes.ts";
-import { byElevator, drawOf, transitOf } from "./transit.ts";
+import { byElevator, drawOf, placed, stopName, transitOf } from "./transit.ts";
 import { englishOf, language, t } from "./i18n.ts";
 import { sourceWord, wallClockOf } from "./departure.ts";
 import { onwardOf, walkPart, type OnwardPart } from "./onward.ts";
@@ -42,6 +42,8 @@ export interface RideApproach {
   at: LonLat;
   /** The dock's name ("Walk to <name>, <distance>."); null where the steps before the line are said instead. */
   name: string | null;
+  /** That is a bikeshare dock, often named as its station is. */
+  dock?: boolean;
   /** The walk's length on the plan, where it has one. */
   metres: number | null;
   /** After the walk: the dock's bike count ("5 classic bikes available."), or the steps' own words. */
@@ -85,8 +87,16 @@ export interface RideTrip {
   /** A Rebalance Ride whose drop-off was chosen at its crowded dock (lib/rebalanceDock.ts): that dock's name. */
   docked?: string | null;
   finish: TripWords | null;
+  /**
+   * What of `finish` is said before the train or bus itself: the dock, the lock, the walk to the station (lib/boardSaid.ts says
+   * the rest as it comes up). Absent: `finish` is said whole. `leadWalk`: that walk's own words, for a changed dock.
+   */
+  lead?: string;
+  leadWalk?: string;
   /** The line's end on the card on the way to it, where the trip goes on from there: "Walk to Brookland-CUA.", "Dock at X." */
   ends?: string | null;
+  /** The line's end by name, where the trip goes on from there; absent: the line ends the trip. */
+  endsAt?: string | null;
   /** The departure of a train or bus followed (DepartureTimer), where the plan has one: its part's `step` is the same. */
   departure: TransitDeparture | null;
   /**
@@ -123,8 +133,8 @@ export const RIDE_REST_FINDING = t("Finding the ride to your destination…");
 /** Said once on the ride screen when the button shows (near or past the stop where the transit ends). */
 // These words are built when they are said, not when the module loads (routing audit D30), so they follow the
 // language in force (lib/i18n.ts): Spanish riders hear the walk, dock and hand-off lines in Spanish.
-export function restReadySaid(rest: Pick<RideRest, "alightName">): string {
-  const near = rest.alightName ? `${t("Near {place}.", { place: rest.alightName })} ` : "";
+export function restReadySaid(rest: Pick<RideRest, "alightName">, by = true): string {
+  const near = by && rest.alightName ? `${t("Near {place}.", { place: rest.alightName })} ` : "";
   return `${near}${pressWhenReady(t("Ride the rest"))}`;
 }
 function pressWhenReady(button: string): string {
@@ -230,7 +240,13 @@ export function noBikeLine(route: Pick<RouteResponse, "transit">): string | null
 }
 
 function distanceWords(metres: number | null): TripWords {
-  return metres === null ? { shown: "", spoken: "" } : { shown: `, ${formatDistance(metres)}`, spoken: `, ${spokenDistance(metres)}` };
+  return metres === null ? { shown: "", spoken: "" } : { shown: formatDistance(metres), spoken: spokenDistance(metres) };
+}
+
+/** "Walk to the dock at Pentagon City Metro / 12th St & S Hayes St, 110 ft (34 m).": a dock is not its station. `distance`: "" for none. */
+export function walkToText(place: string, distance: string, dock = false): string {
+  if (!distance) return dock ? t("Walk to the dock at {place}.", { place }) : t("Walk to {place}.", { place });
+  return dock ? t("Walk to the dock at {place}, {distance}.", { place, distance }) : t("Walk to {place}, {distance}.", { place, distance });
 }
 
 /**
@@ -242,8 +258,8 @@ export function approachWords(approach: RideApproach, here: LonLat | null): Trip
   const far = distanceWords(here ? haversineM(here, approach.at) : approach.metres);
   const extra = approach.extra ? ` ${approach.extra}` : "";
   return {
-    shown: `${t("Walk to {place}{distance}.", { place: approach.name, distance: far.shown })}${extra}`,
-    spoken: `${t("Walk to {place}{distance}.", { place: approach.name, distance: far.spoken })}${extra}`,
+    shown: `${walkToText(approach.name, far.shown, approach.dock)}${extra}`,
+    spoken: `${walkToText(approach.name, far.spoken, approach.dock)}${extra}`,
   };
 }
 
@@ -267,6 +283,7 @@ function bikeshareTrip(route: RouteResponse): RideTrip | null {
     approach = {
       at,
       name: start.kind === "free_bike" ? t("the e-bike parked outside a dock") : start.name,
+      dock: start.kind === "dock",
       metres: plan.walk_start.distance_m,
       extra: start.kind === "dock" && start.availability === "known" ? `${dockCountWords(start, plan.bike, true)}.` : "",
       first: "",
@@ -285,11 +302,12 @@ function bikeshareTrip(route: RouteResponse): RideTrip | null {
     };
   }
   const after = plan.walk_end ? walkPart({ coordinates: plan.walk_end.geometry.coordinates, turns: plan.walk_end.turns ?? [], to: null }, plan.walk_end.duration_s) : null;
+  // Planned on the phone: watched all the same, for once there is a signal.
   // A Rebalance Ride's docks are its point (a crowded one to an emptier one): not watched for bikes and room.
   const dockOf = (stop: typeof start) => (stop.kind === "dock" ? { at: [stop.lon, stop.lat] as LonLat, name: stop.name } : null);
-  const shareDocks = plan.rebalance ? null : { bike: plan.bike, pickup: approach ? dockOf(start) : null, dropoff: dockOf(end), ...(plan.counts_published === false ? { uncounted: true } : {}), ...(plan.operator ? { operator: plan.operator } : {}) };
+  const shareDocks = plan.rebalance ? null : { bike: plan.bike, pickup: approach ? dockOf(start) : null, dropoff: dockOf(end), ...(plan.counts_published === false && !route.phone_plan ? { uncounted: true } : {}), ...(plan.operator ? { operator: plan.operator } : {}) };
   const ends = end.kind === "dock" ? t("Dock at {place}.", { place: end.name }) : null;
-  return { approach, finish, ends, departure: null, rest: null, shareBike: true, sharePlan: true, shareDocks, onward: after ? [after] : [] };
+  return { approach, finish, ends, endsAt: ends && end.name, departure: null, rest: null, shareBike: true, sharePlan: true, shareDocks, onward: after ? [after] : [] };
 }
 
 /**
@@ -306,7 +324,8 @@ export function withoutSpare(text: string): string {
  * from the step's fields with the app's catalog, so the hand-off from the bike to the train reads the same as the
  * rest of Go and Ride in the other 19.
  */
-export function stepText(step: TransitStep): string {
+export function stepText(planned: TransitStep): string {
+  const step = placed(planned);
   // Parking the bike has no words of its own here: the server says it in the language.
   if (language() === "en" || language() === "es" || step.parks_bike) return step.text;
   const m = Math.max(1, Math.round(step.seconds / 60));
@@ -329,9 +348,9 @@ export function stepText(step: TransitStep): string {
     case "exit":
       return lift ? t("About {m} min out of the station by the elevator.", { m }) : t("About {m} min out of the station.", { m });
     default: {
-      const line = step.lines.length > 0 ? step.lines.join(" / ") : (step.system ?? "");
+      const line = step.line ?? (step.lines.length > 0 ? step.lines.join(" / ") : (step.system ?? ""));
       const stops = step.stops ?? [];
-      const off = stops.length > 0 ? stops[stops.length - 1].name : (step.to ?? "").replace(/^the stop at /, "") || null;
+      const off = stops.length > 0 ? stops[stops.length - 1].name : stopName(step.to ?? "") || null;
       const board = step.toward && step.toward !== off ? t("Board {line} toward {place}.", { line, place: step.toward }) : t("Board {line}.", { line });
       const words = [
         step.mode === "bus" && step.with_bike ? t("Put your bike on the bus's front rack.") : "",
@@ -362,7 +381,7 @@ function transitTrip(route: RouteResponse, destination: LonLat | null): RideTrip
   if (!plan) return null;
   const line = lineIndex(plan);
   if (line < 0) return null;
-  const steps = plan.steps;
+  const steps = plan.steps.map(placed);
   const lineStep = steps[line];
   const at = route.geometry.coordinates[0] as LonLat | undefined;
   // Before the line: a walk to the first dock (its `take` step), or the steps that lead to a later first ride.
@@ -374,10 +393,10 @@ function transitTrip(route: RouteResponse, destination: LonLat | null): RideTrip
     // Your own bike ridden to the first train and left there (`parks_bike`), a share bike's ride the line.
     const park = before.findIndex((s) => s.parks_bike);
     const lock = parts && park >= 0 ? lockSaid(before[park], parkedAt(plan) ?? before[park - 1]?.to ?? null) : null;
-    if (lock && parts?.[0].kind === "transit") parts[0] = { ...parts[0], said: `${lock} ${parts[0].said ?? ""}`.trim() };
+    if (lock && parts?.[0].kind === "transit") parts[0] = { ...parts[0], enter: lock };
     if (take && take.to) {
       const metres = take.coordinates.length >= 2 ? pathLengthM(take.coordinates) : null;
-      approach = { at, name: take.to, metres, extra: "", first: "", reached: takeSaid(take.to, bikeOf(take)), walk: walkOf(take) };
+      approach = { at, name: take.to, dock: true, metres, extra: "", first: "", reached: takeSaid(take.to, bikeOf(take)), walk: walkOf(take) };
     } else {
       // Followed as parts, only the way out of the last station is left to say (none: the ride itself).
       const left = parts ? before.slice(before.map(isTransitStep).lastIndexOf(true) + 1) : before;
@@ -386,7 +405,7 @@ function transitTrip(route: RouteResponse, destination: LonLat | null): RideTrip
       const walk = !parts && (before[0].mode === "walk" || before[0].mode === "take") ? walkOf(before[0]) : null;
       const last = before[before.length - 1];
       const reached = last.mode === "take" && last.to ? takeSaid(last.to, bikeOf(last)) : t("At the start of the ride.");
-      approach = { at, name: null, metres: null, extra, first: parts?.[0].said ?? planWords(before[0]), reached, walk, ...(parts ? { parts } : {}), ...(lock ? { lock } : {}) };
+      approach = { at, name: null, metres: null, extra, first: [lock, planWords(before[0])].filter(Boolean).join(" "), reached, walk, ...(parts ? { parts } : {}), ...(lock ? { lock } : {}) };
     }
   }
   // At the line's end: the plan's own steps to the first transit after it (dock, walk, into the station,
@@ -448,8 +467,19 @@ function transitTrip(route: RouteResponse, destination: LonLat | null): RideTrip
   }
   // The line's end by name, where it is not the destination.
   const goesTo = finish && lineStep.to;
-  const ends = dock || (goesTo ? (onFoot ? t("Walk to {place}{distance}.", { place: goesTo, distance: "" }) : t("Ride to {place}.", { place: goesTo })) : null);
-  return { approach, finish, ends, departure, boardingNote: boardAt > line ? dock || lock || null : null, rest, shareBike: lineStep.mode === "bikeshare", shareDocks, onward: onwardOf(steps, line, planWords), ...(onFoot ? { onFoot } : {}) };
+  const ends = dock || (goesTo ? (onFoot ? walkToText(goesTo, "") : t("Ride to {place}.", { place: goesTo })) : null);
+  const onward = onwardOf(steps, line, planWords);
+  const leadWalk = after.find((s) => s.mode === "walk");
+  const boards = onward[0]?.kind === "transit" || onward[1]?.kind === "transit";
+  const lead = boards && [dock, lock, leadWalk && planWords(leadWalk)].filter(Boolean).join(" ");
+  for (const part of [...(approach?.parts ?? []), ...onward]) {
+    if (part.kind !== "transit") continue;
+    if (part.step === departure?.step) part.departure = departure;
+    // "Metro: use the elevators and a car's end doors.", said once on the way in.
+    const { system, with_bike } = steps[part.step!];
+    if (part.leg.enterS && with_bike) part.rule = plan.notes?.find((_, i) => plan.note_kinds?.[i] === "rule" && plan.notes[i].startsWith(`${system}: `));
+  }
+  return { approach, finish, ...(boards ? { lead: lead as string, leadWalk: leadWalk && planWords(leadWalk) } : {}), ends, endsAt: goesTo ? lineStep.to : null, departure, boardingNote: boardAt > line ? dock || lock || null : null, rest, shareBike: lineStep.mode === "bikeshare", shareDocks, onward, ...(onFoot ? { onFoot } : {}) };
 }
 
 const parkedAt = (plan: TransitPlan): string | null => plan.options.find((o) => o.chosen)?.parked_at ?? null;
@@ -550,6 +580,8 @@ export function rideLegOf(
 ): { points: LonLat[]; loop: boolean; preset: PresetId; trip: RideTrip | null } {
   const trip = rideTripOf(route, points);
   const line = route.geometry.coordinates as LonLat[];
+  // A ride to a station planned on the phone, with no trip after it: planned again, it stays the ride to that station.
+  if (!trip && route.phone_plan && route.preset === "bike-transit") return { points, loop, preset: ownEbike(route) ? "ebike" : "default", trip };
   if (!trip || trip.asPlanned || line.length < 2) return { points, loop, preset: route.preset, trip };
   // A run (2026-11-02) re-plans and saves as it was planned: its stops and its loop, at the runner's pace. A loop
   // from the start alone keeps its shape as stops a third and two thirds along it, so a re-plan still goes round.

@@ -28,6 +28,7 @@ Contents:
 - [The ride layer and surface-unknown paths (OWNER-DECISIONS 376, 391, 402a, 403)](#the-ride-layer-and-surface-unknown-paths-owner-decisions-376-391-402a-403)
 - [Long calm trips, the target distance and the routes to choose from (FOLLOWUP-LONG-CALM, items 256 to 271)](#long-calm-trips-the-target-distance-and-the-routes-to-choose-from-followup-long-calm-items-256-to-271)
 - [Long rides get the calm search (backlog 2026-11-12, v0.27.0)](#long-rides-get-the-calm-search-backlog-2026-11-12-v0270)
+- [Fewer garbage collections during a plan (2026-12-27)](#fewer-garbage-collections-during-a-plan-2026-12-27)
 - [No dodging through side streets (FOLLOWUP-DEDODGE, items 272, 273)](#no-dodging-through-side-streets-followup-dedodge-items-272-273)
 - [The rider and bike weight (OWNER-DECISIONS 313-318, 337-340, 352)](#the-rider-and-bike-weight-owner-decisions-313-318-337-340-352)
 - [Reversible lanes and the reference LTS 4 road (OWNER-DECISIONS 405, 408, 409, 411-414, 416, 419, 425)](#reversible-lanes-and-the-reference-lts-4-road-owner-decisions-405-408-409-411-414-416-419-425)
@@ -3346,6 +3347,16 @@ Traffic-wins guard and the LTS 4 hold stay the router's first route's. At the to
 of the slider every alternative that passes the guards also joins the routes the
 rider is offered (`candidates`).
 
+Everyday at 80 or below, with the hills slider at its start (6%) or the middle and no
+"All paved", "Fewer turns" or raised "Sharp turns", asks too (`Context.faster_way`; the
+owner, 2026-12-27: "Yes, build and measure it"), but only to take a much faster way
+(`refine.much_faster`: 5 minutes and 10% saved, at most 400 m more LTS 3, no more LTS 4,
+unrated way or red junctions, added steepness (`Analysis.steep_s`) off the time saved,
+as much LTS 1), which the Traffic-wins guard does not refuse. The router's cost leaves
+out junction waits, so it asks only where the first route's junctions cost 5 minutes or
+more. Found on Bethesda to Twinbrook, where the guard refused the trail for 0.1 mi of
+LTS 3.
+
 Where the plan already asked for them with the same request (the hills slider's
 avoid half, `Context.router_trips`) those are ranked and none is asked again, and
 where that ask timed out none is asked at all; a route the target fitting
@@ -5017,7 +5028,11 @@ The wiring - the block context, the divided-road flag and each way's length -
 is in one place, `pipeline.conflation.overlay_road_facts`, which the rebuild and
 the analysis scripts call. Where blocks along one way differ, the most
 stressful reading describes the way (the highest speed, the most lanes, the
-weakest facility): one tier is stored per way.
+weakest facility): one tier is stored per way. A state's whole-road lane count
+is the exception: a count is used only where a quarter of the way or more is at
+least that wide (our default, unmeasured) or OSM's own `lanes` are as many, so
+one short wider segment does not widen miles of two-lane road
+(`agency_roads._typical_lanes`).
 
 **Parking width** is used, not only parking's presence: Furth measures a bike
 lane beside parking by its *reach*, the lane plus the parking lane, adequate at
@@ -6450,10 +6465,11 @@ boxes are then `display: contents`).
 
 - **Order.** The sheet's head has the time and arrival (`SheetTime`, seen only: they are read with the totals), then
   `RouteSection` with `part="top"` (distance and climb, warnings, notes, the stress line with Details, the routes to choose
-  from), the card, then `RouteSection` with `part="rest"` (a trip's legs, the dawn and sunset line, GPX, Share, Compare, the
+  from; on a trip by train, bus or share bike, its legs first), the card, then `RouteSection` with `part="rest"` (the dawn and sunset line, GPX, Share, Compare, the
   folds). The two parts are one component, drawn twice with the same props. The second has the key of a computer's whole
   section (`route-more`), so a phone turned past 720 px keeps its folds open and the focus in them.
-- **Over the card on a trip by train or bus:** the first line and its station (`boardLine`, "Red Line from Union Station"); its steps are under the card.
+- **A trip of legs** (train, bus, share bike) is Go's list, a row a leg (`LegRows`), with "Leave by" for its first train where it is timed;
+  the other trips and all the steps are closed under it.
 - **Fits the half sheet.** At 411 and 390 px with 130% text the numbers and the folded card of a loop, a one-way ride and a
   Metro trip show without scrolling. So the stress line is in the rider's first unit alone (`stressShortParts`; Details and a
   screen reader have the whole line in both), and each route to choose from is its name and time over one short line
@@ -6504,9 +6520,10 @@ and its header). What the panel shows is in `app/`, moved out unchanged:
 - `lib/mapViews.ts`, `app/useMapViews.ts`, `app/MapViews.tsx`: "Show on the map", the sets of layers over the
   sections (the owner, 2026-12-26), and "Choose layers", the fold the sections are in. The first holds
   the rules (which layers each view sets, which view the layers are, what a page opens with), the second runs them
-  over App's layer switches, the third is what shows. The view chosen and My map are kept in
-  `routemaker.mapView`; the saved maps in `routemaker.myMaps` and the account's `maps`
-  (`app/MyMaps.tsx`, Plan alone, on first use). A new layer needs its key in `LAYER_KEYS` and its state in App's
+  over App's layer switches, the third is what shows. The view chosen and My layers are kept in
+  `routemaker.mapView`; the saved sets in `routemaker.myMaps` and the account's `maps`, and the rider's own default for
+  a ride type in `routemaker.rideLayers` and the account's `rideLayers` (`app/MyMaps.tsx` and `lib/savedLayers.ts`, Plan
+  alone, on first use). Our default for each ride type is the table in `lib/presets.ts` (`rideTypeLayers`). A new layer needs its key in `LAYER_KEYS` and its state in App's
   `useMapViews` call; it is off in every built-in view unless named there.
 - `app/hooks.ts`: `useNarrow` (and `NARROW`), `useLongerThan`, `useSettled`.
 - `app/LiveMap.tsx`: `LiveMap`, the map with the rider's position, the ride's bottom panel's
@@ -6585,7 +6602,9 @@ puts it, at most two presses away.
   words) in place of Settings (the owner, 2026-12-23 and 2026-12-24; `RideTypePopup.tsx`, loaded on first use with its
   pictures and styles, in `app/Sheets.tsx` `RideSheet`): the commute types on one screen, More rides
   (Favorites, Mine, Fun and training, Groups and work, search) and Settings (the Ride settings
-  screen, with Go starts on). A pick closes it. The type in use, Go's own and starred ones that are
+  screen, with Go starts on). Plan's first view is the nine rides people plan ahead (`PLANNED_RIDES`, our default),
+  More rides has the rest, and each tile's (i) opens its weights, a card with a
+  number and a bar per factor, and what else it does, with Back, Change settings and Use this (`RideTypeAbout`, `lib/ridePriorities.ts`; the owner, 2026-12-28). A pick closes it. The type in use, Go's own and starred ones that are
   not commute types get rows of two. On a phone the popup is the whole window and its rows share the height (`--rows`),
   every tile as tall, for gloved hands (the owner, 2026-12-25). Ride types that make no sense where the trip starts are left
   out here, in Plan's dialog, in the lists of what Go starts on and in Calm's transit offer (`lib/ridePlaces.ts`, from
@@ -6690,6 +6709,13 @@ puts it, at most two presses away.
   not standing, but maybe just an outline. A ghost ghost bike."). `q` marks an approximate spot.
   Never in Places to see. The lazy files take nothing from `places.ts` or `waterRestrooms.ts`: that would split App's
   chunk and add 4 KB to the first load.
+- **DC's boundary stones** (the owner, 2026-12-27: "Add all the DC boundary stones, with their own icon. People look
+  for these a lot."; `lib/boundaryStones.ts`, `app/BoundaryStonesOverlay.ts`): all 40 from zoom 12 (our default), in
+  every mode with no switch. The list is kept by hand (docs/SOURCES.md). The card says what stands there, whether it is
+  on private ground and where to look; NW 5, which nobody can reach or see, has no Ride here. The place
+  search answers from the same list (`core/boundary_stones.py`), since
+  OpenStreetMap lacks six of them. `app/stopSigns.ts` draws
+  them and the Planet Walk: the place to add another small set of stops with icons of their own.
 - **Stop cards** (Stephen 2026-10-19: "when pressing on food or other stops provide information
   on what's there including a link to the website if available. Then offer a route/detour here",
   and "don't auto route"; `lib/stopCard.ts`, `lib/stopWords.ts`, `app/mapOverlay.ts` `stopCard`):
@@ -6760,8 +6786,8 @@ puts it, at most two presses away.
   Plan's map has Eat, Water and Places to see chips behind one Find chip (`PlanMapChips`),
   which open the Find food, Nearest and Places to see sheets. `openOnto`/`backFrom` keep the way back through nested sheets; Back returns the
   focus to what opened the sheet, and a sheet's heading takes it on the way in.
-- **Road panel**: two or more ways to suggest (a road's level, a junction, a Mass Ride
-  hazard) are one "Suggest a change…" disclosure; one is its own button, as before.
+- **Road panel**: each way to suggest (a road's level, a junction, a Mass Ride
+  hazard) is its own button behind the card's More.
 - **Ride mode**: the 311 button (`lib/ride311.ts`), 60 px round on the right edge at thumb
   height, only while the rider's place on the route is inside DC; it opens a menu with the
   place line and the six problems as large buttons, and a pick opens "Report a problem to DC
@@ -6891,7 +6917,7 @@ Tests: `lib/sidebar.test.ts`.
   its nearest other piece within a cost of 800 m (half a mile), or 3 km (1.9 mi) between two
   pieces of a mile or more, plus every off-road path in a joined piece of a mile or more (the
   owner: "make connections across from the MBT to Rock Creek trail ... Include the minor
-  trails"); both draw from z12, busy or not (a ramp still waits for z14), and 4 also zoomed out with the long trails, from z7 (`popular_and_calm`). The joins found in every box are taken shortest first (Kruskal) and kept only where the pieces they join reach a mile; the search for them passes through smaller pieces and uses a 0.04-degree margin. A run of ways of LTS 3 or more, 820 ft (250 m) or less in all and running straight on (within 30 degrees), is a join too (`overview` 1) when it leaves a drawn way going on in the same direction and comes to another, or to a drawn street it meets in a T (no road going on straight); a drawn way's end up to 80 ft (25 m) on along the run counts as met (an offset junction). So a calm street does not break at a busy block or two. A join inside a bit that joins nothing becomes an orphan with it. 2 a bit of
+  trails"); both draw from z12, busy or not (a ramp still waits for z14), and 4 also zoomed out with the long trails, from z7, where it is a main way (`popular_and_calm`; `main_zoom`, below). The joins found in every box are taken shortest first (Kruskal) and kept only where the pieces they join reach a mile; the search for them passes through smaller pieces and uses a 0.04-degree margin. A run of ways of LTS 3 or more, 820 ft (250 m) or less in all and running straight on (within 30 degrees), is a join too (`overview` 1) when it leaves a drawn way going on in the same direction and comes to another, or to a drawn street it meets in a T (no road going on straight); a drawn way's end up to 80 ft (25 m) on along the run counts as met (an offset junction). So a calm street does not break at a busy block or two. A join inside a bit that joins nothing becomes an orphan with it. 2 a bit of
   the network under 800 m that could not be joined ("If it doesn't connect to anything, don't
   include it") and 3 a dead end of 800 m or less off it, sidewalks not counted ("all these
   cul-de-sacs") wait for z14; 3 only where the ladder would not draw the way anyway. Zoomed out,
@@ -6900,7 +6926,19 @@ Tests: `lib/sidebar.test.ts`.
   12 or 13 (`bike_network.mark_street_strays`) does the same for a piece of what that zoom draws
   under 800 m (half a mile) in all, counting ways within about 25 m as joined: the tile carries it
   as `overview` 2 (the owner, 2026-12-27: "these tiny little bits that show up on higher zooms").
-  Both passes read `cityShown`'s rule in SQL (`bike_network._drawn_from`, and `openingViewKeeps`'s in `_opening_view`), so change both. The graph is worked in
+  Both passes read `cityShown`'s rule in SQL (`bike_network._drawn_from`, and `openingViewKeeps`'s in
+  `_opening_view`), so change both. `segment.main_zoom`
+  (`bike_network.mark_main`, after `mark`; the owner, 2026-12-27, of Columbia and Reston: "this keeps
+  looking like a jumbled mess"; "Other dense areas too") tells the network's main ways from its side
+  paths by one length for each zoom; the rule is the comment above `MAIN_REACH_M`. The
+  column holds the smallest zoom it is main from (11, 12, 13, else 0). The z7-11 tiles hold an
+  `overview` 4 way only where that is 11, or where they draw it by their own rule; every tile
+  carries `main` (true, or left out) for its own zoom. A path main from 11 that `connect` left at 0
+  becomes a 4 there, so those tiles draw it. A table without the column draws as
+  before, so `FORMAT_VERSION` did not change (ETag letter `M`). It works a whole connected piece at
+  a time, not the boxes. It runs before both stray passes, so a scrap left alone
+  by a side path the tiles drop is a stray too; `manage.py mark_stray_bits` reads `main_zoom` where
+  the table has it and never changes it. The graph of the other steps is worked in
   0.05-degree boxes with a 0.02-degree margin, cut at shared vertices. Lanes,
   paths, trails and unpaved roads keep their widths (the owner, 2026-10-21). MapLibre
   draws text from glyph files, not web fonts, and the style has one glyph URL template (the
@@ -7960,6 +7998,20 @@ record, report only (docs/SCORECARD.md). **To switch the early stop on:** a scor
 this code (shadow) on the PC route-check service and on beta's nightly, whose "Calm search"
 section says a later round won on 0 plans, then the same trips with `CALM_EARLY_STOP` on
 compared with it (`report --against`), listing no trip.
+
+## Fewer garbage collections during a plan (2026-12-27)
+
+- `gunicorn_conf.GC_THRESHOLD` has each worker's garbage collector look less often (50,000 new
+  objects, not 700; our default). On a local bench of the DC area (44 plans, one pass each) every
+  answer was identical, with 10% less processor time (102.1 to 91.7 s); waiting fell 4%, within the
+  noise. Unmeasured on the beta.
+- So that finished plans are not kept longer, `routing._weigh_later` holds the search's context
+  weakly (the two held each other), and the worker collects after a plan's request or a later look
+  (`gunicorn_conf._collect`), which frees a plan held by a refused router call's traceback.
+
+Tried and left out: reading the 1 m `/locate` answer out of the 30 m one (197 of 1,058 junctions
+answered differently), and the guard's searches and readings side by side (about 4% on three heavy
+trips, also within the noise, for much more code).
 
 ## No dodging through side streets (FOLLOWUP-DEDODGE, items 272, 273)
 
@@ -9237,11 +9289,12 @@ or "Not allowed, military area", and "Room for: About 160 riders a minute" on th
 only); a line with nothing useful is left out, but bike access is always in Details and sources. A nearby
 station's pages follow, then a closed native `<details>` "Details and sources" with every
 section (a heading each, the figures a description list with the source in words), the
-way's OSM id and distance, and the credit; then the bottom action row (441m), links drawn
+way's OSM id and distance, and the credit; then one **More** button (2026-12-27, the owner:
+"Simplicity should be the default") that shows Add note, Save to Favorites and the action row (441m), links drawn
 as buttons: "Street View" (its privacy note its description) and "Edit in OSM"
 (`https://www.openstreetmap.org/edit?way=ID`, hidden without a way id, its note "Needs an
 OpenStreetMap account. Don't copy from Google Street View."). "Change LTS" is an instance
-admin's third button in the row (StressEditor.tsx; docs/OPERATIONS.md, "Change LTS"); a rider
+admin's button behind More too (StressEditor.tsx; docs/OPERATIONS.md, "Change LTS"); a rider
 the suggestion setting allows gets "Suggest a change" there instead (SuggestChange.tsx,
 `core.suggestions`; the admin reviews in the Settings sheet, SuggestionReview.tsx, and "Send to
 Discord" builds the copy-paste poll in `core.suggestion_post`; docs/OPERATIONS.md, "Rider
@@ -9426,7 +9479,8 @@ docs/OPERATIONS.md, "Transit schedule". The design note is plans/v0.6.0-transit-
     API marks it: `parked_at` and `parked_note` on the option ("No bikes on this train: park yours
     at Paoli."), `parks_bike` on the step. A trip with stops
     never parks: a round trip would end at home without the bike. The app asks for the same on
-    its last leg, planned alone from the stop (`keep_bike`), and a ride with the bike under way
+    its last leg, planned alone from the stop (`keep_bike`; with stops still ahead it says how many
+    are behind it, `stops_done`, so the next is "stop 2", not "stop 1" again), and a ride with the bike under way
     never changes itself to a trip that parks it (`lib/tripCheck.ts`).
   - Bikeshare + 🚶🚆🚌 docks before boarding. Each end is a walk or a bikeshare ride, whichever is
     quicker. Its docks are picked as a Bikeshare plan's are (`bikeshare.docks_between`), with every
@@ -9542,7 +9596,7 @@ docs/OPERATIONS.md, "Transit schedule". The design note is plans/v0.6.0-transit-
   out where there is no way round. Walks stay on the standard graph. Calm's options
   (`novice_legs`) price their legs at Novice's own sliders (the top of the traffic slider, hills
   `NOVICE_HILLS`), whatever the request sends: the page and the MCP tool send the transit ride
-  type's starting dials (70 or 80, hills 0), which priced the "Novice" legs with Default's
+  type's starting dials (70 or 80, hills 0 until 2026-12-28), which priced the "Novice" legs with Default's
   traffic tolerance and no calm search.
 - **E-bikes** (the owner, 2026-12-25). Bikeshare + 🚶🚆🚌 takes `bike` (absent: classic, today's plan
   exactly) and Own Bike + 🚆🚌 takes `assist`, set by choosing the e-bike ride type (above, "E-bike ride types"). The candidates and the line are priced alike: Bikeshare's e-bike
@@ -9589,7 +9643,7 @@ docs/OPERATIONS.md, "Transit schedule". The design note is plans/v0.6.0-transit-
   - With no GPS on the platform, the minutes into the station ("enter" step) count before the train's clock.
   - `missedStop` says once that a stop seems past, or not reached yet, after `MISSED_MS` (15 s) of good fixes
     `MISSED_M` (400 m) from the way on. It asks for no route. Past `OFF_LINE_M` (600 m) from the line
-    (`lib/onBoard.ts`), the timetable moves nothing.
+    (`lib/onBoardStep.ts`), the timetable moves nothing.
   - Boarded at another of its stops (`onNextLeg`: past its first stop, over 150 m from the walk's line), nothing is missed, and it is
     followed at the walk's end or its time over. A train's walk is over by its time within `STATION_QUIET_M` (250 m) of the station.
   - The pick-up dock's count (`lib/dockWatch.ts`) is asked at the first fix, each minute, and once more within
@@ -9608,7 +9662,8 @@ docs/OPERATIONS.md, "Transit schedule". The design note is plans/v0.6.0-transit-
   - "Capital Bikeshare App" (the service's name on its map color, no logo) opens the app, by the link in `lib/bikeshareApps.ts`, which has each
     system's (v0.53.1), nothing added. A system without an app there has "Live map" (`KNOWN_OPERATORS`' `live_map`); none does today. Checked 2026-12-25: Capital Bikeshare's opens its Android app
     (its `assetlinks.json` names it), or its website without the app. Each app is
-    named as the rider's phone names it: "Movatic App" at a SusqueCycle dock. On a computer it opens a web page. The feeds'
+    named as the rider's phone names it: "Movatic App" at a SusqueCycle dock. In our Android app (v0.54.0) the button opens the
+    installed app itself (`AppsPlugin.java`), else its Google Play page; Capital Bikeshare's keeps its link, which opens the scanner. On a computer it opens a web page. The feeds'
     own links (`app_links` in the docks answer) are not used. On a trip with transit, a dock whose lookup fails has no app
     button: the plan does not name its system.
   - Docks with no live counts (Richmond's, and the systems from the Bureau of Transportation Statistics) are not watched on a Bikeshare ride (`lib/dockWatch.ts`, `uncounted`): Dock not
