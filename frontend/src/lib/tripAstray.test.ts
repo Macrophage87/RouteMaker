@@ -216,7 +216,7 @@ test("a bus held short of the stop, or at it with its doors shut: nobody is off;
       for (let i = 1; i <= forS; i += 1) {
         s += 1;
         const here = fix([from[0] + ((to[0] - from[0]) * i) / forS, from[1] + ((to[1] - from[1]) * i) / forS], s, ms);
-        state = offTrainStep(state, here, true, offRule(bus, here, state.seen));
+        state = offTrainStep(state, here, true, offRule(bus, here, state));
         if (state.off) return s;
       }
     return null;
@@ -232,6 +232,11 @@ test("a bus held short of the stop, or at it with its doors shut: nobody is off;
   // In a queue 25 m short, then creeping up: the doors are not open yet.
   assert.equal(off([[at(-25), at(-25), 0, 25], [at(-25), at(0), 1.5, 17], [at(0), at(0), 0, 10]]), null);
   assert.ok(off([[at(0), at(0), 0, 10], [at(0), at(200, 40), 5, 41]])! < 40);
+  // Stopped 25 m past the stop and 21 m to its side, a bike taken off the rack, then ridden off; or ridden back along the bus's street.
+  assert.ok((off([[at(-200, 21), at(25, 21), 7, 32], [at(25, 21), at(25, 21), 0, 28], [at(25, 21), at(400, 21), 5, 75]]) ?? Infinity) < 70);
+  assert.ok((off([[at(-200), at(0), 7, 29], [at(0), at(0), 0, 22], [at(0), at(-400), 5, 80]]) ?? Infinity) < 62);
+  // Round a block 40 m from the stop, then held 45 m beyond it: not at it yet.
+  assert.equal(off([[at(-200, 40), at(45, 40), 7, 35], [at(45, 40), at(45), 7, 6], [at(45), at(45), 0, 45]]), null);
 });
 
 const line = rideModel(straight([at(-6000, 1500), at(-4300, 1500), at(-4300, 200)]));

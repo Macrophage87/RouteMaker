@@ -2832,7 +2832,7 @@ export function RideMode({
         // Away from the stop, or from every train and bus still to come (not taken): off them by a rider's pace for longer.
         const early = onwardRef.current.clearSince != null && onwardParts[onwardRef.current.index]?.kind === "transit";
         const away = trainBehind || early || offTrainRef.current.off || trains.every((p) => offLeg(p.leg, fix.point));
-        const rule = near ? offRule(train.leg, fix, offTrainRef.current.seen) : { most: TRAIN_SPEED_MS, forMs: OFF_ROUGH_MS };
+        const rule = near ? offRule(train.leg, fix, offTrainRef.current) : { most: TRAIN_SPEED_MS, forMs: OFF_ROUGH_MS };
         offTrainRef.current = offTrainStep(offTrainRef.current, fix, near || away, rule);
         setOffTrain(offTrainRef.current.off);
         const bus = onwardRef.current.board?.boardedAt != null ? onwardParts[onwardRef.current.index] : null;
