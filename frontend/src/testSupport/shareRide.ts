@@ -71,10 +71,12 @@ export async function shareRide(route: RouteResponse, options: { docks?: () => C
   const json = (body: unknown, status = 200) => new Response(JSON.stringify(body), { status, headers: { "Content-Type": "application/json" } });
   const looks: number[] = [];
   const routed: Array<{ points: LonLat[]; preset: string }> = [];
+  const bodies: { url: string; body: any }[] = [];
   const start = options.now ?? Date.parse("2026-12-24T17:15:00Z");
   let clock = start;
   globalThis.fetch = (async (url: string, init?: RequestInit) => {
     const body = init?.body ? JSON.parse(String(init.body)) : null;
+    bodies.push({ url: String(url), body });
     if (String(url).startsWith("/api/bikeshare/docks") && options.docks) {
       looks.push(clock);
       const docks = options.docks().map((d) => ({ id: d.name, name: d.name, lon: d.at[0], lat: d.at[1], classic: d.classic ?? 5, ebikes: d.ebikes ?? 5, docks: d.docks ?? 5, closed: false }));
@@ -144,7 +146,7 @@ export async function shareRide(route: RouteResponse, options: { docks?: () => C
     globalThis.fetch = real.fetch;
     Date.now = real.now;
   };
-  return { screen, fix, go, card, said, heard: () => said.join("\n"), looks, routed, dockButton, done, start, now: () => clock };
+  return { screen, fix, go, card, said, heard: () => said.join("\n"), looks, routed, bodies, dockButton, done, start, now: () => clock };
 }
 
 /** What this ride left on the device, as a reload would find it; `bike` its share bike, if on one. */

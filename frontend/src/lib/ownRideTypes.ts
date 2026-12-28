@@ -84,7 +84,8 @@ export function parseOwn(raw: unknown): OwnRideType[] {
     const name = ownName(v.name);
     if (!name || !/[#&]preset=/.test(v.plan) || /(^|[#&])(p|q|via|line|sn|nt)=/.test(v.plan) || v.plan.length > 2048) continue;
     if (out.some((o) => o.id === v.id || sameName(o.name, name))) continue;
-    out.push({ id: v.id, name, plan: v.plan });
+    // Leave at your destination is the trip's own dial since 0.54 (TRIP_DIALS): one saved before it had it.
+    out.push({ id: v.id, name, plan: v.plan.replace(/&ending=outside(?=&|$)/, "") });
     if (out.length >= OWN_MAX) break;
   }
   return out;
@@ -303,6 +304,17 @@ const subscribeCreates = (listener: () => void) => {
 };
 export function useCreateRequests(): number {
   return useSyncExternalStore(subscribeCreates, () => creates, () => 0);
+}
+
+/** The ride type popup's Change settings: Ride settings opens, with no name box. */
+let adjusts = 0;
+export function requestSettings(): void {
+  adjusts += 1;
+  for (const listener of createListeners) listener();
+}
+/** Each new count opens Ride settings, Create's or Change settings'. */
+export function useSettingsRequests(): number {
+  return useSyncExternalStore(subscribeCreates, () => creates + adjusts, () => 0);
 }
 
 /** This device's, read once (Go's first ride type, before React). */

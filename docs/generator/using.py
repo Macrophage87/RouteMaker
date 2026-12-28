@@ -163,7 +163,7 @@ Other routes; Go's routes chip lists the routes planned at the top of the traffi
 options. All the thresholds here are our defaults, unmeasured.</li>
 <li><strong>Arrival time:</strong> beside the route's time, Go's route sheet and Plan's totals give when
 you would arrive if you left now, such as "1 h 48 min · arrive 8:27 AM" (in the app's language, with your device's 12- or 24-hour clock when the device is set to that language), kept up to date each minute. A screen
-reader hears "arriving about 8:27 AM if you leave now". In Go a transit trip shows it too, door to door with the waits, from when the trip was planned. A
+reader hears "arriving about 8:27 AM if you leave now". A transit trip shows it too, door to door with the waits, from when the trip was planned. A
 Bikeshare trip's time and arrival are door to door, its walks included. The arrival isn't shown when the <strong>When</strong> chosen isn't the time it is now, such as Weekend on a Tuesday
 (<strong>Now</strong> always is). With Plan's <strong>Leave at</strong> it is for leaving then, and a screen reader
 hears that day and time too.</li>
@@ -194,14 +194,14 @@ calmer way is too far past your target distance. Where the route has more than o
 their length in all and how many there are, and in Plan the tap lists each by its road, level and length, the
 worst first. A stretch no longer than a crossing, about 260 ft [80 m], is not listed, unless some of it is heavy
 traffic ridden on the road itself rather than across it; that is listed at any length.</li>
-<li><strong>A transit trip in Go</strong> shows when you would arrive, then a row for each leg: its icon, where it takes
+<li><strong>A transit trip</strong> shows when you would arrive, then a row for each leg: its icon, where it takes
 you, such as "Red Line to Metro Center", and its minutes, how often it runs or when it leaves. Parking your bike at the
-station, where the train takes none, is a row too.</li>
-<li><strong>What may change a transit trip</strong> is above its rows: an elevator out, no bikes on the train, a departure
-you are cutting close, and live alerts. An alert is one line, such as "Red Line: single tracking"; tap it for the agency's
+station, where the train takes none, is a row too. Plan also says when to leave for a timed train or bus.</li>
+<li><strong>What may change a transit trip</strong> is above its rows: an elevator out, no bikes on the train, the hours the
+system bars bikes (on a day it does), a departure you are cutting close, and live alerts. An alert is one line, such as "Red Line: single tracking"; tap it for the agency's
 whole text. A sentence that says a station is closed or service is cut always shows.</li>
-<li><strong>The rest of a transit trip in Go</strong> is folded shut: <strong>Trips</strong> (the other ways, with their
-lines and minutes) and <strong>All steps</strong> (the waits, stops and turns). Plan shows them open.</li>
+<li><strong>The rest of a transit trip</strong> is folded shut: <strong>Trips</strong> (the other ways, with their
+lines and minutes) and <strong>All steps</strong> (the waits, stops and turns).</li>
 <li><strong>Bikeshare options in Go</strong> are the docks to start from, lettered as on the map: each has its total time,
 the walk with the bikes there now, and the ride's time and distance. Where we have no live counts, a note says so instead. On an e-bike, Capital
 Bikeshare may add one that leaves the bike at your destination, outside a dock, for an extra fee
@@ -209,7 +209,7 @@ Bikeshare may add one that leaves the bike at your destination, outside a dock, 
 plan it. Walking being quicker, bike counts that may be out of date and a long walk are said above the options.</li>
 <li><strong>Ride types:</strong> <strong>Ride type</strong> in Go opens the everyday types and your starred ones on one
 screen; tap one to use it. <strong>More rides</strong> has the rest, search and the stars. <strong>Settings</strong> has the
-sliders and <strong>Go starts on</strong>. Plan has the same tiles, and <strong>What each does</strong> lists every type in words. An e-bike has tiles of its own: E-bike, Bikeshare e-bike and, with transit, My e-bike and Bikeshare e-bike; Rebalance e-bike is under More rides. Bikeshare and transit types show only when you start near bikeshare or transit.
+sliders and <strong>Go starts on</strong>. Plan opens on common planned rides, such as Road Bike and Gravel; <strong>More rides</strong> has the rest. In Plan, a tile's (i) shows what it rides on, its weights for traffic, hills, pavement, turns and waits, and what else it does, and <strong>Change settings</strong> adjusts them; <strong>What each does</strong> lists every type. An e-bike has tiles of its own: E-bike, Bikeshare e-bike and, with transit, My e-bike and Bikeshare e-bike; in Go, Rebalance e-bike is under More rides. Bikeshare and transit types show only when you start near bikeshare or transit.
 The route's climb figure opens the ride settings at the Hills slider. After
 a change, a short line says what it did to the route, such as "Re-planned: flatter, 3 min less."</li>
 <li><strong>Shared places:</strong> a location shared from another app (a map pin or a link) opens in
@@ -357,8 +357,10 @@ Each ends the ride there and turns the loop off.
 100 mi [5 to 160 km]; it starts at 20 mi [32 km] the first time, then at the last distance you used, both our
 defaults) and press <strong>Find loops</strong>. RouteMaker
 tries triangle-shaped loops in six directions and keeps up to three, each read as "Heads north" and so on with its
-length, climb and how much of it is quiet (traffic stress 1 or 2). The best is planned at once; pick another shape
-to plan that one. Undo goes back to the start alone. The planned loop is an ordinary route with two via points, so
+length, climb and how much of it is quiet (traffic stress 1 or 2). On Mountain Goat, with Hills right of the middle, the loops go over nearby
+climbs instead, as hilly as the distance allows (<a href="/about/trails.html#goat">how</a>), or are triangles where it
+finds none. This can take half a minute. The best is planned at once; pick another shape
+to plan that one. Undo goes back to the start alone. The planned loop is an ordinary route with via points, so
 it saves, shares and exports like any other. Plan only (owner's choice). The start, the distance and your
 settings are sent to plan it; the server keeps nothing, and this device remembers the last distance. Not on Mass
 Ride, Bikeshare, transit ride types or Run. While this box shows, Ride settings' Target distance is hidden.</li>
@@ -383,7 +385,7 @@ router won't take; turning it on during a loop turns the loop off, and "Loop off
 <h3>How it rides</h3>
 <ul>
 <li><strong>Ride type</strong> and its <strong>traffic</strong> and <strong>hills</strong> sliders:
-<a href="/about/ride-types.html">Ride types</a>. In Plan, <strong>Adjust</strong> on the Ride settings line (on a phone with a route, the button such as "Now, hills 8%"), and in Go <strong>Settings</strong> under <strong>Ride type</strong>, open
+<a href="/about/ride-types.html">Ride types</a>. In Plan, <strong>Adjust</strong> on the Ride settings line (on a phone with a route, the button such as "Now, hills 6%"), and in Go <strong>Settings</strong> under <strong>Ride type</strong>, open
 every ride setting on a screen of its own, titled with the ride type: on a computer a full-height panel beside the
 sidebar, with the map and Route still in reach; on a phone the whole screen. Traffic, Hills, Surface and When come
 first; Riding speed, Waiting at lights and stops, Sharp turns, Fewer turns, Keep to roads and Share ride settings are
@@ -443,24 +445,30 @@ dirt bikes; a permit may be required.{next_map("0.50.0", " It does nothing until
 <li><strong>Cargo</strong> asks what you carry: Carrying cargo, or Cargo with passengers.</li>
 <li><strong>Rider and bike weight</strong> (Settings, Riding) makes climbs cost what they cost you;
 it is kept private.</li>
-<li><strong>Map for no signal</strong> (Settings, Riding) says what is on this phone or computer; <strong>Manage</strong>
+<li><strong>Fallback map</strong> (Settings, Riding) says what is on this phone or computer; <strong>Manage</strong>
 opens a map to tap: the areas, the long routes and what is on the phone, each to download, update or delete. Maps overlap; what two of them
-share is downloaded once. With no signal, a ride finds its way back to the route
-anywhere on a downloaded map, and Go plans a new route there too, shown as an <strong>Offline route</strong>: planned
-on the phone, it does not know closures or traffic lights{PHONE_JUNCTIONS}. It
-is planned again on the server once there is a signal. Go plans it only when the planner cannot be reached, for a bike
-of your own from place to place, at the ride type's own settings (not transit, a share bike, a loop, a set
-distance, or a moved stress slider or load). With no signal, the search finds
+share is downloaded once. The phone uses a downloaded map when there is no signal, a network too weak or crowded for anything to get
+through (after about 8 seconds with no answer, or 20 where our server is there but does not plan; our defaults), a public Wi-Fi that blocks us, or our server is down. A ride then finds
+its way back to the route, and Go plans on the phone, without closures or traffic lights{PHONE_JUNCTIONS}. <strong>Fallback mode</strong>
+shows for as long as that lasts. The planner is asked again every minute, up to every 5 minutes while it fails (our defaults), and its
+route then replaces the phone's by itself, but not while you walk to a pick-up dock. The phone plans only from place to place, by bike or Bikeshare, at the ride type's own
+settings (not a loop, a set distance, or a moved stress slider or load). The search then finds
 Home, Work, favorites and recent places (kept on the phone while signed in, cleared on sign-out) and the downloaded
-maps' streets and named places.</li>
+maps' streets, named places, bikeshare docks and stops.</li>
+<li><strong>Bikeshare and transit in fallback mode:</strong> bikeshare docks, rail stations, bus stops and ferry docks come with
+a downloaded map, and show on it. A dock's card says "Bike and dock counts unknown". Go plans a Bikeshare trip for one
+rider with no stops: the walk to a dock, the ride and the walk on. If that dock has no bike or no space, press
+<strong>Dock not working</strong> for the next one. Train and bus times are never kept, because an old timetable could make you miss
+the last train; with Own Bike + transit you can still plan the ride to a station.</li>
 <li><strong>Along your rides</strong> is the map of the rides you plan. On a route of 10 miles [16 km] or more, a line above
-Start offers what the phone lacks along it. With <strong>Add maps for rides I plan</strong> on (Manage; off at first), it is
-added on Wi-Fi by itself once a route has been on screen for 15 seconds, or when you start or save it; on mobile data or
-an iPhone, which does not say what it is on, you are still asked. It keeps up to 250 MB, or the limit you choose; past that, the parts used
+Start offers what the phone lacks along it. With <strong>Download maps on Wi-Fi</strong> on (Settings; off at first), the
+map where you are comes by itself, checked about twice a day, and so does a planned route's once it has been on screen for
+15 seconds, or when you start or save it. An iPhone does not say when it is on Wi-Fi, so the switch is not there: use
+Manage, or that line above Start. It keeps up to 250 MB, or the limit you choose; past that, the parts used
 longest ago are deleted. Maps you downloaded yourself never are. These figures are our defaults.</li>
 <li><strong>Maps update when the map does:</strong> with a signal, the phone checks
 in the background about twice a day (our default), and downloads only what changed, on Wi-Fi or a computer.
-On mobile data, a data saver or an iPhone, Go and Plan say <strong>Map for no signal is out of date</strong>
+On mobile data, a data saver or an iPhone, Go and Plan say <strong>Fallback map is out of date</strong>
 instead, with Update; Close hides it until a newer map. Which parts your rides used, and when, stays on the phone.</li>
 <li><strong>Avoid stairs on walks</strong> (Settings, Riding) keeps the walks of Walk, Run, Bikeshare and transit trips off
 flights of steps where a step-free way, such as a ramp or an elevator, is near. Off unless you turn it on; kept on
@@ -479,7 +487,7 @@ turns, waiting at lights, unpaved, and paths and protected lanes (a row that is 
 the better side marked. <strong>Use kept route</strong> brings it
 back and keeps the other to compare; <strong>Stop comparing</strong> drops it. Nothing is sent: the kept route stays
 on your device.</p>
-<p><strong>Stress and facilities</strong> gives each stress level's share and distance in one table, under the stress
+<p><strong>Stress and facilities</strong> (not on a walk) gives each stress level's share and distance in one table, under the stress
 bar, and the route's <strong>Turns</strong>, its <strong>Waiting at
 lights and stops</strong> (part of the moving time) and its <strong>Surface</strong>: "All paved", or the paved,
 gravel and dirt miles, from 0.05 mi [80 m] of unpaved riding, and the miles whose surface isn't mapped where they are
@@ -565,7 +573,7 @@ in case you lose signal. It's built for a phone on your handlebars.</p>{fig.USE_
 <tr><th scope="row">Undo after Skip, Mark done or Make next</th><td>about 8 s</td><td>our default</td></tr>
 <tr><th scope="row">Map left alone goes back to you</th><td>30 s</td><td>our default</td></tr>
 <tr><th scope="row">Turns said together</th><td>each within 330 ft [100 m], up to three</td><td>our default</td></tr>
-<tr><th scope="row">Map kept for no signal</th><td>about 1,000 ft [300 m] each side of the route</td><td>our default</td></tr>
+<tr><th scope="row">Map kept with a ride</th><td>about 1,000 ft [300 m] each side of the route</td><td>our default</td></tr>
 <tr><th scope="row">Closures checked / asked about</th><td>every minute / within 10 mi [16 km]</td><td>our default / owner's choice</td></tr>
 <tr><th scope="row">Weather checked</th><td>every 5 min</td><td>our default</td></tr>
 <tr><th scope="row">Wind said at once</th><td>gusts 46 mph [74 km/h], wind 31 mph [50 km/h]</td><td>NWS Wind Advisory level</td></tr>
@@ -577,9 +585,9 @@ in case you lose signal. It's built for a phone on your handlebars.</p>{fig.USE_
 </div>
 {fig.USE_OFFROUTE}
 <p>In a computer's browser, <strong>Simulate ride</strong> takes the place of Start ride: it rides the route at 12 mph
-[19 km/h] in a phone-size window.
-<strong>Pause</strong> (P) stops it; <strong>Next turn</strong> (N) skips to 300 ft [90 m] before the next turn or stop.
-Click once for the voice. Your location isn't used and nothing is saved. Bike routes only. The installed app starts a real
+[19 km/h] in a phone-size window, walks, waits, trains and docks included, at the plan's times.
+<strong>Pause</strong> (P) stops it; <strong>Next step</strong> (N) skips to the next turn, dock, train or stop. Live train times stop once you skip.
+Click once for the voice. Your location isn't used and nothing is saved. The installed app starts a real
 ride, as does <strong>Share live</strong>, which asks first on a computer.</p>
 
 <ul>
@@ -590,10 +598,10 @@ ride; where the browser can't, a line says "Screen may sleep: keep it on.", with
 <strong>How</strong>. Roam shows it too. In a browser, Start ride is for rides up to 30 miles [48 km]; for a longer one, use
 the Android app or download a GPX for a bike computer.</li>
 <li>The round buttons down the right edge each have a word under it: <strong>Everyone</strong> (first, while other riders' dots are on the map),
-<strong>Locate</strong> (Where am I?), <strong>Text</strong> (Large text), <strong>Share live</strong>, <strong>Detour</strong>,
+<strong>Locate</strong> (Where am I?), <strong>Share live</strong> (only while the ride is shared live), <strong>Detour</strong>,
 <strong>Dock</strong> on a bikeshare ride, <strong>311</strong> and <strong>More</strong>. Where the words don't fit, as with Large text on,
 each becomes a pill with its word beside the icon. Where even the pills don't fit, as on a Mass Ride with Large
-text on a small phone, <strong>Text</strong> and then <strong>Share live</strong> move into More, and come back when
+text on a small phone, <strong>Share live</strong> moves into More, and More lights up, until
 there is room. A screen reader hears each by its full name.</li>
 <li>At a movement through a rated junction rated 3 or more, the turn card has a border in that level's stress
 color, and a screen reader hears the level.</li>
@@ -621,7 +629,8 @@ before.</li>
 there is one, and to the end, and the clock time you should get there, in the app's language, with your phone's own 12- or 24-hour
 clock when the phone is set to that language (6:42 AM or 18:42): "Next: Union Market · 1.2 mi, 8 min · 6:42 AM" ("Next: Stop 2 of 5" for a stop
 with no name), in your first unit only. A screen reader hears the Next line as "Next stop: Union Market, 1.2 mi. Open stop", then "about 8
-min, arriving about 6:42 AM", and To the end in both units.
+min, arriving about 6:42 AM", and To the end in both units. Where a train or bus follows the ride, it is to
+the station or stop instead, such as "To Union Station".
 <p>Each stop's name, and the end's, shows beside its pin on the map in Plan, Go and a shared link. In a ride
 the names of the stops still ahead show, in larger letters; the end's name does not. A long name is shortened, and
 where it would cover a street name the street name gives way. In Go and on a shared link, a tap on a stop's pin opens
@@ -661,7 +670,7 @@ and time off the route, paused or walking is left out.</li>
 reach them: "1.2 miles to stop 2, arriving about 6:42 AM." Waiting for a train or bus, it says the line and the stop
 to get off; on board, also the stops and time left ("3 stops left, about 6 minutes, arriving about 10:24 PM"). It
 never says you have arrived there.
-<strong>Large text</strong> makes the next turn as big as it fits.</li>
+<strong>Large text</strong> (Text, in More) makes the next turn as big as it fits.</li>
 <li><strong>Everyone</strong>, a two-people button above Locate, shows on a ride or in Roam whenever other
 riders' dots (Share live, Group Ride or Mass Ride) are on the map. A tap fits you and every dot on the map, and keeps
 doing so as they move; the button is shown pressed while the view is on. Tap it again, or Where am I?, to follow you
@@ -669,7 +678,7 @@ again. Moving the map by hand, or Detour's Show on map, ends it too (30 seconds 
 to you). While the view is on, being left alone keeps it, and Where am I? is not marked as the map having stopped
 following you. It ends by itself when the last dot goes or the ride ends. A screen reader hears it as See everyone
 on the ride.</li>
-<li><strong>Share live</strong> sends a <strong>Share ride</strong> link, as Share live in Share's list does
+<li><strong>Share live</strong>, in More until the ride is shared, sends a <strong>Share ride</strong> link, as Share live in Share's list does
 (with no share sheet, or where the sheet fails, it copies the link and says so, or says it could not), and once it has gone makes you the ride's leader; your ride carries on. Pressing it
 again in the same ride sends the same link, and hold it, right-click it or press Shift+F10 to show that link as a QR code instead (see
 <a href="#suggest">ride links</a>). Following a leader's Share ride or Share live link, it passes on the link you
@@ -706,8 +715,8 @@ except on a fixed route. It plans the rest of the ride again off mountain-bike t
 shorter one joined to it, never a harder one. To ride the trails again, plan a new ride.</li>
 <li><strong>311</strong> logs a problem where you are, for reporting later; see
 <a href="#suggest">below</a>.</li>
-<li><strong>More</strong> opens a column of round buttons above it, each with a word under it.
-Text or Share live, when moved there for want of room, come first, and pressing one closes the column.
+<li><strong>More</strong> opens a column of buttons beside it, each with its word.
+<strong>Text</strong> (Large text) and <strong>Share live</strong> come first, and pressing one closes the column.
 <strong>Less traffic</strong> (Calmer, a car with a down arrow) and <strong>Fewer hills</strong> (Flatter, a
 mountain with a down arrow) plan again from where you are, with the
 way ahead first. Less traffic moves the ride's traffic slider one step toward Calmest, Fewer hills its hills slider
@@ -733,12 +742,10 @@ name and no height axis, and where even the turns' strip has no room the turns a
 the slim strips still do not fit, only the first ones in More's order are drawn, or none, and a line names the rest, or, with no room for that line either, the app says "No room on this screen for: Elevation." once.
 With no room for a graph beside the ribbon, the ribbon is drawn alone, and with no room even for that it is said
 instead. </li>
-<li><strong>More's map and settings buttons:</strong> <strong>Topo lines</strong> (the contour icon), before Weather and the gear, is always there. It
-turns the map's contour lines on or off, the same switch as Topo lines in Layers, and says "Topo lines on."
-or "Topo lines off.", and like those it closes the column; a screen reader hears its name and whether it is on. Where the server has no contours it
-says they are not available, and with no signal it says it needs a connection. <strong>Weather</strong>, after it, opens <strong>Ride weather</strong> (as
+<li><strong>More's weather and settings buttons:</strong> <strong>Weather</strong> opens <strong>Ride weather</strong> (as
 before Start) for the rest of the ride from where you are; it never opens by itself during a ride. The <strong>Settings</strong> gear opens <strong>Ride settings</strong> as a popup over the map:
 <strong>Colors</strong>, <strong>High contrast</strong> and <strong>Units</strong>, the same as in Settings, Display;
+<strong>Topo lines</strong>, the same switch as in Layers (it says so where the server has none or there is no signal);
 <strong>Say cues with</strong> and <strong>How much to say</strong> (what each level says is behind its (i)); the
 safety line, About Ride mode and <strong>Done</strong>. Each change shows at once. A new Units choice does not reload
 the page in a ride: the ride carries on, and the screen, the cue list and the voice switch to the new units straight
@@ -752,7 +759,7 @@ on this device. On a day with possible ice or snow, a <strong>snowflake</strong>
 (<a href="#winter">Snow and ice</a>). Until GPS knows which way you are going, which needs you moving, the map turns to the way the phone
 faces, from its compass; on an iPhone, Start ride or Roam asks for motion and orientation access first.
 A screen reader hears More's buttons in full, such as "Less traffic: plan again from here",
-the gear as "Ride settings", and the button as "More: change the route or the map, and ride settings".</li>
+the gear as "Ride settings", and the button as "More: large text, share live, change the route, and ride settings".</li>
 <li>The stops still ahead are drawn on the ride's map with their numbers and names; via
 points are not.</li>
 <li><strong>Away from the start.</strong> When the ride's first good GPS fix (within 165 ft [50 m]) finds you more
@@ -792,7 +799,8 @@ hour after it is due at your stop (our default, unmeasured), opening the app aga
 browser that paused the ride out of sight; in a browser reopened this way the voice starts with your first tap.</li>
 <li><strong>Walks and transit.</strong> On a Walk, Run, Bikeshare or transit trip, walks and runs are said turn by turn, as rides
 are, and are never "off route". On a train or bus the screen lists the stops ahead and says "Next stop: Union Station.
-Get off there." one stop before yours (on a bus, to press the stop button), with one long buzz, then "Get off here".
+Get off there." as you leave the stop before yours (on a bus, to press the stop button), with one long buzz, then "Get off here",
+which stays on the card until you are off.
 Where you change trains it names the next one: "Next stop: Metro Center. Change to the Red Line there." It also shows how many stops are left, the minutes to yours and each stop's clock time,
 counted from the stop where the app first sees you on board, and, with more of the trip after the train or bus,
 "Trip ends about 10:32 PM". The map draws the train or bus in its line's color (a Metro line's or MARC's Penn Line's
@@ -808,10 +816,8 @@ A Bikeshare + transit option that takes no bike (a walk, the train, a walk) is f
 button reads Start walk too. Start pressed at the station or stop, another
 entrance, or GPS lost near a station (once there was time to walk in) counts as reaching it. Reaching the station does not end the ride: the train, and any walk, are followed next,
 and once you are off the train the ride after it starts by itself (<strong>Ride the rest</strong> is pressed for you;
-its button stays, for another try if the app could not plan it). It waits for a fresh GPS fix at your stop or past it,
-at a rider's pace, or clear of the track (off a bus, over 800 ft [250 m] from the stop and under 20 mph), never by the timetable alone; a train creeping in or standing just short of the
-stop can start it early. After an underground
-station it starts once GPS is back; with no fix after 75 seconds it says once to press Ride the rest, and a plan that
+its button shows if the app could not plan it, for another try). It starts once GPS shows you are off, so after an underground station once GPS is back.
+With no GPS for about 5 minutes after a train, the button shows: press Ride the rest. A plan that
 failed for lack of signal is tried again as the signal returns. A station has many ways out, so within 800 ft [250 m] of
 the train's stop you are never told you are off the route and no new route is planned; <strong>Reroute</strong> is there if
 you want one. If you leave by another side, one new route is planned as you pass that distance, without a word. Carried
@@ -869,8 +875,8 @@ route." If the GPS is rough or stops while you are moving, it says "GPS is weak:
 the turns from the last good place. Far from the line on rough GPS, it never plans again by itself, and shows Reroute.</li>
 <li><strong>Legs drawn by hand</strong> have no directions: follow the line on the map.</li>
 <li><strong>Steep downhills</strong> are said once ahead on a bike ride, "In 500 feet, steep downhill.", where the
-route drops 10% or more over about 400 ft [120 m] (owner's choice). Not with Quiet, on long named trails, or on an
-offline route; routes over about 40 mi [60 km] can miss some.</li>
+route drops 10% or more over about 400 ft [120 m] (owner's choice). Not with Quiet, on long named trails, or in
+fallback mode; routes over about 40 mi [60 km] can miss some.</li>
 <li><strong>Hazards riders marked</strong> are said ahead on a Mass Ride.</li>
 <li><strong>Stops out of order:</strong> stay about 30 seconds at a later stop and it counts; the rest go in the
 quickest order. It counts within 165 ft [50 m] of the stop and off the route's line only (our default, unmeasured):
@@ -884,16 +890,16 @@ route is kept on your device, so dead spots still show the stress lines. Its til
 another route's ride or after a day; the closed sites and places to eat near it stay. Only map data is kept, never
 where you were. If none of it could be kept, a line in the panel at
 the bottom of the screen says "Map not saved offline: it needs a signal." (shown, not said); the route line and the cues work
-without it. Off the route with no signal to plan again, the ride says where the planned route is ("No signal: the
+without it. Off the route with no signal to plan again, the ride says where the planned route is ("No connection: the
 planned route is still shown. The planned route is 400 feet to the northeast.") and draws a dashed line from you to
 its nearest point ahead (anywhere on it, until you first join it), as it does after Keep going and on a fixed route. The
 roads within about a mile [1.6 km] of the route are fetched at Start ride too and kept for the ride only, so with no
-signal the phone finds a rough way back with its turns ("No signal: a rough way back to your route, found
-offline."); it is planned again properly once the signal returns. After Go round, that way keeps off the road you marked
-closed. If there is none, the ride says "No way round found." and asks again once the signal returns, if the closed road is
+signal, or our server down, the phone finds a rough way back with its turns ("Fallback mode: a rough way back to
+your route."); it is planned again properly once the planner answers. After Go round, that way keeps off the road you marked
+closed. If there is none, the ride says "No way round found." and asks again once the planner answers, if the closed road is
 still ahead. The rough way back is drawn stretch by stretch
 in each one's stress color, so a calm path stays calm up to a busy crossing, and a sidewalk ridden as one is drawn as gray concrete, as on a planned route. A map downloaded in
-<strong>Map for no signal</strong> (Settings, Riding) does the same beyond that mile.</li>
+<strong>Fallback map</strong> (Settings, Riding) does the same beyond that mile.</li>
 <li><strong>Pauses to save battery:</strong> a ride pauses after 10 minutes staying in one place once you
 have arrived, and Roam after 10 minutes without moving; in a browser, either also pauses after 10 minutes out of
 sight (a train trip then carries on when you look again). A pause stops the map and the cues following you and lets the screen sleep. After a stay, your location is
@@ -921,7 +927,7 @@ Near the first dock, the top card has a button for the bikeshare's app, <strong>
 trains or buses that will do, one row per end station, each line as a badge in its own color (Metro's lines and
 MARC's Penn Line) before the station's name: Orange and Silver badges, then New Carrollton, on one row, and Blue
 and Silver, then Downtown Largo, on the next. Below them are the
-rows <strong>From</strong> (the stop or station to board at), <strong>Get off</strong> (your stop), <strong>Next train</strong> or <strong>Next bus</strong> (its time and
+rows <strong>From</strong> (the bus's or ferry's stop), <strong>Get off</strong> (your stop), <strong>Next train</strong> or <strong>Next bus</strong> (its time and
 the minutes to it, such as "6:27 pm, in 12 min", or how often it runs, such as "every 5 min") and <strong>After
 that</strong> (the one after, in case you miss it). On a bus that takes the bike, a <strong>Bike</strong> row reads
 "Front rack", and after a share bike the card first says where to dock it. A screen reader hears each line's full
@@ -932,8 +938,7 @@ may have left and when the next one is. After a change of train or bus the card 
 once as you get off.</li>
 <li><strong>End ride</strong> is slid to the end ("Slide to end ››"); a tap on it says how. Once you arrive, the
 turn card reads "Arrived:" and the place, and End ride becomes a filled <strong>Done</strong>. At a station
-with a train still to follow, or a stop with a next leg, End ride stays a slide until the whole trip is done, or until the ride after the
-train cannot be planned, and no bike rack is offered there. When the route
+with a train still to follow, or a stop with a next leg, End ride stays a slide until the whole trip is done, its last walk or ride too, and no bike rack is offered there. When the route
 ends at a bike rack with others within 1,000 ft [305 m], the card also says "Rack full? Next one:" with how far and
 which way from you; <strong>Show on map</strong> pins that rack, then <strong>Next rack</strong> pins the one after,
 nearest first, and back to the first after the last. End ride or Done shows the ride
@@ -954,21 +959,21 @@ ride</a>.</li>
 WILDERNESS_ROUTES = next_map("0.50.0", "\nUntil the next map update, a route can still use a trail inside one.", "")
 
 MAP_LAYERS = f"""<h2 id="layers">Layers and the road panel</h2>
-<p>Under <strong>Show on the map</strong>, pick Standard, Simple, Trails, Training or Sightseeing.
+<p>Under <strong>Show on the map</strong>, pick your ride type, Simple, Trails, Training or Sightseeing.
 <strong>Choose layers</strong> has every switch, each with its own key. Press and hold a road (or right-click it) to see why it got its stress
 level.</p>
 {fig.USE_LAYERS}<h3>Show on the map</h3>
 <ul>
-<li><strong>Standard</strong>: traffic stress, water and stations, plus the
-<a href="/about/trails.html#layers">layers your ride type adds</a>.</li>
+<li><strong>Your ride type</strong>: the <a href="/about/trails.html#layers">layers it starts with</a>, or your own.</li>
 <li><strong>Simple</strong>: traffic stress alone.</li>
 <li><strong>Trails</strong>: traffic stress, water, mountain-bike trails and topo lines.</li>
 <li><strong>Training</strong>: traffic stress, water, climbs and interval stretches.</li>
-<li><strong>Sightseeing</strong>: Standard plus places to see, without your ride type's layers.</li>
-<li><strong>My map</strong>: change any switch and your own mix is kept here, on this device.</li>
+<li><strong>Sightseeing</strong>: traffic stress, water, stations and places to see.</li>
+<li><strong>My layers</strong>: change any switch and your own mix is kept here, on this device.</li>
 </ul>
-<p>In Plan, <strong>Save my map</strong> keeps My map under a name, up to 10, and <strong>Edit my maps</strong>
-renames or deletes them. Go lists them too. Signed in, they are on every device you sign in on. A layer's own
+<p>In Plan, <strong>Save layer settings</strong> has <strong>Use for</strong> your ride type: these layers then come on
+each time you pick it; <strong>Reset</strong> undoes that. It can also keep My layers under a name, up to 10;
+<strong>Edit saved layers</strong> renames or deletes them. Go uses them too. Signed in, they are on every device you sign in on. A layer's own
 settings, such as which climbs show, stay as you set them. The Mass Ride map has its switches alone.</p>
 <h3>The map key</h3>
 <p>In Go, Layers has a short <strong>Map key</strong> in plain words: the stress levels, from "Calm:
@@ -1003,7 +1008,7 @@ Painted lanes and the other corridors follow at zoom 13. Every other street and 
 zoom 14 (most sidewalks show only on a route that rides them, but one that carries a trail's name, such as Key
 Bridge's, is drawn), and the base map still shows the streets until then.
 The network also joins up. At zoom 10 and 11 the calmest streets between the
-trails, and the minor trails that join them, show with the long trails, and stray bits under a mile long that
+trails, and the minor trails that join them, show with the long trails{next_map("0.54.0", "", " (a side path that reaches under a mile from them waits for zoom 12)")}, and stray bits under a mile long that
 join nothing are left off at zoom 11 and below. From zoom 12 a short street or two (up to about 650 ft [200 m]) linking two bike
 lanes or paths, a calm street joining a short bit of lane or path to the rest, and a single busy block (up to
 about 820 ft [250 m]) in a street drawn at zoom 12 or 13 show from zoom 12, while a short bit that joins
@@ -1017,7 +1022,7 @@ downhill only), with a
 ramp that rises left to right for uphill and falls for downhill in the direction you ride. From zoom 13 the
 grade shows beside it, such as "+9%" or "-6%" (<a href="/about/routing.html#steep">Steep grades</a>).</li>
 <li><strong>Water and restrooms</strong>: drinking fountains and taps (with untreated water marked),
-restrooms, with the standard sign (a portable or pit toilet is a green box), and bike repair stands, from street zoom; and bike racks, pink squares with
+restrooms, with the standard sign (a portable or pit toilet is a green box), and bike repair stands, from zoom 12; and bike racks, pink squares with
 a U-shaped rack, from zoom 17 (a couple of blocks across); the three racks Go pins near an end you picked show at any zoom.
 In DC the racks are DDOT's public bike racks, and in
 Baltimore the Baltimore City Department of Transportation's (its installed racks, scooter corrals with bike racks and
@@ -1029,9 +1034,9 @@ within 50 ft [15 m] of a restroom shows as part of that restroom, unless it has 
 and restroom icons draw just over the route's line. Ones you couldn't just stop and use, as at schools or golf courses, are left out. The route's
 list names all the water and restrooms near your route, and Repair, in Go's More, lists the nearest
 stands.</li>
-<li><strong>Rail stations</strong>: Metro, MARC, the other rail systems' stations from zoom 10 and bus stops from zoom 16, with closed stations struck through and elevator
+<li><strong>Rail stations</strong>: Metro, MARC, the other rail systems' stations from zoom 10, trolley stops from zoom 14 and bus stops from zoom 16, with closed stations struck through and elevator
 outages on the station icons. A MARC station's card gives the next scheduled train each way, and names its line,
-such as Penn Line. Other rail stations are diamonds in their lines' colors; bus stops show a bus. Commuter bus stops are violet and show only fully zoomed in.
+such as Penn Line. Other rail stations are diamonds and trolley stops a trolley, in their lines' colors; bus stops show a bus. Commuter bus stops are violet and show only fully zoomed in.
 Tap one for its times and whether bikes may board (bus stops: with a transit ride type). Live arrivals show where the agency publishes them, marked live. Commuter rail cards, such as MARC, VRE and SEPTA Regional Rail, have a
 <strong>Timetable</strong> of today's remaining trains.</li>
 <li><strong>Bikeshare and e-bikes</strong>: docks, with the bikes, e-bikes and room at each, from each
@@ -1068,9 +1073,9 @@ lane, each with Not sure. Only When must be answered, and you need to be signed 
 spot leaves your map; Cancel keeps nothing. The answers are evidence for the next rating of that road, never a
 rating by themselves. An answer keeps the spot, the day, your answers and the time-of-day range, never the time and
 not with your account. Which spots you have answered is kept on this device, so they leave your map; your account
-keeps only two counts, the spots you answered and those you answered Today (your Freezing Saddles count), which Layers
+keeps only two counts, the spots you answered and those you answered Today (your Freezing Saddles count), which Plan's Layers
 shows. One answer per spot a day: a one-way code of your account and the spot, deleted within 2 days, stops a second
-one. Layers also has <strong>List spots near the map's center</strong>, and after a ride the summary offers
+one. Plan's Layers also has <strong>List spots near the map's center</strong>. After a ride the summary offers
 the spots you passed and have not answered, one at a time ("2 of 5"); <strong>Skip</strong> moves on
 without sending. Each card maps its spot.</li>
 <li>A long DDOT road-closure permit shows as a spot asking <strong>Is this road closed?</strong> ("Fully open", "Debris, no
@@ -1090,8 +1095,13 @@ moved to its gate. Every named green place is named on
 the map: big parks such as Rock Creek Park from further out, cemeteries, smaller parks and golf courses close in.</li>
 <li><strong>Wilderness areas</strong> are tinted green-gray with a dashed edge and named with "No bikes". Federal law
 bars bikes there, except on the few routes a national park opens, such as Old Ingraham Highway in the Everglades.{WILDERNESS_ROUTES}</li>
+<li><strong>Ferries</strong> are dashed lines, marked "No bikes" where OpenStreetMap says so. Routes use only some.
+{next_map("0.54.0", "From the next map update, routes", "Routes")} may walk your bike along a dock's footpath. Check the schedule.</li>
+<li><strong>Gray land</strong> has no routes.</li>
 <li><strong>Ghost bikes</strong>: white bikes, close in, where cyclists were killed. An outline means the bike may be
 gone. Tap for the name, a few words and any news; during a ride, only the name.</li>
+<li><strong>DC's boundary stones</strong>: all 40, Virginia's too. Zoom in and tap one,
+or search "SW 4 boundary stone". An outline means the stone is gone.</li>
 </ul>
 <h3>Finding things on the map</h3>
 <ul>
@@ -1128,9 +1138,11 @@ panel and in Where am I?. A mile with no post is marked too.</li>
 </ul>
 <h3>The road panel</h3>
 <ul>
-<li><strong>First</strong>, anything that stops you: bikes not allowed (the rating then waits in Details and
+<li><strong>Use this spot:</strong> <strong>Set as start</strong>, <strong>Add as stop</strong> (it asks for a name) or
+<strong>Set as end</strong>.</li>
+<li><strong>Next</strong>, anything that stops you: bikes not allowed (the rating then waits in Details and
 sources), walk your bike, or what to watch for.</li>
-<li><strong>The level</strong>, large and in the map's own color ("LTS 3, For experienced cyclists").</li>
+<li><strong>The level and why</strong>, in one box: the level large and in the map's own color ("LTS 3, For experienced cyclists"), and under it why, in the raters' own words.</li>
 <li><strong>Bike lane:</strong> protected, painted, separate or none. "None" means a source says so; "Not known" means
 our sources don't say. {next_map("0.53.0", "From the next map update: None, buffers, one-side lanes, sharrows and shoulders too.", "Buffers, one-side lanes, sharrows and shoulders are named too.")}</li>
 <li><strong>What the level rests on:</strong> one line per fact: lanes, speed limit and cars a day. An estimate says "estimated". {next_map("0.48.0", "From the next map update, a road nobody counted shows an estimate, marked as one.", "A road nobody counted shows an estimate, marked as one.")} Each line's (i) gives its source (and year, where the record has one).</li>
@@ -1139,16 +1151,18 @@ changes the level.</li>
 <li><strong>Setting:</strong> how built up it is, such as "Suburban: about 1,600 people, 390 jobs within half a
 mile" (from the 2020 Census and the Census Bureau's job counts). {next_map("0.47.0", "Outside the DC to Baltimore area the counts come with the next map update; until then the line there says just Urban or Rural.", "Where a road has no counts, the line says just Urban or Rural.")}
 The band never changes the level, which reads just urban or rural here, from Census urban areas {c("census")}.</li>
-<li><strong>Why:</strong> the raters' own words, under the facts. On a path or an Avoid road they are under the level.</li>
 <li><strong>How sure it is:</strong> "Strong evidence: 4 of 5 from records", or Some or Thin evidence, with a filled
 mark for each fact from a record and a hollow one for each estimate (our defaults, unmeasured).</li>
 <li><strong>Details and sources</strong> has the rest: whether bikes are allowed, shoulder, bike lane width and parking beside the lane. Paths and
 trails have no facts.</li>
-<li><strong>Use this spot:</strong> <strong>Set as start</strong>, <strong>Add as stop</strong> (it asks for a name) or
-<strong>Set as end</strong> and, signed in, <strong>Save to Favorites</strong>. Home is set from the Home sheet.</li>
-<li><strong>Street View</strong>, the newest Mapillary photo facing along the road where there is one {c("mapillary_api")}, and <strong>Edit in
-OSM</strong> to fix OpenStreetMap, the map itself {c("osm")}.</li>
-<li><strong>Suggest a change…</strong>: a road's level, a junction, or a hazard on a Mass Ride.</li>
+<li><strong>Photo:</strong> the newest Mapillary one facing along the road, where there is one {c("mapillary_api")}.</li>
+<li><strong>More</strong> has the rest:
+<ul>
+<li><strong>Add note</strong> in Plan and, signed in, <strong>Save to Favorites</strong>. Home is set from the Home sheet.</li>
+<li><strong>Street View</strong>, and <strong>Edit in OSM</strong> to fix OpenStreetMap, the map itself {c("osm")}.</li>
+<li><strong>Suggest a change</strong> to a road's level, <strong>Suggest a junction change</strong>, or <strong>Mark a hazard</strong> on a Mass Ride.</li>
+<li><strong>Log for 311</strong>.</li>
+</ul></li>
 </ul>
 
 """
@@ -1160,7 +1174,7 @@ other apps. <strong>My routes</strong> lists what you have saved.</p>
 <h3>Keep</h3>
 <ul>
 <li><strong>Save route</strong> (signed in) puts the route in <strong>My routes</strong>, up to 200 (our default).
-My routes is its own popup, opened by the <strong>My routes</strong> button at the bottom of Save &amp; load: it
+My routes is its own popup, opened by the <strong>My routes</strong> button in Save &amp; load: it
 lists your saved routes, the routes kept on this device and, in Plan, your shared links. Each saved route's row
 shows a small sketch of its line (the start a filled dot, the end a ring) and its miles, climb and
 share quiet (LTS 1 or 2), such as "4.7 mi [7.6 km], 266 ft [81 m] climb, 78% quiet"; a figure not known is left
@@ -1365,7 +1379,7 @@ suggest a fix to the map. Ride links let a group see each other on the map; what
 only the group can read it.</p>
 {fig.USE_RIDELINK}<h3>Suggest a change</h3>
 <ul>
-<li>Press and hold a road (or right-click it), then <strong>Suggest a change…</strong>: a road's
+<li>Press and hold a road (or right-click it), then <strong>More</strong> and what to suggest: a road's
 traffic stress, a junction, or a hazard on a Mass Ride. <strong>The road at the map's center</strong>
 in Reports does the same without the map.</li>
 <li>Nothing changes until an admin reviews it. Admins work through suggestions, closures and hazards in
@@ -1375,7 +1389,7 @@ in Reports does the same without the map.</li>
 <ul>
 <li>During a ride, the <strong>311</strong> button shows all six problems at once: Pothole, Downed tree,
 Vehicle parked in a bike lane, Roadway or bikeway obstructed, Streetlight out and Something else. One tap
-logs it where you are, with no note to type. In Plan, the map's right-click or long-press menu has
+logs it where you are, with no note to type. In Plan, right-click or long-press a road, then <strong>More</strong> and
 <strong>Log for 311</strong>.</li>
 <li>The log is a checklist in Reports, grouped by the 311 website for each place (DC 311 {c("dc311")},
 Montgomery County, Prince George's County, Baltimore and others). Report each one there, then check it

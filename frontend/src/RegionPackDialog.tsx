@@ -1,10 +1,10 @@
-// Settings' maps for no signal, the popout (RegionPackSetting.tsx opens it, loaded on first use).
+// Settings' fallback maps, the popout (RegionPackSetting.tsx opens it, loaded on first use).
 import { useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { haversineM, type Box, type LonLat } from "./lib/geo.ts";
 import { Icon } from "./Icon.tsx";
 import { RegionPackMap, drawnMaps, frameFor, framesOf, type Tap } from "./RegionPackMap.tsx";
 import { SettingSelect } from "./SettingRow.tsx";
-import { language, t } from "./lib/i18n.ts";
+import { language } from "./lib/i18n.ts";
 import { askPersist } from "./lib/offlineRouteStore.ts";
 import { sizeText } from "./lib/offlineRoutes.ts";
 import { RIDES_ID, RIDE_LIMITS_MB, readRideMaps, type RideMapsSetting } from "./lib/ridePool.ts";
@@ -27,10 +27,7 @@ import {
   PACK_NO_LIST,
   PACK_NO_ROOM,
   PACK_OLDER_MAP,
-  PACK_RIDES_ASKS,
-  PACK_RIDES_AUTO,
   PACK_RIDES_LIMIT,
-  PACK_RIDES_ON_WIFI,
   PACK_ON_PHONE,
   PACK_SHOW_ALL,
   PACK_TAP,
@@ -38,7 +35,6 @@ import {
   PACK_WAITING,
   areaName,
   areasAt,
-  browserConnection,
   bytesToGet,
   deleteName,
   downloadName,
@@ -46,7 +42,6 @@ import {
   downloads,
   keptBytes,
   keptSquares,
-  isPhone,
   limitText,
   mapDateText,
   middleOf,
@@ -266,7 +261,6 @@ export function RegionPackDialog({
   };
   const setRides = (next: RideMapsSetting) => {
     setRidesTo(next);
-    if (next.auto && !rides.auto) void askPersist();
     void setRideMaps(next, store).then(onKept);
   };
   const drop = (id: string) => dropped(removePack(id, store));
@@ -493,28 +487,11 @@ export function RegionPackDialog({
               )}
             </section>
           )}
-          {(addsAlone || keptIds.has(RIDES_ID)) && (
+          {((addsAlone && rides.auto) || keptIds.has(RIDES_ID)) && (
             <section className="region-pack-rides">
-              {addsAlone && (
-                <>
-                  <div className="setting-row">
-                    <button type="button" role="switch" className="switch" aria-checked={rides.auto} aria-labelledby={`${headingId}-auto`} aria-describedby={`${headingId}-auto-how`} onClick={() => setRides({ ...rides, auto: !rides.auto })}>
-                      <span id={`${headingId}-auto`} className="switch-label">
-                        {PACK_RIDES_AUTO}
-                      </span>
-                      <span className="switch-state" aria-hidden="true">
-                        {rides.auto ? t("On") : t("Off")}
-                      </span>
-                    </button>
-                  </div>
-                  <p id={`${headingId}-auto-how`}>{isPhone() && !browserConnection()?.type ? PACK_RIDES_ASKS : PACK_RIDES_ON_WIFI}</p>
-                </>
-              )}
-              {((addsAlone && rides.auto) || keptIds.has(RIDES_ID)) && (
-                <div className="setting-row">
-                  <SettingSelect label={PACK_RIDES_LIMIT} value={String(rides.limitMb)} options={RIDE_LIMITS_MB.map((mb) => [String(mb), limitText(mb)] as const)} onChange={(mb) => setRides({ ...rides, limitMb: Number(mb) })} />
-                </div>
-              )}
+              <div className="setting-row">
+                <SettingSelect label={PACK_RIDES_LIMIT} value={String(rides.limitMb)} options={RIDE_LIMITS_MB.map((mb) => [String(mb), limitText(mb)] as const)} onChange={(mb) => setRides({ ...rides, limitMb: Number(mb) })} />
+              </div>
             </section>
           )}
           <div ref={listsRef}>

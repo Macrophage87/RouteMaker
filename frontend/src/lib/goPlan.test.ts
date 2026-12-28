@@ -302,9 +302,8 @@ test("the 311 button shows anywhere on the route; its menu has the six problems 
   assert.match(css, /\.ride-rail \{\s*position: absolute;\s*right: 12px;/);
 });
 
-test("Large text: a side button and Settings' switch, one choice; it replaced Big text (the owner, 2026-10-20)", () => {
-  // "It actually should have it's own button"; Big text went: "if you can fit the largest text in the half mode, then you're not gaining much".
-  assert.match(ride, /className="ride-round ride-text-size"\s+onClick=\{textInMore \? \(\) => fromMore\(cycleText\) : cycleText\}\s+aria-keyshortcuts="T"\s+aria-pressed=\{textSize === "large"\}\s+aria-label=\{RIDE_TEXT_BUTTON\}/);
+test("Large text: More's button and Settings' switch, one choice; it replaced Big text (the owner, 2026-10-20)", () => {
+  // Its button is in More (rideButtons.test.tsx, rendered).
   // The change is said, as Where am I? is.
   assert.match(ride, /announcer\.current\?\.answer\(said\);/);
   assert.doesNotMatch(ride, /BigTextField|ride-big/);
@@ -507,8 +506,8 @@ test("go start: App asks once when Go opens, says the start politely, and says w
   const goPart = panel.slice(panel.indexOf("if (goMode) {"));
   const at = (needle: string) => goPart.indexOf(needle);
   assert.ok(at('<div className="go-head">') < at("<StressFigure"));
-  for (const later of ["<BikeshareOptions", "{!go.peek && bikeshareFold}", "{!go.peek && transitFold}"]) assert.ok(at("<StressFigure") < at(later), later);
-  assert.match(panel, /<Fold title=\{t\("Bikeshare plan"\)\} open=\{!goMode\}/);
+  for (const later of ["<BikeshareOptions", "{!go.peek && bikeshareFold}", "{!go.peek && transitFolds}"]) assert.ok(at("<StressFigure") < at(later), later);
+  assert.match(panel, /<Fold title=\{t\("Bikeshare plan"\)\} open=\{false\}/);
 });
 
 // ---- Announcements, Brief or Full (the owner, 2026-10-11 20:23 UTC) ----

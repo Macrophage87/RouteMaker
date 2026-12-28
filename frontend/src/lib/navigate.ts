@@ -1778,12 +1778,14 @@ function joinJogs(cues: Cue[]): void {
 function hazardWhat(kind: string): string {
   if (kind === "rails") return t("rails in the road");
   if (kind === "atv") return t("shared with ATVs and dirt bikes");
+  if (kind === "ferry") return t("ferry");
   return t("cobblestones");
 }
 
 function hazardAdvice(kind: string): string {
   if (kind === "rails") return t("Cross them square on, a wheel can drop into the groove.");
   if (kind === "atv") return t("A trail permit may be required.");
+  if (kind === "ferry") return t("Check times, fare and bike rules.");
   return t("Bumpy, and slippery when wet.");
 }
 
@@ -2732,10 +2734,10 @@ export function step(
       // start is its end too, so the line's measure decides, not the distance to the point).
       const left = model.lengthM - progress;
       // Never on a first fix near the end (review 2026-11-04 P2): a ride placed that near it arrives only after riding on,
-      // ARRIVE_RIDDEN_M or half the way left, whichever is less.
+      // ARRIVE_RIDDEN_M or half the way left, whichever is less. A whole line within ARRIVE_M is its own end.
       const from = next.fromM;
       const arrivable =
-        from === undefined || model.lengthM - from >= END_PART_WAY_M || (progress > from && progress - from >= Math.min(ARRIVE_RIDDEN_M, (model.lengthM - from) / 2));
+        from === undefined || model.lengthM <= ARRIVE_M || model.lengthM - from >= END_PART_WAY_M || (progress > from && progress - from >= Math.min(ARRIVE_RIDDEN_M, (model.lengthM - from) / 2));
       // A turn or a busy road still to cross first: not there yet, unless off the line or END_HELD_MS on.
       const endM = model.lengthM - END_TURN_M;
       const toMake = left <= ARRIVE_M && found.offM <= threshold && model.cues.some((c) => (c.kind === "turn" || c.kind === "crossing") && c.atM < endM && (c.cross || c.across ? Math.min(c.atM + CROSSED_M, model.lengthM - END_CROSSED_M) : Math.min(c.atM + TURNED_M, endM)) > progress);
@@ -3001,6 +3003,14 @@ export function toGo(model: RideModel, progressM: number, reached?: (cue: Cue) =
   };
 }
 
+/** `togo` with the walk on from the share bike's drop-off dock counted in its end: the trip ends there, not at the dock. */
+export function withWalkOn(togo: ToGo, onward: readonly { kind: string; model?: RideModel; seconds?: number | null }[]): ToGo {
+  const walk = onward.length === 1 && onward[0].kind === "walk" ? onward[0] : null;
+  if (!walk?.model) return togo;
+  const { metres, seconds } = togo.end;
+  return { ...togo, end: { metres: metres + walk.model.lengthM, seconds: seconds === null || walk.seconds == null ? null : seconds + walk.seconds } };
+}
+
 /** "Next: Union Market", or "Next: Stop 2 of 5" for a stop with no name (Stephen: "The next point should be named"). */
 export function nextStopShown(number: number, name: string | undefined, count: number): string {
   return name ? t("Next: {name}", { name }) : t("Next: Stop {number} of {count}", { number, count: Math.max(count, number) });
@@ -3213,7 +3223,7 @@ export function arrivedShown(place: string | null | undefined): string {
  * route found ahead, make a U Turn. It could also be a mapping error, so just leave it up and don't keep annoying the user").
  */
 export const REPLAN_NO_AHEAD = t("No route found ahead. Make a U-turn.");
-export const REPLAN_NO_SIGNAL = t("No signal: the planned route is still shown.");
+export const REPLAN_NO_SIGNAL = t("No connection: the planned route is still shown.");
 export const REPLAN_FAILED = t("No new route found. The planned route is still shown.");
 /** No new route to the end, but one back to the planned route (lib/rejoin.ts), which goes on from there. */
 export const REPLAN_REJOIN = t("No new route found. Go back to the planned route.");
@@ -3226,7 +3236,11 @@ export const REPLAN_REJOIN_AHEAD = t("New route found. It rejoins your route ahe
  * No signal, and a way back to the planned route found on the phone over the road network kept with it (off-grid
  * riding, the owner, 2026-11-12; lib/offlineWayBack.ts): rougher than the server's, so said as such.
  */
-export const REPLAN_OFFLINE = t("No signal: a rough way back to your route, found offline.");
+export const REPLAN_OFFLINE = t("Fallback mode: a rough way back to your route.");
+/** On screen for as long as the route is the phone's own, in a ride and in Go. */
+export const FALLBACK_MODE = t("Fallback mode");
+/** The planner's route again, after the phone's own. */
+export const FALLBACK_OFF = t("Fallback mode is off.");
 /** Said before a re-route's own note where it left out the next via point (VIA_SKIP_EXTRA_S): "Skipping via point. New route found." */
 export const VIA_SKIPPED_SAID = t("Skipping via point.");
 
@@ -3235,9 +3249,10 @@ export function viaSkippedNote(note: string): string {
   return note === REPLAN_FOUND || note === REPLAN_UTURN || note === REPLAN_AHEAD ? `${VIA_SKIPPED_SAID} ${note}` : note;
 }
 
-/** A note without VIA_SKIPPED_SAID before it: what it says of the new route, for replanTold. */
+/** A note without FALLBACK_OFF or VIA_SKIPPED_SAID before it: what it says of the new route, for replanTold. */
 function replanBase(note: string): string {
-  return note.startsWith(`${VIA_SKIPPED_SAID} `) ? note.slice(VIA_SKIPPED_SAID.length + 1) : note;
+  const rest = note.startsWith(`${FALLBACK_OFF} `) ? note.slice(FALLBACK_OFF.length + 1) : note;
+  return rest.startsWith(`${VIA_SKIPPED_SAID} `) ? rest.slice(VIA_SKIPPED_SAID.length + 1) : rest;
 }
 export const REPLAN_FINDING = t("Finding a new way from here.");
 export const REPLAN_STILL_WAITING = t("Still waiting for the last re-plan.");

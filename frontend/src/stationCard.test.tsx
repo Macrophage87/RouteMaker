@@ -246,6 +246,16 @@ function stopCard(stop: MapStop): Station {
   return [...stations.values()][0];
 }
 
+test("a station systems share names each on a row with its own colours", async () => {
+  const at = { name: "13th St", lon: -75.1625, lat: 39.9522, bus: false };
+  const { stations } = stopFeatures([{ ...at, system: "SEPTA L", colors: ["#0097D6"] }, { ...at, system: "SEPTA Trolley", bike: "no", colors: ["#5A960A"], street: true }], []);
+  const { screen } = await openCard([...stations.values()][0], TIMES("SEPTA L", "subway", "L1", "Frankford"));
+  const rows = [...document.querySelectorAll(".station-lines")];
+  assert.deepEqual(rows.map((row) => row.textContent), ["SEPTA L", "SEPTA Trolley · No bikes"]);
+  assert.deepEqual(rows.map((row) => row.querySelectorAll(".station-swatch").length), [1, 1]);
+  assert.match(screen.text(), /13th St/);
+});
+
 test("a stop where bikes may not board says No bikes; one whose agency states no rule says so; one that takes bikes says neither", async () => {
   const at = { name: "Public Square", lon: -77.72, lat: 39.64, bus: true };
   const barred = await openCard(stopCard({ ...at, system: "Washington County Transit", bike: "no" }), TIMES("Washington County Transit", "bus", "West End", "Public Square"));

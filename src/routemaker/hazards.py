@@ -2,7 +2,7 @@
 symbol for roads with known other hazards on the map. One example is the cobblestones in
 Georgetown or the streetcar rails on H street".
 
-Three kinds, each a fact a rider wants to know before reaching it:
+Four kinds, each a fact a rider wants to know before reaching it:
 
 - `cobbles`: a road paved in granite setts or cobblestones (OSM `surface=sett`,
   `cobblestone`, `cobblestone:flattened` or `unhewn_cobblestone`). Georgetown's O and
@@ -19,6 +19,8 @@ Three kinds, each a fact a rider wants to know before reaching it:
   whether a cyclist does is unconfirmed, so the warning says one "may be required". Never
   priced (`pipeline.hazard_layer.way_has_hazard` reads cobbles and rails alone, and the graph
   never prices a path): the warning is the whole of it.
+- `ferry`: a ferry the route takes (`core.route_hazards`, from the router's own edges, so not in the
+  column): Norfolk's was shown as a 12 min ride at 2 am (2026-12-27). Never priced here.
 
 Where OSM misses one, a reviewed entry in `fixtures/hazards/` adds it (`load`).
 
@@ -46,6 +48,8 @@ COBBLES = "cobbles"
 RAILS = "rails"
 ATV = "atv"
 KINDS = (COBBLES, RAILS, ATV)
+FERRY = "ferry"
+FERRY_USES = frozenset({"ferry", "rail-ferry", "rail_ferry"})  # Valhalla's edge uses
 
 # The road panel's words, one short line each.
 WORDS = {
@@ -53,6 +57,7 @@ WORDS = {
     RAILS: "Rails in the road: cross them square on, a wheel can drop into the groove",
     ATV: "Shared with ATVs and dirt bikes: a trail permit may be required",
 }
+FERRY_WORDS = "Ferry: check times, fare and bike rules"
 
 # Who says so: OSM's tags and lines, or the reviewed list (`fixtures/hazards/`).
 OSM_CREDIT = "OpenStreetMap"

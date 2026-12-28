@@ -212,17 +212,18 @@ agent's closures in force or to come. They extend, end and list only the agent's
 <caption>plan_route in detail</caption>
 <thead><tr><th scope="col">Part</th><th scope="col">What it does</th></tr></thead>
 <tbody>
-<tr><th scope="row">Points</th><td>2 to 200 places, station names or coordinates. Rebalance Ride takes the start alone
-and finds the crowded dock and one that needs bikes; Walk and the transit ride types take a start, up to 3 stops and
-an end, with no via points; Bikeshare a start and an end. A town typed by name, such as "Leesburg, VA", is found ahead
-of same-named streets and shops (our default). <code>exact_points</code> ("start", "end", "vias" or a point's number)
+<tr><th scope="row">Points</th><td>2 to 200 places, station names or coordinates. A Rebalance Ride or a loop of a set length takes the start alone; Rebalance Ride
+finds the crowded dock and one that needs bikes. Bikeshare, Walk and the transit ride types take a start and an end, with no
+stops or via points. A town typed by name, such as "Leesburg, VA", is found ahead
+of same-named streets and shops; with its state, at any distance (our default). <code>exact_points</code> ("start", "end", "vias" or a point's number)
 keeps those points exactly where they are, as Plan's Exact spot box does.</td></tr>
-<tr><th scope="row">Loops</th><td>As a loop if asked, except on Bikeshare, Rebalance Ride, Mass Ride, Walk and the
-transit ride types.</td></tr>
+<tr><th scope="row">Loops</th><td>As a loop if asked, or as one of about a length you name, 3 to 100 mi [5 to 161 km], from the start alone
+(<code>loop_miles</code>, not on Run); on Mountain Goat, as hilly as that length allows. Not on Bikeshare, Rebalance Ride, Mass
+Ride, Walk or the transit ride types.</td></tr>
 <tr><th scope="row">Figures</th><td>Distance, time, climbing and the share on each stress level; the bikeshare or
 transit plan on those ride types; the unpaved miles; the minutes waiting at signals and stop signs; the miles,
 minutes, climb and busy miles between stops (for food, water or an overnight stop); and where the steep grades and
-hazards such as cobbles and rails are.</td></tr>
+hazards such as cobbles, rails and ferries are.</td></tr>
 <tr><th scope="row">What it rides</th><td>Its roads in order with miles, stress level and any scenic designation;
 where it is at LTS 3 or above (leaving out a busy bit of 0.1 mi [160 m] or less at a Metro station end, our default);
 its very-high-stress junctions; and small detours where it leaves a road and comes back to it.</td></tr>

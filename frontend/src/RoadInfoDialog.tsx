@@ -60,13 +60,12 @@ import {
   subtitle,
   valueParts,
   wayRows,
-  whyFollowsFacts,
   type SummaryRow,
   type InfoRequest,
   type InfoState,
 } from "./lib/roadInfo.ts";
 import type { PlaceChoice } from "./lib/geocode.ts";
-import { EvidenceLine, LevelBox, RoadFacts, WhyLine } from "./RoadFacts.tsx";
+import { EvidenceLine, LevelBox, RoadFacts } from "./RoadFacts.tsx";
 import { SAVE_SPOT_TEXT } from "./lib/favoritePlaces.ts";
 import { stationLinks } from "./lib/stationLinks.ts";
 import { TIMETABLE_WORD, hasTimetable, requestStationTimes, stationCardRows, timesLabel, type TimesRow } from "./lib/stationTimes.ts";
@@ -82,8 +81,6 @@ import { SuggestQuick } from "./SuggestQuick.tsx";
 import { SUGGEST_TEXT, fetchMySuggestion, mySuggestionText, type MySuggestion } from "./lib/suggestions.ts";
 import { StreetPhotoView } from "./StreetPhotoView.tsx";
 
-/** The one button that holds the ways to suggest, when there are two or more (UI-CLEANUP). */
-export const SUGGEST_MENU_TEXT = t("Suggest a change…");
 import { SuggestJunction } from "./SuggestJunction.tsx";
 import { JUNCTION_SUGGEST_TEXT, findJunction, junctionNote, type JunctionAt, type Shown } from "./lib/junctionSuggest.ts";
 import { AVOID_CARD_HEADING, AVOID_SYMBOL, avoidCardText, type AvoidItem } from "./lib/avoidJunctions.ts";
@@ -350,10 +347,10 @@ export function RoadInfoDialog({ request, hazards = null, massRide, station, rai
   // node from the API, asked only for such a rider, and whether its form is open in place of the row.
   const [junction, setJunction] = useState<JunctionAt | null>(null);
   const [suggestingJunction, setSuggestingJunction] = useState(false);
-  // UI-CLEANUP (the mockup's control table): two or more ways to suggest are one "Suggest a change…" button
-  // that shows them; open, it stays open while a form opened from it is shown, so Back finds its button.
-  const [suggestMenu, setSuggestMenu] = useState(false);
-  const suggestMenuId = useId();
+  // The card's one More button (the owner, 2026-12-27: "Simplicity should be the default"): everything but the road's
+  // facts and Start, End and Stop. It stays open while a form opened from it is shown, so Back finds its button.
+  const [more, setMore] = useState(false);
+  const moreId = useId();
   // Log for 311 (lib/report311Log.ts): its six problems, shown under the row while open, and the line once one is logged.
   const [logMenu, setLogMenu] = useState(false);
   const [logged, setLogged] = useState("");
@@ -403,7 +400,8 @@ export function RoadInfoDialog({ request, hazards = null, massRide, station, rai
     setClosing(false);
     setJunction(null);
     setSuggestingJunction(false);
-    setSuggestMenu(false);
+    // From a junction card, its form opens at once: More is open behind it for the way back.
+    setMore(Boolean(request.junction));
     setLogMenu(false);
     setLogged("");
     setReload(0);
@@ -614,21 +612,22 @@ export function RoadInfoDialog({ request, hazards = null, massRide, station, rai
   const rating = (
     <>
       {ready && leadsWithLevel(ready) ? (
-        <LevelBox tier={ready.tier as number} half={(ready.step ?? 0) % 1 !== 0} badge={levelBadge(ready) as string} words={levelWords(ready)} narrative={whyFollowsFacts(ready) ? null : (ready.narrative as string)} />
+        <LevelBox tier={ready.tier as number} half={(ready.step ?? 0) % 1 !== 0} badge={levelBadge(ready) as string} words={levelWords(ready)} narrative={ready.narrative as string} />
       ) : (
         <SummaryLines rows={summary.filter((row) => row.id === "stress" || row.id === "why")} label={t("Summary")} />
       )}
       {ready && <RoadFacts facts={closed ? [...cardFacts(ready), ...detailFacts(ready)] : cardFacts(ready)} marks={ready.evidence != null} label={t("What the level rests on")} uid={factsId} />}
       <SummaryLines rows={lines.rest} label={t("More about this road")} />
-      {ready && leadsWithLevel(ready) && whyFollowsFacts(ready) && <WhyLine words={ready.narrative as string} label />}
       {ready?.evidence && <EvidenceLine evidence={ready.evidence} />}
     </>
   );
   const links = station ? stationLinks(station, WMATA_SLUGS) : [];
   const where = request ? subtitle(state, request.origin) : "";
   const osmEdit = ready ? osmEditUrl(ready) : null;
-  const more = moreLink(ready);
+  const trailPage = moreLink(ready);
   const actions = spotActions(plan.count, plan.loop, plan.startKnown === true);
+  // Why a button is off, each reason once ("Set a start first." for both End and Stop); the buttons point at it.
+  const reasons = [...new Set(actions.flatMap((a) => (a.unavailable ? [a.unavailable] : [])))];
   const editableWay = ready && me.can_change_lts && ready.osm_way_id != null ? ready.osm_way_id : null;
   // A rider the settings allow may suggest a level (an instance admin changes it instead).
   // Not on a mountain-bike trail: it has no traffic to rate (the owner, 2026-10-19).
@@ -658,38 +657,6 @@ export function RoadInfoDialog({ request, hazards = null, massRide, station, rai
   // A junction at the spot, for a rider who may suggest (an instance admin never suggests).
   const suggestJunction = me.can_suggest ? junction : null;
   const suggestingJunctionNow = suggestingJunction && suggestJunction !== null && !suggestingNow && !reportingNow && !closingNow;
-  const suggestCount = [suggestJunction, suggestRoad, hazardWay].filter((way) => way !== null).length;
-  const suggestItems = (
-    <>
-              {suggestJunction !== null && (
-                <li>
-                  <button
-                    type="button"
-                    className="road-info-button"
-                    ref={junctionButton}
-                    aria-describedby={id("junction-note")}
-                    onClick={() => setSuggestingJunction(true)}
-                  >
-                    {JUNCTION_SUGGEST_TEXT}
-                  </button>
-                </li>
-              )}
-              {suggestRoad !== null && (
-                <li>
-                  <button type="button" className="road-info-button" ref={suggestButton} onClick={() => setSuggesting(true)}>
-                    {SUGGEST_TEXT}
-                  </button>
-                </li>
-              )}
-              {hazardWay !== null && (
-                <li>
-                  <button type="button" className="road-info-button" ref={hazardButton} onClick={() => setReporting(true)}>
-                    {HAZARD_REPORT_TEXT}
-                  </button>
-                </li>
-              )}
-    </>
-  );
 
   return (
     <dialog
@@ -759,7 +726,7 @@ export function RoadInfoDialog({ request, hazards = null, massRide, station, rai
                   type="button"
                   className="secondary"
                   aria-disabled={action.unavailable ? true : undefined}
-                  aria-describedby={action.unavailable ? id(`why-${action.choice}`) : undefined}
+                  aria-describedby={action.unavailable ? id(`why-${reasons.indexOf(action.unavailable)}`) : undefined}
                   onClick={() => {
                     if (action.unavailable) return;
                     // On a tapped trail, the point goes on the trail itself, and its stop is a via point.
@@ -772,48 +739,17 @@ export function RoadInfoDialog({ request, hazards = null, massRide, station, rai
                 </button>
               </li>
             ))}
-            {onAddNote && (
-              <li>
-                <button
-                  type="button"
-                  className="secondary"
-                  onClick={() => {
-                    onAddNote(request.point);
-                    close();
-                  }}
-                >
-                  {NOTE_ADD}
-                </button>
-              </li>
-            )}
-            {onSaveFavorite && (
-              <li>
-                <button
-                  type="button"
-                  className="secondary"
-                  onClick={() => {
-                    onSaveFavorite(request.point);
-                    close();
-                  }}
-                >
-                  {SAVE_SPOT_TEXT}
-                </button>
-              </li>
-            )}
           </ul>
         )}
         {request && trailNote !== null && <p className="hint road-info-place-why">{trailNote}</p>}
-        {request && actions.some((a) => a.unavailable) && (
+        {request && reasons.length > 0 && (
           <p className="hint road-info-place-why">
-            {actions
-              .filter((a) => a.unavailable)
-              .map((a, n) => (
-                <span key={a.choice}>
-                  {n > 0 && " "}
-                  {/* Read too: without the button's name the same reason twice reads as a stutter (the a11y review's N1). */}
-                  {a.text}: <span id={id(`why-${a.choice}`)}>{a.unavailable}</span>
-                </span>
-              ))}
+            {reasons.map((why, n) => (
+              <span key={why}>
+                {n > 0 && " "}
+                <span id={id(`why-${n}`)}>{why}</span>
+              </span>
+            ))}
           </p>
         )}
         {state.kind === "loading" && <p className="road-info-status">{t("Looking up this road…")}</p>}
@@ -832,7 +768,7 @@ export function RoadInfoDialog({ request, hazards = null, massRide, station, rai
             <span className="road-info-label">{t("Rider-marked hazard:")}</span> {hazardPanelText(hazard)}
           </p>
         )}
-        {/* What stops a rider, the level, its facts, then why (the owner, 2026-12-24: "Ordered lines over paragraph"). */}
+        {/* What stops a rider, the level and its why, then the facts (the owner, 2026-12-24: "Ordered lines over paragraph"). */}
         <SummaryLines rows={lines.first} label={t("Summary")} first />
         {!closed && rating}
         {/* A mountain-bike trail's elevation profile (the owner, 2026-10-19; lib/trailProfile.ts). */}
@@ -845,11 +781,11 @@ export function RoadInfoDialog({ request, hazards = null, massRide, station, rai
         {ready && request && (
           <StreetPhotoView title={ready.title} point={streetViewPoint(ready, request.point)} wayId={ready.osm_way_id} />
         )}
-        {more && (
+        {trailPage && (
           // A mountain-bike trail's one link (slice 6): MORE's page, or its land manager's outside MORE's area.
           <p className="road-info-more">
-            <a href={more.url} target="_blank" rel="noopener noreferrer">
-              {more.label}
+            <a href={trailPage.url} target="_blank" rel="noopener noreferrer">
+              {trailPage.label}
               <span className="visually-hidden"> {t("(opens in a new tab)")}</span>
             </a>
           </p>
@@ -937,11 +873,6 @@ export function RoadInfoDialog({ request, hazards = null, massRide, station, rai
             <StressPageLink className="road-info-how" />
           </details>
         )}
-        {ready && (
-          <p className="hint road-info-credit-short">
-            {t("Data: {credits} and others (see {details}).", { credits: ready.attribution.join(", "), details: DETAILS_TEXT })}
-          </p>
-        )}
         {request && editing && editableWay !== null && ready && (
           <div className="road-info-actions">
             <StressEditor
@@ -1006,110 +937,151 @@ export function RoadInfoDialog({ request, hazards = null, massRide, station, rai
         )}
         {request && !(editing && editableWay !== null) && !suggestingNow && !reportingNow && !closingNow && !suggestingJunctionNow && (
           <div className="road-info-actions">
-            <ul className="road-info-buttons" aria-label={t("Actions")}>
-              <li>
-                <a
-                  className="road-info-button"
-                  href={streetViewUrl(streetViewPoint(ready, request.point))}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  aria-describedby={id("sv-note")}
-                >
-                  {STREET_VIEW_TEXT}
-                </a>
-              </li>
-              {osmEdit && (
+            <button type="button" className="road-info-button road-info-more-button" aria-expanded={more} aria-controls={moreId} onClick={() => setMore(!more)}>
+              {t("More")}
+            </button>
+            <div id={moreId} className="road-info-more-list" hidden={!more}>
+              <ul className="road-info-buttons" aria-label={t("Actions")}>
+                {onAddNote && (
+                  <li>
+                    <button
+                      type="button"
+                      className="road-info-button"
+                      onClick={() => {
+                        onAddNote(request.point);
+                        close();
+                      }}
+                    >
+                      {NOTE_ADD}
+                    </button>
+                  </li>
+                )}
+                {onSaveFavorite && (
+                  <li>
+                    <button
+                      type="button"
+                      className="road-info-button"
+                      onClick={() => {
+                        onSaveFavorite(request.point);
+                        close();
+                      }}
+                    >
+                      {SAVE_SPOT_TEXT}
+                    </button>
+                  </li>
+                )}
                 <li>
                   <a
                     className="road-info-button"
-                    href={osmEdit}
+                    href={streetViewUrl(streetViewPoint(ready, request.point))}
                     target="_blank"
                     rel="noopener noreferrer"
-                    aria-describedby={id("osm-note")}
+                    aria-describedby={id("sv-note")}
                   >
-                    {OSM_EDIT_TEXT}
+                    {STREET_VIEW_TEXT}
                   </a>
                 </li>
-              )}
-              {editableWay !== null && (
+                {osmEdit && (
+                  <li>
+                    <a
+                      className="road-info-button"
+                      href={osmEdit}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      aria-describedby={id("osm-note")}
+                    >
+                      {OSM_EDIT_TEXT}
+                    </a>
+                  </li>
+                )}
+                {editableWay !== null && (
+                  <li>
+                    <button type="button" className="road-info-button" ref={changeButton} onClick={() => setEditing(true)}>
+                      {CHANGE_LTS_TEXT}
+                    </button>
+                  </li>
+                )}
+                {closureWay !== null && (
+                  <li>
+                    <button type="button" className="road-info-button" ref={closeButton} onClick={() => setClosing(true)}>
+                      {MARK_CLOSED_TEXT}
+                    </button>
+                  </li>
+                )}
+                {suggestJunction !== null && (
+                  <li>
+                    <button
+                      type="button"
+                      className="road-info-button"
+                      ref={junctionButton}
+                      aria-describedby={id("junction-note")}
+                      onClick={() => setSuggestingJunction(true)}
+                    >
+                      {JUNCTION_SUGGEST_TEXT}
+                    </button>
+                  </li>
+                )}
+                {suggestRoad !== null && (
+                  <li>
+                    <button type="button" className="road-info-button" ref={suggestButton} onClick={() => setSuggesting(true)}>
+                      {SUGGEST_TEXT}
+                    </button>
+                  </li>
+                )}
+                {hazardWay !== null && (
+                  <li>
+                    <button type="button" className="road-info-button" ref={hazardButton} onClick={() => setReporting(true)}>
+                      {HAZARD_REPORT_TEXT}
+                    </button>
+                  </li>
+                )}
                 <li>
-                  <button type="button" className="road-info-button" ref={changeButton} onClick={() => setEditing(true)}>
-                    {CHANGE_LTS_TEXT}
+                  <button type="button" className="road-info-button" ref={logButton} aria-expanded={logMenu} aria-controls={logMenuId} onClick={() => setLogMenu(!logMenu)}>
+                    {LOG_311_TEXT}
                   </button>
                 </li>
-              )}
-              {closureWay !== null && (
-                <li>
-                  <button type="button" className="road-info-button" ref={closeButton} onClick={() => setClosing(true)}>
-                    {MARK_CLOSED_TEXT}
-                  </button>
-                </li>
-              )}
-              {suggestCount >= 2 && (
-                <li>
-                  <button
-                    type="button"
-                    className="road-info-button suggest-menu"
-                    aria-expanded={suggestMenu}
-                    aria-controls={suggestMenuId}
-                    onClick={() => setSuggestMenu(!suggestMenu)}
-                  >
-                    {SUGGEST_MENU_TEXT}
-                  </button>
-                </li>
-              )}
-              {suggestCount < 2 && suggestItems}
-              <li>
-                <button type="button" className="road-info-button" ref={logButton} aria-expanded={logMenu} aria-controls={logMenuId} onClick={() => setLogMenu(!logMenu)}>
-                  {LOG_311_TEXT}
-                </button>
-              </li>
-            </ul>
-            <ul id={logMenuId} className="road-info-buttons road-info-311" aria-label={LOG_311_TEXT} hidden={!logMenu}>
-              {REPORT_KINDS.map((k) => (
-                <li key={k.kind}>
-                  <button
-                    type="button"
-                    className="road-info-button"
-                    onClick={() => {
-                      const entry = report311Log().add(k.kind, panelPlace(ready?.title ?? null, ready?.on_way ?? request.point));
-                      const line = panelLoggedSaid(entry);
-                      setLogMenu(false);
-                      setLogged(line);
-                      setSaid(line);
-                      // The picked button hides with the list: the focus goes back to Log for 311.
-                      logButton.current?.focus();
-                    }}
-                  >
-                    {t(k.label)}
-                  </button>
-                </li>
-              ))}
-            </ul>
-            {logged && <p className="hint road-info-logged">{logged}</p>}
-            {suggestCount >= 2 && (
-              <ul id={suggestMenuId} className="road-info-buttons road-info-suggest" aria-label={t("Suggest a change")} hidden={!suggestMenu}>
-                {suggestItems}
               </ul>
-            )}
-            <ul className="hint road-info-notes">
-              <li>
-                <span aria-hidden="true">{STREET_VIEW_TEXT}: </span>
-                <span id={id("sv-note")}>{STREET_VIEW_NOTE}</span>
-              </li>
-              {osmEdit && (
+              <ul id={logMenuId} className="road-info-buttons road-info-311" aria-label={LOG_311_TEXT} hidden={!logMenu}>
+                {REPORT_KINDS.map((k) => (
+                  <li key={k.kind}>
+                    <button
+                      type="button"
+                      className="road-info-button"
+                      onClick={() => {
+                        const entry = report311Log().add(k.kind, panelPlace(ready?.title ?? null, ready?.on_way ?? request.point));
+                        const line = panelLoggedSaid(entry);
+                        setLogMenu(false);
+                        setLogged(line);
+                        setSaid(line);
+                        // The picked button hides with the list: the focus goes back to Log for 311.
+                        logButton.current?.focus();
+                      }}
+                    >
+                      {t(k.label)}
+                    </button>
+                  </li>
+                ))}
+              </ul>
+              {logged && <p className="hint road-info-logged">{logged}</p>}
+              <ul className="hint road-info-notes">
                 <li>
-                  <span aria-hidden="true">{OSM_EDIT_TEXT}: </span>
-                  <span id={id("osm-note")}>{OSM_EDIT_NOTE}</span>
+                  <span aria-hidden="true">{STREET_VIEW_TEXT}: </span>
+                  <span id={id("sv-note")}>{STREET_VIEW_NOTE}</span>
                 </li>
-              )}
-              {suggestJunction !== null && (
-                <li>
-                  <span aria-hidden="true">{JUNCTION_SUGGEST_TEXT}: </span>
-                  <span id={id("junction-note")}>{junctionNote(suggestJunction.name)}</span>
-                </li>
-              )}
-            </ul>
+                {osmEdit && (
+                  <li>
+                    <span aria-hidden="true">{OSM_EDIT_TEXT}: </span>
+                    <span id={id("osm-note")}>{OSM_EDIT_NOTE}</span>
+                  </li>
+                )}
+                {suggestJunction !== null && (
+                  <li>
+                    <span aria-hidden="true">{JUNCTION_SUGGEST_TEXT}: </span>
+                    <span id={id("junction-note")}>{junctionNote(suggestJunction.name)}</span>
+                  </li>
+                )}
+              </ul>
+            </div>
           </div>
         )}
       </div>

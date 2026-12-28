@@ -12,6 +12,9 @@
  * place, and the cards still open their places. With reduced motion the map jumps instead of flying.
  */
 import "maplibre-gl/dist/maplibre-gl.css";
+// The app's stylesheet too, whose colors and fonts this page is drawn with.
+import "../styles.css";
+import "../fonts/fonts.css";
 import * as maplibregl from "maplibre-gl";
 import type { Map as MapLibreMap, MapLayerMouseEvent } from "maplibre-gl";
 import { ACKNOWLEDGEMENTS_LINK, MAP_CREDITS } from "../lib/mapStyle.ts";

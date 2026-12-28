@@ -45,8 +45,9 @@ DATA = f"""<h2 id="data">Map and road data</h2>
 <tr><th scope="row"><a href="https://www.openstreetmap.org/copyright">OpenStreetMap contributors</a></th><td>Every road, path and place; the base of the whole map</td><td><a href="https://opendatacommons.org/licenses/odbl/1-0/">ODbL 1.0</a></td></tr>
 <tr><th scope="row"><a href="https://download.geofabrik.de/">Geofabrik</a></th><td>Daily OpenStreetMap extracts for DC, Maryland, Delaware, Virginia, West Virginia, Pennsylvania, New Jersey and Florida</td><td>ODbL (OpenStreetMap data)</td></tr>
 <tr><th scope="row"><a href="https://protomaps.com/">Protomaps</a></th><td>The base map, from OpenStreetMap and Natural Earth</td><td>ODbL; Natural Earth public domain</td></tr>
-<tr><th scope="row"><a href="https://opendata.dc.gov/">Open Data DC</a> (DDOT, DC GIS)</th><td>Bicycle LTS 2020, Roadway Block (speeds, lanes, bike lanes, parking), traffic volume, traffic signals, Central Business District, Capitol grounds, metro stations, public bike racks, no-parking zones for shared e-bikes, and the 2023 planimetric sidewalks and traffic barriers (widths and
+<tr><th scope="row"><a href="https://opendata.dc.gov/">Open Data DC</a> (DDOT, DC GIS)</th><td>Bicycle LTS 2020, Roadway Block (speeds, lanes, bike lanes, parking), traffic volume, traffic signals, Central Business District, Capitol grounds, metro stations, public bike racks, no-parking zones for shared e-bikes, the 2011 survey of the boundary stones, and the 2023 planimetric sidewalks and traffic barriers (widths and
 railings for reviewed sidewalk ratings)</td><td><a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a>, adapted</td></tr>
+<tr><th scope="row"><a href="https://dcstones.org/">DC Stones</a> (Nation's Capital Boundary Stones Committee)</th><td>What stands at each DC boundary stone, and two stones' places</td><td>Facts, cited; each stone's card links its page</td></tr>
 <tr><th scope="row"><a href="https://rh.dcgis.dc.gov/dcgis/rest/services/DDOT/PavementConditionIndex/FeatureServer/5">DDOT Pavement Condition Index</a></th><td>A small extra cost on rough DC streets, and the road panel's Pavement line</td><td>DC terms of use</td></tr>
 <tr><th scope="row"><a href="https://www.arcgis.com/home/item.html?id=d6fda75b60964b36b3363f3a5858d6d5">DDOT Bus Lanes</a> and <a href="https://buspriority.ddot.dc.gov/pages/buslanes">DDOT's bus lane rules</a></th><td>{next_map("0.46.0", "From the next map update, bus lanes", "Bus lanes")} on DC streets, and that bikes may use them, in the road panel; information only, not part of the stress level</td><td>No license stated on the layer; used under the District's open data terms, pending confirmation</td></tr>
 <tr><th scope="row"><a href="https://www.arcgis.com/home/item.html?id=fb903d1ffbc84b219bdb47629bd02b82">Montgomery County Planning Department</a></th><td>Bicycle Level of Traffic Stress; Rustic Roads for the Scenic layer</td><td>Open, with attribution</td></tr>
@@ -84,13 +85,15 @@ Canal</a>, <a href="https://gaptrail.org/amenities/">Great Allegheny Passage Con
 limits of the trails' hiker-biker campsites</td><td>U.S. public domain (NPS); facts, linked (the others)</td></tr>
 <tr><th scope="row"><a href="https://wilderness.net/">Wilderness Connect, University of Montana</a></th><td>Federal
 Wilderness areas on the map</td><td>Free for any use; credit requested</td></tr>
+<tr><th scope="row"><a href="https://www.naturalearthdata.com/">Natural Earth</a></th><td>Shores outside the United States, past the
+map's edge</td><td>Public domain</td></tr>
 <tr><th scope="row"><a href="https://www.usgs.gov/3d-elevation-program">USGS 3D Elevation Program</a></th><td>Elevation, climbs, the Hills slider, contour lines</td><td>U.S. public domain</td></tr>
 <tr><th scope="row"><a href="https://www.fhwa.dot.gov/bridge/nbi.cfm">FHWA National Bridge Inventory</a></th><td>Sidewalk widths on bridges, for reviewed bridge sidewalk ratings</td><td>U.S. public domain</td></tr>
 <tr><th scope="row"><a href="https://data.transportation.gov/d/42um-tgh5">Federal Highway Administration, HPMS 2024</a></th><td>{next_map("0.48.0", "From the next map update, traffic", "Traffic")} estimates on roads no agency counted, in the road panel; they never set a level by themselves, but the raters may weigh them; in New Jersey, speed limits and lanes too, where the map has none</td><td>U.S. government work, public domain</td></tr>
 <tr><th scope="row"><a href="https://www.census.gov/geographies/mapping-files/time-series/geo/tiger-line-file.html">U.S. Census Bureau TIGER/Line</a></th><td>Urban areas (for default speeds), counties (for change reports), state and county lines (for the
-areas of Map for no signal, the maps saved for offline use), and 2020 blocks' people and homes (for the road panel's Setting line, how built up a place is)</td><td>U.S. public domain</td></tr>
+areas of the fallback maps, the maps saved for offline use), and 2020 blocks' people and homes (for the road panel's Setting line, how built up a place is)</td><td>U.S. public domain</td></tr>
 <tr><th scope="row"><a href="https://www2.census.gov/geo/tiger/GENZ2023/shp/">U.S. Census Bureau cartographic boundary file</a></th><td>Places and counties, 2023, 1:500,000, with the 2020 population: the limits of the major cities, where signals take the cities' shorter waits. Places and Pennsylvania's county subdivisions, 2023: the towns
-whose own 311 website takes a problem you log. Counties, 2023: the maps on <a href="/about/coverage.html">Where it works</a></td><td>U.S. public domain</td></tr>
+whose own 311 website takes a problem you log. Counties, 2023: the maps on <a href="/about/coverage.html">Where it works</a>. States, 2023: the shore past the map's edge</td><td>U.S. public domain</td></tr>
 <tr><th scope="row"><a href="https://lehd.ces.census.gov/data/">U.S. Census Bureau LEHD Origin-Destination Employment Statistics (LODES)</a></th><td>Jobs per square mile, 2023, with homes per square mile from the 2020 Census: quoted in the Why line of a street with no traffic count, and, with the 2020 Census's people, the road panel's
 Setting line</td><td>U.S. public domain</td></tr>
 <tr><th scope="row"><a href="https://www.mapillary.com/">Mapillary</a></th><td>Street photos in the road panel</td><td>CC BY-SA 4.0</td></tr>
@@ -101,7 +104,7 @@ Setting line</td><td>U.S. public domain</td></tr>
 
 """
 
-DOWNLOAD = """<h2 id="download">Download our data</h2>
+DOWNLOAD = f"""<h2 id="download">Download our data</h2>
 <p>Every road's stress rating and why, the reviewed rating rows, the long trails and bike parking, free for GIS:
 <a href="https://github.com/Macrophage87/RouteMaker/releases?q=data-&amp;expanded=true">RouteMaker's data releases</a>
 (GeoPackage, CSV and GeoJSON).</p><ul>
@@ -110,6 +113,7 @@ DOWNLOAD = """<h2 id="download">Download our data</h2>
 are too large for it). The README in each download explains every field.</li>
 <li>License: <a href="https://opendatacommons.org/licenses/odbl/1-0/">ODbL 1.0</a>, as it is built on OpenStreetMap:
 credit the sources and share what you derive from it under the same license.</li>
+<li>{next_map("0.54.0", "From the next map update, each", "Each")} set also has our trained rating models. They don't rate the map.</li>
 <li>Every level is RouteMaker's own, reviewed across the whole map. Each road says how its level was set and
 whether each agency that rates it agrees (Maryland's State Highway Administration among them), and its Why note cites
 their figures where they differ.</li>
@@ -143,7 +147,7 @@ LIVE = f"""<h2 id="live">Live and transit data</h2>
 <tr><th scope="row"><a href="https://www.mta.maryland.gov/developer-resources">Maryland Transit Administration</a></th><td>MARC, Light RailLink, Metro SubwayLink, LocalLink and Commuter Bus timetables; MARC's live arrivals</td><td><a href="https://www.mta.maryland.gov/terms-conditions">MTA terms</a></td></tr>
 <tr><th scope="row"><a href="https://www.vre.org/">Virginia Railway Express</a></th><td>VRE timetables and live arrivals</td><td>VRE developer terms</td></tr>
 <tr><th scope="row"><a href="https://www3.septa.org/developer/">SEPTA</a></th><td>Subway, trolley, bus and Regional Rail timetables, with live arrivals except on the L and B{next_map("0.53.0", ", once the Philadelphia area is on the map", "")}</td><td><a href="https://www3.septa.org/developer/">SEPTA's developer terms</a></td></tr>
-<tr><th scope="row"><a href="https://developer.njtransit.com/">NJ TRANSIT</a></th><td>Train, light rail and bus timetables obtained from NJ TRANSIT{next_map("0.53.0", ", once the Philadelphia area is on the map", "")}; may not be real time</td><td><a href="https://developer.njtransit.com/terms/">NJ TRANSIT's developer terms</a></td></tr>
+<tr><th scope="row"><a href="https://developer.njtransit.com/">NJ TRANSIT</a></th><td>Train, light rail and bus timetables, and live train and bus arrivals, obtained from NJ TRANSIT{next_map("0.53.0", ", once the Philadelphia area is on the map", "")}; may not be real time</td><td><a href="https://developer.njtransit.com/terms/">NJ TRANSIT's developer terms</a></td></tr>
 <tr><th scope="row"><a href="https://github.com/Macrophage87/RouteMaker/blob/v{VERSION}/docs/SOURCES.md#added-2026-12-18-the-bus-agencies-and-pittsburghs-rail">Bus agencies, Pittsburgh Regional Transit, Hampton Roads Transit{next_map("0.53.0", " and, once the Philadelphia area is on the map, PATCO", " and PATCO")}</a></th><td>Bus, light rail,
 subway and incline timetables, live arrivals where the agency publishes them, and bike rules; each plan names its
 agency</td><td>Each agency's own; not yet read one by one</td></tr>

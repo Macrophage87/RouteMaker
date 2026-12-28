@@ -252,7 +252,10 @@ against the road. A count is marked where it is
   Block count beside a newer count line);
 - more than the road's through lanes plausibly carry: 20,000 a day on one lane each way, 30,000
   on three lanes in all, 45,000 on four (a small table);
-- more than twice the middle count of the same street within 400 m (the smoothing window below).
+- more than twice the middle count of the same street within 400 m (the smoothing window below);
+- one figure the agency gives to four or more streets in a row, on a small street that is a small
+  part of that run. Antonio Street, near Venice, Florida, takes the 10,400 cars a day FDOT
+  counted on South Biscayne Drive, at the far end of the same 3.2 mile section.
 
 A way that takes its count from the Roadway Block's own blocks (no count line reached it) now
 takes the count most of its length carries, as the count-line pass does, not its busiest
@@ -273,10 +276,69 @@ flowchart TD
   `aadt_smoothing.SmoothingReport.medians`. Shown by `core.segment_info.count_check`.
 - The block count: `agency_roads._typical_block` (weighted by each block's share of the way,
   lower value at a tie), in place of the highest.
+- One figure for a run of streets: `count_checks.shared_lines` (`LINE_STREETS` 4, `LINE_SHARE` a
+  third, `LINE_AADT` 1,500, our defaults), only where a bigger road is in the run. The line is
+  matched to the right streets, so the count is not taken away: FDOT's section 17000065 runs
+  from US 41 round to US 41, and its one counter (site 174909, "BISCAYNE DR, N OF SR 45/US 41",
+  FDOT's Portable Traffic Monitoring Sites layer, read 2026-12-28) is near its east end.
+  Measured 2026-12-28: 31 ways (9.0 mi) in Southwest Florida, 48 (6.7 mi) in Pennsylvania, none
+  in Virginia.
 - Information only: no level, rule or count changes on a flag. The raters' brief says to weigh
   a flagged count against the road (docs/stress/briefs/RATER-BRIEF-LEAN.md, "Counts"), and the
   nightly re-rate agent's skeptic is told to check it by name (`rerate_agent.fact_risks`).
 - Source: the 2026-12 look at how wrong lane counts and counts got into DC road ratings.
+
+</details>
+
+## Counts taken from another road
+
+Two kinds of road took a count that belongs to a different road beside them.
+
+A ramp's own count now goes to a slip road first. US 11/15 north of Harrisburg took 234 cars a
+day from the ramp beside it, where the road itself carries about 23,800.
+
+And a small street that only hangs off a bigger road does not take the bigger road's count. When a
+road is moved, the agency can go on drawing its count along the old course: Flat Creek Road and
+Old Lynbrook Road, in Campbell County, Virginia, are what is left of the old Route 622 and took its
+4,400 cars a day. Neither leads anywhere else now, so that traffic cannot be on them. They are
+rated the way any uncounted road is.
+
+```mermaid
+flowchart TD
+  C[Count line] --> R{A ramp's own count?}
+  R -->|yes| S[Slip road first; another road only<br/>if no slip road takes it]
+  R -->|no| P{Small street, over 1,500 a day,<br/>with no way out but one bigger road?}
+  P -->|no| K[Count used]
+  P -->|yes| B{Line runs mostly along<br/>bigger roads?}
+  B -->|no| K
+  B -->|yes| U[Read as uncounted]
+```
+
+<details><summary>Full reasoning and citations (for review)</summary>
+
+- Ramps: `AgencyFeature.ramp`, set when the counts are installed (`agency_roads.ramp_count`:
+  PennDOT's routes 8000 to 8999, VDOT's lines named "Ramp"), and `conflation.conflate`'s `links`
+  (`slip_road`: `highway=*_link`, or a way with no name and no route number). On a bend the road's
+  own long line fails the first pass's end-to-end bearing test, which left the ramp's line as the
+  only candidate; with it set aside, the second pass reads the road along its own line. US 11/15's
+  two short pieces end with no count: the next piece has claimed that stretch of the line. A trunk
+  or primary road never takes a ramp's count under `RAMP_ON_MAIN_AADT` (1,500, our default).
+- Side pockets: `conflation.drop_side_pockets`. A count over `POCKET_QUIET_AADT` (1,500) is
+  dropped from a residential, unclassified or living street where the small streets joined to it
+  are `POCKET_MAX_M` (2 km) or less in all and meet one bigger road only, that road joins up without
+  them (so they are no link of it), no bigger road on the
+  line has the same name, and the line runs along bigger roads at least `POCKET_BIGGER_SHARE` (3)
+  times as far as along them. Our defaults. Dutchtown Road, Jefferson County, Pennsylvania, a loop
+  off PA 36, took PA 36's 4,861 the same way.
+- Measured 2026-12-28 with VDOT's 2025, PennDOT's and FDOT's layers on that week's OpenStreetMap,
+  Virginia, Pennsylvania and Southwest Florida: side pockets, 204 of about 332,000 counted ways;
+  ramps, 277 ways took another line's count in place of a ramp's (I 95 in Philadelphia, 94,058
+  for 20,761), 305 gained a count (67 mi) and 323 lost one (17 mi).
+- Limits: a ramp that OSM draws as a named street loses its count where a slip road takes the
+  line (Swift Run Gap Entrance, Virginia, 380 a day). A street cut off by the edge of the map's
+  data reads as having no other way out. A moved road's new course stays uncounted where the
+  agency has not redrawn its line. Maryland's, Florida's and the other states' ramp counts are
+  not marked yet.
 
 </details>
 

@@ -50,9 +50,9 @@ let opened = 0;
 
 /**
  * `stored`: what an earlier visit kept on the device. `mode`: the tab's own view, Go or Plan (else the page chooses).
- * `mapLate`: a map slow to load, there only at `loadMap`.
+ * `mapLate`: a map slow to load, there only at `loadMap`. `handed`: a simulated ride begun before the app, as in its own window (main.tsx).
  */
-export async function openApp({ hash = "", stored = {}, mode, mapLate = false, answer }: { hash?: string; stored?: Record<string, string>; mode?: "go" | "plan"; mapLate?: boolean; answer: Answer }): Promise<Page> {
+export async function openApp({ hash = "", stored = {}, mode, mapLate = false, handed, answer }: { hash?: string; stored?: Record<string, string>; mode?: "go" | "plan"; mapLate?: boolean; handed?: string; answer: Answer }): Promise<Page & { endSim?: () => void }> {
   const { act } = await import("react");
   localStorage.clear();
   sessionStorage.clear();
@@ -69,7 +69,9 @@ export async function openApp({ hash = "", stored = {}, mode, mapLate = false, a
     if (got instanceof Response) return got;
     return got === null || got === undefined ? new Response("{}", { status: 503 }) : new Response(JSON.stringify(got), { status: 200, headers: { "Content-Type": "application/json" } });
   }) as typeof fetch;
-  const { App } = await import(`../App.tsx?open=${++opened}`);
+  opened += 1;
+  const sim = handed ? (await import(`../sim/simRide.tsx?open=${opened}`)).startSim(handed, false) : null;
+  const { App } = await import(`../App.tsx?open=${opened}`);
   const { createElement } = await import("react");
   const screen = await render(createElement(App));
   const { maps } = await import("./fakeMap.mjs" as string);
@@ -99,7 +101,7 @@ export async function openApp({ hash = "", stored = {}, mode, mapLate = false, a
       for (const key of Object.keys(el)) if (key.startsWith("__react")) delete (el as any)[key];
     }
   };
-  return Object.assign(screen, { asked, map, loadMap, wait, until, unmount });
+  return Object.assign(screen, { asked, map, loadMap, wait, until, unmount, endSim: sim?.end });
 }
 
 /** Plan on a phone with a route drawn: opens the points on the ride card (app/RideCard.tsx) where they are folded. */

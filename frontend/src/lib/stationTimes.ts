@@ -327,12 +327,12 @@ export function stationTimesUrl(point: LonLat, bus = false, ferry = false): stri
   return `/api/transit/station-times?lon=${lon}&lat=${lat}${bus ? "&bus=1" : ferry ? "&ferry=1" : ""}`;
 }
 
-/** The times last fetched for a station within the minute, null for a fetch that failed, else undefined. */
+/** The times last fetched for a station within the minute, null for a fetch that failed, else undefined; never those from ahead of the clock (a simulated ride's). */
 export function cachedStationTimes(point: LonLat, nowMs = Date.now(), bus = false, ferry = false): StationTimes | null | undefined {
   const hit = cache.get(stationTimesUrl(point, bus, ferry));
   // An answer with live arrivals is kept as long as the server lets the browser keep it (15 s), others 30 s.
   const ttl = hit?.value?.arrivals?.length ? ARRIVALS_TTL_MS : TIMES_TTL_MS;
-  return hit && nowMs - hit.atMs < ttl ? hit.value : undefined;
+  return hit && nowMs >= hit.atMs && nowMs - hit.atMs < ttl ? hit.value : undefined;
 }
 
 /**
