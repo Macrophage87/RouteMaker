@@ -440,6 +440,9 @@ class System:
     # Its kept routes by GTFS route id and name ("7": "46"): a realtime prediction names its route
     # by id (core.live_arrivals). Empty in a file built before v0.46.0.
     route_ids: tuple[tuple[str, str], ...] = ()
+    # Its stops and routes are held by the numbers riders see, not their GTFS ids (systems.json
+    # `public_ids`). False in a file built before v0.54.0.
+    public_ids: bool = False
     # Its bans on bikes by day, hour and way (systems.json `bike.bans`, core.transit_bans), on top
     # of `vehicle`. Empty in a file built before v0.50.0.
     bans: tuple[transit_bans.Ban, ...] = ()
@@ -916,6 +919,7 @@ def _systems(doc: dict) -> list[System]:
             route_ids=tuple(
                 (str(rid), str(name)) for rid, name in (s.get("route_ids") or {}).items()
             ),
+            public_ids=bool(s.get("public_ids")),
             bans=_bans(s["bike"], s["name"]),
         )
         for i, s in enumerate(doc["systems"])

@@ -2908,7 +2908,9 @@ the card says the next arrivals, "live"; a line with none keeps its timetable ti
   - `SWIFTLY_API_KEY`: MDOT MTA's Light RailLink, Metro SubwayLink, LocalLink and Commuter Bus,
     and RTA Central Maryland (Swiftly's API key; its license asks for end-user terms, docs/SOURCES.md).
   - `NJTRANSIT_USERNAME` and `NJTRANSIT_PASSWORD` (both, or it is off; v0.54.0): NJ TRANSIT's trains,
-    Atlantic City Line, River LINE and buses.
+    Atlantic City Line and buses (its feeds have no River LINE). The buses' come on with the first
+    timetable built by v0.54.0: run `refresh_transit_schedule` after that deploy, or wait up to three
+    nights.
   - `MTA_BUS_API_KEY`: New York's buses. No system uses it yet; the `live` block to add with their
     area is in docs/SOURCES.md.
   A key is sent only in its feed's header, never in a log line or a page, nor in a URL, except to

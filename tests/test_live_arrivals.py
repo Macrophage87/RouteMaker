@@ -187,8 +187,8 @@ def test_a_bus_goes_where_its_trip_ends_not_where_the_longest_way_of_its_line_do
 def test_a_route_id_that_names_a_line_far_from_the_trips_stops_keeps_the_timetable(
     schedule,
 ) -> None:
-    # NJ TRANSIT numbers its bus lines in name order, and its timetable is saved by hand: a new line
-    # would give the others' trips each other's names.
+    # NJ TRANSIT numbers its rail lines in the order of their codes, and its timetable is saved by
+    # hand: a line added or left out would give the others' trips each other's names.
     body = feed(trip("b1", stop("1002", int(NOW) + 60), stop("1003", int(NOW) + 300)))
     assert [a.route for a in arrivals(schedule, body)[0]] == ["B10"]
     systems = [
@@ -196,6 +196,16 @@ def test_a_route_id_that_names_a_line_far_from_the_trips_stops_keeps_the_timetab
         for s in schedule.systems
     ]
     assert arrivals(replace(schedule, systems=systems), body)[0] == []
+
+
+def test_a_timetable_held_by_other_ids_than_its_feeds_stays_scheduled(schedule) -> None:
+    # The nights between a release that changes `public_ids` and the timetable's next build.
+    body = feed(trip("b1", stop("1002", int(NOW) + 60), stop("1003", int(NOW) + 300)))
+    public = {k: replace(c, public_ids=True) for k, c in CONFIGS.items()}
+    found, fetch = arrivals(schedule, body, configs=public)
+    assert found == [] and fetch.asked == []
+    systems = [replace(s, public_ids=True) for s in schedule.systems]
+    assert arrivals(replace(schedule, systems=systems), body, configs=public)[0]
 
 
 def test_a_bus_whose_last_stop_has_moved_off_its_line_is_still_live(schedule) -> None:
@@ -366,7 +376,9 @@ def test_nj_transits_feeds_are_off_without_the_account_and_ask_only_its_own_serv
     settings,
 ) -> None:
     configs = {k: c for k, c in live_arrivals.feeds().items() if c.login}
-    assert set(configs) == {"njt-rail", "njt-atlantic-city-line", "njt-river-line", "njt-bus"}
+    # Its rail feed has no light rail, so the River LINE stays on the timetable.
+    assert set(configs) == {"njt-rail", "njt-atlantic-city-line", "njt-bus"}
+    assert [k for k, c in configs.items() if c.public_ids] == ["njt-bus"]
     for config in configs.values():
         assert config.credit == "Data: NJ TRANSIT, may not be real time"
         login_url = live_arrivals.njt_token.SERVICES[config.login].login_url

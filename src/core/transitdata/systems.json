@@ -2400,8 +2400,7 @@
           {"days": ["weekday"], "from": "16:00", "to": "19:00", "except": ["01-01", "memorial-day", "07-04", "labor-day", "thanksgiving", "12-25"]}
         ]
       },
-      "credit": "Timetable obtained from NJ TRANSIT; may not be real time",
-      "live": {"url": "https://raildata.njtransit.com/api/GTFSRT/getTripUpdates", "login": "njt-rail", "credit": "Data: NJ TRANSIT, may not be real time", "terms": "https://developer.njtransit.com/terms/"}
+      "credit": "Timetable obtained from NJ TRANSIT; may not be real time"
     },
     {
       "id": "njt-bus",
@@ -2412,6 +2411,7 @@
       "words": "NJ TRANSIT bus {route}",
       "idle_notes": false,
       "feed": {"file": "njt-bus-gtfs.zip", "by_hand": true},
+      "public_ids": true,
       "route_types": [3],
       "bike": {
         "station": "any",

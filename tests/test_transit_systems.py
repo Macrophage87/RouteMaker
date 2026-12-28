@@ -313,8 +313,9 @@ def test_nj_transits_files_are_saved_by_hand_and_nothing_names_the_host_they_are
     assert set(njt) == {"njt-rail", "njt-atlantic-city-line", "njt-river-line", "njt-bus"}
     for sid, s in njt.items():
         assert s["feed"]["by_hand"] is True, sid
-        # Live with the owner's account: the rail service for all but the buses.
-        assert s["live"]["login"] == ("njt-bus" if sid == "njt-bus" else "njt-rail"), sid
+        # Live with the owner's account, but for the River LINE: the rail feed has no light rail.
+        login = {"njt-bus": "njt-bus", "njt-river-line": None}.get(sid, "njt-rail")
+        assert s.get("live", {}).get("login") == login, sid
         assert s["area"] == "pennsylvania-south-jersey", sid
         # Its terms: obtained from it, never implied real time, accurate, licensed or served by it.
         assert s["credit"] == "Timetable obtained from NJ TRANSIT; may not be real time", sid
@@ -811,6 +812,27 @@ def test_a_route_the_systems_table_leaves_out_is_not_built(tmp_path) -> None:
     assert {p["route"] for p in doc["patterns"]} == {"54"}
     assert not any(s["name"].startswith("Test") for s in doc["stops"])
     assert doc["systems"][0]["route_ids"] == {"id-54": "54"}
+
+
+def test_a_bus_system_can_be_held_by_the_numbers_riders_see(tmp_path) -> None:
+    # NJ TRANSIT's live bus feed names a stop by its public number and a line by its name, and those
+    # numbers are other stops' ids in its timetable (the owner's check on beta, 2026-12-28).
+    _one_bus(tmp_path, {"54": COACH})
+    stops = tmp_path / "feed" / "stops.txt"
+    with stops.open(newline="") as f:
+        rows = list(csv.DictReader(f))
+    for n, row in enumerate(rows):
+        row["stop_code"] = str(10001 + n) if n else ""
+    _write(tmp_path / "feed", "stops.txt", list(rows[0]), [list(r.values()) for r in rows])
+    path = tmp_path / "systems.json"
+    config = json.loads(path.read_text())
+    config["systems"][0]["public_ids"] = True
+    path.write_text(json.dumps(config))
+    doc, _report = build.build({"ag-bus": tmp_path / "feed"}, date(2026, 12, 14), systems_path=path)
+    assert doc["systems"][0]["route_ids"] == {"54": "54"}
+    code = {r["stop_name"]: [r["stop_code"]] if r["stop_code"] else [] for r in rows}
+    assert all(s["ids"] == code[s["name"]] for s in doc["stops"])
+    assert transit.parse(doc).systems[0].public_ids
 
 
 def test_fairfax_connectors_test_routes_are_left_out() -> None:

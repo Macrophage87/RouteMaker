@@ -122,6 +122,7 @@ class FeedConfig:
     login: str = ""  # core.njt_token.SERVICES
     kind: str = GTFS_RT  # else one of live_readers.READERS
     urls: tuple[str, ...] = ()  # further addresses, beside `url`
+    public_ids: bool = False  # names stops and routes by the numbers riders see
 
     @property
     def addresses(self) -> tuple[str, ...]:
@@ -157,6 +158,7 @@ def feeds(path: Path = SYSTEMS_PATH) -> dict[str, FeedConfig]:
             live.get("login", ""),
             live.get("kind", GTFS_RT),
             tuple(live.get("urls", ())),
+            bool(system.get("public_ids")),
         )
     return out
 
@@ -670,6 +672,9 @@ def arrivals(
         system = schedule.systems[system_index]
         config = configs.get(system.id)
         if config is None or not available(config) or not any(p.ids for p in platforms):
+            continue
+        if config.public_ids != system.public_ids:
+            # A timetable built before systems.json said which: its ids are other stops' numbers.
             continue
         wanted.append((system, platforms, config))
     if not wanted:

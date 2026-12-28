@@ -2326,22 +2326,30 @@ key yet: try it once by hand when its area comes.
 
 **NJ TRANSIT, with the owner's account** (v0.54.0; the account was approved 2026-12-28).
 
-- Two services, rail (the trains, the Atlantic City Line and the River LINE share its one feed) and
+- Two services, rail (the trains and the Atlantic City Line share its one feed) and
   bus, each asked by POST with a daily token (`core.njt_token`; a login to
   `https://raildata.njtransit.com/api/GTFSRT/getToken` or
   `https://pcsdata.njtransit.com/api/GTFSG2/authenticateUser`), then
   `https://raildata.njtransit.com/api/GTFSRT/getTripUpdates` or
-  `https://pcsdata.njtransit.com/api/GTFSG2/getTripUpdates`. One free account is assumed to serve both:
+  `https://pcsdata.njtransit.com/api/GTFSG2/getTripUpdates`. One free account serves both:
   `NJTRANSIT_USERNAME` and `NJTRANSIT_PASSWORD`, from <https://developer.njtransit.com/registration>.
 - Limits: 10 rail logins a day (we send at most 8 to each service in any 24 hours) and commonly 40,000
   data calls a day (each feed every 30 s in six workers is at most 17,280, both 34,560).
 - Terms, <https://developer.njtransit.com/terms/>: riders are served from our server, never NJ
   TRANSIT's; not to be relied on for commercial purposes; never implied accurate, complete or
   licensed by NJ TRANSIT.
-- Its bus route ids are 1 to 263 in name order, so a new line may renumber the rest before a new
-  timetable is saved: a trip whose route id names a line that serves neither the card's stop nor half the trip's later stops keeps the timetable's
-  times (`core.live_arrivals.ROUTE_FITS`). On the timetable of 2026-12 with every id one off, that
-  caught 92% of 1,409 trips.
+- Checked on the beta, 2026-12-28 at 2:53 pm: one account logs in to both, and each answers
+  `Authenticated` and `UserToken`.
+  - **Rail:** 61 trips, 49 KB. Every stop and route id is the timetable's. No light rail is in it, so
+    the River LINE's times stay scheduled.
+  - **Bus:** 1,458 trips, 4.3 MB in 0.7 s (we stop at 8 MB or 3 s). It goes by the numbers riders see,
+    the file's `stop_code` and `route_short_name`, not its ids: 31 of 31 stops and 40 of 40 routes
+    sampled. The same numbers are other stops' ids, so systems.json says `public_ids`, the timetable is
+    built with them, and one built before that shows no live bus times.
+- Its rail route ids are 1 to 17 in the order of the lines' codes, so a line added or left out may
+  renumber the rest before a new timetable is saved: a trip whose route id names a line that serves
+  neither the card's stop nor half the trip's later stops keeps the timetable's times
+  (`core.live_arrivals.ROUTE_FITS`).
 
 No feed found (scheduled times only): Ride On (realtime only through its own app and a
 third-party aggregator), DASH (its feed is given out by request:
