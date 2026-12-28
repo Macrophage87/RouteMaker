@@ -82,11 +82,16 @@ python manage.py load_model_junctions model-junctions.jsonl junctions-to-rate.js
 ```
 
 1. Take the two lists from a build with `--rate-areas`, or from `junction_export --unrated` on the map being served.
-2. The second command says what it would load. `--confirm` loads it, on the owner's go: it changes riders' routes.
-3. Load again after each map build, and after `load_junction_raters`, which clears the estimates.
+   Always make them fresh: nothing can tell that an old list no longer fits the map.
+2. Run the second command at home, never on the beta: it needs more memory than the beta can spare, and a load there makes
+   the beta refuse home's next ratings as older. It says what it would load. `--confirm` loads it, on the owner's go: it
+   changes riders' routes.
+3. Run `manage.py mark_all_way_stops --again`, then ship with `--junction-ratings` (docs/BETA-RUNBOOK.md, "New data only").
+4. Do all of this again after each map build, and after `load_junction_raters`, which clears the estimates.
 
-A rater's rating is never replaced, and an estimated junction still counts as unrated, so raters can take it later. Its card
-says "Estimated by our trained model".
+A rater's rating is never replaced, and an estimated junction still counts as unrated, so raters can take it later. A rater's
+rating within reach also comes before an estimate on a route. The junction's card says "Estimated by our trained model";
+the map's dots and a route's own notes don't tell the two apart.
 
 ## Run the check
 
