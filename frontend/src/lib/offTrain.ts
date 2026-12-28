@@ -25,6 +25,8 @@ export const PAST_STOP_SPEED_MS = 8.9;
 export const WALK_PACE_MS = 2.5;
 export const OFF_BUS_M = 15;
 export const OFF_BUS_MS = 20_000;
+/** At a bus's or ferry's stop the doors may still be shut: this long. Our default, unmeasured. */
+const AT_BUS_STOP_MS = 30_000;
 /** Fixes that stay rough (worse than OFF_SURE_M, POOR_FIX_M or better) this long will do. Our default, unmeasured. */
 export const OFF_ROUGH_MS = 60_000;
 /** No fix for this long: the fixes before say nothing of now, and the count starts again. Our default, unmeasured. */
@@ -74,9 +76,8 @@ export function offRule(leg: Pick<OnBoardLeg, "bus" | "ferry" | "track" | "stops
   if (rail && clearOfTrack(leg.track ?? null, fix)) return { most: CARRIED_SPEED_MS, forMs: OFF_MS };
   const fromStopM = haversineM(leg.stops[leg.stops.length - 1].point, fix.point);
   if (fromStopM > STATION_QUIET_M) return { most: !rail && fix.accuracyM <= OFF_SURE_M ? PAST_STOP_SPEED_MS : TRAIN_SPEED_MS, forMs: OFF_MS };
-  // (At a bus's stop its doors may still be shut.)
   const slow = { most: WALK_PACE_MS, ...(rail ? { rough: TRAIN_SPEED_MS } : {}) };
-  if (fromStopM <= Math.max(OFF_BUS_M, fix.accuracyM)) return { ...slow, forMs: rail ? OFF_MS : OFF_BUS_MS, atStop: true };
+  if (fromStopM <= Math.max(OFF_BUS_M, fix.accuracyM)) return { ...slow, forMs: rail ? OFF_MS : AT_BUS_STOP_MS, atStop: true };
   const coordinates = leg.track ?? (rail ? [] : leg.stops.map((stop) => stop.point));
   const along = lineAlong(coordinates);
   const at = coordinates.length > 1 ? snap({ coordinates, along }, fix.point) : null;
@@ -121,8 +122,8 @@ export function offTrainStep(state: OffTrain, fix: RideFix, near: boolean, { mos
   const wentM = haversineM(run.from.point, fix.point) - run.from.accuracyM - fix.accuracyM;
   const paceMs = Math.max(fix.speedMs ?? 0, seconds > 0 ? wentM / seconds : 0);
   if (paceMs > Math.max(most, rough)) return start();
-  // Too fast for the short count, which begins again; the long one goes on.
-  const kept = paceMs > most ? { ...run, forMs, sure: 0, sureSince: null } : run;
+  // Too fast for the short count, or a bus creeping up to its stop from short of it: that begins again; the long one goes on.
+  const kept = paceMs > most || (forMs === AT_BUS_STOP_MS && run.forMs > forMs) ? { ...run, forMs, sure: 0, sureSince: null } : run;
   const next: Run = { ...kept, from: seconds * 1000 >= SPEED_OVER_MS ? here : run.from, last: fix.at, forMs: Math.min(kept.forMs, forMs), sure: kept.sure + (sure ? 1 : 0), sureSince: kept.sureSince ?? (sure ? fix.at : null) };
   const off = state.off || (next.sure >= OFF_FIXES && next.sureSince !== null && sure && fix.at - next.sureSince >= next.forMs) || fix.at - next.since >= OFF_ROUGH_MS;
   return { run: next, off, seen };
