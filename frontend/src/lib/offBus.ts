@@ -20,7 +20,7 @@ const SHORT_STOP_M = 30;
 const PAST_STOP_M = 60;
 /** Standing or walking this long at the stop, or this long just short of it, is a rider's. */
 const STANDS_MS = 2;
-const STOOD_AT_MS = 32_000;
+const STOOD_AT_MS = 30_000;
 const STOOD_SHORT_MS = 60_000;
 /** So is going this far from the halt and from the stop, no faster than TRAIN_SPEED_MS; from a halt past the stop, this far
  * from the stop: a bus held at the light there may go round to a bay beside it... */

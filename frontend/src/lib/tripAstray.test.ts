@@ -244,7 +244,7 @@ test("a bus held short of the stop, or at it with its doors shut: nobody is off;
   assert.equal(off([[at(110, 30), at(110, 30), 0, 45], [at(110, 30), at(0), 5, 22]]), null);
   assert.equal(off([[at(150, 40), at(0), 4, 39]]), null);
   assert.equal(off([[at(0), at(0), 0, 15], [at(0), at(1200), 11, 110]]), null);
-  assert.equal(off([[at(0), at(0), 0, 60]]), 33);
+  assert.equal(off([[at(0), at(0), 0, 60]]), 31);
   // In a queue 25 m short, then creeping up: the doors are not open yet.
   assert.equal(off([[at(-25), at(-25), 0, 25], [at(-25), at(0), 1.5, 17], [at(0), at(0), 0, 10]]), null);
   assert.ok(off([[at(0), at(0), 0, 10], [at(0), at(200, 40), 5, 41]])! < 40);
