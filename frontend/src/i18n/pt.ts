@@ -2025,8 +2025,8 @@ export const CATALOG: Readonly<Record<string, string>> = {
   "The {system} {time} {source} may have left.": "O {system} {time} ({source}) pode já ter saído.",
   // The ride card (2026-12-27; drafts, need a native check).
   "Take your bike off the rack.": "Tire sua bicicleta do suporte.",
-  "Walk to the bikeshare dock at {place}.": "Caminhe até a estação de bicicletas compartilhadas em {place}.",
-  "Walk to the bikeshare dock at {place}, {distance}.": "Caminhe até a estação de bicicletas compartilhadas em {place}, {distance}.",
+  "Walk to the dock at {place}.": "Caminhe até a estação de bicicletas compartilhadas em {place}.",
+  "Walk to the dock at {place}, {distance}.": "Caminhe até a estação de bicicletas compartilhadas em {place}, {distance}.",
   "May have left": "Pode já ter saído",
   "Then {vehicle} {time} {source}.": "Depois {vehicle} {time} ({source}).",
   "{event} from {start} to {end}": "{event} de {start} a {end}",
@@ -2120,7 +2120,6 @@ export const CATALOG: Readonly<Record<string, string>> = {
   "Board {line} toward {place}.": "Embarque na {line} sentido {place}.",
   "Board {line}.": "Embarque na {line}.",
   "Put your bike on the bus's front rack.": "Coloque sua bicicleta no suporte dianteiro do ônibus.",
-  // Machine-drafted (off a bus, 2026-12-27), for a native speaker's review.
   "Departs {time}.": "Parte às {time}.",
   "About {m} min on board to {place}.": "Cerca de {m} min a bordo até {place}.",
   "About {m} min on board.": "Cerca de {m} min a bordo.",

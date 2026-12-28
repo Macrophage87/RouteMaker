@@ -2025,8 +2025,8 @@ export const CATALOG: Readonly<Record<string, string>> = {
   "The {system} {time} {source} may have left.": "کېدای شي د {time} {system} ({source}) تللی وي.",
   // The ride card (2026-12-27; drafts, need a native check).
   "Take your bike off the rack.": "خپل بایسکل له ریک څخه ښکته کړئ.",
-  "Walk to the bikeshare dock at {place}.": "پلی د {place} شریک بایسکل ځای ته لاړ شئ.",
-  "Walk to the bikeshare dock at {place}, {distance}.": "پلی د {place} شریک بایسکل ځای ته لاړ شئ، {distance}.",
+  "Walk to the dock at {place}.": "پلی د {place} شریک بایسکل ځای ته لاړ شئ.",
+  "Walk to the dock at {place}, {distance}.": "پلی د {place} شریک بایسکل ځای ته لاړ شئ، {distance}.",
   "May have left": "کېدای شي تللی وي",
   "Then {vehicle} {time} {source}.": "بیا {vehicle} په {time} ({source}).",
   "{event} from {start} to {end}": "{event} له {start} څخه تر {end} پورې",
@@ -2120,7 +2120,6 @@ export const CATALOG: Readonly<Record<string, string>> = {
   "Board {line} toward {place}.": "په {line} کې د {place} په لور سپاره شئ.",
   "Board {line}.": "په {line} کې سپاره شئ.",
   "Put your bike on the bus's front rack.": "خپل بایسکل د بس په مخکیني ریک کېږدئ.",
-  // Machine-drafted (off a bus, 2026-12-27), for a native speaker's review.
   "Departs {time}.": "وتل {time}.",
   "About {m} min on board to {place}.": "شاوخوا {m} دقیقې په موټر کې تر {place} پورې.",
   "About {m} min on board.": "شاوخوا {m} دقیقې په موټر کې.",

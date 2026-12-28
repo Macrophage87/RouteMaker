@@ -172,10 +172,10 @@ test("the ride follows the leg: from the line's start to its end, re-planned on 
 test("the walk to the first dock is said with the dock's count, US units first, and spoken without metric", () => {
   const trip = rideTripOf(BIKESHARE, [at(0, -400), DESTINATION])!;
   const words = approachWords(trip.approach!, null);
-  assert.equal(words.shown, "Walk to the bikeshare dock at 4th & E St NW, 0.2 mi (0.4 km). 5 classic bikes available.");
-  assert.equal(words.spoken, "Walk to the bikeshare dock at 4th & E St NW, 0.2 miles. 5 classic bikes available.");
+  assert.equal(words.shown, "Walk to the dock at 4th & E St NW, 0.2 mi (0.4 km). 5 classic bikes available.");
+  assert.equal(words.spoken, "Walk to the dock at 4th & E St NW, 0.2 miles. 5 classic bikes available.");
   // From a fix, the distance left as the crow flies.
-  assert.match(approachWords(trip.approach!, at(0, -100)).shown, /^Walk to the bikeshare dock at 4th & E St NW, 330 ft \(100 m\)\./);
+  assert.match(approachWords(trip.approach!, at(0, -100)).shown, /^Walk to the dock at 4th & E St NW, 330 ft \(100 m\)\./);
 });
 
 test("walking to the first dock is never off route; reaching it starts the cues", () => {
@@ -293,7 +293,7 @@ const TRIP_END = at(5900, 4100);
 
 test("a transit plan's first ride: the walk to its dock, then the dock and the plan's own boarding steps", () => {
   const trip = rideTripOf(TRANSIT_ROUTE, [at(0, -400), TRIP_END])!;
-  assert.equal(approachWords(trip.approach!, null).shown, "Walk to the bikeshare dock at 4th & E St NW, 0.2 mi (0.4 km).");
+  assert.equal(approachWords(trip.approach!, null).shown, "Walk to the dock at 4th & E St NW, 0.2 mi (0.4 km).");
   assert.equal(
     trip.finish!.shown,
     // The planned "you arrive …, N min spare" is stale by then: the countdown says the time left instead.
@@ -391,7 +391,7 @@ test("tripStep: walking to the dock is never off route; the walk is said at the 
   assert.deepEqual(notes, []);
   for (const north of [-400, -300, -200, -100, -60]) feed(at(0, north));
   assert.equal(s.walking, true);
-  assert.deepEqual(notes, ["Walk to the bikeshare dock at 4th & E St NW, 0.2 miles. 5 classic bikes available."]);
+  assert.deepEqual(notes, ["Walk to the dock at 4th & E St NW, 0.2 miles. 5 classic bikes available."]);
   assert.deepEqual(events.map((e) => e.spoken), ["Head north."], "no off route while walking");
   assert.equal(s.ride.progressM, null);
   assert.deepEqual(s.ride.fix?.point, at(0, -60), "the marker moves");

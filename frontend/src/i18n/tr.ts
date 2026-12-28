@@ -2025,8 +2025,8 @@ export const CATALOG: Readonly<Record<string, string>> = {
   "The {system} {time} {source} may have left.": "{time} {system} ({source}) kalkmış olabilir.",
   // The ride card (2026-12-27; drafts, need a native check).
   "Take your bike off the rack.": "Bisikletinizi raftan indirin.",
-  "Walk to the bikeshare dock at {place}.": "{place} paylaşımlı bisiklet istasyonuna yürüyün.",
-  "Walk to the bikeshare dock at {place}, {distance}.": "{place} paylaşımlı bisiklet istasyonuna yürüyün, {distance}.",
+  "Walk to the dock at {place}.": "{place} paylaşımlı bisiklet istasyonuna yürüyün.",
+  "Walk to the dock at {place}, {distance}.": "{place} paylaşımlı bisiklet istasyonuna yürüyün, {distance}.",
   "May have left": "Kalkmış olabilir",
   "Then {vehicle} {time} {source}.": "Sonra {vehicle} {time} ({source}).",
   "{event} from {start} to {end}": "{event}, {start} ile {end} arası",
@@ -2120,7 +2120,6 @@ export const CATALOG: Readonly<Record<string, string>> = {
   "Board {line} toward {place}.": "{line} hattına binin, {place} yönü.",
   "Board {line}.": "{line} hattına binin.",
   "Put your bike on the bus's front rack.": "Bisikletinizi otobüsün ön rafına koyun.",
-  // Machine-drafted (off a bus, 2026-12-27), for a native speaker's review.
   "Departs {time}.": "Kalkış {time}.",
   "About {m} min on board to {place}.": "{place} durağına araçta yaklaşık {m} dk.",
   "About {m} min on board.": "Araçta yaklaşık {m} dk.",

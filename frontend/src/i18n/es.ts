@@ -2577,8 +2577,8 @@ export const ES: Readonly<Record<string, string>> = {
   "The {system} {time} {source} may have left.": "Puede que el {system} {time} ({source}) ya haya salido.",
   // The ride card (2026-12-27; drafts, need a native check).
   "Take your bike off the rack.": "Baje su bicicleta del portabicicletas.",
-  "Walk to the bikeshare dock at {place}.": "Camine hasta la estación de bicicletas compartidas de {place}.",
-  "Walk to the bikeshare dock at {place}, {distance}.": "Camine hasta la estación de bicicletas compartidas de {place}, {distance}.",
+  "Walk to the dock at {place}.": "Camine hasta la estación de bicicletas compartidas de {place}.",
+  "Walk to the dock at {place}, {distance}.": "Camine hasta la estación de bicicletas compartidas de {place}, {distance}.",
   "May have left": "Quizá ya salió",
   "Then {vehicle} {time} {source}.": "Luego {vehicle} {time} ({source}).",
   "None of your points is on federal land.": "Ninguno de tus puntos está en terreno federal.",
@@ -2643,7 +2643,6 @@ export const ES: Readonly<Record<string, string>> = {
   "Board {line} toward {place}.": "Suba al {line} en dirección a {place}.",
   "Board {line}.": "Suba al {line}.",
   "Put your bike on the bus's front rack.": "Ponga su bicicleta en el portabicicletas delantero del autobús.",
-  // Machine-drafted (off a bus, 2026-12-27), for a native speaker's review.
   "Departs {time}.": "Sale a las {time}.",
   "About {m} min on board to {place}.": "Unos {m} min a bordo hasta {place}.",
   "About {m} min on board.": "Unos {m} min a bordo.",

@@ -2025,8 +2025,8 @@ export const CATALOG: Readonly<Record<string, string>> = {
   "The {system} {time} {source} may have left.": "{system} เวลา {time} ({source}) อาจออกไปแล้ว",
   // The ride card (2026-12-27; drafts, need a native check).
   "Take your bike off the rack.": "นำจักรยานของคุณลงจากแร็ค",
-  "Walk to the bikeshare dock at {place}.": "เดินไปยังจุดจอดจักรยานสาธารณะที่ {place}",
-  "Walk to the bikeshare dock at {place}, {distance}.": "เดินไปยังจุดจอดจักรยานสาธารณะที่ {place}, {distance}",
+  "Walk to the dock at {place}.": "เดินไปยังจุดจอดจักรยานสาธารณะที่ {place}",
+  "Walk to the dock at {place}, {distance}.": "เดินไปยังจุดจอดจักรยานสาธารณะที่ {place}, {distance}",
   "May have left": "อาจออกไปแล้ว",
   "Then {vehicle} {time} {source}.": "จากนั้น {vehicle} {time} ({source})",
   "{event} from {start} to {end}": "{event} ตั้งแต่ {start} ถึง {end}",
@@ -2120,7 +2120,6 @@ export const CATALOG: Readonly<Record<string, string>> = {
   "Board {line} toward {place}.": "ขึ้น {line} มุ่งหน้า {place}",
   "Board {line}.": "ขึ้น {line}",
   "Put your bike on the bus's front rack.": "วางจักรยานของคุณบนแร็คด้านหน้ารถบัส",
-  // Machine-drafted (off a bus, 2026-12-27), for a native speaker's review.
   "Departs {time}.": "ออกเวลา {time}",
   "About {m} min on board to {place}.": "ประมาณ {m} นาทีบนรถไปยัง {place}",
   "About {m} min on board.": "ประมาณ {m} นาทีบนรถ",

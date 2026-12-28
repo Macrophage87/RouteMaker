@@ -2025,8 +2025,8 @@ export const CATALOG: Readonly<Record<string, string>> = {
   "The {system} {time} {source} may have left.": "{time}発の{system}（{source}）はもう発車したかもしれません。",
   // The ride card (2026-12-27; drafts, need a native check).
   "Take your bike off the rack.": "ラックから自転車を降ろします。",
-  "Walk to the bikeshare dock at {place}.": "{place}のシェアサイクルポートまで徒歩。",
-  "Walk to the bikeshare dock at {place}, {distance}.": "{place}のシェアサイクルポートまで徒歩、{distance}。",
+  "Walk to the dock at {place}.": "{place}のシェアサイクルポートまで徒歩。",
+  "Walk to the dock at {place}, {distance}.": "{place}のシェアサイクルポートまで徒歩、{distance}。",
   "May have left": "発車済みかも",
   "Then {vehicle} {time} {source}.": "次に{vehicle} {time}発（{source}）。",
   "{event} from {start} to {end}": "{event}（{start}から{end}まで）",
@@ -2120,7 +2120,6 @@ export const CATALOG: Readonly<Record<string, string>> = {
   "Board {line} toward {place}.": "{place} 方面の {line} に乗ります。",
   "Board {line}.": "{line} に乗ります。",
   "Put your bike on the bus's front rack.": "自転車をバス前部のラックに載せます。",
-  // Machine-drafted (off a bus, 2026-12-27), for a native speaker's review.
   "Departs {time}.": "{time} 発。",
   "About {m} min on board to {place}.": "{place}まで乗車約{m}分。",
   "About {m} min on board.": "乗車約{m}分。",

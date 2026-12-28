@@ -2025,8 +2025,8 @@ export const CATALOG: Readonly<Record<string, string>> = {
   "The {system} {time} {source} may have left.": "{system} в {time} ({source}), возможно, уже отправился.",
   // The ride card (2026-12-27; drafts, need a native check).
   "Take your bike off the rack.": "Снимите велосипед с багажника.",
-  "Walk to the bikeshare dock at {place}.": "Пешком до станции велопроката {place}.",
-  "Walk to the bikeshare dock at {place}, {distance}.": "Пешком до станции велопроката {place}, {distance}.",
+  "Walk to the dock at {place}.": "Пешком до станции велопроката {place}.",
+  "Walk to the dock at {place}, {distance}.": "Пешком до станции велопроката {place}, {distance}.",
   "May have left": "Возможно, ушёл",
   "Then {vehicle} {time} {source}.": "Затем {vehicle} в {time} ({source}).",
   "{event} from {start} to {end}": "{event} с {start} до {end}",
@@ -2120,7 +2120,6 @@ export const CATALOG: Readonly<Record<string, string>> = {
   "Board {line} toward {place}.": "Садитесь на {line} в сторону {place}.",
   "Board {line}.": "Садитесь на {line}.",
   "Put your bike on the bus's front rack.": "Поставьте велосипед на передний багажник автобуса.",
-  // Machine-drafted (off a bus, 2026-12-27), for a native speaker's review.
   "Departs {time}.": "Отправление в {time}.",
   "About {m} min on board to {place}.": "Около {m} мин в пути до {place}.",
   "About {m} min on board.": "Около {m} мин в пути.",

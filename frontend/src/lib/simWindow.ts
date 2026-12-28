@@ -51,7 +51,7 @@ export interface SimRide {
   names: readonly { point: LonLat; name: string; label: string }[];
   /** In place of the browser's location, which is never read. */
   env: RideGeoEnv;
-  /** The label, with Pause and Next step till the trip is `over`; `press`: the ride's own button it goes on with, by name. */
+  /** The label, with Pause and Next step till the trip is `over`. */
   bar(over: boolean): ReactNode;
   /** Ride mode's trip, at the start and after each re-route: ridden from here on. */
   follow(journey: SimJourney): void;

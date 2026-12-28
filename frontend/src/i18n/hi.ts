@@ -2025,8 +2025,8 @@ export const CATALOG: Readonly<Record<string, string>> = {
   "The {system} {time} {source} may have left.": "{time} वाली {system} ({source}) शायद जा चुकी है।",
   // The ride card (2026-12-27; drafts, need a native check).
   "Take your bike off the rack.": "रैक से अपनी साइकिल उतार लें।",
-  "Walk to the bikeshare dock at {place}.": "{place} पर बाइकशेयर डॉक तक पैदल चलें।",
-  "Walk to the bikeshare dock at {place}, {distance}.": "{place} पर बाइकशेयर डॉक तक पैदल चलें, {distance}।",
+  "Walk to the dock at {place}.": "{place} पर बाइकशेयर डॉक तक पैदल चलें।",
+  "Walk to the dock at {place}, {distance}.": "{place} पर बाइकशेयर डॉक तक पैदल चलें, {distance}।",
   "May have left": "शायद जा चुकी",
   "Then {vehicle} {time} {source}.": "फिर {vehicle} {time} ({source})।",
   "{event} from {start} to {end}": "{event}, {start} से {end} तक",
@@ -2120,7 +2120,6 @@ export const CATALOG: Readonly<Record<string, string>> = {
   "Board {line} toward {place}.": "{place} की ओर जाने वाली {line} में चढ़ें।",
   "Board {line}.": "{line} में चढ़ें।",
   "Put your bike on the bus's front rack.": "अपनी साइकिल बस के आगे के रैक पर रखें।",
-  // Machine-drafted (off a bus, 2026-12-27), for a native speaker's review.
   "Departs {time}.": "{time} पर रवाना।",
   "About {m} min on board to {place}.": "{place} तक सवारी में लगभग {m} मिनट।",
   "About {m} min on board.": "सवारी में लगभग {m} मिनट।",

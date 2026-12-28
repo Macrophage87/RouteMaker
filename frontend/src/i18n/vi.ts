@@ -2025,8 +2025,8 @@ export const CATALOG: Readonly<Record<string, string>> = {
   "The {system} {time} {source} may have left.": "{system} lúc {time} ({source}) có thể đã khởi hành.",
   // The ride card (2026-12-27; drafts, need a native check).
   "Take your bike off the rack.": "Lấy xe đạp của bạn xuống khỏi giá.",
-  "Walk to the bikeshare dock at {place}.": "Đi bộ đến trạm xe đạp công cộng tại {place}.",
-  "Walk to the bikeshare dock at {place}, {distance}.": "Đi bộ đến trạm xe đạp công cộng tại {place}, {distance}.",
+  "Walk to the dock at {place}.": "Đi bộ đến trạm xe đạp công cộng tại {place}.",
+  "Walk to the dock at {place}, {distance}.": "Đi bộ đến trạm xe đạp công cộng tại {place}, {distance}.",
   "May have left": "Có thể đã chạy",
   "Then {vehicle} {time} {source}.": "Sau đó {vehicle} lúc {time} ({source}).",
   "{event} from {start} to {end}": "{event} từ {start} đến {end}",
@@ -2120,7 +2120,6 @@ export const CATALOG: Readonly<Record<string, string>> = {
   "Board {line} toward {place}.": "Lên {line} hướng {place}.",
   "Board {line}.": "Lên {line}.",
   "Put your bike on the bus's front rack.": "Đặt xe đạp của bạn lên giá phía trước xe buýt.",
-  // Machine-drafted (off a bus, 2026-12-27), for a native speaker's review.
   "Departs {time}.": "Khởi hành lúc {time}.",
   "About {m} min on board to {place}.": "Khoảng {m} phút trên xe đến {place}.",
   "About {m} min on board.": "Khoảng {m} phút trên xe.",

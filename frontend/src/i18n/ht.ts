@@ -2025,8 +2025,8 @@ export const CATALOG: Readonly<Record<string, string>> = {
   "The {system} {time} {source} may have left.": "{system} {time} ({source}) a ka gentan pati.",
   // The ride card (2026-12-27; drafts, need a native check).
   "Take your bike off the rack.": "Desann bisiklèt ou sou pòt-bisiklèt la.",
-  "Walk to the bikeshare dock at {place}.": "Mache rive nan estasyon bisiklèt pataje {place}.",
-  "Walk to the bikeshare dock at {place}, {distance}.": "Mache rive nan estasyon bisiklèt pataje {place}, {distance}.",
+  "Walk to the dock at {place}.": "Mache rive nan estasyon bisiklèt pataje {place}.",
+  "Walk to the dock at {place}, {distance}.": "Mache rive nan estasyon bisiklèt pataje {place}, {distance}.",
   "May have left": "Ka gentan pati",
   "Then {vehicle} {time} {source}.": "Apre sa {vehicle} {time} ({source}).",
   "{event} from {start} to {end}": "{event} soti {start} rive {end}",
@@ -2120,7 +2120,6 @@ export const CATALOG: Readonly<Record<string, string>> = {
   "Board {line} toward {place}.": "Monte nan {line} nan direksyon {place}.",
   "Board {line}.": "Monte nan {line}.",
   "Put your bike on the bus's front rack.": "Mete bisiklèt ou sou pòt-bisiklèt devan bis la.",
-  // Machine-drafted (off a bus, 2026-12-27), for a native speaker's review.
   "Departs {time}.": "Li pati a {time}.",
   "About {m} min on board to {place}.": "Anviwon {m} min abò rive {place}.",
   "About {m} min on board.": "Anviwon {m} min abò.",

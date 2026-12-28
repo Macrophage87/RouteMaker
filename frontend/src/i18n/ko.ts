@@ -2025,8 +2025,8 @@ export const CATALOG: Readonly<Record<string, string>> = {
   "The {system} {time} {source} may have left.": "{time} {system} ({source}) 이미 출발했을 수 있습니다.",
   // The ride card (2026-12-27; drafts, need a native check).
   "Take your bike off the rack.": "거치대에서 자전거를 내리세요.",
-  "Walk to the bikeshare dock at {place}.": "{place} 공공자전거 대여소까지 걷기.",
-  "Walk to the bikeshare dock at {place}, {distance}.": "{place} 공공자전거 대여소까지 걷기, {distance}.",
+  "Walk to the dock at {place}.": "{place} 공공자전거 대여소까지 걷기.",
+  "Walk to the dock at {place}, {distance}.": "{place} 공공자전거 대여소까지 걷기, {distance}.",
   "May have left": "이미 출발했을 수 있음",
   "Then {vehicle} {time} {source}.": "다음은 {vehicle} {time} ({source}).",
   "{event} from {start} to {end}": "{event} ({start}부터 {end}까지)",
@@ -2120,7 +2120,6 @@ export const CATALOG: Readonly<Record<string, string>> = {
   "Board {line} toward {place}.": "{place} 방면 {line}에 타세요.",
   "Board {line}.": "{line}에 타세요.",
   "Put your bike on the bus's front rack.": "자전거를 버스 앞쪽 거치대에 실으세요.",
-  // Machine-drafted (off a bus, 2026-12-27), for a native speaker's review.
   "Departs {time}.": "{time} 출발.",
   "About {m} min on board to {place}.": "{place}까지 탑승 약 {m}분.",
   "About {m} min on board.": "탑승 약 {m}분.",

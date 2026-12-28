@@ -13,7 +13,7 @@ test("the walk to the dock ends at the dock, round its corner; standing there is
     await r.fix(WALK[0]);
     await r.go([WALK[0], at(-40, 25)], 1.4);
     assert.doesNotMatch(r.heard(), /At 4th/, "42 m away round the corner is not there yet");
-    assert.match(r.card(), /Walk to the bikeshare dock at 4th & E St NW/);
+    assert.match(r.card(), /Walk to the dock at 4th & E St NW/);
     await r.go([at(-40, 25), at(-40), at(-3)], 1.4);
     assert.match(r.heard(), /At 4th & E St NW\. Take a classic bike\./);
     // Three minutes at the dock, the phone moved about in the hand.
@@ -36,7 +36,7 @@ test("a bike taken at another dock is known by its pace held over several fixes,
     await r.fix(at(-40, 258), 9);
     await r.fix(at(-40, 257), 1);
     await r.fix(at(-40, 256), 9);
-    assert.match(r.card(), /Walk to the bikeshare dock at 4th & E St NW/);
+    assert.match(r.card(), /Walk to the dock at 4th & E St NW/);
     await r.go([at(-40, 256), at(60, 256)], 5);
     assert.doesNotMatch(r.card(), /Walk to/);
     assert.match(r.dockButton() ?? "", /Undocked about 0 minutes/);
@@ -137,7 +137,7 @@ test("still on a late train, fast between its stops and slow at them: not riding
       await run(0, 30);
       for (const speed of [2, 4, 6, 8, 10, 12, 16]) await run(speed, 2);
     }
-    assert.match(r.card(), /Walk to the bikeshare dock at 4th & E St NW/);
+    assert.match(r.card(), /Walk to the dock at 4th & E St NW/);
     assert.equal(r.dockButton(), "Ride to the nearest dock.");
   } finally {
     r.done();
@@ -185,7 +185,7 @@ test("the pick-up dock is looked at as the walk starts, and the card shows that 
     await r.fix(WALK[0]);
     await r.fix(at(-40, 258));
     assert.equal(r.looks.length, 1, "looked at within seconds, not after a minute");
-    assert.match(r.card(), /Walk to the bikeshare dock at 4th & E St NW, .*\. 3 classic bikes available\./);
+    assert.match(r.card(), /Walk to the dock at 4th & E St NW, .*\. 3 classic bikes available\./);
     assert.doesNotMatch(r.card(), /24 classic/);
     // Again 300 ft out.
     await r.fix(at(-40, 80), 1.4, 130);

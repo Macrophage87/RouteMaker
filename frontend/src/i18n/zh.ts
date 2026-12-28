@@ -2025,8 +2025,8 @@ export const CATALOG: Readonly<Record<string, string>> = {
   "The {system} {time} {source} may have left.": "{time}的{system}（{source}）可能已经开走了。",
   // The ride card (2026-12-27; drafts, need a native check).
   "Take your bike off the rack.": "把自行车从车架上取下来。",
-  "Walk to the bikeshare dock at {place}.": "步行到{place}的共享单车站。",
-  "Walk to the bikeshare dock at {place}, {distance}.": "步行到{place}的共享单车站，{distance}。",
+  "Walk to the dock at {place}.": "步行到{place}的共享单车站。",
+  "Walk to the dock at {place}, {distance}.": "步行到{place}的共享单车站，{distance}。",
   "May have left": "可能已开走",
   "Then {vehicle} {time} {source}.": "然后乘{vehicle} {time}（{source}）。",
   "{event} from {start} to {end}": "{event}（{start}至{end}）",
@@ -2120,7 +2120,6 @@ export const CATALOG: Readonly<Record<string, string>> = {
   "Board {line} toward {place}.": "乘坐开往 {place} 方向的 {line}。",
   "Board {line}.": "乘坐 {line}。",
   "Put your bike on the bus's front rack.": "把自行车放到公交车车头的自行车架上。",
-  // Machine-drafted (off a bus, 2026-12-27), for a native speaker's review.
   "Departs {time}.": "{time} 出发。",
   "About {m} min on board to {place}.": "乘车约{m}分钟到{place}。",
   "About {m} min on board.": "乘车约{m}分钟。",

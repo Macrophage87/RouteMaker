@@ -243,10 +243,10 @@ function distanceWords(metres: number | null): TripWords {
   return metres === null ? { shown: "", spoken: "" } : { shown: formatDistance(metres), spoken: spokenDistance(metres) };
 }
 
-/** "Walk to the bikeshare dock at Pentagon City Metro / 12th St & S Hayes St, 110 ft (34 m).": a dock is not its station. `distance`: "" for none. */
+/** "Walk to the dock at Pentagon City Metro / 12th St & S Hayes St, 110 ft (34 m).": a dock is not its station. `distance`: "" for none. */
 export function walkToText(place: string, distance: string, dock = false): string {
-  if (!distance) return dock ? t("Walk to the bikeshare dock at {place}.", { place }) : t("Walk to {place}.", { place });
-  return dock ? t("Walk to the bikeshare dock at {place}, {distance}.", { place, distance }) : t("Walk to {place}, {distance}.", { place, distance });
+  if (!distance) return dock ? t("Walk to the dock at {place}.", { place }) : t("Walk to {place}.", { place });
+  return dock ? t("Walk to the dock at {place}, {distance}.", { place, distance }) : t("Walk to {place}, {distance}.", { place, distance });
 }
 
 /**

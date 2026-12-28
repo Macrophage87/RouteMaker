@@ -2025,8 +2025,8 @@ export const CATALOG: Readonly<Record<string, string>> = {
   "The {system} {time} {source} may have left.": "{system} ናይ {time} ({source}) ከይዱ ክኸውን ይኽእል።",
   // The ride card (2026-12-27; drafts, need a native check).
   "Take your bike off the rack.": "ብሽክለታኹም ካብ መቐመጢ ኣውርዱ።",
-  "Walk to the bikeshare dock at {place}.": "ናብ {place} ናይ ሓባር ብሽክለታ መዕረፊ ብእግሪ ኪዱ።",
-  "Walk to the bikeshare dock at {place}, {distance}.": "ናብ {place} ናይ ሓባር ብሽክለታ መዕረፊ ብእግሪ ኪዱ፣ {distance}።",
+  "Walk to the dock at {place}.": "ናብ {place} ናይ ሓባር ብሽክለታ መዕረፊ ብእግሪ ኪዱ።",
+  "Walk to the dock at {place}, {distance}.": "ናብ {place} ናይ ሓባር ብሽክለታ መዕረፊ ብእግሪ ኪዱ፣ {distance}።",
   "May have left": "ከይዱ ክኸውን ይኽእል",
   "Then {vehicle} {time} {source}.": "ድሕሪኡ {vehicle} {time} ({source})።",
   "{event} from {start} to {end}": "{event} ካብ {start} ክሳብ {end}",
@@ -2120,7 +2120,6 @@ export const CATALOG: Readonly<Record<string, string>> = {
   "Board {line} toward {place}.": "ናብ {place} ዝኸይድ {line} ተሰቐሉ።",
   "Board {line}.": "{line} ተሰቐሉ።",
   "Put your bike on the bus's front rack.": "ብሽክለታኹም ኣብ ናይ ቅድሚት መቐመጢ ኣውቶቡስ ኣቐምጡ።",
-  // Machine-drafted (off a bus, 2026-12-27), for a native speaker's review.
   "Departs {time}.": "ብ{time} ይብገስ።",
   "About {m} min on board to {place}.": "ክሳብ {place} ኣብ ተሽከርካሪ ኣስታት {m} ደቒቕ።",
   "About {m} min on board.": "ኣብ ተሽከርካሪ ኣስታት {m} ደቒቕ።",

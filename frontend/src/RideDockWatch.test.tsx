@@ -341,14 +341,14 @@ test("still walking to the pick-up dock: Dock and Detour answer with the walk, a
     await click(r.screen.button(/^Closest dock/));
     await r.wait(80);
     assert.deepEqual(r.asked, [], "no ride from the walk");
-    assert.match(r.screen.container.querySelector(".ride-toast")?.textContent ?? "", /^Walk to the bikeshare dock at 4th & E St NW/);
+    assert.match(r.screen.container.querySelector(".ride-toast")?.textContent ?? "", /^Walk to the dock at 4th & E St NW/);
     await click(r.screen.button(/^Detour:/));
     await click(r.screen.button("Water"));
     await r.wait(80);
     await click(r.screen.button(/^Detour here: /));
     await r.wait(80);
     assert.deepEqual(r.asked, []);
-    assert.match(r.screen.container.querySelector(".nearest-status")?.textContent ?? "", /^Walk to the bikeshare dock at 4th & E St NW/);
+    assert.match(r.screen.container.querySelector(".nearest-status")?.textContent ?? "", /^Walk to the dock at 4th & E St NW/);
   } finally {
     r.done();
   }

@@ -2025,8 +2025,8 @@ export const CATALOG: Readonly<Record<string, string>> = {
   "The {system} {time} {source} may have left.": "ربما غادر {system} الساعة {time} ({source}).",
   // The ride card (2026-12-27; drafts, need a native check).
   "Take your bike off the rack.": "أنزل دراجتك عن الحامل.",
-  "Walk to the bikeshare dock at {place}.": "امشِ إلى محطة الدراجات المشتركة في {place}.",
-  "Walk to the bikeshare dock at {place}, {distance}.": "امشِ إلى محطة الدراجات المشتركة في {place}، {distance}.",
+  "Walk to the dock at {place}.": "امشِ إلى محطة الدراجات المشتركة في {place}.",
+  "Walk to the dock at {place}, {distance}.": "امشِ إلى محطة الدراجات المشتركة في {place}، {distance}.",
   "May have left": "ربما غادر",
   "Then {vehicle} {time} {source}.": "ثم {vehicle} الساعة {time} ({source}).",
   "{event} from {start} to {end}": "{event} من {start} إلى {end}",
@@ -2120,7 +2120,6 @@ export const CATALOG: Readonly<Record<string, string>> = {
   "Board {line} toward {place}.": "اركب {line} باتجاه {place}.",
   "Board {line}.": "اركب {line}.",
   "Put your bike on the bus's front rack.": "ضع دراجتك على الحامل الأمامي للحافلة.",
-  // Machine-drafted (off a bus, 2026-12-27), for a native speaker's review.
   "Departs {time}.": "المغادرة {time}.",
   "About {m} min on board to {place}.": "حوالي {m} د على متن المركبة إلى {place}.",
   "About {m} min on board.": "حوالي {m} د على متن المركبة.",
