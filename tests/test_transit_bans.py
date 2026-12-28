@@ -409,7 +409,7 @@ def test_the_parked_trip_counts_ten_minutes_more_in_the_order_and_never_in_its_t
     def first(*options):
         return transit._ranked(None, list(options), parked=parked)[0]
 
-    for penalty in (0.0, transit.BIKE_CHANGE_PENALTY_S, 1800.0):
+    for penalty in (0.0, transit.CHANGE_PENALTY_S, 1800.0):
         under, over = (taking(parked.total_s + saved + s, penalty) for s in (-60.0, 60.0))
         assert first(under) is under
         assert first(over) is parked
