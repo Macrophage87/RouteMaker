@@ -191,8 +191,8 @@ const SPELLED: Readonly<Record<string, string>> = {
 const DIRECTION_WORDS: ReadonlySet<string> = new Set(["north", "south", "east", "west", "northeast", "northwest", "southeast", "southwest"]);
 /** Street words that name a neighborhood, a park or a station as often ("Dupont Circle"): typing one does not ask for the street. */
 const PLACE_OR_STREET: ReadonlySet<string> = new Set(["circle", "square", "place", "plaza", "row", "walk"]);
-/** Words that ask for a station (src/core/geocode.py STATION_WORDS, accents off). */
-const STATION_WORDS: ReadonlySet<string> = new Set(["metro", "station", "subway", "estacion"]);
+/** Words that ask for a station (src/core/geocode.py STATION_WORDS and TRAIN_WORDS, accents off). */
+const STATION_WORDS: ReadonlySet<string> = new Set(["metro", "station", "subway", "estacion", "train", "rail", "amtrak", "marc", "vre", "septa", "patco"]);
 
 /** A name's words to compare whole: apostrophes dropped, short forms spelled out, no leading "the". */
 function nameWords(text: string): string[] {
@@ -229,13 +229,21 @@ export function nameFit(place: Kinded, query: string): "asked" | "equal" | "comp
   const own = nameWords(place.name);
   let completes = false;
   let equal = false;
+  if (isStation(place)) {
+    // The words before a comma ("Union Station, Washington"), or all ("Exton, PA train station"), without a state last.
+    for (const typed of [query.split(",", 1)[0], query].map(nameWords)) {
+      while (typed.length > 1 && (typed[typed.length - 1] === "dc" || STATE_WORDS.has(typed[typed.length - 1]))) typed.pop();
+      if (typed.length < 2 || !STATION_WORDS.has(typed[typed.length - 1])) continue;
+      const long = own.filter((w) => w.length >= 3);
+      if (long.length > 0 && long.every((w) => typed.includes(w))) return "asked";
+      // "Trenton, NJ train station" is the Trenton Transit Center.
+      const rest = typed.filter((w) => !STATION_WORDS.has(w) && !STATE_WORDS.has(w) && w !== "light");
+      equal ||= rest.length > 0 && rest.every((w, i) => w === own[i]);
+    }
+  }
   for (const typed of typedNames(query)) {
     if (typed.length === 0 || own.length === 0) continue;
     const last = typed.length - 1;
-    if (isStation(place) && last > 0 && STATION_WORDS.has(typed[last])) {
-      const long = own.filter((w) => w.length >= 3);
-      if (long.length > 0 && long.every((w) => typed.includes(w))) return "asked";
-    }
     const same = own.length === typed.length && own.every((w, i) => w === typed[i]);
     if (isStreet(place)) {
       const street = DIRECTION_WORDS.has(typed[last]) ? typed[last - 1] : typed[last];

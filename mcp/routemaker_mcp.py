@@ -1347,6 +1347,42 @@ def named_in_full(text: str, found: list[dict], near: list[dict] = ()) -> list[d
     ]
 
 
+# A station asked for: its name, perhaps its state, a station's or a train's words, and perhaps
+# its state or, after a comma, its town (src/core/geocode.py _STATION_ASKED).
+_ASK = (
+    r"(?:(?:light|commuter|regional)\s+rail|rail(?=\s)"
+    r"|station|metro|subway|train|amtrak|marc|vre|septa|patco)"
+)
+_STATE = "|".join(re.escape(w) for w in STATE_WORDS)
+_STATION_ASKED = re.compile(
+    rf"(?P<name>[^,]+?)(?:,?\s+(?:{_STATE}))?,?\s+{_ASK}(?:\s+{_ASK})*"
+    rf"(?:,?\s+(?:{_STATE})(?:\s+\d{{5}})?|,.*)?",
+    re.IGNORECASE,
+)
+_OTHER_STATION = re.compile(r"\b(police|fire|gas|bus|service|power)$", re.IGNORECASE)
+
+
+def asked_stations(text: str, found: list[dict]) -> list[dict]:
+    """The stations of `found` whose whole name was typed, where a station was asked for; none
+    whose label names another state than typed."""
+    asked = _STATION_ASKED.fullmatch(" ".join(text.split()))
+    if asked is None or _OTHER_STATION.search(asked["name"]):
+        return []
+    typed = _name_words(asked["name"])
+    states = {
+        STATES.get(w, w)
+        for w in re.findall(rf"\b(?:{_STATE})(?!\w)", text[len(asked["name"]) :].casefold())
+    }
+    return [
+        r
+        for r in found
+        if is_rail_station(r)
+        and (own := _name_words(str(r.get("name") or "")) - KIND_WORDS)
+        and own <= typed
+        and not (states and _states_of(r) and not states & _states_of(r))
+    ]
+
+
 def pick_place(text: str, found: list[dict], neighbours: list[tuple[float, float]]) -> tuple:
     """The match of a place search to take for `text`, and the other places it could have
     been ([] where it could be nothing else). One place, wherever it is, is taken. Where the
@@ -1356,11 +1392,14 @@ def pick_place(text: str, found: list[dict], neighbours: list[tuple[float, float
     Among the near ones, a town named what was typed, then a match named it, then one in the
     town typed after the comma comes before the search's nearer streets (`place_rank`).
 
-    A name that says which place it is comes before nearness: a town with its state
+    A name that says which place it is comes before nearness: a station asked for
+    (`asked_stations`; "Exton, PA station" is not the town), a town with its state
     (`named_town`; "Absecon, NJ" from Haddonfield was a street 47 mi from it), or the one place
     named every word typed (`named_in_full`)."""
     if not found:
         raise ToolError(f"no place found for {text!r}")
+    stations = asked_stations(text, found)
+    found = stations + [r for r in found if r not in stations]
     # An area is gone into by its way in nearest the route's nearest point (`way_in_of`).
     beside = neighbours[0] if neighbours else None
     first = (found[0]["lon"], found[0]["lat"])
@@ -1379,7 +1418,8 @@ def pick_place(text: str, found: list[dict], neighbours: list[tuple[float, float
         return min(haversine_mi(here, n) for n in neighbours) if neighbours else math.inf
 
     near = sorted((r for r in found if away(r) <= NEAR_PLACE_MI), key=lambda r: place_rank(text, r))
-    for said in (named_town(text, found, near), named_in_full(text, found, near)):
+    near.sort(key=lambda r: r not in stations)
+    for said in (stations, named_town(text, found, near), named_in_full(text, found, near)):
         if not said or any(r in near for r in said):
             continue
         here = (said[0]["lon"], said[0]["lat"])

@@ -129,6 +129,24 @@ STATIONS = frozenset({("railway", "station"), ("railway", "halt"), ("public_tran
 # station"): when rows were found but none is a station named in what was typed, Photon is asked
 # once more for stations so named, and they go first. Our default, unmeasured.
 STATION_WORDS = frozenset({"metro", "station", "subway", "estación", "estacion"})
+# ...or with a train's or a railroad's ("Exton train station", "Aberdeen Amtrak", "Timonium light
+# rail"): OpenStreetMap's name is the place's alone, so Photon finds nothing by them. "Rail" counts
+# after its kind or before a station word: "Burke Rail" may be a bar.
+TRAIN_WORDS = frozenset({"train", "amtrak", "marc", "vre", "septa", "patco"})
+RAIL_KINDS = frozenset({"light", "commuter", "regional"})
+OTHER_STATIONS = frozenset({"police", "fire", "gas", "bus", "service", "power"})
+# The states, by what is typed after a place ("Exton, PA station").
+STATE_NAMES = {
+    "va": "Virginia",
+    "md": "Maryland",
+    "dc": "District of Columbia",
+    "d.c.": "District of Columbia",
+    "de": "Delaware",
+    "wv": "West Virginia",
+    "pa": "Pennsylvania",
+    "nj": "New Jersey",
+    "fl": "Florida",
+}
 # How many stations that ask takes.
 STATION_ASK_LIMIT = 3
 
@@ -504,16 +522,14 @@ def _search(q: str, *, lat: float | None, lon: float | None, limit: int, lang: s
         # Photon's order.
         found.sort(key=lambda row: not named_town(row, q))
     wanted = station_part(q)
-    # Not when nothing was found: Photon does not know the words, and a second ask
-    # would only cost a call.
-    if wanted is not None and found and not any(_named_station(row, q) for row in found):
+    if wanted is not None and not any(_named_station(row, q) for row in found):
         try:
             stations = results(
                 _get(
                     "/api",
                     {
                         **params,
-                        "q": expand_abbreviations(wanted),
+                        "q": ", ".join(filter(None, (expand_abbreviations(wanted[0]), wanted[1]))),
                         "limit": STATION_ASK_LIMIT,
                         "osm_tag": sorted(f"{key}:{value}" for key, value in STATIONS),
                     },
@@ -523,7 +539,19 @@ def _search(q: str, *, lat: float | None, lon: float | None, limit: int, lang: s
             )
         except Unavailable:
             stations = []
-        stations = [row for row in stations if _named_station(row, q)]
+        # "Trenton train station" is the Trenton Transit Center, after any named just Trenton;
+        # "Fairfax Station" is a town, found by its whole name.
+        typed = plain_name(expand_abbreviations(wanted[0]))
+        whole = any(plain_name(row["name"]) == plain_name(lead_name(q)) for row in found)
+        stations = [
+            row
+            for row in stations
+            if _named_station(row, q)
+            or not whole
+            and _is_station(row)
+            and f"{plain_name(row['name'])} ".startswith(f"{typed} ")
+        ]
+        stations.sort(key=lambda row: not _named_station(row, q))
         found = stations + [
             row
             for row in found
@@ -532,6 +560,9 @@ def _search(q: str, *, lat: float | None, lon: float | None, limit: int, lang: s
                 for station in stations
             )
         ]
+    if wanted is not None:
+        # Ahead of the town of its name, where the first ask found both.
+        found.sort(key=lambda row: not _named_station(row, q))
     split = address_part(q)
     if not found and split is not None:
         # One more question, the address alone; the place at it is found by its number.
@@ -1016,12 +1047,36 @@ def _one_station(row: dict, name: str, osm: dict) -> bool:
     return re.search(rf"(?<!\w){re.escape(a)}(?!\w)", b) is not None
 
 
-def station_part(q: str) -> str | None:
-    """The station a query asks for by a station word ("Takoma Metro" is Takoma), or None."""
-    words = lead_name(q).split()
-    if len(words) < 2 or words[-1].casefold() not in STATION_WORDS:
+_STATE = "|".join(
+    re.escape(w) for w in sorted({*STATE_NAMES, *STATE_NAMES.values()}, key=len, reverse=True)
+)
+_KIND = "|".join(sorted(RAIL_KINDS))
+_ASK = rf"(?:(?:{_KIND})\s+rail|rail(?=\s)|{'|'.join(sorted(STATION_WORDS | TRAIN_WORDS))})"
+# A place, perhaps its state, the words that ask for its station, and perhaps its state or, after
+# a comma, its town: "Exton, PA train station", "Union Station, Washington, DC".
+_STATION_ASKED = re.compile(
+    rf"(?P<name>[^,]+?)(?:,?\s+(?P<state>{_STATE}))?,?\s+{_ASK}(?:\s+{_ASK})*"
+    rf"(?:,?\s+(?P<after>{_STATE})(?:\s+\d{{5}})?|,.*)?",
+    re.IGNORECASE,
+)
+
+
+def station_part(q: str) -> tuple[str, str | None] | None:
+    """The station a query asks for by a station's or a train's word, and the state typed with
+    it, or None: "Takoma Metro" is Takoma, "Exton, PA train station" is Exton in Pennsylvania.
+    DC's is left out: there is one city in it."""
+    asked = _STATION_ASKED.fullmatch(" ".join(q.split()))
+    if asked is None:
         return None
-    return " ".join(words[:-1])
+    name = asked["name"]
+    words = name.casefold().split()
+    if words[-1] in OTHER_STATIONS or set(words) <= STATION_WORDS | TRAIN_WORDS | RAIL_KINDS:
+        return None
+    said = (asked["state"] or asked["after"] or "").casefold()
+    if f"{name} {asked['state']}".casefold() == "west virginia":
+        return None
+    state = STATE_NAMES.get(said) or said.title() or None
+    return name, None if state == STATE_NAMES["dc"] or said == "district of columbia" else state
 
 
 def _named_station(row: dict, typed: str) -> bool:
