@@ -1,4 +1,4 @@
-// Squares of the map for no signal joined into one network (lib/joinSquares.ts), and which are chosen (lib/squares.ts).
+// Squares of the fallback map joined into one network (lib/joinSquares.ts), and which are chosen (lib/squares.ts).
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import type { LonLat } from "./geo.ts";

@@ -23,7 +23,7 @@ export type Bike = "classic" | "ebike";
 export type Ending = "dock" | "outside_dock";
 
 /** A trip's own dials, not the ride's: left out where the ride type and sliders are kept (account settings, own ride types). */
-export const TRIP_DIALS: readonly (keyof Dials)[] = ["pickupStation", "dropoffStation", "avoidStations", "transitOption", "targetDistanceM", "systemWeightKg", "ridingSpeedKmh", "loop", "outAndBack", "party"];
+export const TRIP_DIALS: readonly (keyof Dials)[] = ["pickupStation", "dropoffStation", "avoidStations", "transitOption", "targetDistanceM", "systemWeightKg", "ridingSpeedKmh", "loop", "outAndBack", "party", "ending"];
 
 export interface Dials {
   stress: number;
@@ -294,7 +294,8 @@ export function worthRatio(stress: number): number {
 }
 
 export const STARTS: Record<PresetId, Start> = {
-  default: { stress: 70, hills: 0, seek: true },
+  // An LT1 grade of 6% (core.presets DEFAULT_HILLS; Stephen, 2026-12-28: "6 feels more accurate").
+  default: { stress: 70, hills: -29, seek: true },
   trailmaxxing: { stress: 100, hills: 0, seek: true },
   "group-ride": { stress: 40, hills: -50, seek: true },
   "mass-ride": { stress: 0, hills: -95, seek: false, stressMax: 0 },
@@ -316,7 +317,7 @@ export const STARTS: Record<PresetId, Start> = {
   // v0.7.0 Novice and Nervous: the top of the traffic slider, hills at Cargo's gentle -60 (core.presets NOVICE_HILLS).
   novice: { stress: 100, hills: -60, seek: true },
   // The transit ride types' bike legs start as Default's own bike and Bikeshare's classic (core.presets).
-  "bike-transit": { stress: 70, hills: 0, seek: true, assist: true },
+  "bike-transit": { stress: 70, hills: -29, seek: true, assist: true },
   "bikeshare-transit": { stress: 80, hills: -60, seek: true, assist: true },
   // Walk and Walk + 🚆🚌 (2026-11-02) ride nothing: Bikeshare + 🚶🚆🚌's start, never used (core.presets ON_FOOT_PRESETS).
   walk: { stress: 80, hills: -60, seek: true },

@@ -9,11 +9,13 @@ in metres along the traced route as the stress sections are measured
 (`routing.stress_spans`), for the map's symbols, the directions and the route's announcement
 (frontend/src/lib/routeHazards.ts). Never colour or a symbol alone: each is said in words.
 A trail shared with ATVs and dirt bikes is one too (`hazards.ATV`, the owner, 2026-12-24),
-said, never priced: only the Mountain Bike ride type rides one.
+said, never priced: only the Mountain Bike ride type rides one. So is a ferry (`hazards.FERRY`),
+read from the router's edges, with no hazard column needed.
 """
 
 from __future__ import annotations
 
+import itertools
 import logging
 
 from django.conf import settings
@@ -85,15 +87,24 @@ def decoded(values: list) -> list[tuple[str, ...]]:
         return [()] * len(values)
 
 
+UNNAMED = "an unnamed road"
+
+
 def road_of(piece) -> str:
     names = getattr(piece, "names", ()) or ()
-    return names[0] if names else "an unnamed road"
+    return names[0] if names else UNNAMED
 
 
 def along(leg_runs: list, pieces: list, kinds: list[tuple[str, ...]] | None = None) -> list[dict]:
     """The hazards the route rides, in riding order: {from_m, to_m, kinds, road, text}.
     Consecutive pieces with the same kinds on the same road are one entry."""
     kinds = kinds_of(pieces) if kinds is None else kinds
+    if any(p.use in hazards.FERRY_USES for p in pieces):
+        # Nothing of a street's is on a ferry.
+        kinds = [
+            (hazards.FERRY,) if p.use in hazards.FERRY_USES else found
+            for p, found in itertools.zip_longest(pieces, kinds, fillvalue=())
+        ]
     if not any(kinds):
         return []
     out: list[dict | None] = []
@@ -111,6 +122,12 @@ def along(leg_runs: list, pieces: list, kinds: list[tuple[str, ...]] | None = No
                 continue
             road = road_of(piece)
             last = out[-1] if out else None
+            if found == (hazards.FERRY,) and last is not None and last["kinds"] == list(found):
+                # One crossing, though only some of its pieces are named.
+                if last["road"] == UNNAMED:
+                    last["road"] = road
+                elif road == UNNAMED:
+                    road = last["road"]
             if (
                 last is not None
                 and tuple(last["kinds"]) == found
@@ -140,7 +157,9 @@ SHORT_WORDS = {
     hazards.COBBLES: "Cobblestones",
     hazards.RAILS: "Rails in the road",
     hazards.ATV: "Shared with ATVs and dirt bikes",
+    hazards.FERRY: "Ferry",
 }
+_WORDS = {**hazards.WORDS, hazards.FERRY: hazards.FERRY_WORDS}
 
 
 def line(entry: dict) -> str:
@@ -163,7 +182,7 @@ def line(entry: dict) -> str:
             km=_km(entry["from_m"]),
             km_end=_km(entry["to_m"]),
         )
-    why = "; ".join(t(hazards.WORDS[k].split(": ", 1)[1]) for k in entry["kinds"])
+    why = "; ".join(t(_WORDS[k].split(": ", 1)[1]) for k in entry["kinds"])
     road = entry["road"]
     if road == "an unnamed road":
         road = t(road)

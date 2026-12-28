@@ -82,7 +82,6 @@ lib/nextVehicle.test.ts
 lib/noButtonCue.test.ts
 lib/noviceOffer.test.ts
 lib/offlineRoutes.test.ts
-lib/offlineWayBack.test.ts
 lib/onBoard.test.ts
 lib/oneName.test.ts
 lib/placeDictation.test.ts
@@ -107,7 +106,6 @@ lib/rejoin.test.ts
 lib/repair.test.ts
 lib/report311.test.ts
 lib/report311Log.test.ts
-lib/reportsText.test.ts
 lib/review.test.ts
 lib/rideA11yWiring.test.ts
 lib/rideBack.test.ts

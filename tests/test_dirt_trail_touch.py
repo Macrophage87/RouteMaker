@@ -289,6 +289,7 @@ class TestThroughTheApi:
         assert response.status_code == 200, response.content
         assert response.json()["variant"] == "standard"
 
+    @pytest.mark.usefixtures("everyday_at_the_middle")
     def test_a_ride_re_plan_from_on_a_dirt_trail_may_ride_any(
         self, client, segments, router
     ) -> None:

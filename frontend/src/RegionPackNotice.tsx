@@ -1,5 +1,5 @@
 /**
- * Go and Plan's notice that a kept map for no signal is out of date, where it was not updated by itself (the owner,
+ * Go and Plan's notice that a kept fallback map is out of date, where it was not updated by itself (the owner,
  * 2026-12-20: "We should automatically update over wifi, or at least prompt for an update if out of date"): on mobile
  * data, a data saver, or an iPhone, which does not say what it is on (lib/regionPack.ts packUpdateWay). One line, Update
  * with the size, and Close, which keeps it away until the next map's build. Never in a ride: the planner is hidden then.
@@ -24,7 +24,7 @@ import {
 } from "./lib/regionPack.ts";
 import "./regionPackNotice.css";
 
-const PACK_OUT_OF_DATE = t("Map for no signal is out of date");
+const PACK_OUT_OF_DATE = t("Fallback map is out of date");
 const updateSizeText = (size: string) => t("Update ({size})", { size });
 
 export function RegionPackNotice({ fetcher = fetch, store }: { fetcher?: typeof fetch; store?: PackStore }) {

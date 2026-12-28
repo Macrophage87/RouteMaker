@@ -67,6 +67,8 @@ export interface OfflineWeights {
   unpavedSpeedFactor: number;
   walkMps: number;
   levelFactor: number[];
+  /** On foot: one-way streets both ways, and no junction prices. */
+  onFoot?: true;
 }
 
 /** How far the rider may be from a road in the network for a way back to start there (about 500 ft). Our default, unmeasured. */
@@ -747,7 +749,7 @@ function plainWay(g: CorridorGraph, w: OfflineWeights, seeds: readonly Seed[], e
     }
     for (let i = outAt[n]; i < outAt[n + 1]; i++) {
       const into = out[i] ^ 1;
-      if (rideable(g, into)) reach(endOf(g, out[i]), into, c + edgeCost(g, w, into >> 1).cost);
+      if (w.onFoot || rideable(g, into)) reach(endOf(g, out[i]), into, c + edgeCost(g, w, into >> 1).cost);
     }
   }
   if (!first) return null;
@@ -860,8 +862,8 @@ export function offlineRoute(g: CorridorGraph, w: OfflineWeights, from: LonLat, 
   const t = snap(g, to, snapM);
   if (!s || !t) return null;
   const edgeAt = (e: number) => e * EDGE_FIELDS;
-  const sOneway = !!(g.edges[edgeAt(s.e) + 4] & EDGE_ONEWAY);
-  const tOneway = !!(g.edges[edgeAt(t.e) + 4] & EDGE_ONEWAY);
+  const sOneway = !w.onFoot && !!(g.edges[edgeAt(s.e) + 4] & EDGE_ONEWAY);
+  const tOneway = !w.onFoot && !!(g.edges[edgeAt(t.e) + 4] & EDGE_ONEWAY);
   const offS = s.distM / Math.max(w.speedMps, 0.1);
   // Both ends on one edge, the way there along it: a path of its own, without a search, where it is the cheapest.
   let direct: { cost: number; secs: number } | null = null;
@@ -890,7 +892,7 @@ export function offlineRoute(g: CorridorGraph, w: OfflineWeights, from: LonLat, 
   const { seeds, ends } = placed(w);
   const plain = plainWay(g, w, seeds, ends, behind);
   let way: Way | null = plain && (!direct || plain.cost < direct.cost) ? plain.way : null;
-  const rules = g.turns ? junctionRules(w.levelFactor, w.speedMps) : null;
+  const rules = g.turns && !w.onFoot ? junctionRules(w.levelFactor, w.speedMps) : null;
   if (way && plain && rules) {
     const read = (x: Way) => stressOf(g, w, rules, seeds, ends, x);
     let kept = read(way);

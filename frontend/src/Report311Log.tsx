@@ -29,6 +29,7 @@ import {
 } from "./lib/report311Log.ts";
 import { entryText, openGroups } from "./lib/report311Checklist.ts";
 import { t } from "./lib/i18n.ts";
+import { InfoButton, InfoLines } from "./SettingRow.tsx";
 import { looksLikePhone } from "./lib/startOnComputer.ts";
 
 export const LOG_HEADING = t("Your 311 checklist");
@@ -79,6 +80,7 @@ export function focusAfter(list: LogEntry[], id: string): string | null {
 
 export function Report311Log() {
   const entries = useReport311Log();
+  const [info, setInfo] = useState(false);
   const [copied, setCopied] = useState("");
   const section = useRef<HTMLElement>(null);
   // The checkbox (or heading) to focus after the next render, and the words the status region says.
@@ -125,14 +127,13 @@ export function Report311Log() {
   };
   return (
     <section ref={section} aria-labelledby="suggest-311-heading" className="settings-group log311">
-      <h3 id="suggest-311-heading" tabIndex={-1}>
-        {LOG_HEADING}
-      </h3>
-      <ul className="hint info-bullets">
-        {logHint(looksLikePhone()).map((line) => (
-          <li key={line}>{line}</li>
-        ))}
-      </ul>
+      <div className="setting-line">
+        <h3 id="suggest-311-heading" tabIndex={-1}>
+          {LOG_HEADING}
+        </h3>
+        <InfoButton open={info} onToggle={() => setInfo((was) => !was)} controls="log311-info" about="Your 311 checklist" />
+      </div>
+      <InfoLines id="log311-info" className="hint setting-info info-bullets" hidden={!info} lines={logHint(looksLikePhone())} />
       {groups.length === 0 && <p>{LOG_EMPTY}</p>}
       {groups.map((group) => (
         <div key={group.where ?? "pending"} className="log311-group">

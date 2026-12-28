@@ -1,10 +1,12 @@
 #!/usr/bin/env python3
-"""Draws the outlines of the four areas from Pennsylvania to Maine: pennsylvania-south-jersey,
-new-york-city, new-england and upstate-new-york (src/config/areas/<name>-outline.geojson).
+"""Draws the outlines of the areas from Pennsylvania to Maine: pennsylvania-south-jersey,
+northern-pennsylvania, new-york-city, new-england and upstate-new-york
+(src/config/areas/<name>-outline.geojson).
 
 Each is whole counties, by the pieces of docs/chunked-build/pieces.json, less Pittsburgh's nine,
-which western-md-pittsburgh holds. Input, both from the US Census Bureau (public domain), each
-unzipped into a folder of its own name under one folder:
+which western-md-pittsburgh holds; the upstate-new-york piece is split at the New York line, its
+Pennsylvania and New Jersey counties being northern-pennsylvania. Input, both from the US Census
+Bureau (public domain), each unzipped into a folder of its own name under one folder:
 https://www2.census.gov/geo/tiger/TIGER2023/COUNTY/tl_2023_us_county.zip and
 https://www2.census.gov/geo/tiger/TIGER2023/STATE/tl_2023_us_state.zip
 
@@ -37,11 +39,17 @@ STATES = {"PA": "42", "NJ": "34", "NY": "36", "CT": "09", "RI": "44", "MA": "25"
 STATES |= {"NH": "33", "ME": "23"}
 # Allegheny, Armstrong, Beaver, Butler, Fayette, Greene, Somerset, Washington, Westmoreland.
 PITTSBURGH = {"42003", "42005", "42007", "42019", "42051", "42059", "42111", "42125", "42129"}
+# Areas that take only some states of their pieces.
+ONLY = {"northern-pennsylvania": ("PA", "NJ"), "upstate-new-york": ("NY",)}
 # Each area's pieces and what it is called, in the order the areas go on.
 PARTS = {
     "pennsylvania-south-jersey": (
         ("pittsburgh-cleveland", "philadelphia-delmarva"),
-        "Pennsylvania beyond Pittsburgh's counties and the northeast, and South Jersey",
+        "Southern and western Pennsylvania beyond Pittsburgh's counties, and South Jersey",
+    ),
+    "northern-pennsylvania": (
+        ("upstate-new-york",),
+        "North-central and northeast Pennsylvania, and Warren County NJ",
     ),
     "new-york-city": (("new-york",), "New York City, Long Island and North Jersey"),
     "new-england": (
@@ -50,7 +58,7 @@ PARTS = {
     ),
     "upstate-new-york": (
         ("upstate-new-york",),
-        "Upstate New York, northeast Pennsylvania and Warren County NJ",
+        "Upstate New York",
     ),
 }
 # Open water between the state waters: Cape May to Lewes; the sound round Block Island, west to
@@ -94,7 +102,9 @@ def main() -> None:
     drawn = [box(*HOME_BOX), *[outline_of(args.areas, name) for name in EARLIER]]
     held = set(PITTSBURGH)
     for name, (keys, label) in PARTS.items():
+        states = {STATES[s] for s in ONLY.get(name, STATES)}
         mine = [c for k in keys for c in counties_of[k] if c in counties and c not in PITTSBURGH]
+        mine = [c for c in mine if c[:2] in states]
         held.update(mine)
         ground = unary_union([counties[c] for c in mine])
         ferries = [box(*b) for b in FERRIES.get(name, [])]

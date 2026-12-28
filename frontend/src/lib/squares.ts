@@ -1,5 +1,5 @@
 /**
- * The squares the maps for no signal are made of (lib/regionPack.ts): 0.25 degree each way, id "x_y", the same on the
+ * The squares the fallback maps are made of (lib/regionPack.ts): 0.25 degree each way, id "x_y", the same on the
  * server (pipeline/offline_packs.py). Which of them a trip, a ride or a route needs, by distance in miles.
  */
 import type { LonLat } from "./geo.ts";

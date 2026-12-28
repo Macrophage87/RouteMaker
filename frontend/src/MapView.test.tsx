@@ -10,11 +10,12 @@ import { click, render } from "./testSupport/render.ts";
 // MapLibre needs WebGL: its Map is a stand-in that keeps sources, layers and listeners, and its Marker puts its element
 // in the map's box. The labels' fonts are Vite's import.meta.glob, which Node has not.
 const STAND_IN = `
+import { Point } from "maplibre-gl?real";
 export * from "maplibre-gl?real";
 export const maps = [];
 export class Map {
   constructor(options) {
-    this.options = options; this.box = options.container; this.canvas = document.createElement("canvas"); this.sources = {}; this.layers = []; this.heard = {};
+    this.options = options; this.box = options.container; this.canvas = document.createElement("canvas"); this.sources = {}; this.layers = []; this.heard = {}; this.pans = [];
     maps.push(this);
     return new Proxy(this, { get: (map, name) => (name in map ? map[name] : name === "then" ? undefined : () => undefined) });
   }
@@ -43,7 +44,12 @@ export class Map {
   getPixelRatio() { return 1; }
   getCenter() { return { lng: -77, lat: 38.9 }; }
   getBounds() { return { getWest: () => -77.1, getSouth: () => 38.8, getEast: () => -76.9, getNorth: () => 39 }; }
-  project([x, y]) { return { x: (x + 77) * 1000, y: (39 - y) * 1000 }; }
+  project(at) { const [x, y] = Array.isArray(at) ? at : [at.lng, at.lat]; return new Point((x + 77) * 1000, (39 - y) * 1000); }
+  panBy(by) { this.pans.push(by); return this; }
+  // What MapLibre's own Popup reads.
+  _camera = { transform: { getCoveringTilesDetailsProvider: () => ({ allowWorldCopies: () => false }), locationToScreenPoint: () => new Point(195, 10), width: 390, height: 844 } };
+  get _canvasContainer() { return this.box; }
+  _getUIString() { return "Close popup"; }
   queryRenderedFeatures() { return []; }
 }
 class Control { onAdd() { return document.createElement("div"); } onRemove() {} }
@@ -73,11 +79,13 @@ registerHooks({
 });
 const { MapView } = await import("./MapView.tsx");
 const { afterMapDrawn } = await import("./lib/mapDrawn.ts");
+const { setStopCardFrame } = await import("./app/mapOverlay.ts");
 const { setAccessibility } = await import("./stressStyle.js");
 const { maps, Map: StandInMap } = (await import("maplibre-gl")) as unknown as { maps: StandIn[]; Map: { prototype: any } };
 interface StandIn {
   zoom?: number;
   layers: { id: string; layout?: Record<string, unknown> }[];
+  pans: [number, number][];
   getLayoutProperty(id: string, name: string): unknown;
   fire(type: string, event?: object): void;
   sources: Record<string, unknown>;
@@ -455,10 +463,21 @@ test("a closure's card reads what is closed, until when, what the route does, th
     const all = document.querySelectorAll(".closure-card");
     return all[all.length - 1];
   };
+  // Its box is at the map's corner here (no layout), so the map moves to bring it clear (popupFit.test.tsx has the sizes).
+  const map = maps[maps.length - 1];
+  setStopCardFrame({ padding: () => ({ top: 80, left: 0, bottom: 0, right: 0 }), instant: () => true });
   const road = await card("button.closure-red");
+  setStopCardFrame(null);
+  assert.equal(map.pans[0]?.[1], -8);
   assert.deepEqual([...road.children].map((e) => e.textContent), ["Road closed through Dec 28", "Church St", "Detour adds about 4 min", "Source: DDOT", "Route through anyway"]);
   const park = await card("button.closure-park");
   assert.ok([...park.children].some((e) => e.textContent === `Beach Drive is closed until Jan 4. ${rest}`));
+  // Several on one spot: their titles, each opening its whole text.
+  await screen.rerender(<MapView {...propsWith({ route: { ...ROUTE, bikeshare: null, transit: null, work_zones: { closures: [], notices: [notice, { ...notice, id: "m", title: "Nature Center closed", text: rest }] } } })} />);
+  const folds = [...(await card("button.closure-park")).querySelectorAll("li > details")] as HTMLDetailsElement[];
+  assert.deepEqual(folds.map((fold) => [fold.open, fold.querySelector("summary")!.textContent]), [[false, "Beach Drive closure"], [false, "Nature Center closed"]]);
+  assert.ok(folds[0].textContent!.includes(`Beach Drive is closed until Jan 4. ${rest}`));
+  assert.match(folds[0].textContent!, /Source: NPS alerts/);
 });
 
 test("the accessibility switch, turned with the map open, makes the names larger at once and back; a ride keeps its own sizes", async () => {
@@ -710,4 +729,18 @@ test("closures that could not be had are asked for again after 15 seconds, not a
   } finally {
     page.done();
   }
+});
+
+test("a train missed on a ride: the map's label is the next one's, plain while there is time for it", async () => {
+  const minutes = (n: number) => new Date(Date.now() + n * 60_000).toISOString();
+  const departure = { ...ROUTE.transit.departure, departs_at: minutes(-5), next_at: minutes(50), arrive_at: minutes(-10), spare_s: 300 };
+  const label = async (over: object) => {
+    const screen = await render(<MapView {...propsWith({ points: [LINE[0], LINE[2]], route: { ...ROUTE, transit: { ...ROUTE.transit, departure: { ...departure, ...over } } }, rideLabels: true })} />);
+    await act(async () => maps[maps.length - 1].fire("load"));
+    const classes = screen.container.querySelector(".departure-label")!.classList;
+    return ["missed", "close"].filter((name) => classes.contains(name));
+  };
+  assert.deepEqual(await label({}), []);
+  // None after it: the one gone.
+  assert.deepEqual(await label({ next_at: null }), ["missed"]);
 });
