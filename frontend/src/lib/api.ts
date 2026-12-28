@@ -1909,6 +1909,8 @@ export interface RouteRequestOptions {
   mtbDone?: boolean;
   /** Own bike + transit: no trip that parks the bike (`keep_bike`), on the next leg of a trip with stops. */
   keepBike?: boolean;
+  /** The next leg of a trip with stops: how many of the plan's stops are reached, so the next is named by its number there (`stops_done`). */
+  stopsDone?: number;
   /** Settings' Avoid stairs (lib/avoidStairs.ts); unset, as this device keeps it. Sent on Bikeshare and transit only. */
   avoidStairs?: boolean;
   /** Run's pace in mph (lib/runPace.ts); absent, the one kept on this device. */
@@ -1952,6 +1954,7 @@ export function routeRequestBody(points: readonly LonLat[], preset: PresetId, op
     // A ride's re-plan takes the first route only, so the API does not look for others to choose from.
     ...(options.routeOnly ? { candidates: false } : {}),
     ...(options.keepBike ? { keep_bike: true } : {}),
+    ...(options.stopsDone ? { stops_done: options.stopsDone } : {}),
     // An opened file's line, followed rather than planned through its points.
     ...(options.follow && options.follow.length >= 2 && !twoPointsOnly(preset)
       ? { follow: encodePolyline6(options.follow), ...(options.followExact ? { follow_exact: true } : {}) }
