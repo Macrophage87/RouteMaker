@@ -244,6 +244,55 @@ dialog#sheet-ride:modal > .sheet-header,
   inset-inline: 7px auto;
 }
 
+/* Plan: each tile's (i), in the corner the star leaves, and its box under the tile's whole row. The later tiles of
+   the row fill up beside it (dense), so nothing jumps to another row. */
+.ride-popup.plan .ride-tiles {
+  grid-auto-flow: row dense;
+}
+
+.ride-popup.plan .ride-tiles:has(.ride-tile-info) {
+  grid-auto-rows: auto;
+  max-height: none;
+}
+
+.ride-popup.plan .ride-tile-at > .info-tip {
+  position: absolute;
+  top: 0;
+  inset-inline-start: 0;
+  align-items: flex-start;
+  justify-content: flex-start;
+  margin: 0;
+  padding: 7px;
+  /* Open too: a tint would cover the tile's picture. */
+  background: none;
+}
+
+/* On a phone the star and the (i) leave the picture between them to press. */
+.ride-popup.plan.more .third > .info-tip,
+.ride-popup.plan.more .third > .ride-fav {
+  width: 36px;
+  min-width: 36px;
+}
+
+.ride-tile-info {
+  grid-column: 1 / -1;
+  padding: 10px 12px;
+  border: 1px solid var(--border);
+  border-radius: 12px;
+}
+
+.ride-tile-info .info-bullets {
+  margin: 4px 0 0;
+  padding: 0;
+  padding-inline-start: 18px;
+}
+
+/* The star and the (i) have the top corners: the tick under the star. */
+.ride-popup.plan.more .ride-tile-tick {
+  top: 36px;
+  inset-inline: auto 5px;
+}
+
 .panel .ride-tile-new {
   background: none;
 }
@@ -324,6 +373,11 @@ dialog#sheet-ride:modal > .sheet-header,
 
   /* No tile alone beside a gap. */
   .ride-tile-at:last-child:nth-child(odd) {
+    grid-column: 1 / -1;
+  }
+
+  /* The same with an (i)'s box among them. */
+  .ride-tile-at:nth-last-child(1 of .ride-tile-at):nth-child(odd of .ride-tile-at) {
     grid-column: 1 / -1;
   }
 
