@@ -479,6 +479,17 @@ a {
   margin: 0 0 6px;
 }
 
+/* A long run of via points, folded (lib/pointsList.ts). */
+.points-fold > details {
+  flex: 1 1 100%;
+}
+
+.points-fold summary {
+  min-height: 44px;
+  align-content: center;
+  cursor: pointer;
+}
+
 /* At a large text size the place, then Remove, go on a line of their own rather than off the screen. */
 .points li {
   display: flex;

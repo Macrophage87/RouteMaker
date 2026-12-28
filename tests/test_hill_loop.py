@@ -1,0 +1,279 @@
+"""The hilliest loop of about a length (`core.hill_loop`), for Mountain Goat's Loop by distance.
+The router is a stand-in: every way is its straight line over a made-up plain with cone hills, so
+what a loop climbs can be checked against the hills it was given."""
+
+from __future__ import annotations
+
+import json
+import math
+
+import pytest
+
+from core import bike_loop, dedodge, hill_loop, hillseek, routing
+from routemaker.geo import Point, haversine
+
+START = (-77.0365, 38.8977)
+MILE = bike_loop.METRES_PER_MILE
+NORTH = 111_320.0
+EAST = NORTH * math.cos(math.radians(START[1]))
+RADIUS = 800.0
+
+
+def at(x: float, y: float) -> tuple[float, float]:
+    """The point `x` metres east and `y` north of the start."""
+    return (START[0] + x / EAST, START[1] + y / NORTH)
+
+
+def hill(name: str, x: float, y: float, height: float = 60.0, **more) -> hillseek.Climb:
+    """A climb up the south side of the cone hill whose top is at (x, y)."""
+    line = [at(x, y - RADIUS * (1 - k / 8)) for k in range(9)]
+    return hillseek.Climb(name, "4", RADIUS, height, 100 * height / RADIUS, line, **more)
+
+
+HILLS = [
+    hill(f"h{k}", 4500 * math.sin(k * math.pi / 4), 4500 * math.cos(k * math.pi / 4))
+    for k in range(8)
+]
+
+
+class Plain:
+    """A /route over the plain: straight legs, `winds` times as long as they
+    look."""
+
+    def __init__(self, hills=HILLS, shut_refuses: bool = False, winds: float = 1.0) -> None:
+        self.tops = [(c.summit, c.gain_m) for c in hills]
+        self.shut_refuses = shut_refuses
+        self.winds = winds
+        self.payloads: list[dict] = []
+
+    def height(self, p) -> float:
+        return max(
+            (
+                gain * max(0.0, 1 - haversine(Point(*p), Point(*top)) / RADIUS)
+                for top, gain in self.tops
+            ),
+            default=0.0,
+        )
+
+    def __call__(self, payload: dict, cap_s: float):
+        self.payloads.append(payload)
+        if self.shut_refuses and payload.get("exclude_locations"):
+            raise routing.RouterRefused(400, 442, "no way")
+        points = [(p["lon"], p["lat"]) for p in payload["locations"]]
+        legs, total = [], 0.0
+        for a, b in zip(points, points[1:], strict=False):
+            metres = haversine(Point(*a), Point(*b)) * self.winds
+            steps = max(1, round(metres / routing.ELEVATION_INTERVAL_M))
+            line = [
+                (a[0] + (b[0] - a[0]) * k / steps, a[1] + (b[1] - a[1]) * k / steps)
+                for k in range(steps + 1)
+            ]
+            total += metres
+            legs.append(
+                {
+                    "shape": dedodge.encode_polyline6(line),
+                    "summary": {"length": metres / 1000.0},
+                    "elevation": [self.height(p) for p in line],
+                }
+            )
+        return {"trip": {"legs": legs, "summary": {"length": total / 1000.0}}}, "standard"
+
+
+def payload_of(points):
+    return {"locations": [{"lon": lon, "lat": lat} for lon, lat in points]}
+
+
+def find(ask, climbs, miles: float = 20, trace=None, count: int = 3):
+    router = bike_loop.Router(routing.clock() + 30, ask, trace)
+    return hill_loop.search(router, START, miles * MILE, payload_of, climbs, count)[1]
+
+
+class TestSearch:
+    def test_the_loop_goes_over_the_hills_and_comes_back_near_the_length(self) -> None:
+        rides = find(Plain(), HILLS)
+        assert rides
+        best = rides[0]
+        assert best.line[0] == pytest.approx(START) and best.line[-1] == pytest.approx(START)
+        assert hill_loop.UNDER * 20 * MILE <= best.metres <= hill_loop.OVER * 20 * MILE
+        # Each hill is climbed from its south, so six of the eight fit: about 60 m each.
+        assert best.climb_m >= 6 * 55
+
+    def test_a_shorter_loop_rides_fewer_hills_and_stays_near_its_length(self) -> None:
+        best = find(Plain(), HILLS, miles=9)[0]
+        assert best.metres <= hill_loop.OVER * 9 * MILE
+        assert 55 <= best.climb_m < 5 * 60
+
+    def test_the_same_ask_gives_the_same_loop(self) -> None:
+        lines = [[r.line for r in find(Plain(), HILLS)] for _ in range(2)]
+        assert lines[0] == lines[1]
+
+    def test_a_calm_hill_is_picked_over_a_slightly_higher_one_on_a_busy_road(self) -> None:
+        calm, busy = hill("calm", -4000, 0, 60.0), hill("busy", 4000, 0, 70.0)
+
+        def trace(parts, graph, cap_s):
+            metres = hill_loop.metres_between
+            out = {"1": 0.0, "4": 0.0}
+            for part in parts:
+                for a, b in zip(part, part[1:], strict=False):
+                    out["4" if a[0] > START[0] + 1500 / EAST else "1"] += metres(a, b)
+            return out
+
+        # Room for one of the two.
+        plain = Plain([calm, busy], winds=1.25)
+        rides = find(plain, [calm, busy], miles=7, trace=trace)
+        assert min(p[0] for p in rides[0].line) == pytest.approx(calm.summit[0], abs=1e-3)
+        # Unread levels charge nothing: the higher one.
+        rides = find(plain, [calm, busy], miles=7)
+        assert max(p[0] for p in rides[0].line) == pytest.approx(busy.summit[0], abs=1e-3)
+
+    def test_no_climbs_and_a_router_that_answers_nothing_are_no_loops(self) -> None:
+        assert find(Plain(), []) == []
+
+        def down(payload, cap_s):
+            raise routing.RouterUnavailable("down")
+
+        assert find(down, HILLS) == []
+
+    def test_unread_stress_does_not_lose_the_loop(self) -> None:
+        def broken(parts, graph, cap_s):
+            raise routing.DeadlineExceeded("slow")
+
+        assert find(Plain(), HILLS, trace=broken)[0].stress is None
+
+    def test_a_call_that_failed_once_is_asked_again(self) -> None:
+        plain, failed = Plain(), set()
+
+        def flaky(payload, cap_s):
+            key = json.dumps(payload["locations"])
+            if len(payload["locations"]) == 2 and key not in failed:
+                failed.add(key)
+                raise routing.RouterUnavailable("busy")
+            return plain(payload, cap_s)
+
+        assert find(flaky, HILLS)[0].climb_m >= 5 * 55
+        assert failed
+
+    def test_a_cancelled_search_stops(self) -> None:
+        def cancelled(payload, cap_s):
+            raise routing.PlanCancelled("cancelled")
+
+        with pytest.raises(routing.PlanCancelled):
+            find(cancelled, HILLS)
+
+    def test_out_of_time_it_asks_nothing(self) -> None:
+        ask = Plain()
+        router = bike_loop.Router(routing.clock() - 1, ask, None)
+        assert hill_loop.search(router, START, 20 * MILE, payload_of, HILLS, 3)[1] == []
+
+    def test_a_way_on_is_asked_with_both_climbs_closed_then_open_where_there_is_none(self) -> None:
+        ask = Plain(shut_refuses=True)
+        assert find(ask, HILLS)
+        shut = [p for p in ask.payloads if "exclude_locations" in p]
+        assert shut and len(shut) < len(ask.payloads)
+        for payload in shut:
+            assert len(payload["exclude_locations"]) <= 200
+            assert len(payload["locations"]) == 2
+
+
+class TestDoublingBack:
+    def test_a_way_back_down_the_climb_counts_as_ridden_twice(self) -> None:
+        climb = HILLS[0]
+        paper = hill_loop.Paper(START, [climb])
+        up = hill_loop.Stretch(list(climb.line), climb.length_m, climb.gain_m)
+        paper.add((0, 0), up)
+        paper.add((0, hill_loop.HOME), hill_loop.Stretch([*reversed(climb.line), START], 4500, 0))
+        keys = hill_loop.keys_of([0])
+        assert keys == [(hill_loop.HOME, 0), (0, 0), (0, hill_loop.HOME)]
+        assert paper.twice_m(keys) == pytest.approx(climb.length_m, rel=0.1)
+
+    def test_a_crossing_is_not_doubling_back(self) -> None:
+        paper = hill_loop.Paper(START, HILLS[:2])
+        paper.add((0, 0), hill_loop.Stretch([at(-500, 0), at(500, 0)], 1000, 10))
+        paper.add((1, 1), hill_loop.Stretch([at(0, -500), at(0, 500)], 1000, 10))
+        assert paper.twice_m([(0, 0), (1, 1)]) == 0
+
+
+class TestNearby:
+    def near(self, climbs, **more) -> list[str]:
+        return [c.id for c in hill_loop.nearby(climbs, START, 20 * MILE, **more)]
+
+    def test_busy_climbs_and_mountain_bike_trails_are_left_out(self) -> None:
+        climbs = [
+            hill("calm", 3000, 0),
+            hill("busy", 0, 3000, busy=True),
+            hill("mtb", -3000, 0, surface="m", unpaved=True),
+        ]
+        assert self.near(climbs) == ["calm"]
+
+    def test_the_riders_settings_leave_out_gravel_and_trails(self) -> None:
+        climbs = [
+            hill("road", 3000, 0),
+            hill("gravel", 0, 3000, surface="g", unpaved=True),
+            hill("path", -3000, 0, surface="p"),
+        ]
+        assert set(self.near(climbs)) == {"road", "gravel", "path"}
+        assert set(self.near(climbs, paved=True)) == {"road", "path"}
+        assert set(self.near(climbs, roads_only=True)) == {"road", "gravel"}
+
+    def test_one_hill_is_ridden_once_and_a_far_one_not_at_all(self) -> None:
+        climbs = [hill("a", 3000, 0), hill("b", 3010, 20), hill("far", 30_000, 0)]
+        assert len(self.near(climbs)) == 1
+
+
+@pytest.mark.django_db
+class TestEndpoint:
+    @pytest.fixture
+    def ask(self, monkeypatch):
+        ask = Plain()
+        monkeypatch.setattr(bike_loop.stoporder, "_ask", lambda v, e, p, d: ask(p, 1.0))
+        monkeypatch.setattr(bike_loop.stoporder, "ride_exclusions", lambda *a, **k: [])
+        monkeypatch.setattr(routing, "trace_leg", lambda *a, **k: None)
+        monkeypatch.setattr(hillseek, "load", lambda *a: HILLS)
+        return ask
+
+    def shapes(self, client, **more) -> list[dict]:
+        body = {
+            "start": list(START),
+            "target_distance_m": 20 * MILE,
+            "preset": "mountain-goat",
+            **more,
+        }
+        answer = client.post(
+            "/api/route/loop-shapes", data=json.dumps(body), content_type="application/json"
+        )
+        assert answer.status_code == 200, answer.content
+        return answer.json()["shapes"]
+
+    def test_mountain_goat_gets_hilly_loops_to_plan_through_their_climbs(self, client, ask) -> None:
+        best = self.shapes(client)[0]
+        assert best["near_target"] is True
+        assert best["climb_m"] >= 6 * 55
+        assert best["points"][0] == best["points"][-1] == [round(v, 6) for v in START]
+        assert best["via_points"] == list(range(1, len(best["points"]) - 1))
+        assert len(best["via_points"]) >= 6
+
+    def test_other_rides_and_no_hills_asked_for_get_triangles(self, client, ask) -> None:
+        for more in ({"preset": "default"}, {"hills": 0}):
+            assert self.shapes(client, **more)[0]["via_points"] == [1, 2]
+
+    def test_flat_ground_or_no_climbs_file_gets_triangles(self, client, ask, monkeypatch) -> None:
+        for climbs in ([], None):
+            monkeypatch.setattr(hillseek, "load", lambda *a, climbs=climbs: climbs)
+            assert self.shapes(client)[0]["via_points"] == [1, 2]
+
+    def test_a_hill_search_that_runs_out_leaves_time_for_triangles(
+        self, client, ask, monkeypatch
+    ) -> None:
+        monkeypatch.setattr(bike_loop, "HILLS_BUDGET_S", 0.0)
+        assert self.shapes(client)[0]["via_points"] == [1, 2]
+
+    def test_a_router_down_is_503(self, client, ask, monkeypatch) -> None:
+        def down(*a):
+            raise routing.RouterUnavailable("down")
+
+        monkeypatch.setattr(bike_loop.stoporder, "_ask", down)
+        body = {"start": list(START), "target_distance_m": 32_000, "preset": "mountain-goat"}
+        answer = client.post(
+            "/api/route/loop-shapes", data=json.dumps(body), content_type="application/json"
+        )
+        assert answer.status_code == 503

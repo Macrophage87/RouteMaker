@@ -843,6 +843,8 @@ export interface PointRow {
   role: string;
   place: { name: string; label: string } | undefined;
   coords: string;
+  /** A via point: only shapes the route. */
+  via?: boolean;
 }
 
 /**
@@ -873,6 +875,7 @@ export function pointRows(
     role: !named ? pointName(index, points.length, loop) : vias > 1 && named[index].role === "via" ? t("Via point {number}", { number: (via += 1) }) : namingShown(named[index]),
     place: names.name(point),
     coords: coordinatesText(point),
+    ...(named?.[index].role === "via" ? { via: true } : {}),
   }));
 }
 

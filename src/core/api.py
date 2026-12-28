@@ -5797,8 +5797,8 @@ NEIGHBOURS_BUDGET_S = 25
 # each plan asked past two is counted in the view (`route_neighbours`).
 NEIGHBOURS_COST = 2
 # What a loop's shapes (POST /api/route/loop-shapes) count against the routing limit, as three
-# plans (our default): six to eighteen /route calls and up to nine traces, all held to one plan's
-# budget.
+# plans (our default): six to eighteen /route calls and up to nine traces, or for a ride that seeks
+# hills a few hundred short ones (`core.hill_loop`), all held to one plan's slot and budget.
 LOOP_SHAPES_COST = 3
 
 
@@ -6025,11 +6025,12 @@ class LoopShapesIn(Schema):
 class LoopShapeOut(Schema):
     points: list[list[float]] = Field(
         description=(
-            "Plan it through these (POST /api/route with `via_points` and `loop`): the start, two"
-            " corners on the roads ridden, and the start again."
+            "Plan it through these (POST /api/route with `via_points` and `loop`): the start, its"
+            " corners on the roads ridden, and the start again. A triangle has two corners; a loop"
+            " that seeks hills has one or more on each climb."
         )
     )
-    via_points: list[int] = Field(description="The corners' indices: [1, 2].")
+    via_points: list[int] = Field(description="The corners' indices.")
     heading_deg: int = Field(description="The way the loop goes out, degrees from north.")
     distance_m: float = Field(description="About how long, metres: the router's own way round.")
     climb_m: float = Field(description="About how much climbing, metres.")
@@ -6048,10 +6049,11 @@ class LoopShapesOut(Schema):
     shapes: list[LoopShapeOut] = Field(
         description=(
             "One to three shapes, best first: near the target, fewest spurs, most quiet riding."
+            " On a ride that seeks hills: most climbing, less busy and repeated road."
             " Their figures are the router's own way round, not yet the full plan's search."
         )
     )
-    tried: int = Field(description="Triangles ridden.")
+    tried: int = Field(description="Triangles, or stretches of hilly loops, ridden.")
     ran_short: bool = Field(description="The search stopped early for want of time.")
 
 
@@ -6070,14 +6072,15 @@ class LoopShapesOut(Schema):
     description=(
         "Triangles from the start in six directions, sized to the distance on the ride type's"
         " own graph and dials, and the best one to three of them with their miles, climb and"
-        " share of quiet riding. Pick one and plan it with POST /api/route. Optional headers as"
-        " POST /api/route's (`X-Plan-Id`, `X-Plan-Replaces`). Nothing is stored."
+        " share of quiet riding. A ride that seeks hills (Mountain Goat) gets the hilliest loops"
+        " of about that length instead. Pick one and plan it with POST /api/route. Optional headers"
+        " as POST /api/route's (`X-Plan-Id`, `X-Plan-Replaces`). Nothing is stored."
     ),
     by_alias=True,
 )
 # As /api/route's (innermost first): the error guard, the content-type check, the count, a
-# replaced request's cancel, the slots. It counts as three plans on the routing limit: it
-# makes about a dozen router calls.
+# replaced request's cancel, the slots. It counts as three plans on the routing limit
+# (`LOOP_SHAPES_COST`).
 @decorate_view(
     ratelimit.in_flight_limited(ratelimit.ROUTING_IN_FLIGHT, wait_for=_replacing_wait_s),
     _records_replaced_plan,
