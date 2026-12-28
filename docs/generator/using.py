@@ -459,9 +459,10 @@ rider with no stops: the walk to a dock, the ride and the walk on. If that dock 
 <strong>Dock not working</strong> for the next one. Train and bus times are never kept, because an old timetable could make you miss
 the last train; with Bike + transit you can still plan the ride to a station.</li>
 <li><strong>Along your rides</strong> is the map of the rides you plan. On a route of 10 miles [16 km] or more, a line above
-Start offers what the phone lacks along it. With <strong>Download maps on Wi-Fi</strong> on (Settings, off at first), the map where you
-are comes by itself, about twice a day where something is missing, and a planned route's is added once a route has been on screen for 15 seconds, or when you start or save it; on mobile data or
-an iPhone, which does not say what it is on, you are still asked. It keeps up to 250 MB, or the limit you choose; past that, the parts used
+Start offers what the phone lacks along it. With <strong>Download maps on Wi-Fi</strong> on (Settings; off at first), the
+map where you are comes by itself, checked about twice a day, and so does a planned route's once it has been on screen for
+15 seconds, or when you start or save it. An iPhone does not say when it is on Wi-Fi, so the switch is not there: use
+Manage, or that line above Start. It keeps up to 250 MB, or the limit you choose; past that, the parts used
 longest ago are deleted. Maps you downloaded yourself never are. These figures are our defaults.</li>
 <li><strong>Maps update when the map does:</strong> with a signal, the phone checks
 in the background about twice a day (our default), and downloads only what changed, on Wi-Fi or a computer.

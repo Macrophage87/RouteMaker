@@ -3015,7 +3015,6 @@ export const CATALOG: Readonly<Record<string, string>> = {
   "Along your rides": "ኣብ መንገዲ ጉዕዞታትኩም",
   "Download maps on Wi-Fi": "ካርታታት ብWi-Fi ኣውርድ",
   "The map where you are, and along rides you plan.": "ካርታ ናይቲ ዘለኹሞ ቦታን ናይቶም እትሕንጽጽዎም ጉዕዞታትን።",
-  "This phone can't tell when it is on Wi-Fi, so you are asked first.": "እዚ ስልኪ ኣብ Wi-Fi ምህላዉ ክፈልጥ ኣይክእልን፣ ስለዚ ቅድም ትሕተቱ።",
   "Keep up to": "ክሳብ እዚ ዓቅብ",
   "Download areas, long routes, or maps along your rides.": "ከባቢታት፣ ነዋሕቲ መንገድታት ወይ ኣብ መንገዲ ጉዕዞታትኩም ዘለዉ ካርታታት ኣውርዱ።",
   "If the network or our server fails, they find your way back and plan new routes.": "ኔትወርክ ወይ ሰርቨርና ክቋረጽ ከሎ ናብ መንገድኹም ዝመልስ መንገዲ ይረኽቡን ሓደስቲ መንገድታት ይሕንጽጹን።",

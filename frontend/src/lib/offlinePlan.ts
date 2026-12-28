@@ -15,13 +15,13 @@
  * Privacy: map data only. The plan's points stay on the phone; nothing is kept or sent.
  */
 import { unanswered, type BikeshareWalk, type DescriptionEntry, type RouteResponse, type RouteResult, type StressSpan } from "./api.ts";
-import type { Dials } from "./dials.ts";
+import type { Bike, Dials } from "./dials.ts";
 import { offersStopsAndTurns, partyOf, startDials } from "./dials.ts";
 import { haversineM, type LonLat } from "./geo.ts";
 import { t } from "./i18n.ts";
 import { offlineRoute, type CorridorGraph, type OfflinePath } from "./offlineRouter.ts";
 import { placesNear } from "./offlinePlaces.ts";
-import { shareTrip, walkOn, type ShareDials } from "./offlineShare.ts";
+import { SHARE_MPS, shareTrip, walkOn, type ShareDials } from "./offlineShare.ts";
 import { OFFLINE_SPEED_MPS, OFFLINE_UNPAVED_FACTOR, OFFLINE_WALK_MPS, stressSpansOf, stretchesOf } from "./offlineWayBack.ts";
 import { plannerOut, plannerReachable } from "./plannerOut.ts";
 import { isTransit, usesBikeshare, type PresetId } from "./presets.ts";
@@ -40,7 +40,7 @@ export const FALLBACK_ROUTE_NOTICE = `${t("Fallback mode.")} ${OFFLINE_ROUTE_SAI
 
 /** A plan on a transit ride type, refused on the phone with a map kept: what it lacks, and on the rider's own bike what it can do. */
 export const TIMES_SAID = t("Train and bus times need a connection.");
-export const transitSaid = (preset: PresetId): string | null => (!isTransit(preset) || !keptPacks().length ? null : preset === "bike-transit" ? `${TIMES_SAID} ${t("You can plan a ride to a station.")}` : TIMES_SAID);
+export const transitSaid = (preset: PresetId, points: readonly LonLat[]): string | null => (!isTransit(preset) || !groundsForPlan(points).length ? null : preset === "bike-transit" ? `${TIMES_SAID} ${t("You can plan a ride to a station.")}` : TIMES_SAID);
 
 /** The line under "Fallback mode" for the route on screen. */
 export const fallbackSaid = (route: Pick<RouteResponse, "preset">): string => (isTransit(route.preset) ? `${TIMES_SAID} ${OFFLINE_ROUTE_SAID}` : usesBikeshare(route.preset) ? `${t("Bike and dock counts unknown")}. ${OFFLINE_ROUTE_SAID}` : OFFLINE_ROUTE_SAID);
@@ -183,9 +183,11 @@ async function toStation(at: LonLat): Promise<boolean> {
 }
 
 /** On a ride, another drop-off dock with our server out of reach: the ride there and the walk on from it (`on`; null for none), both on the phone. Null where either has no way. */
-export async function dockedOffline(here: LonLat, dock: LonLat, on: LonLat | null, preset: PresetId): Promise<{ route: RouteResponse; walk: BikeshareWalk | null } | null> {
-  const route = await planOffline([here, dock], preset, {});
-  if (!route) return null;
+export async function dockedOffline(here: LonLat, dock: LonLat, on: LonLat | null, preset: PresetId, bike: Bike): Promise<{ route: RouteResponse; walk: BikeshareWalk | null } | null> {
+  const found = await planOffline([here, dock], preset, {});
+  if (!found) return null;
+  // At the share bike's pace, not the rider's own bike's.
+  const route = { ...found, duration_s: (found.duration_s * OFFLINE_SPEED_MPS) / SHARE_MPS[bike] };
   if (!on) return { route, walk: null };
   for (const ground of groundsForPlan([dock, on])) {
     const pack = await openForPlan(ground);

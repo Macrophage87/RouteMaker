@@ -25,7 +25,7 @@ import { sizeText } from "./offlineRoutes.ts";
 import { keepSquaresOnce } from "./keptSquares.ts";
 import { readJson as read, writeJson as write } from "./localJson.ts";
 import { RIDES_COMING, RIDES_ID, allRidden, handSquares, holdRidden, looseBytes, noteUsed, raiseLimit, readRideMaps, riddenSquares, rideLimitBytes, ridesBytes, ridesOf, setRidden, trimRides, writeRideMaps, type Claims, type RideMapsSetting } from "./ridePool.ts";
-import { rideSpot } from "./ridePlaces.ts";
+import { lastFix } from "./seenFixes.ts";
 import { SQUARE_DEG, isSquareId, passes, pickSquares, squareAt, squareXY, squaresAlong } from "./squares.ts";
 
 export const REGION_PACK_DB = "routemaker-region-pack";
@@ -76,8 +76,6 @@ export function progressText(done: number, total: number): string {
 export const PACK_RIDES = t("Along your rides");
 export const PACK_RIDES_AUTO = t("Download maps on Wi-Fi");
 export const PACK_RIDES_ON_WIFI = t("The map where you are, and along rides you plan.");
-/** Where the browser never says what it is on (an iPhone). */
-export const PACK_RIDES_ASKS = t("This phone can't tell when it is on Wi-Fi, so you are asked first.");
 export const PACK_RIDES_LIMIT = t("Keep up to");
 export const limitText = (mb: number) => (mb >= 1024 ? `${mb / 1024} GB` : `${mb} MB`);
 /** "84 of 250 MB", "84 MB of 1 GB" */
@@ -1175,7 +1173,8 @@ const NEAR_KEY = "routemaker.regionPackNearNext";
  * The map round `here`, added to the rides' own by itself (Stephen, 2026-12-28: "have a switch to automatically download
  * the map over wifi. User has to opt in"): what a plan there would open (lib/squares.ts pickSquares), under the same
  * switch, limit and Wi-Fi rule as planned rides', and behind any download under way. Asked about twice a day, or `now`
- * as the switch is turned on. The place is compared on the phone, never sent. Never throws.
+ * as the switch is turned on. `here` is the rider's own
+ * location, or nothing is done; it is compared on the phone, never sent. Never throws.
  */
 export async function keepNear(here: LonLat | null, now = false, fetcher: typeof fetch = fetch, store: PackStore = indexedDbStore): Promise<void> {
   if (!here || navigator.onLine === false || !addsRides() || jobs.length) return;
@@ -1302,6 +1301,9 @@ export function packUpdateWay(connection: ConnectionHint | null | undefined, pho
   if (connection?.type === "cellular") return "ask";
   return phone ? "ask" : "auto";
 }
+
+/** Whether maps can come by themselves here: not on a phone that never says what it is on (an iPhone). */
+export const tellsWifi = (connection: ConnectionHint | null = browserConnection(), phone: boolean = isPhone()): boolean => !phone || !!connection?.type;
 
 /**
  * Whether to ask for the list now (the owner, 2026-12-14, after a ride's no-signal way back drew a calm path red from
@@ -1504,7 +1506,8 @@ export async function refreshKeptPacks(
   }
   // Not asked about: 1.6 MB once, then only what a new map changed.
   void keepClosedSites();
-  void keepPlaces();
+  // The docks and stops, many small requests, not on what is known to be mobile data.
+  if (connection?.type !== "cellular" && connection?.saveData !== true) void keepPlaces();
   // Nothing to fetch (a square dropped, or already here in another map): brought up to date without asking.
   const stale = stalePacks(keptPacks(), list);
   const free = stale.filter((pack) => bytesToGet([pack]) === 0);
@@ -1528,7 +1531,7 @@ export function watchPackUpdates(win: Window, keepRoutes: () => Promise<boolean>
     void dropOldUnfinished();
     if (win.navigator.onLine === false) return;
     void keepSquaresOnce([async () => keptPacks().length === 0 || (await keepClosedSites()), keepRoutes]).catch(() => undefined);
-    void refreshKeptPacks(fetch, indexedDbStore, Date.now(), browserConnection(win.navigator), isPhone(win.navigator)).then(() => keepNear(rideSpot()));
+    void refreshKeptPacks(fetch, indexedDbStore, Date.now(), browserConnection(win.navigator), isPhone(win.navigator)).then(() => keepNear(lastFix()));
   };
   const shown = () => {
     if (win.document.visibilityState === "visible") check();

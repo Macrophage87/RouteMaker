@@ -190,6 +190,25 @@ test("a dock not working: the next nearest; a dock chosen: that one", async () =
   assert.deepEqual([chosen?.start.name, chosen?.end.name], ["Dock b", "Dock y"]);
 });
 
+test("a dock across a river is as far as the bridge: the walk is found on the map, not in a straight line", async () => {
+  // The same streets, rows 0 to 5 joined to the rest only at the last column.
+  const cut = edges.reduce<number[]>((out, _, i) => (i % 6 || (Math.floor(edges[i] / COLS) === 5 && Math.floor(edges[i + 1] / COLS) === 6 && edges[i] % COLS !== COLS - 1) ? out : [...out, ...edges.slice(i, i + 6)]), []);
+  const river = new Uint8Array(gzipSync(JSON.stringify({ v: CORRIDOR_GRAPH_VERSION, nodes, edges: cut, shapes: Array(cut.length / 6).fill(0), names, border: 0, places: [], place_kinds: PLACE_KINDS }))).buffer as ArrayBuffer;
+  kept.set(SQUARE, { ...PLACES, docks: [dock(0, "far", 0, 1200), dock(0, "near", 0, 400), dock(0, "z", 3400, 1800)] });
+  const plan = (await planOffline([at(0, 1000), at(3400, 2000)], "bikeshare", {}, { ...packStore, get: async () => river }))?.bikeshare;
+  assert.equal(plan?.start.name, "Dock near");
+  assert.ok(plan.walk_start!.distance_m < 700, `${plan.walk_start!.distance_m}`);
+});
+
+test("walking as quick as the trip by bike is said", async () => {
+  kept.set(SQUARE, { ...PLACES, docks: [dock(0, "a", 0, 600), dock(0, "b", 800, 600)] });
+  const plan = (await planOffline([at(0, 0), at(800, 0)], "bikeshare", {}, packStore))?.bikeshare;
+  assert.ok(plan?.walk_instead && plan.walk_instead.duration_s < plan.total_s);
+  assert.deepEqual(plan.note_kinds, ["counts", "walk_instead"]);
+  kept.set(SQUARE, PLACES);
+  assert.equal((await planOffline(TRIP, "bikeshare", {}, packStore))?.bikeshare?.walk_instead, null);
+});
+
 test("no bikeshare trip with no dock in reach, none kept, or for a party", async () => {
   kept.set(SQUARE, { ...PLACES, docks: [dock(0, "a", 200, 0), dock(1, "o", 3400, 2000)] });
   assert.equal(await planOffline(TRIP, "bikeshare", { bike: "classic" }, packStore), null, "the other end's is another system's");
@@ -209,11 +228,11 @@ test("a system with no classic bikes is not one for a classic bike", async () =>
 test("on a ride, another drop-off dock: the ride there and the walk on, both on the phone", async (t) => {
   t.mock.method(indexedDbStore, "get", async () => MAP);
   const end = at(3400, 2000);
-  const found = await dockedOffline(at(1000, 0), at(3000, 1600), end, "default");
+  const found = await dockedOffline(at(1000, 0), at(3000, 1600), end, "default", "classic");
   assert.ok(found?.walk);
   assert.ok(haversineM(found.route.geometry.coordinates.at(-1)!, at(3000, 1600)) < 30);
   assert.ok(Math.abs(found.walk.distance_m - 800) < 20, `${found.walk.distance_m}`);
-  assert.equal((await dockedOffline(at(1000, 0), at(3000, 1600), null, "default"))?.walk, null);
+  assert.equal((await dockedOffline(at(1000, 0), at(3000, 1600), null, "default", "classic"))?.walk, null);
   assert.equal(await dockedOffline(at(1000, 0), at(90_000, 1600), end, "default"), null);
 });
 
@@ -229,9 +248,9 @@ test("own bike + transit: a ride to a station is planned, a trip anywhere else i
   assert.ok(await to(at(200, 2000)), "a ferry dock");
   assert.equal(await to(at(1000, 1000)), null, "a bus stop");
   assert.equal(await to(at(3600, 1400)), null);
-  assert.equal(transitSaid("default"), null);
-  assert.match(transitSaid("bike-transit")!, /You can plan a ride to a station\.$/);
-  assert.equal(transitSaid("walk-transit"), "Train and bus times need a connection.");
+  assert.equal(transitSaid("default", TRIP), null);
+  assert.match(transitSaid("bike-transit", TRIP)!, /You can plan a ride to a station\.$/);
+  assert.equal(transitSaid("walk-transit", TRIP), "Train and bus times need a connection.");
   keepMap();
-  assert.equal(transitSaid("bike-transit"), null, "no map kept: the error as before");
+  assert.equal(transitSaid("bike-transit", TRIP), null, "no map kept: the error as before");
 });

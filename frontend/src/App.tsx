@@ -1828,7 +1828,7 @@ export function App() {
           if (!phone) {
             offlineLib?.releaseOfflinePack();
             // A transit trip is not planned on the phone: said at once, and a late or quiet answer still replaces it.
-            const said = offlineLib?.transitSaid(plan.preset);
+            const said = offlineLib?.transitSaid(plan.preset, plan.points);
             if (!said || good.answer) return good.answer ?? own();
             phoneAsk.current = stood;
             return { ok: false, error: { kind: "router-down", status: 0, title: FALLBACK_MODE, message: said } };

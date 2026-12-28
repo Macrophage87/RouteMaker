@@ -3015,7 +3015,6 @@ export const CATALOG: Readonly<Record<string, string>> = {
   "Along your rides": "Sou wout pwomnad ou yo",
   "Download maps on Wi-Fi": "Telechaje kat sou Wi-Fi",
   "The map where you are, and along rides you plan.": "Kat kote ou ye a, ak kat pwomnad ou planifye yo.",
-  "This phone can't tell when it is on Wi-Fi, so you are asked first.": "Telefòn sa a pa ka konnen lè li sou Wi-Fi, kidonk y ap mande w anvan.",
   "Keep up to": "Kenbe jiska",
   "Download areas, long routes, or maps along your rides.": "Telechaje zòn, wout ki long, oswa kat sou wout pwomnad ou yo.",
   "If the network or our server fails, they find your way back and plan new routes.": "Lè rezo a oswa sèvè nou an pa mache, yo jwenn chemen pou tounen sou wout ou epi yo planifye nouvo wout.",

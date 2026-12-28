@@ -4,8 +4,8 @@
  * maps (lib/offlinePlan.ts) and the docks kept with them (lib/offlinePlaces.ts).
  *
  * Docks are picked as core/bikeshare.py picks them where it has no counts: at each end the few that cost least by the
- * walk plus the riding they add, then the quickest pair. Walks are estimated from the straight line to pick the pair, as
- * its docks_between does; the pair's own walks and ride are then found on the map. One system for the whole trip, a
+ * walk plus the riding they add, then the quickest pair. The walks are found on the map, so a dock across a river is as
+ * far as the bridge makes it; only the ride is estimated to pick the pair. One system for the whole trip, a
  * dock at each end, the counts unknown and said so. One rider, no stops.
  */
 import type { BikeshareOption, BikeshareOptionEnd, BikesharePlan, BikeshareStop, BikeshareWalk, RouteResponse, WalkTurn } from "./api.ts";
@@ -20,6 +20,8 @@ import { offlineRoute, type CorridorGraph, type OfflinePath } from "./offlineRou
 const WALK_MPS = 4.8 / 3.6;
 const SEARCH_RADIUS_M = 3000;
 const DOCKS_EACH_END = 3;
+/** The nearest docks in a straight line whose walks are found, to pick those from. Our default, unmeasured. */
+const DOCKS_WALKED = 6;
 const MIN_RIDE_M = 50;
 const DETOUR = 1.3;
 const DOCK_S = 90;
@@ -38,8 +40,18 @@ interface Pair {
   s: number;
 }
 
-/** The pairs of docks to try, quickest first; none where an end has no dock in reach. */
-export function dockPairs(start: LonLat, end: LonLat, docks: readonly KeptDock[], dials: ShareDials): Pair[] {
+/**
+ * The pairs of docks to try, quickest first; none where an end has no dock in reach. `toStart` and `fromEnd`: the seconds
+ * to walk to a dock and on from one, Infinity for no way.
+ */
+export function dockPairs(
+  start: LonLat,
+  end: LonLat,
+  docks: readonly KeptDock[],
+  dials: ShareDials,
+  toStart: (dock: KeptDock) => number = (dock) => walkS(haversineM(start, dock.at)),
+  fromEnd: (dock: KeptDock) => number = (dock) => walkS(haversineM(dock.at, end)),
+): Pair[] {
   const bike = dials.bike ?? "classic";
   const avoid = new Set(dials.avoidStations);
   const usable = docks.filter((d) => !avoid.has(d.id) && (bike === "ebike" ? d.system.ebikes : d.system.classic));
@@ -48,23 +60,32 @@ export function dockPairs(start: LonLat, end: LonLat, docks: readonly KeptDock[]
   const first = near(usable, start)[0];
   if (!first) return [];
   const local = usable.filter((d) => d.system.id === first.dock.system.id);
-  const best = (at: LonLat, other: LonLat, chosen: string | undefined): KeptDock[] =>
+  /** The docks near `at` in walking reach, the shortest walk first. */
+  const walkable = (at: LonLat, seconds: (dock: KeptDock) => number) =>
+    near(local, at)
+      .filter(({ m }) => m <= SEARCH_RADIUS_M)
+      .slice(0, DOCKS_WALKED)
+      .map(({ dock }) => ({ dock, s: seconds(dock) }))
+      .filter(({ s }) => s <= walkS(SEARCH_RADIUS_M))
+      .sort((a, b) => a.s - b.s);
+  const best = (at: LonLat, other: LonLat, chosen: string | undefined, seconds: (dock: KeptDock) => number): KeptDock[] =>
     chosen
       ? local.filter((d) => d.id === chosen)
-      : near(local, at)
-          .filter(({ m }) => m <= SEARCH_RADIUS_M)
-          .sort((a, b) => a.m + addedM(a.dock.at, at, other) - b.m - addedM(b.dock.at, at, other))
+      : walkable(at, seconds)
+          .map(({ dock, s }) => ({ dock, s: s + walkS(addedM(dock.at, at, other)) }))
+          .sort((a, b) => a.s - b.s)
           .slice(0, DOCKS_EACH_END)
           .map(({ dock }) => dock);
-  let starts = best(start, end, dials.pickupStation);
   // At a dock that is not working: the closest other one (core/bikeshare.py closest_start).
-  if (avoid.size && !dials.pickupStation) starts = near(local, start).filter(({ m }) => m <= SEARCH_RADIUS_M).slice(0, 1).map(({ dock }) => dock);
+  const starts = avoid.size && !dials.pickupStation ? walkable(start, toStart).slice(0, 1).map(({ dock }) => dock) : best(start, end, dials.pickupStation, toStart);
+  const ends = best(end, start, dials.dropoffStation, fromEnd);
   const pairs: Pair[] = [];
   for (const from of starts) {
-    for (const to of best(end, start, dials.dropoffStation)) {
+    for (const to of ends) {
       const rideM = haversineM(from.at, to.at);
       if (from.id === to.id || rideM < MIN_RIDE_M) continue;
-      pairs.push({ from, to, s: walkS(haversineM(start, from.at)) + DOCK_S + (rideM * DETOUR) / SHARE_MPS[bike] + walkS(haversineM(to.at, end)) });
+      const s = toStart(from) + DOCK_S + (rideM * DETOUR) / SHARE_MPS[bike] + fromEnd(to);
+      if (s < Infinity) pairs.push({ from, to, s });
     }
   }
   return pairs.sort((a, b) => a.s - b.s);
@@ -105,31 +126,35 @@ export function shareTrip(
 ): RouteResponse | null {
   const [start, end] = [points[0], points[points.length - 1]];
   const bike = dials.bike ?? "classic";
-  const pairs = dockPairs(start, end, docks, dials);
   const walks = new Map<string, BikeshareWalk | null>();
   const walk = (key: string, find: () => BikeshareWalk | null) => {
     if (!walks.has(key)) walks.set(key, find());
     return walks.get(key) ?? null;
   };
+  const toStart = (dock: KeptDock) => walk(`>${dock.id}`, () => walkOn(graph, start, dock.at, dock.name));
+  const fromEnd = (dock: KeptDock) => walk(`<${dock.id}`, () => walkOn(graph, dock.at, end, "your destination"));
+  const pairs = dockPairs(start, end, docks, dials, (d) => toStart(d)?.duration_s ?? Infinity, (d) => fromEnd(d)?.duration_s ?? Infinity);
   for (const pair of pairs) {
     const { from, to } = pair;
-    const walkStart = walk(`>${from.id}`, () => walkOn(graph, start, from.at, from.name));
-    const walkEnd = walkStart && walk(`<${to.id}`, () => walkOn(graph, to.at, end, "your destination"));
-    const path = walkEnd && ride(from.at, to.at, SHARE_MPS[bike]);
+    const walkStart = toStart(from);
+    const walkEnd = fromEnd(to);
+    const path = walkStart && walkEnd && ride(from.at, to.at, SHARE_MPS[bike]);
     if (!walkStart || !walkEnd || !path) continue;
     const route = made(path);
     const walk_s = walkStart.duration_s + walkEnd.duration_s;
     const total_s = walk_s + DOCK_S + route.duration_s;
     const steps = stepsOf(from.name, to.name, bike, walkStart.duration_s, route.duration_s, walkEnd.distance_m);
-    const optionEnd = (dock: KeptDock, at: LonLat, other: LonLat): BikeshareOptionEnd => {
-      const walk_m = haversineM(at, dock.at) * DETOUR;
+    // The whole way on foot, where that could be as quick.
+    const direct = haversineM(start, end) / WALK_MPS <= total_s ? walkOn(graph, start, end, "your destination") : null;
+    const quicker = direct && direct.duration_s <= total_s ? { distance_m: direct.distance_m, duration_s: direct.duration_s } : null;
+    const optionEnd = (dock: KeptDock, at: LonLat, other: LonLat, { distance_m: walk_m, duration_s: walk_s }: BikeshareWalk): BikeshareOptionEnd => {
       const extra_m = addedM(dock.at, at, other);
-      return { ...stopOf(dock), walk_m, walk_s: walk_m / WALK_MPS, extra_m, on_the_way: extra_m < ON_THE_WAY_M, way_text: "" };
+      return { ...stopOf(dock), walk_m, walk_s, extra_m, on_the_way: extra_m < ON_THE_WAY_M, way_text: "" };
     };
     const options = [pair, ...pairs.filter((p) => p !== pair)].slice(0, 3).map((p, i): BikeshareOption => {
       const ride_m = i ? haversineM(p.from.at, p.to.at) * DETOUR : route.distance_m;
-      const pickup = optionEnd(p.from, start, end);
-      const dropoff = optionEnd(p.to, end, start);
+      const pickup = optionEnd(p.from, start, end, toStart(p.from)!);
+      const dropoff = optionEnd(p.to, end, start, fromEnd(p.to)!);
       return {
         rank: i + 1,
         chosen: i === 0,
@@ -167,9 +192,9 @@ export function shareTrip(
       pricing_note: null,
       steps,
       summary: steps.map((step) => step.text).join(" "),
-      notes: [t("Bike counts unknown. No bike or space there? Press Dock not working.")],
-      note_kinds: ["counts"],
-      walk_instead: null,
+      notes: [t("Bike counts unknown. No bike or space there? Press Dock not working."), ...(quicker ? ["walk_instead"] : [])],
+      note_kinds: ["counts", ...(quicker ? ["walk_instead"] : [])],
+      walk_instead: quicker,
       // A pair asked for is answered alone, as the server does.
       options: dials.pickupStation && dials.dropoffStation ? options.slice(0, 1) : options,
       credit: from.system.name,

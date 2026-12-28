@@ -8,7 +8,7 @@ import { click, render } from "./testSupport/render.ts";
 import { cutSquares, filesOf, listing, madeNetwork, squareServer } from "./testSupport/squareMaps.ts";
 import { RegionPackDialog } from "./RegionPackDialog.tsx";
 import { RegionPackSetting } from "./RegionPackSetting.tsx";
-import { setRideSpot } from "./lib/ridePlaces.ts";
+import { forgetFixes, noteFix } from "./lib/seenFixes.ts";
 import { downloadPack, downloads, forgetPackList, keptPacks, type KeptPack, type PackInfo, type PackList, type PackStore } from "./lib/regionPack.ts";
 
 const MB = 1024 * 1024;
@@ -324,7 +324,7 @@ test("Download maps on Wi-Fi: off until turned on, then the map round the rider 
   const real = globalThis.fetch;
   globalThis.fetch = now.fetcher;
   Object.defineProperty(navigator, "connection", { configurable: true, value: { type: "wifi" } });
-  setRideSpot(() => [-77.45, 38.8]);
+  noteFix([-77.45, 38.8]);
   try {
     forgetPackList();
     const screen = await render(<RegionPackSetting idBase="maps" />);
@@ -342,8 +342,17 @@ test("Download maps on Wi-Fi: off until turned on, then the map round the rider 
     const again = await render(<RegionPackSetting idBase="maps" />);
     assert.equal(again.get("switch", "Download maps on Wi-Fi").getAttribute("aria-checked"), "true");
     await again.unmount();
+    // A phone that never says what it is on (an iPhone): a switch that could do nothing is not shown.
+    Object.defineProperty(navigator, "connection", { configurable: true, value: undefined });
+    const agent = Object.getOwnPropertyDescriptor(navigator, "userAgent");
+    Object.defineProperty(navigator, "userAgent", { configurable: true, value: "Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X)" });
+    const iphone = await render(<RegionPackSetting idBase="maps" />);
+    assert.equal(iphone.all("switch", /./).length, 0);
+    await iphone.unmount();
+    if (agent) Object.defineProperty(navigator, "userAgent", agent);
+    else delete (navigator as { userAgent?: string }).userAgent;
   } finally {
     globalThis.fetch = real;
-    setRideSpot(() => null);
+    forgetFixes();
   }
 });

@@ -3015,7 +3015,6 @@ export const CATALOG: Readonly<Record<string, string>> = {
   "Along your rides": "ستاسو د سفرونو په اوږدو کې",
   "Download maps on Wi-Fi": "نقشې په Wi-Fi کې ډاونلوډ کړئ",
   "The map where you are, and along rides you plan.": "د هغه ځای نقشه چې تاسو یې یاست، او د هغو سفرونو چې تاسو یې پلانوئ.",
-  "This phone can't tell when it is on Wi-Fi, so you are asked first.": "دا تلیفون نه پوهېږي چې کله په Wi-Fi کې دی، نو لومړی له تاسو پوښتل کېږي.",
   "Keep up to": "تر دې پورې وساتئ",
   "Download areas, long routes, or maps along your rides.": "سیمې، اوږدې لارې یا ستاسو د سفرونو په اوږدو کې نقشې ښکته کړئ.",
   "If the network or our server fails, they find your way back and plan new routes.": "کله چې شبکه یا زموږ سرور کار ونه کړي، دوی ستاسو لارې ته د ستنېدو لار مومي او نوې لارې پلانوي.",

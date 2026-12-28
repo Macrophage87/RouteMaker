@@ -44,7 +44,7 @@ import { HoldTimer } from "./lib/holdTimer.ts";
 import { leftStretch, rejoinsFirst, startsWayBack, steadyPoint, toStartRoute, wayBackRoute, wayBackShown } from "./lib/rejoin.ts";
 import { fetchOfflineNetwork, offlineWayBackRoute, type OfflineNetwork } from "./lib/offlineWayBack.ts";
 import { ridePacks } from "./lib/openPacks.ts";
-import { OFFLINE_RECHECK_MOST_MS, OFFLINE_RECHECK_MS, dockedOffline } from "./lib/offlinePlan.ts";
+import { OFFLINE_RECHECK_MOST_MS, OFFLINE_RECHECK_MS, dockedOffline, releaseOfflinePack } from "./lib/offlinePlan.ts";
 import { OUT, answerOrOut, outKind, plannerOut, plannerReachable } from "./lib/plannerOut.ts";
 import {
   ON_DETOUR_SAID,
@@ -4261,7 +4261,7 @@ export function RideMode({
     // Our server out of reach: both found on the phone.
     const isOut = (r: typeof asked | null) => r === OUT || (r !== null && !r.ok && plannerOut(r.error));
     const out = isOut(asked) || isOut(walkRoute);
-    const phone = out ? await dockedOffline(here, place.point, walksOn ? on.at : null, preset) : null;
+    const phone = out ? await dockedOffline(here, place.point, walksOn ? on.at : null, preset, trip.shareDocks!.bike).finally(releaseOfflinePack) : null;
     const found = phone ?? (asked !== OUT && asked.ok ? asked : null);
     if (ended.current || !found) return false;
     const walk = phone ? phone.walk && walkOnOf(phone.walk, on.to) : walkRoute && walkRoute !== OUT && walkRoute.ok ? walkOnFrom(walkRoute.route, on.to) : null;

@@ -3015,7 +3015,6 @@ export const CATALOG: Readonly<Record<string, string>> = {
   "Along your rides": "你嘅單車行程沿途",
   "Download maps on Wi-Fi": "用 Wi-Fi 下載地圖",
   "The map where you are, and along rides you plan.": "你所在位置同你計劃嘅行程沿途嘅地圖。",
-  "This phone can't tell when it is on Wi-Fi, so you are asked first.": "呢部手機唔知道自己係咪用緊 Wi-Fi，所以會先問你。",
   "Keep up to": "最多保留",
   "Download areas, long routes, or maps along your rides.": "下載地區、長途路線或者你行程沿途嘅地圖。",
   "If the network or our server fails, they find your way back and plan new routes.": "網絡或者我哋嘅伺服器出問題時，佢哋會搵到返去路線嘅路，亦可以計劃新路線。",
