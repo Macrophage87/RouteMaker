@@ -116,3 +116,10 @@ def test_the_rerate_items_add_it_with_todays_count():
     now = {"level": 3.0, "lanes_each_way": 1, "speed_mph": 30, "count": 10_000, "facility": None}
     refresh(item, {1: [now]})
     assert item["gap_wait_s"] == round(gw.gap_wait_s(10_000, 2))
+
+
+def test_a_flashing_light_stops_no_one():
+    lit = {"highway": "traffic_signals"}
+    assert gw._is_signal(lit) and gw._is_signal({**lit, "traffic_signals": "signal"})
+    assert not gw._is_signal({**lit, "traffic_signals": "blinker"})
+    assert gw._is_signal({**lit, "traffic_signals": "blinker", "stop": "all"})

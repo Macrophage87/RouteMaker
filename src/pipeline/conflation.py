@@ -83,6 +83,27 @@ FREEWAY_STACKED_MIN_AADT = 20_000
 IMPLAUSIBLE_AADT = 200
 IMPLAUSIBLE_CLASSES = frozenset({"trunk", "primary"})
 
+# A ramp's count under this is not read on a trunk or primary road (`conflate`'s `main_roads`): it
+# would make a busy road look quiet. Our default, unmeasured.
+RAMP_ON_MAIN_AADT = 1_500
+
+# A count on a minor street that is only a side pocket of the bigger road the count line runs
+# along is not that street's (`drop_side_pockets`). Our defaults: streets this long in all,
+# with no other way out, do not make more than QUIET a day themselves; and the line runs along
+# the bigger road at least this many times as far as along the pocket.
+POCKET_MAX_M = 2_000.0
+POCKET_QUIET_AADT = 1_500
+POCKET_BIGGER_SHARE = 3.0
+MINOR_HIGHWAYS = frozenset({"residential", "unclassified", "living_street", "road"})
+BIGGER_HIGHWAYS = frozenset(
+    kind + link
+    for kind in ("motorway", "trunk", "primary", "secondary", "tertiary")
+    for link in ("", "_link")
+)
+# The cells `drop_side_pockets` reads streets in, in degrees: wider than POCKET_MAX_M at any
+# latitude the map covers, so a cell and its neighbours hold the whole pocket.
+POCKET_CELL_DEG = 0.03
+
 # Beyond this the features are not the same road, whatever their bearing.
 MAX_SEPARATION_M = 20.0
 
@@ -331,6 +352,8 @@ class AgencyFeature:
     # names neither (`conflate`'s `names`).
     name: str | None = None
     ref: str | None = None
+    # Whether the line is a ramp's own count (`conflate`'s `links`).
+    ramp: bool = False
 
 
 @dataclass(frozen=True)
@@ -379,14 +402,161 @@ def drop_implausible(
     ]
     if not dropped:
         return result, []
+    return _without(result, dropped), dropped
+
+
+def _metres_along(coordinates: Sequence[tuple[float, float]], line: _PreparedFeature) -> float:
+    """How far a way runs along a count line: near it and with its heading there."""
+    probes, headings = _probes_with_headings(coordinates, MAX_SEPARATION_M)
+    measured = line.measure(probes, _bounds(coordinates))
+    near = 0
+    for (distance, _along, heading), own in zip(measured or (), headings, strict=False):
+        delta = bearing_delta(own, heading)
+        near += distance <= MAX_SEPARATION_M and min(delta, 180.0 - delta) <= BEARING_TOLERANCE_DEG
+    return near * MAX_SEPARATION_M
+
+
+def _one_road(roads: Sequence[Mapping[str, str]]) -> bool:
+    """Whether these ways' tags are one road's: joined by a shared name or route number."""
+    rest = list(roads)
+    group = [rest.pop()] if rest else []
+    for road in group:
+        same = [
+            other
+            for other in rest
+            if (road.get("name") and road.get("name") == other.get("name"))
+            or _refs(road.get("ref")) & _refs(other.get("ref"))
+        ]
+        rest = [other for other in rest if other not in same]
+        group.extend(same)
+    return bool(group) and not rest
+
+
+def drop_side_pockets(
+    result: ConflationResult, ways: Sequence, features: Sequence[AgencyFeature]
+) -> tuple[ConflationResult, list[Match]]:
+    """`result` without the counts a minor street took from the bigger road it only hangs
+    off, and the matches dropped.
+
+    An agency keeps drawing its line on a road's old course after the road is moved, or draws
+    it wide of a bend, and the street lying there then takes the road's count: Flat Creek Road
+    and Old Lynbrook Road, Campbell County, are what is left of SR 622's old course and took
+    its 4,400 a day; Dutchtown Road, Jefferson County, a loop off PA 36, took PA 36's 4,861.
+    None of them leads anywhere but back to a bigger road, so no through traffic uses them.
+
+    A count over POCKET_QUIET_AADT is dropped from a way of MINOR_HIGHWAYS where all of these
+    hold: the minor streets it joins are POCKET_MAX_M long or less in all; the bigger roads
+    (BIGGER_HIGHWAYS) they meet are one road (`_one_road`) that runs on without them, so the
+    pocket is no link of it; no bigger road there, or on the
+    count line, has the way's own name; and the count line runs along bigger roads at least
+    POCKET_BIGGER_SHARE times as far as along those streets. `ways` need `osm_id`, `tags`,
+    `coordinates` and `node_ids`; service roads are not read as a way out.
+    """
+    kinds = MINOR_HIGHWAYS | BIGGER_HIGHWAYS
+    held = {
+        way.osm_id: way
+        for way in ways
+        if way.osm_id in result.matched and way.tags.get("highway") in kinds
+    }
+    suspects = [
+        way
+        for way_id, way in held.items()
+        if way.tags["highway"] in MINOR_HIGHWAYS and result.matched[way_id].aadt > POCKET_QUIET_AADT
+    ]
+    if not suspects:
+        return result, []
+
+    def cells(way) -> set[tuple[int, int]]:
+        return {
+            (math.floor(x / POCKET_CELL_DEG), math.floor(y / POCKET_CELL_DEG))
+            for x, y in way.coordinates
+        }
+
+    wanted = {
+        (column + east, row + north)
+        for way in suspects
+        for column, row in cells(way)
+        for east in (-1, 0, 1)
+        for north in (-1, 0, 1)
+    }
+    at_node: dict[int, list] = defaultdict(list)
+    for way in ways:
+        if way.tags.get("highway") in kinds and not wanted.isdisjoint(cells(way)):
+            for node in set(way.node_ids):
+                at_node[node].append(way)
+
+    def pocket(start) -> tuple[dict[int, object], dict[int, object]] | None:
+        """The minor streets joined to `start` without crossing a bigger road, and the
+        bigger roads they meet; None past POCKET_MAX_M."""
+        streets, bigger, queue, total = {start.osm_id: start}, {}, [start], 0.0
+        for way in queue:
+            total += _length_m(way.coordinates)
+            if total > POCKET_MAX_M:
+                return None
+            for node in way.node_ids:
+                met = [w for w in at_node[node] if w.tags["highway"] in BIGGER_HIGHWAYS]
+                if met:
+                    bigger.update((w.osm_id, w) for w in met)
+                    continue
+                for other in at_node[node]:
+                    if other.osm_id not in streets:
+                        streets[other.osm_id] = other
+                        queue.append(other)
+        return streets, bigger
+
+    def runs_on(bigger: Mapping[int, object]) -> bool:
+        """Whether these ways of one road join up along that road, with no minor street."""
+        names = {way.tags["name"] for way in bigger.values() if way.tags.get("name")}
+        refs = {ref for way in bigger.values() for ref in _refs(way.tags.get("ref"))}
+        first = next(iter(bigger.values()))
+        seen, queue = {first.osm_id}, [first]
+        for way in queue:
+            for other in (w for node in way.node_ids for w in at_node[node]):
+                if other.osm_id in seen or other.tags["highway"] not in BIGGER_HIGHWAYS:
+                    continue
+                if other.tags.get("name") in names or refs & set(_refs(other.tags.get("ref"))):
+                    seen.add(other.osm_id)
+                    queue.append(other)
+        return seen.issuperset(bigger)
+
+    by_feature: dict[str, list] = defaultdict(list)
+    for way_id, way in held.items():
+        if way.tags["highway"] in BIGGER_HIGHWAYS:
+            by_feature[result.matched[way_id].feature_id].append(way)
+    line_of = {feature.feature_id: feature.coordinates for feature in features}
+    prepared: dict[str, _PreparedFeature] = {}
+    dropped = []
+    for way in suspects:
+        found = pocket(way)
+        if found is None or not found[1]:
+            continue
+        streets, bigger = found
+        if not _one_road([road.tags for road in bigger.values()]) or not runs_on(bigger):
+            continue
+        match = result.matched[way.osm_id]
+        roads = bigger | {road.osm_id: road for road in by_feature[match.feature_id]}
+        name = way.tags.get("name")
+        if name and any(road.tags.get("name") == name for road in roads.values()):
+            continue
+        if match.feature_id not in prepared:
+            prepared[match.feature_id] = _PreparedFeature(
+                line_of[match.feature_id], MAX_SEPARATION_M
+            )
+        line = prepared[match.feature_id]
+        on_roads = sum(_metres_along(road.coordinates, line) for road in roads.values())
+        on_streets = sum(_metres_along(street.coordinates, line) for street in streets.values())
+        if on_roads and on_roads >= POCKET_BIGGER_SHARE * on_streets:
+            dropped.append(match)
+    return _without(result, dropped), dropped
+
+
+def _without(result: ConflationResult, dropped: Sequence[Match]) -> ConflationResult:
+    """`result` with these matches listed as rejected instead."""
     gone = {match.osm_way_id for match in dropped}
-    return (
-        ConflationResult(
-            matched={w: m for w, m in result.matched.items() if w not in gone},
-            rejected=result.rejected + [(m.osm_way_id, m) for m in dropped],
-            unmatched_features=result.unmatched_features,
-        ),
-        dropped,
+    return ConflationResult(
+        matched={w: m for w, m in result.matched.items() if w not in gone},
+        rejected=result.rejected + [(m.osm_way_id, m) for m in dropped],
+        unmatched_features=result.unmatched_features,
     )
 
 
@@ -811,6 +981,8 @@ def conflate(
     freeway: Collection[int] = (),
     layers: Mapping[int, int] | None = None,
     names: Mapping[int, tuple[str | None, str | None]] | None = None,
+    links: Collection[int] | None = None,
+    main_roads: Collection[int] = (),
 ) -> ConflationResult:
     """Attach agency features to OSM ways.
 
@@ -847,6 +1019,14 @@ def conflate(
     Avenue's 6,152 a day, and "MONOCACY BLVD (CO 413)" gave Gas House Pike 9,374 (the
     borrowed-counts check, 2026-11-13; the owner: "Or the raw data"). A way left with no
     count is rated as any uncounted road is.
+
+    `links` are the slip roads (`slip_road`): a line that is a ramp's own count
+    (`AgencyFeature.ramp`) goes to them. Any other way takes one only where no slip road took
+    it, no other line gives the way a count (a ramp OSM draws as a street), and it is not one of
+    `main_roads` (the trunk and primary ways) with a count under RAMP_ON_MAIN_AADT: US 11/15 north
+    of Harrisburg took 234 a day from the ramp beside it (PennDOT's route 8037), the road's
+    own line there having failed the end-to-end bearing test on a bend. None: ramps are read
+    as any line is.
 
     `along_counts` adds the second pass (`_along_counts`) for the ways no single count line
     was a candidate for; it never changes or rejects a first-pass match, and lists a way it
@@ -972,6 +1152,13 @@ def conflate(
     )
     del measured
 
+    # A ramp's count line goes to a slip road first (`links`).
+    ramps = frozenset(f.feature_id for f in (features if links is not None else ()) if f.ramp)
+    slip_roads = frozenset(links or ())
+    off_ramp = [c for c in candidates if c[2].feature_id in ramps and c[1] not in slip_roads]
+    if off_ramp:
+        candidates = [c for c in candidates if c[2].feature_id not in ramps or c[1] in slip_roads]
+
     # A freeway's count line goes to the freeway only (FREEWAY_LINES_FREEWAY_ONLY).
     # A line is a freeway's where a freeway way is its nearest candidate: a street's own line
     # beside a freeway stays the street's.
@@ -1072,7 +1259,7 @@ def conflate(
     # A feature by its position, for the answers that come back from a forked worker:
     # the same objects there as here, inherited by the fork.
     position_of = {id(feature): position for position, feature in enumerate(features)}
-    along_view = view.with_sets(contested=contested)
+    along_view = view.with_sets(contested=contested, slip=slip_roads)
 
     # The counts of the ways at `along_view[start:stop]` from the lines they run along, as
     # (way number, ...); a pure measure of each way, as `measure_ways` is.
@@ -1096,7 +1283,8 @@ def conflate(
                 bearing_tolerance_deg,
                 min_overlap,
                 max_separation_m,
-                skip=frozenset() if along_view.has("freeway", at, way_id) else freeway_lines,
+                skip=(frozenset() if along_view.has("freeway", at, way_id) else freeway_lines)
+                | (frozenset() if along_view.has("slip", at, way_id) else ramps),
                 lines=lines,
                 keep=None
                 if names is None
@@ -1156,6 +1344,16 @@ def conflate(
         matched[way_id] = match
         used_features.add(feature.feature_id)
 
+    main = frozenset(main_roads)
+    place(
+        [
+            c
+            for c in off_ramp
+            if c[2].feature_id not in used_features
+            and (c[1] not in main or c[2].aadt >= RAMP_ON_MAIN_AADT)
+        ]
+    )
+
     unmatched = [f.feature_id for f in features if f.feature_id not in used_features]
     return ConflationResult(matched=matched, rejected=rejected, unmatched_features=unmatched)
 
@@ -1176,6 +1374,12 @@ def same_road(way: tuple[str | None, str | None] | None, feature: AgencyFeature)
     if names_agree(name, feature.name) is not False:
         return True
     return bool(_refs(ref) & _refs(feature.ref))
+
+
+def slip_road(tags: Mapping[str, str]) -> bool:
+    """Whether a way may be a ramp (`conflate`'s `links`): `highway=*_link`, or a way with no
+    name and no route number, as OSM draws some ramps."""
+    return tags.get("highway", "").endswith("_link") or not (tags.get("name") or tags.get("ref"))
 
 
 def way_layer(tags: Mapping[str, str]) -> int:
@@ -1852,6 +2056,7 @@ def road_facts_by_way(
             directions=directions,
             turn_directions=turn_directions.get(way_id, frozenset()),
             shares=[share.share for share in shares],
+            osm_lanes=agency_roads._int(tags_of.get(way_id, {}).get("lanes")),
         )
     return facts, result
 

@@ -5025,7 +5025,11 @@ The wiring - the block context, the divided-road flag and each way's length -
 is in one place, `pipeline.conflation.overlay_road_facts`, which the rebuild and
 the analysis scripts call. Where blocks along one way differ, the most
 stressful reading describes the way (the highest speed, the most lanes, the
-weakest facility): one tier is stored per way.
+weakest facility): one tier is stored per way. A state's whole-road lane count
+is the exception: a count is used only where a quarter of the way or more is at
+least that wide (our default, unmeasured) or OSM's own `lanes` are as many, so
+one short wider segment does not widen miles of two-lane road
+(`agency_roads._typical_lanes`).
 
 **Parking width** is used, not only parking's presence: Furth measures a bike
 lane beside parking by its *reach*, the lane plus the parking lane, adequate at
