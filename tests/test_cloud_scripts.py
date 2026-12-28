@@ -441,6 +441,11 @@ case "$1" in
         echo '{"adjustment_id": "x"}' | gzip >"$root/rebuild/noteless/noteless-ratings.jsonl.gz"
         echo '{"stretches": 1}' >"$root/rebuild/noteless/noteless-ratings-summary.json"
         echo '{"adjustment_id": "y"}' | gzip >"$root/rebuild/noteless/unshown-notes.jsonl.gz" ;;
+      # The streets our raters have rated. FAKE_DIR/rated_fails: it fails.
+      *"manage.py rating_export --rated"*)
+        [ -e "$FAKE_DIR/rated_fails" ] && { echo "rating_export: no street" >&2; exit 1; }
+        mkdir -p "$root/rebuild/rated"
+        echo r1 | gzip >"$root/rebuild/rated/rated-roads.jsonl.gz" ;;
       # What there is to rate (--rate-areas). FAKE_DIR/rating_export_fails, junction_export_fails.
       *"manage.py rating_export"* | *"manage.py junction_export"*)
         what=${all#*manage.py }; what=${what%% *}
@@ -4768,7 +4773,8 @@ def test_the_box_builds_climbs_intervals_and_places_after_the_wait_before_the_re
     ], "only the changed files, with the report and the census"
     assert (
         "extras=noteless-ratings.jsonl.gz noteless-ratings-summary.json unshown-notes.jsonl.gz "
-        "change-report.html after-build.tar\n" in (out / "MANIFEST.txt").read_text()
+        "rated-roads.jsonl.gz change-report.html after-build.tar\n"
+        in (out / "MANIFEST.txt").read_text()
     )
     assert not (out / "elevation-new.tar").exists(), "no new tiles, no tar"
     assert "after-build.tar" in (out / "SHA256SUMS").read_text()
@@ -5086,7 +5092,7 @@ def test_only_elevation_tiles_the_inputs_lack_are_sent_home(fake, home) -> None:
     assert tar_names(out / "elevation-new.tar") == ["elevation/N38/N38W077.hgt"]
     assert (
         "extras=elevation-new.tar noteless-ratings.jsonl.gz noteless-ratings-summary.json "
-        "unshown-notes.jsonl.gz change-report.html after-build.tar\n"
+        "unshown-notes.jsonl.gz rated-roads.jsonl.gz change-report.html after-build.tar\n"
         in (out / "MANIFEST.txt").read_text()
     )
     assert "elevation-new.tar" in (out / "SHA256SUMS").read_text()
@@ -7217,7 +7223,9 @@ def test_the_box_writes_what_there_is_to_rate_in_the_areas_named(fake, home) -> 
         in calls
     )
     assert "junction_export --unrated --area dc-baltimore" in calls
-    assert calls.index("rating_export") < calls.index("ALTER SCHEMA live RENAME TO staging")
+    assert calls.index("rating_export --schema") < calls.index(
+        "ALTER SCHEMA live RENAME TO staging"
+    )
 
 
 def test_nothing_is_written_to_rate_unless_asked(fake, home) -> None:
@@ -7225,7 +7233,28 @@ def test_nothing_is_written_to_rate_unless_asked(fake, home) -> None:
 
     assert done.returncode == 0, done.stdout + done.stderr
     assert to_rate_sent(fake) == set()
-    assert "rating_export" not in fake.calls() and "junction_export" not in fake.calls()
+    assert "rating_export --schema" not in fake.calls()
+    assert "junction_export" not in fake.calls()
+
+
+def test_every_run_sends_the_rated_streets_for_the_model_or_says_why_not(fake, home) -> None:
+    done, _ = box_run_with_extract(fake, home)
+
+    assert done.returncode == 0, done.stdout + done.stderr
+    out = fake.in_bucket("out")
+    assert (out / "rated-roads.jsonl.gz").is_file()
+    assert " rated-roads.jsonl.gz\n" in (out / "SHA256SUMS").read_text()
+    assert "rated-roads.jsonl.gz" in (out / "MANIFEST.txt").read_text()
+
+
+def test_rated_streets_that_fail_do_not_stop_the_map(fake, home) -> None:
+    (fake.dir / "rated_fails").touch()
+
+    done, _ = box_run_with_extract(fake, home)
+
+    assert done.returncode == 0, done.stdout + done.stderr
+    assert "WARNING: no rated streets" in done.stdout
+    assert not (fake.in_bucket("out") / "rated-roads.jsonl.gz").exists()
 
 
 @pytest.mark.parametrize(

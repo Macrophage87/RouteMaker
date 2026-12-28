@@ -1,4 +1,4 @@
-"""Pennsylvania to Maine in four parts, each an area that is off until its map is built, turned
+"""Pennsylvania to Maine in five areas, each an area that is off until its map is built, turned
 on in PARTS' order. Drawn by scripts/areas/draw_north_outlines.py."""
 
 from __future__ import annotations
@@ -14,7 +14,13 @@ from core.api import RouteIn, coverage_geometry
 from pipeline import preflight, source
 from routemaker import coverage, state_law
 
-PARTS = ("pennsylvania-south-jersey", "new-york-city", "new-england", "upstate-new-york")
+PARTS = (
+    "pennsylvania-south-jersey",
+    "northern-pennsylvania",
+    "new-york-city",
+    "new-england",
+    "upstate-new-york",
+)
 INSIDE = {
     "pennsylvania-south-jersey": {
         "Philadelphia": (-75.1636, 39.9524),
@@ -26,6 +32,15 @@ INSIDE = {
         "Altoona": (-78.3947, 40.5187),
         "Johnstown": (-78.9220, 40.3267),
         "Erie": (-80.0851, 42.1292),
+    },
+    "northern-pennsylvania": {
+        "Scranton": (-75.6624, 41.4090),
+        "Allentown": (-75.4714, 40.6023),
+        "State College": (-77.8600, 40.7934),
+        "Phillipsburg NJ": (-75.1902, 40.6937),
+        "Williamsport": (-77.0011, 41.2412),
+        "Warren": (-79.1450, 41.8439),
+        "Milford": (-74.8024, 41.3223),
     },
     "new-york-city": {
         "Manhattan": (-73.9857, 40.7484),
@@ -56,10 +71,6 @@ INSIDE = {
         "Plattsburgh": (-73.4529, 44.6995),
         "Kingston": (-73.9974, 41.9270),
         "Jamestown": (-79.2353, 42.0970),
-        "Scranton PA": (-75.6624, 41.4090),
-        "Allentown PA": (-75.4714, 40.6023),
-        "State College PA": (-77.8600, 40.7934),
-        "Phillipsburg NJ": (-75.1902, 40.6937),
     },
 }
 # Towns on the far bank or the far side of the street, all inside or beside a box.
@@ -111,7 +122,10 @@ def test_a_part_without_one_before_it_is_refused(settings) -> None:
         _joined(settings, (*EARLIER, *PARTS[:count]))
         preflight.check_areas()
     _joined(settings, (*EARLIER, "pennsylvania-south-jersey", "new-england"))
-    with pytest.raises(preflight.Refused, match="new-england goes on only after new-york-city:"):
+    with pytest.raises(
+        preflight.Refused,
+        match="new-england goes on only after northern-pennsylvania, new-york-city:",
+    ):
         preflight.check_areas()
     _joined(settings, ("virginia", "western-md-pittsburgh", "pennsylvania-south-jersey"))
     with pytest.raises(preflight.Refused, match="virginia-rest, west-virginia, maryland-delaware"):

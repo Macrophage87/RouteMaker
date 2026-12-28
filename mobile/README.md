@@ -39,7 +39,7 @@ opens the live site in a WebView and gives Ride mode three native things while a
 
 One more native thing, outside a ride: **Send to Garmin** (the site's GPX sheet, v0.9.0 site and app). The
 site makes the FIT course and hands it to `FilesPlugin.java` ("RouteMakerFiles"), which writes it to the app's
-cache and hands it to Garmin Connect when Connect takes it (the manifest's one `<queries>` entry names it),
+cache and hands it to Garmin Connect when Connect takes it (the manifest's `<queries>` names it),
 otherwise to Android's "Open with" list. Send to Wahoo's file, where Wahoo did not take the route, goes the same way
 but always to the list, for the Wahoo app. A WebView can neither share nor download a file a page makes, so an
 older app without the plugin shows no Send to Garmin button. Every other file the site saves goes to the same
@@ -47,6 +47,11 @@ older app without the plugin shows no Send to Garmin button. Every other file th
 lock-screen images, one image per press. The plugin takes `.fit`, `.tcx`, `.gpx`, `.pdf` and `.png` names only;
 an older app refuses a PDF or an image, and the site then says it could not hand the file on, never that it
 was made.
+
+**The bikeshare's app** (v0.54.0 site and app): the app button at a dock hands the app's package name to
+`AppsPlugin.java` ("RouteMakerApps"), which opens that app if it is installed, else its Google Play page. The
+manifest's `<queries>` names each package in `frontend/src/lib/bikeshareApps.ts`; Android 11+ finds no other, so a
+new bikeshare opens the store until the next app build. An older app opens the button's link, as a browser does.
 
 **The share sheet** (v0.12.4 site and app): Android's WebView has no `navigator.share`, so the site hands Share
 route, Share ride and Broadcast's title, text and link to `SharePlugin.java` ("RouteMakerShare"), which opens
@@ -209,6 +214,8 @@ in the build environment):
   share, a link, speech input) mid-ride opens that app with no corner window over it; with "My screen reader" the
   app's voice says the cues while the corner window is up; waiting for a train or bus and on it, the card and the
   window show its minutes, then "Get off in" and the stops left;
+- on a v0.54.0 site and app, the app button at a dock opens the bikeshare's app where it is installed, and its Google
+  Play page where it isn't;
 - with an older app on a v0.27.0 site, the "Latest cue" notification shows the turn and street, with no
   distance, and changes with the turn;
 - battery: on a v0.17.0 site or later the service asks for high accuracy with a 4 m distance filter

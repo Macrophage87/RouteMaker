@@ -93,6 +93,9 @@ PAST_S = 60
 AHEAD_MIN = 90
 # Arrivals shown per line and way.
 SHOWN = 3
+# A trip is its route id's line where that line serves the card's stop, or at least this share of
+# the trip's later stops. Our default.
+ROUTE_FITS = 0.5
 GTFS_RT = "gtfs-rt"
 
 # (url, headers, timeout), and for a POST `form` and `download_s`: as `http_get`.
@@ -119,6 +122,7 @@ class FeedConfig:
     login: str = ""  # core.njt_token.SERVICES
     kind: str = GTFS_RT  # else one of live_readers.READERS
     urls: tuple[str, ...] = ()  # further addresses, beside `url`
+    public_ids: bool = False  # names stops and routes by the numbers riders see
 
     @property
     def addresses(self) -> tuple[str, ...]:
@@ -154,6 +158,7 @@ def feeds(path: Path = SYSTEMS_PATH) -> dict[str, FeedConfig]:
             live.get("login", ""),
             live.get("kind", GTFS_RT),
             tuple(live.get("urls", ())),
+            bool(system.get("public_ids")),
         )
     return out
 
@@ -358,9 +363,11 @@ class Feeds:
         with self._lock:
             lock = self._locks.setdefault(url, threading.Lock())
         if not lock.acquire(blocking=False):
-            # Another request is fetching it: its last good reading, rather than wait.
-            if url in self._good:
-                return self._good[url]
+            # Another request is fetching it: its last good reading, rather than wait, where that is
+            # fresh enough to show (systems sharing a feed ask for it at once).
+            last = self._good.get(url)
+            if last is not None and not stale(last.timestamp, self._wall()):
+                return last
             if not lock.acquire(timeout=wait_s):
                 return None
         try:
@@ -483,10 +490,12 @@ Times = dict[tuple[str, str | None], list[int]]  # (line, toward) -> epoch secon
 
 def _pattern_for(schedule, system: int, platforms, trip: live_pack.Trip, pos: int, route):
     """The scheduled pattern through the card's stop that this trip runs: the one holding most of
-    its later stops (by their GTFS ids), its route's first, then one that lets riders on here, then
-    the longest; and whether that one lets riders on here. (None, True) where no
-    pattern leaving here holds any of them (a feed that gives only the next stop): its way is
-    then not said."""
+    its later stops (by their `ids`), its route's first, then one that lets riders on here, then
+    one that ends where the trip does, then the longest; and whether that one lets riders on here.
+    (None, True) where no pattern leaving here holds any of them (a feed that gives only the next
+    stop): its way is then not said. (None, False) where `route`, by its id the trip's own, serves
+    neither this stop nor enough of those (`ROUTE_FITS`): the id has changed hands since our
+    timetable was made."""
     later = set()
     for stop_id in trip.stops[pos + 1 :]:
         found = schedule.stop_by_id(system, stop_id)
@@ -494,7 +503,9 @@ def _pattern_for(schedule, system: int, platforms, trip: live_pack.Trip, pos: in
             later.add(found.index)
     if not later:
         return None, True
+    last = schedule.stop_by_id(system, trip.stops[-1])
     best, best_key, best_boards = None, None, True
+    own = 0  # the most of them a pattern of its route holds
     for platform in platforms:
         for p_index, at in schedule.at_stop.get(platform.index, ()):
             pattern = schedule.patterns[p_index]
@@ -505,9 +516,25 @@ def _pattern_for(schedule, system: int, platforms, trip: live_pack.Trip, pos: in
                 continue
             boards = pattern.boards_at(at)
             named = route is not None and pattern.route == route
-            key = (overlap, named, boards, len(pattern.stops))
+            own = max(own, overlap if named else 0)
+            ends = last is not None and pattern.stops[-1] == last.index
+            key = (overlap, named, boards, ends, len(pattern.stops))
             if best_key is None or key > best_key:
                 best, best_key, best_boards = pattern, key, boards
+    if route is not None and own < len(later) * ROUTE_FITS:
+        # Not a way of its line from here, as on a detour or where its last stop has moved: then at
+        # least a stop of its line, or on to its line's stops.
+        def serves(stop: int) -> bool:
+            return any(
+                (p := schedule.patterns[p_index]).system == system and p.route == route
+                for p_index, _at in schedule.at_stop.get(stop, ())
+            )
+
+        here = schedule.stop_by_id(system, trip.stops[pos])
+        if not (here is not None and serves(here.index)) and (
+            sum(map(serves, later)) < len(later) * ROUTE_FITS
+        ):
+            return None, False
     return best, best_boards
 
 
@@ -645,6 +672,9 @@ def arrivals(
         system = schedule.systems[system_index]
         config = configs.get(system.id)
         if config is None or not available(config) or not any(p.ids for p in platforms):
+            continue
+        if config.public_ids != system.public_ids:
+            # A timetable built before systems.json said which: its ids are other stops' numbers.
             continue
         wanted.append((system, platforms, config))
     if not wanted:

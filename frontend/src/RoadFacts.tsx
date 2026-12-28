@@ -33,8 +33,9 @@ export function inkOn(hex: string): string {
 
 /**
  * The big level at the top of the road panel (the owner, 2026-11-13: "Add the big LTS with a color and narrative
- * justification of the rating"): the level in the map's own colour for it, its words beside it, and why under it,
- * or none where the why follows the fact lines (roadInfo.ts whyFollowsFacts). The colour is never the only cue: the level is written in it.
+ * justification of the rating"): the level in the map's own colour for it, its words beside it, and why under it, always
+ * in the box over the facts (the owner, 2026-12-27: "the nice big color box that explains everything and why"). In the
+ * raters' or the server's own words: English (core/segment_info.py), marked so a voice reads it so. The colour is never the only cue: the level is written in it.
  */
 export function LevelBox({ tier, half, badge, words, narrative }: { tier: number; half: boolean; badge: string; words: string | null; narrative: string | null }) {
   const look = spanClass({ tier, facility: null, half });
@@ -52,18 +53,12 @@ export function LevelBox({ tier, half, badge, words, narrative }: { tier: number
           </>
         )}
       </p>
-      {narrative && <WhyLine words={narrative} />}
+      {narrative && (
+        <p className="road-level-why" lang="en">
+          {narrative}
+        </p>
+      )}
     </div>
-  );
-}
-
-/** Why the level, in the raters' or the server's own words: English (core/segment_info.py), marked so a voice reads it so. */
-export function WhyLine({ words, label = false }: { words: string; label?: boolean }) {
-  return (
-    <p className="road-level-why">
-      {label && <span className="road-info-label">{t("Why")}: </span>}
-      <span lang="en">{words}</span>
-    </p>
   );
 }
 

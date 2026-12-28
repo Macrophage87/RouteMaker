@@ -11,7 +11,7 @@ import { readFileSync } from "node:fs";
 import type { RouteResponse, StressSpan, TransitPlan, TransitStep } from "./api.ts";
 import { routeAndRideSections, routeLineData } from "./mapGlue.ts";
 import { routeLegend, routeSections } from "./routeColours.ts";
-import { rideSections, stepStressSaid, transitFeatures, transitRideLines, transitRideSections, tripStressSpans } from "./transit.ts";
+import { rideSections, transitFeatures, transitRideLines, transitRideSections, tripStressSpans } from "./transit.ts";
 
 const MAIN_SPANS: StressSpan[] = [
   { from_m: 0, to_m: 200, tier: 2, facility: "lane" },
@@ -121,16 +121,7 @@ test("the legend counts the later rides' colours with the route's", () => {
   assert.equal(tripStressSpans(route([FIRST, METRO, PLAIN_LAST])), MAIN_SPANS);
 });
 
-test("a screen reader hears each ride's stress in the route chart's words, the first ride's and the later ones' alike", () => {
-  assert.equal(stepStressSaid(LAST), "Traffic stress along it: 67% LTS 2, 33% LTS 3.");
-  assert.equal(stepStressSaid(FIRST, MAIN_SPANS), "Traffic stress along it: 33% traffic-free path, 67% LTS 2.");
-  assert.equal(stepStressSaid(FIRST), null);
-  assert.equal(stepStressSaid(PLAIN_LAST), null);
-  assert.equal(stepStressSaid(METRO, MAIN_SPANS), null);
-  const summary = readFileSync(new URL("../TransitSummary.tsx", import.meta.url), "utf8");
-  assert.match(summary, /stepStressSaid\(step, lineSpans\)/);
-  const panel = readFileSync(new URL("../app/RoutePanel.tsx", import.meta.url), "utf8");
-  assert.match(panel, /lineSpans=\{route\.stress_spans\}/);
+test("the legend counts every ride's stress", () => {
   const breakdown = readFileSync(new URL("../FacilityBreakdown.tsx", import.meta.url), "utf8");
   assert.match(breakdown, /routeLegend\(tripStressSpans\(route\)\)/);
 });

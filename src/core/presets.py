@@ -16,6 +16,7 @@ they start, and the other dials stay the preset's own:
   a default which is basically fastest time for most people in the middle, to
   hill avoidant, and even hill seeking." Mapping that middle to `use_hills` 1.0
   (Valhalla's hills weight off) is an implementation choice.
+  Since 2026-12-28 it starts at 6%, left of the middle's 8% (`DEFAULT_HILLS`).
 - **Group Ride**: "L1: standard variant, trails allowed" (its trails toggle ships on; the
   "Keep to roads, not trails" switch, offered on every ride type, turns it off:
   `variant_for_ride`); "L2: Cross,
@@ -182,6 +183,9 @@ EBIKE_PLANNING_SPEED_KMH = 24.0
 # battery and the rider's nerve, as Bikeshare's e-bike start says). The
 # implementation's figure, for the owner to confirm.
 EBIKE_HILLS = 50
+# Where Everyday's hills slider starts, and its bike's on the way to transit: an LT1 grade of 6%
+# (the owner, 2026-12-28, of 8% as more climb tolerant than most riders: "6 feels more accurate").
+DEFAULT_HILLS = -29
 # Where Fast's hills slider starts: a strong rider's LT1 grade, about 11% (the owner,
 # 2026-10-23: "More for fast, less for cargo").
 FAST_HILLS = 40
@@ -1445,7 +1449,7 @@ PRESETS: MappingProxyType = MappingProxyType(
                 "default",
                 Variant.STANDARD,
                 stress=DEFAULT_STRESS,
-                hills=0,
+                hills=DEFAULT_HILLS,
                 bicycle_type="Hybrid",
                 avoid_bad_surfaces=_SURFACE_AVOIDANCE,
                 use_living_streets=_LIVING_STREETS,
@@ -1651,7 +1655,7 @@ PRESETS: MappingProxyType = MappingProxyType(
                 Variant.STANDARD,
                 # Default's own bike (above): the ride to the station or the bus stop.
                 stress=DEFAULT_STRESS,
-                hills=0,
+                hills=DEFAULT_HILLS,
                 # With `assist`, the E-bike ride type's pace and graph (`transit_hills` its hills).
                 assist_speed_kmh=EBIKE_PLANNING_SPEED_KMH,
                 bicycle_type="Hybrid",

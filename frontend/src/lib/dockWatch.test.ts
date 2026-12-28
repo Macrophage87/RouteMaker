@@ -79,14 +79,15 @@ test("the planned dock is found by its name near it, else the nearest right ther
   assert.equal(findWatched(PICKUP, [info("4th & E St NW", at(400, 0))]), null);
 });
 
-test("out: none of the planned kind to take, or no free slot; unknown or closed is not told", () => {
+test("out: none of the planned kind to take, or no free slot, or closed; unknown is not told", () => {
   assert.equal(dockOut(info("a", PICKUP.at, { classic: 0 }), "pickup", "classic"), true);
   assert.equal(dockOut(info("a", PICKUP.at, { classic: 0 }), "pickup", "ebike"), false);
   assert.equal(dockOut(info("a", PICKUP.at, { ebikes: 0 }), "pickup", "ebike"), true);
   assert.equal(dockOut(info("a", PICKUP.at, { docks: 0 }), "dropoff", "classic"), true);
   assert.equal(dockOut(info("a", PICKUP.at, { docks: 1 }), "dropoff", "classic"), false);
   assert.equal(dockOut(info("a", PICKUP.at, { classic: null }), "pickup", "classic"), false);
-  assert.equal(dockOut(info("a", PICKUP.at, { classic: 0, closed: true }), "pickup", "classic"), false);
+  assert.equal(dockOut(info("a", PICKUP.at, { classic: 5, closed: true }), "pickup", "classic"), true);
+  assert.equal(dockOut(info("a", PICKUP.at, { docks: null, closed: true }), "dropoff", "classic"), true);
   assert.equal(dockOut(null, "pickup", "classic"), false);
 });
 
@@ -267,7 +268,8 @@ test("a Bikeshare + transit trip docked elsewhere: the dock renamed in its finis
   const on = walkOnTo(trip, was);
   assert.deepEqual(on, { at: at(1100, 0), to: "Eastern Market station" });
   const docked = tripDockedAt(trip, was, NEW_DOCK, walkOnFrom(walkAnswer(NEW_DOCK.at, on.at, 500), on.to), false);
-  assert.match(docked.finish!.shown, /^Dock at 3rd & H St NE\. Walk 2 min to Eastern Market station\./);
+  assert.match(docked.finish!.shown, /^Dock at 3rd & H St NE\. Walk to Eastern Market station, 0\.3 mi \(0\.5 km\)\./);
+  assert.doesNotMatch(docked.finish!.spoken, /2 min/, "the planned walk's minutes are not the new one's");
   assert.equal(docked.boardingNote, "Dock at 3rd & H St NE.");
   assert.equal(trip.onward!.length, 2, "planned: the walk to the station, then the train");
   assert.equal(docked.onward!.length, 2, "the walk replaced, the train kept");

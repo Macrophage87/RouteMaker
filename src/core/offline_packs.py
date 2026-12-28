@@ -1,6 +1,7 @@
-"""Maps for no signal: the road network a phone keeps for riding off grid, beside the mile-wide
-corridor each ride already fetches (Stephen, 2026-11-12: "the one mile would be a default, with a
-whole region pack an optional download").
+"""Fallback maps ("Map for no signal" until v0.54.0): the road network a phone keeps for riding
+off grid or with the planner out, beside the mile-wide corridor each ride already fetches
+(Stephen, 2026-11-12: "the one mile would be a default, with a whole region pack an optional
+download").
 
 Since 2026-12-25 the network is cut into squares of a quarter degree (`pipeline.offline_squares`)
 and a map is a named list of them (`offline_maps.json`), so maps overlap and a square two of them
@@ -450,7 +451,7 @@ def square_file(square: str) -> str:
 
 @dataclass(frozen=True)
 class NamedMap:
-    """A map a rider picks by name. docs/OPERATIONS.md, "Maps for no signal", has the rules for a
+    """A map a rider picks by name. docs/OPERATIONS.md, "Fallback maps", has the rules for a
     new one."""
 
     id: str

@@ -16,8 +16,8 @@ roads joined to the home area's: its boxes are the home area's too, so a point i
 any of them is in the home area and a route runs from DC into Virginia.
 
 A joined area's roads are clipped to its outline, not its boxes, so what a point is judged by
-(`inside`) and what the map draws as covered (`area_rings`) is the outline too: a town in a
-box's corner, with no roads on the map, is outside (Allentown beside Philadelphia's area).
+(`inside`) is the outline too: a town in a box's corner, with no roads on the map, is outside
+(Allentown beside Philadelphia's area). The map greys out the land outside (`land_beyond`).
 """
 
 from __future__ import annotations
@@ -25,6 +25,8 @@ from __future__ import annotations
 import json
 import threading
 from collections.abc import Iterable, Sequence
+from functools import lru_cache
+from pathlib import Path
 
 Box = tuple[float, float, float, float]
 
@@ -257,17 +259,15 @@ def polygon_geojson(selected: Iterable[Box] | None = None, outlines: Iterable[di
 
 def outline_geometry(path) -> dict:
     """A joined area's outline file (a GeoJSON Feature, or a bare geometry) as its geometry."""
-    from pathlib import Path
-
     found = json.loads(Path(path).read_text())
     return found.get("geometry", found) if found.get("type") == "Feature" else found
 
 
 def area_rings() -> list[list[list[float]]]:
     """The areas' edges as closed rings of [lon, lat], counter-clockwise, the home area first:
-    what `inside` judges by, so the map greys out what a route would be refused for
-    (`core.api.coverage_geometry`). The home area is the outer edges of its box and the joined
-    areas' outlines together, with no seam between them; a later area is its box."""
+    what `inside` judges by (`core.api.coverage_geometry`). The home area is the outer edges of its
+    box and the joined areas' outlines together, with no seam between them; a later area is its
+    box."""
     rings: list[list[list[float]]] = []
     outlined = _joined_outlines()
     for name, boxes_of in area_boxes().items():
@@ -276,6 +276,61 @@ def area_rings() -> list[list[list[float]]]:
         else:
             rings.extend(union_rings(boxes_of))
     return rings
+
+
+# The land the areas are laid over, by scripts/areas/build_land.py (public domain).
+LAND = Path(__file__).resolve().parents[1] / "core" / "geodata" / "land.geojson"
+# How far past the areas' rectangle land is given, degrees: half a 2,560 px screen at the map's
+# widest zoom, since its edge pans to the middle; past LAND_NEAR a coarser shore will do.
+LAND_FAR, LAND_NEAR = 8.0, 1.0
+LAND_FAR_SIMPLIFY = 0.03
+
+
+def land_beyond() -> dict[str, list]:
+    """What the map greys out: the land outside the areas (`land`, polygons), and the areas' edges
+    where they run over land (`edge`, lines). Open water is neither, so it is drawn as the water it
+    is (the owner, 2026-12-27: "We obviously aren't biking here, but show the water"). Points on it
+    are still judged by `inside`."""
+    rings = area_rings()
+    return _land_beyond(json.dumps(rings), envelope())
+
+
+@lru_cache(maxsize=2)
+def _land_beyond(rings: str, around: Box) -> dict[str, list]:
+    from django.contrib.gis.geos import GEOSGeometry, Polygon
+
+    def view(pad: float) -> Polygon:
+        west, south, east, north = around
+        return Polygon.from_bbox((west - pad, south - pad, east + pad, north + pad))
+
+    land = GEOSGeometry(json.dumps(outline_geometry(LAND))).intersection(view(LAND_FAR))
+    # The two overlap a little and are joined, so no line shows where the coarser shore starts.
+    far = land.difference(view(LAND_NEAR - 0.05)).simplify(LAND_FAR_SIMPLIFY, True)
+    land = land.intersection(view(LAND_NEAR)).union(far)
+    beyond, edge = land, []
+    for ring in json.loads(rings):
+        ground = Polygon(ring)
+        beyond = beyond.difference(ground)
+        edge.extend(_parts(ground.boundary.intersection(land).merged, "LineString"))
+    return {
+        "land": [_rounded(part.coords) for part in _parts(beyond, "Polygon")],
+        "edge": [_rounded(part.coords) for part in edge],
+    }
+
+
+def _parts(geometry, kind: str) -> list:
+    if geometry.geom_type == kind:
+        return [] if geometry.empty else [geometry]
+    if geometry.geom_type.startswith("Multi") or geometry.geom_type == "GeometryCollection":
+        return [part for one in geometry for part in _parts(one, kind)]
+    return []
+
+
+def _rounded(coordinates):
+    """To about 10 m, the outlines' own detail being coarser."""
+    if isinstance(coordinates[0], float):
+        return [round(v, 4) for v in coordinates]
+    return [_rounded(c) for c in coordinates]
 
 
 def union_rings(chosen: Sequence[Box]) -> list[list[list[float]]]:

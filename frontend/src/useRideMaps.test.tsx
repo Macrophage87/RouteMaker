@@ -1,4 +1,4 @@
-// Maps for no signal added by themselves along the rides planned (useRideMaps.ts, lib/regionPack.ts keepAlong): a rider
+// Fallback maps added by themselves along the rides planned (useRideMaps.ts, lib/regionPack.ts keepAlong): a rider
 // with the setting on looks at routes, starts one, and rides; what is on the phone after.
 import { beforeEach, test, type TestContext } from "node:test";
 import assert from "node:assert/strict";

@@ -1,6 +1,6 @@
 /**
  * The one-line summary of the ride settings, for the sidebar's "Ride" button
- * (OWNER-DECISIONS 312, mockup v3): "Everyday · quiet streets · hills up to 8% ·
+ * (OWNER-DECISIONS 312, mockup v3): "Everyday · quiet streets · hills up to 6% ·
  * now". It names the ride type, what the Traffic and Hills sliders are set to,
  * and when; a target distance ("about 20 mi (32.2 km)", miles first), a loop, out and
  * back or "avoid gravel" is added only when it is set. It never
@@ -30,7 +30,7 @@ export function trafficShort(stress: number): string {
 }
 
 /**
- * The hills slider's position, as the slider says it (`hillsWords`, review N1): the grade it sets, "hills up to 8%";
+ * The hills slider's position, as the slider says it (`hillsWords`, review N1): the grade it sets, "hills up to 6%";
  * Mountain Goat's right half, "some extra climbing" or "seeks hills".
  */
 export function hillsShort(hills: number, climbs: boolean): string {
@@ -108,7 +108,7 @@ export function rideSummaryParts(preset: PresetId, dials: Dials, name: (id: Ride
   ];
 }
 
-/** What is shown: "Everyday · quiet streets · hills up to 8% · now". */
+/** What is shown: "Everyday · quiet streets · hills up to 6% · now". */
 export function rideSummary(preset: PresetId, dials: Dials): string {
   return rideSummaryParts(preset, dials).join(" · ");
 }
@@ -120,7 +120,7 @@ export function rideSummarySpoken(preset: PresetId, dials: Dials): string {
 
 /**
  * The Ride settings line's words (edit-route redesign, Stephen 2026-10-18): the summary without the ride type, which
- * has its own button above it ("quiet streets · hills up to 8% · now").
+ * has its own button above it ("quiet streets · hills up to 6% · now").
  */
 export function settingsSummary(preset: PresetId, dials: Dials): string {
   return rideSummaryParts(preset, dials).slice(1).join(" · ");

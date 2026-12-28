@@ -17,6 +17,11 @@ from. The two are read side by side in way order, so memory holds the groups and
 - `to-rate-summary.json`: how many ways, groups and miles by area, and what was left out and why.
 
 The raters work blind: nothing here says a level, the formula's or anyone's rating.
+
+`export_rated` (`--rated`) writes the opposite list, for the rating model to learn from
+(docs/stress/rating-model.md) and never for a rater: `rated-roads.jsonl.gz`, the groups of streets
+our AI raters have rated, each with its `level`. Only their own levels (`RATERS`): never the
+formula's, the owner's, or the model's.
 Read only. The groups' order is the map's; whoever makes the batches shuffles them.
 """
 
@@ -40,6 +45,14 @@ from . import segment_info as si
 
 WAYS, GROUPS, SUMMARY = "ways-to-rate.jsonl.gz", "groups-to-rate.jsonl.gz", "to-rate-summary.json"
 OTHERS = "other-roads.jsonl.gz"
+RATED = "rated-roads.jsonl.gz"
+# The ids of our AI raters' levels: the rating runs' (rate-, rerate-) and the nightly agent's.
+RATERS = ("rate-", "rerate-")
+# The model rates streets only.
+STREETS = frozenset(
+    "motorway motorway_link trunk trunk_link primary primary_link secondary secondary_link "
+    "tertiary tertiary_link unclassified residential living_street road".split()
+)
 METRES_PER_MILE = 1609.344
 
 # The tags the raters were given in the region sweep (2026-11), and later sweeps' additions.
@@ -55,7 +68,7 @@ _COLUMNS = (
     "attr_sources", "stress_adjustment_id", "road_speed_mph", "road_default_speed_mph",
     "road_lanes", "road_lanes_fewer", "road_oneway", "road_urban", "volume_aadt",
     "volume_source", "volume_year", "volume_check", "volume_estimate", "setting_homes",
-    "setting_jobs", "setting_sq_mi",
+    "setting_jobs", "setting_sq_mi", "stress_tier", "stress_half",
 )  # fmt: skip
 
 
@@ -201,6 +214,7 @@ class _Group:
             "ways": self.ways,
             "miles": round(self.metres / METRES_PER_MILE, 2),
             "longest_way_id": self.longest[1],
+            "longest_way_mi": round(self.longest[0] / METRES_PER_MILE, 2),
             "facts": known,
             "tags": tags,
             "count_per_day": {
@@ -223,6 +237,64 @@ def _middle(values: array) -> int | None:
 
 def _dump(value: object) -> str:
     return json.dumps(value, sort_keys=True, separators=(",", ":"), ensure_ascii=False)
+
+
+def _grouped(
+    groups: dict[str, _Group], pieces: list[dict], row: dict, shared: list, tags: dict
+) -> tuple[_Group, float]:
+    """The group of ways alike and near this one, with it added, and the way's length."""
+    lon, lat = float(pieces[0]["lon"]), float(pieces[0]["lat"])
+    size = 0.1 if tags.get("name") or tags.get("ref") else 0.03
+    cell = (round(lon / size), round(lat / size))
+    estimate = si._json(row["volume_estimate"])
+    guess = estimate["aadt"] if estimate else None
+    key = _dump([_dump(shared), cell, band(row["volume_aadt"]), band(guess)])
+    group = groups.get(key)
+    if group is None:
+        group = groups[key] = _Group(f"G{len(groups) + 1:07d}", lon, lat)
+    length = sum(float(p["length_m"] or 0.0) for p in pieces)
+    homes, jobs = _per_sq_mi(row, "setting_homes"), _per_sq_mi(row, "setting_jobs")
+    group.add(int(row["osm_way_id"]), length, row["volume_aadt"], estimate, homes, jobs)
+    return group, length
+
+
+def export_rated(
+    out: Path, areas: Sequence[str], schema: str, pbf: Path, say: Callable[[str], None] = print
+) -> int:
+    """Write the streets our raters have rated, with their levels; returns how many groups. A way
+    whose pieces differ by a level or more is left out: its facts can't say which is meant."""
+    areas = list(dict.fromkeys(areas))
+    out.mkdir(parents=True, exist_ok=True)
+    groups: dict[str, _Group] = {}
+    tagged, at, tags = _tagged(pbf), 0, {}
+    with contextlib.closing(_pieces(schema, boxes_of(areas))) as rows:
+        for seen, pieces in enumerate(_ways(rows), 1):
+            if seen % 1_000_000 == 0:
+                say(f"  {seen:,} ways read, {len(groups):,} groups")
+            if not all((p["stress_adjustment_id"] or "").startswith(RATERS) for p in pieces):
+                continue
+            way, area = int(pieces[0]["osm_way_id"]), _area(pieces[0])
+            while at < way:
+                at, tags = next(tagged, (1 << 63, {}))
+            levels = [p["stress_tier"] + (0.5 if p["stress_half"] else 0) for p in pieces]
+            known_street = at == way and tags["highway"] in STREETS and area in areas
+            if not known_street or max(levels) - min(levels) >= 1:
+                continue
+            row = max(pieces, key=lambda p: float(p["length_m"] or 0.0))
+            level = row["stress_tier"] + (0.5 if row["stress_half"] else 0)
+            _grouped(groups, pieces, row, [area, facts(row, tags), tags, level], tags)
+    if not groups:
+        raise Refused("the map has no street our raters have rated there")
+    part = out / f"{RATED}.part"
+    try:
+        with gzip.open(part, "wt", encoding="utf-8") as lines:
+            for key, group in groups.items():
+                area, known, mine, level = json.loads(json.loads(key)[0])
+                lines.write(_dump(group.line(area, known, mine) | {"level": level}) + "\n")
+        part.replace(out / RATED)
+    finally:
+        part.unlink(missing_ok=True)
+    return len(groups)
 
 
 def export(
@@ -267,21 +339,12 @@ def export(
                     continue
                 untagged += at != way
                 known = facts(row, mine)
-                name = mine.get("name") or mine.get("ref")
                 lon, lat = float(pieces[0]["lon"]), float(pieces[0]["lat"])
-                size = 0.1 if name else 0.03
-                cell = (round(lon / size), round(lat / size))
-                shared = _dump([area, known, mine])
+                before = len(groups)
+                group, length = _grouped(groups, pieces, row, [area, known, mine], mine)
+                count["groups"] += len(groups) - before
                 estimate = si._json(row["volume_estimate"])
-                guess = estimate["aadt"] if estimate else None
-                key = _dump([shared, cell, band(row["volume_aadt"]), band(guess)])
-                group = groups.get(key)
-                if group is None:
-                    group = groups[key] = _Group(f"G{len(groups) + 1:07d}", lon, lat)
-                    count["groups"] += 1
-                length = sum(float(p["length_m"] or 0.0) for p in pieces)
                 homes, jobs = _per_sq_mi(row, "setting_homes"), _per_sq_mi(row, "setting_jobs")
-                group.add(way, length, row["volume_aadt"], estimate, homes, jobs)
                 line = {
                     "osm_way_id": way,
                     "group": group.id,

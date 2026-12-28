@@ -70,6 +70,10 @@ def test_each_category(tags, category):
         {"historic": "memorial", "memorial": "plaque"},
         {"historic": "memorial", "memorial": "bench"},
         {"historic": "memorial", "memorial": "ghost_bike"},  # its own file
+        {  # on the map already, with DC's other stones
+            "historic": "monument",
+            "name": "Southwest No. 4 Boundary Marker of the Original District of Columbia",
+        },
         {"historic": "building"},  # not an attraction
         {"leisure": "garden", "garden:type": "residential"},
         {"leisure": "garden", "garden:type": "community"},

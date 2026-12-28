@@ -15,7 +15,16 @@ import { ridesHidden } from "./lib/nativeShell.ts";
 import { arrivalTrains, requestStationTimes, TIMES_TTL_MS } from "./lib/stationTimes.ts";
 import { boardingNext, type BoardingNext } from "./lib/transitCard.ts";
 
-export function OnBoardCard({ leg, state }: { leg: OnBoardLeg; state: OnBoardState }) {
+export function OnBoardCard({
+  leg,
+  state,
+  stop,
+}: {
+  leg: OnBoardLeg;
+  state: OnBoardState;
+  /** The trip ends at a stop, not at the destination: its name (null: none known), for what the time is to. */
+  stop?: string | null;
+}) {
   const off = leg.stops[leg.stops.length - 1].name;
   // The way, unless it is the stop to get off at ("toward Shady Grove" then "Get off at Shady Grove" says it twice).
   const way = leg.toward && leg.toward !== off ? t("{line} toward {place}", { line: leg.line, place: leg.toward }) : leg.line;
@@ -44,29 +53,43 @@ export function OnBoardCard({ leg, state }: { leg: OnBoardLeg; state: OnBoardSta
           </>
         )}
       </p>
-      {/* The whole trip's end, from the plan's times after the stop (the walk, the ride after the train). */}
-      {left !== null && leg.afterS != null && leg.afterS > 0 && <p className="cue-then onboard-trip-end">{t("Trip ends about {time}", { time: arrivalClock(now, left + leg.afterS) })}</p>}
-      <ol className="onboard-stops" aria-label={t("Stops ahead")}>
-        {rows.map((row, i) => (
-          <Fragment key={`${i}-${row.name}`}>
-            {row.off && hidden > 0 && (
-              <li className="onboard-more">
-                <span aria-hidden="true">…</span>
-                <span className="visually-hidden">{moreStopsText(hidden)}</span>
+      {/* The whole trip's end, from the plan's times after the stop (the walk, the ride after the train); on a trip with
+          stops they go to the next of them, so it is named. */}
+      {left !== null && leg.afterS != null && leg.afterS > 0 && stop !== null && (
+        <p className="cue-then onboard-trip-end">
+          {stop === undefined ? (
+            t("Trip ends about {time}", { time: arrivalClock(now, left + leg.afterS) })
+          ) : (
+            <>
+              {t("To {place}", { place: stop })} · <StopClock seconds={left + leg.afterS} nowMs={now} />
+            </>
+          )}
+        </p>
+      )}
+      {/* With one stop left, the lines above have said it all. */}
+      {rows.length > 1 && (
+        <ol className="onboard-stops" aria-label={t("Stops ahead")}>
+          {rows.map((row, i) => (
+            <Fragment key={`${i}-${row.name}`}>
+              {row.off && hidden > 0 && (
+                <li className="onboard-more">
+                  <span aria-hidden="true">…</span>
+                  <span className="visually-hidden">{moreStopsText(hidden)}</span>
+                </li>
+              )}
+              <li className={row.next ? "onboard-next" : row.off ? "onboard-off" : undefined}>
+                <span className="onboard-name">
+                  {row.name}
+                  {row.next && !row.off && <span className="onboard-mark"> · {t("next")}</span>}
+                  {row.off && <span className="onboard-mark"> · {t("get off")}</span>}
+                </span>
+                {/* Each stop ahead's clock time (Stephen, 2026-11-04: "the etas for each intermediate station"). */}
+                {left !== null && row.index > state.at && <StopClock seconds={onBoardSecondsTo(leg, state, now, row.index) ?? 0} nowMs={now} />}
               </li>
-            )}
-            <li className={row.next ? "onboard-next" : row.off ? "onboard-off" : undefined}>
-              <span className="onboard-name">
-                {row.name}
-                {row.next && !row.off && <span className="onboard-mark"> · {t("next")}</span>}
-                {row.off && <span className="onboard-mark"> · {row.next ? t("next, get off") : t("get off")}</span>}
-              </span>
-              {/* Each stop ahead's clock time (Stephen, 2026-11-04: "the etas for each intermediate station"). */}
-              {left !== null && row.index > state.at && <StopClock seconds={onBoardSecondsTo(leg, state, now, row.index) ?? 0} nowMs={now} />}
-            </li>
-          </Fragment>
-        ))}
-      </ol>
+            </Fragment>
+          ))}
+        </ol>
+      )}
     </div>
   );
 }
@@ -91,20 +114,27 @@ export function BoardingCard({
   leg,
   departure,
   note,
+  into = null,
+  onWay = false,
   onNext,
 }: {
   leg: OnBoardLeg;
   departure: { departs: string; departs_at: string; next?: string | null; next_at?: string | null } | null;
-  /** What comes first, short: "About 4 min into the station by the elevator." */
+  /** What comes first, short: "Dock at Union Station." */
   note?: string | null;
+  /** How long the way in takes, while it lasts. */
+  into?: string | null;
+  /** Still walking there, the walk above: which train or bus and when, the rest of it once there. */
+  onWay?: boolean;
   /** The "Next train" row as shown, for the lock screen's card and the corner window (lib/transitCard.ts). */
   onNext?: (next: BoardingNext | null) => void;
 }) {
   const off = leg.stops[leg.stops.length - 1].name;
   // The minutes to a timed departure, kept current.
-  const [now, setNow] = useState(() => Date.now());
+  const [, setTick] = useState(0);
+  const now = Date.now();
   useEffect(() => {
-    const timer = window.setInterval(() => setNow(Date.now()), 15_000);
+    const timer = window.setInterval(() => setTick((n) => n + 1), 15_000);
     return () => window.clearInterval(timer);
   }, []);
   // The live next trains or buses at the boarding stop, read again every TIMES_TTL_MS while waiting (Stephen,
@@ -147,7 +177,7 @@ export function BoardingCard({
   // The next two trains that make the ride, each named by its line; else the plan's times.
   const shown = boardingNext(leg, departure, live, now);
   const [first, second] = shown.live;
-  const { next, later } = shown;
+  const { next, later, left } = shown;
   const nextKey = shown.first ? `${shown.first.line}|${shown.first.toward ?? ""}|${shown.first.text}` : "";
   useEffect(() => {
     onNext?.(shown.first);
@@ -156,6 +186,7 @@ export function BoardingCard({
   return (
     <div className="boarding">
       {note && <p className="cue-then boarding-note">{note}</p>}
+      {into && !onWay && <p className="cue-then boarding-note">{into}</p>}
       {/* One row per end station, its lines' badges first (Stephen, 2026-11-03: "Like orange/silver new Carrollton,
           blue/silver Downtown Largo"). */}
       <ul className="boarding-trains">
@@ -172,11 +203,25 @@ export function BoardingCard({
         ))}
       </ul>
       <dl className="boarding-rows">
-        {/* The stop or station to board at. */}
-        <dt>{t("From")}</dt>
-        <dd>{leg.stops[0].name}</dd>
-        <dt>{t("Get off")}</dt>
-        <dd>{off}</dd>
+        {/* A bus's or ferry's stop, to check against its sign; gives way to the rack on a small phone's card. */}
+        {!onWay && (leg.bus || leg.ferry) && !leg.rack && (
+          <>
+            <dt>{t("From")}</dt>
+            <dd>{leg.stops[0].name}</dd>
+          </>
+        )}
+        {!onWay && (
+          <>
+            <dt>{t("Get off")}</dt>
+            <dd>{off}</dd>
+          </>
+        )}
+        {left && (
+          <>
+            <dt>{t("May have left")}</dt>
+            <dd>{left}</dd>
+          </>
+        )}
         {first ? (
           <>
             <dt>{leg.bus ? t("Next bus") : t("Next train")}</dt>
@@ -208,7 +253,7 @@ export function BoardingCard({
             )}
           </>
         )}
-        {leg.rack && (
+        {leg.rack && !onWay && (
           <>
             <dt>{t("Bike")}</dt>
             <dd>{t("Front rack")}</dd>

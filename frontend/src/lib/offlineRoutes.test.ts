@@ -130,7 +130,7 @@ test("the storage note: what persist() said, and Safari's seven days for a tab, 
 });
 
 test("the planner's notice for a kept answer, and a removal's sentence", () => {
-  assert.equal(offlineRouteNotice(kept("a"), NOW), "No signal: your route kept on Oct 10. It may be out of date. Plan again with a signal.");
+  assert.equal(offlineRouteNotice(kept("a"), NOW), "Your route kept on Oct 10. It may be out of date. Plan again later.");
   assert.equal(removedSaid("A to B", 0), "Removed A to B. No routes are kept.");
   assert.equal(removedSaid("A to B", 1), "Removed A to B. 1 route is kept.");
   assert.equal(removedSaid("A to B", 3), "Removed A to B. 3 routes are kept.");

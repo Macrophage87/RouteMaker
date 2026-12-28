@@ -265,7 +265,7 @@ def test_a_walk_into_a_station_may_use_a_closed_sidewalk() -> None:
     ]
     result = decide(ways, {20})
     assert result.reasons == {20: "business_sidewalk"}
-    tc.add_station_links(result, ways, [at(0, 0)])
+    tc.add_station_links(result, ways, [at(0, 0)], [])
     assert result.walk_bike == {20} and not result.reasons
 
 

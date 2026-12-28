@@ -238,11 +238,12 @@ test("a run loop planned from its start alone is kept with its one point and off
 test("a trip with stops keeps the stops after it, marked as they were, so Resume still offers Start the next leg", () => {
   const store = memory();
   const marks = new ViaMarks();
-  const stopsLeft = { preset: "transit" as const, points: [marks.named([-77.01, 38.9], "Union Market"), marks.via([-77.02, 38.91]), [-77.03, 38.92] as LonLat] };
+  const stopsLeft = { preset: "transit" as const, stop: 2, points: [marks.named([-77.01, 38.9], "Union Market"), marks.via([-77.02, 38.91]), [-77.03, 38.92] as LonLat] };
   keepLeftRide({ route, points: [[-77, 38.9], [-77.01, 38.9]], loop: false, preset: "transit", dials, fixed: false, wholeTrip: true, stopsLeft }, marks, 0, store);
   const back = new ViaMarks();
   const left = leftRide(back, 0, store)!;
   assert.equal(left.stopsLeft?.preset, "transit");
+  assert.equal(left.stopsLeft?.stop, 2);
   assert.deepEqual(left.stopsLeft?.points, [[-77.01, 38.9], [-77.02, 38.91], [-77.03, 38.92]]);
   assert.equal(back.nameOf(left.stopsLeft!.points[0]), "Union Market");
   assert.equal(back.isVia(left.stopsLeft!.points[1]), true);
