@@ -1778,12 +1778,14 @@ function joinJogs(cues: Cue[]): void {
 function hazardWhat(kind: string): string {
   if (kind === "rails") return t("rails in the road");
   if (kind === "atv") return t("shared with ATVs and dirt bikes");
+  if (kind === "ferry") return t("ferry");
   return t("cobblestones");
 }
 
 function hazardAdvice(kind: string): string {
   if (kind === "rails") return t("Cross them square on, a wheel can drop into the groove.");
   if (kind === "atv") return t("A trail permit may be required.");
+  if (kind === "ferry") return t("Check times, fare and bike rules.");
   return t("Bumpy, and slippery when wet.");
 }
 

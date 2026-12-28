@@ -12712,6 +12712,11 @@ span.route-sketch {
 .maplibregl-popup-content:has(> .card-held)::before {
   content: none;
 }
+/* A held list scrolls as one with its card, not inside it. */
+.card-held > .closure-card-list {
+  max-height: none;
+  overflow: visible;
+}
 .card-held > .station-actions {
   position: sticky;
   bottom: 0;

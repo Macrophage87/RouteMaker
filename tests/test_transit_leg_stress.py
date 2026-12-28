@@ -299,9 +299,11 @@ def test_a_transit_plan_keeps_to_the_router_pools_bound(
     assert response.json()["transit"]["steps"][-1]["stress_spans"]
     assert 1 <= state["most"] <= max(1, bound) + (1 if bound > 1 else 0)
     if bound == 1:
-        assert order == ["line", "line"]  # the later ride, in turn, on the request's thread
+        # The later ride, in turn, on the request's thread; then riding there, listed above the
+        # picked trip, to time it too.
+        assert order == ["line", "line", "line"]
     else:
-        assert sorted(order) == ["later", "line"]
+        assert sorted(order) == ["later", "line", "line"]
 
 
 def test_with_rides_times_each_routed_ride_and_walk() -> None:
