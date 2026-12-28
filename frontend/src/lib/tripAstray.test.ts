@@ -71,6 +71,12 @@ test("asleep past the last stop, in a browser that gives no speed: said by how f
   assert.deepEqual(go(CHANGE, done.state, done.s, [off, { from: at(0, -6000), to: at(0, -8000), ms: 6, s: 333 }], false).said, []);
 });
 
+test("no fix all the way on the last train, then up on the street by bike: not told of the stop as passed", () => {
+  const done = go(CHANGE, waitingAt(CHANGE, 1), 0, [{ from: at(0), to: at(0, -6000), ms: 15, s: 400 }], false);
+  const one = go(CHANGE, { ...done.state, pace: { point: at(-4000), accuracyM: 8, at: T0, ms: 0 } }, done.s, [{ from: at(0, -6430), to: at(0, -6800), ms: 5, s: 74 }], false);
+  assert.deepEqual(one.said, []);
+});
+
 test("the wrong way, or the other line, at a train's speed: the last stop they were at, to go back to; a cyclist going by is not told", () => {
   const wrongWay = go(CHANGE, waitingAt(CHANGE, 0), 0, [{ from: at(-4000), s: 30 }, { from: at(-4000), to: at(-7000), ms: 18, s: 166 }]);
   assert.deepEqual(wrongWay.said, ["You may have passed West. Get off and go back, or plan again."]);

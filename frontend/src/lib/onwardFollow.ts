@@ -117,10 +117,10 @@ function missedStop(parts: readonly OnwardPart[], state: OnwardState, fix: RideF
   return { index, name: stop.name, past };
 }
 
-/** The speed from one good fix to another SPEED_OVER_MS or more on, less what the two may be out by; held till the next such. */
+/** The speed from one good fix to another SPEED_OVER_MS or more on, less what the two may be out by; held till the next such. None over a gap longer than STALE_MS: part of it was the train. */
 function paceStep(was: OnwardState["pace"], { point, accuracyM, at }: RideFix): OnwardState["pace"] {
   if (accuracyM > POOR_FIX_M || (was && at - was.at < SPEED_OVER_MS)) return was;
-  return { point, accuracyM, at, ms: was ? (haversineM(was.point, point) - was.accuracyM - accuracyM) / ((at - was.at) / 1000) : 0 };
+  return { point, accuracyM, at, ms: was && at - was.at <= STALE_MS ? (haversineM(was.point, point) - was.accuracyM - accuracyM) / ((at - was.at) / 1000) : 0 };
 }
 
 /** Whether a rider waiting for a train or bus after another may be on it already, or by its stop: not carried off to its side. */
