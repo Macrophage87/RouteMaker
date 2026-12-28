@@ -57,8 +57,9 @@ export async function answerOrOut<T>(ask: Promise<T>, reachable: () => Promise<b
   const answered = ask.then((value) => ({ value }));
   // Left unread where OUT is given.
   answered.catch(() => undefined);
-  const until = Date.now() + mostMs;
-  while (Date.now() < until) {
+  // Not the page's date: a simulated ride moves it on (sim/simClock.ts).
+  const until = performance.now() + mostMs;
+  while (performance.now() < until) {
     let timer: ReturnType<typeof setTimeout> | undefined;
     const slow = new Promise<null>((resolve) => (timer = setTimeout(() => resolve(null), slowMs)));
     const first = await Promise.race([answered, slow]).finally(() => clearTimeout(timer));

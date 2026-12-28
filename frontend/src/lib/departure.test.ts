@@ -7,6 +7,7 @@ import {
   MILESTONES_S,
   clockOf,
   countdown,
+  departureAheadText,
   departureText,
   labelSide,
   mapLabel,
@@ -202,6 +203,8 @@ test("milestones are said once each at 10, 5 and 2 minutes, and a miss says what
   assert.equal(milestone(305, 299), 300);
   assert.equal(milestone(121, 119), 120);
   assert.equal(milestone(119, 100), null);
+  assert.equal(milestone(700, 40), null, "slept through: ten minutes would be untrue by now");
+  assert.equal(milestone(700, 295), 300);
   assert.equal(plain(milestoneSaid(DEPARTURE, 300)), "MARC 7:42 AM scheduled leaves in 5 minutes.");
   assert.equal(plain(missedSaid(DEPARTURE)), "You may miss the MARC 7:42 AM scheduled. Planning the next departure.");
   // Live times (v0.7) will say so with the same words.
@@ -229,4 +232,10 @@ test("a time the API wrote in English words shows on the phone's own clock, as a
   // Anything else as it came.
   assert.equal(wallClockOf("soon", "en-GB"), "soon");
   assert.equal(wallClockOf("13:05 pm", "en-GB"), "13:05 pm");
+});
+
+test("on the way to a later train, its time alone", () => {
+  assert.equal(plain(departureAheadText(DEPARTURE)), "Then MARC Penn Line 7:42 AM scheduled.");
+  assert.equal(plain(departureAheadText({ ...DEPARTURE, next_at: null })), "Then MARC Penn Line 7:42 AM scheduled. No later one within the hour.");
+  assert.equal(plain(departureAheadText({ ...DEPARTURE, next_at: null, source: "live" })), "Then MARC Penn Line 7:42 AM live.");
 });

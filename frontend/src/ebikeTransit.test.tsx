@@ -138,7 +138,7 @@ test("the trip's rows name the bike at each dock", async () => {
 
 test("Ride says an e-bike at the dock, before the train and after it, and a classic still a classic", () => {
   const trip = rideTripOf(shareTrip("ebike"), TRIP)!;
-  assert.match(approachWords(trip.approach!, null).shown, /^Walk to 4th & E St NW/);
+  assert.match(approachWords(trip.approach!, null).shown, /^Walk to the dock at 4th & E St NW/);
   assert.equal(trip.approach!.reached, "At 4th & E St NW. Take an e-bike.");
   assert.equal(trip.shareDocks!.bike, "ebike");
   assert.equal(rideTripOf(shareTrip("classic"), TRIP)!.approach!.reached, "At 4th & E St NW. Take a classic bike.");

@@ -116,6 +116,7 @@ import { rideLightCorner } from "./lib/lightTimes.ts";
 import { LOCATE_MESSAGES } from "./lib/geolocation.ts";
 import { IosLocationHelp } from "./IosLocationHelp.tsx";
 import {
+  ARRIVE_M,
   POOR_FIX_M,
   offThreshold,
   OFF_SURE_M,
@@ -299,7 +300,7 @@ import { Icon } from "./Icon.tsx";
 import { TOPO_LINES_LABEL, setTopoLines, topoArchive, useTopoLines } from "./lib/topoLines.ts";
 import { TOPO_LINES_ROW_UNAVAILABLE } from "./lib/terrainSection.ts";
 import { DepartureTimer } from "./DepartureTimer.tsx";
-import { clockOf, vehicleName } from "./lib/departure.ts";
+import { clockOf, stationNow, stillAhead, vehicleName } from "./lib/departure.ts";
 import { NextVehicleLine } from "./NextVehicleLine.tsx";
 import type { VehicleMark } from "./lib/nextVehicle.ts";
 import { EASE_AT_END, EASE_NAME, EASE_SAME, EASE_SHOWN, easeFinding, eased, sameLine, type Ease } from "./lib/rideEase.ts";
@@ -313,13 +314,13 @@ import { WeatherLines } from "./WeatherLines.tsx";
 import {
   RIDE_REST,
   RIDE_REST_FINDING,
-  RIDE_REST_HINT,
   approachWords,
   legDials,
   shareBikeOf,
   rodeDirt,
   restAutoReady,
   restFrom,
+  REST_NEAR_M,
   restNear,
   restReadySaid,
   stopReachedSaid,
@@ -329,12 +330,13 @@ import {
   walkLineTurns,
 } from "./lib/rideTrip.ts";
 import { OFF_DOCK_M, WALKED_OFF_M, dockLeaveStep, goneIn, tripRideStart, tripStep, type DockLeave } from "./lib/tripRide.ts";
-import { gpsQuietHere, walkLeft, walkOverdue, onwardActive, onwardResumed, onwardStart, onwardStep, onwardWhere, rideWhere } from "./lib/onwardFollow.ts";
+import { STATION_QUIET_MS, gettingOff, missedNow, missedSaid, onwardFrom, gpsQuietHere, walkLeft, walkOverdue, onwardActive, onwardResumed, onwardStart, onwardStep, onwardWhere, rideWhere } from "./lib/onwardFollow.ts";
 import type { OnwardPart, OnwardState } from "./lib/onward.ts";
 import { arrivalLongPast, awayFromLine, nextStopNow, startsPastTrains, quietly, stationOfParts, stationQuietStart, stationQuietStep, type FromStation } from "./lib/stationQuiet.ts";
 import { carriesOn, trainArrivesAt } from "./lib/carryOn.ts";
-import { OFF_TRAIN_START, offTrainStep, riderSpeed, type OffTrain } from "./lib/offTrain.ts";
-import { lowPowerOnBoard, offLeg, onBoardPath, STALE_MS, type OnBoardPath } from "./lib/onBoard.ts";
+import { OFF_ROUGH_MS, OFF_TRAIN_START, TRAIN_SPEED_MS, clearOfTrack, offForSure, offRule, offTrainStep, type OffTrain } from "./lib/offTrain.ts";
+import { lowPowerOnBoard, onBoardPath, STALE_MS, type OnBoardPath } from "./lib/onBoard.ts";
+import { offLeg } from "./lib/onBoardStep.ts";
 import { BOARDING_MS, TRIP_CHECK_MS } from "./lib/tripCheck.ts";
 import { nextWalkTurn, walkModel, walkTurnLine } from "./lib/walkCues.ts";
 import { METRO_EXITS } from "./lib/railData.ts";
@@ -901,8 +903,10 @@ const NO_DOTS: readonly LonLat[] = [];
 const AHEAD_ICON = { stress: "graph-stress", elevation: "graph-elevation", flow: "graph-flow", corkers: "graph-corkers" } as const;
 const noSearch: DetourDeps["geocode"] = async () => ({ ok: false, status: 0 });
 
-/** How long off the train with the ride after it not started before "press Ride the rest" is said: longer than lib/offTrain.ts takes with rough fixes. Our default. */
+/** How long after a bus's or ferry's stop with no good fix since Ride the rest is offered (a train's: STATION_QUIET_MS): longer than lib/offTrain.ts takes with rough fixes. Our default. */
 const REST_WAIT_SAID_MS = 75_000;
+/** A simulated ride's Next step says a handoff's words come up this shortly before where it lands (our default, unmeasured). */
+const STILL_SAID_MS = 120_000;
 
 export function RideMode({
   route: plannedRoute,
@@ -1134,7 +1138,7 @@ export function RideMode({
   const [trip, setTrip] = useState<RideTrip | null>(() => {
     if (plannedTrip?.docked) {
       const dock = t("Dock at {place}.", { place: plannedTrip.docked });
-      return { ...plannedTrip, finish: { shown: dock, spoken: dock }, ends: dock };
+      return { ...plannedTrip, finish: { shown: dock, spoken: dock }, ends: dock, endsAt: plannedTrip.docked };
     }
     return rebalance && plannedTrip?.approach?.name ? { ...plannedTrip, approach: { ...plannedTrip.approach, reached: dockReachedSaid(plannedTrip.approach.name) } } : plannedTrip;
   });
@@ -1295,7 +1299,14 @@ export function RideMode({
   const restNextRef = useRef(false);
   // Off that train, by the fixes since its stop was reached (lib/offTrain.ts): never while it still moves.
   const offTrainRef = useRef<OffTrain>(OFF_TRAIN_START);
+  // `offSureRef`: and by a halt at its stop, if a bus: the ride after it may start by itself. Without one, the button alone.
+  const offSureRef = useRef(false);
   const [offTrain, setOffTrain] = useState(false);
+  // Clear of the lines between the stops of the bus followed: maybe off it early, maybe on it round a corner, so the button alone.
+  const asideRef = useRef<OffTrain>(OFF_TRAIN_START);
+  const [offAside, setOffAside] = useState(false);
+  // No good fix since that train's stop, for long enough to be up on the street (trainBehind, below).
+  const [offUnseen, setOffUnseen] = useState(false);
   // Near the station the ride came from, or carried past it (lib/stationQuiet.ts): never "off route", nor a new route by
   // itself. `raw`: the ride as each fix left it, off its line or not, behind the quiet one shown (`shown`).
   const stationQuiet = useRef(stationQuietStart(fromStation));
@@ -1540,7 +1551,11 @@ export function RideMode({
   // for SAID_311_MS and held while focused or hovered; it is said through the rider's outputs as well.
   const [toast, setToast] = useState({ text: "", n: 0 });
   const toastTimer = useHoldTimer(SAID_311_MS, () => setToast((t) => ({ text: "", n: t.n })));
-  const showToast = useCallback((text: string) => setToast((t) => ({ text, n: t.n + 1 })), []);
+  // A simulated ride's Next step is riding the way there at once: what comes up on it is neither said nor shown.
+  const skipping = useRef(false);
+  /** The last of a handoff's words that came up on it. */
+  const onTheWay = useRef<{ text: string; at: number } | null>(null);
+  const showToast = useCallback((text: string) => void (skipping.current || setToast((t) => ({ text, n: t.n + 1 }))), []);
   useEffect(() => {
     if (toast.text) toastTimer.timer.start();
     else toastTimer.timer.reset();
@@ -1756,6 +1771,7 @@ export function RideMode({
       // A stop marked done that the line still runs through: ridden past, not arrived at; a turn said with it alone.
       const event = made.cue && markedCue(made.cue) ? made.turn : made;
       if (!event) continue;
+      if (skipping.current && event.cue?.kind === "end" && !event.respoken) onTheWay.current = { text: event.spoken, at: Date.now() };
       rideCueLog.made(event, onward ? null : rideRef.current.progressM, rideRef.current.fix?.accuracyM ?? 0, Date.now());
       const line = modelRef.current;
       const again =
@@ -1787,6 +1803,7 @@ export function RideMode({
   // must do. Not with the voice as well: a screen reader on "voice" heard it twice (review RIDE-10).
   const notify = useCallback((text: string) => {
     if (!text) return;
+    if (skipping.current) return void (onTheWay.current = { text, at: Date.now() });
     announcer.current?.note(text);
     if (prefsRef.current.output === "neither") setPolite((s) => ({ text, count: s.count + 1 }));
   }, []);
@@ -2542,15 +2559,20 @@ export function RideMode({
       const now = Date.now();
       const before = partsBefore();
       const parts = before ?? onwardParts;
-      const state = onwardRef.current ?? onwardStart(parts, now);
-      if (!onwardActive(parts, state)) return;
+      let state = onwardRef.current ?? onwardStart(parts, now);
+      // After the last of them, only to see that the rider was carried past its stop.
+      if (!onwardActive(parts, state) && (before || !fix || !restNextRef.current || offSureRef.current)) return;
       // Opened again well after the train got in, the rider somewhere off its line: they got off while the page was away,
       // so the timetable ends it, not "you may have passed your stop".
-      const riding = parts[state.index];
-      const gotOff = reopened.current && !!state.board && riding?.kind === "transit" && !!fix && fix.accuracyM <= POOR_FIX_M && arrivalLongPast(trainArrivesAt(parts, state), now) && offLeg(riding.leg, fix.point);
-      const out = gotOff
-        ? onwardStep(parts, { ...state, board: { ...state.board!, awayAt: null, resumedAt: undefined } }, now, null, prefsRef.current.verbosity)
-        : onwardStep(parts, state, now, fix, prefsRef.current.verbosity);
+      // One train after another, where the page was away for two.
+      let gotOff = false;
+      for (let i = state.index; i < parts.length; i += 1) {
+        const riding = parts[i];
+        if (!(reopened.current && state.index === i && state.board && riding.kind === "transit" && fix && fix.accuracyM <= POOR_FIX_M && arrivalLongPast(trainArrivesAt(parts, state), now) && offLeg(riding.leg, fix.point))) break;
+        state = onwardStep(parts, { ...state, board: { ...state.board, awayAt: null, resumedAt: undefined } }, now, null, prefsRef.current.verbosity).state;
+        gotOff = true;
+      }
+      const out = gotOff ? { state: { ...state, getOff: null }, events: [], said: [], missed: undefined } : onwardStep(parts, state, now, fix, prefsRef.current.verbosity, offTrainRef.current.halted === "no");
       // A part ended: the stay at the end counts from here, not from the platform (no fix may come underground).
       // And a turn still waiting to be said was the ended part's.
       if (out.state.index !== state.index) {
@@ -2567,6 +2589,7 @@ export function RideMode({
       const next = parts[out.state.index];
       const longPast = reopened.current && !!state.board && next?.kind !== "transit" && arrivalLongPast(trainArrivesAt(parts, state), now);
       if (fix && fix.accuracyM <= POOR_FIX_M) reopened.current = false;
+      if (longPast) out.state.getOff = null;
       const lines = longPast
         ? []
         : out.said
@@ -2575,19 +2598,16 @@ export function RideMode({
       // One note with what comes next, as a later note would take its place: off the train, the way out of the station,
       // the next part's words, and before the line with no walk to follow, what is left to do.
       const exit = out.state.index !== state.index ? exitOf(parts, out.state.index) : null;
-      if (exit && !longPast) lines.splice(state.board ? 1 : 0, 0, exit);
+      if (exit && !longPast && (!state.board || out.state.getOff)) lines.splice(state.board ? 1 : 0, 0, exit);
       if (before && approach && state.board && !onwardActive(before, out.state)) lines.push(approach.extra);
-      if (!before && wayOut && !longPast && state.board && !onwardActive(parts, out.state)) lines.push(wayOut);
-      // The stop to get off missed: shown as well as said.
-      if (out.missed) {
-        lines.push(out.missed);
-        showToast(out.missed);
-      }
+      if (!before && wayOut && !longPast && state.board && out.state.getOff && !onwardActive(parts, out.state)) lines.push(wayOut);
+      // The stop to get off missed: on the card too, while it holds (missedNow).
+      if (out.missed) lines.push(out.missed);
       if (lines.length > 0) notify(lines.join(" "));
       // One long buzz with "Next stop", for a phone in a pocket: a turn's own (`deliver`), so it follows the same choices.
       if (nextStopNow(state, out.state) && prefsRef.current.output !== "neither") rideBuzz("left");
     },
-    [onwardParts, partsBefore, approach, exitOf, midStop, wayOut, say, notify, showToast],
+    [onwardParts, partsBefore, approach, exitOf, midStop, wayOut, say, notify],
   );
   const onFix = useCallback(
     // `beat`: the app's heartbeat (lib/ridePause.ts heartbeatFix), the last fix again with the time now while a stopped
@@ -2685,6 +2705,7 @@ export function RideMode({
         return;
       }
       if (toStartAsking.current) {
+        if (fix.accuracyM <= POOR_FIX_M) tripRef.current.lastGood = { point: fix.point, at: fix.at };
         const held = { ...rideRef.current, fix };
         rideRef.current = held;
         setRide(held);
@@ -2749,6 +2770,8 @@ export function RideMode({
         // Kept with the ride at once: a page reloaded before the next re-plan still re-plans on dirt (R2-5).
         if (!trip && keepLeft) keepLeftRideReplans(rideReplans(loopRide, blockedRef.current, true, dirtClosed.current, mtbDone.current));
       }
+      // Opened again at the stop this leg goes to: reached, though a first fix by a line's end is no arrival elsewhere (navigate.ts).
+      if (midStop && !plan.current.loop && (out.state.fromM ?? 0) > modelRef.current.lengthM - ARRIVE_M) out.state = { ...out.state, fromM: 0 };
       const wasUnsure = rideRef.current.unsure === true;
       rideRef.current = out.state;
       setRide(out.state);
@@ -2829,12 +2852,22 @@ export function RideMode({
       say(out.events);
       // Arrived at the line's end: the walk or the transit after it, followed from here (lib/onward.ts), once the end is said.
       if (out.state.arrived && onwardParts.length > 0) followOnward(fix);
-      const trainBehind = onwardRef.current !== null && !onwardParts.slice(onwardRef.current.index).some((p) => p.kind === "transit");
-      if (trip?.rest && trainBehind) {
-        const train = onwardParts.filter((p) => p.kind === "transit").at(-1);
-        const most = train?.kind === "transit" ? riderSpeed(isRailPart(train), train.leg.track ?? null, train.leg.stops[train.leg.stops.length - 1].point, fix) : undefined;
-        offTrainRef.current = offTrainStep(offTrainRef.current, fix, restNear(trip.rest, fix.point, true), most);
-        setOffTrain(offTrainRef.current.off);
+      const trains = onwardParts.flatMap((p) => (p.kind === "transit" ? [p] : []));
+      const train = trains.at(-1);
+      if (trip?.rest && train && onwardRef.current !== null) {
+        const trainBehind = onwardRef.current.index > onwardParts.lastIndexOf(train);
+        const near = trainBehind && restNear(trip.rest, fix.point, true);
+        // Away from the stop, or from every train and bus still to come (not taken): off them by a rider's pace for longer.
+        const early = onwardRef.current.clearSince != null && onwardParts[onwardRef.current.index]?.kind === "transit";
+        const away = trainBehind || early || offTrainRef.current.off || trains.every((p) => offLeg(p.leg, fix.point));
+        const rule = near ? offRule(train.leg, fix, offTrainRef.current) : { most: TRAIN_SPEED_MS, forMs: OFF_ROUGH_MS };
+        offTrainRef.current = offTrainStep(offTrainRef.current, fix, near || away, rule);
+        offSureRef.current = offForSure(train.leg, offTrainRef.current);
+        setOffTrain(offSureRef.current);
+        const bus = onwardRef.current.board?.boardedAt != null ? onwardParts[onwardRef.current.index] : null;
+        const lines = bus?.kind === "transit" && bus.leg.bus ? (bus.leg.track ?? bus.leg.stops.map((stop) => stop.point)) : null;
+        asideRef.current = offTrainStep(asideRef.current, fix, lines !== null && (asideRef.current.off || clearOfTrack(lines, fix)), { most: TRAIN_SPEED_MS, forMs: OFF_ROUGH_MS });
+        setOffAside(asideRef.current.off || offTrainRef.current.off);
       }
       // Turned round as asked: the next U-turn re-route counts from one again.
       uturns.current = uturnStep(uturns.current, { kind: "along", onUTurnRoute: uturnRoute.current === routeRef.current, off: out.state.off, progressM: out.state.progressM, turnsAtM: routeRef.current?.turns_at_m }).state;
@@ -2957,24 +2990,47 @@ export function RideMode({
     ));
   }, [env, notify, pausedFixes]);
 
-  // A simulated ride goes along this ride's line, a re-route's too. Its Next turn places the ride there afresh, as on a new
-  // line: never off route for the way skipped, and nothing about it left waiting to be said.
-  useEffect(() => sim?.follow(model), [sim, model]);
+  // A simulated ride goes along this ride's trip, a re-route's line too (sim/simTrip.ts). Its Next step gives the fixes and
+  // the time of the way there in one go: nothing is said of it but what was last said just before, and the line's place
+  // there is taken afresh, as on a new line, so its next turn is said again and nothing about the way is left waiting.
+  const simRide = useRef({});
+  useEffect(() => sim?.follow({ of: simRide.current, model, trip, steps: plannedRoute.transit?.steps ?? [], run: plannedRoute.preset === "run" }), [sim, model, trip, plannedRoute]);
+  useEffect(() => sim?.hold(docking !== null), [sim, docking]);
   useEffect(() => {
     if (!sim) return;
-    sim.onJump = (atM, fix) => {
-      announcer.current?.drop();
-      // The gap kept between cues starts afresh too: the way between was not ridden.
-      announcer.current = new Announcer(deliver);
-      rideVoice.stop();
-      replanTicket.current += 1;
-      setReplanning(false);
-      setReplanNote("");
-      statsRef.current = statsPause(statsRef.current);
-      paceRef.current = { ...paceRef.current, haltS: 0, last: null };
-      const fresh: RideState = { ...startState(), fix, goodFix: fix, goodAt: fix.at, progressM: atM, fromM: 0, speedMs: fix.speedMs ?? 0 };
-      rideRef.current = fresh;
-      setRide(fresh);
+    sim.hooks = {
+      skip: () => {
+        skipping.current = true;
+        onTheWay.current = null;
+        announcer.current?.drop();
+        announcer.current = new Announcer(() => undefined);
+      },
+      tick: (now) => everyTick.current(now),
+      land: (atM, fix) => {
+        skipping.current = false;
+        setToast((t) => ({ text: "", n: t.n }));
+        announcer.current?.drop();
+        // The gap kept between cues starts afresh too.
+        announcer.current = new Announcer(deliver);
+        rideVoice.stop();
+        const { walking: onWalk, atDock: byDock, walk } = tripRef.current;
+        if (walk) tripRef.current.walk = { ...walk, said: {} };
+        if (onwardRef.current?.walk) onwardRef.current = { ...onwardRef.current, walk: { ...onwardRef.current.walk, said: {} } };
+        if (atM === null || onWalk || byDock || rideRef.current.arrived) {
+          // A handoff's own words, come up just before: "Get off here" is for the place they are in now.
+          const last = onTheWay.current;
+          if (last && Date.now() - last.at <= STILL_SAID_MS) notify(last.text);
+          return;
+        }
+        replanTicket.current += 1;
+        setReplanning(false);
+        setReplanNote("");
+        statsRef.current = statsPause(statsRef.current);
+        paceRef.current = { ...paceRef.current, haltS: 0, last: null };
+        const fresh: RideState = { ...startState(), fix, goodFix: fix, goodAt: fix.at, progressM: atM, fromM: 0, speedMs: fix.speedMs ?? 0 };
+        rideRef.current = fresh;
+        setRide(fresh);
+      },
     };
     // Its window has had no press of its own yet, and a browser speaks only after one: unlocked by the first.
     const unlock = () => window.speechSynthesis?.speaking || window.speechSynthesis?.pending || primeRideVoice(prefsRef.current);
@@ -2982,10 +3038,10 @@ export function RideMode({
     const off = new AbortController();
     for (const press of presses) window.addEventListener(press, () => { off.abort(); unlock(); }, { signal: off.signal });
     return () => {
-      sim.onJump = null;
+      sim.hooks = null;
       off.abort();
     };
-  }, [sim, deliver]);
+  }, [sim, deliver, notify]);
 
   useEffect(() => {
     ended.current = false;
@@ -3036,7 +3092,9 @@ export function RideMode({
           return;
         }
         void wake.again().then(noteWake);
-        if (stopWatch.current) sayWhereNext.current = true;
+        // Location was blocked, and may be allowed by now.
+        if (!stopWatch.current) startWatch();
+        else sayWhereNext.current = true;
       }
     };
     document.addEventListener("visibilitychange", onVisibility);
@@ -3044,7 +3102,7 @@ export function RideMode({
       window.clearTimeout(timer);
       document.removeEventListener("visibilitychange", onVisibility);
     };
-  }, [wake, notify, noteWake, sim]);
+  }, [wake, notify, noteWake, sim, startWatch]);
 
   // A ride is never ended by arriving (the owner, 2026-11-01: battery audit): stayed within STAY_M of one place for
   // STAY_MS once arrived, the ride pauses as a long hide pauses it (the watch stopped, the screen lock let go, Resume
@@ -3069,13 +3127,23 @@ export function RideMode({
     // clock and the turn list's are kept here, up to STILL_MS after the last good fix (lib/gpsStill.ts).
     if (stillRef.current && stillAt.current && now - stillAt.current.at <= STILL_MS) gpsWeak.current = { goodAt: now, weak: false };
     // GPS gone near the station: in it by now, and the train is followed (lib/tripRide.ts goneIn).
-    const inside = toStartAsking.current || lastLegAsking.current ? null : goneIn(modelRef.current, trip, { ...tripRef.current, ride: rideRef.current }, gpsWeak.current.goodAt, now);
+    const inside = lastLegAsking.current ? null : goneIn(modelRef.current, trip, { ...tripRef.current, ride: rideRef.current }, gpsWeak.current.goodAt, now);
     if (inside) {
+      // Go to the start or Join from here, unanswered, or its way still being planned: they are past it.
+      if (toStartAsking.current) {
+        toStartAsking.current = false;
+        startAskAt.current = null;
+        setStartAsk(false);
+        replanTicket.current += 1;
+        setReplanning(false);
+      }
       rideRef.current = inside.ride;
-      tripRef.current = { ...tripRef.current, ride: inside.ride };
+      tripRef.current = { ...tripRef.current, ride: inside.ride, walking: false };
+      setWalking(false);
       setRide(inside.ride);
       say(inside.events);
       setGps("");
+      if (inside.index > 0) onwardRef.current = onwardFrom(onwardParts, inside.index, now);
       followOnward(null);
     }
     // After the line, the clock moves things on when no fix comes: the train's stops by the timetable, a walk not
@@ -3430,8 +3498,9 @@ export function RideMode({
   // button functionality"): the map follows the rider again, and the answer is said and shown.
   const findMe = useCallback(() => {
     onFollow(true);
+    if (!stopWatch.current && !pausedRef.current) startWatch();
     askWhere();
-  }, [askWhere, onFollow]);
+  }, [askWhere, onFollow, startWatch]);
   // The Large text button (the owner, 2026-10-20), the same choice as Settings' switch. The change is said as an answer,
   // as Where am I? is, since a pressed state's change is not always read out.
   const cycleText = useCallback(() => {
@@ -3445,10 +3514,12 @@ export function RideMode({
   // Ride the rest (lib/rideTrip.ts): offered near or past the stop where the transit ends, said once as it
   // shows; the press is answered as Re-plan from here's is, and a new ride replaces this one.
   const rest = trip?.rest ?? null;
-  const restShown = !!rest && !!onRideRest && !walking && restNear(rest, ride.fix?.point ?? null, ride.arrived);
   const restSaid = useRef(false);
   // Off the train, the ride after it starts by itself (restAuto, below): no "press Ride the rest" to say then.
-  const restNext = !!rest && !!onRideRest && onwardParts.some((p) => p.kind === "transit");
+  const lastTrain = onwardParts.map((p) => p.kind).lastIndexOf("transit");
+  const restNext = !!rest && !!onRideRest && lastTrain >= 0;
+  // Never with a train or bus followed still to take or to get off: a press then dropped its stop, or the way out.
+  const restShown = !!rest && !!onRideRest && !walking && (restNext ? offTrain || offAside || offUnseen : restNear(rest, ride.fix?.point ?? null, ride.arrived));
   restNextRef.current = restNext;
   // The automatic start said why it could not (no route, closures held, too long): Done and the button are back.
   const [restFailed, setRestFailed] = useState(false);
@@ -3458,6 +3529,8 @@ export function RideMode({
     notify(restReadySaid(rest));
   }, [restShown, rest, notify, restNext]);
   const restBusy = useRef(false);
+  // Why the ride after the train, or the next leg, did not start: on the card till it is asked for again.
+  const [planFailed, setPlanFailed] = useState<string | null>(null);
   // The request never got through: asked again as the signal returns (below), the button there meanwhile.
   const [restWaits, setRestWaits] = useState(false);
   // `again`: that second try, which says only what is new.
@@ -3474,13 +3547,17 @@ export function RideMode({
       return;
     }
     restBusy.current = true;
-    if (!again) answer(RIDE_REST_FINDING);
+    if (!again) {
+      setPlanFailed(null);
+      answer(RIDE_REST_FINDING);
+    }
     // The last good fix, kept after arrival (the line's goodFix stops at the drop-off), while fresh.
     void onRideRest(restFrom(tripRef.current.lastGood, Date.now())).then((told) => {
       const waits = typeof told === "object" && told !== null;
       const said = waits ? told.said : told;
       restBusy.current = false;
       setRestFailed(!!said);
+      setPlanFailed(said);
       setRestWaits(waits);
       if (said && !ended.current && !(again && waits)) answer(said);
     });
@@ -3495,8 +3572,10 @@ export function RideMode({
       return;
     }
     nextLegBusy.current = true;
+    setPlanFailed(null);
     void onNextLeg(restFrom(tripRef.current.lastGood, Date.now())).then((said) => {
       nextLegBusy.current = false;
+      setPlanFailed(said);
       if (said && !ended.current) answer(said);
     });
   };
@@ -3539,7 +3618,7 @@ export function RideMode({
       setReplanning(false);
       setReplanNote("");
       const dock = t("Dock at {place}.", { place: choice.name });
-      setTrip((was) => (was ? { ...was, finish: { shown: dock, spoken: dock }, ends: dock, docked: choice.name } : was));
+      setTrip((was) => (was ? { ...was, finish: { shown: dock, spoken: dock }, ends: dock, endsAt: choice.name, docked: choice.name } : was));
       dockChosen.current = choice.name;
       // Kept with the trip left going, so a reload rides on to this dock (lib/rideResume.ts).
       if (keepLeft) keepLeftRideDocked({ name: choice.name, route: found ?? routeRef.current, points });
@@ -4256,16 +4335,26 @@ export function RideMode({
     const on = walkOnTo(trip, was);
     const points: LonLat[] = [here, place.point];
     const walksOn = haversineM(place.point, on.at) > DOCKED_M;
-    const [asked, walkRoute] = await Promise.all([
-      answerOrOut(askRoute(points, rideRef.current.goodFix?.headingDeg ?? null, false)),
-      walksOn ? answerOrOut(askWalkOn(place.point, on.at, dialsRef.current)) : null,
-    ]).catch(() => [OUT, OUT] as const);
+    const shut = blockedRef.current;
+    const asking = Promise.all([
+      askRoute(points, rideRef.current.goodFix?.headingDeg ?? null, false),
+      walksOn ? askWalkOn(place.point, on.at, dialsRef.current) : null,
+    ]);
+    let [asked, walkRoute]: Awaited<typeof asking> | [typeof OUT, typeof OUT] = await answerOrOut(asking).then((both) => (both === OUT ? [OUT, OUT] : both), () => [OUT, OUT]);
     // Our server out of reach: both found on the phone.
     const isOut = (r: typeof asked | null) => r === OUT || (r !== null && !r.ok && plannerOut(r.error));
     const out = isOut(asked) || isOut(walkRoute);
-    const phone = out ? await dockedOffline(here, place.point, walksOn ? on.at : null, preset, trip.shareDocks!.bike).finally(releaseOfflinePack) : null;
+    const onPhone = out ? await dockedOffline(here, place.point, walksOn ? on.at : null, preset, trip.shareDocks!.bike).finally(releaseOfflinePack) : null;
+    // The phone's router knows no closed roads: its way is not taken along one.
+    const shutRoads = [...blockedRef.current, ...suddenClosed.current];
+    const phone = onPhone && closedUntil(modelOf(onPhone.route, points), shutRoads, 0, Infinity) === -Infinity ? onPhone : null;
+    // Nothing on the phone: a slow answer is still waited for (App.tsx newPickup does the same).
+    if (!phone && asked === OUT) [asked, walkRoute] = await asking.catch(() => [OUT, OUT] as [typeof OUT, typeof OUT]);
     const found = phone ?? (asked !== OUT && asked.ok ? asked : null);
-    if (ended.current || !found) return false;
+    if (ended.current) return false;
+    // A road marked closed while this was asked: asked again round it, from where the rider is now.
+    if (blockedRef.current !== shut) return endAtDock(rideRef.current.goodFix?.point ?? here, place);
+    if (!found) return false;
     const walk = phone ? phone.walk && walkOnOf(phone.walk, on.to) : walkRoute && walkRoute !== OUT && walkRoute.ok ? walkOnFrom(walkRoute.route, on.to) : null;
     if (walksOn && !walk) return false;
     // A re-plan under way is for the full dock: its answer is dropped (the ticket), as chooseDock drops one.
@@ -4472,9 +4561,15 @@ export function RideMode({
     if (watchOnBoard.current === null || watchOnBoard.current === lowPower) return;
     startWatch();
   }, [lowPower, startWatch]);
+  // "Get off here", first on the card till the rider is off (`offTrain`: with only a ride after it, by the fixes since).
+  // A stop missed takes its place, till the rider is back at it or off.
+  const missedHere = following ? missedNow(onward) : null;
+  const getOff = !following || (onwardDone && offTrain) ? null : missedHere ? [missedSaid(missedHere)] : gettingOff(followed, onward, Date.now());
   const onwardWalkLine = onwardPart?.kind === "walk" ? walkTurnLine(onwardPart.model, onward?.walk ?? null) : null;
   // On a train or bus after the dock: off the bike however fast it goes.
   if (arrived && !before && !offBike && followed.slice(0, partIndex + 1).some((p, i) => p.kind === "transit" && (i < partIndex || onward?.board?.boardedAt != null))) setOffBike(true);
+  // Past the line's end words: a later part, or the walk on from the dock once the rider has left it.
+  const walkingOn = partIndex > 0 || (shareBike && !before && offBike);
   // Off a train, the exit to take until the walk is under way (EXIT_SHOWN_M along it, or no place on it yet).
   const onwardExit = onwardPart?.kind === "walk" ? exitOf(followed, partIndex) : null;
   const exitShown = !!onwardExit && ((onward?.walk?.progressM ?? null) === null || (onward?.walk?.progressM ?? 0) < EXIT_SHOWN_M);
@@ -4491,6 +4586,8 @@ export function RideMode({
     if (over && keepLeft) keepLeftRideStation(null);
   }, [over, keepLeft]);
   const atMidStop = midStop && ride.arrived && !before && (onwardParts.length === 0 || onwardDone);
+  // Nothing left to ride or walk: Done in place of End ride's slide. (A plain ride's walk on from its end is past it.)
+  const allDone = ride.arrived && !tripGoesOn && !atMidStop && !rest && (onwardParts.length === 0 || onwardDone || !!trip?.asPlanned);
   // A Rebalance Ride ends as the rider docks (Stephen, 2026-11-07: "When you dock, the ride ends, and you get a ride end
   // screen"): arrived at the dock, the summary comes up by itself, with Do another trip and Keep riding should it be early.
   useEffect(() => {
@@ -4505,6 +4602,8 @@ export function RideMode({
   // (Begun at the last station, any fresh fix will do: that train is behind the rider wherever they go.)
   const lastGood = tripRef.current.lastGood ?? null;
   const restReady = !!rest && (lastLeg ? restFrom(lastGood, Date.now()) !== null : offTrain && restAutoReady(rest, lastGood, Date.now()));
+  // Pressed by hand (a bus not seen to halt), it is asked again as well.
+  const restAgain = restReady || (!!rest && offAside && restAutoReady(rest, lastGood, Date.now()));
   useEffect(() => {
     // Only after a train followed stop by stop: walks timed out back to back are no sign the rider is off it.
     if (!onwardDone || !restNext || !restReady || restAuto.current || ended.current) return;
@@ -4529,20 +4628,29 @@ export function RideMode({
   }, [restWaits]);
   useEffect(() => {
     // From where the rider is, so not before a fresh fix there.
-    if (!restWaits || !signalBack || !restReady || !(onwardDone || lastLeg) || restBusy.current || ended.current) return;
+    if (!restWaits || !signalBack || !restAgain || !(onwardDone || lastLeg) || restBusy.current || ended.current) return;
     setSignalBack(false);
     rideTheRest(true);
-  }, [restWaits, signalBack, restReady, lastLeg]); // eslint-disable-line react-hooks/exhaustive-deps -- once for each return of the signal
-  // Off the train with no good fix there yet: after a while, "press Ride the rest" is said once, as off a plain ride.
+  }, [restWaits, signalBack, restAgain, lastLeg]); // eslint-disable-line react-hooks/exhaustive-deps -- once for each return of the signal
+  // The last train's stop behind and no good fix since: after long enough to be up on the street, the button.
+  const trainBehind = restNext && !before && onwardIndex > lastTrain;
   useEffect(() => {
-    if (!onwardDone || !restNext || restReady || !rest || restAuto.current || restSaid.current) return;
-    const timer = window.setTimeout(() => {
-      if (restAuto.current || restSaid.current || ended.current) return;
-      restSaid.current = true;
-      notify(restReadySaid(rest));
-    }, REST_WAIT_SAID_MS);
-    return () => window.clearTimeout(timer);
-  }, [onwardDone, restNext, restReady, rest, notify]);
+    if (!trainBehind || offUnseen) return;
+    const since = Date.now();
+    const waitMs = isRailPart(onwardParts[lastTrain]) ? STATION_QUIET_MS : REST_WAIT_SAID_MS;
+    const timer = window.setInterval(() => {
+      if (Date.now() - Math.max(since, tripRef.current.lastGood?.at ?? 0) >= waitMs) setOffUnseen(true);
+    }, 5000);
+    return () => window.clearInterval(timer);
+  }, [trainBehind, offUnseen, onwardParts, lastTrain]);
+  // The button shows and the ride does not start by itself there: "press Ride the rest", once.
+  const restPress = trainBehind && onwardDone && restShown && !restReady;
+  useEffect(() => {
+    if (!restPress || !rest || restAuto.current || restSaid.current || ended.current) return;
+    restSaid.current = true;
+    const at = restFrom(tripRef.current.lastGood, Date.now());
+    notify(restReadySaid(rest, !!at && !!rest.alight && haversineM(at, rest.alight) <= REST_NEAR_M));
+  }, [restPress, rest, notify]);
   // Still to board the first transit after the line (its departure and where its next train is are shown till then).
   const firstTransit = onwardParts.findIndex((p) => p.kind === "transit");
   const lineBoard = before ? null : onward?.board;
@@ -4560,10 +4668,16 @@ export function RideMode({
   // The plan's timed departure, only where it is this boarding's (a later MARC's is not the Metro's next train).
   const firstRidden = onwardParts.find((p) => p.kind === "transit");
   const timedFirst = !following && !walking && trip?.departure && firstRidden?.kind === "transit" && firstRidden.step === trip.departure.step ? trip.departure : null;
+  // Gone by, it is the one after, never the one that left.
+  const firstLeft = !!timedFirst && !stillAhead(Date.parse(timedFirst.departs_at), stationNow(Date.now()));
+  const timedFirstAt = !timedFirst ? null : firstLeft ? (timedFirst.next_at ?? null) : timedFirst.departs_at;
   const boardingDeparture = trip?.departure && boardingPart?.step === trip.departure.step ? trip.departure : null;
   // Counted down there, and from the line's end on where it is a later train's.
   const departureAhead = trip?.departure && !before && toBoard && firstTransitPart?.kind === "transit" && trip.departure.step > (firstTransitPart.step ?? Infinity) ? trip.departure : null;
   const timed = boardingDeparture ?? departureAhead;
+  const boardingNote = (before ? trip?.approach?.lock : trip?.boardingNote) ?? null;
+  // The way into the station, while the plan has the rider still on it.
+  const into = onwardPart?.kind === "transit" && onwardPart.into && Date.now() - (onward?.since ?? Date.now()) < onwardPart.into.seconds * 1000 ? onwardPart.into.text : null;
   const seenHere = Date.now() - (tripRef.current.lastGood?.at ?? 0) < STALE_MS;
   const boardingSince = onwardIndex === firstTransit ? (lineBoard?.since ?? null) : null;
   const tripCheckGate = useRef({ open: tripCheckOpen, boardingSince, waitS: firstTransitPart?.kind === "transit" ? firstTransitPart.leg.waitS : 0 });
@@ -4691,6 +4805,13 @@ export function RideMode({
     };
   }, [dockLeg, shareDocks, dockLook, notify, showToast]);
   const destinationName = ride.arrived && !plan.current.loop ? (stopName?.(plan.current.points[plan.current.points.length - 1]) ?? null) : null;
+  // At a stop on the way, never "Arrived" alone: the trip goes on from it.
+  const arrivedHere = atMidStop && !destinationName ? t("You have reached your stop.") : arrivedShown(destinationName);
+  // A trip with stops ends at the next of them: its name (null: none known), for what the times are to.
+  const stopAhead = onNextLeg ? (stopName?.(plan.current.points[plan.current.points.length - 1]) ?? null) : undefined;
+  // What the line's end is, where the trip goes on from there: the station, the dock, the stop.
+  // With the walk on from the drop-off dock counted in, it is the trip's end.
+  const lineEnd = (togo === lineTogo ? trip?.endsAt : null) ?? stopAhead ?? null;
   // The distance's metric in brackets a size smaller, so the line stays one line with large text.
   // A re-route's U-turn is now: no distance (it is at the line's start, behind the rider). One further along has its distance.
   // No distance on a U-turn at the start or a turn that seems ridden past: both are behind the rider.
@@ -4777,6 +4898,13 @@ export function RideMode({
       if (fitsAll()) return;
       card.classList.add("cue-crowded");
       words();
+      // Last, rather than cut the street or a button under the turn: a smaller arrow and distance.
+      if (fitsAll()) return;
+      const smaller = largest((k) => {
+        set("--cue-fit-d", k);
+        return fitsAll();
+      });
+      set("--cue-fit-d", Math.min(distance, smaller));
     };
     fit();
     // Fitted again, once a frame at most, when the screen or the top row changes size, when a line comes or goes in the
@@ -4975,7 +5103,11 @@ export function RideMode({
   }, [transitShown]);
   // A turn that seems ridden past stays on it, as on the ride's own card, not the turn after.
   const missedAt = ride.missed === undefined ? null : (model.cues.find((c) => c.index === ride.missed)?.atM ?? 0) - 2;
+  const getOffLine = getOff?.join(" ") ?? null;
+  const offPart = getOff ? followed[missedHere?.index ?? partIndex - 1] : null;
+  const getOffArrow = offPart?.kind === "transit" && offPart.leg.bus ? ("bus" as const) : ("train" as const);
   const cardNow = useMemo(() => {
+    if (getOffLine) return { ...noteCard(getOffLine), arrow: getOffArrow };
     if (arrived || onwardPart) return transitTurnCard(followed, onward, boardingLeg ? { leg: boardingLeg, next: boardingShown } : null, cardClock, before ? model.lengthM : (trip?.rest?.metres ?? null));
     const note = offNote ?? askNote;
     // Just off the train, not placed on the ride's line yet: the station still (lib/transitCard.ts stationCard).
@@ -4983,7 +5115,7 @@ export function RideMode({
     // Weak GPS: the card counts down from where the ride is reckoned to be (estimateStep), as the voice does.
     return note ? noteCard(note) : turnCard(model, missedAt ?? (progress !== null && ride.toStartM !== undefined ? progress - ride.toStartM : cardAtM(model, progress, estNow)));
     // eslint-disable-next-line react-hooks/exhaustive-deps -- unitsNow: the card's distance follows the units
-  }, [model, progress, estNow, missedAt, ride.toStartM, arrived, unitsNow, offNote, askNote, followed, onwardPart, onward, boardingLeg, boardingShown, cardClock, trip, before, fromStation]);
+  }, [model, progress, estNow, missedAt, ride.toStartM, arrived, unitsNow, offNote, askNote, followed, onwardPart, onward, boardingLeg, boardingShown, cardClock, trip, before, fromStation, getOffLine, getOffArrow]);
   useEffect(() => {
     showTurnCard(cardNow);
   }, [cardNow]);
@@ -5161,8 +5293,7 @@ export function RideMode({
     [riderDots, model, ridersAt === null ? null : Math.round(ridersAt / 200)],
   );
   const aheadShown = aheadAt !== null;
-  // Off the train but no fresh fix there yet (under ground, or off at another stop): the button, for a press.
-  const restOffered = restShown || lastLeg || (onwardDone && restNext);
+  const restOffered = restShown || lastLeg || restFailed;
   const sheetShown = notesShown || restOffered || aheadShown || !!sim;
   // The map's scales and credits sit at the bottom of the screen in a ride (the owner, 2026-10-17: "on the bottom
   // of the page in a ride"), just above the bottom panel while it shows (styles.css --ride-sheet-h).
@@ -5361,7 +5492,7 @@ export function RideMode({
             {/* Once arrived, a filled Done (the UI review, 2026-10-28): the ride is over, so it reads as the next step,
                 not a warning; its name says it ends the ride. */}
             {/* At a stop with a leg to come, "Start the next leg" is the next step: ending stays a slide. */}
-            {ride.arrived && !tripGoesOn && !atMidStop ? (
+            {allDone ? (
               <button type="button" className="primary ride-end ride-done" onClick={end}>
                 <Icon name="check" size={22} />
                 {RIDE_DONE_TEXT}
@@ -5422,6 +5553,14 @@ export function RideMode({
             ))}
           </p>
         )}
+        {getOff && !docking && (
+          <p className="cue-text ride-get-off">
+            {getOff.map((line) => (
+              <span key={line}>{line} </span>
+            ))}
+          </p>
+        )}
+        {planFailed && !docking && <p className="cue-then ride-plan-failed">{planFailed}</p>}
         {docking ? (
           <RebalanceDockCard ask={docking} onChoose={(choice) => void chooseDock(choice)} onPlanned={() => docking.planned && void chooseDock(docking.planned, true)} onRetry={() => void askDocks(docking.at)} />
         ) : ride.arrived || (before && onwardPart) ? (
@@ -5429,29 +5568,33 @@ export function RideMode({
             {/* "Arrived: Union Station" (the UI review, 2026-10-28); Done, in the top row, opens the summary. */}
             {/* After the line (2026-11-02): a walk's next turn, or the train's stops once on board, in place of the boarding words. */}
             {onwardPart?.kind === "transit" && onward?.board?.boardedAt != null ? (
-              <OnBoardCard leg={onwardPart.leg} state={onward.board} />
+              <OnBoardCard leg={onwardPart.leg} state={onward.board} stop={stopAhead} />
             ) : (
               <>
-                {/* Still to board the first train or bus: its line, way, stop to get off and next departure as rows. */}
-                {boardingLeg ? (
-                  <BoardingCard leg={boardingLeg} departure={boardingDeparture} note={partIndex === 0 ? ((before ? trip?.approach?.lock : trip?.boardingNote) ?? null) : null} onNext={setBoardingShown} />
-                ) : onwardPart?.kind === "walk" && partIndex > 0 ? null : (
+                {/* What to do before boarding comes first: the dock (or the lock) till the rider walks on from it, then the walk. */}
+                {boardingLeg && partIndex === 0 && !(walkingOn && onwardPart?.kind === "walk") && boardingNote && <p className="cue-then boarding-note">{boardingNote}</p>}
+                {!boardingLeg && !(onwardPart?.kind === "walk" && walkingOn) && (
                   <>
-                  {/* Off the train, the way out of the station to the ride. */}
-                  {onwardDone && tripGoesOn && wayOut && <p className="cue-text">{wayOut}</p>}
-                  {/* Everything after the line done: arrived, never the line's end words again. */}
-                  <p className="cue-text">{onwardDone ? (tripGoesOn && rest ? rest.text : arrivedShown(destinationName)) : (trip?.finish?.shown ?? arrivedShown(destinationName))}</p>
+                    {/* Off the train, the way out of the station to the ride. */}
+                    {onwardDone && tripGoesOn && wayOut && !missedHere && <p className="cue-text">{wayOut}</p>}
+                    {/* Everything after the line done: the ride still to go, planned or not yet; else arrived, never the line's end words again.
+                        With the walk's turn shown under it, the dock alone. Not from a stop missed. */}
+                    {!(onwardDone && missedHere) && <p className="cue-text">{onwardDone ? (rest ? rest.text : arrivedHere) : ((onwardWalkLine ? trip?.ends : null) ?? trip?.finish?.shown ?? arrivedHere)}</p>}
                   </>
                 )}
                 {/* Off a train, the exit first; then the walk's turns, each with its arrow as a ride's. */}
-                {exitShown && <p className="cue-text">{onwardExit}</p>}
-                {onwardWalkLine && onwardPart?.kind === "walk" && <WalkTurnCard model={onwardPart.model} state={onward?.walk ?? null} weak={!!gps} />}
-                {/* Past its last turn (or with none), where the walk goes and how far. */}
-                {!before && partIndex > 0 && !onwardWalkLine && onward && onwardPart?.kind === "walk" && <p className="cue-text">{walkLeft(followed, onward)}</p>}
+                {exitShown && !missedHere && <p className="cue-text">{onwardExit}</p>}
+                {onwardWalkLine && !missedHere && onwardPart?.kind === "walk" && <WalkTurnCard model={onwardPart.model} state={onward?.walk ?? null} weak={!!gps} />}
+                {/* Past its last turn (or with none), where the walk goes and how far; not from a stop missed. */}
+                {!before && !missedHere && (walkingOn || boardingLeg) && !onwardWalkLine && onward && onwardPart?.kind === "walk" && <p className="cue-text">{walkLeft(followed, onward)}</p>}
                 {/* Where the walk goes, under its turn. */}
-                {(before || onwardWalkLine) && onwardPart?.kind === "walk" && onwardPart.said && <p className="cue-then">{[onwardPart.said, before && dockLeg === "pickup" && pickupLeft].filter(Boolean).join(" ")}</p>}
+                {(before || onwardWalkLine) && !missedHere && onwardPart?.kind === "walk" && onwardPart.said && <p className="cue-then">{[onwardPart.said, before && dockLeg === "pickup" && pickupLeft].filter(Boolean).join(" ")}</p>}
+                {/* Then the first train or bus still to board: its line, way, stop to get off and next departure as rows. */}
+                {boardingLeg && <BoardingCard leg={boardingLeg} departure={boardingDeparture} into={into} onWay={onwardPart?.kind === "walk"} onNext={setBoardingShown} />}
+                {/* Its rule for a bike, else only heard: under the train and its time, never in their place. */}
+                {prefs.output === "neither" && onwardPart?.kind === "transit" && onwardPart.rule && <p className="cue-then">{onwardPart.rule}</p>}
                 {/* The boarding's departure, its countdown and milestones as in the trip's panel (said through the ride's outputs). */}
-                {/* Its milestones said; on screen only that it may have left (the card has its time). */}
+                {/* This boarding's are only said: the card has its time. */}
                 {timed && <DepartureTimer departure={timed} announce={notify} riding waiting={seenHere} noticeOnly={!!boardingDeparture} />}
                 {/* Where the next Metro train or Metrobus is while waiting there (v0.9.0), its mark on the map. */}
                 <NextVehicleLine ask={boardingPart?.ask ?? null} waiting={!!boardingPart} announce={notify} onMark={setVehicle} />
@@ -5528,7 +5671,7 @@ export function RideMode({
           </div>
         ) : dockCard ? (
           // At the share bike's dock (mockup B): the bike to take, until the rider is off with it or walks on.
-          <div className="cue-next">
+          <div className="cue-next cue-dock">
             <Icon name="bikeshare" className="cue-shape" />
             <div>
               {pickupOut.current ? (
@@ -5652,23 +5795,27 @@ export function RideMode({
             )}
             {/* On the way to the first station or stop, the train or bus the plan is for, and that none follows it soon. */}
             {timedFirst && (
-              <p className="ride-togo-next ride-togo-plain" style={{ flexWrap: "nowrap", whiteSpace: "nowrap" }}>
+              <p className="ride-togo-next ride-togo-plain">
                 <span className="ride-togo-figures">
-                  {vehicleName(timedFirst.vehicle)} {clockOf(timedFirst.departs_at)}
+                  {vehicleName(timedFirst.vehicle)} {clockOf(timedFirstAt ?? timedFirst.departs_at)}
                 </span>
-                {!timedFirst.next_at && timedFirst.source !== "live" && <span style={{ overflow: "hidden", textOverflow: "ellipsis" }}>{t("No later one within the hour.")}</span>}
+                {!timedFirstAt && <span>{t("May have left")}</span>}
+                {!firstLeft && !timedFirst.next_at && timedFirst.source !== "live" && <span>{t("No later one within the hour.")}</span>}
               </p>
             )}
-            <dl>
-              <div className="ride-togo-end">
-                <dt>{t("To the end")}</dt>
-                <dd dir="auto">
-                  <span aria-hidden="true">{formatDistanceOneUnit(togo.end.metres)}</span>
-                  <span className="visually-hidden">{formatDistance(togo.end.metres)}</span>
-                  {togo.end.seconds !== null && <TimeToGo seconds={togo.end.seconds} nowMs={clockMs} />}
-                </dd>
-              </div>
-            </dl>
+            {/* At the bike's dock, its buttons come first: how far the ride goes is there once off. */}
+            {!dockCard && (
+              <dl>
+                <div className={lineEnd ? "ride-togo-end ride-togo-named" : "ride-togo-end"}>
+                  <dt>{lineEnd ? t("To {place}", { place: lineEnd }) : stopAhead === null ? t("Next stop") : t("To the end")}</dt>
+                  <dd dir="auto">
+                    <span aria-hidden="true">{formatDistanceOneUnit(togo.end.metres)}</span>
+                    <span className="visually-hidden">{formatDistance(togo.end.metres)}</span>
+                    {togo.end.seconds !== null && <TimeToGo seconds={togo.end.seconds} nowMs={clockMs} />}
+                  </dd>
+                </div>
+              </dl>
+            )}
           </div>
         )}
       </div>
@@ -6190,15 +6337,12 @@ export function RideMode({
           )}
           {restOffered && (
             <div className="actions ride-rest">
-              <button type="button" onClick={() => rideTheRest()} aria-describedby={`${settingsId}-rest`}>
+              <button type="button" onClick={() => rideTheRest()}>
                 {RIDE_REST}
               </button>
-              <p id={`${settingsId}-rest`} className="hint">
-                {RIDE_REST_HINT}
-              </p>
             </div>
           )}
-          {sim?.bar(ride.arrived)}
+          {sim?.bar(ride.arrived && !tripGoesOn && !atMidStop && !restNext && (onwardParts.length === 0 || onwardDone))}
         </div>
       )}
       <dialog

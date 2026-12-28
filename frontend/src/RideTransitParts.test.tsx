@@ -3,7 +3,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { act, type ComponentProps } from "react";
-import { render } from "./testSupport/render.ts";
+import { click, render } from "./testSupport/render.ts";
 import { RideMode } from "./RideMode.tsx";
 import type { RouteResponse, TransitDeparture, TransitStep } from "./lib/api.ts";
 import { startDials } from "./lib/dials.ts";
@@ -146,7 +146,7 @@ test("after a change of train, the card is the second train's, its boarding said
     assert.match(r.card(), /Red/);
     assert.match(r.card(), /Get off\s*Dupont Circle/);
     assert.doesNotMatch(r.card(), /Orange/);
-    assert.equal(times(r.said, /Change to the Red Line toward Shady Grove/), 1, r.said.join("\n"));
+    assert.equal(times(r.said, /Get off here: Metro Center\. Red Line toward Shady Grove\. Get off at Dupont Circle\.$/), 1, r.said.join("\n"));
     assert.equal(times(r.said, /Get off here: Metro Center\./), 1);
     assert.ok(r.asked.some((url) => /next-vehicle\?.*line=Red/.test(url)));
   } finally {
@@ -239,6 +239,19 @@ test("GPS gone near the station: a rider last seen standing (a coffee) has not g
   }
 });
 
+test("Not near the start? left unanswered at the station's door, then in: the train is followed and the question gone", async () => {
+  const r = await rideTrip(CHANGE, [at(0), at(4400, 4400)], null, { startFirst: true });
+  try {
+    for (let i = 0; i < 5; i += 1) await r.fix(at(400, 45));
+    assert.ok(r.screen.all("button", /Go to the start/).length > 0);
+    for (let i = 0; i < 3; i += 1) await r.wait(70);
+    assert.match(r.card(), /Get off\s*Metro Center/);
+    assert.equal(r.screen.all("button", /Go to the start/).length, 0);
+  } finally {
+    r.done();
+  }
+});
+
 test("GPS gone after standing near the station: soon at the door (an elevator wait), and in the end farther out too", async () => {
   for (const [short, waits] of [[30, 2], [100, 4]] as const) {
     const r = await rideTrip(CHANGE, [at(0), at(4400, 4400)]);
@@ -300,8 +313,11 @@ test("a train before the line is followed: its walk's turns, boarding card, stop
   try {
     for (let m = -100; m < 60; m += 20) await r.fix(at(0, m));
     assert.match(r.card(), /Green/);
-    assert.match(r.card(), /Get off\s*Archives/);
+    // The walk first, then which train and when; the rest of it at the station.
+    assert.match(r.card(), /Walk \d min to .*Green.*Next train/);
+    assert.doesNotMatch(r.card(), /Get off/);
     await r.fix(at(0, 100));
+    assert.match(r.card(), /Get off\s*Archives/);
     await r.fix(at(0, 100));
     // On the train, only rough fixes: the stops are followed and no GPS note is given.
     for (const m of [600, 1200, 1700, 2000]) await r.fix(at(m, 100), 30, 120);
@@ -316,7 +332,7 @@ test("a train before the line is followed: its walk's turns, boarding card, stop
     assert.ok(looks() >= 1, "its bikes looked at on the walk off the train");
     for (const m of [280, 300]) await r.fix(at(4000, m));
     const all = r.said.join("\n");
-    assert.equal(times(r.said, /Board the Green Line toward Branch Ave at 12:18 pm scheduled from Columbia Heights\. Next train/), 1, all);
+    assert.equal(times(r.said, /^Green Line toward Branch Ave\. Get off at Archives\. Departs 12:18\sPM scheduled\.$/), 1, all);
     assert.equal(times(r.said, /Next stop: Archives\. Get off there\./), 1, all);
     assert.equal(times(r.said, /Get off here: Archives\./), 1, all);
     assert.equal(times(r.said, /At 7th & F St NW\. Take a classic bike\./), 1, all);
@@ -324,7 +340,7 @@ test("a train before the line is followed: its walk's turns, boarding card, stop
     // On the bike, the line's own card.
     for (const m of [4030, 4100, 4200]) await r.fix(at(m, 300));
     assert.doesNotMatch(r.card(), /Archives|Take|classic bike/);
-    assert.match(r.card(), /To the end/);
+    assert.match(r.card(), /To 4th St/);
   } finally {
     r.done();
   }
@@ -367,7 +383,7 @@ for (const { how, fixes } of [
       for (const m of [900, 1900, 2000, 3000]) await r.fix(at(m, 100), 40);
       assert.match(r.card(), /Archives/);
       for (const m of fixes) await r.fix(at(m, 300));
-      assert.match(r.card(), /To the end/);
+      assert.match(r.card(), /To 4th St|Take a bike/);
       assert.doesNotMatch(r.card(), /Archives/);
     } finally {
       r.done();
@@ -392,7 +408,7 @@ test("Ride started at the station: the boarding is said, not the walk to it", as
   try {
     for (let i = 0; i < 3; i += 1) await r.fix(at(0, 100));
     const all = r.said.join("\n");
-    assert.match(all, /Board the Green Line toward Branch Ave/);
+    assert.match(all, /^Green Line toward Branch Ave\. Get off at Archives\./m);
     assert.doesNotMatch(all, /Walk 2 min to Columbia Heights/);
   } finally {
     r.done();
@@ -450,7 +466,9 @@ test("at the station on time, no missed train and nothing being planned; two min
     }
     await act(() => new Promise((resolve) => setTimeout(resolve, 1100)));
     await r.fix(at(1000), 1);
-    assert.match(r.card(), /The MARC 12:24\sPM scheduled may have left\./);
+    // Never the next train any more: the one after it is.
+    assert.match(r.card(), /May have left\s*12:24\sPM\s*Next train\s*(59 min|1:25\sPM)/);
+    assert.ok(r.said.some((line) => /The MARC 12:24\sPM scheduled may have left\./.test(line)), r.said.join("\n"));
     assert.doesNotMatch(r.card() + r.said.join("\n"), /You may miss|Planning/);
   } finally {
     r.done();
@@ -531,7 +549,7 @@ const WALKED = {
 } as RouteResponse;
 WALKED.transit!.mode = "walk-transit" as never;
 
-test("the card names the station walked or ridden to, then the one to board at", async () => {
+test("the card names the station walked or ridden to; there, the train and the stop to get off, not the station they are in", async () => {
   for (const [route, words] of [[WALKED, /Walk to Eastern Market/], [tripRoute("bike-transit", at(0), at(400), [step("ride", "Ride 2 min to Eastern Market.", { to: "Eastern Market", route_line: true }), ...CHANGE.transit!.steps.slice(1)]), /Ride to Eastern Market/]] as const) {
     const r = await rideTrip(route, [at(0), at(4400, 400)]);
     try {
@@ -539,7 +557,8 @@ test("the card names the station walked or ridden to, then the one to board at",
       assert.match(r.card(), words);
       assert.doesNotMatch(r.card(), /The end of the route/);
       for (const m of [300, 400]) await r.fix(at(m));
-      assert.match(r.card(), /From\s*Eastern Market\s*Get off/);
+      assert.match(r.card(), /Get off\s*Metro Center/);
+      assert.doesNotMatch(r.card(), /Eastern Market/);
     } finally {
       r.done();
     }
@@ -605,19 +624,23 @@ test("off the train with your own bike, the way out of the station is said and s
   }
 });
 
-test("a missed stop is shown as well as said, and no route is asked for", async () => {
+test("a missed stop is said once and stays the card's first line till the rider is back at it, and no route is asked for", async () => {
   const r = await rideTrip(WALKED, [at(0), at(4400, 400)]);
   try {
     for (const m of [0, 200, 400, 2400, 4350]) await r.fix(at(m), 60);
-    // The notes over the map, as they come: a later one (the walk's way back) takes this one's place.
-    const notes = new Set<string>();
-    for (let m = 4600; m <= 6000; m += 200) {
-      await r.fix(at(m), 10);
-      notes.add(r.screen.container.querySelector(".ride-toast")?.textContent ?? "");
-    }
-    const missed = /You may have passed Metro Center\. Get off and go back, or plan again\./;
-    assert.equal(times(r.said, missed), 1, r.said.join("\n"));
-    assert.equal([...notes].filter((note) => missed.test(note)).length, 1, [...notes].join("\n"));
+    const first = () => r.screen.container.querySelector(".ride-get-off")?.textContent?.trim() ?? "";
+    for (let m = 4600; m <= 6000; m += 200) await r.fix(at(m), 10);
+    const missed = "You may have passed Metro Center. Get off and go back, or plan again.";
+    assert.equal(times(r.said, new RegExp(missed)), 1, r.said.join("\n"));
+    for (let i = 0; i < 12; i += 1) await r.fix(at(6000), 10);
+    assert.equal(first(), missed);
+    assert.doesNotMatch(r.card(), /Cross G Street/, "the walk from the stop is not theirs yet");
+    // On the way back, till near the stop: the way out of it again.
+    for (let m = 5800; m >= 5000; m -= 200) await r.fix(at(m), 10);
+    assert.equal(first(), missed);
+    for (let m = 4700; m >= 4400; m -= 100) await r.fix(at(m), 10);
+    assert.equal(first(), "");
+    assert.equal(times(r.said, new RegExp(missed)), 1);
     assert.ok(!r.asked.some((url) => url.startsWith("/api/route")));
   } finally {
     r.done();
@@ -630,7 +653,7 @@ test("resumed on the platform with the train late: still waiting to board, till 
   try {
     // Fixes too rough to place anyone, as below ground.
     for (let i = 0; i < 6; i += 1) await r.fix(at(400), 10, 900);
-    assert.match(r.card(), /From\s*Eastern Market\s*Get off/);
+    assert.match(r.card(), /Get off\s*Metro Center/);
     assert.doesNotMatch(r.card(), /stops? left/);
     for (let i = 0; i < 4; i += 1) await r.fix(at(400), 10, 900);
     assert.match(r.card(), /1 stop left/);
@@ -646,10 +669,161 @@ test("on the way to a timed train, its line and time are on the card from the st
     try {
       for (const m of [0, 50]) await r.fix(at(m));
       assert.match(r.card(), /Red Line 11:47\sPM/);
-      assert.equal(/No later one within the hour\./.test(r.card()), next === null);
+      const none = [...r.screen.container.querySelectorAll<HTMLElement>(".ride-togo span")].find((el) => el.textContent === "No later one within the hour.");
+      assert.equal(!!none, next === null);
+      // Whole, on a line of its own where it does not fit.
+      for (let el: HTMLElement | null | undefined = none; el && !el.classList.contains("ride-togo"); el = el.parentElement) assert.doesNotMatch(el.getAttribute("style") ?? "", /nowrap|hidden|ellipsis/);
     } finally {
       r.done();
       await r.screen.unmount();
     }
+  }
+});
+
+test("bike racks are offered where the bike ride ends the trip, not at a station with a train to take or a walk after it", async () => {
+  const racks = async () => [400, 500].map((m) => ({ id: `r${m}`, lon: at(m)[0], lat: at(m)[1] }));
+  const [ride, train] = CHANGE.transit!.steps;
+  // Its train followed stop by stop; and one with no stops to follow, the ride after it for a press.
+  const unfollowed = { ...train, stops: undefined, coordinates: [at(400), at(4400)] } as unknown as TransitStep;
+  const on = step("ride", "Ride 5 min to your destination.", { coordinates: [at(4400), at(4400, 2000)] });
+  const plain = { ...tripRoute("bike-transit", at(0), at(400), []), preset: "default", transit: undefined } as unknown as RouteResponse;
+  for (const [route, offered] of [[plain, true], [CHANGE, false], [tripRoute("bike-transit", at(0), at(400), [ride, train, on]), false], [tripRoute("bike-transit", at(0), at(400), [ride, unfollowed, on]), false]] as const) {
+    const r = await rideTrip(route, offered ? [at(0), at(400)] : [at(0), at(4400, 2000)], null, { racks, onRideRest: async () => null });
+    try {
+      for (const m of [0, 100, 200, 300, 390, 400]) await r.fix(at(m));
+      assert.equal(/Rack full\? Next one/.test(r.screen.text()), offered, r.screen.text());
+    } finally {
+      r.done();
+      await r.screen.unmount();
+    }
+  }
+});
+
+test("the phone away for two trains, awake on the street by the walk's end: followed on from there, no missed stop or train said", async () => {
+  const now = Date.parse("2026-12-24T17:15:00Z");
+  const r = await rideTrip(CHANGE, [at(0), at(4400, 4400)], { index: 0, since: now - 300_000, walk: null, board: { since: now - 300_000, boardedAt: now - 60_000, at: 0, fixAt: now, saidNext: false, saidOff: false, done: false } });
+  try {
+    await r.fix(at(1000), 5, 8, 15);
+    let state = "hidden";
+    Object.defineProperty(document, "visibilityState", { configurable: true, get: () => state });
+    await act(async () => void document.dispatchEvent(new Event("visibilitychange")));
+    state = "visible";
+    await act(async () => void document.dispatchEvent(new Event("visibilitychange")));
+    Reflect.deleteProperty(document, "visibilityState");
+    for (let i = 0; i < 30; i += 1) await r.fix(at(4500, 4700 + i), i === 0 ? 1_500 : 1, 8, 1);
+    assert.ok(!r.said.some((line) => /may have/.test(line)), r.said.join(" | "));
+    assert.doesNotMatch(r.card(), /may have|Red Line|Orange Line/);
+  } finally {
+    r.done();
+  }
+});
+
+test("location blocked, then allowed: the ride follows again as the page comes back, or at Where am I?", async () => {
+  for (const how of ["back", "asked"] as const) {
+    let ok: ((p: unknown) => void) | null = null;
+    let no: ((e: unknown) => void) | null = null;
+    let watches = 0;
+    const geo = { isSecureContext: true, geolocation: { watchPosition: (a: (p: unknown) => void, b: (e: unknown) => void) => ((watches += 1), (ok = a), (no = b), watches), clearWatch: () => {}, getCurrentPosition: () => {} } };
+    const r = await rideTrip(CHANGE, [at(0), at(4400, 4400)], null, { geoEnv: geo as never });
+    try {
+      assert.equal(watches, 1);
+      await act(async () => no?.({ code: 1, message: "denied" }));
+      if (how === "asked") await click(r.screen.all("button", "Where am I?").at(-1)!);
+      else await act(async () => void document.dispatchEvent(new Event("visibilitychange")));
+      assert.equal(watches, 2, how);
+      await act(async () => ok?.({ coords: { longitude: at(40)[0], latitude: at(40)[1], accuracy: 5, heading: 90, speed: 4 }, timestamp: Date.now() }));
+      assert.doesNotMatch(r.card(), /Waiting for a GPS fix/);
+    } finally {
+      r.done();
+    }
+  }
+});
+
+test("waiting with the sound off, the system's rule for a bike is on the card; heard, it is not", async () => {
+  const rule = "Metro: bikes ride in any car, two to a car.";
+  const steps = CHANGE.transit!.steps.map((s) => (s.mode === "metro" ? { ...s, with_bike: true } : s));
+  steps.splice(1, 0, step("enter", "Take the elevator to the platform.", { seconds: 120 }));
+  const route = tripRoute("bike-transit", at(0), at(400), steps);
+  Object.assign(route.transit!, { notes: [rule], note_kinds: ["rule"] });
+  for (const output of ["neither", "voice"] as const) {
+    const r = await rideTrip(route, [at(0), at(4400, 4400)], null, { prefs: { ...readRidePrefs(null), output } });
+    try {
+      assert.doesNotMatch(r.card(), /two to a car/, "not on the way there");
+      for (const m of [0, 100, 200, 300, 400, 400]) await r.fix(at(m));
+      assert.match(r.card(), /Orange/);
+      assert.equal(/two to a car\./.test(r.card()), output === "neither", r.card());
+    } finally {
+      await r.screen.unmount();
+      r.done();
+    }
+  }
+});
+
+test("opened again at a stop in the middle of the trip: Start the next leg is there", async () => {
+  const { transit: _, ...ride } = tripRoute("bike-transit", at(0), at(400), []);
+  const r = await rideTrip({ ...ride, preset: "default" } as RouteResponse, [at(0), at(400)], null, { onNextLeg: async () => null });
+  try {
+    for (let i = 0; i < 5; i += 1) await r.fix(at(398, i % 2), 3, 8, 0);
+    assert.equal(r.screen.all("button", "Start the next leg").length, 1);
+  } finally {
+    r.done();
+  }
+});
+
+test("given up on the first of two trains and riding away from it: Ride the rest is there, not the train's card alone", async () => {
+  const [ride, orange, red] = CHANGE.transit!.steps;
+  const steps = [ride, { ...orange, coordinates: between(at(400), at(4400), 8) }, { ...red, coordinates: between(at(4400), at(4400, 4000), 8) }, step("ride", "Ride 5 min to your destination.", { coordinates: [at(4400, 4000), at(4400, 6000)] })];
+  const now = Date.parse("2026-12-24T17:15:00Z");
+  const r = await rideTrip(tripRoute("bike-transit", at(0), at(400), steps), [at(0), at(4400, 6000)], { index: 0, since: now - 300_000, walk: null, board: { since: now - 300_000, boardedAt: now - 30_000, at: 0, fixAt: now, saidNext: false, saidOff: false, done: false } }, { onRideRest: async () => null });
+  try {
+    for (let i = 0; i < 150; i += 1) await r.fix(at(500, 100 + i * 4), 1, 8, 4);
+    assert.equal(r.screen.all("button", /Ride the rest/).length, 1);
+  } finally {
+    r.done();
+  }
+});
+
+test("off the bus early, a street over from it: Ride the rest is there, and no ride starts by itself", async () => {
+  const bus = train("C51", "Eastville", ["First", "Second", "Third", "Fourth"], at(400), at(1600), "Board bus C51 toward Eastville; ride 6 min to Fourth.", { mode: "bus", system: "Metrobus" });
+  const steps = [step("ride", "Ride 2 min to First.", { route_line: true }), bus, step("ride", "Ride 5 min to your destination.", { coordinates: [at(1600), at(1600, 2000)] })];
+  const now = Date.parse("2026-12-24T17:15:00Z");
+  let asked = 0;
+  const onRideRest = async () => {
+    asked += 1;
+    return null;
+  };
+  const r = await rideTrip(tripRoute("bike-transit", at(0), at(400), steps), [at(0), at(1600, 2000)], { index: 0, since: now - 100_000, walk: null, board: { since: now - 100_000, boardedAt: now - 60_000, at: 1, fixAt: now, saidNext: false, saidOff: false, done: false } }, { onRideRest });
+  const button = () => r.screen.all("button", /Ride the rest/).length;
+  try {
+    for (let i = 0; i < 30; i += 1) await r.fix(at(800 + i * 4, 150), 1, 8, 4);
+    assert.equal(button(), 0);
+    for (let i = 30; i < 70; i += 1) await r.fix(at(800 + i * 4, 150), 1, 8, 4);
+    assert.equal(button(), 1);
+    // Faster than a rider, on the bus after all.
+    for (let i = 0; i < 3; i += 1) await r.fix(at(1080 + i * 10, 150), 1, 8, 10);
+    assert.equal(button(), 0);
+    assert.equal(asked, 0);
+  } finally {
+    r.done();
+  }
+});
+
+test("a share bike's trip begun at the station's door: the train is followed, and the walk to the dock is over", async () => {
+  const steps = [
+    step("walk", "Walk 2 min to the bikeshare dock at 7th & F St NW.", { to: "7th & F St NW", coordinates: [at(-2100), at(-2000)] }),
+    step("bikeshare", "Ride the bikeshare bike 10 min and dock it at 4th St.", { to: "4th St", route_line: true }),
+    step("walk", "Walk 2 min to Eastern Market.", { to: "Eastern Market", coordinates: [at(300), at(400)] }),
+    ...CHANGE.transit!.steps.slice(1),
+  ];
+  const r = await rideTrip(tripRoute("bikeshare-transit", at(-2000), at(300), steps), [at(-2100), at(4400, 4400)]);
+  try {
+    for (let i = 0; i < 4; i += 1) await r.fix(at(400, 20), 10, 8, 0);
+    assert.match(r.card(), /the bikeshare dock/);
+    for (let i = 0; i < 4; i += 1) await r.wait(100);
+    assert.match(r.card(), /Metro Center/);
+    await r.fix(at(4400, 4000), 1200);
+    assert.doesNotMatch(r.card(), /bikeshare dock/);
+  } finally {
+    r.done();
   }
 });

@@ -58,6 +58,14 @@ test("a closure's answer is never asked again by itself: only the rider's press 
     await act(async () => void window.dispatchEvent(new Event("online")));
     await r.go(spot(0, 30), spot(0, 60), 1.3);
     assert.equal(r.rests.length, 1);
+    // Not at the destination: the card says the ride still to go, over its button, never "Arrived".
+    const card = r.screen.container.querySelector(".cue-card")?.textContent ?? "";
+    assert.match(card, /Ride 10 min to your destination\./);
+    // Why it did not start is shown as well as said, and End ride stays a slide miles from the end.
+    assert.match(card, /Closed on the way: K Street\./);
+    assert.doesNotMatch(card, /Done/);
+    assert.match(card, /Slide to end/);
+    assert.doesNotMatch(card, /Arrived/);
   } finally {
     await r.done();
   }
@@ -338,8 +346,9 @@ test("riding off at 18 mph from a bus or a ferry starts the ride once well past 
   for (const mode of ["bus", "ferry"] as const) {
     const r = await trainRide({ mode });
     try {
-      await r.go(spot(-2900), spot(-100), 12);
-      await r.go(spot(-100), spot(0, 200), 8);
+      await r.go(spot(-2900), spot(0), 12);
+      for (let s = 0; s < 8; s += 1) await r.fix(spot(0), 0);
+      await r.go(spot(0), spot(0, 200), 8);
       assert.equal(r.rests.length, 0, mode);
       await r.go(spot(0, 200), spot(0, 400), 8);
       assert.equal(r.rests.length, 1, mode);
@@ -358,6 +367,83 @@ test("a bus that stops at the rider's stop and goes on with them starts no ride"
     await r.go(spot(0), spot(1500), 11);
     assert.equal(r.rests.length, 0);
     assert.deepEqual(offWords(r), []);
+  } finally {
+    await r.done();
+  }
+});
+
+test("a bus that goes by the rider's stop without a halt starts no ride, however slowly it then goes: told of the stop, then Ride the rest", async () => {
+  for (const speedMs of [7.5, 11]) {
+    const r = await trainRide({ mode: "bus" });
+    const offered = () => r.screen.all("button", /Ride the rest/).length > 0;
+    try {
+      await r.go(spot(-2900), spot(300), speedMs);
+      // A light, aboard.
+      for (let s = 0; s < 30; s += 1) await r.fix(spot(300), 0);
+      assert.ok(!offered(), `${speedMs}: aboard`);
+      await r.go(spot(300), spot(800), speedMs);
+      assert.ok(r.said.includes("You may have passed Penn. Get off and go back, or plan again."), r.said.join(" | "));
+      assert.match(cardOf(r), /You may have passed Penn/);
+      assert.doesNotMatch(cardOf(r), /Ride \d+ min to/);
+      for (let s = 0; s < 70; s += 1) await r.fix(spot(800), 0);
+      assert.equal(r.rests.length, 0, `${speedMs}`);
+      assert.ok(offered(), `${speedMs}: off it`);
+    } finally {
+      await r.done();
+    }
+  }
+});
+
+test("let off a bus well short of its stop: Ride the rest, never by itself, and pressed with no signal it is asked again as that returns", async () => {
+  const r = await trainRide({ mode: "bus", rest: [{ said: "Can't reach the planner.", retry: true }] });
+  const press = () => r.screen.all("button", /Ride the rest/)[0];
+  try {
+    await r.go(spot(-2900), spot(-70), 11);
+    for (let s = 0; s < 28; s += 1) await r.fix(spot(-70), 0);
+    await r.go(spot(-70), spot(330), 4.9);
+    assert.equal(r.rests.length, 0);
+    assert.ok(!r.said.some((text) => text.startsWith("You may have passed")), r.said.join(" | "));
+    await act(async () => press().click());
+    await r.settle();
+    assert.equal(r.rests.length, 1);
+    await act(async () => void window.dispatchEvent(new Event("online")));
+    await r.go(spot(330), spot(345), 4.9);
+    assert.equal(r.rests.length, 2);
+  } finally {
+    await r.done();
+  }
+});
+
+test("a bus that goes by the rider's stop and round to it starts the ride once it has halted there", async () => {
+  const r = await trainRide({ mode: "bus" });
+  try {
+    await r.go(spot(-2900), spot(60, 20), 11);
+    await r.go(spot(60, 20), spot(110, -20), 4);
+    await r.go(spot(110, -20), spot(0, -30), 4);
+    await r.go(spot(0, -30), spot(0), 4);
+    assert.equal(r.rests.length, 0, "aboard");
+    for (let s = 0; s < 32; s += 1) await r.fix(spot(0), 0);
+    assert.equal(r.rests.length, 1);
+  } finally {
+    await r.done();
+  }
+});
+
+test("a bus crawling up to the rider's stop, or held at the light before it, starts no ride; the rider walking off it does", async () => {
+  const r = await trainRide({ mode: "bus" });
+  try {
+    await r.go(spot(-2900), spot(-140), 12);
+    assert.ok(r.said.some((text) => text.startsWith("Get off here: Penn.")), r.said.join(" | "));
+    // 13 mph in traffic, 10 s at the light, then on to the stop.
+    await r.go(spot(-140), spot(-60), 6);
+    for (let s = 0; s < 10; s += 1) await r.fix(spot(-60), 0);
+    await r.go(spot(-60), spot(-16), 5);
+    assert.equal(r.rests.length, 0, "still on the bus");
+    await r.go(spot(-10), spot(0), 2);
+    assert.equal(r.rests.length, 0, "at the stop, its doors still to open");
+    // Off, and back along the bus's street.
+    await r.go(spot(0), spot(-42, 5), 1.3);
+    assert.equal(r.rests.length, 1);
   } finally {
     await r.done();
   }
@@ -386,6 +472,138 @@ test("resumed on the first ride where it passes near the last station: that ride
     await r.fix(spot(0, 120));
     await r.settle();
     assert.equal(r.rests.length, 0);
+  } finally {
+    await r.done();
+  }
+});
+
+test("off the last train underground, on rough fixes up the stairs: no word of weak GPS; up on the street with it still weak, there is", async () => {
+  const r = await trainRide();
+  try {
+    // Into the station on a Wi-Fi fix, then a minute and a half of them on the way out.
+    await r.go(spot(-2900), spot(0), 25, 120);
+    assert.ok(r.said.includes("Get off here: Penn."), r.said.join(" | "));
+    for (let s = 0; s < 90; s += 1) await r.fix(spot(20, 10), 1, 120);
+    const weak = () => r.said.filter((text) => text.includes("GPS is weak"));
+    assert.deepEqual(weak(), []);
+    assert.ok(!r.screen.container.textContent?.includes("GPS is weak"));
+    // Only so long: the way out does not take five minutes.
+    for (let s = 0; s < 260; s += 2) await r.fix(spot(20, 10), 1, 120, 2);
+    assert.equal(weak().length, 1);
+  } finally {
+    await r.done();
+  }
+});
+
+test("Ride the rest is not offered on the train or bus, nor at the stop before the last, but once the rider is off it", async () => {
+  for (const mode of ["rail", "bus"] as const) {
+    const r = await trainRide({ mode, rest: ["Can't reach the planner."] });
+    const offered = () => r.screen.all("button", /Ride the rest/).length > 0;
+    try {
+      // Rough fixes underground, then good ones all the way in.
+      await r.go(spot(-2900), spot(-1500), 15, 120);
+      assert.ok(!offered(), `${mode}: on the way`);
+      await r.go(spot(-1500), spot(-20), 15);
+      assert.ok(!offered(), `${mode}: coming in`);
+      await r.go(spot(0), spot(0, 60), 1.3);
+      await r.settle();
+      assert.equal(r.rests.length, 1);
+      assert.ok(offered(), `${mode}: off it`);
+    } finally {
+      await r.done();
+    }
+  }
+});
+
+test("carried past the last stop, a ride after it: that it may have been passed is said, never to press Ride the rest", async () => {
+  const r = await trainRide({ track: true });
+  try {
+    await r.go(spot(-2900), spot(3000), 20);
+    assert.equal(r.said.filter((s) => s === "You may have passed Penn. Get off and go back, or plan again.").length, 1, r.said.join(" | "));
+    assert.ok(!r.said.some((s) => s.includes("Ride the rest")), r.said.join(" | "));
+    assert.equal(r.rests.length, 0);
+  } finally {
+    await r.done();
+  }
+});
+
+test("at the first station, the train still to take: no Done, and no Ride the rest", async () => {
+  const r = await trainRide({ fresh: true });
+  try {
+    await r.go(spot(-9500), spot(-9000), 5);
+    await r.settle();
+    assert.equal(r.rests.length, 0);
+    assert.ok(r.screen.all("button", /^Done|Ride the rest/).length === 0);
+  } finally {
+    await r.done();
+  }
+});
+
+test("a train rolling up to its platform at a rider's pace starts no ride; the rider walking off it does", async () => {
+  const r = await trainRide({ track: true });
+  try {
+    await r.go(spot(-2900), spot(-140), 20);
+    await r.go(spot(-140), spot(0), 4.5);
+    assert.equal(r.rests.length, 0, "still on the train");
+    await r.go(spot(0), spot(0, 30), 1.3);
+    assert.equal(r.rests.length, 1);
+  } finally {
+    await r.done();
+  }
+});
+
+test("no fix after the last stop: the way out first, and in the end Ride the rest is offered and said", async () => {
+  const r = await trainRide();
+  try {
+    await intoPenn(r);
+    const offered = () => r.screen.all("button", /Ride the rest/).length > 0;
+    assert.ok(!offered());
+    r.wait(310);
+    // The page looks every few seconds.
+    await act(async () => void (await new Promise((resolve) => setTimeout(resolve, 5300))));
+    assert.ok(offered());
+    assert.ok(r.said.some((s) => s.includes("Press Ride the rest")), r.said.join(" | "));
+    // Nothing says where they are.
+    assert.ok(!r.said.some((s) => s.startsWith("Near ")), r.said.join(" | "));
+    assert.equal(r.rests.length, 0);
+  } finally {
+    await r.done();
+  }
+});
+
+const cardOf = (r: Awaited<ReturnType<typeof trainRide>>) => r.screen.container.querySelector(".cue-card")?.textContent ?? "";
+
+test("Get off here is the card's first line from when it is said until the rider is off", async () => {
+  for (const mode of ["rail", "bus"] as const) {
+    const r = await trainRide({ mode });
+    try {
+      let shown = "";
+      for (let east = -2900; east < 0 && !r.said.some((s) => s.startsWith("Get off here")); east += 25) await r.fix(spot(east), 25);
+      shown = r.screen.container.querySelector(".ride-get-off")?.textContent ?? "";
+      assert.match(shown, /^Get off here: Penn\./);
+      assert.equal(/Take your bike off the rack\./.test(shown), mode === "bus", shown);
+      // Till the doors open, on a train still moving.
+      await r.go(spot(-100), spot(0), 10);
+      assert.match(cardOf(r), /Get off here: Penn\./);
+      // (A bus's doors may open late.)
+      await r.go(spot(0), spot(0, mode === "bus" ? 45 : 30), 1.3);
+      assert.doesNotMatch(cardOf(r), /Get off here/);
+    } finally {
+      await r.done();
+    }
+  }
+});
+
+test("off the bus a stop early and riding on their own way: Ride the rest is there once far from any way the bus may go, not on the bus held in its street", async () => {
+  const r = await trainRide({ mode: "bus", rest: ["Can't reach the planner."] });
+  const offered = () => r.screen.all("button", /Ride the rest/).length > 0;
+  try {
+    await r.go(spot(-2900), spot(-1500), 12);
+    for (let i = 0; i < 90; i += 1) await r.fix(spot(-1500), 0);
+    assert.ok(!offered(), "held in traffic");
+    await r.go(spot(-1500), spot(-1500, 1900), 4);
+    assert.ok(offered());
+    assert.ok(!r.said.some((s) => s.startsWith("Near ")), r.said.join(" | "));
   } finally {
     await r.done();
   }

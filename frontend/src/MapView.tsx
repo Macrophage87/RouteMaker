@@ -153,7 +153,7 @@ import {
   walkToTransit,
 } from "./lib/transit.ts";
 import { transitDocks } from "./lib/transitDocks.ts";
-import { countdown, labelSide, mapLabel } from "./lib/departure.ts";
+import { countdown, labelSide, mapLabel, stationNow } from "./lib/departure.ts";
 import { lightMarkerLabel, lightMarkerText, underControls, type LightMark } from "./lib/lightTimes.ts";
 import {
   CARD_CLOSE_LABEL,
@@ -2454,7 +2454,9 @@ export function MapView(props: Props) {
       const riding = Boolean(callbacks.current.rideLabels);
       const label = mapLabel(leaving, now, riding);
       if (text.textContent !== label) text.textContent = label;
-      const state = countdown(leaving, now, riding);
+      let state = countdown(leaving, now, riding);
+      // Riding, a departure gone gives its label to the next one (mapLabel): that one's own time to go, by the station's clock.
+      if (riding && state.missed && leaving.next_at) state = countdown({ ...leaving, departs_at: leaving.next_at }, stationNow(now), riding);
       element.classList.toggle("close", state.close && !state.missed);
       element.classList.toggle("missed", state.missed);
     }

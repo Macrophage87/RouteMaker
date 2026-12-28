@@ -1545,6 +1545,17 @@ class TestRouterAlternates:
         priced = [routing.PieceClass("4", "none"), *alt.classes[1:]]
         assert not refine.much_faster(dataclasses.replace(alt, classes=priced), orig)
 
+    def test_no_more_avoid_junction_and_a_tenth_of_the_trip_saved(self) -> None:
+        orig = dataclasses.replace(analysis("o", self.SLOW), time_s=1200.0, junction_delay_s=600.0)
+        alt = dataclasses.replace(analysis("a", self.FASTER), time_s=1000.0)
+        assert refine.much_faster(alt, orig)
+        avoid = dataclasses.replace(alt, avoid_junction_m=alt.avoid_junction_m + 100.0)
+        assert not refine.much_faster(avoid, orig)
+        # 400 s of 6,000 is under a tenth; 700 is over it.
+        long = dataclasses.replace(orig, time_s=5400.0)
+        assert not refine.much_faster(dataclasses.replace(alt, time_s=5600.0), long)
+        assert refine.much_faster(dataclasses.replace(alt, time_s=5300.0), long)
+
     def test_unrated_way_does_not_pass_as_calm(self) -> None:
         orig = dataclasses.replace(analysis("o", self.SLOW), time_s=1200.0, junction_delay_s=600.0)
         alt = dataclasses.replace(analysis("a", self.FASTER), time_s=1000.0)
@@ -4225,6 +4236,31 @@ class TestLts2Weight:
         plain = refine.analyse(trip, ctx, ctx.deadline)
         assert plain.top_m == 100.0
         assert plain.rated_classes is plain.classes
+
+    def test_a_steep_profile_is_priced_and_a_flat_one_is_not(self, monkeypatch) -> None:
+        monkeypatch.setattr(routing, "_trace", lambda *a, **k: {"shape": "x"})
+        pieces = [routing.Piece(1, BASE[0] + i * 1e-4, BASE[1], 100.0) for i in range(4)]
+        monkeypatch.setattr(routing, "pieces_of_trace", lambda trace, shape=None: pieces)
+        monkeypatch.setattr(routing, "decode_polyline6", lambda s: [BASE, (-76.9996, 38.9)])
+        monkeypatch.setattr(
+            routing, "classify", lambda p, when, roadway_only=False: [("1", "none")] * len(p)
+        )
+        monkeypatch.setattr(refine.trace_junctions, "junctions_of_trace", lambda *a: [])
+        monkeypatch.setattr(refine.trace_junctions, "edge_midpoints", lambda *a: [])
+        monkeypatch.setattr(refine, "events_of_raws", lambda raws, ctx, deadline: [])
+        steep_s = []
+        for rise in (0.0, 3.0):
+            # A sample every 30 m: level, then a steady 10% climb.
+            leg = {
+                "shape": "x",
+                "summary": {"length": 0.39},
+                "elevation": [rise * i for i in range(14)],
+            }
+            trip = {"legs": [leg], "summary": {"length": 0.39, "time": 100.0, "cost": 1.0}}
+            ctx = dataclasses.replace(context(), hills=0.8)
+            steep_s.append(refine.analyse(trip, ctx, ctx.deadline).steep_s)
+        assert steep_s[0] == 0.0
+        assert steep_s[1] > 0.0
 
     def test_novice_counts_an_orange_junction_as_red(self) -> None:
         orange = dataclasses.replace(event(150.0, 1500.0), severity="orange")

@@ -11,8 +11,10 @@ import { startDials } from "./lib/dials.ts";
 import { DOCK_WATCH_MS, type WatchedDock } from "./lib/dockWatch.ts";
 import type { LonLat } from "./lib/geo.ts";
 import { FALLBACK_MODE } from "./lib/navigate.ts";
+import { SLOW_MS } from "./lib/plannerOut.ts";
 import { indexedDbStore } from "./lib/regionPack.ts";
 import { readRidePrefs, type CueOutput } from "./lib/rideOutput.ts";
+import { ROAD_CLOSED_NAME } from "./lib/roadClosed.ts";
 import { rideTripOf } from "./lib/rideTrip.ts";
 
 const KX = 111_195 * Math.cos((38.9 * Math.PI) / 180);
@@ -200,8 +202,8 @@ test("riding to a drop-off dock that fills: said and shown once, and the bike le
   }
 });
 
-test("the drop-off dock fills with the routers down: the ride to the next dock and the walk on are found on the phone", async () => {
-  // Streets 100 m apart round the line, kept as one square of a fallback map.
+/** Streets 100 m apart round the line, kept as one square of a fallback map; gives what forgets it. */
+function keepPhoneMap(): () => void {
   const [cols, rows] = [26, 8];
   const nodes: number[] = [];
   const edges: number[] = [];
@@ -216,6 +218,47 @@ test("the drop-off dock fills with the routers down: the ride to the next dock a
   const prices = [1, 1, 1, 1.1, 1.3, 1.8, 2.6, 4, 6, 8, 14];
   const squares = Object.fromEntries(["-309_155", "-309_156"].map((id) => [id, [map.byteLength, "s"]]));
   localStorage.setItem("routemaker.regionPacks", JSON.stringify([{ id: "made", name: "Made up", buildId: "b", bytes: 1, sha256: "s", levelFactor: prices, levelFactors: { default: prices }, key: "made", squares }]));
+  return () => {
+    indexedDbStore.get = get;
+    localStorage.removeItem("routemaker.regionPacks");
+  };
+}
+
+test("the drop-off dock fills on a slow connection with no fallback map: the late answers are waited for, and nothing rides on to the full dock", async () => {
+  let full = false;
+  const later = (answer: Response) => new Promise<Response>((resolve) => setTimeout(() => resolve(answer), 400)) as unknown as Response;
+  const r = await shareRide(shareRoute(false), (url, body) => {
+    if (url.startsWith("/api/bikeshare/docks")) return json(docksAnswer([{ dock: DROPOFF, classic: 9, docks: full ? 0 : 5 }, { dock: ROOM, classic: 2, docks: 6 }]));
+    if (url === "/api/route" && body?.points) {
+      const [from, to] = body.points;
+      const answer = body.preset === "walk" ? { transit: { mode: "walk", key: "w", options: [], steps: [{ mode: "walk", text: "Walk.", seconds: 300, wait_s: 0, to: null, lines: [], with_bike: false, route_line: true, coordinates: [], turns: [] }], departure: null, credits: [], notes: [] } as never } : {};
+      return later(json(lineRoute(from, to, body.preset ?? "default", answer)));
+    }
+    // The small check fails too.
+    return json({}, 503);
+  });
+  // The wait before a slow request is checked, made short.
+  const realTimeout = globalThis.setTimeout;
+  globalThis.setTimeout = ((fn: () => void, ms?: number, ...rest: unknown[]) => realTimeout(fn, ms === SLOW_MS ? 20 : ms, ...rest)) as typeof setTimeout;
+  try {
+    for (let m = 0; m <= 900; m += 30) await r.fix(along(m), 90);
+    full = true;
+    await r.until(() => /Riding to 3rd & H St NE/.test(r.screen.text()) && r.asked.some((a) => a.preset === "walk"));
+    await r.wait(500);
+    assert.equal(r.asked.filter((a) => a.points.some((p) => p[0] === DROPOFF.at[0] && p[1] === DROPOFF.at[1])).length, 0, "nothing rides to the full dock");
+    const from = along(900);
+    for (let i = 1; i <= 12; i += 1) await r.fix([from[0] + ((ROOM.at[0] - from[0]) * i) / 12, from[1] + ((ROOM.at[1] - from[1]) * i) / 12], 70);
+    await r.until(() => /Dock at 3rd & H St NE\./.test(r.screen.text()));
+    assert.match(r.screen.text(), /Dock at 3rd & H St NE\./);
+    assert.doesNotMatch(r.screen.text(), /Dock at Union Station/);
+  } finally {
+    globalThis.setTimeout = realTimeout;
+    r.done();
+  }
+});
+
+test("the drop-off dock fills with the routers down: the ride to the next dock and the walk on are found on the phone", async () => {
+  const forget = keepPhoneMap();
   let full = false;
   const r = await shareRide(shareRoute(false), (url) => {
     if (url.startsWith("/api/bikeshare/docks")) return json(docksAnswer([{ dock: DROPOFF, classic: 9, docks: full ? 0 : 5 }, { dock: ROOM, classic: 2, docks: 6 }]));
@@ -231,15 +274,36 @@ test("the drop-off dock fills with the routers down: the ride to the next dock a
     await act(async () => void window.dispatchEvent(new Event("online")));
     await r.wait(20);
     assert.equal(r.asked.length, before + 1);
-    for (let m = 930; m <= 1300; m += 30) await r.fix(along(m), 90);
-    for (let north = 0; north <= 100; north += 20) await r.fix(along(1300, north), 0);
+    for (let m = 930; m <= 1290; m += 30) await r.fix(along(m), 90);
     await r.until(() => /Dock at 3rd & H St NE\./.test(r.screen.text()));
     assert.match(r.screen.text(), /Dock at 3rd & H St NE\./);
     assert.doesNotMatch(r.screen.text(), /Dock at Union Station/);
+    for (let north = 0; north <= 100; north += 20) await r.fix(along(1300, north), 0);
+    assert.doesNotMatch(r.screen.text(), /Dock at/, "walking on");
   } finally {
     r.done();
-    indexedDbStore.get = get;
-    localStorage.removeItem("routemaker.regionPacks");
+    forget();
+  }
+});
+
+test("the drop-off dock fills with the routers down, past a road just marked closed: the phone's way along it is not taken", async () => {
+  const forget = keepPhoneMap();
+  let full = false;
+  const r = await shareRide(shareRoute(false), (url) => {
+    if (url.startsWith("/api/bikeshare/docks")) return json(docksAnswer([{ dock: DROPOFF, classic: 9, docks: full ? 0 : 5 }, { dock: ROOM, classic: 2, docks: 6 }]));
+    return json({}, 502);
+  });
+  try {
+    for (let m = 0; m <= 900; m += 30) await r.fix(along(m), 90);
+    await click(r.screen.button(ROAD_CLOSED_NAME));
+    await r.wait(100);
+    full = true;
+    await r.until(() => /No new route found/.test(r.screen.text()));
+    assert.match(r.screen.text(), /No new route found/);
+    assert.doesNotMatch(r.screen.text(), /Riding to 3rd & H St NE/);
+  } finally {
+    r.done();
+    forget();
   }
 });
 
@@ -296,8 +360,10 @@ test("walking to a pick-up dock that runs out of classic bikes: the trip is aske
 
 const card = (r: { screen: { container: HTMLElement } }) => r.screen.container.querySelector(".cue-card")?.textContent ?? "";
 
-test("a pick-up dock already empty: looked at with the first fix, before the minute's watch, and at the dock not told to take a bike", async () => {
-  const r = await shareRide(shareRoute(true), (url) => (url.startsWith("/api/bikeshare/docks") ? json(docksAnswer([{ dock: PICKUP, classic: 0, docks: 9 }])) : json({}, 404)), async () => false, "neither", null, 1_000_000);
+for (const { is, dock } of [{ is: "empty", dock: { classic: 0 } }, { is: "closed, its bikes locked in", dock: { classic: 5, closed: true } }])
+test(`a pick-up dock already ${is}: looked at with the first fix, before the minute's watch, and at the dock not told to take a bike`, async () => {
+  const answer = docksAnswer([{ dock: PICKUP, classic: 0, docks: 9 }]);
+  const r = await shareRide(shareRoute(true), (url) => (url.startsWith("/api/bikeshare/docks") ? json({ ...answer, docks: answer.docks.map((d) => ({ ...d, ...dock })) }) : json({}, 404)), async () => false, "neither", null, 1_000_000);
   try {
     assert.match(card(r), /5 classic bikes available\./);
     assert.equal(r.looked.length, 0);
@@ -426,14 +492,14 @@ test("still walking to the pick-up dock: Dock and Detour answer with the walk, a
     await click(r.screen.button(/^Closest dock/));
     await r.wait(80);
     assert.deepEqual(r.asked, [], "no ride from the walk");
-    assert.match(r.screen.container.querySelector(".ride-toast")?.textContent ?? "", /^Walk to 4th & E St NW/);
+    assert.match(r.screen.container.querySelector(".ride-toast")?.textContent ?? "", /^Walk to the dock at 4th & E St NW/);
     await click(r.screen.button(/^Detour:/));
     await click(r.screen.button("Water"));
     await r.wait(80);
     await click(r.screen.button(/^Detour here: /));
     await r.wait(80);
     assert.deepEqual(r.asked, []);
-    assert.match(r.screen.container.querySelector(".nearest-status")?.textContent ?? "", /^Walk to 4th & E St NW/);
+    assert.match(r.screen.container.querySelector(".nearest-status")?.textContent ?? "", /^Walk to the dock at 4th & E St NW/);
   } finally {
     r.done();
   }
