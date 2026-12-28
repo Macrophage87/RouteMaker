@@ -731,3 +731,15 @@ test("opened again at a stop in the middle of the trip: Start the next leg is th
     r.done();
   }
 });
+
+test("given up on the first of two trains and riding away from it: Ride the rest is there, not the train's card alone", async () => {
+  const steps = [...CHANGE.transit!.steps.slice(0, 3), step("ride", "Ride 5 min to your destination.", { coordinates: [at(4400, 4000), at(4400, 6000)] })];
+  const now = Date.parse("2026-12-24T17:15:00Z");
+  const r = await rideTrip(tripRoute("bike-transit", at(0), at(400), steps), [at(0), at(4400, 6000)], { index: 0, since: now - 300_000, walk: null, board: { since: now - 300_000, boardedAt: now - 30_000, at: 0, fixAt: now, saidNext: false, saidOff: false, done: false } }, { onRideRest: async () => null });
+  try {
+    for (let i = 0; i < 90; i += 1) await r.fix(at(500, 100 + i * 4), 1, 8, 4);
+    assert.equal(r.screen.all("button", /Ride the rest/).length, 1);
+  } finally {
+    r.done();
+  }
+});

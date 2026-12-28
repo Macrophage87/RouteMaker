@@ -100,7 +100,7 @@ function missedStop(parts: readonly OnwardPart[], state: OnwardState, fix: RideF
   const riding = !!leg && state.board?.boardedAt != null;
   if (leg && outByM === 0 && offLeg(leg, fix.point) && !(riding && beyondLeg(leg, fix.point))) {
     const at = leg.stops[riding ? state.board!.at : 0];
-    const carried = (fix.speedMs ?? 0) > (leg.bus || leg.ferry ? PAST_STOP_SPEED_MS : CARRIED_SPEED_MS);
+    const carried = (fix.speedMs ?? 0) > (riding || leg.bus || leg.ferry ? PAST_STOP_SPEED_MS : CARRIED_SPEED_MS);
     // Slowing for its stations, it is the same train.
     if (carried || (state.missed?.past && state.missed.index === state.index)) return { index: state.index, name: at.name, past: true };
   }

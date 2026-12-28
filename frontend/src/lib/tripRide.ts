@@ -8,6 +8,7 @@ import { AT_STOP_M, ROUGH_FIX_M, type OnBoardLeg } from "./onBoard.ts";
 import { pastBoarding } from "./onBoardStep.ts";
 import { STATION_QUIET_M, WALK_DONE_M } from "./onward.ts";
 import { boardSaid, finishSaid } from "./boardSaid.ts";
+import { CARRIED_SPEED_MS } from "./stationQuiet.ts";
 import { approachStartSaid, withFinish, type RideApproach, type RideTrip } from "./rideTrip.ts";
 import { DOCKED_M } from "./rideDock.ts";
 import { footStep, walkStart, walkStep } from "./walkCues.ts";
@@ -352,6 +353,8 @@ export function goneIn(model: RideModel, trip: RideTrip | null, s: TripRide, goo
     const inside = haversineM(fix.point, station) <= STATION_QUIET_M && haversineM(fix.point, model.coordinates[0] as LonLat) > Math.max(STATION_QUIET_M, fix.accuracyM);
     if (inside || onTrainFrom(model, first.leg, fix)) return there();
   }
+  // On good fixes too, faster than anyone rides (a train above ground from another station of its line).
+  if (fix && now - fix.at < GONE_IN_MS && fix.accuracyM <= POOR_FIX_M && (fix.speedMs ?? 0) > CARRIED_SPEED_MS && onTrainFrom(model, first.leg, fix)) return there();
   if (!s.lastGood) return null;
   const onLine = !ride.off && ride.progressM !== null;
   const endM = Math.max(haversineM(s.lastGood.point, endOf(model)), onLine ? model.lengthM - ride.progressM! : 0);

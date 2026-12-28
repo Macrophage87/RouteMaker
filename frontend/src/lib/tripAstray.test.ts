@@ -68,6 +68,9 @@ test("the wrong way, or the other line, at a train's speed: the last stop they w
   assert.deepEqual(wrongWay.said, ["You may have passed West. Get off and go back, or plan again."]);
   const otherLine = go(CHANGE, waitingAt(CHANGE, 1), 0, [{ from: at(0), to: at(0, -4000), ms: 18, s: 222 }, { from: at(0, -4000), to: at(3000, -4000), ms: 18, s: 166 }]);
   assert.deepEqual(otherLine.said, ["You may have passed Third. Get off and go back, or plan again."]);
+  // On board already, off at a city train's speed.
+  const slower = go(CHANGE, waitingAt(CHANGE, 1), 0, [{ from: at(0), to: at(0, -4000), ms: 18, s: 222 }, { from: at(0, -4000), to: at(3000, -4000), ms: 10, s: 300 }]);
+  assert.deepEqual(slower.said, ["You may have passed Third. Get off and go back, or plan again."]);
   const cyclist = go(CHANGE, waitingAt(CHANGE, 0), 0, [{ from: at(-4000), to: at(-7000), ms: 8, s: 375 }]);
   assert.deepEqual(cyclist.said, []);
   // The right train, every stop of it.
@@ -191,6 +194,9 @@ test("the first station reached by another way than the line's end: the dock rid
   // Only Wi-Fi fixes, at the station or along its line.
   assert.equal(inAt(toRed, null, fix(at(-4050, 60), 90, null, 180), 91)?.index, 1);
   assert.equal(inAt(toRed, null, fix(at(-1500, 40), 90, null, 180), 91)?.index, 1);
+  // Good ones along it at a train's speed, not a rider's by the tracks.
+  assert.equal(inAt(toRed, at(-1500), fix(at(-1500), 90, 18), 91)?.index, 1);
+  assert.equal(inAt(toRed, at(-1500), fix(at(-1500), 90, 9), 91), null);
   // At home, and on the way.
   assert.equal(inAt(toRed, null, fix(at(-6000, 1500), 90, null, 180), 91), null);
   assert.equal(inAt(toRed, null, fix(at(-4300, 900), 90, null, 180), 91), null);
