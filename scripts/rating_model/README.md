@@ -12,8 +12,8 @@ Avoid, in half steps. **They are a check on our AI raters and rate nothing on th
 
 - They learned from our AI raters' levels, not from riders, and nobody checked the levels on the ground. They repeat the
   raters' mistakes.
-- A streets model trained without eastern Pennsylvania and South Jersey came within half a level of our raters on 98.0%
-  of the streets there, but called 143 of 17,215 stressful streets calm. The models here have seen those streets.
+- In places kept hidden from them, 98.0% of streets came within half a level of our raters' ratings, but 247 of 11,902
+  stressful streets were called calm.
   Junctions are less even, from state to state.
 - They learned from parts of the eastern United States only. Rate a sample yourself before using them anywhere else.
 - Don't use them alone to tell anyone a road is safe.

@@ -134,6 +134,54 @@ def test_a_junction_with_no_road_for_cars_is_left_out() -> None:
     assert rating_model.usable("junctions", junction())
 
 
+def spread(n: int = 600) -> list[dict]:
+    """Streets over many squares, some of them hidden."""
+    places = [f"{38 + i % 20 / 4 + 0.1:.3f},{-80 + i // 20 / 4 + 0.1:.3f}" for i in range(n)]
+    return [street(f"D{i}", near=at, aadt=300 + 40 * i) for i, at in enumerate(places)]
+
+
+def improve(tmp_path, items: list[dict], levels: list[float]) -> Path:
+    ratings = [{"id": item["id"], "final": x} for item, x in zip(items, levels, strict=True)]
+    pair = [write(tmp_path / "u.jsonl", items), write(tmp_path / "f.jsonl", ratings)]
+    out = tmp_path / "new.json.xz"
+    assert rating_model.main(["improve", "streets", "--pair", *pair, "--out", str(out)]) == 0
+    return out
+
+
+def test_a_new_model_is_kept_only_when_it_does_better_in_the_hidden_squares(
+    tmp_path, capsys
+) -> None:
+    items = spread()
+    assert 0 < sum(map(rating_model.hidden, items)) < len(items) / 4
+    # Ratings the present model gives already: nothing can beat it.
+    present = rating_model.predict(
+        rating_model.load("streets"), rating_model.facts("streets", items)
+    )[0][0]
+    assert not improve(tmp_path, items, present.tolist()).exists()
+    assert "no better" in capsys.readouterr().out
+    # Raters who call every one of these streets stressful: the new model learns it.
+    assert improve(tmp_path, items, [4.5] * len(items)).exists()
+
+
+def test_no_model_learns_from_a_hidden_square(tmp_path, monkeypatch) -> None:
+    items = spread()
+    pair = [
+        write(tmp_path / "u.jsonl", items),
+        write(tmp_path / "f.jsonl", [{"id": i["id"], "final": 2} for i in items]),
+    ]
+    learned = []
+    monkeypatch.setattr(rating_model, "train", lambda _k, x, _r, _m: learned.append(len(x)) or "")
+    rating_model.learn("streets", [pair])
+    assert learned == [sum(not rating_model.hidden(i) for i in items)]
+
+
+def test_too_calm_costs_twice_too_harsh_and_half_a_level_nothing() -> None:
+    rated = np.array([3.0, 3.0])
+    assert rating_model.cost(rated, np.array([2.5, 3.5])) == 0
+    assert rating_model.cost(rated, np.array([2.0, 3.0])) == 0.5
+    assert rating_model.cost(rated, np.array([4.0, 3.0])) == 0.25
+
+
 def test_nothing_readable_fails_plainly(tmp_path) -> None:
     items = write(tmp_path / "units.jsonl", [street("A1")])
     with pytest.raises(SystemExit, match="FAILED"):

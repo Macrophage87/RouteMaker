@@ -27,15 +27,24 @@ class Command(BaseCommand):
         parser.add_argument(
             "--pbf", required=True, type=Path, help="the extract the map was built from"
         )
+        parser.add_argument(
+            "--rated",
+            action="store_true",
+            help="instead, the streets our raters have rated, with their levels, for the rating "
+            "model to learn from (never for a rater)",
+        )
         parser.add_argument("--schema", default=settings.SEGMENT_SCHEMA_LIVE)
 
-    def handle(self, *args, areas: str, out: Path, pbf: Path, schema: str, **options) -> None:
+    def handle(self, *args, areas: str, out: Path, pbf: Path, schema: str, rated, **options):
         if not pbf.is_file():
             raise CommandError(f"no such extract: {pbf}")
+        names = [a for a in areas.split(",") if a]
         try:
-            summary = rating_export.export(
-                out, [a for a in areas.split(",") if a], schema, pbf, say=self.stdout.write
-            )
+            if rated:
+                n = rating_export.export_rated(out, names, schema, pbf, say=self.stdout.write)
+                self.stdout.write(f"rated streets: {n:,} groups written to {out}")
+                return
+            summary = rating_export.export(out, names, schema, pbf, say=self.stdout.write)
         except rating_export.Refused as error:
             raise CommandError(str(error)) from error
         for area, n in summary["areas"].items():
