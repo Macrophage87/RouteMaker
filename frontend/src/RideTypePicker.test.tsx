@@ -181,6 +181,27 @@ test("Change settings picks the ride type and opens Ride settings on it, the foc
   assert.equal(screen.all("button", /Change$/).length, 0, "Go's Ride sheet lists the ride types itself");
 });
 
+test("Change settings on the ride type in use keeps the sliders the rider moved; on another it picks that one", async () => {
+  const { screen, chosen, open } = await picker("default", { ...startDials("default"), stress: 90, hills: 40 });
+  await open();
+  await click(screen.button("About Everyday"));
+  await click(screen.button("Change settings"));
+  assert.deepEqual(chosen, []);
+  assert.equal(screen.all("dialog").length, 0);
+  await open();
+  await click(screen.button("About Gravel"));
+  await click(screen.button("Change settings"));
+  assert.equal(chosen[0].preset, "gravel");
+  await screen.unmount();
+  // Cargo with passengers in use is not Cargo.
+  const cargo = await picker("cargo", startDials("cargo", "people"));
+  await cargo.open();
+  await click(cargo.screen.button("More rides"));
+  await click(cargo.screen.button("About Cargo"));
+  await click(cargo.screen.button("Change settings"));
+  assert.equal(cargo.chosen[0].dials.carrying, "cargo");
+});
+
 test("a tile chooses its ride type, closes the popup and gives the focus back", async () => {
   const { screen, chosen, open } = await picker();
   await open();
