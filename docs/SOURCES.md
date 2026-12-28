@@ -2338,6 +2338,10 @@ key yet: try it once by hand when its area comes.
 - Terms, <https://developer.njtransit.com/terms/>: riders are served from our server, never NJ
   TRANSIT's; not to be relied on for commercial purposes; never implied accurate, complete or
   licensed by NJ TRANSIT.
+- Its bus route ids are 1 to 263 in name order, so a new line may renumber the rest before a new
+  timetable is saved: a trip whose route id names a line far from its stops keeps the timetable's
+  times (`core.live_arrivals.ROUTE_FITS`). On the timetable of 2026-12 with every id one off, that
+  caught 94% of 1,409 trips.
 
 No feed found (scheduled times only): Ride On (realtime only through its own app and a
 third-party aggregator), DASH (its feed is given out by request:
@@ -2530,7 +2534,7 @@ agency's own pages, or they refused the cloud (GoPGC, TTA, New River Transit and
     minute old; nothing says it is accurate, complete, timely or licensed. No logo is used.
   - **Not settled.** Developers "must use the Data as-is", though an app may use "some but not all": we
     keep part of each file, take the usual run time between stops, and write stop names in
-    ordinary capitals, less a "#" at the end. The credit is on a planned trip, not on a stop's card, which says "scheduled".
+    ordinary capitals, less a "#" at the end. The credit is on a planned trip and beside live times, not on a stop's card that says "scheduled".
   - **Bikes**, <https://www.njtransit.com/bikes>. Trains: none weekdays into Hoboken, New York or Newark 6-10
     am or out of them 4-7 pm, on ten holidays and two holy days' eves, and into New York 9 am-noon and
     out 5-8 pm on weekends on three lines. Atlantic City Line: any train. River LINE: none weekdays

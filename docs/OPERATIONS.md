@@ -4783,7 +4783,7 @@ PATCO's and 13 bus agencies' timetables come on with it, in the same refresh; al
 (docs/BETA-RUNBOOK.md, "Outbound hosts"). NJ TRANSIT's trains and buses come on with it too, from the
 files the owner has saved on the server ("Files saved by hand", above): put them there first.
 The refresh then prints `njt-rail`, `njt-atlantic-city-line` and `njt-river-line`, and `njt-bus` once
-the bus file is there. Its live times wait for the owner's account.
+the bus file is there. Its live times need the owner's account (`NJTRANSIT_USERNAME`, `NJTRANSIT_PASSWORD`; v0.54.0).
 
 **New York's own wilderness is not closed yet.** The state bars bikes in the Adirondacks' wilderness
 areas (6 NYCRR 196.7(b)) and manages the Catskills' the same way; `wilderness.geojson` holds only

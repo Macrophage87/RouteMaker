@@ -310,9 +310,9 @@ CD agent's and the host's own, is kept outside this repository, with the owner):
   `mmvta.rideralerts.com`, `freedom.rideralerts.com`, `fact.rideralerts.com`,
   `indigobus.availtec.com`, `live.camtranbus.com`, `realtimemcat.availtec.com`,
   `gtfsrt.cat.cadavl.com`, and `api.goswift.ly` (only with `SWIFTLY_API_KEY`);
-  once their areas join the map, `gtfsrt.prod.obanyc.com` (with `MTA_BUS_API_KEY`) and
-  `raildata.njtransit.com` and `pcsdata.njtransit.com` (with `NJTRANSIT_USERNAME` and
-  `NJTRANSIT_PASSWORD`);
+  from v0.54.0, `raildata.njtransit.com` and `pcsdata.njtransit.com` (with `NJTRANSIT_USERNAME`
+  and `NJTRANSIT_PASSWORD`); once its area joins the map, `gtfsrt.prod.obanyc.com` (with
+  `MTA_BUS_API_KEY`);
   `api.wmata.com` (Metrobus, with `WMATA_API_KEY`) is already listed.
   from v0.53.0, `gtfsrt.gltc.cadavl.com`, `gtfsrt.krt.cadavl.com`, `myride.shoretransit.org`,
   `tact.rideralerts.com`, `vmgoapp.com`; and once `pennsylvania-south-jersey` is served,

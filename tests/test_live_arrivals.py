@@ -165,6 +165,39 @@ def test_a_feed_that_gives_only_the_next_stop_names_the_route_not_the_way(schedu
     assert found == []
 
 
+def test_a_bus_goes_where_its_trip_ends_not_where_the_longest_way_of_its_line_does(
+    schedule,
+) -> None:
+    whole = next(p for p in schedule.patterns if p.route == "B10" and len(p.stops) > 2)
+    short = replace(
+        whole,
+        index=len(schedule.patterns),
+        stops=whole.stops[:-1],
+        runs=tuple(None if r is None else r[:-1] for r in whole.runs),
+    )
+    both = replace(schedule, patterns=[*schedule.patterns, short])
+    ids = [schedule.stops[i].ids[0] for i in whole.stops]
+    point = schedule.stops[whole.stops[0]].point
+    for ends in (ids, ids[:-1]):
+        calls = [stop(i, int(NOW) + 60 * n) for n, i in enumerate(ends, 1)]
+        found, _ = arrivals(both, feed(trip("b1", *calls)), point=point)
+        assert [a.toward for a in found] == [schedule.stop_by_id(whole.system, ends[-1]).name]
+
+
+def test_a_route_id_that_names_a_line_far_from_the_trips_stops_keeps_the_timetable(
+    schedule,
+) -> None:
+    # NJ TRANSIT numbers its bus lines in name order, and its timetable is saved by hand: a new line
+    # would give the others' trips each other's names.
+    body = feed(trip("b1", stop("1002", int(NOW) + 60), stop("1003", int(NOW) + 300)))
+    assert [a.route for a in arrivals(schedule, body)[0]] == ["B10"]
+    systems = [
+        replace(s, route_ids=tuple((rid, "B11") for rid, _name in s.route_ids))
+        for s in schedule.systems
+    ]
+    assert arrivals(replace(schedule, systems=systems), body)[0] == []
+
+
 def test_a_bus_that_ends_at_the_stop_is_not_one_to_board(schedule) -> None:
     body = feed(trip("b1", stop("1002", int(NOW) + 60), stop("1003", int(NOW) + 300)))
     found, _ = arrivals(schedule, body, point=BUS_BAY)
@@ -581,7 +614,10 @@ def test_while_a_feed_is_refreshed_others_get_its_last_reading_at_once(schedule)
         return body
 
     clock = Clock()
-    feeds = live_arrivals.Feeds(fetch=fetch, clock=clock, configs=lambda: CONFIGS)
+    wall = [NOW]
+    feeds = live_arrivals.Feeds(
+        fetch=fetch, clock=clock, configs=lambda: CONFIGS, wall=lambda: wall[0]
+    )
     config = CONFIGS["wmata-bus"]
     first = feeds.reading(config)
     assert first is not None
@@ -591,6 +627,10 @@ def test_while_a_feed_is_refreshed_others_get_its_last_reading_at_once(schedule)
     assert started.wait(5)
     # The refresh is in flight: another card is answered from the last reading, not held.
     assert feeds.reading(config) is first
+    # One too old to show is no answer: the card waits for the new one, as its time allows (three
+    # NJ TRANSIT systems share a feed, and all but one were "scheduled" after a quiet spell).
+    wall[0] += live_arrivals.STALE_S + 1
+    assert feeds.reading(config, wait_s=0.05) is None
     release.set()
     refresher.join(5)
     assert len(calls) == 2
