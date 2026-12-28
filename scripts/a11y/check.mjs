@@ -4809,7 +4809,7 @@ if (mine(11)) {
     return { cards: d.querySelectorAll('.ride-type-card > button:not(.ride-fav)').length, said: k?.textContent, title: document.activeElement?.textContent }; })()`);
   await p.eval("document.querySelector('dialog.ride-types [aria-label=\"Back to Ride type\"]').click(); true");
   await sleep(300);
-  check("kids: the ride-type dialog is modal with the thirteen commute tiles, Calm among them", offered.open && offered.modal && offered.tiles === 13 && offered.kids, JSON.stringify(offered));
+  check("kids: the ride-type dialog is modal with the nine planned rides, Calm among them", offered.open && offered.modal && offered.tiles === 9 && offered.kids, JSON.stringify(offered));
   check("kids: What each does lists every ride type with its words, its title focused",
     words.cards === 25 && /^Calm\s*For riders new to traffic\./.test(words.said ?? "") && words.title === "What each does", JSON.stringify(words));
   check("kids: its card is a toggle button, not pressed while another ride type is in use", offered.pressed === "false", JSON.stringify(offered.pressed));

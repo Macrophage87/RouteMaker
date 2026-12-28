@@ -282,3 +282,22 @@ def test_an_unexpected_exit_still_leaves_the_failed_record(box) -> None:
     assert done.returncode != 0
     assert (box.state / "data-release" / "failed").read_text().startswith(f"{BUILD} ")
     assert box.released() == ""
+
+
+def test_an_export_folder_it_cannot_make_is_named(box) -> None:
+    # As on the beta, 2026-12-27: $RM_DATA is root's and the log said only "Permission denied".
+    # A file in the folder's place fails the same way for every user, root included.
+    (box.data / "exports").write_text("")
+    done = box.run()
+    assert done.returncode == 1
+    assert f"cannot make or write {box.data}/exports; make it once with sudo" in done.stdout
+    assert (box.state / "data-release" / "failed").read_text().startswith(f"{BUILD} ")
+    assert box.calls() == ""
+
+
+@pytest.mark.skipif(os.geteuid() == 0, reason="root writes anywhere")
+def test_an_export_folder_of_another_user_is_named(box) -> None:
+    (box.data / "exports").mkdir(mode=0o555)
+    done = box.run()
+    assert done.returncode == 1 and "cannot make or write" in done.stdout
+    assert box.calls() == ""

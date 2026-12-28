@@ -244,6 +244,143 @@ dialog#sheet-ride:modal > .sheet-header,
   inset-inline: 7px auto;
 }
 
+/* Plan: each tile's (i), in the corner the star leaves. */
+.ride-popup.plan .ride-tile-at > .info-tip {
+  position: absolute;
+  top: 0;
+  inset-inline-start: 0;
+  align-items: flex-start;
+  justify-content: flex-start;
+  margin: 0;
+  padding: 7px;
+}
+
+/* On a phone the star and the (i) leave the picture between them to press. */
+.ride-popup.plan.more .third > .info-tip,
+.ride-popup.plan.more .third > .ride-fav {
+  width: 36px;
+  min-width: 36px;
+}
+
+/* What a ride type weighs: a card per factor, its number, the number as a bar, one line under it. */
+.ride-about-top {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin: 4px 2px 10px;
+}
+
+.ride-about-top .ride-art {
+  --ride-art: 44px;
+  flex: none;
+}
+
+.ride-about-top p {
+  margin: 0;
+}
+
+.ride-factors {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 14rem), 1fr));
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.ride-factors li {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 2px 10px;
+  padding: 9px 12px;
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  background: var(--bg-soft);
+}
+
+.ride-factors .hint {
+  flex: 1 0 100%;
+}
+
+.ride-factor-value {
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+
+.ride-factor-bar {
+  flex: 1 0 100%;
+  height: 10px;
+  margin: 3px 0;
+  overflow: hidden;
+  border: 1px solid var(--swatch-border);
+  border-radius: 5px;
+  background: var(--bg);
+}
+
+.ride-factor-bar i {
+  display: block;
+  height: 100%;
+  background: var(--accent);
+}
+
+/* The map's climbs, lighter in dark mode. */
+.ride-factor-climbs .ride-factor-bar i {
+  background: #9d174d;
+}
+
+:root.theme-dark .ride-factor-climbs .ride-factor-bar i {
+  background: #f9a8d4;
+}
+
+.ride-specials .info-bullets {
+  margin: 0;
+  padding: 0;
+  padding-inline-start: 20px;
+}
+
+/* Always in reach, however long the cards: Use this across the top, the other two under it (Stephen, 2026-12-28). */
+.ride-about-foot {
+  position: sticky;
+  bottom: 0;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: auto;
+  padding: 12px 0;
+  background: var(--bg);
+}
+
+.panel .ride-about-foot button {
+  flex: 1 1 auto;
+  min-height: 50px;
+  border-radius: 12px;
+  font-size: 1rem;
+  font-weight: 700;
+}
+
+.panel .ride-about-foot button:not(.ride-about-use) {
+  border: 1px solid var(--swatch-border);
+  background: var(--bg);
+  color: var(--text);
+}
+
+.panel .ride-about-foot .ride-about-use {
+  flex-basis: 100%;
+  min-height: 60px;
+  font-size: 1.15rem;
+  border-color: var(--accent);
+  background: var(--accent);
+  color: var(--accent-text);
+}
+
+/* The star and the (i) have the top corners: the tick under the star. */
+.ride-popup.plan.more .ride-tile-tick {
+  top: 36px;
+  inset-inline: auto 5px;
+}
+
 .panel .ride-tile-new {
   background: none;
 }
@@ -345,6 +482,11 @@ dialog#sheet-ride:modal > .sheet-header,
 }
 
 @media (forced-colors: active) {
+  .ride-factor-bar i {
+    forced-color-adjust: none;
+    background: Highlight;
+  }
+
   .panel .ride-tile[aria-pressed="true"] {
     border: 3px solid Highlight;
   }
