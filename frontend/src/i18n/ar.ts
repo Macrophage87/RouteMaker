@@ -182,7 +182,7 @@ export const CATALOG: Readonly<Record<string, string>> = {
   "Back on the planned route.": "عدت إلى المسار المخطط.",
   "No route found ahead. Make a U-turn.": "لم يُعثر على مسار في الأمام. استدر للخلف.",
   "No signal: the planned route is still shown.": "لا توجد إشارة: لا يزال المسار المخطط معروضًا.",
-  "No signal: a rough way back to your route, found offline.": "لا توجد إشارة: تم العثور على طريق تقريبي للعودة إلى مسارك دون اتصال.",
+  "A rough way back to your route, found offline.": "تم العثور على طريق تقريبي للعودة إلى مسارك دون اتصال.",
   "No new route found. The planned route is still shown.": "لم يُعثر على مسار جديد. لا يزال المسار المخطط معروضًا.",
   "No new route found. Go back to the planned route.": "لم يُعثر على مسار جديد. عُد إلى المسار المخطط.",
   "New route found. It rejoins your route ahead.": "تم العثور على مسار جديد. يعود إلى مسارك في الأمام.",
@@ -2484,7 +2484,7 @@ export const CATALOG: Readonly<Record<string, string>> = {
   "Send link": "إرسال الرابط",
   "The new route is still being planned. Try again once it shows.": "ما زال المسار الجديد قيد التخطيط. حاول مرة أخرى عندما يظهر.",
   "Press Update route first: the route shown is from before your change.": "اضغط «تحديث المسار» أولاً: المسار المعروض هو ما قبل تغييرك.",
-  "Offline route, planned on this phone. It does not know closures or traffic lights; it is planned again when there is a signal.": "مسار بلا اتصال، خُطط على هذا الهاتف. لا يعرف الإغلاقات ولا إشارات المرور؛ يُخطط من جديد عند عودة الإشارة.",
+  "Offline route, planned on this phone. It does not know closures or traffic lights.": "مسار بلا اتصال، خُطط على هذا الهاتف. لا يعرف الإغلاقات ولا إشارات المرور.",
   // ---- Ride weather (WeatherSheet.tsx, WeatherLead.tsx, lib/rideWeather.ts, lib/weatherCard.ts) ----
   "here": "هنا",
   "{from} to {to}": "من {from} إلى {to}",

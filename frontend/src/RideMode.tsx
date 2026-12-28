@@ -44,7 +44,8 @@ import { HoldTimer } from "./lib/holdTimer.ts";
 import { leftStretch, rejoinsFirst, startsWayBack, steadyPoint, toStartRoute, wayBackRoute, wayBackShown } from "./lib/rejoin.ts";
 import { fetchOfflineNetwork, offlineWayBackRoute, type OfflineNetwork } from "./lib/offlineWayBack.ts";
 import { ridePacks } from "./lib/openPacks.ts";
-import { OFFLINE_RECHECK_MS, plannerReachable } from "./lib/offlinePlan.ts";
+import { OFFLINE_RECHECK_MS } from "./lib/offlinePlan.ts";
+import { OUT, answerOrOut, outKind, plannerReachable } from "./lib/plannerOut.ts";
 import {
   ON_DETOUR_SAID,
   ON_STANDARD_SAID,
@@ -58,7 +59,7 @@ import {
   withClosed,
 } from "./lib/roadClosed.ts";
 import { MTB_DONE_FINDING, MTB_DONE_NAME, MTB_DONE_NO_PLACE, MTB_DONE_TEXT, mtbTrailAhead } from "./lib/mtbDone.ts";
-import { requestRoute, requestStations, type ErrorKind, type RouteResponse } from "./lib/api.ts";
+import { requestRoute, requestStations, unreached, type ErrorKind, type RouteResponse, type RouteResult } from "./lib/api.ts";
 import { VIA_MARKS, drawnLegs, plannedStopNumbers, stopNames, viaIndices, type RideStopMark } from "./lib/pointKinds.ts";
 import { PAGE_NOTES, type NoteIcon } from "./lib/routeNotes.ts";
 import {
@@ -1903,9 +1904,14 @@ export function RideMode({
       }
       if (back) restoreDue.current = null;
       if (check) checking.current = true;
+      // Riding a rough route found on the phone, asked again as the signal returns (onOnline): with no new route the
+      // ride goes on as it is, nothing said.
+      const upgrade = autoReplan.current === ticket && !check && !current.off && onRough();
+      if (upgrade) upgradeTicket.current = ticket;
       // A held U-turn's check for a way ahead (UTURN_RECHECK_MS) is silent: nothing shown or said unless it finds one.
       // Nor of the one made as a station's quiet ends (`unsaid`, lib/stationQuiet.ts), found or not.
-      if (!check && !unsaid) {
+      // Nor of a rough route asked again (`upgrade`), each time the planner is checked.
+      if (!check && !unsaid && !upgrade) {
         setReplanning(true);
         setReplanNote("");
       }
@@ -1949,16 +1955,19 @@ export function RideMode({
       // closed, a held U-turn's check, a restart, a skipped or restored stop, a new order or a fixed route; nor when the
       // rider is not off the line (a stop reached out of order or marked Done, a rough way back retried online).
       const leftLine = current.off && !prompt && !jumpedRef.current && !asked && !via && !turnRound && !check && !done && skip === undefined && !back && !order && !fixedRef.current ? leftStretch(modelRef.current, progressM, keptPoints) : null;
-      const ask = (to: LonLat[]) => askRoute(to, heading, aheadOnly, leftLine?.line ?? null);
+      // Where the phone can find a way back itself (below), a request that stalls with the server out of reach is not
+      // waited for (lib/plannerOut.ts): it counts as one that did not get through.
+      const phoneCan = !via && !check && !done && !upgrade && (offlineNet.current !== null || regionPacks.current.any());
+      const ask = async (to: LonLat[]): Promise<RouteResult> => {
+        const asking = askRoute(to, heading, aheadOnly, leftLine?.line ?? null);
+        const answer = phoneCan ? await answerOrOut(asking) : await asking;
+        return answer === OUT ? { ok: false, error: unreached() } : answer;
+      };
       let found: RouteResponse | null = null;
       let failed: ErrorKind | null = null;
       let note = REPLAN_FOUND;
       let skippedVia = false;
       const voided = () => ended.current || ticket !== replanTicket.current;
-      // Riding a rough route found on the phone, asked again as the signal returns (onOnline): with no new route the
-      // ride goes on as it is, nothing said.
-      const upgrade = autoReplan.current === ticket && !check && !current.off && onRough();
-      if (upgrade) upgradeTicket.current = ticket;
       // Never back onto a road the rider marked closed: a way back joins the route past it.
       // Marked off the line, or a closure asked about: past where the line itself runs along it.
       const shutRoads = [...blockedRef.current, ...suddenClosed.current];
@@ -2047,12 +2056,12 @@ export function RideMode({
           note = REPLAN_REJOIN;
         }
       }
-      // No signal for a re-plan or the way back: the way back found on the phone, over the network kept with the route
+      // No signal for a re-plan or the way back, or the planner out: the way back found on the phone, over the network kept with the route
       // (lib/offlineWayBack.ts), said as rough. Not for a detour, a held U-turn's check or a restart, whose places the
       // planned line does not lead to. Ridden only until the signal is back: the `online` retry below then plans again
       // from where the rider is (offlineRoute).
       let rough = false;
-      if (!found && failed === "network" && !via && !check && !done && !upgrade && !voided()) {
+      if (!found && outKind(failed) && !via && !check && !done && !upgrade && !voided()) {
         const net = offlineNet.current;
         // The last network fetched, even for an earlier route of this ride (a new one is fetched only with a signal): it
         // covers the planned line this ride set out on, which a way back or a re-plan mostly keeps to.

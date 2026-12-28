@@ -182,7 +182,7 @@ export const CATALOG: Readonly<Record<string, string>> = {
   "Back on the planned route.": "予定のルートに戻りました。",
   "No route found ahead. Make a U-turn.": "この先にルートが見つかりません。Uターンします。",
   "No signal: the planned route is still shown.": "信号なし：予定のルートを表示したままです。",
-  "No signal: a rough way back to your route, found offline.": "信号なし：ルートへ戻るおおよその道をオフラインで見つけました。",
+  "A rough way back to your route, found offline.": "ルートへ戻るおおよその道をオフラインで見つけました。",
   "No new route found. The planned route is still shown.": "新しいルートは見つかりませんでした。予定のルートを表示したままです。",
   "No new route found. Go back to the planned route.": "新しいルートは見つかりませんでした。予定のルートへ戻ってください。",
   "New route found. It rejoins your route ahead.": "新しいルートが見つかりました。この先で元のルートに合流します。",
@@ -2484,7 +2484,7 @@ export const CATALOG: Readonly<Record<string, string>> = {
   "Send link": "リンクを送る",
   "The new route is still being planned. Try again once it shows.": "新しいルートはまだ計画中です。表示されてからもう一度お試しください。",
   "Press Update route first: the route shown is from before your change.": "先に「ルートを更新」を押してください。表示中のルートは変更前のものです。",
-  "Offline route, planned on this phone. It does not know closures or traffic lights; it is planned again when there is a signal.": "オフラインのルートです（この端末で作成）。通行止めや信号は考慮していません。電波が戻ると作り直します。",
+  "Offline route, planned on this phone. It does not know closures or traffic lights.": "オフラインのルートです（この端末で作成）。通行止めや信号は考慮していません。",
   // ---- Ride weather (WeatherSheet.tsx, WeatherLead.tsx, lib/rideWeather.ts, lib/weatherCard.ts) ----
   "here": "ここ",
   "{from} to {to}": "{from}〜{to}",

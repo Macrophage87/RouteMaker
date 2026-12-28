@@ -739,9 +739,11 @@ opens a map to tap: the areas, the long routes and what is on the phone, each to
 share is downloaded once. With no signal, a ride finds its way back to the route
 anywhere on a downloaded map, and Go plans a new route there too, shown as an <strong>Offline route</strong>: planned
 on the phone, it does not know closures or traffic lights, but it counts hard junctions. It
-is planned again on the server once there is a signal. Go plans it only when the planner cannot be reached, for a bike
+is planned again on the server once the planner answers. The downloaded map also stands in when our server is down, the
+signal is too weak or crowded, or a public Wi-Fi blocks the way (after about 11 seconds with no answer; our default). Go plans on it
+only then, for a bike
 of your own from place to place, at the ride type's own settings (not transit, a share bike, a loop, a set
-distance, or a moved stress slider or load). With no signal, the search finds
+distance, or a moved stress slider or load). The search then finds
 Home, Work, favorites and recent places (kept on the phone while signed in, cleared on sign-out) and the downloaded
 maps' streets and named places.</li>
 <li><strong>Along your rides</strong> is the map of the rides you plan. On a route of 10 miles [16 km] or more, a line above

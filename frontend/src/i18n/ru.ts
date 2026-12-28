@@ -182,7 +182,7 @@ export const CATALOG: Readonly<Record<string, string>> = {
   "Back on the planned route.": "Вы снова на запланированном маршруте.",
   "No route found ahead. Make a U-turn.": "Впереди маршрут не найден. Развернитесь.",
   "No signal: the planned route is still shown.": "Нет сигнала: запланированный маршрут по-прежнему показан.",
-  "No signal: a rough way back to your route, found offline.": "Нет сигнала: приблизительный путь обратно к маршруту найден офлайн.",
+  "A rough way back to your route, found offline.": "Приблизительный путь обратно к маршруту найден офлайн.",
   "No new route found. The planned route is still shown.": "Новый маршрут не найден. Запланированный маршрут по-прежнему показан.",
   "No new route found. Go back to the planned route.": "Новый маршрут не найден. Вернитесь на запланированный маршрут.",
   "New route found. It rejoins your route ahead.": "Найден новый маршрут. Он соединяется с вашим маршрутом впереди.",
@@ -2484,7 +2484,7 @@ export const CATALOG: Readonly<Record<string, string>> = {
   "Send link": "Отправить ссылку",
   "The new route is still being planned. Try again once it shows.": "Новый маршрут ещё прокладывается. Попробуйте снова, когда он появится.",
   "Press Update route first: the route shown is from before your change.": "Сначала нажмите «Обновить маршрут»: показан маршрут до вашего изменения.",
-  "Offline route, planned on this phone. It does not know closures or traffic lights; it is planned again when there is a signal.": "Маршрут без сети, построен на этом телефоне. Он не знает о перекрытиях и светофорах; будет перестроен, когда появится связь.",
+  "Offline route, planned on this phone. It does not know closures or traffic lights.": "Маршрут без сети, построен на этом телефоне. Он не знает о перекрытиях и светофорах.",
   // ---- Ride weather (WeatherSheet.tsx, WeatherLead.tsx, lib/rideWeather.ts, lib/weatherCard.ts) ----
   "here": "здесь",
   "{from} to {to}": "с {from} до {to}",

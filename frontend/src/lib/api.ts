@@ -1867,7 +1867,7 @@ export function withTimeLimit<T>(
 }
 
 /** What the rider is told when a route request did not get through, or was given up on. */
-function unreached(): RouteError {
+export function unreached(): RouteError {
   return {
     kind: "network",
     status: 0,
@@ -2066,6 +2066,10 @@ async function sendRoute(
     if (later && options.planId) laterPlans.set(later, options.planId);
     return { ok: true, route };
   }
+  // Not the planner's answer: cut off part way, or another's page (a Wi-Fi sign-in, a firewall). Not a 429 or 5xx, which
+  // our own web server words for it.
+  if (body === null && response.status < 500 && response.status !== 429) return { ok: false, error: unreached() };
+  if (response.status === 511) return { ok: false, error: unreached() };
   const status = response.ok ? 500 : response.status;
   const error = describeError(status, body, response.headers.get("Retry-After"));
   // A confirmed long plan can be refused because a long ride is already

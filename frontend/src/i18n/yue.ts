@@ -182,7 +182,7 @@ export const CATALOG: Readonly<Record<string, string>> = {
   "Back on the planned route.": "已回到計劃路線。",
   "No route found ahead. Make a U-turn.": "前方找不到路線。請掉頭。",
   "No signal: the planned route is still shown.": "沒有訊號：仍顯示計劃路線。",
-  "No signal: a rough way back to your route, found offline.": "沒有訊號：已離線搵到一條大概返回你路線嘅路。",
+  "A rough way back to your route, found offline.": "已離線搵到一條大概返回你路線嘅路。",
   "No new route found. The planned route is still shown.": "沒有找到新路線。仍顯示計劃路線。",
   "No new route found. Go back to the planned route.": "沒有找到新路線。請返去計劃路線。",
   "New route found. It rejoins your route ahead.": "已找到新路線。它會在前方重新接回您的路線。",
@@ -2484,7 +2484,7 @@ export const CATALOG: Readonly<Record<string, string>> = {
   "Send link": "傳送連結",
   "The new route is still being planned. Try again once it shows.": "新路線仲規劃緊。顯示咗之後再試一次。",
   "Press Update route first: the route shown is from before your change.": "請先撳「更新路線」：顯示緊嘅路線係你改之前嘅。",
-  "Offline route, planned on this phone. It does not know closures or traffic lights; it is planned again when there is a signal.": "離線路線，喺呢部手機度規劃。佢唔知道封路同交通燈；有訊號嗰陣會再規劃。",
+  "Offline route, planned on this phone. It does not know closures or traffic lights.": "離線路線，喺呢部手機度規劃。佢唔知道封路同交通燈。",
   // ---- Ride weather (WeatherSheet.tsx, WeatherLead.tsx, lib/rideWeather.ts, lib/weatherCard.ts) ----
   "here": "呢度",
   "{from} to {to}": "{from}至{to}",

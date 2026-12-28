@@ -182,7 +182,7 @@ export const CATALOG: Readonly<Record<string, string>> = {
   "Back on the planned route.": "ወደ ታቀደው መንገድ ተመልሰዋል።",
   "No route found ahead. Make a U-turn.": "ከፊት መንገድ አልተገኘም። ዞረው ይመለሱ።",
   "No signal: the planned route is still shown.": "ምልክት የለም፦ የታቀደው መንገድ አሁንም ይታያል።",
-  "No signal: a rough way back to your route, found offline.": "ምልክት የለም፦ ወደ መንገድዎ የሚመልስ ግምታዊ መንገድ ያለ ኢንተርኔት ተገኝቷል።",
+  "A rough way back to your route, found offline.": "ወደ መንገድዎ የሚመልስ ግምታዊ መንገድ ያለ ኢንተርኔት ተገኝቷል።",
   "No new route found. The planned route is still shown.": "አዲስ መንገድ አልተገኘም። የታቀደው መንገድ አሁንም ይታያል።",
   "No new route found. Go back to the planned route.": "አዲስ መንገድ አልተገኘም። ወደ ታቀደው መንገድ ይመለሱ።",
   "New route found. It rejoins your route ahead.": "አዲስ መንገድ ተገኝቷል። ወደፊት ከመንገድዎ ጋር ይገናኛል።",
@@ -2484,7 +2484,7 @@ export const CATALOG: Readonly<Record<string, string>> = {
   "Send link": "ሊንክ ላክ",
   "The new route is still being planned. Try again once it shows.": "አዲሱ መንገድ ገና እየታቀደ ነው። ሲታይ እንደገና ይሞክሩ።",
   "Press Update route first: the route shown is from before your change.": "መጀመሪያ «መንገዱን አዘምን» ይጫኑ፦ የሚታየው መንገድ ከለውጥዎ በፊት ያለው ነው።",
-  "Offline route, planned on this phone. It does not know closures or traffic lights; it is planned again when there is a signal.": "ከመስመር ውጭ መንገድ፣ በዚህ ስልክ የታቀደ። የተዘጉ መንገዶችን ወይም የትራፊክ መብራቶችን አያውቅም፤ ምልክት ሲኖር እንደገና ይታቀዳል።",
+  "Offline route, planned on this phone. It does not know closures or traffic lights.": "ከመስመር ውጭ መንገድ፣ በዚህ ስልክ የታቀደ። የተዘጉ መንገዶችን ወይም የትራፊክ መብራቶችን አያውቅም።",
   // ---- Ride weather (WeatherSheet.tsx, WeatherLead.tsx, lib/rideWeather.ts, lib/weatherCard.ts) ----
   "here": "እዚህ",
   "{from} to {to}": "{from} እስከ {to}",

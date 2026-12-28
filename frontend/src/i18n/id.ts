@@ -182,7 +182,7 @@ export const CATALOG: Readonly<Record<string, string>> = {
   "Back on the planned route.": "Kembali ke rute yang direncanakan.",
   "No route found ahead. Make a U-turn.": "Tidak ada rute di depan. Putar balik.",
   "No signal: the planned route is still shown.": "Tidak ada sinyal: rute yang direncanakan tetap ditampilkan.",
-  "No signal: a rough way back to your route, found offline.": "Tidak ada sinyal: jalan kembali perkiraan ke rute Anda ditemukan secara offline.",
+  "A rough way back to your route, found offline.": "Jalan kembali perkiraan ke rute Anda ditemukan secara offline.",
   "No new route found. The planned route is still shown.": "Tidak ada rute baru. Rute yang direncanakan tetap ditampilkan.",
   "No new route found. Go back to the planned route.": "Tidak ada rute baru. Kembali ke rute yang direncanakan.",
   "New route found. It rejoins your route ahead.": "Rute baru ditemukan. Rute ini bergabung kembali dengan rute Anda di depan.",
@@ -2484,7 +2484,7 @@ export const CATALOG: Readonly<Record<string, string>> = {
   "Send link": "Kirim tautan",
   "The new route is still being planned. Try again once it shows.": "Rute baru masih direncanakan. Coba lagi setelah muncul.",
   "Press Update route first: the route shown is from before your change.": "Tekan «Perbarui rute» dulu: rute yang ditampilkan adalah rute sebelum perubahan Anda.",
-  "Offline route, planned on this phone. It does not know closures or traffic lights; it is planned again when there is a signal.": "Rute offline, direncanakan di ponsel ini. Rute ini tidak tahu penutupan jalan atau lampu lalu lintas; direncanakan ulang saat ada sinyal.",
+  "Offline route, planned on this phone. It does not know closures or traffic lights.": "Rute offline, direncanakan di ponsel ini. Rute ini tidak tahu penutupan jalan atau lampu lalu lintas.",
   // ---- Ride weather (WeatherSheet.tsx, WeatherLead.tsx, lib/rideWeather.ts, lib/weatherCard.ts) ----
   "here": "di sini",
   "{from} to {to}": "{from} sampai {to}",

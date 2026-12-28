@@ -15,6 +15,7 @@ import { MAX_POINTS, addPoint, haversineM, insideCoverage, knownOutside, type Lo
 import { formatDistance } from "./format.ts";
 import { t } from "./i18n.ts";
 import { ASK_TIME_LIMIT_MS, parseRetryAfter, withTimeLimit } from "./api.ts";
+import { OUT, answerOrOut } from "./plannerOut.ts";
 import { pointName } from "./summary.ts";
 import { namePoints, namingShown } from "./pointKinds.ts";
 
@@ -720,20 +721,31 @@ type FetchPlaces = (url: string) => Promise<GeoResult>;
 
 /**
  * How the search box asks: through the page's gate, ahead of any name waiting. Where the server cannot be reached (no
- * signal), `offline` answers instead when it finds anything (Go with no signal: lib/offlineSearch.ts).
+ * signal, or no answer: lib/plannerOut.ts) or the search is down, `offline` answers instead when it finds anything (Go
+ * with no signal: lib/offlineSearch.ts). A 502 or 503 is asked once more first (`busy`): a search just started is slow once.
  */
 export function searchSender(
   gate: GeoGate,
   bias: () => LonLat | undefined,
   fetchImpl: FetchPlaces = (url) => fetchPlaces(url),
   offline?: (query: string, near: LonLat | undefined) => Promise<Place[]>,
+  answered: (ask: Promise<GeoResult>) => Promise<GeoResult | typeof OUT> = (ask) => answerOrOut(ask),
 ): (query: string) => Promise<GeoResult> {
+  // The search last refused as busy, so its second try is known.
+  let refused: string | null = null;
   return (query) =>
     gate.run(async () => {
-      const result = await fetchImpl(searchUrl(query, bias()));
-      if (result.ok || result.status !== 0 || !offline) return result;
+      const ask = fetchImpl(searchUrl(query, bias()));
+      if (!offline) return ask;
+      const result = await answered(ask);
+      if (result !== OUT) {
+        const again = refused === query;
+        refused = !result.ok && (result.status === 502 || result.status === 503) ? query : null;
+        if (result.ok || (result.status !== 0 && result.status < 500) || (refused !== null && !again)) return result;
+      }
       const places = await offline(query, bias()).catch(() => []);
-      return places.length ? { ok: true as const, places, attribution: ["© OpenStreetMap contributors"] } : result;
+      if (places.length) return { ok: true as const, places, attribution: ["© OpenStreetMap contributors"] };
+      return result === OUT ? ask : result;
     }, true);
 }
 

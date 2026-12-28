@@ -182,7 +182,7 @@ export const CATALOG: Readonly<Record<string, string>> = {
   "Back on the planned route.": "ናብ ዝተመደበ መገዲ ተመሊስኩም።",
   "No route found ahead. Make a U-turn.": "ኣብ ቅድሚ መገዲ ኣይተረኽበን። ዙርዩ ተመለሱ።",
   "No signal: the planned route is still shown.": "ምልክት የለን፦ ዝተመደበ መገዲ ገና ይርአ ኣሎ።",
-  "No signal: a rough way back to your route, found offline.": "ምልክት የለን፦ ናብ መገድኹም ዝመልስ ግምታዊ መገዲ ብዘይ ኢንተርነት ተረኺቡ።",
+  "A rough way back to your route, found offline.": "ናብ መገድኹም ዝመልስ ግምታዊ መገዲ ብዘይ ኢንተርነት ተረኺቡ።",
   "No new route found. The planned route is still shown.": "ሓድሽ መገዲ ኣይተረኽበን። ዝተመደበ መገዲ ገና ይርአ ኣሎ።",
   "No new route found. Go back to the planned route.": "ሓድሽ መገዲ ኣይተረኽበን። ናብ ዝተመደበ መገዲ ተመለሱ።",
   "New route found. It rejoins your route ahead.": "ሓድሽ መገዲ ተረኺቡ። ኣብ ቅድሚ ምስ መገድኹም ይራኸብ።",
@@ -2484,7 +2484,7 @@ export const CATALOG: Readonly<Record<string, string>> = {
   "Send link": "ሊንክ ስደድ",
   "The new route is still being planned. Try again once it shows.": "እቲ ሓድሽ መንገዲ ገና ይውጠን ኣሎ። ምስ ተራእየ ደጊምካ ፈትን።",
   "Press Update route first: the route shown is from before your change.": "ቅድሚ ኹሉ «መንገዲ ኣሐድስ» ጠውቑ፦ እቲ ዝርአ ዘሎ መንገዲ ቅድሚ ለውጥኹም ዝነበረ እዩ።",
-  "Offline route, planned on this phone. It does not know closures or traffic lights; it is planned again when there is a signal.": "ብዘይ መስመር ዝተዳለወ መንገዲ፣ ኣብዚ ስልኪ ዝተዳለወ። ዝተዓጽዉ መንገድታት ወይ መብራህቲ ትራፊክ ኣይፈልጥን፤ ምልክት ምስ ዝህሉ እንደገና ይዳሎ።",
+  "Offline route, planned on this phone. It does not know closures or traffic lights.": "ብዘይ መስመር ዝተዳለወ መንገዲ፣ ኣብዚ ስልኪ ዝተዳለወ። ዝተዓጽዉ መንገድታት ወይ መብራህቲ ትራፊክ ኣይፈልጥን።",
   // ---- Ride weather (WeatherSheet.tsx, WeatherLead.tsx, lib/rideWeather.ts, lib/weatherCard.ts) ----
   "here": "ኣብዚ",
   "{from} to {to}": "ካብ {from} ክሳብ {to}",

@@ -182,7 +182,7 @@ export const CATALOG: Readonly<Record<string, string>> = {
   "Back on the planned route.": "De retour sur l'itinéraire prévu.",
   "No route found ahead. Make a U-turn.": "Aucun itinéraire trouvé devant. Faites demi-tour.",
   "No signal: the planned route is still shown.": "Pas de signal : l'itinéraire prévu reste affiché.",
-  "No signal: a rough way back to your route, found offline.": "Pas de signal : un chemin approximatif pour rejoindre votre itinéraire a été trouvé hors ligne.",
+  "A rough way back to your route, found offline.": "Un chemin approximatif pour rejoindre votre itinéraire a été trouvé hors ligne.",
   "No new route found. The planned route is still shown.": "Aucun nouvel itinéraire trouvé. L'itinéraire prévu reste affiché.",
   "No new route found. Go back to the planned route.": "Aucun nouvel itinéraire trouvé. Revenez sur l'itinéraire prévu.",
   "New route found. It rejoins your route ahead.": "Nouvel itinéraire trouvé. Il rejoint votre itinéraire plus loin.",
@@ -2484,7 +2484,7 @@ export const CATALOG: Readonly<Record<string, string>> = {
   "Send link": "Envoyer le lien",
   "The new route is still being planned. Try again once it shows.": "Le nouvel itinéraire est encore en cours de calcul. Réessayez quand il s'affiche.",
   "Press Update route first: the route shown is from before your change.": "Appuyez d'abord sur « Mettre à jour » : l'itinéraire affiché date d'avant votre modification.",
-  "Offline route, planned on this phone. It does not know closures or traffic lights; it is planned again when there is a signal.": "Itinéraire hors ligne, calculé sur ce téléphone. Il ne connaît ni les fermetures ni les feux ; il est recalculé dès qu'il y a du réseau.",
+  "Offline route, planned on this phone. It does not know closures or traffic lights.": "Itinéraire hors ligne, calculé sur ce téléphone. Il ne connaît ni les fermetures ni les feux.",
   // ---- Ride weather (WeatherSheet.tsx, WeatherLead.tsx, lib/rideWeather.ts, lib/weatherCard.ts) ----
   "here": "ici",
   "{from} to {to}": "de {from} à {to}",

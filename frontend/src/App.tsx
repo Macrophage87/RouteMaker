@@ -54,7 +54,8 @@ import { endsOnFoot, partsOf, presetNamesRide, presetSaid, rideIdOf, runs, twoPo
 import { RUN_PACE_EVENT, paceKmh, paceOf, readRunPace } from "./lib/runPace.ts";
 import { AT_ZOOM, atFromHash, decodePlan, encodePlan, hashAction } from "./lib/planHash.ts";
 import { DC_CENTRE, keepAreas, moveMap, readLastSpot, restoreAreas, writeLastSpot } from "./lib/openingView.ts";
-import { RouteScheduler, type SchedulerState } from "./lib/routeScheduler.ts";
+import { BUSY_PATIENCE_MS, OUT, answerOrOut, plannerOut } from "./lib/plannerOut.ts";
+import { MAX_WAITS, RouteScheduler, type SchedulerState } from "./lib/routeScheduler.ts";
 import { confirmedUpTo, sendsConfirmation, spanKm } from "./lib/longRide.ts";
 import { forgetPlan, isPlainClick, planToOpen, rememberPlanForSignIn, tabSession } from "./lib/signIn.ts";
 import { STILL_PLANNING_AFTER_MS, announceRoute, stillPlanningSaid } from "./lib/summary.ts";
@@ -1613,6 +1614,10 @@ export function App() {
   // level that moved by itself (the weather's reading, its hold run out) still brings it back, as it was on the screen;
   // the rider's own Full, Reduced or Off since does not.
   const leftStand = useRef<Routed | null>(null);
+  // The plan the planner is too busy for: since when, and how many times it has said so.
+  const busyPlan = useRef<{ plan: Plan; since: number; times: number } | null>(null);
+  // The plan the phone stood in for, asked again quietly: healthz answering does not say that routing works.
+  const phoneAsk = useRef<(() => Promise<RouteResult>) | null>(null);
   // Set while that route is the answer given (send, then onResult).
   const leftBack = useRef<Routed | null>(null);
   // A saved route's quiet requests (today's directions, today's map; App's openSaved), for the scheduler's `after` once
@@ -1730,34 +1735,55 @@ export function App() {
         // That request is the one running for this plan: Cancel stops it by its own id.
         if (early && planId) scheduler.current?.adopt(planId, early.planId);
         // A plan replacing Go's full plan names it, so the API lets it wait for that plan's slot (routing audit S7).
-        const result = early
-          ? await early.answer.catch(() => {
+        const asking: Promise<RouteResult> = early
+          ? early.answer.catch(() => {
               // The early request failed: the fallback runs under this plan's own id again, so Cancel stops it.
               if (planId) scheduler.current?.adopt(early.planId, planId);
               return requestRoute(plan.points, plan.preset, { ...asked, replaces, planId, queuedS, go });
             })
-          : await requestRoute(plan.points, plan.preset, { ...asked, replaces, planId, queuedS, go });
+          : requestRoute(plan.points, plan.preset, { ...asked, replaces, planId, queuedS, go });
+        // Slow, and our server out of reach (OUT): the phone stands in where it can, else the request is waited for.
+        const result = await answerOrOut(asking);
         // The API could not follow this file (core/follow.py): its fitting rounds are planned, not traced again.
-        if (follow && result.ok && !result.route.follows_file && importBase.current) importBase.current.unfollowed = true;
+        if (follow && result !== OUT && result.ok && !result.route.follows_file && importBase.current) importBase.current.unfollowed = true;
         keptShown.current = null;
         // A kept route is keyed by the plan alone, not the manual mode: none stands in for one followed exactly.
-        if (result.ok || result.error.kind !== "network" || followExact) return result;
+        if (result !== OUT && (result.ok || !plannerOut(result.error) || followExact)) return result;
+        if (followExact) return asking;
+        // Busy, and said when to ask again: waited out first (routeScheduler.ts), and the phone stands in only after that.
+        if (result !== OUT && !result.ok && result.error.retryAfterS !== undefined) {
+          const now = Date.now();
+          const was = busyPlan.current?.plan === plan ? busyPlan.current : { plan, since: now, times: 0 };
+          busyPlan.current = { ...was, times: was.times + 1 };
+          if (was.times < MAX_WAITS && now - was.since < BUSY_PATIENCE_MS) return result;
+        }
+        // Nothing to stand in: the request's own answer. Stood in for: it is stopped.
+        const own = () => (result === OUT ? asking : result);
+        const standIn = (route: RouteResponse): RouteResult => {
+          const id = early?.planId ?? planId;
+          if (result === OUT && id) cancelRoute(id);
+          return { ok: true, route };
+        };
         const left = leftStand.current;
         if (left && standing(left, left.iceMode === plan.iceMode)) {
           leftBack.current = left;
-          return { ok: true, route: left.answer };
+          return standIn(left.answer);
         }
         const kept = await keptAnswerFor<RouteResponse>(keptPlanKey(plan.points, plan.preset, plan.dials, viaIndices(plan.points, VIA_MARKS.isVia))).catch(() => undefined);
         if (!kept) {
-          // Go with no signal (lib/offlinePlan.ts; Stephen, 2026-12-03): the phone plans it over the kept map for no
-          // signal that holds it, said as an "Offline route". Never while the planner answers; a kept route wins.
-          if (modeRef.current !== "go" || shownNow.current.riding) return result;
+          // Go with no signal, or the planner out (lib/offlinePlan.ts; Stephen, 2026-12-03 and 2026-12-28): the phone plans it
+          // over the kept map for no signal that holds it, said as an "Offline route". Never while the planner answers; a kept route wins.
+          if (modeRef.current !== "go" || shownNow.current.riding) return own();
           const phone = await loadOfflinePlan().then((m) => m.planOffline(plan.points, plan.preset, plan.dials), () => null);
-          if (!phone) offlineLib?.releaseOfflinePack();
-          return phone ? { ok: true, route: phone } : result;
+          if (!phone) {
+            offlineLib?.releaseOfflinePack();
+            return own();
+          }
+          phoneAsk.current = () => requestRoute(plan.points, plan.preset, { ...asked, go });
+          return standIn(phone);
         }
         keptShown.current = kept;
-        return { ok: true, route: kept.answer };
+        return standIn(kept.answer);
       },
       onState: (state: SchedulerState) => {
         if (state.kind === "in-flight" || state.kind === "pending") setStatus({ kind: "loading" });
@@ -2505,8 +2531,8 @@ export function App() {
     sendNow.current = true;
     setRouteAsk((n) => n + 1);
   }, [appStatus.offline, offlineKept]);
-  // An offline route on screen (lib/offlinePlan.ts): the planner is checked quietly every OFFLINE_RECHECK_MS and when the
-  // phone says it is back online; once it answers, the plan is asked for again and the server's route replaces it.
+  // An offline route on screen (lib/offlinePlan.ts): the planner is checked quietly (watchPlanner);
+  // once it plans again, the plan is asked for again and the server's route replaces it.
   // Not during a ride (RideMode plans its route again as the signal returns), and the kept map is let go once no
   // offline route is shown.
   const phoneRouteShown = route?.offline === true && !riding && mode === "go";
@@ -2516,29 +2542,23 @@ export function App() {
       return;
     }
     let live = true;
-    let checking = false;
-    const check = async () => {
-      if (checking || !navigator.onLine) return;
-      checking = true;
-      const back = await loadOfflinePlan().then((m) => m.plannerReachable(), () => false);
-      checking = false;
-      if (!live || !back) return;
-      sendNow.current = true;
-      setRouteAsk((n) => n + 1);
-    };
-    let timer: number | undefined;
+    let stop: (() => void) | undefined;
     void loadOfflinePlan().then(
       (m) => {
-        if (live) timer = window.setInterval(() => void check(), m.OFFLINE_RECHECK_MS);
+        if (!live) return;
+        stop = m.watchPlanner(
+          async () => phoneAsk.current?.() ?? null,
+          () => {
+            sendNow.current = true;
+            setRouteAsk((n) => n + 1);
+          },
+        );
       },
       () => {},
     );
-    const onOnline = () => void check();
-    window.addEventListener("online", onOnline);
     return () => {
       live = false;
-      window.clearInterval(timer);
-      window.removeEventListener("online", onOnline);
+      stop?.();
     };
   }, [phoneRouteShown]);
   // Bumped when a route is kept, so Settings' list reads the store again.

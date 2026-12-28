@@ -182,7 +182,7 @@ export const CATALOG: Readonly<Record<string, string>> = {
   "Back on the planned route.": "Planlanan rotaya geri döndünüz.",
   "No route found ahead. Make a U-turn.": "İleride rota bulunamadı. U dönüşü yapın.",
   "No signal: the planned route is still shown.": "Sinyal yok: planlanan rota gösterilmeye devam ediyor.",
-  "No signal: a rough way back to your route, found offline.": "Sinyal yok: rotanıza dönmek için yaklaşık bir yol çevrimdışı bulundu.",
+  "A rough way back to your route, found offline.": "Rotanıza dönmek için yaklaşık bir yol çevrimdışı bulundu.",
   "No new route found. The planned route is still shown.": "Yeni rota bulunamadı. Planlanan rota gösterilmeye devam ediyor.",
   "No new route found. Go back to the planned route.": "Yeni rota bulunamadı. Planlanan rotaya geri dönün.",
   "New route found. It rejoins your route ahead.": "Yeni rota bulundu. İleride rotanıza yeniden katılıyor.",
@@ -2484,7 +2484,7 @@ export const CATALOG: Readonly<Record<string, string>> = {
   "Send link": "Bağlantı gönder",
   "The new route is still being planned. Try again once it shows.": "Yeni rota hâlâ planlanıyor. Göründüğünde yeniden deneyin.",
   "Press Update route first: the route shown is from before your change.": "Önce «Rotayı güncelle»ye basın: gösterilen rota değişikliğinizden önceki rotadır.",
-  "Offline route, planned on this phone. It does not know closures or traffic lights; it is planned again when there is a signal.": "Çevrimdışı rota, bu telefonda planlandı. Kapanan yolları ve trafik ışıklarını bilmez; sinyal gelince yeniden planlanır.",
+  "Offline route, planned on this phone. It does not know closures or traffic lights.": "Çevrimdışı rota, bu telefonda planlandı. Kapanan yolları ve trafik ışıklarını bilmez.",
   // ---- Ride weather (WeatherSheet.tsx, WeatherLead.tsx, lib/rideWeather.ts, lib/weatherCard.ts) ----
   "here": "burada",
   "{from} to {to}": "{from} - {to}",

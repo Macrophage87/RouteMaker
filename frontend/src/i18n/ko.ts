@@ -182,7 +182,7 @@ export const CATALOG: Readonly<Record<string, string>> = {
   "Back on the planned route.": "계획한 경로로 돌아왔습니다.",
   "No route found ahead. Make a U-turn.": "앞쪽으로 경로를 찾지 못했습니다. 유턴하세요.",
   "No signal: the planned route is still shown.": "신호 없음: 계획한 경로를 계속 표시합니다.",
-  "No signal: a rough way back to your route, found offline.": "신호 없음: 경로로 돌아가는 대략적인 길을 오프라인으로 찾았습니다.",
+  "A rough way back to your route, found offline.": "경로로 돌아가는 대략적인 길을 오프라인으로 찾았습니다.",
   "No new route found. The planned route is still shown.": "새 경로를 찾지 못했습니다. 계획한 경로를 계속 표시합니다.",
   "No new route found. Go back to the planned route.": "새 경로를 찾지 못했습니다. 계획한 경로로 돌아가세요.",
   "New route found. It rejoins your route ahead.": "새 경로를 찾았습니다. 앞에서 원래 경로와 다시 만납니다.",
@@ -2484,7 +2484,7 @@ export const CATALOG: Readonly<Record<string, string>> = {
   "Send link": "링크 보내기",
   "The new route is still being planned. Try again once it shows.": "새 경로를 아직 계획하는 중입니다. 표시되면 다시 시도하세요.",
   "Press Update route first: the route shown is from before your change.": "먼저 '경로 업데이트'를 누르세요. 표시된 경로는 변경 전 경로입니다.",
-  "Offline route, planned on this phone. It does not know closures or traffic lights; it is planned again when there is a signal.": "오프라인 경로입니다(이 휴대폰에서 계획). 통제 구간이나 신호등을 모릅니다. 신호가 잡히면 다시 계획합니다.",
+  "Offline route, planned on this phone. It does not know closures or traffic lights.": "오프라인 경로입니다(이 휴대폰에서 계획). 통제 구간이나 신호등을 모릅니다.",
   // ---- Ride weather (WeatherSheet.tsx, WeatherLead.tsx, lib/rideWeather.ts, lib/weatherCard.ts) ----
   "here": "여기",
   "{from} to {to}": "{from}~{to}",

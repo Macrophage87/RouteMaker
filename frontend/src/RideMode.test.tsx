@@ -500,6 +500,31 @@ for (const { has, network, pack, early, read, found } of [
     }));
 }
 
+// The phone's own way back as a failsafe (lib/plannerOut.ts; Stephen, 2026-12-28), not only for a signal lost.
+for (const { how, answer } of [
+  { how: "the routers are down", answer: async () => new Response("{}", { status: 502 }) },
+  { how: "a Wi-Fi page answers for the planner", answer: async () => new Response("<html>", { status: 200 }) },
+  { how: "the connection stalls", answer: () => new Promise<Response>(() => {}) },
+])
+  test(`off the route while ${how}: the way back is found on the phone`, async () => {
+    const r = await viaRide({ network: true });
+    const before = globalThis.fetch;
+    try {
+      await r.rideEast(0, 1000);
+      globalThis.fetch = (async (url: string, init?: RequestInit) => {
+        if (String(url) !== "/api/route") return new Response("<html>");
+        r.asked.push((JSON.parse(String(init?.body)) as { points: LonLat[] }).points);
+        return answer();
+      }) as typeof fetch;
+      await r.goNorth(1000);
+      for (let waited = 0; waited < 8000 && !r.screen.text().includes(REPLAN_OFFLINE); waited += 60) await r.settle();
+      assert.ok(r.screen.text().includes(REPLAN_OFFLINE));
+    } finally {
+      globalThis.fetch = before;
+      r.done();
+    }
+  });
+
 /** A Street alone, with nothing beside it. */
 const ONE_STREET = { ...STREETS, edges: Array.from({ length: 26 }, (_, c) => [c, c + 1, 200, 2, 0, 0]).flat() };
 for (const { has, network } of [

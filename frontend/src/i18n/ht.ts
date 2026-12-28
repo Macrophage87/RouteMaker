@@ -182,7 +182,7 @@ export const CATALOG: Readonly<Record<string, string>> = {
   "Back on the planned route.": "Ou tounen sou wout ki te planifye a.",
   "No route found ahead. Make a U-turn.": "Nou pa jwenn wout devan. Fè demi-tou.",
   "No signal: the planned route is still shown.": "Pa gen siyal: wout ki te planifye a toujou parèt.",
-  "No signal: a rough way back to your route, found offline.": "Pa gen siyal: yo jwenn yon chemen apeprè pou retounen sou wout ou, san entènèt.",
+  "A rough way back to your route, found offline.": "Yo jwenn yon chemen apeprè pou retounen sou wout ou, san entènèt.",
   "No new route found. The planned route is still shown.": "Nou pa jwenn nouvo wout. Wout ki te planifye a toujou parèt.",
   "No new route found. Go back to the planned route.": "Nou pa jwenn nouvo wout. Tounen sou wout ki te planifye a.",
   "New route found. It rejoins your route ahead.": "Nou jwenn yon nouvo wout. Li rejwenn wout ou pi devan.",
@@ -2484,7 +2484,7 @@ export const CATALOG: Readonly<Record<string, string>> = {
   "Send link": "Voye lyen",
   "The new route is still being planned. Try again once it shows.": "Nouvo wout la toujou ap planifye. Eseye ankò lè li parèt.",
   "Press Update route first: the route shown is from before your change.": "Peze «Mete wout la ajou» anvan: wout ki parèt la se sa ki te la anvan chanjman ou.",
-  "Offline route, planned on this phone. It does not know closures or traffic lights; it is planned again when there is a signal.": "Wout san rezo, planifye sou telefòn sa a. Li pa konnen wout ki fèmen ni limyè trafik; l ap planifye ankò lè gen siyal.",
+  "Offline route, planned on this phone. It does not know closures or traffic lights.": "Wout san rezo, planifye sou telefòn sa a. Li pa konnen wout ki fèmen ni limyè trafik.",
   // ---- Ride weather (WeatherSheet.tsx, WeatherLead.tsx, lib/rideWeather.ts, lib/weatherCard.ts) ----
   "here": "isit la",
   "{from} to {to}": "de {from} rive {to}",

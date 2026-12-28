@@ -182,7 +182,7 @@ export const CATALOG: Readonly<Record<string, string>> = {
   "Back on the planned route.": "Đã trở lại tuyến đường dự định.",
   "No route found ahead. Make a U-turn.": "Không tìm thấy tuyến đường phía trước. Quay đầu xe.",
   "No signal: the planned route is still shown.": "Không có tín hiệu: tuyến đường dự định vẫn được hiển thị.",
-  "No signal: a rough way back to your route, found offline.": "Không có tín hiệu: đã tìm thấy ngoại tuyến một đường gần đúng để quay lại tuyến của bạn.",
+  "A rough way back to your route, found offline.": "Đã tìm thấy ngoại tuyến một đường gần đúng để quay lại tuyến của bạn.",
   "No new route found. The planned route is still shown.": "Không tìm thấy tuyến đường mới. Tuyến đường dự định vẫn được hiển thị.",
   "No new route found. Go back to the planned route.": "Không tìm thấy tuyến đường mới. Hãy quay lại tuyến đường dự định.",
   "New route found. It rejoins your route ahead.": "Đã tìm thấy tuyến đường mới. Tuyến này nhập lại tuyến của bạn ở phía trước.",
@@ -2484,7 +2484,7 @@ export const CATALOG: Readonly<Record<string, string>> = {
   "Send link": "Gửi liên kết",
   "The new route is still being planned. Try again once it shows.": "Tuyến đường mới vẫn đang được lập. Hãy thử lại khi nó hiện ra.",
   "Press Update route first: the route shown is from before your change.": "Hãy bấm «Cập nhật tuyến» trước: tuyến đang hiện là tuyến trước khi bạn thay đổi.",
-  "Offline route, planned on this phone. It does not know closures or traffic lights; it is planned again when there is a signal.": "Lộ trình ngoại tuyến, lập trên điện thoại này. Lộ trình không biết đường bị chặn hay đèn giao thông; sẽ lập lại khi có sóng.",
+  "Offline route, planned on this phone. It does not know closures or traffic lights.": "Lộ trình ngoại tuyến, lập trên điện thoại này. Lộ trình không biết đường bị chặn hay đèn giao thông.",
   // ---- Ride weather (WeatherSheet.tsx, WeatherLead.tsx, lib/rideWeather.ts, lib/weatherCard.ts) ----
   "here": "ở đây",
   "{from} to {to}": "từ {from} đến {to}",

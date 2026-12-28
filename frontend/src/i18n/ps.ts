@@ -182,7 +182,7 @@ export const CATALOG: Readonly<Record<string, string>> = {
   "Back on the planned route.": "پلان شوې لارې ته بېرته راغلئ.",
   "No route found ahead. Make a U-turn.": "مخکې لاره ونه موندل شوه. بېرته وګرځئ.",
   "No signal: the planned route is still shown.": "سیګنال نشته: پلان شوې لاره لا هم ښودل کېږي.",
-  "No signal: a rough way back to your route, found offline.": "سیګنال نشته: ستاسو لارې ته د بېرته تګ یوه اټکلي لاره پرته له انټرنېټه وموندل شوه.",
+  "A rough way back to your route, found offline.": "ستاسو لارې ته د بېرته تګ یوه اټکلي لاره پرته له انټرنېټه وموندل شوه.",
   "No new route found. The planned route is still shown.": "نوې لاره ونه موندل شوه. پلان شوې لاره لا هم ښودل کېږي.",
   "No new route found. Go back to the planned route.": "نوې لاره ونه موندل شوه. پلان شوې لارې ته بېرته لاړ شئ.",
   "New route found. It rejoins your route ahead.": "نوې لاره وموندل شوه. مخکې بیا ستاسو له لارې سره یو ځای کېږي.",
@@ -2484,7 +2484,7 @@ export const CATALOG: Readonly<Record<string, string>> = {
   "Send link": "لینک ولېږئ",
   "The new route is still being planned. Try again once it shows.": "نوې لاره لا هم پلان کېږي. کله چې ښکاره شي بیا هڅه وکړئ.",
   "Press Update route first: the route shown is from before your change.": "لومړی «لار تازه کړئ» کېکاږئ: ښودل شوې لار ستاسو له بدلون مخکې ده.",
-  "Offline route, planned on this phone. It does not know closures or traffic lights; it is planned again when there is a signal.": "آفلاین لاره، په دې تلیفون پلان شوې. د تړل شویو لارو یا ترافیکي څراغونو خبر نه لري؛ کله چې سیګنال وي بیا پلان کېږي.",
+  "Offline route, planned on this phone. It does not know closures or traffic lights.": "آفلاین لاره، په دې تلیفون پلان شوې. د تړل شویو لارو یا ترافیکي څراغونو خبر نه لري.",
   // ---- Ride weather (WeatherSheet.tsx, WeatherLead.tsx, lib/rideWeather.ts, lib/weatherCard.ts) ----
   "here": "دلته",
   "{from} to {to}": "له {from} تر {to}",

@@ -3228,7 +3228,7 @@ export const REPLAN_REJOIN_AHEAD = t("New route found. It rejoins your route ahe
  * No signal, and a way back to the planned route found on the phone over the road network kept with it (off-grid
  * riding, the owner, 2026-11-12; lib/offlineWayBack.ts): rougher than the server's, so said as such.
  */
-export const REPLAN_OFFLINE = t("No signal: a rough way back to your route, found offline.");
+export const REPLAN_OFFLINE = t("A rough way back to your route, found offline.");
 /** Said before a re-route's own note where it left out the next via point (VIA_SKIP_EXTRA_S): "Skipping via point. New route found." */
 export const VIA_SKIPPED_SAID = t("Skipping via point.");
 

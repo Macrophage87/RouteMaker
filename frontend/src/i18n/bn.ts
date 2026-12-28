@@ -182,7 +182,7 @@ export const CATALOG: Readonly<Record<string, string>> = {
   "Back on the planned route.": "পরিকল্পিত রুটে ফিরে এসেছেন।",
   "No route found ahead. Make a U-turn.": "সামনে কোনো রুট পাওয়া যায়নি। ইউ-টার্ন নিন।",
   "No signal: the planned route is still shown.": "সিগন্যাল নেই: পরিকল্পিত রুট এখনো দেখানো হচ্ছে।",
-  "No signal: a rough way back to your route, found offline.": "সিগন্যাল নেই: আপনার রুটে ফেরার একটি আনুমানিক পথ অফলাইনে পাওয়া গেছে।",
+  "A rough way back to your route, found offline.": "আপনার রুটে ফেরার একটি আনুমানিক পথ অফলাইনে পাওয়া গেছে।",
   "No new route found. The planned route is still shown.": "নতুন রুট পাওয়া যায়নি। পরিকল্পিত রুট এখনো দেখানো হচ্ছে।",
   "No new route found. Go back to the planned route.": "নতুন রুট পাওয়া যায়নি। পরিকল্পিত রুটে ফিরে যান।",
   "New route found. It rejoins your route ahead.": "নতুন রুট পাওয়া গেছে। এটি সামনে আপনার রুটে আবার মিলবে।",
@@ -2484,7 +2484,7 @@ export const CATALOG: Readonly<Record<string, string>> = {
   "Send link": "লিংক পাঠান",
   "The new route is still being planned. Try again once it shows.": "নতুন রুটটি এখনও পরিকল্পনা করা হচ্ছে। এটি দেখা গেলে আবার চেষ্টা করুন।",
   "Press Update route first: the route shown is from before your change.": "আগে «পথ হালনাগাদ করুন» চাপুন: দেখানো পথটি আপনার পরিবর্তনের আগের।",
-  "Offline route, planned on this phone. It does not know closures or traffic lights; it is planned again when there is a signal.": "অফলাইন রুট, এই ফোনে পরিকল্পিত। এটি বন্ধ রাস্তা বা ট্রাফিক লাইট জানে না; সিগন্যাল এলে আবার পরিকল্পনা করা হবে।",
+  "Offline route, planned on this phone. It does not know closures or traffic lights.": "অফলাইন রুট, এই ফোনে পরিকল্পিত। এটি বন্ধ রাস্তা বা ট্রাফিক লাইট জানে না।",
   // ---- Ride weather (WeatherSheet.tsx, WeatherLead.tsx, lib/rideWeather.ts, lib/weatherCard.ts) ----
   "here": "এখানে",
   "{from} to {to}": "{from} থেকে {to}",

@@ -13,6 +13,7 @@ import { FAVORITES_COPY_KEY } from "./favoritePlaces.ts";
 import { RECENT_PLACES_KEY } from "./recentPlaces.ts";
 import { downloadPack, fetchPackList, type PackStore } from "./regionPack.ts";
 import { GeoGate, searchSender } from "./geocode.ts";
+import { OUT } from "./plannerOut.ts";
 
 const items = new Map<string, string>();
 // lib/myGo.ts reads window.localStorage, as the page has it.
@@ -151,6 +152,15 @@ test("with no signal the search box finds saved places first, then the kept map'
   // Refused (a 429): said as before.
   const busy = searchSender(new GeoGate(), () => undefined, async () => ({ ok: false as const, status: 429 }), offline);
   assert.deepEqual(await busy("k street"), { ok: false, status: 429 });
+  // The search down (a 502): asked once more, and then the phone's own.
+  const down = searchSender(new GeoGate(), () => undefined, async () => ({ ok: false as const, status: 502 }), offline);
+  assert.deepEqual(await down("k street"), { ok: false, status: 502 });
+  assert.ok((await down("k street")).ok);
+  // Another's page (500), or no answer at all with the server out of reach: the phone's own at once.
+  const page = searchSender(new GeoGate(), () => undefined, async () => ({ ok: false as const, status: 500 }), offline);
+  assert.ok((await page("k street")).ok);
+  const stalled = searchSender(new GeoGate(), () => undefined, () => new Promise(() => {}), offline, async () => OUT);
+  assert.ok((await stalled("k street")).ok);
   // Nothing found offline: the failure as before.
   const none = searchSender(new GeoGate(), () => undefined, unreachable, async () => []);
   assert.deepEqual(await none("zzz"), { ok: false, status: 0 });

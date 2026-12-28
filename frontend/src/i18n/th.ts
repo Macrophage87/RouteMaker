@@ -182,7 +182,7 @@ export const CATALOG: Readonly<Record<string, string>> = {
   "Back on the planned route.": "กลับมาบนเส้นทางที่วางแผนไว้แล้ว",
   "No route found ahead. Make a U-turn.": "ไม่พบเส้นทางข้างหน้า กลับรถ",
   "No signal: the planned route is still shown.": "ไม่มีสัญญาณ ยังแสดงเส้นทางที่วางแผนไว้",
-  "No signal: a rough way back to your route, found offline.": "ไม่มีสัญญาณ พบทางกลับสู่เส้นทางของคุณแบบคร่าว ๆ แบบออฟไลน์",
+  "A rough way back to your route, found offline.": "พบทางกลับสู่เส้นทางของคุณแบบคร่าว ๆ แบบออฟไลน์",
   "No new route found. The planned route is still shown.": "ไม่พบเส้นทางใหม่ ยังแสดงเส้นทางที่วางแผนไว้",
   "No new route found. Go back to the planned route.": "ไม่พบเส้นทางใหม่ กลับไปยังเส้นทางที่วางแผนไว้",
   "New route found. It rejoins your route ahead.": "พบเส้นทางใหม่ ซึ่งจะกลับมาบรรจบเส้นทางของคุณข้างหน้า",
@@ -2484,7 +2484,7 @@ export const CATALOG: Readonly<Record<string, string>> = {
   "Send link": "ส่งลิงก์",
   "The new route is still being planned. Try again once it shows.": "ยังวางแผนเส้นทางใหม่อยู่ ลองอีกครั้งเมื่อเส้นทางแสดงขึ้น",
   "Press Update route first: the route shown is from before your change.": "กด «อัปเดตเส้นทาง» ก่อน เส้นทางที่แสดงเป็นของก่อนที่คุณจะเปลี่ยน",
-  "Offline route, planned on this phone. It does not know closures or traffic lights; it is planned again when there is a signal.": "เส้นทางออฟไลน์ วางแผนบนโทรศัพท์เครื่องนี้ ไม่รู้เรื่องถนนปิดหรือไฟจราจร จะวางแผนใหม่เมื่อมีสัญญาณ",
+  "Offline route, planned on this phone. It does not know closures or traffic lights.": "เส้นทางออฟไลน์ วางแผนบนโทรศัพท์เครื่องนี้ ไม่รู้เรื่องถนนปิดหรือไฟจราจร",
   // ---- Ride weather (WeatherSheet.tsx, WeatherLead.tsx, lib/rideWeather.ts, lib/weatherCard.ts) ----
   "here": "ที่นี่",
   "{from} to {to}": "{from} ถึง {to}",
