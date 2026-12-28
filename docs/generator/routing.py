@@ -120,8 +120,8 @@ up to 90 (our defaults).</li>
 <li><strong>Much faster route.</strong> On Everyday, where junctions cost 5 minutes or more, a route that saves at
 least 5 minutes and 10% is taken instead. Any added steepness, at your Hills price, comes off the time saved. It may add up
 to a quarter mile [400 m] of LTS 3, but no LTS 4, Avoid or red junctions, and no less LTS 1 (our defaults, unmeasured).
-Only with no stops, up to 19 mi [30 km] apart, Traffic at 80 or below, Hills at 6% or 8%, and All paved and Fewer turns
-off {c("rm_routing")}.</li>
+Only with no stops, up to 19 mi [30 km] apart, Traffic at 80 or below, Hills at 6% or 8%, All paved and Fewer turns
+ off, and Sharp turns not raised {c("rm_routing")}.</li>
 <li><strong>Calmer route found.</strong> Where the search ran out of time, did not run on a trip that long, or the
 trip spans over 19 mi [30 km] (not a loop), the route shows at once and a later look carries on at the lowest
 priority, for up to 90 seconds, or 4 minutes on a long trip whose points are all typed or map-picked places (our
