@@ -99,13 +99,15 @@ class TestSearch:
         assert rides
         best = rides[0]
         assert best.line[0] == pytest.approx(START) and best.line[-1] == pytest.approx(START)
-        assert hill_loop.UNDER * 20 * MILE <= best.metres <= hill_loop.OVER * 20 * MILE
+        assert 0.88 * 20 * MILE <= best.metres <= 1.05 * 20 * MILE
         # Each hill is climbed from its south, so six of the eight fit: about 60 m each.
         assert best.climb_m >= 6 * 55
+        # No road ridden twice.
+        assert best.retrace_m == 0
 
     def test_a_shorter_loop_rides_fewer_hills_and_stays_near_its_length(self) -> None:
         best = find(Plain(), HILLS, miles=9)[0]
-        assert best.metres <= hill_loop.OVER * 9 * MILE
+        assert best.metres <= 1.05 * 9 * MILE
         assert 55 <= best.climb_m < 5 * 60
 
     def test_the_same_ask_gives_the_same_loop(self) -> None:
