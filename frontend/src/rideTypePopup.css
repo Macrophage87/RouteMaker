@@ -263,7 +263,15 @@ dialog#sheet-ride:modal > .sheet-header,
   justify-content: flex-start;
   margin: 0;
   padding: 7px;
+  /* Open too: a tint would cover the tile's picture. */
   background: none;
+}
+
+/* On a phone the star and the (i) leave the picture between them to press. */
+.ride-popup.plan.more .third > .info-tip,
+.ride-popup.plan.more .third > .ride-fav {
+  width: 36px;
+  min-width: 36px;
 }
 
 .ride-tile-info {
@@ -275,6 +283,8 @@ dialog#sheet-ride:modal > .sheet-header,
 
 .ride-tile-info .info-bullets {
   margin: 4px 0 0;
+  padding: 0;
+  padding-inline-start: 18px;
 }
 
 /* The star and the (i) have the top corners: the tick under the star. */
@@ -363,6 +373,11 @@ dialog#sheet-ride:modal > .sheet-header,
 
   /* No tile alone beside a gap. */
   .ride-tile-at:last-child:nth-child(odd) {
+    grid-column: 1 / -1;
+  }
+
+  /* The same with an (i)'s box among them. */
+  .ride-tile-at:nth-last-child(1 of .ride-tile-at):nth-child(odd of .ride-tile-at) {
     grid-column: 1 / -1;
   }
 

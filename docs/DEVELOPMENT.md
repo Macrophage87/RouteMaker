@@ -6595,8 +6595,8 @@ puts it, at most two presses away.
   words) in place of Settings (the owner, 2026-12-23 and 2026-12-24; `RideTypePopup.tsx`, loaded on first use with its
   pictures and styles, in `app/Sheets.tsx` `RideSheet`): the commute types on one screen, More rides
   (Favorites, Mine, Fun and training, Groups and work, search) and Settings (the Ride settings
-  screen, with Go starts on). Plan's first view is the nine rides people plan ahead (`PLANNED_RIDES`, our default), its
-  More rides the commute and transit types too, and each tile's (i) opens what the ride type puts first
+  screen, with Go starts on). Plan's first view is the nine rides people plan ahead (`PLANNED_RIDES`, our default),
+  More rides has the rest, and each tile's (i) opens what the ride type puts first
   (`lib/ridePriorities.ts`; the owner, 2026-12-28). A pick closes it. The type in use, Go's own and starred ones that are
   not commute types get rows of two. On a phone the popup is the whole window and its rows share the height (`--rows`),
   every tile as tall, for gloved hands (the owner, 2026-12-25). Ride types that make no sense where the trip starts are left

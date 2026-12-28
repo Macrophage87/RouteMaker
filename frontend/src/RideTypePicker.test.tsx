@@ -61,7 +61,7 @@ test("each tile's (i) says what its ride type puts first, one box at a time, and
   assert.deepEqual(lines(), [], "closed at first");
   await click(screen.button("About Road Bike"));
   assert.match(screen.text(), /Road Bike puts first:/);
-  assert.deepEqual(lines(), ["Smooth pavement, not gravel or dirt", "Fewer stops and sharp turns", "Quiet roads, if not much longer", "Climbs under 8%"]);
+  assert.deepEqual(lines(), ["Pavement, not gravel or dirt", "Fewer stops and sharp turns", "Quiet roads, if not much longer", "Gentle climbs, up to 8%"]);
   const box = screen.container.querySelector(".ride-tile-info")!;
   assert.equal(screen.button("About Road Bike").getAttribute("aria-controls"), box.id);
   await click(screen.button("About Mountain Goat"));

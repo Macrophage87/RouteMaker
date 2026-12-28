@@ -209,7 +209,7 @@ Bikeshare may add one that leaves the bike at your destination, outside a dock, 
 plan it. Walking being quicker, bike counts that may be out of date and a long walk are said above the options.</li>
 <li><strong>Ride types:</strong> <strong>Ride type</strong> in Go opens the everyday types and your starred ones on one
 screen; tap one to use it. <strong>More rides</strong> has the rest, search and the stars. <strong>Settings</strong> has the
-sliders and <strong>Go starts on</strong>. Plan puts the rides people plan ahead first, such as Road Bike, Gravel and Mountain Bike, with the commute types under More rides. The (i) on a tile says what that ride type puts first; <strong>What each does</strong> lists every type in words. An e-bike has tiles of its own: E-bike, Bikeshare e-bike and, with transit, My e-bike and Bikeshare e-bike; in Go, Rebalance e-bike is under More rides. Bikeshare and transit types show only when you start near bikeshare or transit.
+sliders and <strong>Go starts on</strong>. Plan opens on common planned rides, such as Road Bike and Gravel; <strong>More rides</strong> has the rest. A tile's (i) says what it puts first; <strong>What each does</strong> lists every type. An e-bike has tiles of its own: E-bike, Bikeshare e-bike and, with transit, My e-bike and Bikeshare e-bike; in Go, Rebalance e-bike is under More rides. Bikeshare and transit types show only when you start near bikeshare or transit.
 The route's climb figure opens the ride settings at the Hills slider. After
 a change, a short line says what it did to the route, such as "Re-planned: flatter, 3 min less."</li>
 <li><strong>Shared places:</strong> a location shared from another app (a map pin or a link) opens in

@@ -41,7 +41,7 @@ Bikeshare + transit each have an e-bike ride type beside them.</li>
 <li><strong>Adventure:</strong> Direct, Road Bike, Tandem, Trailmaxxing, Gravel, Mountain Goat, Mountain Bike, Run.</li>
 <li><strong>Group:</strong> Group Ride and Mass Ride.</li>
 <li>In Go, <strong>Ride type</strong> opens the common ones on one screen; <strong>More rides</strong> has the rest, and
-<strong>Settings</strong> the sliders. Plan opens on the rides people plan ahead, with the commute types under More rides.</li>
+<strong>Settings</strong> the sliders. Plan opens on common planned rides; <strong>More rides</strong> has the rest.</li>
 <li>Bikeshare ride types show only where there is a bikeshare, and transit ones only near a stop RouteMaker has a
 timetable for, judged where the trip starts. The one you are using always shows.</li>
 </ul>

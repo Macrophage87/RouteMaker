@@ -7,7 +7,7 @@ import { BIKESHARE_HILLS, STARTS, hillsGradePosition } from "./dials.ts";
 import { t } from "./i18n.ts";
 import type { RideId } from "./presets.ts";
 
-const climbs = (hills: number) => t("Climbs under {grade}%", { grade: hillsGradePosition(hills) });
+const climbs = (hills: number) => t("Gentle climbs, up to {grade}%", { grade: hillsGradePosition(hills) });
 const quiet = () => t("Quiet streets and paths, even if slower");
 const calm = () => t("Calm roads and paths, even if longer");
 const balanced = () => t("Quiet roads, if not much longer");
@@ -15,18 +15,18 @@ const smooth = () => t("Smooth pavement");
 const noBarriers = () => t("No narrow barriers");
 const fewerTurns = () => t("Fewer turns");
 const soonest = () => t("Getting there soonest");
-const docks = () => t("The quickest docks with bikes and spaces");
+const docks = () => t("Quickest docks with bikes and spaces");
 const onFoot = () => t("Sidewalks, paths and crosswalks");
 
 const PRIORITIES: Record<RideId, () => string[]> = {
   default: () => [quiet(), climbs(STARTS.default.hills)],
-  novice: () => [t("Avoiding heavy traffic, however far around"), climbs(STARTS.novice.hills)],
-  trailmaxxing: () => [t("The least traffic stress, even if longer"), t("Your target distance, if you set one"), climbs(STARTS.trailmaxxing.hills)],
-  "road-bike": () => [t("Smooth pavement, not gravel or dirt"), t("Fewer stops and sharp turns"), balanced(), climbs(STARTS["road-bike"].hills)],
+  novice: () => [t("Avoiding heavy traffic, however far"), climbs(STARTS.novice.hills)],
+  trailmaxxing: () => [t("The least traffic stress, even if longer"), t("Your target distance, if set"), climbs(STARTS.trailmaxxing.hills)],
+  "road-bike": () => [t("Pavement, not gravel or dirt"), t("Fewer stops and sharp turns"), balanced(), climbs(STARTS["road-bike"].hills)],
   gravel: () => [t("Gravel and dirt, up to a quarter longer"), quiet(), climbs(STARTS.gravel.hills)],
   "mountain-bike": () => [t("Trails at your level"), t("Calm roads to link them")],
-  "mountain-goat": () => [t("The most climbing, up to half again as long"), balanced()],
-  "group-ride": () => [balanced(), t("Fewer turns and stops"), climbs(STARTS["group-ride"].hills)],
+  "mountain-goat": () => [t("Climbs worth the detour, up to half again as long"), balanced()],
+  "group-ride": () => [balanced(), t("Roads over shared paths and dirt"), t("Fewer turns and stops"), climbs(STARTS["group-ride"].hills)],
   "mass-ride": () => [t("Roads, never trails"), t("The flattest streets"), fewerTurns()],
   fast: () => [t("The most direct way, whatever the traffic"), smooth()],
   ebike: () => [t("Ways open to e-bikes"), quiet(), t("A direct way over hills")],
@@ -41,8 +41,9 @@ const PRIORITIES: Record<RideId, () => string[]> = {
   "bike-transit:ebike": () => [soonest(), t("Stations a bike can get into"), quiet()],
   "bikeshare-transit": () => [soonest(), calm()],
   "bikeshare-transit:ebike": () => [soonest(), calm()],
-  rebalance: () => [t("Moving a bike from a crowded dock to one that needs it"), calm(), climbs(BIKESHARE_HILLS.classic)],
-  "rebalance:ebike": () => [t("Moving a bike from a crowded dock to one that needs it"), calm(), climbs(BIKESHARE_HILLS.ebike)],
+  rebalance: () => [t("Moving bikes to docks that need them"), calm(), climbs(BIKESHARE_HILLS.classic)],
+  "rebalance:ebike": () => [t("Moving bikes to docks that need them"), calm(), climbs(BIKESHARE_HILLS.ebike)],
+  "Roads over shared paths and dirt": "Calles antes que senderos compartidos y tierra",
 };
 
 /** Its priorities; `people` is Cargo with passengers. */
