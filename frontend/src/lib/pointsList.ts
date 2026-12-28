@@ -11,6 +11,7 @@ import { createElement as h, Fragment, type ReactElement } from "react";
 import { t } from "./i18n.ts";
 import { placeArea, type PointRow } from "./geocode.ts";
 import { ICON_PATHS } from "./iconPaths.ts";
+import { viasSaid } from "./pointKinds.ts";
 import { rowShift, type PointMover } from "./pointMover.ts";
 import { ExactSpot } from "../ExactSpot.tsx";
 
@@ -29,7 +30,7 @@ function foldVias(rows: readonly PointRow[], items: ReactElement[], kept: (index
     if (end - at > VIAS_SHOWN) {
       const n = end - at;
       out.push(
-        h("li", { key: `vias-${at}`, className: "points-fold" }, h("details", null, h("summary", null, t("{n} via points", { n })), h("ol", { className: "points" }, items.slice(at, end)))),
+        h("li", { key: `vias-${at}`, className: "points-fold" }, h("details", null, h("summary", null, viasSaid(n)), h("ol", { className: "points" }, items.slice(at, end)))),
       );
       at = end;
     } else {
