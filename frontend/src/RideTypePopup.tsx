@@ -104,6 +104,8 @@ export interface PlanParts {
   onAsk: (choice: Choice | null, said?: string) => void;
   /** The ride type and dials that Use this would give. */
   setupOf: (choice: Choice) => { preset: PresetId; dials: Dials };
+  /** Change settings: picks it, and opens Ride settings on it. */
+  onAdjust?: (choice: Choice) => void;
   onPassengers: () => void;
   /** Create, once the popup has closed. */
   onCreate: () => void;
@@ -213,16 +215,22 @@ export const RideTypePopup = planScoped(function RideTypePopup({ preset, dials, 
 
   if (plan?.asked) {
     const choice = plan.asked;
+    const setup = plan.setupOf(choice);
     return (
       <div className="ride-popup">
-        <RideTypeAbout choice={choice} {...plan.setupOf(choice)} />
+        <RideTypeAbout choice={choice} {...setup} />
         <div className="ride-about-foot">
-          <button type="button" onClick={() => plan.onAsk(null)}>
-            {t("Back")}
-          </button>
           <button type="button" className="ride-about-use" onClick={() => (choice.own ? onPickOwn(choice.own) : choice.people ? plan.onPassengers() : onPick(choice.id))}>
             {t("Use this")}
           </button>
+          <button type="button" onClick={() => plan.onAsk(null)}>
+            {t("Back")}
+          </button>
+          {plan.onAdjust && changeable(setup.preset) && (
+            <button type="button" onClick={() => plan.onAdjust?.(choice)}>
+              {t("Change settings")}
+            </button>
+          )}
         </div>
       </div>
     );
@@ -337,8 +345,8 @@ const RideTypeAbout = planScoped(function RideTypeAbout({ choice, preset, dials 
       </div>
       {factors.length > 0 && (
         <ul role="list" className="ride-factors" aria-label={t("What it weighs")}>
-          {factors.map(({ name, value, share, line }) => (
-            <li key={name}>
+          {factors.map(({ name, value, share, line, climbs }) => (
+            <li key={name} className={climbs && "ride-factor-climbs"}>
               <strong>{name}</strong>
               <span className="ride-factor-value">{value}</span>
               <span className="ride-factor-bar" aria-hidden="true">
@@ -355,7 +363,6 @@ const RideTypeAbout = planScoped(function RideTypeAbout({ choice, preset, dials 
           <InfoLines className="info-bullets" lines={specials} />
         </section>
       )}
-      {changeable(preset) && <p className="hint">{t("Change these in Ride settings.")}</p>}
     </div>
   );
 });

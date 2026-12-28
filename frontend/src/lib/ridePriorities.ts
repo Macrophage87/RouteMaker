@@ -4,18 +4,23 @@
  * number as a bar on its own scale ("graphical weights are also needed"), then what the ride type does besides. Read from the dials it starts at, so an own ride type's cards are its
  * own. The figures are core/presets.py's (tests/test_presets.py holds the ones written here to it).
  */
-import { LT1_GRADE_MAX_PCT, LT1_GRADE_MIN_PCT, WAIT_WEIGHT_MAX, hillsGradePosition, offersStopsAndTurns, offersTargetDistance, seeksClimbs, sharpTurnWeightOf, showsFewerTurns, stressWords, trailsAreOff, waitWeightOf, type Dials } from "./dials.ts";
+import { LT1_GRADE_MAX_PCT, WAIT_WEIGHT_MAX, hillsGradePosition, offersStopsAndTurns, offersTargetDistance, seeksClimbs, sharpTurnWeightOf, showsFewerTurns, stressWords, trailsAreOff, waitWeightOf, type Dials } from "./dials.ts";
 import { t } from "./i18n.ts";
 import { onFoot, runs, type PresetId } from "./presets.ts";
 
 export interface Factor {
   name: string;
-  /** The weight itself, as the planner uses it: "70 of 100", "Past 8%", "30 sec", "3×". */
+  /** The weight itself, as the planner uses it: "70 of 100", "Up to 8%", "30 sec", "3×". */
   value: string;
   /** The same weight on its own scale, 0 to 1, for the bar. */
   share: number;
   line: string;
+  /** Mountain Goat's climb seeking, a color of its own (Stephen, 2026-12-28: "that's uncommon"). */
+  climbs?: true;
 }
+
+/** From this grade a ride type is "more climb tolerant than most" (Stephen, 2026-12-28, of 8%). */
+const TOLERANT_PCT = 8;
 
 /** The turn charges in seconds (core/presets.py CALM_MANEUVER_PENALTY_S and HIGH_MANEUVER_PENALTY_S). */
 const TURN_S = 15;
@@ -59,9 +64,9 @@ function traffic(preset: PresetId, stress: number): Factor {
 }
 
 function hills(preset: PresetId, at: number): Factor {
-  if (seeksClimbs(preset) && at > 10) return { name: t("Seeking climbs"), value: ofHundred(at), share: at / 100, line: t("Looks for long, steady climbs.") };
+  if (seeksClimbs(preset) && at > 10) return { name: t("Seeking climbs"), value: ofHundred(at), share: at / 100, line: t("Looks for long, steady climbs."), climbs: true };
   const grade = hillsGradePosition(at);
-  return { name: t("Avoiding hills"), value: t("Past {grade}%", { grade }), share: (LT1_GRADE_MAX_PCT - grade) / (LT1_GRADE_MAX_PCT - LT1_GRADE_MIN_PCT), line: t("Steeper climbs count extra.") };
+  return { name: t("Climb tolerance"), value: t("Up to {grade}%", { grade }), share: grade / LT1_GRADE_MAX_PCT, line: grade >= TOLERANT_PCT ? t("More climb tolerant than most riders.") : t("Steeper climbs count extra.") };
 }
 
 function surface(preset: PresetId, dials: Dials): Factor {

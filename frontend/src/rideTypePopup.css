@@ -325,21 +325,27 @@ dialog#sheet-ride:modal > .sheet-header,
   background: var(--accent);
 }
 
+/* The map's climbs. */
+.ride-factor-climbs .ride-factor-bar i {
+  background: #9d174d;
+}
+
+:root.theme-dark .ride-factor-climbs .ride-factor-bar i {
+  background: #f9a8d4;
+}
+
 .ride-specials .info-bullets {
   margin: 0;
   padding: 0;
   padding-inline-start: 20px;
 }
 
-.ride-about > .hint {
-  margin: 12px 2px 0;
-}
-
-/* Always in reach, however long the cards. */
+/* Always in reach, however long the cards: Use this across the top, the other two under it (Stephen, 2026-12-28). */
 .ride-about-foot {
   position: sticky;
   bottom: 0;
   display: flex;
+  flex-wrap: wrap;
   gap: 8px;
   margin-top: auto;
   padding: 12px 0;
@@ -347,7 +353,7 @@ dialog#sheet-ride:modal > .sheet-header,
 }
 
 .panel .ride-about-foot button {
-  flex: 1;
+  flex: 1 1 auto;
   min-height: 50px;
   border-radius: 12px;
   font-size: 1rem;
@@ -361,7 +367,9 @@ dialog#sheet-ride:modal > .sheet-header,
 }
 
 .panel .ride-about-foot .ride-about-use {
-  flex: 2;
+  flex-basis: 100%;
+  min-height: 60px;
+  font-size: 1.15rem;
   border-color: var(--accent);
   background: var(--accent);
   color: var(--accent-text);

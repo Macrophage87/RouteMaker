@@ -38,6 +38,8 @@ interface Props {
   go?: GoDefault;
   /** On Plan's ride card (app/RideCard.tsx): the button is the ride type's name alone. */
   card?: boolean;
+  /** Opens Ride settings, for a tile's Change settings. */
+  onSettings?: () => void;
 }
 
 /** Go's tiles (RideTypePopup.tsx), with their pictures, loaded on first use: the first screen's size. */
@@ -45,7 +47,7 @@ export const RideTypeTiles = later(() => import("./RideTypePopup.tsx").then((m) 
 
 const FOCUSABLE = "button:not([disabled]), [href], input:not([disabled]), select:not([disabled]), summary, [tabindex]:not([tabindex='-1'])";
 
-export const RideTypePicker = planScoped(function RideTypePicker({ preset, dials, onChoose, go, card }: Props) {
+export const RideTypePicker = planScoped(function RideTypePicker({ preset, dials, onChoose, go, card, onSettings }: Props) {
   const dialogRef = useRef<HTMLDialogElement>(null);
   const openerRef = useRef<HTMLButtonElement>(null);
   // Its tiles are in the page only while it is open, so each opening starts at the first of its views.
@@ -60,6 +62,7 @@ export const RideTypePicker = planScoped(function RideTypePicker({ preset, dials
     titleRef.current?.scrollIntoView?.({ block: "end" });
   }, [asked]);
   const titleRef = useRef<HTMLHeadingElement>(null);
+  const toSettings = useRef(false);
   const show = (next: typeof view) => {
     setView(next);
     setSearching(false);
@@ -94,7 +97,9 @@ export const RideTypePicker = planScoped(function RideTypePicker({ preset, dials
     if (!dialog) return;
     const onClose = () => {
       setShown(false);
-      openerRef.current?.focus();
+      // Change settings: Ride settings has the focus.
+      if (!toSettings.current) openerRef.current?.focus();
+      toSettings.current = false;
     };
     dialog.addEventListener("close", onClose);
     return () => dialog.removeEventListener("close", onClose);
@@ -116,6 +121,15 @@ export const RideTypePicker = planScoped(function RideTypePicker({ preset, dials
     const setup = ownSetup(choice, dials);
     onChoose(setup.preset, setup.dials);
     close();
+  };
+
+  const setupOf = (choice: Choice) => (choice.own ? ownSetup(choice.own, dials) : chosen(choice.id, choice.people ? "people" : undefined));
+  const adjust = (choice: Choice) => {
+    const setup = setupOf(choice);
+    onChoose(setup.preset, setup.dials);
+    toSettings.current = true;
+    close();
+    onSettings?.();
   };
 
   const onKeyDown = (event: KeyboardEvent<HTMLDialogElement>) => {
@@ -223,7 +237,8 @@ export const RideTypePicker = planScoped(function RideTypePicker({ preset, dials
                 onInfo: (info) => show(info ? "info" : "tiles"),
                 asked: asked?.choice ?? null,
                 onAsk: ask,
-                setupOf: (choice) => (choice.own ? ownSetup(choice.own, dials) : chosen(choice.id, choice.people ? "people" : undefined)),
+                setupOf,
+                onAdjust: onSettings && adjust,
                 onPassengers: () => pick("cargo", "people"),
                 // Create (the owner, 2026-11-21): Ride settings opens with its name box ready.
                 onCreate: () => {
