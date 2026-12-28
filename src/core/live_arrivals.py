@@ -122,6 +122,7 @@ class FeedConfig:
     login: str = ""  # core.njt_token.SERVICES
     kind: str = GTFS_RT  # else one of live_readers.READERS
     urls: tuple[str, ...] = ()  # further addresses, beside `url`
+    public_ids: bool = False  # names stops and routes by the numbers riders see
 
     @property
     def addresses(self) -> tuple[str, ...]:
@@ -157,6 +158,7 @@ def feeds(path: Path = SYSTEMS_PATH) -> dict[str, FeedConfig]:
             live.get("login", ""),
             live.get("kind", GTFS_RT),
             tuple(live.get("urls", ())),
+            bool(system.get("public_ids")),
         )
     return out
 
@@ -488,7 +490,7 @@ Times = dict[tuple[str, str | None], list[int]]  # (line, toward) -> epoch secon
 
 def _pattern_for(schedule, system: int, platforms, trip: live_pack.Trip, pos: int, route):
     """The scheduled pattern through the card's stop that this trip runs: the one holding most of
-    its later stops (by their GTFS ids), its route's first, then one that lets riders on here, then
+    its later stops (by their `ids`), its route's first, then one that lets riders on here, then
     one that ends where the trip does, then the longest; and whether that one lets riders on here.
     (None, True) where no pattern leaving here holds any of them (a feed that gives only the next
     stop): its way is then not said. (None, False) where `route`, by its id the trip's own, serves
@@ -670,6 +672,9 @@ def arrivals(
         system = schedule.systems[system_index]
         config = configs.get(system.id)
         if config is None or not available(config) or not any(p.ids for p in platforms):
+            continue
+        if config.public_ids != system.public_ids:
+            # A timetable built before systems.json said which: its ids are other stops' numbers.
             continue
         wanted.append((system, platforms, config))
     if not wanted:
