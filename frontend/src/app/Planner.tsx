@@ -28,7 +28,7 @@ import type { usePlaceNames } from "../usePlaceNames.ts";
 import { pointRows, type Place, type PlaceChoice } from "../lib/geocode.ts";
 import { VIA_MARKS, namePoints, pointNoted } from "../lib/pointKinds.ts";
 import { SaveOwnRideType, ShareSettings } from "../SaveOwnRideType.tsx";
-import { matchingOwn, useCreateRequests, useOwnRideTypes } from "../lib/ownRideTypes.ts";
+import { matchingOwn, useSettingsRequests, useOwnRideTypes } from "../lib/ownRideTypes.ts";
 import { GoStartsOn, type GoDefault } from "../lib/rideTypeCards.ts";
 import { RideSettings } from "../Sidebar.tsx";
 import { Icon } from "../Icon.tsx";
@@ -603,10 +603,10 @@ export const RideSection = planScoped(function RideSection(props: RideSectionPro
   const ownList = useOwnRideTypes().list;
   // The rider's own ride type this is, if any (lib/ownRideTypes.ts): the popup is named for it.
   const matching = matchingOwn(ownList, preset, dials);
-  const creates = useCreateRequests();
+  const opens = useSettingsRequests();
   const presetsSection = typeCard ? <RideTypePicker key="presets" preset={preset} dials={dials} onChoose={choosePreset} go={go} card={card} /> : null;
   return (
-    <RideSettings key="presets" summary={settingsSummary(preset, dials)} spoken={settingsSummarySpoken(preset, dials)} typeCard={presetsSection} popout={popout ? { title: t("Ride settings: {type}", { type: matching ? matching.name : presetLabel(rideIdOf(preset, dials)) }), shown, openSignal: creates, onDone, ask, end, onUpdate, short: card ? settingsShort(preset, dials) : undefined } : undefined}>
+    <RideSettings key="presets" summary={settingsSummary(preset, dials)} spoken={settingsSummarySpoken(preset, dials)} typeCard={presetsSection} popout={popout ? { title: t("Ride settings: {type}", { type: matching ? matching.name : presetLabel(rideIdOf(preset, dials)) }), shown, openSignal: opens, onDone, ask, end, onUpdate, short: card ? settingsShort(preset, dials) : undefined } : undefined}>
       {/* Create custom's name first, then the settings it names (intuitiveness review, Stephen 2026-11-21). */}
       {popout && <SaveOwnRideType preset={preset} dials={dials} matching={matching} create onSaid={onSaid} />}
       <DialsPanel

@@ -41,7 +41,7 @@ Bikeshare + transit each have an e-bike ride type beside them.</li>
 <li><strong>Adventure:</strong> Direct, Road Bike, Tandem, Trailmaxxing, Gravel, Mountain Goat, Mountain Bike, Run.</li>
 <li><strong>Group:</strong> Group Ride and Mass Ride.</li>
 <li>In Go, <strong>Ride type</strong> opens the common ones on one screen; <strong>More rides</strong> has the rest, and
-<strong>Settings</strong> the sliders.</li>
+<strong>Settings</strong> the sliders. Plan opens on common planned rides; <strong>More rides</strong> has the rest.</li>
 <li>Bikeshare ride types show only where there is a bikeshare, and transit ones only near a stop RouteMaker has a
 timetable for, judged where the trip starts. The one you are using always shows.</li>
 </ul>
@@ -200,7 +200,7 @@ COMPARE = f"""<h2 id="compare">Ride types compared</h2>
 <caption>Ride types compared</caption>
 <thead><tr><th scope="col">Ride type</th><th scope="col">Traffic slider starts</th><th scope="col">Hills slider starts</th><th scope="col">Surfaces</th><th scope="col">Flat-road pace (for times)</th><th scope="col">Map used</th></tr></thead>
 <tbody>
-<tr><th scope="row">Everyday</th><td>70</td><td>8%</td><td>Prefers pavement a little</td><td>11.2 mph [18 km/h], Valhalla's hybrid bike</td><td>Standard</td></tr>
+<tr><th scope="row">Everyday</th><td>70</td><td>6%</td><td>Prefers pavement a little</td><td>11.2 mph [18 km/h], Valhalla's hybrid bike</td><td>Standard</td></tr>
 <tr><th scope="row">Calm</th><td>100, every road read one level busier</td><td>4%</td><td>Prefers pavement a little</td><td>11.2 mph [18 km/h]</td><td>Standard</td></tr>
 <tr><th scope="row">E-bike</th><td>70</td><td>12%</td><td>Prefers pavement a little</td><td>15 mph [24 km/h]</td><td>E-bike (leaves out ways closed to e-bikes)</td></tr>
 <tr><th scope="row">Cargo</th><td>70 carrying cargo, 80 with passengers</td><td>4%</td><td>Avoids rough surfaces</td><td>8.7 mph [14 km/h]; assist 11.2 mph [18 km/h]</td><td>Standard (e-bike with assist)</td></tr>
@@ -215,7 +215,7 @@ COMPARE = f"""<h2 id="compare">Ride types compared</h2>
 <tr><th scope="row">Mountain Bike</th><td>80</td><td>12%</td><td>Unpaved costs nothing extra</td><td>9.9 mph [16 km/h]; 6.2 mph [10 km/h] on singletrack</td><td>Mountain-bike trails</td></tr>
 <tr><th scope="row">Bikeshare</th><td>80</td><td>4% classic bike, 7% e-bike</td><td>Avoids rough surfaces</td><td>8.1 mph [13 km/h] classic; 12.4 mph [20 km/h] e-bike</td><td>Standard (e-bike for an e-bike)</td></tr>
 <tr><th scope="row">Rebalance Ride</th><td>80</td><td>4% classic bike, 7% e-bike</td><td>Avoids rough surfaces</td><td>As Bikeshare</td><td>Standard (e-bike for an e-bike)</td></tr>
-<tr><th scope="row">Own Bike + transit</th><td>70</td><td>8%; 12% on an e-bike</td><td>Prefers pavement a little</td><td>11.2 mph [18 km/h]; e-bike 15 mph [24 km/h]</td><td>Standard (e-bike for an e-bike)</td></tr>
+<tr><th scope="row">Own Bike + transit</th><td>70</td><td>6%; 12% on an e-bike</td><td>Prefers pavement a little</td><td>11.2 mph [18 km/h]; e-bike 15 mph [24 km/h]</td><td>Standard (e-bike for an e-bike)</td></tr>
 <tr><th scope="row">Bikeshare + transit</th><td>80</td><td>4% classic bike, 7% e-bike</td><td>Avoids rough surfaces</td><td>8.1 mph [13 km/h] classic; 12.4 mph [20 km/h] e-bike</td><td>Standard (e-bike for an e-bike)</td></tr>
 <tr><th scope="row">Walk</th><td>Not used</td><td>Not used</td><td>Sidewalks, paths and crosswalks</td><td>3 mph [4.8 km/h], walking</td><td>Standard (on foot)</td></tr>
 <tr><th scope="row">Walk + transit</th><td>Not used</td><td>Not used</td><td>Sidewalks, paths and crosswalks</td><td>3 mph [4.8 km/h], walking</td><td>Standard (on foot)</td></tr>
@@ -312,8 +312,8 @@ reach its stop, with the trains and bikes there then.</p>
 and the end, and no via points.</li>
 <li>Each leg is planned as a trip of its own, leaving as you reach the stop before it. At a stop, once that leg
 is done, <strong>Start the next leg</strong> plans the rest again from where you are, leaving then.</li>
-<li>On Bikeshare you return the bike at each stop. The map and the route are the trip to stop 1; the Bikeshare
-panel lists each later trip's steps under <strong>From stop 2</strong> and so on, planned again at that stop with
+<li>On Bikeshare you return the bike at each stop. The map and the route are the trip to stop 1; <strong>Bikeshare
+plan</strong> lists each later trip's steps under <strong>From stop 2</strong> and so on, planned again at that stop with
 the bikes and docks free then. Its totals read <strong>To stop 1, not counting breaks</strong> and <strong>Whole
 trip, not counting breaks</strong>. A later trip that can't be planned now is noted, to be planned at its stop.</li>
 <li>With stops there are no pick-up and drop-off choices and no route options.</li>
@@ -326,13 +326,13 @@ transit) from a start and an end only {c("rm_mcp_server")}. Rebalance Ride takes
 VRE {c("vre")}, Pittsburgh's light rail and inclines, Norfolk's Tide, SEPTA, PATCO and NJ TRANSIT, and the buses of about 90 more
 agencies across the map (<a href="https://github.com/Macrophage87/RouteMaker/blob/v{VERSION}/docs/SOURCES.md#transit-timetables-gtfs-and-bike-rules-transit-assist">the list</a>). Where a system bars bikes, Own Bike + transit uses it only
 on a trip that parks yours first; where an agency states no rule, the plan says "Ask the driver about bikes."</li>
-<li>On a trip leaving now, each Metro step boards the next train WMATA predicts on its line and
-direction that you can reach the station in time for. Metrobus steps on the chosen trip board their
+<li>On a trip leaving now, each Metro step boards the next train WMATA predicts in its
+direction that you can reach the station in time for, of any line on the same tracks to your stop: the Silver Line as well as the Orange. Metrobus steps on the chosen trip board their
 next predicted bus. Those departures say "live"; the time on board stays the timetable's. A step with
 no prediction you can catch keeps its timetable time and says "scheduled". Every other system is
 always scheduled. The plan's total reads "Door-to-door time, with live departures".</li>
 <li>In Go, the trip's first screen has a row for each leg, such as "Red Line to Metro Center, every 6 min", the first
-train's with WMATA's next departures where it has them. How it compares with riding the whole way shows there only where riding is quicker.</li>
+train's with WMATA's next departures where it has them. Where the next one is another line's, its line is named. How it compares with riding the whole way shows there only where riding is quicker.</li>
 <li>Live Metro data also changes which trips are offered and their order. With Own Bike + transit, a trip that takes your bike
 through a station WMATA reports closed is dropped, unless every trip would be. A street elevator out at a station with no working spare, or a platform elevator out,
 moves the trip down the list as if it took 15 minutes longer (owner's choice), without changing its time, and the trip
@@ -342,15 +342,19 @@ station.</li>
 <li>Limits: walk up to 1 mi [1.6 km] to a station or 0.4 mi [0.6 km] to a bus stop; ride up to
 5 mi [8 km] to a station, or up to a third of the whole ride on a longer trip. These limits are our defaults, not measured. A trip under 1 mi [1.6 km] is offered as walking.</li>
 <li>A train or bus more than an hour off (our default) is not offered, except with your own bike where riding the whole way takes
-longer than the wait (up to three hours) and the trip still gets there first. With your own bike each change of train or bus counts as 5 minutes
+longer than the wait (up to three hours) and the trip still gets there first. Each change of train or bus counts as 5 minutes
 more when trips are ranked, without changing its time, so a short bus hop to a station or leaving a through train to
 save a few minutes does not come first. The third and the 5 minutes are our defaults, not measured.</li>
+<li>Frequent trains and buses: the wait is half the time between them. Commuter rail and the day's first departure: the
+actual wait.</li>
 <li>While you ride a transit trip, until you board its first train or bus, RouteMaker plans it again from
 where you are every 2 minutes, stopping about a minute before the departure at your stop. If another trip is now at
 least 3 minutes quicker, or yours can no longer be caught, the ride changes to it and says so; a delay of 3 minutes or
 more is said with the new arrival time. The 2 and 3 minutes are our defaults, not measured. Bikeshare + transit is checked only on the walk to its first dock.</li>
 <li>Trips are ranked by when you get there, with time on busy roads and waiting at junctions
-counting against a trip, and ranked again once the chosen trip is routed. Each trip says how far you
+counting against a trip, and ranked again once the chosen trip is routed, with its real riding time counted in every trip that shares
+that ride. If the ride passes within 0.25 mi [400 m] of another stop on your train or bus, you get on or off there instead
+where that saves a minute or more (both are our defaults, not measured). Each trip says how far you
 would ride on busy roads, which is why the list is not always in strict time order.</li>
 <li>Every Metro station takes a bike; steps say "by the elevator" only where an elevator is known.
 On days when bikes are not allowed on Metro, such as July 4, the bike is not taken on it.</li>
@@ -381,7 +385,8 @@ transit</strong> adds a train or bus between walks. Both take up to 3 stops and 
 <li><strong>Walk + transit</strong> walks at each end with any train, light rail, incline or bus RouteMaker has a timetable
 for between, and walks the whole way where that is quickest or the
 trip is short. Walks are said turn by turn (<a href="/about/using.html#ride">Ride</a>).
-With a train or bus, it shows the door-to-door time, with no distance or stress bar.</li>
+With a train or bus, it shows the door-to-door time, with no distance.</li>
+<li>Walks have no stress bar: the levels are for riding.</li>
 <li>The traffic and hills sliders are for riding, so they are not shown.</li>
 <li><strong>Crossings:</strong> walks prefer a signal where they cross a busy road. An unsignaled crossing of a
 main road counts as 2 extra minutes, 4 on a highway, and a minute more with no crosswalk. An unsignaled slip lane
@@ -625,7 +630,7 @@ TRANSPORTATION = f"""<h2 id="transportation">Transportation ride types</h2>
 <p>For getting somewhere. Bikeshare and Bike + transit have their own sections.</p>
 <ul>
 <li><strong>Everyday:</strong> everyday riding. It prefers paths and quiet streets, even when a busier road is
-faster.</li>
+a little faster.</li>
 <li><strong>Calm:</strong> for riders new to traffic. It treats every road as one level busier and
 goes far around busy roads.</li>
 <li><strong>E-bike:</strong> for assisted riding. It times trips at 15 mph and minds hills less.</li>
@@ -687,7 +692,8 @@ around narrow gaps.</li>
 <div class="more-body">
 
 <h3>Everyday</h3>
-<p>Everyday riding that prefers paths and quiet streets, even when a busier road would be faster. The slider starts
+<p>Everyday riding that prefers paths and quiet streets, even when a busier road would be a little faster. It takes a much
+faster way where that adds only a little LTS 3 (<a href="/about/routing.html">Much faster route</a>). The slider starts
 at 70: a mile of LTS 3 costs about 3 to 6 calm miles and a mile of LTS 4 about 13 to 16. Traffic-free paths and
 protected bike lanes count for a little less than a quiet street, so routes lean toward them.</p>
 <p><strong>When a longer route is kept.</strong> These rules hold on every ride type below the top of the slider:</p>
@@ -871,7 +877,7 @@ Both use the bikeshare where you start, except one closed for the winter.</p>
 <p><strong>No bike or no space?</strong> Press <strong>Dock not working</strong> for the next closest dock. Some systems have
 no live counts here. For Richmond's, tap <strong>Live map</strong> on the planned trip, before you start.</p>
 <p><strong>Leaving an e-bike outside a dock</strong> (Capital Bikeshare only, extra fee): lock it to a public bike rack at
-your destination. Pick it in <strong>Bikeshare options</strong> in Go, or <strong>Where the ride ends</strong> in Plan. Not
+your destination. Pick it in <strong>Bikeshare options</strong> in Go, or <strong>Where the ride ends</strong> in Plan's <strong>Bikeshare plan</strong>. Not
 offered in DC's no-parking zones or more than about half a mile [800 m] from a dock.</p>
 <p>Walking speed is
 3 mph [4.8 km/h]. Every Bikeshare time also counts 60 seconds to take the bike and 30 seconds to return it, the

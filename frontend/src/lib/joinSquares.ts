@@ -1,5 +1,5 @@
 /**
- * Opened squares of the map for no signal (lib/squares.ts) as one network the phone's router searches. Each is read by
+ * Opened squares of the fallback map (lib/squares.ts) as one network the phone's router searches. Each is read by
  * itself (lib/packReader.ts), copied in and let go, so a phone holds the network and one square at most. Squares meet at
  * the junctions they share: each file lists those first and says how many (`border`), and the same junction has the
  * same coordinates in every square, so only those are matched, and their junction prices joined (lib/turnPrices.ts).

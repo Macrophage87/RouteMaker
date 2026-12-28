@@ -26,7 +26,7 @@ import { STOP_LABEL_LAYER, STOP_LABEL_PAINT } from "./stopLabels.ts";
 import { DARK_PAINT, GHOST_LAYER, GHOST_PAINT, applyDarkPaint, type DarkPaintMap, type PaintTable } from "./darkPaint.ts";
 import { topoDarkPaint, topoLayers } from "./topoLines.ts";
 import { CHOICE_CASING_LAYER, CHOICE_CASING_OPACITY } from "./routeChoice.ts";
-import { coverageMaskLayers } from "./mapGlue.ts";
+import { COVERAGE_GROUND, coverageMaskLayers } from "./mapGlue.ts";
 import { DC_MASK_LAYERS } from "./dcBoundary.ts";
 import { SCENIC_CASING_LAYER, SCENIC_COLOUR, scenicPointLayers } from "./scenicLayer.ts";
 import { restrictedDarkPaint, restrictedLightPaint } from "./restrictedSites.ts";
@@ -97,6 +97,12 @@ export function flavourColours(flavour: MapFlavour, strong: boolean = accessibil
 /** The base map's layers in a flavour, with this app's label and boundary changes (stressStyle.js). */
 export function basemapLayers(flavour: MapFlavour, strong: boolean = accessibilityOn()): unknown[] {
   return withClearRoadLabels(protomapsLayers(BASEMAP_SOURCE_ID, flavourColours(flavour, strong), { lang: "en" }), strong, flavour === "dark");
+}
+
+/** The base map's layers, and the coverage mask's ground in the same colours (mapGlue.ts COVERAGE_GROUND), to repaint together. */
+function groundLayers(flavour: MapFlavour, strong?: boolean): unknown[] {
+  const colours = flavourColours(flavour, strong);
+  return [...basemapLayers(flavour, strong), ...COVERAGE_GROUND.map(({ id, like }) => ({ id, paint: { "fill-color": colours[like] } }))];
 }
 
 // Sunrise and sunset, shared with the page's theme (lib/lightTimes.ts), which must not load this module at startup.
@@ -172,7 +178,7 @@ export function repaintLightGround(map: DarkPaintMap): void {
   if (darkMapOn()) return;
   const strong = accessibilityOn();
   const edge = coverageMaskLayers(strong).flatMap(({ id, paint }) => Object.entries(paint).map(([name, value]) => ({ id, name, value })));
-  for (const { id, name, value } of [...basemapPaintChanges(basemapLayers("light", !strong), basemapLayers("light", strong)), ...edge]) {
+  for (const { id, name, value } of [...basemapPaintChanges(groundLayers("light", !strong), groundLayers("light", strong)), ...edge]) {
     if (map.getLayer(id)) map.setPaintProperty(id, name, value);
   }
 }
@@ -197,7 +203,7 @@ export function applyMapFlavour(
 ): void {
   const dark = to === "dark";
   if (from !== to) {
-    for (const { id, name, value } of basemapPaintChanges(basemapLayers(from), basemapLayers(to))) {
+    for (const { id, name, value } of basemapPaintChanges(groundLayers(from), groundLayers(to))) {
       if (map.getLayer(id)) map.setPaintProperty(id, name, value);
     }
     map.setSprite(spriteFor(origin, to));

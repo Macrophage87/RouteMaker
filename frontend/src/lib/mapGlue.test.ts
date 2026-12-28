@@ -49,7 +49,7 @@ import { HAZARD_SOURCE_ID, massLayerIds, massLayers } from "../massStyle.js";
 // The Mass Ride map's layers (massStyle.js) are on the map always and drawn only in that mode.
 const MASS_IDS = new Set<string>(massLayerIds());
 
-function fakeMap(styleLayers: Array<{ id: string; type: string; source?: string }>) {
+function fakeMap(styleLayers: Array<{ id: string; type: string; source?: string; paint?: Record<string, unknown> }>) {
   const sources = new Map<string, unknown>();
   const added: Array<{ layer: { id: string; layout?: { visibility?: string } }; before: string | undefined }> = [];
   const layout: Array<[string, string, string]> = [];
@@ -514,6 +514,34 @@ test("the mask is the world with exactly the coverage cut out, and the edge is t
       ["edge", 1],
     ],
   );
+});
+
+// Stephen, 2026-12-27: "We obviously aren't biking here, but show the water".
+const LAND = [[[[-80, 38.2], [-78, 38.2], [-78, 39.72], [-80, 39.72], [-80, 38.2]]]];
+const LAND_EDGE = [[[-78, 38.2], [-78, 39.72]]];
+const BY_THE_SEA: Coverage = { ...COVERAGE, properties: { beyond: { land: LAND, edge: LAND_EDGE } } };
+
+test("where the API says which ground is land, only land is greyed out, and the edge drawn only there", () => {
+  const { features } = coverageMask(BY_THE_SEA);
+  const part = (name: string) => features.filter((f) => f.properties.part === name).map((f) => f.geometry.coordinates);
+  assert.deepEqual(part("mask"), [LAND]);
+  assert.deepEqual(part("edge"), LAND_EDGE);
+  assert.deepEqual(part("sea"), [coverageMask(COVERAGE).features[0].geometry.coordinates], "the world but the coverage");
+});
+
+test("past the base map's tiles the sea and the land beyond take its water and land colors, under its land", () => {
+  const { map, added } = fakeMap([
+    { id: "background", type: "background" },
+    { id: "earth", type: "fill", paint: { "fill-color": "#e2dfda" } },
+    { id: "water", type: "fill", paint: { "fill-color": "#b0c8e0" } },
+    { id: "road-labels", type: "symbol" },
+  ]);
+  addCoverageMask(map, BY_THE_SEA);
+  assert.deepEqual(
+    added.map((a) => [a.layer.id, a.before]),
+    [["coverage-sea", "earth"], ["coverage-land", "earth"], ...coverageMaskLayers().map((l) => [l.id, "road-labels"])],
+  );
+  assert.deepEqual(added.slice(0, 2).map((a) => (a.layer as unknown as { paint: object }).paint), [{ "fill-color": "#b0c8e0" }, { "fill-color": "#e2dfda" }]);
 });
 
 test("the mask goes over the base map and under its labels, fill before edge, once", () => {

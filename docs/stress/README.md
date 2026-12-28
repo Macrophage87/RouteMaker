@@ -46,6 +46,7 @@ route, under the elevation.
 | [stress-number.md](stress-number.md) | The numeric stress value, each preset's cost multiplier per level, half steps as midpoints (built), and the rolling stress chart as built |
 | [drawing.md](drawing.md) | Map colors, dashes and widths by level in each palette, zoom rules, half-step drawing (built), the Mass Ride map |
 | [intersections.md](intersections.md) | The junction cost model (which roads count, crossing, left, merge and slip costs, caps, orange and red), with its revision (467, 468, 468a), built |
+| [rating-model.md](rating-model.md) | The trained model kept as an alternative to the raters and a check on them; it rates nothing on the map |
 | [literature.md](literature.md) | The research consulted, what RouteMaker took from each source, and where and why it differs |
 | [layers.md](layers.md) | The z12-13 ride layer (calm roads, long paths), Mass Ride capacity, and how stress feeds them |
 

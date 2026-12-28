@@ -188,7 +188,7 @@ RATING = f"""  <section>
     <h2 id="rating">How a road gets its rating</h2>
 <p>AI raters set each road's level by following our written guideline, which starts from the
 published LTS tables {c("furth")}. They weigh speed, lanes, bike lanes, traffic and road type. The road panel's
-Why line gives their reasons. Roads not yet rated are estimated from the same tables.</p>    <p>The raters use all the data held for a road: OpenStreetMap, traffic counts, speeds, lanes, bike
+Why line gives their reasons. Roads not yet rated are estimated from the same tables. <a href="/about/rating-examples.html">Rating examples</a> shows why we use raters.</p>    <p>The raters use all the data held for a road: OpenStreetMap, traffic counts, speeds, lanes, bike
     facilities and riders' input. They may depart from the published criteria, saying why; big departures get a
     second, skeptical review. Montgomery County's, the District Department of Transportation's (DDOT) and the
     Maryland State Highway Administration's (SHA) ratings are shown beside ours on the road panel, never used as
@@ -817,7 +817,8 @@ joins a trail to a corner crosswalk, a sidewalk or another trail is ridden too, 
 crosswalk at its corner.</p>
     <p>A few feet of sidewalk with no bike tag (up to 33 ft
 [10 m] in all) between a crosswalk and a trail or a sidewalk open to bikes is part of the trail's crossing, so it and
-the crosswalk are rated LTS 3, not LTS 4. A longer sidewalk stays a last resort. A traffic island between the two halves of a crosswalk is ridden as the crosswalk is, and a trail crossing
+the crosswalk are rated LTS 3, not LTS 4. A longer sidewalk stays a last resort, but where a route
+rides up to 33 ft [10 m] of it to reach a trail, those feet count as LTS 3. A traffic island between the two halves of a crosswalk is ridden as the crosswalk is, and a trail crossing
 through an island counts as one crossing, so a side path can reach a trail across a split crossing (Powder Mill
 Road at Ammendale Road). A crosswalk over a slip lane adds a wait to the route's
     time. Mass Ride rides no sidewalks, DC's downtown sidewalks stay closed, and escalators are closed to bikes, so routes take the
@@ -862,6 +863,7 @@ HAZARDS = f"""  <section>
       <li><strong>The price:</strong> the road is priced as LTS 4 for every ride type, whatever its own level
       (owner's choice). A path is never priced this way: a path with a hazard is marked when a route uses it,
       not avoided.</li>
+      <li><strong>Ferries</strong> are marked on a route too: check times, fare and bike rules.</li>
       <li><strong>Mass Ride</strong> counts every level alike, so it leaves the rail streets out instead: it
       crosses rails only square on, at a cross street, and moves a point on a rail street to the nearest cross
       street. Where no route exists without them, it rides them and marks them.</li>
@@ -1144,7 +1146,8 @@ JUNCTIONS = f"""  <section>
     Under its title it says how the junction is controlled (a traffic signal, an all-way stop, a stop or yield
     sign, a crosswalk with neither, or none), marked "estimated" where the map has none, and it names each
     movement by its road, such as "Across Rhode Island Ave NE". It lists each movement that can be made
-    there, with its level and its wait, the route's own movement first.</p>
+    there, with its level and its wait. On a route's own marker the route's movement is in view, and the rest and what
+    the junction costs open under "Other moves and cost".</p>
     <p>The card also draws the junction: its roads at their real directions with their names, a compass rose,
     and a dot on each way in; ways in that meet close together share one dot. Tap a dot to see the movements from
     that way in, each an arrow in its level's color. A movement a one-way rules out is a gray dashed arrow ending
@@ -1323,11 +1326,11 @@ REPORT = """  <section>
 <p>If the map data is wrong, fix it in OpenStreetMap; if the data is right but the rating feels wrong, suggest a change from the road panel.</p>    
     <ul>
       <li><strong>The map data is wrong or missing</strong> (a speed limit, a bike
-      lane, the number of lanes): use <strong>Edit in OSM</strong> in the road panel
+      lane, the number of lanes): use <strong>Edit in OSM</strong> under More in the road panel
       to fix it in OpenStreetMap. It needs a free OpenStreetMap account. Do not copy
       from Google Street View. The rating follows at a later map data update.</li>
       <li><strong>The data is right but the rating feels wrong</strong>: use
-      <strong>Suggest a change</strong> in the road panel, signed in or not, or use the Discord link in the beta
+      <strong>Suggest a change</strong> under More in the road panel, signed in or not, or use the Discord link in the beta
       notice (the "Beta" button in the map's corner). Include the page's address (it holds your
       route), the road, and what you expected.</li>
     </ul>

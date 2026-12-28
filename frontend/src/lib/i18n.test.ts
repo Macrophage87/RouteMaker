@@ -342,9 +342,10 @@ const GO_RIDE_ALSO = [
   // Stop by stop and turn by turn on foot (2026-11-02): the on-board card and its words.
   "OnBoardCard.tsx",
   "lib/onBoard.ts",
+  "lib/onBoardStep.ts",
   // Settings' Avoid stairs (2026-11-02), for Go and Plan alike.
   "lib/avoidStairs.ts",
-  // Settings' map for no signal (off-grid riding, v0.27.0).
+  // Settings' fallback map (off-grid riding, v0.27.0).
   "RegionPackSetting.tsx",
   "RegionPackDialog.tsx",
   "RouteMapOffer.tsx",

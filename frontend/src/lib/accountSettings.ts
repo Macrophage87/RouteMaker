@@ -14,7 +14,8 @@
  *   `weight: null`, so every signed-in device clears its copy rather than putting its own back.
  * - The rider's riding speed ("speed", lib/ridingSpeed.ts), whole mph; null once set back to the ride type's own,
  *   so every signed-in device goes back too.
- * - The rider's saved maps ("maps", lib/mapViews.ts): the sets of layers they named. The view chosen stays the device's.
+ * - The rider's saved layers (lib/mapViews.ts): the sets they named ("maps") and their own default for a ride type
+ *   ("rideLayers"). The view chosen stays the device's.
  * - The units ("units", lib/units.ts): "us" or "metric" (the owner, 2026-11-03: "have a metric mode in settings").
  * - On sign-in (every signed-in load): an empty account takes this device's settings; an account that has
  *   settings wins, and its settings replace the device's. Where the read came late (it failed at load and was tried
@@ -26,7 +27,7 @@
 import { FAVORITES_KEY, parseFavorites } from "./favoriteRides.ts";
 import { GO_OWN_KEY, OWN_KEY, goOwnFits, parseOwn, sameName, type OwnRideType } from "./ownRideTypes.ts";
 import { t } from "./i18n.ts";
-import { MAPS_KEY, MAPS_MAX, parseMaps, type MyMap } from "./mapViews.ts";
+import { MAPS_KEY, MAPS_MAX, RIDE_LAYERS_KEY, parseMaps, parseRideLayers, type MyMap, type RideLayers } from "./mapViews.ts";
 import { CLIMBS_FROM_KEY, CLIMBS_KEY, CLIMB_CATEGORIES, type ClimbCategory } from "./climbs.ts";
 import { TRIP_DIALS, type Dials } from "./dials.ts";
 import { LAYER_SECTIONS_KEY } from "./layerSection.ts";
@@ -56,8 +57,10 @@ export interface SettingsDoc {
   own?: OwnRideType[];
   /** Which of them Go starts on, or "ebike" for My Go's ride as an e-bike (lib/ownRideTypes.ts), or null for neither. */
   goOwn?: string | null;
-  /** The rider's saved maps (lib/mapViews.ts). */
+  /** The sets of layers the rider named (lib/mapViews.ts). */
   maps?: MyMap[];
+  /** The rider's own default layers by ride type; one set back to ours is not in it. */
+  rideLayers?: RideLayers;
   /** The rider and bike weight (lib/weight.ts StoredWeight), or null once cleared. */
   weight?: StoredWeight | null;
   /** The rider's riding speed in whole mph (lib/ridingSpeed.ts), or null for the ride type's own. */
@@ -153,6 +156,7 @@ export function parseSettings(raw: unknown): SettingsDoc | null {
   if (Array.isArray(body.favorites)) doc.favorites = parseFavorites(body.favorites);
   if (Array.isArray(body.own)) doc.own = parseOwn(body.own);
   if (Array.isArray(body.maps)) doc.maps = parseMaps(body.maps);
+  if (body.rideLayers && typeof body.rideLayers === "object") doc.rideLayers = parseRideLayers(body.rideLayers);
   if (body.goOwn === null || (typeof body.goOwn === "string" && /^[a-z0-9]{1,16}$/.test(body.goOwn))) doc.goOwn = body.goOwn;
   if (body.weight === null) doc.weight = null;
   else if (body.weight !== undefined) {
@@ -203,6 +207,8 @@ export function deviceSettings(
   }
   const maps = json(read(store, MAPS_KEY));
   if (Array.isArray(maps)) doc.maps = parseMaps(maps);
+  const rides = json(read(store, RIDE_LAYERS_KEY));
+  if (rides && typeof rides === "object") doc.rideLayers = parseRideLayers(rides);
   if (weight !== undefined) doc.weight = weight;
   const speed = speedSetting(read(store, SPEED_STORAGE_KEY));
   if (speed !== undefined) doc.speed = speed;
@@ -228,6 +234,7 @@ export function applyToDevice(doc: SettingsDoc, store: Store | null = local()): 
   if (doc.favorites) write(FAVORITES_KEY, JSON.stringify(doc.favorites));
   if (doc.own) write(OWN_KEY, JSON.stringify(doc.own));
   if (doc.maps) write(MAPS_KEY, JSON.stringify(doc.maps));
+  if (doc.rideLayers) write(RIDE_LAYERS_KEY, JSON.stringify(doc.rideLayers));
   if (doc.goOwn !== undefined) {
     try {
       if (doc.goOwn === null) store?.removeItem(GO_OWN_KEY);
@@ -252,7 +259,7 @@ export function onSignIn(account: SettingsDoc | null, device: SettingsDoc): Sign
 }
 
 /** The settings a document holds, by key, for comparing one with another. */
-const KEYS: readonly (keyof SettingsDoc)[] = ["plan", "water", "climbs", "climbsFrom", "topo", "sections", "bikeshare", "favorites", "own", "goOwn", "maps", "weight", "speed", "units"];
+const KEYS: readonly (keyof SettingsDoc)[] = ["plan", "water", "climbs", "climbsFrom", "topo", "sections", "bikeshare", "favorites", "own", "goOwn", "maps", "rideLayers", "weight", "speed", "units"];
 
 /**
  * A named list one by one (review of #1385): what was saved, changed or removed here since load, and the account's others
@@ -263,6 +270,17 @@ function mergeById<T extends { id: string }>(atLoad: readonly T[] = [], here: re
   const changed = here.filter((o) => was.get(o.id) !== JSON.stringify(o));
   const gone = (id: string) => (was.has(id) && !here.some((o) => o.id === id)) || changed.some((o) => o.id === id);
   return { changed, kept: account.filter((o) => !gone(o.id)) };
+}
+
+/** The same for values by key: those changed or removed here since load, the account's others kept. */
+function mergeByKey<T>(atLoad: Readonly<Record<string, T>> = {}, here: Readonly<Record<string, T>> = {}, account: Readonly<Record<string, T>> = {}): Record<string, T> {
+  const merged = { ...account };
+  for (const key of new Set([...Object.keys(here), ...Object.keys(atLoad)])) {
+    if (JSON.stringify(here[key]) === JSON.stringify(atLoad[key])) continue;
+    if (here[key] === undefined) delete merged[key];
+    else merged[key] = here[key];
+  }
+  return merged;
 }
 
 /**
@@ -307,14 +325,12 @@ export function signInLate(account: SettingsDoc | null, device: SettingsDoc, atL
     }
     if (key === "sections") {
       // Section by section: the Layers sections changed here, the account's others kept.
-      const sections = { ...(step.doc.sections ?? {}) };
-      for (const name of new Set([...Object.keys(device.sections ?? {}), ...Object.keys(atLoad.sections ?? {})])) {
-        const here = device.sections?.[name];
-        if (JSON.stringify(here) === JSON.stringify(atLoad.sections?.[name])) continue;
-        if (here === undefined) delete sections[name];
-        else sections[name] = here;
-      }
-      doc.sections = sections;
+      doc.sections = mergeByKey(atLoad.sections, device.sections, step.doc.sections);
+      continue;
+    }
+    if (key === "rideLayers") {
+      // Ride type by ride type: a default saved here, or set back to ours, and another device's others.
+      doc.rideLayers = parseRideLayers(mergeByKey(atLoad.rideLayers, device.rideLayers, step.doc.rideLayers));
       continue;
     }
     if (device[key] === undefined) delete doc[key];

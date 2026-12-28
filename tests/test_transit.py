@@ -37,7 +37,7 @@ from pathlib import Path
 import pytest
 from test_route_api import CONTRACT_KEYS, router, segments, standard_router
 
-from core import api, bikeshare, gbfs, presets, routing, transit
+from core import api, bikeshare, gbfs, presets, routing, transit, transit_bans
 from routemaker.ridetime import ZONE
 
 # The API tests take these two of test_route_api's fixtures by name.
@@ -246,9 +246,80 @@ def test_before_a_frequent_services_first_departure_the_wait_is_until_it() -> No
     assert early.later[:2] == (6 * 60 + 12, 6 * 60 + 24)
     leg = transit._transit_leg(buses, early, False, False, date(2026, 11, 4))
     assert leg.words().startswith("Board bus S2 at 6:00 am scheduled")
-    # Within one interval of the first bus, and all day after it, a rider just turns up.
-    for minute in (5 * 60 + 50, 6 * 60 + 1, 12 * 60):
+    # Once a bus has left, or one is within half an interval, a rider just turns up.
+    for minute in (5 * 60 + 55, 6 * 60 + 1, 12 * 60):
         assert hop(minute).frequent and hop(minute).wait_s == 6 * 60, minute
+    # A bit before the first, half an interval is a bus that does not run (Stephen's panel,
+    # 2026-12-27: a 5:59 am train from a station whose first is 6:04).
+    before = hop(5 * 60 + 50)
+    assert not before.frequent and (before.depart, before.wait_s) == (6 * 60, 10 * 60)
+
+
+def test_the_first_train_a_bike_may_board_after_a_ban_is_waited_for() -> None:
+    """The trains before it run, but take no bike: half an interval was inside the ban."""
+    line = _two_bus_routes(("L", 10, 6 * 60))
+    ban = transit_bans.parse([{"days": ["weekday"], "from": "06:00", "to": "09:00"}])
+    line = replace(line, systems=[replace(line.systems[0], bans=ban)])
+    moment = transit.moment_of(datetime(2026, 11, 4, 8, 50, tzinfo=ZONE))
+    bike = transit._Day(line, moment, bike=True).reach(0, 8 * 60 + 50)[1]
+    foot = transit._Day(line, moment, bike=False).reach(0, 8 * 60 + 50)[1]
+    assert not bike.frequent and (bike.depart, bike.wait_s) == (9 * 60, 10 * 60)
+    assert foot.frequent and foot.wait_s == 6 * 60
+
+
+def test_after_an_uneven_gap_the_next_is_not_the_days_first() -> None:
+    line = _two_bus_routes(("L", 10, 6 * 60))
+    times = {0: tuple(m * 2 + 1 for m in (700, 714, 718, 722, 726))}
+    line = replace(line, patterns=[replace(line.patterns[0], trips=times)])
+    moment = transit.moment_of(datetime(2026, 11, 4, 11, 50, tzinfo=ZONE))
+    hop = transit._Day(line, moment, bike=False).reach(0, 710)[1]
+    assert hop.frequent and hop.every == 4
+
+
+def test_a_line_with_trains_at_its_other_stops_is_not_out_of_service() -> None:
+    """SEPTA's Lansdale Line at 8 am, five trains in the hour: only its few longer runs, none due,
+    called at the stop tried."""
+    line = _two_bus_routes(("Lansdale", 10, 6 * 60))
+    far = replace(line.stops[0], index=2, name="C", point=(-77.03, 39.0))
+    long = replace(
+        line.patterns[0],
+        stops=(2, 1, 0),
+        runs=tuple((0, 600, 1200) for _band in transit.BANDS),
+        trips={0: (20 * 60 * 2 + 1,)},
+    )
+    short = replace(line.patterns[0], index=1)
+    system = replace(line.systems[0], idle_notes=True)
+    moment = transit.moment_of(datetime(2026, 11, 4, 8, 0, tzinfo=ZONE))
+
+    def said(*patterns) -> list[str]:
+        schedule = replace(line, systems=[system], stops=[*line.stops, far], patterns=patterns)
+        return transit._idle(transit._Day(schedule, moment, bike=False), [moment], [far])
+
+    assert said(long, short) == []
+    assert len(said(long)) == 1 and said(long)[0].endswith("no service at this time.")
+
+
+def test_metros_typical_first_train_is_waited_for_in_full() -> None:
+    class P:
+        index, route, system, stops = 0, "Orange Line", 0, (1, 2)
+
+    entries = [([364.0, 378.0, 392.0, 406.0], 600.0, P(), 0, 1)]
+    hop = transit._hop(352.0, entries, True, ran=lambda _entries, _since: False)
+    assert (hop.wait_s, hop.first, hop.every) == (12 * 60, 364, 14)
+    hop = transit._hop(352.0, entries, True)
+    assert (hop.wait_s, hop.first) == (7 * 60, None)
+
+
+def test_commuter_rail_is_met_by_its_timetable_however_many_lines_share_the_track() -> None:
+    """SEPTA at Jefferson: four trains in 12 min are not "every 4 min; about 2 min wait"."""
+
+    class P:
+        index, route, system, stops = 0, "Paoli/Thorndale Line", 0, (1, 2)
+
+    entries = [([487.0, 491.0, 495.0, 499.0], 600.0, P(), 0, 1)]
+    assert transit._hop(483.0, entries).wait_s == 2 * 60
+    hop = transit._hop(483.0, entries, timed=True)
+    assert not hop.frequent and (hop.depart, hop.wait_s) == (487, 4 * 60)
 
 
 def test_frequent_means_every_gap_short_over_three_or_four_departures() -> None:
@@ -524,6 +595,8 @@ def test_a_trip_with_stops_draws_its_line_in_its_first_trip_only() -> None:
     assert joined.ride == 0
     assert joined.option.key == "w+r" and not joined.option.walk
     assert joined.legs[0].to == "stop 1"
+    # Planned again from the first stop: the next is the plan's second.
+    assert transit.joined([walked, ridden], 1).legs[0].to == "stop 2"
 
 
 def test_the_blackout_list_has_july_4_every_year_and_dates_by_hand(tmp_path) -> None:
@@ -856,7 +929,11 @@ def test_a_weekday_vre_trip_plans_with_the_bike_and_says_the_rule_once(
 ) -> None:
     plan = plan_bike(vre_schedule, OLD_TOWN, NOMA, at(2026, 9, 30, 6, 0))
     best = plan.options[0]
-    assert [(leg.system, leg.lines) for leg in transit_legs(best)] == [("VRE", ("Manassas Line",))]
+    [train] = transit_legs(best)
+    assert (train.system, train.taken) == ("VRE", "Manassas Line")
+    # The next one is the other line's, on the same tracks: named, and both make the ride.
+    assert train.lines == ("Manassas Line", "Fredericksburg Line")
+    assert train.after_line == "Fredericksburg Line"
     out = transit.block(plan, vre_schedule)
     assert out["credits"] == ["VRE GTFS (scheduled times)"]
     # Its row's legs name VRE and the line, for the mark "🚆Manassas" (lib/transitMarks.ts).
@@ -873,10 +950,10 @@ def test_a_weekday_vre_trip_plans_with_the_bike_and_says_the_rule_once(
     rule = "VRE: board last; bungee it to a car's south-end bench."
     assert out["notes"].count(rule) == 1
     # A change of line that gets there 20 min later is no longer among the trips listed: each
-    # change with the bike costs the ranking (`transit.BIKE_CHANGE_PENALTY_S`, 2026-12-10).
+    # change with the bike costs the ranking (`transit.CHANGE_PENALTY_S`, 2026-12-10).
     assert all([x.system for x in transit_legs(o)] != ["VRE", "VRE"] for o in plan.options)
     # Two VRE legs (a change of line) still say the rule once: planned without that charge.
-    monkeypatch.setattr(transit, "BIKE_CHANGE_PENALTY_S", 0.0)
+    monkeypatch.setattr(transit, "CHANGE_PENALTY_S", 0.0)
     plan = plan_bike(vre_schedule, OLD_TOWN, NOMA, at(2026, 9, 30, 6, 0))
     twice = next(o for o in plan.options if [x.system for x in transit_legs(o)] == ["VRE", "VRE"])
     assert transit.block(transit.choose(plan, twice.key), vre_schedule)["notes"].count(rule) == 1
@@ -2581,6 +2658,13 @@ def test_a_system_whose_feed_ends_inside_the_window_is_left_out_after_it_not_clo
     plan = plan_bike(after, NOMA, BALTIMORE, at(2026, 10, 21, 12, 0))
     assert not any(leg.system == "MARC" for o in plan.options for leg in transit_legs(o))
     assert after.note in plan.notes
+    # Said of a trip near its stops alone.
+    assert after.note_by(NOMA, [-80.0, 40.44]) == after.note
+    assert after.note_by([-80.0, 40.44], [-79.95, 40.44]) == ""
+    # A station is ridden to from further off than a bus stop is.
+    ridden = [NOMA[0], NOMA[1] + 0.036]  # 2.5 mi [4 km] north
+    assert after.note_by(ridden) == ""
+    assert after.note_by(ridden, reach_m=transit.BIKE_TO_STATION_M) == after.note
 
     assert "MARC's timetable runs out on 2026-10-20, 3 day(s) left" in transit.schedule_alert(
         path, date(2026, 10, 18)
@@ -2813,6 +2897,9 @@ class TestApi:
         trip = response.json()["transit"]
         assert [s["mode"] for s in trip["steps"]] == ["walk", "walk"]
         assert trip["steps"][0]["route_line"] and trip["steps"][0]["to"] == "stop 1"
+        # The rest planned again from a stop of the plan's: the next keeps its number.
+        rest = post_transit(client, [CAPITOL_HILL, MALL, DOWNTOWN], presets.WALK, stops_done=1)
+        assert rest.json()["transit"]["steps"][0]["to"] == "stop 2"
         assert trip["steps"][1]["coordinates"]
 
     @pytest.mark.usefixtures("fresh_zones")
@@ -3976,14 +4063,14 @@ def test_a_change_with_a_bike_costs_the_ranking_five_minutes_not_the_time(schedu
     plan = plan_bike(schedule, NOMA, MALL, at(2026, 9, 30, 8, 0))
     changed = next(o for o in plan.options if len(transit_legs(o)) == 2)
     first, second = transit_legs(changed)
-    assert first.penalty_s == 0.0 and second.penalty_s == transit.BIKE_CHANGE_PENALTY_S
-    assert changed.score_s - changed.total_s >= transit.BIKE_CHANGE_PENALTY_S
-    # On foot a change is not charged.
+    assert first.penalty_s == 0.0 and second.penalty_s == transit.CHANGE_PENALTY_S
+    assert changed.score_s - changed.total_s >= transit.CHANGE_PENALTY_S
+    # On foot too (Stephen, 2026-12-27: "expected us to take the bus a block").
     day = transit._Day(schedule, transit.moment_of(at(2026, 9, 30, 6, 40)), bike=True)
     union = stop_named(schedule, "Union Station MARC")
     penn = stop_named(schedule, "Baltimore Penn Station")
     hop = day.reach(union.index, 6 * 60 + 40)[penn.index]
-    assert transit._transit_leg(schedule, hop, False, False, second=True).penalty_s == 0.0
+    assert transit._transit_leg(schedule, hop, False, False, second=True).penalty_s == 300.0
 
 
 def test_a_bus_hop_to_the_station_does_not_outrank_riding_to_it(schedule) -> None:
@@ -3995,7 +4082,7 @@ def test_a_bus_hop_to_the_station_does_not_outrank_riding_to_it(schedule) -> Non
     hopped = [
         o for o in plan.options if [leg.system for leg in transit_legs(o)][:1] == ["Metrobus"]
     ]
-    assert all(o.score_s >= best.score_s + transit.BIKE_CHANGE_PENALTY_S - 60 for o in hopped)
+    assert all(o.score_s >= best.score_s + transit.CHANGE_PENALTY_S - 60 for o in hopped)
 
 
 def test_a_through_train_outranks_a_change_that_saves_four_minutes() -> None:
@@ -4004,9 +4091,7 @@ def test_a_through_train_outranks_a_change_that_saves_four_minutes() -> None:
         "c",
         (
             transit.Leg(transit.RAIL, 40 * 60.0, bike=True),
-            transit.Leg(
-                transit.METRO, 44 * 60.0, bike=True, penalty_s=transit.BIKE_CHANGE_PENALTY_S
-            ),
+            transit.Leg(transit.METRO, 44 * 60.0, bike=True, penalty_s=transit.CHANGE_PENALTY_S),
         ),
     )
     assert changed.total_s < through.total_s

@@ -16,7 +16,7 @@ from django.core.management.base import BaseCommand, CommandError
 from django.db import DatabaseError
 
 from core.management.commands.import_cloud_build import staging_segments
-from core.runs import jobs_in_flight
+from core.runs import rebuilds_going
 from pipeline import bike_network
 
 
@@ -24,7 +24,7 @@ class Command(BaseCommand):
     help = "Leave short bits that join nothing off the zoomed-out map, in the staging schema."
 
     def handle(self, *args, **options) -> None:
-        if jobs_in_flight("weekly_rebuild"):
+        if rebuilds_going():
             raise CommandError("FAILED: a rebuild is queued or running, and it writes staging")
         staging = settings.SEGMENT_SCHEMA_STAGING
         if not staging_segments(staging):

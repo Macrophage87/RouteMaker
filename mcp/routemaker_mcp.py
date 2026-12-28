@@ -46,7 +46,7 @@ from pathlib import Path
 from xml.sax.saxutils import escape
 
 SERVER_NAME = "routemaker"
-SERVER_VERSION = "0.53.1"
+SERVER_VERSION = "0.54.0"
 PROTOCOL_VERSIONS = ("2025-06-18", "2025-03-26", "2024-11-05")
 
 METRES_PER_MILE = 1609.344
@@ -165,11 +165,12 @@ WESTERN_MD_PITTSBURGH_ENVELOPE = (-80.53, 38.2, -78.05, 41.18)
 VIRGINIA_REST_ENVELOPE = (-83.7, 36.52, -75.22, 38.62)
 WEST_VIRGINIA_ENVELOPE = (-82.67, 37.18, -79.4, 40.66)
 MARYLAND_DELAWARE_ENVELOPE = (-76.6, 37.88, -75.03, 39.86)
-# Pennsylvania to Maine, four parts (src/config/areas/<name>.json), the same way.
+# Pennsylvania to Maine (src/config/areas/<name>.json), the same way.
 PENNSYLVANIA_SOUTH_JERSEY_ENVELOPE = (-80.54, 38.77, -74.29, 42.29)
+NORTHERN_PENNSYLVANIA_ENVELOPE = (-79.63, 40.4, -74.67, 42.02)
 NEW_YORK_CITY_ENVELOPE = (-75.21, 39.48, -71.84, 41.55)
 NEW_ENGLAND_ENVELOPE = (-74.78, 40.96, -66.93, 47.46)
-UPSTATE_NEW_YORK_ENVELOPE = (-79.78, 40.4, -73.22, 45.02)
+UPSTATE_NEW_YORK_ENVELOPE = (-79.78, 41.4, -73.22, 45.02)
 COVERAGE_AREAS = (
     COVERAGE_BBOX,
     (-82.75, 25.65, -80.70, 27.45),
@@ -179,6 +180,7 @@ COVERAGE_AREAS = (
     WEST_VIRGINIA_ENVELOPE,
     MARYLAND_DELAWARE_ENVELOPE,
     PENNSYLVANIA_SOUTH_JERSEY_ENVELOPE,
+    NORTHERN_PENNSYLVANIA_ENVELOPE,
     NEW_YORK_CITY_ENVELOPE,
     NEW_ENGLAND_ENVELOPE,
     UPSTATE_NEW_YORK_ENVELOPE,
@@ -804,6 +806,21 @@ class Api:
             raise ToolError(f"the scenic road search failed ({status}): {message}")
         return payload.get("roads", [])
 
+    def loop_shapes(self, body: dict) -> dict:
+        """POST /api/route/loop-shapes: loops of about a length from a start, best first."""
+        status, payload, _ = patient_request(
+            self,
+            "POST",
+            "/api/route/loop-shapes",
+            body,
+            what="The loop search",
+            timeout=ROUTE_TIMEOUT_S,
+        )
+        if status != 200 or not isinstance(payload, dict) or not payload.get("shapes"):
+            message = payload.get("error") if isinstance(payload, dict) else payload
+            raise ToolError(f"the loop search failed ({status}): {message}")
+        return payload
+
     def climbs_near(self, near: tuple[float, float], miles: float, **filters) -> list[dict]:
         """GET /api/climbs-near: the categorised climbs near a point, nearest first, or
         steepest first with `steepest`; `filters` as the endpoint takes them."""
@@ -1246,8 +1263,23 @@ def nearby_points(chosen: dict, found: list[dict], most: int = 4) -> list[dict]:
 
 # Photon's `type` for a town, village or neighbourhood (core/geocode.py PLACE_KINDS).
 PLACE_KINDS = frozenset({"city", "district", "locality"})
-# State words a place name may end with after its town ("Fairfax VA", "Urbana, Maryland").
-STATE_WORDS = ("va", "md", "dc", "virginia", "maryland", "district of columbia", "d.c.")
+# The map's states, by the words a place name may end with after its town ("Fairfax VA", "Urbana,
+# Maryland").
+STATES = {
+    "va": "virginia",
+    "md": "maryland",
+    "dc": "district of columbia",
+    "d.c.": "district of columbia",
+    "de": "delaware",
+    "wv": "west virginia",
+    "pa": "pennsylvania",
+    "nj": "new jersey",
+    "fl": "florida",
+}
+# The longest first: "west virginia" ends with "virginia" too.
+STATE_WORDS = tuple(sorted({*STATES, *STATES.values()}, key=len, reverse=True))
+# Words of a place's kind, not its name (`named_in_full`).
+KIND_WORDS = frozenset({"station", "stop", "the", "at", "of", "in", "and"})
 
 
 def _state_dropped(part: str) -> str:
@@ -1276,6 +1308,96 @@ def place_rank(text: str, r: dict) -> tuple[bool, bool, bool]:
     return (not (name == lead and town), name != lead, not (towns & where))
 
 
+def _state_typed(text: str) -> str | None:
+    """The state a typed place ends with, in full."""
+    lead, _, rest = text.partition(",")
+    said = " ".join((rest or lead).casefold().split())
+    state = next((w for w in STATE_WORDS if said == w or said.endswith(" " + w)), None)
+    return STATES.get(state, state) if state else None
+
+
+def _states_of(r: dict) -> set[str]:
+    """The states a match's label names; often none, as it keeps two areas only."""
+    parts = {" ".join(p.casefold().split()) for p in str(r.get("label") or "").split(",")[1:]}
+    return parts & set(STATES.values())
+
+
+def named_town(text: str, found: list[dict], near: list[dict] = ()) -> list[dict]:
+    """The towns of `found` named just what was typed, in the state typed after it ("Absecon,
+    NJ"); [] where one of `near` is named it and its label does not say its state."""
+    state = _state_typed(text)
+    if state is None:
+        return []
+    lead = _state_dropped(text.partition(",")[0])
+
+    def named(r: dict) -> bool:
+        town = r.get("kind") in PLACE_KINDS or r.get("osm_key") == "place"
+        return town and " ".join(str(r.get("name") or "").casefold().split()) == lead
+
+    if any(named(r) and not _states_of(r) for r in near):
+        return []
+    return [r for r in found if named(r) and state in _states_of(r)]
+
+
+def _name_words(text: str) -> set[str]:
+    return set(re.findall(r"[^\W_]+", text.casefold()))
+
+
+def named_in_full(text: str, found: list[dict], near: list[dict] = ()) -> list[dict]:
+    """The matches whose own name has every word typed, where two words or more were and a nearer
+    match may have only some ("Fredericksburg Amtrak Station" and "Amtrak Police"); the state and
+    the kind of place (`KIND_WORDS`) left out. [] where one of `near` has them all with its town
+    ("Safeway, Laurel" is the Safeway in Laurel); never one in another state than typed."""
+    typed = _name_words(" ".join(_state_dropped(p) for p in text.split(","))) - KIND_WORDS
+    if len(typed) < 2:
+        return []
+    if any(typed <= _name_words(f"{r.get('name') or ''} {r.get('label') or ''}") for r in near):
+        return []
+    state = _state_typed(text)
+    return [
+        r
+        for r in found
+        if typed <= _name_words(str(r.get("name") or ""))
+        and (state is None or not _states_of(r) or state in _states_of(r))
+    ]
+
+
+# A station asked for: its name, perhaps its state, a station's or a train's words, and perhaps
+# its state or, after a comma, its town (src/core/geocode.py _STATION_ASKED).
+_ASK = (
+    r"(?:(?:light|commuter|regional)\s+rail|rail(?=\s)"
+    r"|station|metro|subway|train|amtrak|marc|vre|septa|patco)"
+)
+_STATE = "|".join(re.escape(w) for w in STATE_WORDS)
+_STATION_ASKED = re.compile(
+    rf"(?P<name>[^,]+?)(?:,?\s+(?:{_STATE}))?,?\s+{_ASK}(?:\s+{_ASK})*"
+    rf"(?:,?\s+(?:{_STATE})(?:\s+\d{{5}})?|,.*)?",
+    re.IGNORECASE,
+)
+_OTHER_STATION = re.compile(r"\b(police|fire|gas|bus|service|power)$", re.IGNORECASE)
+
+
+def asked_stations(text: str, found: list[dict]) -> list[dict]:
+    """The stations of `found` whose whole name was typed, where a station was asked for; none
+    whose label names another state than typed."""
+    asked = _STATION_ASKED.fullmatch(" ".join(text.split()))
+    if asked is None or _OTHER_STATION.search(asked["name"]):
+        return []
+    typed = _name_words(asked["name"])
+    states = {
+        STATES.get(w, w)
+        for w in re.findall(rf"\b(?:{_STATE})(?!\w)", text[len(asked["name"]) :].casefold())
+    }
+    return [
+        r
+        for r in found
+        if is_rail_station(r)
+        and (own := _name_words(str(r.get("name") or "")) - KIND_WORDS)
+        and own <= typed
+        and not (states and _states_of(r) and not states & _states_of(r))
+    ]
+
+
 def pick_place(text: str, found: list[dict], neighbours: list[tuple[float, float]]) -> tuple:
     """The match of a place search to take for `text`, and the other places it could have
     been ([] where it could be nothing else). One place, wherever it is, is taken. Where the
@@ -1283,9 +1405,16 @@ def pick_place(text: str, found: list[dict], neighbours: list[tuple[float, float
     within NEAR_PLACE_MI of one of the route's other points (`neighbours`) is taken, and where
     none is the answer is a question back; with no other points to go by, the first match.
     Among the near ones, a town named what was typed, then a match named it, then one in the
-    town typed after the comma comes before the search's nearer streets (`place_rank`)."""
+    town typed after the comma comes before the search's nearer streets (`place_rank`).
+
+    A name that says which place it is comes before nearness: a station asked for
+    (`asked_stations`; "Exton, PA station" is not the town), a town with its state
+    (`named_town`; "Absecon, NJ" from Haddonfield was a street 47 mi from it), or the one place
+    named every word typed (`named_in_full`)."""
     if not found:
         raise ToolError(f"no place found for {text!r}")
+    stations = asked_stations(text, found)
+    found = stations + [r for r in found if r not in stations]
     # An area is gone into by its way in nearest the route's nearest point (`way_in_of`).
     beside = neighbours[0] if neighbours else None
     first = (found[0]["lon"], found[0]["lat"])
@@ -1304,6 +1433,14 @@ def pick_place(text: str, found: list[dict], neighbours: list[tuple[float, float
         return min(haversine_mi(here, n) for n in neighbours) if neighbours else math.inf
 
     near = sorted((r for r in found if away(r) <= NEAR_PLACE_MI), key=lambda r: place_rank(text, r))
+    near.sort(key=lambda r: r not in stations)
+    for said in (stations, named_town(text, found, near), named_in_full(text, found, near)):
+        if not said or any(r in near for r in said):
+            continue
+        here = (said[0]["lon"], said[0]["lat"])
+        if all(haversine_mi(here, (r["lon"], r["lat"])) <= SAME_PLACE_MI for r in said):
+            near = said
+            break
     if near:
         chosen = near[0]
         here = (chosen["lon"], chosen["lat"])
@@ -4785,8 +4922,8 @@ def _grade_in(answer: dict, a: float, b: float) -> tuple[float | None, float | N
 
 
 def grades_and_hazards(answer: dict) -> dict:
-    """The steep and very steep grades the site marks (up or down) and the cobbles, rails and ATV
-    trails the route meets, with their miles."""
+    """The steep and very steep grades the site marks (up or down) and the cobbles, rails, ATV
+    trails and ferries the route meets, with their miles."""
     scale = _traced_scale(answer) / METRES_PER_MILE
     out: dict = {}
     steep = [
@@ -5398,6 +5535,27 @@ def request_body(points, vias, preset: str, options: dict) -> dict:
     return body
 
 
+# The settings a loop search takes (core/api.py LoopShapesIn), by their names in a plan's body.
+LOOP_SHAPE_FIELDS = (
+    "preset",
+    "stress",
+    "hills",
+    "when",
+    "carrying",
+    "assist",
+    "trails_off",
+    "easy_mtb",
+    "mtb_level",
+    "depart_at",
+    "fewer_turns",
+    "paved",
+    "cycling_speed_kmh",
+    "blocked_lines",
+)
+# Its range, as Plan's box (core/bike_loop.py TARGET_MIN_M and TARGET_MAX_M).
+LOOP_MILES = (3, 100)
+
+
 def exact_indices(asked, count: int, loop: bool = False, vias=()) -> list[int]:
     """The indices of the points named in `asked` ("start", "end", "vias": every one of `vias`,
     or a point's index) among `count` points. A loop has no end of its own (its last point is a
@@ -5419,6 +5577,16 @@ def vias_pinned(options: dict, vias) -> dict:
         return options
     rest = [a for a in asked if a != "vias"]
     return {**options, "exact_points": rest + [i for i in vias if i not in rest]}
+
+
+def loop_miles_alone(args: dict, points: list) -> None:
+    """Refuse a `loop_miles` with what it cannot be asked with."""
+    if len(points) != 1:
+        raise ToolError("loop_miles takes the start alone: give one point")
+    others = ("follow", "via_points", "best_order", "alternatives", "think", "stop_details")
+    given = [k for k in others if args.get(k)]
+    if given:
+        raise ToolError(f"loop_miles finds its own way round: leave {', '.join(given)} out")
 
 
 def exact_renumbered(asked, new_index: dict) -> list | None:
@@ -7058,8 +7226,9 @@ TOOLS = [
             " The summary also gives unpaved miles and the minutes spent waiting at signals and"
             " stop signs; `legs` gives miles, minutes, climb and busy miles between stops (for"
             " food, water and overnight stops), and `steep_grades` and `road_hazards` (cobbles,"
-            " rails, trails shared with ATVs) say where. To optimize, read the route stretch by"
-            " stretch with route_segments, ask for `alternatives`, set the rider's pace_mph,"
+            " rails, trails shared with ATVs, ferries: say to check times)"
+            " say where. To optimize, read the route stretch by stretch with route_segments, ask"
+            " for `alternatives`, set the rider's pace_mph,"
             " `avoid` a stretch, and compare revisions by revise_route's"
             " `changed_from_previous`. `why`"
             " (bike rides up to 25 mi in straight lines) sets the route against the most direct"
@@ -7075,12 +7244,12 @@ TOOLS = [
                 "points": {
                     "type": "array",
                     "items": POINT_SCHEMA,
-                    # One: a Rebalance Ride's start alone (2026-11-07); other ride types take two.
+                    # One: a Rebalance Ride's or a loop_miles loop's start alone; others take two.
                     "minItems": 1,
                     "maxItems": MAX_POINTS,
                     "description": (
                         "Start first, then any stops, then the end."
-                        " rebalance takes the start alone."
+                        " rebalance and loop_miles take the start alone."
                     ),
                 },
                 "best_order": {
@@ -7110,6 +7279,15 @@ TOOLS = [
                     "type": "boolean",
                     "default": False,
                     "description": "Come back to the start by a different way.",
+                },
+                "loop_miles": {
+                    "type": "number",
+                    "minimum": LOOP_MILES[0],
+                    "maximum": LOOP_MILES[1],
+                    "description": (
+                        "Find a loop of about this length from the one point given; on"
+                        " mountain-goat, as hilly as it allows. Bike ride types that loop."
+                    ),
                 },
                 "fix_metro_rounds": {"type": "integer", "minimum": 0, "maximum": 4, "default": 0},
                 "trim_spurs": TRIM_SPURS,
@@ -10342,6 +10520,16 @@ class Server:
         return out
 
     # plan_route
+    def _loop_of(self, start, preset: str, options: dict, miles) -> tuple[list, list[int]]:
+        """The points and vias of the site's best loop of about `miles` from `start`."""
+        sent = request_body([start], [], preset, options)
+        body = {k: sent[k] for k in LOOP_SHAPE_FIELDS if k in sent}
+        body["start"] = list(start)
+        # Whole metres, as the API's own limits are: 100 mi is 160934.4 m, over its 160934.
+        body["target_distance_m"] = round(finite(miles) * METRES_PER_MILE)
+        best = self.api.loop_shapes(body)["shapes"][0]
+        return [tuple(p) for p in best["points"]], list(best["via_points"])
+
     def plan_route(self, args: dict, call: Call) -> dict:
         taken: list[dict] = []
         options = self._options(args)
@@ -10366,6 +10554,8 @@ class Server:
         vias = [int(i) for i in args.get("via_points") or []]
         preset = args.get("preset") or "default"
         limit = args.get("max_miles_from_metro")
+        if args.get("loop_miles") is not None:
+            loop_miles_alone(args, points)
         if args.get("stop_details"):
             # A shopping list, an interval set (2026-12-13), by the points given; carried in the
             # draft and its link, moved with a Metro station put in (marks_with_point_at).
@@ -10383,12 +10573,17 @@ class Server:
                 )
             lines, avoided = avoid_lines(None, args["avoid"])
             options["blocked_lines"] = lines[-MAX_AVOID:]
+        trim = bool(args.get("trim_spurs", True))
+        if args.get("loop_miles") is not None:
+            points, vias = self._loop_of(points[0], preset, options, args["loop_miles"])
+            options["loop"] = True
+            # Its via points are up the climbs it is for: none is moved off one.
+            trim = False
         intervals = _intervals_asked(args.get("intervals"))
         if intervals:
             # Every junction, quiet stop signs too, for where an effort must stop.
             options["debug_junctions"] = True
         rounds = int(args.get("fix_metro_rounds") or 0)
-        trim = bool(args.get("trim_spurs", True))
         ordered = first = None
         alternatives = None
         # Names alone may think five minutes; coordinates, or a line to follow, two.

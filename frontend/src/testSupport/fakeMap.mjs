@@ -11,7 +11,7 @@ export const maps = (globalThis.fakeMaps ??= []);
 class FakeMap {
   constructor(options) {
     this.options = options;
-    this.center = real.LngLat.convert(options.center);
+    this.center = real.LngLat.convert(options.center ?? [0, 0]);
     this.zoom = options.zoom;
     this.maxBounds = options.maxBounds;
     this.listeners = new globalThis.Map();
@@ -43,13 +43,14 @@ class FakeMap {
   getZoom() { return this.zoom; }
   getBearing() { return 0; }
   getPitch() { return 0; }
-  getPadding() { return { top: 0, right: 0, bottom: 0, left: 0 }; }
+  getPadding() { return this.padding ?? { top: 0, right: 0, bottom: 0, left: 0 }; }
   getBounds() { return new real.LngLatBounds([this.center.lng - 0.1, this.center.lat - 0.1], [this.center.lng + 0.1, this.center.lat + 0.1]); }
   getStyle() { return { version: 8, sources: {}, layers: [] }; }
   getLayersOrder() { return []; }
   setMaxBounds(bounds) { this.maxBounds = bounds; return this; }
   jumpTo(to) { if (to.center) this.center = real.LngLat.convert(to.center); if (to.zoom) this.zoom = to.zoom; return this; }
-  easeTo(to) { return this.jumpTo(to); }
+  // Its padding stays on the map, as MapLibre's does.
+  easeTo(to) { if (to.padding) this.padding = to.padding; return this.jumpTo(to); }
   flyTo(to) { return this.jumpTo(to); }
   project() { return new real.Point(0, 0); }
   unproject() { return this.center; }

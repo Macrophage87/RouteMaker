@@ -99,3 +99,59 @@ test("Choose a station is offered where the plan's system has live counts, and n
     await page.unmount();
   }
 });
+
+/** A trip whose first option is an e-bike parked outside a dock (no station id), with both endings listed after it. */
+const looseBikePlan = (ending: string, alone: boolean) => {
+  const plan = sharePlan(ending, true);
+  const loose = { ...pair("dock", !alone), pickup: stop("e-bike", -77.0301, "free_bike"), pickup_station: null, text: "loose" };
+  return { ...plan, options: alone ? [pair(ending, true)] : [loose, pair("dock", false), pair("outside_dock", false)] };
+};
+
+test("Go: the e-bike parked outside a dock can be picked again after Leave at your destination", async () => {
+  const page = await openApp({
+    mode: "go",
+    hash: "#p=-77.03000,38.91000;-77.02000,38.92000&preset=bikeshare&v=2&bike=ebike",
+    answer: (path, body: any) =>
+      path === "/api/me" ? { signed_in: false }
+      : path === "/api/route" ? plannedRoute(body.points, { preset: "bikeshare", bikeshare: looseBikePlan(body.ending ?? "dock", !!body.pickup_station) })
+      : null,
+  });
+  const options = () => [...page.container.querySelectorAll<HTMLButtonElement>(".go-bike-option")];
+  const picked = (index: number) => page.until(() => options()[index]?.getAttribute("aria-pressed") === "true");
+  await page.until(() => options().length === 3);
+  await click(options()[2]);
+  await picked(2);
+  await click(options()[0]);
+  await picked(0);
+  assert.doesNotMatch(page.text(), /cannot be planned again/);
+  await page.unmount();
+});
+
+test("Go: ending at a rack still offers both endings", async () => {
+  const page = await openApp({
+    mode: "go",
+    hash: "#p=-77.03000,38.91000;-77.04000,38.93000&preset=bikeshare&v=2&bike=ebike",
+    answer: (path, body: any) =>
+      path === "/api/me" ? { signed_in: false }
+      : path === "/api/route" ? plannedRoute(body.points, { preset: "bikeshare", bikeshare: sharePlan(body.ending ?? "dock", !!body.pickup_station) })
+      : /bike-parking/.test(path) ? { source: "", points: [{ id: "dc1", x: -77.02, y: 38.9205 }] }
+      : null,
+  });
+  const options = () => [...page.container.querySelectorAll<HTMLButtonElement>(".go-bike-option")];
+  await page.until(() => options().length === 2);
+  // The destination pressed on the map, then left there.
+  page.map.fire("click", { point: { x: 0, y: 0 }, lngLat: { lng: -77.02, lat: 38.92 }, originalEvent: new MouseEvent("click") });
+  await click(await page.until(() => page.all("button", "Ride here")[0]));
+  await page.until(() => page.asked.filter(({ path }) => path === "/api/route").at(-1)!.body.points.at(-1)[0] === -77.02);
+  await page.until(() => options().length === 2);
+  await click(options()[1]);
+  const here = await page.until(() => page.all("button", /bike rack/i).find((b) => /^End at/.test(b.textContent ?? "")));
+  const before = page.asked.filter(({ path }) => path === "/api/route").length;
+  await click(here);
+  await page.until(() => page.asked.filter(({ path }) => path === "/api/route").length > before);
+  await page.until(() => options().length === 2);
+  const sent = page.asked.filter(({ path }) => path === "/api/route").at(-1)!.body;
+  assert.equal(sent.ending, "outside_dock");
+  assert.deepEqual(sent.points.at(-1), [-77.02, 38.9205]);
+  await page.unmount();
+});

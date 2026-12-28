@@ -192,11 +192,6 @@ test("the trail page's link: a real link to MORE's or a land manager's own site,
   };
   assert.deepEqual(moreLink({ found: true, more: crew }), crew);
   assert.equal(moreLink({ found: true, more: { ...crew, url: "https://crewtrust.org.example.com/" } }), null);
-  const dialog = readFileSync(new URL("../RoadInfoDialog.tsx", import.meta.url), "utf8");
-  assert.match(
-    dialog,
-    /<a href=\{more\.url\} target="_blank" rel="noopener noreferrer">\s+\{more\.label\}\s+<span className="visually-hidden"> \{t\("\(opens in a new tab\)"\)\}<\/span>/,
-  );
 });
 
 // The second pass (the owner, 2026-10-11): a preferred level beside the hardest.

@@ -12,24 +12,28 @@
  * Kept out of KNOWN_OPERATORS: only a ride needs these, and that list is in the first load.
  */
 import { isIos } from "./installOffer.ts";
+import { nativeBridge, type CapacitorBridge } from "./nativeShell.ts";
 
 /** A phone opens its own kind's link, else the web's; a computer, which has no app, the web's. */
 export interface BikeshareApp {
   name: string;
   web: string;
+  /** Its Android package, also named in our Android app's manifest (<queries>). Not Capital Bikeshare's: its link opens the scanner. */
   android?: string;
   ios?: string;
+  /** `web` is the app's own link, better than its shop page in a browser on Android. */
+  ownLink?: boolean;
 }
 
 const shops = (name: string, android: string, ios: number, web: string): BikeshareApp => ({
   name,
   web,
-  android: `https://play.google.com/store/apps/details?id=${android}`,
+  android,
   ios: `https://apps.apple.com/us/app/id${ios}`,
 });
 
 /** Run by Tandem Mobility, whose systems all use this app. */
-const MOVATIC: BikeshareApp = { name: "Movatic", web: "https://qr.movatic.co/movatic" };
+const MOVATIC: BikeshareApp = { name: "Movatic", web: "https://qr.movatic.co/movatic", android: "com.movatic.userapp", ownLink: true };
 
 export const BIKESHARE_APPS: Readonly<Record<string, BikeshareApp>> = {
   // Opens its unlock scanner, or its website without the app (Stephen's Android phone, 2026-12-25).
@@ -50,5 +54,19 @@ type Device = Pick<Navigator, "userAgent"> & Partial<Pick<Navigator, "platform" 
 
 export function appLinkFor(app: BikeshareApp, device: Device = navigator): string {
   if (isIos(device.userAgent, device.platform, device.maxTouchPoints)) return app.ios ?? app.web;
-  return (/Android/i.test(device.userAgent) && app.android) || app.web;
+  if (app.android && !app.ownLink && /Android/i.test(device.userAgent)) return `https://play.google.com/store/apps/details?id=${app.android}`;
+  return app.web;
+}
+
+/** The Android app's plugin (mobile/android/.../AppsPlugin.java). An older app has none. */
+export const APPS_PLUGIN = "RouteMakerApps";
+
+/**
+ * In our Android app, opens the bikeshare's app itself, or its store page if it isn't installed (Stephen, 2026-12-27).
+ * False where that can't be done, for the button's link to open as usual.
+ */
+export function openInstalled(app: BikeshareApp, bridge: CapacitorBridge | null = nativeBridge()): boolean {
+  if (!app.android || bridge?.isPluginAvailable?.(APPS_PLUGIN) !== true) return false;
+  void bridge.nativePromise(APPS_PLUGIN, "open", { app: app.android }).catch(() => window.open(appLinkFor(app), "_blank", "noopener"));
+  return true;
 }
