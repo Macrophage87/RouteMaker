@@ -44,6 +44,7 @@ DOC_PAGES = (
     "using",
     "accessibility",
     "routing",
+    "rating-examples",
     "ride-types",
     "mass-ride",
     "trails",
