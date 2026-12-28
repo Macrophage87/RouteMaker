@@ -330,7 +330,7 @@ import { STATION_QUIET_MS, gettingOff, missedNow, missedSaid, onwardFrom, gpsQui
 import type { OnwardPart, OnwardState } from "./lib/onward.ts";
 import { arrivalLongPast, awayFromLine, nextStopNow, startsPastTrains, quietly, stationOfParts, stationQuietStart, stationQuietStep, type FromStation } from "./lib/stationQuiet.ts";
 import { carriesOn, trainArrivesAt } from "./lib/carryOn.ts";
-import { OFF_ROUGH_MS, OFF_TRAIN_START, TRAIN_SPEED_MS, clearOfTrack, offRule, offTrainStep, type OffTrain } from "./lib/offTrain.ts";
+import { OFF_ROUGH_MS, OFF_TRAIN_START, TRAIN_SPEED_MS, clearOfTrack, offForSure, offRule, offTrainStep, type OffTrain } from "./lib/offTrain.ts";
 import { lowPowerOnBoard, onBoardPath, STALE_MS, type OnBoardPath } from "./lib/onBoard.ts";
 import { offLeg } from "./lib/onBoardStep.ts";
 import { BOARDING_MS, TRIP_CHECK_MS } from "./lib/tripCheck.ts";
@@ -1293,6 +1293,8 @@ export function RideMode({
   const restNextRef = useRef(false);
   // Off that train, by the fixes since its stop was reached (lib/offTrain.ts): never while it still moves.
   const offTrainRef = useRef<OffTrain>(OFF_TRAIN_START);
+  // `offSureRef`: and by a halt at its stop, if a bus: the ride after it may start by itself. Without one, the button alone.
+  const offSureRef = useRef(false);
   const [offTrain, setOffTrain] = useState(false);
   // Clear of the lines between the stops of the bus followed: maybe off it early, maybe on it round a corner, so the button alone.
   const asideRef = useRef<OffTrain>(OFF_TRAIN_START);
@@ -2533,7 +2535,7 @@ export function RideMode({
       const parts = before ?? onwardParts;
       let state = onwardRef.current ?? onwardStart(parts, now);
       // After the last of them, only to see that the rider was carried past its stop.
-      if (!onwardActive(parts, state) && (before || !fix || !restNextRef.current || offTrainRef.current.off)) return;
+      if (!onwardActive(parts, state) && (before || !fix || !restNextRef.current || offSureRef.current)) return;
       // Opened again well after the train got in, the rider somewhere off its line: they got off while the page was away,
       // so the timetable ends it, not "you may have passed your stop".
       // One train after another, where the page was away for two.
@@ -2544,7 +2546,7 @@ export function RideMode({
         state = onwardStep(parts, { ...state, board: { ...state.board, awayAt: null, resumedAt: undefined } }, now, null, prefsRef.current.verbosity).state;
         gotOff = true;
       }
-      const out = gotOff ? { state: { ...state, getOff: null }, events: [], said: [], missed: undefined } : onwardStep(parts, state, now, fix, prefsRef.current.verbosity);
+      const out = gotOff ? { state: { ...state, getOff: null }, events: [], said: [], missed: undefined } : onwardStep(parts, state, now, fix, prefsRef.current.verbosity, offTrainRef.current.halted === "no");
       // A part ended: the stay at the end counts from here, not from the platform (no fix may come underground).
       // And a turn still waiting to be said was the ended part's.
       if (out.state.index !== state.index) {
@@ -2834,11 +2836,12 @@ export function RideMode({
         const away = trainBehind || early || offTrainRef.current.off || trains.every((p) => offLeg(p.leg, fix.point));
         const rule = near ? offRule(train.leg, fix, offTrainRef.current) : { most: TRAIN_SPEED_MS, forMs: OFF_ROUGH_MS };
         offTrainRef.current = offTrainStep(offTrainRef.current, fix, near || away, rule);
-        setOffTrain(offTrainRef.current.off);
+        offSureRef.current = offForSure(train.leg, offTrainRef.current);
+        setOffTrain(offSureRef.current);
         const bus = onwardRef.current.board?.boardedAt != null ? onwardParts[onwardRef.current.index] : null;
         const lines = bus?.kind === "transit" && bus.leg.bus ? (bus.leg.track ?? bus.leg.stops.map((stop) => stop.point)) : null;
         asideRef.current = offTrainStep(asideRef.current, fix, lines !== null && (asideRef.current.off || clearOfTrack(lines, fix)), { most: TRAIN_SPEED_MS, forMs: OFF_ROUGH_MS });
-        setOffAside(asideRef.current.off);
+        setOffAside(asideRef.current.off || offTrainRef.current.off);
       }
       // Turned round as asked: the next U-turn re-route counts from one again.
       uturns.current = uturnStep(uturns.current, { kind: "along", onUTurnRoute: uturnRoute.current === routeRef.current, off: out.state.off, progressM: out.state.progressM, turnsAtM: routeRef.current?.turns_at_m }).state;
@@ -4538,6 +4541,8 @@ export function RideMode({
   // (Begun at the last station, any fresh fix will do: that train is behind the rider wherever they go.)
   const lastGood = tripRef.current.lastGood ?? null;
   const restReady = !!rest && (lastLeg ? restFrom(lastGood, Date.now()) !== null : offTrain && restAutoReady(rest, lastGood, Date.now()));
+  // Pressed by hand (a bus not seen to halt), it is asked again as well.
+  const restAgain = restReady || (!!rest && offAside && restAutoReady(rest, lastGood, Date.now()));
   useEffect(() => {
     // Only after a train followed stop by stop: walks timed out back to back are no sign the rider is off it.
     if (!onwardDone || !restNext || !restReady || restAuto.current || ended.current) return;
@@ -4562,10 +4567,10 @@ export function RideMode({
   }, [restWaits]);
   useEffect(() => {
     // From where the rider is, so not before a fresh fix there.
-    if (!restWaits || !signalBack || !restReady || !(onwardDone || lastLeg) || restBusy.current || ended.current) return;
+    if (!restWaits || !signalBack || !restAgain || !(onwardDone || lastLeg) || restBusy.current || ended.current) return;
     setSignalBack(false);
     rideTheRest(true);
-  }, [restWaits, signalBack, restReady, lastLeg]); // eslint-disable-line react-hooks/exhaustive-deps -- once for each return of the signal
+  }, [restWaits, signalBack, restAgain, lastLeg]); // eslint-disable-line react-hooks/exhaustive-deps -- once for each return of the signal
   // The last train's stop behind and no good fix since: after long enough to be up on the street, the button.
   const trainBehind = restNext && !before && onwardIndex > lastTrain;
   useEffect(() => {
@@ -5500,8 +5505,8 @@ export function RideMode({
                     {/* Off the train, the way out of the station to the ride. */}
                     {onwardDone && tripGoesOn && wayOut && !missedHere && <p className="cue-text">{wayOut}</p>}
                     {/* Everything after the line done: the ride still to go, planned or not yet; else arrived, never the line's end words again.
-                        With the walk's turn shown under it, the dock alone. */}
-                    <p className="cue-text">{onwardDone ? (rest ? rest.text : arrivedHere) : ((onwardWalkLine ? trip?.ends : null) ?? trip?.finish?.shown ?? arrivedHere)}</p>
+                        With the walk's turn shown under it, the dock alone. Not from a stop missed. */}
+                    {!(onwardDone && missedHere) && <p className="cue-text">{onwardDone ? (rest ? rest.text : arrivedHere) : ((onwardWalkLine ? trip?.ends : null) ?? trip?.finish?.shown ?? arrivedHere)}</p>}
                   </>
                 )}
                 {/* Off a train, the exit first; then the walk's turns, each with its arrow as a ride's. */}

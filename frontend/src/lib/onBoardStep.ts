@@ -7,7 +7,7 @@ import { phoneTime, stationNow, wallClockAt } from "./departure.ts";
 import { haversineM, type LonLat } from "./geo.ts";
 import { t } from "./i18n.ts";
 import { lineAlong, POOR_FIX_M, snap, type RideFix } from "./navigate.ts";
-import { CLEAR_TRACK_M, TRAIN_SPEED_MS } from "./offTrain.ts";
+import { CLEAR_TRACK_M, TRAIN_SPEED_MS, trackLine } from "./offTrain.ts";
 import { AT_STOP_M, BOARDED_M, DWELL_S, LEFT_BUS_M, OFF_LINE_M, ROUGH_FIX_M, STALE_MS, type OnBoardLeg, type OnBoardState } from "./onBoard.ts";
 
 export function onBoardStart(now: number): OnBoardState {
@@ -44,7 +44,7 @@ function straightLine(leg: OnBoardLeg): LegLine {
 
 function onTrack(leg: OnBoardLeg): LegLine | null {
   if (!leg.track) return null;
-  const line = { coordinates: leg.track, along: lineAlong(leg.track) };
+  const line = trackLine(leg.track);
   const stopsM: number[] = [];
   for (const stop of leg.stops) {
     const before = stopsM[stopsM.length - 1] ?? -1;
@@ -127,7 +127,7 @@ function byFix(leg: OnBoardLeg, state: OnBoardState, fix: RideFix, now: number):
  * far out the place itself may be.
  */
 export function offLeg(leg: OnBoardLeg, point: LonLat, outByM = 0): boolean {
-  const line = leg.track ? { coordinates: leg.track, along: lineAlong(leg.track) } : straightLine(leg);
+  const line = leg.track ? trackLine(leg.track) : straightLine(leg);
   const hop = leg.track ? 0 : line.along.reduce((most, m, i) => (i > 0 ? Math.max(most, m - line.along[i - 1]) : most), 0);
   const found = snap(line, point);
   return !found || found.offM > Math.max(OFF_LINE_M, hop / 2) + outByM;

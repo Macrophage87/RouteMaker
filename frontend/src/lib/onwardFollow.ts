@@ -93,7 +93,7 @@ function onNextLeg(walk: OnwardPart, next: OnwardPart | undefined, point: LonLat
  * fix (Wi-Fi underground) says it only of a stop passed, by more than it may be out. Carried off at a train's or bus's speed
  * (the other line, the other way), the stop passed is the last one the ride followed had them at.
  */
-function missedStop(parts: readonly OnwardPart[], state: OnwardState, fix: RideFix): MissedStop | null {
+function missedStop(parts: readonly OnwardPart[], state: OnwardState, fix: RideFix, wentBy: boolean): MissedStop | null {
   const part = parts[state.index];
   const outByM = fix.accuracyM > POOR_FIX_M ? fix.accuracyM : 0;
   const leg = part?.kind === "transit" ? part.leg : null;
@@ -111,7 +111,7 @@ function missedStop(parts: readonly OnwardPart[], state: OnwardState, fix: RideF
   if (haversineM(fix.point, stop.point) <= MISSED_M + outByM) return null;
   const past = beyondLeg(ridden.leg, fix.point);
   if (!past && (!part || outByM > 0)) return null;
-  if (!part && outByM === 0 && !carriedAt(PAST_STOP_SPEED_MS)) return null;
+  if (!part && outByM === 0 && !wentBy && !carriedAt(PAST_STOP_SPEED_MS)) return null;
   if (leg && (riding ? !offLeg(leg, fix.point, outByM) : onTheNext(leg, fix.point, outByM))) return null;
   if (part?.kind === "walk" && ((snap(part.model, fix.point)?.offM ?? Infinity) <= MISSED_M + outByM || onNextLeg(part, parts[state.index + 1], fix.point))) return null;
   return { index, name: stop.name, past };
@@ -138,7 +138,7 @@ export function missedSaid({ name, past }: MissedStop): string {
 
 /**
  * A fix (or, on transit, the clock alone) into what follows the line (`followPart`), and whether the stop to get off
- * was missed: `missed`, said once for each train or bus.
+ * was missed: `missed`, said once for each train or bus. `wentBy`: the last bus was seen to go by its stop at speed (lib/offTrain.ts).
  */
 export function onwardStep(
   parts: readonly OnwardPart[],
@@ -146,6 +146,7 @@ export function onwardStep(
   now: number,
   fix: RideFix | null,
   level: Verbosity,
+  wentBy = false,
 ): { state: OnwardState; events: RideEvent[]; said: string[]; missed?: string } {
   const jumped = goneOn(parts, state, now, fix, level);
   if (jumped) return jumped;
@@ -156,7 +157,7 @@ export function onwardStep(
   const next = { ...out.state, missedSaid: state.missedSaid, clearSince: out.state.index === state.index ? clearSince(parts, state, now, fix) : null, pace: fix ? paceStep(state.pace, fix) : state.pace };
   if (!fix || fix.accuracyM > ROUGH_FIX_M || next.index !== state.index) return { ...out, state: next };
   // At a later stop at a rider's pace is no stop missed (`goneOn`).
-  const missed = next.clearSince !== null && laterStop(parts, next, fix) ? null : missedStop(parts, next, { ...fix, speedMs: fix.speedMs ?? next.pace?.ms ?? null });
+  const missed = next.clearSince !== null && laterStop(parts, next, fix) ? null : missedStop(parts, next, { ...fix, speedMs: fix.speedMs ?? next.pace?.ms ?? null }, wentBy);
   // A rough fix that says nothing of it takes nothing back, but for one at the stop itself.
   if (!missed && fix.accuracyM > POOR_FIX_M && !(state.missed && atMissed(parts, state.missed, fix))) return { ...out, state: next };
   next.missedSince = missed ? (state.missedSince ?? now) : null;

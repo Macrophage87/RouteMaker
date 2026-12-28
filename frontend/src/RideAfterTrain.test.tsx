@@ -346,8 +346,9 @@ test("riding off at 18 mph from a bus or a ferry starts the ride once well past 
   for (const mode of ["bus", "ferry"] as const) {
     const r = await trainRide({ mode });
     try {
-      await r.go(spot(-2900), spot(-100), 12);
-      await r.go(spot(-100), spot(0, 200), 8);
+      await r.go(spot(-2900), spot(0), 12);
+      for (let s = 0; s < 8; s += 1) await r.fix(spot(0), 0);
+      await r.go(spot(0), spot(0, 200), 8);
       assert.equal(r.rests.length, 0, mode);
       await r.go(spot(0, 200), spot(0, 400), 8);
       assert.equal(r.rests.length, 1, mode);
@@ -366,6 +367,63 @@ test("a bus that stops at the rider's stop and goes on with them starts no ride"
     await r.go(spot(0), spot(1500), 11);
     assert.equal(r.rests.length, 0);
     assert.deepEqual(offWords(r), []);
+  } finally {
+    await r.done();
+  }
+});
+
+test("a bus that goes by the rider's stop without a halt starts no ride, however slowly it then goes: told of the stop, then Ride the rest", async () => {
+  for (const speedMs of [7.5, 11]) {
+    const r = await trainRide({ mode: "bus" });
+    const offered = () => r.screen.all("button", /Ride the rest/).length > 0;
+    try {
+      await r.go(spot(-2900), spot(300), speedMs);
+      // A light, aboard.
+      for (let s = 0; s < 30; s += 1) await r.fix(spot(300), 0);
+      assert.ok(!offered(), `${speedMs}: aboard`);
+      await r.go(spot(300), spot(800), speedMs);
+      assert.ok(r.said.includes("You may have passed Penn. Get off and go back, or plan again."), r.said.join(" | "));
+      assert.match(cardOf(r), /You may have passed Penn/);
+      assert.doesNotMatch(cardOf(r), /Ride \d+ min to/);
+      for (let s = 0; s < 70; s += 1) await r.fix(spot(800), 0);
+      assert.equal(r.rests.length, 0, `${speedMs}`);
+      assert.ok(offered(), `${speedMs}: off it`);
+    } finally {
+      await r.done();
+    }
+  }
+});
+
+test("let off a bus well short of its stop: Ride the rest, never by itself, and pressed with no signal it is asked again as that returns", async () => {
+  const r = await trainRide({ mode: "bus", rest: [{ said: "Can't reach the planner.", retry: true }] });
+  const press = () => r.screen.all("button", /Ride the rest/)[0];
+  try {
+    await r.go(spot(-2900), spot(-70), 11);
+    for (let s = 0; s < 28; s += 1) await r.fix(spot(-70), 0);
+    await r.go(spot(-70), spot(330), 4.9);
+    assert.equal(r.rests.length, 0);
+    assert.ok(!r.said.some((text) => text.startsWith("You may have passed")), r.said.join(" | "));
+    await act(async () => press().click());
+    await r.settle();
+    assert.equal(r.rests.length, 1);
+    await act(async () => void window.dispatchEvent(new Event("online")));
+    await r.go(spot(330), spot(345), 4.9);
+    assert.equal(r.rests.length, 2);
+  } finally {
+    await r.done();
+  }
+});
+
+test("a bus that goes by the rider's stop and round to it starts the ride once it has halted there", async () => {
+  const r = await trainRide({ mode: "bus" });
+  try {
+    await r.go(spot(-2900), spot(60, 20), 11);
+    await r.go(spot(60, 20), spot(110, -20), 4);
+    await r.go(spot(110, -20), spot(0, -30), 4);
+    await r.go(spot(0, -30), spot(0), 4);
+    assert.equal(r.rests.length, 0, "aboard");
+    for (let s = 0; s < 32; s += 1) await r.fix(spot(0), 0);
+    assert.equal(r.rests.length, 1);
   } finally {
     await r.done();
   }
@@ -527,7 +585,8 @@ test("Get off here is the card's first line from when it is said until the rider
       // Till the doors open, on a train still moving.
       await r.go(spot(-100), spot(0), 10);
       assert.match(cardOf(r), /Get off here: Penn\./);
-      await r.go(spot(0), spot(0, 30), 1.3);
+      // (A bus's doors may open late.)
+      await r.go(spot(0), spot(0, mode === "bus" ? 45 : 30), 1.3);
       assert.doesNotMatch(cardOf(r), /Get off here/);
     } finally {
       await r.done();

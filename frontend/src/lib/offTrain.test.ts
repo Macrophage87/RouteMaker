@@ -2,7 +2,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import type { LonLat } from "./geo.ts";
-import { CLEAR_TRACK_M, OFF_TRAIN_START, clearOfTrack, offRule, offTrainStep } from "./offTrain.ts";
+import { CLEAR_TRACK_M, OFF_TRAIN_START, clearOfTrack, offForSure, offRule, offTrainStep, type OffTrain } from "./offTrain.ts";
 
 const north = (m: number): LonLat => [-77.0, 38.9 + m / 111_195];
 /** Fixes each `everyS` for `forS` at `speedMs`; when the ride may start (seconds), or null. */
@@ -98,4 +98,67 @@ test("a streetcar rolling to its last stop, a red light on the way: nobody is of
   assert.equal(state.off, false);
   for (let i = 0; i < 12; i += 1) go(0, 0);
   assert.equal(state.off, true);
+});
+
+/** A bus's last block, from 400 m west to its stop at 0, 0; `path`: [east, north, m/s, seconds] of each stretch. When its rider's ride may start by itself, and may be offered, seconds. */
+function offBus(path: [number, number, number, number?][], says = true, everyS = 1): { sure: number | null; offered: number | null; halted: OffTrain["halted"] } {
+  const leg = { bus: true, ferry: false, track: null, stops: [place(-400, 0), place(0, 0)].map((point, i) => ({ name: `${i}`, point, after_s: 60 * i })) };
+  let state = OFF_TRAIN_START;
+  let [s, east, north_] = [0, -400, 0];
+  let sure: number | null = null;
+  let offered: number | null = null;
+  const go = (speedMs: number) => {
+    s += 1;
+    if (s % everyS > 0) return;
+    const fix = { point: place(east, north_), accuracyM: 8, speedMs: says ? speedMs : null, headingDeg: null, at: s * 1000 };
+    state = offTrainStep(state, fix, true, offRule(leg, fix, state));
+    if (state.off) offered ??= s;
+    if (offForSure(leg, state)) sure ??= s;
+  };
+  for (const [toEast, toNorth, speedMs, standS = 0] of path) {
+    const steps = Math.round(Math.hypot(toEast - east, toNorth - north_) / speedMs);
+    const [fromEast, fromNorth] = [east, north_];
+    for (let i = 1; i <= steps; i += 1) {
+      [east, north_] = [fromEast + ((toEast - fromEast) * i) / steps, fromNorth + ((toNorth - fromNorth) * i) / steps];
+      go(speedMs);
+    }
+    for (let i = 0; i < standS; i += 1) go(0);
+  }
+  return { sure, offered, halted: state.halted };
+}
+
+test("off a bus: about 30 s from its halt at the stop, or up to 60 m past it, also where it came by a light or round the block, with speeds or without", () => {
+  for (const says of [true, false]) {
+    for (const everyS of [1, 7]) {
+      for (const [name, atS, path] of [
+        ["at the stop", 40, [[0, 0, 10, 60]]],
+        ["45 m past it, 15 m aside", 45, [[45, 15, 10, 60]]],
+        ["a cyclist off at 20 s", 40, [[0, 0, 10, 20], [200, 0, 4.9]]],
+        ["and back along the street", 40, [[0, 0, 10, 20], [-200, 0, 4.9]]],
+        ["held 40 s, 60 m short", 86, [[-60, 0, 10, 40], [0, 0, 10, 60]]],
+        ["by it, and round to it", 90, [[60, 20, 10], [110, -20, 4.5], [0, -30, 4.5], [0, 0, 4.5, 60]]],
+      ] as [string, number, [number, number, number, number?][]][]) {
+        const { sure } = offBus(path, says, everyS);
+        assert.ok(sure !== null && sure >= atS + 20 && sure <= atS + 40, `${name}, ${says ? "" : "no "}speeds, every ${everyS} s: ${sure}, at the stop ${atS}`);
+      }
+    }
+  }
+});
+
+test("a bus that never halts at the stop: no ride by itself, there or at a halt farther on; it is offered after a minute at a rider's pace", () => {
+  for (const says of [true, false]) {
+    for (const speedMs of [7.5, 11]) {
+      const { sure, offered, halted } = offBus([[400, 0, speedMs, 30], [900, 0, speedMs, 70]], says);
+      assert.equal(sure, null);
+      assert.equal(halted, "no");
+      if (says) assert.ok(offered !== null && offered >= 1300 / speedMs + 30 + 55, `${offered}`);
+    }
+  }
+  // Let off well short of it, riding past: offered, not begun.
+  const short = offBus([[-60, 0, 10, 28], [600, 0, 4.9]]);
+  assert.equal(short.sure, null);
+  assert.ok(short.offered !== null);
+  assert.equal(short.halted, undefined);
+  // Let off just short of it: begun, once well past.
+  assert.ok(offBus([[-24, 0, 10, 28], [600, 0, 4.9]]).sure !== null);
 });
