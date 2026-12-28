@@ -43,7 +43,6 @@ const PRIORITIES: Record<RideId, () => string[]> = {
   "bikeshare-transit:ebike": () => [soonest(), calm()],
   rebalance: () => [t("Moving bikes to docks that need them"), calm(), climbs(BIKESHARE_HILLS.classic)],
   "rebalance:ebike": () => [t("Moving bikes to docks that need them"), calm(), climbs(BIKESHARE_HILLS.ebike)],
-  "Roads over shared paths and dirt": "Calles antes que senderos compartidos y tierra",
 };
 
 /** Its priorities; `people` is Cargo with passengers. */
