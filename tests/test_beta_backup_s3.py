@@ -7,6 +7,7 @@ folder and, like S3, refuses bytes that do not match the checksum sent with them
 
 from __future__ import annotations
 
+import fcntl
 import os
 import subprocess
 import sys
@@ -172,6 +173,7 @@ def test_a_cut_off_copy_never_reaches_s3_and_the_next_pass_mends_it(beta: Beta) 
     (beta.tmp / "cut-off").unlink()
     assert beta.run().returncode == 0
     assert beta.in_s3() == {name} and beta.error() == ""
+    assert not (beta.state / "s3-backup-failing").exists()
 
 
 @pytest.mark.parametrize(
@@ -186,27 +188,74 @@ def test_a_refusal_by_s3_is_a_failed_pass_with_its_reason(
     beta: Beta, operation: str, says: str
 ) -> None:
     beta.copy(timedelta(days=8))
+    beta.copy(timedelta(days=2))
     beta.backup(timedelta(hours=1))
     (beta.tmp / f"refuse-{operation}").touch()
     assert beta.run().returncode == 1
     assert says in beta.error() and "AccessDenied" in beta.error()
 
 
-def test_a_worker_that_is_down_deletes_nothing(beta: Beta) -> None:
+def test_a_refused_delete_does_not_stop_the_upload(beta: Beta) -> None:
     beta.copy(timedelta(days=8))
+    name = beta.backup(timedelta(hours=1))
+    (beta.tmp / "refuse-delete-object").touch()
+    assert beta.run().returncode == 1
+    assert name in beta.in_s3() and (beta.state / "s3-backup").read_text() == name + "\n"
+    assert (beta.state / "s3-backup-failing").exists()
+
+
+def test_a_worker_that_is_down_does_not_stop_the_deleting(beta: Beta) -> None:
+    beta.copy(timedelta(days=8))
+    kept = beta.copy(timedelta(days=7))  # the newest there
     (beta.tmp / "worker-down").touch()
     assert beta.run().returncode == 1
-    assert len(beta.in_s3()) == 1 and "worker is down" in beta.error()
+    assert beta.in_s3() == {kept} and "worker is down" in beta.error()
 
 
-def test_a_short_disk_stops_the_copy(beta: Beta) -> None:
+def test_a_short_disk_stops_the_copy_not_the_deleting(beta: Beta) -> None:
+    beta.copy(timedelta(days=8))
+    kept = beta.copy(timedelta(days=2))
     beta.backup(timedelta(hours=1))
     assert beta.run(STUB_FREE="2500").returncode == 1
-    assert "not enough disk" in beta.error() and beta.in_s3() == set()
+    assert "not enough disk" in beta.error() and beta.in_s3() == {kept}
 
 
-def test_without_a_bucket_it_does_nothing(beta: Beta) -> None:
-    beta.vars.write_text(f"export RM_STATE={beta.state} RM_SRC={beta.tmp}\n")
+def test_an_older_backup_never_replaces_a_newer_copy(beta: Beta) -> None:
+    beta.backup(timedelta(days=9))
+    kept = beta.copy(timedelta(days=7))
+    assert beta.run().returncode == 0
+    assert beta.in_s3() == {kept}
+    assert (beta.state / "s3-backup").read_text() == kept + "\n"
+
+
+def test_a_copy_of_another_size_is_sent_again(beta: Beta) -> None:
+    name = beta.backup(timedelta(hours=1))
+    (beta.bucket / name).write_text("half")
+    assert beta.run().returncode == 0
+    assert (beta.bucket / name).read_text() == "encrypted bytes"
+
+
+def test_a_name_that_is_no_date_is_passed_over(beta: Beta) -> None:
+    odd = "routemaker-20201399T000000Z.dump.age"
+    (beta.bucket / odd).write_text("x")
+    beta.copy(timedelta(days=8))
+    name = beta.backup(timedelta(hours=1))
+    assert beta.run().returncode == 0
+    assert beta.in_s3() == {odd, name}
+
+
+def test_two_passes_never_run_at_once(beta: Beta) -> None:
+    beta.backup(timedelta(hours=1))
+    with (beta.state / "s3-backup.lock").open("w") as lock:
+        fcntl.flock(lock, fcntl.LOCK_EX)
+        done = beta.run()
+    assert done.returncode == 0 and "another pass" in done.stdout
+    assert beta.in_s3() == set()
+
+
+@pytest.mark.parametrize("line", ["", "RM_BACKUP_BUCKET=a-bucket", "RM_BACKUP_REGION=us-west-2"])
+def test_without_both_settings_it_does_nothing(beta: Beta, line: str) -> None:
+    beta.vars.write_text(f"export RM_STATE={beta.state} RM_SRC={beta.tmp} {line}\n")
     beta.backup(timedelta(hours=1))
     assert beta.run().returncode == 0
     assert not (beta.tmp / "aws.log").exists() and beta.error() == ""

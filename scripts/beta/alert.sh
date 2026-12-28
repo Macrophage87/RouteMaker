@@ -12,7 +12,7 @@
 #                                  when it changes or once a day while it lasts; "working again"
 #                                  is posted when it clears. Also posts when the PC's copy of the
 #                                  backups ($RM_STATE/pc-backup-pull) or the S3 copy
-#                                  ($RM_STATE/s3-backup) is over 36 h old; when the
+#                                  ($RM_STATE/s3-backup) is over 36 h old, or its job keeps failing; when the
 #                                  public address (nginx, TLS, DNS) stops answering or its
 #                                  certificate is near its end; when the api's log shows server
 #                                  errors or slow route plans; and when a container restarts or
@@ -603,6 +603,7 @@ cmd_daily() {
 	if [ -n "${RM_BACKUP_BUCKET:-}" ]; then
 		if [ -n "${name:-}" ] && [ "$(head -n 1 "$RM_STATE/s3-backup" 2>/dev/null)" = "$name" ]; then
 			line="$line, copied to S3"
+			[ ! -f "$RM_STATE/s3-backup-failing" ] || { line="$line, but the S3 job is failing"; bad=1; }
 		else
 			line="$line, NOT in S3"
 			bad=1
@@ -718,8 +719,11 @@ watch_pc_pull() {
 
 # The S3 copy (scripts/beta/backup-s3.sh, hourly): $RM_STATE/s3-backup names the newest copy there
 # and is dated when that backup was made. Nothing is said until vars.sh names the bucket; from
-# then, no copy at all counts from the first check that saw none.
+# then, no copy at all counts from the first check that saw none. Passes that keep failing are
+# posted after 12 h (our default), since a failing one may not delete the copies due to go: they
+# go at 6 days, so that leaves half a day of the promised week.
 S3_STALE_MIN=2160
+S3_FAILING_MIN=720
 watch_s3_backup() {
 	local mark="$RM_STATE/s3-backup" last="none yet" why
 	[ -n "${RM_BACKUP_BUCKET:-}" ] || return 0
@@ -729,11 +733,13 @@ watch_s3_backup() {
 		mark="$state/s3-backup-since"
 		[ -f "$mark" ] || { mkdir -p "$state" && chmod 700 "$state" && : >"$mark"; }
 	fi
+	why=$(head -n 1 "$RM_STATE/s3-backup-error" 2>/dev/null)
 	if [ -n "$(find "$mark" -mmin +"$S3_STALE_MIN" 2>/dev/null)" ]; then
-		why=$(head -n 1 "$RM_STATE/s3-backup-error" 2>/dev/null)
-		cmd_send s3-backup "$last" "S3 has no backup from the last $((S3_STALE_MIN / 60)) h (newest there: $last).${why:+ Last error: $why.} See docs/OPERATIONS.md, \"The S3 copy of beta backups\"."
+		cmd_send s3-backup "$last" "no backup in S3 from the last $((S3_STALE_MIN / 60)) h (newest: $last).${why:+ Last error: $why.} See docs/OPERATIONS.md, \"The S3 copy of beta backups\"."
+	elif [ -n "$(find "$RM_STATE/s3-backup-failing" -mmin +"$S3_FAILING_MIN" 2>/dev/null)" ]; then
+		cmd_send s3-backup failing "the S3 copy of the backups has failed for over $((S3_FAILING_MIN / 60)) h: ${why:-unknown}. Old copies may outlast the privacy page's week. See docs/OPERATIONS.md, \"The S3 copy of beta backups\"."
 	else
-		cmd_clear s3-backup "S3 has a recent backup again ($last)"
+		cmd_clear s3-backup "the S3 copy of the backups works again (newest: $last)"
 	fi
 }
 
@@ -862,6 +868,8 @@ cmd_install() {
 	for c in curl flock sha256sum "$py"; do command -v "$c" >/dev/null 2>&1 || die "$c is not installed"; done
 	mkdir -p "$bin" && chmod 700 "$cd_dir"
 	install -m 700 "$self" "$bin/alert.sh"
+	# Copied, not run from the checkout: a rollback to a release without it must not stop the deleting.
+	[ "$here" = "$bin" ] || install -m 700 "$here/backup-s3.sh" "$bin/backup-s3.sh"
 	unit_dir=${XDG_CONFIG_HOME:-$HOME/.config}/systemd/user
 	mkdir -p "$unit_dir"
 	cat >"$unit_dir/$UNIT.service" <<UNITEOF
@@ -974,7 +982,7 @@ Description=RouteMaker beta: copy the newest encrypted backup to S3
 Type=oneshot
 Environment=PATH=/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin
 Environment=RM_VARS=$vars
-ExecStart="$RM_SRC/scripts/beta/backup-s3.sh"
+ExecStart="$bin/backup-s3.sh"
 TimeoutStartSec=55min
 Nice=10
 UNITEOF

@@ -412,11 +412,26 @@ def test_watch_reports_an_s3_copy_that_has_stopped_then_its_return(box: Box) -> 
     box.run("watch", RM_BACKUP_BUCKET="a-bucket")
     box.run("watch", RM_BACKUP_BUCKET="a-bucket")
     (post,) = box.posts()  # once, not at every check
-    assert "S3 has no backup from the last 36 h" in post
+    assert "no backup in S3 from the last 36 h" in post
     assert "routemaker-20261101T070000Z.dump.age" in post and "AccessDenied" in post
     mark.write_text("routemaker-20261103T070000Z.dump.age\n")
     box.run("watch", RM_BACKUP_BUCKET="a-bucket")
-    assert "S3 has a recent backup again" in box.posts()[-1]
+    assert "the S3 copy of the backups works again" in box.posts()[-1]
+
+
+def test_an_s3_job_that_keeps_failing_is_reported_though_the_copy_is_fresh(box: Box) -> None:
+    box.hook()
+    (box.state / "s3-backup").write_text("routemaker-20261101T070000Z.dump.age\n")
+    (box.state / "s3-backup-error").write_text("could not delete an old copy\n")
+    failing = box.state / "s3-backup-failing"
+    failing.touch()
+    box.run("watch", RM_BACKUP_BUCKET="a-bucket")
+    assert box.posts() == []  # one bad hour is not news
+    old = time.time() - 13 * 3600
+    os.utime(failing, (old, old))
+    box.run("watch", RM_BACKUP_BUCKET="a-bucket")
+    (post,) = box.posts()
+    assert "failed for over 12 h: could not delete an old copy" in post
 
 
 def test_an_s3_copy_that_never_worked_is_reported_too(box: Box) -> None:
@@ -428,7 +443,7 @@ def test_an_s3_copy_that_never_worked_is_reported_too(box: Box) -> None:
     os.utime(since, (old, old))
     box.run("watch", RM_BACKUP_BUCKET="a-bucket")
     (post,) = box.posts()
-    assert "newest there: none yet" in post
+    assert "newest: none yet" in post
 
 
 def test_a_single_failure_that_clears_is_never_posted(box: Box) -> None:
@@ -818,8 +833,10 @@ def test_install_writes_the_heartbeat_timer_beside_the_checks(box: Box) -> None:
     # The daily post at noon UTC, and the scorecard at a fixed UTC hour away from the backup.
     assert "OnCalendar=*-*-* 12:00:00 UTC" in (units / "routemaker-beta-daily.timer").read_text()
     assert 'alert.sh" daily' in (units / "routemaker-beta-daily.service").read_text()
-    s3 = (units / "routemaker-beta-backup-s3.service").read_text()
-    assert f'ExecStart="{box.tmp}/scripts/beta/backup-s3.sh"' in s3
+    # Its own copy of the script, so a rollback to a release without it keeps deleting old copies.
+    s3 = box.state / "cd" / "bin" / "backup-s3.sh"
+    assert s3.exists()
+    assert f'ExecStart="{s3}"' in (units / "routemaker-beta-backup-s3.service").read_text()
     assert "OnCalendar=*-*-* *:35:00 UTC" in (units / "routemaker-beta-backup-s3.timer").read_text()
     assert (
         "OnCalendar=*-*-* 05:15:00 UTC" in (units / "routemaker-beta-scorecard.timer").read_text()
@@ -1319,6 +1336,9 @@ def test_the_daily_post_says_whether_the_backup_is_in_s3(box: Box) -> None:
     (box.state / "s3-backup").write_text("routemaker-20261223T070012Z.dump.age\n")
     box.run("daily", RM_BACKUP_BUCKET="a-bucket", **env)
     assert "3 MB, copied to S3" in box.posts()[-1] and "24 h: OK" in box.posts()[-1]
+    (box.state / "s3-backup-failing").touch()
+    box.run("daily", RM_BACKUP_BUCKET="a-bucket", **env)
+    assert "the S3 job is failing" in box.posts()[-1] and "ATTENTION" in box.posts()[-1]
     (box.state / "s3-backup").write_text("routemaker-20261222T070010Z.dump.age\n")
     box.run("daily", RM_BACKUP_BUCKET="a-bucket", **env)
     assert "NOT in S3" in box.posts()[-1] and "ATTENTION" in box.posts()[-1]

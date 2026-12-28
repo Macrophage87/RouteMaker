@@ -1840,8 +1840,8 @@ directory nothing is written and riders see no line.
   (the pull failing, or not running at all), once a day while it lasts, and again when it is
   fresh. No file, no check; `RM_ALERT_PC_PULL=0` in `vars.sh` turns it off.
 - **The S3 copy of the backups:** once `vars.sh` names the bucket (docs/OPERATIONS.md, "The S3 copy
-  of beta backups"), the same check posts when the newest copy there is over 36 h old, with the last
-  error, and the daily post says whether last night's backup is there.
+  of beta backups"), the same check posts when the newest copy there is over 36 h old or the job has
+  failed for 12 h, with the last error, and the daily post says whether last night's backup is there.
 - **A kept database:** while the agent is paused or BROKEN, a pass that spares the newest
   `<db>_before_<time>` database past 6½ days says so once a day ("Disk", above).
 - **Releases:** the release agent posts each deploy, and a rollback, a failure, a hold, an

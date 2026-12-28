@@ -100,8 +100,8 @@ USAGE_TOTALS = (
 OTHER_COMPANIES = (
     "Other companies get data only where this page says so: Discord (sign-in, feedback posts and "
     "server roles), Google or Apple if you sign in with them, Garmin or Wahoo if you connect them, "
-    "an AI assistant app you connect, Anthropic (survey answers, with no account), and your "
-    "browser’s or phone’s speech and voice services."
+    "an AI assistant app you connect, Anthropic (survey answers, with no account), Amazon "
+    "(encrypted backups), and your browser’s or phone’s speech and voice services."
 )
 IN_THE_US = "RouteMaker is run from the United States, and your data is stored and handled there."
 # Unless the deployment sets PRIVACY_HOSTING (the hosting provider's name).
@@ -623,7 +623,7 @@ SECTIONS: list[tuple[str, str]] = [
                 "Daily totals of how often each tool is used: kept. They hold no route, place, "
                 "account or time of day.",
                 "Database backups: one a night, encrypted, the last seven kept, with copies at "
-                "Amazon S3 and on the owner's computer. Deleted data leaves them within a week, "
+                "Amazon S3 and on the owner's computer. Deleted data leaves them within a week "
                 "or, if backups fail for longer, with the next one that succeeds.",
                 "Copies taken just before RouteMaker is updated are not encrypted, and are kept "
                 "on the server for less than a week. Sign-ins, request limits, the Discord role "

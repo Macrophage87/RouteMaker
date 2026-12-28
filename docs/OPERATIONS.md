@@ -3531,8 +3531,12 @@ It uses only the server's role: a saved `aws login` or key there is ignored. It 
 `$RM_STATE` for one dump and 3 GiB more, for a copy it removes when it ends.
 
 **Did it run?** The daily post ends its backup line with `copied to S3` or `NOT in S3`. A failed
-pass is tried again the next hour, its reason in `$RM_STATE/s3-backup-error`; once the newest copy
-in S3 is over 36 h old, `alert.sh watch` posts. A failure here never affects the backup itself.
+pass is tried again the next hour, its reason in `$RM_STATE/s3-backup-error`. `alert.sh watch` posts
+once the newest copy in S3 is over 36 h old, or passes have failed for 12 h in a row. A failure here
+never affects the backup itself.
+
+**Switching it off** (the lines out of `vars.sh`, or `alert.sh uninstall`) stops the deleting too, so
+empty the bucket's `beta/` by hand; else the last copies stay until the 14-day rule.
 
 **When S3 has worked and one copy from it has been test-restored**, `export RM_ALERT_PC_PULL=0`
 in `vars.sh` stops the alert for nights the PC missed its own copy. The PC still copies when it can.
@@ -8851,9 +8855,9 @@ The climbs file is not part of it: it reads the live table, `manage.py build_cli
 
 - Add a `check_operations` cron entry, or point an existing monitor at it.
 - **Schedule a nightly EBS snapshot of the data volume.** Nothing in this
-  repository takes one, and until the plan's S3 upload is built the nightly
-  `pg_dump` lives on the same volume as the database it dumps — so a lost
-  volume is a lost deployment, dumps included. The snapshot is also the only
+  repository takes one, and without [the S3 copy](#the-s3-copy-of-beta-backups)
+  the nightly `pg_dump` lives only on the same volume as the database it dumps, so a
+  lost volume is a lost deployment, dumps included. The snapshot is also the only
   thing that covers the tiles, the certificates and the collected assets, none
   of which are in any dump. "Restoring one" above is the database half;
   restoring the volume is the host's own procedure.
