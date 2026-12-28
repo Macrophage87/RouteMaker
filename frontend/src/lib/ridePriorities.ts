@@ -6,7 +6,6 @@
  */
 import { LT1_GRADE_MAX_PCT, WAIT_WEIGHT_MAX, hillsGradePosition, offersStopsAndTurns, offersTargetDistance, seeksClimbs, sharpTurnWeightOf, showsFewerTurns, stressWords, trailsAreOff, waitWeightOf, type Dials } from "./dials.ts";
 import { t } from "./i18n.ts";
-import { MTB_LEVEL_OPTIONS } from "./mtbMode.ts";
 import { onFoot, runs, type PresetId } from "./presets.ts";
 import { levelOf, offersTrails, surfaceOf } from "./surface.ts";
 
@@ -185,5 +184,5 @@ export function wayName(way: Way): string {
   if (way === "gravel") return t("Gravel and dirt");
   if (way === "unrated") return t("Unrated MTB trails");
   if (way === 1) return t("Easy MTB trails");
-  return MTB_LEVEL_OPTIONS[way - 1].label;
+  return t("Level {n} MTB trails", { n: way });
 }

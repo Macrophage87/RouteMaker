@@ -20,7 +20,7 @@ import { FavoriteStar, toggleFromPicker, useFavoriteRides } from "./lib/favorite
 import { t } from "./lib/i18n.ts";
 import { forgetRemovedOwn, matchingOwn, ownSetup, removeOwn, requestCreate, undoRemoveOwn, useOwnRideTypes, useRemovedOwn, type OwnRideType } from "./lib/ownRideTypes.ts";
 import { PresetName } from "./lib/presetName.ts";
-import { onFoot, presetLabel, presetSaid, presetSummary, rideIdOf, rideOption, type PresetId, type RideId } from "./lib/presets.ts";
+import { onFoot, presetLabel, presetSaid, presetSummary, rideIdOf, rideOption, runs, type PresetId, type RideId } from "./lib/presets.ts";
 import { offered, useRidePlaces } from "./lib/ridePlaces.ts";
 import { filterRideGroups, RideTypeSearch } from "./lib/rideTypeGroups.ts";
 import { canAddTrails, rideFactors, rideSpecials, rideWays, wayName, type Way } from "./lib/ridePriorities.ts";
@@ -341,7 +341,7 @@ function WayIcon({ way }: { way: Way }) {
     <svg className="ride-way-icon" viewBox="-20 -14 40 28" width="40" height="28" aria-hidden="true">
       {way === "road" ? (
         <>
-          <path d="M-7-13H7L15 13H-15Z" fill="#4b5563" />
+          <path d="M-7-13H7L15 13H-15Z" fill="#4b5563" stroke="#9ca3af" strokeWidth="1.5" />
           <path d="M0-11V11" stroke="#fde047" strokeWidth="2.2" strokeDasharray="5 4" />
         </>
       ) : way === "path" || way === "gravel" ? (
@@ -372,7 +372,7 @@ const RideTypeAbout = planScoped(function RideTypeAbout({ choice, preset, dials 
       </div>
       {ways.length > 0 && (
         <section className="ride-ways" aria-labelledby="ride-ways">
-          <h3 id="ride-ways">{t("Rides on")}</h3>
+          <h3 id="ride-ways">{runs(preset) ? t("Runs on") : t("Rides on")}</h3>
           <ul role="list">
             {ways.map((way) => (
               <li key={way}>

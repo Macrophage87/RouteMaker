@@ -9588,7 +9588,7 @@ docs/OPERATIONS.md, "Transit schedule". The design note is plans/v0.6.0-transit-
   out where there is no way round. Walks stay on the standard graph. Calm's options
   (`novice_legs`) price their legs at Novice's own sliders (the top of the traffic slider, hills
   `NOVICE_HILLS`), whatever the request sends: the page and the MCP tool send the transit ride
-  type's starting dials (70 or 80, hills 0), which priced the "Novice" legs with Default's
+  type's starting dials (70 or 80, hills 0 until 2026-12-28), which priced the "Novice" legs with Default's
   traffic tolerance and no calm search.
 - **E-bikes** (the owner, 2026-12-25). Bikeshare + 🚶🚆🚌 takes `bike` (absent: classic, today's plan
   exactly) and Own Bike + 🚆🚌 takes `assist`, set by choosing the e-bike ride type (above, "E-bike ride types"). The candidates and the line are priced alike: Bikeshare's e-bike

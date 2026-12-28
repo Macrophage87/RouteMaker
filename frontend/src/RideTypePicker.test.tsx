@@ -125,13 +125,14 @@ test("a tile's (i) shows what its ride type rides on, a picture each, and where 
   assert.deepEqual(names("mass-ride"), ["Roads"]);
   assert.deepEqual(names("gravel"), easy);
   assert.deepEqual(names("mountain-goat"), easy);
-  assert.deepEqual(names("mountain-bike"), [...easy, "Level 2 (blue)"]);
+  assert.deepEqual(names("mountain-bike"), [...easy, "Level 2 MTB trails"]);
   assert.deepEqual(names("mountain-bike", { ...startDials("mountain-bike"), mtbLevel: 1 }), [...usual, "Easy MTB trails"]);
   assert.deepEqual(names("default"), usual);
   assert.deepEqual(names("default", { ...startDials("default"), easyMtb: true }), easy);
-  assert.deepEqual(names("default", { ...startDials("default"), easyMtb: true, assist: true }), usual, "the e-bike map has none");
+  assert.deepEqual(names("cargo", { ...startDials("cargo"), easyMtb: true, assist: true }), usual, "the e-bike map has none");
   assert.deepEqual(names("gravel", { ...startDials("gravel"), paved: true }), ["Roads", "Paths"]);
-  assert.deepEqual(names("ebike"), usual);
+  for (const id of ["ebike", "run", "bikeshare", "rebalance", "bike-transit", "bikeshare-transit"] as const) assert.deepEqual(names(id), usual, id);
+  assert.deepEqual(names("gravel", { ...startDials("gravel"), trailsOff: true }), ["Roads"]);
   const { screen, open } = await picker();
   await open();
   await click(screen.button("About Everyday"));
@@ -143,6 +144,10 @@ test("a tile's (i) shows what its ride type rides on, a picture each, and where 
   await click(screen.button("About Gravel"));
   assert.equal(screen.container.querySelectorAll(".ride-ways .mtb-sign").length, 2);
   assert.doesNotMatch(screen.text(), /Add easy/);
+  await click(screen.button("Back"));
+  await click(screen.button("More rides"));
+  await click(screen.button("About Run"));
+  assert.match(screen.text(), /Runs on/);
 });
 
 test("the cards show what Use this gives: Paved only stays on", async () => {
