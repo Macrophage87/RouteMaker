@@ -38,7 +38,7 @@ export function DepartureTimer({
   riding?: boolean;
   /** A recent fix still has the rider there: without one (underground) they may be on it, so it is not said to have left. */
   waiting?: boolean;
-  /** The ride screen's boarding card shows the departure, and that it may have left: here only its milestones are said. */
+  /** The departure is shown beside it: here only that it is close or missed. Riding, the boarding card has that too, and its milestones alone are said. */
   noticeOnly?: boolean;
   /** A change on the way, not the first train or bus: leaving sooner is not all it takes. */
   change?: boolean;
@@ -79,12 +79,12 @@ export function DepartureTimer({
   }
   // Riding, the boarding card counts down to it: being early for it is not cutting it close.
   const close = state.close && !state.missed && !riding;
-  if (noticeOnly) return null;
+  if (noticeOnly && (riding || (!close && !state.missed))) return null;
   // Riding, one gone by is said to have left, with the one after, and never stands as the next.
   const left = riding && count.missed;
   return (
     <div className="departure">
-      {!left && (
+      {!left && !noticeOnly && (
         <p className="departure-text">
           <strong>{riding ? departureAheadText(departure) : departureText(departure)}</strong>
         </p>
