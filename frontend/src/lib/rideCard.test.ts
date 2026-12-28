@@ -30,6 +30,6 @@ test("the card counts via points apart from stops, and reads well where a place 
 
 test("the settings on the card: when, the hills, and how many more are set", () => {
   const dials = startDials("default");
-  assert.equal(settingsShort("default", dials), "Now, hills 8%");
-  assert.equal(settingsShort("default", { ...dials, loop: true }), "Now, hills 8%", "how the ride ends is said beside it");
+  assert.equal(settingsShort("default", dials), "Now, hills 6%");
+  assert.equal(settingsShort("default", { ...dials, loop: true }), "Now, hills 6%", "how the ride ends is said beside it");
 });

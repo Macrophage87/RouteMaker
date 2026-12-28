@@ -10,10 +10,11 @@
  * focus going back where it was), and does nothing while the layer is off. The road panel's "Climb
  * details" opens it from the keyboard, with the focus in it (`openCard(c, true)`).
  */
-import * as maplibregl from "maplibre-gl";
+import type * as maplibregl from "maplibre-gl";
 import type { Map as MapLibreMap, PointLike } from "maplibre-gl";
 import { createElement } from "react";
 import { createRoot, type Root } from "react-dom/client";
+import { openMapCard } from "./app/mapOverlay.ts";
 import { CLIMBS_LINE_LAYER, CLIMBS_MARKER_LAYER, type Climb } from "./lib/climbs.ts";
 import { ClimbCardView, fetchClimbProfile, type ProfileState } from "./lib/climbCard.ts";
 
@@ -135,16 +136,12 @@ export function attachClimbInteraction(map: MapLibreMap, options: ClimbInteracti
     } else draw(kept);
     // Not closed by MapLibre on a map click: MapView's click closes it, so that the same click does not
     // also add a point (as a station card).
-    popup = new maplibregl.Popup({ className: "rail-popup climb-card", offset: 12, focusAfterOpen: false, closeOnClick: false, maxWidth: "300px" })
-      .setLngLat([c.lon, c.lat])
-      .setDOMContent(container)
-      .addTo(map);
+    popup = openMapCard(map, [c.lon, c.lat], container, { className: "rail-popup climb-card", offset: 12, focusAfterOpen: false, closeOnClick: false, widest: 300 });
     popup.on("close", () => {
       if (root === thisRoot) close();
     });
     // With `focus` (the road panel's "Climb details") the card takes the focus itself once React has
-    // mounted it (ClimbCardView's focusOnMount), so its name is said first.
-    if (focus) map.easeTo({ center: [c.lon, c.lat] });
+    // mounted it (ClimbCardView's focusOnMount), so its name is said first. openMapCard brings it into view.
   };
 
   const onKey = (event: KeyboardEvent) => {

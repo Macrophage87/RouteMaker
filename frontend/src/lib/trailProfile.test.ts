@@ -5,7 +5,7 @@ import assert from "node:assert/strict";
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { TrailProfileBody, fetchTrailProfile, northOrWestFirst, TRAIL_ONE_WAY, trailProfileSummary, trailProfileUrl, TRAIL_PROFILE_ERROR, type TrailProfile } from "./trailProfile.ts";
-import { rideTypeLayers } from "./presets.ts";
+import { rideTypeLayers, type PresetId } from "./presets.ts";
 
 const PROFILE: TrailProfile = {
   way: 42,
@@ -48,10 +48,11 @@ test("ready draws the chart named by its words; none shows nothing; an error say
 // The owner, 2026-10-19: "When gravel or mtb are selected, show the trails and topo automatically" and
 // "likewise do topo and climbs for mountain goat."
 test("Gravel and Mountain Bike bring the trails and contours, Mountain Goat the contours and climbs", () => {
-  assert.deepEqual(rideTypeLayers("gravel"), { mtb: true, topo: true, climbs: false });
-  assert.deepEqual(rideTypeLayers("mountain-bike"), { mtb: true, topo: true, climbs: false });
-  assert.deepEqual(rideTypeLayers("mountain-goat"), { mtb: false, topo: true, climbs: true });
-  assert.deepEqual(rideTypeLayers("default"), { mtb: false, topo: false, climbs: false });
+  const terrain = (id: PresetId) => rideTypeLayers(id).filter((layer) => ["mtb", "climbs", "topo"].includes(layer));
+  assert.deepEqual(terrain("gravel"), ["mtb", "topo"]);
+  assert.deepEqual(terrain("mountain-bike"), ["mtb", "topo"]);
+  assert.deepEqual(terrain("mountain-goat"), ["climbs", "topo"]);
+  assert.deepEqual(terrain("default"), []);
 });
 
 test("a trail's chart says which way it runs where the answer has its ends (the owner, 2026-10-20)", () => {

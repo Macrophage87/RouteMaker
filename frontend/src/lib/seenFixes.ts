@@ -16,10 +16,12 @@ const MOST = 2_000;
 
 const seen: LonLat[] = [];
 let overflowed = false;
+let latest: LonLat | null = null;
 
 /** Notes a fix the page got; a simulated ride's is nobody's place. */
 export function noteFix(point: LonLat): void {
   if (simNow() || !Number.isFinite(point[0]) || !Number.isFinite(point[1])) return;
+  latest = [point[0], point[1]];
   const last = seen[seen.length - 1];
   if (last && haversineM(last, point) <= THIN_M) return;
   if (seen.length >= MOST) overflowed = true;
@@ -31,8 +33,12 @@ export function nearSeenFix(point: LonLat): boolean {
   return overflowed || seen.some((fix) => haversineM(fix, point) <= SEEN_FIX_NEAR_M + THIN_M);
 }
 
+/** The last fix of this visit; null for none. */
+export const lastFix = (): LonLat | null => latest;
+
 /** For tests: forget every fix. */
 export function forgetFixes(): void {
   seen.length = 0;
+  latest = null;
   overflowed = false;
 }

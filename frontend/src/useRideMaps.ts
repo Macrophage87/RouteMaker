@@ -1,6 +1,6 @@
 /**
- * The maps for no signal along a planned route, added by themselves where the rider turned that on (Settings' Maps for no
- * signal, "Add maps for rides I plan"): once the route has stayed on screen a while, or on Start or Save. A start also
+ * The fallback maps along a planned route, added by themselves where the rider turned that on (Settings' "Download
+ * maps on Wi-Fi"): once the route has stayed on screen a while, or on Start or Save. A start also
  * notes which kept squares were used, and holds them until the ride ends (lib/ridePool.ts), as does each other line the
  * ride takes; nothing is downloaded for those. The code comes on first use.
  */

@@ -358,7 +358,7 @@ export function middleCountSaid(points: readonly LonLat[], isVia: (p: LonLat) =>
   const vias = roles.filter((role) => role === "via").length;
   const parts: string[] = [];
   if (stops > 0) parts.push(stops === 1 ? t("1 stop") : t("{n} stops", { n: stops }));
-  if (vias > 0) parts.push(vias === 1 ? t("1 via point") : t("{n} via points", { n: vias }));
+  if (vias > 0) parts.push(viasSaid(vias));
   return parts.join(" · ");
 }
 
@@ -475,6 +475,11 @@ export function stopAddedSaid(points: readonly LonLat[], index: number, isVia: (
 /** A via point's name: its markers, list rows and its route point in a GPX file (lib/gpx.ts planPointNames). */
 // Not translated: GPX files carry it, and an import knows a via point by it (viaFromName).
 export const VIA_POINT_NAME = "Via point";
+
+/** How many via points: "1 via point", "12 via points". */
+export function viasSaid(n: number): string {
+  return n === 1 ? t("1 via point") : t("{n} via points", { n });
+}
 
 /** The link's field for the via points: "1,3", or null with none. Old links have none: every point is a stop. */
 export function encodeVias(points: readonly LonLat[], isVia: (p: LonLat) => boolean): string | null {

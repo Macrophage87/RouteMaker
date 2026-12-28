@@ -12,7 +12,15 @@ import {
   CLOSED_COLOUR,
   DOCKS_ALL_OFF,
   DOCKS_UNAVAILABLE,
+  DOCK_CLUSTER_COUNT,
+  DOCKS_MIN_ZOOM,
   DOCKS_ZOOM_IN,
+  SYSTEM_LABELS,
+  labelRoom,
+  parseSystems,
+  systemCounts,
+  systemsGeoJson,
+  systemsPath,
   DOCK_CLUSTERS,
   DOCK_LABELS,
   DOCK_LABELS_ZOOM,
@@ -73,7 +81,7 @@ test("the view asked for is the map's, cut to the server's largest around its mi
   const view = { west: -77.1, south: 38.85, east: -77.0, north: 38.95 };
   assert.equal(docksPath(view, 13, ["cabi"]), "/api/bikeshare/docks?bbox=-77.1%2C38.85%2C-77%2C38.95&operators=cabi");
   assert.equal(docksPath(view, 13, ["cabi", "other"]), "/api/bikeshare/docks?bbox=-77.1%2C38.85%2C-77%2C38.95&operators=cabi%2Cother");
-  assert.equal(docksPath(view, 10.9, ["cabi"]), null, "zoomed out: nothing is asked");
+  assert.equal(docksPath(view, 11.9, ["cabi"]), null, "zoomed out: no docks are asked for");
   assert.equal(docksPath(view, 14, []), null, "every service off: nothing is asked");
 });
 
@@ -101,7 +109,7 @@ test("words: the counts with 0 said as 0, closed and unknown, the feed's time an
   assert.deepEqual(dockCounts(parsed.docks[0]), ["5 classic", "2 e-bikes", "3 open docks"]);
   assert.deepEqual(dockCounts(parsed.docks[1]), ["0 classic", "0 e-bikes", "1 open dock"]);
   assert.deepEqual(dockCounts(parsed.docks[2]), ["Closed"]);
-  assert.deepEqual(dockCounts(parsed.docks[3]), ["Counts unknown"]);
+  assert.deepEqual(dockCounts(parsed.docks[3]), ["Bike and dock counts unknown"]);
   const card = dockCard(parsed.docks[0], parsed);
   assert.equal(card[0], "Union Station");
   assert.deepEqual(card.slice(1, 4), ["5 classic", "2 e-bikes", "3 open docks"]);
@@ -113,7 +121,7 @@ test("words: the counts with 0 said as 0, closed and unknown, the feed's time an
 
 test("a dock with no counts whose place is from OpenStreetMap: its card still names its service", () => {
   const dock = { operator: "rva", id: "osm-node-1", name: "E Grace St & N 6th St", lon: -77.437, lat: 37.541, classic: null, ebikes: null, docks: null, closed: false };
-  assert.deepEqual(dockCard(dock, { availability: "unknown", as_of: null, credit: ["OpenStreetMap"] }), ["E Grace St & N 6th St", "RVA Bike Share", "Counts unknown", "Source: OpenStreetMap open data."]);
+  assert.deepEqual(dockCard(dock, { availability: "unknown", as_of: null, credit: ["OpenStreetMap"] }), ["E Grace St & N 6th St", "RVA Bike Share", "Bike and dock counts unknown", "Source: OpenStreetMap open data."]);
 });
 
 test("with no service named, the server answers for the one that serves the view", () => {
@@ -363,6 +371,43 @@ test("a closed dock's word on the map is in the page's language where the map's 
     setCatalogForTest("zh", { "Dock closed": "站点已关闭" });
     setLanguageForTest("zh");
     assert.equal(closedLabel(), "Dock closed");
+  } finally {
+    setLanguageForTest("en");
+  }
+});
+
+test("zoomed out, each service is named with its stations and its bikes, and the bikes left off where unknown", () => {
+  const view = { west: -190, south: 38, east: -75, north: 41 };
+  assert.equal(systemsPath(view, 9, ["cabi", "rva"]), "/api/bikeshare/systems?bbox=-180%2C38%2C-75%2C41&operators=cabi%2Crva");
+  assert.equal(systemsPath(view, 12, ["cabi"]), null, "zoomed in: the docks");
+  assert.equal(systemsPath(view, 9, []), null, "switched off");
+  // On a phone, half covered by Go's sheet: clear of it and of the edges; no room at all: the whole map.
+  assert.deepEqual(labelRoom(390, 844, { top: 60, left: 0, bottom: 420, right: 0 }), { left: 95, right: 295, top: 40, bottom: 349 });
+  assert.deepEqual(labelRoom(150, 300, { top: 0, left: 0, bottom: 0, right: 0 }), { left: 0, right: 150, top: 0, bottom: 300 });
+  assert.equal(parseSystems({ error: "x" }), null);
+  const cabi = { operator: "cabi", name: "Capital Bikeshare", lon: -77, lat: 38.9, stations: 802, bikes: 4912, closed: false };
+  const rva = { operator: "rva", name: "RVA Bike Share", lon: -77.4, lat: 37.5, stations: 18, bikes: null, closed: false };
+  const systems = parseSystems({ systems: [cabi, rva, { ...rva, stations: 0 }, null] })!;
+  const { features } = systemsGeoJson(systems) as { features: Array<{ properties: Record<string, unknown> }> };
+  assert.deepEqual(features.map((f) => [f.properties.name, f.properties.counts]), [["Capital Bikeshare", "802 stations · 4,912 bikes"], ["RVA Bike Share", "18 stations"]]);
+  assert.equal(systemCounts({ ...cabi, stations: 9, bikes: 1, closed: false }), "9 stations · 1 bike");
+  assert.equal(systemCounts({ ...cabi, stations: 5, bikes: null, closed: true }), "Closed for the winter");
+  const layers = docksLayers();
+  assert.equal(layers.find((l) => l.id === SYSTEM_LABELS)!.maxzoom, DOCKS_MIN_ZOOM);
+  for (const id of [DOCK_CLUSTERS, DOCK_CLUSTER_COUNT, DOCK_POINTS]) assert.equal(layers.find((l) => l.id === id)!.minzoom, DOCKS_MIN_ZOOM, `${id} takes over from the names`);
+});
+
+test("a service's counts are in the page's language where the map's font has its letters, else in English", () => {
+  const system = { operator: "cabi", name: "Capital Bikeshare", lon: -77, lat: 38.9, stations: 802, bikes: 4912, closed: false };
+  const onMap = () => (systemsGeoJson([system]) as { features: Array<{ properties: { counts: string } }> }).features[0].properties.counts;
+  try {
+    setCatalogForTest("fr", { "{n} stations": "{n} stations", "{n} bikes": "{n} vélos" });
+    setLanguageForTest("fr");
+    assert.match(onMap(), /^802 stations · 4\s912 vélos$/);
+    setCatalogForTest("ko", { "{n} stations": "대여소 {n}곳", "{n} bikes": "자전거 {n}대" });
+    setLanguageForTest("ko");
+    assert.equal(onMap(), "802 stations · 4,912 bikes");
+    assert.equal(systemCounts(system), "대여소 802곳 · 자전거 4,912대", "the card, in the page's own font");
   } finally {
     setLanguageForTest("en");
   }

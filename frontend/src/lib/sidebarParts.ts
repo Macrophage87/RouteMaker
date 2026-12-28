@@ -114,6 +114,7 @@ export const RideSettings = planScoped(function RideSettings({
     const dialog = dialogRef.current;
     setOpen(true);
     if (dialog && !dialog.open) openDialog(dialog);
+    dialog?.querySelector<HTMLElement>("h2")?.focus({ preventScroll: true });
   }, [openSignal, hidden]);
   const onUpdate = popout?.onUpdate ?? null;
   const ask = popout?.ask;

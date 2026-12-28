@@ -392,6 +392,47 @@ def test_the_answer_marks_the_parked_trip_and_its_steps(banned) -> None:
     assert all(o["parked_at"] is None and o["parked_note"] is None for o in others)
 
 
+def rule_said(plan, schedule) -> tuple[str, str]:
+    out = transit.block(transit.choose(plan, taken_of(plan).key), schedule)
+    said = [p for p in zip(out["notes"], out["note_kinds"], strict=True) if p[0][:5] == "MARC:"]
+    assert len(said) == 1
+    return said[0]
+
+
+def taken_of(plan) -> transit.Option:
+    return next(o for o in plan.options if any(leg.transit and leg.bike for leg in o.legs))
+
+
+def test_ban_hours_and_walk_your_bike_on_are_warnings_of_a_trip_that_takes_the_bike(
+    schedule, banned
+) -> None:
+    # The noon train takes the bike, but one after 3 may not: shown with the trip, not folded.
+    noon = plan_bike(banned, BALTIMORE_PENN, UNION, NOON)
+    assert rule_said(noon, banned) == (
+        "MARC: no bikes weekdays to DC 6-10 am or from it 4-8 pm.",
+        "warning",
+    )
+    # A day none of its bans is on, as a weekend: with the steps.
+    dated = ruled(
+        schedule, "marc", bans=transit_bans.parse([{"dates": ["2026-07-04"]}]), rule="No."
+    )
+    assert rule_said(plan_bike(dated, BALTIMORE_PENN, UNION, NOON), dated)[1] == "rule"
+    # The Tide's.
+    walked = ruled(schedule, "marc", rule="Walk your bike on; use the storage racks.")
+    assert rule_said(plan_bike(walked, BALTIMORE_PENN, UNION, NOON), walked)[1] == "warning"
+    # How to carry one aboard stays with the steps.
+    assert rule_said(plan_bike(schedule, BALTIMORE_PENN, UNION, NOON), schedule)[1] == "rule"
+
+
+def test_a_rule_that_starts_with_none_says_no_bikes_beside_the_trip(banned) -> None:
+    river = ruled(banned, "marc", rule=RULES["njt-river-line"]["rule"])
+    said, kind = rule_said(plan_bike(river, BALTIMORE_PENN, UNION, NOON), river)
+    assert (said, kind) == (
+        "MARC: no bikes weekdays 6-9:30 am or 4-7 pm, but on holidays.",
+        "warning",
+    )
+
+
 def test_the_parked_trip_counts_ten_minutes_more_in_the_order_and_never_in_its_time(banned) -> None:
     plan = plan_bike(banned, BALTIMORE_PENN, UNION, RUSH)
     (parked,) = parked_of(plan)
@@ -409,7 +450,7 @@ def test_the_parked_trip_counts_ten_minutes_more_in_the_order_and_never_in_its_t
     def first(*options):
         return transit._ranked(None, list(options), parked=parked)[0]
 
-    for penalty in (0.0, transit.BIKE_CHANGE_PENALTY_S, 1800.0):
+    for penalty in (0.0, transit.CHANGE_PENALTY_S, 1800.0):
         under, over = (taking(parked.total_s + saved + s, penalty) for s in (-60.0, 60.0))
         assert first(under) is under
         assert first(over) is parked

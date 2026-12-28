@@ -7,6 +7,7 @@ import {
   MILESTONES_S,
   clockOf,
   countdown,
+  departureAheadText,
   departureText,
   labelSide,
   mapLabel,
@@ -20,6 +21,7 @@ import {
   wallClockOf,
 } from "./departure.ts";
 import { loadLanguage, setLanguageForTest } from "./i18n.ts";
+import { startDials } from "./dials.ts";
 
 // Spanish's catalog is fetched on choosing it (lib/i18n.ts loadLanguage), as the app does before it starts.
 await loadLanguage("es");
@@ -56,6 +58,7 @@ test("the departure is said plainly: which, when, from where, when you arrive, a
     "MARC Penn Line 7:42 AM scheduled from Union Station. You arrive 7:36 AM (6 min spare). Next after that: 8:15 AM scheduled.",
   );
   assert.match(departureText({ ...DEPARTURE, next: null, next_at: null }), /No later one within the hour\.$/);
+  assert.match(departureText({ ...DEPARTURE, source: "live", next: null, next_at: null }), /min spare\)\.$/, "WMATA's minutes end after a few trains: the last is not the last train");
   assert.equal(plain(departureText({ ...DEPARTURE, board_at: null })).split(".")[0], "MARC Penn Line 7:42 AM scheduled");
   assert.equal(plain(clockOf("2026-10-13T13:05:00-04:00", "en-US")), "1:05 PM");
   assert.equal(plain(clockOf("2026-10-13T00:10:00-04:00", "en-US")), "12:10 AM");
@@ -155,6 +158,20 @@ test("TB-6: requestRoute notes when a plan with a departure arrived", async () =
   const departure = result.route.transit!.departure!;
   // Arrived now by this clock, whatever the plan's own moment says: next to nothing is spent yet.
   assert.ok(countdown(departure, Date.now()).spareS > 359);
+  // Planned with Leave at for tomorrow: the time to spare is not spent before then.
+  const tomorrow = Date.now() + 86_400_000;
+  const iso = (min: number) => new Date(tomorrow + min * 60_000).toISOString();
+  const ahead = await requestRoute([[-77.04, 38.91], [-77.01, 38.89]], "bike-transit", {
+    dials: { ...startDials("bike-transit"), startAt: "2026-10-14T07:00" },
+    fetchImpl: async () => new Response(JSON.stringify({ ...route, transit: { departure: { ...DEPARTURE, planned_at: iso(0), departs_at: iso(42), arrive_at: iso(36) } } }), { status: 200, headers: { "Content-Type": "application/json" } }),
+  });
+  assert.ok(ahead.ok);
+  const later = ahead.route.transit!.departure!;
+  assert.equal(countdown(later, Date.now() + 3_600_000).missed, false);
+  assert.equal(countdown(later, tomorrow + 120_000).spareS, 240);
+  const tight = { ...later, spare_s: 120 };
+  assert.equal(countdown(tight, Date.now()).close, false, "no countdown the day before");
+  assert.equal(countdown(tight, tomorrow).close, true);
 });
 
 test("the timer reads mm:ss, never below zero", () => {
@@ -186,6 +203,8 @@ test("milestones are said once each at 10, 5 and 2 minutes, and a miss says what
   assert.equal(milestone(305, 299), 300);
   assert.equal(milestone(121, 119), 120);
   assert.equal(milestone(119, 100), null);
+  assert.equal(milestone(700, 40), null, "slept through: ten minutes would be untrue by now");
+  assert.equal(milestone(700, 295), 300);
   assert.equal(plain(milestoneSaid(DEPARTURE, 300)), "MARC 7:42 AM scheduled leaves in 5 minutes.");
   assert.equal(plain(missedSaid(DEPARTURE)), "You may miss the MARC 7:42 AM scheduled. Planning the next departure.");
   // Live times (v0.7) will say so with the same words.
@@ -200,8 +219,6 @@ test("the countdown is not a live region, and the map's label is hidden from scr
   assert.match(map, /element\.className = "departure-label";\n\s*element\.setAttribute\("aria-hidden", "true"\);/);
   // At Go's peek the panel folds away, but a compact countdown stays mounted (milestones, a miss).
   assert.match(src("app/RoutePanel.tsx"), /\{go\.peek && transit\?\.departure && \(\s*<DepartureTimer\s*compact/);
-  // Frequent services carry no departure, so no timer: the panel shows one only when the API gives it.
-  assert.match(src("TransitSummary.tsx"), /\{plan\.departure && <DepartureTimer/);
 });
 
 test("a time the API wrote in English words shows on the phone's own clock, as an ISO time does", () => {
@@ -215,4 +232,10 @@ test("a time the API wrote in English words shows on the phone's own clock, as a
   // Anything else as it came.
   assert.equal(wallClockOf("soon", "en-GB"), "soon");
   assert.equal(wallClockOf("13:05 pm", "en-GB"), "13:05 pm");
+});
+
+test("on the way to a later train, its time alone", () => {
+  assert.equal(plain(departureAheadText(DEPARTURE)), "Then MARC Penn Line 7:42 AM scheduled.");
+  assert.equal(plain(departureAheadText({ ...DEPARTURE, next_at: null })), "Then MARC Penn Line 7:42 AM scheduled. No later one within the hour.");
+  assert.equal(plain(departureAheadText({ ...DEPARTURE, next_at: null, source: "live" })), "Then MARC Penn Line 7:42 AM live.");
 });

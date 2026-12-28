@@ -297,7 +297,7 @@ export interface DescriptionEntry {
    * penalty; or, at 0 with no severity, the work-zone disclaimer or the feeds not read. "climb": a
    * categorised climb the route rides uphill, from its foot to its summit, where Mountain Goat's hill
    * seek ran (FOLLOWUP-HILL-SEEK). "hazard": a known road hazard the route rides (v0.10.0;
-   * core/route_hazards.py): cobblestones or rails in the road, or a trail shared with ATVs and dirt bikes.
+   * core/route_hazards.py): cobblestones or rails in the road, a trail shared with ATVs and dirt bikes, or a ferry.
    */
   kind: "stretch" | "junction" | "via" | "walk" | "avoid" | "workzone" | "climb" | "hazard";
   from_m: number;
@@ -371,7 +371,7 @@ export interface DescriptionEntry {
    */
   text_lanes_hidden?: string | null;
   /** On a "hazard": what it is, so Ride words it itself; absent from an older API. */
-  kinds?: ("cobbles" | "rails" | "atv")[] | null;
+  kinds?: ("cobbles" | "rails" | "atv" | "ferry")[] | null;
   /**
    * On a work zone or closure (v0.8.2): its source and until when, "Source: DDOT permits, until Nov 14.",
    * shown in small text under `text` and never read out (the owner, 2026-10-17). Absent from an older API.
@@ -636,7 +636,9 @@ export interface TransitStep {
    * A Metro step's next trains its way now, from WMATA: "Live: Red Line toward Shady Grove in 3 min, 11 min."; a
    * Metrobus step's next buses (v0.9.0): "Live: bus 52 in 4 min, 13 min."
    */
-  live?: { text: string; minutes: number[]; source: "live" } | null;
+  live?: { text: string; minutes: number[]; lines?: string[]; source: "live" } | null;
+  /** The line of the departure taken, one of `lines`; null or absent where it has none of its own (an older API too). */
+  line?: string | null;
   /** This step is the route's own line (drawn as the route); its coordinates are empty. */
   route_line: boolean;
   coordinates: LonLat[];
@@ -721,6 +723,8 @@ export interface TransitDeparture {
   arrive_at: string;
   next: string | null;
   next_at: string | null;
+  /** The next one's line, where it is another on the same tracks: "Silver Line". Absent from an older API. */
+  next_line?: string | null;
   /** Time to spare at the stop, as planned. */
   spare_s: number;
   /** Under 5 minutes to spare: a countdown is shown. */
@@ -1075,7 +1079,7 @@ export interface TrailBlazeSpan {
 export interface RoadHazardSpan {
   from_m: number;
   to_m: number;
-  kinds: ("cobbles" | "rails" | "atv")[];
+  kinds: ("cobbles" | "rails" | "atv" | "ferry")[];
   road: string;
   /** One plain sentence, US units first with the metric once. */
   text: string;
@@ -1218,7 +1222,7 @@ export interface RouteResponse {
    */
   provisional?: boolean;
   /**
-   * Planned on the phone with no signal (lib/offlinePlan.ts), never by the API: Go shows it as an "Offline route" and
+   * Planned on the phone with no signal (lib/offlinePlan.ts), never by the API: Go shows it as "Fallback mode" and
    * asks the planner again once there is a signal; a ride on it is planned again on the server as the signal returns.
    */
   offline?: boolean;
@@ -1863,7 +1867,7 @@ export function withTimeLimit<T>(
 }
 
 /** What the rider is told when a route request did not get through, or was given up on. */
-function unreached(): RouteError {
+export function unreached(): RouteError {
   return {
     kind: "network",
     status: 0,
@@ -1905,6 +1909,8 @@ export interface RouteRequestOptions {
   mtbDone?: boolean;
   /** Own bike + transit: no trip that parks the bike (`keep_bike`), on the next leg of a trip with stops. */
   keepBike?: boolean;
+  /** The next leg of a trip with stops: how many of the plan's stops are reached, so the next is named by its number there (`stops_done`). */
+  stopsDone?: number;
   /** Settings' Avoid stairs (lib/avoidStairs.ts); unset, as this device keeps it. Sent on Bikeshare and transit only. */
   avoidStairs?: boolean;
   /** Run's pace in mph (lib/runPace.ts); absent, the one kept on this device. */
@@ -1948,6 +1954,7 @@ export function routeRequestBody(points: readonly LonLat[], preset: PresetId, op
     // A ride's re-plan takes the first route only, so the API does not look for others to choose from.
     ...(options.routeOnly ? { candidates: false } : {}),
     ...(options.keepBike ? { keep_bike: true } : {}),
+    ...(options.stopsDone ? { stops_done: options.stopsDone } : {}),
     // An opened file's line, followed rather than planned through its points.
     ...(options.follow && options.follow.length >= 2 && !twoPointsOnly(preset)
       ? { follow: encodePolyline6(options.follow), ...(options.followExact ? { follow_exact: true } : {}) }
@@ -2009,10 +2016,13 @@ export function requestRoute(
 /** Whether the planner was busy, failed or was not reached: it did not look, so this is never "there is none". */
 export const unanswered = (error: Pick<RouteError, "status">): boolean => error.status === 0 || error.status === 429 || error.status >= 500;
 
-/** A request in the background: a busy planner is asked once more, after its own Retry-After, while `live`. */
-export async function askTwice(ask: () => Promise<RouteResult>, live: () => boolean = () => true): Promise<RouteResult> {
+/** Whether an answer with no JSON of ours is another's page: a Wi-Fi sign-in, a firewall. */
+export const notOurs = (status: number, body: unknown): boolean => body === null && status < 500 && status !== 401 && status !== 429;
+
+/** A request in the background: a busy planner is asked once more, after its own Retry-After (up to `mostS`), while `live`. */
+export async function askTwice(ask: () => Promise<RouteResult>, live: () => boolean = () => true, mostS = Infinity): Promise<RouteResult> {
   const first = await ask();
-  if (first.ok || !unanswered(first.error) || first.error.retryAfterS === undefined || first.error.noAutoResend) return first;
+  if (first.ok || !unanswered(first.error) || first.error.retryAfterS === undefined || first.error.retryAfterS > mostS || first.error.noAutoResend) return first;
   const waitMs = Math.max(1, first.error.retryAfterS) * 1000;
   await new Promise((resolve) => setTimeout(resolve, waitMs));
   return live() ? ask() : first;
@@ -2025,6 +2035,7 @@ async function sendRoute(
   signal: AbortSignal,
 ): Promise<RouteResult> {
   const fetchImpl: FetchLike = options.fetchImpl ?? ((url, init) => fetch(url, init));
+  const askedAt = Date.now();
   let response: Response;
   try {
     response = await fetchImpl("/api/route", {
@@ -2055,12 +2066,17 @@ async function sendRoute(
   if (response.ok && looksLikeRoute(body)) {
     // The server's sentences in the rider's units order (metric mode, lib/units.ts).
     const route = unitsFirstDeep(body);
-    // A departure's countdown runs from this moment by the phone's clock, not the server's (review TB-6).
-    if (route.transit?.departure) noteArrived(route.transit.departure, Date.now());
+    // A departure's countdown runs from this moment by the phone's clock, not the server's (review TB-6); a trip planned
+    // to leave later (Plan's Leave at) has it run from then.
+    if (route.transit?.departure && !options.dials?.startAt) noteArrived(route.transit.departure, Date.now(), askedAt);
     const later = route.calm_search?.later;
     if (later && options.planId) laterPlans.set(later, options.planId);
     return { ok: true, route };
   }
+  // Not the planner's answer: cut off part way, or another's page (a Wi-Fi sign-in, a firewall). Not a 401, 429 or 5xx,
+  // which our own web server words for it.
+  if (notOurs(response.status, body)) return { ok: false, error: unreached() };
+  if (response.status === 511) return { ok: false, error: unreached() };
   const status = response.ok ? 500 : response.status;
   const error = describeError(status, body, response.headers.get("Retry-After"));
   // A confirmed long plan can be refused because a long ride is already

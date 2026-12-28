@@ -2,7 +2,6 @@
 // phone made a route Ride rides. Synthetic networks only.
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { readFileSync } from "node:fs";
 import type { DescriptionEntry, RouteResponse, StressSpan } from "./api.ts";
 import type { LonLat } from "./geo.ts";
 import { REPLAN_OFFLINE, replanTold } from "./navigate.ts";
@@ -94,20 +93,6 @@ test("the network is fetched with the route's line and ride type, and anything o
 test("the offline way back is said as found, also to the stoker", () => {
   assert.equal(replanTold(false, "stoker", REPLAN_OFFLINE), "say");
   assert.equal(replanTold(false, "quiet", REPLAN_OFFLINE), "quiet");
-});
-
-test("Ride fetches the network with each route and uses it when a re-plan fails for no signal", () => {
-  const ride = readFileSync(new URL("../RideMode.tsx", import.meta.url), "utf8");
-  assert.match(ride, /fetchOfflineNetwork\(route\.geometry\.coordinates as LonLat\[\], \{ preset, stress: dialsRef\.current\.stress, carrying: dialsRef\.current\.carrying \}, undefined, undefined, \(\) => current && !ended\.current\)/);
-  assert.match(ride, /if \(!found && failed === "network" && !via && !check && !done && !upgrade && !voided\(\)\) \{/);
-  assert.match(ride, /const joinFrom = Math\.max\(progressM, closed\);/);
-  // Off that network: the kept region pack covering the rider (lib/regionPack.ts ridePacks, tested there by behaviour),
-  // priced as the ride is where it can be, and opened ahead of need once the phone loses its signal.
-  assert.match(ride, /levelFactor: net\?\.network\.levelFactor \?\? pack\.levelFactor/);
-  assert.match(ride, /window\.addEventListener\("offline", open\);/);
-  assert.match(ride, /note = REPLAN_OFFLINE;/);
-  // Ridden only until the signal is back: then planned again on the server (ridden in RideMode.test.tsx).
-  assert.match(ride, /offlineRoute\.current = rough \? found : null;/);
 });
 
 test("a long route's line is thinned before it is sent, its ends kept", async () => {

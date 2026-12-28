@@ -774,7 +774,6 @@ if [ "$update_data" = 1 ]; then
 		[ "$t" != core_junctionallway ] || names="(${t}[ _]|core_jallway_)"
 		grep -E "^[0-9]+; [0-9]+ [0-9]+ [A-Z][A-Z ]* public $names" "$toc" >>"$use_junctions" || true
 	done
-	rm -f "$toc"
 	grep -q "TABLE DATA $live_schema " "$use" || { rm -f "$use"; die "the dump has no $live_schema data to update from"; }
 	grep -qx override <<<"$(blanked_tables)" || { rm -f "$use"; die "the bundle has no override data (db/blanked/override.copy)"; }
 
@@ -797,7 +796,11 @@ if [ "$update_data" = 1 ]; then
 		to_stage+=(junction_next)
 		cat "$use_junctions" >>"$use"
 	fi
-	rm -f "$use_junctions"
+	# In the dump's own order: it is piped into pg_restore, which can only read forward.
+	inorder=$(mktemp)
+	grep -xFf "$use" "$toc" >"$inorder" || true
+	mv "$inorder" "$use"
+	rm -f "$use_junctions" "$toc"
 	if [ ${#to_stage[@]} = 0 ]; then
 		rm -f "$use"
 	else

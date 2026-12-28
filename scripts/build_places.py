@@ -299,6 +299,11 @@ def ghost_bike(osm: str, tags: dict[str, str], lon: float, lat: float) -> GhostB
     return GhostBike(osm, round(lon, 5), round(lat, 5), person_on(tags))
 
 
+def is_dc_boundary_stone(tags: dict[str, str]) -> bool:
+    """One of DC's 40 boundary stones, which the map already has (lib/boundaryStones.ts)."""
+    return "Boundary Marker of the Original District of Columbia" in tags.get("name", "")
+
+
 def _historic(tags: dict[str, str]) -> bool:
     kind = tags.get("historic")
     if kind == "memorial" and tags.get("memorial") in SMALL_MEMORIALS:
@@ -329,7 +334,7 @@ def _drink(tags: dict[str, str]) -> bool:
 
 def category_of(tags: dict[str, str]) -> str | None:
     """The place's category (a CATEGORIES key), or None when it is none of them."""
-    if is_ghost_bike(tags):
+    if is_ghost_bike(tags) or is_dc_boundary_stone(tags):
         return None
     tourism = tags.get("tourism")
     if tourism in ("museum", "gallery"):
