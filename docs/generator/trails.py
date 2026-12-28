@@ -168,7 +168,8 @@ LTS 4 and Avoid are the two busiest levels (see <a href="/about/stress.html#leve
 
 <p>Start and end in one place with no stop between, and it adds no climb routes: they would only go up
 a climb and back down.</p>
-<p>For a hilly loop in Plan, place only the start, type a distance under <strong>Loop by distance</strong> and press
+<p>For a hilly loop in Plan, keep Loop on and the hills slider right of the middle, place only the start, type a
+distance under <strong>Loop by distance</strong> and press
 <strong>Find loops</strong>. It links the climbs that add the most height for that distance, by different roads
 between them where there are any. It leaves out busy climbs, and a tenth of a mile [160 m] of LTS 4, Avoid or
 repeated road must add about 50 ft [16 m] of climbing, and each turn at least about 10 ft [3 m] (our defaults, not measured).</p>

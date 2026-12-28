@@ -227,7 +227,7 @@ class TestPage:
             assert claim in text, claim
         assert "Map tile requests show which area" not in text
         assert "done list" not in text and "e-mail" not in text
-        assert privacy_policy.LAST_UPDATED == ("2026-12-27", "December 27, 2026")
+        assert privacy_policy.LAST_UPDATED == ("2026-12-28", "December 28, 2026")
 
     def test_paragraphs_are_short(self) -> None:
         # Plain and concise: every paragraph and list item outside a details box is short.
