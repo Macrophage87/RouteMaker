@@ -1,32 +1,42 @@
 /**
- * Go with no signal (Stephen, 2026-12-03, the brainstorm's item 7: "Definitely like 7"): with a map for no signal kept
+ * Go with no signal, or with the planner out (lib/plannerOut.ts) (Stephen, 2026-12-03, the brainstorm's item 7: "Definitely like 7"): with a fallback map kept
  * on the phone (lib/regionPack.ts), a new route is planned on the phone when the planner cannot be reached, over the
- * kept maps' road network (lib/offlineRouter.ts offlineRoute), and shown as an "Offline route". It is never offered
+ * kept maps' road network (lib/offlineRouter.ts offlineRoute), and shown as "Fallback mode". It is never offered
  * while the planner answers: the phone's router has no junction prices, signal waits, turn prices or closures, so it is
  * rougher than the server's. Go asks the server again, quietly, once there is a signal, and the server's route replaces
  * it; a ride on it is planned again on the server as the signal comes back (RideMode's rough way back).
  *
- * No new control: Go behaves as it does with a signal, and one line says the route is the phone's.
+ * No new control: Go behaves as it does with a signal, and one line, there for as long as it is so, says "Fallback mode".
  *
  * Privacy: map data only. The plan's points stay on the phone; nothing is kept or sent.
  */
-import type { DescriptionEntry, RouteResponse, StressSpan } from "./api.ts";
+import { unanswered, type DescriptionEntry, type RouteResponse, type RouteResult, type StressSpan } from "./api.ts";
 import type { Dials } from "./dials.ts";
 import { offersStopsAndTurns, startDials } from "./dials.ts";
 import type { LonLat } from "./geo.ts";
 import { t } from "./i18n.ts";
 import { offlineRoute, type CorridorGraph, type OfflinePath } from "./offlineRouter.ts";
 import { OFFLINE_SPEED_MPS, OFFLINE_UNPAVED_FACTOR, OFFLINE_WALK_MPS, stressSpansOf, stretchesOf } from "./offlineWayBack.ts";
+import { plannerOut, plannerReachable } from "./plannerOut.ts";
 import type { PresetId } from "./presets.ts";
 import { groundKey, groundsForPlan, openedGround, type Ground, type OpenedPack } from "./openPacks.ts";
 import { indexedDbStore, keptPacks, type PackStore } from "./regionPack.ts";
 import type { StressMetres } from "./stressBar.ts";
 
-/** The one line Go shows with a route planned on the phone. */
-export const OFFLINE_ROUTE_SAID = t("Offline route, planned on this phone. It does not know closures or traffic lights; it is planned again when there is a signal.");
+/** What Go shows after "Fallback mode" for as long as a route planned on the phone is on screen. */
+export const OFFLINE_ROUTE_SAID = t("Planned on this phone, without closures or traffic lights. Checking every few minutes to switch back.");
+/** The same, said as it comes on. */
+export const FALLBACK_ROUTE_NOTICE = `${t("Fallback mode.")} ${OFFLINE_ROUTE_SAID}`;
 
-/** While an offline route is shown, the planner is asked again this often (our default, unmeasured), and when the phone says it is back online. */
+/**
+ * While a fallback route is shown, the planner is asked again this often, and when the phone says it is back online;
+ * twice as long after each time our server answered but could not plan, up to OFFLINE_RECHECK_MOST_MS, so a planner in
+ * trouble is not pressed (our defaults, unmeasured).
+ */
 export const OFFLINE_RECHECK_MS = 60_000;
+export const OFFLINE_RECHECK_MOST_MS = 300_000;
+/** A signal that comes and goes says "online" each time: the planner is asked at most this often (our default, unmeasured). */
+export const ONLINE_GAP_MS = 5_000;
 
 /**
  * Whether a plan can be planned on the phone: a bike of the rider's own (not on foot, a run, a share bike or transit,
@@ -96,7 +106,7 @@ export function offlineRouteResponse(paths: OfflinePath[], preset: PresetId): Ro
 }
 
 /**
- * The plan's route found on the phone, over the kept maps for no signal that hold it (lib/openPacks.ts
+ * The plan's route found on the phone, over the kept fallback maps that hold it (lib/openPacks.ts
  * groundsForPlan); null where the plan is not one the phone plans (offlinePlannable), no kept maps hold it, they cannot
  * be opened, or a leg finds no way. Never throws.
  */
@@ -149,23 +159,41 @@ export function planOn(graph: CorridorGraph, levelFactor: number[], points: read
 /** For tests: forget the held network and the last route. */
 export const forgetOfflinePlan = releaseOfflinePack;
 
-/** How long the quiet check waits for the planner before calling it out of reach (our default, unmeasured). */
-export const REACH_TIMEOUT_MS = 8_000;
-
 /**
- * Whether the planner answers now (GET /healthz, never cached by the app's worker, one `SELECT 1` on the server): the
- * quiet check before an offline route is planned again, so a phone still without a signal never shows the route as
- * being planned. Never throws.
+ * While the phone's route is shown: the plan asked for again quietly (`ask`) once our server answers, every
+ * OFFLINE_RECHECK_MS and as the phone says it is back online, and `back` given its answer when the planner plans or
+ * refuses it: our server answering does not say that routing works. Returns what stops it.
  */
-export async function plannerReachable(fetcher: typeof fetch = fetch, timeoutMs: number = REACH_TIMEOUT_MS): Promise<boolean> {
-  const stop = new AbortController();
-  const timer = setTimeout(() => stop.abort(), timeoutMs);
-  try {
-    const answer = await fetcher("/healthz", { cache: "no-store", signal: stop.signal });
-    return answer.ok;
-  } catch {
-    return false;
-  } finally {
+export function watchPlanner(ask: () => Promise<RouteResult | null>, back: (answer: RouteResult) => void, reachable: () => Promise<boolean> = plannerReachable, everyMs: number = OFFLINE_RECHECK_MS): () => void {
+  let live = true;
+  let checking = false;
+  let gap = everyMs;
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  let askedAt = -Infinity;
+  const again = (inMs = gap) => {
     clearTimeout(timer);
-  }
+    if (live) timer = setTimeout(() => void check(), inMs);
+  };
+  const check = async () => {
+    if (checking) return;
+    checking = true;
+    const there = navigator.onLine !== false && (await reachable());
+    if (there) askedAt = Date.now();
+    const answer = there && live ? await ask().catch(() => null) : null;
+    checking = false;
+    if (!live) return;
+    if (answer && (answer.ok || !(unanswered(answer.error) || plannerOut(answer.error)))) {
+      gap = everyMs;
+      back(answer);
+    } else if (there) gap = Math.min(gap * 2, OFFLINE_RECHECK_MOST_MS);
+    again();
+  };
+  const onOnline = () => again(Math.max(0, askedAt + Math.min(ONLINE_GAP_MS, everyMs) - Date.now()));
+  window.addEventListener("online", onOnline);
+  again();
+  return () => {
+    live = false;
+    clearTimeout(timer);
+    window.removeEventListener("online", onOnline);
+  };
 }

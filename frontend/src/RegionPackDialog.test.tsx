@@ -1,4 +1,4 @@
-// Settings' maps for no signal with maps made of squares, as the rider sees and presses it: the map picks, the card under
+// Settings' fallback maps with maps made of squares, as the rider sees and presses it: the map picks, the card under
 // it downloads, the lists say the same. An earlier server's whole packs: RegionPackSetting.test.tsx.
 import { beforeEach, test } from "node:test";
 import assert from "node:assert/strict";

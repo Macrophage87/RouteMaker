@@ -1,7 +1,7 @@
 /**
  * The region packs for riding off grid (Stephen, 2026-11-12: "the one mile would be a default, with a whole region pack
  * an optional download. Potentially split it by subregion"): the whole road network of a riding area, downloaded in
- * Settings' Maps for no signal and kept on this device, so a ride with no signal finds its way back to the route even
+ * Settings' Fallback maps and kept on this device, so a ride with no signal finds its way back to the route even
  * beyond the mile kept with the route (lib/offlineWayBack.ts).
  *
  * Any number of maps can be kept (Stephen, 2026-11-15: "a popout where you can download one or all, and delete one or
@@ -36,10 +36,10 @@ const AREAS_KEY = "routemaker.regionPackAreas";
 
 // ---- Words (Settings > Riding; Go and Ride's 20 languages) ----------------------------------------------------------
 
-export const PACK_LABEL = t("Map for no signal");
+export const PACK_LABEL = t("Fallback map");
 export const PACK_HELP = [
   t("Download areas, long routes, or maps along your rides."),
-  t("With no signal, they find the way back to your route and plan new ones."),
+  t("If the network or our server fails, they find your way back and plan new routes."),
   t("They update when the map does."),
 ];
 export const PACK_MANAGE = t("Manage");

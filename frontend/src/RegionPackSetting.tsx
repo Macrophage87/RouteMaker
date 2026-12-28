@@ -26,7 +26,7 @@ const RegionPackDialog = later(() =>
 );
 
 /**
- * Settings > Riding's maps for no signal (lib/regionPack.ts): one line that says what is on this phone, and Manage, which
+ * Settings > Riding's fallback maps (lib/regionPack.ts): one line that says what is on this phone, and Manage, which
  * opens the popout (Stephen, 2026-11-15: "Radio buttons don't make sense here. We should instead have a popout where you
  * can download one or all, and delete one or all from your phone to save space. It should tell you what's on it"). A
  * kept area whose map has since been rebuilt is downloaded again while Settings is open on Wi-Fi, and in the
