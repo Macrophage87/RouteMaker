@@ -70,8 +70,8 @@ const css = src("../styles.css");
 // ---- the Ride line ----------------------------------------------------------
 
 test("the Ride line: the mockup's words for an Everyday ride, ride type first", () => {
-  assert.equal(rideSummary("default", startDials("default")), "Everyday · quiet streets · hills up to 8% · now");
-  assert.equal(rideSummarySpoken("default", startDials("default")), "Everyday, quiet streets, hills up to 8%, now");
+  assert.equal(rideSummary("default", startDials("default")), "Everyday · quiet streets · hills up to 6% · now");
+  assert.equal(rideSummarySpoken("default", startDials("default")), "Everyday, quiet streets, hills up to 6%, now");
 });
 
 test("the Ride line follows the sliders, the ride time, the loop and gravel; and names a moved ride Custom", () => {
@@ -124,8 +124,8 @@ test("the Ride line says a set target distance, miles first, after when (312's o
   assert.equal(targetShort(undefined), null);
   assert.equal(targetShort(32187), "about 20.0 mi (32.2 km)");
   const dials: Dials = { ...startDials("default"), targetDistanceM: 32187, loop: true };
-  assert.equal(rideSummary("default", dials), "Everyday · quiet streets · hills up to 8% · now · about 20.0 mi (32.2 km) · loop");
-  assert.equal(rideSummarySpoken("default", dials), "Everyday, quiet streets, hills up to 8%, now, about 20.0 mi (32.2 km), loop");
+  assert.equal(rideSummary("default", dials), "Everyday · quiet streets · hills up to 6% · now · about 20.0 mi (32.2 km) · loop");
+  assert.equal(rideSummarySpoken("default", dials), "Everyday, quiet streets, hills up to 6%, now, about 20.0 mi (32.2 km), loop");
 });
 
 test("the Ride line never carries the rider and bike weight (313-314): not a figure, not the dial", () => {
@@ -169,8 +169,8 @@ test("App puts the ride type's button first and every dial behind the Ride setti
   // The ride type's button, and Go's Ride sheet without it (typeCard false), are rendered in RideTypePicker.test.tsx.
   // The line holding the dials, popup or not, is rendered in RideSettingsPopout.test.tsx (RideSection).
   assert.match(src("../App.tsx"), /typeCard: mode !== "go",/);
-  assert.equal(settingsSummary("default", startDials("default")), "quiet streets · hills up to 8% · now");
-  assert.equal(settingsSummarySpoken("default", startDials("default")), "quiet streets, hills up to 8%, now");
+  assert.equal(settingsSummary("default", startDials("default")), "quiet streets · hills up to 6% · now");
+  assert.equal(settingsSummarySpoken("default", startDials("default")), "quiet streets, hills up to 6%, now");
   const dials = src("../DialsPanel.tsx");
   const at = (text: string) => {
     const i = dials.indexOf(text);

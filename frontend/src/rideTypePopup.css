@@ -491,3 +491,27 @@ dialog#sheet-ride:modal > .sheet-header,
     border: 3px solid Highlight;
   }
 }
+
+/* What a ride type rides on: a picture and its name each. */
+.ride-ways {
+  margin-bottom: 12px;
+}
+
+.ride-ways ul {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 14px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.ride-ways li {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.ride-ways .hint {
+  margin: 6px 0 0;
+}

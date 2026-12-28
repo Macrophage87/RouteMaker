@@ -703,6 +703,7 @@ class TestMakeItALoop:
         a, b = list(VERTICES[0]), list(VERTICES[-1])
         return {"points": [a, b], "preset": "default", **extra}
 
+    @pytest.mark.usefixtures("everyday_at_the_middle")
     def test_the_toggle_plans_there_and_back_to_the_start(self, client, segments, router) -> None:
         fake = router(self.loop_router())
         response = post(client, self.body(loop=True))
@@ -727,6 +728,7 @@ class TestMakeItALoop:
         body = post(client, self.body()).json()
         assert body["dials"]["loop"] is False and body["loop"] is None
 
+    @pytest.mark.usefixtures("everyday_at_the_middle")
     def test_an_unavoidable_there_and_back_is_an_out_and_back_and_says_so(
         self, client, segments, router
     ) -> None:
@@ -736,6 +738,7 @@ class TestMakeItALoop:
         assert loop["fallback"] == "out_and_back"
         assert loop["overlap_pct"] == 100.0 and loop["shared_m"] == loop["return_m"]
 
+    @pytest.mark.usefixtures("everyday_at_the_middle")
     def test_out_and_back_comes_back_the_same_way_on_purpose(
         self, client, segments, router
     ) -> None:
@@ -754,6 +757,7 @@ class TestMakeItALoop:
         body = post(client, self.body(out_and_back=True)).json()
         assert body["loop"] is None and body["dials"]["out_and_back"] is False
 
+    @pytest.mark.usefixtures("everyday_at_the_middle")
     def test_a_loop_without_out_and_back_still_avoids_the_way_out(
         self, client, segments, router
     ) -> None:
