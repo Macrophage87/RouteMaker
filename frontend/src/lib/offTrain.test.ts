@@ -2,7 +2,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import type { LonLat } from "./geo.ts";
-import { CLEAR_TRACK_M, OFF_TRAIN_START, clearOfTrack, offForSure, offRule, offTrainStep, type OffTrain } from "./offTrain.ts";
+import { CLEAR_TRACK_M, OFF_TRAIN_START, clearOfTrack, offForSure, offRule, offStep, offTrainStep, type OffTrain } from "./offTrain.ts";
 
 const north = (m: number): LonLat => [-77.0, 38.9 + m / 111_195];
 /** Fixes each `everyS` for `forS` at `speedMs`; when the ride may start (seconds), or null. */
@@ -111,7 +111,7 @@ function offBus(path: [number, number, number, number?][], says = true, everyS =
     s += 1;
     if (s % everyS > 0) return;
     const fix = { point: place(east, north_), accuracyM, speedMs: says ? speedMs : null, headingDeg: null, at: s * 1000 };
-    state = offTrainStep(state, fix, true, offRule(leg, fix, state));
+    state = offStep(leg, state, fix, true);
     if (state.off) offered ??= s;
     if (offForSure(leg, state)) sure ??= s;
   };
@@ -150,7 +150,7 @@ test("off a bus between tall buildings, on rough fixes: as soon", () => {
   assert.ok(sure !== null && sure <= 75, `${sure}`);
 });
 
-test("a bus that never halts at the stop: no ride by itself, there or at a halt farther on; it is offered after a minute at a rider's pace", () => {
+test("a bus that never halts at the stop: no ride by itself, there or at a halt farther on; it is offered after a minute at a rider's pace. Let off short of it, the ride begins", () => {
   for (const says of [true, false]) {
     for (const speedMs of [7.5, 11]) {
       const { sure, offered, halted } = offBus([[400, 0, speedMs, 30], [900, 0, speedMs, 70]], says);
@@ -159,13 +159,30 @@ test("a bus that never halts at the stop: no ride by itself, there or at a halt 
       if (says) assert.ok(offered !== null && offered >= 1300 / speedMs + 30 + 55, `${offered}`);
     }
   }
-  // Let off well short of it, riding past: offered, not begun.
-  const short = offBus([[-60, 0, 10, 28], [600, 0, 4.9]]);
-  assert.equal(short.sure, null);
-  assert.ok(short.offered !== null);
-  assert.equal(short.halted, undefined);
-  // Let off just short of it: begun, once well past.
-  assert.ok(offBus([[-24, 0, 10, 28], [600, 0, 4.9]]).sure !== null);
+  // Let off short of it, or well short, and riding past it at their own pace: begun, once some way past.
+  for (const m of [24, 60, 100, 300]) {
+    const { sure } = offBus([[-m, 0, 10, 28], [600, 0, 4.9]]);
+    const byS = (400 - m) / 10 + 28 + m / 4.9;
+    assert.ok(sure !== null && sure > byS + 5 && sure < byS + 15, `${m} m short: ${sure}, by the stop at ${byS}`);
+  }
+});
+
+test("a bus held at a light by its stop, or creeping on round to it: nobody is off it till it has halted there", () => {
+  for (const says of [true, false]) {
+    for (const [name, atS, path] of [
+      ["a light 25 m short, 40 s", 82, [[-25, 0, 10, 40], [0, 0, 4, 60]]],
+      ["a light 20 m past, 20 s, and round", 111, [[20, 25, 7, 20], [50, 25, 4], [55, -10, 4], [30, -15, 4], [0, 0, 4, 60]]],
+      ["a light 100 m short, then traffic at 9 mph", 75, [[-100, 0, 10, 20], [0, 0, 4, 60]]],
+    ] as [string, number, [number, number, number, number?][]][]) {
+      const { sure } = offBus(path, says);
+      assert.ok(sure !== null && sure >= atS + 10 && sure <= atS + 40, `${name}, ${says ? "" : "no "}speeds: ${sure}, at the stop ${atS}`);
+    }
+  }
+});
+
+test("off a bus and away at once: begun as they set off, not after half a minute", () => {
+  const { sure } = offBus([[0, 0, 10, 8], [0, 400, 4.9]]);
+  assert.ok(sure !== null && sure <= 40 + 8 + 12, `${sure}`);
 });
 
 test("a bus still braking a few metres before its stop has not gone by it", () => {

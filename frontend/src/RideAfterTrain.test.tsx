@@ -394,21 +394,36 @@ test("a bus that goes by the rider's stop without a halt starts no ride, however
   }
 });
 
-test("let off a bus well short of its stop: Ride the rest, never by itself, and pressed with no signal it is asked again as that returns", async () => {
+test("let off a bus well short of its stop: the ride begins once the rider is some way past it, and with no signal it is asked again as that returns", async () => {
   const r = await trainRide({ mode: "bus", rest: [{ said: "Can't reach the planner.", retry: true }] });
-  const press = () => r.screen.all("button", /Ride the rest/)[0];
   try {
     await r.go(spot(-2900), spot(-70), 11);
     for (let s = 0; s < 28; s += 1) await r.fix(spot(-70), 0);
-    await r.go(spot(-70), spot(330), 4.9);
-    assert.equal(r.rests.length, 0);
-    assert.ok(!r.said.some((text) => text.startsWith("You may have passed")), r.said.join(" | "));
-    await act(async () => press().click());
-    await r.settle();
+    assert.equal(r.rests.length, 0, "it may be a light");
+    await r.go(spot(-70), spot(100), 4.9);
     assert.equal(r.rests.length, 1);
+    assert.ok(!r.said.some((text) => text.startsWith("You may have passed")), r.said.join(" | "));
+    await r.settle();
+    assert.ok(r.screen.button("Ride the rest"), "the button stays");
     await act(async () => void window.dispatchEvent(new Event("online")));
-    await r.go(spot(330), spot(345), 4.9);
+    await r.go(spot(100), spot(115), 4.9);
     assert.equal(r.rests.length, 2);
+  } finally {
+    await r.done();
+  }
+});
+
+test("a bus held at a light short of the rider's stop: its own words and card till it has halted there, no ride begun on it", async () => {
+  const r = await trainRide({ mode: "bus" });
+  try {
+    await r.go(spot(-2900), spot(-28), 11);
+    for (let s = 0; s < 40; s += 1) await r.fix(spot(-28), 0);
+    await r.go(spot(-28), spot(0), 4);
+    assert.equal(r.rests.length, 0, "aboard");
+    assert.match(r.screen.container.querySelector(".cue-card")?.textContent ?? "", /Get off here: Penn\./);
+    await r.go(spot(0), spot(0, 6), 1);
+    await r.go(spot(0, 6), spot(0, 90), 4.9);
+    assert.equal(r.rests.length, 1, "off and away: at once");
   } finally {
     await r.done();
   }

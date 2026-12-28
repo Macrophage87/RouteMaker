@@ -334,7 +334,7 @@ import { STATION_QUIET_MS, gettingOff, missedNow, missedSaid, onwardFrom, gpsQui
 import type { OnwardPart, OnwardState } from "./lib/onward.ts";
 import { arrivalLongPast, awayFromLine, nextStopNow, startsPastTrains, quietly, stationOfParts, stationQuietStart, stationQuietStep, type FromStation } from "./lib/stationQuiet.ts";
 import { carriesOn, trainArrivesAt } from "./lib/carryOn.ts";
-import { OFF_ROUGH_MS, OFF_TRAIN_START, TRAIN_SPEED_MS, clearOfTrack, offForSure, offRule, offTrainStep, type OffTrain } from "./lib/offTrain.ts";
+import { OFF_ROUGH_MS, OFF_TRAIN_START, TRAIN_SPEED_MS, clearOfTrack, offForSure, offStep, offTrainStep, type OffTrain } from "./lib/offTrain.ts";
 import { lowPowerOnBoard, onBoardPath, STALE_MS, type OnBoardPath } from "./lib/onBoard.ts";
 import { offLeg } from "./lib/onBoardStep.ts";
 import { BOARDING_MS, TRIP_CHECK_MS } from "./lib/tripCheck.ts";
@@ -2860,8 +2860,7 @@ export function RideMode({
         // Away from the stop, or from every train and bus still to come (not taken): off them by a rider's pace for longer.
         const early = onwardRef.current.clearSince != null && onwardParts[onwardRef.current.index]?.kind === "transit";
         const away = trainBehind || early || offTrainRef.current.off || trains.every((p) => offLeg(p.leg, fix.point));
-        const rule = near ? offRule(train.leg, fix, offTrainRef.current) : { most: TRAIN_SPEED_MS, forMs: OFF_ROUGH_MS };
-        offTrainRef.current = offTrainStep(offTrainRef.current, fix, near || away, rule);
+        offTrainRef.current = offStep(train.leg, offTrainRef.current, fix, near, away);
         offSureRef.current = offForSure(train.leg, offTrainRef.current);
         setOffTrain(offSureRef.current);
         const bus = onwardRef.current.board?.boardedAt != null ? onwardParts[onwardRef.current.index] : null;

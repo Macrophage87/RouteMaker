@@ -8,7 +8,7 @@ import { t } from "./i18n.ts";
 import { ARRIVED_SAID, inSentence, offThreshold, OFF_SURE_M, POOR_FIX_M, snap, type RideEvent, type RideFix, type Verbosity } from "./navigate.ts";
 import { onBoardWhere, takeBikeOffRack, AT_STOP_M, ROUGH_FIX_M, STALE_MS, type OnBoardLeg } from "./onBoard.ts";
 import { aheadOnLeg, beyondLeg, offLeg, onBoardStart, pastBoarding, onBoardStep } from "./onBoardStep.ts";
-import { clearOfTrack, OFF_BUS_MS, OFF_TRAIN_START, offRule, offTrainStep, PAST_STOP_SPEED_MS, SPEED_OVER_MS, TRAIN_SPEED_MS } from "./offTrain.ts";
+import { clearOfTrack, OFF_BUS_MS, OFF_TRAIN_START, offStep, PAST_STOP_SPEED_MS, SPEED_OVER_MS, TRAIN_SPEED_MS } from "./offTrain.ts";
 import { CARRIED_SPEED_MS } from "./stationQuiet.ts";
 import { nextWalkTurn, walkAhead, walkStart, walkStep, walkTurnLine } from "./walkCues.ts";
 import { formatDistance, spokenDistance } from "./format.ts";
@@ -253,8 +253,8 @@ function followPart(
     if (parts[state.index - 1]?.kind === "transit" && !state.walk?.goodFix && (fix?.speedMs ?? 0) > TRAIN_SPEED_MS) return { state: { ...state, since: now, getOffAt: now }, events: [], said: [] };
     const last = parts[state.index - 1];
     if (last?.kind === "transit" && last.leg.bus && !state.walk?.goodFix && fix && fix.accuracyM <= POOR_FIX_M) {
-      const off = offTrainStep(state.off ?? OFF_TRAIN_START, fix, true, offRule(last.leg, fix, state.off));
-      if (!off.off) return { state: { ...state, since: off.run?.since ?? now, off }, events: [], said: [] };
+      const off = offStep(last.leg, state.off ?? OFF_TRAIN_START, fix, true);
+      if (!off.off) return { state: { ...state, since: off.slow?.at ?? now, off }, events: [], said: [] };
     }
     // From a train to a bus, not yet seen up on the street: a rough fix may be from the platform, or the next station's. One away
     // from the stop keeps the walk going (its time counts on from there), and none ends it before its planned time.
