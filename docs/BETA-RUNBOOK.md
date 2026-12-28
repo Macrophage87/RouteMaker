@@ -1912,6 +1912,14 @@ the prompt waits (it is not echoed):
 ( umask 077; RM_STATE="$RM_STATE" bash -c 'mkdir -p "$RM_STATE/github" && read -rs -p "Paste the token, then press Enter: " t && [ -n "$t" ] && cd "$RM_STATE/github" && rm -f token.new && printf "%s\n" "$t" >token.new && mv token.new data-release-token && echo " PASSED: token saved" || echo " FAILED: nothing saved"' )
 ```
 
+The folder the export is written to, once, as the beta's login user (`$RM_DATA` is root's, so the
+agent cannot make it; without it every data release fails, as on 2026-12-27):
+
+```sh
+. "$HOME/routemaker-beta-state/vars.sh"
+rm_absent "$RM_DATA/exports" && sudo install -d -m 755 -o "$(id -un)" -g "$(id -gn)" "$RM_DATA/exports"
+```
+
 Without `changelog-channel` the agent falls back to the old release webhook
 (`alert.sh release-notes`, `$RM_STATE/release-webhook`) while one is stored; with neither, nothing
 is posted there, and the alerts channel is unchanged. Once the bot posts, the old webhook can be
