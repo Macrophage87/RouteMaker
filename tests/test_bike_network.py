@@ -322,9 +322,7 @@ class TestStreetStrays:
     def test_the_command_waits_for_a_rebuild(self, segment_schemas, monkeypatch) -> None:
         _, staging = segment_schemas
         insert(staging, 1, (0, 0), (2, 0))
-        monkeypatch.setattr(
-            "core.management.commands.mark_stray_bits.jobs_in_flight", lambda _: [1]
-        )
+        monkeypatch.setattr("core.management.commands.mark_stray_bits.rebuilds_going", lambda: [1])
         with pytest.raises(CommandError, match="FAILED: a rebuild"):
             call_command("mark_stray_bits")
         assert found(staging, "stray_zoom") == {1: 0}

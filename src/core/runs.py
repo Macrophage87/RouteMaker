@@ -630,12 +630,31 @@ def jobs_in_flight(
 
     `exclude_id` is for a caller that is itself one of the jobs being counted.
     """
+    from django.db.models import Max
     from procrastinate.contrib.django.models import ProcrastinateJob
 
     jobs = ProcrastinateJob.objects.filter(task_name=task_name, status__in=list(statuses))
     if exclude_id is not None:
         jobs = jobs.exclude(id=exclude_id)
-    return list(jobs.order_by("id"))
+    return list(jobs.annotate(last_event_at=Max("procrastinateevent__at")).order_by("id"))
+
+
+# A queued rebuild nothing picked up in this long will not start by itself: a rebuild worker takes
+# one within seconds, and only another rebuild, itself `doing`, keeps it waiting. Our default.
+NEVER_STARTED_AFTER = timedelta(days=1)
+
+
+def rebuilds_going(now=None) -> list:
+    """The rebuilds running or about to, oldest first: not one queued long ago that no worker took
+    (the beta has no rebuild worker; job 6665 stood `todo` there and refused every spot fix)."""
+    now = now or timezone.now()
+    return [
+        job
+        for job in jobs_in_flight("weekly_rebuild")
+        if job.status != "todo"
+        or job.last_event_at is None
+        or now - job.last_event_at < NEVER_STARTED_AFTER
+    ]
 
 
 # How long a job may sit in `doing` before it is wedged rather than slow, per
