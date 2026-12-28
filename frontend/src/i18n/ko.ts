@@ -1375,7 +1375,7 @@ export const CATALOG: Readonly<Record<string, string>> = {
   "rails in the road": "노면 선로",
   "shared with ATVs and dirt bikes": "ATV 및 오프로드 오토바이와 공용",
   "ferry": "페리",
-  "Check its times, fare and bike rules.": "운항 시간, 요금, 자전거 규정을 확인하세요.",
+  "Check times, fare and bike rules.": "운항 시간, 요금, 자전거 규정을 확인하세요.",
   "{what} on {road}": "{road}의 {what}",
   "This route rides 1 known hazard: {names}. The directions list it.": "이 경로는 알려진 위험 1곳을 지납니다: {names}. 안내에서 알려 드립니다.",
   "This route rides {n} known hazards: {names}. The directions list them.": "이 경로는 알려진 위험 {n}곳을 지납니다: {names}. 안내에서 하나씩 알려 드립니다.",

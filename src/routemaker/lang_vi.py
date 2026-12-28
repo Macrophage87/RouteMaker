@@ -89,7 +89,7 @@ CATALOG: dict[str, str] = {
     "Rails in the road": "Đường ray trên mặt đường",
     "Shared with ATVs and dirt bikes": "Dùng chung với xe ATV và xe máy địa hình",
     "Ferry": "Phà",
-    "check its times, fare and bike rules": "hãy xem giờ chạy, giá vé và quy định về xe đạp",
+    "check times, fare and bike rules": "hãy xem giờ chạy, giá vé và quy định về xe đạp",
     "a trail permit may be required": "có thể cần giấy phép đường mòn",
     "bumpy, and slippery when wet": "xóc, và trơn khi ướt",
     "cross them square on, a wheel can drop into the groove": "băng qua vuông góc, bánh xe có thể lọt vào rãnh",

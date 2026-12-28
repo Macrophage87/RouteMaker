@@ -81,7 +81,7 @@ export const SERVER: Readonly<Record<string, string>> = {
   "Rails in the road": "ریل در جاده",
   "Shared with ATVs and dirt bikes": "مشترک با موتورهای چهارچرخ و موتورهای کوهستان",
   "Ferry": "فری",
-  "check its times, fare and bike rules": "ساعت‌ها، کرایه و مقررات دوچرخه را بررسی کنید",
+  "check times, fare and bike rules": "ساعت‌ها، کرایه و مقررات دوچرخه را بررسی کنید",
   "a trail permit may be required": "ممکن است مجوز مسیر لازم باشد",
   "bumpy, and slippery when wet": "ناهموار، و در هوای خیس لغزنده",
   "cross them square on, a wheel can drop into the groove": "عمود بر آن‌ها عبور کنید، چرخ ممکن است در شیار بیفتد",

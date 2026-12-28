@@ -87,9 +87,12 @@ def decoded(values: list) -> list[tuple[str, ...]]:
         return [()] * len(values)
 
 
+UNNAMED = "an unnamed road"
+
+
 def road_of(piece) -> str:
     names = getattr(piece, "names", ()) or ()
-    return names[0] if names else "an unnamed road"
+    return names[0] if names else UNNAMED
 
 
 def along(leg_runs: list, pieces: list, kinds: list[tuple[str, ...]] | None = None) -> list[dict]:
@@ -119,6 +122,12 @@ def along(leg_runs: list, pieces: list, kinds: list[tuple[str, ...]] | None = No
                 continue
             road = road_of(piece)
             last = out[-1] if out else None
+            if found == (hazards.FERRY,) and last is not None and last["kinds"] == list(found):
+                # One crossing, though only some of its pieces are named.
+                if last["road"] == UNNAMED:
+                    last["road"] = road
+                elif road == UNNAMED:
+                    road = last["road"]
             if (
                 last is not None
                 and tuple(last["kinds"]) == found

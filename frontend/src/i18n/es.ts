@@ -1269,7 +1269,7 @@ export const ES: Readonly<Record<string, string>> = {
   "rails in the road": "rieles en la calle",
   "shared with ATVs and dirt bikes": "compartido con ATV y motos de tierra",
   "ferry": "ferry",
-  "Check its times, fare and bike rules.": "Consulte horarios, tarifa y reglas para bicicletas.",
+  "Check times, fare and bike rules.": "Consulte horarios, tarifa y reglas para bicicletas.",
   "restroom": "baño",
   "restrooms": "baños",
   "the map's center": "el centro del mapa",

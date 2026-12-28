@@ -89,7 +89,7 @@ CATALOG: dict[str, str] = {
     "Rails in the road": "รางบนถนน",
     "Shared with ATVs and dirt bikes": "ใช้ร่วมกับรถ ATV และรถวิบาก",
     "Ferry": "เรือเฟอร์รี",
-    "check its times, fare and bike rules": "ตรวจสอบเวลา ค่าโดยสาร และกฎเรื่องจักรยาน",
+    "check times, fare and bike rules": "ตรวจสอบเวลา ค่าโดยสาร และกฎเรื่องจักรยาน",
     "a trail permit may be required": "อาจต้องมีใบอนุญาตใช้เส้นทาง",
     "bumpy, and slippery when wet": "ขรุขระ และลื่นเมื่อเปียก",
     "cross them square on, a wheel can drop into the groove": "ข้ามแบบตั้งฉาก ล้ออาจตกลงไปในร่อง",

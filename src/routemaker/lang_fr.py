@@ -89,7 +89,7 @@ CATALOG: dict[str, str] = {
     "Rails in the road": "Rails dans la chaussée",
     "Shared with ATVs and dirt bikes": "Partagé avec des quads et des motos tout-terrain",
     "Ferry": "Ferry",
-    "check its times, fare and bike rules": "vérifiez les horaires, le tarif et les règles pour les vélos",
+    "check times, fare and bike rules": "vérifiez les horaires, le tarif et les règles pour les vélos",
     "a trail permit may be required": "un permis de sentier peut être exigé",
     "bumpy, and slippery when wet": "cahoteux, et glissants quand ils sont mouillés",
     "cross them square on, a wheel can drop into the groove": "traversez-les bien perpendiculairement, une roue peut tomber dans la rainure",

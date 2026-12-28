@@ -157,7 +157,7 @@ test("a ferry the route takes is announced and said ahead, not as a street", () 
   assert.equal(roadHazardsSaid({ road_hazards: [ferry] }), `This route rides 1 known hazard: ferry on ${road}. The directions list it.`);
   const entry = { kind: "hazard", from_m: 400, to_m: 900, from_mi: 0.25, to_mi: 0.56, street: road, tier: null, facility: null, turn: null, text: "0.4 mi", kinds: ["ferry"] } as DescriptionEntry;
   const cue = rideModel(route({ description: [entry], duration_s: 300, leg_ends: [2] })).cues.find((c) => c.source === "hazard");
-  assert.equal(cue?.rideText, `Ferry on ${road}. Check its times, fare and bike rules.`);
+  assert.equal(cue?.rideText, `Ferry on ${road}. Check times, fare and bike rules.`);
 });
 
 // A trail shared with ATVs and dirt bikes (the owner, 2026-12-24: "So maybe we could include them with a warning"):

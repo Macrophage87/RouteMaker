@@ -215,7 +215,7 @@ agent's closures in force or to come. They extend, end and list only the agent's
 <tr><th scope="row">Points</th><td>2 to 200 places, station names or coordinates. Rebalance Ride takes the start alone
 and finds the crowded dock and one that needs bikes; Walk and the transit ride types take a start, up to 3 stops and
 an end, with no via points; Bikeshare a start and an end. A town typed by name, such as "Leesburg, VA", is found ahead
-of same-named streets and shops, and with its state however far off (our default). <code>exact_points</code> ("start", "end", "vias" or a point's number)
+of same-named streets and shops; with its state, at any distance (our default). <code>exact_points</code> ("start", "end", "vias" or a point's number)
 keeps those points exactly where they are, as Plan's Exact spot box does.</td></tr>
 <tr><th scope="row">Loops</th><td>As a loop if asked, except on Bikeshare, Rebalance Ride, Mass Ride, Walk and the
 transit ride types.</td></tr>

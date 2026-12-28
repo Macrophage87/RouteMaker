@@ -81,7 +81,7 @@ export const SERVER: Readonly<Record<string, string>> = {
   "Rails in the road": "Рельсы на дороге",
   "Shared with ATVs and dirt bikes": "Общая с квадроциклами и кроссовыми мотоциклами",
   "Ferry": "Паром",
-  "check its times, fare and bike rules": "проверьте расписание, цену и правила провоза велосипедов",
+  "check times, fare and bike rules": "проверьте расписание, цену и правила провоза велосипедов",
   "a trail permit may be required": "может потребоваться разрешение на тропу",
   "bumpy, and slippery when wet": "неровно и скользко в сырую погоду",
   "cross them square on, a wheel can drop into the groove": "пересекайте их под прямым углом, колесо может застрять в желобе",

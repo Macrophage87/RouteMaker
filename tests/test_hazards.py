@@ -272,8 +272,20 @@ def test_a_ferry_the_route_takes_is_said_with_no_hazard_column():
         (found,) = route_hazards.along([(0, 3)], pieces, kinds)
         assert (found["from_m"], found["to_m"], found["kinds"]) == (500, 1600, ["ferry"])
     assert found["text"] == (
-        f"Ferry on {name}, 0.3 to 1.0 mi (0.5 to 1.6 km): check its times, fare and bike rules."
+        f"Ferry on {name}, 0.3 to 1.0 mi (0.5 to 1.6 km): check times, fare and bike rules."
     )
+
+
+def test_a_crossing_with_an_unnamed_piece_is_one_ferry():
+    from core import route_hazards
+    from core.routing import Piece
+
+    boat = [
+        Piece(n, -76.29, 36.84, 300.0, names=names, use="ferry")
+        for n, names in enumerate([(), ("Oxford Ferry",), ()])
+    ]
+    (found,) = route_hazards.along([(0, 3)], boat, [])
+    assert (found["to_m"], found["road"]) == (900, "Oxford Ferry")
 
 
 def test_a_walk_between_legs_counts_toward_the_distance():

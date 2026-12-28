@@ -1785,7 +1785,7 @@ function hazardWhat(kind: string): string {
 function hazardAdvice(kind: string): string {
   if (kind === "rails") return t("Cross them square on, a wheel can drop into the groove.");
   if (kind === "atv") return t("A trail permit may be required.");
-  if (kind === "ferry") return t("Check its times, fare and bike rules.");
+  if (kind === "ferry") return t("Check times, fare and bike rules.");
   return t("Bumpy, and slippery when wet.");
 }
 

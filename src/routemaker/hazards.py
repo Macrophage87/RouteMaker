@@ -57,7 +57,7 @@ WORDS = {
     RAILS: "Rails in the road: cross them square on, a wheel can drop into the groove",
     ATV: "Shared with ATVs and dirt bikes: a trail permit may be required",
 }
-FERRY_WORDS = "Ferry: check its times, fare and bike rules"
+FERRY_WORDS = "Ferry: check times, fare and bike rules"
 
 # Who says so: OSM's tags and lines, or the reviewed list (`fixtures/hazards/`).
 OSM_CREDIT = "OpenStreetMap"

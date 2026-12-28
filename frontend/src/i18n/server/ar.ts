@@ -81,7 +81,7 @@ export const SERVER: Readonly<Record<string, string>> = {
   "Rails in the road": "قضبان في الطريق",
   "Shared with ATVs and dirt bikes": "مشترك مع مركبات ATV والدراجات النارية للطرق الوعرة",
   "Ferry": "عبّارة",
-  "check its times, fare and bike rules": "تحقق من مواعيدها وأجرتها وقواعد الدراجات",
+  "check times, fare and bike rules": "تحقق من مواعيدها وأجرتها وقواعد الدراجات",
   "a trail permit may be required": "قد يلزم تصريح لاستخدام المسار",
   "bumpy, and slippery when wet": "وعرة، وزلقة عند البلل",
   "cross them square on, a wheel can drop into the groove": "اعبرها بزاوية قائمة، فقد تسقط العجلة في الأخدود",

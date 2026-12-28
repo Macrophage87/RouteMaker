@@ -81,7 +81,7 @@ export const SERVER: Readonly<Record<string, string>> = {
   "Rails in the road": "በመንገድ ላይ ሀዲድ",
   "Shared with ATVs and dirt bikes": "ከATV እና ከቆሻሻ መንገድ ሞተር ሳይክሎች ጋር የሚጋራ",
   "Ferry": "ፌሪ",
-  "check its times, fare and bike rules": "ሰዓቶቹን፣ ዋጋውንና የብስክሌት ደንቦቹን ያረጋግጡ",
+  "check times, fare and bike rules": "ሰዓቶቹን፣ ዋጋውንና የብስክሌት ደንቦቹን ያረጋግጡ",
   "a trail permit may be required": "የመንገድ ፈቃድ ሊያስፈልግ ይችላል",
   "bumpy, and slippery when wet": "ያንገጫግጫል፣ ሲረጥብም ያንሸራትታል",
   "cross them square on, a wheel can drop into the groove": "ቀጥ ብለው ያቋርጧቸው፣ ጎማ በሀዲዱ ጎድጓዳ ውስጥ ሊገባ ይችላል",

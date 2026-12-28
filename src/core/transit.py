@@ -678,10 +678,13 @@ class Schedule:
         """`said`, in the language in force; "" for none."""
         return " ".join(words() for words in self.said)
 
-    def note_by(self, *points: LonLat) -> str:
-        """`note`, without a system that has ended and has no stop near any of `points`: a trip
+    def note_by(self, *points: LonLat, reach_m: float = SAID_NEAR_M) -> str:
+        """`note`, without a system that has ended and has no station within `reach_m` (as far as
+        the trip looks for one) nor bus stop within `SAID_NEAR_M` of any of `points`: a trip
         inside DC said that three bus systems of Pennsylvania were not planned."""
-        said = (w for w in self.said if (by := getattr(w, "by", None)) is None or by(points))
+        said = (
+            w for w in self.said if (by := getattr(w, "by", None)) is None or by(points, reach_m)
+        )
         return " ".join(words() for words in said)
 
     def active(self, day: date) -> frozenset[int]:
@@ -1233,10 +1236,15 @@ def _without(schedule: Schedule, gone: frozenset[int], ended: frozenset[int]) ->
     return trimmed
 
 
-def _stops_by(schedule: Schedule, system: int, points: Iterable[LonLat]) -> bool:
-    """Whether `system` has a stop within `SAID_NEAR_M` of any of `points`."""
+def _stops_by(
+    schedule: Schedule, system: int, points: Iterable[LonLat], reach_m: float = SAID_NEAR_M
+) -> bool:
+    """Whether `system` has a station within `reach_m`, or a bus stop within `SAID_NEAR_M`, of any
+    of `points`."""
     return any(
-        stop.system == system for point in points for _m, stop in schedule.near(point, SAID_NEAR_M)
+        stop.system == system
+        for point in points
+        for _m, stop in schedule.near(point, reach_m, SAID_NEAR_M)
     )
 
 
@@ -2509,10 +2517,12 @@ class _Day:
                 groups.setdefault(to, []).append((deps, ride, pattern, pos, later))
 
         def ran(entries, since: float) -> bool:
-            for _deps, _ride, pattern, pos, _later in entries:
-                left = (pattern.index, pos, since)
+            for _deps, _ride, pattern, pos, later in entries:
+                # One a bike may not board has not started for this rider (`banned`).
+                off = later if pattern.system in self.bans else None
+                left = (pattern.index, pos, off, since)
                 if left not in before:
-                    trips = self.trips_from(pattern, pos, since)
+                    trips = self.trips_from(pattern, pos, since, off)
                     before[left] = bool(trips) and trips[0][0] < minute
                 if before[left]:
                     return True
@@ -2647,8 +2657,10 @@ def _hop(
         return every if every == math.inf or started(group, times, every) else math.inf
 
     def started(group, times, every: float) -> bool:
-        # One within half an interval is caught in the wait counted.
-        return times[0] - minute <= every / 2.0 or ran(group, minute - every - 1.0)
+        # One within half an interval is caught in the wait counted. Looked for as far back as a
+        # frequent service's longest gap: after an uneven one, the next is not the day's first.
+        since = minute - max(every, FREQUENT_MIN) - 1.0
+        return times[0] - minute <= every / 2.0 or ran(group, since)
 
     def typical_wait(group, times) -> tuple[float, float | None, float | None]:
         """`typical_wait_min`, and `typical_first`."""
@@ -4413,7 +4425,7 @@ def plan_bike(
                     )
                 )
         notes += _idle(day, moments, near_start + more_start + near_end + more_end)
-    if note := schedule.note_by(start, end):
+    if note := schedule.note_by(start, end, reach_m=reach_m):
         notes.append(note)
     return Plan(
         presets.BIKE_TRANSIT,
@@ -4641,7 +4653,7 @@ def plan_bikeshare(
         if not found and not hops:
             notes.append(no_transit_words())
         notes += _idle(day, moments, near_start + more_start + near_end + more_end)
-    if note := schedule.note_by(start, end):
+    if note := schedule.note_by(start, end, reach_m=BIKE_TO_STATION_M):
         notes.append(note)
     # Walking the whole way: decided on the straight line's estimate (no router call where it
     # is plainly out), then walked by the router for its time and line.

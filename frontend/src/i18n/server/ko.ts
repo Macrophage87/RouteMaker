@@ -81,7 +81,7 @@ export const SERVER: Readonly<Record<string, string>> = {
   "Rails in the road": "도로의 선로",
   "Shared with ATVs and dirt bikes": "ATV 및 오프로드 오토바이와 공용",
   "Ferry": "페리",
-  "check its times, fare and bike rules": "운항 시간, 요금, 자전거 규정을 확인하세요",
+  "check times, fare and bike rules": "운항 시간, 요금, 자전거 규정을 확인하세요",
   "a trail permit may be required": "트레일 허가증이 필요할 수 있습니다",
   "bumpy, and slippery when wet": "울퉁불퉁하고 젖으면 미끄러움",
   "cross them square on, a wheel can drop into the groove": "직각으로 건너세요, 바퀴가 홈에 빠질 수 있음",

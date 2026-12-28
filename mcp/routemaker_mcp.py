@@ -1293,41 +1293,58 @@ def place_rank(text: str, r: dict) -> tuple[bool, bool, bool]:
     return (not (name == lead and town), name != lead, not (towns & where))
 
 
-def named_town(text: str, found: list[dict]) -> list[dict]:
-    """The towns of `found` named just what was typed, in the state typed after it ("Absecon,
-    NJ")."""
+def _state_typed(text: str) -> str | None:
+    """The state a typed place ends with, in full."""
     lead, _, rest = text.partition(",")
     said = " ".join((rest or lead).casefold().split())
     state = next((w for w in STATE_WORDS if said == w or said.endswith(" " + w)), None)
+    return STATES.get(state, state) if state else None
+
+
+def _states_of(r: dict) -> set[str]:
+    """The states a match's label names; often none, as it keeps two areas only."""
+    parts = {" ".join(p.casefold().split()) for p in str(r.get("label") or "").split(",")[1:]}
+    return parts & set(STATES.values())
+
+
+def named_town(text: str, found: list[dict], near: list[dict] = ()) -> list[dict]:
+    """The towns of `found` named just what was typed, in the state typed after it ("Absecon,
+    NJ"); [] where one of `near` is named it and its label does not say its state."""
+    state = _state_typed(text)
     if state is None:
         return []
-    lead = _state_dropped(lead)
-    state = STATES.get(state, state)
+    lead = _state_dropped(text.partition(",")[0])
 
-    def parts(r: dict) -> set[str]:
-        return {" ".join(p.casefold().split()) for p in str(r.get("label") or "").split(",")[1:]}
+    def named(r: dict) -> bool:
+        town = r.get("kind") in PLACE_KINDS or r.get("osm_key") == "place"
+        return town and " ".join(str(r.get("name") or "").casefold().split()) == lead
 
-    return [
-        r
-        for r in found
-        if (r.get("kind") in PLACE_KINDS or r.get("osm_key") == "place")
-        and " ".join(str(r.get("name") or "").casefold().split()) == lead
-        and state in parts(r)
-    ]
+    if any(named(r) and not _states_of(r) for r in near):
+        return []
+    return [r for r in found if named(r) and state in _states_of(r)]
 
 
 def _name_words(text: str) -> set[str]:
     return set(re.findall(r"[^\W_]+", text.casefold()))
 
 
-def named_in_full(text: str, found: list[dict]) -> list[dict]:
+def named_in_full(text: str, found: list[dict], near: list[dict] = ()) -> list[dict]:
     """The matches whose own name has every word typed, where two words or more were and a nearer
     match may have only some ("Fredericksburg Amtrak Station" and "Amtrak Police"); the state and
-    the kind of place (`KIND_WORDS`) left out."""
+    the kind of place (`KIND_WORDS`) left out. [] where one of `near` has them all with its town
+    ("Safeway, Laurel" is the Safeway in Laurel); never one in another state than typed."""
     typed = _name_words(" ".join(_state_dropped(p) for p in text.split(","))) - KIND_WORDS
     if len(typed) < 2:
         return []
-    return [r for r in found if typed <= _name_words(str(r.get("name") or ""))]
+    if any(typed <= _name_words(f"{r.get('name') or ''} {r.get('label') or ''}") for r in near):
+        return []
+    state = _state_typed(text)
+    return [
+        r
+        for r in found
+        if typed <= _name_words(str(r.get("name") or ""))
+        and (state is None or not _states_of(r) or state in _states_of(r))
+    ]
 
 
 def pick_place(text: str, found: list[dict], neighbours: list[tuple[float, float]]) -> tuple:
@@ -1362,7 +1379,7 @@ def pick_place(text: str, found: list[dict], neighbours: list[tuple[float, float
         return min(haversine_mi(here, n) for n in neighbours) if neighbours else math.inf
 
     near = sorted((r for r in found if away(r) <= NEAR_PLACE_MI), key=lambda r: place_rank(text, r))
-    for said in (named_town(text, found), named_in_full(text, found)):
+    for said in (named_town(text, found, near), named_in_full(text, found, near)):
         if not said or any(r in near for r in said):
             continue
         here = (said[0]["lon"], said[0]["lat"])
@@ -7123,7 +7140,7 @@ TOOLS = [
             " The summary also gives unpaved miles and the minutes spent waiting at signals and"
             " stop signs; `legs` gives miles, minutes, climb and busy miles between stops (for"
             " food, water and overnight stops), and `steep_grades` and `road_hazards` (cobbles,"
-            " rails, trails shared with ATVs, ferries: tell the rider to check the ferry's times)"
+            " rails, trails shared with ATVs, ferries: say to check times)"
             " say where. To optimize, read the route stretch by stretch with route_segments, ask"
             " for `alternatives`, set the rider's pace_mph,"
             " `avoid` a stretch, and compare revisions by revise_route's"

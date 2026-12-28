@@ -1375,7 +1375,7 @@ export const CATALOG: Readonly<Record<string, string>> = {
   "rails in the road": "በመንገድ ላይ ሀዲድ",
   "shared with ATVs and dirt bikes": "ከATV እና ከቆሻሻ መንገድ ሞተር ሳይክሎች ጋር የሚጋራ",
   "ferry": "ፌሪ",
-  "Check its times, fare and bike rules.": "ሰዓቶቹን፣ ዋጋውንና የብስክሌት ደንቦቹን ያረጋግጡ።",
+  "Check times, fare and bike rules.": "ሰዓቶቹን፣ ዋጋውንና የብስክሌት ደንቦቹን ያረጋግጡ።",
   "{what} on {road}": "{what} በ{road} ላይ",
   "This route rides 1 known hazard: {names}. The directions list it.": "ይህ መንገድ 1 የሚታወቅ አደጋ ያልፋል፦ {names}። አቅጣጫዎቹ ያስጠነቅቃሉ።",
   "This route rides {n} known hazards: {names}. The directions list them.": "ይህ መንገድ {n} የሚታወቁ አደጋዎችን ያልፋል፦ {names}። አቅጣጫዎቹ ስለ እያንዳንዱ ያስጠነቅቃሉ።",

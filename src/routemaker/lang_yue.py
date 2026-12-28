@@ -89,7 +89,7 @@ CATALOG: dict[str, str] = {
     "Rails in the road": "路面路軌",
     "Shared with ATVs and dirt bikes": "同沙灘車同越野電單車共用",
     "Ferry": "渡輪",
-    "check its times, fare and bike rules": "請查看班次、收費同單車規定",
+    "check times, fare and bike rules": "請查看班次、收費同單車規定",
     "a trail permit may be required": "可能需要徑道許可證",
     "bumpy, and slippery when wet": "凹凸不平，濕咗會滑",
     "cross them square on, a wheel can drop into the groove": "要打直橫過，車轆可能跌落坑度",

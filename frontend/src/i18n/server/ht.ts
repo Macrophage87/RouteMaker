@@ -81,7 +81,7 @@ export const SERVER: Readonly<Record<string, string>> = {
   "Rails in the road": "Ray nan wout la",
   "Shared with ATVs and dirt bikes": "Pataje ak ATV ak moto tè",
   "Ferry": "Feri",
-  "check its times, fare and bike rules": "tcheke orè, pri ak règ pou bisiklèt",
+  "check times, fare and bike rules": "tcheke orè, pri ak règ pou bisiklèt",
   "a trail permit may be required": "yo ka mande yon pèmi pou chemen an",
   "bumpy, and slippery when wet": "yo sekwe, epi yo glise lè yo mouye",
   "cross them square on, a wheel can drop into the groove": "travèse yo an ang dwat, yon wou ka tonbe nan fant lan",

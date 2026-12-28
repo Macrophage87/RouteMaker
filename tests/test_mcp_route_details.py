@@ -591,6 +591,20 @@ def test_the_place_named_every_word_typed_comes_before_a_nearer_one_named_some()
     assert mcp.pick_place("Amtrak Station", [station, police], crystal_city)[0] is police
 
 
+def test_a_near_place_in_the_town_typed_is_not_left_for_one_far_off() -> None:
+    laurel, olney = [(-76.8483, 39.0993)], [(-77.0669, 39.1532)]
+    near = _found("Safeway", "Safeway, Laurel, Prince George's", -76.86, 39.09)
+    far = _found("Safeway Laurel Fuel Station", "Safeway Laurel Fuel Station, Seaford", -75.6, 38.6)
+    assert mcp.pick_place("Safeway, Laurel, MD", [near, far], laurel)[0] is near
+    # A neighborhood's label often stops at its county.
+    here = _found("Greenwood", "Greenwood, Olney, Montgomery", -77.07, 39.16, "district")
+    there = _found("Greenwood", "Greenwood, Baltimore, Maryland", -76.4, 39.4, "district")
+    assert mcp.pick_place("Greenwood, MD", [here, there], olney)[0] is here
+    # Named in full, but in another state than typed.
+    away = _found("Oak Hill Market", "Oak Hill Market, Fayette, West Virginia", -81.1, 37.9)
+    assert mcp.named_in_full("Oak Hill Market, VA", [away]) == []
+
+
 def test_a_town_that_is_found_nearest_is_still_taken() -> None:
     """The control: "Laurel, MD" from Columbia Mall, the town first in the search."""
     laurel = {**LEESBURG, "name": "Laurel", "label": "Laurel, Prince George's County, Maryland"}

@@ -1375,7 +1375,7 @@ export const CATALOG: Readonly<Record<string, string>> = {
   "rails in the road": "yoldaki raylar",
   "shared with ATVs and dirt bikes": "ATV ve arazi motosikletleriyle ortak",
   "ferry": "feribot",
-  "Check its times, fare and bike rules.": "Saatlerine, ücretine ve bisiklet kurallarına bakın.",
+  "Check times, fare and bike rules.": "Saatlerine, ücretine ve bisiklet kurallarına bakın.",
   "{what} on {road}": "{road} üzerinde {what}",
   "This route rides 1 known hazard: {names}. The directions list it.": "Bu rota bilinen 1 tehlikeden geçiyor: {names}. Yol tarifi bunu belirtir.",
   "This route rides {n} known hazards: {names}. The directions list them.": "Bu rota bilinen {n} tehlikeden geçiyor: {names}. Yol tarifi bunları belirtir.",
