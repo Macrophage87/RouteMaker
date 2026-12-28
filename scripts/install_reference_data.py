@@ -691,6 +691,8 @@ def volume_rows(
                     "source": tier,
                     "agency": agency,
                     "year": row_year,
+                    # A ramp's own count goes to a slip road first (`conflate`'s `links`).
+                    **({"ramp": True} if agency_roads.ramp_count(agency, properties) else {}),
                     # The street and route the section is named for, so the matcher can
                     # refuse a line drawn on past its own road onto another one
                     # (`conflation.conflate`'s `names`): MDOT SHA's "THIRD AVE (CO 675),
@@ -1029,6 +1031,7 @@ def state_volume_rows(path: Path) -> list[dict]:
                     "source": source_tier(layer.agency),
                     "agency": layer.agency,
                     "year": count[1],
+                    **({"ramp": True} if agency_roads.ramp_count(layer.agency, properties) else {}),
                 }
             )
     print(f"  {path}: {len(rows)} count lines; {skipped} not read (no real count, or one side's)")

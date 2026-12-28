@@ -4560,7 +4560,7 @@ Bridge, Romney) and Maryland (Point Lookout) bring no roads in. The outline is c
 boxes less the home box: the clip's polygons must not overlap. No extract is added: the
 home area downloads Virginia's already. `COVERAGE_JOINED` is a classification checkpoint
 setting, so the first build with it starts fresh. With it on, the maps for no
-signal that need its squares are offered ("Maps for no signal").
+signal that need its squares are offered ("Fallback maps").
 `install_reference_data.py` (urban areas, setting) and `fetch_basemap.sh`,
 `import_photon.sh` and `refresh_places.py` are run with the same `RM_COVERAGE_AREAS`.
 Contour lines follow the same `RM_COVERAGE_AREAS` (`scripts/build_contours.py` reads each joined
@@ -12814,8 +12814,8 @@ Python 3.11 or later, standard library only.
     It drafts `traffic_signals=blinker` for every OSM signal node within 40 m (skipping ones
     already blinkers) and writes `<date>-owner-<slug>.json`, an owner flashing-signal file for
     our map, unless a checked-in owner row already lies within 80 m (it says so instead): load it with `load_flashing_signals` (dry run, then `--confirm`) for an immediate
-    fix, and commit it to `fixtures/flashing-signals/`. Our map does not read OSM's
-    `blinker` tag, so the row is what changes our routing.
+    fix, and commit it to `fixtures/flashing-signals/`. Our routing does not read OSM's
+    `blinker` tag (only the junction raters' records do), so the row is what changes our routing.
   - A working signal OSM lacks: `draft-signal --name ... --place ... --lat ... --lon ... --out ...`
     drafts `highway=traffic_signals` on the nearest junction node within 25 m, where streets
     really meet (not where one street's way is split end to end); a dual carriageway meets a
@@ -12901,7 +12901,7 @@ the signal returns, the server plans it again.
 - Privacy: the request carries the route's line only; nothing about the rider is logged or
   kept, and the phone keeps the network in memory for the ride only.
 
-### Maps for no signal (v0.52.0; region packs from v0.27.0)
+### Fallback maps ("Map for no signal" until v0.54.0)
 
 The optional download beside each ride's mile-wide network. Since v0.52.0 the whole network is cut
 into **squares** of a quarter degree (`SQUARE_DEG`: about 17 miles tall and 13 wide at Washington)
@@ -12965,6 +12965,12 @@ until that deployment's next map.
   nothing and keeps what it has. From a v 1 manifest it lists `packs` as before, each with its
   `area`, and no `maps`. 503 `not_built` before the first build. 30 a minute per client (our
   default).
+- **Docks and stops** (v0.54.0) come apart from the map files, so they need no rebuild:
+  `GET /api/offline/places?square=-309_155` (`core.offline_places`) answers one square's bikeshare
+  docks and transit stops, places only, with no bike counts or times. It reads the same copies as the
+  map's layers (Metro left out, as there). `docks` or `stops` is `null` where a feed or the schedule
+  cannot be read, never a short list, and is then cached 1 minute instead of a day. 240 a minute per
+  client (our default: the largest map has 209 squares).
 - **Served** by the web server, never an api worker:
   `/offline-packs/packs-<build id>/sq-<x>_<y>.json.gz` and the older `<region>.json.gz`, never the
   manifest, same-site only, kept a day. Compose's Caddy mounts `${DATA_ROOT}/tiles` read-only at
@@ -12995,7 +13001,7 @@ until that deployment's next map.
    corridor has holes.
 
 - **On the phone** (`frontend/src/lib/regionPack.ts`, `RegionPackSetting.tsx`,
-  `RegionPackDialog.tsx`, `RegionPackMap.tsx`): Settings > Riding, "Map for no signal", one line
+  `RegionPackDialog.tsx`, `RegionPackMap.tsx`): Settings > Riding, "Fallback map", one line
   saying what is on the phone and Manage, which opens a popout whose map is the picker (the owner,
   2026-12-25: "See what you can do to make the UI for selecting these intuitive"). It opens with the
   area round the rider's spot picked: outlined, its size and its one button (Download, Update or
@@ -13013,8 +13019,9 @@ until that deployment's next map.
   them: only for 10 miles or more (`ROUTE_OFFER_MIN_MILES`), and never again once closed on
   three routes with none added (`ROUTE_OFFER_CLOSES`); both our defaults.
 - **Along your rides** (`lib/ridePool.ts`, `useRideMaps.ts`): one kept map of the squares added for
-  planned rides, by that offer or, with "Add maps for rides I plan" on (off by default), by itself on
-  Wi-Fi after 15 seconds on screen or on Start or Save. Over its limit (100 MB, 250 MB, 500 MB or
+  planned rides, by that offer or, with Settings' "Download maps on Wi-Fi" on (off by default), by itself on
+  Wi-Fi after 15 seconds on screen or on Start or Save. The same switch adds the map round the rider
+  (`keepNear`: what a plan there would open), as it is turned on and about twice a day. Over its limit (100 MB, 250 MB, 500 MB or
   1 GB; 250 by default) the squares used least recently are deleted: used is added, started, or opened
   with no signal. A square a map downloaded by hand has too, or one still to finish, neither counts
   nor goes. A download cut short adds what came. Every line a ride takes is held until the ride ends.
@@ -13031,7 +13038,7 @@ until that deployment's next map.
   rebuilt), and the packs standing for an old one, are downloaded by themselves on Wi-Fi or
   ethernet, or on a computer whose browser does not say (`packUpdateWay`). On mobile data, a
   data saver, or a phone that does not say (an iPhone: Safari has no `navigator.connection`),
-  only the list is fetched, and Go and Plan's first screen says "Map for no signal is out of
+  only the list is fetched, and Go and Plan's first screen says "Fallback map is out of
   date" with Update (its size) and Close (`RegionPackNotice.tsx`; never in a ride). Close
   hides it until the next build id; a check that only asked is not counted, so Wi-Fi then
   updates at once, and the list is asked again at most hourly. **After deploying
@@ -13040,8 +13047,8 @@ until that deployment's next map.
   area until the next map swap; on beta the packs come with the next shipped map. A
   pack kept by v0.27.0 (one only, under the key `pack`) is still read, until it is replaced
   or deleted.
-- **In a ride**: when a re-plan fails for no signal, the way back is looked for first on the
-  ride's own mile-wide network, then, only if that finds none, on the kept maps for no signal: the
+- **In a ride**: when a re-plan fails for no signal or the planner is out (`lib/plannerOut.ts`), the way back is looked for first on the
+  ride's own mile-wide network, then, only if that finds none, on the kept fallback maps: the
   squares within 10 miles of the rider and the route ahead, whichever maps they came from (within
   5 where those are over 35 MB, then the nearest up to it), or a whole pack kept from before (by
   the areas last listed; else the only one kept). Where they give no way, more of the kept squares
@@ -13077,6 +13084,10 @@ reaches the map until the owner loads the exported files. Each command's module 
    `--unrated` leaves out junctions that already have a rating; `--states-pbf` (the unclipped
    merged extract) gives each junction its state, else only its area. It writes
    `items.jsonl.gz` and `junction-nodes.tsv`. County is not written (no county boundaries here).
+   A signal on a road's approach within 30 m counts as the junction's unless another junction
+   has the better claim or it could be either's, a light OSM tags `traffic_signals=blinker` is written as a flashing
+   beacon and not a signal, and roads at different levels are not joined by the ramps between
+   them (`routemaker.junction_items`).
 
 2. **Rank them:**
 

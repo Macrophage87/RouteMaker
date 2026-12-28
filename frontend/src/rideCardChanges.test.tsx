@@ -34,7 +34,7 @@ test("Ride settings opened from the card come back to its button", async () => {
   const page = await openApp({ mode: "plan", hash: TWO, answer: site() });
   await drawn(page);
   const button = page.button(/^Ride settings: /);
-  assert.match(document.getElementById(button.getAttribute("aria-describedby")!)!.textContent!, /quiet streets, hills up to 8%, now/);
+  assert.match(document.getElementById(button.getAttribute("aria-describedby")!)!.textContent!, /quiet streets, hills up to 6%, now/);
   await click(button);
   const surface = await page.until(() => page.container.querySelector<HTMLSelectElement>("dialog.plan-ride-settings select"));
   await choose(surface, [...surface.options].find((o) => o.value !== surface.value)!.value);

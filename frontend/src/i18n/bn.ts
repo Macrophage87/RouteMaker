@@ -181,8 +181,8 @@ export const CATALOG: Readonly<Record<string, string>> = {
   "Join from here": "এখান থেকে যোগ দিন",
   "Back on the planned route.": "পরিকল্পিত রুটে ফিরে এসেছেন।",
   "No route found ahead. Make a U-turn.": "সামনে কোনো রুট পাওয়া যায়নি। ইউ-টার্ন নিন।",
-  "No signal: the planned route is still shown.": "সিগন্যাল নেই: পরিকল্পিত রুট এখনো দেখানো হচ্ছে।",
-  "No signal: a rough way back to your route, found offline.": "সিগন্যাল নেই: আপনার রুটে ফেরার একটি আনুমানিক পথ অফলাইনে পাওয়া গেছে।",
+  "No connection: the planned route is still shown.": "সংযোগ নেই: পরিকল্পিত রুট এখনো দেখানো হচ্ছে।",
+  "Fallback mode: a rough way back to your route.": "বিকল্প মোড: আপনার রুটে ফেরার একটি আনুমানিক পথ।",
   "No new route found. The planned route is still shown.": "নতুন রুট পাওয়া যায়নি। পরিকল্পিত রুট এখনো দেখানো হচ্ছে।",
   "No new route found. Go back to the planned route.": "নতুন রুট পাওয়া যায়নি। পরিকল্পিত রুটে ফিরে যান।",
   "New route found. It rejoins your route ahead.": "নতুন রুট পাওয়া গেছে। এটি সামনে আপনার রুটে আবার মিলবে।",
@@ -2244,7 +2244,6 @@ export const CATALOG: Readonly<Record<string, string>> = {
   "Road closed ahead, {distance}: {name}": "সামনে রাস্তা বন্ধ, {distance}: {name}",
   // ---- A bikeshare dock's counts (lib/bikeshareDocks.ts dockCounts) ----
   "Closed": "বন্ধ",
-  "Counts unknown": "সংখ্যা জানা নেই",
   "{n} classic": "{n}টি সাধারণ",
   "{n} e-bike": "{n}টি ই-বাইক",
   "{n} e-bikes": "{n}টি ই-বাইক",
@@ -2307,8 +2306,8 @@ export const CATALOG: Readonly<Record<string, string>> = {
   "Route planning is down right now.": "রুট পরিকল্পনা এখন কাজ করছে না।",
   "Some ride types are not working right now.": "কিছু সফরের ধরন এখন কাজ করছে না।",
   "Place search is down right now.": "জায়গা খোঁজা এখন কাজ করছে না।",
-  // Settings' map for no signal (off-grid riding, v0.27.0).
-  "Map for no signal": "সিগন্যাল না থাকলে মানচিত্র",
+  // Settings' fallback map (off-grid riding, v0.27.0).
+  "Fallback map": "বিকল্প মানচিত্র",
   "Downloading…": "ডাউনলোড হচ্ছে…",
   "Kept on this phone.": "এই ফোনে রাখা আছে।",
   "Could not download it. Try again with a signal.": "ডাউনলোড করা যায়নি। সিগন্যাল পেলে আবার চেষ্টা করুন।",
@@ -2343,7 +2342,7 @@ export const CATALOG: Readonly<Record<string, string>> = {
   "from a record": "রেকর্ড থেকে",
   "estimated": "আনুমানিক",
   "About {label}": "{label} সম্পর্কে",
-  // Settings > Riding's maps for no signal, the popout (2026-11-15; needs a native check).
+  // Settings > Riding's fallback maps, the popout (2026-11-15; needs a native check).
   "Manage": "পরিচালনা",
   "None on this phone": "এই ফোনে কিছু নেই",
   "On this phone": "এই ফোনে",
@@ -2363,7 +2362,7 @@ export const CATALOG: Readonly<Record<string, string>> = {
   "Shenandoah Valley": "শেনানডোয়া উপত্যকা",
   "Western Maryland and West Virginia": "পশ্চিম মেরিল্যান্ড ও ওয়েস্ট ভার্জিনিয়া",
   "Greater Pittsburgh": "বৃহত্তর পিটসবার্গ",
-  // Map for no signal's larger areas (2026-12-20; needs a native check).
+  // Fallback maps' larger areas (2026-12-20; needs a native check).
   "Washington and Northern Virginia": "ওয়াশিংটন ও উত্তর ভার্জিনিয়া",
   "Baltimore and Southern Maryland": "বাল্টিমোর ও দক্ষিণ মেরিল্যান্ড",
   "Frederick to Cumberland": "ফ্রেডরিক থেকে কাম্বারল্যান্ড",
@@ -2490,7 +2489,11 @@ export const CATALOG: Readonly<Record<string, string>> = {
   "Send link": "লিংক পাঠান",
   "The new route is still being planned. Try again once it shows.": "নতুন রুটটি এখনও পরিকল্পনা করা হচ্ছে। এটি দেখা গেলে আবার চেষ্টা করুন।",
   "Press Update route first: the route shown is from before your change.": "আগে «পথ হালনাগাদ করুন» চাপুন: দেখানো পথটি আপনার পরিবর্তনের আগের।",
-  "Offline route, planned on this phone. It does not know closures or traffic lights; it is planned again when there is a signal.": "অফলাইন রুট, এই ফোনে পরিকল্পিত। এটি বন্ধ রাস্তা বা ট্রাফিক লাইট জানে না; সিগন্যাল এলে আবার পরিকল্পনা করা হবে।",
+  "Planned on this phone, without closures or traffic lights. Checking every few minutes to switch back.": "এই ফোনে পরিকল্পিত, বন্ধ রাস্তা বা ট্রাফিক লাইট ছাড়া। স্বাভাবিকে ফিরতে কয়েক মিনিট পরপর দেখা হচ্ছে।",
+  // Fallback mode on and off (2026-12-28; needs a native check).
+  "Fallback mode": "বিকল্প মোড",
+  "Fallback mode.": "বিকল্প মোড।",
+  "Fallback mode is off.": "বিকল্প মোড বন্ধ হয়েছে।",
   // ---- Ride weather (WeatherSheet.tsx, WeatherLead.tsx, lib/rideWeather.ts, lib/weatherCard.ts) ----
   "here": "এখানে",
   "{from} to {to}": "{from} থেকে {to}",
@@ -2717,8 +2720,8 @@ export const CATALOG: Readonly<Record<string, string>> = {
   "Calmer route found.": "আরও শান্ত রুট পাওয়া গেছে।",
   "Use it": "এটি ব্যবহার করুন",
   "Calmer route shown.": "আরও শান্ত রুটটি দেখানো হচ্ছে।",
-  // Go and Plan's notice that a kept map for no signal is out of date (RegionPackNotice.tsx; needs a native check).
-  "Map for no signal is out of date": "সিগন্যাল না থাকলে মানচিত্রটি পুরোনো",
+  // Go and Plan's notice that a kept fallback map is out of date (RegionPackNotice.tsx; needs a native check).
+  "Fallback map is out of date": "বিকল্প মানচিত্রটি পুরোনো",
   "Update ({size})": "আপডেট করুন ({size})",
   // What to do at rails or cobblestones ahead, after their name (lib/navigate.ts hazardWords); as the server words it.
   "Bumpy, and slippery when wet.": "এবড়োখেবড়ো, আর ভেজা থাকলে পিছল।",
@@ -2770,6 +2773,9 @@ export const CATALOG: Readonly<Record<string, string>> = {
   "Quicker to ride: {time}": "সাইকেলে তাড়াতাড়ি: {time}",
   "Counts may be out of date": "সংখ্যাগুলো পুরোনো হতে পারে",
   "Bike and dock counts unknown": "সাইকেল ও খালি জায়গার সংখ্যা অজানা",
+  "Bike counts unknown. No bike or space there? Press Dock not working.": "সাইকেলের সংখ্যা অজানা। সাইকেল বা খালি জায়গা নেই? “ডক নষ্ট” চাপুন।",
+  "Train and bus times need a connection.": "ট্রেন ও বাসের সময়ের জন্য সংযোগ দরকার।",
+  "You can plan a ride to a station.": "আপনি স্টেশন পর্যন্ত সাইকেলের রুট পরিকল্পনা করতে পারেন।",
   "Walking is quicker: {time}": "হেঁটে তাড়াতাড়ি: {time}",
   "Walking takes about as long: {time}": "হেঁটেও প্রায় একই সময়: {time}",
   "Long walk to the bike: {distance}": "সাইকেল পর্যন্ত অনেকটা হাঁটা: {distance}",
@@ -2987,7 +2993,7 @@ export const CATALOG: Readonly<Record<string, string>> = {
   "Your own e-bike, so hills matter less. Only stations a bike can get into. Scheduled times; live WMATA if leaving now.": "আপনার নিজের ই-বাইক, তাই চড়াই কম গুরুত্বপূর্ণ। শুধু যেসব স্টেশনে সাইকেল ঢোকানো যায়। সময়সূচির সময়; এখন রওনা হলে WMATA-র লাইভ সময়।",
   "E-bikes only, from dock to dock. Bikes or walks the whole way if quicker. Scheduled times; live WMATA if leaving now.": "শুধু ই-বাইক, ডক থেকে ডকে। দ্রুত হলে পুরো পথ সাইকেলে বা হেঁটে। সময়সূচির সময়; এখন রওনা হলে WMATA-র লাইভ সময়।",
   "Bikeshare e-bike + 🚶🚆🚌": "বাইকশেয়ার ই-বাইক + 🚶🚆🚌",
-  // Maps for no signal made of squares, a planned route's own among them (2026-12-25; needs a native check).
+  // Fallback maps made of squares, a planned route's own among them (2026-12-25; needs a native check).
   "All areas": "সব এলাকা",
   "Tap where you ride.": "যেখানে সাইকেল চালান সেখানে ট্যাপ করুন।",
   "Tap again for {name}.": "{name}-এর জন্য আবার ট্যাপ করুন।",
@@ -2996,7 +3002,7 @@ export const CATALOG: Readonly<Record<string, string>> = {
   "{size} more": "আরও {size}",
   "Already on this phone": "আগে থেকেই এই ফোনে আছে",
   "Long routes": "দীর্ঘ রুট",
-  "Map for no signal along this route: {size}": "এই রুট বরাবর সিগন্যাল না থাকলে মানচিত্র: {size}",
+  "Fallback map along this route: {size}": "এই রুট বরাবর বিকল্প মানচিত্র: {size}",
   "Add": "যোগ করুন",
   "Washington": "ওয়াশিংটন",
   "Delmarva and the Beaches": "ডেলমারভা ও সমুদ্রসৈকত",
@@ -3011,14 +3017,13 @@ export const CATALOG: Readonly<Record<string, string>> = {
   "US Bike Route 76 across Virginia": "ভার্জিনিয়া জুড়ে US Bike Route 76",
   "East Coast Greenway, North Carolina line to DC": "East Coast Greenway, নর্থ ক্যারোলাইনা সীমানা থেকে DC",
   "TransVirginia, DC to Damascus": "TransVirginia, DC থেকে Damascus",
-  // Maps for no signal along the rides planned (2026-12-25; needs a native check).
+  // Fallback maps along the rides planned (2026-12-25; needs a native check).
   "Along your rides": "আপনার রাইডের পথে",
-  "Add maps for rides I plan": "আমার পরিকল্পিত রাইডের মানচিত্র যোগ করুন",
-  "On Wi-Fi. Otherwise you are asked first.": "Wi-Fi-এ। না হলে আগে আপনাকে জিজ্ঞেস করা হবে।",
-  "This phone can't tell when it is on Wi-Fi, so you are asked first.": "এই ফোন কখন Wi-Fi-এ আছে তা জানতে পারে না, তাই আগে আপনাকে জিজ্ঞেস করা হবে।",
+  "Download maps on Wi-Fi": "Wi-Fi-এ মানচিত্র ডাউনলোড করুন",
+  "The map where you are, and along rides you plan.": "আপনি যেখানে আছেন সেখানকার এবং আপনার পরিকল্পিত রাইডের পথের মানচিত্র।",
   "Keep up to": "সর্বোচ্চ রাখুন",
   "Download areas, long routes, or maps along your rides.": "এলাকা, দীর্ঘ রুট বা আপনার রাইডের পথের মানচিত্র ডাউনলোড করুন।",
-  "With no signal, they find the way back to your route and plan new ones.": "সিগন্যাল না থাকলে এগুলো আপনার রুটে ফেরার পথ খুঁজে দেয় এবং নতুন রুট পরিকল্পনা করে।",
+  "If the network or our server fails, they find your way back and plan new routes.": "নেটওয়ার্ক বা আমাদের সার্ভার কাজ না করলে এগুলো আপনার রুটে ফেরার পথ খুঁজে দেয় এবং নতুন রুট পরিকল্পনা করে।",
   "They update when the map does.": "মানচিত্র বদলালে এগুলোও আপডেট হয়।",
   // Layers' map views (lib/mapViews.ts, 2026-12-26).
   "Show on the map": "মানচিত্রে দেখান",

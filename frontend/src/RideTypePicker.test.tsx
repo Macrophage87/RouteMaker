@@ -9,7 +9,7 @@ import { RideSection } from "./app/Planner.tsx";
 import { rideStart, startDials, type Dials } from "./lib/dials.ts";
 import { reloadFavorites } from "./lib/favoriteRides.ts";
 import { RIDES, onFoot, partsOf, runs, type PresetId } from "./lib/presets.ts";
-import { rideFactors, rideSpecials } from "./lib/ridePriorities.ts";
+import { rideFactors, rideSpecials, rideWays, wayName } from "./lib/ridePriorities.ts";
 
 before(() => RideTypeTiles.load());
 
@@ -101,17 +101,53 @@ test("every ride type's (i) has its cards or, on foot, what it does; the rider's
     const factors = rideFactors(preset, dials);
     assert.equal(factors.length, onFoot(preset) ? 0 : runs(preset) ? 2 : preset === "mass-ride" ? 4 : 5, id);
     assert.ok(factors.every(({ share }) => share >= 0 && share <= 1), id);
-    assert.ok(rideSpecials(preset, dials).length > 0, id);
+    assert.equal(rideWays(preset, dials).length > 0, !onFoot(preset), id);
   }
   const mine = rideFactors("default", { ...startDials("default"), stress: 100, paved: true, waitWeight: 2.5 });
-  assert.deepEqual(mine.map(({ value }) => value), ["100 of 100", "Up to 8%", "90 of 100", "15 sec", "2.5×"]);
+  assert.deepEqual(mine.map(({ value }) => value), ["100 of 100", "Up to 6%", "90 of 100", "15 sec", "2.5×"]);
   // A line the rider's dials make false is left out.
-  assert.match(rideSpecials("mountain-goat", startDials("mountain-goat")).join(), /up to 50% longer/);
+  const climbs = (stress: number) => rideFactors("mountain-goat", { ...startDials("mountain-goat"), stress })[1];
+  assert.equal(climbs(40).line, "Will add up to 50% more distance to find the most climbing.");
+  assert.equal(climbs(40).value, undefined, "words, no number");
+  assert.equal(climbs(100).line, "Climbs only choose between equally calm routes.");
   assert.deepEqual(rideSpecials("gravel", { ...startDials("gravel"), trailsOff: true }), ["Roads only, no trails."]);
   assert.ok(!rideSpecials("trailmaxxing", { ...startDials("trailmaxxing"), stress: 40 }).join().includes("target"));
   const seeking = RIDES.filter(({ id }) => rideFactors(partsOf(id).preset, rideStart(id)).some(({ climbs }) => climbs));
   assert.deepEqual(seeking.map(({ id }) => id), ["mountain-goat"], "Seeking climbs, in its own color");
   assert.equal(rideFactors("group-ride", startDials("group-ride"))[1].line, "Steeper climbs count extra.");
+});
+
+test("a tile's (i) shows what its ride type rides on, a picture each, and where to add MTB trails", async () => {
+  const names = (preset: PresetId, dials = startDials(preset)) => rideWays(preset, dials).map(wayName);
+  const usual = ["Roads", "Paths", "Gravel and dirt"];
+  const easy = [...usual, "Easy MTB trails", "Unrated MTB trails"];
+  assert.deepEqual(names("road-bike"), ["Roads", "Paths"]);
+  assert.deepEqual(names("mass-ride"), ["Roads"]);
+  assert.deepEqual(names("gravel"), easy);
+  assert.deepEqual(names("mountain-goat"), easy);
+  assert.deepEqual(names("mountain-bike"), [...easy, "Level 2 MTB trails"]);
+  assert.deepEqual(names("mountain-bike", { ...startDials("mountain-bike"), mtbLevel: 1 }), [...usual, "Easy MTB trails"]);
+  assert.deepEqual(names("default"), usual);
+  assert.deepEqual(names("default", { ...startDials("default"), easyMtb: true }), easy);
+  assert.deepEqual(names("cargo", { ...startDials("cargo"), easyMtb: true, assist: true }), usual, "the e-bike map has none");
+  assert.deepEqual(names("gravel", { ...startDials("gravel"), paved: true }), ["Roads", "Paths"]);
+  for (const id of ["ebike", "run", "bikeshare", "rebalance", "bike-transit", "bikeshare-transit"] as const) assert.deepEqual(names(id), usual, id);
+  assert.deepEqual(names("gravel", { ...startDials("gravel"), trailsOff: true }), ["Roads"]);
+  const { screen, open } = await picker();
+  await open();
+  await click(screen.button("About Everyday"));
+  const row = screen.container.querySelector(".ride-ways")!;
+  assert.deepEqual([...row.querySelectorAll("li")].map((li) => li.textContent), usual);
+  assert.equal(row.querySelectorAll('li svg[aria-hidden="true"]').length, 3);
+  assert.match(row.textContent!, /Add easy and unrated MTB trails in Change settings\./);
+  await click(screen.button("Back"));
+  await click(screen.button("About Gravel"));
+  assert.equal(screen.container.querySelectorAll(".ride-ways .mtb-sign").length, 2);
+  assert.doesNotMatch(screen.text(), /Add easy/);
+  await click(screen.button("Back"));
+  await click(screen.button("More rides"));
+  await click(screen.button("About Run"));
+  assert.match(screen.text(), /Runs on/);
 });
 
 test("the cards show what Use this gives: Paved only stays on", async () => {

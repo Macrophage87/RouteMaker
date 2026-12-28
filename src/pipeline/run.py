@@ -756,6 +756,7 @@ class ReferenceData:
                 agency=row.get("agency"),
                 name=row.get("name"),
                 ref=row.get("ref"),
+                ramp=bool(row.get("ramp")),
             )
             for row in volume_rows
         )
@@ -1130,6 +1131,9 @@ class RebuildContext:
     # what smoothing and the named corridors did (for the rebuild report).
     aadt_raw_by_way: dict[int, conflation.Match] = field(default_factory=dict)
     smoothing_report: aadt_smoothing.SmoothingReport | None = None
+    # How many streets share each way's one count, where that is worth saying
+    # (`count_checks.shared_lines`, `volume_check`).
+    count_streets: dict[int, int] = field(default_factory=dict)
     corridor_report: corridors.CorridorReport | None = None
     # The DC-against-OSM discrepancy report's rows (`discrepancies.row`), from the
     # classification, for the list of ways OSM edited after the record that
@@ -1410,6 +1414,7 @@ class RebuildContext:
             "road_disagreements",
             "stress_by_way",
             "side_streets",
+            "count_streets",
             "use_sidepath_paths",
             "facility_by_way",
             "facility_shown_by_way",
@@ -2648,6 +2653,7 @@ def volume_check(osm_id: int, stress, context) -> str | None:
     )
     # A report from a checkpoint written before `medians` has none.
     medians = getattr(context.smoothing_report, "medians", None) or {}
+    streets = (getattr(context, "count_streets", None) or {}).get(osm_id)
     found = count_checks.flags(
         count,
         lanes=getattr(stress, "lanes", None),
@@ -2656,6 +2662,7 @@ def volume_check(osm_id: int, stress, context) -> str | None:
         older=older.aadt if older else None,
         older_year=older.aadt_year if older else None,
         street_median=medians.get(osm_id),
+        line_streets=streets,
     )
     return count_checks.check_text(found)
 
@@ -4234,6 +4241,13 @@ def build_handlers(
             layers={way.osm_id: conflation.way_layer(way.tags) for way in context.ways},
             # A count line that names another street is not this way's (`conflate`'s `names`).
             names={way.osm_id: (way.name, way.tags.get("ref")) for way in context.ways},
+            # A ramp's own count goes to a slip road first (`conflate`'s `links`).
+            links={way.osm_id for way in context.ways if conflation.slip_road(way.tags)},
+            main_roads={
+                way.osm_id
+                for way in context.ways
+                if way.tags.get("highway") in conflation.IMPLAUSIBLE_CLASSES
+            },
         )
         # A trunk or primary road counted at under 200 a day is read as uncounted
         # (`conflation.drop_implausible`), here before any carriageway shares the count.
@@ -4246,6 +4260,13 @@ def build_handlers(
                 len(implausible),
                 conflation.IMPLAUSIBLE_AADT,
             )
+        # A minor street that only hangs off the bigger road the count line runs along did not
+        # carry that count (`conflation.drop_side_pockets`).
+        result, pockets = conflation.drop_side_pockets(
+            result, context.ways, reference.volume_features
+        )
+        if pockets:
+            logger.info("%d counts of a bigger road not read on its side pockets", len(pockets))
         context.aadt_by_way = dict(result.matched)
         # A count reaches both sides of a road drawn as two (FOLLOWUP-MDOT-AADT,
         # OWNER-DECISIONS 429; `share_with_carriageways`): MD 185 north of Chevy
@@ -4267,6 +4288,9 @@ def build_handlers(
                 len(shared),
                 ", ".join(sorted({m.agency for m in shared.values()})) or "none",
             )
+        context.count_streets = count_checks.shared_lines(
+            context.aadt_by_way, context.ways, conflation._length_m
+        )
         # The agency street blocks next: their count (DC's Roadway Block AADT,
         # 2020) fills where no count layer reached the way and never replaces
         # one - DDOT's own 2024 counts are the newer survey.

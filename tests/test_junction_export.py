@@ -38,7 +38,7 @@ def crossing(name_a="Big Rd", cls_a="primary", name_b="Elm St", cls_b="residenti
 def items(ways, tags=None):
     tags = tags or {}
     found = ji.junction_nodes(ways)
-    return [ji.item_of(g, found, tags) for g in ji.group(found, tags)]
+    return [ji.item_of(g, found, tags) for g in ji.group(found, tags, ways)]
 
 
 def test_a_crossing_is_one_junction_of_four_legs():
@@ -112,6 +112,132 @@ def test_control_and_approach_tags_are_read_from_the_nodes():
     assert ji.control_tagged(item) == "stop"
     (signal,) = items(crossing(), {2: {"highway": "traffic_signals"}})
     assert signal["control"]["traffic_signals"] and ji.control_tagged(signal) == "signal"
+
+
+def approach(*, far=(100, 0), up=20, **light):
+    """Elm St meeting Big Rd at node 2, and a light `up` metres up Big Rd's east approach."""
+    ways = [
+        way(1, [1, 2, 6, 3], [(-100, 0), (0, 0), (up, 0), far], highway="primary", name="Big Rd"),
+        way(2, [4, 2, 5], [(0, -100), (0, 0), (0, 100)], highway="residential", name="Elm St"),
+    ]
+    return ways, {6: {"highway": "traffic_signals", **light}}
+
+
+def signal_at(ways, tags, node=2):
+    (item,) = [i for i in items(ways, tags) if node in i["osm_nodes"]]
+    return item["control"]["traffic_signals"]
+
+
+def test_a_signal_on_the_stop_line_is_the_junctions():
+    # McKnight Rd, 2026-12-28: the lights are on the approaches, 9 to 24 m from the junction.
+    assert signal_at(*approach())
+    # Big Rd runs east through 2, then 6: traffic toward 2 goes against the way.
+    assert signal_at(*approach(**{"traffic_signals:direction": "backward"}))
+    assert not signal_at(*approach(**{"traffic_signals:direction": "forward"}))
+    ways, tags = approach()
+    ways[0].tags["oneway"] = "yes"  # leaving the junction there
+    assert not signal_at(ways, tags)
+
+
+def test_a_neighboring_junctions_signal_is_not_this_ones():
+    def k_st(x):
+        return way(3, [7, 3, 8], [(x, -100), (x, 0), (x, 100)], highway="residential", name="K St")
+
+    # The light is 25 m from Elm St and 8 m from K St: K St's.
+    ways, tags = approach(up=25, far=(33, 0))
+    ways.append(k_st(33))
+    assert not signal_at(ways, tags)
+    assert signal_at(ways, tags, node=3)
+    # 20 m from one and 22 m from the other, it could be either's: neither is read as having a
+    # signal, unless OSM says which way it faces.
+    ways, tags = approach(far=(42, 0))
+    ways.append(k_st(42))
+    assert not signal_at(ways, tags) and not signal_at(ways, tags, node=3)
+    tags[6]["traffic_signals:direction"] = "backward"
+    assert signal_at(ways, tags) and not signal_at(ways, tags, node=3)
+    ways, tags = approach(far=(35, 0))
+    ways.append(k_st(35))
+    # The same where Big Rd runs on to K St as another way.
+    ways[0] = way(1, [1, 2, 6], [(-100, 0), (0, 0), (20, 0)], highway="primary", name="Big Rd")
+    ways.append(way(9, [6, 3], [(20, 0), (35, 0)], highway="primary", name="Big Rd"))
+    assert not signal_at(ways, tags)
+    # A signal past another road's junction is not read, however near.
+    assert not signal_at(
+        [
+            way(1, [1, 2, 3, 6], [(-100, 0), (0, 0), (15, 0), (25, 0)], highway="primary",
+                name="Big Rd"),
+            way(2, [4, 2], [(0, -100), (0, 0)], highway="service"),
+            way(3, [7, 3], [(15, -100), (15, 0)], highway="service"),
+        ],
+        tags,
+    )  # fmt: skip
+
+
+def test_an_alleys_mouth_takes_only_a_light_that_faces_it():
+    def alley(**light):
+        ways, tags = approach(**light)
+        ways[1] = way(2, [4, 2], [(0, -100), (0, 0)], highway="service", service="alley")
+        return signal_at(ways, tags)
+
+    assert not alley()
+    assert alley(**{"traffic_signals:direction": "backward"})
+
+
+def test_a_flashing_light_is_a_beacon_not_a_signal():
+    # White Chapel Rd at Mary Ball Rd, 2026-12-28 (node 215770751).
+    blinker = {"highway": "traffic_signals", "traffic_signals": "blinker"}
+    ways = crossing()
+    ways[0].live = {2: {"level": 3.5, "lanes_each_way": 1, "speed_mph": 45, "count": 6000}}
+    (item,) = items(ways, {2: blinker})
+    assert item["control"]["traffic_signals"] is False
+    assert item["control"]["flashing_beacon_within_30m"] is True
+    assert ji.control_tagged(item) != "signal"
+    assert item["gap_wait_s"]  # a rider still waits for a gap
+    (plain,) = items(crossing(), {2: {**blinker, "traffic_signals": "signal"}})
+    assert plain["control"]["traffic_signals"] is True
+    assert plain["control"]["flashing_beacon_within_30m"] is False
+
+
+def interchange(**bridge):
+    """US 30 east to west over Edna Rd, and a ramp in two short ways from one to the other."""
+    return [
+        way(1, [1, 2, 3], [(-200, 0), (50, 0), (100, 0)], highway="trunk", name="US 30"),
+        way(2, [3, 4], [(100, 0), (300, 0)], highway="trunk", name="US 30"),
+        way(3, [5, 6, 7], [(0, -200), (0, -40), (0, 200)], highway="tertiary", name="Edna Rd"),
+        way(4, [2, 8], [(50, 0), (20, -30)], highway="trunk_link", oneway="yes"),
+        way(5, [8, 6], [(20, -30), (0, -40)], highway="trunk_link"),
+        way(6, [8, 9], [(20, -30), (60, -80)], highway="trunk_link", oneway="yes"),
+    ]
+
+
+def test_roads_at_different_levels_are_not_one_junction():
+    # Edna Rd under US 30, 2026-12-28: joined by the ramps between them, end to end.
+    ways = interchange()
+    ways[0].tags |= {"bridge": "yes", "layer": "1"}
+    found = items(ways)
+    for item in found:
+        names = {leg["leg"] for leg in item["legs"]}
+        assert not {"us 30", "edna rd"} <= names
+    # The ramps' meeting goes with the nearer road.
+    assert [6, 8] in [i["osm_nodes"] for i in found]
+
+
+def test_a_bridge_way_of_its_own_still_carries_the_road():
+    ways = interchange()
+    ways[0] = way(1, [1, 10], [(-200, 0), (-20, 0)], highway="trunk", name="US 30")
+    ways += [
+        way(7, [10, 11], [(-20, 0), (20, 0)], highway="trunk", name="Smith Bridge", bridge="yes"),
+        way(8, [11, 2, 3], [(20, 0), (50, 0), (100, 0)], highway="trunk", name="US 30"),
+    ]
+    assert not any({2, 6} <= set(i["osm_nodes"]) for i in items(ways))
+
+
+def test_a_link_straight_from_one_road_to_the_other_still_joins_them():
+    ways = interchange()[:3]
+    ways[0].tags |= {"bridge": "yes"}
+    ways.append(way(4, [2, 6], [(30, 0), (0, -40)], highway="trunk_link", oneway="yes"))
+    ways[0].coords[1] = at(30, 0)
+    assert any({2, 6} <= set(i["osm_nodes"]) for i in items(ways))
 
 
 def test_live_facts_reach_the_arm_and_the_gap_wait():

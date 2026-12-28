@@ -209,7 +209,7 @@ Bikeshare may add one that leaves the bike at your destination, outside a dock, 
 plan it. Walking being quicker, bike counts that may be out of date and a long walk are said above the options.</li>
 <li><strong>Ride types:</strong> <strong>Ride type</strong> in Go opens the everyday types and your starred ones on one
 screen; tap one to use it. <strong>More rides</strong> has the rest, search and the stars. <strong>Settings</strong> has the
-sliders and <strong>Go starts on</strong>. Plan opens on common planned rides, such as Road Bike and Gravel; <strong>More rides</strong> has the rest. A tile's (i) shows its weights for traffic, hills, pavement, turns and waits, and what else it does, and <strong>Change settings</strong> adjusts them; <strong>What each does</strong> lists every type. An e-bike has tiles of its own: E-bike, Bikeshare e-bike and, with transit, My e-bike and Bikeshare e-bike; in Go, Rebalance e-bike is under More rides. Bikeshare and transit types show only when you start near bikeshare or transit.
+sliders and <strong>Go starts on</strong>. Plan opens on common planned rides, such as Road Bike and Gravel; <strong>More rides</strong> has the rest. A tile's (i) shows what it rides on, its weights for traffic, hills, pavement, turns and waits, and what else it does, and <strong>Change settings</strong> adjusts them; <strong>What each does</strong> lists every type. An e-bike has tiles of its own: E-bike, Bikeshare e-bike and, with transit, My e-bike and Bikeshare e-bike; in Go, Rebalance e-bike is under More rides. Bikeshare and transit types show only when you start near bikeshare or transit.
 The route's climb figure opens the ride settings at the Hills slider. After
 a change, a short line says what it did to the route, such as "Re-planned: flatter, 3 min less."</li>
 <li><strong>Shared places:</strong> a location shared from another app (a map pin or a link) opens in
@@ -357,8 +357,10 @@ Each ends the ride there and turns the loop off.
 100 mi [5 to 160 km]; it starts at 20 mi [32 km] the first time, then at the last distance you used, both our
 defaults) and press <strong>Find loops</strong>. RouteMaker
 tries triangle-shaped loops in six directions and keeps up to three, each read as "Heads north" and so on with its
-length, climb and how much of it is quiet (traffic stress 1 or 2). The best is planned at once; pick another shape
-to plan that one. Undo goes back to the start alone. The planned loop is an ordinary route with two via points, so
+length, climb and how much of it is quiet (traffic stress 1 or 2). On Mountain Goat the loops go over nearby
+climbs instead, as hilly as the distance allows (<a href="/about/trails.html#goat">how</a>), or are triangles where it
+finds none. This can take half a minute. The best is planned at once; pick another shape
+to plan that one. Undo goes back to the start alone. The planned loop is an ordinary route with via points, so
 it saves, shares and exports like any other. Plan only (owner's choice). The start, the distance and your
 settings are sent to plan it; the server keeps nothing, and this device remembers the last distance. Not on Mass
 Ride, Bikeshare, transit ride types or Run. While this box shows, Ride settings' Target distance is hidden.</li>
@@ -383,7 +385,7 @@ router won't take; turning it on during a loop turns the loop off, and "Loop off
 <h3>How it rides</h3>
 <ul>
 <li><strong>Ride type</strong> and its <strong>traffic</strong> and <strong>hills</strong> sliders:
-<a href="/about/ride-types.html">Ride types</a>. In Plan, <strong>Adjust</strong> on the Ride settings line (on a phone with a route, the button such as "Now, hills 8%"), and in Go <strong>Settings</strong> under <strong>Ride type</strong>, open
+<a href="/about/ride-types.html">Ride types</a>. In Plan, <strong>Adjust</strong> on the Ride settings line (on a phone with a route, the button such as "Now, hills 6%"), and in Go <strong>Settings</strong> under <strong>Ride type</strong>, open
 every ride setting on a screen of its own, titled with the ride type: on a computer a full-height panel beside the
 sidebar, with the map and Route still in reach; on a phone the whole screen. Traffic, Hills, Surface and When come
 first; Riding speed, Waiting at lights and stops, Sharp turns, Fewer turns, Keep to roads and Share ride settings are
@@ -443,24 +445,30 @@ dirt bikes; a permit may be required.{next_map("0.50.0", " It does nothing until
 <li><strong>Cargo</strong> asks what you carry: Carrying cargo, or Cargo with passengers.</li>
 <li><strong>Rider and bike weight</strong> (Settings, Riding) makes climbs cost what they cost you;
 it is kept private.</li>
-<li><strong>Map for no signal</strong> (Settings, Riding) says what is on this phone or computer; <strong>Manage</strong>
+<li><strong>Fallback map</strong> (Settings, Riding) says what is on this phone or computer; <strong>Manage</strong>
 opens a map to tap: the areas, the long routes and what is on the phone, each to download, update or delete. Maps overlap; what two of them
-share is downloaded once. With no signal, a ride finds its way back to the route
-anywhere on a downloaded map, and Go plans a new route there too, shown as an <strong>Offline route</strong>: planned
-on the phone, it does not know closures or traffic lights{PHONE_JUNCTIONS}. It
-is planned again on the server once there is a signal. Go plans it only when the planner cannot be reached, for a bike
-of your own from place to place, at the ride type's own settings (not transit, a share bike, a loop, a set
-distance, or a moved stress slider or load). With no signal, the search finds
+share is downloaded once. The phone uses a downloaded map when there is no signal, a network too weak or crowded for anything to get
+through (after about 8 seconds with no answer, or 20 where our server is there but does not plan; our defaults), a public Wi-Fi that blocks us, or our server is down. A ride then finds
+its way back to the route, and Go plans on the phone, without closures or traffic lights{PHONE_JUNCTIONS}. <strong>Fallback mode</strong>
+shows for as long as that lasts. The planner is asked again every minute, up to every 5 minutes while it fails (our defaults), and its
+route then replaces the phone's by itself. Go does so only for a bike from place to place, at the ride type's own
+settings (not a loop, a set distance, or a moved stress slider or load). The search then finds
 Home, Work, favorites and recent places (kept on the phone while signed in, cleared on sign-out) and the downloaded
-maps' streets and named places.</li>
+maps' streets, named places, bikeshare docks and stops.</li>
+<li><strong>Bikeshare and transit in fallback mode:</strong> bikeshare docks, rail stations, bus stops and ferry docks come with
+a downloaded map, and show on it. A dock's card says "Bike and dock counts unknown". Go plans a Bikeshare trip for one
+rider with no stops: the walk to a dock, the ride and the walk on. If that dock has no bike or no space, press
+<strong>Dock not working</strong> for the next one. Train and bus times are never kept, because an old timetable could make you miss
+the last train; with Bike + transit you can still plan the ride to a station.</li>
 <li><strong>Along your rides</strong> is the map of the rides you plan. On a route of 10 miles [16 km] or more, a line above
-Start offers what the phone lacks along it. With <strong>Add maps for rides I plan</strong> on (Manage; off at first), it is
-added on Wi-Fi by itself once a route has been on screen for 15 seconds, or when you start or save it; on mobile data or
-an iPhone, which does not say what it is on, you are still asked. It keeps up to 250 MB, or the limit you choose; past that, the parts used
+Start offers what the phone lacks along it. With <strong>Download maps on Wi-Fi</strong> on (Settings; off at first), the
+map where you are comes by itself, checked about twice a day, and so does a planned route's once it has been on screen for
+15 seconds, or when you start or save it. An iPhone does not say when it is on Wi-Fi, so the switch is not there: use
+Manage, or that line above Start. It keeps up to 250 MB, or the limit you choose; past that, the parts used
 longest ago are deleted. Maps you downloaded yourself never are. These figures are our defaults.</li>
 <li><strong>Maps update when the map does:</strong> with a signal, the phone checks
 in the background about twice a day (our default), and downloads only what changed, on Wi-Fi or a computer.
-On mobile data, a data saver or an iPhone, Go and Plan say <strong>Map for no signal is out of date</strong>
+On mobile data, a data saver or an iPhone, Go and Plan say <strong>Fallback map is out of date</strong>
 instead, with Update; Close hides it until a newer map. Which parts your rides used, and when, stays on the phone.</li>
 <li><strong>Avoid stairs on walks</strong> (Settings, Riding) keeps the walks of Walk, Run, Bikeshare and transit trips off
 flights of steps where a step-free way, such as a ramp or an elevator, is near. Off unless you turn it on; kept on
@@ -565,7 +573,7 @@ in case you lose signal. It's built for a phone on your handlebars.</p>{fig.USE_
 <tr><th scope="row">Undo after Skip, Mark done or Make next</th><td>about 8 s</td><td>our default</td></tr>
 <tr><th scope="row">Map left alone goes back to you</th><td>30 s</td><td>our default</td></tr>
 <tr><th scope="row">Turns said together</th><td>each within 330 ft [100 m], up to three</td><td>our default</td></tr>
-<tr><th scope="row">Map kept for no signal</th><td>about 1,000 ft [300 m] each side of the route</td><td>our default</td></tr>
+<tr><th scope="row">Map kept with a ride</th><td>about 1,000 ft [300 m] each side of the route</td><td>our default</td></tr>
 <tr><th scope="row">Closures checked / asked about</th><td>every minute / within 10 mi [16 km]</td><td>our default / owner's choice</td></tr>
 <tr><th scope="row">Weather checked</th><td>every 5 min</td><td>our default</td></tr>
 <tr><th scope="row">Wind said at once</th><td>gusts 46 mph [74 km/h], wind 31 mph [50 km/h]</td><td>NWS Wind Advisory level</td></tr>
@@ -867,8 +875,8 @@ route." If the GPS is rough or stops while you are moving, it says "GPS is weak:
 the turns from the last good place. Far from the line on rough GPS, it never plans again by itself, and shows Reroute.</li>
 <li><strong>Legs drawn by hand</strong> have no directions: follow the line on the map.</li>
 <li><strong>Steep downhills</strong> are said once ahead on a bike ride, "In 500 feet, steep downhill.", where the
-route drops 10% or more over about 400 ft [120 m] (owner's choice). Not with Quiet, on long named trails, or on an
-offline route; routes over about 40 mi [60 km] can miss some.</li>
+route drops 10% or more over about 400 ft [120 m] (owner's choice). Not with Quiet, on long named trails, or in
+fallback mode; routes over about 40 mi [60 km] can miss some.</li>
 <li><strong>Hazards riders marked</strong> are said ahead on a Mass Ride.</li>
 <li><strong>Stops out of order:</strong> stay about 30 seconds at a later stop and it counts; the rest go in the
 quickest order. It counts within 165 ft [50 m] of the stop and off the route's line only (our default, unmeasured):
@@ -882,16 +890,16 @@ route is kept on your device, so dead spots still show the stress lines. Its til
 another route's ride or after a day; the closed sites and places to eat near it stay. Only map data is kept, never
 where you were. If none of it could be kept, a line in the panel at
 the bottom of the screen says "Map not saved offline: it needs a signal." (shown, not said); the route line and the cues work
-without it. Off the route with no signal to plan again, the ride says where the planned route is ("No signal: the
+without it. Off the route with no signal to plan again, the ride says where the planned route is ("No connection: the
 planned route is still shown. The planned route is 400 feet to the northeast.") and draws a dashed line from you to
 its nearest point ahead (anywhere on it, until you first join it), as it does after Keep going and on a fixed route. The
 roads within about a mile [1.6 km] of the route are fetched at Start ride too and kept for the ride only, so with no
-signal the phone finds a rough way back with its turns ("No signal: a rough way back to your route, found
-offline."); it is planned again properly once the signal returns. After Go round, that way keeps off the road you marked
-closed. If there is none, the ride says "No way round found." and asks again once the signal returns, if the closed road is
+signal, or our server down, the phone finds a rough way back with its turns ("Fallback mode: a rough way back to
+your route."); it is planned again properly once the planner answers. After Go round, that way keeps off the road you marked
+closed. If there is none, the ride says "No way round found." and asks again once the planner answers, if the closed road is
 still ahead. The rough way back is drawn stretch by stretch
 in each one's stress color, so a calm path stays calm up to a busy crossing, and a sidewalk ridden as one is drawn as gray concrete, as on a planned route. A map downloaded in
-<strong>Map for no signal</strong> (Settings, Riding) does the same beyond that mile.</li>
+<strong>Fallback map</strong> (Settings, Riding) does the same beyond that mile.</li>
 <li><strong>Pauses to save battery:</strong> a ride pauses after 10 minutes staying in one place once you
 have arrived, and Roam after 10 minutes without moving; in a browser, either also pauses after 10 minutes out of
 sight (a train trip then carries on when you look again). A pause stops the map and the cues following you and lets the screen sleep. After a stay, your location is

@@ -479,6 +479,17 @@ a {
   margin: 0 0 6px;
 }
 
+/* A long run of via points, folded (lib/pointsList.ts). */
+.points-fold > details {
+  flex: 1 1 100%;
+}
+
+.points-fold summary {
+  min-height: 44px;
+  align-content: center;
+  cursor: pointer;
+}
+
 /* At a large text size the place, then Remove, go on a line of their own rather than off the screen. */
 .points li {
   display: flex;
@@ -6207,6 +6218,19 @@ dialog.plan-ride-settings h2:focus {
 
 .cue-sheet-list li.cue-sheet-next {
   font-size: max(24px, 1.2em);
+  font-weight: 700;
+}
+
+/* The route ridden is the phone's own (lib/plannerOut.ts): there for as long as it is so. */
+.ride-fallback {
+  margin: 4px 0 2px;
+  padding: 1px 8px;
+  width: fit-content;
+  border: 2px solid var(--border);
+  border-radius: 8px;
+  background: var(--notice-bg);
+  color: var(--notice-text);
+  font-size: 1rem;
   font-weight: 700;
 }
 

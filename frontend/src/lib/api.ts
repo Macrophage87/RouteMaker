@@ -1222,7 +1222,7 @@ export interface RouteResponse {
    */
   provisional?: boolean;
   /**
-   * Planned on the phone with no signal (lib/offlinePlan.ts), never by the API: Go shows it as an "Offline route" and
+   * Planned on the phone with no signal (lib/offlinePlan.ts), never by the API: Go shows it as "Fallback mode" and
    * asks the planner again once there is a signal; a ride on it is planned again on the server as the signal returns.
    */
   offline?: boolean;
@@ -1867,7 +1867,7 @@ export function withTimeLimit<T>(
 }
 
 /** What the rider is told when a route request did not get through, or was given up on. */
-function unreached(): RouteError {
+export function unreached(): RouteError {
   return {
     kind: "network",
     status: 0,
@@ -2016,10 +2016,13 @@ export function requestRoute(
 /** Whether the planner was busy, failed or was not reached: it did not look, so this is never "there is none". */
 export const unanswered = (error: Pick<RouteError, "status">): boolean => error.status === 0 || error.status === 429 || error.status >= 500;
 
-/** A request in the background: a busy planner is asked once more, after its own Retry-After, while `live`. */
-export async function askTwice(ask: () => Promise<RouteResult>, live: () => boolean = () => true): Promise<RouteResult> {
+/** Whether an answer with no JSON of ours is another's page: a Wi-Fi sign-in, a firewall. */
+export const notOurs = (status: number, body: unknown): boolean => body === null && status < 500 && status !== 401 && status !== 429;
+
+/** A request in the background: a busy planner is asked once more, after its own Retry-After (up to `mostS`), while `live`. */
+export async function askTwice(ask: () => Promise<RouteResult>, live: () => boolean = () => true, mostS = Infinity): Promise<RouteResult> {
   const first = await ask();
-  if (first.ok || !unanswered(first.error) || first.error.retryAfterS === undefined || first.error.noAutoResend) return first;
+  if (first.ok || !unanswered(first.error) || first.error.retryAfterS === undefined || first.error.retryAfterS > mostS || first.error.noAutoResend) return first;
   const waitMs = Math.max(1, first.error.retryAfterS) * 1000;
   await new Promise((resolve) => setTimeout(resolve, waitMs));
   return live() ? ask() : first;
@@ -2070,6 +2073,10 @@ async function sendRoute(
     if (later && options.planId) laterPlans.set(later, options.planId);
     return { ok: true, route };
   }
+  // Not the planner's answer: cut off part way, or another's page (a Wi-Fi sign-in, a firewall). Not a 401, 429 or 5xx,
+  // which our own web server words for it.
+  if (notOurs(response.status, body)) return { ok: false, error: unreached() };
+  if (response.status === 511) return { ok: false, error: unreached() };
   const status = response.ok ? 500 : response.status;
   const error = describeError(status, body, response.headers.get("Retry-After"));
   // A confirmed long plan can be refused because a long ride is already

@@ -181,8 +181,8 @@ export const CATALOG: Readonly<Record<string, string>> = {
   "Join from here": "여기서 합류",
   "Back on the planned route.": "계획한 경로로 돌아왔습니다.",
   "No route found ahead. Make a U-turn.": "앞쪽으로 경로를 찾지 못했습니다. 유턴하세요.",
-  "No signal: the planned route is still shown.": "신호 없음: 계획한 경로를 계속 표시합니다.",
-  "No signal: a rough way back to your route, found offline.": "신호 없음: 경로로 돌아가는 대략적인 길을 오프라인으로 찾았습니다.",
+  "No connection: the planned route is still shown.": "연결 없음: 계획한 경로를 계속 표시합니다.",
+  "Fallback mode: a rough way back to your route.": "예비 모드: 경로로 돌아가는 대략적인 길입니다.",
   "No new route found. The planned route is still shown.": "새 경로를 찾지 못했습니다. 계획한 경로를 계속 표시합니다.",
   "No new route found. Go back to the planned route.": "새 경로를 찾지 못했습니다. 계획한 경로로 돌아가세요.",
   "New route found. It rejoins your route ahead.": "새 경로를 찾았습니다. 앞에서 원래 경로와 다시 만납니다.",
@@ -2244,7 +2244,6 @@ export const CATALOG: Readonly<Record<string, string>> = {
   "Road closed ahead, {distance}: {name}": "앞쪽 도로 통제, {distance}: {name}",
   // ---- A bikeshare dock's counts (lib/bikeshareDocks.ts dockCounts) ----
   "Closed": "폐쇄",
-  "Counts unknown": "대수 알 수 없음",
   "{n} classic": "일반 {n}대",
   "{n} e-bike": "전기 {n}대",
   "{n} e-bikes": "전기 {n}대",
@@ -2307,8 +2306,8 @@ export const CATALOG: Readonly<Record<string, string>> = {
   "Route planning is down right now.": "지금은 경로 계획을 쓸 수 없습니다.",
   "Some ride types are not working right now.": "지금은 일부 라이드 유형이 작동하지 않습니다.",
   "Place search is down right now.": "지금은 장소 검색을 쓸 수 없습니다.",
-  // Settings' map for no signal (off-grid riding, v0.27.0).
-  "Map for no signal": "신호 없을 때 쓸 지도",
+  // Settings' fallback map (off-grid riding, v0.27.0).
+  "Fallback map": "예비 지도",
   "Downloading…": "다운로드 중…",
   "Kept on this phone.": "이 휴대폰에 저장했습니다.",
   "Could not download it. Try again with a signal.": "다운로드하지 못했습니다. 신호가 있을 때 다시 시도하세요.",
@@ -2343,7 +2342,7 @@ export const CATALOG: Readonly<Record<string, string>> = {
   "from a record": "기록 기준",
   "estimated": "추정",
   "About {label}": "{label} 정보",
-  // Settings > Riding's maps for no signal, the popout (2026-11-15; needs a native check).
+  // Settings > Riding's fallback maps, the popout (2026-11-15; needs a native check).
   "Manage": "관리",
   "None on this phone": "이 휴대폰에 없음",
   "On this phone": "이 휴대폰에 있음",
@@ -2363,7 +2362,7 @@ export const CATALOG: Readonly<Record<string, string>> = {
   "Shenandoah Valley": "셰넌도어 밸리",
   "Western Maryland and West Virginia": "메릴랜드 서부와 웨스트버지니아",
   "Greater Pittsburgh": "피츠버그 광역권",
-  // Map for no signal's larger areas (2026-12-20; needs a native check).
+  // Fallback maps' larger areas (2026-12-20; needs a native check).
   "Washington and Northern Virginia": "워싱턴과 북부 버지니아",
   "Baltimore and Southern Maryland": "볼티모어와 메릴랜드 남부",
   "Frederick to Cumberland": "프레더릭에서 컴벌랜드까지",
@@ -2490,7 +2489,11 @@ export const CATALOG: Readonly<Record<string, string>> = {
   "Send link": "링크 보내기",
   "The new route is still being planned. Try again once it shows.": "새 경로를 아직 계획하는 중입니다. 표시되면 다시 시도하세요.",
   "Press Update route first: the route shown is from before your change.": "먼저 '경로 업데이트'를 누르세요. 표시된 경로는 변경 전 경로입니다.",
-  "Offline route, planned on this phone. It does not know closures or traffic lights; it is planned again when there is a signal.": "오프라인 경로입니다(이 휴대폰에서 계획). 통제 구간이나 신호등을 모릅니다. 신호가 잡히면 다시 계획합니다.",
+  "Planned on this phone, without closures or traffic lights. Checking every few minutes to switch back.": "이 휴대폰에서 계획했으며 통제 구간이나 신호등은 반영되지 않습니다. 몇 분마다 확인해 정상으로 돌아갑니다.",
+  // Fallback mode on and off (2026-12-28; needs a native check).
+  "Fallback mode": "예비 모드",
+  "Fallback mode.": "예비 모드.",
+  "Fallback mode is off.": "예비 모드가 끝났습니다.",
   // ---- Ride weather (WeatherSheet.tsx, WeatherLead.tsx, lib/rideWeather.ts, lib/weatherCard.ts) ----
   "here": "여기",
   "{from} to {to}": "{from}~{to}",
@@ -2717,8 +2720,8 @@ export const CATALOG: Readonly<Record<string, string>> = {
   "Calmer route found.": "더 한적한 경로를 찾았습니다.",
   "Use it": "사용",
   "Calmer route shown.": "더 한적한 경로를 표시했습니다.",
-  // Go and Plan's notice that a kept map for no signal is out of date (RegionPackNotice.tsx; needs a native check).
-  "Map for no signal is out of date": "신호 없을 때 쓸 지도가 오래되었습니다",
+  // Go and Plan's notice that a kept fallback map is out of date (RegionPackNotice.tsx; needs a native check).
+  "Fallback map is out of date": "예비 지도가 오래되었습니다",
   "Update ({size})": "업데이트 ({size})",
   // What to do at rails or cobblestones ahead, after their name (lib/navigate.ts hazardWords); as the server words it.
   "Bumpy, and slippery when wet.": "울퉁불퉁하고 젖으면 미끄러움.",
@@ -2770,6 +2773,9 @@ export const CATALOG: Readonly<Record<string, string>> = {
   "Quicker to ride: {time}": "자전거가 더 빠름: {time}",
   "Counts may be out of date": "수량이 최신이 아닐 수 있음",
   "Bike and dock counts unknown": "자전거와 빈자리 수 알 수 없음",
+  "Bike counts unknown. No bike or space there? Press Dock not working.": "자전거 수를 알 수 없습니다. 자전거나 빈자리가 없으면 ‘대여소 고장’을 누르세요.",
+  "Train and bus times need a connection.": "열차와 버스 시간은 연결이 필요합니다.",
+  "You can plan a ride to a station.": "역까지 가는 자전거 경로는 계획할 수 있습니다.",
   "Walking is quicker: {time}": "걷는 것이 더 빠름: {time}",
   "Walking takes about as long: {time}": "걸어도 비슷함: {time}",
   "Long walk to the bike: {distance}": "자전거까지 많이 걸음: {distance}",
@@ -2987,7 +2993,7 @@ export const CATALOG: Readonly<Record<string, string>> = {
   "Your own e-bike, so hills matter less. Only stations a bike can get into. Scheduled times; live WMATA if leaving now.": "내 전기자전거라 오르막이 덜 중요합니다. 자전거가 들어갈 수 있는 역만. 시간표 기준, 지금 출발하면 WMATA 실시간.",
   "E-bikes only, from dock to dock. Bikes or walks the whole way if quicker. Scheduled times; live WMATA if leaving now.": "전기자전거만, 거치대에서 거치대까지. 더 빠르면 끝까지 자전거나 도보로. 시간표 기준, 지금 출발하면 WMATA 실시간.",
   "Bikeshare e-bike + 🚶🚆🚌": "공유 전기자전거 + 🚶🚆🚌",
-  // Maps for no signal made of squares, a planned route's own among them (2026-12-25; needs a native check).
+  // Fallback maps made of squares, a planned route's own among them (2026-12-25; needs a native check).
   "All areas": "모든 지역",
   "Tap where you ride.": "자전거를 타는 곳을 탭하세요.",
   "Tap again for {name}.": "한 번 더 탭하면 {name}.",
@@ -2996,7 +3002,7 @@ export const CATALOG: Readonly<Record<string, string>> = {
   "{size} more": "{size} 추가",
   "Already on this phone": "이미 이 휴대폰에 있음",
   "Long routes": "장거리 경로",
-  "Map for no signal along this route: {size}": "이 경로를 따라 신호 없을 때 쓸 지도: {size}",
+  "Fallback map along this route: {size}": "이 경로를 따라 예비 지도: {size}",
   "Add": "추가",
   "Washington": "워싱턴",
   "Delmarva and the Beaches": "델마바와 해변",
@@ -3011,14 +3017,13 @@ export const CATALOG: Readonly<Record<string, string>> = {
   "US Bike Route 76 across Virginia": "버지니아를 가로지르는 US Bike Route 76",
   "East Coast Greenway, North Carolina line to DC": "East Coast Greenway, 노스캐롤라이나 주 경계에서 DC까지",
   "TransVirginia, DC to Damascus": "TransVirginia, DC에서 Damascus까지",
-  // Maps for no signal along the rides planned (2026-12-25; needs a native check).
+  // Fallback maps along the rides planned (2026-12-25; needs a native check).
   "Along your rides": "내 라이딩 경로 주변",
-  "Add maps for rides I plan": "계획한 라이딩의 지도 추가",
-  "On Wi-Fi. Otherwise you are asked first.": "Wi-Fi에서 받습니다. 아니면 먼저 묻습니다.",
-  "This phone can't tell when it is on Wi-Fi, so you are asked first.": "이 휴대폰은 Wi-Fi 연결 여부를 알 수 없어 먼저 묻습니다.",
+  "Download maps on Wi-Fi": "Wi-Fi에서 지도 다운로드",
+  "The map where you are, and along rides you plan.": "지금 있는 곳과 계획한 라이딩 경로의 지도입니다.",
   "Keep up to": "최대 보관",
   "Download areas, long routes, or maps along your rides.": "지역, 장거리 경로 또는 내 라이딩 경로 주변의 지도를 다운로드하세요.",
-  "With no signal, they find the way back to your route and plan new ones.": "신호가 없을 때 경로로 돌아가는 길을 찾고 새 경로를 계획합니다.",
+  "If the network or our server fails, they find your way back and plan new routes.": "네트워크나 서버에 문제가 있을 때 경로로 돌아가는 길을 찾고 새 경로를 계획합니다.",
   "They update when the map does.": "지도가 바뀌면 함께 업데이트됩니다.",
   // Layers' map views (lib/mapViews.ts, 2026-12-26).
   "Show on the map": "지도에 표시",

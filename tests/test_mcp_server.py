@@ -71,6 +71,7 @@ def straight_answer(body: dict) -> dict:
 
 class StandIn(BaseHTTPRequestHandler):
     routes: list[dict] = []
+    loops: list[dict] = []
     shared: dict[str, dict] = {}
     headers_seen: list[dict] = []
     fail: bool = False
@@ -94,6 +95,11 @@ class StandIn(BaseHTTPRequestHandler):
             if StandIn.fail:
                 return self._answer(503, {"error": "took too long", "code": "long_ride_timed_out"})
             return self._answer(200, straight_answer(body))
+        if self.path == "/api/route/loop-shapes":
+            StandIn.loops.append(body)
+            (x, y), away = body["start"], 0.03
+            points = [[x, y], [x + away, y], [x + away, y + away], [x, y + away], [x, y]]
+            return self._answer(200, {"shapes": [{"points": points, "via_points": [1, 2, 3]}]})
         if self.path == "/api/shared-routes":
             StandIn.shared[body["id"]] = body
             return self._answer(201, {"id": body["id"]})
@@ -144,6 +150,7 @@ class StandIn(BaseHTTPRequestHandler):
 @pytest.fixture
 def stand_in():
     StandIn.routes = []
+    StandIn.loops = []
     StandIn.shared = {}
     StandIn.headers_seen = []
     StandIn.fail = False
@@ -2202,3 +2209,52 @@ def test_a_go_link_goes_where_the_match_says_a_route_goes(tmp_path) -> None:
     row = server.find_place({"query": "Herndon station"}, None)["results"][0]
     lon, lat = row["bike_entrance"]
     assert f"geo%3A{lat:.6f}%2C{lon:.6f}%3F" in row["go_link"]
+
+
+# --- A loop of a set length -----------------------------------------------------------------
+
+
+def test_loop_miles_finds_a_loop_and_plans_it_through_its_corners(tools) -> None:
+    dupont = [-77.0434, 38.9097]
+    out = tools.call(
+        "plan_route",
+        {"points": [dupont], "loop_miles": 20, "preset": "mountain-goat", "stress": 40},
+    )
+    (asked,) = StandIn.loops
+    assert asked["start"] == dupont
+    assert asked["target_distance_m"] == pytest.approx(20 * mcp.METRES_PER_MILE)
+    assert (asked["preset"], asked["stress"]) == ("mountain-goat", 40)
+    assert set(asked) <= {"start", "target_distance_m", *mcp.LOOP_SHAPE_FIELDS}
+    (planned,) = StandIn.routes
+    assert planned["loop"] is True
+    assert planned["via_points"] == [1, 2, 3]
+    assert planned["points"][0] == planned["points"][-1] == dupont
+    assert out["draft_id"]
+
+
+@pytest.mark.parametrize(
+    "more",
+    [
+        {"points": [[-77.0434, 38.9097], [-77.03, 38.92]]},
+        {"via_points": [1]},
+        {"best_order": True},
+        {"alternatives": True},
+        {"think": True},
+    ],
+)
+def test_loop_miles_is_refused_with_what_it_cannot_take(tools, more) -> None:
+    with pytest.raises(mcp.ToolError, match="loop_miles"):
+        tools.call("plan_route", {"points": [[-77.0434, 38.9097]], "loop_miles": 20, **more})
+    assert StandIn.loops == []
+
+
+def test_the_loop_searchs_settings_are_the_apis() -> None:
+    from core import api, bike_loop
+
+    taken = set(api.LoopShapesIn.model_fields)
+    assert set(mcp.LOOP_SHAPE_FIELDS) <= taken
+    # Not the connector's to set: a plan's other fields a loop search has no use for.
+    left = taken - set(mcp.LOOP_SHAPE_FIELDS)
+    assert left == {"start", "target_distance_m", "closure_bypass", "closures_now"}
+    assert round(mcp.LOOP_MILES[0] * mcp.METRES_PER_MILE) == bike_loop.TARGET_MIN_M
+    assert round(mcp.LOOP_MILES[1] * mcp.METRES_PER_MILE) == bike_loop.TARGET_MAX_M

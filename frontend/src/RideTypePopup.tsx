@@ -20,13 +20,15 @@ import { FavoriteStar, toggleFromPicker, useFavoriteRides } from "./lib/favorite
 import { t } from "./lib/i18n.ts";
 import { forgetRemovedOwn, matchingOwn, ownSetup, removeOwn, requestCreate, undoRemoveOwn, useOwnRideTypes, useRemovedOwn, type OwnRideType } from "./lib/ownRideTypes.ts";
 import { PresetName } from "./lib/presetName.ts";
-import { onFoot, presetLabel, presetSaid, presetSummary, rideIdOf, rideOption, type PresetId, type RideId } from "./lib/presets.ts";
+import { onFoot, presetLabel, presetSaid, presetSummary, rideIdOf, rideOption, runs, type PresetId, type RideId } from "./lib/presets.ts";
 import { offered, useRidePlaces } from "./lib/ridePlaces.ts";
 import { filterRideGroups, RideTypeSearch } from "./lib/rideTypeGroups.ts";
-import { rideFactors, rideSpecials } from "./lib/ridePriorities.ts";
+import { canAddTrails, rideFactors, rideSpecials, rideWays, wayName, type Way } from "./lib/ridePriorities.ts";
+import { sign } from "./lib/stressLegend.ts";
 import { InfoLines } from "./SettingRow.tsx";
 import { planScoped } from "./lib/planScope.ts";
 import { GoStartsOn, ownSummary, RideTypeCards, type GoDefault } from "./lib/rideTypeCards.ts";
+import { MTB_LEVELS, MTB_TRAIL } from "./stressStyle.js";
 import "./rideTypePopup.css";
 
 const BIG: readonly PresetId[] = ["default", "novice", "fast"];
@@ -333,22 +335,61 @@ export const RideTypePopup = planScoped(function RideTypePopup({ preset, dials, 
   );
 });
 
+/** What a way looks like: a trail's sign as on the map, and a road, a paved path and a gravel one drawn from above. */
+function WayIcon({ way }: { way: Way }) {
+  return (
+    <svg className="ride-way-icon" viewBox="-20 -14 40 28" width="40" height="28" aria-hidden="true">
+      {way === "road" ? (
+        <>
+          <path d="M-7-13H7L15 13H-15Z" fill="#4b5563" stroke="#9ca3af" strokeWidth="1.5" />
+          <path d="M0-11V11" stroke="#fde047" strokeWidth="2.2" strokeDasharray="5 4" />
+        </>
+      ) : way === "path" || way === "gravel" ? (
+        <>
+          <rect x="-19" y="-13" width="38" height="26" rx="6" fill="#4d8b52" />
+          <path d="M-8 14C-8 4 6 4 6-14" fill="none" stroke={way === "path" ? "#e5e7eb" : "#c8a878"} strokeWidth="11" />
+          {way === "gravel" && <path d="M-9 9h.1M-5 6h.1M-4 1h.1M1 2h.1M2-4h.1M7-6h.1M5-10h.1M-7 12h.1" stroke="#6b4f2c" strokeWidth="2.4" strokeLinecap="round" />}
+        </>
+      ) : way === "unrated" ? (
+        sign("ring", MTB_TRAIL.color, 0, 0, true)
+      ) : (
+        sign(MTB_LEVELS[way - 1].sign, MTB_LEVELS[way - 1].color, 0, 0, true)
+      )}
+    </svg>
+  );
+}
+
 /** What a ride type weighs, a card per factor, and what it does besides (lib/ridePriorities.ts). */
 const RideTypeAbout = planScoped(function RideTypeAbout({ choice, preset, dials }: { choice: Choice; preset: PresetId; dials: Dials }) {
   const factors = rideFactors(preset, dials);
   const specials = rideSpecials(preset, dials);
+  const ways = rideWays(preset, dials);
   return (
     <div className="ride-about">
       <div className="ride-about-top">
         <RideArt id={choice.id} mine={!!choice.own} />
         <p>{choice.own ? ownSummary(choice.own) : choice.people ? CARRYINGS.find((load) => load.id === "people")!.hint : presetSummary(rideOption(choice.id)!)}</p>
       </div>
+      {ways.length > 0 && (
+        <section className="ride-ways" aria-labelledby="ride-ways">
+          <h3 id="ride-ways">{runs(preset) ? t("Runs on") : t("Rides on")}</h3>
+          <ul role="list">
+            {ways.map((way) => (
+              <li key={way}>
+                <WayIcon way={way} />
+                {wayName(way)}
+              </li>
+            ))}
+          </ul>
+          {canAddTrails(preset, dials) && <p className="hint">{t("Add easy and unrated MTB trails in Change settings.")}</p>}
+        </section>
+      )}
       {factors.length > 0 && (
         <ul role="list" className="ride-factors" aria-label={t("What it weighs")}>
           {factors.map(({ name, value, share, line, climbs }) => (
             <li key={name} className={climbs && "ride-factor-climbs"}>
               <strong>{name}</strong>
-              <span className="ride-factor-value">{value}</span>
+              {value && <span className="ride-factor-value">{value}</span>}
               <span className="ride-factor-bar" aria-hidden="true">
                 <i style={{ width: `${share * 100}%` }} />
               </span>

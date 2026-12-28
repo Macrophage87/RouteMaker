@@ -1,4 +1,4 @@
-// The maps for no signal made of squares (lib/regionPack.ts, lib/openPacks.ts): kept once however many maps share them,
+// The fallback maps made of squares (lib/regionPack.ts, lib/openPacks.ts): kept once however many maps share them,
 // resumed, updated and deleted a square at a time, and only those near a plan, a search or a ride opened.
 import { beforeEach, test } from "node:test";
 import assert from "node:assert/strict";
@@ -9,7 +9,7 @@ import { offlineRoute } from "./offlineRouter.ts";
 import { forgetOfflinePlan, planOffline } from "./offlinePlan.ts";
 import { searchOffline } from "./offlineSearch.ts";
 import { openSquares, ridePacks } from "./openPacks.ts";
-import { RIDES_FULL_PAUSE_MS, addRide, addsRides, bytesToGet, clearPackOffer, downloadPack, downloads, dropOldUnfinished, fetchPackList, forgetPackList, keepAlong, keepCurrent, keptBytes, keptPacks, keptSquares, packOffer, refreshKeptPacks, removeAll, removePack, RIDES_UNFINISHED_KEEP_MS, holdRide, rideOver, rideSquares, ridesTaken, setRideMaps, stalePacks, type PackList } from "./regionPack.ts";
+import { RIDES_FULL_PAUSE_MS, addRide, addsRides, bytesToGet, clearPackOffer, downloadPack, downloads, dropOldUnfinished, fetchPackList, forgetPackList, keepAlong, keepCurrent, keepNear, keptBytes, keptPacks, keptSquares, packOffer, refreshKeptPacks, removeAll, removePack, RIDES_UNFINISHED_KEEP_MS, holdRide, rideOver, rideSquares, ridesTaken, setRideMaps, stalePacks, type PackList } from "./regionPack.ts";
 import { readRideMaps, setRidden } from "./ridePool.ts";
 
 const items = new Map<string, string>();
@@ -949,4 +949,34 @@ test("a ride started with squares kept near its end holds those, and adds only w
   await keepAlong(long, true, now.fetcher, store);
   assert.ok(near.every((id) => poolIds().includes(id)));
   assert.ok(ridesTaken() <= 100 * 1024 * 1024, `${ridesTaken()}`);
+});
+
+// Stephen, 2026-12-28: "have a switch to automatically download the map over wifi. User has to opt in."
+test("the map round the rider: only turned on and on Wi-Fi, near squares only, and asked about twice a day", async () => {
+  const { now } = await server([]);
+  const store = memoryStore();
+  const here: LonLat = [-77.45, 38.8];
+  await keepNear(here, true, now.fetcher, store);
+  assert.equal(now.asked.length, 0, "off at first");
+  await setRideMaps(AUTO, store);
+  connect("cellular");
+  await keepNear(here, true, now.fetcher, store);
+  assert.equal(now.asked.length, 0, "mobile data");
+  connect("wifi");
+  await keepNear(null, true, now.fetcher, store);
+  assert.equal(now.asked.length, 0, "no place known");
+  now.failing = () => true;
+  await keepNear(here, false, now.fetcher, store);
+  assert.equal(keptPacks().length, 0);
+  now.failing = null;
+  now.asked.length = 0;
+  await keepNear(here, false, now.fetcher, store);
+  assert.equal(now.asked.length, 0, "a failure waits an hour");
+  await keepNear(here, true, now.fetcher, store);
+  assert.ok(keptSquares().has("-310_155"));
+  assert.ok(keptSquares().size < IDS.length, "not the whole list");
+  await removeAll(store);
+  now.asked.length = 0;
+  await keepNear(here, false, now.fetcher, store);
+  assert.equal(now.asked.length, 0, "done: not again for half a day");
 });

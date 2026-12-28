@@ -698,3 +698,12 @@ test("Arabic: the comma between a place and its distance stands outside both, so
     setLanguageForTest("en");
   }
 });
+
+// Fallback mode (lib/offlinePlan.ts): with a signal again, a ride to a station must not become another trip under the rider.
+test("a ride to a station planned on the phone is planned again as a ride, never as a transit trip", () => {
+  const line = [at(0, 0), at(4000, 0)];
+  const route = { preset: "bike-transit", phone_plan: true, geometry: { type: "LineString", coordinates: line } } as unknown as RouteResponse;
+  assert.deepEqual(rideLegOf(route, line, false), { points: line, loop: false, preset: "default", trip: null });
+  assert.equal(rideLegOf({ ...route, dials: { assist: true } } as never, line, false).preset, "ebike");
+  assert.equal(rideLegOf({ ...route, phone_plan: undefined } as never, line, false).preset, "bike-transit", "the server's stays");
+});

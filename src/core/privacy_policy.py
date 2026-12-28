@@ -567,12 +567,12 @@ SECTIONS: list[tuple[str, str]] = [
                 "sent;",
                 "the last few places you picked in search, for 30 days after each was last picked;",
                 "while you are signed in, a copy of your account's Home, Work and favorites, for "
-                "searching with no signal, removed when you sign out;",
+                "searching without a connection, removed when you sign out;",
                 "a ride in progress, so it can resume: its planned route and its totals so far "
                 "(distance, time, climb and the streets ridden), never your GPS track, with the "
                 "link and key of a ride you follow;",
                 "the map along your last ride’s route, for riding with no signal, for 24 hours;",
-                "the maps for no signal you download, and which parts your rides used and when; "
+                "the fallback maps you download, and which parts your rides used and when; "
                 "never sent;",
                 "squares of map data you have looked at, or along a route you kept or rode, each "
                 "about 38 mi (61 km) wide, for use with no signal;",

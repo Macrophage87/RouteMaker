@@ -181,8 +181,8 @@ export const CATALOG: Readonly<Record<string, string>> = {
   "Join from here": "ካብዚ ተጸንበር",
   "Back on the planned route.": "ናብ ዝተመደበ መገዲ ተመሊስኩም።",
   "No route found ahead. Make a U-turn.": "ኣብ ቅድሚ መገዲ ኣይተረኽበን። ዙርዩ ተመለሱ።",
-  "No signal: the planned route is still shown.": "ምልክት የለን፦ ዝተመደበ መገዲ ገና ይርአ ኣሎ።",
-  "No signal: a rough way back to your route, found offline.": "ምልክት የለን፦ ናብ መገድኹም ዝመልስ ግምታዊ መገዲ ብዘይ ኢንተርነት ተረኺቡ።",
+  "No connection: the planned route is still shown.": "ርክብ የለን፦ ዝተመደበ መገዲ ገና ይርአ ኣሎ።",
+  "Fallback mode: a rough way back to your route.": "መጠባበቒ ኩነታት፦ ናብ መገድኹም ዝመልስ ግምታዊ መገዲ።",
   "No new route found. The planned route is still shown.": "ሓድሽ መገዲ ኣይተረኽበን። ዝተመደበ መገዲ ገና ይርአ ኣሎ።",
   "No new route found. Go back to the planned route.": "ሓድሽ መገዲ ኣይተረኽበን። ናብ ዝተመደበ መገዲ ተመለሱ።",
   "New route found. It rejoins your route ahead.": "ሓድሽ መገዲ ተረኺቡ። ኣብ ቅድሚ ምስ መገድኹም ይራኸብ።",
@@ -2244,7 +2244,6 @@ export const CATALOG: Readonly<Record<string, string>> = {
   "Road closed ahead, {distance}: {name}": "ኣብ ቅድሚት መገዲ ተዓጽዩ፣ {distance}፦ {name}",
   // ---- A bikeshare dock's counts (lib/bikeshareDocks.ts dockCounts) ----
   "Closed": "ዕጹው እዩ",
-  "Counts unknown": "ቁጽሪ ኣይፍለጥን",
   "{n} classic": "{n} ልሙድ",
   "{n} e-bike": "{n} ኤሌክትሪክ ብሽክሌታ",
   "{n} e-bikes": "{n} ኤሌክትሪክ ብሽክሌታት",
@@ -2307,8 +2306,8 @@ export const CATALOG: Readonly<Record<string, string>> = {
   "Route planning is down right now.": "ምድላው መገዲ ሕጂ ኣይሰርሕን።",
   "Some ride types are not working right now.": "ገለ ዓይነታት ጉዕዞ ሕጂ ኣይሰርሑን።",
   "Place search is down right now.": "ምድላይ ቦታ ሕጂ ኣይሰርሕን።",
-  // Settings' map for no signal (off-grid riding, v0.27.0).
-  "Map for no signal": "ሲግናል ዘይብሉ ካርታ",
+  // Settings' fallback map (off-grid riding, v0.27.0).
+  "Fallback map": "መጠባበቒ ካርታ",
   "Downloading…": "ይወርድ ኣሎ…",
   "Kept on this phone.": "ኣብዚ ስልኪ ተቐሚጡ።",
   "Could not download it. Try again with a signal.": "ክወርድ ኣይከኣለን። ሲግናል ምስ ዝህሉ እንደገና ፈትኑ።",
@@ -2343,7 +2342,7 @@ export const CATALOG: Readonly<Record<string, string>> = {
   "from a record": "ካብ መዝገብ",
   "estimated": "ግምታዊ",
   "About {label}": "ብዛዕባ {label}",
-  // Settings > Riding's maps for no signal, the popout (2026-11-15; needs a native check).
+  // Settings > Riding's fallback maps, the popout (2026-11-15; needs a native check).
   "Manage": "ኣመሓድር",
   "None on this phone": "ኣብዚ ስልኪ ዋላ ሓደ የለን",
   "On this phone": "ኣብዚ ስልኪ",
@@ -2363,7 +2362,7 @@ export const CATALOG: Readonly<Record<string, string>> = {
   "Shenandoah Valley": "ሸለቆ ሸናንዶዋ",
   "Western Maryland and West Virginia": "ምዕራብ ሜሪላንድን ዌስት ቨርጂንያን",
   "Greater Pittsburgh": "ዓባይ ፒትስበርግ",
-  // Map for no signal's larger areas (2026-12-20; needs a native check).
+  // Fallback maps' larger areas (2026-12-20; needs a native check).
   "Washington and Northern Virginia": "ዋሽንግተንን ሰሜን ቨርጂንያን",
   "Baltimore and Southern Maryland": "ባልቲሞርን ደቡብ ሜሪላንድን",
   "Frederick to Cumberland": "ካብ ፍሬድሪክ ክሳብ ካምበርላንድ",
@@ -2490,7 +2489,11 @@ export const CATALOG: Readonly<Record<string, string>> = {
   "Send link": "ሊንክ ስደድ",
   "The new route is still being planned. Try again once it shows.": "እቲ ሓድሽ መንገዲ ገና ይውጠን ኣሎ። ምስ ተራእየ ደጊምካ ፈትን።",
   "Press Update route first: the route shown is from before your change.": "ቅድሚ ኹሉ «መንገዲ ኣሐድስ» ጠውቑ፦ እቲ ዝርአ ዘሎ መንገዲ ቅድሚ ለውጥኹም ዝነበረ እዩ።",
-  "Offline route, planned on this phone. It does not know closures or traffic lights; it is planned again when there is a signal.": "ብዘይ መስመር ዝተዳለወ መንገዲ፣ ኣብዚ ስልኪ ዝተዳለወ። ዝተዓጽዉ መንገድታት ወይ መብራህቲ ትራፊክ ኣይፈልጥን፤ ምልክት ምስ ዝህሉ እንደገና ይዳሎ።",
+  "Planned on this phone, without closures or traffic lights. Checking every few minutes to switch back.": "ኣብዚ ስልኪ ዝተዳለወ፣ ብዘይ ዝተዓጽዉ መንገድታት ወይ መብራህቲ ትራፊክ። ናብ ንቡር ንምምላስ ኣብ ውሽጢ ሒደት ደቓይቕ ይፍትሽ።",
+  // Fallback mode on and off (2026-12-28; needs a native check).
+  "Fallback mode": "መጠባበቒ ኩነታት",
+  "Fallback mode.": "መጠባበቒ ኩነታት።",
+  "Fallback mode is off.": "መጠባበቒ ኩነታት ተወዲኡ።",
   // ---- Ride weather (WeatherSheet.tsx, WeatherLead.tsx, lib/rideWeather.ts, lib/weatherCard.ts) ----
   "here": "ኣብዚ",
   "{from} to {to}": "ካብ {from} ክሳብ {to}",
@@ -2717,8 +2720,8 @@ export const CATALOG: Readonly<Record<string, string>> = {
   "Calmer route found.": "ዝያዳ ህዱእ መገዲ ተረኺቡ።",
   "Use it": "ተጠቐመሉ",
   "Calmer route shown.": "ዝያዳ ህዱእ መገዲ ይርአ ኣሎ።",
-  // Go and Plan's notice that a kept map for no signal is out of date (RegionPackNotice.tsx; needs a native check).
-  "Map for no signal is out of date": "ሲግናል ዘይብሉ ካርታ ኣረጊቱ ኣሎ",
+  // Go and Plan's notice that a kept fallback map is out of date (RegionPackNotice.tsx; needs a native check).
+  "Fallback map is out of date": "መጠባበቒ ካርታ ኣረጊቱ ኣሎ",
   "Update ({size})": "ኣሐድስ ({size})",
   // What to do at rails or cobblestones ahead, after their name (lib/navigate.ts hazardWords); as the server words it.
   "Bumpy, and slippery when wet.": "የንቀጥቅጥ፣ ምስ ጠልቀየ ድማ የንሸራትት።",
@@ -2770,6 +2773,9 @@ export const CATALOG: Readonly<Record<string, string>> = {
   "Quicker to ride: {time}": "ብብሽክለታ ይቕልጥፍ፦ {time}",
   "Counts may be out of date": "ቁጽርታት ዝኣረጉ ክኾኑ ይኽእሉ",
   "Bike and dock counts unknown": "ብዝሒ ብሽክለታን ነጻ ቦታን ኣይፍለጥን",
+  "Bike counts unknown. No bike or space there? Press Dock not working.": "ብዝሒ ብሽክለታ ኣይፍለጥን። ብሽክለታ ወይ ነጻ ቦታ የለን? “መዕረፊ ኣይሰርሕን” ጽቐጡ።",
+  "Train and bus times need a connection.": "ሰዓታት ባቡርን ኣውቶቡስን ርክብ የድልዮም።",
+  "You can plan a ride to a station.": "ናብ መደበር ባቡር ናይ ብሽክለታ መገዲ ክትምድቡ ትኽእሉ።",
   "Walking is quicker: {time}": "ብእግሪ ይቕልጥፍ፦ {time}",
   "Walking takes about as long: {time}": "ብእግሪ እውን ዳርጋ ማዕረ ግዜ ይወስድ፦ {time}",
   "Long walk to the bike: {distance}": "ናብ ብሽክለታ ነዊሕ ጉዕዞ እግሪ፦ {distance}",
@@ -2987,7 +2993,7 @@ export const CATALOG: Readonly<Record<string, string>> = {
   "Your own e-bike, so hills matter less. Only stations a bike can get into. Scheduled times; live WMATA if leaving now.": "ናይ ገዛእ ርእስኻ ኤሌክትሪካዊ ብሽክለታ፣ ስለዚ ዓቐባት ብዙሕ ኣየገድሱን። ብሽክለታ ክኣትወሎም ዝኽእል መደበራት ጥራይ። ናይ መደብ ግዜታት፤ ሕጂ እንተተበጊስካ ቀጥታ ግዜታት WMATA።",
   "E-bikes only, from dock to dock. Bikes or walks the whole way if quicker. Scheduled times; live WMATA if leaving now.": "ኤሌክትሪካዊ ብሽክለታታት ጥራይ፣ ካብ መዕረፊ ናብ መዕረፊ። ዝቐልጠፈ እንተኾይኑ ምሉእ መንገዲ ብብሽክለታ ወይ ብእግሪ። ናይ መደብ ግዜታት፤ ሕጂ እንተተበጊስካ ቀጥታ ግዜታት WMATA።",
   "Bikeshare e-bike + 🚶🚆🚌": "ናይ ሓባር ኤሌክትሪካዊ ብሽክለታ + 🚶🚆🚌",
-  // Maps for no signal made of squares, a planned route's own among them (2026-12-25; needs a native check).
+  // Fallback maps made of squares, a planned route's own among them (2026-12-25; needs a native check).
   "All areas": "ኩሎም ቦታታት",
   "Tap where you ride.": "እትዝውርሉ ቦታ ጠውቑ።",
   "Tap again for {name}.": "ን{name} ደጊምኩም ጠውቑ።",
@@ -2996,7 +3002,7 @@ export const CATALOG: Readonly<Record<string, string>> = {
   "{size} more": "{size} ተወሳኺ",
   "Already on this phone": "ድሮ ኣብዚ ስልኪ ኣሎ",
   "Long routes": "ነዋሕቲ መንገድታት",
-  "Map for no signal along this route: {size}": "ኣብዚ መንገዲ ሲግናል ዘይብሉ ካርታ፦ {size}",
+  "Fallback map along this route: {size}": "ኣብዚ መንገዲ መጠባበቒ ካርታ፦ {size}",
   "Add": "ወስኽ",
   "Washington": "ዋሽንግተን",
   "Delmarva and the Beaches": "ዴልማርቫን ገማግም ባሕሪታትን",
@@ -3011,14 +3017,13 @@ export const CATALOG: Readonly<Record<string, string>> = {
   "US Bike Route 76 across Virginia": "US Bike Route 76 ብቨርጂንያ",
   "East Coast Greenway, North Carolina line to DC": "East Coast Greenway፣ ካብ ዶብ ኖርዝ ካሮላይና ክሳብ DC",
   "TransVirginia, DC to Damascus": "TransVirginia፣ ካብ DC ክሳብ Damascus",
-  // Maps for no signal along the rides planned (2026-12-25; needs a native check).
+  // Fallback maps along the rides planned (2026-12-25; needs a native check).
   "Along your rides": "ኣብ መንገዲ ጉዕዞታትኩም",
-  "Add maps for rides I plan": "ንዝሓንጸጽክዎም ጉዕዞታት ካርታታት ወስኽ",
-  "On Wi-Fi. Otherwise you are asked first.": "ብWi-Fi። እንተዘይኮይኑ ቅድም ትሕተቱ።",
-  "This phone can't tell when it is on Wi-Fi, so you are asked first.": "እዚ ስልኪ ኣብ Wi-Fi ምህላዉ ክፈልጥ ኣይክእልን፣ ስለዚ ቅድም ትሕተቱ።",
+  "Download maps on Wi-Fi": "ካርታታት ብWi-Fi ኣውርድ",
+  "The map where you are, and along rides you plan.": "ካርታ ናይቲ ዘለኹሞ ቦታን ናይቶም እትሕንጽጽዎም ጉዕዞታትን።",
   "Keep up to": "ክሳብ እዚ ዓቅብ",
   "Download areas, long routes, or maps along your rides.": "ከባቢታት፣ ነዋሕቲ መንገድታት ወይ ኣብ መንገዲ ጉዕዞታትኩም ዘለዉ ካርታታት ኣውርዱ።",
-  "With no signal, they find the way back to your route and plan new ones.": "ሲግናል ኣብ ዘይብሉ ናብ መንገድኹም ዝመልስ መንገዲ ይረኽቡን ሓደስቲ መንገድታት ይሕንጽጹን።",
+  "If the network or our server fails, they find your way back and plan new routes.": "ኔትወርክ ወይ ሰርቨርና ክቋረጽ ከሎ ናብ መንገድኹም ዝመልስ መንገዲ ይረኽቡን ሓደስቲ መንገድታት ይሕንጽጹን።",
   "They update when the map does.": "ካርታ ክሕደስ ከሎ ንሳቶም እውን ይሕደሱ።",
   // Layers' map views (lib/mapViews.ts, 2026-12-26).
   "Show on the map": "ኣብ ካርታ ኣርኢ",

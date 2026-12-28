@@ -181,8 +181,8 @@ export const CATALOG: Readonly<Record<string, string>> = {
   "Join from here": "له دې ځایه یوځای شئ",
   "Back on the planned route.": "پلان شوې لارې ته بېرته راغلئ.",
   "No route found ahead. Make a U-turn.": "مخکې لاره ونه موندل شوه. بېرته وګرځئ.",
-  "No signal: the planned route is still shown.": "سیګنال نشته: پلان شوې لاره لا هم ښودل کېږي.",
-  "No signal: a rough way back to your route, found offline.": "سیګنال نشته: ستاسو لارې ته د بېرته تګ یوه اټکلي لاره پرته له انټرنېټه وموندل شوه.",
+  "No connection: the planned route is still shown.": "اتصال نشته: پلان شوې لاره لا هم ښودل کېږي.",
+  "Fallback mode: a rough way back to your route.": "احتیاطي حالت: ستاسو لارې ته د بېرته تګ یوه اټکلي لاره.",
   "No new route found. The planned route is still shown.": "نوې لاره ونه موندل شوه. پلان شوې لاره لا هم ښودل کېږي.",
   "No new route found. Go back to the planned route.": "نوې لاره ونه موندل شوه. پلان شوې لارې ته بېرته لاړ شئ.",
   "New route found. It rejoins your route ahead.": "نوې لاره وموندل شوه. مخکې بیا ستاسو له لارې سره یو ځای کېږي.",
@@ -2244,7 +2244,6 @@ export const CATALOG: Readonly<Record<string, string>> = {
   "Road closed ahead, {distance}: {name}": "مخکې سړک تړل شوی، {distance}: {name}",
   // ---- A bikeshare dock's counts (lib/bikeshareDocks.ts dockCounts) ----
   "Closed": "تړلی",
-  "Counts unknown": "شمېر نامعلوم",
   "{n} classic": "{n} عادي",
   "{n} e-bike": "{n} برېښنايي بايسکل",
   "{n} e-bikes": "{n} برېښنايي بايسکلونه",
@@ -2307,8 +2306,8 @@ export const CATALOG: Readonly<Record<string, string>> = {
   "Route planning is down right now.": "د لارې پلان جوړول اوس کار نه کوي.",
   "Some ride types are not working right now.": "د سفر ځینې ډولونه اوس کار نه کوي.",
   "Place search is down right now.": "د ځای لټون اوس کار نه کوي.",
-  // Settings' map for no signal (off-grid riding, v0.27.0).
-  "Map for no signal": "د سیګنال نه شتون لپاره نقشه",
+  // Settings' fallback map (off-grid riding, v0.27.0).
+  "Fallback map": "احتیاطي نقشه",
   "Downloading…": "ښکته کیږي…",
   "Kept on this phone.": "په دې تلیفون کې ساتل شوې.",
   "Could not download it. Try again with a signal.": "ښکته نه شوه. د سیګنال سره بیا هڅه وکړئ.",
@@ -2343,7 +2342,7 @@ export const CATALOG: Readonly<Record<string, string>> = {
   "from a record": "له ثبت څخه",
   "estimated": "اټکلي",
   "About {label}": "د {label} په اړه",
-  // Settings > Riding's maps for no signal, the popout (2026-11-15; needs a native check).
+  // Settings > Riding's fallback maps, the popout (2026-11-15; needs a native check).
   "Manage": "اداره",
   "None on this phone": "په دې تلیفون کې هېڅ نشته",
   "On this phone": "په دې تلیفون کې",
@@ -2363,7 +2362,7 @@ export const CATALOG: Readonly<Record<string, string>> = {
   "Shenandoah Valley": "د شېناندوا دره",
   "Western Maryland and West Virginia": "لویدیځ مېریلېنډ او لویدیځه ویرجینیا",
   "Greater Pittsburgh": "لوی پیټسبرګ",
-  // Map for no signal's larger areas (2026-12-20; needs a native check).
+  // Fallback maps' larger areas (2026-12-20; needs a native check).
   "Washington and Northern Virginia": "واشنګټن او شمالي ویرجینیا",
   "Baltimore and Southern Maryland": "بالتیمور او سویلي مېریلنډ",
   "Frederick to Cumberland": "له فریډریک تر کمبرلنډ",
@@ -2490,7 +2489,11 @@ export const CATALOG: Readonly<Record<string, string>> = {
   "Send link": "لینک ولېږئ",
   "The new route is still being planned. Try again once it shows.": "نوې لاره لا هم پلان کېږي. کله چې ښکاره شي بیا هڅه وکړئ.",
   "Press Update route first: the route shown is from before your change.": "لومړی «لار تازه کړئ» کېکاږئ: ښودل شوې لار ستاسو له بدلون مخکې ده.",
-  "Offline route, planned on this phone. It does not know closures or traffic lights; it is planned again when there is a signal.": "آفلاین لاره، په دې تلیفون پلان شوې. د تړل شویو لارو یا ترافیکي څراغونو خبر نه لري؛ کله چې سیګنال وي بیا پلان کېږي.",
+  "Planned on this phone, without closures or traffic lights. Checking every few minutes to switch back.": "په دې تلیفون پلان شوې، پرته له تړل شویو لارو یا ترافیکي څراغونو. د عادي حالت د بېرته راتلو لپاره هرې څو دقیقې کتل کېږي.",
+  // Fallback mode on and off (2026-12-28; needs a native check).
+  "Fallback mode": "احتیاطي حالت",
+  "Fallback mode.": "احتیاطي حالت.",
+  "Fallback mode is off.": "احتیاطي حالت پای ته ورسېد.",
   // ---- Ride weather (WeatherSheet.tsx, WeatherLead.tsx, lib/rideWeather.ts, lib/weatherCard.ts) ----
   "here": "دلته",
   "{from} to {to}": "له {from} تر {to}",
@@ -2717,8 +2720,8 @@ export const CATALOG: Readonly<Record<string, string>> = {
   "Calmer route found.": "ارامه لاره وموندل شوه.",
   "Use it": "وې کاروه",
   "Calmer route shown.": "ارامه لاره وښودل شوه.",
-  // Go and Plan's notice that a kept map for no signal is out of date (RegionPackNotice.tsx; needs a native check).
-  "Map for no signal is out of date": "د سیګنال نه شتون لپاره نقشه زړه ده",
+  // Go and Plan's notice that a kept fallback map is out of date (RegionPackNotice.tsx; needs a native check).
+  "Fallback map is out of date": "احتیاطي نقشه زړه ده",
   "Update ({size})": "تازه کړئ ({size})",
   // What to do at rails or cobblestones ahead, after their name (lib/navigate.ts hazardWords); as the server words it.
   "Bumpy, and slippery when wet.": "ټکان لرونکی، او لوند وي نو ښوییدونکی.",
@@ -2770,6 +2773,9 @@ export const CATALOG: Readonly<Record<string, string>> = {
   "Quicker to ride: {time}": "په بایسکل ګړندی: {time}",
   "Counts may be out of date": "شمېرې ښايي زړې وي",
   "Bike and dock counts unknown": "د بایسکلونو او ځایونو شمېر نامعلوم",
+  "Bike counts unknown. No bike or space there? Press Dock not working.": "د بایسکلونو شمېر نامعلوم دی. بایسکل یا ځای نشته؟ «سټېشن خراب دی» کېکاږئ.",
+  "Train and bus times need a connection.": "د اورګاډي او بس وختونه اتصال ته اړتیا لري.",
+  "You can plan a ride to a station.": "تاسو کولی شئ د اورګاډي تر سټېشن پورې د بایسکل لاره پلان کړئ.",
   "Walking is quicker: {time}": "پلی تلل ګړندي دي: {time}",
   "Walking takes about as long: {time}": "پلی تلل نږدې همدومره وخت نیسي: {time}",
   "Long walk to the bike: {distance}": "بایسکل ته اوږد پلی تګ: {distance}",
@@ -2987,7 +2993,7 @@ export const CATALOG: Readonly<Record<string, string>> = {
   "Your own e-bike, so hills matter less. Only stations a bike can get into. Scheduled times; live WMATA if leaving now.": "ستاسو خپل برېښنايي بایسکل، نو غونډۍ لږ مهمې دي. یوازې هغه سټېشنونه چې بایسکل ورته ننوتلی شي. د مهالوېش وختونه؛ که اوس روانېږئ، د WMATA ژوندي وختونه.",
   "E-bikes only, from dock to dock. Bikes or walks the whole way if quicker. Scheduled times; live WMATA if leaving now.": "یوازې برېښنايي بایسکلونه، له سټېشنه تر سټېشنه. که ګړندی وي، ټوله لار په بایسکل یا پلی. د مهالوېش وختونه؛ که اوس روانېږئ، د WMATA ژوندي وختونه.",
   "Bikeshare e-bike + 🚶🚆🚌": "شریک برېښنايي بایسکل + 🚶🚆🚌",
-  // Maps for no signal made of squares, a planned route's own among them (2026-12-25; needs a native check).
+  // Fallback maps made of squares, a planned route's own among them (2026-12-25; needs a native check).
   "All areas": "ټولې سیمې",
   "Tap where you ride.": "هغه ځای ټک کړئ چې بایسکل پکې ځغلوئ.",
   "Tap again for {name}.": "د {name} لپاره بیا ټک کړئ.",
@@ -2996,7 +3002,7 @@ export const CATALOG: Readonly<Record<string, string>> = {
   "{size} more": "{size} نور",
   "Already on this phone": "له مخکې په دې تلیفون کې دی",
   "Long routes": "اوږدې لارې",
-  "Map for no signal along this route: {size}": "د دې لارې په اوږدو کې د سیګنال نه شتون لپاره نقشه: {size}",
+  "Fallback map along this route: {size}": "د دې لارې په اوږدو کې احتیاطي نقشه: {size}",
   "Add": "زیاتول",
   "Washington": "واشنګټن",
   "Delmarva and the Beaches": "ډیلماروا او ساحلونه",
@@ -3011,14 +3017,13 @@ export const CATALOG: Readonly<Record<string, string>> = {
   "US Bike Route 76 across Virginia": "US Bike Route 76 د ویرجینیا په اوږدو کې",
   "East Coast Greenway, North Carolina line to DC": "East Coast Greenway، د شمالي کارولینا له پولې تر DC",
   "TransVirginia, DC to Damascus": "TransVirginia، له DC تر Damascus",
-  // Maps for no signal along the rides planned (2026-12-25; needs a native check).
+  // Fallback maps along the rides planned (2026-12-25; needs a native check).
   "Along your rides": "ستاسو د سفرونو په اوږدو کې",
-  "Add maps for rides I plan": "د هغو سفرونو نقشې زیاتې کړئ چې زه یې پلانوم",
-  "On Wi-Fi. Otherwise you are asked first.": "په Wi-Fi کې. که نه، لومړی له تاسو پوښتل کېږي.",
-  "This phone can't tell when it is on Wi-Fi, so you are asked first.": "دا تلیفون نه پوهېږي چې کله په Wi-Fi کې دی، نو لومړی له تاسو پوښتل کېږي.",
+  "Download maps on Wi-Fi": "نقشې په Wi-Fi کې ډاونلوډ کړئ",
+  "The map where you are, and along rides you plan.": "د هغه ځای نقشه چې تاسو یې یاست، او د هغو سفرونو چې تاسو یې پلانوئ.",
   "Keep up to": "تر دې پورې وساتئ",
   "Download areas, long routes, or maps along your rides.": "سیمې، اوږدې لارې یا ستاسو د سفرونو په اوږدو کې نقشې ښکته کړئ.",
-  "With no signal, they find the way back to your route and plan new ones.": "له سیګنال پرته، دوی ستاسو لارې ته د ستنېدو لار مومي او نوې لارې پلانوي.",
+  "If the network or our server fails, they find your way back and plan new routes.": "کله چې شبکه یا زموږ سرور کار ونه کړي، دوی ستاسو لارې ته د ستنېدو لار مومي او نوې لارې پلانوي.",
   "They update when the map does.": "کله چې نقشه تازه شي، دوی هم تازه کېږي.",
   // Layers' map views (lib/mapViews.ts, 2026-12-26).
   "Show on the map": "په نقشه کې ښودل",

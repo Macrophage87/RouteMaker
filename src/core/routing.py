@@ -5869,11 +5869,12 @@ def faster_way_for(
     """Whether the plan reads the router's alternatives for a much faster one
     (`refine.much_faster`; Stephen, 2026-12-27): Everyday, where the calm search or a wait
     weight does not already rank them, and not on a plan for ice, which has its own rule, or
-    one that avoids or seeks hills, which has weighed them for its climbing."""
+    one whose rider moved the hills slider off its start or the middle, which has weighed
+    them for its climbing."""
     return (
         preset_name == "default"
         and presets.calm_rate_for(stress_dial) <= 0
-        and hills_dial == 0
+        and hills_dial in (0, presets.DEFAULT_HILLS)
         and wait_weight <= 1
         and ice <= 0
     )

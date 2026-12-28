@@ -181,8 +181,8 @@ export const CATALOG: Readonly<Record<string, string>> = {
   "Join from here": "Присоединиться отсюда",
   "Back on the planned route.": "Вы снова на запланированном маршруте.",
   "No route found ahead. Make a U-turn.": "Впереди маршрут не найден. Развернитесь.",
-  "No signal: the planned route is still shown.": "Нет сигнала: запланированный маршрут по-прежнему показан.",
-  "No signal: a rough way back to your route, found offline.": "Нет сигнала: приблизительный путь обратно к маршруту найден офлайн.",
+  "No connection: the planned route is still shown.": "Нет соединения: запланированный маршрут по-прежнему показан.",
+  "Fallback mode: a rough way back to your route.": "Резервный режим: приблизительный путь обратно к маршруту.",
   "No new route found. The planned route is still shown.": "Новый маршрут не найден. Запланированный маршрут по-прежнему показан.",
   "No new route found. Go back to the planned route.": "Новый маршрут не найден. Вернитесь на запланированный маршрут.",
   "New route found. It rejoins your route ahead.": "Найден новый маршрут. Он соединяется с вашим маршрутом впереди.",
@@ -2244,7 +2244,6 @@ export const CATALOG: Readonly<Record<string, string>> = {
   "Road closed ahead, {distance}: {name}": "Впереди дорога перекрыта, {distance}: {name}",
   // ---- A bikeshare dock's counts (lib/bikeshareDocks.ts dockCounts) ----
   "Closed": "Закрыта",
-  "Counts unknown": "Количество неизвестно",
   "{n} classic": "обычных: {n}",
   "{n} e-bike": "электровелосипедов: {n}",
   "{n} e-bikes": "электровелосипедов: {n}",
@@ -2307,8 +2306,8 @@ export const CATALOG: Readonly<Record<string, string>> = {
   "Route planning is down right now.": "Построение маршрутов сейчас не работает.",
   "Some ride types are not working right now.": "Некоторые типы поездок сейчас не работают.",
   "Place search is down right now.": "Поиск мест сейчас не работает.",
-  // Settings' map for no signal (off-grid riding, v0.27.0).
-  "Map for no signal": "Карта на случай без связи",
+  // Settings' fallback map (off-grid riding, v0.27.0).
+  "Fallback map": "Резервная карта",
   "Downloading…": "Скачивается…",
   "Kept on this phone.": "Сохранено на этом телефоне.",
   "Could not download it. Try again with a signal.": "Не удалось скачать. Попробуйте снова, когда будет связь.",
@@ -2343,7 +2342,7 @@ export const CATALOG: Readonly<Record<string, string>> = {
   "from a record": "по данным учёта",
   "estimated": "оценка",
   "About {label}": "Подробнее: {label}",
-  // Settings > Riding's maps for no signal, the popout (2026-11-15; needs a native check).
+  // Settings > Riding's fallback maps, the popout (2026-11-15; needs a native check).
   "Manage": "Управлять",
   "None on this phone": "На этом телефоне ничего нет",
   "On this phone": "На этом телефоне",
@@ -2363,7 +2362,7 @@ export const CATALOG: Readonly<Record<string, string>> = {
   "Shenandoah Valley": "Долина Шенандоа",
   "Western Maryland and West Virginia": "Западный Мэриленд и Западная Виргиния",
   "Greater Pittsburgh": "Большой Питтсбург",
-  // Map for no signal's larger areas (2026-12-20; needs a native check).
+  // Fallback maps' larger areas (2026-12-20; needs a native check).
   "Washington and Northern Virginia": "Вашингтон и Северная Вирджиния",
   "Baltimore and Southern Maryland": "Балтимор и Южный Мэриленд",
   "Frederick to Cumberland": "От Фредерика до Камберленда",
@@ -2490,7 +2489,11 @@ export const CATALOG: Readonly<Record<string, string>> = {
   "Send link": "Отправить ссылку",
   "The new route is still being planned. Try again once it shows.": "Новый маршрут ещё прокладывается. Попробуйте снова, когда он появится.",
   "Press Update route first: the route shown is from before your change.": "Сначала нажмите «Обновить маршрут»: показан маршрут до вашего изменения.",
-  "Offline route, planned on this phone. It does not know closures or traffic lights; it is planned again when there is a signal.": "Маршрут без сети, построен на этом телефоне. Он не знает о перекрытиях и светофорах; будет перестроен, когда появится связь.",
+  "Planned on this phone, without closures or traffic lights. Checking every few minutes to switch back.": "Построен на этом телефоне, без учёта перекрытий и светофоров. Каждые несколько минут проверяем, можно ли вернуться к обычному режиму.",
+  // Fallback mode on and off (2026-12-28; needs a native check).
+  "Fallback mode": "Резервный режим",
+  "Fallback mode.": "Резервный режим.",
+  "Fallback mode is off.": "Резервный режим выключен.",
   // ---- Ride weather (WeatherSheet.tsx, WeatherLead.tsx, lib/rideWeather.ts, lib/weatherCard.ts) ----
   "here": "здесь",
   "{from} to {to}": "с {from} до {to}",
@@ -2717,8 +2720,8 @@ export const CATALOG: Readonly<Record<string, string>> = {
   "Calmer route found.": "Найден маршрут спокойнее.",
   "Use it": "Выбрать",
   "Calmer route shown.": "Показан маршрут спокойнее.",
-  // Go and Plan's notice that a kept map for no signal is out of date (RegionPackNotice.tsx; needs a native check).
-  "Map for no signal is out of date": "Карта на случай без связи устарела",
+  // Go and Plan's notice that a kept fallback map is out of date (RegionPackNotice.tsx; needs a native check).
+  "Fallback map is out of date": "Резервная карта устарела",
   "Update ({size})": "Обновить ({size})",
   // What to do at rails or cobblestones ahead, after their name (lib/navigate.ts hazardWords); as the server words it.
   "Bumpy, and slippery when wet.": "Неровно и скользко в сырую погоду.",
@@ -2770,6 +2773,9 @@ export const CATALOG: Readonly<Record<string, string>> = {
   "Quicker to ride: {time}": "На велосипеде быстрее: {time}",
   "Counts may be out of date": "Данные могли устареть",
   "Bike and dock counts unknown": "Число велосипедов и мест неизвестно",
+  "Bike counts unknown. No bike or space there? Press Dock not working.": "Число велосипедов неизвестно. Нет велосипеда или места? Нажмите «Станция не работает».",
+  "Train and bus times need a connection.": "Для расписания поездов и автобусов нужно соединение.",
+  "You can plan a ride to a station.": "Можно построить веломаршрут до вокзала или станции поезда.",
   "Walking is quicker: {time}": "Пешком быстрее: {time}",
   "Walking takes about as long: {time}": "Пешком примерно столько же: {time}",
   "Long walk to the bike: {distance}": "Далеко идти до велосипеда: {distance}",
@@ -2987,7 +2993,7 @@ export const CATALOG: Readonly<Record<string, string>> = {
   "Your own e-bike, so hills matter less. Only stations a bike can get into. Scheduled times; live WMATA if leaving now.": "Ваш собственный электровелосипед, подъёмы важны меньше. Только станции, куда можно попасть с велосипедом. Время по расписанию; WMATA в реальном времени, если выезжаете сейчас.",
   "E-bikes only, from dock to dock. Bikes or walks the whole way if quicker. Scheduled times; live WMATA if leaving now.": "Только электровелосипеды, от станции до станции. Весь путь на велосипеде или пешком, если так быстрее. Время по расписанию; WMATA в реальном времени, если выезжаете сейчас.",
   "Bikeshare e-bike + 🚶🚆🚌": "Прокатный электровелосипед + 🚶🚆🚌",
-  // Maps for no signal made of squares, a planned route's own among them (2026-12-25; needs a native check).
+  // Fallback maps made of squares, a planned route's own among them (2026-12-25; needs a native check).
   "All areas": "Все районы",
   "Tap where you ride.": "Коснитесь места, где вы катаетесь.",
   "Tap again for {name}.": "Коснитесь ещё раз: {name}.",
@@ -2996,7 +3002,7 @@ export const CATALOG: Readonly<Record<string, string>> = {
   "{size} more": "Ещё {size}",
   "Already on this phone": "Уже на этом телефоне",
   "Long routes": "Длинные маршруты",
-  "Map for no signal along this route: {size}": "Карта на случай без связи вдоль этого маршрута: {size}",
+  "Fallback map along this route: {size}": "Резервная карта вдоль этого маршрута: {size}",
   "Add": "Добавить",
   "Washington": "Вашингтон",
   "Delmarva and the Beaches": "Делмарва и пляжи",
@@ -3011,14 +3017,13 @@ export const CATALOG: Readonly<Record<string, string>> = {
   "US Bike Route 76 across Virginia": "US Bike Route 76 через Виргинию",
   "East Coast Greenway, North Carolina line to DC": "East Coast Greenway, от границы Северной Каролины до DC",
   "TransVirginia, DC to Damascus": "TransVirginia, от DC до Damascus",
-  // Maps for no signal along the rides planned (2026-12-25; needs a native check).
+  // Fallback maps along the rides planned (2026-12-25; needs a native check).
   "Along your rides": "Вдоль ваших поездок",
-  "Add maps for rides I plan": "Добавлять карты для поездок, которые я планирую",
-  "On Wi-Fi. Otherwise you are asked first.": "По Wi-Fi. Иначе сначала спросим вас.",
-  "This phone can't tell when it is on Wi-Fi, so you are asked first.": "Этот телефон не знает, когда он в сети Wi-Fi, поэтому сначала спросим вас.",
+  "Download maps on Wi-Fi": "Скачивать карты по Wi-Fi",
+  "The map where you are, and along rides you plan.": "Карта места, где вы находитесь, и карты вдоль запланированных поездок.",
   "Keep up to": "Хранить до",
   "Download areas, long routes, or maps along your rides.": "Скачайте районы, длинные маршруты или карты вдоль ваших поездок.",
-  "With no signal, they find the way back to your route and plan new ones.": "Без связи они находят путь обратно к маршруту и строят новые.",
+  "If the network or our server fails, they find your way back and plan new routes.": "Когда сеть или наш сервер не работает, они находят путь обратно к маршруту и строят новые.",
   "They update when the map does.": "Они обновляются вместе с картой.",
   // Layers' map views (lib/mapViews.ts, 2026-12-26).
   "Show on the map": "Показать на карте",

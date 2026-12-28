@@ -210,5 +210,5 @@ test("the way to the nearest water on an own e-bike is ridden as E-bike, else as
     return [body.preset, body.assist, body.hills];
   };
   assert.deepEqual(await sent(true), ["ebike", undefined, startDials("ebike").hills]);
-  assert.deepEqual(await sent(false), ["default", undefined, 0]);
+  assert.deepEqual(await sent(false), ["default", undefined, startDials("default").hills]);
 });

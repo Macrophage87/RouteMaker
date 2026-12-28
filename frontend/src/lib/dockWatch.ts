@@ -27,7 +27,7 @@
  *
  * Plain data in, plain data out, so node --test runs all of it.
  */
-import { requestRoute, type RouteResult, type RouteResponse } from "./api.ts";
+import { requestRoute, type BikeshareWalk, type RouteResult, type RouteResponse } from "./api.ts";
 import { docksPath, type DockInfo, type DocksAnswer } from "./bikeshareDocks.ts";
 import type { Bike, Dials } from "./dials.ts";
 import { formatDistance, spokenDistance } from "./format.ts";
@@ -218,6 +218,12 @@ export function walkOnFrom(route: RouteResponse, to: string | null): { part: Onw
   if (coordinates.length < 2) return null;
   const part = walkPart({ coordinates, turns: step?.turns ?? [], to }, route.duration_s);
   return part ? { part, metres: route.distance_m } : null;
+}
+
+/** The same, from a walk found on the phone (lib/offlinePlan.ts dockedOffline). */
+export function walkOnOf(walk: BikeshareWalk, to: string | null): { part: OnwardPart; metres: number } | null {
+  const part = walkPart({ coordinates: walk.geometry.coordinates, turns: walk.turns ?? [], to }, walk.duration_s);
+  return part ? { part, metres: walk.distance_m } : null;
 }
 
 /** The walk on from a new drop-off dock, asked of the planner on Walk, for now (`legDials`), the line alone. */

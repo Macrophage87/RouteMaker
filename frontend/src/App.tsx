@@ -25,7 +25,7 @@ import { stationNearSpot } from "./lib/stationLinks.ts";
 import { reorder } from "./lib/pointMover.ts";
 import { canDragLine, dropStillValid, insertIntoRide, legEnds, legPoints } from "./lib/lineEdit.ts";
 import { EditHistory, isRedoKey, isUndoKey, typesText } from "./lib/editHistory.ts";
-import { askTwice, cancelRoute, requestNeighbours, requestRoute, routeErrorShown, routeRequestBody, unanswered, waitingSaid, type NeighbourOption, type NeighboursResult, type RouteResponse, type RouteResult } from "./lib/api.ts";
+import { askTwice, cancelRoute, newPlanId, requestNeighbours, requestRoute, routeErrorShown, routeRequestBody, unanswered, waitingSaid, type NeighbourOption, type NeighboursResult, type RouteResponse, type RouteResult } from "./lib/api.ts";
 import { choiceColour, choiceFeatures, choicesShownFor } from "./lib/routeChoice.ts";
 import { useChooseThenStart } from "./lib/chooseThenStart.ts";
 import { routeRegionSaid, typedPlaces, useCalmerLater, useCalmerOffer } from "./lib/calmerLater.ts";
@@ -54,7 +54,8 @@ import { endsOnFoot, partsOf, presetNamesRide, presetSaid, rideIdOf, runs, twoPo
 import { RUN_PACE_EVENT, paceKmh, paceOf, readRunPace } from "./lib/runPace.ts";
 import { AT_ZOOM, atFromHash, decodePlan, encodePlan, hashAction } from "./lib/planHash.ts";
 import { DC_CENTRE, keepAreas, moveMap, readLastSpot, restoreAreas, writeLastSpot } from "./lib/openingView.ts";
-import { RouteScheduler, type SchedulerState } from "./lib/routeScheduler.ts";
+import { OUT, PATIENCE_MS, answerOrOut, plannerOut } from "./lib/plannerOut.ts";
+import { MAX_WAITS, REPLACE_PATIENCE_S, RouteScheduler, type SchedulerState } from "./lib/routeScheduler.ts";
 import { confirmedUpTo, sendsConfirmation, spanKm } from "./lib/longRide.ts";
 import { forgetPlan, isPlainClick, planToOpen, rememberPlanForSignIn, tabSession } from "./lib/signIn.ts";
 import { STILL_PLANNING_AFTER_MS, announceRoute, stillPlanningSaid } from "./lib/summary.ts";
@@ -310,7 +311,7 @@ import { OFFLINE_LAST_ROUTE, OFFLINE_SAID, offlineLine } from "./lib/appWorker.t
 import { installedApp } from "./lib/installedApp.ts";
 import { keepLastRide, keepRoute, keptAnswerFor, keptRoutesSquares, sweepKept } from "./lib/offlineKeep.ts";
 import { askedKey, savedOpening, standingIn, type StandIn } from "./lib/standIn.ts";
-// Go and Plan's "Map for no signal is out of date": loaded only when a kept map is (the first-load budget).
+// Go and Plan's "Fallback map is out of date": loaded only when a kept map is (the first-load budget).
 const RegionPackNotice = later(() => import("./RegionPackNotice.tsx").then((m) => m.RegionPackNotice));
 const RouteMapOffer = later(() => import("./RouteMapOffer.tsx").then((m) => m.RouteMapOffer));
 import { KEEPING_SAID, keepOffered, keepSaid, keptPlanKey, offlineRouteNotice, routeTitle, type KeptRoute } from "./lib/offlineRoutes.ts";
@@ -331,7 +332,7 @@ import { characterKey, dialogShown, keyFreeAt, planKeyFor, planKeySaid, pointRow
 import { RouteSection, SheetTime, startWords, type Status } from "./app/RoutePanel.tsx";
 import { REPORTS_WHERE, openCount, outstandingSaid, report311Log } from "./lib/report311Log.ts";
 import { EditRouteSheet, FoodChips, FoodSheet, GpxSheet, RoutesSheet, LayersSheet, NearestSheet, RideSheet, RideTypeButton, SettingsSheet, SuggestSheet, type SheetNav } from "./app/Sheets.tsx";
-import { GoAddStop, GoRouteCard, GoSheet, GoTopBar, LocateButton, ModeSwitch, PlanMapChips, SheetHandle, type GoSheetSize } from "./app/Go.tsx";
+import { FallbackNote, GoAddStop, GoRouteCard, GoSheet, GoTopBar, LocateButton, ModeSwitch, PlanMapChips, SheetHandle, type GoSheetSize } from "./app/Go.tsx";
 import { useSharedLaunch } from "./app/sharedLaunch.ts";
 import { NearestFinder } from "./lib/nearestFinder.ts";
 // Bikeshare's stations, in a fold of their own: on first use (the first-load budget).
@@ -343,11 +344,12 @@ import { letterKeyIndex, letterPlaces, placeLetter, type LetteredPlace } from ".
 import { detourShownSaid, frameAround, rideOpenPadding } from "./lib/detourSearch.ts";
 import { FIRST_ANSWER_PINS, endingLapses, keepOptions, keepsFirst, optionName, optionPins, optionReplaySaid, optionSaid, optionsKey, pickedOption, replayFor, replaysFirst, sentPlanKey, stationlessUnavailable, type FirstAnswer, type KeptOptions } from "./lib/bikeshareOptions.ts";
 import { GO_LOCATION_OFF, goStartSaid, GO_START_UNAVAILABLE, ROAM_LOCATION_OFF, goStartNone, GO_PICK_LOOK_MS, goHereStart, goRough, goRoughAgain, goRoughTriesAfter, GO_ROUGH_AGAIN_MS, GO_ROUGH_TRIES, GO_FOLLOW_MS, goFollowTo, goBackInViewLooks, goOutsideLooksAgain, goWarmDue, goPickStart, goDestinationLocating, goDestinationNeedsStart, goPickAction, goPlaceName, goStartLine, YOUR_LOCATION, goTapRoutedSaid, goTapSetsEnd, goPressLocatingSaid, goPressNeedsStartSaid, goDestinationNeedsStartBecause, goPressNeedsStartBecause, GO_PRESS_LOCATING_SAY_MS, hasPlanLink, laterMyGoApplies, mapEditsLocked, modeSaid, openingMode, readLastReview, readTabMode, reopenReview, shouldAskGoStart, switchModes, writeLastReview, writeTabMode, type AppMode, type GoStart } from "./lib/appMode.ts";
-// The phone's planner for no signal (lib/offlinePlan.ts) and the kept maps for no signal (lib/regionPack.ts) load when
+// The phone's planner for no signal (lib/offlinePlan.ts) and the kept fallback maps (lib/regionPack.ts) load when
 // first needed, so they stay out of the first load's size budget; `offlineLib` is the planner once it is in.
 type OfflinePlanLib = typeof import("./lib/offlinePlan.ts");
 let offlineLib: OfflinePlanLib | null = null;
 const loadOfflinePlan = () => import("./lib/offlinePlan.ts").then((m) => (offlineLib = m));
+setKeptDocks((path) => loadOfflinePlan().then((m) => m.keptDocks(path)));
 
 // Ride mode, its graphs and its detours: loaded on first use, and once the map has drawn. What App needs at Start (the
 // voice's unlock inside the press, the start and end sentences) is in rideStart.ts. A Start or Resume before the code
@@ -372,7 +374,7 @@ import { leftRideBike } from "./lib/rideResume.ts";
 import { backOnBike, movedPickup, nextDockSaid, pickupChangedSaid, type LeftBike, type WatchedDock } from "./lib/dockWatch.ts";
 import { TRIP_GONE_SAID, checkedTripOf, lateSaid, switchSaid, switchTo, tripChecked, tripVerdict, type CheckedTrip } from "./lib/tripCheck.ts";
 import { REST_ANYWAY_MS, RIDE_REST_FINDING, fixedRide, keepsLine, legDials, restClosedSaid, restRequest, rideLegOf, rideNowDials, shareBikeOf, rideTripOf, rideable as rideableRoute, walksLine, type RestAnswer, type RideTrip } from "./lib/rideTrip.ts";
-import { rideTooLong } from "./lib/navigate.ts";
+import { FALLBACK_MODE, FALLBACK_OFF, rideTooLong } from "./lib/navigate.ts";
 import { installState } from "./lib/installOffer.ts";
 import { fetchMe, NO_ME, type Me } from "./lib/stressEditor.ts";
 import { reloadFavorites, useFavoriteRides } from "./lib/favoriteRides.ts";
@@ -448,7 +450,7 @@ import { RideGuard } from "./RideGuard.tsx";
 import { OPEN_LINK_ASK, leaveWay, watchOpenLinks } from "./lib/rideLinks.ts";
 import { BACK_TO_ROAM, ROAM_BROADCAST_NOT_READY, ROAM_BROADCAST_ON, ROAM_BROADCAST_TEXT, ROAM_BROADCAST_TITLE, ROAM_ENDED, ROAM_STARTED, STILL_ROAMING_SAID, roamLink, roamLinkFrom, type RoamMap } from "./lib/roam.ts";
 import { BikeshareDocksOverlay, type DocksReport } from "./BikeshareDocks.tsx";
-import { KNOWN_OPERATORS, docksOn, docksStatus, mergeOperators, operatorsToAsk, readOperatorChoices, saveOperatorChoices, type OperatorInfo } from "./lib/bikeshareDocks.ts";
+import { KNOWN_OPERATORS, docksOn, docksStatus, mergeOperators, operatorsToAsk, readOperatorChoices, saveOperatorChoices, type OperatorInfo, setKeptDocks } from "./lib/bikeshareDocks.ts";
 import { SaveRoute } from "./SaveRoute.tsx";
 import { language, planLanguageAttributes } from "./lib/i18n.ts";
 import { PlanEnglish } from "./lib/planScope.ts";
@@ -626,6 +628,9 @@ const OUTSIDE_NOTICE = t("That point is outside the area this map covers.");
 /** The focus to a part of the points, or with them folded (Plan on a phone) to the ride card's row that opens them. */
 const focusPoint = (part: HTMLElement | null | undefined) => (part?.closest("#points-body[hidden]") ? document.getElementById(CARD_POINTS_ID) : part)?.focus();
 
+/** A plan the phone, or a kept route, stands in for: its request, asked again and stopped. */
+type StoodInFor = { ask: () => Promise<RouteResult>; body: string; stop?: () => void };
+
 export function App() {
   // The parts loaded on first use start arriving once the map has drawn (app/later.tsx).
   usePreloadLater();
@@ -747,9 +752,9 @@ export function App() {
     window.addEventListener(AVOID_STAIRS_EVENT, changed);
     return () => window.removeEventListener(AVOID_STAIRS_EVENT, changed);
   }, []);
-  // The maps for no signal kept on this phone (lib/regionPack.ts), downloaded again in the background when the map is
+  // The fallback maps kept on this phone (lib/regionPack.ts), downloaded again in the background when the map is
   // rebuilt, with no control to press (the owner, 2026-12-14: "Then we need a way to refresh our backup").
-  // A kept map for no signal out of date and not updated by itself (on mobile data, or an iPhone): Go and Plan ask.
+  // A kept fallback map out of date and not updated by itself (on mobile data, or an iPhone): Go and Plan ask.
   const [packOutOfDate, setPackOutOfDate] = useState(false);
   useEffect(() => {
     let live = true;
@@ -1348,6 +1353,8 @@ export function App() {
   // for at once too. Read and cleared at the top of the route effect, so it never carries over to a later edit (a
   // slider or a pin drag keeps the debounce).
   const sendNow = useRef(false);
+  // Whether the route on screen stands in for the planner's: the phone's own, or one kept.
+  const [stoodIn, setStoodIn] = useState(false);
   // Nothing waits any more: the destination routed, or dropped (leaving Go).
   const clearGoPending = () => {
     goPending.current = null;
@@ -1617,6 +1624,21 @@ export function App() {
   // level that moved by itself (the weather's reading, its hold run out) still brings it back, as it was on the screen;
   // the rider's own Full, Reduced or Off since does not.
   const leftStand = useRef<Routed | null>(null);
+  // The plan the planner is too busy for: since when, and how many times it has said so.
+  const busyPlan = useRef<{ plan: Plan; since: number; times: number } | null>(null);
+  // The plan the phone (or a kept route) stood in for: asked again quietly (`ask`; healthz answering does not say that
+  // routing works), its request still under way stopped by `stop` once it is not wanted.
+  const phoneAsk = useRef<StoodInFor | null>(null);
+  // The planner's answer to that plan, come late or asked for quietly: used, not asked for once more.
+  const lateAnswer = useRef<{ body: string; result: RouteResult } | null>(null);
+  const planEditedNow = useRef(false);
+  const takeLate = (stood: StoodInFor | null, result: RouteResult) => {
+    // Only for the plan it answers, still stood in for, and not edited since in Plan.
+    if (!stood || phoneAsk.current !== stood || planEditedNow.current || shownNow.current.riding) return;
+    lateAnswer.current = { body: stood.body, result };
+    sendNow.current = true;
+    setRouteAsk((n) => n + 1);
+  };
   // Set while that route is the answer given (send, then onResult).
   const leftBack = useRef<Routed | null>(null);
   // A saved route's quiet requests (today's directions, today's map; App's openSaved), for the scheduler's `after` once
@@ -1730,38 +1752,96 @@ export function App() {
         // told to wait their turn behind shorter trips.
         const go = modeRef.current === "go";
         // Asked for already, before the tap (Go's early start): that request's answer, not a second request.
-        const early = earlyStart.current?.take(routeRequestBody(plan.points, plan.preset, asked)) ?? null;
+        const body = routeRequestBody(plan.points, plan.preset, asked);
+        const late = lateAnswer.current?.body === body ? lateAnswer.current.result : null;
+        lateAnswer.current = null;
+        phoneAsk.current?.stop?.();
+        phoneAsk.current = null;
+        const early = late ? null : (earlyStart.current?.take(body) ?? null);
         // That request is the one running for this plan: Cancel stops it by its own id.
         if (early && planId) scheduler.current?.adopt(planId, early.planId);
         // A plan replacing Go's full plan names it, so the API lets it wait for that plan's slot (routing audit S7).
-        const result = early
-          ? await early.answer.catch(() => {
+        const asking: Promise<RouteResult> = late
+          ? Promise.resolve(late)
+          : early
+          ? early.answer.catch(() => {
               // The early request failed: the fallback runs under this plan's own id again, so Cancel stops it.
               if (planId) scheduler.current?.adopt(early.planId, planId);
               return requestRoute(plan.points, plan.preset, { ...asked, replaces, planId, queuedS, go });
             })
-          : await requestRoute(plan.points, plan.preset, { ...asked, replaces, planId, queuedS, go });
+          : requestRoute(plan.points, plan.preset, { ...asked, replaces, planId, queuedS, go });
+        // Slow, and our server out of reach (OUT): the phone stands in where it can, else the request is waited for.
+        const result = await answerOrOut(asking);
         // The API could not follow this file (core/follow.py): its fitting rounds are planned, not traced again.
-        if (follow && result.ok && !result.route.follows_file && importBase.current) importBase.current.unfollowed = true;
+        if (follow && result !== OUT && result.ok && !result.route.follows_file && importBase.current) importBase.current.unfollowed = true;
         keptShown.current = null;
         // A kept route is keyed by the plan alone, not the manual mode: none stands in for one followed exactly.
-        if (result.ok || result.error.kind !== "network" || followExact) return result;
+        if (result !== OUT && (result.ok || !plannerOut(result.error) || followExact)) return result;
+        if (followExact) return asking;
+        // Busy, and said when to ask again: waited out first (routeScheduler.ts), and the phone stands in only after that.
+        if (result !== OUT && !result.ok && result.error.retryAfterS !== undefined) {
+          const now = Date.now();
+          const was = busyPlan.current?.plan === plan ? busyPlan.current : { plan, since: now, times: 0 };
+          busyPlan.current = { ...was, times: was.times + 1 };
+          // The slot of the plan it replaces is waited out as long as the scheduler does.
+          if (replaces ? now - was.since < REPLACE_PATIENCE_S * 1000 : was.times < MAX_WAITS && now + result.error.retryAfterS * 1000 - was.since <= PATIENCE_MS) return result;
+        }
+        // Nothing to stand in: the request's own answer.
+        const own = () => (result === OUT ? asking : result);
+        const stood: StoodInFor = {
+          ask: () => {
+            stood.stop?.();
+            const quiet = newPlanId();
+            stood.stop = () => cancelRoute(quiet);
+            return requestRoute(plan.points, plan.preset, { ...asked, planId: quiet, go }).finally(() => (stood.stop = undefined));
+          },
+          body,
+        };
+        // On a crowded network the request may still get through: a good answer, however late, is the one used.
+        const good: { answer?: RouteResult } = {};
+        if (result === OUT) {
+          const id = early?.planId ?? planId;
+          const stop = id ? () => cancelRoute(id) : undefined;
+          stood.stop = stop;
+          void asking.then(
+            (answer) => {
+              if (stood.stop === stop) stood.stop = undefined;
+              if (!answer.ok) return;
+              good.answer = answer;
+              takeLate(stood, answer);
+            },
+            () => {},
+          );
+        }
+        const standIn = (route: RouteResponse): RouteResult => {
+          if (good.answer) return good.answer;
+          phoneAsk.current = stood;
+          return { ok: true, route };
+        };
         const left = leftStand.current;
         if (left && standing(left, left.iceMode === plan.iceMode)) {
           leftBack.current = left;
-          return { ok: true, route: left.answer };
+          return standIn(left.answer);
         }
         const kept = await keptAnswerFor<RouteResponse>(keptPlanKey(plan.points, plan.preset, plan.dials, viaIndices(plan.points, VIA_MARKS.isVia))).catch(() => undefined);
         if (!kept) {
-          // Go with no signal (lib/offlinePlan.ts; Stephen, 2026-12-03): the phone plans it over the kept map for no
-          // signal that holds it, said as an "Offline route". Never while the planner answers; a kept route wins.
-          if (modeRef.current !== "go" || shownNow.current.riding) return result;
+          // Go with no signal, or the planner out (lib/offlinePlan.ts; Stephen, 2026-12-03 and 2026-12-28): the phone plans it
+          // over the fallback map kept that holds it, said as "Fallback mode". Never while the planner answers; a kept route wins.
+          if (modeRef.current !== "go" || shownNow.current.riding) return own();
           const phone = await loadOfflinePlan().then((m) => m.planOffline(plan.points, plan.preset, plan.dials), () => null);
-          if (!phone) offlineLib?.releaseOfflinePack();
-          return phone ? { ok: true, route: phone } : result;
+          if (!phone) {
+            offlineLib?.releaseOfflinePack();
+            // A transit trip is not planned on the phone: said at once, and a late or quiet answer still replaces it.
+            const said = offlineLib?.transitSaid(plan.preset, plan.points);
+            if (!said || good.answer) return good.answer ?? own();
+            phoneAsk.current = stood;
+            return { ok: false, error: { kind: "router-down", status: 0, title: FALLBACK_MODE, message: said } };
+          }
+          return standIn(phone);
         }
-        keptShown.current = kept;
-        return { ok: true, route: kept.answer };
+        const stand = standIn(kept.answer);
+        if (!good.answer) keptShown.current = kept;
+        return stand;
       },
       onState: (state: SchedulerState) => {
         if (state.kind === "in-flight" || state.kind === "pending") setStatus({ kind: "loading" });
@@ -1805,13 +1885,14 @@ export function App() {
           leftStand.current = null;
           setStatus({ kind: "ok" });
           setOfflineKept(left !== null && left.ice !== (plan.dials.ice ?? null));
-          // The planner answered: the kept map for no signal is let go (a phone with a signal never holds one).
+          // The planner answered: the kept fallback map is let go (a phone with a signal never holds one).
           if (!result.route.offline) offlineLib?.releaseOfflinePack();
           const kept = keptShown.current;
           const was = keptNotice.current;
-          keptNotice.current = kept ? offlineRouteNotice(kept) : result.route.offline ? (offlineLib?.OFFLINE_ROUTE_SAID ?? null) : null;
+          keptNotice.current = kept ? offlineRouteNotice(kept) : result.route.offline ? (offlineLib?.FALLBACK_ROUTE_NOTICE ?? null) : null;
           if (keptNotice.current) setNotice(keptNotice.current);
-          else if (was) setNotice((n) => (n === was ? null : n));
+          else if (was) setNotice((n) => (n === was ? (was === offlineLib?.FALLBACK_ROUTE_NOTICE ? FALLBACK_OFF : null) : n));
+          setStoodIn(kept !== null || result.route.offline === true);
         } else if (result.error.kind === "confirm-long") {
           setRoute(null);
           setStatus({ kind: "confirm", error: result.error });
@@ -1823,6 +1904,9 @@ export function App() {
         } else {
           setRoute(null);
           setStatus({ kind: "error", error: result.error });
+          const was = keptNotice.current;
+          keptNotice.current = null;
+          if (was) setNotice((n) => (n === was ? null : n));
         }
       },
       // Go's first route (v0.7.0, "Faster routing"): its full plan is asked for once it is shown.
@@ -2509,42 +2593,42 @@ export function App() {
     sendNow.current = true;
     setRouteAsk((n) => n + 1);
   }, [appStatus.offline, offlineKept]);
-  // An offline route on screen (lib/offlinePlan.ts): the planner is checked quietly every OFFLINE_RECHECK_MS and when the
-  // phone says it is back online; once it answers, the plan is asked for again and the server's route replaces it.
-  // Not during a ride (RideMode plans its route again as the signal returns), and the kept map is let go once no
-  // offline route is shown.
-  const phoneRouteShown = route?.offline === true && !riding && mode === "go";
+  // A fallback route on screen (lib/offlinePlan.ts): the planner is checked quietly (watchPlanner);
+  // once it plans again, the plan is asked for again and the server's route replaces it.
+  // In Plan too, till the plan is edited. Not during a ride (RideMode plans its route again as the signal returns), and the kept map is let go once no
+  // fallback route is shown.
+  // A kept route standing in is replaced the same way.
+  const noticeShown = route?.offline === true && notice === offlineLib?.FALLBACK_ROUTE_NOTICE ? null : notice;
+  const phoneRouteShown = route?.offline === true && !riding;
+  planEditedNow.current = planEdited;
+  const standInShown = route !== null && (stoodIn || phoneRouteShown) && !riding && !planEdited ? route : null;
   useEffect(() => {
-    if (!phoneRouteShown) {
-      offlineLib?.releaseOfflinePack();
-      return;
-    }
+    if (!phoneRouteShown) offlineLib?.releaseOfflinePack();
+  }, [phoneRouteShown]);
+  // Nothing found on the phone, said under "Fallback mode" (a transit trip): checked the same way.
+  const standInFor = standInShown ?? (status.kind === "error" && status.error.title === FALLBACK_MODE ? status.error : null);
+  useEffect(() => {
+    if (!standInFor) return;
     let live = true;
-    let checking = false;
-    const check = async () => {
-      if (checking || !navigator.onLine) return;
-      checking = true;
-      const back = await loadOfflinePlan().then((m) => m.plannerReachable(), () => false);
-      checking = false;
-      if (!live || !back) return;
-      sendNow.current = true;
-      setRouteAsk((n) => n + 1);
-    };
-    let timer: number | undefined;
+    let stop: (() => void) | undefined;
+    const mine = phoneAsk.current;
     void loadOfflinePlan().then(
       (m) => {
-        if (live) timer = window.setInterval(() => void check(), m.OFFLINE_RECHECK_MS);
+        if (!live) return;
+        let stood: StoodInFor | null = null;
+        stop = m.watchPlanner(
+          async () => (stood = phoneAsk.current)?.ask() ?? null,
+          (answer) => takeLate(stood, answer),
+        );
       },
       () => {},
     );
-    const onOnline = () => void check();
-    window.addEventListener("online", onOnline);
     return () => {
       live = false;
-      window.clearInterval(timer);
-      window.removeEventListener("online", onOnline);
+      stop?.();
+      mine?.stop?.();
     };
-  }, [phoneRouteShown]);
+  }, [standInFor]);
   // Bumped when a route is kept, so Settings' list reads the store again.
   const [keptVersion, setKeptVersion] = useState(0);
   const [keeping, setKeeping] = useState(false);
@@ -5602,7 +5686,14 @@ export function App() {
     // The ride's own kind of bike: after Resume, Plan's settings may be another plan's.
     const nowDials = { ...rideNowDials(withStations(tripDials, { dropoff: stationChoice.dropoff })), bike, avoidStations: brokenDocks.current };
     const dials = offTrain ? legDials(nowDials, tripPreset) : nowDials;
-    const result = await requestRoute([riderAt, to], tripPreset, { dials: checking ? { ...dials, transitOption: checking.trip.key } : dials });
+    const asking = requestRoute([riderAt, to], tripPreset, { dials: checking ? { ...dials, transitOption: checking.trip.key } : dials });
+    let result = await answerOrOut(asking);
+    // Our server out of reach: the next dock is found on the phone (lib/offlineShare.ts), its counts unknown.
+    if (result === OUT || (!result.ok && plannerOut(result.error))) {
+      const phone = await loadOfflinePlan().then((m) => m.planOffline([riderAt, to], tripPreset, dials), () => null);
+      offlineLib?.releaseOfflinePack();
+      result = phone ? { ok: true, route: phone } : await asking;
+    }
     if (!stillOn() || !result.ok || !rideableRoute(result.route)) return false;
     const points = [riderAt, to];
     const place = movedPickup(was, rideTripOf(result.route, points)?.approach);
@@ -7883,6 +7974,9 @@ export function App() {
         const point = points[index];
         if (point) mapRef.current?.easeTo({ center: point, duration: window.matchMedia("(prefers-reduced-motion: reduce)").matches ? 0 : 400 });
         const row = rows[index];
+        // In a closed run of via points (lib/pointsList.ts): opened, so the focus can go there.
+        const run = row?.closest<HTMLDetailsElement>(".points-fold > details");
+        if (run) run.open = true;
         // Folded into the ride card, the row that opens the points stands for them.
         if (row && (row.closest("#points-body[hidden]") ? document.getElementById(CARD_POINTS_ID) : row)?.offsetParent) focusInPoints(row);
         else announce(namePoints(points, VIA_MARKS.isVia, loopVias)[index]?.name ?? "");
@@ -7986,7 +8080,7 @@ export function App() {
         toggleExact: mode === "plan" ? toggleExact : undefined, fronted, pointWarnings, removeRefs, preset, stationChoice, chooseStation,
         federalPlanner,
         card: cardFolds ? (cardOpen === "points" ? "open" : "folded") : null, reverseButton, reverse, reverseHint, orderShown, bestOrder, orderFocused, ordering, historyHere: !narrow && !planFirst,
-        undo, can, redo, coverageShown, toggleAccessMode, announce, notice, noticeLive: mode !== "go", plan: mode === "plan", tips, setTips, tipsId,
+        undo, can, redo, coverageShown, toggleAccessMode, announce, notice: noticeShown, noticeLive: mode !== "go", plan: mode === "plan", tips, setTips, tipsId,
         // Enter in the empty Add a stop box routes (intuitiveness review, 2026-11-21); with nothing to route, says why.
         onEnterRoute:
           mode === "plan" && planFirst
@@ -9216,6 +9310,7 @@ export function App() {
         )}
         <div id="panel-body" className="panel-body" hidden={!panelOpen}>
           <AppStatusBar status={appStatus} offline={offlineLine({ offline: appStatus.offline && !shown?.phone_plan, routeShown: shown !== null, errorSaysIt: offlineError })} server={serverLine} />
+          {phoneRouteShown && !goMode && view === "planner" && <FallbackNote text={offlineLib?.OFFLINE_ROUTE_SAID ?? ""} />}
           {packOutOfDate && view === "planner" && !onBike && <RegionPackNotice />}
           {homeAsk && (
             <section className="home-offer" aria-labelledby="home-offer-heading">
@@ -9276,8 +9371,8 @@ export function App() {
                     onRoam: points.length === 0 && !isMassRide(preset) ? startRoam : null,
                   }}
                   rides={goRides}
-                  notice={notice}
-                  noticeFirst={route?.offline === true && notice === offlineLib?.OFFLINE_ROUTE_SAID}
+                  notice={noticeShown}
+                  fallback={phoneRouteShown && route ? (offlineLib?.fallbackSaid(route) ?? "") : null}
                   route={goRouteShown ? routeSection : null}
                   onUndo={goUndo}
                   onRedo={goRouteShown && can.redo ? redo : null}

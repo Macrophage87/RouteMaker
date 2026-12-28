@@ -5932,19 +5932,28 @@ def map_stops(schedule: Schedule, box, zoom: float) -> tuple[list[MapStop], bool
     the list (rail kept first)."""
     if zoom < MAP_RAIL_MIN_ZOOM:
         return [], False
-    west, south, east, north = box
-    bus = zoom >= MAP_BUS_MIN_ZOOM
+    return stops_in(schedule, box, zoom >= MAP_BUS_MIN_ZOOM, MAP_STOPS_MAX)
+
+
+def stops_in(
+    schedule: Schedule, box, bus: bool = True, most: int | None = None
+) -> tuple[list[MapStop], bool]:
+    """The stops the map can show inside `box`, rail first, at most `most` (None: all); and whether
+    that cut the list."""
     if schedule.packed is not None:
-        return _packed_map_stops(schedule, box, bus)
+        return _packed_map_stops(schedule, box, bus, most)
+    west, south, east, north = box
     found = [
         s
         for s in _all_map_stops(schedule)
         if (bus or not s.bus) and west <= s.point[0] <= east and south <= s.point[1] <= north
     ]
-    return found[:MAP_STOPS_MAX], len(found) > MAP_STOPS_MAX
+    return found[:most], most is not None and len(found) > most
 
 
-def _packed_map_stops(schedule: Schedule, box, bus: bool) -> tuple[list[MapStop], bool]:
+def _packed_map_stops(
+    schedule: Schedule, box, bus: bool, most: int | None
+) -> tuple[list[MapStop], bool]:
     """`map_stops` by the pack's marks, without reading a stop outside the box. The stops after the
     packed ones are Metro's typical timetable's, which the layer leaves out."""
     view = schedule.packed
@@ -5967,5 +5976,5 @@ def _packed_map_stops(schedule: Schedule, box, bus: bool) -> tuple[list[MapStop]
             bool(marks & transit_pack.PEAK),
             bool(marks & transit_pack.STREET),
         )
-        for i, marks in found[:MAP_STOPS_MAX]
-    ], len(found) > MAP_STOPS_MAX
+        for i, marks in found[:most]
+    ], most is not None and len(found) > most

@@ -196,8 +196,8 @@ export const ES: Readonly<Record<string, string>> = {
   "Join from here": "Unirse desde aquí",
   "Back on the planned route.": "De vuelta en la ruta planeada.",
   "No route found ahead. Make a U-turn.": "No se encontró una ruta hacia adelante. Dé la vuelta en U.",
-  "No signal: the planned route is still shown.": "Sin señal: se sigue mostrando la ruta planeada.",
-  "No signal: a rough way back to your route, found offline.": "Sin señal: se encontró sin conexión un camino aproximado de vuelta a su ruta.",
+  "No connection: the planned route is still shown.": "Sin conexión: se sigue mostrando la ruta planeada.",
+  "Fallback mode: a rough way back to your route.": "Modo de respaldo: un camino aproximado de vuelta a su ruta.",
   "No new route found. The planned route is still shown.": "No se encontró una ruta nueva. Se sigue mostrando la ruta planeada.",
   "No new route found. Go back to the planned route.": "No se encontró una ruta nueva. Regrese a la ruta planeada.",
   "New route found. It rejoins your route ahead.": "Se encontró una ruta nueva. Vuelve a su ruta más adelante.",
@@ -1323,7 +1323,6 @@ export const ES: Readonly<Record<string, string>> = {
   "RouteMaker opens GPX files (.gpx), such as a route or ride exported from another app.": "RouteMaker abre archivos GPX (.gpx), como una ruta o un recorrido exportado desde otra aplicación.",
   // ---- A bikeshare dock's counts (lib/bikeshareDocks.ts dockCounts) ----
   "Closed": "Cerrada",
-  "Counts unknown": "Cantidades desconocidas",
   "{n} classic": "{n} clásicas",
   "{n} e-bike": "{n} eléctrica",
   "{n} e-bikes": "{n} eléctricas",
@@ -2922,8 +2921,8 @@ export const ES: Readonly<Record<string, string>> = {
   "Route planning is down right now.": "La planificación de rutas no funciona ahora mismo.",
   "Some ride types are not working right now.": "Algunos tipos de recorrido no funcionan ahora mismo.",
   "Place search is down right now.": "La búsqueda de lugares no funciona ahora mismo.",
-  // Settings' map for no signal (off-grid riding, v0.27.0).
-  "Map for no signal": "Mapa para sin señal",
+  // Settings' fallback map (off-grid riding, v0.27.0).
+  "Fallback map": "Mapa de respaldo",
   "Downloading…": "Descargando…",
   "Kept on this phone.": "Guardado en este teléfono.",
   "Could not download it. Try again with a signal.": "No se pudo descargar. Inténtelo de nuevo con señal.",
@@ -3021,7 +3020,7 @@ export const ES: Readonly<Record<string, string>> = {
   "Check it fits your bike.": "Comprueba que tu bici quepa.",
   "It may be too narrow for your bike.": "Puede ser demasiado estrecho para su bici.",
   "Barrier: {name}": "Barrera: {name}",
-  // Settings > Riding's maps for no signal, the popout (2026-11-15; needs a native check).
+  // Settings > Riding's fallback maps, the popout (2026-11-15; needs a native check).
   "Manage": "Administrar",
   "None on this phone": "Nada en este teléfono",
   "On this phone": "En este teléfono",
@@ -3041,7 +3040,7 @@ export const ES: Readonly<Record<string, string>> = {
   "Shenandoah Valley": "Valle de Shenandoah",
   "Western Maryland and West Virginia": "Oeste de Maryland y Virginia Occidental",
   "Greater Pittsburgh": "Gran Pittsburgh",
-  // Map for no signal's larger areas (2026-12-20; needs a native check).
+  // Fallback maps' larger areas (2026-12-20; needs a native check).
   "Washington and Northern Virginia": "Washington y el norte de Virginia",
   "Baltimore and Southern Maryland": "Baltimore y el sur de Maryland",
   "Frederick to Cumberland": "De Frederick a Cumberland",
@@ -3180,7 +3179,11 @@ export const ES: Readonly<Record<string, string>> = {
   "Press Update route first: the route shown is from before your change.": "Pulse primero Actualizar ruta: la ruta que se muestra es de antes de su cambio.",
   "Others ride this exact route with you leading.": "Los demás recorren esta misma ruta y usted va al frente.",
   "Sends the link and starts your ride.": "Envía el enlace e inicia su recorrido.",
-  "Offline route, planned on this phone. It does not know closures or traffic lights; it is planned again when there is a signal.": "Ruta sin conexión, planificada en este teléfono. No conoce cierres ni semáforos; se vuelve a planificar cuando haya señal.",
+  "Planned on this phone, without closures or traffic lights. Checking every few minutes to switch back.": "Planificada en este teléfono, sin cierres ni semáforos. Se comprueba cada pocos minutos para volver al modo normal.",
+  // Fallback mode on and off (2026-12-28; needs a native check).
+  "Fallback mode": "Modo de respaldo",
+  "Fallback mode.": "Modo de respaldo.",
+  "Fallback mode is off.": "El modo de respaldo terminó.",
   // ---- Ride weather (WeatherSheet.tsx, WeatherLead.tsx, lib/rideWeather.ts, lib/weatherCard.ts) ----
   "here": "aquí",
   "Ride weather": "Clima del recorrido",
@@ -3408,8 +3411,8 @@ export const ES: Readonly<Record<string, string>> = {
   "Calmer route found.": "Se encontró una ruta más tranquila.",
   "Use it": "Usarla",
   "Calmer route shown.": "Se muestra la ruta más tranquila.",
-  // Go and Plan's notice that a kept map for no signal is out of date (RegionPackNotice.tsx; needs a native check).
-  "Map for no signal is out of date": "El mapa para sin señal está desactualizado",
+  // Go and Plan's notice that a kept fallback map is out of date (RegionPackNotice.tsx; needs a native check).
+  "Fallback map is out of date": "El mapa de respaldo está desactualizado",
   "Update ({size})": "Actualizar ({size})",
   // A trail's painted blaze beside its name in the directions, named for screen readers (BlazeChip.tsx).
   "Red blaze": "Marca roja",
@@ -3462,6 +3465,9 @@ export const ES: Readonly<Record<string, string>> = {
   "Quicker to ride: {time}": "Más rápido en bicicleta: {time}",
   "Counts may be out of date": "Las cifras pueden no estar al día",
   "Bike and dock counts unknown": "Número de bicicletas y espacios desconocido",
+  "Bike counts unknown. No bike or space there? Press Dock not working.": "Número de bicicletas desconocido. ¿No hay bicicleta o espacio? Presione «La estación no funciona».",
+  "Train and bus times need a connection.": "Los horarios de trenes y autobuses necesitan conexión.",
+  "You can plan a ride to a station.": "Puede planear un recorrido hasta una estación.",
   "Walking is quicker: {time}": "A pie es más rápido: {time}",
   "Walking takes about as long: {time}": "A pie se tarda casi lo mismo: {time}",
   "Long walk to the bike: {distance}": "Caminata larga hasta la bicicleta: {distance}",
@@ -3652,7 +3658,7 @@ export const ES: Readonly<Record<string, string>> = {
   "Your own e-bike, so hills matter less. Only stations a bike can get into. Scheduled times; live WMATA if leaving now.": "Su propia bici eléctrica: las cuestas pesan menos. Solo estaciones donde puede entrar una bici. Horarios programados; WMATA en vivo si sale ahora.",
   "E-bikes only, from dock to dock. Bikes or walks the whole way if quicker. Scheduled times; live WMATA if leaving now.": "Solo bicis eléctricas, de estación a estación. En bici o a pie todo el camino si es más rápido. Horarios programados; WMATA en vivo si sale ahora.",
   "Bikeshare e-bike + 🚶🚆🚌": "Bici eléctrica compartida + 🚶🚆🚌",
-  // Maps for no signal made of squares, a planned route's own among them (2026-12-25; needs a native check).
+  // Fallback maps made of squares, a planned route's own among them (2026-12-25; needs a native check).
   "All areas": "Todas las zonas",
   "Tap where you ride.": "Toque donde va en bici.",
   "Tap again for {name}.": "Toque otra vez para {name}.",
@@ -3661,7 +3667,7 @@ export const ES: Readonly<Record<string, string>> = {
   "{size} more": "{size} más",
   "Already on this phone": "Ya está en este teléfono",
   "Long routes": "Rutas largas",
-  "Map for no signal along this route: {size}": "Mapa para sin señal a lo largo de esta ruta: {size}",
+  "Fallback map along this route: {size}": "Mapa de respaldo a lo largo de esta ruta: {size}",
   "Add": "Agregar",
   "Washington": "Washington",
   "Delmarva and the Beaches": "Delmarva y las playas",
@@ -3676,14 +3682,13 @@ export const ES: Readonly<Record<string, string>> = {
   "US Bike Route 76 across Virginia": "US Bike Route 76 a través de Virginia",
   "East Coast Greenway, North Carolina line to DC": "East Coast Greenway, del límite de Carolina del Norte a DC",
   "TransVirginia, DC to Damascus": "TransVirginia, de DC a Damascus",
-  // Maps for no signal along the rides planned (2026-12-25; needs a native check).
+  // Fallback maps along the rides planned (2026-12-25; needs a native check).
   "Along your rides": "A lo largo de sus recorridos",
-  "Add maps for rides I plan": "Agregar mapas de los recorridos que planifico",
-  "On Wi-Fi. Otherwise you are asked first.": "Con Wi-Fi. Si no, se le pregunta antes.",
-  "This phone can't tell when it is on Wi-Fi, so you are asked first.": "Este teléfono no sabe cuándo está en Wi-Fi, así que se le pregunta antes.",
+  "Download maps on Wi-Fi": "Descargar mapas con Wi-Fi",
+  "The map where you are, and along rides you plan.": "El mapa de donde está y el de los recorridos que planifica.",
   "Keep up to": "Guardar hasta",
   "Download areas, long routes, or maps along your rides.": "Descargue zonas, rutas largas o mapas a lo largo de sus recorridos.",
-  "With no signal, they find the way back to your route and plan new ones.": "Sin señal, encuentran el camino de vuelta a su ruta y planifican otras nuevas.",
+  "If the network or our server fails, they find your way back and plan new routes.": "Cuando falla la red o nuestro servidor, encuentran el camino de vuelta a su ruta y planifican otras nuevas.",
   "They update when the map does.": "Se actualizan cuando cambia el mapa.",
   // Layers' map views (lib/mapViews.ts, 2026-12-26).
   "Show on the map": "Mostrar en el mapa",
@@ -3737,7 +3742,14 @@ export const ES: Readonly<Record<string, string>> = {
   "Avoiding traffic": "Evitar el tráfico",
   "The group takes the lane.": "El grupo ocupa el carril.",
   "Seeking climbs": "Buscar subidas",
-  "Looks for long, steady climbs.": "Busca subidas largas y constantes.",
+  "Rides on": "Circula por",
+  "Runs on": "Corre por",
+  "Roads": "Calles y carreteras",
+  "Paths": "Senderos",
+  "Gravel and dirt": "Grava y tierra",
+  "Unrated MTB trails": "Senderos MTB sin clasificar",
+  "Level {n} MTB trails": "Senderos MTB de nivel {n}",
+  "Add easy and unrated MTB trails in Change settings.": "Añada senderos MTB fáciles y sin clasificar en Cambiar los ajustes.",
   "Change settings": "Cambiar los ajustes",
   "Climb tolerance": "Tolerancia a las cuestas",
   "Smooth pavement": "Pavimento liso",
@@ -3757,9 +3769,7 @@ export const ES: Readonly<Record<string, string>> = {
   "Says where to walk the bike past a busy stretch.": "Indica dónde llevar la bici a pie en un tramo con mucho tráfico.",
   "Aims for your target distance, if set.": "Busca su distancia objetivo, si la fija.",
   "Avoids winding trails.": "Evita los senderos sinuosos.",
-  "Rides easy mountain-bike trails.": "Usa senderos fáciles de bicicleta de montaña.",
   "A trail mile counts as half a road mile.": "Una milla de sendero cuenta como media de calle.",
-  "Keeps to trails at your level.": "Usa senderos de su nivel.",
   "Plans a loop unless you turn it off.": "Planea un circuito, salvo que lo desactive.",
   "Roads only, no trails.": "Solo calles, sin senderos.",
   "Never against one-way traffic.": "Nunca en sentido contrario.",
@@ -3792,7 +3802,7 @@ export const ES: Readonly<Record<string, string>> = {
   "Compares with walking all the way.": "Compara con ir todo el camino a pie.",
   "Warns if heavy traffic is left.": "Avisa si queda tráfico intenso.",
   "Skips trails closed to bikes or marked closed when wet.": "Omite senderos cerrados a bicis o marcados como cerrados si están mojados.",
-  "Goes up to {n}% longer for a climb.": "Alarga hasta un {n} % por una subida.",
+  "Will add up to {n}% more distance to find the most climbing.": "Añade hasta un {n} % más de distancia para encontrar la mayor subida.",
   "Takes roads over shared paths and dirt.": "Prefiere calles a senderos compartidos y tierra.",
   "Prefers roads wide enough for the group.": "Prefiere calles con ancho para el grupo.",
   "Takes a busier road if it saves enough time.": "Toma una calle con más tráfico si ahorra suficiente tiempo.",
