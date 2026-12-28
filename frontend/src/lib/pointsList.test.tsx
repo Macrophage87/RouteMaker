@@ -170,3 +170,22 @@ test("a loop sends its last point too, a stop the route rides through; a Rebalan
   assert.deepEqual(loop.exact_points, [0, 1]);
   assert.deepEqual((JSON.parse(routeRequestBody([start, last], "rebalance")) as { exact_points?: number[] }).exact_points, [0]);
 });
+
+test("a long run of via points, as a hilly loop's, folds into one line; a few stay as rows", async () => {
+  const vias: LonLat[] = Array.from({ length: 12 }, (_, i) => VIA_MARKS.via([-77.05 - i / 1000, 38.92] as LonLat));
+  const points: LonLat[] = [[-77.04, 38.9], ...vias, [-77.04, 38.9]];
+  const list = (shown: LonLat[], warnings?: (string | null)[]) => (
+    <PointsList rows={pointRows(shown, { name: () => undefined }, true, VIA_MARKS.isVia)} warnings={warnings} onRemove={(i) => removed.push(i)} removeRef={noop} />
+  );
+  const removed: number[] = [];
+  const screen = await render(list(points));
+  assert.equal(screen.container.querySelector("summary")?.textContent, "12 via points");
+  assert.equal(screen.container.querySelector("details")?.open, false);
+  assert.equal(screen.container.querySelector(".points")?.children.length, 3, "the start, the fold and the finish");
+  // Each via is still there to take out, its own point.
+  await click(screen.container.querySelectorAll("details li button")[4]);
+  assert.deepEqual(removed, [5]);
+  await screen.rerender(list([points[0], ...vias.slice(0, 5), points[13]]));
+  assert.equal(screen.container.querySelector("details"), null);
+  assert.equal(screen.container.querySelectorAll("li").length, 7);
+});

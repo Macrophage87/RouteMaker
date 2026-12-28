@@ -806,6 +806,21 @@ class Api:
             raise ToolError(f"the scenic road search failed ({status}): {message}")
         return payload.get("roads", [])
 
+    def loop_shapes(self, body: dict) -> dict:
+        """POST /api/route/loop-shapes: loops of about a length from a start, best first."""
+        status, payload, _ = patient_request(
+            self,
+            "POST",
+            "/api/route/loop-shapes",
+            body,
+            what="The loop search",
+            timeout=ROUTE_TIMEOUT_S,
+        )
+        if status != 200 or not isinstance(payload, dict) or not payload.get("shapes"):
+            message = payload.get("error") if isinstance(payload, dict) else payload
+            raise ToolError(f"the loop search failed ({status}): {message}")
+        return payload
+
     def climbs_near(self, near: tuple[float, float], miles: float, **filters) -> list[dict]:
         """GET /api/climbs-near: the categorised climbs near a point, nearest first, or
         steepest first with `steepest`; `filters` as the endpoint takes them."""
@@ -5520,6 +5535,27 @@ def request_body(points, vias, preset: str, options: dict) -> dict:
     return body
 
 
+# The settings a loop search takes (core/api.py LoopShapesIn), by their names in a plan's body.
+LOOP_SHAPE_FIELDS = (
+    "preset",
+    "stress",
+    "hills",
+    "when",
+    "carrying",
+    "assist",
+    "trails_off",
+    "easy_mtb",
+    "mtb_level",
+    "depart_at",
+    "fewer_turns",
+    "paved",
+    "cycling_speed_kmh",
+    "blocked_lines",
+)
+# Its range, as Plan's box (core/bike_loop.py TARGET_MIN_M and TARGET_MAX_M).
+LOOP_MILES = (3, 100)
+
+
 def exact_indices(asked, count: int, loop: bool = False, vias=()) -> list[int]:
     """The indices of the points named in `asked` ("start", "end", "vias": every one of `vias`,
     or a point's index) among `count` points. A loop has no end of its own (its last point is a
@@ -5541,6 +5577,16 @@ def vias_pinned(options: dict, vias) -> dict:
         return options
     rest = [a for a in asked if a != "vias"]
     return {**options, "exact_points": rest + [i for i in vias if i not in rest]}
+
+
+def loop_miles_alone(args: dict, points: list) -> None:
+    """Refuse a `loop_miles` with what it cannot be asked with."""
+    if len(points) != 1:
+        raise ToolError("loop_miles takes the start alone: give one point")
+    others = ("follow", "via_points", "best_order", "alternatives", "think", "stop_details")
+    given = [k for k in others if args.get(k)]
+    if given:
+        raise ToolError(f"loop_miles finds its own way round: leave {', '.join(given)} out")
 
 
 def exact_renumbered(asked, new_index: dict) -> list | None:
@@ -7233,6 +7279,16 @@ TOOLS = [
                     "type": "boolean",
                     "default": False,
                     "description": "Come back to the start by a different way.",
+                },
+                "loop_miles": {
+                    "type": "number",
+                    "minimum": LOOP_MILES[0],
+                    "maximum": LOOP_MILES[1],
+                    "description": (
+                        "Find a loop of about this length from the one point given. With"
+                        " preset mountain-goat it is as hilly as the length allows (no need to"
+                        " pick climbs yourself). Bike ride types that loop."
+                    ),
                 },
                 "fix_metro_rounds": {"type": "integer", "minimum": 0, "maximum": 4, "default": 0},
                 "trim_spurs": TRIM_SPURS,
@@ -10465,6 +10521,15 @@ class Server:
         return out
 
     # plan_route
+    def _loop_of(self, start, preset: str, options: dict, miles) -> tuple[list, list[int]]:
+        """The points and vias of the site's best loop of about `miles` from `start`."""
+        sent = request_body([start], [], preset, options)
+        body = {k: sent[k] for k in LOOP_SHAPE_FIELDS if k in sent}
+        body["start"] = list(start)
+        body["target_distance_m"] = finite(miles) * METRES_PER_MILE
+        best = self.api.loop_shapes(body)["shapes"][0]
+        return [tuple(p) for p in best["points"]], list(best["via_points"])
+
     def plan_route(self, args: dict, call: Call) -> dict:
         taken: list[dict] = []
         options = self._options(args)
@@ -10489,6 +10554,8 @@ class Server:
         vias = [int(i) for i in args.get("via_points") or []]
         preset = args.get("preset") or "default"
         limit = args.get("max_miles_from_metro")
+        if args.get("loop_miles") is not None:
+            loop_miles_alone(args, points)
         if args.get("stop_details"):
             # A shopping list, an interval set (2026-12-13), by the points given; carried in the
             # draft and its link, moved with a Metro station put in (marks_with_point_at).
@@ -10506,12 +10573,17 @@ class Server:
                 )
             lines, avoided = avoid_lines(None, args["avoid"])
             options["blocked_lines"] = lines[-MAX_AVOID:]
+        trim = bool(args.get("trim_spurs", True))
+        if args.get("loop_miles") is not None:
+            points, vias = self._loop_of(points[0], preset, options, args["loop_miles"])
+            options["loop"] = True
+            # Its via points are up the climbs it is for: none is moved off one.
+            trim = False
         intervals = _intervals_asked(args.get("intervals"))
         if intervals:
             # Every junction, quiet stop signs too, for where an effort must stop.
             options["debug_junctions"] = True
         rounds = int(args.get("fix_metro_rounds") or 0)
-        trim = bool(args.get("trim_spurs", True))
         ordered = first = None
         alternatives = None
         # Names alone may think five minutes; coordinates, or a line to follow, two.

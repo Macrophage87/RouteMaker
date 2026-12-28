@@ -24,6 +24,10 @@ How the shapes are found, the implementation's defaults stated here so they can 
 - A shape's corners are where its ride turns, on the road it rode (the leg ends of its route),
   so planning it again through them as via points keeps to the same roads.
 
+- With the ride seeking hills (Mountain Goat, its Hills slider right of the middle: `seeks_hills`)
+  the loops are over climbs instead, as hilly as the length allows (`core.hill_loop`; the owner,
+  2026-12-28), and triangles only where that finds none near the length.
+
 Nothing is stored and nothing is logged with a point in it.
 """
 
@@ -35,7 +39,18 @@ from dataclasses import dataclass, field
 
 from routemaker.geo import Point, haversine
 
-from . import dedodge, geocode, parallel, presets, refine, routing, run_plan, stoporder
+from . import (
+    dedodge,
+    geocode,
+    hill_loop,
+    hillseek,
+    parallel,
+    presets,
+    refine,
+    routing,
+    run_plan,
+    stoporder,
+)
 
 logger = logging.getLogger(__name__)
 
@@ -62,6 +77,8 @@ APART_DEG = 90.0
 # and the least left worth starting another round of calls with.
 BUDGET_S = routing.PLAN_BUDGET_S - routing.ANSWER_RESERVE_S
 LOW_S = 3.0
+# The hilly loops' share of it: what is left still rides the triangles where they find none.
+HILLS_BUDGET_S = 24.0
 # The shape drawn on the map: a point every this many metres at most.
 DRAWN_STEP_M = 60.0
 
@@ -317,10 +334,10 @@ def search(
 
 
 def shape_out(shape: Shape, target_m: float) -> dict:
-    """One shape as the answer gives it: the points to plan it through (the start, its two
+    """One shape as the answer gives it: the points to plan it through (the start, its
     corners and the start again, the corners via points) and its figures."""
-    start, first, second = shape.corners[:3]
-    points = [list(start), list(first), list(second), list(start)]
+    start = shape.corners[0]
+    points = [list(p) for p in (*shape.corners, start)]
     quiet = (
         None
         if shape.quiet_m is None or shape.metres <= 0
@@ -328,7 +345,7 @@ def shape_out(shape: Shape, target_m: float) -> dict:
     )
     return {
         "points": [[round(x, 6), round(y, 6)] for x, y in points],
-        "via_points": [1, 2],
+        "via_points": list(range(1, len(points) - 1)),
         "heading_deg": round(shape.heading),
         "distance_m": round(shape.metres, 1),
         "climb_m": round(shape.climb_m, 1),
@@ -398,11 +415,11 @@ def loop_shapes(
     def ask(payload: dict, cap_s: float) -> tuple[dict, str]:
         return stoporder._ask(variant, "route", payload, deadline_for(cap_s))
 
-    def trace(shape: Shape, cap_s: float) -> dict | None:
-        graph = shape.graph or variant
+    def trace_lines(lines: list, graph: str | None, cap_s: float) -> dict | None:
+        graph = graph or variant
         deadline = deadline_for(cap_s, graph)
         pieces: list = []
-        for leg in shape.legs:
+        for leg in lines:
             traced = routing.trace_leg(graph, costing, dedodge.encode_polyline6(leg), deadline)
             if traced is None:
                 return None
@@ -419,8 +436,17 @@ def loop_shapes(
             routing._routed_graph.reset(graph_token)
         return stress
 
-    router = Router(until, ask, trace)
-    shapes, note = search(router, start, target_m, _payload_of(costing, when, exclude))
+    def trace(shape: Shape, cap_s: float) -> dict | None:
+        return trace_lines(shape.legs, shape.graph, cap_s)
+
+    payload_of = _payload_of(costing, when, exclude)
+    shapes, note = [], Search()
+    if seeks_hills(preset_name, dials):
+        hills = Router(began + HILLS_BUDGET_S, ask, trace_lines)
+        shapes, note = hilly(hills, start, target_m, payload_of, dials)
+    if not shapes:
+        router = Router(until, ask, trace)
+        shapes, note = search(router, start, target_m, payload_of)
     return {
         "target_distance_m": round(target_m, 1),
         "preset": preset_name,
@@ -428,6 +454,46 @@ def loop_shapes(
         "tried": note.tried,
         "ran_short": note.ran_short,
     }
+
+
+def seeks_hills(preset_name: str, dials: routing.Dials) -> bool:
+    """Whether the ride looks for climbs (`routing._plan`'s `seeking`)."""
+    preset = presets.PRESETS[preset_name]
+    hills = preset.hills if dials.hills is None else dials.hills
+    return hills > 0 and preset.hills_seek and not preset.hills_tolerate
+
+
+def hilly(
+    router: Router, start, target_m: float, payload_of, dials: routing.Dials, climbs=None
+) -> tuple[list[Shape], Search]:
+    """The hilliest loops of about `target_m` (`core.hill_loop`), best first; none where none
+    near the length was found."""
+    near = hill_loop.nearby(
+        (hillseek.load() or ()) if climbs is None else climbs,
+        tuple(start),
+        target_m,
+        paved=dials.paved,
+        roads_only=dials.trails_off,
+    )
+    finder, rides = hill_loop.search(router, start, target_m, payload_of, near, SHAPES)
+    note = Search(tried=len(finder.asked), unanswered=finder.unanswered, ran_short=router.low())
+    shapes = []
+    for ride in rides:
+        stress = ride.stress
+        shapes.append(
+            Shape(
+                bearing=hill_loop.heading(ride) - 30.0,
+                side_m=0.0,
+                corners=[tuple(part[0]) for part in ride.parts],
+                line=ride.line,
+                metres=ride.metres,
+                climb_m=ride.climb_m,
+                spur=ride.retrace_m / ride.metres,
+                quiet_m=stress and stress["1"] + stress["2"],
+                busy_m=stress and stress["3"] + stress["4"] + stress["5"],
+            )
+        )
+    return shapes, note
 
 
 def offered(preset_name: str) -> bool:
