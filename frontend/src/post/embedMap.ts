@@ -5,6 +5,9 @@
  * Without WebGL the link preview's picture stands in.
  */
 import "maplibre-gl/dist/maplibre-gl.css";
+// The app's stylesheet too, whose colors and fonts this page is drawn with.
+import "../styles.css";
+import "../fonts/fonts.css";
 import * as maplibregl from "maplibre-gl";
 import { embedLayers } from "../lib/embedCode.ts";
 import { ACKNOWLEDGEMENTS_LINK } from "../lib/mapStyle.ts";

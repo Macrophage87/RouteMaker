@@ -1,0 +1,557 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="light dark">
+<meta name="description" content="Real streets and junctions where a formula, a trained model or RouteMaker&#x27;s AI raters got the stress rating wrong, each on a map.">
+<link rel="icon" href="/favicon.svg" type="image/svg+xml">
+<title>Rating examples - RouteMaker</title>
+<style>
+  :root {
+    --bg: #ffffff; --fg: #1c1917; --muted: #4b5260; --line: #d6d3d1;
+    --panel: #f5f5f4; --link: #1d4ed8; --focus: #1d4ed8; --accent: #1d4ed8; --accent-bg: #dbeafe;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root:not([data-theme="light"]) {
+      --bg: #1c1917; --fg: #f5f5f4; --muted: #c4c7ce; --line: #57534e;
+      --panel: #292524; --link: #93c5fd; --focus: #93c5fd; --accent: #93c5fd; --accent-bg: #1e3a5f;
+    }
+    /* Outline the stress colors in light ink so Avoid's black reads on the dark page. */
+    :root:not([data-theme="light"]) svg rect[stroke="#1c1917"] { stroke: #d6d3d1; }
+    :root:not([data-theme="light"]) svg line.halo { stroke: #d6d3d1; opacity: 0.9; }
+  }
+  * { box-sizing: border-box; }
+  html { -webkit-text-size-adjust: 100%; text-size-adjust: 100%; }
+  body {
+    margin: 0; background: var(--bg); color: var(--fg);
+    font-family: system-ui, -apple-system, "Segoe UI", Roboto, Arial, sans-serif;
+    font-size: 1.0625rem; line-height: 1.6; overflow-wrap: break-word;
+  }
+  .skip { position: absolute; left: -9999px; top: 0; }
+  .skip:focus { left: 1rem; top: 1rem; background: var(--bg); padding: 0.5rem 0.75rem; border: 2px solid var(--focus); z-index: 1; }
+  header, main, footer { max-width: 48rem; margin: 0 auto; padding: 0 1rem; }
+  header { padding-top: 1.25rem; }
+  footer { padding-bottom: 2rem; border-top: 1px solid var(--line); margin-top: 2.5rem; color: var(--muted); font-size: 0.95rem; }
+  h1 { font-size: 1.75rem; line-height: 1.25; margin: 0.5rem 0 0.75rem; }
+  h2 { font-size: 1.35rem; line-height: 1.3; margin: 2.5rem 0 0.5rem; padding-top: 0.5rem; border-top: 1px solid var(--line); }
+  h3 { font-size: 1.1rem; margin: 1.5rem 0 0.4rem; }
+  a { color: var(--link); text-underline-offset: 0.15em; }
+  a:focus-visible, summary:focus-visible { outline: 3px solid var(--focus); outline-offset: 2px; }
+  .back { display: inline-block; margin-bottom: 0.25rem; }
+  .lead { font-size: 1.1rem; }
+  .note { background: var(--panel); border-left: 4px solid var(--muted); padding: 0.6rem 0.9rem; margin: 1rem 0; }
+  .short { background: var(--accent-bg); border-left: 4px solid var(--accent); padding: 0.6rem 0.9rem; margin: 1rem 0; }
+  .short > :first-child { margin-top: 0; }
+  .short > :last-child { margin-bottom: 0; }
+  nav.docs > ul { list-style: none; padding: 0; margin: 0.25rem 0 0.75rem; display: grid; grid-template-columns: repeat(auto-fit, minmax(10.5rem, 1fr)); gap: 0.5rem 1.25rem; }
+  nav.docs ul ul { list-style: none; padding: 0; margin: 0.1rem 0 0; }
+  nav.docs ul ul li { margin: 0.1rem 0; }
+  nav.docs .group { font-size: 0.85rem; font-weight: 600; color: var(--muted); text-transform: uppercase; letter-spacing: 0.04em; }
+  .next { margin-top: 2.5rem; padding-top: 1rem; border-top: 1px solid var(--line); font-weight: 600; }
+  nav.docs a[aria-current="page"] { font-weight: 700; color: var(--fg); text-decoration: none; }
+  nav.toc ul { padding-left: 1.25rem; margin: 0.25rem 0; }
+  pre { overflow-x: auto; padding: 0.75rem; border: 1px solid var(--line); border-radius: 6px; background: var(--panel); font-size: 0.9rem; }
+  .table-wrap { overflow-x: auto; margin: 0.75rem 0; }
+  .table-wrap:focus-visible { outline: 3px solid var(--focus); }
+  table { border-collapse: collapse; width: 100%; font-size: 0.97rem; }
+  caption { text-align: left; font-weight: 600; padding-bottom: 0.4rem; }
+  th, td { border: 1px solid var(--line); padding: 0.4rem 0.5rem; text-align: left; vertical-align: top; }
+  thead th { background: var(--panel); }
+  td.num, th.num { text-align: right; font-variant-numeric: tabular-nums; }
+  .sw { display: inline-block; width: 1.6em; height: 0.8em; border: 1px solid var(--fg); vertical-align: middle; margin-right: 0.35em; border-radius: 2px; }
+  figure { margin: 1.25rem 0; padding: 0.75rem; border: 1px solid var(--line); border-radius: 6px; }
+  .fig-scroll { overflow-x: auto; }
+  .fig-scroll:focus-visible { outline: 3px solid var(--focus); outline-offset: 2px; }
+  figure svg { display: block; width: 100%; height: auto; }
+  figcaption { font-size: 0.95rem; color: var(--muted); margin-top: 0.5rem; }
+  details { margin: 0.75rem 0; }
+  summary { cursor: pointer; font-weight: 600; }
+  .cite { white-space: nowrap; }
+  ol.refs li { margin-bottom: 0.4rem; }
+  .t { fill: var(--fg); font: 13px system-ui, -apple-system, "Segoe UI", Roboto, Arial, sans-serif; }
+  .maplbl { fill: #111; stroke: #fff; stroke-width: 6px; stroke-linejoin: round; paint-order: stroke; font: 600 24px system-ui, -apple-system, "Segoe UI", Roboto, Arial, sans-serif; }
+  .mapbig { font-size: 28px; font-weight: 700; }
+  .mapbar { fill: #111; stroke: #fff; stroke-width: 2px; }
+  .ts { fill: var(--muted); font: 11.5px system-ui, -apple-system, "Segoe UI", Roboto, Arial, sans-serif; }
+  .tb { fill: var(--fg); font: 600 13px system-ui, -apple-system, "Segoe UI", Roboto, Arial, sans-serif; }
+  .tk { fill: #1c1917; font: 600 12.5px system-ui, -apple-system, "Segoe UI", Roboto, Arial, sans-serif; }
+  .tw { fill: #ffffff; font: 600 12.5px system-ui, -apple-system, "Segoe UI", Roboto, Arial, sans-serif; }
+  .bx { fill: var(--panel); stroke: var(--line); stroke-width: 1.5; }
+  .bxa { fill: var(--accent-bg); stroke: var(--accent); stroke-width: 1.5; }
+  .ar { stroke: var(--muted); stroke-width: 1.6; fill: none; }
+  .ard { stroke: var(--muted); stroke-width: 1.4; fill: none; stroke-dasharray: 5 4; }
+  .ah { fill: var(--muted); }
+  .grid { stroke: var(--line); stroke-width: 1; }
+  .axis { stroke: var(--fg); stroke-width: 1.2; }
+  .ln { stroke: var(--accent); stroke-width: 2.5; fill: none; }
+  .ln2 { stroke: #c2410c; stroke-width: 2.5; fill: none; stroke-dasharray: 7 4; }
+  .fillacc { fill: var(--accent); }
+  .fig-narrow { display: none; }
+  .fig-narrow .t, .fig-narrow .tb { font-size: 15.5px; }
+  .fig-narrow .ts { font-size: 14px; }
+  .fig-narrow .tk, .fig-narrow .tw { font-size: 14.5px; }
+  @media (max-width: 37.5rem) {
+    figure.has-narrow .fig-wide { display: none; }
+    figure.has-narrow .fig-narrow { display: block; }
+  }
+  @media (max-width: 30rem) {
+    body { font-size: 1rem; }
+    h1 { font-size: 1.5rem; }
+    th, td { padding: 0.35rem 0.4rem; }
+    figure { padding: 0.25rem; }
+    header, main, footer { padding-left: 0.75rem; padding-right: 0.75rem; }
+  }
+
+  details.more { margin: 0.5rem 0 1rem; border: 1px solid var(--line); border-radius: 6px; }
+  details.more > summary { cursor: pointer; padding: 0.55rem 0.8rem; font-weight: 600; color: var(--link); }
+  details.more > summary:focus-visible { outline: 3px solid var(--focus); outline-offset: 2px; }
+  details.more[open] > summary { border-bottom: 1px solid var(--line); }
+  details.more > .more-body { padding: 0 0.8rem 0.4rem; }
+
+  .glance { background: var(--accent-bg); border: 2px solid var(--accent); border-radius: 8px; padding: 0.25rem 1rem 0.75rem; margin: 1rem 0 1.5rem; }
+  .glance > h2 { border-top: 0; margin: 0.5rem 0 0.25rem; padding-top: 0; }
+  .glance figure { background: var(--bg); }
+  .glance ul { padding-left: 1.25rem; }
+  .glance .find { margin-bottom: 0; }
+  @media (max-width: 30rem) {
+    .glance { padding: 0.25rem 0.5rem 0.5rem; }
+    details.more > .more-body { padding: 0 0.25rem 0.4rem; }
+  }
+</style>
+<style>
+  .spot { margin: 0 0 2.5rem; }
+  .spot h3 { margin-bottom: 0; }
+  .spot .where { margin: 0 0 0.5rem; color: var(--muted); }
+  .spot table { width: auto; min-width: 60%; }
+  .spot caption { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+  .spot-map { height: 16rem; border: 1px solid var(--line); border-radius: 6px; overflow: hidden; background: var(--panel); }
+  @media print { .spot-map { display: none; } }
+</style>
+<script type="module" src="/post.js"></script>
+</head>
+<body>
+<a class="skip" href="#main">Skip to the content</a>
+<header>
+  <p><a class="back" href="/">Back to the map</a></p>
+  <nav class="docs" aria-label="RouteMaker documentation">
+  <ul>
+    <li><span class="group">Start here</span>
+      <ul><li><a href="/about/how-it-works.html">Overview</a></li><li><a href="/about/coverage.html">Where it works</a></li><li><a href="/about/using.html">Using RouteMaker</a></li><li><a href="/about/accessibility.html">Accessibility</a></li></ul></li>
+    <li><span class="group">How routes are chosen</span>
+      <ul><li><a href="/about/ride-types.html">Ride types</a></li><li><a href="/about/stress.html">Stress ratings</a></li><li><a href="/about/rating-examples.html" aria-current="page">Rating examples</a></li><li><a href="/about/routing.html">Routing</a></li></ul></li>
+    <li><span class="group">Special rides</span>
+      <ul><li><a href="/about/trails.html">Trails and gravel</a></li><li><a href="/about/mass-ride.html">Mass Ride</a></li></ul></li>
+    <li><span class="group">Behind the scenes</span>
+      <ul><li><a href="/about/assistants.html">AI assistants</a></li><li><a href="/about/architecture.html">Architecture</a></li><li><a href="/about/acknowledgements.html">Acknowledgements</a></li></ul></li>
+  </ul>
+  </nav>
+  <h1>Rating examples</h1>
+</header>
+<main id="main">
+<p class="lead">RouteMaker's AI raters read each road's facts, because facts are often wrong and a reader can notice.
+A formula or a trained model takes them as given. Here is where each one fails, the raters included.</p>
+<div class="short">
+<p>We tested all three on 47,055 groups of streets in Pennsylvania and South Jersey that the trained model had never seen.
+"Right" means within half a level of a second AI rater who had not seen the first one's answer.</p>
+<div class="table-wrap" tabindex="0" role="region" aria-label="How often each was right">
+<table>
+<caption>How often each was right</caption>
+<thead><tr><th scope="col">Rated by</th><th scope="col" class="num">Right</th><th scope="col" class="num">Stressful streets called calm, of 17,182</th></tr></thead>
+<tbody>
+<tr><th scope="row">AI raters</th><td class="num">98.9%</td><td class="num">51</td></tr>
+<tr><th scope="row">Trained model</th><td class="num">97.8%</td><td class="num">115</td></tr>
+<tr><th scope="row">Formula</th><td class="num">64.6%</td><td class="num">86</td></tr>
+</tbody>
+</table>
+</div>
+<p>The formula mostly errs the other way: it rated a third of the streets a level or more too stressful. The trained model comes close,
+but it learned from the raters' own answers, so it can't replace them.</p>
+</div>
+<p>These examples were picked to show how each one fails, not how often. Nobody has checked them on the ground.
+The raters also had help: their guideline warns about repeated counts, odd speeds and very quiet roads.
+Levels run from 1, calm, to 4.5, very stressful (<a href="/about/stress.html">Stress ratings</a>).</p>
+<h2 id="rules">When the rule doesn't fit the road</h2>
+<p>A formula applies the same few rules everywhere, even where the rest of the record says otherwise.</p>
+<section class="spot">
+<h3 id="bearrun">Bear Run Road</h3>
+<p class="where">Forest County, Pennsylvania</p>
+<div class="spot-map" data-spot="{&quot;lines&quot;:[[[-79.19687,41.3809],[-79.19692,41.38129],[-79.19689,41.3839],[-79.19677,41.38486],[-79.19254,41.3904],[-79.19187,41.39169],[-79.19153,41.39197],[-79.19115,41.39213],[-79.18869,41.39197],[-79.18717,41.39135],[-79.18656,41.39136],[-79.18344,41.39142],[-79.18131,41.39169],[-79.18079,41.39188],[-79.18013,41.39222],[-79.17896,41.39308],[-79.17845,41.39346],[-79.17788,41.39376],[-79.17763,41.39389],[-79.17669,41.39412],[-79.17645,41.39412],[-79.1756,41.39412],[-79.17283,41.39412],[-79.17144,41.39412],[-79.17114,41.39405],[-79.17077,41.39396],[-79.1691,41.39318],[-79.16813,41.39262],[-79.16749,41.39213],[-79.16703,41.39191],[-79.16656,41.39194],[-79.16533,41.39234],[-79.16385,41.39309],[-79.16257,41.39341],[-79.15846,41.39371],[-79.15468,41.39438],[-79.15279,41.39473],[-79.15219,41.39481]]]}" hidden></div>
+<div class="table-wrap" tabindex="0" role="region" aria-label="Stress ratings, Bear Run Road">
+<table>
+<caption>Stress ratings, Bear Run Road</caption>
+<thead><tr><th scope="col">Rated by</th><th scope="col" class="num">Level</th></tr></thead>
+<tbody>
+<tr><th scope="row">Formula</th><td class="num">4</td></tr>
+<tr><th scope="row">Trained model</th><td class="num">2</td></tr>
+<tr><th scope="row">AI raters</th><td class="num">2</td></tr>
+</tbody>
+</table>
+</div>
+<p>It is a 45 mph [72 km/h] road, so the formula calls it stressful. But only about 32 cars a day use it <span class="cite">(<a href="#ref-3" aria-label="Source 3">3</a>)</span>.
+We tried counts from 1 to 1,500 cars a day, and the formula said 4 every time.</p>
+<p><strong>A skeptic would say:</strong> one more rule for very quiet roads would fix this, and the raters are given that rule. The trained model got it right.</p>
+<p class="see">See it in <a href="/#at=-79.17669,41.39412" aria-label="RouteMaker: Bear Run Road">RouteMaker</a> or <a href="https://www.openstreetmap.org/way/11890600" aria-label="OpenStreetMap: Bear Run Road">OpenStreetMap</a></p>
+</section>
+<details class="more"><summary>1 more: Cape May-Lewes Ferry entrance</summary>
+<div class="more-body">
+<section class="spot">
+<h3 id="ferry">Cape May-Lewes Ferry entrance</h3>
+<p class="where">Cape May County, New Jersey</p>
+<div class="spot-map" data-spot="{&quot;lines&quot;:[[[-74.9587,38.97086],[-74.95898,38.96935]]]}" hidden></div>
+<div class="table-wrap" tabindex="0" role="region" aria-label="Stress ratings, Cape May-Lewes Ferry entrance">
+<table>
+<caption>Stress ratings, Cape May-Lewes Ferry entrance</caption>
+<thead><tr><th scope="col">Rated by</th><th scope="col" class="num">Level</th></tr></thead>
+<tbody>
+<tr><th scope="row">Formula</th><td class="num">4</td></tr>
+<tr><th scope="row">Trained model</th><td class="num">4.5</td></tr>
+<tr><th scope="row">AI raters</th><td class="num">2.5</td></tr>
+</tbody>
+</table>
+</div>
+<p>The map calls this a main highway <span class="cite">(<a href="#ref-2" aria-label="Source 2">2</a>)</span>, so the formula rates it like one. Its 18 lanes are the lines of cars waiting for
+the boat. Only the raters read the name.</p>
+<p><strong>A skeptic would say:</strong> it is a rare case, and 2.5 is a judgment: there is no speed or traffic count for these lanes.</p>
+<p class="see">See it in <a href="/#at=-74.95898,38.96935" aria-label="RouteMaker: Cape May-Lewes Ferry entrance">RouteMaker</a> or <a href="https://www.openstreetmap.org/way/281893817" aria-label="OpenStreetMap: Cape May-Lewes Ferry entrance">OpenStreetMap</a></p>
+</section>
+</div></details>
+<h2 id="numbers">When one number is wrong</h2>
+<p>Public records hold mistakes. A formula takes each number as true. A rater can see that it doesn't fit the others.</p>
+<section class="spot">
+<h3 id="flinn">William Flinn Highway (PA 8)</h3>
+<p class="where">Venango County, Pennsylvania</p>
+<div class="spot-map" data-spot="{&quot;lines&quot;:[[[-79.67546,41.60619],[-79.67418,41.60888],[-79.67304,41.61127],[-79.67291,41.61156],[-79.67279,41.61185],[-79.67266,41.61219],[-79.67254,41.61251],[-79.67243,41.61283],[-79.67234,41.61314],[-79.67226,41.61346],[-79.67218,41.6138],[-79.67211,41.61409],[-79.67206,41.61439],[-79.6716,41.61716]]]}" hidden></div>
+<div class="table-wrap" tabindex="0" role="region" aria-label="Stress ratings, William Flinn Highway (PA 8)">
+<table>
+<caption>Stress ratings, William Flinn Highway (PA 8)</caption>
+<thead><tr><th scope="col">Rated by</th><th scope="col" class="num">Level</th></tr></thead>
+<tbody>
+<tr><th scope="row">Formula</th><td class="num">3</td></tr>
+<tr><th scope="row">Trained model</th><td class="num">2.5</td></tr>
+<tr><th scope="row">AI raters</th><td class="num">4</td></tr>
+</tbody>
+</table>
+</div>
+<p>The state's record says 20 mph [32 km/h] <span class="cite">(<a href="#ref-3" aria-label="Source 3">3</a>)</span>; the map says 55 [89] <span class="cite">(<a href="#ref-2" aria-label="Source 2">2</a>)</span>. The raters
+said 20 doesn't fit a state highway with 4,235 cars a day. It is probably the limit for trucks, which the map also lists as 20.</p>
+<p><strong>A skeptic would say:</strong> we found the truck limit afterward; the raters never saw it. Trusting the map's speed would also fix the formula.</p>
+<p class="see">See it in <a href="/#at=-79.67243,41.61283" aria-label="RouteMaker: William Flinn Highway (PA 8)">RouteMaker</a> or <a href="https://www.openstreetmap.org/way/465216935" aria-label="OpenStreetMap: William Flinn Highway (PA 8)">OpenStreetMap</a></p>
+</section>
+<details class="more"><summary>3 more: Estero Boulevard, Antonio Street, Susquehanna Trail (US 11/15)</summary>
+<div class="more-body">
+<section class="spot">
+<h3 id="estero">Estero Boulevard</h3>
+<p class="where">Fort Myers Beach, Florida</p>
+<div class="spot-map" data-spot="{&quot;lines&quot;:[[[-81.90682,26.4253],[-81.90673,26.42526],[-81.90663,26.42519],[-81.90647,26.42508],[-81.90638,26.425],[-81.90628,26.42492],[-81.90621,26.42484],[-81.9062,26.42483],[-81.90615,26.42477],[-81.90611,26.42473],[-81.90595,26.42455],[-81.90592,26.42452],[-81.90573,26.42429],[-81.90565,26.4242],[-81.90542,26.42393],[-81.90539,26.4239],[-81.90525,26.42372],[-81.90514,26.42357],[-81.90491,26.42322],[-81.90484,26.42312],[-81.90471,26.42292],[-81.90462,26.42278],[-81.90454,26.42267],[-81.90436,26.4224],[-81.90428,26.42228],[-81.90409,26.42199],[-81.90395,26.42177],[-81.90385,26.42163],[-81.9038,26.42155]]]}" hidden></div>
+<div class="table-wrap" tabindex="0" role="region" aria-label="Stress ratings, Estero Boulevard">
+<table>
+<caption>Stress ratings, Estero Boulevard</caption>
+<thead><tr><th scope="col">Rated by</th><th scope="col" class="num">Level</th></tr></thead>
+<tbody>
+<tr><th scope="row">Formula</th><td class="num">4</td></tr>
+<tr><th scope="row">Trained model</th><td class="num">3.5</td></tr>
+<tr><th scope="row">AI raters</th><td class="num">2</td></tr>
+</tbody>
+</table>
+</div>
+<p>Here the state's record is the odd one: 55 mph [89 km/h] <span class="cite">(<a href="#ref-5" aria-label="Source 5">5</a>)</span> on a beach town's main street, which the map has at 25 [40],
+with painted bike lanes <span class="cite">(<a href="#ref-2" aria-label="Source 2">2</a>)</span>. The raters went with 25.</p>
+<p><strong>A skeptic would say:</strong> at 25 mph the formula gives the same 2, so this is about picking the right number. We have not confirmed the sign.</p>
+<p class="see">See it in <a href="/#at=-81.90542,26.42393" aria-label="RouteMaker: Estero Boulevard">RouteMaker</a> or <a href="https://www.openstreetmap.org/way/719594952" aria-label="OpenStreetMap: Estero Boulevard">OpenStreetMap</a></p>
+</section>
+<section class="spot">
+<h3 id="antonio">Antonio Street</h3>
+<p class="where">Near Venice, Florida</p>
+<div class="spot-map" data-spot="{&quot;lines&quot;:[[[-82.26113,27.06099],[-82.26157,27.06171],[-82.26192,27.06226],[-82.26215,27.06261],[-82.26259,27.06331],[-82.26302,27.06401],[-82.26305,27.06411]]]}" hidden></div>
+<div class="table-wrap" tabindex="0" role="region" aria-label="Stress ratings, Antonio Street">
+<table>
+<caption>Stress ratings, Antonio Street</caption>
+<thead><tr><th scope="col">Rated by</th><th scope="col" class="num">Level</th></tr></thead>
+<tbody>
+<tr><th scope="row">Formula</th><td class="num">4</td></tr>
+<tr><th scope="row">Trained model</th><td class="num">3.5</td></tr>
+<tr><th scope="row">AI raters</th><td class="num">1.5</td></tr>
+</tbody>
+</table>
+</div>
+<p>The record gives this side street 10,400 cars a day <span class="cite">(<a href="#ref-5" aria-label="Source 5">5</a>)</span>. Several streets around it have exactly the same count,
+so it was probably borrowed from a bigger road. The raters set it aside.</p>
+<p><strong>A skeptic would say:</strong> nobody knows the true count. The raters are told that repeated counts are suspect, and on some nearby streets they believed this one.</p>
+<p class="see">See it in <a href="/#at=-82.26215,27.06261" aria-label="RouteMaker: Antonio Street">RouteMaker</a> or <a href="https://www.openstreetmap.org/way/11348794" aria-label="OpenStreetMap: Antonio Street">OpenStreetMap</a></p>
+</section>
+<section class="spot">
+<h3 id="susq">Susquehanna Trail (US 11/15)</h3>
+<p class="where">Perry County, Pennsylvania</p>
+<div class="spot-map" data-spot="{&quot;lines&quot;:[[[-77.00244,40.43082],[-77.00323,40.4302],[-77.00332,40.43012],[-77.00361,40.42986],[-77.00409,40.42944]]]}" hidden></div>
+<div class="table-wrap" tabindex="0" role="region" aria-label="Stress ratings, Susquehanna Trail (US 11/15)">
+<table>
+<caption>Stress ratings, Susquehanna Trail (US 11/15)</caption>
+<thead><tr><th scope="col">Rated by</th><th scope="col" class="num">Level</th></tr></thead>
+<tbody>
+<tr><th scope="row">Formula</th><td class="num">4.5</td></tr>
+<tr><th scope="row">Trained model</th><td class="num">3</td></tr>
+<tr><th scope="row">AI raters</th><td class="num">4.5</td></tr>
+</tbody>
+</table>
+</div>
+<p>One short piece of this highway is listed with 234 cars a day. The next piece has about 23,800 <span class="cite">(<a href="#ref-3" aria-label="Source 3">3</a>)</span>.
+The trained model rated the short piece a level and a half calmer than its neighbor.</p>
+<p><strong>A skeptic would say:</strong> the formula got this one right. Only the trained model was fooled.</p>
+<p class="see">See it in <a href="/#at=-77.00332,40.43012" aria-label="RouteMaker: Susquehanna Trail (US 11/15)">RouteMaker</a> or <a href="https://www.openstreetmap.org/way/490734253" aria-label="OpenStreetMap: Susquehanna Trail (US 11/15)">OpenStreetMap</a></p>
+</section>
+</div></details>
+<h2 id="junctions">Junctions</h2>
+<p>Junctions are harder: a rating depends on the signal, the gaps in traffic and the turn. Each has two ratings, for riding across and
+for turning left. The formula had none for some of these.</p>
+<section class="spot">
+<h3 id="marys">White Chapel Road at Mary Ball Road (VA 3)</h3>
+<p class="where">Lively, Virginia</p>
+<div class="spot-map" data-spot="{&quot;point&quot;:[-76.5137,37.77779]}" hidden></div>
+<div class="table-wrap" tabindex="0" role="region" aria-label="Stress ratings, White Chapel Road at Mary Ball Road (VA 3)">
+<table>
+<caption>Stress ratings, White Chapel Road at Mary Ball Road (VA 3)</caption>
+<thead><tr><th scope="col">Rated by</th><th scope="col" class="num">Crossing</th><th scope="col" class="num">Left turn</th></tr></thead>
+<tbody>
+<tr><th scope="row">Formula</th><td class="num">none</td><td class="num">none</td></tr>
+<tr><th scope="row">Trained model</th><td class="num">1.5</td><td class="num">2.5</td></tr>
+<tr><th scope="row">AI raters</th><td class="num">3</td><td class="num">3</td></tr>
+</tbody>
+</table>
+</div>
+<p>The map has a signal here, so the model called it calm. But the map also says the signal only flashes <span class="cite">(<a href="#ref-2" aria-label="Source 2">2</a>)</span>.
+The raters read that and assumed riders must wait for a gap.</p>
+<p><strong>A skeptic would say:</strong> our own records dropped the word "flashing" for the model. If it flashes red every way, it works as an all-way stop and the calmer rating is about right.</p>
+<p class="see">See it in <a href="/#at=-76.5137,37.77779" aria-label="RouteMaker: White Chapel Road at Mary Ball Road (VA 3)">RouteMaker</a> or <a href="https://www.openstreetmap.org/node/215770751" aria-label="OpenStreetMap: White Chapel Road at Mary Ball Road (VA 3)">OpenStreetMap</a></p>
+</section>
+<details class="more"><summary>3 more: Meigs Lane at John Wayland Highway (VA 42), Shady Lane at Moores Corner Road, Environmental Road at County Road 769</summary>
+<div class="more-body">
+<section class="spot">
+<h3 id="meigs">Meigs Lane at John Wayland Highway (VA 42)</h3>
+<p class="where">Rockingham County, Virginia</p>
+<div class="spot-map" data-spot="{&quot;point&quot;:[-78.9235,38.42582]}" hidden></div>
+<div class="table-wrap" tabindex="0" role="region" aria-label="Stress ratings, Meigs Lane at John Wayland Highway (VA 42)">
+<table>
+<caption>Stress ratings, Meigs Lane at John Wayland Highway (VA 42)</caption>
+<thead><tr><th scope="col">Rated by</th><th scope="col" class="num">Crossing</th><th scope="col" class="num">Left turn</th></tr></thead>
+<tbody>
+<tr><th scope="row">Formula</th><td class="num">none</td><td class="num">none</td></tr>
+<tr><th scope="row">Trained model</th><td class="num">3.5</td><td class="num">3.5</td></tr>
+<tr><th scope="row">AI raters</th><td class="num">4</td><td class="num">4.5</td></tr>
+</tbody>
+</table>
+</div>
+<p>A quiet lane meets a divided 55 mph [89 km/h] highway with no signal <span class="cite">(<a href="#ref-2" aria-label="Source 2">2</a>)</span>. The raters said a left turn means
+finding two gaps in very fast traffic.</p>
+<p><strong>A skeptic would say:</strong> this is a close call. Only the left turn differs by a full level.</p>
+<p class="see">See it in <a href="/#at=-78.9235,38.42582" aria-label="RouteMaker: Meigs Lane at John Wayland Highway (VA 42)">RouteMaker</a> or <a href="https://www.openstreetmap.org/node/219625001" aria-label="OpenStreetMap: Meigs Lane at John Wayland Highway (VA 42)">OpenStreetMap</a></p>
+</section>
+<section class="spot">
+<h3 id="moores">Shady Lane at Moores Corner Road</h3>
+<p class="where">Lawrence County, Pennsylvania</p>
+<div class="spot-map" data-spot="{&quot;point&quot;:[-80.11604,41.07545]}" hidden></div>
+<div class="table-wrap" tabindex="0" role="region" aria-label="Stress ratings, Shady Lane at Moores Corner Road">
+<table>
+<caption>Stress ratings, Shady Lane at Moores Corner Road</caption>
+<thead><tr><th scope="col">Rated by</th><th scope="col" class="num">Crossing</th><th scope="col" class="num">Left turn</th></tr></thead>
+<tbody>
+<tr><th scope="row">Formula</th><td class="num">none</td><td class="num">none</td></tr>
+<tr><th scope="row">Trained model</th><td class="num">none</td><td class="num">3</td></tr>
+<tr><th scope="row">AI raters</th><td class="num">none</td><td class="num">2</td></tr>
+</tbody>
+</table>
+</div>
+<p>The model saw an estimated 55 mph [89 km/h]. The raters also weighed the count, 480 cars a day <span class="cite">(<a href="#ref-3" aria-label="Source 3">3</a>)</span>:
+the road is empty most of the time. The two roads form a T, so there is no crossing to rate.</p>
+<p><strong>A skeptic would say:</strong> the model had the count too and gave it too little weight. The raters were also handed a worked-out wait for a gap, 3 seconds; a formula could use that too.</p>
+<p class="see">See it in <a href="/#at=-80.11604,41.07545" aria-label="RouteMaker: Shady Lane at Moores Corner Road">RouteMaker</a> or <a href="https://www.openstreetmap.org/node/200828604" aria-label="OpenStreetMap: Shady Lane at Moores Corner Road">OpenStreetMap</a></p>
+</section>
+<section class="spot">
+<h3 id="cr769">Environmental Road at County Road 769</h3>
+<p class="where">DeSoto County, Florida</p>
+<div class="spot-map" data-spot="{&quot;point&quot;:[-81.96005,27.17515]}" hidden></div>
+<div class="table-wrap" tabindex="0" role="region" aria-label="Stress ratings, Environmental Road at County Road 769">
+<table>
+<caption>Stress ratings, Environmental Road at County Road 769</caption>
+<thead><tr><th scope="col">Rated by</th><th scope="col" class="num">Crossing</th><th scope="col" class="num">Left turn</th></tr></thead>
+<tbody>
+<tr><th scope="row">Formula</th><td class="num">4.5</td><td class="num">4.5</td></tr>
+<tr><th scope="row">Trained model</th><td class="num">2.5</td><td class="num">2.5</td></tr>
+<tr><th scope="row">AI raters</th><td class="num">3.5</td><td class="num">3.5</td></tr>
+</tbody>
+</table>
+</div>
+<p>The two methods missed in opposite directions. The road has one lane each way and 9,300 cars a day <span class="cite">(<a href="#ref-5" aria-label="Source 5">5</a>)</span>: hard to cross,
+but not like a multilane highway.</p>
+<p><strong>A skeptic would say:</strong> the 55 mph [89 km/h] the raters used is the state's default, not a posted limit. A later rater gave the left turn 4, within half a level of the formula.</p>
+<p class="see">See it in <a href="/#at=-81.96005,27.17515" aria-label="RouteMaker: Environmental Road at County Road 769">RouteMaker</a> or <a href="https://www.openstreetmap.org/way/136332615" aria-label="OpenStreetMap: Environmental Road at County Road 769">OpenStreetMap</a></p>
+</section>
+</div></details>
+<h2 id="misses">Where the raters got it wrong</h2>
+<p>The raters read a record, not the road. When they miss, it is often because they trusted it, or guessed past it.</p>
+<section class="spot">
+<h3 id="flatcreek">Flat Creek Road</h3>
+<p class="where">Campbell County, Virginia</p>
+<div class="spot-map" data-spot="{&quot;lines&quot;:[[[-79.20939,37.29409],[-79.20928,37.294],[-79.20907,37.29383],[-79.20898,37.29378],[-79.20887,37.29373],[-79.20876,37.29369],[-79.20863,37.29367],[-79.20849,37.29365],[-79.20815,37.29365],[-79.20719,37.29364],[-79.20628,37.29363],[-79.20612,37.29365],[-79.20596,37.29367],[-79.20586,37.29371],[-79.20579,37.29375],[-79.20573,37.2938],[-79.20566,37.29395]]]}" hidden></div>
+<div class="table-wrap" tabindex="0" role="region" aria-label="Stress ratings, Flat Creek Road">
+<table>
+<caption>Stress ratings, Flat Creek Road</caption>
+<thead><tr><th scope="col">Rated by</th><th scope="col" class="num">Level</th></tr></thead>
+<tbody>
+<tr><th scope="row">Formula</th><td class="num">2</td></tr>
+<tr><th scope="row">Trained model</th><td class="num">2.5</td></tr>
+<tr><th scope="row">AI raters</th><td class="num">4</td></tr>
+</tbody>
+</table>
+</div>
+<p>The raters believed 4,400 cars a day <span class="cite">(<a href="#ref-4" aria-label="Source 4">4</a>)</span>. That count probably belongs to the new road that replaced this one,
+which now joins it at one end only <span class="cite">(<a href="#ref-2" aria-label="Source 2">2</a>)</span>.</p>
+<p><strong>A skeptic would say:</strong> the raters were not shown what the road connects to. The formula was closer, by luck.</p>
+<p class="see">See it in <a href="/#at=-79.20815,37.29365" aria-label="RouteMaker: Flat Creek Road">RouteMaker</a> or <a href="https://www.openstreetmap.org/way/1113261874" aria-label="OpenStreetMap: Flat Creek Road">OpenStreetMap</a></p>
+</section>
+<details class="more"><summary>3 more: Johnetta Road at PA 66, Port Charlotte Boulevard at Tamiami Trail, Watkins Pond Boulevard</summary>
+<div class="more-body">
+<section class="spot">
+<h3 id="pa66">Johnetta Road at PA 66</h3>
+<p class="where">Armstrong County, Pennsylvania</p>
+<div class="spot-map" data-spot="{&quot;point&quot;:[-79.59178,40.67503]}" hidden></div>
+<div class="table-wrap" tabindex="0" role="region" aria-label="Stress ratings, Johnetta Road at PA 66">
+<table>
+<caption>Stress ratings, Johnetta Road at PA 66</caption>
+<thead><tr><th scope="col">Rated by</th><th scope="col" class="num">Crossing</th><th scope="col" class="num">Left turn</th></tr></thead>
+<tbody>
+<tr><th scope="row">Formula</th><td class="num">none</td><td class="num">none</td></tr>
+<tr><th scope="row">Trained model</th><td class="num">3</td><td class="num">5</td></tr>
+<tr><th scope="row">AI raters</th><td class="num">3.5</td><td class="num">3.5</td></tr>
+</tbody>
+</table>
+</div>
+<p>Our record said four lanes. The state <span class="cite">(<a href="#ref-3" aria-label="Source 3">3</a>)</span> and the map <span class="cite">(<a href="#ref-2" aria-label="Source 2">2</a>)</span> both say two. The raters repeated the
+mistake, and so did two more we asked later.</p>
+<p><strong>A skeptic would say:</strong> a bad record can fool every reader the same way, so raters agreeing is not proof.</p>
+<p class="see">See it in <a href="/#at=-79.59178,40.67503" aria-label="RouteMaker: Johnetta Road at PA 66">RouteMaker</a> or <a href="https://www.openstreetmap.org/way/12080211" aria-label="OpenStreetMap: Johnetta Road at PA 66">OpenStreetMap</a></p>
+</section>
+<section class="spot">
+<h3 id="portch">Port Charlotte Boulevard at Tamiami Trail</h3>
+<p class="where">Port Charlotte, Florida</p>
+<div class="spot-map" data-spot="{&quot;point&quot;:[-82.10671,26.98676]}" hidden></div>
+<div class="table-wrap" tabindex="0" role="region" aria-label="Stress ratings, Port Charlotte Boulevard at Tamiami Trail">
+<table>
+<caption>Stress ratings, Port Charlotte Boulevard at Tamiami Trail</caption>
+<thead><tr><th scope="col">Rated by</th><th scope="col" class="num">Crossing</th><th scope="col" class="num">Left turn</th></tr></thead>
+<tbody>
+<tr><th scope="row">Formula</th><td class="num">2.5</td><td class="num">2</td></tr>
+<tr><th scope="row">Trained model</th><td class="num">2</td><td class="num">2</td></tr>
+<tr><th scope="row">AI raters</th><td class="num">3</td><td class="num">3.5</td></tr>
+</tbody>
+</table>
+</div>
+<p>This is the small frontage road beside the big highway <span class="cite">(<a href="#ref-2" aria-label="Source 2">2</a>)</span>. The raters suspected that but weren't sure, and
+rated it too high.</p>
+<p><strong>A skeptic would say:</strong> they did say it was a guess. Two more raters gave it 1.5 to 2.</p>
+<p class="see">See it in <a href="/#at=-82.10671,26.98676" aria-label="RouteMaker: Port Charlotte Boulevard at Tamiami Trail">RouteMaker</a> or <a href="https://www.openstreetmap.org/node/9783986800" aria-label="OpenStreetMap: Port Charlotte Boulevard at Tamiami Trail">OpenStreetMap</a></p>
+</section>
+<section class="spot">
+<h3 id="watkins">Watkins Pond Boulevard</h3>
+<p class="where">Rockville, Maryland</p>
+<div class="spot-map" data-spot="{&quot;point&quot;:[-77.16743,39.10824]}" hidden></div>
+<div class="table-wrap" tabindex="0" role="region" aria-label="Stress ratings, Watkins Pond Boulevard">
+<table>
+<caption>Stress ratings, Watkins Pond Boulevard</caption>
+<thead><tr><th scope="col">Rated by</th><th scope="col" class="num">Crossing</th><th scope="col" class="num">Left turn</th></tr></thead>
+<tbody>
+<tr><th scope="row">Formula</th><td class="num">3</td><td class="num">2</td></tr>
+<tr><th scope="row">Trained model</th><td class="num">2.5</td><td class="num">2.5</td></tr>
+<tr><th scope="row">AI raters</th><td class="num">3.5</td><td class="num">4</td></tr>
+</tbody>
+</table>
+</div>
+<p>The rater called this road multilane. Nothing in the record says so.</p>
+<p><strong>A skeptic would say:</strong> this is the risk with AI: it can fill a gap with something made up. Two more raters gave it 2 to 2.5.</p>
+<p class="see">See it in <a href="/#at=-77.16743,39.10824" aria-label="RouteMaker: Watkins Pond Boulevard">RouteMaker</a> or <a href="https://www.openstreetmap.org/way/374783661" aria-label="OpenStreetMap: Watkins Pond Boulevard">OpenStreetMap</a></p>
+</section>
+</div></details>
+<h2 id="unsettled">Where we can't say who is right</h2>
+<p>Some records leave out the one fact that matters.</p>
+<section class="spot">
+<h3 id="delaware">North Delaware Avenue</h3>
+<p class="where">Philadelphia, Pennsylvania</p>
+<div class="spot-map" data-spot="{&quot;lines&quot;:[[[-75.13651,39.9617],[-75.13623,39.96241],[-75.13615,39.96262],[-75.13604,39.96281],[-75.13591,39.96298],[-75.1357,39.96318],[-75.13534,39.96351],[-75.13512,39.9637]]]}" hidden></div>
+<div class="table-wrap" tabindex="0" role="region" aria-label="Stress ratings, North Delaware Avenue">
+<table>
+<caption>Stress ratings, North Delaware Avenue</caption>
+<thead><tr><th scope="col">Rated by</th><th scope="col" class="num">Level</th></tr></thead>
+<tbody>
+<tr><th scope="row">Formula</th><td class="num">1</td></tr>
+<tr><th scope="row">Trained model</th><td class="num">4</td></tr>
+<tr><th scope="row">AI raters</th><td class="num">2.5</td></tr>
+</tbody>
+</table>
+</div>
+<p>The map says there is a protected bike lane, but not what protects it <span class="cite">(<a href="#ref-2" aria-label="Source 2">2</a>)</span>. The formula trusted that. The
+raters' guideline treats such a lane as paint until a barrier is confirmed.</p>
+<p><strong>A skeptic would say:</strong> if there is a curb or parked cars, the formula is closest. Someone needs to go and look.</p>
+<p class="see">See it in <a href="/#at=-75.13591,39.96298" aria-label="RouteMaker: North Delaware Avenue">RouteMaker</a> or <a href="https://www.openstreetmap.org/way/859508259" aria-label="OpenStreetMap: North Delaware Avenue">OpenStreetMap</a></p>
+</section>
+<details class="more"><summary>1 more: Edna Road at US 30</summary>
+<div class="more-body">
+<section class="spot">
+<h3 id="edna">Edna Road at US 30</h3>
+<p class="where">Westmoreland County, Pennsylvania</p>
+<div class="spot-map" data-spot="{&quot;point&quot;:[-79.65722,40.31049]}" hidden></div>
+<div class="table-wrap" tabindex="0" role="region" aria-label="Stress ratings, Edna Road at US 30">
+<table>
+<caption>Stress ratings, Edna Road at US 30</caption>
+<thead><tr><th scope="col">Rated by</th><th scope="col" class="num">Crossing</th><th scope="col" class="num">Left turn</th></tr></thead>
+<tbody>
+<tr><th scope="row">Formula</th><td class="num">none</td><td class="num">none</td></tr>
+<tr><th scope="row">Trained model</th><td class="num">4</td><td class="num">4.5</td></tr>
+<tr><th scope="row">AI raters</th><td class="num">3</td><td class="num">3.5</td></tr>
+</tbody>
+</table>
+</div>
+<p>US 30 passes over Edna Road on bridges <span class="cite">(<a href="#ref-2" aria-label="Source 2">2</a>)</span>, but our record left the bridges out. The model, and two more raters we asked
+later, rated a highway crossing that doesn't exist.</p>
+<p><strong>A skeptic would say:</strong> the first rater wrote "layout uncertain" and scored it lower, which was partly luck.</p>
+<p class="see">See it in <a href="/#at=-79.65722,40.31049" aria-label="RouteMaker: Edna Road at US 30">RouteMaker</a> or <a href="https://www.openstreetmap.org/way/297481990" aria-label="OpenStreetMap: Edna Road at US 30">OpenStreetMap</a></p>
+</section>
+</div></details>
+<h2 id="limits">How far to trust this</h2>
+<p>The raters did best in our test, but AI raters were also the judges. The test shows which method agrees with careful reading,
+not which one matches how a street feels to you.</p>
+<details class="more"><summary>More: How far to trust this</summary>
+<div class="more-body">
+
+<ul>
+<li><strong>Better data helps everyone.</strong> Fixing a speed, a count or a signal would have fixed many of these for the formula too.</li>
+<li><strong>The raters disagree.</strong> At several of these junctions, two raters with the same record were one or two levels apart.</li>
+</ul>
+<h3>How the test was done</h3>
+<p>The formula is the estimate in <a href="/about/stress.html#formula">Stress ratings</a>, built on the published LTS tables <span class="cite">(<a href="#ref-1" aria-label="Source 1">1</a>)</span>.
+The trained model is a set of gradient-boosted decision trees (LightGBM). It learned from the raters' levels in other areas and used most of the same facts, but not names:
+speed, lanes, traffic, road type, bike lanes and surroundings. For each example its own state was hidden from the model;
+Pennsylvania and New Jersey were hidden together.</p>
+<p>Where the model and the raters were a level or more apart, new raters judged a sample without knowing which answer was whose.
+On 110 street groups they sided with the raters 83 times and the model 9 times, with 18 ties. On 121 junction moves it was 60, 25 and 36. This check came before we gave the model extra local counts and speeds.</p>
+<p>The first rater and the second are both Claude models, and so were the new ones, so they can share a blind spot.</p>
+<p>Seen one we got wrong? <a href="/about/stress.html#report">Report it</a>.</p>
+
+</div></details>
+<h2 id="sources">Sources</h2>
+<ol class="refs">
+  <li id="ref-1">Peter G. Furth. <a href="https://peterfurth.sites.northeastern.edu/level-of-traffic-stress/">Level of Traffic Stress criteria</a> (version 2.0, 2017). Northeastern University. Also: <a href="https://bpb-us-e1.wpmucdn.com/sites.northeastern.edu/dist/e/618/files/2014/05/LTS-Tables-v2.2.pdf">LTS tables, version 2.2 (2022)</a>.</li>
+  <li id="ref-2">OpenStreetMap contributors. <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>. ODbL 1.0.</li>
+  <li id="ref-3">Pennsylvania Department of Transportation. <a href="https://gis.penndot.gov/arcgis/rest/services/opendata/roadwaysegments/MapServer/0">Roadway Management System: road segments, administration, shoulders and traffic</a>. PennDOT Open Data (ArcGIS Server). No terms published ("PennDOT Open Data"). Also: <a href="https://gis.penndot.gov/arcgis/rest/services/opendata/roadwayadmin/MapServer/0">roadwayadmin</a>, <a href="https://gis.penndot.gov/arcgis/rest/services/opendata/roadwayshoulder/MapServer/0">roadwayshoulder</a>, <a href="https://gis.penndot.gov/arcgis/rest/services/opendata/roadwaytraffic/MapServer/0">roadwaytraffic</a>, <a href="https://gis.penndot.gov/arcgis/rest/services/opendata/pennsylvanialocalroads/MapServer/0">pennsylvanialocalroads</a>.</li>
+  <li id="ref-4">Virginia Department of Transportation. <a href="https://www.virginiaroads.org/">Traffic volume</a>. Virginia Roads. Open, no restrictions.</li>
+  <li id="ref-5">Florida Department of Transportation. <a href="https://www.arcgis.com/home/item.html?id=ceb698fb86d446c08f0b8e54acab6293">Annual Average Daily Traffic</a>. Transportation Data and Analytics Office, Roadway Characteristics Inventory. Florida public records, public domain. Also: <a href="https://www.arcgis.com/home/item.html?id=4a61f17ab4784202ae10d7d5fb3bf9de">Maximum Speed Limit</a>.</li>
+</ol>
+<p class="next">Next: <a href="/about/routing.html">Routing</a></p>
+</main>
+<footer>
+  <p>Part of RouteMaker's documentation. It describes version 0.53.1. The code is
+  open source under the MIT license:
+  <a href="https://github.com/Macrophage87/RouteMaker">github.com/Macrophage87/RouteMaker</a>.</p>
+  <p><a href="/">Back to the map</a></p>
+</footer>
+</body>
+</html>
