@@ -3547,7 +3547,7 @@ def refine(trip: dict, ctx: Context) -> tuple[dict, dict]:
     quick, quick_trip = best, best_trip
     best, best_trip = _search(best_trip, best, first_exposure, stop_at, ctx, info)
     # Nor may a round give a much faster way back for nothing: it ranks without the waits.
-    if ctx.faster_way and quick_trip is not trip and much_faster(quick, best):
+    if ctx.faster_way and quick_trip is not trip and much_faster(quick, best, ctx):
         best, best_trip = quick, quick_trip
     # The router never sees a path's walkers: asked once with them priced (`_walkers_router`).
     best, best_trip = _walkers_router(best_trip, best, first_exposure, stop_at, ctx, info)
@@ -3772,7 +3772,7 @@ def _router_alternates(trip, best, first_exposure, stop_at, ctx: Context, info: 
             continue
         # A much faster way answers to its own bounds, not Traffic wins (`much_faster`).
         # Held to the route the search began from, so two cannot add up past them.
-        faster = ctx.faster_way and much_faster(read, first)
+        faster = ctx.faster_way and much_faster(read, first, ctx)
         if more_lts4(read, ctx.first_lts4, ctx):
             continue
         if not faster and _busier(read, first_exposure, ctx):
@@ -3986,12 +3986,15 @@ FASTER_WAY_SAVES_SHARE = 0.10
 FASTER_WAY_LTS3_M = 400.0
 
 
-def much_faster(read: Analysis, best: Analysis) -> bool:
+def much_faster(read: Analysis, best: Analysis, ctx: Context) -> bool:
     """Whether `read` may replace `best` for its time though it is busier: much faster door to
     door, with at least as much LTS 1, no more LTS 4 or Avoid (a trace's rounding aside), no
     more red or Avoid junctions, and at most FASTER_WAY_LTS3_M more LTS 3. Rated metres, not
-    hill-weighted, so a half step counts in its lower level, as the rider is shown it."""
-    saved = door_s(best) - door_s(read)
+    hill-weighted, so a half step counts in its lower level, as the rider is shown it. The
+    climbing it adds comes off the time it saves, at the rider's own price (`hill_m`; its
+    climbing time is in both, so a hillier way is held a little harder)."""
+    climbing_s = max(0.0, read.hill_m - best.hill_m) / flat_speed_ms(ctx.costing)
+    saved = door_s(best) - door_s(read) - climbing_s
     if saved < max(FASTER_WAY_SAVES_S, FASTER_WAY_SAVES_SHARE * door_s(best)):
         return False
     now, _ = rated_metres(read.pieces, read.rated_classes)
