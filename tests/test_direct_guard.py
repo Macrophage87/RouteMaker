@@ -324,8 +324,7 @@ class TestALaterRouteIsWeighedAsTheFirst:
         assert len(calls) == 1, "the direct route is asked for once"
 
     def test_a_finished_plan_is_freed_without_the_collector(self, monkeypatch) -> None:
-        """The search's context holds the guard; a guard that held it back kept every reading
-        of the plan (100 MB and more) until the collector ran, now rare (`GC_THRESHOLD`)."""
+        """The search's context holds the guard, which must not hold it back."""
         ctx, _calls = self.wheaton(monkeypatch)
         gone = weakref.ref(ctx)
         gc.collect()

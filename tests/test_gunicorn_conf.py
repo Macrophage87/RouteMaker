@@ -5,6 +5,7 @@ own is retired after its request, but not while a later look for a calmer route 
 from __future__ import annotations
 
 import atexit
+import contextlib
 import gc
 import logging
 import os
@@ -12,6 +13,8 @@ import sys
 import threading
 import time
 import types
+import weakref
+from concurrent.futures import Future
 
 import pytest
 
@@ -186,6 +189,48 @@ def _own_gc_threshold():
 def test_a_worker_collects_garbage_less_often() -> None:
     gunicorn_conf.post_worker_init(None)
     assert gc.get_threshold() == gunicorn_conf.GC_THRESHOLD == (50_000, 10, 10)
+
+
+class _Plan:
+    """What a finished plan leaves behind, held by the error of a call that was refused."""
+
+
+def _plan_with_a_refused_call() -> weakref.ref:
+    plan = _Plan()
+    future = Future()
+    future.set_exception(ValueError("no path"))
+    with contextlib.suppress(ValueError):
+        future.result()
+    return weakref.ref(plan)
+
+
+@pytest.mark.parametrize("ends", ["request", "look"])
+def test_a_plan_held_by_a_refused_call_is_freed_as_it_ends(rss, no_look, ends) -> None:
+    rss["mb"] = 1
+    worker = _Worker()
+    gunicorn_conf.post_worker_init(worker)
+    try:
+        gc.collect()
+        left = _plan_with_a_refused_call()
+        assert left() is not None, "the error's traceback holds it"
+        made = [[] for _ in range(gunicorn_conf.GC_THRESHOLD[0] + 1)]  # as a plan's readings do
+        del made
+        if ends == "request":
+            gunicorn_conf.post_request(worker, None, {}, None)
+        else:
+            gunicorn_conf.retire_after_look()
+        assert left() is None
+    finally:
+        gunicorn_conf._worker = None
+
+
+def test_a_small_request_is_not_followed_by_a_collection(rss, no_look, monkeypatch) -> None:
+    rss["mb"] = 1
+    ran = []
+    monkeypatch.setattr(gunicorn_conf.gc, "get_count", lambda: (900, 0, 0))
+    monkeypatch.setattr(gunicorn_conf.gc, "collect", lambda: ran.append(1))
+    gunicorn_conf.post_request(_Worker(), None, {}, None)
+    assert not ran
 
 
 def test_the_app_is_preloaded() -> None:
