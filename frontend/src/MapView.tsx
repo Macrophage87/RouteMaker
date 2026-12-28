@@ -2456,7 +2456,9 @@ export function MapView(props: Props) {
       const riding = Boolean(callbacks.current.rideLabels);
       const label = mapLabel(leaving, now, riding);
       if (text.textContent !== label) text.textContent = label;
-      const state = countdown(leaving, now, riding);
+      let state = countdown(leaving, now, riding);
+      // Riding, a departure gone gives its label to the next one (mapLabel): that one's own time to go.
+      if (riding && state.missed && leaving.next_at) state = countdown({ ...leaving, departs_at: leaving.next_at }, now, riding);
       element.classList.toggle("close", state.close && !state.missed);
       element.classList.toggle("missed", state.missed);
     }

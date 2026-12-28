@@ -5485,6 +5485,8 @@ export function RideMode({
                 {(before || onwardWalkLine) && onwardPart?.kind === "walk" && onwardPart.said && <p className="cue-then">{[onwardPart.said, before && dockLeg === "pickup" && pickupLeft].filter(Boolean).join(" ")}</p>}
                 {/* Then the first train or bus still to board: its line, way, stop to get off and next departure as rows. */}
                 {boardingLeg && <BoardingCard leg={boardingLeg} departure={boardingDeparture} into={into} named={!!getOff} onWay={onwardPart?.kind === "walk"} onNext={setBoardingShown} />}
+                {/* Its rule for a bike, else only heard: under the train and its time, never in their place. */}
+                {prefs.output === "neither" && onwardPart?.kind === "transit" && onwardPart.rule && <p className="cue-then">{onwardPart.rule}</p>}
                 {/* The boarding's departure, its countdown and milestones as in the trip's panel (said through the ride's outputs). */}
                 {/* This boarding's are only said: the card has its time. */}
                 {timed && <DepartureTimer departure={timed} announce={notify} riding waiting={seenHere} noticeOnly={!!boardingDeparture} />}
