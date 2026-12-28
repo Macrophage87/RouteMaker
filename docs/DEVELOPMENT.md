@@ -3346,6 +3346,13 @@ Traffic-wins guard and the LTS 4 hold stay the router's first route's. At the to
 of the slider every alternative that passes the guards also joins the routes the
 rider is offered (`candidates`).
 
+Everyday below 80 asks too (`Context.faster_way`; the owner, 2026-12-27: "Yes, build
+and measure it"), but only to take a much faster way (`refine.much_faster`: 5 minutes and
+10% saved, at most 400 m more LTS 3, no more LTS 4 or red junctions, as much LTS 1),
+which the Traffic-wins guard does not refuse. The router's cost leaves out junction waits,
+so it asks only where the first route's junctions cost 5 minutes or more. Found on
+Bethesda to Twinbrook, where the guard refused the trail for 0.1 mi of LTS 3.
+
 Where the plan already asked for them with the same request (the hills slider's
 avoid half, `Context.router_trips`) those are ranked and none is asked again, and
 where that ask timed out none is asked at all; a route the target fitting

@@ -1762,6 +1762,33 @@ def _stress_key(schema: str, when: str, pieces: list[Piece]) -> tuple:
     return (schema, when, len(pieces), digest.digest())
 
 
+# Where a stress reading's row (`PieceClass`'s arguments, in order) says it is a sidewalk.
+_ROW_SIDEWALK = 8
+
+
+def corner_sidewalks_as_links(rows: list[tuple], pieces: list) -> list[tuple]:
+    """`rows` with each run of last-resort sidewalk (LTS 4, crosswalks included) at most
+    `sidewalks.STUB_M` long read as a link (LTS 3): the few metres of corner between a trail
+    and its crosswalk. The map cannot say so, as a way has one level and is never split: the
+    Bethesda Trolley Trail meets a crosswalk by 6 m of a sidewalk 1,215 m long (OSM
+    770909648), a last resort for the rest of its length (the owner, 2026-12-27: "17m
+    suggests it's a weird corner bug again"). `sidewalks.stubs` is the same join mapped as a
+    footway of its own."""
+    last_resort = str(sidewalk_rules.LAST_RESORT_TIER)
+    out = rows
+    start = None
+    for i in range(len(rows) + 1):
+        if i < len(rows) and rows[i][0] == last_resort and rows[i][_ROW_SIDEWALK]:
+            start = i if start is None else start
+            continue
+        if start is not None and sum(p.metres for p in pieces[start:i]) <= sidewalk_rules.STUB_M:
+            out = list(rows) if out is rows else out
+            for k in range(start, i):
+                out[k] = (str(sidewalk_rules.TIER), *rows[k][1:])
+        start = None
+    return out
+
+
 def classify(pieces: list[Piece], when: str, roadway_only: bool = False) -> list[tuple[str, str]]:
     """Each piece's stress key ("1".."5" or "unknown") and facility key
     ("path", "protected", "lane", "none" or "unknown"), in the pieces' order,
@@ -1789,6 +1816,7 @@ def classify(pieces: list[Piece], when: str, roadway_only: bool = False) -> list
             memo.pop(next(iter(memo)))
     # A reading without the scenic and adjustment parts leaves them to queries of their own.
     rows, hazards, *side = found
+    rows = corner_sidewalks_as_links(rows, pieces)
     classes = Classes()
     for tier, kind, *rest in rows:
         # After the lookup, so a Mass Ride and any other plan share one reading.
@@ -12113,7 +12141,13 @@ def _plan(
         # (`refine.ask_alternates_early`): the same ask, read by the search as its own.
         # Where another route is kept it is cancelled, and never read (round 4, speed).
         fit_alternates = None
-        if guard_fit is not None and refine_context.rank_alternates and len(points) == 2:
+        # Not for `faster_way`, which asks only once the kept route's junctions are read.
+        if (
+            guard_fit is not None
+            and refine_context.rank_alternates
+            and not refine_context.faster_way
+            and len(points) == 2
+        ):
             fit_alternates = refine.ask_alternates_early(variant, guard_fit[1], deadline)
             if fit_alternates is not None and early is not None:
                 early.append(fit_alternates.future)

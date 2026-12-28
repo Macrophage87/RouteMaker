@@ -1875,7 +1875,8 @@ class AlternatesOut(Schema):
     )
     ranked: int = Field(
         description=(
-            "Of those, the ones read and ranked: not busier than the router's first route,"
+            "Of those, the ones read and ranked: not busier than the router's first route"
+            " (or much faster for a little more LTS 3, `refine.much_faster`),"
             " within the LTS 4 hold and the ceiling, their junctions read."
         )
     )

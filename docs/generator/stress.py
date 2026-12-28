@@ -817,7 +817,8 @@ joins a trail to a corner crosswalk, a sidewalk or another trail is ridden too, 
 crosswalk at its corner.</p>
     <p>A few feet of sidewalk with no bike tag (up to 33 ft
 [10 m] in all) between a crosswalk and a trail or a sidewalk open to bikes is part of the trail's crossing, so it and
-the crosswalk are rated LTS 3, not LTS 4. A longer sidewalk stays a last resort. A traffic island between the two halves of a crosswalk is ridden as the crosswalk is, and a trail crossing
+the crosswalk are rated LTS 3, not LTS 4. A longer sidewalk stays a last resort, but a route that rides no more than
+33 ft [10 m] of it at a corner counts those feet as LTS 3. A traffic island between the two halves of a crosswalk is ridden as the crosswalk is, and a trail crossing
 through an island counts as one crossing, so a side path can reach a trail across a split crossing (Powder Mill
 Road at Ammendale Road). A crosswalk over a slip lane adds a wait to the route's
     time. Mass Ride rides no sidewalks, DC's downtown sidewalks stay closed, and escalators are closed to bikes, so routes take the

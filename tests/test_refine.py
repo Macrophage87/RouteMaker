@@ -1507,6 +1507,15 @@ class TestRouterAlternates:
     def test_a_faster_way_out_of_its_bounds_is_not_taken(self, monkeypatch, change, why) -> None:
         assert self.faster(monkeypatch, **change) == "o", why
 
+    def test_none_is_asked_where_junctions_cost_little(self, monkeypatch) -> None:
+        orig = dataclasses.replace(analysis("o", self.SLOW), junction_delay_s=299.0)
+        world = AlternatesWorld(monkeypatch, {"o": orig}, [routing.RouterRefused(400, 442, "")], [])
+        ctx = self.ctx(rate=0.0)
+        ctx.faster_way = True
+        _kept, info = refine.refine(trip_of("o", 4.0), ctx)
+        assert "alternates" not in info
+        assert not any("alternates" in request for request in world.requests)
+
     def test_a_little_more_exposure_is_within_the_tolerance(self, monkeypatch) -> None:
         orig = analysis("o", self.BUSY)
         near = dataclasses.replace(
