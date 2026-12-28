@@ -12932,6 +12932,108 @@ span.route-sketch {
   text-decoration: none;
 }
 
+/* A small phone in Large text: at a dock the card takes more of the screen, so its buttons are whole in a long language too. */
+@media (max-width: 22.5em) {
+  .ride-large .cue-card:has(> .ride-dock-actions) {
+    height: 60%;
+  }
+}
+
+/* A short one too, but in a simulated ride, whose row at the foot leaves the side buttons no room below a taller card. */
+@media (max-width: 27em) and (max-height: 37.5em) {
+  .ride-large:not(:has(.sim-bar)) .cue-card:has(> .ride-dock-actions) {
+    height: 60%;
+  }
+}
+
+/* A phone on its side: the half screen the card has is low and wide, so what is to press or to wait for goes beside the
+   words, not under the fold. The side buttons lie over the card's right end, kept clear. */
+@media (max-height: 30em) and (min-width: 35em) {
+  .ride .cue-card:has(> .boarding, > .onboard, > .ride-dock-actions) {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    /* The last row takes what the second column has over: the words in the first stay together. */
+    grid-template-rows: repeat(8, auto) 1fr;
+    align-items: start;
+    column-gap: 16px;
+    padding-right: 118px;
+  }
+
+  .ride .cue-card:has(> .boarding, > .onboard, > .ride-dock-actions) > * {
+    grid-column: 1;
+  }
+
+  .ride .cue-card:has(> .boarding, > .onboard, > .ride-dock-actions) > .ride-top {
+    grid-column: 1 / -1;
+    margin-right: -118px;
+  }
+
+  .ride .cue-card > .ride-top ~ .boarding,
+  .ride .cue-card > .ride-top ~ .ride-dock-actions {
+    grid-column: 2;
+    grid-row: 2 / -1;
+  }
+
+  /* Both, at the dock before a train: the buttons under it. */
+  .ride .cue-card:has(> .ride-dock-actions) > .ride-top ~ .boarding {
+    grid-row: 2 / 6;
+  }
+
+  .ride .cue-card > .ride-top ~ .boarding ~ .ride-dock-actions {
+    grid-row: 6 / -1;
+  }
+
+  /* The dock's name before its picture. */
+  .ride .cue-card > .cue-dock {
+    display: block;
+  }
+
+  .ride .cue-card > .cue-dock > .cue-shape {
+    display: none;
+  }
+
+  /* Nothing beside it: the whole width, itself in two. */
+  .ride .cue-card > .ride-top + .boarding,
+  .ride .cue-card > .ride-top + .onboard {
+    grid-column: 1 / -1;
+    grid-row: auto;
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    grid-template-rows: repeat(4, auto) 1fr;
+    column-gap: 16px;
+  }
+
+  /* What follows it, under it. */
+  .ride .cue-card > .ride-top + .boarding ~ *,
+  .ride .cue-card > .ride-top + .onboard ~ * {
+    grid-column: 1 / -1;
+  }
+
+  /* The names and times on a line each. */
+  .ride .cue-card > .ride-top + .boarding {
+    grid-template-columns: minmax(0, 2fr) minmax(0, 3fr);
+  }
+
+  .ride .cue-card > .ride-top + .boarding > *,
+  .ride .cue-card > .ride-top + .onboard > * {
+    grid-column: 1;
+  }
+
+  .ride .cue-card > .ride-top + .boarding > .boarding-rows,
+  .ride .cue-card > .ride-top + .onboard > .onboard-stops {
+    grid-column: 2;
+    grid-row: 1 / -1;
+  }
+
+  .ride .cue-card .boarding-rows,
+  .ride .cue-card .boarding-trains,
+  .ride .cue-card .ride-dock-actions,
+  .ride .cue-card .onboard > * {
+    margin-top: 0;
+    line-height: 1.2;
+  }
+}
+
 /* The ride's arrival line for a full bike rack (Stephen, 2026-11-01): the next one, and one button to see it. */
 .ride-next-rack {
   display: flex;

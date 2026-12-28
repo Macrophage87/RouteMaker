@@ -228,3 +228,21 @@ test("a walk all the way is simulated at walking pace", async () => {
   assert.ok(Math.abs(Date.now() - began - (800 / 1.34) * 1000) < 30_000);
   await done(page);
 });
+
+test("the last walk is a few feet, or none at all: Next step still goes to the end of it", async () => {
+  // Across the pavement from the station's street end; then a destination that is the station.
+  for (const goal of [at(4000, 15), THIRD]) {
+    const walk = step("walk", 15, { text: "Walk to your destination.", coordinates: [THIRD, goal] });
+    const steps = [step("walk", 600, { text: "Walk 10 min to First Station.", to: "First Station", route_line: true }), enter, vehicle("metro", "Red Line"), exit, walk];
+    const { page } = await simulateTrip(way([HOME, FIRST], "First Street", { preset: "walk-transit", transit: trip("walk-transit", steps) }), "walk-transit", [HOME, goal]);
+    await stepsThrough(page, [/Get off at Third Station/, /Arrived/], 8);
+    await done(page);
+  }
+});
+
+test("own bike, the destination at the station itself: the ride planned from there is over as it starts", async () => {
+  const steps = [step("ride", 150, { to: "First Station", with_bike: true, route_line: true }), enter, metro, exit, step("ride", 5, { text: "Ride 1 min to your destination.", with_bike: true, coordinates: [THIRD, THIRD] })];
+  const { page } = await simulateTrip(way([HOME, FIRST], "First Street", { preset: "bike-transit", transit: trip("bike-transit", steps) }), "bike-transit", [HOME, THIRD], () => way([THIRD, THIRD], "Last Street", { preset: "bike-transit" }));
+  await stepsThrough(page, [/Get off at Third Station/, /Arrived/], 8);
+  await done(page);
+});

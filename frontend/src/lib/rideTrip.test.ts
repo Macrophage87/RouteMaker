@@ -6,10 +6,12 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import type { BikesharePlan, DescriptionEntry, RouteResponse, TransitOption, TransitPlan, TransitStep } from "./api.ts";
 import type { LonLat } from "./geo.ts";
+import { CATALOG as AR } from "../i18n/ar.ts";
 import { walkModel } from "./walkCues.ts";
-import { loadLanguage, setLanguageForTest } from "./i18n.ts";
+import { loadLanguage, setCatalogForTest, setLanguageForTest } from "./i18n.ts";
 import { RIDE_MAX_M, pointAt, rideModel, startState, step, type RideEvent, type RideFix, type RideState } from "./navigate.ts";
 import {
+  walkToText,
   REST_ANYWAY_MS,
   REST_FIX_MAX_AGE_MS,
   approachStartSaid,
@@ -171,7 +173,7 @@ test("the walk to the first dock is said with the dock's count, US units first, 
   const trip = rideTripOf(BIKESHARE, [at(0, -400), DESTINATION])!;
   const words = approachWords(trip.approach!, null);
   assert.equal(words.shown, "Walk to the bikeshare dock at 4th & E St NW, 0.2 mi (0.4 km). 5 classic bikes available.");
-  assert.equal(words.spoken, "Walk to 4th & E St NW, 0.2 miles. 5 classic bikes available.");
+  assert.equal(words.spoken, "Walk to the bikeshare dock at 4th & E St NW, 0.2 miles. 5 classic bikes available.");
   // From a fix, the distance left as the crow flies.
   assert.match(approachWords(trip.approach!, at(0, -100)).shown, /^Walk to the bikeshare dock at 4th & E St NW, 330 ft \(100 m\)\./);
 });
@@ -389,7 +391,7 @@ test("tripStep: walking to the dock is never off route; the walk is said at the 
   assert.deepEqual(notes, []);
   for (const north of [-400, -300, -200, -100, -60]) feed(at(0, north));
   assert.equal(s.walking, true);
-  assert.deepEqual(notes, ["Walk to 4th & E St NW, 0.2 miles. 5 classic bikes available."]);
+  assert.deepEqual(notes, ["Walk to the bikeshare dock at 4th & E St NW, 0.2 miles. 5 classic bikes available."]);
   assert.deepEqual(events.map((e) => e.spoken), ["Head north."], "no off route while walking");
   assert.equal(s.ride.progressM, null);
   assert.deepEqual(s.ride.fix?.point, at(0, -60), "the marker moves");
@@ -476,7 +478,7 @@ test("Spanish: the walk, dock and hand-off lines are Spanish, the names as they 
     const trip = rideTripOf(BIKESHARE, [at(0, -400), DESTINATION])!;
     const words = approachWords(trip.approach!, null);
     assert.equal(words.shown, "Camine hasta la estación de bicicletas compartidas de 4th & E St NW, 0.2 mi (0.4 km). 5 bicicletas clásicas disponibles.");
-    assert.equal(words.spoken, "Camine hasta 4th & E St NW, 0.2 millas. 5 bicicletas clásicas disponibles.");
+    assert.equal(words.spoken, "Camine hasta la estación de bicicletas compartidas de 4th & E St NW, 0.2 millas. 5 bicicletas clásicas disponibles.");
     assert.equal(trip.approach!.reached, "Ha llegado a 4th & E St NW. Tome una bicicleta clásica.");
     assert.equal(trip.finish!.spoken, "Devuelva la bicicleta en Union Station. Camine 0.2 millas hasta el final.");
     const free = rideTripOf(line({ bikeshare: { ...SHARE, bike: "ebike", start: { ...SHARE.start, kind: "free_bike" } } as BikesharePlan }), [])!;
@@ -684,4 +686,15 @@ test("a file followed exactly keeps its line on the ride, as a fixed saved route
   assert.equal(keepsLine({ geometry: { coordinates }, follows_exactly: true }, null), true);
   assert.equal(keepsLine({ geometry: { coordinates } }, coordinates), true);
   assert.equal(keepsLine({ geometry: { coordinates } }, null), false);
+});
+
+test("Arabic: the comma between a place and its distance stands outside both, so neither runs into the other", () => {
+  setLanguageForTest("ar");
+  setCatalogForTest("ar", AR);
+  try {
+    assert.match(walkToText("Shady Grove", "390 ft (120 m)"), /\u2068Shady Grove\u2069، \u2068390 ft \(120 m\)\u2069\.$/);
+    assert.match(walkToText("Shady Grove", "", true), /\u2068Shady Grove\u2069\.$/);
+  } finally {
+    setLanguageForTest("en");
+  }
 });

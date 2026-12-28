@@ -4,12 +4,15 @@ import { readFileSync } from "node:fs";
 import type { RouteResponse, TransitPlan, TransitStep } from "./api.ts";
 import { describeError } from "./api.ts";
 import { routeCredits } from "./bikeshare.ts";
+import { ES } from "../i18n/es.ts";
+import { setCatalogForTest, setLanguageForTest } from "./i18n.ts";
 import { announceRoute } from "./summary.ts";
 import { loopView } from "./loop.ts";
 import { dialFields, type Dials } from "./dials.ts";
 import {
   OPTIONS_LABEL,
   alertHeadline,
+  placed,
   stopName,
   closedName,
   drawOf,
@@ -279,4 +282,18 @@ test("an alert's headline: its lines and what it is, or that it is an alert", ()
 test("a stop's name as a rider reads it", () => {
   assert.equal(stopName("the stop at M St NW+31 St NW"), "M St NW & 31 St NW");
   assert.equal(stopName("Friendship Heights+Bay C"), "Friendship Heights");
+});
+
+test("a bus stop's name without the API's English words round it, in another language", () => {
+  const bus = { mode: "walk", to: "the stop at 14th & U St", text: "Camine 3 min hasta the stop at 14th & U St." } as unknown as TransitStep;
+  assert.equal(placed(bus), bus);
+  setLanguageForTest("es");
+  setCatalogForTest("es", ES);
+  try {
+    assert.deepEqual([placed(bus).to, placed(bus).text], ["14th & U St", "Camine 3 min hasta 14th & U St."]);
+    assert.equal(placed({ ...bus, to: "the bus stop" }).to, ES["Bus stop"]);
+    assert.equal(placed({ ...bus, to: "Union Station" }).to, "Union Station");
+  } finally {
+    setLanguageForTest("en");
+  }
 });

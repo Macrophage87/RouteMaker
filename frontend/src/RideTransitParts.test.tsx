@@ -721,6 +721,26 @@ test("location blocked, then allowed: the ride follows again as the page comes b
   }
 });
 
+test("waiting with the sound off, the system's rule for a bike is on the card; heard, it is not", async () => {
+  const rule = "Metro: bikes ride in any car, two to a car.";
+  const steps = CHANGE.transit!.steps.map((s) => (s.mode === "metro" ? { ...s, with_bike: true } : s));
+  steps.splice(1, 0, step("enter", "Take the elevator to the platform.", { seconds: 120 }));
+  const route = tripRoute("bike-transit", at(0), at(400), steps);
+  Object.assign(route.transit!, { notes: [rule], note_kinds: ["rule"] });
+  for (const output of ["neither", "voice"] as const) {
+    const r = await rideTrip(route, [at(0), at(4400, 4400)], null, { prefs: { ...readRidePrefs(null), output } });
+    try {
+      assert.doesNotMatch(r.card(), /two to a car/, "not on the way there");
+      for (const m of [0, 100, 200, 300, 400, 400]) await r.fix(at(m));
+      assert.match(r.card(), /Orange/);
+      assert.equal(/two to a car\./.test(r.card()), output === "neither", r.card());
+    } finally {
+      await r.screen.unmount();
+      r.done();
+    }
+  }
+});
+
 test("opened again at a stop in the middle of the trip: Start the next leg is there", async () => {
   const { transit: _, ...ride } = tripRoute("bike-transit", at(0), at(400), []);
   const r = await rideTrip({ ...ride, preset: "default" } as RouteResponse, [at(0), at(400)], null, { onNextLeg: async () => null });

@@ -12,7 +12,7 @@ import type { LonLat } from "../lib/geo.ts";
 import { t } from "../lib/i18n.ts";
 import { moved, straightOn } from "../lib/lineTrack.ts";
 import { snap, type RideModel } from "../lib/navigate.ts";
-import { readPlanKeys } from "../lib/planKeys.ts";
+import { dialogShown, readPlanKeys } from "../lib/planKeys.ts";
 import { VIA_MARKS } from "../lib/pointKinds.ts";
 import { isTransit, type PresetId } from "../lib/presets.ts";
 import { BIG_TEXT_KEY } from "../lib/rideOutput.ts";
@@ -464,7 +464,7 @@ export function SimBar({ rider, over, press }: { rider: SimRider; over: boolean;
     const onKey = (event: KeyboardEvent) => {
       if (event.altKey || event.ctrlKey || event.metaKey || event.repeat || event.defaultPrevented || typesText(event.target as HTMLElement | null)) return;
       const key = event.key.toLowerCase();
-      if ((key !== "p" && key !== "n") || !readPlanKeys()) return;
+      if ((key !== "p" && key !== "n") || !readPlanKeys() || dialogShown()) return;
       event.preventDefault();
       if (key === "p") rider.setPaused(!rider.paused);
       else nextNow.current();

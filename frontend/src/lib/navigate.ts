@@ -2732,10 +2732,10 @@ export function step(
       // start is its end too, so the line's measure decides, not the distance to the point).
       const left = model.lengthM - progress;
       // Never on a first fix near the end (review 2026-11-04 P2): a ride placed that near it arrives only after riding on,
-      // ARRIVE_RIDDEN_M or half the way left, whichever is less.
+      // ARRIVE_RIDDEN_M or half the way left, whichever is less. A whole line within ARRIVE_M is its own end.
       const from = next.fromM;
       const arrivable =
-        from === undefined || model.lengthM - from >= END_PART_WAY_M || (progress > from && progress - from >= Math.min(ARRIVE_RIDDEN_M, (model.lengthM - from) / 2));
+        from === undefined || model.lengthM <= ARRIVE_M || model.lengthM - from >= END_PART_WAY_M || (progress > from && progress - from >= Math.min(ARRIVE_RIDDEN_M, (model.lengthM - from) / 2));
       // A turn or a busy road still to cross first: not there yet, unless off the line or END_HELD_MS on.
       const endM = model.lengthM - END_TURN_M;
       const toMake = left <= ARRIVE_M && found.offM <= threshold && model.cues.some((c) => (c.kind === "turn" || c.kind === "crossing") && c.atM < endM && (c.cross || c.across ? Math.min(c.atM + CROSSED_M, model.lengthM - END_CROSSED_M) : Math.min(c.atM + TURNED_M, endM)) > progress);

@@ -132,3 +132,8 @@ test("a trip of stops takes the server's most stops; adding one more is refused 
   assert.equal(maxPointsFor("bikeshare"), MAX_TRIP_STOPS + 2);
   assert.equal(maxPointsFor("rebalance"), 1);
 });
+
+test("a later leg tells the server how many stops are behind it, so the next keeps its number", () => {
+  assert.equal(JSON.parse(routeRequestBody([A, STOP2, END], "walk-transit", { stopsDone: 1 })).stops_done, 1);
+  assert.equal("stops_done" in JSON.parse(routeRequestBody([A, STOP2, END], "walk-transit")), false);
+});

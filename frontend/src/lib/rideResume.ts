@@ -162,7 +162,7 @@ interface Kept {
   leads?: string;
   trip?: boolean;
   past?: OnwardState;
-  stops?: KeptPoints & { preset: PresetId };
+  stops?: KeptPoints & { preset: PresetId; stop?: number };
   seen?: number;
   stats?: RideStats;
   docked?: RebalanceDocked;
@@ -257,7 +257,7 @@ export function keepLeftRide(ride: LeftRide, marks: Pick<ViaMarks, "isVia" | "is
     ...(leads ? { leads } : {}),
     ...(ride.wholeTrip ? { trip: true } : {}),
     ...(ride.wholeTrip && ride.past ? { past: ride.past } : {}),
-    ...(ride.stopsLeft && ride.stopsLeft.points.length > 0 ? { stops: { preset: ride.stopsLeft.preset, ...keptPoints(ride.stopsLeft.points, marks) } } : {}),
+    ...(ride.stopsLeft && ride.stopsLeft.points.length > 0 ? { stops: { preset: ride.stopsLeft.preset, stop: ride.stopsLeft.stop, ...keptPoints(ride.stopsLeft.points, marks) } } : {}),
     ...(ride.wholeTrip && ride.docked ? { docked: plainDocked(ride.docked) } : {}),
     ...(ride.wholeTrip && ride.bike ? { bike: ride.bike } : {}),
     ...(replansOf(ride.replans) ? { replans: replansOf(ride.replans)! } : {}),
@@ -510,7 +510,7 @@ export function leftRide(marks: Pick<ViaMarks, "via" | "drawn" | "named"> & Part
     ...(kept.follows === true ? { follows: true } : {}),
     ...(typeof kept.leads === "string" ? { leads: kept.leads } : {}),
     ...(kept.trip === true ? { wholeTrip: true, past: pastOf(kept.past) } : {}),
-    ...(stops ? { stopsLeft: { preset: stops.preset, points: markedPoints(stops, marks) } } : {}),
+    ...(stops ? { stopsLeft: { preset: stops.preset, points: markedPoints(stops, marks), ...(stops.stop! > 1 ? { stop: stops.stop } : {}) } } : {}),
     ...(typeof kept.seen === "number" ? { seen: kept.seen } : {}),
     ...(statsOf(kept.stats) ? { stats: kept.stats } : {}),
     ...(docked ? { docked } : {}),

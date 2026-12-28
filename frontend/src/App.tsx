@@ -327,7 +327,7 @@ import { leaveNowArriveMs } from "./lib/arrival.ts";
 import { routeLightMarks, sameLightMarks, type LightMark } from "./lib/lightTimes.ts";
 import { fitStart, offersStartTime, startMs } from "./lib/startTime.ts";
 import { LoopWays, PlanTips, PointsSection, RideSection } from "./app/Planner.tsx";
-import { characterKey, keyFreeAt, planKeyFor, planKeySaid, pointRowAt, readPlanKeys, stepPoint, writePlanKeys, type PlanKey } from "./lib/planKeys.ts";
+import { characterKey, dialogShown, keyFreeAt, planKeyFor, planKeySaid, pointRowAt, readPlanKeys, stepPoint, writePlanKeys, type PlanKey } from "./lib/planKeys.ts";
 import { RouteSection, SheetTime, startWords, type Status } from "./app/RoutePanel.tsx";
 import { REPORTS_WHERE, openCount, outstandingSaid, report311Log } from "./lib/report311Log.ts";
 import { EditRouteSheet, FoodChips, FoodSheet, GpxSheet, RoutesSheet, LayersSheet, NearestSheet, RideSheet, RideTypeButton, SettingsSheet, SuggestSheet, type SheetNav } from "./app/Sheets.tsx";
@@ -4727,7 +4727,7 @@ export function App() {
   const afterRideCode = useMemo(() => rideCodeWaiter<"start" | "resume">(() => RideMode.load(), { waiting: setRideOpening, announce, failed: RIDE_NEEDS_SIGNAL }), [announce]);
   // The docks the rider found not working on this ride (newPickup), by id.
   const brokenDocks = useRef<string[]>([]);
-  const beginRide = (prefs: RidePrefs, unlocked = false, rest?: { route: RouteResponse; points: LonLat[]; roam?: boolean; station?: FromStation | null }) => {
+  const beginRide = (prefs: RidePrefs, unlocked = false, rest?: { route: RouteResponse; points: LonLat[]; roam?: boolean; station?: FromStation | null; stop?: number }) => {
     const asked = rest?.route ?? shown;
     // Nor from a press on a route since replaced: its closure check can outlast the new route's planning.
     if (!asked || (!rest && (oldRouteNow.current || points !== pointsRef.current || preset !== rideRef.current.preset))) {
@@ -4741,6 +4741,7 @@ export function App() {
     const left = asked.transit || asked.bikeshare ? stopsLeftOf(asked, askedPoints, (asked.transit?.mode ?? asked.preset) as PresetId) : null;
     if (left) tripStopsLeft.current = left;
     else if (!rest || rest.roam) tripStopsLeft.current = null;
+    if (left && rest?.stop) left.stop = rest.stop;
     if (!rest || rest.roam) brokenDocks.current = [];
     const route = left ? firstTripOf(asked) : asked;
     const ridePoints = left ? askedPoints.slice(0, 2) : askedPoints;
@@ -5525,13 +5526,14 @@ export function App() {
     // The last leg goes as a trip of two points, so it asks to keep the bike as the whole trip did.
     // A chosen pick-up station is the start's, not this stop's (Bikeshare, v0.22.0); a chosen drop-off is still the end's.
     const legDials = withStations(tripDials, { dropoff: stationChoice.dropoff });
-    const result = await requestRoute(points, left.preset, { dials: { ...rideNowDials(legDials), avoidStations: brokenDocks.current }, keepBike: true });
+    const stopsDone = left.stop ?? 1;
+    const result = await requestRoute(points, left.preset, { dials: { ...rideNowDials(legDials), avoidStations: brokenDocks.current }, keepBike: true, ...(points.length > 2 && { stopsDone }) });
     if (!stillOn()) return null;
     if (!result.ok) return `${result.error.title}. ${result.error.message}`;
     if (!rideableRoute(result.route)) return rideTooLong(installState().ios);
     // The last leg has no stops after it: none left once it starts (beginRide keeps them only for a trip with stops).
     tripStopsLeft.current = null;
-    beginRide(ridePrefs, false, { route: result.route, points });
+    beginRide(ridePrefs, false, { route: result.route, points, stop: stopsDone + 1 });
     return null;
   };
   // A check of the transit trip ridden (lib/tripCheck.ts): planned again from `riderAt`, leaving now, with the trip's
@@ -7911,9 +7913,7 @@ export function App() {
       if (event.defaultPrevented || event.repeat) return;
       const key = planKeyFor(event);
       if (!key || (!keysOn && characterKey(key))) return;
-      // A dialog shown (the sheet's own too) or a card over the plan has its keys to itself; one inside a closed
-      // sheet (Settings' rider weight) does not count.
-      if ([...document.querySelectorAll("dialog[open], [aria-modal='true']")].some((el) => el.getClientRects().length > 0)) return;
+      if (dialogShown()) return; // (The sheet's own too.)
       if (!keyFreeAt(key, event.target as Element | null)) return;
       event.preventDefault();
       planKeyRef.current(key);
