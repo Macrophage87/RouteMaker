@@ -299,16 +299,26 @@ def test_the_feeds_written_down_for_systems_not_on_the_map_yet_are_ready_to_past
     systems = [{"id": f"s{i}", **block} for i, block in enumerate(blocks)]
     path = tmp_path / "systems.json"
     path.write_text(json.dumps({"systems": systems}))
-    mta, rail, bus = live_arrivals.feeds(path).values()
+    (mta,) = live_arrivals.feeds(path).values()
     live_arrivals.feeds.cache_clear()
     assert (mta.url, mta.key_env, mta.key_param) == (BUSTIME.url, "MTA_BUS_API_KEY", "key")
     assert mta.credit == "Data: MTA, may not be real time"
-    for config, login in ((rail, "njt-rail"), (bus, "njt-bus")):
-        assert config.login == login and config.credit == "Data: NJ TRANSIT, may not be real time"
-        login_url = live_arrivals.njt_token.SERVICES[login].login_url
+    # Off until its systems join the map.
+    assert mta.url not in {c.url for c in live_arrivals.feeds().values()}
+
+
+def test_nj_transits_feeds_are_off_without_the_account_and_ask_only_its_own_services(
+    settings,
+) -> None:
+    configs = {k: c for k, c in live_arrivals.feeds().items() if c.login}
+    assert set(configs) == {"njt-rail", "njt-atlantic-city-line", "njt-river-line", "njt-bus"}
+    for config in configs.values():
+        assert config.credit == "Data: NJ TRANSIT, may not be real time"
+        login_url = live_arrivals.njt_token.SERVICES[config.login].login_url
         assert live_arrivals._allowed(login_url, live_arrivals.allowed_hosts({"s": config}))
-    # None of them is on until its system joins the map.
-    assert not {mta.url, rail.url, bus.url} & {c.url for c in live_arrivals.feeds().values()}
+        assert not live_arrivals.available(config)
+    settings.NJTRANSIT_USERNAME, settings.NJTRANSIT_PASSWORD = "name", "word"
+    assert all(live_arrivals.available(c) for c in configs.values())
 
 
 # --- A key that can only go in the address (MTA BusTime) -----------------------------------------

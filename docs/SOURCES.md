@@ -2305,11 +2305,11 @@ app; where no terms are published, the agency publishes the feed openly for apps
 - **Breeze (Sarasota County):** `https://breezerider.tripsparkhost.com/gtfs/Realtime/GTFS_TripUpdates.pb`,
   no key (the same TripSpark host as its static GTFS).
 
-**Ready, but used by no system yet** (2026-12-24): New York's buses, until their area joins the map,
-and NJ TRANSIT, until the owner's account is approved (its timetables: "Added 2026-12-27", below). The code and the server's variables exist; nothing is fetched until a system in
-systems.json carries one of the `live` blocks below. Both agencies' terms ask an app to say so when
-its data may be more than a minute old, so each credit ends "may not be real time". No request has
-been made with an account yet: try each once by hand when its account exists.
+**Ready, but used by no system yet** (2026-12-24): New York's buses, until their area joins the map.
+The code and the server's variable exist; nothing is fetched until a system in systems.json carries
+the `live` block below. The MTA's terms, as NJ TRANSIT's, ask an app to say so when its data may be
+more than a minute old, so each credit ends "may not be real time". No request has been made with a
+key yet: try it once by hand when its area comes.
 
 - **MTA buses (BusTime):** one feed for all six bus systems (five boroughs and MTA Bus), fetched
   once for all; a trip is shown for the system whose GTFS has its route id (to check against each
@@ -2324,22 +2324,20 @@ been made with an account yet: try each once by hand when its account exists.
 "live": {"url": "https://gtfsrt.prod.obanyc.com/tripUpdates", "key_env": "MTA_BUS_API_KEY", "key_param": "key", "credit": "Data: MTA, may not be real time", "terms": "https://www.mta.info/developers/terms-and-conditions"}
 ```
 
-- **NJ TRANSIT:** two services, rail and bus, each asked by POST with a daily token
-  (`core.njt_token`; a login to `https://raildata.njtransit.com/api/GTFSRT/getToken` or
-  `https://pcsdata.njtransit.com/api/GTFSG2/authenticateUser`). One free account, assumed to serve
-  both: `NJTRANSIT_USERNAME` and `NJTRANSIT_PASSWORD`, from
-  <https://developer.njtransit.com/registration>. The exact JSON of the login's answer is not
-  verified. Limits: 10 rail logins a day (we send at most 8 to each service in any 24 hours) and
-  commonly 40,000 data calls a day (each feed every 30 s in six workers is at most 17,280, both
-  34,560).
-  Terms, <https://developer.njtransit.com/terms/>: riders are served from our server, never NJ
+**NJ TRANSIT, with the owner's account** (v0.54.0; the account was approved 2026-12-28).
+
+- Two services, rail (the trains, the Atlantic City Line and the River LINE share its one feed) and
+  bus, each asked by POST with a daily token (`core.njt_token`; a login to
+  `https://raildata.njtransit.com/api/GTFSRT/getToken` or
+  `https://pcsdata.njtransit.com/api/GTFSG2/authenticateUser`), then
+  `https://raildata.njtransit.com/api/GTFSRT/getTripUpdates` or
+  `https://pcsdata.njtransit.com/api/GTFSG2/getTripUpdates`. One free account is assumed to serve both:
+  `NJTRANSIT_USERNAME` and `NJTRANSIT_PASSWORD`, from <https://developer.njtransit.com/registration>.
+- Limits: 10 rail logins a day (we send at most 8 to each service in any 24 hours) and commonly 40,000
+  data calls a day (each feed every 30 s in six workers is at most 17,280, both 34,560).
+- Terms, <https://developer.njtransit.com/terms/>: riders are served from our server, never NJ
   TRANSIT's; not to be relied on for commercial purposes; never implied accurate, complete or
   licensed by NJ TRANSIT.
-
-```
-"live": {"url": "https://raildata.njtransit.com/api/GTFSRT/getTripUpdates", "login": "njt-rail", "credit": "Data: NJ TRANSIT, may not be real time", "terms": "https://developer.njtransit.com/terms/"}
-"live": {"url": "https://pcsdata.njtransit.com/api/GTFSG2/getTripUpdates", "login": "njt-bus", "credit": "Data: NJ TRANSIT, may not be real time", "terms": "https://developer.njtransit.com/terms/"}
-```
 
 No feed found (scheduled times only): Ride On (realtime only through its own app and a
 third-party aggregator), DASH (its feed is given out by request:
@@ -2517,7 +2515,7 @@ agency's own pages, or they refused the cloud (GoPGC, TTA, New River Transit and
     unchecked; GoPGC and DART First State need a Swiftly key.
 - **NJ TRANSIT, from files saved by hand** (four systems, once `pennsylvania-south-jersey` is served).
   The owner, 2026-12-27, with the developer account still pending: "Can you at least get the schedule
-  and stops?" So scheduled times only; live times wait for the account.
+  and stops?" Live times came with the account, in v0.54.0 (above).
   - **Feeds.** `rail_data.zip` (the trains, the Atlantic City Line and the River LINE; the Hudson-Bergen
     and Newark light rail wait for New York's area) and `bus_data.zip`, under
     `https://content.njtransit.com/sites/default/files/developers-resources/`. That host's robots.txt
