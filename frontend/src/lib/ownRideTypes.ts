@@ -305,6 +305,17 @@ export function useCreateRequests(): number {
   return useSyncExternalStore(subscribeCreates, () => creates, () => 0);
 }
 
+/** The ride type popup's Change settings: Ride settings opens, with no name box. */
+let adjusts = 0;
+export function requestSettings(): void {
+  adjusts += 1;
+  for (const listener of createListeners) listener();
+}
+/** Each new count opens Ride settings, Create's or Change settings'. */
+export function useSettingsRequests(): number {
+  return useSyncExternalStore(subscribeCreates, () => creates + adjusts, () => 0);
+}
+
 /** This device's, read once (Go's first ride type, before React). */
 export function ownNow(): Own {
   return snapshot();

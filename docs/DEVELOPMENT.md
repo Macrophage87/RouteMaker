@@ -6597,7 +6597,7 @@ puts it, at most two presses away.
   (Favorites, Mine, Fun and training, Groups and work, search) and Settings (the Ride settings
   screen, with Go starts on). Plan's first view is the nine rides people plan ahead (`PLANNED_RIDES`, our default),
   More rides has the rest, and each tile's (i) opens its weights, a card with a
-  number and a bar per factor, and what else it does, with Back and Use this (`RideTypeAbout`, `lib/ridePriorities.ts`; the owner, 2026-12-28). A pick closes it. The type in use, Go's own and starred ones that are
+  number and a bar per factor, and what else it does, with Back, Change settings and Use this (`RideTypeAbout`, `lib/ridePriorities.ts`; the owner, 2026-12-28). A pick closes it. The type in use, Go's own and starred ones that are
   not commute types get rows of two. On a phone the popup is the whole window and its rows share the height (`--rows`),
   every tile as tall, for gloved hands (the owner, 2026-12-25). Ride types that make no sense where the trip starts are left
   out here, in Plan's dialog, in the lists of what Go starts on and in Calm's transit offer (`lib/ridePlaces.ts`, from
