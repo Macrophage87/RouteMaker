@@ -363,7 +363,11 @@ def shape_out(shape: Shape, target_m: float) -> dict:
 # --- On the real router -----------------------------------------------------------------------
 
 
-def _payload_of(costing: dict, when: str, exclude: list) -> Callable[[list], dict]:
+def _payload_of(
+    costing: dict, when: str, exclude: list, turns: bool = False
+) -> Callable[[list], dict]:
+    """The ride's own /route request; with `turns`, its answer lists them."""
+
     def payload(points: list) -> dict:
         body = {
             "locations": [
@@ -383,7 +387,7 @@ def _payload_of(costing: dict, when: str, exclude: list) -> Callable[[list], dic
             "costing_options": costing,
             "elevation_interval": routing.ELEVATION_INTERVAL_M,
             "date_time": {"type": 3, "value": routing.planning_time(when=when)},
-            "directions_type": "none",
+            "directions_type": "maneuvers" if turns else "none",
             "units": "kilometers",
         }
         if exclude:
@@ -449,7 +453,8 @@ def loop_shapes(
     shapes, note = [], Search()
     if seeks_hills(preset_name, dials):
         hills = Router(began + HILLS_BUDGET_S, ask, trace_lines)
-        shapes, note = hilly(hills, start, target_m, payload_of, dials)
+        turning = _payload_of(costing, when, exclude, turns=True)
+        shapes, note = hilly(hills, start, target_m, turning, dials)
     if not shapes:
         router = Router(until, ask, trace)
         shapes, note = search(router, start, target_m, payload_of)
