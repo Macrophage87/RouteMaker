@@ -101,7 +101,7 @@ test("a streetcar rolling to its last stop, a red light on the way: nobody is of
 });
 
 /** A bus's last block, from 400 m west to its stop at 0, 0; `path`: [east, north, m/s, seconds] of each stretch. When its rider's ride may start by itself, and may be offered, seconds. */
-function offBus(path: [number, number, number, number?][], says = true, everyS = 1): { sure: number | null; offered: number | null; halted: OffTrain["halted"] } {
+function offBus(path: [number, number, number, number?][], says = true, everyS = 1, accuracyM = 8): { sure: number | null; offered: number | null; halted: OffTrain["halted"] } {
   const leg = { bus: true, ferry: false, track: null, stops: [place(-400, 0), place(0, 0)].map((point, i) => ({ name: `${i}`, point, after_s: 60 * i })) };
   let state = OFF_TRAIN_START;
   let [s, east, north_] = [0, -400, 0];
@@ -110,7 +110,7 @@ function offBus(path: [number, number, number, number?][], says = true, everyS =
   const go = (speedMs: number) => {
     s += 1;
     if (s % everyS > 0) return;
-    const fix = { point: place(east, north_), accuracyM: 8, speedMs: says ? speedMs : null, headingDeg: null, at: s * 1000 };
+    const fix = { point: place(east, north_), accuracyM, speedMs: says ? speedMs : null, headingDeg: null, at: s * 1000 };
     state = offTrainStep(state, fix, true, offRule(leg, fix, state));
     if (state.off) offered ??= s;
     if (offForSure(leg, state)) sure ??= s;
@@ -143,6 +143,11 @@ test("off a bus: about 30 s from its halt at the stop, or up to 60 m past it, al
       }
     }
   }
+});
+
+test("off a bus between tall buildings, on rough fixes: as soon", () => {
+  const { sure } = offBus([[0, 0, 10, 80]], true, 1, 35);
+  assert.ok(sure !== null && sure <= 75, `${sure}`);
 });
 
 test("a bus that never halts at the stop: no ride by itself, there or at a halt farther on; it is offered after a minute at a rider's pace", () => {

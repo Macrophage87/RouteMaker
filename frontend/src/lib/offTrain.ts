@@ -66,11 +66,12 @@ export function clearOfTrack(track: LonLat[] | null, fix: RideFix): boolean {
   return haversineM(back, fix.point) ** 2 < haversineM(back, end) ** 2 + at.offM ** 2 + haversineM(back, end) * at.offM;
 }
 
-/** What fixes must be to be a rider's, off this train, bus or ferry: no faster than `most`, for at least `forMs`; or than `rough`, over OFF_ROUGH_MS. */
+/** What fixes must be to be a rider's, off this train, bus or ferry: no faster than `most`, for at least `forMs`; or than `rough`, sure or not, over `roughMs`. */
 export interface OffRule {
   most: number;
   forMs: number;
   rough?: number;
+  roughMs?: number;
   /** Off a bus or ferry: this fix is at its last stop or just past it, or a little short of it. */
   by?: "at" | "short";
 }
@@ -96,7 +97,7 @@ export function offRule(leg: Pick<OnBoardLeg, "bus" | "ferry" | "track" | "stops
   const past = !!at && at.alongM >= line.along[line.along.length - 1] - 1;
   if (!rail) {
     const by = atStop || (past && fromStopM <= PAST_STOP_M) ? "at" : fromStopM <= SHORT_STOP_M ? "short" : undefined;
-    return { ...(halted === "at" ? { most: TRAIN_SPEED_MS, forMs: OFF_HALT_MS } : { most: WALK_PACE_MS, forMs: OFF_ROUGH_MS }), by };
+    return { ...(halted === "at" ? { most: TRAIN_SPEED_MS, forMs: OFF_HALT_MS, roughMs: OFF_HALT_MS } : { most: WALK_PACE_MS, forMs: OFF_ROUGH_MS }), by };
   }
   const slow = { most: WALK_PACE_MS, rough: TRAIN_SPEED_MS };
   if (atStop) return { ...slow, forMs: OFF_MS };
@@ -133,7 +134,7 @@ export function offForSure(leg: Pick<OnBoardLeg, "bus" | "ferry">, { off, halted
 }
 
 /** One fix; `near`: it is by the stop to get off, or past it (rideTrip.ts restNear); the rest: offRule. A fix worse than POOR_FIX_M counts for nothing. */
-export function offTrainStep(state: OffTrain, fix: RideFix, near: boolean, { most, forMs, rough = most, by }: OffRule = { most: TRAIN_SPEED_MS, forMs: OFF_MS }): OffTrain {
+export function offTrainStep(state: OffTrain, fix: RideFix, near: boolean, { most, forMs, rough = most, roughMs = OFF_ROUGH_MS, by }: OffRule = { most: TRAIN_SPEED_MS, forMs: OFF_MS }): OffTrain {
   if (!(fix.accuracyM <= POOR_FIX_M)) return state;
   const sure = fix.accuracyM <= OFF_SURE_M;
   const { run } = state;
@@ -157,6 +158,6 @@ export function offTrainStep(state: OffTrain, fix: RideFix, near: boolean, { mos
   // Too fast for the short count: that begins again; the long one goes on.
   const kept = paceMs > most ? { ...run, forMs, sure: 0, sureSince: null } : run;
   const next: Run = { ...kept, from: overS * 1000 >= SPEED_OVER_MS ? here : run.from, last: fix.at, forMs: Math.min(kept.forMs, forMs), sure: kept.sure + (sure ? 1 : 0), sureSince: kept.sureSince ?? (sure ? fix.at : null) };
-  const off = state.off || (next.sure >= OFF_FIXES && next.sureSince !== null && sure && fix.at - next.sureSince >= next.forMs) || fix.at - next.since >= OFF_ROUGH_MS;
+  const off = state.off || (next.sure >= OFF_FIXES && next.sureSince !== null && sure && fix.at - next.sureSince >= next.forMs) || fix.at - next.since >= roughMs;
   return { run: next, off, slow, halted };
 }
