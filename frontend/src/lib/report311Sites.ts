@@ -285,7 +285,7 @@ export const JURISDICTIONS = {
   lewiston: { name: "Lewiston", site: "Report a Concern", url: "https://www.lewistonmaine.gov/FormCenter/Applications-Forms-3-3/Report-A-Concern-Form-65-65", note: null },
   bangor: { name: "Bangor", site: "SeeClickFix", url: "https://seeclickfix.com/web_portal/qr1HKu9VATJDXPsPAsSja62Q/report/category", note: null },
   poughkeepsie: { name: "Poughkeepsie", site: "Public Works", url: "https://www.cityofpoughkeepsie.gov/199/Public-Works", note: "By its PK Connect app or phone." },
-  // Upstate New York and northeast Pennsylvania
+  // Upstate New York and northern Pennsylvania
   buffalo: { name: "Buffalo", site: "Buffalo 311", url: "https://www.buffalony.gov/463/Contact-311", note: "Or call 716-851-4890." },
   syracuse: { name: "Syracuse", site: "SYRCityline", url: "https://www.syr.gov/Cityline", note: null },
   albany: { name: "Albany", site: "SeeClickFix", url: "https://seeclickfix.com/web_portal/fthfYtKcha4PpMuyvr6M153z/report/category", note: null },

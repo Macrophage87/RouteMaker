@@ -34,8 +34,10 @@ SETTINGS_KEYS = frozenset(
         # the rider's own named ride types: [{id, name, plan}] (frontend lib/ownRideTypes.ts)
         "own",
         "goOwn",  # which of them Go starts on, or null
-        # the rider's saved maps of layers: [{id, name, layers}] (frontend lib/mapViews.ts)
+        # the rider's saved sets of map layers: [{id, name, layers}] (frontend lib/mapViews.ts)
         "maps",
+        # the rider's own default layers by ride type: {"gravel": {"topo": true}} (the same file)
+        "rideLayers",
         "weight",  # the rider and bike weight (frontend lib/weight.ts); personal, never logged
         "speed",  # the rider's riding speed, whole mph, or null for the ride type's own
         "units",  # the units shown and said: "us" or "metric" (frontend lib/units.ts)
@@ -51,11 +53,14 @@ OWN_MAX = 20
 OWN_NAME_MAX = 40
 OWN_PLAN_MAX = 2048
 OWN_ID_RE = re.compile(r"^[a-z0-9]{1,16}$")
-# The rider's saved maps (frontend lib/mapViews.ts MAPS_MAX, MAP_NAME_MAX): a short id, a name and
+# The rider's saved layers (frontend lib/mapViews.ts MAPS_MAX, MAP_NAME_MAX): a short id, a name and
 # each layer on or off, by its short key. The keys are the app's: a new layer needs no change here.
 MAPS_MAX = 10
 MAP_LAYERS_MAX = 40
 MAP_LAYER_RE = re.compile(r"^\w{1,24}$", re.ASCII)
+# And their own default for a ride type: at most this many, each by its short id.
+RIDE_LAYERS_MAX = 32
+RIDE_TYPE_RE = re.compile(r"^[a-z][a-z0-9-]{0,31}$")
 # The rider and bike weight's total, as the planner takes it (frontend lib/dials.ts
 # SYSTEM_WEIGHT_MIN_KG and SYSTEM_WEIGHT_MAX_KG), and its parts' keys.
 WEIGHT_MIN_KG = 25
@@ -117,6 +122,22 @@ def _own_ok(own) -> bool:
     return True
 
 
+def _layers_ok(layers) -> bool:
+    return (
+        isinstance(layers, dict)
+        and 0 < len(layers) <= MAP_LAYERS_MAX
+        and all(MAP_LAYER_RE.fullmatch(k) and isinstance(v, bool) for k, v in layers.items())
+    )
+
+
+def _ride_layers_ok(rides) -> bool:
+    return (
+        isinstance(rides, dict)
+        and len(rides) <= RIDE_LAYERS_MAX
+        and all(RIDE_TYPE_RE.fullmatch(k) and _layers_ok(v) for k, v in rides.items())
+    )
+
+
 def _maps_ok(maps) -> bool:
     if not isinstance(maps, list) or len(maps) > MAPS_MAX:
         return False
@@ -124,14 +145,12 @@ def _maps_ok(maps) -> bool:
     for item in maps:
         if not isinstance(item, dict) or set(item) != {"id", "name", "layers"}:
             return False
-        ident, name, layers = item["id"], item["name"], item["layers"]
+        ident, name = item["id"], item["name"]
         if not (isinstance(ident, str) and OWN_ID_RE.fullmatch(ident)) or ident in ids:
             return False
         if not (isinstance(name, str) and name.strip() and len(name) <= OWN_NAME_MAX):
             return False
-        if not isinstance(layers, dict) or not 0 < len(layers) <= MAP_LAYERS_MAX:
-            return False
-        if not all(MAP_LAYER_RE.fullmatch(k) and isinstance(v, bool) for k, v in layers.items()):
+        if not _layers_ok(item["layers"]):
             return False
         ids.add(ident)
     return True
@@ -167,7 +186,10 @@ def settings_problem(data) -> str | None:
         return "Your own ride types are not in the expected form."
     maps = data.get("maps")
     if maps is not None and not _maps_ok(maps):
-        return "Your saved maps are not in the expected form."
+        return "Your saved layers are not in the expected form."
+    ride_layers = data.get("rideLayers")
+    if ride_layers is not None and not _ride_layers_ok(ride_layers):
+        return "Your ride types' layers are not in the expected form."
     go_own = data.get("goOwn")
     if go_own is not None and not (isinstance(go_own, str) and OWN_ID_RE.fullmatch(go_own)):
         return "Go's own ride type is not in the expected form."

@@ -153,6 +153,63 @@ def test_a_bus_stop_served_only_at_rush_hour_is_a_commuter_stop(schedule) -> Non
     assert not any(s.commuter for s in late)
 
 
+def test_a_line_that_stops_every_few_blocks_has_street_stops_but_not_where_a_railway_calls(
+    schedule,
+) -> None:
+    # The owner, 2026-12-27: "Reduce the zoom that the trolley stops are shown at in Philly".
+    rail = next(p for p in schedule.patterns if schedule.systems[p.system].id == "mta-light-rail")
+    first = schedule.stops[rail.stops[0]]
+
+    def grown(gap_deg: float, count: int, also_far: bool = False) -> dict[str, bool]:
+        """A line of `count` stops `gap_deg` of latitude apart; `also_far`: and one of long gaps
+        that calls at its first stop."""
+        at = len(schedule.stops)
+        stops = [
+            replace(first, index=at + i, name=f"Block {i}", point=(-76.0, 39.0 + i * gap_deg))
+            for i in range(count)
+        ]
+        lines = [("Trolley", tuple(s.index for s in stops))]
+        if also_far:
+            far = [
+                replace(first, index=at + count + i, name=f"Far {i}", point=(-76.0, 38.0 + i / 10))
+                for i in range(4)
+            ]
+            stops += far
+            lines.append(("Railway", (at, *(s.index for s in far))))
+        patterns = [
+            replace(
+                rail,
+                index=len(schedule.patterns) + n,
+                route=route,
+                stops=on,
+                runs=tuple(None if r is None else tuple(range(len(on))) for r in rail.runs),
+                shape=(),
+                cuts=(),
+            )
+            for n, (route, on) in enumerate(lines)
+        ]
+        found = replace(
+            schedule,
+            stops=[*schedule.stops, *stops],
+            patterns=[*schedule.patterns, *patterns],
+        )
+        shown = transit.map_stops(found, (-76.1, 37.9, -75.9, 39.2), 12)[0]
+        return {s.name: s.street for s in shown}
+
+    assert set(grown(0.002, 6).values()) == {True}  # 222 m apart
+    assert set(grown(0.005, 6).values()) == {False}  # 555 m
+    assert set(grown(0.002, 2).values()) == {False}, "an incline's two stations"
+    both = grown(0.002, 6, also_far=True)
+    assert [name for name, street in both.items() if not street] == [
+        "Block 0",
+        "Far 0",
+        "Far 1",
+        "Far 2",
+        "Far 3",
+    ]
+    assert not any(s.street for s in transit.map_stops(schedule, DC, 16)[0]), "MARC, and buses"
+
+
 def test_a_commuter_agencys_stops_are_commuter_stops(schedule, monkeypatch) -> None:
     # systems.json marks MTA's Commuter Bus `commuter`; here, as if it marked Metrobus.
     assert "mta-commuter-bus" in transit._commuter_systems()

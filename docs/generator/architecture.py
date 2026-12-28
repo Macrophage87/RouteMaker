@@ -398,7 +398,8 @@ past 19 mi [30 km] only for Trailmaxxing at the top of the slider</td><td>Our de
 <tr><th scope="row">Plans</th><td>60 a minute per account, or per address when signed out; a request of more than 25 points counts as one plan per 25;
 one long ride at a time on the whole server</td><td>Our default</td></tr>
 <tr><th scope="row">App's wait</th><td>105 s for a plan, then "The request did not get through. Check your
-connection and try again."; 20 s for a Detour, the dock list and search during a ride</td><td>Our default</td></tr>
+connection and try again.", or, with a fallback map on the phone, Go and Ride plan on it after about 8 s with no answer (20 s
+where the server is up but does not plan); 20 s for a Detour, the dock list and search during a ride</td><td>Our default</td></tr>
 </tbody>
 </table>
 </div>
@@ -564,8 +565,9 @@ not you.</p>
 <ul>
 <li><strong>Installable app.</strong> The site installs as an app. It keeps its own files for offline starts, and
 the closed sites, Wilderness areas, climbs, intervals and places to eat where you have looked. It keeps a route and the
-map along it when you choose Keep for offline (up to 10), and, once installed, your last ride's. Map for no signal keeps
-the roads of the areas and long routes you download and, up to a limit, those along the rides you plan. The service worker never caches account data.</li>
+map along it when you choose Keep for offline (up to 10), and, once installed, your last ride's. Fallback maps keep
+the roads, bikeshare docks and transit stops of the areas and long routes you download and, with Download maps on Wi-Fi on,
+of where you are and the rides you plan, up to a limit. The service worker never caches account data.</li>
 <li><strong>Ride on first use.</strong> Ride mode's code loads when a ride starts, or in the background once the map
 has drawn, and is then kept with the app's other files, so rides start offline. With neither, Start says the ride
 needs a connection.</li>
@@ -602,7 +604,7 @@ Bikeshare, transit, Walk and Run not at all</td><td>Owner's choice</td></tr>
 Permanently or a date</td><td>Owner's choice</td></tr>
 <tr><th scope="row">Saved routes and settings</th><td>Database</td><td>Until you delete them or your account</td><td>Your choice</td></tr>
 <tr><th scope="row">Snow and ice reports</th><td>Database, no account</td><td>730 days</td><td>Our default</td></tr>
-<tr><th scope="row">Nightly backups</th><td>Server and the operator's own computer, encrypted</td><td>Newest 7</td><td>Our default</td></tr>
+<tr><th scope="row">Nightly backups</th><td>Server, the operator's computer and Amazon S3, encrypted</td><td>Newest 7; 6 days in S3</td><td>Our default</td></tr>
 <tr><th scope="row">Copies taken just before an update</th><td>Server, not encrypted</td><td>At most 6.5 days</td><td>Our default</td></tr>
 </tbody>
 </table>
@@ -702,8 +704,8 @@ to do everything. Thousands of automated tests guard each release.</p>
 <li><strong>Accessibility</strong> is a requirement, not an extra: WCAG 2.2 AA {c("wcag22")} for everything outside the
 map canvas, nothing shown by color alone, and a non-map way to do every route-shaping action. Screen-reader users and
 blind stokers on tandems are part of the intended audience. Accessibility mode adds keyboard map tools.</li>
-<li><strong>Tests</strong> (counted on this release's code): about 16,100 Python tests, run against a real PostGIS
-database, and about 6,500 front-end tests in some 580 files, run in Node. A browser check drives the app in Chromium
+<li><strong>Tests</strong> (counted on this release's code): about 16,400 Python tests, run against a real PostGIS
+database, and about 6,700 front-end tests in some 600 files, run in Node. A browser check drives the app in Chromium
 (through Playwright, offline, with the API mocked) for focus order, contrast and screen-reader names.</li>
 <li><strong>Route quality.</strong> A route scorecard plans the same 38 trips between public landmarks at each
 release and each map rebuild, scores them and compares them with the last run {c("rm_scorecard")}. It reports;

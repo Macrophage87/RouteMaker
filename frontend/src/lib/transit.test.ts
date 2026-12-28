@@ -4,14 +4,16 @@ import { readFileSync } from "node:fs";
 import type { RouteResponse, TransitPlan, TransitStep } from "./api.ts";
 import { describeError } from "./api.ts";
 import { routeCredits } from "./bikeshare.ts";
+import { ES } from "../i18n/es.ts";
+import { setCatalogForTest, setLanguageForTest } from "./i18n.ts";
 import { announceRoute } from "./summary.ts";
 import { loopView } from "./loop.ts";
 import { dialFields, type Dials } from "./dials.ts";
 import {
   OPTIONS_LABEL,
   alertHeadline,
+  placed,
   stopName,
-  STEPS_LABEL,
   closedName,
   drawOf,
   optionChosenSaid,
@@ -22,7 +24,6 @@ import {
   transitMarkers,
   transitOf,
   transitSaid,
-  transitTime,
   transitTimeName,
   withTransitOption,
   tripNotes,
@@ -97,7 +98,6 @@ const PLAN: TransitPlan = {
 const ROUTE = { attribution: ["© OpenStreetMap contributors"], bikeshare: null, transit: PLAN } as unknown as RouteResponse;
 
 test("the total is said 'about' and 'scheduled', with riding the whole way beside it", () => {
-  assert.equal(transitTime(PLAN), "about 28 min");
   assert.equal(transitOf(ROUTE), PLAN);
   assert.equal(transitOf({ transit: null }), null);
   const said = transitSaid(ROUTE)!;
@@ -191,16 +191,8 @@ test("a transit ride type has no loop", () => {
   assert.equal(loopView("bikeshare-transit", false, []), null);
 });
 
-test("the panel's steps are a labelled ordered list, with the total, comparison and notes as text", () => {
-  const summary = src("TransitSummary.tsx");
-  assert.equal(STEPS_LABEL, "Steps, in order");
-  assert.match(summary, /<ol className="transit-steps" aria-label=\{STEPS_LABEL\}>/);
-  // Go keeps the heading for a screen reader only: its sheet shows the time above (Stephen 2026-11-12).
-  assert.match(summary, /<h3 id=\{`\$\{id\}-heading`\} className=\{go \? "visually-hidden" : undefined\}>\n\s*<PresetName id=\{preset\} suffix=\{`: \$\{plan\.summary\.replace/);
-  assert.match(summary, /plan\.riding_quicker \? "transit-compare" : "transit-compare hint"/, "riding quicker is a plain line, not a warning box (P11)");
-  // The panel's time is the door-to-door total, named for a screen reader (rendered in tripFigures.test.tsx).
+test("Start follows the first riding leg, and the map's transit markers are named images", () => {
   const panel = src("app/RoutePanel.tsx");
-  assert.match(panel, /\{!go\.peek && transitFold\}/);
   // Start ride on a transit plan follows its first riding leg (lib/rideTrip.ts; rideTrip.test.ts).
   assert.match(panel, /const rideable = rideableRoute\(route\);/);
   // The map's markers are images with their whole text equivalent, not buttons.
@@ -290,4 +282,18 @@ test("an alert's headline: its lines and what it is, or that it is an alert", ()
 test("a stop's name as a rider reads it", () => {
   assert.equal(stopName("the stop at M St NW+31 St NW"), "M St NW & 31 St NW");
   assert.equal(stopName("Friendship Heights+Bay C"), "Friendship Heights");
+});
+
+test("a bus stop's name without the API's English words round it, in another language", () => {
+  const bus = { mode: "walk", to: "the stop at 14th & U St", text: "Camine 3 min hasta the stop at 14th & U St." } as unknown as TransitStep;
+  assert.equal(placed(bus), bus);
+  setLanguageForTest("es");
+  setCatalogForTest("es", ES);
+  try {
+    assert.deepEqual([placed(bus).to, placed(bus).text], ["14th & U St", "Camine 3 min hasta 14th & U St."]);
+    assert.equal(placed({ ...bus, to: "the bus stop" }).to, ES["Bus stop"]);
+    assert.equal(placed({ ...bus, to: "Union Station" }).to, "Union Station");
+  } finally {
+    setLanguageForTest("en");
+  }
 });

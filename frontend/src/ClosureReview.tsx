@@ -96,7 +96,7 @@ export function ClosureReview() {
                       <span className="road-info-label">Rider's reason:</span> {r.reason}
                     </p>
                     <p>
-                      <a href={mapLink(origin, r)} aria-describedby={head}>
+                      <a className="link" href={mapLink(origin, r)} aria-describedby={head}>
                         Show on map
                       </a>
                     </p>
@@ -189,7 +189,7 @@ export function ClosureReview() {
                     </p>
                     {c.point && (
                       <p>
-                        <a href={mapLink(origin, { lon: c.point[0], lat: c.point[1] })} aria-describedby={head}>
+                        <a className="link" href={mapLink(origin, { lon: c.point[0], lat: c.point[1] })} aria-describedby={head}>
                           Show on map
                         </a>
                       </p>

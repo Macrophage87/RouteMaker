@@ -49,20 +49,19 @@ function plan(parked: boolean): TransitPlan {
   } as unknown as TransitPlan;
 }
 
-test("Plan: the parked trip's button is flagged in view and to a screen reader; the ride's is not", async () => {
-  const screen = await render(<TransitSummary plan={plan(true)} preset="bike-transit" />);
+test("the parked trip's button is flagged in view and to a screen reader; the ride's is not", async () => {
+  await render(<TransitSummary plan={plan(true)} preset="bike-transit" />);
   const [parked, direct] = [...document.querySelectorAll(".transit-option")];
   assert.ok(spokenText(parked).includes(NOTE));
   assert.ok((parked.textContent ?? "").split(NOTE).length === 2, "said once");
   assert.doesNotMatch(direct.textContent ?? "", /park/i);
-  assert.ok(screen.text().includes(PARK));
 });
 
 test("Go: the flag is on the first screen, outside the folds, only while that trip is chosen", async () => {
   const sheet = (parked: boolean) => (
     <>
       <LegRows route={{ transit: plan(parked), distance_m: 1700 }} />
-      <TransitSummary plan={plan(parked)} preset="bike-transit" go />
+      <TransitSummary plan={plan(parked)} preset="bike-transit" />
     </>
   );
   const chosen = await render(sheet(true));
@@ -86,7 +85,7 @@ test("Go: parking is a row at the station, with its time; what follows is on foo
   const rows = await render(<LegRows route={{ transit: plan(true), distance_m: 1700 }} />);
   assert.deepEqual(read(".leg-rows > li"), ["Ride to Paoli 6 min", "Park your bike and go in 4 min", "Paoli/Thorndale Line to Suburban Station 7:12 AM scheduled", "Walk to your destination 5 min"].map((words) => words.replace("Paoli/", "SEPTA Regional Rail Paoli/")));
   await rows.unmount();
-  await render(<TransitSummary plan={plan(true)} preset="bike-transit" go />);
+  await render(<TransitSummary plan={plan(true)} preset="bike-transit" />);
   assert.deepEqual(read(".step-rows > li"), ["Ride 6 min", "Park your bike and go in 4 min", "SEPTA Regional Rail Paoli/Thorndale Line 30 min", "Out of the station 4 min", "Walk 5 min"]);
 });
 
@@ -107,7 +106,7 @@ test("a share bike after parking: its dock, bike and ride are rows, and the opti
   const rows = await render(<LegRows route={{ transit: trip, distance_m: 1700 }} />);
   assert.deepEqual(read(".leg-rows > li").slice(3), ["Walk to 17th & JFK 2 min Classic bike · check on arrival", "Ride to Spruce St 8 min 1.2 mi (1.9 km)", "Walk to your destination 1 min"]);
   await rows.unmount();
-  await render(<TransitSummary plan={trip} preset="bike-transit" go />);
+  await render(<TransitSummary plan={trip} preset="bike-transit" />);
   assert.match(spokenText(document.querySelector(".transit-option")!).replace(/\s+/g, " "), /Ride 14 min\s*, 2\.2 mi \(3\.6 km\)\s*, 11 min on foot/);
 });
 

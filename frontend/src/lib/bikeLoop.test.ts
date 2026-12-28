@@ -99,6 +99,20 @@ test("a picked shape is the start, its corners as via points, and the start agai
   assert.equal(isShapeOf([START], START, shape()), false);
 });
 
+test("a hilly loop has as many corners as its climbs need", async () => {
+  const climbs: LonLat[] = [[-77.05, 38.92], [-77.06, 38.93], [-77.07, 38.94], [-77.05, 38.95], [-77.04, 38.93]];
+  const hilly = shape({ points: [START, ...climbs, START], via_points: [1, 2, 3, 4, 5] });
+  const points = shapePoints(START, hilly, (p) => p);
+  assert.deepEqual(points, [START, ...climbs, START]);
+  assert.equal(isShapeOf(points, START, hilly), true);
+  assert.equal(isShapeOf([...points.slice(0, 3), ...points.slice(4)], START, hilly), false, "a corner removed");
+  assert.equal(isShapeOf(points, START, shape()), false);
+  const answer = await requestLoopShapes(START, "mountain-goat", startDials("mountain-goat"), 32_000, {
+    fetchImpl: async () => new Response(JSON.stringify({ shapes: [hilly] }), { status: 200 }),
+  });
+  assert.equal(answer.ok, true);
+});
+
 test("the request carries the start, the distance, the ride type and the dials", () => {
   const dials = { ...startDials("gravel"), trailsOff: true, when: "weekend" as const };
   const body = JSON.parse(loopShapesBody(START, "gravel", dials, 32_186.9));

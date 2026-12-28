@@ -2,7 +2,8 @@
  * A bike loop from a start and a distance (the improvement backlog of 2026-11-12, item 5; Stephen picked "Plan only
  * for now"): with Make it a loop on and only the start placed, Plan asks for a distance and POST /api/route/loop-shapes
  * answers two or three shapes (core/bike_loop.py), each with its miles, climb and share of quiet riding. Picking one
- * plans it as an ordinary loop: the start, the shape's two corners as via points, and the start again, so saving,
+ * plans it as an ordinary loop: the start, the shape's corners as via points (two, or on a ride
+ * that seeks hills one or more on each climb), and the start again, so saving,
  * sharing, Send to Garmin and a ride's re-plan treat it as any other loop.
  *
  * The shapes' figures are the router's own way round each one, before the plan's search: said as "about". The
@@ -99,9 +100,9 @@ export function shapePoints(
 
 /** Whether `points` are a picked shape's (the start, its corners, the start again), so its picker stays to switch. */
 export function isShapeOf(points: readonly LonLat[], start: LonLat, shape: LoopShape): boolean {
-  if (points.length !== 4) return false;
+  if (points.length !== shape.points.length) return false;
   const same = (a: LonLat, b: LonLat) => Math.abs(a[0] - b[0]) < 1e-6 && Math.abs(a[1] - b[1]) < 1e-6;
-  return same(points[0], start) && same(points[1], shape.points[1]) && same(points[2], shape.points[2]) && same(points[3], start);
+  return points.every((p, i) => same(p, i === 0 || i === points.length - 1 ? start : shape.points[i]));
 }
 
 const KEPT_KEY = "routemaker.bikeLoopM";
@@ -163,7 +164,7 @@ function looksLikeShape(value: unknown): value is LoopShape {
   const s = value as Record<string, unknown>;
   return (
     Array.isArray(s.points) &&
-    s.points.length === 4 &&
+    s.points.length >= 4 &&
     Array.isArray(s.via_points) &&
     typeof s.distance_m === "number" &&
     typeof s.climb_m === "number" &&

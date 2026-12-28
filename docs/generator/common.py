@@ -1,6 +1,6 @@
 """Shared shell and drawing helpers for the /about/ documentation pages.
 
-Writes plain static HTML: no scripts (the site's CSP is script-src 'self'), inline SVG
+Writes plain static HTML: no scripts but the maps' on rating-examples (the site's CSP is script-src 'self'), inline SVG
 diagrams with a <title> and <desc> each, colors from CSS variables so both themes work.
 """
 import os
@@ -62,6 +62,7 @@ GROUPS = [
                     ("accessibility", "Accessibility", "Accessibility")]),
     ("How routes are chosen", [("ride-types", "Ride types", "Ride types"),
                                ("stress", "Stress ratings", "Stress ratings"),
+                               ("rating-examples", "Rating examples", "Rating examples"),
                                ("routing", "Routing", "Routing")]),
     ("Special rides", [("trails", "Mountain Bike, Mountain Goat and Gravel", "Trails and gravel"),
                        ("mass-ride", "Mass Ride", "Mass Ride")]),

@@ -122,7 +122,8 @@ test("the phone locked at the stop: the train's live minutes go on, then the bus
     for (const m of [2400, 3400, 4350]) await fix(m, 60);
     assert.equal(asked.slice(boarded).filter((url) => !url.includes("bus=1")).length, 0);
     // Changed to the bus: its live minutes, the way it goes.
-    for (let i = 0; i < 3; i += 1) await fix(4400);
+    assert.equal(cards.at(-1)?.title, "Get off here: Metro Center.");
+    for (let i = 0; i < 3; i += 1) await fix(4400, 25);
     assert.equal(cards.at(-1)?.title, "5 min · B10");
     assert.equal(cards.at(-1)?.body, "B10 toward Union Station\nGet off at K St");
     assert.equal(cards.at(-1)?.arrow, "bus");

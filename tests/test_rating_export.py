@@ -5,7 +5,9 @@ from __future__ import annotations
 
 import gzip
 import json
+import sys
 from io import StringIO
+from pathlib import Path
 
 import pytest
 from django.core.management import call_command
@@ -138,6 +140,44 @@ def test_a_rater_is_never_told_a_level_or_a_rating(new_area, tmp_path):
         assert "SECRET" not in text
         for word in ("stress", "tier", "level", "rating", "adjustment"):
             assert word not in text, word
+
+
+@db
+def test_the_streets_our_raters_rated_are_listed_with_their_level_and_nobody_elses(
+    segment_schemas, tmp_path
+):
+    live, _ = segment_schemas
+    by_rater = {"stress_adjustment_id": "rerate-facts-20261224-7", "road_speed_mph": 30}
+    segment(live, 1, HOME, stress_tier=2, stress_half=True, **by_rater)
+    segment(live, 2, HOME, stress_tier=2, stress_half=True, **by_rater)
+    segment(live, 3, HOME, stress_tier=3, stress_half=False, **by_rater)
+    # The owner's level, the formula's, a driveway, and one road whose pieces differ by a level.
+    segment(live, 4, HOME, stress_adjustment_id="md-own-g1")
+    segment(live, 5, HOME)
+    segment(live, 6, HOME, **by_rater)
+    segment(live, 7, HOME, stress_tier=1, stress_half=False, **by_rater)
+    segment(live, 7, HOME, ordinal=1, stress_tier=2, stress_half=False, **by_rater)
+    road = {"highway": "tertiary", "name": "Elm Street"}
+    pbf = extract(
+        tmp_path / "source.osm.pbf",
+        {way: road for way in (1, 2, 3, 4, 5, 7)} | {6: {"highway": "service"}},
+    )
+    call_command(
+        "rating_export", "--rated", "--areas", "dc-baltimore", "--schema", live,
+        "--pbf", str(pbf), "--out", str(tmp_path / "out"), stdout=StringIO(),
+    )  # fmt: skip
+
+    assert [p.name for p in (tmp_path / "out").iterdir()] == ["rated-roads.jsonl.gz"]
+    found = lines(tmp_path / "out" / "rated-roads.jsonl.gz")
+    assert sorted((g["level"], g["ways"]) for g in found) == [(2.5, 2), (3, 1)]
+    # The model reads them as they are.
+    folder = str(Path(__file__).resolve().parents[1] / "scripts" / "rating_model")
+    sys.path.insert(0, folder)
+    import features
+
+    unit = features.from_map(found[0])
+    assert (unit["name"], unit["highway"], unit["id"][0]) == ("Elm Street", "tertiary", "D")
+    assert len(features.street(unit)) == 45
 
 
 @db

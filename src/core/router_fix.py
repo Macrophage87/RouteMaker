@@ -60,9 +60,9 @@ class Report:
 def _served() -> str:
     """The build every graph serves; Refused where a swap runs or was cut short, or they
     differ."""
-    from .runs import jobs_in_flight
+    from .runs import rebuilds_going
 
-    if jobs := jobs_in_flight("weekly_rebuild"):
+    if jobs := rebuilds_going():
         raise Refused(f"a rebuild is {jobs[0].status} (job {jobs[0].id}): let it finish or stop it")
     if journal := promotion.interrupted_swap(settings.TILES_DIR):
         raise Refused(promotion.describe_interrupted_swap(journal))

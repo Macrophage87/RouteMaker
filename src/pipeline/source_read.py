@@ -46,6 +46,8 @@ class SourceRead:
     station_ways_in: list[tuple[float, float]]
     # `station_links.read_platform_nodes`
     platform_nodes: set[int]
+    # `station_links.read_docks`
+    ferry_docks: list[tuple[float, float]]
     # `route_relations.read_routes`
     way_routes: dict[int, WayRoutes]
 
@@ -71,6 +73,7 @@ def read_source(
             street_rails=hazard_layer.read_rails(pbf),
             station_ways_in=station_ways.read_ways_in(pbf),
             platform_nodes=station_ways.read_platform_nodes(pbf),
+            ferry_docks=station_ways.read_docks(pbf),
             way_routes=route_relations.read_routes(pbf),
         )
     members = trail_routes.RouteMembers()
@@ -78,6 +81,7 @@ def read_source(
     relations = route_relations.RouteRelations()
     rails = hazard_layer.Rails()
     platforms = station_ways.Platforms()
+    docks = station_ways.Docks()
     ways_in = station_ways.WaysIn()
     ways = extract.read_ways(
         pbf,
@@ -86,8 +90,8 @@ def read_source(
         places=places,
         riders=extract.Riders(
             handlers=(members, scenic, relations),
-            way_keys=tuple(dict.fromkeys((*rails.KEYS, *platforms.KEYS))),
-            way_handlers=(rails, platforms),
+            way_keys=tuple(dict.fromkeys((*rails.KEYS, *platforms.KEYS, *docks.KEYS))),
+            way_handlers=(rails, platforms, docks),
             node_keys=ways_in.KEYS,
             node_handlers=(ways_in,),
         ),
@@ -99,5 +103,6 @@ def read_source(
         street_rails=rails.lines,
         station_ways_in=ways_in.result(),
         platform_nodes=platforms.nodes,
+        ferry_docks=docks.points,
         way_routes=route_relations.routes_of(relations),
     )

@@ -343,8 +343,8 @@ until `api` is recreated.
 
 **`MTA_BUS_API_KEY`, `NJTRANSIT_USERNAME`, `NJTRANSIT_PASSWORD`: rotate at the agency, then
 here, then `up -d api`.** The owner's key for New York's buses and account for NJ TRANSIT's live
-arrivals on a stop's card (core/live_arrivals.py). No system uses them until its area joins the
-map. Optional (empty, those cards say scheduled times), held by `api` alone and never logged. The
+arrivals on a stop's card (core/live_arrivals.py). New York's is not used until its area
+joins the map; NJ TRANSIT's is, from v0.54.0. Optional (empty, those cards say scheduled times), held by `api` alone and never logged. The
 MTA's key goes in the feed's address, the only way the MTA documents, over HTTPS. NJ TRANSIT's
 name and password are sent only to its login; the day's token is kept in the database, sealed
 under a subkey of `KEY_ENCRYPTION_KEY`, and stays in use after a rotation until it is refused or
@@ -1064,7 +1064,7 @@ missing deploy step, not a broken stack.
   pre-flight query in docs/OPERATIONS.md ("The migration", under the road
   panel's stress editor) before the deploy that brings it.
 - **`/api/coverage`** (GET) is the area routes may be planned in, as GeoJSON;
-  the map greys out everything outside it. No sign-in, an hour's cache.
+  the map greys out the land outside it. No sign-in, an hour's cache.
 - **`/auth/login`** is the sign-in entry, and the only one. It starts the
   Discord authorize round-trip; `/auth/callback` finishes it and must match the
   redirect URI registered on the Discord application exactly.
@@ -1220,7 +1220,7 @@ docker run --rm -u "$(id -u):$(id -g)" -e HOME=/tmp -v "$PWD/frontend:/app" -v "
 docker run --rm -u 10001:10001 \
   -v "$PWD/frontend/dist:/dist:ro" -v <DATA_ROOT>/frontend:/out \
   docker.io/library/busybox@sha256:73aaf090f3d85aa34ee199857f03fa3a95c8ede2ffd4cc2cdb5b94e566b11662 \
-  sh -c 'mkdir -p /out/assets && cp -n /dist/assets/* /out/assets/ && cp /dist/favicon.svg /dist/licenses.txt /out/ && cp /dist/favicon.ico /out/ && cp /dist/manifest.webmanifest /out/ && cp /dist/sw-kill.js /out/ && mkdir -p /out/icons && cp /dist/icons/apple-touch-icon.png /out/icons/ && cp /dist/icons/icon-192.png /out/icons/ && cp /dist/icons/icon-512.png /out/icons/ && cp /dist/icons/icon-maskable-192.png /out/icons/ && cp /dist/icons/icon-maskable-512.png /out/icons/ && cp /dist/icons/share-card.png /out/icons/ && mkdir -p /out/about && cp /dist/about/stress.html /out/about/.stress.html.new && mv /out/about/.stress.html.new /out/about/stress.html && cp /dist/about/route-example.webp /out/about/ && cp /dist/about/how-it-works.html /out/about/.how-it-works.html.new && mv /out/about/.how-it-works.html.new /out/about/how-it-works.html && cp /dist/about/using.html /out/about/.using.html.new && mv /out/about/.using.html.new /out/about/using.html && cp /dist/about/accessibility.html /out/about/.accessibility.html.new && mv /out/about/.accessibility.html.new /out/about/accessibility.html && cp /dist/about/routing.html /out/about/.routing.html.new && mv /out/about/.routing.html.new /out/about/routing.html && cp /dist/about/mass-ride.html /out/about/.mass-ride.html.new && mv /out/about/.mass-ride.html.new /out/about/mass-ride.html && cp /dist/about/trails.html /out/about/.trails.html.new && mv /out/about/.trails.html.new /out/about/trails.html && cp /dist/about/coverage.html /out/about/.coverage.html.new && mv /out/about/.coverage.html.new /out/about/coverage.html && cp /dist/about/ride-types.html /out/about/.ride-types.html.new && mv /out/about/.ride-types.html.new /out/about/ride-types.html && cp /dist/about/architecture.html /out/about/.architecture.html.new && mv /out/about/.architecture.html.new /out/about/architecture.html && cp /dist/about/assistants.html /out/about/.assistants.html.new && mv /out/about/.assistants.html.new /out/about/assistants.html && cp /dist/about/acknowledgements.html /out/about/.acknowledgements.html.new && mv /out/about/.acknowledgements.html.new /out/about/acknowledgements.html && cp /dist/about/android-beta.html /out/about/.android-beta.html.new && mv /out/about/.android-beta.html.new /out/about/android-beta.html && cp /dist/about/welcome.html /out/about/.welcome.html.new && mv /out/about/.welcome.html.new /out/about/welcome.html && cp /dist/sw.js /out/.sw.js.new && mv /out/.sw.js.new /out/sw.js && cp /dist/post.js /out/.post.js.new && mv /out/.post.js.new /out/post.js && cp /dist/index.html /out/.index.html.new && mv /out/.index.html.new /out/index.html'
+  sh -c 'mkdir -p /out/assets && cp -n /dist/assets/* /out/assets/ && cp /dist/favicon.svg /dist/licenses.txt /out/ && cp /dist/favicon.ico /out/ && cp /dist/manifest.webmanifest /out/ && cp /dist/sw-kill.js /out/ && mkdir -p /out/icons && cp /dist/icons/apple-touch-icon.png /out/icons/ && cp /dist/icons/icon-192.png /out/icons/ && cp /dist/icons/icon-512.png /out/icons/ && cp /dist/icons/icon-maskable-192.png /out/icons/ && cp /dist/icons/icon-maskable-512.png /out/icons/ && cp /dist/icons/share-card.png /out/icons/ && mkdir -p /out/about && cp /dist/about/stress.html /out/about/.stress.html.new && mv /out/about/.stress.html.new /out/about/stress.html && cp /dist/about/route-example.webp /out/about/ && cp /dist/about/how-it-works.html /out/about/.how-it-works.html.new && mv /out/about/.how-it-works.html.new /out/about/how-it-works.html && cp /dist/about/using.html /out/about/.using.html.new && mv /out/about/.using.html.new /out/about/using.html && cp /dist/about/accessibility.html /out/about/.accessibility.html.new && mv /out/about/.accessibility.html.new /out/about/accessibility.html && cp /dist/about/routing.html /out/about/.routing.html.new && mv /out/about/.routing.html.new /out/about/routing.html && cp /dist/about/rating-examples.html /out/about/.rating-examples.html.new && mv /out/about/.rating-examples.html.new /out/about/rating-examples.html && cp /dist/about/mass-ride.html /out/about/.mass-ride.html.new && mv /out/about/.mass-ride.html.new /out/about/mass-ride.html && cp /dist/about/trails.html /out/about/.trails.html.new && mv /out/about/.trails.html.new /out/about/trails.html && cp /dist/about/coverage.html /out/about/.coverage.html.new && mv /out/about/.coverage.html.new /out/about/coverage.html && cp /dist/about/ride-types.html /out/about/.ride-types.html.new && mv /out/about/.ride-types.html.new /out/about/ride-types.html && cp /dist/about/architecture.html /out/about/.architecture.html.new && mv /out/about/.architecture.html.new /out/about/architecture.html && cp /dist/about/assistants.html /out/about/.assistants.html.new && mv /out/about/.assistants.html.new /out/about/assistants.html && cp /dist/about/acknowledgements.html /out/about/.acknowledgements.html.new && mv /out/about/.acknowledgements.html.new /out/about/acknowledgements.html && cp /dist/about/android-beta.html /out/about/.android-beta.html.new && mv /out/about/.android-beta.html.new /out/about/android-beta.html && cp /dist/about/welcome.html /out/about/.welcome.html.new && mv /out/about/.welcome.html.new /out/about/welcome.html && cp /dist/sw.js /out/.sw.js.new && mv /out/.sw.js.new /out/sw.js && cp /dist/post.js /out/.post.js.new && mv /out/.post.js.new /out/post.js && cp /dist/index.html /out/.index.html.new && mv /out/.index.html.new /out/index.html'
 ```
 
 `npm ci` installs exactly what `frontend/package-lock.json` names (every direct
@@ -1285,7 +1285,7 @@ What the edge does with it (Caddyfile, `@frontend`):
   with the app's headers and `no-cache`; `/about/stress` and `/about/stress/`
   redirect to it (302, as the preset links, so a browser keeps nothing for
   good). The beta's nginx template serves it the same way.
-- `/about/how-it-works.html`, `/about/using.html`, `/about/accessibility.html`, `/about/routing.html`, `/about/ride-types.html`,
+- `/about/how-it-works.html`, `/about/using.html`, `/about/accessibility.html`, `/about/routing.html`, `/about/rating-examples.html`, `/about/ride-types.html`,
   `/about/mass-ride.html`, `/about/trails.html`, `/about/coverage.html`, `/about/architecture.html`,
   `/about/assistants.html` and `/about/acknowledgements.html` are the rest of the rider-facing documentation
   (the owner, 2026-10-19), served like the stress page and replaced by a rename
@@ -1370,7 +1370,7 @@ What the map shows and credits:
   while the API is down) it hides the toggle and the legend and says the stress
   map is unavailable, and planning carries on - every route still reports its
   metres per stress tier.
-- Everything outside the covered area (`/api/coverage`) is greyed out, with a
+- The land outside the covered area (`/api/coverage`) is greyed out, with a
   thin dark line at the edge, over the base map and under its labels and the
   overlay; the planner says "Gray areas are outside what RouteMaker covers."
   If `/api/coverage` does not answer, the map is shown without the mask.

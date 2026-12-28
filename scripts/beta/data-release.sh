@@ -12,15 +12,18 @@
 # notes are in the deployed release; never by hand while a pass may start it. Runs from a copy of
 # itself under $RM_STATE/data-release, so a deploy that checks out another release never edits it
 # while it runs. One at a time (flock on $RM_STATE/data-release/lock).
-#   1. room: at least RM_DATA_RELEASE_MIN_GB [10] free under $RM_DATA/exports
+#   1. room: at least RM_DATA_RELEASE_MIN_GB [10] free under $RM_DATA/exports, a folder this user
+#      owns (made once with sudo: docs/BETA-RUNBOOK.md, Map releases)
 #   2. `manage.py export_open_data` in the small one-shot migrate container (256M; never a second
 #      api, docs/BETA-RUNBOOK.md rule 2), reading the live tables, into $RM_DATA/exports/BUILD,
 #      files named for the build's day, with the checkout's bike-parking file, without Arlington
 #      (that is only for the docs' chart)
+#      then the rating models (scripts/rating_model) zipped beside them from the checkout (the
+#      owner, 2026-12-28: "can we publish the models as a data release too?")
 #   3. the map still the one served (a swap meanwhile: nothing is published)
 #   4. a GitHub release data-<the build's day> (data-BUILD when that tag is another map's),
 #      target main, latest: the map's notes, a link to them at TAG, and the README's first two
-#      sections as its words; the three zips and SHA256SUMS attached, each under 2 GiB. A
+#      sections as its words; the four zips and SHA256SUMS attached, each under 2 GiB. A
 #      release this map already has (a run that stopped part-way) has its files replaced by this
 #      run's, so the checksums always match the zips
 #   5. "BUILD URL" appended to $RM_STATE/data-release/released; the export folder deleted (the
@@ -80,7 +83,9 @@ gh_() { curl -sS --fail-with-body --max-time "${2:-60}" -H @"$hdr" "${@:3}" "$1"
 
 # 1. room
 out="$RM_DATA/exports/$build"
-mkdir -p "$RM_DATA/exports"
+# $RM_DATA is root's on the beta, so this folder is made once with sudo (12-27: it never had been).
+mkdir -p "$RM_DATA/exports" 2>/dev/null && [ -w "$RM_DATA/exports" ] && [ -x "$RM_DATA/exports" ] ||
+	fail "$(id -un) cannot make or write $RM_DATA/exports; make it once with sudo (docs/BETA-RUNBOOK.md, Map releases)"
 free_gb=$(($(df -Pk "$RM_DATA/exports" | awk 'NR==2 {print $4}') / 1048576))
 [ "$free_gb" -ge "${RM_DATA_RELEASE_MIN_GB:-10}" ] ||
 	fail "$free_gb GB free under $RM_DATA/exports; it needs ${RM_DATA_RELEASE_MIN_GB:-10}"
@@ -98,6 +103,21 @@ day="${build:0:4}-${build:4:2}-${build:6:2}"
 	--no-arlington --date "$day" </dev/null || fail "export_open_data failed (above)"
 mapfile -t files < <(find "$out" -maxdepth 1 -type f \( -name 'routemaker-data-*.zip' -o -name 'routemaker-data-*-SHA256SUMS' \) | sort)
 [ "${#files[@]}" = 4 ] || fail "the export left ${#files[@]} files, not three zips and SHA256SUMS"
+sums=$(find "$out" -maxdepth 1 -name 'routemaker-data-*-SHA256SUMS')
+models="$out/routemaker-rating-models-$day.zip"
+"$py" - "$RM_SRC" "$models" "$sums" <<'PY' || fail "could not zip the rating models (above)"
+import hashlib, sys, zipfile
+from pathlib import Path
+src, out, sums = map(Path, sys.argv[1:])
+names = ["README.md", "rating_model.py", "features.py", "models/streets.json.xz", "models/junctions.json.xz"]
+with zipfile.ZipFile(out, "w", zipfile.ZIP_DEFLATED) as z:
+    for name in names:
+        z.write(src / "scripts/rating_model" / name, f"{out.stem}/{name}")
+    z.write(src / "LICENSE", f"{out.stem}/LICENSE")
+with sums.open("a", encoding="utf-8") as f:
+    f.write(f"{hashlib.sha256(out.read_bytes()).hexdigest()}  {out.name}\n")
+PY
+files+=("$models")
 for f in "${files[@]}"; do
 	[ "$(stat -c %s "$f")" -lt 2147483648 ] || fail "$(basename "$f") is over GitHub's 2 GiB limit"
 done
@@ -133,7 +153,11 @@ lines = [line for line in lines if not re.match(r"^\s*!\[", line)]
 # The README's first two sections, as the release's words were by hand (OPERATIONS.md).
 parts = [p for p in re.split(r"(?m)^(?=## )", open(readme, encoding="utf-8").read()) if p.strip()]
 link = f"https://github.com/{repo}/blob/{tag}/docs/releases/maps/{build}.md"
-print("\n".join([*lines, "", f"Map notes: {link}", "", "".join(parts[:2]).strip()]))
+MODELS = (
+    "The `rating-models` zip holds our trained rating models. They don't rate the map; "
+    "see its README for their limits."
+)
+print("\n".join([*lines, "", f"Map notes: {link}", "", "".join(parts[:2]).strip(), "", MODELS]))
 PY
 	)
 	# Back on an older map after a rollback: its release is not GitHub's "Latest".

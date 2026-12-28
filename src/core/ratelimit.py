@@ -116,6 +116,9 @@ OFFLINE_NETWORK = Limit(scope="offline-network", requests=12, window_s=60)
 # The region packs' list (GET /api/offline/packs): a small file read, asked when Settings opens
 # the packs and before a download. Our default, unmeasured.
 OFFLINE_PACKS = Limit(scope="offline-packs", requests=30, window_s=60)
+# The docks and stops kept with a fallback map (GET /api/offline/places): one request a square, all
+# of a map's squares in one go (the largest has 209), about once a day. Our default, unmeasured.
+OFFLINE_PLACES = Limit(scope="offline-places", requests=240, window_s=60)
 
 # Reach (POST /api/reach): counted apart from ROUTING, so a rider trying Reach's settings never
 # spends the budget Go's plans and a ride's re-routes need; the routing slots are shared all
@@ -140,7 +143,7 @@ CALMER_LATER = Limit(scope="calmer-later", requests=60, window_s=60)
 # for several; it reads the shared one-minute copy of the operator's feed, never the feed itself.
 BIKESHARE_STATIONS = Limit(scope="bikeshare-stations", requests=60, window_s=60)
 
-# The docks and free e-bikes in the map's view (GET /api/bikeshare/docks, v0.7.0): asked about
+# The docks in the map's view (GET /api/bikeshare/docks, or /systems zoomed out): asked about
 # once a minute while a bikeshare ride type's map is shown, and again after the map moves, so a
 # minute of panning asks for several; each reads the shared copies, never the feeds themselves.
 BIKESHARE_DOCKS = Limit(scope="bikeshare-docks", requests=120, window_s=60)
