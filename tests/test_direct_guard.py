@@ -1837,6 +1837,7 @@ class TestThePlan:
             ]
             assert len(refits) == 1, "the kept route's alternatives, asked once"
 
+    @pytest.mark.usefixtures("everyday_at_the_middle")
     def test_the_first_routes_trace_starts_beside_the_guards_ask_for_the_direct_route(
         self,
         client,

@@ -7,11 +7,12 @@
 import { LT1_GRADE_MAX_PCT, WAIT_WEIGHT_MAX, hillsGradePosition, offersStopsAndTurns, offersTargetDistance, seeksClimbs, sharpTurnWeightOf, showsFewerTurns, stressWords, trailsAreOff, waitWeightOf, type Dials } from "./dials.ts";
 import { t } from "./i18n.ts";
 import { onFoot, runs, type PresetId } from "./presets.ts";
+import { levelOf, offersTrails, surfaceOf } from "./surface.ts";
 
 export interface Factor {
   name: string;
   /** The weight itself, as the planner uses it: "70 of 100", "Up to 8%", "30 sec", "3×". */
-  value: string;
+  value?: string;
   /** The same weight on its own scale, 0 to 1, for the bar. */
   share: number;
   line: string;
@@ -63,8 +64,13 @@ function traffic(preset: PresetId, stress: number): Factor {
   return { name: t("Avoiding traffic"), value: ofHundred(stress), share: stress / 100, line };
 }
 
-function hills(preset: PresetId, at: number): Factor {
-  if (seeksClimbs(preset) && at > 10) return { name: t("Seeking climbs"), value: ofHundred(at), share: at / 100, line: t("Looks for long, steady climbs."), climbs: true };
+function hills(preset: PresetId, at: number, stress: number): Factor {
+  if (seeksClimbs(preset) && at > 10) {
+    // In words, no number (Stephen, 2026-12-28: "take the number off and put that description on the card"): core/presets.py
+    // seek_distance_ratio, but at the top of the traffic slider the calm search decides (lib/dialsPanel.ts SEEK_CALM_NOTE).
+    const line = stress === 100 ? t("Climbs only choose between equally calm routes.") : t("Will add up to {n}% more distance to find the most climbing.", { n: Math.round(at / 2) });
+    return { name: t("Seeking climbs"), share: stress === 100 ? 0 : at / 100, line, climbs: true };
+  }
   const grade = hillsGradePosition(at);
   return { name: t("Climb tolerance"), value: t("Up to {grade}%", { grade }), share: grade / LT1_GRADE_MAX_PCT, line: grade >= TOLERANT_PCT ? t("More than most riders.") : t("Steeper climbs count extra.") };
 }
@@ -97,7 +103,7 @@ function waits(weight: number): Factor {
 export function rideFactors(preset: PresetId, dials: Dials): Factor[] {
   if (onFoot(preset)) return [];
   if (runs(preset)) return [{ name: t("Trails over streets"), value: `${Math.round((1 - RUN_TRAIL) * 100)}%`, share: 1 - RUN_TRAIL, line: t("Trail time counts this much less.") }, waits(RUN_WAIT)];
-  const all = [traffic(preset, dials.stress), hills(preset, dials.hills), surface(preset, dials), turns(preset, dials)];
+  const all = [traffic(preset, dials.stress), hills(preset, dials.hills, dials.stress), surface(preset, dials), turns(preset, dials)];
   // Mass Ride's own search (road capacity) weighs no waits.
   return preset === "mass-ride" ? all : [...all, waits(waitWeightOf(preset, dials))];
 }
@@ -116,13 +122,11 @@ const SPECIAL: Partial<Record<PresetId, (dials: Dials) => (string | false)[]>> =
   novice: () => [t("Treats every road as one level busier."), t("No limit on the detour around heavy traffic."), t("Says where to walk the bike past a busy stretch.")],
   trailmaxxing: (d) => [offersTargetDistance("trailmaxxing", d.stress) && t("Aims for your target distance, if set."), t("Warns if heavy traffic is left.")],
   "road-bike": () => [t("Avoids winding trails.")],
-  gravel: (d) => [!d.trailsOff && !d.paved && t("Looks for gravel and dirt, up to a quarter longer."), !d.trailsOff && !d.paved && t("Rides easy mountain-bike trails.")],
+  gravel: (d) => [!d.trailsOff && !d.paved && t("Looks for gravel and dirt, up to a quarter longer.")],
   "mountain-bike": (d) => {
     const trails = !d.trailsOff && !d.paved && d.mtbLevel !== 0;
-    return [trails && t("A trail mile counts as half a road mile."), trails && t("Keeps to trails at your level."), trails && t("Skips trails closed to bikes or marked closed when wet."), d.loop === true && t("Plans a loop unless you turn it off.")];
+    return [trails && t("A trail mile counts as half a road mile."), trails && t("Skips trails closed to bikes or marked closed when wet."), d.loop === true && t("Plans a loop unless you turn it off.")];
   },
-  // core/presets.py seek_distance_ratio; no climb search at the top of the traffic slider.
-  "mountain-goat": (d) => [d.hills > 10 && d.stress < 100 && t("Goes up to {n}% longer for a climb.", { n: Math.round(d.hills / 2) })],
   "group-ride": () => [t("Takes roads over shared paths and dirt."), worst()],
   "mass-ride": () => [roadsOnly(), t("Prefers roads wide enough for the group."), t("Never against one-way traffic."), worst(), t("Works inside DC only.")],
   fast: (d) => [d.stress <= 10 && t("Takes a busier road if it saves enough time."), t("Avoids winding trails.")],
@@ -148,4 +152,37 @@ export function rideSpecials(preset: PresetId, dials: Dials): string[] {
     (preset === "ebike" || dials.assist || dials.bike === "ebike") && t("Times the trip at an e-bike's pace."),
     preset !== "mass-ride" && trailsAreOff(preset, dials) && roadsOnly(),
   ].filter((line): line is string => typeof line === "string");
+}
+
+export type Way = "road" | "path" | "gravel" | "unrated" | 1 | 2 | 3 | 4;
+
+/**
+ * What it plans on, smoothest first (Stephen, 2026-12-28: "what's routed on for instance roads, gravel, and unranked and
+ * easy mtb trails"): the graph it takes (core/presets.py variant_for_ride) and its Surface setting. A walk has none.
+ */
+export function rideWays(preset: PresetId, dials: Dials): Way[] {
+  if (onFoot(preset)) return [];
+  if (trailsAreOff(preset, dials)) return ["road"];
+  if (dials.paved || preset === "road-bike") return ["road", "path"];
+  const ways: Way[] = ["road", "path", "gravel"];
+  // Their off-road graph has the easy and unrated trails open (OFFROAD_PRESETS).
+  if (preset === "gravel" || preset === "mountain-goat") return [...ways, 1, "unrated"];
+  // With a motor it is the e-bike graph, which has no mountain-bike trails.
+  const level = dials.assist ? 0 : levelOf(surfaceOf(preset, dials));
+  if (level === 0) return ways;
+  // Mountain Bike counts an unrated trail as level 2 (core/mtb.py).
+  const unrated = preset !== "mountain-bike" || level >= 2;
+  return [...ways, 1, ...(unrated ? (["unrated"] as const) : []), ...([2, 3, 4] as const).filter((n) => n <= level)];
+}
+
+/** Whether its Surface setting can add mountain-bike trails it does not ride now. */
+export const canAddTrails = (preset: PresetId, dials: Dials) => offersTrails(preset) && !dials.assist && !trailsAreOff(preset, dials) && !rideWays(preset, dials).includes(1);
+
+export function wayName(way: Way): string {
+  if (way === "road") return t("Roads");
+  if (way === "path") return t("Paths");
+  if (way === "gravel") return t("Gravel and dirt");
+  if (way === "unrated") return t("Unrated MTB trails");
+  if (way === 1) return t("Easy MTB trails");
+  return t("Level {n} MTB trails", { n: way });
 }

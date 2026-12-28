@@ -3347,7 +3347,7 @@ Traffic-wins guard and the LTS 4 hold stay the router's first route's. At the to
 of the slider every alternative that passes the guards also joins the routes the
 rider is offered (`candidates`).
 
-Everyday at 80 or below, with the hills slider in the middle, asks too (`Context.faster_way`; the owner, 2026-12-27: "Yes, build
+Everyday at 80 or below, with the hills slider at its start (6%) or the middle, asks too (`Context.faster_way`; the owner, 2026-12-27: "Yes, build
 and measure it"), but only to take a much faster way (`refine.much_faster`: 5 minutes and
 10% saved, at most 400 m more LTS 3, no more LTS 4 or red junctions, as much LTS 1),
 which the Traffic-wins guard does not refuse. The router's cost leaves out junction waits,
@@ -9588,7 +9588,7 @@ docs/OPERATIONS.md, "Transit schedule". The design note is plans/v0.6.0-transit-
   out where there is no way round. Walks stay on the standard graph. Calm's options
   (`novice_legs`) price their legs at Novice's own sliders (the top of the traffic slider, hills
   `NOVICE_HILLS`), whatever the request sends: the page and the MCP tool send the transit ride
-  type's starting dials (70 or 80, hills 0), which priced the "Novice" legs with Default's
+  type's starting dials (70 or 80, hills 0 until 2026-12-28), which priced the "Novice" legs with Default's
   traffic tolerance and no calm search.
 - **E-bikes** (the owner, 2026-12-25). Bikeshare + 🚶🚆🚌 takes `bike` (absent: classic, today's plan
   exactly) and Own Bike + 🚆🚌 takes `assist`, set by choosing the e-bike ride type (above, "E-bike ride types"). The candidates and the line are priced alike: Bikeshare's e-bike
