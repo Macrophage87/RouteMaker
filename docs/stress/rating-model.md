@@ -65,26 +65,27 @@ and neither 18. So expect most second looks to confirm the rating.
   miss is chosen. A junction model can also say that a move doesn't exist. The settings are our default and were never tuned.
 - **Facts.** 45 for a street and 66 for a junction, in `features.py`, from the same records the raters read. Names and
   notes are not read. A missing count or speed is filled from the local records the raters were shown.
-- **Trained on** every rating on file on 2026-12-28: 232,134 street groups and 145,937 junctions in DC, Maryland,
+- **Trained on** ratings on file on 2026-12-28, though not some outer parts of Maryland and Virginia: 232,134 street groups and 145,937 junctions in DC, Maryland,
   Virginia, West Virginia, Delaware, Pennsylvania, South Jersey and Southwest Florida. The files in `models/` hold the
   trees, not the records. Some records came from agencies whose terms don't let us publish them, so the training rows
   stay out of the repository.
-- **Tested on streets it had not seen** (trained without them): Pennsylvania and South Jersey, against the final ratings,
+- **Tested on streets it had not seen** (trained without them): Pennsylvania outside the already mapped west, and South Jersey, against the final ratings,
   97.8% within half a level (96.2% in the pilot before local counts and speeds were filled in, a change made after seeing
   these misses, so confirm it on a new area), 1.3% a level or more too calm, and 132 of 17,215 stressful streets called calm.
 - **DC and Baltimore** (67,766 street groups, with central Maryland and Northern Virginia) were added later that day, from
-  the ratings and facts on the December 23 map. Their records lack the local counts the other areas' raters saw. With
-  Pennsylvania and South Jersey still hidden, adding them helped dense streets most:
+  the ratings and facts on the December 23 map. With the same Pennsylvania and South Jersey streets hidden, adding them
+  helped Philadelphia most:
 
   | Within half a level | Street groups | Before | After |
   | --- | --- | --- | --- |
-  | All of Pennsylvania and South Jersey | 47,055 | 97.8% | 98.0% |
+  | All the hidden streets | 47,055 | 97.8% | 98.0% |
   | Philadelphia | 4,396 | 96.2% | 97.7% |
   | 8,000 or more homes a square mile | 1,628 | 94.8% | 97.6% |
   | Protected bike lanes | 152 | 64.5% | 98.7% |
 
-  One figure got slightly worse: stressful streets called calm went from 132 to 143 of 17,215. The figures above this
-  item are from before the addition.
+  Nearly all the dense and protected-lane groups are in Philadelphia. One figure got slightly worse: stressful streets
+  called calm went from 132 to 143 of 17,215. Against the final ratings, reading the 20% most likely too calm catches
+  87% of those misses (88% before). The other test results on this page are from before the addition.
 - **Tested on junctions with Pennsylvania hidden:** 96.3% within half a level for crossing and 98.3% for turning left. The
   pilot hid each state in turn: crossing ranged from 84% (DC) to 96%, turning left from 92% (Florida) to 98%.
 - **`score` on ratings the model was trained on flatters it.** To test it, train without an area and pass that file with
