@@ -1,4 +1,4 @@
-// The maps for no signal made of squares (lib/regionPack.ts, lib/openPacks.ts): kept once however many maps share them,
+// The fallback maps made of squares (lib/regionPack.ts, lib/openPacks.ts): kept once however many maps share them,
 // resumed, updated and deleted a square at a time, and only those near a plan, a search or a ride opened.
 import { beforeEach, test } from "node:test";
 import assert from "node:assert/strict";

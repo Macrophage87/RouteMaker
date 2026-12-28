@@ -1,4 +1,4 @@
-// Settings' maps for no signal, the popout (RegionPackSetting.tsx opens it, loaded on first use).
+// Settings' fallback maps, the popout (RegionPackSetting.tsx opens it, loaded on first use).
 import { useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { haversineM, type Box, type LonLat } from "./lib/geo.ts";
 import { Icon } from "./Icon.tsx";

@@ -599,7 +599,7 @@ test("the Points notice is a live region that is always there, empty when there 
   // Firefox), so it is rendered empty first and filled later (the mutation re-review's N1).
   // A live region in Plan; in Go's Edit route the app's own region says the notice, so it is not said twice.
   assert.match(app, /<p className=\{notice \? "notice" : "notice notice-empty"\} role=\{noticeLive \? "status" : undefined\}>\s*\{notice \?\? ""\}\s*<\/p>/);
-  assert.match(src("../App.tsx"), /notice, noticeLive: mode !== "go",/);
+  assert.match(src("../App.tsx"), /notice: noticeShown, noticeLive: mode !== "go",/);
   assert.doesNotMatch(app, /\{notice && \(?\s*<p className="notice"/);
   // The empty one stays in the accessibility tree: no rule takes it out (N3).
   const rules = [...css.matchAll(/([^{}]*\.notice-empty[^{}]*)\{([^}]*)\}/g)];

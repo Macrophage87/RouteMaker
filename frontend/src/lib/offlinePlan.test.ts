@@ -1,4 +1,4 @@
-// Go with no signal (lib/offlinePlan.ts): a new route planned on the phone over a kept map for no signal.
+// Go with no signal (lib/offlinePlan.ts): a new route planned on the phone over a kept fallback map.
 // Synthetic networks only, never a ride.
 import { test, beforeEach } from "node:test";
 import assert from "node:assert/strict";
@@ -12,9 +12,10 @@ import {
   offlinePlannable,
   planOffline,
   planOn,
-  plannerReachable,
   releaseOfflinePack,
+  watchPlanner,
 } from "./offlinePlan.ts";
+import { plannerReachable } from "./plannerOut.ts";
 import { packForPlan } from "./openPacks.ts";
 import { downloadPack, fetchPackList, keptPacks, type PackStore } from "./regionPack.ts";
 
@@ -192,15 +193,17 @@ test("the planner is called back only when /healthz answers, and never throws", 
     }) as unknown as typeof fetch),
     false,
   );
+  // A Wi-Fi sign-in page answers for everything.
+  assert.equal(await plannerReachable((async () => new Response("<html>Sign in</html>")) as unknown as typeof fetch), false);
   // A request that never answers is given up on.
   const hang = ((_: string, init?: RequestInit) =>
     new Promise((_resolve, reject) => init?.signal?.addEventListener("abort", () => reject(new DOMException("aborted", "AbortError"))))) as unknown as typeof fetch;
   assert.equal(await plannerReachable(hang, 20), false);
 });
 
-test("the line says it is the phone's route, rougher, and planned again with a signal", () => {
-  assert.match(OFFLINE_ROUTE_SAID, /^Offline route/);
-  assert.match(OFFLINE_ROUTE_SAID, /signal/);
+test("the line says it is the phone's route, and rougher, whatever put the planner out of reach", () => {
+  assert.match(OFFLINE_ROUTE_SAID, /^Planned on this phone/);
+  assert.doesNotMatch(OFFLINE_ROUTE_SAID, /signal/);
 });
 
 test("each ride type is planned at its own prices; a map kept without them plans only Default", async () => {
@@ -246,4 +249,37 @@ test("a map kept before the prices came gets them from the same map's list", asy
   await keep();
   await fetchPackList(async () => new Response(JSON.stringify({ ...LISTED, build_id: "20261301T000000Z", level_factors: { novice: FACTORS } })));
   assert.equal(keptPacks()[0].levelFactors, undefined);
+});
+
+test("the planner is asked again quietly: less and less often while it answers but cannot plan, and still after it is back", async () => {
+  const had = Object.getOwnPropertyDescriptor(globalThis, "window");
+  Object.defineProperty(globalThis, "window", { configurable: true, value: new EventTarget() });
+  const error = (kind: "router-down" | "no-route", status: number) => ({ ok: false as const, error: { kind, status, title: "", message: "" } });
+  const at: number[] = [];
+  let backs = 0;
+  let answer: ReturnType<typeof error> = error("router-down", 502);
+  let there = false;
+  const stop = watchPlanner(async () => (at.push(performance.now()), answer), () => void backs++, async () => there, 20);
+  const wait = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
+  await wait(90);
+  assert.equal(at.length, 0, "our server out of reach: the plan is not asked for");
+  there = true;
+  await wait(260);
+  assert.ok(at.length >= 2 && at.length <= 4, `${at.length} asked, each gap twice the last`);
+  assert.equal(backs, 0);
+  // The planner working, even to refuse the plan: its word is taken.
+  answer = error("no-route", 422);
+  window.dispatchEvent(new Event("online"));
+  window.dispatchEvent(new Event("online"));
+  await wait(30);
+  assert.ok(backs >= 1);
+  assert.equal(new Set(at.slice(-backs).map((t) => Math.floor(t))).size, backs, "never two at once, however often the signal comes and goes");
+  await wait(60);
+  assert.ok(backs >= 2, "checked on, should the plan asked for again fail");
+  stop();
+  const last = at.length;
+  await wait(60);
+  assert.equal(at.length, last);
+  if (had) Object.defineProperty(globalThis, "window", had);
+  else delete (globalThis as { window?: unknown }).window;
 });

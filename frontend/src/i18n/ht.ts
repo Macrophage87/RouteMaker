@@ -181,8 +181,8 @@ export const CATALOG: Readonly<Record<string, string>> = {
   "Join from here": "Rantre depi isit la",
   "Back on the planned route.": "Ou tounen sou wout ki te planifye a.",
   "No route found ahead. Make a U-turn.": "Nou pa jwenn wout devan. Fè demi-tou.",
-  "No signal: the planned route is still shown.": "Pa gen siyal: wout ki te planifye a toujou parèt.",
-  "No signal: a rough way back to your route, found offline.": "Pa gen siyal: yo jwenn yon chemen apeprè pou retounen sou wout ou, san entènèt.",
+  "No connection: the planned route is still shown.": "Pa gen koneksyon: wout ki te planifye a toujou parèt.",
+  "Fallback mode: a rough way back to your route.": "Mòd sekou: yon chemen apeprè pou retounen sou wout ou.",
   "No new route found. The planned route is still shown.": "Nou pa jwenn nouvo wout. Wout ki te planifye a toujou parèt.",
   "No new route found. Go back to the planned route.": "Nou pa jwenn nouvo wout. Tounen sou wout ki te planifye a.",
   "New route found. It rejoins your route ahead.": "Nou jwenn yon nouvo wout. Li rejwenn wout ou pi devan.",
@@ -2301,8 +2301,8 @@ export const CATALOG: Readonly<Record<string, string>> = {
   "Route planning is down right now.": "Planifikasyon wout pa mache kounye a.",
   "Some ride types are not working right now.": "Kèk kalite woulib pa mache kounye a.",
   "Place search is down right now.": "Rechèch kote pa mache kounye a.",
-  // Settings' map for no signal (off-grid riding, v0.27.0).
-  "Map for no signal": "Kat pou lè pa gen siyal",
+  // Settings' fallback map (off-grid riding, v0.27.0).
+  "Fallback map": "Kat sekou",
   "Downloading…": "Ap telechaje…",
   "Kept on this phone.": "Kenbe sou telefòn sa a.",
   "Could not download it. Try again with a signal.": "Pa t ka telechaje l. Eseye ankò ak siyal.",
@@ -2337,7 +2337,7 @@ export const CATALOG: Readonly<Record<string, string>> = {
   "from a record": "dapre yon dosye",
   "estimated": "estimasyon",
   "About {label}": "Konsènan {label}",
-  // Settings > Riding's maps for no signal, the popout (2026-11-15; needs a native check).
+  // Settings > Riding's fallback maps, the popout (2026-11-15; needs a native check).
   "Manage": "Jere",
   "None on this phone": "Anyen sou telefòn sa a",
   "On this phone": "Sou telefòn sa a",
@@ -2357,7 +2357,7 @@ export const CATALOG: Readonly<Record<string, string>> = {
   "Shenandoah Valley": "Vale Shenandoah",
   "Western Maryland and West Virginia": "Lwès Maryland ak Vijini Oksidantal",
   "Greater Pittsburgh": "Gran Pittsburgh",
-  // Map for no signal's larger areas (2026-12-20; needs a native check).
+  // Fallback maps' larger areas (2026-12-20; needs a native check).
   "Washington and Northern Virginia": "Washington ak Nò Vijini",
   "Baltimore and Southern Maryland": "Baltimore ak Sid Maryland",
   "Frederick to Cumberland": "Soti Frederick rive Cumberland",
@@ -2484,7 +2484,11 @@ export const CATALOG: Readonly<Record<string, string>> = {
   "Send link": "Voye lyen",
   "The new route is still being planned. Try again once it shows.": "Nouvo wout la toujou ap planifye. Eseye ankò lè li parèt.",
   "Press Update route first: the route shown is from before your change.": "Peze «Mete wout la ajou» anvan: wout ki parèt la se sa ki te la anvan chanjman ou.",
-  "Offline route, planned on this phone. It does not know closures or traffic lights; it is planned again when there is a signal.": "Wout san rezo, planifye sou telefòn sa a. Li pa konnen wout ki fèmen ni limyè trafik; l ap planifye ankò lè gen siyal.",
+  "Planned on this phone, without closures or traffic lights. Checking every few minutes to switch back.": "Planifye sou telefòn sa a, san wout ki fèmen ni limyè trafik. Nap verifye chak kèk minit pou retounen nan mòd nòmal.",
+  // Fallback mode on and off (2026-12-28; needs a native check).
+  "Fallback mode": "Mòd sekou",
+  "Fallback mode.": "Mòd sekou.",
+  "Fallback mode is off.": "Mòd sekou a fini.",
   // ---- Ride weather (WeatherSheet.tsx, WeatherLead.tsx, lib/rideWeather.ts, lib/weatherCard.ts) ----
   "here": "isit la",
   "{from} to {to}": "de {from} rive {to}",
@@ -2711,8 +2715,8 @@ export const CATALOG: Readonly<Record<string, string>> = {
   "Calmer route found.": "Nou jwenn yon wout ki pi kalm.",
   "Use it": "Sèvi ak li",
   "Calmer route shown.": "Wout ki pi kalm lan parèt.",
-  // Go and Plan's notice that a kept map for no signal is out of date (RegionPackNotice.tsx; needs a native check).
-  "Map for no signal is out of date": "Kat pou lè pa gen siyal la pa ajou",
+  // Go and Plan's notice that a kept fallback map is out of date (RegionPackNotice.tsx; needs a native check).
+  "Fallback map is out of date": "Kat sekou a pa ajou",
   "Update ({size})": "Mete ajou ({size})",
   // What to do at rails or cobblestones ahead, after their name (lib/navigate.ts hazardWords); as the server words it.
   "Bumpy, and slippery when wet.": "Yo sekwe, epi yo glise lè yo mouye.",
@@ -2981,7 +2985,7 @@ export const CATALOG: Readonly<Record<string, string>> = {
   "Your own e-bike, so hills matter less. Only stations a bike can get into. Scheduled times; live WMATA if leaving now.": "Pwòp bisiklèt elektrik ou, kidonk mòn konte mwens. Sèlman estasyon kote bisiklèt ka antre. Lè ki nan orè; WMATA an dirèk si w ap pati kounye a.",
   "E-bikes only, from dock to dock. Bikes or walks the whole way if quicker. Scheduled times; live WMATA if leaving now.": "Bisiklèt elektrik sèlman, soti nan yon estasyon rive nan yon lòt. Sou bisiklèt oswa a pye tout wout la si li pi rapid. Lè ki nan orè; WMATA an dirèk si w ap pati kounye a.",
   "Bikeshare e-bike + 🚶🚆🚌": "Bisiklèt elektrik pataje + 🚶🚆🚌",
-  // Maps for no signal made of squares, a planned route's own among them (2026-12-25; needs a native check).
+  // Fallback maps made of squares, a planned route's own among them (2026-12-25; needs a native check).
   "All areas": "Tout zòn yo",
   "Tap where you ride.": "Peze kote ou monte bisiklèt.",
   "Tap again for {name}.": "Peze ankò pou {name}.",
@@ -2990,7 +2994,7 @@ export const CATALOG: Readonly<Record<string, string>> = {
   "{size} more": "{size} anplis",
   "Already on this phone": "Deja sou telefòn sa a",
   "Long routes": "Wout ki long",
-  "Map for no signal along this route: {size}": "Kat pou lè pa gen siyal sou wout sa a: {size}",
+  "Fallback map along this route: {size}": "Kat sekou sou wout sa a: {size}",
   "Add": "Ajoute",
   "Washington": "Washington",
   "Delmarva and the Beaches": "Delmarva ak plaj yo",
@@ -3005,14 +3009,14 @@ export const CATALOG: Readonly<Record<string, string>> = {
   "US Bike Route 76 across Virginia": "US Bike Route 76 atravè Vijini",
   "East Coast Greenway, North Carolina line to DC": "East Coast Greenway, soti nan limit Kawolin di Nò rive DC",
   "TransVirginia, DC to Damascus": "TransVirginia, soti DC rive Damascus",
-  // Maps for no signal along the rides planned (2026-12-25; needs a native check).
+  // Fallback maps along the rides planned (2026-12-25; needs a native check).
   "Along your rides": "Sou wout pwomnad ou yo",
   "Add maps for rides I plan": "Ajoute kat pou pwomnad mwen planifye yo",
   "On Wi-Fi. Otherwise you are asked first.": "Sou Wi-Fi. Sinon, y ap mande w anvan.",
   "This phone can't tell when it is on Wi-Fi, so you are asked first.": "Telefòn sa a pa ka konnen lè li sou Wi-Fi, kidonk y ap mande w anvan.",
   "Keep up to": "Kenbe jiska",
   "Download areas, long routes, or maps along your rides.": "Telechaje zòn, wout ki long, oswa kat sou wout pwomnad ou yo.",
-  "With no signal, they find the way back to your route and plan new ones.": "Lè pa gen siyal, yo jwenn chemen pou tounen sou wout ou epi yo planifye nouvo wout.",
+  "If the network or our server fails, they find your way back and plan new routes.": "Lè rezo a oswa sèvè nou an pa mache, yo jwenn chemen pou tounen sou wout ou epi yo planifye nouvo wout.",
   "They update when the map does.": "Yo mete ajou lè kat la chanje.",
   // Layers' map views (lib/mapViews.ts, 2026-12-26).
   "Show on the map": "Montre sou kat la",

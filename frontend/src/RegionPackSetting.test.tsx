@@ -1,4 +1,4 @@
-// Settings' maps for no signal, the popout, as the rider sees it (rendered, not read as source).
+// Settings' fallback maps, the popout, as the rider sees it (rendered, not read as source).
 import { beforeEach, test } from "node:test";
 import assert from "node:assert/strict";
 import { createHash } from "node:crypto";
@@ -275,7 +275,7 @@ test("deleting a pack kept from an earlier map, whose row goes with it, leaves t
   await settle();
   assert.equal(screen.all("button", "Delete Everything").length, 0, "the row went with its pack");
   const focused = screen.container.ownerDocument.activeElement;
-  assert.equal(focused, screen.get("heading", "Map for no signal"), "nothing kept: the popout's own heading");
+  assert.equal(focused, screen.get("heading", "Fallback map"), "nothing kept: the popout's own heading");
 });
 
 test("no signal: deleting an area, whose row goes with it, leaves the focus on the list's heading, where Enter deletes no more", async () => {
@@ -298,7 +298,7 @@ test("no signal: deleting an area, whose row goes with it, leaves the focus on t
   last.focus();
   await click(last);
   await settle();
-  assert.equal(focused(), screen.get("heading", "Map for no signal"));
+  assert.equal(focused(), screen.get("heading", "Fallback map"));
 });
 
 test("Settings opened on Wi-Fi: a kept map whose bytes the browser cleared is fetched again", async () => {

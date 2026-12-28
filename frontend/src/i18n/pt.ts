@@ -181,8 +181,8 @@ export const CATALOG: Readonly<Record<string, string>> = {
   "Join from here": "Entrar daqui",
   "Back on the planned route.": "De volta à rota planejada.",
   "No route found ahead. Make a U-turn.": "Nenhuma rota encontrada à frente. Faça o retorno.",
-  "No signal: the planned route is still shown.": "Sem sinal: a rota planejada continua na tela.",
-  "No signal: a rough way back to your route, found offline.": "Sem sinal: um caminho aproximado de volta à sua rota foi encontrado offline.",
+  "No connection: the planned route is still shown.": "Sem conexão: a rota planejada continua na tela.",
+  "Fallback mode: a rough way back to your route.": "Modo de reserva: um caminho aproximado de volta à sua rota.",
   "No new route found. The planned route is still shown.": "Nenhuma rota nova encontrada. A rota planejada continua na tela.",
   "No new route found. Go back to the planned route.": "Nenhuma rota nova encontrada. Volte para a rota planejada.",
   "New route found. It rejoins your route ahead.": "Nova rota encontrada. Ela volta à sua rota mais à frente.",
@@ -2301,8 +2301,8 @@ export const CATALOG: Readonly<Record<string, string>> = {
   "Route planning is down right now.": "O planejamento de rotas está fora do ar agora.",
   "Some ride types are not working right now.": "Alguns tipos de pedal não estão funcionando agora.",
   "Place search is down right now.": "A busca de lugares está fora do ar agora.",
-  // Settings' map for no signal (off-grid riding, v0.27.0).
-  "Map for no signal": "Mapa para sem sinal",
+  // Settings' fallback map (off-grid riding, v0.27.0).
+  "Fallback map": "Mapa de reserva",
   "Downloading…": "Baixando…",
   "Kept on this phone.": "Guardado neste telefone.",
   "Could not download it. Try again with a signal.": "Não foi possível baixar. Tente de novo com sinal.",
@@ -2337,7 +2337,7 @@ export const CATALOG: Readonly<Record<string, string>> = {
   "from a record": "de um registro",
   "estimated": "estimado",
   "About {label}": "Sobre: {label}",
-  // Settings > Riding's maps for no signal, the popout (2026-11-15; needs a native check).
+  // Settings > Riding's fallback maps, the popout (2026-11-15; needs a native check).
   "Manage": "Gerenciar",
   "None on this phone": "Nada neste telefone",
   "On this phone": "Neste telefone",
@@ -2357,7 +2357,7 @@ export const CATALOG: Readonly<Record<string, string>> = {
   "Shenandoah Valley": "Vale do Shenandoah",
   "Western Maryland and West Virginia": "Oeste de Maryland e Virgínia Ocidental",
   "Greater Pittsburgh": "Grande Pittsburgh",
-  // Map for no signal's larger areas (2026-12-20; needs a native check).
+  // Fallback maps' larger areas (2026-12-20; needs a native check).
   "Washington and Northern Virginia": "Washington e norte da Virgínia",
   "Baltimore and Southern Maryland": "Baltimore e sul de Maryland",
   "Frederick to Cumberland": "De Frederick a Cumberland",
@@ -2484,7 +2484,11 @@ export const CATALOG: Readonly<Record<string, string>> = {
   "Send link": "Enviar link",
   "The new route is still being planned. Try again once it shows.": "A nova rota ainda está sendo planejada. Tente de novo quando ela aparecer.",
   "Press Update route first: the route shown is from before your change.": "Toque primeiro em «Atualizar rota»: a rota mostrada é de antes da sua mudança.",
-  "Offline route, planned on this phone. It does not know closures or traffic lights; it is planned again when there is a signal.": "Rota offline, planejada neste telefone. Ela não conhece interdições nem semáforos; é planejada de novo quando houver sinal.",
+  "Planned on this phone, without closures or traffic lights. Checking every few minutes to switch back.": "Planejada neste telefone, sem interdições nem semáforos. Verificando a cada poucos minutos para voltar ao normal.",
+  // Fallback mode on and off (2026-12-28; needs a native check).
+  "Fallback mode": "Modo de reserva",
+  "Fallback mode.": "Modo de reserva.",
+  "Fallback mode is off.": "O modo de reserva terminou.",
   // ---- Ride weather (WeatherSheet.tsx, WeatherLead.tsx, lib/rideWeather.ts, lib/weatherCard.ts) ----
   "here": "aqui",
   "{from} to {to}": "das {from} às {to}",
@@ -2711,8 +2715,8 @@ export const CATALOG: Readonly<Record<string, string>> = {
   "Calmer route found.": "Encontrada uma rota mais tranquila.",
   "Use it": "Usar",
   "Calmer route shown.": "Rota mais tranquila exibida.",
-  // Go and Plan's notice that a kept map for no signal is out of date (RegionPackNotice.tsx; needs a native check).
-  "Map for no signal is out of date": "O mapa para sem sinal está desatualizado",
+  // Go and Plan's notice that a kept fallback map is out of date (RegionPackNotice.tsx; needs a native check).
+  "Fallback map is out of date": "O mapa de reserva está desatualizado",
   "Update ({size})": "Atualizar ({size})",
   // What to do at rails or cobblestones ahead, after their name (lib/navigate.ts hazardWords); as the server words it.
   "Bumpy, and slippery when wet.": "Trepidantes e escorregadios quando molhados.",
@@ -2981,7 +2985,7 @@ export const CATALOG: Readonly<Record<string, string>> = {
   "Your own e-bike, so hills matter less. Only stations a bike can get into. Scheduled times; live WMATA if leaving now.": "Sua própria bicicleta elétrica, então subidas pesam menos. Só estações onde a bicicleta entra. Horários programados; WMATA ao vivo se sair agora.",
   "E-bikes only, from dock to dock. Bikes or walks the whole way if quicker. Scheduled times; live WMATA if leaving now.": "Só bicicletas elétricas, de estação a estação. De bicicleta ou a pé o caminho todo se for mais rápido. Horários programados; WMATA ao vivo se sair agora.",
   "Bikeshare e-bike + 🚶🚆🚌": "Bicicleta elétrica compartilhada + 🚶🚆🚌",
-  // Maps for no signal made of squares, a planned route's own among them (2026-12-25; needs a native check).
+  // Fallback maps made of squares, a planned route's own among them (2026-12-25; needs a native check).
   "All areas": "Todas as áreas",
   "Tap where you ride.": "Toque onde você pedala.",
   "Tap again for {name}.": "Toque de novo para {name}.",
@@ -2990,7 +2994,7 @@ export const CATALOG: Readonly<Record<string, string>> = {
   "{size} more": "Mais {size}",
   "Already on this phone": "Já está neste telefone",
   "Long routes": "Rotas longas",
-  "Map for no signal along this route: {size}": "Mapa para sem sinal ao longo desta rota: {size}",
+  "Fallback map along this route: {size}": "Mapa de reserva ao longo desta rota: {size}",
   "Add": "Adicionar",
   "Washington": "Washington",
   "Delmarva and the Beaches": "Delmarva e as praias",
@@ -3005,14 +3009,14 @@ export const CATALOG: Readonly<Record<string, string>> = {
   "US Bike Route 76 across Virginia": "US Bike Route 76 pela Virgínia",
   "East Coast Greenway, North Carolina line to DC": "East Coast Greenway, da divisa da Carolina do Norte a DC",
   "TransVirginia, DC to Damascus": "TransVirginia, de DC a Damascus",
-  // Maps for no signal along the rides planned (2026-12-25; needs a native check).
+  // Fallback maps along the rides planned (2026-12-25; needs a native check).
   "Along your rides": "Ao longo dos seus passeios",
   "Add maps for rides I plan": "Adicionar mapas dos passeios que planejo",
   "On Wi-Fi. Otherwise you are asked first.": "No Wi-Fi. Caso contrário, você é consultado antes.",
   "This phone can't tell when it is on Wi-Fi, so you are asked first.": "Este telefone não sabe quando está no Wi-Fi, então você é consultado antes.",
   "Keep up to": "Manter até",
   "Download areas, long routes, or maps along your rides.": "Baixe áreas, rotas longas ou mapas ao longo dos seus passeios.",
-  "With no signal, they find the way back to your route and plan new ones.": "Sem sinal, eles encontram o caminho de volta à sua rota e planejam novas.",
+  "If the network or our server fails, they find your way back and plan new routes.": "Quando a rede ou o nosso servidor falha, eles encontram o caminho de volta à sua rota e planejam novas.",
   "They update when the map does.": "Eles são atualizados quando o mapa muda.",
   // Layers' map views (lib/mapViews.ts, 2026-12-26).
   "Show on the map": "Mostrar no mapa",

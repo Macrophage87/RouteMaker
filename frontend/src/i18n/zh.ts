@@ -181,8 +181,8 @@ export const CATALOG: Readonly<Record<string, string>> = {
   "Join from here": "从这里加入",
   "Back on the planned route.": "已回到计划路线。",
   "No route found ahead. Make a U-turn.": "前方找不到路线。请掉头。",
-  "No signal: the planned route is still shown.": "没有信号：仍显示计划路线。",
-  "No signal: a rough way back to your route, found offline.": "没有信号：已离线找到一条返回您路线的大致路线。",
+  "No connection: the planned route is still shown.": "没有连接：仍显示计划路线。",
+  "Fallback mode: a rough way back to your route.": "备用模式：一条返回您路线的大致路线。",
   "No new route found. The planned route is still shown.": "没有找到新路线。仍显示计划路线。",
   "No new route found. Go back to the planned route.": "没有找到新路线。请回到计划路线。",
   "New route found. It rejoins your route ahead.": "已找到新路线。它会在前方重新接入您的路线。",
@@ -2301,8 +2301,8 @@ export const CATALOG: Readonly<Record<string, string>> = {
   "Route planning is down right now.": "路线规划暂时无法使用。",
   "Some ride types are not working right now.": "部分骑行类型暂时无法使用。",
   "Place search is down right now.": "地点搜索暂时无法使用。",
-  // Settings' map for no signal (off-grid riding, v0.27.0).
-  "Map for no signal": "无信号时用的地图",
+  // Settings' fallback map (off-grid riding, v0.27.0).
+  "Fallback map": "备用地图",
   "Downloading…": "正在下载…",
   "Kept on this phone.": "已保存在这部手机上。",
   "Could not download it. Try again with a signal.": "无法下载。请在有信号时再试。",
@@ -2337,7 +2337,7 @@ export const CATALOG: Readonly<Record<string, string>> = {
   "from a record": "来自记录",
   "estimated": "估计",
   "About {label}": "关于{label}",
-  // Settings > Riding's maps for no signal, the popout (2026-11-15; needs a native check).
+  // Settings > Riding's fallback maps, the popout (2026-11-15; needs a native check).
   "Manage": "管理",
   "None on this phone": "这部手机上没有",
   "On this phone": "在这部手机上",
@@ -2357,7 +2357,7 @@ export const CATALOG: Readonly<Record<string, string>> = {
   "Shenandoah Valley": "谢南多厄河谷",
   "Western Maryland and West Virginia": "马里兰州西部和西弗吉尼亚州",
   "Greater Pittsburgh": "大匹兹堡地区",
-  // Map for no signal's larger areas (2026-12-20; needs a native check).
+  // Fallback maps' larger areas (2026-12-20; needs a native check).
   "Washington and Northern Virginia": "华盛顿和北弗吉尼亚",
   "Baltimore and Southern Maryland": "巴尔的摩和马里兰州南部",
   "Frederick to Cumberland": "从弗雷德里克到坎伯兰",
@@ -2484,7 +2484,11 @@ export const CATALOG: Readonly<Record<string, string>> = {
   "Send link": "发送链接",
   "The new route is still being planned. Try again once it shows.": "新路线仍在规划中。显示后请再试一次。",
   "Press Update route first: the route shown is from before your change.": "请先点「更新路线」：显示的路线是你更改之前的。",
-  "Offline route, planned on this phone. It does not know closures or traffic lights; it is planned again when there is a signal.": "离线路线，在这部手机上规划。它不了解封路和红绿灯；有信号时会重新规划。",
+  "Planned on this phone, without closures or traffic lights. Checking every few minutes to switch back.": "在这部手机上规划，不含封路和红绿灯。每隔几分钟检查一次，以便恢复正常。",
+  // Fallback mode on and off (2026-12-28; needs a native check).
+  "Fallback mode": "备用模式",
+  "Fallback mode.": "备用模式。",
+  "Fallback mode is off.": "备用模式已结束。",
   // ---- Ride weather (WeatherSheet.tsx, WeatherLead.tsx, lib/rideWeather.ts, lib/weatherCard.ts) ----
   "here": "这里",
   "{from} to {to}": "{from}至{to}",
@@ -2711,8 +2715,8 @@ export const CATALOG: Readonly<Record<string, string>> = {
   "Calmer route found.": "找到更安静的路线。",
   "Use it": "使用",
   "Calmer route shown.": "已显示更安静的路线。",
-  // Go and Plan's notice that a kept map for no signal is out of date (RegionPackNotice.tsx; needs a native check).
-  "Map for no signal is out of date": "无信号时用的地图已过时",
+  // Go and Plan's notice that a kept fallback map is out of date (RegionPackNotice.tsx; needs a native check).
+  "Fallback map is out of date": "备用地图已过时",
   "Update ({size})": "更新（{size}）",
   // What to do at rails or cobblestones ahead, after their name (lib/navigate.ts hazardWords); as the server words it.
   "Bumpy, and slippery when wet.": "颠簸，湿时易滑。",
@@ -2981,7 +2985,7 @@ export const CATALOG: Readonly<Record<string, string>> = {
   "Your own e-bike, so hills matter less. Only stations a bike can get into. Scheduled times; live WMATA if leaving now.": "你自己的电动自行车，坡没那么重要。只用自行车能进入的车站。按时刻表；现在出发用WMATA实时信息。",
   "E-bikes only, from dock to dock. Bikes or walks the whole way if quicker. Scheduled times; live WMATA if leaving now.": "只用电动自行车，从桩位到桩位。如果更快，就全程骑行或步行。按时刻表；现在出发用WMATA实时信息。",
   "Bikeshare e-bike + 🚶🚆🚌": "共享电动自行车 + 🚶🚆🚌",
-  // Maps for no signal made of squares, a planned route's own among them (2026-12-25; needs a native check).
+  // Fallback maps made of squares, a planned route's own among them (2026-12-25; needs a native check).
   "All areas": "所有区域",
   "Tap where you ride.": "点按您骑行的地方。",
   "Tap again for {name}.": "再点一次选择{name}。",
@@ -2990,7 +2994,7 @@ export const CATALOG: Readonly<Record<string, string>> = {
   "{size} more": "再加 {size}",
   "Already on this phone": "已在这部手机上",
   "Long routes": "长途路线",
-  "Map for no signal along this route: {size}": "这条路线沿途无信号时用的地图：{size}",
+  "Fallback map along this route: {size}": "这条路线沿途的备用地图：{size}",
   "Add": "添加",
   "Washington": "华盛顿",
   "Delmarva and the Beaches": "德尔马瓦半岛和海滩",
@@ -3005,14 +3009,14 @@ export const CATALOG: Readonly<Record<string, string>> = {
   "US Bike Route 76 across Virginia": "横穿弗吉尼亚州的 US Bike Route 76",
   "East Coast Greenway, North Carolina line to DC": "East Coast Greenway，从北卡罗来纳州界到华盛顿特区",
   "TransVirginia, DC to Damascus": "TransVirginia，从华盛顿特区到 Damascus",
-  // Maps for no signal along the rides planned (2026-12-25; needs a native check).
+  // Fallback maps along the rides planned (2026-12-25; needs a native check).
   "Along your rides": "您的骑行沿途",
   "Add maps for rides I plan": "为我规划的骑行添加地图",
   "On Wi-Fi. Otherwise you are asked first.": "使用 Wi-Fi 时下载，否则先询问您。",
   "This phone can't tell when it is on Wi-Fi, so you are asked first.": "这部手机无法判断是否在用 Wi-Fi，因此会先询问您。",
   "Keep up to": "最多保留",
   "Download areas, long routes, or maps along your rides.": "下载区域、长途路线或您骑行沿途的地图。",
-  "With no signal, they find the way back to your route and plan new ones.": "没有信号时，它们能找到返回路线的路，并规划新路线。",
+  "If the network or our server fails, they find your way back and plan new routes.": "网络或我们的服务器出问题时，它们能找到返回路线的路，并规划新路线。",
   "They update when the map does.": "地图更新时它们也会更新。",
   // Layers' map views (lib/mapViews.ts, 2026-12-26).
   "Show on the map": "在地图上显示",
