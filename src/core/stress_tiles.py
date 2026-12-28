@@ -101,6 +101,7 @@ from pipeline.schema import (
     FACILITY_COLUMN,
     FACILITY_SHOWN_COLUMN,
     HAZARD_COLUMN,
+    MAIN_ZOOM_COLUMN,
     MAP_CLASS_COLUMN,
     MASS_WIDTH_COLUMN,
     METRES_PER_MILE,
@@ -276,7 +277,11 @@ def popular_and_calm(level: Level, optional: frozenset[str]) -> list[str]:
     # The minor trails that join them and the calmest ways between them (`pipeline.
     # bike_network.connect`; "make connections across from the MBT to Rock Creek trail").
     if level.popular_min is not None and OVERVIEW_COLUMN in optional:
-        terms.append(f"s.{OVERVIEW_COLUMN} = {OVERVIEW_CONNECTOR}")
+        term = f"s.{OVERVIEW_COLUMN} = {OVERVIEW_CONNECTOR}"
+        if MAIN_ZOOM_COLUMN in optional:
+            # Not the short side paths (`pipeline.bike_network.mark_main`).
+            term = f"({term} AND s.{MAIN_ZOOM_COLUMN} BETWEEN 1 AND {TRAILS_NEAR_MIN_ZOOM})"
+        terms.append(term)
     # Only on a table built with `bike_popular`, which has the index the term reads through
     # (`pipeline.schema.ZOOMED_OUT_INDEX_PREDICATE`); a table from before has `calm_run_m`
     # and no such index, and its z10-11 tiles stay the long trails.
@@ -439,9 +444,13 @@ OPTIONAL_PROPERTIES = {
     "link": ROAD_LINK_COLUMN,
     # The zoomed-out map's network marks (`pipeline.bike_network`): 1 a link the city ladder
     # draws with the main bike ways from z12, 2 a piece of the network that joins nothing and 3
-    # a dead end, both left out until z14, 4 a way joining the trails, kept zoomed out with the
-    # long trails and drawn from z12; or left out (frontend/src/stressStyle.js, `cityShown`).
+    # a dead end, both left out until z14, 4 a way joining the trails, drawn from z12 and zoomed out
+    # only where it is a main way (`main`); or left out (frontend/src/stressStyle.js, `cityShown`).
     "overview": OVERVIEW_COLUMN,
+    # A main way of the trail network at the tile's own zoom (`pipeline.bike_network.mark_main`):
+    # true, or left out of a side path, which the map draws thinner, and of every way that is not
+    # in that network. One feature a class still: it splits a class in two at most.
+    "main": MAIN_ZOOM_COLUMN,
 }
 
 # The tile property `rpm` is rounded down to a multiple of this (OPTIONAL_EXPRESSIONS).
@@ -476,6 +485,10 @@ OPTIONAL_EXPRESSIONS = {
     "popular": f"NULLIF(s.{BIKE_POPULAR_COLUMN}, 0)",
     "link": f"NULLIF(s.{ROAD_LINK_COLUMN}, false)",
     "overview": f"NULLIF(s.{OVERVIEW_COLUMN}, 0)",
+    "main": (
+        f"CASE WHEN s.{MAIN_ZOOM_COLUMN} BETWEEN 1 AND "
+        f"greatest(%(z)s, {TRAILS_NEAR_MIN_ZOOM}) THEN true END"
+    ),
     # `rpm`: the Mass Ride capacity, riders a minute, rounded DOWN to a multiple of
     # RPM_STEP. The Mass Ride bands (60, 120, 200) are multiples of it, so a
     # feature never moves band; and the zoomed-out levels, which collect every
@@ -1115,6 +1128,8 @@ ETAG_LETTERS = {
     TRAIL_BLAZE_COLUMN: "y",
     # `q` for the ways' known hazards (ATV_RULE): `h` is the half step's.
     HAZARD_COLUMN: "q",
+    # A capital from here, every small letter being taken: `M` for the network's main ways.
+    MAIN_ZOOM_COLUMN: "M",
 }
 
 
@@ -1126,14 +1141,14 @@ def etag_for(oid: int, optional: frozenset[str] = frozenset(), generation: int =
     # optional columns are in it because a column added to the live table in
     # place (the facility, by hand) changes the tiles but not the table's oid.
     # Each column by a letter of its own, so the tag fits the cache's 64-character
-    # key with all of them (a `+` and one letter each, twenty-six in all: `W/"stress-` and a
-    # ten-digit oid, `+` and twenty-six letters, `-v20"`, 52 characters), in the order of the
+    # key with all of them (a `+` and one letter each, twenty-seven in all: `W/"stress-` and a
+    # ten-digit oid, `+` and twenty-seven letters, `-v20"`, 53 characters), in the order of the
     # column names.
     carried = "".join(ETAG_LETTERS[column] for column in sorted(optional))
     # And the table's edit generation (`core.stress_edits`), once it has had one: an edit
     # updates rows in place, which changes the tiles and not the oid, so without it a
     # browser's revalidation would be answered 304 for the old tile. `-e` and up to six
-    # digits makes the longest tag 60 characters, inside the cache's 64.
+    # digits makes the longest tag 61 characters, inside the cache's 64.
     edited = f"-e{generation}" if generation else ""
     return f'W/"stress-{oid}{"+" + carried if carried else ""}{edited}-v{FORMAT_VERSION}"'
 

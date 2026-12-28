@@ -14,6 +14,7 @@
  * - After a group's zoom, the focus goes to the first member's new marker.
  */
 import { movesList, ratedLines, textLines, type JunctionGroup, type JunctionItem } from "./intersectionMarkers.ts";
+import { t } from "./i18n.ts";
 
 /** What opened the card: a marker on the map, or a row of the summary's list. */
 export type CardOpener = "marker" | "list";
@@ -84,8 +85,7 @@ export function collapseCredits(element: CreditsElement | null): boolean {
 
 /**
  * What a junction's card holds: its title, the reason, where it is, a rated junction's movements, its cost and how
- * to avoid it. A rated junction says each movement that can be made there, this route's own
- * marked (the owner, 2026-11-15: "that should tell us how stressful the junction is"). A Mass Ride's
+ * to avoid it. A rated junction says this route's own movement, the others behind a fold (the owner, 2026-11-15: "that should tell us how stressful the junction is"). A Mass Ride's
  * junction with no major junction of the profile there has no cost line (junctionCorkText).
  */
 export function junctionCardBody(item: JunctionItem): HTMLDivElement {
@@ -101,8 +101,22 @@ export function junctionCardBody(item: JunctionItem): HTMLDivElement {
   };
   // What is crossed, then the control there: a line each.
   const reason = textLines(item.reason).map((text, i) => line(text, i === 1 ? "junction-card-control" : ""));
-  const moves = item.rated ? [movesList(ratedLines(item.rated))] : [];
   const cost = item.costText ? textLines(item.costText).map((text) => line(text, "junction-card-cost")) : [];
-  body.append(title, ...reason, line(item.where, "junction-card-where"), ...moves, ...cost, line("Drag the route away to avoid it.", "hint"));
+  // This route's own movement in view; the others, with the cost, on a tap (Stephen 2026-12-27: "Simplicity should be
+  // the default, unless people are intentionally going down the rabbit hole").
+  const rated = item.rated ? ratedLines(item.rated) : [];
+  const mine = rated.filter((move) => move.yours);
+  const others = rated.filter((move) => !move.yours);
+  let rest: HTMLElement[] = cost;
+  if (mine.length && others.length) {
+    const fold = document.createElement("details");
+    fold.className = "junction-card-more";
+    const summary = document.createElement("summary");
+    summary.textContent = cost.length ? t("Other moves and cost") : t("Other moves");
+    fold.append(summary, movesList(others), ...cost);
+    rest = [fold];
+  }
+  const moves = rated.length ? [movesList(mine.length ? mine : others)] : [];
+  body.append(title, ...reason, line(item.where, "junction-card-where"), ...moves, ...rest, line("Drag the route away to avoid it.", "hint"));
   return body;
 }

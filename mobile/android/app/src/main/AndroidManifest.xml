@@ -73,9 +73,15 @@
     </application>
 
     <!-- Send to Garmin (FilesPlugin.java) looks for Garmin Connect alone, to hand it the course directly
-         (Android 11+ shows an app only what it names here). -->
+         (Android 11+ shows an app only what it names here). The rest are bikeshare apps, opened from the button at
+         a dock (AppsPlugin.java, frontend/src/lib/bikeshareApps.ts). -->
     <queries>
         <package android:name="com.garmin.android.apps.connectmobile" />
+        <package android:name="pbsc.bikes" />
+        <package android:name="com.bewegen.richmond" />
+        <package android:name="com.bicycletransit.indego" />
+        <package android:name="com.kolonishare" />
+        <package android:name="com.movatic.userapp" />
     </queries>
 
     <!-- Permissions: the network for the site, the location for a ride, notifications (Android 13+)

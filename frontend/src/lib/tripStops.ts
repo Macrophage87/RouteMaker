@@ -70,6 +70,8 @@ export function firstTripOf(route: RouteResponse): RouteResponse {
 export interface StopsLeft {
   preset: PresetId;
   points: LonLat[];
+  /** The number of the stop it ends at, of the plan's; absent: the first. */
+  stop?: number;
 }
 
 /** The stops left once the first trip of `route` (planned through `points`) is ridden; null with none left. */

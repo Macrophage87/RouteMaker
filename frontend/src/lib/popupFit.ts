@@ -65,13 +65,16 @@ function holdHeight(element: HTMLElement, roomHeight: number) {
   body.scrollTop = scrolled;
 }
 
+/** Where a card's top may be, in pixels from the map's: below the top buttons (Menu, Go/Plan, Layers), which `padding` frames. */
+export const roomTop = (padding: { top: number }) => padding.top + 24;
+
 /** Pan `map` so the open card `element` is clear of the panel, held to the room there is where it is taller; `padding` is
  * the map's framing (App's framePadding). */
 export function fitPopup(map: PannableMap, element: HTMLElement, padding: { top: number; left: number; bottom: number; right: number }, instant: boolean) {
   const frame = map.getContainer().getBoundingClientRect();
-  // Below the top buttons (Menu, Go/Plan, Layers); a smaller margin than a route's framing above the panel, so a card
+  // A smaller margin than a route's framing above the panel, so a card
   // may cover the attribution.
-  const room = { top: padding.top + 24, left: Math.max(padding.left - 32, 8), right: frame.width - 8, bottom: frame.height - Math.max(padding.bottom - 60, 8) };
+  const room = { top: roomTop(padding), left: Math.max(padding.left - 32, 8), right: frame.width - 8, bottom: frame.height - Math.max(padding.bottom - 60, 8) };
   holdHeight(element, room.bottom - room.top);
   const rect = element.getBoundingClientRect();
   // Less room than the least a card is held to (larger text on a small phone): up beside the top buttons, not down under

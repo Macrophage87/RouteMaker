@@ -29,6 +29,7 @@ Contents:
 - [Backups](#backups)
 - [Restoring one](#restoring-one)
 - [Off-box copies of beta backups](#off-box-copies-of-beta-backups)
+- [The S3 copy of beta backups](#the-s3-copy-of-beta-backups)
 - [Restoring beta's database from a backup](#restoring-betas-database-from-a-backup)
 - [The rebuild's own budget](#the-rebuilds-own-budget)
 - [Variant extract writers](#variant-extract-writers)
@@ -303,6 +304,7 @@ declining every week with "grow the volume" as the only remedy.
 | --- | --- | --- |
 | Dated tile build directories | Whatever `current` and `previous` point at, the build a spot fixed `current` was copied from (about 9 GB more), plus the build of the run that is in progress | `pipeline.retention.prune_builds`, run by the rebuild task before the disk gate and again on its way out |
 | Database dumps | 7 (`BACKUP_KEEP`), and none older than 6½ days (`BACKUP_MAX_AGE`) except the newest, so deleted accounts leave them within the week the privacy page promises; plain `.dump` files from before encryption go once a newer `.dump.age` exists | `pipeline.retention.prune_backups`, run by the backup task every night, whether or not that night's dump succeeded |
+| The S3 copies of beta's dumps | 6 days, except the newest; the bucket's own rule deletes anything at 14 days | `scripts/beta/backup-s3.sh`, hourly ([The S3 copy](#the-s3-copy-of-beta-backups)) |
 | Pre-update dumps (`pre-<label>-<UTC instant>.dump`, plain) | 3 of each label (`RECEIVE_DATA_KEEP`, `RM_CD_KEEP`), and none older than 6½ days, newest included; the nightly sweep drops them at 6 days (`SNAPSHOT_MAX_AGE`), since it runs once a day and they are taken at any hour, so none passes a week | `scripts/beta/receive-data.sh` when it takes one; `pipeline.retention.prune_snapshots` nightly in `<DATA_ROOT>/backups`; `scripts/beta/auto-release.sh` on every pass in its own folder |
 | `scheduled_run` rows | 30 days, plus the newest row and the newest successful row per task | `core.runs.prune_run_rows`, run nightly |
 | Finished `procrastinate_jobs` and their events | 30 days | `core.runs.prune_job_rows`, run nightly |
@@ -2014,7 +2016,7 @@ Mountain Bike's trails need none: they are read through `segment_ride_geom_idx`.
 planned in as a GeoJSON polygon feature - `settings.COVERAGE_BBOX` with the joined areas'
 outlines, and each later area's box: what the route endpoint's validator enforces - with an hour's `Cache-Control`, limited
 to 60 a minute per address (`core.ratelimit.COVERAGE`). The map greys out
-everything outside it. Its `properties.ride_types` says where the bikeshare and transit
+the land outside it (`properties.beyond`, `routemaker.coverage.land_beyond`); open water stays water. Its `properties.ride_types` says where the bikeshare and transit
 ride types show (docs/DEVELOPMENT.md); a newly loaded timetable's stops count within the hour.
 `properties.atv_trails` is false while the Mountain Bike graph served is older than
 `core.routing.ATV_FIRST_BUILD`, and the answer is then kept 5 minutes, not an hour.
@@ -2726,9 +2728,11 @@ the stations and bus stops inside the map's view (`core.transit.map_stops`), eac
 `yes`, `no` (the agency bars bikes, or a station its rule leaves out: shown for walk + transit and
 for parking the bike; its card says "No bikes") or `unclear` (a bus agency that states no rule:
 taken as yes, its card says "Bike rule unclear"),
+and `street` where only lines that stop every few blocks call (half their gaps under 450 m,
+`STREET_GAP_M`, our default: SEPTA's trolleys, no other line of the feeds of 2026-12),
 which the map draws with its Rail stations switch (no switch of their own;
 `frontend/src/lib/transitStops.ts`, loaded on first use). Rail stations from zoom 10 (a box up to
-6 degrees each way), bus stops too from zoom 15 (up to 0.3 degrees; the map asks from 16); a wider box is a 400. Metro is
+6 degrees each way), the map drawing `street` ones from 14, named from 16; bus stops too from zoom 15 (up to 0.3 degrees; the map asks from 16); a wider box is a 400. Systems' stations within 30 m are one mark with all their colors. Metro is
 left out (the map draws it from `frontend/src/rail-data`), and the map leaves out any station within
 250 m of a Metro or Penn Line station it already draws. At most 2,000 stops an answer (`truncated`),
 rail first; the page asks for a box snapped to a grid (1 degree, 0.05 at bus zooms), cached an hour,
@@ -2756,7 +2760,8 @@ car (Thai, Vietnamese, Pashto).
 line the feed gives none takes one from systems.json `colors`, `colors_source`: the agency's page,
 or "our pick", as for PRT's inclines). Every rail line has one (the owner, 2026-12-20: "Each line
 should have a color"; a new rail line goes in tests/test_transit_systems.py `FEED_LINES`). The map
-draws such a station as a diamond of its lines' colours and its card with each line's chip; a bus
+draws such a station as a diamond of its lines' colours (a `street` stop as a trolley on a tile of
+them) and its card with each line's chip; a bus
 gets none. A station with none (an older schedule) is the green `OTHER_RAIL` diamond until the file
 is rebuilt. No track lines.
 
@@ -2902,9 +2907,12 @@ the card says the next arrivals, "live"; a line with none keeps its timetable ti
   - `WMATA_API_KEY`: Metrobus (the same key as above).
   - `SWIFTLY_API_KEY`: MDOT MTA's Light RailLink, Metro SubwayLink, LocalLink and Commuter Bus,
     and RTA Central Maryland (Swiftly's API key; its license asks for end-user terms, docs/SOURCES.md).
-  - `MTA_BUS_API_KEY`: New York's buses. `NJTRANSIT_USERNAME` and `NJTRANSIT_PASSWORD` (both, or
-    it is off): NJ TRANSIT. No system uses these three yet; the `live` blocks to add, New York's with
-    its area and NJ TRANSIT's once the owner's account is approved, are in docs/SOURCES.md.
+  - `NJTRANSIT_USERNAME` and `NJTRANSIT_PASSWORD` (both, or it is off; v0.54.0): NJ TRANSIT's trains,
+    Atlantic City Line and buses (its feeds have no River LINE). The buses' come on with the first
+    timetable built by v0.54.0: run `refresh_transit_schedule` after that deploy, or wait up to three
+    nights.
+  - `MTA_BUS_API_KEY`: New York's buses. No system uses it yet; the `live` block to add with their
+    area is in docs/SOURCES.md.
   A key is sent only in its feed's header, never in a log line or a page, nor in a URL, except to
   an agency that documents only an address parameter (`key_param`: the MTA's buses).
 - **NJ TRANSIT's token.** The name and password log in for a token that lasts about a day, shared by
@@ -3177,13 +3185,12 @@ for its age: after a week of failed nights it is the only backup there is, so it
 every night the worker logs a warning naming it, until a dump succeeds. The 26-hour
 `nightly_backup` alert is what has to be answered before that.
 
-Local only, and that is the gap to close next: the plan's S3 upload with SSE-KMS
-and 30-day remote retention is **not built**, so today every copy of the database
-sits on the same volume as the database. The nightly EBS snapshot of the data
-volume is what stands between this deployment and a lost host until that lands,
-and it is in the deployment actions below because nothing in this repository
-takes it. For the beta, the owner's PC now pulls a copy every night
-([Off-box copies of beta backups](#off-box-copies-of-beta-backups)).
+The task itself writes only to this host, on the same volume as the database. The beta
+has two copies elsewhere: one it sends to S3 ([The S3 copy of beta
+backups](#the-s3-copy-of-beta-backups)) and one the owner's PC pulls ([Off-box copies of
+beta backups](#off-box-copies-of-beta-backups)). Any other deployment has only the nightly
+EBS snapshot of the data volume, which is in the deployment actions below because nothing
+in this repository takes it.
 
 ## Restoring one
 
@@ -3491,6 +3498,55 @@ archive exists only inside a throwaway container. Every few months, and after a 
 
 Write the date and the three counts in your notes. No `RESTORED` in step 3 means the beta
 procedure below would fail too: find out why before you need it.
+
+## The S3 copy of beta backups
+
+**What:** every hour `scripts/beta/backup-s3.sh` looks at a private S3 bucket and, when the
+newest encrypted dump is not there, uploads it. So a copy leaves the server within the hour
+after the backup, whether or not the owner's PC is on (the owner, 2026-12-28). It is regular S3,
+not Glacier Deep Archive, which bills each file for at least 180 days and takes hours to give one
+back. Only `routemaker-*.dump.age` files travel, never the plain `pre-*.dump` ones.
+
+**How long:** the script deletes each copy once it is 6 days old by the time in its name, except
+the newest. It does this itself because S3's own expiry has [no guaranteed completion
+time](https://docs.aws.amazon.com/AmazonS3/latest/userguide/how-to-set-lifecycle-configuration-intro.html#lifecycle-action-delay)
+and the privacy page promises a week. The bucket's rule deletes at 14 days (our default), for the
+day the server itself is gone. So the server may delete there as well as upload: anyone who took
+over the server could erase the S3 copies, and the PC's copy is the one it cannot touch.
+
+**Setting it up.** The bucket is separate from the map builds', with public access blocked, no
+versioning (an old version would outlive its deletion) and the 14-day rule. The server's role gets
+`s3:ListBucket` on it, and `s3:PutObject` and `s3:DeleteObject` on `beta/*`; it cannot read a copy
+back. Then one line in `$RM_STATE/vars.sh` switches it on; without it the script does nothing:
+
+```sh
+export RM_BACKUP_BUCKET=<bucket> RM_BACKUP_REGION=<region>
+```
+
+`alert.sh install`, which every deploy re-runs, writes its timer (`routemaker-beta-backup-s3`, at
+:35 past each hour). Run it once by hand and it says what it did:
+
+```sh
+. "$HOME/routemaker-beta-state/vars.sh"; "$RM_SRC/scripts/beta/backup-s3.sh"
+```
+
+It uses only the server's role: a saved `aws login` or key there is ignored. It needs room in
+`$RM_STATE` for one dump and 3 GiB more, for a copy it removes when it ends.
+
+**Did it run?** The daily post ends its backup line with `copied to S3` or `NOT in S3`. A failed
+pass is tried again the next hour, its reason in `$RM_STATE/s3-backup-error`. `alert.sh watch` posts
+once the newest copy in S3 is over 36 h old, or passes have failed for 12 h in a row. A failure here
+never affects the backup itself.
+
+**Switching it off** (the lines out of `vars.sh`, or `alert.sh uninstall`) stops the deleting too, so
+empty the bucket's `beta/` by hand; else the last copies stay until the 14-day rule.
+
+**When S3 has worked and one copy from it has been test-restored**, `export RM_ALERT_PC_PULL=0`
+in `vars.sh` stops the alert for nights the PC missed its own copy. The PC still copies when it can.
+
+**Getting one back.** In the AWS console, S3, the bucket, `beta/`, choose a file and Download. Then
+[test-restore it](#test-restore-once-on-the-pc-beta-untouched) or [restore the
+beta](#restoring-betas-database-from-a-backup) with that file in place of the PC's copy.
 
 ## Restoring beta's database from a backup
 
@@ -4186,6 +4242,9 @@ at a time. The answers, the minted node ids and their order are the same as befo
 (`tests/test_border_batch.py`). With no state row in the table, which is the case on a fresh
 deployment, no vertex is in a state, so the stage logs a warning (`no state polygon in the
 jurisdiction table`) and inserts no border nodes, as it always did there.
+So `border_crossing` stays empty and no route changes for it, and the change report does not
+list it. If states are ever entered, bike ride types still send a zero charge
+(`presets._NO_STATE_CROSSING_PENALTY`), but Run and walking legs would pay Valhalla's default.
 
 ### What is kept
 
@@ -4527,7 +4586,7 @@ With Southwest Florida on:
 - `fetch_basemap.sh` and `import_photon.sh`, run with the same `RM_COVERAGE_AREAS`, take
   both boxes (the base map as one MultiPolygon region), and the place layers
   (`refresh_places.py`) keep points in either area.
-- The app reads the areas from GET /api/coverage: a grey mask with a hole for each area,
+- The app reads the areas from GET /api/coverage: a grey mask over the land outside them,
   and a map that pans over the rectangle around them.
 
 ## Joined areas: turning on Virginia
@@ -4554,7 +4613,7 @@ Bridge, Romney) and Maryland (Point Lookout) bring no roads in. The outline is c
 boxes less the home box: the clip's polygons must not overlap. No extract is added: the
 home area downloads Virginia's already. `COVERAGE_JOINED` is a classification checkpoint
 setting, so the first build with it starts fresh. With it on, the maps for no
-signal that need its squares are offered ("Maps for no signal").
+signal that need its squares are offered ("Fallback maps").
 `install_reference_data.py` (urban areas, setting) and `fetch_basemap.sh`,
 `import_photon.sh` and `refresh_places.py` are run with the same `RM_COVERAGE_AREAS`.
 Contour lines follow the same `RM_COVERAGE_AREAS` (`scripts/build_contours.py` reads each joined
@@ -4745,14 +4804,16 @@ Huntington).
 
 ## Joined areas: Pennsylvania to Maine
 
-Four areas (the owner, 2026-12-24), each off until its first map is built, turned on one after
-another, each with every one before it:
+Five areas (the owner, 2026-12-24), each off until its first map is built, turned on in this
+order, each with every one before it. The second and third share a build (the owner, 2026-12-27):
 
 1. `pennsylvania-south-jersey` (PA, NJ): Pennsylvania but Pittsburgh's nine counties and the
-   northeast, and South Jersey.
-2. `new-york-city` (NY, NJ): the city, Long Island, Westchester, Rockland, Putnam and North Jersey.
-3. `new-england` (CT, RI, MA, VT, NH, ME, NY): with Orange, Dutchess and Columbia Counties NY.
-4. `upstate-new-york` (NY, PA, NJ): with northeast Pennsylvania and Warren County NJ.
+   next area's, and South Jersey.
+2. `northern-pennsylvania` (PA, NJ): the 24 counties of the north-central and northeast (State
+   College, Williamsport, Scranton, Allentown, Easton), and Warren County NJ.
+3. `new-york-city` (NY, NJ): the city, Long Island, Westchester, Rockland, Putnam and North Jersey.
+4. `new-england` (CT, RI, MA, VT, NH, ME, NY): with Orange, Dutchess and Columbia Counties NY.
+5. `upstate-new-york` (NY): the rest of New York.
 
 They follow the three areas above, by name:
 `RM_COVERAGE_AREAS=dc-baltimore,virginia,western-md-pittsburgh,virginia-rest,west-virginia,maryland-delaware,pennsylvania-south-jersey`
@@ -4774,7 +4835,7 @@ PATCO's and 13 bus agencies' timetables come on with it, in the same refresh; al
 (docs/BETA-RUNBOOK.md, "Outbound hosts"). NJ TRANSIT's trains and buses come on with it too, from the
 files the owner has saved on the server ("Files saved by hand", above): put them there first.
 The refresh then prints `njt-rail`, `njt-atlantic-city-line` and `njt-river-line`, and `njt-bus` once
-the bus file is there. Its live times wait for the owner's account.
+the bus file is there. The live times of its trains and buses, not the River LINE, need the owner's account (`NJTRANSIT_USERNAME`, `NJTRANSIT_PASSWORD`; v0.54.0).
 
 **New York's own wilderness is not closed yet.** The state bars bikes in the Adirondacks' wilderness
 areas (6 NYCRR 196.7(b)) and manages the Catskills' the same way; `wilderness.geojson` holds only
@@ -4784,7 +4845,7 @@ Settle this before `upstate-new-york` goes on.
 
 ### Road data, Virginia to Maine
 
-The reference folder for all eleven areas (docs/SOURCES.md, "State road layers, Pennsylvania to
+The reference folder for every area (docs/SOURCES.md, "State road layers, Pennsylvania to
 Maine"). The nine new states' files are whole states, fetched 2026-12-24, so there is nothing to
 fetch per box. Measured on them that day; the older areas' files come on top.
 
@@ -5077,6 +5138,9 @@ wilderness area; it doesn't check the rest.
 - **National parks:** each park's own bicycle rule (`restricted_areas.NPS_PARK_RULES`); without one
   untagged dirt trails close.
 - **Wilderness:** `python3 scripts/build_wilderness.py`, then commit both files it writes.
+- **Ferries and open water:** `scripts/build_ferries.py` (from the area's extract, or Overpass), and
+  `scripts/areas/build_land.py` when `tests/test_coverage_areas.py` says the area reaches past the
+  land file; commit what they write.
 - **Contours and elevation:** `scripts/build_contours.py` ("Topo lines"); the rebuild fetches the
   router's elevation itself.
 - **Other files made per area:** base map, Photon, places, packs and state labels, as the "Joined
@@ -7326,7 +7390,8 @@ export reads; where no ratings are loaded there it is left out, and the export s
    <https://github.com/Macrophage87/RouteMaker/releases/new> (target `main`, "Set as the latest
    release" on, as for data-2026-11-11: GitHub's releases hold only the data downloads, so no app
    release is displaced; app versions are tags), paste README.md's first two sections as its
-   notes, and attach the three zips and the SHA256SUMS file. Each zip must stay under GitHub's
+   notes, and attach the three zips and the SHA256SUMS file. (The beta also zips and attaches
+   `scripts/rating_model`; by hand, do the same or leave it out.) Each zip must stay under GitHub's
    2 GiB limit per file.
 
 ## Ratings sets (numbered copies of the ratings)
@@ -8663,7 +8728,8 @@ ways up to 200 m (650 ft) (marked a join, `overview` 1, drawn from z12), joins a
 `pipeline.bike_network` joins the zoomed-out trails along the calmest streets and marks the
 minor trails between them (log line "trails joined up for the zoomed-out map"), links or
 hides the short bits of the network and marks the dead ends left to z14 ("bike network for
-the zoomed-out map (links, orphans, dead ends)"), and leaves stray bits under a mile out of
+the zoomed-out map (links, orphans, dead ends)"), tells that network's main ways from its short
+side paths, which the z7-11 tiles leave out ("main ways of the trail network (rows by zoom)"), and leaves stray bits under a mile out of
 the z10-11 tiles ("zoomed-out stray bits left out (rows by zoom)"); docs/DEVELOPMENT.md,
 the city ladder, has the rules. A class 3 way carries its corridor's name for the
 map's labels (`trail_name`; tile format 14). The class comes from two inputs:
@@ -8793,9 +8859,9 @@ The climbs file is not part of it: it reads the live table, `manage.py build_cli
 
 - Add a `check_operations` cron entry, or point an existing monitor at it.
 - **Schedule a nightly EBS snapshot of the data volume.** Nothing in this
-  repository takes one, and until the plan's S3 upload is built the nightly
-  `pg_dump` lives on the same volume as the database it dumps — so a lost
-  volume is a lost deployment, dumps included. The snapshot is also the only
+  repository takes one, and without [the S3 copy](#the-s3-copy-of-beta-backups)
+  the nightly `pg_dump` lives only on the same volume as the database it dumps, so a
+  lost volume is a lost deployment, dumps included. The snapshot is also the only
   thing that covers the tiles, the certificates and the collected assets, none
   of which are in any dump. "Restoring one" above is the database half;
   restoring the volume is the host's own procedure.
@@ -9928,6 +9994,14 @@ disused railway's) within 33 ft (10 m) along such walkways. It gets `rm:platform
 remap writes `bicycle=dismount`, it is no facility, the map does not draw it, and the route
 says to walk the bike. The rebuild log's facility line counts them ("walkways at rail
 platforms walked").
+
+**Ferry docks (v0.54.0, with the next map update).** A ferry that OSM tags for bicycles
+(`bicycle=yes`, `designated`, `permissive` or `dismount`) often reaches the street only by a footway
+with no bicycle tag, which is closed. `station_links.dock_links` walks the footways from each end of
+such a ferry to the nearest bicycle-open way, at most 820 ft (250 m; the stations'
+default), as it does a station's (`rm:walk_link`); one already ridden stays ridden. Only a footway
+joined to the ferry's end counts, so a landing OSM joins to nothing (Reedville's) needs an OSM
+edit. The rebuild log counts them ("footways walked from ferry landings").
 
 **Trailhead parking aisles (v0.12.5, with the next map update).** Valhalla makes every
 parking aisle destination-only (a 600 s penalty to enter), so a trail that starts in a
@@ -11280,7 +11354,8 @@ and `KNOWN_OPERATORS` (`frontend/src/lib/bikeshareDocks.ts`), and list those lef
 
 Every bikeshare comes with its app's button at the dock (the owner, 2026-12-27: "Add in each time we add a
 bikeshare"). Add the app its own page tells riders to get to `frontend/src/lib/bikeshareApps.ts` and to
-docs/SOURCES.md, "Apps at the dock"; `bikeshareApps.test.ts` fails without it. For a system with no app,
+docs/SOURCES.md, "Apps at the dock", and its Android package to `<queries>` in
+`mobile/android/app/src/main/AndroidManifest.xml`; `bikeshareApps.test.ts` fails without them. For a system with no app,
 or none we can be sure of, set `live_map` in `KNOWN_OPERATORS` to its own map page: the button then says "Live map".
 
 An e-bike may end outside a dock only on a system whose own rules allow it: `Operator.outside_docks`
@@ -12323,6 +12398,12 @@ the panel's facts and what its Why line says now (`noteless-ratings.jsonl.gz`, c
 `out/`. A failure is a warning. By hand: `./manage.py noteless_ratings --out <folder>`
 (`--pbf <extract>` adds the ways' names).
 
+### The rated streets from the box
+
+Every run also sends `out/rated-roads.jsonl.gz` (`rating_export --rated`): the streets our AI raters have rated on
+this map, with their facts and levels, for the rating model to learn from. A failure is a warning. What to do with it:
+docs/stress/rating-model.md, "Improve it after each map build".
+
 ### The change report from the box
 
 Every run writes `out/change-report.html`: the old map against the new one in one file, to read on
@@ -12793,8 +12874,8 @@ Python 3.11 or later, standard library only.
     It drafts `traffic_signals=blinker` for every OSM signal node within 40 m (skipping ones
     already blinkers) and writes `<date>-owner-<slug>.json`, an owner flashing-signal file for
     our map, unless a checked-in owner row already lies within 80 m (it says so instead): load it with `load_flashing_signals` (dry run, then `--confirm`) for an immediate
-    fix, and commit it to `fixtures/flashing-signals/`. Our map does not read OSM's
-    `blinker` tag, so the row is what changes our routing.
+    fix, and commit it to `fixtures/flashing-signals/`. Our routing does not read OSM's
+    `blinker` tag (only the junction raters' records do), so the row is what changes our routing.
   - A working signal OSM lacks: `draft-signal --name ... --place ... --lat ... --lon ... --out ...`
     drafts `highway=traffic_signals` on the nearest junction node within 25 m, where streets
     really meet (not where one street's way is split end to end); a dual carriageway meets a
@@ -12880,7 +12961,7 @@ the signal returns, the server plans it again.
 - Privacy: the request carries the route's line only; nothing about the rider is logged or
   kept, and the phone keeps the network in memory for the ride only.
 
-### Maps for no signal (v0.52.0; region packs from v0.27.0)
+### Fallback maps ("Map for no signal" until v0.54.0)
 
 The optional download beside each ride's mile-wide network. Since v0.52.0 the whole network is cut
 into **squares** of a quarter degree (`SQUARE_DEG`: about 17 miles tall and 13 wide at Washington)
@@ -12944,6 +13025,12 @@ until that deployment's next map.
   nothing and keeps what it has. From a v 1 manifest it lists `packs` as before, each with its
   `area`, and no `maps`. 503 `not_built` before the first build. 30 a minute per client (our
   default).
+- **Docks and stops** (v0.54.0) come apart from the map files, so they need no rebuild:
+  `GET /api/offline/places?square=-309_155` (`core.offline_places`) answers one square's bikeshare
+  docks and transit stops, places only, with no bike counts or times. It reads the same copies as the
+  map's layers (Metro left out, as there). `docks` or `stops` is `null` where a feed or the schedule
+  cannot be read, never a short list, and is then cached 1 minute instead of a day. 240 a minute per
+  client (our default: the largest map has 209 squares).
 - **Served** by the web server, never an api worker:
   `/offline-packs/packs-<build id>/sq-<x>_<y>.json.gz` and the older `<region>.json.gz`, never the
   manifest, same-site only, kept a day. Compose's Caddy mounts `${DATA_ROOT}/tiles` read-only at
@@ -12974,7 +13061,7 @@ until that deployment's next map.
    corridor has holes.
 
 - **On the phone** (`frontend/src/lib/regionPack.ts`, `RegionPackSetting.tsx`,
-  `RegionPackDialog.tsx`, `RegionPackMap.tsx`): Settings > Riding, "Map for no signal", one line
+  `RegionPackDialog.tsx`, `RegionPackMap.tsx`): Settings > Riding, "Fallback map", one line
   saying what is on the phone and Manage, which opens a popout whose map is the picker (the owner,
   2026-12-25: "See what you can do to make the UI for selecting these intuitive"). It opens with the
   area round the rider's spot picked: outlined, its size and its one button (Download, Update or
@@ -12992,8 +13079,9 @@ until that deployment's next map.
   them: only for 10 miles or more (`ROUTE_OFFER_MIN_MILES`), and never again once closed on
   three routes with none added (`ROUTE_OFFER_CLOSES`); both our defaults.
 - **Along your rides** (`lib/ridePool.ts`, `useRideMaps.ts`): one kept map of the squares added for
-  planned rides, by that offer or, with "Add maps for rides I plan" on (off by default), by itself on
-  Wi-Fi after 15 seconds on screen or on Start or Save. Over its limit (100 MB, 250 MB, 500 MB or
+  planned rides, by that offer or, with Settings' "Download maps on Wi-Fi" on (off by default), by itself on
+  Wi-Fi after 15 seconds on screen or on Start or Save. The same switch adds the map round the rider
+  (`keepNear`: what a plan there would open), as it is turned on and about twice a day. Over its limit (100 MB, 250 MB, 500 MB or
   1 GB; 250 by default) the squares used least recently are deleted: used is added, started, or opened
   with no signal. A square a map downloaded by hand has too, or one still to finish, neither counts
   nor goes. A download cut short adds what came. Every line a ride takes is held until the ride ends.
@@ -13010,7 +13098,7 @@ until that deployment's next map.
   rebuilt), and the packs standing for an old one, are downloaded by themselves on Wi-Fi or
   ethernet, or on a computer whose browser does not say (`packUpdateWay`). On mobile data, a
   data saver, or a phone that does not say (an iPhone: Safari has no `navigator.connection`),
-  only the list is fetched, and Go and Plan's first screen says "Map for no signal is out of
+  only the list is fetched, and Go and Plan's first screen says "Fallback map is out of
   date" with Update (its size) and Close (`RegionPackNotice.tsx`; never in a ride). Close
   hides it until the next build id; a check that only asked is not counted, so Wi-Fi then
   updates at once, and the list is asked again at most hourly. **After deploying
@@ -13019,8 +13107,8 @@ until that deployment's next map.
   area until the next map swap; on beta the packs come with the next shipped map. A
   pack kept by v0.27.0 (one only, under the key `pack`) is still read, until it is replaced
   or deleted.
-- **In a ride**: when a re-plan fails for no signal, the way back is looked for first on the
-  ride's own mile-wide network, then, only if that finds none, on the kept maps for no signal: the
+- **In a ride**: when a re-plan fails for no signal or the planner is out (`lib/plannerOut.ts`), the way back is looked for first on the
+  ride's own mile-wide network, then, only if that finds none, on the kept fallback maps: the
   squares within 10 miles of the rider and the route ahead, whichever maps they came from (within
   5 where those are over 35 MB, then the nearest up to it), or a whole pack kept from before (by
   the areas last listed; else the only one kept). Where they give no way, more of the kept squares
@@ -13056,6 +13144,10 @@ reaches the map until the owner loads the exported files. Each command's module 
    `--unrated` leaves out junctions that already have a rating; `--states-pbf` (the unclipped
    merged extract) gives each junction its state, else only its area. It writes
    `items.jsonl.gz` and `junction-nodes.tsv`. County is not written (no county boundaries here).
+   A signal on a road's approach within 30 m counts as the junction's unless another junction
+   has the better claim or it could be either's, a light OSM tags `traffic_signals=blinker` is written as a flashing
+   beacon and not a signal, and roads at different levels are not joined by the ramps between
+   them (`routemaker.junction_items`).
 
 2. **Rank them:**
 

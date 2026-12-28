@@ -67,3 +67,24 @@ test("a walk along a line that crosses itself, its place on it jumping ahead, st
     assert.ok(state.walking, `ended after ${s} s`);
   }
 });
+
+test("at the dock, no bike yet: to take one is said, and no turn of the ride till the rider leaves it", () => {
+  const route = bikeshareRoute();
+  const [first] = route.description!;
+  route.description = [{ ...first, to_m: 40 }, { ...first, from_m: 40, street: "B Street", turn: "left", text: "B Street" }] as typeof route.description;
+  const trip = rideTripOf(route, [at(0, -80), at(2000, -300)])!;
+  const model = rideModel(route);
+  let state = tripRideStart(trip);
+  const said: string[] = [];
+  const go = (point: LonLat, s: number) => {
+    const out = tripStep(model, trip, state, { point, accuracyM: 6, speedMs: null, headingDeg: null, at: s * 1000 }, "full");
+    state = out.state;
+    said.push(...out.notes, ...out.events.map((e) => e.spoken));
+  };
+  for (let s = 0; s <= 60; s += 1) go(at(0, -80 + Math.min(80, s * 1.4)), s);
+  for (let s = 61; s <= 120; s += 1) go(at((s % 3) * 2), s);
+  assert.ok(state.atDock);
+  assert.match(said.at(-1)!, /[Tt]ake a/, said.join(" | "));
+  for (let s = 121; s <= 130; s += 1) go(at((s - 120) * 4), s);
+  assert.match(said.at(-1)!, /B Street/, said.join(" | "));
+});

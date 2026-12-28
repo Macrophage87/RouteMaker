@@ -12,6 +12,7 @@ import {
   offersAssist,
   stressMax,
   HILLS_MAX,
+  hillsAtGrade,
   HILLS_MIN,
   STARTS,
   STRESS_MAX,
@@ -39,10 +40,10 @@ test("every ride type has a start for both sliders, inside their ranges", () => 
 
 test("the starts say what the owner said", () => {
   // Default more stress-averse than Group Ride, Mass Ride at the direct end,
-  // Default's hills at the detent (fastest), Cargo well toward avoid.
+  // Default's hills at 6% (Stephen, 2026-12-28: "6 feels more accurate"), Cargo further toward avoid.
   assert.ok(STARTS.default.stress > STARTS["group-ride"].stress);
   assert.equal(STARTS["mass-ride"].stress, STRESS_MIN);
-  assert.equal(STARTS.default.hills, 0);
+  assert.equal(STARTS.default.hills, hillsAtGrade(6));
   assert.ok(STARTS.cargo.hills < STARTS.default.hills);
 });
 
@@ -90,7 +91,7 @@ test("a link without dials opens at the ride type's start, and junk is ignored",
 });
 
 test("the request carries the dials, and the ride time only when chosen", () => {
-  assert.deepEqual(dialFields(startDials("default")), { stress: STARTS.default.stress, hills: 0 });
+  assert.deepEqual(dialFields(startDials("default")), { stress: STARTS.default.stress, hills: -29 });
   assert.deepEqual(dialFields({ stress: 10, hills: -20, when: "weekend", carrying: "people", assist: true }), {
     stress: 10,
     hills: -20,

@@ -25,7 +25,7 @@ test("with a route drawn on a phone, the points and the ride are one folded card
   assert.ok(page.button("How the ride ends: Loop"));
   assert.equal(page.all("radio").length, 0);
   assert.equal(page.button(/^Ride type: /).textContent, "Ride type: Everyday");
-  assert.equal(page.button(/^Ride settings: /).firstChild!.textContent!.startsWith("Ride settings: Now, hills 8%"), true);
+  assert.equal(page.button(/^Ride settings: /).firstChild!.textContent!.startsWith("Ride settings: Now, hills 6%"), true);
   await click(points);
   assert.equal(points.getAttribute("aria-expanded"), "true");
   assert.ok(shown(body(page)));

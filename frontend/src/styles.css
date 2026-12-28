@@ -375,17 +375,56 @@ button[aria-busy="true"] {
   cursor: progress;
 }
 
-button.link,
 .panel-toggle {
   background: transparent;
   color: var(--accent);
-  border-color: transparent;
+  border-color: var(--border);
   padding: 2px 6px;
+  display: none;
 }
 
-.panel-toggle {
-  border-color: var(--border);
-  display: none;
+/* A quiet button, for an action beside words or one of many in a list. Never blue or underlined: riders read that as
+   a link to another site (the owner, 2026-12-27; docs/RELEASING.md "Buttons and links"). Its outline is drawn 5 px
+   inside a 44 px target, so a row of them stays light. */
+button.link,
+a.link {
+  position: relative;
+  min-height: 44px;
+  box-sizing: border-box;
+  padding: 9px 10px;
+  background: transparent;
+  color: var(--text);
+  border-color: transparent;
+}
+
+/* An action that leaves and comes back (Connect Garmin) is a link in the page's code, drawn the same. */
+a.link {
+  display: inline-block;
+  text-decoration: none;
+}
+
+button.link::before,
+a.link::before {
+  content: "";
+  position: absolute;
+  inset: 4px 0;
+  border: 1px solid var(--swatch-border);
+  border-radius: 6px;
+  pointer-events: none;
+}
+
+:is(.notice, .note-line) button.link {
+  color: inherit;
+}
+
+:is(.notice, .note-line) button.link::before,
+.ride-alert-banner .call-911::before {
+  border-color: currentColor;
+}
+
+/* An X, a saved route's name and a trip's "more" with its arrow: a list row or an icon, no outline. */
+button:is(.ride-consent-close, .my-route-open, .load-route-more)::before {
+  content: none;
 }
 
 a {
@@ -438,6 +477,17 @@ a {
   list-style: none;
   padding: 0;
   margin: 0 0 6px;
+}
+
+/* A long run of via points, folded (lib/pointsList.ts). */
+.points-fold > details {
+  flex: 1 1 100%;
+}
+
+.points-fold summary {
+  min-height: 44px;
+  align-content: center;
+  cursor: pointer;
 }
 
 /* At a large text size the place, then Remove, go on a line of their own rather than off the screen. */
@@ -2274,25 +2324,8 @@ dialog.go-spot {
   gap: 8px;
 }
 
-.road-info-body a.road-info-button {
-  display: inline-flex;
-  align-items: center;
-  min-height: 44px;
-  box-sizing: border-box;
-  padding: 6px 14px;
-  border: 1px solid var(--swatch-border);
-  border-radius: 6px;
-  color: var(--text);
-  text-decoration: none;
-  font-weight: 600;
-}
-
-.road-info-body a.road-info-button:hover {
-  text-decoration: underline;
-}
-
 /* Change LTS (OWNER-DECISIONS 441m) is a button, drawn as the links beside it. */
-.road-info-body button.road-info-button {
+.road-info-body .road-info-button {
   display: inline-flex;
   align-items: center;
   min-height: 44px;
@@ -2302,11 +2335,16 @@ dialog.go-spot {
   border-radius: 6px;
   background: transparent;
   color: var(--text);
+  text-decoration: none;
   font-weight: 600;
 }
 
-.road-info-body button.road-info-button:hover {
-  text-decoration: underline;
+.road-info-body .road-info-button:hover {
+  background: var(--bg-soft);
+}
+
+.road-info-more-list {
+  margin-top: 8px;
 }
 
 /* The stress editor (StressEditor.tsx), in the road panel in place of the action row: one
@@ -2696,11 +2734,6 @@ dialog.go-spot {
   margin: 10px 0 0;
 }
 
-.road-info-credit-short {
-  margin: 8px 0 0;
-  font-size: 0.8125rem;
-}
-
 .road-info-body a {
   color: var(--accent);
   text-decoration: underline;
@@ -2830,6 +2863,11 @@ ul.station-links {
   list-style: none;
   margin: 6px 0 0;
   padding: 0;
+}
+.junction-card-more > summary {
+  min-height: 44px;
+  padding: 12px 0;
+  cursor: pointer;
 }
 /* A movement to a row: its name, its level, its wait. */
 .junction-card-moves li {
@@ -3336,7 +3374,6 @@ dialog.weight-dialog h2 {
   min-height: 44px;
 }
 
-.panel button.link,
 .panel .toggle {
   min-height: 44px;
 }
@@ -3373,11 +3410,6 @@ button.secondary,
 
 .more-tips {
   margin-top: 4px;
-}
-
-.tips-toggle {
-  padding: 0 4px;
-  text-decoration: underline;
 }
 
 .tips-body[hidden] {
@@ -3714,7 +3746,7 @@ details.zoom-notes {
 .bar-button[aria-current="true"] {
   color: var(--accent);
   font-weight: 700;
-  text-decoration: underline;
+  box-shadow: inset 0 3px 0 var(--accent);
 }
 
 /* A sheet: Back and a heading over its content */
@@ -3845,6 +3877,15 @@ dialog.popup-sheet:modal > .sheet-header .popup-close {
   .panel .bar-button,
   .panel .ride-line-button {
     border: 1px solid ButtonText;
+  }
+
+  .panel .bar-button[aria-current="true"] {
+    border-top-width: 4px;
+  }
+
+  /* A quiet button's own border shows here: one outline, not two. */
+  button.link::before {
+    content: none;
   }
 }
 
@@ -4329,11 +4370,9 @@ dialog.popup-sheet:modal > .sheet-header .popup-close {
 .pc-key-fold > summary,
 .pc-table-fold > summary {
   min-height: 44px;
-  display: flex;
-  align-items: center;
+  align-content: center;
   cursor: pointer;
   font-size: 13px;
-  color: var(--accent);
 }
 
 /* No scroll box of its own: a scrolling region would need a tab stop, so the cells wrap instead. */
@@ -5531,6 +5570,15 @@ dialog.plan-ride-settings h2:focus {
 .ride-settings-dialog .contrast-row .switch {
   width: 100%;
 }
+.ride-settings-dialog .ride-topo {
+  margin-bottom: 8px;
+}
+.ride-settings-dialog .ride-topo .switch {
+  min-height: 44px;
+}
+.ride-settings-dialog .ride-topo .hint {
+  margin: 4px 0 0;
+}
 
 /* Larger than the panel's buttons, at every text size (the owner, 2026-10-20: "End ride and road closed could have larger font in general"). */
 .ride .ride-road-closed,
@@ -5777,7 +5825,6 @@ dialog.plan-ride-settings h2:focus {
   font-size: 16pt;
   min-height: 48px;
   text-align: start;
-  padding-inline: 0;
 }
 
 .ride-summary-felt h3 {
@@ -5875,10 +5922,9 @@ dialog.plan-ride-settings h2:focus {
   font-size: max(16pt, 1.375rem);
 }
 
-/* Keep riding (Undo before): a text link beside a filled Done (the UI review, 2026-10-28). */
+/* Keep riding (Undo before): a quiet button beside a filled Done (the UI review, 2026-10-28). */
 .ride-summary-actions .ride-summary-keep {
   flex: none;
-  text-decoration: underline;
 }
 
 /* Where, how far and how long, first (the UI review, 2026-10-28). */
@@ -6035,6 +6081,12 @@ dialog.plan-ride-settings h2:focus {
   font-weight: 700;
 }
 
+/* One line's badge and where it goes, side by side: the way wraps beside it, not under it. */
+.ride .boarding-trains .boarding-toward {
+  flex: 1 1 6em;
+  min-width: 0;
+}
+
 .ride .line-badge {
   display: inline-block;
   padding: 0 0.4em;
@@ -6125,6 +6177,11 @@ dialog.plan-ride-settings h2:focus {
   min-height: 3.75rem;
 }
 
+/* At the bike's dock the card changes with no turn: no slot kept under it. */
+.ride .cue-next.cue-dock .cue-text.cue-text-side {
+  min-height: 0;
+}
+
 .ride .cue-next .cue-text.cue-text-side > [aria-hidden],
 .ride .cue-next .cue-more.cue-more-side {
   display: block;
@@ -6161,6 +6218,19 @@ dialog.plan-ride-settings h2:focus {
 
 .cue-sheet-list li.cue-sheet-next {
   font-size: max(24px, 1.2em);
+  font-weight: 700;
+}
+
+/* The route ridden is the phone's own (lib/plannerOut.ts): there for as long as it is so. */
+.ride-fallback {
+  margin: 4px 0 2px;
+  padding: 1px 8px;
+  width: fit-content;
+  border: 2px solid var(--border);
+  border-radius: 8px;
+  background: var(--notice-bg);
+  color: var(--notice-text);
+  font-size: 1rem;
   font-weight: 700;
 }
 
@@ -6415,12 +6485,6 @@ dialog.plan-ride-settings h2:focus {
   margin: 0;
 }
 
-.ride .wake-note .wake-how {
-  min-height: 44px;
-  padding: 0 8px;
-  text-decoration: underline;
-}
-
 .wake-steps[hidden] {
   display: none;
 }
@@ -6443,13 +6507,8 @@ dialog.plan-ride-settings h2:focus {
 .ride-menu .detour-picked {
   display: flex;
   align-items: center;
-  gap: 4px;
+  gap: 8px;
   margin: 6px 0 0;
-}
-
-.ride-menu .detour-picked button {
-  min-height: 44px;
-  text-decoration: underline;
 }
 
 /*
@@ -6673,6 +6732,23 @@ dialog.plan-ride-settings h2:focus {
   white-space: nowrap;
 }
 
+/* "To Union Station MARC: 0.3 mi, 2 min · 3:58 PM" on one line: a long name gives way, never the figures. */
+.ride-togo .ride-togo-named {
+  flex-wrap: nowrap;
+  max-width: 100%;
+}
+
+.ride-togo-named dd {
+  flex: none;
+}
+
+.ride-togo-named dt {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
 /* "Next: {stop}" on one line too: a long stop name ends in "…" inside the card, not past its side. */
 .ride-large .ride-togo .ride-togo-next {
   min-width: 0;
@@ -6787,9 +6863,6 @@ dialog.plan-ride-settings h2:focus {
 .transit h3 {
   margin: 0 0 6px;
   font-size: 1rem;
-}
-.transit-total {
-  margin: 0 0 4px;
 }
 .transit-steps {
   margin: 8px 0;
@@ -7796,7 +7869,6 @@ details.fold > summary .icon {
 /* A note's one button (the calmer route's Use it): a full touch target. */
 .note-action {
   min-width: 44px;
-  min-height: 44px;
 }
 
 /* Weather along the route (lib/weather.ts): the whole line wraps, so the NWS link is never cut off. */
@@ -8074,6 +8146,15 @@ details.fold > summary .icon {
   border-color: var(--accent);
 }
 
+.map-view:first-child {
+  grid-column: 1 / -1;
+}
+
+.map-view small {
+  display: block;
+  font-weight: 400;
+}
+
 .map-view .icon {
   flex: none;
 }
@@ -8290,8 +8371,8 @@ details.fold > summary .icon {
   opacity: 0.85;
 }
 
-/* Go's climb figure, a button that looks like the figure (P3): a dotted underline says it can be pressed, and its
-   44 px target overlaps the lines above and below rather than spacing them out. */
+/* Go's climb figure, a button (P3): a thin outline round the figure says it can be pressed, and its 44 px target
+   overlaps the lines above and below rather than spacing them out. */
 .panel .go-climb,
 .go-climb {
   display: inline-flex;
@@ -8299,14 +8380,22 @@ details.fold > summary .icon {
   gap: 4px;
   min-height: 44px;
   margin: -10px 0;
-  padding: 0 2px;
+  position: relative;
+  padding: 0 6px;
   background: none;
   border: 0;
   border-radius: 6px;
   color: inherit;
   font: inherit;
-  text-decoration: underline dotted;
-  text-underline-offset: 4px;
+}
+
+.go-climb::before {
+  content: "";
+  position: absolute;
+  inset: 8px 0;
+  border: 1px solid var(--swatch-border);
+  border-radius: 6px;
+  pointer-events: none;
 }
 
 /*
@@ -8389,7 +8478,8 @@ details.fold > summary .icon {
   white-space: nowrap;
 }
 
-/* Short of room, each button a pill: its icon, then its word, 44 px high, right-aligned in the column. */
+/* Short of room, and always in More (a column short enough to leave the next stop in view), each button a pill: its icon, then its word, 44 px high, right-aligned in the column. */
+.ride .ride-more-bubbles .ride-round,
 .ride .ride-rail-pill .ride-round,
 .ride .ride-rail-pill .ride-311-button {
   width: auto;
@@ -8403,6 +8493,7 @@ details.fold > summary .icon {
   border-radius: 22px;
 }
 
+.ride .ride-more-bubbles .ride-word,
 .ride .ride-rail-pill .ride-word {
   position: static;
   transform: none;
@@ -8426,14 +8517,9 @@ details.fold > summary .icon {
 
 .ride-rail-icons .ride-more-bubbles {
   right: calc(100% + 12px);
-  gap: 12px;
 }
 
-.ride-rail-icons.ride-rail-pill .ride-more-bubbles {
-  right: calc(100% + 8px);
-  gap: 6px;
-}
-
+.ride .ride-rail-icons .ride-more-bubbles .ride-round,
 .ride .ride-rail-icons.ride-rail-pill .ride-round,
 .ride .ride-rail-icons.ride-rail-pill .ride-311-button {
   width: 44px;
@@ -8466,15 +8552,13 @@ details.fold > summary .icon {
   bottom: 0;
   display: flex;
   flex-direction: column-reverse;
-  align-items: center;
-  gap: 24px;
+  align-items: flex-end;
+  gap: 6px;
   width: max-content;
 }
 
 .ride-rail-pill .ride-more-bubbles {
   right: calc(100% + 10px);
-  align-items: flex-end;
-  gap: 6px;
 }
 
 .ride-more-bubbles[hidden] {
@@ -8809,8 +8893,7 @@ details.fold > summary .icon {
   margin: 0 0 6px;
 }
 
-/* The road panel's "Suggest a change…": the ways to suggest, shown under it. */
-.road-info-suggest[hidden],
+/* The road panel's six 311 problems, shown under Log for 311. */
 .road-info-311[hidden] {
   display: none;
 }
@@ -8836,10 +8919,6 @@ details.fold > summary .icon {
   height: auto;
   padding: 0 9px;
   gap: 5px;
-}
-
-.panel .section-tools .tips-toggle {
-  text-decoration: none;
 }
 
 .ride-line-summary {
@@ -10357,6 +10436,12 @@ details.fold > summary .icon {
   padding-top: 8px;
   border-top: 1px solid var(--swatch-border);
 }
+/* A park notice in a list: its title, opening its text. */
+.closure-card-list summary {
+  min-height: 44px;
+  padding: 10px 0;
+  cursor: pointer;
+}
 .closure-notices-heading {
   font-size: 1rem;
   margin: 12px 0 4px;
@@ -10405,6 +10490,15 @@ summary.closure-notices-heading {
   justify-content: center;
   min-width: 44px;
   padding: 0 4px;
+}
+/* A bikeshare's app (app/bikeshareCard.ts): a link drawn as the primary button. */
+.place-card-actions a.card-button {
+  padding: 0 14px;
+  border-radius: 8px;
+  background: var(--accent);
+  color: var(--accent-text);
+  font-weight: 700;
+  text-decoration: none;
 }
 .bikeshare-operator .toggle {
   display: flex;
@@ -10720,10 +10814,6 @@ summary.closure-notices-heading {
 .points li.point-editing > .point-editor {
   flex: 1;
   min-width: 0;
-}
-
-.point-editor .point-cancel {
-  min-height: 44px;
 }
 
 .plan-route .route-button {
@@ -11972,7 +12062,6 @@ summary.closure-notices-heading {
 .panel .go-stop-row .go-add-stop-open {
   flex: 1 0 auto;
   justify-content: center;
-  padding: 0 4px;
   white-space: nowrap;
 }
 
@@ -12390,20 +12479,18 @@ span.route-sketch {
   flex: none;
   min-height: 44px;
   font-weight: 700;
-  color: inherit;
-  text-decoration: underline;
 }
 .load-route-archived {
   display: block;
-  min-height: 44px;
   margin-top: 8px;
-  text-decoration: underline;
 }
 
 /* Saved routes in Save & load: the name with More beside it, its line under; GPX, Rename, Versions and Delete behind More. */
 .my-route-open {
+  color: var(--text);
   font-weight: 700;
   text-align: left;
+  text-decoration: none;
 }
 .my-route-more {
   order: 1;
@@ -12588,11 +12675,6 @@ span.route-sketch {
   font-size: 1rem;
   padding: 8px;
 }
-/* "+ Details" (v0.40.0): a gloved thumb's 44 px, not the link's text height. */
-.stop-details-more {
-  min-height: 44px;
-}
-
 /* Restarting part way (2026-10-24): one stop a row, big enough to tick on the bike; the list scrolls past a screenful. */
 .restart-stops {
   list-style: none;
@@ -12681,6 +12763,11 @@ span.route-sketch {
 }
 .maplibregl-popup-content:has(> .card-held)::before {
   content: none;
+}
+/* A held list scrolls as one with its card, not inside it. */
+.card-held > .closure-card-list {
+  max-height: none;
+  overflow: visible;
 }
 .card-held > .station-actions {
   position: sticky;
@@ -12799,7 +12886,7 @@ span.route-sketch {
   white-space: nowrap;
 }
 .go-favorite-unset {
-  color: var(--accent);
+  border: 1px solid var(--swatch-border);
 }
 .go-favorites-actions {
   margin-top: 8px;
@@ -12825,6 +12912,22 @@ span.route-sketch {
   width: 100%;
   min-height: 48px;
   font-weight: 700;
+}
+
+/* The ride after a train (Ride the rest), one full-width press. */
+.ride .ride-rest button {
+  flex: 1;
+  min-height: 48px;
+  font-size: 1.25rem;
+  font-weight: 700;
+}
+
+/* "Get off here", till the rider is off: first on the card, and marked off from what comes after it. */
+.ride .ride-get-off {
+  font-weight: 700;
+  margin-bottom: 6px;
+  padding-bottom: 6px;
+  border-bottom: 2px solid currentColor;
 }
 
 /* A share bike's dock: its app, not working, got the bike (RideDockActions.tsx): one row of even buttons, wrapping where a
@@ -12860,6 +12963,108 @@ span.route-sketch {
   border-radius: 8px;
   color: #ffffff;
   text-decoration: none;
+}
+
+/* A small phone in Large text: at a dock the card takes more of the screen, so its buttons are whole in a long language too. */
+@media (max-width: 22.5em) {
+  .ride-large .cue-card:has(> .ride-dock-actions) {
+    height: 60%;
+  }
+}
+
+/* A short one too, but in a simulated ride, whose row at the foot leaves the side buttons no room below a taller card. */
+@media (max-width: 27em) and (max-height: 37.5em) {
+  .ride-large:not(:has(.sim-bar)) .cue-card:has(> .ride-dock-actions) {
+    height: 60%;
+  }
+}
+
+/* A phone on its side: the half screen the card has is low and wide, so what is to press or to wait for goes beside the
+   words, not under the fold. The side buttons lie over the card's right end, kept clear. */
+@media (max-height: 30em) and (min-width: 35em) {
+  .ride .cue-card:has(> .boarding, > .onboard, > .ride-dock-actions) {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    /* The last row takes what the second column has over: the words in the first stay together. */
+    grid-template-rows: repeat(8, auto) 1fr;
+    align-items: start;
+    column-gap: 16px;
+    padding-right: 118px;
+  }
+
+  .ride .cue-card:has(> .boarding, > .onboard, > .ride-dock-actions) > * {
+    grid-column: 1;
+  }
+
+  .ride .cue-card:has(> .boarding, > .onboard, > .ride-dock-actions) > .ride-top {
+    grid-column: 1 / -1;
+    margin-right: -118px;
+  }
+
+  .ride .cue-card > .ride-top ~ .boarding,
+  .ride .cue-card > .ride-top ~ .ride-dock-actions {
+    grid-column: 2;
+    grid-row: 2 / -1;
+  }
+
+  /* Both, at the dock before a train: the buttons under it. */
+  .ride .cue-card:has(> .ride-dock-actions) > .ride-top ~ .boarding {
+    grid-row: 2 / 6;
+  }
+
+  .ride .cue-card > .ride-top ~ .boarding ~ .ride-dock-actions {
+    grid-row: 6 / -1;
+  }
+
+  /* The dock's name before its picture. */
+  .ride .cue-card > .cue-dock {
+    display: block;
+  }
+
+  .ride .cue-card > .cue-dock > .cue-shape {
+    display: none;
+  }
+
+  /* Nothing beside it: the whole width, itself in two. */
+  .ride .cue-card > .ride-top + .boarding,
+  .ride .cue-card > .ride-top + .onboard {
+    grid-column: 1 / -1;
+    grid-row: auto;
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    grid-template-rows: repeat(4, auto) 1fr;
+    column-gap: 16px;
+  }
+
+  /* What follows it, under it. */
+  .ride .cue-card > .ride-top + .boarding ~ *,
+  .ride .cue-card > .ride-top + .onboard ~ * {
+    grid-column: 1 / -1;
+  }
+
+  /* The names and times on a line each. */
+  .ride .cue-card > .ride-top + .boarding {
+    grid-template-columns: minmax(0, 2fr) minmax(0, 3fr);
+  }
+
+  .ride .cue-card > .ride-top + .boarding > *,
+  .ride .cue-card > .ride-top + .onboard > * {
+    grid-column: 1;
+  }
+
+  .ride .cue-card > .ride-top + .boarding > .boarding-rows,
+  .ride .cue-card > .ride-top + .onboard > .onboard-stops {
+    grid-column: 2;
+    grid-row: 1 / -1;
+  }
+
+  .ride .cue-card .boarding-rows,
+  .ride .cue-card .boarding-trains,
+  .ride .cue-card .ride-dock-actions,
+  .ride .cue-card .onboard > * {
+    margin-top: 0;
+    line-height: 1.2;
+  }
 }
 
 /* The ride's arrival line for a full bike rack (Stephen, 2026-11-01): the next one, and one button to see it. */
@@ -13493,7 +13698,6 @@ button.route-note:focus-visible {
 }
 .check-route .check-stretch {
   display: block;
-  padding: 0;
   text-align: start;
 }
 .check-route .check-way {
@@ -14082,8 +14286,8 @@ dialog.plan-ride-settings .dial-ends {
   margin: 4px 0 0;
   padding: 0;
 }
-.survey-near li button {
-  min-height: 44px;
+.survey-near li {
+  margin-top: 8px;
 }
 
 /* The ride weather sheet (WeatherSheet.tsx, Stephen 2026-12-03; mockups /mnt/project-files/mockups/weather-popup/). */
@@ -14371,15 +14575,6 @@ button.weather-lead.weather-lead-quiet {
   height: 1px;
   overflow: hidden;
   clip-path: inset(50%);
-}
-
-/* A phone card's Details is a link, as the app's others. */
-.panel .plan-top .route-info-button {
-  color: var(--accent);
-}
-
-.board-line {
-  margin: 2px 0;
 }
 
 /* After a change, with the points open: what the figures are, and Reset, stay in view. */

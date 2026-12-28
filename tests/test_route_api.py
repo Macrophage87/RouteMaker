@@ -516,6 +516,7 @@ class TestAnswer:
         router(standard_router())
         assert post(client, good_body()).json()["ice"] is None
 
+    @pytest.mark.usefixtures("everyday_at_the_middle")
     def test_a_plan_for_ice_asks_the_router_for_other_routes(
         self, client, segments, router
     ) -> None:
@@ -889,6 +890,7 @@ class TestAnswer:
         assert "CC BY 4.0" in credits
         assert "VDOT" in credits
 
+    @pytest.mark.usefixtures("everyday_at_the_middle")
     def test_multi_leg_geometry_is_one_line_with_no_repeated_joint(
         self, client, segments, router
     ) -> None:
@@ -908,6 +910,7 @@ class TestAnswer:
         answer = post(client, {**body, "preset": "default"}).json()
         assert answer["geometry"]["coordinates"] == [list(v) for v in VERTICES]
 
+    @pytest.mark.usefixtures("everyday_at_the_middle")
     def test_leg_ends_mark_where_each_leg_finishes_in_the_line(
         self, client, segments, router
     ) -> None:
@@ -932,6 +935,7 @@ class TestAnswer:
         for end, leg in zip(ends, legs, strict=True):
             assert coordinates[end] == list(leg[-1])
 
+    @pytest.mark.usefixtures("everyday_at_the_middle")
     def test_each_leg_says_its_ends_side_of_the_street(self, client, segments, router) -> None:
         """Round-2 audit D17: every rider point is a break, so every leg ends with its own
         destination maneuver; its side goes out one per leg as `leg_ends`, null where the
@@ -995,6 +999,7 @@ class TestStressBreakdown:
         stress = post(client, {**body, "preset": "default"}).json()["stress_m"]
         assert stress["3"] == pytest.approx(1800.0, abs=0.2)
 
+    @pytest.mark.usefixtures("everyday_at_the_middle")
     def test_a_trace_the_router_refuses_to_edge_walk_falls_back_to_map_snap(
         self, client, segments, router
     ) -> None:
@@ -1023,6 +1028,7 @@ class TestStressBreakdown:
         ]
         assert stress == pytest.approx(STANDARD_EXPECTED, abs=0.2)
 
+    @pytest.mark.usefixtures("everyday_at_the_middle")
     def test_a_close_map_snap_refused_is_asked_again_plainly(
         self, client, segments, router
     ) -> None:
@@ -1053,6 +1059,7 @@ class TestStressBreakdown:
         ]
         assert stress == pytest.approx(STANDARD_EXPECTED, abs=0.2)
 
+    @pytest.mark.usefixtures("everyday_at_the_middle")
     def test_a_leg_that_cannot_be_traced_is_unknown_not_guessed(
         self, client, segments, router
     ) -> None:
@@ -1145,6 +1152,7 @@ class TestTheRoutersOwnAlternatives:
             "refused": None,
         }
 
+    @pytest.mark.usefixtures("everyday_at_the_middle")
     def test_with_the_pool_on_the_ask_starts_beside_the_first_reading(
         self, client, segments, router, settings, monkeypatch
     ) -> None:
@@ -1172,6 +1180,7 @@ class TestTheRoutersOwnAlternatives:
         # than the ask after it would have had (`beside_first`).
         assert ways == [True]
 
+    @pytest.mark.usefixtures("everyday_at_the_middle")
     def test_none_without_a_calm_search(self, client, segments, router) -> None:
         fake = router(standard_router())
         body = post(client, good_body("default")).json()
@@ -2107,6 +2116,7 @@ class TestTimeBudget:
         assert 0 < routing.PLAN_BUDGET_S < 60
         assert 0 < routing.ROUTER_TIMEOUT_S <= WINDOW_S
 
+    @pytest.mark.usefixtures("everyday_at_the_middle")
     def test_a_late_call_gets_only_what_is_left(self, client, segments, router, clock) -> None:
         call = router(timed(clock, standard_router(), {"route": WINDOW_S - 5}))
         assert post(client, good_body()).status_code == 200
@@ -2114,6 +2124,7 @@ class TestTimeBudget:
         assert call.timeouts[1] == pytest.approx(5.0)
 
     @pytest.mark.parametrize("long_ride", [False, True])
+    @pytest.mark.usefixtures("everyday_at_the_middle")
     def test_the_budget_starts_when_the_request_arrives(
         self, long_ride, client, segments, router, clock, monkeypatch
     ) -> None:
@@ -2128,6 +2139,7 @@ class TestTimeBudget:
         assert call.timeouts[0] == pytest.approx(window - 10)
 
     @pytest.mark.parametrize("long_ride", [False, True])
+    @pytest.mark.usefixtures("everyday_at_the_middle")
     def test_the_budget_counts_time_spent_in_djangos_middleware(
         self, long_ride, client, segments, router, clock, monkeypatch
     ) -> None:
@@ -2154,6 +2166,7 @@ class TestTimeBudget:
         assert settings.MIDDLEWARE[0] == "core.middleware.RequestClockMiddleware"
 
     @pytest.mark.parametrize("long_ride", [False, True])
+    @pytest.mark.usefixtures("everyday_at_the_middle")
     def test_no_router_call_runs_into_the_answers_reserve(
         self, long_ride, client, segments, router, clock
     ) -> None:
@@ -2178,6 +2191,7 @@ class TestTimeBudget:
         # them has ALTERNATES_TIMEOUT_S (tests/test_route_dials.py).
         assert post(client, {**good_body("mass-ride"), "hills": 0}).status_code == 200
 
+    @pytest.mark.usefixtures("everyday_at_the_middle")
     def test_a_route_that_ends_the_budget_is_503_with_retry_after(
         self, client, segments, router, clock
     ) -> None:
@@ -2260,6 +2274,7 @@ class TestTimeBudget:
         assert response.json()["unread_m"] == pytest.approx(2200.0)
         assert response.json()["provisional"] is True
 
+    @pytest.mark.usefixtures("everyday_at_the_middle")
     def test_legs_left_untraced_by_the_budget_are_unknown(
         self, client, segments, router, clock
     ) -> None:
@@ -2343,6 +2358,7 @@ class TestLongRideTime:
         assert post(client, long_body(160)).status_code == 200
         assert call.timeouts[0] == routing.LONG_ROUTER_TIMEOUT_S
 
+    @pytest.mark.usefixtures("everyday_at_the_middle")
     def test_an_ordinary_plan_keeps_the_ordinary_timeout(
         self, client, segments, router, clock
     ) -> None:
@@ -2868,6 +2884,7 @@ class TestInFlight:
         key = ratelimit._client_lock_id(ratelimit.client_key(address))
         return [(ratelimit._LOCK_CLASS_CLIENT + limit.scope_id * 64, key)]
 
+    @pytest.mark.usefixtures("everyday_at_the_middle")
     def test_a_second_long_ride_in_the_deployment_is_503(self, client, segments, router) -> None:
         fake = router(long_router())
         other = hold_slots(self.long_slots())
@@ -3374,6 +3391,7 @@ def test_a_piece_is_placed_at_its_middle_not_its_end(client, segments, router) -
 
 
 @db
+@pytest.mark.usefixtures("everyday_at_the_middle")
 def test_every_failed_leg_adds_its_length(client, segments, router) -> None:
     legs = [VERTICES[:2], VERTICES[1:3], VERTICES[2:4]]
     router(

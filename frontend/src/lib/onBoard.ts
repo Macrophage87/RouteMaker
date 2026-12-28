@@ -8,17 +8,16 @@
  * stations are half a mile and more apart, so a fix up to ROUGH_FIX_M counts here (turn-by-turn wants POOR_FIX_M).
  * With no fix for STALE_MS, the timetable says where the train should be: the step's scheduled seconds between stops,
  * from when the rider boarded (or, never seen boarding, from the planned wait after reaching the stop). The stops
- * only ever move on, never back.
+ * only ever move on, never back, but where the timetable alone had moved them and the fixes then show a later train.
  */
-import type { TransitStep, TransitStop } from "./api.ts";
+import type { TimeSource, TransitStep, TransitStop } from "./api.ts";
 import { formatDuration } from "./format.ts";
 import { formatDurationSpoken } from "./spokenFigures.ts";
 import { haversineM, type LonLat } from "./geo.ts";
 import { t } from "./i18n.ts";
 import { METRO_LINES, PENN_COLOUR } from "./railStations.ts";
-import { clockOf, wallClockAt, wallClockOf } from "./departure.ts";
+import { clockOf, stillAhead, wallClockAt, wallClockOf } from "./departure.ts";
 import { TRANSIT_COLOUR } from "./transit.ts";
-import { lineAlong, POOR_FIX_M, snap, type RideFix } from "./navigate.ts";
 
 /** The roughest fix that places the rider among the stops: a Wi-Fi fix underground. */
 export const ROUGH_FIX_M = 500;
@@ -37,6 +36,8 @@ export const OFF_LINE_M = 600;
  * stops the bus there.
  */
 export const DWELL_S = 20;
+/** A bus's stop is left once a fix is this far past it: farther than its length or a fix may be out by. A train is longer: AT_STOP_M. Our default, unmeasured. */
+export const LEFT_BUS_M = 40;
 
 /** A transit step to follow: its stops (boarding first, the stop to get off last), its line and way. */
 export interface OnBoardLeg {
@@ -59,6 +60,10 @@ export interface OnBoardLeg {
   ferry?: boolean;
   /** From reaching the stop to the planned departure (seconds): the way into the station (`onwardOf`) and the wait, for the timetable's guess at when the rider boarded. */
   waitS: number;
+  /** The way into the station (seconds), already in `waitS`: on the platform, the line and its way are said again (onBoardStep). */
+  enterS?: number;
+  /** Where the step's own departure is from: "live" or the timetable. */
+  source?: TimeSource | null;
   /** A frequent service's minutes between departures; null for a timed one (its departure says when). */
   everyMin?: number | null;
   /** The line's track from the stop boarded to the one to get off (the feed's shapes.txt), where the API sent one; else none. */
@@ -88,18 +93,24 @@ export interface OnBoardState {
   warm?: boolean;
   /** The last usable fix's time. */
   fixAt: number | null;
-  /** When a good fix last put the rider off this ride altogether (`offLeg`): the timetable moves nothing on meanwhile. */
+  /** When a fix last put the rider off this ride altogether (`offLeg`): the timetable moves nothing on meanwhile. */
   awayAt?: number | null;
   /** When the ride was resumed: the timetable waits STALE_MS from then for a fix, as none came while the page was gone. */
   resumedAt?: number;
   saidNext: boolean;
   saidOff: boolean;
+  /** The line, its way and the stop to get off, said on the platform. */
+  saidWay?: boolean;
   /** The stop to get off at is reached: the leg is done. */
   done: boolean;
   /** The last rough fix's place, which the next must agree with (byFix's `sure`). */
   pending?: { at: number; left?: number; boarded: boolean; alongM?: number; fixAt?: number } | null;
   /** The furthest place along the line a fix has shown, and that fix's time: where the next fix is looked for from (byFix). */
   seen?: { alongM: number; at: number } | null;
+  /** Where the fixes had the rider when the timetable took over; null or absent: the stops are the fixes' own. */
+  guessed?: { at: number; left: number; boarded: boolean } | null;
+  /** The last fix placed found the train behind the timetable: with the next one saying so too, the timetable is put back. */
+  late?: boolean;
 }
 
 /**
@@ -114,198 +125,14 @@ export function lowPowerOnBoard(onTransit: boolean, board: Pick<OnBoardState, "s
 
 /** A transit step as one to follow; null without at least two stops (an older API). `afterS`: the plan's seconds after it to the trip's end. */
 export function onBoardLeg(step: TransitStep, afterS: number | null = null): OnBoardLeg | null {
-  const stops = step.stops ?? [];
+  // A feed's stop with no name of its own.
+  const stops = (step.stops ?? []).map((stop, i, all) => (stop.name.trim() ? stop : { ...stop, name: i === all.length - 1 ? t("your stop") : t("Bus stop") }));
   if (stops.length < 2) return null;
   const line = step.lines.length > 0 ? step.lines.join(" / ") : (step.system ?? "");
   const trains = step.towards?.length
     ? step.towards.map((w) => ({ line: w.line, toward: w.toward }))
     : [{ line, toward: step.toward ?? null }];
-  return { stops, line, trains, departs: step.departs ?? null, rack: step.mode === "bus" && step.with_bike, toward: step.toward ?? null, bus: step.mode === "bus", ferry: step.mode === "ferry", system: step.system ?? null, commuter: step.mode === "rail", waitS: step.wait_s, everyMin: step.every_min ?? null, afterS, track: (step.coordinates?.length ?? 0) > stops.length ? step.coordinates : null };
-}
-
-export function onBoardStart(now: number): OnBoardState {
-  return { since: now, boardedAt: null, at: 0, fixAt: null, saidNext: false, saidOff: false, done: false };
-}
-
-function along(leg: OnBoardLeg): { coordinates: LonLat[]; along: Float64Array } {
-  const coordinates = leg.stops.map((s) => s.point);
-  return { coordinates, along: lineAlong(coordinates) };
-}
-
-/** The fastest a train is taken to go between fixes, for the window a fix is looked for in (metres a second). */
-export const TRAIN_MS = 30;
-/** The window reaches this far ahead of where the rider was last seen, plus TRAIN_MS for every second since. */
-const AHEAD_M = 1000;
-/** And this far behind the last stop reached. */
-const BEHIND_M = 300;
-/** A place this near the window's far edge is the edge itself: the train is beyond it, not there. */
-const EDGE_M = 1;
-
-interface Placed {
-  at: number;
-  /** The last stop the fix is clearly past (by the same margin a stop is reached within); -1: none. */
-  left: number;
-  boarded: boolean;
-  /** Metres along the line. */
-  alongM: number;
-  /** A fix good enough to act on alone; a rougher one moves the stops on only where the one before agrees. */
-  sure: boolean;
-}
-
-/**
- * Where a fix puts the rider: the last stop reached and whether on board; null for a fix that says nothing here. It is
- * looked for near where the rider was (a window on from the furthest place a fix has shown, or the last stop reached if
- * further, growing with the time since), so a stray Wi-Fi fix far down the line, or on a bus's way back along the same
- * street, is not taken. The window goes with the train, not with the stops: counted from the last stop while every fix
- * began the clock again, it never reached a stop 0.8 to 2.6 miles on. And a train past its far edge snaps to the edge
- * itself, up to OFF_LINE_M short of where it is: that is no place, so the clock runs on and the window grows to it.
- */
-function byFix(leg: OnBoardLeg, state: OnBoardState, fix: RideFix, now: number): Placed | null {
-  const accuracy = fix.accuracyM > 0 ? fix.accuracyM : 0;
-  if (accuracy > ROUGH_FIX_M) return null;
-  const line = along(leg);
-  const stop = line.along[state.at];
-  // (A state kept from before `seen`, on Resume, counts from its last stop.)
-  const seen = state.seen ?? { alongM: stop, at: state.fixAt ?? state.since };
-  const from = Math.max(stop, seen.alongM);
-  const gapS = Math.max(0, (now - seen.at) / 1000);
-  const edge = from + AHEAD_M + TRAIN_MS * gapS;
-  const found = snap(line, fix.point, stop - BEHIND_M, edge, 15, from);
-  if (!found || found.offM > Math.max(OFF_LINE_M, 2 * accuracy)) return null;
-  if (found.alongM >= edge - EDGE_M && found.offM > AT_STOP_M) return null;
-  let at = 0;
-  let left = -1;
-  const last = line.along.length - 1;
-  line.along.forEach((m, i) => {
-    // A stop is reached within AT_STOP_M of it (half a rough fix's accuracy), never more than 40% of the way from the
-    // stop before: stops a block apart are not all reached at once.
-    const gap = i > 0 ? m - line.along[i - 1] : Infinity;
-    if (m <= found.alongM + Math.min(Math.max(AT_STOP_M, accuracy / 2), 0.4 * gap)) at = i;
-    // And left once the fix is past it by the same margin, never more than 40% of the way to the next.
-    const gapOn = i < last ? line.along[i + 1] - m : Infinity;
-    if (m < found.alongM - Math.min(Math.max(AT_STOP_M, accuracy / 2), 0.4 * gapOn)) left = i;
-  });
-  const boarded = at >= 1 || (haversineM(fix.point, leg.stops[0].point) > Math.max(BOARDED_M, accuracy) && found.alongM > 0);
-  return { at, left: Math.min(left, at), boarded, alongM: found.alongM, sure: accuracy <= AT_STOP_M };
-}
-
-/**
- * Whether a place is nowhere on this ride: farther than OFF_LINE_M from the whole of its track, or, with no track, from
- * the straight lines between its stops, given half the longest hop (a line bends between stops far apart).
- */
-export function offLeg(leg: OnBoardLeg, point: LonLat): boolean {
-  const line = leg.track ? { coordinates: leg.track, along: lineAlong(leg.track) } : along(leg);
-  const hop = leg.track ? 0 : line.along.reduce((most, m, i) => (i > 0 ? Math.max(most, m - line.along[i - 1]) : most), 0);
-  const found = snap(line, point);
-  return !found || found.offM > Math.max(OFF_LINE_M, hop / 2);
-}
-
-/** Whether a place off the ride is beyond the stop to get off (the end of the line is its nearest point), not short of it. */
-export function beyondLeg(leg: OnBoardLeg, point: LonLat): boolean {
-  const line = along(leg);
-  const found = snap(line, point);
-  return !!found && found.alongM >= line.along[line.along.length - 1] - 1;
-}
-
-/** Whether a place is on this ride past its boarding stop (by AT_STOP_M), and no farther than that past the one to get off. */
-export function pastBoarding(leg: OnBoardLeg, point: LonLat): boolean {
-  if (offLeg(leg, point)) return false;
-  const found = snap(along(leg), point);
-  return !!found && found.alongM > AT_STOP_M && (!beyondLeg(leg, point) || haversineM(point, leg.stops[leg.stops.length - 1].point) <= AT_STOP_M);
-}
-
-/** Where the timetable puts the train `now`: the last stop it has reached, and the last it has left (DWELL_S on). */
-function byClock(leg: OnBoardLeg, boardedAt: number, now: number): { at: number; left: number } {
-  const s = (now - boardedAt) / 1000;
-  let at = 0;
-  let left = -1;
-  leg.stops.forEach((stop, i) => {
-    if (stop.after_s <= s) at = i;
-    if (stop.after_s + DWELL_S <= s) left = i;
-  });
-  return { at, left };
-}
-
-/**
- * A fix (or none: the clock alone, from the ride screen's timer) into the leg. `said`: what the ride says now, in
- * order, through the rider's outputs (the voice, a screen reader). A rough fix alone never brings the stop to get off
- * nearer than two stops: the next one must agree before "Next stop" or "Get off here" is said. "Next stop" waits till
- * the stop before the rider's is left (DWELL_S).
- */
-export function onBoardStep(leg: OnBoardLeg, state: OnBoardState, now: number, fix: RideFix | null = null): { state: OnBoardState; said: string[] } {
-  if (state.done) return { state, said: [] };
-  const next: OnBoardState = { ...state };
-  const said: string[] = [];
-  const last = leg.stops.length - 1;
-  // A fix counts at its own time (a low-power watch may give one cached up to its maximumAge): one older than the last
-  // used, or than STALE_MS, places nothing, so the timetable takes over when no fresh one comes.
-  const fixAt = fix ? Math.min(now, fix.at) : null;
-  const fresh = fix !== null && fixAt !== null && now - fixAt < STALE_MS && fixAt >= (state.fixAt ?? -Infinity);
-  const placed = fresh ? byFix(leg, state, fix, now) : null;
-  let estimated = false;
-  // A good fix off this ride altogether (off early, never boarded): the timetable says nothing of this rider.
-  if (fresh && !placed && fix.accuracyM <= POOR_FIX_M && offLeg(leg, fix.point)) next.awayAt = fixAt;
-  if (placed) {
-    next.fixAt = fixAt;
-    next.awayAt = null;
-    const pending = state.pending ?? null;
-    const agreed = placed.sure || (pending !== null && pending.boarded && placed.boarded);
-    const at = placed.sure ? placed.at : pending && agreed ? Math.min(pending.at, placed.at) : Math.min(placed.at, last - 2);
-    const left = placed.sure ? placed.left : pending && agreed ? Math.min(pending.left ?? -1, placed.left) : Math.min(placed.left, last - 2);
-    const boarding = placed.boarded && agreed && next.boardedAt === null;
-    if (boarding || next.boardedAt !== null) {
-      next.at = Math.max(next.at, at);
-      next.left = Math.max(next.left ?? -1, left);
-    }
-    // First seen on board at a stop past the first: the train left the first that stop's run before now.
-    if (boarding) next.boardedAt = now - leg.stops[Math.min(next.at, last)].after_s * 1000;
-    // Where the rider is for sure (a rough fix with the one before it: the nearer of the two, at that one's time), once on board.
-    const place = placed.sure ? { alongM: placed.alongM, at: fixAt! } : pending && agreed && pending.alongM !== undefined ? { alongM: Math.min(pending.alongM, placed.alongM), at: pending.fixAt ?? fixAt! } : null;
-    if (place && next.boardedAt !== null) next.seen = { alongM: Math.max(place.alongM, state.seen?.alongM ?? 0), at: place.at };
-    next.pending = placed.sure ? null : { at: placed.at, left: placed.left, boarded: placed.boarded, alongM: placed.alongM, fixAt: fixAt! };
-  } else if (now - Math.max(next.fixAt ?? next.since, next.awayAt ?? 0, next.boardedAt === null ? (next.resumedAt ?? 0) : 0) >= STALE_MS) {
-    // No fix that places the rider for a while (underground with no Wi-Fi): the timetable, from the boarding seen,
-    // else from the planned wait at the stop, or the last fix there if later (a train missed).
-    const planned = next.since + leg.waitS * 1000;
-    if (next.boardedAt === null && now - planned >= STALE_MS) next.boardedAt = Math.max(planned, next.fixAt ?? 0, next.awayAt ?? 0);
-    if (next.boardedAt !== null) {
-      const clock = byClock(leg, next.boardedAt, now);
-      if (clock.at > next.at) {
-        next.at = clock.at;
-        estimated = true;
-      }
-      if (clock.left > (next.left ?? -1)) {
-        next.left = clock.left;
-        estimated = true;
-      }
-    }
-  }
-  // (A state kept from before `atSince`, on Resume, starts its count now.)
-  if (next.at > state.at || (next.boardedAt !== null && (state.boardedAt === null || state.atSince == null))) next.atSince = now;
-  if (next.boardedAt !== null && next.at >= last - 1) next.warm = true;
-  // A stop reached DWELL_S ago is left (the doors closed), fix or none: underground no fix may come till the next stop.
-  if (next.boardedAt !== null && next.atSince != null && now - next.atSince >= DWELL_S * 1000) next.left = Math.max(next.left ?? -1, next.at);
-  const off = leg.stops[last].name;
-  if (next.boardedAt !== null && (next.left ?? -1) >= last - 1 && !next.saidNext && next.at < last) {
-    next.saidNext = true;
-    const change = leg.change ? { line: leg.change } : null;
-    if (estimated) said.push(t("Next stop should be {name}, by the timetable. Get off there.", { name: off }));
-    else if (change && !leg.bus) said.push(t("Next stop: {name}. Change to the {line} there.", { name: off, ...change }));
-    else said.push(leg.bus ? t("Next stop: {name}. Press the stop button to get off there.", { name: off }) : t("Next stop: {name}. Get off there.", { name: off }));
-    // Off a bus, or by the timetable alone: the change after that line.
-    if (change && (estimated || leg.bus)) said.push(t("Change to the {line} there.", change));
-  }
-  if (next.boardedAt !== null && next.at >= last) {
-    next.done = true;
-    next.saidNext = true;
-    if (!next.saidOff) {
-      next.saidOff = true;
-      // By the timetable, and the clock stood still meanwhile (the page hidden or closed): long past, it is not said.
-      const late = estimated && now - (next.boardedAt + leg.stops[last].after_s * 1000) > 2 * STALE_MS;
-      if (!late) said.push(estimated ? t("{name} should be about now, by the timetable. Get off there.", { name: off }) : t("Get off here: {name}.", { name: off }));
-    }
-  }
-  return { state: next, said };
+  return { stops, line, trains, departs: step.departs ?? null, source: step.source, rack: step.mode === "bus" && step.with_bike, toward: step.toward ?? null, bus: step.mode === "bus", ferry: step.mode === "ferry", system: step.system ?? null, commuter: step.mode === "rail", waitS: step.wait_s, everyMin: step.every_min ?? null, afterS, track: (step.coordinates?.length ?? 0) > stops.length ? step.coordinates : null };
 }
 
 /** The card's lines: the stops still ahead, the next one marked; and how many are left. */
@@ -470,8 +297,24 @@ export function nextDepartureText(leg: Pick<OnBoardLeg, "everyMin" | "departs">,
   if (leg.everyMin) return t("every {min} min", { min: String(leg.everyMin) });
   // The plan's countdown is another step's: the step's own time, counted down the same way.
   if (!leg.departs) return null;
-  const at = wallClockAt(leg.departs, nowMs);
+  const at = stepDepartsAt(leg.departs, nowMs);
   return at === null ? leg.departs : minutesOrTime(at, wallClockOf(leg.departs), nowMs);
+}
+
+/** Said and shown with the stop to get off a bus whose front rack has the rider's bike. */
+export const takeBikeOffRack = (): string => t("Take your bike off the rack.");
+
+/** A step's own time, which carries no date: hours past, it is the next day's (our default, unmeasured). */
+function stepDepartsAt(departs: string, nowMs: number): number | null {
+  const at = wallClockAt(departs, nowMs);
+  return at !== null && nowMs - at > 6 * 3_600_000 ? at + 24 * 3_600_000 : at;
+}
+
+/** The time of the planned departure that may have left by now (it is never shown as the next one); null while it is ahead. */
+export function leftText(leg: Pick<OnBoardLeg, "everyMin" | "departs">, departure: { departs: string; departs_at: string } | null, nowMs: number): string | null {
+  const at = departure ? Date.parse(departure.departs_at) : leg.departs && !leg.everyMin ? stepDepartsAt(leg.departs, nowMs) : null;
+  if (at === null || !Number.isFinite(at) || stillAhead(at, nowMs)) return null;
+  return departure ? clockOf(departure.departs_at) : wallClockOf(leg.departs!);
 }
 
 /** The one after it, in case the rider can't make it (Stephen, 2026-11-03: "put the train after too"); null with none. */
@@ -481,16 +324,16 @@ export function laterDepartureText(departure: { next?: string | null; next_at?: 
 }
 
 /** The minutes to a departure, or its time on the phone's clock (lib/departure.ts clockOf), never the API's English "8:15 am". */
-function timeAndMinutes(words: string, iso: string, nowMs: number): string {
+function timeAndMinutes(words: string, iso: string, nowMs: number): string | null {
   const at = Date.parse(iso);
   if (!Number.isFinite(at)) return wallClockOf(words);
   return minutesOrTime(at, clockOf(iso), nowMs);
 }
 
-function minutesOrTime(at: number, time: string, nowMs: number): string {
+function minutesOrTime(at: number, time: string, nowMs: number): string | null {
   const min = Math.ceil((at - nowMs) / 60_000);
-  // Due: "Now" for two minutes, then the time alone (it may have left).
-  if (min <= 0) return min > -2 ? t("Now") : time;
+  // Due: "Now" for two minutes; then it may have left (`leftText`), so it is no next one.
+  if (min <= 0) return stillAhead(at, nowMs) ? t("Now") : null;
   return min < 60 ? t("{min} min", { min: String(min) }) : time;
 }
 

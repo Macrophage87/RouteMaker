@@ -20,6 +20,14 @@ The rules, the export's where it wrote them down (our defaults, unmeasured, othe
   nearest intersection node within `MERGE_M` on a road it shares, else stands alone. Only
   intersection nodes link to each other, so a street's driveways never chain two intersections
   a block apart into one (the 2026-12-04 fault at 3rd St NW, `junction_rerate_input.py`).
+- **Roads at different levels.** Where a road passes over another (`bridge`, `tunnel`, `layer`)
+  with no node in common, nodes of the two within `APART_M` of there are never joined into one
+  junction, however short the ramps between them, unless the two share a node there or one link
+  joins them directly (US 30 over Edna Rd, 2026-12-28).
+- **Signals.** The junction has one where a node of it does, or where one faces it on a road's
+  approach within `SIGNAL_M`, as routing reads them (`core.junctions`), unless another road's
+  junction there has the better claim (`approach_lights`). A light that only flashes
+  (`gap_wait.is_flashing`) is a beacon (`flashing_beacon_within_30m`), never a signal.
 - **Arms and legs.** An arm leaves the junction on a way; a stretch of way from one of the
   junction's nodes to another is inside it and is no arm. Arms with the same name (or way,
   unnamed) whose bearings are within `SAME_LEG_DEG` are one leg, so the two carriageways of a
@@ -33,11 +41,19 @@ import math
 from collections.abc import Collection, Iterable, Mapping, Sequence
 from dataclasses import dataclass, field
 
-from routemaker.gap_wait import CAR_CLASSES, LANE_FT, item_gap_wait_s
+from routemaker.gap_wait import CAR_CLASSES, LANE_FT, is_flashing, item_gap_wait_s
 
 MERGE_M = 30.0
 LINK_M = 60.0
 SAME_LEG_DEG = 35.0
+# How far up an approach a signal is still the junction's: `trace_junctions.APPROACH_M`, the same.
+SIGNAL_M = 30.0
+# A light with no direction is a junction's only where the next one is this many times as far.
+# Our default, unmeasured.
+CLEARLY = 2.0
+# How far from an overpass the two roads' nodes are kept apart. Our default, unmeasured: the
+# ramps of a tight interchange meet both roads within about this.
+APART_M = 150.0
 # Node tags read along an arm (crosswalks, stop and give-way signs, signals sit there).
 APPROACH_M = 40.0
 # A bearing is read toward this far out along the arm.
@@ -45,6 +61,8 @@ BEARING_M = 8.0
 
 ROAD_CLASSES = CAR_CLASSES | {"service"}
 LINK_CLASSES = {c for c in ROAD_CLASSES if c.endswith("_link")}
+# Service ways whose mouths are no junction of their own (`pipeline.agency_signals`).
+MINOR_SERVICE = {"alley", "parking_aisle", "driveway", "drive-through"}
 RAMP_CLASSES = {"motorway_link", "trunk_link"}
 MAJOR_CLASSES = {"trunk", "primary", "secondary", "trunk_link", "primary_link", "secondary_link"}
 ROUNDABOUT = {"roundabout", "circular"}
@@ -112,6 +130,10 @@ WAY_KEYS = (
     "lanes:forward",
     "maxspeed",
     "bicycle",
+    # Read only by `overpasses`.
+    "bridge",
+    "tunnel",
+    "layer",
     # Read only for `blind_entry`, which no other field uses.
     "crossing",
     "crossing:signals",
@@ -194,6 +216,8 @@ def turn_lanes(way: Mapping, here: set[int]) -> str | None:
 
 def _signal(tags: Mapping[str, str] | None) -> bool:
     tags = tags or {}
+    if is_flashing(tags):
+        return False
     return tags.get("highway") == "traffic_signals" or tags.get("crossing") == "traffic_signals"
 
 
@@ -219,18 +243,86 @@ def junction_nodes(ways: Iterable[Way]) -> dict[int, list[tuple[Way, int]]]:
 
 
 def _core(places: list[tuple[Way, int]], tags: Mapping[str, str] | None) -> bool:
-    """An intersection node: two named roads, a signal, a ramp or link, or a roundabout."""
+    """An intersection node: two named roads, a signal or beacon, a ramp, link or roundabout."""
     roads = {w.key() for w, _ in places if w.road and w.cls != "service"}
     return (
         len(roads) >= 2
         or _signal(tags)
+        or is_flashing(tags)
         or any(w.cls in LINK_CLASSES or w.tags.get("junction") in ROUNDABOUT for w, _ in places)
     )
 
 
+def _grade(tags: Mapping[str, str]) -> int:
+    """The way's level: its `layer`, else 1 on a bridge, -1 in a tunnel, 0 on the ground."""
+    try:
+        return int(tags.get("layer", ""))
+    except ValueError:
+        over = tags.get("bridge", "no") != "no"
+        return 1 if over else -1 if tags.get("tunnel", "no") != "no" else 0
+
+
+def _cross(a, b, c, d) -> tuple[float, float] | None:
+    """Where the stretches a-b and c-d cross, or None."""
+    (ax, ay), (bx, by), (cx, cy), (dx, dy) = a, b, c, d
+    den = (bx - ax) * (dy - cy) - (by - ay) * (dx - cx)
+    if not den:
+        return None
+    t = ((cx - ax) * (dy - cy) - (cy - ay) * (dx - cx)) / den
+    u = ((cx - ax) * (by - ay) - (cy - ay) * (bx - ax)) / den
+    return (ax + t * (bx - ax), ay + t * (by - ay)) if 0 <= t <= 1 and 0 <= u <= 1 else None
+
+
+def overpasses(ways: Iterable[Way]) -> list[tuple[set[str], set[str], tuple[float, float]]]:
+    """Each place one road passes over another: the two roads' keys and the place. A way's keys
+    are its own and those of the roads of its class it runs on into, as a bridge is often a way
+    of its own, with its own name or none."""
+    roads = [w for w in ways if w.road]
+    ends: dict[int, list[Way]] = {}
+    for w in roads:
+        for n in (w.nodes[0], w.nodes[-1]):
+            ends.setdefault(n, []).append(w)
+
+    def keys(w: Way) -> set[str]:
+        on = [x for n in (w.nodes[0], w.nodes[-1]) for x in ends[n] if x.cls == w.cls]
+        return {w.key(), *(x.key() for x in on)}
+
+    cell = 0.001
+    grid: dict[tuple[int, int], set[tuple[int, int]]] = {}
+
+    def cells(w: Way, i: int) -> Iterable[tuple[int, int]]:
+        (ax, ay), (bx, by) = w.coords[i], w.coords[i + 1]
+        for x in range(int(min(ax, bx) // cell), int(max(ax, bx) // cell) + 1):
+            for y in range(int(min(ay, by) // cell), int(max(ay, by) // cell) + 1):
+                yield x, y
+
+    raised = [w for w in roads if _grade(w.tags)]
+    wanted = {c for w in raised for i in range(len(w.coords) - 1) for c in cells(w, i)}
+    for k, w in enumerate(roads):
+        for i in range(len(w.coords) - 1) if wanted else ():
+            for c in cells(w, i):
+                if c in wanted:
+                    grid.setdefault(c, set()).add((k, i))
+    out = []
+    for w in raised:
+        for i in range(len(w.coords) - 1):
+            for k, j in sorted({s for c in cells(w, i) for s in grid.get(c, ())}):
+                other = roads[k]
+                if _grade(other.tags) == _grade(w.tags) or set(w.nodes) & set(other.nodes):
+                    continue
+                at = _cross(w.coords[i], w.coords[i + 1], other.coords[j], other.coords[j + 1])
+                if at and not keys(w) & keys(other):
+                    out.append((keys(w), keys(other), at))
+    return out
+
+
 class _Union:
+    """Sets of nodes. `side` is the roads each set's nodes are on at each overpass (its number,
+    and 0 or 1); `join` refuses two sets on different roads of one."""
+
     def __init__(self) -> None:
         self.up: dict[int, int] = {}
+        self.side: dict[int, set[tuple[int, int]]] = {}
 
     def find(self, a: int) -> int:
         self.up.setdefault(a, a)
@@ -240,7 +332,12 @@ class _Union:
         return a
 
     def join(self, a: int, b: int) -> None:
-        self.up[self.find(a)] = self.find(b)
+        a, b = self.find(a), self.find(b)
+        mine, theirs = self.side.get(a, set()), self.side.get(b, set())
+        if a == b or any((k, 1 - s) in theirs for k, s in mine):
+            return
+        self.up[a] = b
+        self.side[b] = mine | theirs
 
 
 def _near(points: Mapping[int, tuple[float, float]], reach_m: float):
@@ -262,15 +359,38 @@ def _near(points: Mapping[int, tuple[float, float]], reach_m: float):
 
 
 def group(
-    found: Mapping[int, list[tuple[Way, int]]], node_tags: Mapping[int, Mapping[str, str]]
+    found: Mapping[int, list[tuple[Way, int]]],
+    node_tags: Mapping[int, Mapping[str, str]],
+    ways: Iterable[Way] = (),
 ) -> list[list[int]]:
-    """The junction nodes in junctions (the module docstring), each sorted."""
+    """The junction nodes in junctions (the module docstring), each sorted. `ways` is every way
+    read, for the overpasses: a bridge may have no junction node of its own."""
     place = {n: ps[0][0].coords[ps[0][1]] for n, ps in found.items()}
     roads = {n: {w.key() for w, _ in ps if w.road} for n, ps in found.items()}
     core = {n for n, ps in found.items() if _core(ps, node_tags.get(n))}
     union = _Union()
     for n in found:
         union.find(n)
+    links = [
+        (sum(metres(a, b) for a, b in zip(w.coords, w.coords[1:], strict=False)), w)
+        for w in {w.id: w for ps in found.values() for w, _ in ps}.values()
+        if w.road and w.nodes[0] in core and w.nodes[-1] in core
+    ]
+    # Shortest first, so where an overpass keeps two roads apart a ramp between them goes with
+    # the nearer.
+    links = sorted((x for x in links if x[0] < LINK_M), key=lambda x: (x[0], x[1].id))
+    by_place = _near(place, APART_M)
+    for k, (over, under, at) in enumerate(overpasses(ways)):
+        around = list(by_place(at))
+        sides = [{n for n in around if roads[n] & keys} for keys in (over, under)]
+        if sides[0] & sides[1] or any(
+            {w.nodes[0], w.nodes[-1]} & sides[0] and {w.nodes[0], w.nodes[-1]} & sides[1]
+            for _, w in links
+        ):
+            continue  # they meet there all the same
+        for s, on in enumerate(sides):
+            for n in on:
+                union.side.setdefault(n, set()).add((k, s))
     # Roundabout rings: every junction node on joined ring ways is one junction.
     ring_ways = {
         w.id: w for ps in found.values() for w, _ in ps if w.tags.get("junction") in ROUNDABOUT
@@ -280,12 +400,8 @@ def group(
         for a, b in zip(on, on[1:], strict=False):
             union.join(a, b)
     # Short connectors between two junction nodes (a median crossing, a slip lane).
-    for ps in found.values():
-        for way, _ in ps:
-            if way.road and way.nodes[0] in core and way.nodes[-1] in core:
-                length = sum(metres(a, b) for a, b in zip(way.coords, way.coords[1:], strict=False))
-                if length < LINK_M:
-                    union.join(way.nodes[0], way.nodes[-1])
+    for _, way in links:
+        union.join(way.nodes[0], way.nodes[-1])
     near = _near({n: place[n] for n in core}, MERGE_M)
     for n in core:
         for other in near(place[n]):
@@ -364,6 +480,76 @@ def arms_of(nodes: Sequence[int], found: Mapping[int, list[tuple[Way, int]]], no
                 heading = bearing(way.coords[i], way.coords[aim])
                 out.append((way, node, step, direction, heading, approach or None))
     return out
+
+
+def _joins(way: Way, places: list[tuple[Way, int]]) -> bool:
+    """Whether a road other than the way's, not a driveway or an alley, meets it at a node."""
+    return any(
+        w.road and w.key() != way.key() and w.tags.get("service") not in MINOR_SERVICE
+        for w, _ in places
+    )
+
+
+def approach_lights(
+    nodes: Sequence[int], found: Mapping[int, list[tuple[Way, int]]], node_tags, near=None
+) -> list[Mapping[str, str]]:
+    """The tags of each signal or beacon that is the junction's, on a road's approach to it within
+    `SIGNAL_M`: OSM often maps signals on the stop lines, not on the junction's node. As
+    `core.junctions` walks them: up the way from the node, only a light for traffic toward the
+    junction, and no farther than another road's junction. A light is another junction's of the
+    same road (`_others`) where that one is nearer it, or is an intersection node within
+    `SIGNAL_M` of it (`_core`) and this has none. One with no direction tagged is read as neither's
+    unless the other is at least `CLEARLY` times as far: a signal wrongly given makes a hard
+    crossing look easy. The mouth of a driveway or alley alone takes
+    only a light tagged as facing it: one with no direction is likelier the next junction's."""
+    near = near or nearby(found)
+    inside = set(nodes)
+    major = any(_core(found[n], node_tags.get(n)) for n in nodes)
+    roads = {w.id: w for n in nodes for w, _ in found[n] if w.road}.values()
+    streets = {w.key() for w in roads if w.tags.get("service") not in MINOR_SERVICE}
+    mouth = len(streets) < 2 and any(w.tags.get("service") in MINOR_SERVICE for w in roads)
+    out = []
+    for node in nodes:
+        for way, i in found[node]:
+            for step in (1, -1) if way.road else ():
+                if _oneway(way.tags) == step:
+                    continue  # traffic leaving the junction
+                away = "forward" if step == 1 else "backward"
+                run, k = 0.0, i
+                while 0 <= k + step < len(way.nodes):
+                    run += metres(way.coords[k], way.coords[k + step])
+                    k += step
+                    n, tags = way.nodes[k], node_tags.get(way.nodes[k]) or {}
+                    if run > SIGNAL_M or n in inside or (n in found and _joins(way, found[n])):
+                        break
+                    if not (_signal(tags) or is_flashing(tags)):
+                        continue
+                    facing = tags.get("traffic_signals:direction")
+                    if facing == away or (mouth and facing is None):
+                        continue
+                    clear = run if facing else CLEARLY * run
+                    if not any(
+                        far < clear
+                        or (not major and far <= SIGNAL_M and _core(found[o], node_tags.get(o)))
+                        for o, far in _others(way, way.coords[k], inside, found, near)
+                    ):
+                        out.append(tags)
+    return out
+
+
+def nearby(found: Mapping[int, list[tuple[Way, int]]]):
+    """The lookup `approach_lights` needs; made once for many junctions."""
+    return _near({n: ps[0][0].coords[ps[0][1]] for n, ps in found.items()}, CLEARLY * SIGNAL_M)
+
+
+def _others(way: Way, light: tuple[float, float], inside: set[int], found, near) -> Iterable:
+    """The other junctions on the way's road near a light: (node, metres). Looked for by place,
+    as the road may run on to them as another way."""
+    for n in near(light):
+        places = found[n]
+        if n not in inside and any(w.key() == way.key() for w, _ in places) and _joins(way, places):
+            w, i = places[0]
+            yield n, metres(w.coords[i], light)
 
 
 def aadt_estimate(live: Mapping) -> dict:
@@ -601,6 +787,7 @@ def item_of(
     state: str | None = None,
     area: str | None = None,
     banned_turns: Collection[tuple[int, int]] = (),
+    near=None,
 ) -> dict:
     """One junction's rater item, in the 2026-11-14 export's shape (its README), with the
     Florida run's `through_lanes_each_way`, `gap_wait_s` and `blind_entry`."""
@@ -632,6 +819,8 @@ def item_of(
         or any((a["level"] or 0) >= 3 for a in arms if a["class"] in ROAD_CLASSES),
     }
     flags["complex"] = any(flags[k] for k in flags if k != "major_road")
+    lights = [node_tags.get(n) or {} for n in nodes]
+    lights += approach_lights(nodes, found, node_tags, near)
     tags = {
         str(n): {k: v for k, v in (node_tags.get(n) or {}).items() if k in NODE_KEYS}
         for n in nodes
@@ -647,9 +836,9 @@ def item_of(
         "flags": flags,
         "car_legs_count": len(car),
         "control": {
-            "traffic_signals": any(_signal(node_tags.get(n)) for n in nodes),
+            "traffic_signals": any(map(_signal, lights)),
             "node_tags": tags or None,
-            "flashing_beacon_within_30m": beacon,
+            "flashing_beacon_within_30m": beacon or any(map(is_flashing, lights)),
             "trail_or_protected_lane_here": any(
                 a["open_to_bikes"] and a["facility"] in ("path", "protected") for a in arms
             ),

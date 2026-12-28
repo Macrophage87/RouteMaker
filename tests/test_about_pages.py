@@ -2,7 +2,8 @@
 set of documentation that can be linked to the website", "as many graphs and diagrams as
 possible with links and citations throughout").
 
-Static pages served under the app's CSP (Caddyfile @frontend), so: no scripts and nothing
+Static pages served under the app's CSP (Caddyfile @frontend), so: no scripts (but the site's own
+/post.js on the rating examples, for their maps) and nothing
 loaded from another site; every diagram an image with a title and a description a screen
 reader reads; every link inside the set and every citation resolves; nothing that names a
 server.
@@ -22,6 +23,7 @@ DOCS = (
     "using",
     "accessibility",
     "routing",
+    "rating-examples",
     "ride-types",
     "mass-ride",
     "trails",
@@ -45,7 +47,9 @@ def test_each_page_is_a_plain_static_page_the_csp_allows(name: str) -> None:
     page = read(name)
     assert page.startswith('<!doctype html>\n<html lang="en">'), name
     assert len(re.findall(r"<h1>", page)) == 1
-    assert "<script" not in page.lower()
+    # The rating examples' maps are the one thing a help page can't draw as still HTML.
+    scripts = ['<script type="module" src="/post.js">'] if name == "rating-examples" else []
+    assert re.findall(r"<script[^>]*>", page, re.I) == scripts
     # Nothing from another site: no external stylesheet, image, frame or font.
     assert not re.search(r"<(link|img|iframe|source)\b[^>]*(href|src)=\"https?:", page), name
     assert not re.search(r"url\(\s*['\"]?https?:", page), name
@@ -83,7 +87,8 @@ def test_every_link_resolves_and_leaves_the_site_only_over_https(name: str) -> N
             if frag:
                 assert f'id="{frag}"' in target.read_text(encoding="utf-8"), href
         elif href.startswith("/"):
-            assert href in ("/", "/favicon.svg", "/licenses.txt", "/privacy"), href
+            spot = name == "rating-examples" and re.fullmatch(r"/#at=-\d+\.\d+,\d+\.\d+", href)
+            assert spot or href in ("/", "/favicon.svg", "/licenses.txt", "/privacy"), href
         else:
             assert href.startswith(("https://", "mailto:")), f"{name}: {href}"
 
@@ -92,8 +97,9 @@ def test_every_link_resolves_and_leaves_the_site_only_over_https(name: str) -> N
 def test_every_diagram_is_an_image_with_a_title_and_a_description(name: str) -> None:
     page = read(name)
     svgs = re.findall(r"<svg\b([^>]*)>(.*?)</svg>", page, re.S)
-    # The overview has one picture of the whole and links to the detail; the credits have none.
-    if name not in ("acknowledgements", "how-it-works"):
+    # The overview has one picture of the whole and links to the detail; the credits have none, and
+    # the rating examples have maps.
+    if name not in ("acknowledgements", "how-it-works", "rating-examples"):
         assert len(svgs) >= 4, f"{name}: diagrams"
     for attrs, inner in svgs:
         assert 'role="img"' in attrs and 'focusable="false"' in attrs, attrs
@@ -115,6 +121,7 @@ CITED = (
     "using",
     "accessibility",
     "routing",
+    "rating-examples",
     "ride-types",
     "mass-ride",
     "trails",

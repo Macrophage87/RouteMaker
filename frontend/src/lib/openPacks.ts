@@ -1,5 +1,5 @@
 /**
- * What of the kept maps for no signal (lib/regionPack.ts) is opened, unzipped and read, for a plan (lib/offlinePlan.ts),
+ * What of the kept fallback maps (lib/regionPack.ts) is opened, unzipped and read, for a plan (lib/offlinePlan.ts),
  * a place search (lib/offlineSearch.ts) and a ride (RideMode.tsx): the kept squares near it, from whichever maps
  * (lib/squares.ts pickSquares), joined as one network (lib/joinSquares.ts); or a whole pack kept from before, as it
  * was. One network at a time for each: the last is let go before the next is read.
