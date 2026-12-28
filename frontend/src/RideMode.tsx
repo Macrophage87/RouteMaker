@@ -4256,14 +4256,20 @@ export function RideMode({
     const on = walkOnTo(trip, was);
     const points: LonLat[] = [here, place.point];
     const walksOn = haversineM(place.point, on.at) > DOCKED_M;
-    const [asked, walkRoute] = await Promise.all([
-      answerOrOut(askRoute(points, rideRef.current.goodFix?.headingDeg ?? null, false)),
-      walksOn ? answerOrOut(askWalkOn(place.point, on.at, dialsRef.current)) : null,
-    ]).catch(() => [OUT, OUT] as const);
+    const asking = Promise.all([
+      askRoute(points, rideRef.current.goodFix?.headingDeg ?? null, false),
+      walksOn ? askWalkOn(place.point, on.at, dialsRef.current) : null,
+    ]);
+    let [asked, walkRoute]: Awaited<typeof asking> | [typeof OUT, typeof OUT] = await answerOrOut(asking).then((both) => (both === OUT ? [OUT, OUT] : both), () => [OUT, OUT]);
     // Our server out of reach: both found on the phone.
     const isOut = (r: typeof asked | null) => r === OUT || (r !== null && !r.ok && plannerOut(r.error));
     const out = isOut(asked) || isOut(walkRoute);
-    const phone = out ? await dockedOffline(here, place.point, walksOn ? on.at : null, preset, trip.shareDocks!.bike).finally(releaseOfflinePack) : null;
+    const onPhone = out ? await dockedOffline(here, place.point, walksOn ? on.at : null, preset, trip.shareDocks!.bike).finally(releaseOfflinePack) : null;
+    // The phone's router knows no closed roads: its way is not taken along one.
+    const shutRoads = [...blockedRef.current, ...suddenClosed.current];
+    const phone = onPhone && closedUntil(modelOf(onPhone.route, points), shutRoads, 0, Infinity) === -Infinity ? onPhone : null;
+    // Nothing on the phone: a slow answer is still waited for (App.tsx newPickup does the same).
+    if (!phone && asked === OUT) [asked, walkRoute] = await asking.catch(() => [OUT, OUT] as [typeof OUT, typeof OUT]);
     const found = phone ?? (asked !== OUT && asked.ok ? asked : null);
     if (ended.current || !found) return false;
     const walk = phone ? phone.walk && walkOnOf(phone.walk, on.to) : walkRoute && walkRoute !== OUT && walkRoute.ok ? walkOnFrom(walkRoute.route, on.to) : null;

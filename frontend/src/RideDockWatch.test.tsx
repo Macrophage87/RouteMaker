@@ -11,6 +11,7 @@ import { startDials } from "./lib/dials.ts";
 import { DOCK_WATCH_MS, type WatchedDock } from "./lib/dockWatch.ts";
 import type { LonLat } from "./lib/geo.ts";
 import { FALLBACK_MODE } from "./lib/navigate.ts";
+import { SLOW_MS } from "./lib/plannerOut.ts";
 import { indexedDbStore } from "./lib/regionPack.ts";
 import { readRidePrefs, type CueOutput } from "./lib/rideOutput.ts";
 import { rideTripOf } from "./lib/rideTrip.ts";
@@ -196,6 +197,39 @@ test("riding to a drop-off dock that fills: said and shown once, and the bike le
     const said = r.screen.all("status").map((s) => s.textContent).join(" ");
     for (const where of [toast, said]) assert.equal((where.match(/No free slots at Union Station now\./g) ?? []).length <= 1, true, "told once");
   } finally {
+    r.done();
+  }
+});
+
+test("the drop-off dock fills on a slow connection with no fallback map: the late answers are waited for, and nothing rides on to the full dock", async () => {
+  let full = false;
+  const later = (answer: Response) => new Promise<Response>((resolve) => setTimeout(() => resolve(answer), 400)) as unknown as Response;
+  const r = await shareRide(shareRoute(false), (url, body) => {
+    if (url.startsWith("/api/bikeshare/docks")) return json(docksAnswer([{ dock: DROPOFF, classic: 9, docks: full ? 0 : 5 }, { dock: ROOM, classic: 2, docks: 6 }]));
+    if (url === "/api/route" && body?.points) {
+      const [from, to] = body.points;
+      const answer = body.preset === "walk" ? { transit: { mode: "walk", key: "w", options: [], steps: [{ mode: "walk", text: "Walk.", seconds: 300, wait_s: 0, to: null, lines: [], with_bike: false, route_line: true, coordinates: [], turns: [] }], departure: null, credits: [], notes: [] } as never } : {};
+      return later(json(lineRoute(from, to, body.preset ?? "default", answer)));
+    }
+    // The small check fails too.
+    return json({}, 503);
+  });
+  // The wait before a slow request is checked, made short.
+  const realTimeout = globalThis.setTimeout;
+  globalThis.setTimeout = ((fn: () => void, ms?: number, ...rest: unknown[]) => realTimeout(fn, ms === SLOW_MS ? 20 : ms, ...rest)) as typeof setTimeout;
+  try {
+    for (let m = 0; m <= 900; m += 30) await r.fix(along(m), 90);
+    full = true;
+    await r.until(() => /Riding to 3rd & H St NE/.test(r.screen.text()) && r.asked.some((a) => a.preset === "walk"));
+    await r.wait(500);
+    assert.equal(r.asked.filter((a) => a.points.some((p) => p[0] === DROPOFF.at[0] && p[1] === DROPOFF.at[1])).length, 0, "nothing rides to the full dock");
+    const from = along(900);
+    for (let i = 1; i <= 12; i += 1) await r.fix([from[0] + ((ROOM.at[0] - from[0]) * i) / 12, from[1] + ((ROOM.at[1] - from[1]) * i) / 12], 70);
+    await r.until(() => /Dock at 3rd & H St NE\./.test(r.screen.text()));
+    assert.match(r.screen.text(), /Dock at 3rd & H St NE\./);
+    assert.doesNotMatch(r.screen.text(), /Dock at Union Station/);
+  } finally {
+    globalThis.setTimeout = realTimeout;
     r.done();
   }
 });
