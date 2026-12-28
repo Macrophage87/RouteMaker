@@ -117,6 +117,9 @@ each by its calm-mile cost, then excludes the busiest stretches and the worst cr
 (our default) {c("rm_routing")}. It runs on a trip in one piece up to 37 mi [60 km]; only Trailmaxxing at the top of
 the slider is searched leg by leg past 19 mi [30 km]. An ordinary plan has about 40 seconds in all, a long calm ride
 up to 90 (our defaults).</li>
+<li><strong>Much faster route.</strong> Where junctions cost an Everyday route 5 minutes or more, it takes one of
+Valhalla's alternatives that saves at least 5 minutes and 10%, adds at most a quarter mile [400 m] of LTS 3, and adds
+no LTS 4, Avoid or red junctions (our defaults, unmeasured) {c("rm_routing")}.</li>
 <li><strong>Calmer route found.</strong> Where the search ran out of time, did not run on a trip that long, or the
 trip spans over 19 mi [30 km] (not a loop), the route shows at once and a later look carries on at the lowest
 priority, for up to 90 seconds, or 4 minutes on a long trip whose points are all typed or map-picked places (our
