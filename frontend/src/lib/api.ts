@@ -1909,6 +1909,8 @@ export interface RouteRequestOptions {
   mtbDone?: boolean;
   /** Own bike + transit: no trip that parks the bike (`keep_bike`), on the next leg of a trip with stops. */
   keepBike?: boolean;
+  /** The next leg of a trip with stops: how many of the plan's stops are reached, so the next is named by its number there (`stops_done`). */
+  stopsDone?: number;
   /** Settings' Avoid stairs (lib/avoidStairs.ts); unset, as this device keeps it. Sent on Bikeshare and transit only. */
   avoidStairs?: boolean;
   /** Run's pace in mph (lib/runPace.ts); absent, the one kept on this device. */
@@ -1952,6 +1954,7 @@ export function routeRequestBody(points: readonly LonLat[], preset: PresetId, op
     // A ride's re-plan takes the first route only, so the API does not look for others to choose from.
     ...(options.routeOnly ? { candidates: false } : {}),
     ...(options.keepBike ? { keep_bike: true } : {}),
+    ...(options.stopsDone ? { stops_done: options.stopsDone } : {}),
     // An opened file's line, followed rather than planned through its points.
     ...(options.follow && options.follow.length >= 2 && !twoPointsOnly(preset)
       ? { follow: encodePolyline6(options.follow), ...(options.followExact ? { follow_exact: true } : {}) }
@@ -2032,6 +2035,7 @@ async function sendRoute(
   signal: AbortSignal,
 ): Promise<RouteResult> {
   const fetchImpl: FetchLike = options.fetchImpl ?? ((url, init) => fetch(url, init));
+  const askedAt = Date.now();
   let response: Response;
   try {
     response = await fetchImpl("/api/route", {
@@ -2064,7 +2068,7 @@ async function sendRoute(
     const route = unitsFirstDeep(body);
     // A departure's countdown runs from this moment by the phone's clock, not the server's (review TB-6); a trip planned
     // to leave later (Plan's Leave at) has it run from then.
-    if (route.transit?.departure && !options.dials?.startAt) noteArrived(route.transit.departure, Date.now());
+    if (route.transit?.departure && !options.dials?.startAt) noteArrived(route.transit.departure, Date.now(), askedAt);
     const later = route.calm_search?.later;
     if (later && options.planId) laterPlans.set(later, options.planId);
     return { ok: true, route };

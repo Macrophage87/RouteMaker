@@ -20,7 +20,7 @@
  *
  * Each dock is told of once (no nagging); one that has bikes or room again before then is never told of. An
  * e-bike taken or left outside a dock has no dock to watch. A count that cannot be had (no answer, the feed down or
- * stale, the dock not found, its counts unknown) is skipped silently, as is a closed dock (the counts say nothing of it).
+ * stale, the dock not found, its counts unknown) is skipped silently. A closed dock has no bike and no slot.
  *
  * The counts are GET /api/bikeshare/docks's, the map's own (lib/bikeshareDocks.ts); the server keeps the operator's
  * feed for 60 s (src/core/gbfs.py), so a look more often would see the same counts.
@@ -34,7 +34,7 @@ import { formatDistance, spokenDistance } from "./format.ts";
 import { haversineM, type LonLat } from "./geo.ts";
 import { t } from "./i18n.ts";
 import { walkPart, type OnwardPart } from "./onward.ts";
-import { legDials, type RideTrip } from "./rideTrip.ts";
+import { legDials, walkToText, type RideTrip } from "./rideTrip.ts";
 import { transitOf } from "./transit.ts";
 
 /** How often the dock is looked at: the server's feed cache is 60 s. */
@@ -115,9 +115,10 @@ export function findWatched(dock: WatchedDock, docks: readonly DockInfo[]): Dock
   return named ?? nearest;
 }
 
-/** What the leg needs counted at the dock now: bikes of the kind to take, or free slots to return to; null where unknown or closed. */
+/** What the leg needs counted at the dock now: bikes of the kind to take, or free slots to return to; none at a closed dock, null where unknown. */
 export function dockCount(found: DockInfo | null, leg: DockLeg, bike: Bike): number | null {
-  if (!found || found.closed) return null;
+  if (!found) return null;
+  if (found.closed) return 0;
   const n = leg === "dropoff" ? found.docks : bike === "ebike" ? found.ebikes : found.classic;
   return typeof n === "number" ? n : null;
 }
@@ -241,22 +242,26 @@ export function walkOnTo(trip: Pick<RideTrip, "onward">, was: WatchedDock): { at
  * The trip as it is once the planned drop-off is full and the bike leg ends at `dock` instead: the dock named in the
  * finish (and the boarding note), the walk on from it in place of the planned one, and the new dock watched in turn.
  * `walkWords`: a Bikeshare trip's finish, which says the walk's distance ("Walk 0.2 mi to the finish."); a transit
- * trip's keeps its own steps after the dock.
+ * trip's keeps its own steps after the dock, but its walk's planned minutes were the other dock's: the new walk's distance.
  */
 export function tripDockedAt(trip: RideTrip, was: WatchedDock, dock: WatchedDock, walk: { part: OnwardPart; metres: number } | null, walkWords: boolean): RideTrip {
+  const onward = trip.onward ?? [];
   const before = t("Dock at {place}.", { place: was.name });
   const now = t("Dock at {place}.", { place: dock.name });
   const reword = (text: string, far: string) => {
     if (!text.startsWith(before)) return text;
     if (walkWords) return walk && walk.metres > 0 ? `${now} ${t("Walk {distance} to the finish.", { distance: far })}` : now;
-    return `${now}${text.slice(before.length)}`;
+    const rest = text.slice(before.length);
+    const on = onward[0]?.kind === "walk" ? onward[0].to : null;
+    if (!trip.leadWalk || !on) return `${now}${rest}`;
+    return `${now}${rest.replace(trip.leadWalk, () => walkToText(on, walk && walk.metres > 0 ? far : ""))}`;
   };
   const metres = walk?.metres ?? 0;
   const finish = trip.finish ? { shown: reword(trip.finish.shown, formatDistance(metres)), spoken: reword(trip.finish.spoken, spokenDistance(metres)) } : trip.finish;
-  const onward = trip.onward ?? [];
+  const lead = trip.lead === undefined ? {} : { lead: reword(trip.lead, spokenDistance(metres)) };
   const after = walk ? [walk.part, ...(onward[0]?.kind === "walk" ? onward.slice(1) : onward)] : onward;
   const shareDocks = trip.shareDocks ? { ...trip.shareDocks, dropoff: dock } : trip.shareDocks;
-  return { ...trip, finish, onward: after, shareDocks, boardingNote: trip.boardingNote === before ? now : trip.boardingNote, ends: trip.ends === before ? now : trip.ends };
+  return { ...trip, finish, ...lead, onward: after, shareDocks, boardingNote: trip.boardingNote === before ? now : trip.boardingNote, ends: trip.ends === before ? now : trip.ends, endsAt: trip.endsAt === was.name ? dock.name : trip.endsAt };
 }
 
 /**

@@ -1007,9 +1007,9 @@ in case you lose signal. It's built for a phone on your handlebars.</p>
 <figcaption>What the ride does when you leave the line.</figcaption>
 </figure>
 <p>In a computer's browser, <strong>Simulate ride</strong> takes the place of Start ride: it rides the route at 12 mph
-[19 km/h] in a phone-size window.
-<strong>Pause</strong> (P) stops it; <strong>Next turn</strong> (N) skips to 300 ft [90 m] before the next turn or stop.
-Click once for the voice. Your location isn't used and nothing is saved. Bike routes only. The installed app starts a real
+[19 km/h] in a phone-size window, walks, waits, trains and docks included, at the plan's times.
+<strong>Pause</strong> (P) stops it; <strong>Next step</strong> (N) skips to the next turn, dock, train or stop. Live train times stop once you skip.
+Click once for the voice. Your location isn't used and nothing is saved. The installed app starts a real
 ride, as does <strong>Share live</strong>, which asks first on a computer.</p>
 
 <ul>
@@ -1051,7 +1051,8 @@ before.</li>
 there is one, and to the end, and the clock time you should get there, in the app's language, with your phone's own 12- or 24-hour
 clock when the phone is set to that language (6:42 AM or 18:42): "Next: Union Market · 1.2 mi, 8 min · 6:42 AM" ("Next: Stop 2 of 5" for a stop
 with no name), in your first unit only. A screen reader hears the Next line as "Next stop: Union Market, 1.2 mi. Open stop", then "about 8
-min, arriving about 6:42 AM", and To the end in both units.
+min, arriving about 6:42 AM", and To the end in both units. Where a train or bus follows the ride, it is to
+the station or stop instead, such as "To Union Station".
 <p>Each stop's name, and the end's, shows beside its pin on the map in Plan, Go and a shared link. In a ride
 the names of the stops still ahead show, in larger letters; the end's name does not. A long name is shortened, and
 where it would cover a street name the street name gives way. In Go and on a shared link, a tap on a stop's pin opens
@@ -1220,7 +1221,8 @@ hour after it is due at your stop (our default, unmeasured), opening the app aga
 browser that paused the ride out of sight; in a browser reopened this way the voice starts with your first tap.</li>
 <li><strong>Walks and transit.</strong> On a Walk, Run, Bikeshare or transit trip, walks and runs are said turn by turn, as rides
 are, and are never "off route". On a train or bus the screen lists the stops ahead and says "Next stop: Union Station.
-Get off there." one stop before yours (on a bus, to press the stop button), with one long buzz, then "Get off here".
+Get off there." as you leave the stop before yours (on a bus, to press the stop button), with one long buzz, then "Get off here",
+which stays on the card until you are off.
 Where you change trains it names the next one: "Next stop: Metro Center. Change to the Red Line there." It also shows how many stops are left, the minutes to yours and each stop's clock time,
 counted from the stop where the app first sees you on board, and, with more of the trip after the train or bus,
 "Trip ends about 10:32 PM". The map draws the train or bus in its line's color (a Metro line's or MARC's Penn Line's
@@ -1236,10 +1238,8 @@ A Bikeshare + transit option that takes no bike (a walk, the train, a walk) is f
 button reads Start walk too. Start pressed at the station or stop, another
 entrance, or GPS lost near a station (once there was time to walk in) counts as reaching it. Reaching the station does not end the ride: the train, and any walk, are followed next,
 and once you are off the train the ride after it starts by itself (<strong>Ride the rest</strong> is pressed for you;
-its button stays, for another try if the app could not plan it). It waits for a fresh GPS fix at your stop or past it,
-at a rider's pace, or clear of the track (off a bus, over 800 ft [250 m] from the stop and under 20 mph), never by the timetable alone; a train creeping in or standing just short of the
-stop can start it early. After an underground
-station it starts once GPS is back; with no fix after 75 seconds it says once to press Ride the rest, and a plan that
+its button shows if the app could not plan it, for another try). It starts once GPS shows you are off,
+a few minutes after an underground station. If not, press Ride the rest. A plan that
 failed for lack of signal is tried again as the signal returns. A station has many ways out, so within 800 ft [250 m] of
 the train's stop you are never told you are off the route and no new route is planned; <strong>Reroute</strong> is there if
 you want one. If you leave by another side, one new route is planned as you pass that distance, without a word. Carried
@@ -1349,7 +1349,7 @@ Near the first dock, the top card has a button for the bikeshare's app, <strong>
 trains or buses that will do, one row per end station, each line as a badge in its own color (Metro's lines and
 MARC's Penn Line) before the station's name: Orange and Silver badges, then New Carrollton, on one row, and Blue
 and Silver, then Downtown Largo, on the next. Below them are the
-rows <strong>From</strong> (the stop or station to board at), <strong>Get off</strong> (your stop), <strong>Next train</strong> or <strong>Next bus</strong> (its time and
+rows <strong>From</strong> (the bus's or ferry's stop), <strong>Get off</strong> (your stop), <strong>Next train</strong> or <strong>Next bus</strong> (its time and
 the minutes to it, such as "6:27 pm, in 12 min", or how often it runs, such as "every 5 min") and <strong>After
 that</strong> (the one after, in case you miss it). On a bus that takes the bike, a <strong>Bike</strong> row reads
 "Front rack", and after a share bike the card first says where to dock it. A screen reader hears each line's full
@@ -1360,8 +1360,7 @@ may have left and when the next one is. After a change of train or bus the card 
 once as you get off.</li>
 <li><strong>End ride</strong> is slid to the end ("Slide to end ››"); a tap on it says how. Once you arrive, the
 turn card reads "Arrived:" and the place, and End ride becomes a filled <strong>Done</strong>. At a station
-with a train still to follow, or a stop with a next leg, End ride stays a slide until the whole trip is done, or until the ride after the
-train cannot be planned, and no bike rack is offered there. When the route
+with a train still to follow, or a stop with a next leg, End ride stays a slide until the whole trip is done, its last walk or ride too, and no bike rack is offered there. When the route
 ends at a bike rack with others within 1,000 ft [305 m], the card also says "Rack full? Next one:" with how far and
 which way from you; <strong>Show on map</strong> pins that rack, then <strong>Next rack</strong> pins the one after,
 nearest first, and back to the first after the last. End ride or Done shows the ride

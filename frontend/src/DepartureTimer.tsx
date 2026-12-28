@@ -10,7 +10,7 @@
  */
 import { Fragment, useEffect, useRef, useState, type ReactNode } from "react";
 import type { TransitDeparture } from "./lib/api.ts";
-import { countdown, departureText, mapLabel, mayHaveLeftText, milestone, milestoneSaid, missedSaid, mmss, nextAfterText, vehicleName } from "./lib/departure.ts";
+import { countdown, departureAheadText, departureText, mapLabel, mayHaveLeftText, milestone, milestoneSaid, missedSaid, mmss, nextAfterText, vehicleName } from "./lib/departure.ts";
 import { t } from "./lib/i18n.ts";
 
 /** A translated sentence with its {places} filled by elements, so a language puts the countdown where its grammar wants it. */
@@ -38,7 +38,7 @@ export function DepartureTimer({
   riding?: boolean;
   /** A recent fix still has the rider there: without one (underground) they may be on it, so it is not said to have left. */
   waiting?: boolean;
-  /** The ride screen's boarding card shows the departure: here only one that may have left, its milestones still said. */
+  /** The departure is shown beside it: here only that it is close or missed. Riding, the boarding card has that too, and its milestones alone are said. */
   noticeOnly?: boolean;
   /** A change on the way, not the first train or bus: leaving sooner is not all it takes. */
   change?: boolean;
@@ -79,12 +79,14 @@ export function DepartureTimer({
   }
   // Riding, the boarding card counts down to it: being early for it is not cutting it close.
   const close = state.close && !state.missed && !riding;
-  if (noticeOnly && !close && !state.missed) return null;
+  if (noticeOnly && (riding || (!close && !state.missed))) return null;
+  // Riding, one gone by is said to have left, with the one after, and never stands as the next.
+  const left = riding && count.missed;
   return (
     <div className="departure">
-      {!noticeOnly && (
+      {!left && !noticeOnly && (
         <p className="departure-text">
-          <strong>{departureText(departure)}</strong>
+          <strong>{riding ? departureAheadText(departure) : departureText(departure)}</strong>
         </p>
       )}
       {close && (
@@ -95,7 +97,7 @@ export function DepartureTimer({
           })}
         </p>
       )}
-      {state.missed && <p className="departure-timer notice">{riding ? mayHaveLeftText(departure) : missedSaid(departure)}</p>}
+      {(left || state.missed) && <p className="departure-timer notice">{riding ? `${mayHaveLeftText(departure)} ${nextAfterText(departure)}`.trimEnd() : missedSaid(departure)}</p>}
     </div>
   );
 }

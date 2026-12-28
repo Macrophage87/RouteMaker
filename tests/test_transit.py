@@ -595,6 +595,8 @@ def test_a_trip_with_stops_draws_its_line_in_its_first_trip_only() -> None:
     assert joined.ride == 0
     assert joined.option.key == "w+r" and not joined.option.walk
     assert joined.legs[0].to == "stop 1"
+    # Planned again from the first stop: the next is the plan's second.
+    assert transit.joined([walked, ridden], 1).legs[0].to == "stop 2"
 
 
 def test_the_blackout_list_has_july_4_every_year_and_dates_by_hand(tmp_path) -> None:
@@ -2895,6 +2897,9 @@ class TestApi:
         trip = response.json()["transit"]
         assert [s["mode"] for s in trip["steps"]] == ["walk", "walk"]
         assert trip["steps"][0]["route_line"] and trip["steps"][0]["to"] == "stop 1"
+        # The rest planned again from a stop of the plan's: the next keeps its number.
+        rest = post_transit(client, [CAPITOL_HILL, MALL, DOWNTOWN], presets.WALK, stops_done=1)
+        assert rest.json()["transit"]["steps"][0]["to"] == "stop 2"
         assert trip["steps"][1]["coordinates"]
 
     @pytest.mark.usefixtures("fresh_zones")

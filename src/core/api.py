@@ -834,6 +834,16 @@ class RouteIn(Schema):
             " where it began. A plan with stops never parks it."
         ),
     )
+    stops_done: StrictInt = Field(
+        default=0,
+        ge=0,
+        le=MAX_TRIP_STOPS,
+        description=(
+            "Trips with stops only: the stops already reached, sent as the rest of the trip is"
+            " planned again from one of them, so the next is named by its number in the whole"
+            ' plan ("stop 2").'
+        ),
+    )
     novice_legs: StrictBool = Field(
         default=False,
         description=(
@@ -6742,13 +6752,13 @@ def _bikeshare_body(body: RouteIn, started: float | None) -> dict:
             logger.info(
                 "bikeshare stops: trip from stop %d not planned: %s", number, type(error).__name__
             )
-            note = LATER_NOT_PLANNED.format(stop=number)
+            note = LATER_NOT_PLANNED.format(stop=number + body.stops_done)
             break
         if number == last:
             final = plan
         later.append(
             {
-                "stop": number,
+                "stop": number + body.stops_done,
                 "start": plan["start"],
                 "end": plan["end"],
                 "ride_m": plan["ride_m"],
@@ -7383,7 +7393,7 @@ def _transit_body(body: RouteIn, started: float | None) -> dict:
             leg = chosen(search(a, b, at, leg_services, leg_schedule), None)
             plans.append(leg)
             at = at + timedelta(seconds=leg.option.total_s)
-        return transit.joined(plans)
+        return transit.joined(plans, body.stops_done)
 
     # The chosen trip's Metrobus steps' next buses (core.wmata_bus, v0.9.0), asked now, beside
     # the routing, so the answer waits for them little if at all.

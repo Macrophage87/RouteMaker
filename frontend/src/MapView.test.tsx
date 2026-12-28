@@ -730,3 +730,17 @@ test("closures that could not be had are asked for again after 15 seconds, not a
     page.done();
   }
 });
+
+test("a train missed on a ride: the map's label is the next one's, plain while there is time for it", async () => {
+  const minutes = (n: number) => new Date(Date.now() + n * 60_000).toISOString();
+  const departure = { ...ROUTE.transit.departure, departs_at: minutes(-5), next_at: minutes(50), arrive_at: minutes(-10), spare_s: 300 };
+  const label = async (over: object) => {
+    const screen = await render(<MapView {...propsWith({ points: [LINE[0], LINE[2]], route: { ...ROUTE, transit: { ...ROUTE.transit, departure: { ...departure, ...over } } }, rideLabels: true })} />);
+    await act(async () => maps[maps.length - 1].fire("load"));
+    const classes = screen.container.querySelector(".departure-label")!.classList;
+    return ["missed", "close"].filter((name) => classes.contains(name));
+  };
+  assert.deepEqual(await label({}), []);
+  // None after it: the one gone.
+  assert.deepEqual(await label({ next_at: null }), ["missed"]);
+});

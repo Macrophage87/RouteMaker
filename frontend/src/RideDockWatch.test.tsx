@@ -274,11 +274,12 @@ test("the drop-off dock fills with the routers down: the ride to the next dock a
     await act(async () => void window.dispatchEvent(new Event("online")));
     await r.wait(20);
     assert.equal(r.asked.length, before + 1);
-    for (let m = 930; m <= 1300; m += 30) await r.fix(along(m), 90);
-    for (let north = 0; north <= 100; north += 20) await r.fix(along(1300, north), 0);
+    for (let m = 930; m <= 1290; m += 30) await r.fix(along(m), 90);
     await r.until(() => /Dock at 3rd & H St NE\./.test(r.screen.text()));
     assert.match(r.screen.text(), /Dock at 3rd & H St NE\./);
     assert.doesNotMatch(r.screen.text(), /Dock at Union Station/);
+    for (let north = 0; north <= 100; north += 20) await r.fix(along(1300, north), 0);
+    assert.doesNotMatch(r.screen.text(), /Dock at/, "walking on");
   } finally {
     r.done();
     forget();
@@ -359,8 +360,10 @@ test("walking to a pick-up dock that runs out of classic bikes: the trip is aske
 
 const card = (r: { screen: { container: HTMLElement } }) => r.screen.container.querySelector(".cue-card")?.textContent ?? "";
 
-test("a pick-up dock already empty: looked at with the first fix, before the minute's watch, and at the dock not told to take a bike", async () => {
-  const r = await shareRide(shareRoute(true), (url) => (url.startsWith("/api/bikeshare/docks") ? json(docksAnswer([{ dock: PICKUP, classic: 0, docks: 9 }])) : json({}, 404)), async () => false, "neither", null, 1_000_000);
+for (const { is, dock } of [{ is: "empty", dock: { classic: 0 } }, { is: "closed, its bikes locked in", dock: { classic: 5, closed: true } }])
+test(`a pick-up dock already ${is}: looked at with the first fix, before the minute's watch, and at the dock not told to take a bike`, async () => {
+  const answer = docksAnswer([{ dock: PICKUP, classic: 0, docks: 9 }]);
+  const r = await shareRide(shareRoute(true), (url) => (url.startsWith("/api/bikeshare/docks") ? json({ ...answer, docks: answer.docks.map((d) => ({ ...d, ...dock })) }) : json({}, 404)), async () => false, "neither", null, 1_000_000);
   try {
     assert.match(card(r), /5 classic bikes available\./);
     assert.equal(r.looked.length, 0);
@@ -489,14 +492,14 @@ test("still walking to the pick-up dock: Dock and Detour answer with the walk, a
     await click(r.screen.button(/^Closest dock/));
     await r.wait(80);
     assert.deepEqual(r.asked, [], "no ride from the walk");
-    assert.match(r.screen.container.querySelector(".ride-toast")?.textContent ?? "", /^Walk to 4th & E St NW/);
+    assert.match(r.screen.container.querySelector(".ride-toast")?.textContent ?? "", /^Walk to the dock at 4th & E St NW/);
     await click(r.screen.button(/^Detour:/));
     await click(r.screen.button("Water"));
     await r.wait(80);
     await click(r.screen.button(/^Detour here: /));
     await r.wait(80);
     assert.deepEqual(r.asked, []);
-    assert.match(r.screen.container.querySelector(".nearest-status")?.textContent ?? "", /^Walk to 4th & E St NW/);
+    assert.match(r.screen.container.querySelector(".nearest-status")?.textContent ?? "", /^Walk to the dock at 4th & E St NW/);
   } finally {
     r.done();
   }

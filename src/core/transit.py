@@ -4758,12 +4758,13 @@ def plan_walk_transit(schedule, start, end, when: datetime, services: Services) 
 STOPS_KEY_SEP = "+"
 
 
-def joined(plans: list[Plan]) -> Plan:
+def joined(plans: list[Plan], done: int = 0) -> Plan:
     """A trip with stops (Stephen, 2026-11-02: "Add the stops in for all"): each leg between them
     planned as a trip of its own, leaving the stop when the leg before arrives there, and its chosen
     option's legs one after another. The trip is that one option: a leg's other options are not
     offered, and it is never "riding the whole way", which would draw it start to end past its
-    stops. Each leg's end before the last is named as its stop ("stop 1")."""
+    stops. Each leg's end before the last is named as its stop ("stop 1"), counted on from the
+    `done` stops the rider has already reached."""
     if len(plans) == 1:
         return plans[0]
     legs: list[Leg] = []
@@ -4782,7 +4783,7 @@ def joined(plans: list[Plan]) -> Plan:
                 missed.append(replace(m, trip=key, index=len(legs) + m.index))
         part = list(plan.option.legs)
         if number < len(plans) and part and part[-1].to is None:
-            part[-1] = replace(part[-1], to=t("stop {number}", number=number))
+            part[-1] = replace(part[-1], to=t("stop {number}", number=number + done))
         legs.extend(part)
     first = plans[0]
     option = Option(

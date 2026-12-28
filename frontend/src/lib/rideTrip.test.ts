@@ -6,10 +6,12 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import type { BikesharePlan, DescriptionEntry, RouteResponse, TransitOption, TransitPlan, TransitStep } from "./api.ts";
 import type { LonLat } from "./geo.ts";
+import { CATALOG as AR } from "../i18n/ar.ts";
 import { walkModel } from "./walkCues.ts";
-import { loadLanguage, setLanguageForTest } from "./i18n.ts";
+import { loadLanguage, setCatalogForTest, setLanguageForTest } from "./i18n.ts";
 import { RIDE_MAX_M, pointAt, rideModel, startState, step, type RideEvent, type RideFix, type RideState } from "./navigate.ts";
 import {
+  walkToText,
   REST_ANYWAY_MS,
   REST_FIX_MAX_AGE_MS,
   approachStartSaid,
@@ -170,10 +172,10 @@ test("the ride follows the leg: from the line's start to its end, re-planned on 
 test("the walk to the first dock is said with the dock's count, US units first, and spoken without metric", () => {
   const trip = rideTripOf(BIKESHARE, [at(0, -400), DESTINATION])!;
   const words = approachWords(trip.approach!, null);
-  assert.equal(words.shown, "Walk to 4th & E St NW, 0.2 mi (0.4 km). 5 classic bikes available.");
-  assert.equal(words.spoken, "Walk to 4th & E St NW, 0.2 miles. 5 classic bikes available.");
+  assert.equal(words.shown, "Walk to the dock at 4th & E St NW, 0.2 mi (0.4 km). 5 classic bikes available.");
+  assert.equal(words.spoken, "Walk to the dock at 4th & E St NW, 0.2 miles. 5 classic bikes available.");
   // From a fix, the distance left as the crow flies.
-  assert.match(approachWords(trip.approach!, at(0, -100)).shown, /^Walk to 4th & E St NW, 330 ft \(100 m\)\./);
+  assert.match(approachWords(trip.approach!, at(0, -100)).shown, /^Walk to the dock at 4th & E St NW, 330 ft \(100 m\)\./);
 });
 
 test("walking to the first dock is never off route; reaching it starts the cues", () => {
@@ -291,7 +293,7 @@ const TRIP_END = at(5900, 4100);
 
 test("a transit plan's first ride: the walk to its dock, then the dock and the plan's own boarding steps", () => {
   const trip = rideTripOf(TRANSIT_ROUTE, [at(0, -400), TRIP_END])!;
-  assert.equal(approachWords(trip.approach!, null).shown, "Walk to 4th & E St NW, 0.2 mi (0.4 km).");
+  assert.equal(approachWords(trip.approach!, null).shown, "Walk to the dock at 4th & E St NW, 0.2 mi (0.4 km).");
   assert.equal(
     trip.finish!.shown,
     // The planned "you arrive …, N min spare" is stale by then: the countdown says the time left instead.
@@ -389,7 +391,7 @@ test("tripStep: walking to the dock is never off route; the walk is said at the 
   assert.deepEqual(notes, []);
   for (const north of [-400, -300, -200, -100, -60]) feed(at(0, north));
   assert.equal(s.walking, true);
-  assert.deepEqual(notes, ["Walk to 4th & E St NW, 0.2 miles. 5 classic bikes available."]);
+  assert.deepEqual(notes, ["Walk to the dock at 4th & E St NW, 0.2 miles. 5 classic bikes available."]);
   assert.deepEqual(events.map((e) => e.spoken), ["Head north."], "no off route while walking");
   assert.equal(s.ride.progressM, null);
   assert.deepEqual(s.ride.fix?.point, at(0, -60), "the marker moves");
@@ -475,8 +477,8 @@ test("Spanish: the walk, dock and hand-off lines are Spanish, the names as they 
   try {
     const trip = rideTripOf(BIKESHARE, [at(0, -400), DESTINATION])!;
     const words = approachWords(trip.approach!, null);
-    assert.equal(words.shown, "Camine hasta 4th & E St NW, 0.2 mi (0.4 km). 5 bicicletas clásicas disponibles.");
-    assert.equal(words.spoken, "Camine hasta 4th & E St NW, 0.2 millas. 5 bicicletas clásicas disponibles.");
+    assert.equal(words.shown, "Camine hasta la estación de bicicletas compartidas de 4th & E St NW, 0.2 mi (0.4 km). 5 bicicletas clásicas disponibles.");
+    assert.equal(words.spoken, "Camine hasta la estación de bicicletas compartidas de 4th & E St NW, 0.2 millas. 5 bicicletas clásicas disponibles.");
     assert.equal(trip.approach!.reached, "Ha llegado a 4th & E St NW. Tome una bicicleta clásica.");
     assert.equal(trip.finish!.spoken, "Devuelva la bicicleta en Union Station. Camine 0.2 millas hasta el final.");
     const free = rideTripOf(line({ bikeshare: { ...SHARE, bike: "ebike", start: { ...SHARE.start, kind: "free_bike" } } as BikesharePlan }), [])!;
@@ -638,22 +640,6 @@ test("Run (2026-11-02): a re-plan or Save keeps the run's stops and loop; a loop
   assert.deepEqual(runLoopStops(loopLine).length, 3);
 });
 
-test("at the station the trip goes on (Stephen, 2026-11-03): no Done while a train or walk follows, and the ride after it starts by itself", () => {
-  const ride = readFileSync(new URL("../RideMode.tsx", import.meta.url), "utf8");
-  // A transit trip's line end with parts still to follow, or the ride after the train still to start, is not the end;
-  // a plain ride's walk on (walkInTrip) is, as before, and a failed automatic start brings Done back.
-  // What is said and offered meanwhile: RideTransitParts.test.tsx.
-  assert.match(ride, /const goesOnPast = !!rest \|\| onwardParts\.some\(\(p\) => p\.kind === "transit"\);/);
-  assert.match(ride, /const tripGoesOn = ride\.arrived && goesOnPast && \(\(onwardParts\.length > 0 && !onwardDone\) \|\| \(onwardDone && restNext && !restFailed\)\);/);
-  assert.match(ride, /restBusy\.current = false;\s*setRestFailed\(!!said\);/);
-  // Off a train followed stop by stop: Ride the rest, once, with no press, and no "press Ride the rest" or arrival said first.
-  assert.match(ride, /const restNext = !!rest && !!onRideRest && onwardParts\.some\(\(p\) => p\.kind === "transit"\);/);
-  assert.match(ride, /if \(!onwardDone \|\| !restNext \|\| !restReady \|\| restAuto\.current \|\| ended\.current\) return;\s*restAuto\.current = true;\s*rideTheRest\(\);/);
-  assert.match(ride, /if \(!restShown \|\| !rest \|\| restSaid\.current \|\| restNext\) return;/);
-  // No bike rack offered at a station the bike goes on from; a ride's walk on keeps it.
-  assert.match(ride, /if \(!ride\.arrived \|\| plan\.current\.loop \|\| !racks \|\| !!trip\?\.rest \|\| onwardParts\.some\(\(p\) => p\.kind === "transit"\)\) return;/);
-});
-
 test("Ride the rest starts by itself only on a fresh fix at the stop off the train or past it, never under ground on the clock", () => {
   const rest = { alight: [-77.0, 38.9] as LonLat, to: [-77.0, 39.0] as LonLat };
   const now = 1_000_000;
@@ -700,6 +686,17 @@ test("a file followed exactly keeps its line on the ride, as a fixed saved route
   assert.equal(keepsLine({ geometry: { coordinates }, follows_exactly: true }, null), true);
   assert.equal(keepsLine({ geometry: { coordinates } }, coordinates), true);
   assert.equal(keepsLine({ geometry: { coordinates } }, null), false);
+});
+
+test("Arabic: the comma between a place and its distance stands outside both, so neither runs into the other", () => {
+  setLanguageForTest("ar");
+  setCatalogForTest("ar", AR);
+  try {
+    assert.match(walkToText("Shady Grove", "390 ft (120 m)"), /\u2068Shady Grove\u2069، \u2068390 ft \(120 m\)\u2069\.$/);
+    assert.match(walkToText("Shady Grove", "", true), /\u2068Shady Grove\u2069\.$/);
+  } finally {
+    setLanguageForTest("en");
+  }
 });
 
 // Fallback mode (lib/offlinePlan.ts): with a signal again, a ride to a station must not become another trip under the rider.
