@@ -3675,6 +3675,10 @@ def _router_alternates(trip, best, first_exposure, stop_at, ctx: Context, info: 
     locations = ctx.request.get("locations") or []
     if not ctx.rank_alternates or len(locations) != 2:
         return best, trip
+    # The time a much faster way saves is time at junctions, which the router's cost leaves
+    # out: with less than that to save, no alternative is asked for.
+    if ctx.faster_way and best.junction_delay_s < FASTER_WAY_SAVES_S:
+        return best, trip
     alt_stop = stop_at - ALTERNATES_ROUND_RESERVE_S
     given = ctx.router_trips
     if given is None and alt_stop - routing.clock() < ALTERNATES_MIN_S:
