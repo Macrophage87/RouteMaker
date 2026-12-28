@@ -337,6 +337,8 @@ import { carriesOn, trainArrivesAt } from "./lib/carryOn.ts";
 import { OFF_ROUGH_MS, OFF_TRAIN_START, TRAIN_SPEED_MS, clearOfTrack, offForSure, offRule, offTrainStep, type OffTrain } from "./lib/offTrain.ts";
 import { lowPowerOnBoard, onBoardPath, STALE_MS, type OnBoardPath } from "./lib/onBoard.ts";
 import { offLeg } from "./lib/onBoardStep.ts";
+import { LIVE_RIDE_MS, liveStop, trainsDue, withTrains } from "./lib/liveRide.ts";
+import { requestStationTimes, TIMES_TTL_MS } from "./lib/stationTimes.ts";
 import { BOARDING_MS, TRIP_CHECK_MS } from "./lib/tripCheck.ts";
 import { nextWalkTurn, walkModel, walkTurnLine } from "./lib/walkCues.ts";
 import { METRO_EXITS } from "./lib/railData.ts";
@@ -4535,6 +4537,33 @@ export function RideMode({
   const onwardDone = onwardParts.length > 0 && onwardIndex >= onwardParts.length;
   const onwardPart = following ? (followed[partIndex] ?? null) : null;
   const onTransit = onwardPart?.kind === "transit";
+  // The live trains where the rider boards, as its card reads them (the same answers), and on board with no fix, those where
+  // they get off (lib/liveRide.ts). Nothing is asked while the page is hidden, but in the app, whose ride goes on.
+  const trainPart = !sim && (ride.arrived || before) && liveStop(onwardPart ?? undefined, null, 0) ? onwardPart : null;
+  useEffect(() => {
+    if (trainPart?.kind !== "transit") return;
+    const { leg } = trainPart;
+    let gone = false;
+    let offAt = 0;
+    const read = () => {
+      const stop = liveStop(trainPart, onwardRef.current, Date.now());
+      const askedAt = Date.now();
+      if (!stop || (document.visibilityState === "hidden" && !ridesHidden()) || (stop === "off" && askedAt - offAt < LIVE_RIDE_MS - 1_000)) return;
+      if (stop === "off") offAt = askedAt;
+      void requestStationTimes(leg.stops[stop === "off" ? leg.stops.length - 1 : 0].point).then((times) => {
+        const due = trainsDue(leg, times, askedAt);
+        const state = onwardRef.current;
+        if (gone || !due || !state?.board || (partsBefore() ?? onwardParts)[state.index] !== trainPart) return;
+        onwardRef.current = { ...state, board: withTrains(leg, state.board, stop, due, Date.now()) };
+      });
+    };
+    read();
+    const timer = window.setInterval(read, TIMES_TTL_MS + 1_000);
+    return () => {
+      gone = true;
+      window.clearInterval(timer);
+    };
+  }, [trainPart]); // eslint-disable-line react-hooks/exhaustive-deps -- the train followed
   // Where the GPS is expected to be weak (lib/stationQuiet.ts gpsQuietHere): on transit, and in a station on the way to or
   // from it (Stephen, 2026-11-08: "It keeps mentioning weak GPS signal but that's expected underground").
   const gpsQuiet = gpsQuietHere(

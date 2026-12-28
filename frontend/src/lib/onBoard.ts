@@ -74,6 +74,12 @@ export interface OnBoardLeg {
   change?: string;
 }
 
+/** A live train of the ride at a stop of it, and when it is due there, by the phone's clock. */
+export interface TrainDue {
+  line: string;
+  at: number;
+}
+
 export interface OnBoardState {
   /** When following began (the rider reached the boarding stop, or the walk to it ended). */
   since: number;
@@ -109,6 +115,12 @@ export interface OnBoardState {
   seen?: { alongM: number; at: number } | null;
   /** Where the fixes had the rider when the timetable took over; null or absent: the stops are the fixes' own. */
   guessed?: { at: number; left: number; boarded: boolean } | null;
+  /** The live trains at the boarding stop as last read, those since gone too (lib/liveRide.ts). */
+  trains?: TrainDue[];
+  /** The line of the live train the rider is taken to be on: `boardedAt` is by it, not by the timetable. */
+  live?: string;
+  /** `since` is only the timetable's word (the train before this one, with no fix): no live train is picked by it. */
+  unsure?: boolean;
   /** The last fix placed found the train behind the timetable: with the next one saying so too, the timetable is put back. */
   late?: boolean;
 }

@@ -1937,6 +1937,8 @@ export const CATALOG: Readonly<Record<string, string>> = {
   "Next stop: {name}. Press the stop button to get off there.": "ዝቕጽል መዓርፎ፦ {name}። ኣብኡ ንምውራድ ናይ መዓርፎ መጠወቒ ጠውቑ።",
   "{name} should be about now, by the timetable. Get off there.": "ብመደብ ግዜ፡ {name} ኣስታት ሕጂ ክኸውን ኣለዎ። ኣብኡ ውረዱ።",
   "Next stop should be {name}, by the timetable. Get off there.": "ብመደብ ግዜ፡ ዝቕጽል መዓርፎ {name} ክኸውን ኣለዎ። ኣብኡ ውረዱ።",
+  "{name} should be about now. Get off there.": "{name} ኣስታት ሕጂ ክኸውን ኣለዎ። ኣብኡ ውረዱ።",
+  "Next stop should be {name}. Get off there.": "ዝቕጽል መዓርፎ {name} ክኸውን ኣለዎ። ኣብኡ ውረዱ።",
   "Stops ahead": "ኣብ ቅድሚት ዘለዉ መዓርፎታት",
   "get off": "ውረዱ",
   "next": "ዝቕጽል",
