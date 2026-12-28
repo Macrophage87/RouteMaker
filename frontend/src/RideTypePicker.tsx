@@ -27,6 +27,7 @@ import { mtbChosen } from "./lib/mtbMode.ts";
 import { matchingOwn, ownSetup, requestCreate, useOwnRideTypes, type OwnRideType } from "./lib/ownRideTypes.ts";
 import { ownSummary, type GoDefault } from "./lib/rideTypeCards.ts";
 import { lookAgain } from "./lib/ridePlaces.ts";
+import type { Choice } from "./RideTypePopup.tsx";
 import { planScoped } from "./lib/planScope.ts";
 
 interface Props {
@@ -51,11 +52,19 @@ export const RideTypePicker = planScoped(function RideTypePicker({ preset, dials
   const [shown, setShown] = useState(false);
   const [view, setView] = useState<"tiles" | "more" | "info">("tiles");
   const [searching, setSearching] = useState(false);
+  // The tile whose (i) is open, over the view it was on.
+  const [asked, setAsked] = useState<{ choice: Choice; title: string } | null>(null);
   const titleRef = useRef<HTMLHeadingElement>(null);
   const show = (next: typeof view) => {
     setView(next);
     setSearching(false);
     // The button pressed is gone: the focus to the popup's new title, at its top.
+    titleRef.current?.focus();
+    titleRef.current?.scrollIntoView?.({ block: "end" });
+  };
+  const ask = (choice: Choice | null, title = "") => {
+    setAsked(choice && { choice, title });
+    if (!choice) return; // The tiles give the focus back to the (i).
     titleRef.current?.focus();
     titleRef.current?.scrollIntoView?.({ block: "end" });
   };
@@ -70,6 +79,7 @@ export const RideTypePicker = planScoped(function RideTypePicker({ preset, dials
   const open = () => {
     lookAgain();
     setView("tiles");
+    setAsked(null);
     setSearching(false);
     setShown(true);
     dialogRef.current?.showModal();
@@ -180,9 +190,9 @@ export const RideTypePicker = planScoped(function RideTypePicker({ preset, dials
               </button>
             )}
             <h2 id="ride-types-title" ref={titleRef} tabIndex={-1}>
-              {view === "info" ? t("What each does") : view === "more" ? t("More rides") : t("Ride type")}
+              {asked ? asked.title : view === "info" ? t("What each does") : view === "more" ? t("More rides") : t("Ride type")}
             </h2>
-            {view === "more" && (
+            {view === "more" && !asked && (
               <button type="button" className="ride-popup-search" aria-label={t("Search ride types")} aria-expanded={searching} onClick={() => setSearching(!searching)}>
                 <Icon name="search" size={22} />
               </button>
@@ -206,6 +216,8 @@ export const RideTypePicker = planScoped(function RideTypePicker({ preset, dials
               plan={{
                 info: view === "info",
                 onInfo: (info) => show(info ? "info" : "tiles"),
+                asked: asked?.choice ?? null,
+                onAsk: ask,
                 onPassengers: () => pick("cargo", "people"),
                 // Create (the owner, 2026-11-21): Ride settings opens with its name box ready.
                 onCreate: () => {

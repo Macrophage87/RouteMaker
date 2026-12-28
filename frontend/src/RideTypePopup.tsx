@@ -8,23 +8,23 @@
  * Plan opens the same tiles (Stephen, 2026-12-24: "Why not just use the same ride types from Go. and then offer an info
  * option"): `plan` adds What each does, a tile for passengers, and what Go starts on. Its first view is the rides people
  * plan ahead, the commute types a tap away under More rides (Stephen, 2026-12-28: "put the common planned riding types
- * front and center, but allow all of them"), and each tile has an (i) with what it puts first (lib/ridePriorities.ts).
+ * front and center, but allow all of them"), and each tile has an (i) with what it weighs (RideTypeAbout).
  *
  * Loaded on first use (app/Sheets.tsx RideSheet, RideTypePicker.tsx), with its pictures and styles.
  */
-import { Fragment, useEffect, useRef, useState, type CSSProperties, type ReactNode } from "react";
+import { useEffect, useRef, useState, type CSSProperties, type ReactNode } from "react";
 import { Icon } from "./Icon.tsx";
 import { RideArt } from "./rideTypeArt.tsx";
-import { CARRYINGS, type Dials } from "./lib/dials.ts";
+import { CARRYINGS, rideStart, startDials, type Dials } from "./lib/dials.ts";
 import { FavoriteStar, toggleFromPicker, useFavoriteRides } from "./lib/favoriteRides.ts";
 import { t } from "./lib/i18n.ts";
 import { forgetRemovedOwn, matchingOwn, ownSetup, removeOwn, requestCreate, undoRemoveOwn, useOwnRideTypes, useRemovedOwn, type OwnRideType } from "./lib/ownRideTypes.ts";
 import { PresetName } from "./lib/presetName.ts";
-import { presetLabel, presetSaid, presetSummary, rideIdOf, rideOption, type PresetId, type RideId } from "./lib/presets.ts";
+import { partsOf, presetLabel, presetSaid, presetSummary, rideIdOf, rideOption, type PresetId, type RideId } from "./lib/presets.ts";
 import { offered, useRidePlaces } from "./lib/ridePlaces.ts";
 import { filterRideGroups, RideTypeSearch } from "./lib/rideTypeGroups.ts";
-import { ridePriorities } from "./lib/ridePriorities.ts";
-import { InfoButton, InfoLines } from "./SettingRow.tsx";
+import { rideFactors, rideSpecials } from "./lib/ridePriorities.ts";
+import { InfoLines } from "./SettingRow.tsx";
 import { planScoped } from "./lib/planScope.ts";
 import { GoStartsOn, ownSummary, RideTypeCards, type GoDefault } from "./lib/rideTypeCards.ts";
 import "./rideTypePopup.css";
@@ -53,8 +53,11 @@ const whole = (name: string): ReactNode => name.split(/(\S+-\S+)/).map((part, i)
 
 /** Cargo with passengers: a tile of its own in Plan. */
 const PASSENGERS = "cargo:people";
-type Choice = { id: RideId; own?: undefined; people?: boolean } | { own: OwnRideType; id: PresetId; people?: undefined };
+export type Choice = { id: RideId; own?: undefined; people?: boolean } | { own: OwnRideType; id: PresetId; people?: undefined };
 const keyOf = (choice: Choice) => (choice.own ? `own:${choice.own.id}` : choice.people ? PASSENGERS : choice.id);
+
+/** A tile's name in words. */
+const saidOf = (choice: Choice) => (choice.own ? choice.own.name : choice.people ? CARRYINGS.find((load) => load.id === "people")!.label : (WITH_TRANSIT[choice.id]?.().said ?? presetSaid(choice.id)));
 
 /** How many of `n` tiles sit two across, for no gap in the rows of three. */
 const halvesOf = (n: number) => (n % 3 === 0 ? 0 : n % 3 === 2 ? 2 : 4);
@@ -96,6 +99,9 @@ export interface PlanParts {
   /** What each ride type does shows, in place of the tiles. */
   info: boolean;
   onInfo: (info: boolean) => void;
+  /** The tile whose (i) is open: what it weighs shows, in place of the tiles. */
+  asked: Choice | null;
+  onAsk: (choice: Choice | null, said?: string) => void;
   onPassengers: () => void;
   /** Create, once the popup has closed. */
   onCreate: () => void;
@@ -126,21 +132,23 @@ export const RideTypePopup = planScoped(function RideTypePopup({ preset, dials, 
     if (inPlan && open) scope.current?.querySelector<HTMLElement>('.ride-tile[aria-pressed="true"]')?.focus();
   }, [inPlan, open]);
 
-  // Plan: the one tile whose (i) is open, its box under its row.
-  const [asked, setAsked] = useState<string | null>(null);
-  const answer = useRef<HTMLLIElement>(null);
-  useEffect(() => setAsked(null), [more]);
+  // Back from a tile's (i): the focus to that (i) again.
+  const asked = plan?.asked ?? null;
+  const last = useRef<string | null>(null);
   useEffect(() => {
-    if (asked) answer.current?.scrollIntoView?.({ block: "nearest" });
+    if (asked) last.current = keyOf(asked);
+    else if (last.current) {
+      document.getElementById(`ride-tile-info-${last.current}`)?.focus();
+      last.current = null;
+    }
   }, [asked]);
 
   const tile = (choice: Choice, shape: string, words?: { name: string; said: string }, corner?: ReactNode, about?: string) => {
     const key = keyOf(choice);
     const on = key === inUse;
-    const said = choice.own ? choice.own.name : choice.people ? passengers.label : (words?.said ?? presetSaid(choice.id));
-    const infoId = `ride-tile-info-${key}`;
-    const one = (
-      <li className={`ride-tile-at ${shape}`}>
+    const said = saidOf(choice);
+    return (
+      <li key={key} className={`ride-tile-at ${shape}`}>
         <button
           type="button"
           className="ride-tile"
@@ -163,19 +171,12 @@ export const RideTypePopup = planScoped(function RideTypePopup({ preset, dials, 
           </span>
         )}
         {corner}
-        {plan && <InfoButton open={asked === key} onToggle={() => setAsked(asked === key ? null : key)} controls={infoId} about={said} />}
-      </li>
-    );
-    return (
-      <Fragment key={key}>
-        {one}
-        {plan && asked === key && (
-          <li ref={answer} id={infoId} className="ride-tile-info">
-            <strong>{choice.own ? said : t("{name} puts first:", { name: said })}</strong>
-            <InfoLines className="info-bullets" lines={choice.own ? [ownSummary(choice.own)] : ridePriorities(choice.id, choice.people)} />
-          </li>
+        {plan && (
+          <button type="button" id={`ride-tile-info-${key}`} className="info-tip" aria-label={t("About {about}", { about: said })} onClick={() => plan.onAsk(choice, said)}>
+            <Icon name="info" size={18} />
+          </button>
         )}
-      </Fragment>
+      </li>
     );
   };
 
@@ -207,6 +208,23 @@ export const RideTypePopup = planScoped(function RideTypePopup({ preset, dials, 
       )}
     </div>
   );
+
+  if (plan?.asked) {
+    const choice = plan.asked;
+    return (
+      <div className="ride-popup">
+        <RideTypeAbout choice={choice} />
+        <div className="ride-about-foot">
+          <button type="button" onClick={() => plan.onAsk(null)}>
+            {t("Back")}
+          </button>
+          <button type="button" className="ride-about-use" onClick={() => (choice.own ? onPickOwn(choice.own) : choice.people ? plan.onPassengers() : onPick(choice.id))}>
+            {t("Use this")}
+          </button>
+        </div>
+      </div>
+    );
+  }
 
   if (plan?.info) {
     const about = (name: string, heading: string, ids: readonly RideId[]) => {
@@ -301,6 +319,42 @@ export const RideTypePopup = planScoped(function RideTypePopup({ preset, dials, 
         </>
       )}
       {foot}
+    </div>
+  );
+});
+
+/** What a ride type weighs, a card per factor, and what it does besides (lib/ridePriorities.ts). */
+const RideTypeAbout = planScoped(function RideTypeAbout({ choice }: { choice: Choice }) {
+  const { preset, dials } = choice.own ? ownSetup(choice.own) : choice.people ? { preset: choice.id as PresetId, dials: startDials("cargo", "people") } : { preset: partsOf(choice.id).preset, dials: rideStart(choice.id) };
+  const factors = rideFactors(preset, dials);
+  const specials = rideSpecials(choice.id, preset, dials);
+  return (
+    <div className="ride-about">
+      <div className="ride-about-top">
+        <RideArt id={choice.id} mine={!!choice.own} />
+        <p>{choice.own ? ownSummary(choice.own) : choice.people ? CARRYINGS.find((load) => load.id === "people")!.hint : presetSummary(rideOption(choice.id)!)}</p>
+      </div>
+      {factors.length > 0 && (
+        <ul className="ride-factors" aria-label={t("What it weighs")}>
+          {factors.map(({ name, value, share, line }) => (
+            <li key={name}>
+              <strong>{name}</strong>
+              <span className="ride-factor-value">{value}</span>
+              <span className="ride-factor-bar" aria-hidden="true">
+                <i style={{ width: `${share * 100}%` }} />
+              </span>
+              <span className="hint">{line}</span>
+            </li>
+          ))}
+        </ul>
+      )}
+      {specials.length > 0 && (
+        <section className="ride-specials" aria-labelledby="ride-specials">
+          <h3 id="ride-specials">{t("Also")}</h3>
+          <InfoLines className="info-bullets" lines={specials} />
+        </section>
+      )}
+      {factors.length > 0 && <p className="hint">{t("Change these in Ride settings.")}</p>}
     </div>
   );
 });

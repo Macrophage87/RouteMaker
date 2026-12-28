@@ -886,3 +886,21 @@ def test_no_ride_type_sends_a_living_streets_value_the_router_ignores(name: str)
     a preference that does not exist."""
     value = presets.PRESETS[name].costing_options.get("use_living_streets")
     assert value is None or value <= 0.5
+
+
+def test_the_ride_type_cards_surfaces_are_the_apis() -> None:
+    """Plan's (i) cards say how much a ride type minds a rough surface (ridePriorities.ts
+    SURFACES, 0.25 where it is not listed)."""
+    import re
+
+    text = (DIALS_TS.parent / "ridePriorities.ts").read_text()
+    table = text[text.index("export const SURFACES") :]
+    table = table[: table.index("};")]
+    rows = dict(re.findall(r'^\s*"?([a-z-]+)"?: ([\d.]+),$', table, re.MULTILINE))
+    for name, preset in presets.PRESETS.items():
+        if name in presets.ON_FOOT_PRESETS or name == presets.RUN:
+            continue
+        assert float(rows.get(name, 0.25)) == preset.costing_options["avoid_bad_surfaces"], name
+    assert presets.CALM_MANEUVER_PENALTY_S == int(re.search(r"const TURN_S = (\d+)", text)[1])
+    assert presets.HIGH_MANEUVER_PENALTY_S == int(re.search(r"FEWER_TURNS_S = (\d+)", text)[1])
+    assert presets.PAVED_SURFACE_AVOIDANCE == float(re.search(r"const PAVED = ([\d.]+)", text)[1])
