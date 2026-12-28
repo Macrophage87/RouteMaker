@@ -2,8 +2,8 @@
 // the key shows, so the first load does not carry it.
 import { METRO_LINES, PENN_LABEL } from "./lib/railStations.ts";
 import { PENN_COLOUR } from "./lib/railData.ts";
-import { OUTLINE } from "./lib/stationIcons.ts";
-import { docksSeen, onDocksSeen } from "./lib/transitStops.ts";
+import { OTHER_RAIL, OUTLINE } from "./lib/stationIcons.ts";
+import { docksSeen, onStopsSeen, trolleysSeen } from "./lib/transitStops.ts";
 import { useSyncExternalStore, type ReactNode } from "react";
 import { t } from "./lib/i18n.ts";
 
@@ -78,7 +78,8 @@ export const RAIL_HELP = [
 /** The rail stations section's key and help (moved from Layers, the owner's "less wordy", 2026-10-12). */
 export function RailStationsLegend() {
   const metro = Object.values(METRO_LINES);
-  const docks = useSyncExternalStore(onDocksSeen, docksSeen);
+  const docks = useSyncExternalStore(onStopsSeen, docksSeen);
+  const trolleys = useSyncExternalStore(onStopsSeen, trolleysSeen);
   return (
     <>
       <ul className="legend rail-legend" aria-label={t("Rail stations legend")}>
@@ -93,6 +94,17 @@ export function RailStationsLegend() {
         <Row label={t("Several lines: one slice each")}>
           <Swatch colours={[METRO_LINES.red.color, METRO_LINES.blue.color, METRO_LINES.orange.color]} />
         </Row>
+        {trolleys && (
+          <Row label={t("Trolley stop")}>
+            <rect x="0.6" y="0.6" width="14.8" height="14.8" rx="3" fill={OTHER_RAIL} style={RING} strokeWidth="1.2" />
+            <path d="M5.6 2.8h4.8M8 2.8V5M5.8 11.8 4.6 13.4M10.2 11.8l1.2 1.6" stroke={OUTLINE} strokeWidth="0.9" strokeLinecap="round" />
+            <path
+              fillRule="evenodd"
+              d="M6.1 4.3h3.8a1.8 1.8 0 0 1 1.8 1.8v4.1A1.8 1.8 0 0 1 9.9 12H6.1a1.8 1.8 0 0 1-1.8-1.8V6.1a1.8 1.8 0 0 1 1.8-1.8ZM5.5 5.8h5v2.7h-5ZM8 9.3a.9.9 0 1 0 0 1.8.9.9 0 1 0 0-1.8Z"
+              fill={OUTLINE}
+            />
+          </Row>
+        )}
         <Row label={t("Bus stop")}>
           <BusSwatch tile="var(--rail-ring)" />
         </Row>

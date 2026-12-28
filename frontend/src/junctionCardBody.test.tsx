@@ -39,7 +39,7 @@ test("a junction's card says what it is, why, its cost and how to plan around it
   ]);
 });
 
-test("a rated junction's card lists each movement that can be made, this route's first", () => {
+test("a rated junction's card shows this route's own movement, the others and the cost behind a closed fold", () => {
   const rated: JunctionWarning = {
     ...base,
     // The title says the level, so the reason does not again.
@@ -59,10 +59,17 @@ test("a rated junction's card lists each movement that can be made, this route's
     "Stop sign",
     "At 1.0 mi (1.6 km)",
     "Your route Crossing LTS 4 about 40 s",
-    "Riding along LTS 1.5",
-    "Costs 0.76 calm mi (1.22 calm km)",
+    "Other moves and costRiding along LTS 1.5Costs 0.76 calm mi (1.22 calm km)",
     "Drag the route away to avoid it.",
   ]);
+  const [item] = junctionItems({ intersections: [rated] });
+  const fold = junctionCardBody(item).querySelector("details");
+  assert.equal(fold?.open, false);
+  assert.equal(fold?.querySelector("summary")?.textContent, "Other moves and cost");
+  // With no other movement there is nothing to fold: the cost stays in view.
+  const [alone] = junctionItems({ intersections: [{ ...rated, rated: { ...rated.rated!, moves: rated.rated!.moves.slice(1) } }] });
+  assert.equal(junctionCardBody(alone).querySelector("details"), null);
+  assert.match(junctionCardBody(alone).textContent ?? "", /Costs 0\.76 calm mi/);
 });
 
 test("a Mass Ride's junction with nothing to say about corkers has no cost line", () => {
