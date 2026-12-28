@@ -230,8 +230,10 @@ test("walking to a pick-up dock that runs out of classic bikes: the trip is aske
 
 const card = (r: { screen: { container: HTMLElement } }) => r.screen.container.querySelector(".cue-card")?.textContent ?? "";
 
-test("a pick-up dock already empty: looked at with the first fix, before the minute's watch, and at the dock not told to take a bike", async () => {
-  const r = await shareRide(shareRoute(true), (url) => (url.startsWith("/api/bikeshare/docks") ? json(docksAnswer([{ dock: PICKUP, classic: 0, docks: 9 }])) : json({}, 404)), async () => false, "neither", null, 1_000_000);
+for (const { is, dock } of [{ is: "empty", dock: { classic: 0 } }, { is: "closed, its bikes locked in", dock: { classic: 5, closed: true } }])
+test(`a pick-up dock already ${is}: looked at with the first fix, before the minute's watch, and at the dock not told to take a bike`, async () => {
+  const answer = docksAnswer([{ dock: PICKUP, classic: 0, docks: 9 }]);
+  const r = await shareRide(shareRoute(true), (url) => (url.startsWith("/api/bikeshare/docks") ? json({ ...answer, docks: answer.docks.map((d) => ({ ...d, ...dock })) }) : json({}, 404)), async () => false, "neither", null, 1_000_000);
   try {
     assert.match(card(r), /5 classic bikes available\./);
     assert.equal(r.looked.length, 0);

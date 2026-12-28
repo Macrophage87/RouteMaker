@@ -79,14 +79,15 @@ test("the planned dock is found by its name near it, else the nearest right ther
   assert.equal(findWatched(PICKUP, [info("4th & E St NW", at(400, 0))]), null);
 });
 
-test("out: none of the planned kind to take, or no free slot; unknown or closed is not told", () => {
+test("out: none of the planned kind to take, or no free slot, or closed; unknown is not told", () => {
   assert.equal(dockOut(info("a", PICKUP.at, { classic: 0 }), "pickup", "classic"), true);
   assert.equal(dockOut(info("a", PICKUP.at, { classic: 0 }), "pickup", "ebike"), false);
   assert.equal(dockOut(info("a", PICKUP.at, { ebikes: 0 }), "pickup", "ebike"), true);
   assert.equal(dockOut(info("a", PICKUP.at, { docks: 0 }), "dropoff", "classic"), true);
   assert.equal(dockOut(info("a", PICKUP.at, { docks: 1 }), "dropoff", "classic"), false);
   assert.equal(dockOut(info("a", PICKUP.at, { classic: null }), "pickup", "classic"), false);
-  assert.equal(dockOut(info("a", PICKUP.at, { classic: 0, closed: true }), "pickup", "classic"), false);
+  assert.equal(dockOut(info("a", PICKUP.at, { classic: 5, closed: true }), "pickup", "classic"), true);
+  assert.equal(dockOut(info("a", PICKUP.at, { docks: null, closed: true }), "dropoff", "classic"), true);
   assert.equal(dockOut(null, "pickup", "classic"), false);
 });
 
