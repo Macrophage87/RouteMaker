@@ -4,7 +4,9 @@
  */
 import { haversineM, type LonLat } from "./geo.ts";
 import { ARRIVE_M, POOR_FIX_M, START_M, WINDOW_AHEAD_M, cueSpoken, offThreshold, snap, startState, step, type RideEvent, type RideFix, type RideModel, type RideState, type Verbosity } from "./navigate.ts";
-import { WALK_DONE_M } from "./onward.ts";
+import { AT_STOP_M, ROUGH_FIX_M, type OnBoardLeg } from "./onBoard.ts";
+import { pastBoarding } from "./onBoardStep.ts";
+import { STATION_QUIET_M, WALK_DONE_M } from "./onward.ts";
 import { boardSaid, finishSaid } from "./boardSaid.ts";
 import { approachStartSaid, withFinish, type RideApproach, type RideTrip } from "./rideTrip.ts";
 import { DOCKED_M } from "./rideDock.ts";
@@ -323,18 +325,40 @@ function boardingStep(model: RideModel, trip: RideTrip | null, ride: RideState, 
   return { ride: there.ride, events: there.events, heldSince: null };
 }
 
+/** Off the line and on this train by a fix: past its first station, and not where the line goes or began. */
+function onTrainFrom(model: RideModel, leg: OnBoardLeg, fix: RideFix): boolean {
+  return pastBoarding(leg, fix.point) && (snap(model, fix.point)?.offM ?? Infinity) > Math.max(AT_STOP_M, fix.accuracyM);
+}
+
 /**
- * GPS gone near the station the line ends at, `goodAt` when it was last good: in the station by now, so the train is
- * followed. Null: not (yet), a bus or ferry, a crossing still ahead on foot, or a rider last seen farther out, or standing farther out until lately.
+ * GPS gone near the station of the first train after the line (its end, or by another way than the plan's: the dock ridden
+ * past), `goodAt` when it was last good: in the station by now, so the train is followed (`index`: its place after the
+ * line). So too where only rough fixes come and they are at the station (Start ride pressed on the platform) or along the
+ * train's way. Null: not (yet), a bus or ferry, a crossing still ahead on foot, or a rider last seen farther out, or standing farther out until lately.
  */
-export function goneIn(model: RideModel, trip: RideTrip | null, s: TripRide, goodAt: number, now: number): { ride: RideState; events: RideEvent[] } | null {
-  const first = trip?.onward?.[0];
-  if (first?.kind !== "transit" || first.leg.bus || first.leg.ferry || s.walking || s.atDock || s.ride.arrived || !s.lastGood) return null;
+export function goneIn(model: RideModel, trip: RideTrip | null, s: TripRide, goodAt: number, now: number): { ride: RideState; events: RideEvent[]; index: number } | null {
+  const index = trip?.onward?.[0]?.kind === "transit" ? 0 : 1;
+  const first = trip?.onward?.[index];
+  if (first?.kind !== "transit" || first.leg.bus || first.leg.ferry || s.walking || s.atDock || s.ride.arrived) return null;
   const { ride } = s;
-  const m = Math.max(haversineM(s.lastGood.point, endOf(model)), ride.off || ride.progressM === null ? 0 : model.lengthM - ride.progressM);
+  const station = first.leg.stops[0].point;
+  const { fix } = ride;
+  const there = (): { ride: RideState; events: RideEvent[]; index: number } => {
+    const { ride: at, events } = arrivedAt(model, ride);
+    // By another way, what the line's end says of its dock or its walk is behind them.
+    return { ride: at, events: withFinish(events, index > 0 ? { shown: "", spoken: boardSaid(first, now) } : finishSaid(trip, now)), index };
+  };
+  if (fix && now - goodAt >= GONE_IN_MS && now - fix.at < GONE_IN_MS && fix.accuracyM > POOR_FIX_M && fix.accuracyM <= ROUGH_FIX_M) {
+    const inside = haversineM(fix.point, station) <= STATION_QUIET_M && haversineM(fix.point, model.coordinates[0] as LonLat) > Math.max(STATION_QUIET_M, fix.accuracyM);
+    if (inside || onTrainFrom(model, first.leg, fix)) return there();
+  }
+  if (!s.lastGood) return null;
+  const onLine = !ride.off && ride.progressM !== null;
+  const endM = Math.max(haversineM(s.lastGood.point, endOf(model)), onLine ? model.lengthM - ride.progressM! : 0);
+  const stationM = haversineM(s.lastGood.point, station);
+  const m = index > 0 ? stationM : onLine ? endM : Math.min(endM, stationM);
   // Not ridePause.ts stoppedAt: a walk in is under its 4.5 mph.
   const stood = m > AT_DOOR_M && !!s.lastGood.stood && s.lastGood.at - s.lastGood.stood.at >= STOOD_MS;
   if (m > GONE_IN_M || now - Math.max(goodAt, s.lastGood.at) < GONE_IN_MS + (m / WALK_MPS) * 1000 + (stood ? STOOD_WAIT_MS : 0) || crossingAhead(model, ride)) return null;
-  const there = arrivedAt(model, ride);
-  return { ride: there.ride, events: withFinish(there.events, finishSaid(trip, now)) };
+  return there();
 }

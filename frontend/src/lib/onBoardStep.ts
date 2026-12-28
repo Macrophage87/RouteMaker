@@ -3,10 +3,11 @@
  * and says "Next stop" and "Get off here". Loaded with Ride mode alone, not with the page.
  */
 import { platformSaid } from "./boardSaid.ts";
-import { wallClockAt } from "./departure.ts";
+import { phoneTime, stationNow, wallClockAt } from "./departure.ts";
 import { haversineM, type LonLat } from "./geo.ts";
 import { t } from "./i18n.ts";
 import { lineAlong, POOR_FIX_M, snap, type RideFix } from "./navigate.ts";
+import { CLEAR_TRACK_M, TRAIN_SPEED_MS } from "./offTrain.ts";
 import { AT_STOP_M, BOARDED_M, DWELL_S, LEFT_BUS_M, OFF_LINE_M, ROUGH_FIX_M, STALE_MS, type OnBoardLeg, type OnBoardState } from "./onBoard.ts";
 
 export function onBoardStart(now: number): OnBoardState {
@@ -111,7 +112,12 @@ function byFix(leg: OnBoardLeg, state: OnBoardState, fix: RideFix, now: number):
     const gapOn = i < last ? line.stopsM[i + 1] - m : Infinity;
     if (m < found.alongM - Math.min(Math.max(leg.bus ? LEFT_BUS_M : AT_STOP_M, accuracy / 2), 0.4 * gapOn)) left = i;
   });
-  const boarded = at >= 1 || (haversineM(fix.point, leg.stops[0].point) > Math.max(BOARDED_M, accuracy) && found.alongM > line.stopsM[0]);
+  // On board once along the line more than to its side: a train carried past the change goes 400 m from there another way.
+  // Nearer the stop, a ferry's own line, or a train's or bus's at its speed, says so too.
+  const onM = found.alongM - line.stopsM[0];
+  const sideM = leg.track ? found.offM : 0;
+  const moving = accuracy <= POOR_FIX_M && found.offM <= CLEAR_TRACK_M && (leg.ferry || (fix.speedMs ?? 0) > TRAIN_SPEED_MS);
+  const boarded = onM > sideM && (at >= 1 || (onM > AT_STOP_M && (moving || haversineM(fix.point, leg.stops[0].point) > Math.max(BOARDED_M, accuracy))));
   return { at, left: Math.min(left, at), boarded, alongM: found.alongM, sure: accuracy <= AT_STOP_M };
 }
 
@@ -134,11 +140,16 @@ export function beyondLeg(leg: OnBoardLeg, point: LonLat): boolean {
   return !!found && found.alongM >= line.stopsM[leg.stops.length - 1] - 1;
 }
 
-/** Whether a place is on this ride past its boarding stop (by AT_STOP_M), and no farther than that past the one to get off. */
-export function pastBoarding(leg: OnBoardLeg, point: LonLat): boolean {
-  if (offLeg(leg, point)) return false;
+/** Whether a place is on this ride past its boarding stop, by AT_STOP_M and by more than it is to the line's side (byFix's `boarded`). */
+export function aheadOnLeg(leg: OnBoardLeg, point: LonLat, outByM = 0): boolean {
+  if (offLeg(leg, point, outByM)) return false;
   const found = snap(lineOf(leg), point);
-  return !!found && found.alongM > lineOf(leg).stopsM[0] + AT_STOP_M && (!beyondLeg(leg, point) || haversineM(point, leg.stops[leg.stops.length - 1].point) <= AT_STOP_M);
+  return !!found && found.alongM - lineOf(leg).stopsM[0] > Math.max(AT_STOP_M, leg.track ? found.offM : 0);
+}
+
+/** The same, and no farther than AT_STOP_M past the stop to get off. */
+export function pastBoarding(leg: OnBoardLeg, point: LonLat): boolean {
+  return aheadOnLeg(leg, point) && (!beyondLeg(leg, point) || haversineM(point, leg.stops[leg.stops.length - 1].point) <= AT_STOP_M);
 }
 
 /** Where the timetable puts the train `now`: the last stop it has reached, and the last it has left (DWELL_S on). */
@@ -153,11 +164,10 @@ function byClock(leg: OnBoardLeg, boardedAt: number, now: number): { at: number;
   return { at, left };
 }
 
-/** When the plan has the rider's train leave: the planned wait on, and for a timed one never before its own time (a rider early at the stop). */
+/** When the plan has the rider's train leave: a timed one still ahead at its own time (a rider early at the stop, or with less to spare than planned), else the planned wait on. */
 function plannedDeparture(leg: OnBoardLeg, since: number): number {
-  const waited = since + leg.waitS * 1000;
-  const timed = leg.departs && !leg.everyMin ? wallClockAt(leg.departs, since) : null;
-  return Math.max(waited, timed ?? 0);
+  const timed = leg.departs && !leg.everyMin ? wallClockAt(leg.departs, stationNow(since)) : null;
+  return timed !== null && phoneTime(timed) >= since ? phoneTime(timed) : since + leg.waitS * 1000;
 }
 
 /** The timetable's seconds from the boarding stop to a place along the line, in even running between two stops. */
@@ -186,6 +196,9 @@ export function onBoardStep(leg: OnBoardLeg, state: OnBoardState, now: number, f
   const fixAt = fix ? Math.min(now, fix.at) : null;
   const fresh = fix !== null && fixAt !== null && now - fixAt < STALE_MS && fixAt >= (state.fixAt ?? -Infinity);
   const placed = fresh ? byFix(leg, state, fix, now) : null;
+  // A Wi-Fi fix at a stop the timetable has well ahead may be a wrong one: the next must agree, as with a rough one.
+  const early = !!placed?.sure && fix!.accuracyM > POOR_FIX_M && state.boardedAt !== null && placed.at > state.at && leg.stops[placed.at].after_s * 1000 - (now - state.boardedAt) > STALE_MS;
+  if (placed && early) placed.sure = false;
   let estimated = false;
   // A fix off this ride altogether (off early, never boarded, on the other line that goes there too), a rough one by more
   // than it may be out by: the timetable says nothing of this rider.
@@ -195,8 +208,8 @@ export function onBoardStep(leg: OnBoardLeg, state: OnBoardState, now: number, f
     next.awayAt = null;
     const pending = state.pending ?? null;
     const agreed = placed.sure || (pending !== null && pending.boarded === placed.boarded);
-    const at = placed.sure ? placed.at : pending && agreed ? Math.min(pending.at, placed.at) : Math.min(placed.at, last - 2);
-    const left = placed.sure ? placed.left : pending && agreed ? Math.min(pending.left ?? -1, placed.left) : Math.min(placed.left, last - 2);
+    const at = placed.sure ? placed.at : pending && agreed ? Math.min(pending.at, placed.at) : early ? 0 : Math.min(placed.at, last - 2);
+    const left = placed.sure ? placed.left : pending && agreed ? Math.min(pending.left ?? -1, placed.left) : early ? -1 : Math.min(placed.left, last - 2);
     const guessed = state.guessed ?? null;
     // Still at the boarding stop, where only the timetable had the rider on board; or not as far as it has the train.
     const waiting = !placed.boarded && guessed !== null && !guessed.boarded;

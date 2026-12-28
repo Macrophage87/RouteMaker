@@ -3,7 +3,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { act, type ComponentProps } from "react";
-import { render } from "./testSupport/render.ts";
+import { click, render } from "./testSupport/render.ts";
 import { RideMode } from "./RideMode.tsx";
 import type { RouteResponse, TransitDeparture, TransitStep } from "./lib/api.ts";
 import { startDials } from "./lib/dials.ts";
@@ -610,19 +610,22 @@ test("off the train with your own bike, the way out of the station is said and s
   }
 });
 
-test("a missed stop is shown as well as said, and no route is asked for", async () => {
+test("a missed stop is said once and stays the card's first line till the rider is back at it, and no route is asked for", async () => {
   const r = await rideTrip(WALKED, [at(0), at(4400, 400)]);
   try {
     for (const m of [0, 200, 400, 2400, 4350]) await r.fix(at(m), 60);
-    // The notes over the map, as they come: a later one (the walk's way back) takes this one's place.
-    const notes = new Set<string>();
-    for (let m = 4600; m <= 6000; m += 200) {
-      await r.fix(at(m), 10);
-      notes.add(r.screen.container.querySelector(".ride-toast")?.textContent ?? "");
-    }
-    const missed = /You may have passed Metro Center\. Get off and go back, or plan again\./;
-    assert.equal(times(r.said, missed), 1, r.said.join("\n"));
-    assert.equal([...notes].filter((note) => missed.test(note)).length, 1, [...notes].join("\n"));
+    const first = () => r.screen.container.querySelector(".ride-get-off")?.textContent?.trim() ?? "";
+    for (let m = 4600; m <= 6000; m += 200) await r.fix(at(m), 10);
+    const missed = "You may have passed Metro Center. Get off and go back, or plan again.";
+    assert.equal(times(r.said, new RegExp(missed)), 1, r.said.join("\n"));
+    for (let i = 0; i < 12; i += 1) await r.fix(at(6000), 10);
+    assert.equal(first(), missed);
+    // On the way back, till near the stop: the way out of it again.
+    for (let m = 5800; m >= 5000; m -= 200) await r.fix(at(m), 10);
+    assert.equal(first(), missed);
+    for (let m = 4700; m >= 4400; m -= 100) await r.fix(at(m), 10);
+    assert.equal(first(), "");
+    assert.equal(times(r.said, new RegExp(missed)), 1);
     assert.ok(!r.asked.some((url) => url.startsWith("/api/route")));
   } finally {
     r.done();
@@ -675,5 +678,56 @@ test("bike racks are offered where the bike ride ends the trip, not at a station
       r.done();
       await r.screen.unmount();
     }
+  }
+});
+
+test("the phone away for two trains, awake on the street by the walk's end: followed on from there, no missed stop or train said", async () => {
+  const now = Date.parse("2026-12-24T17:15:00Z");
+  const r = await rideTrip(CHANGE, [at(0), at(4400, 4400)], { index: 0, since: now - 300_000, walk: null, board: { since: now - 300_000, boardedAt: now - 60_000, at: 0, fixAt: now, saidNext: false, saidOff: false, done: false } });
+  try {
+    await r.fix(at(1000), 5, 8, 15);
+    let state = "hidden";
+    Object.defineProperty(document, "visibilityState", { configurable: true, get: () => state });
+    await act(async () => void document.dispatchEvent(new Event("visibilitychange")));
+    state = "visible";
+    await act(async () => void document.dispatchEvent(new Event("visibilitychange")));
+    Reflect.deleteProperty(document, "visibilityState");
+    for (let i = 0; i < 30; i += 1) await r.fix(at(4500, 4700 + i), i === 0 ? 1_500 : 1, 8, 1);
+    assert.ok(!r.said.some((line) => /may have/.test(line)), r.said.join(" | "));
+    assert.doesNotMatch(r.card(), /may have|Red Line|Orange Line/);
+  } finally {
+    r.done();
+  }
+});
+
+test("location blocked, then allowed: the ride follows again as the page comes back, or at Where am I?", async () => {
+  for (const how of ["back", "asked"] as const) {
+    let ok: ((p: unknown) => void) | null = null;
+    let no: ((e: unknown) => void) | null = null;
+    let watches = 0;
+    const geo = { isSecureContext: true, geolocation: { watchPosition: (a: (p: unknown) => void, b: (e: unknown) => void) => ((watches += 1), (ok = a), (no = b), watches), clearWatch: () => {}, getCurrentPosition: () => {} } };
+    const r = await rideTrip(CHANGE, [at(0), at(4400, 4400)], null, { geoEnv: geo as never });
+    try {
+      assert.equal(watches, 1);
+      await act(async () => no?.({ code: 1, message: "denied" }));
+      if (how === "asked") await click(r.screen.all("button", "Where am I?").at(-1)!);
+      else await act(async () => void document.dispatchEvent(new Event("visibilitychange")));
+      assert.equal(watches, 2, how);
+      await act(async () => ok?.({ coords: { longitude: at(40)[0], latitude: at(40)[1], accuracy: 5, heading: 90, speed: 4 }, timestamp: Date.now() }));
+      assert.doesNotMatch(r.card(), /Waiting for a GPS fix/);
+    } finally {
+      r.done();
+    }
+  }
+});
+
+test("opened again at a stop in the middle of the trip: Start the next leg is there", async () => {
+  const { transit: _, ...ride } = tripRoute("bike-transit", at(0), at(400), []);
+  const r = await rideTrip({ ...ride, preset: "default" } as RouteResponse, [at(0), at(400)], null, { onNextLeg: async () => null });
+  try {
+    for (let i = 0; i < 5; i += 1) await r.fix(at(398, i % 2), 3, 8, 0);
+    assert.equal(r.screen.all("button", "Start the next leg").length, 1);
+  } finally {
+    r.done();
   }
 });

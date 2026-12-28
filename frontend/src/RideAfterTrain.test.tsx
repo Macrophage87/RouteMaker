@@ -503,6 +503,8 @@ test("no fix after the last stop: the way out first, and in the end Ride the res
     await act(async () => void (await new Promise((resolve) => setTimeout(resolve, 5300))));
     assert.ok(offered());
     assert.ok(r.said.some((s) => s.includes("Press Ride the rest")), r.said.join(" | "));
+    // Nothing says where they are.
+    assert.ok(!r.said.some((s) => s.startsWith("Near ")), r.said.join(" | "));
     assert.equal(r.rests.length, 0);
   } finally {
     await r.done();
@@ -528,5 +530,20 @@ test("Get off here is the card's first line from when it is said until the rider
     } finally {
       await r.done();
     }
+  }
+});
+
+test("off the bus a stop early and riding on their own way: Ride the rest is there within a minute or so, not on the bus held in its street", async () => {
+  const r = await trainRide({ mode: "bus", rest: ["Can't reach the planner."] });
+  const offered = () => r.screen.all("button", /Ride the rest/).length > 0;
+  try {
+    await r.go(spot(-2900), spot(-1500), 12);
+    for (let i = 0; i < 90; i += 1) await r.fix(spot(-1500), 0);
+    assert.ok(!offered(), "held in traffic");
+    await r.go(spot(-1500), spot(-1500, 400), 4);
+    assert.ok(offered());
+    assert.ok(!r.said.some((s) => s.startsWith("Near ")), r.said.join(" | "));
+  } finally {
+    await r.done();
   }
 });

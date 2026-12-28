@@ -79,6 +79,13 @@ export function onwardOf(steps: readonly TransitStep[], after: number, words: (s
   return parts;
 }
 
+/** A stop missed: its train's or bus's place among the parts, its name; `past`: carried past it, else not reached yet. */
+export interface MissedStop {
+  index: number;
+  name: string;
+  past: boolean;
+}
+
 export interface OnwardState {
   /** The part followed now, by its place; past the last, all done. */
   index: number;
@@ -86,15 +93,20 @@ export interface OnwardState {
   since: number;
   walk: RideState | null;
   board: OnBoardState | null;
-  /** Since when good fixes have the rider away from where the plan does (`missedStop`), and the train or bus whose stop it was said of, by its place. */
+  /** The stop good fixes say the rider missed, since when, and the last one it was said of (onwardFollow.ts `missedStop`). */
+  missed?: MissedStop | null;
   missedSince?: number | null;
-  missedSaid?: number;
+  missedSaid?: MissedStop;
+  /** Since when sure fixes in a row have the rider off the train, bus or walk followed, no faster than a rider. */
+  clearSince?: number | null;
   /** Kept to resume (lib/rideResume.ts): these are the parts before the line, not those after it. */
   before?: true;
   /** Where and since when they have stood near the last walk's end (WALK_STILL_MS); not kept over a restart. */
   still?: { point: LonLat; at: number } | null;
   /** The stop to get off the train or bus just ridden was said as this part began: where the rider is, or by the timetable. */
   getOff?: "here" | "timetable" | null;
+  /** When it was; later while the train is seen still moving. */
+  getOffAt?: number;
   /** After a bus, since when the fixes are at walking pace (WALK_PACE_MS). */
   slowAt?: number | null;
 }
