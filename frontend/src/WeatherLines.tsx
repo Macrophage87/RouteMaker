@@ -1,5 +1,5 @@
 import { Icon } from "./Icon.tsx";
-import { alertLine, ALERTS_UNCHECKED, galeLine, nwsLinkName, NWS_LINK, RAIN_CREDIT, RAIN_CREDIT_NAME, RAIN_CREDIT_URL, rainLine, stormLine, WEATHER_DISMISS_NAME, type WeatherReport } from "./lib/weather.ts";
+import { alertLine, ALERTS_UNCHECKED, distinctAlerts, galeLine, nwsLinkName, NWS_LINK, RAIN_CREDIT, RAIN_CREDIT_NAME, RAIN_CREDIT_URL, rainLine, stormLine, WEATHER_DISMISS_NAME, type WeatherReport } from "./lib/weather.ts";
 import { t } from "./lib/i18n.ts";
 
 /**
@@ -25,7 +25,7 @@ export function WeatherLines({
   onDismiss?: () => void;
   part?: "all" | "alerts" | "rain" | "unchecked";
 }) {
-  const alerts = part === "rain" || part === "unchecked" ? [] : (report?.alerts ?? []);
+  const alerts = part === "rain" || part === "unchecked" ? [] : distinctAlerts(report?.alerts ?? [], now);
   const unchecked = part !== "alerts" && !!report?.unchecked.includes("alerts");
   const rain = part === "alerts" || part === "unchecked" ? null : (report?.rain ?? null);
   const storm = riding ? (report?.storm ?? null) : null;
