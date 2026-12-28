@@ -26,6 +26,8 @@ const STOOD_SHORT_MS = 60_000;
  * from the stop: a bus held at the light there may go round to a bay beside it... */
 const MOVED_M = 40;
 const MOVED_PAST_M = 70;
+/** ...or, gone back by the stop, this far from it: a bus that came round to it halts there. */
+const MOVED_BACK_M = 25;
 /** ...let off no farther than this from the stop. */
 const LET_OFF_M = 350;
 /** Far past the stop, a fast rider's pace this long. */
@@ -41,8 +43,8 @@ export interface OffBus {
   halted?: "at" | "short" | "no";
   /** Its way went by that stop. */
   passed?: boolean;
-  /** The last place it halted at, how far from the stop, and whether it has gone by the stop since, or halted at it. */
-  halt?: { point: LonLat; at: number; stopM: number; by: boolean; past: boolean } | null;
+  /** The last place it halted at, how far from the stop, and whether it has gone by the stop since, or halted at it; halted past it, whether it has come back by it. */
+  halt?: { point: LonLat; at: number; stopM: number; by: boolean; past: boolean; back?: boolean } | null;
   /** Standing or walking since it was at the stop: since when. */
   atSince?: number | null;
   /** The speed, evened out, and the fix the next is worked out from. */
@@ -96,6 +98,7 @@ export function offBusStep(leg: Pick<OnBoardLeg, "stops" | "track">, was: OffTra
   let halt = tooFast ? null : (s.halt ?? null);
   if (halts && halt?.at !== slow.at) halt = { point: slow.point, at: slow.at, stopM: haversineM(stop, slow.point), by: atIt, past: past && !atStop };
   else if (halt && !halt.by && (went || (halts && atIt))) halt = { ...halt, by: true };
+  if (halt?.past && !halt.back && s.last && haversineM(halt.point, point) >= OFF_BUS_M && passedM(s.last.point, point, stop) <= Math.max(OFF_BUS_M, acc)) halt = { ...halt, back: true };
   const short = stopM <= SHORT_STOP_M;
   const seen = halts && (atIt || short) ? (atIt ? "at" : "short") : undefined;
   const halted = s.halted === "at" ? "at" : (seen ?? s.halted ?? (passed && past && tooFast && stopM > Math.max(SHORT_STOP_M, acc) ? "no" : undefined));
@@ -106,8 +109,8 @@ export function offBusStep(leg: Pick<OnBoardLeg, "stops" | "track">, was: OffTra
   // Counted from its coming to the stop, creeping up to it or not; walked away from there it goes on.
   const atSince = still ? (s.atSince ?? (!atIt ? null : isAt(slow.point) ? slow.at : at)) : null;
   const movedM = Math.max(MOVED_M, 2 * acc);
-  const awayM = halt?.past ? Math.max(MOVED_PAST_M, 2 * acc) : movedM;
-  const letOff = !!halt && halted !== "no" && setsOff && halt.stopM <= LET_OFF_M && haversineM(halt.point, point) >= movedM && stopM >= (halt.by ? awayM : halt.stopM + movedM);
+  const awayM = halt?.past ? Math.max(halt.back ? MOVED_BACK_M : MOVED_PAST_M, 2 * acc) : movedM;
+  const letOff = !!halt && halted !== "no" && setsOff && halt.stopM <= LET_OFF_M && haversineM(halt.point, point) >= movedM && stopM >= (halt.by ? awayM : halt.stopM + awayM);
   const stood = (fix.speedMs === null || ms === null || ms <= STANDS_MS) && ((atSince !== null && at - atSince >= STOOD_AT_MS) || (short && stoodMs >= STOOD_SHORT_MS));
   const far = stopM > FAR_M && acc <= OFF_SURE_M;
   const sped = far && (halted === "at" || halted === "short") && fast !== null && at - fast >= FAR_MS;
