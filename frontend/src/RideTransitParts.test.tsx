@@ -670,6 +670,23 @@ test("a missed stop, then ten minutes in one place: the ride pauses to save batt
   }
 });
 
+test("carried past a change of trains, ten minutes on the platform for the one back is no pause; half an hour is", async () => {
+  const r = await rideTrip(CHANGE, [at(0), at(4400, 4400)]);
+  try {
+    for (const m of [0, 200, 400, 2400, 4350]) await r.fix(at(m), 60);
+    for (let m = 4600; m <= 6000; m += 200) await r.fix(at(m), 10);
+    assert.match(r.screen.container.querySelector(".ride-get-off")?.textContent ?? "", /^You may have passed Metro Center\./);
+    for (let i = 0; i < 15; i += 1) await r.fix(at(6000), 60, 8, 0);
+    await r.wait(5);
+    assert.equal(r.screen.all("button", /^Resume$/).length, 0, "still waiting for the train back");
+    for (let i = 0; i < 15; i += 1) await r.fix(at(6000), 60, 8, 0);
+    await r.wait(5);
+    assert.match(r.screen.text(), /Ride paused to save battery/);
+  } finally {
+    r.done();
+  }
+});
+
 test("resumed on the platform with the train late: still waiting to board, till no fix has come for a while", async () => {
   const now = Date.parse("2026-12-24T17:15:00Z");
   const r = await rideTrip(CHANGE, [at(0), at(4400, 4400)], { index: 0, since: now - 250_000, walk: null, board: { since: now - 250_000, boardedAt: null, at: 0, fixAt: now - 240_000, saidNext: false, saidOff: false, done: false } });
