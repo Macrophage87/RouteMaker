@@ -58,11 +58,20 @@ export interface Countdown {
 
 // When each departure's answer reached this phone, by the phone's own clock (review TB-6).
 const arrivedAt = new WeakMap<object, number>();
+/** A phone clock this far off the server's, and no more, is a wrong one: less is the answer's own way here. Our defaults, unmeasured. */
+const WRONG_CLOCK_MS = [90_000, 3_600_000] as const;
+let clockOffMs = 0;
 
 /** Mark when the plan holding `departure` arrived (requestRoute), so its countdown runs from then. */
-export function noteArrived(departure: object, atMs: number): void {
+export function noteArrived(departure: Pick<TransitDeparture, "planned_at">, atMs: number): void {
   arrivedAt.set(departure, atMs);
+  const off = atMs - Date.parse(departure.planned_at);
+  clockOffMs = Math.abs(off) > WRONG_CLOCK_MS[0] && Math.abs(off) < WRONG_CLOCK_MS[1] ? off : 0;
 }
+
+/** The time at the station when the phone's clock says `nowMs`, and the phone's when the station's says `atMs`: a wrong phone clock put right by the last plan's. */
+export const stationNow = (nowMs: number): number => nowMs - clockOffMs;
+export const phoneTime = (atMs: number): number => atMs + clockOffMs;
 
 /**
  * The countdown at `nowMs`. Counted from when the answer arrived, by the phone's clock, so a phone
