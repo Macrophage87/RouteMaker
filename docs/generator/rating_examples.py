@@ -46,7 +46,7 @@ def example(key: str, name: str, where: str, osm: str, scores: dict, text: str, 
 {table(f"Stress ratings, {name}", ["Rated by", *moves], rows, num_cols=range(1, len(moves) + 1))}
 <p>{text}</p>
 <p><strong>A skeptic would say:</strong> {doubt}</p>
-<p class="see">See it in <a href="/#at={lon},{lat}">RouteMaker</a> or <a href="https://www.openstreetmap.org/{osm}">OpenStreetMap</a></p>
+<p class="see">See it in <a href="/#at={lon},{lat}" aria-label="RouteMaker: {name}">RouteMaker</a> or <a href="https://www.openstreetmap.org/{osm}" aria-label="OpenStreetMap: {name}">OpenStreetMap</a></p>
 </section>
 """
 
@@ -65,35 +65,32 @@ def rated(formula, model, raters) -> dict:
     return {k: v if isinstance(v, tuple) else (v,) for k, v in out.items()}
 
 
-INTRO = f"""<p class="lead">A formula or a trained model can rate a street in an instant. RouteMaker has AI raters read each
-road's facts instead, because facts are often wrong or incomplete, and a reader can notice. The raters miss too: those are here as well.</p>
+INTRO = f"""<p class="lead">RouteMaker's AI raters read each road's facts, because facts are often wrong and a reader can notice.
+A formula or a trained model takes them as given. Here is where each one fails, the raters included.</p>
 <div class="short">
 <p>We tested all three on 47,055 groups of streets in Pennsylvania and South Jersey that the trained model had never seen.
 "Right" means within half a level of a second AI rater who had not seen the first one's answer.</p>
 {table("How often each was right", ["Rated by", "Right", "Stressful streets called calm, of 17,182"],
-       [["AI raters", "98.9%", "51"], ["Trained model", "97.8%", "115"], ["Formula", "63.0%", "243"]], num_cols=(1, 2))}
-<p>The trained model comes close, but it learned from the raters' own answers, so it can't replace them.</p>
+       [["AI raters", "98.9%", "51"], ["Trained model", "97.8%", "115"], ["Formula", "64.6%", "86"]], num_cols=(1, 2))}
+<p>The formula mostly errs the other way: it rated a third of the streets a level or more too stressful. The trained model comes close,
+but it learned from the raters' own answers, so it can't replace them.</p>
 </div>
 <p>These examples were picked to show how each one fails, not how often. Nobody has checked them on the ground.
+The raters also had help: their guideline warns about repeated counts, odd speeds and very quiet roads.
 Levels run from 1, calm, to 4.5, very stressful (<a href="/about/stress.html">Stress ratings</a>).</p>
 """
 
 RULES = f"""<h2 id="rules">When the rule doesn't fit the road</h2>{OPEN}
 <p>A formula applies the same few rules everywhere, even where the rest of the record says otherwise.</p>
 """ + examples(example(
-    "diamond", "Diamond Street", "Bucks County, Pennsylvania", "way/419501828", rated(2, 3.5, 4),
-    f"""One road, two answers. About 4,275 cars a day use it {c("penndot_rms")}. The formula gives 4 where the map calls it a
-collector road, and 2 on this stretch, where the map calls it a residential street {c("osm")}. The raters gave both 4.""",
-    "correcting the map's road type would fix the formula. The trained model was within half a level.",
-), example(
     "bearrun", "Bear Run Road", "Forest County, Pennsylvania", "way/11890600", rated(4, 2, 2),
     f"""It is a 45 mph [72 km/h] road, so the formula calls it stressful. But only about 32 cars a day use it {c("penndot_rms")}.
 We tried counts from 1 to 1,500 cars a day, and the formula said 4 every time.""",
     "one more rule for very quiet roads would fix this, and the raters are given that rule. The trained model got it right.",
 ), example(
     "ferry", "Cape May-Lewes Ferry entrance", "Cape May County, New Jersey", "way/281893817", rated(4, 4.5, 2.5),
-    f"""The map calls this a main highway with 18 lanes {c("osm")}. They are the lines of cars waiting for the boat.
-The name says so, and only the raters read names.""",
+    f"""The map calls this a main highway {c("osm")}, so the formula rates it like one. Its 18 lanes are the lines of cars waiting for
+the boat. Only the raters read the name.""",
     "it is a rare case, and 2.5 is a judgment: there is no speed or traffic count for these lanes.",
 ))
 
@@ -137,17 +134,17 @@ The raters read that and assumed riders must wait for a gap.""",
 finding two gaps in very fast traffic.""",
     "this is a close call. Only the left turn differs by a full level.",
 ), example(
-    "moores", "Shady Lane at Moores Corner Road", "Western Pennsylvania", "node/200828604",
+    "moores", "Shady Lane at Moores Corner Road", "Lawrence County, Pennsylvania", "node/200828604",
     rated((None, None), (None, 3), (None, 2)),
     f"""The model saw an estimated 55 mph [89 km/h]. The raters also weighed the count, 480 cars a day {c("penndot_rms")}:
 the road is empty most of the time. The two roads form a T, so there is no crossing to rate.""",
-    "the model had the count too and gave it too little weight. A formula that worked out the wait for a gap would do as well.",
+    "the model had the count too and gave it too little weight. The raters were also handed a worked-out wait for a gap, 3 seconds; a formula could use that too.",
 ), example(
     "cr769", "Environmental Road at County Road 769", "DeSoto County, Florida", "way/136332615",
     rated((4.5, 4.5), (2.5, 2.5), (3.5, 3.5)),
     f"""The two methods missed in opposite directions. The road has one lane each way and 9,300 cars a day {c("fdot_rci")}: hard to cross,
 but not like a multilane highway.""",
-    "its speed limit is not in the record. The raters assumed 55 mph [89 km/h], the state's default.",
+    "the 55 mph [89 km/h] the raters used is the state's default, not a posted limit. A later rater gave the left turn 4, within half a level of the formula.",
 ))
 
 MISSES = f"""<h2 id="misses">Where the raters got it wrong</h2>{OPEN}
@@ -166,9 +163,9 @@ mistake, and so did two more we asked later.""",
 ), example(
     "portch", "Port Charlotte Boulevard at Tamiami Trail", "Port Charlotte, Florida", "node/9783986800",
     rated((2.5, 2), (2, 2), (3, 3.5)),
-    f"""The name made the raters think of the big highway. This is the small frontage road beside it {c("osm")}.
-Here, reading the name hurt.""",
-    "the raters did say they were guessing. Two more raters gave it 1.5 to 2.",
+    f"""This is the small frontage road beside the big highway {c("osm")}. The raters suspected that but weren't sure, and
+rated it too high.""",
+    "they did say it was a guess. Two more raters gave it 1.5 to 2.",
 ), example(
     "watkins", "Watkins Pond Boulevard", "Rockville, Maryland", "way/374783661",
     rated((3, 2), (2.5, 2.5), (3.5, 4)),
@@ -180,8 +177,8 @@ UNSETTLED = f"""<h2 id="unsettled">Where we can't say who is right</h2>{OPEN}
 <p>Some records leave out the one fact that matters.</p>
 """ + examples(example(
     "delaware", "North Delaware Avenue", "Philadelphia, Pennsylvania", "way/859508259", rated(1, 4, 2.5),
-    f"""The map says there is a protected bike lane, but not what protects it {c("osm")}. The formula trusted that, and
-the raters split the difference.""",
+    f"""The map says there is a protected bike lane, but not what protects it {c("osm")}. The formula trusted that. The
+raters' guideline treats such a lane as paint until a barrier is confirmed.""",
     "if there is a curb or parked cars, the formula is closest. Someone needs to go and look.",
 ), example(
     "edna", "Edna Road at US 30", "Westmoreland County, Pennsylvania", "way/297481990",
@@ -196,16 +193,15 @@ LIMITS = f"""<h2 id="limits">How far to trust this</h2>
 not which one matches how a street feels to you.</p>
 <ul>
 <li><strong>Better data helps everyone.</strong> Fixing a speed, a count or a signal would have fixed many of these for the formula too.</li>
-<li><strong>The raters have hints.</strong> Their guideline warns about repeated counts, odd speeds and very quiet roads. They didn't work all of that out alone.</li>
 <li><strong>The raters disagree.</strong> At several of these junctions, two raters with the same record were one or two levels apart.</li>
 </ul>
 <h3>How the test was done</h3>
 <p>The formula is the estimate in <a href="/about/stress.html#formula">Stress ratings</a>, built on the published LTS tables {c("furth")}.
-The trained model is a set of gradient-boosted decision trees (LightGBM). It learned from the raters' levels in other areas and used the same facts:
+The trained model is a set of gradient-boosted decision trees (LightGBM). It learned from the raters' levels in other areas and used most of the same facts, but not names:
 speed, lanes, traffic, road type, bike lanes and surroundings. For each example its own state was hidden from the model;
 Pennsylvania and New Jersey were hidden together.</p>
 <p>Where the model and the raters were a level or more apart, new raters judged a sample without knowing which answer was whose.
-On 110 street groups they sided with the raters 83 times and the model 9 times, with 18 ties. On 121 junction moves it was 60, 25 and 36.</p>
+On 110 street groups they sided with the raters 83 times and the model 9 times, with 18 ties. On 121 junction moves it was 60, 25 and 36. This check came before we gave the model extra local counts and speeds.</p>
 <p>The first rater and the second are both Claude models, and so were the new ones, so they can share a blind spot.</p>
 <p>Seen one we got wrong? <a href="/about/stress.html#report">Report it</a>.</p>
 """

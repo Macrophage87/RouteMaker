@@ -149,8 +149,8 @@
   <h1>Rating examples</h1>
 </header>
 <main id="main">
-<p class="lead">A formula or a trained model can rate a street in an instant. RouteMaker has AI raters read each
-road's facts instead, because facts are often wrong or incomplete, and a reader can notice. The raters miss too: those are here as well.</p>
+<p class="lead">RouteMaker's AI raters read each road's facts, because facts are often wrong and a reader can notice.
+A formula or a trained model takes them as given. Here is where each one fails, the raters included.</p>
 <div class="short">
 <p>We tested all three on 47,055 groups of streets in Pennsylvania and South Jersey that the trained model had never seen.
 "Right" means within half a level of a second AI rater who had not seen the first one's answer.</p>
@@ -161,38 +161,18 @@ road's facts instead, because facts are often wrong or incomplete, and a reader 
 <tbody>
 <tr><th scope="row">AI raters</th><td class="num">98.9%</td><td class="num">51</td></tr>
 <tr><th scope="row">Trained model</th><td class="num">97.8%</td><td class="num">115</td></tr>
-<tr><th scope="row">Formula</th><td class="num">63.0%</td><td class="num">243</td></tr>
+<tr><th scope="row">Formula</th><td class="num">64.6%</td><td class="num">86</td></tr>
 </tbody>
 </table>
 </div>
-<p>The trained model comes close, but it learned from the raters' own answers, so it can't replace them.</p>
+<p>The formula mostly errs the other way: it rated a third of the streets a level or more too stressful. The trained model comes close,
+but it learned from the raters' own answers, so it can't replace them.</p>
 </div>
 <p>These examples were picked to show how each one fails, not how often. Nobody has checked them on the ground.
+The raters also had help: their guideline warns about repeated counts, odd speeds and very quiet roads.
 Levels run from 1, calm, to 4.5, very stressful (<a href="/about/stress.html">Stress ratings</a>).</p>
 <h2 id="rules">When the rule doesn't fit the road</h2>
 <p>A formula applies the same few rules everywhere, even where the rest of the record says otherwise.</p>
-<section class="spot">
-<h3 id="diamond">Diamond Street</h3>
-<p class="where">Bucks County, Pennsylvania</p>
-<div class="spot-map" data-spot="{&quot;lines&quot;:[[[-75.25191,40.31103],[-75.25348,40.31197],[-75.25373,40.31212],[-75.25509,40.31293],[-75.25653,40.3138],[-75.25889,40.31522],[-75.25926,40.31542],[-75.25973,40.3157],[-75.26133,40.31666],[-75.26343,40.31788],[-75.26421,40.31834],[-75.26437,40.31843],[-75.26477,40.31866],[-75.2649,40.31875],[-75.26498,40.31882],[-75.26503,40.31889],[-75.26506,40.31894],[-75.2651,40.31904],[-75.26513,40.31918],[-75.26519,40.31952],[-75.26533,40.32051],[-75.26536,40.32076],[-75.26549,40.3216],[-75.26556,40.32223],[-75.2656,40.32245],[-75.26564,40.32255],[-75.26569,40.32266],[-75.26581,40.32284],[-75.26598,40.32309],[-75.26723,40.32486],[-75.26793,40.32581],[-75.26809,40.32604],[-75.26858,40.3267],[-75.26892,40.32716],[-75.26954,40.32801],[-75.27035,40.3291],[-75.27059,40.32941],[-75.27081,40.32969],[-75.27101,40.32997],[-75.27175,40.33108],[-75.27186,40.33124],[-75.272,40.3314],[-75.27205,40.33147],[-75.27216,40.33157],[-75.27229,40.33168],[-75.27246,40.33182],[-75.27261,40.33192],[-75.27264,40.33194],[-75.27389,40.33273],[-75.27401,40.33281],[-75.2741,40.33289],[-75.27425,40.33305],[-75.27433,40.33318],[-75.27439,40.3333],[-75.27445,40.33349],[-75.27446,40.33353],[-75.27458,40.33406],[-75.27459,40.33414],[-75.27467,40.33447],[-75.27475,40.33487],[-75.27494,40.3357],[-75.27512,40.33649],[-75.27527,40.33724],[-75.27532,40.33754],[-75.27535,40.3377],[-75.2754,40.33781],[-75.27549,40.33795],[-75.27556,40.33803],[-75.27577,40.33818],[-75.2761,40.33837],[-75.27628,40.33849]]]}" hidden></div>
-<div class="table-wrap" tabindex="0" role="region" aria-label="Stress ratings, Diamond Street">
-<table>
-<caption>Stress ratings, Diamond Street</caption>
-<thead><tr><th scope="col">Rated by</th><th scope="col" class="num">Level</th></tr></thead>
-<tbody>
-<tr><th scope="row">Formula</th><td class="num">2</td></tr>
-<tr><th scope="row">Trained model</th><td class="num">3.5</td></tr>
-<tr><th scope="row">AI raters</th><td class="num">4</td></tr>
-</tbody>
-</table>
-</div>
-<p>One road, two answers. About 4,275 cars a day use it <span class="cite">(<a href="#ref-3" aria-label="Source 3">3</a>)</span>. The formula gives 4 where the map calls it a
-collector road, and 2 on this stretch, where the map calls it a residential street <span class="cite">(<a href="#ref-2" aria-label="Source 2">2</a>)</span>. The raters gave both 4.</p>
-<p><strong>A skeptic would say:</strong> correcting the map's road type would fix the formula. The trained model was within half a level.</p>
-<p class="see">See it in <a href="/#at=-75.27035,40.3291">RouteMaker</a> or <a href="https://www.openstreetmap.org/way/419501828">OpenStreetMap</a></p>
-</section>
-<details class="more"><summary>2 more: Bear Run Road, Cape May-Lewes Ferry entrance</summary>
-<div class="more-body">
 <section class="spot">
 <h3 id="bearrun">Bear Run Road</h3>
 <p class="where">Forest County, Pennsylvania</p>
@@ -211,8 +191,10 @@ collector road, and 2 on this stretch, where the map calls it a residential stre
 <p>It is a 45 mph [72 km/h] road, so the formula calls it stressful. But only about 32 cars a day use it <span class="cite">(<a href="#ref-3" aria-label="Source 3">3</a>)</span>.
 We tried counts from 1 to 1,500 cars a day, and the formula said 4 every time.</p>
 <p><strong>A skeptic would say:</strong> one more rule for very quiet roads would fix this, and the raters are given that rule. The trained model got it right.</p>
-<p class="see">See it in <a href="/#at=-79.17669,41.39412">RouteMaker</a> or <a href="https://www.openstreetmap.org/way/11890600">OpenStreetMap</a></p>
+<p class="see">See it in <a href="/#at=-79.17669,41.39412" aria-label="RouteMaker: Bear Run Road">RouteMaker</a> or <a href="https://www.openstreetmap.org/way/11890600" aria-label="OpenStreetMap: Bear Run Road">OpenStreetMap</a></p>
 </section>
+<details class="more"><summary>1 more: Cape May-Lewes Ferry entrance</summary>
+<div class="more-body">
 <section class="spot">
 <h3 id="ferry">Cape May-Lewes Ferry entrance</h3>
 <p class="where">Cape May County, New Jersey</p>
@@ -228,10 +210,10 @@ We tried counts from 1 to 1,500 cars a day, and the formula said 4 every time.</
 </tbody>
 </table>
 </div>
-<p>The map calls this a main highway with 18 lanes <span class="cite">(<a href="#ref-2" aria-label="Source 2">2</a>)</span>. They are the lines of cars waiting for the boat.
-The name says so, and only the raters read names.</p>
+<p>The map calls this a main highway <span class="cite">(<a href="#ref-2" aria-label="Source 2">2</a>)</span>, so the formula rates it like one. Its 18 lanes are the lines of cars waiting for
+the boat. Only the raters read the name.</p>
 <p><strong>A skeptic would say:</strong> it is a rare case, and 2.5 is a judgment: there is no speed or traffic count for these lanes.</p>
-<p class="see">See it in <a href="/#at=-74.95898,38.96935">RouteMaker</a> or <a href="https://www.openstreetmap.org/way/281893817">OpenStreetMap</a></p>
+<p class="see">See it in <a href="/#at=-74.95898,38.96935" aria-label="RouteMaker: Cape May-Lewes Ferry entrance">RouteMaker</a> or <a href="https://www.openstreetmap.org/way/281893817" aria-label="OpenStreetMap: Cape May-Lewes Ferry entrance">OpenStreetMap</a></p>
 </section>
 </div></details>
 <h2 id="numbers">When one number is wrong</h2>
@@ -254,7 +236,7 @@ The name says so, and only the raters read names.</p>
 <p>The state's record says 20 mph [32 km/h] <span class="cite">(<a href="#ref-3" aria-label="Source 3">3</a>)</span>; the map says 55 [89] <span class="cite">(<a href="#ref-2" aria-label="Source 2">2</a>)</span>. The raters
 said 20 doesn't fit a state highway with 4,235 cars a day. It is probably the limit for trucks, which the map also lists as 20.</p>
 <p><strong>A skeptic would say:</strong> we found the truck limit afterward; the raters never saw it. Trusting the map's speed would also fix the formula.</p>
-<p class="see">See it in <a href="/#at=-79.67243,41.61283">RouteMaker</a> or <a href="https://www.openstreetmap.org/way/465216935">OpenStreetMap</a></p>
+<p class="see">See it in <a href="/#at=-79.67243,41.61283" aria-label="RouteMaker: William Flinn Highway (PA 8)">RouteMaker</a> or <a href="https://www.openstreetmap.org/way/465216935" aria-label="OpenStreetMap: William Flinn Highway (PA 8)">OpenStreetMap</a></p>
 </section>
 <details class="more"><summary>3 more: Estero Boulevard, Antonio Street, Susquehanna Trail (US 11/15)</summary>
 <div class="more-body">
@@ -276,7 +258,7 @@ said 20 doesn't fit a state highway with 4,235 cars a day. It is probably the li
 <p>Here the state's record is the odd one: 55 mph [89 km/h] <span class="cite">(<a href="#ref-5" aria-label="Source 5">5</a>)</span> on a beach town's main street, which the map has at 25 [40],
 with painted bike lanes <span class="cite">(<a href="#ref-2" aria-label="Source 2">2</a>)</span>. The raters went with 25.</p>
 <p><strong>A skeptic would say:</strong> at 25 mph the formula gives the same 2, so this is about picking the right number. We have not confirmed the sign.</p>
-<p class="see">See it in <a href="/#at=-81.90542,26.42393">RouteMaker</a> or <a href="https://www.openstreetmap.org/way/719594952">OpenStreetMap</a></p>
+<p class="see">See it in <a href="/#at=-81.90542,26.42393" aria-label="RouteMaker: Estero Boulevard">RouteMaker</a> or <a href="https://www.openstreetmap.org/way/719594952" aria-label="OpenStreetMap: Estero Boulevard">OpenStreetMap</a></p>
 </section>
 <section class="spot">
 <h3 id="antonio">Antonio Street</h3>
@@ -296,7 +278,7 @@ with painted bike lanes <span class="cite">(<a href="#ref-2" aria-label="Source 
 <p>The record gives this side street 10,400 cars a day <span class="cite">(<a href="#ref-5" aria-label="Source 5">5</a>)</span>. Several streets around it have exactly the same count,
 so it was probably borrowed from a bigger road. The raters set it aside.</p>
 <p><strong>A skeptic would say:</strong> nobody knows the true count. The raters are told that repeated counts are suspect, and on some nearby streets they believed this one.</p>
-<p class="see">See it in <a href="/#at=-82.26215,27.06261">RouteMaker</a> or <a href="https://www.openstreetmap.org/way/11348794">OpenStreetMap</a></p>
+<p class="see">See it in <a href="/#at=-82.26215,27.06261" aria-label="RouteMaker: Antonio Street">RouteMaker</a> or <a href="https://www.openstreetmap.org/way/11348794" aria-label="OpenStreetMap: Antonio Street">OpenStreetMap</a></p>
 </section>
 <section class="spot">
 <h3 id="susq">Susquehanna Trail (US 11/15)</h3>
@@ -316,7 +298,7 @@ so it was probably borrowed from a bigger road. The raters set it aside.</p>
 <p>One short piece of this highway is listed with 234 cars a day. The next piece has about 23,800 <span class="cite">(<a href="#ref-3" aria-label="Source 3">3</a>)</span>.
 The trained model rated the short piece a level and a half calmer than its neighbor.</p>
 <p><strong>A skeptic would say:</strong> the formula got this one right. Only the trained model was fooled.</p>
-<p class="see">See it in <a href="/#at=-77.00332,40.43012">RouteMaker</a> or <a href="https://www.openstreetmap.org/way/490734253">OpenStreetMap</a></p>
+<p class="see">See it in <a href="/#at=-77.00332,40.43012" aria-label="RouteMaker: Susquehanna Trail (US 11/15)">RouteMaker</a> or <a href="https://www.openstreetmap.org/way/490734253" aria-label="OpenStreetMap: Susquehanna Trail (US 11/15)">OpenStreetMap</a></p>
 </section>
 </div></details>
 <h2 id="junctions">Junctions</h2>
@@ -340,7 +322,7 @@ for turning left. The formula had none for some of these.</p>
 <p>The map has a signal here, so the model called it calm. But the map also says the signal only flashes <span class="cite">(<a href="#ref-2" aria-label="Source 2">2</a>)</span>.
 The raters read that and assumed riders must wait for a gap.</p>
 <p><strong>A skeptic would say:</strong> our own records dropped the word "flashing" for the model. If it flashes red every way, it works as an all-way stop and the calmer rating is about right.</p>
-<p class="see">See it in <a href="/#at=-76.5137,37.77779">RouteMaker</a> or <a href="https://www.openstreetmap.org/node/215770751">OpenStreetMap</a></p>
+<p class="see">See it in <a href="/#at=-76.5137,37.77779" aria-label="RouteMaker: White Chapel Road at Mary Ball Road (VA 3)">RouteMaker</a> or <a href="https://www.openstreetmap.org/node/215770751" aria-label="OpenStreetMap: White Chapel Road at Mary Ball Road (VA 3)">OpenStreetMap</a></p>
 </section>
 <details class="more"><summary>3 more: Meigs Lane at John Wayland Highway (VA 42), Shady Lane at Moores Corner Road, Environmental Road at County Road 769</summary>
 <div class="more-body">
@@ -362,11 +344,11 @@ The raters read that and assumed riders must wait for a gap.</p>
 <p>A quiet lane meets a divided 55 mph [89 km/h] highway with no signal <span class="cite">(<a href="#ref-2" aria-label="Source 2">2</a>)</span>. The raters said a left turn means
 finding two gaps in very fast traffic.</p>
 <p><strong>A skeptic would say:</strong> this is a close call. Only the left turn differs by a full level.</p>
-<p class="see">See it in <a href="/#at=-78.9235,38.42582">RouteMaker</a> or <a href="https://www.openstreetmap.org/node/219625001">OpenStreetMap</a></p>
+<p class="see">See it in <a href="/#at=-78.9235,38.42582" aria-label="RouteMaker: Meigs Lane at John Wayland Highway (VA 42)">RouteMaker</a> or <a href="https://www.openstreetmap.org/node/219625001" aria-label="OpenStreetMap: Meigs Lane at John Wayland Highway (VA 42)">OpenStreetMap</a></p>
 </section>
 <section class="spot">
 <h3 id="moores">Shady Lane at Moores Corner Road</h3>
-<p class="where">Western Pennsylvania</p>
+<p class="where">Lawrence County, Pennsylvania</p>
 <div class="spot-map" data-spot="{&quot;point&quot;:[-80.11604,41.07545]}" hidden></div>
 <div class="table-wrap" tabindex="0" role="region" aria-label="Stress ratings, Shady Lane at Moores Corner Road">
 <table>
@@ -381,8 +363,8 @@ finding two gaps in very fast traffic.</p>
 </div>
 <p>The model saw an estimated 55 mph [89 km/h]. The raters also weighed the count, 480 cars a day <span class="cite">(<a href="#ref-3" aria-label="Source 3">3</a>)</span>:
 the road is empty most of the time. The two roads form a T, so there is no crossing to rate.</p>
-<p><strong>A skeptic would say:</strong> the model had the count too and gave it too little weight. A formula that worked out the wait for a gap would do as well.</p>
-<p class="see">See it in <a href="/#at=-80.11604,41.07545">RouteMaker</a> or <a href="https://www.openstreetmap.org/node/200828604">OpenStreetMap</a></p>
+<p><strong>A skeptic would say:</strong> the model had the count too and gave it too little weight. The raters were also handed a worked-out wait for a gap, 3 seconds; a formula could use that too.</p>
+<p class="see">See it in <a href="/#at=-80.11604,41.07545" aria-label="RouteMaker: Shady Lane at Moores Corner Road">RouteMaker</a> or <a href="https://www.openstreetmap.org/node/200828604" aria-label="OpenStreetMap: Shady Lane at Moores Corner Road">OpenStreetMap</a></p>
 </section>
 <section class="spot">
 <h3 id="cr769">Environmental Road at County Road 769</h3>
@@ -401,8 +383,8 @@ the road is empty most of the time. The two roads form a T, so there is no cross
 </div>
 <p>The two methods missed in opposite directions. The road has one lane each way and 9,300 cars a day <span class="cite">(<a href="#ref-5" aria-label="Source 5">5</a>)</span>: hard to cross,
 but not like a multilane highway.</p>
-<p><strong>A skeptic would say:</strong> its speed limit is not in the record. The raters assumed 55 mph [89 km/h], the state's default.</p>
-<p class="see">See it in <a href="/#at=-81.96005,27.17515">RouteMaker</a> or <a href="https://www.openstreetmap.org/way/136332615">OpenStreetMap</a></p>
+<p><strong>A skeptic would say:</strong> the 55 mph [89 km/h] the raters used is the state's default, not a posted limit. A later rater gave the left turn 4, within half a level of the formula.</p>
+<p class="see">See it in <a href="/#at=-81.96005,27.17515" aria-label="RouteMaker: Environmental Road at County Road 769">RouteMaker</a> or <a href="https://www.openstreetmap.org/way/136332615" aria-label="OpenStreetMap: Environmental Road at County Road 769">OpenStreetMap</a></p>
 </section>
 </div></details>
 <h2 id="misses">Where the raters got it wrong</h2>
@@ -425,7 +407,7 @@ but not like a multilane highway.</p>
 <p>The raters believed 4,400 cars a day <span class="cite">(<a href="#ref-4" aria-label="Source 4">4</a>)</span>. That count probably belongs to the new road that replaced this one,
 which now joins it at one end only <span class="cite">(<a href="#ref-2" aria-label="Source 2">2</a>)</span>.</p>
 <p><strong>A skeptic would say:</strong> the raters were not shown what the road connects to. The formula was closer, by luck.</p>
-<p class="see">See it in <a href="/#at=-79.20815,37.29365">RouteMaker</a> or <a href="https://www.openstreetmap.org/way/1113261874">OpenStreetMap</a></p>
+<p class="see">See it in <a href="/#at=-79.20815,37.29365" aria-label="RouteMaker: Flat Creek Road">RouteMaker</a> or <a href="https://www.openstreetmap.org/way/1113261874" aria-label="OpenStreetMap: Flat Creek Road">OpenStreetMap</a></p>
 </section>
 <details class="more"><summary>3 more: Johnetta Road at PA 66, Port Charlotte Boulevard at Tamiami Trail, Watkins Pond Boulevard</summary>
 <div class="more-body">
@@ -447,7 +429,7 @@ which now joins it at one end only <span class="cite">(<a href="#ref-2" aria-lab
 <p>Our record said four lanes. The state <span class="cite">(<a href="#ref-3" aria-label="Source 3">3</a>)</span> and the map <span class="cite">(<a href="#ref-2" aria-label="Source 2">2</a>)</span> both say two. The raters repeated the
 mistake, and so did two more we asked later.</p>
 <p><strong>A skeptic would say:</strong> a bad record can fool every reader the same way, so raters agreeing is not proof.</p>
-<p class="see">See it in <a href="/#at=-79.59178,40.67503">RouteMaker</a> or <a href="https://www.openstreetmap.org/way/12080211">OpenStreetMap</a></p>
+<p class="see">See it in <a href="/#at=-79.59178,40.67503" aria-label="RouteMaker: Johnetta Road at PA 66">RouteMaker</a> or <a href="https://www.openstreetmap.org/way/12080211" aria-label="OpenStreetMap: Johnetta Road at PA 66">OpenStreetMap</a></p>
 </section>
 <section class="spot">
 <h3 id="portch">Port Charlotte Boulevard at Tamiami Trail</h3>
@@ -464,10 +446,10 @@ mistake, and so did two more we asked later.</p>
 </tbody>
 </table>
 </div>
-<p>The name made the raters think of the big highway. This is the small frontage road beside it <span class="cite">(<a href="#ref-2" aria-label="Source 2">2</a>)</span>.
-Here, reading the name hurt.</p>
-<p><strong>A skeptic would say:</strong> the raters did say they were guessing. Two more raters gave it 1.5 to 2.</p>
-<p class="see">See it in <a href="/#at=-82.10671,26.98676">RouteMaker</a> or <a href="https://www.openstreetmap.org/node/9783986800">OpenStreetMap</a></p>
+<p>This is the small frontage road beside the big highway <span class="cite">(<a href="#ref-2" aria-label="Source 2">2</a>)</span>. The raters suspected that but weren't sure, and
+rated it too high.</p>
+<p><strong>A skeptic would say:</strong> they did say it was a guess. Two more raters gave it 1.5 to 2.</p>
+<p class="see">See it in <a href="/#at=-82.10671,26.98676" aria-label="RouteMaker: Port Charlotte Boulevard at Tamiami Trail">RouteMaker</a> or <a href="https://www.openstreetmap.org/node/9783986800" aria-label="OpenStreetMap: Port Charlotte Boulevard at Tamiami Trail">OpenStreetMap</a></p>
 </section>
 <section class="spot">
 <h3 id="watkins">Watkins Pond Boulevard</h3>
@@ -486,7 +468,7 @@ Here, reading the name hurt.</p>
 </div>
 <p>The rater called this road multilane. Nothing in the record says so.</p>
 <p><strong>A skeptic would say:</strong> this is the risk with AI: it can fill a gap with something made up. Two more raters gave it 2 to 2.5.</p>
-<p class="see">See it in <a href="/#at=-77.16743,39.10824">RouteMaker</a> or <a href="https://www.openstreetmap.org/way/374783661">OpenStreetMap</a></p>
+<p class="see">See it in <a href="/#at=-77.16743,39.10824" aria-label="RouteMaker: Watkins Pond Boulevard">RouteMaker</a> or <a href="https://www.openstreetmap.org/way/374783661" aria-label="OpenStreetMap: Watkins Pond Boulevard">OpenStreetMap</a></p>
 </section>
 </div></details>
 <h2 id="unsettled">Where we can't say who is right</h2>
@@ -506,10 +488,10 @@ Here, reading the name hurt.</p>
 </tbody>
 </table>
 </div>
-<p>The map says there is a protected bike lane, but not what protects it <span class="cite">(<a href="#ref-2" aria-label="Source 2">2</a>)</span>. The formula trusted that, and
-the raters split the difference.</p>
+<p>The map says there is a protected bike lane, but not what protects it <span class="cite">(<a href="#ref-2" aria-label="Source 2">2</a>)</span>. The formula trusted that. The
+raters' guideline treats such a lane as paint until a barrier is confirmed.</p>
 <p><strong>A skeptic would say:</strong> if there is a curb or parked cars, the formula is closest. Someone needs to go and look.</p>
-<p class="see">See it in <a href="/#at=-75.13591,39.96298">RouteMaker</a> or <a href="https://www.openstreetmap.org/way/859508259">OpenStreetMap</a></p>
+<p class="see">See it in <a href="/#at=-75.13591,39.96298" aria-label="RouteMaker: North Delaware Avenue">RouteMaker</a> or <a href="https://www.openstreetmap.org/way/859508259" aria-label="OpenStreetMap: North Delaware Avenue">OpenStreetMap</a></p>
 </section>
 <details class="more"><summary>1 more: Edna Road at US 30</summary>
 <div class="more-body">
@@ -531,7 +513,7 @@ the raters split the difference.</p>
 <p>US 30 passes over Edna Road on bridges <span class="cite">(<a href="#ref-2" aria-label="Source 2">2</a>)</span>, but our record left the bridges out. The model, and two more raters we asked
 later, rated a highway crossing that doesn't exist.</p>
 <p><strong>A skeptic would say:</strong> the first rater wrote "layout uncertain" and scored it lower, which was partly luck.</p>
-<p class="see">See it in <a href="/#at=-79.65722,40.31049">RouteMaker</a> or <a href="https://www.openstreetmap.org/way/297481990">OpenStreetMap</a></p>
+<p class="see">See it in <a href="/#at=-79.65722,40.31049" aria-label="RouteMaker: Edna Road at US 30">RouteMaker</a> or <a href="https://www.openstreetmap.org/way/297481990" aria-label="OpenStreetMap: Edna Road at US 30">OpenStreetMap</a></p>
 </section>
 </div></details>
 <h2 id="limits">How far to trust this</h2>
@@ -542,16 +524,15 @@ not which one matches how a street feels to you.</p>
 
 <ul>
 <li><strong>Better data helps everyone.</strong> Fixing a speed, a count or a signal would have fixed many of these for the formula too.</li>
-<li><strong>The raters have hints.</strong> Their guideline warns about repeated counts, odd speeds and very quiet roads. They didn't work all of that out alone.</li>
 <li><strong>The raters disagree.</strong> At several of these junctions, two raters with the same record were one or two levels apart.</li>
 </ul>
 <h3>How the test was done</h3>
 <p>The formula is the estimate in <a href="/about/stress.html#formula">Stress ratings</a>, built on the published LTS tables <span class="cite">(<a href="#ref-1" aria-label="Source 1">1</a>)</span>.
-The trained model is a set of gradient-boosted decision trees (LightGBM). It learned from the raters' levels in other areas and used the same facts:
+The trained model is a set of gradient-boosted decision trees (LightGBM). It learned from the raters' levels in other areas and used most of the same facts, but not names:
 speed, lanes, traffic, road type, bike lanes and surroundings. For each example its own state was hidden from the model;
 Pennsylvania and New Jersey were hidden together.</p>
 <p>Where the model and the raters were a level or more apart, new raters judged a sample without knowing which answer was whose.
-On 110 street groups they sided with the raters 83 times and the model 9 times, with 18 ties. On 121 junction moves it was 60, 25 and 36.</p>
+On 110 street groups they sided with the raters 83 times and the model 9 times, with 18 ties. On 121 junction moves it was 60, 25 and 36. This check came before we gave the model extra local counts and speeds.</p>
 <p>The first rater and the second are both Claude models, and so were the new ones, so they can share a blind spot.</p>
 <p>Seen one we got wrong? <a href="/about/stress.html#report">Report it</a>.</p>
 
