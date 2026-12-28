@@ -125,13 +125,15 @@ function summary(station: Station, options: RailInteractionOptions, elevatorTapp
   root.append(name);
   if (closed) root.classList.add("station-closed");
   const lines = visibleLines(station, options.visibility());
-  const row = document.createElement("div");
-  row.className = "station-lines";
-  // Its lines' colours: Metro's and the Penn Line's, or another system's from its feed (the T's).
-  for (const colour of [...lines.map((line) => lineStyle(line, options.pennColour).color), ...(station.colors ?? [])]) row.append(swatch(colour));
-  // Another system's stop (lib/transitStops.ts) is named by its system: "PRT Light Rail", "Ride On".
-  row.append(document.createTextNode(station.system ?? linesLabel(lines)));
-  root.append(row);
+  // Its lines' colours: Metro's and the Penn Line's, or another system's from its feed (the T's). Another system's stop
+  // (lib/transitStops.ts) is named by its system, "PRT Light Rail", a row each where several share it.
+  const own = { system: station.system ?? linesLabel(lines), colors: [...lines.map((line) => lineStyle(line, options.pennColour).color), ...(station.colors ?? [])] };
+  for (const { system, colors } of station.shared ?? [own]) {
+    const row = document.createElement("div");
+    row.className = "station-lines";
+    row.append(...colors.map(swatch), document.createTextNode(system));
+    root.append(row);
+  }
   // A closed station keeps its "closed" words and says no times.
   if (!closed) {
     const times = document.createElement("ul");

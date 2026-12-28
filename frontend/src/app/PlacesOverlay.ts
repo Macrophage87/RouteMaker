@@ -3,6 +3,7 @@
 // on a sign with "+N" zooms in to where it splits. Under the route, as the repair stands are.
 import { useMemo } from "react";
 import type { Map as MapLibreMap } from "maplibre-gl";
+import { centredIn } from "../lib/mapGlue.ts";
 import type { SightPlace } from "../lib/places.ts";
 import { PLACES_LAYER, PLACES_SOURCE_ID, PLACE_NAME_LAYER, PLACE_TAG_LAYER, SIGN_PX, addPlaceImages, offSign, placeSignLayers, signZoom, signsByZoom, signsGeoJson, splitCamera } from "../lib/placeSigns.ts";
 import { signPixelRatio } from "../lib/mtbSigns.ts";
@@ -60,9 +61,7 @@ export function PlacesOverlay({ getMap, places, on, words, actionFor, framePaddi
             const { clientWidth, clientHeight } = map.getContainer();
             const padding = framePadding();
             const view = { width: clientWidth - padding.left - padding.right, height: clientHeight - padding.top - padding.bottom };
-            // Moved by offset, not padding: easeTo leaves its padding on the map, and the next fitBounds adds its own to it.
-            const offset: [number, number] = [(padding.left - padding.right) / 2, (padding.top - padding.bottom) / 2];
-            map.easeTo({ ...splitCamera(sign, map.getZoom(), signsAt, view), padding: { top: 0, bottom: 0, left: 0, right: 0 }, offset, duration: window.matchMedia("(prefers-reduced-motion: reduce)").matches ? 0 : 600 });
+            map.easeTo({ ...splitCamera(sign, map.getZoom(), signsAt, view), ...centredIn(padding), duration: window.matchMedia("(prefers-reduced-motion: reduce)").matches ? 0 : 600 });
             return;
           }
           const { place } = sign;

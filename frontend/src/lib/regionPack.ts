@@ -1,7 +1,7 @@
 /**
  * The region packs for riding off grid (Stephen, 2026-11-12: "the one mile would be a default, with a whole region pack
  * an optional download. Potentially split it by subregion"): the whole road network of a riding area, downloaded in
- * Settings' Maps for no signal and kept on this device, so a ride with no signal finds its way back to the route even
+ * Settings' Fallback maps and kept on this device, so a ride with no signal finds its way back to the route even
  * beyond the mile kept with the route (lib/offlineWayBack.ts).
  *
  * Any number of maps can be kept (Stephen, 2026-11-15: "a popout where you can download one or all, and delete one or
@@ -25,7 +25,8 @@ import { sizeText } from "./offlineRoutes.ts";
 import { keepSquaresOnce } from "./keptSquares.ts";
 import { readJson as read, writeJson as write } from "./localJson.ts";
 import { RIDES_COMING, RIDES_ID, allRidden, handSquares, holdRidden, looseBytes, noteUsed, raiseLimit, readRideMaps, riddenSquares, rideLimitBytes, ridesBytes, ridesOf, setRidden, trimRides, writeRideMaps, type Claims, type RideMapsSetting } from "./ridePool.ts";
-import { SQUARE_DEG, isSquareId, passes, squareAt, squareXY, squaresAlong } from "./squares.ts";
+import { lastFix } from "./seenFixes.ts";
+import { SQUARE_DEG, isSquareId, passes, pickSquares, squareAt, squareXY, squaresAlong } from "./squares.ts";
 
 export const REGION_PACK_DB = "routemaker-region-pack";
 const STATUS_KEY = "routemaker.regionPacks";
@@ -36,10 +37,10 @@ const AREAS_KEY = "routemaker.regionPackAreas";
 
 // ---- Words (Settings > Riding; Go and Ride's 20 languages) ----------------------------------------------------------
 
-export const PACK_LABEL = t("Map for no signal");
+export const PACK_LABEL = t("Fallback map");
 export const PACK_HELP = [
   t("Download areas, long routes, or maps along your rides."),
-  t("With no signal, they find the way back to your route and plan new ones."),
+  t("If the network or our server fails, they find your way back and plan new routes."),
   t("They update when the map does."),
 ];
 export const PACK_MANAGE = t("Manage");
@@ -73,10 +74,8 @@ export function progressText(done: number, total: number): string {
 }
 /** The rides' own map (lib/ridePool.ts), its switch and its limit. */
 export const PACK_RIDES = t("Along your rides");
-export const PACK_RIDES_AUTO = t("Add maps for rides I plan");
-export const PACK_RIDES_ON_WIFI = t("On Wi-Fi. Otherwise you are asked first.");
-/** Where the browser never says what it is on (an iPhone). */
-export const PACK_RIDES_ASKS = t("This phone can't tell when it is on Wi-Fi, so you are asked first.");
+export const PACK_RIDES_AUTO = t("Download maps on Wi-Fi");
+export const PACK_RIDES_ON_WIFI = t("The map where you are, and along rides you plan.");
 export const PACK_RIDES_LIMIT = t("Keep up to");
 export const limitText = (mb: number) => (mb >= 1024 ? `${mb / 1024} GB` : `${mb} MB`);
 /** "84 of 250 MB", "84 MB of 1 GB" */
@@ -781,6 +780,7 @@ async function fetchAndKeep(job: Job): Promise<DownloadOutcome> {
     const kept = await alone(() => keepWhole(job));
     if (kept === "kept") {
       void keepClosedSites();
+      void keepPlaces();
       return kept;
     }
     outcome = kept ?? "failed";
@@ -1054,6 +1054,9 @@ async function tidy(store: PackStore, candidates: readonly string[] = []): Promi
 /** The closed sites of the whole map (about 1.6 MB), which the map draws with no signal; the download does not wait. */
 const keepClosedSites = () => import("./cellStore.ts").then((m) => m.mapCells.keep(null)).catch(() => false);
 
+/** The docks and stops of the kept squares (lib/offlinePlaces.ts), none for a square no longer kept; the download does not wait. */
+const keepPlaces = (wifi = false) => import("./offlinePlan.ts").then((m) => m.keepPlaces(wifi)).catch(() => undefined);
+
 /** Remove one kept map, and the squares no other kept map has. */
 export async function removePack(id: string, store: PackStore = indexedDbStore): Promise<void> {
   // Its download under way (a newer map) is not kept when it lands; one waiting is dropped.
@@ -1068,6 +1071,7 @@ export async function removePack(id: string, store: PackStore = indexedDbStore):
     write(FULL_KEY, null);
     await tidy(store, before.flatMap(keysOf));
   });
+  void keepPlaces();
 }
 
 /** Remove every kept map, and the downloads waiting. */
@@ -1082,6 +1086,7 @@ export async function removeAll(store: PackStore = indexedDbStore): Promise<void
     write(FULL_KEY, null);
     await dropUnnamed(store, before.flatMap(keysOf));
   });
+  void keepPlaces();
 }
 
 // ---- Along the rider's rides (lib/ridePool.ts) ---------------------------------------------------------------------
@@ -1160,6 +1165,30 @@ export function addsRides(connection: ConnectionHint | null = browserConnection(
   if (!readRideMaps().auto || packUpdateWay(connection, phone) !== "auto") return false;
   const ago = Date.now() - (read<number>(FULL_KEY) ?? -Infinity);
   return ago < 0 || ago >= RIDES_FULL_PAUSE_MS;
+}
+
+const NEAR_KEY = "routemaker.regionPackNearNext";
+
+/**
+ * The map round `here`, added to the rides' own by itself (Stephen, 2026-12-28: "have a switch to automatically download
+ * the map over wifi. User has to opt in"): what a plan there would open (lib/squares.ts pickSquares), under the same
+ * switch, limit and Wi-Fi rule as planned rides', and behind any download under way. Asked about twice a day, or `now`
+ * as the switch is turned on. `here` is the rider's own
+ * location, or nothing is done; it is compared on the phone, never sent. Never throws.
+ */
+export async function keepNear(here: LonLat | null, now = false, fetcher: typeof fetch = fetch, store: PackStore = indexedDbStore): Promise<void> {
+  if (!here || navigator.onLine === false || !addsRides() || jobs.length) return;
+  const next = read<number>(NEAR_KEY) ?? 0;
+  if (!now && Date.now() < next && next - Date.now() <= PACK_CHECK_EVERY_MS) return;
+  // Did it not all come: again in an hour.
+  write(NEAR_KEY, Date.now() + PACK_RETRY_AFTER_FAIL_MS);
+  const list = await packListOnce(fetcher, true).catch(() => null);
+  if (!list?.squares || jobs.length) return;
+  const sizes = new Map(Object.entries(list.squares).map(([id, [bytes]]) => [id, { bytes }]));
+  // Nearest first, as a line through their middles: the squares between are as near.
+  const middles = pickSquares(sizes, [[here]]).map(middleOfSquare);
+  const outcome = middles.length ? await addRide(middles, fetcher, store, true).catch(() => "failed") : "kept";
+  if (outcome === "kept") write(NEAR_KEY, Date.now() + PACK_CHECK_EVERY_MS);
 }
 
 /** The line being ridden, as the ride starts and each time it changes: its squares are noted as used, and held until rideOver. */
@@ -1273,6 +1302,9 @@ export function packUpdateWay(connection: ConnectionHint | null | undefined, pho
   return phone ? "ask" : "auto";
 }
 
+/** Whether maps can come by themselves here: not on a phone that never says what it is on (an iPhone). */
+export const tellsWifi = (connection: ConnectionHint | null = browserConnection(), phone: boolean = isPhone()): boolean => !phone || !!connection?.type;
+
 /**
  * Whether to ask for the list now (the owner, 2026-12-14, after a ride's no-signal way back drew a calm path red from
  * an old map: "Then we need a way to refresh our backup"): only with a map kept, and only when the last check is
@@ -1373,7 +1405,10 @@ export function keepCurrent(list: PackList, fetcher: typeof fetch = fetch, store
   if (!stale.length) {
     write(CHECKED_KEY, nowMs);
     // Kept before the app kept them, or changed since; one the phone has costs no request.
-    if (keptPacks().length) void keepClosedSites();
+    if (keptPacks().length) {
+      void keepClosedSites();
+      void keepPlaces(packUpdateWay(browserConnection(), isPhone()) === "auto");
+    }
   } else void getStale(stale, list, fetcher, store, nowMs);
   return stale;
 }
@@ -1471,6 +1506,8 @@ export async function refreshKeptPacks(
   }
   // Not asked about: 1.6 MB once, then only what a new map changed.
   void keepClosedSites();
+  // The docks and stops, many small requests, not on what is known to be mobile data.
+  if (connection?.type !== "cellular" && connection?.saveData !== true) void keepPlaces();
   // Nothing to fetch (a square dropped, or already here in another map): brought up to date without asking.
   const stale = stalePacks(keptPacks(), list);
   const free = stale.filter((pack) => bytesToGet([pack]) === 0);
@@ -1494,7 +1531,7 @@ export function watchPackUpdates(win: Window, keepRoutes: () => Promise<boolean>
     void dropOldUnfinished();
     if (win.navigator.onLine === false) return;
     void keepSquaresOnce([async () => keptPacks().length === 0 || (await keepClosedSites()), keepRoutes]).catch(() => undefined);
-    void refreshKeptPacks(fetch, indexedDbStore, Date.now(), browserConnection(win.navigator), isPhone(win.navigator));
+    void refreshKeptPacks(fetch, indexedDbStore, Date.now(), browserConnection(win.navigator), isPhone(win.navigator)).then(() => keepNear(lastFix()));
   };
   const shown = () => {
     if (win.document.visibilityState === "visible") check();

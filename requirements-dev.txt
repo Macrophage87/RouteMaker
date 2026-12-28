@@ -37,6 +37,8 @@ pandas
 scipy
 pyshp
 matplotlib
+# The rating model (scripts/rating_model, a check on the raters), which tests/test_rating_model.py runs. In no image.
+lightgbm==4.7.0
 
 # Used by the worker-schedule tests to derive each alert window from its cron
 # expression rather than restate it. A transitive dependency of procrastinate,

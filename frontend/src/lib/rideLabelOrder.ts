@@ -104,7 +104,7 @@ export function setRideLabelOrder(map: LabelOrderMap, riding: boolean, homes: La
 /** The names placed ahead of the water, restroom and repair icons out of a ride, bottom first: a trail area's badge and a station's name (lib/transitStops.ts) still beat a town. */
 const RAISED: readonly string[] = ["places_locality", MTB_AREA_LAYER_ID, TRAIL_LABEL_LAYER_ID, STOP_LAYERS[2]];
 /** The stations' own icons: over those names from the zoom the stations are named at; further out a town's name is over the small dots. */
-const DOTS: readonly string[] = [RAIL_LAYERS.stations, RAIL_LAYERS.elevators, RAIL_LAYERS.badges, STOP_LAYERS[0]];
+const DOTS: readonly string[] = [RAIL_LAYERS.stations, RAIL_LAYERS.elevators, RAIL_LAYERS.badges, STOP_LAYERS[4], STOP_LAYERS[0]];
 
 /**
  * TOWNS AND TRAILS BEFORE ICONS (the owner, 2026-12-24). The water, restroom and repair icons are over the base map's

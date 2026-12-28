@@ -111,6 +111,17 @@ test("a station's times are asked for once a minute, and none where the server h
   clearStationTimes();
 });
 
+test("times kept from ahead of the clock (a simulated ride's) are asked for again once it is back", async () => {
+  clearStationTimes();
+  const point: [number, number] = [-77.02, 38.9];
+  let calls = 0;
+  const none = async () => ((calls += 1), { ok: false, status: 503, json: async () => null }) as unknown as Response;
+  await requestStationTimes(point, { fetchImpl: none, nowMs: 45 * 60_000 });
+  await requestStationTimes(point, { fetchImpl: none, nowMs: 0 });
+  assert.equal(calls, 2);
+  clearStationTimes();
+});
+
 test("an answer with live arrivals is asked for again after 15 s, as the server lets the browser keep it", async () => {
   clearStationTimes();
   const asked: string[] = [];

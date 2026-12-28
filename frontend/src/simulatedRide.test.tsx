@@ -4,7 +4,8 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { plannedRoute } from "./testSupport/openApp.ts";
 import { RIDE_RESUME_KEY } from "./lib/rideResume.ts";
-import { NEXT_TURN_M, SimRider, nextTurnM } from "./sim/simRide.tsx";
+import { SimRider } from "./sim/simRide.tsx";
+import { NEXT_TURN_M, nextTurnM } from "./sim/simTrip.ts";
 import type { RideModel } from "./lib/navigate.ts";
 import { START, CORNER, END, stretch, turning, dom, located, geolocation, device, press, slideToEnd, kept, key, says, planned, simulated } from "./testSupport/simulatedRide.ts";
 
@@ -33,12 +34,12 @@ test("a simulated ride leaves nothing behind: not kept, not counted, the locatio
   assert.equal(page.all("button", /311|Share live/).length, 0);
   // Before the turn, before the end and at it.
   for (let i = 0; i < 3; i++) {
-    await press(page, "Next turn");
+    await press(page, "Next step");
     await page.wait(1100);
   }
   await says(page, /Arrived/);
   // There is nothing left to pause or skip to, and N starts nothing again.
-  await page.until(() => !page.all("button", /^(Pause|Play|Next turn)$/).length);
+  await page.until(() => !page.all("button", /^(Pause|Play|Next step)$/).length);
   assert.match(page.container.textContent ?? "", /Simulated/);
   await key("n");
   await page.wait(1100);
@@ -70,7 +71,7 @@ test("what a simulated ride's page would send is not sent, only what it asks", a
   await page.unmount();
 });
 
-test("Pause holds the rider where they are, Next turn goes to 300 ft before the turn, on the route; P and N do the same", async () => {
+test("Pause holds the rider where they are, Next step goes to 300 ft before the turn, on the route; P and N do the same", async () => {
   const { page } = await simulated();
   await press(page, "Pause");
   assert.ok(page.all("button", "Play")[0]);
@@ -84,10 +85,16 @@ test("Pause holds the rider where they are, Next turn goes to 300 ft before the 
   const at = card();
   await page.wait(2200);
   assert.equal(card(), at);
-  await press(page, "Next turn");
+  await press(page, "Next step");
   await says(page, /300 ft/);
   await page.wait(1100);
   assert.doesNotMatch(page.container.textContent ?? "", /Off the planned route/);
+  // A dialog shown has the keys to itself. (happy-dom lays nothing out: a closed dialog has no boxes.)
+  const [dialog, ...closed] = page.container.querySelectorAll("[aria-modal=true]");
+  for (const other of closed) other.getClientRects = () => [] as unknown as DOMRectList;
+  await key("p");
+  assert.ok(page.all("button", "Play")[0]);
+  dialog.getClientRects = () => [] as unknown as DOMRectList;
   await key("p");
   await page.until(() => page.all("button", "Pause")[0]);
   await key("n");
@@ -133,13 +140,13 @@ test("a turn missed is re-routed, and the rider goes along the new way", async (
   });
   let plans = 0;
   const { page } = await simulated((path) => (path === "/api/route" ? (plans++ ? round : turning()) : null));
-  await press(page, "Next turn");
+  await press(page, "Next step");
   dom.routemakerSim?.missNextTurn();
   for (let waited = 0; waited < 60 && !/Third Street/.test(page.container.textContent ?? ""); waited++) await page.wait(1000);
   assert.match(page.container.textContent ?? "", /Third Street/);
   await page.wait(3000);
   await press(page, "Pause");
-  await press(page, "Next turn");
+  await press(page, "Next step");
   await page.wait(1100);
   assert.match(page.container.textContent ?? "", /300 ft/);
   assert.doesNotMatch(page.container.textContent ?? "", /Off the planned route/);
@@ -184,14 +191,14 @@ test("weather notices stay off a simulated ride; closures are still asked about"
 
 const cue = (kind: "turn" | "stop" | "end", atM: number, joined = false) => ({ kind, atM, joined, movement: kind === "turn" ? "left" : null });
 const line = (lengthM: number, ...cues: ReturnType<typeof cue>[]) => ({ lengthM, cues }) as unknown as RideModel;
-/** Every place Next turn lands, from the start. */
+/** Every place Next step lands, from the start. */
 const landings = (model: RideModel) => {
   const at: number[] = [];
   for (let to = nextTurnM(model, 0); to !== null; to = nextTurnM(model, to)) at.push(Math.round(to));
   return at;
 };
 
-test("Next turn lands before each turn and stop, then the end, never past the end nor on from an arrival", () => {
+test("Next step lands before each turn and stop, then the end, never past the end nor on from an arrival", () => {
   const before = (m: number) => Math.round(m - NEXT_TURN_M);
   assert.deepEqual(landings(line(3000, cue("turn", 500), cue("stop", 1500), cue("turn", 2000), cue("end", 3000))), [before(500), before(1500), before(2000), before(3000), 2992]);
   // Close together: just past the one before; one closer still was seen with it.
@@ -207,7 +214,7 @@ test("the rider goes at 12 mph by the clock, however late the page's timers, and
   t.mock.method(performance, "now", () => clock);
   const rider = new SimRider([-77.05, 38.9]);
   const start = { lengthM: 3000, cues: [], coordinates: [[-77.05, 38.9], [-77.05, 38.927]], along: Float64Array.from([0, 3000]) } as unknown as RideModel;
-  rider.follow(start);
+  rider.follow({ of: {}, model: start, trip: null, steps: [], run: false });
   let lat = 0;
   rider.geolocation.watchPosition(({ coords }) => (lat = coords.latitude));
   const metres = () => ((lat - 38.9) * 3000) / 0.027;

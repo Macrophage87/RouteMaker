@@ -122,6 +122,8 @@ export interface Station {
   ferry?: boolean;
   /** Such a station's lines' colours (the feed's: the T's Red, Blue and Silver), its card's chips as Metro's lines'. */
   colors?: string[];
+  /** Where systems share the station: each one's name, as `system`, and its own lines' colours. `system` and `colors` are them all. */
+  shared?: Array<{ system: string; colors: string[] }>;
 }
 
 /** A MARC station this close to a Metro station is the same place (Union Station, New Carrollton). */

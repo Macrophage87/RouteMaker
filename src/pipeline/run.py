@@ -756,6 +756,7 @@ class ReferenceData:
                 agency=row.get("agency"),
                 name=row.get("name"),
                 ref=row.get("ref"),
+                ramp=bool(row.get("ramp")),
             )
             for row in volume_rows
         )
@@ -1130,6 +1131,9 @@ class RebuildContext:
     # what smoothing and the named corridors did (for the rebuild report).
     aadt_raw_by_way: dict[int, conflation.Match] = field(default_factory=dict)
     smoothing_report: aadt_smoothing.SmoothingReport | None = None
+    # How many streets share each way's one count, where that is worth saying
+    # (`count_checks.shared_lines`, `volume_check`).
+    count_streets: dict[int, int] = field(default_factory=dict)
     corridor_report: corridors.CorridorReport | None = None
     # The DC-against-OSM discrepancy report's rows (`discrepancies.row`), from the
     # classification, for the list of ways OSM edited after the record that
@@ -1180,6 +1184,9 @@ class RebuildContext:
     # The node ids of the extract's rail platforms (`pipeline.station_links.read_platform_nodes`):
     # the `bicycle=yes` walkways at them are walked (`routemaker.station_links.platform_walks`).
     platform_nodes: set[int] = field(default_factory=set)
+    # The ends of the ferries that take bicycles (`pipeline.station_links.read_docks`): the
+    # footways from them are walked (`routemaker.station_links.dock_links`).
+    ferry_docks: list = field(default_factory=list)
     # The ways in a hiking, bicycle or mountain-bike route relation
     # (`pipeline.route_relations.read_routes`), read in FETCH_EXTRACT's one pass
     # (`pipeline.source_read`) for the golf rule; None where that pass did not run.
@@ -1233,7 +1240,7 @@ class RebuildContext:
     calm_road_bike_sidewalks: set[int] = field(default_factory=set)
     # The whole sidewalk decision (`decide_sidewalks`), which each graph's tags read.
     sidewalk_sets: SidewalkSets | None = None
-    # Footways into rail stations opened as walk-your-bike links
+    # Footways into rail stations and from ferries opened as walk-your-bike links
     # (`routemaker.station_links`), all of them in `walk_bike` too.
     walk_links: set[int] = field(default_factory=set)
     # Walkways at rail platforms that `bicycle=yes` opens, walked and no facility
@@ -1407,6 +1414,7 @@ class RebuildContext:
             "road_disagreements",
             "stress_by_way",
             "side_streets",
+            "count_streets",
             "use_sidepath_paths",
             "facility_by_way",
             "facility_shown_by_way",
@@ -2645,6 +2653,7 @@ def volume_check(osm_id: int, stress, context) -> str | None:
     )
     # A report from a checkpoint written before `medians` has none.
     medians = getattr(context.smoothing_report, "medians", None) or {}
+    streets = (getattr(context, "count_streets", None) or {}).get(osm_id)
     found = count_checks.flags(
         count,
         lanes=getattr(stress, "lanes", None),
@@ -2653,6 +2662,7 @@ def volume_check(osm_id: int, stress, context) -> str | None:
         older=older.aadt if older else None,
         older_year=older.aadt_year if older else None,
         street_median=medians.get(osm_id),
+        line_streets=streets,
     )
     return count_checks.check_text(found)
 
@@ -3997,6 +4007,7 @@ def build_handlers(
         context.station_ways_in = read.station_ways_in
         # And their platforms (the owner, 2026-10-27), for the walkways at them.
         context.platform_nodes = read.platform_nodes
+        context.ferry_docks = read.ferry_docks
         # The hiking and bicycle route relations, for the golf rule (`classify_facilities`).
         context.way_routes = read.way_routes
         del read
@@ -4230,6 +4241,13 @@ def build_handlers(
             layers={way.osm_id: conflation.way_layer(way.tags) for way in context.ways},
             # A count line that names another street is not this way's (`conflate`'s `names`).
             names={way.osm_id: (way.name, way.tags.get("ref")) for way in context.ways},
+            # A ramp's own count goes to a slip road first (`conflate`'s `links`).
+            links={way.osm_id for way in context.ways if conflation.slip_road(way.tags)},
+            main_roads={
+                way.osm_id
+                for way in context.ways
+                if way.tags.get("highway") in conflation.IMPLAUSIBLE_CLASSES
+            },
         )
         # A trunk or primary road counted at under 200 a day is read as uncounted
         # (`conflation.drop_implausible`), here before any carriageway shares the count.
@@ -4242,6 +4260,13 @@ def build_handlers(
                 len(implausible),
                 conflation.IMPLAUSIBLE_AADT,
             )
+        # A minor street that only hangs off the bigger road the count line runs along did not
+        # carry that count (`conflation.drop_side_pockets`).
+        result, pockets = conflation.drop_side_pockets(
+            result, context.ways, reference.volume_features
+        )
+        if pockets:
+            logger.info("%d counts of a bigger road not read on its side pockets", len(pockets))
         context.aadt_by_way = dict(result.matched)
         # A count reaches both sides of a road drawn as two (FOLLOWUP-MDOT-AADT,
         # OWNER-DECISIONS 429; `share_with_carriageways`): MD 185 north of Chevy
@@ -4263,6 +4288,9 @@ def build_handlers(
                 len(shared),
                 ", ".join(sorted({m.agency for m in shared.values()})) or "none",
             )
+        context.count_streets = count_checks.shared_lines(
+            context.aadt_by_way, context.ways, conflation._length_m
+        )
         # The agency street blocks next: their count (DC's Roadway Block AADT,
         # 2020) fills where no count layer reached the way and never replaces
         # one - DDOT's own 2024 counts are the newer survey.
@@ -5651,7 +5679,9 @@ def build_handlers(
         context.short_links_mtb = nobike.short_links_mtb
         trail_closures.add_sidewalk_rides(nobike, context.ways)
         walk_barred_sidewalks(nobike, context.ways, opened)
-        trail_closures.add_station_links(nobike, context.ways, context.station_ways_in)
+        trail_closures.add_station_links(
+            nobike, context.ways, context.station_ways_in, context.ferry_docks
+        )
         trail_closures.add_platform_walks(nobike, context.ways, context.platform_nodes)
         trail_closures.add_aisle_links(nobike, context.ways)
         context.aisle_links = nobike.aisle_links
@@ -6232,7 +6262,7 @@ def build_handlers(
                     derived["atv"] = True
                 if way.osm_id in context.destination_only:
                     derived["destination_only"] = zoo.DESTINATION_ONLY
-                # A footway into a rail station (`routemaker.station_links`):
+                # A footway into a rail station or from a ferry (`routemaker.station_links`):
                 # lua/routemaker_remap.lua opens it as `bicycle=dismount`, walk your bike.
                 if way.osm_id in context.walk_links:
                     derived["walk_link"] = True
@@ -7003,6 +7033,7 @@ def build_handlers(
             "bike network for the zoomed-out map (links, orphans, dead ends)": lambda: (
                 bike_network.mark(schema)
             ),
+            "main ways of the trail network (rows by zoom)": lambda: bike_network.mark_main(schema),
             "zoomed-out stray bits left out (rows by zoom)": lambda: bike_network.mark_strays(
                 schema
             ),
