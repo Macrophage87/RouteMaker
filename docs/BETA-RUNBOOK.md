@@ -25,7 +25,7 @@ a message naming `RM_BETA_HOST` when it is missing; on a server set up before v0
 | `~/routemaker-beta-passwords.txt` | Mode 600: the testers' passwords, for the owner to read and hand out | the owner deletes it (`shred -u`) |
 | `~/routemaker-beta-state/cd`, `~/.config/systemd/user/routemaker-beta-cd.*` | Only once continuous deployment is installed ("Continuous deployment", below): the release agent, its state, logs and pre-release snapshots, and its user timer | `auto-release.sh uninstall`, then `rm -rf` the `cd` directory |
 | `~/routemaker-beta-state/cd/bin/restart-routers.sh`, `~/.config/systemd/user/routemaker-beta-routers.*` | Only once the router hook is installed ("The routers after a map swap", below): the script and its user timer | `restart-routers.sh uninstall`, then `rm` the script |
-| `~/routemaker-beta-state/alert-webhook`, `~/routemaker-beta-state/release-webhook`, `~/routemaker-beta-state/alerts`, `~/.config/systemd/user/routemaker-beta-alert.*`, `~/.config/systemd/user/routemaker-beta-heartbeat.*`, `~/.config/systemd/user/routemaker-beta-scorecard.*`, `~/.config/systemd/user/routemaker-beta-daily.*`, `~/routemaker-beta-state/scorecard` | Only once alerts are installed ("Alerts", below): the Discord webhook addresses (mode 600), what was last posted, the check timer, the uptime heartbeat's timer, the daily post's timer, and the nightly route scorecard's timer and kept runs (docs/SCORECARD.md) | `alert.sh uninstall`, then `rm` the webhook files and the `alerts` and `scorecard` directories |
+| `~/routemaker-beta-state/alert-webhook`, `~/routemaker-beta-state/release-webhook`, `~/routemaker-beta-state/alerts`, `~/.config/systemd/user/routemaker-beta-alert.*`, `~/.config/systemd/user/routemaker-beta-heartbeat.*`, `~/.config/systemd/user/routemaker-beta-scorecard.*`, `~/.config/systemd/user/routemaker-beta-daily.*`, `~/.config/systemd/user/routemaker-beta-backup-s3.*`, `~/routemaker-beta-state/scorecard` | Only once alerts are installed ("Alerts", below): the Discord webhook addresses (mode 600), what was last posted, the check timer, the uptime heartbeat's timer, the daily post's timer, and the nightly route scorecard's timer and kept runs (docs/SCORECARD.md) | `alert.sh uninstall`, then `rm` the webhook files and the `alerts` and `scorecard` directories |
 
 Every RouteMaker path above is created only after a check that it **does not exist yet**; if one
 does, stop and ask the owner. Nothing here changes the owner, group or mode of a directory that
@@ -1838,7 +1838,10 @@ directory nothing is written and riders see no line.
   (docs/OPERATIONS.md, "Off-box copies of beta backups"), each run that ends ok writes
   `~/routemaker-beta-state/pc-backup-pull`. The same check posts once that file is over 36 h old
   (the pull failing, or not running at all), once a day while it lasts, and again when it is
-  fresh. No file, no check.
+  fresh. No file, no check; `RM_ALERT_PC_PULL=0` in `vars.sh` turns it off.
+- **The S3 copy of the backups:** once `vars.sh` names the bucket (docs/OPERATIONS.md, "The S3 copy
+  of beta backups"), the same check posts when the newest copy there is over 36 h old or the job has
+  failed for 12 h, with the last error, and the daily post says whether last night's backup is there.
 - **A kept database:** while the agent is paused or BROKEN, a pass that spares the newest
   `<db>_before_<time>` database past 6½ days says so once a day ("Disk", above).
 - **Releases:** the release agent posts each deploy, and a rollback, a failure, a hold, an
