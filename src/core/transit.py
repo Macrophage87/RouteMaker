@@ -137,8 +137,9 @@ from contextlib import suppress
 from dataclasses import dataclass, field, replace
 from datetime import UTC, date, datetime, timedelta
 from functools import lru_cache, partial
-from itertools import chain
+from itertools import chain, pairwise
 from pathlib import Path
+from statistics import median
 from typing import BinaryIO, NamedTuple, Protocol
 
 from routemaker import compact
@@ -1041,8 +1042,12 @@ def pack(doc: dict, path: Path) -> None:
                 ),
             )
         shown, lines = marks.done()
-        for i, peak in shown:
-            writer.flags[i] |= transit_pack.ON_MAP | (transit_pack.PEAK if peak else 0)
+        for i, peak, street in shown:
+            writer.flags[i] |= (
+                transit_pack.ON_MAP
+                | (transit_pack.PEAK if peak else 0)
+                | (transit_pack.STREET if street else 0)
+            )
         head = {k: doc[k] for k in ("schema", "bands", "systems")}
         writer.close(
             head
@@ -5654,6 +5659,12 @@ MAP_RAIL_SPAN_DEG = 6.0  # the widest box asked for at rail zooms, each way
 MAP_BUS_SPAN_DEG = 0.3  # and at bus zooms
 MAP_STOPS_MAX = 2000
 MAP_BUS_SAME_M = 20.0
+# A line whose stops are this close, half of them or more, stops at the street as a bus does: the
+# map holds its own stops back as it does bus stops (the owner, 2026-12-27: "Reduce the zoom that
+# the trolley stops are shown at in Philly"). Measured on the feeds of 2026-12: SEPTA's trolley
+# lines are 160-380 m, the next closest line, Pittsburgh's Red, 504. The cut is our default.
+STREET_GAP_M = 450.0
+STREET_LINE_STOPS = 4  # an incline's two ends are close too, and are stations
 
 
 # A stop's bike word on the map: a bike boards; none does (the agency's rule, or a station its
@@ -5682,6 +5693,8 @@ class MapStop:
     rule: str = ""
     # A ferry dock: shown from the rail stations' zooms with a mark of its own. No track is drawn.
     ferry: bool = False
+    # A rail stop only lines with stops at the street serve (`STREET_GAP_M`).
+    street: bool = False
 
 
 def map_bike(system: System, stop: Stop) -> str:
@@ -5718,6 +5731,10 @@ class _MapMarks:
         self._all_day = bytearray()
         # The lines through each stop of a rail system that has colors, by name.
         self._routes: dict[int, set[str]] = {}
+        # Each rail stop's place and lines, and each line's meters between stops, by the two.
+        self._points: dict[int, tuple[float, float]] = {}
+        self._lines: dict[int, set[tuple[int, str]]] = {}
+        self._gaps: dict[tuple[int, str], dict[tuple[int, int], float]] = {}
         # The stops shown, by system and name.
         self._named: dict[tuple[int, str], list[Stop]] = {}
 
@@ -5735,6 +5752,8 @@ class _MapMarks:
             shown = next(near, stop).index
             if shown == stop.index:
                 same.append(stop)
+        if stop.rail:
+            self._points[stop.index] = stop.point
         self._shown_by.append(shown)
         self._all_day.append(0)
 
@@ -5743,26 +5762,48 @@ class _MapMarks:
         if system.colors and system.mode != BUS:
             for i in pattern.stops:
                 self._routes.setdefault(i, set()).add(pattern.route)
+        if system.mode not in (BUS, FERRY):
+            line = (pattern.system, pattern.route)
+            gaps = self._gaps.setdefault(line, {})
+            for i in pattern.stops:
+                self._lines.setdefault(i, set()).add(line)
+            for a, b in pairwise(pattern.stops):
+                if (a, b) not in gaps:
+                    gaps[a, b] = _distance(self._points[a], self._points[b])
         if not _peak_only(pattern):
             for i in pattern.stops:
                 self._all_day[i] = 1
 
-    def done(self) -> tuple[list[tuple[int, bool]], dict[int, tuple[str, ...]]]:
-        """Each stop shown and whether only peak-only patterns serve it; and by stop shown, the
-        names of its lines."""
+    def _street(self, line: tuple[int, str]) -> bool:
+        gaps = self._gaps[line]
+        stops = {i for pair in gaps for i in pair}
+        return len(stops) >= STREET_LINE_STOPS and median(gaps.values()) < STREET_GAP_M
+
+    def done(self) -> tuple[list[tuple[int, bool, bool]], dict[int, tuple[str, ...]]]:
+        """Each stop shown, whether only peak-only patterns serve it, and whether only lines with
+        stops at the street do; and by stop shown, the names of its lines."""
         lines: dict[int, set[str]] = {}
+        street = {line for line in self._gaps if self._street(line)}
+        served = {self._shown_by[i] for i in self._lines}
+        station = {self._shown_by[i] for i, found in self._lines.items() if found - street}
         for i, shown in enumerate(self._shown_by):
             if shown >= 0:
                 self._all_day[shown] |= self._all_day[i]
                 if i in self._routes:
                     lines.setdefault(shown, set()).update(self._routes[i])
         return (
-            [(i, not self._all_day[i]) for i, shown in enumerate(self._shown_by) if shown == i],
+            [
+                (i, not self._all_day[i], i in served and i not in station)
+                for i, shown in enumerate(self._shown_by)
+                if shown == i
+            ],
             {i: tuple(sorted(found)) for i, found in lines.items()},
         )
 
 
-def _map_stop(schedule: Schedule, stop: Stop, lines: Iterable[str] | None, peak: bool) -> MapStop:
+def _map_stop(
+    schedule: Schedule, stop: Stop, lines: Iterable[str] | None, peak: bool, street: bool
+) -> MapStop:
     system = schedule.systems[stop.system]
     return MapStop(
         system.name,
@@ -5774,6 +5815,7 @@ def _map_stop(schedule: Schedule, stop: Stop, lines: Iterable[str] | None, peak:
         not stop.rail and (peak or system.id in _commuter_systems()),
         rule=system.rule if system.bans else "",
         ferry=system.mode == FERRY,
+        street=street,
     )
 
 
@@ -5793,7 +5835,7 @@ def _all_map_stops(schedule: Schedule) -> tuple[MapStop, ...]:
     for pattern in schedule.patterns:
         marks.pattern(pattern)
     shown, lines = marks.done()
-    found = [_map_stop(schedule, schedule.stops[i], lines.get(i), peak) for i, peak in shown]
+    found = [_map_stop(schedule, schedule.stops[i], lines.get(i), *how) for i, *how in shown]
     out = tuple(sorted(found, key=lambda s: s.bus))
     while len(_map_stops) >= MAP_STOPS_KEPT:
         del _map_stops[next(iter(_map_stops))]
@@ -5836,7 +5878,11 @@ def _packed_map_stops(schedule: Schedule, box, bus: bool) -> tuple[list[MapStop]
         found += shown(view.within(box), False)
     return [
         _map_stop(
-            schedule, schedule.stops[i], view.head("lines", i), bool(marks & transit_pack.PEAK)
+            schedule,
+            schedule.stops[i],
+            view.head("lines", i),
+            bool(marks & transit_pack.PEAK),
+            bool(marks & transit_pack.STREET),
         )
         for i, marks in found[:MAP_STOPS_MAX]
     ], len(found) > MAP_STOPS_MAX

@@ -483,6 +483,7 @@ def test_zoomed_out_each_system_has_its_stations_and_the_bikes_to_take(client, f
     assert found["pogoh"]["bikes"] == sum(d["classic"] + d["ebikes"] for d in docks) > 0
     # Richmond's are places only: no count is made up.
     assert found["rva"]["stations"] > 0 and found["rva"]["bikes"] is None
+    assert [s["counts"] for s in found.values()] == ["live", "live", "none"]
 
 
 def test_a_system_is_named_in_the_view_and_counted_whole(client, feeds):
@@ -508,6 +509,14 @@ def test_a_station_that_does_not_rent_adds_no_bikes(feeds):
     shut = {**snapshot.status, status.station_id: replace(status, renting=False)}
     after = micromobility.system_in(replace(snapshot, status=shut), view)
     assert before.bikes - after.bikes == status.bikes and after.stations == before.stations
+
+
+def test_a_system_says_when_its_counts_are_old_or_out_for_now(feeds):
+    snapshot = gbfs.client.snapshot()
+    view = micromobility.parse_bbox(REGION, any_size=True)
+    assert micromobility.system_in(replace(snapshot, stale=True), view).counts == "stale"
+    out = replace(snapshot, status=None, failed=frozenset({"station_status"}))
+    assert micromobility.system_in(out, view).counts == "out"
 
 
 def test_a_bad_view_is_refused_and_a_system_that_cannot_be_read_left_out(client, feeds):

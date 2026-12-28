@@ -593,11 +593,6 @@ export function cardLines(info: SegmentInfo | null, rows: SummaryRow[]): { first
   return { first: first.sort(bikesFirst), rest: lines.filter((r) => !first.includes(r)).sort(bikesFirst) };
 }
 
-/** Why the level goes under the fact lines: they say it first. Avoid's reason, and a path's, stays with the level. */
-export function whyFollowsFacts(info: SegmentInfo): boolean {
-  return info.tier !== 5 && cardFacts(info).length > 0;
-}
-
 /** The word a fact's kind is said with, in view and to a screen reader, so the mark is never the only cue. */
 export const FACT_KIND_WORDS: Record<RoadFact["kind"], string> = {
   record: t("from a record"),

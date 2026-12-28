@@ -459,6 +459,12 @@ test("a closure's card reads what is closed, until when, what the route does, th
   assert.deepEqual([...road.children].map((e) => e.textContent), ["Road closed through Dec 28", "Church St", "Detour adds about 4 min", "Source: DDOT", "Route through anyway"]);
   const park = await card("button.closure-park");
   assert.ok([...park.children].some((e) => e.textContent === `Beach Drive is closed until Jan 4. ${rest}`));
+  // Several on one spot: their titles, each opening its whole text.
+  await screen.rerender(<MapView {...propsWith({ route: { ...ROUTE, bikeshare: null, transit: null, work_zones: { closures: [], notices: [notice, { ...notice, id: "m", title: "Nature Center closed", text: rest }] } } })} />);
+  const folds = [...(await card("button.closure-park")).querySelectorAll("li > details")] as HTMLDetailsElement[];
+  assert.deepEqual(folds.map((fold) => [fold.open, fold.querySelector("summary")!.textContent]), [[false, "Beach Drive closure"], [false, "Nature Center closed"]]);
+  assert.ok(folds[0].textContent!.includes(`Beach Drive is closed until Jan 4. ${rest}`));
+  assert.match(folds[0].textContent!, /Source: NPS alerts/);
 });
 
 test("the accessibility switch, turned with the map open, makes the names larger at once and back; a ride keeps its own sizes", async () => {

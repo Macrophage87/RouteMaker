@@ -288,7 +288,7 @@ test("the map: docks grouped below zoom 14, labelled with the three signs from 1
   assert.deepEqual(geo.features[1].properties, { id: "cabi:s2", o: 0, c: "0", e: "0", d: "1", closed: false, uncounted: false }, "0 is shown as 0");
   assert.equal(geo.features[3].properties.c, "?");
   // A system we have no counts of: its dots alone, no label of question marks; one count missing keeps its "?".
-  const none = { id: "x", name: "X", lon: 0, lat: 0, classic: null, ebikes: null, docks: null, closed: false, appLinks: {} };
+  const none = { id: "x", name: "X", lon: 0, lat: 0, classic: null, ebikes: null, docks: null, closed: false };
   const of = (over: object) => (docksGeoJson([{ ...none, ...over }] as never) as { features: Array<{ properties: Record<string, unknown> }> }).features[0].properties.uncounted;
   assert.deepEqual([of({}), of({ docks: 3 }), of({ closed: true })], [true, false, false]);
   assert.deepEqual(labels.filter, ["all", ["!", ["has", "point_count"]], ["!", ["get", "uncounted"]]]);

@@ -1270,7 +1270,8 @@ if (mine(3)) {
   const ax = await axNode(p, "#mtb-trails-switch");
   check("mtb layer: a Mass Ride has the same switch", ax?.role === "switch" && ax?.name === "Mountain-bike trails", JSON.stringify(ax));
   await p.eval("document.querySelector('#mtb-trails-switch').click(); true");
-  await sleep(200);
+  // Waited for: the Mass Ride key shows once the first stress tile is in, late on a busy CI machine (2026-12-27).
+  await p.waitFor("!!document.querySelector('#sheet-layers .mass-legend') && !!document.querySelector('#sheet-layers .legend-mtb .legend li.mtb-trail')", 15000);
   const row = await p.eval("(() => { const e = document.querySelector('#sheet-layers .mass-legend') && document.querySelector('#sheet-layers .legend-mtb .legend li.mtb-trail'); return e ? e.textContent : null; })()");
   check("mtb layer: with it on, the Mass Ride legend has the trail's row in words", !!row && row.startsWith("UnratedBrown ring. Off-road ride types."), JSON.stringify(row));
   // 456: and a row a level, its number and colour in words.
@@ -3387,7 +3388,7 @@ if (mine(44)) {
   const ax311 = await axNode(p, ".ride-311-button");
   check("ride 311 button: a round button of about 60 px at the right edge, in the lower half (thumb height), named Log for 311 with its visible 311, closed",
     !!b311 && b311.w >= 56 && b311.w <= 72 && b311.h >= 56 && b311.round && b311.right <= 24 && b311.mid >= 45 && b311.mid <= 96 && b311.text === "311" && b311.expanded === "false" && ax311?.role === "button" && ax311?.name === "Log for 311" &&
-      JSON.stringify(rail.map((x) => x.name).filter((n) => !/^Share live/.test(n))) === JSON.stringify(["Where am I?", "Large text", "Detour: water, restroom, food, repair, campsite or search", "Log for 311", "More: change the route or the map, and ride settings"]) && rail.every((x) => x.round && x.w >= 44),
+      JSON.stringify(rail.map((x) => x.name).filter((n) => !/^Share live/.test(n))) === JSON.stringify(["Where am I?", "Detour: water, restroom, food, repair, campsite or search", "Log for 311", "More: large text, share live, change the route, and ride settings"]) && rail.every((x) => x.round && x.w >= 44),
     JSON.stringify({ b311, ax311, rail }));
   // The top row (the owner, 2026-10-19: "switch end ride and road closed"): End ride, then Road closed ahead with its
   // words (2026-10-20), one line. P4: its words are "Go round" (it marks the road ahead closed and finds a way round),
@@ -3541,17 +3542,15 @@ if (mine(44)) {
   await sleep(200);
   // More (the gear, the owner, 2026-10-18; More 2026-10-24; bubbles 2026-10-26: "Have many of those options just expanded
   // as more bubble buttons, not in settings"): a row of round bubbles to its left, Less traffic and Fewer hills (each a
-  // symbol named in full, 48 px or more), Topo lines (2026-10-26, a toggle, off) and Settings, the last opening the
-  // settings as a popup (2026-11-03), the focus in it. P4 (71411716): each has its word (Calmer, Flatter, Topo, Settings), a
-  // column going up beside the rail; where the words do not fit under round buttons (here, 320 x 700) the rail and its
-  // bubbles are 44 px pills with the word beside the icon (lib/railFit.ts).
+  // symbol named in full) and Settings, the last opening the settings as a popup (2026-11-03), the focus in it. P4
+  // (71411716): each has its word (Calmer, Flatter, Settings), a column going up beside the rail. Since 2026-12-27
+  // Large text and Share live are here too, Topo lines is in the settings, and the bubbles are always 44 px pills.
   const bubbles = await p.eval(`(() => { const g = document.querySelector('.ride .ride-settings-button'); const row = document.getElementById(g.getAttribute('aria-controls')); const m = g.getBoundingClientRect();
-    const pill = !!document.querySelector('.ride .ride-rail-pill');
     const list = [...row.querySelectorAll('button')].filter((b) => b.getClientRects().length > 0).map((b) => { const r = b.getBoundingClientRect(); const word = b.querySelector('.ride-word'); return { name: b.getAttribute('aria-label'), pressed: b.getAttribute('aria-pressed'), w: Math.round(r.width), h: Math.round(r.height), round: parseFloat(getComputedStyle(b).borderRadius) >= r.width / 2 - 1, word: word && word.getClientRects().length ? word.textContent : null, left: r.right <= m.left + 1, onScreen: r.left >= 0 && r.top >= 0 }; });
-    return { expanded: g.getAttribute('aria-expanded'), shown: !row.hidden, panelShown: !!document.querySelector('.ride-settings-dialog')?.open, pill, list }; })()`);
-  check("ride: More (Stephen 2026-10-26) opens bubbles to its left, each with its word: Less traffic, Fewer hills, the two graphs of the next 2 miles (#913), Topo lines (a toggle, off), Ride weather (v0.34.0) and Ride settings, each round and 48 px or more (44 px pills where the words do not fit) and on screen; the settings stay closed",
-    bubbles.expanded === "true" && bubbles.shown && !bubbles.panelShown && JSON.stringify(bubbles.list.map((x) => x.name)) === JSON.stringify(["Less traffic: plan again from here", "Fewer hills: plan again from here", "Traffic stress graph", "Elevation graph", "Topo lines", "Ride weather", "Ride settings"]) && bubbles.list.find((x) => x.name === "Topo lines")?.pressed === "false" &&
-      JSON.stringify(bubbles.list.map((x) => x.word)) === JSON.stringify(["Calmer", "Flatter", "Stress", "Elevation", "Topo", "Weather", "Settings"]) && bubbles.list.every((x) => (bubbles.pill ? x.w >= 44 && x.h >= 44 : x.round && x.w >= 48 && x.h >= 48) && x.left && x.onScreen), JSON.stringify(bubbles));
+    return { expanded: g.getAttribute('aria-expanded'), shown: !row.hidden, panelShown: !!document.querySelector('.ride-settings-dialog')?.open, list }; })()`);
+  check("ride: More (Stephen 2026-10-26) opens bubbles to its left, each with its word: Large text, Share live, Less traffic, Fewer hills, the two graphs of the next 2 miles (#913), Ride weather (v0.34.0) and Ride settings, each a pill 44 px or more and on screen; the settings stay closed",
+    bubbles.expanded === "true" && bubbles.shown && !bubbles.panelShown && JSON.stringify(bubbles.list.map((x) => x.name)) === JSON.stringify(["Large text", "Share live: share a link others follow you with", "Less traffic: plan again from here", "Fewer hills: plan again from here", "Traffic stress graph", "Elevation graph", "Ride weather", "Ride settings"]) &&
+      JSON.stringify(bubbles.list.map((x) => x.word)) === JSON.stringify(["Text", "Share live", "Calmer", "Flatter", "Stress", "Elevation", "Weather", "Settings"]) && bubbles.list.every((x) => x.w >= 44 && x.h >= 44 && x.left && x.onScreen), JSON.stringify(bubbles));
   await p.shot(`${SHOTS}/ride_more_320.png`);
   await p.eval("document.querySelector('.ride .ride-settings-bubble').click(); true");
   await sleep(200);
@@ -3561,7 +3560,7 @@ if (mine(44)) {
   const gear = await p.eval(`(() => { const g = document.querySelector('.ride .ride-settings-bubble'); const panel = document.querySelector('.ride-settings-dialog'); const c = document.querySelector('.ride-top .ride-road-closed'); const e = document.querySelector('.ride-top .ride-end'); const a = c.getBoundingClientRect(); const b = e.getBoundingClientRect(); const d = panel.getBoundingClientRect();
     return { popup: g.getAttribute('aria-haspopup'), shown: panel.open && panel.matches(':modal'), name: document.getElementById(panel.getAttribute('aria-labelledby'))?.textContent, pickers: [...panel.querySelectorAll('select')].map((x) => x.closest('label')?.querySelector('.setting-name')?.textContent), focus: document.activeElement?.tagName, focusIn: panel.contains(document.activeElement), change: panel.querySelectorAll('.ride-change, .ride-ease').length, noScroll: panel.scrollHeight <= panel.clientHeight + 1, inView: d.top >= 0 && d.bottom <= innerHeight && d.left >= 0 && d.right <= innerWidth, width: innerWidth, roadName: c.getAttribute('aria-label'), oneLine: Math.abs(a.top - b.top) <= 2, w: Math.round(a.width), h: Math.round(a.height) }; })()`);
   await p.shot(`${SHOTS}/ride_settings_320.png`);
-  check("ride: the Settings bubble opens the ride's settings alone (no route changes in them) as a modal popup named Ride settings (Colors, High contrast and Units first, then Say cues with and How much to say), the focus on its heading, all of it in view at 320 x 700 without scrolling; behind it, at 320 px, Go round, named in full, is beside End ride",
+  check("ride: the Settings bubble opens the ride's settings alone (no route changes in them) as a modal popup named Ride settings (Colors, High contrast, Units and Topo lines first, then Say cues with and How much to say), the focus on its heading, all of it in view at 320 x 700 without scrolling; behind it, at 320 px, Go round, named in full, is beside End ride",
     gear.popup === "dialog" && gear.shown && gear.name === "Ride settings" && JSON.stringify(gear.pickers) === JSON.stringify(["Colors", "Units", "Say cues with", "How much to say"]) && gear.focus === "H2" && gear.focusIn && gear.change === 0 && gear.noScroll && gear.inView && gear.width <= 379 && gear.roadName === "Go round: road closed ahead" && gear.oneLine && gear.w >= 44 && gear.h >= 44, JSON.stringify(gear));
   // A tap inside the popup, even on its padding, leaves it open; the cues' live regions are inside it while it shows.
   await p.eval("document.querySelector('.ride-settings-body').click(); true");
@@ -3612,21 +3611,20 @@ if (mine(44)) {
   await sleep(200);
   const shut = await p.eval("({ more: document.querySelector('.ride .ride-settings-button').getAttribute('aria-expanded'), panel: !document.querySelector('.ride-settings-dialog').open, row: document.querySelector('.ride-more-bubbles').hidden })");
   check("ride: More pressed again closes its bubbles and the settings", shut.more === "false" && shut.panel && shut.row, JSON.stringify(shut));
-  // Large text (the owner, 2026-10-20; it replaced Big text): a side button, pressed while on; the card half the screen,
+  // Large text (the owner, 2026-10-20; it replaced Big text; in More since 2026-12-27), pressed while on; the card half the screen,
   // the map below; the change said; kept on this device. A press again goes back.
   const sizeButton = ".ride-rail .ride-text-size";
   const sized = async () => {
     await p.eval(`document.querySelector('${sizeButton}').click(); true`);
     await sleep(500);
     const ax = await axNode(p, sizeButton);
-    // Large text on a 320 px phone moves Text into More when the rail is short (#1015): there, behind More's closed
-    // bubbles, it is out of the accessibility tree, so its own name is read.
+    // Behind More's closed bubbles it is out of the accessibility tree, so its own name is read.
     return p.eval(`(() => { const card = document.querySelector('.ride .cue-card').getBoundingClientRect(); const d = document.querySelector('.ride .cue-distance'); const b = document.querySelector('${sizeButton}'); return { name: ${JSON.stringify(ax?.name ?? null)} ?? (b.closest('.ride-more-bubbles') ? b.getAttribute('aria-label') : null), inMore: !!b.closest('.ride-more-bubbles'), pressed: document.querySelector('${sizeButton}').getAttribute('aria-pressed'), map: getComputedStyle(document.querySelector('.map')).display, card: Math.round(card.height / innerHeight * 100), distancePx: d ? parseFloat(getComputedStyle(d).fontSize) : null, kept: localStorage.getItem('routemaker.ride.bigText'), heard: window.__heard.slice(-1)[0] }; })()`);
   };
   const large = await sized();
   await p.shot(`${SHOTS}/ride_large_320.png`);
   const normal = await sized();
-  check("ride: Large text is a side button: on, it is pressed, the card is about half the screen with the map below and the turn larger, the change said and kept on this device",
+  check("ride: Large text, in More: on, it is pressed, the card is about half the screen with the map below and the turn larger, the change said and kept on this device",
     large.name === "Large text" && large.pressed === "true" && large.map !== "none" && large.card >= 45 && large.card <= 55 && large.distancePx > 28 && large.kept === "large" && /Large text on/.test(large.heard ?? ""), JSON.stringify(large));
   // Cues to the screen reader alone: the map is out of its reach in a ride (the owner, 2026-10-20), so a swipe goes from
   // the card to the side buttons; with the voice as well it stays.
