@@ -374,7 +374,7 @@ export interface RouteSectionProps {
   // `onHold`: held (or right-clicked), its link as a QR code (lib/broadcastQr.ts).
   broadcastRide: { onPress: () => void; onHold: () => void; note: { text: string; count: number } } | null;
   startRideRef: RefObject<HTMLButtonElement | null>;
-  /** The route's own map for no signal, offered above Start (RouteMapOffer.tsx); null while riding. */
+  /** The route's own fallback map, offered above Start (RouteMapOffer.tsx); null while riding. */
   mapOffer?: ReactNode;
   rideSize: number | undefined;
   setDials: Dispatch<SetStateAction<Dials>>;

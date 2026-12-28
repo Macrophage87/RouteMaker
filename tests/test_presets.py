@@ -139,16 +139,16 @@ def test_the_bicycle_types_are_the_ones_the_plan_names() -> None:
     assert options("group-ride")["bicycle_type"] == "Cross"
 
 
-def test_default_is_more_stress_averse_than_mid_and_rides_the_fastest_hills() -> None:
+def test_default_is_more_stress_averse_than_mid_and_starts_at_six_percent() -> None:
     """Superseding the table's "mid use_roads, mid use_hills" for Default. The
     owner, 2026-09-27: the old default was "a bit too traffic tolerant for most
-    people" and a faster road route "not worth it for most people"; and the
-    hills slider's middle is "basically fastest time for most people", which is
-    `use_hills` 1.0 (no grade penalty; Valhalla's grade-speed model only)."""
+    people" and a faster road route "not worth it for most people". Its hills
+    start at 6%, not the middle's 8% (2026-12-28: "6 feels more accurate")."""
     assert options("default")["use_roads"] < options("group-ride")["use_roads"]
     assert options("default")["use_roads"] <= 0.1
-    assert options("default")["use_hills"] == 1.0
-    assert presets.PRESETS["default"].hills == 0
+    assert options("default")["use_hills"] == 0.71
+    assert presets.PRESETS["default"].hills == presets.DEFAULT_HILLS == -29
+    assert round(1 + 14 * (presets.DEFAULT_HILLS + 100) / 200) == 6
 
 
 def test_cargo_is_hill_averse_slow_and_gate_shy() -> None:

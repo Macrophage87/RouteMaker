@@ -6210,6 +6210,19 @@ dialog.plan-ride-settings h2:focus {
   font-weight: 700;
 }
 
+/* The route ridden is the phone's own (lib/plannerOut.ts): there for as long as it is so. */
+.ride-fallback {
+  margin: 4px 0 2px;
+  padding: 1px 8px;
+  width: fit-content;
+  border: 2px solid var(--border);
+  border-radius: 8px;
+  background: var(--notice-bg);
+  color: var(--notice-text);
+  font-size: 1rem;
+  font-weight: 700;
+}
+
 .ride-togo {
   display: flex;
   flex-wrap: wrap;

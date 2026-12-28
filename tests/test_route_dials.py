@@ -3232,6 +3232,22 @@ class TestRoadBike:
         assert {ctx.rank_alternates for ctx in seen} == {True}
         assert {ctx.faster_way for ctx in seen} == {name == "default"}
 
+    @pytest.mark.parametrize(("hills", "asks"), [(-29, True), (0, True), (-60, False)])
+    def test_everyday_looks_for_a_much_faster_way_at_its_own_hills_and_the_middle(
+        self, client, facility_segments, router, monkeypatch, hills, asks
+    ):
+        seen = []
+
+        class Seen(refine.Context):
+            def __init__(self, *a, **k):
+                super().__init__(*a, **k)
+                seen.append(self)
+
+        monkeypatch.setattr(refine, "Context", Seen)
+        router(standard_router())
+        assert post(client, good_body("default") | {"hills": hills}).status_code == 200
+        assert {ctx.faster_way for ctx in seen} == {asks}
+
     @pytest.mark.parametrize(
         ("name", "long"), [("cargo", True), ("tandem", True), ("default", False)]
     )

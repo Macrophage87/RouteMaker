@@ -181,8 +181,8 @@ export const CATALOG: Readonly<Record<string, string>> = {
   "Join from here": "यहीं से जुड़ें",
   "Back on the planned route.": "तय रास्ते पर वापस आ गए हैं।",
   "No route found ahead. Make a U-turn.": "आगे कोई रास्ता नहीं मिला। यू-टर्न लें।",
-  "No signal: the planned route is still shown.": "सिग्नल नहीं है: तय रास्ता अब भी दिखाया जा रहा है।",
-  "No signal: a rough way back to your route, found offline.": "सिग्नल नहीं है: आपके रास्ते पर लौटने का एक अनुमानित रास्ता ऑफ़लाइन मिला।",
+  "No connection: the planned route is still shown.": "कनेक्शन नहीं है: तय रास्ता अब भी दिखाया जा रहा है।",
+  "Fallback mode: a rough way back to your route.": "बैकअप मोड: आपके रास्ते पर लौटने का एक अनुमानित रास्ता।",
   "No new route found. The planned route is still shown.": "कोई नया रास्ता नहीं मिला। तय रास्ता अब भी दिखाया जा रहा है।",
   "No new route found. Go back to the planned route.": "कोई नया रास्ता नहीं मिला। तय रास्ते पर लौटें।",
   "New route found. It rejoins your route ahead.": "नया रास्ता मिला। यह आगे आपके रास्ते से फिर मिलता है।",
@@ -2301,8 +2301,8 @@ export const CATALOG: Readonly<Record<string, string>> = {
   "Route planning is down right now.": "रूट प्लानिंग अभी काम नहीं कर रही है।",
   "Some ride types are not working right now.": "कुछ सवारी प्रकार अभी काम नहीं कर रहे हैं।",
   "Place search is down right now.": "जगह की खोज अभी काम नहीं कर रही है।",
-  // Settings' map for no signal (off-grid riding, v0.27.0).
-  "Map for no signal": "बिना सिग्नल के लिए नक्शा",
+  // Settings' fallback map (off-grid riding, v0.27.0).
+  "Fallback map": "बैकअप नक्शा",
   "Downloading…": "डाउनलोड हो रहा है…",
   "Kept on this phone.": "इस फ़ोन पर रखा है।",
   "Could not download it. Try again with a signal.": "डाउनलोड नहीं हो सका। सिग्नल मिलने पर फिर कोशिश करें।",
@@ -2337,7 +2337,7 @@ export const CATALOG: Readonly<Record<string, string>> = {
   "from a record": "रिकॉर्ड से",
   "estimated": "अनुमानित",
   "About {label}": "{label} के बारे में",
-  // Settings > Riding's maps for no signal, the popout (2026-11-15; needs a native check).
+  // Settings > Riding's fallback maps, the popout (2026-11-15; needs a native check).
   "Manage": "प्रबंधित करें",
   "None on this phone": "इस फ़ोन पर कुछ नहीं",
   "On this phone": "इस फ़ोन पर",
@@ -2357,7 +2357,7 @@ export const CATALOG: Readonly<Record<string, string>> = {
   "Shenandoah Valley": "शेनान्डोआ घाटी",
   "Western Maryland and West Virginia": "पश्चिमी मैरीलैंड और वेस्ट वर्जीनिया",
   "Greater Pittsburgh": "ग्रेटर पिट्सबर्ग",
-  // Map for no signal's larger areas (2026-12-20; needs a native check).
+  // Fallback maps' larger areas (2026-12-20; needs a native check).
   "Washington and Northern Virginia": "वॉशिंगटन और उत्तरी वर्जीनिया",
   "Baltimore and Southern Maryland": "बाल्टीमोर और दक्षिणी मैरीलैंड",
   "Frederick to Cumberland": "फ्रेडरिक से कंबरलैंड तक",
@@ -2484,7 +2484,11 @@ export const CATALOG: Readonly<Record<string, string>> = {
   "Send link": "लिंक भेजें",
   "The new route is still being planned. Try again once it shows.": "नया रास्ता अभी बनाया जा रहा है। दिखने पर फिर से कोशिश करें।",
   "Press Update route first: the route shown is from before your change.": "पहले «रास्ता अपडेट करें» दबाएँ: दिखाया गया रास्ता आपके बदलाव से पहले का है।",
-  "Offline route, planned on this phone. It does not know closures or traffic lights; it is planned again when there is a signal.": "ऑफ़लाइन रास्ता, इसी फ़ोन पर बनाया गया। इसे बंद रास्तों या ट्रैफ़िक लाइटों का पता नहीं; सिग्नल आने पर इसे फिर से बनाया जाएगा।",
+  "Planned on this phone, without closures or traffic lights. Checking every few minutes to switch back.": "इसी फ़ोन पर बनाया गया, बंद रास्तों या ट्रैफ़िक लाइटों के बिना। सामान्य पर लौटने के लिए हर कुछ मिनट में जाँच होती है।",
+  // Fallback mode on and off (2026-12-28; needs a native check).
+  "Fallback mode": "बैकअप मोड",
+  "Fallback mode.": "बैकअप मोड।",
+  "Fallback mode is off.": "बैकअप मोड बंद हो गया।",
   // ---- Ride weather (WeatherSheet.tsx, WeatherLead.tsx, lib/rideWeather.ts, lib/weatherCard.ts) ----
   "here": "यहाँ",
   "{from} to {to}": "{from} से {to}",
@@ -2711,8 +2715,8 @@ export const CATALOG: Readonly<Record<string, string>> = {
   "Calmer route found.": "ज़्यादा शांत मार्ग मिला।",
   "Use it": "इसे इस्तेमाल करें",
   "Calmer route shown.": "ज़्यादा शांत मार्ग दिखाया गया।",
-  // Go and Plan's notice that a kept map for no signal is out of date (RegionPackNotice.tsx; needs a native check).
-  "Map for no signal is out of date": "बिना सिग्नल के लिए नक्शा पुराना है",
+  // Go and Plan's notice that a kept fallback map is out of date (RegionPackNotice.tsx; needs a native check).
+  "Fallback map is out of date": "बैकअप नक्शा पुराना है",
   "Update ({size})": "अपडेट करें ({size})",
   // What to do at rails or cobblestones ahead, after their name (lib/navigate.ts hazardWords); as the server words it.
   "Bumpy, and slippery when wet.": "ऊबड़-खाबड़, और गीला होने पर फिसलन भरा।",
@@ -2981,7 +2985,7 @@ export const CATALOG: Readonly<Record<string, string>> = {
   "Your own e-bike, so hills matter less. Only stations a bike can get into. Scheduled times; live WMATA if leaving now.": "आपकी अपनी ई-बाइक, इसलिए चढ़ाई कम मायने रखती है। सिर्फ़ वे स्टेशन जहाँ साइकिल जा सके। समय-सारिणी के समय; अभी निकलें तो WMATA के लाइव समय।",
   "E-bikes only, from dock to dock. Bikes or walks the whole way if quicker. Scheduled times; live WMATA if leaving now.": "सिर्फ़ ई-बाइक, डॉक से डॉक तक। तेज़ हो तो पूरा रास्ता साइकिल से या पैदल। समय-सारिणी के समय; अभी निकलें तो WMATA के लाइव समय।",
   "Bikeshare e-bike + 🚶🚆🚌": "बाइकशेयर ई-बाइक + 🚶🚆🚌",
-  // Maps for no signal made of squares, a planned route's own among them (2026-12-25; needs a native check).
+  // Fallback maps made of squares, a planned route's own among them (2026-12-25; needs a native check).
   "All areas": "सभी इलाके",
   "Tap where you ride.": "जहाँ आप साइकिल चलाते हैं वहाँ टैप करें।",
   "Tap again for {name}.": "{name} के लिए फिर टैप करें।",
@@ -2990,7 +2994,7 @@ export const CATALOG: Readonly<Record<string, string>> = {
   "{size} more": "{size} और",
   "Already on this phone": "इस फ़ोन पर पहले से है",
   "Long routes": "लंबे रास्ते",
-  "Map for no signal along this route: {size}": "इस रास्ते पर बिना सिग्नल के लिए नक्शा: {size}",
+  "Fallback map along this route: {size}": "इस रास्ते पर बैकअप नक्शा: {size}",
   "Add": "जोड़ें",
   "Washington": "वॉशिंगटन",
   "Delmarva and the Beaches": "डेलमार्वा और समुद्र तट",
@@ -3005,14 +3009,14 @@ export const CATALOG: Readonly<Record<string, string>> = {
   "US Bike Route 76 across Virginia": "वर्जीनिया के आर-पार US Bike Route 76",
   "East Coast Greenway, North Carolina line to DC": "East Coast Greenway, नॉर्थ कैरोलाइना सीमा से DC तक",
   "TransVirginia, DC to Damascus": "TransVirginia, DC से Damascus तक",
-  // Maps for no signal along the rides planned (2026-12-25; needs a native check).
+  // Fallback maps along the rides planned (2026-12-25; needs a native check).
   "Along your rides": "आपकी राइड के रास्ते में",
   "Add maps for rides I plan": "मेरी प्लान की गई राइड के नक्शे जोड़ें",
   "On Wi-Fi. Otherwise you are asked first.": "Wi-Fi पर। नहीं तो पहले आपसे पूछा जाएगा।",
   "This phone can't tell when it is on Wi-Fi, so you are asked first.": "यह फ़ोन नहीं जान सकता कि वह कब Wi-Fi पर है, इसलिए पहले आपसे पूछा जाएगा।",
   "Keep up to": "अधिकतम इतना रखें",
   "Download areas, long routes, or maps along your rides.": "इलाके, लंबे रास्ते या अपनी राइड के रास्ते के नक्शे डाउनलोड करें।",
-  "With no signal, they find the way back to your route and plan new ones.": "सिग्नल न होने पर ये आपके रास्ते तक वापसी ढूँढते हैं और नए रास्ते बनाते हैं।",
+  "If the network or our server fails, they find your way back and plan new routes.": "नेटवर्क या हमारा सर्वर काम न करने पर ये आपके रास्ते तक वापसी ढूँढते हैं और नए रास्ते बनाते हैं।",
   "They update when the map does.": "नक्शा बदलने पर ये भी अपडेट होते हैं।",
   // Layers' map views (lib/mapViews.ts, 2026-12-26).
   "Show on the map": "नक्शे पर दिखाएँ",

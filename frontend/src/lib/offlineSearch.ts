@@ -3,7 +3,7 @@
  * the place search cannot reach the server, the search box asks this phone instead. It finds, by name:
  * - Home and the saved places kept on this device (lib/myGo.ts, lib/favoritePlaces.ts favoritesCopy) and the recent
  *   places (lib/recentPlaces.ts);
- * - in the kept maps for no signal round the search's spot (lib/openPacks.ts groundsForSearch), their named places (towns, parks,
+ * - in the kept fallback maps round the search's spot (lib/openPacks.ts groundsForSearch), their named places (towns, parks,
  *   trailheads, stations, food, shops; pipeline/offline_places.py) and its streets and trails, each street at its
  *   stretch nearest the spot.
  * Each word typed must begin a word of the name ("rock cr" finds Rock Creek Trail). Saved places first, then recent
