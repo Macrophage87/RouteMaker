@@ -112,8 +112,9 @@ and neither 18. So expect most second looks to confirm the rating.
 
 - **Method.** Gradient-boosted decision trees (LightGBM), one model for streets and one each for crossing a junction and
   turning left. Each gives a chance for every level, half steps and Avoid included; the level with the smallest expected
-  miss is chosen, and for a junction a level too calm counts twice (our default; it made no fewer misses on streets). A junction model can also say that a move doesn't exist. The settings are our default and were never
-  tuned.
+  miss is chosen, and for a junction a level too calm counts twice (our default; on streets that brought more harsh
+  misses and no gain overall). A junction model can also say that a move doesn't exist. The settings are our default and
+  were never tuned.
 - **Facts.** 45 for a street and 86 for a junction, in `features.py`, from the same records the raters read. Names and
   notes are not read. A missing count or speed is filled from the local records the raters were shown.
 - **Trained on** ratings on file on 2026-12-28 outside the hidden squares: 212,644 street groups and 104,642 junctions, in
@@ -125,21 +126,27 @@ and neither 18. So expect most second looks to confirm the rating.
   easy), turning left 98.1% (11 of 3,285).
 - **First try of `improve`,** with the map's own copy of the eastern Pennsylvania and South Jersey ratings: no clear gain
   (stressful streets called calm 70, against 74), so the present model stayed. That copy held no new ratings.
-- **Hidden squares.** A tenth of the squares half a degree (about 30 miles) wide, always the same ones. They hold Richmond
-  and Silver Spring; DC, Baltimore, Philadelphia, Pittsburgh and Norfolk are left to learn from. The size is the widest a
-  rating run's group spreads, so hardly any road is on both sides (54 of 6,310 checked). The share, counting too calm twice, a wrong "no such
-  move" as two levels, and asking for a gain of two standard errors are our defaults, unmeasured.
+- **Hidden squares.** A tenth of the squares half a degree (about 30 miles) wide, always the same ones. They hold
+  Richmond and Silver Spring; DC, Baltimore, Philadelphia, Pittsburgh and Norfolk are left to learn from. The size is
+  the widest a rating run's group spreads, so hardly any road is on both sides (54 of 6,310 checked). The share,
+  counting too calm twice, a wrong "no such move" as two levels, and asking for a gain of two standard errors are our
+  defaults, unmeasured.
 - **The junction model's second version** (2026-12-28) also reads who has the stop sign or signal, the lanes to cross, the
   crosswalk's markings and what the quieter roads are; leans cautious when unsure; and learns only from junctions that
-  name a road. Within half a level, each state (DC with Virginia) hidden in turn, chosen on these tests:
+  name a road. Hiding Florida, Maryland, and Virginia with DC in turn (the tests it was chosen on), then Pennsylvania
+  (run after):
 
   | | First version | Second version |
   | --- | --- | --- |
-  | Crossing, all | 92.1% | 95.5% |
+  | Crossing, the three | 92.1% | 95.5% |
   | Crossing, Florida | 92.0% | 92.9% |
-  | Turning left, all | 96.1% | 97.8% |
+  | Turning left, the three | 96.1% | 97.8% |
   | Hard crossings called easy | 130 of 5,934 | 45 of 5,954 |
   | Hard left turns called easy | 139 of 21,957 | 100 of 21,914 |
+  | Crossing, Pennsylvania | 96.0% | 97.6% |
+  | Turning left, Pennsylvania | 98.4% | 97.9% |
+  | Pennsylvania's hard crossings called easy | 67 of 1,569 | 16 of 1,567 |
+  | Pennsylvania's hard left turns called easy | 27 of 9,149 | 6 of 9,148 |
 
   In Florida, where the first version called more hard crossings easy than the formula, the two are now level: 23 and 21
   of 1,736. It is a little harsher there: 5.8% of crossings a level or more too stressful, against 4.7%.
@@ -168,8 +175,8 @@ and neither 18. So expect most second looks to confirm the rating.
   Nearly all the dense and protected-lane groups are in Philadelphia. One figure got slightly worse: stressful streets
   called calm went from 132 to 143 of 17,215. Against the final ratings, reading the 20% most likely too calm catches
   87% of those misses (88% before). The other test results on this page are from before the addition.
-- **The first junction version, with Pennsylvania hidden:** 96.3% within half a level for crossing and 98.3% for turning left. The
-  pilot hid each state in turn: crossing ranged from 84% (DC) to 96%, turning left from 92% (Florida) to 98%.
+- **The first junction version, with Pennsylvania hidden:** 96.3% within half a level for crossing and 98.3% for turning
+  left. The pilot hid each state in turn: crossing ranged from 84% (DC) to 96%, turning left from 92% (Florida) to 98%.
 - **`score` on ratings the model was trained on flatters it.** Test it in the hidden squares (`improve` prints that), or
   train without an area and pass that file with `--model`.
 - **Junctions with no road named** are skipped: the model called 1,152 hard crossings easy for want of the crossed road.

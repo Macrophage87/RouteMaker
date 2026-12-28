@@ -56,7 +56,7 @@ SQUARE, HIDDEN_IN, REACH, DRAW = 0.5, 10, 0.1, "1"
 # many standard errors better a new model must be. Our defaults, unmeasured.
 WRONG_MOVE, SURE = 2.0, 2.0
 # How much worse a level too calm is than one too harsh, when a model is judged and when it picks a
-# junction's level (for streets that made no fewer misses): our default.
+# junction's level (for streets it brought no gain overall): our default.
 TOO_CALM = 2.0
 MOVES = {"streets": ("level",), "junctions": ("cross", "left")}
 # Not tuned: the pilot's first settings (2026-12-28), our default.
