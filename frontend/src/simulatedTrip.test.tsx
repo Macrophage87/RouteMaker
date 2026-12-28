@@ -181,7 +181,7 @@ test("Bikeshare: the walk to the dock, the bike, the ride, the dock and the walk
   const [from, to] = [at(0, 150), at(4000, 150)];
   const share = { bike: "classic", ending: "dock", start: dock("Oak Dock", HOME), end: dock("Elm Dock", THIRD), walk_start: onFoot(from, HOME, "Oak Dock"), walk_end: onFoot(THIRD, to, "your destination"), ride_m: 4000, ride_s: 900, walk_m: 300, walk_s: 220, total_s: 1120, availability: "live", endings: [], steps: [], summary: "Bikeshare.", options: [], notes: [], credit: "" };
   const { page } = await simulateTrip(way([HOME, THIRD], "First Street", { preset: "bikeshare", bikeshare: share }), "bikeshare", [from, to]);
-  await stepsThrough(page, [/Walk to the dock at Oak Dock/, /Take a bike/, /To Elm Dock/, /Dock at Elm Dock/, /Walk .*finish/]);
+  await stepsThrough(page, [/Walk to the dock at Oak Dock/, /Take a bike/, /To the end/, /Dock at Elm Dock/, /Walk .*finish/]);
   // A walk is left: End ride is a slide till the door.
   assert.equal(page.all("button", /^Done/).length, 0);
   await stepsThrough(page, [/Arrived/]);

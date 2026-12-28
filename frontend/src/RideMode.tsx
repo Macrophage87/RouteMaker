@@ -4800,7 +4800,8 @@ export function RideMode({
   // A trip with stops ends at the next of them: its name (null: none known), for what the times are to.
   const stopAhead = onNextLeg ? (stopName?.(plan.current.points[plan.current.points.length - 1]) ?? null) : undefined;
   // What the line's end is, where the trip goes on from there: the station, the dock, the stop.
-  const lineEnd = trip?.endsAt ?? stopAhead ?? null;
+  // With the walk on from the drop-off dock counted in, it is the trip's end.
+  const lineEnd = (togo === lineTogo ? trip?.endsAt : null) ?? stopAhead ?? null;
   // The distance's metric in brackets a size smaller, so the line stays one line with large text.
   // A re-route's U-turn is now: no distance (it is at the line's start, behind the rider). One further along has its distance.
   // No distance on a U-turn at the start or a turn that seems ridden past: both are behind the rider.

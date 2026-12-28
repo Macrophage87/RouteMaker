@@ -22,7 +22,7 @@ test("the walk to the dock ends at the dock, round its corner; standing there is
     assert.doesNotMatch(r.heard(), /Off the planned route|New route|Docked at/);
     await r.go([at(0), at(120)], 5);
     assert.match(r.dockButton() ?? "", /Undocked about 0 minutes/);
-    assert.match(r.card(), /To Union Station/);
+    assert.match(r.card(), /To the end/);
   } finally {
     r.done();
   }
@@ -287,7 +287,7 @@ test("arrived at a full drop-off, the Dock button is still there and ends the ri
     for (let i = 0; i < 3; i += 1) await r.fix(at(1998));
     assert.match(r.heard(), /2nd & E St NE/);
     assert.deepEqual(r.routed.map((x) => x.preset).sort(), ["default", "walk"]);
-    assert.match(r.card(), /To 2nd & E St NE/, "riding again");
+    assert.match(r.card(), /To the end/, "riding again");
     for (let m = 20; m <= 250; m += 40) await r.fix(at(2000, m), 5, 8);
     for (let i = 0; i < 3; i += 1) await r.fix(at(2000, 249));
     assert.match(r.card(), /Dock at 2nd & E St NE/);
@@ -331,10 +331,10 @@ test("at the dock the card says to take a bike, where and how many, until it is 
     for (let i = 0; i < 2; i += 1) await r.fix(at(0));
     assert.match(r.card(), /Take a bike\s*4th & E St NW\s*6 e-bikes available\./);
     assert.match(r.screen.container.querySelector(".cue-next .cue-more-side")?.textContent ?? "", /6 e-bikes available\./, "out of the one-line clamp, which cut it at 320 px");
-    assert.doesNotMatch(r.card(), /To Union Station/, "the dock's buttons first");
+    assert.doesNotMatch(r.card(), /To the end/, "the dock's buttons first");
     await r.go([at(0), at(120)], 5);
     assert.doesNotMatch(r.card(), /Take a bike/);
-    assert.match(r.card(), /To Union Station/);
+    assert.match(r.card(), /To the end/);
   } finally {
     r.done();
   }

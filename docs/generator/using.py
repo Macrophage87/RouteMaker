@@ -629,8 +629,8 @@ before.</li>
 there is one, and to the end, and the clock time you should get there, in the app's language, with your phone's own 12- or 24-hour
 clock when the phone is set to that language (6:42 AM or 18:42): "Next: Union Market · 1.2 mi, 8 min · 6:42 AM" ("Next: Stop 2 of 5" for a stop
 with no name), in your first unit only. A screen reader hears the Next line as "Next stop: Union Market, 1.2 mi. Open stop", then "about 8
-min, arriving about 6:42 AM", and To the end in both units. Where a train or a walk follows the ride, To the end gives
-the station or dock instead, such as "To Union Station".
+min, arriving about 6:42 AM", and To the end in both units. Where a train or bus follows the ride, it is to
+the station or stop instead, such as "To Union Station".
 <p>Each stop's name, and the end's, shows beside its pin on the map in Plan, Go and a shared link. In a ride
 the names of the stops still ahead show, in larger letters; the end's name does not. A long name is shortened, and
 where it would cover a street name the street name gives way. In Go and on a shared link, a tap on a stop's pin opens

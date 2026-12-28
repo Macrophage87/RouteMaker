@@ -48,7 +48,7 @@ test("Resume mid-ride starts on the bike: no walk to the dock, the time since it
   await fix(at(805) as [number, number]);
   assert.doesNotMatch(page.container.textContent ?? "", /Walk to 4th|Take a classic bike/);
   assert.match(dockButton(page), /Undocked about 14 minutes/);
-  assert.match(card(page), /To Union Station/);
+  assert.match(card(page), /To the end/);
   assert.equal(leftRideBike()?.undockAt! < Date.now() - 14 * 60_000, true, "still kept, for the next reload");
   // End ride pressed by mistake.
   const slide = page.container.querySelector<HTMLInputElement>(".ride-slide-range")!;
@@ -81,7 +81,7 @@ test("reloaded on a share bike taken after a train: the ride carries on by itsel
   await fix(at(800) as [number, number]);
   await fix(at(805) as [number, number]);
   assert.match(dockButton(page), /Undocked about 14 minutes/);
-  assert.match(card(page), /To Union Station/);
+  assert.match(card(page), /To the end/);
   assert.doesNotMatch(page.container.textContent ?? "", /Walk to 4th|Take a classic bike/);
   await page.unmount();
 });
