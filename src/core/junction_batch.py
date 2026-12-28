@@ -1528,7 +1528,8 @@ def export(folder: Path, out: Path) -> dict[str, int]:
         t.write("junction\tnode\tlon\tlat\n")
         last = None
         kept = (
-            JunctionRater.objects.exclude(junction__in=list(replaced))
+            JunctionRater.objects.filter(by_model=False)
+            .exclude(junction__in=list(replaced))
             .order_by("junction", "node")
             .values_list(
                 "junction",

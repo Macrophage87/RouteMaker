@@ -1,8 +1,8 @@
 # The rating model: an alternative to the raters, and a check on them
 
-A small trained model that copies our AI raters is kept in `scripts/rating_model/`. **It rates nothing on the map.** The
-raters stay the standard. The model is there for two uses: listing the ratings worth a second, more skeptical look, and
-rating streets if raters can't be used. Each map's data release carries both models
+A small trained model that copies our AI raters is kept in `scripts/rating_model/`. **It rates no street on the map.** The
+raters stay the standard. The model lists the ratings worth a second, more skeptical look, can rate streets if raters
+can't be used, and can stand in for the formula at junctions no rater has reached. Each map's data release carries both models
 (`scripts/beta/data-release.sh`), with `scripts/rating_model/README.md` as their description. The owner, 2026-12-28:
 "Keep the model and it's code in the repo as an
 alternative and potential check", and "In the future, we could also use the model and more skeptically rate those that
@@ -41,7 +41,7 @@ map. A suggested way to use them, not yet tried or decided:
    that caught 92% of those misses, but only 6% of the streets rated too harsh.
 2. They also read any street the model calls calm and the formula stressful (the formula called fewer stressful streets
    calm, 86 against 115 of 17,182), and a random sample of the rest. If the sample is poor, they read them all.
-3. Raters rate every junction. The model's doubt flagged only 30 of the 210 hard crossings it called easy.
+3. Raters rate junctions as usage allows; the model fills in the rest (below).
 
 Never train the model on its own levels.
 
@@ -61,7 +61,32 @@ python3 $R improve streets --pair $F $F [--pair UNITS FINAL ...] --out new.json.
    of training.
 3. If it wrote one, replace `models/streets.json.xz` in a pull request, with both score lines. If not, keep the present one.
 
-Junctions: the build doesn't list their ratings yet. After a junction rating run, `improve junctions` works the same way.
+Junctions work the same way, with `improve junctions` and `rated-junctions.jsonl.gz`: a fifth of the junctions our raters
+have rated, by place, leaving out any whose roads' facts have changed since.
+
+## Fill in junctions no rater has rated
+
+Without a rating, a junction is priced by the formula. The model does better there. At the same junctions, all in places
+it had not learned from:
+
+| | Within half a level | Hard ones (3.5 or more) called easy (2.5 or less) |
+| --- | --- | --- |
+| Crossing, model | 93.7% | 8 of 411 |
+| Crossing, formula | 72.9% | 3 of 411 |
+| Turning left, model | 93.2% | 15 of 596 |
+| Turning left, formula | 67.9% | 172 of 596 |
+
+```
+python3 $R rate junctions --items junctions-to-rate.jsonl.gz --out model-junctions.jsonl
+python manage.py load_model_junctions model-junctions.jsonl junctions-to-rate.jsonl.gz junction-nodes.tsv
+```
+
+1. Take the two lists from a build with `--rate-areas`, or from `junction_export --unrated` on the map being served.
+2. The second command says what it would load. `--confirm` loads it, on the owner's go: it changes riders' routes.
+3. Load again after each map build, and after `load_junction_raters`, which clears the estimates.
+
+A rater's rating is never replaced, and an estimated junction still counts as unrated, so raters can take it later. Its card
+says "Estimated by our trained model".
 
 ## Run the check
 
@@ -99,6 +124,12 @@ and neither 18. So expect most second looks to confirm the rating.
   and Silver Spring; DC, Baltimore, Philadelphia, Pittsburgh and Norfolk are left to learn from. The size is the widest a
   rating run's group spreads, so hardly any road is on both sides (54 of 6,310 checked). The share, counting too calm twice, a wrong "no such
   move" as two levels, and asking for a gain of two standard errors are our defaults, unmeasured.
+- **Junctions left to the formula.** One that names no road; riding along the busiest road, which the model doesn't rate; a
+  move the model says nobody can make; and a crossing it calls easy with a `cross_too_calm` of 0.1 or more. In Florida,
+  hidden from the model, that rule left 1% of 7,206 crossings to the formula and cut hard ones called easy from 59 to 30
+  of 2,049 (the formula: 21). The 0.1 was chosen on that test: our default. Waits stay the delay model's.
+- **Copies.** Many quiet junctions carry the rating of one read for a whole group, so some of what the junction model
+  learns from was not read one by one.
 - **The map's records say less** than a rating run's: no local counts, turn lanes or who gave the lane count.
 - **The tests below** used earlier models, each trained without the area it was tested on.
 - **Tested on streets it had not seen** (trained without them): Pennsylvania outside the already mapped west,

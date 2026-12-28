@@ -202,6 +202,13 @@ def test_a_gain_no_bigger_than_chance_does_not_replace_the_model() -> None:
     assert rating_model.better(present, np.zeros(100))
 
 
+def test_the_builds_rated_junctions_are_both_files_of_a_pair(tmp_path) -> None:
+    row = junction() | {"answer": {"cross": 4.5, "left": None}}
+    path = write(tmp_path / "rated-junctions.jsonl", [row])
+    items, ratings = rating_model.load_pairs("junctions", [[path, path]])
+    assert [i["id"] for i in items] == ["j1"] and ratings == [(4.5, None)]
+
+
 def test_nothing_readable_fails_plainly(tmp_path) -> None:
     items = write(tmp_path / "units.jsonl", [street("A1")])
     with pytest.raises(SystemExit, match="FAILED"):

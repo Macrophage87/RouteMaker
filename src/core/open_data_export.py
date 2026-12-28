@@ -176,11 +176,12 @@ def trail_rows(schema: str | None = None) -> Iterator[tuple[dict, bytes]]:
 def junction_rows() -> Iterator[tuple[dict, bytes]]:
     """The raters' junction ratings, one point per node (empty until they are loaded)."""
     sql = """SELECT junction, node, control, cross_stress, cross_delay_s, left_stress,
-                      left_delay_s, along_stress, along_delay_s, ST_X(location), ST_Y(location)
+                      left_delay_s, along_stress, along_delay_s, by_model,
+                      ST_X(location), ST_Y(location)
                FROM core_junctionrater ORDER BY junction, node"""
     keys = (
         "junction", "node", "control", "cross_stress", "cross_delay_s", "left_stress",
-        "left_delay_s", "along_stress", "along_delay_s",
+        "left_delay_s", "along_stress", "along_delay_s", "by_model",
     )  # fmt: skip
     for record in _stream(sql, 10_000):
         row = dict(zip(keys, record[:-2], strict=True))
