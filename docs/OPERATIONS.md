@@ -2908,7 +2908,9 @@ the card says the next arrivals, "live"; a line with none keeps its timetable ti
   - `SWIFTLY_API_KEY`: MDOT MTA's Light RailLink, Metro SubwayLink, LocalLink and Commuter Bus,
     and RTA Central Maryland (Swiftly's API key; its license asks for end-user terms, docs/SOURCES.md).
   - `NJTRANSIT_USERNAME` and `NJTRANSIT_PASSWORD` (both, or it is off; v0.54.0): NJ TRANSIT's trains,
-    Atlantic City Line, River LINE and buses.
+    Atlantic City Line and buses (its feeds have no River LINE). The buses' come on with the first
+    timetable built by v0.54.0: run `refresh_transit_schedule` after that deploy, or wait up to three
+    nights.
   - `MTA_BUS_API_KEY`: New York's buses. No system uses it yet; the `live` block to add with their
     area is in docs/SOURCES.md.
   A key is sent only in its feed's header, never in a log line or a page, nor in a URL, except to
@@ -4833,7 +4835,7 @@ PATCO's and 13 bus agencies' timetables come on with it, in the same refresh; al
 (docs/BETA-RUNBOOK.md, "Outbound hosts"). NJ TRANSIT's trains and buses come on with it too, from the
 files the owner has saved on the server ("Files saved by hand", above): put them there first.
 The refresh then prints `njt-rail`, `njt-atlantic-city-line` and `njt-river-line`, and `njt-bus` once
-the bus file is there. Its live times need the owner's account (`NJTRANSIT_USERNAME`, `NJTRANSIT_PASSWORD`; v0.54.0).
+the bus file is there. The live times of its trains and buses, not the River LINE, need the owner's account (`NJTRANSIT_USERNAME`, `NJTRANSIT_PASSWORD`; v0.54.0).
 
 **New York's own wilderness is not closed yet.** The state bars bikes in the Adirondacks' wilderness
 areas (6 NYCRR 196.7(b)) and manages the Catskills' the same way; `wilderness.geojson` holds only
