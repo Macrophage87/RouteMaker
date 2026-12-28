@@ -68,7 +68,7 @@ test("a tile's (i) opens what its ride type weighs, a card per factor; Back give
   assert.equal(document.activeElement?.textContent, "Road Bike");
   assert.deepEqual(cards(screen), [
     ["Avoiding traffic", "40 of 100", "40%", "Balanced"],
-    ["Climb tolerance", "Up to 8%", "53%", "More climb tolerant than most riders."],
+    ["Climb tolerance", "Up to 8%", "53%", "More than most riders."],
     ["Smooth pavement", "90 of 100", "90%", "Avoids gravel and dirt."],
     ["Fewer turns", "30 sec", "100%", "Each turn counts as this much more. Sharp turns: 3× the extra."],
     ["Waiting at lights and stops", "3×", "60%", "Each minute counts as 3."],
@@ -136,6 +136,9 @@ test("Change settings picks the ride type and opens Ride settings on it, the foc
   assert.equal(document.activeElement?.textContent, "Ride settings: Mountain Goat");
   await click(screen.button(/Change$/));
   await click(screen.button("More rides"));
+  await click(screen.button("About Mass Ride"));
+  assert.ok(screen.button("Change settings"));
+  await click(screen.button("Back"));
   await click(screen.button("About Walk"));
   assert.equal(screen.all("button", "Change settings").length, 0, "a walk has no weights to change");
   await screen.rerender(<RideSection preset="default" dials={startDials("default")} choosePreset={() => {}} commitDials={() => {}} route={null} typeCard={false} popout />);

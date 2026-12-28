@@ -97,7 +97,7 @@ export const RideTypePicker = planScoped(function RideTypePicker({ preset, dials
     if (!dialog) return;
     const onClose = () => {
       setShown(false);
-      // Change settings: Ride settings has the focus.
+      // Change settings and Create: Ride settings has the focus.
       if (!toSettings.current) openerRef.current?.focus();
       toSettings.current = false;
     };
@@ -242,6 +242,7 @@ export const RideTypePicker = planScoped(function RideTypePicker({ preset, dials
                 onPassengers: () => pick("cargo", "people"),
                 // Create (the owner, 2026-11-21): Ride settings opens with its name box ready.
                 onCreate: () => {
+                  toSettings.current = true;
                   close();
                   requestCreate();
                 },

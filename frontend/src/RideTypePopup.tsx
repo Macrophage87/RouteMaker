@@ -20,10 +20,10 @@ import { FavoriteStar, toggleFromPicker, useFavoriteRides } from "./lib/favorite
 import { t } from "./lib/i18n.ts";
 import { forgetRemovedOwn, matchingOwn, ownSetup, removeOwn, requestCreate, undoRemoveOwn, useOwnRideTypes, useRemovedOwn, type OwnRideType } from "./lib/ownRideTypes.ts";
 import { PresetName } from "./lib/presetName.ts";
-import { presetLabel, presetSaid, presetSummary, rideIdOf, rideOption, type PresetId, type RideId } from "./lib/presets.ts";
+import { onFoot, presetLabel, presetSaid, presetSummary, rideIdOf, rideOption, type PresetId, type RideId } from "./lib/presets.ts";
 import { offered, useRidePlaces } from "./lib/ridePlaces.ts";
 import { filterRideGroups, RideTypeSearch } from "./lib/rideTypeGroups.ts";
-import { changeable, rideFactors, rideSpecials } from "./lib/ridePriorities.ts";
+import { rideFactors, rideSpecials } from "./lib/ridePriorities.ts";
 import { InfoLines } from "./SettingRow.tsx";
 import { planScoped } from "./lib/planScope.ts";
 import { GoStartsOn, ownSummary, RideTypeCards, type GoDefault } from "./lib/rideTypeCards.ts";
@@ -226,7 +226,7 @@ export const RideTypePopup = planScoped(function RideTypePopup({ preset, dials, 
           <button type="button" onClick={() => plan.onAsk(null)}>
             {t("Back")}
           </button>
-          {plan.onAdjust && changeable(setup.preset) && (
+          {plan.onAdjust && !onFoot(setup.preset) && (
             <button type="button" onClick={() => plan.onAdjust?.(choice)}>
               {t("Change settings")}
             </button>

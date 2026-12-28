@@ -66,7 +66,7 @@ function traffic(preset: PresetId, stress: number): Factor {
 function hills(preset: PresetId, at: number): Factor {
   if (seeksClimbs(preset) && at > 10) return { name: t("Seeking climbs"), value: ofHundred(at), share: at / 100, line: t("Looks for long, steady climbs."), climbs: true };
   const grade = hillsGradePosition(at);
-  return { name: t("Climb tolerance"), value: t("Up to {grade}%", { grade }), share: grade / LT1_GRADE_MAX_PCT, line: grade >= TOLERANT_PCT ? t("More climb tolerant than most riders.") : t("Steeper climbs count extra.") };
+  return { name: t("Climb tolerance"), value: t("Up to {grade}%", { grade }), share: grade / LT1_GRADE_MAX_PCT, line: grade >= TOLERANT_PCT ? t("More than most riders.") : t("Steeper climbs count extra.") };
 }
 
 function surface(preset: PresetId, dials: Dials): Factor {
@@ -101,9 +101,6 @@ export function rideFactors(preset: PresetId, dials: Dials): Factor[] {
   // Mass Ride's own search (road capacity) weighs no waits.
   return preset === "mass-ride" ? all : [...all, waits(waitWeightOf(preset, dials))];
 }
-
-/** Whether Ride settings can change every one of its cards. */
-export const changeable = (preset: PresetId) => offersStopsAndTurns(preset) && preset !== "mass-ride";
 
 const longBike = () => t("Plans around steps, stiles and narrow gaps.");
 const worst = () => t("Goes around the worst junctions where it can.");
