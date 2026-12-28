@@ -219,7 +219,6 @@ test("Ride wires it: one bubble a graph in More, pressed state, off by default, 
   assert.match(ride, /<AheadGraph views=\{aheadDrawn\} route=\{route\} cues=\{model\.cues\}/, "the graphs on stack, with the turns");
   assert.match(ride, /const sheetShown = notesShown \|\| restOffered \|\| aheadShown \|\| !!sim;/);
   assert.ok(ride.indexOf("<AheadGraph views={aheadDrawn} route={route} cues={model.cues} youM={aheadAt}") > ride.indexOf('className="ride-controls"'));
-  assert.ok(ride.indexOf("ride-ahead-bubble") < ride.indexOf('className="ride-round ride-topo"'), "before Topo and Settings");
   const app = readFileSync(new URL("../App.tsx", import.meta.url), "utf8");
   assert.match(app, /riderDots=\{rideDots\}/);
   const graph = readFileSync(new URL("../AheadGraph.tsx", import.meta.url), "utf8");
@@ -312,7 +311,7 @@ test("corker labels: short names, a row each where they would run into one anoth
 test("Ride gives the graphs only the room the side buttons leave, and their text grows with Large text", () => {
   const ride = readFileSync(new URL("../RideMode.tsx", import.meta.url), "utf8");
   assert.match(ride, /large=\{textSize === "large"\} maxPx=\{aheadMaxPx\}/);
-  assert.match(ride, /const room = Math\.floor\(middle\.clientHeight \+ sheetH - sheetChrome\.current - AHEAD_MARGIN_PX - railLeastPx\(buttons \+ railMoved\) - RAIL_INSET_PX - clear\);/, "the same room whether the panel shows or not");
+  assert.match(ride, /const room = Math\.floor\(middle\.clientHeight \+ sheetH - sheetChrome\.current - AHEAD_MARGIN_PX - railLeastPx\(buttons \+ railMoved\) - RAIL_INSET_PX - clear - AHEAD_HYSTERESIS_PX\);/, "the same room whether the panel shows or not");
   assert.match(ride, /setAheadFits\(\(was\) => \(was \? room >= least - AHEAD_HYSTERESIS_PX : room >= least \+ AHEAD_HYSTERESIS_PX\)\);/, "a few px each way before it flips");
   assert.match(ride, /if \(!key \|\| noRoomSaid\.current\.has\(key\)\) return;/, "each set of graphs with no room said once a ride");
   const graph = readFileSync(new URL("../AheadGraph.tsx", import.meta.url), "utf8");

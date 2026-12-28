@@ -1,5 +1,5 @@
 // The road card as a rider reads it (RoadInfoDialog.tsx): what stops them first, the level, one label and value a
-// line, and the raters' own words after the lines, or under the level where there are no lines.
+// line, with the raters' own words in the level's box, over the lines.
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { click, press, render } from "./testSupport/render.ts";
@@ -30,6 +30,9 @@ async function card(info: SegmentInfo) {
   return screen;
 }
 
+/** Not behind a closed More. */
+const inView = (el: Element) => el.closest("[hidden]") === null;
+
 function inOrder(text: string, parts: string[]) {
   let at = -1;
   for (const part of parts) {
@@ -39,9 +42,13 @@ function inOrder(text: string, parts: string[]) {
   }
 }
 
-test("a road: the level, a line a fact, then the raters' words as they wrote them", async () => {
+test("a road: the level and why in one box at the top, in view, then a line a fact", async () => {
   const screen = await card(ROAD);
-  inOrder(screen.text(), ["LTS 4", "3 each way", "30 mph (48 km/h)", "Not counted; about 1,200", "estimated", "Urban", WHY, "Details and sources", "Open to bicycles"]);
+  inOrder(screen.text(), ["LTS 4", WHY, "3 each way", "30 mph (48 km/h)", "Not counted; about 1,200", "estimated", "Urban", "Details and sources", "Open to bicycles"]);
+  const box = screen.container.querySelector(".road-level") as Element;
+  assert.match(box.textContent ?? "", /LTS 4.*High stress: busy, fast traffic.*Primary, three lanes/);
+  assert.ok(inView(box) && !box.closest("details"));
+  assert.equal(screen.text().split(WHY).length, 2, "why once");
   assert.doesNotMatch(screen.text(), /Allowed/);
   await click(screen.button("About Vehicles a day"));
   assert.match(screen.text(), /DDOT count, 2024\. Usually 400 to 3,000\./);
@@ -59,7 +66,7 @@ const withBikes = (value: string) => ROAD.summary?.map((row) => (row.id === "bik
 
 test("a road closed to bikes says only that, with its rating in Details and sources", async () => {
   const text = (await card({ ...ROAD, open: false, summary: withBikes("Not allowed, military area") })).text();
-  inOrder(text, ["Not allowed, military area", "Details and sources", "LTS 4", "3 each way", WHY]);
+  inOrder(text, ["Not allowed, military area", "Details and sources", "LTS 4", WHY, "3 each way"]);
   assert.equal(text.split("LTS 4").length, 2, "the level once");
 });
 
@@ -75,7 +82,7 @@ test("a mountain-bike trail off most routes keeps its rating on the card", async
 
 test("bike access that is not a plain yes stays on the card", async () => {
   for (const value of ["Legal, but riders are asked to use the side path", "Not known right now"]) {
-    inOrder((await card({ ...ROAD, summary: withBikes(value) })).text(), ["LTS 4", value, WHY, "Details and sources"]);
+    inOrder((await card({ ...ROAD, summary: withBikes(value) })).text(), ["LTS 4", WHY, value, "Details and sources"]);
   }
 });
 
@@ -83,9 +90,6 @@ test("an Avoid road, and a path with no facts, keep the reason with the level", 
   inOrder((await card({ ...ROAD, tier: 5, step: 5 })).text(), ["Avoid", WHY, "3 each way"]);
   inOrder((await card({ ...ROAD, tier: 1, step: 1, facts: [] })).text(), ["LTS 1", WHY, "Surface"]);
 });
-
-/** Not behind a closed More. */
-const inView = (el: Element) => el.closest("[hidden]") === null;
 
 test("the card shows Start, End and Stop, and keeps the rest behind More", async () => {
   const screen = await card(ROAD);

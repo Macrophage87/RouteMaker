@@ -403,7 +403,7 @@ export const ES: Readonly<Record<string, string>> = {
   "Move it to the end to end the ride": "Deslícelo hasta el final para terminar el recorrido",
   "Ride settings": "Ajustes del recorrido",
   "Change the route": "Cambiar la ruta",
-  "More: change the route or the map, and ride settings": "Más: cambiar la ruta o el mapa, y ajustes del recorrido",
+  "More: large text, share live, change the route, and ride settings": "Más: texto grande, compartir en vivo, cambiar la ruta y ajustes del recorrido",
   "Ride buttons": "Botones del recorrido",
   "The route now starts where you are.": "La ruta ahora empieza donde está usted.",
   "Route start unchanged.": "El inicio de la ruta no cambió.",
@@ -536,7 +536,6 @@ export const ES: Readonly<Record<string, string>> = {
   Calmer: "Más tranquila",
   Flatter: "Más plano",
   Skip: "Saltar",
-  Topo: "Relieve",
   "Change what to find": "Cambiar qué buscar",
   "{place} · {distance} ahead": "{place} · {distance} adelante",
   "{place} · {distance} behind": "{place} · {distance} atrás",
@@ -3725,4 +3724,6 @@ export const ES: Readonly<Record<string, string>> = {
   "In a private yard. Look from the street.": "En un jardín privado. Mírelo desde la calle.",
   "In a private back yard. Ask first.": "En un patio trasero privado. Pida permiso antes.",
   "Inside a federal fence. No visitors.": "Dentro de una cerca federal. No se admiten visitas.",
+  "Other moves and cost": "Otros movimientos y costo",
+  "Other moves": "Otros movimientos",
 };
