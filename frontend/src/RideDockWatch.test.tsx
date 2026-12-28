@@ -10,6 +10,7 @@ import type { BikesharePlan, RouteResponse } from "./lib/api.ts";
 import { startDials } from "./lib/dials.ts";
 import { DOCK_WATCH_MS, type WatchedDock } from "./lib/dockWatch.ts";
 import type { LonLat } from "./lib/geo.ts";
+import { FALLBACK_MODE } from "./lib/navigate.ts";
 import { indexedDbStore } from "./lib/regionPack.ts";
 import { readRidePrefs, type CueOutput } from "./lib/rideOutput.ts";
 import { rideTripOf } from "./lib/rideTrip.ts";
@@ -224,6 +225,12 @@ test("the drop-off dock fills with the routers down: the ride to the next dock a
     for (let m = 0; m <= 900; m += 30) await r.fix(along(m), 90);
     full = true;
     await r.until(() => /Riding to 3rd & H St NE/.test(r.screen.text()));
+    // The phone's own route: labelled, and asked again as the signal returns.
+    assert.equal(r.screen.container.querySelector(".ride-fallback")?.textContent, FALLBACK_MODE);
+    const before = r.asked.length;
+    await act(async () => void window.dispatchEvent(new Event("online")));
+    await r.wait(20);
+    assert.equal(r.asked.length, before + 1);
     for (let m = 930; m <= 1300; m += 30) await r.fix(along(m), 90);
     for (let north = 0; north <= 100; north += 20) await r.fix(along(1300, north), 0);
     await r.until(() => /Dock at 3rd & H St NE\./.test(r.screen.text()));
@@ -233,6 +240,26 @@ test("the drop-off dock fills with the routers down: the ride to the next dock a
     r.done();
     indexedDbStore.get = get;
     localStorage.removeItem("routemaker.regionPacks");
+  }
+});
+
+test("a trip planned on the phone, the signal back on the walk to the pick-up dock: nothing is asked until the bike is out", async () => {
+  const r = await shareRide({ ...shareRoute(true), offline: true } as RouteResponse, (url) => (url.startsWith("/api/bikeshare/docks") ? json(docksAnswer([{ dock: PICKUP, classic: 4, docks: 9 }])) : json({}, 404)));
+  const online = async () => {
+    await act(async () => void window.dispatchEvent(new Event("online")));
+    await r.wait(20);
+  };
+  try {
+    for (let north = -300; north <= -200; north += 20) await r.fix(along(0, north), 0, 1.3);
+    await online();
+    assert.equal(r.asked.length, 0, "a ride line from here would leave the dock out");
+    for (let north = -180; north <= 0; north += 20) await r.fix(along(0, north), 0, 1.3);
+    await click(r.screen.button("Got the bike"));
+    for (let m = 0; m <= 60; m += 15) await r.fix(along(m), 90);
+    await online();
+    assert.equal(r.asked.length, 1, "asked again once riding");
+  } finally {
+    r.done();
   }
 });
 
