@@ -32,7 +32,7 @@ export const OFF_ROUGH_MS = 60_000;
 /** No fix for this long: the fixes before say nothing of now, and the count starts again. Our default, unmeasured. */
 export const OFF_GAP_MS = 30_000;
 /** How far apart the two fixes are that a speed is worked out from, where they have none of their own. Our default, unmeasured. */
-const SPEED_OVER_MS = 10_000;
+export const SPEED_OVER_MS = 10_000;
 
 /** This far to the side of the train's track, a sure fix is not on it (a station's other tracks, the fix's own error). Our default, unmeasured. */
 export const CLEAR_TRACK_M = 60;

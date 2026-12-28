@@ -8,7 +8,7 @@ import { t } from "./i18n.ts";
 import { ARRIVED_SAID, inSentence, offThreshold, OFF_SURE_M, POOR_FIX_M, snap, type RideEvent, type RideFix, type Verbosity } from "./navigate.ts";
 import { onBoardWhere, takeBikeOffRack, AT_STOP_M, ROUGH_FIX_M, STALE_MS, type OnBoardLeg } from "./onBoard.ts";
 import { aheadOnLeg, beyondLeg, offLeg, onBoardStart, pastBoarding, onBoardStep } from "./onBoardStep.ts";
-import { clearOfTrack, OFF_BUS_MS, OFF_TRAIN_START, offRule, offTrainStep, PAST_STOP_SPEED_MS, TRAIN_SPEED_MS } from "./offTrain.ts";
+import { clearOfTrack, OFF_BUS_MS, OFF_TRAIN_START, offRule, offTrainStep, PAST_STOP_SPEED_MS, SPEED_OVER_MS, TRAIN_SPEED_MS } from "./offTrain.ts";
 import { CARRIED_SPEED_MS } from "./stationQuiet.ts";
 import { nextWalkTurn, walkAhead, walkStart, walkStep, walkTurnLine } from "./walkCues.ts";
 import { formatDistance, spokenDistance } from "./format.ts";
@@ -117,6 +117,12 @@ function missedStop(parts: readonly OnwardPart[], state: OnwardState, fix: RideF
   return { index, name: stop.name, past };
 }
 
+/** The speed from one good fix to another SPEED_OVER_MS or more on, less what the two may be out by; held till the next such. */
+function paceStep(was: OnwardState["pace"], { point, accuracyM, at }: RideFix): OnwardState["pace"] {
+  if (accuracyM > POOR_FIX_M || (was && at - was.at < SPEED_OVER_MS)) return was;
+  return { point, accuracyM, at, ms: was ? (haversineM(was.point, point) - was.accuracyM - accuracyM) / ((at - was.at) / 1000) : 0 };
+}
+
 /** Whether a rider waiting for a train or bus after another may be on it already, or by its stop: not carried off to its side. */
 function onTheNext(leg: OnBoardLeg, point: LonLat, outByM: number): boolean {
   if (offLeg(leg, point, outByM)) return false;
@@ -147,10 +153,10 @@ export function onwardStep(
   const from = state.missed && state.walk ? { ...state, since: now } : state;
   // On the wrong train, the timetable of the right one says nothing till they are on it.
   const out = onAnother(parts, state, fix) ? { state, events: [], said: [] } : followPart(parts, from, now, fix, level);
-  const next = { ...out.state, missedSaid: state.missedSaid, clearSince: out.state.index === state.index ? clearSince(parts, state, now, fix) : null };
+  const next = { ...out.state, missedSaid: state.missedSaid, clearSince: out.state.index === state.index ? clearSince(parts, state, now, fix) : null, pace: fix ? paceStep(state.pace, fix) : state.pace };
   if (!fix || fix.accuracyM > ROUGH_FIX_M || next.index !== state.index) return { ...out, state: next };
   // At a later stop at a rider's pace is no stop missed (`goneOn`).
-  const missed = next.clearSince !== null && laterStop(parts, next, fix) ? null : missedStop(parts, next, fix);
+  const missed = next.clearSince !== null && laterStop(parts, next, fix) ? null : missedStop(parts, next, { ...fix, speedMs: fix.speedMs ?? next.pace?.ms ?? null });
   // A rough fix that says nothing of it takes nothing back, but for one at the stop itself.
   if (!missed && fix.accuracyM > POOR_FIX_M && !(state.missed && atMissed(parts, state.missed, fix))) return { ...out, state: next };
   next.missedSince = missed ? (state.missedSince ?? now) : null;

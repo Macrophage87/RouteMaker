@@ -100,6 +100,8 @@ export interface OnwardState {
   missedSaid?: MissedStop;
   /** Since when sure fixes in a row have the rider off the train, bus or walk followed, no faster than a rider. */
   clearSince?: number | null;
+  /** Their speed by the ground covered, where the browser gives none: at this good fix, since the one before it (onwardFollow.ts `paceStep`). */
+  pace?: { point: LonLat; accuracyM: number; at: number; ms: number };
   /** Kept to resume (lib/rideResume.ts): these are the parts before the line, not those after it. */
   before?: true;
   /** Where and since when they have stood near the last walk's end (WALK_STILL_MS); not kept over a restart. */

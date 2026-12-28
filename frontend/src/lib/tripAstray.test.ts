@@ -34,14 +34,14 @@ const ORANGE = leg(["Center", "Second", "Third", "South"], [at(0), at(0, -2000),
 const CHANGE: OnwardPart[] = [{ kind: "transit", leg: RED }, { kind: "transit", leg: ORANGE }];
 
 /** Fixes each second along `ways` ([from, to, metres a second]; standing at 0 for `s` seconds), from `state`; what is said and missed. */
-function go(parts: readonly OnwardPart[], state: OnwardState, startS: number, ways: { from: LonLat; to?: LonLat; ms?: number; s: number; accuracyM?: number }[]) {
+function go(parts: readonly OnwardPart[], state: OnwardState, startS: number, ways: { from: LonLat; to?: LonLat; ms?: number; s: number; accuracyM?: number }[], says = true) {
   let s = startS;
   const said: string[] = [];
   for (const { from, to = from, ms = 0, s: forS, accuracyM = 8 } of ways) {
     for (let i = 1; i <= forS; i += 1) {
       s += 1;
       const p: LonLat = [from[0] + ((to[0] - from[0]) * i) / forS, from[1] + ((to[1] - from[1]) * i) / forS];
-      const out = onwardStep(parts, state, T0 + s * 1000, fix(p, s, ms, accuracyM), "full");
+      const out = onwardStep(parts, state, T0 + s * 1000, fix(p, s, says ? ms : null, accuracyM), "full");
       state = out.state;
       said.push(...out.said, ...(out.missed ? [out.missed] : []));
     }
@@ -61,6 +61,14 @@ test("carried past a change: never on board the next line by how far to its side
   const on = go(CHANGE, back.state, back.s, [{ from: at(0), to: at(0, -1500), ms: 15, s: 100 }]);
   assert.notEqual(on.state.board?.boardedAt, null);
   assert.deepEqual(on.said, []);
+});
+
+test("asleep past the last stop, in a browser that gives no speed: said by how fast the fixes go; a cyclist off there is not told", () => {
+  const off = { from: at(0, -6000), ms: 0, s: 20 };
+  const done = go(CHANGE, waitingAt(CHANGE, 1), 0, [{ from: at(0), to: at(0, -6000), ms: 15, s: 400 }], false);
+  assert.equal(done.state.index, 2);
+  assert.deepEqual(go(CHANGE, done.state, done.s, [off, { from: at(0, -6000), to: at(0, -8000), ms: 14, s: 143 }], false).said, ["You may have passed South. Get off and go back, or plan again."]);
+  assert.deepEqual(go(CHANGE, done.state, done.s, [off, { from: at(0, -6000), to: at(0, -8000), ms: 6, s: 333 }], false).said, []);
 });
 
 test("the wrong way, or the other line, at a train's speed: the last stop they were at, to go back to; a cyclist going by is not told", () => {
