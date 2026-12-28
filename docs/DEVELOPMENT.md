@@ -3347,12 +3347,14 @@ Traffic-wins guard and the LTS 4 hold stay the router's first route's. At the to
 of the slider every alternative that passes the guards also joins the routes the
 rider is offered (`candidates`).
 
-Everyday at 80 or below, with the hills slider at its start (6%) or the middle, asks too (`Context.faster_way`; the owner, 2026-12-27: "Yes, build
-and measure it"), but only to take a much faster way (`refine.much_faster`: 5 minutes and
-10% saved, at most 400 m more LTS 3, no more LTS 4 or red junctions, as much LTS 1),
-which the Traffic-wins guard does not refuse. The router's cost leaves out junction waits,
-so it asks only where the first route's junctions cost 5 minutes or more. Found on
-Bethesda to Twinbrook, where the guard refused the trail for 0.1 mi of LTS 3.
+Everyday at 80 or below, with the hills slider at its start (6%) or the middle, asks too
+(`Context.faster_way`; the owner, 2026-12-27: "Yes, build and measure it"), but only to
+take a much faster way (`refine.much_faster`: 5 minutes and 10% saved, at most 400 m
+more LTS 3, no more LTS 4 or red junctions, added steepness (`Analysis.steep_s`) off the
+time saved, as much LTS 1), which the Traffic-wins guard does not refuse. The router's
+cost leaves out junction waits, so it asks only where the first route's junctions cost 5
+minutes or more. Found on Bethesda to Twinbrook, where the guard refused the trail for
+0.1 mi of LTS 3.
 
 Where the plan already asked for them with the same request (the hills slider's
 avoid half, `Context.router_trips`) those are ranked and none is asked again, and
@@ -5025,7 +5027,11 @@ The wiring - the block context, the divided-road flag and each way's length -
 is in one place, `pipeline.conflation.overlay_road_facts`, which the rebuild and
 the analysis scripts call. Where blocks along one way differ, the most
 stressful reading describes the way (the highest speed, the most lanes, the
-weakest facility): one tier is stored per way.
+weakest facility): one tier is stored per way. A state's whole-road lane count
+is the exception: a count is used only where a quarter of the way or more is at
+least that wide (our default, unmeasured) or OSM's own `lanes` are as many, so
+one short wider segment does not widen miles of two-lane road
+(`agency_roads._typical_lanes`).
 
 **Parking width** is used, not only parking's presence: Furth measures a bike
 lane beside parking by its *reach*, the lane plus the parking lane, adequate at

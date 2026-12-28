@@ -12814,8 +12814,8 @@ Python 3.11 or later, standard library only.
     It drafts `traffic_signals=blinker` for every OSM signal node within 40 m (skipping ones
     already blinkers) and writes `<date>-owner-<slug>.json`, an owner flashing-signal file for
     our map, unless a checked-in owner row already lies within 80 m (it says so instead): load it with `load_flashing_signals` (dry run, then `--confirm`) for an immediate
-    fix, and commit it to `fixtures/flashing-signals/`. Our map does not read OSM's
-    `blinker` tag, so the row is what changes our routing.
+    fix, and commit it to `fixtures/flashing-signals/`. Our routing does not read OSM's
+    `blinker` tag (only the junction raters' records do), so the row is what changes our routing.
   - A working signal OSM lacks: `draft-signal --name ... --place ... --lat ... --lon ... --out ...`
     drafts `highway=traffic_signals` on the nearest junction node within 25 m, where streets
     really meet (not where one street's way is split end to end); a dual carriageway meets a
@@ -13084,6 +13084,10 @@ reaches the map until the owner loads the exported files. Each command's module 
    `--unrated` leaves out junctions that already have a rating; `--states-pbf` (the unclipped
    merged extract) gives each junction its state, else only its area. It writes
    `items.jsonl.gz` and `junction-nodes.tsv`. County is not written (no county boundaries here).
+   A signal on a road's approach within 30 m counts as the junction's unless another junction
+   has the better claim or it could be either's, a light OSM tags `traffic_signals=blinker` is written as a flashing
+   beacon and not a signal, and roads at different levels are not joined by the ramps between
+   them (`routemaker.junction_items`).
 
 2. **Rank them:**
 

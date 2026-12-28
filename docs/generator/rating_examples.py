@@ -80,6 +80,33 @@ The raters also had help: their guideline warns about repeated counts, odd speed
 Levels run from 1, calm, to 4.5, very stressful (<a href="/about/stress.html">Stress ratings</a>).</p>
 """
 
+WHY = f"""<h2 id="why">Why we use AI raters: road data is often wrong</h2>{OPEN}
+<p>No public road record is complete or right. A formula or a trained model takes a wrong number as given. A rater can
+notice that it doesn't fit, and write down why.</p>
+{table("What goes wrong in road data, and what a rater can do", ["Problem", "What a rater can do"], [
+    ["Missing: 47% of the miles we checked have no traffic count, and 76% no recorded speed limit", "Judge from the road type, homes nearby and what the road leads to"],
+    ["Wrong: a truck limit listed as the speed limit", "See that it doesn't fit the road, and use the better source"],
+    ["Borrowed: a side street with the main road's traffic count", "Notice the same count on several streets, and set it aside"],
+    ["Conflicting: the state and the map disagree", "Weigh both and say which one it used"],
+    ["Mislabeled: ferry lanes mapped as a highway", "Read the name"],
+])}
+<p>This lowers the harm from bad data; it doesn't remove it. When every fact agrees on something wrong, the raters are
+<a href="#misses">fooled too</a>.</p>
+<details class="more"><summary>More: the trade-offs, and how we use the trained model</summary>
+<div class="more-body">
+<p><strong>What raters cost.</strong> They are slower and use far more computing, and two raters can differ, usually by half a
+level. So they start from the published tables {c("furth")} and must explain any departure.</p>
+<p><strong>Why not clean the data instead?</strong> We do both. A fault we find is fixed for every road where we can, and that helps all
+three methods. But new faults come with every new state, and a rule only catches the kind of fault someone has already seen.</p>
+<p><strong>Where the figures come from.</strong> 274,000 miles [441,000 km] of streets rated in November and December 2026 in Maryland, Virginia,
+West Virginia, Delaware, Pennsylvania, South Jersey and Southwest Florida. A road with no recorded limit still has a legal
+default.</p>
+<p><strong>The trained model is kept as a check.</strong> It rates nothing on the map. Its code is
+<a href="https://github.com/Macrophage87/RouteMaker/tree/main/scripts/rating_model">public</a>. It can list the roads where it and
+the raters are a level or more apart, so those can get a second, more skeptical rating. We have not used it that way yet.</p>
+</div></details>
+"""
+
 RULES = f"""<h2 id="rules">When the rule doesn't fit the road</h2>{OPEN}
 <p>A formula applies the same few rules everywhere, even where the rest of the record says otherwise.</p>
 """ + examples(example(
@@ -221,6 +248,6 @@ html = page(
     "rating-examples",
     "Rating examples",
     "Real streets and junctions where a formula, a trained model or RouteMaker's AI raters got the stress rating wrong, each on a map.",
-    "".join([INTRO, RULES, NUMBERS, JUNCTIONS, MISSES, UNSETTLED, LIMITS]),
+    "".join([INTRO, WHY, RULES, NUMBERS, JUNCTIONS, MISSES, UNSETTLED, LIMITS]),
     REFS,
 ).replace("</head>", STYLE + '<script type="module" src="/post.js"></script>\n</head>', 1)
