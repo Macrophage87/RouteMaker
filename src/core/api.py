@@ -7309,12 +7309,16 @@ def _transit_body(body: RouteIn, started: float | None) -> dict:
     # The chosen trip's Metrobus steps' next buses (core.wmata_bus, v0.9.0), asked now, beside
     # the routing, so the answer waits for them little if at all.
     bus_ask = _ask_buses(found)
+
     # The trip's other walks and rides are routed for the map in what is left of the budget.
-    draw = transit.RoutingServices(
-        min(
+    def draw_until() -> float:
+        return min(
             started + routing.PLAN_BUDGET_S - routing.ANSWER_RESERVE_S,
             routing.clock() + transit.DRAW_BUDGET_S,
-        ),
+        )
+
+    draw = transit.RoutingServices(
+        draw_until(),
         leg_preset,
         max_calls=transit.MAX_DRAW_CALLS,
         per_call_s=transit.DRAW_CALL_S,
@@ -7336,6 +7340,9 @@ def _transit_body(body: RouteIn, started: float | None) -> dict:
         plan = with_later_legs(plan)
         buses = _buses_for(plan, bus_ask)
         plan = transit_live.with_live_buses(plan, buses)
+        # Its time starts now: spent on the other trips routed since, it left the walks undrawn, and
+        # a bus the walk misses was promised.
+        draw.until = draw_until()
         again = transit.drawn(plan, draw, skip=lines)
         if again.option.key != plan.option.key:
             # A walk drawn for the map, timed as walked, can no longer catch its departure, and
@@ -7436,7 +7443,8 @@ def _transit_body(body: RouteIn, started: float | None) -> dict:
             return best_left(stayed, passes)
         done.append((answer, stayed, lines))
         if keep:
-            return answer, others_timed(stayed), lines
+            # A trip with stops lists no others (`transit.joined`).
+            return answer, others_timed(stayed) if len(body.points) == 2 else stayed, lines
         best = stayed
         if passes > 1:
             own = body.preset == presets.BIKE_TRANSIT
@@ -7477,7 +7485,7 @@ def _transit_body(body: RouteIn, started: float | None) -> dict:
             others = [o for o in timed.options if o.key != kept.option.key]
             options = transit.in_order([*others, kept.option])
             chosen = next(i for i, o in enumerate(options) if o.key == kept.option.key)
-            plan = dataclasses.replace(kept, options=options, chosen=chosen)
+            plan = dataclasses.replace(kept, options=options, chosen=chosen, missed=timed.missed)
         return plan
 
     def best_routed(plan: transit.Plan) -> tuple[dict, transit.Plan, dict[int, dict]]:

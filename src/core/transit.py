@@ -2831,7 +2831,7 @@ class RoutingServices:
         ride_exclude: list | None = None,
         ride_keep: list | None = None,
     ) -> None:
-        self._until = until
+        self.until = until
         # A walk's way round closures (Walk, Walk + transit; `core.workzones.foot_zones`): the
         # rings left out of each walk (`exclude_polygons`). Where none is found round them, the
         # walk is asked again with only `walk_keep` (the roads the rider marked closed) left
@@ -2877,7 +2877,7 @@ class RoutingServices:
         if self.calls >= self._max_calls:
             return None
         now = routing.clock()
-        left = self._until - now
+        left = self.until - now
         if left <= 0:
             return None
         self.calls += 1

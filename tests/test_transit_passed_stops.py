@@ -17,6 +17,7 @@ from test_route_api import router, segments, standard_router
 from test_transit import (
     CAPITOL_HILL,
     DOWNTOWN,
+    MALL,
     SHARE,
     SlowWalks,
     Straight,
@@ -402,3 +403,88 @@ def test_a_direct_bus_is_found_past_the_nearest_stops(schedule, monkeypatch) -> 
         transit.plan_bikeshare(schedule, start, end, WHEN, Straight(), SHARE),
     ):
         assert bus.route in buses(plan), plan.mode
+
+
+@pytest.mark.django_db(transaction=True)
+@pytest.mark.usefixtures("weekday_clock")
+def test_a_slow_router_still_draws_the_picked_trips_walk(
+    client, segments, router, installed, monkeypatch
+) -> None:
+    """Routing the trips listed above the picked one took the time its walk had to be drawn in:
+    the walk stayed 5 min on paper, not 15, and a bus it misses was promised."""
+    router(standard_router())
+    late = [0.0]
+    now = routing.clock
+    monkeypatch.setattr(routing, "clock", lambda: now() + late[0])
+
+    class Timed(SlowWalks):
+        def __init__(self, until, *_args, **_kwargs) -> None:
+            super().__init__()
+            self.until = until
+
+        def walk(self, a, b):
+            return super().walk(a, b) if routing.clock() < self.until else None
+
+    def planned(_schedule, _a, _b, when, *_args, **_kwargs):
+        moment = transit.moments_of(when)[0]
+        quick = []
+        for key, seconds, east in (("A", 700.0, 0.0), ("B", 800.0, 0.004)):
+            trip = _shared(seconds)
+            ride = trip.legs[1]
+            dock = (ride.coordinates[0][0] + east, ride.coordinates[0][1])
+            ride = replace(ride, coordinates=(dock, ride.coordinates[1]))
+            quick.append(replace(trip, key=key, legs=(trip.legs[0], ride)))
+        return transit.Plan(
+            presets.BIKESHARE_TRANSIT, [*quick, _missable(moment, "share")], moment, []
+        )
+
+    real, routed = routing.plan, []
+
+    def plan(points, preset_name, **kwargs):
+        answer = real(points, preset_name, **kwargs)
+        late[0] += 2.5
+        routed.append(points)
+        return answer
+
+    monkeypatch.setattr(gbfs.client, "snapshot", lambda: snapshot())
+    monkeypatch.setattr(transit, "RoutingServices", Timed)
+    monkeypatch.setattr(transit, "plan_bikeshare", planned)
+    monkeypatch.setattr(routing, "plan", plan)
+    trip = post_transit(
+        client,
+        [CAPITOL_HILL, DOWNTOWN],
+        presets.BIKESHARE_TRANSIT,
+        depart_at="2026-09-30T08:00:00-04:00",
+        transit_option="bus-share",
+    ).json()["transit"]
+    assert len(routed) >= 2
+    assert "bus-share" not in {o["key"] for o in trip["options"]}
+    assert any("You would miss" in note for note in trip["notes"]), trip["notes"]
+
+
+@pytest.mark.django_db(transaction=True)
+@pytest.mark.usefixtures("weekday_clock")
+def test_a_picked_trip_with_a_stop_routes_no_other_trip(
+    client, segments, router, installed, monkeypatch
+) -> None:
+    router(standard_router())
+    first = post_transit(client, [CAPITOL_HILL, MALL]).json()["transit"]["options"]
+    assert len(first) > 1
+    real, routed = routing.plan, []
+
+    def plan(points, preset_name, **kwargs):
+        routed.append(points)
+        return real(points, preset_name, **kwargs)
+
+    monkeypatch.setattr(routing, "plan", plan)
+
+    def asked(points) -> int:
+        routed.clear()
+        key = first[-1]["key"]
+        assert post_transit(client, points, transit_option=key).status_code == 200
+        return len(routed)
+
+    alone, stops = asked([CAPITOL_HILL, MALL]), asked([CAPITOL_HILL, MALL, DOWNTOWN])
+    monkeypatch.setattr(api, "BEST_LEFT_PASSES", 1)
+    assert alone > asked([CAPITOL_HILL, MALL])
+    assert stops == asked([CAPITOL_HILL, MALL, DOWNTOWN])
