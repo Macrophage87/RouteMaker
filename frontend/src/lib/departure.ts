@@ -204,18 +204,21 @@ export function departureText(departure: TransitDeparture): string {
   return `${first} ${nextAfterText(departure)}`.trimEnd();
 }
 
-/** A later train's, while riding or waiting for one before it: "Then MARC Penn Line 7:42 AM scheduled." */
-export function departureAheadText(departure: Pick<TransitDeparture, "vehicle" | "departs_at" | "source">): string {
-  return t("Then {vehicle} {time} {source}.", { vehicle: vehicleName(departure.vehicle), time: clockOf(departure.departs_at), source: sourceWord(departure) });
+/** A later train's, while riding or waiting for one before it: "Then MARC Penn Line 7:42 AM scheduled.", and that none follows it soon. */
+export function departureAheadText(departure: Pick<TransitDeparture, "vehicle" | "departs_at" | "next_at" | "source">): string {
+  return `${t("Then {vehicle} {time} {source}.", { vehicle: vehicleName(departure.vehicle), time: clockOf(departure.departs_at), source: sourceWord(departure) })} ${noLaterText(departure)}`.trimEnd();
+}
+
+/** "No later one within the hour."; "" with one, or by live times: WMATA predicts a few trains ahead, and the last of them is not the last train. */
+export function noLaterText(departure: Pick<TransitDeparture, "next_at" | "source">): string {
+  return departure.next_at || departure.source === "live" ? "" : t("No later one within the hour.");
 }
 
 /** "Next after that: 8:15 AM scheduled." */
 export function nextAfterText(departure: Pick<TransitDeparture, "next_at" | "next_line" | "source">): string {
   return departure.next_at
     ? t("Next after that: {time} {source}.", { time: clockOf(departure.next_at), source: `${sourceWord(departure)}${departure.next_line ? ` (${departure.next_line})` : ""}` })
-    : departure.source === "live"
-      ? "" // WMATA predicts a few trains ahead: the last of them is not the last train.
-      : t("No later one within the hour.");
+    : noLaterText(departure);
 }
 
 /** The map's label at the boarding stop: the departure and its time to spare, counted down when cutting it close. */

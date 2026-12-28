@@ -2,7 +2,7 @@
  * What is said of a train or bus still to board, as it is said: its line and way at the station's door and again on the
  * platform, short, and never a departure already gone. Loaded with Ride mode alone, not with the page.
  */
-import { clockOf, sourceWord, stationNow, wallClockAt, wallClockOf } from "./departure.ts";
+import { clockOf, noLaterText, sourceWord, stationNow, wallClockAt, wallClockOf } from "./departure.ts";
 import { t } from "./i18n.ts";
 import { boardingGroups, type OnBoardLeg } from "./onBoard.ts";
 import type { OnwardPart } from "./onward.ts";
@@ -26,7 +26,7 @@ export function platformSaid(leg: OnBoardLeg): string {
   return `${waySaid(leg, off)} ${t("Get off at {name}.", { name: off })}`;
 }
 
-/** The first of the plan's departures still to come, "4:28 PM scheduled"; "" with none, or its times not known. */
+/** "Departs 4:28 PM scheduled.": the first of the plan's departures still to come, and that none follows it soon; "" with none, or its times not known. */
 function timeSaid({ leg, departure }: TransitPart, nowMs: number): string {
   const now = stationNow(nowMs);
   const times = departure
@@ -35,19 +35,19 @@ function timeSaid({ leg, departure }: TransitPart, nowMs: number): string {
       ? [{ at: wallClockAt(leg.departs, now) ?? NaN, time: wallClockOf(leg.departs) }]
       : [];
   const next = times.find(({ at }) => at >= now);
-  return next ? `${next.time} ${sourceWord(departure ?? leg)}` : "";
+  return next ? `${t("Departs {time}.", { time: `${next.time} ${sourceWord(departure ?? leg)}` })} ${departure ? noLaterText(departure) : ""}`.trimEnd() : "";
 }
 
 /**
  * A train or bus coming up, as the rider gets to its station or stop, or off the one before it: the way in and the bike
  * rule, the line and its way, the stop to get off (into a station, said on the platform: onBoardStep) and when it leaves.
- * The rest of the plan's words (the one after it, how often, how long) is the card's.
+ * The rest of the plan's words (the one after it, how often, how long) is the card's, but for a last one.
  */
 export function boardSaid(part: TransitPart, now: number): string {
   const { leg, enter, rule } = part;
   const time = timeSaid(part, now);
   const into = leg.enterS && !leg.bus && !leg.ferry;
-  return [enter, rule, leg.rack ? t("Put your bike on the bus's front rack.") : "", into ? waySaid(leg) : platformSaid(leg), time ? t("Departs {time}.", { time }) : ""].filter(Boolean).join(" ");
+  return [enter, rule, leg.rack ? t("Put your bike on the bus's front rack.") : "", into ? waySaid(leg) : platformSaid(leg), time].filter(Boolean).join(" ");
 }
 
 /** The line's end as said: the dock, the lock or the walk to the station; and with no walk to it, the train or bus itself. */

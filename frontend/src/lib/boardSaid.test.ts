@@ -22,6 +22,9 @@ test("a departure gone by is never named: the next one is, and with none left th
   assert.doesNotMatch(late, /4:16/);
   assert.match(late, /^Put your bike on the bus's front rack\. D80 toward Eastville\. Get off at Second\. Departs 4:31/);
   assert.doesNotMatch(boardSaid(bus, min(40)), /\d:\d\d/);
+  const last = part([vehicle("bus", "D80")], { departure: { ...departure, next_at: null } });
+  assert.match(boardSaid(last, min(10)), /Departs 4:16\sPM scheduled\. No later one within the hour\.$/);
+  assert.doesNotMatch(boardSaid(last, min(22)), /Departs|No later/);
 });
 
 test("into a station: the way in, the bike rule once, the line and its way; where to get off is left for the platform", () => {

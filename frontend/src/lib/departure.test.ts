@@ -236,4 +236,6 @@ test("a time the API wrote in English words shows on the phone's own clock, as a
 
 test("on the way to a later train, its time alone", () => {
   assert.equal(plain(departureAheadText(DEPARTURE)), "Then MARC Penn Line 7:42 AM scheduled.");
+  assert.equal(plain(departureAheadText({ ...DEPARTURE, next_at: null })), "Then MARC Penn Line 7:42 AM scheduled. No later one within the hour.");
+  assert.equal(plain(departureAheadText({ ...DEPARTURE, next_at: null, source: "live" })), "Then MARC Penn Line 7:42 AM live.");
 });
