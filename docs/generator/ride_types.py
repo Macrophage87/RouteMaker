@@ -342,7 +342,7 @@ station.</li>
 <li>Limits: walk up to 1 mi [1.6 km] to a station or 0.4 mi [0.6 km] to a bus stop; ride up to
 5 mi [8 km] to a station, or up to a third of the whole ride on a longer trip. These limits are our defaults, not measured. A trip under 1 mi [1.6 km] is offered as walking.</li>
 <li>A train or bus more than an hour off (our default) is not offered, except with your own bike where riding the whole way takes
-longer than the wait (up to three hours) and the trip still gets there first. With your own bike each change of train or bus counts as 5 minutes
+longer than the wait (up to three hours) and the trip still gets there first. Each change of train or bus counts as 5 minutes
 more when trips are ranked, without changing its time, so a short bus hop to a station or leaving a through train to
 save a few minutes does not come first. The third and the 5 minutes are our defaults, not measured.</li>
 <li>While you ride a transit trip, until you board its first train or bus, RouteMaker plans it again from
@@ -350,7 +350,9 @@ where you are every 2 minutes, stopping about a minute before the departure at y
 least 3 minutes quicker, or yours can no longer be caught, the ride changes to it and says so; a delay of 3 minutes or
 more is said with the new arrival time. The 2 and 3 minutes are our defaults, not measured. Bikeshare + transit is checked only on the walk to its first dock.</li>
 <li>Trips are ranked by when you get there, with time on busy roads and waiting at junctions
-counting against a trip, and ranked again once the chosen trip is routed. Each trip says how far you
+counting against a trip, and ranked again once the chosen trip is routed, with its real riding time counted in every trip that shares
+that ride. If the ride passes within 0.25 mi [400 m] of another stop on your train or bus, you get on or off there instead
+where that saves a minute or more (both are our defaults, not measured). Each trip says how far you
 would ride on busy roads, which is why the list is not always in strict time order.</li>
 <li>Every Metro station takes a bike; steps say "by the elevator" only where an elevator is known.
 On days when bikes are not allowed on Metro, such as July 4, the bike is not taken on it.</li>
@@ -870,7 +872,7 @@ TRANSIT = f"""<h2 id="transit">Bikeshare</h2>
 <p><strong>Bikeshare</strong> is a classic bike (slower, avoids hills); <strong>Bikeshare e-bike</strong> is an e-bike.
 Both use the bikeshare where you start, except one closed for the winter.</p>
 <p><strong>No bike or no space?</strong> Press <strong>Dock not working</strong> for the next closest dock. Some systems have
-no live counts here; Richmond's are on its own map, one tap away.</p>
+no live counts here. For Richmond's, tap <strong>Live map</strong> on the planned trip, before you start.</p>
 <p><strong>Leaving an e-bike outside a dock</strong> (Capital Bikeshare only, extra fee): lock it to a public bike rack at
 your destination. Pick it in <strong>Bikeshare options</strong> in Go, or <strong>Where the ride ends</strong> in Plan's <strong>Bikeshare plan</strong>. Not
 offered in DC's no-parking zones or more than about half a mile [800 m] from a dock.</p>

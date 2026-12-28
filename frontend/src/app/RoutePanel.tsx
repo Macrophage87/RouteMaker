@@ -19,7 +19,7 @@ import { NOVICE_TRANSIT_CHOICES, noviceBusyFlagged, noviceFlagDetail, noviceOffe
 import { makesSense, useRidePlaces } from "../lib/ridePlaces.ts";
 import { segmentClass, segmentStyle, stressSegments, type StressSegment } from "../lib/stressBar.ts";
 import { lightLine, type LightMark } from "../lib/lightTimes.ts";
-import { weatherSaid, type WeatherReport } from "../lib/weather.ts";
+import { distinctAlerts, weatherSaid, type WeatherReport } from "../lib/weather.ts";
 import { WeatherLines } from "../WeatherLines.tsx";
 import { calmSearchNote, detourLineShort, detourShort, detourView, paceText, stillPlanningSaid, movedPointsNote, noviceWalksNote, walkInNote, walkInShort } from "../lib/summary.ts";
 import { isCancelKey } from "../lib/sheet.ts";
@@ -1235,7 +1235,7 @@ export const RouteSummary = planScoped(function RouteSummary({
   );
   // A busy stretch kept on a Novice and Nervous route counts as one: at peek the totals still flag it (Stephen 2026-12-11).
   const alertCount =
-    (avoidNoticeFor(answer, choice) ? 1 : 0) + facilityNoticeCount(route) + (route.point_notes?.length ? 1 : 0) + (weather?.alerts.length ?? 0) +
+    (avoidNoticeFor(answer, choice) ? 1 : 0) + facilityNoticeCount(route) + (route.point_notes?.length ? 1 : 0) + distinctAlerts(weather?.alerts ?? [], Date.now()).length +
     (noviceFlagDetail(route, preset) ? 1 : 0) +
     (heldBusy ? 1 : 0);
   // The sources once, in Info (P10): the trip's schedules are among them, so its panel no longer says them again.

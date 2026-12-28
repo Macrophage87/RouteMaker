@@ -877,10 +877,10 @@ def test_a_weekday_vre_trip_plans_with_the_bike_and_says_the_rule_once(
     rule = "VRE: board last; bungee it to a car's south-end bench."
     assert out["notes"].count(rule) == 1
     # A change of line that gets there 20 min later is no longer among the trips listed: each
-    # change with the bike costs the ranking (`transit.BIKE_CHANGE_PENALTY_S`, 2026-12-10).
+    # change with the bike costs the ranking (`transit.CHANGE_PENALTY_S`, 2026-12-10).
     assert all([x.system for x in transit_legs(o)] != ["VRE", "VRE"] for o in plan.options)
     # Two VRE legs (a change of line) still say the rule once: planned without that charge.
-    monkeypatch.setattr(transit, "BIKE_CHANGE_PENALTY_S", 0.0)
+    monkeypatch.setattr(transit, "CHANGE_PENALTY_S", 0.0)
     plan = plan_bike(vre_schedule, OLD_TOWN, NOMA, at(2026, 9, 30, 6, 0))
     twice = next(o for o in plan.options if [x.system for x in transit_legs(o)] == ["VRE", "VRE"])
     assert transit.block(transit.choose(plan, twice.key), vre_schedule)["notes"].count(rule) == 1
@@ -3980,14 +3980,14 @@ def test_a_change_with_a_bike_costs_the_ranking_five_minutes_not_the_time(schedu
     plan = plan_bike(schedule, NOMA, MALL, at(2026, 9, 30, 8, 0))
     changed = next(o for o in plan.options if len(transit_legs(o)) == 2)
     first, second = transit_legs(changed)
-    assert first.penalty_s == 0.0 and second.penalty_s == transit.BIKE_CHANGE_PENALTY_S
-    assert changed.score_s - changed.total_s >= transit.BIKE_CHANGE_PENALTY_S
-    # On foot a change is not charged.
+    assert first.penalty_s == 0.0 and second.penalty_s == transit.CHANGE_PENALTY_S
+    assert changed.score_s - changed.total_s >= transit.CHANGE_PENALTY_S
+    # On foot too (Stephen, 2026-12-27: "expected us to take the bus a block").
     day = transit._Day(schedule, transit.moment_of(at(2026, 9, 30, 6, 40)), bike=True)
     union = stop_named(schedule, "Union Station MARC")
     penn = stop_named(schedule, "Baltimore Penn Station")
     hop = day.reach(union.index, 6 * 60 + 40)[penn.index]
-    assert transit._transit_leg(schedule, hop, False, False, second=True).penalty_s == 0.0
+    assert transit._transit_leg(schedule, hop, False, False, second=True).penalty_s == 300.0
 
 
 def test_a_bus_hop_to_the_station_does_not_outrank_riding_to_it(schedule) -> None:
@@ -3999,7 +3999,7 @@ def test_a_bus_hop_to_the_station_does_not_outrank_riding_to_it(schedule) -> Non
     hopped = [
         o for o in plan.options if [leg.system for leg in transit_legs(o)][:1] == ["Metrobus"]
     ]
-    assert all(o.score_s >= best.score_s + transit.BIKE_CHANGE_PENALTY_S - 60 for o in hopped)
+    assert all(o.score_s >= best.score_s + transit.CHANGE_PENALTY_S - 60 for o in hopped)
 
 
 def test_a_through_train_outranks_a_change_that_saves_four_minutes() -> None:
@@ -4008,9 +4008,7 @@ def test_a_through_train_outranks_a_change_that_saves_four_minutes() -> None:
         "c",
         (
             transit.Leg(transit.RAIL, 40 * 60.0, bike=True),
-            transit.Leg(
-                transit.METRO, 44 * 60.0, bike=True, penalty_s=transit.BIKE_CHANGE_PENALTY_S
-            ),
+            transit.Leg(transit.METRO, 44 * 60.0, bike=True, penalty_s=transit.CHANGE_PENALTY_S),
         ),
     )
     assert changed.total_s < through.total_s

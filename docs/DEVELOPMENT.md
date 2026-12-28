@@ -28,6 +28,7 @@ Contents:
 - [The ride layer and surface-unknown paths (OWNER-DECISIONS 376, 391, 402a, 403)](#the-ride-layer-and-surface-unknown-paths-owner-decisions-376-391-402a-403)
 - [Long calm trips, the target distance and the routes to choose from (FOLLOWUP-LONG-CALM, items 256 to 271)](#long-calm-trips-the-target-distance-and-the-routes-to-choose-from-followup-long-calm-items-256-to-271)
 - [Long rides get the calm search (backlog 2026-11-12, v0.27.0)](#long-rides-get-the-calm-search-backlog-2026-11-12-v0270)
+- [Fewer garbage collections during a plan (2026-12-27)](#fewer-garbage-collections-during-a-plan-2026-12-27)
 - [No dodging through side streets (FOLLOWUP-DEDODGE, items 272, 273)](#no-dodging-through-side-streets-followup-dedodge-items-272-273)
 - [The rider and bike weight (OWNER-DECISIONS 313-318, 337-340, 352)](#the-rider-and-bike-weight-owner-decisions-313-318-337-340-352)
 - [Reversible lanes and the reference LTS 4 road (OWNER-DECISIONS 405, 408, 409, 411-414, 416, 419, 425)](#reversible-lanes-and-the-reference-lts-4-road-owner-decisions-405-408-409-411-414-416-419-425)
@@ -6769,8 +6770,8 @@ puts it, at most two presses away.
   Plan's map has Eat, Water and Places to see chips behind one Find chip (`PlanMapChips`),
   which open the Find food, Nearest and Places to see sheets. `openOnto`/`backFrom` keep the way back through nested sheets; Back returns the
   focus to what opened the sheet, and a sheet's heading takes it on the way in.
-- **Road panel**: two or more ways to suggest (a road's level, a junction, a Mass Ride
-  hazard) are one "Suggest a change…" disclosure; one is its own button, as before.
+- **Road panel**: each way to suggest (a road's level, a junction, a Mass Ride
+  hazard) is its own button behind the card's More.
 - **Ride mode**: the 311 button (`lib/ride311.ts`), 60 px round on the right edge at thumb
   height, only while the rider's place on the route is inside DC; it opens a menu with the
   place line and the six problems as large buttons, and a pick opens "Report a problem to DC
@@ -7981,6 +7982,20 @@ record, report only (docs/SCORECARD.md). **To switch the early stop on:** a scor
 this code (shadow) on the PC route-check service and on beta's nightly, whose "Calm search"
 section says a later round won on 0 plans, then the same trips with `CALM_EARLY_STOP` on
 compared with it (`report --against`), listing no trip.
+
+## Fewer garbage collections during a plan (2026-12-27)
+
+- `gunicorn_conf.GC_THRESHOLD` has each worker's garbage collector look less often (50,000 new
+  objects, not 700; our default). On a local bench of the DC area (44 plans, one pass each) every
+  answer was identical, with 10% less processor time (102.1 to 91.7 s); waiting fell 4%, within the
+  noise. Unmeasured on the beta.
+- So that finished plans are not kept longer, `routing._weigh_later` holds the search's context
+  weakly (the two held each other), and the worker collects after a plan's request or a later look
+  (`gunicorn_conf._collect`), which frees a plan held by a refused router call's traceback.
+
+Tried and left out: reading the 1 m `/locate` answer out of the 30 m one (197 of 1,058 junctions
+answered differently), and the guard's searches and readings side by side (about 4% on three heavy
+trips, also within the noise, for much more code).
 
 ## No dodging through side streets (FOLLOWUP-DEDODGE, items 272, 273)
 
@@ -9258,11 +9273,12 @@ or "Not allowed, military area", and "Room for: About 160 riders a minute" on th
 only); a line with nothing useful is left out, but bike access is always in Details and sources. A nearby
 station's pages follow, then a closed native `<details>` "Details and sources" with every
 section (a heading each, the figures a description list with the source in words), the
-way's OSM id and distance, and the credit; then the bottom action row (441m), links drawn
+way's OSM id and distance, and the credit; then one **More** button (2026-12-27, the owner:
+"Simplicity should be the default") that shows Add note, Save to Favorites and the action row (441m), links drawn
 as buttons: "Street View" (its privacy note its description) and "Edit in OSM"
 (`https://www.openstreetmap.org/edit?way=ID`, hidden without a way id, its note "Needs an
 OpenStreetMap account. Don't copy from Google Street View."). "Change LTS" is an instance
-admin's third button in the row (StressEditor.tsx; docs/OPERATIONS.md, "Change LTS"); a rider
+admin's button behind More too (StressEditor.tsx; docs/OPERATIONS.md, "Change LTS"); a rider
 the suggestion setting allows gets "Suggest a change" there instead (SuggestChange.tsx,
 `core.suggestions`; the admin reviews in the Settings sheet, SuggestionReview.tsx, and "Send to
 Discord" builds the copy-paste poll in `core.suggestion_post`; docs/OPERATIONS.md, "Rider
@@ -9626,11 +9642,13 @@ docs/OPERATIONS.md, "Transit schedule". The design note is plans/v0.6.0-transit-
   when the kept bike is cleared (`off`, with a changed drop-off, whose walk is still to come).
 - **Buttons at the dock** (`RideDockActions.tsx`; Stephen, 2026-12-25), in the top card from `NEAR_DOCK_M` (100 m) before the
   pick-up until off with the bike, and at the drop-off until walked off (no Got the bike there).
-  - "Capital Bikeshare App" (the service's name on its map color, no logo) is the station's own link from the feed (GBFS `rental_uris`; `core.gbfs.app_links`, `lib/dockApp.ts`): https
-    only, no port or sign-in, checked on both sides, nothing added. Checked 2026-12-25: Capital Bikeshare's opens its Android app
-    (its `assetlinks.json` names it), or its website without the app. Indego's
-    feed has links too. A system with no app link has "Live map" there instead, where it has a live map of its
-    own (`KNOWN_OPERATORS`' `live_map`): opened in the browser, never framed or read. With neither, no button.
+  - "Capital Bikeshare App" (the service's name on its map color, no logo) opens the app, by the link in `lib/bikeshareApps.ts`, which has each
+    system's (v0.53.1), nothing added. A system without an app there has "Live map" (`KNOWN_OPERATORS`' `live_map`); none does today. Checked 2026-12-25: Capital Bikeshare's opens its Android app
+    (its `assetlinks.json` names it), or its website without the app. Each app is
+    named as the rider's phone names it: "Movatic App" at a SusqueCycle dock. In our Android app (v0.54.0) the button opens the
+    installed app itself (`AppsPlugin.java`), else its Google Play page; Capital Bikeshare's keeps its link, which opens the scanner. On a computer it opens a web page. The feeds'
+    own links (`app_links` in the docks answer) are not used. On a trip with transit, a dock whose lookup fails has no app
+    button: the plan does not name its system.
   - Docks with no live counts (Richmond's, and the systems from the Bureau of Transportation Statistics) are not watched on a Bikeshare ride (`lib/dockWatch.ts`, `uncounted`): Dock not
     working is how the rider says one is empty or full.
   - Dock not working, at the pick-up, plans the trip again with `avoid_stations` (POST /api/route): a Bikeshare trip starts at

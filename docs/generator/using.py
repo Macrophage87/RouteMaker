@@ -592,10 +592,10 @@ ride; where the browser can't, a line says "Screen may sleep: keep it on.", with
 <strong>How</strong>. Roam shows it too. In a browser, Start ride is for rides up to 30 miles [48 km]; for a longer one, use
 the Android app or download a GPX for a bike computer.</li>
 <li>The round buttons down the right edge each have a word under it: <strong>Everyone</strong> (first, while other riders' dots are on the map),
-<strong>Locate</strong> (Where am I?), <strong>Text</strong> (Large text), <strong>Share live</strong>, <strong>Detour</strong>,
+<strong>Locate</strong> (Where am I?), <strong>Share live</strong> (only while the ride is shared live), <strong>Detour</strong>,
 <strong>Dock</strong> on a bikeshare ride, <strong>311</strong> and <strong>More</strong>. Where the words don't fit, as with Large text on,
 each becomes a pill with its word beside the icon. Where even the pills don't fit, as on a Mass Ride with Large
-text on a small phone, <strong>Text</strong> and then <strong>Share live</strong> move into More, and come back when
+text on a small phone, <strong>Share live</strong> moves into More, and More lights up, until
 there is room. A screen reader hears each by its full name.</li>
 <li>At a movement through a rated junction rated 3 or more, the turn card has a border in that level's stress
 color, and a screen reader hears the level.</li>
@@ -664,7 +664,7 @@ and time off the route, paused or walking is left out.</li>
 reach them: "1.2 miles to stop 2, arriving about 6:42 AM." Waiting for a train or bus, it says the line and the stop
 to get off; on board, also the stops and time left ("3 stops left, about 6 minutes, arriving about 10:24 PM"). It
 never says you have arrived there.
-<strong>Large text</strong> makes the next turn as big as it fits.</li>
+<strong>Large text</strong> (Text, in More) makes the next turn as big as it fits.</li>
 <li><strong>Everyone</strong>, a two-people button above Locate, shows on a ride or in Roam whenever other
 riders' dots (Share live, Group Ride or Mass Ride) are on the map. A tap fits you and every dot on the map, and keeps
 doing so as they move; the button is shown pressed while the view is on. Tap it again, or Where am I?, to follow you
@@ -672,7 +672,7 @@ again. Moving the map by hand, or Detour's Show on map, ends it too (30 seconds 
 to you). While the view is on, being left alone keeps it, and Where am I? is not marked as the map having stopped
 following you. It ends by itself when the last dot goes or the ride ends. A screen reader hears it as See everyone
 on the ride.</li>
-<li><strong>Share live</strong> sends a <strong>Share ride</strong> link, as Share live in Share's list does
+<li><strong>Share live</strong>, in More until the ride is shared, sends a <strong>Share ride</strong> link, as Share live in Share's list does
 (with no share sheet, or where the sheet fails, it copies the link and says so, or says it could not), and once it has gone makes you the ride's leader; your ride carries on. Pressing it
 again in the same ride sends the same link, and hold it, right-click it or press Shift+F10 to show that link as a QR code instead (see
 <a href="#suggest">ride links</a>). Following a leader's Share ride or Share live link, it passes on the link you
@@ -709,8 +709,8 @@ except on a fixed route. It plans the rest of the ride again off mountain-bike t
 shorter one joined to it, never a harder one. To ride the trails again, plan a new ride.</li>
 <li><strong>311</strong> logs a problem where you are, for reporting later; see
 <a href="#suggest">below</a>.</li>
-<li><strong>More</strong> opens a column of round buttons above it, each with a word under it.
-Text or Share live, when moved there for want of room, come first, and pressing one closes the column.
+<li><strong>More</strong> opens a column of buttons beside it, each with its word.
+<strong>Text</strong> (Large text) and <strong>Share live</strong> come first, and pressing one closes the column.
 <strong>Less traffic</strong> (Calmer, a car with a down arrow) and <strong>Fewer hills</strong> (Flatter, a
 mountain with a down arrow) plan again from where you are, with the
 way ahead first. Less traffic moves the ride's traffic slider one step toward Calmest, Fewer hills its hills slider
@@ -736,12 +736,10 @@ name and no height axis, and where even the turns' strip has no room the turns a
 the slim strips still do not fit, only the first ones in More's order are drawn, or none, and a line names the rest, or, with no room for that line either, the app says "No room on this screen for: Elevation." once.
 With no room for a graph beside the ribbon, the ribbon is drawn alone, and with no room even for that it is said
 instead. </li>
-<li><strong>More's map and settings buttons:</strong> <strong>Topo lines</strong> (the contour icon), before Weather and the gear, is always there. It
-turns the map's contour lines on or off, the same switch as Topo lines in Layers, and says "Topo lines on."
-or "Topo lines off.", and like those it closes the column; a screen reader hears its name and whether it is on. Where the server has no contours it
-says they are not available, and with no signal it says it needs a connection. <strong>Weather</strong>, after it, opens <strong>Ride weather</strong> (as
+<li><strong>More's weather and settings buttons:</strong> <strong>Weather</strong> opens <strong>Ride weather</strong> (as
 before Start) for the rest of the ride from where you are; it never opens by itself during a ride. The <strong>Settings</strong> gear opens <strong>Ride settings</strong> as a popup over the map:
 <strong>Colors</strong>, <strong>High contrast</strong> and <strong>Units</strong>, the same as in Settings, Display;
+<strong>Topo lines</strong>, the same switch as in Layers (it says so where the server has none or there is no signal);
 <strong>Say cues with</strong> and <strong>How much to say</strong> (what each level says is behind its (i)); the
 safety line, About Ride mode and <strong>Done</strong>. Each change shows at once. A new Units choice does not reload
 the page in a ride: the ride carries on, and the screen, the cue list and the voice switch to the new units straight
@@ -755,7 +753,7 @@ on this device. On a day with possible ice or snow, a <strong>snowflake</strong>
 (<a href="#winter">Snow and ice</a>). Until GPS knows which way you are going, which needs you moving, the map turns to the way the phone
 faces, from its compass; on an iPhone, Start ride or Roam asks for motion and orientation access first.
 A screen reader hears More's buttons in full, such as "Less traffic: plan again from here",
-the gear as "Ride settings", and the button as "More: change the route or the map, and ride settings".</li>
+the gear as "Ride settings", and the button as "More: large text, share live, change the route, and ride settings".</li>
 <li>The stops still ahead are drawn on the ride's map with their numbers and names; via
 points are not.</li>
 <li><strong>Away from the start.</strong> When the ride's first good GPS fix (within 165 ft [50 m]) finds you more
@@ -920,7 +918,7 @@ also checks the planned docks about once a minute, and as you set off and near e
 dock, the card shows how many bikes of your kind are left; if it runs out of your kind of bike, the trip is planned again from a dock that has one. On the way to the
 last dock, if it fills up, the ride ends at the dock with room nearest to that one instead and the walk on starts from there.
 Each is said and shown once.
-Near the first dock, the top card has a button for the bikeshare's app or live map, <strong>Dock not working</strong> (finds another dock with a bike) and
+Near the first dock, the top card has a button for the bikeshare's app, <strong>Dock not working</strong> (finds another dock with a bike) and
 <strong>Got the bike</strong> (starts the turns; optional). The last dock has the first two.</li>
 <li><strong>Waiting for a train or bus</strong>, the turn card becomes a short boarding card. First come the
 trains or buses that will do, one row per end station, each line as a badge in its own color (Metro's lines and
@@ -1033,7 +1031,7 @@ within 50 ft [15 m] of a restroom shows as part of that restroom, unless it has 
 and restroom icons draw just over the route's line. Ones you couldn't just stop and use, as at schools or golf courses, are left out. The route's
 list names all the water and restrooms near your route, and Repair, in Go's More, lists the nearest
 stands.</li>
-<li><strong>Rail stations</strong>: Metro, MARC, the other rail systems' stations from zoom 10 and bus stops from zoom 16, with closed stations struck through and elevator
+<li><strong>Rail stations</strong>: Metro, MARC, the other rail systems' stations from zoom 10, trolley stops from zoom 14 and bus stops from zoom 16, with closed stations struck through and elevator
 outages on the station icons. A MARC station's card gives the next scheduled train each way, and names its line,
 such as Penn Line. Other rail stations are diamonds in their lines' colors; bus stops show a bus. Commuter bus stops are violet and show only fully zoomed in.
 Tap one for its times and whether bikes may board (bus stops: with a transit ride type). Live arrivals show where the agency publishes them, marked live. Commuter rail cards, such as MARC, VRE and SEPTA Regional Rail, have a
@@ -1139,7 +1137,7 @@ panel and in Where am I?. A mile with no post is marked too.</li>
 <ul>
 <li><strong>First</strong>, anything that stops you: bikes not allowed (the rating then waits in Details and
 sources), walk your bike, or what to watch for.</li>
-<li><strong>The level</strong>, large and in the map's own color ("LTS 3, For experienced cyclists").</li>
+<li><strong>The level and why</strong>, in one box: the level large and in the map's own color ("LTS 3, For experienced cyclists"), and under it why, in the raters' own words.</li>
 <li><strong>Bike lane:</strong> protected, painted, separate or none. "None" means a source says so; "Not known" means
 our sources don't say. {next_map("0.53.0", "From the next map update: None, buffers, one-side lanes, sharrows and shoulders too.", "Buffers, one-side lanes, sharrows and shoulders are named too.")}</li>
 <li><strong>What the level rests on:</strong> one line per fact: lanes, speed limit and cars a day. An estimate says "estimated". {next_map("0.48.0", "From the next map update, a road nobody counted shows an estimate, marked as one.", "A road nobody counted shows an estimate, marked as one.")} Each line's (i) gives its source (and year, where the record has one).</li>
@@ -1148,16 +1146,20 @@ changes the level.</li>
 <li><strong>Setting:</strong> how built up it is, such as "Suburban: about 1,600 people, 390 jobs within half a
 mile" (from the 2020 Census and the Census Bureau's job counts). {next_map("0.47.0", "Outside the DC to Baltimore area the counts come with the next map update; until then the line there says just Urban or Rural.", "Where a road has no counts, the line says just Urban or Rural.")}
 The band never changes the level, which reads just urban or rural here, from Census urban areas {c("census")}.</li>
-<li><strong>Why:</strong> the raters' own words, under the facts. On a path or an Avoid road they are under the level.</li>
 <li><strong>How sure it is:</strong> "Strong evidence: 4 of 5 from records", or Some or Thin evidence, with a filled
 mark for each fact from a record and a hollow one for each estimate (our defaults, unmeasured).</li>
 <li><strong>Details and sources</strong> has the rest: whether bikes are allowed, shoulder, bike lane width and parking beside the lane. Paths and
 trails have no facts.</li>
 <li><strong>Use this spot:</strong> <strong>Set as start</strong>, <strong>Add as stop</strong> (it asks for a name) or
-<strong>Set as end</strong> and, signed in, <strong>Save to Favorites</strong>. Home is set from the Home sheet.</li>
-<li><strong>Street View</strong>, the newest Mapillary photo facing along the road where there is one {c("mapillary_api")}, and <strong>Edit in
-OSM</strong> to fix OpenStreetMap, the map itself {c("osm")}.</li>
-<li><strong>Suggest a change…</strong>: a road's level, a junction, or a hazard on a Mass Ride.</li>
+<strong>Set as end</strong>.</li>
+<li><strong>Photo:</strong> the newest Mapillary one facing along the road, where there is one {c("mapillary_api")}.</li>
+<li><strong>More</strong> has the rest:
+<ul>
+<li><strong>Add note</strong> in Plan and, signed in, <strong>Save to Favorites</strong>. Home is set from the Home sheet.</li>
+<li><strong>Street View</strong>, and <strong>Edit in OSM</strong> to fix OpenStreetMap, the map itself {c("osm")}.</li>
+<li><strong>Suggest a change</strong> to a road's level, <strong>Suggest a junction change</strong>, or <strong>Mark a hazard</strong> on a Mass Ride.</li>
+<li><strong>Log for 311</strong>.</li>
+</ul></li>
 </ul>
 
 """
@@ -1374,7 +1376,7 @@ suggest a fix to the map. Ride links let a group see each other on the map; what
 only the group can read it.</p>
 {fig.USE_RIDELINK}<h3>Suggest a change</h3>
 <ul>
-<li>Press and hold a road (or right-click it), then <strong>Suggest a change…</strong>: a road's
+<li>Press and hold a road (or right-click it), then <strong>More</strong> and what to suggest: a road's
 traffic stress, a junction, or a hazard on a Mass Ride. <strong>The road at the map's center</strong>
 in Reports does the same without the map.</li>
 <li>Nothing changes until an admin reviews it. Admins work through suggestions, closures and hazards in
@@ -1384,7 +1386,7 @@ in Reports does the same without the map.</li>
 <ul>
 <li>During a ride, the <strong>311</strong> button shows all six problems at once: Pothole, Downed tree,
 Vehicle parked in a bike lane, Roadway or bikeway obstructed, Streetlight out and Something else. One tap
-logs it where you are, with no note to type. In Plan, the map's right-click or long-press menu has
+logs it where you are, with no note to type. In Plan, right-click or long-press a road, then <strong>More</strong> and
 <strong>Log for 311</strong>.</li>
 <li>The log is a checklist in Reports, grouped by the 311 website for each place (DC 311 {c("dc311")},
 Montgomery County, Prince George's County, Baltimore and others). Report each one there, then check it

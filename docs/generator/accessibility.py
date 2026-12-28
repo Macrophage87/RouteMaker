@@ -115,7 +115,7 @@ Atkinson Hyperlegible lacks some of their letters, and the other scripts (Arabic
 the device's fonts for their letters. Street names sit on a white outline (a dark one on the dark map) so they stay readable over the colored
 lines.</li>
 <li><strong>Text size.</strong> Panels follow your browser's or phone's zoom. During a ride, the
-<strong>Large text</strong> button (Text) makes the next turn as big as it fits on the top half of the
+<strong>Large text</strong> button (More, then Text) makes the next turn as big as it fits on the top half of the
 screen, with no ride text under 16 pt.</li>
 <li><strong>Light and dark colors</strong> follow the sun unless you choose otherwise: light by day and dark
 from sunset to sunrise, the map included, which can save battery (below). Settings, Display, Colors can
@@ -370,7 +370,7 @@ hears it, such as "Runs north to south."</li>
 </ul>
 <h3>The ride screen</h3>
 <ul>
-<li>The <strong>Large text</strong> button (T on a keyboard, in the ride panel) turns large text on and off; a screen
+<li>The <strong>Large text</strong> button (T on a keyboard, or More, then Text) turns large text on and off; a screen
 reader hears whether it is pressed, and each press says "Large text on" or "off".</li>
 <li>With <strong>Say cues with</strong> set to <strong>My screen reader</strong>, the map is hidden from
 the screen reader during a ride, so swiping goes from the next turn straight to the ride's buttons.</li>
@@ -429,7 +429,7 @@ words do not fit on one line, they get up to a fifth smaller to stay on one line
 that they go onto two lines inside each button at full size; where a single word is still too wide, the words get
 smaller, to half size at most; only where even that does not fit does End ride take a line of its own, the rest under it, at
 full size. Off the route, <strong>Reroute</strong> and <strong>Keep going</strong> sit just under them, at the
-same full size. The round buttons down the right edge have a word under each (Locate, Text, Share live, Dock on a bikeshare ride, Detour, 311, More, and Everyone above Locate while other riders' dots are on the map, shown pressed while its view is on) unless Icons only on ride buttons is on, and a
+same full size. The round buttons down the right edge have a word under each (Locate, Share live while the ride is shared, Dock on a bikeshare ride, Detour, 311, More, and Everyone above Locate while other riders' dots are on the map, shown pressed while its view is on) unless Icons only on ride buttons is on, and a
 screen reader hears each by its full name, such as "Go round: road closed ahead".</li>
 <li>When a ride ends, "Ride ended." is said and the focus goes to <strong>Done</strong>; the figures
 follow on the <strong>ride summary</strong> card. The elevation chart and the stress bar, under <strong>Details</strong>, each have a text

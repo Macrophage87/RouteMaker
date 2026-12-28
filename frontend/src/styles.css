@@ -2332,6 +2332,10 @@ dialog.go-spot {
   background: var(--bg-soft);
 }
 
+.road-info-more-list {
+  margin-top: 8px;
+}
+
 /* The stress editor (StressEditor.tsx), in the road panel in place of the action row: one
    column, controls at least 44px tall, nothing that scrolls sideways at 375px. */
 .stress-editor h3 {
@@ -2719,11 +2723,6 @@ dialog.go-spot {
   margin: 10px 0 0;
 }
 
-.road-info-credit-short {
-  margin: 8px 0 0;
-  font-size: 0.8125rem;
-}
-
 .road-info-body a {
   color: var(--accent);
   text-decoration: underline;
@@ -2853,6 +2852,11 @@ ul.station-links {
   list-style: none;
   margin: 6px 0 0;
   padding: 0;
+}
+.junction-card-more > summary {
+  min-height: 44px;
+  padding: 12px 0;
+  cursor: pointer;
 }
 /* A movement to a row: its name, its level, its wait. */
 .junction-card-moves li {
@@ -5554,6 +5558,15 @@ dialog.plan-ride-settings h2:focus {
 }
 .ride-settings-dialog .contrast-row .switch {
   width: 100%;
+}
+.ride-settings-dialog .ride-topo {
+  margin-bottom: 8px;
+}
+.ride-settings-dialog .ride-topo .switch {
+  min-height: 44px;
+}
+.ride-settings-dialog .ride-topo .hint {
+  margin: 4px 0 0;
 }
 
 /* Larger than the panel's buttons, at every text size (the owner, 2026-10-20: "End ride and road closed could have larger font in general"). */
@@ -8437,7 +8450,8 @@ details.fold > summary .icon {
   white-space: nowrap;
 }
 
-/* Short of room, each button a pill: its icon, then its word, 44 px high, right-aligned in the column. */
+/* Short of room, and always in More (a column short enough to leave the next stop in view), each button a pill: its icon, then its word, 44 px high, right-aligned in the column. */
+.ride .ride-more-bubbles .ride-round,
 .ride .ride-rail-pill .ride-round,
 .ride .ride-rail-pill .ride-311-button {
   width: auto;
@@ -8451,6 +8465,7 @@ details.fold > summary .icon {
   border-radius: 22px;
 }
 
+.ride .ride-more-bubbles .ride-word,
 .ride .ride-rail-pill .ride-word {
   position: static;
   transform: none;
@@ -8474,14 +8489,9 @@ details.fold > summary .icon {
 
 .ride-rail-icons .ride-more-bubbles {
   right: calc(100% + 12px);
-  gap: 12px;
 }
 
-.ride-rail-icons.ride-rail-pill .ride-more-bubbles {
-  right: calc(100% + 8px);
-  gap: 6px;
-}
-
+.ride .ride-rail-icons .ride-more-bubbles .ride-round,
 .ride .ride-rail-icons.ride-rail-pill .ride-round,
 .ride .ride-rail-icons.ride-rail-pill .ride-311-button {
   width: 44px;
@@ -8514,15 +8524,13 @@ details.fold > summary .icon {
   bottom: 0;
   display: flex;
   flex-direction: column-reverse;
-  align-items: center;
-  gap: 24px;
+  align-items: flex-end;
+  gap: 6px;
   width: max-content;
 }
 
 .ride-rail-pill .ride-more-bubbles {
   right: calc(100% + 10px);
-  align-items: flex-end;
-  gap: 6px;
 }
 
 .ride-more-bubbles[hidden] {
@@ -8857,8 +8865,7 @@ details.fold > summary .icon {
   margin: 0 0 6px;
 }
 
-/* The road panel's "Suggest a change…": the ways to suggest, shown under it. */
-.road-info-suggest[hidden],
+/* The road panel's six 311 problems, shown under Log for 311. */
 .road-info-311[hidden] {
   display: none;
 }
@@ -10401,6 +10408,12 @@ details.fold > summary .icon {
   padding-top: 8px;
   border-top: 1px solid var(--swatch-border);
 }
+/* A park notice in a list: its title, opening its text. */
+.closure-card-list summary {
+  min-height: 44px;
+  padding: 10px 0;
+  cursor: pointer;
+}
 .closure-notices-heading {
   font-size: 1rem;
   margin: 12px 0 4px;
@@ -10449,6 +10462,15 @@ summary.closure-notices-heading {
   justify-content: center;
   min-width: 44px;
   padding: 0 4px;
+}
+/* A bikeshare's app (app/bikeshareCard.ts): a link drawn as the primary button. */
+.place-card-actions a.card-button {
+  padding: 0 14px;
+  border-radius: 8px;
+  background: var(--accent);
+  color: var(--accent-text);
+  font-weight: 700;
+  text-decoration: none;
 }
 .bikeshare-operator .toggle {
   display: flex;

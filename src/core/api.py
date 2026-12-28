@@ -6369,6 +6369,15 @@ class DocksOut(Schema):
     credit: list[str] = Field(description="The plain source citations of what is in the view.")
 
 
+def _operators_asked(text: str) -> list[micromobility.Operator]:
+    """The operators of a comma-separated list, each once; ValueError on one we don't know."""
+    wanted = list(dict.fromkeys(w.strip() for w in text.split(",") if w.strip()))
+    unknown = [w for w in wanted if w not in micromobility.BY_ID]
+    if unknown:
+        raise ValueError(f"unknown operator: {', '.join(unknown)}")
+    return [micromobility.BY_ID[w] for w in wanted]
+
+
 @api.get(
     "/bikeshare/docks",
     response={200: DocksOut, 400: ErrorOut, 429: ErrorOut, 500: ErrorOut},
@@ -6381,16 +6390,16 @@ def bikeshare_docks(request, params: Query[DocksIn], response: HttpResponse):
         box = micromobility.parse_bbox(params.bbox)
     except ValueError as error:
         return Status(400, {"error": str(error)})
-    wanted = [w.strip() for w in params.operators.split(",") if w.strip()]
-    unknown = [w for w in wanted if w not in micromobility.BY_ID]
-    if unknown:
-        return Status(400, {"error": f"unknown operator: {', '.join(unknown)}"})
+    try:
+        wanted = _operators_asked(params.operators)
+    except ValueError as error:
+        return Status(400, {"error": str(error)})
     docks: list[dict] = []
     free: list[dict] = []
     credit: list[str] = []
     availability = "unavailable"
     as_of: float | None = None
-    for operator in (micromobility.BY_ID[w] for w in dict.fromkeys(wanted)):
+    for operator in wanted:
         if not micromobility.offered(operator) or not micromobility.serves(operator, box):
             continue
         client = micromobility.client_for(operator)
@@ -6445,6 +6454,73 @@ def bikeshare_docks(request, params: Query[DocksIn], response: HttpResponse):
             "credit": credit,
         },
     )
+
+
+class SystemsIn(Schema):
+    bbox: str = Field(
+        max_length=120, description="The map's view, of any size: west,south,east,north."
+    )
+    operators: str = Field(
+        default=",".join(o.id for o in micromobility.OPERATORS if o.on_by_default),
+        max_length=400,
+        description="Comma-separated operator ids, as GET /api/bikeshare/docks takes them.",
+    )
+
+
+class SystemOut(Schema):
+    operator: str
+    name: str
+    lon: float = Field(description="Where to name it: the middle of its docks, in the view.")
+    lat: float
+    stations: int = Field(description="Its stations, in the view or not.")
+    bikes: int | None = Field(
+        description="Bikes at its stations that can be taken now; null when unknown."
+    )
+    counts: Literal["live", "stale", "none", "out"] = Field(
+        description="Its bike counts: live, old, never published to us, or not to be had now."
+    )
+    closed: bool = Field(description="Closed for the winter (its months are our default).")
+
+
+class SystemsOut(Schema):
+    systems: list[SystemOut]
+
+
+@api.get(
+    "/bikeshare/systems",
+    response={200: SystemsOut, 400: ErrorOut, 429: ErrorOut, 500: ErrorOut},
+    summary="The bikeshare systems in a zoomed-out map view: stations, and bikes now",
+)
+@decorate_view(ratelimit.rate_limited(ratelimit.BIKESHARE_DOCKS), errors_as_json)
+def bikeshare_systems(request, params: Query[SystemsIn], response: HttpResponse):
+    response["Cache-Control"] = "no-store"
+    try:
+        box = micromobility.parse_bbox(params.bbox, any_size=True)
+        wanted = _operators_asked(params.operators)
+    except ValueError as error:
+        return Status(400, {"error": str(error)})
+    systems: list[dict] = []
+    for operator in wanted:
+        closed = micromobility.named(operator)
+        if closed is None or not micromobility.serves(operator, box):
+            continue
+        client = micromobility.client_for(operator)
+        if client is None or not operator.docked:
+            continue
+        try:
+            found = micromobility.system_in(client.snapshot(), box)
+        except gbfs.Unavailable:
+            continue
+        if found is not None:
+            systems.append(
+                {
+                    "operator": operator.id,
+                    "name": operator.name,
+                    **dataclasses.asdict(found),
+                    "closed": closed,
+                }
+            )
+    return Status(200, {"systems": systems})
 
 
 # --- Short map links (v0.7.0, "Open shared locations in RouteMaker"; core.share_links) -------
@@ -6641,6 +6717,9 @@ LATER_NOT_PLANNED = (
 # A transit plan's candidate legs are routed only this long after the request arrived; the rest
 # of the request's budget is the answer's own line (routing.plan).
 TRANSIT_CANDIDATES_S = 12
+# The trips planned in turn, at most, where one timed as routed is no longer the best. Our default
+# (unmeasured): each is one or two routed rides, inside the plan's own budget.
+BEST_LEFT_PASSES = 3
 
 # Said when the router did not draw the answer's line in time.
 UNROUTED_NOTE = (
@@ -6756,9 +6835,13 @@ def _walked_line(
         if turns != leg.turns:
             plan = _with_leg(plan, plan.ride, dataclasses.replace(leg, turns=turns))
         if seconds != leg.seconds:
-            timed = transit.with_rides(plan, {plan.ride: seconds})
+            # As walked it may no longer be the best (2026-12-27: a 43 min trip was kept above
+            # two of 27); the rider's own pick stays.
+            timed = transit.with_rides(
+                plan, {plan.ride: seconds}, keep=plan.picked or plan.option.hop
+            )
             if timed.option.key != plan.option.key:
-                # Its departure can no longer be caught, and the trip went: the best left.
+                # Its departure can no longer be caught, or another is now better: the best left.
                 plan = timed
                 if timed.option.walk or timed.legs[timed.ride].mode in (transit.WALK, transit.TAKE):
                     continue  # its own line walked, the same way
@@ -7089,8 +7172,29 @@ def _transit_body(body: RouteIn, started: float | None) -> dict:
             logger.warning("bikeshare feeds unavailable for a parked bike's trip: %s", error)
             return None
 
+    def own_bike_kmh() -> float:
+        options = presets.costing(body.preset, assist=motor)["bicycle"]
+        return presets.rider_speed(body.preset, body.cycling_speed_kmh) or options.get(
+            "cycling_speed",
+            presets.VALHALLA_DEFAULT_SPEED_KMH[options.get("bicycle_type", "Hybrid")],
+        )
+
+    def for_bikes(schedule: transit.Schedule, at: datetime) -> transit.Schedule:
+        """The schedule an own bike is planned on: a station whose elevators are all out is ranked
+        15 min down for it, so the next one over usually wins (Stephen, 2026-10-21). Those out
+        now, for a trip leaving while they are out (`transit_live.holding`)."""
+        blocked = transit_live.blocked_stations(live, transit.moment_of(at))
+        return transit.with_elevators_out(
+            schedule, [(station.lon, station.lat) for station in blocked]
+        )
+
     def search(
-        a: list[float], b: list[float], at: datetime, services=services, schedule=schedule
+        a: list[float],
+        b: list[float],
+        at: datetime,
+        services=services,
+        schedule=schedule,
+        asked: str | None = None,
     ) -> transit.Plan:
         if body.preset == presets.WALK:
             plan = transit.plan_walk(schedule, a, b, at, services)
@@ -7107,35 +7211,24 @@ def _transit_body(body: RouteIn, started: float | None) -> dict:
                 hop=body.novice_hop,
                 party=body.party or 1,
                 bike=bike,
+                asked=asked,
             )
             if share_note is not None:
                 plan.notes.insert(0, share_note)
         else:
-            options = presets.costing(body.preset, assist=motor)["bicycle"]
-            speed = presets.rider_speed(body.preset, body.cycling_speed_kmh) or options.get(
-                "cycling_speed",
-                presets.VALHALLA_DEFAULT_SPEED_KMH[options.get("bicycle_type", "Hybrid")],
-            )
-            # A station whose elevators are all out is ranked 15 min down for the bike, so the
-            # next one over usually wins (Stephen, 2026-10-21).
-            # Those out now, for a trip leaving while they are out (`transit_live.holding`).
-            blocked = transit_live.blocked_stations(live, transit.moment_of(at))
-            bike_schedule = transit.with_elevators_out(
-                schedule,
-                [(station.lon, station.lat) for station in blocked],
-            )
             # Never parked on a trip with stops: a round trip would end at home without the bike,
             # and such a trip has no other option to choose (`transit.joined`).
             plan = transit.plan_bike(
-                bike_schedule,
+                for_bikes(schedule, at),
                 a,
                 b,
                 at,
                 services,
-                speed,
+                own_bike_kmh(),
                 hop=body.novice_hop,
                 docks=docks,
                 park=len(body.points) == 2 and not body.keep_bike,
+                asked=asked,
             )
         return plan
 
@@ -7184,7 +7277,7 @@ def _transit_body(body: RouteIn, started: float | None) -> dict:
     asked_key = body.transit_option
     if asked_key is not None and len(body.points) > 2:
         asked_key = asked_key.split(transit.STOPS_KEY_SEP)[0]
-    found = chosen(search(start, end, when), asked_key)
+    found = chosen(search(start, end, when, asked=asked_key), asked_key)
 
     def with_later_legs(plan: transit.Plan) -> transit.Plan:
         """Stops (Stephen, 2026-11-03: "Each stop starts a new trip"): each leg after the first
@@ -7219,12 +7312,16 @@ def _transit_body(body: RouteIn, started: float | None) -> dict:
     # The chosen trip's Metrobus steps' next buses (core.wmata_bus, v0.9.0), asked now, beside
     # the routing, so the answer waits for them little if at all.
     bus_ask = _ask_buses(found)
+
     # The trip's other walks and rides are routed for the map in what is left of the budget.
-    draw = transit.RoutingServices(
-        min(
+    def draw_until() -> float:
+        return min(
             started + routing.PLAN_BUDGET_S - routing.ANSWER_RESERVE_S,
             routing.clock() + transit.DRAW_BUDGET_S,
-        ),
+        )
+
+    draw = transit.RoutingServices(
+        draw_until(),
         leg_preset,
         max_calls=transit.MAX_DRAW_CALLS,
         per_call_s=transit.DRAW_CALL_S,
@@ -7246,11 +7343,16 @@ def _transit_body(body: RouteIn, started: float | None) -> dict:
         plan = with_later_legs(plan)
         buses = _buses_for(plan, bus_ask)
         plan = transit_live.with_live_buses(plan, buses)
+        # Its time starts now: spent on the other trips routed since, it left the walks undrawn, and
+        # a bus the walk misses was promised.
+        draw.until = draw_until()
         again = transit.drawn(plan, draw, skip=lines)
         if again.option.key != plan.option.key:
             # A walk drawn for the map, timed as walked, can no longer catch its departure, and
             # the trip went (transit.drawn; hunt 4, X4-1): the best left is planned, its own line
-            # routed or walked, and drawn in turn. Each pass drops one trip, so this ends.
+            # routed or walked, and drawn in turn. Each pass drops one trip, so this ends; it is
+            # not to be answered with again (`best_routed`).
+            done[:] = [trip for trip in done if trip[1].option.key != plan.option.key]
             return answered(*best_left(again))
         plan = again
         # An own e-bike taken aboard is flagged where the system bans or limits them.
@@ -7270,8 +7372,14 @@ def _transit_body(body: RouteIn, started: float | None) -> dict:
                 notes.append(text)
         return answer
 
+    routed_lines: dict[tuple, dict] = {}
+
     def line(points: list[list[float]]) -> dict | None:
-        """The answer's line routed, or None when the router did not answer in time."""
+        """The answer's line routed, or None when the router did not answer in time. Asked once:
+        the trip planned in another's place often has the same ride."""
+        ends = tuple(tuple(p) for p in points)
+        if ends in routed_lines:
+            return routed_lines[ends]
         try:
             answered = routing.plan(
                 points, leg_preset, long_ride=False, started=started, dials=dials
@@ -7281,6 +7389,7 @@ def _transit_body(body: RouteIn, started: float | None) -> dict:
             answered["novice"] = None
             # Novice prices its bike leg without a motor: the bike ridden still has one.
             answered["dials"]["assist"] = motor
+            routed_lines[ends] = answered
             return answered
         except (routing.RouterUnavailable, routing.DeadlineExceeded) as error:
             logger.warning("transit plan: the answer's line was not routed: %s", error)
@@ -7300,12 +7409,115 @@ def _transit_body(body: RouteIn, started: float | None) -> dict:
             return best_left(plan)
         return answer, plan, {}
 
-    def best_left(timed: transit.Plan) -> tuple[dict, transit.Plan, dict[int, dict]]:
+    # Each trip routed for this answer and still caught, as (answer, plan, lines).
+    done: list[tuple[dict, transit.Plan, dict[int, dict]]] = []
+
+    def settled(
+        plan: transit.Plan,
+        answer: dict,
+        lines: dict[int, dict],
+        timed: bool,
+        keep: bool = False,
+        passes: int = BEST_LEFT_PASSES,
+    ) -> tuple[dict, transit.Plan, dict[int, dict]]:
+        """The chosen trip with its rides timed as routed: the later rides' `lines`, and the route
+        line's own `answer` (`timed`: it is a ride of the trip). The waits for infrequent
+        departures are worked out again (transit.with_rides). Unless the rider picked the trip
+        (`keep`), it is got off at a stop its ride passes where that is quicker
+        (transit.at_passed_stops), and where another trip is now the best, that one is planned, up
+        to `passes` in all: kept at its straight line's time, one was promised in 58 min and
+        ridden in 85 (2026-12-27). After the last, the best of those routed is the answer."""
+        rides = {**lines, plan.ride: answer} if timed else dict(lines)
+        if not rides:
+            return answer, plan, lines
+        seconds = {index: float(a["duration_s"]) for index, a in rides.items()}
+        # Their busy metres too, from the answers' own stress breakdowns, as the options say.
+        busy = {index: _busy_m(a) for index, a in rides.items()}
+        busy = {index: m for index, m in busy.items() if m is not None}
+        try:
+            stayed = transit.with_rides(plan, seconds, busy, keep=True)
+        except transit.NoTransit:
+            # The only trip left cannot be caught after all: one routed before it can.
+            if not done:
+                raise
+            return best_routed(dataclasses.replace(plan, options=[], chosen=0))
+        if stayed.option.key != plan.option.key:
+            # Its departure cannot be caught after all, and it was left out: one trip fewer.
+            return best_left(stayed, passes)
+        done.append((answer, stayed, lines))
+        if keep:
+            # A trip with stops lists no others (`transit.joined`).
+            return answer, others_timed(stayed) if len(body.points) == 2 else stayed, lines
+        best = stayed
+        if passes > 1:
+            own = body.preset == presets.BIKE_TRANSIT
+            best = transit.at_passed_stops(
+                stayed,
+                for_bikes(schedule, when) if own else schedule,
+                start,
+                end,
+                {
+                    index: a.get("geometry", {}).get("coordinates") or []
+                    for index, a in rides.items()
+                },
+                own_bike_kmh() if own else transit.BIKESHARE_SPEED_KMH,
+                None if own else share_snapshot,
+                body.party or 1,
+                bike,
+                ready=trains_running,
+            )
+        best = dataclasses.replace(best, chosen=0)
+        if best.option.key == stayed.option.key:
+            return answer, best, lines
+        return best_left(best, passes - 1) if passes > 1 else best_routed(best)
+
+    def others_timed(kept: transit.Plan) -> transit.Plan:
+        """The trip the rider picked, still chosen, with the trips listed above it timed as routed
+        too, as many as are tried when none is picked. Left at their straight lines' times, one
+        already found to take 85 min was offered again at 58, above the 64 picked (2026-12-27)."""
+        plan, tried = kept, {kept.option.key}
+        for _ in range(BEST_LEFT_PASSES - 1):
+            top = dataclasses.replace(plan, chosen=0, picked=False)
+            if top.option.key in tried:
+                break
+            tried.add(top.option.key)
+            try:
+                _, timed, _ = best_left(top, passes=1)
+            except transit.NoTransit:
+                break
+            others = [o for o in timed.options if o.key != kept.option.key]
+            options = transit.in_order([*others, kept.option])
+            chosen = next(i for i, o in enumerate(options) if o.key == kept.option.key)
+            plan = dataclasses.replace(kept, options=options, chosen=chosen, missed=timed.missed)
+        return plan
+
+    def best_routed(plan: transit.Plan) -> tuple[dict, transit.Plan, dict[int, dict]]:
+        """The best of the trips already routed (`done`), chosen in `plan`."""
+        answer, was, lines = min(done, key=lambda trip: transit.rank_key(trip[1].option))
+        options = [o for o in plan.options if o.key != was.option.key] + [was.option]
+        options = transit.in_order(options)
+        chosen = next(i for i, o in enumerate(options) if o.key == was.option.key)
+        return answer, dataclasses.replace(plan, options=options, chosen=chosen), lines
+
+    def trains_running(plan: transit.Plan) -> transit.Plan:
+        """`plan`'s trips on the live trains, less those through a station closed to them."""
+        plan = transit_live.with_live_trains(plan, live)
+        now = transit_live.holding(live, plan.moment)
+        if now is None or plan.mode != presets.BIKE_TRANSIT:
+            return plan
+        open_ones = [o for o in plan.options if not transit_live.closed_on(o, now)]
+        return dataclasses.replace(plan, options=open_ones, chosen=0)
+
+    def best_left(
+        timed: transit.Plan, passes: int = BEST_LEFT_PASSES
+    ) -> tuple[dict, transit.Plan, dict[int, dict]]:
         """The trip planned in place of the chosen one: its departure cannot be caught after
         all and it was left out, or as routed it is no longer the best. Its own line is routed
-        (or drawn start to end, or walked), and its later rides routed for their colours. Their
-        times stay the plan's own: timing them again could drop this option too (a walked line
-        that does is replaced in turn, `walked`)."""
+        (or drawn start to end, or walked), and its later rides routed for their colours, and
+        it is timed by them in turn (`settled`). Where the router has no time left for it, the best
+        trip already routed is given back."""
+        if any(trip[1].option.key == timed.option.key for trip in done):
+            return best_routed(timed)
         leg = timed.legs[timed.ride]
         if timed.option.walk:
             return walked(timed)
@@ -7335,8 +7547,13 @@ def _transit_body(body: RouteIn, started: float | None) -> dict:
                 if isinstance(pending, Future):
                     pending.cancel()
         if answer is None:
+            if done:
+                return best_routed(timed)
             answer, timed = unrouted(points, timed)
-        return answer, timed, lines
+            return answer, timed, lines
+        # A ride drawn start to end in place of one of a few yards times nothing.
+        own_line = not again_whole or timed.option.direct
+        return settled(timed, answer, lines, own_line, passes=passes)
 
     if found.option.walk:
         return answered(*walked(found))
@@ -7380,26 +7597,11 @@ def _transit_body(body: RouteIn, started: float | None) -> dict:
         if answer is None:
             answer, found = unrouted([ride_from, ride_to], found)
             retime = False
-        # Each routed ride's own time (the later rides' too); the waits for infrequent
-        # departures are worked out again from them (transit.with_rides).
-        routed = {index: float(a["duration_s"]) for index, a in lines.items()}
-        if retime:
-            routed[found.ride] = float(answer["duration_s"])
-        # Their busy metres too, from the answers' own stress breakdowns, as the options say.
-        busy = {index: _busy_m(a) for index, a in lines.items()}
-        if retime:
-            busy[found.ride] = _busy_m(answer)
-        busy = {index: m for index, m in busy.items() if m is not None}
         # The rider's own pick stays chosen; otherwise the best once routed is (Stephen,
         # 2026-10-21: a trip that came out at 34 min stayed chosen above riding at 31). Novice
         # and Nervous's hop, chosen because the rider asked to skip the busy stretch, stays too.
         keep = (body.transit_option is not None and found.asked is None) or found.option.hop
-        timed = transit.with_rides(found, routed, busy, keep=keep) if routed else found
-        if timed.option.key != found.option.key:
-            # The chosen trip's departure cannot be caught after all and it was left out, or
-            # as routed it is no longer the best: the best left is planned (`best_left`).
-            answer, timed, lines = best_left(timed)
-        found = timed
+        answer, found, lines = settled(found, answer, lines, retime, keep)
     finally:
         # A later ride not started yet is not asked; one still running past its wait is left
         # to its own deadline, not waited for.
@@ -7971,6 +8173,13 @@ class MapStopOut(Schema):
         default=False,
         description="A ferry dock, shown from a station's zooms; no other stop has it.",
     )
+    street: bool = Field(
+        default=False,
+        description=(
+            "A rail stop of lines that stop every few blocks, as a trolley's: the map shows it only"
+            " closer in than a station. No other stop has it."
+        ),
+    )
 
 
 class TransitStopsOut(Schema):
@@ -8021,6 +8230,7 @@ def transit_stops(request, params: Query[TransitStopsIn], response: HttpResponse
                 "rule": stop.rule or None,
                 "commuter": stop.commuter,
                 **({"ferry": True} if stop.ferry else {}),
+                **({"street": True} if stop.street else {}),
             }
             for stop in found
         ],

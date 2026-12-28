@@ -1270,7 +1270,8 @@ if (mine(3)) {
   const ax = await axNode(p, "#mtb-trails-switch");
   check("mtb layer: a Mass Ride has the same switch", ax?.role === "switch" && ax?.name === "Mountain-bike trails", JSON.stringify(ax));
   await p.eval("document.querySelector('#mtb-trails-switch').click(); true");
-  await sleep(200);
+  // Waited for: the Mass Ride key shows once the first stress tile is in, late on a busy CI machine (2026-12-27).
+  await p.waitFor("!!document.querySelector('#sheet-layers .mass-legend') && !!document.querySelector('#sheet-layers .legend-mtb .legend li.mtb-trail')", 15000);
   const row = await p.eval("(() => { const e = document.querySelector('#sheet-layers .mass-legend') && document.querySelector('#sheet-layers .legend-mtb .legend li.mtb-trail'); return e ? e.textContent : null; })()");
   check("mtb layer: with it on, the Mass Ride legend has the trail's row in words", !!row && row.startsWith("UnratedBrown ring. Off-road ride types."), JSON.stringify(row));
   // 456: and a row a level, its number and colour in words.
@@ -2374,6 +2375,11 @@ const bareSpot = (p) =>
       const x = Math.round(r.left + r.width * fx), y = Math.round(r.top + r.height * fy);
       if (document.elementFromPoint(x, y) === c) return [x, y]; }
     return null; })()`);
+// The road panel's More (the owner, 2026-12-27): everything but the facts and Start, End and Stop is behind it.
+const openMore = async (p) => {
+  await p.eval("(() => { const m = document.querySelector('dialog.road-info .road-info-more-button'); if (m && m.getAttribute('aria-expanded') !== 'true') m.click(); return true; })()");
+  await sleep(150);
+};
 const infoOpen = "!!document.querySelector('dialog.road-info[open]') && /Connecticut Avenue Northwest/.test(document.querySelector('dialog.road-info h2')?.textContent ?? '')";
 /**
  * The road panel's close, waited on rather than slept past: the dialog's `close` event is a queued
@@ -2437,7 +2443,7 @@ async function saidInDialog(p, text) {
   }
   return { found: false, hits: hits.length };
 }
-if (mine(34)) {
+if (mine(35)) {
   const p = await open({ route: S_DEFAULT, hash: hashFor("default", 70) });
   const at = await bareSpot(p);
   await p.s("Input.dispatchMouseEvent", { type: "mouseMoved", x: at[0], y: at[1] });
@@ -2499,7 +2505,7 @@ if (mine(34)) {
   check("road panel: Street View is Google's public link for the point on the road the panel describes (441o), in a new tab, with no opener or referrer, its privacy note its description",
     sv.href === "https://www.google.com/maps/@?api=1&map_action=pano&viewpoint=38.910000,-77.040000" && sv.target === "_blank" && /noopener/.test(sv.rel) && /noreferrer/.test(sv.rel) &&
       sv.note === "Opens in a new tab. Google gets this spot only if you open it.", JSON.stringify(sv));
-  check("road panel: the bottom row is Street View then Edit in OSM (no Change LTS before the editor exists); Edit in OSM opens the way in OpenStreetMap's editor, with its note",
+  check("road panel: More holds Street View then Edit in OSM (no Change LTS before the editor exists); Edit in OSM opens the way in OpenStreetMap's editor, with its note",
     JSON.stringify(row.names) === JSON.stringify(["Street View", "Edit in OSM"]) && row.last === "road-info-actions" &&
       row.osm.href === "https://www.openstreetmap.org/edit?way=101" && row.osm.target === "_blank" && /noopener/.test(row.osm.rel) && /noreferrer/.test(row.osm.rel) &&
       row.osm.note === "Needs an OpenStreetMap account. Don't copy from Google Street View.", JSON.stringify(row));
@@ -2520,9 +2526,13 @@ if (mine(34)) {
   await p.eval("document.querySelector('dialog.road-info h2').focus(); true");
   await p.tab(true);
   const backwards = await p.eval("({ inside: !!document.activeElement?.closest('dialog.road-info'), text: document.activeElement?.textContent ?? '' })");
-  // Signed out, the row ends with the short form's Suggest a change, after Edit in OSM (b67278b5, "Signed-out LTS
-  // suggestions: a short form").
-  check("road panel: Shift+Tab from the heading goes round to the dialog's last control, Log for 311 (its list of problems hidden)", backwards.inside && backwards.text === "Log for 311", JSON.stringify(backwards));
+  check("road panel: Shift+Tab from the heading goes round to the dialog's last control, More (what it holds hidden)", backwards.inside && backwards.text === "More", JSON.stringify(backwards));
+  const moreBefore = await p.eval("(() => { const m = document.activeElement; return { expanded: m.getAttribute('aria-expanded'), hidden: document.getElementById(m.getAttribute('aria-controls'))?.hidden, tall: Math.round(m.getBoundingClientRect().height) }; })()");
+  await p.enter();
+  await sleep(150);
+  const moreAfter = await p.eval("(() => { const m = document.querySelector('dialog.road-info .road-info-more-button'); return { expanded: m.getAttribute('aria-expanded'), hidden: document.getElementById(m.getAttribute('aria-controls'))?.hidden, focus: document.activeElement === m }; })()");
+  check("road panel: More is a disclosure (aria-expanded, 44 px), closed until pressed, then shown with the focus kept on it",
+    moreBefore.expanded === "false" && moreBefore.hidden === true && moreBefore.tall >= 44 && moreAfter.expanded === "true" && moreAfter.hidden === false && moreAfter.focus, JSON.stringify({ moreBefore, moreAfter }));
   // Log for 311 in the road panel (Stephen, 2026-10-20: "It should be on the right click panel"): the button shows its
   // six problems under the row; a pick logs one at the road's nearest point, says so on screen, and the list hides
   // with the focus back on the button.
@@ -2694,10 +2704,10 @@ if (mine(34)) {
     const after = (a, b) => !!(a && b && (a.compareDocumentPosition(b) & Node.DOCUMENT_POSITION_FOLLOWING));
     return { tags: [...(ul?.querySelectorAll('li > *') ?? [])].map((b) => b.tagName + ':' + b.textContent + ':' + (b.getAttribute('aria-disabled') ?? '')),
       underHeading: after(d.querySelector('h2'), ul) && after(ul, d.querySelector('ul.road-info-summary')), pins: document.querySelectorAll('.pin').length }; })()`);
-  // Add note in Plan with route notes (#1154). Set as Home left the road panel in #1258 (the owner, 2026-11-13); Home is set
+  // Add note is behind More (2026-12-27). Set as Home left the road panel in #1258 (the owner, 2026-11-13); Home is set
   // from the Home sheet's search, the map or Settings (App.tsx).
-  check("road panel: under the heading, Set as start, Set as end, Add as stop and Add note are real buttons, available on a two-point plan",
-    topAsk.opened && JSON.stringify(top.tags) === JSON.stringify(["BUTTON:Set as start:", "BUTTON:Set as end:", "BUTTON:Add as stop:", "BUTTON:Add note:"]) && top.underHeading,
+  check("road panel: under the heading, Set as start, Set as end and Add as stop are the only buttons, available on a two-point plan",
+    topAsk.opened && JSON.stringify(top.tags) === JSON.stringify(["BUTTON:Set as start:", "BUTTON:Set as end:", "BUTTON:Add as stop:"]) && top.underHeading,
     JSON.stringify({ ...top, ...topAsk, now: topAsk.opened ? undefined : await infoNow(p) }));
   await p.eval("[...document.querySelectorAll('dialog.road-info .road-info-place button')].find((b) => b.textContent === 'Add as stop')?.focus(); true");
   await armInfoClose(p);
@@ -2745,8 +2755,8 @@ if (mine(34)) {
   check("road panel: on an empty plan Set as end is unavailable, its reason its description, and pressing it does nothing",
     endAsk.opened && end.text === "Set as end" && end.disabled === "true" && endAx?.description === "Set a start first." && end.open && end.focus && end.pins === 0,
     JSON.stringify({ end, endAx, ...endAsk, now: endAsk.opened ? undefined : await infoNow(p) }));
-  check("road panel: the reasons line names each button with its reason, so browse mode does not read the same reason twice (N1)",
-    end.why === "Set as end: Set a start first. Add as stop: Set a start first.", end.why);
+  check("road panel: the reason two buttons share is said once, so browse mode does not read it twice (N1)",
+    end.why === "Set a start first.", end.why);
   await armInfoClose(p);
   await p.escape();
   await infoClosed(p, "true");
@@ -2819,9 +2829,9 @@ if (mine(4)) {
   // The owner's "I have to scroll": on a phone the common case fits, the action row on screen, nothing to scroll.
   const fit = await p.eval(`(() => { const d = document.querySelector('dialog.road-info'); const r = d.getBoundingClientRect();
     const row = d.querySelector('.road-info-actions')?.getBoundingClientRect();
-    const big = [...d.querySelectorAll('a.road-info-button, .road-info-place button')].every((a) => a.getBoundingClientRect().height >= 44);
+    const big = [...d.querySelectorAll('.road-info-more-button, .road-info-place button')].every((a) => a.getBoundingClientRect().height >= 44);
     return { scroll: d.scrollHeight - d.clientHeight, top: Math.round(r.top), bottom: Math.round(r.bottom), rowBottom: Math.round(row?.bottom ?? 9999), vh: innerHeight, big }; })()`);
-  check("road panel: on a phone the compact panel fits the screen without scrolling, the top and bottom rows' buttons 44px tall",
+  check("road panel: on a phone the compact panel fits the screen without scrolling, the top row's buttons and More 44px tall",
     fit.scroll <= 1 && fit.top >= 0 && fit.bottom <= fit.vh && fit.rowBottom <= fit.vh && fit.big, JSON.stringify(fit));
   await p.shot(`${SHOTS}/road-info_phone.png`);
   // Closed after a long press, the focus goes to the map, not the page (the a11y review's N6).
@@ -2857,12 +2867,13 @@ if (mine(1)) {
 if (mine(13)) {
   const p = await open({ route: S_DEFAULT, hash: hashFor("default", 70), admin: true });
   const opened = await panelByKey(p);
-  await p.waitFor("[...document.querySelectorAll('dialog.road-info ul.road-info-buttons li')].length === 3", 8000);
+  await p.waitFor("[...document.querySelectorAll('dialog.road-info ul.road-info-buttons:not(.road-info-311) li')].some((e) => e.textContent === 'Change LTS')", 8000);
+  await openMore(p);
   const row = await p.eval(`(() => { const ul = document.querySelector('dialog.road-info ul.road-info-buttons');
     const last = ul?.querySelector('li:last-child > *');
     return { names: [...(ul?.querySelectorAll('li > *') ?? [])].map((e) => e.textContent), lastTag: last?.tagName, height: Math.round(last?.getBoundingClientRect().height ?? 0) }; })()`);
-  check("stress editor: an instance admin's bottom row is Street View, Edit in OSM, a Change LTS button, then Log for 311 (Stephen, 2026-10-20), at least 44px tall (the panel opened by the keyboard)",
-    opened && JSON.stringify(row.names) === JSON.stringify(["Street View", "Edit in OSM", "Change LTS", "Log for 311"]) && row.lastTag === "BUTTON" && row.height >= 44, JSON.stringify(row));
+  check("stress editor: an instance admin's More holds Add note, Save to Favorites, Street View, Edit in OSM, a Change LTS button, then Log for 311 (Stephen, 2026-10-20), at least 44px tall (the panel opened by the keyboard)",
+    opened && JSON.stringify(row.names) === JSON.stringify(["Add note", "Save to Favorites", "Street View", "Edit in OSM", "Change LTS", "Log for 311"]) && row.lastTag === "BUTTON" && row.height >= 44, JSON.stringify(row));
 
   // Open the editor: in the same dialog, in place of the row, the focus on its heading.
   await p.eval("[...document.querySelectorAll('dialog.road-info button')].find((b) => b.textContent === 'Change LTS').click(); true");
@@ -3377,7 +3388,7 @@ if (mine(44)) {
   const ax311 = await axNode(p, ".ride-311-button");
   check("ride 311 button: a round button of about 60 px at the right edge, in the lower half (thumb height), named Log for 311 with its visible 311, closed",
     !!b311 && b311.w >= 56 && b311.w <= 72 && b311.h >= 56 && b311.round && b311.right <= 24 && b311.mid >= 45 && b311.mid <= 96 && b311.text === "311" && b311.expanded === "false" && ax311?.role === "button" && ax311?.name === "Log for 311" &&
-      JSON.stringify(rail.map((x) => x.name).filter((n) => !/^Share live/.test(n))) === JSON.stringify(["Where am I?", "Large text", "Detour: water, restroom, food, repair, campsite or search", "Log for 311", "More: change the route or the map, and ride settings"]) && rail.every((x) => x.round && x.w >= 44),
+      JSON.stringify(rail.map((x) => x.name).filter((n) => !/^Share live/.test(n))) === JSON.stringify(["Where am I?", "Detour: water, restroom, food, repair, campsite or search", "Log for 311", "More: large text, share live, change the route, and ride settings"]) && rail.every((x) => x.round && x.w >= 44),
     JSON.stringify({ b311, ax311, rail }));
   // The top row (the owner, 2026-10-19: "switch end ride and road closed"): End ride, then Road closed ahead with its
   // words (2026-10-20), one line. P4: its words are "Go round" (it marks the road ahead closed and finds a way round),
@@ -3531,17 +3542,15 @@ if (mine(44)) {
   await sleep(200);
   // More (the gear, the owner, 2026-10-18; More 2026-10-24; bubbles 2026-10-26: "Have many of those options just expanded
   // as more bubble buttons, not in settings"): a row of round bubbles to its left, Less traffic and Fewer hills (each a
-  // symbol named in full, 48 px or more), Topo lines (2026-10-26, a toggle, off) and Settings, the last opening the
-  // settings as a popup (2026-11-03), the focus in it. P4 (71411716): each has its word (Calmer, Flatter, Topo, Settings), a
-  // column going up beside the rail; where the words do not fit under round buttons (here, 320 x 700) the rail and its
-  // bubbles are 44 px pills with the word beside the icon (lib/railFit.ts).
+  // symbol named in full) and Settings, the last opening the settings as a popup (2026-11-03), the focus in it. P4
+  // (71411716): each has its word (Calmer, Flatter, Settings), a column going up beside the rail. Since 2026-12-27
+  // Large text and Share live are here too, Topo lines is in the settings, and the bubbles are always 44 px pills.
   const bubbles = await p.eval(`(() => { const g = document.querySelector('.ride .ride-settings-button'); const row = document.getElementById(g.getAttribute('aria-controls')); const m = g.getBoundingClientRect();
-    const pill = !!document.querySelector('.ride .ride-rail-pill');
     const list = [...row.querySelectorAll('button')].filter((b) => b.getClientRects().length > 0).map((b) => { const r = b.getBoundingClientRect(); const word = b.querySelector('.ride-word'); return { name: b.getAttribute('aria-label'), pressed: b.getAttribute('aria-pressed'), w: Math.round(r.width), h: Math.round(r.height), round: parseFloat(getComputedStyle(b).borderRadius) >= r.width / 2 - 1, word: word && word.getClientRects().length ? word.textContent : null, left: r.right <= m.left + 1, onScreen: r.left >= 0 && r.top >= 0 }; });
-    return { expanded: g.getAttribute('aria-expanded'), shown: !row.hidden, panelShown: !!document.querySelector('.ride-settings-dialog')?.open, pill, list }; })()`);
-  check("ride: More (Stephen 2026-10-26) opens bubbles to its left, each with its word: Less traffic, Fewer hills, the two graphs of the next 2 miles (#913), Topo lines (a toggle, off), Ride weather (v0.34.0) and Ride settings, each round and 48 px or more (44 px pills where the words do not fit) and on screen; the settings stay closed",
-    bubbles.expanded === "true" && bubbles.shown && !bubbles.panelShown && JSON.stringify(bubbles.list.map((x) => x.name)) === JSON.stringify(["Less traffic: plan again from here", "Fewer hills: plan again from here", "Traffic stress graph", "Elevation graph", "Topo lines", "Ride weather", "Ride settings"]) && bubbles.list.find((x) => x.name === "Topo lines")?.pressed === "false" &&
-      JSON.stringify(bubbles.list.map((x) => x.word)) === JSON.stringify(["Calmer", "Flatter", "Stress", "Elevation", "Topo", "Weather", "Settings"]) && bubbles.list.every((x) => (bubbles.pill ? x.w >= 44 && x.h >= 44 : x.round && x.w >= 48 && x.h >= 48) && x.left && x.onScreen), JSON.stringify(bubbles));
+    return { expanded: g.getAttribute('aria-expanded'), shown: !row.hidden, panelShown: !!document.querySelector('.ride-settings-dialog')?.open, list }; })()`);
+  check("ride: More (Stephen 2026-10-26) opens bubbles to its left, each with its word: Large text, Share live, Less traffic, Fewer hills, the two graphs of the next 2 miles (#913), Ride weather (v0.34.0) and Ride settings, each a pill 44 px or more and on screen; the settings stay closed",
+    bubbles.expanded === "true" && bubbles.shown && !bubbles.panelShown && JSON.stringify(bubbles.list.map((x) => x.name)) === JSON.stringify(["Large text", "Share live: share a link others follow you with", "Less traffic: plan again from here", "Fewer hills: plan again from here", "Traffic stress graph", "Elevation graph", "Ride weather", "Ride settings"]) &&
+      JSON.stringify(bubbles.list.map((x) => x.word)) === JSON.stringify(["Text", "Share live", "Calmer", "Flatter", "Stress", "Elevation", "Weather", "Settings"]) && bubbles.list.every((x) => x.w >= 44 && x.h >= 44 && x.left && x.onScreen), JSON.stringify(bubbles));
   await p.shot(`${SHOTS}/ride_more_320.png`);
   await p.eval("document.querySelector('.ride .ride-settings-bubble').click(); true");
   await sleep(200);
@@ -3551,7 +3560,7 @@ if (mine(44)) {
   const gear = await p.eval(`(() => { const g = document.querySelector('.ride .ride-settings-bubble'); const panel = document.querySelector('.ride-settings-dialog'); const c = document.querySelector('.ride-top .ride-road-closed'); const e = document.querySelector('.ride-top .ride-end'); const a = c.getBoundingClientRect(); const b = e.getBoundingClientRect(); const d = panel.getBoundingClientRect();
     return { popup: g.getAttribute('aria-haspopup'), shown: panel.open && panel.matches(':modal'), name: document.getElementById(panel.getAttribute('aria-labelledby'))?.textContent, pickers: [...panel.querySelectorAll('select')].map((x) => x.closest('label')?.querySelector('.setting-name')?.textContent), focus: document.activeElement?.tagName, focusIn: panel.contains(document.activeElement), change: panel.querySelectorAll('.ride-change, .ride-ease').length, noScroll: panel.scrollHeight <= panel.clientHeight + 1, inView: d.top >= 0 && d.bottom <= innerHeight && d.left >= 0 && d.right <= innerWidth, width: innerWidth, roadName: c.getAttribute('aria-label'), oneLine: Math.abs(a.top - b.top) <= 2, w: Math.round(a.width), h: Math.round(a.height) }; })()`);
   await p.shot(`${SHOTS}/ride_settings_320.png`);
-  check("ride: the Settings bubble opens the ride's settings alone (no route changes in them) as a modal popup named Ride settings (Colors, High contrast and Units first, then Say cues with and How much to say), the focus on its heading, all of it in view at 320 x 700 without scrolling; behind it, at 320 px, Go round, named in full, is beside End ride",
+  check("ride: the Settings bubble opens the ride's settings alone (no route changes in them) as a modal popup named Ride settings (Colors, High contrast, Units and Topo lines first, then Say cues with and How much to say), the focus on its heading, all of it in view at 320 x 700 without scrolling; behind it, at 320 px, Go round, named in full, is beside End ride",
     gear.popup === "dialog" && gear.shown && gear.name === "Ride settings" && JSON.stringify(gear.pickers) === JSON.stringify(["Colors", "Units", "Say cues with", "How much to say"]) && gear.focus === "H2" && gear.focusIn && gear.change === 0 && gear.noScroll && gear.inView && gear.width <= 379 && gear.roadName === "Go round: road closed ahead" && gear.oneLine && gear.w >= 44 && gear.h >= 44, JSON.stringify(gear));
   // A tap inside the popup, even on its padding, leaves it open; the cues' live regions are inside it while it shows.
   await p.eval("document.querySelector('.ride-settings-body').click(); true");
@@ -3602,21 +3611,20 @@ if (mine(44)) {
   await sleep(200);
   const shut = await p.eval("({ more: document.querySelector('.ride .ride-settings-button').getAttribute('aria-expanded'), panel: !document.querySelector('.ride-settings-dialog').open, row: document.querySelector('.ride-more-bubbles').hidden })");
   check("ride: More pressed again closes its bubbles and the settings", shut.more === "false" && shut.panel && shut.row, JSON.stringify(shut));
-  // Large text (the owner, 2026-10-20; it replaced Big text): a side button, pressed while on; the card half the screen,
+  // Large text (the owner, 2026-10-20; it replaced Big text; in More since 2026-12-27), pressed while on; the card half the screen,
   // the map below; the change said; kept on this device. A press again goes back.
   const sizeButton = ".ride-rail .ride-text-size";
   const sized = async () => {
     await p.eval(`document.querySelector('${sizeButton}').click(); true`);
     await sleep(500);
     const ax = await axNode(p, sizeButton);
-    // Large text on a 320 px phone moves Text into More when the rail is short (#1015): there, behind More's closed
-    // bubbles, it is out of the accessibility tree, so its own name is read.
+    // Behind More's closed bubbles it is out of the accessibility tree, so its own name is read.
     return p.eval(`(() => { const card = document.querySelector('.ride .cue-card').getBoundingClientRect(); const d = document.querySelector('.ride .cue-distance'); const b = document.querySelector('${sizeButton}'); return { name: ${JSON.stringify(ax?.name ?? null)} ?? (b.closest('.ride-more-bubbles') ? b.getAttribute('aria-label') : null), inMore: !!b.closest('.ride-more-bubbles'), pressed: document.querySelector('${sizeButton}').getAttribute('aria-pressed'), map: getComputedStyle(document.querySelector('.map')).display, card: Math.round(card.height / innerHeight * 100), distancePx: d ? parseFloat(getComputedStyle(d).fontSize) : null, kept: localStorage.getItem('routemaker.ride.bigText'), heard: window.__heard.slice(-1)[0] }; })()`);
   };
   const large = await sized();
   await p.shot(`${SHOTS}/ride_large_320.png`);
   const normal = await sized();
-  check("ride: Large text is a side button: on, it is pressed, the card is about half the screen with the map below and the turn larger, the change said and kept on this device",
+  check("ride: Large text, in More: on, it is pressed, the card is about half the screen with the map below and the turn larger, the change said and kept on this device",
     large.name === "Large text" && large.pressed === "true" && large.map !== "none" && large.card >= 45 && large.card <= 55 && large.distancePx > 28 && large.kept === "large" && /Large text on/.test(large.heard ?? ""), JSON.stringify(large));
   // Cues to the screen reader alone: the map is out of its reach in a ride (the owner, 2026-10-20), so a swipe goes from
   // the card to the side buttons; with the voice as well it stays.
@@ -3672,10 +3680,11 @@ if (mine(5)) {
   const p = await open({ route: S_DEFAULT, hash: hashFor("default", 70), suggester: true });
   const opened = await panelByKey(p);
   await p.waitFor("[...document.querySelectorAll('dialog.road-info button')].some((b) => b.textContent === 'Suggest a change')", 8000);
+  await openMore(p);
   const row = await p.eval(`(() => { const ul = document.querySelector('dialog.road-info ul.road-info-buttons');
     const last = ul?.querySelector('li:last-child > *');
     return { names: [...(ul?.querySelectorAll('li > *') ?? [])].map((e) => e.textContent), tag: last?.tagName, height: Math.round(last?.getBoundingClientRect().height ?? 0) }; })()`);
-  check("suggestions: a rider the settings allow gets a Suggest a change button (not Change LTS) in the panel's bottom row, before Log for 311, at least 44px tall",
+  check("suggestions: a rider the settings allow gets a Suggest a change button (not Change LTS) behind the panel's More, before Log for 311, at least 44px tall",
     opened && JSON.stringify(row.names.slice(-2)) === JSON.stringify(["Suggest a change", "Log for 311"]) && !row.names.includes("Change LTS") && row.tag === "BUTTON" && row.height >= 44, JSON.stringify(row));
 
   await p.eval("[...document.querySelectorAll('dialog.road-info button')].find((b) => b.textContent === 'Suggest a change').click(); true");
@@ -3861,15 +3870,13 @@ if (mine(10)) {
   const opened = await panelByKey(p);
   await p.waitFor("!!document.querySelector('dialog.road-info .road-info-hazard')", 8000);
   await p.waitFor("/Rider-marked hazard/.test(document.querySelector('dialog.road-info .road-info-said')?.textContent ?? '')", 4000);
-  // UI-CLEANUP: two ways to suggest here (the road and the hazard), so they are behind Suggest a change…, one press.
-  await p.eval("(() => { const m = document.querySelector('dialog.road-info .suggest-menu'); if (m && m.getAttribute('aria-expanded') !== 'true') m.click(); return true; })()");
-  await sleep(150);
+  await openMore(p);
   const panel = await p.eval(`(() => { const d = document.querySelector('dialog.road-info'); const b = [...d.querySelectorAll('ul.road-info-buttons li > *')].find((e) => e.textContent === 'Mark a hazard');
     return { line: d.querySelector('.road-info-hazard')?.textContent ?? '', said: d.querySelector('.road-info-said')?.textContent ?? '', button: b?.tagName, height: Math.round(b?.getBoundingClientRect().height ?? 0) }; })()`);
   check("hazards: the road panel names the road's hazard and its reason in words, and its status sentence says it with the road",
     opened && panel.line === "Rider-marked hazard: Warning: riders had serious problems here. Riders' reason: Drivers turn across the whole group at the light." &&
       /Rider-marked hazard: Warning\./.test(panel.said), JSON.stringify(panel));
-  check("hazards: a rider the settings allow gets a Mark a hazard button in the panel's row (behind Suggest a change… beside the road's), at least 44px tall", panel.button === "BUTTON" && panel.height >= 44, JSON.stringify(panel));
+  check("hazards: a rider the settings allow gets a Mark a hazard button behind the panel's More, at least 44px tall", panel.button === "BUTTON" && panel.height >= 44, JSON.stringify(panel));
 
   await p.eval("[...document.querySelectorAll('dialog.road-info button')].find((b) => b.textContent === 'Mark a hazard').click(); true");
   await p.waitFor(`!!document.querySelector('${HAZARD_FORM} input[type=radio]')`, 8000);
@@ -4034,27 +4041,19 @@ if (mine(6)) {
 // ---- 22c. Junction suggestions (FOLLOWUP-STRESS-SUGGEST, OWNER-DECISIONS 232) ----
 const JSUGGEST = "dialog.road-info .suggest-junction";
 const JUNCTION_BUTTON = "Suggest a junction change";
-if (mine(7)) {
+if (mine(6)) {
   // A rider the settings allow, on a spot at a junction: Suggest a junction change in the panel's row.
   const p = await open({ route: S_DEFAULT, hash: hashFor("default", 70), suggester: true });
   p.junctionAt = JUNCTION_AT;
   const opened = await panelByKey(p);
   await p.waitFor(`[...document.querySelectorAll('dialog.road-info button')].some((b) => b.textContent === '${JUNCTION_BUTTON}')`, 8000);
-  // UI-CLEANUP: with two ways to suggest (the junction and the road), they are behind one "Suggest a change…"
-  // disclosure in the row, so the row keeps to one line; one press opens them, in the same order.
-  const menu = await p.eval(`(() => { const m = document.querySelector('dialog.road-info .suggest-menu'); const list = m && document.getElementById(m.getAttribute('aria-controls'));
-    const before = { expanded: m?.getAttribute('aria-expanded'), hidden: list?.hidden };
-    m?.click(); return { text: m?.textContent, before, tall: Math.round(m?.getBoundingClientRect().height ?? 0) }; })()`);
-  await sleep(150);
-  const menuAfter = await p.eval("(() => { const m = document.querySelector('dialog.road-info .suggest-menu'); const list = document.getElementById(m.getAttribute('aria-controls')); return { expanded: m.getAttribute('aria-expanded'), shown: !list.hidden, focus: document.activeElement === m || document.activeElement === document.body }; })()");
-  check("junction suggestions: the two ways are behind a Suggest a change… disclosure (aria-expanded, 44 px), closed until pressed, then shown",
-    menu.text === "Suggest a change…" && menu.before.expanded === "false" && menu.before.hidden === true && menu.tall >= 44 && menuAfter.expanded === "true" && menuAfter.shown, JSON.stringify({ menu, menuAfter }));
+  await openMore(p);
   await p.eval(`(() => { const b = [...document.querySelectorAll('dialog.road-info button')].find((e) => e.textContent === '${JUNCTION_BUTTON}'); b.id = '__jb'; return true; })()`);
   const jb = await axNode(p, "#__jb");
   const row = await p.eval(`(() => { const b = document.getElementById('__jb');
     return { names: [...document.querySelectorAll('dialog.road-info ul.road-info-buttons li > *')].map((e) => e.textContent), tag: b?.tagName, height: Math.round(b?.getBoundingClientRect().height ?? 0) }; })()`);
-  check("junction suggestions: a rider the settings allow, at a junction, gets a Suggest a junction change button behind it (before Suggest a change), at least 44px tall and described by the junction's name",
-    opened && row.tag === "BUTTON" && row.height >= 44 && row.names.at(-1) === "Suggest a change" && row.names.at(-2) === JUNCTION_BUTTON &&
+  check("junction suggestions: a rider the settings allow, at a junction, gets a Suggest a junction change button behind More (before Suggest a change), at least 44px tall and described by the junction's name",
+    opened && row.tag === "BUTTON" && row.height >= 44 && row.names.indexOf(JUNCTION_BUTTON) >= 0 && row.names.indexOf("Suggest a change") === row.names.indexOf(JUNCTION_BUTTON) + 1 &&
       jb?.name === JUNCTION_BUTTON && jb?.description === "for the junction of Oak Street and Elm Street." &&
       p.suggestRequests.some((r) => r.path === "/api/junction-suggestions/at"), JSON.stringify({ row, jb }));
 

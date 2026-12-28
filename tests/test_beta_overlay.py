@@ -850,6 +850,7 @@ def test_every_api_path_logs_errors_at_crit_only_with_the_api_proxy_settings() -
         # The map's transit layer: the stations and bus stops in its view (core.transit.map_stops)
         "/api/transit/stops",
         "/api/bikeshare/docks",
+        "/api/bikeshare/systems",
         "/api/closures/map",
         # The rated junctions in the map's view at its closest zooms
         "/api/junctions/rated",

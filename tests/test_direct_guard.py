@@ -13,8 +13,10 @@ The router is the fake of tests/test_route_api.py.
 from __future__ import annotations
 
 import dataclasses
+import gc
 import random
 import time
+import weakref
 from collections import Counter
 
 import pytest
@@ -320,6 +322,18 @@ class TestALaterRouteIsWeighedAsTheFirst:
         assert not refine.too_long(round_it.length_m, ctx, round_it)
         assert not refine.past_ceiling(16_000.0, ctx), "so it is read"
         assert len(calls) == 1, "the direct route is asked for once"
+
+    def test_a_finished_plan_is_freed_without_the_collector(self, monkeypatch) -> None:
+        """The search's context holds the guard, which must not hold it back."""
+        ctx, _calls = self.wheaton(monkeypatch)
+        gone = weakref.ref(ctx)
+        gc.collect()
+        gc.disable()
+        try:
+            del ctx
+            assert gone() is None
+        finally:
+            gc.enable()
 
     def test_a_route_past_it_that_is_no_calmer_is_too_long(self, monkeypatch) -> None:
         ctx, _calls = self.wheaton(monkeypatch)

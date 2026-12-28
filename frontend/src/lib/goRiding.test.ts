@@ -122,7 +122,7 @@ test("Ride settings in reach: More at the end of the side buttons opens them jus
   assert.match(ride, /settingsBubble\.current\?\.focus\(\);\s*if \(document\.activeElement !== settingsBubble\.current\) settingsButton\.current\?\.focus\(\);/);
   // More: the last side button, a disclosure of its bubbles; the last bubble, Settings, opens its popup.
   const rail = ride.slice(ride.indexOf("<div ref={railRef} className={`ride-rail"), ride.indexOf("{/* The bottom panel"));
-  assert.match(rail, /ref=\{settingsButton\}\s+className="ride-round ride-settings-button"\s+aria-label=\{RIDE_MORE_NAME\}\s+title=\{RIDE_SETTINGS_TEXT\}\s+aria-expanded=\{moreOpen\}\s+aria-controls=\{`\$\{settingsId\}-more`\}/);
+  assert.match(rail, /ref=\{settingsButton\}\s+className=\{`ride-round ride-settings-button[\s\S]*?\s+title=\{RIDE_SETTINGS_TEXT\}\s+aria-expanded=\{moreOpen\}\s+aria-controls=\{`\$\{settingsId\}-more`\}/);
   assert.match(rail, /ref=\{settingsBubble\}\s+className="ride-round ride-settings-bubble"\s+aria-label=\{RIDE_SETTINGS_TITLE\}\s+title=\{RIDE_SETTINGS_TITLE\}\s+aria-haspopup="dialog"\s+aria-controls=\{`\$\{settingsId\}-settings`\}/);
   assert.match(rail, /<Icon name="gear" size=\{24\} \/>\s*<span className="ride-word" aria-hidden="true">\{t\("Settings"\)\}<\/span>\s*<\/button>(\s*<\/div>){4}\s*$/);
   assert.match(ride, /export const RIDE_SETTINGS_TEXT = t\("More"\);/);
@@ -182,15 +182,7 @@ test("ride card: fewer words on screen, the whole of them for screen readers (th
 });
 
 test("Broadcast from a ride (Stephen 2026-10-24: \"Let people broadcast from a ride\"): a side button, Share ride's link, the ride going on", () => {
-  // The button is made once (in the rail, or in More when the rail is short of room, v0.22.0).
-  const rail = ride.slice(ride.indexOf("const broadcastButton = ("), ride.indexOf("{/* The bottom panel"));
-  // A round side button as Roam's, on while this rider leads; not once arrived.
-  assert.match(rail, /const broadcastButton = \(\s*<button\s+type="button"\s+className=\{`ride-round broadcast-hold\$\{broadcasting \? " ride-round-on" : ""\}`\}\s+onClick=\{broadcastInMore \? \(\) => fromMore\(\(\) => void broadcast\(\)\) : \(\) => void broadcast\(\)\}/);
-  assert.match(rail, /\{onBroadcast && !ride\.arrived && !broadcastInMore && broadcastButton\}/);
-  assert.match(rail, /<Icon name="broadcast" size=\{riders === null \? 24 : 20\} \/>/);
-  // The count of riders, the leader included, is part of Broadcast (Stephen 2026-10-27), said in its name too.
-  assert.match(rail, /\{riders !== null && \(\s*<span className="ride-round-count" aria-hidden="true">/);
-  assert.match(rail, /\$\{riders === null \? "" : `\. \$\{countText\(riders\)\}`\}/);
+  // Where it is, that it is on, and the count of riders: rendered in rideButtons.test.tsx.
   // The share sheet opens inside the press: nothing awaited before onBroadcast.
   assert.match(ride, /broadcastBusy\.current = true;\s*try \{\s*const said = await onBroadcast\(\);/);
   // App: Share ride's link (shareRoute(true)), the rider its leader; no new ride started.
@@ -231,18 +223,4 @@ test("More on the ride screen (Stephen 2026-10-26): the route's changes and Sett
   assert.match(ride, /if \(!moreOpen\) \{\s*openMenu\(null\);\s*setMoreOpen\(true\);/);
   // Bubbles hidden by the attribute even with their own display.
   assert.match(css, /\.ride-more-bubbles\[hidden\] \{\s*display: none;/);
-});
-
-test("Topo lines from More (Stephen 2026-10-26: \"allow topo lines to be toggled on and off during a ride\"): a bubble, icon only, Map layers' own switch", () => {
-  const rail = ride.slice(ride.indexOf("<div ref={railRef} className={`ride-rail"), ride.indexOf("{/* The bottom panel"));
-  const bubbles = rail.slice(rail.indexOf('className="ride-more-bubbles"'));
-  // Always a bubble (it changes the map, not the route): not behind fixed or arrived, before Settings; a toggle with its full name.
-  assert.match(bubbles, /className="ride-round ride-topo"\s+onClick=\{\(\) => fromMore\(\(\) => void toggleTopo\(\)\)\}\s+aria-label=\{TOPO_LINES_LABEL\}\s+aria-pressed=\{topoOn\}[\s\S]*?<Icon name="topo"[\s\S]*?ref=\{settingsBubble\}/);
-  // The same state as Map layers' switch (lib/topoLines.ts); on only once the server has the contours, the reason said otherwise.
-  assert.match(ride, /const topoOn = useTopoLines\(\);/);
-  const toggle = ride.slice(ride.indexOf("const toggleTopo = async"), ride.indexOf("const ease = async"));
-  assert.match(toggle, /if \(topoOn\) \{\s*setTopoLines\(false\);\s*answer\(RIDE_TOPO_OFF\);/);
-  assert.match(toggle, /if \(ended\.current\) return;/, "nothing said after the ride ended");
-  assert.match(toggle, /answer\(found === "offline" \? RIDE_TOPO_OFFLINE : TOPO_LINES_ROW_UNAVAILABLE\)/);
-  assert.ok(toggle.indexOf("setTopoLines(true)") > toggle.indexOf('found !== "yes"'), "turned on only once found");
 });
