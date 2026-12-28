@@ -106,7 +106,7 @@ export interface OffTrain extends OffBus {
 
 export const OFF_TRAIN_START: OffTrain = { run: null, off: false };
 
-/** Whether the ride after this train, bus or ferry may start by itself: off a bus or ferry only where it was seen to halt; `off` alone only offers it. */
+/** Whether the ride after this train, bus or ferry may start by itself: off a bus or ferry by what came after a halt (offBus.ts); `off` alone only offers it. */
 export function offForSure(leg: Pick<OnBoardLeg, "bus" | "ferry">, { off, sure }: OffTrain): boolean {
   return leg.bus || leg.ferry ? !!sure : off;
 }

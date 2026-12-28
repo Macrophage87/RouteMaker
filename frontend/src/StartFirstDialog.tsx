@@ -4,7 +4,7 @@
  * ride's first fix. Go to the start makes the start stop 1 (RideMode rideToStart); Join from here rides on as any ride
  * off its line does, re-planned from here to the route; where they may be on the trip's first bus or train (`aboard`),
  * one answer more says so, and it is followed from here (RideMode alreadyAboard). The platform's modal <dialog>, as Already done? is: Go to the
- * start takes the focus and Escape is Go to the start. Left unanswered while the rider rides on (RESTART_AUTO_M),
+ * start takes the focus and Escape is Go to the start. Left unanswered while the rider rides on (RESTART_AUTO_M, longer where they may be on board),
  * RideMode closes it for them.
  */
 import { useEffect, useId, useRef } from "react";
