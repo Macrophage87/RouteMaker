@@ -7409,7 +7409,7 @@ export function App() {
     setPickedEnds((ends) => pickedAfterMove(ends, now[now.length - 1], point));
     // A picked option's dock let go: with it kept, the answer is that pair alone, and no way back to a dock is offered.
     // A dock chosen by hand (Choose a station) stays.
-    if (pickedOption(goOptions, bikeshareOf(shown)) >= 0) setStationPins({});
+    if (goOptions && pickedOption(goOptions, bikeshareOf(shown)) >= 0) setStationPins({});
     commit([...now.slice(0, -1), point]);
     announce(said);
   };
