@@ -2105,10 +2105,10 @@ after_rated() {
 	rm -rf "$rated" && mkdir -p "$rated"
 	note "writing the streets our raters have rated, for the rating model"
 	$SUDO rm -rf "$data_root/rebuild/rated"
-	if compose exec -T rebuild ./manage.py rating_export --rated --schema live --areas "$areas" \
-		--pbf /data/extracts/source.osm.pbf --out /data/rebuild/rated </dev/null; then
-		$SUDO cat "$data_root/rebuild/rated/rated-roads.jsonl.gz" >"$rated/rated-roads.jsonl.gz"
-	else
+	if ! compose exec -T rebuild ./manage.py rating_export --rated --schema live --areas "$areas" \
+		--pbf /data/extracts/source.osm.pbf --out /data/rebuild/rated </dev/null ||
+		! $SUDO cat "$data_root/rebuild/rated/rated-roads.jsonl.gz" >"$rated/rated-roads.jsonl.gz"; then
+		rm -rf "$rated" && mkdir -p "$rated"
 		after_warn "rated streets" "rating_export --rated failed (its message is above); the rating model can't be improved from this map"
 	fi
 	$SUDO rm -rf "$data_root/rebuild/rated"

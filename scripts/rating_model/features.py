@@ -36,6 +36,7 @@ DENSITY = {
     "8k+": 4,
     "10k+": 4,
 }
+FROM_MAP = "from the map"
 BANDS = ((250, "<250"), (1000, "250-1k"), (3000, "1k-3k"), (8000, "3k-8k"))
 
 
@@ -90,10 +91,19 @@ def from_map(group: dict) -> dict:
     source = (
         "default" if "lanes" in known.get("assumed", ()) else "osm" if "lanes" in tags else "agency"
     )
-    name = tags.get("name")
+    lane = known.get("bike_facility") in ("lane", "protected")
+    # As the rating runs group them: a minor street known to be quiet, or not counted, is one of
+    # many alike (F), its name left out; the others are streets of their own (D).
+    alike = (
+        tags.get("highway") in ("residential", "living_street", "unclassified", "road")
+        and (counts.get("median") or 0) < 400
+        and not (posted and known.get("speed_mph"))
+        and not lane
+    )
+    name = None if alike else tags.get("name")
     unit = {
         "id": ("D" if name else "F") + group["group"],
-        "kind": "from the map",
+        "kind": FROM_MAP,
         "name": name,
         "highway": tags.get("highway"),
         "town_or_country": "town" if known.get("town") else "country",
@@ -111,6 +121,7 @@ def from_map(group: dict) -> dict:
         "homes_per_sq_mi": _band(group.get("homes_per_sq_mi")),
         "jobs_per_sq_mi": _band(group.get("jobs_per_sq_mi")),
         "miles": group["miles"],
+        "longest_way_mi": group.get("longest_way_mi"),
         "ways": group["ways"],
         "near": f"{group['lat']:.3f},{group['lon']:.3f}",
         "osm_tags": {k: v for k, v in tags.items() if k not in ("name", "highway")},

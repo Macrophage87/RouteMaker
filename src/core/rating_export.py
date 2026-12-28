@@ -214,6 +214,7 @@ class _Group:
             "ways": self.ways,
             "miles": round(self.metres / METRES_PER_MILE, 2),
             "longest_way_id": self.longest[1],
+            "longest_way_mi": round(self.longest[0] / METRES_PER_MILE, 2),
             "facts": known,
             "tags": tags,
             "count_per_day": {

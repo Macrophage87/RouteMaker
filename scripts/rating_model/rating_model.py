@@ -15,8 +15,8 @@ whoever runs the review) and `blind.jsonl` (the records alone, to hand the secon
 not see either answer). Records can hold local figures we may not publish: keep DIR out of the repo.
 
 `improve`, after each map build, learns again from every rating file it is given and writes the new
-model only if it beats the present one in the hidden squares: the places, about a tenth of them
-all, that no model here ever learns from. PAIR is as for `train`; a map's rated-roads.jsonl.gz
+model only if it clearly beats the present one in the hidden squares: the places, about a tenth of
+them all, that no model here ever learns from. PAIR is as for `train`; a map's rated-roads.jsonl.gz
 (`manage.py rating_export --rated`) is given as both of its files.
 
 The kind is `streets` or `junctions`. Files may be .gz. Ratings are a rating run's final file: a row
@@ -46,8 +46,15 @@ MODELS = Path(__file__).resolve().parent / "models"
 # Half steps from LTS 1 to 4.5, then 5, Avoid.
 LEVELS = np.array([1, 1.5, 2, 2.5, 3, 3.5, 4, 4.5, 5.0])
 ABSENT = len(LEVELS)  # a junction move nobody can make
-# The hidden squares: a tenth of the squares a quarter degree (about 15 miles) wide. Our default.
-SQUARE, HIDDEN_IN = 0.25, 10
+# The hidden squares: a tenth of the squares half a degree (about 30 miles) wide. The share is our
+# default; the size is the largest a rating run's group can spread over, on the same grid, so a
+# group is wholly in or out. The map's own groups sit on another grid and can reach REACH further.
+# DRAW picks which tenth: this one hides Richmond and Silver Spring, and leaves DC, Baltimore,
+# Philadelphia, Pittsburgh and Norfolk to learn from. Changing it spoils every later comparison.
+SQUARE, HIDDEN_IN, REACH, DRAW = 0.5, 10, 0.1, "1"
+# What it costs a model to say a move exists when raters say it doesn't, or the reverse, and how
+# many standard errors better a new model must be. Our defaults, unmeasured.
+WRONG_MOVE, SURE = 2.0, 2.0
 MOVES = {"streets": ("level",), "junctions": ("cross", "left")}
 # Not tuned: the pilot's first settings (2026-12-28), our default.
 COMMON = {
@@ -82,11 +89,19 @@ def read(path: str):
                     yield features.from_map(row) if "facts" in row else row
 
 
-def hidden(item: dict) -> bool:
-    """In a square no model learns from, so that every model can be tested there."""
-    lat, lon = item["near"].split(",") if "near" in item else (item["lat"], item["lon"])
-    square = f"{math.floor(float(lat) / SQUARE)},{math.floor(float(lon) / SQUARE)}"
-    return zlib.crc32(square.encode()) % HIDDEN_IN == 0
+def hidden(item: dict, reach: float = 0.0) -> bool:
+    """In a square no model learns from (or within `reach` degrees), so all can be tested there."""
+    lat, lon = map(float, item["near"].split(",") if "near" in item else (item["lat"], item["lon"]))
+    return any(
+        zlib.crc32(f"{DRAW}:{y // SQUARE:.0f},{x // SQUARE:.0f}".encode()) % HIDDEN_IN == 0
+        for y in {lat - reach, lat + reach}
+        for x in {lon - reach, lon + reach}
+    )
+
+
+def taught(item: dict) -> bool:
+    """Whether a model may learn from it: no part of it is in a hidden square."""
+    return not hidden(item, REACH if item.get("kind") == features.FROM_MAP else 0.0)
 
 
 def _level(value) -> float | None:
@@ -257,17 +272,23 @@ def run_score(args) -> None:
 def learn(kind: str, pairs: list[list[str]]) -> tuple[list[str], int]:
     """A model from the ratings outside the hidden squares, and how many there were."""
     items, ratings = load_pairs(kind, pairs, every=True)
-    seen = [i for i, item in enumerate(items) if not hidden(item)]
+    seen = [i for i, item in enumerate(items) if taught(item)]
     x = facts(kind, [items[i] for i in seen])
     ratings = [ratings[i] for i in seen]
     return [train(kind, x, ratings, m) for m in range(len(MOVES[kind]))], len(seen)
 
 
-def cost(rated: np.ndarray, model: np.ndarray) -> float:
-    """The mean miss past half a level, too calm counted twice (our default): lower is better."""
-    both = ~np.isnan(rated) & ~np.isnan(model)
-    miss = (model - rated)[both]
-    return float(np.mean(np.maximum(np.abs(miss) - 0.5, 0) * np.where(miss < 0, 2, 1)))
+def cost(rated: np.ndarray, model: np.ndarray) -> np.ndarray:
+    """Each miss past half a level, too calm counted twice (our default): lower is better."""
+    miss = np.nan_to_num(model - rated)
+    out = np.maximum(np.abs(miss) - 0.5, 0) * np.where(miss < 0, 2, 1)
+    return np.where(np.isnan(rated) != np.isnan(model), WRONG_MOVE, out)
+
+
+def better(present: np.ndarray, new: np.ndarray) -> bool:
+    """Whether the new model's misses are smaller by more than chance would explain."""
+    gain = present - new
+    return bool(gain.mean() > SURE * gain.std() / math.sqrt(len(gain)))
 
 
 def run_train(args) -> None:
@@ -288,12 +309,13 @@ def run_improve(args) -> None:
     new = [lightgbm.Booster(model_str=text) for text in texts]
     costs = {}
     for name, model in (("present", load(args.kind, args.model)), ("new", new)):
-        costs[name] = []
+        costs[name] = 0.0
         for m, (move, found) in enumerate(zip(MOVES[args.kind], predict(model, x), strict=True)):
             rated = np.array([np.nan if ratings[i][m] is None else ratings[i][m] for i in test])
-            costs[name].append(cost(rated, found[0]))
-            print(f"{name} {move}: {score(rated, found[0])}, miss {costs[name][-1]:.4f}")
-    if sum(costs["new"]) < sum(costs["present"]):
+            missed = cost(rated, found[0])
+            costs[name] = costs[name] + missed
+            print(f"{name} {move}: {score(rated, found[0])}, miss {missed.mean():.4f}")
+    if better(costs["present"], costs["new"]):
         save(Path(args.out), texts)
         print(f"better: the new model, from {n} rated {args.kind}, is in {args.out}")
     else:

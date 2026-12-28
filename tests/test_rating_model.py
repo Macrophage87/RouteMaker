@@ -136,7 +136,7 @@ def test_a_junction_with_no_road_for_cars_is_left_out() -> None:
 
 def spread(n: int = 600) -> list[dict]:
     """Streets over many squares, some of them hidden."""
-    places = [f"{38 + i % 20 / 4 + 0.1:.3f},{-80 + i // 20 / 4 + 0.1:.3f}" for i in range(n)]
+    places = [f"{38 + i % 20 / 2 + 0.2:.3f},{-90 + i // 20 / 2 + 0.2:.3f}" for i in range(n)]
     return [street(f"D{i}", near=at, aadt=300 + 40 * i) for i, at in enumerate(places)]
 
 
@@ -175,11 +175,31 @@ def test_no_model_learns_from_a_hidden_square(tmp_path, monkeypatch) -> None:
     assert learned == [sum(not rating_model.hidden(i) for i in items)]
 
 
+def test_a_map_group_reaching_into_a_hidden_square_is_not_learned_from() -> None:
+    inside = next(i for i in spread() if rating_model.hidden(i))
+    lat, lon = map(float, inside["near"].split(","))
+    # Squares start on whole halves: 0.25 south of its middle is the edge, 0.05 more is outside.
+    beside = street("D1", near=f"{lat - 0.25:.3f},{lon:.3f}")
+    assert not rating_model.hidden(beside) and rating_model.taught(beside)
+    assert not rating_model.taught(beside | {"kind": rating_model.features.FROM_MAP})
+
+
 def test_too_calm_costs_twice_too_harsh_and_half_a_level_nothing() -> None:
     rated = np.array([3.0, 3.0])
-    assert rating_model.cost(rated, np.array([2.5, 3.5])) == 0
-    assert rating_model.cost(rated, np.array([2.0, 3.0])) == 0.5
-    assert rating_model.cost(rated, np.array([4.0, 3.0])) == 0.25
+    assert rating_model.cost(rated, np.array([2.5, 3.5])).tolist() == [0, 0]
+    assert rating_model.cost(rated, np.array([2.0, 4.0])).tolist() == [1, 0.5]
+
+
+def test_calling_a_hard_crossing_one_nobody_can_make_is_a_miss() -> None:
+    rated = np.array([4.0, np.nan, np.nan])
+    assert rating_model.cost(rated, np.array([np.nan, 2, np.nan])).tolist() == [2, 2, 0]
+
+
+def test_a_gain_no_bigger_than_chance_does_not_replace_the_model() -> None:
+    present = np.array([1.0, 0.0] * 50)
+    assert not rating_model.better(present, present)
+    assert not rating_model.better(present, np.array([0.0, 1.0] * 49 + [0.0, 0.0]))
+    assert rating_model.better(present, np.zeros(100))
 
 
 def test_nothing_readable_fails_plainly(tmp_path) -> None:

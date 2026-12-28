@@ -4773,7 +4773,8 @@ def test_the_box_builds_climbs_intervals_and_places_after_the_wait_before_the_re
     ], "only the changed files, with the report and the census"
     assert (
         "extras=noteless-ratings.jsonl.gz noteless-ratings-summary.json unshown-notes.jsonl.gz "
-        "change-report.html after-build.tar\n" in (out / "MANIFEST.txt").read_text()
+        "rated-roads.jsonl.gz change-report.html after-build.tar\n"
+        in (out / "MANIFEST.txt").read_text()
     )
     assert not (out / "elevation-new.tar").exists(), "no new tiles, no tar"
     assert "after-build.tar" in (out / "SHA256SUMS").read_text()
@@ -5091,7 +5092,7 @@ def test_only_elevation_tiles_the_inputs_lack_are_sent_home(fake, home) -> None:
     assert tar_names(out / "elevation-new.tar") == ["elevation/N38/N38W077.hgt"]
     assert (
         "extras=elevation-new.tar noteless-ratings.jsonl.gz noteless-ratings-summary.json "
-        "unshown-notes.jsonl.gz change-report.html after-build.tar\n"
+        "unshown-notes.jsonl.gz rated-roads.jsonl.gz change-report.html after-build.tar\n"
         in (out / "MANIFEST.txt").read_text()
     )
     assert "elevation-new.tar" in (out / "SHA256SUMS").read_text()
