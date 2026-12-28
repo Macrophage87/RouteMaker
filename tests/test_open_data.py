@@ -252,7 +252,10 @@ def test_junction_rows():
     assert list(row) == [name for name, _ in open_data.JUNCTION_FIELDS]
     assert (row["osm_node_id"], row["cross_lts"], row["cross_delay_s"]) == (42, 3.0, 31.2)
     assert row["along_lts"] is None and row["left_delay_s"] is None
+    assert row["level_from"] == "AI raters"
     assert open_data.junction_row({"junction": "j1", "node": 1, "control": ""})["control"] is None
+    model = open_data.junction_row({"junction": "j1", "node": 1, "by_model": True})
+    assert model["level_from"] == "trained model"
 
 
 def test_racks_split_by_source_and_keep_no_other_field():

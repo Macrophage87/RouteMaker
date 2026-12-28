@@ -446,6 +446,10 @@ case "$1" in
         [ -e "$FAKE_DIR/rated_fails" ] && { echo "rating_export: no street" >&2; exit 1; }
         mkdir -p "$root/rebuild/rated"
         echo r1 | gzip >"$root/rebuild/rated/rated-roads.jsonl.gz" ;;
+      *"manage.py junction_export --rated"*)
+        [ -e "$FAKE_DIR/rated_junctions_fail" ] && { echo "no junction" >&2; exit 1; }
+        mkdir -p "$root/rebuild/rated"
+        echo j1 | gzip >"$root/rebuild/rated/rated-junctions.jsonl.gz" ;;
       # What there is to rate (--rate-areas). FAKE_DIR/rating_export_fails, junction_export_fails.
       *"manage.py rating_export"* | *"manage.py junction_export"*)
         what=${all#*manage.py }; what=${what%% *}
@@ -4773,7 +4777,7 @@ def test_the_box_builds_climbs_intervals_and_places_after_the_wait_before_the_re
     ], "only the changed files, with the report and the census"
     assert (
         "extras=noteless-ratings.jsonl.gz noteless-ratings-summary.json unshown-notes.jsonl.gz "
-        "rated-roads.jsonl.gz change-report.html after-build.tar\n"
+        "rated-junctions.jsonl.gz rated-roads.jsonl.gz change-report.html after-build.tar\n"
         in (out / "MANIFEST.txt").read_text()
     )
     assert not (out / "elevation-new.tar").exists(), "no new tiles, no tar"
@@ -5092,8 +5096,8 @@ def test_only_elevation_tiles_the_inputs_lack_are_sent_home(fake, home) -> None:
     assert tar_names(out / "elevation-new.tar") == ["elevation/N38/N38W077.hgt"]
     assert (
         "extras=elevation-new.tar noteless-ratings.jsonl.gz noteless-ratings-summary.json "
-        "unshown-notes.jsonl.gz rated-roads.jsonl.gz change-report.html after-build.tar\n"
-        in (out / "MANIFEST.txt").read_text()
+        "unshown-notes.jsonl.gz rated-junctions.jsonl.gz rated-roads.jsonl.gz "
+        "change-report.html after-build.tar\n" in (out / "MANIFEST.txt").read_text()
     )
     assert "elevation-new.tar" in (out / "SHA256SUMS").read_text()
 
@@ -7234,27 +7238,37 @@ def test_nothing_is_written_to_rate_unless_asked(fake, home) -> None:
     assert done.returncode == 0, done.stdout + done.stderr
     assert to_rate_sent(fake) == set()
     assert "rating_export --schema" not in fake.calls()
-    assert "junction_export" not in fake.calls()
+    assert "junction_export --unrated" not in fake.calls()
 
 
-def test_every_run_sends_the_rated_streets_for_the_model_or_says_why_not(fake, home) -> None:
+RATED = ("rated-roads.jsonl.gz", "rated-junctions.jsonl.gz")
+
+
+def test_every_run_sends_the_rated_streets_and_junctions_for_the_model(fake, home) -> None:
     done, _ = box_run_with_extract(fake, home)
 
     assert done.returncode == 0, done.stdout + done.stderr
     out = fake.in_bucket("out")
-    assert (out / "rated-roads.jsonl.gz").is_file()
-    assert " rated-roads.jsonl.gz\n" in (out / "SHA256SUMS").read_text()
-    assert "rated-roads.jsonl.gz" in (out / "MANIFEST.txt").read_text()
+    for name in RATED:
+        assert (out / name).is_file()
+        assert f" {name}\n" in (out / "SHA256SUMS").read_text()
+        assert name in (out / "MANIFEST.txt").read_text()
 
 
-def test_rated_streets_that_fail_do_not_stop_the_map(fake, home) -> None:
-    (fake.dir / "rated_fails").touch()
+@pytest.mark.parametrize(
+    "flag, what, lost",
+    [("rated_fails", "streets", RATED[0]), ("rated_junctions_fail", "junctions", RATED[1])],
+)
+def test_a_rated_list_that_fails_does_not_stop_the_map_or_the_other(
+    fake, home, flag, what, lost
+) -> None:
+    (fake.dir / flag).touch()
 
     done, _ = box_run_with_extract(fake, home)
 
     assert done.returncode == 0, done.stdout + done.stderr
-    assert "WARNING: no rated streets" in done.stdout
-    assert not (fake.in_bucket("out") / "rated-roads.jsonl.gz").exists()
+    assert f"WARNING: no rated {what}" in done.stdout
+    assert {n for n in RATED if (fake.in_bucket("out") / n).exists()} == set(RATED) - {lost}
 
 
 @pytest.mark.parametrize(

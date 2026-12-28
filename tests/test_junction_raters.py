@@ -115,6 +115,17 @@ def test_with_raters_matches_the_node_only() -> None:
     assert m.with_raters([junction()], [beside])[0].rater is None
 
 
+def test_a_raters_rating_comes_before_the_models_estimate() -> None:
+    real = rater(cross=4.0)
+    guess = m.replace(rater(left=2.0, lat=38.9001), by_model=True)
+    near, far = junction(), junction(m=20.0, lat=38.9001)
+    assert [j.rater for j in m.with_raters([near, far], [real, guess])] == [real, real]
+    assert m.with_raters([near, far], [guess])[0].rater is None  # an estimate is not lent
+    assert m.with_raters([far], [guess])[0].rater == guess
+    here = m.replace(guess, lat=38.9)
+    assert m.rater_at(-77.0, 38.9, [real, here]) == m.rater_at(-77.0, 38.9, [here, real]) == real
+
+
 def test_a_divided_roads_far_carriageway_takes_the_near_nodes_rating() -> None:
     side = replace(BUSY, oneway=True, ways=frozenset({1}))
     other = replace(BUSY, oneway=True, ways=frozenset({2}))

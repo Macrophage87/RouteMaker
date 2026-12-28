@@ -85,8 +85,9 @@
 #             build_intervals, noteless_ratings (the rated stretches a rider can read about with
 #             no note of ours, with their facts, and the notes a rider cannot read: hidden or
 #             proposed; on in every run, no downloads), with --rate-areas what there is to rate
-#             in those areas (rating_export, junction_export), the streets our AI raters have
-#             rated, for the rating model to learn from (rating_export --rated; every run), and
+#             in those areas (rating_export, junction_export), the streets and junctions our AI
+#             raters have rated, for the rating model to learn from (rating_export --rated,
+#             junction_export --rated; every run), and
 #             scripts/refresh_places.py (places, restricted sites, beaches,
 #             the barrier snapshot; scripts/cloud/box-places.sh), which reads only the extract:
 #             started in step wait once the extract is fetched, collected here, and made here
@@ -2098,18 +2099,24 @@ after_noteless() {
 	done
 	$SUDO rm -rf "$data_root/rebuild/noteless"
 }
-# The streets our AI raters have rated on this map, with their levels: what the rating model learns
+# The streets, and a share of the junctions, our AI raters have rated on this map, with their levels: what the rating model learns
 # from after each build (the owner, 2026-12-28; docs/stress/rating-model.md). Sent in out/.
 rated="$work/rated"
 after_rated() {
 	rm -rf "$rated" && mkdir -p "$rated"
-	note "writing the streets our raters have rated, for the rating model"
+	note "writing the streets and junctions our raters have rated, for the rating model"
 	$SUDO rm -rf "$data_root/rebuild/rated"
 	if ! compose exec -T rebuild ./manage.py rating_export --rated --schema live --areas "$areas" \
 		--pbf /data/extracts/source.osm.pbf --out /data/rebuild/rated </dev/null ||
 		! $SUDO cat "$data_root/rebuild/rated/rated-roads.jsonl.gz" >"$rated/rated-roads.jsonl.gz"; then
 		rm -rf "$rated" && mkdir -p "$rated"
 		after_warn "rated streets" "rating_export --rated failed (its message is above); the rating model can't be improved from this map"
+	fi
+	if ! compose exec -T rebuild ./manage.py junction_export --rated --area "$areas" \
+		--pbf /data/extracts/source.osm.pbf --out /data/rebuild/rated </dev/null ||
+		! $SUDO cat "$data_root/rebuild/rated/rated-junctions.jsonl.gz" >"$rated/rated-junctions.jsonl.gz"; then
+		rm -f "$rated/rated-junctions.jsonl.gz"
+		after_warn "rated junctions" "junction_export --rated failed (its message is above); the junction model can't be improved from this map"
 	fi
 	$SUDO rm -rf "$data_root/rebuild/rated"
 }
