@@ -19,9 +19,14 @@ async function phone(props: Record<string, unknown> = {}) {
   const container = screen.container.querySelector<HTMLElement>(".map")!;
   container.getBoundingClientRect = () => ({ ...rectOf(0, 844), left: 0, right: 390, width: 390 }) as DOMRect;
   const pans: [number, number][] = [];
+  const drags = new Set<() => void>();
   const clicks: Array<(event: unknown) => void> = [];
   const map = {
-    on: (type: string, layer: unknown, run?: (event: unknown) => void) => (type === "click" && clicks.push(run ?? (layer as () => void)), map),
+    on: (type: string, layer: unknown, run?: (event: unknown) => void) => {
+      if (type === "click") clicks.push(run ?? (layer as () => void));
+      if (type === "dragstart") drags.add(layer as () => void);
+      return map;
+    },
     off: () => map,
     once: () => map,
     panBy: (by: [number, number]) => (pans.push(by), map),
@@ -37,7 +42,7 @@ async function phone(props: Record<string, unknown> = {}) {
   };
   setStopCardFrame({ padding: () => ({ top: 80, left: 30, bottom: 90, right: 30 }), instant: () => true });
   const tap = () => clicks[0]({ point: { x: 195, y: 10 }, lngLat: new maplibregl.LngLat(-77, 38.9), originalEvent: { target: container }, features: [{ properties: props }] });
-  return { map: map as unknown as maplibregl.Map, pans, tap, card: () => container.querySelector(".maplibregl-popup") };
+  return { map: map as unknown as maplibregl.Map, pans, drag: () => drags.forEach((run) => run()), tap, card: () => container.querySelector(".maplibregl-popup") };
 }
 
 afterEach(() => setStopCardFrame(null));
@@ -70,8 +75,9 @@ test("a climb's card is brought clear too, from the map or from the road panel",
   }
 });
 
-test("a card that grows, as a park notice is opened in it, is fitted again; once closed it moves the map no more", async (t) => {
+test("a card that grows, as a park notice is opened in it, is fitted again; not once the rider has moved the map", async (t) => {
   const seen: Array<{ run: () => void; on: boolean }> = [];
+  t.mock.method(globalThis, "requestAnimationFrame", (run: () => void) => (run(), 1));
   const kept = globalThis.ResizeObserver;
   t.after(() => void (globalThis.ResizeObserver = kept));
   globalThis.ResizeObserver = class {
@@ -98,6 +104,31 @@ test("a card that grows, as a park notice is opened in it, is fitted again; once
   seen[0].run();
   // The room ends 30 px over the map's foot.
   assert.deepEqual(p.pans, [[0, 86]]);
-  popup.remove();
+  assert.equal(seen[0].on, true);
+  p.drag();
   assert.equal(seen[0].on, false);
+  popup.remove();
+});
+
+test("a short card stays under its place when the map brings it below the top buttons, and one opened again by the app moves nothing", async () => {
+  const p = await phone();
+  let y = 10;
+  p.map.project = () => new maplibregl.Point(195, y);
+  const open = (still = false) => openMapCard(p.map, [-77, 38.9], Object.assign(document.createElement("div"), { textContent: "Mile 3" }), { still });
+  const popup = open();
+  const element = popup.getElement();
+  Object.defineProperty(element, "offsetHeight", { value: 60 });
+  Object.defineProperty(element, "offsetWidth", { value: 200 });
+  assert.ok(p.pans.length > 0);
+  // The map moved it down: 60 px fit over the place now, but under the buttons (to 104).
+  y = 104;
+  popup.setLngLat([-77, 38.9]);
+  assert.match(element.className, /anchor-top/);
+  y = 300;
+  popup.setLngLat([-77, 38.9]);
+  assert.match(element.className, /anchor-bottom/);
+  popup.remove();
+  p.pans.length = 0;
+  open(true).remove();
+  assert.deepEqual(p.pans, []);
 });

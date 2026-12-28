@@ -4,7 +4,7 @@ import { useEffect, useRef, useState } from "react";
 import { Popup, type Map as MapLibreMap, type MapMouseEvent, type PopupOptions } from "maplibre-gl";
 import type { LonLat } from "../lib/geo.ts";
 import type { FeatureCards } from "../lib/mapGlue.ts";
-import { fitPopup, holdInRide, rideRoom } from "../lib/popupFit.ts";
+import { fitPopup, holdInRide, rideRoom, roomTop } from "../lib/popupFit.ts";
 import { stopCardElement, type StopAction, type StopActionFor, type StopCardWords } from "../lib/stopCard.ts";
 
 /** Run `draw` once the map is there (App sets it when MapView is ready), and again when its inputs change. */
@@ -43,14 +43,16 @@ export const coveredEdges = () => stopFrame?.padding() ?? { top: 0, left: 0, bot
 /**
  * Open a map card at `point`, clear of the buttons over the map and of the panel (lib/popupFit.ts), and keep it so as
  * its words change. Every card with a close button opens through here: MapLibre alone puts one anywhere on the map, so
- * its close button could be under Go's top buttons.
+ * its close button could be under Go's top buttons. `still`: opened again by the app, not by a press, so the map stays.
  */
-export function openMapCard(map: MapLibreMap, point: LonLat, body: HTMLElement, options: PopupOptions & { widest?: number }): Popup {
-  const { widest = 240, ...rest } = options;
+export function openMapCard(map: MapLibreMap, point: LonLat, body: HTMLElement, options: PopupOptions & { widest?: number; still?: boolean }): Popup {
+  const { widest = 240, still = false, ...rest } = options;
   // In a ride the card goes above its place, or under it where there is no room above, and is held clear of the ride's
   // buttons (lib/popupFit.ts holdInRide): no side anchors (the far paddings), as the card itself is moved sideways.
   const room = rideRoom(map.getContainer());
-  const padding = room ? { top: room.top, bottom: 0, left: -9999, right: -9999 } : undefined;
+  // Otherwise it goes under its place until there is room over it below the top buttons, so the pan does not flip it up
+  // under them again.
+  const padding = room ? { top: room.top, bottom: 0, left: -9999, right: -9999 } : { top: roomTop(coveredEdges()), bottom: 0, left: 0, right: 0 };
   const popup = new Popup({ ...rest, maxWidth: `${room ? Math.min(widest, room.right - room.left) : widest}px`, padding })
     .setLngLat(point)
     .setDOMContent(body)
@@ -59,15 +61,26 @@ export function openMapCard(map: MapLibreMap, point: LonLat, body: HTMLElement, 
   const fit = () => {
     if (!element) return;
     if (room) holdInRide(map.getContainer(), element, map.project(point));
-    else if (stopFrame) fitPopup(map, element, stopFrame.padding(), stopFrame.instant());
+    else if (stopFrame && !still) fitPopup(map, element, stopFrame.padding(), stopFrame.instant());
   };
   // After the card's own move, which MapLibre listens for first.
   if (room) map.on("move", fit);
-  const grown = typeof ResizeObserver === "undefined" ? null : new ResizeObserver(fit);
+  // Its words changed: fitted in the next frame (fitting may change its size again), unless the rider has moved the map since.
+  let frame = 0;
+  const grown = typeof ResizeObserver === "undefined" ? null : new ResizeObserver(() => {
+    cancelAnimationFrame(frame);
+    frame = requestAnimationFrame(fit);
+  });
+  const stopFitting = () => {
+    cancelAnimationFrame(frame);
+    grown?.disconnect();
+  };
+  if (!room) map.on("dragstart", stopFitting);
   grown?.observe(body);
   popup.on("close", () => {
     map.off("move", fit);
-    grown?.disconnect();
+    map.off("dragstart", stopFitting);
+    stopFitting();
   });
   fit();
   return popup;
