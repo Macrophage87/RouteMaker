@@ -112,6 +112,7 @@ test("every ride type's (i) has its cards or, on foot, what it does; the rider's
   assert.equal(climbs(100).line, "Climbs only choose between equally calm routes.");
   assert.deepEqual(rideSpecials("gravel", { ...startDials("gravel"), trailsOff: true }), ["Roads only, no trails."]);
   assert.ok(!rideSpecials("trailmaxxing", { ...startDials("trailmaxxing"), stress: 40 }).join().includes("target"));
+  assert.ok(rideSpecials("bike-transit", startDials("bike-transit")).includes("Takes your bike aboard, or parks it if not allowed."));
   const seeking = RIDES.filter(({ id }) => rideFactors(partsOf(id).preset, rideStart(id)).some(({ climbs }) => climbs));
   assert.deepEqual(seeking.map(({ id }) => id), ["mountain-goat"], "Seeking climbs, in its own color");
   assert.equal(rideFactors("group-ride", startDials("group-ride"))[1].line, "Steeper climbs count extra.");
@@ -186,7 +187,7 @@ test("Change settings on the ride type in use keeps the sliders the rider moved;
   await open();
   await click(screen.button("About Everyday"));
   await click(screen.button("Change settings"));
-  assert.deepEqual(chosen, []);
+  assert.equal(chosen.length, 0);
   assert.equal(screen.all("dialog").length, 0);
   await open();
   await click(screen.button("About Gravel"));
