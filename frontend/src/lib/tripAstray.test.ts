@@ -127,6 +127,16 @@ test("past the last stop, only what goes faster than a rider was carried there; 
   assert.deepEqual(go(parts, done.state, done.s, [{ from: at(0), to: at(1800), ms: 15, s: 120 }]).said, ["You may have passed Center. Get off and go back, or plan again."]);
 });
 
+test("off a bus or ferry, riding on by fixes that may be 60 m out: not told of its stop as passed; carried on at its speed, told", () => {
+  for (const over of [{ bus: true }, { ferry: true }]) {
+    const parts: OnwardPart[] = [{ kind: "transit", leg: { ...RED, track: null, ...over } }];
+    const done = onwardFrom(parts, 1, T0);
+    const on = (ms: number) => go(parts, done, 0, [{ from: at(0), to: at(ms * 120), ms, s: 120, accuracyM: 60 }]).said;
+    assert.deepEqual(on(5), []);
+    assert.deepEqual(on(15), ["You may have passed Center. Get off and go back, or plan again."]);
+  }
+});
+
 test("a timed train still ahead at the station leaves at its own time, however little is left to spare", () => {
   const timed = { ...RED, waitS: 900, departs: "6:25 pm", everyMin: null };
   const boardedAt = (sinceMs: number) => {

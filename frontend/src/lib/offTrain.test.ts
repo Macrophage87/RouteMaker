@@ -167,3 +167,9 @@ test("a bus that never halts at the stop: no ride by itself, there or at a halt 
   // Let off just short of it: begun, once well past.
   assert.ok(offBus([[-24, 0, 10, 28], [600, 0, 4.9]]).sure !== null);
 });
+
+test("a bus still braking a few metres before its stop has not gone by it", () => {
+  // Its halt too short to be seen, the rider off it by bike.
+  for (const says of [true, false]) assert.equal(offBus([[0, 0, 10, 1], [300, 0, 4.9]], says).halted, undefined);
+  assert.equal(offBus([[300, 0, 10]]).halted, "no");
+});

@@ -3,6 +3,8 @@ import "./testSupport/browserStorage.ts";
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { click } from "./testSupport/render.ts";
+import { openApp } from "./testSupport/openApp.ts";
+import { RIDES_UNFINISHED_KEEP_MS } from "./lib/regionPack.ts";
 import { turning, dom, device, press, kept, planned } from "./testSupport/simulatedRide.ts";
 
 for (const mode of ["go", "plan"] as const) {
@@ -79,4 +81,26 @@ test("Own bike + transit's Ride the whole way is a bike route: it is simulated",
   await click(button);
   assert.equal(opened, 1);
   await page.unmount();
+});
+
+test("a simulated ride's window leaves the phone's map downloads alone; the planner's page lets go of one cut short long ago", async () => {
+  device(true);
+  dom.open = (() => ({})) as unknown as typeof open;
+  const cutShort = "routemaker.regionPacksUnfinished";
+  const stored = { [cutShort]: JSON.stringify({ rides: { at: Date.now() - RIDES_UNFINISHED_KEEP_MS - 1000, got: ["a"] } }) };
+  const planner = await planned("plan", stored);
+  await press(planner, "Simulate ride");
+  const handed = (window as unknown as { routemakerSimulatedRide: string }).routemakerSimulatedRide;
+  window.dispatchEvent(new Event("online"));
+  await planner.until(() => !localStorage.getItem(cutShort));
+  await planner.unmount();
+
+  const ride = await openApp({ stored, handed, answer: () => null });
+  await ride.until(() => ride.all("button", "Next step")[0]);
+  await ride.wait(500);
+  window.dispatchEvent(new Event("online"));
+  await ride.wait(500);
+  assert.equal(localStorage.getItem(cutShort), stored[cutShort]);
+  ride.endSim?.();
+  await ride.unmount();
 });
