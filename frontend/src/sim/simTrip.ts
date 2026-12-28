@@ -278,7 +278,8 @@ export function legsOf({ model, trip, steps, run }: SimJourney, here: LonLat | n
   if (trip?.onward?.length || trip?.rest) {
     const parts = followed(trip.onward ?? [], end, steps, trip.departure, mishaps);
     after.push(stand(end, share ? AT_DOCK_S : AT_END_S), ...parts.legs);
-    if (trip.rest) after.push(stand(trip.rest.from ?? trip.rest.alight ?? parts.here, ON_STREET_S, true));
+    // Off a train, up on the street where the next ride starts; off a bus, at its stop.
+    if (trip.rest) after.push(stand((trip.rest.rail ? trip.rest.from : null) ?? trip.rest.alight ?? parts.here, ON_STREET_S, true));
   }
   const line: Made = { worth: model.lengthM > ARRIVE_M, from: startOf(model), begin: () => alongLeg(model, trip?.onFoot ? (run ? RUN_MS : WALK_MS) : RIDE_MS) };
   const legs: LegPlan[] = [...before.map((leg) => ({ ...leg, section: "before" as const })), { ...line, section: "line" }, ...after.map((leg) => ({ ...leg, section: "after" as const }))];
