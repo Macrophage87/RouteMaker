@@ -12996,10 +12996,17 @@ span.route-sketch {
   .ride .cue-card > .ride-top + .boarding,
   .ride .cue-card > .ride-top + .onboard {
     grid-column: 1 / -1;
+    grid-row: auto;
     display: grid;
     grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
     grid-template-rows: repeat(4, auto) 1fr;
     column-gap: 16px;
+  }
+
+  /* What follows it, under it. */
+  .ride .cue-card > .ride-top + .boarding ~ *,
+  .ride .cue-card > .ride-top + .onboard ~ * {
+    grid-column: 1 / -1;
   }
 
   /* The names and times on a line each. */
