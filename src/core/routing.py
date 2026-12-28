@@ -1763,6 +1763,44 @@ def _stress_key(schema: str, when: str, pieces: list[Piece]) -> tuple:
     return (schema, when, len(pieces), digest.digest())
 
 
+# Where a stress reading's row (`PieceClass`'s arguments, in order) says it is a sidewalk.
+_ROW_SIDEWALK = 8
+
+
+def corner_sidewalks_as_links(rows: list[tuple], pieces: list, adjusted=()) -> list[tuple]:
+    """`rows` with each run of last-resort sidewalk (LTS 4, crosswalks included) that meets a
+    path or cycle track and is at most `sidewalks.STUB_M` long read as a link (LTS 3): the few
+    metres of corner between a trail and its crosswalk. The map cannot say so, as a way has
+    one level and is never split: the Bethesda Trolley Trail meets a crosswalk by 6 m of a
+    sidewalk 1,215 m long (OSM 770909648), a last resort for the rest of its length (the
+    owner, 2026-12-27: "17m suggests it's a weird corner bug again"). `sidewalks.stubs` is
+    the same join mapped as a footway of its own. A piece in `adjusted` (indexes) keeps the
+    level its rater gave it."""
+    last_resort = str(sidewalk_rules.LAST_RESORT_TIER)
+
+    def corner(i: int) -> bool:
+        return rows[i][0] == last_resort and bool(rows[i][_ROW_SIDEWALK]) and i not in adjusted
+
+    def trail(i: int) -> bool:
+        return (
+            0 <= i < len(rows)
+            and rows[i][1] in ("path", "protected")
+            and not rows[i][_ROW_SIDEWALK]
+        )
+
+    out = list(rows)
+    for is_corner, group in itertools.groupby(range(len(rows)), key=corner):
+        if not is_corner:
+            continue
+        run = list(group)
+        if sum(pieces[i].metres for i in run) <= sidewalk_rules.STUB_M and (
+            trail(run[0] - 1) or trail(run[-1] + 1)
+        ):
+            for i in run:
+                out[i] = (str(sidewalk_rules.TIER), *rows[i][1:])
+    return out
+
+
 def classify(pieces: list[Piece], when: str, roadway_only: bool = False) -> list[tuple[str, str]]:
     """Each piece's stress key ("1".."5" or "unknown") and facility key
     ("path", "protected", "lane", "none" or "unknown"), in the pieces' order,
@@ -1790,6 +1828,7 @@ def classify(pieces: list[Piece], when: str, roadway_only: bool = False) -> list
             memo.pop(next(iter(memo)))
     # A reading without the scenic and adjustment parts leaves them to queries of their own.
     rows, hazards, *side = found
+    rows = corner_sidewalks_as_links(rows, pieces, (side[0][1] if side else None) or ())
     classes = Classes()
     for tier, kind, *rest in rows:
         # After the lookup, so a Mass Ride and any other plan share one reading.
@@ -5822,6 +5861,22 @@ def _sidewalks_held(trip: dict, answer: dict, ctx, deadline: Deadline) -> tuple[
     if refine.loop_refused(read, ctx):
         return trip, "loop"
     return answer, "priced"
+
+
+def faster_way_for(
+    preset_name: str, stress_dial: float, hills_dial: float, wait_weight: float, ice: float
+) -> bool:
+    """Whether the plan reads the router's alternatives for a much faster one
+    (`refine.much_faster`; Stephen, 2026-12-27): Everyday, where the calm search or a wait
+    weight does not already rank them, and not on a plan for ice, which has its own rule, or
+    one that avoids or seeks hills, which has weighed them for its climbing."""
+    return (
+        preset_name == "default"
+        and presets.calm_rate_for(stress_dial) <= 0
+        and hills_dial == 0
+        and wait_weight <= 1
+        and ice <= 0
+    )
 
 
 def _early_alternates_wanted(
@@ -11982,6 +12037,13 @@ def _plan(
     # Routes to choose from beside the answer: at the top of the slider, never on a Mass Ride,
     # and not where the request wants the route alone (a ride's re-plan, review speed-5).
     offering = maxcalm and preset_name != "mass-ride" and candidates
+    faster_way = faster_way_for(
+        preset_name,
+        stress_dial,
+        hills_dial,
+        presets.wait_weight_for(preset_name, dials.wait_weight),
+        ice_ride,
+    )
     refine_context = refine.Context(
         walkers_daytime=walkers_daytime,
         variant=variant,
@@ -12040,8 +12102,11 @@ def _plan(
             or presets.wait_weight_for(preset_name, dials.wait_weight) > 1
             # And on a plan for ice: an alternative round a bridge or a descent.
             or ice_ride > 0
+            # And on Everyday, for a much faster way (`refine.much_faster`).
+            or faster_way
         )
         and alternates_span_ok(points),
+        faster_way=faster_way,
         # Ranked for the ice alone (a dry plan here does not rank them): read for the ice
         # pool, where the ice is priced and `ice_way_ok` holds, never taken on the dry score.
         alternates_for_ice=ice_ride > 0
@@ -12102,7 +12167,13 @@ def _plan(
         # (`refine.ask_alternates_early`): the same ask, read by the search as its own.
         # Where another route is kept it is cancelled, and never read (round 4, speed).
         fit_alternates = None
-        if guard_fit is not None and refine_context.rank_alternates and len(points) == 2:
+        # Not for `faster_way`, which asks only once the kept route's junctions are read.
+        if (
+            guard_fit is not None
+            and refine_context.rank_alternates
+            and not refine_context.faster_way
+            and len(points) == 2
+        ):
             fit_alternates = refine.ask_alternates_early(variant, guard_fit[1], deadline)
             if fit_alternates is not None and early is not None:
                 early.append(fit_alternates.future)

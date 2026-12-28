@@ -297,7 +297,7 @@ export interface DescriptionEntry {
    * penalty; or, at 0 with no severity, the work-zone disclaimer or the feeds not read. "climb": a
    * categorised climb the route rides uphill, from its foot to its summit, where Mountain Goat's hill
    * seek ran (FOLLOWUP-HILL-SEEK). "hazard": a known road hazard the route rides (v0.10.0;
-   * core/route_hazards.py): cobblestones or rails in the road, or a trail shared with ATVs and dirt bikes.
+   * core/route_hazards.py): cobblestones or rails in the road, a trail shared with ATVs and dirt bikes, or a ferry.
    */
   kind: "stretch" | "junction" | "via" | "walk" | "avoid" | "workzone" | "climb" | "hazard";
   from_m: number;
@@ -371,7 +371,7 @@ export interface DescriptionEntry {
    */
   text_lanes_hidden?: string | null;
   /** On a "hazard": what it is, so Ride words it itself; absent from an older API. */
-  kinds?: ("cobbles" | "rails" | "atv")[] | null;
+  kinds?: ("cobbles" | "rails" | "atv" | "ferry")[] | null;
   /**
    * On a work zone or closure (v0.8.2): its source and until when, "Source: DDOT permits, until Nov 14.",
    * shown in small text under `text` and never read out (the owner, 2026-10-17). Absent from an older API.
@@ -1079,7 +1079,7 @@ export interface TrailBlazeSpan {
 export interface RoadHazardSpan {
   from_m: number;
   to_m: number;
-  kinds: ("cobbles" | "rails" | "atv")[];
+  kinds: ("cobbles" | "rails" | "atv" | "ferry")[];
   road: string;
   /** One plain sentence, US units first with the metric once. */
   text: string;

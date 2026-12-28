@@ -180,7 +180,7 @@ import {
 import { avoidItems, avoidMarkerName } from "./lib/avoidJunctions.ts";
 import type { LetteredPlace } from "./lib/letteredPlaces.ts";
 import type { StopActionFor } from "./lib/stopCard.ts";
-import { stopCards } from "./app/mapOverlay.ts";
+import { openMapCard, stopCards } from "./app/mapOverlay.ts";
 import { avoidMarkerSvg } from "./lib/avoidIcon.ts";
 import {
   CLOSED_RED,
@@ -2154,10 +2154,7 @@ export function MapView(props: Props) {
         // --- end v0.7.0 ---
         // Not closed by MapLibre on a map click: the map's click handler
         // closes it, so that the same click does not also add a point.
-        popup.current = new maplibregl.Popup({ closeButton: false, closeOnClick: false, offset: 14, className: "via-popup" })
-          .setLngLat(marker.getLngLat())
-          .setDOMContent(menu)
-          .addTo(map);
+        popup.current = openMapCard(map, marker.getLngLat().toArray(), menu, { closeButton: false, closeOnClick: false, offset: 14, className: "via-popup" });
         button.focus();
       };
       element.addEventListener("click", (event) => {
@@ -2742,7 +2739,7 @@ export function MapView(props: Props) {
     const route = props.stale ? null : (props.route ?? null);
     const avoided = props.barrierAvoided ?? [];
     (map.getSource(BARRIER_SOURCE) as GeoJSONSource | undefined)?.setData(barrierFeatures(route, avoided) as never);
-    const open = (mark: BarrierMark, element: HTMLButtonElement) => {
+    const open = (mark: BarrierMark, element: HTMLButtonElement, still = false) => {
       barrierPopup.current?.remove();
       // No button where nothing would take it (a ride: its route is planned from the dials it started with).
       const card = barrierCard(mark.item, mark.avoided, mark.onRoute);
@@ -2751,7 +2748,7 @@ export function MapView(props: Props) {
         barrierFocus.current = mark.item;
         popup.remove();
         callbacks.current.onBarrierAvoid?.(mark.item, avoid);
-      });
+      }, still);
       barrierPopup.current = popup;
       barrierOpen.current = mark.item;
       const cardElement = popup.getElement();
@@ -2774,7 +2771,7 @@ export function MapView(props: Props) {
         open(mark, element);
       });
       barrierButtons.current.push(new maplibregl.Marker({ element, anchor: "center" }).setLngLat([mark.item.lon, mark.item.lat]).addTo(map));
-      if (wasOpen && sameBarrier(wasOpen, mark.item)) open(mark, element);
+      if (wasOpen && sameBarrier(wasOpen, mark.item)) open(mark, element, true);
       else if (barrierFocus.current && sameBarrier(barrierFocus.current, mark.item)) {
         barrierFocus.current = null;
         element.focus();
@@ -3838,10 +3835,7 @@ function showClosureCard(map: MapLibreMap, at: LonLat, card: ClosureCard | Closu
     body.append(...closureCardParts(card, true, (bypass) => onAction(bypass, 0)));
     named = card.what ? `${card.heading}: ${card.what}` : card.heading;
   }
-  const popup = new maplibregl.Popup({ closeButton: true, closeOnClick: true, focusAfterOpen: false, offset: 16, className: "closure-popup" })
-    .setLngLat(at)
-    .setDOMContent(body)
-    .addTo(map);
+  const popup = openMapCard(map, at, body, { focusAfterOpen: false, offset: 16, className: "closure-popup" });
   const element = popup.getElement();
   element.setAttribute("role", "dialog");
   element.setAttribute("aria-label", named);
@@ -3908,7 +3902,7 @@ function closureCardParts(card: ClosureCard, withHeading: boolean, onAction: (by
  * A barrier's card (lib/barriers.ts barrierCard): its name, what is known of it, and "Go around" or Undo where it has
  * one. A dialog named for the barrier; its close button takes the focus, and Escape closes it.
  */
-function showBarrierCard(map: MapLibreMap, at: LonLat, card: BarrierCard, onAction: (avoid: boolean) => void): Popup {
+function showBarrierCard(map: MapLibreMap, at: LonLat, card: BarrierCard, onAction: (avoid: boolean) => void, still: boolean): Popup {
   const body = document.createElement("div");
   body.className = "closure-card barrier-card";
   const heading = document.createElement("strong");
@@ -3928,10 +3922,7 @@ function showBarrierCard(map: MapLibreMap, at: LonLat, card: BarrierCard, onActi
     });
     body.append(press);
   }
-  const popup = new maplibregl.Popup({ closeButton: true, closeOnClick: true, focusAfterOpen: false, offset: 16, className: "closure-popup" })
-    .setLngLat(at)
-    .setDOMContent(body)
-    .addTo(map);
+  const popup = openMapCard(map, at, body, { focusAfterOpen: false, offset: 16, className: "closure-popup", still });
   const element = popup.getElement();
   element.setAttribute("role", "dialog");
   element.setAttribute("aria-label", `${card.heading}: ${card.text}`);

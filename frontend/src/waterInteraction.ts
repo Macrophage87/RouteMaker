@@ -13,8 +13,9 @@
  * are listed in words along the route (lib/waterLegend.ts), so nothing here is
  * the only way to them.
  */
-import * as maplibregl from "maplibre-gl";
+import type * as maplibregl from "maplibre-gl";
 import type { Map as MapLibreMap } from "maplibre-gl";
+import { openMapCard } from "./app/mapOverlay.ts";
 import { WATER_LAYER, waterCard, type WaterPoint } from "./lib/waterRestrooms.ts";
 import { stopCardElement, type StopActionFor } from "./lib/stopCard.ts";
 
@@ -94,10 +95,7 @@ export function attachWaterInteraction(map: MapLibreMap, options: WaterInteracti
       close();
       map.getCanvas().focus();
     });
-    popup = new maplibregl.Popup({ className: "rail-popup water-card", offset: 10, focusAfterOpen: false, closeOnClick: true })
-      .setLngLat([p.lon, p.lat])
-      .setDOMContent(content)
-      .addTo(map);
+    popup = openMapCard(map, [p.lon, p.lat], content, { className: "rail-popup water-card", offset: 10, focusAfterOpen: false });
   };
   const onKey = (event: KeyboardEvent) => {
     // An Escape a sheet or dialog has handled already is not also the card's (as MapView's, review a11y-10).

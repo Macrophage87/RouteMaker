@@ -3228,7 +3228,9 @@ class TestRoadBike:
         assert seen and {ctx.wait_weight for ctx in seen} == {weight}
         # At its own stress (40, below the calm search's rate) Road Bike still ranks the
         # router's alternatives, where a route with fewer lights comes from.
-        assert {ctx.rank_alternates for ctx in seen} == {name == "road-bike"}
+        # Everyday reads them only for a much faster way (Stephen, 2026-12-27).
+        assert {ctx.rank_alternates for ctx in seen} == {True}
+        assert {ctx.faster_way for ctx in seen} == {name == "default"}
 
     @pytest.mark.parametrize(
         ("name", "long"), [("cargo", True), ("tandem", True), ("default", False)]
