@@ -698,6 +698,8 @@ test("To the end is one short line: the rider's first unit alone, no metric twin
   assert.ok(togo, "To the end shows");
   const shown = togo.querySelector('[aria-hidden="true"]')?.textContent ?? "";
   assert.match(shown, /^\d+(\.\d)? (mi|ft)$/, "one unit on screen");
+  // With no named end the row wraps whole; only a name is cut to keep the figures on its line (styles.css .ride-togo-named).
+  assert.equal(screen.container.querySelector(".ride-togo-named"), null);
   // A screen reader still hears both.
   assert.match(togo.querySelector(".visually-hidden")?.textContent ?? "", /^\d+(\.\d)? (mi|ft) \(\d+(\.\d)? k?m\)$/);
 });

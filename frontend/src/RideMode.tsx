@@ -5727,7 +5727,7 @@ export function RideMode({
             {/* At the bike's dock, its buttons come first: how far the ride goes is there once off. */}
             {!dockCard && (
               <dl>
-                <div className="ride-togo-end">
+                <div className={lineEnd ? "ride-togo-end ride-togo-named" : "ride-togo-end"}>
                   <dt>{lineEnd ? t("To {place}", { place: lineEnd }) : stopAhead === null ? t("Next stop") : t("To the end")}</dt>
                   <dd dir="auto">
                     <span aria-hidden="true">{formatDistanceOneUnit(togo.end.metres)}</span>

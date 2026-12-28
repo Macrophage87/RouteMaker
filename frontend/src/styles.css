@@ -6704,17 +6704,21 @@ dialog.plan-ride-settings h2:focus {
   aspect-ratio: 128 / 146;
 }
 
+.ride-large .ride-togo dt {
+  white-space: nowrap;
+}
+
 /* "To Union Station MARC: 0.3 mi, 2 min · 3:58 PM" on one line: a long name gives way, never the figures. */
-.ride-togo .ride-togo-end {
+.ride-togo .ride-togo-named {
   flex-wrap: nowrap;
   max-width: 100%;
 }
 
-.ride-togo-end dd {
+.ride-togo-named dd {
   flex: none;
 }
 
-.ride-togo dt {
+.ride-togo-named dt {
   min-width: 0;
   overflow: hidden;
   text-overflow: ellipsis;
