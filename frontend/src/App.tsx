@@ -6820,13 +6820,14 @@ export function App() {
       // A free e-bike: the first answer, shown again as it was (asking again could plan another bike or a
       // dock). Only for the plan it answered; else it is not re-planned, and that is said.
       const first = firstAnswer.current;
-      if (!first || first.trip !== optionsKey(points, preset) || first.key !== sentPlanKey(points, preset, withStations(planDials, FIRST_ANSWER_PINS))) {
+      if (!first || first.trip !== optionsKey(points, preset) || first.key !== sentPlanKey(points, preset, withStations({ ...planDials, ending: option.ending }, FIRST_ANSWER_PINS))) {
         // Shown and said (Go's notice), so the option is plainly not re-planned.
         setNotice(stationlessUnavailable(placeLetter(index)));
         return;
       }
       replayAsked.current = first.key;
       setStationPins(FIRST_ANSWER_PINS);
+      setDials((d) => ({ ...d, ending: option.ending }));
       announce(optionReplaySaid(placeLetter(index), option));
       return;
     }
@@ -7406,6 +7407,8 @@ export function App() {
     namer.remember(point, name);
     // A rack moved to from a picked end is picked too; from a route opened another way, not (its card's Ride here).
     setPickedEnds((ends) => pickedAfterMove(ends, now[now.length - 1], point));
+    // A picked option's dock let go: with it kept, the answer is that pair alone, and no way back to a dock is offered.
+    setStationPins({});
     commit([...now.slice(0, -1), point]);
     announce(said);
   };
