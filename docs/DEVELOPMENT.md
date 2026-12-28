@@ -9463,7 +9463,8 @@ docs/OPERATIONS.md, "Transit schedule". The design note is plans/v0.6.0-transit-
     API marks it: `parked_at` and `parked_note` on the option ("No bikes on this train: park yours
     at Paoli."), `parks_bike` on the step. A trip with stops
     never parks: a round trip would end at home without the bike. The app asks for the same on
-    its last leg, planned alone from the stop (`keep_bike`), and a ride with the bike under way
+    its last leg, planned alone from the stop (`keep_bike`; with stops still ahead it says how many
+    are behind it, `stops_done`, so the next is "stop 2", not "stop 1" again), and a ride with the bike under way
     never changes itself to a trip that parks it (`lib/tripCheck.ts`).
   - Bikeshare + 🚶🚆🚌 docks before boarding. Each end is a walk or a bikeshare ride, whichever is
     quicker. Its docks are picked as a Bikeshare plan's are (`bikeshare.docks_between`), with every
