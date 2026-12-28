@@ -778,3 +778,28 @@ test("given up on the first of two trains and riding away from it: Ride the rest
     r.done();
   }
 });
+
+test("off the bus early, a street over from it: Ride the rest is there, and no ride starts by itself", async () => {
+  const bus = train("C51", "Eastville", ["First", "Second", "Third", "Fourth"], at(400), at(1600), "Board bus C51 toward Eastville; ride 6 min to Fourth.", { mode: "bus", system: "Metrobus" });
+  const steps = [step("ride", "Ride 2 min to First.", { route_line: true }), bus, step("ride", "Ride 5 min to your destination.", { coordinates: [at(1600), at(1600, 2000)] })];
+  const now = Date.parse("2026-12-24T17:15:00Z");
+  let asked = 0;
+  const onRideRest = async () => {
+    asked += 1;
+    return null;
+  };
+  const r = await rideTrip(tripRoute("bike-transit", at(0), at(400), steps), [at(0), at(1600, 2000)], { index: 0, since: now - 100_000, walk: null, board: { since: now - 100_000, boardedAt: now - 60_000, at: 1, fixAt: now, saidNext: false, saidOff: false, done: false } }, { onRideRest });
+  const button = () => r.screen.all("button", /Ride the rest/).length;
+  try {
+    for (let i = 0; i < 30; i += 1) await r.fix(at(800 + i * 4, 150), 1, 8, 4);
+    assert.equal(button(), 0);
+    for (let i = 30; i < 70; i += 1) await r.fix(at(800 + i * 4, 150), 1, 8, 4);
+    assert.equal(button(), 1);
+    // Faster than a rider, on the bus after all.
+    for (let i = 0; i < 3; i += 1) await r.fix(at(1080 + i * 10, 150), 1, 8, 10);
+    assert.equal(button(), 0);
+    assert.equal(asked, 0);
+  } finally {
+    r.done();
+  }
+});

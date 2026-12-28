@@ -330,7 +330,7 @@ import { STATION_QUIET_MS, gettingOff, missedNow, missedSaid, onwardFrom, gpsQui
 import type { OnwardPart, OnwardState } from "./lib/onward.ts";
 import { arrivalLongPast, awayFromLine, nextStopNow, startsPastTrains, quietly, stationOfParts, stationQuietStart, stationQuietStep, type FromStation } from "./lib/stationQuiet.ts";
 import { carriesOn, trainArrivesAt } from "./lib/carryOn.ts";
-import { OFF_ROUGH_MS, OFF_TRAIN_START, TRAIN_SPEED_MS, offRule, offTrainStep, type OffTrain } from "./lib/offTrain.ts";
+import { OFF_ROUGH_MS, OFF_TRAIN_START, TRAIN_SPEED_MS, clearOfTrack, offRule, offTrainStep, type OffTrain } from "./lib/offTrain.ts";
 import { lowPowerOnBoard, onBoardPath, STALE_MS, type OnBoardPath } from "./lib/onBoard.ts";
 import { offLeg } from "./lib/onBoardStep.ts";
 import { BOARDING_MS, TRIP_CHECK_MS } from "./lib/tripCheck.ts";
@@ -1294,6 +1294,9 @@ export function RideMode({
   // Off that train, by the fixes since its stop was reached (lib/offTrain.ts): never while it still moves.
   const offTrainRef = useRef<OffTrain>(OFF_TRAIN_START);
   const [offTrain, setOffTrain] = useState(false);
+  // Clear of the lines between the stops of the bus followed: maybe off it early, maybe on it round a corner, so the button alone.
+  const asideRef = useRef<OffTrain>(OFF_TRAIN_START);
+  const [offAside, setOffAside] = useState(false);
   // No good fix since that train's stop, for long enough to be up on the street (trainBehind, below).
   const [offUnseen, setOffUnseen] = useState(false);
   // Near the station the ride came from, or carried past it (lib/stationQuiet.ts): never "off route", nor a new route by
@@ -2832,6 +2835,10 @@ export function RideMode({
         const rule = near ? offRule(train.leg, fix) : { most: TRAIN_SPEED_MS, forMs: OFF_ROUGH_MS };
         offTrainRef.current = offTrainStep(offTrainRef.current, fix, near || away, rule);
         setOffTrain(offTrainRef.current.off);
+        const bus = onwardRef.current.board?.boardedAt != null ? onwardParts[onwardRef.current.index] : null;
+        const lines = bus?.kind === "transit" && bus.leg.bus ? (bus.leg.track ?? bus.leg.stops.map((stop) => stop.point)) : null;
+        asideRef.current = offTrainStep(asideRef.current, fix, lines !== null && (asideRef.current.off || clearOfTrack(lines, fix)), { most: TRAIN_SPEED_MS, forMs: OFF_ROUGH_MS });
+        setOffAside(asideRef.current.off);
       }
       // Turned round as asked: the next U-turn re-route counts from one again.
       uturns.current = uturnStep(uturns.current, { kind: "along", onUTurnRoute: uturnRoute.current === routeRef.current, off: out.state.off, progressM: out.state.progressM, turnsAtM: routeRef.current?.turns_at_m }).state;
@@ -3467,7 +3474,7 @@ export function RideMode({
   const lastTrain = onwardParts.map((p) => p.kind).lastIndexOf("transit");
   const restNext = !!rest && !!onRideRest && lastTrain >= 0;
   // Never with a train or bus followed still to take or to get off: a press then dropped its stop, or the way out.
-  const restShown = !!rest && !!onRideRest && !walking && (restNext ? offTrain || offUnseen : restNear(rest, ride.fix?.point ?? null, ride.arrived));
+  const restShown = !!rest && !!onRideRest && !walking && (restNext ? offTrain || offAside || offUnseen : restNear(rest, ride.fix?.point ?? null, ride.arrived));
   restNextRef.current = restNext;
   // The automatic start said why it could not (no route, closures held, too long): Done and the button are back.
   const [restFailed, setRestFailed] = useState(false);
