@@ -4059,3 +4059,19 @@ test("a turn back on itself is sharp, by the junction's own picture or the line;
   assert.equal(turn(at(530, -170), 100), "Right onto M Street.");
   assert.equal(turn(at(1000, -500), 130), "Sharp right onto M Street.");
 });
+
+test("a line no longer than the arrival's own reach is ridden once the rider is on it", () => {
+  const here: LonLat = [-77, 38.9];
+  const lineOf = (metres: number) => {
+    const end: LonLat = [here[0] + metres / 86_500, here[1]];
+    const route = lRoute();
+    return rideModel({ ...route, geometry: { type: "LineString", coordinates: [here, end] }, distance_m: metres, stress_spans: [{ from_m: 0, to_m: metres, tier: 1, facility: null }], description: [{ ...route.description[0], from_m: 0, to_m: metres, turn: null }] } as RouteResponse);
+  };
+  const arrives = (metres: number) => {
+    const model = lineOf(metres);
+    let state = startState();
+    for (let i = 0; i < 6; i++) state = step(model, state, { ...fix(here), at: 1_000_000 + i * 1000 }, "full").state;
+    return state.arrived;
+  };
+  assert.deepEqual([0, 3, 40].map(arrives), [true, true, false]);
+});

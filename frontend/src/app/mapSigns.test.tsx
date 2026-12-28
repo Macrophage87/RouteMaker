@@ -13,6 +13,7 @@ import { ROUTE_LINE_LAYER } from "../lib/routeTrailLayers.ts";
 import { sightWords } from "../lib/stopWords.ts";
 import * as water from "../lib/waterRestrooms.ts";
 import { ROUTE_HERE, type StopActionFor } from "../lib/stopCard.ts";
+import { attachWaterInteraction } from "../waterInteraction.ts";
 import { closeStopCard, stopCards } from "./mapOverlay.ts";
 import { PlacesOverlay } from "./PlacesOverlay.ts";
 import { WATER_LAYER } from "./signPress.ts";
@@ -92,7 +93,7 @@ function standInMap(zoom: number, routeX = -1000) {
       const settled = to < GHOST_BIKES_MIN_ZOOM ? 2 : 100;
       for (let i = 0; i < settled && !data.has(GHOST_BIKES_SOURCE_ID); i += 1) await act(async () => void (await new Promise((done) => setTimeout(done, 20))));
     },
-    press: (x: number, y: number) => fire("click", { point: { x, y } }),
+    press: (x: number, y: number) => fire("click", { point: { x, y }, originalEvent: { target: container } }),
     card: () => container.querySelector(".maplibregl-popup")?.textContent ?? null,
   };
 }
@@ -144,6 +145,33 @@ test("a press just beside a sign is its own, but the route's where the route run
   assert.equal(routed.card(), null);
   await routed.press(200, 300);
   assert.match(routed.card() ?? "", /Washington Monument/);
+});
+
+test("a press on a sign with a restroom's just beside it opens the sign's card alone; right on the restroom's, that one's", async () => {
+  const stand = standInMap(17);
+  const restroom = { id: "w1", kind: "restroom", name: "Comfort Station", lon: HOME[0], lat: HOME[1] } as never;
+  const query = stand.map.queryRenderedFeatures.bind(stand.map) as unknown as (box: number[][], options: { layers: string[] }) => unknown[];
+  const getLayer = stand.map.getLayer.bind(stand.map);
+  // The restroom's sign covers x 160 to 188; the place's, 186 to 214.
+  Object.assign(stand.map, {
+    getLayer: (id: string) => (id === WATER_LAYER ? { id } : getLayer(id)),
+    queryRenderedFeatures: (box: number[][], options: { layers: string[] }) => [
+      ...query(box, options),
+      ...(options.layers.includes(WATER_LAYER) && box[1][0] >= 160 && box[0][0] <= 188 ? [{ properties: { id: "w1" }, geometry: { type: "Point", coordinates: HOME } }] : []),
+    ],
+  });
+  await render(overlay(stand));
+  const restrooms = attachWaterInteraction(stand.map, { visible: () => true, otherPopupOpen: () => false, point: () => restroom });
+  try {
+    await stand.press(192, 300);
+    assert.match(stand.card() ?? "", /Washington Monument/);
+    assert.equal(restrooms.open(), false, "one press, one card");
+    closeStopCard();
+    await stand.press(170, 300);
+    assert.equal(restrooms.open(), true);
+  } finally {
+    restrooms.detach();
+  }
 });
 
 test("the ghost bikes are asked for at zoom 14, once, and drawn just over the route's line", async () => {

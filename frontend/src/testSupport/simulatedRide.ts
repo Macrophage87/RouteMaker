@@ -54,14 +54,20 @@ export async function planned(mode: "go" | "plan", stored: Record<string, string
 
 /** Simulate ride pressed where the browser opens no window: the ride in this one. */
 export async function simulated(answer?: (path: string) => unknown, stored?: Record<string, string>) {
+  const ride = await simulating(() => planned("plan", stored, answer));
+  await says(ride.page, /Second Street/);
+  return ride;
+}
+
+/** Simulate ride pressed on the page `open` opens. */
+export async function simulating(open: () => Promise<Page>) {
   device(true);
   dom.open = () => null;
-  const page = await planned("plan", stored, answer);
+  const page = await open();
   const before = kept();
   const asked = page.asked.length;
   located = 0;
   await press(page, "Simulate ride");
-  await page.until(() => page.all("button", "Next turn")[0]);
-  await says(page, /Second Street/);
+  await page.until(() => page.all("button", "Next step")[0]);
   return { page, before, sent: () => page.asked.slice(asked).map(({ path }) => path) };
 }

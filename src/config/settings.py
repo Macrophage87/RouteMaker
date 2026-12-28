@@ -309,7 +309,7 @@ COVERAGE_AREA_LABELS = {
 # of 38.2 Virginia's west edge is -79.49, and West Virginia inside that rectangle joins the
 # western Maryland area. 2026-12-22: the rest of Virginia (its own area, as Virginia is served
 # already), West Virginia and the rest of Maryland with Delaware; see docs/OPERATIONS.md. Then
-# Pennsylvania to Maine in four parts (the owner, 2026-12-24), turned on in the order listed.
+# Pennsylvania to Maine (the owner, 2026-12-24), turned on in the order listed.
 JOINED_AREAS_DIR = BASE_DIR / "src" / "config" / "areas"
 KNOWN_JOINED_AREAS = (
     "virginia",
@@ -318,6 +318,7 @@ KNOWN_JOINED_AREAS = (
     "west-virginia",
     "maryland-delaware",
     "pennsylvania-south-jersey",
+    "northern-pennsylvania",
     "new-york-city",
     "new-england",
     "upstate-new-york",
@@ -328,10 +329,11 @@ JOINED_AREA_LABELS = {
     "virginia-rest": "Rest of Virginia",
     "west-virginia": "West Virginia",
     "maryland-delaware": "Maryland and Delaware",
-    "pennsylvania-south-jersey": "Pennsylvania and South Jersey",
+    "pennsylvania-south-jersey": "Southern and western Pennsylvania, and South Jersey",
+    "northern-pennsylvania": "Northern Pennsylvania",
     "new-york-city": "New York City, Long Island and North Jersey",
     "new-england": "New England and the lower Hudson Valley",
-    "upstate-new-york": "Upstate New York and northeast Pennsylvania",
+    "upstate-new-york": "Upstate New York",
 }
 _area_names = [
     n.strip()

@@ -29,6 +29,12 @@
 - Merge a reviewed pull request with `python3 scripts/merge_pr.py NUMBER` (docs/RELEASING.md), not
   the GitHub button or API.
 
+## Buttons and links
+
+- Anything that does something in the app looks like a button; blue or underlined text is only for going to another
+  page or site. The owner, 2026-12-27: "don't have actions show up as links, they should be buttons. People think blue
+  underlines are external links." How: docs/RELEASING.md, "Buttons and links".
+
 ## Front-end tests
 
 - New front-end tests render the component and check what the rider sees (`frontend/TESTING.md`,

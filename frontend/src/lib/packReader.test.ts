@@ -1,4 +1,4 @@
-// A kept map for no signal read into typed arrays (lib/packReader.ts): the same numbers, routes and ways back as
+// A kept fallback map read into typed arrays (lib/packReader.ts): the same numbers, routes and ways back as
 // JSON.parse's plain arrays gave, any other layout still read, and a damaged one refused.
 import { test } from "node:test";
 import assert from "node:assert/strict";

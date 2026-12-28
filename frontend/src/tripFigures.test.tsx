@@ -93,7 +93,7 @@ for (const mode of ["go", "plan"] as const) {
 
 test("a walk step's icon is the walker, not a head and shoulders", async () => {
   const screen = await card("plan", walkTrip(true));
-  const icon = screen.container.querySelector(".transit-step.transit-walk svg")!;
+  const icon = screen.container.querySelector(".leg-rows svg")!;
   const { ICON_PATHS } = await import("./lib/iconPaths.ts");
   const drawing = (paths: string) => {
     const svg = document.createElementNS("http://www.w3.org/2000/svg", "svg");

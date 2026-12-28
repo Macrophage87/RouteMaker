@@ -241,12 +241,7 @@ test("choosing one rides it and changes no setting: the plan's dials and the sav
   assert.equal(JSON.stringify(dials), before, "the plan's dials are not changed");
   assert.equal(rideDials(dials, OWN), dials, "the rider's own route rides the plan's dials");
   assert.equal(OWN.candidates, undefined, "the answer itself is not changed");
-  // App: choosing sets only the choice; nothing it calls writes a setting or the saved default.
-  const app = readFileSync(new URL("../App.tsx", import.meta.url), "utf8");
-  const choose = app.slice(app.indexOf("const choose = useCallback("), app.indexOf("}, []);", app.indexOf("const choose = useCallback(")));
-  assert.doesNotMatch(choose, /setDials|saveSettings|setDefault/);
-  assert.match(app, /const rideDialsNow = rideDials\(\{ \.\.\.planDials, closuresNow: true, startAt: undefined \}, rest \? null : route\);/);
-  assert.match(app, /setRideStart\(\(before\) => \(\{ route, \.\.\.leg, dials: rideDialsNow,/);
+  // Chosen in the App and ridden off the route: src/rideRequests.test.tsx.
 });
 
 test("one request for both, with the plan's own body (so the route cache and one count of the limit serve it)", async () => {

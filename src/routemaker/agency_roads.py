@@ -26,7 +26,8 @@ Three steps, kept apart so each can be tested alone:
   and agency blocks do not break at the same places, so a way can lie along
   several blocks, and the facts that describe it are the most stressful of
   theirs - the highest speed, the most lanes, the weakest facility - never an
-  average that no block has;
+  average that no block has; but a state's whole-road lane count must
+  cover a quarter of the way (`_typical_lanes`);
 * **overlay** the result onto the way's tags as the classifier reads them
   (`overlay`), saying for each attribute where its value came from.
 
@@ -1305,6 +1306,16 @@ def penndot_carriageway(properties: Mapping) -> str | None:
     return None if _int(properties.get("ST_RT_NO")) in PENNDOT_RAMP_ROUTES else direction
 
 
+def ramp_count(agency: str, properties: Mapping) -> bool:
+    """Whether a count record is a ramp's own: PennDOT's routes 8000 to 8999, and VDOT's named
+    for one ("I-395S Ramp 6B")."""
+    if agency == PENNDOT_AGENCY:
+        return _int(properties.get("ST_RT_NO")) in PENNDOT_RAMP_ROUTES
+    if agency == VDOT_AGENCY:
+        return " Ramp " in (properties.get("ROUTE_COMMON_NAME") or "")
+    return False
+
+
 def penndot_count(
     properties: Mapping, opposite: float | None = None
 ) -> tuple[int, int | None] | None:
@@ -1772,7 +1783,7 @@ class WayFacts:
     Always the more stressful reading where blocks differ: the one tier a way
     carries is scored on its worst stretch, so the highest speed, the most lanes
     and the weakest facility describe it, and the value is never one no block
-    has.
+    has. A state's whole-road lane counts are the exception (`_typical_lanes`).
     """
 
     agency: str
@@ -2169,6 +2180,37 @@ def _typical_block(counted: list[tuple[RoadFacts, float]]) -> RoadFacts | None:
     return ranked[-1][0]
 
 
+# How much of a way must have a whole-road lane count, or a wider one, for it to describe the way.
+# Our default, unmeasured: low, so a real four-lane stretch is not read as two lanes.
+LANES_SHARE = 0.25
+
+
+def _typical_lanes(
+    facts: list[RoadFacts], shares: Sequence[float], osm_lanes: int | None = None
+) -> list[RoadFacts]:
+    """The blocks with the lanes left out of each whole-road count (`composite`) that less than
+    LANES_SHARE of the way is as wide as, unless OSM's own `lanes` are as many. A state cuts its
+    road where the lanes change and OSM often does not, so one short block of a passing lane lent
+    its lanes to miles of two-lane road (PA 66, 2026-12-28: 3,056 ft [931 m] of three lanes in
+    7.8 mi [12.5 km]). Counts by direction
+    or by carriageway are left as they are."""
+    counted = sorted(
+        ((f.lanes["composite"], w) for f, w in zip(facts, shares, strict=True)
+         if f.lanes.get("composite")),
+        reverse=True,
+    )  # fmt: skip
+    total = sum(max(w, 0.0) for _count, w in counted)
+    running, typical = 0.0, None
+    for count, weight in counted:
+        running += max(weight, 0.0)
+        if running >= LANES_SHARE * total:
+            typical = max(count, osm_lanes or 0)
+            break
+    if typical is None:
+        return facts
+    return [replace(f, lanes={}) if f.lanes.get("composite", 0) > typical else f for f in facts]
+
+
 def aggregate(
     blocks: list[tuple[str, RoadFacts]] | list[tuple[str, RoadFacts, bool | None]],
     names: bool | None = None,
@@ -2178,6 +2220,7 @@ def aggregate(
     directions: Mapping[str, str] | None = None,
     turn_directions: Collection[str] = (),
     shares: Sequence[float] | None = None,
+    osm_lanes: int | None = None,
 ) -> WayFacts:
     """`WayFacts` for a way from the (block id, facts[, along]) lying along it.
 
@@ -2192,7 +2235,8 @@ def aggregate(
     `turn_directions` is the directions of the way OSM maps a turn-only lane in
     (`osm_turn_directions`, `split_bay_directions`), read by `turn_bay_block`.
     `shares` is how much of the way each block covers (`BlockShare.share`), the weights of
-    the blocks' count (`_typical_block`); equal where not given.
+    the blocks' count (`_typical_block`) and of a state's whole-road lanes (`_typical_lanes`);
+    equal where not given, but with none given the most lanes stand. `osm_lanes` is OSM's `lanes`.
     """
     if not blocks:
         raise ValueError("a way with no blocks has no facts")
@@ -2219,6 +2263,8 @@ def aggregate(
     lanes_reported = bool(reported) and not any(f.lanes for f in facts if f not in reported)
     if reported and not lanes_reported:
         facts = [replace(f, lanes={}) if f.agency == HPMS_AGENCY else f for f in facts]
+    if shares is not None:
+        facts = _typical_lanes(facts, shares, osm_lanes)
 
     lanes: dict[str, int] = {}
     for f in facts:

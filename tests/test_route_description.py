@@ -123,6 +123,7 @@ class TestInTheAnswer:
         assert stretches[0]["from_m"] == 0
         assert stretches[-1]["to_m"] == round(body["distance_m"])
 
+    @pytest.mark.usefixtures("everyday_at_the_middle")
     def test_it_costs_no_extra_router_call(self, client, router, monkeypatch):
         """The street names ride on the trace the plan makes anyway: the same
         calls are made whether the description is built or not."""
@@ -228,6 +229,7 @@ def segments_two(segment_schemas):
 
 @db
 class TestVias:
+    @pytest.mark.usefixtures("everyday_at_the_middle")
     def test_a_via_point_is_an_entry_and_splits_the_stretch(self, client, segments_two, router):
         first, second = VERTICES[:3], VERTICES[2:]
         trace = {

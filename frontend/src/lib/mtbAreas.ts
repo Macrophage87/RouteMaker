@@ -15,8 +15,8 @@
  * sets by size: Patapsco Valley State Park from 8, Fountainhead Regional Park from 11, a park's sub-area ("Patapsco
  * Valley State Park Woodstock Area") from 12. A `protected_area` (Patapsco Valley and Gunpowder Falls State Parks) has
  * its point but no polygon at all, so an area no named polygon holds takes, failing that, the named point among its
- * trails (within about a kilometre of their box) of the biggest place, the lowest min_zoom (`areaName`). A park whose
- * point sits in a tile not loaded yet gets no name until it loads. Names that are a road, a trail, a race course or a
+ * trails (within about a kilometre of one, half of them within ten) of the biggest place, the lowest min_zoom (`areaName`).
+ * A park whose point sits in a tile not loaded yet gets no name until it loads. Names that are a road, a trail, a race course or a
  * leftover holding are never used (NOT_A_PARK), and an area with no named park round or among its trails stays
  * unnamed: never a name guessed from a trail's own name or from a park merely near it.
  */
@@ -89,7 +89,7 @@ const latOf = (y: number) => (Math.atan(Math.sinh(Math.PI * (1 - 2 * y))) * 180)
 const metresPerUnit = (y: number) => EARTH_M / Math.cosh(Math.PI * (1 - 2 * y));
 
 /**
- * The grid's cell, in Mercator units: MTB_AREA.joinM at 39 degrees north (our area's middle). Pieces in one cell or
+ * The grid's cell, in Mercator units: MTB_AREA.joinM at 39 degrees north (our area's middle). Lines in one cell or
  * two touching cells join, so trails nearer than about a cell always do, and none farther than about three.
  */
 const cellUnits = (joinM: number) => joinM / (EARTH_M * Math.cos((39 * Math.PI) / 180));
@@ -163,30 +163,32 @@ export function thinSamples(samples: readonly number[], total: number, count: nu
 }
 
 /**
- * The trail areas of `pieces`, longest first. Each piece counts only inside its own tile; pieces within about `joinM`
+ * The trail areas of `pieces`, longest first. Each piece counts only inside its own tile; lines within about `joinM`
  * of each other are one area (union-find over a fixed Mercator grid, so the areas are the same at every zoom).
  */
 export function trailAreas(pieces: readonly TrailPiece[], joinM: number = MTB_AREA.joinM): TrailArea[] {
-  // Each piece's segments, in Mercator, clipped to its tile.
+  // Each line's segments, in Mercator, clipped to its tile. Each line joins on its own, not its whole piece: a
+  // zoomed-out tile merges every trail with the same facts into one feature of many lines (src/core/stress_tiles.py),
+  // so a piece can hold trails all over a tile 90 miles across.
   const segs: number[][] = [];
   const levels: number[] = [];
   const factors: number[] = [];
   for (const piece of coarsest(pieces)) {
-    const out: number[] = [];
     const n = piece.tile ? 2 ** piece.tile.z : 0;
     const [x0, y0, x1, y1] = piece.tile ? [piece.tile.x / n, piece.tile.y / n, (piece.tile.x + 1) / n, (piece.tile.y + 1) / n] : [-Infinity, -Infinity, Infinity, Infinity];
     for (const line of piece.lines) {
+      const out: number[] = [];
       for (let i = 1; i < line.length; i += 1) {
         const part = clip(mercX(line[i - 1][0]), mercY(line[i - 1][1]), mercX(line[i][0]), mercY(line[i][1]), x0, y0, x1, y1);
         if (part && (part[0] !== part[2] || part[1] !== part[3])) out.push(...part);
       }
+      if (out.length === 0) continue;
+      segs.push(out);
+      levels.push(levelIndex(piece.level));
+      factors.push(lengthFactor(piece.tile));
     }
-    if (out.length === 0) continue;
-    segs.push(out);
-    levels.push(levelIndex(piece.level));
-    factors.push(lengthFactor(piece.tile));
   }
-  // Join by the grid: every piece in a cell with the cell's first, then each cell with its neighbours.
+  // Join by the grid: every line in a cell with the cell's first, then each cell with its neighbours.
   const parent = segs.map((_, i) => i);
   const find = (i: number): number => {
     while (parent[i] !== i) i = parent[i] = parent[parent[i]];
@@ -525,15 +527,20 @@ function inPolygon(x: number, y: number, rings: readonly number[][][]): boolean 
   return inside;
 }
 
-/** How far round an area's trails (their box) a place's point may sit and still name it, when no polygon does: metres. */
+/** About how near an area's trails a place's point must sit to name it, when no polygon does: metres. */
 export const POINT_NAME_M = 1000;
+/**
+ * And how near that point MTB_AREA.nameShare of the trails' length must be, in metres, as a point says nothing of how
+ * far its park runs. Our default: half of Patapsco Valley's trails, along 15 miles of river, are within 8 km of its point.
+ */
+export const POINT_REACH_M = 10_000;
 
 /**
  * The area's name: of the named places that hold `share` or more of its trails' length, the smallest by its box (a
  * park's sub-area before the park, a park before the state forest round it). Failing that, of the places known by
- * their point alone (a state park mapped as a `protected_area`), the one whose point is among the trails, inside their
- * box or within POINT_NAME_M of it, the biggest (lowest min_zoom) first, then the nearest the badge. Null with none: a
- * name is never guessed.
+ * their point alone (a state park mapped as a `protected_area`), one whose point is within about POINT_NAME_M of a trail and
+ * has `share` of the trails within POINT_REACH_M, the biggest (lowest min_zoom) first, then the nearest the badge. Null
+ * with none: a name is never guessed.
  */
 export function areaName(area: TrailArea, places: readonly NamedPlace[], share: number = MTB_AREA.nameShare): string | null {
   const samples = area.samples ?? [];
@@ -554,15 +561,26 @@ export function areaName(area: TrailArea, places: readonly NamedPlace[], share: 
     if (held >= share * area.total) best = { name: place.name, size };
   }
   if (best) return best.name;
-  const [w, s, e, n] = area.bounds;
   const [ax, ay] = [mercX(area.at[0]), mercY(area.at[1])];
-  const pad = POINT_NAME_M / metresPerUnit(ay);
+  const unit = metresPerUnit(ay);
+  // The area's box, POINT_NAME_M out: no point outside it is near a trail, so its samples are not measured.
+  const [w, s, e, n] = area.bounds;
+  const pad = POINT_NAME_M / unit;
   const [x0, y0, x1, y1] = [mercX(w) - pad, mercY(n) - pad, mercX(e) + pad, mercY(s) + pad];
   let point: { name: string; minZoom: number; d: number } | null = null;
   for (const place of places) {
     if (place.polygons.length > 0 || !place.point) continue;
     const [x, y] = place.point;
     if (x < x0 || x > x1 || y < y0 || y > y1) continue;
+    let nearest = Infinity;
+    let held = 0;
+    for (let i = 0; i < samples.length; i += 3) {
+      const off = Math.hypot(samples[i] - x, samples[i + 1] - y) * unit;
+      // A sample stands for a stretch of trail, half a mile or more in a big park (thinSamples): half of it is allowed.
+      nearest = Math.min(nearest, off - samples[i + 2] / 2);
+      if (off <= POINT_REACH_M) held += samples[i + 2];
+    }
+    if (nearest > POINT_NAME_M || held < share * area.total) continue;
     const minZoom = place.minZoom ?? Infinity;
     const d = (x - ax) ** 2 + (y - ay) ** 2;
     if (!point || minZoom < point.minZoom || (minZoom === point.minZoom && d < point.d)) point = { name: place.name, minZoom, d };

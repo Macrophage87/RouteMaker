@@ -239,7 +239,7 @@ export const KEEPING_SAID = (): string => t("Keeping the route and the map along
 
 /** The planner's notice when the network is gone and a kept route answers. */
 export function offlineRouteNotice(route: KeptRoute, now: number = Date.now()): string {
-  return `No signal: your route kept on ${keptDate(route.savedAt, now)}. It may be out of date. Plan again with a signal.`;
+  return `Your route kept on ${keptDate(route.savedAt, now)}. It may be out of date. Plan again later.`;
 }
 
 export function removedSaid(title: string, left: number): string {

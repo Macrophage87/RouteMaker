@@ -129,7 +129,7 @@
     <li><span class="group">Start here</span>
       <ul><li><a href="/about/how-it-works.html">Overview</a></li><li><a href="/about/coverage.html">Where it works</a></li><li><a href="/about/using.html">Using RouteMaker</a></li><li><a href="/about/accessibility.html">Accessibility</a></li></ul></li>
     <li><span class="group">How routes are chosen</span>
-      <ul><li><a href="/about/ride-types.html">Ride types</a></li><li><a href="/about/stress.html">Stress ratings</a></li><li><a href="/about/routing.html">Routing</a></li></ul></li>
+      <ul><li><a href="/about/ride-types.html">Ride types</a></li><li><a href="/about/stress.html">Stress ratings</a></li><li><a href="/about/rating-examples.html">Rating examples</a></li><li><a href="/about/routing.html">Routing</a></li></ul></li>
     <li><span class="group">Special rides</span>
       <ul><li><a href="/about/trails.html">Trails and gravel</a></li><li><a href="/about/mass-ride.html">Mass Ride</a></li></ul></li>
     <li><span class="group">Behind the scenes</span>
@@ -685,7 +685,8 @@ past 19 mi [30 km] only for Trailmaxxing at the top of the slider</td><td>Our de
 <tr><th scope="row">Plans</th><td>60 a minute per account, or per address when signed out; a request of more than 25 points counts as one plan per 25;
 one long ride at a time on the whole server</td><td>Our default</td></tr>
 <tr><th scope="row">App's wait</th><td>105 s for a plan, then "The request did not get through. Check your
-connection and try again."; 20 s for a Detour, the dock list and search during a ride</td><td>Our default</td></tr>
+connection and try again.", or, with a fallback map on the phone, Go and Ride plan on it after about 8 s with no answer (20 s
+where the server is up but does not plan); 20 s for a Detour, the dock list and search during a ride</td><td>Our default</td></tr>
 </tbody>
 </table>
 </div>
@@ -896,8 +897,9 @@ not you.</p>
 <ul>
 <li><strong>Installable app.</strong> The site installs as an app. It keeps its own files for offline starts, and
 the closed sites, Wilderness areas, climbs, intervals and places to eat where you have looked. It keeps a route and the
-map along it when you choose Keep for offline (up to 10), and, once installed, your last ride's. Map for no signal keeps
-the roads of the areas and long routes you download and, up to a limit, those along the rides you plan. The service worker never caches account data.</li>
+map along it when you choose Keep for offline (up to 10), and, once installed, your last ride's. Fallback maps keep
+the roads, bikeshare docks and transit stops of the areas and long routes you download and, with Download maps on Wi-Fi on,
+of where you are and the rides you plan, up to a limit. The service worker never caches account data.</li>
 <li><strong>Ride on first use.</strong> Ride mode's code loads when a ride starts, or in the background once the map
 has drawn, and is then kept with the app's other files, so rides start offline. With neither, Start says the ride
 needs a connection.</li>
@@ -1015,7 +1017,7 @@ Bikeshare, transit, Walk and Run not at all</td><td>Owner's choice</td></tr>
 Permanently or a date</td><td>Owner's choice</td></tr>
 <tr><th scope="row">Saved routes and settings</th><td>Database</td><td>Until you delete them or your account</td><td>Your choice</td></tr>
 <tr><th scope="row">Snow and ice reports</th><td>Database, no account</td><td>730 days</td><td>Our default</td></tr>
-<tr><th scope="row">Nightly backups</th><td>Server and the operator's own computer, encrypted</td><td>Newest 7</td><td>Our default</td></tr>
+<tr><th scope="row">Nightly backups</th><td>Server, the operator's computer and Amazon S3, encrypted</td><td>Newest 7; 6 days in S3</td><td>Our default</td></tr>
 <tr><th scope="row">Copies taken just before an update</th><td>Server, not encrypted</td><td>At most 6.5 days</td><td>Our default</td></tr>
 </tbody>
 </table>
@@ -1250,8 +1252,8 @@ to do everything. Thousands of automated tests guard each release.</p>
 <li><strong>Accessibility</strong> is a requirement, not an extra: WCAG 2.2 AA <span class="cite">(<a href="#ref-17" aria-label="Source 17">17</a>)</span> for everything outside the
 map canvas, nothing shown by color alone, and a non-map way to do every route-shaping action. Screen-reader users and
 blind stokers on tandems are part of the intended audience. Accessibility mode adds keyboard map tools.</li>
-<li><strong>Tests</strong> (counted on this release's code): about 16,100 Python tests, run against a real PostGIS
-database, and about 6,500 front-end tests in some 580 files, run in Node. A browser check drives the app in Chromium
+<li><strong>Tests</strong> (counted on this release's code): about 16,400 Python tests, run against a real PostGIS
+database, and about 6,700 front-end tests in some 600 files, run in Node. A browser check drives the app in Chromium
 (through Playwright, offline, with the API mocked) for focus order, contrast and screen-reader names.</li>
 <li><strong>Route quality.</strong> A route scorecard plans the same 38 trips between public landmarks at each
 release and each map rebuild, scores them and compares them with the last run <span class="cite">(<a href="#ref-47" aria-label="Source 47">47</a>)</span>. It reports;
@@ -1263,7 +1265,7 @@ short rider-facing notes.</li>
 </div></details>
 <h2 id="sources">Sources</h2>
 <ol class="refs">
-  <li id="ref-1"><a href="https://github.com/Macrophage87/RouteMaker/blob/v0.53.1/README.md">RouteMaker source code</a>, <a href="https://github.com/Macrophage87/RouteMaker/blob/v0.53.1/PLAN.md">PLAN.md</a>, <a href="https://github.com/Macrophage87/RouteMaker/blob/v0.53.1/docs/OPERATIONS.md">docs/OPERATIONS.md</a> (v0.53.1).</li>
+  <li id="ref-1"><a href="https://github.com/Macrophage87/RouteMaker/blob/v0.54.0/README.md">RouteMaker source code</a>, <a href="https://github.com/Macrophage87/RouteMaker/blob/v0.54.0/PLAN.md">PLAN.md</a>, <a href="https://github.com/Macrophage87/RouteMaker/blob/v0.54.0/docs/OPERATIONS.md">docs/OPERATIONS.md</a> (v0.54.0).</li>
   <li id="ref-2">Valhalla contributors. <a href="https://github.com/valhalla/valhalla">Valhalla routing engine</a> (3.9.1). MIT. Also: <a href="https://valhalla.github.io/valhalla/">documentation</a>.</li>
   <li id="ref-3">Geofabrik. <a href="https://download.geofabrik.de/">OpenStreetMap extracts</a>. ODbL 1.0. OpenStreetMap contributors. <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>. ODbL 1.0.</li>
   <li id="ref-4">OSM Code. <a href="https://osmcode.org/">Osmium tool and PyOsmium</a>. GPL 3; BSD-2-Clause.</li>
@@ -1306,15 +1308,15 @@ short rider-facing notes.</li>
   <li id="ref-41">Fairfax County Park Authority. <a href="https://www.fairfaxcounty.gov/parks/park-alerts">Park Alerts</a>.</li>
   <li id="ref-42">District Department of Transportation. <a href="https://catalog.data.gov/dataset/occupancy-permits-via-ddot-tops">Occupancy permits via DDOT TOPS</a>. CC BY 4.0.</li>
   <li id="ref-43">District Department of Transportation. <a href="https://maps2.dcgis.dc.gov/dcgis/rest/services/DDOT/ProTrackPlusViews/MapServer/1">ProTrack+ capital projects</a>. DC GIS map service. CC BY 4.0. DC Water. <a href="https://geo.dcwater.com/arcgis/rest/services/Viewer/ActiveWorkZonesPublic/MapServer/0">Active work zones</a>. DC Water GIS map service. WSSC Water. <a href="https://gisportal.wsscwater.com/gis/rest/services/IYN/Water_Construction1/MapServer/0">Water main construction</a>. WSSC Water GIS map service.</li>
-  <li id="ref-44">RouteMaker source: <a href="https://github.com/Macrophage87/RouteMaker/blob/v0.53.1/src/core/closure_agent.py">Closure agent and its pages</a> (src/core/closure_agent.py) (v0.53.1).</li>
-  <li id="ref-45">RouteMaker source: <a href="https://github.com/Macrophage87/RouteMaker/blob/v0.53.1/frontend/src/lib/rideSeal.ts">Ride link encryption</a> (frontend/src/lib/rideSeal.ts), <a href="https://github.com/Macrophage87/RouteMaker/blob/v0.53.1/src/core/ride_presence.py">server side, src/core/ride_presence.py</a> (v0.53.1).</li>
-  <li id="ref-46">RouteMaker source: <a href="https://github.com/Macrophage87/RouteMaker/blob/v0.53.1/src/core/routing.py">Route planning and the calm search</a> (src/core/routing.py), <a href="https://github.com/Macrophage87/RouteMaker/blob/v0.53.1/src/core/refine.py">refine.py</a> (v0.53.1).</li>
-  <li id="ref-47">RouteMaker source: <a href="https://github.com/Macrophage87/RouteMaker/blob/v0.53.1/docs/SCORECARD.md">Route scorecard: 38 test trips</a> (docs/SCORECARD.md) (v0.53.1).</li>
+  <li id="ref-44">RouteMaker source: <a href="https://github.com/Macrophage87/RouteMaker/blob/v0.54.0/src/core/closure_agent.py">Closure agent and its pages</a> (src/core/closure_agent.py) (v0.54.0).</li>
+  <li id="ref-45">RouteMaker source: <a href="https://github.com/Macrophage87/RouteMaker/blob/v0.54.0/frontend/src/lib/rideSeal.ts">Ride link encryption</a> (frontend/src/lib/rideSeal.ts), <a href="https://github.com/Macrophage87/RouteMaker/blob/v0.54.0/src/core/ride_presence.py">server side, src/core/ride_presence.py</a> (v0.54.0).</li>
+  <li id="ref-46">RouteMaker source: <a href="https://github.com/Macrophage87/RouteMaker/blob/v0.54.0/src/core/routing.py">Route planning and the calm search</a> (src/core/routing.py), <a href="https://github.com/Macrophage87/RouteMaker/blob/v0.54.0/src/core/refine.py">refine.py</a> (v0.54.0).</li>
+  <li id="ref-47">RouteMaker source: <a href="https://github.com/Macrophage87/RouteMaker/blob/v0.54.0/docs/SCORECARD.md">Route scorecard: 38 test trips</a> (docs/SCORECARD.md) (v0.54.0).</li>
 </ol>
 <p class="next">Next: <a href="/about/acknowledgements.html">Acknowledgements</a></p>
 </main>
 <footer>
-  <p>Part of RouteMaker's documentation. It describes version 0.53.1. The code is
+  <p>Part of RouteMaker's documentation. It describes version 0.54.0. The code is
   open source under the MIT license:
   <a href="https://github.com/Macrophage87/RouteMaker">github.com/Macrophage87/RouteMaker</a>.</p>
   <p><a href="/">Back to the map</a></p>

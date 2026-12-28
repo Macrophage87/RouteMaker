@@ -395,7 +395,7 @@ export function infoHelp(accessMode: boolean, go = false, touch = false): string
     touch
       ? t("Press and hold the map for the road there: its stress, speed and whether bikes may ride, and buttons to start, end or stop there.")
       : t("Right-click the map for the road there: its stress, speed and whether bikes may ride, and buttons to start, end or stop there."),
-    t("Street View and Edit in OSM are there too; Details and sources has every figure and where it came from."),
+    t("More: Street View, Edit in OSM; Details and sources has every figure and where it came from."),
     ...keys,
   ];
 }
@@ -591,11 +591,6 @@ export function cardLines(info: SegmentInfo | null, rows: SummaryRow[]): { first
   const first = lines.filter((r) => r.id === "walk" || r.id === "hazard" || (closed && r.id === "bikes"));
   const bikesFirst = (a: SummaryRow, b: SummaryRow) => Number(b.id === "bikes") - Number(a.id === "bikes");
   return { first: first.sort(bikesFirst), rest: lines.filter((r) => !first.includes(r)).sort(bikesFirst) };
-}
-
-/** Why the level goes under the fact lines: they say it first. Avoid's reason, and a path's, stays with the level. */
-export function whyFollowsFacts(info: SegmentInfo): boolean {
-  return info.tier !== 5 && cardFacts(info).length > 0;
 }
 
 /** The word a fact's kind is said with, in view and to a screen reader, so the mark is never the only cue. */

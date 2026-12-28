@@ -117,6 +117,11 @@ each by its calm-mile cost, then excludes the busiest stretches and the worst cr
 (our default) {c("rm_routing")}. It runs on a trip in one piece up to 37 mi [60 km]; only Trailmaxxing at the top of
 the slider is searched leg by leg past 19 mi [30 km]. An ordinary plan has about 40 seconds in all, a long calm ride
 up to 90 (our defaults).</li>
+<li><strong>Much faster route.</strong> On Everyday, where junctions cost 5 minutes or more, a route that saves at
+least 5 minutes and 10% is taken instead. Any added steepness, at your Hills price, comes off the time saved. It may add up
+to a quarter mile [400 m] of LTS 3, but no LTS 4, Avoid or red junctions, and no less LTS 1 (our defaults, unmeasured).
+Only with no stops, up to 19 mi [30 km] apart, Traffic at 80 or below, Hills at 6% or 8%, All paved and Fewer turns
+ off, and Sharp turns not raised {c("rm_routing")}.</li>
 <li><strong>Calmer route found.</strong> Where the search ran out of time, did not run on a trip that long, or the
 trip spans over 19 mi [30 km] (not a loop), the route shows at once and a later look carries on at the lowest
 priority, for up to 90 seconds, or 4 minutes on a long trip whose points are all typed or map-picked places (our
@@ -140,7 +145,7 @@ ROUTE_TIME = f"""<h2 id="route-time">How a route's time is worked out</h2>
 climbs and rough surfaces, plus the waits at junctions {c("valhalla")}. A whole ride usually averages slower. To use your own
 speed, set <strong>Riding speed</strong> (Ride settings, under Advanced).</p>
 <p><strong>Riding speed.</strong> From 6 to 30 mph [10 to 48 km/h]. Climbs still slow you and junction waits still
-count, so the route's time, its arrival time and the ride's times to go all follow it, and Own bike + transit ranks
+count, so the route's time, its arrival time and the ride's times to go all follow it, and Own Bike + transit ranks
 and times its trips at it. Mass Ride and the share bikes keep their own pace. It is kept on this device, and with your
 account when you are signed in. It is never in a plan's link, so someone opening your link sees times at their own
 speed; a saved route or a Featured routes post keeps the times it was planned with.</p>
@@ -903,7 +908,7 @@ Which ride types, which way, and the 0.46 seconds are our defaults, not measured
 <p>In the calm search, a busy stretch counts more when it climbs: each stretch's busy riding is
 multiplied by a hill factor of 1 plus a share of the stretch's extra effort. The share is 0.25 at the
 middle of the slider, 0.5 at the far left and none at the far right. Climbs count from 3%, and descents
-past the ride type's braking grade count too. A 0.62 mi [1 km] climb at 4% on an LTS 3 road has a factor
+past the ride type's braking grade count too. At the middle, a 0.62 mi [1 km] climb at 4% on an LTS 3 road has a factor
 of about 1.7, so it counts as about 0.43 mi [0.69 km] more LTS 3 riding than the same road on the flat;
 at 6%, about 2.0 and 0.64 mi [1.03 km]. On LTS 4, which weighs twice as much, it counts twice that. The
 map's colors and the ratings do not change.</p>
@@ -924,8 +929,9 @@ is kept. Every ride type starts the slider somewhere, and you can move it:</p>
 <tr><th scope="row">1%</th><td>Mass Ride</td></tr>
 <tr><th scope="row">4%</th><td>Bikeshare, Bikeshare + transit and Rebalance Ride (classic bike), Cargo, Calm</td></tr>
 <tr><th scope="row">5%</th><td>Group Ride, Tandem</td></tr>
+<tr><th scope="row">6%</th><td>Everyday, Own Bike + transit (no motor)</td></tr>
 <tr><th scope="row">7%</th><td>Bikeshare, Bikeshare + transit and Rebalance Ride (e-bike)</td></tr>
-<tr><th scope="row">8%, the middle</th><td>Everyday, Own Bike + transit (no motor), Trailmaxxing, Gravel, Road Bike</td></tr>
+<tr><th scope="row">8%, the middle</th><td>Trailmaxxing, Gravel, Road Bike</td></tr>
 <tr><th scope="row">11%</th><td>Direct</td></tr>
 <tr><th scope="row">12%</th><td>E-bike, Own Bike + transit (e-bike), Mountain Bike</td></tr>
 <tr><th scope="row">The far right, Seeks hills</th><td>Mountain Goat</td></tr>
