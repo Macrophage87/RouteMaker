@@ -39,6 +39,8 @@ LonLat = tuple[float, float]
 # are numbers; HOME is the start.
 Key = tuple[int, int]
 HOME = -1
+# A call the router did not answer, not "no way there".
+FAILED = object()
 
 # Climbing given up for a metre of LTS 3, of LTS 4 and Avoid, and of road ridden twice, in metres:
 # 0.1 mi of LTS 4 or of doubling back must earn about 50 ft more.
@@ -59,11 +61,11 @@ SAME_HILL = 0.3
 SAME_HILL_M = 40.0
 # The rounds of asking, and how many of a round's best loops have their stretches asked for.
 ROUNDS = 20
-ASKED_LOOPS = 4
+ASKED_LOOPS = 8
 # The share of the time kept back for riding the best loops whole.
-WHOLE_SHARE = 0.4
+WHOLE_SHARE = 0.25
 # The search on paper: tries a round, seeded so that a loop asked for twice is the same loop.
-TRIES = 100
+TRIES = 40
 SEED = 20
 # The points of a climb closed to the ways beside it: this far apart, none near its ends.
 CLOSED_STEP_M = 120.0
@@ -79,6 +81,8 @@ HEADING_TOLERANCE = 100
 # share of the paper's worth at which it is taken as it is.
 WHOLE_RIDES = 6
 KEEPS = 0.95
+# The loops ridden whole at most, those that came to nothing among them.
+MAX_WHOLE = 8
 
 
 def busy_cost(stress: dict | None) -> float:
@@ -365,9 +369,10 @@ def middle_of(climb: hillseek.Climb) -> LonLat:
     return points[len(points) // 2]
 
 
-def missed(stretch: Stretch, rode: frozenset, plane: Plane) -> tuple[float, LonLat] | None:
+def missed(stretch: Stretch, rode: frozenset, plane: Plane) -> tuple[int, float, LonLat] | None:
     """Where a loop left a stretch it was meant to ride (`rode`: the cells about the loop): the
-    middle of the longest run it missed, as (metres along the stretch, point), or None."""
+    middle of the longest run it missed, as (its length in samples, metres along the stretch,
+    point), or None."""
     samples = hillseek._resampled(stretch.line, plane)
     best, since = (0, 0), None
     for k in range(len(samples) + 1):
@@ -383,7 +388,7 @@ def missed(stretch: Stretch, rode: frozenset, plane: Plane) -> tuple[float, LonL
         return None
     along = hillseek._along(stretch.line, plane)
     at = (first + run / 2) * hillseek.RETRACE_STEP_M
-    return at, hillseek._point_at(stretch.line, along, at)
+    return run, at, hillseek._point_at(stretch.line, along, at)
 
 
 def closed_points(climb: hillseek.Climb) -> list[LonLat]:
@@ -416,6 +421,7 @@ class Finder:
         self.paper = Paper(self.start, climbs)
         # Asked for already: the router has no such stretch where it is not known.
         self.asked: set[Key] = set()
+        self.failed: set[Key] = set()
         self.unanswered = 0
         # What is kept back for riding the loops whole.
         self.whole_s = router.left() * WHOLE_SHARE
@@ -438,7 +444,13 @@ class Finder:
         """Metres per stress key over `parts`, or None where they cannot be read."""
         if self.router.trace is None or self.router.low():
             return None
-        return self.router.trace(parts, graph, max(self.router.left(), 0.1))
+        try:
+            return self.router.trace(parts, graph, max(self.router.left(), 0.1))
+        except routing.PlanCancelled:
+            raise
+        except Exception:  # noqa: BLE001 - a ride with its levels unread is still a ride
+            logger.info("hill loop: a stretch's stress could not be read", exc_info=True)
+            return None
 
     def stretch(self, key: Key) -> Stretch | None:
         a, b = key
@@ -474,7 +486,7 @@ class Finder:
         return None
 
     def results(self, futures: Sequence) -> list:
-        """What each of the pool's calls gave, None for one that failed."""
+        """What each of the pool's calls gave, `FAILED` for one that failed."""
         out = []
         for future in futures:
             try:
@@ -483,16 +495,23 @@ class Finder:
                 raise
             except (routing.RouterUnavailable, routing.DeadlineExceeded):
                 self.unanswered += 1
-                out.append(None)
+                out.append(FAILED)
             except Exception:  # noqa: BLE001 - one call's failure is not the search's
                 logger.info("hill loop: a stretch could not be ridden", exc_info=True)
-                out.append(None)
+                out.append(FAILED)
         return out
 
     def learn(self, keys: Sequence[Key]) -> None:
         self.asked.update(keys)
         found = self.results([parallel.submit(self.stretch, key) for key in keys])
         for key, stretch in zip(keys, found, strict=True):
+            if stretch is FAILED:
+                if key not in self.failed:
+                    # No answer is not "no way": asked once more, should a loop still want it.
+                    self.failed.add(key)
+                    self.asked.discard(key)
+                    continue
+                stretch = None
             if stretch is None:
                 # No way there: never worth it on paper.
                 line = [self.start, self.start]
@@ -517,7 +536,9 @@ class Finder:
             seen.update(dict.fromkeys(loops))
             if not wanted:
                 break
-        fits = [o for o in seen if self.paper_m(o) <= OVER * self.target_m]
+        known = self.paper.known
+        ridden = [o for o in seen if all(k in known for k in keys_of(o))]
+        fits = [o for o in ridden if self.paper_m(o) <= OVER * self.target_m]
         return sorted(fits, key=self.paper_worth, reverse=True)
 
     def paper_m(self, order: Sequence[int]) -> float:
@@ -559,24 +580,22 @@ class Finder:
         worth = self.paper_worth(order)
         for _ in range(WHOLE_RIDES):
             asked = [p for k in keys for _at, p in sorted(points[k].items())]
-            if len(asked) > MAX_POINTS:
-                break
             ride = self.results([parallel.submit(self.whole, asked)])[0]
-            if ride is None:
+            if ride is None or ride is FAILED:
                 break
             if self.near(ride) and (best is None or ride.score > best.score):
                 best = ride
             if (best is ride and ride.score >= KEEPS * worth) or self.router.low():
                 break
             _cells, rode = cells_of(ride.line, self.paper.plane)
-            more = False
-            for key in keys:
-                left = missed(self.paper.known[key], rode, self.paper.plane)
-                if left is not None:
-                    points[key][left[0]] = left[1]
-                    more = True
-            if not more:
+            left = [(missed(self.paper.known[k], rode, self.paper.plane), k) for k in keys]
+            # The longest first, while there is room for a point.
+            left = sorted((m for m in left if m[0]), key=lambda m: -m[0][0])
+            left = left[: MAX_POINTS - len(asked)]
+            if not left:
                 break
+            for (_run, along, point), key in left:
+                points[key][along] = point
         return best
 
 
@@ -592,14 +611,16 @@ def search(router, start, target_m: float, payload_of, climbs, count: int):
     rides: list[Ride] = []
     taken: list[set[int]] = []
     if climbs:
+        tried = 0
         for order in finder.orders():
             mine = set(order)
             if any(len(mine & t) > 0.5 * min(len(mine), len(t)) for t in taken):
                 continue
-            if len(taken) == count or router.left() <= 0:
+            if len(taken) == count or tried == MAX_WHOLE or router.left() <= 0:
                 break
-            taken.append(mine)
+            tried += 1
             ride = finder.ridden(order)
             if ride is not None:
+                taken.append(mine)
                 rides.append(ride)
     return finder, sorted(rides, key=lambda ride: -ride.score)

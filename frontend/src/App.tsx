@@ -7941,6 +7941,9 @@ export function App() {
         const point = points[index];
         if (point) mapRef.current?.easeTo({ center: point, duration: window.matchMedia("(prefers-reduced-motion: reduce)").matches ? 0 : 400 });
         const row = rows[index];
+        // In a closed run of via points (lib/pointsList.ts): opened, so the focus can go there.
+        const run = row?.closest<HTMLDetailsElement>(".points-fold > details");
+        if (run) run.open = true;
         // Folded into the ride card, the row that opens the points stands for them.
         if (row && (row.closest("#points-body[hidden]") ? document.getElementById(CARD_POINTS_ID) : row)?.offsetParent) focusInPoints(row);
         else announce(namePoints(points, VIA_MARKS.isVia, loopVias)[index]?.name ?? "");

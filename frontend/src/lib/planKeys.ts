@@ -96,10 +96,10 @@ export function planKeyFor(event: KeyLike): PlanKey | null {
  * moved (its own keys are in use there), and never a point picked earlier and left: only what the focus is on now.
  */
 export function pointRowAt(target: Element | null): number | null {
-  const row = target && typeof target.closest === "function" ? target.closest(".points > li") : null;
+  const row = target && typeof target.closest === "function" ? target.closest("li[data-point]") : null;
   if (!row || row.classList.contains("point-editing") || row.querySelector(".point-steps")) return null;
-  const index = Array.prototype.indexOf.call(row.parentElement?.children ?? [], row) as number;
-  return index >= 0 ? index : null;
+  // Its own number, not its place in the list: a long run of via points is one line there (lib/pointsList.ts).
+  return Number(row.getAttribute("data-point"));
 }
 
 /** Controls whose own keys a shortcut must not take: a letter types ahead in a list, Enter presses a button. */

@@ -134,6 +134,32 @@ class TestSearch:
 
         assert find(down, HILLS) == []
 
+    def test_unread_stress_does_not_lose_the_loop(self) -> None:
+        def broken(parts, graph, cap_s):
+            raise routing.DeadlineExceeded("slow")
+
+        assert find(Plain(), HILLS, trace=broken)[0].stress is None
+
+    def test_a_call_that_failed_once_is_asked_again(self) -> None:
+        plain, failed = Plain(), set()
+
+        def flaky(payload, cap_s):
+            key = json.dumps(payload["locations"])
+            if len(payload["locations"]) == 2 and key not in failed:
+                failed.add(key)
+                raise routing.RouterUnavailable("busy")
+            return plain(payload, cap_s)
+
+        assert find(flaky, HILLS)[0].climb_m >= 5 * 55
+        assert failed
+
+    def test_a_cancelled_search_stops(self) -> None:
+        def cancelled(payload, cap_s):
+            raise routing.PlanCancelled("cancelled")
+
+        with pytest.raises(routing.PlanCancelled):
+            find(cancelled, HILLS)
+
     def test_out_of_time_it_asks_nothing(self) -> None:
         ask = Plain()
         router = bike_loop.Router(routing.clock() - 1, ask, None)
@@ -234,3 +260,20 @@ class TestEndpoint:
         for climbs in ([], None):
             monkeypatch.setattr(hillseek, "load", lambda *a, climbs=climbs: climbs)
             assert self.shapes(client)[0]["via_points"] == [1, 2]
+
+    def test_a_hill_search_that_runs_out_leaves_time_for_triangles(
+        self, client, ask, monkeypatch
+    ) -> None:
+        monkeypatch.setattr(bike_loop, "HILLS_BUDGET_S", 0.0)
+        assert self.shapes(client)[0]["via_points"] == [1, 2]
+
+    def test_a_router_down_is_503(self, client, ask, monkeypatch) -> None:
+        def down(*a):
+            raise routing.RouterUnavailable("down")
+
+        monkeypatch.setattr(bike_loop.stoporder, "_ask", down)
+        body = {"start": list(START), "target_distance_m": 32_000, "preset": "mountain-goat"}
+        answer = client.post(
+            "/api/route/loop-shapes", data=json.dumps(body), content_type="application/json"
+        )
+        assert answer.status_code == 503

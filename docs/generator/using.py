@@ -357,9 +357,9 @@ Each ends the ride there and turns the loop off.
 100 mi [5 to 160 km]; it starts at 20 mi [32 km] the first time, then at the last distance you used, both our
 defaults) and press <strong>Find loops</strong>. RouteMaker
 tries triangle-shaped loops in six directions and keeps up to three, each read as "Heads north" and so on with its
-length, climb and how much of it is quiet (traffic stress 1 or 2). On Mountain Goat the loops go over nearby climbs
-instead, as hilly as the distance allows without much busy road, which can take half a minute
-(<a href="/about/trails.html#goat">how</a>). The best is planned at once; pick another shape
+length, climb and how much of it is quiet (traffic stress 1 or 2). On Mountain Goat the loops go over nearby
+climbs instead, as hilly as the distance allows (<a href="/about/trails.html#goat">how</a>), or are triangles where it
+finds none. This can take half a minute. The best is planned at once; pick another shape
 to plan that one. Undo goes back to the start alone. The planned loop is an ordinary route with via points, so
 it saves, shares and exports like any other. Plan only (owner's choice). The start, the distance and your
 settings are sent to plan it; the server keeps nothing, and this device remembers the last distance. Not on Mass

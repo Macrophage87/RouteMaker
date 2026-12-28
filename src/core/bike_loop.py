@@ -37,6 +37,8 @@ import logging
 from collections.abc import Callable, Sequence
 from dataclasses import dataclass, field
 
+from django.db import connections
+
 from routemaker.geo import Point, haversine
 
 from . import (
@@ -57,7 +59,8 @@ logger = logging.getLogger(__name__)
 METRES_PER_MILE = 1609.344
 # The loop's length: 3 mi to 100 mi (our default, unmeasured). A 100 mi triangle is about 77 mi
 # of straight sides, inside a plan's span (`api.MAX_SPAN_M`) and its long-ride confirmation
-# (`api.CONFIRM_SPAN_M`), so the picked shape plans as an ordinary loop.
+# (`api.CONFIRM_SPAN_M`), so the picked shape plans as an ordinary loop. A hilly loop near 100 mi
+# has many short sides and can pass that confirmation, as any long ride drawn by hand.
 TARGET_MIN_M = round(3 * METRES_PER_MILE)
 TARGET_MAX_M = round(100 * METRES_PER_MILE)
 
@@ -434,6 +437,9 @@ def loop_shapes(
         finally:
             routing._plan_ends.reset(ends_token)
             routing._routed_graph.reset(graph_token)
+            if parallel.inside():
+                # A pool thread's connection is its own: nothing else closes a broken one.
+                connections.close_all()
         return stress
 
     def trace(shape: Shape, cap_s: float) -> dict | None:

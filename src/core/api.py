@@ -6048,8 +6048,8 @@ class LoopShapesOut(Schema):
     preset: str
     shapes: list[LoopShapeOut] = Field(
         description=(
-            "One to three shapes, best first: near the target, fewest spurs, most quiet riding"
-            " (on a ride that seeks hills, most climbing for the length)."
+            "One to three shapes, best first: near the target, fewest spurs, most quiet riding."
+            " On a ride that seeks hills: most climbing, less busy and repeated road."
             " Their figures are the router's own way round, not yet the full plan's search."
         )
     )

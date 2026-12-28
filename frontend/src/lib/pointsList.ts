@@ -82,7 +82,7 @@ export function PointsList({ rows, warnings, onRemove, removeRef, onChange, chan
   const items = rows.map(({ role, place, coords }, index) => {
       const federal = warnings?.[index] ?? null;
       if (editor && editor.index === index) {
-        return h("li", { key: index, className: "point-editing" }, h("span", { className: "point-name" }, role), editor.node);
+        return h("li", { key: index, "data-point": index, className: "point-editing" }, h("span", { className: "point-name" }, role), editor.node);
       }
       // A named point: its street or neighbourhood under the name, its coordinates in the title only (P10: "38.9120,
       // -77.0390" told a rider nothing). A point not yet named shows its coordinates, all there is.
@@ -143,7 +143,7 @@ export function PointsList({ rows, warnings, onRemove, removeRef, onChange, chan
           : null;
       return h(
         "li",
-        { key: index, className: classes || undefined, style: shift ? { transform: `translateY(${shift}px)` } : undefined },
+        { key: index, "data-point": index, className: classes || undefined, style: shift ? { transform: `translateY(${shift}px)` } : undefined },
         grip,
         h("span", { className: "point-name" }, role),
         change
@@ -175,7 +175,7 @@ export function PointsList({ rows, warnings, onRemove, removeRef, onChange, chan
   const list = h(
     "ol",
     { className: grips?.drag ? "points points-dragging" : "points" },
-    foldVias(rows, items, (index) => !!warnings?.[index]),
+    foldVias(rows, items, (index) => !!warnings?.[index] || !!exact?.shown(index)),
   );
   return grips
     ? h(Fragment, null, list, h("span", { id: "point-move-hint", hidden: true }, MOVE_HINT))

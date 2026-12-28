@@ -7244,12 +7244,12 @@ TOOLS = [
                 "points": {
                     "type": "array",
                     "items": POINT_SCHEMA,
-                    # One: a Rebalance Ride's start alone (2026-11-07); other ride types take two.
+                    # One: a Rebalance Ride's or a loop_miles loop's start alone; others take two.
                     "minItems": 1,
                     "maxItems": MAX_POINTS,
                     "description": (
                         "Start first, then any stops, then the end."
-                        " rebalance takes the start alone."
+                        " rebalance and loop_miles take the start alone."
                     ),
                 },
                 "best_order": {
@@ -7285,9 +7285,8 @@ TOOLS = [
                     "minimum": LOOP_MILES[0],
                     "maximum": LOOP_MILES[1],
                     "description": (
-                        "Find a loop of about this length from the one point given. With"
-                        " preset mountain-goat it is as hilly as the length allows (no need to"
-                        " pick climbs yourself). Bike ride types that loop."
+                        "Find a loop of about this length from the one point given; on"
+                        " mountain-goat, as hilly as it allows. Bike ride types that loop."
                     ),
                 },
                 "fix_metro_rounds": {"type": "integer", "minimum": 0, "maximum": 4, "default": 0},

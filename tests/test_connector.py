@@ -877,6 +877,30 @@ class TestReachThroughTheSiteConnector:
         cap = outer.routing_started + connector.CALL_BUDGET_S - nearest.NEAREST_BUDGET_S
         assert seen[-1] == pytest.approx(cap)
 
+    def test_a_plan_after_a_loop_search_gets_a_little_of_its_time_back(self, monkeypatch) -> None:
+        from core import routing
+
+        outer = Client().get("/healthz").wsgi_request
+        outer.routing_started = routing.clock() - 24
+        api = connector.InProcessApi(outer, make_user())
+        seen = []
+
+        def request(method, path, body=None, headers=None, timeout=30, started=None):
+            seen.append((path, started))
+            return 200, {"shapes": [{"points": [], "via_points": []}]}, {}
+
+        monkeypatch.setattr(api, "_request", request)
+        api.route({"points": []})
+        api.loop_shapes({})
+        api.route({"points": []})
+        assert [path for path, _ in seen] == [
+            "/api/route",
+            "/api/route/loop-shapes",
+            "/api/route",
+        ]
+        assert seen[0][1] == outer.routing_started
+        assert seen[2][1] == outer.routing_started + connector.LOOP_HEAD_START_S
+
 
 @db
 def test_a_registration_grants_nothing_by_itself() -> None:

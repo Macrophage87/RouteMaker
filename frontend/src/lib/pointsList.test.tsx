@@ -7,6 +7,8 @@ import { act, useState } from "react";
 import { click, render, nameOf, shown } from "../testSupport/render.ts";
 import { PointsList } from "./pointsList.ts";
 import { placeArea, pointRows, type PointRow } from "./geocode.ts";
+import { usePointMover } from "./pointMover.ts";
+import { pointRowAt } from "./planKeys.ts";
 import { VIA_MARKS, EXACT_INFO } from "./pointKinds.ts";
 import { routeRequestBody } from "./api.ts";
 import type { LonLat } from "./geo.ts";
@@ -185,7 +187,39 @@ test("a long run of via points, as a hilly loop's, folds into one line; a few st
   // Each via is still there to take out, its own point.
   await click(screen.container.querySelectorAll("details li button")[4]);
   assert.deepEqual(removed, [5]);
+  // Delete removes the point the focus is on, folded or after the fold, and nothing on the fold's own line.
+  const remove = (n: number) => screen.container.querySelectorAll("button")[n];
+  assert.deepEqual([remove(0), remove(5), remove(13)].map(pointRowAt), [0, 5, 13]);
+  assert.equal(pointRowAt(screen.container.querySelector("summary")), null);
+  // A via with its Exact spot box stands out of the fold.
+  const shownOne = { isExact: () => true, shown: (i: number) => i === 1, onToggle: noop };
+  await screen.rerender(<PointsList rows={pointRows(points, { name: () => undefined }, true, VIA_MARKS.isVia)} exact={shownOne} onRemove={noop} removeRef={noop} />);
+  assert.equal(screen.container.querySelector("summary")?.textContent, "11 via points");
   await screen.rerender(list([points[0], ...vias.slice(0, 5), points[13]]));
   assert.equal(screen.container.querySelector("details"), null);
   assert.equal(screen.container.querySelectorAll("li").length, 7);
+});
+
+test("a stop below folded via points drags from its own row", async () => {
+  const vias: LonLat[] = Array.from({ length: 12 }, (_, i) => VIA_MARKS.via([-77.05 - i / 1000, 38.92] as LonLat));
+  const points: LonLat[] = [[-77.04, 38.9], ...vias, [-77.03, 38.91], [-77.02, 38.92], [-77.04, 38.9]];
+  const moves: number[][] = [];
+  function List() {
+    const mover = usePointMover([13, 14], (from, to) => moves.push([from, to]), points);
+    return <PointsList rows={pointRows(points, { name: () => undefined }, true, VIA_MARKS.isVia)} mover={mover} slots={[13, 14]} onRemove={noop} removeRef={noop} />;
+  }
+  const screen = await render(<List />);
+  // The rows as laid out: the start, the fold, then the two stops at 100 and 150 and the finish.
+  [...screen.container.querySelector(".points")!.children].forEach((row, i) => {
+    row.getBoundingClientRect = () => ({ top: i * 50, height: 50 }) as DOMRect;
+  });
+  const grip = screen.container.querySelector<HTMLElement>(".point-grip")!;
+  const drag = (type: string, clientY: number) => act(async () => void grip.dispatchEvent(new window.PointerEvent(type, { bubbles: true, clientY, pointerId: 1, button: 0 })));
+  await drag("pointerdown", 125);
+  await drag("pointermove", 145);
+  assert.equal(screen.container.querySelector<HTMLElement>("li[data-point='14']")!.style.transform, "", "not past the next stop's middle yet");
+  await drag("pointermove", 185);
+  assert.match(screen.container.querySelector<HTMLElement>("li[data-point='14']")!.style.transform, /-50px/);
+  await drag("pointerup", 185);
+  assert.deepEqual(moves, [[0, 1]]);
 });
