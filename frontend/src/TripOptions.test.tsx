@@ -5,6 +5,7 @@ import { click, render } from "./testSupport/render.ts";
 import { BikeshareNotes, BikeshareOptions } from "./BikeshareOptions.tsx";
 import { BikeshareSummary } from "./BikeshareSummary.tsx";
 import { LegRows } from "./LegRows.tsx";
+import { CheckAlerts } from "./TransitAlerts.tsx";
 import { TransitSummary } from "./TransitSummary.tsx";
 import { transitSaid } from "./lib/transit.ts";
 import type { BikeshareOption, BikesharePlan, TransitPlan, TransitStep } from "./lib/api.ts";
@@ -84,7 +85,8 @@ test("Go's Bikeshare fold has what the rows leave out; Plan keeps the steps; the
   assert.equal(plain(document.querySelector(".bikeshare-notes")), "Bike and dock counts unknown");
   await outside.unmount();
   const planned = await render(<BikeshareSummary plan={noted} onEnding={() => {}} />);
-  assert.match(planned.text(), /Walk to the dock\.[\s\S]*Bike and dock counts unknown/);
+  assert.match(planned.text(), /Walk to the dock\./);
+  assert.doesNotMatch(planned.text(), /counts unknown/);
   await planned.unmount();
 });
 
@@ -132,12 +134,12 @@ test("a system with no live counts: unknown is said in the note alone, not on ea
   }
 });
 
-test("where the ride ends is asked right after the notes, and only leaving it outside has more to say", async () => {
+test("where the ride ends is asked right after the steps, and only leaving it outside has more to say", async () => {
   const text = "Extra fee. Lock it to a public bike rack.";
   const endings = [{ kind: "dock", offered: true, chosen: true, text: "End at the dock at 20th St." }, { kind: "outside_dock", offered: true, chosen: false, text }];
   const screen = await render(<BikeshareSummary plan={plan({ bike: "ebike", options: [], endings, notes: ["A note."], note_kinds: ["operator"] })} onEnding={() => {}} />);
   const choice = document.querySelector(".bikeshare-endings")!;
-  assert.equal(choice.previousElementSibling, document.querySelector(".bikeshare-notes"));
+  assert.equal(choice.previousElementSibling, document.querySelector(".bikeshare-steps"));
   assert.deepEqual([...choice.querySelectorAll(".hint")].map(plain), [text]);
   assert.doesNotMatch(screen.text(), /End at the dock at/);
   await screen.unmount();
@@ -145,8 +147,8 @@ test("where the ride ends is asked right after the notes, and only leaving it ou
 
 test("a system with a live map of its own: its link is by the notes, in Go and Plan; one without has no link", async () => {
   const noted = (operator: string) => plan({ availability: "unknown", counts_published: false, operator, notes: ["A note."], note_kinds: ["counts"] });
-  for (const ui of [<BikeshareNotes plan={noted("rva")} />, <BikeshareSummary plan={noted("rva")} onEnding={() => {}} />]) {
-    const screen = await render(ui);
+  {
+    const screen = await render(<BikeshareNotes plan={noted("rva")} />);
     assert.equal(screen.get("link", "RVA Bike Share Live map").getAttribute("href"), "https://rvabikes.com/map");
     assert.equal(screen.get("link", "RVA Bike Share Live map").getAttribute("target"), "_blank");
     await screen.unmount();
@@ -190,7 +192,7 @@ test("above the legs, nothing to open: an elevator out, bikes not allowed, an al
 
 test("the reminder to check alerts is for a timetabled trip with none listed", async () => {
   const reminded = async (over: object) => {
-    const screen = await render(<TransitSummary plan={transit(over)} preset="bike-transit" />);
+    const screen = await render(<CheckAlerts plan={transit(over)} />);
     const said = /Check service alerts before you go\./.test(screen.text());
     await screen.unmount();
     return said;
@@ -228,7 +230,7 @@ test("an alert with nothing to add, or from an older plan, shows whole with no f
 
 test("the trips: lines and minutes in the fold's name and rows, an elevator out in words, one pressed", async () => {
   let picked = "";
-  const screen = await render(<TransitSummary plan={transit()} preset="bike-transit" go onPick={(key) => (picked = key)} />);
+  const screen = await render(<TransitSummary plan={transit()} preset="bike-transit" onPick={(key) => (picked = key)} />);
   const [trips, steps] = document.querySelectorAll<HTMLDetailsElement>(".transit-go > details");
   assert.deepEqual([trips, steps].map((fold) => [plain(fold.querySelector("summary")), fold.open]), [["Trips 51 · 78 min", false], ["All steps", false]]);
   trips.open = true;
@@ -241,8 +243,8 @@ test("the trips: lines and minutes in the fold's name and rows, an elevator out 
   await screen.unmount();
 });
 
-test("the steps in Go: the station, the wait and the ride, a row each with its minutes; a bike rule with them", async () => {
-  const screen = await render(<TransitSummary plan={transit()} preset="bike-transit" go />);
+test("the steps: the station, the wait and the ride, a row each with its minutes; a bike rule with them", async () => {
+  const screen = await render(<TransitSummary plan={transit()} preset="bike-transit" />);
   const rows = [...document.querySelectorAll(".step-rows > li")].map(plain);
   assert.deepEqual(rows, ["Ride 1 min", "Into the station by elevator 4 min", "Wait for the Red Line 3 min", "Red Line 16 min1 stopMetro Center · get off", "Out of the station 2 min", "Ride 2 min"]);
   assert.match(screen.text(), /Metro: use the elevators and a car's end doors\./);
@@ -250,12 +252,3 @@ test("the steps in Go: the station, the wait and the ride, a row each with its m
   await screen.unmount();
 });
 
-test("Plan: the same trips and alerts, its own steps list", async () => {
-  const screen = await render(<TransitSummary plan={transit({ steps: [step({ text: "Ride 1 min to Takoma." }), RED] })} preset="bike-transit" />);
-  assert.equal(document.querySelectorAll(".transit-options button").length, 2);
-  assert.ok(document.querySelector(".transit-warnings"));
-  assert.ok(document.querySelector(".service-alerts"));
-  assert.ok(screen.get("list", "Steps, in order"));
-  assert.match(screen.text(), /Ride 1 min to Takoma\./);
-  await screen.unmount();
-});

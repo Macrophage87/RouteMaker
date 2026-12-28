@@ -942,7 +942,7 @@ export function RideGroup({ type, line, getMap, here, livePoint = null, broadcas
               <Icon name="warn" size={18} />
               <span>{alertText(a, line, myAlong, sinceS, me)}</span>
               {a.call_911 && (
-                <a className="call-911" href={CALL_911_HREF}>
+                <a className="link call-911" href={CALL_911_HREF}>
                   {CALL_911}
                 </a>
               )}

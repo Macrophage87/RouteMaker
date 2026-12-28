@@ -202,7 +202,7 @@ USE_RIDE = """<figure id="fig-use-ride" class="has-narrow">
 <div class="fig-scroll fig-wide" tabindex="0" role="group" aria-label="Diagram, scrolls sideways on a narrow screen">
 <svg viewBox="0 0 760 316" role="img" aria-labelledby="fig-use-ride-t fig-use-ride-d" focusable="false" style="min-width:547px">
 <title id="fig-use-ride-t">The ride screen</title>
-<desc id="fig-use-ride-d">The ride screen has End ride and Go round across the top; End ride is a slider so a stray tap won&#x27;t end it. Below them is the turn card with the next turn and how far it is. Round buttons down the map&#x27;s right edge, each with a word under it: Locate (Where am I?), Text (Large text), Share live, Detour, 311 and More. Near dawn or dusk, a line gives dawn and sunrise, or sunset and dusk, and how long until the first of them (a screen reader hears how long until each).</desc>
+<desc id="fig-use-ride-d">The ride screen has End ride and Go round across the top; End ride is a slider so a stray tap won&#x27;t end it. Below them is the turn card with the next turn and how far it is. Round buttons down the map&#x27;s right edge, each with a word under it: Locate (Where am I?), Detour, 311 and More. More holds the rest, such as Large text and Share live. Near dawn or dusk, a line gives dawn and sunrise, or sunset and dusk, and how long until the first of them (a screen reader hears how long until each).</desc>
 <defs><marker id="ah-use-ride" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path class="ah" d="M0,0 L10,5 L0,10 z"/></marker></defs>
 <rect x="250" y="8" width="260" height="300" rx="18" class="bx"/>
 <rect class="bxa" x="262" y="20" width="236" height="30" rx="6"/>
@@ -211,14 +211,8 @@ USE_RIDE = """<figure id="fig-use-ride" class="has-narrow">
 <text class="tb" x="380.0" y="82.5" text-anchor="middle">Next turn</text>
 <text class="ts" x="380.0" y="98.5" text-anchor="middle">0.2 mi, Left onto R St NW</text>
 <text class="ts" x="380" y="170" text-anchor="middle">the map, along your route</text>
-<circle cx="480" cy="132" r="10" class="fillacc"/>
-<text class="t" x="530" y="137" text-anchor="start">Locate</text>
-<path class="ar" d="M524,132 L498,132" marker-end="url(#ah-use-ride)"/>
-<circle cx="480" cy="156" r="10" class="fillacc"/>
-<text class="t" x="530" y="161" text-anchor="start">Text</text>
-<path class="ar" d="M524,156 L498,156" marker-end="url(#ah-use-ride)"/>
 <circle cx="480" cy="180" r="10" class="fillacc"/>
-<text class="t" x="530" y="185" text-anchor="start">Share live</text>
+<text class="t" x="530" y="185" text-anchor="start">Locate</text>
 <path class="ar" d="M524,180 L498,180" marker-end="url(#ah-use-ride)"/>
 <circle cx="480" cy="204" r="10" class="fillacc"/>
 <text class="t" x="530" y="209" text-anchor="start">Detour</text>
@@ -240,7 +234,7 @@ USE_RIDE = """<figure id="fig-use-ride" class="has-narrow">
 <div class="fig-narrow">
 <svg viewBox="0 0 320 542" role="img" aria-labelledby="fig-use-ride-n-t fig-use-ride-n-d" focusable="false">
 <title id="fig-use-ride-n-t">The ride screen</title>
-<desc id="fig-use-ride-n-d">The ride screen has End ride and Go round across the top; End ride is a slider so a stray tap won&#x27;t end it. Below them is the turn card with the next turn and how far it is. Round buttons down the map&#x27;s right edge, each with a word under it: Locate (Where am I?), Text (Large text), Share live, Detour, 311 and More. Near dawn or dusk, a line gives dawn and sunrise, or sunset and dusk, and how long until the first of them (a screen reader hears how long until each).</desc>
+<desc id="fig-use-ride-n-d">The ride screen has End ride and Go round across the top; End ride is a slider so a stray tap won&#x27;t end it. Below them is the turn card with the next turn and how far it is. Round buttons down the map&#x27;s right edge, each with a word under it: Locate (Where am I?), Detour, 311 and More. More holds the rest, such as Large text and Share live. Near dawn or dusk, a line gives dawn and sunrise, or sunset and dusk, and how long until the first of them (a screen reader hears how long until each).</desc>
 <defs><marker id="ah-use-ride-n" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path class="ah" d="M0,0 L10,5 L0,10 z"/></marker></defs>
 <rect x="10" y="8" width="300" height="370" rx="18" class="bx"/>
 <rect class="bxa" x="22" y="22" width="276" height="38" rx="6"/>
@@ -248,14 +242,8 @@ USE_RIDE = """<figure id="fig-use-ride" class="has-narrow">
 <rect class="bx" x="22" y="68" width="276" height="56" rx="6"/>
 <text class="tb" x="160.0" y="91.5" text-anchor="middle">Next turn</text>
 <text class="ts" x="160.0" y="111.5" text-anchor="middle">0.2 mi, Left onto R St NW</text>
-<circle cx="282" cy="150" r="10" class="fillacc"/>
-<text class="t" x="238" y="155" text-anchor="end">Locate</text>
-<path class="ar" d="M244,150 L264,150" marker-end="url(#ah-use-ride-n)"/>
-<circle cx="282" cy="180" r="10" class="fillacc"/>
-<text class="t" x="238" y="185" text-anchor="end">Text</text>
-<path class="ar" d="M244,180 L264,180" marker-end="url(#ah-use-ride-n)"/>
 <circle cx="282" cy="210" r="10" class="fillacc"/>
-<text class="t" x="238" y="215" text-anchor="end">Share live</text>
+<text class="t" x="238" y="215" text-anchor="end">Locate</text>
 <path class="ar" d="M244,210 L264,210" marker-end="url(#ah-use-ride-n)"/>
 <circle cx="282" cy="240" r="10" class="fillacc"/>
 <text class="t" x="238" y="245" text-anchor="end">Detour</text>
@@ -346,7 +334,7 @@ USE_LAYERS = """<figure id="fig-use-layers" class="has-narrow">
 <div class="fig-scroll fig-wide" tabindex="0" role="group" aria-label="Diagram, scrolls sideways on a narrow screen">
 <svg viewBox="0 0 760 256" role="img" aria-labelledby="fig-use-layers-t fig-use-layers-d" focusable="false" style="min-width:547px">
 <title id="fig-use-layers-t">The Layers sheet</title>
-<desc id="fig-use-layers-d">Under Choose layers, Layers has one row per section, each with one switch and its own key inside: Traffic stress, Water and restrooms, Rail stations, Bikeshare and e-bikes, Places to see, and Trails and terrain (in Go and Plan, Trails, terrain and training, with interval stretches). Plan
+<desc id="fig-use-layers-d">Under Choose layers, Layers has one row per section, each with one switch and its own key inside: Traffic stress, Water and restrooms, Rail stations, Bikeshare and e-bikes, Places to see, Campsites, and Trails and terrain (in Go and Plan, Trails, terrain and training, with interval stretches). Plan
 also has Scenic and Potential closures, Go and Plan have Survey spots, and Mass Ride has federal land.</desc>
 <defs><marker id="ah-use-layers" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path class="ah" d="M0,0 L10,5 L0,10 z"/></marker></defs>
 <rect class="bxa" x="10" y="12" width="230" height="32" rx="6"/>
@@ -378,7 +366,7 @@ also has Scenic and Potential closures, Go and Plan have Survey spots, and Mass 
 <div class="fig-narrow">
 <svg viewBox="0 0 320 568" role="img" aria-labelledby="fig-use-layers-n-t fig-use-layers-n-d" focusable="false">
 <title id="fig-use-layers-n-t">The Layers sheet</title>
-<desc id="fig-use-layers-n-d">Under Choose layers, Layers has one row per section, each with one switch and its own key inside: Traffic stress, Water and restrooms, Rail stations, Bikeshare and e-bikes, Places to see, and Trails and terrain (in Go and Plan, Trails, terrain and training, with interval stretches). Plan
+<desc id="fig-use-layers-n-d">Under Choose layers, Layers has one row per section, each with one switch and its own key inside: Traffic stress, Water and restrooms, Rail stations, Bikeshare and e-bikes, Places to see, Campsites, and Trails and terrain (in Go and Plan, Trails, terrain and training, with interval stretches). Plan
 also has Scenic and Potential closures, Go and Plan have Survey spots, and Mass Ride has federal land.</desc>
 <defs><marker id="ah-use-layers-n" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path class="ah" d="M0,0 L10,5 L0,10 z"/></marker></defs>
 <rect class="bxa" x="10" y="8" width="240" height="36" rx="6"/>
@@ -492,14 +480,14 @@ USE_SETTINGS = """<figure id="fig-use-settings" class="has-narrow">
 <div class="fig-scroll fig-wide" tabindex="0" role="group" aria-label="Diagram, scrolls sideways on a narrow screen">
 <svg viewBox="0 0 760 148" role="img" aria-labelledby="fig-use-settings-t fig-use-settings-d" focusable="false" style="min-width:547px">
 <title id="fig-use-settings-t">Settings&#x27; three tabs</title>
-<desc id="fig-use-settings-d">Settings has three tabs. Riding: My Go (Home and the ride type Go opens in), the voice cues, rider and bike weight, Map for no signal and avoiding stairs on walks. Display: the language, units, colors and high contrast, map sign pictures and screen reader detail. Account: signing in and out, AI assistants, Garmin and Wahoo, installing the app, About and Send feedback.</desc>
+<desc id="fig-use-settings-d">Settings has three tabs. Riding: My Go (Home and the ride type Go opens in), the voice cues, rider and bike weight, Fallback map and avoiding stairs on walks. Display: the language, units, colors and high contrast, map sign pictures and screen reader detail. Account: signing in and out, AI assistants, Garmin and Wahoo, installing the app, About and Send feedback.</desc>
 <defs><marker id="ah-use-settings" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path class="ah" d="M0,0 L10,5 L0,10 z"/></marker></defs>
 <rect class="bxa" x="10" y="10" width="240" height="128" rx="6"/>
 <text class="tb" x="130.0" y="38.5" text-anchor="middle">Riding</text>
 <text class="ts" x="130.0" y="54.5" text-anchor="middle">My Go: Home, first ride type</text>
 <text class="ts" x="130.0" y="70.5" text-anchor="middle">voice cues</text>
 <text class="ts" x="130.0" y="86.5" text-anchor="middle">rider and bike weight</text>
-<text class="ts" x="130.0" y="102.5" text-anchor="middle">Map for no signal</text>
+<text class="ts" x="130.0" y="102.5" text-anchor="middle">Fallback map</text>
 <text class="ts" x="130.0" y="118.5" text-anchor="middle">avoid stairs on walks</text>
 <rect class="bx" x="260" y="10" width="240" height="128" rx="6"/>
 <text class="tb" x="380.0" y="38.5" text-anchor="middle">Display</text>
@@ -520,14 +508,14 @@ USE_SETTINGS = """<figure id="fig-use-settings" class="has-narrow">
 <div class="fig-narrow">
 <svg viewBox="0 0 320 444" role="img" aria-labelledby="fig-use-settings-n-t fig-use-settings-n-d" focusable="false">
 <title id="fig-use-settings-n-t">Settings&#x27; three tabs</title>
-<desc id="fig-use-settings-n-d">Settings has three tabs. Riding: My Go (Home and the ride type Go opens in), the voice cues, rider and bike weight, Map for no signal and avoiding stairs on walks. Display: the language, units, colors and high contrast, map sign pictures and screen reader detail. Account: signing in and out, AI assistants, Garmin and Wahoo, installing the app, About and Send feedback.</desc>
+<desc id="fig-use-settings-n-d">Settings has three tabs. Riding: My Go (Home and the ride type Go opens in), the voice cues, rider and bike weight, Fallback map and avoiding stairs on walks. Display: the language, units, colors and high contrast, map sign pictures and screen reader detail. Account: signing in and out, AI assistants, Garmin and Wahoo, installing the app, About and Send feedback.</desc>
 <defs><marker id="ah-use-settings-n" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path class="ah" d="M0,0 L10,5 L0,10 z"/></marker></defs>
 <rect class="bxa" x="10" y="6" width="300" height="138" rx="6"/>
 <text class="tb" x="160.0" y="30.5" text-anchor="middle">Riding</text>
 <text class="ts" x="160.0" y="50.5" text-anchor="middle">My Go: Home, first ride type</text>
 <text class="ts" x="160.0" y="70.5" text-anchor="middle">voice cues</text>
 <text class="ts" x="160.0" y="90.5" text-anchor="middle">rider and bike weight</text>
-<text class="ts" x="160.0" y="110.5" text-anchor="middle">Map for no signal</text>
+<text class="ts" x="160.0" y="110.5" text-anchor="middle">Fallback map</text>
 <text class="ts" x="160.0" y="130.5" text-anchor="middle">avoid stairs on walks</text>
 <rect class="bx" x="10" y="152" width="300" height="138" rx="6"/>
 <text class="tb" x="160.0" y="176.5" text-anchor="middle">Display</text>

@@ -1,4 +1,4 @@
-// A planned route's own map for no signal, offered above Start (RouteMapOffer.tsx), as the rider sees it.
+// A planned route's own fallback map, offered above Start (RouteMapOffer.tsx), as the rider sees it.
 import { beforeEach, test } from "node:test";
 import assert from "node:assert/strict";
 import { act, useRef } from "react";
@@ -47,7 +47,7 @@ test("one line and Add: said politely, no focus taken; added, its squares are un
   const screen = await render(<Route fetcher={now.fetcher} store={store} />);
   await settle();
   const status = screen.container.querySelector('[role="status"]')!;
-  assert.equal(status.textContent, "Map for no signal along this route: 18 MB");
+  assert.equal(status.textContent, "Fallback map along this route: 18 MB");
   assert.equal(document.activeElement, document.body);
   assert.equal(now.asked.length, 0, "nothing downloaded unasked");
   const add = screen.button("Add");
@@ -97,7 +97,7 @@ test("closed, it is not offered again for that ground; another route is", async 
   assert.equal(screen.text(), "Start ride");
   await screen.rerender(<Route line={[[-77.45, 38.87], [-77.26, 38.87]]} fetcher={now.fetcher} />);
   await settle();
-  assert.match(screen.text(), /Map for no signal along this route: 12 MB/);
+  assert.match(screen.text(), /Fallback map along this route: 12 MB/);
 });
 
 /** Three routes about 21 miles long, each through other squares. */
@@ -144,7 +144,7 @@ test("another route planned while the first one's map downloads: its own offer a
   assert.equal(screen.text(), "Start ride");
   go();
   await settle();
-  assert.match(screen.text(), /Map for no signal along this route: 18 MBAddStart/);
+  assert.match(screen.text(), /Fallback map along this route: 18 MBAddStart/);
   assert.equal(screen.button("Add").getAttribute("aria-disabled"), null);
   assert.deepEqual(keptPacks().map((k) => k.name), ["Along your rides"]);
 });
@@ -162,7 +162,7 @@ test("turned on in Settings: on Wi-Fi nothing is asked; on mobile data, or an iP
     Object.defineProperty(navigator, "userAgent", { configurable: true, value: agent });
     const asked = await render(<Route fetcher={now.fetcher} />);
     await settle();
-    assert.match(asked.text(), /Map for no signal along this route/);
+    assert.match(asked.text(), /Fallback map along this route/);
     await asked.unmount();
     Object.defineProperty(navigator, "userAgent", { configurable: true, value: agentWas });
     Object.defineProperty(navigator, "connection", { configurable: true, value: undefined });

@@ -70,8 +70,8 @@ const css = src("../styles.css");
 // ---- the Ride line ----------------------------------------------------------
 
 test("the Ride line: the mockup's words for an Everyday ride, ride type first", () => {
-  assert.equal(rideSummary("default", startDials("default")), "Everyday · quiet streets · hills up to 8% · now");
-  assert.equal(rideSummarySpoken("default", startDials("default")), "Everyday, quiet streets, hills up to 8%, now");
+  assert.equal(rideSummary("default", startDials("default")), "Everyday · quiet streets · hills up to 6% · now");
+  assert.equal(rideSummarySpoken("default", startDials("default")), "Everyday, quiet streets, hills up to 6%, now");
 });
 
 test("the Ride line follows the sliders, the ride time, the loop and gravel; and names a moved ride Custom", () => {
@@ -124,8 +124,8 @@ test("the Ride line says a set target distance, miles first, after when (312's o
   assert.equal(targetShort(undefined), null);
   assert.equal(targetShort(32187), "about 20.0 mi (32.2 km)");
   const dials: Dials = { ...startDials("default"), targetDistanceM: 32187, loop: true };
-  assert.equal(rideSummary("default", dials), "Everyday · quiet streets · hills up to 8% · now · about 20.0 mi (32.2 km) · loop");
-  assert.equal(rideSummarySpoken("default", dials), "Everyday, quiet streets, hills up to 8%, now, about 20.0 mi (32.2 km), loop");
+  assert.equal(rideSummary("default", dials), "Everyday · quiet streets · hills up to 6% · now · about 20.0 mi (32.2 km) · loop");
+  assert.equal(rideSummarySpoken("default", dials), "Everyday, quiet streets, hills up to 6%, now, about 20.0 mi (32.2 km), loop");
 });
 
 test("the Ride line never carries the rider and bike weight (313-314): not a figure, not the dial", () => {
@@ -166,12 +166,11 @@ test("the Ride line is a heading holding a button with aria-expanded, whose word
 });
 
 test("App puts the ride type's button first and every dial behind the Ride settings line, in the mockup's order", () => {
-  // The ride type is one press from its list (edit-route redesign); Go's Ride sheet lists them itself (typeCard false).
+  // The ride type's button, and Go's Ride sheet without it (typeCard false), are rendered in RideTypePicker.test.tsx.
   // The line holding the dials, popup or not, is rendered in RideSettingsPopout.test.tsx (RideSection).
-  assert.match(app, /const presetsSection = typeCard \? <RideTypePicker key="presets" preset=\{preset\} dials=\{dials\} onChoose=\{choosePreset\} go=\{go\} card=\{card\} \/> : null;/);
   assert.match(src("../App.tsx"), /typeCard: mode !== "go",/);
-  assert.equal(settingsSummary("default", startDials("default")), "quiet streets · hills up to 8% · now");
-  assert.equal(settingsSummarySpoken("default", startDials("default")), "quiet streets, hills up to 8%, now");
+  assert.equal(settingsSummary("default", startDials("default")), "quiet streets · hills up to 6% · now");
+  assert.equal(settingsSummarySpoken("default", startDials("default")), "quiet streets, hills up to 6%, now");
   const dials = src("../DialsPanel.tsx");
   const at = (text: string) => {
     const i = dials.indexOf(text);
@@ -600,7 +599,7 @@ test("the Points notice is a live region that is always there, empty when there 
   // Firefox), so it is rendered empty first and filled later (the mutation re-review's N1).
   // A live region in Plan; in Go's Edit route the app's own region says the notice, so it is not said twice.
   assert.match(app, /<p className=\{notice \? "notice" : "notice notice-empty"\} role=\{noticeLive \? "status" : undefined\}>\s*\{notice \?\? ""\}\s*<\/p>/);
-  assert.match(src("../App.tsx"), /notice, noticeLive: mode !== "go",/);
+  assert.match(src("../App.tsx"), /notice: noticeShown, noticeLive: mode !== "go",/);
   assert.doesNotMatch(app, /\{notice && \(?\s*<p className="notice"/);
   // The empty one stays in the accessibility tree: no rule takes it out (N3).
   const rules = [...css.matchAll(/([^{}]*\.notice-empty[^{}]*)\{([^}]*)\}/g)];

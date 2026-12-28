@@ -158,7 +158,7 @@ test("the route's own names (lib/routeNames.ts) go up on top of the street names
 });
 
 // The owner, 2026-12-24: a town's name, then a trail's, before the water, restroom and repair icons; never over a route.
-const PLAN = ["roads_labels_major", "pois", "places_subplace", "places_locality", "trail-name", "rail-stations", "repair-stands", "transit-rail-stops", "transit-stop-names", "route-casing", "route-line", "water-restrooms", "route-name", "stop-labels", "rail-station-names"];
+const PLAN = ["roads_labels_major", "pois", "places_subplace", "places_locality", "trail-name", "rail-stations", "repair-stands", "transit-street-stops", "transit-rail-stops", "transit-stop-names", "route-casing", "route-line", "water-restrooms", "route-name", "stop-labels", "rail-station-names"];
 
 test("towns' and trails' names go over the water and repair icons, under the route's own names", () => {
   const map = fakeMap(PLAN);
@@ -167,7 +167,7 @@ test("towns' and trails' names go over the water and repair icons, under the rou
   assert.deepEqual(map.layers.slice(at("route-name") - 3, at("route-name") + 1), ["places_locality", "trail-name", "transit-stop-names", "route-name"]);
   // From the zoom the stations are named at, no name covers a station's own icon.
   raiseNames(map, false, 12);
-  assert.deepEqual(map.layers.slice(at("places_locality"), at("route-name") + 1), ["places_locality", "trail-name", "transit-stop-names", "rail-stations", "transit-rail-stops", "route-name"]);
+  assert.deepEqual(map.layers.slice(at("places_locality"), at("route-name") + 1), ["places_locality", "trail-name", "transit-stop-names", "rail-stations", "transit-street-stops", "transit-rail-stops", "route-name"]);
   assert.ok(at("water-restrooms") < at("places_locality") && at("repair-stands") < at("places_locality"));
   // In place, nothing moves: its own styledata does not set it off again.
   const moves = map.moves;

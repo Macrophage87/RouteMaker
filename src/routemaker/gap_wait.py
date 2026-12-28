@@ -15,6 +15,7 @@ Django, which the re-rate script runs without).
 from __future__ import annotations
 
 import math
+from collections.abc import Mapping
 
 # Furth et al. 2026: the peak hour carries 8.3% of the day's traffic; Table 3, "most adults"
 # (LTS 2): crossing at 11 ft/s, 3.4 s to start, 1.0 s post-encroachment.
@@ -82,12 +83,18 @@ def _arms(leg: object) -> list[dict]:
     return [a for a in arms or [] if isinstance(a, dict)]
 
 
+def is_flashing(tags: Mapping | None) -> bool:
+    """A light that only flashes (OSM's `traffic_signals=blinker`): it gives no one a green, so
+    it is a beacon, not a signal, whatever `highway` or `crossing` beside it says."""
+    return (tags or {}).get("traffic_signals") == "blinker"
+
+
 def _is_signal(tags: dict | None) -> bool:
     tags = tags or {}
-    return tags.get("stop") == "all" or "traffic_signals" in (
-        tags.get("highway"),
-        tags.get("crossing"),
-    )
+    if tags.get("stop") == "all":
+        return True
+    lit = "traffic_signals" in (tags.get("highway"), tags.get("crossing"))
+    return lit and not is_flashing(tags)
 
 
 def _stopped(item: dict, arms: list[dict]) -> bool:

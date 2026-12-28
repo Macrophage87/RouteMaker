@@ -1,4 +1,4 @@
-// The map in Settings' popout of maps for no signal (RegionPackDialog.tsx): what there is a map for, what is on this
+// The map in Settings' popout of fallback maps (RegionPackDialog.tsx): what there is a map for, what is on this
 // phone, and the map picked. Pressed, it says where; the lists under it are the way in for a keyboard or a screen reader.
 import type { MouseEvent } from "react";
 import type { Box, LonLat } from "./lib/geo.ts";

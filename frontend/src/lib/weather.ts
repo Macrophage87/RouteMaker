@@ -187,6 +187,19 @@ export function alertLine(alert: WeatherAlert, now: number): string {
   return alert.event;
 }
 
+/** The alerts that read differently: the NWS sends one notice per area, so a route through two has the same line twice
+ * (Stephen 2026-12-27: "Simplicity should be the default"). The most severe of the same is kept, in the first's place. */
+export function distinctAlerts(alerts: readonly WeatherAlert[], now: number): WeatherAlert[] {
+  const byLine = new Map<string, WeatherAlert>();
+  for (const alert of alerts) {
+    const line = alertLine(alert, now);
+    const kept = byLine.get(line);
+    if (!kept || SEVERITIES.indexOf(alert.severity) < SEVERITIES.indexOf(kept.severity)) byLine.set(line, alert);
+  }
+  return [...byLine.values()];
+}
+const SEVERITIES: readonly WeatherAlert["severity"][] = ["Extreme", "Severe", "Moderate", "Minor", "Unknown"];
+
 /** The link's words beside each alert. */
 export const NWS_LINK = t("NWS notice");
 /** Said where the server lists the alerts in `unchecked`, some or all of them: true whether or not one was found. */
@@ -288,7 +301,7 @@ export function weatherToShow(report: WeatherReport | null, dismissed: WeatherDi
 /** Everything in words, for a screen reader's status region before Start ("" with nothing to say). */
 export function weatherSaid(report: WeatherReport | null, now: number): string {
   if (!report) return "";
-  const lines = report.alerts.map((a) => alertSaid(a, now));
+  const lines = distinctAlerts(report.alerts, now).map((a) => alertSaid(a, now));
   if (report.unchecked.includes("alerts")) lines.push(`${ALERTS_UNCHECKED}.`);
   if (report.rain) lines.push(rainLine(report.rain, report.alongM, false));
   return lines.join(" ");
@@ -347,8 +360,9 @@ export function stageSays(before: string, now: string): boolean {
  */
 export function weatherNews(report: WeatherReport, said: WeatherSaid, now: number): { text: string; urgent: boolean }[] {
   const out: { text: string; urgent: boolean }[] = [];
-  for (const alert of newAlerts(report, said.alerts)) {
-    said.alerts.add(alertKey(alert));
+  const fresh = newAlerts(report, said.alerts);
+  for (const alert of fresh) said.alerts.add(alertKey(alert));
+  for (const alert of distinctAlerts(fresh, now)) {
     out.push({ text: alertSaid(alert, now), urgent: alertUrgent(alert) });
   }
   // Part of the forecast unanswered (the server says "rain" unchecked, for points past the map's edge or a failed

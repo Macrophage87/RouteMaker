@@ -16,7 +16,7 @@ import { formatMileRange, formatMilePost, formatSpeed, formatSpeedOneUnit, KMH_P
 import { t } from "./i18n.ts";
 import { lightClock } from "./lightTimes.ts";
 import { metricFirst } from "./units.ts";
-import type { WeatherAlert } from "./weather.ts";
+import { distinctAlerts, type WeatherAlert } from "./weather.ts";
 
 /** One cell's hours as the server answers them (core.ride_weather.HOURLY and GRID_FIELDS). */
 export interface HourCell {
@@ -603,7 +603,7 @@ const MERGES: [RegExp, IssueKind[]][] = [
 
 function withAlerts(found: Found[], alerts: readonly WeatherAlert[], startMs: number): Issue[] {
   const issues: Issue[] = found.map((f) => ({ ...f }));
-  for (const alert of alerts) {
+  for (const alert of distinctAlerts(alerts, startMs)) {
     const kinds = MERGES.find(([re]) => re.test(alert.event))?.[1];
     const ours = kinds ? issues.find((i) => kinds.includes(i.kind) && !i.alert) : undefined;
     const urgent = alert.severity === "Extreme" || alert.severity === "Severe";

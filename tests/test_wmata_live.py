@@ -7,6 +7,7 @@ from __future__ import annotations
 import http.client
 import json
 from pathlib import Path
+from types import SimpleNamespace
 
 import pytest
 from test_route_api import router, segments, standard_router
@@ -285,10 +286,11 @@ def test_an_elevator_out_is_a_warning_and_a_15_min_ranking_cost_not_an_avoidance
     assert [a["text"] for a in block["live"]["alert_items"]] == block["live"]["alerts"]
     assert block["live"]["credit"] == "Data: WMATA"
     step = next(s for s in block["steps"] if s["mode"] == "metro")
-    # Toward Vienna (west, the trip's way), not New Carrollton; the Silver Line is not this step's.
+    # Toward Vienna (west, the trip's way), not New Carrollton; the Silver Line shares the tracks.
     assert step["live"] == {
         "text": "Live: Orange Line toward Vienna/Fairfax-GMU in 3 min, 11 min.",
-        "minutes": [3, 11],
+        "minutes": [3, 7],
+        "lines": ["Orange Line", "Silver Line"],
         "source": "live",
     }
     # The step's own time is still the timetable's, and says so.
@@ -735,13 +737,16 @@ def test_a_plan_for_now_boards_the_next_train_wmata_predicts_that_the_rider_can_
     chosen = transit.choose(timed, metro_option(timed).key)
     metro = transit_legs(chosen.option)[0]
     # At Eastern Market by 8:05 (a minute's ride, 4 min in by the elevator): the train in 3 min
-    # is gone, the one in 11 min is caught; the time on board is still the timetable's.
+    # is gone, the one in 7 min is caught, a Silver Line train on the same tracks (Stephen,
+    # 2026-12-27: "the next useful train could be a different color"); the time on board is
+    # still the timetable's.
     scheduled = transit_legs(metro_option(plan))[0]
     eight = transit._moment(EIGHT, EIGHT.date()).minute
-    assert metro.live and metro.depart == pytest.approx(eight + 11)
+    assert metro.live and metro.depart == pytest.approx(eight + 7)
+    assert metro.taken == "Silver Line" and metro.lines == ("Orange Line", "Silver Line")
     assert metro.wait_s == pytest.approx(chosen.option.legs[2].wait_s)
     assert metro.seconds == scheduled.seconds
-    assert transit.minutes(metro.wait_s) == 6
+    assert transit.minutes(metro.wait_s) == 2
     # The order follows the new totals.
     order = [(transit.minutes(o.total_s), o.key) for o in timed.options]
     assert [m for m, _ in order] == sorted(m for m, _ in order)
@@ -749,10 +754,15 @@ def test_a_plan_for_now_boards_the_next_train_wmata_predicts_that_the_rider_can_
     step = next(s for s in block["steps"] if s["mode"] == "metro")
     assert step["source"] == "live"
     assert step["text"].startswith(
-        "Board the Orange Line toward Metro Center at 8:11 am live from Eastern Market: you arrive"
-        " 8:05 am, 6 min"
-        " spare; next train after that: 8:19 am live."
+        "Board the Silver Line toward Ashburn at 8:07 am live from Eastern Market: you arrive"
+        " 8:05 am, 2 min"
+        " spare; next train after that: 8:11 am live (Orange Line)."
     )
+    assert step["line"] == "Silver Line"
+    assert step["towards"] == [
+        {"line": "Orange Line", "toward": "Metro Center"},
+        {"line": "Silver Line", "toward": "Ashburn"},
+    ]
     assert block["live_times"] and block["summary"].endswith("with live departures.")
     # The time on board is the timetable's, so the track-work note stays.
     assert transit.LIVE_WORDS in block["notes"] and transit.SCHEDULED_WORDS in block["notes"]
@@ -770,9 +780,71 @@ def test_a_ride_routed_slower_than_the_predictions_reach_waits_as_the_timetable_
     assert slow.option.key == chosen.option.key
     metro = transit_legs(slow.option)[0]
     assert not metro.live and metro.depart is None and metro.wait_s == metro.every * 30.0
-    # Routed 9 min: the 8:11 is missed, the 8:19 is caught, still live.
-    later = transit_legs(transit.with_rides(chosen, {0: 540.0}).option)[0]
-    assert later.live and later.depart == pytest.approx(transit_legs(chosen.option)[0].after)
+    # And named as the timetable has it, not as the train missed.
+    assert (metro.vehicle, metro.toward) == ("the Orange Line", "Metro Center")
+    assert metro.lines == ("Orange Line",) and metro.taken is None
+    # Routed 5 min: the 8:07 is missed and the 8:11, another line's, is caught and named.
+    first = transit_legs(chosen.option)[0]
+    later = transit_legs(transit.with_rides(chosen, {0: 300.0}).option)[0]
+    assert later.live and later.depart == pytest.approx(first.after)
+    assert (first.taken, first.after_line) == ("Silver Line", "Orange Line")
+    assert (later.taken, later.vehicle, later.after_line) == (
+        "Orange Line",
+        "the Orange Line",
+        None,
+    )
+
+
+def test_a_branch_that_leaves_the_tracks_before_the_stop_is_not_boarded() -> None:
+    from dataclasses import replace
+
+    points = {s["name"]: tuple(s["point"]) for s in transit._typical_doc()["stations"]}
+    live = snapshot()
+    # The recorded stations and the trip's ends, by their place on the typical timetable.
+    names = ("Downtown Largo", "Stadium-Armory", "New Carrollton")
+    stations = live.stations | {
+        name: replace(
+            live.stations["D06"],
+            code=name,
+            name=name,
+            lon=points[name][0],
+            lat=points[name][1],
+            together=(),
+        )
+        for name in names
+    }
+    base = next(t for t in live.trains if t.station == "D06")
+    trains = tuple(
+        replace(base, line=line, destination=end, destination_code=end, group="1", minutes=m)
+        for line, end, m in (("Silver Line", names[0], 2), ("Orange Line", names[2], 5))
+    )
+    live = replace(live, stations=stations, trains=trains)
+
+    def coming(line: str, to: str) -> list[int]:
+        ends = (points["Eastern Market"], points[to])
+        leg = transit.Leg(transit.METRO, 900.0, ends, to=to, lines=(line,), system="Metro")
+        return [t.minutes for t in transit_live._coming(leg, live)]
+
+    assert coming("Orange Line", "New Carrollton") == [5]
+    assert coming("Blue Line", "Downtown Largo") == [2]
+    assert coming("Orange Line", "Stadium-Armory") == [2, 5]
+
+
+def test_a_line_counts_where_it_shares_the_tracks_the_whole_way() -> None:
+    stations = {
+        s["name"]: SimpleNamespace(lon=s["point"][0], lat=s["point"][1])
+        for s in transit._typical_doc()["stations"]
+    }
+
+    def same(line, own, board, alight):
+        return transit_live._same_ride(line, (own,), stations[board], stations[alight])
+
+    assert same("Silver Line", "Orange Line", "Potomac Ave", "Metro Center")
+    assert same("Blue Line", "Orange Line", "Potomac Ave", "Metro Center")
+    assert same("Green Line", "Yellow Line", "L'Enfant Plaza", "Gallery Pl-Chinatown")
+    # The Blue Line gets there too, the long way round; the Red Line does not go there.
+    assert not same("Blue Line", "Yellow Line", "Pentagon", "L'Enfant Plaza")
+    assert not same("Red Line", "Orange Line", "Potomac Ave", "Metro Center")
 
 
 def test_a_change_after_an_estimated_wait_is_not_timed_live(schedule) -> None:
@@ -813,6 +885,15 @@ def test_predictions_that_run_out_before_the_rider_gets_there_keep_the_timetable
     caught = transit_live._caught(leg, 500.0, [498.0, 503.0, 509.0])
     assert caught.live and caught.depart == 503.0 and caught.after == 509.0
     assert caught.wait_s == pytest.approx(180.0)
+    assert "; next train after that:" in caught.words()
+
+
+def test_the_last_train_predicted_is_not_said_to_be_the_last_train() -> None:
+    """Stephen, 2026-12-27: "no later train within the hour" on an Orange Line every 12 minutes."""
+    leg = transit.Leg(transit.METRO, 600.0, system="Metro", wait_s=300.0, every=12.0)
+    last = transit_live._caught(leg, 500.0, [498.0, 511.0])
+    assert last.after is None
+    assert "; every 12 min." in last.words() and "no later" not in last.words()
 
 
 def red_line(live: wmata_live.Snapshot, start: str, end: str) -> transit.Leg:

@@ -102,6 +102,15 @@ def test_it_shows_the_line_the_stops_and_the_figures_and_never_the_name() -> Non
     assert "office" not in body and "plan-inputs" not in body
 
 
+@pytest.mark.parametrize(
+    "link, kept", [("#q=x&via=1&v=2", [2, 3]), ("#q=x&via=1,3", [2]), ("#q=x", [1, 2, 3])]
+)
+def test_a_dragged_point_is_not_numbered_as_a_stop(link: str, kept: list[int]) -> None:
+    points = [LINE[i * 20][:2] for i in range(5)]
+    shared = SharedRoute(line=LINE, inputs={"hash": link, "points": points})
+    assert route_embed._stops(shared) == [points[i] for i in kept]
+
+
 @db
 def test_it_sends_the_ratings_the_line_is_drawn_from_and_no_words_of_the_answer() -> None:
     span = {"from_m": 0, "to_m": 900, "tier": 1, "facility": "path"}

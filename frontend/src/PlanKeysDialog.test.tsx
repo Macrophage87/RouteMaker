@@ -49,15 +49,15 @@ test("no shortcut acts in a text box or a map card, Enter leaves a button its ow
       <input aria-label="From" />
       <button type="button">Swap</button>
       <ol className="points">
-        <li>
+        <li data-point="0">
           <button type="button">Remove start</button>
         </li>
-        <li>
+        <li data-point="1">
           <span className="point-steps">
             <button type="button">Up</button>
           </span>
         </li>
-        <li>
+        <li data-point="2">
           <button type="button">Remove end</button>
         </li>
       </ol>
@@ -78,7 +78,7 @@ test("no shortcut acts in a text box or a map card, Enter leaves a button its ow
   assert.equal(keyFreeAt({ kind: "export" }, screen.button("Go around it")), false, "a closure card's button");
   assert.equal(keyFreeAt({ kind: "remove" }, screen.button("Remove end")), true);
   assert.equal(pointRowAt(screen.button("Remove start")), 0);
-  assert.equal(pointRowAt(screen.button("Remove end")), 2, "the row's place in the list is the point's");
+  assert.equal(pointRowAt(screen.button("Remove end")), 2, "the row says which point it is");
   assert.equal(pointRowAt(screen.button("Up")), null, "a stop being moved is not removed");
   assert.equal(keyFreeAt({ kind: "remove" }, screen.button("Up")), false);
   assert.equal(keyFreeAt({ kind: "remove" }, swap), false, "Delete away from the list removes nothing");
