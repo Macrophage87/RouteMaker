@@ -175,6 +175,19 @@ def test_the_module_sets_no_gunicorn_setting_but_the_hook() -> None:
     }
 
 
+@pytest.fixture(autouse=True)
+def _own_gc_threshold():
+    """`post_worker_init` sets the whole process's: put the test run's back."""
+    before = gc.get_threshold()
+    yield
+    gc.set_threshold(*before)
+
+
+def test_a_worker_collects_garbage_less_often() -> None:
+    gunicorn_conf.post_worker_init(None)
+    assert gc.get_threshold() == gunicorn_conf.GC_THRESHOLD == (50_000, 10, 10)
+
+
 def test_the_app_is_preloaded() -> None:
     assert gunicorn_conf.preload_app is True
 

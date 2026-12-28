@@ -28,6 +28,13 @@ import threading
 # 150 each such request retired it.
 RECYCLE_OWN_MB_DEFAULT = 250
 
+# How often a worker's garbage collector looks (`gc.set_threshold`; Python's own: 700, 10, 10).
+# A plan makes many small objects and nearly all are freed without it: its looks were about a
+# tenth of the plans' processor time (measured locally, docs/DEVELOPMENT.md). 50,000 is our
+# default. It holds no more memory only while a finished plan leaves no loop behind
+# (tests/test_direct_guard.py).
+GC_THRESHOLD = (50_000, 10, 10)
+
 preload_app = True
 
 # What a worker would otherwise read for itself on first need, each kept for the process: loaded
@@ -163,6 +170,7 @@ def _catalogs() -> None:
 def post_worker_init(worker) -> None:
     global _worker
     _worker = worker
+    gc.set_threshold(*GC_THRESHOLD)
 
 
 def pre_request(worker, req) -> None:

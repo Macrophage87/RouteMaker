@@ -71,6 +71,7 @@ import threading
 import time
 import urllib.error
 import urllib.request
+import weakref
 from array import array
 from collections.abc import Callable, Iterator, Sequence
 from concurrent.futures import FIRST_EXCEPTION, Future
@@ -8284,11 +8285,17 @@ def _weigh_later(first: dict, ctx, offroad: bool = False):
     miles over it (`_guard_worth`; `offroad` as there). The first route's reading is the
     search's own, remembered for the plan (`refine.analyse`), so nothing is asked of the
     router; a route that cannot be weighed (its junctions unread, or the first route's reading
-    out of time) is not worth them."""
+    out of time) is not worth them.
+
+    `ctx` is held weakly: it holds this test (`refine.Context.over_direct`), and a loop would
+    keep every reading of a finished plan in memory until Python's collector ran."""
     from . import refine
 
+    held = weakref.ref(ctx)
+
     def worth(read) -> bool:
-        if read is None or read.events is None:
+        ctx = held()
+        if ctx is None or read is None or read.events is None:
             return False
         try:
             kept = refine.analyse(first, ctx, refine.late_deadline(ctx))

@@ -7982,6 +7982,24 @@ this code (shadow) on the PC route-check service and on beta's nightly, whose "C
 section says a later round won on 0 plans, then the same trips with `CALM_EARLY_STOP` on
 compared with it (`report --against`), listing no trip.
 
+## Fewer garbage collections during a plan (2026-12-27)
+
+A long plan on the beta spends most of its time in the direct guard (`s-direct_fit`): up to about
+six full-length routes, several read junction by junction, half of it router calls and half Python.
+
+- `gunicorn_conf.GC_THRESHOLD` has each worker's garbage collector look less often (50,000 new
+  objects, not 700; our default). On a local bench of the DC area (44 plans, one pass each) every
+  answer was identical, with 10% less processor time (102.1 to 91.7 s) and 4% less waiting (206.5 to
+  198.0 s). Unmeasured on the beta.
+- `routing._weigh_later` holds the search's context weakly. The two held each other, so every
+  reading of a finished plan stayed in memory until the collector ran; collecting less often then
+  cost up to 290 MB more at the peak of four long plans in one process. Without the loop the peak is
+  as before (194 to 199 MB).
+
+Tried and left out: reading the 1 m `/locate` answer out of the 30 m one (197 of 1,058 junctions
+answered differently), and the guard's searches and readings side by side (about 4% on three heavy
+trips, not clear of the noise, for much more code).
+
 ## No dodging through side streets (FOLLOWUP-DEDODGE, items 272, 273)
 
 The owner's words are in PLAN.md, Owner amendments, items 272 and 273. A route should not "dodge
