@@ -74,6 +74,8 @@ export interface OffRule {
   roughMs?: number;
   /** Off a bus or ferry: this fix is at its last stop or just past it, or a little short of it. */
   by?: "at" | "short";
+  /** That stop, for a fix past it: a bus going round the block comes to it from beyond, so only one that went by it counts. */
+  past?: LonLat;
 }
 
 /**
@@ -86,7 +88,8 @@ export interface OffRule {
 export function offRule(leg: Pick<OnBoardLeg, "bus" | "ferry" | "track" | "stops">, fix: RideFix, { halted }: Pick<OffTrain, "halted"> = {}): OffRule {
   const rail = !leg.bus && !leg.ferry;
   if (rail && clearOfTrack(leg.track ?? null, fix)) return { most: CARRIED_SPEED_MS, forMs: OFF_MS };
-  const fromStopM = haversineM(leg.stops[leg.stops.length - 1].point, fix.point);
+  const stop = leg.stops[leg.stops.length - 1].point;
+  const fromStopM = haversineM(stop, fix.point);
   if (fromStopM > STATION_QUIET_M) {
     const seen = !rail && (halted === "at" || halted === "short") && fix.accuracyM <= OFF_SURE_M;
     return { most: seen ? PAST_STOP_SPEED_MS : TRAIN_SPEED_MS, forMs: halted === "no" ? OFF_ROUGH_MS : OFF_MS };
@@ -97,7 +100,8 @@ export function offRule(leg: Pick<OnBoardLeg, "bus" | "ferry" | "track" | "stops
   const past = !!at && at.alongM >= line.along[line.along.length - 1] - 1;
   if (!rail) {
     const by = atStop || (past && fromStopM <= PAST_STOP_M) ? "at" : fromStopM <= SHORT_STOP_M ? "short" : undefined;
-    return { ...(halted === "at" ? { most: TRAIN_SPEED_MS, forMs: OFF_HALT_MS, roughMs: OFF_HALT_MS } : { most: WALK_PACE_MS, forMs: OFF_ROUGH_MS }), by };
+    const beyond = by === "at" && fromStopM > Math.max(SHORT_STOP_M, fix.accuracyM) ? { past: stop } : {};
+    return { ...(halted === "at" ? { most: TRAIN_SPEED_MS, forMs: OFF_HALT_MS, roughMs: OFF_HALT_MS } : { most: WALK_PACE_MS, forMs: OFF_ROUGH_MS }), by, ...beyond };
   }
   const slow = { most: WALK_PACE_MS, rough: TRAIN_SPEED_MS };
   if (atStop) return { ...slow, forMs: OFF_MS };
@@ -124,6 +128,8 @@ export interface OffTrain {
   slow?: { point: LonLat; at: number };
   /** The bus or ferry was seen to halt at its last stop, or a little short of it; "no": it went by at speed. Left out, the fixes do not tell. */
   halted?: "at" | "short" | "no";
+  /** Its way went by that stop (SHORT_STOP_M, and half of what the fix may be out by). */
+  passed?: boolean;
 }
 
 export const OFF_TRAIN_START: OffTrain = { run: null, off: false };
@@ -133,8 +139,13 @@ export function offForSure(leg: Pick<OnBoardLeg, "bus" | "ferry">, { off, halted
   return off && (halted === "at" || halted === "short" || (!leg.bus && !leg.ferry));
 }
 
+/** How near a place the way from one fix to the next went. */
+function passedM(from: LonLat, to: LonLat, place: LonLat): number {
+  return snap(trackLine([from, to]), place)?.offM ?? Infinity;
+}
+
 /** One fix; `near`: it is by the stop to get off, or past it (rideTrip.ts restNear); the rest: offRule. A fix worse than POOR_FIX_M counts for nothing. */
-export function offTrainStep(state: OffTrain, fix: RideFix, near: boolean, { most, forMs, rough = most, roughMs = OFF_ROUGH_MS, by }: OffRule = { most: TRAIN_SPEED_MS, forMs: OFF_MS }): OffTrain {
+export function offTrainStep(state: OffTrain, fix: RideFix, near: boolean, { most, forMs, rough = most, roughMs = OFF_ROUGH_MS, by, past }: OffRule = { most: TRAIN_SPEED_MS, forMs: OFF_MS }): OffTrain {
   if (!(fix.accuracyM <= POOR_FIX_M)) return state;
   const sure = fix.accuracyM <= OFF_SURE_M;
   const { run } = state;
@@ -143,11 +154,12 @@ export function offTrainStep(state: OffTrain, fix: RideFix, near: boolean, { mos
   const slowS = state.slow ? (fix.at - state.slow.at) / 1000 : -1;
   const still = slowS >= 0 && slowS * 1000 <= OFF_GAP_MS && (fix.speedMs ?? 0) <= WALK_PACE_MS && haversineM(state.slow!.point, fix.point) <= WALK_PACE_MS * slowS + fix.accuracyM / 2;
   const slow = still ? state.slow! : { point: fix.point, at: fix.at };
-  const halt = still && slowS >= Math.max(HALT_MS / 1000, fix.accuracyM / 2) ? by : undefined;
+  const passed = !!state.passed || (!!by && (!past || (!!run && passedM(run.from.point, fix.point, past) <= SHORT_STOP_M + fix.accuracyM / 2)));
+  const halt = passed && still && slowS >= Math.max(HALT_MS / 1000, fix.accuracyM / 2) ? by : undefined;
   const overS = run ? (fix.at - run.from.at) / 1000 : 0;
   const fast = sure && (fix.speedMs ?? (overS > 0 ? (haversineM(run!.from.point, fix.point) - fix.accuracyM / 4) / overS : 0)) > TRAIN_SPEED_MS;
-  const halted = state.halted === "at" ? "at" : (halt ?? state.halted ?? (by === "at" && fast ? "no" : undefined));
-  const start = (since = fix.at): OffTrain => ({ off: false, slow, halted, run: near ? { from: here, since, last: fix.at, forMs, sure: sure ? 1 : 0, sureSince: sure ? since : null } : null });
+  const halted = state.halted === "at" ? "at" : (halt ?? state.halted ?? (passed && by === "at" && fast ? "no" : undefined));
+  const start = (since = fix.at): OffTrain => ({ off: false, slow, halted, passed, run: near ? { from: here, since, last: fix.at, forMs, sure: sure ? 1 : 0, sureSince: sure ? since : null } : null });
   // The count is from the halt there, not from the bus slowing for it, or held at a light before it.
   if (halt === "at" && state.halted !== "at") return start(slow.at);
   if (!near || !run || fix.at - run.last > OFF_GAP_MS || fix.at < run.last) return start();
@@ -159,5 +171,5 @@ export function offTrainStep(state: OffTrain, fix: RideFix, near: boolean, { mos
   const kept = paceMs > most ? { ...run, forMs, sure: 0, sureSince: null } : run;
   const next: Run = { ...kept, from: overS * 1000 >= SPEED_OVER_MS ? here : run.from, last: fix.at, forMs: Math.min(kept.forMs, forMs), sure: kept.sure + (sure ? 1 : 0), sureSince: kept.sureSince ?? (sure ? fix.at : null) };
   const off = state.off || (next.sure >= OFF_FIXES && next.sureSince !== null && sure && fix.at - next.sureSince >= next.forMs) || fix.at - next.since >= roughMs;
-  return { run: next, off, slow, halted };
+  return { run: next, off, slow, halted, passed };
 }
