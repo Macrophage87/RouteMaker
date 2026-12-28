@@ -28,6 +28,12 @@ import threading
 # 150 each such request retired it.
 RECYCLE_OWN_MB_DEFAULT = 250
 
+# How often a worker's garbage collector looks (`gc.set_threshold`; Python's own: 700, 10, 10).
+# Its looks were about a tenth of the plans' processor time (measured locally,
+# docs/DEVELOPMENT.md). 50,000 is our default. What it would leave longer, such as a plan held
+# by a refused router call's traceback, `_collect` frees after the request.
+GC_THRESHOLD = (50_000, 10, 10)
+
 preload_app = True
 
 # What a worker would otherwise read for itself on first need, each kept for the process: loaded
@@ -105,8 +111,16 @@ def _look_running() -> bool:
     )
 
 
+def _collect() -> None:
+    """A full collection, where enough was made since the last one for the collector to have
+    looked at least once: a plan, not each small request."""
+    if any(gc.get_count()[1:]):
+        gc.collect()
+
+
 def _retire_if_over(worker, when: str) -> bool:
     global _unmeasured_logged
+    _collect()
     limit_mb = _recycle_own_mb()
     if worker is None or limit_mb <= 0 or not worker.alive:
         return False
@@ -163,6 +177,7 @@ def _catalogs() -> None:
 def post_worker_init(worker) -> None:
     global _worker
     _worker = worker
+    gc.set_threshold(*GC_THRESHOLD)
 
 
 def pre_request(worker, req) -> None:
