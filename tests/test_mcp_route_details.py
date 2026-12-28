@@ -600,7 +600,14 @@ def test_a_station_asked_for_is_taken_ahead_of_the_town_named_the_same() -> None
         chosen, _ = mcp.pick_place(text, [town, place, station], [(-75.6, 40.0)])
         assert chosen is station, text
     assert mcp.pick_place("Exton, PA", [town, station], [(-75.6, 40.0)])[0] is town
-    assert mcp.asked_stations("Exton Police Station", [station]) == []
+    for text in (
+        "Exton Police Station",
+        "Exton Station Road",
+        "Exton Metro Bakery",
+        "Cafe, Exton Station",
+        "Exton, NJ station",
+    ):
+        assert mcp.asked_stations(text, [station]) == [], text
     # From far off too, where only a street with some of the words is near.
     road = _found("Station Road", "Station Road, Laurel", -76.85, 39.1, "street")
     assert mcp.pick_place("Exton station", [road, station], [(-76.85, 39.1)])[0] is station

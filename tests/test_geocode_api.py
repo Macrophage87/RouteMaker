@@ -671,7 +671,8 @@ class TestSearch:
     ) -> None:
         fake = photon(answer())
         assert get(client, SEARCH, q=q).json()["results"] == []
-        assert len(fake.calls) == 1
+        # A station typed is asked for by its tag as well.
+        assert len([params for _path, params in fake.calls if "osm_tag" not in params]) == 1
 
     @pytest.mark.parametrize(
         ("typed", "split"),
@@ -1955,6 +1956,27 @@ class TestStations:
         assert asked == ["Trenton, New Jersey"]
         assert [row["name"] for row in found] == ["Trenton", "Trenton Transit Center"]
 
+    def test_a_station_found_with_its_town_goes_first_and_a_town_so_named_stays(
+        self, monkeypatch
+    ) -> None:
+        def row(name, key, value):
+            tags = dict(osm_type="N", osm_key=key, osm_value=value)
+            return feature(-77.0, 38.9 + len(value) / 100, name=name, type="house", **tags)
+
+        both = answer(row("Exton", "place", "town"), row("Exton", "railway", "station"))
+        monkeypatch.setattr(geocode, "_get", lambda _path, _params: both)
+        found = geocode.search("Exton, PA station", limit=6, lang="en")
+        assert [r["osm_value"] for r in found] == ["station", "town"]
+
+        def fairfax(_path, params):
+            if "osm_tag" in params:
+                return answer(row("Fairfax-GMU", "railway", "station"))
+            return answer(row("Fairfax Station", "place", "hamlet"))
+
+        monkeypatch.setattr(geocode, "_get", fairfax)
+        found = geocode.search("Fairfax Station, VA", limit=6, lang="en")
+        assert [r["name"] for r in found] == ["Fairfax Station"]
+
     def test_no_second_ask_when_the_station_is_there(self, monkeypatch) -> None:
         station = feature(
             -77.0074,
@@ -2051,6 +2073,16 @@ class TestStations:
             ("Train station", None),
             ("Exton Police Station", None),
             ("Amtrak", None),
+            ("light rail", None),
+            ("light rail station, MD", None),
+            ("Metro station", None),
+            ("West Virginia station", None),
+            ("Union Station, Washington, DC 20002", ("Union", None)),
+            ("Union Station, D.C.", ("Union", None)),
+            ("Takoma Metro, Takoma Park, MD", ("Takoma", None)),
+            ("Shake Shack, Union Station", None),
+            ("Union Station Drive NE", None),
+            ("Laurel Station Road", None),
             ("Main St stop", None),
             ("Metro", None),
             ("Takoma", None),

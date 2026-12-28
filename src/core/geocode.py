@@ -140,6 +140,7 @@ STATE_NAMES = {
     "va": "Virginia",
     "md": "Maryland",
     "dc": "District of Columbia",
+    "d.c.": "District of Columbia",
     "de": "Delaware",
     "wv": "West Virginia",
     "pa": "Pennsylvania",
@@ -538,14 +539,17 @@ def _search(q: str, *, lat: float | None, lon: float | None, limit: int, lang: s
             )
         except Unavailable:
             stations = []
-        # "Trenton train station" is the Trenton Transit Center, after any named just Trenton.
-        typed_words = set(plain_name(expand_abbreviations(wanted[0])).split())
+        # "Trenton train station" is the Trenton Transit Center, after any named just Trenton;
+        # "Fairfax Station" is a town, found by its whole name.
+        typed = plain_name(expand_abbreviations(wanted[0]))
+        whole = any(plain_name(row["name"]) == plain_name(lead_name(q)) for row in found)
         stations = [
             row
             for row in stations
             if _named_station(row, q)
-            or _is_station(row)
-            and typed_words <= set(plain_name(row["name"]).split())
+            or not whole
+            and _is_station(row)
+            and f"{plain_name(row['name'])} ".startswith(f"{typed} ")
         ]
         stations.sort(key=lambda row: not _named_station(row, q))
         found = stations + [
@@ -556,6 +560,9 @@ def _search(q: str, *, lat: float | None, lon: float | None, limit: int, lang: s
                 for station in stations
             )
         ]
+    if wanted is not None:
+        # Ahead of the town of its name, where the first ask found both.
+        found.sort(key=lambda row: not _named_station(row, q))
     split = address_part(q)
     if not found and split is not None:
         # One more question, the address alone; the place at it is found by its number.
@@ -1040,33 +1047,36 @@ def _one_station(row: dict, name: str, osm: dict) -> bool:
     return re.search(rf"(?<!\w){re.escape(a)}(?!\w)", b) is not None
 
 
-def _without_state(words: list[str]) -> tuple[list[str], str | None]:
-    """The words without a state at their end, and that state in full."""
-    for short, state in sorted(STATE_NAMES.items(), key=lambda s: -len(s[1])):
-        for said in ([short], state.casefold().split()):
-            if len(words) > len(said) and [w.casefold() for w in words[-len(said) :]] == said:
-                return words[: -len(said)], state
-    return words, None
+_STATE = "|".join(
+    re.escape(w) for w in sorted({*STATE_NAMES, *STATE_NAMES.values()}, key=len, reverse=True)
+)
+_KIND = "|".join(sorted(RAIL_KINDS))
+_ASK = rf"(?:(?:{_KIND})\s+rail|rail(?=\s)|{'|'.join(sorted(STATION_WORDS | TRAIN_WORDS))})"
+# A place, perhaps its state, the words that ask for its station, and perhaps its state or, after
+# a comma, its town: "Exton, PA train station", "Union Station, Washington, DC".
+_STATION_ASKED = re.compile(
+    rf"(?P<name>[^,]+?)(?:,?\s+(?P<state>{_STATE}))?,?\s+{_ASK}(?:\s+{_ASK})*"
+    rf"(?:,?\s+(?P<after>{_STATE})(?:\s+\d{{5}})?|,.*)?",
+    re.IGNORECASE,
+)
 
 
 def station_part(q: str) -> tuple[str, str | None] | None:
     """The station a query asks for by a station's or a train's word, and the state typed with
-    it, or None: "Takoma Metro" is Takoma, "Exton, PA train station" is Exton in Pennsylvania."""
-    words, state = _without_state(re.sub(r"[,.]", " ", q).split())
-    asked = False
-    while len(words) > 1:
-        last, before = words[-1].casefold(), words[-2].casefold()
-        if last in STATION_WORDS or last in TRAIN_WORDS:
-            words.pop()
-        elif last == "rail" and (asked or before in RAIL_KINDS):
-            words = words[: -2 if before in RAIL_KINDS else -1]
-        else:
-            break
-        asked = True
-    if not asked or words[-1].casefold() in OTHER_STATIONS | TRAIN_WORDS:
+    it, or None: "Takoma Metro" is Takoma, "Exton, PA train station" is Exton in Pennsylvania.
+    DC's is left out: there is one city in it."""
+    asked = _STATION_ASKED.fullmatch(" ".join(q.split()))
+    if asked is None:
         return None
-    words, inner = _without_state(words)
-    return " ".join(words), state or inner
+    name = asked["name"]
+    words = name.casefold().split()
+    if words[-1] in OTHER_STATIONS or set(words) <= STATION_WORDS | TRAIN_WORDS | RAIL_KINDS:
+        return None
+    said = (asked["state"] or asked["after"] or "").casefold()
+    if f"{name} {asked['state']}".casefold() == "west virginia":
+        return None
+    state = STATE_NAMES.get(said) or said.title() or None
+    return name, None if state == STATE_NAMES["dc"] or said == "district of columbia" else state
 
 
 def _named_station(row: dict, typed: str) -> bool:

@@ -1347,27 +1347,39 @@ def named_in_full(text: str, found: list[dict], near: list[dict] = ()) -> list[d
     ]
 
 
-# Words that ask for a station, not a police station (src/core/geocode.py STATION_WORDS,
-# TRAIN_WORDS, OTHER_STATIONS).
-_ASKS_STATION = re.compile(
-    r"\S\s(station|metro|subway|train|amtrak|marc|vre|septa|patco"
-    r"|(light|commuter|regional) rail)\b",
+# A station asked for: its name, perhaps its state, a station's or a train's words, and perhaps
+# its state or, after a comma, its town (src/core/geocode.py _STATION_ASKED).
+_ASK = (
+    r"(?:(?:light|commuter|regional)\s+rail|rail(?=\s)"
+    r"|station|metro|subway|train|amtrak|marc|vre|septa|patco)"
+)
+_STATE = "|".join(re.escape(w) for w in STATE_WORDS)
+_STATION_ASKED = re.compile(
+    rf"(?P<name>[^,]+?)(?:,?\s+(?:{_STATE}))?,?\s+{_ASK}(?:\s+{_ASK})*"
+    rf"(?:,?\s+(?:{_STATE})(?:\s+\d{{5}})?|,.*)?",
     re.IGNORECASE,
 )
-_OTHER_STATION = re.compile(r"\b(police|fire|gas|bus|service|power) station\b", re.IGNORECASE)
+_OTHER_STATION = re.compile(r"\b(police|fire|gas|bus|service|power)$", re.IGNORECASE)
 
 
 def asked_stations(text: str, found: list[dict]) -> list[dict]:
-    """The stations of `found` whose whole name was typed, where a station was asked for."""
-    if not _ASKS_STATION.search(text) or _OTHER_STATION.search(text):
+    """The stations of `found` whose whole name was typed, where a station was asked for; none
+    whose label names another state than typed."""
+    asked = _STATION_ASKED.fullmatch(" ".join(text.split()))
+    if asked is None or _OTHER_STATION.search(asked["name"]):
         return []
-    typed = _name_words(text)
+    typed = _name_words(asked["name"])
+    states = {
+        STATES.get(w, w)
+        for w in re.findall(rf"\b(?:{_STATE})(?!\w)", text[len(asked["name"]) :].casefold())
+    }
     return [
         r
         for r in found
         if is_rail_station(r)
         and (own := _name_words(str(r.get("name") or "")) - KIND_WORDS)
         and own <= typed
+        and not (states and _states_of(r) and not states & _states_of(r))
     ]
 
 
