@@ -1,4 +1,4 @@
-/** Go and Plan: a planned route's map for no signal is offered above Start, and Start is there without it. */
+/** Go and Plan: a planned route's fallback map is offered above Start, and Start is there without it. */
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { openApp, plannedRoute } from "./testSupport/openApp.ts";
@@ -14,7 +14,7 @@ for (const mode of ["go", "plan"] as const) {
     const page = await openApp({ mode, hash: LINK, answer: (path, body: any) => (path === "/api/me" ? { signed_in: false } : path === "/api/route" ? plannedRoute(body.points) : path.startsWith("/api/offline/packs") ? list : null) });
     await page.until(() => page.all("button", /^Start ride/)[0]);
     const add = await page.until(() => page.all("button", "Add")[0]);
-    assert.match(page.text(), /Map for no signal along this route: \d+ MB/);
+    assert.match(page.text(), /Fallback map along this route: \d+ MB/);
     // The panel's Start: Plan has another in its bar on the map.
     const start = page.all("button", /^Start ride/).at(-1)!;
     assert.ok(add.compareDocumentPosition(start) & Node.DOCUMENT_POSITION_FOLLOWING);

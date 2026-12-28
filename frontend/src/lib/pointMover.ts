@@ -142,9 +142,8 @@ export function usePointMover(slots: readonly number[], onMove: (from: number, t
         if (!list) return;
         // The sheet under the list has drags of its own (Go's bottom sheet): this one is the grip's.
         event.stopPropagation();
-        const children = Array.from(list.children);
         rows.current = slots.map((row) => {
-          const box = children[row]?.getBoundingClientRect();
+          const box = list.querySelector(`:scope > li[data-point="${row}"]`)?.getBoundingClientRect();
           return { top: box?.top ?? 0, height: box?.height ?? 0 };
         });
         startY.current = event.clientY;

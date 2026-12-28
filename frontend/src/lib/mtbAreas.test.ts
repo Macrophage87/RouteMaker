@@ -212,6 +212,18 @@ test("a park's trails are one area, with its length by difficulty; a park 10 km 
   assert.deepEqual(trailAreas([...park].reverse().concat(far)).map((a) => Math.round(a.total)), areas.map((a) => Math.round(a.total)));
 });
 
+test("one feature of a zoomed-out tile, its trails far apart, is an area for each place, not one for them all", () => {
+  // As the tiles below zoom 11 carry them: every unnamed, unrated trail in the tile merged into one MultiLineString.
+  // Joined whole, beta said "Patapsco Valley State Park, 1753 mi" northwest of DC (2026-12-27).
+  const tile = { z: 8, x: 73, y: 97 };
+  const trail = (lon: number, lat: number) => [[lon, lat], [lon + 0.02, lat]];
+  const merged: TrailPiece = { tile, level: null, lines: [trail(-77.3, 39.13), trail(-77.3, 39.132), trail(-76.8, 39.3)] };
+  const areas = trailAreas([merged]);
+  assert.equal(areas.length, 2);
+  assert.ok(close(areas[0].total, (2 * eastWestM(0.02, 39.13)) / 0.936, 0.01), String(areas[0].total));
+  assert.ok(areas[0].bounds[2] < -77.27 && areas[1].bounds[0] > -76.81, "each area's box is its own trails'");
+});
+
 test("the areas are the same at every zoom: the join is by metres on a fixed grid, about MTB_AREA.joinM", () => {
   const gapDeg = (metres: number) => metres / eastWestM(1, LAT);
   const join = (metres: number) => trailAreas([piece(null, -77.2, -77.19, 1), piece(null, -77.19 + gapDeg(metres), -77.18 + gapDeg(metres), 1)]).length === 1;
@@ -498,6 +510,23 @@ test("a state park the base map has only as a point (a protected_area, no polygo
   assert.equal(areaName(area, namedPlaces([point(1, "Patapsco Valley State Park", -76.79, 39.308, 8)], [])), "Patapsco Valley State Park", "or within about a kilometre of them");
   assert.equal(areaName(area, namedPlaces([point(1, "Patapsco Valley State Park", -76.79, 39.32, 8)], [])), null, "2 km off, not");
   assert.equal(areaName(area, namedPlaces([point(2, "Little Park", -76.78, 39.3, 12), state], [])), "Patapsco Valley State Park", "of two points, the bigger place's (lowest min_zoom)");
+  // A long run of trails (here 80 miles) is not named for a park at one end of it, nor for one inside its box but off its trails.
+  const long = Array.from({ length: 1501 }, (_, i) => [-77.5 + i * 0.001, 39.3]);
+  const [run] = trailAreas([{ tile: null, level: 1, lines: [long] }]);
+  assert.equal(areaName(run, namedPlaces([point(1, "Patapsco Valley State Park", -76.01, 39.301, 8)], [])), null, "most of the trails are not there");
+  const [bent] = trailAreas([{ tile: null, level: 1, lines: [[...line, ...Array.from({ length: 41 }, (_, i) => [-76.76, 39.3 + i * 0.001])]] }]);
+  assert.equal(areaName(bent, namedPlaces([point(1, "Patapsco Valley State Park", -76.79, 39.33, 8)], [])), null, "in the box, 2.6 km from a trail");
+  // A big park's samples stand for a kilometer or more each: a point on its trail between two of them still names it.
+  const winding = Array.from({ length: 5001 }, (_, i) => [-76.8 + Math.abs((i % 200) - 100) * 0.001, 39.2 + i * 0.00002]);
+  const [big] = trailAreas([{ tile: null, level: 1, lines: [winding] }]);
+  assert.ok(big.total / AREA_SAMPLES > 1000, String(big.total));
+  for (let i = 2000; i < 2200; i += 7) assert.equal(areaName(big, namedPlaces([point(1, "Patapsco Valley State Park", winding[i][0], winding[i][1], 8)], [])), "Patapsco Valley State Park", String(i));
+  // Half of an even straight trail must be within 10 km of a point at its end: 19 km of trail is, 21 km is not.
+  for (const [km, name] of [[19, "Patapsco Valley State Park"], [21, null]] as const) {
+    const lon = (km * 1000) / eastWestM(1, 39.3);
+    const [straight] = trailAreas([{ tile: null, level: 1, lines: [Array.from({ length: 401 }, (_, i) => [-76.8 + (i / 400) * lon, 39.3])] }]);
+    assert.equal(areaName(straight, namedPlaces([point(1, "Patapsco Valley State Park", -76.8, 39.3, 8)], [])), name, `${km} km`);
+  }
   // Only when no polygon holds the trails: a sub-area's polygon names it before the state park's point.
   const avalon = basePlace(3, "Avalon Area", "nature_reserve", [-76.81, 39.29, -76.75, 39.31], 12);
   assert.equal(areaName(area, namedPlaces([state, avalon.poi], [avalon.landuse])), "Avalon Area");

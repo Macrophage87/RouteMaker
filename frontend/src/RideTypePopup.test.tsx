@@ -76,6 +76,7 @@ test("in DC every commute type is on the first view, the one in use chosen, the 
   const { screen } = await popup();
   assert.deepEqual(tiles(screen), FIRST);
   assert.deepEqual(heading(screen), ["With transit🚆🚌"]);
+  assert.equal(screen.container.querySelectorAll(".info-tip").length, 0, "the (i) boxes are Plan's");
   assert.equal(screen.get("heading", "With transit").tagName, "H3", "the emoji are not read");
   assert.equal(screen.button("Everyday").querySelector(".ride-tile-tick")?.getAttribute("aria-hidden"), "true", "a tick, not color alone");
   for (const art of screen.container.querySelectorAll(".ride-art")) assert.equal(art.getAttribute("aria-hidden"), "true");

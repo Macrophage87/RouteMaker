@@ -10,8 +10,9 @@
  * the overlay is off, so it is silent outside a Mass Ride, and it holds back
  * while another card (a via's Remove, a station) is open.
  */
-import * as maplibregl from "maplibre-gl";
+import type * as maplibregl from "maplibre-gl";
 import type { Map as MapLibreMap } from "maplibre-gl";
+import { openMapCard } from "./app/mapOverlay.ts";
 import { FEDERAL_TINT_LAYER, federalCard, type FederalKind } from "./lib/federalLand.ts";
 
 export interface FederalInteractionOptions {
@@ -74,10 +75,7 @@ export function attachFederalInteraction(map: MapLibreMap, options: FederalInter
       close();
       map.getCanvas().focus();
     });
-    popup = new maplibregl.Popup({ className: "rail-popup federal-card", offset: 8, focusAfterOpen: false, closeOnClick: true })
-      .setLngLat(event.lngLat)
-      .setDOMContent(content)
-      .addTo(map);
+    popup = openMapCard(map, [event.lngLat.lng, event.lngLat.lat], content, { className: "rail-popup federal-card", offset: 8, focusAfterOpen: false });
   };
   const onKey = (event: KeyboardEvent) => {
     // An Escape a sheet or dialog has handled already is not also the card's (as MapView's, review a11y-10).

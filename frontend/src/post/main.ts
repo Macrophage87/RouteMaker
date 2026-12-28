@@ -12,8 +12,11 @@ import { followTheme } from "../lib/themeClock.ts";
 // The app's theme and the rider's Colors choice here too: the app's stylesheet, which comes with the charts, takes its
 // colours from the class, and so does the page's own CSS once it is set (core/route_posts.py STYLE).
 const embed = document.getElementById("embed-data");
+// The rating examples help page (public/about/rating-examples.html) has only maps, and like the other help pages its own
+// look, which follows the phone's setting: no theme class and no app stylesheet.
+const spots = document.querySelector(".spot-map");
 // An embedded map's page is always light, like its map.
-if (!embed) followTheme();
+if (!embed && !spots) followTheme();
 
 // A Network and advocacy post (core/network_posts.py) names this script too, for its headline map: its page is in
 // English, server-drawn, and has none of a route's charts, so only networkPage.ts loads.
@@ -25,7 +28,8 @@ if (network) void import("./networkPage.ts").then((page) => page.start());
 if (liveFigures) void import("./figureView.ts").then((figures) => figures.start());
 // A shared route's map in another site's frame (core/route_embed.py) loads only its map.
 if (embed) void import("./embedMap.ts").then((page) => page.start());
-if (!network && !liveFigures && !embed) {
+if (spots) void import("./spotMaps.ts").then((page) => page.start());
+if (!network && !liveFigures && !embed && !spots) {
   void (language() === "es" ? loadLanguage("es") : Promise.resolve())
     .then(() => import("./postPage.tsx"))
     .then((page) => page.start());

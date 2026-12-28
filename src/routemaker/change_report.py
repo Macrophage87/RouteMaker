@@ -62,7 +62,6 @@ TABLES = {
     "offline_place": "Offline places",
     "offline_barred": "Roads closed to bikes, for offline crossings",
     "offline_sign": "Signals and signs, for offline crossings",
-    "border_crossing": "State line crossings",
 }
 PARTS = {
     "graphs": "the routing graphs",

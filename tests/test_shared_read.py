@@ -59,6 +59,9 @@ NODES = [
     (60, -77.060, 38.930, {}),
     (61, -77.061, 38.930, {}),
     (62, -77.062, 38.931, {}),
+    (70, -77.070, 38.940, {}),
+    (71, -77.071, 38.941, {}),
+    (72, -77.072, 38.942, {}),
 ]
 # (id, node ids, tags). Node 99 is not in the file: the clip's edge.
 WAYS = [
@@ -73,6 +76,10 @@ WAYS = [
     (108, [60, 62], {"highway": "primary", "railway": "tram", "embedded": "yes"}),
     (109, [61, 62], {"building": "yes"}),
     (110, [50, 53], {"highway": "path", "railway": "abandoned"}),
+    (111, [70, 71, 72], {"route": "ferry", "bicycle": "yes"}),
+    (112, [70, 71], {"route": "ferry"}),
+    (113, [71, 72], {"route": "ferry", "bicycle": "no"}),
+    (114, [72, 99], {"route": "ferry", "bicycle": "designated"}),
 ]
 RELATIONS = [
     (
@@ -158,6 +165,7 @@ def test_every_reader_of_the_shared_pass_finds_what_its_own_pass_finds(fixture_p
     assert shared.street_rails == hazard_layer.read_rails(fixture_pbf)
     assert shared.station_ways_in == station_links.read_ways_in(fixture_pbf)
     assert shared.platform_nodes == station_links.read_platform_nodes(fixture_pbf)
+    assert shared.ferry_docks == station_links.read_docks(fixture_pbf)
     assert shared.way_routes == route_relations.read_routes(fixture_pbf)
 
 
@@ -189,6 +197,8 @@ def test_the_fixture_gives_every_reader_something_to_find(fixture_pbf) -> None:
     assert [way_id for way_id, _ in shared.street_rails] == [104, 108]
     assert shared.station_ways_in
     assert shared.platform_nodes == {52, 53}
+    # The ends of the ferries that take bicycles; node 99 is outside the clip.
+    assert shared.ferry_docks == [(-77.07, 38.94), (-77.072, 38.942), (-77.072, 38.942)]
     assert set(shared.way_routes) == {100, 101, 102, 108}
 
 
@@ -297,6 +307,7 @@ def test_a_random_extract_reads_the_same_in_one_pass_as_in_two(tmp_path) -> None
     assert shared.street_rails == hazard_layer.read_rails(path)
     assert shared.station_ways_in == station_links.read_ways_in(path)
     assert shared.platform_nodes == station_links.read_platform_nodes(path)
+    assert shared.ferry_docks == station_links.read_docks(path)
     assert buttons and gates and places and shared.street_rails and shared.platform_nodes
 
 
@@ -348,6 +359,7 @@ def test_an_unsorted_file_falls_back_to_the_two_pass_read(tmp_path, caplog) -> N
     assert shared.street_rails == hazard_layer.read_rails(path)
     assert shared.station_ways_in == station_links.read_ways_in(path)
     assert shared.platform_nodes == station_links.read_platform_nodes(path)
+    assert shared.ferry_docks == station_links.read_docks(path)
     assert shared.way_routes == route_relations.read_routes(path)
     assert shared.platform_nodes == {52, 53} and shared.way_routes
 
@@ -375,6 +387,7 @@ def test_the_rollback_reads_each_reader_on_its_own_pass(fixture_pbf, monkeypatch
         "street_rails",
         "station_ways_in",
         "platform_nodes",
+        "ferry_docks",
         "way_routes",
     ):
         assert getattr(shared, field) == getattr(own, field), field

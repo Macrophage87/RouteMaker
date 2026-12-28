@@ -496,6 +496,9 @@ class Context:
     # on the score alone (residual review 2026-12-10, R6: a plan for snow took the router's
     # alternative along 609 m of unpaved towpath).
     alternates_for_ice: bool = False
+    # Everyday below the calm search (`routing.faster_way_for`): the router's alternatives are
+    # read only for a much faster one (`much_faster`), never taken on the score alone.
+    faster_way: bool = False
     # The router's routes for this very request where the plan already asked for its
     # alternatives (the hills slider's avoid half), its first route first, which the
     # search ranks instead of asking again; an empty list where that ask timed out (so
@@ -723,6 +726,8 @@ class Analysis:
     # 2026-10-23: "always assume time equivalent").
     router_climb_m: float = 0.0
     hill_m: float = 0.0
+    # The steepness penalty alone, seconds: `hill_m` less the climbing time, which `time_s` has.
+    steep_s: float = 0.0
     # Each piece's hill factor (`grade_stress.hill_factors`, FOLLOWUP-GRADE-STRESS,
     # OWNER-DECISIONS 409), in the order of `pieces`; empty: all 1.
     hill: list = field(default_factory=list)
@@ -2319,6 +2324,13 @@ def analyse(
     dry_icy = (
         ice_spots.descents(routing.grade_profile(trip)) if ctx.descent_hold and not ctx.ice else []
     )
+    climbing_s, steep_s = hill_cost.profile_cost_s(
+        routing.grade_profile(trip),
+        ctx.mass_kg,
+        flat_speed_ms(ctx.costing),
+        ctx.hills,
+        ctx.assist_w,
+    )
     result = Analysis(
         length_m=float((trip.get("summary") or {}).get("length", 0.0)) * 1000.0,
         cost_s=routing._router_cost(trip) + QUIET_COST_FACTOR * (walk_shared_s + sidewalk_s),
@@ -2349,13 +2361,8 @@ def analyse(
             avoid_model.penalty_s(avoid_passages) / ctx.quiet_cost if ctx.quiet_cost > 0 else 0.0
         ),
         router_climb_m=climbs.router_climb_m(routing.grade_profile(trip), use_hills_of(ctx)),
-        hill_m=hill_cost.hill_cost_m(
-            routing.grade_profile(trip),
-            ctx.mass_kg,
-            flat_speed_ms(ctx.costing),
-            ctx.hills,
-            ctx.assist_w,
-        )
+        steep_s=steep_s,
+        hill_m=(climbing_s + steep_s) * flat_speed_ms(ctx.costing)
         + (
             steep_grades.penalty_s(routing.grade_profile(trip)) * flat_speed_ms(ctx.costing)
             if ctx.steep_grades
@@ -3541,7 +3548,11 @@ def refine(trip: dict, ctx: Context) -> tuple[dict, dict]:
     # route the search found.
     ctx.ice_pool = [(trip, best, [])] if ctx.ice else None
     best, best_trip = _router_alternates(trip, best, first_exposure, stop_at, ctx, info)
+    quick, quick_trip = best, best_trip
     best, best_trip = _search(best_trip, best, first_exposure, stop_at, ctx, info)
+    # Nor may a round give a much faster way back for nothing: it ranks without the waits.
+    if ctx.faster_way and quick_trip is not trip and much_faster(quick, best):
+        best, best_trip = quick, quick_trip
     # The router never sees a path's walkers: asked once with them priced (`_walkers_router`).
     best, best_trip = _walkers_router(best_trip, best, first_exposure, stop_at, ctx, info)
     best, best_trip = _ice_pool(best_trip, best, ctx, info)
@@ -3672,6 +3683,10 @@ def _router_alternates(trip, best, first_exposure, stop_at, ctx: Context, info: 
     locations = ctx.request.get("locations") or []
     if not ctx.rank_alternates or len(locations) != 2:
         return best, trip
+    # The time a much faster way saves is time at junctions, which the router's cost leaves
+    # out: with less than that to save, no alternative is asked for.
+    if ctx.faster_way and best.junction_delay_s < FASTER_WAY_SAVES_S:
+        return best, trip
     alt_stop = stop_at - ALTERNATES_ROUND_RESERVE_S
     given = ctx.router_trips
     if given is None and alt_stop - routing.clock() < ALTERNATES_MIN_S:
@@ -3679,6 +3694,7 @@ def _router_alternates(trip, best, first_exposure, stop_at, ctx: Context, info: 
         return best, trip
     found = {"given": 0, "ranked": 0, "taken": False, "limited": None}
     info["alternates"] = found
+    first = best
     if given == []:
         # The plan's own ask for them timed out (`routing._route`): not asked again.
         found["limited"] = "time"
@@ -3758,7 +3774,12 @@ def _router_alternates(trip, best, first_exposure, stop_at, ctx: Context, info: 
         # (Traffic wins), the LTS 4 hold, and junctions that could be read.
         if read is None or read.events is None:
             continue
-        if _busier(read, first_exposure, ctx) or more_lts4(read, ctx.first_lts4, ctx):
+        # A much faster way answers to its own bounds, not Traffic wins (`much_faster`).
+        # Held to the route the search began from, so two cannot add up past them.
+        faster = ctx.faster_way and much_faster(read, first)
+        if more_lts4(read, ctx.first_lts4, ctx):
+            continue
+        if not faster and _busier(read, first_exposure, ctx):
             continue
         # Past the direct guard's distance and not worth its miles over the first route.
         if too_long(read.length_m, ctx, read):
@@ -3768,7 +3789,11 @@ def _router_alternates(trip, best, first_exposure, stop_at, ctx: Context, info: 
             ctx.options.append((candidate, read))
         if ctx.ice_pool is not None:
             ctx.ice_pool.append((candidate, read, []))
-        if not ctx.alternates_for_ice and better(read, best, ctx):
+        if ctx.faster_way:
+            if faster and door_s(read) + read.steep_s < door_s(best) + best.steep_s:
+                best, best_trip = read, candidate
+                found["taken"] = True
+        elif not ctx.alternates_for_ice and better(read, best, ctx):
             best, best_trip = read, candidate
             found["taken"] = True
         elif not ctx.alternates_for_ice and ctx.snow and ctx.ice:
@@ -3953,6 +3978,42 @@ def door_s(read: Analysis) -> float:
     park walks and its long sidewalk runs add (`plan`'s `duration_s`, less a Novice walk's
     change)."""
     return read.time_s + read.junction_delay_s + read.walk_shared_s + read.sidewalk_s
+
+
+# A much faster way (Stephen, 2026-12-27: "Yes, build and measure it", a faster route may add a
+# little LTS 3, never more LTS 4; docs/DEVELOPMENT.md, "The router's own alternatives"). The
+# router's cost does not count the waits at junctions. At least this much door-to-door time
+# saved, both in seconds and as a share, for at most this much more LTS 3 (a quarter mile).
+# Our defaults, not measured.
+FASTER_WAY_SAVES_S = 300.0
+FASTER_WAY_SAVES_SHARE = 0.10
+FASTER_WAY_LTS3_M = 400.0
+
+
+def much_faster(read: Analysis, best: Analysis) -> bool:
+    """Whether `read` may replace `best` for its time though it is busier: much faster door to
+    door, with at least as much LTS 1, no more LTS 4 or Avoid (a trace's rounding aside), no
+    more red or Avoid junctions, no more unrated way, which would pass as calm, and at most
+    FASTER_WAY_LTS3_M more LTS 3. Rated metres, not hill-weighted, so a half step counts in its
+    lower level, as the rider is shown it. The steepness it adds, at the hills slider's price
+    (`steep_s`), comes off the time it saves."""
+    saved = door_s(best) - door_s(read) - max(0.0, read.steep_s - best.steep_s)
+    if saved < max(FASTER_WAY_SAVES_S, FASTER_WAY_SAVES_SHARE * door_s(best)):
+        return False
+    now, _ = rated_metres(read.pieces, read.rated_classes)
+    then, _ = rated_metres(best.pieces, best.rated_classes)
+    # As priced too: a known hazard road counts as LTS 4 (`hazard_priced`).
+    priced, _ = rated_metres(read.pieces, read.classes)
+    priced_then, _ = rated_metres(best.pieces, best.classes)
+    return (
+        now["1"] >= then["1"]
+        and now["unknown"] <= then["unknown"] + LTS4_SLACK_M
+        and now["3"] <= then["3"] + FASTER_WAY_LTS3_M
+        and now["4"] + now["5"] <= then["4"] + then["5"] + LTS4_SLACK_M
+        and priced["4"] + priced["5"] <= priced_then["4"] + priced_then["5"] + LTS4_SLACK_M
+        and red_count(read) <= red_count(best)
+        and read.avoid_junction_m <= best.avoid_junction_m
+    )
 
 
 def crossing_round_refused(read: Analysis, first: Analysis, ctx: Context) -> bool:
@@ -6137,6 +6198,7 @@ def combine(reads: list[Analysis]) -> Analysis:
         avoid_junction_m=unit_m * len(passages),
         router_climb_m=sum(r.router_climb_m for r in reads),
         hill_m=sum(r.hill_m for r in reads),
+        steep_s=sum(r.steep_s for r in reads),
         ice_m=sum(r.ice_m for r in reads),
         snow_m=sum(r.snow_m for r in reads),
         snow_unpaved_m=sum(r.snow_unpaved_m for r in reads),

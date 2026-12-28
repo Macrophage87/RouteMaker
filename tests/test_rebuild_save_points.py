@@ -296,6 +296,7 @@ def _derive_steps() -> list[tuple[object, str]]:
         (bikeshare_corridors, "tidy"),
         (bike_network, "connect"),
         (bike_network, "mark"),
+        (bike_network, "mark_main"),
         (bike_network, "mark_strays"),
         (bike_network, "mark_street_strays"),
     ]

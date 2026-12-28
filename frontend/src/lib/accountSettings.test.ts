@@ -46,6 +46,8 @@ test("the ride type and dials are kept without points, trip picks or the weight"
   assert.equal(back?.preset, "group-ride");
   assert.equal(back?.dials.stress, 85);
   assert.equal(back?.dials.pickupStation, undefined);
+  // Leaving an e-bike outside a dock costs extra: picked for one trip, never kept.
+  assert.equal(planFromSetting(planSetting("bikeshare", { ...startDials("bikeshare"), bike: "ebike", ending: "outside_dock" }))?.dials.ending, startDials("bikeshare").ending);
   // A value with points is a route, not a setting.
   assert.equal(planFromSetting("#p=-77,38.9;-77.1,38.8&preset=default"), null);
   assert.equal(planFromSetting("#q=nmm2OwmttHqrFtwB&preset=default"), null, "nor in the short form");
@@ -309,6 +311,23 @@ test("saved maps go with the account, and a late read merges them one by one", (
   const full = Array.from({ length: 10 }, (_, i) => map(`m${i}`, `Map ${i}`));
   const names = signInLate({ v: 1, maps: full }, saved, { v: 1 }).doc.maps!.map((m) => m.name);
   assert.deepEqual([names.length, names.at(-1)], [10, "camping"]);
+});
+
+test("a ride type's default layers go with the account; a late read merges them type by type, a reset included", () => {
+  const store = new Memory();
+  const topo = { topo: true };
+  applyToDevice({ v: 1, rideLayers: { gravel: topo } }, store);
+  assert.deepEqual(deviceSettings(null, store).rideLayers, { gravel: topo });
+  assert.deepEqual(parseSettings({ v: 1, rideLayers: { gravel: topo, "A place": topo, walk: { stress: 1 } } })?.rideLayers, { gravel: topo });
+  // Since load, here: Gravel set back to ours, Walk saved. Another device's Tandem stays.
+  const atLoad = { v: 1, rideLayers: { gravel: topo } };
+  const late = signInLate({ v: 1, rideLayers: { gravel: topo, tandem: topo } }, { v: 1, rideLayers: { walk: topo } }, atLoad);
+  assert.deepEqual(late.save?.rideLayers, { tandem: topo, walk: topo });
+  // The last one reset: an empty list, which the next device takes.
+  const none = signInLate({ v: 1, rideLayers: { gravel: topo } }, { v: 1, rideLayers: {} }, atLoad).save!;
+  assert.deepEqual(none.rideLayers, {});
+  applyToDevice(none, store);
+  assert.deepEqual(deviceSettings(null, store).rideLayers, {});
 });
 
 test("a Units choice made while the account could not be read is kept by the next read, not undone", async () => {

@@ -125,6 +125,13 @@ for (const dark of [false, true]) {
     }));
 }
 
+test("a main way that is a stray bit at its zoom, an orphan in the tile, is not drawn below z13.5", () => {
+  for (const zoom of [12, 13]) {
+    assert.deepEqual(drawn({ ...TRAIL, main: true, overview: 2 }, zoom), []);
+    assert.equal(drawn({ ...TRAIL, main: true }, zoom)[0].id, "facility-path-far", "one marked first at z12 or z13 is a main path there");
+  }
+});
+
 test("in Mountain Bike a trail to ride keeps its full width below z13.5, not a minor path's", () => {
   setRoutableMtb(2);
   try {

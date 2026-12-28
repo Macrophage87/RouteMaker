@@ -58,6 +58,33 @@ def test_segment_lanes_are_read_by_one_way_or_two_way_record() -> None:
     assert A.lanes_per_direction(A.parse_penndot(second)) == 2
 
 
+def test_a_short_wider_segment_does_not_widen_the_whole_way() -> None:
+    """PA 66 at Johnetta Road (OSM way 12080211), 2026-12-28: one of its 15 segments has three
+    lanes, and the way was read as two lanes each way for all 7.8 mi [12.5 km]."""
+
+    def way(*counts, shares=None):
+        facts = [A.parse_penndot({"FAC_TYPE": "2", "LANE_CNT": n}) for n in counts]
+        blocks = [(str(i), f, True) for i, f in enumerate(facts)]
+        return A.aggregate(blocks, osm_forward=None, shares=shares)
+
+    short = way(3, 2, 2, shares=[0.07, 0.5, 0.43])
+    assert (short.lanes_per_direction, short.lanes_forward, short.lanes_backward) == (1, 1, 1)
+    tags = A.overlay({"highway": "primary", "lanes": "2"}, short).tags
+    assert (tags["lanes:forward"], tags["lanes:backward"]) == ("1", "1")
+    assert A.composite_lanes(short) == 2
+    # A quarter of the way or more has them: the wider count stands.
+    assert way(4, 2, shares=[0.25, 0.75]).lanes_per_direction == 2
+    # So does a shorter one OSM maps too.
+    facts = [A.parse_penndot({"FAC_TYPE": "2", "LANE_CNT": n}) for n in (4, 2)]
+    blocks = [(str(i), f, True) for i, f in enumerate(facts)]
+    assert A.aggregate(blocks, shares=[0.2, 0.8], osm_lanes=4).lanes_per_direction == 2
+    # A one-way record beside them is not a whole-road count, and is left as it was.
+    one = A.parse_penndot({"FAC_TYPE": "1", "LANE_CNT": 2})
+    two = A.parse_penndot({"FAC_TYPE": "2", "LANE_CNT": 2})
+    mixed = A.aggregate([("a", one, True), ("b", two, True)], shares=[0.1, 0.9])
+    assert mixed.lanes_per_direction == 2
+
+
 def test_segment_surfaces_follow_the_data_dictionary() -> None:
     def surface(street: str) -> str | None:
         return A.parse_penndot(record("roadwaysegments", STREET_NAME=street)).surface

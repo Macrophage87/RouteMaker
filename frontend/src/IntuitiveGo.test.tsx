@@ -59,16 +59,11 @@ function plan(over: Partial<TransitPlan>): TransitPlan {
 
 test("Go: the full steps and the other trips are folded shut, and the total is not said twice", async () => {
   const option = (key: string, chosen: boolean) => ({ key, chosen, label: key, total_s: 60, minutes: 1, direct: false, legs: [] });
-  await render(<TransitSummary plan={plan({ options: [option("a", true), option("b", false)] } as unknown as Partial<TransitPlan>)} preset="bike-transit" go />);
+  await render(<TransitSummary plan={plan({ options: [option("a", true), option("b", false)] } as unknown as Partial<TransitPlan>)} preset="bike-transit" />);
   const folds = [...document.querySelectorAll<HTMLDetailsElement>(".transit-go > details")];
   assert.deepEqual(folds.map((fold) => [fold.querySelector("summary")?.textContent, fold.open]), [["Trips 1 · 1 min", false], ["All steps", false]]);
   assert.equal(folds[1].querySelectorAll("ol.transit-steps > li").length, 3);
   assert.equal(document.querySelector(".transit-total"), null);
-});
-
-test("Plan keeps the comparison and every step as before", async () => {
-  const screen = await render(<TransitSummary plan={plan({})} preset="bike-transit" />);
-  assert.match(screen.text(), /Transit saves about 112 min/);
 });
 
 const noop = () => {};

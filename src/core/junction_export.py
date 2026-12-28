@@ -16,7 +16,8 @@ their junctions are priced by the old formula. This writes the same items (the e
   which the network leaves out, so a ramp meeting a surface road is seen. Their nodes' places
   take a second pass. And `no_*` turn restrictions, the raised-crossing tag and parking, for
   `blind_entry` only.
-- **The flashing beacons** loaded on this server (`FlashingSignal`, active), within 30 m.
+- **The flashing beacons** loaded on this server (`FlashingSignal`, active), within 30 m; the
+  item's flag is also set by a light OSM maps as flashing (`traffic_signals=blinker`).
 
 What the 2026-11-14 export had that this cannot give: `county` (no county boundaries here: left
 out), and `state` only with `--states-pbf` (the unclipped merged extract, whose boundary
@@ -352,7 +353,7 @@ def tile_items(
         banned = set(cursor.fetchall())
     found = ji.junction_nodes(ways)
     groups = []
-    for nodes in ji.group(found, tags):
+    for nodes in ji.group(found, tags, ways):
         way, i = found[nodes[0]][0]
         lon, lat = way.coords[i]
         if w <= lon < e and s <= lat < n:
@@ -369,6 +370,7 @@ def tile_items(
                 wanted.append((node, way, way.coords[i]))
     live_pieces(schema, wanted)
     beacons = _beacons(wide)
+    near = ji.nearby(found)
     for nodes in groups:
         places = [found[x][0][0].coords[found[x][0][1]] for x in nodes]
         beacon = any(ji.metres(p, b) <= BEACON_M for p in places for b in beacons)
@@ -381,6 +383,7 @@ def tile_items(
             state=placer.state(*mid),
             area=placer.area(*mid),
             banned_turns=banned,
+            near=near,
         )
         item["node_places"] = {
             str(x): [round(p[0], 7), round(p[1], 7)] for x, p in zip(nodes, places, strict=True)

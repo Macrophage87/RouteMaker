@@ -86,7 +86,7 @@ and the ride carries on, and the page reloads when you press Done on the ride su
 <tr><th scope="row">Say cues with</th><td>Settings, Riding; More, then the Settings gear, during a ride</td><td>My screen reader, App voice, Screen reader + voice, or Neither (on screen only). App voice unless you choose.</td><td>On this device</td></tr>
 <tr><th scope="row">How much to say</th><td>Settings, Riding; More, then the Settings gear, during a ride</td><td>Full, Turns only or Quiet (below). Full unless you choose.</td><td>On this device</td></tr>
 <tr><th scope="row">Icons only on ride buttons</th><td>Settings, Display</td><td>The buttons beside the map in a ride show icons without words, for more map. Screen readers still say each name. Off unless you turn it on.</td><td>On this device</td></tr>
-<tr><th scope="row">Large text during a ride</th><td>Settings, Display, under Accessibility mode; the Large text button during a ride</td><td>The next turn as big as it fits on the top half of the screen, with the map below, for bright sun or near sight. Off unless you turn it on.</td><td>On this device</td></tr>
+<tr><th scope="row">Large text during a ride</th><td>Settings, Display, under Accessibility mode; More, then Text, during a ride</td><td>The next turn as big as it fits on the top half of the screen, with the map below, for bright sun or near sight. Off unless you turn it on.</td><td>On this device</td></tr>
 <tr><th scope="row">North up</th><td>The compass button at the map's top left, during a ride or Roam</td><td>Pressed, the map keeps north up. Not pressed, the map turns with you, from the phone's compass until GPS gives a heading. Not pressed unless you press it.</td><td>On this device</td></tr>
 </tbody>
 </table>
@@ -115,7 +115,7 @@ Atkinson Hyperlegible lacks some of their letters, and the other scripts (Arabic
 the device's fonts for their letters. Street names sit on a white outline (a dark one on the dark map) so they stay readable over the colored
 lines.</li>
 <li><strong>Text size.</strong> Panels follow your browser's or phone's zoom. During a ride, the
-<strong>Large text</strong> button (Text) makes the next turn as big as it fits on the top half of the
+<strong>Large text</strong> button (More, then Text) makes the next turn as big as it fits on the top half of the
 screen, with no ride text under 16 pt.</li>
 <li><strong>Light and dark colors</strong> follow the sun unless you choose otherwise: light by day and dark
 from sunset to sunrise, the map included, which can save battery (below). Settings, Display, Colors can
@@ -213,7 +213,7 @@ and <strong>1</strong> to <strong>5</strong> open a fold of the route summary. N
 select or slider, and Enter only with the focus on the map or the page. <strong>Use single-key shortcuts</strong>, in the list, turns
 off the one-character keys (WCAG 2.1.4), kept on this device; Enter, Delete, Ctrl+Z and Ctrl+Enter still work. Escape
 or Close shuts the list and puts the focus back where it was.</p>
-<p>In a simulated ride, <strong>P</strong> pauses or plays and <strong>N</strong> skips to the next turn; the same switch
+<p>In a simulated ride, <strong>P</strong> pauses or plays and <strong>N</strong> skips to the next step (a turn, dock, train or stop); the same switch
 applies.</p>
 
 
@@ -317,7 +317,7 @@ mile [1.6 km] or more, how far it goes on: "Continue on Washington and Old Domin
 <strong>Turns only</strong>, each turn once ahead and as it happens, with busy crossings, steep downhills and stops, made for
 a blind stoker (the rear rider) on a tandem; <strong>Quiet</strong>, only arrival.</li>
 <li><strong>Walks and transit</strong> use the same voice and settings: a walk or run is said turn by turn, each crosswalk
-and busy crossing included, and on a train or bus "Next stop" is said one stop before yours, then "Get off here"
+and busy crossing included, and on a train or bus "Next stop" is said as you leave the stop before yours, then "Get off here"
 (<a href="/about/using.html#ride">Ride</a>).</li>
 </ul>
 <h3>Graphs and Where am I?</h3>
@@ -335,7 +335,8 @@ to stop 2, arriving about 6:42 AM". On a train or bus it says the line and the s
 and time left ("3 stops left, about 6 minutes, arriving about 10:24 PM"); on a
 keyboard, press W or C while focus is in the ride panel. The to-go line under the turn is read in full. Its Next line is a button, named "Next stop: Union Market,
 1.2 mi. Open stop" and described by its time ("about 8 min, arriving about 6:42 AM"), and To the end is read in both
-units ("To the end: 4.5 mi (7.2 km), about 25 min, arriving about 7:05 AM").</li>
+units ("To the end: 4.5 mi (7.2 km), about 25 min, arriving about 7:05 AM"), or "To" and the station or stop where a train
+or bus follows.</li>
 </ul>
 <h3>Stop cards</h3>
 <ul>
@@ -369,7 +370,7 @@ hears it, such as "Runs north to south."</li>
 </ul>
 <h3>The ride screen</h3>
 <ul>
-<li>The <strong>Large text</strong> button (T on a keyboard, in the ride panel) turns large text on and off; a screen
+<li>The <strong>Large text</strong> button (T on a keyboard, or More, then Text) turns large text on and off; a screen
 reader hears whether it is pressed, and each press says "Large text on" or "off".</li>
 <li>With <strong>Say cues with</strong> set to <strong>My screen reader</strong>, the map is hidden from
 the screen reader during a ride, so swiping goes from the next turn straight to the ride's buttons.</li>
@@ -428,7 +429,7 @@ words do not fit on one line, they get up to a fifth smaller to stay on one line
 that they go onto two lines inside each button at full size; where a single word is still too wide, the words get
 smaller, to half size at most; only where even that does not fit does End ride take a line of its own, the rest under it, at
 full size. Off the route, <strong>Reroute</strong> and <strong>Keep going</strong> sit just under them, at the
-same full size. The round buttons down the right edge have a word under each (Locate, Text, Share live, Dock on a bikeshare ride, Detour, 311, More, and Everyone above Locate while other riders' dots are on the map, shown pressed while its view is on) unless Icons only on ride buttons is on, and a
+same full size. The round buttons down the right edge have a word under each (Locate, Share live while the ride is shared, Dock on a bikeshare ride, Detour, 311, More, and Everyone above Locate while other riders' dots are on the map, shown pressed while its view is on) unless Icons only on ride buttons is on, and a
 screen reader hears each by its full name, such as "Go round: road closed ahead".</li>
 <li>When a ride ends, "Ride ended." is said and the focus goes to <strong>Done</strong>; the figures
 follow on the <strong>ride summary</strong> card. The elevation chart and the stress bar, under <strong>Details</strong>, each have a text

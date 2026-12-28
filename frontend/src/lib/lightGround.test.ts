@@ -106,6 +106,7 @@ test("the switch repaints the light map's ground and edge in place, and leaves t
       repaintLightGround(map);
       assert.ok(JSON.stringify(painted.get("landuse_park|fill-color")).includes(lightColours(strong).wood_b));
       assert.equal(painted.get("coverage-edge|line-width"), strong ? 1.5 : 1);
+      assert.equal(painted.get("coverage-sea|fill-color"), lightColours(strong).water);
     }
     setDarkMap(true);
     painted.clear();

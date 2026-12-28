@@ -13,7 +13,7 @@ test("the walk to the dock ends at the dock, round its corner; standing there is
     await r.fix(WALK[0]);
     await r.go([WALK[0], at(-40, 25)], 1.4);
     assert.doesNotMatch(r.heard(), /At 4th/, "42 m away round the corner is not there yet");
-    assert.match(r.card(), /Walk to 4th & E St NW/);
+    assert.match(r.card(), /Walk to the dock at 4th & E St NW/);
     await r.go([at(-40, 25), at(-40), at(-3)], 1.4);
     assert.match(r.heard(), /At 4th & E St NW\. Take a classic bike\./);
     // Three minutes at the dock, the phone moved about in the hand.
@@ -36,7 +36,7 @@ test("a bike taken at another dock is known by its pace held over several fixes,
     await r.fix(at(-40, 258), 9);
     await r.fix(at(-40, 257), 1);
     await r.fix(at(-40, 256), 9);
-    assert.match(r.card(), /Walk to 4th & E St NW/);
+    assert.match(r.card(), /Walk to the dock at 4th & E St NW/);
     await r.go([at(-40, 256), at(60, 256)], 5);
     assert.doesNotMatch(r.card(), /Walk to/);
     assert.match(r.dockButton() ?? "", /Undocked about 0 minutes/);
@@ -137,7 +137,7 @@ test("still on a late train, fast between its stops and slow at them: not riding
       await run(0, 30);
       for (const speed of [2, 4, 6, 8, 10, 12, 16]) await run(speed, 2);
     }
-    assert.match(r.card(), /Walk to 4th & E St NW/);
+    assert.match(r.card(), /Walk to the dock at 4th & E St NW/);
     assert.equal(r.dockButton(), "Ride to the nearest dock.");
   } finally {
     r.done();
@@ -185,7 +185,7 @@ test("the pick-up dock is looked at as the walk starts, and the card shows that 
     await r.fix(WALK[0]);
     await r.fix(at(-40, 258));
     assert.equal(r.looks.length, 1, "looked at within seconds, not after a minute");
-    assert.match(r.card(), /Walk to 4th & E St NW, .*\. 3 classic bikes available\./);
+    assert.match(r.card(), /Walk to the dock at 4th & E St NW, .*\. 3 classic bikes available\./);
     assert.doesNotMatch(r.card(), /24 classic/);
     // Again 300 ft out.
     await r.fix(at(-40, 80), 1.4, 130);
@@ -331,9 +331,62 @@ test("at the dock the card says to take a bike, where and how many, until it is 
     for (let i = 0; i < 2; i += 1) await r.fix(at(0));
     assert.match(r.card(), /Take a bike\s*4th & E St NW\s*6 e-bikes available\./);
     assert.match(r.screen.container.querySelector(".cue-next .cue-more-side")?.textContent ?? "", /6 e-bikes available\./, "out of the one-line clamp, which cut it at 320 px");
-    assert.match(r.card(), /To the end/);
+    assert.doesNotMatch(r.card(), /To the end/, "the dock's buttons first");
     await r.go([at(0), at(120)], 5);
     assert.doesNotMatch(r.card(), /Take a bike/);
+    assert.match(r.card(), /To the end/);
+  } finally {
+    r.done();
+  }
+});
+
+test("walking on from the drop-off: the card says the way left, no more to dock", async () => {
+  const r = await shareRide(bikeshareRoute());
+  try {
+    await toTheDropoff(r);
+    assert.match(r.card(), /Dock at Union Station/);
+    await r.go([at(2000), at(2000, -150)], 1.4);
+    assert.doesNotMatch(r.card(), /Dock at/);
+    assert.match(r.card(), /Walk \d+ ft \(\d+ m\) to the finish\./);
+  } finally {
+    r.done();
+  }
+});
+
+test("a share bike's re-route and nearest search are a plain ride's, at the share bike's own pace, for now", async () => {
+  const dials = { ...startDials("bikeshare"), bike: "classic" as const, pickupStation: "p", dropoffStation: "d", avoidStations: ["x"], when: "weekend" as const, closuresNow: true };
+  const camp = { id: "a", kind: "water" as const, point: at(1500), title: "Lake Farm", details: [] };
+  const r = await shareRide(bikeshareRoute(), { docks: () => [], more: { dials, water: async () => [], campsites: async () => [camp] } });
+  try {
+    await r.fix(WALK[0]);
+    await r.fix(at(0), 0, 200);
+    await r.go([at(0), at(400)], 5);
+    await click(r.screen.button(/^Detour/));
+    await click(r.screen.button("Campsite"));
+    await r.go([at(400), at(410)], 5);
+    await r.go([at(410), at(410, 300)], 5);
+    for (const url of ["/api/nearest", "/api/route"]) {
+      const asked = r.bodies.find((b) => b.url === url)?.body;
+      assert.ok(asked, url);
+      assert.deepEqual([asked.preset, asked.cycling_speed_kmh], ["default", 13], url);
+      // A nearest search takes no weight.
+      if (url === "/api/route") assert.equal(asked.system_weight_kg, 100);
+      for (const field of ["bike", "pickup_station", "dropoff_station", "avoid_stations", "when"]) assert.equal(asked[field], undefined, `${url} ${field}`);
+    }
+  } finally {
+    r.done();
+  }
+});
+
+test("To the end counts the walk on from the drop-off dock", async () => {
+  const r = await shareRide(bikeshareRoute());
+  try {
+    await r.fix(WALK[0]);
+    await r.go([...WALK, at(400)], 5);
+    // 1.6 km still to ride and 300 m to walk; the walk alone is 4 minutes.
+    const [, miles, minutes] = /To the end([\d.]+) mi[^,]*, about (\d+) min/.exec(r.card()) ?? [];
+    assert.equal(miles, "1.2", r.card());
+    assert.ok(Number(minutes) >= 9, r.card());
   } finally {
     r.done();
   }

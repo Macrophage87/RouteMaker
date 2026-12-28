@@ -123,6 +123,7 @@ def everything(pbf) -> tuple:
         read.street_rails,
         read.station_ways_in,
         read.platform_nodes,
+        read.ferry_docks,
         restricted_areas.restricted_areas(pbf),
         [(b.osm, b.name, b.shape.wkb, b.closed) for b in found.beaches],
         [way_record(w) for w in found.paths],
@@ -141,7 +142,7 @@ def test_every_reader_finds_the_same_with_the_index_on_disk(pbf, indexes, monkey
     assert everything(pbf) == on_disk
     assert indexes == [node_index.IN_MEMORY] * 4
 
-    ways, buttons, gates, places, rails, _, _, areas, found, paths, _, _ = on_disk
+    ways, buttons, gates, places, rails, _, _, _, areas, found, paths, _, _ = on_disk
     # The fixture gives every reader something to find.
     assert any(len(w[3]) < len(w[2]) for w in ways)  # a way at the clip's edge
     assert buttons and gates and places and rails and found and paths

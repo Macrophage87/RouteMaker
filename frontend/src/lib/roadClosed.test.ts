@@ -37,6 +37,8 @@ test("a way back joins the line past a closed road it runs along; one it only cr
   assert.equal(closedUntil(MAIN, [[at(900, 5), at(1000, 5), at(1005, 50)]], 700), 1060);
   assert.equal(closedUntil(MAIN, [[at(800, -75), at(800, 75)]], 700), -Infinity);
   assert.equal(closedUntil(MAIN, [[at(1000, 500), at(1000, 650)]], 100), -Infinity);
+  // A whole route checked (a new dock's, found on the phone): far on counts too.
+  assert.equal(closedUntil(MAIN, [[at(1000, 500), at(1000, 650)]], 100, Infinity), 1660);
 });
 
 test("off the route, straight ahead along the heading; with neither, nothing", () => {
