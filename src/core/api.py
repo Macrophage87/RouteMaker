@@ -6683,7 +6683,7 @@ def _bikeshare_body(body: RouteIn, started: float | None) -> dict:
             final = plan
         later.append(
             {
-                "stop": number,
+                "stop": number + body.stops_done,
                 "start": plan["start"],
                 "end": plan["end"],
                 "ride_m": plan["ride_m"],

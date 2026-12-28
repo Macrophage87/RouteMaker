@@ -4,12 +4,12 @@ import { afterEach, test } from "node:test";
 import assert from "node:assert/strict";
 import type { TransitDeparture, TransitStep } from "./api.ts";
 import { boardSaid } from "./boardSaid.ts";
-import { noteArrived, phoneTime, stationNow } from "./departure.ts";
+import { countdown, noteArrived, phoneTime, stationNow } from "./departure.ts";
 import type { LonLat } from "./geo.ts";
 import { rideModel, startState, type RideFix } from "./navigate.ts";
 import { onBoardLeg, STALE_MS, type OnBoardLeg } from "./onBoard.ts";
 import { onBoardStart, onBoardStep } from "./onBoardStep.ts";
-import { OFF_TRAIN_START, legTrack, offRule, offTrainStep } from "./offTrain.ts";
+import { OFF_TRAIN_START, offRule, offTrainStep } from "./offTrain.ts";
 import type { OnwardPart, OnwardState } from "./onward.ts";
 import { gettingOff, missedNow, onwardFrom, onwardStart, onwardStep } from "./onwardFollow.ts";
 import type { RideTrip } from "./rideTrip.ts";
@@ -81,11 +81,11 @@ test("the wrong way, or the other line, at a train's speed: the last stop they w
 
 test("off a stop early, at a rider's pace to where the next one leaves, or on the street at the last stop after a frozen place: followed from there", () => {
   const bus = leg(["A", "B", "C"], [at(-4000, 800), at(-1500, 800), at(-300, 800)], { mode: "bus", lines: ["C51"], coordinates: [] });
-  const parts: OnwardPart[] = [{ kind: "transit", leg: bus }, { kind: "walk", model: walkModel({ coordinates: [at(-300, 800), at(0)], turns: [], to: "Center" })!, to: "Center", seconds: 600 }, { kind: "transit", leg: ORANGE, said: "Board the Orange Line." }];
+  const parts: OnwardPart[] = [{ kind: "transit", leg: bus }, { kind: "walk", model: walkModel({ coordinates: [at(-300, 800), at(0)], turns: [], to: "Center" })!, to: "Center", seconds: 600 }, { kind: "transit", leg: ORANGE }];
   const early = go(parts, waitingAt(parts, 0), 0, [{ from: at(-4000, 800), to: at(-1500, 800), ms: 12, s: 208 }, { from: at(-1500, 800), to: at(0), ms: 4, s: 425 }]);
   const there = go(parts, early.state, early.s, [{ from: at(0), s: 30 }]);
   assert.equal(there.state.index, 2);
-  assert.deepEqual([...early.said, ...there.said].filter((line) => line.startsWith("Board")), ["Board the Orange Line."]);
+  assert.deepEqual([...early.said, ...there.said].filter((line) => line.startsWith("Orange")), ["Orange Line toward Largo. Get off at South."]);
   // On the bus's own street, held there, it is still the bus.
   const held = go(parts, waitingAt(parts, 0), 0, [{ from: at(-4000, 800), to: at(-700, 800), ms: 12, s: 275 }, { from: at(-700, 800), s: 120 }]);
   assert.equal(held.state.index, 0);
@@ -93,6 +93,24 @@ test("off a stop early, at a rider's pace to where the next one leaves, or on th
   const frozen = go(CHANGE, waitingAt(CHANGE, 0), 0, [{ from: at(-4000), to: at(-2000), ms: 18, s: 111 }, { from: at(-2000), s: 600 }, { from: at(20, -6000), s: 30 }]);
   assert.equal(frozen.state.index, 2);
   assert.deepEqual(frozen.said.filter((line) => line.includes("passed")), []);
+  assert.equal(frozen.said.at(-1), "Get off here: South.");
+});
+
+test("a bus that turns a corner before the last stop, in slow traffic: Get off here is said", () => {
+  for (const [east, north, ms, lightS] of [[300, 300, 4, 40], [150, 200, 6, 25], [500, 100, 5, 0]]) {
+    const bus = leg(["A", "B", "C"], [at(-400), at(0), at(east, north)], { mode: "bus", lines: ["C51"], coordinates: [] }, 70);
+    const parts: OnwardPart[] = [{ kind: "transit", leg: bus }, { kind: "walk", model: walkModel({ coordinates: [at(east, north), at(east, north + 200)], turns: [], to: null })!, to: null, seconds: 150 }];
+    const ride = go(parts, waitingAt(parts, 0), 0, [{ from: at(-400), s: 10 }, { from: at(-400), to: at(0), ms: 8, s: 50 }, { from: at(0), s: 12 }, { from: at(0), to: at(east), ms, s: Math.round(east / ms) }, { from: at(east), s: lightS }, { from: at(east), to: at(east, north), ms, s: Math.round(north / ms) }]);
+    assert.ok(ride.said.includes("Get off here: C."), `${east} ${north}: ${ride.said.join(" | ")}`);
+  }
+});
+
+test("past the last stop, only what goes faster than a rider was carried there; a cyclist riding off is not told", () => {
+  const parts: OnwardPart[] = [{ kind: "transit", leg: RED }];
+  const done = go(parts, waitingAt(parts, 0), 0, [{ from: at(-4000), to: at(0), ms: 18, s: 222 }]);
+  assert.equal(done.state.index, 1);
+  assert.deepEqual(go(parts, done.state, done.s, [{ from: at(0), to: at(900), ms: 5, s: 180, accuracyM: 35 }]).said, []);
+  assert.deepEqual(go(parts, done.state, done.s, [{ from: at(0), to: at(1800), ms: 15, s: 120 }]).said, ["You may have passed Center. Get off and go back, or plan again."]);
 });
 
 test("a timed train still ahead at the station leaves at its own time, however little is left to spare", () => {
@@ -128,6 +146,29 @@ test("after minutes underground one wrong Wi-Fi fix at a station ahead moves not
   // Where the timetable has the train about there, one will do, as will one good fix.
   assert.deepEqual(onBoardStep(long, boarded, T0 + 420_000, fix(at(6000), 420, null, 60)).said, ["Get off here: E."]);
   assert.deepEqual(onBoardStep(long, boarded, T0 + 300_000, fix(at(6000), 300, null, 10)).said, ["Get off here: E."]);
+});
+
+test("a train ahead of the timetable with one Wi-Fi fix in each station: right from the second one on", () => {
+  const long = leg(["A", "B", "C", "D", "E"], [at(0), at(1500), at(3000), at(4500), at(6000)]);
+  // Its timetable begun four minutes late.
+  let state = { ...onBoardStart(T0), boardedAt: T0 + 240_000, at: 0 };
+  const said: string[] = [];
+  for (const [i, s] of [[2, 250], [3, 370], [4, 490]]) {
+    const out = onBoardStep(long, state, T0 + s * 1000, fix(at(i * 1500), s, null, 70));
+    state = out.state as typeof state;
+    if (i > 2) assert.equal(state.at, i);
+    said.push(...out.said);
+  }
+  assert.equal(said.at(-1), "Get off here: E.");
+});
+
+test("a ride beside the line and back before the train comes: waiting again, whatever the timetable makes of it", () => {
+  const out = go(CHANGE, waitingAt(CHANGE, 0), 0, [{ from: at(-4000), to: at(-3100), ms: 7, s: 128 }]);
+  assert.notEqual(out.state.board?.boardedAt, null);
+  const back = go(CHANGE, out.state, out.s, [{ from: at(-3100), to: at(-4000), ms: 7, s: 128 }]);
+  assert.equal(back.state.board?.boardedAt, null);
+  // Boarded for real after it, from there.
+  assert.equal(go(CHANGE, back.state, back.s, [{ from: at(-4000), to: at(0), ms: 18, s: 222 }]).said.filter((line) => line.startsWith("Get off here")).length, 1);
 });
 
 test("Get off here leaves the card a minute after it is said, though rough fixes hold the walk to the bus back", () => {
@@ -167,20 +208,21 @@ test("a bus held short of the stop, or at it with its doors shut: nobody is off;
       for (let i = 1; i <= forS; i += 1) {
         s += 1;
         const here = fix([from[0] + ((to[0] - from[0]) * i) / forS, from[1] + ((to[1] - from[1]) * i) / forS], s, ms);
-        state = offTrainStep(state, here, true, offRule(false, legTrack(bus), at(0), here));
+        state = offTrainStep(state, here, true, offRule(bus, here));
         if (state.off) return s;
       }
     return null;
   };
   assert.equal(off([[at(-83), at(-83), 0, 45]]), null);
-  assert.equal(off([[at(0), at(0), 0, 25], [at(0), at(1200), 11, 110]]), null);
-  assert.equal(off([[at(0), at(0, 14), 1.3, 11]]), 9);
-  assert.ok(off([[at(0), at(0), 0, 40]])! <= 32);
+  // Its streets are not known: round a corner from the stop, off the straight line between the two, it is held too.
+  assert.equal(off([[at(-200, 120), at(-200, 120), 0, 45], [at(-200, 120), at(0, 120), 6, 33], [at(0, 120), at(0), 6, 20]]), null);
+  assert.equal(off([[at(0), at(0), 0, 15], [at(0), at(1200), 11, 110]]), null);
+  assert.ok(off([[at(0), at(0), 0, 40]])! <= 22);
   assert.ok(off([[at(0), at(0), 0, 10], [at(0), at(200, 40), 5, 41]])! < 40);
 });
 
 const line = rideModel(straight([at(-6000, 1500), at(-4300, 1500), at(-4300, 200)]));
-const toRed = { onward: [{ kind: "walk", model: walkModel({ coordinates: [at(-4300, 200), at(-4000)], turns: [], to: "West" })!, to: "West", seconds: 300 }, { kind: "transit", leg: RED, said: "Board the Red Line." }], shareBike: true } as unknown as RideTrip;
+const toRed = { onward: [{ kind: "walk", model: walkModel({ coordinates: [at(-4300, 200), at(-4000)], turns: [], to: "West" })!, to: "West", seconds: 300 }, { kind: "transit", leg: RED }], shareBike: true } as unknown as RideTrip;
 const inAt = (trip: RideTrip, lastGood: LonLat | null, last: RideFix | null, nowS: number) =>
   goneIn(line, trip, { ...tripRideStart(trip), ride: { ...startState(), fix: last }, lastGood: lastGood && { point: lastGood, at: T0 } }, T0, T0 + nowS * 1000);
 
@@ -188,7 +230,7 @@ test("the first station reached by another way than the line's end: the dock rid
   const byBike = inAt(toRed, at(-4010, 30), fix(at(-4010, 30), 0), 120);
   assert.equal(byBike?.index, 1);
   assert.equal(byBike?.ride.arrived, true);
-  assert.deepEqual(byBike?.events.map((e) => e.spoken), ["Board the Red Line."]);
+  assert.deepEqual(byBike?.events.map((e) => e.spoken), ["Red Line toward Glenmont. Get off at Center."]);
   assert.equal(inAt(toRed, at(-4010, 30), fix(at(-4010, 30), 0), 30), null);
   assert.equal(inAt(toRed, at(-4300, 900), fix(at(-4300, 900), 0), 600), null);
   // Only Wi-Fi fixes, at the station or along its line.
@@ -215,8 +257,8 @@ test("a phone clock five minutes off: the card, the words and the timetable go b
     const card = boardingNext({ ...RED, everyMin: null }, DEPARTS as never, { trains: [], asOf: null }, T0 + off);
     assert.equal(card.next, "20 min");
     // Four minutes before it leaves; and two minutes after, not named any more.
-    const part = { kind: "transit", leg: { ...RED, everyMin: null }, departure: DEPARTS, said: "Departs as planned." } as unknown as OnwardPart & { kind: "transit" };
-    assert.equal(boardSaid(part, T0 + 16 * 60_000 + off), "Departs as planned.");
+    const part = { kind: "transit", leg: { ...RED, everyMin: null }, departure: DEPARTS} as unknown as OnwardPart & { kind: "transit" };
+    assert.match(boardSaid(part, T0 + 16 * 60_000 + off), /Departs 6:40/);
     assert.ok(!boardSaid(part, T0 + 22 * 60_000 + off).includes("6:40"));
   }
   // The seconds an answer takes, or an old fixture, are no wrong clock.
@@ -224,4 +266,12 @@ test("a phone clock five minutes off: the card, the words and the timetable go b
   assert.equal(stationNow(T0), T0);
   noteArrived({ ...DEPARTS }, T0 + 9 * 86_400_000);
   assert.equal(stationNow(T0), T0);
+  // Nor an answer read long after it was asked for: a slow plan, or the page asleep meanwhile. Its countdown has run since.
+  const late = { ...DEPARTS, spare_s: 600 } as TransitDeparture;
+  noteArrived(late, T0 + 600_000, T0 - 2000);
+  assert.equal(stationNow(T0), T0);
+  assert.equal(countdown(late, T0 + 600_000).toDepartS, 600);
+  // A slow phone with a slow plan is still slow.
+  noteArrived({ ...DEPARTS }, T0 - 290_000, T0 - 310_000);
+  assert.equal(stationNow(T0 - 290_000), T0);
 });

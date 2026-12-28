@@ -382,7 +382,9 @@ test("a bus crawling up to the rider's stop, or held at the light before it, sta
     await r.go(spot(-60), spot(-16), 5);
     assert.equal(r.rests.length, 0, "still on the bus");
     await r.go(spot(-10), spot(0), 2);
-    await r.go(spot(0), spot(0, 14), 1.3);
+    assert.equal(r.rests.length, 0, "at the stop, its doors still to open");
+    // Off, and back along the bus's street.
+    await r.go(spot(0), spot(-30, 5), 1.3);
     assert.equal(r.rests.length, 1);
   } finally {
     await r.done();
@@ -533,14 +535,14 @@ test("Get off here is the card's first line from when it is said until the rider
   }
 });
 
-test("off the bus a stop early and riding on their own way: Ride the rest is there within a minute or so, not on the bus held in its street", async () => {
+test("off the bus a stop early and riding on their own way: Ride the rest is there once far from any way the bus may go, not on the bus held in its street", async () => {
   const r = await trainRide({ mode: "bus", rest: ["Can't reach the planner."] });
   const offered = () => r.screen.all("button", /Ride the rest/).length > 0;
   try {
     await r.go(spot(-2900), spot(-1500), 12);
     for (let i = 0; i < 90; i += 1) await r.fix(spot(-1500), 0);
     assert.ok(!offered(), "held in traffic");
-    await r.go(spot(-1500), spot(-1500, 400), 4);
+    await r.go(spot(-1500), spot(-1500, 1900), 4);
     assert.ok(offered());
     assert.ok(!r.said.some((s) => s.startsWith("Near ")), r.said.join(" | "));
   } finally {

@@ -26,35 +26,28 @@ export function platformSaid(leg: OnBoardLeg): string {
   return `${waySaid(leg, off)} ${t("Get off at {name}.", { name: off })}`;
 }
 
-/** The first of the plan's departures still to come, "4:28 PM scheduled"; "" with none; null: its times are not known. */
-function timeSaid({ leg, departure }: TransitPart, nowMs: number): { time: string; first: boolean } | null {
+/** The first of the plan's departures still to come, "4:28 PM scheduled"; "" with none, or its times not known. */
+function timeSaid({ leg, departure }: TransitPart, nowMs: number): string {
   const now = stationNow(nowMs);
   const times = departure
     ? [departure.departs_at, departure.next_at ?? ""].map((iso) => ({ at: Date.parse(iso), time: clockOf(iso) }))
     : leg.departs
       ? [{ at: wallClockAt(leg.departs, now) ?? NaN, time: wallClockOf(leg.departs) }]
       : [];
-  if (times.length === 0) return null;
-  const i = times.findIndex(({ at }) => at >= now);
-  return i < 0 ? { time: "", first: false } : { time: `${times[i].time} ${sourceWord(departure ?? leg)}`, first: i === 0 };
+  const next = times.find(({ at }) => at >= now);
+  return next ? `${next.time} ${sourceWord(departure ?? leg)}` : "";
 }
 
 /**
- * A train or bus coming up, as the rider gets to its station or stop, or off the one before it. Into a station: the way in,
- * the bike rule and the line's way, the rest said on the platform (onBoardStep). Else the plan's own words, or, its
- * departure gone, the line, its way and the next one the plan knows.
+ * A train or bus coming up, as the rider gets to its station or stop, or off the one before it: the way in and the bike
+ * rule, the line and its way, the stop to get off (into a station, said on the platform: onBoardStep) and when it leaves.
+ * The rest of the plan's words (the one after it, how often, how long) is the card's.
  */
 export function boardSaid(part: TransitPart, now: number): string {
   const { leg, enter, rule } = part;
   const time = timeSaid(part, now);
-  const departs = time?.time ? t("Departs {time}.", { time: time.time }) : "";
-  const words =
-    leg.enterS && !leg.bus && !leg.ferry
-      ? [enter, rule, waySaid(leg), departs]
-      : !time || time.first
-        ? [enter, part.said]
-        : [enter, leg.rack ? t("Put your bike on the bus's front rack.") : "", platformSaid(leg), departs];
-  return words.filter(Boolean).join(" ");
+  const into = leg.enterS && !leg.bus && !leg.ferry;
+  return [enter, rule, leg.rack ? t("Put your bike on the bus's front rack.") : "", into ? waySaid(leg) : platformSaid(leg), time ? t("Departs {time}.", { time }) : ""].filter(Boolean).join(" ");
 }
 
 /** The line's end as said: the dock, the lock or the walk to the station; and with no walk to it, the train or bus itself. */

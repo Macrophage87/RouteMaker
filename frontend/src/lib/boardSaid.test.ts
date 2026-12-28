@@ -17,7 +17,7 @@ const part = (steps: TransitStep[], over: Partial<Part> = {}): Part => ({ ...(on
 
 test("a departure gone by is never named: the next one is, and with none left the line, its way and the stop", () => {
   const bus = part([vehicle("bus", "D80")], { departure });
-  assert.match(boardSaid(bus, min(10)), /at 4:16 PM/);
+  assert.equal(boardSaid(bus, min(10)).replace(/\s/g, " "), "Put your bike on the bus's front rack. D80 toward Eastville. Get off at Second. Departs 4:16 PM scheduled.");
   const late = boardSaid(bus, min(22));
   assert.doesNotMatch(late, /4:16/);
   assert.match(late, /^Put your bike on the bus's front rack\. D80 toward Eastville\. Get off at Second\. Departs 4:31/);

@@ -118,11 +118,11 @@ test("the check of a train trip is for now; Ride the rest is a plain ride's requ
   }
 });
 
-test("Start the next leg: from the rider, for now, the bike kept, the drop-off station chosen kept and the pick-up's not", async () => {
-  const [home, stop, end] = [at(-40, 260), at(2000, -300), at(5000, -300)];
+test("Start the next leg: from the rider, for now, the stops behind counted, the bike kept, the drop-off station chosen kept and the pick-up's not", async () => {
+  const [home, stop, second, end] = [at(-40, 260), at(2000, -300), at(3500, -300), at(5000, -300)];
   const station = (id: string, p: LonLat) => ({ station_id: id, name: `${id} Dock`, lon: p[0], lat: p[1], percent_full: 50, distance_m: 100, bikes: 9, ebikes: 2, docks: 9, extra_m: null, on_the_way: null });
   const first = bikeshareRoute();
-  const { page, fix, routes } = await phone([home, stop, end], "bikeshare", (path, body: any) =>
+  const { page, fix, routes } = await phone([home, stop, second, end], "bikeshare", (path, body: any) =>
     path === "/api/route" ? { ...first, bikeshare: { ...first.bikeshare, options: [], endings: [], steps: [], notes: [], note_kinds: [], summary: "", credit: "", total_s: 1200, ride_s: 700, walk_s: 480, ride_m: 2000, walk_m: 600, availability: "live", later: [], later_note: body.points.length > 2 ? "Later." : null } }
     : path === "/api/bikeshare/stations" ? { action: body.action, availability: "live", stations: [body.action === "pickup" ? station("Oak", at(0)) : station("Elm", at(5000))], credit: "" }
     : null, { mode: "plan", more: "&bike=classic" });
@@ -143,15 +143,17 @@ test("Start the next leg: from the rider, for now, the bike kept, the drop-off s
     for (const m of [-60, -120, -180, -240, -290]) await fix(at(2000, m), 45, 1.3);
   };
   await rideOne();
-  const asked = routes().length;
-  await press(page, "Start the next leg");
-  const next = await page.until(() => routes()[asked]);
-  assert.deepEqual([next.points, next.preset, next.keep_bike], [[at(2000, -290), end], "bikeshare", true]);
-  assert.deepEqual([next.pickup_station, next.dropoff_station], [undefined, "Elm"]);
-  forNow(next);
-  // The last leg (the same trip here): no stop after it, so its end is Done.
-  await page.until(() => !page.all("button", "Start the next leg").length);
-  await rideOne();
+  for (const [left, done] of [[[second, end], 1], [[end], undefined]] as const) {
+    const asked = routes().length;
+    await press(page, "Start the next leg");
+    const next = await page.until(() => routes()[asked]);
+    assert.deepEqual([next.points, next.preset, next.keep_bike, next.stops_done], [[at(2000, -290), ...left], "bikeshare", true, done]);
+    assert.deepEqual([next.pickup_station, next.dropoff_station], [undefined, "Elm"]);
+    forNow(next);
+    // The leg after it (the same trip here); after the last, no stop, so its end is Done.
+    await page.until(() => !page.all("button", "Start the next leg").length);
+    await rideOne();
+  }
   await page.until(() => page.all("button", /^Done/)[0]);
   assert.equal(page.all("button", "Start the next leg").length, 0);
   await page.unmount();

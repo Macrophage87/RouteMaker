@@ -1000,9 +1000,7 @@ in case you lose signal. It's built for a phone on your handlebars.</p>
 </figure>
 <p>In a computer's browser, <strong>Simulate ride</strong> takes the place of Start ride: it rides the route at 12 mph
 [19 km/h] in a phone-size window, with its walks, waits, trains, buses and docks by the plan's times.
-<strong>Pause</strong> (P) stops it; <strong>Next step</strong> (N) skips to what comes next: 300 ft [90 m] before a turn,
-the dock or station, your train, your stop. Where the ride waits for you, it says which button to press. The simulated
-time, shown in the same row, moves on with it, so live train times stop.
+<strong>Pause</strong> (P) stops it; <strong>Next step</strong> (N) skips to the next turn, dock, train or stop. Live train times stop once you skip.
 Click once for the voice. Your location isn't used and nothing is saved. The installed app starts a real
 ride, as does <strong>Share live</strong>, which asks first on a computer.</p>
 
@@ -1232,11 +1230,8 @@ A Bikeshare + transit option that takes no bike (a walk, the train, a walk) is f
 button reads Start walk too. Start pressed at the station or stop, another
 entrance, or GPS lost near a station (once there was time to walk in) counts as reaching it. Reaching the station does not end the ride: the train, and any walk, are followed next,
 and once you are off the train the ride after it starts by itself (<strong>Ride the rest</strong> is pressed for you;
-its button shows if the app could not plan it, for another try). It waits for fresh GPS fixes at walking pace by your stop,
-or at a rider's pace past it or clear of the track (off a bus, over 800 ft [250 m] from the stop and under 20 mph), never by the timetable alone; a train creeping in or standing just short of the
-stop can start it early. After an underground
-station it starts once GPS is back; after 5 minutes with no good fix (75 seconds off a bus or ferry) the button shows and
-it says once to press it. A plan that
+its button shows if the app could not plan it, for another try). It starts once GPS shows you are off,
+which can take a few minutes after an underground station. If it does not start, press Ride the rest. A plan that
 failed for lack of signal is tried again as the signal returns. A station has many ways out, so within 800 ft [250 m] of
 the train's stop you are never told you are off the route and no new route is planned; <strong>Reroute</strong> is there if
 you want one. If you leave by another side, one new route is planned as you pass that distance, without a word. Carried
@@ -1346,7 +1341,7 @@ Near the first dock, the top card has a button for the bikeshare's app, <strong>
 trains or buses that will do, one row per end station, each line as a badge in its own color (Metro's lines and
 MARC's Penn Line) before the station's name: Orange and Silver badges, then New Carrollton, on one row, and Blue
 and Silver, then Downtown Largo, on the next. Below them are the
-rows <strong>From</strong> (the stop or station to board at), <strong>Get off</strong> (your stop), <strong>Next train</strong> or <strong>Next bus</strong> (its time and
+rows <strong>From</strong> (the bus's or ferry's stop), <strong>Get off</strong> (your stop), <strong>Next train</strong> or <strong>Next bus</strong> (its time and
 the minutes to it, such as "6:27 pm, in 12 min", or how often it runs, such as "every 5 min") and <strong>After
 that</strong> (the one after, in case you miss it). On a bus that takes the bike, a <strong>Bike</strong> row reads
 "Front rack", and after a share bike the card first says where to dock it. A screen reader hears each line's full

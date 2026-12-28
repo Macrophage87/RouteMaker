@@ -11,13 +11,14 @@ import { haversineM, type LonLat } from "./geo.ts";
 import { t } from "./i18n.ts";
 import type { RideModel, RideState } from "./navigate.ts";
 import { onBoardLeg, type OnBoardLeg, type OnBoardState } from "./onBoard.ts";
+import type { OffTrain } from "./offTrain.ts";
 import { askOf, type NextVehicleAsk } from "./nextVehicle.ts";
 import { drawOf } from "./transit.ts";
 import { walkModel, type WalkPath } from "./walkCues.ts";
 
 /**
- * A walk, with its planned seconds (null: unknown), or a train or bus. `said`: the plan's words for it, said once as it
- * begins (a change of train, a walk to a named place, and each part before the line); absent where the line's end or the walk's start says them.
+ * A walk, with its planned seconds (null: unknown), or a train or bus. `said`: the plan's words for a walk, said once as it
+ * begins (to a named place, or before the line); absent where the line's end or the walk's start says them.
  * `dock`: the walk is to a bikeshare dock; `into`: the way into the station, on the waiting card till its seconds have passed.
  * `step`: the train or bus's place in the plan's steps (its departure's, `transit.departure.step`); `ask`: where its next one is.
  * `enter`: the way into its station; `departure`: the plan's timed one, where it is this part's; `rule`: its system's rule for
@@ -25,13 +26,13 @@ import { walkModel, type WalkPath } from "./walkCues.ts";
  */
 export type OnwardPart =
   | { kind: "walk"; model: RideModel; to: string | null; seconds: number | null; said?: string; dock?: boolean }
-  | { kind: "transit"; leg: OnBoardLeg; said?: string; step?: number; ask?: NextVehicleAsk | null; enter?: string; departure?: TransitDeparture | null; rule?: string; into?: { text: string; seconds: number } };
+  | { kind: "transit"; leg: OnBoardLeg; step?: number; ask?: NextVehicleAsk | null; enter?: string; departure?: TransitDeparture | null; rule?: string; into?: { text: string; seconds: number } };
 
 /** A walk is over with this much of it left, along it: up to WALK_END_M where the fix is rougher than this (indoors). */
 export const WALK_DONE_M = 25;
 
 /** A walk as a part to follow; null for one with no line. */
-export function walkPart(path: WalkPath, seconds: number | null = null, fromStation = false): OnwardPart | null {
+export function walkPart(path: WalkPath, seconds: number | null = null, fromStation = false): (OnwardPart & { kind: "walk" }) | null {
   const model = walkModel(path, "", fromStation);
   return model ? { kind: "walk", model, to: path.to, seconds } : null;
 }
@@ -73,7 +74,7 @@ export function onwardOf(steps: readonly TransitStep[], after: number, words: (s
       // How long the way in takes, never which way ("Not all stations require an elevator", Stephen, 2026-11-03).
       const into = enter && !leg?.bus && !leg?.ferry ? { into: { text: t("About {m} min into the station.", { m: Math.max(1, Math.round(enter.seconds / 60)) }), seconds: enter.seconds } } : {};
       // (A bike parked on the way in has its own words: rideTrip.ts lockSaid.)
-      if (leg) parts.push({ kind: "transit", leg, step: i, ask: askOf(step), ...into, said: words(step), ...(enter && !enter.parks_bike ? { enter: words(enter) } : {}) });
+      if (leg) parts.push({ kind: "transit", leg, step: i, ask: askOf(step), ...into, ...(enter && !enter.parks_bike ? { enter: words(enter) } : {}) });
     }
   }
   return parts;
@@ -107,8 +108,8 @@ export interface OnwardState {
   getOff?: "here" | "timetable" | null;
   /** When it was; later while the train is seen still moving. */
   getOffAt?: number;
-  /** After a bus, since when the fixes are at walking pace (WALK_PACE_MS). */
-  slowAt?: number | null;
+  /** After a bus, whether its fixes are a rider's, off it (lib/offTrain.ts). */
+  off?: OffTrain;
 }
 
 /** A last good fix this near a station the trip boards at counts as going down into it. Our default. */

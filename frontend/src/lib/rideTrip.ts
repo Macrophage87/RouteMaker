@@ -404,7 +404,7 @@ function transitTrip(route: RouteResponse, destination: LonLat | null): RideTrip
       const walk = !parts && (before[0].mode === "walk" || before[0].mode === "take") ? walkOf(before[0]) : null;
       const last = before[before.length - 1];
       const reached = last.mode === "take" && last.to ? takeSaid(last.to, bikeOf(last)) : t("At the start of the ride.");
-      approach = { at, name: null, metres: null, extra, first: [lock, parts?.[0].said ?? planWords(before[0])].filter(Boolean).join(" "), reached, walk, ...(parts ? { parts } : {}), ...(lock ? { lock } : {}) };
+      approach = { at, name: null, metres: null, extra, first: [lock, planWords(before[0])].filter(Boolean).join(" "), reached, walk, ...(parts ? { parts } : {}), ...(lock ? { lock } : {}) };
     }
   }
   // At the line's end: the plan's own steps to the first transit after it (dock, walk, into the station,

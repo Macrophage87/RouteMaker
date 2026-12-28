@@ -62,10 +62,16 @@ const arrivedAt = new WeakMap<object, number>();
 const WRONG_CLOCK_MS = [90_000, 3_600_000] as const;
 let clockOffMs = 0;
 
-/** Mark when the plan holding `departure` arrived (requestRoute), so its countdown runs from then. */
-export function noteArrived(departure: Pick<TransitDeparture, "planned_at">, atMs: number): void {
-  arrivedAt.set(departure, atMs);
-  const off = atMs - Date.parse(departure.planned_at);
+/**
+ * Mark when the plan holding `departure` was made by the phone's clock (requestRoute), so its countdown runs from then:
+ * between when it was asked for and when it came, which may be long after (a slow plan, or the page asleep meanwhile). Only
+ * a clock that has the plan's moment outside the two is wrong.
+ */
+export function noteArrived(departure: Pick<TransitDeparture, "planned_at">, atMs: number, askedAt = atMs): void {
+  const planned = Date.parse(departure.planned_at);
+  const madeAt = Math.min(Math.max(planned, askedAt), atMs);
+  arrivedAt.set(departure, madeAt);
+  const off = madeAt - planned;
   clockOffMs = Math.abs(off) > WRONG_CLOCK_MS[0] && Math.abs(off) < WRONG_CLOCK_MS[1] ? off : 0;
 }
 
@@ -198,11 +204,9 @@ export function departureText(departure: TransitDeparture): string {
   return `${first} ${nextAfterText(departure)}`.trimEnd();
 }
 
-/** The same on the way to it: without the arrival and the time to spare, true when planned and stale once riding. */
-export function departureAheadText(departure: TransitDeparture): string {
-  const words = { vehicle: vehicleName(departure.vehicle), time: clockOf(departure.departs_at), source: sourceWord(departure) };
-  const first = departure.board_at ? t("{vehicle} {time} {source} from {stop}.", { ...words, stop: departure.board_at }) : `${words.vehicle} ${words.time} ${words.source}.`;
-  return `${first} ${nextAfterText(departure)}`.trimEnd();
+/** A later train's, while riding or waiting for one before it: "Then MARC Penn Line 7:42 AM scheduled." */
+export function departureAheadText(departure: Pick<TransitDeparture, "vehicle" | "departs_at" | "source">): string {
+  return t("Then {vehicle} {time} {source}.", { vehicle: vehicleName(departure.vehicle), time: clockOf(departure.departs_at), source: sourceWord(departure) });
 }
 
 /** "Next after that: 8:15 AM scheduled." */

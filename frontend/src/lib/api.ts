@@ -2032,6 +2032,7 @@ async function sendRoute(
   signal: AbortSignal,
 ): Promise<RouteResult> {
   const fetchImpl: FetchLike = options.fetchImpl ?? ((url, init) => fetch(url, init));
+  const askedAt = Date.now();
   let response: Response;
   try {
     response = await fetchImpl("/api/route", {
@@ -2064,7 +2065,7 @@ async function sendRoute(
     const route = unitsFirstDeep(body);
     // A departure's countdown runs from this moment by the phone's clock, not the server's (review TB-6); a trip planned
     // to leave later (Plan's Leave at) has it run from then.
-    if (route.transit?.departure && !options.dials?.startAt) noteArrived(route.transit.departure, Date.now());
+    if (route.transit?.departure && !options.dials?.startAt) noteArrived(route.transit.departure, Date.now(), askedAt);
     const later = route.calm_search?.later;
     if (later && options.planId) laterPlans.set(later, options.planId);
     return { ok: true, route };

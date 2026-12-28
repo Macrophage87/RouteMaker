@@ -53,23 +53,26 @@ test("not away from the stop, and again not once the train carries the rider on"
 /** A track from the west, bending gently, to the stop at 0, 0; `east` and `north` of it, metres. */
 const place = (east: number, north_: number): LonLat => [-77 + east / (111_195 * Math.cos((38.9 * Math.PI) / 180)), 38.9 + north_ / 111_195];
 const TRACK = [place(-3000, -400), place(-1500, -100), place(-600, 0), place(0, 0)];
+const RAIL = { bus: false, ferry: false, track: TRACK, stops: [{ name: "Stop", point: TRACK[TRACK.length - 1], after_s: 0 }] };
 const sideFix = (east: number, north_: number, speedMs: number, s = 0, accuracyM = 8) => ({ point: place(east, north_), accuracyM, speedMs, headingDeg: null, at: s * 1000 });
 
-test("clear of the track: to its side, never ahead of its end, on it, on a rough fix or with no track known", () => {
+test("clear of the track: to its side, never ahead of its end, on it, on a fix that may be out by as much, or with no track known", () => {
   assert.equal(clearOfTrack(TRACK, sideFix(0, CLEAR_TRACK_M + 5, 8)), true);
   assert.equal(clearOfTrack(TRACK, sideFix(-300, -80, 8)), true);
   assert.equal(clearOfTrack(TRACK, sideFix(-60, 70, 8)), true);
   for (const [east, north_] of [[200, 0], [200, 90], [-300, 40], [0, 40]]) assert.equal(clearOfTrack(TRACK, sideFix(east, north_, 8)), false, `${east}, ${north_}`);
   assert.equal(clearOfTrack(TRACK, sideFix(0, 90, 8, 0, 40)), false);
+  assert.equal(clearOfTrack(TRACK, sideFix(0, 110, 8, 0, 40)), true);
+  assert.equal(clearOfTrack(TRACK, sideFix(0, 400, 8, 0, 200)), false);
   assert.equal(clearOfTrack(null, sideFix(0, 90, 8)), false);
 });
 
 test("a rider who sets off at 18 mph from the first fix is off the train once clear of its track; on it, or at train speed, never", () => {
-  const ride = (to: (s: number) => [number, number], speedMs: number) => {
+  const ride = (to: (s: number) => [number, number], speedMs: number, accuracyM = 8, forS = 45) => {
     let state = OFF_TRAIN_START;
-    for (let s = 0; s <= 45; s += 1) {
-      const fix = sideFix(...to(s), speedMs, s);
-      state = offTrainStep(state, fix, true, offRule(true, TRACK, TRACK[TRACK.length - 1], fix));
+    for (let s = 0; s <= forS; s += 1) {
+      const fix = sideFix(...to(s), speedMs, s, accuracyM);
+      state = offTrainStep(state, fix, true, offRule(RAIL, fix));
       if (state.off) return s;
     }
     return null;
@@ -78,4 +81,6 @@ test("a rider who sets off at 18 mph from the first fix is off the train once cl
   assert.equal(ride((s) => [8 * s, 0], 8), null);
   assert.equal(ride((s) => [-360 + 8 * s, 20], 8), null);
   assert.equal(ride((s) => [0, 20 * s], 20), null);
+  // Between tall buildings: a minute of rough fixes, though faster than a walk.
+  assert.equal(ride((s) => [0, 5 * s], 5, 35, 120), 79);
 });

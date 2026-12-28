@@ -34,17 +34,6 @@
   }
 }
 
-/* What to press on the ride itself, on a line of its own; always in the page, so it is read out as it comes. */
-.sim-press {
-  flex-basis: 100%;
-  margin: 0;
-  font-size: 1.1rem;
-}
-
-.sim-press:empty {
-  position: absolute;
-}
-
 /* "Simulated 4:54 PM": the time under the word where the buttons leave no room beside it. */
 .sim-bar strong {
   flex: 1 1 5em;

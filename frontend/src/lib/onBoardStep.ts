@@ -197,7 +197,10 @@ export function onBoardStep(leg: OnBoardLeg, state: OnBoardState, now: number, f
   const fresh = fix !== null && fixAt !== null && now - fixAt < STALE_MS && fixAt >= (state.fixAt ?? -Infinity);
   const placed = fresh ? byFix(leg, state, fix, now) : null;
   // A Wi-Fi fix at a stop the timetable has well ahead may be a wrong one: the next must agree, as with a rough one.
-  const early = !!placed?.sure && fix!.accuracyM > POOR_FIX_M && state.boardedAt !== null && placed.at > state.at && leg.stops[placed.at].after_s * 1000 - (now - state.boardedAt) > STALE_MS;
+  // One at the next station agrees: a train ahead of the timetable, in stations with one fix each.
+  const was = state.pending;
+  const leftAt = Math.min(state.boardedAt ?? now, was?.alongM !== undefined && was.fixAt !== undefined ? was.fixAt - secondsAt(leg, was.alongM) * 1000 : Infinity);
+  const early = !!placed?.sure && fix!.accuracyM > POOR_FIX_M && state.boardedAt !== null && placed.at > state.at && leg.stops[placed.at].after_s * 1000 - (now - leftAt) > STALE_MS;
   if (placed && early) placed.sure = false;
   let estimated = false;
   // A fix off this ride altogether (off early, never boarded, on the other line that goes there too), a rough one by more
@@ -211,19 +214,21 @@ export function onBoardStep(leg: OnBoardLeg, state: OnBoardState, now: number, f
     const at = placed.sure ? placed.at : pending && agreed ? Math.min(pending.at, placed.at) : early ? 0 : Math.min(placed.at, last - 2);
     const left = placed.sure ? placed.left : pending && agreed ? Math.min(pending.left ?? -1, placed.left) : early ? -1 : Math.min(placed.left, last - 2);
     const guessed = state.guessed ?? null;
-    // Still at the boarding stop, where only the timetable had the rider on board; or not as far as it has the train.
-    const waiting = !placed.boarded && guessed !== null && !guessed.boarded;
+    // At the boarding stop, still (only the timetable had the rider on board) or again (a ride along the line and back
+    // before the train came); or not as far as the timetable has the train.
+    const waiting = !placed.boarded && (guessed ? !guessed.boarded : state.at === 0);
     if (agreed) next.late = next.boardedAt !== null && (waiting || at < byClock(leg, next.boardedAt, now).at);
     if (agreed && next.late && state.late) {
       // The train is late, by two fixes in a row: the timetable counts on from where they have it.
       const known = Math.max(at, guessed ? guessed.at : next.at);
-      if (guessed && (known < next.at || waiting)) {
+      if (waiting || (guessed && known < next.at)) {
         next.at = known;
-        next.left = Math.max(left, guessed.left);
+        next.left = Math.max(left, guessed?.left ?? -1);
         next.atSince = now;
         next.saidNext = false;
         next.warm = known >= last - 1;
       }
+      if (waiting) next.seen = undefined;
       next.boardedAt = waiting ? null : now - secondsAt(leg, Math.max(placed.alongM, state.seen?.alongM ?? 0)) * 1000;
     }
     if (agreed && (!next.late || state.late)) next.guessed = null;
@@ -236,6 +241,8 @@ export function onBoardStep(leg: OnBoardLeg, state: OnBoardState, now: number, f
     if (boarding) next.boardedAt = now - Math.max(leg.stops[Math.min(next.at, last)].after_s, secondsAt(leg, placed.alongM)) * 1000;
     // Where the rider is for sure (a rough fix with the one before it: the nearer of the two, at that one's time), once on board.
     const place = placed.sure ? { alongM: placed.alongM, at: fixAt! } : pending && agreed && pending.alongM !== undefined ? { alongM: Math.min(pending.alongM, placed.alongM), at: pending.fixAt ?? fixAt! } : null;
+    // Ahead of the timetable, it counts on from there, as for a late train.
+    if (place && next.boardedAt !== null && next.at > byClock(leg, next.boardedAt, now).at) next.boardedAt = Math.min(next.boardedAt, place.at - secondsAt(leg, place.alongM) * 1000);
     if (place && next.boardedAt !== null) next.seen = { alongM: Math.max(place.alongM, state.seen?.alongM ?? 0), at: place.at };
     next.pending = placed.sure ? null : { at: placed.at, left: placed.left, boarded: placed.boarded, alongM: placed.alongM, fixAt: fixAt! };
   } else if (now - Math.max(next.fixAt ?? next.since, next.awayAt ?? 0, next.boardedAt === null ? (next.resumedAt ?? 0) : 0) >= STALE_MS) {

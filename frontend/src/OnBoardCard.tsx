@@ -115,7 +115,6 @@ export function BoardingCard({
   departure,
   note,
   into = null,
-  named = false,
   onWay = false,
   onNext,
 }: {
@@ -123,10 +122,8 @@ export function BoardingCard({
   departure: { departs: string; departs_at: string; next?: string | null; next_at?: string | null } | null;
   /** What comes first, short: "Dock at Union Station." */
   note?: string | null;
-  /** How long the way in takes, while it lasts: in place of the stop to board at, whose station it is. */
+  /** How long the way in takes, while it lasts. */
   into?: string | null;
-  /** The stop to board at is named above already ("Get off here"). */
-  named?: boolean;
   /** Still walking there, the walk above: which train or bus and when, the rest of it once there. */
   onWay?: boolean;
   /** The "Next train" row as shown, for the lock screen's card and the corner window (lib/transitCard.ts). */
@@ -206,8 +203,8 @@ export function BoardingCard({
         ))}
       </ul>
       <dl className="boarding-rows">
-        {/* The stop or station to board at; gives way to the way in, and to the rack on a small phone's card. */}
-        {!onWay && !into && !named && !leg.rack && (
+        {/* A bus's or ferry's stop, to check against its sign; gives way to the rack on a small phone's card. */}
+        {!onWay && (leg.bus || leg.ferry) && !leg.rack && (
           <>
             <dt>{t("From")}</dt>
             <dd>{leg.stops[0].name}</dd>

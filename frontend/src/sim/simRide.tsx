@@ -400,7 +400,7 @@ export function startSim(handed: string, inWindow: boolean): SimRide {
     notes,
     names,
     env: { isSecureContext: true, geolocation: rider.geolocation },
-    bar: (over, press) => <SimBar rider={rider} over={over} press={press} />,
+    bar: (over) => <SimBar rider={rider} over={over} />,
     follow: (journey) => rider.follow(journey),
     hold: (held) => rider.hold(held),
     get hooks() {
@@ -430,15 +430,12 @@ function Sign({ path }: { path: string }) {
 }
 
 /**
- * The label, always there, with Pause and Next step till the trip is over; P and N anywhere in the window. `press`: the
- * ride screen's own button the trip goes on with; the rider presses it, and Next step says so rather than skip it.
+ * The label, always there, with Pause and Next step till the trip is over; P and N anywhere in the window. Next step is
+ * dimmed where the ride waits for a press on the ride screen's own card.
  */
-export function SimBar({ rider, over, press }: { rider: SimRider; over: boolean; press: string | null }) {
+export function SimBar({ rider, over }: { rider: SimRider; over: boolean }) {
   const paused = useSyncExternalStore(rider.subscribe, () => rider.paused);
   const canStep = useSyncExternalStore(rider.subscribe, () => rider.canStep);
-  // Held till the rider picks where to dock, on the card: Next step says so when pressed.
-  const held = useSyncExternalStore(rider.subscribe, () => rider.held);
-  const [told, setTold] = useState(false);
   // The simulated clock, so a wait skipped over is seen to have passed; a skip runs the timer at once (SimClock.catchUp).
   const [, setTick] = useState(0);
   useEffect(() => {
@@ -448,13 +445,6 @@ export function SimBar({ rider, over, press }: { rider: SimRider; over: boolean;
   // The one off switch for single keys (lib/planKeys.ts).
   const keys = readPlanKeys();
   const label = useRef<HTMLElement>(null);
-  const next = () => {
-    if (rider.canStep) rider.nextStep();
-    else setTold(press !== null || rider.held);
-  };
-  const nextNow = useRef(next);
-  nextNow.current = next;
-  useEffect(() => setTold(false), [press, canStep, held]);
   // The focus on a button that goes with the arrival stays in the row.
   useEffect(() => {
     if (over && document.activeElement === document.body) label.current?.focus({ preventScroll: true });
@@ -467,7 +457,7 @@ export function SimBar({ rider, over, press }: { rider: SimRider; over: boolean;
       if ((key !== "p" && key !== "n") || !readPlanKeys() || dialogShown()) return;
       event.preventDefault();
       if (key === "p") rider.setPaused(!rider.paused);
-      else nextNow.current();
+      else rider.nextStep();
     };
     // A window out of sight rides nowhere: Play goes on from there.
     const onHide = () => document.visibilityState === "hidden" && rider.setPaused(true);
@@ -480,7 +470,6 @@ export function SimBar({ rider, over, press }: { rider: SimRider; over: boolean;
   }, [rider, over]);
   return (
     <div className="sim-bar">
-      <p role="status" className="sim-press">{!told ? "" : held ? t("Where to dock?") : press ? t("Press {button} when you are ready.", { button: press }) : ""}</p>
       <strong ref={label} tabIndex={-1}>
         {t("Simulated")} {!over && <span className="sim-clock">{clockOf(new Date(rider.clock.now()).toISOString())}</span>}
       </strong>
@@ -490,7 +479,7 @@ export function SimBar({ rider, over, press }: { rider: SimRider; over: boolean;
             <Sign path={paused ? PLAY : PAUSE} />
             {paused ? t("Play") : t("Pause")}
           </button>
-          <button type="button" className="secondary" aria-keyshortcuts={keys ? "N" : undefined} aria-disabled={(!canStep && !press && !held) || undefined} onClick={next}>
+          <button type="button" className="secondary" aria-keyshortcuts={keys ? "N" : undefined} aria-disabled={!canStep || undefined} onClick={() => rider.nextStep()}>
             <Sign path={NEXT} />
             {t("Next step")}
           </button>

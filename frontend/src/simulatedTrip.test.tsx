@@ -203,14 +203,16 @@ test("Bikeshare and Metro: the share bike to the station, docked, the train, and
   await done(page);
 });
 
-test("a trip with a stop: Next step says which button goes on, never presses it, and the next leg goes from the stop", async () => {
+test("a trip with a stop: Next step is dimmed where the ride waits for a press of its own, and the next leg goes from the stop", async () => {
   const [stop, end] = [at(4000, 200), GOAL];
   const leg = (from: LonLat, to: LonLat) => [step("walk", 60, { text: "Walk.", route_line: true, coordinates: [from, to] })];
   const steps = [step("walk", 600, { text: "Walk 10 min to First Station.", to: "First Station", route_line: true }), enter, vehicle("metro", "Red Line"), exit, step("walk", 150, { text: "Walk 3 min to your destination.", coordinates: [THIRD, stop] })];
   const route = way([HOME, FIRST], "First Street", { preset: "walk-transit", transit: trip("walk-transit", [...steps, ...leg(stop, end)], { key: "k+l", stop_steps: [5] }) });
   const { page, planned } = await simulateTrip(route, "walk-transit", [HOME, stop, end], (body) => way(body.points, "Last Street", { preset: "walk-transit", transit: trip("walk-transit", leg(body.points[0], body.points[1]), { direct: true }) }));
   await stepsThrough(page, [/Red Line toward Eastville/, /Get off at Third Station/, /Start the next leg/], 6);
-  await stepsThrough(page, [/Press Start the next leg when you are ready\./]);
+  await stepsThrough(page, [/You have reached your stop\./], 6);
+  for (let i = 0; i < 6 && page.button("Next step").getAttribute("aria-disabled") !== "true"; i += 1) await press(page, "Next step");
+  assert.equal(page.button("Next step").getAttribute("aria-disabled"), "true");
   await press(page, "Next step");
   assert.equal(planned().length, 0, "the rider's own press");
   await press(page, "Start the next leg");

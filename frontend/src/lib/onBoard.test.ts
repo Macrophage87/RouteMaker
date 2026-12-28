@@ -291,7 +291,7 @@ test("off the train early: the stop not reached yet is said, and the bus never b
     s = out.state as typeof s;
     missed ||= out.missed ?? "";
   }
-  assert.equal(missed, "Union Station is still ahead. Go on, or plan again.");
+  assert.equal(missed, "Union Station is still ahead. Plan again.");
   const bus = (TO_BUS[2] as { leg: OnBoardLeg }).leg;
   let b = onBoardStart(0);
   for (let at = 5000; at <= 3_600_000; at += 5000) b = onBoardStep(bus, b, at, fix(north(4800), 8, at)).state;
@@ -969,7 +969,7 @@ test("off a train to a bus: the walk between them waits till the train slows, th
   // The way out runs along the track, from 140 m short of the stop to 10 m short of it, a turn on the way.
   const bus = { ...LEG, bus: true, line: "D80", stops: [{ name: "Curb", point: north(5990), after_s: 0 }, { name: "Far", point: north(9000), after_s: 600 }] };
   const walk = walkPart({ coordinates: [north(5860), north(5930), north(5990)], turns: [{ movement: "left", street: "F St", point: north(5930) }], to: null } as unknown as Parameters<typeof walkPart>[0], 60)!;
-  const parts: OnwardPart[] = [{ kind: "transit", leg: LEG, step: 0 }, walk, { kind: "transit", leg: bus, step: 2, said: "Board the D80." }] as unknown as OnwardPart[];
+  const parts: OnwardPart[] = [{ kind: "transit", leg: LEG, step: 0 }, walk, { kind: "transit", leg: bus, step: 2 }] as unknown as OnwardPart[];
   let s = onwardStart(parts, 0);
   let now = 0;
   const go = (from: number, to: number, speedMs: number) => {
@@ -989,11 +989,11 @@ test("off a train to a bus: the walk between them waits till the train slows, th
   assert.ok(!carried.some((line) => /Board/.test(line)), carried.join(" | "));
   assert.equal(onwardStep(parts, s, now + 200_000, null, "full").state.index, 1);
   const walking = go(5862, 5990, 1.4);
-  assert.equal(walking.at(-1), "Board the D80.");
+  assert.match(walking.at(-1)!, /Get off at Far\.$/);
   assert.equal(s.index, 2);
 });
 
-test("off a bus, the walk's cues wait for walking pace at the stop, or a while at that pace anywhere, longest on its street before the stop", () => {
+test("off a bus, the walk's cues wait for walking pace at the stop, or a while at that pace anywhere, longest before the stop", () => {
   const parts = onwardOf([stepOf("walk", { route_line: true }), BUS, stepOf("walk", { coordinates: [north(7200), north(7300)], turns: [{ movement: "left", street: "K Street", point: north(7215) }] as never })], 0);
   const go = (track: [number, number][]) => {
     let s = { ...onwardStart(parts, 0), index: 1, walk: walkStart() };
@@ -1005,16 +1005,11 @@ test("off a bus, the walk's cues wait for walking pace at the stop, or a while a
   };
   // Slowing, held at a light 40 m short, on to the stop, then on foot.
   assert.deepEqual(go([[7100, 6], [7160, 0], [7160, 0], [7185, 5], [7198, 4]]), [false, false, false, false, false]);
-  assert.equal(go([[7160, 0], [7185, 5], [7201, 1]]).at(-1), true);
+  assert.equal(go([[7160, 0], [7185, 5], [7201, 1], [7201, 1], [7201, 1]]).at(-1), false);
+  assert.equal(go([[7160, 0], [7185, 5], [7201, 1], [7201, 1], [7201, 1], [7203, 1], [7205, 1]]).at(-1), true);
   // Held at the light for half a minute; put down there, it is a minute.
   assert.equal(go([[7100, 6], [7160, 0], [7160, 0], [7160, 0], [7160, 0], [7160, 0], [7160, 0], [7185, 5]]).at(-1), false);
   assert.deepEqual(go(Array.from({ length: 14 }, (_, i): [number, number] => [7160 + i, 1])).map((on, i) => (on ? i : 0)).filter(Boolean), [12, 13]);
-  // Off to the side of the bus's street, it is sooner.
-  const aside = { ...fix(north(7160), 5, 0), speedMs: 1 };
-  aside.point = [aside.point[0] + 40 / 86_500, aside.point[1]];
-  let s = { ...onwardStart(parts, 0), index: 1, walk: walkStart() };
-  for (let at = 5000; at <= 25_000; at += 5000) s = onwardStep(parts, s, at, { ...aside, at }, "full").state as typeof s;
-  assert.ok(s.walk?.goodFix);
 });
 
 test("off a train with a bus to walk to: a Wi-Fi fix on the platform ends no walk; at the stop, the bus is said", () => {
