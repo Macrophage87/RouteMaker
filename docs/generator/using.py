@@ -913,7 +913,7 @@ also checks the planned docks about once a minute, and as you set off and near e
 dock, the card shows how many bikes of your kind are left; if it runs out of your kind of bike, the trip is planned again from a dock that has one. On the way to the
 last dock, if it fills up, the ride ends at the dock with room nearest to that one instead and the walk on starts from there.
 Each is said and shown once.
-Near the first dock, the top card has a button for the bikeshare's app or live map, <strong>Dock not working</strong> (finds another dock with a bike) and
+Near the first dock, the top card has a button for the bikeshare's app, <strong>Dock not working</strong> (finds another dock with a bike) and
 <strong>Got the bike</strong> (starts the turns; optional). The last dock has the first two.</li>
 <li><strong>Waiting for a train or bus</strong>, the turn card becomes a short boarding card. First come the
 trains or buses that will do, one row per end station, each line as a badge in its own color (Metro's lines and
@@ -1027,7 +1027,7 @@ within 50 ft [15 m] of a restroom shows as part of that restroom, unless it has 
 and restroom icons draw just over the route's line. Ones you couldn't just stop and use, as at schools or golf courses, are left out. The route's
 list names all the water and restrooms near your route, and Repair, in Go's More, lists the nearest
 stands.</li>
-<li><strong>Rail stations</strong>: Metro, MARC, the other rail systems' stations from zoom 10 and bus stops from zoom 16, with closed stations struck through and elevator
+<li><strong>Rail stations</strong>: Metro, MARC, the other rail systems' stations from zoom 10, trolley stops from zoom 14 and bus stops from zoom 16, with closed stations struck through and elevator
 outages on the station icons. A MARC station's card gives the next scheduled train each way, and names its line,
 such as Penn Line. Other rail stations are diamonds in their lines' colors; bus stops show a bus. Commuter bus stops are violet and show only fully zoomed in.
 Tap one for its times and whether bikes may board (bus stops: with a transit ride type). Live arrivals show where the agency publishes them, marked live. Commuter rail cards, such as MARC, VRE and SEPTA Regional Rail, have a

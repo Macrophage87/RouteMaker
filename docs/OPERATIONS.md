@@ -2726,9 +2726,11 @@ the stations and bus stops inside the map's view (`core.transit.map_stops`), eac
 `yes`, `no` (the agency bars bikes, or a station its rule leaves out: shown for walk + transit and
 for parking the bike; its card says "No bikes") or `unclear` (a bus agency that states no rule:
 taken as yes, its card says "Bike rule unclear"),
+and `street` where only lines that stop every few blocks call (half their gaps under 450 m,
+`STREET_GAP_M`, our default: SEPTA's trolleys, no other line of the feeds of 2026-12),
 which the map draws with its Rail stations switch (no switch of their own;
 `frontend/src/lib/transitStops.ts`, loaded on first use). Rail stations from zoom 10 (a box up to
-6 degrees each way), bus stops too from zoom 15 (up to 0.3 degrees; the map asks from 16); a wider box is a 400. Metro is
+6 degrees each way), the map drawing `street` ones from 14, named from 16; bus stops too from zoom 15 (up to 0.3 degrees; the map asks from 16); a wider box is a 400. Systems' stations within 30 m are one mark with all their colors. Metro is
 left out (the map draws it from `frontend/src/rail-data`), and the map leaves out any station within
 250 m of a Metro or Penn Line station it already draws. At most 2,000 stops an answer (`truncated`),
 rail first; the page asks for a box snapped to a grid (1 degree, 0.05 at bus zooms), cached an hour,
@@ -2756,7 +2758,8 @@ car (Thai, Vietnamese, Pashto).
 line the feed gives none takes one from systems.json `colors`, `colors_source`: the agency's page,
 or "our pick", as for PRT's inclines). Every rail line has one (the owner, 2026-12-20: "Each line
 should have a color"; a new rail line goes in tests/test_transit_systems.py `FEED_LINES`). The map
-draws such a station as a diamond of its lines' colours and its card with each line's chip; a bus
+draws such a station as a diamond of its lines' colours (a `street` stop as a trolley on a tile of
+them) and its card with each line's chip; a bus
 gets none. A station with none (an older schedule) is the green `OTHER_RAIL` diamond until the file
 is rebuilt. No track lines.
 
@@ -4978,6 +4981,7 @@ owner, 2026-12-23: "311 at level 1, closures at level 4"). When an area's level 
 - Add each docked bikeshare with a public live feed. The owner's words above are the standing go, so
   don't ask again for each; but read its feed's terms first, and leave out, and tell the owner, one
   whose terms are missing or don't allow it (docs/SOURCES.md, "Other bikeshare and e-bike operators").
+  Give each its app's button at the dock ("Bikeshare feeds", below).
 - Add their hosts to docs/BETA-RUNBOOK.md ("Outbound hosts") and their lines to docs/SOURCES.md, then
   time a refresh with the area on (docs/SOURCES.md, "Added 2026-12-27", has the last).
 
@@ -11293,6 +11297,12 @@ It says each system's count before and after, and `CHECK` for one it kept as it 
 its bikeshares in the same release: look for each public docked system there with two or more docks, use
 its open feed if it has one, else add it to `BTS` in that script and to `core.micromobility.OPERATORS`
 and `KNOWN_OPERATORS` (`frontend/src/lib/bikeshareDocks.ts`), and list those left out in docs/SOURCES.md.
+
+Every bikeshare comes with its app's button at the dock (the owner, 2026-12-27: "Add in each time we add a
+bikeshare"). Add the app its own page tells riders to get to `frontend/src/lib/bikeshareApps.ts` and to
+docs/SOURCES.md, "Apps at the dock", and its Android package to `<queries>` in
+`mobile/android/app/src/main/AndroidManifest.xml`; `bikeshareApps.test.ts` fails without them. For a system with no app,
+or none we can be sure of, set `live_map` in `KNOWN_OPERATORS` to its own map page: the button then says "Live map".
 
 An e-bike may end outside a dock only on a system whose own rules allow it: `Operator.outside_docks`
 in `core.micromobility`, true of Capital Bikeshare alone. Set it for a new system only after reading

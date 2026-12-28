@@ -1270,7 +1270,8 @@ if (mine(3)) {
   const ax = await axNode(p, "#mtb-trails-switch");
   check("mtb layer: a Mass Ride has the same switch", ax?.role === "switch" && ax?.name === "Mountain-bike trails", JSON.stringify(ax));
   await p.eval("document.querySelector('#mtb-trails-switch').click(); true");
-  await sleep(200);
+  // Waited for: the Mass Ride key shows once the first stress tile is in, late on a busy CI machine (2026-12-27).
+  await p.waitFor("!!document.querySelector('#sheet-layers .mass-legend') && !!document.querySelector('#sheet-layers .legend-mtb .legend li.mtb-trail')", 15000);
   const row = await p.eval("(() => { const e = document.querySelector('#sheet-layers .mass-legend') && document.querySelector('#sheet-layers .legend-mtb .legend li.mtb-trail'); return e ? e.textContent : null; })()");
   check("mtb layer: with it on, the Mass Ride legend has the trail's row in words", !!row && row.startsWith("UnratedBrown ring. Off-road ride types."), JSON.stringify(row));
   // 456: and a row a level, its number and colour in words.

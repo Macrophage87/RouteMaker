@@ -1394,6 +1394,7 @@ export const CATALOG: Readonly<Record<string, string>> = {
   "Several lines: one slice each": "ብዙሓት መስመራት፦ ንነፍሲ ወከፍ ሓደ ክፋል",
   "Elevator, the way in with a bike (street zoom)": "ሊፍት፣ ብብሽክለታ መእተዊ (ቅርበት ጎደና)",
   "Stairs or escalator entrance (closer in)": "መእተዊ ደረጃ ወይ ተንቀሳቓሲ ደረጃ (ዝቐረበ)",
+  "Trolley stop": "መዕረፊ ትራም",
   "Bus stop": "መዕረፊ ኣውቶቡስ",
   "Commuter bus stop (closest zoom)": "መዕረፊ ኮሚውተር ኣውቶቡስ (ዝቐረበ ቅርበት)",
   "Ferry dock": "መዕረፊ ፈሪ",
@@ -2244,6 +2245,8 @@ export const CATALOG: Readonly<Record<string, string>> = {
   "{n} stations": "{n} መደበራት",
   "Get the {service} app": "መተግበሪ {service} ረኸቡ",
   "Closed for the winter": "ንወቕቲ ቁሪ ተዓጽዩ",
+  "Live bike counts": "ቀጥታ ቁጽሪ ብሽክሌታታት",
+  "No live counts, stations only": "ቀጥታ ቁጽሪ የለን፣ መደበራት ጥራይ",
   "See docks": "መደበራት ርኣዩ",
   "{n} bike": "{n} ብሽክሌታ",
   // ---- Barriers on a Cargo or Tandem route (lib/barriers.ts; backlog 2026-11-12 item 12), drafted by Claude ----

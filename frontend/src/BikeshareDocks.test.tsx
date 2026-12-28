@@ -8,7 +8,7 @@ import { BikeshareDocksOverlay } from "./BikeshareDocks.tsx";
 import { stopLayers } from "./app/mapOverlay.ts";
 import { DOCK_CLUSTERS, KNOWN_OPERATORS, SYSTEMS_SOURCE, SYSTEM_LABELS } from "./lib/bikeshareDocks.ts";
 
-const CABI = { operator: "cabi", name: "Capital Bikeshare", lon: -77.07, lat: 38.9, stations: 883, bikes: 6045 };
+const CABI = { operator: "cabi", name: "Capital Bikeshare", lon: -77.07, lat: 38.9, stations: 883, bikes: 6045, counts: "live" };
 
 /** The overlay over a view of about 350 by 780 m; `fixes` moves it 6 m a second, and answers how many times it asked. */
 async function docksOn(t: TestContext, riding: boolean, up = true, zoom = 16) {
@@ -141,7 +141,7 @@ test("a tap on a service's name opens its card, which goes once the docks take o
   try {
     await page.tapName("cabi");
     const text = page.card()?.textContent ?? "";
-    assert.match(text, /Capital Bikeshare.*883 stations · 6,045 bikes.*Get the Capital Bikeshare app.*See docks/);
+    assert.match(text, /Capital Bikeshare.*883 stations · 6,045 bikes.*Live bike counts.*Get the Capital Bikeshare app.*See docks/);
     page.zoomTo(12.5);
     await page.fixes(1);
     assert.equal(page.card(), null);

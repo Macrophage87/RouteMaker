@@ -1394,6 +1394,7 @@ export const CATALOG: Readonly<Record<string, string>> = {
   "Several lines: one slice each": "Nhiều tuyến: mỗi tuyến một lát",
   "Elevator, the way in with a bike (street zoom)": "Thang máy, lối vào cho xe đạp (thu phóng đường phố)",
   "Stairs or escalator entrance (closer in)": "Lối vào bằng cầu thang hoặc thang cuốn (gần hơn)",
+  "Trolley stop": "Trạm xe điện",
   "Bus stop": "Trạm xe buýt",
   "Commuter bus stop (closest zoom)": "Trạm xe buýt đi làm (thu phóng gần nhất)",
   "Ferry dock": "Bến phà",
@@ -2244,6 +2245,8 @@ export const CATALOG: Readonly<Record<string, string>> = {
   "{n} stations": "{n} trạm",
   "Get the {service} app": "Tải ứng dụng {service}",
   "Closed for the winter": "Đóng cửa mùa đông",
+  "Live bike counts": "Số xe đạp trực tiếp",
+  "No live counts, stations only": "Không có số liệu trực tiếp, chỉ có trạm",
   "See docks": "Xem trạm",
   "{n} bike": "{n} xe đạp",
   // ---- Barriers on a Cargo or Tandem route (lib/barriers.ts; backlog 2026-11-12 item 12), drafted by Claude ----

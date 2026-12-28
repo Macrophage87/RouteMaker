@@ -6476,6 +6476,9 @@ class SystemOut(Schema):
     bikes: int | None = Field(
         description="Bikes at its stations that can be taken now; null when unknown."
     )
+    counts: Literal["live", "stale", "none", "out"] = Field(
+        description="Its bike counts: live, old, never published to us, or not to be had now."
+    )
     closed: bool = Field(description="Closed for the winter (its months are our default).")
 
 
@@ -8044,6 +8047,13 @@ class MapStopOut(Schema):
         default=False,
         description="A ferry dock, shown from a station's zooms; no other stop has it.",
     )
+    street: bool = Field(
+        default=False,
+        description=(
+            "A rail stop of lines that stop every few blocks, as a trolley's: the map shows it only"
+            " closer in than a station. No other stop has it."
+        ),
+    )
 
 
 class TransitStopsOut(Schema):
@@ -8094,6 +8104,7 @@ def transit_stops(request, params: Query[TransitStopsIn], response: HttpResponse
                 "rule": stop.rule or None,
                 "commuter": stop.commuter,
                 **({"ferry": True} if stop.ferry else {}),
+                **({"street": True} if stop.street else {}),
             }
             for stop in found
         ],

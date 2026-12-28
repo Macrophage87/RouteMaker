@@ -66,8 +66,8 @@ export const BUDGET_KB = {
   // lib/bikeshareDocks.ts, BikeshareSummary.tsx) took release/v0.53.0 from 968.6 KB (as built here) to 970.0 KB.
   // 972 since 2026-12-27: release/v0.54.0 with the ride types' layers and the ferries measured 971.1 KB as built here;
   // actions drawn as buttons added 0.1 KB.
-  // 973 since 2026-12-27: fewer buttons on the ride screen, with park notices and junction cards that open on a tap,
-  // took release/v0.54.0 from 971.9 KB to 972.3 KB.
+  // 973 since 2026-12-27: release/v0.54.0 was within 0.1 KB of 972; the trolley icon, itself loaded on first use, took it
+  // a few bytes over.
   firstLoad: 973,
   // App's own chunk. 329 since v0.28.0: 323 KB measured with Ride mode on first use (it was 356 before); 362 in v0.27.1.
   // 332 since v0.30.0: the intuitiveness review's Plan changes (#1398) on top of Ride settings, Surface and own ride

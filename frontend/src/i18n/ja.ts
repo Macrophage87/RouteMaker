@@ -1394,6 +1394,7 @@ export const CATALOG: Readonly<Record<string, string>> = {
   "Several lines: one slice each": "複数路線：路線ごとに 1 区画",
   "Elevator, the way in with a bike (street zoom)": "エレベーター、自転車で入れる入口（街路の拡大）",
   "Stairs or escalator entrance (closer in)": "階段・エスカレーターの入口（さらに拡大）",
+  "Trolley stop": "路面電車の停留所",
   "Bus stop": "バス停",
   "Commuter bus stop (closest zoom)": "通勤バス停（最大拡大）",
   "Ferry dock": "フェリー乗り場",
@@ -2244,6 +2245,8 @@ export const CATALOG: Readonly<Record<string, string>> = {
   "{n} stations": "ステーション {n}か所",
   "Get the {service} app": "{service} アプリを入手",
   "Closed for the winter": "冬季休業中",
+  "Live bike counts": "自転車の台数はリアルタイム",
+  "No live counts, stations only": "リアルタイム情報なし、ステーションのみ",
   "See docks": "ドックを見る",
   "{n} bike": "自転車 {n}台",
   // ---- Barriers on a Cargo or Tandem route (lib/barriers.ts; backlog 2026-11-12 item 12), drafted by Claude ----

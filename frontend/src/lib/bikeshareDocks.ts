@@ -37,7 +37,6 @@ import { arc, bikeGlyph, hexToRgb, inPolygon, nearPath, rasterise, signIcon, typ
 import { locale, t, type Language } from "./i18n.ts";
 import { unitsFirstDeep } from "./format.ts";
 import { ASK_TIME_LIMIT_MS, withTimeLimit } from "./api.ts";
-import { appLinks, type AppLinks } from "./dockApp.ts";
 
 export interface DockInfo {
   /** The operator's id (core.api.DockOut); "cabi" where an older server gave none. */
@@ -51,8 +50,6 @@ export interface DockInfo {
   ebikes: number | null;
   docks: number | null;
   closed: boolean;
-  /** https links into the operator's own app, from its feed (lib/dockApp.ts); absent where it gives none. */
-  appLinks?: AppLinks;
 }
 
 export interface FreeBike {
@@ -153,6 +150,8 @@ export interface SystemInfo {
   stations: number;
   /** Null when we have no counts of it. */
   bikes: number | null;
+  /** Its bike counts: live, old, "none" with no live feed, or "out" when they cannot be had now. */
+  counts: string;
   /** Closed for the winter. */
   closed: boolean;
 }
@@ -181,7 +180,7 @@ export function parseSystems(value: unknown): SystemInfo[] | null {
   return (list as Array<Record<string, unknown> | null>).flatMap((s) => {
     const stations = count(s?.stations);
     if (!s || typeof s.operator !== "string" || typeof s.name !== "string" || typeof s.lon !== "number" || typeof s.lat !== "number" || !stations) return [];
-    return [{ operator: s.operator, name: s.name, lon: s.lon, lat: s.lat, stations, bikes: count(s.bikes), closed: s.closed === true }];
+    return [{ operator: s.operator, name: s.name, lon: s.lon, lat: s.lat, stations, bikes: count(s.bikes), counts: String(s.counts), closed: s.closed === true }];
   });
 }
 
@@ -205,7 +204,6 @@ export function parseDocks(value: unknown): DocksAnswer | null {
       ebikes: count(d.ebikes),
       docks: count(d.docks),
       closed: d.closed === true,
-      appLinks: appLinks(d.app_links),
     });
   }
   const free = (body.free_bikes as unknown as Array<Record<string, unknown>>).filter(
