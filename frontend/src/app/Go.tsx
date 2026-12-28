@@ -764,13 +764,7 @@ export function GoSheet({
           )}
         </div>
       )}
-      {routeShown && fallback !== null && (
-        <p className="go-notice notice">
-          <strong>{FALLBACK_MODE}</strong>
-          <br />
-          {fallback}
-        </p>
-      )}
+      {routeShown && fallback !== null && <FallbackNote text={fallback} />}
       {route}
       {!routeShown && (
       <div className="go-where">
@@ -977,6 +971,17 @@ export function GoSheet({
       {notice && (routeShown || !startNotice) && <p className="go-notice notice">{notice}</p>}
       <IosLocationHelp notice={notice} />
     </div>
+  );
+}
+
+/** Above the route for as long as it is the phone's own, in Go and in Plan. */
+export function FallbackNote({ text }: { text: string }) {
+  return (
+    <p className="go-notice notice">
+      <strong>{FALLBACK_MODE}</strong>
+      <br />
+      {text}
+    </p>
   );
 }
 

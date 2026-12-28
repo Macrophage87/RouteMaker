@@ -2183,7 +2183,7 @@ export function RideMode({
       // A route that rides a dirt trail is not the rider on one: that is set as they ride it (onFix, rodeDirt).
       if (found.dirt_closed) dirtClosed.current = true;
       setRoute(found);
-      const wasRough = offlineRoute.current !== null;
+      const wasRough = onRough();
       offlineRoute.current = rough ? found : null;
       if (rough) recheckSoon.current();
       // The ride as it now stands is what a page closed mid-ride resumes (lib/rideResume.ts); never a trip's leg.
@@ -2231,7 +2231,7 @@ export function RideMode({
   // round a big place such as Union Station or Dupont Circle, any entrance), it is the ride's route again from where
   // they are (startReached, onFix). Stephen, 2026-11-06: "Make sure to route from there, because many locations can be
   // quite large ... We shouldn't expect them to go to a specific one."
-  const beforeStart = useRef<{ route: RouteResponse; plan: { points: LonLat[]; loop: boolean }; asked: boolean } | null>(null);
+  const beforeStart = useRef<{ route: RouteResponse; plan: { points: LonLat[]; loop: boolean }; asked: boolean; rough: boolean } | null>(null);
   // What the rider can change on the way there, as it was: changed, the planned route is not put back (startReached).
   const startWith = useRef({ dials, blocked: blockedRef.current, mtbDone: mtbDone.current });
   // The way to the start (lib/rejoin.ts toStartRoute): from here to the start, planned on its own, then the planned
@@ -2264,7 +2264,8 @@ export function RideMode({
         return false;
       }
       const was = plan.current;
-      beforeStart.current = { route: routeRef.current, plan: was, asked };
+      const rough = onRough();
+      beforeStart.current = { route: routeRef.current, plan: was, asked, rough };
       startWith.current = { dials: dialsRef.current, blocked: blockedRef.current, mtbDone: mtbDone.current };
       // The start as a stop of its own, named and numbered 1, so the cue says "Stop 1, Start."; the plan's own pairs after it.
       const first = VIA_MARKS.named([start[0], start[1]], t("Start"));
@@ -2277,6 +2278,8 @@ export function RideMode({
       const model = modelOf(joined, points);
       modelRef.current = model;
       setRoute(joined);
+      // The rest of it is still the phone's own.
+      offlineRoute.current = rough ? joined : null;
       if (!trip && keepLeft) keepLeftRide({ route: joined, points, loop: false, preset, dials: dialsRef.current, fixed: fixedRef.current, replans: rideReplans(loopRide, blockedRef.current, dirtRidden.current, dirtClosed.current, mtbDone.current) }, VIA_MARKS, Date.now());
       otherRef.current = null;
       setOther(null);
@@ -2338,6 +2341,7 @@ export function RideMode({
     announcer.current?.drop();
     modelRef.current = modelOf(back.route, back.plan.points);
     setRoute(back.route);
+    offlineRoute.current = back.rough ? back.route : null;
     if (!trip && keepLeft) keepLeftRide({ route: back.route, points: back.plan.points, loop: back.plan.loop, preset, dials: dialsRef.current, fixed: fixedRef.current, replans: rideReplans(loopRide, blockedRef.current, dirtRidden.current, dirtClosed.current, mtbDone.current) }, VIA_MARKS, Date.now());
     otherRef.current = null;
     setOther(null);

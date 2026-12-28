@@ -332,7 +332,7 @@ import { characterKey, keyFreeAt, planKeyFor, planKeySaid, pointRowAt, readPlanK
 import { RouteSection, SheetTime, startWords, type Status } from "./app/RoutePanel.tsx";
 import { REPORTS_WHERE, openCount, outstandingSaid, report311Log } from "./lib/report311Log.ts";
 import { EditRouteSheet, FoodChips, FoodSheet, GpxSheet, RoutesSheet, LayersSheet, NearestSheet, RideSheet, RideTypeButton, SettingsSheet, SuggestSheet, type SheetNav } from "./app/Sheets.tsx";
-import { GoAddStop, GoRouteCard, GoSheet, GoTopBar, LocateButton, ModeSwitch, PlanMapChips, SheetHandle, type GoSheetSize } from "./app/Go.tsx";
+import { FallbackNote, GoAddStop, GoRouteCard, GoSheet, GoTopBar, LocateButton, ModeSwitch, PlanMapChips, SheetHandle, type GoSheetSize } from "./app/Go.tsx";
 import { useSharedLaunch } from "./app/sharedLaunch.ts";
 import { NearestFinder } from "./lib/nearestFinder.ts";
 // Bikeshare's stations, in a fold of their own: on first use (the first-load budget).
@@ -1626,9 +1626,10 @@ export function App() {
   const phoneAsk = useRef<StoodInFor | null>(null);
   // The planner's answer to that plan, come late or asked for quietly: used, not asked for once more.
   const lateAnswer = useRef<{ body: string; result: RouteResult } | null>(null);
+  const planEditedNow = useRef(false);
   const takeLate = (stood: StoodInFor | null, result: RouteResult) => {
-    // Only for the plan it answers, still stood in for on Go's screen.
-    if (!stood || phoneAsk.current !== stood || modeRef.current !== "go" || shownNow.current.riding) return;
+    // Only for the plan it answers, still stood in for, and not edited since in Plan.
+    if (!stood || phoneAsk.current !== stood || planEditedNow.current || shownNow.current.riding) return;
     lateAnswer.current = { body: stood.body, result };
     sendNow.current = true;
     setRouteAsk((n) => n + 1);
@@ -1894,6 +1895,9 @@ export function App() {
         } else {
           setRoute(null);
           setStatus({ kind: "error", error: result.error });
+          const was = keptNotice.current;
+          keptNotice.current = null;
+          if (was) setNotice((n) => (n === was ? null : n));
         }
       },
       // Go's first route (v0.7.0, "Faster routing"): its full plan is asked for once it is shown.
@@ -2582,11 +2586,13 @@ export function App() {
   }, [appStatus.offline, offlineKept]);
   // A fallback route on screen (lib/offlinePlan.ts): the planner is checked quietly (watchPlanner);
   // once it plans again, the plan is asked for again and the server's route replaces it.
-  // Not during a ride (RideMode plans its route again as the signal returns), and the kept map is let go once no
+  // In Plan too, till the plan is edited. Not during a ride (RideMode plans its route again as the signal returns), and the kept map is let go once no
   // fallback route is shown.
   // A kept route standing in is replaced the same way.
-  const phoneRouteShown = route?.offline === true && !riding && mode === "go";
-  const standInShown = route !== null && (stoodIn || phoneRouteShown) && !riding && mode === "go";
+  const noticeShown = route?.offline === true && notice === offlineLib?.FALLBACK_ROUTE_NOTICE ? null : notice;
+  const phoneRouteShown = route?.offline === true && !riding;
+  planEditedNow.current = planEdited;
+  const standInShown = route !== null && (stoodIn || phoneRouteShown) && !riding && !planEdited ? route : null;
   useEffect(() => {
     if (!phoneRouteShown) offlineLib?.releaseOfflinePack();
   }, [phoneRouteShown]);
@@ -2594,6 +2600,7 @@ export function App() {
     if (!standInShown) return;
     let live = true;
     let stop: (() => void) | undefined;
+    const mine = phoneAsk.current;
     void loadOfflinePlan().then(
       (m) => {
         if (!live) return;
@@ -2608,8 +2615,7 @@ export function App() {
     return () => {
       live = false;
       stop?.();
-      phoneAsk.current?.stop?.();
-      phoneAsk.current = null;
+      mine?.stop?.();
     };
   }, [standInShown]);
   // Bumped when a route is kept, so Settings' list reads the store again.
@@ -8040,7 +8046,7 @@ export function App() {
         toggleExact: mode === "plan" ? toggleExact : undefined, fronted, pointWarnings, removeRefs, preset, stationChoice, chooseStation,
         federalPlanner,
         card: cardFolds ? (cardOpen === "points" ? "open" : "folded") : null, reverseButton, reverse, reverseHint, orderShown, bestOrder, orderFocused, ordering, historyHere: !narrow && !planFirst,
-        undo, can, redo, coverageShown, toggleAccessMode, announce, notice, noticeLive: mode !== "go", plan: mode === "plan", tips, setTips, tipsId,
+        undo, can, redo, coverageShown, toggleAccessMode, announce, notice: noticeShown, noticeLive: mode !== "go", plan: mode === "plan", tips, setTips, tipsId,
         // Enter in the empty Add a stop box routes (intuitiveness review, 2026-11-21); with nothing to route, says why.
         onEnterRoute:
           mode === "plan" && planFirst
@@ -9270,6 +9276,7 @@ export function App() {
         )}
         <div id="panel-body" className="panel-body" hidden={!panelOpen}>
           <AppStatusBar status={appStatus} offline={offlineLine({ offline: appStatus.offline && !shown?.phone_plan, routeShown: shown !== null, errorSaysIt: offlineError })} server={serverLine} />
+          {phoneRouteShown && !goMode && view === "planner" && <FallbackNote text={offlineLib?.OFFLINE_ROUTE_SAID ?? ""} />}
           {packOutOfDate && view === "planner" && !onBike && <RegionPackNotice />}
           {homeAsk && (
             <section className="home-offer" aria-labelledby="home-offer-heading">
@@ -9330,7 +9337,7 @@ export function App() {
                     onRoam: points.length === 0 && !isMassRide(preset) ? startRoam : null,
                   }}
                   rides={goRides}
-                  notice={phoneRouteShown && notice === offlineLib?.FALLBACK_ROUTE_NOTICE ? null : notice}
+                  notice={noticeShown}
                   fallback={phoneRouteShown ? (offlineLib?.OFFLINE_ROUTE_SAID ?? "") : null}
                   route={goRouteShown ? routeSection : null}
                   onUndo={goUndo}

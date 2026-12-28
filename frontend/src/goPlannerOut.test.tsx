@@ -3,6 +3,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { gzipSync } from "node:zlib";
 import { act } from "react";
+import { click } from "./testSupport/render.ts";
 import { openApp, plannedRoute, type Page } from "./testSupport/openApp.ts";
 import { madeNetwork } from "./testSupport/squareMaps.ts";
 
@@ -128,4 +129,20 @@ test("a quiet answer for the plan before is never shown for the one asked since"
   await act(async () => answerFirst());
   await page.wait(500);
   assert.ok(offlineShown(page), "still the second plan's own route");
+});
+
+test("Plan names Fallback mode too, and back in Go the planner is still asked again", async () => {
+  const { page, now } = await go(() => new Response("{}", { status: 502 }), healthy);
+  await page.until(() => offlineShown(page));
+  const mode = async (name: string) => {
+    await click([...page.container.querySelectorAll("button")].find((b) => b.textContent?.trim() === name) as HTMLElement);
+    await page.wait(200);
+  };
+  await mode("Plan");
+  assert.ok(offlineShown(page), "in Plan");
+  await mode("Go");
+  assert.ok(offlineShown(page), "in Go");
+  now.route = ok;
+  await act(async () => void window.dispatchEvent(new Event("online")));
+  await page.until(() => page.all("button", "Start ride")[0] && !offlineShown(page));
 });
