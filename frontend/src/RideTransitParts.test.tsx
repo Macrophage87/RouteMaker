@@ -658,3 +658,22 @@ test("on the way to a timed train, its line and time are on the card from the st
     }
   }
 });
+
+test("bike racks are offered where the bike ride ends the trip, not at a station with a train to take or a walk after it", async () => {
+  const racks = async () => [400, 500].map((m) => ({ id: `r${m}`, lon: at(m)[0], lat: at(m)[1] }));
+  const [ride, train] = CHANGE.transit!.steps;
+  // Its train followed stop by stop; and one with no stops to follow, the ride after it for a press.
+  const unfollowed = { ...train, stops: undefined, coordinates: [at(400), at(4400)] } as unknown as TransitStep;
+  const on = step("ride", "Ride 5 min to your destination.", { coordinates: [at(4400), at(4400, 2000)] });
+  const plain = { ...tripRoute("bike-transit", at(0), at(400), []), preset: "default", transit: undefined } as unknown as RouteResponse;
+  for (const [route, offered] of [[plain, true], [CHANGE, false], [tripRoute("bike-transit", at(0), at(400), [ride, train, on]), false], [tripRoute("bike-transit", at(0), at(400), [ride, unfollowed, on]), false]] as const) {
+    const r = await rideTrip(route, offered ? [at(0), at(400)] : [at(0), at(4400, 2000)], null, { racks, onRideRest: async () => null });
+    try {
+      for (const m of [0, 100, 200, 300, 390, 400]) await r.fix(at(m));
+      assert.equal(/Rack full\? Next one/.test(r.screen.text()), offered, r.screen.text());
+    } finally {
+      r.done();
+      await r.screen.unmount();
+    }
+  }
+});

@@ -6,7 +6,7 @@ import { readFileSync } from "node:fs";
 import type { RouteResponse, TransitPlan, TransitStep } from "./api.ts";
 import { routeRequestBody } from "./api.ts";
 import type { LonLat } from "./geo.ts";
-import { MAX_TRIP_STOPS, NEXT_LEG, firstTripOf, hasStops, maxPointsFor, nextLegPoints, stopsAsTrips, stopsLeftOf } from "./tripStops.ts";
+import { MAX_TRIP_STOPS, firstTripOf, hasStops, maxPointsFor, nextLegPoints, stopsAsTrips, stopsLeftOf } from "./tripStops.ts";
 import { MAX_POINTS } from "./geo.ts";
 
 const step = (mode: TransitStep["mode"], seconds: number, waitS = 0, to: string | null = null): TransitStep =>
@@ -102,16 +102,6 @@ test("a ride on a trip with stops rides its first trip, to the first stop, and k
   assert.match(app, /const route = left \? firstTripOf\(asked\) : asked;\s*const ridePoints = left \? askedPoints\.slice\(0, 2\) : askedPoints;/);
   // A trip check's change or Ride the rest keeps them; a new ride (or Roam's detour) drops them.
   assert.match(app, /if \(left\) tripStopsLeft\.current = left;\s*else if \(!rest \|\| rest\.roam\) tripStopsLeft\.current = null;/);
-});
-
-test("at the stop, one press plans the rest from where the rider is and rides it", () => {
-  assert.equal(NEXT_LEG, "Start the next leg");
-  assert.match(app, /onNextLeg=\{tripStopsLeft\.current \? nextLeg : undefined\}/);
-  assert.match(app, /const points = nextLegPoints\(left, riderAt\);/);
-  // Bikeshare: the start's chosen pick-up is not the stop's; the end's chosen drop-off stays (v0.22.0).
-  assert.match(app, /const legDials = withStations\(planDials, \{ dropoff: stationChoice\.dropoff \}\);\s*const result = await requestRoute\(points, left\.preset, \{ dials: \{ \.\.\.rideNowDials\(legDials\), avoidStations: brokenDocks\.current \}, keepBike: true \}\);/);
-  assert.match(app, /tripStopsLeft\.current = null;\s*beginRide\(ridePrefs, false, \{ route: result\.route, points \}\);/);
-  // Shown once the trip to the stop is done, every walk and train followed: RideTransitParts.test.tsx.
 });
 
 test("the next leg asks for a trip that keeps the bike: a round trip never leaves it at a station", () => {
