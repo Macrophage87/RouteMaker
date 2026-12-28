@@ -5875,8 +5875,8 @@ def faster_way_for(
     (`refine.much_faster`; Stephen, 2026-12-27): Everyday, where the calm search or a wait
     weight does not already rank them, and not on a plan for ice, which has its own rule, or
     one whose rider moved the hills slider off its start or the middle, which has weighed
-    them for its climbing. Nor where the rider `asked` for paved ways or fewer turns: the
-    rule weighs neither."""
+    them for its climbing. Nor where the rider `asked` for paved ways, or fewer or gentler
+    turns: the rule weighs none of them."""
     return (
         preset_name == "default"
         and presets.calm_rate_for(stress_dial) <= 0
@@ -12051,7 +12051,7 @@ def _plan(
         hills_dial,
         presets.wait_weight_for(preset_name, dials.wait_weight),
         ice_ride,
-        asked=dials.paved or avoid_gravel or dials.fewer_turns,
+        asked=dials.paved or dials.fewer_turns or (dials.sharp_turn_weight or 0) > 1,
     )
     refine_context = refine.Context(
         walkers_daytime=walkers_daytime,

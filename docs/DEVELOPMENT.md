@@ -3348,8 +3348,8 @@ of the slider every alternative that passes the guards also joins the routes the
 rider is offered (`candidates`).
 
 Everyday at 80 or below, with the hills slider at its start (6%) or the middle and no
-"All paved", "Avoid gravel" or "Fewer turns", asks too (`Context.faster_way`; the owner,
-2026-12-27: "Yes, build and measure it"), but only to take a much faster way
+"All paved", "Fewer turns" or raised "Sharp turns", asks too (`Context.faster_way`; the
+owner, 2026-12-27: "Yes, build and measure it"), but only to take a much faster way
 (`refine.much_faster`: 5 minutes and 10% saved, at most 400 m more LTS 3, no more LTS 4,
 unrated way or red junctions, added steepness (`Analysis.steep_s`) off the time saved,
 as much LTS 1), which the Traffic-wins guard does not refuse. The router's cost leaves

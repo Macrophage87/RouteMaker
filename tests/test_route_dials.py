@@ -3239,8 +3239,9 @@ class TestRoadBike:
             ({"hills": 0}, True),
             ({"hills": -60}, False),
             ({"paved": True}, False),
-            ({"avoid_gravel": True}, False),
             ({"fewer_turns": True}, False),
+            ({"sharp_turn_weight": 1}, True),
+            ({"sharp_turn_weight": 5}, False),
         ],
     )
     def test_everyday_looks_for_a_much_faster_way_unless_the_rider_asked_otherwise(
