@@ -78,6 +78,16 @@ def test_the_kept_junction_model_finds_a_highway_hard_to_cross() -> None:
     assert left[0][0] > left[0][1]
 
 
+def test_the_junction_facts_say_who_must_stop_and_how_many_lanes_there_are() -> None:
+    before = rating_model.features.junction(junction())
+    item = junction()
+    item["legs"][0]["arms"][0]["approach_tags"] = {"highway": "stop"}
+    after = rating_model.features.junction(item)
+    assert len(before) == len(after) == 86
+    changed = [i for i, (a, b) in enumerate(zip(before, after, strict=True)) if a != b and a == a]
+    assert changed == [72]
+
+
 def test_a_missing_count_or_speed_is_filled_from_the_local_records_and_never_overwritten() -> None:
     records = [{"count_per_day": 900, "one_direction": True}, {"speed_mph": 35}]
     filled = features.with_local_records(street(agency_records=records))
@@ -89,7 +99,7 @@ def test_a_missing_count_or_speed_is_filled_from_the_local_records_and_never_ove
 def test_a_missing_fact_is_nan_not_zero() -> None:
     row = features.street(street())
     assert np.isnan(row[3]) and row[4] == 25  # no recorded speed, a legal default
-    assert len(features.junction(junction())) == 66 and len(row) == 45
+    assert len(features.junction(junction())) == 86 and len(row) == 45
 
 
 def write(path: Path, rows: list[dict]) -> str:
