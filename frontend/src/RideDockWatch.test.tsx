@@ -189,8 +189,8 @@ test("riding to a drop-off dock that fills: said and shown once, and the bike le
     const from = along(900);
     for (let i = 1; i <= 12; i += 1) await r.fix([from[0] + ((end[0] - from[0]) * i) / 12, from[1] + ((end[1] - from[1]) * i) / 12], 70);
     await r.until(() => /Dock at 3rd & H St NE\./.test(r.screen.text()));
-    assert.match(r.screen.text(), /Dock at 3rd & H St NE\./);
-    assert.doesNotMatch(r.screen.text(), /Dock at Union Station/);
+    for (let north = 0; north <= 100; north += 20) await r.fix(along(1300, north), 0);
+    assert.doesNotMatch(r.screen.text(), /Dock at/, "walking on");
     const toast = r.screen.container.querySelector(".ride-toast")?.textContent ?? "";
     const said = r.screen.all("status").map((s) => s.textContent).join(" ");
     for (const where of [toast, said]) assert.equal((where.match(/No free slots at Union Station now\./g) ?? []).length <= 1, true, "told once");
@@ -224,8 +224,7 @@ test("the drop-off dock fills with the routers down: the ride to the next dock a
     for (let m = 0; m <= 900; m += 30) await r.fix(along(m), 90);
     full = true;
     await r.until(() => /Riding to 3rd & H St NE/.test(r.screen.text()));
-    for (let m = 930; m <= 1300; m += 30) await r.fix(along(m), 90);
-    for (let north = 0; north <= 100; north += 20) await r.fix(along(1300, north), 0);
+    for (let m = 930; m <= 1290; m += 30) await r.fix(along(m), 90);
     await r.until(() => /Dock at 3rd & H St NE\./.test(r.screen.text()));
     assert.match(r.screen.text(), /Dock at 3rd & H St NE\./);
     assert.doesNotMatch(r.screen.text(), /Dock at Union Station/);

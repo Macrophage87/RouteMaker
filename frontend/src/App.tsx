@@ -757,6 +757,8 @@ export function App() {
   // A kept fallback map out of date and not updated by itself (on mobile data, or an iPhone): Go and Plan ask.
   const [packOutOfDate, setPackOutOfDate] = useState(false);
   useEffect(() => {
+    // A simulated ride's clock runs ahead: a download under way in the planner's own window would look given up.
+    if (simNow()) return;
     let live = true;
     let stop: (() => void) | undefined;
     let stopOffer: (() => void) | undefined;

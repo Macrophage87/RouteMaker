@@ -111,7 +111,7 @@ function missedStop(parts: readonly OnwardPart[], state: OnwardState, fix: RideF
   if (haversineM(fix.point, stop.point) <= MISSED_M + outByM) return null;
   const past = beyondLeg(ridden.leg, fix.point);
   if (!past && (!part || outByM > 0)) return null;
-  if (!part && outByM === 0 && !wentBy && !carriedAt(PAST_STOP_SPEED_MS)) return null;
+  if (!part && (outByM === 0 || ridden.leg.bus || ridden.leg.ferry) && !wentBy && !carriedAt(PAST_STOP_SPEED_MS)) return null;
   if (leg && (riding ? !offLeg(leg, fix.point, outByM) : onTheNext(leg, fix.point, outByM))) return null;
   if (part?.kind === "walk" && ((snap(part.model, fix.point)?.offM ?? Infinity) <= MISSED_M + outByM || onNextLeg(part, parts[state.index + 1], fix.point))) return null;
   return { index, name: stop.name, past };

@@ -158,7 +158,7 @@ export function offTrainStep(state: OffTrain, fix: RideFix, near: boolean, { mos
   const halt = passed && still && slowS >= Math.max(HALT_MS / 1000, fix.accuracyM / 2) ? by : undefined;
   const overS = run ? (fix.at - run.from.at) / 1000 : 0;
   const fast = sure && (fix.speedMs ?? (overS > 0 ? (haversineM(run!.from.point, fix.point) - fix.accuracyM / 4) / overS : 0)) > TRAIN_SPEED_MS;
-  const halted = state.halted === "at" ? "at" : (halt ?? state.halted ?? (passed && by === "at" && fast ? "no" : undefined));
+  const halted = state.halted === "at" ? "at" : (halt ?? state.halted ?? (passed && past && fast ? "no" : undefined));
   const start = (since = fix.at): OffTrain => ({ off: false, slow, halted, passed, run: near ? { from: here, since, last: fix.at, forMs, sure: sure ? 1 : 0, sureSince: sure ? since : null } : null });
   // The count is from the halt there, not from the bus slowing for it, or held at a light before it.
   if (halt === "at" && state.halted !== "at") return start(slow.at);
