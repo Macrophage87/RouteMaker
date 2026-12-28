@@ -1,5 +1,5 @@
 /**
- * Keeping a route for offline (WEB-NAV-plan.md section 8 "Fallback route", phase P3; OWNER-DECISIONS
+ * Keeping a route for offline (WEB-NAV-plan.md section 8 "Offline route", phase P3; OWNER-DECISIONS
  * 465a): the plan and the API's answer into IndexedDB, and the map along it, fetched with the ride
  * corridor's own walk and pacing (corridor.ts `prefetchCorridor`: one request at a time, the stress
  * tiles through the protocol's queue and backoff, 250 ms apart, at most MAX_JOBS tiles and MAX_BYTES).

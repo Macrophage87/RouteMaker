@@ -1222,7 +1222,7 @@ export interface RouteResponse {
    */
   provisional?: boolean;
   /**
-   * Planned on the phone with no signal (lib/offlinePlan.ts), never by the API: Go shows it as an "Fallback route" and
+   * Planned on the phone with no signal (lib/offlinePlan.ts), never by the API: Go shows it as "Fallback mode" and
    * asks the planner again once there is a signal; a ride on it is planned again on the server as the signal returns.
    */
   offline?: boolean;

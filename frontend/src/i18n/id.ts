@@ -182,7 +182,7 @@ export const CATALOG: Readonly<Record<string, string>> = {
   "Back on the planned route.": "Kembali ke rute yang direncanakan.",
   "No route found ahead. Make a U-turn.": "Tidak ada rute di depan. Putar balik.",
   "No connection: the planned route is still shown.": "Tidak ada koneksi: rute yang direncanakan tetap ditampilkan.",
-  "A rough way back to your route, found offline.": "Jalan kembali perkiraan ke rute Anda ditemukan secara offline.",
+  "Fallback mode: a rough way back to your route.": "Mode cadangan: jalan kembali perkiraan ke rute Anda.",
   "No new route found. The planned route is still shown.": "Tidak ada rute baru. Rute yang direncanakan tetap ditampilkan.",
   "No new route found. Go back to the planned route.": "Tidak ada rute baru. Kembali ke rute yang direncanakan.",
   "New route found. It rejoins your route ahead.": "Rute baru ditemukan. Rute ini bergabung kembali dengan rute Anda di depan.",
@@ -2484,7 +2484,11 @@ export const CATALOG: Readonly<Record<string, string>> = {
   "Send link": "Kirim tautan",
   "The new route is still being planned. Try again once it shows.": "Rute baru masih direncanakan. Coba lagi setelah muncul.",
   "Press Update route first: the route shown is from before your change.": "Tekan «Perbarui rute» dulu: rute yang ditampilkan adalah rute sebelum perubahan Anda.",
-  "Fallback route, planned on this phone without closures or traffic lights.": "Rute cadangan, direncanakan di ponsel ini. Rute ini tidak tahu penutupan jalan atau lampu lalu lintas.",
+  "Planned on this phone, without closures or traffic lights. Checking every few minutes to switch back.": "Direncanakan di ponsel ini, tanpa penutupan jalan atau lampu lalu lintas. Diperiksa setiap beberapa menit untuk kembali normal.",
+  // Fallback mode on and off (2026-12-28; needs a native check).
+  "Fallback mode": "Mode cadangan",
+  "Fallback mode.": "Mode cadangan.",
+  "Fallback mode is off.": "Mode cadangan selesai.",
   // ---- Ride weather (WeatherSheet.tsx, WeatherLead.tsx, lib/rideWeather.ts, lib/weatherCard.ts) ----
   "here": "di sini",
   "{from} to {to}": "{from} sampai {to}",
@@ -3012,7 +3016,7 @@ export const CATALOG: Readonly<Record<string, string>> = {
   "This phone can't tell when it is on Wi-Fi, so you are asked first.": "Ponsel ini tidak tahu kapan memakai Wi-Fi, jadi Anda ditanya dulu.",
   "Keep up to": "Simpan hingga",
   "Download areas, long routes, or maps along your rides.": "Unduh area, rute panjang, atau peta di sepanjang perjalanan Anda.",
-  "When the network or our server fails, they find the way back to your route and plan new ones.": "Saat jaringan atau server kami bermasalah, peta ini menemukan jalan kembali ke rute Anda dan merencanakan rute baru.",
+  "If the network or our server fails, they find your way back and plan new routes.": "Saat jaringan atau server kami bermasalah, peta ini menemukan jalan kembali ke rute Anda dan merencanakan rute baru.",
   "They update when the map does.": "Peta ini diperbarui saat petanya berubah.",
   // Layers' map views (lib/mapViews.ts, 2026-12-26).
   "Show on the map": "Tampilkan di peta",

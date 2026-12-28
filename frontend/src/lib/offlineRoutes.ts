@@ -1,5 +1,5 @@
 /**
- * Routes kept for offline (WEB-NAV-plan.md section 8 "Fallback route", phase P3; OWNER-DECISIONS
+ * Routes kept for offline (WEB-NAV-plan.md section 8 "Offline route", phase P3; OWNER-DECISIONS
  * 465a): the pure part. The browser's side (IndexedDB, Cache Storage) is lib/offlineRouteStore.ts.
  *
  * What a kept route is: the plan (the link's fragment, which reopens it), the API's answer for it, and

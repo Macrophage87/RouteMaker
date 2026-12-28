@@ -182,7 +182,7 @@ export const CATALOG: Readonly<Record<string, string>> = {
   "Back on the planned route.": "กลับมาบนเส้นทางที่วางแผนไว้แล้ว",
   "No route found ahead. Make a U-turn.": "ไม่พบเส้นทางข้างหน้า กลับรถ",
   "No connection: the planned route is still shown.": "ไม่มีการเชื่อมต่อ ยังแสดงเส้นทางที่วางแผนไว้",
-  "A rough way back to your route, found offline.": "พบทางกลับสู่เส้นทางของคุณแบบคร่าว ๆ แบบออฟไลน์",
+  "Fallback mode: a rough way back to your route.": "โหมดสำรอง: ทางกลับสู่เส้นทางของคุณแบบคร่าว ๆ",
   "No new route found. The planned route is still shown.": "ไม่พบเส้นทางใหม่ ยังแสดงเส้นทางที่วางแผนไว้",
   "No new route found. Go back to the planned route.": "ไม่พบเส้นทางใหม่ กลับไปยังเส้นทางที่วางแผนไว้",
   "New route found. It rejoins your route ahead.": "พบเส้นทางใหม่ ซึ่งจะกลับมาบรรจบเส้นทางของคุณข้างหน้า",
@@ -2484,7 +2484,11 @@ export const CATALOG: Readonly<Record<string, string>> = {
   "Send link": "ส่งลิงก์",
   "The new route is still being planned. Try again once it shows.": "ยังวางแผนเส้นทางใหม่อยู่ ลองอีกครั้งเมื่อเส้นทางแสดงขึ้น",
   "Press Update route first: the route shown is from before your change.": "กด «อัปเดตเส้นทาง» ก่อน เส้นทางที่แสดงเป็นของก่อนที่คุณจะเปลี่ยน",
-  "Fallback route, planned on this phone without closures or traffic lights.": "เส้นทางสำรอง วางแผนบนโทรศัพท์เครื่องนี้ ไม่รู้เรื่องถนนปิดหรือไฟจราจร",
+  "Planned on this phone, without closures or traffic lights. Checking every few minutes to switch back.": "วางแผนบนโทรศัพท์เครื่องนี้ โดยไม่มีข้อมูลถนนปิดหรือไฟจราจร ตรวจสอบทุกสองสามนาทีเพื่อกลับสู่โหมดปกติ",
+  // Fallback mode on and off (2026-12-28; needs a native check).
+  "Fallback mode": "โหมดสำรอง",
+  "Fallback mode.": "โหมดสำรอง",
+  "Fallback mode is off.": "โหมดสำรองสิ้นสุดแล้ว",
   // ---- Ride weather (WeatherSheet.tsx, WeatherLead.tsx, lib/rideWeather.ts, lib/weatherCard.ts) ----
   "here": "ที่นี่",
   "{from} to {to}": "{from} ถึง {to}",
@@ -3012,7 +3016,7 @@ export const CATALOG: Readonly<Record<string, string>> = {
   "This phone can't tell when it is on Wi-Fi, so you are asked first.": "โทรศัพท์นี้ไม่รู้ว่ากำลังใช้ Wi-Fi อยู่หรือไม่ จึงจะถามคุณก่อน",
   "Keep up to": "เก็บได้สูงสุด",
   "Download areas, long routes, or maps along your rides.": "ดาวน์โหลดพื้นที่ เส้นทางระยะไกล หรือแผนที่ตามเส้นทางปั่นของคุณ",
-  "When the network or our server fails, they find the way back to your route and plan new ones.": "เมื่อเครือข่ายหรือเซิร์ฟเวอร์ของเราใช้ไม่ได้ แผนที่จะหาทางกลับสู่เส้นทางของคุณและวางแผนเส้นทางใหม่",
+  "If the network or our server fails, they find your way back and plan new routes.": "เมื่อเครือข่ายหรือเซิร์ฟเวอร์ของเราใช้ไม่ได้ แผนที่จะหาทางกลับสู่เส้นทางของคุณและวางแผนเส้นทางใหม่",
   "They update when the map does.": "แผนที่เหล่านี้อัปเดตเมื่อแผนที่เปลี่ยน",
   // Layers' map views (lib/mapViews.ts, 2026-12-26).
   "Show on the map": "แสดงบนแผนที่",

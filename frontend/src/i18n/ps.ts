@@ -182,7 +182,7 @@ export const CATALOG: Readonly<Record<string, string>> = {
   "Back on the planned route.": "پلان شوې لارې ته بېرته راغلئ.",
   "No route found ahead. Make a U-turn.": "مخکې لاره ونه موندل شوه. بېرته وګرځئ.",
   "No connection: the planned route is still shown.": "اتصال نشته: پلان شوې لاره لا هم ښودل کېږي.",
-  "A rough way back to your route, found offline.": "ستاسو لارې ته د بېرته تګ یوه اټکلي لاره پرته له انټرنېټه وموندل شوه.",
+  "Fallback mode: a rough way back to your route.": "احتیاطي حالت: ستاسو لارې ته د بېرته تګ یوه اټکلي لاره.",
   "No new route found. The planned route is still shown.": "نوې لاره ونه موندل شوه. پلان شوې لاره لا هم ښودل کېږي.",
   "No new route found. Go back to the planned route.": "نوې لاره ونه موندل شوه. پلان شوې لارې ته بېرته لاړ شئ.",
   "New route found. It rejoins your route ahead.": "نوې لاره وموندل شوه. مخکې بیا ستاسو له لارې سره یو ځای کېږي.",
@@ -2484,7 +2484,11 @@ export const CATALOG: Readonly<Record<string, string>> = {
   "Send link": "لینک ولېږئ",
   "The new route is still being planned. Try again once it shows.": "نوې لاره لا هم پلان کېږي. کله چې ښکاره شي بیا هڅه وکړئ.",
   "Press Update route first: the route shown is from before your change.": "لومړی «لار تازه کړئ» کېکاږئ: ښودل شوې لار ستاسو له بدلون مخکې ده.",
-  "Fallback route, planned on this phone without closures or traffic lights.": "احتیاطي لاره، په دې تلیفون پلان شوې. د تړل شویو لارو یا ترافیکي څراغونو خبر نه لري.",
+  "Planned on this phone, without closures or traffic lights. Checking every few minutes to switch back.": "په دې تلیفون پلان شوې، پرته له تړل شویو لارو یا ترافیکي څراغونو. د عادي حالت د بېرته راتلو لپاره هرې څو دقیقې کتل کېږي.",
+  // Fallback mode on and off (2026-12-28; needs a native check).
+  "Fallback mode": "احتیاطي حالت",
+  "Fallback mode.": "احتیاطي حالت.",
+  "Fallback mode is off.": "احتیاطي حالت پای ته ورسېد.",
   // ---- Ride weather (WeatherSheet.tsx, WeatherLead.tsx, lib/rideWeather.ts, lib/weatherCard.ts) ----
   "here": "دلته",
   "{from} to {to}": "له {from} تر {to}",
@@ -3012,7 +3016,7 @@ export const CATALOG: Readonly<Record<string, string>> = {
   "This phone can't tell when it is on Wi-Fi, so you are asked first.": "دا تلیفون نه پوهېږي چې کله په Wi-Fi کې دی، نو لومړی له تاسو پوښتل کېږي.",
   "Keep up to": "تر دې پورې وساتئ",
   "Download areas, long routes, or maps along your rides.": "سیمې، اوږدې لارې یا ستاسو د سفرونو په اوږدو کې نقشې ښکته کړئ.",
-  "When the network or our server fails, they find the way back to your route and plan new ones.": "کله چې شبکه یا زموږ سرور کار ونه کړي، دوی ستاسو لارې ته د ستنېدو لار مومي او نوې لارې پلانوي.",
+  "If the network or our server fails, they find your way back and plan new routes.": "کله چې شبکه یا زموږ سرور کار ونه کړي، دوی ستاسو لارې ته د ستنېدو لار مومي او نوې لارې پلانوي.",
   "They update when the map does.": "کله چې نقشه تازه شي، دوی هم تازه کېږي.",
   // Layers' map views (lib/mapViews.ts, 2026-12-26).
   "Show on the map": "په نقشه کې ښودل",

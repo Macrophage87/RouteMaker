@@ -7,6 +7,7 @@
  *
  * Plan keeps the full panel; its map has Eat, Water and Places to see chips (PlanMapChips), where Go has place chips.
  */
+import { FALLBACK_MODE } from "../lib/navigate.ts";
 import { SHEET_TITLES } from "../lib/sidebar.ts";
 import { useEffect, useId, useLayoutEffect, useRef, useState, type CSSProperties, type MouseEvent, type ReactNode } from "react";
 import { Icon } from "../Icon.tsx";
@@ -609,7 +610,7 @@ export function GoSheet({
   places,
   rides,
   notice,
-  noticeFirst = false,
+  fallback = null,
   route,
   startLine,
   startMissing,
@@ -639,8 +640,8 @@ export function GoSheet({
   /** The ride type button (app/Sheets.tsx RideTypeButton), before there is a route; with one, the route holds them. */
   rides: ReactNode;
   notice: string | null;
-  /** The notice says what the route itself is (a Fallback route planned on the phone): shown above it, not under the ride types. */
-  noticeFirst?: boolean;
+  /** The route is the phone's own (lib/offlinePlan.ts): said above it for as long as it is so. */
+  fallback?: string | null;
   /** The Route section, Go's variant, or null before there are points. */
   route: ReactNode;
   /** Go's start line ("Start: your current location"; lib/appMode.ts goStartLine). */
@@ -763,7 +764,13 @@ export function GoSheet({
           )}
         </div>
       )}
-      {routeShown && noticeFirst && notice && <p className="go-notice notice">{notice}</p>}
+      {routeShown && fallback !== null && (
+        <p className="go-notice notice">
+          <strong>{FALLBACK_MODE}</strong>
+          <br />
+          {fallback}
+        </p>
+      )}
       {route}
       {!routeShown && (
       <div className="go-where">
@@ -967,7 +974,7 @@ export function GoSheet({
       )}
       {/* With a route, the ride types are in it, under the route card (edit-route redesign, Stephen 2026-10-18). */}
       {/* Said by the app's own region (Go has no Points section's status line; App noticeSaidElsewhere). */}
-      {notice && !(routeShown ? noticeFirst : startNotice) && <p className="go-notice notice">{notice}</p>}
+      {notice && (routeShown || !startNotice) && <p className="go-notice notice">{notice}</p>}
       <IosLocationHelp notice={notice} />
     </div>
   );

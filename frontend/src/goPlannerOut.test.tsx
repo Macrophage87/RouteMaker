@@ -17,7 +17,7 @@ const later = (request: { result?: unknown; onsuccess?: () => void }) => (setImm
 const db = { transaction: () => ({ objectStore: () => ({ get: () => later({ result: bytes }), put: () => later({}), getAll: () => later({ result: [] }), getAllKeys: () => later({ result: [] }) }) }), close: () => {}, objectStoreNames: { contains: () => true } };
 Object.defineProperty(globalThis, "indexedDB", { configurable: true, value: { open: () => later({ result: db }) } });
 
-const OFFLINE = /Fallback route, planned on this phone without closures or traffic lights\./;
+const OFFLINE = /^Fallback mode$/;
 /** Whether the line is on the page, not only the last one said (the app's live region keeps that). */
 const offlineShown = (p: Page) => [...p.container.querySelectorAll("*")].some((el) => !el.children.length && !el.parentElement?.matches(".app") && OFFLINE.test(el.textContent ?? ""));
 const page = (status: number) => () => new Response("<html>Sign in</html>", { status });
@@ -82,6 +82,7 @@ test("the planner's own route comes back only once it plans again, quietly till 
   now.route = ok;
   await back();
   await page.until(() => page.all("button", "Start ride")[0] && !offlineShown(page));
+  assert.match(page.text(), /Fallback mode is off\./);
 });
 
 test("a crowded network: the phone's route once a check does not get through, and the planner's, come late, replaces it unasked", async () => {
@@ -93,4 +94,38 @@ test("a crowded network: the phone's route once a check does not get through, an
   await page.until(() => offlineShown(page));
   await page.until(() => page.all("button", "Start ride")[0] && !offlineShown(page));
   assert.equal(routes(page), 1);
+});
+
+test("a server that is there but never plans: the phone's route after 20 seconds in all, not a wait without end", { timeout: 40_000 }, async () => {
+  const { page } = await go(never, healthy);
+  await page.wait(15_000);
+  assert.ok(!offlineShown(page), "waited for");
+  await page.until(() => offlineShown(page));
+});
+
+test("asked to wait longer than a rider would: the phone stands in at once", async () => {
+  const { page } = await go(() => new Response("{}", { status: 503, headers: { "Retry-After": "30" } }), healthy);
+  await page.until(() => offlineShown(page));
+  assert.equal(routes(page), 1);
+});
+
+test("a quiet answer for the plan before is never shown for the one asked since", async () => {
+  const { page, now } = await go(() => new Response("{}", { status: 502 }), healthy);
+  await page.until(() => offlineShown(page));
+  // The quiet ask for the first plan is slow; the rider changes the destination meanwhile, with the routers still down.
+  let answerFirst = () => {};
+  now.route = () => new Promise((resolve) => (answerFirst = () => resolve(plannedRoute([[-77.4, 38.8], [-77.3, 38.85]]))));
+  const before = routes(page);
+  await act(async () => void window.dispatchEvent(new Event("online")));
+  await page.until(() => routes(page) > before);
+  now.route = () => new Response("{}", { status: 502 });
+  await act(async () => {
+    location.hash = `#p=${crossing(5, 4)};${crossing(9, 9)}&preset=default&v=2`;
+    window.dispatchEvent(new Event("hashchange"));
+  });
+  await page.until(() => routes(page) > before + 1);
+  await page.until(() => offlineShown(page));
+  await act(async () => answerFirst());
+  await page.wait(500);
+  assert.ok(offlineShown(page), "still the second plan's own route");
 });

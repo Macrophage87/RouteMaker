@@ -182,7 +182,7 @@ export const CATALOG: Readonly<Record<string, string>> = {
   "Back on the planned route.": "De retour sur l'itinéraire prévu.",
   "No route found ahead. Make a U-turn.": "Aucun itinéraire trouvé devant. Faites demi-tour.",
   "No connection: the planned route is still shown.": "Pas de connexion : l'itinéraire prévu reste affiché.",
-  "A rough way back to your route, found offline.": "Un chemin approximatif pour rejoindre votre itinéraire a été trouvé hors ligne.",
+  "Fallback mode: a rough way back to your route.": "Mode de secours : un chemin approximatif pour rejoindre votre itinéraire.",
   "No new route found. The planned route is still shown.": "Aucun nouvel itinéraire trouvé. L'itinéraire prévu reste affiché.",
   "No new route found. Go back to the planned route.": "Aucun nouvel itinéraire trouvé. Revenez sur l'itinéraire prévu.",
   "New route found. It rejoins your route ahead.": "Nouvel itinéraire trouvé. Il rejoint votre itinéraire plus loin.",
@@ -2484,7 +2484,11 @@ export const CATALOG: Readonly<Record<string, string>> = {
   "Send link": "Envoyer le lien",
   "The new route is still being planned. Try again once it shows.": "Le nouvel itinéraire est encore en cours de calcul. Réessayez quand il s'affiche.",
   "Press Update route first: the route shown is from before your change.": "Appuyez d'abord sur « Mettre à jour » : l'itinéraire affiché date d'avant votre modification.",
-  "Fallback route, planned on this phone without closures or traffic lights.": "Itinéraire de secours, calculé sur ce téléphone. Il ne connaît ni les fermetures ni les feux.",
+  "Planned on this phone, without closures or traffic lights. Checking every few minutes to switch back.": "Calculé sur ce téléphone, sans les fermetures ni les feux. Vérification toutes les quelques minutes pour revenir au mode normal.",
+  // Fallback mode on and off (2026-12-28; needs a native check).
+  "Fallback mode": "Mode de secours",
+  "Fallback mode.": "Mode de secours.",
+  "Fallback mode is off.": "Le mode de secours est terminé.",
   // ---- Ride weather (WeatherSheet.tsx, WeatherLead.tsx, lib/rideWeather.ts, lib/weatherCard.ts) ----
   "here": "ici",
   "{from} to {to}": "de {from} à {to}",
@@ -3012,7 +3016,7 @@ export const CATALOG: Readonly<Record<string, string>> = {
   "This phone can't tell when it is on Wi-Fi, so you are asked first.": "Ce téléphone ne sait pas quand il est en Wi-Fi : on vous demande d'abord.",
   "Keep up to": "Garder jusqu'à",
   "Download areas, long routes, or maps along your rides.": "Téléchargez des zones, de longs itinéraires ou des cartes le long de vos sorties.",
-  "When the network or our server fails, they find the way back to your route and plan new ones.": "Quand le réseau ou notre serveur ne répond pas, elles retrouvent le chemin de votre itinéraire et en planifient de nouveaux.",
+  "If the network or our server fails, they find your way back and plan new routes.": "Quand le réseau ou notre serveur ne répond pas, elles retrouvent le chemin de votre itinéraire et en planifient de nouveaux.",
   "They update when the map does.": "Elles se mettent à jour avec la carte.",
   // Layers' map views (lib/mapViews.ts, 2026-12-26).
   "Show on the map": "Afficher sur la carte",

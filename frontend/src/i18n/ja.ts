@@ -182,7 +182,7 @@ export const CATALOG: Readonly<Record<string, string>> = {
   "Back on the planned route.": "予定のルートに戻りました。",
   "No route found ahead. Make a U-turn.": "この先にルートが見つかりません。Uターンします。",
   "No connection: the planned route is still shown.": "接続なし：予定のルートを表示したままです。",
-  "A rough way back to your route, found offline.": "ルートへ戻るおおよその道をオフラインで見つけました。",
+  "Fallback mode: a rough way back to your route.": "予備モード：ルートへ戻るおおよその道です。",
   "No new route found. The planned route is still shown.": "新しいルートは見つかりませんでした。予定のルートを表示したままです。",
   "No new route found. Go back to the planned route.": "新しいルートは見つかりませんでした。予定のルートへ戻ってください。",
   "New route found. It rejoins your route ahead.": "新しいルートが見つかりました。この先で元のルートに合流します。",
@@ -2484,7 +2484,11 @@ export const CATALOG: Readonly<Record<string, string>> = {
   "Send link": "リンクを送る",
   "The new route is still being planned. Try again once it shows.": "新しいルートはまだ計画中です。表示されてからもう一度お試しください。",
   "Press Update route first: the route shown is from before your change.": "先に「ルートを更新」を押してください。表示中のルートは変更前のものです。",
-  "Fallback route, planned on this phone without closures or traffic lights.": "予備のルートです（この端末で作成）。通行止めや信号は考慮していません。",
+  "Planned on this phone, without closures or traffic lights. Checking every few minutes to switch back.": "この端末で作成しました。通行止めや信号は含みません。数分ごとに確認し、通常に戻ります。",
+  // Fallback mode on and off (2026-12-28; needs a native check).
+  "Fallback mode": "予備モード",
+  "Fallback mode.": "予備モード。",
+  "Fallback mode is off.": "予備モードを終了しました。",
   // ---- Ride weather (WeatherSheet.tsx, WeatherLead.tsx, lib/rideWeather.ts, lib/weatherCard.ts) ----
   "here": "ここ",
   "{from} to {to}": "{from}〜{to}",
@@ -3012,7 +3016,7 @@ export const CATALOG: Readonly<Record<string, string>> = {
   "This phone can't tell when it is on Wi-Fi, so you are asked first.": "この端末は Wi-Fi 接続中かどうかを判別できないため、先に確認します。",
   "Keep up to": "保存する上限",
   "Download areas, long routes, or maps along your rides.": "エリア、長距離ルート、またはライド沿いの地図をダウンロードします。",
-  "When the network or our server fails, they find the way back to your route and plan new ones.": "通信やサーバーが使えないときに、ルートへの戻り道を見つけ、新しいルートを計画します。",
+  "If the network or our server fails, they find your way back and plan new routes.": "通信やサーバーが使えないときに、ルートへの戻り道を見つけ、新しいルートを計画します。",
   "They update when the map does.": "地図が更新されると一緒に更新されます。",
   // Layers' map views (lib/mapViews.ts, 2026-12-26).
   "Show on the map": "地図に表示",

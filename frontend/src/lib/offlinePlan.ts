@@ -1,12 +1,12 @@
 /**
  * Go with no signal, or with the planner out (lib/plannerOut.ts) (Stephen, 2026-12-03, the brainstorm's item 7: "Definitely like 7"): with a fallback map kept
  * on the phone (lib/regionPack.ts), a new route is planned on the phone when the planner cannot be reached, over the
- * kept maps' road network (lib/offlineRouter.ts offlineRoute), and shown as a "Fallback route". It is never offered
+ * kept maps' road network (lib/offlineRouter.ts offlineRoute), and shown as "Fallback mode". It is never offered
  * while the planner answers: the phone's router has no junction prices, signal waits, turn prices or closures, so it is
  * rougher than the server's. Go asks the server again, quietly, once there is a signal, and the server's route replaces
  * it; a ride on it is planned again on the server as the signal comes back (RideMode's rough way back).
  *
- * No new control: Go behaves as it does with a signal, and one line says the route is the phone's.
+ * No new control: Go behaves as it does with a signal, and one line, there for as long as it is so, says "Fallback mode".
  *
  * Privacy: map data only. The plan's points stay on the phone; nothing is kept or sent.
  */
@@ -23,8 +23,10 @@ import { groundKey, groundsForPlan, openedGround, type Ground, type OpenedPack }
 import { indexedDbStore, keptPacks, type PackStore } from "./regionPack.ts";
 import type { StressMetres } from "./stressBar.ts";
 
-/** The one line Go shows with a route planned on the phone. */
-export const OFFLINE_ROUTE_SAID = t("Fallback route, planned on this phone without closures or traffic lights.");
+/** What Go shows after "Fallback mode" for as long as a route planned on the phone is on screen. */
+export const OFFLINE_ROUTE_SAID = t("Planned on this phone, without closures or traffic lights. Checking every few minutes to switch back.");
+/** The same, said as it comes on. */
+export const FALLBACK_ROUTE_NOTICE = `${t("Fallback mode.")} ${OFFLINE_ROUTE_SAID}`;
 
 /**
  * While a fallback route is shown, the planner is asked again this often, and when the phone says it is back online;

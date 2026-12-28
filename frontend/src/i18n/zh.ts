@@ -182,7 +182,7 @@ export const CATALOG: Readonly<Record<string, string>> = {
   "Back on the planned route.": "已回到计划路线。",
   "No route found ahead. Make a U-turn.": "前方找不到路线。请掉头。",
   "No connection: the planned route is still shown.": "没有连接：仍显示计划路线。",
-  "A rough way back to your route, found offline.": "已离线找到一条返回您路线的大致路线。",
+  "Fallback mode: a rough way back to your route.": "备用模式：一条返回您路线的大致路线。",
   "No new route found. The planned route is still shown.": "没有找到新路线。仍显示计划路线。",
   "No new route found. Go back to the planned route.": "没有找到新路线。请回到计划路线。",
   "New route found. It rejoins your route ahead.": "已找到新路线。它会在前方重新接入您的路线。",
@@ -2484,7 +2484,11 @@ export const CATALOG: Readonly<Record<string, string>> = {
   "Send link": "发送链接",
   "The new route is still being planned. Try again once it shows.": "新路线仍在规划中。显示后请再试一次。",
   "Press Update route first: the route shown is from before your change.": "请先点「更新路线」：显示的路线是你更改之前的。",
-  "Fallback route, planned on this phone without closures or traffic lights.": "备用路线，在这部手机上规划。它不了解封路和红绿灯。",
+  "Planned on this phone, without closures or traffic lights. Checking every few minutes to switch back.": "在这部手机上规划，不含封路和红绿灯。每隔几分钟检查一次，以便恢复正常。",
+  // Fallback mode on and off (2026-12-28; needs a native check).
+  "Fallback mode": "备用模式",
+  "Fallback mode.": "备用模式。",
+  "Fallback mode is off.": "备用模式已结束。",
   // ---- Ride weather (WeatherSheet.tsx, WeatherLead.tsx, lib/rideWeather.ts, lib/weatherCard.ts) ----
   "here": "这里",
   "{from} to {to}": "{from}至{to}",
@@ -3012,7 +3016,7 @@ export const CATALOG: Readonly<Record<string, string>> = {
   "This phone can't tell when it is on Wi-Fi, so you are asked first.": "这部手机无法判断是否在用 Wi-Fi，因此会先询问您。",
   "Keep up to": "最多保留",
   "Download areas, long routes, or maps along your rides.": "下载区域、长途路线或您骑行沿途的地图。",
-  "When the network or our server fails, they find the way back to your route and plan new ones.": "网络或我们的服务器出问题时，它们能找到返回路线的路，并规划新路线。",
+  "If the network or our server fails, they find your way back and plan new routes.": "网络或我们的服务器出问题时，它们能找到返回路线的路，并规划新路线。",
   "They update when the map does.": "地图更新时它们也会更新。",
   // Layers' map views (lib/mapViews.ts, 2026-12-26).
   "Show on the map": "在地图上显示",

@@ -3228,7 +3228,11 @@ export const REPLAN_REJOIN_AHEAD = t("New route found. It rejoins your route ahe
  * No signal, and a way back to the planned route found on the phone over the road network kept with it (off-grid
  * riding, the owner, 2026-11-12; lib/offlineWayBack.ts): rougher than the server's, so said as such.
  */
-export const REPLAN_OFFLINE = t("A rough way back to your route, found offline.");
+export const REPLAN_OFFLINE = t("Fallback mode: a rough way back to your route.");
+/** On screen for as long as the route is the phone's own, in a ride and in Go. */
+export const FALLBACK_MODE = t("Fallback mode");
+/** The planner's route again, after the phone's own. */
+export const FALLBACK_OFF = t("Fallback mode is off.");
 /** Said before a re-route's own note where it left out the next via point (VIA_SKIP_EXTRA_S): "Skipping via point. New route found." */
 export const VIA_SKIPPED_SAID = t("Skipping via point.");
 
@@ -3237,9 +3241,10 @@ export function viaSkippedNote(note: string): string {
   return note === REPLAN_FOUND || note === REPLAN_UTURN || note === REPLAN_AHEAD ? `${VIA_SKIPPED_SAID} ${note}` : note;
 }
 
-/** A note without VIA_SKIPPED_SAID before it: what it says of the new route, for replanTold. */
+/** A note without FALLBACK_OFF or VIA_SKIPPED_SAID before it: what it says of the new route, for replanTold. */
 function replanBase(note: string): string {
-  return note.startsWith(`${VIA_SKIPPED_SAID} `) ? note.slice(VIA_SKIPPED_SAID.length + 1) : note;
+  const rest = note.startsWith(`${FALLBACK_OFF} `) ? note.slice(FALLBACK_OFF.length + 1) : note;
+  return rest.startsWith(`${VIA_SKIPPED_SAID} `) ? rest.slice(VIA_SKIPPED_SAID.length + 1) : rest;
 }
 export const REPLAN_FINDING = t("Finding a new way from here.");
 export const REPLAN_STILL_WAITING = t("Still waiting for the last re-plan.");

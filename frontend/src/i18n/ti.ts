@@ -182,7 +182,7 @@ export const CATALOG: Readonly<Record<string, string>> = {
   "Back on the planned route.": "ናብ ዝተመደበ መገዲ ተመሊስኩም።",
   "No route found ahead. Make a U-turn.": "ኣብ ቅድሚ መገዲ ኣይተረኽበን። ዙርዩ ተመለሱ።",
   "No connection: the planned route is still shown.": "ርክብ የለን፦ ዝተመደበ መገዲ ገና ይርአ ኣሎ።",
-  "A rough way back to your route, found offline.": "ናብ መገድኹም ዝመልስ ግምታዊ መገዲ ብዘይ ኢንተርነት ተረኺቡ።",
+  "Fallback mode: a rough way back to your route.": "መጠባበቒ ኩነታት፦ ናብ መገድኹም ዝመልስ ግምታዊ መገዲ።",
   "No new route found. The planned route is still shown.": "ሓድሽ መገዲ ኣይተረኽበን። ዝተመደበ መገዲ ገና ይርአ ኣሎ።",
   "No new route found. Go back to the planned route.": "ሓድሽ መገዲ ኣይተረኽበን። ናብ ዝተመደበ መገዲ ተመለሱ።",
   "New route found. It rejoins your route ahead.": "ሓድሽ መገዲ ተረኺቡ። ኣብ ቅድሚ ምስ መገድኹም ይራኸብ።",
@@ -2484,7 +2484,11 @@ export const CATALOG: Readonly<Record<string, string>> = {
   "Send link": "ሊንክ ስደድ",
   "The new route is still being planned. Try again once it shows.": "እቲ ሓድሽ መንገዲ ገና ይውጠን ኣሎ። ምስ ተራእየ ደጊምካ ፈትን።",
   "Press Update route first: the route shown is from before your change.": "ቅድሚ ኹሉ «መንገዲ ኣሐድስ» ጠውቑ፦ እቲ ዝርአ ዘሎ መንገዲ ቅድሚ ለውጥኹም ዝነበረ እዩ።",
-  "Fallback route, planned on this phone without closures or traffic lights.": "መጠባበቒ መንገዲ፣ ኣብዚ ስልኪ ዝተዳለወ። ዝተዓጽዉ መንገድታት ወይ መብራህቲ ትራፊክ ኣይፈልጥን።",
+  "Planned on this phone, without closures or traffic lights. Checking every few minutes to switch back.": "ኣብዚ ስልኪ ዝተዳለወ፣ ብዘይ ዝተዓጽዉ መንገድታት ወይ መብራህቲ ትራፊክ። ናብ ንቡር ንምምላስ ኣብ ውሽጢ ሒደት ደቓይቕ ይፍትሽ።",
+  // Fallback mode on and off (2026-12-28; needs a native check).
+  "Fallback mode": "መጠባበቒ ኩነታት",
+  "Fallback mode.": "መጠባበቒ ኩነታት።",
+  "Fallback mode is off.": "መጠባበቒ ኩነታት ተወዲኡ።",
   // ---- Ride weather (WeatherSheet.tsx, WeatherLead.tsx, lib/rideWeather.ts, lib/weatherCard.ts) ----
   "here": "ኣብዚ",
   "{from} to {to}": "ካብ {from} ክሳብ {to}",
@@ -3012,7 +3016,7 @@ export const CATALOG: Readonly<Record<string, string>> = {
   "This phone can't tell when it is on Wi-Fi, so you are asked first.": "እዚ ስልኪ ኣብ Wi-Fi ምህላዉ ክፈልጥ ኣይክእልን፣ ስለዚ ቅድም ትሕተቱ።",
   "Keep up to": "ክሳብ እዚ ዓቅብ",
   "Download areas, long routes, or maps along your rides.": "ከባቢታት፣ ነዋሕቲ መንገድታት ወይ ኣብ መንገዲ ጉዕዞታትኩም ዘለዉ ካርታታት ኣውርዱ።",
-  "When the network or our server fails, they find the way back to your route and plan new ones.": "ኔትወርክ ወይ ሰርቨርና ክቋረጽ ከሎ ናብ መንገድኹም ዝመልስ መንገዲ ይረኽቡን ሓደስቲ መንገድታት ይሕንጽጹን።",
+  "If the network or our server fails, they find your way back and plan new routes.": "ኔትወርክ ወይ ሰርቨርና ክቋረጽ ከሎ ናብ መንገድኹም ዝመልስ መንገዲ ይረኽቡን ሓደስቲ መንገድታት ይሕንጽጹን።",
   "They update when the map does.": "ካርታ ክሕደስ ከሎ ንሳቶም እውን ይሕደሱ።",
   // Layers' map views (lib/mapViews.ts, 2026-12-26).
   "Show on the map": "ኣብ ካርታ ኣርኢ",

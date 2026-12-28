@@ -108,7 +108,7 @@ test("a route planned on the phone with no signal is not also called the last ro
         throw new TypeError("Failed to fetch");
       },
     });
-    await page.until(() => /Fallback route, planned on this phone/.test(page.container.textContent!));
+    await page.until(() => /Planned on this phone, without closures/.test(page.container.textContent!));
     assert.doesNotMatch(page.container.textContent!, /showing your last route/);
     await page.unmount();
   } finally {

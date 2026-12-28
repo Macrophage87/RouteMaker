@@ -182,7 +182,7 @@ export const CATALOG: Readonly<Record<string, string>> = {
   "Back on the planned route.": "Вы снова на запланированном маршруте.",
   "No route found ahead. Make a U-turn.": "Впереди маршрут не найден. Развернитесь.",
   "No connection: the planned route is still shown.": "Нет соединения: запланированный маршрут по-прежнему показан.",
-  "A rough way back to your route, found offline.": "Приблизительный путь обратно к маршруту найден офлайн.",
+  "Fallback mode: a rough way back to your route.": "Резервный режим: приблизительный путь обратно к маршруту.",
   "No new route found. The planned route is still shown.": "Новый маршрут не найден. Запланированный маршрут по-прежнему показан.",
   "No new route found. Go back to the planned route.": "Новый маршрут не найден. Вернитесь на запланированный маршрут.",
   "New route found. It rejoins your route ahead.": "Найден новый маршрут. Он соединяется с вашим маршрутом впереди.",
@@ -2484,7 +2484,11 @@ export const CATALOG: Readonly<Record<string, string>> = {
   "Send link": "Отправить ссылку",
   "The new route is still being planned. Try again once it shows.": "Новый маршрут ещё прокладывается. Попробуйте снова, когда он появится.",
   "Press Update route first: the route shown is from before your change.": "Сначала нажмите «Обновить маршрут»: показан маршрут до вашего изменения.",
-  "Fallback route, planned on this phone without closures or traffic lights.": "Резервный маршрут, построен на этом телефоне. Он не знает о перекрытиях и светофорах.",
+  "Planned on this phone, without closures or traffic lights. Checking every few minutes to switch back.": "Построен на этом телефоне, без учёта перекрытий и светофоров. Каждые несколько минут проверяем, можно ли вернуться к обычному режиму.",
+  // Fallback mode on and off (2026-12-28; needs a native check).
+  "Fallback mode": "Резервный режим",
+  "Fallback mode.": "Резервный режим.",
+  "Fallback mode is off.": "Резервный режим выключен.",
   // ---- Ride weather (WeatherSheet.tsx, WeatherLead.tsx, lib/rideWeather.ts, lib/weatherCard.ts) ----
   "here": "здесь",
   "{from} to {to}": "с {from} до {to}",
@@ -3012,7 +3016,7 @@ export const CATALOG: Readonly<Record<string, string>> = {
   "This phone can't tell when it is on Wi-Fi, so you are asked first.": "Этот телефон не знает, когда он в сети Wi-Fi, поэтому сначала спросим вас.",
   "Keep up to": "Хранить до",
   "Download areas, long routes, or maps along your rides.": "Скачайте районы, длинные маршруты или карты вдоль ваших поездок.",
-  "When the network or our server fails, they find the way back to your route and plan new ones.": "Когда сеть или наш сервер не работает, они находят путь обратно к маршруту и строят новые.",
+  "If the network or our server fails, they find your way back and plan new routes.": "Когда сеть или наш сервер не работает, они находят путь обратно к маршруту и строят новые.",
   "They update when the map does.": "Они обновляются вместе с картой.",
   // Layers' map views (lib/mapViews.ts, 2026-12-26).
   "Show on the map": "Показать на карте",

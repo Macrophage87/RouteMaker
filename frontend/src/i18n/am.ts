@@ -182,7 +182,7 @@ export const CATALOG: Readonly<Record<string, string>> = {
   "Back on the planned route.": "ወደ ታቀደው መንገድ ተመልሰዋል።",
   "No route found ahead. Make a U-turn.": "ከፊት መንገድ አልተገኘም። ዞረው ይመለሱ።",
   "No connection: the planned route is still shown.": "ግንኙነት የለም፦ የታቀደው መንገድ አሁንም ይታያል።",
-  "A rough way back to your route, found offline.": "ወደ መንገድዎ የሚመልስ ግምታዊ መንገድ ያለ ኢንተርኔት ተገኝቷል።",
+  "Fallback mode: a rough way back to your route.": "የመጠባበቂያ ሁነታ፦ ወደ መንገድዎ የሚመልስ ግምታዊ መንገድ።",
   "No new route found. The planned route is still shown.": "አዲስ መንገድ አልተገኘም። የታቀደው መንገድ አሁንም ይታያል።",
   "No new route found. Go back to the planned route.": "አዲስ መንገድ አልተገኘም። ወደ ታቀደው መንገድ ይመለሱ።",
   "New route found. It rejoins your route ahead.": "አዲስ መንገድ ተገኝቷል። ወደፊት ከመንገድዎ ጋር ይገናኛል።",
@@ -2484,7 +2484,11 @@ export const CATALOG: Readonly<Record<string, string>> = {
   "Send link": "ሊንክ ላክ",
   "The new route is still being planned. Try again once it shows.": "አዲሱ መንገድ ገና እየታቀደ ነው። ሲታይ እንደገና ይሞክሩ።",
   "Press Update route first: the route shown is from before your change.": "መጀመሪያ «መንገዱን አዘምን» ይጫኑ፦ የሚታየው መንገድ ከለውጥዎ በፊት ያለው ነው።",
-  "Fallback route, planned on this phone without closures or traffic lights.": "መጠባበቂያ መንገድ፣ በዚህ ስልክ የታቀደ። የተዘጉ መንገዶችን ወይም የትራፊክ መብራቶችን አያውቅም።",
+  "Planned on this phone, without closures or traffic lights. Checking every few minutes to switch back.": "በዚህ ስልክ የታቀደ፣ የተዘጉ መንገዶችንና የትራፊክ መብራቶችን ሳያካትት። ለመመለስ በየጥቂት ደቂቃው ይፈትሻል።",
+  // Fallback mode on and off (2026-12-28; needs a native check).
+  "Fallback mode": "የመጠባበቂያ ሁነታ",
+  "Fallback mode.": "የመጠባበቂያ ሁነታ።",
+  "Fallback mode is off.": "የመጠባበቂያ ሁነታ ጠፍቷል።",
   // ---- Ride weather (WeatherSheet.tsx, WeatherLead.tsx, lib/rideWeather.ts, lib/weatherCard.ts) ----
   "here": "እዚህ",
   "{from} to {to}": "{from} እስከ {to}",
@@ -3012,7 +3016,7 @@ export const CATALOG: Readonly<Record<string, string>> = {
   "This phone can't tell when it is on Wi-Fi, so you are asked first.": "ይህ ስልክ በWi-Fi ላይ መሆኑን ማወቅ አይችልም፣ ስለዚህ መጀመሪያ ይጠየቃሉ።",
   "Keep up to": "እስከዚህ ድረስ አስቀምጥ",
   "Download areas, long routes, or maps along your rides.": "አካባቢዎችን፣ ረጅም መንገዶችን ወይም በጉዞዎችዎ መንገድ ላይ ያሉ ካርታዎችን ያውርዱ።",
-  "When the network or our server fails, they find the way back to your route and plan new ones.": "ኔትወርኩ ወይም አገልጋያችን ሲቋረጥ ወደ መንገድዎ የሚመለሱበትን መንገድ ያገኛሉ እና አዲስ መንገዶችን ያቅዳሉ።",
+  "If the network or our server fails, they find your way back and plan new routes.": "ኔትወርኩ ወይም አገልጋያችን ሲቋረጥ ወደ መንገድዎ የሚመለሱበትን መንገድ ያገኛሉ እና አዲስ መንገዶችን ያቅዳሉ።",
   "They update when the map does.": "ካርታው ሲዘምን እነሱም ይዘምናሉ።",
   // Layers' map views (lib/mapViews.ts, 2026-12-26).
   "Show on the map": "በካርታው ላይ አሳይ",

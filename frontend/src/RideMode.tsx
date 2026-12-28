@@ -133,6 +133,8 @@ import {
   isStartUTurn,
   saidLater,
   REPLAN_NO_SIGNAL,
+  FALLBACK_MODE,
+  FALLBACK_OFF,
   REPLAN_OFFLINE,
   REPLAN_REJOIN,
   REPLAN_REJOIN_AHEAD,
@@ -1387,6 +1389,8 @@ export function RideMode({
   const autoReplan = useRef<number | null>(null);
   // The ticket of the last one asked on the line of a rough route found on the phone, to replace it (onOnline).
   const upgradeTicket = useRef<number | null>(null);
+  // Set by the planner's checks: the next one a minute from now, however far apart they had come.
+  const recheckSoon = useRef(() => {});
   const onRough = () => offlineRoute.current !== null && offlineRoute.current === routeRef.current;
   // Where the last new route was asked from, until the rider is on its line (lib/navigate.ts replanHeld).
   const replannedFrom = useRef<LonLat | null>(null);
@@ -2133,14 +2137,16 @@ export function RideMode({
       if (check && (!found || heading === null || setsOffBack(found.geometry.coordinates, heading))) return false;
       setReplanning(false);
       // The planner answered, with none: no way round is owed any more.
-      if (!found && failed !== "network") roundDue.current = null;
+      const unheard = outKind(failed);
+      if (!found && !unheard) roundDue.current = null;
       if (!found) {
         // Already told "No signal" at the timeout: not said again.
         if (released || upgrade) return false;
         if (unsaid) return false;
-        const said = failed === "network" ? noSignal : REPLAN_FAILED;
+        const lost = failed === "network" || (unheard && noSignal === NO_WAY_ROUND_SAID);
+        const said = lost ? noSignal : REPLAN_FAILED;
         setReplanNote(said);
-        tell(failed === "network" ? noSignalSaid(modelRef.current, rideRef.current, noSignal) : said);
+        tell(lost ? noSignalSaid(modelRef.current, rideRef.current, noSignal) : said);
         return false;
       }
       plan.current = { points, loop: false };
@@ -2177,7 +2183,9 @@ export function RideMode({
       // A route that rides a dirt trail is not the rider on one: that is set as they ride it (onFix, rodeDirt).
       if (found.dirt_closed) dirtClosed.current = true;
       setRoute(found);
+      const wasRough = offlineRoute.current !== null;
       offlineRoute.current = rough ? found : null;
+      if (rough) recheckSoon.current();
       // The ride as it now stands is what a page closed mid-ride resumes (lib/rideResume.ts); never a trip's leg.
       if (!trip && keepLeft) keepLeftRide({ route: found, points, loop: false, preset, dials: dialsRef.current, fixed: fixedRef.current, replans: rideReplans(loopRide, blockedRef.current, dirtRidden.current, dirtClosed.current, mtbDone.current) }, VIA_MARKS, Date.now());
       // The new route's own standard way through a closure it goes round, if any (none past a road marked closed).
@@ -2191,6 +2199,7 @@ export function RideMode({
       setRide(fresh);
       setKeepPlanned(false);
       if (unsaid) return true;
+      if (wasRough && !rough) note = `${FALLBACK_OFF} ${note}`;
       setReplanNote(note);
       tell(note);
       return true;
@@ -3136,9 +3145,10 @@ export function RideMode({
     // checks it (lib/offlinePlan.ts), for a phone whose signal came back without it ever saying it was offline.
     // Twice as long after each time our server was there but the ride is still on it, as Go's.
     let gap = OFFLINE_RECHECK_MS;
-    let timer: number;
+    let timer: number | undefined;
     const due = () => !ended.current && (onRough() || roundOwed());
     const again = () => {
+      window.clearTimeout(timer);
       timer = window.setTimeout(async () => {
         if (!due()) gap = OFFLINE_RECHECK_MS;
         else if (navigator.onLine && (await plannerReachable()) && due()) {
@@ -3150,6 +3160,11 @@ export function RideMode({
     };
     let live = true;
     again();
+    recheckSoon.current = () => {
+      window.clearTimeout(timer);
+      gap = OFFLINE_RECHECK_MS;
+      if (live) again();
+    };
     return () => {
       live = false;
       window.removeEventListener("online", onOnline);
@@ -5557,6 +5572,7 @@ export function RideMode({
         {/* Choosing where to dock, the line drawn is only the plan's guess: no distance to its end. */}
         {/* One unit shown, the rider's first, so each row stays one line (Stephen 2026-11-30: the top panel ran over
             so many lines he could not see the map); both said, and the next turn above shows both. */}
+        {offlineRoute.current !== null && offlineRoute.current === route && !ride.arrived && <p className="ride-fallback">{FALLBACK_MODE}</p>}
         {togo && !ride.arrived && !docking && (
           <div className="ride-togo">
             {togo.stop && shownStop && (

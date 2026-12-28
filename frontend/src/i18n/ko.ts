@@ -182,7 +182,7 @@ export const CATALOG: Readonly<Record<string, string>> = {
   "Back on the planned route.": "계획한 경로로 돌아왔습니다.",
   "No route found ahead. Make a U-turn.": "앞쪽으로 경로를 찾지 못했습니다. 유턴하세요.",
   "No connection: the planned route is still shown.": "연결 없음: 계획한 경로를 계속 표시합니다.",
-  "A rough way back to your route, found offline.": "경로로 돌아가는 대략적인 길을 오프라인으로 찾았습니다.",
+  "Fallback mode: a rough way back to your route.": "예비 모드: 경로로 돌아가는 대략적인 길입니다.",
   "No new route found. The planned route is still shown.": "새 경로를 찾지 못했습니다. 계획한 경로를 계속 표시합니다.",
   "No new route found. Go back to the planned route.": "새 경로를 찾지 못했습니다. 계획한 경로로 돌아가세요.",
   "New route found. It rejoins your route ahead.": "새 경로를 찾았습니다. 앞에서 원래 경로와 다시 만납니다.",
@@ -2484,7 +2484,11 @@ export const CATALOG: Readonly<Record<string, string>> = {
   "Send link": "링크 보내기",
   "The new route is still being planned. Try again once it shows.": "새 경로를 아직 계획하는 중입니다. 표시되면 다시 시도하세요.",
   "Press Update route first: the route shown is from before your change.": "먼저 '경로 업데이트'를 누르세요. 표시된 경로는 변경 전 경로입니다.",
-  "Fallback route, planned on this phone without closures or traffic lights.": "예비 경로입니다(이 휴대폰에서 계획). 통제 구간이나 신호등을 모릅니다.",
+  "Planned on this phone, without closures or traffic lights. Checking every few minutes to switch back.": "이 휴대폰에서 계획했으며 통제 구간이나 신호등은 반영되지 않습니다. 몇 분마다 확인해 정상으로 돌아갑니다.",
+  // Fallback mode on and off (2026-12-28; needs a native check).
+  "Fallback mode": "예비 모드",
+  "Fallback mode.": "예비 모드.",
+  "Fallback mode is off.": "예비 모드가 끝났습니다.",
   // ---- Ride weather (WeatherSheet.tsx, WeatherLead.tsx, lib/rideWeather.ts, lib/weatherCard.ts) ----
   "here": "여기",
   "{from} to {to}": "{from}~{to}",
@@ -3012,7 +3016,7 @@ export const CATALOG: Readonly<Record<string, string>> = {
   "This phone can't tell when it is on Wi-Fi, so you are asked first.": "이 휴대폰은 Wi-Fi 연결 여부를 알 수 없어 먼저 묻습니다.",
   "Keep up to": "최대 보관",
   "Download areas, long routes, or maps along your rides.": "지역, 장거리 경로 또는 내 라이딩 경로 주변의 지도를 다운로드하세요.",
-  "When the network or our server fails, they find the way back to your route and plan new ones.": "네트워크나 서버에 문제가 있을 때 경로로 돌아가는 길을 찾고 새 경로를 계획합니다.",
+  "If the network or our server fails, they find your way back and plan new routes.": "네트워크나 서버에 문제가 있을 때 경로로 돌아가는 길을 찾고 새 경로를 계획합니다.",
   "They update when the map does.": "지도가 바뀌면 함께 업데이트됩니다.",
   // Layers' map views (lib/mapViews.ts, 2026-12-26).
   "Show on the map": "지도에 표시",

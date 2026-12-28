@@ -182,7 +182,7 @@ export const CATALOG: Readonly<Record<string, string>> = {
   "Back on the planned route.": "به مسیر برنامه‌ریزی‌شده برگشتید.",
   "No route found ahead. Make a U-turn.": "مسیری در جلو پیدا نشد. دور بزنید.",
   "No connection: the planned route is still shown.": "اتصال نیست: مسیر برنامه‌ریزی‌شده همچنان نشان داده می‌شود.",
-  "A rough way back to your route, found offline.": "راهی تقریبی برای بازگشت به مسیرتان به\u200cصورت آفلاین پیدا شد.",
+  "Fallback mode: a rough way back to your route.": "حالت پشتیبان: راهی تقریبی برای بازگشت به مسیرتان.",
   "No new route found. The planned route is still shown.": "مسیر جدیدی پیدا نشد. مسیر برنامه‌ریزی‌شده همچنان نشان داده می‌شود.",
   "No new route found. Go back to the planned route.": "مسیر جدیدی پیدا نشد. به مسیر برنامه‌ریزی‌شده برگردید.",
   "New route found. It rejoins your route ahead.": "مسیر جدیدی پیدا شد. جلوتر به مسیر شما می‌پیوندد.",
@@ -2484,7 +2484,11 @@ export const CATALOG: Readonly<Record<string, string>> = {
   "Send link": "ارسال پیوند",
   "The new route is still being planned. Try again once it shows.": "مسیر جدید هنوز در حال برنامه‌ریزی است. وقتی نمایش داده شد دوباره امتحان کنید.",
   "Press Update route first: the route shown is from before your change.": "اول «به‌روزرسانی مسیر» را بزنید: مسیر نمایش‌داده‌شده مال پیش از تغییر شماست.",
-  "Fallback route, planned on this phone without closures or traffic lights.": "مسیر پشتیبان، روی این گوشی برنامه‌ریزی شده. از بسته‌شدن راه‌ها یا چراغ‌های راهنمایی خبر ندارد.",
+  "Planned on this phone, without closures or traffic lights. Checking every few minutes to switch back.": "روی این گوشی برنامه‌ریزی شده، بدون بسته‌شدن راه‌ها یا چراغ‌های راهنمایی. هر چند دقیقه برای بازگشت به حالت عادی بررسی می‌شود.",
+  // Fallback mode on and off (2026-12-28; needs a native check).
+  "Fallback mode": "حالت پشتیبان",
+  "Fallback mode.": "حالت پشتیبان.",
+  "Fallback mode is off.": "حالت پشتیبان خاموش شد.",
   // ---- Ride weather (WeatherSheet.tsx, WeatherLead.tsx, lib/rideWeather.ts, lib/weatherCard.ts) ----
   "here": "اینجا",
   "{from} to {to}": "از {from} تا {to}",
@@ -3012,7 +3016,7 @@ export const CATALOG: Readonly<Record<string, string>> = {
   "This phone can't tell when it is on Wi-Fi, so you are asked first.": "این گوشی نمی‌داند چه وقت روی Wi-Fi است، پس اول از شما پرسیده می‌شود.",
   "Keep up to": "نگه داشتن تا",
   "Download areas, long routes, or maps along your rides.": "مناطق، مسیرهای طولانی یا نقشه‌های در طول سفرهایتان را دانلود کنید.",
-  "When the network or our server fails, they find the way back to your route and plan new ones.": "وقتی شبکه یا سرور ما از کار بیفتد، راه بازگشت به مسیرتان را پیدا می‌کنند و مسیرهای تازه برنامه‌ریزی می‌کنند.",
+  "If the network or our server fails, they find your way back and plan new routes.": "وقتی شبکه یا سرور ما از کار بیفتد، راه بازگشت به مسیرتان را پیدا می‌کنند و مسیرهای تازه برنامه‌ریزی می‌کنند.",
   "They update when the map does.": "با به‌روز شدن نقشه، به‌روز می‌شوند.",
   // Layers' map views (lib/mapViews.ts, 2026-12-26).
   "Show on the map": "نمایش روی نقشه",

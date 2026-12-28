@@ -182,7 +182,7 @@ export const CATALOG: Readonly<Record<string, string>> = {
   "Back on the planned route.": "عدت إلى المسار المخطط.",
   "No route found ahead. Make a U-turn.": "لم يُعثر على مسار في الأمام. استدر للخلف.",
   "No connection: the planned route is still shown.": "لا يوجد اتصال: لا يزال المسار المخطط معروضًا.",
-  "A rough way back to your route, found offline.": "تم العثور على طريق تقريبي للعودة إلى مسارك دون اتصال.",
+  "Fallback mode: a rough way back to your route.": "الوضع الاحتياطي: طريق تقريبي للعودة إلى مسارك.",
   "No new route found. The planned route is still shown.": "لم يُعثر على مسار جديد. لا يزال المسار المخطط معروضًا.",
   "No new route found. Go back to the planned route.": "لم يُعثر على مسار جديد. عُد إلى المسار المخطط.",
   "New route found. It rejoins your route ahead.": "تم العثور على مسار جديد. يعود إلى مسارك في الأمام.",
@@ -2484,7 +2484,11 @@ export const CATALOG: Readonly<Record<string, string>> = {
   "Send link": "إرسال الرابط",
   "The new route is still being planned. Try again once it shows.": "ما زال المسار الجديد قيد التخطيط. حاول مرة أخرى عندما يظهر.",
   "Press Update route first: the route shown is from before your change.": "اضغط «تحديث المسار» أولاً: المسار المعروض هو ما قبل تغييرك.",
-  "Fallback route, planned on this phone without closures or traffic lights.": "مسار احتياطي، خُطط على هذا الهاتف. لا يعرف الإغلاقات ولا إشارات المرور.",
+  "Planned on this phone, without closures or traffic lights. Checking every few minutes to switch back.": "خُطط على هذا الهاتف، دون الإغلاقات أو إشارات المرور. يُعاد التحقق كل بضع دقائق للعودة إلى الوضع العادي.",
+  // Fallback mode on and off (2026-12-28; needs a native check).
+  "Fallback mode": "الوضع الاحتياطي",
+  "Fallback mode.": "الوضع الاحتياطي.",
+  "Fallback mode is off.": "انتهى الوضع الاحتياطي.",
   // ---- Ride weather (WeatherSheet.tsx, WeatherLead.tsx, lib/rideWeather.ts, lib/weatherCard.ts) ----
   "here": "هنا",
   "{from} to {to}": "من {from} إلى {to}",
@@ -3012,7 +3016,7 @@ export const CATALOG: Readonly<Record<string, string>> = {
   "This phone can't tell when it is on Wi-Fi, so you are asked first.": "لا يستطيع هذا الهاتف معرفة متى يكون على Wi-Fi، لذا يُطلب إذنك أولاً.",
   "Keep up to": "الاحتفاظ بما يصل إلى",
   "Download areas, long routes, or maps along your rides.": "نزّل مناطق أو مسارات طويلة أو خرائط على طول رحلاتك.",
-  "When the network or our server fails, they find the way back to your route and plan new ones.": "عند تعطل الشبكة أو خادمنا، تجد طريق العودة إلى مسارك وتخطط لمسارات جديدة.",
+  "If the network or our server fails, they find your way back and plan new routes.": "عند تعطل الشبكة أو خادمنا، تجد طريق العودة إلى مسارك وتخطط لمسارات جديدة.",
   "They update when the map does.": "تُحدَّث عند تحديث الخريطة.",
   // Layers' map views (lib/mapViews.ts, 2026-12-26).
   "Show on the map": "العرض على الخريطة",

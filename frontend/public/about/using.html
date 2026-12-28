@@ -737,9 +737,10 @@ it is kept private.</li>
 <li><strong>Fallback map</strong> (Settings, Riding) says what is on this phone or computer; <strong>Manage</strong>
 opens a map to tap: the areas, the long routes and what is on the phone, each to download, update or delete. Maps overlap; what two of them
 share is downloaded once. The phone uses a downloaded map when there is no signal, a network too weak or crowded for anything to get
-through (after about 8 seconds with no answer; our default), a public Wi-Fi that blocks us, or our server is down. A ride then finds
-its way back to the route, and Go plans a <strong>Fallback route</strong>, which leaves out closures and traffic
-lights, but it counts hard junctions and is replaced once the planner answers. Go does so only for a bike
+through (after about 8 seconds with no answer, or 20 where our server is there but does not plan; our defaults), a public Wi-Fi that blocks us, or our server is down. A ride then finds
+its way back to the route, and Go plans on the phone, without closures or traffic lights, but it counts hard junctions. <strong>Fallback mode</strong>
+shows for as long as that lasts. The planner is asked again every minute, up to every 5 minutes while it fails (our defaults), and its
+route then replaces the phone's by itself. Go does so only for a bike
 of your own from place to place, at the ride type's own settings (not transit, a share bike, a loop, a set
 distance, or a moved stress slider or load). The search then finds
 Home, Work, favorites and recent places (kept on the phone while signed in, cleared on sign-out) and the downloaded
@@ -1289,8 +1290,8 @@ route." If the GPS is rough or stops while you are moving, it says "GPS is weak:
 the turns from the last good place. Far from the line on rough GPS, it never plans again by itself, and shows Reroute.</li>
 <li><strong>Legs drawn by hand</strong> have no directions: follow the line on the map.</li>
 <li><strong>Steep downhills</strong> are said once ahead on a bike ride, "In 500 feet, steep downhill.", where the
-route drops 10% or more over about 400 ft [120 m] (owner's choice). Not with Quiet, on long named trails, or on a
-fallback route; routes over about 40 mi [60 km] can miss some.</li>
+route drops 10% or more over about 400 ft [120 m] (owner's choice). Not with Quiet, on long named trails, or in
+fallback mode; routes over about 40 mi [60 km] can miss some.</li>
 <li><strong>Hazards riders marked</strong> are said ahead on a Mass Ride.</li>
 <li><strong>Stops out of order:</strong> stay about 30 seconds at a later stop and it counts; the rest go in the
 quickest order. It counts within 165 ft [50 m] of the stop and off the route's line only (our default, unmeasured):
@@ -1308,9 +1309,9 @@ without it. Off the route with no signal to plan again, the ride says where the 
 planned route is still shown. The planned route is 400 feet to the northeast.") and draws a dashed line from you to
 its nearest point ahead (anywhere on it, until you first join it), as it does after Keep going and on a fixed route. The
 roads within about a mile [1.6 km] of the route are fetched at Start ride too and kept for the ride only, so with no
-signal, or our server down, the phone finds a rough way back with its turns ("A rough way back to your route, found
-offline."); it is planned again properly once the signal returns. After Go round, that way keeps off the road you marked
-closed. If there is none, the ride says "No way round found." and asks again once the signal returns, if the closed road is
+signal, or our server down, the phone finds a rough way back with its turns ("Fallback mode: a rough way back to
+your route."); it is planned again properly once the planner answers. After Go round, that way keeps off the road you marked
+closed. If there is none, the ride says "No way round found." and asks again once the planner answers, if the closed road is
 still ahead. The rough way back is drawn stretch by stretch
 in each one's stress color, so a calm path stays calm up to a busy crossing, and a sidewalk ridden as one is drawn as gray concrete, as on a planned route. A map downloaded in
 <strong>Fallback map</strong> (Settings, Riding) does the same beyond that mile.</li>

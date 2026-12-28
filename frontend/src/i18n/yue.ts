@@ -182,7 +182,7 @@ export const CATALOG: Readonly<Record<string, string>> = {
   "Back on the planned route.": "已回到計劃路線。",
   "No route found ahead. Make a U-turn.": "前方找不到路線。請掉頭。",
   "No connection: the planned route is still shown.": "沒有連線：仍顯示計劃路線。",
-  "A rough way back to your route, found offline.": "已離線搵到一條大概返回你路線嘅路。",
+  "Fallback mode: a rough way back to your route.": "後備模式：一條大概返回你路線嘅路。",
   "No new route found. The planned route is still shown.": "沒有找到新路線。仍顯示計劃路線。",
   "No new route found. Go back to the planned route.": "沒有找到新路線。請返去計劃路線。",
   "New route found. It rejoins your route ahead.": "已找到新路線。它會在前方重新接回您的路線。",
@@ -2484,7 +2484,11 @@ export const CATALOG: Readonly<Record<string, string>> = {
   "Send link": "傳送連結",
   "The new route is still being planned. Try again once it shows.": "新路線仲規劃緊。顯示咗之後再試一次。",
   "Press Update route first: the route shown is from before your change.": "請先撳「更新路線」：顯示緊嘅路線係你改之前嘅。",
-  "Fallback route, planned on this phone without closures or traffic lights.": "後備路線，喺呢部手機度規劃。佢唔知道封路同交通燈。",
+  "Planned on this phone, without closures or traffic lights. Checking every few minutes to switch back.": "喺呢部手機度規劃，冇計封路同交通燈。每幾分鐘檢查一次，可以就轉返正常。",
+  // Fallback mode on and off (2026-12-28; needs a native check).
+  "Fallback mode": "後備模式",
+  "Fallback mode.": "後備模式。",
+  "Fallback mode is off.": "後備模式已結束。",
   // ---- Ride weather (WeatherSheet.tsx, WeatherLead.tsx, lib/rideWeather.ts, lib/weatherCard.ts) ----
   "here": "呢度",
   "{from} to {to}": "{from}至{to}",
@@ -3012,7 +3016,7 @@ export const CATALOG: Readonly<Record<string, string>> = {
   "This phone can't tell when it is on Wi-Fi, so you are asked first.": "呢部手機唔知道自己係咪用緊 Wi-Fi，所以會先問你。",
   "Keep up to": "最多保留",
   "Download areas, long routes, or maps along your rides.": "下載地區、長途路線或者你行程沿途嘅地圖。",
-  "When the network or our server fails, they find the way back to your route and plan new ones.": "網絡或者我哋嘅伺服器出問題時，佢哋會搵到返去路線嘅路，亦可以計劃新路線。",
+  "If the network or our server fails, they find your way back and plan new routes.": "網絡或者我哋嘅伺服器出問題時，佢哋會搵到返去路線嘅路，亦可以計劃新路線。",
   "They update when the map does.": "地圖更新時佢哋都會更新。",
   // Layers' map views (lib/mapViews.ts, 2026-12-26).
   "Show on the map": "喺地圖顯示",

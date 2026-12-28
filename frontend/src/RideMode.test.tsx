@@ -525,6 +525,22 @@ for (const { how, answer } of [
     }
   });
 
+test("Fallback mode shows for as long as the phone's own way back is ridden, and its end is said", async () => {
+  const r = await viaRide({ network: true });
+  const shown = () => r.screen.container.querySelector(".ride-fallback")?.textContent;
+  try {
+    await r.rideEast(0, 1000);
+    assert.equal(shown(), undefined);
+    await r.roughBack(1000);
+    assert.equal(shown(), "Fallback mode");
+    await r.signalBack();
+    assert.equal(shown(), undefined);
+    assert.match(r.screen.text(), /Fallback mode is off\. /);
+  } finally {
+    r.done();
+  }
+});
+
 test("off the route with the planner busy for a moment: asked again, and its own route is taken", async () => {
   const r = await viaRide({ network: true });
   const planner = globalThis.fetch;

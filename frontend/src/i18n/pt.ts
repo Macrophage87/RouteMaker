@@ -182,7 +182,7 @@ export const CATALOG: Readonly<Record<string, string>> = {
   "Back on the planned route.": "De volta à rota planejada.",
   "No route found ahead. Make a U-turn.": "Nenhuma rota encontrada à frente. Faça o retorno.",
   "No connection: the planned route is still shown.": "Sem conexão: a rota planejada continua na tela.",
-  "A rough way back to your route, found offline.": "Um caminho aproximado de volta à sua rota foi encontrado offline.",
+  "Fallback mode: a rough way back to your route.": "Modo de reserva: um caminho aproximado de volta à sua rota.",
   "No new route found. The planned route is still shown.": "Nenhuma rota nova encontrada. A rota planejada continua na tela.",
   "No new route found. Go back to the planned route.": "Nenhuma rota nova encontrada. Volte para a rota planejada.",
   "New route found. It rejoins your route ahead.": "Nova rota encontrada. Ela volta à sua rota mais à frente.",
@@ -2484,7 +2484,11 @@ export const CATALOG: Readonly<Record<string, string>> = {
   "Send link": "Enviar link",
   "The new route is still being planned. Try again once it shows.": "A nova rota ainda está sendo planejada. Tente de novo quando ela aparecer.",
   "Press Update route first: the route shown is from before your change.": "Toque primeiro em «Atualizar rota»: a rota mostrada é de antes da sua mudança.",
-  "Fallback route, planned on this phone without closures or traffic lights.": "Rota de reserva, planejada neste telefone. Ela não conhece interdições nem semáforos.",
+  "Planned on this phone, without closures or traffic lights. Checking every few minutes to switch back.": "Planejada neste telefone, sem interdições nem semáforos. Verificando a cada poucos minutos para voltar ao normal.",
+  // Fallback mode on and off (2026-12-28; needs a native check).
+  "Fallback mode": "Modo de reserva",
+  "Fallback mode.": "Modo de reserva.",
+  "Fallback mode is off.": "O modo de reserva terminou.",
   // ---- Ride weather (WeatherSheet.tsx, WeatherLead.tsx, lib/rideWeather.ts, lib/weatherCard.ts) ----
   "here": "aqui",
   "{from} to {to}": "das {from} às {to}",
@@ -3012,7 +3016,7 @@ export const CATALOG: Readonly<Record<string, string>> = {
   "This phone can't tell when it is on Wi-Fi, so you are asked first.": "Este telefone não sabe quando está no Wi-Fi, então você é consultado antes.",
   "Keep up to": "Manter até",
   "Download areas, long routes, or maps along your rides.": "Baixe áreas, rotas longas ou mapas ao longo dos seus passeios.",
-  "When the network or our server fails, they find the way back to your route and plan new ones.": "Quando a rede ou o nosso servidor falha, eles encontram o caminho de volta à sua rota e planejam novas.",
+  "If the network or our server fails, they find your way back and plan new routes.": "Quando a rede ou o nosso servidor falha, eles encontram o caminho de volta à sua rota e planejam novas.",
   "They update when the map does.": "Eles são atualizados quando o mapa muda.",
   // Layers' map views (lib/mapViews.ts, 2026-12-26).
   "Show on the map": "Mostrar no mapa",

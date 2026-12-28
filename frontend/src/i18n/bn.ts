@@ -182,7 +182,7 @@ export const CATALOG: Readonly<Record<string, string>> = {
   "Back on the planned route.": "পরিকল্পিত রুটে ফিরে এসেছেন।",
   "No route found ahead. Make a U-turn.": "সামনে কোনো রুট পাওয়া যায়নি। ইউ-টার্ন নিন।",
   "No connection: the planned route is still shown.": "সংযোগ নেই: পরিকল্পিত রুট এখনো দেখানো হচ্ছে।",
-  "A rough way back to your route, found offline.": "আপনার রুটে ফেরার একটি আনুমানিক পথ অফলাইনে পাওয়া গেছে।",
+  "Fallback mode: a rough way back to your route.": "বিকল্প মোড: আপনার রুটে ফেরার একটি আনুমানিক পথ।",
   "No new route found. The planned route is still shown.": "নতুন রুট পাওয়া যায়নি। পরিকল্পিত রুট এখনো দেখানো হচ্ছে।",
   "No new route found. Go back to the planned route.": "নতুন রুট পাওয়া যায়নি। পরিকল্পিত রুটে ফিরে যান।",
   "New route found. It rejoins your route ahead.": "নতুন রুট পাওয়া গেছে। এটি সামনে আপনার রুটে আবার মিলবে।",
@@ -2484,7 +2484,11 @@ export const CATALOG: Readonly<Record<string, string>> = {
   "Send link": "লিংক পাঠান",
   "The new route is still being planned. Try again once it shows.": "নতুন রুটটি এখনও পরিকল্পনা করা হচ্ছে। এটি দেখা গেলে আবার চেষ্টা করুন।",
   "Press Update route first: the route shown is from before your change.": "আগে «পথ হালনাগাদ করুন» চাপুন: দেখানো পথটি আপনার পরিবর্তনের আগের।",
-  "Fallback route, planned on this phone without closures or traffic lights.": "বিকল্প রুট, এই ফোনে পরিকল্পিত। এটি বন্ধ রাস্তা বা ট্রাফিক লাইট জানে না।",
+  "Planned on this phone, without closures or traffic lights. Checking every few minutes to switch back.": "এই ফোনে পরিকল্পিত, বন্ধ রাস্তা বা ট্রাফিক লাইট ছাড়া। স্বাভাবিকে ফিরতে কয়েক মিনিট পরপর দেখা হচ্ছে।",
+  // Fallback mode on and off (2026-12-28; needs a native check).
+  "Fallback mode": "বিকল্প মোড",
+  "Fallback mode.": "বিকল্প মোড।",
+  "Fallback mode is off.": "বিকল্প মোড বন্ধ হয়েছে।",
   // ---- Ride weather (WeatherSheet.tsx, WeatherLead.tsx, lib/rideWeather.ts, lib/weatherCard.ts) ----
   "here": "এখানে",
   "{from} to {to}": "{from} থেকে {to}",
@@ -3012,7 +3016,7 @@ export const CATALOG: Readonly<Record<string, string>> = {
   "This phone can't tell when it is on Wi-Fi, so you are asked first.": "এই ফোন কখন Wi-Fi-এ আছে তা জানতে পারে না, তাই আগে আপনাকে জিজ্ঞেস করা হবে।",
   "Keep up to": "সর্বোচ্চ রাখুন",
   "Download areas, long routes, or maps along your rides.": "এলাকা, দীর্ঘ রুট বা আপনার রাইডের পথের মানচিত্র ডাউনলোড করুন।",
-  "When the network or our server fails, they find the way back to your route and plan new ones.": "নেটওয়ার্ক বা আমাদের সার্ভার কাজ না করলে এগুলো আপনার রুটে ফেরার পথ খুঁজে দেয় এবং নতুন রুট পরিকল্পনা করে।",
+  "If the network or our server fails, they find your way back and plan new routes.": "নেটওয়ার্ক বা আমাদের সার্ভার কাজ না করলে এগুলো আপনার রুটে ফেরার পথ খুঁজে দেয় এবং নতুন রুট পরিকল্পনা করে।",
   "They update when the map does.": "মানচিত্র বদলালে এগুলোও আপডেট হয়।",
   // Layers' map views (lib/mapViews.ts, 2026-12-26).
   "Show on the map": "মানচিত্রে দেখান",

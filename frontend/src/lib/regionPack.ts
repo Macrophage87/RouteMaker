@@ -39,7 +39,7 @@ const AREAS_KEY = "routemaker.regionPackAreas";
 export const PACK_LABEL = t("Fallback map");
 export const PACK_HELP = [
   t("Download areas, long routes, or maps along your rides."),
-  t("When the network or our server fails, they find the way back to your route and plan new ones."),
+  t("If the network or our server fails, they find your way back and plan new routes."),
   t("They update when the map does."),
 ];
 export const PACK_MANAGE = t("Manage");

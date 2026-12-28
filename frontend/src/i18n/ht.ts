@@ -182,7 +182,7 @@ export const CATALOG: Readonly<Record<string, string>> = {
   "Back on the planned route.": "Ou tounen sou wout ki te planifye a.",
   "No route found ahead. Make a U-turn.": "Nou pa jwenn wout devan. Fè demi-tou.",
   "No connection: the planned route is still shown.": "Pa gen koneksyon: wout ki te planifye a toujou parèt.",
-  "A rough way back to your route, found offline.": "Yo jwenn yon chemen apeprè pou retounen sou wout ou, san entènèt.",
+  "Fallback mode: a rough way back to your route.": "Mòd sekou: yon chemen apeprè pou retounen sou wout ou.",
   "No new route found. The planned route is still shown.": "Nou pa jwenn nouvo wout. Wout ki te planifye a toujou parèt.",
   "No new route found. Go back to the planned route.": "Nou pa jwenn nouvo wout. Tounen sou wout ki te planifye a.",
   "New route found. It rejoins your route ahead.": "Nou jwenn yon nouvo wout. Li rejwenn wout ou pi devan.",
@@ -2484,7 +2484,11 @@ export const CATALOG: Readonly<Record<string, string>> = {
   "Send link": "Voye lyen",
   "The new route is still being planned. Try again once it shows.": "Nouvo wout la toujou ap planifye. Eseye ankò lè li parèt.",
   "Press Update route first: the route shown is from before your change.": "Peze «Mete wout la ajou» anvan: wout ki parèt la se sa ki te la anvan chanjman ou.",
-  "Fallback route, planned on this phone without closures or traffic lights.": "Wout sekou, planifye sou telefòn sa a. Li pa konnen wout ki fèmen ni limyè trafik.",
+  "Planned on this phone, without closures or traffic lights. Checking every few minutes to switch back.": "Planifye sou telefòn sa a, san wout ki fèmen ni limyè trafik. Nap verifye chak kèk minit pou retounen nan mòd nòmal.",
+  // Fallback mode on and off (2026-12-28; needs a native check).
+  "Fallback mode": "Mòd sekou",
+  "Fallback mode.": "Mòd sekou.",
+  "Fallback mode is off.": "Mòd sekou a fini.",
   // ---- Ride weather (WeatherSheet.tsx, WeatherLead.tsx, lib/rideWeather.ts, lib/weatherCard.ts) ----
   "here": "isit la",
   "{from} to {to}": "de {from} rive {to}",
@@ -3012,7 +3016,7 @@ export const CATALOG: Readonly<Record<string, string>> = {
   "This phone can't tell when it is on Wi-Fi, so you are asked first.": "Telefòn sa a pa ka konnen lè li sou Wi-Fi, kidonk y ap mande w anvan.",
   "Keep up to": "Kenbe jiska",
   "Download areas, long routes, or maps along your rides.": "Telechaje zòn, wout ki long, oswa kat sou wout pwomnad ou yo.",
-  "When the network or our server fails, they find the way back to your route and plan new ones.": "Lè rezo a oswa sèvè nou an pa mache, yo jwenn chemen pou tounen sou wout ou epi yo planifye nouvo wout.",
+  "If the network or our server fails, they find your way back and plan new routes.": "Lè rezo a oswa sèvè nou an pa mache, yo jwenn chemen pou tounen sou wout ou epi yo planifye nouvo wout.",
   "They update when the map does.": "Yo mete ajou lè kat la chanje.",
   // Layers' map views (lib/mapViews.ts, 2026-12-26).
   "Show on the map": "Montre sou kat la",

@@ -13,10 +13,13 @@ const OUT_KINDS: readonly ErrorKind[] = ["network", "router-down", "timed-out", 
 export const outKind = (kind: ErrorKind | null): boolean => kind !== null && OUT_KINDS.includes(kind);
 
 /** Whether the planner is out, for `error`: not where it looked and refused, asked to slow down, or ran out of time on a long ride. */
-export const plannerOut = (error: Pick<RouteError, "kind" | "noAutoResend" | "queued">): boolean => outKind(error.kind) && !error.noAutoResend && !error.queued;
+export const plannerOut = (error: Pick<RouteError, "kind" | "status" | "noAutoResend" | "queued">): boolean => outKind(error.kind) && (error.status === 0 || error.status >= 500) && !error.noAutoResend && !error.queued;
 
-/** A planner that says it is busy is waited out this long before the phone stands in, or MAX_WAITS resends (our defaults, unmeasured). */
-export const BUSY_PATIENCE_MS = 20_000;
+/**
+ * The longest a rider waits for the planner with something to stand in: one that says it is busy (or MAX_WAITS resends),
+ * or one whose server answers small checks but never the plan (our defaults, unmeasured).
+ */
+export const PATIENCE_MS = 20_000;
 
 /**
  * How long a request goes unanswered before each check of the server, and how long that check waits: short, so a crowded
@@ -48,13 +51,14 @@ export const OUT = Symbol("out");
 /**
  * `ask`'s answer, or OUT once it is slow and the server does not answer a small check either (a stalled connection fails
  * only after minutes). A slow answer from a server that is there, such as a long calm plan, is waited for, checked
- * again after each gap. `ask` itself goes on: a late answer is still good, and all there is with nothing to stand in.
+ * again after each gap, for PATIENCE_MS in all. `ask` itself goes on: a late answer is still good, and all there is with nothing to stand in.
  */
-export async function answerOrOut<T>(ask: Promise<T>, reachable: () => Promise<boolean> = plannerReachable, slowMs: number = SLOW_MS): Promise<T | typeof OUT> {
+export async function answerOrOut<T>(ask: Promise<T>, reachable: () => Promise<boolean> = plannerReachable, slowMs: number = SLOW_MS, mostMs: number = PATIENCE_MS): Promise<T | typeof OUT> {
   const answered = ask.then((value) => ({ value }));
   // Left unread where OUT is given.
   answered.catch(() => undefined);
-  for (;;) {
+  const until = Date.now() + mostMs;
+  while (Date.now() < until) {
     let timer: ReturnType<typeof setTimeout> | undefined;
     const slow = new Promise<null>((resolve) => (timer = setTimeout(() => resolve(null), slowMs)));
     const first = await Promise.race([answered, slow]).finally(() => clearTimeout(timer));
@@ -63,4 +67,5 @@ export async function answerOrOut<T>(ask: Promise<T>, reachable: () => Promise<b
     if (typeof checked === "object") return checked.value;
     if (!checked) return OUT;
   }
+  return OUT;
 }

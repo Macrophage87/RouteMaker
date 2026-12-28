@@ -182,7 +182,7 @@ export const CATALOG: Readonly<Record<string, string>> = {
   "Back on the planned route.": "तय रास्ते पर वापस आ गए हैं।",
   "No route found ahead. Make a U-turn.": "आगे कोई रास्ता नहीं मिला। यू-टर्न लें।",
   "No connection: the planned route is still shown.": "कनेक्शन नहीं है: तय रास्ता अब भी दिखाया जा रहा है।",
-  "A rough way back to your route, found offline.": "आपके रास्ते पर लौटने का एक अनुमानित रास्ता ऑफ़लाइन मिला।",
+  "Fallback mode: a rough way back to your route.": "बैकअप मोड: आपके रास्ते पर लौटने का एक अनुमानित रास्ता।",
   "No new route found. The planned route is still shown.": "कोई नया रास्ता नहीं मिला। तय रास्ता अब भी दिखाया जा रहा है।",
   "No new route found. Go back to the planned route.": "कोई नया रास्ता नहीं मिला। तय रास्ते पर लौटें।",
   "New route found. It rejoins your route ahead.": "नया रास्ता मिला। यह आगे आपके रास्ते से फिर मिलता है।",
@@ -2484,7 +2484,11 @@ export const CATALOG: Readonly<Record<string, string>> = {
   "Send link": "लिंक भेजें",
   "The new route is still being planned. Try again once it shows.": "नया रास्ता अभी बनाया जा रहा है। दिखने पर फिर से कोशिश करें।",
   "Press Update route first: the route shown is from before your change.": "पहले «रास्ता अपडेट करें» दबाएँ: दिखाया गया रास्ता आपके बदलाव से पहले का है।",
-  "Fallback route, planned on this phone without closures or traffic lights.": "बैकअप रास्ता, इसी फ़ोन पर बनाया गया। इसे बंद रास्तों या ट्रैफ़िक लाइटों का पता नहीं।",
+  "Planned on this phone, without closures or traffic lights. Checking every few minutes to switch back.": "इसी फ़ोन पर बनाया गया, बंद रास्तों या ट्रैफ़िक लाइटों के बिना। सामान्य पर लौटने के लिए हर कुछ मिनट में जाँच होती है।",
+  // Fallback mode on and off (2026-12-28; needs a native check).
+  "Fallback mode": "बैकअप मोड",
+  "Fallback mode.": "बैकअप मोड।",
+  "Fallback mode is off.": "बैकअप मोड बंद हो गया।",
   // ---- Ride weather (WeatherSheet.tsx, WeatherLead.tsx, lib/rideWeather.ts, lib/weatherCard.ts) ----
   "here": "यहाँ",
   "{from} to {to}": "{from} से {to}",
@@ -3012,7 +3016,7 @@ export const CATALOG: Readonly<Record<string, string>> = {
   "This phone can't tell when it is on Wi-Fi, so you are asked first.": "यह फ़ोन नहीं जान सकता कि वह कब Wi-Fi पर है, इसलिए पहले आपसे पूछा जाएगा।",
   "Keep up to": "अधिकतम इतना रखें",
   "Download areas, long routes, or maps along your rides.": "इलाके, लंबे रास्ते या अपनी राइड के रास्ते के नक्शे डाउनलोड करें।",
-  "When the network or our server fails, they find the way back to your route and plan new ones.": "नेटवर्क या हमारा सर्वर काम न करने पर ये आपके रास्ते तक वापसी ढूँढते हैं और नए रास्ते बनाते हैं।",
+  "If the network or our server fails, they find your way back and plan new routes.": "नेटवर्क या हमारा सर्वर काम न करने पर ये आपके रास्ते तक वापसी ढूँढते हैं और नए रास्ते बनाते हैं।",
   "They update when the map does.": "नक्शा बदलने पर ये भी अपडेट होते हैं।",
   // Layers' map views (lib/mapViews.ts, 2026-12-26).
   "Show on the map": "नक्शे पर दिखाएँ",

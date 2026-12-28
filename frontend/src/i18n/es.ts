@@ -197,7 +197,7 @@ export const ES: Readonly<Record<string, string>> = {
   "Back on the planned route.": "De vuelta en la ruta planeada.",
   "No route found ahead. Make a U-turn.": "No se encontró una ruta hacia adelante. Dé la vuelta en U.",
   "No connection: the planned route is still shown.": "Sin conexión: se sigue mostrando la ruta planeada.",
-  "A rough way back to your route, found offline.": "Se encontró sin conexión un camino aproximado de vuelta a su ruta.",
+  "Fallback mode: a rough way back to your route.": "Modo de respaldo: un camino aproximado de vuelta a su ruta.",
   "No new route found. The planned route is still shown.": "No se encontró una ruta nueva. Se sigue mostrando la ruta planeada.",
   "No new route found. Go back to the planned route.": "No se encontró una ruta nueva. Regrese a la ruta planeada.",
   "New route found. It rejoins your route ahead.": "Se encontró una ruta nueva. Vuelve a su ruta más adelante.",
@@ -3174,7 +3174,11 @@ export const ES: Readonly<Record<string, string>> = {
   "Press Update route first: the route shown is from before your change.": "Pulse primero Actualizar ruta: la ruta que se muestra es de antes de su cambio.",
   "Others ride this exact route with you leading.": "Los demás recorren esta misma ruta y usted va al frente.",
   "Sends the link and starts your ride.": "Envía el enlace e inicia su recorrido.",
-  "Fallback route, planned on this phone without closures or traffic lights.": "Ruta de respaldo, planificada en este teléfono. No conoce cierres ni semáforos.",
+  "Planned on this phone, without closures or traffic lights. Checking every few minutes to switch back.": "Planificada en este teléfono, sin cierres ni semáforos. Se comprueba cada pocos minutos para volver al modo normal.",
+  // Fallback mode on and off (2026-12-28; needs a native check).
+  "Fallback mode": "Modo de respaldo",
+  "Fallback mode.": "Modo de respaldo.",
+  "Fallback mode is off.": "El modo de respaldo terminó.",
   // ---- Ride weather (WeatherSheet.tsx, WeatherLead.tsx, lib/rideWeather.ts, lib/weatherCard.ts) ----
   "here": "aquí",
   "Ride weather": "Clima del recorrido",
@@ -3677,7 +3681,7 @@ export const ES: Readonly<Record<string, string>> = {
   "This phone can't tell when it is on Wi-Fi, so you are asked first.": "Este teléfono no sabe cuándo está en Wi-Fi, así que se le pregunta antes.",
   "Keep up to": "Guardar hasta",
   "Download areas, long routes, or maps along your rides.": "Descargue zonas, rutas largas o mapas a lo largo de sus recorridos.",
-  "When the network or our server fails, they find the way back to your route and plan new ones.": "Cuando falla la red o nuestro servidor, encuentran el camino de vuelta a su ruta y planifican otras nuevas.",
+  "If the network or our server fails, they find your way back and plan new routes.": "Cuando falla la red o nuestro servidor, encuentran el camino de vuelta a su ruta y planifican otras nuevas.",
   "They update when the map does.": "Se actualizan cuando cambia el mapa.",
   // Layers' map views (lib/mapViews.ts, 2026-12-26).
   "Show on the map": "Mostrar en el mapa",
