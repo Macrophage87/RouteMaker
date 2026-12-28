@@ -1195,7 +1195,7 @@ No credit: nothing from these is used.
   system alerts, from the operator's official GBFS 1.1 feed (discovery feed
   <https://gbfs.capitalbikeshare.com/gbfs/gbfs.json>, which lists the feeds on `gbfs.lyft.com`);
   the Bikeshare ride type's docks and bike counts and its lists of the nearest stations
-  (`core.gbfs`, `core.bikeshare`); from v0.51.0, each station's link into the operator's app
+  (`core.gbfs`, `core.bikeshare`); from v0.51.0, its link into the operator's app
   (`rental_uris`), opened as given when a rider at the dock presses the button named for the service; and, from v0.7.0, the docks and free e-bikes drawn on the map
   while their Layers switch is on (by default in the bikeshare ride types only), for the rider's map view only (`core.micromobility`, GET
   /api/bikeshare/docks: a bounded view, capped counts, no bike ids, nothing kept), a live
@@ -1294,7 +1294,7 @@ No credit: nothing from these is used.
 - Dataset: station information and station status from Indego's GBFS 2.1 feed, Philadelphia
   (discovery feed <https://gbfs.bcycle.com/2/bcycle_indego/gbfs.json>, all its feeds on the same
   host; 331 stations, 2026-12-27; v0.53.0). Used as Capital Bikeshare's is: docks on the map, the
-  bikeshare ride types near Philadelphia, and each station's link into the operator's app. It is
+  bikeshare ride types near Philadelphia. It is
   asked only for a place near Philadelphia, about once a minute, and only the latest reading is
   kept. Its e-bikes are in a field of its own (`core.gbfs`). A station outside its area, such as
   the event entry "Philadelphia Marathon", is left out.
@@ -1308,6 +1308,26 @@ No credit: nothing from these is used.
   OpenDataPhilly says the City "reserves all rights in the database" and gives it "as is"; the
   terms of Indego's website bar commercial use of the website. Not legal advice.
 - Records: docs/OPERATIONS.md, "Bikeshare feeds"; deploy/beta/env.beta.template (the egress host).
+
+## Apps at the dock
+
+The button at a bikeshare's dock opens the operator's app (`frontend/src/lib/bikeshareApps.ts`, v0.53.1).
+Links only: nothing is read from these apps, nothing of the rider's is sent, and names are used in text
+only, with no logo. All were found and answered on 2026-12-27; only Capital Bikeshare's was opened on a phone.
+
+- Capital Bikeshare: the link its feed gives at all 883 stations (`rental_uris`).
+- POGOH: PBSC, from <https://pogoh.com/blog/its-official-are-you-ready-to-pogoh/>.
+- RVA Bike Share: Wegoshare's "Official RVA Bike Share" (last updated August 2025), the app its own site gives
+  (the owner looked, 2026-12-27). Look again before a later release: Drop Mobility, which the city says runs the system
+  (<https://www.rva.gov/public-works/pedestrian-bicycling-and-trails>), lists its own "The Official RVA
+  Bikeshare" (Google Play, December 11, 2026).
+- Indego: Indego, from <https://www.rideindego.com/how-it-works/>. Its feed's `rental_uris` redirect to
+  a page for the BCycle app that does not name Indego, so they are not used.
+- Danville Rides, Chestertown Bike Share, SusqueCycle, Hershey Bike Share, Bike It Lancaster and
+  WYOways: Movatic, from each one's page on <https://www.tandem-mobility.com>. The link is Movatic's own,
+  <https://qr.movatic.co/movatic>: its site declares that address for its iPhone app and the whole site for its
+  Android app, and it leads to the app store on a phone without the app.
+- Meadville Bikeshare: Koloni, from <https://www.catabus.org/bike-share>.
 
 ## Bureau of Transportation Statistics
 
