@@ -208,7 +208,7 @@ test("a bus held short of the stop, or at it with its doors shut: nobody is off;
       for (let i = 1; i <= forS; i += 1) {
         s += 1;
         const here = fix([from[0] + ((to[0] - from[0]) * i) / forS, from[1] + ((to[1] - from[1]) * i) / forS], s, ms);
-        state = offTrainStep(state, here, true, offRule(bus, here));
+        state = offTrainStep(state, here, true, offRule(bus, here, state.seen));
         if (state.off) return s;
       }
     return null;
@@ -216,6 +216,9 @@ test("a bus held short of the stop, or at it with its doors shut: nobody is off;
   assert.equal(off([[at(-83), at(-83), 0, 45]]), null);
   // Its streets are not known: round a corner from the stop, off the straight line between the two, it is held too.
   assert.equal(off([[at(-200, 120), at(-200, 120), 0, 45], [at(-200, 120), at(0, 120), 6, 33], [at(0, 120), at(0), 6, 20]]), null);
+  // Round the block, it comes to the stop from beyond: held there, or slow all the way, nobody is off either.
+  assert.equal(off([[at(110, 30), at(110, 30), 0, 45], [at(110, 30), at(0), 5, 22]]), null);
+  assert.equal(off([[at(150, 40), at(0), 4, 39]]), null);
   assert.equal(off([[at(0), at(0), 0, 15], [at(0), at(1200), 11, 110]]), null);
   assert.ok(off([[at(0), at(0), 0, 40]])! <= 22);
   assert.ok(off([[at(0), at(0), 0, 10], [at(0), at(200, 40), 5, 41]])! < 40);

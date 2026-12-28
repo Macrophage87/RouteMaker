@@ -246,7 +246,7 @@ function followPart(
     if (parts[state.index - 1]?.kind === "transit" && !state.walk?.goodFix && (fix?.speedMs ?? 0) > TRAIN_SPEED_MS) return { state: { ...state, since: now, getOffAt: now }, events: [], said: [] };
     const last = parts[state.index - 1];
     if (last?.kind === "transit" && last.leg.bus && !state.walk?.goodFix && fix && fix.accuracyM <= POOR_FIX_M) {
-      const off = offTrainStep(state.off ?? OFF_TRAIN_START, fix, true, offRule(last.leg, fix));
+      const off = offTrainStep(state.off ?? OFF_TRAIN_START, fix, true, offRule(last.leg, fix, state.off?.seen));
       if (!off.off) return { state: { ...state, since: off.run?.since ?? now, off }, events: [], said: [] };
     }
     // From a train to a bus, not yet seen up on the street: a rough fix may be from the platform, or the next station's. One away
