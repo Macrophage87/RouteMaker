@@ -2,7 +2,8 @@
 
 A small trained model that copies our AI raters is kept in `scripts/rating_model/`. **It rates nothing on the map.** The
 raters stay the standard. The model is there for two uses: listing the ratings worth a second, more skeptical look, and
-rating streets if raters can't be used. The owner, 2026-12-28: "Keep the model and it's code in the repo as an
+rating streets if raters can't be used. Each map's data release carries both models
+(`scripts/beta/data-release.sh`), with `scripts/rating_model/README.md` as their description. The owner, 2026-12-28: "Keep the model and it's code in the repo as an
 alternative and potential check", and "In the future, we could also use the model and more skeptically rate those that
 differ."
 
