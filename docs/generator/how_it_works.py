@@ -35,7 +35,7 @@ each has; <a href="/about/accessibility.html">Accessibility</a>, for screen read
 keyboard, high contrast and spoken cues.</li>
 <li><strong>How routes are chosen:</strong> <a href="/about/ride-types.html">Ride types</a>, then
 <a href="/about/stress.html">Stress ratings</a> and <a href="/about/routing.html">Routing</a> for the
-detail.</li>
+detail; <a href="/about/rating-examples.html">Rating examples</a>, where ratings go wrong.</li>
 <li><strong>Special rides:</strong> <a href="/about/trails.html">Mountain Bike, Mountain Goat and
 Gravel</a>; <a href="/about/mass-ride.html">Mass Ride</a>.</li>
 <li><strong>Behind the scenes:</strong> <a href="/about/assistants.html">AI assistants</a>,
