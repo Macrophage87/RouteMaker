@@ -54,6 +54,11 @@ export const RideTypePicker = planScoped(function RideTypePicker({ preset, dials
   const [searching, setSearching] = useState(false);
   // The tile whose (i) is open, over the view it was on.
   const [asked, setAsked] = useState<{ choice: Choice; title: string } | null>(null);
+  useEffect(() => {
+    if (!asked) return; // The tiles give the focus back to the (i).
+    titleRef.current?.focus();
+    titleRef.current?.scrollIntoView?.({ block: "end" });
+  }, [asked]);
   const titleRef = useRef<HTMLHeadingElement>(null);
   const show = (next: typeof view) => {
     setView(next);
@@ -62,12 +67,7 @@ export const RideTypePicker = planScoped(function RideTypePicker({ preset, dials
     titleRef.current?.focus();
     titleRef.current?.scrollIntoView?.({ block: "end" });
   };
-  const ask = (choice: Choice | null, title = "") => {
-    setAsked(choice && { choice, title });
-    if (!choice) return; // The tiles give the focus back to the (i).
-    titleRef.current?.focus();
-    titleRef.current?.scrollIntoView?.({ block: "end" });
-  };
+  const ask = (choice: Choice | null, title = "") => setAsked(choice && { choice, title });
   const ride = rideIdOf(preset, dials);
   const current = rideOption(ride);
   const carrying = CARRYINGS.find((c) => c.id === dials.carrying);
@@ -100,10 +100,15 @@ export const RideTypePicker = planScoped(function RideTypePicker({ preset, dials
     return () => dialog.removeEventListener("close", onClose);
   }, []);
 
-  const pick = (id: RideId, load: Carrying | null) => {
+  /** What choosing a ride type makes of the dials: some of the rider's own stay (lib/rideTypeDialog.ts choose). */
+  const chosen = (id: RideId, load: Carrying | null = carries(partsOf(id).preset) ? "cargo" : null) => {
     const to = partsOf(id).preset;
     // Mountain Bike starts as a loop from the start (slice 6; lib/mtbMode.ts mtbChosen).
-    onChoose(to, mtbChosen(preset, to, choose(id, load, dials)));
+    return { preset: to, dials: mtbChosen(preset, to, choose(id, load, dials)) };
+  };
+  const pick = (id: RideId, load?: Carrying) => {
+    const setup = chosen(id, load);
+    onChoose(setup.preset, setup.dials);
     close();
   };
 
@@ -206,7 +211,7 @@ export const RideTypePicker = planScoped(function RideTypePicker({ preset, dials
             <RideTypeTiles
               preset={preset}
               dials={dials}
-              onPick={(id) => pick(id, carries(partsOf(id).preset) ? "cargo" : null)}
+              onPick={(id) => pick(id)}
               onPickOwn={pickOwn}
               goStartsOn={go?.current ?? "default"}
               open
@@ -218,6 +223,7 @@ export const RideTypePicker = planScoped(function RideTypePicker({ preset, dials
                 onInfo: (info) => show(info ? "info" : "tiles"),
                 asked: asked?.choice ?? null,
                 onAsk: ask,
+                setupOf: (choice) => (choice.own ? ownSetup(choice.own, dials) : chosen(choice.id, choice.people ? "people" : undefined)),
                 onPassengers: () => pick("cargo", "people"),
                 // Create (the owner, 2026-11-21): Ride settings opens with its name box ready.
                 onCreate: () => {

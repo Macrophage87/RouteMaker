@@ -65,11 +65,11 @@ test("a tile's (i) opens what its ride type weighs, a card per factor; Back give
   assert.ok(screen.dialog("Road Bike"));
   assert.equal(document.activeElement?.textContent, "Road Bike");
   assert.deepEqual(cards(screen), [
-    ["Avoiding traffic", "40 / 100", "40%", "Balanced"],
-    ["Avoiding hills", "8%", "50%", "Climbs past 8% count extra."],
-    ["Smooth pavement", "90 / 100", "90%", "Avoids gravel and dirt wherever it can."],
-    ["Fewer turns", "30 s", "100%", "Added for each turn. Sharp turns count 3×."],
-    ["Shorter waits", "3×", "60%", "Each minute waited counts as 3."],
+    ["Avoiding traffic", "40 of 100", "40%", "Balanced"],
+    ["Avoiding hills", "Past 8%", "50%", "Steeper climbs count extra."],
+    ["Smooth pavement", "90 of 100", "90%", "Avoids gravel and dirt."],
+    ["Fewer turns", "30 sec", "100%", "Each turn counts as this much more. Sharp turns: 3× the extra."],
+    ["Waiting at lights and stops", "3×", "60%", "Each minute counts as 3."],
   ]);
   assert.match(screen.text(), /Avoids winding trails\./);
   assert.equal(tiles(screen).length, 0, "in place of the tiles");
@@ -80,7 +80,7 @@ test("a tile's (i) opens what its ride type weighs, a card per factor; Back give
   await click(screen.button("More rides"));
   assert.equal(screen.container.querySelectorAll(".ride-tile-at .info-tip").length, tiles(screen).length, "every tile has one");
   await click(screen.button("About Cargo with passengers"));
-  assert.deepEqual(cards(screen)[0].slice(0, 2), ["Avoiding traffic", "80 / 100"]);
+  assert.deepEqual(cards(screen)[0].slice(0, 2), ["Avoiding traffic", "80 of 100"]);
   await click(screen.button("Back"));
   assert.ok(screen.dialog("More rides"), "back to the view it was on");
   await click(screen.button("About Cargo with passengers"));
@@ -97,13 +97,26 @@ test("every ride type's (i) has its cards or, on foot, what it does; the rider's
     const { preset } = partsOf(id);
     const dials = rideStart(id);
     const factors = rideFactors(preset, dials);
-    assert.equal(factors.length, onFoot(preset) || runs(preset) ? 0 : 5, id);
+    assert.equal(factors.length, onFoot(preset) ? 0 : runs(preset) ? 2 : preset === "mass-ride" ? 4 : 5, id);
     assert.ok(factors.every(({ share }) => share >= 0 && share <= 1), id);
-    assert.ok(rideSpecials(id, preset, dials).length > 0, id);
+    assert.ok(rideSpecials(preset, dials).length > 0, id);
   }
   const mine = rideFactors("default", { ...startDials("default"), stress: 100, paved: true, waitWeight: 2.5 });
-  assert.deepEqual(mine.map(({ value }) => value), ["100 / 100", "8%", "90 / 100", "15 s", "2.5×"]);
+  assert.deepEqual(mine.map(({ value }) => value), ["100 of 100", "Past 8%", "90 of 100", "15 sec", "2.5×"]);
+  // A line the rider's dials make false is left out.
+  assert.match(rideSpecials("mountain-goat", startDials("mountain-goat")).join(), /up to 50% longer/);
+  assert.deepEqual(rideSpecials("gravel", { ...startDials("gravel"), trailsOff: true }), ["Roads only, no trails."]);
+  assert.ok(!rideSpecials("trailmaxxing", { ...startDials("trailmaxxing"), stress: 40 }).join().includes("target"));
   assert.equal(rideFactors("mountain-goat", startDials("mountain-goat"))[1].name, "Seeking climbs");
+});
+
+test("the cards show what Use this gives: Paved only stays on", async () => {
+  const { screen, chosen, open } = await picker("default", { ...startDials("default"), paved: true });
+  await open();
+  await click(screen.button("About Gravel"));
+  assert.equal(cards(screen)[2][1], "90 of 100");
+  await click(screen.button("Use this"));
+  assert.equal(chosen[0].dials.paved, true);
 });
 
 test("a tile chooses its ride type, closes the popup and gives the focus back", async () => {

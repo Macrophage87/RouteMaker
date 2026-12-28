@@ -15,15 +15,15 @@
 import { useEffect, useRef, useState, type CSSProperties, type ReactNode } from "react";
 import { Icon } from "./Icon.tsx";
 import { RideArt } from "./rideTypeArt.tsx";
-import { CARRYINGS, rideStart, startDials, type Dials } from "./lib/dials.ts";
+import { CARRYINGS, type Dials } from "./lib/dials.ts";
 import { FavoriteStar, toggleFromPicker, useFavoriteRides } from "./lib/favoriteRides.ts";
 import { t } from "./lib/i18n.ts";
 import { forgetRemovedOwn, matchingOwn, ownSetup, removeOwn, requestCreate, undoRemoveOwn, useOwnRideTypes, useRemovedOwn, type OwnRideType } from "./lib/ownRideTypes.ts";
 import { PresetName } from "./lib/presetName.ts";
-import { partsOf, presetLabel, presetSaid, presetSummary, rideIdOf, rideOption, type PresetId, type RideId } from "./lib/presets.ts";
+import { presetLabel, presetSaid, presetSummary, rideIdOf, rideOption, type PresetId, type RideId } from "./lib/presets.ts";
 import { offered, useRidePlaces } from "./lib/ridePlaces.ts";
 import { filterRideGroups, RideTypeSearch } from "./lib/rideTypeGroups.ts";
-import { rideFactors, rideSpecials } from "./lib/ridePriorities.ts";
+import { changeable, rideFactors, rideSpecials } from "./lib/ridePriorities.ts";
 import { InfoLines } from "./SettingRow.tsx";
 import { planScoped } from "./lib/planScope.ts";
 import { GoStartsOn, ownSummary, RideTypeCards, type GoDefault } from "./lib/rideTypeCards.ts";
@@ -102,6 +102,8 @@ export interface PlanParts {
   /** The tile whose (i) is open: what it weighs shows, in place of the tiles. */
   asked: Choice | null;
   onAsk: (choice: Choice | null, said?: string) => void;
+  /** The ride type and dials that Use this would give. */
+  setupOf: (choice: Choice) => { preset: PresetId; dials: Dials };
   onPassengers: () => void;
   /** Create, once the popup has closed. */
   onCreate: () => void;
@@ -213,7 +215,7 @@ export const RideTypePopup = planScoped(function RideTypePopup({ preset, dials, 
     const choice = plan.asked;
     return (
       <div className="ride-popup">
-        <RideTypeAbout choice={choice} />
+        <RideTypeAbout choice={choice} {...plan.setupOf(choice)} />
         <div className="ride-about-foot">
           <button type="button" onClick={() => plan.onAsk(null)}>
             {t("Back")}
@@ -324,10 +326,9 @@ export const RideTypePopup = planScoped(function RideTypePopup({ preset, dials, 
 });
 
 /** What a ride type weighs, a card per factor, and what it does besides (lib/ridePriorities.ts). */
-const RideTypeAbout = planScoped(function RideTypeAbout({ choice }: { choice: Choice }) {
-  const { preset, dials } = choice.own ? ownSetup(choice.own) : choice.people ? { preset: choice.id as PresetId, dials: startDials("cargo", "people") } : { preset: partsOf(choice.id).preset, dials: rideStart(choice.id) };
+const RideTypeAbout = planScoped(function RideTypeAbout({ choice, preset, dials }: { choice: Choice; preset: PresetId; dials: Dials }) {
   const factors = rideFactors(preset, dials);
-  const specials = rideSpecials(choice.id, preset, dials);
+  const specials = rideSpecials(preset, dials);
   return (
     <div className="ride-about">
       <div className="ride-about-top">
@@ -335,7 +336,7 @@ const RideTypeAbout = planScoped(function RideTypeAbout({ choice }: { choice: Ch
         <p>{choice.own ? ownSummary(choice.own) : choice.people ? CARRYINGS.find((load) => load.id === "people")!.hint : presetSummary(rideOption(choice.id)!)}</p>
       </div>
       {factors.length > 0 && (
-        <ul className="ride-factors" aria-label={t("What it weighs")}>
+        <ul role="list" className="ride-factors" aria-label={t("What it weighs")}>
           {factors.map(({ name, value, share, line }) => (
             <li key={name}>
               <strong>{name}</strong>
@@ -354,7 +355,7 @@ const RideTypeAbout = planScoped(function RideTypeAbout({ choice }: { choice: Ch
           <InfoLines className="info-bullets" lines={specials} />
         </section>
       )}
-      {factors.length > 0 && <p className="hint">{t("Change these in Ride settings.")}</p>}
+      {changeable(preset) && <p className="hint">{t("Change these in Ride settings.")}</p>}
     </div>
   );
 });
