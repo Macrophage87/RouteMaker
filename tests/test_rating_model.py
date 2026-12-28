@@ -134,6 +134,74 @@ def test_a_junction_with_no_road_for_cars_is_left_out() -> None:
     assert rating_model.usable("junctions", junction())
 
 
+def spread(n: int = 600) -> list[dict]:
+    """Streets over many squares, some of them hidden."""
+    places = [f"{38 + i % 20 / 2 + 0.2:.3f},{-90 + i // 20 / 2 + 0.2:.3f}" for i in range(n)]
+    return [street(f"D{i}", near=at, aadt=300 + 40 * i) for i, at in enumerate(places)]
+
+
+def improve(tmp_path, items: list[dict], levels: list[float]) -> Path:
+    ratings = [{"id": item["id"], "final": x} for item, x in zip(items, levels, strict=True)]
+    pair = [write(tmp_path / "u.jsonl", items), write(tmp_path / "f.jsonl", ratings)]
+    out = tmp_path / "new.json.xz"
+    assert rating_model.main(["improve", "streets", "--pair", *pair, "--out", str(out)]) == 0
+    return out
+
+
+def test_a_new_model_is_kept_only_when_it_does_better_in_the_hidden_squares(
+    tmp_path, capsys
+) -> None:
+    items = spread()
+    assert 0 < sum(map(rating_model.hidden, items)) < len(items) / 4
+    # Ratings the present model gives already: nothing can beat it.
+    present = rating_model.predict(
+        rating_model.load("streets"), rating_model.facts("streets", items)
+    )[0][0]
+    assert not improve(tmp_path, items, present.tolist()).exists()
+    assert "no better" in capsys.readouterr().out
+    # Raters who call every one of these streets stressful: the new model learns it.
+    assert improve(tmp_path, items, [4.5] * len(items)).exists()
+
+
+def test_no_model_learns_from_a_hidden_square(tmp_path, monkeypatch) -> None:
+    items = spread()
+    pair = [
+        write(tmp_path / "u.jsonl", items),
+        write(tmp_path / "f.jsonl", [{"id": i["id"], "final": 2} for i in items]),
+    ]
+    learned = []
+    monkeypatch.setattr(rating_model, "train", lambda _k, x, _r, _m: learned.append(len(x)) or "")
+    rating_model.learn("streets", [pair])
+    assert learned == [sum(not rating_model.hidden(i) for i in items)]
+
+
+def test_a_map_group_reaching_into_a_hidden_square_is_not_learned_from() -> None:
+    inside = next(i for i in spread() if rating_model.hidden(i))
+    lat, lon = map(float, inside["near"].split(","))
+    # Squares start on whole halves: 0.25 south of its middle is the edge, 0.05 more is outside.
+    beside = street("D1", near=f"{lat - 0.25:.3f},{lon:.3f}")
+    assert not rating_model.hidden(beside) and rating_model.taught(beside)
+    assert not rating_model.taught(beside | {"kind": rating_model.features.FROM_MAP})
+
+
+def test_too_calm_costs_twice_too_harsh_and_half_a_level_nothing() -> None:
+    rated = np.array([3.0, 3.0])
+    assert rating_model.cost(rated, np.array([2.5, 3.5])).tolist() == [0, 0]
+    assert rating_model.cost(rated, np.array([2.0, 4.0])).tolist() == [1, 0.5]
+
+
+def test_calling_a_hard_crossing_one_nobody_can_make_is_a_miss() -> None:
+    rated = np.array([4.0, np.nan, np.nan])
+    assert rating_model.cost(rated, np.array([np.nan, 2, np.nan])).tolist() == [2, 2, 0]
+
+
+def test_a_gain_no_bigger_than_chance_does_not_replace_the_model() -> None:
+    present = np.array([1.0, 0.0] * 50)
+    assert not rating_model.better(present, present)
+    assert not rating_model.better(present, np.array([0.0, 1.0] * 49 + [0.0, 0.0]))
+    assert rating_model.better(present, np.zeros(100))
+
+
 def test_nothing_readable_fails_plainly(tmp_path) -> None:
     items = write(tmp_path / "units.jsonl", [street("A1")])
     with pytest.raises(SystemExit, match="FAILED"):

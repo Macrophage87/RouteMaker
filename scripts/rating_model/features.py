@@ -36,6 +36,8 @@ DENSITY = {
     "8k+": 4,
     "10k+": 4,
 }
+FROM_MAP = "from the map"
+BANDS = ((250, "<250"), (1000, "250-1k"), (3000, "1k-3k"), (8000, "3k-8k"))
 
 
 def _number(value) -> float:
@@ -79,6 +81,59 @@ def with_local_records(unit: dict) -> dict:
     if speed and not unit.get("speed_mph"):
         filled["speed_mph"] = speed
     return filled
+
+
+def from_map(group: dict) -> dict:
+    """A line of the map's own lists (`manage.py rating_export`) as a rating run's street."""
+    known, tags = group["facts"], group["tags"]
+    counts = group.get("count_per_day") or {}
+    posted = known.get("speed_source") not in (None, "legal default")
+    source = (
+        "default" if "lanes" in known.get("assumed", ()) else "osm" if "lanes" in tags else "agency"
+    )
+    lane = known.get("bike_facility") in ("lane", "protected")
+    # As the rating runs group them: a minor street known to be quiet, or not counted, is one of
+    # many alike (F), its name left out; the others are streets of their own (D).
+    alike = (
+        tags.get("highway") in ("residential", "living_street", "unclassified", "road")
+        and (counts.get("median") or 0) < 400
+        and not (posted and known.get("speed_mph"))
+        and not lane
+    )
+    name = None if alike else tags.get("name")
+    unit = {
+        "id": ("D" if name else "F") + group["group"],
+        "kind": FROM_MAP,
+        "name": name,
+        "highway": tags.get("highway"),
+        "town_or_country": "town" if known.get("town") else "country",
+        "speed_mph": known.get("speed_mph") if posted else None,
+        "legal_default_mph": None if posted else known.get("default_speed_mph"),
+        "through_lanes_each_way": known.get("lanes"),
+        "lanes_each_way_source": source if "lanes" in known else None,
+        "oneway": known.get("oneway") or None,
+        "aadt": counts.get("median"),
+        "aadt_year": known.get("count_year"),
+        "count_warning": known.get("count_check"),
+        "traffic_estimate": group.get("count_estimate"),
+        "painted_or_protected_lane": known.get("bike_facility"),
+        "unpaved": known.get("unpaved"),
+        "homes_per_sq_mi": _band(group.get("homes_per_sq_mi")),
+        "jobs_per_sq_mi": _band(group.get("jobs_per_sq_mi")),
+        "miles": group["miles"],
+        "longest_way_mi": group.get("longest_way_mi"),
+        "ways": group["ways"],
+        "near": f"{group['lat']:.3f},{group['lon']:.3f}",
+        "osm_tags": {k: v for k, v in tags.items() if k not in ("name", "highway")},
+        "level": group.get("level"),
+    }
+    return {k: v for k, v in unit.items() if v is not None}
+
+
+def _band(density: float | None) -> str | None:
+    if density is None:
+        return None
+    return next((b for top, b in BANDS if density < top), "8k+")
 
 
 def street(unit: dict) -> list[float]:
