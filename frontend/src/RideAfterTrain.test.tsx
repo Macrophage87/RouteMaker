@@ -384,7 +384,7 @@ test("a bus crawling up to the rider's stop, or held at the light before it, sta
     await r.go(spot(-10), spot(0), 2);
     assert.equal(r.rests.length, 0, "at the stop, its doors still to open");
     // Off, and back along the bus's street.
-    await r.go(spot(0), spot(-30, 5), 1.3);
+    await r.go(spot(0), spot(-42, 5), 1.3);
     assert.equal(r.rests.length, 1);
   } finally {
     await r.done();

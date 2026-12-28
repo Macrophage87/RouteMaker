@@ -1006,7 +1006,7 @@ test("off a bus, the walk's cues wait for walking pace at the stop, or a while a
   // Slowing, held at a light 40 m short, on to the stop, then on foot.
   assert.deepEqual(go([[7100, 6], [7160, 0], [7160, 0], [7185, 5], [7198, 4]]), [false, false, false, false, false]);
   assert.equal(go([[7160, 0], [7185, 5], [7201, 1], [7201, 1], [7201, 1]]).at(-1), false);
-  assert.equal(go([[7160, 0], [7185, 5], [7201, 1], [7201, 1], [7201, 1], [7203, 1], [7205, 1]]).at(-1), true);
+  assert.equal(go([[7160, 0], [7185, 5], [7201, 1], [7201, 1], [7201, 1], [7203, 1], [7205, 1], [7208, 1], [7210, 1]]).at(-1), true);
   // Held at the light for half a minute; put down there, it is a minute.
   assert.equal(go([[7100, 6], [7160, 0], [7160, 0], [7160, 0], [7160, 0], [7160, 0], [7160, 0], [7185, 5]]).at(-1), false);
   assert.deepEqual(go(Array.from({ length: 14 }, (_, i): [number, number] => [7160 + i, 1])).map((on, i) => (on ? i : 0)).filter(Boolean), [12, 13]);
