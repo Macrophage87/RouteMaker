@@ -84,3 +84,18 @@ test("a rider who sets off at 18 mph from the first fix is off the train once cl
   // Between tall buildings: a minute of rough fixes, though faster than a walk.
   assert.equal(ride((s) => [0, 5 * s], 5, 35, 120), 60);
 });
+
+test("a streetcar rolling to its last stop, a red light on the way: nobody is off it till it is there", () => {
+  let state = OFF_TRAIN_START;
+  let s = 0;
+  const go = (east: number, speedMs: number) => {
+    const fix = sideFix(east, 0, speedMs, (s += 1));
+    state = offTrainStep(state, fix, true, offRule(RAIL, fix));
+  };
+  for (let m = -240; m < -100; m += 4) go(m, 4);
+  for (let i = 0; i < 45; i += 1) go(-100, 0);
+  for (let m = -100; m < -16; m += 4) go(m, 4);
+  assert.equal(state.off, false);
+  for (let i = 0; i < 12; i += 1) go(0, 0);
+  assert.equal(state.off, true);
+});

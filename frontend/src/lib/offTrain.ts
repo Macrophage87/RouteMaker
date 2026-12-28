@@ -62,7 +62,8 @@ export interface OffRule {
  * The rule for this fix, off this train, bus or ferry. By the stop to get off (STATION_QUIET_M), a walker's pace, as it goes
  * no faster than a rider itself on the way in; clear of a train's track, or past a bus's stop, or well past any, a rider's.
  * Short of the stop, held at a light or a signal, nobody is off yet: the longest. By a train's stop a rider's pace that long
- * will do too (rough fixes are seldom all a walker's): a train is in by then. A bus has no track, and its streets may
+ * will do too (rough fixes are seldom all a walker's), but not by a fix good to OFF_BUS_M on its track, short of the stop: a streetcar
+ * rolls that slowly from light to light. A bus has no track, and its streets may
  * turn on the way, so anywhere by its stop but at it or past it is short of it.
  */
 export function offRule(leg: Pick<OnBoardLeg, "bus" | "ferry" | "track" | "stops">, fix: RideFix): OffRule {
@@ -78,7 +79,8 @@ export function offRule(leg: Pick<OnBoardLeg, "bus" | "ferry" | "track" | "stops
   const at = coordinates.length > 1 ? snap({ coordinates, along }, fix.point) : null;
   if (!at) return { ...slow, forMs: OFF_BUS_MS };
   if (at.alongM >= along[along.length - 1] - 1) return { ...slow, ...(rail ? {} : { most: TRAIN_SPEED_MS }), forMs: OFF_BUS_MS };
-  return { ...slow, forMs: !leg.track || at.offM <= OFF_BUS_M + Math.max(0, fix.accuracyM) ? OFF_ROUGH_MS : OFF_BUS_MS };
+  if (leg.track && at.offM > OFF_BUS_M + Math.max(0, fix.accuracyM)) return { ...slow, forMs: OFF_BUS_MS };
+  return { ...(fix.accuracyM <= OFF_BUS_M ? { most: WALK_PACE_MS } : slow), forMs: OFF_ROUGH_MS };
 }
 
 /** Fixes in a row at no more than TRAIN_SPEED_MS: when they began and how many were sure; `from`: the one the speed is counted from. */
