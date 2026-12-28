@@ -3013,8 +3013,8 @@ export const CATALOG: Readonly<Record<string, string>> = {
   "TransVirginia, DC to Damascus": "TransVirginia، له DC تر Damascus",
   // Fallback maps along the rides planned (2026-12-25; needs a native check).
   "Along your rides": "ستاسو د سفرونو په اوږدو کې",
-  "Add maps for rides I plan": "د هغو سفرونو نقشې زیاتې کړئ چې زه یې پلانوم",
-  "On Wi-Fi. Otherwise you are asked first.": "په Wi-Fi کې. که نه، لومړی له تاسو پوښتل کېږي.",
+  "Download maps on Wi-Fi": "نقشې په Wi-Fi کې ډاونلوډ کړئ",
+  "The map where you are, and along rides you plan.": "د هغه ځای نقشه چې تاسو یې یاست، او د هغو سفرونو چې تاسو یې پلانوئ.",
   "This phone can't tell when it is on Wi-Fi, so you are asked first.": "دا تلیفون نه پوهېږي چې کله په Wi-Fi کې دی، نو لومړی له تاسو پوښتل کېږي.",
   "Keep up to": "تر دې پورې وساتئ",
   "Download areas, long routes, or maps along your rides.": "سیمې، اوږدې لارې یا ستاسو د سفرونو په اوږدو کې نقشې ښکته کړئ.",

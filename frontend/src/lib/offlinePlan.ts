@@ -24,7 +24,7 @@ import { placesNear } from "./offlinePlaces.ts";
 import { shareTrip, walkOn, type ShareDials } from "./offlineShare.ts";
 import { OFFLINE_SPEED_MPS, OFFLINE_UNPAVED_FACTOR, OFFLINE_WALK_MPS, stressSpansOf, stretchesOf } from "./offlineWayBack.ts";
 import { plannerOut, plannerReachable } from "./plannerOut.ts";
-import { isTransit, type PresetId } from "./presets.ts";
+import { isTransit, usesBikeshare, type PresetId } from "./presets.ts";
 import { RAIL_STATIONS } from "./railData.ts";
 import { groundKey, groundsForPlan, openedGround, type Ground, type OpenedPack } from "./openPacks.ts";
 import { indexedDbStore, keptPacks, type PackStore } from "./regionPack.ts";
@@ -43,7 +43,7 @@ export const TIMES_SAID = t("Train and bus times need a connection.");
 export const transitSaid = (preset: PresetId): string | null => (!isTransit(preset) || !keptPacks().length ? null : preset === "bike-transit" ? `${TIMES_SAID} ${t("You can plan a ride to a station.")}` : TIMES_SAID);
 
 /** The line under "Fallback mode" for the route on screen. */
-export const fallbackSaid = (route: Pick<RouteResponse, "preset">): string => (isTransit(route.preset) ? `${TIMES_SAID} ${OFFLINE_ROUTE_SAID}` : OFFLINE_ROUTE_SAID);
+export const fallbackSaid = (route: Pick<RouteResponse, "preset">): string => (isTransit(route.preset) ? `${TIMES_SAID} ${OFFLINE_ROUTE_SAID}` : usesBikeshare(route.preset) ? `${t("Bike and dock counts unknown")}. ${OFFLINE_ROUTE_SAID}` : OFFLINE_ROUTE_SAID);
 
 /**
  * While a fallback route is shown, the planner is asked again this often, and when the phone says it is back online;

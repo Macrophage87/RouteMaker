@@ -3678,8 +3678,8 @@ export const ES: Readonly<Record<string, string>> = {
   "TransVirginia, DC to Damascus": "TransVirginia, de DC a Damascus",
   // Fallback maps along the rides planned (2026-12-25; needs a native check).
   "Along your rides": "A lo largo de sus recorridos",
-  "Add maps for rides I plan": "Agregar mapas de los recorridos que planifico",
-  "On Wi-Fi. Otherwise you are asked first.": "Con Wi-Fi. Si no, se le pregunta antes.",
+  "Download maps on Wi-Fi": "Descargar mapas con Wi-Fi",
+  "The map where you are, and along rides you plan.": "El mapa de donde está y el de los recorridos que planifica.",
   "This phone can't tell when it is on Wi-Fi, so you are asked first.": "Este teléfono no sabe cuándo está en Wi-Fi, así que se le pregunta antes.",
   "Keep up to": "Guardar hasta",
   "Download areas, long routes, or maps along your rides.": "Descargue zonas, rutas largas o mapas a lo largo de sus recorridos.",

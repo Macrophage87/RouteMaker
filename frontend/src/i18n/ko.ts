@@ -3013,8 +3013,8 @@ export const CATALOG: Readonly<Record<string, string>> = {
   "TransVirginia, DC to Damascus": "TransVirginia, DC에서 Damascus까지",
   // Fallback maps along the rides planned (2026-12-25; needs a native check).
   "Along your rides": "내 라이딩 경로 주변",
-  "Add maps for rides I plan": "계획한 라이딩의 지도 추가",
-  "On Wi-Fi. Otherwise you are asked first.": "Wi-Fi에서 받습니다. 아니면 먼저 묻습니다.",
+  "Download maps on Wi-Fi": "Wi-Fi에서 지도 다운로드",
+  "The map where you are, and along rides you plan.": "지금 있는 곳과 계획한 라이딩 경로의 지도입니다.",
   "This phone can't tell when it is on Wi-Fi, so you are asked first.": "이 휴대폰은 Wi-Fi 연결 여부를 알 수 없어 먼저 묻습니다.",
   "Keep up to": "최대 보관",
   "Download areas, long routes, or maps along your rides.": "지역, 장거리 경로 또는 내 라이딩 경로 주변의 지도를 다운로드하세요.",

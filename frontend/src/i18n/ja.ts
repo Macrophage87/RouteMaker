@@ -3013,8 +3013,8 @@ export const CATALOG: Readonly<Record<string, string>> = {
   "TransVirginia, DC to Damascus": "TransVirginia、DC から Damascus まで",
   // Fallback maps along the rides planned (2026-12-25; needs a native check).
   "Along your rides": "あなたのライド沿い",
-  "Add maps for rides I plan": "計画したライドの地図を追加",
-  "On Wi-Fi. Otherwise you are asked first.": "Wi-Fi でダウンロードします。それ以外では先に確認します。",
+  "Download maps on Wi-Fi": "Wi-Fi で地図をダウンロード",
+  "The map where you are, and along rides you plan.": "今いる場所と、計画したライドに沿った地図です。",
   "This phone can't tell when it is on Wi-Fi, so you are asked first.": "この端末は Wi-Fi 接続中かどうかを判別できないため、先に確認します。",
   "Keep up to": "保存する上限",
   "Download areas, long routes, or maps along your rides.": "エリア、長距離ルート、またはライド沿いの地図をダウンロードします。",
