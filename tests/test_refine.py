@@ -1541,22 +1541,40 @@ class TestRouterAlternates:
     def test_a_known_hazard_road_counts_as_lts4(self) -> None:
         orig = dataclasses.replace(analysis("o", self.SLOW), time_s=1200.0, junction_delay_s=600.0)
         alt = dataclasses.replace(analysis("a", self.FASTER), time_s=1000.0)
-        assert refine.much_faster(alt, orig, self.ctx())
+        assert refine.much_faster(alt, orig)
         priced = [routing.PieceClass("4", "none"), *alt.classes[1:]]
-        assert not refine.much_faster(dataclasses.replace(alt, classes=priced), orig, self.ctx())
+        assert not refine.much_faster(dataclasses.replace(alt, classes=priced), orig)
 
-    def test_added_climbing_comes_off_the_time_saved(self) -> None:
+    def test_added_steepness_comes_off_the_time_saved(self) -> None:
         """Everyday starts left of the hills slider's middle: a steep way is no shortcut."""
-        ctx = self.ctx()
         orig = dataclasses.replace(analysis("o", self.SLOW), time_s=1200.0, junction_delay_s=600.0)
         alt = dataclasses.replace(analysis("a", self.FASTER), time_s=1000.0)
-        spare_m = (refine.door_s(orig) - refine.door_s(alt) - 300.0) * refine.flat_speed_ms(
-            ctx.costing
+        spare_s = refine.door_s(orig) - refine.door_s(alt) - 300.0
+        steep = dataclasses.replace(alt, steep_s=spare_s + 1.0)
+        assert refine.much_faster(dataclasses.replace(alt, steep_s=spare_s - 1.0), orig)
+        assert not refine.much_faster(steep, orig)
+        assert refine.much_faster(steep, dataclasses.replace(orig, steep_s=spare_s))
+
+    def test_of_two_faster_ways_the_less_steep_wins(self, monkeypatch) -> None:
+        orig = dataclasses.replace(analysis("o", self.SLOW), time_s=1200.0, junction_delay_s=600.0)
+        flat, steep = (
+            dataclasses.replace(
+                analysis(name, self.FASTER, cost_s=4100.0, shift=shift),
+                time_s=time_s,
+                steep_s=price,
+            )
+            for name, shift, time_s, price in (("a", 200, 1010.0, 0.0), ("b", 400, 1000.0, 200.0))
         )
-        assert refine.much_faster(dataclasses.replace(alt, hill_m=spare_m - 5.0), orig, ctx)
-        steep = dataclasses.replace(alt, hill_m=spare_m + 5.0)
-        assert not refine.much_faster(steep, orig, ctx)
-        assert refine.much_faster(steep, dataclasses.replace(orig, hill_m=spare_m), ctx)
+        AlternatesWorld(
+            monkeypatch,
+            {"o": orig, "a": flat, "b": steep},
+            [routing.RouterRefused(400, 442, "")] * 4,
+            [trip_of("o", 4.0), trip_of("a", 4.0), trip_of("b", 4.0)],
+        )
+        ctx = self.ctx(rate=0.0)
+        ctx.faster_way = True
+        kept, _info = refine.refine(trip_of("o", 4.0), ctx)
+        assert kept["legs"][0]["shape"] == "a"
 
     def test_none_is_asked_where_junctions_cost_little(self, monkeypatch) -> None:
         orig = dataclasses.replace(analysis("o", self.SLOW), junction_delay_s=299.0)

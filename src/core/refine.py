@@ -726,6 +726,8 @@ class Analysis:
     # 2026-10-23: "always assume time equivalent").
     router_climb_m: float = 0.0
     hill_m: float = 0.0
+    # The steepness penalty alone, seconds: `hill_m` less the climbing time, which `time_s` has.
+    steep_s: float = 0.0
     # Each piece's hill factor (`grade_stress.hill_factors`, FOLLOWUP-GRADE-STRESS,
     # OWNER-DECISIONS 409), in the order of `pieces`; empty: all 1.
     hill: list = field(default_factory=list)
@@ -2322,6 +2324,13 @@ def analyse(
     dry_icy = (
         ice_spots.descents(routing.grade_profile(trip)) if ctx.descent_hold and not ctx.ice else []
     )
+    climbing_s, steep_s = hill_cost.profile_cost_s(
+        routing.grade_profile(trip),
+        ctx.mass_kg,
+        flat_speed_ms(ctx.costing),
+        ctx.hills,
+        ctx.assist_w,
+    )
     result = Analysis(
         length_m=float((trip.get("summary") or {}).get("length", 0.0)) * 1000.0,
         cost_s=routing._router_cost(trip) + QUIET_COST_FACTOR * (walk_shared_s + sidewalk_s),
@@ -2352,13 +2361,8 @@ def analyse(
             avoid_model.penalty_s(avoid_passages) / ctx.quiet_cost if ctx.quiet_cost > 0 else 0.0
         ),
         router_climb_m=climbs.router_climb_m(routing.grade_profile(trip), use_hills_of(ctx)),
-        hill_m=hill_cost.hill_cost_m(
-            routing.grade_profile(trip),
-            ctx.mass_kg,
-            flat_speed_ms(ctx.costing),
-            ctx.hills,
-            ctx.assist_w,
-        )
+        steep_s=steep_s,
+        hill_m=(climbing_s + steep_s) * flat_speed_ms(ctx.costing)
         + (
             steep_grades.penalty_s(routing.grade_profile(trip)) * flat_speed_ms(ctx.costing)
             if ctx.steep_grades
@@ -3547,7 +3551,7 @@ def refine(trip: dict, ctx: Context) -> tuple[dict, dict]:
     quick, quick_trip = best, best_trip
     best, best_trip = _search(best_trip, best, first_exposure, stop_at, ctx, info)
     # Nor may a round give a much faster way back for nothing: it ranks without the waits.
-    if ctx.faster_way and quick_trip is not trip and much_faster(quick, best, ctx):
+    if ctx.faster_way and quick_trip is not trip and much_faster(quick, best):
         best, best_trip = quick, quick_trip
     # The router never sees a path's walkers: asked once with them priced (`_walkers_router`).
     best, best_trip = _walkers_router(best_trip, best, first_exposure, stop_at, ctx, info)
@@ -3772,7 +3776,7 @@ def _router_alternates(trip, best, first_exposure, stop_at, ctx: Context, info: 
             continue
         # A much faster way answers to its own bounds, not Traffic wins (`much_faster`).
         # Held to the route the search began from, so two cannot add up past them.
-        faster = ctx.faster_way and much_faster(read, first, ctx)
+        faster = ctx.faster_way and much_faster(read, first)
         if more_lts4(read, ctx.first_lts4, ctx):
             continue
         if not faster and _busier(read, first_exposure, ctx):
@@ -3786,7 +3790,7 @@ def _router_alternates(trip, best, first_exposure, stop_at, ctx: Context, info: 
         if ctx.ice_pool is not None:
             ctx.ice_pool.append((candidate, read, []))
         if ctx.faster_way:
-            if faster and door_s(read) < door_s(best):
+            if faster and door_s(read) + read.steep_s < door_s(best) + best.steep_s:
                 best, best_trip = read, candidate
                 found["taken"] = True
         elif not ctx.alternates_for_ice and better(read, best, ctx):
@@ -3986,15 +3990,13 @@ FASTER_WAY_SAVES_SHARE = 0.10
 FASTER_WAY_LTS3_M = 400.0
 
 
-def much_faster(read: Analysis, best: Analysis, ctx: Context) -> bool:
+def much_faster(read: Analysis, best: Analysis) -> bool:
     """Whether `read` may replace `best` for its time though it is busier: much faster door to
     door, with at least as much LTS 1, no more LTS 4 or Avoid (a trace's rounding aside), no
     more red or Avoid junctions, and at most FASTER_WAY_LTS3_M more LTS 3. Rated metres, not
     hill-weighted, so a half step counts in its lower level, as the rider is shown it. The
-    climbing it adds comes off the time it saves, at the rider's own price (`hill_m`; its
-    climbing time is in both, so a hillier way is held a little harder)."""
-    climbing_s = max(0.0, read.hill_m - best.hill_m) / flat_speed_ms(ctx.costing)
-    saved = door_s(best) - door_s(read) - climbing_s
+    steepness it adds, at the hills slider's price (`steep_s`), comes off the time it saves."""
+    saved = door_s(best) - door_s(read) - max(0.0, read.steep_s - best.steep_s)
     if saved < max(FASTER_WAY_SAVES_S, FASTER_WAY_SAVES_SHARE * door_s(best)):
         return False
     now, _ = rated_metres(read.pieces, read.rated_classes)
@@ -6194,6 +6196,7 @@ def combine(reads: list[Analysis]) -> Analysis:
         avoid_junction_m=unit_m * len(passages),
         router_climb_m=sum(r.router_climb_m for r in reads),
         hill_m=sum(r.hill_m for r in reads),
+        steep_s=sum(r.steep_s for r in reads),
         ice_m=sum(r.ice_m for r in reads),
         snow_m=sum(r.snow_m for r in reads),
         snow_unpaved_m=sum(r.snow_unpaved_m for r in reads),

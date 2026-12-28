@@ -3350,11 +3350,11 @@ rider is offered (`candidates`).
 Everyday at 80 or below, with the hills slider at its start (6%) or the middle, asks too
 (`Context.faster_way`; the owner, 2026-12-27: "Yes, build and measure it"), but only to
 take a much faster way (`refine.much_faster`: 5 minutes and 10% saved, at most 400 m
-more LTS 3, no more LTS 4 or red junctions, added climbing off the time saved, as much
-LTS 1), which the Traffic-wins guard does not refuse. The router's cost leaves out
-junction waits, so it asks only where the first route's junctions cost 5 minutes or
-more. Found on Bethesda to Twinbrook, where the guard refused the trail for 0.1 mi of
-LTS 3.
+more LTS 3, no more LTS 4 or red junctions, added steepness (`Analysis.steep_s`) off the
+time saved, as much LTS 1), which the Traffic-wins guard does not refuse. The router's
+cost leaves out junction waits, so it asks only where the first route's junctions cost 5
+minutes or more. Found on Bethesda to Twinbrook, where the guard refused the trail for
+0.1 mi of LTS 3.
 
 Where the plan already asked for them with the same request (the hills slider's
 avoid half, `Context.router_trips`) those are ranked and none is asked again, and
