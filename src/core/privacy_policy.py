@@ -83,7 +83,7 @@ from . import account_deletion
 PATH = account_deletion.PRIVACY_PATH
 TITLE = "RouteMaker privacy policy"
 # Change with the text: the date a rider reads as when this page last said something new.
-LAST_UPDATED = ("2026-12-27", "December 27, 2026")
+LAST_UPDATED = ("2026-12-28", "December 28, 2026")
 # Unless the deployment sets PRIVACY_CONTACT (an e-mail address or a web address).
 CONTACT = "Questions, or a request about your data: ask the site's owner on Discord."
 CONTACT_LEAD = "Questions, or a request about your data: "
@@ -241,6 +241,8 @@ SECTIONS: list[tuple[str, str]] = [
                 "a Detour search (a way round something ahead);",
                 "the weather along your route;",
                 "in Roam (riding with no set route), where you are, every 5 minutes;",
+                "with Download maps on Wi-Fi on, which map squares to fetch: the one you are in "
+                "and those near it, each about 17 mi (28 km) tall, never your exact position;",
                 "finding which 311 website covers a problem you log;",
                 "Group or Mass Ride sharing (below).",
             ]
@@ -315,8 +317,9 @@ SECTIONS: list[tuple[str, str]] = [
                 "Saved routes are checked against new road closures, so My routes can warn you.",
                 "A route from a GPX file you opened or added also keeps the file as it came, with "
                 "any times, heart rate or other data in it.",
-                "Settings: favorite ride types, ride type and dials, map layers, the layers you "
-                "save by name or for a ride type, and your rider and bike weight.",
+                "Settings: favorite ride types, the ride types you make, ride type and dials, map "
+                "layers, the layers you save by name or for a ride type, and your rider and bike "
+                "weight.",
                 "My Go: the view the app opens in, your ride type, and Home (one point and its "
                 "label).",
                 "Favorites: the places you save, Work among them (each one point and its name).",
@@ -574,8 +577,8 @@ SECTIONS: list[tuple[str, str]] = [
                 "(distance, time, climb and the streets ridden), never your GPS track, with the "
                 "link and key of a ride you follow;",
                 "the map along your last ride’s route, for riding with no signal, for 24 hours;",
-                "the fallback maps you download, and which parts your rides used and when; "
-                "never sent;",
+                "the fallback maps you download, with their bikeshare docks and transit stops, "
+                "and a list of which parts your rides used and when; the list is never sent;",
                 "squares of map data you have looked at, or along a route you kept or rode, each "
                 "about 38 mi (61 km) wide, for use with no signal;",
                 "in the Android app, the site address.",

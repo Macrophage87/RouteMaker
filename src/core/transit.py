@@ -132,7 +132,7 @@ import tempfile
 import time
 from array import array
 from bisect import bisect_left
-from collections.abc import Callable, Iterable, Mapping, Sequence
+from collections.abc import Callable, Collection, Iterable, Mapping, Sequence
 from contextlib import suppress
 from dataclasses import dataclass, field, replace
 from datetime import UTC, date, datetime, timedelta
@@ -5466,6 +5466,24 @@ def _missed_said(plan: Plan) -> list[str]:
     return list(dict.fromkeys(text for text in said.values() if text))
 
 
+def _rule_said(name: str, rule: str) -> str:
+    """A system's bike rule beside a trip; one that starts "None" is of the agency's bikes page."""
+    rule = f"no bikes{rule[4:]}" if rule.startswith("None ") else f"{rule[0].lower()}{rule[1:]}"
+    return f"{name}: {rule}"
+
+
+def rules_to_heed(schedule: Schedule | None, moment: Moment) -> set[str]:
+    """The systems whose bike rule is shown with the trip, not folded with the steps
+    (docs/RELEASING.md, "Text on cards"): one with a ban on that day, for a later train may bar the
+    bike, and the Tide's "Walk your bike on". Racks and elevators stay folded."""
+    days = {moment.service_day, moment.date}
+    return {
+        s.name
+        for s in (schedule.systems if schedule is not None else ())
+        if s.rule.startswith("Walk your bike") or any(ban.on(d) for ban in s.bans for d in days)
+    }
+
+
 def _notes(plan: Plan, rules: dict[str, str], later: bool = False) -> list[str]:
     legs = plan.legs
     notes = [*plan.notes, *_missed_said(plan)]
@@ -5474,7 +5492,7 @@ def _notes(plan: Plan, rules: dict[str, str], later: bool = False) -> list[str]:
     for leg in legs:
         rule = rules.get(leg.system)
         if leg.transit and leg.bike and rule:
-            said = f"{leg.system}: {rule[0].lower()}{rule[1:]}"
+            said = _rule_said(leg.system, rule)
             if said not in notes:
                 notes.append(said)
     # A bike taken at the far end is counted now, not when the rider gets there (TB-9); on a trip
@@ -5527,11 +5545,14 @@ _IDLE_NOTE = re.compile(r": no (?:weekend |holiday )?service\b")
 _NO_BIKES_NOTE = re.compile(r"^(.+): no bikes on board at this time\.$")
 
 
-def note_kind(note: str, plan: Plan, rules: dict[str, str]) -> str:
+def note_kind(
+    note: str, plan: Plan, rules: dict[str, str], heed: Collection[str] = frozenset()
+) -> str:
     """What a note is about, so the app need not read its sentence: `idle` a line not running, or
     one that bars bikes and that the trip does not take,
-    `rule` a system's bike rule, `dock` a dock counted now, `times` where the times are from (the
-    app says these four elsewhere, or out of the way); else `warning`, always shown."""
+    `rule` a system's bike rule (`warning` for one in `heed`, `rules_to_heed`), `dock` a dock
+    counted now, `times` where the times are from (the app says these four elsewhere, or out of
+    the way); else `warning`, always shown."""
     if note in (LIVE_WORDS, SCHEDULED_WORDS):
         return "times"
     if _IDLE_NOTE.search(note):
@@ -5543,8 +5564,9 @@ def note_kind(note: str, plan: Plan, rules: dict[str, str]) -> str:
         return "warning" if any(line.endswith(name) for name in used) else "idle"
     if any(leg.mode == TAKE and leg.to and note == far_dock_words(leg.to) for leg in plan.legs):
         return "dock"
-    if any(r and note == f"{name}: {r[0].lower()}{r[1:]}" for name, r in rules.items()):
-        return "rule"
+    system = next((name for name, r in rules.items() if r and note == _rule_said(name, r)), None)
+    if system is not None:
+        return "warning" if system in heed else "rule"
     return "warning"
 
 
@@ -5557,6 +5579,7 @@ def block(
     option = plan.option
     total = option.total_s
     rules = {s.name: s.rule for s in schedule.systems} if schedule is not None else {}
+    heed = rules_to_heed(schedule, plan.when)
     notes = _notes(plan, rules, later)
     if assist:
         notes = ebike_notes(plan, schedule) + notes
@@ -5648,7 +5671,7 @@ def block(
         "bike_only_s": None if plan.bike_only_s is None else round(plan.bike_only_s),
         "comparison": None,
         "riding_quicker": False,
-        "note_kinds": [note_kind(n, plan, rules) for n in notes],
+        "note_kinds": [note_kind(n, plan, rules, heed) for n in notes],
         "options": [
             {
                 "key": o.key,

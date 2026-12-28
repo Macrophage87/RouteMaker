@@ -244,11 +244,11 @@ item metadata, the licence texts verbatim) are in the fixture READMEs named belo
   - **Boundary Stones Location** (Office of the Chief Technology Officer; layer 42 of
     <https://maps2.dcgis.dc.gov/dcgis/rest/services/DCGIS_DATA/Property_and_Land_WebMercator/MapServer>): the 2011
     GPS survey of the original District's boundary stones, good to 5 cm. Retrieved 2026-12-27: 39 points, all but
-    SE 4. 38 of them place the stones in `frontend/src/lib/boundaryStones.ts`; SE 9 has moved since.
+    SE 4. 38 of them place the stones in `frontend/src/lib/boundary-stones.json`; SE 9 has moved since.
 
 ## Nation's Capital Boundary Stones Committee (DC's boundary stones)
 
-- What: what stands at each stone (`frontend/src/lib/boundaryStones.ts`), and the places of SE 4 and SE 9, set or moved
+- What: what stands at each stone (`frontend/src/lib/boundary-stones.json`), and the places of SE 4 and SE 9, set or moved
   in 2016. Nothing is copied: the cards state the facts in our own words and link each stone's page.
 - Source: <https://dcstones.org/>, its page on each stone, its map (updated 2026-09-11) and its May 2026 photos, and
   <https://www.boundarystones.org/>, all read 2026-12-27.
@@ -818,7 +818,8 @@ out only land outside its areas, so open water shows as water. Both sources are 
 credit required.
 
 - US Census Bureau, 2023 cartographic boundary file `cb_2023_us_state_500k`: the states' shores.
-- Natural Earth 1:10m land, lakes and countries (<https://www.naturalearthdata.com/>): Canada.
+- Natural Earth 1:10m land, lakes and countries (<https://www.naturalearthdata.com/>): land outside the
+  United States, such as Canada, Cuba and the Bahamas.
 
 The ferry crossings (`frontend/src/amenity-data/ferries.json`, by `scripts/build_ferries.py`) are
 OpenStreetMap's, read 2026-12-27, ODbL.

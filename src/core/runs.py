@@ -645,8 +645,8 @@ NEVER_STARTED_AFTER = timedelta(days=1)
 
 
 def rebuilds_going(now=None) -> list:
-    """The rebuilds running or about to, oldest first: not one queued long ago that no worker took
-    (the beta has no rebuild worker; job 6665 stood `todo` there and refused every spot fix)."""
+    """The rebuilds running or about to, oldest first: not one queued long ago that no worker took,
+    which would refuse every spot fix."""
     now = now or timezone.now()
     return [
         job

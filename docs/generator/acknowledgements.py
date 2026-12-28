@@ -85,7 +85,7 @@ Canal</a>, <a href="https://gaptrail.org/amenities/">Great Allegheny Passage Con
 limits of the trails' hiker-biker campsites</td><td>U.S. public domain (NPS); facts, linked (the others)</td></tr>
 <tr><th scope="row"><a href="https://wilderness.net/">Wilderness Connect, University of Montana</a></th><td>Federal
 Wilderness areas on the map</td><td>Free for any use; credit requested</td></tr>
-<tr><th scope="row"><a href="https://www.naturalearthdata.com/">Natural Earth</a></th><td>Canada's shore, past the
+<tr><th scope="row"><a href="https://www.naturalearthdata.com/">Natural Earth</a></th><td>Shores outside the United States, past the
 map's edge</td><td>Public domain</td></tr>
 <tr><th scope="row"><a href="https://www.usgs.gov/3d-elevation-program">USGS 3D Elevation Program</a></th><td>Elevation, climbs, the Hills slider, contour lines</td><td>U.S. public domain</td></tr>
 <tr><th scope="row"><a href="https://www.fhwa.dot.gov/bridge/nbi.cfm">FHWA National Bridge Inventory</a></th><td>Sidewalk widths on bridges, for reviewed bridge sidewalk ratings</td><td>U.S. public domain</td></tr>

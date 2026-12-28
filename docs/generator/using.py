@@ -197,8 +197,8 @@ traffic ridden on the road itself rather than across it; that is listed at any l
 <li><strong>A transit trip</strong> shows when you would arrive, then a row for each leg: its icon, where it takes
 you, such as "Red Line to Metro Center", and its minutes, how often it runs or when it leaves. Parking your bike at the
 station, where the train takes none, is a row too. Plan also says when to leave for a timed train or bus.</li>
-<li><strong>What may change a transit trip</strong> is above its rows: an elevator out, no bikes on the train, a departure
-you are cutting close, and live alerts. An alert is one line, such as "Red Line: single tracking"; tap it for the agency's
+<li><strong>What may change a transit trip</strong> is above its rows: an elevator out, no bikes on the train, the hours the
+system bars bikes (on a day it does), a departure you are cutting close, and live alerts. An alert is one line, such as "Red Line: single tracking"; tap it for the agency's
 whole text. A sentence that says a station is closed or service is cut always shows.</li>
 <li><strong>The rest of a transit trip</strong> is folded shut: <strong>Trips</strong> (the other ways, with their
 lines and minutes) and <strong>All steps</strong> (the waits, stops and turns).</li>
@@ -209,7 +209,7 @@ Bikeshare may add one that leaves the bike at your destination, outside a dock, 
 plan it. Walking being quicker, bike counts that may be out of date and a long walk are said above the options.</li>
 <li><strong>Ride types:</strong> <strong>Ride type</strong> in Go opens the everyday types and your starred ones on one
 screen; tap one to use it. <strong>More rides</strong> has the rest, search and the stars. <strong>Settings</strong> has the
-sliders and <strong>Go starts on</strong>. Plan opens on common planned rides, such as Road Bike and Gravel; <strong>More rides</strong> has the rest. A tile's (i) shows what it rides on, its weights for traffic, hills, pavement, turns and waits, and what else it does, and <strong>Change settings</strong> adjusts them; <strong>What each does</strong> lists every type. An e-bike has tiles of its own: E-bike, Bikeshare e-bike and, with transit, My e-bike and Bikeshare e-bike; in Go, Rebalance e-bike is under More rides. Bikeshare and transit types show only when you start near bikeshare or transit.
+sliders and <strong>Go starts on</strong>. Plan opens on common planned rides, such as Road Bike and Gravel; <strong>More rides</strong> has the rest. In Plan, a tile's (i) shows what it rides on, its weights for traffic, hills, pavement, turns and waits, and what else it does, and <strong>Change settings</strong> adjusts them; <strong>What each does</strong> lists every type. An e-bike has tiles of its own: E-bike, Bikeshare e-bike and, with transit, My e-bike and Bikeshare e-bike; in Go, Rebalance e-bike is under More rides. Bikeshare and transit types show only when you start near bikeshare or transit.
 The route's climb figure opens the ride settings at the Hills slider. After
 a change, a short line says what it did to the route, such as "Re-planned: flatter, 3 min less."</li>
 <li><strong>Shared places:</strong> a location shared from another app (a map pin or a link) opens in
@@ -357,7 +357,7 @@ Each ends the ride there and turns the loop off.
 100 mi [5 to 160 km]; it starts at 20 mi [32 km] the first time, then at the last distance you used, both our
 defaults) and press <strong>Find loops</strong>. RouteMaker
 tries triangle-shaped loops in six directions and keeps up to three, each read as "Heads north" and so on with its
-length, climb and how much of it is quiet (traffic stress 1 or 2). On Mountain Goat the loops go over nearby
+length, climb and how much of it is quiet (traffic stress 1 or 2). On Mountain Goat, with Hills right of the middle, the loops go over nearby
 climbs instead, as hilly as the distance allows (<a href="/about/trails.html#goat">how</a>), or are triangles where it
 finds none. This can take half a minute. The best is planned at once; pick another shape
 to plan that one. Undo goes back to the start alone. The planned loop is an ordinary route with via points, so
@@ -451,7 +451,7 @@ share is downloaded once. The phone uses a downloaded map when there is no signa
 through (after about 8 seconds with no answer, or 20 where our server is there but does not plan; our defaults), a public Wi-Fi that blocks us, or our server is down. A ride then finds
 its way back to the route, and Go plans on the phone, without closures or traffic lights{PHONE_JUNCTIONS}. <strong>Fallback mode</strong>
 shows for as long as that lasts. The planner is asked again every minute, up to every 5 minutes while it fails (our defaults), and its
-route then replaces the phone's by itself. Go does so only for a bike from place to place, at the ride type's own
+route then replaces the phone's by itself, but not while you walk to a pick-up dock. The phone plans only from place to place, by bike or Bikeshare, at the ride type's own
 settings (not a loop, a set distance, or a moved stress slider or load). The search then finds
 Home, Work, favorites and recent places (kept on the phone while signed in, cleared on sign-out) and the downloaded
 maps' streets, named places, bikeshare docks and stops.</li>
@@ -459,7 +459,7 @@ maps' streets, named places, bikeshare docks and stops.</li>
 a downloaded map, and show on it. A dock's card says "Bike and dock counts unknown". Go plans a Bikeshare trip for one
 rider with no stops: the walk to a dock, the ride and the walk on. If that dock has no bike or no space, press
 <strong>Dock not working</strong> for the next one. Train and bus times are never kept, because an old timetable could make you miss
-the last train; with Bike + transit you can still plan the ride to a station.</li>
+the last train; with Own Bike + transit you can still plan the ride to a station.</li>
 <li><strong>Along your rides</strong> is the map of the rides you plan. On a route of 10 miles [16 km] or more, a line above
 Start offers what the phone lacks along it. With <strong>Download maps on Wi-Fi</strong> on (Settings; off at first), the
 map where you are comes by itself, checked about twice a day, and so does a planned route's once it has been on screen for
@@ -1023,7 +1023,7 @@ downhill only), with a
 ramp that rises left to right for uphill and falls for downhill in the direction you ride. From zoom 13 the
 grade shows beside it, such as "+9%" or "-6%" (<a href="/about/routing.html#steep">Steep grades</a>).</li>
 <li><strong>Water and restrooms</strong>: drinking fountains and taps (with untreated water marked),
-restrooms, with the standard sign (a portable or pit toilet is a green box), and bike repair stands, from street zoom; and bike racks, pink squares with
+restrooms, with the standard sign (a portable or pit toilet is a green box), and bike repair stands, from zoom 12; and bike racks, pink squares with
 a U-shaped rack, from zoom 17 (a couple of blocks across); the three racks Go pins near an end you picked show at any zoom.
 In DC the racks are DDOT's public bike racks, and in
 Baltimore the Baltimore City Department of Transportation's (its installed racks, scooter corrals with bike racks and
@@ -1037,7 +1037,7 @@ list names all the water and restrooms near your route, and Repair, in Go's More
 stands.</li>
 <li><strong>Rail stations</strong>: Metro, MARC, the other rail systems' stations from zoom 10, trolley stops from zoom 14 and bus stops from zoom 16, with closed stations struck through and elevator
 outages on the station icons. A MARC station's card gives the next scheduled train each way, and names its line,
-such as Penn Line. Other rail stations are diamonds in their lines' colors; bus stops show a bus. Commuter bus stops are violet and show only fully zoomed in.
+such as Penn Line. Other rail stations are diamonds and trolley stops a trolley, in their lines' colors; bus stops show a bus. Commuter bus stops are violet and show only fully zoomed in.
 Tap one for its times and whether bikes may board (bus stops: with a transit ride type). Live arrivals show where the agency publishes them, marked live. Commuter rail cards, such as MARC, VRE and SEPTA Regional Rail, have a
 <strong>Timetable</strong> of today's remaining trains.</li>
 <li><strong>Bikeshare and e-bikes</strong>: docks, with the bikes, e-bikes and room at each, from each
@@ -1074,9 +1074,9 @@ lane, each with Not sure. Only When must be answered, and you need to be signed 
 spot leaves your map; Cancel keeps nothing. The answers are evidence for the next rating of that road, never a
 rating by themselves. An answer keeps the spot, the day, your answers and the time-of-day range, never the time and
 not with your account. Which spots you have answered is kept on this device, so they leave your map; your account
-keeps only two counts, the spots you answered and those you answered Today (your Freezing Saddles count), which Layers
+keeps only two counts, the spots you answered and those you answered Today (your Freezing Saddles count), which Plan's Layers
 shows. One answer per spot a day: a one-way code of your account and the spot, deleted within 2 days, stops a second
-one. Layers also has <strong>List spots near the map's center</strong>, and after a ride the summary offers
+one. Plan's Layers also has <strong>List spots near the map's center</strong>. After a ride the summary offers
 the spots you passed and have not answered, one at a time ("2 of 5"); <strong>Skip</strong> moves on
 without sending. Each card maps its spot.</li>
 <li>A long DDOT road-closure permit shows as a spot asking <strong>Is this road closed?</strong> ("Fully open", "Debris, no
@@ -1139,7 +1139,9 @@ panel and in Where am I?. A mile with no post is marked too.</li>
 </ul>
 <h3>The road panel</h3>
 <ul>
-<li><strong>First</strong>, anything that stops you: bikes not allowed (the rating then waits in Details and
+<li><strong>Use this spot:</strong> <strong>Set as start</strong>, <strong>Add as stop</strong> (it asks for a name) or
+<strong>Set as end</strong>.</li>
+<li><strong>Next</strong>, anything that stops you: bikes not allowed (the rating then waits in Details and
 sources), walk your bike, or what to watch for.</li>
 <li><strong>The level and why</strong>, in one box: the level large and in the map's own color ("LTS 3, For experienced cyclists"), and under it why, in the raters' own words.</li>
 <li><strong>Bike lane:</strong> protected, painted, separate or none. "None" means a source says so; "Not known" means
@@ -1154,8 +1156,6 @@ The band never changes the level, which reads just urban or rural here, from Cen
 mark for each fact from a record and a hollow one for each estimate (our defaults, unmeasured).</li>
 <li><strong>Details and sources</strong> has the rest: whether bikes are allowed, shoulder, bike lane width and parking beside the lane. Paths and
 trails have no facts.</li>
-<li><strong>Use this spot:</strong> <strong>Set as start</strong>, <strong>Add as stop</strong> (it asks for a name) or
-<strong>Set as end</strong>.</li>
 <li><strong>Photo:</strong> the newest Mapillary one facing along the road, where there is one {c("mapillary_api")}.</li>
 <li><strong>More</strong> has the rest:
 <ul>
@@ -1175,7 +1175,7 @@ other apps. <strong>My routes</strong> lists what you have saved.</p>
 <h3>Keep</h3>
 <ul>
 <li><strong>Save route</strong> (signed in) puts the route in <strong>My routes</strong>, up to 200 (our default).
-My routes is its own popup, opened by the <strong>My routes</strong> button at the bottom of Save &amp; load: it
+My routes is its own popup, opened by the <strong>My routes</strong> button in Save &amp; load: it
 lists your saved routes, the routes kept on this device and, in Plan, your shared links. Each saved route's row
 shows a small sketch of its line (the start a filled dot, the end a ring) and its miles, climb and
 share quiet (LTS 1 or 2), such as "4.7 mi [7.6 km], 266 ft [81 m] climb, 78% quiet"; a figure not known is left

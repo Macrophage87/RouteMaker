@@ -3139,7 +3139,8 @@ export function RideMode({
         void replan(state.goodFix.point, undefined, true, true);
         return;
       }
-      if (onRough() && !state.arrived && !keepRef.current && !fixedRef.current && !restartOpen.current && !uturns.current.held && state.goodFix && state.goodFix.accuracyM <= OFF_SURE_M) {
+      // Not on the walk to the pick-up dock: a ride line from here would leave the dock out.
+      if (onRough() && !tripRef.current.walking && !state.arrived && !keepRef.current && !fixedRef.current && !restartOpen.current && !uturns.current.held && state.goodFix && state.goodFix.accuracyM <= OFF_SURE_M) {
         void replan(state.goodFix.point);
         return;
       }
@@ -3151,7 +3152,7 @@ export function RideMode({
     // Twice as long after each time our server was there but the ride is still on it, as Go's.
     let gap = OFFLINE_RECHECK_MS;
     let timer: number | undefined;
-    const due = () => !ended.current && (onRough() || roundOwed());
+    const due = () => !ended.current && ((onRough() && !tripRef.current.walking) || roundOwed());
     const again = () => {
       window.clearTimeout(timer);
       timer = window.setTimeout(async () => {
@@ -4278,6 +4279,8 @@ export function RideMode({
     replannedFrom.current = here;
     modelRef.current = modelOf(found.route, points);
     setRoute(found.route);
+    offlineRoute.current = phone ? found.route : null;
+    if (phone) recheckSoon.current();
     otherRef.current = null;
     setOther(null);
     onStandard.current = false;

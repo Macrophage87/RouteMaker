@@ -10525,7 +10525,8 @@ class Server:
         sent = request_body([start], [], preset, options)
         body = {k: sent[k] for k in LOOP_SHAPE_FIELDS if k in sent}
         body["start"] = list(start)
-        body["target_distance_m"] = finite(miles) * METRES_PER_MILE
+        # Whole metres, as the API's own limits are: 100 mi is 160934.4 m, over its 160934.
+        body["target_distance_m"] = round(finite(miles) * METRES_PER_MILE)
         best = self.api.loop_shapes(body)["shapes"][0]
         return [tuple(p) for p in best["points"]], list(best["via_points"])
 

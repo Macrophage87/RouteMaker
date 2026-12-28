@@ -2222,7 +2222,7 @@ def test_loop_miles_finds_a_loop_and_plans_it_through_its_corners(tools) -> None
     )
     (asked,) = StandIn.loops
     assert asked["start"] == dupont
-    assert asked["target_distance_m"] == pytest.approx(20 * mcp.METRES_PER_MILE)
+    assert asked["target_distance_m"] == round(20 * mcp.METRES_PER_MILE)
     assert (asked["preset"], asked["stress"]) == ("mountain-goat", 40)
     assert set(asked) <= {"start", "target_distance_m", *mcp.LOOP_SHAPE_FIELDS}
     (planned,) = StandIn.routes
@@ -2230,6 +2230,15 @@ def test_loop_miles_finds_a_loop_and_plans_it_through_its_corners(tools) -> None
     assert planned["via_points"] == [1, 2, 3]
     assert planned["points"][0] == planned["points"][-1] == dupont
     assert out["draft_id"]
+
+
+@pytest.mark.parametrize("miles", mcp.LOOP_MILES)
+def test_loop_miles_at_its_ends_is_within_the_apis_limits(tools, miles) -> None:
+    from core import bike_loop
+
+    tools.call("plan_route", {"points": [[-77.0434, 38.9097]], "loop_miles": miles})
+    (asked,) = StandIn.loops
+    assert bike_loop.TARGET_MIN_M <= asked["target_distance_m"] <= bike_loop.TARGET_MAX_M
 
 
 @pytest.mark.parametrize(
