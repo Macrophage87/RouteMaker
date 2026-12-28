@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { GOAL, HOME, PENN, trainRoute } from "../testSupport/trainRide.tsx";
 import { CARRY_ON_MS, leftCarriesOn, trainArrivesAt } from "./carryOn.ts";
 import type { LonLat } from "./geo.ts";
-import { onBoardStart } from "./onBoard.ts";
+import { onBoardStart } from "./onBoardStep.ts";
 import type { OnwardState } from "./onward.ts";
 import { arrivalLongPast } from "./stationQuiet.ts";
 import type { LeftRide } from "./rideResume.ts";

@@ -129,12 +129,7 @@ test("the next leg at a stop, the transit trip's check and Roam's Detour are pla
   assert.equal(dials.loop, false);
   assert.equal(dials.closuresNow, true);
   assert.equal(plan.when, "weekend");
-  const app = readFileSync(new URL("../App.tsx", import.meta.url), "utf8");
-  assert.ok(app.includes("{ dials: { ...rideNowDials(legDials), avoidStations: brokenDocks.current }, keepBike: true }"), "nextLeg goes through rideNowDials");
-  assert.ok(app.includes("{ dials: { ...rideNowDials(planDials), avoidStations: brokenDocks.current, transitOption: key } }"), "checkTrip goes through rideNowDials");
-  assert.ok(app.includes(": rideNowDials(planDials);"), "Roam's Detour goes through rideNowDials");
-  // The one ride request left that builds its own one-way dials goes through legDials, which drops `when` too.
-  assert.equal(app.split("loop: false, closuresNow: true").length - 1, 1, "no other ride request builds its own dials");
+  // The requests themselves: src/rideRequests.test.tsx.
 });
 
 test("the share bike a leg is on: the plan's dial, the plan's answer, or Bikeshare + transit's classic bike", () => {
@@ -144,15 +139,6 @@ test("the share bike a leg is on: the plan's dial, the plan's answer, or Bikesha
   assert.equal(shareBikeOf({ ...base, preset: "bikeshare-transit" as RouteResponse["preset"] }, {}), "classic");
   assert.equal(shareBikeOf({ ...base, preset: "bike-transit" as RouteResponse["preset"] }, {}), null);
   assert.equal(shareBikeOf(base, {}), null);
-});
-
-test("Ride's re-plans, nearest searches and Ride the rest fit the dials to the leg's ride type", () => {
-  const ride = readFileSync(new URL("../RideMode.tsx", import.meta.url), "utf8");
-  assert.match(ride, /const legBike = useRef\(shareBikeOf\(plannedRoute, dials\)[^\n]*\)\.current;/);
-  assert.match(ride, /requestRoute\(to, preset, \{ dials: legDials\(\{ \.\.\.dialsRef\.current, loop: false \}, preset, legBike\)/);
-  assert.doesNotMatch(ride, /requestNearest\(from, places, preset, \{ \.\.\.dialsRef\.current, loop: false \}\)/);
-  const app = readFileSync(new URL("../App.tsx", import.meta.url), "utf8");
-  assert.match(app, /const restDials = legDials\(\{ \.\.\.planDials, loop: false, closuresNow: true \}, asked\.preset, shown \? shareBikeOf\(shown, planDials\) : null\);/);
 });
 
 // ---- V5: dirt is opened by riding it, not by a route that rides it ---------------------------------------------------

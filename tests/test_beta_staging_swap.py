@@ -39,6 +39,8 @@ case "$1" in
   exec)
     shift; [ "$1" = -T ] && shift
     shift  # the service
+    # docker hands the command a pipe, not the file: a dump can be read forward only
+    if [ "$1" = pg_restore ]; then cat | "$@"; exit "${PIPESTATUS[1]}"; fi
     exec "$@" ;;
   *) echo "stub: $*" >&2 ;;
 esac
@@ -561,6 +563,20 @@ def test_the_rated_junctions_stay_the_betas_own_unless_asked_for(rated) -> None:
     assert segments("live") == ["new road", "newer road", "newest road"]
     assert junctions() == "old1" and junction_schemas() == set()
     assert "also carries 3 rated junction nodes" in done.stderr
+
+
+def test_all_three_junction_tables_come_out_of_a_dump_read_once(rated, tmp_path) -> None:
+    """The dump is piped in, so pg_restore can only go forward: its list must keep the dump's order.
+    It was not on beta, 2026-12-27: "could not find block ID 5577 in archive"."""
+    psql(HOME_DB, "insert into core_junctionallway (junction, all_way) values ('j2', true)")
+    rebundle(tmp_path)
+
+    done = rated("--junction-ratings", "--stage-only")
+
+    assert done.returncode == 0, done.stderr
+    assert junctions("junction_next") == "j1,j2,j3"
+    for table, junction in (("core_junctionallway", "j2"), ("core_junctionratedfacts", "j1")):
+        assert psql(BETA_DB, f"select junction from junction_next.{table}") == junction
 
 
 def test_a_bundle_without_rated_junctions_is_refused_only_when_they_are_asked_for(beta) -> None:

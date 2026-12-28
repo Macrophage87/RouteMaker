@@ -78,7 +78,7 @@ import { SIGN_IN_WHY } from "../lib/accountSettings.ts";
 import type { GeoGate, Place } from "../lib/geocode.ts";
 import type { IconName } from "../lib/iconPaths.ts";
 import { Icon } from "../Icon.tsx";
-import { InfoButton, SettingRow, SettingSelect } from "../SettingRow.tsx";
+import { InfoButton, InfoLines, SettingRow, SettingSelect } from "../SettingRow.tsx";
 import { shortLabel } from "../lib/shortLabel.ts";
 import { ANNOUNCE_HINT, ANNOUNCE_LABEL, type AnnounceLevel } from "../lib/announceLevel.ts";
 import type { Status } from "./RoutePanel.tsx";
@@ -95,7 +95,7 @@ const SiteSwitch = later(() => import("../SiteSwitch.tsx").then((m) => m.SiteSwi
 
 // The 311 checklist, with every 311 website, on first use (the first-load budget).
 const Report311Log = later(() => import("../Report311Log.tsx").then((m) => m.Report311Log));
-// Settings' maps for no signal row loads on first use (app/later.tsx), so it stays out of the first load's size budget.
+// Settings' fallback maps row loads on first use (app/later.tsx), so it stays out of the first load's size budget.
 const RegionPackSetting = later(() => import("../RegionPackSetting.tsx").then((m) => m.RegionPackSetting));
 // So does the rider and bike weight with its popup (2026-12-26: Layers' map views needed the room).
 const WeightSetting = later(() => import("../lib/weightDialog.ts").then((m) => m.WeightSetting));
@@ -725,7 +725,7 @@ export function SettingsSheet(props: SettingsSheetProps) {
         <RideSettingsFields prefs={ridePrefs} onChange={changeRidePrefs} idBase="settings-ride" compact />
         {/* Avoid stairs on walks (Stephen, 2026-11-02): a switch of its own, for Go and Plan alike. */}
         <AvoidStairsSwitch idBase="settings-avoid-stairs" />
-        {/* The map for no signal (off-grid riding, the owner, 2026-11-12: "a whole region pack an optional download"). */}
+        {/* The fallback map (off-grid riding, the owner, 2026-11-12: "a whole region pack an optional download"). */}
         <RegionPackSetting idBase="settings-region-pack" />
         {/* Rider and bike weight, for how hard hills feel (the owner, 2026-10-18: "probably belongs in settings"); set once, so last. */}
         <div className="setting-row weight-row">
@@ -901,23 +901,22 @@ export interface SuggestSheetProps {
 
 /**
  * Reports (Suggest until 2026-10-21; the owner's choice 6): the one way in to the suggest tools. Each starts from a road on the map
- * (the road panel's "Suggest a change…": a road's level, a junction, a Mass Ride hazard), so this says how
+ * (the road panel's More: a road's level, a junction, a Mass Ride hazard), so this says how
  * to get there and opens the panel at the map's centre. The 311 checklist (Report311Log.tsx) lists the problems
- * logged from a ride's 311 button or the road panel's Log for 311, by the website that takes them.
+ * logged from a ride's 311 button or the road panel's Log for 311 (in More), by the website that takes them.
  */
 export function SuggestSheet({ nav, roadInfoAtCentre, onReview }: SuggestSheetProps) {
+  const [info, setInfo] = useState(false);
   return (
     <SheetFrame id="sheet-suggest" title={SHEET_TITLES.suggest} open={nav.view === "suggest"} onBack={nav.back} backLabel={nav.backLabel("suggest")} popup>
       {/* The 311 checklist first: the sheet is Reports (Stephen, 2026-10-21), and the ride summary's Open Reports lands here. */}
       <Report311Log />
       <section aria-labelledby="suggest-map-heading" className="settings-group">
-        <h3 id="suggest-map-heading">{t("A road or a junction")}</h3>
-        <ol className="hint info-bullets">
-          {suggestSteps(looksLikePhone()).map((step) => (
-            <li key={step}>{step}</li>
-          ))}
-        </ol>
-        <p className="hint">{SUGGEST_REVIEWED}</p>
+        <div className="setting-line">
+          <h3 id="suggest-map-heading">{t("A road or a junction")}</h3>
+          <InfoButton open={info} onToggle={() => setInfo((was) => !was)} controls="suggest-info" about="A road or a junction" />
+        </div>
+        <InfoLines id="suggest-info" className="hint setting-info info-bullets" hidden={!info} lines={[...suggestSteps(looksLikePhone()), SUGGEST_REVIEWED]} />
         <button type="button" className="secondary suggest-at-centre" onClick={roadInfoAtCentre}>
           <Icon name="road" />
           {t("The road at the map's center")}

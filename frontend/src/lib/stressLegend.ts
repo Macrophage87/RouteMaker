@@ -387,7 +387,7 @@ const signHeight = (strong: boolean) => Math.ceil((MTB_SIGN.diamond.px + 2 * MTB
  * A trail sign (stressStyle.js MTB_SIGN) as the map draws it (lib/mtbSigns.ts), in SVG, centred at (`cx`, `cy`), at
  * its size on the map: its shape in its colour inside the white outline (`edge`: yellow on an ATV trail).
  */
-function sign(shape: string, colour: string, cx: number, cy: number, strong: boolean, edge: string = MTB_SIGN.outlineColor): ReactElement {
+export function sign(shape: string, colour: string, cx: number, cy: number, strong: boolean, edge: string = MTB_SIGN.outlineColor): ReactElement {
   const o = MTB_SIGN.outline;
   const outline = { stroke: edge, strokeWidth: 2 * o, strokeLinejoin: "miter" as const, paintOrder: "stroke" };
   const diamond = (x: number, r: number) => `${x},${-r} ${x + r},0 ${x},${r} ${x - r},0`;

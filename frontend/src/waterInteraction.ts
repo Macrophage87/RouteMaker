@@ -13,8 +13,9 @@
  * are listed in words along the route (lib/waterLegend.ts), so nothing here is
  * the only way to them.
  */
-import * as maplibregl from "maplibre-gl";
+import type * as maplibregl from "maplibre-gl";
 import type { Map as MapLibreMap } from "maplibre-gl";
+import { openMapCard, stopPresses } from "./app/mapOverlay.ts";
 import { WATER_LAYER, waterCard, type WaterPoint } from "./lib/waterRestrooms.ts";
 import { stopCardElement, type StopActionFor } from "./lib/stopCard.ts";
 
@@ -70,6 +71,8 @@ export function attachWaterInteraction(map: MapLibreMap, options: WaterInteracti
       [x - TAP_SLOP, y - TAP_SLOP],
       [x + TAP_SLOP, y + TAP_SLOP],
     ];
+    // On a sign with this one only just beside it: the sign's card, not both (app/signPress.ts).
+    if ([...stopPresses].some((taken) => taken({ x, y }))) return undefined;
     const feature = map.queryRenderedFeatures(box, { layers: [WATER_LAYER] })[0];
     const id = (feature?.properties as { id?: string } | undefined)?.id;
     return id ? options.point(id) : undefined;
@@ -94,10 +97,7 @@ export function attachWaterInteraction(map: MapLibreMap, options: WaterInteracti
       close();
       map.getCanvas().focus();
     });
-    popup = new maplibregl.Popup({ className: "rail-popup water-card", offset: 10, focusAfterOpen: false, closeOnClick: true })
-      .setLngLat([p.lon, p.lat])
-      .setDOMContent(content)
-      .addTo(map);
+    popup = openMapCard(map, [p.lon, p.lat], content, { className: "rail-popup water-card", offset: 10, focusAfterOpen: false });
   };
   const onKey = (event: KeyboardEvent) => {
     // An Escape a sheet or dialog has handled already is not also the card's (as MapView's, review a11y-10).

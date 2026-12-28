@@ -319,8 +319,8 @@ test("the stop list: a row on federal land carries its warning before Remove, an
   ];
   const warning = "Inside Lafayette Square, managed by National Park Service – federal land: check permit requirements for gathering here.";
   const html = renderToStaticMarkup(createElement(PointsList, { rows, warnings: [warning, null], onRemove: () => {}, removeRef: () => {} }));
-  assert.match(html, /<li class="point-on-federal"><span class="point-name">Start<\/span><span class="coords">[^<]+<\/span><span class="point-federal">Inside Lafayette Square, managed by National Park Service – federal land: check permit requirements for gathering here\.<\/span><button/);
-  assert.match(html, /<li><span class="point-name">End<\/span><span class="coords">[^<]+<\/span><button/);
+  assert.match(html, /<li data-point="0" class="point-on-federal"><span class="point-name">Start<\/span><span class="coords">[^<]+<\/span><span class="point-federal">Inside Lafayette Square, managed by National Park Service – federal land: check permit requirements for gathering here\.<\/span><button/);
+  assert.match(html, /<li data-point="1"><span class="point-name">End<\/span><span class="coords">[^<]+<\/span><button/);
   const plain = renderToStaticMarkup(createElement(PointsList, { rows, onRemove: () => {}, removeRef: () => {} }));
   assert.doesNotMatch(plain, /point-federal|point-on-federal/);
 });

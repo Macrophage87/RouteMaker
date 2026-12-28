@@ -82,7 +82,7 @@ test("only the stops have a grip, named for the stop and described in a few word
 
 test("a grip's press shows Up, Down and Done on a line under its stop, in place of Remove; the first stop has no Up", () => {
   const first = list(mover({ moving: 0 }));
-  assert.match(first, /<li class="point-moving"><button type="button" class="point-grip" aria-label="Move Stop 1" aria-describedby="point-move-hint" aria-expanded="true"/);
+  assert.match(first, /<li data-point="1" class="point-moving"><button type="button" class="point-grip" aria-label="Move Stop 1" aria-describedby="point-move-hint" aria-expanded="true"/);
   assert.match(first, /<span class="point-steps"><button type="button" class="link" aria-label="Move Stop 1 down">Down<\/button><button type="button" class="link">Done<\/button><\/span><\/li>/);
   assert.doesNotMatch(first, /aria-label="Remove Stop 1"/);
   assert.match(first, /aria-label="Remove Stop 2"/);
@@ -93,9 +93,9 @@ test("a grip's press shows Up, Down and Done on a line under its stop, in place 
 test("mid-drag the dragged stop is lifted and moved, and the stop it passed slides; the start and the end stay", () => {
   const html = list(mover({ drag: { from: 0, over: 1, dy: 60, tops: [100, 150] } }));
   assert.match(html, /^<ol class="points points-dragging">/);
-  assert.match(html, /<li class="point-dragged" style="transform:translateY\(60px\)"><button type="button" class="point-grip" aria-label="Move Stop 1"/);
-  assert.match(html, /<li style="transform:translateY\(-50px\)"><button type="button" class="point-grip" aria-label="Move Stop 2"/);
-  assert.match(html, /<li><span class="point-grip-space" aria-hidden="true"><\/span><span class="point-name">Start/);
+  assert.match(html, /<li data-point="1" class="point-dragged" style="transform:translateY\(60px\)"><button type="button" class="point-grip" aria-label="Move Stop 1"/);
+  assert.match(html, /<li data-point="2" style="transform:translateY\(-50px\)"><button type="button" class="point-grip" aria-label="Move Stop 2"/);
+  assert.match(html, /<li data-point="0"><span class="point-grip-space" aria-hidden="true"><\/span><span class="point-name">Start/);
 });
 
 test("App: only stops move, each with the via points leading to it, as one edit; a drag is said, a key's focus says it", () => {

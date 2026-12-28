@@ -83,17 +83,18 @@ AREAS = [
         "also": "Closures from some park and city pages, Maryland's and Delaware's work zones, and Maryland's Road Closure Reporter." + _LIVE_TOO,
         "gaps": "Junctions are estimated." + next_release("0.53.0", "", " No live times for DART buses."),
     },
-    # Pennsylvania to Maine in four parts, in this order (the owner, 2026-12-24); each goes on at level 2.
+    # Pennsylvania to Maine in this order (the owner, 2026-12-24); each goes on at level 2.
     # The first says so once v0.53.0's map is in service (common.MAP_RELEASE).
     {
         "key": "pennsylvania-south-jersey", "level": next_map("0.53.0", 0, 2),
         "name": "Philadelphia, the rest of southern and western Pennsylvania, and South Jersey",
         "also": "Closures from some park, trail, city and county pages. Live arrivals where the agency publishes them.",
-        "gaps": "Junctions are estimated. No live times for NJ TRANSIT. Live bikeshare counts only in Philadelphia.",
+        "gaps": "Junctions are estimated. Live bikeshare counts only in Philadelphia.",
     },
+    {"key": "northern-pennsylvania", "level": 0, "planned": True, "name": "Northern Pennsylvania"},
     {"key": "new-york-city", "level": 0, "planned": True, "name": "New York City, Long Island and North Jersey"},
     {"key": "new-england", "level": 0, "planned": True, "name": "New England and the lower Hudson Valley"},
-    {"key": "upstate-new-york", "level": 0, "planned": True, "name": "Upstate New York and northeast Pennsylvania"},
+    {"key": "upstate-new-york", "level": 0, "planned": True, "name": "Upstate New York"},
 ]
 
 

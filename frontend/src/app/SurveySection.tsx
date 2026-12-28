@@ -35,14 +35,14 @@ export function SurveySection({ on, onChange, status, count, near, spots, onPick
       {count && <p className="hint survey-count">{count}</p>}
       {on && near && onPick && (
         <>
-          <button type="button" className="link" onClick={() => setAsked(near())}>
+          <button type="button" className="secondary" onClick={() => setAsked(near())}>
             {SURVEY_NEAR}
           </button>
           {listed && listed.length > 0 && (
             <ul className="survey-near">
               {listed.map((spot) => (
                 <li key={spot.id}>
-                  <button type="button" className="link" onClick={() => onPick(spot)}>
+                  <button type="button" className="secondary" onClick={() => onPick(spot)}>
                     {spot.road}
                   </button>
                 </li>

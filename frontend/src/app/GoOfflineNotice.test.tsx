@@ -1,5 +1,5 @@
-// Go with no signal (lib/offlinePlan.ts): the Offline route line sits above the route it describes, where the rider
-// reads it first, and once only; any other notice stays under the ride types.
+// Go with the planner out (lib/offlinePlan.ts): "Fallback mode" sits above the route it describes for as long as the route is
+// the phone's own, whatever else is said; any other notice stays under the ride types.
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { render } from "../testSupport/render.ts";
@@ -14,25 +14,25 @@ const places: GoPlaces = {
   onFood: noop, onWater: noop, onRestroom: noop, onMetro: noop, onRepair: noop, onSights: noop, onSavedRoutes: noop, onRoam: noop,
 };
 
-async function sheet(noticeFirst: boolean, notice: string) {
+async function sheet(fallback: string | null, notice: string | null) {
   return render(
     <GoSheet size="half" onSize={noop} pointCount={2} geoGate={new GeoGate()} searchBias={() => undefined} searchOrigin={() => undefined} onPick={noop}
-      places={places} rides={<p className="test-rides">Ride types</p>} notice={notice} noticeFirst={noticeFirst}
+      places={places} rides={<p className="test-rides">Ride types</p>} notice={notice} fallback={fallback}
       route={<section className="test-route">16 min, 3.0 mi</section>} startLine="Start: your current location" startMissing={false} onLeave={() => {}} onStartPick={noop} />,
   );
 }
 
-test("the Offline route line is shown once, before the route", async () => {
-  const screen = await sheet(true, OFFLINE_ROUTE_SAID);
+test("Fallback mode is named above the route, and stays with another notice under it", async () => {
+  const screen = await sheet(OFFLINE_ROUTE_SAID, "Some other line.");
   const text = screen.text();
-  assert.equal(text.split(OFFLINE_ROUTE_SAID).length - 1, 1, "said once");
-  assert.ok(text.indexOf(OFFLINE_ROUTE_SAID) < text.indexOf("16 min, 3.0 mi"), "above the route");
+  const at = ["Fallback mode", OFFLINE_ROUTE_SAID, "16 min, 3.0 mi", "Some other line."].map((words) => text.indexOf(words));
+  assert.ok(at.every((n) => n >= 0) && at.every((n, i) => i === 0 || n > at[i - 1]), String(at));
   await screen.unmount();
 });
 
-test("any other notice stays after the route", async () => {
-  const screen = await sheet(false, "Some other line.");
-  const text = screen.text();
-  assert.ok(text.indexOf("Some other line.") > text.indexOf("16 min, 3.0 mi"));
+test("the planner's own route has no such line", async () => {
+  const screen = await sheet(null, "Some other line.");
+  assert.doesNotMatch(screen.text(), /Fallback mode/);
+  assert.ok(screen.text().indexOf("Some other line.") > screen.text().indexOf("16 min, 3.0 mi"));
   await screen.unmount();
 });

@@ -28,6 +28,7 @@ from __future__ import annotations
 
 import math
 from html import escape
+from urllib.parse import parse_qs
 
 from django.http import HttpResponse
 from django.utils import timezone
@@ -128,6 +129,15 @@ def _look(row) -> dict:
     return {"distance_m": row.distance_m, **look} if look["stress_spans"] else {}
 
 
+def _stops(row) -> list:
+    """The stops between the ends, without the line's via points (its link's `via=1,3`: frontend
+    planHash.ts), as the app numbers them. A link that marks none has stops alone."""
+    said = parse_qs(str((row.inputs or {}).get("hash") or "").lstrip("#")).get("via", [""])[0]
+    vias = set(said.split(","))
+    between = list(enumerate(share_preview.route_points(row)))[1:-1]
+    return [point for index, point in between if str(index) not in vias]
+
+
 def embeddable(row) -> bool:
     """Whether the route may show on another site: it has a line, and is not known to start, end
     or stop at its sharer's Home."""
@@ -174,7 +184,7 @@ def embed_page(request, route_id: str) -> HttpResponse:
     line = _line(row.line)
     data = {
         "line": line,
-        "stops": _coords(share_preview.route_points(row)[1:-1]),
+        "stops": _coords(_stops(row)),
         "route": _look(row),
         "picture": f"/s/{row.pk}/preview.png",
     }

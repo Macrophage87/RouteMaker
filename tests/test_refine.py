@@ -1465,6 +1465,144 @@ class TestRouterAlternates:
         kept, info = refine.refine(trip_of("o", 4.0), ctx)
         assert kept["legs"][0]["shape"] == "o" and info["alternates"]["ranked"] == 0
 
+    # A much faster way on Everyday (Stephen, 2026-12-27): 4 km with 4 pieces of LTS 3 more.
+    SLOW = "1" * 20 + "2" * 20
+    FASTER = "1" * 36 + "3" * 4
+
+    def faster(self, monkeypatch, tiers=FASTER, time_s=1000.0, on=True, events=()) -> str:
+        """The route kept: "o", the router's own (30 min), or "a", its alternative."""
+        orig = dataclasses.replace(analysis("o", self.SLOW), time_s=1200.0, junction_delay_s=600.0)
+        alt = dataclasses.replace(
+            analysis("a", tiers, cost_s=4100.0, events=list(events), shift=200), time_s=time_s
+        )
+        AlternatesWorld(
+            monkeypatch,
+            {"o": orig, "a": alt},
+            [routing.RouterRefused(400, 442, "")] * 4,
+            [trip_of("o", 4.0), trip_of("a", 4.0)],
+        )
+        ctx = self.ctx(rate=0.0)
+        ctx.faster_way = on
+        kept, info = refine.refine(trip_of("o", 4.0), ctx)
+        name = kept["legs"][0]["shape"]
+        assert info["alternates"]["taken"] == (name == "a")
+        return name
+
+    def test_a_much_faster_way_may_add_a_little_lts3(self, monkeypatch) -> None:
+        assert self.faster(monkeypatch) == "a"
+
+    def test_traffic_wins_where_the_rule_is_off(self, monkeypatch) -> None:
+        assert self.faster(monkeypatch, on=False) == "o"
+
+    @pytest.mark.parametrize(
+        ("change", "why"),
+        [
+            ({"time_s": 1600.0}, "saves under five minutes"),
+            ({"tiers": "1" * 35 + "3" * 5}, "adds more than a quarter mile of LTS 3"),
+            ({"tiers": "1" * 39 + "4"}, "adds LTS 4"),
+            ({"tiers": "1" * 19 + "2" * 21}, "has less LTS 1"),
+            ({"events": [event(2000.0, 5000.0)]}, "adds a red junction"),
+        ],
+    )
+    def test_a_faster_way_out_of_its_bounds_is_not_taken(self, monkeypatch, change, why) -> None:
+        assert self.faster(monkeypatch, **change) == "o", why
+
+    def test_the_bounds_are_the_first_routes_not_the_last_taken(self, monkeypatch) -> None:
+        def way(name, lts3, time_s, shift):
+            tiers = "1" * (40 - lts3) + "3" * lts3
+            return dataclasses.replace(
+                analysis(name, tiers, cost_s=4100.0, shift=shift), time_s=time_s
+            )
+
+        orig = dataclasses.replace(analysis("o", self.SLOW), time_s=1200.0, junction_delay_s=600.0)
+        AlternatesWorld(
+            monkeypatch,
+            {"o": orig, "a": way("a", 3, 1300.0, 200), "b": way("b", 7, 900.0, 400)},
+            [routing.RouterRefused(400, 442, "")] * 4,
+            [trip_of("o", 4.0), trip_of("a", 4.0), trip_of("b", 4.0)],
+        )
+        ctx = self.ctx(rate=0.0)
+        ctx.faster_way = True
+        kept, _info = refine.refine(trip_of("o", 4.0), ctx)
+        assert kept["legs"][0]["shape"] == "a"
+
+    def test_a_round_cannot_give_the_time_back(self, monkeypatch) -> None:
+        first = []
+
+        def back(trip, best, *args):
+            orig = dataclasses.replace(analysis("o", self.SLOW), time_s=1200.0)
+            first.append(trip["legs"][0]["shape"])
+            return dataclasses.replace(orig, junction_delay_s=600.0), trip_of("o", 4.0)
+
+        monkeypatch.setattr(refine, "_search", back)
+        assert self.faster(monkeypatch) == "a"
+        assert first == ["a"]
+
+    def test_a_known_hazard_road_counts_as_lts4(self) -> None:
+        orig = dataclasses.replace(analysis("o", self.SLOW), time_s=1200.0, junction_delay_s=600.0)
+        alt = dataclasses.replace(analysis("a", self.FASTER), time_s=1000.0)
+        assert refine.much_faster(alt, orig)
+        priced = [routing.PieceClass("4", "none"), *alt.classes[1:]]
+        assert not refine.much_faster(dataclasses.replace(alt, classes=priced), orig)
+
+    def test_no_more_avoid_junction_and_a_tenth_of_the_trip_saved(self) -> None:
+        orig = dataclasses.replace(analysis("o", self.SLOW), time_s=1200.0, junction_delay_s=600.0)
+        alt = dataclasses.replace(analysis("a", self.FASTER), time_s=1000.0)
+        assert refine.much_faster(alt, orig)
+        avoid = dataclasses.replace(alt, avoid_junction_m=alt.avoid_junction_m + 100.0)
+        assert not refine.much_faster(avoid, orig)
+        # 400 s of 6,000 is under a tenth; 700 is over it.
+        long = dataclasses.replace(orig, time_s=5400.0)
+        assert not refine.much_faster(dataclasses.replace(alt, time_s=5600.0), long)
+        assert refine.much_faster(dataclasses.replace(alt, time_s=5300.0), long)
+
+    def test_unrated_way_does_not_pass_as_calm(self) -> None:
+        orig = dataclasses.replace(analysis("o", self.SLOW), time_s=1200.0, junction_delay_s=600.0)
+        alt = dataclasses.replace(analysis("a", self.FASTER), time_s=1000.0)
+        unrated = [routing.PieceClass("unknown", "none") if c[0] == "3" else c for c in alt.classes]
+        assert refine.much_faster(alt, orig)
+        assert not refine.much_faster(dataclasses.replace(alt, classes=unrated), orig)
+
+    def test_added_steepness_comes_off_the_time_saved(self) -> None:
+        """Everyday starts left of the hills slider's middle: a steep way is no shortcut."""
+        orig = dataclasses.replace(analysis("o", self.SLOW), time_s=1200.0, junction_delay_s=600.0)
+        alt = dataclasses.replace(analysis("a", self.FASTER), time_s=1000.0)
+        spare_s = refine.door_s(orig) - refine.door_s(alt) - 300.0
+        steep = dataclasses.replace(alt, steep_s=spare_s + 1.0)
+        assert refine.much_faster(dataclasses.replace(alt, steep_s=spare_s - 1.0), orig)
+        assert not refine.much_faster(steep, orig)
+        assert refine.much_faster(steep, dataclasses.replace(orig, steep_s=spare_s))
+
+    def test_of_two_faster_ways_the_less_steep_wins(self, monkeypatch) -> None:
+        orig = dataclasses.replace(analysis("o", self.SLOW), time_s=1200.0, junction_delay_s=600.0)
+        flat, steep = (
+            dataclasses.replace(
+                analysis(name, self.FASTER, cost_s=4100.0, shift=shift),
+                time_s=time_s,
+                steep_s=price,
+            )
+            for name, shift, time_s, price in (("a", 200, 1010.0, 0.0), ("b", 400, 1000.0, 200.0))
+        )
+        AlternatesWorld(
+            monkeypatch,
+            {"o": orig, "a": flat, "b": steep},
+            [routing.RouterRefused(400, 442, "")] * 4,
+            [trip_of("o", 4.0), trip_of("a", 4.0), trip_of("b", 4.0)],
+        )
+        ctx = self.ctx(rate=0.0)
+        ctx.faster_way = True
+        kept, _info = refine.refine(trip_of("o", 4.0), ctx)
+        assert kept["legs"][0]["shape"] == "a"
+
+    def test_none_is_asked_where_junctions_cost_little(self, monkeypatch) -> None:
+        orig = dataclasses.replace(analysis("o", self.SLOW), junction_delay_s=299.0)
+        world = AlternatesWorld(monkeypatch, {"o": orig}, [routing.RouterRefused(400, 442, "")], [])
+        ctx = self.ctx(rate=0.0)
+        ctx.faster_way = True
+        _kept, info = refine.refine(trip_of("o", 4.0), ctx)
+        assert "alternates" not in info
+        assert not any("alternates" in request for request in world.requests)
+
     def test_a_little_more_exposure_is_within_the_tolerance(self, monkeypatch) -> None:
         orig = analysis("o", self.BUSY)
         near = dataclasses.replace(
@@ -4098,6 +4236,31 @@ class TestLts2Weight:
         plain = refine.analyse(trip, ctx, ctx.deadline)
         assert plain.top_m == 100.0
         assert plain.rated_classes is plain.classes
+
+    def test_a_steep_profile_is_priced_and_a_flat_one_is_not(self, monkeypatch) -> None:
+        monkeypatch.setattr(routing, "_trace", lambda *a, **k: {"shape": "x"})
+        pieces = [routing.Piece(1, BASE[0] + i * 1e-4, BASE[1], 100.0) for i in range(4)]
+        monkeypatch.setattr(routing, "pieces_of_trace", lambda trace, shape=None: pieces)
+        monkeypatch.setattr(routing, "decode_polyline6", lambda s: [BASE, (-76.9996, 38.9)])
+        monkeypatch.setattr(
+            routing, "classify", lambda p, when, roadway_only=False: [("1", "none")] * len(p)
+        )
+        monkeypatch.setattr(refine.trace_junctions, "junctions_of_trace", lambda *a: [])
+        monkeypatch.setattr(refine.trace_junctions, "edge_midpoints", lambda *a: [])
+        monkeypatch.setattr(refine, "events_of_raws", lambda raws, ctx, deadline: [])
+        steep_s = []
+        for rise in (0.0, 3.0):
+            # A sample every 30 m: level, then a steady 10% climb.
+            leg = {
+                "shape": "x",
+                "summary": {"length": 0.39},
+                "elevation": [rise * i for i in range(14)],
+            }
+            trip = {"legs": [leg], "summary": {"length": 0.39, "time": 100.0, "cost": 1.0}}
+            ctx = dataclasses.replace(context(), hills=0.8)
+            steep_s.append(refine.analyse(trip, ctx, ctx.deadline).steep_s)
+        assert steep_s[0] == 0.0
+        assert steep_s[1] > 0.0
 
     def test_novice_counts_an_orange_junction_as_red(self) -> None:
         orange = dataclasses.replace(event(150.0, 1500.0), severity="orange")

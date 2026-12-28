@@ -85,7 +85,7 @@ test("App sends an opened file's line with every plan of it, and the panel stops
   const app = readFileSync(new URL("../App.tsx", import.meta.url), "utf8");
   assert.match(app, /const follow = followLine\(importBase\.current, plan\.points, plan\.dials\.loop\);/);
   // A file the API could not follow is planned through its points from then on.
-  assert.match(app, /if \(follow && result\.ok && !result\.route\.follows_file && importBase\.current\) importBase\.current\.unfollowed = true;/);
+  assert.match(app, /if \(follow && result !== OUT && result\.ok && !result\.route\.follows_file && importBase\.current\) importBase\.current\.unfollowed = true;/);
   const panel = readFileSync(new URL("../GpxPanel.tsx", import.meta.url), "utf8");
   assert.match(panel, /if \(route\.follows_file\) \{\s*setFit\(null\);\s*return;\s*\}/);
   // The snap action is not offered beside a route that already follows the file's line.
@@ -95,7 +95,7 @@ test("App sends an opened file's line with every plan of it, and the panel stops
 test("Plan offers the manual mode while the opened file is not edited, and each change plans it again", () => {
   const app = readFileSync(new URL("../App.tsx", import.meta.url), "utf8");
   assert.match(app, /const followExact = follow !== undefined && importBase\.current\?\.exact === true && modeRef\.current === "plan";/);
-  assert.match(app, /if \(result\.ok \|\| result\.error\.kind !== "network" \|\| followExact\) return result;/);
+  assert.match(app, /!plannerOut\(result\.error\) \|\| followExact\)\) return result;\s*if \(followExact\) return asking;/);
   assert.match(app, /importBase\.current && !importEdited \? \{ exact: importBase\.current\.exact === true, offer: iceUndo\.current !== null, onExact: setFollowExact \}/);
   assert.match(app, /importBase\.current = \{ \.\.\.importBase\.current, exact: on, unfollowed: false \};\s*\/\/[^\n]*\n\s*savedShown\.current = null;\s*setRouteAsk/);
   const panel = readFileSync(new URL("../GpxPanel.tsx", import.meta.url), "utf8");

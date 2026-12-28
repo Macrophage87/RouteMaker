@@ -3,6 +3,8 @@ import "./testSupport/browserStorage.ts";
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { click } from "./testSupport/render.ts";
+import { openApp } from "./testSupport/openApp.ts";
+import { RIDES_UNFINISHED_KEEP_MS } from "./lib/regionPack.ts";
 import { turning, dom, device, press, kept, planned } from "./testSupport/simulatedRide.ts";
 
 for (const mode of ["go", "plan"] as const) {
@@ -46,24 +48,23 @@ test("on a computer the press opens a phone-size window and hands it the route, 
   await page.unmount();
 });
 
-test("a walk cannot be simulated, nor a trip by train or share bike: the button says so and opens nothing", async () => {
+test("a walk, a run, a trip by train and a trip with a stop are simulated too", async () => {
   device(true);
-  dom.open = () => assert.fail("no window");
-  const steps = [{ mode: "walk", text: "Walk.", seconds: 300, wait_s: 0, to: null, lines: [], with_bike: false, route_line: true, coordinates: [], turns: [] }];
-  const walk = { mode: "walk", key: "w", options: [], steps, total_s: 300, minutes: 5, summary: "Walk.", bike_only_s: null, departure: null, credits: [], notes: [] };
-  const train = { ...walk, mode: "bike-transit", steps: [{ ...steps[0], mode: "ride" }] };
+  const step = { mode: "walk", text: "Walk.", seconds: 300, wait_s: 0, to: null, lines: [], with_bike: false, route_line: true, coordinates: [], turns: [] };
+  const walk = { mode: "walk", key: "w", options: [], steps: [step], total_s: 300, minutes: 5, summary: "Walk.", bike_only_s: null, departure: null, credits: [], notes: [], direct: true };
+  const train = { ...walk, mode: "bike-transit", steps: [{ ...step, mode: "ride" }], direct: false };
+  const stopped = { ...walk, key: "w+w", steps: [step, { ...step, route_line: false }], stop_steps: [1] };
   for (const mode of ["go", "plan"] as const) {
-    for (const route of [{ transit: walk, preset: "walk" }, { preset: "run" }, { transit: train, preset: "bike-transit" }]) {
+    for (const route of [{ transit: walk, preset: "walk" }, { preset: "run" }, { transit: train, preset: "bike-transit" }, { transit: stopped, preset: "walk" }]) {
+      let opened = 0;
+      dom.open = (() => ({ n: ++opened })) as unknown as typeof open;
       const page = await planned(mode, {}, (path) => (path === "/api/route" ? { ...turning(), ...route } : null));
       const about = `${mode} ${route.preset}`;
       const button = await page.until(() => page.all("button", "Simulate ride")[0]);
-      assert.equal(button.getAttribute("aria-disabled"), "true", about);
-      const why = document.getElementById(button.getAttribute("aria-describedby") ?? "");
-      assert.equal(why?.textContent, "Bike routes only.", about);
-      assert.equal(why?.closest(".visually-hidden"), null, `${about}: seen, not only said`);
+      assert.equal(button.getAttribute("aria-disabled"), null, about);
       await click(button);
-      await page.wait(300);
-      assert.equal(page.all("button", "Next turn").length, 0);
+      assert.equal(opened, 1, about);
+      assert.doesNotMatch(page.container.textContent ?? "", /Bike routes only/);
       await page.unmount();
     }
   }
@@ -80,4 +81,26 @@ test("Own bike + transit's Ride the whole way is a bike route: it is simulated",
   await click(button);
   assert.equal(opened, 1);
   await page.unmount();
+});
+
+test("a simulated ride's window leaves the phone's map downloads alone; the planner's page lets go of one cut short long ago", async () => {
+  device(true);
+  dom.open = (() => ({})) as unknown as typeof open;
+  const cutShort = "routemaker.regionPacksUnfinished";
+  const stored = { [cutShort]: JSON.stringify({ rides: { at: Date.now() - RIDES_UNFINISHED_KEEP_MS - 1000, got: ["a"] } }) };
+  const planner = await planned("plan", stored);
+  await press(planner, "Simulate ride");
+  const handed = (window as unknown as { routemakerSimulatedRide: string }).routemakerSimulatedRide;
+  window.dispatchEvent(new Event("online"));
+  await planner.until(() => !localStorage.getItem(cutShort));
+  await planner.unmount();
+
+  const ride = await openApp({ stored, handed, answer: () => null });
+  await ride.until(() => ride.all("button", "Next step")[0]);
+  await ride.wait(500);
+  window.dispatchEvent(new Event("online"));
+  await ride.wait(500);
+  assert.equal(localStorage.getItem(cutShort), stored[cutShort]);
+  ride.endSim?.();
+  await ride.unmount();
 });

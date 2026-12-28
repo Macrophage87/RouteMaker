@@ -51,6 +51,48 @@ test("a live train: its own time, the one after it from WMATA's minutes, no seco
   await screen.unmount();
 });
 
+test("a frequent live train (the API sends no departure for one): how often it runs, never that none follows, and in Plan when to leave", async () => {
+  const orange = step({ ...TRIP[2], departs: "3:48 pm", source: "live", every_min: 12, wait_s: 660 });
+  const steps = [step({ to: "Takoma", seconds: 120 }), step({ mode: "enter", seconds: 125 }), orange];
+  const plan = await render(<LegRows route={transit(steps)} leaveBy />);
+  assert.match(rows()[1], /3:48 PM live Toward Vienna · every 12 min · Leave by 3:43 PM$/, "4 min 5 s before it, to the minute before");
+  await plan.unmount();
+  const go = await render(<LegRows route={transit(steps)} />);
+  assert.match(rows()[1], /every 12 min$/);
+  await go.unmount();
+  const soon = await render(<LegRows route={transit([...steps.slice(0, 2), { ...orange, wait_s: 120 }])} leaveBy />);
+  assert.match(soon.text(), /Leave by/, "little to spare, and no countdown to say so");
+  await soon.unmount();
+  const close = await render(<LegRows route={transit(steps, timed({ close: true, spare_s: 120 }))} leaveBy />);
+  assert.match(close.text(), /Leave within/);
+  assert.doesNotMatch(close.text(), /Leave by/);
+  await close.unmount();
+});
+
+test("lines on the same tracks: the train taken is named, and the next one's line where it is another", async () => {
+  const read = new Date("2026-12-24T12:12:00-05:00").toISOString();
+  const shared = step({ ...TRIP[2], lines: ["Orange Line", "Silver Line"], line: "Silver Line", toward: "Ashburn", departs: "12:20 pm", source: "live", every_min: 6, live: { text: "", minutes: [8, 14], lines: ["Silver Line", "Orange Line"], source: "live" } });
+  const route = transit([step({ to: "Takoma" }), shared]);
+  (route.transit as { live: unknown }).live = { warnings: [], alerts: [], alert_items: [], credit: "", as_of: read };
+  const live = await render(<LegRows route={route} />);
+  assert.equal(rows()[1], "Silver Line to Clarendon 12:20 PM live Toward Ashburn · Next 12:26 PM (Orange Line)");
+  await live.unmount();
+  const timetabled = { ...TRIP[2], system: "VRE", lines: ["Manassas Line", "Fredericksburg Line"], line: "Manassas Line" };
+  const rail = await render(<LegRows route={transit([step({ to: "Takoma" }), TRIP[1], timetabled as TransitStep], timed({ next_line: "Fredericksburg Line" }))} />);
+  assert.match(rows()[1], /^\S*\s?Manassas Line to Clarendon .* \(.*Fredericksburg Line\)$/);
+  await rail.unmount();
+});
+
+test("the last of WMATA's live times is not called the last train; a timetable's is", async () => {
+  const steps = [step({ to: "Takoma" }), TRIP[1], TRIP[2]];
+  const live = await render(<LegRows route={transit(steps, timed({ source: "live", next_at: null }))} />);
+  assert.match(rows()[1], /live Toward Vienna$/);
+  await live.unmount();
+  const timetabled = await render(<LegRows route={transit(steps, timed({ next_at: null }))} />);
+  assert.match(rows()[1], /scheduled Toward Vienna · No later one within the hour\.$/);
+  await timetabled.unmount();
+});
+
 test("cutting it close: how soon to leave for the first train, or that the change is tight", async () => {
   const close = { close: true, departs_at: at(5), arrive_at: at(3), spare_s: 120 };
   const first = await render(<LegRows route={transit([step({ to: "Takoma" }), TRIP[1], TRIP[2]], timed(close))} />);

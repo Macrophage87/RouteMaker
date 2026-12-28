@@ -3228,7 +3228,36 @@ class TestRoadBike:
         assert seen and {ctx.wait_weight for ctx in seen} == {weight}
         # At its own stress (40, below the calm search's rate) Road Bike still ranks the
         # router's alternatives, where a route with fewer lights comes from.
-        assert {ctx.rank_alternates for ctx in seen} == {name == "road-bike"}
+        # Everyday reads them only for a much faster way (Stephen, 2026-12-27).
+        assert {ctx.rank_alternates for ctx in seen} == {True}
+        assert {ctx.faster_way for ctx in seen} == {name == "default"}
+
+    @pytest.mark.parametrize(
+        ("dials", "asks"),
+        [
+            ({"hills": -29}, True),
+            ({"hills": 0}, True),
+            ({"hills": -60}, False),
+            ({"paved": True}, False),
+            ({"fewer_turns": True}, False),
+            ({"sharp_turn_weight": 1}, True),
+            ({"sharp_turn_weight": 5}, False),
+        ],
+    )
+    def test_everyday_looks_for_a_much_faster_way_unless_the_rider_asked_otherwise(
+        self, client, facility_segments, router, monkeypatch, dials, asks
+    ):
+        seen = []
+
+        class Seen(refine.Context):
+            def __init__(self, *a, **k):
+                super().__init__(*a, **k)
+                seen.append(self)
+
+        monkeypatch.setattr(refine, "Context", Seen)
+        router(standard_router())
+        assert post(client, good_body("default") | dials).status_code == 200
+        assert {ctx.faster_way for ctx in seen} == {asks}
 
     @pytest.mark.parametrize(
         ("name", "long"), [("cargo", True), ("tandem", True), ("default", False)]
