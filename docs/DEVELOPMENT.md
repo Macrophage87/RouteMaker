@@ -9605,11 +9605,12 @@ docs/OPERATIONS.md, "Transit schedule". The design note is plans/v0.6.0-transit-
   when the kept bike is cleared (`off`, with a changed drop-off, whose walk is still to come).
 - **Buttons at the dock** (`RideDockActions.tsx`; Stephen, 2026-12-25), in the top card from `NEAR_DOCK_M` (100 m) before the
   pick-up until off with the bike, and at the drop-off until walked off (no Got the bike there).
-  - "Capital Bikeshare App" (the service's name on its map color, no logo) is the station's own link from the feed (GBFS `rental_uris`; `core.gbfs.app_links`, `lib/dockApp.ts`): https
-    only, no port or sign-in, checked on both sides, nothing added. Checked 2026-12-25: Capital Bikeshare's opens its Android app
-    (its `assetlinks.json` names it), or its website without the app. Indego's
-    feed has links too. A system with no app link has "Live map" there instead, where it has a live map of its
-    own (`KNOWN_OPERATORS`' `live_map`): opened in the browser, never framed or read. With neither, no button.
+  - "Capital Bikeshare App" (the service's name on its map color, no logo) opens the app, by the link in `lib/bikeshareApps.ts`, which has each
+    system's (v0.53.1), nothing added. A system without an app there has "Live map" (`KNOWN_OPERATORS`' `live_map`); none does today. Checked 2026-12-25: Capital Bikeshare's opens its Android app
+    (its `assetlinks.json` names it), or its website without the app. Each app is
+    named as the rider's phone names it: "Movatic App" at a SusqueCycle dock. On a computer it opens a web page. The feeds'
+    own links (`app_links` in the docks answer) are not used. On a trip with transit, a dock whose lookup fails has no app
+    button: the plan does not name its system.
   - Docks with no live counts (Richmond's, and the systems from the Bureau of Transportation Statistics) are not watched on a Bikeshare ride (`lib/dockWatch.ts`, `uncounted`): Dock not
     working is how the rider says one is empty or full.
   - Dock not working, at the pick-up, plans the trip again with `avoid_stations` (POST /api/route): a Bikeshare trip starts at
