@@ -193,6 +193,34 @@ test("the page asks about the look named in the answer, and only while it is act
   assert.deepEqual(asked, []);
 });
 
+test("a hidden tab asks nothing; seen again, it asks at once and goes on", async (t) => {
+  t.mock.timers.enable({ apis: ["setTimeout"] });
+  let asked = 0;
+  const looking: Ask = async () => ((asked += 1), { state: "looking" });
+  let state = "visible";
+  Object.defineProperty(document, "visibilityState", { configurable: true, get: () => state });
+  const show = (to: string) => act(async () => ((state = to), void document.dispatchEvent(new Event("visibilitychange"))));
+  const tick = () => act(async () => t.mock.timers.tick(5_000));
+  try {
+    const screen = await render(<Asker answer={route("abc")} active ask={looking} />);
+    await tick();
+    assert.equal(asked, 1);
+    await show("hidden");
+    for (let i = 0; i < 4; i++) await tick();
+    assert.equal(asked, 1, "nothing asked while hidden");
+    await show("visible");
+    assert.equal(asked, 2, "asked on return");
+    await tick();
+    assert.equal(asked, 3);
+    await show("hidden");
+    await show("visible");
+    assert.equal(asked, 3, "a glance away with the next ask still to come adds none");
+    await screen.unmount();
+  } finally {
+    delete (document as { visibilityState?: unknown }).visibilityState;
+  }
+});
+
 test("a look still running when the answer changes is stopped; one that answered is not", async (t) => {
   t.mock.timers.enable({ apis: ["setTimeout"] });
   const stopped: string[] = [];

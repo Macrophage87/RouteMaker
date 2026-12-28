@@ -359,6 +359,27 @@ test("a pick-up dock with bikes, or a docks feed that fails: nothing said, the t
   }
 });
 
+test("a hidden browser tab looks at no docks; seen again, it looks at once", async () => {
+  const r = await shareRide(shareRoute(true), () => json(docksAnswer([{ dock: PICKUP, classic: 4, docks: 5 }])));
+  let state = "visible";
+  Object.defineProperty(document, "visibilityState", { configurable: true, get: () => state });
+  const show = (to: string) => act(async () => ((state = to), void document.dispatchEvent(new Event("visibilitychange"))));
+  try {
+    await r.fix(along(0, -300), 0);
+    await r.until(() => r.looked.length > 1);
+    await show("hidden");
+    await r.wait(60);
+    const before = r.looked.length;
+    await r.wait(300);
+    assert.equal(r.looked.length, before, "nothing asked while hidden");
+    await show("visible");
+    assert.ok(r.looked.length > before, "asked on return");
+  } finally {
+    delete (document as { visibilityState?: unknown }).visibilityState;
+    r.done();
+  }
+});
+
 test("still walking to the pick-up dock: Dock and Detour answer with the walk, and plan no ride that skips the dock", async () => {
   const r = await shareRide(
     shareRoute(true),

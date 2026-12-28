@@ -61,16 +61,28 @@ export function useCalmerLater(
     const next = () => {
       timer = setTimeout(check, CALMER_POLL_MS);
     };
+    // A hidden tab asks nothing (the server looks on without it); seen again, it asks at once if an ask was due.
+    let due = false;
     const check = async () => {
+      if (document.visibilityState === "hidden") {
+        due = true;
+        return;
+      }
+      due = false;
       const said = await ask(token);
       if (!live) return;
       if (said.state === "looking") return next();
       live = false;
       if (said.state === "found") setFound({ token, route: said.route });
     };
+    const onSeen = () => {
+      if (due && document.visibilityState !== "hidden") void check();
+    };
+    document.addEventListener("visibilitychange", onSeen);
     next();
     return () => {
       clearTimeout(timer);
+      document.removeEventListener("visibilitychange", onSeen);
       if (live) stop(token);
       live = false;
     };
