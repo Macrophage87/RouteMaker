@@ -98,7 +98,7 @@ export function offBusStep(leg: Pick<OnBoardLeg, "stops" | "track">, was: OffTra
   let halt = tooFast ? null : (s.halt ?? null);
   if (halts && halt?.at !== slow.at) halt = { point: slow.point, at: slow.at, stopM: haversineM(stop, slow.point), by: atIt, past: past && !atStop };
   else if (halt && !halt.by && (went || (halts && atIt))) halt = { ...halt, by: true };
-  if (halt?.past && !halt.back && s.last && haversineM(halt.point, point) >= OFF_BUS_M && passedM(s.last.point, point, stop) <= Math.max(OFF_BUS_M, acc)) halt = { ...halt, back: true };
+  if (halt?.past && !halt.back && s.last && haversineM(halt.point, point) >= OFF_BUS_M && passedM(s.last.point, point, stop) <= (halt.stopM <= PAST_STOP_M ? SHORT_STOP_M : Math.max(OFF_BUS_M, acc))) halt = { ...halt, back: true };
   const short = stopM <= SHORT_STOP_M;
   const seen = halts && (atIt || short) ? (atIt ? "at" : "short") : undefined;
   const halted = s.halted === "at" ? "at" : (seen ?? s.halted ?? (passed && past && tooFast && stopM > Math.max(SHORT_STOP_M, acc) ? "no" : undefined));
