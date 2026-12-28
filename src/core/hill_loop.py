@@ -8,10 +8,10 @@ How it is found (every figure here is our default, unmeasured):
 - The hills are the Climbs layer's (`core.hillseek`), less the busy ones (most of their roads LTS
   3 or higher), the mountain-bike trails, and what the rider's settings leave out.
 - Which to ride, and in what order, is worked out on paper (`solve`): the most height for the
-  length, less a charge for busy road and for road ridden twice. A stretch (a climb, or the way
-  from one climb's top to the next one's foot) starts as an estimate and is asked of the router
-  when a loop on paper wants it, so the loops get truer each round until the best rides only
-  stretches the router has ridden.
+  length, less a charge for busy road, for road ridden twice and for turns. A stretch (a climb,
+  or the way from one climb's top to the next one's foot) starts as an estimate and is asked of
+  the router when a loop on paper wants it, so the loops get truer each round until the best
+  rides only stretches the router has ridden.
 - A way between two climbs is asked for with both climbs closed to it, or the shortest way on
   is often straight back down.
 - The best loop is then ridden whole through one point a climb, and through one more on each way
@@ -29,7 +29,7 @@ from dataclasses import dataclass
 from routemaker import compact
 from routemaker.geo import Point, haversine
 
-from . import hillseek, parallel, routing
+from . import hillseek, parallel, refine, routing
 from .trailseek import Plane
 
 logger = logging.getLogger(__name__)
@@ -47,6 +47,13 @@ FAILED = object()
 BUSY_COST = 0.02
 VERY_BUSY_COST = 0.10
 RETRACE_COST = 0.10
+# And for a turn, as the ranking weighs one (`refine.turn_load`: a sharp turn, a U-turn or a jog
+# counts for more), so a loop takes long climbs over a zigzag of short ones (the owner,
+# 2026-12-28, "yes" to charging for turns).
+TURN_COST = 3.0
+# The share of that charge put on a way not yet ridden: with all of it, unridden ways look worse
+# than ridden ones and the search stops before it has tried them.
+UNRIDDEN_TURNS = 0.75
 # A loop may run this much over the length asked, and one this much under it is still near it.
 OVER = 1.05
 # What a loop on paper may be: ridden whole it mostly comes out a little shorter.
@@ -107,10 +114,11 @@ class Stretch:
     cells: frozenset = frozenset()
     # Its cells and those beside them, for another stretch's to be found in.
     around: frozenset = frozenset()
+    turns: float = 0.0
 
     @property
     def worth(self) -> float:
-        return self.climb_m - busy_cost(self.stress)
+        return self.climb_m - busy_cost(self.stress) - TURN_COST * self.turns
 
 
 @dataclass
@@ -124,6 +132,7 @@ class Ride:
     graph: str | None = None
     # Metres per stress key; None where it could not be read.
     stress: dict | None = None
+    turns: float = 0.0
 
     @property
     def line(self) -> list[LonLat]:
@@ -131,7 +140,8 @@ class Ride:
 
     @property
     def score(self) -> float:
-        return self.climb_m - RETRACE_COST * self.retrace_m - busy_cost(self.stress)
+        given_up = RETRACE_COST * self.retrace_m + busy_cost(self.stress) + TURN_COST * self.turns
+        return self.climb_m - given_up
 
 
 def heading(ride: Ride) -> float:
@@ -228,7 +238,8 @@ class Paper:
         metres = sum(s.metres for s, _m in ways)
         if straight > 0 and metres > 0:
             self.circuity = min(max(metres / straight, 1.0), 2.0)
-            self.rate = sum(s.climb_m for s, _m in ways) / metres
+            charge = UNRIDDEN_TURNS * TURN_COST
+            self.rate = sum(s.climb_m - charge * s.turns for s, _m in ways) / metres
 
     def tables(self) -> tuple[dict, dict]:
         """Each way's and each climb's (metres, worth)."""
@@ -482,6 +493,7 @@ class Finder:
                 metres=routing._trip_length_m(trip),
                 climb_m=routing._climb_of(trip),
                 stress=self.stress_of(parts, graph),
+                turns=refine.turn_load(trip),
             )
         return None
 
@@ -560,6 +572,7 @@ class Finder:
             climb_m=routing._climb_of(trip),
             retrace_m=0.0,
             graph=graph,
+            turns=refine.turn_load(trip),
         )
         ride.retrace_m = retraced(ride.line)
         ride.stress = self.stress_of(parts, graph)

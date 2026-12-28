@@ -38,12 +38,15 @@ HILLS = [
 
 class Plain:
     """A /route over the plain: straight legs, `winds` times as long as they
-    look."""
+    look. A leg to a point `zigzag` picks out has six turns in its directions."""
 
-    def __init__(self, hills=HILLS, shut_refuses: bool = False, winds: float = 1.0) -> None:
+    def __init__(
+        self, hills=HILLS, shut_refuses: bool = False, winds: float = 1.0, zigzag=None
+    ) -> None:
         self.tops = [(c.summit, c.gain_m) for c in hills]
         self.shut_refuses = shut_refuses
         self.winds = winds
+        self.zigzag = zigzag or (lambda p: False)
         self.payloads: list[dict] = []
 
     def height(self, p) -> float:
@@ -74,6 +77,7 @@ class Plain:
                     "shape": dedodge.encode_polyline6(line),
                     "summary": {"length": metres / 1000.0},
                     "elevation": [self.height(p) for p in line],
+                    "maneuvers": [{"type": 10}] * (6 if self.zigzag(b) else 0),
                 }
             )
         return {"trip": {"legs": legs, "summary": {"length": total / 1000.0}}}, "standard"
@@ -125,6 +129,18 @@ class TestSearch:
         # Unread levels charge nothing: the higher one.
         rides = find(plain, [calm, busy], miles=7)
         assert max(p[0] for p in rides[0].line) == pytest.approx(busy.summit[0], abs=1e-3)
+
+    def test_a_simple_way_up_is_picked_over_a_slightly_higher_one_with_many_turns(self) -> None:
+        simple, fiddly = hill("simple", -4000, 0, 60.0), hill("fiddly", 4000, 0, 70.0)
+        both = [simple, fiddly]
+        # Room for one of the two.
+        turning = Plain(both, winds=1.25, zigzag=lambda p: p[0] > START[0] + 1500 / EAST)
+        best = find(turning, both, miles=7)[0]
+        assert min(p[0] for p in best.line) == pytest.approx(simple.summit[0], abs=1e-3)
+        assert best.turns == 0
+        # With no turns either way, the higher one.
+        best = find(Plain(both, winds=1.25), both, miles=7)[0]
+        assert max(p[0] for p in best.line) == pytest.approx(fiddly.summit[0], abs=1e-3)
 
     def test_no_climbs_and_a_router_that_answers_nothing_are_no_loops(self) -> None:
         assert find(Plain(), []) == []
@@ -251,6 +267,8 @@ class TestEndpoint:
         assert best["points"][0] == best["points"][-1] == [round(v, 6) for v in START]
         assert best["via_points"] == list(range(1, len(best["points"]) - 1))
         assert len(best["via_points"]) >= 6
+        # The turns are charged for, so the router is asked to list them.
+        assert {p["directions_type"] for p in ask.payloads} == {"maneuvers"}
 
     def test_other_rides_and_no_hills_asked_for_get_triangles(self, client, ask) -> None:
         for more in ({"preset": "default"}, {"hills": 0}):
