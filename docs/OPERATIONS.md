@@ -12400,7 +12400,7 @@ the panel's facts and what its Why line says now (`noteless-ratings.jsonl.gz`, c
 
 ### The rated streets from the box
 
-Every run also sends `out/rated-roads.jsonl.gz` (`manage.py rating_export --rated`): the streets our AI raters have rated on
+Every run also sends `out/rated-roads.jsonl.gz` (`rating_export --rated`): the streets our AI raters have rated on
 this map, with their facts and levels, for the rating model to learn from. A failure is a warning. What to do with it:
 docs/stress/rating-model.md, "Improve it after each map build".
 

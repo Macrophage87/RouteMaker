@@ -24,6 +24,8 @@ import { POOR_FIX_M, type RideFix } from "./navigate.ts";
 export const STAY_M = 30;
 /** …for this long: the ride (arrived) or roam (not moving) pauses. */
 export const STAY_MS = 10 * 60_000;
+/** …or this long with a stop missed and a train or bus still to take: they may be waiting for the one back. Our default, unmeasured. */
+export const STAY_MISSED_MS = 30 * 60_000;
 /** While paused, one reading this often. */
 export const PAUSE_CHECK_MS = 30_000;
 /** A reading's greatest age (a little under PAUSE_CHECK_MS, so each check is a new reading). */
