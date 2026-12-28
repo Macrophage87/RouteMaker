@@ -142,7 +142,7 @@ test("RideMode asks for the way to the start once, at the first fix, before the 
   // The start is stop 1 and the plan's stops one on.
   assert.match(ride, /const out = new Map<number, number>\(\[\[at, 1\]\]\);\s*for \(const \[i, n\] of numbers\) out\.set\(i < at \? i : i \+ 1, n \+ 1\);/);
   // Near the start on the way there (any entrance of a big place): the planned route again, from where the rider is.
-  assert.match(ride, /beforeStart\.current = \{ route: routeRef\.current, plan: was, asked \};/);
+  assert.match(ride, /beforeStart\.current = \{ route: routeRef\.current, plan: was, asked, rough \};/);
   assert.match(ride, /haversineM\(fix\.point, startWas\) <= START_NEAR_M\) \{\s*startReachedRef\.current\(\);/);
   // Skipped, passed or a detour put before it: the way there is over, never restored later (a loop's finish).
   assert.match(ride, /if \(startWas && startStop\.current && plan\.current\.points\[1\] !== startStop\.current\) beforeStart\.current = null;/);
