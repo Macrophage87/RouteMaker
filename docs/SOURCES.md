@@ -2527,7 +2527,7 @@ agency's own pages, or they refused the cloud (GoPGC, TTA, New River Transit and
     unchecked; GoPGC and DART First State need a Swiftly key.
 - **NJ TRANSIT, from files saved by hand** (four systems, once `pennsylvania-south-jersey` is served).
   The owner, 2026-12-27, with the developer account still pending: "Can you at least get the schedule
-  and stops?" Live times came with the account, in v0.54.0 (above).
+  and stops?" Live times came with the account, in v0.54.0 (above), but not for the River LINE.
   - **Feeds.** `rail_data.zip` (the trains, the Atlantic City Line and the River LINE; the Hudson-Bergen
     and Newark light rail wait for New York's area) and `bus_data.zip`, under
     `https://content.njtransit.com/sites/default/files/developers-resources/`. That host's robots.txt

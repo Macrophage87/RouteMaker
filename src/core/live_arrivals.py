@@ -490,7 +490,7 @@ Times = dict[tuple[str, str | None], list[int]]  # (line, toward) -> epoch secon
 
 def _pattern_for(schedule, system: int, platforms, trip: live_pack.Trip, pos: int, route):
     """The scheduled pattern through the card's stop that this trip runs: the one holding most of
-    its later stops (by their GTFS ids), its route's first, then one that lets riders on here, then
+    its later stops (by their `ids`), its route's first, then one that lets riders on here, then
     one that ends where the trip does, then the longest; and whether that one lets riders on here.
     (None, True) where no pattern leaving here holds any of them (a feed that gives only the next
     stop): its way is then not said. (None, False) where `route`, by its id the trip's own, serves

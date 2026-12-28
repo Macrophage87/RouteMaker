@@ -498,7 +498,8 @@ class Stop:
     # Every entrance a bike may use, `bike_entrance` (the map's) first; a bike leg takes the
     # one on its rider's side (`_bike_entrance`). Empty: `bike_entrance` alone.
     bike_entrances: tuple[tuple[float, float], ...] = ()
-    # Its GTFS stop ids (a station's platforms and parent): a realtime feed names a stop by them
+    # Its GTFS stop ids (a station's platforms and parent), or its public number where its system
+    # has `public_ids`: a realtime feed names a stop by them
     # (core.live_arrivals). Empty in a file built before v0.46.0: nothing live there.
     ids: tuple[str, ...] = ()
 
