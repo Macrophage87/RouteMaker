@@ -4256,6 +4256,7 @@ export function RideMode({
     const on = walkOnTo(trip, was);
     const points: LonLat[] = [here, place.point];
     const walksOn = haversineM(place.point, on.at) > DOCKED_M;
+    const shut = blockedRef.current;
     const asking = Promise.all([
       askRoute(points, rideRef.current.goodFix?.headingDeg ?? null, false),
       walksOn ? askWalkOn(place.point, on.at, dialsRef.current) : null,
@@ -4271,7 +4272,10 @@ export function RideMode({
     // Nothing on the phone: a slow answer is still waited for (App.tsx newPickup does the same).
     if (!phone && asked === OUT) [asked, walkRoute] = await asking.catch(() => [OUT, OUT] as [typeof OUT, typeof OUT]);
     const found = phone ?? (asked !== OUT && asked.ok ? asked : null);
-    if (ended.current || !found) return false;
+    if (ended.current) return false;
+    // A road marked closed while this was asked: asked again round it, from where the rider is now.
+    if (blockedRef.current !== shut) return endAtDock(rideRef.current.goodFix?.point ?? here, place);
+    if (!found) return false;
     const walk = phone ? phone.walk && walkOnOf(phone.walk, on.to) : walkRoute && walkRoute !== OUT && walkRoute.ok ? walkOnFrom(walkRoute.route, on.to) : null;
     if (walksOn && !walk) return false;
     // A re-plan under way is for the full dock: its answer is dropped (the ticket), as chooseDock drops one.
