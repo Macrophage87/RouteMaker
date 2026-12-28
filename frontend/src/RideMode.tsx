@@ -161,6 +161,7 @@ import {
   stopsAhead,
   stopPointIndex,
   toGo,
+  withWalkOn,
   pointAt,
   stretchAt,
   wayBack,
@@ -4322,7 +4323,9 @@ export function RideMode({
   // A hard move at a rated junction (3 or more): the card takes a border in the move's stress colour.
   const ratedCue = cue?.kind === "turn" && (cue.ratedLevel ?? 0) >= 3 ? (cue.ratedLevel as number) : null;
   // The time to go at the rider's own pace against the plan's (lib/arrival.ts), and the clock it ends at.
-  const togo = progress === null ? null : atPace(toGo(model, progress, reachedCue), paceFactor(paceRef.current));
+  const lineTogo = progress === null ? null : atPace(toGo(model, progress, reachedCue), paceFactor(paceRef.current));
+  // A bikeshare plan ends past its drop-off dock; one the rider chose instead has no walk planned (`docked`).
+  const togo = lineTogo && trip?.sharePlan && !trip.docked ? withWalkOn(lineTogo, onwardParts) : lineTogo;
   // The stop the Next line names, as its Done marks it (the 2026-12-13 review): this render's, never the stops list's.
   const shownPoint = togo?.stop?.point == null ? undefined : plan.current.points[togo.stop.point];
   const shownStop: RideStopMark | null = !ride.arrived && togo?.stop && shownPoint ? { point: shownPoint, number: togo.stop.number, name: stopName?.(shownPoint), details: VIA_MARKS.detailsOf(shownPoint) } : null;
@@ -4632,7 +4635,11 @@ export function RideMode({
     if (!dock) return;
     let busy = false;
     const on = () => !ended.current && !pausedRef.current && dockLegRef.current === dockLeg && (dockLeg === "pickup" || !chosenDock.current);
+    let missed = false;
     const look = () => {
+      // A browser's hidden tab has no fixes and tells nobody: looked at once it is seen again. The phone app rides on hidden.
+      missed = document.visibilityState === "hidden" && !ridesHidden();
+      if (missed) return;
       // Still climbing out of the station: looked at once there is a fix to plan again from.
       if (busy || !on() || (dockLeg === "pickup" && !dockHere())) return;
       // At the dock, one already told of is asked about once more, its words not said again. Once only: from then on the
@@ -4671,7 +4678,14 @@ export function RideMode({
     };
     if (dockLook > 0) look();
     const timer = window.setInterval(look, DOCK_WATCH_MS);
-    return () => clearInterval(timer);
+    const onSeen = () => {
+      if (missed) look();
+    };
+    document.addEventListener("visibilitychange", onSeen);
+    return () => {
+      clearInterval(timer);
+      document.removeEventListener("visibilitychange", onSeen);
+    };
   }, [dockLeg, shareDocks, dockLook, notify, showToast]);
   const destinationName = ride.arrived && !plan.current.loop ? (stopName?.(plan.current.points[plan.current.points.length - 1]) ?? null) : null;
   // The distance's metric in brackets a size smaller, so the line stays one line with large text.
@@ -4799,7 +4813,7 @@ export function RideMode({
   // The light times for the corner, worked out once a minute and every tenth of a mile or so.
   const minute = Math.floor(Date.now() / 60_000);
   const lightStep = progress === null ? null : Math.round(progress / 160);
-  const togoS = togo?.end.seconds ?? null;
+  const togoS = lineTogo?.end.seconds ?? null;
   // End ride's name: End walk on foot, End run on a Run (2026-11-02).
   const endName = trip?.onFoot ? (plannedRoute.preset === "run" ? END_RUN_NAME : END_WALK_NAME) : END_RIDE_NAME;
   const light = useMemo(

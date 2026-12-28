@@ -371,7 +371,8 @@ if (mine(4)) for (const width of [320, 390]) for (const text of ["100%", "200%"]
 // ---- 1b2b. Plan's ride card on a phone (app/RideCard.tsx; the owner, 2026-12-24): with a route drawn, the points and
 // the ride fold into one card under the numbers, opened and closed from the keyboard ----
 if (mine(7)) for (const [width, text] of [[320, "100%"], [320, "200%"], [390, "100%"]]) {
-  const p = await open({ width, height: width === 320 ? 700 : 844, mobile: true, ride: false, junctions: false });
+  const p = await open({ hash: hashFor("default", 70, -29), width, height: width === 320 ? 700 : 844, mobile: true, ride: false, junctions: false });
+  // Everyday at its own start (lib/dials.ts STARTS), so the card says "Everyday", not "Custom (based on Everyday)".
   await p.eval(`document.documentElement.style.fontSize = '${text}'; true`);
   await sleep(600);
   const label = `${width} px, text ${text}`;
@@ -4656,7 +4657,7 @@ if (mine(19)) {
   await sleep(1200);
   const opened = await p.eval("({ notice: document.querySelector('.notice')?.textContent, focus: document.activeElement?.tagName + ' ' + document.activeElement?.textContent, hash: location.hash, view: !document.querySelector('.planner-view').hidden })");
   check("kept routes: Open by keyboard shows the kept route with no signal, back in the planner with the focus on its heading", shown && opened.view && opened.hash.includes("preset=default") && opened.focus === "H1 RouteMaker", JSON.stringify(opened));
-  check("kept routes: the planner's notice says it is the kept route and may be out of date", /^No signal: your route kept on [A-Z][a-z]{2} \d+\. It may be out of date\. Plan again with a signal\.$/.test(opened.notice ?? ""), opened.notice);
+  check("kept routes: the planner's notice says it is the kept route and may be out of date", /^Your route kept on [A-Z][a-z]{2} \d+\. It may be out of date\. Plan again later\.$/.test(opened.notice ?? ""), opened.notice);
   await p.shot(`${SHOTS}/kept_offline.png`);
 
   // Remove, by keyboard: said, and the focus goes to the heading when none is left.

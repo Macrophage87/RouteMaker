@@ -163,7 +163,7 @@ import { RAIL_STATIONS, WMATA_SLUGS, stationEntranceForPlace } from "./lib/railD
 import { federalShown, type FederalData } from "./lib/federalLand.ts";
 import { FEDERAL_POINTS_NONE, type FederalStatus } from "./lib/federalLegend.ts";
 import { federalAreaAt, federalRouteLines, pointAreas, stopWarningShort } from "./lib/federalStops.ts";
-import { addCoverageMask, coverageRings, fetchCoverage, watchForCapacity, watchForFacilities, watchCentre, watchZoom } from "./lib/mapGlue.ts";
+import { addCoverageMask, centredIn, coverageRings, fetchCoverage, watchForCapacity, watchForFacilities, watchCentre, watchZoom } from "./lib/mapGlue.ts";
 import { STILL_RIDING_SAID, forgetStaleRideEntry, holdBackDuringRide } from "./lib/rideBack.ts";
 import { RIDE_PANEL_OPEN, closeIdlePanels, watchIdleRecentre } from "./lib/idleRecentre.ts";
 import { afterHistoryStep } from "./lib/rideFocus.ts";
@@ -5264,7 +5264,7 @@ export function App() {
   };
   // A click on Plan's chart (Enter from the keyboard): the map centred on that spot, clear of the panels and the dock.
   const centreOn = (point: LonLat) =>
-    mapRef.current?.easeTo({ center: point, padding: framePadding(), duration: window.matchMedia("(prefers-reduced-motion: reduce)").matches ? 0 : 400 });
+    mapRef.current?.easeTo({ center: point, ...centredIn(framePadding()), duration: window.matchMedia("(prefers-reduced-motion: reduce)").matches ? 0 : 400 });
   // Download GPX: an opened file not edited since downloads as it came; otherwise the route on screen.
   // `said` (the GPX sheet's) gets the line saying what was saved, once it is, for the sheet's status region.
   const downloadRoute = (said?: (line: string) => void) => {
@@ -6820,13 +6820,14 @@ export function App() {
       // A free e-bike: the first answer, shown again as it was (asking again could plan another bike or a
       // dock). Only for the plan it answered; else it is not re-planned, and that is said.
       const first = firstAnswer.current;
-      if (!first || first.trip !== optionsKey(points, preset) || first.key !== sentPlanKey(points, preset, withStations(planDials, FIRST_ANSWER_PINS))) {
+      if (!first || first.trip !== optionsKey(points, preset) || first.key !== sentPlanKey(points, preset, withStations({ ...planDials, ending: option.ending }, FIRST_ANSWER_PINS))) {
         // Shown and said (Go's notice), so the option is plainly not re-planned.
         setNotice(stationlessUnavailable(placeLetter(index)));
         return;
       }
       replayAsked.current = first.key;
       setStationPins(FIRST_ANSWER_PINS);
+      setDials((d) => ({ ...d, ending: option.ending }));
       announce(optionReplaySaid(placeLetter(index), option));
       return;
     }
@@ -7406,6 +7407,9 @@ export function App() {
     namer.remember(point, name);
     // A rack moved to from a picked end is picked too; from a route opened another way, not (its card's Ride here).
     setPickedEnds((ends) => pickedAfterMove(ends, now[now.length - 1], point));
+    // A picked option's dock let go: with it kept, the answer is that pair alone, and no way back to a dock is offered.
+    // A dock chosen by hand (Choose a station) stays.
+    if (goOptions && pickedOption(goOptions, bikeshareOf(shown)) >= 0) setStationPins({});
     commit([...now.slice(0, -1), point]);
     announce(said);
   };

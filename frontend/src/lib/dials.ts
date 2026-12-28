@@ -23,7 +23,7 @@ export type Bike = "classic" | "ebike";
 export type Ending = "dock" | "outside_dock";
 
 /** A trip's own dials, not the ride's: left out where the ride type and sliders are kept (account settings, own ride types). */
-export const TRIP_DIALS: readonly (keyof Dials)[] = ["pickupStation", "dropoffStation", "avoidStations", "transitOption", "targetDistanceM", "systemWeightKg", "ridingSpeedKmh", "loop", "outAndBack", "party"];
+export const TRIP_DIALS: readonly (keyof Dials)[] = ["pickupStation", "dropoffStation", "avoidStations", "transitOption", "targetDistanceM", "systemWeightKg", "ridingSpeedKmh", "loop", "outAndBack", "party", "ending"];
 
 export interface Dials {
   stress: number;

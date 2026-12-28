@@ -338,3 +338,17 @@ test("at the dock the card says to take a bike, where and how many, until it is 
     r.done();
   }
 });
+
+test("To the end counts the walk on from the drop-off dock", async () => {
+  const r = await shareRide(bikeshareRoute());
+  try {
+    await r.fix(WALK[0]);
+    await r.go([...WALK, at(400)], 5);
+    // 1.6 km still to ride and 300 m to walk; the walk alone is 4 minutes.
+    const [, miles, minutes] = /To the end([\d.]+) mi[^,]*, about (\d+) min/.exec(r.card()) ?? [];
+    assert.equal(miles, "1.2", r.card());
+    assert.ok(Number(minutes) >= 9, r.card());
+  } finally {
+    r.done();
+  }
+});

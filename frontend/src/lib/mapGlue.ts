@@ -1283,3 +1283,14 @@ export function watchCentre(map: CentreMap, at: (pixel: { x: number; y: number }
     map.off("resize", report);
   };
 }
+
+/**
+ * An easeTo to one spot, centred in the part of the map `frame` leaves clear: by offset, since easeTo leaves its padding on
+ * the map, and the next fitBounds adds its own to it (the route then no longer fits, and the map does not move).
+ */
+export function centredIn(frame: { top: number; right: number; bottom: number; left: number }) {
+  return {
+    padding: { top: 0, bottom: 0, left: 0, right: 0 },
+    offset: [(frame.left - frame.right) / 2, (frame.top - frame.bottom) / 2] as [number, number],
+  };
+}
