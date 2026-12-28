@@ -30,9 +30,9 @@ export interface NextVehicleAsk {
 }
 
 /** One step's question, or null where it is not a Metro or Metrobus ride with its stops drawn. */
-export function askOf(step: Pick<TransitStep, "system" | "lines" | "coordinates">): NextVehicleAsk | null {
+export function askOf(step: Pick<TransitStep, "system" | "lines" | "line" | "coordinates">): NextVehicleAsk | null {
   const system = LIVE_SYSTEMS.find((s) => s === step.system);
-  const line = step.lines[0];
+  const line = step.line ?? step.lines[0];
   if (!system || !line || step.coordinates.length < 2) return null;
   return { system, line, from: step.coordinates[0], to: step.coordinates[step.coordinates.length - 1] };
 }

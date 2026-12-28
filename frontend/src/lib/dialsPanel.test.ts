@@ -58,7 +58,7 @@ test("the hills slider is in grade percent and Mass Ride's stops at 8%; Mountain
   assert.deepEqual([mass.min, mass.max, mass.step], [1, 8, 1]);
   assert.equal(mass.note, MASS_RIDE_HILLS_NOTE());
   assert.deepEqual(mass.ends, ["1%", "", "8%"]);
-  const dials = startDials("default");
+  const dials = { ...startDials("default"), hills: 0 };
   const hills = panelView("default", dials).hills;
   assert.deepEqual([hills.min, hills.max, hills.step], [1, 15, 1]);
   assert.deepEqual(hills.ends, ["1%", "8%", "15%"]);

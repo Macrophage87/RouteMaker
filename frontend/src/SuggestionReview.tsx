@@ -198,7 +198,7 @@ export function SuggestionReview<T extends ReviewItem>({ onStressChanged, onAppr
                 </p>
                 {item.lat !== null && item.lon !== null && (
                   <p>
-                    <a href={mapLink(origin, { lat: item.lat, lon: item.lon })} aria-describedby={head}>
+                    <a className="link" href={mapLink(origin, { lat: item.lat, lon: item.lon })} aria-describedby={head}>
                       {t("Show on map")}
                     </a>
                   </p>

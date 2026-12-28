@@ -47,7 +47,9 @@ What is kept, and nothing else (core.transit's docstring has the method):
   systems.json `skip_routes` names (an agency's test routes).
 - **GTFS ids:** each stop's GTFS stop ids (`ids`: a station's platforms and parent) and each
   system's kept routes by GTFS route id (`route_ids`), so a realtime feed's predictions, which
-  name stops and routes by id, find the stop a card is open for (core.live_arrivals).
+  name stops and routes by id, find the stop a card is open for (core.live_arrivals). Where the
+  realtime feed goes by the numbers riders see (systems.json `public_ids`: NJ TRANSIT's buses),
+  each bus stop's `stop_code` and each route's own name instead.
 - **colours:** a rail system's lines by name and their GTFS `route_color` ("Red Line": "#FB1303"),
   or systems.json `colors` where the feed has none; the map's stations and their cards show them.
 
@@ -909,6 +911,10 @@ def station_stop_key(
     entrances: dict[str, list] = {}
     # A parentless platform's station name -> the first such platform's id (its station)
     sides: dict[str, str] = {}
+    # SEPTA's M calls at an "Employee Platform - Employees Only": no rider can use it.
+    rows = {
+        i: r for i, r in rows.items() if "employees only" not in (r.get("stop_name") or "").lower()
+    }
     for row in rows.values():
         if row.get("location_type") == "2" and row.get("parent_station"):
             entrances.setdefault(row["parent_station"], []).append(_round(_point(row)))
@@ -960,12 +966,13 @@ def station_stop_key(
     return keys.get
 
 
-def bus_stop_key(feed, stops: _Stops, system: int):
+def bus_stop_key(feed, stops: _Stops, system: int, public_ids: bool = False):
     keys: dict[str, int] = {}
     for stop_id, row in sorted(_stops(feed).items()):
         if row.get("location_type", "0") not in ("", "0"):
             continue
         point = _round(_point(row))
+        code = (row.get("stop_code") or "").strip()
         keys[stop_id] = stops.add(
             {
                 "name": (row.get("stop_name") or "").strip(),
@@ -974,7 +981,7 @@ def bus_stop_key(feed, stops: _Stops, system: int):
                 "bike": True,
                 "entrances": [point],
                 "system": system,
-                "ids": [stop_id],
+                "ids": ([code] if code else []) if public_ids else [stop_id],
             }
         )
     return keys.get
@@ -1045,7 +1052,7 @@ def build(
             if config.get("stations") == "wmata-map":
                 key = metro_stop_key(feed, stops, system, report, data)
             elif config["mode"] == "bus":
-                key = bus_stop_key(feed, stops, system)
+                key = bus_stop_key(feed, stops, system, bool(config.get("public_ids")))
             else:
                 key = station_stop_key(
                     feed,
@@ -1088,6 +1095,8 @@ def build(
                 for rid, name in sorted(names.items())
                 if (routes is None or rid in routes) and name in running
             }
+            if config.get("public_ids"):
+                route_ids = {name: name for name in route_ids.values()}
         drawn = 0
         for pattern in found:
             line = tracks.get(pattern.pop("shape_id", ""), [])
@@ -1141,6 +1150,7 @@ def build(
                 "bike": config["bike"],
                 **({"colors": colours} if colours else {}),
                 **({"route_ids": route_ids} if route_ids else {}),
+                **({"public_ids": True} if config.get("public_ids") else {}),
                 "source": _source(path),
                 **({"first_day": first_day.isoformat()} if first_day is not None else {}),
                 **({"last_day": last_day.isoformat()} if last_day is not None else {}),

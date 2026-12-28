@@ -566,11 +566,11 @@ OVERVIEW_COLUMN = "overview"
 OVERVIEW_LINK = 1
 OVERVIEW_ORPHAN = 2
 OVERVIEW_SPUR = 3
-# A way the zoomed-out tiles (z7-11) keep beside their own rule: a minor trail that joins the
-# trails they draw, or the calmest way between two of them (`pipeline.bike_network.connect`;
-# the owner, 2026-10-23: "we'd want to make connections across from the MBT to Rock Creek trail
-# and to the anactostia riverwalk trail system. Include the minor trails and connections to
-# them."). From z12 it is drawn as OVERVIEW_LINK is.
+# A way that joins up the trails the zoomed-out tiles (z7-11) draw by their own rule: a minor
+# trail on them, or the calmest way between two (`pipeline.bike_network.connect`). Those tiles
+# keep it only where it is a main way (MAIN_ZOOM_COLUMN). The owner, 2026-10-23: "we'd want to make
+# connections across from the MBT to Rock Creek trail and to the anactostia riverwalk trail system.
+# Include the minor trails and connections to them." From z12 it is drawn as OVERVIEW_LINK is.
 OVERVIEW_CONNECTOR = 4
 # The zoomed-out tiles' stray bits (`pipeline.bike_network.mark_strays`; "These bits too"):
 # the highest zoom, 9 to 11, whose tile leaves the way out because what that tile draws
@@ -578,6 +578,12 @@ OVERVIEW_CONNECTOR = 4
 # draw it alone at in a city (`mark_street_strays`), whose tiles carry it as an
 # OVERVIEW_ORPHAN; 0 for every other way. Read by the tile query, not carried.
 STRAY_ZOOM_COLUMN = "stray_zoom"
+# The main ways of the trail network (`pipeline.bike_network.mark_main`; the owner, 2026-12-27, of
+# Columbia and Reston: "this keeps looking like a jumbled mess"): the smallest zoom, 11, 12 or 13,
+# from which the way is a main one, 11 standing for every zoom further out too; 0 for a side path,
+# and for every way that is not in that network. The zoomed-out tiles keep an OVERVIEW_CONNECTOR
+# only where this is 11, and every tile carries it as `main`.
+MAIN_ZOOM_COLUMN = "main_zoom"
 # The zoomed-out tiles keep them beside the long trails, with the calm roads in a run as long
 # as the long trails' paved bar ("Where it's out further, we can mostly focus on the longer
 # low-stress routes too."; `core.stress_tiles.popular_and_calm`); this partial index holds
@@ -904,10 +910,11 @@ CREATE TABLE {schema}.segment (
     -- Null elsewhere. No migration: the table is created whole on every rebuild, and the tiles
     -- carry it only where the live table has it.
     trail_blaze     text,
-    -- The zoomed-out map's network marks (OVERVIEW_COLUMN, STRAY_ZOOM_COLUMN;
+    -- The zoomed-out map's network marks (OVERVIEW_COLUMN, STRAY_ZOOM_COLUMN, MAIN_ZOOM_COLUMN;
     -- `pipeline.bike_network`). Display only.
     overview        smallint    NOT NULL DEFAULT 0 CHECK (overview BETWEEN 0 AND 4),
     stray_zoom      smallint    NOT NULL DEFAULT 0 CHECK (stray_zoom IN (0, 9, 10, 11, 12, 13)),
+    main_zoom       smallint    NOT NULL DEFAULT 0 CHECK (main_zoom IN (0, 11, 12, 13)),
     CONSTRAINT segment_key UNIQUE (osm_way_id, ordinal)
 );
 

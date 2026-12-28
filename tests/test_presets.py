@@ -139,16 +139,16 @@ def test_the_bicycle_types_are_the_ones_the_plan_names() -> None:
     assert options("group-ride")["bicycle_type"] == "Cross"
 
 
-def test_default_is_more_stress_averse_than_mid_and_rides_the_fastest_hills() -> None:
+def test_default_is_more_stress_averse_than_mid_and_starts_at_six_percent() -> None:
     """Superseding the table's "mid use_roads, mid use_hills" for Default. The
     owner, 2026-09-27: the old default was "a bit too traffic tolerant for most
-    people" and a faster road route "not worth it for most people"; and the
-    hills slider's middle is "basically fastest time for most people", which is
-    `use_hills` 1.0 (no grade penalty; Valhalla's grade-speed model only)."""
+    people" and a faster road route "not worth it for most people". Its hills
+    start at 6%, not the middle's 8% (2026-12-28: "6 feels more accurate")."""
     assert options("default")["use_roads"] < options("group-ride")["use_roads"]
     assert options("default")["use_roads"] <= 0.1
-    assert options("default")["use_hills"] == 1.0
-    assert presets.PRESETS["default"].hills == 0
+    assert options("default")["use_hills"] == 0.71
+    assert presets.PRESETS["default"].hills == presets.DEFAULT_HILLS == -29
+    assert round(1 + 14 * (presets.DEFAULT_HILLS + 100) / 200) == 6
 
 
 def test_cargo_is_hill_averse_slow_and_gate_shy() -> None:
@@ -886,3 +886,29 @@ def test_no_ride_type_sends_a_living_streets_value_the_router_ignores(name: str)
     a preference that does not exist."""
     value = presets.PRESETS[name].costing_options.get("use_living_streets")
     assert value is None or value <= 0.5
+
+
+def test_the_ride_type_cards_surfaces_are_the_apis() -> None:
+    """Plan's (i) cards say how much a ride type minds a rough surface (ridePriorities.ts
+    SURFACES, 0.25 where it is not listed), and the weights beside it."""
+    import re
+
+    from core import run_plan
+
+    text = (DIALS_TS.parent / "ridePriorities.ts").read_text()
+    table = text[text.index("export const SURFACES") :]
+    table = table[: table.index("};")]
+    rows = dict(re.findall(r'^\s*"?([a-z-]+)"?: ([\d.]+),$', table, re.MULTILINE))
+    for name, preset in presets.PRESETS.items():
+        if name in presets.ON_FOOT_PRESETS or name == presets.RUN:
+            continue
+        assert float(rows.get(name, 0.25)) == preset.costing_options["avoid_bad_surfaces"], name
+    assert presets.CALM_MANEUVER_PENALTY_S == int(re.search(r"const TURN_S = (\d+)", text)[1])
+    assert presets.HIGH_MANEUVER_PENALTY_S == int(re.search(r"FEWER_TURNS_S = (\d+)", text)[1])
+    heavy = set(re.findall(r'"([a-z-]+)"', re.search(r"HEAVY_8.*= \[(.*)\]", text)[1]))
+    riding = set(presets.PRESETS) - presets.ON_FOOT_PRESETS - {presets.RUN, presets.NOVICE}
+    assert heavy == {name for name in riding if presets.exposure_for(name).lts4 == 8}
+    assert presets.exposure_for("cargo", presets.CARRYING_PEOPLE).lts4 == 8
+    assert presets.wait_weight_for(presets.RUN) == int(re.search(r"RUN_WAIT = (\d+)", text)[1])
+    assert run_plan.TRAIL_WEIGHT == float(re.search(r"RUN_TRAIL = ([\d.]+)", text)[1])
+    assert presets.PAVED_SURFACE_AVOIDANCE == float(re.search(r"const PAVED = ([\d.]+)", text)[1])

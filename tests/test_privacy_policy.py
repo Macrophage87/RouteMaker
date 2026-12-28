@@ -227,7 +227,7 @@ class TestPage:
             assert claim in text, claim
         assert "Map tile requests show which area" not in text
         assert "done list" not in text and "e-mail" not in text
-        assert privacy_policy.LAST_UPDATED == ("2026-12-27", "December 27, 2026")
+        assert privacy_policy.LAST_UPDATED == ("2026-12-28", "December 28, 2026")
 
     def test_paragraphs_are_short(self) -> None:
         # Plain and concise: every paragraph and list item outside a details box is short.
@@ -261,6 +261,9 @@ class TestPage:
         assert not hasattr(ride_presence, "GRID_M") and not hasattr(ride_presence, "rounded")
         assert procrastinate.BACKUP_KEEP == 7
         assert procrastinate.BACKUP_MAX_AGE < timedelta(days=7)
+        # The copies at Amazon S3, deleted by an hourly job at this age.
+        s3 = (ROOT / "scripts/beta/backup-s3.sh").read_text()
+        assert re.search(r"^MAX_AGE_S=\$\(\(6 \* 86400\)\)$", s3, re.M)
         assert {"app_session", "django_session", "rate_limit_window", "cached_membership"} <= set(
             procrastinate.BACKUP_EXCLUDED_TABLES
         )

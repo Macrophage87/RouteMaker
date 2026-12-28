@@ -38,7 +38,7 @@ MAGIC = b"RMTT0001"
 _COLUMN = 1 << 32
 
 # A stop's marks, one byte.
-RAIL, BOARDS, ALIGHTS, ON_MAP, PEAK = 1, 2, 4, 8, 16
+RAIL, BOARDS, ALIGHTS, ON_MAP, PEAK, STREET = 1, 2, 4, 8, 16, 32
 
 # The rows each `Rows` keeps made: about 1 KB a stop and 4 KB a pattern. Our defaults: a plan reads
 # a few hundred patterns.

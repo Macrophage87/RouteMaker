@@ -147,7 +147,31 @@ test("at peek: one bar of both rides, its tap to the worst of them, and none whe
   assert.equal(figures().length, 0);
 });
 
-test("Plan is as it was: one bar", async () => {
+test("Plan: each ride's bar in its row, as in Go", async () => {
   await card(trip([OWN, TRAIN, LATER]), { mode: "plan" });
-  assert.equal(figures().length, 1);
+  assert.equal(figures().length, 2);
+  assert.ok(rowOf("Ride to your destination").contains(figures()[1]));
+});
+
+test("Plan says when to leave for the first timed train; Go, and a trip whose first train has no time, do not", async () => {
+  const timed = { ...TRAIN, departs: "3:48 pm", source: "live", every_min: 12, wait_s: 660 };
+  const seen = async (mode: "go" | "plan", steps: object[]) => {
+    const screen = await card(trip(steps), { mode } as never);
+    const found = /Leave by\s([\d:]+)/.exec(screen.text())?.[1] ?? null;
+    await screen.unmount();
+    return found;
+  };
+  assert.equal(await seen("plan", [OWN, timed, LATER]), "3:38");
+  assert.equal(await seen("go", [OWN, timed, LATER]), null);
+  assert.equal(await seen("plan", [OWN, TRAIN, timed, LATER]), null, "a change's own train is not one to leave for");
+});
+
+test("a walk has no stress bar and no quiet share: its streets are not rated", async () => {
+  const walk = { ...trip([]), preset: "walk", transit: undefined, stress_spans: [], stress_m: { "1": 0, unknown: 1700 }, facility_m: { path: 0, unknown: 1700 } } as unknown as RouteResponse;
+  for (const mode of ["go", "plan"]) {
+    const screen = await card(walk, { mode } as never);
+    assert.equal(figures().length, 0);
+    assert.doesNotMatch(screen.text(), /All calm|% quiet|not rated/i);
+    await screen.unmount();
+  }
 });

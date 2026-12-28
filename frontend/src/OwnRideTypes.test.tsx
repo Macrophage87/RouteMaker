@@ -43,6 +43,15 @@ test("the popup offers Save as my own ride type once a slider is moved, and the 
   assert.equal(ownSetup(kept[0]).dials.waitWeight, 3);
 });
 
+test("one saved before 0.54 with an e-bike's ending outside a dock is the one in use once picked, and no longer brings that ending", () => {
+  const now = startDials("bikeshare", null, null, false, "ebike");
+  const kept = withSaved([], "Share e-bike", "bikeshare", now)[0];
+  const [old] = parseOwn([{ ...kept, plan: `${kept.plan}&ending=outside` }]);
+  const picked = ownSetup(old, now);
+  assert.equal(picked.dials.ending, undefined);
+  assert.equal(matchingOwn([old], picked.preset, picked.dials)?.name, "Share e-bike");
+});
+
 test("More rides shows the rider's own; picking one sets its ride type and every slider; Remove takes it off", async () => {
   setOwn(withSaved([], "Saturday coffee ride", "fast", coffee));
   const chosen: { preset: PresetId; dials: Dials }[] = [];

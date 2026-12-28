@@ -65,6 +65,11 @@
       "to": {"name": "Clark Park", "lon": -75.2094, "lat": 39.9482, "names": {"state": "Pennsylvania", "county": "Philadelphia County", "city": "Philadelphia"}, "report311": "philadelphia"},
       "highway": ["PA 611", "Broad Street"], "feeds": [], "sunset": "16:39"
     },
+    "northern-pennsylvania": {
+      "from": {"name": "Old Main, State College", "lon": -77.8628, "lat": 40.7965, "names": {"state": "Pennsylvania", "county": "Centre County", "city": "State College"}, "report311": "state-college"},
+      "to": {"name": "Talleyrand Park, Bellefonte", "lon": -77.7835, "lat": 40.9116, "names": {"state": "Pennsylvania", "county": "Centre County", "city": "Bellefonte"}, "report311": "pa"},
+      "highway": ["PA 26", "College Avenue"], "feeds": [], "sunset": "16:46"
+    },
     "new-york-city": {
       "from": {"name": "Grand Army Plaza", "lon": -73.9701, "lat": 40.6741, "names": {"state": "New York", "county": "Kings County", "city": "New York"}, "report311": "nyc"},
       "to": {"name": "Union Square", "lon": -73.9904, "lat": 40.7359, "names": {"state": "New York", "county": "New York County", "city": "New York"}, "report311": "nyc"},

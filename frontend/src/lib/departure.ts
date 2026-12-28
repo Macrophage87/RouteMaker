@@ -40,6 +40,10 @@ export const CLOSE_S = 300;
  * (lib/onBoard.ts timeAndMinutes), and time for a rider on board to be seen moving. Our default, unmeasured.
  */
 export const LEFT_AFTER_S = 120;
+/** Whether a departure can still be the next one: its time is not yet LEFT_AFTER_S past. */
+export function stillAhead(atMs: number, nowMs: number): boolean {
+  return nowMs - atMs < LEFT_AFTER_S * 1000;
+}
 /** Said once each, as the departure comes nearer: 10, 5 and 2 minutes. */
 export const MILESTONES_S = [600, 300, 120] as const;
 
@@ -54,11 +58,26 @@ export interface Countdown {
 
 // When each departure's answer reached this phone, by the phone's own clock (review TB-6).
 const arrivedAt = new WeakMap<object, number>();
+/** A phone clock this far off the server's, and no more, is a wrong one: less is the answer's own way here. Our defaults, unmeasured. */
+const WRONG_CLOCK_MS = [90_000, 3_600_000] as const;
+let clockOffMs = 0;
 
-/** Mark when the plan holding `departure` arrived (requestRoute), so its countdown runs from then. */
-export function noteArrived(departure: object, atMs: number): void {
-  arrivedAt.set(departure, atMs);
+/**
+ * Mark when the plan holding `departure` was made by the phone's clock (requestRoute), so its countdown runs from then:
+ * between when it was asked for and when it came, which may be long after (a slow plan, or the page asleep meanwhile). Only
+ * a clock that has the plan's moment outside the two is wrong.
+ */
+export function noteArrived(departure: Pick<TransitDeparture, "planned_at">, atMs: number, askedAt = atMs): void {
+  const planned = Date.parse(departure.planned_at);
+  const madeAt = Math.min(Math.max(planned, askedAt), atMs);
+  arrivedAt.set(departure, madeAt);
+  const off = madeAt - planned;
+  clockOffMs = Math.abs(off) > WRONG_CLOCK_MS[0] && Math.abs(off) < WRONG_CLOCK_MS[1] ? off : 0;
 }
+
+/** The time at the station when the phone's clock says `nowMs`, and the phone's when the station's says `atMs`: a wrong phone clock put right by the last plan's. */
+export const stationNow = (nowMs: number): number => nowMs - clockOffMs;
+export const phoneTime = (atMs: number): number => atMs + clockOffMs;
 
 /**
  * The countdown at `nowMs`. Counted from when the answer arrived, by the phone's clock, so a phone
@@ -77,7 +96,9 @@ export function countdown(departure: Pick<TransitDeparture, "departs_at" | "plan
   const spareS = departure.spare_s - elapsed;
   const toDepartS = arrived === undefined ? (departs - nowMs) / 1000 : (departs - planned) / 1000 - elapsed;
   if (riding) return { toDepartS, spareS: toDepartS, close: toDepartS <= CLOSE_S, missed: toDepartS <= -LEFT_AFTER_S };
-  return { toDepartS, spareS, close: spareS < CLOSE_S, missed: spareS < 0 };
+  // A trip planned to leave later (Leave at) is not being cut close before its time to leave.
+  const ahead = arrived === undefined && nowMs < planned;
+  return { toDepartS, spareS, close: !ahead && spareS < CLOSE_S, missed: spareS < 0 };
 }
 
 /** A count of seconds as the timer shows it: "04:09", "1:02:03"; never below zero. */
@@ -180,21 +201,31 @@ export function departureText(departure: TransitDeparture): string {
   const first = departure.board_at
     ? t("{vehicle} {time} {source} from {stop}. You arrive {arrival} ({minutes} min spare).", words)
     : t("{vehicle} {time} {source}. You arrive {arrival} ({minutes} min spare).", words);
-  return `${first} ${nextAfterText(departure)}`;
+  return `${first} ${nextAfterText(departure)}`.trimEnd();
+}
+
+/** A later train's, while riding or waiting for one before it: "Then MARC Penn Line 7:42 AM scheduled.", and that none follows it soon. */
+export function departureAheadText(departure: Pick<TransitDeparture, "vehicle" | "departs_at" | "next_at" | "source">): string {
+  return `${t("Then {vehicle} {time} {source}.", { vehicle: vehicleName(departure.vehicle), time: clockOf(departure.departs_at), source: sourceWord(departure) })} ${noLaterText(departure)}`.trimEnd();
+}
+
+/** "No later one within the hour."; "" with one, or by live times: WMATA predicts a few trains ahead, and the last of them is not the last train. */
+export function noLaterText(departure: Pick<TransitDeparture, "next_at" | "source">): string {
+  return departure.next_at || departure.source === "live" ? "" : t("No later one within the hour.");
 }
 
 /** "Next after that: 8:15 AM scheduled." */
-export function nextAfterText(departure: Pick<TransitDeparture, "next_at" | "source">): string {
+export function nextAfterText(departure: Pick<TransitDeparture, "next_at" | "next_line" | "source">): string {
   return departure.next_at
-    ? t("Next after that: {time} {source}.", { time: clockOf(departure.next_at), source: sourceWord(departure) })
-    : t("No later one within the hour.");
+    ? t("Next after that: {time} {source}.", { time: clockOf(departure.next_at), source: `${sourceWord(departure)}${departure.next_line ? ` (${departure.next_line})` : ""}` })
+    : noLaterText(departure);
 }
 
 /** The map's label at the boarding stop: the departure and its time to spare, counted down when cutting it close. */
 export function mapLabel(departure: TransitDeparture, nowMs: number, riding = false): string {
   const now = countdown(departure, nowMs, riding);
   // Riding, its time alone: the boarding card counts down to it, and the time to spare was the way there's.
-  if (riding) return `${departure.system} ${clockOf(departure.departs_at)} ${sourceWord(departure)}`;
+  if (riding) return `${departure.system} ${clockOf(now.missed && departure.next_at ? departure.next_at : departure.departs_at)} ${sourceWord(departure)}`;
   if (now.missed) return t("{system} {time} {source} · missed", departs(departure));
   if (now.close) return t("{system} {time} {source} · {spare} spare", { ...departs(departure), spare: mmss(now.spareS) });
   return t("{system} {time} {source} · {minutes} min spare", { ...departs(departure), minutes: Math.round(departure.spare_s / 60) });
@@ -221,9 +252,12 @@ export function labelSide(board: { x: number; y: number }, ends: ReadonlyArray<{
   return nearest && nearest.y <= board.y ? "below" : "above";
 }
 
+/** A milestone crossed longer ago than this is no longer true to say: the page slept past it (our default, unmeasured). */
+const MILESTONE_LATE_S = 30;
+
 /** The milestone crossed between two readings of the time to the departure, if any. */
 export function milestone(beforeS: number, nowS: number): number | null {
-  for (const mark of MILESTONES_S) if (beforeS > mark && nowS <= mark) return mark;
+  for (const mark of MILESTONES_S) if (beforeS > mark && nowS <= mark && nowS > mark - MILESTONE_LATE_S) return mark;
   return null;
 }
 

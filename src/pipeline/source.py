@@ -117,11 +117,12 @@ AREA_STATES: dict[str, tuple[str, ...]] = {
     "west-virginia": ("WV",),
     # Delaware and the rest of Maryland (2026-12-22): Delaware's is the extract it adds.
     "maryland-delaware": ("MD", "DE"),
-    # Pennsylvania to Maine in four parts (2026-12-24), in the order they go on.
+    # Pennsylvania to Maine (2026-12-24), in the order they go on.
     "pennsylvania-south-jersey": ("PA", "NJ"),
+    "northern-pennsylvania": ("PA", "NJ"),
     "new-york-city": ("NY", "NJ"),
     "new-england": ("CT", "RI", "MA", "VT", "NH", "ME", "NY"),
-    "upstate-new-york": ("NY", "PA", "NJ"),
+    "upstate-new-york": ("NY",),
 }
 GEOFABRIK_REGION = {
     "DC": "district-of-columbia",
