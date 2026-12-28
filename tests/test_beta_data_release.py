@@ -86,6 +86,7 @@ class Box:
         (self.src / "frontend" / "src" / "amenity-data").mkdir(parents=True)
         (self.src / "frontend" / "src" / "amenity-data" / "bike-parking.json").write_text("{}\n")
         shutil.copytree(REPO / "scripts" / "rating_model", self.src / "scripts" / "rating_model")
+        shutil.copy(REPO / "LICENSE", self.src / "LICENSE")
         self.kept = tmp / "kept"
         self.kept.mkdir()
         compose = self.src / "scripts" / "beta" / "beta-compose.sh"
@@ -184,10 +185,12 @@ def test_the_rating_models_go_out_as_they_are_in_the_checkout_with_their_checksu
     assert done.returncode == 0, done.stdout + done.stderr
     name = "routemaker-rating-models-2026-12-18"
     model = REPO / "scripts" / "rating_model"
+    files = {str(f.relative_to(model)): f for f in model.rglob("*")} | {"LICENSE": REPO / "LICENSE"}
     with zipfile.ZipFile(box.kept / f"{name}.zip") as z:
         assert sorted(z.namelist()) == [
             f"{name}/{n}"
             for n in (
+                "LICENSE",
                 "README.md",
                 "features.py",
                 "models/junctions.json.xz",
@@ -196,7 +199,7 @@ def test_the_rating_models_go_out_as_they_are_in_the_checkout_with_their_checksu
             )
         ]
         for n in z.namelist():
-            assert z.read(n) == (model / n.removeprefix(f"{name}/")).read_bytes()
+            assert z.read(n) == files[n.removeprefix(f"{name}/")].read_bytes()
     digest = hashlib.sha256((box.kept / f"{name}.zip").read_bytes()).hexdigest()
     sums = (box.kept / "routemaker-data-2026-12-22-SHA256SUMS").read_text()
     assert sums == f"sums\n{digest}  {name}.zip\n"

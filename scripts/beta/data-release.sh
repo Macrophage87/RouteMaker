@@ -105,14 +105,15 @@ mapfile -t files < <(find "$out" -maxdepth 1 -type f \( -name 'routemaker-data-*
 [ "${#files[@]}" = 4 ] || fail "the export left ${#files[@]} files, not three zips and SHA256SUMS"
 sums=$(find "$out" -maxdepth 1 -name 'routemaker-data-*-SHA256SUMS')
 models="$out/routemaker-rating-models-$day.zip"
-"$py" - "$RM_SRC/scripts/rating_model" "$models" "$sums" <<'PY' || fail "could not zip the rating models (above)"
+"$py" - "$RM_SRC" "$models" "$sums" <<'PY' || fail "could not zip the rating models (above)"
 import hashlib, sys, zipfile
 from pathlib import Path
 src, out, sums = map(Path, sys.argv[1:])
 names = ["README.md", "rating_model.py", "features.py", "models/streets.json.xz", "models/junctions.json.xz"]
 with zipfile.ZipFile(out, "w", zipfile.ZIP_DEFLATED) as z:
     for name in names:
-        z.write(src / name, f"{out.stem}/{name}")
+        z.write(src / "scripts/rating_model" / name, f"{out.stem}/{name}")
+    z.write(src / "LICENSE", f"{out.stem}/LICENSE")
 with sums.open("a", encoding="utf-8") as f:
     f.write(f"{hashlib.sha256(out.read_bytes()).hexdigest()}  {out.name}\n")
 PY
@@ -153,8 +154,8 @@ lines = [line for line in lines if not re.match(r"^\s*!\[", line)]
 parts = [p for p in re.split(r"(?m)^(?=## )", open(readme, encoding="utf-8").read()) if p.strip()]
 link = f"https://github.com/{repo}/blob/{tag}/docs/releases/maps/{build}.md"
 MODELS = (
-    "The `rating-models` zip holds the trained models we check our ratings with. They don't rate the map; "
-    "its README says how far to trust them."
+    "The `rating-models` zip holds our trained rating models. They don't rate the map; "
+    "see its README for their limits."
 )
 print("\n".join([*lines, "", f"Map notes: {link}", "", "".join(parts[:2]).strip(), "", MODELS]))
 PY

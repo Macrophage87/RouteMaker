@@ -113,8 +113,7 @@ DOWNLOAD = f"""<h2 id="download">Download our data</h2>
 are too large for it). The README in each download explains every field.</li>
 <li>License: <a href="https://opendatacommons.org/licenses/odbl/1-0/">ODbL 1.0</a>, as it is built on OpenStreetMap:
 credit the sources and share what you derive from it under the same license.</li>
-<li>{next_map("0.54.0", "From the next map update, each", "Each")} set also has the trained models we check our ratings with. They don't
-rate the map.</li>
+<li>{next_map("0.54.0", "From the next map update, each", "Each")} set also has our trained rating models. They don't rate the map.</li>
 <li>Every level is RouteMaker's own, reviewed across the whole map. Each road says how its level was set and
 whether each agency that rates it agrees (Maryland's State Highway Administration among them), and its Why note cites
 their figures where they differ.</li>
