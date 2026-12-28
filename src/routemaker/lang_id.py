@@ -88,6 +88,8 @@ CATALOG: dict[str, str] = {
     "Cobblestones": "Batu bulat",
     "Rails in the road": "Rel di jalan",
     "Shared with ATVs and dirt bikes": "Dipakai bersama ATV dan motor trail",
+    "Ferry": "Feri",
+    "check times, fare and bike rules": "periksa jadwal, tarif, dan aturan sepedanya",
     "a trail permit may be required": "mungkin perlu izin jalur",
     "bumpy, and slippery when wet": "bergelombang, dan licin saat basah",
     "cross them square on, a wheel can drop into the groove": "seberangi tegak lurus, roda bisa terperosok ke celah rel",

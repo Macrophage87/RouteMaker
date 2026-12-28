@@ -1248,8 +1248,23 @@ def nearby_points(chosen: dict, found: list[dict], most: int = 4) -> list[dict]:
 
 # Photon's `type` for a town, village or neighbourhood (core/geocode.py PLACE_KINDS).
 PLACE_KINDS = frozenset({"city", "district", "locality"})
-# State words a place name may end with after its town ("Fairfax VA", "Urbana, Maryland").
-STATE_WORDS = ("va", "md", "dc", "virginia", "maryland", "district of columbia", "d.c.")
+# The map's states, by the words a place name may end with after its town ("Fairfax VA", "Urbana,
+# Maryland").
+STATES = {
+    "va": "virginia",
+    "md": "maryland",
+    "dc": "district of columbia",
+    "d.c.": "district of columbia",
+    "de": "delaware",
+    "wv": "west virginia",
+    "pa": "pennsylvania",
+    "nj": "new jersey",
+    "fl": "florida",
+}
+# The longest first: "west virginia" ends with "virginia" too.
+STATE_WORDS = tuple(sorted({*STATES, *STATES.values()}, key=len, reverse=True))
+# Words of a place's kind, not its name (`named_in_full`).
+KIND_WORDS = frozenset({"station", "stop", "the", "at", "of", "in", "and"})
 
 
 def _state_dropped(part: str) -> str:
@@ -1278,6 +1293,60 @@ def place_rank(text: str, r: dict) -> tuple[bool, bool, bool]:
     return (not (name == lead and town), name != lead, not (towns & where))
 
 
+def _state_typed(text: str) -> str | None:
+    """The state a typed place ends with, in full."""
+    lead, _, rest = text.partition(",")
+    said = " ".join((rest or lead).casefold().split())
+    state = next((w for w in STATE_WORDS if said == w or said.endswith(" " + w)), None)
+    return STATES.get(state, state) if state else None
+
+
+def _states_of(r: dict) -> set[str]:
+    """The states a match's label names; often none, as it keeps two areas only."""
+    parts = {" ".join(p.casefold().split()) for p in str(r.get("label") or "").split(",")[1:]}
+    return parts & set(STATES.values())
+
+
+def named_town(text: str, found: list[dict], near: list[dict] = ()) -> list[dict]:
+    """The towns of `found` named just what was typed, in the state typed after it ("Absecon,
+    NJ"); [] where one of `near` is named it and its label does not say its state."""
+    state = _state_typed(text)
+    if state is None:
+        return []
+    lead = _state_dropped(text.partition(",")[0])
+
+    def named(r: dict) -> bool:
+        town = r.get("kind") in PLACE_KINDS or r.get("osm_key") == "place"
+        return town and " ".join(str(r.get("name") or "").casefold().split()) == lead
+
+    if any(named(r) and not _states_of(r) for r in near):
+        return []
+    return [r for r in found if named(r) and state in _states_of(r)]
+
+
+def _name_words(text: str) -> set[str]:
+    return set(re.findall(r"[^\W_]+", text.casefold()))
+
+
+def named_in_full(text: str, found: list[dict], near: list[dict] = ()) -> list[dict]:
+    """The matches whose own name has every word typed, where two words or more were and a nearer
+    match may have only some ("Fredericksburg Amtrak Station" and "Amtrak Police"); the state and
+    the kind of place (`KIND_WORDS`) left out. [] where one of `near` has them all with its town
+    ("Safeway, Laurel" is the Safeway in Laurel); never one in another state than typed."""
+    typed = _name_words(" ".join(_state_dropped(p) for p in text.split(","))) - KIND_WORDS
+    if len(typed) < 2:
+        return []
+    if any(typed <= _name_words(f"{r.get('name') or ''} {r.get('label') or ''}") for r in near):
+        return []
+    state = _state_typed(text)
+    return [
+        r
+        for r in found
+        if typed <= _name_words(str(r.get("name") or ""))
+        and (state is None or not _states_of(r) or state in _states_of(r))
+    ]
+
+
 def pick_place(text: str, found: list[dict], neighbours: list[tuple[float, float]]) -> tuple:
     """The match of a place search to take for `text`, and the other places it could have
     been ([] where it could be nothing else). One place, wherever it is, is taken. Where the
@@ -1285,7 +1354,11 @@ def pick_place(text: str, found: list[dict], neighbours: list[tuple[float, float
     within NEAR_PLACE_MI of one of the route's other points (`neighbours`) is taken, and where
     none is the answer is a question back; with no other points to go by, the first match.
     Among the near ones, a town named what was typed, then a match named it, then one in the
-    town typed after the comma comes before the search's nearer streets (`place_rank`)."""
+    town typed after the comma comes before the search's nearer streets (`place_rank`).
+
+    A name that says which place it is comes before nearness: a town with its state
+    (`named_town`; "Absecon, NJ" from Haddonfield was a street 47 mi from it), or the one place
+    named every word typed (`named_in_full`)."""
     if not found:
         raise ToolError(f"no place found for {text!r}")
     # An area is gone into by its way in nearest the route's nearest point (`way_in_of`).
@@ -1306,6 +1379,13 @@ def pick_place(text: str, found: list[dict], neighbours: list[tuple[float, float
         return min(haversine_mi(here, n) for n in neighbours) if neighbours else math.inf
 
     near = sorted((r for r in found if away(r) <= NEAR_PLACE_MI), key=lambda r: place_rank(text, r))
+    for said in (named_town(text, found, near), named_in_full(text, found, near)):
+        if not said or any(r in near for r in said):
+            continue
+        here = (said[0]["lon"], said[0]["lat"])
+        if all(haversine_mi(here, (r["lon"], r["lat"])) <= SAME_PLACE_MI for r in said):
+            near = said
+            break
     if near:
         chosen = near[0]
         here = (chosen["lon"], chosen["lat"])
@@ -4787,8 +4867,8 @@ def _grade_in(answer: dict, a: float, b: float) -> tuple[float | None, float | N
 
 
 def grades_and_hazards(answer: dict) -> dict:
-    """The steep and very steep grades the site marks (up or down) and the cobbles, rails and ATV
-    trails the route meets, with their miles."""
+    """The steep and very steep grades the site marks (up or down) and the cobbles, rails, ATV
+    trails and ferries the route meets, with their miles."""
     scale = _traced_scale(answer) / METRES_PER_MILE
     out: dict = {}
     steep = [
@@ -7060,8 +7140,9 @@ TOOLS = [
             " The summary also gives unpaved miles and the minutes spent waiting at signals and"
             " stop signs; `legs` gives miles, minutes, climb and busy miles between stops (for"
             " food, water and overnight stops), and `steep_grades` and `road_hazards` (cobbles,"
-            " rails, trails shared with ATVs) say where. To optimize, read the route stretch by"
-            " stretch with route_segments, ask for `alternatives`, set the rider's pace_mph,"
+            " rails, trails shared with ATVs, ferries: say to check times)"
+            " say where. To optimize, read the route stretch by stretch with route_segments, ask"
+            " for `alternatives`, set the rider's pace_mph,"
             " `avoid` a stretch, and compare revisions by revise_route's"
             " `changed_from_previous`. `why`"
             " (bike rides up to 25 mi in straight lines) sets the route against the most direct"
