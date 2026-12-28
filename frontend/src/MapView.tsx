@@ -180,7 +180,7 @@ import {
 import { avoidItems, avoidMarkerName } from "./lib/avoidJunctions.ts";
 import type { LetteredPlace } from "./lib/letteredPlaces.ts";
 import type { StopActionFor } from "./lib/stopCard.ts";
-import { stopCards } from "./app/mapOverlay.ts";
+import { openMapCard, stopCards } from "./app/mapOverlay.ts";
 import { avoidMarkerSvg } from "./lib/avoidIcon.ts";
 import {
   CLOSED_RED,
@@ -2154,10 +2154,7 @@ export function MapView(props: Props) {
         // --- end v0.7.0 ---
         // Not closed by MapLibre on a map click: the map's click handler
         // closes it, so that the same click does not also add a point.
-        popup.current = new maplibregl.Popup({ closeButton: false, closeOnClick: false, offset: 14, className: "via-popup" })
-          .setLngLat(marker.getLngLat())
-          .setDOMContent(menu)
-          .addTo(map);
+        popup.current = openMapCard(map, marker.getLngLat().toArray(), menu, { closeButton: false, closeOnClick: false, offset: 14, className: "via-popup" });
         button.focus();
       };
       element.addEventListener("click", (event) => {
@@ -3836,10 +3833,7 @@ function showClosureCard(map: MapLibreMap, at: LonLat, card: ClosureCard | Closu
     body.append(...closureCardParts(card, true, (bypass) => onAction(bypass, 0)));
     named = card.what ? `${card.heading}: ${card.what}` : card.heading;
   }
-  const popup = new maplibregl.Popup({ closeButton: true, closeOnClick: true, focusAfterOpen: false, offset: 16, className: "closure-popup" })
-    .setLngLat(at)
-    .setDOMContent(body)
-    .addTo(map);
+  const popup = openMapCard(map, at, body, { focusAfterOpen: false, offset: 16, className: "closure-popup" });
   const element = popup.getElement();
   element.setAttribute("role", "dialog");
   element.setAttribute("aria-label", named);
@@ -3926,10 +3920,7 @@ function showBarrierCard(map: MapLibreMap, at: LonLat, card: BarrierCard, onActi
     });
     body.append(press);
   }
-  const popup = new maplibregl.Popup({ closeButton: true, closeOnClick: true, focusAfterOpen: false, offset: 16, className: "closure-popup" })
-    .setLngLat(at)
-    .setDOMContent(body)
-    .addTo(map);
+  const popup = openMapCard(map, at, body, { focusAfterOpen: false, offset: 16, className: "closure-popup" });
   const element = popup.getElement();
   element.setAttribute("role", "dialog");
   element.setAttribute("aria-label", `${card.heading}: ${card.text}`);
