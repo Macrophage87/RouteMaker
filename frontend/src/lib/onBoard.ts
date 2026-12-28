@@ -125,7 +125,8 @@ export function lowPowerOnBoard(onTransit: boolean, board: Pick<OnBoardState, "s
 
 /** A transit step as one to follow; null without at least two stops (an older API). `afterS`: the plan's seconds after it to the trip's end. */
 export function onBoardLeg(step: TransitStep, afterS: number | null = null): OnBoardLeg | null {
-  const stops = step.stops ?? [];
+  // A feed's stop with no name of its own.
+  const stops = (step.stops ?? []).map((stop, i, all) => (stop.name.trim() ? stop : { ...stop, name: i === all.length - 1 ? t("your stop") : t("Bus stop") }));
   if (stops.length < 2) return null;
   const line = step.lines.length > 0 ? step.lines.join(" / ") : (step.system ?? "");
   const trains = step.towards?.length

@@ -1063,3 +1063,9 @@ test("a bus: the next stop is said once it has left the one before, however long
   for (let m = 660; m <= 1200; m += 10) said.push(...go(m));
   assert.equal(said.slice(1).join(" "), "Get off here: Bus 2. Take your bike off the rack.");
 });
+
+test("a stop the feed gives no name: a sentence without one, never a gap", () => {
+  const stops = STEP.stops!.map((stop, i, all) => (i === 1 || i === all.length - 1 ? { ...stop, name: i === 1 ? "" : " " } : stop));
+  const leg = onBoardLeg({ ...STEP, stops })!;
+  assert.deepEqual([leg.stops[1].name, leg.stops[leg.stops.length - 1].name], ["Bus stop", "your stop"]);
+});

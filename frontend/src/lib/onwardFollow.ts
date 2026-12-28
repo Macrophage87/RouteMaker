@@ -252,7 +252,7 @@ export function walkLeft(parts: readonly OnwardPart[], state: OnwardState): stri
   // Never less than straight there: far off the line, the nearest point on it may be its end.
   const distance = formatDistance(Math.max(part.model.lengthM - (state.walk?.progressM ?? 0), at ? haversineM(at, end) : 0));
   const place = walkTo(parts, state.index);
-  return place ? walkToText(place, `, ${distance}`, part.dock) : t("Walk {distance} to the finish.", { distance });
+  return place ? walkToText(place, distance, part.dock) : t("Walk {distance} to the finish.", { distance });
 }
 
 /** Where a walk goes, by name; null: the destination. */
@@ -280,7 +280,7 @@ export function onwardWhere(parts: readonly OnwardPart[], state: OnwardState | n
     // arrived when I haven't"; a walk to the destination has none, and fell back on the line's "You have arrived").
     const place = walkTo(parts, current.index);
     if (place) {
-      return { shown: [walkToText(place, "", part.dock)], spoken: t("Walk to {place}{distance}.", { place, distance: "" }) };
+      return { shown: [walkToText(place, "", part.dock)], spoken: walkToText(place, "", part.dock) };
     }
     const leftM = Math.max(0, part.model.lengthM - (walk.progressM ?? 0));
     return {

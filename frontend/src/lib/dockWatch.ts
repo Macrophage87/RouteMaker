@@ -34,7 +34,7 @@ import { formatDistance, spokenDistance } from "./format.ts";
 import { haversineM, type LonLat } from "./geo.ts";
 import { t } from "./i18n.ts";
 import { walkPart, type OnwardPart } from "./onward.ts";
-import { legDials, type RideTrip } from "./rideTrip.ts";
+import { legDials, walkToText, type RideTrip } from "./rideTrip.ts";
 import { transitOf } from "./transit.ts";
 
 /** How often the dock is looked at: the server's feed cache is 60 s. */
@@ -247,7 +247,7 @@ export function tripDockedAt(trip: RideTrip, was: WatchedDock, dock: WatchedDock
     const rest = text.slice(before.length);
     const on = onward[0]?.kind === "walk" ? onward[0].to : null;
     if (!trip.leadWalk || !on) return `${now}${rest}`;
-    return `${now}${rest.replace(trip.leadWalk, () => t("Walk to {place}{distance}.", { place: on, distance: walk && walk.metres > 0 ? `, ${far}` : "" }))}`;
+    return `${now}${rest.replace(trip.leadWalk, () => walkToText(on, walk && walk.metres > 0 ? far : ""))}`;
   };
   const metres = walk?.metres ?? 0;
   const finish = trip.finish ? { shown: reword(trip.finish.shown, formatDistance(metres)), spoken: reword(trip.finish.spoken, spokenDistance(metres)) } : trip.finish;

@@ -24,7 +24,7 @@ import { isTransit, onFoot, usesBikeshare, type PresetId } from "./presets.ts";
 import { BIKESHARE_HILLS, isBike, offersAssist, offersBike, type Bike, type Dials } from "./dials.ts";
 import { ridesHidden } from "./nativeShell.ts";
 import { pointAlong } from "./lightTimes.ts";
-import { byElevator, drawOf, transitOf } from "./transit.ts";
+import { byElevator, drawOf, placed, stopName, transitOf } from "./transit.ts";
 import { englishOf, language, t } from "./i18n.ts";
 import { sourceWord, wallClockOf } from "./departure.ts";
 import { onwardOf, walkPart, type OnwardPart } from "./onward.ts";
@@ -240,12 +240,13 @@ export function noBikeLine(route: Pick<RouteResponse, "transit">): string | null
 }
 
 function distanceWords(metres: number | null): TripWords {
-  return metres === null ? { shown: "", spoken: "" } : { shown: `, ${formatDistance(metres)}`, spoken: `, ${spokenDistance(metres)}` };
+  return metres === null ? { shown: "", spoken: "" } : { shown: formatDistance(metres), spoken: spokenDistance(metres) };
 }
 
-/** "Walk to the bikeshare dock at Pentagon City Metro / 12th St & S Hayes St, 110 ft (34 m).": a dock is not its station. */
+/** "Walk to the bikeshare dock at Pentagon City Metro / 12th St & S Hayes St, 110 ft (34 m).": a dock is not its station. `distance`: "" for none. */
 export function walkToText(place: string, distance: string, dock = false): string {
-  return dock ? t("Walk to the bikeshare dock at {place}{distance}.", { place, distance }) : t("Walk to {place}{distance}.", { place, distance });
+  if (!distance) return dock ? t("Walk to the bikeshare dock at {place}.", { place }) : t("Walk to {place}.", { place });
+  return dock ? t("Walk to the bikeshare dock at {place}, {distance}.", { place, distance }) : t("Walk to {place}, {distance}.", { place, distance });
 }
 
 /**
@@ -258,7 +259,7 @@ export function approachWords(approach: RideApproach, here: LonLat | null): Trip
   const extra = approach.extra ? ` ${approach.extra}` : "";
   return {
     shown: `${walkToText(approach.name, far.shown, approach.dock)}${extra}`,
-    spoken: `${t("Walk to {place}{distance}.", { place: approach.name, distance: far.spoken })}${extra}`,
+    spoken: `${walkToText(approach.name, far.spoken, approach.dock)}${extra}`,
   };
 }
 
@@ -322,7 +323,8 @@ export function withoutSpare(text: string): string {
  * from the step's fields with the app's catalog, so the hand-off from the bike to the train reads the same as the
  * rest of Go and Ride in the other 19.
  */
-export function stepText(step: TransitStep): string {
+export function stepText(planned: TransitStep): string {
+  const step = placed(planned);
   // Parking the bike has no words of its own here: the server says it in the language.
   if (language() === "en" || language() === "es" || step.parks_bike) return step.text;
   const m = Math.max(1, Math.round(step.seconds / 60));
@@ -347,7 +349,7 @@ export function stepText(step: TransitStep): string {
     default: {
       const line = step.line ?? (step.lines.length > 0 ? step.lines.join(" / ") : (step.system ?? ""));
       const stops = step.stops ?? [];
-      const off = stops.length > 0 ? stops[stops.length - 1].name : (step.to ?? "").replace(/^the stop at /, "") || null;
+      const off = stops.length > 0 ? stops[stops.length - 1].name : stopName(step.to ?? "") || null;
       const board = step.toward && step.toward !== off ? t("Board {line} toward {place}.", { line, place: step.toward }) : t("Board {line}.", { line });
       const words = [
         step.mode === "bus" && step.with_bike ? t("Put your bike on the bus's front rack.") : "",
@@ -378,7 +380,7 @@ function transitTrip(route: RouteResponse, destination: LonLat | null): RideTrip
   if (!plan) return null;
   const line = lineIndex(plan);
   if (line < 0) return null;
-  const steps = plan.steps;
+  const steps = plan.steps.map(placed);
   const lineStep = steps[line];
   const at = route.geometry.coordinates[0] as LonLat | undefined;
   // Before the line: a walk to the first dock (its `take` step), or the steps that lead to a later first ride.
@@ -464,7 +466,7 @@ function transitTrip(route: RouteResponse, destination: LonLat | null): RideTrip
   }
   // The line's end by name, where it is not the destination.
   const goesTo = finish && lineStep.to;
-  const ends = dock || (goesTo ? (onFoot ? t("Walk to {place}{distance}.", { place: goesTo, distance: "" }) : t("Ride to {place}.", { place: goesTo })) : null);
+  const ends = dock || (goesTo ? (onFoot ? walkToText(goesTo, "") : t("Ride to {place}.", { place: goesTo })) : null);
   const onward = onwardOf(steps, line, planWords);
   const leadWalk = after.find((s) => s.mode === "walk");
   const boards = onward[0]?.kind === "transit" || onward[1]?.kind === "transit";

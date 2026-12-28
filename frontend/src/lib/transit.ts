@@ -96,6 +96,16 @@ export function alertHeadline(alert: Pick<TransitAlert, "lines" | "kinds">): str
   return alert.lines.length > 0 ? `${alert.lines.join(", ")}: ${kinds}` : kinds.charAt(0).toUpperCase() + kinds.slice(1);
 }
 
+/**
+ * A step with its place as the sentences here name it. The API's words round a bus stop's name are English whatever the
+ * language ("the stop at X", "the bus stop" for one with no name): elsewhere the name alone.
+ */
+export function placed(step: TransitStep): TransitStep {
+  if (language() === "en" || !step.to) return step;
+  const to = step.to.replace(/^the (stop at |bus stop$)/, "") || t("Bus stop");
+  return to === step.to ? step : { ...step, to, text: step.text.replace(step.to, () => to) };
+}
+
 /** A stop's name as a rider reads it: "M St NW+31 St NW" is "M St NW & 31 St NW"; a bus bay goes ("Friendship Heights, Bay C"). An older API joins them with a plus. */
 export function stopName(name: string): string {
   return name.replace(/^the stop at /, "").replace(/\s*[+,]\s*Bay\b.*$/i, "").replace(/\s*\+\s*/g, " & ");
@@ -326,7 +336,7 @@ export function transitMarkers(plan: TransitPlan | null): TransitMarker[] {
     const badge = bus ? t("Bus") : (step.system ?? t("Train"));
     const sameName = !bus && lines.toLowerCase() === badge.toLowerCase();
     const named = bus ? t("Bus {lines}", { lines }) : sameName ? badge : `${badge}, ${lines}`;
-    out.push({ lon, lat, badge, label: step.to ? t("{named}, to {stop}", { named, stop: step.to }) : named });
+    out.push({ lon, lat, badge, label: step.to ? t("{named}, to {stop}", { named, stop: placed(step).to! }) : named });
   }
   return out;
 }
