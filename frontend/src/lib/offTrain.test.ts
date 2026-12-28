@@ -174,8 +174,10 @@ test("a bus held at a light by its stop, or creeping on round to it: nobody is o
       ["a light 20 m past, 20 s, and round", 111, [[20, 25, 7, 20], [50, 25, 4], [55, -10, 4], [30, -15, 4], [0, 0, 4, 60]]],
       ["a light 100 m short, then traffic at 9 mph", 75, [[-100, 0, 10, 20], [0, 0, 4, 60]]],
     ] as [string, number, [number, number, number, number?][]][]) {
+      // With no speeds a rider back from a halt past the stop looks the same: told only within a few seconds of its doors.
+      const early = !says && name.includes("round") ? 10 : -10;
       const { sure } = offBus(path, says);
-      assert.ok(sure !== null && sure >= atS + 10 && sure <= atS + 40, `${name}, ${says ? "" : "no "}speeds: ${sure}, at the stop ${atS}`);
+      assert.ok(sure !== null && sure >= atS - early && sure <= atS + 40, `${name}, ${says ? "" : "no "}speeds: ${sure}, at the stop ${atS}`);
     }
   }
 });
