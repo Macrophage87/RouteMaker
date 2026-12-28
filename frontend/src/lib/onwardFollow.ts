@@ -136,7 +136,7 @@ function strayStep(parts: readonly OnwardPart[], state: OnwardState, fix: RideFi
   const at = board?.boardedAt == null ? 0 : (board.guessed?.at ?? board.at);
   if (!off) return { stray: { on, off: { ...here, offM, name: part.leg.stops[at].name, far: !by(on) } }, missed: null };
   const farther = !off.far && offM - off.offM > off.accuracyM + here.accuracyM && by(off);
-  return { stray: state.stray, missed: farther ? { index: state.index, name: off.name, past: true } : null };
+  return { stray: farther ? { ...state.stray!, told: true } : state.stray, missed: farther ? { index: state.index, name: off.name, past: true } : null };
 }
 
 /** The speed from one good fix to another SPEED_OVER_MS or more on, less what the two may be out by; held till the next such. None over a gap longer than STALE_MS: part of it was the train. */
@@ -182,7 +182,7 @@ export function onwardStep(
   const { stray, missed: strayed } = strayStep(parts, next, fix);
   const missed = strayed ?? (next.clearSince !== null && laterStop(parts, next, fix) ? null : missedStop(parts, next, { ...fix, speedMs: fix.speedMs ?? next.pace?.ms ?? null }, wentBy));
   // Told of by such fixes, one back on the ride takes it back.
-  const back = !!state.stray?.off && !!stray && !stray.off;
+  const back = !!state.stray?.told && !!stray && !stray.off;
   next.stray = stray;
   // A rough fix that says nothing of it takes nothing back, but for one at the stop itself.
   if (!missed && !back && fix.accuracyM > POOR_FIX_M && !(state.missed && atMissed(parts, state.missed, fix))) return { ...out, state: next };

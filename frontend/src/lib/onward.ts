@@ -87,10 +87,11 @@ export interface MissedStop {
   past: boolean;
 }
 
-/** The last fix on the ride followed, and the first after it whose whole circle is off it; `far`: no train goes there in that time. */
+/** The last fix on the ride followed, and the first after it whose whole circle is off it; `far`: no train goes there in that time; `told`: a stop missed by them. */
 export interface Stray {
   on: { point: LonLat; accuracyM: number; at: number };
   off?: { point: LonLat; accuracyM: number; at: number; offM: number; name: string; far: boolean };
+  told?: boolean;
 }
 
 export interface OnwardState {
