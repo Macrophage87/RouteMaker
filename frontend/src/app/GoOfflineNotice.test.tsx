@@ -1,4 +1,4 @@
-// Go with no signal (lib/offlinePlan.ts): the Offline route line sits above the route it describes, where the rider
+// Go with no signal (lib/offlinePlan.ts): the Fallback route line sits above the route it describes, where the rider
 // reads it first, and once only; any other notice stays under the ride types.
 import { test } from "node:test";
 import assert from "node:assert/strict";
@@ -22,7 +22,7 @@ async function sheet(noticeFirst: boolean, notice: string) {
   );
 }
 
-test("the Offline route line is shown once, before the route", async () => {
+test("the Fallback route line is shown once, before the route", async () => {
   const screen = await sheet(true, OFFLINE_ROUTE_SAID);
   const text = screen.text();
   assert.equal(text.split(OFFLINE_ROUTE_SAID).length - 1, 1, "said once");

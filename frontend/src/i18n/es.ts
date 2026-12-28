@@ -196,7 +196,7 @@ export const ES: Readonly<Record<string, string>> = {
   "Join from here": "Unirse desde aquí",
   "Back on the planned route.": "De vuelta en la ruta planeada.",
   "No route found ahead. Make a U-turn.": "No se encontró una ruta hacia adelante. Dé la vuelta en U.",
-  "No signal: the planned route is still shown.": "Sin señal: se sigue mostrando la ruta planeada.",
+  "No connection: the planned route is still shown.": "Sin conexión: se sigue mostrando la ruta planeada.",
   "A rough way back to your route, found offline.": "Se encontró sin conexión un camino aproximado de vuelta a su ruta.",
   "No new route found. The planned route is still shown.": "No se encontró una ruta nueva. Se sigue mostrando la ruta planeada.",
   "No new route found. Go back to the planned route.": "No se encontró una ruta nueva. Regrese a la ruta planeada.",
@@ -2916,8 +2916,8 @@ export const ES: Readonly<Record<string, string>> = {
   "Route planning is down right now.": "La planificación de rutas no funciona ahora mismo.",
   "Some ride types are not working right now.": "Algunos tipos de recorrido no funcionan ahora mismo.",
   "Place search is down right now.": "La búsqueda de lugares no funciona ahora mismo.",
-  // Settings' map for no signal (off-grid riding, v0.27.0).
-  "Map for no signal": "Mapa para sin señal",
+  // Settings' fallback map (off-grid riding, v0.27.0).
+  "Fallback map": "Mapa de respaldo",
   "Downloading…": "Descargando…",
   "Kept on this phone.": "Guardado en este teléfono.",
   "Could not download it. Try again with a signal.": "No se pudo descargar. Inténtelo de nuevo con señal.",
@@ -3015,7 +3015,7 @@ export const ES: Readonly<Record<string, string>> = {
   "Check it fits your bike.": "Comprueba que tu bici quepa.",
   "It may be too narrow for your bike.": "Puede ser demasiado estrecho para su bici.",
   "Barrier: {name}": "Barrera: {name}",
-  // Settings > Riding's maps for no signal, the popout (2026-11-15; needs a native check).
+  // Settings > Riding's fallback maps, the popout (2026-11-15; needs a native check).
   "Manage": "Administrar",
   "None on this phone": "Nada en este teléfono",
   "On this phone": "En este teléfono",
@@ -3035,7 +3035,7 @@ export const ES: Readonly<Record<string, string>> = {
   "Shenandoah Valley": "Valle de Shenandoah",
   "Western Maryland and West Virginia": "Oeste de Maryland y Virginia Occidental",
   "Greater Pittsburgh": "Gran Pittsburgh",
-  // Map for no signal's larger areas (2026-12-20; needs a native check).
+  // Fallback maps' larger areas (2026-12-20; needs a native check).
   "Washington and Northern Virginia": "Washington y el norte de Virginia",
   "Baltimore and Southern Maryland": "Baltimore y el sur de Maryland",
   "Frederick to Cumberland": "De Frederick a Cumberland",
@@ -3174,7 +3174,7 @@ export const ES: Readonly<Record<string, string>> = {
   "Press Update route first: the route shown is from before your change.": "Pulse primero Actualizar ruta: la ruta que se muestra es de antes de su cambio.",
   "Others ride this exact route with you leading.": "Los demás recorren esta misma ruta y usted va al frente.",
   "Sends the link and starts your ride.": "Envía el enlace e inicia su recorrido.",
-  "Offline route, planned on this phone. It does not know closures or traffic lights.": "Ruta sin conexión, planificada en este teléfono. No conoce cierres ni semáforos.",
+  "Fallback route, planned on this phone without closures or traffic lights.": "Ruta de respaldo, planificada en este teléfono. No conoce cierres ni semáforos.",
   // ---- Ride weather (WeatherSheet.tsx, WeatherLead.tsx, lib/rideWeather.ts, lib/weatherCard.ts) ----
   "here": "aquí",
   "Ride weather": "Clima del recorrido",
@@ -3402,8 +3402,8 @@ export const ES: Readonly<Record<string, string>> = {
   "Calmer route found.": "Se encontró una ruta más tranquila.",
   "Use it": "Usarla",
   "Calmer route shown.": "Se muestra la ruta más tranquila.",
-  // Go and Plan's notice that a kept map for no signal is out of date (RegionPackNotice.tsx; needs a native check).
-  "Map for no signal is out of date": "El mapa para sin señal está desactualizado",
+  // Go and Plan's notice that a kept fallback map is out of date (RegionPackNotice.tsx; needs a native check).
+  "Fallback map is out of date": "El mapa de respaldo está desactualizado",
   "Update ({size})": "Actualizar ({size})",
   // A trail's painted blaze beside its name in the directions, named for screen readers (BlazeChip.tsx).
   "Red blaze": "Marca roja",
@@ -3646,7 +3646,7 @@ export const ES: Readonly<Record<string, string>> = {
   "Your own e-bike, so hills matter less. Only stations a bike can get into. Scheduled times; live WMATA if leaving now.": "Su propia bici eléctrica: las cuestas pesan menos. Solo estaciones donde puede entrar una bici. Horarios programados; WMATA en vivo si sale ahora.",
   "E-bikes only, from dock to dock. Bikes or walks the whole way if quicker. Scheduled times; live WMATA if leaving now.": "Solo bicis eléctricas, de estación a estación. En bici o a pie todo el camino si es más rápido. Horarios programados; WMATA en vivo si sale ahora.",
   "Bikeshare e-bike + 🚶🚆🚌": "Bici eléctrica compartida + 🚶🚆🚌",
-  // Maps for no signal made of squares, a planned route's own among them (2026-12-25; needs a native check).
+  // Fallback maps made of squares, a planned route's own among them (2026-12-25; needs a native check).
   "All areas": "Todas las zonas",
   "Tap where you ride.": "Toque donde va en bici.",
   "Tap again for {name}.": "Toque otra vez para {name}.",
@@ -3655,7 +3655,7 @@ export const ES: Readonly<Record<string, string>> = {
   "{size} more": "{size} más",
   "Already on this phone": "Ya está en este teléfono",
   "Long routes": "Rutas largas",
-  "Map for no signal along this route: {size}": "Mapa para sin señal a lo largo de esta ruta: {size}",
+  "Fallback map along this route: {size}": "Mapa de respaldo a lo largo de esta ruta: {size}",
   "Add": "Agregar",
   "Washington": "Washington",
   "Delmarva and the Beaches": "Delmarva y las playas",
@@ -3670,14 +3670,14 @@ export const ES: Readonly<Record<string, string>> = {
   "US Bike Route 76 across Virginia": "US Bike Route 76 a través de Virginia",
   "East Coast Greenway, North Carolina line to DC": "East Coast Greenway, del límite de Carolina del Norte a DC",
   "TransVirginia, DC to Damascus": "TransVirginia, de DC a Damascus",
-  // Maps for no signal along the rides planned (2026-12-25; needs a native check).
+  // Fallback maps along the rides planned (2026-12-25; needs a native check).
   "Along your rides": "A lo largo de sus recorridos",
   "Add maps for rides I plan": "Agregar mapas de los recorridos que planifico",
   "On Wi-Fi. Otherwise you are asked first.": "Con Wi-Fi. Si no, se le pregunta antes.",
   "This phone can't tell when it is on Wi-Fi, so you are asked first.": "Este teléfono no sabe cuándo está en Wi-Fi, así que se le pregunta antes.",
   "Keep up to": "Guardar hasta",
   "Download areas, long routes, or maps along your rides.": "Descargue zonas, rutas largas o mapas a lo largo de sus recorridos.",
-  "With no signal, they find the way back to your route and plan new ones.": "Sin señal, encuentran el camino de vuelta a su ruta y planifican otras nuevas.",
+  "When the network or our server fails, they find the way back to your route and plan new ones.": "Cuando falla la red o nuestro servidor, encuentran el camino de vuelta a su ruta y planifican otras nuevas.",
   "They update when the map does.": "Se actualizan cuando cambia el mapa.",
   // Layers' map views (lib/mapViews.ts, 2026-12-26).
   "Show on the map": "Mostrar en el mapa",

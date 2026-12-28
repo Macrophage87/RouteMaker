@@ -639,7 +639,7 @@ export function GoSheet({
   /** The ride type button (app/Sheets.tsx RideTypeButton), before there is a route; with one, the route holds them. */
   rides: ReactNode;
   notice: string | null;
-  /** The notice says what the route itself is (an Offline route planned on the phone): shown above it, not under the ride types. */
+  /** The notice says what the route itself is (a Fallback route planned on the phone): shown above it, not under the ride types. */
   noticeFirst?: boolean;
   /** The Route section, Go's variant, or null before there are points. */
   route: ReactNode;

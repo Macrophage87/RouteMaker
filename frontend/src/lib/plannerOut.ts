@@ -1,8 +1,8 @@
 /**
  * When the phone stands in for the planner (Stephen, 2026-12-28: "Ensure the No Signal map is also acting as a failsafe
  * in the case of routers being out, a weak or conjested signal, port access issues (can happen on public wifi) and the
- * like"): not only when a request fails at once, but when the planner answers that it is down, when a network in
- * between answers for it, and when nothing answers at all. The map for no signal then plans (lib/offlinePlan.ts), finds
+ * like"; and "in urban areas ... there's so many people on phones that nothing goes through"): not only when a request fails at once, but when the planner answers that it is down, when a network in
+ * between answers for it, and when nothing answers at all. The fallback map then plans (lib/offlinePlan.ts), finds
  * the way back in a ride (lib/offlineWayBack.ts) and searches (lib/offlineSearch.ts), as with no signal.
  */
 import type { ErrorKind, RouteError } from "./api.ts";
@@ -18,9 +18,12 @@ export const plannerOut = (error: Pick<RouteError, "kind" | "noAutoResend" | "qu
 /** A planner that says it is busy is waited out this long before the phone stands in, or MAX_WAITS resends (our defaults, unmeasured). */
 export const BUSY_PATIENCE_MS = 20_000;
 
-/** How long a request goes unanswered before the planner is checked, and how long that check waits (our defaults, unmeasured). */
-export const SLOW_MS = 6_000;
-export const REACH_TIMEOUT_MS = 5_000;
+/**
+ * How long a request goes unanswered before each check of the server, and how long that check waits: short, so a crowded
+ * network, where a small check gets through only now and then, is soon noticed (our defaults, unmeasured).
+ */
+export const SLOW_MS = 5_000;
+export const REACH_TIMEOUT_MS = 3_000;
 
 /**
  * Whether our server answers now (GET /healthz, never cached by the app's worker, one `SELECT 1` on the server). Its own
@@ -45,15 +48,15 @@ export const OUT = Symbol("out");
 /**
  * `ask`'s answer, or OUT once it is slow and the server does not answer a small check either (a stalled connection fails
  * only after minutes). A slow answer from a server that is there, such as a long calm plan, is waited for, checked
- * again at twice the gap each time. `ask` itself goes on: a caller with nothing to stand in can still wait for it.
+ * again after each gap. `ask` itself goes on: a late answer is still good, and all there is with nothing to stand in.
  */
 export async function answerOrOut<T>(ask: Promise<T>, reachable: () => Promise<boolean> = plannerReachable, slowMs: number = SLOW_MS): Promise<T | typeof OUT> {
   const answered = ask.then((value) => ({ value }));
   // Left unread where OUT is given.
   answered.catch(() => undefined);
-  for (let gap = slowMs; ; gap *= 2) {
+  for (;;) {
     let timer: ReturnType<typeof setTimeout> | undefined;
-    const slow = new Promise<null>((resolve) => (timer = setTimeout(() => resolve(null), gap)));
+    const slow = new Promise<null>((resolve) => (timer = setTimeout(() => resolve(null), slowMs)));
     const first = await Promise.race([answered, slow]).finally(() => clearTimeout(timer));
     if (first) return first.value;
     const checked = await Promise.race([answered, reachable()]);

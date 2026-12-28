@@ -1,4 +1,4 @@
-// Go with no signal (lib/offlinePlan.ts): a new route planned on the phone over a kept map for no signal.
+// Go with no signal (lib/offlinePlan.ts): a new route planned on the phone over a kept fallback map.
 // Synthetic networks only, never a ride.
 import { test, beforeEach } from "node:test";
 import assert from "node:assert/strict";
@@ -202,7 +202,7 @@ test("the planner is called back only when /healthz answers, and never throws", 
 });
 
 test("the line says it is the phone's route, and rougher, whatever put the planner out of reach", () => {
-  assert.match(OFFLINE_ROUTE_SAID, /^Offline route/);
+  assert.match(OFFLINE_ROUTE_SAID, /^Fallback route/);
   assert.doesNotMatch(OFFLINE_ROUTE_SAID, /signal/);
 });
 
@@ -270,8 +270,9 @@ test("the planner is asked again quietly: less and less often while it answers b
   // The planner working, even to refuse the plan: its word is taken.
   answer = error("no-route", 422);
   window.dispatchEvent(new Event("online"));
-  await wait(10);
-  assert.equal(backs, 1);
+  window.dispatchEvent(new Event("online"));
+  await wait(30);
+  assert.equal(backs, 1, "asked once, however often the signal comes and goes");
   await wait(60);
   assert.ok(backs >= 2, "checked on, should the plan asked for again fail");
   stop();

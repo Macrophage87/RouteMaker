@@ -181,7 +181,7 @@ export const CATALOG: Readonly<Record<string, string>> = {
   "Join from here": "Buradan katıl",
   "Back on the planned route.": "Planlanan rotaya geri döndünüz.",
   "No route found ahead. Make a U-turn.": "İleride rota bulunamadı. U dönüşü yapın.",
-  "No signal: the planned route is still shown.": "Sinyal yok: planlanan rota gösterilmeye devam ediyor.",
+  "No connection: the planned route is still shown.": "Bağlantı yok: planlanan rota gösterilmeye devam ediyor.",
   "A rough way back to your route, found offline.": "Rotanıza dönmek için yaklaşık bir yol çevrimdışı bulundu.",
   "No new route found. The planned route is still shown.": "Yeni rota bulunamadı. Planlanan rota gösterilmeye devam ediyor.",
   "No new route found. Go back to the planned route.": "Yeni rota bulunamadı. Planlanan rotaya geri dönün.",
@@ -2301,8 +2301,8 @@ export const CATALOG: Readonly<Record<string, string>> = {
   "Route planning is down right now.": "Rota planlama şu anda çalışmıyor.",
   "Some ride types are not working right now.": "Bazı sürüş türleri şu anda çalışmıyor.",
   "Place search is down right now.": "Yer arama şu anda çalışmıyor.",
-  // Settings' map for no signal (off-grid riding, v0.27.0).
-  "Map for no signal": "Çekmeyen yerler için harita",
+  // Settings' fallback map (off-grid riding, v0.27.0).
+  "Fallback map": "Yedek harita",
   "Downloading…": "İndiriliyor…",
   "Kept on this phone.": "Bu telefonda tutuluyor.",
   "Could not download it. Try again with a signal.": "İndirilemedi. Sinyal varken yeniden deneyin.",
@@ -2337,7 +2337,7 @@ export const CATALOG: Readonly<Record<string, string>> = {
   "from a record": "kayda göre",
   "estimated": "tahmini",
   "About {label}": "{label} hakkında",
-  // Settings > Riding's maps for no signal, the popout (2026-11-15; needs a native check).
+  // Settings > Riding's fallback maps, the popout (2026-11-15; needs a native check).
   "Manage": "Yönet",
   "None on this phone": "Bu telefonda hiçbiri yok",
   "On this phone": "Bu telefonda",
@@ -2357,7 +2357,7 @@ export const CATALOG: Readonly<Record<string, string>> = {
   "Shenandoah Valley": "Shenandoah Vadisi",
   "Western Maryland and West Virginia": "Batı Maryland ve Batı Virginia",
   "Greater Pittsburgh": "Büyük Pittsburgh",
-  // Map for no signal's larger areas (2026-12-20; needs a native check).
+  // Fallback maps' larger areas (2026-12-20; needs a native check).
   "Washington and Northern Virginia": "Washington ve Kuzey Virginia",
   "Baltimore and Southern Maryland": "Baltimore ve Güney Maryland",
   "Frederick to Cumberland": "Frederick'ten Cumberland'e",
@@ -2484,7 +2484,7 @@ export const CATALOG: Readonly<Record<string, string>> = {
   "Send link": "Bağlantı gönder",
   "The new route is still being planned. Try again once it shows.": "Yeni rota hâlâ planlanıyor. Göründüğünde yeniden deneyin.",
   "Press Update route first: the route shown is from before your change.": "Önce «Rotayı güncelle»ye basın: gösterilen rota değişikliğinizden önceki rotadır.",
-  "Offline route, planned on this phone. It does not know closures or traffic lights.": "Çevrimdışı rota, bu telefonda planlandı. Kapanan yolları ve trafik ışıklarını bilmez.",
+  "Fallback route, planned on this phone without closures or traffic lights.": "Yedek rota, bu telefonda planlandı. Kapanan yolları ve trafik ışıklarını bilmez.",
   // ---- Ride weather (WeatherSheet.tsx, WeatherLead.tsx, lib/rideWeather.ts, lib/weatherCard.ts) ----
   "here": "burada",
   "{from} to {to}": "{from} - {to}",
@@ -2711,8 +2711,8 @@ export const CATALOG: Readonly<Record<string, string>> = {
   "Calmer route found.": "Daha sakin bir rota bulundu.",
   "Use it": "Kullan",
   "Calmer route shown.": "Daha sakin rota gösteriliyor.",
-  // Go and Plan's notice that a kept map for no signal is out of date (RegionPackNotice.tsx; needs a native check).
-  "Map for no signal is out of date": "Çekmeyen yerler için harita eski",
+  // Go and Plan's notice that a kept fallback map is out of date (RegionPackNotice.tsx; needs a native check).
+  "Fallback map is out of date": "Yedek harita eski",
   "Update ({size})": "Güncelle ({size})",
   // What to do at rails or cobblestones ahead, after their name (lib/navigate.ts hazardWords); as the server words it.
   "Bumpy, and slippery when wet.": "Sarsıntılı ve ıslakken kaygan.",
@@ -2981,7 +2981,7 @@ export const CATALOG: Readonly<Record<string, string>> = {
   "Your own e-bike, so hills matter less. Only stations a bike can get into. Scheduled times; live WMATA if leaving now.": "Kendi elektrikli bisikletiniz, yokuşlar daha az önemli. Yalnızca bisikletin girebildiği istasyonlar. Tarifeli saatler; şimdi çıkıyorsanız canlı WMATA.",
   "E-bikes only, from dock to dock. Bikes or walks the whole way if quicker. Scheduled times; live WMATA if leaving now.": "Yalnızca elektrikli bisikletler, istasyondan istasyona. Daha hızlıysa tüm yol bisikletle veya yürüyerek. Tarifeli saatler; şimdi çıkıyorsanız canlı WMATA.",
   "Bikeshare e-bike + 🚶🚆🚌": "Paylaşımlı elektrikli bisiklet + 🚶🚆🚌",
-  // Maps for no signal made of squares, a planned route's own among them (2026-12-25; needs a native check).
+  // Fallback maps made of squares, a planned route's own among them (2026-12-25; needs a native check).
   "All areas": "Tüm bölgeler",
   "Tap where you ride.": "Bisiklete bindiğiniz yere dokunun.",
   "Tap again for {name}.": "{name} için tekrar dokunun.",
@@ -2990,7 +2990,7 @@ export const CATALOG: Readonly<Record<string, string>> = {
   "{size} more": "{size} daha",
   "Already on this phone": "Zaten bu telefonda",
   "Long routes": "Uzun rotalar",
-  "Map for no signal along this route: {size}": "Bu rota boyunca çekmeyen yerler için harita: {size}",
+  "Fallback map along this route: {size}": "Bu rota boyunca yedek harita: {size}",
   "Add": "Ekle",
   "Washington": "Washington",
   "Delmarva and the Beaches": "Delmarva ve plajlar",
@@ -3005,14 +3005,14 @@ export const CATALOG: Readonly<Record<string, string>> = {
   "US Bike Route 76 across Virginia": "Virginia boyunca US Bike Route 76",
   "East Coast Greenway, North Carolina line to DC": "East Coast Greenway, Kuzey Karolina sınırından DC'ye",
   "TransVirginia, DC to Damascus": "TransVirginia, DC'den Damascus'a",
-  // Maps for no signal along the rides planned (2026-12-25; needs a native check).
+  // Fallback maps along the rides planned (2026-12-25; needs a native check).
   "Along your rides": "Sürüşleriniz boyunca",
   "Add maps for rides I plan": "Planladığım sürüşlerin haritalarını ekle",
   "On Wi-Fi. Otherwise you are asked first.": "Wi-Fi'da. Değilse önce size sorulur.",
   "This phone can't tell when it is on Wi-Fi, so you are asked first.": "Bu telefon ne zaman Wi-Fi'da olduğunu bilemez, bu yüzden önce size sorulur.",
   "Keep up to": "En fazla sakla",
   "Download areas, long routes, or maps along your rides.": "Bölgeleri, uzun rotaları veya sürüşleriniz boyunca haritaları indirin.",
-  "With no signal, they find the way back to your route and plan new ones.": "Çekmeyen yerlerde rotanıza dönüş yolunu bulur ve yeni rotalar planlar.",
+  "When the network or our server fails, they find the way back to your route and plan new ones.": "Ağ veya sunucumuz çalışmadığında rotanıza dönüş yolunu bulur ve yeni rotalar planlar.",
   "They update when the map does.": "Harita güncellenince onlar da güncellenir.",
   // Layers' map views (lib/mapViews.ts, 2026-12-26).
   "Show on the map": "Haritada göster",

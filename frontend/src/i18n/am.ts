@@ -181,7 +181,7 @@ export const CATALOG: Readonly<Record<string, string>> = {
   "Join from here": "ከዚህ ተቀላቀል",
   "Back on the planned route.": "ወደ ታቀደው መንገድ ተመልሰዋል።",
   "No route found ahead. Make a U-turn.": "ከፊት መንገድ አልተገኘም። ዞረው ይመለሱ።",
-  "No signal: the planned route is still shown.": "ምልክት የለም፦ የታቀደው መንገድ አሁንም ይታያል።",
+  "No connection: the planned route is still shown.": "ግንኙነት የለም፦ የታቀደው መንገድ አሁንም ይታያል።",
   "A rough way back to your route, found offline.": "ወደ መንገድዎ የሚመልስ ግምታዊ መንገድ ያለ ኢንተርኔት ተገኝቷል።",
   "No new route found. The planned route is still shown.": "አዲስ መንገድ አልተገኘም። የታቀደው መንገድ አሁንም ይታያል።",
   "No new route found. Go back to the planned route.": "አዲስ መንገድ አልተገኘም። ወደ ታቀደው መንገድ ይመለሱ።",
@@ -2301,8 +2301,8 @@ export const CATALOG: Readonly<Record<string, string>> = {
   "Route planning is down right now.": "የመንገድ ዕቅድ አሁን አይሰራም።",
   "Some ride types are not working right now.": "አንዳንድ የጉዞ ዓይነቶች አሁን አይሰሩም።",
   "Place search is down right now.": "የቦታ ፍለጋ አሁን አይሰራም።",
-  // Settings' map for no signal (off-grid riding, v0.27.0).
-  "Map for no signal": "ምልክት ለሌለበት ካርታ",
+  // Settings' fallback map (off-grid riding, v0.27.0).
+  "Fallback map": "መጠባበቂያ ካርታ",
   "Downloading…": "በማውረድ ላይ…",
   "Kept on this phone.": "በዚህ ስልክ ላይ ተቀምጧል።",
   "Could not download it. Try again with a signal.": "ማውረድ አልተቻለም። ምልክት ሲኖር እንደገና ይሞክሩ።",
@@ -2337,7 +2337,7 @@ export const CATALOG: Readonly<Record<string, string>> = {
   "from a record": "ከመዝገብ",
   "estimated": "ግምታዊ",
   "About {label}": "ስለ {label}",
-  // Settings > Riding's maps for no signal, the popout (2026-11-15; needs a native check).
+  // Settings > Riding's fallback maps, the popout (2026-11-15; needs a native check).
   "Manage": "አስተዳድር",
   "None on this phone": "በዚህ ስልክ ላይ ምንም የለም",
   "On this phone": "በዚህ ስልክ ላይ",
@@ -2357,7 +2357,7 @@ export const CATALOG: Readonly<Record<string, string>> = {
   "Shenandoah Valley": "የሸናንዶዋ ሸለቆ",
   "Western Maryland and West Virginia": "ምዕራብ ሜሪላንድ እና ዌስት ቨርጂኒያ",
   "Greater Pittsburgh": "ታላቁ ፒትስበርግ",
-  // Map for no signal's larger areas (2026-12-20; needs a native check).
+  // Fallback maps' larger areas (2026-12-20; needs a native check).
   "Washington and Northern Virginia": "ዋሽንግተን እና ሰሜን ቨርጂኒያ",
   "Baltimore and Southern Maryland": "ባልቲሞር እና ደቡብ ሜሪላንድ",
   "Frederick to Cumberland": "ከፍሬድሪክ እስከ ካምበርላንድ",
@@ -2484,7 +2484,7 @@ export const CATALOG: Readonly<Record<string, string>> = {
   "Send link": "ሊንክ ላክ",
   "The new route is still being planned. Try again once it shows.": "አዲሱ መንገድ ገና እየታቀደ ነው። ሲታይ እንደገና ይሞክሩ።",
   "Press Update route first: the route shown is from before your change.": "መጀመሪያ «መንገዱን አዘምን» ይጫኑ፦ የሚታየው መንገድ ከለውጥዎ በፊት ያለው ነው።",
-  "Offline route, planned on this phone. It does not know closures or traffic lights.": "ከመስመር ውጭ መንገድ፣ በዚህ ስልክ የታቀደ። የተዘጉ መንገዶችን ወይም የትራፊክ መብራቶችን አያውቅም።",
+  "Fallback route, planned on this phone without closures or traffic lights.": "መጠባበቂያ መንገድ፣ በዚህ ስልክ የታቀደ። የተዘጉ መንገዶችን ወይም የትራፊክ መብራቶችን አያውቅም።",
   // ---- Ride weather (WeatherSheet.tsx, WeatherLead.tsx, lib/rideWeather.ts, lib/weatherCard.ts) ----
   "here": "እዚህ",
   "{from} to {to}": "{from} እስከ {to}",
@@ -2711,8 +2711,8 @@ export const CATALOG: Readonly<Record<string, string>> = {
   "Calmer route found.": "የበለጠ ጸጥ ያለ መንገድ ተገኝቷል።",
   "Use it": "ተጠቀምበት",
   "Calmer route shown.": "የበለጠ ጸጥ ያለው መንገድ ታይቷል።",
-  // Go and Plan's notice that a kept map for no signal is out of date (RegionPackNotice.tsx; needs a native check).
-  "Map for no signal is out of date": "ምልክት ለሌለበት ካርታ ጊዜው አልፎበታል",
+  // Go and Plan's notice that a kept fallback map is out of date (RegionPackNotice.tsx; needs a native check).
+  "Fallback map is out of date": "መጠባበቂያ ካርታው ጊዜው አልፎበታል",
   "Update ({size})": "አዘምን ({size})",
   // What to do at rails or cobblestones ahead, after their name (lib/navigate.ts hazardWords); as the server words it.
   "Bumpy, and slippery when wet.": "ያንገጫግጫል፣ ሲረጥብም ያንሸራትታል።",
@@ -2981,7 +2981,7 @@ export const CATALOG: Readonly<Record<string, string>> = {
   "Your own e-bike, so hills matter less. Only stations a bike can get into. Scheduled times; live WMATA if leaving now.": "የራስዎ ኤሌክትሪክ ብስክሌት፣ ስለዚህ ዳገቶች ያን ያህል አያስጨንቁም። ብስክሌት ሊገባባቸው የሚችሉ ጣቢያዎች ብቻ። የመርሐ ግብር ጊዜዎች፤ አሁን ከተነሱ የWMATA ቀጥታ ጊዜዎች።",
   "E-bikes only, from dock to dock. Bikes or walks the whole way if quicker. Scheduled times; live WMATA if leaving now.": "ኤሌክትሪክ ብስክሌቶች ብቻ፣ ከጣቢያ ወደ ጣቢያ። ፈጣን ከሆነ ሙሉውን መንገድ በብስክሌት ወይም በእግር። የመርሐ ግብር ጊዜዎች፤ አሁን ከተነሱ የWMATA ቀጥታ ጊዜዎች።",
   "Bikeshare e-bike + 🚶🚆🚌": "የጋራ ኤሌክትሪክ ብስክሌት + 🚶🚆🚌",
-  // Maps for no signal made of squares, a planned route's own among them (2026-12-25; needs a native check).
+  // Fallback maps made of squares, a planned route's own among them (2026-12-25; needs a native check).
   "All areas": "ሁሉም አካባቢዎች",
   "Tap where you ride.": "የሚጋልቡበትን ቦታ ይንኩ።",
   "Tap again for {name}.": "ለ{name} እንደገና ይንኩ።",
@@ -2990,7 +2990,7 @@ export const CATALOG: Readonly<Record<string, string>> = {
   "{size} more": "{size} ተጨማሪ",
   "Already on this phone": "አስቀድሞ በዚህ ስልክ ላይ አለ",
   "Long routes": "ረጅም መንገዶች",
-  "Map for no signal along this route: {size}": "በዚህ መንገድ ላይ ምልክት ለሌለበት ካርታ፦ {size}",
+  "Fallback map along this route: {size}": "በዚህ መንገድ ላይ መጠባበቂያ ካርታ፦ {size}",
   "Add": "አክል",
   "Washington": "ዋሽንግተን",
   "Delmarva and the Beaches": "ዴልማርቫ እና የባህር ዳርቻዎቹ",
@@ -3005,14 +3005,14 @@ export const CATALOG: Readonly<Record<string, string>> = {
   "US Bike Route 76 across Virginia": "US Bike Route 76 በቨርጂኒያ በኩል",
   "East Coast Greenway, North Carolina line to DC": "East Coast Greenway፣ ከኖርዝ ካሮላይና ድንበር እስከ DC",
   "TransVirginia, DC to Damascus": "TransVirginia፣ ከDC እስከ Damascus",
-  // Maps for no signal along the rides planned (2026-12-25; needs a native check).
+  // Fallback maps along the rides planned (2026-12-25; needs a native check).
   "Along your rides": "በጉዞዎችዎ መንገድ ላይ",
   "Add maps for rides I plan": "ላቀድኳቸው ጉዞዎች ካርታዎችን አክል",
   "On Wi-Fi. Otherwise you are asked first.": "በWi-Fi ላይ። ካልሆነ መጀመሪያ ይጠየቃሉ።",
   "This phone can't tell when it is on Wi-Fi, so you are asked first.": "ይህ ስልክ በWi-Fi ላይ መሆኑን ማወቅ አይችልም፣ ስለዚህ መጀመሪያ ይጠየቃሉ።",
   "Keep up to": "እስከዚህ ድረስ አስቀምጥ",
   "Download areas, long routes, or maps along your rides.": "አካባቢዎችን፣ ረጅም መንገዶችን ወይም በጉዞዎችዎ መንገድ ላይ ያሉ ካርታዎችን ያውርዱ።",
-  "With no signal, they find the way back to your route and plan new ones.": "ምልክት በሌለበት ጊዜ ወደ መንገድዎ የሚመለሱበትን መንገድ ያገኛሉ እና አዲስ መንገዶችን ያቅዳሉ።",
+  "When the network or our server fails, they find the way back to your route and plan new ones.": "ኔትወርኩ ወይም አገልጋያችን ሲቋረጥ ወደ መንገድዎ የሚመለሱበትን መንገድ ያገኛሉ እና አዲስ መንገዶችን ያቅዳሉ።",
   "They update when the map does.": "ካርታው ሲዘምን እነሱም ይዘምናሉ።",
   // Layers' map views (lib/mapViews.ts, 2026-12-26).
   "Show on the map": "በካርታው ላይ አሳይ",

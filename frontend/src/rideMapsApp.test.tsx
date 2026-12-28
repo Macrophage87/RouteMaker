@@ -1,4 +1,4 @@
-/** The maps for no signal along planned rides, turned on, in the whole App: a route left on screen, started or saved has its own. */
+/** The fallback maps along planned rides, turned on, in the whole App: a route left on screen, started or saved has its own. */
 import "./testSupport/browserStorage.ts";
 import { test } from "node:test";
 import assert from "node:assert/strict";
@@ -108,7 +108,7 @@ test("a route planned on the phone with no signal is not also called the last ro
         throw new TypeError("Failed to fetch");
       },
     });
-    await page.until(() => /Offline route, planned on this phone/.test(page.container.textContent!));
+    await page.until(() => /Fallback route, planned on this phone/.test(page.container.textContent!));
     assert.doesNotMatch(page.container.textContent!, /showing your last route/);
     await page.unmount();
   } finally {

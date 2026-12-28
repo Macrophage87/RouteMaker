@@ -181,7 +181,7 @@ export const CATALOG: Readonly<Record<string, string>> = {
   "Join from here": "Bergabung dari sini",
   "Back on the planned route.": "Kembali ke rute yang direncanakan.",
   "No route found ahead. Make a U-turn.": "Tidak ada rute di depan. Putar balik.",
-  "No signal: the planned route is still shown.": "Tidak ada sinyal: rute yang direncanakan tetap ditampilkan.",
+  "No connection: the planned route is still shown.": "Tidak ada koneksi: rute yang direncanakan tetap ditampilkan.",
   "A rough way back to your route, found offline.": "Jalan kembali perkiraan ke rute Anda ditemukan secara offline.",
   "No new route found. The planned route is still shown.": "Tidak ada rute baru. Rute yang direncanakan tetap ditampilkan.",
   "No new route found. Go back to the planned route.": "Tidak ada rute baru. Kembali ke rute yang direncanakan.",
@@ -2301,8 +2301,8 @@ export const CATALOG: Readonly<Record<string, string>> = {
   "Route planning is down right now.": "Perencanaan rute sedang tidak berfungsi.",
   "Some ride types are not working right now.": "Beberapa jenis perjalanan sedang tidak berfungsi.",
   "Place search is down right now.": "Pencarian tempat sedang tidak berfungsi.",
-  // Settings' map for no signal (off-grid riding, v0.27.0).
-  "Map for no signal": "Peta tanpa sinyal",
+  // Settings' fallback map (off-grid riding, v0.27.0).
+  "Fallback map": "Peta cadangan",
   "Downloading…": "Mengunduh…",
   "Kept on this phone.": "Disimpan di ponsel ini.",
   "Could not download it. Try again with a signal.": "Gagal mengunduh. Coba lagi saat ada sinyal.",
@@ -2337,7 +2337,7 @@ export const CATALOG: Readonly<Record<string, string>> = {
   "from a record": "dari catatan",
   "estimated": "perkiraan",
   "About {label}": "Tentang {label}",
-  // Settings > Riding's maps for no signal, the popout (2026-11-15; needs a native check).
+  // Settings > Riding's fallback maps, the popout (2026-11-15; needs a native check).
   "Manage": "Kelola",
   "None on this phone": "Tidak ada di ponsel ini",
   "On this phone": "Di ponsel ini",
@@ -2357,7 +2357,7 @@ export const CATALOG: Readonly<Record<string, string>> = {
   "Shenandoah Valley": "Lembah Shenandoah",
   "Western Maryland and West Virginia": "Maryland Barat dan West Virginia",
   "Greater Pittsburgh": "Pittsburgh Raya",
-  // Map for no signal's larger areas (2026-12-20; needs a native check).
+  // Fallback maps' larger areas (2026-12-20; needs a native check).
   "Washington and Northern Virginia": "Washington dan Virginia Utara",
   "Baltimore and Southern Maryland": "Baltimore dan Maryland Selatan",
   "Frederick to Cumberland": "Frederick sampai Cumberland",
@@ -2484,7 +2484,7 @@ export const CATALOG: Readonly<Record<string, string>> = {
   "Send link": "Kirim tautan",
   "The new route is still being planned. Try again once it shows.": "Rute baru masih direncanakan. Coba lagi setelah muncul.",
   "Press Update route first: the route shown is from before your change.": "Tekan «Perbarui rute» dulu: rute yang ditampilkan adalah rute sebelum perubahan Anda.",
-  "Offline route, planned on this phone. It does not know closures or traffic lights.": "Rute offline, direncanakan di ponsel ini. Rute ini tidak tahu penutupan jalan atau lampu lalu lintas.",
+  "Fallback route, planned on this phone without closures or traffic lights.": "Rute cadangan, direncanakan di ponsel ini. Rute ini tidak tahu penutupan jalan atau lampu lalu lintas.",
   // ---- Ride weather (WeatherSheet.tsx, WeatherLead.tsx, lib/rideWeather.ts, lib/weatherCard.ts) ----
   "here": "di sini",
   "{from} to {to}": "{from} sampai {to}",
@@ -2711,8 +2711,8 @@ export const CATALOG: Readonly<Record<string, string>> = {
   "Calmer route found.": "Ditemukan rute yang lebih tenang.",
   "Use it": "Gunakan",
   "Calmer route shown.": "Rute yang lebih tenang ditampilkan.",
-  // Go and Plan's notice that a kept map for no signal is out of date (RegionPackNotice.tsx; needs a native check).
-  "Map for no signal is out of date": "Peta tanpa sinyal sudah usang",
+  // Go and Plan's notice that a kept fallback map is out of date (RegionPackNotice.tsx; needs a native check).
+  "Fallback map is out of date": "Peta cadangan sudah usang",
   "Update ({size})": "Perbarui ({size})",
   // What to do at rails or cobblestones ahead, after their name (lib/navigate.ts hazardWords); as the server words it.
   "Bumpy, and slippery when wet.": "Bergelombang, dan licin saat basah.",
@@ -2981,7 +2981,7 @@ export const CATALOG: Readonly<Record<string, string>> = {
   "Your own e-bike, so hills matter less. Only stations a bike can get into. Scheduled times; live WMATA if leaving now.": "Sepeda listrik Anda sendiri, jadi tanjakan tidak terlalu berpengaruh. Hanya stasiun yang bisa dimasuki sepeda. Waktu sesuai jadwal; data langsung WMATA jika berangkat sekarang.",
   "E-bikes only, from dock to dock. Bikes or walks the whole way if quicker. Scheduled times; live WMATA if leaving now.": "Hanya sepeda listrik, dari dok ke dok. Bersepeda atau jalan kaki sepanjang jalan jika lebih cepat. Waktu sesuai jadwal; data langsung WMATA jika berangkat sekarang.",
   "Bikeshare e-bike + 🚶🚆🚌": "Sepeda listrik sewa + 🚶🚆🚌",
-  // Maps for no signal made of squares, a planned route's own among them (2026-12-25; needs a native check).
+  // Fallback maps made of squares, a planned route's own among them (2026-12-25; needs a native check).
   "All areas": "Semua area",
   "Tap where you ride.": "Ketuk tempat Anda bersepeda.",
   "Tap again for {name}.": "Ketuk lagi untuk {name}.",
@@ -2990,7 +2990,7 @@ export const CATALOG: Readonly<Record<string, string>> = {
   "{size} more": "{size} lagi",
   "Already on this phone": "Sudah ada di ponsel ini",
   "Long routes": "Rute panjang",
-  "Map for no signal along this route: {size}": "Peta tanpa sinyal di sepanjang rute ini: {size}",
+  "Fallback map along this route: {size}": "Peta cadangan di sepanjang rute ini: {size}",
   "Add": "Tambah",
   "Washington": "Washington",
   "Delmarva and the Beaches": "Delmarva dan pantai-pantainya",
@@ -3005,14 +3005,14 @@ export const CATALOG: Readonly<Record<string, string>> = {
   "US Bike Route 76 across Virginia": "US Bike Route 76 melintasi Virginia",
   "East Coast Greenway, North Carolina line to DC": "East Coast Greenway, dari batas Carolina Utara ke DC",
   "TransVirginia, DC to Damascus": "TransVirginia, dari DC ke Damascus",
-  // Maps for no signal along the rides planned (2026-12-25; needs a native check).
+  // Fallback maps along the rides planned (2026-12-25; needs a native check).
   "Along your rides": "Di sepanjang perjalanan Anda",
   "Add maps for rides I plan": "Tambah peta untuk perjalanan yang saya rencanakan",
   "On Wi-Fi. Otherwise you are asked first.": "Lewat Wi-Fi. Jika tidak, Anda ditanya dulu.",
   "This phone can't tell when it is on Wi-Fi, so you are asked first.": "Ponsel ini tidak tahu kapan memakai Wi-Fi, jadi Anda ditanya dulu.",
   "Keep up to": "Simpan hingga",
   "Download areas, long routes, or maps along your rides.": "Unduh area, rute panjang, atau peta di sepanjang perjalanan Anda.",
-  "With no signal, they find the way back to your route and plan new ones.": "Tanpa sinyal, peta ini menemukan jalan kembali ke rute Anda dan merencanakan rute baru.",
+  "When the network or our server fails, they find the way back to your route and plan new ones.": "Saat jaringan atau server kami bermasalah, peta ini menemukan jalan kembali ke rute Anda dan merencanakan rute baru.",
   "They update when the map does.": "Peta ini diperbarui saat petanya berubah.",
   // Layers' map views (lib/mapViews.ts, 2026-12-26).
   "Show on the map": "Tampilkan di peta",

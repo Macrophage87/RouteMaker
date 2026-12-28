@@ -181,7 +181,7 @@ export const CATALOG: Readonly<Record<string, string>> = {
   "Join from here": "Nhập từ đây",
   "Back on the planned route.": "Đã trở lại tuyến đường dự định.",
   "No route found ahead. Make a U-turn.": "Không tìm thấy tuyến đường phía trước. Quay đầu xe.",
-  "No signal: the planned route is still shown.": "Không có tín hiệu: tuyến đường dự định vẫn được hiển thị.",
+  "No connection: the planned route is still shown.": "Không có kết nối: tuyến đường dự định vẫn được hiển thị.",
   "A rough way back to your route, found offline.": "Đã tìm thấy ngoại tuyến một đường gần đúng để quay lại tuyến của bạn.",
   "No new route found. The planned route is still shown.": "Không tìm thấy tuyến đường mới. Tuyến đường dự định vẫn được hiển thị.",
   "No new route found. Go back to the planned route.": "Không tìm thấy tuyến đường mới. Hãy quay lại tuyến đường dự định.",
@@ -2301,8 +2301,8 @@ export const CATALOG: Readonly<Record<string, string>> = {
   "Route planning is down right now.": "Lập lộ trình hiện đang không hoạt động.",
   "Some ride types are not working right now.": "Một số kiểu chuyến đi hiện không hoạt động.",
   "Place search is down right now.": "Tìm địa điểm hiện đang không hoạt động.",
-  // Settings' map for no signal (off-grid riding, v0.27.0).
-  "Map for no signal": "Bản đồ khi không có sóng",
+  // Settings' fallback map (off-grid riding, v0.27.0).
+  "Fallback map": "Bản đồ dự phòng",
   "Downloading…": "Đang tải về…",
   "Kept on this phone.": "Đã lưu trên điện thoại này.",
   "Could not download it. Try again with a signal.": "Không tải về được. Hãy thử lại khi có sóng.",
@@ -2337,7 +2337,7 @@ export const CATALOG: Readonly<Record<string, string>> = {
   "from a record": "theo hồ sơ",
   "estimated": "ước tính",
   "About {label}": "Về {label}",
-  // Settings > Riding's maps for no signal, the popout (2026-11-15; needs a native check).
+  // Settings > Riding's fallback maps, the popout (2026-11-15; needs a native check).
   "Manage": "Quản lý",
   "None on this phone": "Không có gì trên điện thoại này",
   "On this phone": "Trên điện thoại này",
@@ -2357,7 +2357,7 @@ export const CATALOG: Readonly<Record<string, string>> = {
   "Shenandoah Valley": "Thung lũng Shenandoah",
   "Western Maryland and West Virginia": "Tây Maryland và Tây Virginia",
   "Greater Pittsburgh": "Vùng Pittsburgh",
-  // Map for no signal's larger areas (2026-12-20; needs a native check).
+  // Fallback maps' larger areas (2026-12-20; needs a native check).
   "Washington and Northern Virginia": "Washington và Bắc Virginia",
   "Baltimore and Southern Maryland": "Baltimore và Nam Maryland",
   "Frederick to Cumberland": "Từ Frederick đến Cumberland",
@@ -2484,7 +2484,7 @@ export const CATALOG: Readonly<Record<string, string>> = {
   "Send link": "Gửi liên kết",
   "The new route is still being planned. Try again once it shows.": "Tuyến đường mới vẫn đang được lập. Hãy thử lại khi nó hiện ra.",
   "Press Update route first: the route shown is from before your change.": "Hãy bấm «Cập nhật tuyến» trước: tuyến đang hiện là tuyến trước khi bạn thay đổi.",
-  "Offline route, planned on this phone. It does not know closures or traffic lights.": "Lộ trình ngoại tuyến, lập trên điện thoại này. Lộ trình không biết đường bị chặn hay đèn giao thông.",
+  "Fallback route, planned on this phone without closures or traffic lights.": "Lộ trình dự phòng, lập trên điện thoại này. Lộ trình không biết đường bị chặn hay đèn giao thông.",
   // ---- Ride weather (WeatherSheet.tsx, WeatherLead.tsx, lib/rideWeather.ts, lib/weatherCard.ts) ----
   "here": "ở đây",
   "{from} to {to}": "từ {from} đến {to}",
@@ -2711,8 +2711,8 @@ export const CATALOG: Readonly<Record<string, string>> = {
   "Calmer route found.": "Đã tìm thấy lộ trình êm hơn.",
   "Use it": "Dùng",
   "Calmer route shown.": "Đang hiển thị lộ trình êm hơn.",
-  // Go and Plan's notice that a kept map for no signal is out of date (RegionPackNotice.tsx; needs a native check).
-  "Map for no signal is out of date": "Bản đồ khi không có sóng đã cũ",
+  // Go and Plan's notice that a kept fallback map is out of date (RegionPackNotice.tsx; needs a native check).
+  "Fallback map is out of date": "Bản đồ dự phòng đã cũ",
   "Update ({size})": "Cập nhật ({size})",
   // What to do at rails or cobblestones ahead, after their name (lib/navigate.ts hazardWords); as the server words it.
   "Bumpy, and slippery when wet.": "Xóc, và trơn khi ướt.",
@@ -2981,7 +2981,7 @@ export const CATALOG: Readonly<Record<string, string>> = {
   "Your own e-bike, so hills matter less. Only stations a bike can get into. Scheduled times; live WMATA if leaving now.": "Xe đạp điện của chính bạn, nên dốc ít quan trọng hơn. Chỉ dùng ga mà xe đạp vào được. Giờ theo lịch; giờ trực tiếp của WMATA nếu đi ngay.",
   "E-bikes only, from dock to dock. Bikes or walks the whole way if quicker. Scheduled times; live WMATA if leaving now.": "Chỉ xe đạp điện, từ trạm đến trạm. Đạp hoặc đi bộ cả quãng nếu nhanh hơn. Giờ theo lịch; giờ trực tiếp của WMATA nếu đi ngay.",
   "Bikeshare e-bike + 🚶🚆🚌": "Xe đạp điện chia sẻ + 🚶🚆🚌",
-  // Maps for no signal made of squares, a planned route's own among them (2026-12-25; needs a native check).
+  // Fallback maps made of squares, a planned route's own among them (2026-12-25; needs a native check).
   "All areas": "Tất cả khu vực",
   "Tap where you ride.": "Chạm vào nơi bạn đạp xe.",
   "Tap again for {name}.": "Chạm lần nữa để chọn {name}.",
@@ -2990,7 +2990,7 @@ export const CATALOG: Readonly<Record<string, string>> = {
   "{size} more": "Thêm {size}",
   "Already on this phone": "Đã có trên điện thoại này",
   "Long routes": "Tuyến đường dài",
-  "Map for no signal along this route: {size}": "Bản đồ khi không có sóng dọc tuyến này: {size}",
+  "Fallback map along this route: {size}": "Bản đồ dự phòng dọc tuyến này: {size}",
   "Add": "Thêm",
   "Washington": "Washington",
   "Delmarva and the Beaches": "Delmarva và các bãi biển",
@@ -3005,14 +3005,14 @@ export const CATALOG: Readonly<Record<string, string>> = {
   "US Bike Route 76 across Virginia": "US Bike Route 76 qua Virginia",
   "East Coast Greenway, North Carolina line to DC": "East Coast Greenway, từ ranh giới Bắc Carolina đến DC",
   "TransVirginia, DC to Damascus": "TransVirginia, từ DC đến Damascus",
-  // Maps for no signal along the rides planned (2026-12-25; needs a native check).
+  // Fallback maps along the rides planned (2026-12-25; needs a native check).
   "Along your rides": "Dọc các chuyến đi của bạn",
   "Add maps for rides I plan": "Thêm bản đồ cho chuyến đi tôi lập",
   "On Wi-Fi. Otherwise you are asked first.": "Khi có Wi-Fi. Nếu không, sẽ hỏi bạn trước.",
   "This phone can't tell when it is on Wi-Fi, so you are asked first.": "Điện thoại này không biết khi nào đang dùng Wi-Fi, nên sẽ hỏi bạn trước.",
   "Keep up to": "Giữ tối đa",
   "Download areas, long routes, or maps along your rides.": "Tải khu vực, tuyến đường dài hoặc bản đồ dọc các chuyến đi của bạn.",
-  "With no signal, they find the way back to your route and plan new ones.": "Khi không có sóng, chúng tìm đường trở lại tuyến của bạn và lập tuyến mới.",
+  "When the network or our server fails, they find the way back to your route and plan new ones.": "Khi mạng hoặc máy chủ của chúng tôi gặp sự cố, chúng tìm đường trở lại tuyến của bạn và lập tuyến mới.",
   "They update when the map does.": "Chúng cập nhật khi bản đồ thay đổi.",
   // Layers' map views (lib/mapViews.ts, 2026-12-26).
   "Show on the map": "Hiện trên bản đồ",

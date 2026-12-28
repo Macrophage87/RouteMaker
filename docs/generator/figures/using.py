@@ -480,14 +480,14 @@ USE_SETTINGS = """<figure id="fig-use-settings" class="has-narrow">
 <div class="fig-scroll fig-wide" tabindex="0" role="group" aria-label="Diagram, scrolls sideways on a narrow screen">
 <svg viewBox="0 0 760 148" role="img" aria-labelledby="fig-use-settings-t fig-use-settings-d" focusable="false" style="min-width:547px">
 <title id="fig-use-settings-t">Settings&#x27; three tabs</title>
-<desc id="fig-use-settings-d">Settings has three tabs. Riding: My Go (Home and the ride type Go opens in), the voice cues, rider and bike weight, Map for no signal and avoiding stairs on walks. Display: the language, units, colors and high contrast, map sign pictures and screen reader detail. Account: signing in and out, AI assistants, Garmin and Wahoo, installing the app, About and Send feedback.</desc>
+<desc id="fig-use-settings-d">Settings has three tabs. Riding: My Go (Home and the ride type Go opens in), the voice cues, rider and bike weight, Fallback map and avoiding stairs on walks. Display: the language, units, colors and high contrast, map sign pictures and screen reader detail. Account: signing in and out, AI assistants, Garmin and Wahoo, installing the app, About and Send feedback.</desc>
 <defs><marker id="ah-use-settings" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path class="ah" d="M0,0 L10,5 L0,10 z"/></marker></defs>
 <rect class="bxa" x="10" y="10" width="240" height="128" rx="6"/>
 <text class="tb" x="130.0" y="38.5" text-anchor="middle">Riding</text>
 <text class="ts" x="130.0" y="54.5" text-anchor="middle">My Go: Home, first ride type</text>
 <text class="ts" x="130.0" y="70.5" text-anchor="middle">voice cues</text>
 <text class="ts" x="130.0" y="86.5" text-anchor="middle">rider and bike weight</text>
-<text class="ts" x="130.0" y="102.5" text-anchor="middle">Map for no signal</text>
+<text class="ts" x="130.0" y="102.5" text-anchor="middle">Fallback map</text>
 <text class="ts" x="130.0" y="118.5" text-anchor="middle">avoid stairs on walks</text>
 <rect class="bx" x="260" y="10" width="240" height="128" rx="6"/>
 <text class="tb" x="380.0" y="38.5" text-anchor="middle">Display</text>
@@ -508,14 +508,14 @@ USE_SETTINGS = """<figure id="fig-use-settings" class="has-narrow">
 <div class="fig-narrow">
 <svg viewBox="0 0 320 444" role="img" aria-labelledby="fig-use-settings-n-t fig-use-settings-n-d" focusable="false">
 <title id="fig-use-settings-n-t">Settings&#x27; three tabs</title>
-<desc id="fig-use-settings-n-d">Settings has three tabs. Riding: My Go (Home and the ride type Go opens in), the voice cues, rider and bike weight, Map for no signal and avoiding stairs on walks. Display: the language, units, colors and high contrast, map sign pictures and screen reader detail. Account: signing in and out, AI assistants, Garmin and Wahoo, installing the app, About and Send feedback.</desc>
+<desc id="fig-use-settings-n-d">Settings has three tabs. Riding: My Go (Home and the ride type Go opens in), the voice cues, rider and bike weight, Fallback map and avoiding stairs on walks. Display: the language, units, colors and high contrast, map sign pictures and screen reader detail. Account: signing in and out, AI assistants, Garmin and Wahoo, installing the app, About and Send feedback.</desc>
 <defs><marker id="ah-use-settings-n" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path class="ah" d="M0,0 L10,5 L0,10 z"/></marker></defs>
 <rect class="bxa" x="10" y="6" width="300" height="138" rx="6"/>
 <text class="tb" x="160.0" y="30.5" text-anchor="middle">Riding</text>
 <text class="ts" x="160.0" y="50.5" text-anchor="middle">My Go: Home, first ride type</text>
 <text class="ts" x="160.0" y="70.5" text-anchor="middle">voice cues</text>
 <text class="ts" x="160.0" y="90.5" text-anchor="middle">rider and bike weight</text>
-<text class="ts" x="160.0" y="110.5" text-anchor="middle">Map for no signal</text>
+<text class="ts" x="160.0" y="110.5" text-anchor="middle">Fallback map</text>
 <text class="ts" x="160.0" y="130.5" text-anchor="middle">avoid stairs on walks</text>
 <rect class="bx" x="10" y="152" width="300" height="138" rx="6"/>
 <text class="tb" x="160.0" y="176.5" text-anchor="middle">Display</text>

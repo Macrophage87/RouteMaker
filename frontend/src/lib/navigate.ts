@@ -3215,7 +3215,7 @@ export function arrivedShown(place: string | null | undefined): string {
  * route found ahead, make a U Turn. It could also be a mapping error, so just leave it up and don't keep annoying the user").
  */
 export const REPLAN_NO_AHEAD = t("No route found ahead. Make a U-turn.");
-export const REPLAN_NO_SIGNAL = t("No signal: the planned route is still shown.");
+export const REPLAN_NO_SIGNAL = t("No connection: the planned route is still shown.");
 export const REPLAN_FAILED = t("No new route found. The planned route is still shown.");
 /** No new route to the end, but one back to the planned route (lib/rejoin.ts), which goes on from there. */
 export const REPLAN_REJOIN = t("No new route found. Go back to the planned route.");

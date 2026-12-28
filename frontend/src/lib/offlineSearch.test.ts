@@ -12,7 +12,7 @@ import { ACCOUNT_COPY_KEY, DEVICE_KEY } from "./myGo.ts";
 import { FAVORITES_COPY_KEY } from "./favoritePlaces.ts";
 import { RECENT_PLACES_KEY } from "./recentPlaces.ts";
 import { downloadPack, fetchPackList, type PackStore } from "./regionPack.ts";
-import { GeoGate, searchSender } from "./geocode.ts";
+import { GeoGate, fetchPlaces, searchSender } from "./geocode.ts";
 import { OUT } from "./plannerOut.ts";
 
 const items = new Map<string, string>();
@@ -164,4 +164,10 @@ test("with no signal the search box finds saved places first, then the kept map'
   // Nothing found offline: the failure as before.
   const none = searchSender(new GeoGate(), () => undefined, unreachable, async () => []);
   assert.deepEqual(await none("zzz"), { ok: false, status: 0 });
+});
+
+test("a firewall's own page for a search counts as the server not reached, our own refusal does not", async () => {
+  const ask = (answer: Response) => fetchPlaces("/api/geocode?q=k", async () => answer);
+  assert.deepEqual(await ask(new Response("<html>Blocked</html>", { status: 403 })), { ok: false, status: 0 });
+  assert.deepEqual(await ask(new Response('{"error":"x"}', { status: 400 })), { ok: false, status: 400 });
 });

@@ -1,4 +1,4 @@
-/** Go with the map for no signal kept on the phone, as a failsafe (lib/plannerOut.ts): each way the planner can be out, and back. */
+/** Go with the fallback map kept on the phone, as a failsafe (lib/plannerOut.ts): each way the planner can be out, and back. */
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { gzipSync } from "node:zlib";
@@ -17,7 +17,7 @@ const later = (request: { result?: unknown; onsuccess?: () => void }) => (setImm
 const db = { transaction: () => ({ objectStore: () => ({ get: () => later({ result: bytes }), put: () => later({}), getAll: () => later({ result: [] }), getAllKeys: () => later({ result: [] }) }) }), close: () => {}, objectStoreNames: { contains: () => true } };
 Object.defineProperty(globalThis, "indexedDB", { configurable: true, value: { open: () => later({ result: db }) } });
 
-const OFFLINE = /Offline route, planned on this phone\. It does not know closures or traffic lights\./;
+const OFFLINE = /Fallback route, planned on this phone without closures or traffic lights\./;
 /** Whether the line is on the page, not only the last one said (the app's live region keeps that). */
 const offlineShown = (p: Page) => [...p.container.querySelectorAll("*")].some((el) => !el.children.length && !el.parentElement?.matches(".app") && OFFLINE.test(el.textContent ?? ""));
 const page = (status: number) => () => new Response("<html>Sign in</html>", { status });
@@ -82,4 +82,15 @@ test("the planner's own route comes back only once it plans again, quietly till 
   now.route = ok;
   await back();
   await page.until(() => page.all("button", "Start ride")[0] && !offlineShown(page));
+});
+
+test("a crowded network: the phone's route once a check does not get through, and the planner's, come late, replaces it unasked", async () => {
+  let checks = 0;
+  const late = () => new Promise((resolve) => setTimeout(() => resolve(plannedRoute([[-77.4, 38.8], [-77.3, 38.85]])), 14_000));
+  const { page } = await go(late, () => (++checks === 1 ? healthy() : lost()));
+  await page.wait(5500);
+  assert.ok(!offlineShown(page), "one check got through");
+  await page.until(() => offlineShown(page));
+  await page.until(() => page.all("button", "Start ride")[0] && !offlineShown(page));
+  assert.equal(routes(page), 1);
 });

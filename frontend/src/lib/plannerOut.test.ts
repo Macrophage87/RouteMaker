@@ -31,16 +31,21 @@ test("out: no connection, our routers or server down, and a page that is not the
 test("not out: the planner looked and said no, asked to slow down, or a long ride ran out of time or waits its turn", async () => {
   for (const [status, body] of [[404, { detail: "No route joins these points on this preset." }], [422, {}], [400, { detail: "Bad" }], [409, { code: "confirm_long" }], [429, {}], [503, { code: "long_ride_timed_out" }], [503, { code: "long_queued" }]] as const)
     assert.equal(plannerOut(await errorOf(() => json(status, body))), false, `${status} ${JSON.stringify(body)}`);
+  assert.equal(plannerOut(await errorOf(() => page(401))), false, "signed out");
 });
 
 test("a stalled request is given up on only once the server does not answer a small check either", async () => {
   const never = new Promise<string>(() => {});
   assert.equal(await answerOrOut(never, async () => false, 5), OUT);
-  // There, only slow (a long calm plan): waited for, checked less and less often.
+  // There, only slow (a long calm plan): waited for, checked again and again.
   let checks = 0;
   const slow = new Promise<string>((resolve) => setTimeout(() => resolve("route"), 120));
   assert.equal(await answerOrOut(slow, async () => (checks++, true), 5), "route");
-  assert.ok(checks >= 2 && checks <= 5, `${checks}`);
+  assert.ok(checks >= 2, `${checks}`);
+  // A crowded network: small checks get through until one does not.
+  checks = 0;
+  assert.equal(await answerOrOut(never, async () => ++checks < 3, 5), OUT);
+  assert.equal(checks, 3);
   // Answered during the check: the answer. In good time: no check at all.
   assert.equal(await answerOrOut(new Promise((resolve) => setTimeout(() => resolve("late"), 15)), () => new Promise((resolve) => setTimeout(() => resolve(false), 60)), 5), "late");
   assert.equal(await answerOrOut(Promise.resolve("now"), async () => assert.fail("checked")), "now");

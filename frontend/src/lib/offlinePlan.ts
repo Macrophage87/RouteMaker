@@ -1,7 +1,7 @@
 /**
- * Go with no signal, or with the planner out (lib/plannerOut.ts) (Stephen, 2026-12-03, the brainstorm's item 7: "Definitely like 7"): with a map for no signal kept
+ * Go with no signal, or with the planner out (lib/plannerOut.ts) (Stephen, 2026-12-03, the brainstorm's item 7: "Definitely like 7"): with a fallback map kept
  * on the phone (lib/regionPack.ts), a new route is planned on the phone when the planner cannot be reached, over the
- * kept maps' road network (lib/offlineRouter.ts offlineRoute), and shown as an "Offline route". It is never offered
+ * kept maps' road network (lib/offlineRouter.ts offlineRoute), and shown as a "Fallback route". It is never offered
  * while the planner answers: the phone's router has no junction prices, signal waits, turn prices or closures, so it is
  * rougher than the server's. Go asks the server again, quietly, once there is a signal, and the server's route replaces
  * it; a ride on it is planned again on the server as the signal comes back (RideMode's rough way back).
@@ -24,15 +24,17 @@ import { indexedDbStore, keptPacks, type PackStore } from "./regionPack.ts";
 import type { StressMetres } from "./stressBar.ts";
 
 /** The one line Go shows with a route planned on the phone. */
-export const OFFLINE_ROUTE_SAID = t("Offline route, planned on this phone. It does not know closures or traffic lights.");
+export const OFFLINE_ROUTE_SAID = t("Fallback route, planned on this phone without closures or traffic lights.");
 
 /**
- * While an offline route is shown, the planner is asked again this often, and when the phone says it is back online;
+ * While a fallback route is shown, the planner is asked again this often, and when the phone says it is back online;
  * twice as long after each time our server answered but could not plan, up to OFFLINE_RECHECK_MOST_MS, so a planner in
  * trouble is not pressed (our defaults, unmeasured).
  */
 export const OFFLINE_RECHECK_MS = 60_000;
 export const OFFLINE_RECHECK_MOST_MS = 300_000;
+/** A signal that comes and goes says "online" each time: the planner is asked at most this often (our default, unmeasured). */
+export const ONLINE_GAP_MS = 5_000;
 
 /**
  * Whether a plan can be planned on the phone: a bike of the rider's own (not on foot, a run, a share bike or transit,
@@ -102,7 +104,7 @@ export function offlineRouteResponse(paths: OfflinePath[], preset: PresetId): Ro
 }
 
 /**
- * The plan's route found on the phone, over the kept maps for no signal that hold it (lib/openPacks.ts
+ * The plan's route found on the phone, over the kept fallback maps that hold it (lib/openPacks.ts
  * groundsForPlan); null where the plan is not one the phone plans (offlinePlannable), no kept maps hold it, they cannot
  * be opened, or a leg finds no way. Never throws.
  */
@@ -157,32 +159,34 @@ export const forgetOfflinePlan = releaseOfflinePack;
 
 /**
  * While the phone's route is shown: the plan asked for again quietly (`ask`) once our server answers, every
- * OFFLINE_RECHECK_MS and as the phone says it is back online, and `back` called when the planner plans or refuses it: our
- * server answering does not say that routing works. Returns what stops it.
+ * OFFLINE_RECHECK_MS and as the phone says it is back online, and `back` given its answer when the planner plans or
+ * refuses it: our server answering does not say that routing works. Returns what stops it.
  */
-export function watchPlanner(ask: () => Promise<RouteResult | null>, back: () => void, reachable: () => Promise<boolean> = plannerReachable, everyMs: number = OFFLINE_RECHECK_MS): () => void {
+export function watchPlanner(ask: () => Promise<RouteResult | null>, back: (answer: RouteResult) => void, reachable: () => Promise<boolean> = plannerReachable, everyMs: number = OFFLINE_RECHECK_MS): () => void {
   let live = true;
   let checking = false;
   let gap = everyMs;
   let timer: ReturnType<typeof setTimeout> | undefined;
-  const again = () => {
+  let askedAt = -Infinity;
+  const again = (inMs = gap) => {
     clearTimeout(timer);
-    if (live) timer = setTimeout(() => void check(), gap);
+    if (live) timer = setTimeout(() => void check(), inMs);
   };
   const check = async () => {
     if (checking) return;
     checking = true;
     const there = navigator.onLine !== false && (await reachable());
+    if (there) askedAt = Date.now();
     const answer = there && live ? await ask().catch(() => null) : null;
     checking = false;
     if (!live) return;
     if (answer && (answer.ok || !(unanswered(answer.error) || plannerOut(answer.error)))) {
       gap = everyMs;
-      back();
+      back(answer);
     } else if (there) gap = Math.min(gap * 2, OFFLINE_RECHECK_MOST_MS);
     again();
   };
-  const onOnline = () => void check();
+  const onOnline = () => again(Math.max(0, askedAt + Math.min(ONLINE_GAP_MS, everyMs) - Date.now()));
   window.addEventListener("online", onOnline);
   again();
   return () => {

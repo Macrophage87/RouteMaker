@@ -4560,7 +4560,7 @@ Bridge, Romney) and Maryland (Point Lookout) bring no roads in. The outline is c
 boxes less the home box: the clip's polygons must not overlap. No extract is added: the
 home area downloads Virginia's already. `COVERAGE_JOINED` is a classification checkpoint
 setting, so the first build with it starts fresh. With it on, the maps for no
-signal that need its squares are offered ("Maps for no signal").
+signal that need its squares are offered ("Fallback maps").
 `install_reference_data.py` (urban areas, setting) and `fetch_basemap.sh`,
 `import_photon.sh` and `refresh_places.py` are run with the same `RM_COVERAGE_AREAS`.
 Contour lines follow the same `RM_COVERAGE_AREAS` (`scripts/build_contours.py` reads each joined
@@ -12901,7 +12901,7 @@ the signal returns, the server plans it again.
 - Privacy: the request carries the route's line only; nothing about the rider is logged or
   kept, and the phone keeps the network in memory for the ride only.
 
-### Maps for no signal (v0.52.0; region packs from v0.27.0)
+### Fallback maps ("Map for no signal" until v0.54.0)
 
 The optional download beside each ride's mile-wide network. Since v0.52.0 the whole network is cut
 into **squares** of a quarter degree (`SQUARE_DEG`: about 17 miles tall and 13 wide at Washington)
@@ -12995,7 +12995,7 @@ until that deployment's next map.
    corridor has holes.
 
 - **On the phone** (`frontend/src/lib/regionPack.ts`, `RegionPackSetting.tsx`,
-  `RegionPackDialog.tsx`, `RegionPackMap.tsx`): Settings > Riding, "Map for no signal", one line
+  `RegionPackDialog.tsx`, `RegionPackMap.tsx`): Settings > Riding, "Fallback map", one line
   saying what is on the phone and Manage, which opens a popout whose map is the picker (the owner,
   2026-12-25: "See what you can do to make the UI for selecting these intuitive"). It opens with the
   area round the rider's spot picked: outlined, its size and its one button (Download, Update or
@@ -13031,7 +13031,7 @@ until that deployment's next map.
   rebuilt), and the packs standing for an old one, are downloaded by themselves on Wi-Fi or
   ethernet, or on a computer whose browser does not say (`packUpdateWay`). On mobile data, a
   data saver, or a phone that does not say (an iPhone: Safari has no `navigator.connection`),
-  only the list is fetched, and Go and Plan's first screen says "Map for no signal is out of
+  only the list is fetched, and Go and Plan's first screen says "Fallback map is out of
   date" with Update (its size) and Close (`RegionPackNotice.tsx`; never in a ride). Close
   hides it until the next build id; a check that only asked is not counted, so Wi-Fi then
   updates at once, and the list is asked again at most hourly. **After deploying
@@ -13040,8 +13040,8 @@ until that deployment's next map.
   area until the next map swap; on beta the packs come with the next shipped map. A
   pack kept by v0.27.0 (one only, under the key `pack`) is still read, until it is replaced
   or deleted.
-- **In a ride**: when a re-plan fails for no signal, the way back is looked for first on the
-  ride's own mile-wide network, then, only if that finds none, on the kept maps for no signal: the
+- **In a ride**: when a re-plan fails for no signal or the planner is out (`lib/plannerOut.ts`), the way back is looked for first on the
+  ride's own mile-wide network, then, only if that finds none, on the kept fallback maps: the
   squares within 10 miles of the rider and the route ahead, whichever maps they came from (within
   5 where those are over 35 MB, then the nearest up to it), or a whole pack kept from before (by
   the areas last listed; else the only one kept). Where they give no way, more of the kept squares

@@ -181,7 +181,7 @@ export const CATALOG: Readonly<Record<string, string>> = {
   "Join from here": "เข้าจากตรงนี้",
   "Back on the planned route.": "กลับมาบนเส้นทางที่วางแผนไว้แล้ว",
   "No route found ahead. Make a U-turn.": "ไม่พบเส้นทางข้างหน้า กลับรถ",
-  "No signal: the planned route is still shown.": "ไม่มีสัญญาณ ยังแสดงเส้นทางที่วางแผนไว้",
+  "No connection: the planned route is still shown.": "ไม่มีการเชื่อมต่อ ยังแสดงเส้นทางที่วางแผนไว้",
   "A rough way back to your route, found offline.": "พบทางกลับสู่เส้นทางของคุณแบบคร่าว ๆ แบบออฟไลน์",
   "No new route found. The planned route is still shown.": "ไม่พบเส้นทางใหม่ ยังแสดงเส้นทางที่วางแผนไว้",
   "No new route found. Go back to the planned route.": "ไม่พบเส้นทางใหม่ กลับไปยังเส้นทางที่วางแผนไว้",
@@ -2301,8 +2301,8 @@ export const CATALOG: Readonly<Record<string, string>> = {
   "Route planning is down right now.": "การวางแผนเส้นทางใช้ไม่ได้ในขณะนี้",
   "Some ride types are not working right now.": "การปั่นบางประเภทใช้ไม่ได้ในขณะนี้",
   "Place search is down right now.": "การค้นหาสถานที่ใช้ไม่ได้ในขณะนี้",
-  // Settings' map for no signal (off-grid riding, v0.27.0).
-  "Map for no signal": "แผนที่สำหรับตอนไม่มีสัญญาณ",
+  // Settings' fallback map (off-grid riding, v0.27.0).
+  "Fallback map": "แผนที่สำรอง",
   "Downloading…": "กำลังดาวน์โหลด…",
   "Kept on this phone.": "เก็บไว้ในโทรศัพท์เครื่องนี้แล้ว",
   "Could not download it. Try again with a signal.": "ดาวน์โหลดไม่ได้ ลองอีกครั้งเมื่อมีสัญญาณ",
@@ -2337,7 +2337,7 @@ export const CATALOG: Readonly<Record<string, string>> = {
   "from a record": "จากบันทึก",
   "estimated": "ประมาณการ",
   "About {label}": "เกี่ยวกับ {label}",
-  // Settings > Riding's maps for no signal, the popout (2026-11-15; needs a native check).
+  // Settings > Riding's fallback maps, the popout (2026-11-15; needs a native check).
   "Manage": "จัดการ",
   "None on this phone": "ไม่มีในโทรศัพท์นี้",
   "On this phone": "อยู่ในโทรศัพท์นี้",
@@ -2357,7 +2357,7 @@ export const CATALOG: Readonly<Record<string, string>> = {
   "Shenandoah Valley": "หุบเขาเชนันโดอาห์",
   "Western Maryland and West Virginia": "แมริแลนด์ตะวันตกและเวสต์เวอร์จิเนีย",
   "Greater Pittsburgh": "พิตต์สเบิร์กและปริมณฑล",
-  // Map for no signal's larger areas (2026-12-20; needs a native check).
+  // Fallback maps' larger areas (2026-12-20; needs a native check).
   "Washington and Northern Virginia": "วอชิงตันและเวอร์จิเนียตอนเหนือ",
   "Baltimore and Southern Maryland": "บัลติมอร์และแมริแลนด์ตอนใต้",
   "Frederick to Cumberland": "เฟรเดอริกถึงคัมเบอร์แลนด์",
@@ -2484,7 +2484,7 @@ export const CATALOG: Readonly<Record<string, string>> = {
   "Send link": "ส่งลิงก์",
   "The new route is still being planned. Try again once it shows.": "ยังวางแผนเส้นทางใหม่อยู่ ลองอีกครั้งเมื่อเส้นทางแสดงขึ้น",
   "Press Update route first: the route shown is from before your change.": "กด «อัปเดตเส้นทาง» ก่อน เส้นทางที่แสดงเป็นของก่อนที่คุณจะเปลี่ยน",
-  "Offline route, planned on this phone. It does not know closures or traffic lights.": "เส้นทางออฟไลน์ วางแผนบนโทรศัพท์เครื่องนี้ ไม่รู้เรื่องถนนปิดหรือไฟจราจร",
+  "Fallback route, planned on this phone without closures or traffic lights.": "เส้นทางสำรอง วางแผนบนโทรศัพท์เครื่องนี้ ไม่รู้เรื่องถนนปิดหรือไฟจราจร",
   // ---- Ride weather (WeatherSheet.tsx, WeatherLead.tsx, lib/rideWeather.ts, lib/weatherCard.ts) ----
   "here": "ที่นี่",
   "{from} to {to}": "{from} ถึง {to}",
@@ -2711,8 +2711,8 @@ export const CATALOG: Readonly<Record<string, string>> = {
   "Calmer route found.": "พบเส้นทางที่สงบกว่า",
   "Use it": "ใช้เส้นทางนี้",
   "Calmer route shown.": "แสดงเส้นทางที่สงบกว่าแล้ว",
-  // Go and Plan's notice that a kept map for no signal is out of date (RegionPackNotice.tsx; needs a native check).
-  "Map for no signal is out of date": "แผนที่สำหรับตอนไม่มีสัญญาณล้าสมัยแล้ว",
+  // Go and Plan's notice that a kept fallback map is out of date (RegionPackNotice.tsx; needs a native check).
+  "Fallback map is out of date": "แผนที่สำรองล้าสมัยแล้ว",
   "Update ({size})": "อัปเดต ({size})",
   // What to do at rails or cobblestones ahead, after their name (lib/navigate.ts hazardWords); as the server words it.
   "Bumpy, and slippery when wet.": "ขรุขระ และลื่นเมื่อเปียก",
@@ -2981,7 +2981,7 @@ export const CATALOG: Readonly<Record<string, string>> = {
   "Your own e-bike, so hills matter less. Only stations a bike can get into. Scheduled times; live WMATA if leaving now.": "จักรยานไฟฟ้าของคุณเอง เนินจึงสำคัญน้อยลง เฉพาะสถานีที่จักรยานเข้าได้ เวลาตามตาราง ใช้เวลาสดของ WMATA ถ้าออกตอนนี้",
   "E-bikes only, from dock to dock. Bikes or walks the whole way if quicker. Scheduled times; live WMATA if leaving now.": "เฉพาะจักรยานไฟฟ้า จากจุดจอดถึงจุดจอด ปั่นหรือเดินตลอดทางถ้าเร็วกว่า เวลาตามตาราง ใช้เวลาสดของ WMATA ถ้าออกตอนนี้",
   "Bikeshare e-bike + 🚶🚆🚌": "จักรยานไฟฟ้าสาธารณะ + 🚶🚆🚌",
-  // Maps for no signal made of squares, a planned route's own among them (2026-12-25; needs a native check).
+  // Fallback maps made of squares, a planned route's own among them (2026-12-25; needs a native check).
   "All areas": "ทุกพื้นที่",
   "Tap where you ride.": "แตะที่ที่คุณปั่น",
   "Tap again for {name}.": "แตะอีกครั้งเพื่อเลือก {name}",
@@ -2990,7 +2990,7 @@ export const CATALOG: Readonly<Record<string, string>> = {
   "{size} more": "อีก {size}",
   "Already on this phone": "มีอยู่ในโทรศัพท์นี้แล้ว",
   "Long routes": "เส้นทางระยะไกล",
-  "Map for no signal along this route: {size}": "แผนที่สำหรับตอนไม่มีสัญญาณตลอดเส้นทางนี้: {size}",
+  "Fallback map along this route: {size}": "แผนที่สำรองตลอดเส้นทางนี้: {size}",
   "Add": "เพิ่ม",
   "Washington": "วอชิงตัน",
   "Delmarva and the Beaches": "เดลมาร์วาและชายหาด",
@@ -3005,14 +3005,14 @@ export const CATALOG: Readonly<Record<string, string>> = {
   "US Bike Route 76 across Virginia": "US Bike Route 76 ข้ามเวอร์จิเนีย",
   "East Coast Greenway, North Carolina line to DC": "East Coast Greenway จากเขตแดนนอร์ทแคโรไลนาถึง DC",
   "TransVirginia, DC to Damascus": "TransVirginia จาก DC ถึง Damascus",
-  // Maps for no signal along the rides planned (2026-12-25; needs a native check).
+  // Fallback maps along the rides planned (2026-12-25; needs a native check).
   "Along your rides": "ตามเส้นทางปั่นของคุณ",
   "Add maps for rides I plan": "เพิ่มแผนที่สำหรับทริปที่ฉันวางแผน",
   "On Wi-Fi. Otherwise you are asked first.": "เมื่อใช้ Wi-Fi ไม่เช่นนั้นจะถามคุณก่อน",
   "This phone can't tell when it is on Wi-Fi, so you are asked first.": "โทรศัพท์นี้ไม่รู้ว่ากำลังใช้ Wi-Fi อยู่หรือไม่ จึงจะถามคุณก่อน",
   "Keep up to": "เก็บได้สูงสุด",
   "Download areas, long routes, or maps along your rides.": "ดาวน์โหลดพื้นที่ เส้นทางระยะไกล หรือแผนที่ตามเส้นทางปั่นของคุณ",
-  "With no signal, they find the way back to your route and plan new ones.": "เมื่อไม่มีสัญญาณ แผนที่จะหาทางกลับสู่เส้นทางของคุณและวางแผนเส้นทางใหม่",
+  "When the network or our server fails, they find the way back to your route and plan new ones.": "เมื่อเครือข่ายหรือเซิร์ฟเวอร์ของเราใช้ไม่ได้ แผนที่จะหาทางกลับสู่เส้นทางของคุณและวางแผนเส้นทางใหม่",
   "They update when the map does.": "แผนที่เหล่านี้อัปเดตเมื่อแผนที่เปลี่ยน",
   // Layers' map views (lib/mapViews.ts, 2026-12-26).
   "Show on the map": "แสดงบนแผนที่",

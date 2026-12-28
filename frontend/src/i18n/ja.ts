@@ -181,7 +181,7 @@ export const CATALOG: Readonly<Record<string, string>> = {
   "Join from here": "ここから合流",
   "Back on the planned route.": "予定のルートに戻りました。",
   "No route found ahead. Make a U-turn.": "この先にルートが見つかりません。Uターンします。",
-  "No signal: the planned route is still shown.": "信号なし：予定のルートを表示したままです。",
+  "No connection: the planned route is still shown.": "接続なし：予定のルートを表示したままです。",
   "A rough way back to your route, found offline.": "ルートへ戻るおおよその道をオフラインで見つけました。",
   "No new route found. The planned route is still shown.": "新しいルートは見つかりませんでした。予定のルートを表示したままです。",
   "No new route found. Go back to the planned route.": "新しいルートは見つかりませんでした。予定のルートへ戻ってください。",
@@ -2301,8 +2301,8 @@ export const CATALOG: Readonly<Record<string, string>> = {
   "Route planning is down right now.": "ルート計画は現在使えません。",
   "Some ride types are not working right now.": "一部のライドタイプは現在使えません。",
   "Place search is down right now.": "場所の検索は現在使えません。",
-  // Settings' map for no signal (off-grid riding, v0.27.0).
-  "Map for no signal": "圏外用の地図",
+  // Settings' fallback map (off-grid riding, v0.27.0).
+  "Fallback map": "予備の地図",
   "Downloading…": "ダウンロード中…",
   "Kept on this phone.": "このスマホに保存しました。",
   "Could not download it. Try again with a signal.": "ダウンロードできませんでした。電波のある所でもう一度お試しください。",
@@ -2337,7 +2337,7 @@ export const CATALOG: Readonly<Record<string, string>> = {
   "from a record": "記録による",
   "estimated": "推定",
   "About {label}": "{label}について",
-  // Settings > Riding's maps for no signal, the popout (2026-11-15; needs a native check).
+  // Settings > Riding's fallback maps, the popout (2026-11-15; needs a native check).
   "Manage": "管理",
   "None on this phone": "この端末にはありません",
   "On this phone": "この端末にあります",
@@ -2357,7 +2357,7 @@ export const CATALOG: Readonly<Record<string, string>> = {
   "Shenandoah Valley": "シェナンドー渓谷",
   "Western Maryland and West Virginia": "メリーランド州西部とウェストバージニア州",
   "Greater Pittsburgh": "ピッツバーグ都市圏",
-  // Map for no signal's larger areas (2026-12-20; needs a native check).
+  // Fallback maps' larger areas (2026-12-20; needs a native check).
   "Washington and Northern Virginia": "ワシントンと北バージニア",
   "Baltimore and Southern Maryland": "ボルチモアとメリーランド南部",
   "Frederick to Cumberland": "フレデリックからカンバーランドまで",
@@ -2484,7 +2484,7 @@ export const CATALOG: Readonly<Record<string, string>> = {
   "Send link": "リンクを送る",
   "The new route is still being planned. Try again once it shows.": "新しいルートはまだ計画中です。表示されてからもう一度お試しください。",
   "Press Update route first: the route shown is from before your change.": "先に「ルートを更新」を押してください。表示中のルートは変更前のものです。",
-  "Offline route, planned on this phone. It does not know closures or traffic lights.": "オフラインのルートです（この端末で作成）。通行止めや信号は考慮していません。",
+  "Fallback route, planned on this phone without closures or traffic lights.": "予備のルートです（この端末で作成）。通行止めや信号は考慮していません。",
   // ---- Ride weather (WeatherSheet.tsx, WeatherLead.tsx, lib/rideWeather.ts, lib/weatherCard.ts) ----
   "here": "ここ",
   "{from} to {to}": "{from}〜{to}",
@@ -2711,8 +2711,8 @@ export const CATALOG: Readonly<Record<string, string>> = {
   "Calmer route found.": "より穏やかなルートが見つかりました。",
   "Use it": "使う",
   "Calmer route shown.": "より穏やかなルートを表示しました。",
-  // Go and Plan's notice that a kept map for no signal is out of date (RegionPackNotice.tsx; needs a native check).
-  "Map for no signal is out of date": "圏外用の地図が古くなっています",
+  // Go and Plan's notice that a kept fallback map is out of date (RegionPackNotice.tsx; needs a native check).
+  "Fallback map is out of date": "予備の地図が古くなっています",
   "Update ({size})": "更新（{size}）",
   // What to do at rails or cobblestones ahead, after their name (lib/navigate.ts hazardWords); as the server words it.
   "Bumpy, and slippery when wet.": "でこぼこで、濡れると滑りやすい。",
@@ -2981,7 +2981,7 @@ export const CATALOG: Readonly<Record<string, string>> = {
   "Your own e-bike, so hills matter less. Only stations a bike can get into. Scheduled times; live WMATA if leaving now.": "自分の電動自転車なので坂はあまり影響しません。自転車で入れる駅だけ。時刻表の時刻、今出発ならWMATAのリアルタイム。",
   "E-bikes only, from dock to dock. Bikes or walks the whole way if quicker. Scheduled times; live WMATA if leaving now.": "電動自転車のみ、ドックからドックまで。速ければ全行程を自転車か徒歩で。時刻表の時刻、今出発ならWMATAのリアルタイム。",
   "Bikeshare e-bike + 🚶🚆🚌": "電動シェアサイクル + 🚶🚆🚌",
-  // Maps for no signal made of squares, a planned route's own among them (2026-12-25; needs a native check).
+  // Fallback maps made of squares, a planned route's own among them (2026-12-25; needs a native check).
   "All areas": "すべてのエリア",
   "Tap where you ride.": "走る場所をタップしてください。",
   "Tap again for {name}.": "もう一度タップすると{name}。",
@@ -2990,7 +2990,7 @@ export const CATALOG: Readonly<Record<string, string>> = {
   "{size} more": "あと {size}",
   "Already on this phone": "すでにこの端末にあります",
   "Long routes": "長距離ルート",
-  "Map for no signal along this route: {size}": "このルート沿いの圏外用の地図: {size}",
+  "Fallback map along this route: {size}": "このルート沿いの予備の地図: {size}",
   "Add": "追加",
   "Washington": "ワシントン",
   "Delmarva and the Beaches": "デルマーバ半島とビーチ",
@@ -3005,14 +3005,14 @@ export const CATALOG: Readonly<Record<string, string>> = {
   "US Bike Route 76 across Virginia": "バージニアを横断する US Bike Route 76",
   "East Coast Greenway, North Carolina line to DC": "East Coast Greenway、ノースカロライナ州境から DC まで",
   "TransVirginia, DC to Damascus": "TransVirginia、DC から Damascus まで",
-  // Maps for no signal along the rides planned (2026-12-25; needs a native check).
+  // Fallback maps along the rides planned (2026-12-25; needs a native check).
   "Along your rides": "あなたのライド沿い",
   "Add maps for rides I plan": "計画したライドの地図を追加",
   "On Wi-Fi. Otherwise you are asked first.": "Wi-Fi でダウンロードします。それ以外では先に確認します。",
   "This phone can't tell when it is on Wi-Fi, so you are asked first.": "この端末は Wi-Fi 接続中かどうかを判別できないため、先に確認します。",
   "Keep up to": "保存する上限",
   "Download areas, long routes, or maps along your rides.": "エリア、長距離ルート、またはライド沿いの地図をダウンロードします。",
-  "With no signal, they find the way back to your route and plan new ones.": "圏外でも、ルートへの戻り道を見つけ、新しいルートを計画します。",
+  "When the network or our server fails, they find the way back to your route and plan new ones.": "通信やサーバーが使えないときに、ルートへの戻り道を見つけ、新しいルートを計画します。",
   "They update when the map does.": "地図が更新されると一緒に更新されます。",
   // Layers' map views (lib/mapViews.ts, 2026-12-26).
   "Show on the map": "地図に表示",

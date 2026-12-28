@@ -44,7 +44,7 @@ import { HoldTimer } from "./lib/holdTimer.ts";
 import { leftStretch, rejoinsFirst, startsWayBack, steadyPoint, toStartRoute, wayBackRoute, wayBackShown } from "./lib/rejoin.ts";
 import { fetchOfflineNetwork, offlineWayBackRoute, type OfflineNetwork } from "./lib/offlineWayBack.ts";
 import { ridePacks } from "./lib/openPacks.ts";
-import { OFFLINE_RECHECK_MS } from "./lib/offlinePlan.ts";
+import { OFFLINE_RECHECK_MOST_MS, OFFLINE_RECHECK_MS } from "./lib/offlinePlan.ts";
 import { OUT, answerOrOut, outKind, plannerReachable } from "./lib/plannerOut.ts";
 import {
   ON_DETOUR_SAID,
@@ -59,7 +59,7 @@ import {
   withClosed,
 } from "./lib/roadClosed.ts";
 import { MTB_DONE_FINDING, MTB_DONE_NAME, MTB_DONE_NO_PLACE, MTB_DONE_TEXT, mtbTrailAhead } from "./lib/mtbDone.ts";
-import { requestRoute, requestStations, unreached, type ErrorKind, type RouteResponse, type RouteResult } from "./lib/api.ts";
+import { askTwice, requestRoute, requestStations, unreached, type ErrorKind, type RouteResponse, type RouteResult } from "./lib/api.ts";
 import { VIA_MARKS, drawnLegs, plannedStopNumbers, stopNames, viaIndices, type RideStopMark } from "./lib/pointKinds.ts";
 import { PAGE_NOTES, type NoteIcon } from "./lib/routeNotes.ts";
 import {
@@ -536,6 +536,8 @@ export const HIDDEN_STOP_MS = 10 * 60_000;
 export const PAUSED_SAID = t("Ride paused in the background. Press Resume.");
 /** A re-plan that has not answered in this long is said as no signal (a hung connection); its answer still counts. */
 export const REPLAN_TIMEOUT_MS = 25_000;
+/** A planner busy for no longer than this is asked again before the phone finds its own way back (our default, unmeasured). */
+const BUSY_ASK_AGAIN_S = 5;
 /** How long a re-route waits for the stops' quickest order after a stop was jumped, then keeps the plan's. Our default, unmeasured. */
 export const ORDER_WAIT_MS = 8_000;
 /** No fix at all for this long from a rider who was moving: taken as weak GPS. Our default, unmeasured. */
@@ -876,7 +878,7 @@ function backSaid(model: RideModel, state: RideState): string {
 }
 
 /**
- * No signal for a re-plan, said with the way back to the planned line where there is one ("No signal: the planned
+ * No signal for a re-plan, said with the way back to the planned line where there is one ("No connection: the planned
  * route is still shown. The planned route is 400 feet to the northeast."), from what is on the phone: the rider is
  * not left with only the first half (backlog 2026-11-12, area 06 item 4a). The screen shows the way back on its own.
  * On the line there is no way back to say. `note`: NO_WAY_ROUND_SAID after Go round.
@@ -1955,13 +1957,17 @@ export function RideMode({
       // closed, a held U-turn's check, a restart, a skipped or restored stop, a new order or a fixed route; nor when the
       // rider is not off the line (a stop reached out of order or marked Done, a rough way back retried online).
       const leftLine = current.off && !prompt && !jumpedRef.current && !asked && !via && !turnRound && !check && !done && skip === undefined && !back && !order && !fixedRef.current ? leftStretch(modelRef.current, progressM, keptPoints) : null;
-      // Where the phone can find a way back itself (below), a request that stalls with the server out of reach is not
-      // waited for (lib/plannerOut.ts): it counts as one that did not get through.
+      // Where the phone finds a way back itself (phoneWay, below), a request that stalls with the server out of reach is not
+      // waited for (lib/plannerOut.ts): it counts as one that did not get through. A planner busy for a moment is asked
+      // once more first.
       const phoneCan = !via && !check && !done && !upgrade && (offlineNet.current !== null || regionPacks.current.any());
       const ask = async (to: LonLat[]): Promise<RouteResult> => {
-        const asking = askRoute(to, heading, aheadOnly, leftLine?.line ?? null);
-        const answer = phoneCan ? await answerOrOut(asking) : await asking;
-        return answer === OUT ? { ok: false, error: unreached() } : answer;
+        const send = () => askRoute(to, heading, aheadOnly, leftLine?.line ?? null);
+        if (!phoneCan) return send();
+        const asking = askTwice(send, () => !voided(), BUSY_ASK_AGAIN_S);
+        const answer = await answerOrOut(asking);
+        if (answer !== OUT) return answer;
+        return (await phoneWay()) ? { ok: false, error: unreached() } : asking;
       };
       let found: RouteResponse | null = null;
       let failed: ErrorKind | null = null;
@@ -1972,6 +1978,32 @@ export function RideMode({
       // Marked off the line, or a closure asked about: past where the line itself runs along it.
       const shutRoads = [...blockedRef.current, ...suddenClosed.current];
       const closed = Math.max(blockedUntil.current?.model === modelRef.current ? blockedUntil.current.untilM : -Infinity, closedUntil(modelRef.current, shutRoads, progressM));
+      // The way back found on the phone, over the network kept with the route (lib/offlineWayBack.ts), looked for once. Not
+      // for a detour, a held U-turn's check or a restart (phoneCan), whose places the planned line does not lead to. Ridden
+      // only until the signal is back: the `online` retry below then plans again from where the rider is (offlineRoute).
+      let phoneFound: Promise<RouteResponse | null> | undefined;
+      const phoneWay = () => (phoneFound ??= findPhoneWay());
+      const findPhoneWay = async (): Promise<RouteResponse | null> => {
+        // The last network fetched, even for an earlier route of this ride (a new one is fetched only with a signal): it
+        // covers the planned line this ride set out on, which a way back or a re-plan mostly keeps to.
+        const net = offlineNet.current;
+        // Never back onto a road the rider marked closed: joined past it, as the server's way back is, and never along it.
+        const joinFrom = Math.max(progressM, closed);
+        const over = (network: OfflineNetwork) => offlineWayBackRoute(network, routeRef.current, here, joinFrom, keptPoints, shutRoads);
+        let way = net ? over(net.network) : null;
+        // Off that network (or none was fetched): the fallback maps kept that cover the rider and the route ahead, if
+        // any are (lib/openPacks.ts), opened the first time they are needed and held while they are the ones near, priced
+        // as the ride is when its own prices were fetched. Not readable this time (storage busy, say): tried again at the
+        // next re-plan.
+        const ahead = { line: routeRef.current.geometry.coordinates as LonLat[], progressM: joinFrom };
+        // Squares near first, then once more of those kept.
+        for (const look of [() => regionPacks.current.open(here, ahead), () => regionPacks.current.more(here)]) {
+          if (way || voided()) break;
+          const pack = await look();
+          if (pack && !voided()) way = over({ graph: pack.graph, levelFactor: net?.network.levelFactor ?? pack.levelFactor });
+        }
+        return way;
+      };
       // Off a route the rider chose over the first, the way back to it ahead first (routing audit D15; the owner,
       // 2026-10-27: "stops need to be made and via points should be followed as the default unless there's an
       // overriding reason to change"), so a new plan does not pull them back toward the route they turned down; a new
@@ -2056,40 +2088,11 @@ export function RideMode({
           note = REPLAN_REJOIN;
         }
       }
-      // No signal for a re-plan or the way back, or the planner out: the way back found on the phone, over the network kept with the route
-      // (lib/offlineWayBack.ts), said as rough. Not for a detour, a held U-turn's check or a restart, whose places the
-      // planned line does not lead to. Ridden only until the signal is back: the `online` retry below then plans again
-      // from where the rider is (offlineRoute).
+      // No signal for a re-plan or the way back, or the planner out: the phone's own way back, said as rough.
       let rough = false;
-      if (!found && outKind(failed) && !via && !check && !done && !upgrade && !voided()) {
-        const net = offlineNet.current;
-        // The last network fetched, even for an earlier route of this ride (a new one is fetched only with a signal): it
-        // covers the planned line this ride set out on, which a way back or a re-plan mostly keeps to.
-        // Never back onto a road the rider marked closed: joined past it, as the server's way back is, and never along it.
-        const joinFrom = Math.max(progressM, closed);
-        let offline = net ? offlineWayBackRoute(net.network, routeRef.current, here, joinFrom, keptPoints, shutRoads) : null;
-        // Off that network (or none was fetched): the maps for no signal kept that cover the rider and the route ahead, if
-        // any are (lib/openPacks.ts), opened the first time they are needed and held while they are the ones near, priced
-        // as the ride is when its own prices were fetched. Not readable this time (storage busy, say): tried again at the
-        // next re-plan.
-        const ahead = { line: routeRef.current.geometry.coordinates as LonLat[], progressM: joinFrom };
-        // Squares near first, then once more of those kept.
-        for (const look of [() => regionPacks.current.open(here, ahead), () => regionPacks.current.more(here)]) {
-          if (offline || voided()) break;
-          const pack = await look();
-          if (pack && !voided()) {
-            offline = offlineWayBackRoute(
-              { graph: pack.graph, levelFactor: net?.network.levelFactor ?? pack.levelFactor },
-              routeRef.current,
-              here,
-              joinFrom,
-              keptPoints,
-              shutRoads,
-            );
-          }
-        }
-        if (offline) {
-          found = offline;
+      if (!found && phoneCan && outKind(failed) && !voided()) {
+        found = await phoneWay();
+        if (found) {
           rough = true;
           points = keptBack;
           note = REPLAN_OFFLINE;
@@ -3131,18 +3134,26 @@ export function RideMode({
     window.addEventListener("online", onOnline);
     // A route found on the phone still ridden, or a way round still owed: the planner is also checked quietly every OFFLINE_RECHECK_MS, as Go
     // checks it (lib/offlinePlan.ts), for a phone whose signal came back without it ever saying it was offline.
-    let checking = false;
-    const timer = window.setInterval(() => {
-      if (checking || ended.current || !(onRough() || roundOwed()) || !navigator.onLine) return;
-      checking = true;
-      void plannerReachable().then((back) => {
-        checking = false;
-        if (back && !ended.current && (onRough() || roundOwed())) onOnline();
-      });
-    }, OFFLINE_RECHECK_MS);
+    // Twice as long after each time our server was there but the ride is still on it, as Go's.
+    let gap = OFFLINE_RECHECK_MS;
+    let timer: number;
+    const due = () => !ended.current && (onRough() || roundOwed());
+    const again = () => {
+      timer = window.setTimeout(async () => {
+        if (!due()) gap = OFFLINE_RECHECK_MS;
+        else if (navigator.onLine && (await plannerReachable()) && due()) {
+          onOnline();
+          gap = Math.min(gap * 2, OFFLINE_RECHECK_MOST_MS);
+        }
+        if (live) again();
+      }, gap);
+    };
+    let live = true;
+    again();
     return () => {
+      live = false;
       window.removeEventListener("online", onOnline);
-      window.clearInterval(timer);
+      window.clearTimeout(timer);
     };
   }, [gate, replan]);
 
@@ -3278,7 +3289,7 @@ export function RideMode({
   // with the kept map for each route ridden, kept in memory for the ride: with no signal, a failed re-plan finds the way
   // back to the line on the phone. None where it could not be fetched (no signal at the start, a map built before it).
   const offlineNet = useRef<{ route: RouteResponse; network: OfflineNetwork } | null>(null);
-  // The kept maps for no signal: what is near the rider and the route opened for this ride when a way back first needs it.
+  // The kept fallback maps: what is near the rider and the route opened for this ride when a way back first needs it.
   const regionPacks = useRef(ridePacks());
   // Opened ahead of need, when the phone loses its signal (or starts without one) and no network was fetched, so a way
   // back does not wait on unzipping it; with one, only where a way back does not find its way on it (replan).

@@ -1,4 +1,4 @@
-/** Maps for no signal made of squares, for tests: a made-up network cut as the server cuts the real one, its list, and a phone's storage. */
+/** Fallback maps made of squares, for tests: a made-up network cut as the server cuts the real one, its list, and a phone's storage. */
 import { createHash } from "node:crypto";
 import { gzipSync } from "node:zlib";
 import type { PackStore } from "../lib/regionPack.ts";

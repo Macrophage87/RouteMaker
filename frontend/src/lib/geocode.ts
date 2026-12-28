@@ -14,7 +14,7 @@
 import { MAX_POINTS, addPoint, haversineM, insideCoverage, knownOutside, type LonLat } from "./geo.ts";
 import { formatDistance } from "./format.ts";
 import { t } from "./i18n.ts";
-import { ASK_TIME_LIMIT_MS, parseRetryAfter, withTimeLimit } from "./api.ts";
+import { ASK_TIME_LIMIT_MS, notOurs, parseRetryAfter, withTimeLimit } from "./api.ts";
 import { OUT, answerOrOut } from "./plannerOut.ts";
 import { pointName } from "./summary.ts";
 import { namePoints, namingShown } from "./pointKinds.ts";
@@ -389,6 +389,7 @@ async function fetchPlacesOnce(url: string, fetchImpl: FetchLike | undefined, si
     return { ok: false, status: 0 };
   }
   if (!response.ok) {
+    if (notOurs(response.status, await response.json().catch(() => null))) return { ok: false, status: 0 };
     const retryAfterS = parseRetryAfter(response.headers.get("Retry-After"));
     return { ok: false, status: response.status, ...(retryAfterS === undefined ? {} : { retryAfterS }) };
   }
