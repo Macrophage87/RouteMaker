@@ -93,8 +93,8 @@ PAST_S = 60
 AHEAD_MIN = 90
 # Arrivals shown per line and way.
 SHOWN = 3
-# A trip is its route id's line where that line serves at least this share of its later stops. Our
-# default.
+# A trip is its route id's line where that line serves the card's stop, or at least this share of
+# the trip's later stops. Our default.
 ROUTE_FITS = 0.5
 GTFS_RT = "gtfs-rt"
 
@@ -492,7 +492,8 @@ def _pattern_for(schedule, system: int, platforms, trip: live_pack.Trip, pos: in
     one that ends where the trip does, then the longest; and whether that one lets riders on here.
     (None, True) where no pattern leaving here holds any of them (a feed that gives only the next
     stop): its way is then not said. (None, False) where `route`, by its id the trip's own, serves
-    too few of those stops (`ROUTE_FITS`): the id has changed hands since our timetable was made."""
+    neither this stop nor enough of those (`ROUTE_FITS`): the id has changed hands since our
+    timetable was made."""
     later = set()
     for stop_id in trip.stops[pos + 1 :]:
         found = schedule.stop_by_id(system, stop_id)
@@ -519,15 +520,18 @@ def _pattern_for(schedule, system: int, platforms, trip: live_pack.Trip, pos: in
             if best_key is None or key > best_key:
                 best, best_key, best_boards = pattern, key, boards
     if route is not None and own < len(later) * ROUTE_FITS:
-        # Not a way of its line from here, as on a detour: then at least its line's stops.
-        served = sum(
-            any(
+        # Not a way of its line from here, as on a detour or where its last stop has moved: then at
+        # least a stop of its line, or on to its line's stops.
+        def serves(stop: int) -> bool:
+            return any(
                 (p := schedule.patterns[p_index]).system == system and p.route == route
-                for p_index, _at in schedule.at_stop.get(i, ())
+                for p_index, _at in schedule.at_stop.get(stop, ())
             )
-            for i in later
-        )
-        if served < len(later) * ROUTE_FITS:
+
+        here = schedule.stop_by_id(system, trip.stops[pos])
+        if not (here is not None and serves(here.index)) and (
+            sum(map(serves, later)) < len(later) * ROUTE_FITS
+        ):
             return None, False
     return best, best_boards
 

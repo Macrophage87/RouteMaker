@@ -198,6 +198,28 @@ def test_a_route_id_that_names_a_line_far_from_the_trips_stops_keeps_the_timetab
     assert arrivals(replace(schedule, systems=systems), body)[0] == []
 
 
+def test_a_bus_whose_last_stop_has_moved_off_its_line_is_still_live(schedule) -> None:
+    # The one stop left after the card's is only another line's: the card's own still says B10.
+    whole = next(p for p in schedule.patterns if p.route == "B10" and len(p.stops) > 2)
+    here, end = whole.stops[0], whole.stops[-1]
+    other = replace(whole, index=len(schedule.patterns), route="X9")
+    patterns = [
+        replace(
+            p,
+            stops=p.stops[: p.stops.index(end)],
+            runs=tuple(None if r is None else r[: p.stops.index(end)] for r in p.runs),
+        )
+        if p.route == "B10" and end in p.stops[1:]
+        else p
+        for p in schedule.patterns
+    ]
+    moved = replace(schedule, patterns=[*patterns, other])
+    ids = [schedule.stops[i].ids[0] for i in (here, end)]
+    body = feed(trip("b1", stop(ids[0], int(NOW) + 60), stop(ids[1], int(NOW) + 300)))
+    found, _ = arrivals(moved, body, point=schedule.stops[here].point)
+    assert [a.route for a in found] == ["B10"]
+
+
 def test_a_bus_that_ends_at_the_stop_is_not_one_to_board(schedule) -> None:
     body = feed(trip("b1", stop("1002", int(NOW) + 60), stop("1003", int(NOW) + 300)))
     found, _ = arrivals(schedule, body, point=BUS_BAY)

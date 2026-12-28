@@ -2339,9 +2339,9 @@ key yet: try it once by hand when its area comes.
   TRANSIT's; not to be relied on for commercial purposes; never implied accurate, complete or
   licensed by NJ TRANSIT.
 - Its bus route ids are 1 to 263 in name order, so a new line may renumber the rest before a new
-  timetable is saved: a trip whose route id names a line far from its stops keeps the timetable's
+  timetable is saved: a trip whose route id names a line that serves neither the card's stop nor half the trip's later stops keeps the timetable's
   times (`core.live_arrivals.ROUTE_FITS`). On the timetable of 2026-12 with every id one off, that
-  caught 94% of 1,409 trips.
+  caught 92% of 1,409 trips.
 
 No feed found (scheduled times only): Ride On (realtime only through its own app and a
 third-party aggregator), DASH (its feed is given out by request:
