@@ -2238,7 +2238,6 @@ export const CATALOG: Readonly<Record<string, string>> = {
   "Road closed ahead, {distance}: {name}": "ኣብ ቅድሚት መገዲ ተዓጽዩ፣ {distance}፦ {name}",
   // ---- A bikeshare dock's counts (lib/bikeshareDocks.ts dockCounts) ----
   "Closed": "ዕጹው እዩ",
-  "Counts unknown": "ቁጽሪ ኣይፍለጥን",
   "{n} classic": "{n} ልሙድ",
   "{n} e-bike": "{n} ኤሌክትሪክ ብሽክሌታ",
   "{n} e-bikes": "{n} ኤሌክትሪክ ብሽክሌታት",
@@ -2768,6 +2767,9 @@ export const CATALOG: Readonly<Record<string, string>> = {
   "Quicker to ride: {time}": "ብብሽክለታ ይቕልጥፍ፦ {time}",
   "Counts may be out of date": "ቁጽርታት ዝኣረጉ ክኾኑ ይኽእሉ",
   "Bike and dock counts unknown": "ብዝሒ ብሽክለታን ነጻ ቦታን ኣይፍለጥን",
+  "Bike counts unknown. No bike or space there? Press Dock not working.": "ብዝሒ ብሽክለታ ኣይፍለጥን። ብሽክለታ ወይ ነጻ ቦታ የለን? “መዕረፊ ኣይሰርሕን” ጽቐጡ።",
+  "Train and bus times need a connection.": "ሰዓታት ባቡርን ኣውቶቡስን ርክብ የድልዮም።",
+  "You can plan a ride to a station.": "ናብ መደበር ባቡር ናይ ብሽክለታ መገዲ ክትምድቡ ትኽእሉ።",
   "Walking is quicker: {time}": "ብእግሪ ይቕልጥፍ፦ {time}",
   "Walking takes about as long: {time}": "ብእግሪ እውን ዳርጋ ማዕረ ግዜ ይወስድ፦ {time}",
   "Long walk to the bike: {distance}": "ናብ ብሽክለታ ነዊሕ ጉዕዞ እግሪ፦ {distance}",

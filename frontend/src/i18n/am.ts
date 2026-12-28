@@ -2238,7 +2238,6 @@ export const CATALOG: Readonly<Record<string, string>> = {
   "Road closed ahead, {distance}: {name}": "ወደፊት መንገድ ተዘግቷል፣ {distance}፦ {name}",
   // ---- A bikeshare dock's counts (lib/bikeshareDocks.ts dockCounts) ----
   "Closed": "ዝግ ነው",
-  "Counts unknown": "ቁጥሩ አይታወቅም",
   "{n} classic": "{n} መደበኛ",
   "{n} e-bike": "{n} ኤሌክትሪክ ብስክሌት",
   "{n} e-bikes": "{n} ኤሌክትሪክ ብስክሌቶች",
@@ -2768,6 +2767,9 @@ export const CATALOG: Readonly<Record<string, string>> = {
   "Quicker to ride: {time}": "በብስክሌት ይፈጥናል፦ {time}",
   "Counts may be out of date": "ቁጥሮቹ የቆዩ ሊሆኑ ይችላሉ",
   "Bike and dock counts unknown": "የብስክሌትና የባዶ ቦታ ብዛት አይታወቅም",
+  "Bike counts unknown. No bike or space there? Press Dock not working.": "የብስክሌት ብዛት አይታወቅም። ብስክሌት ወይም ባዶ ቦታ የለም? “ጣቢያው አይሰራም” የሚለውን ይጫኑ።",
+  "Train and bus times need a connection.": "የባቡርና የአውቶቡስ ሰዓቶች ግንኙነት ይፈልጋሉ።",
+  "You can plan a ride to a station.": "እስከ ባቡር ጣቢያ የብስክሌት መንገድ ማቀድ ይችላሉ።",
   "Walking is quicker: {time}": "በእግር ይፈጥናል፦ {time}",
   "Walking takes about as long: {time}": "በእግርም ተመሳሳይ ጊዜ ይወስዳል፦ {time}",
   "Long walk to the bike: {distance}": "እስከ ብስክሌቱ ረጅም የእግር ጉዞ፦ {distance}",

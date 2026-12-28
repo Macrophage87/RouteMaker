@@ -1322,7 +1322,6 @@ export const ES: Readonly<Record<string, string>> = {
   "RouteMaker opens GPX files (.gpx), such as a route or ride exported from another app.": "RouteMaker abre archivos GPX (.gpx), como una ruta o un recorrido exportado desde otra aplicación.",
   // ---- A bikeshare dock's counts (lib/bikeshareDocks.ts dockCounts) ----
   "Closed": "Cerrada",
-  "Counts unknown": "Cantidades desconocidas",
   "{n} classic": "{n} clásicas",
   "{n} e-bike": "{n} eléctrica",
   "{n} e-bikes": "{n} eléctricas",
@@ -3460,6 +3459,9 @@ export const ES: Readonly<Record<string, string>> = {
   "Quicker to ride: {time}": "Más rápido en bicicleta: {time}",
   "Counts may be out of date": "Las cifras pueden no estar al día",
   "Bike and dock counts unknown": "Número de bicicletas y espacios desconocido",
+  "Bike counts unknown. No bike or space there? Press Dock not working.": "Número de bicicletas desconocido. ¿No hay bicicleta o espacio? Presione «La estación no funciona».",
+  "Train and bus times need a connection.": "Los horarios de trenes y autobuses necesitan conexión.",
+  "You can plan a ride to a station.": "Puede planear un recorrido hasta una estación.",
   "Walking is quicker: {time}": "A pie es más rápido: {time}",
   "Walking takes about as long: {time}": "A pie se tarda casi lo mismo: {time}",
   "Long walk to the bike: {distance}": "Caminata larga hasta la bicicleta: {distance}",

@@ -58,10 +58,13 @@ function grid(cols: number, rows: number, level: (from: number, to: number) => n
 const FACTORS = [1, 1, 1, 1, 1.2, 1.5, 2, 3, 4, 6, 12];
 const NO_DIALS = { loop: undefined, targetDistanceM: undefined };
 
-test("planned on the phone only for a bike of the rider's own, from place to place", () => {
+test("planned on the phone only from place to place, never a loop or a trip with a timetable", () => {
   const two = [at(0, 0), at(400, 400)];
   assert.equal(offlinePlannable("default", NO_DIALS, two), true);
-  assert.equal(offlinePlannable("bike-transit", NO_DIALS, two), false, "transit needs the server's timetables");
+  assert.equal(offlinePlannable("bike-transit", NO_DIALS, two), true, "to a station only, which planOffline checks");
+  assert.equal(offlinePlannable("bikeshare", NO_DIALS, two), true);
+  assert.equal(offlinePlannable("bikeshare", { ...NO_DIALS, party: 2 }, two), false, "one rider");
+  assert.equal(offlinePlannable("bikeshare", NO_DIALS, [...two, at(0, 0)]), false, "no stops");
   assert.equal(offlinePlannable("bikeshare-transit", NO_DIALS, two), false);
   assert.equal(offlinePlannable("default", { loop: true }, two), false, "a loop is shaped by the server");
   assert.equal(offlinePlannable("default", { targetDistanceM: 20000 }, two), false);

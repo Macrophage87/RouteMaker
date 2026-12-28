@@ -2238,7 +2238,6 @@ export const CATALOG: Readonly<Record<string, string>> = {
   "Road closed ahead, {distance}: {name}": "Rua fechada à frente, {distance}: {name}",
   // ---- A bikeshare dock's counts (lib/bikeshareDocks.ts dockCounts) ----
   "Closed": "Fechada",
-  "Counts unknown": "Contagem desconhecida",
   "{n} classic": "{n} clássicas",
   "{n} e-bike": "{n} elétrica",
   "{n} e-bikes": "{n} elétricas",
@@ -2768,6 +2767,9 @@ export const CATALOG: Readonly<Record<string, string>> = {
   "Quicker to ride: {time}": "Mais rápido de bicicleta: {time}",
   "Counts may be out of date": "Os números podem estar desatualizados",
   "Bike and dock counts unknown": "Número de bicicletas e vagas desconhecido",
+  "Bike counts unknown. No bike or space there? Press Dock not working.": "Número de bicicletas desconhecido. Sem bicicleta ou vaga? Pressione “Estação com defeito”.",
+  "Train and bus times need a connection.": "Os horários de trem e ônibus precisam de conexão.",
+  "You can plan a ride to a station.": "Você pode planejar um trajeto de bicicleta até uma estação.",
   "Walking is quicker: {time}": "A pé é mais rápido: {time}",
   "Walking takes about as long: {time}": "A pé leva quase o mesmo tempo: {time}",
   "Long walk to the bike: {distance}": "Caminhada longa até a bicicleta: {distance}",

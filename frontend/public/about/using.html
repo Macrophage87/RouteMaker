@@ -740,11 +740,15 @@ share is downloaded once. The phone uses a downloaded map when there is no signa
 through (after about 8 seconds with no answer, or 20 where our server is there but does not plan; our defaults), a public Wi-Fi that blocks us, or our server is down. A ride then finds
 its way back to the route, and Go plans on the phone, without closures or traffic lights, but it counts hard junctions. <strong>Fallback mode</strong>
 shows for as long as that lasts. The planner is asked again every minute, up to every 5 minutes while it fails (our defaults), and its
-route then replaces the phone's by itself. Go does so only for a bike
-of your own from place to place, at the ride type's own settings (not transit, a share bike, a loop, a set
-distance, or a moved stress slider or load). The search then finds
+route then replaces the phone's by itself. Go does so only for a bike from place to place, at the ride type's own
+settings (not a loop, a set distance, or a moved stress slider or load). The search then finds
 Home, Work, favorites and recent places (kept on the phone while signed in, cleared on sign-out) and the downloaded
-maps' streets and named places.</li>
+maps' streets, named places, bikeshare docks and stops.</li>
+<li><strong>Bikeshare and transit in fallback mode:</strong> bikeshare docks, rail stations, bus stops and ferry docks come with
+a downloaded map, and show on it. A dock's card says "Bike and dock counts unknown". Go plans a Bikeshare trip for one
+rider with no stops: the walk to a dock, the ride and the walk on. If that dock has no bike or no space, press
+<strong>Dock not working</strong> for the next one. Train and bus times are never kept, because an old timetable could make you miss
+the last train; with Bike + transit you can still plan the ride to a station.</li>
 <li><strong>Along your rides</strong> is the map of the rides you plan. On a route of 10 miles [16 km] or more, a line above
 Start offers what the phone lacks along it. With <strong>Add maps for rides I plan</strong> on (Manage; off at first), it is
 added on Wi-Fi by itself once a route has been on screen for 15 seconds, or when you start or save it; on mobile data or

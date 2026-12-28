@@ -12965,6 +12965,12 @@ until that deployment's next map.
   nothing and keeps what it has. From a v 1 manifest it lists `packs` as before, each with its
   `area`, and no `maps`. 503 `not_built` before the first build. 30 a minute per client (our
   default).
+- **Docks and stops** (v0.54.0) come apart from the map files, so they need no rebuild:
+  `GET /api/offline/places?square=-309_155` (`core.offline_places`) answers one square's bikeshare
+  docks and transit stops, places only, with no bike counts or times. It reads the same copies as the
+  map's layers (Metro left out, as there). `docks` or `stops` is `null` where a feed or the schedule
+  cannot be read, never a short list, and is then cached 1 minute instead of a day. 240 a minute per
+  client (our default: the largest map has 209 squares).
 - **Served** by the web server, never an api worker:
   `/offline-packs/packs-<build id>/sq-<x>_<y>.json.gz` and the older `<region>.json.gz`, never the
   manifest, same-site only, kept a day. Compose's Caddy mounts `${DATA_ROOT}/tiles` read-only at

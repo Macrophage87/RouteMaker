@@ -34,6 +34,7 @@ import { SHARED_STATION_M, visibleLines, type RailVisibility, type Station } fro
 import { OTHER_RAIL, OUTLINE, OUTLINE_DARK_MAP, rasterise, hexToRgb, nearPath, type Raster, type Rgb } from "./stationIcons.ts";
 import { darkMapOn } from "../stressStyle.js";
 import { t } from "./i18n.ts";
+import { SLOW_MS } from "./plannerOut.ts";
 
 export const STOPS_SOURCE = "transit-stops";
 export const [RAIL_STOPS, BUS_STOPS, STOP_NAMES, COMMUTER_STOPS, STREET_STOPS] = STOP_LAYERS;
@@ -566,8 +567,24 @@ export function attachTransitStops(
     pending = box;
     waitUntil = Date.now() + LOST_MS;
     const mine = (ask = new AbortController());
+    let answered = false;
+    // No answer, or none soon (a crowded network): the stops kept with the fallback map meanwhile, where there are any.
+    const standIn = () => {
+      clearTimeout(slow);
+      void import("./offlinePlan.ts")
+        .then((m) => m.keptStops(box, BUS_MIN_ZOOM))
+        .then((kept) => {
+          if (!kept || answered || mine.signal.aborted) return;
+          asked = "";
+          stops = kept;
+          draw();
+        })
+        .catch(() => undefined);
+    };
+    const slow = setTimeout(() => !answered && !mine.signal.aborted && standIn(), SLOW_MS);
     const refused = () => {
       if (mine.signal.aborted) return;
+      standIn();
       pending = "";
       failed = box;
       retryAt = Date.now() + wait;
@@ -579,6 +596,8 @@ export function attachTransitStops(
         if (mine.signal.aborted) return;
         // Remembered only when answered, so a refusal (429, 503) is asked again at a move a little later.
         if (!Array.isArray(body?.stops)) return refused();
+        answered = true;
+        clearTimeout(slow);
         pending = failed = "";
         asked = box;
         stops = body.stops;

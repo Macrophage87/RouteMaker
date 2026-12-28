@@ -2,6 +2,7 @@
 // mode itself: its position watch fed fixes, its requests answered by a fake server, its minute made short.
 import { test } from "node:test";
 import assert from "node:assert/strict";
+import { gzipSync } from "node:zlib";
 import { act } from "react";
 import { click, render } from "./testSupport/render.ts";
 import { RideMode } from "./RideMode.tsx";
@@ -9,6 +10,7 @@ import type { BikesharePlan, RouteResponse } from "./lib/api.ts";
 import { startDials } from "./lib/dials.ts";
 import { DOCK_WATCH_MS, type WatchedDock } from "./lib/dockWatch.ts";
 import type { LonLat } from "./lib/geo.ts";
+import { indexedDbStore } from "./lib/regionPack.ts";
 import { readRidePrefs, type CueOutput } from "./lib/rideOutput.ts";
 import { rideTripOf } from "./lib/rideTrip.ts";
 
@@ -194,6 +196,43 @@ test("riding to a drop-off dock that fills: said and shown once, and the bike le
     for (const where of [toast, said]) assert.equal((where.match(/No free slots at Union Station now\./g) ?? []).length <= 1, true, "told once");
   } finally {
     r.done();
+  }
+});
+
+test("the drop-off dock fills with the routers down: the ride to the next dock and the walk on are found on the phone", async () => {
+  // Streets 100 m apart round the line, kept as one square of a fallback map.
+  const [cols, rows] = [26, 8];
+  const nodes: number[] = [];
+  const edges: number[] = [];
+  for (let y = 0; y < rows; y++) for (let x = 0; x < cols; x++) {
+    nodes.push(...along(x * 100 - 200, y * 100 - 400).map((v) => Math.round(v * 1e6)));
+    if (x + 1 < cols) edges.push(y * cols + x, y * cols + x + 1, 100, 2, 0, 0);
+    if (y + 1 < rows) edges.push(y * cols + x, (y + 1) * cols + x, 100, 2, 0, 1);
+  }
+  const map = new Uint8Array(gzipSync(JSON.stringify({ v: 1, nodes, edges, shapes: Array(edges.length / 6).fill(0), names: ["A Street", "1st Street"], border: 0, places: [], place_kinds: [] }))).buffer as ArrayBuffer;
+  const get = indexedDbStore.get;
+  indexedDbStore.get = async () => map;
+  const prices = [1, 1, 1, 1.1, 1.3, 1.8, 2.6, 4, 6, 8, 14];
+  const squares = Object.fromEntries(["-309_155", "-309_156"].map((id) => [id, [map.byteLength, "s"]]));
+  localStorage.setItem("routemaker.regionPacks", JSON.stringify([{ id: "made", name: "Made up", buildId: "b", bytes: 1, sha256: "s", levelFactor: prices, levelFactors: { default: prices }, key: "made", squares }]));
+  let full = false;
+  const r = await shareRide(shareRoute(false), (url) => {
+    if (url.startsWith("/api/bikeshare/docks")) return json(docksAnswer([{ dock: DROPOFF, classic: 9, docks: full ? 0 : 5 }, { dock: ROOM, classic: 2, docks: 6 }]));
+    return json({}, 502);
+  });
+  try {
+    for (let m = 0; m <= 900; m += 30) await r.fix(along(m), 90);
+    full = true;
+    await r.until(() => /Riding to 3rd & H St NE/.test(r.screen.text()));
+    for (let m = 930; m <= 1300; m += 30) await r.fix(along(m), 90);
+    for (let north = 0; north <= 100; north += 20) await r.fix(along(1300, north), 0);
+    await r.until(() => /Dock at 3rd & H St NE\./.test(r.screen.text()));
+    assert.match(r.screen.text(), /Dock at 3rd & H St NE\./);
+    assert.doesNotMatch(r.screen.text(), /Dock at Union Station/);
+  } finally {
+    r.done();
+    indexedDbStore.get = get;
+    localStorage.removeItem("routemaker.regionPacks");
   }
 });
 

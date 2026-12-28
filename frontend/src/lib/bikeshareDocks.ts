@@ -37,6 +37,7 @@ import { arc, bikeGlyph, hexToRgb, inPolygon, nearPath, rasterise, signIcon, typ
 import { locale, t, type Language } from "./i18n.ts";
 import { unitsFirstDeep } from "./format.ts";
 import { ASK_TIME_LIMIT_MS, withTimeLimit } from "./api.ts";
+import { OUT, answerOrOut } from "./plannerOut.ts";
 
 export interface DockInfo {
   /** The operator's id (core.api.DockOut); "cabi" where an older server gave none. */
@@ -79,6 +80,8 @@ export interface DocksAnswer {
   free_bikes: FreeBike[];
   operators: OperatorInfo[];
   credit: string[];
+  /** The phone's own copy, our server out of reach (lib/offlinePlaces.ts): places, no counts. */
+  kept?: true;
 }
 
 /**
@@ -230,11 +233,29 @@ export function parseDocks(value: unknown): DocksAnswer | null {
   };
 }
 
-type Fetcher = (url: string, init?: RequestInit) => Promise<{ ok: boolean; json(): Promise<unknown> }>;
+type Fetcher = (url: string, init?: RequestInit) => Promise<{ ok: boolean; status?: number; json(): Promise<unknown> }>;
+
+/** The docks kept with the fallback map (lib/offlinePlaces.ts keptDocks), set by App.tsx: imported from here, their chunk splits the first load's and makes it larger. */
+let keptDocks: (path: string) => Promise<DocksAnswer | null> = async () => null;
+export function setKeptDocks(from: typeof keptDocks): void {
+  keptDocks = from;
+}
 
 export function loadDocks(path: string, fetcher: Fetcher = (u, init) => fetch(u, init), signal?: AbortSignal): Promise<DocksAnswer | null> {
   // A time limit, as every request a rider waits on has (lib/api.ts withTimeLimit): the ride's dock button among them.
-  return withTimeLimit(ASK_TIME_LIMIT_MS, (cut) => askOnce(path, fetcher, cut, (body) => parseDocks(unitsFirstDeep(body))), () => null, signal);
+  let refused = false;
+  const ask = withTimeLimit(
+    ASK_TIME_LIMIT_MS,
+    (cut) => askOnce(path, (url, init) => fetcher(url, init).then((r) => ((refused = !r.ok && (r.status ?? 500) < 500), r)), cut, (body) => parseDocks(unitsFirstDeep(body))),
+    () => null,
+    signal,
+  );
+  return answerOrOut(ask).then(async (answer) => {
+    if (signal?.aborted || (answer !== OUT && (refused || (answer && answer.availability !== "unavailable")))) return answer === OUT ? null : answer;
+    // Out of reach, or the counts are: the docks kept with the fallback map, where there is one.
+    const kept = await keptDocks(path).catch(() => null);
+    return kept ?? (answer === OUT ? ask : answer);
+  });
 }
 
 export function loadSystems(path: string, signal?: AbortSignal, fetcher: Fetcher = (u, init) => fetch(u, init)): Promise<SystemInfo[] | null> {
@@ -324,10 +345,10 @@ export function mergeOperators(known: readonly OperatorInfo[], told: readonly Op
 
 // --- Words ---------------------------------------------------------------------------------
 
-/** A line each: "5 classic", "2 e-bikes", "3 open docks"; or "Closed", or "Counts unknown". */
+/** A line each: "5 classic", "2 e-bikes", "3 open docks"; or "Closed", or "Bike and dock counts unknown". */
 export function dockCounts(dock: Pick<DockInfo, "classic" | "ebikes" | "docks" | "closed">): string[] {
   if (dock.closed) return [t("Closed")];
-  if (dock.classic === null || dock.ebikes === null || dock.docks === null) return [t("Counts unknown")];
+  if (dock.classic === null || dock.ebikes === null || dock.docks === null) return [t("Bike and dock counts unknown")];
   const classic = t("{n} classic", { n: dock.classic });
   const ebikes = dock.ebikes === 1 ? t("{n} e-bike", { n: 1 }) : t("{n} e-bikes", { n: dock.ebikes });
   const docks = dock.docks === 1 ? t("{n} open dock", { n: 1 }) : t("{n} open docks", { n: dock.docks });

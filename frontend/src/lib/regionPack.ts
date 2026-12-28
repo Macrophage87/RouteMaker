@@ -781,6 +781,7 @@ async function fetchAndKeep(job: Job): Promise<DownloadOutcome> {
     const kept = await alone(() => keepWhole(job));
     if (kept === "kept") {
       void keepClosedSites();
+      void keepPlaces();
       return kept;
     }
     outcome = kept ?? "failed";
@@ -1054,6 +1055,9 @@ async function tidy(store: PackStore, candidates: readonly string[] = []): Promi
 /** The closed sites of the whole map (about 1.6 MB), which the map draws with no signal; the download does not wait. */
 const keepClosedSites = () => import("./cellStore.ts").then((m) => m.mapCells.keep(null)).catch(() => false);
 
+/** The docks and stops of the kept squares (lib/offlinePlaces.ts), none for a square no longer kept; the download does not wait. */
+const keepPlaces = (wifi = false) => import("./offlinePlan.ts").then((m) => m.keepPlaces(wifi)).catch(() => undefined);
+
 /** Remove one kept map, and the squares no other kept map has. */
 export async function removePack(id: string, store: PackStore = indexedDbStore): Promise<void> {
   // Its download under way (a newer map) is not kept when it lands; one waiting is dropped.
@@ -1068,6 +1072,7 @@ export async function removePack(id: string, store: PackStore = indexedDbStore):
     write(FULL_KEY, null);
     await tidy(store, before.flatMap(keysOf));
   });
+  void keepPlaces();
 }
 
 /** Remove every kept map, and the downloads waiting. */
@@ -1082,6 +1087,7 @@ export async function removeAll(store: PackStore = indexedDbStore): Promise<void
     write(FULL_KEY, null);
     await dropUnnamed(store, before.flatMap(keysOf));
   });
+  void keepPlaces();
 }
 
 // ---- Along the rider's rides (lib/ridePool.ts) ---------------------------------------------------------------------
@@ -1373,7 +1379,10 @@ export function keepCurrent(list: PackList, fetcher: typeof fetch = fetch, store
   if (!stale.length) {
     write(CHECKED_KEY, nowMs);
     // Kept before the app kept them, or changed since; one the phone has costs no request.
-    if (keptPacks().length) void keepClosedSites();
+    if (keptPacks().length) {
+      void keepClosedSites();
+      void keepPlaces(packUpdateWay(browserConnection(), isPhone()) === "auto");
+    }
   } else void getStale(stale, list, fetcher, store, nowMs);
   return stale;
 }
@@ -1471,6 +1480,7 @@ export async function refreshKeptPacks(
   }
   // Not asked about: 1.6 MB once, then only what a new map changed.
   void keepClosedSites();
+  void keepPlaces();
   // Nothing to fetch (a square dropped, or already here in another map): brought up to date without asking.
   const stale = stalePacks(keptPacks(), list);
   const free = stale.filter((pack) => bytesToGet([pack]) === 0);

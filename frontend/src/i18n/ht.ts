@@ -2238,7 +2238,6 @@ export const CATALOG: Readonly<Record<string, string>> = {
   "Road closed ahead, {distance}: {name}": "Wout fèmen pi devan, {distance}: {name}",
   // ---- A bikeshare dock's counts (lib/bikeshareDocks.ts dockCounts) ----
   "Closed": "Fèmen",
-  "Counts unknown": "Kantite pa konnen",
   "{n} classic": "{n} klasik",
   "{n} e-bike": "{n} bisiklèt elektrik",
   "{n} e-bikes": "{n} bisiklèt elektrik",
@@ -2768,6 +2767,9 @@ export const CATALOG: Readonly<Record<string, string>> = {
   "Quicker to ride: {time}": "Pi rapid sou bisiklèt: {time}",
   "Counts may be out of date": "Kantite yo ka pa ajou",
   "Bike and dock counts unknown": "Kantite bisiklèt ak plas pa konnen",
+  "Bike counts unknown. No bike or space there? Press Dock not working.": "Kantite bisiklèt pa konnen. Pa gen bisiklèt oswa plas? Peze “Estasyon an pa mache”.",
+  "Train and bus times need a connection.": "Orè tren ak bis yo bezwen koneksyon.",
+  "You can plan a ride to a station.": "Ou ka planifye yon wout bisiklèt pou rive nan yon estasyon.",
   "Walking is quicker: {time}": "Mache pi rapid: {time}",
   "Walking takes about as long: {time}": "Mache pran prèske menm tan: {time}",
   "Long walk to the bike: {distance}": "Anpil mache pou rive nan bisiklèt la: {distance}",
