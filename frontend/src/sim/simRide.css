@@ -27,6 +27,13 @@
   }
 }
 
+/* Narrower: a button's words on two lines, not a second row of buttons. */
+@media (max-width: 360px) {
+  .sim-bar button {
+    width: min-content;
+  }
+}
+
 /* What to press on the ride itself, on a line of its own; always in the page, so it is read out as it comes. */
 .sim-press {
   flex-basis: 100%;

@@ -89,6 +89,12 @@ test("Pause holds the rider where they are, Next step goes to 300 ft before the 
   await says(page, /300 ft/);
   await page.wait(1100);
   assert.doesNotMatch(page.container.textContent ?? "", /Off the planned route/);
+  // A dialog shown has the keys to itself. (happy-dom lays nothing out: a closed dialog has no boxes.)
+  const [dialog, ...closed] = page.container.querySelectorAll("[aria-modal=true]");
+  for (const other of closed) other.getClientRects = () => [] as unknown as DOMRectList;
+  await key("p");
+  assert.ok(page.all("button", "Play")[0]);
+  dialog.getClientRects = () => [] as unknown as DOMRectList;
   await key("p");
   await page.until(() => page.all("button", "Pause")[0]);
   await key("n");

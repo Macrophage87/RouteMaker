@@ -102,6 +102,11 @@ export function pointRowAt(target: Element | null): number | null {
   return index >= 0 ? index : null;
 }
 
+/** Whether a dialog is shown, which has the keys to itself; one inside a closed sheet (Settings' rider weight) does not count. */
+export function dialogShown(): boolean {
+  return [...document.querySelectorAll("dialog[open], [aria-modal='true']")].some((el) => el.getClientRects().length > 0);
+}
+
 /** Controls whose own keys a shortcut must not take: a letter types ahead in a list, Enter presses a button. */
 const OWN_KEYS = "button, a[href], select, summary, [role=button], [role=link], [role=option], [role=listbox], [role=combobox], [role=menuitem], [role=radio], [role=checkbox], [role=tab], [role=slider], input";
 
