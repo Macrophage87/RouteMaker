@@ -1,51 +1,149 @@
 /**
- * What each ride type puts first, for the (i) on its tile in Plan (Stephen, 2026-12-28: "add an info box to all of them
- * that explains what's prioritized in each"): a few short lines, the most important first. They say what
- * core/presets.py sets for the ride type; where its hills slider starts is read from STARTS, so it cannot drift.
+ * What a ride type weighs, for the (i) on its tile in Plan (Stephen, 2026-12-28: "have cards to show how it weights each
+ * of the various factors on a trip and any special additions"): a card per factor, with its real number, that
+ * number as a bar on its own scale ("graphical weights are also needed"), then what the ride type does besides. Read from the dials it starts at, so an own ride type's cards are its
+ * own. The figures are core/presets.py's (tests/test_presets.py holds the ones written here to it).
  */
-import { BIKESHARE_HILLS, STARTS, hillsGradePosition } from "./dials.ts";
+import { LT1_GRADE_MAX_PCT, LT1_GRADE_MIN_PCT, WAIT_WEIGHT_MAX, hillsGradePosition, offersStopsAndTurns, offersTargetDistance, seeksClimbs, sharpTurnWeightOf, showsFewerTurns, stressWords, trailsAreOff, waitWeightOf, type Dials } from "./dials.ts";
 import { t } from "./i18n.ts";
-import type { RideId } from "./presets.ts";
+import { onFoot, runs, type PresetId } from "./presets.ts";
 
-const climbs = (hills: number) => t("Gentle climbs, up to {grade}%", { grade: hillsGradePosition(hills) });
-const quiet = () => t("Quiet streets and paths, even if slower");
-const calm = () => t("Calm roads and paths, even if longer");
-const balanced = () => t("Quiet roads, if not much longer");
-const smooth = () => t("Smooth pavement");
-const noBarriers = () => t("No narrow barriers");
-const fewerTurns = () => t("Fewer turns");
-const soonest = () => t("Getting there soonest");
-const docks = () => t("Quickest docks with bikes and spaces");
-const onFoot = () => t("Sidewalks, paths and crosswalks");
+export interface Factor {
+  name: string;
+  /** The weight itself, as the planner uses it: "70 of 100", "Past 8%", "30 sec", "3×". */
+  value: string;
+  /** The same weight on its own scale, 0 to 1, for the bar. */
+  share: number;
+  line: string;
+}
 
-const PRIORITIES: Record<RideId, () => string[]> = {
-  default: () => [quiet(), climbs(STARTS.default.hills)],
-  novice: () => [t("Avoiding heavy traffic, however far"), climbs(STARTS.novice.hills)],
-  trailmaxxing: () => [t("The least traffic stress, even if longer"), t("Your target distance, if set"), climbs(STARTS.trailmaxxing.hills)],
-  "road-bike": () => [t("Pavement, not gravel or dirt"), t("Fewer stops and sharp turns"), balanced(), climbs(STARTS["road-bike"].hills)],
-  gravel: () => [t("Gravel and dirt, up to a quarter longer"), quiet(), climbs(STARTS.gravel.hills)],
-  "mountain-bike": () => [t("Trails at your level"), t("Calm roads to link them")],
-  "mountain-goat": () => [t("Climbs worth the detour, up to half again as long"), balanced()],
-  "group-ride": () => [balanced(), t("Roads over shared paths and dirt"), t("Fewer turns and stops"), climbs(STARTS["group-ride"].hills)],
-  "mass-ride": () => [t("Roads, never trails"), t("The flattest streets"), fewerTurns()],
-  fast: () => [t("The most direct way, whatever the traffic"), smooth()],
-  ebike: () => [t("Ways open to e-bikes"), quiet(), t("A direct way over hills")],
-  cargo: () => [quiet(), noBarriers(), climbs(STARTS.cargo.hills), smooth()],
-  tandem: () => [calm(), noBarriers(), fewerTurns(), climbs(STARTS.tandem.hills)],
-  walk: () => [onFoot()],
-  "walk-transit": () => [soonest(), onFoot()],
-  run: () => [t("Trails, paths and quiet streets"), t("Fewer traffic lights"), t("Lit ways after dark")],
-  bikeshare: () => [docks(), calm(), climbs(BIKESHARE_HILLS.classic)],
-  "bikeshare:ebike": () => [docks(), calm(), climbs(BIKESHARE_HILLS.ebike)],
-  "bike-transit": () => [soonest(), t("Stations a bike can get into"), quiet()],
-  "bike-transit:ebike": () => [soonest(), t("Stations a bike can get into"), quiet()],
-  "bikeshare-transit": () => [soonest(), calm()],
-  "bikeshare-transit:ebike": () => [soonest(), calm()],
-  rebalance: () => [t("Moving bikes to docks that need them"), calm(), climbs(BIKESHARE_HILLS.classic)],
-  "rebalance:ebike": () => [t("Moving bikes to docks that need them"), calm(), climbs(BIKESHARE_HILLS.ebike)],
+/** The turn charges in seconds (core/presets.py CALM_MANEUVER_PENALTY_S and HIGH_MANEUVER_PENALTY_S). */
+const TURN_S = 15;
+const FEWER_TURNS_S = 30;
+
+/** Each ride type's `avoid_bad_surfaces`, where it is not Everyday's 0.25. */
+export const SURFACES: Partial<Record<PresetId, number>> = {
+  trailmaxxing: 0.1,
+  "mountain-goat": 0.1,
+  gravel: 0,
+  "mountain-bike": 0,
+  fast: 0.75,
+  "road-bike": 0.9,
+  cargo: 0.6,
+  tandem: 0.6,
+  bikeshare: 0.6,
+  rebalance: 0.6,
+  "bikeshare-transit": 0.6,
+};
+/** "Paved only" (core/presets.py PAVED_SURFACE_AVOIDANCE). */
+const PAVED = 0.9;
+
+/** A run's wait at a light, and what its trail time counts (core/presets.py WAIT_WEIGHTS, core/run_plan.py TRAIL_WEIGHT). */
+const RUN_WAIT = 3;
+const RUN_TRAIL = 0.7;
+/** The ride types that count heavy traffic (LTS 4) 8 times a busy road, where the others count it twice (core/presets.py exposure_for). */
+export const HEAVY_8: readonly PresetId[] = ["trailmaxxing", "tandem", "mountain-bike", "bikeshare", "rebalance", "bikeshare-transit"];
+
+const ofHundred = (weight: number) => t("{n} of 100", { n: Math.round(weight) });
+const withPeople = (dials: Dials) => dials.carrying === "people";
+
+function traffic(preset: PresetId, stress: number): Factor {
+  // The slider's own words, shorter from 75 up, where they speak of a target distance or go on.
+  const line =
+    preset === "mass-ride" ? t("The group takes the lane.")
+    : preset === "novice" && stress === 100 ? t("Goes far around busy roads.")
+    : stress === 100 ? t("The least stressful route.")
+    : stress >= 75 && stress <= 80 ? t("Low-stress, unless much longer.")
+    : stressWords(stress);
+  return { name: t("Avoiding traffic"), value: ofHundred(stress), share: stress / 100, line };
+}
+
+function hills(preset: PresetId, at: number): Factor {
+  if (seeksClimbs(preset) && at > 10) return { name: t("Seeking climbs"), value: ofHundred(at), share: at / 100, line: t("Looks for long, steady climbs.") };
+  const grade = hillsGradePosition(at);
+  return { name: t("Avoiding hills"), value: t("Past {grade}%", { grade }), share: (LT1_GRADE_MAX_PCT - grade) / (LT1_GRADE_MAX_PCT - LT1_GRADE_MIN_PCT), line: t("Steeper climbs count extra.") };
+}
+
+function surface(preset: PresetId, dials: Dials): Factor {
+  const share = dials.paved ? PAVED : (SURFACES[preset] ?? 0.25);
+  const line =
+    preset === "group-ride" && !dials.paved ? t("Dirt counts more than a busy street.")
+    : share === 0 ? t("Gravel and dirt cost nothing extra.")
+    : share <= 0.1 ? t("Gravel is fine.")
+    : share <= 0.25 ? t("Prefers pavement a little.")
+    : share <= 0.6 ? t("Avoids rough surfaces.")
+    : share < PAVED ? t("Strongly prefers pavement.")
+    : t("Avoids gravel and dirt.");
+  return { name: t("Smooth pavement"), value: ofHundred(share * 100), share, line };
+}
+
+function turns(preset: PresetId, dials: Dials): Factor {
+  const seconds = dials.fewerTurns === true || (offersStopsAndTurns(preset) && !showsFewerTurns(preset)) ? FEWER_TURNS_S : TURN_S;
+  const sharp = sharpTurnWeightOf(preset, dials);
+  const each = t("Each turn counts as this much more.");
+  return { name: t("Fewer turns"), value: t("{n} sec", { n: seconds }), share: seconds / FEWER_TURNS_S, line: sharp === 1 ? each : `${each} ${t("Sharp turns: {n}× the extra.", { n: sharp })}` };
+}
+
+function waits(weight: number): Factor {
+  return { name: t("Waiting at lights and stops"), value: `${weight}×`, share: weight / WAIT_WEIGHT_MAX, line: weight === 1 ? t("No extra weight.") : t("Each minute counts as {n}.", { n: weight }) };
+}
+
+/** The factor cards, in one order for every ride type, so two are easy to compare; a walk has none. */
+export function rideFactors(preset: PresetId, dials: Dials): Factor[] {
+  if (onFoot(preset)) return [];
+  if (runs(preset)) return [{ name: t("Trails over streets"), value: `${Math.round((1 - RUN_TRAIL) * 100)}%`, share: 1 - RUN_TRAIL, line: t("Trail time counts this much less.") }, waits(RUN_WAIT)];
+  const all = [traffic(preset, dials.stress), hills(preset, dials.hills), surface(preset, dials), turns(preset, dials)];
+  // Mass Ride's own search (road capacity) weighs no waits.
+  return preset === "mass-ride" ? all : [...all, waits(waitWeightOf(preset, dials))];
+}
+
+/** Whether Ride settings can change every one of its cards. */
+export const changeable = (preset: PresetId) => offersStopsAndTurns(preset) && preset !== "mass-ride";
+
+const longBike = () => t("Plans around steps, stiles and narrow gaps.");
+const worst = () => t("Goes around the worst junctions where it can.");
+const wholeWay = () => t("Compares with riding all the way.");
+const live = () => t("Uses live WMATA times if you leave now.");
+const docks = () => t("Picks the quickest docks with bikes and spaces.");
+const crossings = () => t("Prefers signals for crossing busy roads.");
+const roadsOnly = () => t("Roads only, no trails.");
+
+/** What each does besides; a line the rider's own dials would make false is left out. */
+const SPECIAL: Partial<Record<PresetId, (dials: Dials) => (string | false)[]>> = {
+  default: (d) => [!d.trailsOff && t("Leans toward paths and protected lanes.")],
+  novice: () => [t("Treats every road as one level busier."), t("No limit on the detour around heavy traffic."), t("Says where to walk the bike past a busy stretch.")],
+  trailmaxxing: (d) => [offersTargetDistance("trailmaxxing", d.stress) && t("Aims for your target distance, if set."), t("Warns if heavy traffic is left.")],
+  "road-bike": () => [t("Avoids winding trails.")],
+  gravel: (d) => [!d.trailsOff && !d.paved && t("Looks for gravel and dirt, up to a quarter longer."), !d.trailsOff && !d.paved && t("Rides easy mountain-bike trails.")],
+  "mountain-bike": (d) => {
+    const trails = !d.trailsOff && !d.paved && d.mtbLevel !== 0;
+    return [trails && t("A trail mile counts as half a road mile."), trails && t("Keeps to trails at your level."), trails && t("Skips trails closed to bikes or marked closed when wet."), d.loop === true && t("Plans a loop unless you turn it off.")];
+  },
+  // core/presets.py seek_distance_ratio; no climb search at the top of the traffic slider.
+  "mountain-goat": (d) => [d.hills > 10 && d.stress < 100 && t("Goes up to {n}% longer for a climb.", { n: Math.round(d.hills / 2) })],
+  "group-ride": () => [t("Takes roads over shared paths and dirt."), worst()],
+  "mass-ride": () => [roadsOnly(), t("Prefers roads wide enough for the group."), t("Never against one-way traffic."), worst(), t("Works inside DC only.")],
+  fast: (d) => [d.stress <= 10 && t("Takes a busier road if it saves enough time."), t("Avoids winding trails.")],
+  ebike: () => [t("Skips ways closed to e-bikes.")],
+  cargo: () => [longBike()],
+  tandem: () => [longBike()],
+  walk: () => [t("Uses sidewalks, paths and crosswalks."), crossings()],
+  "walk-transit": () => [t("Compares with walking all the way."), crossings(), live()],
+  run: () => [t("Prefers lit ways after dark.")],
+  bikeshare: () => [docks()],
+  rebalance: () => [t("Moves a bike from a crowded dock to one that needs it.")],
+  "bike-transit": () => [wholeWay(), t("Takes your bike aboard, or parks it where bikes aren't allowed."), live()],
+  "bikeshare-transit": () => [wholeWay(), docks(), live()],
 };
 
-/** Its priorities; `people` is Cargo with passengers. */
-export function ridePriorities(id: RideId, people = false): string[] {
-  return people ? [t("Paths and protected lanes, even if longer"), ...PRIORITIES.cargo().slice(1)] : PRIORITIES[id]();
+/** What the ride type does besides, a short sentence each. */
+export function rideSpecials(preset: PresetId, dials: Dials): string[] {
+  const people = withPeople(dials);
+  return [
+    (people || HEAVY_8.includes(preset)) && t("Heavy traffic counts 8× a busy road."),
+    people && t("Counts light traffic a little too."),
+    ...(SPECIAL[preset]?.(dials) ?? []),
+    (preset === "ebike" || dials.assist || dials.bike === "ebike") && t("Times the trip at an e-bike's pace."),
+    preset !== "mass-ride" && trailsAreOff(preset, dials) && roadsOnly(),
+  ].filter((line): line is string => typeof line === "string");
 }

@@ -4,9 +4,10 @@ import { before, test } from "node:test";
 import assert from "node:assert/strict";
 import { click, render, type as typeIn } from "./testSupport/render.ts";
 import { RideTypePicker, RideTypeTiles } from "./RideTypePicker.tsx";
-import { startDials, type Dials } from "./lib/dials.ts";
+import { rideStart, startDials, type Dials } from "./lib/dials.ts";
 import { reloadFavorites } from "./lib/favoriteRides.ts";
-import { RIDES, type PresetId } from "./lib/presets.ts";
+import { RIDES, onFoot, partsOf, runs, type PresetId } from "./lib/presets.ts";
+import { rideFactors, rideSpecials } from "./lib/ridePriorities.ts";
 
 before(() => RideTypeTiles.load());
 
@@ -54,27 +55,68 @@ test("a starred commute type joins Plan's first view", async () => {
   reloadFavorites();
 });
 
-test("each tile's (i) says what its ride type puts first, one box at a time, and picks nothing", async () => {
+/** The open (i)'s cards: name, number, how far the bar is filled, line. */
+const cards = (screen: { container: Element }) => [...screen.container.querySelectorAll(".ride-factors li")].map((li) => [...li.children].map((el) => (el.firstElementChild as HTMLElement | null)?.style.width || el.textContent));
+
+test("a tile's (i) opens what its ride type weighs, a card per factor; Back gives the focus back, Use this picks", async () => {
   const { screen, chosen, open } = await picker();
   await open();
-  const lines = () => [...screen.container.querySelectorAll(".ride-tile-info li")].map((li) => li.textContent);
-  assert.deepEqual(lines(), [], "closed at first");
   await click(screen.button("About Road Bike"));
-  assert.match(screen.text(), /Road Bike puts first:/);
-  assert.deepEqual(lines(), ["Pavement, not gravel or dirt", "Fewer stops and sharp turns", "Quiet roads, if not much longer", "Gentle climbs, up to 8%"]);
-  const box = screen.container.querySelector(".ride-tile-info")!;
-  assert.equal(screen.button("About Road Bike").getAttribute("aria-controls"), box.id);
-  await click(screen.button("About Mountain Goat"));
-  assert.equal(screen.container.querySelectorAll(".ride-tile-info").length, 1);
-  assert.equal(screen.button("About Road Bike").getAttribute("aria-expanded"), "false");
-  await click(screen.button("About Mountain Goat"));
-  assert.deepEqual(lines(), []);
+  assert.ok(screen.dialog("Road Bike"));
+  assert.equal(document.activeElement?.textContent, "Road Bike");
+  assert.deepEqual(cards(screen), [
+    ["Avoiding traffic", "40 of 100", "40%", "Balanced"],
+    ["Avoiding hills", "Past 8%", "50%", "Steeper climbs count extra."],
+    ["Smooth pavement", "90 of 100", "90%", "Avoids gravel and dirt."],
+    ["Fewer turns", "30 sec", "100%", "Each turn counts as this much more. Sharp turns: 3× the extra."],
+    ["Waiting at lights and stops", "3×", "60%", "Each minute counts as 3."],
+  ]);
+  assert.match(screen.text(), /Avoids winding trails\./);
+  assert.equal(tiles(screen).length, 0, "in place of the tiles");
+  await click(screen.button("Back"));
+  assert.ok(screen.dialog("Ride type"));
+  assert.equal(document.activeElement, screen.button("About Road Bike"));
+  assert.equal(chosen.length, 0);
   await click(screen.button("More rides"));
+  assert.equal(screen.container.querySelectorAll(".ride-tile-at .info-tip").length, tiles(screen).length, "every tile has one");
   await click(screen.button("About Cargo with passengers"));
-  assert.equal(lines()[0], "Paths and protected lanes, even if longer");
-  // Every tile has one.
-  assert.equal(screen.container.querySelectorAll(".ride-tile-at .info-tip").length, tiles(screen).length);
-  assert.deepEqual(chosen, []);
+  assert.deepEqual(cards(screen)[0].slice(0, 2), ["Avoiding traffic", "80 of 100"]);
+  await click(screen.button("Back"));
+  assert.ok(screen.dialog("More rides"), "back to the view it was on");
+  await click(screen.button("About Cargo with passengers"));
+  await click(screen.button("Use this"));
+  assert.equal(chosen[0].preset, "cargo");
+  assert.equal(chosen[0].dials.carrying, "people");
+  assert.equal(screen.all("dialog").length, 0);
+  await open();
+  assert.ok(screen.dialog("Ride type"), "the next opening starts at the tiles");
+});
+
+test("every ride type's (i) has its cards or, on foot, what it does; the rider's own shows its own weights", () => {
+  for (const { id } of RIDES) {
+    const { preset } = partsOf(id);
+    const dials = rideStart(id);
+    const factors = rideFactors(preset, dials);
+    assert.equal(factors.length, onFoot(preset) ? 0 : runs(preset) ? 2 : preset === "mass-ride" ? 4 : 5, id);
+    assert.ok(factors.every(({ share }) => share >= 0 && share <= 1), id);
+    assert.ok(rideSpecials(preset, dials).length > 0, id);
+  }
+  const mine = rideFactors("default", { ...startDials("default"), stress: 100, paved: true, waitWeight: 2.5 });
+  assert.deepEqual(mine.map(({ value }) => value), ["100 of 100", "Past 8%", "90 of 100", "15 sec", "2.5×"]);
+  // A line the rider's dials make false is left out.
+  assert.match(rideSpecials("mountain-goat", startDials("mountain-goat")).join(), /up to 50% longer/);
+  assert.deepEqual(rideSpecials("gravel", { ...startDials("gravel"), trailsOff: true }), ["Roads only, no trails."]);
+  assert.ok(!rideSpecials("trailmaxxing", { ...startDials("trailmaxxing"), stress: 40 }).join().includes("target"));
+  assert.equal(rideFactors("mountain-goat", startDials("mountain-goat"))[1].name, "Seeking climbs");
+});
+
+test("the cards show what Use this gives: Paved only stays on", async () => {
+  const { screen, chosen, open } = await picker("default", { ...startDials("default"), paved: true });
+  await open();
+  await click(screen.button("About Gravel"));
+  assert.equal(cards(screen)[2][1], "90 of 100");
+  await click(screen.button("Use this"));
+  assert.equal(chosen[0].dials.paved, true);
 });
 
 test("a tile chooses its ride type, closes the popup and gives the focus back", async () => {
