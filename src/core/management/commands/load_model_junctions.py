@@ -11,9 +11,8 @@ junction is priced by the formula; the model came nearer the raters' levels in p
 learned from (docs/stress/rating-model.md). Each row is marked `by_model`. A junction with a node a
 rater rated is never written, and a load replaces only the model's earlier rows.
 
-Left to the formula: `along`, which the model does not rate; a move the model says nobody can make;
-and a crossing it calls easy with some doubt (`DOUBT`), as the formula calls fewer hard crossings
-easy. No seconds are written, so waits stay the delay model's own.
+Left to the formula: `along`, which the model does not rate, and a move the model says nobody can
+make. No seconds are written, so waits stay the delay model's own.
 """
 
 from __future__ import annotations
@@ -30,25 +29,12 @@ from django.utils import timezone
 
 from .load_junction_raters import BATCH, _open, read_nodes
 
-# A crossing rated EASY or less with at least this `cross_too_calm` keeps the formula's price. Of
-# 7,206 crossings in Florida, hidden from the model, that leaves 1% to the formula and cuts the hard
-# ones called easy from 59 to 30 of 2,049. Chosen on that test: our default.
-EASY, DOUBT = 2.5, 0.1
-
 
 def _rows(path: Path):
     with _open(path) as lines:
         for line in lines:
             if line.strip():
                 yield json.loads(line)
-
-
-def levels(row: dict) -> tuple[float | None, float | None]:
-    """The levels to load of a junction the model rated: across, and turning left."""
-    cross = row.get("cross")
-    if cross is not None and cross <= EASY and row["cross_too_calm"] >= DOUBT:
-        cross = None
-    return cross, row.get("left")
 
 
 class Command(BaseCommand):
@@ -67,12 +53,11 @@ class Command(BaseCommand):
         from routemaker.junction_items import control_tagged
 
         counts: Counter = Counter()
-        found: dict[str, tuple] = {}
+        found: dict[str, tuple[float | None, float | None]] = {}
         for row in _rows(Path(options["rated"])):
             if row.get("rated_by") != "model":
                 raise CommandError("that is not rating_model.py's output (rated_by is not model)")
-            both = levels(row)
-            counts["doubtful"] += both[0] is None and row.get("cross") is not None
+            both = (row.get("cross"), row.get("left"))
             if both != (None, None):
                 found[row["id"]] = both
         controls = {
@@ -122,7 +107,6 @@ class Command(BaseCommand):
             JunctionRater.objects.bulk_create(batch)
         self.stdout.write(f"{counts['junctions']:,} junctions at {written:,} nodes")
         self.stdout.write(f"  {counts['rated']:,} junctions left alone: a rater rated them")
-        self.stdout.write(f"  {counts['doubtful']:,} doubtful easy crossings left to the formula")
         if not options["confirm"]:
             self.stdout.write("Dry run: nothing written. The same with --confirm loads it.")
             return

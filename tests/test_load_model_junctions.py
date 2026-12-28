@@ -14,8 +14,8 @@ pytestmark = pytest.mark.django_db
 SIGNAL = {"traffic_signals": True}
 
 
-def rated(id_: str, cross=3.0, left=3.5, doubt=0.0, by="model") -> dict:
-    return {"id": id_, "rated_by": by, "cross": cross, "cross_too_calm": doubt, "left": left}
+def rated(id_: str, cross=3.0, left=3.5, by="model") -> dict:
+    return {"id": id_, "rated_by": by, "cross": cross, "left": left}
 
 
 def files(tmp_path, rows: list[dict]) -> list[str]:
@@ -70,15 +70,10 @@ def test_a_second_load_replaces_only_the_models_rows(tmp_path) -> None:
     assert row.control == "signal" and row.cross_delay_s is None and row.along_stress is None
 
 
-def test_a_doubtful_easy_crossing_is_left_to_the_formula(tmp_path) -> None:
-    rows = [
-        rated("j1", cross=2.0, doubt=0.1),
-        rated("j2", cross=2.0, doubt=0.09),
-        rated("j3", cross=3.0, doubt=0.4),
-        rated("j4", cross=2.0, left=None, doubt=0.4),
-    ]
-    assert "2 doubtful easy crossings" in load(tmp_path, rows, "--confirm")
-    assert {n: v[0] for n, v in levels().items() if n < 100} == {1: None, 2: 2.0, 3: 3.0}
+def test_a_junction_the_model_gives_no_move_is_left_to_the_formula(tmp_path) -> None:
+    rows = [rated("j1", cross=None), rated("j2", cross=None, left=None)]
+    load(tmp_path, rows, "--confirm")
+    assert {n: v[:2] for n, v in levels().items() if n < 100} == {1: (None, 3.5)}
 
 
 def test_a_raters_file_or_another_exports_items_are_refused(tmp_path) -> None:
