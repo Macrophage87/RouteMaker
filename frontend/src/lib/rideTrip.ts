@@ -285,9 +285,10 @@ function bikeshareTrip(route: RouteResponse): RideTrip | null {
     };
   }
   const after = plan.walk_end ? walkPart({ coordinates: plan.walk_end.geometry.coordinates, turns: plan.walk_end.turns ?? [], to: null }, plan.walk_end.duration_s) : null;
+  // Planned on the phone: watched all the same, for once there is a signal.
   // A Rebalance Ride's docks are its point (a crowded one to an emptier one): not watched for bikes and room.
   const dockOf = (stop: typeof start) => (stop.kind === "dock" ? { at: [stop.lon, stop.lat] as LonLat, name: stop.name } : null);
-  const shareDocks = plan.rebalance ? null : { bike: plan.bike, pickup: approach ? dockOf(start) : null, dropoff: dockOf(end), ...(plan.counts_published === false ? { uncounted: true } : {}), ...(plan.operator ? { operator: plan.operator } : {}) };
+  const shareDocks = plan.rebalance ? null : { bike: plan.bike, pickup: approach ? dockOf(start) : null, dropoff: dockOf(end), ...(plan.counts_published === false && !route.phone_plan ? { uncounted: true } : {}), ...(plan.operator ? { operator: plan.operator } : {}) };
   const ends = end.kind === "dock" ? t("Dock at {place}.", { place: end.name }) : null;
   return { approach, finish, ends, departure: null, rest: null, shareBike: true, sharePlan: true, shareDocks, onward: after ? [after] : [] };
 }
@@ -550,6 +551,8 @@ export function rideLegOf(
 ): { points: LonLat[]; loop: boolean; preset: PresetId; trip: RideTrip | null } {
   const trip = rideTripOf(route, points);
   const line = route.geometry.coordinates as LonLat[];
+  // A ride to a station planned on the phone, with no trip after it: planned again, it stays the ride to that station.
+  if (!trip && route.phone_plan && route.preset === "bike-transit") return { points, loop, preset: ownEbike(route) ? "ebike" : "default", trip };
   if (!trip || trip.asPlanned || line.length < 2) return { points, loop, preset: route.preset, trip };
   // A run (2026-11-02) re-plans and saves as it was planned: its stops and its loop, at the runner's pace. A loop
   // from the start alone keeps its shape as stops a third and two thirds along it, so a re-plan still goes round.

@@ -1225,7 +1225,10 @@ No credit: nothing from these is used.
   /api/bikeshare/docks: a bounded view, capped counts, no bike ids, nothing kept; zoomed out, GET
   /api/bikeshare/systems: each system's name, stations and bikes now, its card linking to the operator's
   app in the phone's store, <https://capitalbikeshare.com/how-it-works>), a live
-  display and not the data handed on as a dataset. Read live while a rider plans, about once a minute for the whole
+  display and not the data handed on as a dataset. From v0.54.0, where its docks are (id, name and place, no counts) is kept on the phone with a
+  fallback map, for the app to use while our server cannot be reached (`core.offline_places`, GET
+  /api/offline/places: one square of the map, to this site's own pages only), a part of the app and not
+  offered as a dataset. Read live while a rider plans, about once a minute for the whole
   deployment, kept as one shared latest copy and never as history; there is no raw-file record and
   no sha256, because nothing is downloaded to keep. The sampled test fixtures
   (`tests/data/gbfs`) are a test sample, not a dataset.

@@ -5,7 +5,9 @@
  *   places (lib/recentPlaces.ts);
  * - in the kept fallback maps round the search's spot (lib/openPacks.ts groundsForSearch), their named places (towns, parks,
  *   trailheads, stations, food, shops; pipeline/offline_places.py) and its streets and trails, each street at its
- *   stretch nearest the spot.
+ *   stretch nearest the spot;
+ * - the bikeshare docks and transit stops kept with those maps (lib/offlinePlaces.ts), and Metro's and the Penn Line's
+ *   stations (lib/railData.ts), each once: not one the maps' places name already. Bus stops come last.
  * Each word typed must begin a word of the name ("rock cr" finds Rock Creek Trail). Saved places first, then recent
  * ones, then the name typed (geocode.ts nameFit), then names that begin with it, each nearest first. Not Photon: no house numbers and no spelling
  * mistakes forgiven. Nothing is sent or kept.
@@ -16,7 +18,9 @@ import { favoritesCopy } from "./favoritePlaces.ts";
 import { readStartMyGo } from "./myGo.ts";
 import { EDGE_FIELDS, GRAPH_DEG, type CorridorGraph } from "./offlineRouter.ts";
 import { openForPlan } from "./offlinePlan.ts";
+import { placesNear } from "./offlinePlaces.ts";
 import { groundsForSearch } from "./openPacks.ts";
+import { RAIL_STATIONS } from "./railData.ts";
 import { readRecentPlaces } from "./recentPlaces.ts";
 import type { PackStore } from "./regionPack.ts";
 import { t } from "./i18n.ts";
@@ -134,6 +138,34 @@ export function packMatches(graph: CorridorGraph & PackPlaces, query: readonly s
   return found;
 }
 
+/** Docks and stops are looked for this far round the spot, as the squares are (squares.ts OPEN_MILES). */
+const STOP_MILES = 10;
+/** A station of one name this near another found is the same one. Our default. */
+const SAME_STATION_M = 400;
+
+/** The kept docks and stops, and the app's own stations, named by `query`. */
+async function stopMatches(query: readonly string[], near: LonLat | null): Promise<Found[]> {
+  const { docks, stops } = await placesNear(near ? [near] : [], STOP_MILES);
+  const found: Found[] = [];
+  const add = (name: string, at: LonLat, kind: string, osm_key: string, osm_value: string, later = 0) => {
+    const score = matchScore(query, name);
+    if (!score) return;
+    const place: Place = { name, label: name, lon: at[0], lat: at[1], kind, osm_key, osm_value };
+    found.push({ place, rank: packRank(place, query, score) + later, distM: near ? haversineM(near, at) : 0 });
+  };
+  for (const s of RAIL_STATIONS) add(s.name, s.point, "station", "railway", "station");
+  for (const s of stops) {
+    if (s.bus) add(s.name, [s.lon, s.lat], "other", "highway", "bus_stop", 5);
+    else if (s.ferry) add(s.name, [s.lon, s.lat], "station", "amenity", "ferry_terminal");
+    else add(s.name, [s.lon, s.lat], "station", "railway", "station");
+  }
+  for (const d of docks) add(d.name, d.at, "bike", "amenity", "bicycle_rental");
+  return found;
+}
+
+const isStop = (p: Place) => p.kind === "station" || p.osm_value === "bus_stop" || p.osm_value === "bicycle_rental" || p.kind === "bike";
+const bare = (name: string) => words(name).filter((w) => w !== "station" && w !== "metro").join(" ");
+
 /** Home, Work and the saved places kept on this device, and the recent places, named by `query`. */
 export function savedMatches(query: readonly string[], near: LonLat | null): Found[] {
   const found: Found[] = [];
@@ -170,12 +202,15 @@ export async function searchOffline(query: string, near: LonLat | null | undefin
       found.push(...named);
       if (named.length) break;
     }
+    found.push(...(await stopMatches(asked, spot).catch(() => [])));
     found.sort((a, b) => a.rank - b.rank || a.distM - b.distM);
     const seen = new Set<string>();
     const out: Place[] = [];
     for (const { place } of found) {
       const key = `${place.name.toLowerCase()}|${place.lon.toFixed(3)},${place.lat.toFixed(3)}`;
       if (seen.has(key)) continue;
+      // One station, dock or stop, from the maps' places and the stops' own list.
+      if (isStop(place) && out.some((o) => o.kind === place.kind && bare(o.name) === bare(place.name) && haversineM([o.lon, o.lat], [place.lon, place.lat]) <= SAME_STATION_M)) continue;
       seen.add(key);
       out.push(place);
       if (out.length >= OFFLINE_RESULTS) break;

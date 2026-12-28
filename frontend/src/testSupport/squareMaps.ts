@@ -113,6 +113,8 @@ export function squareServer(now: { files: Files; list: unknown }) {
       state.lists++;
       return Response.json(state.list);
     }
+    // The docks and stops of a kept square (lib/offlinePlaces.ts): not a map file.
+    if (url.startsWith("/api/offline/places")) return new Response("", { status: 404 });
     const id = /\/sq-(.+)\.json\.gz$/.exec(url)?.[1] ?? "";
     asked.push(id);
     state.most = Math.max(state.most, ++state.atOnce);

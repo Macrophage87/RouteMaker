@@ -34,6 +34,7 @@ import {
   stopLabel,
   type MapStop,
 } from "./transitStops.ts";
+import { setPlacesStoreForTest, type SquarePlaces } from "./offlinePlaces.ts";
 import { stationPlaceName, type Station } from "./railStations.ts";
 import { STATION_NAME, STATION_NAME_SIZE } from "./railLayer.ts";
 import { MAP_MAX_ZOOM } from "./intersectionMarkers.ts";
@@ -580,4 +581,33 @@ test("the commuter bus tile is violet, told from the plain tile, and its bus rea
     // Not the plain stop's tile.
     assert.notDeepEqual(at(1, c), Array.from(busIcon(2, dark).data.slice(((c * width) + 1) * 4, ((c * width) + 1) * 4 + 4)));
   }
+});
+
+test("our server out of reach: the stops kept with the fallback map are drawn, and its own once it answers", async (t) => {
+  const items = new Map([["routemaker.regionPacks", JSON.stringify([{ id: "made", name: "Made up", buildId: "b", bytes: 1, sha256: "s", levelFactor: [1], key: "made", squares: { "-321_161": [1, "x"] } }])]]);
+  const had = Object.getOwnPropertyDescriptor(globalThis, "localStorage");
+  Object.defineProperty(globalThis, "localStorage", { configurable: true, value: { getItem: (k: string) => items.get(k) ?? null, setItem: () => {}, removeItem: () => {} } });
+  const places = { systems: [], docks: [], stop_systems: ["PRT Light Rail"], stops: [[0, "Station Square", -80.0046, 40.4339, "rail", "yes"], [0, "Fifth Ave", -80.0046, 40.434, "bus", "yes"]] } as SquarePlaces;
+  setPlacesStoreForTest({ get: async () => places, put: async () => {}, delete: async () => {}, keys: async () => [] });
+  t.after(() => {
+    setPlacesStoreForTest(null);
+    if (had) Object.defineProperty(globalThis, "localStorage", had);
+    else delete (globalThis as { localStorage?: unknown }).localStorage;
+  });
+  let up = false;
+  const { map, sources } = standIn(13, [-80.1, 40.4, -79.9, 40.5]);
+  const fetchImpl = async () => {
+    if (!up) throw new TypeError("Failed to fetch");
+    return new Response(JSON.stringify({ stops: [{ ...STATION_SQUARE, name: "Smithfield" }] }));
+  };
+  const stops = attachTransitStops(map, { rail: () => ({ metro: true, marc: true }), stations: [], pixelRatio: 1, fetchImpl });
+  const names = () => (sources.get(STOPS_SOURCE)?.data as { features: Array<{ properties: { name: string } }> }).features.map((f) => f.properties.name);
+  for (let i = 0; i < 50 && !names().length; i++) await new Promise((resolve) => setTimeout(resolve, 10));
+  assert.deepEqual(names(), ["Station Square"], "no bus stop from this far out");
+  up = true;
+  t.mock.timers.enable({ apis: ["Date"], now: Date.now() + 3_600_000 });
+  stops.sync();
+  await settle();
+  await settle();
+  assert.deepEqual(names(), ["Smithfield"]);
 });

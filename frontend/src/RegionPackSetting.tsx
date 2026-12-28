@@ -1,22 +1,32 @@
 import { useEffect, useRef, useState } from "react";
 import { Once, later } from "./app/later.tsx";
 import { SettingRow } from "./SettingRow.tsx";
+import { askPersist } from "./lib/offlineRouteStore.ts";
 import { sizeText } from "./lib/offlineRoutes.ts";
+import { t } from "./lib/i18n.ts";
+import { readRideMaps } from "./lib/ridePool.ts";
+import { browserEnv, locate } from "./lib/geolocation.ts";
+import { lastFix } from "./lib/seenFixes.ts";
 import {
   PACK_HELP,
   PACK_LABEL,
   PACK_MANAGE,
   PACK_NONE_KEPT,
+  PACK_RIDES_AUTO,
+  PACK_RIDES_ON_WIFI,
   browserConnection,
   packListOnce,
   findLost,
   isPhone,
   keepCurrent,
+  keepNear,
   keptBytes,
   keptPacks,
   onDownloads,
   onPhoneText,
   packUpdateWay,
+  setRideMaps,
+  tellsWifi,
   type PackList,
 } from "./lib/regionPack.ts";
 
@@ -36,6 +46,7 @@ export function RegionPackSetting({ idBase }: { idBase: string }) {
   const [kept, setKept] = useState(() => keptPacks());
   const [list, setList] = useState<PackList | null | undefined>(undefined);
   const [open, setOpen] = useState(false);
+  const [auto, setAuto] = useState(() => readRideMaps().auto);
   const live = useRef(true);
 
   useEffect(() => {
@@ -56,6 +67,17 @@ export function RegionPackSetting({ idBase }: { idBase: string }) {
     };
     // Once per opening of Settings.
   }, []);
+
+  const turn = () => {
+    const next = !auto;
+    setAuto(next);
+    if (next) void askPersist();
+    void setRideMaps({ ...readRideMaps(), auto: next }).then(async () => {
+      if (!next) return;
+      const found = lastFix() ? null : await locate(browserEnv());
+      await keepNear(found?.ok ? found.fix.point : lastFix(), true);
+    });
+  };
 
   const summary = kept.length
     ? onPhoneText(sizeText(keptBytes(kept)))
@@ -86,6 +108,19 @@ export function RegionPackSetting({ idBase }: { idBase: string }) {
           {PACK_MANAGE}
         </button>
       </SettingRow>
+      {/* Not with an earlier server's whole packs, nor on a phone that never says it is on Wi-Fi: nothing could come by itself. */}
+      {(!list || list.squares) && tellsWifi() && (
+        <SettingRow infoId={`${idBase}-auto-info`} about={PACK_RIDES_AUTO} info={PACK_RIDES_ON_WIFI}>
+          <button type="button" role="switch" className="switch" aria-checked={auto} aria-labelledby={`${idBase}-auto`} aria-describedby={`${idBase}-auto-info`} onClick={turn}>
+            <span id={`${idBase}-auto`} className="switch-label">
+              {PACK_RIDES_AUTO}
+            </span>
+            <span className="switch-state" aria-hidden="true">
+              {auto ? t("On") : t("Off")}
+            </span>
+          </button>
+        </SettingRow>
+      )}
       <Once when={open}>
         <RegionPackDialog
           open={open}

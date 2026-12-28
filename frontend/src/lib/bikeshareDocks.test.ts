@@ -109,7 +109,7 @@ test("words: the counts with 0 said as 0, closed and unknown, the feed's time an
   assert.deepEqual(dockCounts(parsed.docks[0]), ["5 classic", "2 e-bikes", "3 open docks"]);
   assert.deepEqual(dockCounts(parsed.docks[1]), ["0 classic", "0 e-bikes", "1 open dock"]);
   assert.deepEqual(dockCounts(parsed.docks[2]), ["Closed"]);
-  assert.deepEqual(dockCounts(parsed.docks[3]), ["Counts unknown"]);
+  assert.deepEqual(dockCounts(parsed.docks[3]), ["Bike and dock counts unknown"]);
   const card = dockCard(parsed.docks[0], parsed);
   assert.equal(card[0], "Union Station");
   assert.deepEqual(card.slice(1, 4), ["5 classic", "2 e-bikes", "3 open docks"]);
@@ -121,7 +121,7 @@ test("words: the counts with 0 said as 0, closed and unknown, the feed's time an
 
 test("a dock with no counts whose place is from OpenStreetMap: its card still names its service", () => {
   const dock = { operator: "rva", id: "osm-node-1", name: "E Grace St & N 6th St", lon: -77.437, lat: 37.541, classic: null, ebikes: null, docks: null, closed: false };
-  assert.deepEqual(dockCard(dock, { availability: "unknown", as_of: null, credit: ["OpenStreetMap"] }), ["E Grace St & N 6th St", "RVA Bike Share", "Counts unknown", "Source: OpenStreetMap open data."]);
+  assert.deepEqual(dockCard(dock, { availability: "unknown", as_of: null, credit: ["OpenStreetMap"] }), ["E Grace St & N 6th St", "RVA Bike Share", "Bike and dock counts unknown", "Source: OpenStreetMap open data."]);
 });
 
 test("with no service named, the server answers for the one that serves the view", () => {

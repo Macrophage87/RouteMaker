@@ -122,6 +122,8 @@ export function BikeshareDocksOverlay({
       for (const id of DOCK_LAYERS) map.setLayoutProperty(id, "visibility", "visible");
 
       let latest: DocksAnswer | null = null;
+      let countedAt = 0;
+      let countedIn: Bounds | null = null;
       let controller: AbortController | null = null;
       let settle = 0;
       // What a ride last asked for. The minute's poll asks again whatever came of it.
@@ -180,7 +182,10 @@ export function BikeshareDocksOverlay({
         const answer = await loadDocks(path, undefined, mine.signal);
         if (mine.signal.aborted) return;
         // A failed refresh keeps the last counts on the map; the section says they are unavailable.
+        // Nor do the phone's own docks, with no counts, replace fresh ones still in view.
+        if (answer?.kept && latest && !latest.kept && Date.now() - countedAt < NAMES_KEPT_MS && viewInside(view, countedIn)) return reportRef.current({ answer: latest, asked: true, zoom });
         if (answer) {
+          if (!answer.kept) [countedAt, countedIn] = [Date.now(), wide ?? docksBox(view)];
           latest = answer;
           draw(answer);
         }

@@ -12965,6 +12965,12 @@ until that deployment's next map.
   nothing and keeps what it has. From a v 1 manifest it lists `packs` as before, each with its
   `area`, and no `maps`. 503 `not_built` before the first build. 30 a minute per client (our
   default).
+- **Docks and stops** (v0.54.0) come apart from the map files, so they need no rebuild:
+  `GET /api/offline/places?square=-309_155` (`core.offline_places`) answers one square's bikeshare
+  docks and transit stops, places only, with no bike counts or times. It reads the same copies as the
+  map's layers (Metro left out, as there). `docks` or `stops` is `null` where a feed or the schedule
+  cannot be read, never a short list, and is then cached 1 minute instead of a day. 240 a minute per
+  client (our default: the largest map has 209 squares).
 - **Served** by the web server, never an api worker:
   `/offline-packs/packs-<build id>/sq-<x>_<y>.json.gz` and the older `<region>.json.gz`, never the
   manifest, same-site only, kept a day. Compose's Caddy mounts `${DATA_ROOT}/tiles` read-only at
@@ -13013,8 +13019,9 @@ until that deployment's next map.
   them: only for 10 miles or more (`ROUTE_OFFER_MIN_MILES`), and never again once closed on
   three routes with none added (`ROUTE_OFFER_CLOSES`); both our defaults.
 - **Along your rides** (`lib/ridePool.ts`, `useRideMaps.ts`): one kept map of the squares added for
-  planned rides, by that offer or, with "Add maps for rides I plan" on (off by default), by itself on
-  Wi-Fi after 15 seconds on screen or on Start or Save. Over its limit (100 MB, 250 MB, 500 MB or
+  planned rides, by that offer or, with Settings' "Download maps on Wi-Fi" on (off by default), by itself on
+  Wi-Fi after 15 seconds on screen or on Start or Save. The same switch adds the map round the rider
+  (`keepNear`: what a plan there would open), as it is turned on and about twice a day. Over its limit (100 MB, 250 MB, 500 MB or
   1 GB; 250 by default) the squares used least recently are deleted: used is added, started, or opened
   with no signal. A square a map downloaded by hand has too, or one still to finish, neither counts
   nor goes. A download cut short adds what came. Every line a ride takes is held until the ride ends.

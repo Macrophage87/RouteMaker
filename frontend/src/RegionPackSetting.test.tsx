@@ -8,7 +8,8 @@ import { click, render } from "./testSupport/render.ts";
 import { cutSquares, filesOf, listing, madeNetwork, squareServer } from "./testSupport/squareMaps.ts";
 import { RegionPackDialog } from "./RegionPackDialog.tsx";
 import { RegionPackSetting } from "./RegionPackSetting.tsx";
-import { downloadPack, downloads, keptPacks, type KeptPack, type PackInfo, type PackList, type PackStore } from "./lib/regionPack.ts";
+import { forgetFixes, noteFix } from "./lib/seenFixes.ts";
+import { downloadPack, downloads, forgetPackList, keptPacks, type KeptPack, type PackInfo, type PackList, type PackStore } from "./lib/regionPack.ts";
 
 const MB = 1024 * 1024;
 const square = (w: number, s: number, e: number, n: number): [number, number][] => [[w, s], [e, s], [e, n], [w, n], [w, s]];
@@ -315,4 +316,43 @@ test("Settings opened on Wi-Fi: a kept map whose bytes the browser cleared is fe
   assert.deepEqual([...now.asked].sort(), Object.keys(files).sort());
   assert.equal(stored("routemaker-region-pack", "pack").length, now.asked.length);
   globalThis.fetch = real;
+});
+
+test("Download maps on Wi-Fi: off until turned on, then the map round the rider comes at once, and it is remembered", async () => {
+  const files = filesOf(cutSquares(madeNetwork(20, 20)));
+  const now = squareServer({ files, list: listing(files, [{ id: "west", name: "West", squares: Object.keys(files) }]) });
+  const real = globalThis.fetch;
+  globalThis.fetch = now.fetcher;
+  Object.defineProperty(navigator, "connection", { configurable: true, value: { type: "wifi" } });
+  noteFix([-77.45, 38.8]);
+  try {
+    forgetPackList();
+    const screen = await render(<RegionPackSetting idBase="maps" />);
+    await act(async () => new Promise((r) => setTimeout(r, 50)));
+    const auto = screen.get("switch", "Download maps on Wi-Fi");
+    assert.equal(auto.getAttribute("aria-checked"), "false");
+    assert.equal(now.asked.length, 0, "nothing by itself before that");
+    await click(auto);
+    await act(async () => new Promise((r) => setTimeout(r, 100)));
+    await settle();
+    assert.equal(auto.getAttribute("aria-checked"), "true");
+    assert.ok(now.asked.includes("-310_155"), "the rider's own square");
+    assert.match(screen.text(), /On this phone: /);
+    await screen.unmount();
+    const again = await render(<RegionPackSetting idBase="maps" />);
+    assert.equal(again.get("switch", "Download maps on Wi-Fi").getAttribute("aria-checked"), "true");
+    await again.unmount();
+    // A phone that never says what it is on (an iPhone): a switch that could do nothing is not shown.
+    Object.defineProperty(navigator, "connection", { configurable: true, value: undefined });
+    const agent = Object.getOwnPropertyDescriptor(navigator, "userAgent");
+    Object.defineProperty(navigator, "userAgent", { configurable: true, value: "Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X)" });
+    const iphone = await render(<RegionPackSetting idBase="maps" />);
+    assert.equal(iphone.all("switch", /./).length, 0);
+    await iphone.unmount();
+    if (agent) Object.defineProperty(navigator, "userAgent", agent);
+    else delete (navigator as { userAgent?: string }).userAgent;
+  } finally {
+    globalThis.fetch = real;
+    forgetFixes();
+  }
 });

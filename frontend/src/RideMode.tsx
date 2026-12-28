@@ -44,8 +44,8 @@ import { HoldTimer } from "./lib/holdTimer.ts";
 import { leftStretch, rejoinsFirst, startsWayBack, steadyPoint, toStartRoute, wayBackRoute, wayBackShown } from "./lib/rejoin.ts";
 import { fetchOfflineNetwork, offlineWayBackRoute, type OfflineNetwork } from "./lib/offlineWayBack.ts";
 import { ridePacks } from "./lib/openPacks.ts";
-import { OFFLINE_RECHECK_MOST_MS, OFFLINE_RECHECK_MS } from "./lib/offlinePlan.ts";
-import { OUT, answerOrOut, outKind, plannerReachable } from "./lib/plannerOut.ts";
+import { OFFLINE_RECHECK_MOST_MS, OFFLINE_RECHECK_MS, dockedOffline, releaseOfflinePack } from "./lib/offlinePlan.ts";
+import { OUT, answerOrOut, outKind, plannerOut, plannerReachable } from "./lib/plannerOut.ts";
 import {
   ON_DETOUR_SAID,
   ON_STANDARD_SAID,
@@ -293,7 +293,7 @@ import {
   type Still,
 } from "./lib/rideDock.ts";
 import { keepLeftRideBike } from "./lib/rideResume.ts";
-import { DOCK_WATCH_MS, DROPOFF_NEAR_M, askWalkOn, dockKey, dockRunOut, dropoffFullSaid, findWatched, leftWords, NEAR_DOCK_M, NEXT_DOCK_FINDING, NEXT_DOCK_NONE, pickupOutSaid, tripDockedAt, walkOnFrom, walkOnTo, watchedLeg, watchPath, type WatchedDock } from "./lib/dockWatch.ts";
+import { DOCK_WATCH_MS, DROPOFF_NEAR_M, askWalkOn, dockKey, dockRunOut, dropoffFullSaid, findWatched, leftWords, NEAR_DOCK_M, NEXT_DOCK_FINDING, NEXT_DOCK_NONE, pickupOutSaid, tripDockedAt, walkOnFrom, walkOnOf, walkOnTo, watchedLeg, watchPath, type WatchedDock } from "./lib/dockWatch.ts";
 import { Icon } from "./Icon.tsx";
 import { TOPO_LINES_LABEL, setTopoLines, topoArchive, useTopoLines } from "./lib/topoLines.ts";
 import { TOPO_LINES_ROW_UNAVAILABLE } from "./lib/terrainSection.ts";
@@ -4253,13 +4253,19 @@ export function RideMode({
     const dock = { at: place.point, name: place.title };
     const on = walkOnTo(trip, was);
     const points: LonLat[] = [here, place.point];
-    const [found, walkRoute] = await Promise.all([
-      askRoute(points, rideRef.current.goodFix?.headingDeg ?? null, false),
-      haversineM(place.point, on.at) > DOCKED_M ? askWalkOn(place.point, on.at, dialsRef.current) : null,
-    ]).catch(() => [null, null] as const);
-    if (ended.current || !found?.ok) return false;
-    const walk = walkRoute ? (walkRoute.ok ? walkOnFrom(walkRoute.route, on.to) : null) : null;
-    if (walkRoute && !walk) return false;
+    const walksOn = haversineM(place.point, on.at) > DOCKED_M;
+    const [asked, walkRoute] = await Promise.all([
+      answerOrOut(askRoute(points, rideRef.current.goodFix?.headingDeg ?? null, false)),
+      walksOn ? answerOrOut(askWalkOn(place.point, on.at, dialsRef.current)) : null,
+    ]).catch(() => [OUT, OUT] as const);
+    // Our server out of reach: both found on the phone.
+    const isOut = (r: typeof asked | null) => r === OUT || (r !== null && !r.ok && plannerOut(r.error));
+    const out = isOut(asked) || isOut(walkRoute);
+    const phone = out ? await dockedOffline(here, place.point, walksOn ? on.at : null, preset, trip.shareDocks!.bike).finally(releaseOfflinePack) : null;
+    const found = phone ?? (asked !== OUT && asked.ok ? asked : null);
+    if (ended.current || !found) return false;
+    const walk = phone ? phone.walk && walkOnOf(phone.walk, on.to) : walkRoute && walkRoute !== OUT && walkRoute.ok ? walkOnFrom(walkRoute.route, on.to) : null;
+    if (walksOn && !walk) return false;
     // A re-plan under way is for the full dock: its answer is dropped (the ticket), as chooseDock drops one.
     replanTicket.current += 1;
     autoReplan.current = null;

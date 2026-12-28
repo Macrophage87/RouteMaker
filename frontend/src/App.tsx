@@ -349,6 +349,7 @@ import { GO_LOCATION_OFF, goStartSaid, GO_START_UNAVAILABLE, ROAM_LOCATION_OFF, 
 type OfflinePlanLib = typeof import("./lib/offlinePlan.ts");
 let offlineLib: OfflinePlanLib | null = null;
 const loadOfflinePlan = () => import("./lib/offlinePlan.ts").then((m) => (offlineLib = m));
+setKeptDocks((path) => loadOfflinePlan().then((m) => m.keptDocks(path)));
 
 // Ride mode, its graphs and its detours: loaded on first use, and once the map has drawn. What App needs at Start (the
 // voice's unlock inside the press, the start and end sentences) is in rideStart.ts. A Start or Resume before the code
@@ -369,7 +370,7 @@ import { leftRideBike } from "./lib/rideResume.ts";
 import { backOnBike, movedPickup, nextDockSaid, pickupChangedSaid, type LeftBike, type WatchedDock } from "./lib/dockWatch.ts";
 import { TRIP_GONE_SAID, checkedTripOf, lateSaid, switchSaid, switchTo, tripChecked, tripVerdict, type CheckedTrip } from "./lib/tripCheck.ts";
 import { REST_ANYWAY_MS, RIDE_REST_FINDING, fixedRide, keepsLine, legDials, restClosedSaid, restRequest, rideLegOf, rideNowDials, shareBikeOf, rideTripOf, rideable as rideableRoute, walksLine, type RestAnswer, type RideTrip } from "./lib/rideTrip.ts";
-import { FALLBACK_OFF, rideTooLong } from "./lib/navigate.ts";
+import { FALLBACK_MODE, FALLBACK_OFF, rideTooLong } from "./lib/navigate.ts";
 import { installState } from "./lib/installOffer.ts";
 import { fetchMe, NO_ME, type Me } from "./lib/stressEditor.ts";
 import { reloadFavorites, useFavoriteRides } from "./lib/favoriteRides.ts";
@@ -445,7 +446,7 @@ import { RideGuard } from "./RideGuard.tsx";
 import { OPEN_LINK_ASK, leaveWay, watchOpenLinks } from "./lib/rideLinks.ts";
 import { BACK_TO_ROAM, ROAM_BROADCAST_NOT_READY, ROAM_BROADCAST_ON, ROAM_BROADCAST_TEXT, ROAM_BROADCAST_TITLE, ROAM_ENDED, ROAM_STARTED, STILL_ROAMING_SAID, roamLink, roamLinkFrom, type RoamMap } from "./lib/roam.ts";
 import { BikeshareDocksOverlay, type DocksReport } from "./BikeshareDocks.tsx";
-import { KNOWN_OPERATORS, docksOn, docksStatus, mergeOperators, operatorsToAsk, readOperatorChoices, saveOperatorChoices, type OperatorInfo } from "./lib/bikeshareDocks.ts";
+import { KNOWN_OPERATORS, docksOn, docksStatus, mergeOperators, operatorsToAsk, readOperatorChoices, saveOperatorChoices, type OperatorInfo, setKeptDocks } from "./lib/bikeshareDocks.ts";
 import { SaveRoute } from "./SaveRoute.tsx";
 import { language, planLanguageAttributes } from "./lib/i18n.ts";
 import { PlanEnglish } from "./lib/planScope.ts";
@@ -1826,7 +1827,11 @@ export function App() {
           const phone = await loadOfflinePlan().then((m) => m.planOffline(plan.points, plan.preset, plan.dials), () => null);
           if (!phone) {
             offlineLib?.releaseOfflinePack();
-            return own();
+            // A transit trip is not planned on the phone: said at once, and a late or quiet answer still replaces it.
+            const said = offlineLib?.transitSaid(plan.preset, plan.points);
+            if (!said || good.answer) return good.answer ?? own();
+            phoneAsk.current = stood;
+            return { ok: false, error: { kind: "router-down", status: 0, title: FALLBACK_MODE, message: said } };
           }
           return standIn(phone);
         }
@@ -2596,8 +2601,10 @@ export function App() {
   useEffect(() => {
     if (!phoneRouteShown) offlineLib?.releaseOfflinePack();
   }, [phoneRouteShown]);
+  // Nothing found on the phone, said under "Fallback mode" (a transit trip): checked the same way.
+  const standInFor = standInShown ?? (status.kind === "error" && status.error.title === FALLBACK_MODE ? status.error : null);
   useEffect(() => {
-    if (!standInShown) return;
+    if (!standInFor) return;
     let live = true;
     let stop: (() => void) | undefined;
     const mine = phoneAsk.current;
@@ -2617,7 +2624,7 @@ export function App() {
       stop?.();
       mine?.stop?.();
     };
-  }, [standInShown]);
+  }, [standInFor]);
   // Bumped when a route is kept, so Settings' list reads the store again.
   const [keptVersion, setKeptVersion] = useState(0);
   const [keeping, setKeeping] = useState(false);
@@ -5658,7 +5665,14 @@ export function App() {
     // The ride's own kind of bike: after Resume, Plan's settings may be another plan's.
     const nowDials = { ...rideNowDials(withStations(planDials, { dropoff: stationChoice.dropoff })), bike, avoidStations: brokenDocks.current };
     const dials = offTrain ? legDials(nowDials, tripPreset) : nowDials;
-    const result = await requestRoute([riderAt, to], tripPreset, { dials: checking ? { ...dials, transitOption: checking.trip.key } : dials });
+    const asking = requestRoute([riderAt, to], tripPreset, { dials: checking ? { ...dials, transitOption: checking.trip.key } : dials });
+    let result = await answerOrOut(asking);
+    // Our server out of reach: the next dock is found on the phone (lib/offlineShare.ts), its counts unknown.
+    if (result === OUT || (!result.ok && plannerOut(result.error))) {
+      const phone = await loadOfflinePlan().then((m) => m.planOffline([riderAt, to], tripPreset, dials), () => null);
+      offlineLib?.releaseOfflinePack();
+      result = phone ? { ok: true, route: phone } : await asking;
+    }
     if (!stillOn() || !result.ok || !rideableRoute(result.route)) return false;
     const points = [riderAt, to];
     const place = movedPickup(was, rideTripOf(result.route, points)?.approach);
@@ -9341,7 +9355,7 @@ export function App() {
                   }}
                   rides={goRides}
                   notice={noticeShown}
-                  fallback={phoneRouteShown ? (offlineLib?.OFFLINE_ROUTE_SAID ?? "") : null}
+                  fallback={phoneRouteShown && route ? (offlineLib?.fallbackSaid(route) ?? "") : null}
                   route={goRouteShown ? routeSection : null}
                   onUndo={goUndo}
                   onRedo={goRouteShown && can.redo ? redo : null}

@@ -272,22 +272,20 @@ test("the rides' map is one row with what it takes of its limit; deleted, the ot
   assert.match(document.activeElement!.textContent!, /^On this phone/);
 });
 
-test("maps for planned rides: off at first, a switch and a limit; lowered, the oldest go at once", async () => {
+test("maps added by themselves: a limit once that is on; lowered, the oldest go at once", async () => {
   const big = Object.fromEntries(IDS.map((id) => [id, 60 * MB]));
   const { now, list, store } = await phone(undefined, FILES, big);
+  const off = await render(<Popout list={list} fetcher={now.fetcher} store={store} />);
+  assert.equal(off.all("combobox", /./).length, 0);
+  await off.unmount();
+  await setRideMaps({ auto: true, limitMb: 250 }, store);
   const screen = await render(<Popout list={list} fetcher={now.fetcher} store={store} />);
-  const auto = screen.get("switch", "Add maps for rides I plan");
-  assert.equal(auto.getAttribute("aria-checked"), "false");
-  assert.equal(screen.all("combobox", /./).length, 0);
-  await click(auto);
-  assert.equal(auto.getAttribute("aria-checked"), "true");
   const limit = screen.get("combobox", /^Keep up to/) as HTMLSelectElement;
   assert.deepEqual([...limit.options].map((o) => o.textContent), ["100 MB", "250 MB", "500 MB", "1 GB"]);
   assert.equal(limit.value, "250");
   await act(async () => void (await addRide([[-77.45, 38.87], [-77.05, 38.87]], now.fetcher, store)));
   await screen.unmount();
   const again = await render(<Popout list={list} fetcher={now.fetcher} store={store} />);
-  assert.equal(again.get("switch", "Add maps for rides I plan").getAttribute("aria-checked"), "true", "remembered");
   assert.deepEqual(rowsOf(again, /On this phone/), ["Along your rides 120 of 250 MB"]);
   const choose = async (mb: string) => {
     const select = again.get("combobox", /^Keep up to/) as HTMLSelectElement;
@@ -305,7 +303,7 @@ test("maps for planned rides: off at first, a switch and a limit; lowered, the o
   await setRideMaps({ auto: false, limitMb: 250 }, store);
 });
 
-test("an earlier server's whole packs: no switch for planned rides, which could add nothing, though it was left on; the limit stays with a kept rides' map", async () => {
+test("an earlier server's whole packs: no limit for maps added by themselves, which could add nothing, though that was left on; the limit stays with a kept rides' map", async () => {
   const pack = { id: "dc-nova", name: "Washington and Northern Virginia", bytes: 29 * MB, sha256: "a".repeat(64), url: "/offline-packs/packs-20261225T141750Z/dc-nova.json.gz" };
   const old = (await fetchPackList((async () => Response.json({ build_id: "20261225T141750Z", level_factor: [1], packs: [pack] })) as typeof fetch)) as PackList;
   const { now, list, store } = await phone([EAST, WEST]);
@@ -318,7 +316,7 @@ test("an earlier server's whole packs: no switch for planned rides, which could 
   await screen.unmount();
   // With squares listed it is there, as left.
   const newer = await render(<Popout list={list} fetcher={now.fetcher} store={store} />);
-  assert.equal(newer.get("switch", "Add maps for rides I plan").getAttribute("aria-checked"), "true");
+  assert.ok(newer.get("combobox", /^Keep up to/));
   await newer.unmount();
   assert.equal(await addRide([[-77.2, 38.9], [-76.9, 38.9]], now.fetcher, store), "kept");
   const kept = await render(<Popout list={old} fetcher={now.fetcher} store={store} />);

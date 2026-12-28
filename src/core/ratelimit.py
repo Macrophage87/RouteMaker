@@ -116,6 +116,9 @@ OFFLINE_NETWORK = Limit(scope="offline-network", requests=12, window_s=60)
 # The region packs' list (GET /api/offline/packs): a small file read, asked when Settings opens
 # the packs and before a download. Our default, unmeasured.
 OFFLINE_PACKS = Limit(scope="offline-packs", requests=30, window_s=60)
+# The docks and stops kept with a fallback map (GET /api/offline/places): one request a square, all
+# of a map's squares in one go (the largest has 209), about once a day. Our default, unmeasured.
+OFFLINE_PLACES = Limit(scope="offline-places", requests=240, window_s=60)
 
 # Reach (POST /api/reach): counted apart from ROUTING, so a rider trying Reach's settings never
 # spends the budget Go's plans and a ride's re-routes need; the routing slots are shared all
