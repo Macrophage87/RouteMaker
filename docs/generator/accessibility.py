@@ -317,7 +317,7 @@ mile [1.6 km] or more, how far it goes on: "Continue on Washington and Old Domin
 <strong>Turns only</strong>, each turn once ahead and as it happens, with busy crossings, steep downhills and stops, made for
 a blind stoker (the rear rider) on a tandem; <strong>Quiet</strong>, only arrival.</li>
 <li><strong>Walks and transit</strong> use the same voice and settings: a walk or run is said turn by turn, each crosswalk
-and busy crossing included, and on a train or bus "Next stop" is said one stop before yours, then "Get off here"
+and busy crossing included, and on a train or bus "Next stop" is said as you leave the stop before yours, then "Get off here"
 (<a href="/about/using.html#ride">Ride</a>).</li>
 </ul>
 <h3>Graphs and Where am I?</h3>
@@ -335,7 +335,8 @@ to stop 2, arriving about 6:42 AM". On a train or bus it says the line and the s
 and time left ("3 stops left, about 6 minutes, arriving about 10:24 PM"); on a
 keyboard, press W or C while focus is in the ride panel. The to-go line under the turn is read in full. Its Next line is a button, named "Next stop: Union Market,
 1.2 mi. Open stop" and described by its time ("about 8 min, arriving about 6:42 AM"), and To the end is read in both
-units ("To the end: 4.5 mi (7.2 km), about 25 min, arriving about 7:05 AM").</li>
+units ("To the end: 4.5 mi (7.2 km), about 25 min, arriving about 7:05 AM"), or "To" and the station or dock where a train
+or a walk follows.</li>
 </ul>
 <h3>Stop cards</h3>
 <ul>
