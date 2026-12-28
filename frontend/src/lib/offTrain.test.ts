@@ -172,4 +172,6 @@ test("a bus still braking a few metres before its stop has not gone by it", () =
   // Its halt too short to be seen, the rider off it by bike.
   for (const says of [true, false]) assert.equal(offBus([[0, 0, 10, 1], [300, 0, 4.9]], says).halted, undefined);
   assert.equal(offBus([[300, 0, 10]]).halted, "no");
+  // At 17 mph with no speeds, on a rough fix each 5 s: told by the fixes past the stop, some way on too.
+  assert.equal(offBus([[400, 0, 7.6]], false, 5, 20).halted, "no");
 });

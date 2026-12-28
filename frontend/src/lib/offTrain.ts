@@ -100,7 +100,8 @@ export function offRule(leg: Pick<OnBoardLeg, "bus" | "ferry" | "track" | "stops
   const past = !!at && at.alongM >= line.along[line.along.length - 1] - 1;
   if (!rail) {
     const by = atStop || (past && fromStopM <= PAST_STOP_M) ? "at" : fromStopM <= SHORT_STOP_M ? "short" : undefined;
-    const beyond = by === "at" && fromStopM > Math.max(SHORT_STOP_M, fix.accuracyM) ? { past: stop } : {};
+    // With no speed of its own, that a bus goes on past takes longer to show: farther on too. One that has a speed may be a cyclist's, wrong for a moment.
+    const beyond = past && fromStopM > Math.max(SHORT_STOP_M, fix.accuracyM) && (fromStopM <= PAST_STOP_M || fix.speedMs === null) ? { past: stop } : {};
     return { ...(halted === "at" ? { most: TRAIN_SPEED_MS, forMs: OFF_HALT_MS, roughMs: OFF_HALT_MS } : { most: WALK_PACE_MS, forMs: OFF_ROUGH_MS }), by, ...beyond };
   }
   const slow = { most: WALK_PACE_MS, rough: TRAIN_SPEED_MS };
