@@ -261,6 +261,9 @@ class TestPage:
         assert not hasattr(ride_presence, "GRID_M") and not hasattr(ride_presence, "rounded")
         assert procrastinate.BACKUP_KEEP == 7
         assert procrastinate.BACKUP_MAX_AGE < timedelta(days=7)
+        # The copies at Amazon S3, deleted by an hourly job at this age.
+        s3 = (ROOT / "scripts/beta/backup-s3.sh").read_text()
+        assert re.search(r"^MAX_AGE_S=\$\(\(6 \* 86400\)\)$", s3, re.M)
         assert {"app_session", "django_session", "rate_limit_window", "cached_membership"} <= set(
             procrastinate.BACKUP_EXCLUDED_TABLES
         )

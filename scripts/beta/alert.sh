@@ -11,7 +11,8 @@
 #                                  failure seen twice in a row is posted, and posted again only
 #                                  when it changes or once a day while it lasts; "working again"
 #                                  is posted when it clears. Also posts when the PC's copy of the
-#                                  backups ($RM_STATE/pc-backup-pull) is over 36 h old; when the
+#                                  backups ($RM_STATE/pc-backup-pull) or the S3 copy
+#                                  ($RM_STATE/s3-backup) is over 36 h old; when the
 #                                  public address (nginx, TLS, DNS) stops answering or its
 #                                  certificate is near its end; when the api's log shows server
 #                                  errors or slow route plans; and when a container restarts or
@@ -41,9 +42,10 @@
 #                                  10 minutes for a deploy or watch pass; a run that fails is
 #                                  posted once that day.
 #   alert.sh scorecard-report      the newest kept run's whole table, against the nights before
-#   alert.sh install [--no-enable] copy this script into $RM_STATE/cd/bin and write four systemd
+#   alert.sh install [--no-enable] copy this script into $RM_STATE/cd/bin and write five systemd
 #                                  --user timers: `watch` about every 10 minutes, `heartbeat`
-#                                  every 5, `scorecard` at 05:15 UTC, `daily` at 12:00 UTC
+#                                  every 5, `scorecard` at 05:15 UTC, `daily` at 12:00 UTC, and
+#                                  backup-s3.sh (the S3 copy of the backups) every hour
 #   alert.sh uninstall             stop and remove those timers (keeps the webhook and state)
 #
 # Release notes go to a second channel, one riders can read and not post in:
@@ -78,6 +80,7 @@
 # RM_ALERT_WATCH_MIN (30: the heartbeat pings only if a watch finished this recently),
 # RM_ALERT_DEPLOY_MIN (120: that limit while a deploy pass makes the watch stand aside),
 # RM_ALERT_LOCK_WAIT_S (60: how long a watch waits for the lock; our default, unmeasured),
+# RM_ALERT_PC_PULL (1; 0: a missed PC copy of the backups is not posted, once S3 has one),
 # RM_ALERT_DAILY_RUNS (100 watch runs in a day; fewer makes the daily post say ATTENTION).
 set -uo pipefail
 export LC_ALL=C
@@ -86,6 +89,7 @@ UNIT=routemaker-beta-alert
 HEARTBEAT_UNIT=routemaker-beta-heartbeat
 SCORECARD_UNIT=routemaker-beta-scorecard
 DAILY_UNIT=routemaker-beta-daily
+S3_UNIT=routemaker-beta-backup-s3
 # Discord refuses a message over 2000 characters.
 MAX_CHARS=1900
 # A failure that lasts is posted again once a day, so a muted channel is not the only record.
@@ -331,6 +335,7 @@ cmd_watch() {
 		failing operations "$(same_id "$out")" "check_operations reports:"$'\n'"$out"
 	fi
 	watch_pc_pull
+	watch_s3_backup
 	watch_public
 	watch_api_log
 	watch_containers
@@ -595,6 +600,14 @@ cmd_daily() {
 		line="backup: none found"
 		bad=1
 	fi
+	if [ -n "${RM_BACKUP_BUCKET:-}" ]; then
+		if [ -n "${name:-}" ] && [ "$(head -n 1 "$RM_STATE/s3-backup" 2>/dev/null)" = "$name" ]; then
+			line="$line, copied to S3"
+		else
+			line="$line, NOT in S3"
+			bad=1
+		fi
+	fi
 	disks=$(disks_free | while read -r d f; do
 		printf '%s %s GiB%s, ' "$d" "$((f / 1024))" "$([ "$f" -ge "${RM_ALERT_DISK_MIB:-2048}" ] || echo ' (low)')"
 	done)
@@ -694,12 +707,33 @@ cmd_scorecard() {
 PC_PULL_STALE_MIN=2160
 watch_pc_pull() {
 	local mark="$RM_STATE/pc-backup-pull" last
-	[ -f "$mark" ] || return 0
+	[ -f "$mark" ] && [ "${RM_ALERT_PC_PULL:-1}" != 0 ] || return 0
 	last=$(head -n 1 "$mark" | tr -cd 'A-Za-z0-9._-')
 	if [ -n "$(find "$mark" -mmin +"$PC_PULL_STALE_MIN" 2>/dev/null)" ]; then
 		cmd_send pc-backup-pull "$last" "the PC has not copied the beta's backups for over $((PC_PULL_STALE_MIN / 60)) h (last copied: ${last:-unknown}, $(date -u -r "$mark" +%Y-%m-%dT%H:%MZ)). See pull-beta-backups.log on the PC and docs/OPERATIONS.md, \"Off-box copies of beta backups\"."
 	else
 		cmd_clear pc-backup-pull "the PC is copying the beta's backups again (newest ${last:-unknown})"
+	fi
+}
+
+# The S3 copy (scripts/beta/backup-s3.sh, hourly): $RM_STATE/s3-backup names the newest copy there
+# and is dated when that backup was made. Nothing is said until vars.sh names the bucket; from
+# then, no copy at all counts from the first check that saw none.
+S3_STALE_MIN=2160
+watch_s3_backup() {
+	local mark="$RM_STATE/s3-backup" last="none yet" why
+	[ -n "${RM_BACKUP_BUCKET:-}" ] || return 0
+	if [ -f "$mark" ]; then
+		last=$(head -n 1 "$mark" | tr -cd 'A-Za-z0-9._-')
+	else
+		mark="$state/s3-backup-since"
+		[ -f "$mark" ] || { mkdir -p "$state" && chmod 700 "$state" && : >"$mark"; }
+	fi
+	if [ -n "$(find "$mark" -mmin +"$S3_STALE_MIN" 2>/dev/null)" ]; then
+		why=$(head -n 1 "$RM_STATE/s3-backup-error" 2>/dev/null)
+		cmd_send s3-backup "$last" "S3 has no backup from the last $((S3_STALE_MIN / 60)) h (newest there: $last).${why:+ Last error: $why.} See docs/OPERATIONS.md, \"The S3 copy of beta backups\"."
+	else
+		cmd_clear s3-backup "S3 has a recent backup again ($last)"
 	fi
 }
 
@@ -931,20 +965,46 @@ AccuracySec=1min
 [Install]
 WantedBy=timers.target
 UNITEOF
-	echo "installed $bin/alert.sh; units: $unit_dir/{$UNIT,$HEARTBEAT_UNIT,$SCORECARD_UNIT,$DAILY_UNIT}.{service,timer}"
+	cat >"$unit_dir/$S3_UNIT.service" <<UNITEOF
+# Written by scripts/beta/alert.sh install (docs/OPERATIONS.md, "The S3 copy of beta backups").
+[Unit]
+Description=RouteMaker beta: copy the newest encrypted backup to S3
+
+[Service]
+Type=oneshot
+Environment=PATH=/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin
+Environment=RM_VARS=$vars
+ExecStart="$RM_SRC/scripts/beta/backup-s3.sh"
+TimeoutStartSec=55min
+Nice=10
+UNITEOF
+	cat >"$unit_dir/$S3_UNIT.timer" <<UNITEOF
+# Written by scripts/beta/alert.sh install (docs/OPERATIONS.md, "The S3 copy of beta backups").
+[Unit]
+Description=RouteMaker beta: the S3 copy of the backups, every hour at :35
+
+[Timer]
+# The 07:00 UTC backup is given 30 minutes, so 07:35 is the first pass after it.
+OnCalendar=*-*-* *:35:00 UTC
+AccuracySec=1min
+
+[Install]
+WantedBy=timers.target
+UNITEOF
+	echo "installed $bin/alert.sh; units: $unit_dir/{$UNIT,$HEARTBEAT_UNIT,$SCORECARD_UNIT,$DAILY_UNIT,$S3_UNIT}.{service,timer}"
 	[ -n "$(webhook)" ] || echo "no webhook yet: alert.sh set-webhook, then alert.sh test"
 	[ -n "$(env_value HEALTHCHECK_PING_URL)" ] || echo "no HEALTHCHECK_PING_URL in .env yet: the heartbeat pings nothing until it is there"
 	if [ "$enable" = 1 ]; then
-		systemctl --user daemon-reload && systemctl --user enable --now "$UNIT.timer" "$HEARTBEAT_UNIT.timer" "$SCORECARD_UNIT.timer" "$DAILY_UNIT.timer" ||
+		systemctl --user daemon-reload && systemctl --user enable --now "$UNIT.timer" "$HEARTBEAT_UNIT.timer" "$SCORECARD_UNIT.timer" "$DAILY_UNIT.timer" "$S3_UNIT.timer" ||
 			die "systemctl --user could not enable the timers"
-		echo "timers enabled: $(systemctl --user is-active "$UNIT.timer" "$HEARTBEAT_UNIT.timer" "$SCORECARD_UNIT.timer" "$DAILY_UNIT.timer" | tr '\n' ' ')"
+		echo "timers enabled: $(systemctl --user is-active "$UNIT.timer" "$HEARTBEAT_UNIT.timer" "$SCORECARD_UNIT.timer" "$DAILY_UNIT.timer" "$S3_UNIT.timer" | tr '\n' ' ')"
 	else
-		echo "not enabled (--no-enable): systemctl --user daemon-reload && systemctl --user enable --now $UNIT.timer $HEARTBEAT_UNIT.timer $SCORECARD_UNIT.timer $DAILY_UNIT.timer"
+		echo "not enabled (--no-enable): systemctl --user daemon-reload && systemctl --user enable --now $UNIT.timer $HEARTBEAT_UNIT.timer $SCORECARD_UNIT.timer $DAILY_UNIT.timer $S3_UNIT.timer"
 	fi
 }
 cmd_uninstall() {
 	local unit_dir=${XDG_CONFIG_HOME:-$HOME/.config}/systemd/user unit
-	for unit in "$UNIT" "$HEARTBEAT_UNIT" "$SCORECARD_UNIT" "$DAILY_UNIT"; do
+	for unit in "$UNIT" "$HEARTBEAT_UNIT" "$SCORECARD_UNIT" "$DAILY_UNIT" "$S3_UNIT"; do
 		systemctl --user disable --now "$unit.timer" 2>/dev/null || true
 		rm -f "$unit_dir/$unit.service" "$unit_dir/$unit.timer"
 	done

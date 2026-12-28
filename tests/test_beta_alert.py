@@ -390,6 +390,47 @@ def test_watch_reports_a_pc_backup_copy_that_has_stopped_then_its_return(box: Bo
     assert box.posts()[-1].startswith("RouteMaker beta: the PC is copying the beta's backups again")
 
 
+def test_a_missed_pc_copy_can_be_left_unposted(box: Box) -> None:
+    box.hook()
+    mark = box.state / "pc-backup-pull"
+    mark.write_text("routemaker-20261101T070000Z.dump.age\n")
+    old = time.time() - 37 * 3600
+    os.utime(mark, (old, old))
+    box.run("watch", RM_ALERT_PC_PULL="0")
+    assert box.posts() == []
+
+
+def test_watch_reports_an_s3_copy_that_has_stopped_then_its_return(box: Box) -> None:
+    box.hook()
+    mark = box.state / "s3-backup"
+    mark.write_text("routemaker-20261101T070000Z.dump.age\n")
+    old = time.time() - 37 * 3600
+    os.utime(mark, (old, old))
+    box.run("watch")
+    assert box.posts() == []  # no bucket named: nothing said
+    (box.state / "s3-backup-error").write_text("cannot list the bucket: AccessDenied\n")
+    box.run("watch", RM_BACKUP_BUCKET="a-bucket")
+    box.run("watch", RM_BACKUP_BUCKET="a-bucket")
+    (post,) = box.posts()  # once, not at every check
+    assert "S3 has no backup from the last 36 h" in post
+    assert "routemaker-20261101T070000Z.dump.age" in post and "AccessDenied" in post
+    mark.write_text("routemaker-20261103T070000Z.dump.age\n")
+    box.run("watch", RM_BACKUP_BUCKET="a-bucket")
+    assert "S3 has a recent backup again" in box.posts()[-1]
+
+
+def test_an_s3_copy_that_never_worked_is_reported_too(box: Box) -> None:
+    box.hook()
+    box.run("watch", RM_BACKUP_BUCKET="a-bucket")
+    assert box.posts() == []  # 36 h to make the first one
+    since = box.state / "alerts" / "s3-backup-since"
+    old = time.time() - 37 * 3600
+    os.utime(since, (old, old))
+    box.run("watch", RM_BACKUP_BUCKET="a-bucket")
+    (post,) = box.posts()
+    assert "newest there: none yet" in post
+
+
 def test_a_single_failure_that_clears_is_never_posted(box: Box) -> None:
     box.hook()
     (box.tmp / "smoke-fails").write_text("FAIL  healthz: expected 200, got 502\n")
@@ -777,6 +818,9 @@ def test_install_writes_the_heartbeat_timer_beside_the_checks(box: Box) -> None:
     # The daily post at noon UTC, and the scorecard at a fixed UTC hour away from the backup.
     assert "OnCalendar=*-*-* 12:00:00 UTC" in (units / "routemaker-beta-daily.timer").read_text()
     assert 'alert.sh" daily' in (units / "routemaker-beta-daily.service").read_text()
+    s3 = (units / "routemaker-beta-backup-s3.service").read_text()
+    assert f'ExecStart="{box.tmp}/scripts/beta/backup-s3.sh"' in s3
+    assert "OnCalendar=*-*-* *:35:00 UTC" in (units / "routemaker-beta-backup-s3.timer").read_text()
     assert (
         "OnCalendar=*-*-* 05:15:00 UTC" in (units / "routemaker-beta-scorecard.timer").read_text()
     )
@@ -1267,6 +1311,17 @@ def test_the_daily_post_flags_kills_a_missing_backup_and_a_quiet_watch(box: Box)
     assert "oom-" not in post and "worker 2" in post and "api 3" in post
     assert "api workers lost: 4 killed, 1 timed out" in post
     assert "backup: none found" in post and "watch: 1 runs" in post
+
+
+def test_the_daily_post_says_whether_the_backup_is_in_s3(box: Box) -> None:
+    box.hook()
+    env = daily_box(box, "{now} watch 1\n" * 130, 5)
+    (box.state / "s3-backup").write_text("routemaker-20261223T070012Z.dump.age\n")
+    box.run("daily", RM_BACKUP_BUCKET="a-bucket", **env)
+    assert "3 MB, copied to S3" in box.posts()[-1] and "24 h: OK" in box.posts()[-1]
+    (box.state / "s3-backup").write_text("routemaker-20261222T070010Z.dump.age\n")
+    box.run("daily", RM_BACKUP_BUCKET="a-bucket", **env)
+    assert "NOT in S3" in box.posts()[-1] and "ATTENTION" in box.posts()[-1]
 
 
 BOT_TOKEN = "bot-secret-token"
