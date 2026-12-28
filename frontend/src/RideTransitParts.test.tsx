@@ -647,6 +647,46 @@ test("a missed stop is said once and stays the card's first line till the rider 
   }
 });
 
+test("a missed stop, then ten minutes in one place: the ride pauses to save battery, and resumed it still has the stop missed", async () => {
+  const r = await rideTrip(WALKED, [at(0), at(4400, 400)]);
+  try {
+    for (const m of [0, 200, 400, 2400, 4350]) await r.fix(at(m), 60);
+    for (let m = 4600; m <= 6000; m += 200) await r.fix(at(m), 10);
+    const first = () => r.screen.container.querySelector(".ride-get-off")?.textContent?.trim() ?? "";
+    const missed = "You may have passed Metro Center. Get off and go back, or plan again.";
+    assert.equal(first(), missed);
+    for (let i = 0; i < 9; i += 1) await r.fix(at(6000), 60, 8, 0);
+    await r.wait(5);
+    assert.doesNotMatch(r.screen.text(), /Ride paused/, "not before ten minutes");
+    await r.fix(at(6000), 60, 8, 0);
+    await r.wait(5);
+    assert.match(r.screen.text(), /Ride paused to save battery/);
+    await act(async () => r.screen.button("Resume").click());
+    await r.fix(at(5950), 10);
+    assert.equal(r.screen.all("button", /^Resume$/).length, 0);
+    assert.equal(first(), missed);
+  } finally {
+    r.done();
+  }
+});
+
+test("carried past a change of trains, ten minutes on the platform for the one back is no pause; half an hour is", async () => {
+  const r = await rideTrip(CHANGE, [at(0), at(4400, 4400)]);
+  try {
+    for (const m of [0, 200, 400, 2400, 4350]) await r.fix(at(m), 60);
+    for (let m = 4600; m <= 6000; m += 200) await r.fix(at(m), 10);
+    assert.match(r.screen.container.querySelector(".ride-get-off")?.textContent ?? "", /^You may have passed Metro Center\./);
+    for (let i = 0; i < 15; i += 1) await r.fix(at(6000), 60, 8, 0);
+    await r.wait(5);
+    assert.equal(r.screen.all("button", /^Resume$/).length, 0, "still waiting for the train back");
+    for (let i = 0; i < 15; i += 1) await r.fix(at(6000), 60, 8, 0);
+    await r.wait(5);
+    assert.match(r.screen.text(), /Ride paused to save battery/);
+  } finally {
+    r.done();
+  }
+});
+
 test("resumed on the platform with the train late: still waiting to board, till no fix has come for a while", async () => {
   const now = Date.parse("2026-12-24T17:15:00Z");
   const r = await rideTrip(CHANGE, [at(0), at(4400, 4400)], { index: 0, since: now - 250_000, walk: null, board: { since: now - 250_000, boardedAt: null, at: 0, fixAt: now - 240_000, saidNext: false, saidOff: false, done: false } });
