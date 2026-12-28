@@ -255,6 +255,12 @@ test("the first station reached by another way than the line's end: the dock rid
   // At home, and on the way.
   assert.equal(inAt(toRed, null, fix(at(-6000, 1500), 90, null, 180), 91), null);
   assert.equal(inAt(toRed, null, fix(at(-4300, 900), 90, null, 180), 91), null);
+  // Walking to the dock of a share bike's trip: come to the station another way, or only seen on the train's way at home.
+  const toDock = { ...toRed, approach: { at: at(-6000, 1500) } } as unknown as RideTrip;
+  assert.equal(inAt(toDock, at(-4010, 30), fix(at(-4010, 30), 0), 120)?.index, 1);
+  assert.equal(inAt(toDock, null, fix(at(-1500, 500), 90, null, 180), 91), null);
+  const byStation = { ...toDock, onward: [toRed.onward![0], { kind: "transit", leg: leg(["West", "B"], [at(-6000, 1400), at(0)]) }] } as RideTrip;
+  assert.equal(inAt(byStation, at(-6000, 1420), fix(at(-6000, 1420), 0), 600), null);
   const bus = { ...toRed, onward: [toRed.onward![0], { kind: "transit", leg: leg(["West", "B"], [at(-4000), at(0)], { mode: "bus" }) }] } as RideTrip;
   assert.equal(inAt(bus, at(-4000), fix(at(-4000), 0), 600), null);
 });

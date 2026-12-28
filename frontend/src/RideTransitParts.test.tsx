@@ -803,3 +803,23 @@ test("off the bus early, a street over from it: Ride the rest is there, and no r
     r.done();
   }
 });
+
+test("a share bike's trip begun at the station's door: the train is followed, and the walk to the dock is over", async () => {
+  const steps = [
+    step("walk", "Walk 2 min to the bikeshare dock at 7th & F St NW.", { to: "7th & F St NW", coordinates: [at(-2100), at(-2000)] }),
+    step("bikeshare", "Ride the bikeshare bike 10 min and dock it at 4th St.", { to: "4th St", route_line: true }),
+    step("walk", "Walk 2 min to Eastern Market.", { to: "Eastern Market", coordinates: [at(300), at(400)] }),
+    ...CHANGE.transit!.steps.slice(1),
+  ];
+  const r = await rideTrip(tripRoute("bikeshare-transit", at(-2000), at(300), steps), [at(-2100), at(4400, 4400)]);
+  try {
+    for (let i = 0; i < 4; i += 1) await r.fix(at(400, 20), 10, 8, 0);
+    assert.match(r.card(), /the bikeshare dock/);
+    for (let i = 0; i < 4; i += 1) await r.wait(100);
+    assert.match(r.card(), /Metro Center/);
+    await r.fix(at(4400, 4000), 1200);
+    assert.doesNotMatch(r.card(), /bikeshare dock/);
+  } finally {
+    r.done();
+  }
+});

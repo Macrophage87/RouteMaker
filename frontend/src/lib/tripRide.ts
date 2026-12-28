@@ -335,14 +335,15 @@ function onTrainFrom(model: RideModel, leg: OnBoardLeg, fix: RideFix): boolean {
  * GPS gone near the station of the first train after the line (its end, or by another way than the plan's: the dock ridden
  * past), `goodAt` when it was last good: in the station by now, so the train is followed (`index`: its place after the
  * line). So too where only rough fixes come and they are at the station (Start ride pressed on the platform) or along the
- * train's way. Null: not (yet), a bus or ferry, a crossing still ahead on foot, or a rider last seen farther out, or standing farther out until lately.
+ * train's way. Walking to a share bike's dock, only by the station, that dock away from it: come there another way. Null: not (yet), a bus or ferry, a crossing still ahead on foot, or a rider last seen farther out, or standing farther out until lately.
  */
 export function goneIn(model: RideModel, trip: RideTrip | null, s: TripRide, goodAt: number, now: number): { ride: RideState; events: RideEvent[]; index: number } | null {
   const index = trip?.onward?.[0]?.kind === "transit" ? 0 : 1;
   const first = trip?.onward?.[index];
-  if (first?.kind !== "transit" || first.leg.bus || first.leg.ferry || s.walking || s.atDock || s.ride.arrived) return null;
+  if (first?.kind !== "transit" || first.leg.bus || first.leg.ferry || s.atDock || s.ride.arrived) return null;
   const { ride } = s;
   const station = first.leg.stops[0].point;
+  if (s.walking && (trip?.approach?.parts || haversineM(station, model.coordinates[0] as LonLat) <= STATION_QUIET_M)) return null;
   const { fix } = ride;
   const there = (): { ride: RideState; events: RideEvent[]; index: number } => {
     const { ride: at, events } = arrivedAt(model, ride);
@@ -351,10 +352,10 @@ export function goneIn(model: RideModel, trip: RideTrip | null, s: TripRide, goo
   };
   if (fix && now - goodAt >= GONE_IN_MS && now - fix.at < GONE_IN_MS && fix.accuracyM > POOR_FIX_M && fix.accuracyM <= ROUGH_FIX_M) {
     const inside = haversineM(fix.point, station) <= STATION_QUIET_M && haversineM(fix.point, model.coordinates[0] as LonLat) > Math.max(STATION_QUIET_M, fix.accuracyM);
-    if (inside || onTrainFrom(model, first.leg, fix)) return there();
+    if (inside || (!s.walking && onTrainFrom(model, first.leg, fix))) return there();
   }
   // On good fixes too, faster than anyone rides (a train above ground from another station of its line).
-  if (fix && now - fix.at < GONE_IN_MS && fix.accuracyM <= POOR_FIX_M && (fix.speedMs ?? 0) > CARRIED_SPEED_MS && onTrainFrom(model, first.leg, fix)) return there();
+  if (fix && !s.walking && now - fix.at < GONE_IN_MS && fix.accuracyM <= POOR_FIX_M && (fix.speedMs ?? 0) > CARRIED_SPEED_MS && onTrainFrom(model, first.leg, fix)) return there();
   if (!s.lastGood) return null;
   const onLine = !ride.off && ride.progressM !== null;
   const endM = Math.max(haversineM(s.lastGood.point, endOf(model)), onLine ? model.lengthM - ride.progressM! : 0);

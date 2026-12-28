@@ -3109,7 +3109,8 @@ export function RideMode({
         setReplanning(false);
       }
       rideRef.current = inside.ride;
-      tripRef.current = { ...tripRef.current, ride: inside.ride };
+      tripRef.current = { ...tripRef.current, ride: inside.ride, walking: false };
+      setWalking(false);
       setRide(inside.ride);
       say(inside.events);
       setGps("");
