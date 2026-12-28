@@ -669,7 +669,10 @@ test("on the way to a timed train, its line and time are on the card from the st
     try {
       for (const m of [0, 50]) await r.fix(at(m));
       assert.match(r.card(), /Red Line 11:47\sPM/);
-      assert.equal(/No later one within the hour\./.test(r.card()), next === null);
+      const none = [...r.screen.container.querySelectorAll<HTMLElement>(".ride-togo span")].find((el) => el.textContent === "No later one within the hour.");
+      assert.equal(!!none, next === null);
+      // Whole, on a line of its own where it does not fit.
+      for (let el: HTMLElement | null | undefined = none; el && !el.classList.contains("ride-togo"); el = el.parentElement) assert.doesNotMatch(el.getAttribute("style") ?? "", /nowrap|hidden|ellipsis/);
     } finally {
       r.done();
       await r.screen.unmount();

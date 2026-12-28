@@ -5716,12 +5716,12 @@ export function RideMode({
             )}
             {/* On the way to the first station or stop, the train or bus the plan is for, and that none follows it soon. */}
             {timedFirst && (
-              <p className="ride-togo-next ride-togo-plain" style={{ flexWrap: "nowrap", whiteSpace: "nowrap" }}>
+              <p className="ride-togo-next ride-togo-plain">
                 <span className="ride-togo-figures">
                   {vehicleName(timedFirst.vehicle)} {clockOf(timedFirstAt ?? timedFirst.departs_at)}
                 </span>
                 {!timedFirstAt && <span>{t("May have left")}</span>}
-                {!firstLeft && !timedFirst.next_at && timedFirst.source !== "live" && <span style={{ overflow: "hidden", textOverflow: "ellipsis" }}>{t("No later one within the hour.")}</span>}
+                {!firstLeft && !timedFirst.next_at && timedFirst.source !== "live" && <span>{t("No later one within the hour.")}</span>}
               </p>
             )}
             {/* At the bike's dock, its buttons come first: how far the ride goes is there once off. */}
