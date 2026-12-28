@@ -122,9 +122,13 @@ export const RideTypePicker = planScoped(function RideTypePicker({ preset, dials
   };
 
   const setupOf = (choice: Choice) => (choice.own ? ownSetup(choice.own, dials) : chosen(choice.id, choice.people ? "people" : undefined));
+  const inUse = (choice: Choice) => (choice.own || mine ? choice.own?.id === mine?.id : choice.id === ride && !!choice.people === (dials.carrying === "people"));
   const adjust = (choice: Choice) => {
-    const setup = setupOf(choice);
-    onChoose(setup.preset, setup.dials);
+    // The one in use keeps the sliders the rider moved.
+    if (!inUse(choice)) {
+      const setup = setupOf(choice);
+      onChoose(setup.preset, setup.dials);
+    }
     toSettings.current = true;
     close();
     requestSettings();

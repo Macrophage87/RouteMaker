@@ -112,6 +112,7 @@ test("every ride type's (i) has its cards or, on foot, what it does; the rider's
   assert.equal(climbs(100).line, "Climbs only choose between equally calm routes.");
   assert.deepEqual(rideSpecials("gravel", { ...startDials("gravel"), trailsOff: true }), ["Roads only, no trails."]);
   assert.ok(!rideSpecials("trailmaxxing", { ...startDials("trailmaxxing"), stress: 40 }).join().includes("target"));
+  assert.ok(rideSpecials("bike-transit", startDials("bike-transit")).includes("Takes your bike aboard, or parks it if not allowed."));
   const seeking = RIDES.filter(({ id }) => rideFactors(partsOf(id).preset, rideStart(id)).some(({ climbs }) => climbs));
   assert.deepEqual(seeking.map(({ id }) => id), ["mountain-goat"], "Seeking climbs, in its own color");
   assert.equal(rideFactors("group-ride", startDials("group-ride"))[1].line, "Steeper climbs count extra.");
@@ -179,6 +180,27 @@ test("Change settings picks the ride type and opens Ride settings on it, the foc
   assert.equal(screen.all("button", "Change settings").length, 0, "a walk has no weights to change");
   await screen.rerender(<RideSection preset="default" dials={startDials("default")} choosePreset={() => {}} commitDials={() => {}} route={null} typeCard={false} popout />);
   assert.equal(screen.all("button", /Change$/).length, 0, "Go's Ride sheet lists the ride types itself");
+});
+
+test("Change settings on the ride type in use keeps the sliders the rider moved; on another it picks that one", async () => {
+  const { screen, chosen, open } = await picker("default", { ...startDials("default"), stress: 90, hills: 40 });
+  await open();
+  await click(screen.button("About Everyday"));
+  await click(screen.button("Change settings"));
+  assert.equal(chosen.length, 0);
+  assert.equal(screen.all("dialog").length, 0);
+  await open();
+  await click(screen.button("About Gravel"));
+  await click(screen.button("Change settings"));
+  assert.equal(chosen[0].preset, "gravel");
+  await screen.unmount();
+  // Cargo with passengers in use is not Cargo.
+  const cargo = await picker("cargo", startDials("cargo", "people"));
+  await cargo.open();
+  await click(cargo.screen.button("More rides"));
+  await click(cargo.screen.button("About Cargo"));
+  await click(cargo.screen.button("Change settings"));
+  assert.equal(cargo.chosen[0].dials.carrying, "cargo");
 });
 
 test("a tile chooses its ride type, closes the popup and gives the focus back", async () => {

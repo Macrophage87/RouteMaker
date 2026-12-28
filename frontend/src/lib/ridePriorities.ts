@@ -138,7 +138,7 @@ const SPECIAL: Partial<Record<PresetId, (dials: Dials) => (string | false)[]>> =
   run: () => [t("Prefers lit ways after dark.")],
   bikeshare: () => [docks()],
   rebalance: () => [t("Moves a bike from a crowded dock to one that needs it.")],
-  "bike-transit": () => [wholeWay(), t("Takes your bike aboard, or parks it where bikes aren't allowed."), live()],
+  "bike-transit": () => [wholeWay(), t("Takes your bike aboard, or parks it if not allowed."), live()],
   "bikeshare-transit": () => [wholeWay(), docks(), live()],
 };
 

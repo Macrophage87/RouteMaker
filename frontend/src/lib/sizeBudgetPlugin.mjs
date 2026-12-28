@@ -71,8 +71,7 @@ export const BUDGET_KB = {
   // 974 since 2026-12-28: the phone standing in when the planner is out or stalls, not only with no signal
   // (lib/plannerOut.ts; what plans on the phone still loads on first use) took it from 972.7 KB to 973.2 KB.
   // 975 since 2026-12-28: the map's trail signs, drawn in a ride type's (i) too, with the phone standing in: 974.1 KB.
-  // 976 since 2026-12-28: bike and transit trips in Simulate ride and the words for them in every ride (the most of it loads
-  // with Ride mode) took it from 974.1 KB to 975.2 KB.
+  // 976 since 2026-12-28: v0.54.0's small fixes (dock checks wait for a tab in view, one tap opens one card): 975.1 KB.
   firstLoad: 976,
   // App's own chunk. 329 since v0.28.0: 323 KB measured with Ride mode on first use (it was 356 before); 362 in v0.27.1.
   // 332 since v0.30.0: the intuitiveness review's Plan changes (#1398) on top of Ride settings, Surface and own ride

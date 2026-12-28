@@ -6743,6 +6743,7 @@ def _bikeshare_body(body: RouteIn, started: float | None) -> dict:
             plan = leg(number)["bikeshare"]
         except (
             bikeshare.NoBikeshare,
+            gbfs.Unavailable,
             routing.TooLong,
             routing.NoRoute,
             routing.RouterUnavailable,

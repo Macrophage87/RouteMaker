@@ -84,7 +84,8 @@ export function parseOwn(raw: unknown): OwnRideType[] {
     const name = ownName(v.name);
     if (!name || !/[#&]preset=/.test(v.plan) || /(^|[#&])(p|q|via|line|sn|nt)=/.test(v.plan) || v.plan.length > 2048) continue;
     if (out.some((o) => o.id === v.id || sameName(o.name, name))) continue;
-    out.push({ id: v.id, name, plan: v.plan });
+    // Leave at your destination is the trip's own dial since 0.54 (TRIP_DIALS): one saved before it had it.
+    out.push({ id: v.id, name, plan: v.plan.replace(/&ending=outside(?=&|$)/, "") });
     if (out.length >= OWN_MAX) break;
   }
   return out;

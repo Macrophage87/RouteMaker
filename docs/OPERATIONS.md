@@ -29,6 +29,7 @@ Contents:
 - [Backups](#backups)
 - [Restoring one](#restoring-one)
 - [Off-box copies of beta backups](#off-box-copies-of-beta-backups)
+- [The S3 copy of beta backups](#the-s3-copy-of-beta-backups)
 - [Restoring beta's database from a backup](#restoring-betas-database-from-a-backup)
 - [The rebuild's own budget](#the-rebuilds-own-budget)
 - [Variant extract writers](#variant-extract-writers)
@@ -303,6 +304,7 @@ declining every week with "grow the volume" as the only remedy.
 | --- | --- | --- |
 | Dated tile build directories | Whatever `current` and `previous` point at, the build a spot fixed `current` was copied from (about 9 GB more), plus the build of the run that is in progress | `pipeline.retention.prune_builds`, run by the rebuild task before the disk gate and again on its way out |
 | Database dumps | 7 (`BACKUP_KEEP`), and none older than 6½ days (`BACKUP_MAX_AGE`) except the newest, so deleted accounts leave them within the week the privacy page promises; plain `.dump` files from before encryption go once a newer `.dump.age` exists | `pipeline.retention.prune_backups`, run by the backup task every night, whether or not that night's dump succeeded |
+| The S3 copies of beta's dumps | 6 days, except the newest; the bucket's own rule deletes anything at 14 days | `scripts/beta/backup-s3.sh`, hourly ([The S3 copy](#the-s3-copy-of-beta-backups)) |
 | Pre-update dumps (`pre-<label>-<UTC instant>.dump`, plain) | 3 of each label (`RECEIVE_DATA_KEEP`, `RM_CD_KEEP`), and none older than 6½ days, newest included; the nightly sweep drops them at 6 days (`SNAPSHOT_MAX_AGE`), since it runs once a day and they are taken at any hour, so none passes a week | `scripts/beta/receive-data.sh` when it takes one; `pipeline.retention.prune_snapshots` nightly in `<DATA_ROOT>/backups`; `scripts/beta/auto-release.sh` on every pass in its own folder |
 | `scheduled_run` rows | 30 days, plus the newest row and the newest successful row per task | `core.runs.prune_run_rows`, run nightly |
 | Finished `procrastinate_jobs` and their events | 30 days | `core.runs.prune_job_rows`, run nightly |
@@ -2905,9 +2907,12 @@ the card says the next arrivals, "live"; a line with none keeps its timetable ti
   - `WMATA_API_KEY`: Metrobus (the same key as above).
   - `SWIFTLY_API_KEY`: MDOT MTA's Light RailLink, Metro SubwayLink, LocalLink and Commuter Bus,
     and RTA Central Maryland (Swiftly's API key; its license asks for end-user terms, docs/SOURCES.md).
-  - `MTA_BUS_API_KEY`: New York's buses. `NJTRANSIT_USERNAME` and `NJTRANSIT_PASSWORD` (both, or
-    it is off): NJ TRANSIT. No system uses these three yet; the `live` blocks to add, New York's with
-    its area and NJ TRANSIT's once the owner's account is approved, are in docs/SOURCES.md.
+  - `NJTRANSIT_USERNAME` and `NJTRANSIT_PASSWORD` (both, or it is off; v0.54.0): NJ TRANSIT's trains,
+    Atlantic City Line and buses (its feeds have no River LINE). The buses' come on with the first
+    timetable built by v0.54.0: run `refresh_transit_schedule` after that deploy, or wait up to three
+    nights.
+  - `MTA_BUS_API_KEY`: New York's buses. No system uses it yet; the `live` block to add with their
+    area is in docs/SOURCES.md.
   A key is sent only in its feed's header, never in a log line or a page, nor in a URL, except to
   an agency that documents only an address parameter (`key_param`: the MTA's buses).
 - **NJ TRANSIT's token.** The name and password log in for a token that lasts about a day, shared by
@@ -3180,13 +3185,12 @@ for its age: after a week of failed nights it is the only backup there is, so it
 every night the worker logs a warning naming it, until a dump succeeds. The 26-hour
 `nightly_backup` alert is what has to be answered before that.
 
-Local only, and that is the gap to close next: the plan's S3 upload with SSE-KMS
-and 30-day remote retention is **not built**, so today every copy of the database
-sits on the same volume as the database. The nightly EBS snapshot of the data
-volume is what stands between this deployment and a lost host until that lands,
-and it is in the deployment actions below because nothing in this repository
-takes it. For the beta, the owner's PC now pulls a copy every night
-([Off-box copies of beta backups](#off-box-copies-of-beta-backups)).
+The task itself writes only to this host, on the same volume as the database. The beta
+has two copies elsewhere: one it sends to S3 ([The S3 copy of beta
+backups](#the-s3-copy-of-beta-backups)) and one the owner's PC pulls ([Off-box copies of
+beta backups](#off-box-copies-of-beta-backups)). Any other deployment has only the nightly
+EBS snapshot of the data volume, which is in the deployment actions below because nothing
+in this repository takes it.
 
 ## Restoring one
 
@@ -3494,6 +3498,55 @@ archive exists only inside a throwaway container. Every few months, and after a 
 
 Write the date and the three counts in your notes. No `RESTORED` in step 3 means the beta
 procedure below would fail too: find out why before you need it.
+
+## The S3 copy of beta backups
+
+**What:** every hour `scripts/beta/backup-s3.sh` looks at a private S3 bucket and, when the
+newest encrypted dump is not there, uploads it. So a copy leaves the server within the hour
+after the backup, whether or not the owner's PC is on (the owner, 2026-12-28). It is regular S3,
+not Glacier Deep Archive, which bills each file for at least 180 days and takes hours to give one
+back. Only `routemaker-*.dump.age` files travel, never the plain `pre-*.dump` ones.
+
+**How long:** the script deletes each copy once it is 6 days old by the time in its name, except
+the newest. It does this itself because S3's own expiry has [no guaranteed completion
+time](https://docs.aws.amazon.com/AmazonS3/latest/userguide/how-to-set-lifecycle-configuration-intro.html#lifecycle-action-delay)
+and the privacy page promises a week. The bucket's rule deletes at 14 days (our default), for the
+day the server itself is gone. So the server may delete there as well as upload: anyone who took
+over the server could erase the S3 copies, and the PC's copy is the one it cannot touch.
+
+**Setting it up.** The bucket is separate from the map builds', with public access blocked, no
+versioning (an old version would outlive its deletion) and the 14-day rule. The server's role gets
+`s3:ListBucket` on it, and `s3:PutObject` and `s3:DeleteObject` on `beta/*`; it cannot read a copy
+back. Then one line in `$RM_STATE/vars.sh` switches it on; without it the script does nothing:
+
+```sh
+export RM_BACKUP_BUCKET=<bucket> RM_BACKUP_REGION=<region>
+```
+
+`alert.sh install`, which every deploy re-runs, writes its timer (`routemaker-beta-backup-s3`, at
+:35 past each hour). Run it once by hand and it says what it did:
+
+```sh
+. "$HOME/routemaker-beta-state/vars.sh"; "$RM_SRC/scripts/beta/backup-s3.sh"
+```
+
+It uses only the server's role: a saved `aws login` or key there is ignored. It needs room in
+`$RM_STATE` for one dump and 3 GiB more, for a copy it removes when it ends.
+
+**Did it run?** The daily post ends its backup line with `copied to S3` or `NOT in S3`. A failed
+pass is tried again the next hour, its reason in `$RM_STATE/s3-backup-error`. `alert.sh watch` posts
+once the newest copy in S3 is over 36 h old, or passes have failed for 12 h in a row. A failure here
+never affects the backup itself.
+
+**Switching it off** (the lines out of `vars.sh`, or `alert.sh uninstall`) stops the deleting too, so
+empty the bucket's `beta/` by hand; else the last copies stay until the 14-day rule.
+
+**When S3 has worked and one copy from it has been test-restored**, `export RM_ALERT_PC_PULL=0`
+in `vars.sh` stops the alert for nights the PC missed its own copy. The PC still copies when it can.
+
+**Getting one back.** In the AWS console, S3, the bucket, `beta/`, choose a file and Download. Then
+[test-restore it](#test-restore-once-on-the-pc-beta-untouched) or [restore the
+beta](#restoring-betas-database-from-a-backup) with that file in place of the PC's copy.
 
 ## Restoring beta's database from a backup
 
@@ -4782,7 +4835,7 @@ PATCO's and 13 bus agencies' timetables come on with it, in the same refresh; al
 (docs/BETA-RUNBOOK.md, "Outbound hosts"). NJ TRANSIT's trains and buses come on with it too, from the
 files the owner has saved on the server ("Files saved by hand", above): put them there first.
 The refresh then prints `njt-rail`, `njt-atlantic-city-line` and `njt-river-line`, and `njt-bus` once
-the bus file is there. Its live times wait for the owner's account.
+the bus file is there. The live times of its trains and buses, not the River LINE, need the owner's account (`NJTRANSIT_USERNAME`, `NJTRANSIT_PASSWORD`; v0.54.0).
 
 **New York's own wilderness is not closed yet.** The state bars bikes in the Adirondacks' wilderness
 areas (6 NYCRR 196.7(b)) and manages the Catskills' the same way; `wilderness.geojson` holds only
@@ -7337,7 +7390,8 @@ export reads; where no ratings are loaded there it is left out, and the export s
    <https://github.com/Macrophage87/RouteMaker/releases/new> (target `main`, "Set as the latest
    release" on, as for data-2026-11-11: GitHub's releases hold only the data downloads, so no app
    release is displaced; app versions are tags), paste README.md's first two sections as its
-   notes, and attach the three zips and the SHA256SUMS file. Each zip must stay under GitHub's
+   notes, and attach the three zips and the SHA256SUMS file. (The beta also zips and attaches
+   `scripts/rating_model`; by hand, do the same or leave it out.) Each zip must stay under GitHub's
    2 GiB limit per file.
 
 ## Ratings sets (numbered copies of the ratings)
@@ -8805,9 +8859,9 @@ The climbs file is not part of it: it reads the live table, `manage.py build_cli
 
 - Add a `check_operations` cron entry, or point an existing monitor at it.
 - **Schedule a nightly EBS snapshot of the data volume.** Nothing in this
-  repository takes one, and until the plan's S3 upload is built the nightly
-  `pg_dump` lives on the same volume as the database it dumps — so a lost
-  volume is a lost deployment, dumps included. The snapshot is also the only
+  repository takes one, and without [the S3 copy](#the-s3-copy-of-beta-backups)
+  the nightly `pg_dump` lives only on the same volume as the database it dumps, so a
+  lost volume is a lost deployment, dumps included. The snapshot is also the only
   thing that covers the tiles, the certificates and the collected assets, none
   of which are in any dump. "Restoring one" above is the database half;
   restoring the volume is the host's own procedure.

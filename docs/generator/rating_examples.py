@@ -77,7 +77,7 @@ but it learned from the raters' own answers, so it can't replace them.</p>
 </div>
 <p>These examples were picked to show how each one fails, not how often. Nobody has checked them on the ground.
 The raters also had help: their guideline warns about repeated counts, odd speeds and very quiet roads.
-Levels run from 1, calm, to 4.5, very stressful (<a href="/about/stress.html">Stress ratings</a>).</p>
+Levels run from 1, calm, to 5, Avoid (<a href="/about/stress.html">Stress ratings</a>).</p>
 """
 
 WHY = f"""<h2 id="why">Why we use AI raters: road data is often wrong</h2>{OPEN}
@@ -147,7 +147,8 @@ The trained model rated the short piece a level and a half calmer than its neigh
 
 JUNCTIONS = f"""<h2 id="junctions">Junctions</h2>{OPEN}
 <p>Junctions are harder: a rating depends on the signal, the gaps in traffic and the turn. Each has two ratings, for riding across and
-for turning left. The formula had none for some of these.</p>
+for turning left. The formula had none for some of these. On the map, some may still show
+an estimated level.</p>
 """ + examples(example(
     "marys", "White Chapel Road at Mary Ball Road (VA 3)", "Lively, Virginia", "node/215770751",
     rated((None, None), (1.5, 2.5), (3, 3)),

@@ -46,6 +46,8 @@ test("the ride type and dials are kept without points, trip picks or the weight"
   assert.equal(back?.preset, "group-ride");
   assert.equal(back?.dials.stress, 85);
   assert.equal(back?.dials.pickupStation, undefined);
+  // Leaving an e-bike outside a dock costs extra: picked for one trip, never kept.
+  assert.equal(planFromSetting(planSetting("bikeshare", { ...startDials("bikeshare"), bike: "ebike", ending: "outside_dock" }))?.dials.ending, startDials("bikeshare").ending);
   // A value with points is a route, not a setting.
   assert.equal(planFromSetting("#p=-77,38.9;-77.1,38.8&preset=default"), null);
   assert.equal(planFromSetting("#q=nmm2OwmttHqrFtwB&preset=default"), null, "nor in the short form");

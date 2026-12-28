@@ -3806,7 +3806,7 @@ export const ES: Readonly<Record<string, string>> = {
   "Takes roads over shared paths and dirt.": "Prefiere calles a senderos compartidos y tierra.",
   "Prefers roads wide enough for the group.": "Prefiere calles con ancho para el grupo.",
   "Takes a busier road if it saves enough time.": "Toma una calle con más tráfico si ahorra suficiente tiempo.",
-  "Takes your bike aboard, or parks it where bikes aren't allowed.": "Lleva su bici a bordo, o la deja donde no se admiten bicis.",
+  "Takes your bike aboard, or parks it if not allowed.": "Lleva su bici a bordo, o la deja si no se admite.",
   "Heavy traffic counts 8× a busy road.": "El tráfico intenso cuenta 8× una calle transitada.",
   "Counts light traffic a little too.": "También cuenta un poco el tráfico ligero.",
 };

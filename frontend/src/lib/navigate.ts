@@ -3003,6 +3003,14 @@ export function toGo(model: RideModel, progressM: number, reached?: (cue: Cue) =
   };
 }
 
+/** `togo` with the walk on from the share bike's drop-off dock counted in its end: the trip ends there, not at the dock. */
+export function withWalkOn(togo: ToGo, onward: readonly { kind: string; model?: RideModel; seconds?: number | null }[]): ToGo {
+  const walk = onward.length === 1 && onward[0].kind === "walk" ? onward[0] : null;
+  if (!walk?.model) return togo;
+  const { metres, seconds } = togo.end;
+  return { ...togo, end: { metres: metres + walk.model.lengthM, seconds: seconds === null || walk.seconds == null ? null : seconds + walk.seconds } };
+}
+
 /** "Next: Union Market", or "Next: Stop 2 of 5" for a stop with no name (Stephen: "The next point should be named"). */
 export function nextStopShown(number: number, name: string | undefined, count: number): string {
   return name ? t("Next: {name}", { name }) : t("Next: Stop {number} of {count}", { number, count: Math.max(count, number) });

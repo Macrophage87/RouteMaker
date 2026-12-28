@@ -15,7 +15,7 @@
  */
 import type * as maplibregl from "maplibre-gl";
 import type { Map as MapLibreMap } from "maplibre-gl";
-import { openMapCard } from "./app/mapOverlay.ts";
+import { openMapCard, stopPresses } from "./app/mapOverlay.ts";
 import { WATER_LAYER, waterCard, type WaterPoint } from "./lib/waterRestrooms.ts";
 import { stopCardElement, type StopActionFor } from "./lib/stopCard.ts";
 
@@ -71,6 +71,8 @@ export function attachWaterInteraction(map: MapLibreMap, options: WaterInteracti
       [x - TAP_SLOP, y - TAP_SLOP],
       [x + TAP_SLOP, y + TAP_SLOP],
     ];
+    // On a sign with this one only just beside it: the sign's card, not both (app/signPress.ts).
+    if ([...stopPresses].some((taken) => taken({ x, y }))) return undefined;
     const feature = map.queryRenderedFeatures(box, { layers: [WATER_LAYER] })[0];
     const id = (feature?.properties as { id?: string } | undefined)?.id;
     return id ? options.point(id) : undefined;
