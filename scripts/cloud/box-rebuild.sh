@@ -85,7 +85,8 @@
 #             build_intervals, noteless_ratings (the rated stretches a rider can read about with
 #             no note of ours, with their facts, and the notes a rider cannot read: hidden or
 #             proposed; on in every run, no downloads), with --rate-areas what there is to rate
-#             in those areas (rating_export, junction_export), and
+#             in those areas (rating_export, junction_export), the streets our AI raters have
+#             rated, for the rating model to learn from (rating_export --rated; every run), and
 #             scripts/refresh_places.py (places, restricted sites, beaches,
 #             the barrier snapshot; scripts/cloud/box-places.sh), which reads only the extract:
 #             started in step wait once the extract is fetched, collected here, and made here
@@ -2097,6 +2098,21 @@ after_noteless() {
 	done
 	$SUDO rm -rf "$data_root/rebuild/noteless"
 }
+# The streets our AI raters have rated on this map, with their levels: what the rating model learns
+# from after each build (the owner, 2026-12-28; docs/stress/rating-model.md). Sent in out/.
+rated="$work/rated"
+after_rated() {
+	rm -rf "$rated" && mkdir -p "$rated"
+	note "writing the streets our raters have rated, for the rating model"
+	$SUDO rm -rf "$data_root/rebuild/rated"
+	if ! compose exec -T rebuild ./manage.py rating_export --rated --schema live --areas "$areas" \
+		--pbf /data/extracts/source.osm.pbf --out /data/rebuild/rated </dev/null ||
+		! $SUDO cat "$data_root/rebuild/rated/rated-roads.jsonl.gz" >"$rated/rated-roads.jsonl.gz"; then
+		rm -rf "$rated" && mkdir -p "$rated"
+		after_warn "rated streets" "rating_export --rated failed (its message is above); the rating model can't be improved from this map"
+	fi
+	$SUDO rm -rf "$data_root/rebuild/rated"
+}
 # What there is to rate in the new areas (--rate-areas), made here so that no other machine has to
 # hold the map for it. Sent in out/, like the noteless list.
 to_rate="$work/to-rate"
@@ -2251,6 +2267,7 @@ if ! done_already after; then
 		rm -rf "$after" && mkdir -p "$after"
 		after_climbs_intervals || after_warn "climbs or intervals" "the step stopped"
 		after_noteless || after_warn "noteless ratings list" "the step stopped"
+		after_rated || after_warn "rated streets" "the step stopped"
 		after_to_rate || after_warn "roads and junctions to rate" "the step stopped"
 		after_places || after_warn places "the step stopped"
 	fi
@@ -2387,7 +2404,7 @@ if ! done_already export; then
 	fi
 	# The noteless ratings list and what there is to rate (step after), linked into out/ as the
 	# extras' files are.
-	for f in "${noteless_files[@]/#/$noteless/}" "$to_rate"/*; do
+	for f in "${noteless_files[@]/#/$noteless/}" "$rated"/* "$to_rate"/*; do
 		[ -s "$f" ] || continue
 		if ln -f "$f" "$work/out/${f##*/}"; then
 			extras+=("${f##*/}")

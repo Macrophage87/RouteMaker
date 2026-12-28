@@ -7390,7 +7390,8 @@ export reads; where no ratings are loaded there it is left out, and the export s
    <https://github.com/Macrophage87/RouteMaker/releases/new> (target `main`, "Set as the latest
    release" on, as for data-2026-11-11: GitHub's releases hold only the data downloads, so no app
    release is displaced; app versions are tags), paste README.md's first two sections as its
-   notes, and attach the three zips and the SHA256SUMS file. Each zip must stay under GitHub's
+   notes, and attach the three zips and the SHA256SUMS file. (The beta also zips and attaches
+   `scripts/rating_model`; by hand, do the same or leave it out.) Each zip must stay under GitHub's
    2 GiB limit per file.
 
 ## Ratings sets (numbered copies of the ratings)
@@ -12396,6 +12397,12 @@ the panel's facts and what its Why line says now (`noteless-ratings.jsonl.gz`, c
 `proposed` (`unshown-notes.jsonl.gz`; changing those is the owner's decision). All go home in
 `out/`. A failure is a warning. By hand: `./manage.py noteless_ratings --out <folder>`
 (`--pbf <extract>` adds the ways' names).
+
+### The rated streets from the box
+
+Every run also sends `out/rated-roads.jsonl.gz` (`manage.py rating_export --rated`): the streets our AI raters have rated on
+this map, with their facts and levels, for the rating model to learn from. A failure is a warning. What to do with it:
+docs/stress/rating-model.md, "Improve it after each map build".
 
 ### The change report from the box
 
