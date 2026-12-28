@@ -179,6 +179,10 @@ export const CATALOG: Readonly<Record<string, string>> = {
   "Go to the start first, or join the route from here?": "Ke titik awal dulu, atau bergabung ke rute dari sini?",
   "Go to the start": "Ke titik awal",
   "Join from here": "Bergabung dari sini",
+  // Machine-drafted (Start pressed on the bus or train already), for a native speaker's review.
+  "I'm on the bus": "Saya di dalam bus",
+  "I'm on the train": "Saya di dalam kereta",
+  "I'm on the ferry": "Saya di dalam feri",
   "Back on the planned route.": "Kembali ke rute yang direncanakan.",
   "No route found ahead. Make a U-turn.": "Tidak ada rute di depan. Putar balik.",
   "No connection: the planned route is still shown.": "Tidak ada koneksi: rute yang direncanakan tetap ditampilkan.",

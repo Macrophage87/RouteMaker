@@ -179,6 +179,10 @@ export const CATALOG: Readonly<Record<string, string>> = {
   "Go to the start first, or join the route from here?": "Önce başlangıca mı gidilsin, yoksa buradan rotaya mı katılınsın?",
   "Go to the start": "Başlangıca git",
   "Join from here": "Buradan katıl",
+  // Machine-drafted (Start pressed on the bus or train already), for a native speaker's review.
+  "I'm on the bus": "Otobüsteyim",
+  "I'm on the train": "Trendeyim",
+  "I'm on the ferry": "Feribottayım",
   "Back on the planned route.": "Planlanan rotaya geri döndünüz.",
   "No route found ahead. Make a U-turn.": "İleride rota bulunamadı. U dönüşü yapın.",
   "No connection: the planned route is still shown.": "Bağlantı yok: planlanan rota gösterilmeye devam ediyor.",

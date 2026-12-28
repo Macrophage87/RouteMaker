@@ -179,6 +179,10 @@ export const CATALOG: Readonly<Record<string, string>> = {
   "Go to the start first, or join the route from here?": "ไปที่จุดเริ่มต้นก่อน หรือเข้าเส้นทางจากตรงนี้?",
   "Go to the start": "ไปจุดเริ่มต้น",
   "Join from here": "เข้าจากตรงนี้",
+  // Machine-drafted (Start pressed on the bus or train already), for a native speaker's review.
+  "I'm on the bus": "ฉันอยู่บนรถเมล์",
+  "I'm on the train": "ฉันอยู่บนรถไฟ",
+  "I'm on the ferry": "ฉันอยู่บนเรือเฟอร์รี",
   "Back on the planned route.": "กลับมาบนเส้นทางที่วางแผนไว้แล้ว",
   "No route found ahead. Make a U-turn.": "ไม่พบเส้นทางข้างหน้า กลับรถ",
   "No connection: the planned route is still shown.": "ไม่มีการเชื่อมต่อ ยังแสดงเส้นทางที่วางแผนไว้",

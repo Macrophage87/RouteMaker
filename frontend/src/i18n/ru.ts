@@ -179,6 +179,10 @@ export const CATALOG: Readonly<Record<string, string>> = {
   "Go to the start first, or join the route from here?": "Сначала к началу маршрута или присоединиться к маршруту отсюда?",
   "Go to the start": "К началу",
   "Join from here": "Присоединиться отсюда",
+  // Machine-drafted (Start pressed on the bus or train already), for a native speaker's review.
+  "I'm on the bus": "Я в автобусе",
+  "I'm on the train": "Я в поезде",
+  "I'm on the ferry": "Я на пароме",
   "Back on the planned route.": "Вы снова на запланированном маршруте.",
   "No route found ahead. Make a U-turn.": "Впереди маршрут не найден. Развернитесь.",
   "No connection: the planned route is still shown.": "Нет соединения: запланированный маршрут по-прежнему показан.",

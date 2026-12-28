@@ -152,6 +152,17 @@ export function pastBoarding(leg: OnBoardLeg, point: LonLat): boolean {
   return aheadOnLeg(leg, point) && (!beyondLeg(leg, point) || haversineM(point, leg.stops[leg.stops.length - 1].point) <= AT_STOP_M);
 }
 
+/** On the way of this ride and past its first stop, by no more to its side than a street is: the rider may be on it already (asked, never taken as so). */
+export function maybeAboard(leg: OnBoardLeg, point: LonLat): boolean {
+  return pastBoarding(leg, point) && (snap(lineOf(leg), point)?.offM ?? Infinity) <= AT_STOP_M;
+}
+
+/** On it, as the rider says: looked for from the place on its way nearest this one, not from its first stop. */
+export function onBoardFrom(leg: OnBoardLeg, point: LonLat, now: number): OnBoardState {
+  const found = snap(lineOf(leg), point);
+  return { ...onBoardStart(now), seen: found ? { alongM: found.alongM, at: now } : null };
+}
+
 /** Where the timetable puts the train `now`: the last stop it has reached, and the last it has left (DWELL_S on). */
 function byClock(leg: OnBoardLeg, boardedAt: number, now: number): { at: number; left: number } {
   const s = (now - boardedAt) / 1000;

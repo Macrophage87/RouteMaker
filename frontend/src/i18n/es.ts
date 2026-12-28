@@ -194,6 +194,10 @@ export const ES: Readonly<Record<string, string>> = {
   "Go to the start first, or join the route from here?": "¿Ir primero al inicio, o unirse a la ruta desde aquí?",
   "Go to the start": "Ir al inicio",
   "Join from here": "Unirse desde aquí",
+  // Machine-drafted (Start pressed on the bus or train already), for a native speaker's review.
+  "I'm on the bus": "Estoy en el autobús",
+  "I'm on the train": "Estoy en el tren",
+  "I'm on the ferry": "Estoy en el ferry",
   "Back on the planned route.": "De vuelta en la ruta planeada.",
   "No route found ahead. Make a U-turn.": "No se encontró una ruta hacia adelante. Dé la vuelta en U.",
   "No connection: the planned route is still shown.": "Sin conexión: se sigue mostrando la ruta planeada.",

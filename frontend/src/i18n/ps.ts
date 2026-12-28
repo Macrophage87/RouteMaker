@@ -179,6 +179,10 @@ export const CATALOG: Readonly<Record<string, string>> = {
   "Go to the start first, or join the route from here?": "لومړی پیل ځای ته ځئ، که له همدې ځایه لارې سره یوځای کېږئ؟",
   "Go to the start": "پیل ځای ته ورشئ",
   "Join from here": "له دې ځایه یوځای شئ",
+  // Machine-drafted (Start pressed on the bus or train already), for a native speaker's review.
+  "I'm on the bus": "زه په بس کې یم",
+  "I'm on the train": "زه په اورګاډي کې یم",
+  "I'm on the ferry": "زه په فېري کې یم",
   "Back on the planned route.": "پلان شوې لارې ته بېرته راغلئ.",
   "No route found ahead. Make a U-turn.": "مخکې لاره ونه موندل شوه. بېرته وګرځئ.",
   "No connection: the planned route is still shown.": "اتصال نشته: پلان شوې لاره لا هم ښودل کېږي.",

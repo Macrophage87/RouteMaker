@@ -179,6 +179,10 @@ export const CATALOG: Readonly<Record<string, string>> = {
   "Go to the start first, or join the route from here?": "መጀመሪያ ወደ መነሻው ይሂዱ፣ ወይስ ከዚህ ሆነው ወደ መንገዱ ይቀላቀሉ?",
   "Go to the start": "ወደ መነሻው ሂድ",
   "Join from here": "ከዚህ ተቀላቀል",
+  // Machine-drafted (Start pressed on the bus or train already), for a native speaker's review.
+  "I'm on the bus": "አውቶቡሱ ውስጥ ነኝ",
+  "I'm on the train": "ባቡሩ ውስጥ ነኝ",
+  "I'm on the ferry": "ፌሪው ላይ ነኝ",
   "Back on the planned route.": "ወደ ታቀደው መንገድ ተመልሰዋል።",
   "No route found ahead. Make a U-turn.": "ከፊት መንገድ አልተገኘም። ዞረው ይመለሱ።",
   "No connection: the planned route is still shown.": "ግንኙነት የለም፦ የታቀደው መንገድ አሁንም ይታያል።",

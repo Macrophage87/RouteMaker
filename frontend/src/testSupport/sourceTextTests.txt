@@ -141,7 +141,6 @@ lib/sharedRoutes.test.ts
 lib/sharedTick.test.ts
 lib/sidebar.test.ts
 lib/speechInput.test.ts
-lib/startFirst.test.ts
 lib/stations.test.ts
 lib/stopCard.test.ts
 lib/stopIcons.test.ts

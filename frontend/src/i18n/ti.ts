@@ -179,6 +179,10 @@ export const CATALOG: Readonly<Record<string, string>> = {
   "Go to the start first, or join the route from here?": "ቅድም ናብ መበገሲ ትኸዱ፣ ወይስ ካብዚ ናብቲ መገዲ ትጽንበሩ?",
   "Go to the start": "ናብ መበገሲ ኺድ",
   "Join from here": "ካብዚ ተጸንበር",
+  // Machine-drafted (Start pressed on the bus or train already), for a native speaker's review.
+  "I'm on the bus": "ኣብ ኣውቶቡስ ኣለኹ",
+  "I'm on the train": "ኣብ ባቡር ኣለኹ",
+  "I'm on the ferry": "ኣብ ፈሪ ኣለኹ",
   "Back on the planned route.": "ናብ ዝተመደበ መገዲ ተመሊስኩም።",
   "No route found ahead. Make a U-turn.": "ኣብ ቅድሚ መገዲ ኣይተረኽበን። ዙርዩ ተመለሱ።",
   "No connection: the planned route is still shown.": "ርክብ የለን፦ ዝተመደበ መገዲ ገና ይርአ ኣሎ።",

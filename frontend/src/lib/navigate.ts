@@ -2453,6 +2453,8 @@ export const START_ASK_HEADING = t("Not near the start");
 export const START_ASK_LEAD = t("Go to the start first, or join the route from here?");
 export const START_ASK_START = t("Go to the start");
 export const START_ASK_JOIN = t("Join from here");
+/** ...and where they are on the way of the trip's first train or bus, past its first stop (onBoardStep.ts maybeAboard). */
+export type AboardKind = "bus" | "train" | "ferry";
 
 /**
  * One fix into the ride: the new state and what to say. `replan` says whether a new way is looked for

@@ -179,6 +179,10 @@ export const CATALOG: Readonly<Record<string, string>> = {
   "Go to the start first, or join the route from here?": "Aller d'abord au départ, ou rejoindre l'itinéraire d'ici ?",
   "Go to the start": "Aller au départ",
   "Join from here": "Rejoindre d'ici",
+  // Machine-drafted (Start pressed on the bus or train already), for a native speaker's review.
+  "I'm on the bus": "Je suis dans le bus",
+  "I'm on the train": "Je suis dans le train",
+  "I'm on the ferry": "Je suis sur le ferry",
   "Back on the planned route.": "De retour sur l'itinéraire prévu.",
   "No route found ahead. Make a U-turn.": "Aucun itinéraire trouvé devant. Faites demi-tour.",
   "No connection: the planned route is still shown.": "Pas de connexion : l'itinéraire prévu reste affiché.",

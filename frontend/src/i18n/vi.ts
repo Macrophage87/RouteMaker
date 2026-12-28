@@ -179,6 +179,10 @@ export const CATALOG: Readonly<Record<string, string>> = {
   "Go to the start first, or join the route from here?": "Đến điểm xuất phát trước, hay nhập vào tuyến từ đây?",
   "Go to the start": "Đến điểm xuất phát",
   "Join from here": "Nhập từ đây",
+  // Machine-drafted (Start pressed on the bus or train already), for a native speaker's review.
+  "I'm on the bus": "Tôi đang trên xe buýt",
+  "I'm on the train": "Tôi đang trên tàu",
+  "I'm on the ferry": "Tôi đang trên phà",
   "Back on the planned route.": "Đã trở lại tuyến đường dự định.",
   "No route found ahead. Make a U-turn.": "Không tìm thấy tuyến đường phía trước. Quay đầu xe.",
   "No connection: the planned route is still shown.": "Không có kết nối: tuyến đường dự định vẫn được hiển thị.",

@@ -179,6 +179,10 @@ export const CATALOG: Readonly<Record<string, string>> = {
   "Go to the start first, or join the route from here?": "هل تذهب إلى البداية أولًا، أم تنضم إلى المسار من هنا؟",
   "Go to the start": "اذهب إلى البداية",
   "Join from here": "انضم من هنا",
+  // Machine-drafted (Start pressed on the bus or train already), for a native speaker's review.
+  "I'm on the bus": "أنا في الحافلة",
+  "I'm on the train": "أنا في القطار",
+  "I'm on the ferry": "أنا على متن العبّارة",
   "Back on the planned route.": "عدت إلى المسار المخطط.",
   "No route found ahead. Make a U-turn.": "لم يُعثر على مسار في الأمام. استدر للخلف.",
   "No connection: the planned route is still shown.": "لا يوجد اتصال: لا يزال المسار المخطط معروضًا.",

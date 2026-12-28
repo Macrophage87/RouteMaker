@@ -179,6 +179,10 @@ export const CATALOG: Readonly<Record<string, string>> = {
   "Go to the start first, or join the route from here?": "Ale nan pwen depa a anvan, oswa rantre nan wout la depi isit la?",
   "Go to the start": "Ale nan pwen depa a",
   "Join from here": "Rantre depi isit la",
+  // Machine-drafted (Start pressed on the bus or train already), for a native speaker's review.
+  "I'm on the bus": "Mwen nan bis la",
+  "I'm on the train": "Mwen nan tren an",
+  "I'm on the ferry": "Mwen nan feri a",
   "Back on the planned route.": "Ou tounen sou wout ki te planifye a.",
   "No route found ahead. Make a U-turn.": "Nou pa jwenn wout devan. Fè demi-tou.",
   "No connection: the planned route is still shown.": "Pa gen koneksyon: wout ki te planifye a toujou parèt.",

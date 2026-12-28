@@ -179,6 +179,10 @@ export const CATALOG: Readonly<Record<string, string>> = {
   "Go to the start first, or join the route from here?": "先去起点，还是从这里加入路线？",
   "Go to the start": "去起点",
   "Join from here": "从这里加入",
+  // Machine-drafted (Start pressed on the bus or train already), for a native speaker's review.
+  "I'm on the bus": "我在公交车上",
+  "I'm on the train": "我在列车上",
+  "I'm on the ferry": "我在轮渡上",
   "Back on the planned route.": "已回到计划路线。",
   "No route found ahead. Make a U-turn.": "前方找不到路线。请掉头。",
   "No connection: the planned route is still shown.": "没有连接：仍显示计划路线。",

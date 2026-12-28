@@ -179,6 +179,10 @@ export const CATALOG: Readonly<Record<string, string>> = {
   "Go to the start first, or join the route from here?": "먼저 출발점으로 갈까요, 아니면 여기서 경로에 합류할까요?",
   "Go to the start": "출발점으로 가기",
   "Join from here": "여기서 합류",
+  // Machine-drafted (Start pressed on the bus or train already), for a native speaker's review.
+  "I'm on the bus": "버스에 타고 있어요",
+  "I'm on the train": "열차에 타고 있어요",
+  "I'm on the ferry": "페리에 타고 있어요",
   "Back on the planned route.": "계획한 경로로 돌아왔습니다.",
   "No route found ahead. Make a U-turn.": "앞쪽으로 경로를 찾지 못했습니다. 유턴하세요.",
   "No connection: the planned route is still shown.": "연결 없음: 계획한 경로를 계속 표시합니다.",
