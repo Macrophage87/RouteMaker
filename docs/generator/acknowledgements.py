@@ -27,6 +27,7 @@ The license texts of the software bundled into the app are in
 <li><a href="#data">Map and road data</a></li>
 <li><a href="#download">Download our data</a></li>
 <li><a href="#live">Live and transit data</a></li>
+<li><a href="#swiftly">Terms for Swiftly's live times</a></li>
 <li><a href="#software">Open source software</a></li>
 <li><a href="#research">Research</a></li>
 <li><a href="#notes">Notes</a></li>
@@ -144,7 +145,7 @@ LIVE = f"""<h2 id="live">Live and transit data</h2>
 <tr><th scope="row"><a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a></th><td>Where RVA Bike Share's docks are in Richmond, without live counts</td><td><a href="https://opendatacommons.org/licenses/odbl/1-0/">ODbL 1.0</a></td></tr>
 <tr><th scope="row"><a href="https://data.bts.gov/d/7m5x-ubud">Bureau of Transportation Statistics</a></th><td>Where the docks are, without live counts, of Danville Rides, Chestertown Bike Share, SusqueCycle, Hershey Bike Share, Bike It Lancaster, WYOways and Meadville Bikeshare</td><td>Public domain</td></tr>
 <tr><th scope="row"><a href="https://developer.wmata.com/">WMATA</a></th><td>Metro and Metrobus timetables, arrivals, incidents, elevator outages</td><td><a href="https://developer.wmata.com/license">Transit Data Terms of Use</a></td></tr>
-<tr><th scope="row"><a href="https://www.mta.maryland.gov/developer-resources">Maryland Transit Administration</a></th><td>MARC, Light RailLink, Metro SubwayLink, LocalLink and Commuter Bus timetables; MARC's live arrivals</td><td><a href="https://www.mta.maryland.gov/terms-conditions">MTA terms</a></td></tr>
+<tr><th scope="row"><a href="https://www.mta.maryland.gov/developer-resources">Maryland Transit Administration</a></th><td>MARC, Light RailLink, Metro SubwayLink, LocalLink and Commuter Bus timetables; MARC's live arrivals; the others' through <a href="#swiftly">Swiftly</a></td><td><a href="https://www.mta.maryland.gov/terms-conditions">MTA terms</a></td></tr>
 <tr><th scope="row"><a href="https://www.vre.org/">Virginia Railway Express</a></th><td>VRE timetables and live arrivals</td><td>VRE developer terms</td></tr>
 <tr><th scope="row"><a href="https://www3.septa.org/developer/">SEPTA</a></th><td>Subway, trolley, bus and Regional Rail timetables, with live arrivals except on the L and B{next_map("0.53.0", ", once the Philadelphia area is on the map", "")}</td><td><a href="https://www3.septa.org/developer/">SEPTA's developer terms</a></td></tr>
 <tr><th scope="row"><a href="https://developer.njtransit.com/">NJ TRANSIT</a></th><td>Train, light rail and bus timetables, and live train and bus arrivals, obtained from NJ TRANSIT{next_map("0.53.0", ", once the Philadelphia area is on the map", "")}; may not be real time</td><td><a href="https://developer.njtransit.com/terms/">NJ TRANSIT's developer terms</a></td></tr>
@@ -236,6 +237,19 @@ SOFTWARE = """<h2 id="software">Open source software</h2>
 
 """
 
+SWIFTLY = """<h2 id="swiftly">Terms for Swiftly's live times</h2>
+<p>Live times for Baltimore's Light RailLink, Metro SubwayLink, LocalLink and Commuter Bus, and for RTA Central
+Maryland, come from Swiftly, Inc. By using them you agree to these terms:</p><ul>
+<li>Use them only in RouteMaker, for your own trips, and lawfully.</li>
+<li>Don't sell, share, copy, scrape, change or reverse-engineer them, charge for them, remove their notices, use them
+to compete with Swiftly, or disrupt its service.</li>
+<li>They come "as is", with no warranty, and may be wrong or late.</li>
+<li>As far as the law allows, Swiftly, its licensors and RouteMaker are not liable for wrong data or indirect losses,
+nor for more than $500 in all.</li>
+</ul>
+
+"""
+
 RESEARCH = f"""<h2 id="research">Research</h2>
 <p>The Level of Traffic Stress method and the bicycle flow studies RouteMaker builds on.</p>
 <div class="table-wrap" tabindex="0" role="region" aria-label="Research the methods build on">
@@ -287,6 +301,7 @@ html = page(
         DATA,
         DOWNLOAD,
         LIVE,
+        SWIFTLY,
         SOFTWARE,
         RESEARCH,
         NOTES,

@@ -68,7 +68,7 @@ import type { PlaceChoice } from "./lib/geocode.ts";
 import { EvidenceLine, LevelBox, RoadFacts } from "./RoadFacts.tsx";
 import { SAVE_SPOT_TEXT } from "./lib/favoritePlaces.ts";
 import { stationLinks } from "./lib/stationLinks.ts";
-import { TIMETABLE_WORD, cachedStationTimes, hasTimetable, requestStationTimes, stationCardRows, timesLabel, type TimesRow } from "./lib/stationTimes.ts";
+import { TERMS_WORD, TIMETABLE_WORD, cachedStationTimes, hasTimetable, keepPlanForTerms, requestStationTimes, stationCardRows, timesLabel, type TimesRow } from "./lib/stationTimes.ts";
 import type { StationTimes } from "./lib/api.ts";
 import { WMATA_SLUGS } from "./lib/railData.ts";
 import type { RailVisibility, Station } from "./lib/railStations.ts";
@@ -258,6 +258,7 @@ function StationTimesList({ station, rail, closed }: { station: Station; rail: R
               {row.shown}
             </span>
             <span className="visually-hidden">{row.spoken}</span>
+            {row.terms && <> <a href={row.terms} onClick={keepPlanForTerms}>{TERMS_WORD}</a></>}
           </li>
         ))}
       </ul>
