@@ -2,7 +2,8 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { act } from "react";
-import { render } from "./testSupport/render.ts";
+import { click, render } from "./testSupport/render.ts";
+import { PlanPanel, type PlanPanelProps } from "./app/PlanPanel.tsx";
 import { planStepSaid, STEP_POLL_MS, stepsDone, usePlanStep } from "./lib/planProgress.ts";
 import { requestPlanStep, type PlanStep } from "./lib/api.ts";
 
@@ -38,4 +39,20 @@ test("a server that fails or knows nothing is no step", async () => {
   assert.equal(await from(async () => Response.json({ step: null })), null);
   assert.equal(await from(async () => Response.json({ error: "x" }, { status: 429 })), null);
   assert.equal(await from(async () => { throw new TypeError("offline"); }), null);
+});
+
+test("Plan's panel shows the step, a bar of the steps done, the seconds and Cancel", async () => {
+  let cancelled = 0;
+  const panel = (routing: PlanPanelProps["routing"]) => {
+    const noop = () => {};
+    return <PlanPanel sentences={[]} button={{ label: "Route", unavailable: null }} onRoute={noop} routing={routing} onCancel={() => (cancelled += 1)} change={null} details={[]} onCloseChange={noop} resetUnavailable={null} onReset={noop} />;
+  };
+  const screen = await render(panel({ step: planStepSaid("calm"), done: stepsDone("calm"), elapsed: "14 s" }));
+  assert.match(screen.text(), /Step 3 of 5: Looking for calmer streets… 14 s/);
+  const bar = () => screen.get("progressbar", /^Planning route: /);
+  assert.equal(bar().getAttribute("value"), "0.4");
+  await click(screen.button("Cancel"));
+  assert.equal(cancelled, 1);
+  await screen.rerender(panel({ step: planStepSaid(null), done: stepsDone(null), elapsed: "1 s" }));
+  assert.equal(bar().getAttribute("value"), null, "not known: a bar with no share");
 });

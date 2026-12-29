@@ -210,8 +210,9 @@ ANSWER_RESERVE_S = 3
 # What the answer's own reads of the segment table get once the search has ended, however little
 # of the budget is left: a search that used it all left them a few hundred milliseconds, and the
 # route found was thrown away for a 503 (Union Station to the Inner Harbor on beta, 2026-12-29,
-# half its tries). Never past the longest budget, which gunicorn's timeout allows for. Our
-# default, unmeasured; the reads take 1.5 to 3 s on beta.
+# half its tries). Never past the longest budget, which gunicorn's timeout allows for, nor for a
+# connector call past its own (`long_calm_capped`). Our default, unmeasured; the reads take 1.5
+# to 3 s on beta.
 ANSWER_READS_S = 15
 
 # How long one router call may take, at most, before the answer is 502; it is
@@ -8669,8 +8670,7 @@ def _worth_first(
     `said`: filled with what was weighed, for the answer (`calm_search.direct_guard`; the r7
     panel of 2026-12-11: testers could not see why a rung was kept): the ratio
     (`_guard_ratio`), each route's figures shortest first (`_guard_figures`) with its verdict
-    (`shortest`, `kept`, `not_calmer`, `not_worth`, `unread`, `off_sidewalk`,
-    `skipped`), and
+    (`shortest`, `kept`, `not_calmer`, `not_worth`, `unread`, `off_sidewalk`), and
     the position kept (`kept_at`, None: the plan's own).
 
     Where the router's own route is kept and the ladder left a gap below it, one route
@@ -8701,81 +8701,33 @@ def _worth_first(
     options = ([fit] if fit is not None else []) + longer + [own]
     middle: tuple | None = None
 
-    # Each option's reading without its junctions (`refine.glance`), by the option; None where
-    # it could not be had.
-    glanced: dict[int, object] = {id(own): own_read}
-
-    def glance(option: tuple):
-        """The option as good as it could be: its reading where it was read in full, else its
-        stress, length and hills with no junction's cost (`refine.glance`)."""
-        if id(option) not in glanced:
-            glanced[id(option)] = refine.glance(
-                option[0], dataclasses.replace(ctx, costing=option[3]), read_by
-            )
-        return glanced[id(option)]
-
-    def in_full(option: tuple):
-        """The option's whole reading, kept as its `glance` from then on."""
-        got = own_read if option is own else read(option)
-        if got is not None:
-            glanced[id(option)] = got
-        return got
-
-    def beaten(current, got) -> str | None:
-        """None where `got` takes the place of `current`, else why not."""
-        if refine.charged_m(got, ctx) >= refine.charged_m(current, ctx):
-            return _guard_verdict(current, got, ctx, offroad)
-        # Longer on the map and less charged distance: the one kept so far is the longer of
-        # the two as the worth rule reads them, and stays where it is calmer and worth it.
-        return "not_calmer" if _guard_verdict(got, current, ctx, offroad) is None else None
-
     def weigh() -> tuple:
         """The route kept of `options` and its reading; `routes` filled with each one's
-        figures and verdict, shortest first.
-
-        The rule is a walk up from the shortest: each longer route takes the place of the one
-        kept so far where `beaten` says so. A whole reading asks the router about every
-        junction, most of the guard's time on a long trip (2026-12-29), and a route's
-        junctions can only count against it, so two of them are left out where they cannot
-        change the walk (the same route is kept):
-        - every route below one that takes the place of each of them even with no junction
-          counted against them (`skipped`: the walk is at that one whatever came before);
-        - one that does not take the place of the route kept so far even so."""
-        routes.clear()
-        order = sorted(options, key=lambda o: _trip_length_m(o[0]))
-        start = 0
-        for k in range(len(order) - 1, 0, -1):
-            below = [glance(o) for o in order[:k]]
-            hope = glance(order[k])
-            if None in below or hope is None:
-                continue
-            if any(beaten(b, hope) for b in below):
-                continue
-            got = in_full(order[k])
-            if got is not None and not any(beaten(b, got) for b in below):
-                start = k
-                break
+        figures and verdict, shortest first."""
         best, current = own, None
-        for k, option in enumerate(order):
-            hope = glance(option)
-            why = ("skipped" if k else "shortest") if k < start else None
-            if why is None and current is not None and hope is not None:
-                why = beaten(current, hope)
-            got = hope if why is not None else in_full(option)
+        routes.clear()
+        for option in sorted(options, key=lambda o: _trip_length_m(o[0])):
+            got = own_read if option is own else read(option)
             figures = _guard_figures(option, got, ctx)
             if option is middle:
                 figures["middle"] = True
-            if got is not None and got.events is None:
-                # Its junctions were not read: no red is known of, and the two figures that
-                # count junctions are at least what is said.
-                figures.update(reds=None, junctions_read=False)
             routes.append(figures)
             if got is None:
                 continue
-            if why is None and current is not None:
-                why = beaten(current, got)
-            figures["verdict"] = why or ("shortest" if k == 0 else "kept")
-            if why is None:
+            if current is None:
+                figures["verdict"] = "shortest"
+                best, current = option, got
+            elif refine.charged_m(got, ctx) >= refine.charged_m(current, ctx):
+                why = _guard_verdict(current, got, ctx, offroad)
+                figures["verdict"] = why or "kept"
+                if why is None:
+                    best, current = option, got
+            elif _guard_verdict(got, current, ctx, offroad) is None:
+                # Longer on the map and less charged distance: the one kept so far is the
+                # longer of the two as the worth rule reads them, and is calmer and worth it.
+                figures["verdict"] = "not_calmer"
+            else:
+                figures["verdict"] = "kept"
                 best, current = option, got
         return best, current
 
@@ -8792,7 +8744,7 @@ def _worth_first(
         # whose own route is longer for the dirt it asked for. The route kept is the own
         # route where it is that route, whichever option brought it (`_same_route`).
         middle = _middle_route(
-            own, own_read, [glance(o) or read(o) for o in options if o is not own], ctx, no_middle
+            own, own_read, [read(o) for o in options if o is not own], ctx, no_middle
         )
         if middle is not None:
             options.append(middle)
@@ -12907,8 +12859,9 @@ def _plan(
     timing.mark("search")
     reads_end = _plan_ends.get()
     if reads_end is not None:
-        latest = started + LONGEST_PLAN_BUDGET_S
-        _plan_ends.set(max(reads_end, min(latest, clock() + ANSWER_READS_S)))
+        cap_s = _long_calm_cap_s.get()
+        latest_s = LONGEST_PLAN_BUDGET_S if cap_s is None else cap_s + ANSWER_READS_S
+        _plan_ends.set(max(reads_end, min(started + latest_s, clock() + ANSWER_READS_S)))
 
     # The walks the pass rules cut the ride for (`pass_walk_end`, `pass_walk_start`), set
     # before the plan's own route is read: its metres on foot count in the detour's length,
@@ -13043,8 +12996,9 @@ def _plan(
         # The joins over the traced pieces are the work after the routers, and the
         # budget's reserve is for them. Once the budget itself is gone they are
         # skipped - the route is answered with its stress unknown - rather than run
-        # past it (correctness review, 2026-09-28: one request took 49 s).
-        over_budget = traced_at >= started + budget_s
+        # past it (correctness review, 2026-09-28: one request took 49 s). The answer's own
+        # time (ANSWER_READS_S) counts as the budget here.
+        over_budget = traced_at >= max(started + budget_s, _plan_ends.get() or 0.0)
         effort_m = None
         hazard_kinds = None
         # The scenic roads as the stress query read them (audit S17), else read below.

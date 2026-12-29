@@ -2416,26 +2416,6 @@ def analyse(
     return result
 
 
-def glance(trip: dict, ctx: Context, deadline: routing.Deadline) -> Analysis | None:
-    """A trip's reading without its junctions (`analyse` with no events), as good as the whole
-    reading could be: no junction and no side-path crossing counted (the junction model may
-    price some of those found here itself, so they are left out). The whole reading instead
-    where the plan has it. None where it cannot be had. For the direct guard
-    (`routing._worth_first`), which asks no /locate for a route that loses even so."""
-    whole = ctx.analyses.get(tuple(leg.get("shape", "") for leg in trip.get("legs") or []))
-    if whole is not None:
-        return whole
-    try:
-        read = analyse(trip, ctx, deadline, with_events=False)
-    except (routing.DeadlineExceeded, routing.RouterUnavailable):
-        return None
-    if read is None:
-        return None
-    return dataclasses.replace(
-        read, sidepath_crossings=0, sidepath_crossing_s=0.0, sidepath_crossing_m=0.0
-    )
-
-
 def sidewalk_time_s(trip: dict, pieces: Sequence, ctx: Context) -> float:
     """What a route's sidewalk runs longer than a connector (`sidewalks.CONNECTOR_M`, crosswalks
     within a run included) add to the router's time when they are timed at

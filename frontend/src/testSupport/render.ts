@@ -86,6 +86,7 @@ const ROLES: Record<string, string> = {
   heading: "h1, h2, h3, h4, h5, h6, [role=heading]",
   link: "a[href], [role=link]",
   list: 'ul, ol, [role="list"]',
+  progressbar: 'progress, [role="progressbar"]',
   radio: 'input[type="radio"], [role="radio"]',
   searchbox: 'input[type="search"], [role="searchbox"]',
   textbox: 'input:not([type]), input[type="text"], textarea, [role="textbox"]',

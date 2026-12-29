@@ -164,7 +164,10 @@ def test_a_search_that_used_the_whole_budget_still_answers_its_route(
     monkeypatch.setattr(routing.timing, "mark", late)
     answered = post(client, good_body())
     assert answered.status_code == 200
-    assert answered.json()["distance_m"] > 0
+    route = answered.json()
+    assert route["distance_m"] > 0
+    assert route["provisional"] is False
+    assert route["unread_m"] == 0, "its stress is read too"
 
 
 def test_the_answers_own_time_stays_inside_the_longest_budget() -> None:

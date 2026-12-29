@@ -471,7 +471,7 @@ export interface CalmSearch {
   direct_guard?: {
     kept_at: number | null;
     ratio: number;
-    routes: Record<string, number | string | boolean | null>[];
+    routes: Record<string, number | string | null>[];
     busy_run_m: number | null;
     lts4_run_m: number | null;
   } | null;

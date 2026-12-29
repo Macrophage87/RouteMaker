@@ -1849,6 +1849,8 @@ export function App() {
         return stand;
       },
       onState: (state: SchedulerState) => {
+        // A plan asked for and not sent yet has no step: never the last plan's.
+        if (state.kind === "pending") setPlanSent(null);
         if (state.kind === "in-flight" || state.kind === "pending") setStatus({ kind: "loading" });
         else if (state.kind === "waiting") setStatus(state);
       },
