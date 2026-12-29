@@ -7376,6 +7376,8 @@ export reads; where no ratings are loaded there it is left out, and the export s
    It reads the live table (about 1.4 million segments) and writes, for the day's date,
    `routemaker-data-<date>/` (the GeoPackage, `csv/`, `geojson/`, README.md, LICENSE.md), three
    zips (`-gpkg`, `-csv`, `-geojson`) and `-SHA256SUMS`. It writes nothing to the database.
+   Past 3 million road pieces (`ROADS_PER_FILE`), the roads are cut from west to east into
+   `roads-<n>-of-<N>`, each a GeoPackage zip and a CSV zip of its own.
    It also reads Arlington's Bike Comfort Index from the county's ArcGIS service, for
    `agency-comparison.json` only (miles in each bucket, no Arlington data in the files; its
    comfort categories read as 1 to 4, the owner, 2026-11-05: "assuming that LTS1 is "most
@@ -7390,7 +7392,7 @@ export reads; where no ratings are loaded there it is left out, and the export s
    <https://github.com/Macrophage87/RouteMaker/releases/new> (target `main`, "Set as the latest
    release" on, as for data-2026-11-11: GitHub's releases hold only the data downloads, so no app
    release is displaced; app versions are tags), paste README.md's first two sections as its
-   notes, and attach the three zips and the SHA256SUMS file. (The beta also zips and attaches
+   notes, and attach every zip and the SHA256SUMS file. (The beta also zips and attaches
    `scripts/rating_model`; by hand, do the same or leave it out.) Each zip must stay under GitHub's
    2 GiB limit per file.
 
@@ -12779,7 +12781,7 @@ from an open data download instead of a database:
 
     P=scripts/analysis/calm_routes
     python $P/area.py tl_2020_us_county.zip WORK --area 51510   # prints the Census files to fetch
-    python $P/from_export.py routemaker-data.gpkg WORK/meta.json MAP
+    python $P/from_export.py routemaker-data.gpkg WORK/meta.json MAP   # and any roads-*.gpkg after the first
     python $P/run.py WORK CENSUS_DIR OUT MAP --extract area.osm.pbf
 
 Two runs of one map match exactly. A copy of the map whose rows come in another order can differ by
