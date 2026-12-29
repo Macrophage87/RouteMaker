@@ -566,6 +566,7 @@ in case you lose signal. It's built for a phone on your handlebars.</p>{fig.USE_
 <tbody>
 <tr><th scope="row">First good GPS fix</th><td>within 165 ft [50 m]</td><td>our default</td></tr>
 <tr><th scope="row">Away from the start: asks</th><td>more than 650 ft [200 m] from the start, off the line</td><td>our default</td></tr>
+<tr><th scope="row">Away from the start: closes by itself</th><td>650 ft [200 m] on; 0.5 mi [800 m] where you may be on the bus, train or ferry</td><td>our default</td></tr>
 <tr><th scope="row">Stop reached on the way past</th><td>within about 165 ft [50 m]</td><td>our default</td></tr>
 <tr><th scope="row">Via point reached on the way past</th><td>within about 0.25 mi [400 m]</td><td>our default</td></tr>
 <tr><th scope="row">Via point dropped after a wrong turn</th><td>adds more than about 5 min (asked) or 15 min (automatic)</td><td>our default</td></tr>
@@ -775,10 +776,13 @@ are: Next moves on to stop 2, and once you leave the line the new route goes on 
 start; if no way is found, it says so
 and the ride goes on as with Join from here. <strong>Join
 from here</strong> rides on as any ride off its line does: it plans a way onto the route ahead, and Already done? asks
-about the stops behind. Ride 650 ft [200 m] on without answering and the question closes by itself, going to the start
-if you rode toward it and are still away from it and off the line, otherwise joining from where you are. Nothing is asked at the start or
-on the line part way along, or on a Bikeshare or transit trip, Walk, a resumed ride, after Undo, on Ride the rest or
-on a Roam detour.</li>
+about the stops behind. If you press Start ride already on the trip's first bus, train or ferry, past its first stop, there is one answer more:
+<strong>I'm on the bus</strong> (or the train, or the ferry). It is then followed from where you are to your stop, and you are not sent back.
+Go 650 ft [200 m] on without answering and the question closes by itself, or 0.5 mi [800 m] where you may be on the bus, train or ferry: it goes to the start
+if you went toward it and are still away from it and off the line, otherwise it joins from where you are. You are never put on a bus
+without that answer. Nothing is asked at the start or
+on the line part way along, on a resumed ride, after Undo, on Ride the rest or
+on a Roam detour. A trip that begins with a walk to a dock or a stop, and Walk, ask only where you may be on the bus, train or ferry.</li>
 <li><strong>Already done?</strong> If the ride finds you already past one of its stops, as when you
 start again part way along or resume a ride, it lists the route's stops with the ones behind you checked ("Checked stops
 are skipped."). <strong>Continue</strong> rides the rest. Uncheck a stop and the ride plans
@@ -811,7 +815,8 @@ classic bike or an e-bike, as planned. While you wait for it or
 ride it, no "GPS is weak" notes are given. With no location for
 a while, underground, it goes by the live next trains at your station (it takes you to be on the first one after you have
 had time to reach the platform) and, where the phone has a signal in the tunnel, at your stop too; else by the timetable,
-and it says so. If you seem to have missed
+and it says so. If you could be on the train after that one instead, "Get off at" your stop stays first on the card until that
+train is due there too, and is said once more then. If you seem to have missed
 your stop, it says so once and what you can do. Off the train with your own bike, it
 says the way out, by the elevator, and about how long that takes. On Walk the button reads Start walk, and on Run, Start run.
 A Bikeshare + transit option that takes no bike (a walk, the train, a walk) is followed as Walk + transit is, and its
@@ -819,6 +824,8 @@ button reads Start walk too. Start pressed at the station or stop, another
 entrance, or GPS lost near a station (once there was time to walk in) counts as reaching it. Reaching the station does not end the ride: the train, and any walk, are followed next,
 and once you are off the train the ride after it starts by itself (<strong>Ride the rest</strong> is pressed for you;
 its button shows if the app could not plan it, for another try). It starts once GPS shows you are off, so after an underground station once GPS is back.
+Off a bus or ferry, a wait at a light near your stop can look the same as getting off. So the card keeps "Get off here" first, with the
+next ride's first turn under it, and no turn is said until you are clearly off: moving away at a rider's pace, or standing there about 2 minutes.
 With no GPS for about 5 minutes after a train, the button shows: press Ride the rest. A plan that
 failed for lack of signal is tried again as the signal returns. A station has many ways out, so within 800 ft [250 m] of
 the train's stop you are never told you are off the route and no new route is planned; <strong>Reroute</strong> is there if
