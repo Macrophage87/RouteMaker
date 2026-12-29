@@ -29,8 +29,8 @@ const ROUTE = {
   },
 } as unknown as RouteResponse;
 
-/** Rides to the station, then no fix for `seconds`; `dueS`: when the trains are due at each stop, by the second after getting there. */
-async function noFix(seconds: number, dueS: ((atS: number, stop: "board" | "off") => number[]) | null) {
+/** Rides to the station, then no fix for `seconds`, the page `hidden` from and to these; `dueS`: when the trains are due at each stop, by the second after getting there. */
+async function noFix(seconds: number, dueS: ((atS: number, stop: "board" | "off") => number[]) | null, hidden: [number, number] | null = null) {
   const real = { fetch: globalThis.fetch, now: Date.now, every: window.setInterval, clear: window.clearInterval, speak: rideVoice.speak };
   let clock = Date.parse("2026-12-28T17:00:00Z");
   let there = clock;
@@ -75,9 +75,16 @@ async function noFix(seconds: number, dueS: ((atS: number, stop: "board" | "off"
   try {
     for (let m = 0; m <= 400; m += 5) await pass(1, at(m));
     there = clock;
-    await pass(seconds);
+    if (hidden) {
+      await pass(hidden[0]);
+      Object.defineProperty(document, "visibilityState", { configurable: true, get: () => "hidden" });
+      await pass(hidden[1] - hidden[0]);
+      Reflect.deleteProperty(document, "visibilityState");
+      await pass(seconds - hidden[1]);
+    } else await pass(seconds);
     return { said: said.filter(({ t, text }) => t > 0 && /should be|^If still on board/.test(text)), cards, asked: asked.slice(1) };
   } finally {
+    Reflect.deleteProperty(document, "visibilityState");
     await screen.unmount();
     globalThis.fetch = real.fetch;
     Date.now = real.now;
@@ -116,4 +123,11 @@ test("no fix, and slow on the way in: the stop stays first on the card and is sa
   const between = cards.filter(({ t }) => t > first.t + 1 && t < again.t);
   assert.ok(between.length > 250);
   assert.deepEqual(between.filter(({ text }) => !text.includes("Get off at Metro Center")), []);
+});
+
+test("the page hidden: the live trains are not asked for till it is in front again", async () => {
+  const { asked } = await noFix(420, (_, stop) => (stop === "board" ? [90, 390] : [570, 870]), [40, 240]);
+  const ts = asked.map((a) => a.t);
+  assert.equal(ts.filter((t) => t > 41 && t <= 240).length, 0, `${ts}`);
+  assert.ok(ts.some((t) => t <= 41) && ts.some((t) => t > 240 && t <= 275), `${ts}`);
 });
