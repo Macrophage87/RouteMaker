@@ -457,6 +457,9 @@ def test_a_key_in_the_address_is_never_said(settings, monkeypatch, caplog, answe
     assert asked and all(url.startswith(BUSTIME.url + "?key=s3cret") for url in asked)
     assert "live arrivals: wmata-bus: " in caplog.text and said in caplog.text
     assert "s3cret" not in caplog.text and "?key" not in caplog.text
+    # A real 403 from the agency is the key refused: left for longer than another failure.
+    longer = said == "HTTP 403"
+    assert (feeds._tried[BUSTIME.url][2] == live_arrivals.KEY_PAUSE_S) == longer
 
 
 def test_a_feed_several_systems_share_is_fetched_once_and_names_only_their_own_routes(

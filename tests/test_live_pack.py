@@ -148,18 +148,19 @@ def test_a_feed_that_refuses_our_key_is_left_longer_by_every_worker(
     # Swiftly, 2026-12-29: one key, allowed one of its five feeds and refused (403) the others.
     monkeypatch.setenv("EXAMPLE_FEED_KEY", "k-123")
     keyed = replace(CONFIG, key_env="EXAMPLE_FEED_KEY", key_header="api_key")
-    for status, pause in (
-        (403, live_arrivals.KEY_PAUSE_S),
-        (429, live_arrivals.KEY_PAUSE_S),
-        (500, live_arrivals.FAILURE_PAUSE_S),
+    for config, status, pause in (
+        (keyed, 403, live_arrivals.KEY_PAUSE_S),
+        (keyed, 429, live_arrivals.KEY_PAUSE_S),
+        (keyed, 500, live_arrivals.FAILURE_PAUSE_S),
+        (CONFIG, 403, live_arrivals.FAILURE_PAUSE_S),  # no key to refuse
     ):
         fetch = Fetcher(live_arrivals.Refused(f"feeds.example.org: HTTP {status}", status))
         clock.now += live_arrivals.KEY_PAUSE_S + 1
-        assert worker(fetch).reading(keyed) is None
+        assert worker(fetch).reading(config) is None
         clock.now += pause - 1
-        assert worker(fetch).reading(keyed) is None and len(fetch.asked) == 1, status
+        assert worker(fetch).reading(config) is None and len(fetch.asked) == 1, status
         clock.now += 2
-        worker(fetch).reading(keyed)
+        worker(fetch).reading(config)
         assert len(fetch.asked) == 2, status
 
 

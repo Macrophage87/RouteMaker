@@ -326,7 +326,7 @@ class Feeds:
         self._configs = configs
         self._lock = threading.Lock()
         self._locks: dict[str, threading.Lock] = {}
-        # url -> (when last fetched, whether that fetch worked)
+        # url -> (when last fetched, whether that fetch worked, seconds to wait before the next)
         self._tried: dict[str, tuple[float, bool, float]] = {}
         # url -> its last good reading
         self._good: dict[str, Index | live_readers.Board] = {}
