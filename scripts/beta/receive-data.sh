@@ -68,7 +68,7 @@
 #            under --backups-dir) and print its path.
 #            The runbook takes one before every release update (which may migrate forward).
 #   restore-dump FILE
-#            put back a dump made by snapshot-db or by a safety dump (rollback). A pre-rollback
+#            put back a snapshot-db or safety dump, or a decrypted nightly backup. A pre-rollback
 #            snapshot is taken first; the dump is restored into a fresh database in one
 #            transaction and swapped in by rename, and the current database is kept beside it
 #            as <db>_before_<utc> (yyyymmddHHMMSS); the release agent (auto-release.sh) drops it
