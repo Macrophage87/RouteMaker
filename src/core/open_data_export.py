@@ -153,7 +153,8 @@ def rating_rows(schema: str | None = None) -> Iterator[tuple[dict, bytes]]:
         "row_id", "tier", "half", "computed_tier", "direction", "category", "note",
         "display", "formula", "formula_half", "ways", "length_m",
     )  # fmt: skip
-    for record in _stream(sql, 1_000):
+    # A few at a time: one row can cover 29,000 ways (map 20261227T015857Z ran out of its 256M).
+    for record in _stream(sql, 5):
         yield open_data.owner_row(dict(zip(keys, record[:-1], strict=True))), bytes(record[-1])
 
 

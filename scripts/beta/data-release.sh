@@ -104,7 +104,12 @@ day="${build:0:4}-${build:4:2}-${build:6:2}"
 "$RM_SRC/scripts/beta/beta-compose.sh" run --rm --no-deps --user "$(id -u):$(id -g)" \
 	-v "$out:/data/exports" -v "$racks:/amenity:ro" \
 	migrate ./manage.py export_open_data --out /data/exports --racks /amenity/bike-parking.json \
-	--no-arlington --date "$day" </dev/null || fail "export_open_data failed (above)"
+	--no-arlington --date "$day" </dev/null || {
+	rc=$?
+	# 137: killed, which the container's own output never says.
+	[ "$rc" != 137 ] || fail "export_open_data was killed, most likely out of memory (its limit is in compose.beta.yaml, migrate)"
+	fail "export_open_data failed (above)"
+}
 mapfile -t files < <(find "$out" -maxdepth 1 -type f \( -name 'routemaker-data-*.zip' -o -name 'routemaker-data-*-SHA256SUMS' \) | sort)
 [ "${#files[@]}" = 4 ] || fail "the export left ${#files[@]} files, not three zips and SHA256SUMS"
 sums=$(find "$out" -maxdepth 1 -name 'routemaker-data-*-SHA256SUMS')
