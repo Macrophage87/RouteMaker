@@ -118,7 +118,7 @@ test("a far gas station or the like named as a shop is does not come before the 
 });
 
 // Stephen, 2026-12-29: "Fix the gap."
-for (const [map, kinds, station] of [["an older map", GRAPH.place_kinds, 8], ["a map that says which are gas stations", [...GRAPH.place_kinds, "fuel"], 10]] as const) {
+for (const [map, kinds, station] of [["an older map", GRAPH.place_kinds, 8], ["old and new map squares joined", [...GRAPH.place_kinds, "fuel"], 8], ["a map that says which are gas stations", [...GRAPH.place_kinds, "fuel"], 10]] as const) {
   test(`${map}: a far "Giant" gas station comes after the nearer Giant Food, a college before its nearer bookstore`, () => {
     const near: LonLat = [-77.0434, 38.9096];
     const places = [

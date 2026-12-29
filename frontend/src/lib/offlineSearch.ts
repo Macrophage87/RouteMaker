@@ -104,8 +104,8 @@ function packRank(place: Place, query: readonly string[], score: number): number
 const OWN_SHOP_M = 8_000;
 
 /**
- * For a map built before gas stations had a kind of their own ("fuel", 0.55), whose "place" may be a school or a gas
- * station: one farther off than a shop of its name, or of a longer one far from it ("Giant", "Giant Food"), is taken as a
+ * A "place" may be a school or, in map squares from before the "fuel" kind (0.55; a phone can hold both), a gas
+ * station. One farther off than a shop of its name, or of a longer one far from it ("Giant", "Giant Food"), is taken as a
  * branch, for the order here and the search box's own (geocode.ts nearestFirst). A college's own bookstore is near it.
  */
 function asBranches(found: readonly Found[]): void {
@@ -136,7 +136,7 @@ export function packMatches(graph: CorridorGraph & PackPlaces, query: readonly s
       found.push({ place, rank: score, distM: dist(point) });
     }
   }
-  if (!kinds.includes("fuel")) asBranches(found);
+  asBranches(found);
   for (const f of found) f.rank = packRank(f.place, query, f.rank);
   const streets = streetEdges(graph);
   graph.names.forEach((name, index) => {
