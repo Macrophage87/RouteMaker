@@ -738,7 +738,7 @@ export function PlaceSearch({
             >
               {lettered.length > 0 && <span className="row-letter">{rowLetter(lettered.indexOf(item))}<span className="visually-hidden">, </span></span>}
               <span className="place-name">
-                {item.name} {item.name !== t(placeType(item)) && <span className="place-type">{placeType(item)}</span>}
+                {item.name} {item.name !== t(placeType(item)) && <span className="place-type">{t(placeType(item))}</span>}
               </span>
               {/* The last places picked (an empty box) show no distance: they are not answers to a search. */}
               <PlaceRowLine place={item} start={empty ? undefined : start} />

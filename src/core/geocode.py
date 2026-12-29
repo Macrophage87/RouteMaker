@@ -35,7 +35,7 @@ import urllib.request
 
 from django.conf import settings
 
-from core import boundary_stones, place_kinds
+from core import boundary_stones, place_kinds, spot_search
 from routemaker import coverage
 from routemaker.describe import ROUTE_NUMBER
 from routemaker.geo import Point, haversine
@@ -423,7 +423,7 @@ def search(
     if stones is None:
         asked = place_kinds.asked(q)
         if asked is None:
-            return _search(q, lat=lat, lon=lon, limit=limit, lang=lang)
+            return _by_name(q, lat=lat, lon=lon, limit=limit, lang=lang)
         return _by_kind(q, asked, lat=lat, lon=lon, limit=limit, lang=lang)
     near = (lon, lat) if lat is not None and lon is not None else None
     ours = boundary_stones.rows(stones, near)
@@ -434,6 +434,20 @@ def search(
     others = [row for row in found if not boundary_stones.is_one(row)]
     named = [row for row in others if plain_name(row["name"]) == plain_name(q)]
     return (named + ours + [row for row in others if row not in named])[:limit]
+
+
+def _by_name(q: str, *, lat: float | None, lon: float | None, limit: int, lang: str) -> list[dict]:
+    """The name search, behind a crossing or a trail's mile where one was asked for
+    (core.spot_search)."""
+
+    def named(words: str) -> list[dict]:
+        return _search(words, lat=lat, lon=lon, limit=limit, lang=lang)
+
+    def spot(place: str) -> tuple[float, float] | None:
+        return _spot(place, lat=lat, lon=lon, lang=lang)
+
+    near = (lon, lat) if lat is not None and lon is not None else None
+    return spot_search.answer(q, near, named=named, spot=spot)[:limit]
 
 
 def _by_kind(

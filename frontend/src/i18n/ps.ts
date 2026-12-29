@@ -3064,4 +3064,6 @@ export const CATALOG: Readonly<Record<string, string>> = {
   "In a private back yard. Ask first.": "د کور په شخصي شاته انګړ کې ده. لومړی اجازه واخلئ.",
   "Inside a federal fence. No visitors.": "د فدرالي کټارې دننه ده. لیدونکي نه پرېښودل کېږي.",
   "Using these times means you agree to Swiftly's terms.": "د دې وختونو کارول د دې مانا لري چې تاسو د Swiftly له شرایطو سره موافق یاست.",
+  "Intersection": "څلورلارې",
+  "Trail mile": "د لارې مایل",
 };

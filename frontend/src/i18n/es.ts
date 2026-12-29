@@ -3816,4 +3816,6 @@ export const ES: Readonly<Record<string, string>> = {
   "Heavy traffic counts 8× a busy road.": "El tráfico intenso cuenta 8× una calle transitada.",
   "Counts light traffic a little too.": "También cuenta un poco el tráfico ligero.",
   "Using these times means you agree to Swiftly's terms.": "Al usar estos horarios, acepta los términos de Swiftly.",
+  "Intersection": "Cruce",
+  "Trail mile": "Milla del sendero",
 };
