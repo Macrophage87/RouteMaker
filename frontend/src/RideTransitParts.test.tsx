@@ -269,6 +269,16 @@ test("GPS gone after standing near the station: soon at the door (an elevator wa
   }
 });
 
+test("a trip that walks to a dock or stop first is never asked Not near the start?", async () => {
+  const r = await rideTrip(ACROSS, [at(0), at(2400)], null, { startFirst: true });
+  try {
+    for (let i = 0; i < 3; i += 1) await r.fix(at(0, 900));
+    assert.equal(r.screen.all("button", /Go to the start/).length, 0);
+  } finally {
+    r.done();
+  }
+});
+
 /** A walk to a bus stop across a road, its near curb 15 m short of the stop. */
 const ACROSS = tripRoute("bikeshare-transit", at(0), at(400), [
   step("walk", "Walk 5 min to the stop at 16th St.", { route_line: true, turns: [{ movement: "cross", street: "16th Street", control: "signal", busy: false, slip: false, point: at(385) }] as never }),

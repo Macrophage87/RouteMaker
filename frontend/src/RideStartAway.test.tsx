@@ -3,8 +3,14 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { act } from "react";
-import { click } from "./testSupport/render.ts";
-import { spot, trainRide } from "./testSupport/trainRide.tsx";
+import { click, onComputer } from "./testSupport/render.ts";
+import { REPLAN_FAILED } from "./lib/navigate.ts";
+import { openApp } from "./testSupport/openApp.ts";
+import { startDials } from "./lib/dials.ts";
+import { VIA_MARKS } from "./lib/pointKinds.ts";
+import { keepLeftRide, RIDE_RESUME_KEY } from "./lib/rideResume.ts";
+import { statsStart } from "./lib/rideStats.ts";
+import { spot, straight, trainRide } from "./testSupport/trainRide.tsx";
 
 type Ride = Awaited<ReturnType<typeof trainRide>>;
 const ANSWERS = /^(Go to the start|I'm on the (bus|train|ferry)|Join from here)$/;
@@ -82,4 +88,72 @@ test("a cyclist or a driver along the bus's street who answers nothing is never 
     await r.fix(spot(-5000, 600), 5);
     assert.deepEqual(answers(r), ["Go to the start", "Join from here"]);
   });
+});
+
+test("left unanswered 200 m on, it closes by itself: to the start if ridden toward it, else joined from there", async () => {
+  // The ride goes north from the start.
+  for (const [to, first] of [[spot(1200, 200), true], [spot(1800, 200), false]] as const)
+    await riding({ mode: "bus", after: {} }, async (r) => {
+      const from = spot(1500, 200);
+      const along = (part: number): [number, number] => [from[0] + (to[0] - from[0]) * part, from[1]];
+      await r.fix(from, 0);
+      await r.go(from, along(0.6), 5);
+      assert.equal(answers(r).length, 2, "180 m on, still asked");
+      await r.go(along(0.6), to, 5);
+      await r.settle();
+      assert.deepEqual(answers(r), []);
+      assert.equal(heard(r, /^Not near the start: going there first\./), first ? 1 : 0, r.said.join(" | "));
+      if (first) assert.deepEqual(r.asked[0][1], spot(0));
+    });
+});
+
+test("Go to the start with no way found, or no signal to ask: said, and the ride goes on", async () => {
+  for (const planner of ["no way", "no signal"] as const)
+    await riding({ mode: "bus", after: {}, planner }, async (r) => {
+      await r.fix(spot(900, 1500), 0);
+      const before = r.said.length;
+      await click(r.screen.button("Go to the start"));
+      await r.settle();
+      const now = r.said.slice(before).join(" | ");
+      assert.equal(r.asked.length, 1);
+      if (planner === "no way") assert.ok(now.includes(REPLAN_FAILED), now);
+      else assert.match(now, /No connection/);
+      assert.equal(heard(r, /going there first/), 0);
+      assert.deepEqual(answers(r), []);
+    });
+});
+
+test("only a ride begun with Start ride asks: not one resumed, on foot, or the ride after a train", async () => {
+  const over = [{ startFirst: false }, { resumeStats: statsStart(Date.now()) }, { trip: { approach: null, finish: null, departure: null, rest: null, onFoot: { turns: [] } } }];
+  for (const more of over)
+    await riding({ mode: "bus", after: {}, over: more }, async (r) => {
+      await r.fix(spot(900, 1500), 0);
+      assert.deepEqual(answers(r), [], Object.keys(more)[0]);
+      assert.equal(heard(r, /^Not near the start/), 0);
+    });
+});
+
+test("Resume ride, through the whole page: nothing is asked far from the ride's start", async () => {
+  onComputer(false);
+  const real = Object.getOwnPropertyDescriptor(navigator, "geolocation");
+  let send: ((position: unknown) => void) | null = null;
+  Object.defineProperty(navigator, "geolocation", { configurable: true, value: { watchPosition: (ok: typeof send) => ((send = ok), 1), clearWatch() {}, getCurrentPosition() {} } });
+  Object.assign(window, { isSecureContext: true });
+  const kept = new Map<string, string>();
+  const store = { getItem: (k: string) => kept.get(k) ?? null, setItem: (k: string, v: string) => void kept.set(k, v), removeItem: (k: string) => void kept.delete(k) };
+  const points = [spot(0), spot(0, 3000)];
+  keepLeftRide({ route: straight(points), points, loop: false, preset: "default", dials: startDials("default"), fixed: false }, VIA_MARKS, Date.now(), store);
+  const page = await openApp({ stored: { [RIDE_RESUME_KEY]: kept.get(RIDE_RESUME_KEY)! }, answer: () => null });
+  try {
+    await click(await page.until(() => page.all("button", "Resume ride")[0]));
+    await page.until(() => page.container.querySelector(".cue-card") && send);
+    await act(async () => {
+      send!({ coords: { longitude: spot(900)[0], latitude: spot(0, 1500)[1], accuracy: 6, heading: null, speed: 3 }, timestamp: Date.now() });
+      await new Promise((resolve) => setTimeout(resolve, 20));
+    });
+    assert.deepEqual(page.all("button", ANSWERS).map((b) => b.textContent), []);
+  } finally {
+    await page.unmount();
+    if (real) Object.defineProperty(navigator, "geolocation", real);
+  }
 });

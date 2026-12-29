@@ -3,7 +3,7 @@
  * position watch, its clock moved by them, its words as the voice is given them, its planner a fake one that routes
  * straight to the destination. For the tests of what happens as the rider gets off (RideAfterTrain.test.tsx).
  */
-import { act, useState } from "react";
+import { act, useState, type ComponentProps } from "react";
 import { HIDDEN_STOP_MS, RideMode, rideVoice } from "../RideMode.tsx";
 import type { RouteResponse, TransitStep } from "../lib/api.ts";
 import { startDials } from "../lib/dials.ts";
@@ -78,6 +78,10 @@ export interface TrainRideOptions {
   /** The ride after the train, begun (or resumed) at Penn, `left` the station's circle already; `goal`: elsewhere than GOAL. */
   output?: "voice" | "neither";
   after?: { left?: boolean; goal?: LonLat };
+  /** The planner finds no way, or there is no signal to ask it. */
+  planner?: "no way" | "no signal";
+  /** RideMode's own, over the rest. */
+  over?: Partial<ComponentProps<typeof RideMode>>;
 }
 
 /** `rests`: where the ride after it was started from; `readied`: where it was only planned from, for a rider maybe still on the bus. On board between West Baltimore and Penn (or just started, `fresh`), a fix a second from there. */
@@ -94,6 +98,8 @@ export async function trainRide(options: TrainRideOptions = {}) {
     if (String(url) !== "/api/route") return new Response("ok", { status: String(url).includes("health") ? 200 : 404 });
     const { points } = JSON.parse(String(init?.body)) as { points: LonLat[] };
     asked.push(points);
+    if (options.planner === "no signal") throw new TypeError("Failed to fetch");
+    if (options.planner) return new Response(JSON.stringify({ detail: "no route" }), { status: 404, headers: { "Content-Type": "application/json" } });
     return new Response(JSON.stringify(straight(points)), { status: 200, headers: { "Content-Type": "application/json" } });
   }) as typeof fetch;
   let send: ((position: unknown) => void) | null = null;
@@ -142,6 +148,7 @@ export async function trainRide(options: TrainRideOptions = {}) {
           setRide({ n: ride.n + 1, route: straight(points), points, preset: "default", trip: null, past: null, fresh: false, station: rail ? { point: PENN, at } : null });
           return null;
         }}
+        {...options.over}
       />
     );
   };
