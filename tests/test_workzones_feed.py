@@ -449,7 +449,8 @@ def test_a_plan_leaves_out_a_closure_and_goes_round_a_penalty_zone_worth_it(
     round_it["trip"]["summary"]["time"] = 220.0 + 170.0
     fake = FakeRouter(
         {
-            "route": [first, round_it] + [round_it] * 20,
+            # By what is asked, not by turn: two requests may go out side by side.
+            "route": lambda asked: round_it if len(asked["exclude_polygons"]) == 2 else first,
             "trace_attributes": trace_answer(VERTICES, [(101, 0, 4, 2.2)]),
         }
     )
@@ -467,6 +468,13 @@ def test_a_plan_leaves_out_a_closure_and_goes_round_a_penalty_zone_worth_it(
     # the first (`_ask_middle_early`), and may be sent on either side of it.
     routes = [p for p in sent if p["url"].endswith("/route") and p.get("alternates")]
     assert [len(asked["exclude_polygons"]) for asked in routes] == [1, 2]
+    # The middle check's early answer knew nothing of the flagger zone, so it is asked again.
+    middle = [
+        p
+        for p in sent
+        if p["url"].endswith("/route") and p["costing_options"]["bicycle"]["use_hills"] == 1.0
+    ]
+    assert [len(asked["exclude_polygons"]) for asked in middle] == [1, 2]
     body = response.json()
     assert body["work_zones"]["routed_round"] == 2
     assert body["work_zones"]["status"] == {"md": "current"}
