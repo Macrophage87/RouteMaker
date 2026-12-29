@@ -385,6 +385,10 @@ the order a request meets it:
 | Time | 40 s for the whole request from its arrival, a long ride 50 s; the router calls get all but the last 3 s, at most 35 s per call (45 s on a long ride) | 502 if the router does not answer, 503 with `Retry-After: 30` if the budget runs out before `/route` answers (on a long ride with `"code": "long_ride_timed_out"`, which the planner shows at once instead of resending); a trace cut short leaves its legs' stress `unknown` |
 | A plan replaced (Go, v0.13.0) | A request with `X-Plan-Id` stops at its next router call once `POST /api/route/cancel {"plan_id"}` names it from the same address; one with `X-Plan-Replaces` cancels that plan itself and waits up to 1 s for its slots (at most 1 waiting across the api) | 409 `{"error", "code": "plan_cancelled"}`, no `Retry-After`; past the wait, the 429 or 503 above |
 
+`GET /api/route/progress/{plan_id}` says which step a plan with that `X-Plan-Id` is on, to the address
+that sent it (60 a minute; no routing slot). Plan asks every 2 s. The step's name is kept in memcached
+for 110 s under a keyed digest, and the id is left out of the logged path.
+
 `POST /api/route/cancel` (routing audit S7; the owner approved it on 2026-10-27) takes no
 routing slot, so the plan it stops never delays it. It is counted apart from routing: 60 per
 60 s per client (scope `plan-cancel-req`), 429 with `Retry-After`, and answers 204 whether or
@@ -507,7 +511,10 @@ for a long ride - runs from when it reaches the api (Django's first middleware,
 the count, the slots, the router calls, the stress join and the answer are all
 inside it; only gunicorn's reading of the request comes before it. The router
 calls get all of it but the last 3 s (`ANSWER_RESERVE_S` in
-`core/routing.py`), and one call at most 35 s (45 s on a long ride). A request
+`core/routing.py`), and one call at most 35 s (45 s on a long ride). The answer's
+own reads of the segment table get at least 15 s once the search has ended
+(`ANSWER_READS_S`, our default, unmeasured), so a route found is answered up to
+15 s past the budget rather than refused. A request
 whose `/route` has not answered by then is 503 with `Retry-After: 30`; on a
 long ride that 503 also carries `"code": "long_ride_timed_out"`, and the
 planner shows it at once rather than resending it after the Retry-After as it

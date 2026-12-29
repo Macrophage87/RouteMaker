@@ -132,6 +132,10 @@ REACH_ISOCHRONES = Limit(scope="reach-isochrone", requests=60, window_s=60)
 # plans sent, so ROUTING's figure, counted apart so an edit does not spend it twice.
 PLAN_CANCEL = Limit(scope="plan-cancel-req", requests=60, window_s=60)
 
+# The page asking which step its plan is on (GET /api/route/progress/<plan id>,
+# core.plan_progress): one every two seconds while a plan runs; a read of the shared cache.
+PLAN_PROGRESS = Limit(scope="plan-progress", requests=60, window_s=60)
+
 # Go asking whether the calmer-route search's later look found a calmer route (GET
 # /api/route/calmer/<token>, core.calmer_later): one every few seconds for at most two minutes
 # a plan (five for typed places), counted apart from routing; a read of the shared cache, no
