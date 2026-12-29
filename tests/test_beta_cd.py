@@ -2448,6 +2448,23 @@ def _hold_the_lock(beta: Beta, seconds: str) -> subprocess.Popen:
     pytest.fail("the lock was never taken")
 
 
+def test_a_pass_waits_out_a_short_hold_of_its_lock(beta: Beta) -> None:
+    """The alert check holds the lock for its whole run, as often as a pass comes (2026-12-29)."""
+    holder = _hold_the_lock(beta, "2")
+    try:
+        assert "another pass is running" not in beta.agent("run").stdout
+        assert beta.status()
+    finally:
+        holder.wait()
+    holder = _hold_the_lock(beta, "30")
+    try:
+        done = beta.agent("run", RM_CD_LOCK_WAIT_S="1")
+        assert done.returncode == 0 and "another pass is running" in done.stdout
+    finally:
+        holder.kill()
+        holder.wait()
+
+
 def test_pause_says_when_a_pass_is_running_and_wait_waits_for_it(beta: Beta) -> None:
     done = beta.agent("pause", "shipping")
     assert done.returncode == 0 and "no pass is running now" in done.stdout

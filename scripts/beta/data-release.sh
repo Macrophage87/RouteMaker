@@ -111,7 +111,7 @@ day="${build:0:4}-${build:4:2}-${build:6:2}"
 	fail "export_open_data failed (above)"
 }
 mapfile -t files < <(find "$out" -maxdepth 1 -type f \( -name 'routemaker-data-*.zip' -o -name 'routemaker-data-*-SHA256SUMS' \) | sort)
-# A large map's roads are in more zips; SHA256SUMS is written last and names every zip.
+# Three zips a metro area; SHA256SUMS is written last and names every zip.
 sums=$(find "$out" -maxdepth 1 -name 'routemaker-data-*-SHA256SUMS')
 [ -n "$sums" ] && [ "${#files[@]}" -ge 4 ] || fail "the export left ${#files[@]} files, not its zips and SHA256SUMS"
 models="$out/routemaker-rating-models-$day.zip"

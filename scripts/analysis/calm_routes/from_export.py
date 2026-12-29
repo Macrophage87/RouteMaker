@@ -1,8 +1,8 @@
 """The same two files as the database gives, read from an open data download's GeoPackage.
 
-    from_export.py routemaker-data.gpkg [roads-1-of-2.gpkg ...] META.json OUT_DIR
+    from_export.py AREA.gpkg [AREA.gpkg ...] META.json OUT_DIR
 
-A large map's roads are in files of their own: name every one after routemaker-data.gpkg.
+The download is split by metro area: name every area the place and the land around it are in.
 For running the simulation without the box: the download (docs/OPERATIONS.md, "The open data
 download") carries the roads and the rated crossings. Writes OUT_DIR/roads.csv and
 OUT_DIR/junctions.csv.
@@ -55,7 +55,7 @@ def main(*args: str) -> int:
         for name in ("roads", "junctions")
     }
     if not all(having.values()):
-        raise SystemExit("no roads or no junctions in the files given: name every roads-*.gpkg")
+        raise SystemExit("no roads or no junctions in the files given")
     with (out / "roads.csv").open("w", newline="", encoding="utf-8") as f:
         w = csv.writer(f)
         w.writerow(sql.ROADS)
@@ -67,13 +67,12 @@ def main(*args: str) -> int:
     with (out / "junctions.csv").open("w", newline="", encoding="utf-8") as f:
         w = csv.writer(f)
         w.writerow(sql.JUNCTIONS)
-        for row in layer(
-            having["junctions"][0],
-            "junctions",
-            JUNCTION_SOURCE + ", r.geom",
-            meta["junction_box"],
-            "r.junction, r.osm_node_id",
-        ):
+        order = "r.junction, r.osm_node_id"
+        select = JUNCTION_SOURCE + ", r.geom"
+        files = [
+            layer(c, "junctions", select, meta["junction_box"], order) for c in having["junctions"]
+        ]
+        for row in heapq.merge(*files, key=lambda row: row[:2]):
             point = shapely.from_wkb(wkb(row[-1]))
             w.writerow([*row[:-1], repr(point.x), repr(point.y)])
     return 0
@@ -81,7 +80,5 @@ def main(*args: str) -> int:
 
 if __name__ == "__main__":
     if len(sys.argv) < 4:
-        raise SystemExit(
-            "usage: from_export.py routemaker-data.gpkg [ROADS.gpkg ...] META.json OUT_DIR"
-        )
+        raise SystemExit("usage: from_export.py AREA.gpkg [AREA.gpkg ...] META.json OUT_DIR")
     sys.exit(main(*sys.argv[1:]))

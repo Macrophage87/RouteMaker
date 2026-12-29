@@ -497,7 +497,8 @@ def test_the_export_end_to_end(segment_schemas, tmp_path: Path):
         "racks_osm": 0,
     }
     folder = out / "routemaker-data-2026-11-05"
-    text = (folder / "csv" / "roads.csv").read_text(encoding="utf-8")
+    area = folder / "dc-baltimore"
+    text = (area / "csv" / "roads.csv").read_text(encoding="utf-8")
     first, rest = text.split("\n", 1)
     assert first.startswith("# RouteMaker open data, ODbL 1.0")
     header, *body = list(csv.reader(rest.splitlines()))
@@ -505,21 +506,23 @@ def test_the_export_end_to_end(segment_schemas, tmp_path: Path):
     assert by_way["2"]["lts"] == "4.0" and by_way["2"]["aadt"] == ""
     assert by_way["2"]["md_count_linked"] == "true"
     assert by_way["3"]["why"] == "Arlington's Bike Comfort Index calls it Most Comfortable"
-    assert "39141" not in (folder / "csv" / "roads.csv").read_text()
+    assert "39141" not in (area / "csv" / "roads.csv").read_text()
     assert [by_way["4"][k] for k in ("aadt", "speed_mph", "lanes")] == ["", "", "2"]
-    assert not (folder / "geojson" / "roads.geojson").exists()
-    trails = json.loads((folder / "geojson" / "trails.geojson").read_text())
+    assert not (area / "geojson" / "roads.geojson").exists()
+    trails = json.loads((area / "geojson" / "trails.geojson").read_text())
     assert trails["features"][0]["properties"]["name"] == "Custis Trail"
     assert "ODbL" in trails["licence"]
-    junctions = json.loads((folder / "geojson" / "junctions.geojson").read_text())
+    junctions = json.loads((area / "geojson" / "junctions.geojson").read_text())
     props = junctions["features"][0]["properties"]
     assert (props["osm_node_id"], props["cross_lts"], props["left_lts"]) == (7, 3.0, None)
-    gpkg = sqlite3.connect(folder / "routemaker-data.gpkg")
+    gpkg = sqlite3.connect(area / "dc-baltimore.gpkg")
     assert gpkg.execute("SELECT count(*) FROM roads").fetchone()[0] == 4
     gpkg.close()
     names = {z.name for z in result.zips}
-    assert names == {f"routemaker-data-2026-11-05-{k}.zip" for k in ("gpkg", "csv", "geojson")}
-    with zipfile.ZipFile(out / "routemaker-data-2026-11-05-csv.zip") as archive:
+    assert names == {
+        f"routemaker-data-2026-11-05-dc-baltimore-{k}.zip" for k in ("gpkg", "csv", "geojson")
+    }
+    with zipfile.ZipFile(out / "routemaker-data-2026-11-05-dc-baltimore-csv.zip") as archive:
         assert "routemaker-data-2026-11-05/README.md" in archive.namelist()
     compared = json.loads((folder / "agency-comparison.json").read_text())
     assert set(compared["agencies"]) == {"moco", "ddot", "mdot-sha", "arlington"}
@@ -531,43 +534,102 @@ def test_the_export_end_to_end(segment_schemas, tmp_path: Path):
 
 
 @db
-def test_a_large_maps_roads_are_split_west_to_east(segment_schemas, tmp_path: Path, monkeypatch):
-    """GitHub takes less than 2 GiB a file: each road is in exactly one part, in its own zip."""
+def test_each_metro_area_has_its_own_files(segment_schemas, tmp_path: Path, monkeypatch):
+    """The owner, 2026-12-29: "Let's have the later data releases split by metro area"."""
+    from django.contrib.gis.geos import Point
+
     from core import open_data_export
+    from core.models import JunctionRater
 
     live, _staging = segment_schemas
-    for way in range(1, 8):
-        _insert(live, way)
+    # DC (1, 2), Philadelphia (3, 4), the Atlantic off New Jersey (5), Pittsburgh (6: too few).
+    where = {1: (-77.0, 38.9), 2: (-77.1, 39.0), 3: (-75.16, 39.95), 4: (-75.6, 40.0),
+             5: (-73.9, 39.4), 6: (-80.0, 40.44)}  # fmt: skip
+    for way, (lon, lat) in where.items():
+        _insert(live, way, stress_adjustment_id="spans", trail_name="Long Trail")
         with connection.cursor() as cursor:
-            # Ways 1 to 7 from east to west, 3 and 4 starting at the same longitude.
             cursor.execute(
-                f"UPDATE {live}.segment SET geometry = ST_Translate(geometry, %s, 0) "
-                "WHERE osm_way_id = %s",
-                [-0.1 * (3 if way == 4 else way), way],
+                f"UPDATE {live}.segment SET geometry = ST_SetSRID(ST_MakeLine(ST_MakePoint("
+                "%s, %s), ST_MakePoint(%s, %s)), 4326) WHERE osm_way_id = %s",
+                [lon, lat, lon + 0.01, lat, way],
             )
-    monkeypatch.setattr(open_data_export, "ROADS_PER_FILE", 3)
-    result = open_data_export.export(tmp_path, "2026-11-05", None)
-    assert result.counts["roads"] == 7
+    for node, way in ((7, 1), (8, 3)):
+        JunctionRater.objects.create(
+            junction=f"j{node}", node=node, location=Point(*where[way], srid=4326)
+        )
+    racks = tmp_path / "racks.json"
+    racks.write_text(json.dumps({"points": [{"id": "dc1", "x": -77.0, "y": 38.9, "r": 3}]}))
+    monkeypatch.setattr(open_data_export, "MIN_AREA_ROADS", 2)
+    result = open_data_export.export(tmp_path, "2026-11-05", racks)
+
+    dc, philly = "dc-baltimore", "philadelphia-delmarva"
     folder = tmp_path / "routemaker-data-2026-11-05"
-    ways = []
-    for n in (1, 2, 3):
-        db = sqlite3.connect(folder / f"roads-{n}-of-3.gpkg")
-        ways.append([w for (w,) in db.execute("SELECT osm_way_id FROM roads")])
-        db.close()
-        rows = (folder / "csv" / f"roads-{n}-of-3.csv").read_text().splitlines()[2:]
-        assert [int(row.split(",")[0]) for row in rows] == ways[-1]
-    assert sorted(sum(ways, [])) == list(range(1, 8)) and all(ways)
-    assert min(ways[0]) > max(ways[1]) and min(ways[1]) > max(ways[2])  # west first
-    main = sqlite3.connect(folder / "routemaker-data.gpkg")
-    assert "roads" not in {n for (n,) in main.execute("SELECT table_name FROM gpkg_contents")}
-    main.close()
-    kinds = ["gpkg", "csv", "geojson"]
-    kinds += [f"roads-{n}-of-3-{kind}" for n in (1, 2, 3) for kind in ("gpkg", "csv")]
-    assert {z.name for z in result.zips} == {f"routemaker-data-2026-11-05-{k}.zip" for k in kinds}
-    with zipfile.ZipFile(tmp_path / "routemaker-data-2026-11-05-csv.zip") as archive:
-        assert not [name for name in archive.namelist() if "/roads" in name]
-    assert "`roads-1-of-3` to `roads-3-of-3`" in (folder / "README.md").read_text()
-    assert len((tmp_path / "routemaker-data-2026-11-05-SHA256SUMS").read_text().splitlines()) == 9
+    ways, layers, nodes = {}, {}, {}
+    for key in (dc, philly):
+        gpkg = sqlite3.connect(folder / key / f"{key}.gpkg")
+        ways[key] = {w for (w,) in gpkg.execute("SELECT osm_way_id FROM roads")}
+        layers[key] = {n for (n,) in gpkg.execute("SELECT table_name FROM gpkg_contents")}
+        # A rating or trail in both areas has only this area's part in each.
+        assert gpkg.execute("SELECT ways FROM rating_rows").fetchall() == [(len(ways[key]),)]
+        assert gpkg.execute("SELECT ways FROM trails").fetchall() == [(len(ways[key]),)]
+        gpkg.close()
+        rows = (folder / key / "csv/junctions.csv").read_text().splitlines()[2:]
+        nodes[key] = [row.split(",")[1] for row in rows]
+    # Pittsburgh's one road goes to its nearest neighbor: every road is in one area, once.
+    assert sorted([*ways[dc], *ways[philly]]) == [1, 2, 3, 4, 5, 6]
+    assert {1, 2} <= ways[dc] and {3, 4, 5} <= ways[philly]
+    assert "racks_ddot" in layers[dc] and "racks_ddot" not in layers[philly]
+    assert nodes == {dc: ["7"], philly: ["8"]}
+    assert result.counts["roads"] == 6 and result.counts["junctions"] == 2
+    assert {z.name for z in result.zips} == {
+        f"routemaker-data-2026-11-05-{key}-{kind}.zip"
+        for key in (dc, philly)
+        for kind in ("gpkg", "csv", "geojson")
+    }
+    with zipfile.ZipFile(tmp_path / f"routemaker-data-2026-11-05-{dc}-csv.zip") as archive:
+        names = archive.namelist()
+    assert f"routemaker-data-2026-11-05/{dc}/csv/roads.csv" in names
+    assert not [name for name in names if philly in name]
+    readme = (folder / "README.md").read_text()
+    assert f"| DC–Baltimore | `{dc}` | {len(ways[dc])} |" in readme
+
+
+@db
+def test_the_area_of_a_point_comes_from_the_index(segment_schemas):
+    """Sorting every outline for every road took the export over an hour."""
+    from core import open_data_export
+
+    _insert(segment_schemas[0], 1)
+    open_data_export.split_by_area()
+    lookup = open_data_export._AREA_OF.format(point="ST_SetSRID(ST_MakePoint(-77, 38.9), 4326)")
+    with connection.cursor() as cursor:
+        cursor.execute("SET enable_seqscan = off")
+        try:
+            cursor.execute("EXPLAIN " + lookup)
+            plan = "\n".join(line for (line,) in cursor.fetchall())
+        finally:
+            cursor.execute("RESET enable_seqscan")
+    assert "Index Scan" in plan and "Sort" not in plan, plan
+
+
+@db
+def test_an_export_that_loses_rows_fails(segment_schemas, tmp_path: Path, monkeypatch):
+    """A table loaded again meanwhile has new ids: never a file with rows missing."""
+    from core import open_data_export
+
+    _insert(segment_schemas[0], 1)
+    split = open_data_export.split_by_area
+
+    def split_then_reload(schema=None):
+        areas = split(schema)
+        with connection.cursor() as cursor:
+            cursor.execute(f"UPDATE {segment_schemas[0]}.segment SET id = id + 1000")
+        return areas
+
+    monkeypatch.setattr(open_data_export, "split_by_area", split_then_reload)
+    with pytest.raises(RuntimeError, match="0 of 1 roads"):
+        open_data_export.export(tmp_path, "2026-11-05", None)
+    assert not list(tmp_path.glob("*.zip"))
 
 
 def test_the_export_reads_only_the_map():
@@ -575,9 +637,11 @@ def test_the_export_reads_only_the_map():
     privacy rule: nothing identifying is published)."""
     source = (Path(__file__).parents[1] / "src/core/open_data_export.py").read_text()
     tables = set(re.findall(r"FROM\s+\{?([\w.]+)\}?", source))
-    # arlington_comfort is the temp table of Arlington's lines; nearby, a CTE over segment.
+    # arlington_comfort, metro_outline, road_area and junction_area are temporary tables of the
+    # export's own; nearby, a CTE over segment; unnest, the racks file's points.
     allowed = {"schema", "schema}.segment", "information_schema.columns", "arlington_comfort",
-               "nearby", "core_junctionrater"}  # fmt: skip
+               "nearby", "core_junctionrater", "metro_outline", "road_area", "junction_area",
+               "unnest"}  # fmt: skip
     assert tables <= allowed, tables
     assert not re.search(r"\b(ride|rider|user|account|presence|access_log)s?\b\.", source)
 

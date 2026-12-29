@@ -112,6 +112,8 @@ DOWNLOAD = f"""<h2 id="download">Download our data</h2>
 <li>A new set comes with each map update. The GeoPackage opens in QGIS and ArcGIS Pro; each CSV opens in a spreadsheet
 (its first line is the license, so skip one line); the GeoJSON files suit web maps (every layer but the roads, which
 are too large for it). The README in each download explains every field.</li>
+<li>{next_map("0.55.0", "From the next map update, there is", "There is")} one set of files for each metro area and the
+country around it.</li>
 <li>License: <a href="https://opendatacommons.org/licenses/odbl/1-0/">ODbL 1.0</a>, as it is built on OpenStreetMap:
 credit the sources and share what you derive from it under the same license.</li>
 <li>{next_map("0.54.0", "From the next map update, each", "Each")} set also has our trained rating models. They don't rate the map.</li>

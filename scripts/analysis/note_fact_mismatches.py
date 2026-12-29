@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """The rated roads whose Why note disagrees with their facts, from a data export, for a re-rate.
 
-    python3 scripts/analysis/note_fact_mismatches.py <routemaker-data.gpkg> --out mismatches.tsv
+    python3 scripts/analysis/note_fact_mismatches.py <AREA.gpkg> --out mismatches.tsv
 
 The 2026-12 look at Calvert St NW: the bridge was rated 3 on a note that said "2 lanes each
 way", where the map has 2 lanes one way and 1 the other. This reads the download's `roads`
