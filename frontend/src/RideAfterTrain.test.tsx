@@ -910,3 +910,23 @@ test("off a train by a door on its track, the trip's end a few yards on: standin
     await r.done();
   }
 });
+
+for (const [where, goal] of [["on the bus's road", spot(60)], ["to its side", spot(0, 60)]] as const)
+  test(`a door 60 m ${where} from the stop, the rider staying on the bus: told once they may have passed it, on the card too, and never off route; back near it, no more`, async () => {
+    const r = await trainRide({ mode: "bus", goal });
+    try {
+      await r.go(spot(-1500), spot(0), 11);
+      for (let i = 0; i < 8; i += 1) await r.fix(spot(0), 0);
+      assert.equal(r.rests.length, 1);
+      await r.go(spot(0), spot(1200), 11);
+      for (let i = 0; i < 70; i += 1) await r.fix(spot(1200), 0);
+      assert.equal(r.said.filter((words) => words.startsWith("You may have passed Penn.")).length, 1);
+      assert.match(cardOf(r), /You may have passed Penn/);
+      assert.doesNotMatch(r.said.join(" "), /Off the planned route|New route found/);
+      await r.go(spot(1200), goal, 5);
+      for (let i = 0; i < 5; i += 1) await r.fix(goal, 0);
+      assert.doesNotMatch(cardOf(r), /You may have passed/);
+    } finally {
+      await r.done();
+    }
+  });

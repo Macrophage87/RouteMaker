@@ -123,7 +123,7 @@ export function offBusStep(leg: Pick<OnBoardLeg, "stops" | "track" | "ferry">, w
   const stood = (fix.speedMs === null || ms === null || ms <= STANDS_MS) && atSince !== null && at - atSince >= STOOD_AT_MS;
   const far = stopM > FAR_M && acc <= OFF_SURE_M;
   const sped = far && (halted === "at" || halted === "short") && fast !== null && at - fast >= FAR_MS;
-  const slows = brief && (fix.speedMs ?? ms ?? Infinity) <= WALK_PACE_MS && (atIt || short);
+  const slows = brief && halted !== "no" && (fix.speedMs ?? ms ?? Infinity) <= WALK_PACE_MS && (atIt || short);
   const sure = near && ((!!s.sure && !tooFast) || clear || sped || slows);
   const ready = sure || (near && ((!!s.ready && !tooFast) || leaves || stood));
   const off = ready || (s.off && !tooFast) || ((far || !near || stoodMs >= OFF_ROUGH_MS) && rider !== null && at - rider >= OFF_ROUGH_MS);

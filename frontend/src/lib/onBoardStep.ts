@@ -335,7 +335,11 @@ export function onBoardStep(leg: OnBoardLeg, state: OnBoardState, now: number, f
   else if (placed?.sure && placed.left < next.at) next.atSince = now;
   if (next.boardedAt !== null && next.at >= last - 1) next.warm = true;
   // A stop reached DWELL_S ago is left (the doors closed), fix or none: underground no fix may come till the next stop.
-  if (next.boardedAt !== null && next.atSince != null && now - next.atSince >= DWELL_S * 1000) next.left = Math.max(next.left ?? -1, next.at);
+  if (next.boardedAt !== null && next.atSince != null && now - next.atSince >= DWELL_S * 1000 && next.at > (next.left ?? -1)) {
+    next.left = next.at;
+    // Reached by the timetable alone, so left by it too.
+    if (!placed && next.guessed) estimated = true;
+  }
   const off = leg.stops[last].name;
   if (leg.enterS && !leg.bus && !leg.ferry && !next.saidWay && (next.boardedAt !== null || now - next.since >= leg.enterS * 1000)) {
     next.saidWay = true;

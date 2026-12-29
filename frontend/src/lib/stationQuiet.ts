@@ -12,6 +12,7 @@
  * After trains only: a bus or ferry leaves the rider on the street, with no exits to choose from.
  */
 import { haversineM, type LonLat } from "./geo.ts";
+import { PAST_STOP_SPEED_MS } from "./offTrain.ts";
 import { OFF_FIXES, OFF_SURE_M, POOR_FIX_M, offThreshold, type RideEvent, type RideFix, type RideState } from "./navigate.ts";
 import { STALE_MS } from "./onBoard.ts";
 import { STATION_QUIET_M, type OnwardPart, type OnwardState } from "./onward.ts";
@@ -42,6 +43,8 @@ export interface FromStation {
   getOff?: string[];
   /** The nearest they came to it since that ride was asked for. */
   nearM?: number;
+  /** That ride goes only to a door by the stop (rideTrip.ts RideRest `brief`): begun before the rider is seen to get off. */
+  brief?: boolean;
 }
 
 /** Along the line the ride began with, or away from the stop and farther than it has been since, this far: a bus going round to its stop, or a ferry coming in, does neither. Our defaults, unmeasured. */
@@ -56,6 +59,8 @@ export interface OffAt {
   fromM: number | null;
   nearM: number;
   stood?: { point: LonLat; at: number };
+  /** Gone from the stop at a bus's speed, on a ride only to a door by it: carried past it, till back near it. */
+  carried?: boolean;
 }
 export const OFF_AT_START: OffAt = { fromM: null, nearM: Infinity };
 
@@ -68,7 +73,9 @@ export function clearlyOff(stop: FromStation, was: OffAt, ride: Pick<RideState, 
   const nearM = Math.min(was.nearM, stopM);
   const stood = was.stood && haversineM(was.stood.point, fix.point) <= CLEAR_STOOD_M ? was.stood : { point: fix.point, at: fix.at };
   const off = (fromM !== null && progressM! - fromM >= CLEAR_ALONG_M) || (stopM >= CLEAR_AWAY_M && stopM >= nearM + CLEAR_ALONG_M) || fix.at - stood.at >= CLEAR_STOOD_MS;
-  return { off, fromM, nearM, stood };
+  const fast = !!stop.brief && (fix.speedMs ?? 0) > PAST_STOP_SPEED_MS;
+  const carried = !!stop.brief && stopM >= CLEAR_AWAY_M && (!!was.carried || (fast && off));
+  return { off: (off && !fast && !carried) || (!!was.carried && !carried), fromM, nearM, stood, carried };
 }
 
 export interface StationQuiet {

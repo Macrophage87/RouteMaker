@@ -162,6 +162,13 @@ test("no fix underground: the timetable, from the planned wait, places the train
   assert.equal(out2.state.done, true);
 });
 
+test("reached by the timetable, which live times then put back: left DWELL_S later as an estimate, never said as a fact", () => {
+  const start = onBoardStart(0);
+  const due = onBoardStep(LEG, start, 240_000 + 4 * 120_000);
+  const out = onBoardStep(LEG, { ...due.state, boardedAt: due.state.boardedAt! + 300_000, live: "RD" }, 240_000 + 4 * 120_000 + DWELL_S * 1000 + 1000);
+  assert.deepEqual(out.said, ["Next stop should be Union Station. Get off there."]);
+});
+
 test("boarding first seen two stops on: the time left, each stop's time and the timetable count from the first stop's departure", () => {
   const t0 = 1_000_000;
   // The train left Takoma at t0; the first fix on board is at Brookland-CUA (240 s on), and none after it (a tunnel).

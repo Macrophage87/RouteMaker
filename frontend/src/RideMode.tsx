@@ -2840,6 +2840,12 @@ export function RideMode({
       if (offAtRef.current) {
         const { stop, line, was } = offAtRef.current;
         const clear = clearlyOff(stop, was, routeRef.current === line ? out.state : null, fix);
+        // Carried past the stop: said once, as of a bus still followed, and on the card in place of "Get off here".
+        if (clear.carried && !was.carried && stop.name) {
+          const passed = missedSaid({ index: 0, name: stop.name, past: true });
+          notify(passed);
+          setOffAt([passed]);
+        }
         if (clear.off) clearOffAt();
         else {
           stop.nearM = clear.nearM;
@@ -3191,7 +3197,7 @@ export function RideMode({
     if (ended.current || pausedRef.current) return;
     // Its own clock: indoors no fix comes to clear it.
     const off = offAtRef.current;
-    if (off?.line && now - off.stop.at >= GET_OFF_SHOWN_MS && (approach || rideRef.current.arrived)) clearOffAt();
+    if (off?.line && !off.was.carried && now - off.stop.at >= GET_OFF_SHOWN_MS && (approach || rideRef.current.arrived)) clearOffAt();
     if (ridesHidden() && stopWatch.current) {
       const last = lastRealFix.current;
       const beat = heartbeatFix(last, last?.at ?? 0, now);
@@ -4722,7 +4728,7 @@ export function RideMode({
     restAuto.current = true;
     const last = onwardParts[lastTrain];
     const words = last?.kind === "transit" && !isRailPart(last) && !offUnseen ? gettingOff(followed, onward, 0) : null;
-    const stop = words && last?.kind === "transit" ? { point: last.leg.stops[last.leg.stops.length - 1].point, at: Date.now(), getOff: words } : null;
+    const stop = words && last?.kind === "transit" ? { point: last.leg.stops[last.leg.stops.length - 1].point, at: Date.now(), getOff: words, name: last.leg.stops[last.leg.stops.length - 1].name, brief: rest?.brief } : null;
     if (stop) offAtRef.current = { stop, line: null, was: OFF_AT_START };
     setOffAt(words);
     rideTheRest(false, stop);
