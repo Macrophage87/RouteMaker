@@ -20,7 +20,7 @@ const SHORT_STOP_M = 30;
 const PAST_STOP_M = 60;
 /** Standing or walking this long at the stop, or this long just short of it, is a rider's. */
 const STANDS_MS = 2;
-const STOOD_AT_MS = 27_000;
+const STOOD_AT_MS = 30_000;
 const STOOD_SHORT_MS = 60_000;
 /** So does a bus held at a light there. The ride after it is only made ready then (`ready`); standing longer than a light holds one, it starts. */
 const STOOD_LONG_MS = 120_000;
@@ -131,6 +131,6 @@ export function offBusStep(leg: Pick<OnBoardLeg, "stops" | "track" | "ferry">, w
   const ready = sure || (near && ((!!s.ready && !tooFast) || letOff || stood));
   // Never seen to halt by it: offered only, after a walker's minute, or, gone well past it, a rider's few seconds, else their minute.
   const offered = far && passed && halted !== "no" && rider !== null && at - rider >= FAR_MS;
-  const off = sure || (s.off && !tooFast) || (near && offered) || ((far || !near || stoodMs >= OFF_ROUGH_MS) && rider !== null && at - rider >= OFF_ROUGH_MS);
+  const off = ready || (s.off && !tooFast) || (near && offered) || ((far || !near || stoodMs >= OFF_ROUGH_MS) && rider !== null && at - rider >= OFF_ROUGH_MS);
   return { run: null, off, ready, sure, slow, halted, passed, halt, atSince, ms, from, last: { point, at }, rider, fast };
 }
