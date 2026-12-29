@@ -203,6 +203,8 @@ export interface RatedJunction {
   move: RatedMove["move"];
   /** That movement's level: the dot's colour. */
   level: number;
+  /** Our trained model gave the levels, not the raters. */
+  estimated?: boolean;
   /** Every movement that can be made there. */
   moves: RatedMove[];
 }
