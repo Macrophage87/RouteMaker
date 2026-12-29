@@ -231,11 +231,11 @@ const NO_TRAIL_RIDER: TrailRider = { rideType: "", mtbLevel: null };
  * are aria-hidden; the words are said in full.
  */
 function StationTimesList({ station, rail, closed }: { station: Station; rail: RailVisibility; closed: boolean }) {
-  const [times, setTimes] = useState<StationTimes | null>(null);
+  const [times, setTimes] = useState<StationTimes | null | undefined>(undefined);
   const [lon, lat] = station.point;
   useEffect(() => {
     let live = true;
-    setTimes(null);
+    setTimes(undefined);
     if (closed) return;
     void requestStationTimes([lon, lat], { bus: station.bus, ferry: station.ferry }).then((answer) => {
       if (live) setTimes(answer);
