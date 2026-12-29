@@ -2674,7 +2674,7 @@ curl -s 'http://localhost:8000/api/reverse?lat=38.90133&lon=-77.260598'
 | | `GET /api/geocode` | `GET /api/reverse` |
 | --- | --- | --- |
 | Parameters | `q` (2-200 characters after white space is collapsed), optional `lat` and `lon` together (a bias, inside `COVERAGE_BBOX`), `limit` 1-10 (default 6), `lang` (`en` only, the imported language) | `lat`, `lon` (inside `COVERAGE_BBOX`), `lang` (`en`), optional `address=true` (Go's tapped-spot card) |
-| What reaches Photon | the query with US street abbreviations spelled out (`Blvd`, `St`, `Ave`, `Rd`, `Dr`, `Pkwy`, `Hwy`, `Ct`, `Ln`, `Pl`, `Sq`, `Ter`, `N`/`S`/`E`/`W`, `NE`/`NW`/`SE`/`SW`, and `Mt`/`Ft` as Mount and Fort; `geocode.expand_abbreviations` has the rules), the bias with its strength (`zoom` 14 and `location_bias_scale` 0.2, `geocode.BIAS_ZOOM` and `BIAS_SCALE`, so nearby places rank first; the page sends the rider's location when it already has one, else the map's centre), a count a few above `limit`, `lang`, and `bbox` = `COVERAGE_BBOX`; nothing else the request carries. When that finds nothing and the query names a place before its street address ("Satay Club Asian Restaurant, 4654 Wisconsin Ave NW", `geocode.address_part`), the address alone is asked once more, the same way. When a biased search finds rows named with the typed name (the text before the first comma, not ending with a street word) as whole words but none named just that ("Leesburg Pike" and a clinic for "Leesburg, VA" from Ashburn), the query is asked once more without the bias, and that answer's towns, villages and neighbourhoods named just that go first (`geocode.crowded_out`, `PLACE_KINDS`; routing hunt 4, G4-1); if that second ask fails, the biased answer stands. A kind of place is asked for by its tags ("Kinds of place" below) | `lat`, `lon`, `lang`, `limit=1`, `radius=0.25` km; with `address=true`, first `layer=house`, `limit=1`, `radius=0.04` km |
+| What reaches Photon | the query with US street abbreviations spelled out (`Blvd`, `St`, `Ave`, `Rd`, `Dr`, `Pkwy`, `Hwy`, `Ct`, `Ln`, `Pl`, `Sq`, `Ter`, `N`/`S`/`E`/`W`, `NE`/`NW`/`SE`/`SW`, and `Mt`/`Ft` as Mount and Fort; `geocode.expand_abbreviations` has the rules), the bias with its strength (`zoom` 14 and `location_bias_scale` 0.2, `geocode.BIAS_ZOOM` and `BIAS_SCALE`, so nearby places rank first; the page sends the rider's location when it already has one, else the map's centre), a count a few above `limit`, `lang`, and `bbox` = `COVERAGE_BBOX`; nothing else the request carries. When that finds nothing and the query names a place before its street address ("Satay Club Asian Restaurant, 4654 Wisconsin Ave NW", `geocode.address_part`), the address alone is asked once more, the same way. When a biased search finds rows named with the typed name (the text before the first comma, not ending with a street word) as whole words but none named just that ("Leesburg Pike" and a clinic for "Leesburg, VA" from Ashburn), the query is asked once more without the bias, and that answer's towns, villages and neighbourhoods named just that go first (`geocode.crowded_out`, `PLACE_KINDS`; routing hunt 4, G4-1); if that second ask fails, the biased answer stands. A kind of place is asked for by its tags ("Kinds of place" below); a crossing or a trail's mile is found in our own data (below), and the query is still asked | `lat`, `lon`, `lang`, `limit=1`, `radius=0.25` km; with `address=true`, first `layer=house`, `limit=1`, `radius=0.04` km |
 | 200 | `{"results": [...], "attribution": [...]}`, at most `limit` results, each inside the box, rows with the same name and OSM key within 300 m folded into one, and rows with the same name at the same point (within 2 m, any OSM key: one park mapped as a park and as a protected area) too | the same shape, zero or one result |
 
 Each result is `{name, label, lon, lat, kind, osm_type, osm_id, osm_key,
@@ -2761,6 +2761,31 @@ only when all that is left is one of its words. "Park Road", "College Park" and
   "pizza" are name searches.
 - The page's download has only the kinds it answers itself (`"page": true`;
   `lib/placeKindsPlugin.mjs`). To add a word or a kind, edit the JSON.
+
+**Crossings, trail miles and a trail at a town (0.55; the owner, 2026-12-29: "Add any other
+relevant forms of indexing").** `core/spot_search.py` puts these ahead of the name search's rows;
+when it finds none the answer is the name search's, unchanged. Its rows have no OSM id and an
+`osm_value` of `intersection`, `trail_mile` or `trail_place`, and the page keeps them first.
+
+- **Crossings** (`core/street_corners.py`): "14th and U", "6th/C", two names joined by and, at, &,
+  @ or /. The streets are looked up in `offline_way` and `offline_barred` by those tables' geometry
+  indexes, within 6 km (4 mi) of the bias point (or the town after a comma), then 16 km (10 mi);
+  the names are matched on the ways read. A quadrant on either street counts for both. Both reads
+  share 800 ms; slower, or failing, it is a name search. A place whose name was typed ("Barnes and
+  Noble") is a name search too, unless a number, a letter or a street word says it is a corner.
+- **Speed**, 2026-12-29: on BBBike's Washington extract (155,402 ways) 24 ms within 6 km and 80 ms
+  within 16 km; with the same roads scattered through 5.4 million ways, 130 and 600 ms. Not
+  measured on beta.
+- **Trail miles** (`core/trail_places.py`): "C&O mile 14", "mile 7 Capital Crescent Trail". The
+  post in `trail-miles.json`, else the place on its line (`park_alerts.trail_lines`). A mile past
+  the end, or of a trail with two sections numbered alike (the WB&A), is a name search.
+- **A trail at a town**: "Capital Crescent Trail at Bethesda" is the trail's nearest point within
+  5 km (3 mi) of the town or station.
+- A trail's short name (C&O, W&OD, CCT, MBT) is its own name's initials; there is no list.
+
+**The order in the box** (`nearestFirst`): the server's first place stays first, unless it is a
+business, whose nearest branch leads. On 72 live answers saved 2026-12-29 that was right first for
+45, against 38 before; on 58 well-known names, 54 both ways.
 
 **Routing hunt 4, G4-1: a town crowded out by its own name.** With the bias's
 strength above, "Leesburg, VA" searched from Ashburn Metro found a clinic 0.7 mi

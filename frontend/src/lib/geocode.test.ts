@@ -548,6 +548,9 @@ test("each result has a short type from its OSM tag", () => {
   assert.equal(type("tourism", "information_office"), "Information office");
   assert.equal(type(null, null), "Place");
   assert.equal(type("building", "yes"), "Building");
+  assert.equal(type(null, "intersection"), "Intersection");
+  assert.equal(type(null, "trail_mile"), "Trail mile");
+  assert.equal(type(null, "trail_place", "trail"), "Trail");
   const types = new Set([
     type("railway", "station"),
     type("railway", "subway_entrance"),
@@ -955,6 +958,30 @@ test("a boundary stone asked for by its name stays ahead of the nearer pub calle
   const pub = row("Boundary Stone", [-77.012737, 38.915273], "pub", 1785566200);
   assert.deepEqual(nearestFirst([se8, pub], SCOTT_CIRCLE, "SE8 boundary stone"), [se8, pub]);
   assert.deepEqual(nearestFirst([pub, se8], SCOTT_CIRCLE, "boundary stone"), [pub, se8]);
+});
+
+test("a crossing or a trail's mile, asked for by its name, stays ahead of nearer rows", () => {
+  const own = (name: string, osm_value: string): Place => ({ name, label: name, lon: -77.03195, lat: 38.91696, kind: "other", osm_key: null, osm_value, osm_id: null });
+  const near = at("14th & U Street Market", "Ward 2, Washington", -77.0365, 38.9073);
+  const corners = [own("14th Street Northwest & U Street Northwest", "intersection"), own("14th Street Southeast & U Street Southeast", "intersection"), near];
+  // No digit first, which would keep the server's order as an address does.
+  assert.deepEqual(nearestFirst(corners, SCOTT_CIRCLE, "U and 14th"), corners);
+  for (const [name, value] of [["Capital Crescent Trail mile 3", "trail_mile"], ["Capital Crescent Trail at Bethesda", "trail_place"]]) {
+    const rows = [own(name, value), near];
+    assert.deepEqual(nearestFirst(rows, SCOTT_CIRCLE, name), rows);
+  }
+});
+
+// The report of 2026-12-29: the box moved the server's best answer down.
+test("the server's first place stays first, but the nearest branch of a business leads", () => {
+  const NOMA: LonLat = [-77.0, 38.91];
+  const airport = at("Ronald Reagan Washington National Airport", "Arlington", -77.0403, 38.8528, { osm_key: "aeroway", osm_value: "aerodrome" });
+  const hotel = at("Embassy Suites Crystal City National Airport", "Arlington", -77.0515, 38.8556, { osm_key: "tourism", osm_value: "hotel" });
+  const lot = at("National Airport Parking", "Arlington", -77.045, 38.87, { osm_key: "amenity", osm_value: "parking" });
+  assert.deepEqual(nearestFirst([airport, hotel, lot], NOMA, "National Airport"), [airport, lot, hotel]);
+  const far = at("CVS", "Bethesda", -77.094, 38.984, { osm_key: "amenity", osm_value: "pharmacy" });
+  const branch = at("CVS Pharmacy", "NoMa", -77.004, 38.906, { osm_key: "amenity", osm_value: "pharmacy" });
+  assert.deepEqual(nearestFirst([far, branch], NOMA, "CVS"), [branch, far]);
 });
 
 // The site's own answers for public places, in its order (GET /api/geocode, searched from downtown Washington,
