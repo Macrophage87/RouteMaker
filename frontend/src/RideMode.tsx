@@ -325,7 +325,7 @@ import {
   walkLineTurns,
 } from "./lib/rideTrip.ts";
 import { OFF_DOCK_M, WALKED_OFF_M, arrivedAt, dockLeaveStep, goneIn, tripRideStart, tripStep, type DockLeave } from "./lib/tripRide.ts";
-import { GET_OFF_SHOWN_MS, STATION_QUIET_MS, gettingOff, missedNow, missedSaid, onwardFrom, gpsQuietHere, walkLeft, walkOverdue, onwardActive, onwardResumed, onwardStart, onwardStep, onwardWhere, rideWhere } from "./lib/onwardFollow.ts";
+import { GET_OFF_SHOWN_MS, STATION_QUIET_MS, gettingOff, missedNow, missedSaid, onAnother, onwardFrom, gpsQuietHere, walkLeft, walkOverdue, onwardActive, onwardResumed, onwardStart, onwardStep, onwardWhere, rideWhere } from "./lib/onwardFollow.ts";
 import type { OnwardPart, OnwardState } from "./lib/onward.ts";
 import { OFF_AT_START, arrivalLongPast, awayFromLine, clearlyOff, hushed, nextStopNow, startsPastTrains, quietly, stationOfParts, stationQuietStart, stationQuietStep, type FromStation, type OffAt } from "./lib/stationQuiet.ts";
 import { carriesOn, trainArrivesAt } from "./lib/carryOn.ts";
@@ -4624,8 +4624,9 @@ export function RideMode({
   const onwardPart = following ? (followed[partIndex] ?? null) : null;
   const onTransit = onwardPart?.kind === "transit";
   // The live trains where the rider boards, as its card reads them (the same answers), and on board with no fix, those where
-  // they get off (lib/liveRide.ts). Nothing is asked while the page is hidden, but in the app, whose ride goes on.
-  const trainPart = !sim && (ride.arrived || before) && liveStop(onwardPart ?? undefined, null, 0) ? onwardPart : null;
+  // they get off (lib/liveRide.ts). Nothing is asked while the page is hidden, but in the app, whose ride goes on;
+  // nor paused, nor on the wrong train, whose stop its answers are not of. Resumed, or back on the right one, they are asked for at once.
+  const trainPart = !sim && (ride.arrived || before) && liveStop(onwardPart ?? undefined, null, 0) && !paused && !(onward && onAnother(followed, onward, null)) ? onwardPart : null;
   useEffect(() => {
     if (trainPart?.kind !== "transit") return;
     const { leg } = trainPart;

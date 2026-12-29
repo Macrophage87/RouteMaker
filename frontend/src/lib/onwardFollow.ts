@@ -205,8 +205,8 @@ export function missedNow(state: OnwardState | null): MissedStop | null {
   return missed && said?.index === missed.index && said.name === missed.name ? missed : null;
 }
 
-/** Told they are on another train than the one followed, and nothing yet puts them back on it. */
-function onAnother(parts: readonly OnwardPart[], state: OnwardState, fix: RideFix | null): boolean {
+/** Told they are on another train than the one followed, and nothing yet puts them back on it (no fix: nothing does). */
+export function onAnother(parts: readonly OnwardPart[], state: OnwardState, fix: RideFix | null): boolean {
   const missed = missedNow(state);
   const part = parts[state.index];
   if (missed?.index !== state.index || part?.kind !== "transit" || missed.name === part.leg.stops[part.leg.stops.length - 1].name) return false;

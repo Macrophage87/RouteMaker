@@ -7561,9 +7561,10 @@ TOOLS = [
         "description": (
             "The gaps that split the calm streets (LTS 2 or calmer) near a spot into islands: an "
             "intersection that is hard to cross (a busy road with no calm crossing rating, or a "
-            "junction of calm streets the raters found hard), or a busy stretch up to about a "
-            "third of a mile between two islands. Each gives its junctions as the raters read "
-            "them (control, and the level and wait to cross, turn left and go along); test a "
+            "junction of calm streets rated or estimated hard), or a busy stretch up to about a "
+            "third of a mile between two islands. Each gives its junctions as our raters "
+            "rated them (control, and the level and wait to cross, turn left and go along) or our "
+            "trained model estimated them (no waits, no along level); test a "
             "crossing with what_if's change.at. Ranked by the calm miles fixing each would join "
             "(the smaller island's) per mile of fix, best first, each with its busy roads and "
             "level, the line of the fix (pass it to what_if, new_link false, to test trips "

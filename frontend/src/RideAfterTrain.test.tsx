@@ -750,7 +750,8 @@ test("a door by the stop, the bus held at a light short of it: Get off here is t
       assert.equal(r.rests.length, begun);
       await r.go(spot(-short), spot(0), 6);
       for (let i = 0; i < 5; i += 1) await r.fix(spot(0), 0);
-      assert.match(cardOf(r), /Go roundGet off here: Penn\./);
+      // Near sunset the ride's sunset line stands between.
+      assert.match(cardOf(r), /Go round(?:Sunset [^·]*· Dusk [\d:]+ [AP]M)?Get off here: Penn\./);
       assert.equal(r.rests.length, 1);
     } finally {
       await r.done();

@@ -164,8 +164,8 @@ lines = [line for line in lines if not re.match(r"^\s*!\[", line)]
 parts = [p for p in re.split(r"(?m)^(?=## )", open(readme, encoding="utf-8").read()) if p.strip()]
 link = f"https://github.com/{repo}/blob/{tag}/docs/releases/maps/{build}.md"
 MODELS = (
-    "The `rating-models` zip holds our trained rating models. They don't rate the map; "
-    "see its README for their limits."
+    "The `rating-models` zip holds our trained rating models. They rate no street. "
+    "They estimate junctions our raters have not reached. See its README for their limits."
 )
 print("\n".join([*lines, "", f"Map notes: {link}", "", "".join(parts[:2]).strip(), "", MODELS]))
 PY

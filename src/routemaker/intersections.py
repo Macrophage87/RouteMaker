@@ -974,7 +974,8 @@ class Event:
     beacon: bool = field(default=False, compare=False)
     # The crossed road is a half step above `crossed_tier` on the map (2.5, 3.5, 4.5).
     crossed_half: bool = field(default=False, compare=False)
-    # The raters' level that set this event's cost (`rater_event`), or None.
+    # The raters' level, or our trained model's, that set this event's cost (`rater_event`),
+    # or None; `shown_level` is the one to show.
     rater_level: float | None = field(default=None, compare=False)
     # The movement that level is for (`RATER_MOVES`) and the raters' whole reading of the
     # junction, for the junction panel's three lines (the owner, 2026-11-15: "The junction
@@ -1008,6 +1009,15 @@ class Event:
     # and of every node merged into it: the junction-delay model times a stop there, not the
     # wait for a gap (`routemaker.junction_delay.waits`, `all_way_points`).
     all_way: tuple[tuple[float, float], ...] = field(default=(), compare=False)
+
+
+def shown_level(event: object | None) -> float | None:
+    """The raters' level an event is shown as rated at, or None: where our trained model gave
+    the level (`RaterRating.by_model`), it sets the cost and the colour alone and the junction
+    is shown as estimated."""
+    if getattr(getattr(event, "rater", None), "by_model", False):
+        return None
+    return getattr(event, "rater_level", None)
 
 
 def _untimed(event: Event) -> float:
@@ -1688,6 +1698,8 @@ def rater_event(
     cost = base * factor
     severity = severity_of(cost) if level >= RATER_MARK_FROM else None
     band = when if abs(cost - base) >= 1.0 else None
+    by_model = junction.rater is not None and junction.rater.by_model
+    said = "" if by_model else f" (rated LTS {level:g})"
     return Event(
         junction.m,
         junction.lon,
@@ -1697,7 +1709,7 @@ def rater_event(
         junction.control,
         cost,
         severity,
-        f"{reason_of(kind, about, junction.control, junction.beacon)} (rated LTS {level:g})",
+        f"{reason_of(kind, about, junction.control, junction.beacon)}{said}",
         _named_tier(about),
         severity is not None,
         junction.approach,

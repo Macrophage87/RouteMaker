@@ -101,6 +101,7 @@ from .intersections import (
     CrossingGroup,
     Movement,
     crossing_groups,
+    shown_level,
 )
 from .lang import english, spanish, t, way_said
 from .streets import street_key
@@ -1891,7 +1892,7 @@ def group_sentence(group: CrossingGroup, start_m: float, end_m: float) -> str:
 def _rated_level(event: object | None) -> dict:
     """`rated_level` for a turn's or a junction entry's dict: the raters' level where a
     rating priced the flagged junction, nothing where the model did."""
-    level = getattr(event, "rater_level", None)
+    level = shown_level(event)
     if level is None or not getattr(event, "flagged", False):
         return {}
     return {"rated_level": level}

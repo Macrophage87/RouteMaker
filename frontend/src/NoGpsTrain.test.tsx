@@ -16,7 +16,7 @@ const KX = 111_195 * Math.cos((38.9 * Math.PI) / 180);
 const at = (east: number): LonLat => [-77.05 + east / KX, 38.9];
 const line = (a: number, b: number, n: number) => Array.from({ length: n + 1 }, (_, i) => at(a + ((b - a) * i) / n));
 const step = (over: object) => ({ seconds: 60, wait_s: 0, to: null, lines: [], system: null, with_bike: true, route_line: false, coordinates: [], turns: [], ...over });
-const ROUTE = {
+const routeOf = (lastStopS: number) => ({
   preset: "bike-transit", variant: "standard", geometry: { type: "LineString", coordinates: line(0, 400, 10) }, distance_m: 400, duration_s: 100, climb_m: 0, descent_m: 0,
   stress_m: {}, attribution: [], leg_ends: [10], steps: [], stress_spans: [{ from_m: 0, to_m: 400, tier: 1, facility: null }],
   description: [{ kind: "stretch", from_m: 0, to_m: 400, from_mi: 0, to_mi: 0.25, street: "A Street", tier: 1, facility: null, turn: null, text: "A Street" }],
@@ -24,13 +24,23 @@ const ROUTE = {
     mode: "bike-transit", key: "k", options: [], departure: null, credits: [], notes: [], direct: false,
     steps: [
       step({ mode: "ride", text: "Ride 2 min to Eastern Market.", route_line: true }),
-      step({ mode: "metro", system: "Metro", lines: ["Orange Line"], toward: "Vienna", to: "Metro Center", text: "Board the Orange Line toward Vienna.", seconds: 480, wait_s: 180, every_min: 6, coordinates: line(400, 6400, 2), stops: line(400, 6400, 2).map((point, i) => ({ name: ["Eastern Market", "Capitol South", "Metro Center"][i], point, after_s: i * 240 })) }),
+      step({ mode: "metro", system: "Metro", lines: ["Orange Line"], toward: "Vienna", to: "Metro Center", text: "Board the Orange Line toward Vienna.", seconds: 480, wait_s: 180, every_min: 6, coordinates: line(400, 6400, 2), stops: line(400, 6400, 2).map((point, i) => ({ name: ["Eastern Market", "Capitol South", "Metro Center"][i], point, after_s: [0, 240, lastStopS][i] })) }),
     ],
   },
-} as unknown as RouteResponse;
+}) as unknown as RouteResponse;
 
-/** Rides to the station, then no fix for `seconds`, the page `hidden` from and to these; `dueS`: when the trains are due at each stop, by the second after getting there. */
-async function noFix(seconds: number, dueS: ((atS: number, stop: "board" | "off") => number[]) | null, hidden: [number, number] | null = null) {
+interface Ridden {
+  /** So many seconds, with no fix or one a second at this place and speed. */
+  pass: (count: number, fix?: LonLat | null, speed?: number) => Promise<void>;
+  card: () => string;
+  /** Seconds since getting to the station. */
+  now: () => number;
+  asked: { t: number; stop: string }[];
+}
+
+/** Rides to the station, then `ridden`, or no fix for `seconds`, the page `hidden` from and to these; `dueS`: when the trains are due at each stop, by the second after getting there. */
+async function noFix(seconds: number, dueS: ((atS: number, stop: "board" | "off") => number[]) | null, hidden: [number, number] | null = null, ridden?: (ride: Ridden) => Promise<void>, lastStopS = 480) {
+  const route = routeOf(lastStopS);
   const real = { fetch: globalThis.fetch, now: Date.now, every: window.setInterval, clear: window.clearInterval, speak: rideVoice.speak };
   let clock = Date.parse("2026-12-28T17:00:00Z");
   let there = clock;
@@ -55,27 +65,28 @@ async function noFix(seconds: number, dueS: ((atS: number, stop: "board" | "off"
   let send: ((position: unknown) => void) | null = null;
   const geo = { isSecureContext: true, geolocation: { watchPosition: (ok: (p: unknown) => void) => ((send = ok), 1), clearWatch: () => {}, getCurrentPosition: () => {} } };
   const cards: { t: number; text: string }[] = [];
-  const pass = async (count: number, fix: LonLat | null = null) => {
+  const pass = async (count: number, fix: LonLat | null = null, speed = 3) => {
     for (let i = 0; i < count; i += 1) {
       clock += 1000;
       await act(async () => {
-        if (fix) send?.({ coords: { longitude: fix[0], latitude: fix[1], accuracy: 8, heading: null, speed: 3 }, timestamp: clock });
+        if (fix) send?.({ coords: { longitude: fix[0], latitude: fix[1], accuracy: 8, heading: null, speed }, timestamp: clock });
         for (const timer of [...timers.values()]) if (timer.due <= clock) (timer.due = clock + timer.every), timer.run();
         await new Promise((resolve) => setTimeout(resolve, 0));
       });
       cards.push({ t: now(), text: screen.container.querySelector(".cue-card")?.textContent ?? "" });
     }
   };
-  const leg = rideLegOf(ROUTE, [at(0), at(6400)], false);
+  const leg = rideLegOf(route, [at(0), at(6400)], false);
   const nothing = () => {};
   const screen = await render(
-    <RideMode route={ROUTE} points={leg.points} loop={false} preset={leg.preset} dials={startDials("default")} trip={leg.trip} prefs={{ ...readRidePrefs(null), output: "voice" }}
+    <RideMode route={route} points={leg.points} loop={false} preset={leg.preset} dials={startDials("default")} trip={leg.trip} prefs={{ ...readRidePrefs(null), output: "voice" }}
       onPrefs={nothing} follow onFollow={nothing} headingUp={false} onHeadingUp={nothing} textSize="normal" onTextSize={nothing} onView={nothing} onEnd={nothing} geoEnv={geo as never} />,
   );
   try {
     for (let m = 0; m <= 400; m += 5) await pass(1, at(m));
     there = clock;
-    if (hidden) {
+    if (ridden) await ridden({ pass, card: () => cards[cards.length - 1].text, now, asked });
+    else if (hidden) {
       await pass(hidden[0]);
       Object.defineProperty(document, "visibilityState", { configurable: true, get: () => "hidden" });
       await pass(hidden[1] - hidden[0]);
@@ -130,4 +141,36 @@ test("the page hidden: the live trains are not asked for till it is in front aga
   const ts = asked.map((a) => a.t);
   assert.equal(ts.filter((t) => t > 41 && t <= 240).length, 0, `${ts}`);
   assert.ok(ts.some((t) => t <= 41) && ts.some((t) => t > 240 && t <= 275), `${ts}`);
+});
+
+/** On the train to Capitol South, then off its line at a train's speed: told so on the card. */
+async function wrongTrain({ pass, card }: Ridden) {
+  for (let m = 400; m <= 3400; m += 25) await pass(1, at(m), 25);
+  for (let m = 25; m <= 2000; m += 25) await pass(1, north(m), 25);
+  assert.match(card(), /You may have passed Capitol South/);
+}
+const north = (m: number): LonLat => [at(3400)[0], 38.9 + m / 111_195];
+const due = (t: number, stop: "board" | "off") => (stop === "board" ? [t + 60, t + 360] : [570, 870]);
+
+test("on the wrong train: the live trains are not asked for while the card says so, nor once the ride pauses", async () => {
+  await noFix(0, due, null, async (ride) => {
+    await wrongTrain(ride);
+    const told = ride.now();
+    await ride.pass(2000, north(2000), 0);
+    assert.ok(document.querySelector('[data-resume="ride"]'), "paused to save battery");
+    assert.match(ride.card(), /You may have passed Capitol South/);
+    assert.deepEqual(ride.asked.filter(({ t }) => t > told), []);
+  });
+});
+
+test("back at the stop from the wrong train, and no fix after it: the live trains are asked for again", async () => {
+  await noFix(0, due, null, async (ride) => {
+    await wrongTrain(ride);
+    for (let m = 2000; m >= 0; m -= 25) await ride.pass(1, north(m), 25);
+    assert.doesNotMatch(ride.card(), /You may have passed/);
+    const back = ride.now();
+    await ride.pass(180);
+    const since = ride.asked.filter(({ t }) => t > back);
+    assert.ok(since.length >= 1 && since.every(({ stop }) => stop === "off"), JSON.stringify(since));
+  }, 900);
 });

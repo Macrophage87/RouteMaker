@@ -742,6 +742,13 @@ export function GoSheet({
     setStartOpen(false);
     setMoreOpen(false);
   }, [routeShown]);
+  // Said by the app's own region (Go has no Points section's status line; App noticeSaidElsewhere).
+  const said = (
+    <>
+      {notice && (routeShown || !startNotice) && <p className="go-notice notice">{notice}</p>}
+      <IosLocationHelp notice={notice} />
+    </>
+  );
   return (
     <div className={`go-sheet go-${size}${routeShown ? "" : " go-first"}`} {...pressBesideSearch}>
       <SheetHandle size={size} onSize={onSize} />
@@ -765,6 +772,8 @@ export function GoSheet({
         </div>
       )}
       {routeShown && fallback !== null && <FallbackNote text={fallback} />}
+      {/* Above a route: under it, it was below the screen (v0.55.0 review). */}
+      {routeShown && said}
       {route}
       {!routeShown && (
       <div className="go-where">
@@ -967,9 +976,7 @@ export function GoSheet({
       </div>
       )}
       {/* With a route, the ride types are in it, under the route card (edit-route redesign, Stephen 2026-10-18). */}
-      {/* Said by the app's own region (Go has no Points section's status line; App noticeSaidElsewhere). */}
-      {notice && (routeShown || !startNotice) && <p className="go-notice notice">{notice}</p>}
-      <IosLocationHelp notice={notice} />
+      {!routeShown && said}
     </div>
   );
 }
