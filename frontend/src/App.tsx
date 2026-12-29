@@ -30,7 +30,8 @@ import { choiceColour, choiceFeatures, choicesShownFor } from "./lib/routeChoice
 import { useChooseThenStart } from "./lib/chooseThenStart.ts";
 import { routeRegionSaid, typedPlaces, useCalmerLater, useCalmerOffer } from "./lib/calmerLater.ts";
 import { displacedBy, keptNeighbours, neighbourDials, neighbourKinds, neighboursSaid, offersNeighbours, rideDials, withNeighbours } from "./lib/neighbours.ts";
-import { betterRouteSaid, EarlyStart, replannedSaid, takesRefined } from "./lib/progressive.ts";
+import { betterRouteSaid, EarlyStart, FULL_PLAN_FAILED, replannedSaid, takesRefined } from "./lib/progressive.ts";
+import { planStepSaid, stepsDone, usePlanStep } from "./lib/planProgress.ts";
 import {
   RAIL_STATUS_MS,
   RAIL_TAP_FRESH_MS,
@@ -93,7 +94,6 @@ import {
   ROUTING_LABEL,
   planningSaid,
   routeButton,
-  routingStep,
   type DrawnPlan,
   OLD_FIGURES,
   STILL_PLANNING,
@@ -887,6 +887,8 @@ export function App() {
   // names the route shown, not the one asked for (OWNER-DECISIONS 374).
   const [routedLoop, setRoutedLoop] = useState(false);
   const [status, setStatus] = useState<Status>({ kind: "idle" });
+  // The id of the plan last sent, by which Plan asks which step it is on (lib/planProgress.ts).
+  const [planSent, setPlanSent] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
   // A plan asked for offline while a route was on screen (P11): the route stayed; it is asked for again once online.
   const [offlineKept, setOfflineKept] = useState(false);
@@ -1708,6 +1710,7 @@ export function App() {
     scheduler.current = new RouteScheduler<Plan, AfterAnswer>({
       // `planId`: this request's own id, so Cancel stops it on the server too (the 2026-12-02 review, PL-03).
       send: async (plan, replaces, planId, queuedS) => {
+        setPlanSent(planId ?? null);
         // A shared route's link: its line first (openSaved sets savedShown), then this plan.
         if (SHARED_WAIT) await SHARED_WAIT;
         if (sharedRevoked && (revokedPlan ??= sentPlanKey(plan.points, plan.preset, plan.dials)) === sentPlanKey(plan.points, plan.preset, plan.dials))
@@ -1846,6 +1849,8 @@ export function App() {
         return stand;
       },
       onState: (state: SchedulerState) => {
+        // A plan asked for and not sent yet has no step: never the last plan's.
+        if (state.kind === "pending") setPlanSent(null);
         if (state.kind === "in-flight" || state.kind === "pending") setStatus({ kind: "loading" });
         else if (state.kind === "waiting") setStatus(state);
       },
@@ -1942,6 +1947,10 @@ export function App() {
         showInPlace(result.route);
         routedKey.current = keptPlanKey(plan.points, plan.preset, plan.dials, viaIndices(plan.points, VIA_MARKS.isVia));
         if (line) setNoticeSaying(line, line);
+      },
+      onRefineFailed: () => {
+        const now = shownNow.current;
+        if (takesRefined(now.answer, now.riding)) setNoticeSaying(FULL_PLAN_FAILED, FULL_PLAN_FAILED);
       },
       // Go's More direct and Calmer (lib/neighbours.ts), once the route shown is final: one request for both, at the
       // lowest priority, so nothing waits for it (a re-plan, Start or a ride's re-route goes at once). Not once Start is
@@ -7718,6 +7727,8 @@ export function App() {
   }, [planEdited]);
   // While routing: the seconds since it began, for the step in words and the count.
   const routingNow = status.kind === "loading" || status.kind === "waiting";
+  // Plan's step in words: Go shows its first route instead of waiting for the whole plan.
+  const planStep = usePlanStep(mode === "plan" && status.kind === "loading" ? planSent : null);
   const [routingSince, setRoutingSince] = useState(0);
   const [routingTick, setRoutingTick] = useState(0);
   useEffect(() => {
@@ -8036,7 +8047,7 @@ export function App() {
       })}
       button={routeNow}
       onRoute={pressRoute}
-      routing={routingNow ? { step: routingStep(routingTick - routingSince), elapsed: elapsedText(routingTick - routingSince) } : null}
+      routing={routingNow ? { step: planStepSaid(planStep), done: stepsDone(planStep), elapsed: elapsedText(routingTick - routingSince) } : null}
       onCancel={cancelRouting}
       change={planEdited || compareKept ? null : changeLine}
       details={changeDetails}

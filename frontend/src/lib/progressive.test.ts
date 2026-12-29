@@ -252,6 +252,7 @@ function setupCancel() {
     });
   const shown: Array<{ plan: number; route: RouteResponse | null }> = [];
   const refined: Array<{ plan: number; route: RouteResponse | null }> = [];
+  const failed: number[] = [];
   const states: SchedulerState[] = [];
   const scheduler = new RouteScheduler<number>({
     send: (plan, replaces) => call("send", plan, replaces),
@@ -260,10 +261,11 @@ function setupCancel() {
     planId: () => `plan-${(ids += 1)}`,
     onResult: (plan, result) => shown.push({ plan, route: result.ok ? result.route : null }),
     onRefined: (plan, result) => refined.push({ plan, route: result.ok ? result.route : null }),
+    onRefineFailed: (plan) => failed.push(plan),
     onState: (s) => states.push(s),
     timers,
   });
-  return { timers, waiting, cancelled, shown, refined, states, scheduler };
+  return { timers, waiting, cancelled, shown, refined, failed, states, scheduler };
 }
 
 test("a plan changed while its full plan runs cancels it and goes after the debounce, naming it", async () => {
@@ -282,6 +284,25 @@ test("a plan changed while its full plan runs cancels it and goes after the debo
   await t.timers.advance(300);
   // Before: the new plan waited for the full plan's answer, then went.
   assert.deepEqual(t.waiting.map((w) => [w.kind, w.plan, w.id]).at(-1), ["send", 2, "plan-1"]);
+});
+
+test("a full plan that fails is told of, unless the rider has moved on", async () => {
+  const t = setupCancel();
+  const timedOut = { ok: false, error: describeError(503, { error: "too long" }, null) } as const;
+  t.scheduler.request(1, { now: true });
+  t.waiting[0].answer({ ok: true, route: FIRST });
+  await flush();
+  t.waiting[1].answer(timedOut);
+  await flush();
+  assert.deepEqual([t.failed, t.refined], [[1], []]);
+  t.scheduler.request(2, { now: true });
+  await flush();
+  t.waiting[2].answer({ ok: true, route: FIRST });
+  await flush();
+  t.scheduler.request(3, { now: true });
+  t.waiting[3].answer(timedOut);
+  await flush();
+  assert.deepEqual(t.failed, [1]);
 });
 
 test("a replaced full plan's answer is never read, its refusal and Retry-After included", async () => {

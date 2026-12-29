@@ -127,8 +127,10 @@ class TestTheSlidersReachTheRouter:
 
     @pytest.mark.parametrize(("hills", "use_hills"), [(-100, 0.0), (-50, 0.5), (0, 1.0)])
     def test_hills_below_the_detent_is_use_hills(
-        self, hills, use_hills, client, facility_segments, router
+        self, hills, use_hills, client, facility_segments, router, settings
     ):
+        # In turn: on the pool the middle's route is asked beside the first.
+        settings.ROUTER_PARALLEL_CALLS = 1
         fake = router(standard_router())
         assert post(client, {**good_body(), "hills": hills}).status_code == 200
         assert sent_options(fake)["use_hills"] == use_hills
@@ -141,7 +143,9 @@ class TestTheSlidersReachTheRouter:
         values = [presets.use_hills_for(h) for h in range(-100, 1, 5)]
         assert values == sorted(values)
 
-    def test_the_other_dials_are_the_presets(self, client, facility_segments, router):
+    def test_the_other_dials_are_the_presets(self, client, facility_segments, router, settings):
+        # In turn: on the pool the middle's route is asked beside the first.
+        settings.ROUTER_PARALLEL_CALLS = 1
         fake = router(standard_router())
         post(client, {**good_body("group-ride"), "stress": 10, "hills": -10})
         expected = presets.costing("group-ride", 10, -10)["bicycle"]
@@ -1811,7 +1815,11 @@ class TestCargoAssist:
         assert all(any(url.startswith(base + "/") for base in bases) for url, _ in fake.calls)
         assert any(url.startswith(settings.VALHALLA_UPSTREAMS["weekend"]) for url, _ in fake.calls)
 
-    def test_assist_keeps_cargos_hill_averse_start(self, client, facility_segments, router):
+    def test_assist_keeps_cargos_hill_averse_start(
+        self, client, facility_segments, router, settings
+    ):
+        # In turn: on the pool the middle's route is asked beside the first.
+        settings.ROUTER_PARALLEL_CALLS = 1
         fake = router(standard_router())
         body = post(client, {**good_body("cargo"), "assist": True}).json()
         assert body["dials"]["hills"] == presets.CARGO_HILLS
@@ -2202,8 +2210,10 @@ class TestAlternatesInsideTheBudget:
     per-call limit and turn a ride the plain request answers into a 502."""
 
     def test_a_slow_request_for_alternatives_is_asked_again_without(
-        self, client, facility_segments, router
+        self, client, facility_segments, router, settings
     ):
+        # In turn: on the pool the middle's route is asked beside the first.
+        settings.ROUTER_PARALLEL_CALLS = 1
         plain = standard_router()
         calls = []
 
@@ -2657,12 +2667,14 @@ class TestTrafficWinsOverHills:
         assert middle_call[0][2] <= routing.ALTERNATES_TIMEOUT_S
 
     def test_with_the_middle_kept_the_search_asks_at_the_middle_too(
-        self, client, facility_segments, router
+        self, client, facility_segments, router, settings
     ):
         """Hunt P4: the search's candidates were routed at the plan's hill-avoiding
         `use_hills` and scored as if routed at the middle's (the trace costing's), so each
         paid the router's climb charge the route kept did not. Every ask after the middle's
         is at the middle's now; before it, only the plan's own ask was at 0.4."""
+        # In turn: on the pool the middle's route is asked beside the first.
+        settings.ROUTER_PARALLEL_CALLS = 1
         transport, calls = self.router_with(202, 101)
         router(transport)
         # At 90 the calm search runs (rate above 0) and ranks the router's alternatives,
@@ -2673,6 +2685,22 @@ class TestTrafficWinsOverHills:
         later = calls[first_middle + 1 :]
         assert later, "the search asked the router for something"
         assert {c[0] for c in later} == {1.0}
+
+    @pytest.mark.parametrize("own,middle", [(202, 101), (101, 202)])
+    def test_the_middle_asked_beside_the_first_route_changes_no_answer(
+        self, client, facility_segments, router, settings, own, middle
+    ):
+        """On the pool the middle's route is asked for beside the first (`_ask_middle_early`):
+        once, and the plan answers as it does with the calls in turn."""
+        found = []
+        for at_once in (1, 3):
+            settings.ROUTER_PARALLEL_CALLS = at_once
+            transport, calls = self.router_with(own, middle)
+            router(transport)
+            body = post(client, {**good_body(), "hills": -60}).json()
+            asked = sorted(c[:2] for c in calls if c[0] == 1.0 and not c[1])
+            found.append((body["geometry"], body["hills_avoid"], asked))
+        assert found[0] == found[1]
 
     def test_with_the_avoiding_route_kept_the_search_asks_as_the_plan_did(
         self, client, facility_segments, router

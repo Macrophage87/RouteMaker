@@ -1725,6 +1725,7 @@ export const CATALOG: Readonly<Record<string, string>> = {
   "Finding the dock with room that adds least to the ride.": "Ищем станцию со свободным местом, которая меньше всего удлиняет поездку.",
   "Route line": "Линия маршрута",
   "Found a better route{extra}.": "Найден маршрут лучше{extra}.",
+  "Couldn't finish looking for a calmer route. This is the first one found.": "Не удалось завершить поиск более спокойного маршрута. Это первый найденный.",
   "Found a calmer route{extra}.": "Найден маршрут спокойнее{extra}.",
   "Found a quicker route{extra}.": "Найден маршрут быстрее{extra}.",
   "High contrast and Large text during a ride, below, can also be set on their own.": "Высокий контраст и Крупный текст во время поездки, ниже, можно включить и отдельно.",
