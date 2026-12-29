@@ -4,9 +4,9 @@ indexing").
 
 Photon has no crossings, so the map's own roads answer: the ways a bicycle may ride
 (`offline_way`) and those it may not (`offline_barred`), which the rebuild writes for the phone's
-no-signal squares. Only the roads near the search's point are read, by their geometry index, a few
-miles first and then REACH_KM; a slow or failed read is no crossing, and the name search answers.
-Nothing typed is logged.
+no-signal squares. Only the roads near the search's point are read, by their geometry index: a few
+miles, then, where the words can only be streets, a few more (REACH_KM). A slow or failed read is
+no crossing, and the name search answers. Nothing typed is logged.
 """
 
 from __future__ import annotations
@@ -26,12 +26,12 @@ from routemaker.park_alerts import ORDINALS
 
 logger = logging.getLogger(__name__)
 
-# How far from the search's point a crossing is looked for, km: about 4 mi, then 10 mi. Around DC
-# the second reads four times the ways (docs/DEVELOPMENT.md, "Crossings"). Our defaults.
-REACH_KM = (6, 16)
+# How far from the search's point a crossing is looked for, km: about 4 mi, then 7 mi, which reads
+# three times the ways (docs/DEVELOPMENT.md, "Crossings"). Our defaults.
+REACH_KM = (6, 12)
 # The longest both reads may take, ms, and the memory for one's list of ways: with PostgreSQL's
 # own 4 MB it rereads whole pages of a large map, half as fast again. Our defaults.
-TIMEOUT_MS = 800
+TIMEOUT_MS = 600
 WORK_MEM = "32MB"
 # The most crossings listed: a District street name may cross another in four quadrants.
 MOST = 4
@@ -53,14 +53,21 @@ MAIN_TYPES = (
     *("pike", "lane", "parkway", "highway", "trail"),
 )
 OTHER_TYPES = ("court", "place", "square", "terrace", "circle", "way", "alley", "crescent")
-_FIRST = {number: word for word, number in ORDINALS.items()}
+# One word of a name written two ways: "Fourth" and "4th", "Jr" and "Junior".
+_EITHER = {**ORDINALS, "jr": "junior"}
+_EITHER |= {other: word for word, other in _EITHER.items()}
+_NUMBER = re.compile(r"\d+(st|nd|rd|th)")
+_ZIP = re.compile(r"[\s,]*\b\d{5}(-\d{4})?$")
+_QUADRANT_FIRST = re.compile(rf"(ne|nw|se|sw|{'|'.join(QUADRANTS)})\b[\s,]*", re.IGNORECASE)
 
 
 class Street(NamedTuple):
     pattern: str  # what its name on the map matches, for PostgreSQL
     whole: re.Pattern  # ...and nothing more but its type and side
     quadrant: str | None
-    sure: bool  # typed as only a street is: a number, a letter or a street's type in it
+    # Whether it was typed as a street is: 2 with a number or a street's type ("14th", "River
+    # Rd"), 1 as a letter ("U"), 0 as any name ("Wisconsin", "Busboys").
+    looks: int
 
 
 def _street(text: str) -> Street | None:
@@ -70,24 +77,23 @@ def _street(text: str) -> Street | None:
     quadrant = words.pop() if len(words) > 1 and words[-1] in QUADRANTS else None
     if not words:
         return None
-    # "Fourth" and "4th" are one street, named either way.
-    either = [{w, ORDINALS.get(w, w), _FIRST.get(w, w)} for w in words]
+    either = [sorted({w, _EITHER.get(w, w)}) for w in words]
     own = r"[^[:alnum:]]+".join(
-        "(" + "|".join(sorted(re.escape(w).replace("\u2019", "'") for w in ways)) + ")"
-        for ways in either
+        "(" + "|".join(re.escape(w).replace("\u2019", "'") for w in ways) + ")" for ways in either
     )
     side = "" if words[0] in SIDES else f"(({'|'.join(SIDES)}) )?"
-    sure = (
-        words[-1] in MAIN_TYPES + OTHER_TYPES
-        and len(words) > 1
-        or any(len(w) == 1 or w in ORDINALS or w in _FIRST for w in words)
-    )
+    # "14th Street North" and "14th", not "First Baptist Church".
+    bare = [w for w in words if w not in SIDES]
+    named = [w for w in bare if w not in MAIN_TYPES + OTHER_TYPES]
+    numbered = len(named) == 1 and (named[0] in ORDINALS or _NUMBER.fullmatch(named[0]))
+    typed = len(words) > 1 and bare and bare[-1] in MAIN_TYPES + OTHER_TYPES
+    looks = 2 if numbered or typed else int(len(words) == 1 == len(words[0]))
     rest = "|".join((*MAIN_TYPES, *SIDES, *QUADRANTS))
     return Street(
         rf"^{side}{own}([^[:alnum:]]|$)",
         re.compile(rf"{side}{own.replace('[^[:alnum:]]', '[^a-z0-9]')}( ({rest}))*", re.IGNORECASE),
         quadrant,
-        sure,
+        looks,
     )
 
 
@@ -96,8 +102,10 @@ class Corner(NamedTuple):
     place: str | None  # typed after a comma, lower case: "silver spring, md"
 
     @property
-    def sure(self) -> bool:
-        return any(street.sure for street in self.streets)
+    def looks(self) -> int:
+        """2 and more where the words can only be two streets ("14th and U"), 1 where a letter is
+        all that says so ("Wisconsin and M", "Barnes and N"), 0 for any two names."""
+        return sum(street.looks for street in self.streets)
 
 
 def asked(q: str, trail=lambda text: None) -> Corner | None:
@@ -106,8 +114,12 @@ def asked(q: str, trail=lambda text: None) -> Corner | None:
     from core import geocode
 
     lead, _, place = q.partition(",")
+    place = _ZIP.sub("", place.strip())
+    if quadrant := _QUADRANT_FIRST.match(place):
+        lead, place = f"{lead} {quadrant[1]}", place[quadrant.end() :]
     parts = _WORD_JOINT.split(lead.strip())
-    if len(parts) == 1:
+    tight = len(parts) == 1
+    if tight:
         parts = _TIGHT_JOINT.split(lead.strip())
         # "H&M", "C&O": not a corner.
         if all(len(part) < 2 for part in parts):
@@ -117,10 +129,17 @@ def asked(q: str, trail=lambda text: None) -> Corner | None:
     first, second = (_street(trail(part) or part) for part in parts)
     if first is None or second is None or first.pattern == second.pattern:
         return None
+    # The letters of "AT&T" and "C&O" are no streets, nor is a trail's name typed as one.
+    first, second = (
+        street._replace(looks=0) if trail(part) or tight and street.looks == 1 else street
+        for part, street in zip(parts, (first, second), strict=True)
+    )
     corner = Corner((first, second), " ".join(place.casefold().split()) or None)
-    # "Satay & Sushi Bar, 4654 Wisconsin Ave" is a listing; with a town after it, only what a
-    # street alone is called is worth looking there for.
-    return None if corner.place and (not corner.sure or geocode.address_part(q)) else corner
+    # "Satay & Sushi Bar, 4654 Wisconsin Ave" is a listing; with a town after it, only a
+    # pair with a street in it is worth looking there for.
+    if corner.place and (not corner.looks or geocode.address_part(q)):
+        return None
+    return corner
 
 
 # The roads of either name in the box, then where one of each meets. The names are matched on
@@ -171,7 +190,9 @@ def _read(corner: Corner, near: tuple[float, float], reach_km: float, ms: int) -
 
 def _pairs(corner: Corner, met: list[tuple], near: tuple[float, float]) -> list[tuple]:
     """Each meeting as (how far its names are from those typed, metres away, names, point), the
-    best first; a quadrant typed on either street must be one of the two's."""
+    best first; a quadrant typed on either street must be one of the two's. A longer name than was
+    typed counts only where both look like streets: "Black and White" is not Black Oak Court."""
+    longer = all(street.looks for street in corner.streets)
     typed = {street.quadrant for street in corner.streets} - {None}
     found = []
     for first, second, lon, lat in met:
@@ -181,6 +202,8 @@ def _pairs(corner: Corner, met: list[tuple], near: tuple[float, float]) -> list[
             street.whole.fullmatch(name) is None
             for street, name in zip(corner.streets, (first, second), strict=True)
         )
+        if loose and not longer:
+            continue
         away = haversine(Point(*near), Point(lon, lat))
         found.append((loose, away, f"{first} & {second}", (lon, lat)))
     return sorted(found)
@@ -192,7 +215,7 @@ def rows(corner: Corner, near: tuple[float, float]) -> list[dict]:
     found: list[tuple] = []
     until = time.monotonic() + TIMEOUT_MS / 1000
     try:
-        for reach in REACH_KM:
+        for reach in REACH_KM if corner.looks else REACH_KM[:1]:
             left = max(1, round((until - time.monotonic()) * 1000))
             found = _pairs(corner, _read(corner, near, reach, left), near)
             if found and not found[0][0]:
@@ -227,10 +250,10 @@ def rows(corner: Corner, near: tuple[float, float]) -> list[dict]:
 _CORNER_KINDS = {"highway", "public_transport", "railway"}
 
 
-def named_place(q: str, corner: Corner, ours: list[dict], found: list[dict]) -> dict | None:
-    """The place of the name search that is really named what was typed, "Barnes & Noble" or
-    "Busboys and Poets": its name whole, or the beginning of it where neither part can only be a
-    street. None for one at the crossing, or named for a corner."""
+def named_place(q: str, corner: Corner, found: list[dict], ours: list[dict]) -> dict | None:
+    """The place of the name search that is really named what was typed: "14th & U", or, where the
+    words may not be streets, with them in its name ("Barnes and N", "Busboys and Poets"). None
+    for one at a crossing of `ours`, or named for a corner."""
     from core.geocode import plain_name
 
     def plain(text: str) -> str:
@@ -241,7 +264,7 @@ def named_place(q: str, corner: Corner, ours: list[dict], found: list[dict]) -> 
         own = plain(row["name"])
         if row["osm_key"] in _CORNER_KINDS or row["osm_value"] == "bicycle_rental":
             continue
-        if own != typed and (corner.sure or not f"{own} ".startswith(f"{typed} ")):
+        if own != typed and (corner.looks > 1 or f" {typed}" not in f" {own}"):
             continue
         here = Point(row["lon"], row["lat"])
         if all(haversine(here, Point(r["lon"], r["lat"])) > AT_CORNER_M for r in ours):

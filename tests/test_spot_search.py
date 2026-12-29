@@ -43,6 +43,8 @@ def roads(segment_schemas):
     cross(live, 3, "7th Street Southeast", "Pennsylvania Avenue Southeast", (-76.996, 38.884))
     cross(live, 5, "7th Street Northwest", "Pennsylvania Avenue Northwest", (-77.022, 38.8935))
     cross(live, 7, "Capital Crescent Trail", "River Road", (-77.104, 38.962))
+    mlk = "Martin Luther King Junior Avenue Southeast"
+    cross(live, 11, mlk, "Howard Road Southeast", (-76.995, 38.864))
     # Closed to bicycles, so only in the other table.
     cross(live, 9, "Suitland Parkway", "4th Street", (-76.99, 38.86), table="offline_barred")
     return live
@@ -68,7 +70,7 @@ NAILS = feature(-77.2, 38.8, name="Nail Shop", type="house", osm_key="shop", osm
             "7th St & Pennsylvania Ave SE",
             "7th Street Southeast & Pennsylvania Avenue Southeast",
         ),
-        # The nearer of the two pairs is Southeast's.
+        # The nearer of the two pairs is Northwest's.
         (
             "7th and Pennsylvania NW",
             "7th Street Northwest & Pennsylvania Avenue Northwest",
@@ -76,6 +78,16 @@ NAILS = feature(-77.2, 38.8, name="Nail Shop", type="house", osm_key="shop", osm
         ("CCT and River Rd", "Capital Crescent Trail & River Road"),
         ("Suitland Pkwy and Fourth St", "Suitland Parkway & 4th Street"),
         ("14th and U, DC", "14th Street Northwest & U Street Northwest"),
+        ("14th and U, Washington, DC 20009", "14th Street Northwest & U Street Northwest"),
+        ("14th and U, 20009", "14th Street Northwest & U Street Northwest"),
+        # Half typed, no place is found, and the crossing near the rider is meant.
+        ("14th and U, Was", "14th Street Northwest & U Street Northwest"),
+        ("7th and Pennsylvania, SE", "7th Street Southeast & Pennsylvania Avenue Southeast"),
+        ("7th and Pennsylvania, SE, DC", "7th Street Southeast & Pennsylvania Avenue Southeast"),
+        (
+            "Martin Luther King Jr. Ave and Howard Rd",
+            "Martin Luther King Junior Avenue Southeast & Howard Road Southeast",
+        ),
     ],
 )
 def test_a_crossing_leads(client, photon, roads, q, first) -> None:  # noqa: F811
@@ -145,7 +157,102 @@ def test_a_crossing_is_looked_for_near_the_point_or_the_town_typed(client, photo
             feature(-77.03, 38.9, name="Washington", type="city", osm_key="place", osm_value="city")
         )
     )
-    assert names(client, "14th and U, Washington", near=far)[0].startswith("14th Street")
+    for q in ("14th and U, Washington", "14th and U, Washington, DC 20009"):
+        assert names(client, q, near=far)[0].startswith("14th Street")
+
+
+@db
+@pytest.mark.parametrize(
+    ("q", "named", "read"),
+    [
+        # A place is named so: no road is read.
+        ("Busboys and Poets", "Busboys and Poets", []),
+        ("Busboys and P", "Busboys and Poets", []),
+        ("Science and Industry", "Museum of Science & Industry", []),
+        ("AT&T", "AT&T", []),
+        ("M&T Bank", "M&T Bank", []),
+        # None is, and the words may be any name: the near roads alone.
+        ("Smith and Jones", "Nail Shop", [6]),
+        ("First Baptist Church and School", "Nail Shop", [6]),
+        ("AT&T", "Nail Shop", [6]),
+        ("M&T Bank", "Nail Shop", [6]),
+        ("C&O m", "Nail Shop", [6]),
+        # A street was typed.
+        ("Wisconsin and M", "Nail Shop", [6, 12]),
+        ("23rd and Q", "Nail Shop", [6, 12]),
+        ("14th and U", "Nail Shop", [6]),
+    ],
+)
+def test_the_roads_are_read_only_as_far_as_the_words_ask(
+    client,
+    photon,  # noqa: F811
+    roads,
+    monkeypatch,
+    q,
+    named,
+    read,
+) -> None:
+    reaches = []
+    real = street_corners._read
+
+    def reading(corner, near, reach_km, ms):
+        reaches.append(reach_km)
+        return real(corner, near, reach_km, ms)
+
+    monkeypatch.setattr(street_corners, "_read", reading)
+    fake = photon(
+        answer(feature(-77.01, 38.9, name=named, type="house", osm_key="shop", osm_value="a"))
+    )
+    assert names(client, q)[-1] == named
+    assert reaches == read
+    asks = [str(call) for call in fake.calls]
+    assert len(asks) == len(set(asks))  # Photon is asked nothing twice
+
+
+@db
+def test_a_longer_street_name_counts_only_after_streets_were_typed(
+    client,
+    photon,  # noqa: F811
+    roads,
+) -> None:
+    photon(answer(NAILS))
+    cross(roads, 20, "Black Oak Court", "White Oak Drive", (-77.01, 38.9))
+    cross(roads, 22, "New Hampshire Avenue Northwest", "U Street Northwest", (-77.02, 38.917))
+    for q in ("Black and White", "New and U", "New & U"):
+        assert names(client, q) == ["Nail Shop"], q
+    # "Q Bridge" is all there is near of Q; the street itself, further off, is better.
+    cross(roads, 24, "14th Street Northwest", "Q Bridge", (-77.032, 38.93))
+    assert names(client, "14th and Q")[0] == "14th Street Northwest & Q Bridge"
+    cross(roads, 26, "14th Street Northwest", "Q Street Northwest", (-77.032, 38.99))
+    exact = ["14th Street Northwest & Q Street Northwest", "Nail Shop"]
+    assert names(client, "14th and Q") == exact
+    # ...and alone, where both are near.
+    cross(roads, 28, "14th Street Northwest", "Q Street Northwest", (-77.032, 38.9))
+    assert names(client, "14th and Q") == exact
+
+
+@db
+def test_a_crossing_is_looked_for_twice_as_far_where_none_is_near(client, photon, roads) -> None:  # noqa: F811
+    photon(answer(NAILS))
+    lon, lat = U14
+    for km, found in ((5, True), (10, True), (14, False)):
+        rows = names(client, "14th and U", near={"lat": str(lat + km / 111.32), "lon": str(lon)})
+        assert (rows[0] != "Nail Shop") is found, km
+
+
+@db
+def test_a_divided_road_crosses_once_and_four_crossings_are_listed(client, photon, roads) -> None:  # noqa: F811
+    photon(answer(NAILS))
+    both = "Elm Street & Oak Avenue"
+    # Two sides 55 m apart, then one 330 m on.
+    way(roads, 30, "Elm Street", (-77.0, 38.89), (-77.0, 38.95))
+    for number, lat in ((31, 38.91), (32, 38.9105), (33, 38.9135)):
+        way(roads, number, "Oak Avenue", (-77.004, lat), (-76.996, lat))
+    assert names(client, "Elm St and Oak Ave", limit=10) == [both, both, "Nail Shop"]
+    for number, lat in ((34, 38.92), (35, 38.925), (36, 38.93)):
+        way(roads, number, "Oak Avenue", (-77.004, lat), (-76.996, lat))
+    body = get(client, SEARCH, q="Elm St and Oak Ave", **NOMA, limit=10).json()["results"]
+    assert [row["lat"] for row in body] == [38.91, 38.9135, 38.92, 38.925, 38.8]  # nearest first
 
 
 @db
@@ -201,6 +308,12 @@ def test_a_trail_mile(q, name, at) -> None:
     assert row["name"].startswith(name)
     assert row["osm_value"] == "trail_mile"
     assert (row["lon"], row["lat"]) == pytest.approx(at, abs=0.05)
+
+
+def test_one_trail_under_two_names_has_one_mile() -> None:
+    """The C&O is the Canal Trail and the Canal Towpath, and mile 14 of either is one place."""
+    assert len([n for n in trail_places._names() if trail_places.is_short_for("C&O", n)]) == 2
+    assert len(trail_places.mile_rows("C&O mile 14", (-77.0, 38.91))) == 1
 
 
 @pytest.mark.parametrize(
@@ -265,3 +378,29 @@ def test_a_trail_at_a_town_is_its_nearest_point(client, photon, segment_schemas)
         assert (row["lon"], row["lat"]) == pytest.approx((-77.1, 38.9847), abs=1e-4)
     # No such trail there.
     assert names(client, "Sligo Creek Trail at Bethesda") == ["Bethesda"]
+
+
+@db
+def test_a_trail_at_any_place_but_a_street(client, photon, segment_schemas) -> None:  # noqa: F811
+    live, _ = segment_schemas
+    cross(live, 1, "Capital Crescent Trail", "River Road", (-77.104, 38.962))
+    falls = feature(
+        -77.1, 38.96, name="Little Falls", type="house", osm_key="waterway", osm_value="waterfall"
+    )
+    photon(answer(falls))
+    assert names(client, "CCT at Little Falls")[0] == "Capital Crescent Trail at Little Falls"
+    road = {"name": "River Road", "osm_key": "highway", "osm_value": "primary"}
+    photon(answer(feature(-77.11, 38.97, type="street", **road)))
+    assert names(client, "CCT at River Road")[0] == "Capital Crescent Trail & River Road"
+
+
+@db
+def test_a_trail_too_far_from_the_town_is_not_at_it(client, photon, segment_schemas) -> None:  # noqa: F811
+    live, _ = segment_schemas
+    photon(answer(BETHESDA))
+    # 4.5 km north and 4.5 km west: 6.4 km off, in the corner of the box read.
+    lon, lat = -77.0947 - 0.052, 38.9847 + 0.0404
+    way(live, 1, "Capital Crescent Trail", (lon, lat), (lon - 0.01, lat + 0.01))
+    assert names(client, "CCT at Bethesda") == ["Bethesda"]
+    way(live, 2, "Capital Crescent Trail", (-77.0947, lat), (-77.0947, lat + 0.01))
+    assert names(client, "CCT at Bethesda")[0] == "Capital Crescent Trail at Bethesda"

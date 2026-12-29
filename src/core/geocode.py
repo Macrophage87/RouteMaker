@@ -447,8 +447,7 @@ def _by_name(q: str, *, lat: float | None, lon: float | None, limit: int, lang: 
         return _spot(place, lat=lat, lon=lon, lang=lang)
 
     near = (lon, lat) if lat is not None and lon is not None else None
-    ours = spot_search.answer(q, near, named=named, spot=spot)
-    return (named(q) if ours is None else ours)[:limit]
+    return spot_search.answer(q, near, named=named, spot=spot)[:limit]
 
 
 def _by_kind(

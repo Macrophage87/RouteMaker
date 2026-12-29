@@ -2769,22 +2769,31 @@ when it finds none the answer is the name search's, unchanged. Its rows have no 
 
 - **Crossings** (`core/street_corners.py`): "14th and U", "6th/C", two names joined by and, at, &,
   @ or /. The streets are looked up in `offline_way` and `offline_barred` by those tables' geometry
-  indexes, within 6 km (4 mi) of the bias point (or the town after a comma), then 16 km (10 mi);
-  the names are matched on the ways read. A quadrant on either street counts for both. Both reads
-  share 800 ms; slower, or failing, it is a name search. A place whose name was typed ("Barnes and
-  Noble") is a name search too, unless a number, a letter or a street word says it is a corner.
-- **Speed**, 2026-12-29: on BBBike's Washington extract (155,402 ways) 24 ms within 6 km and 80 ms
-  within 16 km; with the same roads scattered through 5.4 million ways, 130 and 600 ms. Not
-  measured on beta.
+  indexes, near the bias point, or the town after a comma where one is found (a ZIP is dropped, and
+  "14th and U, NW" is a quadrant). A quadrant on either street counts for both. A longer name than
+  was typed counts only where both parts look like streets ("Black and White" is not Black Oak
+  Court).
+- **When the roads are read.** A number or a street's type says a street was typed: the roads
+  within 6 km (4 mi) are read first, and those within 12 km (7 mi) where nothing was found. Anything
+  else is the name search first: where a place has the words in its name ("Busboys and P", "AT&T")
+  that is the answer and no road is read, else the 6 km are, and the 12 km only where a part is a
+  letter alone ("Wisconsin and M"). All reads of a search share 600 ms; slower, or failing, it is a
+  name search.
+- **Speed**, 2026-12-29, medians of whole searches from NoMa. On BBBike's Washington extract
+  (155,402 ways): "14th and U" 33 ms; names cost what the name search does ("Busboys and Poets" 8 ms,
+  "AT&T" 10) unless no place has the words ("Smith and Jones" 73 ms, 45 of them the name search).
+  With the same roads scattered through 5.4 million ways: "14th and U" 140 ms, "Busboys and Poets"
+  8, "Smith and Jones" 170, and "Barnes and N", which reads both, 590 to 710. Not measured on beta.
 - **Trail miles** (`core/trail_places.py`): "C&O mile 14", "mile 7 Capital Crescent Trail". The
   post in `trail-miles.json`, else the place on its line (`park_alerts.trail_lines`). A mile past
   the end, or of a trail with two sections numbered alike (the WB&A), is a name search.
 - **A trail at a town**: "Capital Crescent Trail at Bethesda" is the trail's nearest point within
-  5 km (3 mi) of the town or station.
+  5 km (3 mi) of the town, station or other place so named. A street so named is a crossing.
 - A trail's short name (C&O, W&OD, CCT, MBT) is its own name's initials; there is no list.
 
 **The order in the box** (`nearestFirst`): the server's first place stays first, unless it is a
-business, whose nearest branch leads. On 72 live answers saved 2026-12-29 that was right first for
+business, whose nearest branch leads, or a street nobody asked for ahead of a place whose name is,
+or ends with, what was typed ("Air and Space Museum" is not its Parkway). On 72 live answers saved 2026-12-29 that was right first for
 45, against 38 before; on 58 well-known names, 54 both ways.
 
 **Routing hunt 4, G4-1: a town crowded out by its own name.** With the bias's

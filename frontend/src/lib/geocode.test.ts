@@ -984,6 +984,35 @@ test("the server's first place stays first, but the nearest branch of a business
   assert.deepEqual(nearestFirst([far, branch], NOMA, "CVS"), [branch, far]);
 });
 
+// The server's rows on the trial index, 2026-12-29: a street stood first and stayed there.
+test("a street nobody asked for is behind the place with the name typed", () => {
+  const street = (name: string, lon: number, lat: number) => at(name, "", lon, lat, { kind: "street", osm_key: "highway", osm_value: "tertiary" });
+  const first = (rows: Place[], from: LonLat, query: string) => nearestFirst(rows, from, query)[0].name;
+  const NOMA: LonLat = [-77.0, 38.91];
+  const VIENNA: LonLat = [-77.265, 38.901];
+  const COLUMBIA: LonLat = [-76.861, 39.2037];
+  const park = at("Tenley Circle", "", -77.078943, 38.946187, { osm_key: "leisure", osm_value: "park" });
+  const circle = street("Tenley Circle Northwest", -77.079004, 38.945997);
+  assert.equal(first([circle, park], NOMA, "Tenley Circle"), "Tenley Circle");
+  assert.equal(first([circle, park], NOMA, "Tenley Circle NW"), "Tenley Circle Northwest");
+  // A bus stop named for the corner, nearer Vienna, comes before the landing in the server's order.
+  const landing = [
+    street("Ferry Landing Road", -77.109244, 38.704175),
+    at("Mt Vernon Hwy at Ferry Landing Rd", "", -77.117694, 38.707568, { osm_key: "highway", osm_value: "bus_stop" }),
+    at("Mt Vernon Ferry Landing", "", -77.088243, 38.705018, { osm_key: "amenity", osm_value: "ferry_terminal" }),
+  ];
+  for (const from of [NOMA, VIENNA]) assert.equal(first(landing, from, "Mt Vernon Ferry Landing"), "Mt Vernon Ferry Landing");
+  const parkway = street("Air and Space Museum Parkway", -77.42263, 38.919814);
+  const museum = at("National Air and Space Museum", "", -77.019815, 38.888135, { osm_key: "tourism", osm_value: "museum" });
+  // From Vienna the Parkway is the nearer.
+  for (const from of [COLUMBIA, VIENNA]) {
+    assert.equal(first([parkway, museum], from, "Air and Space Museum"), "National Air and Space Museum");
+    assert.equal(first([parkway, museum], from, "Air and Space Museum Pkwy"), "Air and Space Museum Parkway");
+  }
+  // With no place of the name, the server's street stays.
+  assert.equal(first([parkway, park], VIENNA, "Air and Space"), "Air and Space Museum Parkway");
+});
+
 // The site's own answers for public places, in its order (GET /api/geocode, searched from downtown Washington,
 // 2026-12-24): [name, OSM key, value, lon, lat].
 const ANSWERS: Record<string, [string, string, string, number, number][]> = {

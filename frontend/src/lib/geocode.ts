@@ -236,6 +236,11 @@ export function nameFit(place: Kinded, query: string): "asked" | "equal" | "comp
   return equal ? "equal" : completes ? "completes" : null;
 }
 
+/** Whether a longer name ends with the name typed: "National Air and Space Museum" for "Air and Space Museum". */
+function endsWithTyped(place: Kinded, query: string): boolean {
+  return typedNames(query).some((typed) => typed.length > 0 && nameWords(place.name).slice(-typed.length).join(" ") === typed.join(" "));
+}
+
 /** A business, by its OSM tag: shops, offices, and the amenities, hotels and gyms with branches. Not a market, a theater or a school, each a place of its own. */
 const BUSINESS = /^(shop|office|craft)=|=(restaurant|fast_food|cafe|bar|pub|pharmacy|clinic|bank|fuel|post_office|atm|ice_cream|cinema|car_rental|dentist|doctors|hotel|motel|fitness_centre)$/;
 
@@ -249,8 +254,9 @@ function sortOfPlace(place: Place): string {
  * The nearest of the kind of place asked for lead (`of_kind`), nearest the start first, or as the server has them where
  * the words say where to look ("coffee in Bethesda"). The rest, or all of a search for a name:
  *
- * The server's first stays first unless it is a business, whose nearest branch leads ("National Airport" is the airport,
- * not the hotel named for it across the road). The others, or all, best first with the route's start known (P2: a rider
+ * The server's first stays first ("National Airport" is the airport, not the hotel named for it across the road), unless
+ * it is a business, whose nearest branch leads, or a street nobody asked for ahead of a place with the name typed
+ * ("Tenley Circle" is the park, "Air and Space Museum" the museum, not its Parkway). The others, or all, best first with the route's start known (P2: a rider
  * who searched "grocery" was offered a store 66 minutes away first):
  * 1. the street or station the words ask for, then the places named just what was typed, then those the words begin
  *    (`nameFit`): "Union Station" is the station, not the nearer Union Station Drive (the trial rides, 2026-12-24);
@@ -269,15 +275,16 @@ export function nearestFirst(places: readonly Place[], start: LonLat | null | un
   if (!start || own || hasStreetAddress(query)) return [...places];
   const spot = namesSpot(query);
   const fits = places.map((place) => nameFit(place, query));
-  const fitting = places.some((place, i) => fits[i] !== null && !isStreet(place));
-  const leads = fits[places.findIndex((place) => !isStreet(place))] != null;
+  const fitting = places.some((place, i) => !isStreet(place) && (fits[i] !== null || endsWithTyped(place, query)));
+  // A bus stop named for the corner does not say the words mean something else.
+  const leads = fits[places.findIndex((place) => !isStreet(place) && place.osm_value !== "bus_stop")] != null;
   const sorts = places.map(sortOfPlace);
   const ranked = places.map((place, i) => {
     const fit = fits[i];
     const street = isStreet(place);
     let rank = 6;
     if (place.of_kind) return { place, i, rank: -1, sort: 0, m: spot ? 0 : haversineM(start, [place.lon, place.lat]) };
-    if (i === 0 && sorts[0] !== "business") rank = -1;
+    if (i === 0 && sorts[0] !== "business" && !(street && fit !== "asked" && fitting)) rank = -1;
     else if (fit === "asked") rank = 0;
     else if (fit === "equal" && street) rank = 2;
     else if (fit !== null && !street && leads && sorts[i] !== "business") rank = fit === "equal" ? 1 : 3;
