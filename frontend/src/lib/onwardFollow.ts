@@ -7,14 +7,14 @@ import { haversineM, type LonLat } from "./geo.ts";
 import { t } from "./i18n.ts";
 import { ARRIVED_SAID, inSentence, offThreshold, OFF_SURE_M, POOR_FIX_M, snap, type RideEvent, type RideFix, type Verbosity } from "./navigate.ts";
 import { onBoardWhere, takeBikeOffRack, AT_STOP_M, ROUGH_FIX_M, STALE_MS, type OnBoardLeg } from "./onBoard.ts";
-import { aheadOnLeg, beyondLeg, offLeg, onBoardStart, pastBoarding, onBoardStep } from "./onBoardStep.ts";
+import { aheadOnLeg, beyondLeg, clearOffM, offLeg, onBoardStart, pastBoarding, onBoardStep, TRAIN_MS } from "./onBoardStep.ts";
 import { clearOfTrack, OFF_BUS_MS, OFF_TRAIN_START, offStep, PAST_STOP_SPEED_MS, SPEED_OVER_MS, TRAIN_SPEED_MS } from "./offTrain.ts";
 import { CARRIED_SPEED_MS } from "./stationQuiet.ts";
 import { nextWalkTurn, walkAhead, walkStart, walkStep, walkTurnLine } from "./walkCues.ts";
 import { formatDistance, spokenDistance } from "./format.ts";
 import { arrivalClock } from "./arrival.ts";
 import { walkToText } from "./rideTrip.ts";
-import { STATION_QUIET_M, WALK_DONE_M, type MissedStop, type OnwardPart, type OnwardState } from "./onward.ts";
+import { STATION_QUIET_M, WALK_DONE_M, type MissedStop, type OnwardPart, type OnwardState, type Stray } from "./onward.ts";
 
 /**
  * ...or this near its end as the crow flies, for a walker off its line (a door set back) or on a fix too rough to place
@@ -117,6 +117,28 @@ function missedStop(parts: readonly OnwardPart[], state: OnwardState, fix: RideF
   return { index, name: stop.name, past };
 }
 
+/**
+ * On another line's train by rough fixes alone (Wi-Fi in the stations): one whose whole circle is off the ride's track, where
+ * a train could be by then, and a second farther from the track by more than both may be out. A wrong hotspot is not
+ * where a train could be, or the next fix is no farther on; any fix back on the ride begins again.
+ */
+function strayStep(parts: readonly OnwardPart[], state: OnwardState, fix: RideFix): { stray?: Stray; missed: MissedStop | null } {
+  const part = parts[state.index];
+  if (part?.kind !== "transit" || !part.leg.track || part.leg.bus || part.leg.ferry) return { missed: null };
+  const here = { point: fix.point, accuracyM: Math.max(0, fix.accuracyM), at: fix.at };
+  const offM = here.accuracyM > POOR_FIX_M ? clearOffM(part.leg, fix.point, here.accuracyM) : null;
+  const on = state.stray?.on ?? { point: part.leg.stops[0].point, accuracyM: 0, at: state.since };
+  const by = (from: typeof here) => haversineM(from.point, here.point) <= (TRAIN_MS * Math.max(0, here.at - from.at)) / 1000;
+  if (offM === null) return { stray: { on: here.accuracyM <= POOR_FIX_M || by(on) ? here : on }, missed: null };
+  const off = state.stray?.off;
+  // The last stop fixes had them at, not one the clock alone moved them on to: the last the two lines share.
+  const board = state.board;
+  const at = board?.boardedAt == null ? 0 : (board.guessed?.at ?? board.at);
+  if (!off) return { stray: { on, off: { ...here, offM, name: part.leg.stops[at].name, far: !by(on) } }, missed: null };
+  const farther = !off.far && offM - off.offM > off.accuracyM + here.accuracyM && by(off);
+  return { stray: farther ? { ...state.stray!, told: true } : state.stray, missed: farther ? { index: state.index, name: off.name, past: true } : null };
+}
+
 /** The speed from one good fix to another SPEED_OVER_MS or more on, less what the two may be out by; held till the next such. None over a gap longer than STALE_MS: part of it was the train. */
 function paceStep(was: OnwardState["pace"], { point, accuracyM, at }: RideFix): OnwardState["pace"] {
   if (accuracyM > POOR_FIX_M || (was && at - was.at < SPEED_OVER_MS)) return was;
@@ -157,10 +179,14 @@ export function onwardStep(
   const next = { ...out.state, missedSaid: state.missedSaid, clearSince: out.state.index === state.index ? clearSince(parts, state, now, fix) : null, pace: fix ? paceStep(state.pace, fix) : state.pace };
   if (!fix || fix.accuracyM > ROUGH_FIX_M || next.index !== state.index) return { ...out, state: next };
   // At a later stop at a rider's pace is no stop missed (`goneOn`).
-  const missed = next.clearSince !== null && laterStop(parts, next, fix) ? null : missedStop(parts, next, { ...fix, speedMs: fix.speedMs ?? next.pace?.ms ?? null }, wentBy);
+  const { stray, missed: strayed } = strayStep(parts, next, fix);
+  const missed = strayed ?? (next.clearSince !== null && laterStop(parts, next, fix) ? null : missedStop(parts, next, { ...fix, speedMs: fix.speedMs ?? next.pace?.ms ?? null }, wentBy));
+  // Told of by such fixes, one back on the ride takes it back.
+  const back = !!state.stray?.told && !!stray && !stray.off;
+  next.stray = stray;
   // A rough fix that says nothing of it takes nothing back, but for one at the stop itself.
-  if (!missed && fix.accuracyM > POOR_FIX_M && !(state.missed && atMissed(parts, state.missed, fix))) return { ...out, state: next };
-  next.missedSince = missed ? (state.missedSince ?? now) : null;
+  if (!missed && !back && fix.accuracyM > POOR_FIX_M && !(state.missed && atMissed(parts, state.missed, fix))) return { ...out, state: next };
+  next.missedSince = missed ? (state.missedSince ?? (strayed ? stray!.off!.at : now)) : null;
   next.missed = missed;
   if (!missed || now - next.missedSince! < MISSED_MS) return { ...out, state: next };
   if (missedNow(next)) return { ...out, state: next };
@@ -326,7 +352,9 @@ function followPart(
   const getOff = out.said.length === 0 ? null : out.state.guessed ? "timetable" : "here";
   // By the timetable, and the clock stood still meanwhile (the phone locked): the wait for the next one began as it got in.
   const inAt = following && out.state.guessed && out.state.boardedAt !== null ? out.state.boardedAt + part.leg.stops[part.leg.stops.length - 1].after_s * 1000 : now;
-  return { state: { ...begin(parts, state.index + 1, Math.min(now, inAt)), getOff, getOffAt: now }, events: [], said: [...out.said, ...begins] };
+  const then = begin(parts, state.index + 1, Math.min(now, inAt));
+  if (then.board && out.state.guessed && !out.state.live) then.board.unsure = true;
+  return { state: { ...then, getOff, getOffAt: now }, events: [], said: [...out.said, ...begins] };
 }
 
 /**

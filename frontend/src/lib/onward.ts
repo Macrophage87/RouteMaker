@@ -87,6 +87,13 @@ export interface MissedStop {
   past: boolean;
 }
 
+/** The last fix on the ride followed, and the first after it whose whole circle is off it; `far`: no train goes there in that time; `told`: a stop missed by them. */
+export interface Stray {
+  on: { point: LonLat; accuracyM: number; at: number };
+  off?: { point: LonLat; accuracyM: number; at: number; offM: number; name: string; far: boolean };
+  told?: boolean;
+}
+
 export interface OnwardState {
   /** The part followed now, by its place; past the last, all done. */
   index: number;
@@ -110,6 +117,8 @@ export interface OnwardState {
   getOff?: "here" | "timetable" | null;
   /** When it was; later while the train is seen still moving. */
   getOffAt?: number;
+  /** The rough fixes on a train: the last on its ride, and the first since that is not (onwardFollow.ts `strayStep`). */
+  stray?: Stray;
   /** After a bus, whether its fixes are a rider's, off it (lib/offTrain.ts). */
   off?: OffTrain;
 }

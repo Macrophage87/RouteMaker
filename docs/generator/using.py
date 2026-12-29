@@ -809,7 +809,9 @@ stop otherwise, as for a bus, with a dot at each stop ahead and a larger filled 
 the bike ride, as on walk, Metro, then Bikeshare, are followed the same way; at the dock it says to take a
 classic bike or an e-bike, as planned. While you wait for it or
 ride it, no "GPS is weak" notes are given. With no location for
-a while, underground, it follows the timetable and says so. If you seem to have missed
+a while, underground, it goes by the live next trains at your station (it takes you to be on the first one after you have
+had time to reach the platform) and, where the phone has a signal in the tunnel, at your stop too; else by the timetable,
+and it says so. If you seem to have missed
 your stop, it says so once and what you can do. Off the train with your own bike, it
 says the way out, by the elevator, and about how long that takes. On Walk the button reads Start walk, and on Run, Start run.
 A Bikeshare + transit option that takes no bike (a walk, the train, a walk) is followed as Walk + transit is, and its

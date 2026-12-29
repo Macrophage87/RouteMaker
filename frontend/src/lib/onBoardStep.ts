@@ -133,6 +133,18 @@ export function offLeg(leg: OnBoardLeg, point: LonLat, outByM = 0): boolean {
   return !found || found.offM > Math.max(OFF_LINE_M, hop / 2) + outByM;
 }
 
+/**
+ * How far a rough fix is from a train's track, its whole circle clear of it; null for one that may be on it (byFix's own
+ * limits), or past the track's end. A track drawn with long straight pieces may be out by half the piece.
+ */
+export function clearOffM(leg: OnBoardLeg, point: LonLat, accuracyM: number): number | null {
+  const line = trackLine(leg.track!);
+  const found = snap(line, point);
+  if (!found || beyondLeg(leg, point)) return null;
+  const i = line.along.findIndex((m) => m >= found.alongM && m > 0);
+  return found.offM > Math.max(OFF_LINE_M, 2 * accuracyM, (line.along[i] - line.along[i - 1]) / 2) ? found.offM : null;
+}
+
 /** Whether a place off the ride is beyond the stop to get off (the end of the line is its nearest point), not short of it. */
 export function beyondLeg(leg: OnBoardLeg, point: LonLat): boolean {
   const line = lineOf(leg);
@@ -179,6 +191,23 @@ function byClock(leg: OnBoardLeg, boardedAt: number, now: number): { at: number;
 function plannedDeparture(leg: OnBoardLeg, since: number): number {
   const timed = leg.departs && !leg.everyMin ? wallClockAt(leg.departs, stationNow(since)) : null;
   return timed !== null && phoneTime(timed) >= since ? phoneTime(timed) : since + leg.waitS * 1000;
+}
+
+/**
+ * Into the station: on the platform after this much of the plan's time for it, which allows for the elevator. Rather soon than
+ * late: a train too early has the rider look up a stop too soon, one too late carries them past.
+ */
+const ENTER_SHARE = 0.5;
+/** From one train to the platform of the next: as the plan has it (core.transit TRANSFER_S). */
+const CHANGE_S = 60;
+
+/** The live train a rider with no fix is taken to board: the first still there once they are on the platform, or later than the last fix at the stop. */
+function liveTrain(leg: OnBoardLeg, state: OnBoardState): { line: string; leaves: number } | null {
+  if (state.unsure && state.fixAt === null) return null;
+  const down = state.unsure ? 0 : state.since + (leg.enterS ? leg.enterS * ENTER_SHARE : CHANGE_S) * 1000;
+  const from = Math.max(down, state.fixAt ?? 0, state.awayAt ?? 0);
+  const train = state.trains?.find(({ at }) => at + DWELL_S * 1000 >= from);
+  return train ? { line: train.line, leaves: train.at + DWELL_S * 1000 } : null;
 }
 
 /** The timetable's seconds from the boarding stop to a place along the line, in even running between two stops. */
@@ -239,7 +268,7 @@ export function onBoardStep(leg: OnBoardLeg, state: OnBoardState, now: number, f
         next.saidNext = false;
         next.warm = known >= last - 1;
       }
-      if (waiting) next.seen = undefined;
+      if (waiting) next.seen = next.live = undefined;
       next.boardedAt = waiting ? null : now - secondsAt(leg, Math.max(placed.alongM, state.seen?.alongM ?? 0)) * 1000;
     }
     if (agreed && (!next.late || state.late)) next.guessed = null;
@@ -259,8 +288,12 @@ export function onBoardStep(leg: OnBoardLeg, state: OnBoardState, now: number, f
   } else if (now - Math.max(next.fixAt ?? next.since, next.awayAt ?? 0, next.boardedAt === null ? (next.resumedAt ?? 0) : 0) >= STALE_MS) {
     // No fix that places the rider for a while (underground with no Wi-Fi): the timetable, from the boarding seen,
     // else from the planned wait at the stop, or the last fix there if later (a train missed).
-    const planned = plannedDeparture(leg, next.since);
-    if (next.boardedAt === null && now - planned >= STALE_MS) next.boardedAt = Math.max(planned, next.fixAt ?? 0, next.awayAt ?? 0);
+    const live = next.boardedAt === null ? liveTrain(leg, next) : null;
+    const planned = live?.leaves ?? plannedDeparture(leg, next.since);
+    if (next.boardedAt === null && now - planned >= STALE_MS) {
+      next.boardedAt = Math.max(planned, next.fixAt ?? 0, next.awayAt ?? 0);
+      if (live) next.live = live.line;
+    }
     if (next.boardedAt !== null) {
       const from = { at: state.at, left: state.left ?? -1, boarded: state.boardedAt !== null };
       const clock = byClock(leg, next.boardedAt, now);
@@ -290,7 +323,7 @@ export function onBoardStep(leg: OnBoardLeg, state: OnBoardState, now: number, f
   if (next.boardedAt !== null && (next.left ?? -1) >= last - 1 && !next.saidNext && next.at < last) {
     next.saidNext = true;
     const change = leg.change ? { line: leg.change } : null;
-    if (estimated) said.push(t("Next stop should be {name}, by the timetable. Get off there.", { name: off }));
+    if (estimated) said.push(next.live ? t("Next stop should be {name}. Get off there.", { name: off }) : t("Next stop should be {name}, by the timetable. Get off there.", { name: off }));
     else if (change && !leg.bus) said.push(t("Next stop: {name}. Change to the {line} there.", { name: off, ...change }));
     else said.push(leg.bus ? t("Next stop: {name}. Press the stop button to get off there.", { name: off }) : t("Next stop: {name}. Get off there.", { name: off }));
     // Off a bus, or by the timetable alone: the change after that line.
@@ -303,7 +336,7 @@ export function onBoardStep(leg: OnBoardLeg, state: OnBoardState, now: number, f
       next.saidOff = true;
       // By the timetable, and the clock stood still meanwhile (the page hidden or closed): long past, it is not said.
       const late = estimated && now - (next.boardedAt + leg.stops[last].after_s * 1000) > 2 * STALE_MS;
-      if (!late) said.push(estimated ? t("{name} should be about now, by the timetable. Get off there.", { name: off }) : t("Get off here: {name}.", { name: off }));
+      if (!late) said.push(estimated ? (next.live ? t("{name} should be about now. Get off there.", { name: off }) : t("{name} should be about now, by the timetable. Get off there.", { name: off })) : t("Get off here: {name}.", { name: off }));
       if (!late && leg.rack) said.push(t("Take your bike off the rack."));
     }
   }

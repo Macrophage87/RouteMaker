@@ -1941,6 +1941,8 @@ export const CATALOG: Readonly<Record<string, string>> = {
   "Next stop: {name}. Press the stop button to get off there.": "ቀጣዩ ማቆሚያ፦ {name}። እዚያ ለመውረድ የማቆሚያ ቁልፉን ይጫኑ።",
   "{name} should be about now, by the timetable. Get off there.": "በጊዜ ሰሌዳው መሠረት {name} አሁን አካባቢ መሆን አለበት። እዚያ ይውረዱ።",
   "Next stop should be {name}, by the timetable. Get off there.": "በጊዜ ሰሌዳው መሠረት ቀጣዩ ማቆሚያ {name} መሆን አለበት። እዚያ ይውረዱ።",
+  "{name} should be about now. Get off there.": "{name} አሁን አካባቢ መሆን አለበት። እዚያ ይውረዱ።",
+  "Next stop should be {name}. Get off there.": "ቀጣዩ ማቆሚያ {name} መሆን አለበት። እዚያ ይውረዱ።",
   "Stops ahead": "ከፊት ያሉ ማቆሚያዎች",
   "get off": "ይውረዱ",
   "next": "ቀጣይ",
