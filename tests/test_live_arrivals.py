@@ -364,7 +364,9 @@ def test_swiftlys_times_come_with_the_rider_terms_its_license_asks_for() -> None
         assert "Swiftly" in config.credit, config.system
         page, _, section = config.rider_terms.partition("#")
         html = (REPO / "frontend" / "public" / page.lstrip("/")).read_text()
-        assert f'id="{section}"' in html, config.system
+        found = re.search(rf'<h2 id="{section}">.*?(?=<h2)', html, re.S)
+        # In view, not folded behind "More".
+        assert found and "<details" not in found[0], config.system
 
 
 def test_an_arrival_carries_its_feeds_rider_terms_and_others_none(schedule) -> None:

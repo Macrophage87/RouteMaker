@@ -2,7 +2,7 @@
 """
 
 import sources
-from common import VERSION, next_map, page
+from common import OPEN, VERSION, next_map, page
 from figures import acknowledgements as fig
 
 INTRO = f"""
@@ -237,15 +237,17 @@ SOFTWARE = """<h2 id="software">Open source software</h2>
 
 """
 
-SWIFTLY = """<h2 id="swiftly">Terms for Swiftly's live times</h2>
+SWIFTLY = f"""<h2 id="swiftly">Terms for Swiftly's live times</h2>{OPEN}
 <p>Live times for Baltimore's Light RailLink, Metro SubwayLink, LocalLink and Commuter Bus, and for RTA Central
 Maryland, come from Swiftly, Inc. By using them you agree to these terms:</p><ul>
 <li>Use them only in RouteMaker, for your own trips, and lawfully.</li>
-<li>Don't sell, share, copy, scrape, change or reverse-engineer them, charge for them, remove their notices, use them
-to compete with Swiftly, or disrupt its service.</li>
-<li>They come "as is", with no warranty, and may be wrong or late.</li>
-<li>As far as the law allows, Swiftly, its licensors and RouteMaker are not liable for wrong data or indirect losses,
-nor for more than $500 in all.</li>
+<li>Don't sell, lease, share, transfer, sublicense, copy, download, scrape, translate, change or reverse-engineer them,
+charge for them, remove their notices, combine them with Swiftly data from elsewhere, use them to compete with Swiftly,
+or disrupt its service.</li>
+<li>They come "as is" and may be wrong or late. There is no warranty of any kind, including of merchantability, fitness
+for a particular purpose or non-infringement.</li>
+<li>As far as the law allows, Swiftly, its licensors and RouteMaker are not liable for wrong or lost data, the cost of
+a substitute, indirect losses such as lost profits, or anything beyond their control, nor for more than $500 in all.</li>
 </ul>
 
 """

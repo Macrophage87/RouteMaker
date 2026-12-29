@@ -40,8 +40,8 @@ test("the road panel's nearby station says its lines now, as its card does", asy
 test("the panel links the terms its live times come with, as the card does", async () => {
   const arrivals = [{ system: "Light RailLink", mode: "light-rail", line: "Light RailLink", toward: "Hunt Valley", minutes: [4], times: [], credit: "Data: MDOT MTA, Swiftly", rider_terms: "/about/acknowledgements.html#swiftly" }];
   const { screen } = await panel({ metro: true, marc: true }, null, arrivals);
-  assert.match(spokenText(screen.get("list", "Trains")), /Swiftly\. By using these live times you agree to the terms/);
-  assert.equal(screen.get("link", "terms").getAttribute("href"), "/about/acknowledgements.html#swiftly");
+  assert.match(spokenText(screen.get("list", "Trains")), /Data: MDOT MTA, Swiftly/);
+  assert.equal(screen.get("link", "Using these times means you agree to Swiftly's terms.").getAttribute("href"), "/about/acknowledgements.html#swiftly");
 });
 
 test("the panel says a station's times are loading until they come, and not where a card has just fetched them", async () => {

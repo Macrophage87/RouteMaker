@@ -18,6 +18,7 @@
  * transitMarks.ts's, aria-hidden: a screen reader hears the words instead ("Red Line every 8
  * minutes, scheduled"). Where the server has no timetable, or does not answer, the card has no times.
  */
+import { t } from "./i18n.ts";
 import type { LiveArrival, StationLineTime, StationLive, StationTimes } from "./api.ts";
 import type { LonLat } from "./geo.ts";
 import type { RailVisibility } from "./railStations.ts";
@@ -57,12 +58,14 @@ export interface TimesRow {
   spoken: string;
   /** A line's colour (the feed's, as the API gives it): a chip before `shown`, as Metro's line has its 🔴. */
   color?: string;
-  /** Our page of terms, linked after the words (`TERMS_WORD`). */
+  /** Our page of terms, which the whole row links to. */
   terms?: string;
 }
 
-/** The link that ends a credit whose live times come with terms. */
-export const TERMS_WORD = "terms";
+/** The link under live times that come with terms (Swiftly's, the only ones). */
+export function termsSaid(): string {
+  return t("Using these times means you agree to Swiftly's terms.");
+}
 
 /** The terms page opens in this tab: the plan is kept for its links back to the map, as for the other help pages. */
 export function keepPlanForTerms(event: Parameters<typeof isPlainClick>[0]): void {
@@ -285,13 +288,13 @@ export function stationCardRows(times: StationTimes | null | undefined, visibili
   // Each timetable's credit once, as a plan says it (an agency's terms can ask for its words: Fairfax Connector's
   // "Visit fairfaxconnector.com for more information"); Metro's card credits WMATA with its live values instead.
   // A system all of whose lines are live is credited by its feed alone.
-  const credits = new Map<string, string | undefined>();
-  for (const a of arrivals) if (a.credit) credits.set(a.credit, a.rider_terms ?? undefined);
-  for (const l of scheduled) if (l.system !== "Metro" && l.credit && !credits.has(l.credit)) credits.set(l.credit, undefined);
-  const creditRows = [...credits].map(([credit, terms]) => {
-    const said = terms ? `${credit}. By using these live times you agree to the` : credit;
-    return { key: `credit|${credit}`, shown: said, spoken: said, terms };
-  });
+  const credits = new Set([
+    ...arrivals.map((a) => a.credit).filter(Boolean),
+    ...scheduled.filter((l) => l.system !== "Metro" && l.credit).map((l) => l.credit as string),
+  ]);
+  const creditRows: TimesRow[] = [...credits].map((c) => ({ key: `credit|${c}`, shown: c, spoken: c }));
+  const terms = arrivals.find((a) => a.rider_terms)?.rider_terms;
+  if (terms) creditRows.push({ key: "credit-terms", shown: termsSaid(), spoken: termsSaid(), terms });
   return [...liveRows(live), ...arrivalRows(arrivals), ...stationTimeRows(scheduled), ...creditRows].sort((a, b) => rowOrder(a) - rowOrder(b));
 }
 
@@ -396,6 +399,14 @@ export function fillTimes(list: HTMLElement, rows: readonly TimesRow[]): void {
       const item = document.createElement("li");
       // A credit (WMATA's live one, an agency's timetable credit) in small text, last.
       if (row.key.startsWith("credit")) item.className = "station-credit";
+      if (row.terms) {
+        const link = document.createElement("a");
+        link.href = row.terms;
+        link.textContent = row.shown;
+        link.addEventListener("click", keepPlanForTerms);
+        item.append(link);
+        return item;
+      }
       const shown = document.createElement("span");
       shown.setAttribute("aria-hidden", "true");
       shown.textContent = row.shown;
@@ -410,13 +421,6 @@ export function fillTimes(list: HTMLElement, rows: readonly TimesRow[]): void {
       spoken.className = "visually-hidden";
       spoken.textContent = row.spoken;
       item.append(shown, spoken);
-      if (row.terms) {
-        const link = document.createElement("a");
-        link.href = row.terms;
-        link.textContent = TERMS_WORD;
-        link.addEventListener("click", keepPlanForTerms);
-        item.append(" ", link);
-      }
       return item;
     }),
   );

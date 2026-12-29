@@ -92,6 +92,20 @@ test("a bus's live minutes the rider's way are its Next bus and After that; none
   }
 });
 
+test("live times that come with terms link them on the boarding card, and only while they show", async () => {
+  const said = "Using these times means you agree to Swiftly's terms.";
+  const rider_terms = "/about/acknowledgements.html#swiftly";
+  for (const [minutes, terms, linked] of [[[6], rider_terms, true], [[6], null, false], [[], rider_terms, false]] as const) {
+    const w = await waiting({ every_min: 12 }, { arrivals: minutes.length ? [{ ...arrival("Metrobus", "Bus 80", "Kennedy Center", [...minutes]), rider_terms: terms }] : [] });
+    try {
+      assert.equal(w.screen.text().includes(said), linked);
+      if (linked) assert.equal(w.screen.get("link", said).getAttribute("href"), rider_terms);
+    } finally {
+      w.done();
+    }
+  }
+});
+
 test("a bus whose way the feed does not say counts only where the line goes one way", async () => {
   const way = (toward: string) => ({ system: "Metrobus", mode: "bus", line: "Bus 80", station: "Takoma", kind: "next" as const, every_min: null, toward, time: "5:42 pm", at: null, today: true });
   for (const { lines, text } of [

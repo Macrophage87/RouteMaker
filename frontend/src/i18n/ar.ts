@@ -3062,4 +3062,5 @@ export const CATALOG: Readonly<Record<string, string>> = {
   "In a private yard. Look from the street.": "في فناء خاص. انظر إليه من الشارع.",
   "In a private back yard. Ask first.": "في فناء خلفي خاص. استأذن أولاً.",
   "Inside a federal fence. No visitors.": "داخل سياج فيدرالي. لا يُسمح بالزوار.",
+  "Using these times means you agree to Swiftly's terms.": "استخدامك لهذه المواعيد يعني موافقتك على شروط Swiftly.",
 };
