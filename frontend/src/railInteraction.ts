@@ -282,7 +282,10 @@ export function attachRailInteraction(map: MapLibreMap, options: RailInteraction
       if (times) {
         void loadTimes().then(async (m) => {
           // Until they come, that they are loading.
-          if (!isClosed) showTimes(m, times, station, options, m.cachedStationTimes(station.point, undefined, station.bus, station.ferry));
+          if (!isClosed) {
+            showTimes(m, times, station, options, m.cachedStationTimes(station.point, undefined, station.bus, station.ferry));
+            fitCard(popup);
+          }
           const answer = await m.requestStationTimes(station.point, station);
           if (!(popup.isOpen() && times.isConnected)) return;
           // A commuter line's: the rest of today's trains, on press.

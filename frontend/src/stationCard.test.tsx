@@ -426,12 +426,12 @@ test("the station card is fitted into the map's room when it opens, when its tim
   const pans: unknown[] = [];
   // A panel over the whole map's top: every card is panned down into the room below it.
   const { screen } = await openCard(PENN, MARC_NOW, 200, () => null, { pans, framePadding: () => ({ top: 400, left: 0, bottom: 0, right: 0 }) });
-  // Once as it opens, once more as its times come.
-  assert.equal(pans.length, 2);
+  // Once as it opens, once as it says they are loading, once more as its times come.
+  assert.equal(pans.length, 3);
   globalThis.fetch = (async () => new Response(JSON.stringify(MARC_DAY), { status: 200 })) as unknown as typeof fetch;
   await click(screen.button("Timetable"));
   await until(() => screen.all("list", "Today's trains").length === 1);
-  assert.equal(pans.length, 3);
+  assert.equal(pans.length, 4);
 });
 
 test("Go with no route: a station card offers End here and puts the end on the station", async () => {
