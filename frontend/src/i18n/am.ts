@@ -3062,5 +3062,4 @@ export const CATALOG: Readonly<Record<string, string>> = {
   "In a private yard. Look from the street.": "በግል ግቢ ውስጥ ነው። ከመንገድ ላይ ይመልከቱ።",
   "In a private back yard. Ask first.": "በግል የጓሮ ግቢ ውስጥ ነው። መጀመሪያ ያስፈቅዱ።",
   "Inside a federal fence. No visitors.": "በፌዴራል አጥር ውስጥ ነው። ጎብኚ አይፈቀድም።",
-  "Using these times means you agree to Swiftly's terms.": "እነዚህን ሰዓቶች መጠቀም በSwiftly ውሎች ተስማምተዋል ማለት ነው።",
 };

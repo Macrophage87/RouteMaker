@@ -8128,10 +8128,6 @@ class LiveArrivalOut(Schema):
     times: list[str] = Field(description='The same arrivals as local clock times: "5:42 pm".')
     color: str | None = Field(default=None, description="A rail line's colour, as `lines` gives.")
     credit: str = Field(description='The feed\'s credit: "Data: Pittsburgh Regional Transit".')
-    rider_terms: str | None = Field(
-        default=None,
-        description="Our page of terms these times are used under, where the feed asks.",
-    )
 
 
 class StationTimesOut(Schema):

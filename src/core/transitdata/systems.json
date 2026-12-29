@@ -80,7 +80,7 @@
         "ebike": {"rule": "E-bikes up to 50 lb (23 kg) only, in the last car.", "source": "https://www.mta.maryland.gov/bike"}
       },
       "credit": "MDOT MTA GTFS (scheduled times)",
-      "live": {"url": "https://api.goswift.ly/real-time/mta-maryland-light-rail/gtfs-rt-trip-updates", "key_env": "SWIFTLY_API_KEY", "key_header": "Authorization", "credit": "Data: MDOT MTA, Swiftly", "terms": "https://www.goswift.ly/api-license", "rider_terms": "/about/acknowledgements.html#swiftly"}
+      "live": {"url": "https://api.goswift.ly/real-time/mta-maryland-light-rail/gtfs-rt-trip-updates", "key_env": "SWIFTLY_API_KEY", "key_header": "Authorization", "credit": "Data: MDOT MTA", "terms": "https://www.goswift.ly/api-license"}
     },
     {
       "id": "mta-metro",
@@ -98,7 +98,7 @@
         "ebike": {"rule": "E-bikes up to 50 lb (23 kg) only.", "source": "https://www.mta.maryland.gov/bike"}
       },
       "credit": "MDOT MTA GTFS (scheduled times)",
-      "live": {"url": "https://api.goswift.ly/real-time/mta-maryland-metro/gtfs-rt-trip-updates", "key_env": "SWIFTLY_API_KEY", "key_header": "Authorization", "credit": "Data: MDOT MTA, Swiftly", "terms": "https://www.goswift.ly/api-license", "rider_terms": "/about/acknowledgements.html#swiftly"}
+      "live": {"url": "https://api.goswift.ly/real-time/mta-maryland-metro/gtfs-rt-trip-updates", "key_env": "SWIFTLY_API_KEY", "key_header": "Authorization", "credit": "Data: MDOT MTA", "terms": "https://www.goswift.ly/api-license"}
     },
     {
       "id": "vre",
@@ -134,7 +134,7 @@
         "ebike": {"rule": "E-bikes up to 50 lb (23 kg) only.", "source": "https://www.mta.maryland.gov/bike"}
       },
       "credit": "MDOT MTA GTFS (scheduled times)",
-      "live": {"url": "https://api.goswift.ly/real-time/mta-maryland/gtfs-rt-trip-updates", "key_env": "SWIFTLY_API_KEY", "key_header": "Authorization", "credit": "Data: MDOT MTA, Swiftly", "terms": "https://www.goswift.ly/api-license", "rider_terms": "/about/acknowledgements.html#swiftly"}
+      "live": {"url": "https://api.goswift.ly/real-time/mta-maryland/gtfs-rt-trip-updates", "key_env": "SWIFTLY_API_KEY", "key_header": "Authorization", "credit": "Data: MDOT MTA", "terms": "https://www.goswift.ly/api-license"}
     },
     {
       "id": "ride-on",
@@ -288,7 +288,7 @@
         "source": "https://www.transitrta.com/bike-to-work-week-2022/"
       },
       "credit": "RTA Central Maryland GTFS (scheduled times)",
-      "live": {"url": "https://api.goswift.ly/real-time/rtamaryland/gtfs-rt-trip-updates", "key_env": "SWIFTLY_API_KEY", "key_header": "Authorization", "credit": "Data: RTA Central Maryland, Swiftly", "terms": "https://www.goswift.ly/api-license", "rider_terms": "/about/acknowledgements.html#swiftly"}
+      "live": {"url": "https://api.goswift.ly/real-time/rtamaryland/gtfs-rt-trip-updates", "key_env": "SWIFTLY_API_KEY", "key_header": "Authorization", "credit": "Data: RTA Central Maryland", "terms": "https://www.goswift.ly/api-license"}
     },
     {
       "id": "grtc",
@@ -452,7 +452,7 @@
         "source": "https://www.mta.maryland.gov/bike"
       },
       "credit": "MDOT MTA GTFS (scheduled times)",
-      "live": {"url": "https://api.goswift.ly/real-time/mta-maryland-commuter-bus/gtfs-rt-trip-updates", "key_env": "SWIFTLY_API_KEY", "key_header": "Authorization", "credit": "Data: MDOT MTA, Swiftly", "terms": "https://www.goswift.ly/api-license", "rider_terms": "/about/acknowledgements.html#swiftly"}
+      "live": {"url": "https://api.goswift.ly/real-time/mta-maryland-commuter-bus/gtfs-rt-trip-updates", "key_env": "SWIFTLY_API_KEY", "key_header": "Authorization", "credit": "Data: MDOT MTA", "terms": "https://www.goswift.ly/api-license"}
     },
     {
       "id": "annapolis-transit",

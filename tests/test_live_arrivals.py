@@ -356,29 +356,6 @@ def test_every_configured_feed_is_https_credited_and_its_key_documented() -> Non
             assert config.key_env in operations, config.system
 
 
-def test_swiftlys_times_come_with_the_rider_terms_its_license_asks_for() -> None:
-    # Section 6 of its API license: every rider's terms. The page and its section exist.
-    swiftly = [c for c in live_arrivals.feeds().values() if "goswift.ly" in c.url]
-    assert len(swiftly) == 5
-    for config in swiftly:
-        assert "Swiftly" in config.credit, config.system
-        page, _, section = config.rider_terms.partition("#")
-        html = (REPO / "frontend" / "public" / page.lstrip("/")).read_text()
-        found = re.search(rf'<h2 id="{section}">.*?(?=<h2)', html, re.S)
-        # In view, not folded behind "More".
-        assert found and "<details" not in found[0], config.system
-
-
-def test_an_arrival_carries_its_feeds_rider_terms_and_others_none(schedule) -> None:
-    soon = trip("b1", stop("1002", int(NOW) + 180), stop("1003", int(NOW) + 600))
-    found, _ = arrivals(schedule, feed(soon))
-    assert live_arrivals.as_out(found[0], NOW)["rider_terms"] is None
-    terms = "/about/acknowledgements.html#swiftly"
-    asked = {k: replace(c, rider_terms=terms) for k, c in CONFIGS.items()}
-    found, _ = arrivals(schedule, feed(soon), configs=asked)
-    assert live_arrivals.as_out(found[0], NOW)["rider_terms"] == terms
-
-
 def test_the_feeds_written_down_for_systems_not_on_the_map_yet_are_ready_to_paste(
     tmp_path,
 ) -> None:

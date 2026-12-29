@@ -868,21 +868,9 @@ progress.planning {
 }
 
 /* A credit under the times (WMATA's; an agency's timetable credit, which its terms can ask for). */
-.station-times .station-credit,
-.boarding-terms {
+.station-times .station-credit {
   color: var(--text-muted);
   font-size: 0.75rem;
-}
-
-.boarding-terms {
-  margin: 4px 0 0;
-}
-
-/* The terms some live times come with (lib/stationTimes.ts termsSaid). */
-.station-credit a {
-  display: inline-flex;
-  align-items: center;
-  min-height: 44px;
 }
 
 .station-entrance {

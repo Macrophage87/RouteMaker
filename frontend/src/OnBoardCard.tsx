@@ -12,7 +12,7 @@ import { formatDuration } from "./lib/format.ts";
 import { formatDurationSpoken } from "./lib/spokenFigures.ts";
 import { t } from "./lib/i18n.ts";
 import { ridesHidden } from "./lib/nativeShell.ts";
-import { arrivalTrains, requestStationTimes, termsSaid, TIMES_TTL_MS } from "./lib/stationTimes.ts";
+import { arrivalTrains, requestStationTimes, TIMES_TTL_MS } from "./lib/stationTimes.ts";
 import { boardingNext, type BoardingNext } from "./lib/transitCard.ts";
 
 export function OnBoardCard({
@@ -140,7 +140,7 @@ export function BoardingCard({
   // The live next trains or buses at the boarding stop, read again every TIMES_TTL_MS while waiting (Stephen,
   // 2026-11-03: "Show the next train though"): WMATA's at a Metro station, else the agency's live arrivals where it
   // publishes them; the plan's times where there are none, and for a commuter train or a ferry.
-  const [live, setLive] = useState<{ trains: readonly LiveTrain[]; asOf: string | null; terms?: string | null }>({ trains: [], asOf: null });
+  const [live, setLive] = useState<{ trains: readonly LiveTrain[]; asOf: string | null }>({ trains: [], asOf: null });
   const at = leg.stops[0]?.point;
   useEffect(() => {
     if (leg.commuter || leg.ferry || !at) return;
@@ -153,7 +153,7 @@ export function BoardingCard({
         if (gone || !times) return;
         if (system && system !== "Metro") {
           const trains = arrivalTrains(times, system, leg.bus);
-          if (trains.length > 0) setLive({ trains, asOf: asked, terms: times.arrivals?.find((a) => a.system === system)?.rider_terms });
+          if (trains.length > 0) setLive({ trains, asOf: asked });
         } else if (!leg.bus && times.live) setLive({ trains: times.live.trains, asOf: times.live.as_of });
       });
     };
@@ -260,14 +260,6 @@ export function BoardingCard({
           </>
         )}
       </dl>
-      {/* In a new tab: the ride goes on. */}
-      {first && live.terms && (
-        <p className="station-credit boarding-terms">
-          <a href={live.terms} target="_blank" rel="noopener">
-            {termsSaid()}
-          </a>
-        </p>
-      )}
     </div>
   );
 }

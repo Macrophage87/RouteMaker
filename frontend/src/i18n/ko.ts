@@ -3062,5 +3062,4 @@ export const CATALOG: Readonly<Record<string, string>> = {
   "In a private yard. Look from the street.": "개인 마당에 있습니다. 길에서 보세요.",
   "In a private back yard. Ask first.": "개인 뒷마당에 있습니다. 먼저 허락을 받으세요.",
   "Inside a federal fence. No visitors.": "연방 시설 울타리 안입니다. 방문할 수 없습니다.",
-  "Using these times means you agree to Swiftly's terms.": "이 시간을 이용하면 Swiftly 약관에 동의하는 것입니다.",
 };

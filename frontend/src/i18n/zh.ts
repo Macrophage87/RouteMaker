@@ -3062,5 +3062,4 @@ export const CATALOG: Readonly<Record<string, string>> = {
   "In a private yard. Look from the street.": "在私人院子里，请从街上看。",
   "In a private back yard. Ask first.": "在私人后院里，请先征得同意。",
   "Inside a federal fence. No visitors.": "在联邦围栏内，不接待访客。",
-  "Using these times means you agree to Swiftly's terms.": "使用这些时间即表示您同意Swiftly的条款。",
 };

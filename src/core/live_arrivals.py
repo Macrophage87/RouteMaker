@@ -19,8 +19,6 @@ Each feed's URL is in systems.json (docs/SOURCES.md has each one and its terms):
 - `login`: an NJ TRANSIT service (core.njt_token), whose feed is asked for by POST with its daily
   token. Off unless NJTRANSIT_USERNAME and NJTRANSIT_PASSWORD are both set;
 - `credit`: the words its live times carry ("Data: Pittsburgh Regional Transit");
-- `rider_terms`: a page of ours with terms a rider agrees to by using its live times, linked from
-  the credit (Swiftly's license, section 6, asks for them);
 - `urls`: further addresses of the same system, beside `url` (the subway has seven). They are read
   together, each cached, paused and judged fresh or stale on its own, and their arrivals joined;
 - `kind`: what the address answers, GTFS-realtime unless said: `septa-rail` or `path` is that
@@ -125,7 +123,6 @@ class FeedConfig:
     kind: str = GTFS_RT  # else one of live_readers.READERS
     urls: tuple[str, ...] = ()  # further addresses, beside `url`
     public_ids: bool = False  # names stops and routes by the numbers riders see
-    rider_terms: str = ""  # our page of terms its live times are used under
 
     @property
     def addresses(self) -> tuple[str, ...]:
@@ -141,7 +138,6 @@ class Arrival:
     credit: str
     # Its soonest departure the agency names with nothing live to say of it yet (`joined`).
     waiting: int | None = None
-    rider_terms: str = ""
 
 
 @lru_cache(maxsize=1)
@@ -163,7 +159,6 @@ def feeds(path: Path = SYSTEMS_PATH) -> dict[str, FeedConfig]:
             live.get("kind", GTFS_RT),
             tuple(live.get("urls", ())),
             bool(system.get("public_ids")),
-            live.get("rider_terms", ""),
         )
     return out
 
@@ -716,7 +711,7 @@ def arrivals(
     out: list[Arrival] = []
     for system, _platforms, config in wanted:
         for found in joined(system, answers.get(system.id, [])):
-            out.append(replace(found, credit=config.credit, rider_terms=config.rider_terms))
+            out.append(replace(found, credit=config.credit))
     return out
 
 
@@ -743,5 +738,4 @@ def as_out(arrival: Arrival, now: float) -> dict:
         "times": [clock(a) for a in arrival.at],
         "color": arrival.system.color(arrival.route),
         "credit": arrival.credit,
-        "rider_terms": arrival.rider_terms or None,
     }

@@ -815,8 +815,6 @@ export interface LiveArrival {
   color?: string | null;
   /** "Data: Pittsburgh Regional Transit". */
   credit: string;
-  /** Our page of terms these times are used under, where the feed asks (Swiftly's). */
-  rider_terms?: string | null;
 }
 
 export interface StationTimes {

@@ -3809,5 +3809,4 @@ export const ES: Readonly<Record<string, string>> = {
   "Takes your bike aboard, or parks it if not allowed.": "Lleva su bici a bordo, o la deja si no se admite.",
   "Heavy traffic counts 8× a busy road.": "El tráfico intenso cuenta 8× una calle transitada.",
   "Counts light traffic a little too.": "También cuenta un poco el tráfico ligero.",
-  "Using these times means you agree to Swiftly's terms.": "Al usar estos horarios, aceptas los términos de Swiftly.",
 };
