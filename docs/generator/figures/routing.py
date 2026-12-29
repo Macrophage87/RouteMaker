@@ -193,7 +193,7 @@ JUNCTION = """<figure id="fig-junction" class="has-narrow">
 <line class="axis" x1="10" y1="4" x2="10" y2="498"/>
 </svg>
 </div>
-<figcaption>Base costs of a junction no rater has rated, before the multipliers below.</figcaption>
+<figcaption>Base costs of a junction with no rating or estimate, before the multipliers below.</figcaption>
 </figure>"""
 
 HILLS = """<figure id="fig-hills" class="has-narrow">

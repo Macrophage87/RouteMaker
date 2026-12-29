@@ -1134,10 +1134,10 @@ its own mark `.routemaker-incoming`).
    tail -n 3 "$RM_STATE/predraw.log"   # the step 8 pre-draw: poll for "predraw exit N" as step 8 says
    ```
 
-   **The rated junctions** (`core_junctionrater`, all-way stops and rated facts, about 2.1 million nodes) are in the
+   **The rated junctions** (`core_junctionrater`, all-way stops and rated facts, about 3.8 million nodes) are in the
    bundle's dump but stay as the beta has them unless the owner asks, map by map: they change riders' routes. Both
-   ways below need about **4.2 GB free** on `$RM_DATA` while they stage (with a map, on top of its own room) and keep
-   about **1.4 GB** (`junction_old`, the replaced ones) until the next update. Both refuse, with nothing changed,
+   ways below need about **7.5 GB free** on `$RM_DATA` while they stage (with a map, on top of its own room) and keep
+   up to about **2.5 GB** (`junction_old`, the replaced ones) until the next update. Both refuse, with nothing changed,
    ratings older than the beta's or with other columns or indexes, and leave a load the beta already serves as it is.
    After either: `mark_all_way_stops --again`, as in step 4. Never run `load_junction_raters` on the beta: it needs
    more memory than the worker has.

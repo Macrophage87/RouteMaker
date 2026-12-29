@@ -91,7 +91,7 @@ python manage.py load_model_junctions model-junctions.jsonl junctions-to-rate.js
 
 A rater's rating is never replaced, and an estimated junction still counts as unrated, so raters can take it later. A rater's
 rating within reach also comes before an estimate on a route. The junction's card says "Estimated by our trained model";
-the map's dots and a route's own notes don't tell the two apart.
+on a route's charts its mark is hollow. The map's dots don't tell the two apart.
 
 ## Run the check
 
