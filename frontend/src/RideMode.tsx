@@ -2609,7 +2609,7 @@ export function RideMode({
       const parts = before ?? onwardParts;
       let state = onwardRef.current ?? onwardStart(parts, now);
       // After the last of them, only to see that the rider was carried past its stop.
-      if (!onwardActive(parts, state) && (before || !fix || !restNextRef.current || offSureRef.current)) return;
+      if (!onwardActive(parts, state) && !state.again?.length && (before || !fix || !restNextRef.current || offSureRef.current)) return;
       // Opened again well after the train got in, the rider somewhere off its line: they got off while the page was away,
       // so the timetable ends it, not "you may have passed your stop".
       // One train after another, where the page was away for two.

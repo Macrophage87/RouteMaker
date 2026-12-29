@@ -117,6 +117,8 @@ export interface OnwardState {
   getOff?: "here" | "timetable" | null;
   /** When it was; later while the train is seen still moving. */
   getOffAt?: number;
+  /** The stops to get off said by a train the rider may have missed, each with when the next one gets there: said once more then (onwardFollow.ts `offAgain`). */
+  again?: { name: string; at: number }[];
   /** The rough fixes on a train: the last on its ride, and the first since that is not (onwardFollow.ts `strayStep`). */
   stray?: Stray;
   /** After a bus, whether its fixes are a rider's, off it (lib/offTrain.ts). */

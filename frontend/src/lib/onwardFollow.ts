@@ -176,7 +176,12 @@ export function onwardStep(
   const from = state.missed && state.walk ? { ...state, since: now } : state;
   // On the wrong train, the timetable of the right one says nothing till they are on it.
   const out = onAnother(parts, state, fix) ? { state, events: [], said: [] } : followPart(parts, from, now, fix, level);
-  const next = { ...out.state, missedSaid: state.missedSaid, clearSince: out.state.index === state.index ? clearSince(parts, state, now, fix) : null, pace: fix ? paceStep(state.pace, fix) : state.pace };
+  const again = offAgain(parts, out.state.again ?? state.again ?? [], fix);
+  const due = again.filter(({ at }) => at <= now);
+  // Not a stop long past (the phone locked meanwhile).
+  out.said.push(...due.filter(({ at }) => now - at < STALE_MS).map(({ name }) => t("Get off at {name}.", { name })));
+  const settled = again.length === 0 && (out.state.getOffAt ?? 0) > now;
+  const next = { ...out.state, again: again.filter(({ at }) => at > now), ...(settled ? { getOffAt: now } : {}), missedSaid: state.missedSaid, clearSince: out.state.index === state.index ? clearSince(parts, state, now, fix) : null, pace: fix ? paceStep(state.pace, fix) : state.pace };
   if (!fix || fix.accuracyM > ROUGH_FIX_M || next.index !== state.index) return { ...out, state: next };
   // At a later stop at a rider's pace is no stop missed (`goneOn`).
   const { stray, missed: strayed } = strayStep(parts, next, fix);
@@ -206,6 +211,17 @@ function onAnother(parts: readonly OnwardPart[], state: OnwardState, fix: RideFi
   const part = parts[state.index];
   if (missed?.index !== state.index || part?.kind !== "transit" || missed.name === part.leg.stops[part.leg.stops.length - 1].name) return false;
   return !fix || fix.accuracyM > ROUGH_FIX_M || (!atMissed(parts, missed, fix) && offLeg(part.leg, fix.point, fix.accuracyM > POOR_FIX_M ? fix.accuracyM : 0));
+}
+
+/** The stops still to be said once more: none once a fix is not on the way to one, but at it or beyond. */
+function offAgain(parts: readonly OnwardPart[], again: { name: string; at: number }[], fix: RideFix | null): { name: string; at: number }[] {
+  if (!fix || fix.accuracyM > ROUGH_FIX_M) return again;
+  return again.filter(({ name }) =>
+    parts.every((part) => {
+      const stop = part.kind === "transit" ? part.leg.stops[part.leg.stops.length - 1] : null;
+      return part.kind !== "transit" || stop!.name !== name || (haversineM(fix.point, stop!.point) > Math.max(AT_STOP_M, fix.accuracyM) && !beyondLeg(part.leg, fix.point));
+    }),
+  );
 }
 
 function atMissed(parts: readonly OnwardPart[], missed: MissedStop, fix: RideFix): boolean {
@@ -354,7 +370,11 @@ function followPart(
   const inAt = following && out.state.guessed && out.state.boardedAt !== null ? out.state.boardedAt + part.leg.stops[part.leg.stops.length - 1].after_s * 1000 : now;
   const then = begin(parts, state.index + 1, Math.min(now, inAt));
   if (then.board && out.state.guessed && !out.state.live) then.board.unsure = true;
-  return { state: { ...then, getOff, getOffAt: now }, events: [], said: [...out.said, ...begins] };
+  const stop = part.leg.stops[part.leg.stops.length - 1];
+  // Or on the next train: "Get off at" stays first on the card till that one is in too, and is said once more then.
+  const laterAt = getOff && out.state.later !== undefined ? out.state.later + stop.after_s * 1000 : now;
+  if (then.board && laterAt > now) then.board.by = laterAt;
+  return { state: { ...then, getOff, getOffAt: laterAt, again: [...(state.again ?? []), ...(laterAt > now ? [{ name: stop.name, at: laterAt }] : [])] }, events: [], said: [...out.said, ...begins] };
 }
 
 /**
@@ -365,7 +385,7 @@ function followPart(
 export function gettingOff(parts: readonly OnwardPart[], state: OnwardState | null, now: number): string[] | null {
   const ridden = state ? parts.slice(0, state.index).filter((p) => p.kind === "transit").at(-1) : undefined;
   if (!state?.getOff || ridden?.kind !== "transit") return null;
-  if (now - (state.getOffAt ?? state.since) >= GET_OFF_SHOWN_MS || state.missedSince != null || state.board?.boardedAt != null || (state.walk?.progressM ?? 0) >= OFF_WALKED_M) return null;
+  if (now - (state.getOffAt ?? state.since) >= GET_OFF_SHOWN_MS || state.missedSince != null || (state.board?.boardedAt != null && !(state.board.guessed && now < (state.getOffAt ?? 0))) || (state.walk?.progressM ?? 0) >= OFF_WALKED_M) return null;
   const { stops, rack } = ridden.leg;
   const { name } = stops[stops.length - 1];
   return [state.getOff === "here" ? t("Get off here: {name}.", { name }) : t("Get off at {name}", { name }), ...(rack ? [takeBikeOffRack()] : [])];

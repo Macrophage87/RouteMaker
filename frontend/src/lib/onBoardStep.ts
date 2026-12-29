@@ -200,14 +200,19 @@ function plannedDeparture(leg: OnBoardLeg, since: number): number {
 const ENTER_SHARE = 0.5;
 /** From one train to the platform of the next: as the plan has it (core.transit TRANSFER_S). */
 const CHANGE_S = 60;
+/** The slowest: this much of the plan's time into the station, or this long from train to train. A train that leaves before then may go without them. Our defaults, unmeasured. */
+const ENTER_SLOW_SHARE = 1.25;
+const CHANGE_SLOW_S = 150;
 
-/** The live train a rider with no fix is taken to board: the first still there once they are on the platform, or later than the last fix at the stop. */
-function liveTrain(leg: OnBoardLeg, state: OnBoardState): { line: string; leaves: number } | null {
+/** The live train a rider with no fix is taken to board: the first still there once they are on the platform, or later than the last fix at the stop. `later`: when the one a slow rider boards leaves. */
+function liveTrain(leg: OnBoardLeg, state: OnBoardState): { line: string; leaves: number; later: number } | null {
   if (state.unsure && state.fixAt === null) return null;
   const down = state.unsure ? 0 : state.since + (leg.enterS ? leg.enterS * ENTER_SHARE : CHANGE_S) * 1000;
   const from = Math.max(down, state.fixAt ?? 0, state.awayAt ?? 0);
-  const train = state.trains?.find(({ at }) => at + DWELL_S * 1000 >= from);
-  return train ? { line: train.line, leaves: train.at + DWELL_S * 1000 } : null;
+  const slow = (state.by ?? state.since) + (leg.enterS ? leg.enterS * ENTER_SLOW_SHARE : CHANGE_SLOW_S) * 1000;
+  const there = (state.trains ?? []).filter(({ at }) => at + DWELL_S * 1000 >= from);
+  const last = there.find(({ at }) => at + DWELL_S * 1000 >= slow) ?? there.at(-1);
+  return last ? { line: there[0].line, leaves: there[0].at + DWELL_S * 1000, later: last.at + DWELL_S * 1000 } : null;
 }
 
 /** The timetable's seconds from the boarding stop to a place along the line, in even running between two stops. */
@@ -272,6 +277,7 @@ export function onBoardStep(leg: OnBoardLeg, state: OnBoardState, now: number, f
       next.boardedAt = waiting ? null : now - secondsAt(leg, Math.max(placed.alongM, state.seen?.alongM ?? 0)) * 1000;
     }
     if (agreed && (!next.late || state.late)) next.guessed = null;
+    if (agreed) next.later = next.by = undefined;
     const boarding = placed.boarded && agreed && next.boardedAt === null;
     if (boarding || next.boardedAt !== null) {
       next.at = Math.max(next.at, at);
@@ -293,6 +299,8 @@ export function onBoardStep(leg: OnBoardLeg, state: OnBoardState, now: number, f
     if (next.boardedAt === null && now - planned >= STALE_MS) {
       next.boardedAt = Math.max(planned, next.fixAt ?? 0, next.awayAt ?? 0);
       if (live) next.live = live.line;
+      const later = live?.later ?? planned + (next.by ?? next.since) - next.since;
+      if (later > next.boardedAt) next.later = later;
     }
     if (next.boardedAt !== null) {
       const from = { at: state.at, left: state.left ?? -1, boarded: state.boardedAt !== null };

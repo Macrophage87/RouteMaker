@@ -8,6 +8,7 @@ import { onBoardLeg, type OnBoardState } from "./onBoard.ts";
 import { onBoardStart, onBoardStep } from "./onBoardStep.ts";
 import { liveStop, trainsDue, withTrains } from "./liveRide.ts";
 import type { OnwardPart, OnwardState } from "./onward.ts";
+import { gettingOff, onwardStart, onwardStep } from "./onwardFollow.ts";
 
 const T0 = Date.parse("2026-12-28T17:00:00Z");
 const at = (km: number): LonLat => [-77.1 + km / 86.5, 38.9];
@@ -93,4 +94,77 @@ test("the stop to get off is asked for only on board, on a train known, with no 
   assert.equal(on({ boardedAt: T0, fixAt: T0 + 400_000 }), "off");
   assert.equal(on({ boardedAt: T0, live: "Orange Line", guessed: { at: 0, left: -1, boarded: false } }), "off");
   assert.equal(on({ boardedAt: T0, guessed: { at: 0, left: -1, boarded: false } }), null, "by the timetable alone: which train is theirs is not known");
+});
+
+// Which of two trains a slow rider caught is not known without a fix: the stop is said for the first, and stays the thing
+// to do on the card, said once more, till the second is in too.
+const CHANGE = { ...onBoardLeg(step({ stops: [6, 8, 10].map((km, i) => ({ name: ["Metro Center", "Gallery Place", "Judiciary Square"][i], point: at(km), after_s: i * 120 })), lines: ["Red Line"], towards: [{ line: "Red Line", toward: "Glenmont" }], toward: "Glenmont" }))!, waitS: 180 };
+const OFF = /^(Metro Center should be about now|Get off at Metro Center\.)/;
+/** The trip through the change with trains at these seconds, fixes by the second; the card's getting-off line, and what is said of Metro Center after the train is due. */
+function trip(due: number[], fixes: Record<number, LonLat> = {}, legs = [LEG, CHANGE], untilS = 2400) {
+  const parts = legs.map((leg) => ({ kind: "transit", leg, said: "" })) as unknown as OnwardPart[];
+  let state = onwardStart(parts, T0);
+  state = { ...state, board: withTrains(LEG, state.board!, "board", due.map((s) => ({ line: "Orange Line", at: T0 + s * 1000 })), T0) };
+  const said: number[] = [];
+  const card: number[] = [];
+  for (let t = 0; t <= untilS; t += 1) {
+    const fix = fixes[t] ? { point: fixes[t], accuracyM: 20, speedMs: null, headingDeg: null, at: T0 + t * 1000 } : null;
+    const out = onwardStep(parts, state, T0 + t * 1000, fix, "all" as never);
+    state = out.state;
+    if (out.said.some((text) => OFF.test(text))) said.push(t);
+    if (gettingOff(parts, state, T0 + t * 1000)?.[0] === "Get off at Metro Center") card.push(t);
+  }
+  return { said, card, state };
+}
+
+test("a slow rider may be on the train after: the stop stays first on the card and is said once more when that one is in", () => {
+  // On the platform between 2 and 5 min in: the train at 3 min, or the one at 9.
+  for (const legs of [[LEG, CHANGE], [LEG]]) {
+    const { said, card } = trip([180, 540, 900], {}, legs);
+    assert.deepEqual(said, [200 + RUN, 560 + RUN], `${legs.length} trains`);
+    assert.equal(card[0], 200 + RUN);
+    // Off the last train, a minute more; at a change, till the next train they may be on.
+    assert.equal(card.at(-1), 560 + RUN + (legs.length > 1 ? -1 : 59));
+    assert.equal(card.length, card.at(-1)! - card[0] + 1, "never away between");
+  }
+});
+
+test("only one train they can be on: said once, the card as before", () => {
+  const { said, card } = trip([330, 690]);
+  assert.deepEqual(said, [350 + RUN]);
+  assert.equal(card.length, 60);
+});
+
+test("a fix at the change settles it: not said again", () => {
+  const { said, card } = trip([180, 540], { 800: at(6) });
+  assert.deepEqual(said, [200 + RUN]);
+  assert.ok(card.at(-1)! < 200 + RUN + 120, `gone by ${card.at(-1)}`);
+});
+
+test("two fixes on the way settle which train it is: one time, that train's", () => {
+  // On the later train: 2 km (180 s) on at 740 s, 3 km on at 830.
+  const { said } = trip([180, 540], { 738: at(1.98), 742: at(2.02), 800: at(2.66), 830: at(3) });
+  assert.equal(said.length, 1);
+  assert.ok(Math.abs(said[0] - (560 + RUN)) <= 45, `${said[0]}`);
+});
+
+test("held on the way, both trains' times move: the later one is still said", () => {
+  let board = onBoardStep(LEG, withTrains(LEG, onBoardStart(T0), "board", [180, 540].map((s) => ({ line: "Orange Line", at: T0 + s * 1000 })), T0), T0 + 300_000).state;
+  assert.equal((board.later! - T0) / 1000, 560);
+  board = withTrains(LEG, board, "off", [860, 1210].map((s) => ({ line: "Orange Line", at: T0 + s * 1000 })), T0 + 400_000);
+  assert.deepEqual([board.boardedAt!, board.later!].map((ms) => (ms - T0) / 1000 + RUN), [860, 1210]);
+});
+
+test("the doubt goes with a change: the next train's stop is held for the slowest too", () => {
+  const parts = [LEG, CHANGE].map((leg) => ({ kind: "transit", leg, said: "" })) as unknown as OnwardPart[];
+  let state = onwardStart(parts, T0);
+  state = { ...state, board: withTrains(LEG, state.board!, "board", [180, 540].map((s) => ({ line: "Orange Line", at: T0 + s * 1000 })), T0) };
+  let at2: number | null = null;
+  for (let t = 0; t <= 1200; t += 1) {
+    if (t === 760) state = { ...state, board: withTrains(CHANGE, state.board!, "board", [840, 1080, 1320].map((s) => ({ line: "Red Line", at: T0 + s * 1000 })), T0 + t * 1000) };
+    state = onwardStep(parts, state, T0 + t * 1000, null, "all" as never).state;
+    if (at2 === null && state.index === 1 && state.board?.later) at2 = (state.board.later - T0) / 1000;
+  }
+  // In at 1,100 s off the later train, 2.5 min to the other platform: the train at 1,320 s.
+  assert.equal(at2, 1340);
 });

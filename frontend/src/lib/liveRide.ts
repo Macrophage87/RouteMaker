@@ -48,5 +48,8 @@ export function withTrains(leg: OnBoardLeg, board: OnBoardState, stop: "board" |
   const run = leg.stops[leg.stops.length - 1].after_s * 1000;
   const off = (train: TrainDue) => Math.abs(train.at - run - board.boardedAt!);
   const mine = due.filter((train) => (!board.live || train.line === board.live) && off(train) <= SAME_TRAIN_MS).sort((a, b) => off(a) - off(b))[0];
-  return mine ? { ...board, boardedAt: mine.at - run, live: mine.line } : board;
+  if (!mine) return board;
+  const { later } = board;
+  const after = later === undefined ? [] : due.filter((train) => train !== mine && Math.abs(train.at - run - later) <= SAME_TRAIN_MS);
+  return { ...board, boardedAt: mine.at - run, live: mine.line, ...(after.length > 0 ? { later: Math.max(...after.map((train) => train.at - run)) } : {}) };
 }

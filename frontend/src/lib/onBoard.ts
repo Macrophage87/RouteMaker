@@ -119,6 +119,10 @@ export interface OnBoardState {
   trains?: TrainDue[];
   /** The line of the live train the rider is taken to be on: `boardedAt` is by it, not by the timetable. */
   live?: string;
+  /** Or on the train after it: when that one left the boarding stop. Till a fix says which. */
+  later?: number;
+  /** The latest they can have come to this stop, `since` the soonest: off a train that was one of two (`later`). */
+  by?: number;
   /** `since` is only the timetable's word (the train before this one, with no fix): no live train is picked by it. */
   unsure?: boolean;
   /** The last fix placed found the train behind the timetable: with the next one saying so too, the timetable is put back. */

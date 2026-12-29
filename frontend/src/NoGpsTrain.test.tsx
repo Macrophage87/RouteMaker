@@ -54,6 +54,7 @@ async function noFix(seconds: number, dueS: ((atS: number, stop: "board" | "off"
   window.clearInterval = ((id: number) => void (timers.delete(id) || real.clear(id))) as never;
   let send: ((position: unknown) => void) | null = null;
   const geo = { isSecureContext: true, geolocation: { watchPosition: (ok: (p: unknown) => void) => ((send = ok), 1), clearWatch: () => {}, getCurrentPosition: () => {} } };
+  const cards: { t: number; text: string }[] = [];
   const pass = async (count: number, fix: LonLat | null = null) => {
     for (let i = 0; i < count; i += 1) {
       clock += 1000;
@@ -62,6 +63,7 @@ async function noFix(seconds: number, dueS: ((atS: number, stop: "board" | "off"
         for (const timer of [...timers.values()]) if (timer.due <= clock) (timer.due = clock + timer.every), timer.run();
         await new Promise((resolve) => setTimeout(resolve, 0));
       });
+      cards.push({ t: now(), text: screen.container.querySelector(".cue-card")?.textContent ?? "" });
     }
   };
   const leg = rideLegOf(ROUTE, [at(0), at(6400)], false);
@@ -74,7 +76,7 @@ async function noFix(seconds: number, dueS: ((atS: number, stop: "board" | "off"
     for (let m = 0; m <= 400; m += 5) await pass(1, at(m));
     there = clock;
     await pass(seconds);
-    return { said: said.filter(({ t, text }) => t > 0 && /should be/.test(text)), asked: asked.slice(1) };
+    return { said: said.filter(({ t, text }) => t > 0 && /should be|^Get off at/.test(text)), cards, asked: asked.slice(1) };
   } finally {
     await screen.unmount();
     globalThis.fetch = real.fetch;
@@ -102,4 +104,16 @@ test("no fix and no signal: by the timetable, and it says so", async () => {
   const { said } = await noFix(900, null);
   assert.equal(said.at(-1)?.text.startsWith("Metro Center should be about now, by the timetable."), true, JSON.stringify(said));
   near(said.at(-1)!.t, 180 + 480);
+});
+
+test("no fix, and slow on the way in: the stop stays first on the card and is said once more as the train after gets in", async () => {
+  // Trains at 1.5 and 6.5 min: on the platform between 1 and 2.5 min, either may be theirs.
+  const { said, cards } = await noFix(1000, (_, stop) => (stop === "board" ? [90, 390] : []));
+  const [first, again, ...more] = said.filter(({ text }) => /^(Metro Center should be about now|Get off at Metro Center\.)/.test(text));
+  assert.ok(first && again && more.length === 0, JSON.stringify(said));
+  near(first.t, 90 + 480);
+  near(again.t, 390 + 480);
+  const between = cards.filter(({ t }) => t > first.t + 1 && t < again.t);
+  assert.ok(between.length > 250);
+  assert.deepEqual(between.filter(({ text }) => !text.includes("Get off at Metro Center")), []);
 });
