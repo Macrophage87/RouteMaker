@@ -1685,6 +1685,9 @@ class RatedJunctionOut(Schema):
         description="The movement the route makes there."
     )
     level: float = Field(description="That movement's level: the marker's colour.")
+    estimated: bool = Field(
+        default=False, description="Our trained model gave the levels, not the raters."
+    )
     moves: list[RatedMoveOut] = Field(
         description="Every movement that can be made there, for the junction's panel."
     )

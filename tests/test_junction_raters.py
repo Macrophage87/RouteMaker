@@ -405,6 +405,7 @@ def test_the_route_answer_says_the_rated_movements() -> None:
     assert rows[0]["rated"] == {
         "move": "cross",
         "level": 4.0,
+        "estimated": False,
         "moves": [
             {"move": "cross", "level": 4.0, "wait_s": 40},
             {"move": "along", "level": 1.5, "wait_s": None},
@@ -439,7 +440,9 @@ def test_the_trained_models_level_is_shown_as_estimated_at_the_same_cost() -> No
             if guess.flagged:
                 assert scores[0]["points"][0]["rated_level"] == level
                 (was,), (row,) = _intersection_rows([rated]), _intersection_rows([guess])
-                assert was["rated"] is not None and row["rated"] is None
+                # The card keeps the levels, marked estimated.
+                assert not was["rated"]["estimated"]
+                assert row["rated"] == {**was["rated"], "estimated": True}
                 assert {**row, "rated": 0, "reason": ""} == {**was, "rated": 0, "reason": ""}
 
 

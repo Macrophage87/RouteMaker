@@ -7084,16 +7084,18 @@ def _intersection_rows(events: list) -> list[dict]:
 
 
 def _rated_out(event) -> dict | None:
-    """The raters' reading of a flagged junction whose cost a rating set: the movement the
-    route makes there and, for each movement that can be made, its level and seconds."""
+    """The raters' reading of a flagged junction whose cost a rating set, or our trained
+    model's (`estimated`): the movement the route makes there and, for each movement that can
+    be made, its level and seconds."""
     rater = getattr(event, "rater", None)
     move = getattr(event, "rater_move", None)
-    level = intersections.shown_level(event)
+    level = event.rater_level
     if rater is None or move is None or level is None:
         return None
     return {
         "move": move,
         "level": level,
+        "estimated": rater.by_model,
         "moves": [
             {"move": name, "level": level, "wait_s": None if wait is None else round(wait)}
             for name, level, wait in zip(
