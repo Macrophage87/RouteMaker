@@ -1148,6 +1148,12 @@ No credit: nothing from these is used.
   `d6312bfcbffadeb20ac1843cf3ca3246a4e106a8e0fa9b3ac992a07beebf8350`;
   `tl_2024_24_place.zip`, 2,713,494 bytes, sha256
   `5622093f62dbb5b3b6433ff9680dab796bfb9d473cdd33d60fb4af7bb5fe564c`.
+- Dataset: **2024 cartographic boundary file, counties, 1:5,000,000**: the metro areas the open data
+  download is split by (`core.open_data_export`), joined from whole counties by
+  `scripts/build_metro_areas.py` in `src/core/geodata/metro-areas.geojson` (588,547 bytes, sha256
+  `a6c85b458f4e673ee36afcec61fb31fde3303deb7b60e3101d96175ae09fc1ab`). Retrieved 2026-12-29 from
+  <https://www2.census.gov/geo/tiger/GENZ2024/shp/>: `cb_2024_us_county_5m.zip`, 2,982,952 bytes,
+  sha256 `a867f8734059b45d1d54a0ba56189dd7e73c42eb451418fa56de44c35232614b`.
 - Dataset: **2023 cartographic boundary files, places and counties, 1:500,000**, with the 2020
   population base of the city estimates (`sub-est2023.csv`, 6,714,548 bytes, sha256
   `493161c5f342e587b10fcbfbfca6768f8b828c80ff9ac2283ef16225ccd653e9`, from
@@ -1212,6 +1218,14 @@ No credit: nothing from these is used.
 - Publisher: komoot (<https://github.com/komoot/photon>).
 - Licence: Apache 2.0 (the software); the places are OpenStreetMap's, ODbL.
 - Records: docs/DEPLOYMENT.md, "Photon".
+
+## id-tagging-schema (the words for kinds of place)
+
+- What: some of the tags and words in `frontend/src/lib/place-kinds.json` ("drugstore", "gasolinera"), the rest
+  chosen by hand. Spanish only: its other languages are unreviewed and left out.
+- From: `@openstreetmap/id-tagging-schema` 7.4.0 (<https://github.com/openstreetmap/id-tagging-schema>, read 2026-12-29).
+- Licence: ISC, "Copyright (c) iD Contributors". Its notice is `frontend/notices/id-tagging-schema.txt`, served in
+  `/licenses.txt`.
 
 ## Capital Bikeshare
 
@@ -2257,10 +2271,14 @@ app; where no terms are published, the agency publishes the feed openly for apps
   `https://api.goswift.ly/real-time/mta-maryland/gtfs-rt-trip-updates`,
   `https://api.goswift.ly/real-time/mta-maryland-commuter-bus/gtfs-rt-trip-updates`,
   `https://api.goswift.ly/real-time/rtamaryland/gtfs-rt-trip-updates`; key `SWIFTLY_API_KEY`
-  in the `Authorization` header. Swiftly API License Agreement,
-  <https://www.goswift.ly/api-license>: display in an app is allowed, no fee may be charged for
-  the data, and it asks for end-user terms as protective as its own (section 6): the owner
-  reviews this before setting the key. Off until then.
+  in the `Authorization` header. The terms Swiftly sent the owner with the key (noted 2026-12-29): the
+  software is provided "as is" with no warranties, Swiftly is not liable for any damages from its
+  use or its data, and it may revoke access at any time. Its approval also
+  names its API License Agreement, <https://www.goswift.ly/api-license>, which bars charging for
+  the data and, in section 6, asks for end-user terms. Ours are the Acknowledgements page's "Terms
+  for Swiftly's live times" (sections 4, 12 and 13, from its September 22, 2025 text), linked
+  from each card with these times (systems.json `rider_terms`); during a ride the card says so
+  without the link.
 - **VRE:** `https://gtfs.vre.org/containercdngtfsupload/TripUpdateFeed`, no key (VRE's own feed
   host, the same as its static GTFS). No published terms.
 - **Fairfax Connector:** `https://www.fairfaxcounty.gov/gtfsrt/trips`, no key. Fairfax County.

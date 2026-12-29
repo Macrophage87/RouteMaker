@@ -3078,6 +3078,9 @@ class JunctionRater(models.Model):
     along_stress = models.FloatField(null=True)
     along_delay_s = models.FloatField(null=True)
     loaded_at = models.DateTimeField(default=timezone.now)
+    # The rating model's estimate, where no rater has been (`manage.py load_model_junctions`): to
+    # rate still counts it as unrated, and the model never learns from it.
+    by_model = models.BooleanField(db_default=False, default=False)
 
 
 class JunctionRatedFacts(models.Model):

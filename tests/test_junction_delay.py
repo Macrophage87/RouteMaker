@@ -1193,6 +1193,19 @@ class TestRoadsidePath:
         )
         assert d.delay_at(right, beside=primary) == d.delay_at(on_road) == 0
 
+    def test_a_turn_off_a_side_path_where_no_other_road_meets(self) -> None:
+        """No other road at the node (or only a driveway): the rider gives way to the road
+        joined, on a left, or a right onto a road busier than the one beside."""
+        primary = d.ROAD_RANK["primary"]
+        for others in ((), (("driveway", "service_other"),)):
+            left = junction(
+                *others, movement=Movement.LEFT, in_use="cycleway", in_class=None, out_way=2
+            )
+            assert d.delay_at(left, beside=primary) == d.delay_at(left) == d.STOP_DELAY_S
+            right = replace(left, movement=Movement.RIGHT, out_class="primary")
+            beside = d.ROAD_RANK["secondary"]
+            assert d.delay_at(right, beside=beside) == d.GIVE_WAY_DELAY_S[primary]
+
     def test_a_standalone_trail_crossing_a_road_still_gives_way(self) -> None:
         crossing = junction(*SECONDARY, headings=(0.0, 180.0), **TRACK)
         assert d.beside_rank_at(crossing) is None

@@ -44,7 +44,11 @@ class Command(BaseCommand):
         rated = options["rated"]
         if len(rated) != 10 or rated[4] != "-" or rated[7] != "-":
             raise CommandError("--rated is a day, YYYY-MM-DD")
-        known = set(JunctionRater.objects.values_list("junction", flat=True).distinct())
+        known = set(
+            JunctionRater.objects.filter(by_model=False)
+            .values_list("junction", flat=True)
+            .distinct()
+        )
         found: dict[str, tuple[dict, str]] = {}
         counts: Counter = Counter()
         for name in options["items"]:

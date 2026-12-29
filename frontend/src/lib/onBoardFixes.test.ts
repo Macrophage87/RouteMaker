@@ -5,7 +5,7 @@ import assert from "node:assert/strict";
 import type { TransitStep } from "./api.ts";
 import type { LonLat } from "./geo.ts";
 import { onBoardLeg, type OnBoardState } from "./onBoard.ts";
-import { onBoardStart, onBoardStep } from "./onBoardStep.ts";
+import { onBoardFrom, onBoardStart, onBoardStep } from "./onBoardStep.ts";
 
 const MILE = 1609.34;
 const north = (m: number): LonLat => [-76.6, 39 + m / 111_195];
@@ -192,4 +192,26 @@ test("on the other line that goes there too, seen by rough fixes underground: no
   }
   assert.ok(said.every((s) => s.t >= 900), JSON.stringify(said));
   assert.equal(said.at(-1)?.text, "Get off here: S3.");
+});
+
+test("said to be on the bus by mistake: a good fix behind on its way quiets the timetable, and back at the boarding stop it is waited for", () => {
+  // Said between the fourth and fifth stops, 300 m apart, then ridden back to the first at 10 mph.
+  const { leg, at } = legOf([0, 300, 600, 900, 1200, 1500], [0, 60, 120, 180, 240, 300], true);
+  let state = onBoardFrom(leg, at(1000), 0);
+  const said: string[] = [];
+  const goes = (t: number, m: number) => {
+    const out = onBoardStep(leg, state, t * 1000, { point: at(m), accuracyM: 8, speedMs: 4.5, headingDeg: null, at: t * 1000 });
+    state = out.state;
+    said.push(...out.said);
+  };
+  let t = 0;
+  for (let m = 1000; m > 200; m -= 4.5) goes((t += 1), m);
+  assert.deepEqual(said, []);
+  assert.ok(state.awayAt, "the timetable says nothing of this rider");
+  for (let m = 200; t < 420; m -= 4.5) goes((t += 1), Math.max(0, m));
+  assert.deepEqual(said, []);
+  assert.equal(state.boardedAt, null);
+  // The bus there: followed from its first stop.
+  for (let m = 0; m < 1500; m += 9) goes((t += 1), m);
+  assert.deepEqual(said, ["Next stop: S5. Press the stop button to get off there.", "Get off here: S5."]);
 });

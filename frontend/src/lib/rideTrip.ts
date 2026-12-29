@@ -80,6 +80,8 @@ export interface RideRest {
   preset: PresetId;
   /** The leg's length on the plan, where its line is drawn; null otherwise. */
   metres: number | null;
+  /** What comes after that stop is no longer than BRIEF_M: a station's door, a dock or the finish is by it. */
+  brief?: boolean;
 }
 
 export interface RideTrip {
@@ -151,6 +153,12 @@ export function stopReachedSaid(button: string): string {
 export type RestAnswer = string | null | { said: string; retry: true };
 /** Ride the rest pressed again within this, after closures were said, rides it anyway. */
 export const REST_ANYWAY_MS = 60_000;
+/** A ride or walk after a bus this short may be over before the rider is seen to leave the stop (lib/offBus.ts). Our default, unmeasured. */
+export const BRIEF_M = 75;
+/** One planned early, for a rider maybe off the bus, is started no later than this: the closures on it were looked up then. Our default, unmeasured. */
+export const REST_READY_MS = 300_000;
+/** One planned early is given up after this, so a request lost in a dead spot holds the ride up no longer. Our default, unmeasured. */
+export const REST_EARLY_MS = 15_000;
 /** Closures on the rest's line, said on the ride screen (its dialog is in the hidden panel). */
 export function restClosedSaid(names: readonly string[]): string {
   return t("Closed on the way: {names}. Press {button} again to ride anyway.", { names: [...new Set(names)].join(", "), button: t("Ride the rest") });
@@ -438,6 +446,7 @@ function transitTrip(route: RouteResponse, destination: LonLat | null): RideTrip
     const between = steps.slice(offAt + 1, restAt);
     const alight = off.coordinates.length > 0 ? off.coordinates[off.coordinates.length - 1] : null;
     const moreTransit = steps.some((s, i) => i > restAt && isTransitStep(s));
+    const next = steps.slice(offAt + 1).find((s) => s.coordinates.length >= 2);
     rest = {
       text: stepText(step),
       out: between.length > 0 && between.every((s) => s.mode === "exit") ? between.map(planWords).join(" ") : null,
@@ -449,6 +458,7 @@ function transitTrip(route: RouteResponse, destination: LonLat | null): RideTrip
       preset: moreTransit ? (plan.mode as PresetId) : step.mode === "bikeshare" ? "bikeshare" : ownEbike(route) ? "ebike" : "default",
       // The trip again is its own transit plan: only its line is ridden, whatever the length to the destination.
       metres: moreTransit ? null : step.coordinates.length >= 2 ? pathLengthM(step.coordinates) : null,
+      brief: !!next && pathLengthM(next.coordinates) <= BRIEF_M,
     };
   }
   const onFoot = walksLine(route) ? { turns: lineStep.turns ?? [] } : undefined;
