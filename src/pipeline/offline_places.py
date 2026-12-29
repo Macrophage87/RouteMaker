@@ -16,7 +16,12 @@ from collections.abc import Iterable, Mapping
 from dataclasses import dataclass
 
 # The place kinds, in the order the pack lists them (`KINDS`); the phone shows each in words.
-KINDS = ("town", "park", "trailhead", "station", "food", "shop", "bike", "sight", "place", "peak")
+# A new kind goes last. "fuel" is the newest: a list without it is an older map's, whose gas
+# stations are "place" (lib/offlineSearch.ts asBranches).
+KINDS = (
+    "town", "park", "trailhead", "station", "food", "shop", "bike", "sight", "place", "peak",
+    "fuel",
+)  # fmt: skip
 
 _TOWN = frozenset(
     {"city", "town", "village", "hamlet", "suburb", "neighbourhood", "quarter", "locality"}
@@ -40,7 +45,7 @@ _SIGHT = frozenset(
 _PLACE_AMENITY = frozenset(
     {
         "school", "college", "university", "library", "hospital", "townhall", "community_centre",
-        "place_of_worship", "fuel", "post_office", "theatre", "arts_centre", "marketplace",
+        "place_of_worship", "post_office", "theatre", "arts_centre", "marketplace",
         "ranger_station", "shelter", "toilets", "drinking_water",
     }
 )  # fmt: skip
@@ -77,6 +82,8 @@ def place_kind(tags: Mapping[str, str]) -> str | None:
         return "peak"
     if "shop" in tags:
         return "shop"
+    if tags.get("amenity") == "fuel":
+        return "fuel"
     if tags.get("amenity") in _PLACE_AMENITY or tags.get("leisure") in (
         "sports_centre",
         "stadium",

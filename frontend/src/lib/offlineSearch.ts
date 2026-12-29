@@ -81,6 +81,7 @@ const KIND_TAG: Record<string, [string, string]> = {
   food: ["amenity", "restaurant"],
   shop: ["shop", "yes"],
   bike: ["shop", "bicycle"],
+  fuel: ["amenity", "fuel"],
 };
 
 interface Found {
@@ -96,18 +97,25 @@ interface Found {
  */
 function packRank(place: Place, query: readonly string[], score: number): number {
   const fit = nameFit(place, query.join(" "));
-  return fit === "asked" || (fit === "equal" && !/^(street|food|shop|bike)$/.test(place.kind)) ? 2 : 5 - score;
+  return fit === "asked" || (fit === "equal" && !/^(street|food|shop|bike|fuel)$/.test(place.kind)) ? 2 : 5 - score;
 }
 
+/** A shop this far from a place whose name it begins with is not that place's own. Our default, unmeasured. */
+const OWN_SHOP_M = 8_000;
+
 /**
- * The map's "place" may be a school or a gas station. One farther off than a shop of the same name is taken as a branch of
- * it (a Safeway's gas station), for the order here and the search box's own (geocode.ts nearestFirst).
+ * For a map built before gas stations had a kind of their own ("fuel", 0.55), whose "place" may be a school or a gas
+ * station: one farther off than a shop of its name, or of a longer one far from it ("Giant", "Giant Food"), is taken as a
+ * branch, for the order here and the search box's own (geocode.ts nearestFirst). A college's own bookstore is near it.
  */
 function asBranches(found: readonly Found[]): void {
-  const name = ({ place }: Found) => words(place.name).join(" ");
-  const shops = new Map<string, number>();
-  for (const f of found) if (f.place.kind === "shop" || f.place.kind === "food") shops.set(name(f), Math.min(f.distM, shops.get(name(f)) ?? Infinity));
-  for (const f of found) if (f.place.kind === "place" && f.distM > (shops.get(name(f)) ?? Infinity)) Object.assign(f.place, { kind: "shop", osm_key: "shop", osm_value: "yes" });
+  const shops = found.filter(({ place }) => place.kind === "shop" || place.kind === "food").map((f) => ({ ...f, name: `${words(f.place.name).join(" ")} ` }));
+  for (const { place, distM } of found) {
+    if (place.kind !== "place") continue;
+    const name = `${words(place.name).join(" ")} `;
+    const branch = shops.some((s) => s.distM < distM && (s.name === name || (s.name.startsWith(name) && haversineM([s.place.lon, s.place.lat], [place.lon, place.lat]) > OWN_SHOP_M)));
+    if (branch) Object.assign(place, { kind: "shop", osm_key: "shop", osm_value: "yes" });
+  }
 }
 
 /** The places in an opened pack named by `query`: its named places, and its streets at the stretch nearest `near`. */
@@ -128,7 +136,7 @@ export function packMatches(graph: CorridorGraph & PackPlaces, query: readonly s
       found.push({ place, rank: score, distM: dist(point) });
     }
   }
-  asBranches(found);
+  if (!kinds.includes("fuel")) asBranches(found);
   for (const f of found) f.rank = packRank(f.place, query, f.rank);
   const streets = streetEdges(graph);
   graph.names.forEach((name, index) => {

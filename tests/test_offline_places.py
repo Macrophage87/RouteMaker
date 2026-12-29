@@ -30,6 +30,10 @@ def test_a_named_place_a_rider_might_ride_to_is_kept_and_nothing_else() -> None:
     assert place_kind({"tourism": "viewpoint", "name": "Overlook"}) == "sight"
     assert place_kind({"natural": "peak", "name": "Hawksbill"}) == "peak"
     assert place_kind({"amenity": "library", "name": "Main Library"}) == "place"
+    # A gas station is a branch, not a landmark (Stephen, 2026-12-29); one with a shop is a shop.
+    assert place_kind({"amenity": "fuel", "name": "Corner Gas"}) == "fuel"
+    assert place_kind({"amenity": "fuel", "shop": "convenience", "name": "Corner Gas"}) == "shop"
+    assert KINDS[-1] == "fuel", "older maps' numbers stay as they are"
     # No name, a name that is a sentence, or nothing to ride to: not kept.
     assert place_kind({"amenity": "cafe"}) is None
     assert place_kind({"amenity": "cafe", "name": "x" * 81}) is None
