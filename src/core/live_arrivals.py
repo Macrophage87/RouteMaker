@@ -32,8 +32,9 @@ Where the file cannot be written, and for an agency's own JSON (`kind`), each wo
 keeps its own. Each fetch is within `DOWNLOAD_S` from
 connecting to its last byte (each socket read within `TIMEOUT_S`) and `MAX_BYTES`, the whole
 lookup within `BUDGET_S`; a failed fetch (whatever its error) is not tried again for
-`FAILURE_PAUSE_S`. A feed whose header time is more than `STALE_S` (3 min) old is not shown
-live. Only the configured URLs' hosts and ports are fetched (`allowed_hosts`), over HTTPS, and a
+`FAILURE_PAUSE_S`, nor one that refuses our key for `KEY_PAUSE_S`. A feed whose header time is more
+than `STALE_S` (3 min) old is not shown live.
+Only the configured URLs' hosts and ports are fetched (`allowed_hosts`), over HTTPS, and a
 redirect off that host is refused, as is any redirect of a POST. What is kept is the feed's
 predictions alone, replaced each fetch: never who asked, nor the stop (SEPTA's are held by
 station, so only in the memory of the worker that asked), at most `KEPT` addresses. One that no
@@ -82,6 +83,10 @@ BUDGET_S = 3.5
 LOGIN_S = 10.0
 # A feed whose header says it was made longer ago than this is not shown live.
 STALE_S = 180
+# A feed that refuses our key (`KEY_REFUSED`: not allowed it, or asked too often) counts against the
+# same key's other feeds. As long as an attempt is remembered (`_drop_oldest`). Our default.
+KEY_PAUSE_S = STALE_S
+KEY_REFUSED = frozenset({401, 403, 429})
 # Addresses whose last reading is held in each worker, the longest untried dropped first: our
 # default (today's feeds are some 30; a system asked by station has one address a station).
 KEPT = 100
@@ -109,6 +114,10 @@ class Unavailable(Exception):
 class Refused(Unavailable):
     """The host answered with an HTTP error. For a feed with a token that counts as refusing it: how
     NJ TRANSIT does so is not known (core.njt_token)."""
+
+    def __init__(self, message: str, status: int | None = None) -> None:
+        super().__init__(message)
+        self.status = status
 
 
 @dataclass(frozen=True)
@@ -268,7 +277,7 @@ def http_get(
         with opener.open(request, timeout=min(timeout, download_s)) as response:
             body = read_body(response, host or "", deadline)
     except urllib.error.HTTPError as error:
-        raise Refused(f"{host}: HTTP {error.code}") from None
+        raise Refused(f"{host}: HTTP {error.code}", error.code) from None
     except (
         TimeoutError,
         urllib.error.URLError,
@@ -318,7 +327,7 @@ class Feeds:
         self._lock = threading.Lock()
         self._locks: dict[str, threading.Lock] = {}
         # url -> (when last fetched, whether that fetch worked)
-        self._tried: dict[str, tuple[float, bool]] = {}
+        self._tried: dict[str, tuple[float, bool, float]] = {}
         # url -> its last good reading
         self._good: dict[str, Index | live_readers.Board] = {}
 
@@ -330,18 +339,15 @@ class Feeds:
     def _fresh(self, url: str) -> bool:
         return self._recent(self._tried.get(url))
 
-    def _recent(self, tried: tuple[float, bool] | None) -> bool:
-        if tried is None:
-            return False
-        ttl = CACHE_TTL_S if tried[1] else FAILURE_PAUSE_S
-        return 0 <= self._clock() - tried[0] < ttl
+    def _recent(self, tried: tuple[float, bool, float] | None) -> bool:
+        return tried is not None and 0 <= self._clock() - tried[0] < tried[2]
 
     def _drop_oldest(self) -> None:
         """Drop the addresses past `KEPT`, and those no card has asked for in `STALE_S` (too old
         to show); one being fetched stays."""
         with self._lock:
             by_age = sorted(list(self._tried.items()), key=lambda item: item[1][0])
-            for place, (url, (tried, _ok)) in enumerate(by_age):
+            for place, (url, (tried, _ok, _wait)) in enumerate(by_age):
                 if place >= len(by_age) - KEPT and self._clock() - tried <= STALE_S:
                     continue
                 lock = self._locks.get(url)
@@ -388,7 +394,7 @@ class Feeds:
 
     def _refresh(self, config: FeedConfig, shared: live_pack.SharedFeed | None = None) -> None:
         """Fetch the feed, for every worker where `shared` (whose lock this one holds)."""
-        url, ok = config.url, False
+        url, ok, wait_s = config.url, False, FAILURE_PAUSE_S
         try:
             fetch = self._fetch or partial(http_get, hosts=allowed_hosts(self._configs()))
             if config.login:
@@ -399,17 +405,21 @@ class Feeds:
                     headers["Accept"] = "application/json"
                 body = fetch(request_url(config), headers, TIMEOUT_S)
                 found = read(config, body, self._wall())
-            self._good[url] = found if shared is None else shared.keep(found, self._clock())
-            ok = True
+            self._good[url] = (
+                found if shared is None else shared.keep(found, self._clock(), CACHE_TTL_S)
+            )
+            ok, wait_s = True, CACHE_TTL_S
         except (Unavailable, njt_token.NoToken, gtfs_rt.BadFeed) as error:
             # The system and why, never the stop asked for, the key or who asked.
             logger.warning("live arrivals: %s: %s", config.system, error)
+            if config.key_env and getattr(error, "status", None) in KEY_REFUSED:
+                wait_s = KEY_PAUSE_S
         except Exception as error:  # noqa: BLE001 - any failure is the timetable's times
             # Its type alone: an unexpected error's words could carry the URL or the key.
             logger.warning("live arrivals: %s: %s", config.system, type(error).__name__)
-        self._tried[url] = (self._clock(), ok)
+        self._tried[url] = (self._clock(), ok, wait_s)
         if shared is not None and not ok:
-            shared.failed(self._clock())
+            shared.failed(self._clock(), wait_s)
             last = shared.reading()  # one another worker read, where this one has none or older
             if last is not None:
                 self._good[url] = last

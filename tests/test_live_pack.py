@@ -13,6 +13,7 @@ import sys
 import threading
 import time
 import weakref
+from dataclasses import replace
 from pathlib import Path
 
 import pytest
@@ -139,6 +140,27 @@ def test_a_failure_pauses_every_worker_and_leaves_them_the_last_reading(worker, 
     clock.now += live_arrivals.FAILURE_PAUSE_S + 1
     worker(fetch).reading(CONFIG)
     assert len(fetch.asked) == 3
+
+
+def test_a_feed_that_refuses_our_key_is_left_longer_by_every_worker(
+    worker, clock, monkeypatch
+) -> None:
+    # Swiftly, 2026-12-29: one key, allowed one of its five feeds and refused (403) the others.
+    monkeypatch.setenv("EXAMPLE_FEED_KEY", "k-123")
+    keyed = replace(CONFIG, key_env="EXAMPLE_FEED_KEY", key_header="api_key")
+    for status, pause in (
+        (403, live_arrivals.KEY_PAUSE_S),
+        (429, live_arrivals.KEY_PAUSE_S),
+        (500, live_arrivals.FAILURE_PAUSE_S),
+    ):
+        fetch = Fetcher(live_arrivals.Refused(f"feeds.example.org: HTTP {status}", status))
+        clock.now += live_arrivals.KEY_PAUSE_S + 1
+        assert worker(fetch).reading(keyed) is None
+        clock.now += pause - 1
+        assert worker(fetch).reading(keyed) is None and len(fetch.asked) == 1, status
+        clock.now += 2
+        worker(fetch).reading(keyed)
+        assert len(fetch.asked) == 2, status
 
 
 def test_a_replaced_reading_is_let_go_at_once(worker, clock) -> None:
