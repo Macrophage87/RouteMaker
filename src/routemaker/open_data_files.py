@@ -445,7 +445,7 @@ def readme(
     w("## Files\n\n")
     w(
         "One set for each metro area, whole counties with the country around it, as far as our "
-        "map reaches. Each road is in one area only.\n\n"
+        "map reaches. Each road piece is in one area only, the one it starts in.\n\n"
         "| Area | In the file names | Road pieces |\n|---|---|---|\n"
     )
     for key, name, roads in metros:
@@ -461,7 +461,10 @@ def readme(
     )
     w("## Layers\n\n")
     for name, (fields, count) in layers.items():
-        w(f"### {name} ({count:,} features)\n\n{open_data.LAYER_DESCRIPTIONS[name]}\n\n")
+        w(
+            f"### {name} ({count:,} features in all areas)\n\n"
+            f"{open_data.LAYER_DESCRIPTIONS[name]}\n\n"
+        )
         w("| Field | Meaning |\n|---|---|\n")
         for field_name, _ in fields:
             w(f"| `{field_name}` | {open_data.FIELD_NOTES[field_name]} |\n")

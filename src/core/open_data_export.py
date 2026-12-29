@@ -132,7 +132,9 @@ class Area:
 
 
 # The nearest outline to a point: the one it is in, or for a bridge past every shore the closest.
-_AREA_OF = "SELECT o.n FROM metro_outline o ORDER BY o.g OPERATOR(public.<->) {point}, o.n LIMIT 1"
+# No second sort key: with one, PostgreSQL sorts every outline for every road instead of asking the
+# index (over an hour for 5 million roads, not about a minute).
+_AREA_OF = "SELECT o.n FROM metro_outline o ORDER BY o.g OPERATOR(public.<->) {point} LIMIT 1"
 
 
 def split_by_area(schema: str | None = None) -> list[Area]:
@@ -257,6 +259,23 @@ def junction_rows(area: Area) -> Iterator[tuple[dict, bytes]]:
     for record in _stream(sql, 10_000):
         row = dict(zip(keys, record[:-2], strict=True))
         yield open_data.junction_row(row), files.point_wkb(record[-2], record[-1])
+
+
+def check_complete(counts: dict[str, int]) -> None:
+    """Every road and junction found at the start was written: a table loaded again during the
+    export has new ids, and its rows would be left out without a word."""
+    with connection.cursor() as cursor:
+        for layer, query in (
+            ("roads", "SELECT count(*) FROM road_area"),
+            ("junctions", "SELECT count(*) FROM junction_area"),
+        ):
+            cursor.execute(query)
+            (expected,) = cursor.fetchone()
+            if counts.get(layer, 0) != expected:
+                raise RuntimeError(
+                    f"{counts.get(layer, 0):,} of {expected:,} {layer} were written: "
+                    "the table changed during the export; run it again"
+                )
 
 
 def junction_areas() -> set[int]:
@@ -449,6 +468,7 @@ def export(
                 layers.append((name, "POINT", iter(points[area.n])))
         members[area.key] = _write_area(folder / area.key, built, area, layers, result)
 
+    check_complete(result.counts)
     if arlington:
         arlington_comparison(arlington, comparison, schema)
     result.comparison = comparison.summary()

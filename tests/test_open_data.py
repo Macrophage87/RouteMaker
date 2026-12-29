@@ -594,6 +594,44 @@ def test_each_metro_area_has_its_own_files(segment_schemas, tmp_path: Path, monk
     assert f"| DC–Baltimore | `{dc}` | {len(ways[dc])} |" in readme
 
 
+@db
+def test_the_area_of_a_point_comes_from_the_index(segment_schemas):
+    """Sorting every outline for every road took the export over an hour."""
+    from core import open_data_export
+
+    _insert(segment_schemas[0], 1)
+    open_data_export.split_by_area()
+    lookup = open_data_export._AREA_OF.format(point="ST_SetSRID(ST_MakePoint(-77, 38.9), 4326)")
+    with connection.cursor() as cursor:
+        cursor.execute("SET enable_seqscan = off")
+        try:
+            cursor.execute("EXPLAIN " + lookup)
+            plan = "\n".join(line for (line,) in cursor.fetchall())
+        finally:
+            cursor.execute("RESET enable_seqscan")
+    assert "Index Scan" in plan and "Sort" not in plan, plan
+
+
+@db
+def test_an_export_that_loses_rows_fails(segment_schemas, tmp_path: Path, monkeypatch):
+    """A table loaded again meanwhile has new ids: never a file with rows missing."""
+    from core import open_data_export
+
+    _insert(segment_schemas[0], 1)
+    split = open_data_export.split_by_area
+
+    def split_then_reload(schema=None):
+        areas = split(schema)
+        with connection.cursor() as cursor:
+            cursor.execute(f"UPDATE {segment_schemas[0]}.segment SET id = id + 1000")
+        return areas
+
+    monkeypatch.setattr(open_data_export, "split_by_area", split_then_reload)
+    with pytest.raises(RuntimeError, match="0 of 1 roads"):
+        open_data_export.export(tmp_path, "2026-11-05", None)
+    assert not list(tmp_path.glob("*.zip"))
+
+
 def test_the_export_reads_only_the_map():
     """No ride, rider, account, location or log table is named in the export (the project's
     privacy rule: nothing identifying is published)."""
