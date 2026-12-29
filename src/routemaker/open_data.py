@@ -387,6 +387,7 @@ JUNCTION_FIELDS: tuple[tuple[str, str], ...] = (
     ("left_delay_s", "REAL"),
     ("along_lts", "REAL"),
     ("along_delay_s", "REAL"),
+    ("level_from", "TEXT"),
 )
 
 
@@ -403,6 +404,7 @@ def junction_row(row: Mapping) -> dict:
     for move in ("cross", "left", "along"):
         out[f"{move}_lts"] = _rounded(row.get(f"{move}_stress"), 1)
         out[f"{move}_delay_s"] = _rounded(row.get(f"{move}_delay_s"), 1)
+    out["level_from"] = "trained model" if row.get("by_model") else "AI raters"
     return out
 
 
@@ -549,6 +551,7 @@ FIELD_NOTES = {
     "left_delay_s": "Seconds a rider loses on that left, as rated.",
     "along_lts": "Stress of riding straight on along the busiest road past the junction.",
     "along_delay_s": "Seconds a rider loses riding along, as rated.",
+    "level_from": "AI raters, or our trained model where no rater has rated the junction.",
     "ddot_id": "DDOT's rack id.",
     "bcdot_id": "Baltimore City's rack id (bc = installed rack, bs = corral, ba = 2021 inventory).",
     "racks": "Number of racks.",

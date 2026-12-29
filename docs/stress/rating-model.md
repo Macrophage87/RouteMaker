@@ -1,8 +1,8 @@
 # The rating model: an alternative to the raters, and a check on them
 
-A small trained model that copies our AI raters is kept in `scripts/rating_model/`. **It rates nothing on the map.** The
-raters stay the standard. The model is there for two uses: listing the ratings worth a second, more skeptical look, and
-rating streets if raters can't be used. Each map's data release carries both models
+A small trained model that copies our AI raters is kept in `scripts/rating_model/`. **It rates no street on the map.** The
+raters stay the standard. The model lists the ratings worth a second, more skeptical look, can rate streets if raters
+can't be used, and can stand in for the formula at junctions no rater has reached. Each map's data release carries both models
 (`scripts/beta/data-release.sh`), with `scripts/rating_model/README.md` as their description. The owner, 2026-12-28:
 "Keep the model and it's code in the repo as an
 alternative and potential check", and "In the future, we could also use the model and more skeptically rate those that
@@ -41,7 +41,7 @@ map. A suggested way to use them, not yet tried or decided:
    that caught 92% of those misses, but only 6% of the streets rated too harsh.
 2. They also read any street the model calls calm and the formula stressful (the formula called fewer stressful streets
    calm, 86 against 115 of 17,182), and a random sample of the rest. If the sample is poor, they read them all.
-3. Raters rate every junction. The model's doubt flagged only 30 of the 210 hard crossings it called easy.
+3. Raters rate junctions as usage allows; the model fills in the rest (below).
 
 Never train the model on its own levels.
 
@@ -61,7 +61,37 @@ python3 $R improve streets --pair $F $F [--pair UNITS FINAL ...] --out new.json.
    of training.
 3. If it wrote one, replace `models/streets.json.xz` in a pull request, with both score lines. If not, keep the present one.
 
-Junctions: the build doesn't list their ratings yet. After a junction rating run, `improve junctions` works the same way.
+Junctions work the same way, with `improve junctions` and `rated-junctions.jsonl.gz`: a fifth of the junctions our raters
+have rated, by place, leaving out any whose roads' facts have changed since.
+
+## Fill in junctions no rater has rated
+
+Without a rating, a junction is priced by the formula. The model does better there. At the same junctions, all in places
+it had not learned from:
+
+| | Within half a level | Hard ones (3.5 or more) called easy (2.5 or less) |
+| --- | --- | --- |
+| Crossing, model | 96.0% | 9 of 400 |
+| Crossing, formula | 72.8% | 3 of 400 |
+| Turning left, model | 94.4% | 15 of 568 |
+| Turning left, formula | 68.3% | 170 of 568 |
+
+```
+python3 $R rate junctions --items junctions-to-rate.jsonl.gz --out model-junctions.jsonl
+python manage.py load_model_junctions model-junctions.jsonl junctions-to-rate.jsonl.gz junction-nodes.tsv
+```
+
+1. Take the two lists from a build with `--rate-areas`, or from `junction_export --unrated` on the map being served.
+   Always make them fresh: nothing can tell that an old list no longer fits the map.
+2. Run the second command at home, never on the beta: it needs more memory than the beta can spare, and a load there makes
+   the beta refuse home's next ratings as older. It says what it would load. `--confirm` loads it, on the owner's go: it
+   changes riders' routes.
+3. Run `manage.py mark_all_way_stops --again`, then ship with `--junction-ratings` (docs/BETA-RUNBOOK.md, "New data only").
+4. Do all of this again after each map build, and after `load_junction_raters`, which clears the estimates.
+
+A rater's rating is never replaced, and an estimated junction still counts as unrated, so raters can take it later. A rater's
+rating within reach also comes before an estimate on a route. The junction's card says "Estimated by our trained model";
+the map's dots and a route's own notes don't tell the two apart.
 
 ## Run the check
 
@@ -82,23 +112,48 @@ and neither 18. So expect most second looks to confirm the rating.
 
 - **Method.** Gradient-boosted decision trees (LightGBM), one model for streets and one each for crossing a junction and
   turning left. Each gives a chance for every level, half steps and Avoid included; the level with the smallest expected
-  miss is chosen. A junction model can also say that a move doesn't exist. The settings are our default and were never
-  tuned.
-- **Facts.** 45 for a street and 66 for a junction, in `features.py`, from the same records the raters read. Names and
+  miss is chosen, and for a junction a level too calm counts twice (our default; on streets that brought more harsh
+  misses and no gain overall). A junction model can also say that a move doesn't exist. The settings are our default and
+  were never tuned.
+- **Facts.** 45 for a street and 86 for a junction, in `features.py`, from the same records the raters read. Names and
   notes are not read. A missing count or speed is filled from the local records the raters were shown.
-- **Trained on** ratings on file on 2026-12-28 outside the hidden squares: 212,644 street groups and 126,025 junctions, in
+- **Trained on** ratings on file on 2026-12-28 outside the hidden squares: 212,644 street groups and 104,642 junctions, in
   DC, Maryland, Virginia, West Virginia, Delaware, Pennsylvania, South Jersey and Southwest Florida. Some outer parts of
   Maryland and Virginia are not in it yet. The files in `models/` hold the trees, not the records. Some records came
   from agencies whose terms don't let us publish them, so the training rows stay out of the repository.
 - **The models kept here, in the hidden squares:** streets 98.2% within half a level of 24,476 groups, 0.8% a level or
-  more too calm, 74 of 7,514 stressful streets called calm. Crossing a junction 94.5% (24 of 1,138 hard ones called
-  easy), turning left 96.8% (16 of 3,371).
+  more too calm, 74 of 7,514 stressful streets called calm. Crossing a junction 97.4% (8 of 1,042 hard ones called
+  easy), turning left 98.1% (11 of 3,285).
 - **First try of `improve`,** with the map's own copy of the eastern Pennsylvania and South Jersey ratings: no clear gain
   (stressful streets called calm 70, against 74), so the present model stayed. That copy held no new ratings.
-- **Hidden squares.** A tenth of the squares half a degree (about 30 miles) wide, always the same ones. They hold Richmond
-  and Silver Spring; DC, Baltimore, Philadelphia, Pittsburgh and Norfolk are left to learn from. The size is the widest a
-  rating run's group spreads, so hardly any road is on both sides (54 of 6,310 checked). The share, counting too calm twice, a wrong "no such
-  move" as two levels, and asking for a gain of two standard errors are our defaults, unmeasured.
+- **Hidden squares.** A tenth of the squares half a degree (about 30 miles) wide, always the same ones. They hold
+  Richmond and Silver Spring; DC, Baltimore, Philadelphia, Pittsburgh and Norfolk are left to learn from. The size is
+  the widest a rating run's group spreads, so hardly any road is on both sides (54 of 6,310 checked). The share,
+  counting too calm twice, a wrong "no such move" as two levels, and asking for a gain of two standard errors are our
+  defaults, unmeasured.
+- **The junction model's second version** (2026-12-28) also reads who has the stop sign or signal, the lanes to cross, the
+  crosswalk's markings and what the quieter roads are; leans cautious when unsure; and learns only from junctions that
+  name a road. Hiding Florida, Maryland, and Virginia with DC in turn (the tests it was chosen on), then Pennsylvania
+  (run after):
+
+  | | First version | Second version |
+  | --- | --- | --- |
+  | Crossing, the three | 92.1% | 95.5% |
+  | Crossing, Florida | 92.0% | 92.9% |
+  | Turning left, the three | 96.1% | 97.8% |
+  | Hard crossings called easy | 130 of 5,934 | 45 of 5,954 |
+  | Hard left turns called easy | 139 of 21,957 | 100 of 21,914 |
+  | Crossing, Pennsylvania | 96.0% | 97.6% |
+  | Turning left, Pennsylvania | 98.4% | 97.9% |
+  | Pennsylvania's hard crossings called easy | 67 of 1,569 | 16 of 1,567 |
+  | Pennsylvania's hard left turns called easy | 27 of 9,149 | 6 of 9,148 |
+
+  In Florida, where the first version called more hard crossings easy than the formula, the two are now level: 23 and 21
+  of 1,736. It is a little harsher there: 5.8% of crossings a level or more too stressful, against 4.7%.
+- **Junctions left to the formula.** One that names no road; riding along the busiest road, which the model doesn't rate;
+  and a move the model says nobody can make. Waits stay the delay model's.
+- **Copies.** Many quiet junctions carry the rating of one read for a whole group, so some of what the junction model
+  learns from was not read one by one.
 - **The map's records say less** than a rating run's: no local counts, turn lanes or who gave the lane count.
 - **The tests below** used earlier models, each trained without the area it was tested on.
 - **Tested on streets it had not seen** (trained without them): Pennsylvania outside the already mapped west,
@@ -120,8 +175,8 @@ and neither 18. So expect most second looks to confirm the rating.
   Nearly all the dense and protected-lane groups are in Philadelphia. One figure got slightly worse: stressful streets
   called calm went from 132 to 143 of 17,215. Against the final ratings, reading the 20% most likely too calm catches
   87% of those misses (88% before). The other test results on this page are from before the addition.
-- **Tested on junctions with Pennsylvania hidden:** 96.3% within half a level for crossing and 98.3% for turning left. The
-  pilot hid each state in turn: crossing ranged from 84% (DC) to 96%, turning left from 92% (Florida) to 98%.
+- **The first junction version, with Pennsylvania hidden:** 96.3% within half a level for crossing and 98.3% for turning
+  left. The pilot hid each state in turn: crossing ranged from 84% (DC) to 96%, turning left from 92% (Florida) to 98%.
 - **`score` on ratings the model was trained on flatters it.** Test it in the hidden squares (`improve` prints that), or
   train without an area and pass that file with `--model`.
 - **Junctions with no road named** are skipped: the model called 1,152 hard crossings easy for want of the crossed road.

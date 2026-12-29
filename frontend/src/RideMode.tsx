@@ -214,7 +214,7 @@ import { BatteryNote } from "./BatteryNote.tsx";
 import { RAIL_INSET_PX, railLeastPx, useRailFitMoves } from "./lib/railFit.ts";
 import type { SimRide } from "./lib/simWindow.ts";
 import { FAILURE_SHOWN_AFTER_MS, WAITING_FOR_GPS, failureShown, handOver, readOnce, rideWatchOptions, watchRide, type RideGeoEnv } from "./lib/rideWatch.ts";
-import { HEARTBEAT_MAX_SPEED_MS, PAUSE_CHECK_MS, PausedFixes, beatKeepsGps, heartbeatFix, movedFromPause, rideStayPausedSaid, stayStep, stayedLong, type Stay } from "./lib/ridePause.ts";
+import { HEARTBEAT_MAX_SPEED_MS, PAUSE_CHECK_MS, PausedFixes, STAY_MISSED_MS, beatKeepsGps, heartbeatFix, movedFromPause, rideStayPausedSaid, stayStep, stayedLong, type Stay } from "./lib/ridePause.ts";
 import { rideBuzz, rideGeoEnv, rideWake, ridesHidden, showTurnCard, speaksAloud } from "./lib/nativeShell.ts";
 import { cardAtM, noteCard, turnCard } from "./lib/turnCard.ts";
 import { stationCard, transitTurnCard, type BoardingNext } from "./lib/transitCard.ts";
@@ -3197,8 +3197,11 @@ export function RideMode({
     if ((rideRef.current.arrived || partsBefore()) && onwardRef.current !== null) followOnward(null);
     if (sim || !rideRef.current.arrived || !stayedLong(stay.current, now)) return;
     // Never paused while a walk or a train after the line is still being followed: waiting on a platform is not the end.
-    // The last walk, its time long over, is.
-    const overdue = onwardRef.current?.index === onwardParts.length - 1 && walkOverdue(onwardParts, onwardRef.current, now);
+    // The last walk, its time long over, is, and one whose stop was missed; before it, a stop missed only for longer.
+    const at = onwardRef.current;
+    const missed = missedNow(at) !== null;
+    const lastWalk = at?.index === onwardParts.length - 1 && onwardParts[at.index].kind === "walk";
+    const overdue = missed ? lastWalk || now - stay.current!.since >= STAY_MISSED_MS : lastWalk && walkOverdue(onwardParts, at, now);
     if (!overdue && onwardActive(onwardParts, onwardRef.current ?? (onwardParts.length > 0 ? onwardStart(onwardParts, now) : null))) return;
     pauseSpot.current = stay.current?.point ?? null;
     stay.current = null;

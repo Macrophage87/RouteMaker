@@ -38,6 +38,19 @@ def get(client, at=NODE):
     return client.get(FACTS, {"lon": at[0], "lat": at[1]}, **fresh_client())
 
 
+@db
+@pytest.mark.parametrize(
+    "by_model, word", [(False, " Rated "), (True, " Estimated by our trained")]
+)
+def test_the_card_says_when_a_level_is_the_models_estimate(
+    client, segment_schemas, by_model, word
+) -> None:
+    row = rater()
+    row.by_model = by_model
+    row.save()
+    assert word in get(client).json()["assumed"]
+
+
 def lines(road) -> list[str]:
     return [
         f"{f['label']}: {f['value']}" + (", estimated" if f["kind"] == "estimated" else "")

@@ -12398,10 +12398,11 @@ the panel's facts and what its Why line says now (`noteless-ratings.jsonl.gz`, c
 `out/`. A failure is a warning. By hand: `./manage.py noteless_ratings --out <folder>`
 (`--pbf <extract>` adds the ways' names).
 
-### The rated streets from the box
+### The rated streets and junctions from the box
 
-Every run also sends `out/rated-roads.jsonl.gz` (`manage.py rating_export --rated`): the streets our AI raters have rated on
-this map, with their facts and levels, for the rating model to learn from. A failure is a warning. What to do with it:
+Every run also sends `out/rated-roads.jsonl.gz` (`rating_export --rated`) and `out/rated-junctions.jsonl.gz`
+(`junction_export --rated`): the streets, and a fifth of the junctions, our AI raters have rated on this map, with their facts
+and levels, for the rating model to learn from. A failure is a warning. What to do with it:
 docs/stress/rating-model.md, "Improve it after each map build".
 
 ### The change report from the box

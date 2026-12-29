@@ -633,7 +633,7 @@ own junction reading {c("rm_junctions")}.</p>
 <figcaption>A rated movement's cost by its level, before rush hour. Below 2.5 it costs nothing, but for the give-way case (our defaults, unmeasured, on the road scale {c("rm_junctions")}).</figcaption>
 </figure>
 <h3>Base costs and multipliers</h3>
-<p>A junction no rater has rated, and a right turn, use the base costs in the diagram above, multiplied by the
+<p>A junction no rater has rated takes our trained model's estimate where we have loaded one. Any other, and a right turn, use the base costs in the diagram above, multiplied by the
 crossed road's speed, lanes and traffic, and by the time of day {c("odot_apm", "mekuria", "broach", "zimmermann", "skov", "caviedes")}:</p>
 <ul>
 <li><strong>Rush hour</strong> 1.25 times, or 2 times where you give way to an LTS 4 or Avoid road that no signal

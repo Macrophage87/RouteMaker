@@ -153,7 +153,7 @@ def _control_key(controls: list[str], all_way: bool) -> str:
 
 
 _FIND_SQL = """
-SELECT t.junction, t.loaded_at
+SELECT t.junction, t.loaded_at, t.by_model
 FROM {table} AS t
 WHERE t.location && ST_Expand(ST_SetSRID(ST_MakePoint(%s, %s), 4326), %s)
   AND ST_DWithin(t.location::geography, ST_SetSRID(ST_MakePoint(%s, %s), 4326)::geography, %s)
@@ -170,9 +170,9 @@ ORDER BY t.node
 
 def _junction(
     lon: float, lat: float
-) -> tuple[list[tuple[float, float]], list[str], object, str] | None:
+) -> tuple[list[tuple[float, float]], list[str], object, str, bool] | None:
     """The rated junction nearest the spot within FIND_M: its nodes' places, their controls,
-    when it was loaded and its id; None when none is."""
+    when it was loaded, its id and whether the rating model estimated it; None when none is."""
     from .models import JunctionRater
 
     table = JunctionRater._meta.db_table
@@ -185,7 +185,7 @@ def _junction(
             return None
         cursor.execute(_NODES_SQL.format(table=table), [found[0]])
         rows = cursor.fetchall()
-    return [(r[0], r[1]) for r in rows], [r[2] or "" for r in rows], found[1], found[0]
+    return [(r[0], r[1]) for r in rows], [r[2] or "" for r in rows], found[1], found[0], found[2]
 
 
 def _roads_at(nodes: list[tuple[float, float]]) -> list[dict]:
@@ -426,7 +426,7 @@ def junction_facts(lon: float, lat: float) -> dict:
             "evidence": None,
             "assumed": "",
         }
-    nodes, controls, loaded_at, junction = found
+    nodes, controls, loaded_at, junction, by_model = found
     located: dict = {}
     # The router asked once for all the nodes where `_blocked` reads them all.
     if len(nodes) <= DIRECTION_NODES:
@@ -477,7 +477,8 @@ def junction_facts(lon: float, lat: float) -> dict:
         "control_key": _control_key(controls, all_way),
         "roads": roads,
         "evidence": info.evidence_of(inputs),
-        "assumed": f"{ASSUMED} Rated {when}; the roads are as the map has them now."
+        "assumed": f"{ASSUMED} {'Estimated by our trained model' if by_model else 'Rated'} {when}; "
+        "the roads are as the map has them now."
         if when
         else ASSUMED,
         "rated": when,
