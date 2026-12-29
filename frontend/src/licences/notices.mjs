@@ -150,6 +150,12 @@ export function withIconNotices(text, icons) {
   return out.join("\n").replace(/\n{3,}/g, "\n\n") + "\n";
 }
 
+/** The notices with the one for the search words (src/lib/place-kinds.json), in part from a package that is not bundled itself. */
+export function withWordNotice(text, root) {
+  const licence = readFileSync(join(root, "notices/id-tagging-schema.txt"), "utf8").trim();
+  return `${text.trimEnd()}\n\n---\n\nWords the place search knows, in part from:\n\n## @openstreetmap/id-tagging-schema - 7.4.0 (ISC)\n\n${licence}\n`;
+}
+
 /** A package's own licence file's text, or null. */
 export function licenceFile(dir) {
   const name = readdirSync(dir).find((f) => /^(licen[cs]e|copying)/i.test(f));
@@ -183,7 +189,7 @@ export function licenceNotices(root, fileName = "licenses.txt") {
         const icons = iconTexts(root);
         writeFileSync(
           file,
-          withIconNotices(withFontNotices(completeLicences(readFileSync(file, "utf8"), { fill: committed, inlined }), fonts), icons),
+          withWordNotice(withIconNotices(withFontNotices(completeLicences(readFileSync(file, "utf8"), { fill: committed, inlined }), fonts), icons), root),
         );
       },
     },

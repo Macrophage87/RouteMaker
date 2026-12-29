@@ -115,6 +115,12 @@ LOCATE_RADIUS_M = 1
 # live router (2026-10-02, 50 junctions a batch): 0.1-0.3 s and 2.6 MB a
 # batch, against 0.04-0.15 s and 0.5 MB at 1 m.
 APPROACH_RADIUS_M = int(APPROACH_M)
+# No reachability asked of either: by default the router walks the graph 50 nodes both ways from
+# every edge it may answer, most of a lookup's time (about four fifths, measured 2026-12-29), to
+# say which edges a route could start or end on. These lookups ask what meets at a point the
+# route already passes. The walk's one other effect was a stand-in: where the edges in reach were
+# cut off, the nearest one that is not, up to hundreds of metres away and no part of the node.
+LOCATE_REACHABILITY = 0
 # Two answers are the same point within this (degrees; /locate rounds to 1e-6).
 SAME_POINT_DEG = 2.5e-6
 # Edges of one way leaving the node within this many degrees of each other are
@@ -1089,7 +1095,13 @@ def _submit(
                 locate,
                 {
                     "locations": [
-                        {"lon": raws[p].lon, "lat": raws[p].lat, "radius": radius} for p in chunk
+                        {
+                            "lon": raws[p].lon,
+                            "lat": raws[p].lat,
+                            "radius": radius,
+                            "minimum_reachability": LOCATE_REACHABILITY,
+                        }
+                        for p in chunk
                     ],
                     "verbose": True,
                     "costing": costing,

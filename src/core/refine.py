@@ -128,7 +128,7 @@ from routemaker import (
 )
 from routemaker import intersections as model
 from routemaker import plowed as plowed_rules
-from routemaker.geo import Point, haversine
+from routemaker.geo import Point, haversine, haversine_lonlat
 
 from . import (
     junctions,
@@ -1176,9 +1176,12 @@ def _at_a_wait(
     index = maneuver.get("begin_shape_index")
     if not waits or index is None or not 0 <= index < len(shape):
         return False
-    here = Point(*shape[index][:2])
+    here = shape[index][:2]
     reach = junction_delay.MERGE_M
-    return any(haversine(here, Point(lon, lat)) <= reach for lon, lat in waits)
+    # A wait further off than that in latitude alone (a degree is over 111 km) is not measured:
+    # a long route has hundreds of waits for each of its hundreds of turns.
+    lat, near = here[1], (reach + 1.0) / 111_000.0
+    return any(abs(w[1] - lat) <= near and haversine_lonlat(here, w) <= reach for w in waits)
 
 
 def weigh_turns(trip: dict, waits: Sequence[tuple[float, float]] = ()) -> TurnReading:

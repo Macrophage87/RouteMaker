@@ -59,13 +59,12 @@ import {
   DETOUR_SUMMARY,
   detourFindingSaid,
   detourLettered,
-  detourShowName,
-  detourShownSaid,
   findDetour,
   type DetourAsk,
   type DetourDeps,
   type DetourFound,
 } from "./lib/detourSearch.ts";
+import { detourShowName, detourShownSaid } from "./lib/showOnMap.ts";
 import type { RepairPlace } from "./lib/repair.ts";
 import { placeLetter, type LetteredPlace } from "./lib/letteredPlaces.ts";
 import type { SeeEveryone } from "./app/useSeeEveryone.ts";
