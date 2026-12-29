@@ -8,6 +8,7 @@ import { haversineM, type LonLat } from "./lib/geo.ts";
 import type { OnwardState } from "./lib/onward.ts";
 import { VIA_MARKS } from "./lib/pointKinds.ts";
 import { keepLeftRide, RIDE_RESUME_KEY } from "./lib/rideResume.ts";
+import { REST_EARLY_MS } from "./lib/rideTrip.ts";
 import { openApp } from "./testSupport/openApp.ts";
 import { click, onComputer } from "./testSupport/render.ts";
 import { GOAL, HOME, spot, straight, trainRoute } from "./testSupport/trainRide.tsx";
@@ -63,7 +64,11 @@ test("the ride after the bus is planned once at the stop, under Get off here, an
     await r.page.until(() => r.planned() === 1);
     assert.match(r.card(), /Get off here: Penn/);
     await r.page.until(() => r.page.all("button", "Ride the rest").length > 0);
-    await r.go(spot(0), spot(0, 130), 4);
+    await r.go(spot(0), spot(0, 30), 4);
+    await r.page.until(() => r.page.all("button", "Ride the rest").length === 0);
+    await r.fix(spot(0, 32), 2);
+    assert.match(r.card(), /Get off here: Penn/, "begun, and maybe still on the bus");
+    await r.go(spot(0, 32), spot(0, 130), 4);
     await r.page.until(() => !/Get off here/.test(r.card()));
     assert.equal(r.planned(), 1, "the one planned at the stop");
     assert.equal(r.page.all("button", "Ride the rest").length, 0);
@@ -72,12 +77,13 @@ test("the ride after the bus is planned once at the stop, under Get off here, an
   }
 });
 
-test("a closure on the ride after the bus: said, and ridden only when Ride the rest is pressed again", async () => {
+for (const byHand of [true, false]) test(`a closure on the ride after the bus${byHand ? "" : ", asked for by itself"}: said, and ridden only when Ride the rest is pressed`, async () => {
   const r = await onTheBus("K Street");
   try {
     await r.go(spot(-1500), spot(0), 11);
     for (let i = 0; i < 40; i += 1) await r.fix(spot(0), 0);
-    await click(await r.page.until(() => r.page.all("button", "Ride the rest")[0]));
+    if (byHand) await click(await r.page.until(() => r.page.all("button", "Ride the rest")[0]));
+    else await r.go(spot(0), spot(0, 60), 4);
     await r.page.until(() => /Closed on the way: K Street\. Press Ride the rest again to ride anyway\./.test(r.page.text()));
     const before = r.planned();
     await click(r.page.button("Ride the rest"));
@@ -123,3 +129,57 @@ for (const how of ["rides off", "presses Ride the rest"])
         await r.page.unmount();
       }
     });
+
+test("the ride planned at the stop never answered: given up and stopped at the server, and planned afresh, the lost one named as replaced", async () => {
+  const { setTimeout: timeout } = globalThis;
+  let giveUp: (() => void) | null = null;
+  const caught = ((run: () => void, ms?: number, ...args: unknown[]) => (ms === REST_EARLY_MS ? ((giveUp = run), 0) : (timeout as (...a: unknown[]) => unknown)(run, ms, ...args))) as unknown as typeof setTimeout;
+  let first = true;
+  const r = await onTheBus(null, (points) => (first ? ((first = false), new Promise(() => {})) : straight(points)));
+  globalThis.setTimeout = caught;
+  try {
+    await r.go(spot(-1500), spot(0), 11);
+    for (let i = 0; i < 40; i += 1) await r.fix(spot(0), 0);
+    await click(await r.page.until(() => r.page.all("button", "Ride the rest")[0]));
+    await r.page.wait(50);
+    assert.equal(r.planned(), 1);
+    assert.ok(giveUp, "a short limit of its own");
+    await act(async () => giveUp!());
+    await r.page.until(() => r.page.all("button", "Ride the rest").length === 0);
+    assert.equal(r.planned(), 2);
+    const cancelled = r.page.asked.filter((a) => a.path === "/api/route/cancel").map((a) => (a.body as { plan_id: string }).plan_id);
+    assert.equal(cancelled.length, 1);
+    const plans = r.page.asked.filter((a) => a.path === "/api/route").map((a) => a.headers!);
+    assert.equal(plans[0]["X-Plan-Id"], cancelled[0]);
+    assert.equal(plans[1]["X-Plan-Replaces"], cancelled[0]);
+  } finally {
+    globalThis.setTimeout = timeout;
+    await r.page.unmount();
+  }
+});
+
+test("the plan in only once the rider is far down the road: Get off here has gone by then, and does not come back", async () => {
+  let release: (() => void) | null = null;
+  const r = await onTheBus(null, async (points) => {
+    if (!release) await new Promise<void>((ok) => (release = ok));
+    return straight(points);
+  });
+  try {
+    await r.go(spot(-1500), spot(0), 11);
+    for (let i = 0; i < 12; i += 1) await r.fix(spot(0), 0);
+    await r.go(spot(0), spot(0, 60), 4);
+    assert.match(r.card(), /Get off here: Penn/);
+    await r.go(spot(0, 60), spot(0, 260), 4);
+    assert.doesNotMatch(r.card(), /Get off here/);
+    release!();
+    for (let i = 0; i < 20; i += 1) {
+      await r.page.wait(5);
+      assert.doesNotMatch(r.card(), /Get off here/);
+    }
+    await r.page.until(() => r.page.all("button", "Ride the rest").length === 0);
+    await r.fix(spot(0, 264), 4);
+    assert.doesNotMatch(r.card(), /Get off here/);
+  } finally {
+    await r.page.unmount();
+  }
+});

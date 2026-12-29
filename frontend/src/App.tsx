@@ -373,7 +373,7 @@ import { firstTripOf, maxPointsFor, nextLegPoints, stopsAsTrips, stopsLeftOf, ty
 import { leftRideBike } from "./lib/rideResume.ts";
 import { backOnBike, movedPickup, nextDockSaid, pickupChangedSaid, type LeftBike, type WatchedDock } from "./lib/dockWatch.ts";
 import { TRIP_GONE_SAID, checkedTripOf, lateSaid, switchSaid, switchTo, tripChecked, tripVerdict, type CheckedTrip } from "./lib/tripCheck.ts";
-import { REST_ANYWAY_MS, REST_READY_MS, RIDE_REST_FINDING, fixedRide, keepsLine, legDials, restClosedSaid, restRequest, rideLegOf, rideNowDials, shareBikeOf, rideTripOf, rideable as rideableRoute, walksLine, type RestAnswer, type RideTrip } from "./lib/rideTrip.ts";
+import { REST_ANYWAY_MS, REST_EARLY_MS, REST_READY_MS, RIDE_REST_FINDING, fixedRide, keepsLine, legDials, restClosedSaid, restRequest, rideLegOf, rideNowDials, shareBikeOf, rideTripOf, rideable as rideableRoute, walksLine, type RestAnswer, type RideTrip } from "./lib/rideTrip.ts";
 import { FALLBACK_MODE, FALLBACK_OFF, rideTooLong } from "./lib/navigate.ts";
 import { installState } from "./lib/installOffer.ts";
 import { fetchMe, NO_ME, type Me } from "./lib/stressEditor.ts";
@@ -5554,6 +5554,9 @@ export function App() {
   const restHeld = useRef<{ route: RouteResponse; points: LonLat[]; station: FromStation | null; n: number | undefined; at: number; ready?: boolean } | null>(null);
   // The one planned early, while it runs: waited for, as the server plans one route at a time for an address.
   const restEarly = useRef<Promise<unknown> | null>(null);
+  // Its id. Given up after REST_EARLY_MS, and stopped at the server by that id (lib/api.ts requestRoute): a lost one holds a
+  // press no longer, and the next request, naming it, waits there a moment for the slot it frees.
+  const restEarlyId = useRef<string>(undefined);
   // `ready`: only planned and held, for a rider who may still be on the bus (RideMode offReady); started from near there.
   // `offAt`: the bus stop it starts from by itself (FromStation getOff).
   const rideRest = async (riderAt: LonLat | null, fromRide: boolean, ready = false, offAt: FromStation | null = null): Promise<RestAnswer> => {
@@ -5583,7 +5586,10 @@ export function App() {
     // On the rest's own ride type: the plan's transit and share-bike fields go (rideTrip.ts legDials), as a re-plan's do.
     const planned = shown ?? sim?.ride.route;
     const restDials = legDials({ ...tripDials, loop: false, closuresNow: true }, asked.preset, planned ? shareBikeOf(planned, tripDials) : null);
-    const result = await requestRoute(asked.points, asked.preset, { dials: restDials, routeOnly: true });
+    const replaces = restEarlyId.current;
+    const planId = newPlanId();
+    restEarlyId.current = ready ? planId : undefined;
+    const result = await requestRoute(asked.points, asked.preset, { ...(ready ? { timeLimitMs: REST_EARLY_MS } : {}), planId, replaces, dials: restDials, routeOnly: true });
     if (!stillOn()) return null;
     if (!result.ok) {
       const said = `${result.error.title}. ${result.error.message}`;

@@ -153,6 +153,8 @@ export type RestAnswer = string | null | { said: string; retry: true };
 export const REST_ANYWAY_MS = 60_000;
 /** One planned early, for a rider maybe off the bus, is started no later than this: the closures on it were looked up then. Our default, unmeasured. */
 export const REST_READY_MS = 300_000;
+/** One planned early is given up after this, so a request lost in a dead spot holds the ride up no longer. Our default, unmeasured. */
+export const REST_EARLY_MS = 15_000;
 /** Closures on the rest's line, said on the ride screen (its dialog is in the hidden panel). */
 export function restClosedSaid(names: readonly string[]): string {
   return t("Closed on the way: {names}. Press {button} again to ride anyway.", { names: [...new Set(names)].join(", "), button: t("Ride the rest") });
