@@ -2906,7 +2906,7 @@ the card says the next arrivals, "live"; a line with none keeps its timetable ti
   environment (the server's `.env`; the owner sets them, nobody else reads them; restart the api):
   - `WMATA_API_KEY`: Metrobus (the same key as above).
   - `SWIFTLY_API_KEY`: MDOT MTA's Light RailLink, Metro SubwayLink, LocalLink and Commuter Bus,
-    and RTA Central Maryland (Swiftly's API key; its license asks for end-user terms, docs/SOURCES.md).
+    and RTA Central Maryland (Swiftly's API key; its terms: docs/SOURCES.md).
   - `NJTRANSIT_USERNAME` and `NJTRANSIT_PASSWORD` (both, or it is off; v0.54.0): NJ TRANSIT's trains,
     Atlantic City Line and buses (its feeds have no River LINE). The buses' come on with the first
     timetable built by v0.54.0: run `refresh_transit_schedule` after that deploy, or wait up to three
@@ -2927,7 +2927,8 @@ the card says the next arrivals, "live"; a line with none keeps its timetable ti
 - **Cache and limits.** Each feed is fetched only while someone opens a card, at most once every
   30 s for all the api's workers (while one refreshes a feed, the others are answered from its last
   reading), within 3 s from connecting to the last byte and 8 MB; a failed fetch, whatever the
-  error, waits 30 s, and the card keeps its timetable. A feed whose own header time is more than
+  error, waits 30 s (3 min where the feed refuses our key: 401, 403 or 429), and the card keeps
+  its timetable. A feed whose own header time is more than
   3 min old is not shown live. A card waits at most 3.5 s for all its feeds, then shows what it
   has. An answer with live arrivals is kept 15 s (by the browser and by the page); each arrival
   carries its own time and the card counts the minutes when it draws them. Only the hosts and

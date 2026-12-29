@@ -59,6 +59,8 @@ export interface RailInteractionOptions {
    * is offered with no points, and App routes there from Go's start.
    */
   endFromHere?(): boolean;
+  /** A ride is on: a card then links no page of ours, which would replace the ride. */
+  riding?(): boolean;
   /** The ride reaches places on foot (presets.ts, endsOnFoot): its nearest entrance (walkEntrance), from `from`. */
   onFoot?(): boolean;
   from?(role: StationRole): LonLat | null;
@@ -96,7 +98,8 @@ const loadTimes = () => import("./lib/stationTimes.ts").then((m) => (timesModule
 /** The station's times in its list, named "Trains" (a bus stop's "Buses", a dock's "Ferries"). */
 function showTimes(m: TimesModule, list: HTMLElement, station: Station, options: RailInteractionOptions, times: StationTimes | null | undefined) {
   list.setAttribute("aria-label", m.timesLabel(station));
-  m.fillTimes(list, m.stationCardRows(times, options.visibility()));
+  const rows = m.stationCardRows(times, options.visibility());
+  m.fillTimes(list, options.riding?.() ? rows.map((row) => ({ ...row, terms: undefined })) : rows);
 }
 
 /** The card's Timetable button, after its times: today's trains, loaded and asked on its first press (lib/stationTimetable.ts). */

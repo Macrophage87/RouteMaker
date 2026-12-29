@@ -302,6 +302,24 @@ test("a stop's card says its agency's credit under the times, in small text; Met
   assert.doesNotMatch(metro.screen.text(), /WMATA GTFS/);
 });
 
+test("live times that come with terms say so under them, with a link to the terms", async () => {
+  const live = (credit: string, rider_terms: string | null) => ({ system: "LocalLink", mode: "bus", line: "22", toward: "Bayview", minutes: [4], times: ["5:42 pm"], credit, rider_terms });
+  const times = TIMES("LocalLink", "bus", "22", "Bayview");
+  const { screen } = await openCard(POLE, { ...times, lines: [], arrivals: [live("Data: MDOT MTA, Swiftly", "/about/acknowledgements.html#swiftly")] } as never);
+  assert.match(spokenText(screen.get("list", "Buses")), /Data: MDOT MTA, Swiftly/);
+  assert.equal(screen.get("link", "Using these times means you agree to Swiftly's terms.").getAttribute("href"), "/about/acknowledgements.html#swiftly");
+  // During a ride the words are not a link: the page would replace the ride.
+  const ride = await openCard(POLE, { ...times, lines: [], arrivals: [live("Data: MDOT MTA, Swiftly", "/about/acknowledgements.html#swiftly")] } as never, 200, () => null, { riding: () => true });
+  assert.match(ride.screen.text(), /agree to Swiftly's terms/);
+  assert.equal(ride.screen.container.querySelector(".station-credit a"), null);
+  // Another agency's live times ask for nothing, and a link elsewhere is never drawn.
+  for (const terms of [null, "https://example.com/"]) {
+    const plain = await openCard(POLE, { ...times, lines: [], arrivals: [live("Data: Ride On", terms)] } as never);
+    assert.match(plain.screen.text(), /Data: Ride On/);
+    assert.equal(plain.screen.container.querySelector(".station-credit a"), null);
+  }
+});
+
 test("a short tap on a bus stop's ring opens its card with any ride type, as a station's does", async () => {
   // The owner, 2026-12-20: "allow a short press to see busses like with the other transit".
   clearStationTimes();

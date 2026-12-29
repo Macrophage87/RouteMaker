@@ -68,7 +68,7 @@ import type { PlaceChoice } from "./lib/geocode.ts";
 import { EvidenceLine, LevelBox, RoadFacts } from "./RoadFacts.tsx";
 import { SAVE_SPOT_TEXT } from "./lib/favoritePlaces.ts";
 import { stationLinks } from "./lib/stationLinks.ts";
-import { TIMETABLE_WORD, cachedStationTimes, hasTimetable, requestStationTimes, stationCardRows, timesLabel, type TimesRow } from "./lib/stationTimes.ts";
+import { TIMETABLE_WORD, cachedStationTimes, hasTimetable, keepPlanForTerms, requestStationTimes, stationCardRows, timesLabel, type TimesRow } from "./lib/stationTimes.ts";
 import type { StationTimes } from "./lib/api.ts";
 import { WMATA_SLUGS } from "./lib/railData.ts";
 import type { RailVisibility, Station } from "./lib/railStations.ts";
@@ -252,12 +252,20 @@ function StationTimesList({ station, rail, closed }: { station: Station; rail: R
       <ul className="station-times road-info-times" aria-label={timesLabel(station)}>
         {rows.map((row) => (
           <li key={row.key} className={row.key.startsWith("credit") ? "station-credit" : undefined}>
-            <span aria-hidden="true">
-              {row.color && <span className="station-swatch" style={{ backgroundColor: row.color }} />}
-              {row.color && " "}
-              {row.shown}
-            </span>
-            <span className="visually-hidden">{row.spoken}</span>
+            {row.terms ? (
+              <a href={row.terms} onClick={keepPlanForTerms}>
+                {row.shown}
+              </a>
+            ) : (
+              <>
+                <span aria-hidden="true">
+                  {row.color && <span className="station-swatch" style={{ backgroundColor: row.color }} />}
+                  {row.color && " "}
+                  {row.shown}
+                </span>
+                <span className="visually-hidden">{row.spoken}</span>
+              </>
+            )}
           </li>
         ))}
       </ul>
