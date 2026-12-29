@@ -33,6 +33,8 @@ const AT_DOCK_S = 20;
 const WAY_OUT_S = 60;
 /** Standing on the street till the ride after the train or bus is planned: 15 s was too short after a bus (our default, unmeasured). */
 const ON_STREET_S = 30;
+/** Off a train longer: a street door on its track is waited at for a minute, as a train held at a signal is (lib/offTrain.ts offRule; our default). */
+const OFF_TRAIN_S = 70;
 /** Off a bus, this far toward the next ride's end: more than the ride screen waits for (lib/offBus.ts; our default). */
 const SETS_OFF_M = 60;
 /** A train is at the platform this long before it leaves (our default, unmeasured). */
@@ -291,7 +293,7 @@ export function legsOf({ model, trip, steps, run }: SimJourney, here: LonLat | n
     if (trip.rest) {
       const { rail, from, alight, to } = trip.rest;
       const off = (rail ? from : null) ?? alight ?? parts.here;
-      after.push(stand(off, ON_STREET_S, true));
+      after.push(stand(off, rail ? OFF_TRAIN_S : ON_STREET_S, true));
       if (!rail) after.push(setsOff(off, to));
     }
   }
