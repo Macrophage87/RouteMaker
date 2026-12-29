@@ -8,11 +8,7 @@ import {
   SEARCH_TOO_SHORT,
   detourFindingSaid,
   detourLettered,
-  detourShowName,
-  detourShownSaid,
   findDetour,
-  frameAround,
-  rideOpenPadding,
   kindForQuery,
   mergeCandidates,
   repairNearestPlaces,
@@ -20,6 +16,7 @@ import {
   searchedPlaces,
   type DetourDeps,
 } from "./detourSearch.ts";
+import { detourShowName, detourShownSaid, frameAround, rideOpenPadding } from "./showOnMap.ts";
 import type { FoodPlace } from "./food.ts";
 import type { GeoResult, Place } from "./geocode.ts";
 import type { LonLat } from "./geo.ts";
@@ -176,6 +173,12 @@ test("a kind of place is the server's nearest of it, by bike, with nothing only 
   // A food word keeps Find food's places beside them, "near me" or not.
   const cafes = deps({ geocode: async () => ({ ok: true, places: [geoPlace("New Cafe", 200, { of_kind: true })], attribution: [] }) }).d;
   assert.deepEqual((await findDetour(cafes, { query: "coffee near me" })).found?.items.map((i) => i.place.title), ["Bean", "New Cafe"]);
+});
+
+test("an unnamed restroom is called one once, and a named one still says what it is", () => {
+  const toilet = { osm_key: "amenity", osm_value: "toilets", of_kind: true };
+  const found = searchedPlaces([geoPlace("Restroom", 10, { ...toilet, label: "Restroom" }), geoPlace("Lodge", 20, { ...toilet, label: "Lodge" })]);
+  assert.deepEqual(found.map((p) => [p.title, p.details]), [["Restroom", []], ["Lodge", ["Restroom."]]]);
 });
 
 test("a button's words are read as every search box reads them", () => {

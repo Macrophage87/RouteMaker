@@ -387,8 +387,8 @@ async function fetchPlacesOnce(url: string, fetchImpl: FetchLike | undefined, si
     ok: true,
     places: b.results.filter(isPlace).map((p) => ({
       ...p,
-      // One of the map's own restrooms, taps or repair stands with no name is called what it is.
-      name: p.of_kind && p.name === placeType(p) ? t(p.name) : p.name,
+      // One of the map's own restrooms, taps or repair stands with no name is called what it is, and no more.
+      ...(p.of_kind && p.name === p.label && p.name === placeType(p) && { name: t(p.name), label: t(p.name) }),
       kind: typeof p.kind === "string" ? p.kind : "other",
       osm_type: p.osm_type === "N" || p.osm_type === "W" || p.osm_type === "R" ? p.osm_type : null,
       osm_id: typeof p.osm_id === "number" && Number.isInteger(p.osm_id) ? p.osm_id : null,

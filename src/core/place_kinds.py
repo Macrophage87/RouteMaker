@@ -5,10 +5,10 @@ frontend/src/lib, which the page reads the same way (placeKinds.ts beside it); b
 the phrases in placeKindsCases.json. A kind is asked for only when the whole phrase is one of its
 words: "Park Road" and "Coffee, VA" are names.
 
-Restrooms, drinking water and repair stands come from the map's own file (`own_places`), not
-Photon: Photon leaves out a place with no name, which most of them are, and the file leaves out
-those on private land (scripts/build_water_restrooms.py). It is packed small and loaded once in
-gunicorn's master (config.gunicorn_conf).
+Restrooms, drinking water and repair stands come from the map's own file (`own_places`) or not at
+all, never from Photon: it leaves out a place with no name, which most of them are, and the file
+leaves out those on private land (scripts/build_water_restrooms.py). It is packed small and loaded
+once in gunicorn's master (config.gunicorn_conf).
 """
 
 from __future__ import annotations
@@ -136,7 +136,7 @@ def own_places() -> _Own | None:
             osm.append((int(number) * (-1 if kind == "w" else 1)) if number.isdigit() else 0)
             sorts.append(_sorts(row))
     except (OSError, ValueError, KeyError, TypeError):
-        logger.warning("place kinds: %s could not be read; Photon is asked", OWN_PATH)
+        logger.warning("place kinds: %s could not be read; it has no places", OWN_PATH)
         return None
     return _Own(at, bytes(sorts), osm, names)
 
@@ -145,9 +145,11 @@ def nearest_own(kind: str, lat: float, lon: float, reach_km: float) -> Iterator[
     """Our own places of a kind within `reach_km`, nearest first, as search rows; None where the
     kind is Photon's to answer."""
     wanted = OWN.get(kind)
-    own = own_places() if wanted else None
-    if own is None:
+    if wanted is None:
         return None
+    own = own_places()
+    if own is None:
+        return iter(())
     # Flat distance, plenty for the order of what is near.
     up = 111.2
     along = up * math.cos(math.radians(lat))

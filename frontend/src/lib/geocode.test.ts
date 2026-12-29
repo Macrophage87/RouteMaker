@@ -1164,9 +1164,9 @@ test("a restroom with no name is called what it is, in the page's language; a na
   await loadLanguage("es");
   setLanguageForTest("es");
   try {
-    const row = { label: "", lon: -77, lat: 38.9, kind: "other", osm_key: "amenity", osm_value: "toilets", of_kind: true };
-    const answer = await fetchPlaces("/api/geocode?q=restroom", async () => Response.json({ results: [{ ...row, name: "Restroom" }, { ...row, name: "Lodge" }], attribution: [] }));
-    assert.deepEqual(answer.ok && answer.places.map((p) => p.name), [t("Restroom"), "Lodge"]);
+    const row = { lon: -77, lat: 38.9, kind: "other", osm_key: "amenity", osm_value: "toilets", of_kind: true };
+    const answer = await fetchPlaces("/api/geocode?q=restroom", async () => Response.json({ results: [{ ...row, name: "Restroom", label: "Restroom" }, { ...row, name: "Lodge", label: "Lodge" }], attribution: [] }));
+    assert.deepEqual(answer.ok && answer.places.map((p) => [p.name, placeRowLine(p, null)]), [[t("Restroom"), ""], ["Lodge", ""]]);
     assert.notEqual(t("Restroom"), "Restroom");
   } finally {
     setLanguageForTest("en");

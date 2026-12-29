@@ -2739,17 +2739,22 @@ only when all that is left is one of its words. "Park Road", "College Park" and
 "Coffee, VA" are names.
 
 - With a bias point, the five nearest within 60 km (37 mi) lead, each `of_kind`,
-  then the name search's rows (`geocode._by_kind`). An ask for more than 6 rows
-  (Detour, Grocery) is all of the kind. Without a point, or when Photon will not
-  answer by tag, it is a name search.
+  then the name search's rows (`geocode._by_kind`), from one more Photon call. An
+  ask for more than 6 rows (Detour, Grocery) is all of the kind. Without a point,
+  or when Photon will not answer by tag, it is a name search.
 - Photon answers by `/reverse` with `include=osm.<key>.<value>`; nothing typed
-  goes into the filter. Restrooms, drinking water and repair stands are
-  `water-restrooms.json`'s, since Photon has no unnamed places: 0.3 MB in
-  gunicorn's master, about 1 ms a search. The name rows then leave out any
-  restroom or tap of Photon's, which may be on private land.
-- "coffee in Bethesda" ("in", "near", "by", "close to"): the place is found by
-  the name search, then the kind nearest it. No place found, a state, or a place
-  whose name has the whole phrase ("Museum in the Community"): a name search.
+  goes into the filter.
+- Restrooms, drinking water and repair stands are `water-restrooms.json`'s or
+  none (0.3 MB in gunicorn's master, about 1 ms a search). Photon has no unnamed
+  places, and what it has besides, by tag or by name, may be on private land, so
+  no name rows are added, and with no point to look near nothing is found. Two of
+  one name are one row only within 20 m (66 ft; our default).
+- "coffee in Bethesda" ("in", "near", "by", "close to"): the kind nearest the
+  place, which is a town or a station so named, else a place whose whole name was
+  typed, else one with all of two or more words in its name; the nearest of each
+  (`geocode._spot`). One word after "the" ("the zoo") must be within 20 km (12 mi)
+  of the bias point (our default). Otherwise ("in town", "near home", a state), or
+  where a place's name has the whole phrase ("Museum in the Community"), a name search.
 - The server has no cuisines, so "pizza" is a kind only in the app, from
   `food.json` (`lib/placeFood.ts`); "pizza in Frederick" and the connector's
   "pizza" are name searches.

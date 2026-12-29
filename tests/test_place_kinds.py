@@ -48,11 +48,11 @@ def test_water_is_only_water_to_drink_and_repair_is_stands_and_shops() -> None:
     assert {r["osm_value"] for r in repair} == {"bicycle_repair_station", "bicycle"}
 
 
-def test_other_kinds_are_photons_and_so_are_all_without_the_file(monkeypatch, tmp_path) -> None:
+def test_other_kinds_are_photons_and_ours_are_none_without_the_file(monkeypatch, tmp_path) -> None:
     assert place_kinds.nearest_own("pharmacy", *NOMA, reach_km=60) is None
     monkeypatch.setattr(place_kinds, "OWN_PATH", tmp_path / "none.json")
     place_kinds.own_places.cache_clear()
     try:
-        assert place_kinds.nearest_own("restroom", *NOMA, reach_km=60) is None
+        assert list(place_kinds.nearest_own("restroom", *NOMA, reach_km=60)) == []
     finally:
         place_kinds.own_places.cache_clear()

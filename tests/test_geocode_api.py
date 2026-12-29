@@ -24,7 +24,7 @@ from django.test import override_settings
 from test_ratelimit import in_one_window
 from test_route_api import hold_slots
 
-from core import geocode, ratelimit
+from core import geocode, place_kinds, ratelimit
 
 db = pytest.mark.django_db(transaction=True)
 
@@ -1370,18 +1370,63 @@ class TestAKindOfPlace:
         with pytest.raises(geocode.Unavailable):
             self.ask("pharmacy")
 
-    def test_restrooms_are_the_maps_own_and_photon_adds_none_it_leaves_out(self, kinds) -> None:
-        private = feature(
-            -77.01, 38.9, name="Restroom", type="house", osm_key="amenity", osm_value="toilets"
-        )
-        calls = kinds([], restrooms=[private, LINCOLN])
-        rows = self.ask("restrooms near me")
-        assert [kind for _, kind in rows] == [True] * 5 + [False]
-        assert rows[-1][0] == "Lincoln Memorial"
-        assert {path for path, _ in calls} == {"/api"}, "Photon is not asked for restrooms by tag"
-        # Photon down: they need none.
-        kinds([], restroom=geocode.Unavailable("no"))
-        assert len(self.ask("restroom")) == 5
+    @pytest.mark.parametrize(
+        "q", ["restrooms near me", "restroom in Bethesda", "bathroom in nowhere"]
+    )
+    @pytest.mark.parametrize("at", [(38.9, -77.0), None])
+    def test_restrooms_are_our_own_or_none(self, kinds, q, at) -> None:
+        """One that our file leaves out may be on private land, however Photon has it."""
+        private = [
+            feature(-77.09, 38.98, name="Restroom", osm_key=key, osm_value=value)
+            for key, value in (("amenity", "toilets"), ("building", "yes"))
+        ]
+        names = {q.replace(" ", "_"): private, "restrooms": private, "bathroom": private}
+        calls = kinds(private, bethesda=[BETHESDA], **names)
+        rows = geocode.search(q, lat=at and at[0], lon=at and at[1], limit=6, lang="en")
+        found = "Bethesda" in q or (at is not None and "me" in q)
+        assert [row["of_kind"] for row in rows] == [True] * (5 if found else 0)
+        assert not {(-77.09, 38.98)} & {(row["lon"], row["lat"]) for row in rows}
+        assert {params["q"] for _, params in calls} <= {"bethesda", "nowhere"}
+
+    def test_two_unnamed_restrooms_are_two_unless_at_the_same_spot(
+        self, kinds, monkeypatch, tmp_path
+    ) -> None:
+        kinds([])
+        points = [
+            {"id": f"n{i}", "x": -77.0, "y": 38.9 + north / 111_200, "t": 1}
+            for i, north in enumerate((0, 10, 100), 1)
+        ]
+        (tmp_path / "own.json").write_text(json.dumps({"points": points}))
+        monkeypatch.setattr(place_kinds, "OWN_PATH", tmp_path / "own.json")
+        place_kinds.own_places.cache_clear()
+        try:
+            rows = geocode.search("restroom", lat=38.9, lon=-77.0, limit=6, lang="en")
+        finally:
+            place_kinds.own_places.cache_clear()
+        assert [row["osm_id"] for row in rows] == [1, 3]
+
+    def test_photons_twin_of_a_place_of_the_kind_is_one_row(self, kinds) -> None:
+        kinds([cafe("Twin", -77.01), cafe("Twin", -77.011), cafe("Twin", -77.05)])
+        assert self.ask("coffee") == [("Twin", True), ("Twin", True)]
+
+    def test_a_park_moved_to_its_way_in_takes_its_place_by_that_distance(self, kinds) -> None:
+        def park(name: str, lon: float, **more) -> dict:
+            more = {"osm_key": "leisure", "osm_value": "park", **more}
+            return feature(lon, 38.9, name=name, osm_type="W", osm_id=1, **more)
+
+        gate = park("Big Park Gate", -77.06, osm_key="barrier", osm_value="gate")
+        big = park("Big Park", -77.01, extent=[-77.07, 38.95, -76.95, 38.85])
+        kinds([big, park("Small Park", -77.03), gate])
+        assert [name for name, _ in self.ask("park")][:2] == ["Small Park", "Big Park"]
+
+    def test_a_plain_kind_asks_photon_twice(self, kinds) -> None:
+        """The names under a kind need no second ask for a town or a station."""
+        shares = [cafe("Ice House", -77.02)]
+        calls = kinds([cafe("Scoops", -77.01)], ice_cream=shares, metro_station=shares)
+        for q in ("ice cream", "metro station"):
+            calls.clear()
+            self.ask(q)
+            assert [path for path, _ in calls] == ["/reverse", "/api"]
 
     @pytest.mark.parametrize("at", [(38.9, -77.0), None])
     def test_a_kind_in_a_place_is_nearest_that_place(self, kinds, at) -> None:
@@ -1390,12 +1435,72 @@ class TestAKindOfPlace:
         (asked,) = [params for path, params in calls if path == "/reverse"]
         assert (asked["lat"], asked["lon"]) == (38.984, -77.094)
 
-    def test_a_place_not_found_or_a_state_is_a_name_search(self, kinds) -> None:
-        for q in ("coffee in nowhere", "coffee in Virginia"):
-            words = q.replace(" ", "_")
-            calls = kinds([cafe("Near", -77.01)], **{words: [LINCOLN]}, nowhere=[BETHESDA])
-            assert self.ask(q) == [("Lincoln Memorial", False)]
-            assert "/reverse" not in {path for path, _ in calls}
+    def spot(self, kinds, place: str, *rows, at=(38.9, -77.0)) -> tuple[float, float] | None:
+        """Where "coffee near <place>" looks, with Photon answering `rows` for the place."""
+        calls = kinds([cafe("Near", -77.01)], **{place.replace(" ", "_"): list(rows)})
+        self.ask(f"coffee near {place}", at=at)
+        asked = [params for path, params in calls if path == "/reverse"]
+        return (asked[0]["lon"], asked[0]["lat"]) if asked else None
+
+    @pytest.mark.parametrize(
+        ("place", "name", "tag", "lon"),
+        [
+            ("zoo", "The Maryland Zoo in Baltimore", ("tourism", "zoo"), -77.0),
+            ("the falls", "The Falls", ("place", "neighbourhood"), -76.5),
+            ("town", "Town of Chevy Chase", ("place", "village"), -77.0),
+            ("home", "Home", ("place", "hamlet"), -77.0),
+            ("work", "Work", ("amenity", "bar"), -77.0),
+            ("the library", "Library", ("building", "yes"), -77.0),
+            ("nowhere", "Bethesda", ("place", "town"), -77.0),
+            # A state is no place to be near, though Photon knows it.
+            ("virginia", "Virginia", ("place", "state"), -77.0),
+            ("md", "MD", ("place", "state"), -77.0),
+        ],
+    )
+    def test_words_that_only_describe_a_place_are_a_name_search(
+        self, kinds, place, name, tag, lon
+    ) -> None:
+        row = feature(lon, 38.9, name=name, osm_key=tag[0], osm_value=tag[1])
+        assert self.spot(kinds, place, row) is None
+
+    @pytest.mark.parametrize(
+        ("place", "name", "tag"),
+        [
+            ("bethesda", "Bethesda", ("place", "town")),
+            ("bethesda md", "Bethesda", ("place", "town")),
+            ("the pentagon", "The Pentagon", ("office", "government")),
+            ("city hall", "Old City Hall", ("building", "yes")),
+            ("takoma metro", "Takoma", ("railway", "station")),
+            ("union station washington", "Union Station", ("railway", "station")),
+        ],
+    )
+    def test_a_place_so_named_is_where_to_look(self, kinds, place, name, tag) -> None:
+        row = feature(-77.05, 38.95, name=name, city="Washington", osm_key=tag[0], osm_value=tag[1])
+        assert self.spot(kinds, place, row) == (-77.05, 38.95)
+
+    def test_the_town_leads_then_the_nearest_so_named(self, kinds) -> None:
+        def named(lon: float, name="Laurel", key="shop", value="books") -> dict:
+            return feature(lon, 38.9, name=name, osm_key=key, osm_value=value)
+
+        shops = [named(-77.3), named(-77.1)]
+        assert self.spot(kinds, "laurel", *shops) == (-77.1, 38.9)
+        assert self.spot(kinds, "laurel", *shops, named(-76.8, key="place")) == (-76.8, 38.9)
+
+    def test_dc_is_washington(self, kinds) -> None:
+        washington = feature(-77.0365, 38.895, name="Washington", osm_key="place", osm_value="city")
+        calls = kinds([cafe("Near", -77.04)], **{"washington,_dc": [washington]})
+        assert self.ask("coffee in DC", at=(39.2, -76.6))[0] == ("Near", True)
+        (asked,) = [params for path, params in calls if path == "/reverse"]
+        assert (asked["lon"], asked["lat"]) == (-77.0365, 38.895)
+
+    def test_names_stand_when_the_place_cannot_be_looked_up(self, kinds) -> None:
+        down = geocode.Unavailable("no")
+        kinds([], coffee_in_Bethesda=[cafe("Coffee Bethesda", -77.09)], bethesda=down)
+        assert self.ask("coffee in Bethesda") == [("Coffee Bethesda", False)]
+        for q in ("coffee in Bethesda", "restroom in Bethesda"):
+            kinds([], bethesda=down)
+            with pytest.raises(geocode.Unavailable):
+                self.ask(q)
 
     def test_a_real_name_with_in_or_by_is_that_place(self, kinds) -> None:
         museum = feature(

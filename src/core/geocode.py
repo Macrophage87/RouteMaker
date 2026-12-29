@@ -402,6 +402,15 @@ KIND_RADIUS_KM = 60
 # How many lead a search box's rows; a longer ask (Detour and the Eat sheet's Grocery, which
 # measure what they get themselves) is all of the kind.
 KIND_ROWS = 5
+# Two rows of a kind with one name are one only at practically the same spot (a building and its
+# node, one long park's two halves at one gate): most of our own places have no name, and two
+# restrooms across a park are both "Restroom". Our default.
+SAME_SPOT_M = 20
+# "The zoo", one word after "the", is the one near the rider, not a neighbourhood called The Falls
+# 35 mi away: within this (about 12 mi). Our default.
+THE_ONE_M = 20_000
+# The rider's own saved places, which no search knows.
+SAVED_WORDS = frozenset({"home", "work", "casa", "trabajo"})
 
 
 def search(
@@ -438,40 +447,45 @@ def _by_kind(
 ) -> list[dict]:
     """The nearest places of the kind asked for (each `of_kind`), near the place named with it
     ("coffee in Bethesda") or the bias point, then the name search's rows; the name search alone
-    with nowhere to look near, or where the kind cannot be had."""
-
-    def named(words: str) -> list[dict]:
-        return _search(words, lat=lat, lon=lon, limit=limit, lang=lang)
-
+    with nowhere to look near, or where the kind cannot be had. Restrooms, water and repair stands
+    are our own file's or none: what Photon has besides, by its tag or its name, may be on private
+    land."""
+    near = {"lat": lat, "lon": lon, "lang": lang}
+    own = asked.kind in place_kinds.OWN
     names = None
     at = (lon, lat) if lat is not None and lon is not None else None
     if asked.place is not None:
-        names = named(q)
-        # "Museum in the Community" is a museum's own name.
-        whole = f" {plain_name(q)} "
-        if any(whole in f" {plain_name(row['name'])} " for row in names):
-            return names
-        at = _spot(asked.place, lat=lat, lon=lon, lang=lang)
+        if not own:
+            names = _search(q, limit=limit, **near)
+            # "Museum in the Community" is a museum's own name.
+            whole = f" {plain_name(q)} "
+            if any(whole in f" {plain_name(row['name'])} " for row in names):
+                return names
+        try:
+            at = _spot(asked.place, **near)
+        except Unavailable:
+            if not names:
+                raise
+            at = None
     if at is None:
-        return names if names is not None else named(q)
+        return [] if own else _search(q, limit=limit, **near) if names is None else names
     try:
         kind = _nearest(asked.kind, at, limit if limit > DEFAULT_RESULTS else KIND_ROWS, lang)
     except Unavailable:
         kind = []
     kind = kind[:limit]
+    if own:
+        return kind
     if names is None and len(kind) < limit:
         try:
-            names = named(asked.words)
+            names = _search(asked.words, limit=limit, once=bool(kind), **near)
         except Unavailable:
             if not kind:
                 raise
-    # A restroom the name search finds and our own file leaves out may be on private land.
-    own = place_kinds.TAGS[asked.kind] if asked.kind in place_kinds.OWN else ()
     rest = [
         row
         for row in names or []
-        if f"{row['osm_key']}={row['osm_value']}" not in own
-        and not any(_same_place(k, row["name"], row, (row["lon"], row["lat"])) for k in kind)
+        if not any(_same_place(k, row["name"], row, (row["lon"], row["lat"])) for k in kind)
     ]
     return (kind + rest)[:limit]
 
@@ -502,7 +516,11 @@ def _nearest(kind: str, at: tuple[float, float], most: int, lang: str) -> list[d
     rows: list[dict] = []
     for row in found:
         here = (row["lon"], row["lat"])
-        if inside(*here) and not any(_same_place(r, row["name"], row, here) for r in rows):
+        if inside(*here) and not any(
+            r["name"] == row["name"]
+            and haversine(Point(r["lon"], r["lat"]), Point(*here)) <= SAME_SPOT_M
+            for r in rows
+        ):
             rows.append({**row, "of_kind": True})
             if len(rows) == most:
                 break
@@ -512,24 +530,41 @@ def _nearest(kind: str, at: tuple[float, float], most: int, lang: str) -> list[d
 def _spot(
     place: str, *, lat: float | None, lon: float | None, lang: str
 ) -> tuple[float, float] | None:
-    """Where the place named with a kind is, (lon, lat): the first row of its own search with
-    every word of it in the name, else in the label ("Union Station Washington"); None where
-    none has, and for a state, which is nowhere to be near. DC is a city."""
+    """Where the place named with a kind is, (lon, lat), or None where the words may only describe
+    one ("the zoo", "town"). It is a town or a station so named, else any place whose whole name
+    was typed (then perhaps where it is: "Union Station Washington"), else one with all of two or
+    more words in its name; of each, the nearest. A state is nowhere to be near; DC is a city."""
     if place == "dc":
         place = "washington, dc"
-    if place in {*STATE_NAMES, *(name.casefold() for name in STATE_NAMES.values())}:
+    typed = plain_name(expand_abbreviations(place)).split()
+    words = [w for w in typed if w != "the"]
+    said = " ".join(words)
+    states = {*STATE_NAMES, *(name.casefold() for name in STATE_NAMES.values())}
+    if not words or said in states | SAVED_WORDS or place_kinds.kind_of(said) is not None:
         return None
-    rows = _search(place, lat=lat, lon=lon, limit=DEFAULT_RESULTS, lang=lang)
-    typed = set(plain_name(lead_name(place)).split()) - {"the"}
-    for text in ("name", "label"):
-        for row in rows:
-            own = set(plain_name(row[text]).split())
-            if typed and typed <= own or _named_station(row, place):
-                return row["lon"], row["lat"]
-    return None
+    here = Point(lon, lat) if lat is not None and lon is not None else None
+    the_one = len(words) == 1 and words != typed
+    spots = []
+    for row in _search(place, lat=lat, lon=lon, limit=DEFAULT_RESULTS, lang=lang):
+        own = [w for w in plain_name(row["name"]).split() if w != "the"]
+        where = {*plain_name(row["label"]).split(), *STATE_NAMES}
+        named = own and own == words[: len(own)] and where.issuperset(words[len(own) :])
+        if named or _named_station(row, place):
+            rank = 0 if row["osm_key"] == "place" or _is_station(row) else 1
+        elif len(words) > 1 and set(words) <= set(own):
+            rank = 2
+        else:
+            continue
+        away = haversine(here, Point(row["lon"], row["lat"])) if here else 0
+        if not the_one or here and away <= THE_ONE_M:
+            spots.append((rank, away, (row["lon"], row["lat"])))
+    return min(spots, key=lambda spot: spot[:2])[2] if spots else None
 
 
-def _search(q: str, *, lat: float | None, lon: float | None, limit: int, lang: str) -> list[dict]:
+def _search(
+    q: str, *, lat: float | None, lon: float | None, limit: int, lang: str, once: bool = False
+) -> list[dict]:
+    """The name search. `once`: Photon's first answer, with no second ask for a town or station."""
     params: dict = {
         "q": expand_abbreviations(q),
         "limit": min(limit + OVERFETCH, PHOTON_MAX_RESULTS),
@@ -544,6 +579,8 @@ def _search(q: str, *, lat: float | None, lon: float | None, limit: int, lang: s
         params["location_bias_scale"] = BIAS_SCALE
         near = (lon, lat)
     found = results(_get("/api", params), reverse=False, near=near)
+    if once:
+        return found[:limit]
     if near is not None and crowded_out(q, found):
         unbiased = {k: v for k, v in params.items() if k not in BIAS_PARAMS}
         try:

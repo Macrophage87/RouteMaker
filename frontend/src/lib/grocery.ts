@@ -10,7 +10,6 @@
  * Plain data in, plain data out, so node --test runs all of it.
  */
 import type { FoodPlace, FoodResult } from "./food.ts";
-import { normaliseQuery } from "./food.ts";
 import { haversineM, insideCoverage, type LonLat } from "./geo.ts";
 import { nearestFirst, type Place } from "./geocode.ts";
 import { kindOf } from "./placeKinds.ts";
@@ -21,7 +20,7 @@ export const GROCERY_QUERY = "supermarket";
 
 /** Whether the words typed into Food or name are the chip's (placeKinds.ts), "near me" or in Spanish too. */
 export function isGroceryQuery(query: string): boolean {
-  return kindOf(normaliseQuery(query)) === "grocery";
+  return kindOf(query) === "grocery";
 }
 
 /** OSM shop values that are a grocery: the server's tag search returns supermarkets, grocers and greengrocers; a corner store is one too. */
