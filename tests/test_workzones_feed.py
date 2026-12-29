@@ -463,9 +463,10 @@ def test_a_plan_leaves_out_a_closure_and_goes_round_a_penalty_zone_worth_it(
     monkeypatch.setattr(routing, "_transport", transport)
     response = post(client, good_body())
     assert response.status_code == 200, response.content
-    routes = [payload for payload in sent if payload["url"].endswith("/route")]
-    assert len(routes[0]["exclude_polygons"]) == 1
-    assert len(routes[1]["exclude_polygons"]) == 2
+    # The plan's own two asks, which want alternates: the middle check's route is asked beside
+    # the first (`_ask_middle_early`), and may be sent on either side of it.
+    routes = [p for p in sent if p["url"].endswith("/route") and p.get("alternates")]
+    assert [len(asked["exclude_polygons"]) for asked in routes] == [1, 2]
     body = response.json()
     assert body["work_zones"]["routed_round"] == 2
     assert body["work_zones"]["status"] == {"md": "current"}
@@ -501,8 +502,7 @@ def test_no_way_round_a_closure_plans_through_it_with_a_red_warning(client, monk
     )  # fmt: skip
     fake = FakeRouter(
         {
-            "route": [routing.RouterRefused(400, 442, "No path could be found for input")]
-            + [route_answer([(VERTICES, 2.2, [10.0] * 5)])] * 20,
+            "route": [route_answer([(VERTICES, 2.2, [10.0] * 5)])] * 20,
             "trace_attributes": trace_answer(VERTICES, [(101, 0, 4, 2.2)]),
             # The destination's edge, which runs along the closure (hunt K2/Q3): the closure
             # meeting it is the one let in (`routing._stop_rings`).
@@ -517,12 +517,17 @@ def test_no_way_round_a_closure_plans_through_it_with_a_red_warning(client, monk
 
     def transport(url, payload, timeout):
         sent.append({"url": url, **json.loads(json.dumps(payload))})
+        # No way round the closure, whichever request asks (the middle check's goes out beside
+        # the first, `_ask_middle_early`).
+        if url.endswith("/route") and payload.get("exclude_polygons"):
+            raise routing.RouterRefused(400, 442, "No path could be found for input")
         return fake(url, payload, timeout)
 
     monkeypatch.setattr(routing, "_transport", transport)
     response = post(client, good_body())
     assert response.status_code == 200, response.content
-    routes = [p for p in sent if p["url"].endswith("/route")]
+    # The plan's own asks want alternates; the middle check's does not.
+    routes = [p for p in sent if p["url"].endswith("/route") and p.get("alternates")]
     assert "exclude_polygons" in routes[0] and "exclude_polygons" not in routes[1]
     # The stops' edges were read before any closure was let in.
     (located,) = [p for p in sent if p["url"].endswith("/locate")]
