@@ -68,7 +68,7 @@ import type { PlaceChoice } from "./lib/geocode.ts";
 import { EvidenceLine, LevelBox, RoadFacts } from "./RoadFacts.tsx";
 import { SAVE_SPOT_TEXT } from "./lib/favoritePlaces.ts";
 import { stationLinks } from "./lib/stationLinks.ts";
-import { TIMETABLE_WORD, hasTimetable, requestStationTimes, stationCardRows, timesLabel, type TimesRow } from "./lib/stationTimes.ts";
+import { TIMETABLE_WORD, cachedStationTimes, hasTimetable, keepPlanForTerms, requestStationTimes, stationCardRows, timesLabel, type TimesRow } from "./lib/stationTimes.ts";
 import type { StationTimes } from "./lib/api.ts";
 import { WMATA_SLUGS } from "./lib/railData.ts";
 import type { RailVisibility, Station } from "./lib/railStations.ts";
@@ -231,11 +231,12 @@ const NO_TRAIL_RIDER: TrailRider = { rideType: "", mtbLevel: null };
  * are aria-hidden; the words are said in full.
  */
 function StationTimesList({ station, rail, closed }: { station: Station; rail: RailVisibility; closed: boolean }) {
-  const [times, setTimes] = useState<StationTimes | null>(null);
   const [lon, lat] = station.point;
+  // undefined: on their way, unless a card has just fetched them.
+  const [times, setTimes] = useState<StationTimes | null | undefined>(() => cachedStationTimes([lon, lat], undefined, station.bus, station.ferry));
   useEffect(() => {
     let live = true;
-    setTimes(null);
+    setTimes(cachedStationTimes([lon, lat], undefined, station.bus, station.ferry));
     if (closed) return;
     void requestStationTimes([lon, lat], { bus: station.bus, ferry: station.ferry }).then((answer) => {
       if (live) setTimes(answer);
@@ -251,12 +252,20 @@ function StationTimesList({ station, rail, closed }: { station: Station; rail: R
       <ul className="station-times road-info-times" aria-label={timesLabel(station)}>
         {rows.map((row) => (
           <li key={row.key} className={row.key.startsWith("credit") ? "station-credit" : undefined}>
-            <span aria-hidden="true">
-              {row.color && <span className="station-swatch" style={{ backgroundColor: row.color }} />}
-              {row.color && " "}
-              {row.shown}
-            </span>
-            <span className="visually-hidden">{row.spoken}</span>
+            {row.terms ? (
+              <a href={row.terms} onClick={keepPlanForTerms}>
+                {row.shown}
+              </a>
+            ) : (
+              <>
+                <span aria-hidden="true">
+                  {row.color && <span className="station-swatch" style={{ backgroundColor: row.color }} />}
+                  {row.color && " "}
+                  {row.shown}
+                </span>
+                <span className="visually-hidden">{row.spoken}</span>
+              </>
+            )}
           </li>
         ))}
       </ul>

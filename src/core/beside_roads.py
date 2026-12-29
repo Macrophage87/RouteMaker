@@ -171,7 +171,12 @@ def _locate(spots: list[tuple[float, float]], timeout_s: float) -> list[list[dic
     from . import routing
 
     payload = {
-        "locations": [{"lat": lat, "lon": lon, "radius": BESIDE_M} for lon, lat in spots],
+        # No reachability asked (`junctions.LOCATE_REACHABILITY`): a road beyond the radius, which
+        # it could add, is never the one beside.
+        "locations": [
+            {"lat": lat, "lon": lon, "radius": BESIDE_M, "minimum_reachability": 0}
+            for lon, lat in spots
+        ],
         "costing": "auto",
         "verbose": True,
     }

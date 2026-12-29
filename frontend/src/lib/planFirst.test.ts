@@ -16,7 +16,6 @@ import {
   planChanged,
   planSentences,
   routeButton,
-  routingStep,
   sentencesText,
 } from "./planFirst.ts";
 
@@ -117,8 +116,7 @@ test("a change is measured against the plan the route was drawn for", () => {
   assert.equal(planChanged(drawn, points, "default", "k2"), true);
 });
 
-test("routing shows its step in words and the seconds elapsed", () => {
-  assert.deepEqual([0, 2000, 5000, 12000].map(routingStep), ["Finding routes", "Checking traffic stress", "Ranking", "Drawing"]);
+test("routing shows the seconds elapsed", () => {
   assert.equal(elapsedText(3400), "3 s");
 });
 

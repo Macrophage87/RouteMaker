@@ -188,6 +188,9 @@ class Command(BaseCommand):
         self.stdout.write(
             f"Loaded {junctions:,} junctions at {written:,} nodes (every earlier row replaced)."
         )
+        self.stdout.write(
+            "The rating model's estimates went too: manage.py load_model_junctions puts them back."
+        )
         # The stored all-way stops (`JunctionAllWay`) are kept by junction id; every row was
         # replaced, so the next run asks every stop-signed junction again.
         self.stdout.write(

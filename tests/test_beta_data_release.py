@@ -24,7 +24,7 @@ pytestmark = pytest.mark.skipif(not shutil.which("flock"), reason="needs flock")
 # The export: writes what export_open_data writes into the folder mounted at /data/exports.
 STUB_COMPOSE = """#!/bin/sh
 echo "compose $*" >> "$STUB_LOG"
-[ -n "${STUB_EXPORT_FAIL:-}" ] && exit 1
+[ -n "${STUB_EXPORT_FAIL:-}" ] && exit "$STUB_EXPORT_FAIL"
 out=""
 while [ $# -gt 0 ]; do
   case "$1" in
@@ -37,6 +37,7 @@ mkdir -p "$d"
 printf '# RouteMaker open data, 2026-12-22\\n\\nRatings for every road.\\n\\n' > "$d/README.md"
 printf '## Files\\n\\n- the gpkg\\n\\n## Layers\\n\\nlots\\n' >> "$d/README.md"
 for k in gpkg csv geojson; do echo "$k" > "$out/routemaker-data-2026-12-22-$k.zip"; done
+for k in ${STUB_MORE_ZIPS:-}; do echo "$k" > "$out/routemaker-data-2026-12-22-$k.zip"; done
 echo sums > "$out/routemaker-data-2026-12-22-SHA256SUMS"
 [ -n "${STUB_SWAP_DURING:-}" ] && ln -sfn "$STUB_SWAP_DURING" "$STUB_TILES/current"
 exit 0
@@ -180,6 +181,13 @@ def test_it_exports_makes_the_release_with_the_notes_and_uploads_the_five_files(
     assert box.run().returncode == 0 and "curl" not in box.calls()
 
 
+def test_every_areas_zips_go_out(box) -> None:
+    done = box.run(STUB_MORE_ZIPS="area-1-gpkg area-2-gpkg")
+    assert done.returncode == 0, done.stdout
+    kept = {path.name for path in box.kept.iterdir()}
+    assert {f"routemaker-data-2026-12-22-area-{n}-gpkg.zip" for n in (1, 2)} <= kept
+
+
 def test_the_rating_models_go_out_as_they_are_in_the_checkout_with_their_checksum(box) -> None:
     done = box.run()
     assert done.returncode == 0, done.stdout + done.stderr
@@ -247,6 +255,8 @@ def test_a_map_no_longer_served_or_a_failed_export_is_a_failure(box) -> None:
     (box.tiles / "current").symlink_to(BUILD)
     done = box.run(STUB_EXPORT_FAIL="1")
     assert done.returncode == 1 and "export_open_data failed" in done.stdout
+    done = box.run(STUB_EXPORT_FAIL="137")
+    assert done.returncode == 1 and "out of memory" in done.stdout
     assert "/releases" not in box.calls()
 
 
@@ -344,3 +354,16 @@ def test_an_export_folder_of_another_user_is_named(box) -> None:
     done = box.run()
     assert done.returncode == 1 and "cannot make or write" in done.stdout
     assert box.calls() == ""
+
+
+def test_a_run_stopped_from_outside_is_a_failure_and_leaves_no_token_behind(box) -> None:
+    # 2026-12-29: systemd ended the run with the pass that started it, and nothing said so.
+    left = box.state / "data-release" / "hdr.abc123"
+    left.parent.mkdir()
+    left.write_text(f"Authorization: Bearer {TOKEN}\n")
+    compose = box.src / "scripts" / "beta" / "beta-compose.sh"
+    compose.write_text("#!/bin/sh\nkill -TERM $PPID\n")
+    done = box.run()
+    assert done.returncode == 143 and "FAILED: stopped by a signal" in done.stdout
+    assert (box.state / "data-release" / "failed").read_text().startswith(f"{BUILD} ")
+    assert list((box.state / "data-release").glob("hdr.*")) == []

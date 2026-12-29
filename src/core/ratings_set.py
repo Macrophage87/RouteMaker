@@ -305,6 +305,9 @@ def _junction(row: dict, held: Held) -> dict:
     out = {k: row[k] for k in ("node", "lon", "lat", *MOVES)}
     out["junction"] = _fits(_ID, row["junction"], "the junction id")
     out["control"] = _fits(_CONTROL, row["control"], "control")
+    # Only where it is so: sets made before the column keep their fingerprint.
+    if row["by_model"]:
+        out["by_model"] = True
     return out
 
 
@@ -412,12 +415,12 @@ TABLES: dict[str, Table] = {
     ),
     "core_junctionrater": Table(
         "Junction ratings, by OpenStreetMap node: for each movement, a stress level and the "
-        "seconds a rider loses.",
+        "seconds a rider loses. by_model marks our trained model's estimate, not a rating.",
         ("node",),
-        f"junction node location control {' '.join(MOVES)}",
+        f"junction node location control by_model {' '.join(MOVES)}",
         "id loaded_at",
         _junction,
-        fill={"loaded_at": MADE},
+        fill={"loaded_at": MADE, "by_model": False},
         by_hand=False,
     ),
     "core_junctionratedfacts": Table(
