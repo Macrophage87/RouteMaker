@@ -23,7 +23,7 @@
 #   3. the map still the one served (a swap meanwhile: nothing is published)
 #   4. a GitHub release data-<the build's day> (data-BUILD when that tag is another map's),
 #      target main, latest: the map's notes, a link to them at TAG, and the README's first two
-#      sections as its words; the four zips and SHA256SUMS attached, each under 2 GiB. A
+#      sections as its words; every zip and SHA256SUMS attached, each under 2 GiB. A
 #      release this map already has (a run that stopped part-way) has its files replaced by this
 #      run's, so the checksums always match the zips
 #   5. "BUILD URL" appended to $RM_STATE/data-release/released; the export folder deleted (the

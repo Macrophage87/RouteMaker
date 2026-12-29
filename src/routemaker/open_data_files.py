@@ -453,7 +453,8 @@ def readme(
     else:
         w("- `routemaker-data.gpkg`: every layer in one GeoPackage (QGIS, ArcGIS Pro, GDAL).\n")
     w(
-        "- `csv/<layer>.csv`: one CSV per layer, geometry as WKT in the `wkt` column. The "
+        f"- `csv/<layer>.csv`: one CSV per {'other ' if road_files > 1 else ''}layer, geometry as "
+        "WKT in the `wkt` column. The "
         "first line is a licence comment starting with `#`: skip one line when importing.\n"
     )
     w(
