@@ -260,7 +260,7 @@ database initialised with the old one. The required values and what is optional:
 | `DISCORD_CLIENT_ID`, `DISCORD_CLIENT_SECRET`, `DISCORD_REDIRECT_URI` | **no** | Planning works signed out. Leave empty and there is no sign-in. To enable it the owner adds `https://beta.example.org/auth/callback` to the Discord application and gives you the id and secret; edit `.env`, rerun the gate (`"${RM_PY:-python3}" scripts/check_beta_compose.py --env-file .env`, which must print "beta compose: ok"), then `beta-compose.sh up -d api`. From v0.7.0 sign-in is on by itself once both keys are set (the "Sign in with Discord" button appears in Settings > Account); migration 0020 adds saved settings and routes. Ride links keep anonymous rider dots in the api container's `/dev/shm` (a tmpfs, memory only), so the api needs no volume for them. |
 | `BOOTSTRAP_INSTANCE_ADMIN_DISCORD_ID` | no | The beta's database carries **no accounts** (the dump strips them, OWNER-DECISIONS 367.3), so the owner claims instance admin afresh. Set this to the owner's Discord user id only if Discord sign-in is turned on, and have the owner sign in once promptly after the api starts. Otherwise leave it empty. |
 | `WMATA_API_KEY`, `MAPILLARY_ACCESS_TOKEN` | no | v0.7.0 live data. The owner pastes them into `.env` himself (nobody else reads or types them); then `beta-compose.sh up -d api worker` (the worker fetches WMATA's timetables with the same key, from v0.48.0). Empty: timetable times only, no street photo. Allow outbound `api.wmata.com`, `graph.mapillary.com` and `*.fbcdn.net` from the api: the server fetches the photo's file from Mapillary's image host and serves the browser its own copy, so the CSP's `img-src` stays `'self'` and the browser never contacts Mapillary. Check: a Metro station's card says "live" and "Data: WMATA"; a road panel shows "Photo from <month year>" or "No street photo here." |
-| `SWIFTLY_API_KEY` | no | v0.46.0, MDOT MTA's and RTA Central Maryland's live arrivals on a stop's card (`core/live_arrivals.py`; docs/SOURCES.md has Swiftly's license, which the owner reviews first). The owner pastes it into `.env` himself; then `beta-compose.sh up -d api`. Empty: those cards say scheduled times. Allow outbound `api.goswift.ly` from the api. |
+| `SWIFTLY_API_KEY` | no | v0.46.0, MDOT MTA's and RTA Central Maryland's live arrivals on a stop's card (`core/live_arrivals.py`; Swiftly's terms: docs/SOURCES.md). The owner pastes it into `.env` himself; then `beta-compose.sh up -d api`. Empty: those cards say scheduled times. Allow outbound `api.goswift.ly` from the api. |
 | `MTA_BUS_API_KEY`; `NJTRANSIT_USERNAME`, `NJTRANSIT_PASSWORD` | no | New York's buses' and NJ TRANSIT's live arrivals on a stop's card (`core/live_arrivals.py`, `core/njt_token.py`; the accounts and terms are in docs/SOURCES.md). New York's does nothing until its area joins the map; NJ TRANSIT's is used from v0.54.0. The owner pastes them into `.env` himself, a password with a `$` in single quotes; then `beta-compose.sh up -d api`. Empty (or only one of NJ TRANSIT's two set): those cards say scheduled times. Allow outbound `gtfsrt.prod.obanyc.com`, `raildata.njtransit.com` and `pcsdata.njtransit.com` from the api. |
 | `CENSUS_API_KEY` | no | v0.35.0, the connector's `who_lives_along` (Census figures along a line). A free key from <https://api.census.gov/data/key_signup.html>; the owner pastes it into `.env` himself, then `beta-compose.sh up -d api`. Allow outbound `api.census.gov` and `tigerweb.geo.census.gov` from the api. Empty: the tool answers that the server has no Census key. Check: ask the connector who lives along a street. |
 | `FEEDBACK_WEBHOOK_URL` | no | v0.26.0 riders' Send feedback (`core/feedback.py`), read by the api: a webhook of the bug-reports forum on Discord, which the owner pastes himself; then `beta-compose.sh up -d api`. Empty: no Send feedback entry. Allow outbound `discord.com` from the api. Nothing a rider sends is kept on the server. |
@@ -1134,10 +1134,10 @@ its own mark `.routemaker-incoming`).
    tail -n 3 "$RM_STATE/predraw.log"   # the step 8 pre-draw: poll for "predraw exit N" as step 8 says
    ```
 
-   **The rated junctions** (`core_junctionrater`, all-way stops and rated facts, about 2.1 million nodes) are in the
+   **The rated junctions** (`core_junctionrater`, all-way stops and rated facts, about 3.8 million nodes) are in the
    bundle's dump but stay as the beta has them unless the owner asks, map by map: they change riders' routes. Both
-   ways below need about **4.2 GB free** on `$RM_DATA` while they stage (with a map, on top of its own room) and keep
-   about **1.4 GB** (`junction_old`, the replaced ones) until the next update. Both refuse, with nothing changed,
+   ways below need about **7.5 GB free** on `$RM_DATA` while they stage (with a map, on top of its own room) and keep
+   up to about **2.5 GB** (`junction_old`, the replaced ones) until the next update. Both refuse, with nothing changed,
    ratings older than the beta's or with other columns or indexes, and leave a load the beta already serves as it is.
    After either: `mark_all_way_stops --again`, as in step 4. Never run `load_junction_raters` on the beta: it needs
    more memory than the worker has.
@@ -1318,7 +1318,7 @@ A tag is never moved or reused: a fix is the next patch number. The agent's scri
 ### What one pass does
 
 1. Nothing at all if the agent is paused, BROKEN (a rollback failed earlier), another pass is
-   still running (`flock`), or a setting makes no sense (`RM_CD_WINDOW` not `HH-HH`, or with the
+   still running after 3 minutes' wait (`flock`), or a setting makes no sense (`RM_CD_WINDOW` not `HH-HH`, or with the
    same hour twice: an `error` in `status`). If a pass was stopped mid-deploy (it left
    `$RM_STATE/cd/in-progress`, step 7), this pass first rolls that deploy back, if it had touched
    the stack (if not, it drops the record and goes on); while paused, not even that. A pass that would

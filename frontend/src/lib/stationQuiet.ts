@@ -12,6 +12,7 @@
  * After trains only: a bus or ferry leaves the rider on the street, with no exits to choose from.
  */
 import { haversineM, type LonLat } from "./geo.ts";
+import { TRAIN_SPEED_MS } from "./offTrain.ts";
 import { OFF_FIXES, OFF_SURE_M, POOR_FIX_M, offThreshold, type RideEvent, type RideFix, type RideState } from "./navigate.ts";
 import { STALE_MS } from "./onBoard.ts";
 import { STATION_QUIET_M, type OnwardPart, type OnwardState } from "./onward.ts";
@@ -38,6 +39,45 @@ export interface FromStation {
   at: number;
   left?: boolean;
   name?: string;
+  /** A bus's or ferry's stop, the ride begun by itself: its "Get off here", kept on the card till the rider is clearly off (`clearlyOff`), then emptied. No quiet circle there. */
+  getOff?: string[];
+  /** The nearest they came to it since that ride was asked for. */
+  nearM?: number;
+  /** That ride goes only to a door by the stop (rideTrip.ts RideRest `brief`): begun before the rider is seen to get off. */
+  brief?: boolean;
+}
+
+/** Along the line the ride began with, or away from the stop and farther than it has been since, this far: a bus going round to its stop, or a ferry coming in, does neither. Our defaults, unmeasured. */
+const CLEAR_ALONG_M = 40;
+const CLEAR_AWAY_M = 150;
+/** Or in one place this long, as at a cafe: a bus is held so long at no light. Our defaults, unmeasured. */
+const CLEAR_STOOD_MS = 120_000;
+const CLEAR_STOOD_M = 30;
+
+/** Since the ride began: where along its line the rider was first on it, the nearest they came to the stop, and where and since when they stand. */
+export interface OffAt {
+  fromM: number | null;
+  nearM: number;
+  stood?: { point: LonLat; at: number };
+  /** Gone from the stop at a bus's speed, on a ride only to a door by it: carried past it, till back near it. */
+  carried?: boolean;
+}
+export const OFF_AT_START: OffAt = { fromM: null, nearM: Infinity };
+
+/** One fix: whether a rider whose ride began by itself off a bus is clearly off it. `ride`: on the line it began with; null: re-planned since. */
+export function clearlyOff(stop: FromStation, was: OffAt, ride: Pick<RideState, "off" | "progressM"> | null, fix: RideFix): OffAt & { off: boolean } {
+  if (!(fix.accuracyM <= POOR_FIX_M)) return { ...was, off: false };
+  const progressM = ride?.off ? null : (ride?.progressM ?? null);
+  const fromM = progressM === null ? null : Math.min(was.fromM ?? progressM, progressM);
+  const stopM = haversineM(stop.point, fix.point);
+  const nearM = Math.min(was.nearM, stopM);
+  const stood = was.stood && haversineM(was.stood.point, fix.point) <= CLEAR_STOOD_M ? was.stood : { point: fix.point, at: fix.at };
+  const off = (fromM !== null && progressM! - fromM >= CLEAR_ALONG_M) || (stopM >= CLEAR_AWAY_M && stopM >= nearM + CLEAR_ALONG_M) || fix.at - stood.at >= CLEAR_STOOD_MS;
+  // Without a speed, the pace since the last place 30 m back.
+  const pace = fix.speedMs ?? (was.stood && fix.at > was.stood.at ? haversineM(was.stood.point, fix.point) / ((fix.at - was.stood.at) / 1000) : 0);
+  const fast = !!stop.brief && pace > TRAIN_SPEED_MS;
+  const carried = !!stop.brief && stopM >= CLEAR_AWAY_M && (!!was.carried || (fast && off));
+  return { off: (off && !fast && !carried) || (!!was.carried && !carried), fromM, nearM, stood, carried };
 }
 
 export interface StationQuiet {
@@ -54,6 +94,7 @@ export interface StationQuiet {
 }
 
 export function stationQuietStart(station: FromStation | null): StationQuiet {
+  if (station?.getOff) station = null;
   return { station, quiet: !!station && !station.left, aboard: station && !station.left ? station.point : null, run: null, carriedAt: null, from: null };
 }
 
@@ -115,8 +156,13 @@ export function quietly(out: { state: RideState; events: RideEvent[] }): { state
   const { backAtM: _back, unsure: _unsure, unsureSince: _since, alongside: _beside, ...state } = out.state;
   return {
     state: { ...state, off: false, offSince: null, offCount: 0 },
-    events: out.events.filter((e) => e.kind !== "off-route" && e.kind !== "back-on-route" && e.kind !== "alongside"),
+    events: hushed(out.events),
   };
+}
+
+/** Without a word of being off the route. */
+export function hushed(events: readonly RideEvent[]): RideEvent[] {
+  return events.filter((e) => e.kind !== "off-route" && e.kind !== "back-on-route" && e.kind !== "alongside");
 }
 
 /**

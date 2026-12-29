@@ -5,7 +5,7 @@ import { existsSync, mkdirSync, mkdtempSync, readFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
-import { BUNDLED_FONTS, BUNDLED_ICONS, COMMITTED_NOTICES, completeLicences, fontTexts, iconTexts, inlinedPackages, licenceFile, packageOf, withFontNotices, withIconNotices } from "./notices.mjs";
+import { BUNDLED_FONTS, BUNDLED_ICONS, COMMITTED_NOTICES, completeLicences, fontTexts, iconTexts, inlinedPackages, licenceFile, packageOf, withFontNotices, withIconNotices, withWordNotice } from "./notices.mjs";
 
 const FRONTEND = new URL("../../", import.meta.url);
 
@@ -190,4 +190,9 @@ test("the Avoid junction icon's Apache 2.0 notice and full licence are added und
   assert.equal(withIconNotices(VITE, []), VITE);
   const plugin = readFileSync(new URL("src/licences/notices.mjs", FRONTEND), "utf8");
   assert.match(plugin, /withIconNotices\(withFontNotices\(/);
+});
+
+test("the search words' ISC notice travels with the app", () => {
+  const text = withWordNotice(VITE, new URL("../../", import.meta.url).pathname);
+  assert.match(text, /id-tagging-schema - 7\.4\.0 \(ISC\)[\s\S]*Copyright \(c\) iD Contributors[\s\S]*Permission to use/);
 });

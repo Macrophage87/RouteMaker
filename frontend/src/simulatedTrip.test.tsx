@@ -248,3 +248,16 @@ test("own bike, the destination at the station itself: the ride planned from the
   await stepsThrough(page, [/Get off at Third Station/, /Arrived/], 8);
   await done(page);
 });
+
+test("off a train by a street door on its track, the trip's end 150 ft on: Next step goes on to it", async () => {
+  const track = Array.from({ length: 81 }, (_, i) => at(800 + i * 40));
+  const steps = [step("ride", 150, { to: "First Station", with_bike: true, route_line: true }), enter, vehicle("metro", "Red Line", { with_bike: true, coordinates: track }), exit, step("ride", 15, { text: "Ride 1 min to your destination.", with_bike: true, coordinates: [at(3970), at(3970, 45)] })];
+  const { page } = await simulateTrip(way([HOME, FIRST], "First Street", { preset: "bike-transit", transit: trip("bike-transit", steps) }), "bike-transit", [HOME, at(3970, 45)]);
+  await stepsThrough(page, [/Get off at Third Station/]);
+  for (let i = 0; !/Arrived/.test(words(page)); i++) {
+    assert.ok(i < 6 && page.button("Next step").getAttribute("aria-disabled") !== "true", `stands still: ${words(page)}`);
+    await press(page, "Next step");
+    await page.wait(300);
+  }
+  await done(page);
+});

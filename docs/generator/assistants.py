@@ -151,7 +151,7 @@ needed, with the junctions to cork marked. Other assistant apps get the same ans
 <caption>Route planning tools</caption>
 <thead><tr><th scope="col">Tool</th><th scope="col">What it does</th></tr></thead>
 <tbody>
-<tr><th scope="row"><code>find_place</code></th><td>Searches RouteMaker's place search for a place, address or street, around a point if given. Each match comes with a link that opens it in Go.</td></tr>
+<tr><th scope="row"><code>find_place</code></th><td>Searches RouteMaker's place search for a place, address or street, or a kind of place ("pharmacy", "coffee in Bethesda"), around a point if given. Each match comes with a link that opens it in Go.</td></tr>
 <tr><th scope="row"><code>metro_stations</code></th><td>Lists the 98 Metrorail stations, or those near a point, with miles and direction.</td></tr>
 <tr><th scope="row"><code>scenic_roads_near</code></th><td>Lists the Montgomery County Rustic Roads, scenic byways, East Coast Greenway and US Bicycle Routes within 5 mi [8 km] of a point, or up to 15 mi [24 km] if asked, nearest first and at most 25, each with its miles in reach, its miles on each stress level and a point on it to route through. So a ride on rustic roads can be asked for in words alone.</td></tr>
 <tr><th scope="row"><code>climbs_near</code></th><td>Lists the categorized climbs near a point, with name, miles, gain, grade and surface. For interval training it keeps those long enough for one effort, steepest first, and plans up the first few to check that an effort fits with no stop, signal, busy crossing or sharp turn: hill repeats, up for the effort and down to recover.</td></tr>
@@ -270,8 +270,8 @@ back. They read and plan only: nothing is saved or kept as a draft.</p>
 <tbody>
 <tr><th scope="row"><code>what_if</code></th><td>Tests a proposed change before you argue for
 it: a street made calmer between two points (a protected lane), a new link that is not there today (a bridge, a
-trail connector), or an intersection made calm to cross (a signal, a beacon, a refuge island), with the raters'
-reading of that intersection today. For 1 to 3 trips it gives today's calm route and the best calm route through the
+trail connector), or an intersection made calm to cross (a signal, a beacon, a refuge island), with that
+intersection's level today, rated by our raters or estimated by our trained model. For 1 to 3 trips it gives today's calm route and the best calm route through the
 change, with the change rated at the level you give (stress level 1 unless you say otherwise) and every other street
 as today: miles, minutes, miles on stress level 3 and up and on 4 and up, before and after. It also says what the
 stretch rates today, and what the numbers do not show. It is the best case by design: the change's own junctions are
@@ -300,10 +300,10 @@ with what they cannot show, such as that few car commutes come with density and 
 lanes. US only.</td></tr>
 <tr><th scope="row"><code>gaps_near</code></th><td>The gaps that split the calm streets (LTS 2 or calmer)
 near a spot into islands: an intersection that is hard to cross (a busy road with no calm crossing, or a junction
-of quiet streets the raters found hard), or a short busy stretch (up to about a third of a mile, our default) between two
+of quiet streets rated or estimated hard), or a short busy stretch (up to about a third of a mile, our default) between two
 islands. A street ridden straight on through a junction is not split there. Each gap gives the intersections at it as
-the raters found them: its control, and the level and wait to cross, to turn
-left and to go along. Ranked by the calm miles of the smaller island it would join, per mile of fix, with a crossing
+our raters rated them (control, and the level and wait to cross, to turn left and to go along) or our trained model
+estimated them (no waits, and no level to go along). Ranked by the calm miles of the smaller island it would join, per mile of fix, with a crossing
 counted as 0.05 mi of fix and islands under a quarter mile left out (our defaults, unmeasured), after Furth, Mekuria
 and Nixon's study of calm islands {c("furth2016", "rm_gap_list")}. Each gap names its busy roads and their level, counts the homes and
 jobs within half a mile of it, and gives the line of the fix, which <code>what_if</code> can then test with real
@@ -470,11 +470,11 @@ and Southwest Florida (not joined to the rest, so no route goes between). A long
 your own computer.</p>
 <ul>
 <li><strong>Coverage.</strong> Points outside the areas the site serves are refused.</li>
-<li><strong>Time on the web.</strong> One tool call may spend 55 seconds, and leaves 15 of them for saving and drawing
-after a long plan (our defaults). A long loop may be planned in fewer rounds; the answer says when it stopped early,
-and asking for a revision can still fix it. Each plan of a long ride can take up to 50 seconds, or 90 for one at
-Trailmaxxing's top {c("rm_connector")}.</li>
-<li><strong>Time on your own computer.</strong> One route request may wait 120 seconds (our default). If the
+<li><strong>Time on the web.</strong> One tool call aims to end within 55 seconds (our default). A long loop may be planned in fewer rounds; the answer says when it stopped early,
+and asking for a revision can still fix it. A plan of a long ride has up to 50 seconds, and up to 5 more to rate
+the route it found {c("rm_connector")}.</li>
+<li><strong>Time on your own computer.</strong> One route request may wait 120 seconds (our default), and a long ride at
+Trailmaxxing's top may plan for 90. If the
 assistant gives up first, raise its tool timeout (Claude Code: <code>MCP_TOOL_TIMEOUT=600000</code>, in
 milliseconds) or ask for fewer plans.</li>
 <li><strong>Calls sent together.</strong> Their place searches wait their turn, about 4 seconds in all per request

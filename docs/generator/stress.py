@@ -1093,8 +1093,9 @@ JUNCTIONS = f"""  <section>
     movement by movement: straight across the
     busiest road, a left off or onto it, and straight on along it. Each movement has a stress level on the road
     scale and the seconds a rider loses there. The movement your route makes sets the junction's cost in place of
-    the model's; a right turn keeps the model's. Elsewhere junctions are estimated
-    (<a href="/about/coverage.html">Where it works</a>). Raters also get a computed wait for a gap where the busiest road
+    the formula's; a right turn keeps the formula's. Elsewhere junctions are estimated
+    (<a href="/about/coverage.html">Where it works</a>): by a model trained on our raters'
+    ratings where we have its estimate (crossings and left turns only, no seconds), otherwise by the formula. Raters also get a computed wait for a gap where the busiest road
     does not stop, after Furth et al. {c("furth2026")}, as a starting point for its seconds. A junction rating a rider
     suggested and a reviewer approved still comes first, and Mass Ride keeps its own junction reading. A divided
     road's crossing counts once, not at each half.</p>
@@ -1106,9 +1107,9 @@ JUNCTIONS = f"""  <section>
 <tr><th scope="row">Below 2.5</th><td class="num">0</td><td>Owner's choice</td></tr>
 <tr><th scope="row">2, giving way to traffic that does not stop</th><td class="num">0.08 [400 ft]</td><td>Our default, unmeasured (half a 2.5)</td></tr>
 <tr><th scope="row">2.5</th><td class="num">0.15 [800 ft]</td><td>Our default (halfway)</td></tr>
-<tr><th scope="row">3</th><td class="num">0.30</td><td>As the model's LTS 3 crossing</td></tr>
+<tr><th scope="row">3</th><td class="num">0.30</td><td>As the formula's LTS 3 crossing</td></tr>
 <tr><th scope="row">3.5</th><td class="num">0.53</td><td>Our default (halfway)</td></tr>
-<tr><th scope="row">4</th><td class="num">0.76</td><td>As the model's LTS 4 crossing</td></tr>
+<tr><th scope="row">4</th><td class="num">0.76</td><td>As the formula's LTS 4 crossing</td></tr>
 <tr><th scope="row">4.5</th><td class="num">about 1.4</td><td>Our default, unmeasured (halfway)</td></tr>
 <tr><th scope="row">5</th><td class="num">2</td><td>Owner's choice</td></tr>
 </tbody>
@@ -1135,10 +1136,10 @@ JUNCTIONS = f"""  <section>
     the sizes are the owner's choice, milder because that sample is small. The night factors are our own
     judgment. Quiet-street stops are not scaled.</p>
     <h3>On the map and the junction card</h3>
-    <p>A rated junction shows as a small dot in its level's stress color. Along your route, each junction the
-    route marks is a dot in the color of the movement the route makes there. On the map, the junctions rated 3
-    or more, every junction with a traffic signal and every all-way stop show from zoom 17, and every rated
-    junction only at the closest zoom. A junction shows only where a road meets: where only paths and sidewalks
+    <p>A junction our raters rated, or our trained model estimated, shows as a small dot in its level's stress color. Along your route, each junction the
+    route marks is a dot in the color of the movement the route makes there. On the map, the junctions at LTS 3
+    or more, every junction with a traffic signal and every all-way stop show from zoom 17, and the
+    rest only at the closest zoom. A junction shows only where a road meets: where only paths and sidewalks
     join, as in a park, there is no dot. A junction on the route that the route does not mark keeps the map's
     dot, in the color of its hardest movement. On a ride, the turn card at a movement rated 3 or more has a border
     in that movement's color.</p>
@@ -1146,7 +1147,7 @@ JUNCTIONS = f"""  <section>
     Under its title it says how the junction is controlled (a traffic signal, an all-way stop, a stop or yield
     sign, a crosswalk with neither, or none), marked "estimated" where the map has none, and it names each
     movement by its road, such as "Across Rhode Island Ave NE". It lists each movement that can be made
-    there, with its level and its wait. On a route's own marker the route's movement is in view, and the rest and what
+    there, with its level and, where our raters rated it, its wait. On a route's own marker the route's movement is in view, and the rest and what
     the junction costs open under "Other moves and cost".</p>
     <p>The card also draws the junction: its roads at their real directions with their names, a compass rose,
     and a dot on each way in; ways in that meet close together share one dot. Tap a dot to see the movements from
@@ -1158,7 +1159,8 @@ JUNCTIONS = f"""  <section>
     <p>At the foot of the card, "What the rating rests on" lists what the raters were given: the signal or sign
     mapped there and each road's speed limit, traffic and lanes, as in a road's own panel. A value from a record
     shows its source; one inferred is marked "estimated". The card also says what no map holds (signal timing,
-    which approaches stop, sight lines), which the raters assumed were ordinary.</p>
+    which approaches stop, sight lines), which the raters assumed were ordinary. Where our trained model set the levels,
+    it says "Estimated by our trained model".</p>
     <h3>Speeds and warnings</h3>
     
     <p>Where no speed limit is mapped, junction costs use the legal default limit of
