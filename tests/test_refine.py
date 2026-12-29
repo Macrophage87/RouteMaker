@@ -6190,3 +6190,43 @@ class TestCorridorFirst:
         assert refine.corridor_name(trip, (-77.01, 39.0)) == "Capital Crescent Trail"
         trip["legs"][0]["maneuvers"][1]["street_names"] = []
         assert refine.corridor_name(trip, (-77.01, 39.0)) is None
+
+
+class TestOtherTurns:
+    """The bad turn alone closed, not its junction (`refine._other_turns`): Vineland to
+    Millville, 2026-12-29, went 2.5 miles round a left it could have made at the next light."""
+
+    LEAVE = (BASE[0] + 0.02, BASE[1] - 1e-4)
+
+    def world(self, monkeypatch, near_km: float, near_cost: float):
+        left = dataclasses.replace(event(2000.0, 9000.0), leave=self.LEAVE)
+        shapes = {
+            "o": analysis("o", "1" * 40, cost_s=4000.0, events=[left]),
+            "far": analysis("far", "1" * 60, cost_s=6000.0, events=[], shift=300),
+            "near": analysis(
+                "near", "1" * int(near_km * 10), cost_s=near_cost, events=[], shift=600
+            ),
+        }
+        return World(monkeypatch, shapes, [trip_of("far", 6.0), trip_of("near", near_km)])
+
+    def test_the_next_light_wins_over_the_way_round(self, monkeypatch) -> None:
+        world = self.world(monkeypatch, 4.1, 4100.0)
+        kept, info = refine.refine(trip_of("o", 4.0), context())
+        assert kept["legs"][0]["shape"] == "near"
+        assert info["other_turns"] == {"asked": 1, "taken": True}
+        # Only the street it turns onto is closed: neither the junction nor the way there.
+        assert world.requests[1]["exclude_locations"] == [
+            {"lon": self.LEAVE[0], "lat": self.LEAVE[1]}
+        ]
+
+    def test_it_never_adds_a_detour(self, monkeypatch) -> None:
+        self.world(monkeypatch, 6.5, 100.0)
+        kept, info = refine.refine(trip_of("o", 4.0), context())
+        assert kept["legs"][0]["shape"] == "far"
+        assert info["other_turns"] == {"asked": 1, "taken": False}
+
+    def test_a_route_with_no_red_junction_asks_nothing(self, monkeypatch) -> None:
+        world = World(monkeypatch, {"o": analysis("o", "1" * 40, events=[])}, [])
+        _, info = refine.refine(trip_of("o", 4.0), context())
+        assert info["other_turns"] == {"asked": 0, "taken": False}
+        assert world.requests == []

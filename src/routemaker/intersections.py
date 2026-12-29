@@ -872,6 +872,8 @@ class Junction:
     # A point on the edge the route arrives by, which a re-plan excludes to
     # make the router approach another way (`core.refine`).
     approach: tuple[float, float] | None = None
+    # A point on the edge the route leaves by, excluded to close this movement alone.
+    leave: tuple[float, float] | None = None
     # The turn channels and ramps that join here (other than the route's own).
     links: tuple[Road, ...] = ()
     # Whether the router's answer for the node was found (`core.junctions`);
@@ -928,6 +930,8 @@ class Event:
     # The road the event is about (its names), for counting a divided road's
     # two carriageways once (`merge_nearby`).
     road_names: frozenset[str] = frozenset()
+    # A point on the edge the route leaves by (`Junction.leave`).
+    leave: tuple[float, float] | None = field(default=None, compare=False)
     # The same names as mapped ("MacArthur Boulevard"), in the router's order:
     # for saying, where `road_names` are lower-case keys for matching.
     road_display: tuple[str, ...] = field(default=(), compare=False)
@@ -1566,6 +1570,7 @@ def assess(junction: Junction, group: bool = False, when: str | None = None) -> 
             time_band=band,
             untimed_ft=untimed,
             beacon=junction.beacon,
+            leave=junction.leave,
             crossed_half=_named_half(about),
         )
     cap = MARKED_CROSSING_MAX_SEVERITY if marked else None
@@ -1594,6 +1599,7 @@ def assess(junction: Junction, group: bool = False, when: str | None = None) -> 
         time_band=band,
         untimed_ft=untimed,
         beacon=junction.beacon,
+        leave=junction.leave,
         crossed_half=_named_half(about),
     )
 
@@ -1657,6 +1663,7 @@ def rated(
         road_lanes=about.lanes,
         rating=level,
         beacon=junction.beacon,
+        leave=junction.leave,
         crossed_half=_named_half(about),
     )
 
@@ -1710,6 +1717,7 @@ def rater_event(
         time_band=band,
         untimed_ft=base,
         beacon=junction.beacon,
+        leave=junction.leave,
         crossed_half=_named_half(about),
         rater_level=level,
         rater_move=move,

@@ -3486,6 +3486,13 @@ Round 1's review found four more things the search now does:
   English line ("Ran out of time looking for a way round busy crossings.");
   Go says nothing there (2026-11-08 hunt, S6).
 
+**The next light, not the way round** (`refine._other_turns`, 2026-12-29): a crossing round
+closes the whole junction and the street the route arrives by, so a hard left off an arterial
+also closed riding on to the next light. After the rounds, the search asks up to twice more
+with only the edge the route turns onto closed, and takes that route where it ranks better and
+adds no more than 400 m (`OTHER_TURNS_ADD_M`; our default, unmeasured). Vineland to Millville:
+10.7 to 8.0 mi. It runs only where the router's first route has a red junction.
+
 **Time, alternates and limits** (live router, 2026-10-01): a calm round is a
 `/route` (0.5 to 1.5 s), a `/trace_attributes` (0.1 to 0.3 s), the stress and road
 joins (0.1 to 0.5 s) and up to four `/locate` calls (0.3 to 0.6 s each), 1 to 3 s a
