@@ -338,7 +338,7 @@ export function onBoardStep(leg: OnBoardLeg, state: OnBoardState, now: number, f
   if (next.boardedAt !== null && next.atSince != null && now - next.atSince >= DWELL_S * 1000 && next.at > (next.left ?? -1)) {
     next.left = next.at;
     // Reached by the timetable alone, so left by it too.
-    if (!placed && next.guessed) estimated = true;
+    if (next.guessed) estimated = true;
   }
   const off = leg.stops[last].name;
   if (leg.enterS && !leg.bus && !leg.ferry && !next.saidWay && (next.boardedAt !== null || now - next.since >= leg.enterS * 1000)) {

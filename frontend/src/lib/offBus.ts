@@ -64,8 +64,8 @@ const passedM = (from: LonLat, to: LonLat, place: LonLat): number => snap({ coor
 /**
  * One fix; `near`: it is by the stop to get off, or past it (rideTrip.ts restNear). A fix worse than POOR_FIX_M counts for nothing.
  * `brief`: what comes after it is only to a door by the stop (rideTrip.ts RideRest). A rider is in there before they have gone far
- * enough to tell, and begun early it does no harm ("Get off here" stays, and what comes after it has signs of its own): it starts
- * as soon as the bus slows to a walk by the stop.
+ * enough to tell, so it starts as soon as the bus slows to a walk by the stop, seen to go by it at speed or not: "Get off here"
+ * stays, and one carried on is told so (lib/stationQuiet.ts `carried`).
  */
 export function offBusStep(leg: Pick<OnBoardLeg, "stops" | "track" | "ferry">, was: OffTrain, fix: RideFix, near: boolean, away = false, brief = false): OffTrain {
   if (!(fix.accuracyM <= POOR_FIX_M)) return was;
@@ -123,7 +123,7 @@ export function offBusStep(leg: Pick<OnBoardLeg, "stops" | "track" | "ferry">, w
   const stood = (fix.speedMs === null || ms === null || ms <= STANDS_MS) && atSince !== null && at - atSince >= STOOD_AT_MS;
   const far = stopM > FAR_M && acc <= OFF_SURE_M;
   const sped = far && (halted === "at" || halted === "short") && fast !== null && at - fast >= FAR_MS;
-  const slows = brief && halted !== "no" && (fix.speedMs ?? ms ?? Infinity) <= WALK_PACE_MS && (atIt || short);
+  const slows = brief && (fix.speedMs ?? ms ?? Infinity) <= WALK_PACE_MS && (atIt || short);
   const sure = near && ((!!s.sure && !tooFast) || clear || sped || slows);
   const ready = sure || (near && ((!!s.ready && !tooFast) || leaves || stood));
   const off = ready || (s.off && !tooFast) || ((far || !near || stoodMs >= OFF_ROUGH_MS) && rider !== null && at - rider >= OFF_ROUGH_MS);

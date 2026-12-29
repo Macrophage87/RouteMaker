@@ -12,7 +12,7 @@
  * After trains only: a bus or ferry leaves the rider on the street, with no exits to choose from.
  */
 import { haversineM, type LonLat } from "./geo.ts";
-import { PAST_STOP_SPEED_MS } from "./offTrain.ts";
+import { TRAIN_SPEED_MS } from "./offTrain.ts";
 import { OFF_FIXES, OFF_SURE_M, POOR_FIX_M, offThreshold, type RideEvent, type RideFix, type RideState } from "./navigate.ts";
 import { STALE_MS } from "./onBoard.ts";
 import { STATION_QUIET_M, type OnwardPart, type OnwardState } from "./onward.ts";
@@ -73,7 +73,9 @@ export function clearlyOff(stop: FromStation, was: OffAt, ride: Pick<RideState, 
   const nearM = Math.min(was.nearM, stopM);
   const stood = was.stood && haversineM(was.stood.point, fix.point) <= CLEAR_STOOD_M ? was.stood : { point: fix.point, at: fix.at };
   const off = (fromM !== null && progressM! - fromM >= CLEAR_ALONG_M) || (stopM >= CLEAR_AWAY_M && stopM >= nearM + CLEAR_ALONG_M) || fix.at - stood.at >= CLEAR_STOOD_MS;
-  const fast = !!stop.brief && (fix.speedMs ?? 0) > PAST_STOP_SPEED_MS;
+  // Without a speed, the pace since the last place 30 m back.
+  const pace = fix.speedMs ?? (was.stood && fix.at > was.stood.at ? haversineM(was.stood.point, fix.point) / ((fix.at - was.stood.at) / 1000) : 0);
+  const fast = !!stop.brief && pace > TRAIN_SPEED_MS;
   const carried = !!stop.brief && stopM >= CLEAR_AWAY_M && (!!was.carried || (fast && off));
   return { off: (off && !fast && !carried) || (!!was.carried && !carried), fromM, nearM, stood, carried };
 }
