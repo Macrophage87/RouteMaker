@@ -12,7 +12,7 @@
 # notes are in the deployed release; never by hand while a pass may start it. Runs from a copy of
 # itself under $RM_STATE/data-release, so a deploy that checks out another release never edits it
 # while it runs. One at a time (flock on $RM_STATE/data-release/lock).
-#   1. room: at least RM_DATA_RELEASE_MIN_GB [10] free under $RM_DATA/exports, a folder this user
+#   1. room: at least RM_DATA_RELEASE_MIN_GB [30] free under $RM_DATA/exports, a folder this user
 #      owns (made once with sudo: docs/BETA-RUNBOOK.md, Map releases)
 #   2. `manage.py export_open_data` in the small one-shot migrate container (256M; never a second
 #      api, docs/BETA-RUNBOOK.md rule 2), reading the live tables, into $RM_DATA/exports/BUILD,
@@ -23,7 +23,7 @@
 #   3. the map still the one served (a swap meanwhile: nothing is published)
 #   4. a GitHub release data-<the build's day> (data-BUILD when that tag is another map's),
 #      target main, latest: the map's notes, a link to them at TAG, and the README's first two
-#      sections as its words; the four zips and SHA256SUMS attached, each under 2 GiB. A
+#      sections as its words; every zip and SHA256SUMS attached, each under 2 GiB. A
 #      release this map already has (a run that stopped part-way) has its files replaced by this
 #      run's, so the checksums always match the zips
 #   5. "BUILD URL" appended to $RM_STATE/data-release/released; the export folder deleted (the
@@ -66,6 +66,10 @@ on_exit() {
 	[ "$rc" = 0 ] || printf '%s %s\n' "$build" "$(date +%s)" >"$dir/failed"
 }
 trap on_exit EXIT
+# Stopped from outside (the unit it runs in, a reboot): a failure like any other, so it is told.
+trap 'note "FAILED: stopped by a signal"; exit 143' TERM INT HUP
+# A run killed outright leaves its header file, which holds the token.
+rm -f "$dir"/hdr.??????
 # A spot fixed copy of a map (<build>-1, manage.py spot_fix_routers) is that map.
 served() { basename "$(readlink "$RM_DATA/tiles/standard/current" 2>/dev/null)" 2>/dev/null | sed 's/-[0-9]*$//'; }
 
@@ -87,8 +91,8 @@ out="$RM_DATA/exports/$build"
 mkdir -p "$RM_DATA/exports" 2>/dev/null && [ -w "$RM_DATA/exports" ] && [ -x "$RM_DATA/exports" ] ||
 	fail "$(id -un) cannot make or write $RM_DATA/exports; make it once with sudo (docs/BETA-RUNBOOK.md, Map releases)"
 free_gb=$(($(df -Pk "$RM_DATA/exports" | awk 'NR==2 {print $4}') / 1048576))
-[ "$free_gb" -ge "${RM_DATA_RELEASE_MIN_GB:-10}" ] ||
-	fail "$free_gb GB free under $RM_DATA/exports; it needs ${RM_DATA_RELEASE_MIN_GB:-10}"
+[ "$free_gb" -ge "${RM_DATA_RELEASE_MIN_GB:-30}" ] ||
+	fail "$free_gb GB free under $RM_DATA/exports; it needs ${RM_DATA_RELEASE_MIN_GB:-30}"
 
 # 2. the export
 rm -rf "$out" && mkdir -p "$out"
@@ -100,10 +104,16 @@ day="${build:0:4}-${build:4:2}-${build:6:2}"
 "$RM_SRC/scripts/beta/beta-compose.sh" run --rm --no-deps --user "$(id -u):$(id -g)" \
 	-v "$out:/data/exports" -v "$racks:/amenity:ro" \
 	migrate ./manage.py export_open_data --out /data/exports --racks /amenity/bike-parking.json \
-	--no-arlington --date "$day" </dev/null || fail "export_open_data failed (above)"
+	--no-arlington --date "$day" </dev/null || {
+	rc=$?
+	# 137: killed, which the container's own output never says.
+	[ "$rc" != 137 ] || fail "export_open_data was killed, most likely out of memory (its limit is in compose.beta.yaml, migrate)"
+	fail "export_open_data failed (above)"
+}
 mapfile -t files < <(find "$out" -maxdepth 1 -type f \( -name 'routemaker-data-*.zip' -o -name 'routemaker-data-*-SHA256SUMS' \) | sort)
-[ "${#files[@]}" = 4 ] || fail "the export left ${#files[@]} files, not three zips and SHA256SUMS"
+# Three zips a metro area; SHA256SUMS is written last and names every zip.
 sums=$(find "$out" -maxdepth 1 -name 'routemaker-data-*-SHA256SUMS')
+[ -n "$sums" ] && [ "${#files[@]}" -ge 4 ] || fail "the export left ${#files[@]} files, not its zips and SHA256SUMS"
 models="$out/routemaker-rating-models-$day.zip"
 "$py" - "$RM_SRC" "$models" "$sums" <<'PY' || fail "could not zip the rating models (above)"
 import hashlib, sys, zipfile
@@ -154,8 +164,8 @@ lines = [line for line in lines if not re.match(r"^\s*!\[", line)]
 parts = [p for p in re.split(r"(?m)^(?=## )", open(readme, encoding="utf-8").read()) if p.strip()]
 link = f"https://github.com/{repo}/blob/{tag}/docs/releases/maps/{build}.md"
 MODELS = (
-    "The `rating-models` zip holds our trained rating models. They don't rate the map; "
-    "see its README for their limits."
+    "The `rating-models` zip holds our trained rating models. They rate no street. "
+    "They estimate junctions our raters have not reached. See its README for their limits."
 )
 print("\n".join([*lines, "", f"Map notes: {link}", "", "".join(parts[:2]).strip(), "", MODELS]))
 PY

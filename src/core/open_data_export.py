@@ -6,15 +6,20 @@ to be so. What each row says, and what the licences keep out, is `routemaker.ope
 file formats are `routemaker.open_data_files`. docs/OPERATIONS.md, "The open data download",
 is the procedure.
 
-Out, in one folder named for the build date:
+Out, split by metro area (the owner, 2026-12-29: "Let's have the later data releases split by
+metro area"), in one folder named for the build date:
 
     routemaker-data-<date>/
-        routemaker-data.gpkg        every layer
-        csv/<layer>.csv             one per layer, geometry as WKT
-        geojson/<layer>.geojson     every layer but roads
+        <area>/<area>.gpkg              every layer
+        <area>/csv/<layer>.csv          one per layer, geometry as WKT
+        <area>/geojson/<layer>.geojson  every layer but roads
         README.md, LICENSE.md
-        agency-comparison.json      our ratings against each agency's, miles (the docs' charts)
-    routemaker-data-<date>-gpkg.zip, -csv.zip, -geojson.zip, SHA256SUMS
+        agency-comparison.json          our ratings against each agency's, miles (the docs' charts)
+    routemaker-data-<date>-<area>-gpkg.zip, -csv.zip, -geojson.zip; SHA256SUMS
+
+The areas are whole counties (geodata/metro-areas.geojson, scripts/build_metro_areas.py). Each
+road is in the one area it starts in, each junction and rack in the one it stands in; a rating
+row or trail that crosses into another area is in both, each with its own part.
 
 The zips are what goes on the GitHub data release (the owner, 2026-11-05: "GitHub
 Releases"); uploading is the owner's step, after seeing the files.
@@ -83,6 +88,12 @@ ROAD_COLUMNS = (
 )
 
 
+METRO_AREAS = Path(__file__).resolve().parent / "geodata/metro-areas.geojson"
+# Our default: an area with fewer road pieces than this (the map's edge just reaching into it)
+# goes with its neighbors. The largest area always stays.
+MIN_AREA_ROADS = 50_000
+
+
 def _schema() -> str:
     return settings.SEGMENT_SCHEMA_LIVE
 
@@ -113,17 +124,77 @@ def _stream(sql: str, size: int) -> Iterator[tuple]:
             yield from chunk
 
 
+@dataclass(frozen=True)
+class Area:
+    n: int
+    key: str
+    name: str
+
+
+# The nearest outline to a point: the one it is in, or for a bridge past every shore the closest.
+# No second sort key: with one, PostgreSQL sorts every outline for every road instead of asking the
+# index (over an hour for 5 million roads, not about a minute).
+_AREA_OF = "SELECT o.n FROM metro_outline o ORDER BY o.g OPERATOR(public.<->) {point} LIMIT 1"
+
+
+def split_by_area(schema: str | None = None) -> list[Area]:
+    """The metro areas the live roads are in, in the outlines' order. Leaves three temporary
+    tables on this connection for the row readers: metro_outline (the areas kept), road_area and
+    junction_area (the area of every segment and junction rating)."""
+    schema = schema or _schema()
+    features = json.loads(METRO_AREAS.read_text(encoding="utf-8"))["features"]
+    areas = [Area(n, **f["properties"]) for n, f in enumerate(features)]
+    road = _AREA_OF.format(point="ST_StartPoint(s.geometry)")
+    with transaction.atomic(), connection.cursor() as cursor:
+        cursor.execute("DROP TABLE IF EXISTS metro_outline, road_area, junction_area")
+        cursor.execute("CREATE TEMP TABLE metro_outline (n int, g geometry)")
+        for area, feature in zip(areas, features, strict=True):
+            cursor.execute(
+                "INSERT INTO metro_outline "
+                "SELECT %s, ST_Subdivide(ST_SetSRID(ST_GeomFromGeoJSON(%s), 4326), 64)",
+                [area.n, json.dumps(feature["geometry"])],
+            )
+        cursor.execute("CREATE INDEX ON metro_outline USING gist (g)")
+        cursor.execute("ANALYZE metro_outline")
+        cursor.execute(
+            f"CREATE TEMP TABLE road_area AS SELECT s.id, ({road}) AS n FROM {schema}.segment s"
+        )
+        cursor.execute("SELECT n, count(*) FROM road_area GROUP BY n ORDER BY count(*) DESC, n")
+        found = cursor.fetchall()
+        kept = [n for n, count in found if count >= MIN_AREA_ROADS] or [n for n, _ in found[:1]]
+        cursor.execute("DELETE FROM metro_outline WHERE NOT n = ANY(%s)", [kept])
+        cursor.execute(
+            f"UPDATE road_area r SET n = ({road}) FROM {schema}.segment s "
+            "WHERE s.id = r.id AND NOT r.n = ANY(%s)",
+            [kept],
+        )
+        cursor.execute("CREATE INDEX ON road_area (n, id)")
+        cursor.execute("ANALYZE road_area")
+        place = _AREA_OF.format(point="j.location")
+        cursor.execute(
+            f"CREATE TEMP TABLE junction_area AS SELECT j.id, ({place}) AS n "
+            "FROM core_junctionrater j"
+        )
+        cursor.execute("CREATE INDEX ON junction_area (n, id)")
+        cursor.execute("ANALYZE junction_area")
+    return [area for area in areas if area.n in kept]
+
+
 def road_rows(
-    schema: str | None = None, comparison: open_data.Comparison | None = None
+    area: Area,
+    schema: str | None = None,
+    comparison: open_data.Comparison | None = None,
 ) -> Iterator[tuple[dict, bytes]]:
-    """Every segment of the live table as the road layer carries it, streamed; each added
-    to `comparison` on the way past, where one is given."""
+    """Every segment of one area (`split_by_area`) as the road layer carries it, streamed; each
+    added to `comparison` on the way past, where one is given."""
     schema = schema or _schema()
     columns = live_columns(schema)
     names = [*ROAD_COLUMNS, "length_m"]
     sql = (
         f"SELECT {_select(columns)}, ST_Length(s.geometry::geography), "
-        f"ST_AsBinary(s.geometry) FROM {schema}.segment s ORDER BY s.osm_way_id, s.ordinal"
+        f"ST_AsBinary(s.geometry) FROM {schema}.segment s "
+        f"JOIN road_area a USING (id) WHERE a.n = {area.n} "
+        "ORDER BY s.osm_way_id, s.ordinal"
     )
     for record in _stream(sql, 2_000):
         row = dict(zip(names, record[:-1], strict=True))
@@ -134,8 +205,8 @@ def road_rows(
         yield open_data.road_row(row, ACCESS_WORDS), bytes(record[-1])
 
 
-def rating_rows(schema: str | None = None) -> Iterator[tuple[dict, bytes]]:
-    """Each reviewed rating row, every way it covers collected into one feature."""
+def rating_rows(area: Area, schema: str | None = None) -> Iterator[tuple[dict, bytes]]:
+    """Each reviewed rating row, every way it covers in the area collected into one feature."""
     schema = schema or _schema()
     sql = f"""SELECT stress_adjustment_id, max(stress_tier), bool_or(stress_half),
                        max(stress_computed_tier), max(stress_adjustment_direction),
@@ -146,51 +217,72 @@ def rating_rows(schema: str | None = None) -> Iterator[tuple[dict, bytes]]:
                        count(DISTINCT osm_way_id),
                        sum(ST_Length(geometry::geography)),
                        ST_AsBinary(ST_Multi(ST_Collect(geometry)))
-                FROM {schema}.segment
-                WHERE stress_adjustment_id IS NOT NULL
+                FROM {schema}.segment JOIN road_area a USING (id)
+                WHERE a.n = {area.n} AND stress_adjustment_id IS NOT NULL
                 GROUP BY stress_adjustment_id ORDER BY stress_adjustment_id"""
     keys = (
         "row_id", "tier", "half", "computed_tier", "direction", "category", "note",
         "display", "formula", "formula_half", "ways", "length_m",
     )  # fmt: skip
-    for record in _stream(sql, 1_000):
+    # A few at a time: one row can cover 29,000 ways (map 20261227T015857Z ran out of its 256M).
+    for record in _stream(sql, 5):
         yield open_data.owner_row(dict(zip(keys, record[:-1], strict=True))), bytes(record[-1])
 
 
-def trail_rows(schema: str | None = None) -> Iterator[tuple[dict, bytes]]:
-    """The named long trails, one feature a name."""
+def trail_rows(area: Area, schema: str | None = None) -> Iterator[tuple[dict, bytes]]:
+    """The area's part of each named trail, one feature a name."""
     schema = schema or _schema()
     sql = f"""SELECT trail_name, sum(ST_Length(geometry::geography)),
                        sum(CASE WHEN is_unpaved THEN ST_Length(geometry::geography) ELSE 0 END)
                            / NULLIF(sum(ST_Length(geometry::geography)), 0),
                        count(DISTINCT osm_way_id),
                        ST_AsBinary(ST_Multi(ST_LineMerge(ST_Collect(geometry))))
-                FROM {schema}.segment
-                WHERE trail_name IS NOT NULL
+                FROM {schema}.segment JOIN road_area a USING (id)
+                WHERE a.n = {area.n} AND trail_name IS NOT NULL
                 GROUP BY trail_name ORDER BY trail_name"""
     for name, length_m, unpaved, ways, wkb in _stream(sql, 100):
         row = {"name": name, "length_m": length_m, "unpaved_share": unpaved, "ways": ways}
         yield open_data.trail_row(row), bytes(wkb)
 
 
-def junction_rows() -> Iterator[tuple[dict, bytes]]:
+def junction_rows(area: Area) -> Iterator[tuple[dict, bytes]]:
     """The raters' junction ratings, one point per node (empty until they are loaded)."""
-    sql = """SELECT junction, node, control, cross_stress, cross_delay_s, left_stress,
-                      left_delay_s, along_stress, along_delay_s, ST_X(location), ST_Y(location)
-               FROM core_junctionrater ORDER BY junction, node"""
+    sql = f"""SELECT junction, node, control, cross_stress, cross_delay_s, left_stress,
+                      left_delay_s, along_stress, along_delay_s, by_model,
+                      ST_X(location), ST_Y(location)
+               FROM core_junctionrater JOIN junction_area a USING (id)
+               WHERE a.n = {area.n} ORDER BY junction, node"""
     keys = (
         "junction", "node", "control", "cross_stress", "cross_delay_s", "left_stress",
-        "left_delay_s", "along_stress", "along_delay_s",
+        "left_delay_s", "along_stress", "along_delay_s", "by_model",
     )  # fmt: skip
     for record in _stream(sql, 10_000):
         row = dict(zip(keys, record[:-2], strict=True))
         yield open_data.junction_row(row), files.point_wkb(record[-2], record[-1])
 
 
-def junction_count() -> int:
+def check_complete(counts: dict[str, int]) -> None:
+    """Every road and junction found at the start was written: a table loaded again during the
+    export has new ids, and its rows would be left out without a word."""
     with connection.cursor() as cursor:
-        cursor.execute("SELECT count(*) FROM core_junctionrater")
-        return cursor.fetchone()[0]
+        for layer, query in (
+            ("roads", "SELECT count(*) FROM road_area"),
+            ("junctions", "SELECT count(*) FROM junction_area"),
+        ):
+            cursor.execute(query)
+            (expected,) = cursor.fetchone()
+            if counts.get(layer, 0) != expected:
+                raise RuntimeError(
+                    f"{counts.get(layer, 0):,} of {expected:,} {layer} were written: "
+                    "the table changed during the export; run it again"
+                )
+
+
+def junction_areas() -> set[int]:
+    """The areas (`Area.n`) with junction ratings."""
+    with connection.cursor() as cursor:
+        cursor.execute("SELECT DISTINCT n FROM junction_area")
+        return {n for (n,) in cursor.fetchall()}
 
 
 # A segment counts as on an Arlington comfort line where at least this share of it lies
@@ -293,12 +385,23 @@ def arlington_comparison(
     return matched
 
 
-def rack_points(path: Path) -> dict[str, list[tuple[dict, bytes]]]:
+def rack_points(path: Path) -> dict[str, dict[int, list[tuple[dict, bytes]]]]:
+    """{layer: {`Area.n`: its racks}}."""
     data = json.loads(path.read_text(encoding="utf-8"))
-    return {
-        layer: [(fields, files.point_wkb(lon, lat)) for fields, lon, lat in points]
-        for layer, points in open_data.rack_rows(data.get("points", ())).items()
-    }
+    out: dict[str, dict[int, list[tuple[dict, bytes]]]] = {}
+    point = _AREA_OF.format(point="ST_SetSRID(ST_MakePoint(p.lon, p.lat), 4326)")
+    with connection.cursor() as cursor:
+        for layer, points in open_data.rack_rows(data.get("points", ())).items():
+            points = list(points)
+            cursor.execute(
+                f"SELECT ({point}) FROM unnest(%s::float8[], %s::float8[]) "
+                "WITH ORDINALITY AS p (lon, lat, i) ORDER BY p.i",
+                [[lon for _, lon, _ in points], [lat for _, _, lat in points]],
+            )
+            out[layer] = {}
+            for (fields, lon, lat), (n,) in zip(points, cursor.fetchall(), strict=True):
+                out[layer].setdefault(n, []).append((fields, files.point_wkb(lon, lat)))
+    return out
 
 
 @dataclass
@@ -307,12 +410,21 @@ class Result:
     counts: dict[str, int] = field(default_factory=dict)
     indexed: list[str] = field(default_factory=list)
     zips: list[Path] = field(default_factory=list)
+    areas: dict[str, int] = field(default_factory=dict)  # each area's name and its road pieces
     comparison: dict = field(default_factory=dict)
 
     def summary(self) -> str:
         counts = ", ".join(f"{name} {count:,}" for name, count in self.counts.items())
         index = "spatial index added" if self.indexed else "no spatial index (GDAL not found)"
-        return f"{self.folder}: {counts}; {index}; {len(self.zips)} zips"
+        return f"{self.folder}: {counts}; {len(self.areas)} areas; {index}; {len(self.zips)} zips"
+
+
+def _tee(rows: Iterator[tuple[dict, bytes]], beside: list) -> Iterator[tuple[dict, bytes]]:
+    """The rows, each added to every file in `beside` on the way past."""
+    for item in rows:
+        for table in beside:
+            table.add((item,))
+        yield item
 
 
 def export(
@@ -325,49 +437,38 @@ def export(
     """Write the download for `built` (a date) under `out_dir`. `arlington` is Arlington's
     comfort lines (`fetch_arlington`), for the comparison only; None leaves it out."""
     folder = out_dir / f"routemaker-data-{built}"
-    (folder / "csv").mkdir(parents=True, exist_ok=True)
-    (folder / "geojson").mkdir(exist_ok=True)
+    folder.mkdir(parents=True, exist_ok=True)
     result = Result(folder)
     comparison = open_data.Comparison()
-    gpkg = files.GeoPackage(folder / "routemaker-data.gpkg")
-
-    layers: list[tuple[str, str, tuple, object]] = [
-        ("roads", "LINESTRING", open_data.ROAD_FIELDS, lambda: road_rows(schema, comparison)),
-        ("rating_rows", "MULTILINESTRING", open_data.OWNER_ROW_FIELDS, lambda: rating_rows(schema)),
-        ("trails", "MULTILINESTRING", open_data.TRAIL_FIELDS, lambda: trail_rows(schema)),
-    ]
-    if junction_count():
-        layers.append(("junctions", "POINT", open_data.JUNCTION_FIELDS, junction_rows))
-    else:
+    areas = split_by_area(schema)
+    with_junctions = junction_areas()
+    if not with_junctions:
         logger.warning("no junction ratings loaded: the junctions layer is left out")
+    racks_by_area: dict[str, dict[int, list]] = {}
     if racks is not None and racks.exists():
-        points = rack_points(racks)
-        for name in open_data.RACK_LAYERS:
-            layers.append(
-                (name, "POINT", open_data.RACK_FIELDS[name], lambda name=name: iter(points[name]))
-            )
+        racks_by_area = rack_points(racks)
     elif racks is not None:
         logger.warning("no bike-parking file at %s: the rack layers are left out", racks)
 
-    for name, geometry, fields, source in layers:
-        gpkg.layer(name, geometry, fields, open_data.LAYER_DESCRIPTIONS[name])
-        beside = [files.CsvLayer(folder / "csv" / f"{name}.csv", name, fields)]
-        if name != "roads":
-            beside.append(files.GeoJsonLayer(folder / "geojson" / f"{name}.geojson", name))
+    line, multi = "LINESTRING", "MULTILINESTRING"
+    names = ["roads", "rating_rows", "trails"]
+    names += [*(["junctions"] if with_junctions else []), *racks_by_area]
+    result.counts = dict.fromkeys(names, 0)
+    members: dict[str, dict[str, list[Path]]] = {}
+    for area in areas:
+        layers: list[tuple[str, str, Iterator[tuple[dict, bytes]]]] = [
+            ("roads", line, road_rows(area, schema, comparison)),
+            ("rating_rows", multi, rating_rows(area, schema)),
+            ("trails", multi, trail_rows(area, schema)),
+        ]
+        if area.n in with_junctions:
+            layers.append(("junctions", "POINT", junction_rows(area)))
+        for name, points in racks_by_area.items():
+            if area.n in points:
+                layers.append((name, "POINT", iter(points[area.n])))
+        members[area.key] = _write_area(folder / area.key, built, area, layers, result)
 
-        def tee(rows_in, beside=beside):
-            for item in rows_in:
-                for table in beside:
-                    table.add((item,))
-                yield item
-
-        result.counts[name] = gpkg.add(name, tee(source()))
-        for table in beside:
-            table.close()
-    gpkg.about(files.about_rows(built))
-    gpkg.close()
-    result.indexed = files.add_spatial_index(gpkg.path, [n for n, *_ in layers])
-
+    check_complete(result.counts)
     if arlington:
         arlington_comparison(arlington, comparison, schema)
     result.comparison = comparison.summary()
@@ -375,27 +476,57 @@ def export(
         json.dumps({"built": built, "agencies": result.comparison}, indent=1) + "\n",
         encoding="utf-8",
     )
-    layer_fields = {name: (fields, result.counts[name]) for name, _g, fields, _s in layers}
+    metros = [(area.key, area.name, result.areas[area.name]) for area in areas]
+    described = {name: (open_data.LAYER_FIELDS[name], result.counts[name]) for name in names}
     (folder / "README.md").write_text(
-        files.readme(built, layer_fields, result.comparison), encoding="utf-8"
+        files.readme(built, described, result.comparison, metros=metros),
+        encoding="utf-8",
     )
     (folder / "LICENSE.md").write_text(files.LICENSE_TEXT, encoding="utf-8")
 
     common = [folder / "README.md", folder / "LICENSE.md", folder / "agency-comparison.json"]
-    bundles = {
-        "gpkg": [folder / "routemaker-data.gpkg"],
-        "csv": sorted((folder / "csv").glob("*.csv")),
-        "geojson": sorted((folder / "geojson").glob("*.geojson")),
-    }
-    for kind, members in bundles.items():
-        target = out_dir / f"routemaker-data-{built}-{kind}.zip"
-        with zipfile.ZipFile(target, "w", zipfile.ZIP_DEFLATED) as archive:
-            for member in [*members, *common]:
-                archive.write(member, member.relative_to(out_dir))
-        result.zips.append(target)
+    for key, kinds in members.items():
+        for kind, paths in kinds.items():
+            target = out_dir / f"routemaker-data-{built}-{key}-{kind}.zip"
+            with zipfile.ZipFile(target, "w", zipfile.ZIP_DEFLATED) as archive:
+                for member in [*paths, *common]:
+                    archive.write(member, member.relative_to(out_dir))
+            result.zips.append(target)
     sums = "".join(f"{_sha256(z)}  {z.name}\n" for z in result.zips)
     (out_dir / f"routemaker-data-{built}-SHA256SUMS").write_text(sums, encoding="utf-8")
     return result
+
+
+def _write_area(
+    folder: Path,
+    built: str,
+    area: Area,
+    layers: list[tuple[str, str, Iterator[tuple[dict, bytes]]]],
+    result: Result,
+) -> dict[str, list[Path]]:
+    """One area's files, {format: its files}; their counts are added to `result`."""
+    (folder / "csv").mkdir(parents=True, exist_ok=True)
+    (folder / "geojson").mkdir(exist_ok=True)
+    gpkg = files.GeoPackage(folder / f"{area.key}.gpkg")
+    out: dict[str, list[Path]] = {"gpkg": [gpkg.path], "csv": [], "geojson": []}
+    for name, geometry, rows in layers:
+        fields = open_data.LAYER_FIELDS[name]
+        gpkg.layer(name, geometry, fields, open_data.LAYER_DESCRIPTIONS[name])
+        out["csv"].append(folder / "csv" / f"{name}.csv")
+        beside = [files.CsvLayer(out["csv"][-1], name, fields)]
+        if name != "roads":
+            out["geojson"].append(folder / "geojson" / f"{name}.geojson")
+            beside.append(files.GeoJsonLayer(out["geojson"][-1], name))
+        count = gpkg.add(name, _tee(rows, beside))
+        for table in beside:
+            table.close()
+        result.counts[name] += count
+        if name == "roads":
+            result.areas[area.name] = count
+    gpkg.about(files.about_rows(built))
+    gpkg.close()
+    result.indexed += files.add_spatial_index(gpkg.path, [name for name, *_ in layers])
+    return out
 
 
 def _sha256(path: Path) -> str:

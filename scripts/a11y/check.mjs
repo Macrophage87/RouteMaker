@@ -1472,8 +1472,9 @@ if (mine(4)) {
   await pressRoute(p);
   await sleep(1000);
   const during = await p.eval(`(() => { const g = document.querySelector('progress.planning'); return g ? { label: g.getAttribute('aria-label'), indeterminate: !g.hasAttribute('value'), shown: g.getBoundingClientRect().height > 0, live: !!g.closest('[aria-live]'), loading: document.querySelector('.loading')?.textContent, bars: document.querySelectorAll('progress.planning').length, inPanel: !!g.closest('.plan-panel') } : null; })()`);
-  // In Plan the Route button becomes the bar, labelled with its step in words (9b1f3b70, PlanPanel.tsx).
-  check("slow plan: a labelled, indeterminate progress bar shows while it plans, outside the live region", /^Planning route: (Finding routes|Checking traffic stress|Ranking|Drawing)$/.test(during?.label ?? "") && during.indeterminate && during.shown && !during.live, JSON.stringify(during));
+  // In Plan the Route button becomes the bar. The server is first asked for its step after 2 s (lib/planProgress.ts), so
+  // until then the bar says only that it is planning, with no share done.
+  check("slow plan: a labelled, indeterminate progress bar shows while it plans, outside the live region", during?.label === "Planning route: Planning" && during.indeterminate && during.shown && !during.live, JSON.stringify(during));
   const early = await p.eval("window.__said.length");
   await sleep(11000);
   const said = await p.eval("window.__said");

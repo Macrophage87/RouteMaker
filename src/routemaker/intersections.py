@@ -565,6 +565,8 @@ class RaterRating:
     # The junction's control as the raters read it ("signal", "stop", ...), for the delay
     # scaling's classes (`junction_delay.rater_scaled`); "" where not given.
     control: str = ""
+    # Our trained model's estimate, where no rater has rated the junction.
+    by_model: bool = False
 
     def level(self, move: str) -> float | None:
         return self.stress[RATER_MOVES.index(move)]
@@ -598,14 +600,15 @@ def rater_gives_way(junction: Junction, move: str | None) -> bool:
 
 
 def rater_at(lon: float, lat: float, raters: Sequence[RaterRating]) -> RaterRating | None:
-    """The rated node nearest (lon, lat) within RATER_MATCH_M, or None."""
-    best, best_m = None, RATER_MATCH_M
+    """The rated node nearest (lon, lat) within RATER_MATCH_M, a rater's before the trained
+    model's estimate, or None."""
+    best, best_key = None, (True, RATER_MATCH_M)
     for rater in raters:
         if abs(rater.lat - lat) > 0.0002:
             continue
         m = haversine(Point(lon, lat), Point(rater.lon, rater.lat))
-        if m <= best_m:
-            best, best_m = rater, m
+        if m <= RATER_MATCH_M and (rater.by_model, m) <= best_key:
+            best, best_key = rater, (rater.by_model, m)
     return best
 
 
@@ -621,13 +624,14 @@ def with_raters(junctions: Sequence[Junction], raters: Sequence[RaterRating]) ->
     # A junction of several nodes is rated at one of them: its other nodes within
     # MERGE_WITHIN_M along the route, about a road in common (a divided road's far
     # carriageway), take the same rating, so the road is priced as rated at both (and its
-    # crossing charged once, `_one_road`), never by the model at the far one.
-    rated = [j for j in out if j.rater is not None]
+    # crossing charged once, `_one_road`), never by the model at the far one. The trained
+    # model's estimate gives way to a rater's rating here, and is not lent.
+    rated = [j for j in out if j.rater is not None and not j.rater.by_model]
     if not rated:
         return out
     shared = []
     for junction in out:
-        if junction.rater is None:
+        if junction.rater is None or junction.rater.by_model:
             # Only a road both nodes cross: a turn onto a road and a turn off it 40 m on are
             # two junctions, not one (v0.29.0 release review).
             names = _crossed_names(junction)
@@ -970,7 +974,8 @@ class Event:
     beacon: bool = field(default=False, compare=False)
     # The crossed road is a half step above `crossed_tier` on the map (2.5, 3.5, 4.5).
     crossed_half: bool = field(default=False, compare=False)
-    # The raters' level that set this event's cost (`rater_event`), or None.
+    # The raters' level, or our trained model's, that set this event's cost (`rater_event`),
+    # or None; `shown_level` is the one to show.
     rater_level: float | None = field(default=None, compare=False)
     # The movement that level is for (`RATER_MOVES`) and the raters' whole reading of the
     # junction, for the junction panel's three lines (the owner, 2026-11-15: "The junction
@@ -1004,6 +1009,15 @@ class Event:
     # and of every node merged into it: the junction-delay model times a stop there, not the
     # wait for a gap (`routemaker.junction_delay.waits`, `all_way_points`).
     all_way: tuple[tuple[float, float], ...] = field(default=(), compare=False)
+
+
+def shown_level(event: object | None) -> float | None:
+    """The raters' level an event is shown as rated at, or None: where our trained model gave
+    the level (`RaterRating.by_model`), it sets the cost and the colour alone and the junction
+    is shown as estimated."""
+    if getattr(getattr(event, "rater", None), "by_model", False):
+        return None
+    return getattr(event, "rater_level", None)
 
 
 def _untimed(event: Event) -> float:
@@ -1684,6 +1698,8 @@ def rater_event(
     cost = base * factor
     severity = severity_of(cost) if level >= RATER_MARK_FROM else None
     band = when if abs(cost - base) >= 1.0 else None
+    by_model = junction.rater is not None and junction.rater.by_model
+    said = "" if by_model else f" (rated LTS {level:g})"
     return Event(
         junction.m,
         junction.lon,
@@ -1693,7 +1709,7 @@ def rater_event(
         junction.control,
         cost,
         severity,
-        f"{reason_of(kind, about, junction.control, junction.beacon)} (rated LTS {level:g})",
+        f"{reason_of(kind, about, junction.control, junction.beacon)}{said}",
         _named_tier(about),
         severity is not None,
         junction.approach,

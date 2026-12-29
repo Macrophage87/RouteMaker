@@ -27,7 +27,11 @@ def _rated() -> tuple[dict[int, str], set[str]]:
     """Each rated node's junction, and the rated junctions whose facts moved since."""
     from core.models import JunctionRatedFacts, JunctionRater
 
-    nodes = dict(JunctionRater.objects.values_list("node", "junction").iterator(chunk_size=20000))
+    nodes = dict(
+        JunctionRater.objects.filter(by_model=False)
+        .values_list("node", "junction")
+        .iterator(chunk_size=20000)
+    )
     moved = set(JunctionRatedFacts.objects.exclude(changed="").values_list("junction", flat=True))
     return nodes, moved
 

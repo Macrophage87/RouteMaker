@@ -12,7 +12,7 @@ import { ACCOUNT_COPY_KEY, DEVICE_KEY } from "./myGo.ts";
 import { FAVORITES_COPY_KEY } from "./favoritePlaces.ts";
 import { RECENT_PLACES_KEY } from "./recentPlaces.ts";
 import { downloadPack, fetchPackList, type PackStore } from "./regionPack.ts";
-import { GeoGate, fetchPlaces, searchSender } from "./geocode.ts";
+import { GeoGate, fetchPlaces, nearestFirst, searchSender, type Place } from "./geocode.ts";
 import { OUT } from "./plannerOut.ts";
 
 const items = new Map<string, string>();
@@ -92,6 +92,51 @@ test("a kept map's nearest branch comes first, though one far away is named just
   assert.deepEqual(order("giant"), ["Giant Food", "Giant"]);
   assert.deepEqual(order("kensington"), ["Kensington", "Kensington Books"]);
 });
+
+// The v0.54.0 try-out on beta: "Safeway" put one 14 miles off above the shop 0.3 miles away.
+test("a far gas station or the like named as a shop is does not come before the nearest shop; a school of its own name still leads", () => {
+  const near: LonLat = [-77.0434, 38.9096];
+  const graph = {
+    ...GRAPH,
+    names: [],
+    places: [
+      ["Safeway", 8, ...at(-76.78, 38.99)],
+      ["Safeway", 5, ...at(-77.0425, 38.914)],
+      ["Safeway Pharmacy", 5, ...at(-77.03, 38.93)],
+      ["Mill College", 8, ...at(-77.02, 38.93)],
+      ["Mill College Books", 5, ...at(-77.043, 38.9097)],
+      ["Mill College", 4, ...at(-76.9, 38.93)],
+    ],
+  };
+  const found = (q: string) => packMatches(graph as never, words(q), near).sort((a, b) => a.rank - b.rank || a.distM - b.distM).map((f) => f.place);
+  const said = (places: Place[]) => places.map((p) => `${p.name} ${p.lon.toFixed(4)}`);
+  const [SHOP, PHARMACY, FAR] = ["Safeway -77.0425", "Safeway Pharmacy -77.0300", "Safeway -76.7800"];
+  assert.deepEqual(said(found("safeway")), [SHOP, PHARMACY, FAR]);
+  // As the search box lists them.
+  assert.deepEqual(said(nearestFirst(found("safeway"), near, "safeway")), [SHOP, PHARMACY, FAR]);
+  assert.deepEqual(nearestFirst(found("mill college"), near, "mill college").map((p) => `${p.name} ${p.kind}`), ["Mill College place", "Mill College Books shop", "Mill College food"], "though a café far off has its name");
+});
+
+// Stephen, 2026-12-29: "Fix the gap."
+for (const [map, kinds, station] of [["an older map", GRAPH.place_kinds, 8], ["old and new map squares joined", [...GRAPH.place_kinds, "fuel"], 8], ["a map that says which are gas stations", [...GRAPH.place_kinds, "fuel"], 10]] as const) {
+  test(`${map}: a far "Giant" gas station comes after the nearer Giant Food, a college before its nearer bookstore`, () => {
+    const near: LonLat = [-77.0434, 38.9096];
+    const places = [
+      ["Giant", station, ...at(-76.78, 38.99)],
+      ["Giant Food", 5, ...at(-77.0425, 38.914)],
+      ["Mill College", 8, ...at(-77.02, 38.93)],
+      ["Mill College Books", 5, ...at(-77.043, 38.9097)],
+    ];
+    const listed = (q: string) => {
+      const found = packMatches({ ...GRAPH, names: [], places, place_kinds: kinds } as never, words(q), near).sort((a, b) => a.rank - b.rank || a.distM - b.distM).map((f) => f.place);
+      const names = found.map((p) => p.name);
+      assert.deepEqual(nearestFirst(found, near, q).map((p) => p.name), names, "the search box's order is the same");
+      return names;
+    };
+    assert.deepEqual(listed("giant"), ["Giant Food", "Giant"]);
+    assert.deepEqual(listed("mill college"), ["Mill College", "Mill College Books"]);
+  });
+}
 
 test("saved places: Home and Work by their words or names, then recent places", () => {
   items.set(ACCOUNT_COPY_KEY, JSON.stringify({ open_in: "", ride: "", home: { lon: -77.0, lat: 38.9, label: "Apartment" } }));

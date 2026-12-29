@@ -115,8 +115,9 @@ the left half of the traffic slider), hills (<code>use_hills</code>) and rough s
 <li><strong>Calm search.</strong> Past 80 on the traffic slider, RouteMaker asks Valhalla for alternatives, scores
 each by its calm-mile cost, then excludes the busiest stretches and the worst crossings and asks again, up to 5 rounds
 (our default) {c("rm_routing")}. It runs on a trip in one piece up to 37 mi [60 km]; only Trailmaxxing at the top of
-the slider is searched leg by leg past 19 mi [30 km]. An ordinary plan has about 40 seconds in all, a long calm ride
-up to 90 (our defaults).</li>
+the slider is searched leg by leg past 19 mi [30 km]. An ordinary plan has about 40 seconds, one over 93 mi [150 km]
+or searched leg by leg 50, and one that is both up to 90. A route already found gets up to 15 more to be rated, never past 90 in all
+(our defaults).</li>
 <li><strong>Much faster route.</strong> On Everyday, where junctions cost 5 minutes or more, a route that saves at
 least 5 minutes and 10% is taken instead. Any added steepness, at your Hills price, comes off the time saved. It may add up
 to a quarter mile [400 m] of LTS 3, but no LTS 4, Avoid or red junctions, and no less LTS 1 (our defaults, unmeasured).
@@ -633,7 +634,7 @@ own junction reading {c("rm_junctions")}.</p>
 <figcaption>A rated movement's cost by its level, before rush hour. Below 2.5 it costs nothing, but for the give-way case (our defaults, unmeasured, on the road scale {c("rm_junctions")}).</figcaption>
 </figure>
 <h3>Base costs and multipliers</h3>
-<p>A junction no rater has rated, and a right turn, use the base costs in the diagram above, multiplied by the
+<p>At a junction no rater has rated, a crossing or left turn takes our trained model's estimate where there is one. Anything else there, and any right turn, uses the base costs in the diagram above, multiplied by the
 crossed road's speed, lanes and traffic, and by the time of day {c("odot_apm", "mekuria", "broach", "zimmermann", "skov", "caviedes")}:</p>
 <ul>
 <li><strong>Rush hour</strong> 1.25 times, or 2 times where you give way to an LTS 4 or Avoid road that no signal
