@@ -268,3 +268,22 @@ test("on rough fixes leaving takes twice as far as they may be out by; a halt 28
   assert.ok(offBus([[0, 0, 10, 12], [0, 90, 4]], true, 1, 35).sure !== null);
   assert.equal(offBus([[-28, 0, 10, 12]]).halted, "short");
 });
+
+test("a ferry waiting off its dock, its place wandering: nobody is off it; at the dock they are", () => {
+  const leg = { bus: false, ferry: true, track: null, stops: [place(-900, 0), place(0, 0)].map((point, i) => ({ name: `${i}`, point, after_s: 60 * i })) };
+  let state = OFF_TRAIN_START;
+  let t = 0;
+  const at = (east: number, speedMs: number) => {
+    const fix = { point: place(east, 0), accuracyM: 20, speedMs, headingDeg: null, at: (t += 1) * 1000 };
+    state = offStep(leg, state, fix, true);
+  };
+  for (let m = -400; m < -230; m += 3) at(m, 3);
+  for (let i = 0; i < 15; i += 1) at(-230, 0);
+  for (let i = 0; i < 10; i += 1) at(-230 - 5 * i, 1.5);
+  assert.equal(offForSure(leg, state), false);
+  for (let m = -280; m < 0; m += 3) at(m, 3);
+  for (let i = 0; i < 20; i += 1) at(0, 0);
+  assert.equal(offForSure(leg, state), false);
+  for (let m = 0; m < 60; m += 4) at(m, 4);
+  assert.equal(offForSure(leg, state), true);
+});

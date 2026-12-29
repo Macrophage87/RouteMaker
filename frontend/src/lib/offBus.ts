@@ -97,8 +97,8 @@ export function offBusStep(leg: Pick<OnBoardLeg, "stops" | "track" | "ferry">, w
   const tooFast = ms !== null && ms > TRAIN_SPEED_MS;
   const setsOff = (fix.speedMs ?? 0) <= TRAIN_SPEED_MS;
   let halt = tooFast ? null : (s.halt ?? null);
-  // One stood at as long as a rider does stays: setting off from there at a walk is no new halt.
-  if (halts && halt?.at !== slow.at && !halt?.long) halt = { point: slow.point, at: slow.at, stopM: haversineM(stop, slow.point), nearM: atIt ? 0 : stopM, past: past && !atStop };
+  // One stood at as long as a rider does stays: setting off from there at a walk is no new halt. A ferry lets nobody off out on the water.
+  if (halts && halt?.at !== slow.at && !halt?.long && (!leg.ferry || atIt)) halt = { point: slow.point, at: slow.at, stopM: haversineM(stop, slow.point), nearM: atIt ? 0 : stopM, past: past && !atStop };
   else if (halt && stopM < halt.nearM) halt = { ...halt, nearM: stopM };
   if (halt?.past && s.last && haversineM(halt.point, point) >= OFF_BUS_M && passedM(s.last.point, point, stop) <= Math.max(OFF_BUS_M, acc)) halt = { ...halt, past: false };
   const short = stopM <= SHORT_STOP_M;
