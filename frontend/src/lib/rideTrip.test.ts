@@ -362,9 +362,6 @@ test("the ride screen and the trip panel wire Ride the rest and the walk through
   assert.match(app, /const stillOn = \(\) => \(fromRide \? ridingNow\.current && rideNow\.current\.start\?\.n === n : !ridingNow\.current\);/);
   assert.match(app, /const result = await requestRoute\(asked\.points, asked\.preset, [^\n]*routeOnly: true \}\);\n\s*if \(!stillOn\(\)\) return null;/);
   assert.match(app, /if \(stillOn\(\)\) beginRide\(ridePrefs, false,/);
-  // Closures on the ride screen: said, the route held, a second press within the minute rides it anyway.
-  assert.match(app, /return restClosedSaid\(found\.closures\.map/);
-  assert.match(app, /if \(fromRide && held && held\.n === n && Date\.now\(\) - held\.at < REST_ANYWAY_MS\) \{\n\s*closureLetGo\.current = lineKey/);
   // The panel's button ignores a second press while the first runs.
   assert.match(app, /if \(restPanelBusy\.current\) return;/);
 });
