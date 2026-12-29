@@ -45,7 +45,7 @@ async function openCard(
   const asked: string[] = [];
   globalThis.fetch = (async (url: string) => {
     asked.push(url);
-    return new Response(JSON.stringify(answer), { status });
+    return typeof answer === "function" ? answer() : new Response(JSON.stringify(answer), { status });
   }) as typeof fetch;
   const screen = await renderHtml("");
   const placed: Array<{ role: StationRole; point: LonLat; name: string }> = [];
@@ -66,7 +66,7 @@ async function openCard(
   // The times' code loads with the first card (railInteraction.ts loadTimes), then they are asked for.
   for (let i = 0; i < 100 && asked.length === 0; i++) await new Promise((resolve) => setTimeout(resolve, 10));
   await new Promise((resolve) => setTimeout(resolve, 0));
-  return { screen, asked, placed };
+  return { screen, asked, placed, rail };
 }
 
 const TIMES = (system: string, mode: string, line: string, toward: string) => ({
@@ -227,6 +227,20 @@ test("a rail station's live arrivals keep its line's colour chip", async () => {
   assert.deepEqual([...times.querySelectorAll<HTMLElement>(".station-swatch")].map((chip) => chip.style.backgroundColor.toLowerCase()), ["#fb1303"]);
 });
 
+test("a card says its times are loading until they come, and a hover, which asks for none, never does", async () => {
+  let answer: (response: Response) => void = () => undefined;
+  const { screen, rail } = await openCard(SQUARE, () => new Promise<Response>((resolve) => (answer = resolve)));
+  assert.equal(spokenText(screen.get("list", "Trains")), "Loading times…");
+  answer(new Response(JSON.stringify(TIMES("PRT Light Rail", "light-rail", "Red Line", "Downtown"))));
+  await until(() => !/Loading/.test(screen.text()));
+  assert.equal(spokenText(screen.get("list", "Trains")), "PRT Light Rail Red Line to Downtown 5:42 pm, scheduled");
+  rail.closeCard();
+  clearStationTimes();
+  rail.showHover({ hit: { id: SQUARE.id }, station: SQUARE });
+  assert.match(screen.text(), /Station Square/);
+  assert.doesNotMatch(screen.text(), /Loading/);
+});
+
 test("with no timetable (503) the card shows no times and still offers its actions", async () => {
   const { screen } = await openCard(SQUARE, {}, 503);
   assert.equal(screen.all("list", "Trains").length, 0);
@@ -286,6 +300,24 @@ test("a stop's card says its agency's credit under the times, in small text; Met
   assert.match(spokenText(list), /^bus 401 to Tysons 5:42 pm, scheduled/);
   const metro = await openCard(UNION, { service_day: "2026-12-18", source: "scheduled", lines: [{ system: "Metro", mode: "metro", line: "Red Line", station: "Union Station", kind: "every", every_min: 8, toward: null, time: null, at: null, today: true, credit: "WMATA GTFS (scheduled times)" }] });
   assert.doesNotMatch(metro.screen.text(), /WMATA GTFS/);
+});
+
+test("live times that come with terms say so under them, with a link to the terms", async () => {
+  const live = (credit: string, rider_terms: string | null) => ({ system: "LocalLink", mode: "bus", line: "22", toward: "Bayview", minutes: [4], times: ["5:42 pm"], credit, rider_terms });
+  const times = TIMES("LocalLink", "bus", "22", "Bayview");
+  const { screen } = await openCard(POLE, { ...times, lines: [], arrivals: [live("Data: MDOT MTA, Swiftly", "/about/acknowledgements.html#swiftly")] } as never);
+  assert.match(spokenText(screen.get("list", "Buses")), /Data: MDOT MTA, Swiftly/);
+  assert.equal(screen.get("link", "Using these times means you agree to Swiftly's terms.").getAttribute("href"), "/about/acknowledgements.html#swiftly");
+  // During a ride the words are not a link: the page would replace the ride.
+  const ride = await openCard(POLE, { ...times, lines: [], arrivals: [live("Data: MDOT MTA, Swiftly", "/about/acknowledgements.html#swiftly")] } as never, 200, () => null, { riding: () => true });
+  assert.match(ride.screen.text(), /agree to Swiftly's terms/);
+  assert.equal(ride.screen.container.querySelector(".station-credit a"), null);
+  // Another agency's live times ask for nothing, and a link elsewhere is never drawn.
+  for (const terms of [null, "https://example.com/"]) {
+    const plain = await openCard(POLE, { ...times, lines: [], arrivals: [live("Data: Ride On", terms)] } as never);
+    assert.match(plain.screen.text(), /Data: Ride On/);
+    assert.equal(plain.screen.container.querySelector(".station-credit a"), null);
+  }
 });
 
 test("a short tap on a bus stop's ring opens its card with any ride type, as a station's does", async () => {
@@ -412,12 +444,12 @@ test("the station card is fitted into the map's room when it opens, when its tim
   const pans: unknown[] = [];
   // A panel over the whole map's top: every card is panned down into the room below it.
   const { screen } = await openCard(PENN, MARC_NOW, 200, () => null, { pans, framePadding: () => ({ top: 400, left: 0, bottom: 0, right: 0 }) });
-  // Once as it opens, once more as its times come.
-  assert.equal(pans.length, 2);
+  // Once as it opens, once as it says they are loading, once more as its times come.
+  assert.equal(pans.length, 3);
   globalThis.fetch = (async () => new Response(JSON.stringify(MARC_DAY), { status: 200 })) as unknown as typeof fetch;
   await click(screen.button("Timetable"));
   await until(() => screen.all("list", "Today's trains").length === 1);
-  assert.equal(pans.length, 3);
+  assert.equal(pans.length, 4);
 });
 
 test("Go with no route: a station card offers End here and puts the end on the station", async () => {
