@@ -437,8 +437,52 @@ test("a bus that goes by the rider's stop and round to it starts the ride once i
     await r.go(spot(110, -20), spot(0, -30), 4);
     await r.go(spot(0, -30), spot(0), 4);
     assert.equal(r.rests.length, 0, "aboard");
-    for (let s = 0; s < 32; s += 1) await r.fix(spot(0), 0);
+    for (let s = 0; s < 20; s += 1) await r.fix(spot(0), 0);
+    await r.go(spot(0), spot(0, 45), 4.9);
     assert.equal(r.rests.length, 1);
+  } finally {
+    await r.done();
+  }
+});
+
+test("held a minute at a light beside the stop: the next ride is planned and its first turn shown under Get off here, nothing said of it; it starts as the rider sets off", async () => {
+  const r = await trainRide({ mode: "bus" });
+  const card = () => r.screen.container.querySelector(".cue-card")?.textContent ?? "";
+  try {
+    await r.go(spot(-2900), spot(-14), 11);
+    const said = r.said.length;
+    for (let s = 0; s < 75; s += 1) await r.fix(spot(-14), 0);
+    await r.settle();
+    assert.deepEqual([r.readied.length, r.rests.length], [1, 0]);
+    assert.match(card(), /Get off here: Penn\..*Ride 10 min to your destination\..*0\.2 mi \(0\.4 km\) · Left · Second St/);
+    assert.ok(r.screen.button("Ride the rest"));
+    await r.go(spot(-14), spot(4), 6);
+    for (let s = 0; s < 40; s += 1) await r.fix(spot(4), 0);
+    assert.equal(r.rests.length, 0);
+    assert.match(card(), /Get off here: Penn\./, "however long ago it was said");
+    assert.deepEqual(r.said.slice(said), []);
+    await r.go(spot(4), spot(4, 25), 4.9);
+    assert.equal(r.rests.length, 1);
+    assert.ok(!r.said.some((text) => text.startsWith("Finding")), "planned already");
+  } finally {
+    await r.done();
+  }
+});
+
+test("on past the stop at a bus's speed from a light beside it: the next ride is let go, and the stop is said to be missed", async () => {
+  const r = await trainRide({ mode: "bus" });
+  const card = () => r.screen.container.querySelector(".cue-card")?.textContent ?? "";
+  try {
+    await r.go(spot(-2900), spot(-14), 11);
+    for (let s = 0; s < 40; s += 1) await r.fix(spot(-14), 0);
+    await r.settle();
+    assert.match(card(), /Second St/);
+    await r.go(spot(-14), spot(200), 11);
+    assert.doesNotMatch(card(), /Second St/);
+    assert.match(card(), /Get off here: Penn\./);
+    await r.go(spot(200), spot(1200), 11);
+    assert.equal(r.rests.length, 0);
+    assert.ok(r.said.some((text) => text.startsWith("You may have passed Penn.")), r.said.join(" | "));
   } finally {
     await r.done();
   }

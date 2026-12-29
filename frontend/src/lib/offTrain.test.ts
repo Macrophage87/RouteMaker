@@ -100,11 +100,12 @@ test("a streetcar rolling to its last stop, a red light on the way: nobody is of
   assert.equal(state.off, true);
 });
 
-/** A bus's last block, from 400 m west to its stop at 0, 0; `path`: [east, north, m/s, seconds] of each stretch. When its rider's ride may start by itself, and may be offered, seconds. */
-function offBus(path: [number, number, number, number?][], says = true, everyS = 1, accuracyM = 8): { sure: number | null; offered: number | null; halted: OffTrain["halted"] } {
+/** A bus's last block, from 400 m west to its stop at 0, 0; `path`: [east, north, m/s, seconds] of each stretch. When its rider's ride is planned and shown (`ready`), may start by itself, and may be offered, seconds. */
+function offBus(path: [number, number, number, number?][], says = true, everyS = 1, accuracyM = 8): { ready: number | null; sure: number | null; offered: number | null; halted: OffTrain["halted"] } {
   const leg = { bus: true, ferry: false, track: null, stops: [place(-400, 0), place(0, 0)].map((point, i) => ({ name: `${i}`, point, after_s: 60 * i })) };
   let state = OFF_TRAIN_START;
   let [s, east, north_] = [0, -400, 0];
+  let ready: number | null = null;
   let sure: number | null = null;
   let offered: number | null = null;
   const go = (speedMs: number) => {
@@ -113,6 +114,8 @@ function offBus(path: [number, number, number, number?][], says = true, everyS =
     const fix = { point: place(east, north_), accuracyM, speedMs: says ? speedMs : null, headingDeg: null, at: s * 1000 };
     state = offStep(leg, state, fix, true);
     if (state.off) offered ??= s;
+    if (!state.ready) ready = null;
+    else ready ??= s;
     if (offForSure(leg, state)) sure ??= s;
   };
   for (const [toEast, toNorth, speedMs, standS = 0] of path) {
@@ -124,10 +127,10 @@ function offBus(path: [number, number, number, number?][], says = true, everyS =
     }
     for (let i = 0; i < standS; i += 1) go(0);
   }
-  return { sure, offered, halted: state.halted };
+  return { ready, sure, offered, halted: state.halted };
 }
 
-test("off a bus: about 30 s from its halt at the stop, or up to 60 m past it, also where it came by a light or round the block, with speeds or without", () => {
+test("off a bus: the ride after it is ready about 30 s from its halt at the stop, or up to 60 m past it, also where it came by a light or round the block, with speeds or without", () => {
   for (const says of [true, false]) {
     for (const everyS of [1, 7]) {
       for (const [name, atS, path] of [
@@ -138,16 +141,33 @@ test("off a bus: about 30 s from its halt at the stop, or up to 60 m past it, al
         ["held 40 s, 60 m short", 86, [[-60, 0, 10, 40], [0, 0, 10, 60]]],
         ["by it, and round to it", 90, [[60, 20, 10], [110, -20, 4.5], [0, -30, 4.5], [0, 0, 4.5, 60]]],
       ] as [string, number, [number, number, number, number?][]][]) {
-        const { sure } = offBus(path, says, everyS);
-        assert.ok(sure !== null && sure >= atS + 20 && sure <= atS + 40, `${name}, ${says ? "" : "no "}speeds, every ${everyS} s: ${sure}, at the stop ${atS}`);
+        const { ready, sure } = offBus(path, says, everyS);
+        const how = `${name}, ${says ? "" : "no "}speeds, every ${everyS} s: ${ready}, ${sure}, at the stop ${atS}`;
+        assert.ok(ready !== null && ready >= atS + 20 && ready <= atS + 40, how);
+        // It starts as they set off, standing there or not.
+        assert.ok(path.at(-1)![3] ? sure === null : sure !== null && sure <= atS + 40, how);
       }
     }
   }
 });
 
 test("off a bus between tall buildings, on rough fixes: as soon", () => {
-  const { sure } = offBus([[0, 0, 10, 80]], true, 1, 35);
-  assert.ok(sure !== null && sure <= 75, `${sure}`);
+  const { ready } = offBus([[0, 0, 10, 80]], true, 1, 35);
+  assert.ok(ready !== null && ready <= 75, `${ready}`);
+});
+
+test("standing at the stop: the ride after it is ready and waits for them to set off, or for longer than a light holds a bus", () => {
+  for (const says of [true, false]) {
+    const { ready, sure } = offBus([[0, 0, 10, 60], [0, 400, 4.9]], says);
+    assert.ok(ready !== null && ready <= 72, `${ready}`);
+    assert.ok(sure !== null && sure >= 100 && sure <= 108, `${sure}`);
+    const stood = offBus([[0, 0, 10, 200]], says).sure;
+    assert.ok(stood !== null && stood >= 155 && stood <= 170, `${stood}`);
+  }
+  // Pulled up to the stop from a light by it, or gone on from it: not started, and once at a bus's speed no longer ready.
+  assert.equal(offBus([[-14, 0, 10, 55], [4, 0, 6, 15]]).sure, null);
+  const gone = offBus([[-14, 0, 10, 55], [600, 0, 10]]);
+  assert.deepEqual([gone.ready, gone.sure], [null, null]);
 });
 
 test("a bus that never halts at the stop: no ride by itself, there or at a halt farther on; it is offered after a minute at a rider's pace. Let off short of it, the ride begins", () => {
@@ -170,14 +190,13 @@ test("a bus that never halts at the stop: no ride by itself, there or at a halt 
 test("a bus held at a light by its stop, or creeping on round to it: nobody is off it till it has halted there", () => {
   for (const says of [true, false]) {
     for (const [name, atS, path] of [
-      ["a light 25 m short, 40 s", 82, [[-25, 0, 10, 40], [0, 0, 4, 60]]],
-      ["a light 20 m past, 20 s, and round", 111, [[20, 25, 7, 20], [50, 25, 4], [55, -10, 4], [30, -15, 4], [0, 0, 4, 60]]],
-      ["a light 100 m short, then traffic at 9 mph", 75, [[-100, 0, 10, 20], [0, 0, 4, 60]]],
+      ["a light 14 m short, 55 s", 98, [[-14, 0, 10, 55], [4, 0, 6, 20], [200, 0, 4.9]]],
+      ["a light 25 m short, 40 s", 82, [[-25, 0, 10, 40], [0, 0, 4, 20], [200, 0, 4.9]]],
+      ["a light 20 m past, 20 s, and round", 111, [[20, 25, 7, 20], [50, 25, 4], [55, -10, 4], [30, -15, 4], [0, 0, 4, 20], [200, 0, 4.9]]],
+      ["a light 100 m short, then traffic at 9 mph", 75, [[-100, 0, 10, 20], [0, 0, 4, 20], [200, 0, 4.9]]],
     ] as [string, number, [number, number, number, number?][]][]) {
-      // With no speeds a rider back from a halt past the stop looks the same: told only within a few seconds of its doors.
-      const early = !says && name.includes("round") ? 10 : -10;
       const { sure } = offBus(path, says);
-      assert.ok(sure !== null && sure >= atS - early && sure <= atS + 40, `${name}, ${says ? "" : "no "}speeds: ${sure}, at the stop ${atS}`);
+      assert.ok(sure !== null && sure >= atS + 10 && sure <= atS + 40, `${name}, ${says ? "" : "no "}speeds: ${sure}, at the stop ${atS}`);
     }
   }
 });

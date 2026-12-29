@@ -956,6 +956,7 @@ export function RideMode({
   resumedPast = null,
   fromStation = null,
   onRideRest,
+  onRestReady,
   onTripCheck,
   onNewPickup,
   onNextLeg,
@@ -1065,6 +1066,8 @@ export function RideMode({
   fromStation?: FromStation | null;
   /** Ride the rest: plans the trip's last riding leg from `here` and starts it; else the words to say why not. */
   onRideRest?: (here: LonLat | null) => Promise<RestAnswer>;
+  /** The same ride only planned, for a rider who may still be on the bus: `onRideRest` then starts it at once. Null: none to be had now. */
+  onRestReady?: (here: LonLat | null) => Promise<{ route: RouteResponse } | null>;
   /**
    * A transit trip's check (lib/tripCheck.ts): planned again from `here`, leaving now, every TRIP_CHECK_MS till its first
    * boarding; a quicker trip replaces this ride, a delay comes back as the words to say.
@@ -1313,6 +1316,11 @@ export function RideMode({
   // `offSureRef`: and by a halt at its stop, if a bus: the ride after it may start by itself. Without one, the button alone.
   const offSureRef = useRef(false);
   const [offTrain, setOffTrain] = useState(false);
+  // Maybe off it, or on a bus at a light by its stop (lib/offBus.ts `ready`): the ride after it is planned and its first
+  // turn on the card, under "Get off here"; nothing of it is said and this ride goes on, so a wrong guess does no harm.
+  const [offReady, setOffReady] = useState(false);
+  const [nextTurn, setNextTurn] = useState<string | null>(null);
+  const restPlanned = useRef(false);
   // Clear of the lines between the stops of the bus followed: maybe off it early, maybe on it round a corner, so the button alone.
   const asideRef = useRef<OffTrain>(OFF_TRAIN_START);
   const [offAside, setOffAside] = useState(false);
@@ -2910,6 +2918,7 @@ export function RideMode({
         offTrainRef.current = offStep(train.leg, offTrainRef.current, fix, near, away);
         offSureRef.current = offForSure(train.leg, offTrainRef.current);
         setOffTrain(offSureRef.current);
+        setOffReady(!offSureRef.current && !!offTrainRef.current.ready);
         const bus = onwardRef.current.board?.boardedAt != null ? onwardParts[onwardRef.current.index] : null;
         const lines = bus?.kind === "transit" && bus.leg.bus ? (bus.leg.track ?? bus.leg.stops.map((stop) => stop.point)) : null;
         asideRef.current = offTrainStep(asideRef.current, fix, lines !== null && (asideRef.current.off || clearOfTrack(lines, fix)), { most: TRAIN_SPEED_MS, forMs: OFF_ROUGH_MS });
@@ -3568,7 +3577,7 @@ export function RideMode({
   const lastTrain = onwardParts.map((p) => p.kind).lastIndexOf("transit");
   const restNext = !!rest && !!onRideRest && lastTrain >= 0;
   // Never with a train or bus followed still to take or to get off: a press then dropped its stop, or the way out.
-  const restShown = !!rest && !!onRideRest && !walking && (restNext ? offTrain || offAside || offUnseen : restNear(rest, ride.fix?.point ?? null, ride.arrived));
+  const restShown = !!rest && !!onRideRest && !walking && (restNext ? offTrain || offReady || offAside || offUnseen : restNear(rest, ride.fix?.point ?? null, ride.arrived));
   restNextRef.current = restNext;
   // The automatic start said why it could not (no route, closures held, too long): Done and the button are back.
   const [restFailed, setRestFailed] = useState(false);
@@ -3598,7 +3607,7 @@ export function RideMode({
     restBusy.current = true;
     if (!again) {
       setPlanFailed(null);
-      answer(RIDE_REST_FINDING);
+      if (!restPlanned.current) answer(RIDE_REST_FINDING);
     }
     // The last good fix, kept after arrival (the line's goodFix stops at the drop-off), while fresh.
     void onRideRest(restFrom(tripRef.current.lastGood, Date.now())).then((told) => {
@@ -4640,7 +4649,9 @@ export function RideMode({
   // "Get off here", first on the card till the rider is off (`offTrain`: with only a ride after it, by the fixes since).
   // A stop missed takes its place, till the rider is back at it or off.
   const missedHere = following ? missedNow(onward) : null;
-  const getOff = !following || (onwardDone && offTrain) ? null : missedHere ? [missedSaid(missedHere)] : gettingOff(followed, onward, Date.now());
+  // Off a bus or ferry with a ride after it, for as long as they may still be on it (`now` 0: whatever the time).
+  const mayRide = onwardDone && restNext && !isRailPart(onwardParts[lastTrain]) && (offReady || !(offAside || offUnseen));
+  const getOff = !following || (onwardDone && offTrain) ? null : missedHere ? [missedSaid(missedHere)] : gettingOff(followed, onward, mayRide ? 0 : Date.now());
   const onwardWalkLine = onwardPart?.kind === "walk" ? walkTurnLine(onwardPart.model, onward?.walk ?? null) : null;
   // On a train or bus after the dock: off the bike however fast it goes.
   if (arrived && !before && !offBike && followed.slice(0, partIndex + 1).some((p, i) => p.kind === "transit" && (i < partIndex || onward?.board?.boardedAt != null))) setOffBike(true);
@@ -4686,6 +4697,24 @@ export function RideMode({
     restAuto.current = true;
     rideTheRest();
   }, [onwardDone, restReady]); // eslint-disable-line react-hooks/exhaustive-deps -- once, off the train and above ground
+  // Maybe off it: that ride planned, ready to start (`offReady`). At a bus's speed again it is let go. After the start
+  // above, which asks whether it was planned.
+  const readyNow = onwardDone && restNext && offReady;
+  useEffect(() => {
+    restPlanned.current = false;
+    if (!readyNow || !onRestReady) return;
+    let gone = false;
+    void onRestReady(restFrom(tripRef.current.lastGood, Date.now())).then((planned) => {
+      if (gone || !planned) return;
+      restPlanned.current = true;
+      const turns = cueSheet(rideModel(planned.route), 0);
+      setNextTurn(turns.length > 1 ? turns[0].shown : null);
+    });
+    return () => {
+      gone = true;
+      setNextTurn(null);
+    };
+  }, [readyNow]); // eslint-disable-line react-hooks/exhaustive-deps -- once each time they may be off
   // Its request never got through (no signal in the station): asked again once the signal is back, by the browser's own
   // word or by a quiet check of the planner every OFFLINE_RECHECK_MS, and a fix says where from.
   const [signalBack, setSignalBack] = useState(false);
@@ -4720,7 +4749,7 @@ export function RideMode({
     return () => window.clearInterval(timer);
   }, [trainBehind, offUnseen, onwardParts, lastTrain]);
   // The button shows and the ride does not start by itself there: "press Ride the rest", once.
-  const restPress = trainBehind && onwardDone && restShown && !restReady;
+  const restPress = trainBehind && onwardDone && restShown && !restReady && !offReady;
   useEffect(() => {
     if (!restPress || !rest || restAuto.current || restSaid.current || ended.current) return;
     restSaid.current = true;
@@ -5656,6 +5685,7 @@ export function RideMode({
                     {/* Everything after the line done: the ride still to go, planned or not yet; else arrived, never the line's end words again.
                         With the walk's turn shown under it, the dock alone. Not from a stop missed. */}
                     {!(onwardDone && missedHere) && <p className="cue-text">{onwardDone ? (rest ? rest.text : arrivedHere) : ((onwardWalkLine ? trip?.ends : null) ?? trip?.finish?.shown ?? arrivedHere)}</p>}
+                    {onwardDone && nextTurn && !missedHere && <p className="cue-then">{nextTurn}</p>}
                   </>
                 )}
                 {/* Off a train, the exit first; then the walk's turns, each with its arrow as a ride's. */}

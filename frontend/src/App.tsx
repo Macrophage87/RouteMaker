@@ -5551,15 +5551,16 @@ export function App() {
   // first, as Start ride's is.
   // On the ride screen the closure dialog is out of view (the panel is hidden), so closures on the rest's
   // line are said instead, and the route held: a second press within REST_ANYWAY_MS rides it anyway.
-  const restHeld = useRef<{ route: RouteResponse; points: LonLat[]; station: FromStation | null; n: number | undefined; at: number } | null>(null);
-  const rideRest = async (riderAt: LonLat | null, fromRide: boolean): Promise<RestAnswer> => {
+  const restHeld = useRef<{ route: RouteResponse; points: LonLat[]; station: FromStation | null; n: number | undefined; at: number; ready?: boolean } | null>(null);
+  // `ready`: only planned and held, for a rider who may still be on the bus (RideMode offReady); started from near there.
+  const rideRest = async (riderAt: LonLat | null, fromRide: boolean, ready = false): Promise<RestAnswer> => {
     // The ride pressed from is still on (End ride, or another ride, while the request runs: nothing starts).
     const n = rideNow.current.start?.n;
     const stillOn = () => (fromRide ? ridingNow.current && rideNow.current.start?.n === n : !ridingNow.current);
     const held = restHeld.current;
     restHeld.current = null;
-    if (fromRide && held && held.n === n && Date.now() - held.at < REST_ANYWAY_MS) {
-      closureLetGo.current = lineKey(held.route.geometry.coordinates);
+    if (fromRide && !ready && held && held.n === n && (held.ready ? !!riderAt && haversineM(held.points[0], riderAt) < 150 : Date.now() - held.at < REST_ANYWAY_MS)) {
+      if (!held.ready) closureLetGo.current = lineKey(held.route.geometry.coordinates);
       beginRide(ridePrefs, false, held);
       return null;
     }
@@ -5593,6 +5594,10 @@ export function App() {
     }
     const found = closureLetGo.current === lineKey(line) ? null : await checkClosures(origin, line, fetch, { when: tripDials.when, bypass: tripDials.closureBypass, nowOnly: true });
     if (!stillOn()) return null;
+    if (ready) {
+      if (!found?.closures.length) restHeld.current = { route: result.route, points: asked.points, station, n, at: Date.now(), ready };
+      return null;
+    }
     if (found && found.closures.length > 0) {
       restHeld.current = { route: result.route, points: asked.points, station, n, at: Date.now() };
       closuresShown.current = found.closures.map((c) => c.id);
@@ -5600,6 +5605,10 @@ export function App() {
     }
     go();
     return null;
+  };
+  const restReady = async (riderAt: LonLat | null) => {
+    await rideRest(riderAt, true, true);
+    return restHeld.current?.ready ? restHeld.current : null;
   };
   // "Start the next leg" at a stop (lib/tripStops.ts, Stephen 2026-11-03: "Each stop starts a new trip"): the rest of
   // the trip planned again from where the rider is, leaving now, and its first trip ridden.
@@ -9178,6 +9187,7 @@ export function App() {
           replans={rideStart.replans ?? null}
           knownClosures={rideStart.knownClosures}
           onRideRest={(riderAt) => rideRest(riderAt, true)}
+          onRestReady={restReady}
           onTripCheck={tripCheck.current?.route === rideStart.route ? checkTrip : undefined}
           onNewPickup={newPickup}
           onNextLeg={tripStopsLeft.current ? nextLeg : undefined}
