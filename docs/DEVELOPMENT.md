@@ -3490,7 +3490,7 @@ Round 1's review found four more things the search now does:
 closes the whole junction and the street the route arrives by, so a hard left off an arterial
 also closed riding on to the next light. After the rounds, the search asks up to twice more
 with only the edge the route turns onto closed, and takes that route where it ranks better and
-adds no more than 400 m (`OTHER_TURNS_ADD_M`; our default, unmeasured). Vineland to Millville:
+adds no more than 400 m to the one the rounds kept (`OTHER_TURNS_ADD_M`; our default, unmeasured). Vineland to Millville:
 10.7 to 8.0 mi. It runs only where the router's first route has a red junction.
 
 **Time, alternates and limits** (live router, 2026-10-01): a calm round is a

@@ -6198,32 +6198,52 @@ class TestOtherTurns:
 
     LEAVE = (BASE[0] + 0.02, BASE[1] - 1e-4)
 
-    def world(self, monkeypatch, near_km: float, near_cost: float):
+    def refined(self, monkeypatch, near_m: int):
+        """The first route, 4 km with a bad left; the way round, 5 km; the next light."""
         left = dataclasses.replace(event(2000.0, 9000.0), leave=self.LEAVE)
+        orange = dataclasses.replace(event(2500.0, 5000.0), approach=None)
         shapes = {
             "o": analysis("o", "1" * 40, cost_s=4000.0, events=[left]),
-            "far": analysis("far", "1" * 60, cost_s=6000.0, events=[], shift=300),
-            "near": analysis(
-                "near", "1" * int(near_km * 10), cost_s=near_cost, events=[], shift=600
-            ),
+            "far": analysis("far", "1" * 50, cost_s=4000.0, events=[orange], shift=300),
+            "near": analysis("near", "1" * (near_m // 100), cost_s=2000.0, events=[], shift=600),
         }
-        return World(monkeypatch, shapes, [trip_of("far", 6.0), trip_of("near", near_km)])
+        world = World(monkeypatch, shapes, [trip_of("far", 5.0), trip_of("near", near_m / 1000)])
+        ctx = context()
+        kept, info = refine.refine(trip_of("o", 4.0), ctx)
+        return world, ctx, kept["legs"][0]["shape"], info["other_turns"]
 
     def test_the_next_light_wins_over_the_way_round(self, monkeypatch) -> None:
-        world = self.world(monkeypatch, 4.1, 4100.0)
-        kept, info = refine.refine(trip_of("o", 4.0), context())
-        assert kept["legs"][0]["shape"] == "near"
-        assert info["other_turns"] == {"asked": 1, "taken": True}
-        # Only the street it turns onto is closed: neither the junction nor the way there.
+        world, ctx, kept, said = self.refined(monkeypatch, 4100)
+        assert kept == "near" and said == {"asked": 1, "taken": True}
+        # Only the street it turns onto is closed: neither the junction nor the way there,
+        # and the passes after it ask with the same (`Context.kept_excludes`).
         assert world.requests[1]["exclude_locations"] == [
             {"lon": self.LEAVE[0], "lat": self.LEAVE[1]}
         ]
+        assert ctx.kept_excludes == [self.LEAVE]
 
     def test_it_never_adds_a_detour(self, monkeypatch) -> None:
-        self.world(monkeypatch, 6.5, 100.0)
-        kept, info = refine.refine(trip_of("o", 4.0), context())
-        assert kept["legs"][0]["shape"] == "far"
-        assert info["other_turns"] == {"asked": 1, "taken": False}
+        """Better by every other rule, but 500 m longer than the route already picked."""
+        _, _, kept, said = self.refined(monkeypatch, 5500)
+        assert kept == "far" and said == {"asked": 1, "taken": False}
+        _, _, kept, _ = self.refined(monkeypatch, 5400)
+        assert kept == "near"
+
+    def test_it_gives_back_no_time_the_routers_alternative_saved(self, monkeypatch) -> None:
+        """Held to the route the rounds began from, as a crossing round is."""
+        held = []
+        monkeypatch.setattr(
+            refine, "crossing_round_refused", lambda read, began, ctx: held.append(began) or False
+        )
+        began = analysis("alt", "1" * 50, cost_s=5000.0, events=[], shift=900)
+        left = dataclasses.replace(event(2000.0, 9000.0), leave=self.LEAVE)
+        first = analysis("o", "1" * 40, cost_s=4000.0, events=[left])
+        near = analysis("near", "1" * 41, cost_s=4100.0, events=[], shift=600)
+        World(monkeypatch, {"near": near}, [trip_of("near", 4.1)])
+        refine._other_turns(
+            trip_of("alt", 5.0), began, first, began, 0.0, routing.clock() + 30, context(), {}
+        )
+        assert held == [began]
 
     def test_a_route_with_no_red_junction_asks_nothing(self, monkeypatch) -> None:
         world = World(monkeypatch, {"o": analysis("o", "1" * 40, events=[])}, [])

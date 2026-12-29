@@ -3553,7 +3553,9 @@ def refine(trip: dict, ctx: Context) -> tuple[dict, dict]:
     best, best_trip = _router_alternates(trip, best, first_exposure, stop_at, ctx, info)
     quick, quick_trip = best, best_trip
     best, best_trip = _search(best_trip, best, first_exposure, stop_at, ctx, info)
-    best, best_trip = _other_turns(best_trip, best, original, first_exposure, stop_at, ctx, info)
+    best, best_trip = _other_turns(
+        best_trip, best, original, quick, first_exposure, stop_at, ctx, info
+    )
     # Nor may a round give a much faster way back for nothing: it ranks without the waits.
     if ctx.faster_way and quick_trip is not trip and much_faster(quick, best):
         best, best_trip = quick, quick_trip
@@ -4777,17 +4779,16 @@ OTHER_TURNS_ROUNDS = 2
 OTHER_TURNS_ADD_M = 400.0
 
 
-def _other_turns(trip, best, first, first_exposure, stop_at, ctx: Context, info: dict):
-    """`best`, or a route that reaches the first route's worst junctions the same way and
-    leaves them by another street, where that ranks better; and its trip.
-
-    A crossing round (`crossing_targets`) closes the street the route arrives by and the
-    whole junction. Where the trouble is a hard left off an arterial, that closes riding
-    straight on to the next light too, and the search went 2.5 miles round (Vineland to
-    Millville, 2026-12-29). Here only the edge the route leaves by is closed. Guarded and
-    ranked as a round's route (`_search`), against the route the rounds kept."""
+def _other_turns(trip, best, first, began, first_exposure, stop_at, ctx: Context, info: dict):
+    """`best` and its trip, or a route that leaves the first route's worst junctions by
+    another street, where that ranks better. A crossing round (`crossing_targets`) closes
+    the whole junction, and so the next light past a bad left too (Vineland to Millville,
+    2026-12-29: 2.5 miles round); here only the edge the route leaves by is closed. Guarded
+    as a round's route is; `began` is the route the rounds began from (`_search`). The exits
+    are closed together, so one that is the only way on ends the asking."""
     closed: list[tuple[float, float]] = []
     current = first
+    limit_m = best.length_m + OTHER_TURNS_ADD_M
     found = info["other_turns"] = {"asked": 0, "taken": False}
     for _ in range(OTHER_TURNS_ROUNDS):
         if ctx.group or not current.events:
@@ -4805,6 +4806,7 @@ def _other_turns(trip, best, first, first_exposure, stop_at, ctx: Context, info:
             *(request.get("exclude_locations") or []),
             *(_exclusion(lon, lat, ctx) for lon, lat in closed),
         ]
+        points = [(p["lon"], p["lat"]) for p in request["exclude_locations"]]
         found["asked"] += 1
         try:
             answer = routing._call(
@@ -4830,18 +4832,19 @@ def _other_turns(trip, best, first, first_exposure, stop_at, ctx: Context, info:
         if (
             _busier(current, first_exposure, ctx)
             or more_lts4(current, ctx.first_lts4, ctx)
-            or crossing_round_refused(current, first, ctx)
+            or crossing_round_refused(current, began, ctx)
             or loop_refused(current, ctx)
             or too_long(current.length_m, ctx, current)
-            or current.length_m > best.length_m + OTHER_TURNS_ADD_M
+            or current.length_m > limit_m
         ):
             continue
         if ctx.options is not None:
             ctx.options.append((candidate, current))
         if ctx.ice_pool is not None:
-            ctx.ice_pool.append((candidate, current, []))
+            ctx.ice_pool.append((candidate, current, points))
         if better(current, best, ctx):
             best, trip = current, candidate
+            ctx.kept_excludes = points
             found["taken"] = True
     return best, trip
 
