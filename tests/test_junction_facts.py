@@ -48,7 +48,10 @@ def test_the_card_says_when_a_level_is_the_models_estimate(
     row = rater()
     row.by_model = by_model
     row.save()
-    assert word in get(client).json()["assumed"]
+    said = get(client).json()["assumed"]
+    assert word in said
+    # The model gives no waits.
+    assert ("Waits are the raters' estimates." in said) is not by_model
 
 
 def lines(road) -> list[str]:

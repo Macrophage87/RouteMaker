@@ -64,6 +64,8 @@ import bisect
 from collections.abc import Sequence
 from dataclasses import dataclass
 
+from .intersections import shown_level
+
 # 461e: "a reasonable roll, maybe a mile or so". One setting, so it can be tuned.
 WINDOW_M = 1609.344
 METRES_PER_FOOT = 0.3048
@@ -682,7 +684,7 @@ def points_of(steps: Sequence[Step], events: Sequence | None, pricing: Pricing) 
             float(getattr(event, "cost_ft", 0.0) or 0.0), severity, flagged, pricing
         )
         if counted > 0 and _rated_at(steps, starts, float(event.m)):
-            rated = getattr(event, "rater_level", None) if severity else None
+            rated = shown_level(event) if severity else None
             out.append(Point(float(event.m), counted, "junction", severity, rated))
     entry = avoid_entry_m(pricing)
     previous: Step | None = None

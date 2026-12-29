@@ -410,7 +410,8 @@ the ride, the walk after) and the stress bar, before any Bikeshare stations; Go'
 Bikeshare fold and its routes list start closed (the routes chip opens it), so the half sheet fits one phone screen.</li>
 <li><strong>A later, calmer look:</strong> if the calmer-route search runs out of time, or the trip is over
 about 19 mi [30 km] (our default), it keeps looking after the route shows, at low priority (not on Direct); a calmer route found
-comes with a <strong>Use it</strong> button <span class="cite">(<a href="#ref-11" aria-label="Source 11">11</a>)</span>.</li>
+comes with a <strong>Use it</strong> button <span class="cite">(<a href="#ref-11" aria-label="Source 11">11</a>)</span>. If Go can't finish the plan, it says "Couldn't finish
+looking for a calmer route. This is the first one found." and stops looking.</li>
 <li><strong>Transit offer:</strong> on Calm, near transit or bikeshare, when the only way through is a busy road,
 <strong>Own bike + transit</strong> and <strong>Bikeshare + transit</strong> appear beside the route,
 each naming the busy stretch it avoids. A busy stretch still on the route is flagged in one line above the offer, with the road and its length, and is
@@ -1496,7 +1497,7 @@ zoom 17 a couple of blocks.</p>
 <h3>The layers</h3>
 <ul>
 <li><strong>Traffic stress</strong>: the stress map, Show bike lanes on high-stress roads, the
-junction markers (a rated junction is a small dot in its level's color, which opens a card of its movements; see
+junction markers (a junction our raters rated, or our trained model estimated, is a small dot in its level's color, which opens a card of its movements; see
 <a href="/about/stress.html#junctions">Junction warnings</a>) and the route's hazard marks. The levels: <a href="/about/stress.html">Stress
 ratings</a>. Bike facilities are lines along both sides of the stress line: solid for a paved
 path, blocks for a protected lane and dots for a painted lane. Sharrows count as no facility.
