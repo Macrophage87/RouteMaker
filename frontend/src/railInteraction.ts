@@ -139,7 +139,8 @@ function summary(station: Station, options: RailInteractionOptions, elevatorTapp
     const times = document.createElement("ul");
     times.className = "station-times";
     times.hidden = true;
-    if (timesModule) showTimes(timesModule, times, station, options, timesModule.cachedStationTimes(station.point, undefined, station.bus, station.ferry));
+    // Those to hand: a hover asks for none, so it never says they are loading.
+    if (timesModule) showTimes(timesModule, times, station, options, timesModule.cachedStationTimes(station.point, undefined, station.bus, station.ferry) ?? null);
     root.append(times);
   }
   // The files list no ways in for another system's stop: nothing to say.
@@ -280,6 +281,11 @@ export function attachRailInteraction(map: MapLibreMap, options: RailInteraction
       let isClosed = false;
       if (times) {
         void loadTimes().then(async (m) => {
+          // Until they come, that they are loading.
+          if (!isClosed) {
+            showTimes(m, times, station, options, m.cachedStationTimes(station.point, undefined, station.bus, station.ferry));
+            fitCard(popup);
+          }
           const answer = await m.requestStationTimes(station.point, station);
           if (!(popup.isOpen() && times.isConnected)) return;
           // A commuter line's: the rest of today's trains, on press.

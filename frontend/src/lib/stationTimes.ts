@@ -31,6 +31,9 @@ export function hasTimetable(times: StationTimes | null | undefined, visibility:
   return Boolean(times && shownLines(times.lines, visibility).some((line) => line.kind === "next" && (line.mode === "rail" || line.mode === "ferry")));
 }
 
+/** A card's one row while its times are asked for: live ones can take a few seconds. */
+const LOADING: TimesRow = { key: "loading", shown: "Loading times…", spoken: "Loading times…" };
+
 /** The word every timetable time carries. */
 export const SCHEDULED_WORD = "scheduled";
 /** The word every live time carries (WMATA's next trains, v0.7.0). */
@@ -249,9 +252,10 @@ function rowOrder(row: TimesRow): number {
 /**
  * A station card's rows: the timetable's lines of the systems shown, with a Metro line that has live trains
  * said live instead (the timetable is the fallback for every other line), then the live warnings and credit.
+ * `times` undefined: still asked for; null: none to be had.
  */
 export function stationCardRows(times: StationTimes | null | undefined, visibility: RailVisibility, nowMs = Date.now()): TimesRow[] {
-  if (!times) return [];
+  if (!times) return times === undefined ? [LOADING] : [];
   const live = visibility.metro ? times.live : null;
   const liveLines = new Set((live?.trains ?? []).map((t) => t.line));
   const shown = shownLines(times.lines, visibility);
