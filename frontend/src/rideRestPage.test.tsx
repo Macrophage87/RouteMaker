@@ -183,3 +183,29 @@ test("the plan in only once the rider is far down the road: Get off here has gon
     await r.page.unmount();
   }
 });
+
+for (const status of [429, 503])
+  test(`the ride planned at the stop never answered, and the new request refused as busy (${status}): asked once more by itself, and begun`, async () => {
+    const { setTimeout: timeout } = globalThis;
+    let giveUp: (() => void) | null = null;
+    const caught = ((run: () => void, ms?: number, ...args: unknown[]) => (ms === REST_EARLY_MS ? ((giveUp = run), 0) : (timeout as (...a: unknown[]) => unknown)(run, ms, ...args))) as unknown as typeof setTimeout;
+    let n = 0;
+    const r = await onTheBus(null, (points) => {
+      n += 1;
+      if (n === 1) return new Promise(() => {});
+      return n === 2 ? new Response(JSON.stringify({ error: "Try again shortly." }), { status, headers: { "Content-Type": "application/json", "Retry-After": "1" } }) : straight(points);
+    });
+    globalThis.setTimeout = caught;
+    try {
+      await r.go(spot(-1500), spot(0), 11);
+      for (let i = 0; i < 40; i += 1) await r.fix(spot(0), 0);
+      await r.page.until(() => giveUp !== null);
+      await r.go(spot(0), spot(0, 60), 4);
+      await act(async () => giveUp!());
+      await r.page.until(() => r.planned() === 3);
+      await r.page.until(() => r.page.all("button", "Ride the rest").length === 0);
+    } finally {
+      globalThis.setTimeout = timeout;
+      await r.page.unmount();
+    }
+  });

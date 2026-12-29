@@ -5561,7 +5561,7 @@ export function App() {
   // On the ride screen the closure dialog is out of view (the panel is hidden), so closures on the rest's
   // line are said instead, and the route held: a second press within REST_ANYWAY_MS rides it anyway.
   const restHeld = useRef<{ route: RouteResponse; points: LonLat[]; station: FromStation | null; n: number | undefined; at: number; ready?: boolean } | null>(null);
-  // The one planned early, while it runs: waited for, as the server plans one route at a time for an address.
+  // The one planned early, while it runs: waited for, as the server plans two at a time for an address.
   const restEarly = useRef<Promise<unknown> | null>(null);
   // Its id. Given up after REST_EARLY_MS, and stopped at the server by that id (lib/api.ts requestRoute): a lost one holds a
   // press no longer, and the next request, naming it, waits there a moment for the slot it frees.
@@ -5598,7 +5598,9 @@ export function App() {
     const replaces = restEarlyId.current;
     const planId = newPlanId();
     restEarlyId.current = ready ? planId : undefined;
-    const result = await requestRoute(asked.points, asked.preset, { ...(ready ? { timeLimitMs: REST_EARLY_MS } : {}), planId, replaces, dials: restDials, routeOnly: true });
+    const ask = () => requestRoute(asked.points, asked.preset, { timeLimitMs: ready ? REST_EARLY_MS : undefined, planId, replaces, dials: restDials, routeOnly: true });
+    // Refused as busy, not lost: asked once more. (Early, there is another ask to come.)
+    const result = await (ready ? ask() : askTwice(ask, stillOn));
     if (!stillOn()) return null;
     if (!result.ok) {
       const said = `${result.error.title}. ${result.error.message}`;
