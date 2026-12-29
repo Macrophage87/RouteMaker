@@ -3,7 +3,7 @@
  * position watch, its clock moved by them, its words as the voice is given them, its planner a fake one that routes
  * straight to the destination. For the tests of what happens as the rider gets off (RideAfterTrain.test.tsx).
  */
-import { act, useState } from "react";
+import { act, useState, type ComponentProps } from "react";
 import { HIDDEN_STOP_MS, RideMode, rideVoice } from "../RideMode.tsx";
 import type { RouteResponse, TransitStep } from "../lib/api.ts";
 import { startDials } from "../lib/dials.ts";
@@ -40,16 +40,23 @@ export function straight(points: readonly LonLat[]): RouteResponse {
   } as unknown as RouteResponse;
 }
 
+/** A left turn onto `street` this far along a straight route. */
+function withTurn(route: RouteResponse, atM: number, street: string): RouteResponse {
+  const [first] = route.description!;
+  const turn = { movement: "left", onto: street, control: "none", severity: null };
+  return { ...route, description: [{ ...first, to_m: atM, to_mi: atM / 1609 }, { ...first, from_m: atM, from_mi: atM / 1609, street, text: street, turn }] } as unknown as RouteResponse;
+}
+
 const step = (over: Partial<TransitStep>): TransitStep => ({ mode: "ride", text: "Ride 5 min.", seconds: 300, wait_s: 0, to: null, lines: [], system: null, with_bike: true, route_line: false, coordinates: [], ...over }) as TransitStep;
 const STOPS = [{ name: "Union Station", point: spot(-9000), after_s: 0 }, { name: "West Baltimore", point: spot(-3000), after_s: 300 }, { name: "Penn", point: PENN, after_s: 500 }];
 
-/** The whole trip as planned: a ride to Union Station, the train to Penn, a ride to the destination. `mode`: "bus" or "ferry" for one; `track`: with its track; `via`: a place the first ride goes through. */
-export function trainRoute(mode: "rail" | "bus" | "ferry" = "rail", track = false, via: LonLat | null = null): RouteResponse {
+/** The whole trip as planned: a ride to Union Station, the train to Penn, a ride to the destination. `mode`: "bus" or "ferry" for one; `track`: with its track; `via`: a place the first ride goes through; `goal`: the destination. */
+export function trainRoute(mode: "rail" | "bus" | "ferry" = "rail", track = false, via: LonLat | null = null, goal: LonLat = GOAL): RouteResponse {
   const line = straight(via ? [HOME, via, STOPS[0].point] : [HOME, STOPS[0].point]);
   const steps = [
     step({ route_line: true, coordinates: [HOME, STOPS[0].point], to: "Union Station" }),
     step({ mode, text: "Board the Penn Line.", seconds: 500, wait_s: 60, to: "Penn", lines: ["Penn Line"], coordinates: track ? straight(STOPS.map((s) => s.point)).geometry.coordinates as LonLat[] : STOPS.map((s) => s.point), stops: STOPS, toward: "Perryville" }),
-    step({ text: "Ride 10 min to your destination.", seconds: 600, coordinates: [PENN, GOAL] }),
+    step({ text: "Ride 10 min to your destination.", seconds: 600, coordinates: [PENN, goal] }),
   ];
   return { ...line, preset: "bike-transit", transit: { mode: "bike-transit", steps, options: [], direct: false, minutes: 30, departure: null } } as unknown as RouteResponse;
 }
@@ -62,6 +69,8 @@ export interface TrainRideOptions {
   kept?: boolean;
   /** Ride the rest's answers, in order; once out, each is planned and ridden, as App does. */
   rest?: RestAnswer[];
+  /** Where the trip ends, for the ride after the train: elsewhere than GOAL. */
+  goal?: LonLat;
   /** Not on board: Start ride just pressed. */
   fresh?: boolean;
   /** Not on board: the trip opened again and resumed, no train taken yet as far as it knows. */
@@ -71,9 +80,13 @@ export interface TrainRideOptions {
   /** The ride after the train, begun (or resumed) at Penn, `left` the station's circle already; `goal`: elsewhere than GOAL. */
   output?: "voice" | "neither";
   after?: { left?: boolean; goal?: LonLat };
+  /** The planner finds no way, or there is no signal to ask it. */
+  planner?: "no way" | "no signal";
+  /** RideMode's own, over the rest. */
+  over?: Partial<ComponentProps<typeof RideMode>>;
 }
 
-/** On board between West Baltimore and Penn (or just started, `fresh`), a fix a second from there. */
+/** `rests`: where the ride after it was started from; `readied`: where it was only planned from, for a rider maybe still on the bus. On board between West Baltimore and Penn (or just started, `fresh`), a fix a second from there. */
 export async function trainRide(options: TrainRideOptions = {}) {
   const real = { fetch: globalThis.fetch, now: Date.now, speak: rideVoice.speak };
   let at = real.now();
@@ -87,14 +100,17 @@ export async function trainRide(options: TrainRideOptions = {}) {
     if (String(url) !== "/api/route") return new Response("ok", { status: String(url).includes("health") ? 200 : 404 });
     const { points } = JSON.parse(String(init?.body)) as { points: LonLat[] };
     asked.push(points);
+    if (options.planner === "no signal") throw new TypeError("Failed to fetch");
+    if (options.planner) return new Response(JSON.stringify({ detail: "no route" }), { status: 404, headers: { "Content-Type": "application/json" } });
     return new Response(JSON.stringify(straight(points)), { status: 200, headers: { "Content-Type": "application/json" } });
   }) as typeof fetch;
   let send: ((position: unknown) => void) | null = null;
   const geo = { isSecureContext: true, geolocation: { watchPosition: (ok: (p: unknown) => void) => ((send = ok), 1), clearWatch: () => {}, getCurrentPosition: () => {} } };
-  const route = trainRoute(options.mode, options.track, options.via);
-  const leg = rideLegOf(route, [HOME, GOAL], false);
+  const route = trainRoute(options.mode, options.track, options.via, options.goal);
+  const leg = rideLegOf(route, [HOME, options.goal ?? GOAL], false);
   const onBoard: OnwardState = { index: 0, since: at - 420_000, walk: null, board: { since: at - 420_000, boardedAt: at - 360_000, at: 1, left: 1, atSince: at - 60_000, fixAt: at - 1000, saidNext: false, saidOff: false, done: false } };
   const rests: (LonLat | null)[] = [];
+  const readied: (LonLat | null)[] = [];
   const answers = [...(options.rest ?? [])];
   const rail = leg.trip?.rest?.rail === true;
   const afterTrain = options.after ? { route: straight([PENN, options.after.goal ?? GOAL]), points: [PENN, options.after.goal ?? GOAL], preset: "default" as const, trip: null, past: null, station: rail ? { point: PENN, at, left: options.after.left } : null } : {};
@@ -122,14 +138,19 @@ export async function trainRide(options: TrainRideOptions = {}) {
         resumedPast={ride.past}
         startFirst={ride.fresh}
         fromStation={ride.station}
-        onRideRest={async (here) => {
+        onRestReady={async (here) => {
+          readied.push(here);
+          return { route: withTurn(straight([here ?? PENN, spot(0, 400), GOAL]), 400, "Second Street") };
+        }}
+        onRideRest={async (here, offAt) => {
           rests.push(here);
           const answer = answers.shift();
           if (answer) return answer;
-          const points = [here ?? PENN, GOAL];
-          setRide({ n: ride.n + 1, route: straight(points), points, preset: "default", trip: null, past: null, fresh: false, station: rail ? { point: PENN, at } : null });
+          const points = [here ?? PENN, options.goal ?? GOAL];
+          setRide({ n: ride.n + 1, route: straight(points), points, preset: "default", trip: null, past: null, fresh: false, station: rail ? { point: PENN, at } : (offAt ?? null) });
           return null;
         }}
+        {...options.over}
       />
     );
   };
@@ -171,5 +192,5 @@ export async function trainRide(options: TrainRideOptions = {}) {
     Reflect.deleteProperty(navigator, "vibrate");
     forgetLeftRide();
   };
-  return { screen, said, buzzed, asked, rests, fix, go, settle, done, wait: (s: number) => void (at += s * 1000), hideFor };
+  return { screen, said, buzzed, asked, rests, readied, fix, go, settle, done, wait: (s: number) => void (at += s * 1000), hideFor };
 }

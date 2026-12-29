@@ -674,8 +674,9 @@ everyone else <span class="cite">(<a href="#ref-46" aria-label="Source 46">46</a
 abuse; what binds a rider is the span below</td></tr>
 <tr><th scope="row">Span</th><td>124 mi [200 km] of straight lines between points; over 93 mi [150 km] asks to
 confirm when signed out</td><td>Our default</td></tr>
-<tr><th scope="row">Plan budget</th><td>40 s; 50 s past 93 mi [150 km]; 90 s for Trailmaxxing at the top of the
-traffic slider past 93 mi</td><td>40 s our default; 50 s owner's choice; 90 s our default, unmeasured</td></tr>
+<tr><th scope="row">Plan budget</th><td>40 s; 50 s past 93 mi [150 km] or for a calm ride searched leg by leg; 90 s for Trailmaxxing at the top of the
+traffic slider past 93 mi. A route already found gets up to 15 s more to be rated, never past 90 s in all</td><td>40 s our default; 50 s
+owner's choice; 90 s and the 15 s more our defaults, unmeasured</td></tr>
 <tr><th scope="row">One router call</th><td>35 s at most (45 s on a long ride)</td><td>Measured: a loaded host's
 longest calls took 21 to 44 s</td></tr>
 <tr><th scope="row">Server's hard stop</th><td>100 s (gunicorn), ten seconds past the longest budget</td><td>Our
@@ -855,7 +856,7 @@ requests, served by the web server.</li>
 <tr><th scope="row">POGOH, Pittsburgh (GBFS) <span class="cite">(<a href="#ref-20" aria-label="Source 20">20</a>)</span></th><td>About every minute, when used</td><td>Docks, bikes and e-bikes</td></tr>
 <tr><th scope="row">Indego, Philadelphia (GBFS) <span class="cite">(<a href="#ref-21" aria-label="Source 21">21</a>)</span></th><td>About every minute, when used</td><td>Docks, bikes and e-bikes</td></tr>
 <tr><th scope="row">WMATA <span class="cite">(<a href="#ref-34" aria-label="Source 34">34</a>, <a href="#ref-18" aria-label="Source 18">18</a>)</span></th><td>Every 20 to 45 seconds, when asked</td><td>Live departures in transit plans and in checks of a trip being ridden; next trains and buses, incidents, elevator outages</td></tr>
-<tr><th scope="row">Transit agencies' live arrivals (GTFS-realtime, or the agency's own) <span class="cite">(<a href="#ref-18" aria-label="Source 18">18</a>)</span></th><td>At most every 30 seconds, only while a stop's card is open</td><td>Next arrivals on a stop's or station's card</td></tr>
+<tr><th scope="row">Transit agencies' live arrivals (GTFS-realtime, or the agency's own) <span class="cite">(<a href="#ref-18" aria-label="Source 18">18</a>)</span></th><td>At most every 30 seconds, only while a stop's card is open or a ride is on a train trip</td><td>Next arrivals on a stop's or station's card; which train a rider is waiting for or on</td></tr>
 <tr><th scope="row">Maryland, Virginia and Delaware work zones (WZDx) <span class="cite">(<a href="#ref-36" aria-label="Source 36">36</a>)</span></th><td>Every 5 minutes</td><td>Closures and lane closures</td></tr>
 <tr><th scope="row">Maryland Road Closure Reporter <span class="cite">(<a href="#ref-37" aria-label="Source 37">37</a>)</span></th><td>Every 15 minutes</td><td>Closures posted by Maryland's counties and towns</td></tr>
 <tr><th scope="row">Montgomery County DOT road closures</th><td>Every 15 minutes</td><td>Closures on Montgomery County's roads, which it does not post to the state's Reporter</td></tr>
@@ -1265,7 +1266,7 @@ short rider-facing notes.</li>
 </div></details>
 <h2 id="sources">Sources</h2>
 <ol class="refs">
-  <li id="ref-1"><a href="https://github.com/Macrophage87/RouteMaker/blob/v0.54.0/README.md">RouteMaker source code</a>, <a href="https://github.com/Macrophage87/RouteMaker/blob/v0.54.0/PLAN.md">PLAN.md</a>, <a href="https://github.com/Macrophage87/RouteMaker/blob/v0.54.0/docs/OPERATIONS.md">docs/OPERATIONS.md</a> (v0.54.0).</li>
+  <li id="ref-1"><a href="https://github.com/Macrophage87/RouteMaker/blob/v0.55.0/README.md">RouteMaker source code</a>, <a href="https://github.com/Macrophage87/RouteMaker/blob/v0.55.0/PLAN.md">PLAN.md</a>, <a href="https://github.com/Macrophage87/RouteMaker/blob/v0.55.0/docs/OPERATIONS.md">docs/OPERATIONS.md</a> (v0.55.0).</li>
   <li id="ref-2">Valhalla contributors. <a href="https://github.com/valhalla/valhalla">Valhalla routing engine</a> (3.9.1). MIT. Also: <a href="https://valhalla.github.io/valhalla/">documentation</a>.</li>
   <li id="ref-3">Geofabrik. <a href="https://download.geofabrik.de/">OpenStreetMap extracts</a>. ODbL 1.0. OpenStreetMap contributors. <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>. ODbL 1.0.</li>
   <li id="ref-4">OSM Code. <a href="https://osmcode.org/">Osmium tool and PyOsmium</a>. GPL 3; BSD-2-Clause.</li>
@@ -1308,15 +1309,15 @@ short rider-facing notes.</li>
   <li id="ref-41">Fairfax County Park Authority. <a href="https://www.fairfaxcounty.gov/parks/park-alerts">Park Alerts</a>.</li>
   <li id="ref-42">District Department of Transportation. <a href="https://catalog.data.gov/dataset/occupancy-permits-via-ddot-tops">Occupancy permits via DDOT TOPS</a>. CC BY 4.0.</li>
   <li id="ref-43">District Department of Transportation. <a href="https://maps2.dcgis.dc.gov/dcgis/rest/services/DDOT/ProTrackPlusViews/MapServer/1">ProTrack+ capital projects</a>. DC GIS map service. CC BY 4.0. DC Water. <a href="https://geo.dcwater.com/arcgis/rest/services/Viewer/ActiveWorkZonesPublic/MapServer/0">Active work zones</a>. DC Water GIS map service. WSSC Water. <a href="https://gisportal.wsscwater.com/gis/rest/services/IYN/Water_Construction1/MapServer/0">Water main construction</a>. WSSC Water GIS map service.</li>
-  <li id="ref-44">RouteMaker source: <a href="https://github.com/Macrophage87/RouteMaker/blob/v0.54.0/src/core/closure_agent.py">Closure agent and its pages</a> (src/core/closure_agent.py) (v0.54.0).</li>
-  <li id="ref-45">RouteMaker source: <a href="https://github.com/Macrophage87/RouteMaker/blob/v0.54.0/frontend/src/lib/rideSeal.ts">Ride link encryption</a> (frontend/src/lib/rideSeal.ts), <a href="https://github.com/Macrophage87/RouteMaker/blob/v0.54.0/src/core/ride_presence.py">server side, src/core/ride_presence.py</a> (v0.54.0).</li>
-  <li id="ref-46">RouteMaker source: <a href="https://github.com/Macrophage87/RouteMaker/blob/v0.54.0/src/core/routing.py">Route planning and the calm search</a> (src/core/routing.py), <a href="https://github.com/Macrophage87/RouteMaker/blob/v0.54.0/src/core/refine.py">refine.py</a> (v0.54.0).</li>
-  <li id="ref-47">RouteMaker source: <a href="https://github.com/Macrophage87/RouteMaker/blob/v0.54.0/docs/SCORECARD.md">Route scorecard: 38 test trips</a> (docs/SCORECARD.md) (v0.54.0).</li>
+  <li id="ref-44">RouteMaker source: <a href="https://github.com/Macrophage87/RouteMaker/blob/v0.55.0/src/core/closure_agent.py">Closure agent and its pages</a> (src/core/closure_agent.py) (v0.55.0).</li>
+  <li id="ref-45">RouteMaker source: <a href="https://github.com/Macrophage87/RouteMaker/blob/v0.55.0/frontend/src/lib/rideSeal.ts">Ride link encryption</a> (frontend/src/lib/rideSeal.ts), <a href="https://github.com/Macrophage87/RouteMaker/blob/v0.55.0/src/core/ride_presence.py">server side, src/core/ride_presence.py</a> (v0.55.0).</li>
+  <li id="ref-46">RouteMaker source: <a href="https://github.com/Macrophage87/RouteMaker/blob/v0.55.0/src/core/routing.py">Route planning and the calm search</a> (src/core/routing.py), <a href="https://github.com/Macrophage87/RouteMaker/blob/v0.55.0/src/core/refine.py">refine.py</a> (v0.55.0).</li>
+  <li id="ref-47">RouteMaker source: <a href="https://github.com/Macrophage87/RouteMaker/blob/v0.55.0/docs/SCORECARD.md">Route scorecard: 38 test trips</a> (docs/SCORECARD.md) (v0.55.0).</li>
 </ol>
 <p class="next">Next: <a href="/about/acknowledgements.html">Acknowledgements</a></p>
 </main>
 <footer>
-  <p>Part of RouteMaker's documentation. It describes version 0.54.0. The code is
+  <p>Part of RouteMaker's documentation. It describes version 0.55.0. The code is
   open source under the MIT license:
   <a href="https://github.com/Macrophage87/RouteMaker">github.com/Macrophage87/RouteMaker</a>.</p>
   <p><a href="/">Back to the map</a></p>

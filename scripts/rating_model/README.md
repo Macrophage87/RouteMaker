@@ -1,7 +1,8 @@
 # RouteMaker's rating models
 
 Two trained models of how stressful a street or a junction is to ride, on RouteMaker's scale: 1 (calm) to 4, then 4.5 and
-Avoid, in half steps. **They are a check on our AI raters and rate nothing on the RouteMaker map.**
+Avoid, in half steps. **On the RouteMaker map they rate no street. They may estimate junctions our AI raters
+have not reached, and those say so.**
 
 - `models/streets.json.xz`: a street's level.
 - `models/junctions.json.xz`: the level of crossing a junction, and of turning left.

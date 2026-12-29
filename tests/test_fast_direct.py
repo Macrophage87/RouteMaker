@@ -1108,4 +1108,6 @@ def test_a_plans_points_left_out_reach_the_router(segments, router) -> None:
         dials=routing.Dials(exclude_points=left_out),
     )  # fmt: skip
     routes = [payload for url, payload in fake.calls if url.endswith("route")]
-    assert routes and routes[0]["exclude_locations"] == [{"lon": -77.032, "lat": 38.9}]
+    # With no reachability asked of it, which an exclusion never needs (`_excludes_unwalked`).
+    point = {"minimum_reachability": 0, "lon": -77.032, "lat": 38.9}
+    assert routes and all(sent["exclude_locations"] == [point] for sent in routes)

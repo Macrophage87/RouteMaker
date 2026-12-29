@@ -86,7 +86,8 @@ CALL_BUDGET_S = 55
 # gunicorn's 100 (#1693). Our default, unmeasured.
 AFTER_PLAN_S = 15
 # How much later a plan's budget may start where a loop search went before it (`loop_miles`), so
-# that the longest one (50 s) still ends inside CALL_BUDGET_S. Our default.
+# that the longest one (50 s) still ends inside CALL_BUDGET_S, unless its last reads run into
+# `routing.ANSWER_READS_S`. Our default.
 LOOP_HEAD_START_S = 5
 MAX_REDIRECT_URIS = 5
 MAX_BODY_BYTES = 64 * 1024

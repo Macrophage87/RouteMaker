@@ -9,7 +9,7 @@ import type { LonLat } from "./geo.ts";
 import { rideModel, startState, type RideFix } from "./navigate.ts";
 import { onBoardLeg, STALE_MS, type OnBoardLeg } from "./onBoard.ts";
 import { onBoardStart, onBoardStep } from "./onBoardStep.ts";
-import { OFF_TRAIN_START, offRule, offTrainStep } from "./offTrain.ts";
+import { OFF_TRAIN_START, offStep } from "./offTrain.ts";
 import type { OnwardPart, OnwardState } from "./onward.ts";
 import { gettingOff, missedNow, onwardFrom, onwardStart, onwardStep } from "./onwardFollow.ts";
 import type { RideTrip } from "./rideTrip.ts";
@@ -232,7 +232,7 @@ test("a bus held short of the stop, or at it with its doors shut: nobody is off;
       for (let i = 1; i <= forS; i += 1) {
         s += 1;
         const here = fix([from[0] + ((to[0] - from[0]) * i) / forS, from[1] + ((to[1] - from[1]) * i) / forS], s, ms);
-        state = offTrainStep(state, here, true, offRule(bus, here, state));
+        state = offStep(bus, state, here, true);
         if (state.off) return s;
       }
     return null;
