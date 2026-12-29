@@ -525,8 +525,8 @@ if (mine(3)) {
   await p.waitFor("!document.querySelector('section.ride')", 5000);
   await sleep(500);
   const ended = await p.eval("!document.querySelector('section.ride') && document.activeElement === document.querySelector('.plan-map-bar .plan-bar-start')");
-  check("simulate ride on a computer: Enter on it asks nothing, tries a window of its own, and rides here where none opens, marked Simulated with Pause and Next step; ended, the focus is back on Simulate ride",
-    simulated && !sim.asked && sim.opened === 1 && sim.bar === "SimulatedPauseNext step" && ended, JSON.stringify({ simulated, sim, ended }));
+  check("simulate ride on a computer: Enter on it asks nothing, tries a window of its own, and rides here where none opens, marked Simulated with its clock, Pause and Next step; ended, the focus is back on Simulate ride",
+    simulated && !sim.asked && sim.opened === 1 && /^Simulated \d+:\d\d\s[AP]MPauseNext step$/.test(sim.bar) && ended, JSON.stringify({ simulated, sim, ended }));
   await p.eval("document.querySelector('.route-actions .share-menu-open[aria-expanded=false]')?.click(); true");
   await sleep(300);
   await p.eval("document.querySelector('.route-actions .share-choice-live').focus(); true");
