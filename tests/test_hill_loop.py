@@ -198,6 +198,43 @@ class TestSearch:
         monkeypatch.setattr(hill_loop, "retraced", lambda line: 5000.0)
         assert len(find(Plain(), HILLS, miles=9)) == 1
 
+    def test_a_loop_too_much_ridden_twice_is_replaced_by_the_next(self, monkeypatch) -> None:
+        real, rode = hill_loop.Finder.ridden, []
+
+        def ridden(self, order):
+            ride = real(self, order)
+            rode.append(1)
+            if ride and len(rode) in (2, 3):
+                ride.retrace_m = 0.5 * ride.metres
+            return ride
+
+        monkeypatch.setattr(hill_loop.Finder, "ridden", ridden)
+        find(Plain(), HILLS, miles=9)
+        assert len(rode) > 3
+
+    def test_a_ride_with_its_stress_unread_does_not_replace_one_with_it_read(self) -> None:
+        router = bike_loop.Router(routing.clock() + 30, Plain(), None)
+        finder = hill_loop.Finder(router, START, 5000.0, payload_of, HILLS[:1])
+        finder.learn(hill_loop.keys_of([0]))
+        line = [START, at(0, 100)]
+        read = hill_loop.Ride([line], 5000, 10, 0, stress={"4": 10_000.0})
+        unread = hill_loop.Ride([line], 5000, 10, 0)
+        rides = iter([read, unread, None])
+        finder.whole = lambda points: next(rides)
+        assert finder.ridden([0]) is read
+
+    def test_no_loop_is_ridden_whole_with_its_stress_unread(self, monkeypatch) -> None:
+        monkeypatch.setattr(hill_loop, "READ_LOOPS", 0)
+        real, unread = hill_loop.Finder.ridden, []
+
+        def ridden(self, order):
+            unread.extend(self.unread([order]))
+            return real(self, order)
+
+        monkeypatch.setattr(hill_loop.Finder, "ridden", ridden)
+        assert find(Plain(), HILLS, trace=lambda *a: {"4": 100.0})
+        assert unread == []
+
     def test_unread_stress_does_not_lose_the_loop(self) -> None:
         def broken(parts, graph, cap_s):
             raise routing.DeadlineExceeded("slow")
