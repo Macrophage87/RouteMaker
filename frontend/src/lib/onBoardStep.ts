@@ -99,6 +99,8 @@ function byFix(leg: OnBoardLeg, state: OnBoardState, fix: RideFix, now: number):
   const found = snap(line, fix.point, stop - BEHIND_M, edge, 15, Math.max(from, line.stopsM[state.at]));
   if (!found || found.offM > Math.max(OFF_LINE_M, 2 * accuracy)) return null;
   if (found.alongM >= edge - EDGE_M && found.offM > AT_STOP_M) return null;
+  // Nor is its near edge, for a fix farther back.
+  if (stop > BEHIND_M && found.alongM <= stop - BEHIND_M + EDGE_M && found.offM > AT_STOP_M) return null;
   let at = 0;
   let left = -1;
   const last = leg.stops.length - 1;
@@ -119,6 +121,14 @@ function byFix(leg: OnBoardLeg, state: OnBoardState, fix: RideFix, now: number):
   const moving = accuracy <= POOR_FIX_M && found.offM <= CLEAR_TRACK_M && (leg.ferry || (fix.speedMs ?? 0) > TRAIN_SPEED_MS);
   const boarded = onM > sideM && (at >= 1 || (onM > AT_STOP_M && (moving || haversineM(fix.point, leg.stops[0].point) > Math.max(BOARDED_M, accuracy))));
   return { at, left: Math.min(left, at), boarded, alongM: found.alongM, sure: accuracy <= AT_STOP_M };
+}
+
+/** Whether a good fix is on the ride's way well behind the last stop reached: not on it, however the timetable goes (said to be on board by mistake). */
+function behindLeg(leg: OnBoardLeg, state: OnBoardState, fix: RideFix): boolean {
+  if (!(fix.accuracyM <= POOR_FIX_M)) return false;
+  const line = lineOf(leg);
+  const found = snap(line, fix.point);
+  return !!found && found.offM <= OFF_LINE_M && found.alongM < line.stopsM[state.guessed ? state.guessed.at : state.at] - BEHIND_M;
 }
 
 /**
@@ -195,7 +205,7 @@ function plannedDeparture(leg: OnBoardLeg, since: number): number {
 
 /**
  * Into the station: on the platform after this much of the plan's time for it, which allows for the elevator. Rather soon than
- * late: a train too early has the rider look up a stop too soon, one too late carries them past.
+ * late: a train too early has the rider look up a stop too soon, one too late carries them past. Our default, unmeasured.
  */
 const ENTER_SHARE = 0.5;
 /** From one train to the platform of the next: as the plan has it (core.transit TRANSFER_S). */
@@ -247,10 +257,13 @@ export function onBoardStep(leg: OnBoardLeg, state: OnBoardState, now: number, f
   const leftAt = Math.min(state.boardedAt ?? now, was?.alongM !== undefined && was.fixAt !== undefined ? was.fixAt - secondsAt(leg, was.alongM) * 1000 : Infinity);
   const early = !!placed?.sure && fix!.accuracyM > POOR_FIX_M && state.boardedAt !== null && placed.at > state.at && leg.stops[placed.at].after_s * 1000 - (now - leftAt) > STALE_MS;
   if (placed && early) placed.sure = false;
+  const behind = fresh && !placed && behindLeg(leg, state, fix);
+  // Back at the boarding stop: waiting for it again.
+  if (behind && haversineM(fix.point, leg.stops[0].point) <= AT_STOP_M) return { state: { ...onBoardStart(now), fixAt, saidWay: state.saidWay }, said: [] };
   let estimated = false;
   // A fix off this ride altogether (off early, never boarded, on the other line that goes there too), a rough one by more
   // than it may be out by: the timetable says nothing of this rider.
-  if (fresh && !placed && fix.accuracyM <= ROUGH_FIX_M && offLeg(leg, fix.point, fix.accuracyM > POOR_FIX_M ? fix.accuracyM : 0)) next.awayAt = fixAt;
+  if (behind || (fresh && !placed && fix.accuracyM <= ROUGH_FIX_M && offLeg(leg, fix.point, fix.accuracyM > POOR_FIX_M ? fix.accuracyM : 0))) next.awayAt = fixAt;
   if (placed) {
     next.fixAt = fixAt;
     next.awayAt = null;
