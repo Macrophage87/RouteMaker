@@ -70,6 +70,13 @@ def detoured(trip: dict) -> bool:
     )
 
 
+@pytest.fixture(autouse=True)
+def asks_in_turn(settings):
+    """The router's calls one after another, so a test can count them; the asks made ahead
+    on the pool have a test of their own."""
+    settings.ROUTER_PARALLEL_CALLS = 1
+
+
 class Router:
     """The router (`answers`: called with each request, returns a trip or raises) and the
     reading of each route (`read`: called with the trip)."""
@@ -1134,3 +1141,35 @@ def test_a_lone_red_is_asked_before_the_orange_stretches_spend_the_asks(monkeypa
     _out, info = red_crossings.settle(trip, ctx, searched=False)
     assert router.asked[0]["exclude_locations"] == [red_crossings.exclusion(red)]
     assert len(router.asked) == red_crossings.MAX_ASKS and info["limited"] == "asks"
+
+
+@pytest.mark.parametrize("taken", [False, True])
+def test_the_asks_made_ahead_change_no_route_and_no_figure(monkeypatch, settings, taken):
+    """On the pool the asks that follow are made while one is read: the same route, the same
+    figures and the same exclusions as one after another, and every ask it read is one the
+    pass would have made."""
+    crossings = [event(m, cost_ft=3300.0 - m / 1000) for m in (10_000.0, 20_000.0, 30_000.0)]
+
+    def read(trip):
+        lats = {}
+        for leg in trip["legs"]:
+            for lon, lat in routing.decode_polyline6(leg["shape"]):
+                lats[round(lon, 4)] = max(lat, lats.get(round(lon, 4), 0.0))
+        left = [c for c in crossings if round(c.lon, 4) in lats]
+        if len(left) == len(crossings) or not taken:
+            return analysis("through", tiers="1" * 400, events=crossings)
+        return analysis("round", tiers="1" * 401, cost_s=4100.0, events=left)
+
+    def run(calls):
+        settings.ROUTER_PARALLEL_CALLS = calls
+        ctx = context()
+        trip = trip_of_line(THROUGH, 40.0, legs=2)
+        router = Router(monkeypatch, read, window_answer())
+        found, info = red_crossings.settle(trip, ctx, searched=False)
+        return found, info, ctx.red_excludes, router.asked
+
+    one = run(1)
+    ahead = run(3)
+    assert ahead[:3] == one[:3]
+    assert (one[1]["avoided"] > 0) == taken, one[1]
+    assert all(asked in ahead[3] for asked in one[3])

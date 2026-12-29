@@ -1725,6 +1725,7 @@ export const CATALOG: Readonly<Record<string, string>> = {
   "Finding the dock with room that adds least to the ride.": "ቦታ ያለውና ጉዞውን በትንሹ የሚያራዝም ጣቢያ እየተፈለገ ነው።",
   "Route line": "የመንገዱ መስመር",
   "Found a better route{extra}.": "የተሻለ መንገድ ተገኝቷል{extra}።",
+  "Couldn't finish looking for a calmer route. This is the first one found.": "የበለጠ ጸጥ ያለ መንገድ ፍለጋውን መጨረስ አልተቻለም። ይህ መጀመሪያ የተገኘው ነው።",
   "Found a calmer route{extra}.": "የበለጠ ጸጥ ያለ መንገድ ተገኝቷል{extra}።",
   "Found a quicker route{extra}.": "የበለጠ ፈጣን መንገድ ተገኝቷል{extra}።",
   "High contrast and Large text during a ride, below, can also be set on their own.": "በጉዞ ወቅት ከፍተኛ ንፅፅር እና ትልቅ ጽሑፍ፣ ከታች፣ ለየብቻም ሊቀናበሩ ይችላሉ።",

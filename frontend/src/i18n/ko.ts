@@ -1725,6 +1725,7 @@ export const CATALOG: Readonly<Record<string, string>> = {
   "Finding the dock with room that adds least to the ride.": "자리가 있고 라이딩을 가장 적게 늘리는 거치대를 찾는 중입니다.",
   "Route line": "경로 선",
   "Found a better route{extra}.": "더 나은 경로를 찾았습니다{extra}.",
+  "Couldn't finish looking for a calmer route. This is the first one found.": "더 한적한 경로 찾기를 끝내지 못했습니다. 처음 찾은 경로입니다.",
   "Found a calmer route{extra}.": "더 한적한 경로를 찾았습니다{extra}.",
   "Found a quicker route{extra}.": "더 빠른 경로를 찾았습니다{extra}.",
   "High contrast and Large text during a ride, below, can also be set on their own.": "라이딩 중 고대비와 큰 글자(아래)는 따로 설정할 수도 있습니다.",

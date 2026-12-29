@@ -471,7 +471,7 @@ export interface CalmSearch {
   direct_guard?: {
     kept_at: number | null;
     ratio: number;
-    routes: Record<string, number | string | null>[];
+    routes: Record<string, number | string | boolean | null>[];
     busy_run_m: number | null;
     lts4_run_m: number | null;
   } | null;
@@ -2100,6 +2100,21 @@ export function stopCalmerLater(token: string): void {
   const plan = laterPlans.get(token);
   laterPlans.delete(token);
   if (plan) cancelRoute(plan);
+}
+
+/** The steps of a plan, in order (core/plan_progress.py). */
+export type PlanStep = "route" | "compare" | "calm" | "crossings" | "answer";
+
+/** The step the plan `planId` is on (GET /api/route/progress/{plan_id}); null where the server does not say. */
+export async function requestPlanStep(planId: string, options: { fetchImpl?: FetchLike } = {}): Promise<PlanStep | null> {
+  const fetchImpl: FetchLike = options.fetchImpl ?? ((url, init) => fetch(url, init));
+  try {
+    const response = await fetchImpl(`/api/route/progress/${encodeURIComponent(planId)}`, { headers: { Accept: "application/json" } });
+    const body = response.ok ? ((await response.json()) as { step?: PlanStep | null }) : null;
+    return body?.step ?? null;
+  } catch {
+    return null;
+  }
 }
 
 /** What the server's later look for a calmer route has found (GET /api/route/calmer/{token}). */

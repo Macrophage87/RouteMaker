@@ -115,6 +115,7 @@ from . import (
     offline_places,
     parallel,
     plan_cancel,
+    plan_progress,
     presets,
     ratelimit,
     reach,
@@ -2033,8 +2034,11 @@ class CalmSearchOut(Schema):
             " only above Everyday's position on the slider), on a plan for ice `ice_m`,"
             " `snow_m`, `snow_path_m` and `very_steep_m` (its ice price and what of it is"
             " snow or steep descent), and `verdict`:"
-            " `shortest`, `kept`, `not_calmer`, `not_worth`, `steeper`, `unread` or"
-            " `off_sidewalk`), and the answered route's longest unbroken runs of LTS 3 or"
+            " `shortest`, `kept`, `not_calmer`, `not_worth`, `steeper`, `unread`,"
+            " `off_sidewalk`, or `skipped`: a longer route beat it whatever its junctions;"
+            " `junctions_read` false where they were not asked for, its `reds` null and its"
+            " `top_m` and `second_m` without them), and the answered route's longest"
+            " unbroken runs of LTS 3 or"
             " worse and of LTS 4 or worse (`busy_run_m`, `lts4_run_m`), which the planner says"
             " where a busier position was kept and a run is past a mile or a quarter mile."
             " A sidewalk and a footway beside a road are in no run. `middle`:"
@@ -5335,6 +5339,9 @@ def route(request, body: RouteIn, response: HttpResponse):
     # Server-Timing header on every answer, and one log line with no location in it.
     timings = timing.Timings(started=timing.now() - _waited_s(request))
     timings.mark("wait")
+    progress = plan_progress.begin(request)
+    if progress is not None:
+        timings.passed = progress.passed
     token = timing.start(timings)
     # A plan that names itself can be cancelled (core.plan_cancel): its router calls ask.
     watch = plan_cancel.watch_for(request)
@@ -5582,6 +5589,28 @@ class CancelIn(Schema):
 def route_cancel(request, body: CancelIn):
     plan_cancel.record(request, body.plan_id)
     return Status(204, None)
+
+
+class PlanProgressOut(Schema):
+    step: Literal["route", "compare", "calm", "crossings", "answer"] | None = Field(
+        description="The step the plan is on, in this order; null where it is not known."
+    )
+
+
+@api.get(
+    "/route/progress/{plan_id}",
+    response={200: PlanProgressOut, 429: ErrorOut, 500: ErrorOut},
+    summary="Which step a plan of this client's is on",
+    description=(
+        "For a plan sent with this `X-Plan-Id` from the same address, while it runs:"
+        " `route` (finding a route), `compare` (weighing other ways), `calm` (looking for calmer"
+        " streets), `crossings` (looking for easier crossings), `answer` (reading the route's"
+        " stress). It takes no routing slot."
+    ),
+)
+@decorate_view(ratelimit.rate_limited(ratelimit.PLAN_PROGRESS), errors_as_json)
+def route_progress(request, plan_id: str):
+    return {"step": plan_progress.read(request, plan_id)}
 
 
 class CalmerLaterOut(Schema):

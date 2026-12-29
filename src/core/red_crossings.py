@@ -88,7 +88,7 @@ import math
 from routemaker import intersections as model
 from routemaker.geo import Point, bearing_lonlat, haversine, haversine_lonlat
 
-from . import dedodge, novice_walks, refine, routing
+from . import dedodge, novice_walks, parallel, refine, routing
 
 logger = logging.getLogger(__name__)
 
@@ -119,7 +119,10 @@ STRETCH_M = 25_000.0
 # Our default, unmeasured.
 CUT_SLACK_M = 2_000.0
 # The `info` keys only the pass reads, taken out before it answers.
-INTERNAL = ("until", "max_asks", "asked_keys")
+INTERNAL = ("until", "max_asks", "asked_keys", "upcoming", "ahead")
+# How many of the asks that follow, should no way round be taken, are made on the pool while
+# one is read (`_ask_ahead`). Our default.
+ASKS_AHEAD = 2
 # How far before and after a red (metres along the route, within its leg) the stretch
 # asked again around it runs: the narrow one first, the wide one where it found no way
 # round. 2 km takes in a block or two of grid either side and the trail a crossing left
@@ -557,6 +560,100 @@ def _key(red) -> tuple:
     return (round(red.lon, 5), round(red.lat, 5))
 
 
+def _upcoming(trip, whole, ctx: refine.Context, tried, with_oranges: bool, stretches=()):
+    """Each ask the pass makes from here while no way round is taken, in its order: the
+    `stretches` left (step 3), then each crossing's windows (step 4), as (the leg's number,
+    its shape, the vertices, the request)."""
+    shapes: dict[int, list] = {}
+
+    def shape_of(number: int) -> list:
+        if number not in shapes:
+            shapes[number] = routing.decode_polyline6(trip["legs"][number].get("shape", ""))
+        return shapes[number]
+
+    def ask(number, bounds, crossings):
+        excludes = _excludes(kept_out(ctx.request, ctx), [exclusion(e) for e in crossings])
+        shape = shape_of(number)
+        return number, shape, bounds, window_request(ctx, shape, *bounds, excludes)
+
+    for number, crossings in stretches:
+        if len(shape_of(number)) >= 3:
+            yield ask(number, (0, len(shape_of(number)) - 1), crossings)
+    for red in queue(whole, with_oranges):
+        number = _leg_at(whole, red.m)
+        if _key(red) in tried or number >= len(trip["legs"]):
+            continue
+        seen = set()
+        for window_m in WINDOWS_M[:1] if near_end(whole, red) else WINDOWS_M:
+            bounds = stretch(shape_of(number), red, window_m)
+            if bounds is not None and bounds not in seen:
+                seen.add(bounds)
+                yield ask(number, bounds, [red])
+
+
+def _route_ahead(trip, number, shape, bounds, request, ctx: refine.Context, deadline) -> dict:
+    """On the pool: an ask's answer, and the trace of the leg it makes, which its reading
+    then finds in the plan's traces."""
+    answer = routing._call(ctx.variant, "route", request, deadline)
+    try:
+        sub = answer.get("trip") or {}
+        if len(sub.get("legs") or []) == 1:
+            made = splice_leg(
+                trip["legs"][number], shape, *bounds,
+                {**sub["legs"][0], "summary": sub["legs"][0].get("summary") or sub["summary"]},
+                routing.ELEVATION_INTERVAL_M,
+            )  # fmt: skip
+            if made is not None:
+                routing._trace(ctx.variant, ctx.costing, made["shape"], deadline, ctx.traces)
+    except Exception:  # noqa: BLE001 - its reading traces it, and says what failed
+        logger.debug("a way round's trace was not made ahead", exc_info=True)
+    return answer
+
+
+def _ask_ahead(trip, whole, ctx, tried, deadline, info, with_oranges, stretches=()) -> None:
+    """From here the asks that follow, should no way round be taken, are made on the pool
+    beside the reading of the one before (`_ask` reads each where it is the very request
+    asked). Those a way round taken made moot are dropped."""
+    for _asked, future in info.pop("ahead", ()):
+        future.cancel()
+    if not parallel.enabled():
+        return
+    info["ahead"] = []
+    info["upcoming"] = (
+        (request, (trip, number, shape, bounds, request, ctx, deadline))
+        for number, shape, bounds, request in _upcoming(
+            trip, whole, ctx, set(tried), with_oranges, stretches
+        )
+    )
+
+
+def _answered(ctx: refine.Context, request: dict, deadline, info: dict) -> dict:
+    """The router's answer to `request`: the one asked ahead where it is (`_ask_ahead`)."""
+    ahead = info.get("ahead")
+    if ahead is None:
+        return routing._call(ctx.variant, "route", request, deadline)
+    found = None
+    # This ask, and those after it the pass may still make.
+    more = min(ASKS_AHEAD, info.get("max_asks", MAX_ASKS) - info["asks"])
+    while True:
+        if found is None and any(asked == request for asked, _future in ahead):
+            while found is None:
+                asked, future = ahead.pop(0)
+                if asked == request:
+                    found = future
+                else:
+                    future.cancel()
+        if len(ahead) >= more + (found is None):
+            break
+        following = next(info["upcoming"], None)
+        if following is None:
+            break
+        ahead.append((following[0], parallel.submit(_route_ahead, *following[1])))
+    if found is None or found.cancelled():
+        return routing._call(ctx.variant, "route", request, deadline)
+    return routing.await_future(found)
+
+
 class _Out(Exception):
     """The pass's asks or time are spent."""
 
@@ -579,7 +676,7 @@ def _ask(ctx: refine.Context, request: dict, deadline, info: dict, keys=()) -> d
         raise _Out
     info["asks"] += 1
     try:
-        answer = routing._call(ctx.variant, "route", request, deadline)
+        answer = _answered(ctx, request, deadline, info)
     except routing.RouterRefused:
         info.setdefault("asked_keys", set()).update(keys)
         info["no_route"] += 1
@@ -851,9 +948,9 @@ def settle(
             # 3. Each stretch with two or more busy crossings clear of its ends and not asked
             # yet asked again with every one of them left out, the costliest first
             # (`by_cost`). Where it is not taken they are left to their own windows (4).
-            for number, crossings in (
-                by_cost(whole, len(trip["legs"]), tried) if with_oranges else ()
-            ):
+            stretches = by_cost(whole, len(trip["legs"]), tried) if with_oranges else []
+            _ask_ahead(trip, whole, ctx, tried, deadline, info, with_oranges, stretches)
+            for at, (number, crossings) in enumerate(stretches, 1):
                 shape = routing.decode_polyline6(trip["legs"][number].get("shape", ""))
                 if len(shape) < 3:
                     continue
@@ -871,6 +968,7 @@ def settle(
                 info["avoided"] += max(1, sum(1 for k in keys if k not in left))
                 trip, whole = new_trip, read
                 seen.update(_key(e) for e in queue(whole, oranges))
+                _ask_ahead(trip, whole, ctx, tried, deadline, info, True, stretches[at:])
             # Each crossing not yet asked by its own window, the worst first, those near an
             # end after the clear ones and by the narrow window only (`queue`); one with no
             # way round is dropped and the next tried.
@@ -902,6 +1000,7 @@ def settle(
                 went_round(ctx, [red])
                 trip, whole = new_trip, read
                 seen.update(_key(e) for e in queue(whole, oranges))
+                _ask_ahead(trip, whole, ctx, tried, deadline, info, with_oranges)
     except _Out:
         pass
     except (routing.DeadlineExceeded, routing.RouterUnavailable) as failure:
@@ -912,6 +1011,8 @@ def settle(
     except Exception:  # noqa: BLE001 - the route is answered as the rounds left it
         logger.warning("the red crossing pass failed", exc_info=True)
         info["limited"] = "error"
+    for _asked, future in info.get("ahead") or ():
+        future.cancel()
     undone = False
     if cut_from is not None:
         trip, whole, undone = _joined(trip, whole, cut_from, ctx, deadline, info, loop)

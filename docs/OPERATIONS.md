@@ -507,7 +507,9 @@ for a long ride - runs from when it reaches the api (Django's first middleware,
 the count, the slots, the router calls, the stress join and the answer are all
 inside it; only gunicorn's reading of the request comes before it. The router
 calls get all of it but the last 3 s (`ANSWER_RESERVE_S` in
-`core/routing.py`), and one call at most 35 s (45 s on a long ride). A request
+`core/routing.py`), and one call at most 35 s (45 s on a long ride). The answer's
+own reads of the segment table get at least 15 s once the search has ended (`ANSWER_READS_S`, our
+default, unmeasured), so a route found is answered up to 15 s past the budget rather than refused. A request
 whose `/route` has not answered by then is 503 with `Retry-After: 30`; on a
 long ride that 503 also carries `"code": "long_ride_timed_out"`, and the
 planner shows it at once rather than resending it after the Retry-After as it

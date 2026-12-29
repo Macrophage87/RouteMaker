@@ -14,7 +14,14 @@ import pytest
 from django.db import OperationalError, connection, transaction
 
 # The route tests' fixtures, by name.
-from test_route_api import good_body, post, router, segments, standard_router  # noqa: F401
+from test_route_api import (  # noqa: F401
+    clock,
+    good_body,
+    post,
+    router,
+    segments,
+    standard_router,
+)
 
 from core import routing
 
@@ -94,6 +101,7 @@ def test_a_plan_whose_segment_read_runs_past_its_budget_answers_503(
     # may run to the end of the whole budget.
     monkeypatch.setattr(routing, "PLAN_BUDGET_S", 4.5)
     monkeypatch.setattr(routing, "ROUTER_TIMEOUT_S", 1.0)
+    monkeypatch.setattr(routing, "ANSWER_READS_S", 2.0)
     real = routing.classify
     seen = []
 
@@ -136,3 +144,28 @@ def test_psycopgs_own_query_canceled_is_a_cancel() -> None:
 
     assert routing._canceled(QueryCanceled("canceling statement"))
     assert not routing._canceled(OperationalError("server closed the connection"))
+
+
+@pytest.mark.django_db
+@pytest.mark.usefixtures("weekday_clock")
+def test_a_search_that_used_the_whole_budget_still_answers_its_route(
+    client, segments, router, clock, monkeypatch
+) -> None:
+    """Union Station to the Inner Harbor on beta, 2026-12-29: the search ended with the budget,
+    the answer's first read had no time left, and the route found was a 503."""
+    router(standard_router())
+    real = routing.timing.mark
+
+    def late(name):
+        real(name)
+        if name == "choose":
+            clock.now += routing.PLAN_BUDGET_S
+
+    monkeypatch.setattr(routing.timing, "mark", late)
+    answered = post(client, good_body())
+    assert answered.status_code == 200
+    assert answered.json()["distance_m"] > 0
+
+
+def test_the_answers_own_time_stays_inside_the_longest_budget() -> None:
+    assert routing.PLAN_BUDGET_S + routing.ANSWER_READS_S < routing.LONGEST_PLAN_BUDGET_S

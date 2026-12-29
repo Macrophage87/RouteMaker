@@ -1725,6 +1725,7 @@ export const CATALOG: Readonly<Record<string, string>> = {
   "Finding the dock with room that adds least to the ride.": "正在查找有空位且对骑行增加最少的站点。",
   "Route line": "路线的线",
   "Found a better route{extra}.": "找到更好的路线{extra}。",
+  "Couldn't finish looking for a calmer route. This is the first one found.": "未能完成更安静路线的查找。这是最先找到的路线。",
   "Found a calmer route{extra}.": "找到更安静的路线{extra}。",
   "Found a quicker route{extra}.": "找到更快的路线{extra}。",
   "High contrast and Large text during a ride, below, can also be set on their own.": "骑行时的高对比度和大字（见下方）也可以单独设置。",
