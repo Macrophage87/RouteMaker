@@ -99,6 +99,16 @@ function packRank(place: Place, query: readonly string[], score: number): number
   return fit === "asked" || (fit === "equal" && !/^(street|food|shop|bike)$/.test(place.kind)) ? 2 : 5 - score;
 }
 
+/**
+ * The map does not say what a "place" is (a school, a gas station): one named just as a shop found is, a Safeway's gas
+ * station, is a branch of it, for the order here and the search box's own (geocode.ts nearestFirst).
+ */
+function asBranches(places: Place[]): void {
+  const name = (p: Place) => words(p.name).join(" ");
+  const shops = new Set(places.filter((p) => p.kind === "shop" || p.kind === "food").map(name));
+  for (const p of places) if (p.kind === "place" && shops.has(name(p))) Object.assign(p, { kind: "shop", osm_key: "shop", osm_value: "yes" });
+}
+
 /** The places in an opened pack named by `query`: its named places, and its streets at the stretch nearest `near`. */
 export function packMatches(graph: CorridorGraph & PackPlaces, query: readonly string[], near: LonLat | null): Found[] {
   const found: Found[] = [];
@@ -114,9 +124,11 @@ export function packMatches(graph: CorridorGraph & PackPlaces, query: readonly s
       const tag = KIND_TAG[kind];
       const osm = tag ? { osm_key: tag[0], osm_value: tag[1] } : {};
       const place: Place = { name: row[0], label: row[0], lon: point[0], lat: point[1], kind, ...osm };
-      found.push({ place, rank: packRank(place, query, score), distM: dist(point) });
+      found.push({ place, rank: score, distM: dist(point) });
     }
   }
+  asBranches(found.map((f) => f.place));
+  for (const f of found) f.rank = packRank(f.place, query, f.rank);
   const streets = streetEdges(graph);
   graph.names.forEach((name, index) => {
     const score = matchScore(query, name);
