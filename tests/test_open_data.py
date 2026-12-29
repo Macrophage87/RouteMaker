@@ -530,6 +530,46 @@ def test_the_export_end_to_end(segment_schemas, tmp_path: Path):
     assert len(sums) == 3
 
 
+@db
+def test_a_large_maps_roads_are_split_west_to_east(segment_schemas, tmp_path: Path, monkeypatch):
+    """GitHub takes less than 2 GiB a file: each road is in exactly one part, in its own zip."""
+    from core import open_data_export
+
+    live, _staging = segment_schemas
+    for way in range(1, 8):
+        _insert(live, way)
+        with connection.cursor() as cursor:
+            # Ways 1 to 7 from east to west, 3 and 4 starting at the same longitude.
+            cursor.execute(
+                f"UPDATE {live}.segment SET geometry = ST_Translate(geometry, %s, 0) "
+                "WHERE osm_way_id = %s",
+                [-0.1 * (3 if way == 4 else way), way],
+            )
+    monkeypatch.setattr(open_data_export, "ROADS_PER_FILE", 3)
+    result = open_data_export.export(tmp_path, "2026-11-05", None)
+    assert result.counts["roads"] == 7
+    folder = tmp_path / "routemaker-data-2026-11-05"
+    ways = []
+    for n in (1, 2, 3):
+        db = sqlite3.connect(folder / f"roads-{n}-of-3.gpkg")
+        ways.append([w for (w,) in db.execute("SELECT osm_way_id FROM roads")])
+        db.close()
+        rows = (folder / "csv" / f"roads-{n}-of-3.csv").read_text().splitlines()[2:]
+        assert [int(row.split(",")[0]) for row in rows] == ways[-1]
+    assert sorted(sum(ways, [])) == list(range(1, 8)) and all(ways)
+    assert min(ways[0]) > max(ways[1]) and min(ways[1]) > max(ways[2])  # west first
+    main = sqlite3.connect(folder / "routemaker-data.gpkg")
+    assert "roads" not in {n for (n,) in main.execute("SELECT table_name FROM gpkg_contents")}
+    main.close()
+    kinds = ["gpkg", "csv", "geojson"]
+    kinds += [f"roads-{n}-of-3-{kind}" for n in (1, 2, 3) for kind in ("gpkg", "csv")]
+    assert {z.name for z in result.zips} == {f"routemaker-data-2026-11-05-{k}.zip" for k in kinds}
+    with zipfile.ZipFile(tmp_path / "routemaker-data-2026-11-05-csv.zip") as archive:
+        assert not [name for name in archive.namelist() if "/roads" in name]
+    assert "`roads-1-of-3` to `roads-3-of-3`" in (folder / "README.md").read_text()
+    assert len((tmp_path / "routemaker-data-2026-11-05-SHA256SUMS").read_text().splitlines()) == 9
+
+
 def test_the_export_reads_only_the_map():
     """No ride, rider, account, location or log table is named in the export (the project's
     privacy rule: nothing identifying is published)."""

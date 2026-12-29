@@ -1,7 +1,8 @@
 """The same two files as the database gives, read from an open data download's GeoPackage.
 
-    from_export.py routemaker-data.gpkg META.json OUT_DIR
+    from_export.py routemaker-data.gpkg [roads-1-of-2.gpkg ...] META.json OUT_DIR
 
+A large map's roads are in files of their own: name every one after routemaker-data.gpkg.
 For running the simulation without the box: the download (docs/OPERATIONS.md, "The open data
 download") carries the roads and the rated crossings. Writes OUT_DIR/roads.csv and
 OUT_DIR/junctions.csv.
@@ -10,6 +11,7 @@ OUT_DIR/junctions.csv.
 from __future__ import annotations
 
 import csv
+import heapq
 import json
 import sqlite3
 import sys
@@ -40,24 +42,33 @@ def layer(con, name: str, select: str, box, order: str):
     )
 
 
-def main(gpkg: str, meta_path: str, out_dir: str) -> int:
+def main(*args: str) -> int:
     import shapely
 
+    *gpkgs, meta_path, out_dir = args
     meta = json.loads(Path(meta_path).read_text(encoding="utf-8"))
     out = Path(out_dir)
     out.mkdir(parents=True, exist_ok=True)
-    con = sqlite3.connect(f"file:{gpkg}?mode=ro", uri=True)
+    cons = [sqlite3.connect(f"file:{gpkg}?mode=ro", uri=True) for gpkg in gpkgs]
+    having = {
+        name: [c for c in cons if c.execute(f"PRAGMA table_info({name})").fetchone()]
+        for name in ("roads", "junctions")
+    }
+    if not all(having.values()):
+        raise SystemExit("no roads or no junctions in the files given: name every roads-*.gpkg")
     with (out / "roads.csv").open("w", newline="", encoding="utf-8") as f:
         w = csv.writer(f)
         w.writerow(sql.ROADS)
-        select = ", ".join(ROAD_SOURCE[c] for c in sql.ROADS)
-        for row in layer(con, "roads", select, meta["road_box"], "r.osm_way_id, r.ordinal"):
-            w.writerow([*row[:-1], wkb(row[-1]).hex()])
+        order = "r.osm_way_id, r.ordinal"
+        select = ", ".join([order, *(ROAD_SOURCE[c] for c in sql.ROADS)])
+        files = [layer(c, "roads", select, meta["road_box"], order) for c in having["roads"]]
+        for row in heapq.merge(*files, key=lambda row: row[:2]):
+            w.writerow([*row[2:-1], wkb(row[-1]).hex()])
     with (out / "junctions.csv").open("w", newline="", encoding="utf-8") as f:
         w = csv.writer(f)
         w.writerow(sql.JUNCTIONS)
         for row in layer(
-            con,
+            having["junctions"][0],
             "junctions",
             JUNCTION_SOURCE + ", r.geom",
             meta["junction_box"],
@@ -69,6 +80,8 @@ def main(gpkg: str, meta_path: str, out_dir: str) -> int:
 
 
 if __name__ == "__main__":
-    if len(sys.argv) != 4:
-        raise SystemExit("usage: from_export.py routemaker-data.gpkg META.json OUT_DIR")
+    if len(sys.argv) < 4:
+        raise SystemExit(
+            "usage: from_export.py routemaker-data.gpkg [ROADS.gpkg ...] META.json OUT_DIR"
+        )
     sys.exit(main(*sys.argv[1:]))

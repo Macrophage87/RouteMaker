@@ -420,11 +420,13 @@ def readme(
     layers: dict[str, tuple[tuple[tuple[str, str], ...], int]],
     comparison: dict | None = None,
     areas: Sequence[str] | None = None,
+    road_files: int = 1,
 ) -> str:
     """The README that travels with every file: what each layer and field is, the licence,
     the credits, and the sources linked rather than included. `areas` names the map's areas
     in words (the configured ones, `coverage.area_names`, when not given): the export holds
-    every live row, so the README says every area it covers."""
+    every live row, so the README says every area it covers. `road_files` is how many files
+    the roads are split into."""
     if areas is None:
         from . import coverage
 
@@ -441,7 +443,15 @@ def readme(
         "kilometres beside them where it helps.\n\n"
     )
     w("## Files\n\n")
-    w("- `routemaker-data.gpkg`: every layer in one GeoPackage (QGIS, ArcGIS Pro, GDAL).\n")
+    if road_files > 1:
+        w(
+            "- `routemaker-data.gpkg`: every layer but `roads` in one GeoPackage (QGIS, ArcGIS "
+            "Pro, GDAL).\n"
+            f"- `roads-1-of-{road_files}` to `roads-{road_files}-of-{road_files}`: the roads, from "
+            "west to east, each a GeoPackage and a CSV in a zip of its own.\n"
+        )
+    else:
+        w("- `routemaker-data.gpkg`: every layer in one GeoPackage (QGIS, ArcGIS Pro, GDAL).\n")
     w(
         "- `csv/<layer>.csv`: one CSV per layer, geometry as WKT in the `wkt` column. The "
         "first line is a licence comment starting with `#`: skip one line when importing.\n"
