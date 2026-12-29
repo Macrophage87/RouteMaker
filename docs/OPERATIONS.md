@@ -3478,10 +3478,10 @@ archive exists only inside a throwaway container. Every few months, and after a 
    age -d -i <your backup key file> "$f" | docker exec -i rm-restore-test sh -c 'cat > /tmp/d.dump'
    ```
 
-3. Restore it into a fresh database, all or nothing (as `restore-dump` does on the beta):
+3. Restore it into a fresh database, all or nothing. (On the beta, `restore-dump` makes the extensions first.)
 
    ```sh
-   docker exec rm-restore-test sh -c 'until pg_isready -U postgres -q; do sleep 1; done; createdb -U postgres -T template_postgis rmtest && pg_restore --list /tmp/d.dump | sed "/ SCHEMA - public /d" > /tmp/use && pg_restore -U postgres -d rmtest --no-owner --no-privileges --single-transaction --exit-on-error -L /tmp/use /tmp/d.dump && echo RESTORED'
+   docker exec rm-restore-test sh -c 'until pg_isready -U postgres -q; do sleep 1; done; createdb -U postgres -T template0 rmtest && pg_restore --list /tmp/d.dump | sed "/ SCHEMA - public /d" > /tmp/use && pg_restore -U postgres -d rmtest --no-owner --no-privileges --single-transaction --exit-on-error -L /tmp/use /tmp/d.dump && echo RESTORED'
    ```
 
 4. Count rows: accounts, saved routes, migrations. Non-zero, and close to the beta's:
