@@ -116,7 +116,7 @@ the left half of the traffic slider), hills (<code>use_hills</code>) and rough s
 each by its calm-mile cost, then excludes the busiest stretches and the worst crossings and asks again, up to 5 rounds
 (our default) {c("rm_routing")}. It runs on a trip in one piece up to 37 mi [60 km]; only Trailmaxxing at the top of
 the slider is searched leg by leg past 19 mi [30 km]. An ordinary plan has about 40 seconds in all, a long calm ride
-up to 90 (our defaults).</li>
+up to 90 (our defaults). At any setting, it also looks for a better turn just past a very high stress junction.</li>
 <li><strong>Much faster route.</strong> On Everyday, where junctions cost 5 minutes or more, a route that saves at
 least 5 minutes and 10% is taken instead. Any added steepness, at your Hills price, comes off the time saved. It may add up
 to a quarter mile [400 m] of LTS 3, but no LTS 4, Avoid or red junctions, and no less LTS 1 (our defaults, unmeasured).

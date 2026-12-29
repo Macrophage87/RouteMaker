@@ -1465,6 +1465,7 @@ def build_junctions(
                 marked_crossing=raw.marked_crossing,
                 path_crossing=raw.path_crossing,
                 approach=raw.approach,
+                leave=raw.leave,
                 links=tuple(road(a, a.way_id, [a]) for a in links),
                 located=node is not None,
                 continues=continues,
