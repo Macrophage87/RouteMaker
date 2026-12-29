@@ -236,14 +236,13 @@ import {
   DETOUR_SUMMARY,
   detourFindingSaid,
   detourLettered,
-  detourShowName,
-  detourShownSaid,
   findDetour as searchDetour,
   type DetourAsk,
   type DetourDeps,
   type DetourFound,
   type DetourKind,
 } from "./lib/detourSearch.ts";
+import { detourShowName, detourShownSaid } from "./lib/showOnMap.ts";
 import type { FoodPlace } from "./lib/food.ts";
 import type { NearestPlace } from "./lib/nearest.ts";
 import type { RepairPlace } from "./lib/repair.ts";

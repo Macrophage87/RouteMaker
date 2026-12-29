@@ -3074,4 +3074,6 @@ export const CATALOG: Readonly<Record<string, string>> = {
   "In a private back yard. Ask first.": "Nan yon lakou dèyè prive. Mande pèmisyon anvan.",
   "Inside a federal fence. No visitors.": "Andedan yon kloti federal. Pa gen vizitè.",
   "Using these times means you agree to Swiftly's terms.": "Lè ou itilize orè sa yo, ou dakò ak kondisyon Swiftly yo.",
+  "Intersection": "Kafou",
+  "Trail mile": "Mil sou chemen an",
 };

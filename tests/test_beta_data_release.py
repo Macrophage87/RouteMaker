@@ -181,11 +181,11 @@ def test_it_exports_makes_the_release_with_the_notes_and_uploads_the_five_files(
     assert box.run().returncode == 0 and "curl" not in box.calls()
 
 
-def test_a_split_maps_road_zips_go_out_too(box) -> None:
-    done = box.run(STUB_MORE_ZIPS="roads-1-of-2-gpkg roads-2-of-2-gpkg")
+def test_every_areas_zips_go_out(box) -> None:
+    done = box.run(STUB_MORE_ZIPS="area-1-gpkg area-2-gpkg")
     assert done.returncode == 0, done.stdout
     kept = {path.name for path in box.kept.iterdir()}
-    assert {f"routemaker-data-2026-12-22-roads-{n}-of-2-gpkg.zip" for n in (1, 2)} <= kept
+    assert {f"routemaker-data-2026-12-22-area-{n}-gpkg.zip" for n in (1, 2)} <= kept
 
 
 def test_the_rating_models_go_out_as_they_are_in_the_checkout_with_their_checksum(box) -> None:

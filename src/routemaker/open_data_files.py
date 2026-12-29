@@ -420,13 +420,13 @@ def readme(
     layers: dict[str, tuple[tuple[tuple[str, str], ...], int]],
     comparison: dict | None = None,
     areas: Sequence[str] | None = None,
-    road_files: int = 1,
+    metros: Sequence[tuple[str, str, int]] = (),
 ) -> str:
     """The README that travels with every file: what each layer and field is, the licence,
     the credits, and the sources linked rather than included. `areas` names the map's areas
     in words (the configured ones, `coverage.area_names`, when not given): the export holds
-    every live row, so the README says every area it covers. `road_files` is how many files
-    the roads are split into."""
+    every live row, so the README says every area it covers. `metros` is each metro area the
+    files are split by: its key in the file names, its name and its road pieces."""
     if areas is None:
         from . import coverage
 
@@ -443,27 +443,28 @@ def readme(
         "kilometres beside them where it helps.\n\n"
     )
     w("## Files\n\n")
-    if road_files > 1:
-        w(
-            "- `routemaker-data.gpkg`: every layer but `roads` in one GeoPackage (QGIS, ArcGIS "
-            "Pro, GDAL).\n"
-            f"- `roads-1-of-{road_files}` to `roads-{road_files}-of-{road_files}`: the roads, from "
-            "west to east, each a GeoPackage and a CSV in a zip of its own.\n"
-        )
-    else:
-        w("- `routemaker-data.gpkg`: every layer in one GeoPackage (QGIS, ArcGIS Pro, GDAL).\n")
     w(
-        f"- `csv/<layer>.csv`: one CSV per {'other ' if road_files > 1 else ''}layer, geometry as "
-        "WKT in the `wkt` column. The "
-        "first line is a licence comment starting with `#`: skip one line when importing.\n"
+        "One set for each metro area, whole counties with the country around it, as far as our "
+        "map reaches. Each road piece is in one area only, the one it starts in.\n\n"
+        "| Area | In the file names | Road pieces |\n|---|---|---|\n"
     )
+    for key, name, roads in metros:
+        w(f"| {name} | `{key}` | {roads:,} |\n")
     w(
-        "- `geojson/<layer>.geojson`: every layer but `roads`, which is too large to be "
-        "useful as GeoJSON (use the GeoPackage or the CSV).\n\n"
+        "\n- `-gpkg.zip`: every layer in one GeoPackage (QGIS, ArcGIS Pro, GDAL).\n"
+        "- `-csv.zip`: one CSV per layer, geometry as WKT in the `wkt` column. The first line is "
+        "a licence comment starting with `#`: skip one line when importing.\n"
+        "- `-geojson.zip`: every layer but `roads`, which is too large to be useful as GeoJSON "
+        "(use the GeoPackage or the CSV).\n\n"
+        "A rating or a trail that crosses into another area is in both, each with its own part "
+        "and that part's miles.\n\n"
     )
     w("## Layers\n\n")
     for name, (fields, count) in layers.items():
-        w(f"### {name} ({count:,} features)\n\n{open_data.LAYER_DESCRIPTIONS[name]}\n\n")
+        w(
+            f"### {name} ({count:,} features in all areas)\n\n"
+            f"{open_data.LAYER_DESCRIPTIONS[name]}\n\n"
+        )
         w("| Field | Meaning |\n|---|---|\n")
         for field_name, _ in fields:
             w(f"| `{field_name}` | {open_data.FIELD_NOTES[field_name]} |\n")

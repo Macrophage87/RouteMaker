@@ -3074,4 +3074,6 @@ export const CATALOG: Readonly<Record<string, string>> = {
   "In a private back yard. Ask first.": "ኣብ ናይ ውልቀ ድሕሪት ቀጽሪ እዩ። ቅድም ፍቓድ ሕተቱ።",
   "Inside a federal fence. No visitors.": "ኣብ ውሽጢ ፌደራላዊ ሓጹር እዩ። በጻሒ ኣይፍቀድን።",
   "Using these times means you agree to Swiftly's terms.": "ነዞም ግዝያት ምጥቃም ማለት ብውዕላት Swiftly ተሰማሚዕኩም ማለት እዩ።",
+  "Intersection": "መራኸቢ",
+  "Trail mile": "ማይል መንገዲ እግሪ",
 };

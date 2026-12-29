@@ -46,7 +46,7 @@ from pathlib import Path
 from xml.sax.saxutils import escape
 
 SERVER_NAME = "routemaker"
-SERVER_VERSION = "0.54.0"
+SERVER_VERSION = "0.55.0"
 PROTOCOL_VERSIONS = ("2025-06-18", "2025-03-26", "2024-11-05")
 
 METRES_PER_MILE = 1609.344
@@ -6981,7 +6981,8 @@ TOOLS = [
             "Search RouteMaker's place search (DC, Maryland, Delaware, Virginia, West Virginia,"
             " most of Pennsylvania, South Jersey and Southwest Florida, where the site serves them)"
             " for a place,"
-            " address or street;"
+            " address or street, or a kind of place ('pharmacy', 'coffee in Bethesda'; nearest"
+            " first, with near or a place named);"
             " returns up to five matches with [lon, lat]. Give near (a point of the route) to"
             " search around it: a road name such as 'Moore Road' exists in several counties."
             " Each match's go_link opens Go with it as the destination, from where the rider is:"

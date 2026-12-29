@@ -24,7 +24,7 @@ from django.test import override_settings
 from test_ratelimit import in_one_window
 from test_route_api import hold_slots
 
-from core import geocode, ratelimit
+from core import geocode, place_kinds, ratelimit
 
 db = pytest.mark.django_db(transaction=True)
 
@@ -33,6 +33,8 @@ REVERSE = "/api/reverse"
 # `way_in` since the 2026-11-08 hunt (G1): the way in an area result was moved to, else null.
 PLACE_KEYS = {"name", "label", "lon", "lat", "kind", "osm_type", "osm_id", "osm_key", "osm_value"}
 PLACE_KEYS |= {"way_in"}
+# `of_kind`: one of the nearest of the kind of place asked for ("coffee").
+PLACE_KEYS |= {"of_kind"}
 
 INSIDE = (-77.0502, 38.8893)  # the Lincoln Memorial
 OUTSIDE = (-80.0, 40.44)  # Pittsburgh
@@ -218,7 +220,7 @@ class TestSearch:
         """A bias point carries the zoom and scale that make nearby places
         rank first (Photon's own defaults barely prefer them)."""
         fake = photon(answer())
-        get(client, SEARCH, q="coffee", lat=str(INSIDE[1]), lon=str(INSIDE[0]))
+        get(client, SEARCH, q="Purcellville", lat=str(INSIDE[1]), lon=str(INSIDE[0]))
         ((_path, params),) = fake.calls
         assert (params["lat"], params["lon"]) == pytest.approx((INSIDE[1], INSIDE[0]))
         assert params["zoom"] == geocode.BIAS_ZOOM == 14
@@ -235,11 +237,11 @@ class TestSearch:
         )
         fake = photon(answer(near, far))
         body = get(client, SEARCH, q="Bike  Shop", lat="38.9", lon="-77.0").json()
-        ((path, params),) = fake.calls
+        path, params = fake.calls[0]
         assert path == "/reverse"
-        assert params["osm_tag"] == ("shop:bicycle",)
+        assert params["include"] == "osm.shop.bicycle"
         assert (params["lat"], params["lon"]) == (38.9, -77.0)
-        assert params["radius"] == geocode.TAG_SEARCH_RADIUS_KM
+        assert params["radius"] == geocode.KIND_RADIUS_KM == 60
         assert [r["name"] for r in body["results"]] == ["Near Cycles", "Far Bikes"]
 
     @pytest.mark.parametrize(
@@ -264,15 +266,16 @@ class TestSearch:
         )
         fake = photon(answer(shop))
         body = get(client, SEARCH, q=q, lat="38.9", lon="-77.0").json()
-        ((path, params),) = fake.calls
-        assert path == "/reverse" and params["osm_tag"] == geocode.GROCERY_TAGS
+        path, params = fake.calls[0]
+        assert path == "/reverse"
+        assert params["include"] == "osm.shop.supermarket,osm.shop.grocery,osm.shop.greengrocer"
         assert [r["name"] for r in body["results"]] == ["Market"]
 
     def test_bike_shop_without_a_bias_is_an_ordinary_search(self, client, photon) -> None:
         fake = photon(answer())
         get(client, SEARCH, q="bike shop")
         ((path, params),) = fake.calls
-        assert path == "/api" and "osm_tag" not in params
+        assert path == "/api" and "include" not in params
 
     def test_a_shop_name_with_bike_in_it_is_searched_by_name(self, client, photon) -> None:
         fake = photon(answer())
@@ -456,7 +459,7 @@ class TestSearch:
             # The town is in the biased answer already.
             ("Laurel, MD", ["Laurel", "Laurel Mall"]),
             # Nothing is named with what was typed: no sign of a town crowded out.
-            ("coffee", ["Compass", "Laurel Mall"]),
+            ("roastery", ["Compass", "Laurel Mall"]),
             # A street typed in part: its longer name is what was asked for.
             ("Wisconsin Ave", ["Wisconsin Avenue Northwest"]),
         ],
@@ -593,7 +596,7 @@ class TestSearch:
     @pytest.mark.parametrize(
         ("q", "names"),
         [
-            ("coffee", ["Compass Coffee", "Coffee Nature", "Coffee"]),
+            ("roastery", ["Compass Coffee", "Roastery Nature", "Roastery"]),
             ("Main Street", ["Main Street", "Main Street Pizza"]),
             ("Compass Coffee", ["Compass Coffee", "Compass Rose"]),
         ],
@@ -610,16 +613,16 @@ class TestSearch:
                 osm_key="amenity",
                 osm_value="cafe",
             ),
-            "Coffee Nature": feature(
+            "Roastery Nature": feature(
                 -77.02,
                 38.92,
-                name="Coffee Nature",
+                name="Roastery Nature",
                 type="house",
                 osm_key="amenity",
                 osm_value="cafe",
             ),
-            "Coffee": feature(
-                -76.6, 39.3, name="Coffee", type="house", osm_key="amenity", osm_value="cafe"
+            "Roastery": feature(
+                -76.6, 39.3, name="Roastery", type="house", osm_key="amenity", osm_value="cafe"
             ),
             "Main Street": feature(
                 -77.3, 38.85, name="Main Street", type="street", osm_key="highway"
@@ -1291,28 +1294,227 @@ class TestReverse:
         assert fake.calls == [] and fake_router.calls == []
 
 
-@pytest.mark.parametrize(
-    ("typed", "phrase"),
-    [
-        ("Grocery  near me", "grocery"),
-        ("bike shop nearby", "bike shop"),
-        ("supermarket near by", "supermarket"),
-        ("grocery store close to me", "grocery store"),
-        ("supermercado cerca de mí", "supermercado"),
-        ("supermercados cerca", "supermercados"),
-        # Alone, or not at the end, the words are kept.
-        ("near me", "near me"),
-        ("nearby bakery", "nearby bakery"),
-    ],
-)
-def test_tag_phrase_drops_a_trailing_near_me(typed, phrase) -> None:
-    assert geocode.tag_phrase(typed) == phrase
+def cafe(name: str, lon: float, lat: float = 38.9, **properties) -> dict:
+    return feature(
+        lon, lat, name=name, type="house", osm_key="amenity", osm_value="cafe", **properties
+    )
 
 
-def test_tag_searches_take_the_grocery_words_the_eat_sheet_takes() -> None:
-    """Where to? and the Eat sheet agree (frontend/src/lib/grocery.ts GROCERY_WORDS)."""
-    for word in ("grocery", "groceries", "supermarket", "supermercado", "supermercados"):
-        assert geocode.TAG_SEARCHES[word] == geocode.GROCERY_TAGS
+BETHESDA = feature(-77.094, 38.984, name="Bethesda", type="city", osm_key="place", osm_value="town")
+
+
+class TestAKindOfPlace:
+    """The owner, 2026-12-29: "Basically people often want categories not specific names." """
+
+    @pytest.fixture
+    def kinds(self, monkeypatch):
+        """Photon answering /reverse with `near` and /api by the words asked: {words: features}."""
+
+        def install(near, **named) -> list[tuple[str, dict]]:
+            calls = []
+
+            def ask(path: str, params: dict) -> dict:
+                calls.append((path, dict(params)))
+                if path == "/reverse":
+                    reply = near
+                else:
+                    reply = named.get(params["q"].replace(" ", "_"), [])
+                if isinstance(reply, Exception):
+                    raise reply
+                return answer(*reply[: params["limit"]])
+
+            monkeypatch.setattr(geocode, "_get", ask)
+            return calls
+
+        return install
+
+    def ask(self, q, limit=6, at=(38.9, -77.0)) -> list[tuple[str, bool]]:
+        lat, lon = at or (None, None)
+        rows = geocode.search(q, lat=lat, lon=lon, limit=limit, lang="en")
+        return [(row["name"], row.get("of_kind", False)) for row in rows]
+
+    def test_the_five_nearest_lead_then_the_names_each_place_once(self, kinds) -> None:
+        near = [cafe(f"Cafe {i}", -77.0 - i / 100) for i in range(1, 8)]
+        kinds(near, coffee=[cafe("Cafe 2", -77.02), cafe("Coffee Republic", -77.3)])
+        assert self.ask("Coffee near me") == [
+            *((f"Cafe {i}", True) for i in range(1, 6)),
+            ("Coffee Republic", False),
+        ]
+        # Detour and the Grocery chip ask for ten and measure them by bike: all of the kind.
+        assert self.ask("coffee", limit=10)[:7] == [(f"Cafe {i}", True) for i in range(1, 8)]
+
+    def test_fewer_of_the_kind_leave_room_for_names(self, kinds) -> None:
+        kinds(
+            [cafe("Only", -77.01)], coffee=[cafe(f"Coffee {i}", -77.2 - i / 10) for i in range(9)]
+        )
+        assert self.ask("coffee")[:2] == [("Only", True), ("Coffee 0", False)]
+        assert len(self.ask("coffee")) == 6
+
+    @pytest.mark.parametrize("q", ["Park Road", "College Park", "Coffee, VA"])
+    def test_a_name_with_a_kind_in_it_is_searched_as_ever(self, kinds, q) -> None:
+        calls = kinds([])
+        self.ask(q)
+        assert {path for path, _ in calls} == {"/api"}
+        assert calls[0][1]["q"] == geocode.expand_abbreviations(q)
+
+    def test_a_kind_photon_will_not_answer_falls_back_to_names(self, kinds) -> None:
+        kinds(geocode.Unavailable("no"), pharmacy=[LINCOLN])
+        assert self.ask("pharmacy") == [("Lincoln Memorial", False)]
+
+    def test_the_kind_stands_when_the_name_search_fails(self, kinds) -> None:
+        kinds([cafe("Near", -77.01)], coffee=geocode.Unavailable("no"))
+        assert self.ask("coffee") == [("Near", True)]
+
+    def test_neither_answering_is_unavailable(self, kinds) -> None:
+        kinds(geocode.Unavailable("no"), pharmacy=geocode.Unavailable("no"))
+        with pytest.raises(geocode.Unavailable):
+            self.ask("pharmacy")
+
+    @pytest.mark.parametrize(
+        "q", ["restrooms near me", "restroom in Bethesda", "bathroom in nowhere"]
+    )
+    @pytest.mark.parametrize("at", [(38.9, -77.0), None])
+    def test_restrooms_are_our_own_or_none(self, kinds, q, at) -> None:
+        """One that our file leaves out may be on private land, however Photon has it."""
+        private = [
+            feature(-77.09, 38.98, name="Restroom", osm_key=key, osm_value=value)
+            for key, value in (("amenity", "toilets"), ("building", "yes"))
+        ]
+        names = {q.replace(" ", "_"): private, "restrooms": private, "bathroom": private}
+        calls = kinds(private, bethesda=[BETHESDA], **names)
+        rows = geocode.search(q, lat=at and at[0], lon=at and at[1], limit=6, lang="en")
+        found = "Bethesda" in q or (at is not None and "me" in q)
+        assert [row["of_kind"] for row in rows] == [True] * (5 if found else 0)
+        assert not {(-77.09, 38.98)} & {(row["lon"], row["lat"]) for row in rows}
+        assert {params["q"] for _, params in calls} <= {"bethesda", "nowhere"}
+
+    def test_two_unnamed_restrooms_are_two_unless_at_the_same_spot(
+        self, kinds, monkeypatch, tmp_path
+    ) -> None:
+        kinds([])
+        points = [
+            {"id": f"n{i}", "x": -77.0, "y": 38.9 + north / 111_200, "t": 1}
+            for i, north in enumerate((0, 10, 100), 1)
+        ]
+        (tmp_path / "own.json").write_text(json.dumps({"points": points}))
+        monkeypatch.setattr(place_kinds, "OWN_PATH", tmp_path / "own.json")
+        place_kinds.own_places.cache_clear()
+        try:
+            rows = geocode.search("restroom", lat=38.9, lon=-77.0, limit=6, lang="en")
+        finally:
+            place_kinds.own_places.cache_clear()
+        assert [row["osm_id"] for row in rows] == [1, 3]
+
+    def test_photons_twin_of_a_place_of_the_kind_is_one_row(self, kinds) -> None:
+        kinds([cafe("Twin", -77.01), cafe("Twin", -77.011), cafe("Twin", -77.05)])
+        assert self.ask("coffee") == [("Twin", True), ("Twin", True)]
+
+    def test_a_park_moved_to_its_way_in_takes_its_place_by_that_distance(self, kinds) -> None:
+        def park(name: str, lon: float, **more) -> dict:
+            more = {"osm_key": "leisure", "osm_value": "park", **more}
+            return feature(lon, 38.9, name=name, osm_type="W", osm_id=1, **more)
+
+        gate = park("Big Park Gate", -77.06, osm_key="barrier", osm_value="gate")
+        big = park("Big Park", -77.01, extent=[-77.07, 38.95, -76.95, 38.85])
+        kinds([big, park("Small Park", -77.03), gate])
+        assert [name for name, _ in self.ask("park")][:2] == ["Small Park", "Big Park"]
+
+    def test_a_plain_kind_asks_photon_twice(self, kinds) -> None:
+        """The names under a kind need no second ask for a town or a station."""
+        shares = [cafe("Ice House", -77.02)]
+        calls = kinds([cafe("Scoops", -77.01)], ice_cream=shares, metro_station=shares)
+        for q in ("ice cream", "metro station"):
+            calls.clear()
+            self.ask(q)
+            assert [path for path, _ in calls] == ["/reverse", "/api"]
+
+    @pytest.mark.parametrize("at", [(38.9, -77.0), None])
+    def test_a_kind_in_a_place_is_nearest_that_place(self, kinds, at) -> None:
+        calls = kinds([cafe("Quartermaine", -77.095, 38.985)], bethesda=[BETHESDA])
+        assert self.ask("coffee in Bethesda", at=at)[0] == ("Quartermaine", True)
+        (asked,) = [params for path, params in calls if path == "/reverse"]
+        assert (asked["lat"], asked["lon"]) == (38.984, -77.094)
+
+    def spot(self, kinds, place: str, *rows, at=(38.9, -77.0)) -> tuple[float, float] | None:
+        """Where "coffee near <place>" looks, with Photon answering `rows` for the place."""
+        calls = kinds([cafe("Near", -77.01)], **{place.replace(" ", "_"): list(rows)})
+        self.ask(f"coffee near {place}", at=at)
+        asked = [params for path, params in calls if path == "/reverse"]
+        return (asked[0]["lon"], asked[0]["lat"]) if asked else None
+
+    @pytest.mark.parametrize(
+        ("place", "name", "tag", "lon"),
+        [
+            ("zoo", "The Maryland Zoo in Baltimore", ("tourism", "zoo"), -77.0),
+            ("the falls", "The Falls", ("place", "neighbourhood"), -76.5),
+            ("town", "Town of Chevy Chase", ("place", "village"), -77.0),
+            ("home", "Home", ("place", "hamlet"), -77.0),
+            ("work", "Work", ("amenity", "bar"), -77.0),
+            ("the library", "Library", ("building", "yes"), -77.0),
+            ("nowhere", "Bethesda", ("place", "town"), -77.0),
+            # A state is no place to be near, though Photon knows it.
+            ("virginia", "Virginia", ("place", "state"), -77.0),
+            ("md", "MD", ("place", "state"), -77.0),
+        ],
+    )
+    def test_words_that_only_describe_a_place_are_a_name_search(
+        self, kinds, place, name, tag, lon
+    ) -> None:
+        row = feature(lon, 38.9, name=name, osm_key=tag[0], osm_value=tag[1])
+        assert self.spot(kinds, place, row) is None
+
+    @pytest.mark.parametrize(
+        ("place", "name", "tag"),
+        [
+            ("bethesda", "Bethesda", ("place", "town")),
+            ("bethesda md", "Bethesda", ("place", "town")),
+            ("the pentagon", "The Pentagon", ("office", "government")),
+            ("city hall", "Old City Hall", ("building", "yes")),
+            ("takoma metro", "Takoma", ("railway", "station")),
+            ("union station washington", "Union Station", ("railway", "station")),
+        ],
+    )
+    def test_a_place_so_named_is_where_to_look(self, kinds, place, name, tag) -> None:
+        row = feature(-77.05, 38.95, name=name, city="Washington", osm_key=tag[0], osm_value=tag[1])
+        assert self.spot(kinds, place, row) == (-77.05, 38.95)
+
+    def test_the_town_leads_then_the_nearest_so_named(self, kinds) -> None:
+        def named(lon: float, name="Laurel", key="shop", value="books") -> dict:
+            return feature(lon, 38.9, name=name, osm_key=key, osm_value=value)
+
+        shops = [named(-77.3), named(-77.1)]
+        assert self.spot(kinds, "laurel", *shops) == (-77.1, 38.9)
+        assert self.spot(kinds, "laurel", *shops, named(-76.8, key="place")) == (-76.8, 38.9)
+
+    def test_dc_is_washington(self, kinds) -> None:
+        washington = feature(-77.0365, 38.895, name="Washington", osm_key="place", osm_value="city")
+        calls = kinds([cafe("Near", -77.04)], **{"washington,_dc": [washington]})
+        assert self.ask("coffee in DC", at=(39.2, -76.6))[0] == ("Near", True)
+        (asked,) = [params for path, params in calls if path == "/reverse"]
+        assert (asked["lon"], asked["lat"]) == (-77.0365, 38.895)
+
+    def test_names_stand_when_the_place_cannot_be_looked_up(self, kinds) -> None:
+        down = geocode.Unavailable("no")
+        kinds([], coffee_in_Bethesda=[cafe("Coffee Bethesda", -77.09)], bethesda=down)
+        assert self.ask("coffee in Bethesda") == [("Coffee Bethesda", False)]
+        for q in ("coffee in Bethesda", "restroom in Bethesda"):
+            kinds([], bethesda=down)
+            with pytest.raises(geocode.Unavailable):
+                self.ask(q)
+
+    def test_a_real_name_with_in_or_by_is_that_place(self, kinds) -> None:
+        museum = feature(
+            -77.6, 38.75, name="Museum in the Community", osm_key="tourism", osm_value="gallery"
+        )
+        calls = kinds([], Museum_in_the_Community=[museum])
+        assert self.ask("Museum in the Community") == [("Museum in the Community", False)]
+        assert len(calls) == 1
+
+    @db
+    def test_the_answer_says_which_rows_are_of_the_kind(self, client, kinds) -> None:
+        kinds([cafe("Near", -77.01)], coffee=[LINCOLN])
+        body = get(client, SEARCH, q="coffee", lat="38.9", lon="-77.0").json()
+        assert [row["of_kind"] for row in body["results"]] == [True, False]
 
 
 class TestEdgeName:
@@ -1820,8 +2022,8 @@ class TestTransport:
         location_bias_scale with a point, none of them without."""
         url, seen = photon_server(200, json.dumps(answer()).encode())
         with override_settings(PHOTON_URL=url):
-            geocode.search("coffee", lat=38.9, lon=-77.03, limit=5, lang="en")
-            geocode.search("coffee", limit=5, lang="en")
+            geocode.search("Purcellville", lat=38.9, lon=-77.03, limit=5, lang="en")
+            geocode.search("Purcellville", limit=5, lang="en")
         biased, plain = (dict(urllib.parse.parse_qsl(urllib.parse.urlsplit(p).query)) for p in seen)
         assert {k: biased[k] for k in ("lat", "lon", "zoom", "location_bias_scale")} == {
             "lat": "38.9",
@@ -1831,15 +2033,22 @@ class TestTransport:
         }
         assert not {"lat", "lon", "zoom", "location_bias_scale"} & set(plain)
 
-    def test_a_grocery_search_asks_for_each_grocery_tag(self, photon_server) -> None:
-        """The 2026-10-29 review: small grocers and greengrocers, not only supermarkets,
-        each its own osm_tag (Photon lists a place that matches any of them)."""
+    def test_a_kind_is_asked_for_by_its_tags_and_nothing_typed(self, photon_server) -> None:
+        """The 2026-10-29 review: small grocers and greengrocers, not only supermarkets. Photon's
+        `include` lists a place in any of its comma-separated categories."""
         url, seen = photon_server(200, json.dumps(answer()).encode())
         with override_settings(PHOTON_URL=url):
             geocode.search("grocery near me", lat=38.9, lon=-77.03, limit=5, lang="en")
-        (path,) = seen
-        query = urllib.parse.parse_qs(urllib.parse.urlsplit(path).query)
-        assert query["osm_tag"] == ["shop:supermarket", "shop:grocery", "shop:greengrocer"]
+        parsed = urllib.parse.urlsplit(seen[0])
+        assert parsed.path == "/reverse"
+        assert dict(urllib.parse.parse_qsl(parsed.query)) == {
+            "lat": "38.9",
+            "lon": "-77.03",
+            "include": "osm.shop.supermarket,osm.shop.grocery,osm.shop.greengrocer",
+            "radius": "60",
+            "limit": "9",
+            "lang": "en",
+        }
 
     @pytest.mark.parametrize(
         ("status", "body"),

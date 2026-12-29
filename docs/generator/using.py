@@ -82,9 +82,11 @@ the lines on the map and press <strong>Start ride</strong> {c("rm_screens")}.</p
 <ul>
 <li><strong>Where to?</strong> starts finding the route while you are still looking at the top result.
 Tapping the empty box lists your Home, Work and first 3 favorites (our default, not measured), then the places
-you picked recently. Results come nearest the
-route's start first (a place whose name matches your words before the rest), each with its area and how far it is in a
-straight line: "Dupont Circle, Washington · 0.3 mi (0.5 km)". An address keeps the order the search gives it. Your Home, Work and favorites come before the places found when your
+you picked recently. The best match comes first, or
+the nearest branch of a business, then the others nearest the route's start (those whose names match your words before the rest), each with its area and how far it is in a
+straight line: "Dupont Circle, Washington · 0.3 mi (0.5 km)". A kind of place, such as "coffee", "nearest pharmacy",
+"baño" or "library in Bethesda", lists the five nearest first, then places with that name (for
+restrooms, water and repair, only those on RouteMaker's map). "14th and U" finds where two streets cross, "C&amp;O mile 14" a mile on a trail, and "Capital Crescent Trail at Bethesda" the trail's nearest point to a town. An address keeps the order the search gives it. Your Home, Work and favorites come before the places found when your
 words name them; the start of a name ("Joe" for Joe's Bikes) is enough. Said into the microphone, "home", "work" or a
 favorite's whole name routes there at once. They are never added to your recent places.</li>
 <li><strong>Say where to:</strong> tap the microphone in Where to? and say a place to search for it. In English
@@ -267,7 +269,7 @@ read from the map already on your phone, so nothing is sent.</li>
 <strong>Repair</strong> (repair stands and bike shops) and <strong>Campsite</strong>, each listing the three nearest by bike, and a
 <strong>Search</strong> box for anything else. What you type there, at least 3 letters, is matched against the
 Eat sheet's places to eat by cuisine or name ("pizza", "coffee"), and is also sent to the place search, as Where to? does,
-for any name, shop or address ("grocery", "bike shop"), with your position rounded to 0.01 degree, a grid about
+for any kind of place, name or address ("pharmacy", "bike shop"), with your position rounded to 0.01 degree, a grid about
 0.6 mile [1 km] across (our default) {c("rm_place_privacy")}. The matches from both are measured by bike
 together and the three nearest are listed. A word for one of the
 buttons ("bathroom", "pump", "lunch") does that button's search instead. <strong>Campsite</strong> leaves out
@@ -697,7 +699,7 @@ a screen reader hears in words.</li>
 <strong>Search</strong> box for anything else. Beside the five, <strong>Go round</strong> does what the Go round button at the top
 does, for when you pressed Detour at a closure's sign. What you type there, at least 3 letters, is matched against the
 Eat sheet's places to eat by cuisine or name ("pizza", "coffee"), and is also sent to the place search, as Where to? does,
-for any name, shop or address ("grocery", "bike shop"), with your position rounded to a grid about 0.6 mile [1 km]
+for any kind of place, name or address ("pharmacy", "bike shop"), with your position rounded to a grid about 0.6 mile [1 km]
 across. The matches from both are measured by bike together and the three nearest are listed. A word for one of the
 buttons ("bathroom", "pump", "lunch") does that button's search instead. <strong>Campsite</strong> leaves out
 groups-only sites. One that needs booking or a permit, or is closed for the season, counts as 10 miles [16 km] farther (our

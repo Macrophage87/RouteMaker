@@ -151,13 +151,3 @@ test("privacy-2: a route's own name and its GPX file name a point at Home as Sta
   assert.match(app, /return routeTitle\(fileNamed\(first\), fileNamed\(last\), routedLoop\);/);
   assert.doesNotMatch(app, /defaultRouteName\(routedPoints\[0\] && namer\.name/);
 });
-
-test("Where to?'s found count and its Nothing found line count Home, Work and favorites matched by name", () => {
-  // The release review: with only Home matching, the box said "Nothing found" under the Home row.
-  const search = src("../PlaceSearch.tsx");
-  assert.match(search, /const count = result\.places\.length \+ saved;/);
-  // The empty box's saved rows (Home, Work, favorites above the recents) are not search answers: not counted.
-  assert.match(search, /const extraRows = \(empty \? 0 : saved\.length\) \+ food\.length - \(found\.length - places\.length\);/);
-  assert.match(search, /searchStatus\(statusResult, answered, extraRows\)/);
-  assert.match(search, /statusResult\.places\.length \+ extraRows === 0/);
-});

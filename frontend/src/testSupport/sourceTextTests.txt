@@ -136,7 +136,6 @@ lib/seeEveryone.test.ts
 lib/share.test.ts
 lib/shareCard.test.ts
 lib/shareExact.test.ts
-lib/sharedLocation.test.ts
 lib/sharedRoutes.test.ts
 lib/sharedTick.test.ts
 lib/sidebar.test.ts

@@ -1557,7 +1557,9 @@ cmd_run() {
 	mkdir -p "$cd_dir/hold" "$cd_dir/failed" "$cd_dir/backups" "$cd_dir/runs" "$cd_dir/build" "$cd_dir/node_modules"
 	chmod 700 "$cd_dir/backups"
 	exec 9>"$cd_dir/lock"
-	flock -n 9 || { echo "auto-release: another pass is running; nothing to do"; return 0; }
+	# The alert check holds this lock for its whole run, every 10 minutes like this pass: the two can
+	# fall into step and every pass be skipped (likely 2026-12-29, 40 minutes). So it is waited out.
+	flock -w "${RM_CD_LOCK_WAIT_S:-180}" 9 || { echo "auto-release: another pass is running; nothing to do"; return 0; }
 	umask 022
 	stamp=$(utc)
 	run_log="$cd_dir/runs/$stamp.log"; : >"$run_log"

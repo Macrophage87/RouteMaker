@@ -3074,4 +3074,6 @@ export const CATALOG: Readonly<Record<string, string>> = {
   "In a private back yard. Ask first.": "Dans une arrière-cour privée. Demandez d'abord.",
   "Inside a federal fence. No visitors.": "Derrière une clôture fédérale. Pas de visiteurs.",
   "Using these times means you agree to Swiftly's terms.": "En utilisant ces horaires, vous acceptez les conditions de Swiftly.",
+  "Intersection": "Intersection",
+  "Trail mile": "Mille du sentier",
 };
