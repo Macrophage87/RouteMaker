@@ -332,7 +332,7 @@ import {
 import { OFF_DOCK_M, WALKED_OFF_M, arrivedAt, dockLeaveStep, goneIn, tripRideStart, tripStep, type DockLeave } from "./lib/tripRide.ts";
 import { STATION_QUIET_MS, gettingOff, missedNow, missedSaid, onwardFrom, gpsQuietHere, walkLeft, walkOverdue, onwardActive, onwardResumed, onwardStart, onwardStep, onwardWhere, rideWhere } from "./lib/onwardFollow.ts";
 import type { OnwardPart, OnwardState } from "./lib/onward.ts";
-import { arrivalLongPast, awayFromLine, clearlyOff, hushed, nextStopNow, startsPastTrains, quietly, stationOfParts, stationQuietStart, stationQuietStep, type FromStation } from "./lib/stationQuiet.ts";
+import { OFF_AT_START, arrivalLongPast, awayFromLine, clearlyOff, hushed, nextStopNow, startsPastTrains, quietly, stationOfParts, stationQuietStart, stationQuietStep, type FromStation } from "./lib/stationQuiet.ts";
 import { carriesOn, trainArrivesAt } from "./lib/carryOn.ts";
 import { OFF_ROUGH_MS, OFF_TRAIN_START, TRAIN_SPEED_MS, clearOfTrack, offForSure, offStep, offTrainStep, type OffTrain } from "./lib/offTrain.ts";
 import { lowPowerOnBoard, onBoardPath, STALE_MS, type OnBoardPath } from "./lib/onBoard.ts";
@@ -1330,7 +1330,7 @@ export function RideMode({
   const stationQuiet = useRef(stationQuietStart(fromStation));
   // The ride began by itself off a bus or ferry, maybe with the rider still on it: "Get off here" stays first on the card,
   // over the first turn, and of being off the route nothing is said, till they are clearly off (lib/stationQuiet.ts clearlyOff).
-  const offAtRef = useRef(fromStation?.getOff ? { stop: fromStation, line: plannedRoute, from: null as number | null } : null);
+  const offAtRef = useRef(fromStation?.getOff ? { stop: fromStation, line: plannedRoute, was: OFF_AT_START } : null);
   const [offAt, setOffAt] = useState(fromStation?.getOff ?? null);
   // The steps before the line are over (its dock reached, or the bike taken).
   const leaveBefore = (before: readonly OnwardPart[], at: number) => {
@@ -2833,9 +2833,9 @@ export function RideMode({
       // Opened again at the stop this leg goes to: reached, though a first fix by a line's end is no arrival elsewhere (navigate.ts).
       if (midStop && !plan.current.loop && (out.state.fromM ?? 0) > modelRef.current.lengthM - ARRIVE_M) out.state = { ...out.state, fromM: 0 };
       if (offAtRef.current) {
-        const { stop, line, from } = offAtRef.current;
-        const clear = clearlyOff(stop, from, routeRef.current === line ? out.state : null, fix);
-        offAtRef.current = clear.off ? null : { stop, line, from: clear.from };
+        const { stop, line, was } = offAtRef.current;
+        const clear = clearlyOff(stop, was, routeRef.current === line ? out.state : null, fix);
+        offAtRef.current = clear.off ? null : { stop, line, was: clear };
         if (clear.off) setOffAt(null);
         else out.events = hushed(out.events);
       }

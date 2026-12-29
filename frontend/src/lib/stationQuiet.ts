@@ -42,16 +42,25 @@ export interface FromStation {
   getOff?: string[];
 }
 
-/** Along the line the ride began with, or away from the stop, this far: a bus going round to its stop does neither. Our defaults, unmeasured. */
+/** Along the line the ride began with, or away from the stop and farther than it has been since, this far: a bus going round to its stop, or a ferry coming in, does neither. Our defaults, unmeasured. */
 const CLEAR_ALONG_M = 40;
 const CLEAR_AWAY_M = 150;
 
-/** One fix: whether a rider whose ride began by itself off a bus is clearly off it. `from`: where along the line it began with (`ride`; null: re-planned since) they were first on it. */
-export function clearlyOff(stop: FromStation, from: number | null, ride: Pick<RideState, "off" | "progressM"> | null, fix: RideFix): { off: boolean; from: number | null } {
-  if (!(fix.accuracyM <= POOR_FIX_M)) return { off: false, from };
+/** Since the ride began: where along its line the rider was first on it, and the nearest they came to the stop. */
+export interface OffAt {
+  fromM: number | null;
+  nearM: number;
+}
+export const OFF_AT_START: OffAt = { fromM: null, nearM: Infinity };
+
+/** One fix: whether a rider whose ride began by itself off a bus is clearly off it. `ride`: on the line it began with; null: re-planned since. */
+export function clearlyOff(stop: FromStation, was: OffAt, ride: Pick<RideState, "off" | "progressM"> | null, fix: RideFix): OffAt & { off: boolean } {
+  if (!(fix.accuracyM <= POOR_FIX_M)) return { ...was, off: false };
   const progressM = ride?.off ? null : (ride?.progressM ?? null);
-  const at = progressM === null ? null : Math.min(from ?? progressM, progressM);
-  return { off: (at !== null && progressM! - at >= CLEAR_ALONG_M) || haversineM(stop.point, fix.point) >= CLEAR_AWAY_M, from: at };
+  const fromM = progressM === null ? null : Math.min(was.fromM ?? progressM, progressM);
+  const stopM = haversineM(stop.point, fix.point);
+  const nearM = Math.min(was.nearM, stopM);
+  return { off: (fromM !== null && progressM! - fromM >= CLEAR_ALONG_M) || (stopM >= CLEAR_AWAY_M && stopM >= nearM + CLEAR_ALONG_M), fromM, nearM };
 }
 
 export interface StationQuiet {
