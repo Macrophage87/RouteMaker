@@ -13,7 +13,7 @@ import { OFF_BUS_M, OFF_GAP_MS, OFF_ROUGH_MS, PAST_STOP_SPEED_MS, TRAIN_SPEED_MS
 
 /** Seen this long at walking pace, it halted. This one and those below: our defaults, unmeasured. */
 const HALT_S = 5;
-/** A walker's pace by rough fixes, whose speeds are too. */
+/** A walker's pace by rough fixes, whose speeds are too. Not by a ferry's: it comes in at a walk. */
 const ROUGH_WALK_MS = 3.2;
 /** Its stop is where it halts this near it; or up to PAST_STOP_M past it, once gone by it. */
 const SHORT_STOP_M = 30;
@@ -51,7 +51,7 @@ export interface OffBus {
   ms?: number | null;
   from?: { point: LonLat; accuracyM: number; at: number };
   last?: { point: LonLat; at: number };
-  /** No faster than a rider since; than a fast one since. */
+  /** No faster than a rider since, by the stop or off every train and bus; than a fast one since. */
   rider?: number | null;
   fast?: number | null;
   /** The ride after it may start by itself. */
@@ -61,7 +61,7 @@ export interface OffBus {
 const passedM = (from: LonLat, to: LonLat, place: LonLat): number => snap({ coordinates: [from, to], along: lineAlong([from, to]) }, place)?.offM ?? haversineM(to, place);
 
 /** One fix; `near`: it is by the stop to get off, or past it (rideTrip.ts restNear). A fix worse than POOR_FIX_M counts for nothing. */
-export function offBusStep(leg: Pick<OnBoardLeg, "stops" | "track">, was: OffTrain, fix: RideFix, near: boolean, away = false): OffTrain {
+export function offBusStep(leg: Pick<OnBoardLeg, "stops" | "track" | "ferry">, was: OffTrain, fix: RideFix, near: boolean, away = false): OffTrain {
   if (!(fix.accuracyM <= POOR_FIX_M)) return was;
   const acc = Math.max(0, fix.accuracyM);
   const { point, at } = fix;
@@ -83,7 +83,7 @@ export function offBusStep(leg: Pick<OnBoardLeg, "stops" | "track">, was: OffTra
 
   // Standing or walking, by the ground covered too, half of what the fix may be out by allowed for.
   const slowS = s.slow ? (at - s.slow.at) / 1000 : -1;
-  const slowly = fix.speedMs === null ? !apart || (overM - acc / 2) / paceS <= WALK_PACE_MS : acc > OFF_SURE_M ? ms! <= ROUGH_WALK_MS : fix.speedMs <= WALK_PACE_MS;
+  const slowly = fix.speedMs === null ? !apart || (overM - acc / 2) / paceS <= WALK_PACE_MS : acc > OFF_SURE_M && !leg.ferry ? ms! <= ROUGH_WALK_MS : fix.speedMs <= WALK_PACE_MS;
   const still = slowS >= 0 && slowly && haversineM(s.slow!.point, point) <= WALK_PACE_MS * slowS + acc / 2;
   const slow = still ? s.slow! : { point, at };
   const went = !!s.last && passedM(s.last.point, point, stop) <= SHORT_STOP_M + acc / 2;
@@ -103,7 +103,7 @@ export function offBusStep(leg: Pick<OnBoardLeg, "stops" | "track">, was: OffTra
   const seen = halts && (atIt || short) ? (atIt ? "at" : "short") : undefined;
   const halted = s.halted === "at" ? "at" : (seen ?? s.halted ?? (passed && past && tooFast && stopM > Math.max(SHORT_STOP_M, acc) ? "no" : undefined));
 
-  const rider = tooFast ? null : (s.rider ?? at);
+  const rider = tooFast || !(near || away) ? null : (s.rider ?? at);
   const fast = ms !== null && ms > PAST_STOP_SPEED_MS ? null : (s.fast ?? at);
   const stoodMs = still ? at - slow.at : 0;
   // Counted from its coming to the stop, creeping up to it or not; walked away from there it goes on.
@@ -115,8 +115,8 @@ export function offBusStep(leg: Pick<OnBoardLeg, "stops" | "track">, was: OffTra
   const far = stopM > FAR_M && acc <= OFF_SURE_M;
   const sped = far && (halted === "at" || halted === "short") && fast !== null && at - fast >= FAR_MS;
   const sure = near && ((!!s.sure && !tooFast) || letOff || stood || sped);
-  // Never seen to halt by it: offered only, after a walker's minute, or, well past it, a rider's few seconds.
-  const offered = far && halted !== "no" && rider !== null && at - rider >= FAR_MS;
-  const off = sure || (s.off && !tooFast) || (near && (stoodMs >= OFF_ROUGH_MS || offered)) || (away && !near && rider !== null && at - rider >= OFF_ROUGH_MS) || (near && far && rider !== null && at - rider >= OFF_ROUGH_MS);
+  // Never seen to halt by it: offered only, after a walker's minute, or, gone well past it, a rider's few seconds, else their minute.
+  const offered = far && passed && halted !== "no" && rider !== null && at - rider >= FAR_MS;
+  const off = sure || (s.off && !tooFast) || (near && offered) || ((far || !near || stoodMs >= OFF_ROUGH_MS) && rider !== null && at - rider >= OFF_ROUGH_MS);
   return { run: null, off, sure, slow, halted, passed, halt, atSince, ms, from, last: { point, at }, rider, fast };
 }
