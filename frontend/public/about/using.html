@@ -305,9 +305,11 @@ the lines on the map and press <strong>Start ride</strong> <span class="cite">(<
 <ul>
 <li><strong>Where to?</strong> starts finding the route while you are still looking at the top result.
 Tapping the empty box lists your Home, Work and first 3 favorites (our default, not measured), then the places
-you picked recently. Results come nearest the
-route's start first (a place whose name matches your words before the rest), each with its area and how far it is in a
-straight line: "Dupont Circle, Washington · 0.3 mi (0.5 km)". An address keeps the order the search gives it. Your Home, Work and favorites come before the places found when your
+you picked recently. The best match comes first, or
+the nearest branch of a business, then the others nearest the route's start (those whose names match your words before the rest), each with its area and how far it is in a
+straight line: "Dupont Circle, Washington · 0.3 mi (0.5 km)". A kind of place, such as "coffee", "nearest pharmacy",
+"baño" or "library in Bethesda", lists the five nearest first, then places with that name (for
+restrooms, water and repair, only those on RouteMaker's map). "14th and U" finds where two streets cross, "C&amp;O mile 14" a mile on a trail, and "Capital Crescent Trail at Bethesda" the trail's nearest point to a town. An address keeps the order the search gives it. Your Home, Work and favorites come before the places found when your
 words name them; the start of a name ("Joe" for Joe's Bikes) is enough. Said into the microphone, "home", "work" or a
 favorite's whole name routes there at once. They are never added to your recent places.</li>
 <li><strong>Say where to:</strong> tap the microphone in Where to? and say a place to search for it. In English
@@ -408,7 +410,8 @@ the ride, the walk after) and the stress bar, before any Bikeshare stations; Go'
 Bikeshare fold and its routes list start closed (the routes chip opens it), so the half sheet fits one phone screen.</li>
 <li><strong>A later, calmer look:</strong> if the calmer-route search runs out of time, or the trip is over
 about 19 mi [30 km] (our default), it keeps looking after the route shows, at low priority (not on Direct); a calmer route found
-comes with a <strong>Use it</strong> button <span class="cite">(<a href="#ref-11" aria-label="Source 11">11</a>)</span>.</li>
+comes with a <strong>Use it</strong> button <span class="cite">(<a href="#ref-11" aria-label="Source 11">11</a>)</span>. If Go can't finish the plan, it says "Couldn't finish
+looking for a calmer route. This is the first one found." and stops looking.</li>
 <li><strong>Transit offer:</strong> on Calm, near transit or bikeshare, when the only way through is a busy road,
 <strong>Own bike + transit</strong> and <strong>Bikeshare + transit</strong> appear beside the route,
 each naming the busy stretch it avoids. A busy stretch still on the route is flagged in one line above the offer, with the road and its length, and is
@@ -490,7 +493,7 @@ read from the map already on your phone, so nothing is sent.</li>
 <strong>Repair</strong> (repair stands and bike shops) and <strong>Campsite</strong>, each listing the three nearest by bike, and a
 <strong>Search</strong> box for anything else. What you type there, at least 3 letters, is matched against the
 Eat sheet's places to eat by cuisine or name ("pizza", "coffee"), and is also sent to the place search, as Where to? does,
-for any name, shop or address ("grocery", "bike shop"), with your position rounded to 0.01 degree, a grid about
+for any kind of place, name or address ("pharmacy", "bike shop"), with your position rounded to 0.01 degree, a grid about
 0.6 mile [1 km] across (our default) <span class="cite">(<a href="#ref-10" aria-label="Source 10">10</a>)</span>. The matches from both are measured by bike
 together and the three nearest are listed. A word for one of the
 buttons ("bathroom", "pump", "lunch") does that button's search instead. <strong>Campsite</strong> leaves out
@@ -926,6 +929,7 @@ in case you lose signal. It's built for a phone on your handlebars.</p>
 <tbody>
 <tr><th scope="row">First good GPS fix</th><td>within 165 ft [50 m]</td><td>our default</td></tr>
 <tr><th scope="row">Away from the start: asks</th><td>more than 650 ft [200 m] from the start, off the line</td><td>our default</td></tr>
+<tr><th scope="row">Away from the start: closes by itself</th><td>650 ft [200 m] on; 0.5 mi [800 m] where you may be on the bus, train or ferry</td><td>our default</td></tr>
 <tr><th scope="row">Stop reached on the way past</th><td>within about 165 ft [50 m]</td><td>our default</td></tr>
 <tr><th scope="row">Via point reached on the way past</th><td>within about 0.25 mi [400 m]</td><td>our default</td></tr>
 <tr><th scope="row">Via point dropped after a wrong turn</th><td>adds more than about 5 min (asked) or 15 min (automatic)</td><td>our default</td></tr>
@@ -1118,7 +1122,7 @@ a screen reader hears in words.</li>
 <strong>Search</strong> box for anything else. Beside the five, <strong>Go round</strong> does what the Go round button at the top
 does, for when you pressed Detour at a closure's sign. What you type there, at least 3 letters, is matched against the
 Eat sheet's places to eat by cuisine or name ("pizza", "coffee"), and is also sent to the place search, as Where to? does,
-for any name, shop or address ("grocery", "bike shop"), with your position rounded to a grid about 0.6 mile [1 km]
+for any kind of place, name or address ("pharmacy", "bike shop"), with your position rounded to a grid about 0.6 mile [1 km]
 across. The matches from both are measured by bike together and the three nearest are listed. A word for one of the
 buttons ("bathroom", "pump", "lunch") does that button's search instead. <strong>Campsite</strong> leaves out
 groups-only sites. One that needs booking or a permit, or is closed for the season, counts as 10 miles [16 km] farther (our
@@ -1197,10 +1201,15 @@ are: Next moves on to stop 2, and once you leave the line the new route goes on 
 start; if no way is found, it says so
 and the ride goes on as with Join from here. <strong>Join
 from here</strong> rides on as any ride off its line does: it plans a way onto the route ahead, and Already done? asks
-about the stops behind. Ride 650 ft [200 m] on without answering and the question closes by itself, going to the start
-if you rode toward it and are still away from it and off the line, otherwise joining from where you are. Nothing is asked at the start or
-on the line part way along, or on a Bikeshare or transit trip, Walk, a resumed ride, after Undo, on Ride the rest or
-on a Roam detour.</li>
+about the stops behind. If you press Start ride already on the trip's first bus, train or ferry, past its first stop, it also asks "Are you on the bus?" (or the train, or the ferry), with one answer more:
+<strong>I'm on the bus</strong>. It is then followed from where you are to your stop, and you are not sent back.
+Go 650 ft [200 m] on without answering and the question closes by itself, or 0.5 mi [800 m] where you may be on the bus, train or ferry: it goes to the start
+if you went toward it and are still away from it and off the line, otherwise it joins from where you are. You are never put on a bus
+without that answer: come within 650 ft [200 m] of the start or that first stop, or half the way back to it if that is nearer, and the
+question closes as if you were not on it; the bus is then followed as you board. Nothing is asked at the start or
+on the line part way along, on a resumed ride, after Undo, on Ride the rest or
+on a Roam detour. A trip that begins with a walk to a dock or a stop, and Walk, ask only "Are you on the bus?" (train, ferry), where you
+may be: <strong>I'm on the bus</strong> or <strong>No</strong>, which goes on as planned.</li>
 <li><strong>Already done?</strong> If the ride finds you already past one of its stops, as when you
 start again part way along or resume a ride, it lists the route's stops with the ones behind you checked ("Checked stops
 are skipped."). <strong>Continue</strong> rides the rest. Uncheck a stop and the ride plans
@@ -1231,7 +1240,10 @@ stop otherwise, as for a bus, with a dot at each stop ahead and a larger filled 
 the bike ride, as on walk, Metro, then Bikeshare, are followed the same way; at the dock it says to take a
 classic bike or an e-bike, as planned. While you wait for it or
 ride it, no "GPS is weak" notes are given. With no location for
-a while, underground, it follows the timetable and says so. If you seem to have missed
+a while, underground, it goes by the live next trains at your station (it takes you to be on the first one after you have
+had time to reach the platform) and, where the phone has a signal in the tunnel, at your stop too; else by the timetable,
+and it says so. If you could be on the train after that one instead, "Get off at" your stop stays first on the card until that
+train is due there too, and is said once more then. If you seem to have missed
 your stop, it says so once and what you can do. Off the train with your own bike, it
 says the way out, by the elevator, and about how long that takes. On Walk the button reads Start walk, and on Run, Start run.
 A Bikeshare + transit option that takes no bike (a walk, the train, a walk) is followed as Walk + transit is, and its
@@ -1239,6 +1251,10 @@ button reads Start walk too. Start pressed at the station or stop, another
 entrance, or GPS lost near a station (once there was time to walk in) counts as reaching it. Reaching the station does not end the ride: the train, and any walk, are followed next,
 and once you are off the train the ride after it starts by itself (<strong>Ride the rest</strong> is pressed for you;
 its button shows if the app could not plan it, for another try). It starts once GPS shows you are off, so after an underground station once GPS is back.
+Off a bus or ferry, a wait at a light near your stop can look the same as getting off. So the card keeps "Get off here" first, with the
+next ride's first turn under it. That ride starts, and its turns are said, as you move away at a rider's pace; "Get off here" goes once you are 130 ft [40 m]
+along its route or 500 ft [150 m] from the stop, after about 2 minutes in one place, or a minute on where that ride is over or begins with a walk (our defaults,
+unmeasured). Where the station, dock or destination is within 250 ft [75 m] of the stop, what comes next starts as the bus slows to a walk there.
 With no GPS for about 5 minutes after a train, the button shows: press Ride the rest. A plan that
 failed for lack of signal is tried again as the signal returns. A station has many ways out, so within 800 ft [250 m] of
 the train's stop you are never told you are off the route and no new route is planned; <strong>Reroute</strong> is there if
@@ -1481,7 +1497,7 @@ zoom 17 a couple of blocks.</p>
 <h3>The layers</h3>
 <ul>
 <li><strong>Traffic stress</strong>: the stress map, Show bike lanes on high-stress roads, the
-junction markers (a rated junction is a small dot in its level's color, which opens a card of its movements; see
+junction markers (a junction our raters rated, or our trained model estimated, is a small dot in its level's color, which opens a card of its movements; see
 <a href="/about/stress.html#junctions">Junction warnings</a>) and the route's hazard marks. The levels: <a href="/about/stress.html">Stress
 ratings</a>. Bike facilities are lines along both sides of the stress line: solid for a paved
 path, blocks for a protected lane and dots for a painted lane. Sharrows count as no facility.
@@ -2298,17 +2314,17 @@ default).</li>
 </div></details>
 <h2 id="sources">Sources</h2>
 <ol class="refs">
-  <li id="ref-1">RouteMaker source: <a href="https://github.com/Macrophage87/RouteMaker/blob/v0.54.0/frontend/src/app/Go.tsx">Screens</a> (frontend/src/app/Go.tsx), <a href="https://github.com/Macrophage87/RouteMaker/blob/v0.54.0/frontend/src/app/Planner.tsx">Planner.tsx</a>, <a href="https://github.com/Macrophage87/RouteMaker/blob/v0.54.0/frontend/src/RideMode.tsx">RideMode.tsx</a>, <a href="https://github.com/Macrophage87/RouteMaker/blob/v0.54.0/frontend/src/GpxPanel.tsx">GpxPanel.tsx</a>, <a href="https://github.com/Macrophage87/RouteMaker/blob/v0.54.0/frontend/src/courseFiles.ts">courseFiles.ts</a>, <a href="https://github.com/Macrophage87/RouteMaker/blob/v0.54.0/frontend/src/app/Sheets.tsx">Sheets.tsx</a> (v0.54.0).</li>
+  <li id="ref-1">RouteMaker source: <a href="https://github.com/Macrophage87/RouteMaker/blob/v0.55.0/frontend/src/app/Go.tsx">Screens</a> (frontend/src/app/Go.tsx), <a href="https://github.com/Macrophage87/RouteMaker/blob/v0.55.0/frontend/src/app/Planner.tsx">Planner.tsx</a>, <a href="https://github.com/Macrophage87/RouteMaker/blob/v0.55.0/frontend/src/RideMode.tsx">RideMode.tsx</a>, <a href="https://github.com/Macrophage87/RouteMaker/blob/v0.55.0/frontend/src/GpxPanel.tsx">GpxPanel.tsx</a>, <a href="https://github.com/Macrophage87/RouteMaker/blob/v0.55.0/frontend/src/courseFiles.ts">courseFiles.ts</a>, <a href="https://github.com/Macrophage87/RouteMaker/blob/v0.55.0/frontend/src/app/Sheets.tsx">Sheets.tsx</a> (v0.55.0).</li>
   <li id="ref-2">NOAA Global Monitoring Laboratory. <a href="https://gml.noaa.gov/grad/solcalc/">Solar Calculator</a>. U.S. public domain.</li>
   <li id="ref-3">TopoGrafix. <a href="https://www.topografix.com/GPX/1/1/">GPX 1.1 schema</a> (1.1, 2004).</li>
   <li id="ref-4">Garmin. <a href="https://developer.garmin.com/fit/">FIT SDK: courses and course points</a>.</li>
   <li id="ref-5">District of Columbia. <a href="https://311.dc.gov/citizen/s/">DC 311 online</a>.</li>
-  <li id="ref-6">RouteMaker source: <a href="https://github.com/Macrophage87/RouteMaker/blob/v0.54.0/mobile/README.md">The Android app</a> (mobile/README.md) (v0.54.0).</li>
+  <li id="ref-6">RouteMaker source: <a href="https://github.com/Macrophage87/RouteMaker/blob/v0.55.0/mobile/README.md">The Android app</a> (mobile/README.md) (v0.55.0).</li>
   <li id="ref-7">Google. <a href="https://github.com/google/open-location-code/blob/main/Documentation/Specification/specification.md">Open Location Code Specification</a>.</li>
   <li id="ref-8">National Weather Service. <a href="https://www.weather.gov/documentation/services-web-api">API Web Service</a>. U.S. public domain.</li>
   <li id="ref-9">Open-Meteo. <a href="https://open-meteo.com/en/docs">Forecast API</a>. CC BY 4.0.</li>
-  <li id="ref-10">RouteMaker source: <a href="https://github.com/Macrophage87/RouteMaker/blob/v0.54.0/frontend/src/lib/geocode.ts">Search and weather rounding</a> (frontend/src/lib/geocode.ts), <a href="https://github.com/Macrophage87/RouteMaker/blob/v0.54.0/src/core/weather.py">src/core/weather.py</a> (v0.54.0).</li>
-  <li id="ref-11">RouteMaker source: <a href="https://github.com/Macrophage87/RouteMaker/blob/v0.54.0/src/core/calmer_later.py">The later calmer-route look and its corridors</a> (src/core/calmer_later.py) (v0.54.0).</li>
+  <li id="ref-10">RouteMaker source: <a href="https://github.com/Macrophage87/RouteMaker/blob/v0.55.0/frontend/src/lib/geocode.ts">Search and weather rounding</a> (frontend/src/lib/geocode.ts), <a href="https://github.com/Macrophage87/RouteMaker/blob/v0.55.0/src/core/weather.py">src/core/weather.py</a> (v0.55.0).</li>
+  <li id="ref-11">RouteMaker source: <a href="https://github.com/Macrophage87/RouteMaker/blob/v0.55.0/src/core/calmer_later.py">The later calmer-route look and its corridors</a> (src/core/calmer_later.py) (v0.55.0).</li>
   <li id="ref-12">U.S. Census Bureau. <a href="https://www.census.gov/geographies/mapping-files/time-series/geo/tiger-line-file.html">TIGER/Line Shapefiles, 2020 Urban Areas</a> (2024). U.S. public domain.</li>
   <li id="ref-13">Mapillary. <a href="https://www.mapillary.com/developer/api-documentation">API Documentation (API v4, images)</a>.</li>
   <li id="ref-14">District Department of Transportation. <a href="https://maps2.dcgis.dc.gov/dcgis/rest/services/DDOT/ProTrackPlusViews/MapServer/1">ProTrack+ capital projects</a>. DC GIS map service. CC BY 4.0. DC Water. <a href="https://geo.dcwater.com/arcgis/rest/services/Viewer/ActiveWorkZonesPublic/MapServer/0">Active work zones</a>. DC Water GIS map service. WSSC Water. <a href="https://gisportal.wsscwater.com/gis/rest/services/IYN/Water_Construction1/MapServer/0">Water main construction</a>. WSSC Water GIS map service.</li>
@@ -2320,13 +2336,13 @@ default).</li>
   <li id="ref-20">Fielding, Nottingham and Reschke. <a href="https://www.rfc-editor.org/rfc/rfc9110#section-7.1">HTTP Semantics</a> (RFC 9110, section 7.1, 2022). IETF.</li>
   <li id="ref-21">Morris Dworkin. <a href="https://csrc.nist.gov/pubs/sp/800/38/d/final">Recommendation for Block Cipher Modes of Operation: Galois/Counter Mode (GCM) and GMAC</a> (NIST SP 800-38D, 2007). National Institute of Standards and Technology.</li>
   <li id="ref-22">W3C Web Application Security Working Group. <a href="https://www.w3.org/TR/webcrypto/">Web Cryptography API Level 2</a> (Working Draft, AES-GCM and HKDF, 2026). W3C.</li>
-  <li id="ref-23">RouteMaker source: <a href="https://github.com/Macrophage87/RouteMaker/blob/v0.54.0/frontend/src/lib/rideSeal.ts">Ride link encryption</a> (frontend/src/lib/rideSeal.ts), <a href="https://github.com/Macrophage87/RouteMaker/blob/v0.54.0/src/core/ride_presence.py">server side, src/core/ride_presence.py</a> (v0.54.0).</li>
-  <li id="ref-24">RouteMaker source: <a href="https://github.com/Macrophage87/RouteMaker/blob/v0.54.0/src/core/feedback.py">Send feedback</a> (src/core/feedback.py) (v0.54.0).</li>
+  <li id="ref-23">RouteMaker source: <a href="https://github.com/Macrophage87/RouteMaker/blob/v0.55.0/frontend/src/lib/rideSeal.ts">Ride link encryption</a> (frontend/src/lib/rideSeal.ts), <a href="https://github.com/Macrophage87/RouteMaker/blob/v0.55.0/src/core/ride_presence.py">server side, src/core/ride_presence.py</a> (v0.55.0).</li>
+  <li id="ref-24">RouteMaker source: <a href="https://github.com/Macrophage87/RouteMaker/blob/v0.55.0/src/core/feedback.py">Send feedback</a> (src/core/feedback.py) (v0.55.0).</li>
 </ol>
 <p class="next">Next: <a href="/about/accessibility.html">Accessibility</a></p>
 </main>
 <footer>
-  <p>Part of RouteMaker's documentation. It describes version 0.54.0. The code is
+  <p>Part of RouteMaker's documentation. It describes version 0.55.0. The code is
   open source under the MIT license:
   <a href="https://github.com/Macrophage87/RouteMaker">github.com/Macrophage87/RouteMaker</a>.</p>
   <p><a href="/">Back to the map</a></p>

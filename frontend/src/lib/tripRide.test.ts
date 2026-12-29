@@ -4,7 +4,8 @@ import assert from "node:assert/strict";
 import { at, bikeshareRoute } from "../testSupport/shareRide.ts";
 import type { LonLat } from "./geo.ts";
 import { rideModel, type RideFix } from "./navigate.ts";
-import { rideTripOf } from "./rideTrip.ts";
+import type { RouteResponse } from "./api.ts";
+import { rideTripOf, type RideTrip } from "./rideTrip.ts";
 import { tripRideStart, tripStep } from "./tripRide.ts";
 
 test("a walk back to a dock, beside the line the ride will take, stays a walk until the dock", () => {
@@ -87,4 +88,45 @@ test("at the dock, no bike yet: to take one is said, and no turn of the ride til
   assert.match(said.at(-1)!, /[Tt]ake a/, said.join(" | "));
   for (let s = 121; s <= 130; s += 1) go(at((s - 120) * 4), s);
   assert.match(said.at(-1)!, /B Street/, said.join(" | "));
+});
+
+const EAST = (m: number, n = 0): LonLat => [-77.05 + m / (111_195 * Math.cos((38.9 * Math.PI) / 180)), 38.9 + n / 111_195];
+
+/** Along 600 m to a bus stop, `aside` metres from where the line ends, then on: [to, m/s, stands s], fixes of `accuracyM`, each that far out to one side or the other. When the stop counts as reached, seconds, and what is said there. */
+function toStop(aside: number, accuracyM: number, path: [number, number, number][]) {
+  const model = rideModel({ geometry: { type: "LineString", coordinates: Array.from({ length: 31 }, (_, i) => EAST(i * 20)) }, distance_m: 600, description: [], steps: [], stress_spans: [] } as unknown as RouteResponse);
+  const stops = [EAST(600, aside), EAST(3000, aside), EAST(6000, aside)].map((point, i) => ({ name: `${i}`, point, after_s: i * 200 }));
+  const trip = { onward: [{ kind: "transit", leg: { bus: true, ferry: false, lines: ["C51"], track: null, stops } }] } as unknown as RideTrip;
+  let state = tripRideStart(trip);
+  let [s, x] = [0, 0];
+  const said: string[] = [];
+  let reached: number | null = null;
+  const go = (speedMs: number) => {
+    s += 1;
+    const out = Math.sin(s / 9) * accuracyM * 0.9;
+    const next = tripStep(model, trip, state, { point: EAST(x - Math.abs(out) / 2, out + (x >= 600 ? aside : 0)), accuracyM, speedMs, headingDeg: null, at: s * 1000 }, "full");
+    state = next.state;
+    said.push(...next.events.map((e) => e.spoken));
+    if (state.ride.arrived) reached ??= s;
+  };
+  for (const [to, ms, stands] of path) {
+    for (; x < to; x += ms) go(ms);
+    for (let i = 0; i < stands; i += 1) go(0);
+  }
+  return { reached, said };
+}
+
+test("the first bus stop on fixes that may be 45 m out, or 55 m from where the line ends: reached within a minute of waiting there", () => {
+  for (const [aside, accuracyM] of [[0, 45], [55, 8], [55, 45]]) {
+    const { reached } = toStop(aside, accuracyM, [[600, 4, 120]]);
+    assert.ok(reached !== null && reached <= 150 + 60, `${aside} m aside, ${accuracyM} m: ${reached}`);
+  }
+  // Waiting at a light 150 m short of it is not there.
+  assert.equal(toStop(0, 45, [[450, 4, 120]]).reached, null);
+});
+
+test("last seen a little short of the first stop, then on the bus past it: that stop is behind them and nothing more is said of it", () => {
+  const on = toStop(0, 45, [[560, 4, 20], [700, 140, 0], [2000, 12, 0]]);
+  assert.ok(on.reached !== null && on.reached > 160 && on.reached < 185, `${on.reached}`);
+  assert.deepEqual(on.said, []);
 });

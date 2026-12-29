@@ -105,6 +105,8 @@ export interface SchedulerOptions<P, A extends AfterResult = AfterResult> {
   planId?: () => string;
   /** The full plan, for the plan still asked for: swap it in (before Start only; the caller decides). */
   onRefined?: (plan: P, result: RouteResult) => void;
+  /** The full plan failed, for the plan still asked for: the first route stays shown. */
+  onRefineFailed?: (plan: P) => void;
   /**
    * Once the route shown is final: one more request for the same plan, else null (v0.7.0, Go's More direct and
    * Calmer). `final` is the full plan's answer. Called at most once per plan answered.
@@ -415,7 +417,7 @@ export class RouteScheduler<P, A extends AfterResult = AfterResult> {
         this.startAfter(plan, generation, result);
         return;
       }
-    }
+    } else if (generation === this.generation && this.latest === null) this.options.onRefineFailed?.(plan);
     this.next(generation);
   }
 

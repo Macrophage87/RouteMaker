@@ -293,6 +293,14 @@ class View:
                 rows[start : bisect_right(keys, x * _COLUMN + north, start)], box
             )
 
+    def stops_of(self, system: int) -> range:
+        """The stops of a system, which lie together."""
+        first, end = self.pack.first["stop"][self.kept[system] :][:2]
+        if first == end:
+            return range(0)
+        start = self._stops.kept(first)
+        return range(start, start + end - first)
+
     def head(self, name: str, stop: int):
         """What the pack's head has for a stop in `name`, a dict by the pack's numbers."""
         return self.pack.head[name].get(self._stops.packed(stop))

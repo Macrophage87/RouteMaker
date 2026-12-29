@@ -609,7 +609,8 @@ SELECT node_id, kind, direction, minor FROM {schema}.offline_sign
 WHERE geometry && ST_MakeEnvelope(%s, %s, %s, %s, 4326)
 """
 _RATERS = """
-SELECT node, ST_X(location), ST_Y(location), control, cross_stress, left_stress, along_stress
+SELECT node, ST_X(location), ST_Y(location), control, by_model,
+       cross_stress, left_stress, along_stress
 FROM core_junctionrater WHERE location && ST_MakeEnvelope(%s, %s, %s, %s, 4326)
 """
 _SQUARES = """
@@ -664,8 +665,8 @@ def read_roads(
     ]
     signs = {node: Sign(*rest) for node, *rest in _rows(schema, _SIGNS, box)}
     raters = {
-        node: model.RaterRating(lon, lat, tuple(stress), (None,) * 3, control or "")
-        for node, lon, lat, control, *stress in _rows(schema, _RATERS, box)
+        node: model.RaterRating(lon, lat, tuple(stress), (None,) * 3, control or "", by_model)
+        for node, lon, lat, control, by_model, *stress in _rows(schema, _RATERS, box)
     }
     return lines, signs, raters
 
