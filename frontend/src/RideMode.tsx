@@ -2264,7 +2264,7 @@ export function RideMode({
   const startChecked = useRef(!startFirst || !startToRide || resumeStats !== null || resumedPast !== null);
   // And, on any trip, whether they may be on its first train or bus already.
   const aboardChecked = useRef(!startFirst || resumeStats !== null || resumedPast !== null);
-  const askedAboard = useRef(false);
+  const askedAboard = useRef<LonLat | null>(null); // that train's or bus's first stop
   // Started at the last station, the trains already behind the rider (lib/stationQuiet.ts startsPastTrains): the last leg is
   // planned from there, and till it is in, fixes move the marker only. Asked at the first good fix, as the start is, and on
   // a resumed ride too: one closed before its first station and opened at the last.
@@ -2742,7 +2742,7 @@ export function RideMode({
         if (asks) {
           toStartAsking.current = true;
           startAskAt.current = fix.point;
-          askedAboard.current = aboard !== null;
+          askedAboard.current = aboard && leg ? leg.stops[0].point : null;
           setStartAsk({ aboard });
           const { heading, lead } = startAskWords(aboard, startToRide);
           notify(lead ? `${heading}${fullStop()} ${lead}` : heading);
@@ -2750,10 +2750,13 @@ export function RideMode({
       }
       // Left unanswered while the rider rides on (RESTART_AUTO_M, as Already done?): the start if they rode toward it and
       // are still away from it and off the line; else (riding away from the start, toward the line) joined from here,
-      // never turned back.
+      // never turned back. Asked if they are aboard, and come back near the start or that first stop: No, they are not.
       const startAskedAt = startAskAt.current;
-      if (startAskedAt && fix.accuracyM <= POOR_FIX_M && haversineM(fix.point, startAskedAt) >= (askedAboard.current ? ABOARD_ASK_M : RESTART_AUTO_M)) {
-        const startAt = plan.current.points[0];
+      const startAt = plan.current.points[0];
+      const cameTo = (place: LonLat) => haversineM(fix.point, place) <= Math.min(START_NEAR_M, haversineM(startAskedAt!, place) / 2);
+      const notAboard = !!startAskedAt && !!askedAboard.current && fix.accuracyM <= POOR_FIX_M && (cameTo(askedAboard.current) || cameTo(startAt));
+      if (notAboard) chooseStartRef.current(false, fix.point);
+      else if (startAskedAt && fix.accuracyM <= POOR_FIX_M && haversineM(fix.point, startAskedAt) >= (askedAboard.current ? ABOARD_ASK_M : RESTART_AUTO_M)) {
         const toward = !!startAt && haversineM(fix.point, startAt) < haversineM(startAskedAt, startAt);
         chooseStartRef.current(toward && startsAway(modelRef.current, fix), fix.point);
       }
@@ -3629,10 +3632,10 @@ export function RideMode({
     }
     restBusy.current = true;
     if (!again) {
+      if (!stop) clearOffAt();
       setPlanFailed(null);
       if (!restPlanned.current) answer(RIDE_REST_FINDING);
     }
-      if (!stop) clearOffAt();
     // The last good fix, kept after arrival (the line's goodFix stops at the drop-off), while fresh.
     void onRideRest(restFrom(tripRef.current.lastGood, Date.now()), stop).then((told) => {
       const waits = typeof told === "object" && told !== null;

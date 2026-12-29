@@ -6,8 +6,8 @@
  * one answer more says so, and it is followed from here (RideMode alreadyAboard). A trip that begins with a walk to a dock or
  * a stop has no start to ride to (`start` false): only whether they are aboard is asked, I'm on the bus or No, and No and
  * Escape go on as planned. The platform's modal <dialog>, as Already done? is: Go to the
- * start takes the focus and Escape is Go to the start. Left unanswered while the rider rides on (RESTART_AUTO_M, longer where they may be on board),
- * RideMode closes it for them.
+ * start takes the focus and Escape is Go to the start. Left unanswered while the rider rides on (RESTART_AUTO_M, longer where they may be on board, but
+ * till they are near the start or that first stop), RideMode closes it for them.
  */
 import { useEffect, useId, useRef } from "react";
 import { t } from "./lib/i18n.ts";

@@ -91,6 +91,26 @@ test("a cyclist or a driver along the bus's street who answers nothing is never 
   });
 });
 
+test("Are you on the bus? left unanswered by a rider who comes to its first stop: closed as No there, and the bus followed; on the bus it stays", async () => {
+  await riding({ mode: "bus" }, async (r) => {
+    await r.fix(spot(-8400, 8), 5);
+    assert.equal(answers(r).length, 3);
+    await r.go(spot(-8400, 8), spot(-8750, 8), 5);
+    assert.equal(answers(r).length, 3);
+    await r.go(spot(-8750, 8), spot(-9000), 5);
+    assert.deepEqual(answers(r), []);
+    assert.equal(heard(r, /going there first/), 0);
+    for (let i = 0; i < 30; i += 1) await r.fix(spot(-9000), 0);
+    await r.go(spot(-9000), spot(0), 11);
+    assert.equal(heard(r, /^Get off here: Penn\./), 1, r.said.join(" | "));
+  });
+  await riding({ mode: "bus" }, async (r) => {
+    await r.fix(spot(-8800, 8), 11);
+    await r.go(spot(-8800, 8), spot(-8050), 11);
+    assert.equal(answers(r).length, 3, "750 m on");
+  });
+});
+
 test("left unanswered 200 m on, it closes by itself: to the start if ridden toward it, else joined from there", async () => {
   // The ride goes north from the start.
   for (const [to, first] of [[spot(1200, 200), true], [spot(1800, 200), false]] as const)
