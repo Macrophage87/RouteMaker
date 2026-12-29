@@ -7088,11 +7088,12 @@ def _rated_out(event) -> dict | None:
     route makes there and, for each movement that can be made, its level and seconds."""
     rater = getattr(event, "rater", None)
     move = getattr(event, "rater_move", None)
-    if rater is None or move is None or event.rater_level is None:
+    level = intersections.shown_level(event)
+    if rater is None or move is None or level is None:
         return None
     return {
         "move": move,
-        "level": event.rater_level,
+        "level": level,
         "moves": [
             {"move": name, "level": level, "wait_s": None if wait is None else round(wait)}
             for name, level, wait in zip(

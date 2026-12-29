@@ -73,8 +73,10 @@ NO_CONTROL_DETAIL = (
 # Said under every junction's facts: what the raters had no record of (the brief's own list).
 ASSUMED = (
     "Not on any map, so assumed ordinary: signal timing, which approaches stop, sight lines, "
-    "island width. Waits are the raters' estimates."
+    "island width."
 )
+# Where raters rated it: our trained model gives no waits.
+WAITS = " Waits are the raters' estimates."
 
 
 # An all-way stop (the owner, 2026-12-11: "intersections should list if it's all way stop,
@@ -470,6 +472,7 @@ def junction_facts(lon: float, lat: float) -> dict:
     roads.sort(key=lambda r: (r["path"], -r["step"]))
     roads = roads[:MOST_ROADS]
     inputs = [control, *(f for r in roads for f in r["facts"])]
+    assumed = ASSUMED if by_model else ASSUMED + WAITS
     when = loaded_at.strftime("%B %Y") if hasattr(loaded_at, "strftime") else None
     return {
         "found": True,
@@ -477,9 +480,9 @@ def junction_facts(lon: float, lat: float) -> dict:
         "control_key": _control_key(controls, all_way),
         "roads": roads,
         "evidence": info.evidence_of(inputs),
-        "assumed": f"{ASSUMED} {'Estimated by our trained model' if by_model else 'Rated'} {when}; "
+        "assumed": f"{assumed} {'Estimated by our trained model' if by_model else 'Rated'} {when}; "
         "the roads are as the map has them now."
         if when
-        else ASSUMED,
+        else assumed,
         "rated": when,
     }
