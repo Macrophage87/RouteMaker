@@ -21,7 +21,7 @@ import shutil
 import sqlite3
 import struct
 import subprocess
-from collections.abc import Iterable, Sequence
+from collections.abc import Iterable, Iterator, Sequence
 from dataclasses import dataclass, field
 from datetime import UTC, datetime
 from pathlib import Path
@@ -42,6 +42,27 @@ _TYPE_NAMES = {_POINT: "POINT", _LINESTRING: "LINESTRING", _MULTILINESTRING: "MU
 
 def point_wkb(lon: float, lat: float) -> bytes:
     return struct.pack("<BIdd", 1, _POINT, lon, lat)
+
+
+def wkb_type(wkb: bytes) -> int:
+    return struct.unpack_from("<I" if wkb[0] == 1 else ">I", wkb, 1)[0] & 0xFF
+
+
+def iter_parts(wkb: bytes) -> tuple[str, Iterator[list[tuple[float, float]]]]:
+    """(type name, its parts one at a time) of a 2D Point, LineString or MultiLineString. One
+    rating row can cover 29,000 ways: the parts are never all in memory as Python numbers."""
+    kind = wkb_type(wkb)
+    if kind != _MULTILINESTRING:
+        return _TYPE_NAMES[kind], iter(_coords(wkb)[1])
+    (count,) = struct.unpack_from("<I" if wkb[0] == 1 else ">I", wkb, 5)
+
+    def lines():
+        offset = 9
+        for _ in range(count):
+            _kind, sub, offset = _coords(wkb, offset)
+            yield from sub
+
+    return _TYPE_NAMES[kind], lines()
 
 
 def _coords(wkb: bytes, offset: int = 0) -> tuple[int, list[list[tuple[float, float]]], int]:
@@ -69,21 +90,20 @@ def _coords(wkb: bytes, offset: int = 0) -> tuple[int, list[list[tuple[float, fl
     raise ValueError(f"unsupported WKB geometry type {kind}")
 
 
-def parse_wkb(wkb: bytes) -> tuple[str, list[list[tuple[float, float]]]]:
-    kind, parts, _ = _coords(bytes(wkb))
-    return _TYPE_NAMES[kind], parts
-
-
-def envelope(parts: Sequence[Sequence[tuple[float, float]]]) -> tuple[float, float, float, float]:
-    xs = [x for part in parts for x, _ in part]
-    ys = [y for part in parts for _, y in part]
-    return min(xs), max(xs), min(ys), max(ys)
+def envelope(parts: Iterable[Sequence[tuple[float, float]]]) -> tuple[float, float, float, float]:
+    minx = miny = math.inf
+    maxx = maxy = -math.inf
+    for part in parts:
+        for x, y in part:
+            minx, maxx = min(minx, x), max(maxx, x)
+            miny, maxy = min(miny, y), max(maxy, y)
+    return minx, maxx, miny, maxy
 
 
 def gpkg_blob(wkb: bytes, srs_id: int = WGS84) -> bytes:
     """A GeoPackage geometry: "GP", version 0, flags (little-endian header, an [minx, maxx,
     miny, maxy] envelope), the SRS id, the envelope, then the WKB unchanged."""
-    _kind, parts = parse_wkb(wkb)
+    _kind, parts = iter_parts(wkb)
     flags = 0b0000_0011
     return (
         b"GP"
@@ -98,31 +118,43 @@ def _fmt(value: float) -> str:
     return f"{value:.6f}".rstrip("0").rstrip(".")
 
 
+def wkt_pieces(wkb: bytes) -> Iterator[str]:
+    """The geometry as WKT, a part at a time."""
+    kind, parts = iter_parts(wkb)
+    lines = ("(" + ", ".join(f"{_fmt(x)} {_fmt(y)}" for x, y in part) + ")" for part in parts)
+    if kind == "MULTILINESTRING":
+        yield "MULTILINESTRING ("
+        for n, line in enumerate(lines):
+            yield (", " if n else "") + line
+        yield ")"
+    else:
+        yield f"{kind} {next(lines)}"
+
+
 def to_wkt(wkb: bytes) -> str:
-    kind, parts = parse_wkb(wkb)
+    return "".join(wkt_pieces(wkb))
 
-    def line(part):
-        return ", ".join(f"{_fmt(x)} {_fmt(y)}" for x, y in part)
 
-    if kind == "POINT":
-        x, y = parts[0][0]
-        return f"POINT ({_fmt(x)} {_fmt(y)})"
-    if kind == "LINESTRING":
-        return f"LINESTRING ({line(parts[0])})"
-    return "MULTILINESTRING (" + ", ".join(f"({line(p)})" for p in parts) + ")"
+def geojson_pieces(wkb: bytes) -> Iterator[str]:
+    """The geometry as GeoJSON text, a part at a time."""
+    kind, parts = iter_parts(wkb)
+    texts = (
+        "[" + ",".join(f"[{round(x, 6)!r},{round(y, 6)!r}]" for x, y in part) + "]"
+        for part in parts
+    )
+    if kind == "MULTILINESTRING":
+        yield '{"type":"MultiLineString","coordinates":['
+        for n, text in enumerate(texts):
+            yield ("," if n else "") + text
+        yield "]}"
+    elif kind == "LINESTRING":
+        yield '{"type":"LineString","coordinates":' + next(texts) + "}"
+    else:
+        yield '{"type":"Point","coordinates":' + next(texts)[1:-1] + "}"
 
 
 def to_geojson(wkb: bytes) -> dict:
-    kind, parts = parse_wkb(wkb)
-
-    def rounded(part):
-        return [[round(x, 6), round(y, 6)] for x, y in part]
-
-    if kind == "POINT":
-        return {"type": "Point", "coordinates": rounded(parts[0])[0]}
-    if kind == "LINESTRING":
-        return {"type": "LineString", "coordinates": rounded(parts[0])}
-    return {"type": "MultiLineString", "coordinates": [rounded(p) for p in parts]}
+    return json.loads("".join(geojson_pieces(wkb)))
 
 
 # --- GeoPackage ----------------------------------------------------------------------------
@@ -137,6 +169,11 @@ class _Layer:
     fields: tuple[tuple[str, str], ...]
     bounds: list[float] = field(default_factory=lambda: [math.inf, math.inf, -math.inf, -math.inf])
     count: int = 0
+
+
+# The most geometry held before it is written: the export has 256M on the beta, and one rating
+# row can be megabytes (our default).
+BATCH_BYTES = 4 << 20
 
 
 class GeoPackage:
@@ -207,7 +244,7 @@ class GeoPackage:
             f"VALUES (?{', ?' * len(names)})"
         )
         batch: list[tuple] = []
-        added = 0
+        added = held = 0
         for values, wkb in rows:
             blob = gpkg_blob(wkb)
             minx, maxx, miny, maxy = struct.unpack_from("<4d", blob, 8)
@@ -219,10 +256,12 @@ class GeoPackage:
                 max(b[3], maxy),
             )
             batch.append((blob, *(_sql_value(values.get(n)) for n in names)))
-            if len(batch) >= 5000:
+            held += len(blob)
+            if len(batch) >= 1000 or held >= BATCH_BYTES:
                 self.db.executemany(sql, batch)
                 added += len(batch)
                 batch.clear()
+                held = 0
         if batch:
             self.db.executemany(sql, batch)
             added += len(batch)
@@ -315,12 +354,19 @@ class CsvLayer:
         self.file = path.open("w", newline="", encoding="utf-8")
         self.file.write("# " + licence_line(layer) + "\n")
         self.names = [n for n, _ in fields]
-        self.writer = csv.writer(self.file)
-        self.writer.writerow([*self.names, "wkt"])
+        csv.writer(self.file).writerow([*self.names, "wkt"])
 
     def add(self, rows: Iterable[tuple[dict, bytes]]) -> None:
         for values, wkb in rows:
-            self.writer.writerow([*(_csv_value(values.get(n)) for n in self.names), to_wkt(wkb)])
+            # The csv module takes four bytes a character of a row: the WKT, megabytes for some
+            # rating rows, goes to the file beside it. Only its commas can need the quotes.
+            start = io.StringIO(newline="")
+            csv.writer(start).writerow([*(_csv_value(values.get(n)) for n in self.names), ""])
+            self.file.write(start.getvalue()[:-2])
+            quote = "" if wkb_type(wkb) == _POINT else '"'
+            self.file.write(quote)
+            self.file.writelines(wkt_pieces(wkb))
+            self.file.write(quote + "\r\n")
 
     def close(self) -> None:
         self.file.close()
@@ -342,8 +388,10 @@ class GeoJsonLayer:
             if not self.first:
                 self.file.write(",\n")
             self.first = False
-            feature = {"type": "Feature", "properties": values, "geometry": to_geojson(wkb)}
-            self.file.write(json.dumps(feature, ensure_ascii=False, separators=(",", ":")))
+            properties = json.dumps(values, ensure_ascii=False, separators=(",", ":"))
+            self.file.write('{"type":"Feature","properties":' + properties + ',"geometry":')
+            self.file.writelines(geojson_pieces(wkb))
+            self.file.write("}")
 
     def close(self) -> None:
         self.file.write("\n]}\n")
@@ -372,11 +420,13 @@ def readme(
     layers: dict[str, tuple[tuple[tuple[str, str], ...], int]],
     comparison: dict | None = None,
     areas: Sequence[str] | None = None,
+    metros: Sequence[tuple[str, str, int]] = (),
 ) -> str:
     """The README that travels with every file: what each layer and field is, the licence,
     the credits, and the sources linked rather than included. `areas` names the map's areas
     in words (the configured ones, `coverage.area_names`, when not given): the export holds
-    every live row, so the README says every area it covers."""
+    every live row, so the README says every area it covers. `metros` is each metro area the
+    files are split by: its key in the file names, its name and its road pieces."""
     if areas is None:
         from . import coverage
 
@@ -393,18 +443,28 @@ def readme(
         "kilometres beside them where it helps.\n\n"
     )
     w("## Files\n\n")
-    w("- `routemaker-data.gpkg`: every layer in one GeoPackage (QGIS, ArcGIS Pro, GDAL).\n")
     w(
-        "- `csv/<layer>.csv`: one CSV per layer, geometry as WKT in the `wkt` column. The "
-        "first line is a licence comment starting with `#`: skip one line when importing.\n"
+        "One set for each metro area, whole counties with the country around it, as far as our "
+        "map reaches. Each road piece is in one area only, the one it starts in.\n\n"
+        "| Area | In the file names | Road pieces |\n|---|---|---|\n"
     )
+    for key, name, roads in metros:
+        w(f"| {name} | `{key}` | {roads:,} |\n")
     w(
-        "- `geojson/<layer>.geojson`: every layer but `roads`, which is too large to be "
-        "useful as GeoJSON (use the GeoPackage or the CSV).\n\n"
+        "\n- `-gpkg.zip`: every layer in one GeoPackage (QGIS, ArcGIS Pro, GDAL).\n"
+        "- `-csv.zip`: one CSV per layer, geometry as WKT in the `wkt` column. The first line is "
+        "a licence comment starting with `#`: skip one line when importing.\n"
+        "- `-geojson.zip`: every layer but `roads`, which is too large to be useful as GeoJSON "
+        "(use the GeoPackage or the CSV).\n\n"
+        "A rating or a trail that crosses into another area is in both, each with its own part "
+        "and that part's miles.\n\n"
     )
     w("## Layers\n\n")
     for name, (fields, count) in layers.items():
-        w(f"### {name} ({count:,} features)\n\n{open_data.LAYER_DESCRIPTIONS[name]}\n\n")
+        w(
+            f"### {name} ({count:,} features in all areas)\n\n"
+            f"{open_data.LAYER_DESCRIPTIONS[name]}\n\n"
+        )
         w("| Field | Meaning |\n|---|---|\n")
         for field_name, _ in fields:
             w(f"| `{field_name}` | {open_data.FIELD_NOTES[field_name]} |\n")

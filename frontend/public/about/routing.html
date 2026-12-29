@@ -325,8 +325,9 @@ the left half of the traffic slider), hills (<code>use_hills</code>) and rough s
 <li><strong>Calm search.</strong> Past 80 on the traffic slider, RouteMaker asks Valhalla for alternatives, scores
 each by its calm-mile cost, then excludes the busiest stretches and the worst crossings and asks again, up to 5 rounds
 (our default) <span class="cite">(<a href="#ref-39" aria-label="Source 39">39</a>)</span>. It runs on a trip in one piece up to 37 mi [60 km]; only Trailmaxxing at the top of
-the slider is searched leg by leg past 19 mi [30 km]. An ordinary plan has about 40 seconds in all, a long calm ride
-up to 90 (our defaults).</li>
+the slider is searched leg by leg past 19 mi [30 km]. An ordinary plan has about 40 seconds, one over 93 mi [150 km]
+or searched leg by leg 50, and one that is both up to 90. A route already found gets up to 15 more to be rated, never past 90 in all
+(our defaults).</li>
 <li><strong>Much faster route.</strong> On Everyday, where junctions cost 5 minutes or more, a route that saves at
 least 5 minutes and 10% is taken instead. Any added steepness, at your Hills price, comes off the time saved. It may add up
 to a quarter mile [400 m] of LTS 3, but no LTS 4, Avoid or red junctions, and no less LTS 1 (our defaults, unmeasured).
@@ -833,7 +834,7 @@ cost as much as 2 extra miles of quiet street. Quiet streets meeting cost nothin
 <line class="axis" x1="10" y1="4" x2="10" y2="498"/>
 </svg>
 </div>
-<figcaption>Base costs of a junction no rater has rated, before the multipliers below.</figcaption>
+<figcaption>Base costs of a junction with no rating or estimate, before the multipliers below.</figcaption>
 </figure>
 <details class="more"><summary>More: Junctions</summary>
 <div class="more-body">
@@ -912,7 +913,7 @@ own junction reading <span class="cite">(<a href="#ref-40" aria-label="Source 40
 <figcaption>A rated movement's cost by its level, before rush hour. Below 2.5 it costs nothing, but for the give-way case (our defaults, unmeasured, on the road scale <span class="cite">(<a href="#ref-40" aria-label="Source 40">40</a>)</span>).</figcaption>
 </figure>
 <h3>Base costs and multipliers</h3>
-<p>A junction no rater has rated, and a right turn, use the base costs in the diagram above, multiplied by the
+<p>At a junction no rater has rated, a crossing or left turn takes our trained model's estimate where there is one. Anything else there, and any right turn, uses the base costs in the diagram above, multiplied by the
 crossed road's speed, lanes and traffic, and by the time of day <span class="cite">(<a href="#ref-5" aria-label="Source 5">5</a>, <a href="#ref-6" aria-label="Source 6">6</a>, <a href="#ref-7" aria-label="Source 7">7</a>, <a href="#ref-8" aria-label="Source 8">8</a>, <a href="#ref-9" aria-label="Source 9">9</a>, <a href="#ref-10" aria-label="Source 10">10</a>)</span>:</p>
 <ul>
 <li><strong>Rush hour</strong> 1.25 times, or 2 times where you give way to an LTS 4 or Avoid road that no signal
@@ -2209,7 +2210,7 @@ after a quiet spell is priced without it. The 95%, two days and one day are our 
 <ol class="refs">
   <li id="ref-1">Valhalla contributors. <a href="https://github.com/valhalla/valhalla">Valhalla routing engine</a> (3.9.1). Also: <a href="https://valhalla.github.io/valhalla/">documentation</a>. <a href="https://valhalla.github.io/valhalla/api/turn-by-turn/api-reference/#bicycle-costing-options">Bicycle costing options</a>. MIT.</li>
   <li id="ref-2">Valhalla contributors. <a href="https://github.com/valhalla/valhalla/blob/3.9.1/src/sif/bicyclecost.cc">src/sif/bicyclecost.cc</a> (3.9.1). MIT.</li>
-  <li id="ref-3">RouteMaker source: <a href="https://github.com/Macrophage87/RouteMaker/blob/v0.54.0/src/core/presets.py">Ride type settings</a> (src/core/presets.py), <a href="https://github.com/Macrophage87/RouteMaker/blob/v0.54.0/docs/stress/stress-number.md">cost figures, docs/stress/stress-number.md</a> (v0.54.0).</li>
+  <li id="ref-3">RouteMaker source: <a href="https://github.com/Macrophage87/RouteMaker/blob/v0.55.0/src/core/presets.py">Ride type settings</a> (src/core/presets.py), <a href="https://github.com/Macrophage87/RouteMaker/blob/v0.55.0/docs/stress/stress-number.md">cost figures, docs/stress/stress-number.md</a> (v0.55.0).</li>
   <li id="ref-4">District Department of Transportation. <a href="https://rh.dcgis.dc.gov/dcgis/rest/services/DDOT/PavementConditionIndex/FeatureServer/5">Pavement Condition Index</a> (FY 2025, 2025). DC GIS map service.</li>
   <li id="ref-5">Oregon Department of Transportation. <a href="https://www.oregon.gov/odot/Planning/Documents/APMv2_Ch14.pdf">Analysis Procedures Manual, chapter 14</a> (version 2).</li>
   <li id="ref-6">Mekuria, Furth and Nixon. <a href="https://transweb.sjsu.edu/sites/default/files/1005-low-stress-bicycling-network-connectivity.pdf">Low-Stress Bicycling and Network Connectivity</a> (Report 11-19, 2012). Mineta Transportation Institute.</li>
@@ -2224,7 +2225,7 @@ after a quiet spell is priced without it. The 95%, two days and one day are our 
   <li id="ref-15">State of Delaware. <a href="https://delcode.delaware.gov/title21/c041/sc12/index.html">21 Del. C. 4196A, Bicycle approaching or entering intersection</a>. Delaware Code Online.</li>
   <li id="ref-16">Transportation Research Board. <a href="https://www.trb.org/Main/Blurbs/175169.aspx">Highway Capacity Manual, Exhibit 20-2</a> (6th edition, 2016).</li>
   <li id="ref-17">Martin, Milliken, Cobb, McCole and Coggan. <a href="https://doi.org/10.1123/jab.14.3.276">Validation of a mathematical model for road cycling power</a> (Journal of Applied Biomechanics 14, 1998).</li>
-  <li id="ref-18">RouteMaker source: <a href="https://github.com/Macrophage87/RouteMaker/blob/v0.54.0/src/routemaker/effort.py">Hill costs</a> (src/routemaker/effort.py), <a href="https://github.com/Macrophage87/RouteMaker/blob/v0.54.0/src/routemaker/climbs.py">climbs.py</a>, <a href="https://github.com/Macrophage87/RouteMaker/blob/v0.54.0/src/routemaker/grade_stress.py">grade_stress.py</a>, <a href="https://github.com/Macrophage87/RouteMaker/blob/v0.54.0/src/routemaker/hill_cost.py">hill_cost.py</a> (v0.54.0).</li>
+  <li id="ref-18">RouteMaker source: <a href="https://github.com/Macrophage87/RouteMaker/blob/v0.55.0/src/routemaker/effort.py">Hill costs</a> (src/routemaker/effort.py), <a href="https://github.com/Macrophage87/RouteMaker/blob/v0.55.0/src/routemaker/climbs.py">climbs.py</a>, <a href="https://github.com/Macrophage87/RouteMaker/blob/v0.55.0/src/routemaker/grade_stress.py">grade_stress.py</a>, <a href="https://github.com/Macrophage87/RouteMaker/blob/v0.55.0/src/routemaker/hill_cost.py">hill_cost.py</a> (v0.55.0).</li>
   <li id="ref-19">U.S. Geological Survey. <a href="https://www.usgs.gov/3d-elevation-program">3D Elevation Program (3DEP)</a>. U.S. public domain.</li>
   <li id="ref-20">Allen, Coggan and McGregor. <a href="https://books.google.com/books?vid=ISBN9781948006101">Training and Racing with a Power Meter</a> (3rd edition, ISBN 978-1-948006-10-1, 2019). VeloPress.</li>
   <li id="ref-21">American Council on Exercise. <a href="https://acefitness.org/certifiednewsarticle/888/ace-sponsored-research-validating-the-talk-test-as-a-measure-of-exercise-intensity">Validating the talk test as a measure of exercise intensity</a>.</li>
@@ -2245,21 +2246,21 @@ after a quiet spell is priced without it. The 95%, two days and one day are our 
   <li id="ref-36">National Weather Service. <a href="https://www.weather.gov/documentation/services-web-api">API Web Service</a>. U.S. public domain.</li>
   <li id="ref-37">Open-Meteo. <a href="https://open-meteo.com/en/docs">Forecast API</a>. CC BY 4.0.</li>
   <li id="ref-38">Fairfax County Park Authority. <a href="https://www.fairfaxcounty.gov/parks/park-alerts">Park Alerts</a>.</li>
-  <li id="ref-39">RouteMaker source: <a href="https://github.com/Macrophage87/RouteMaker/blob/v0.54.0/src/core/routing.py">Route planning and the calm search</a> (src/core/routing.py), <a href="https://github.com/Macrophage87/RouteMaker/blob/v0.54.0/src/core/refine.py">refine.py</a> (v0.54.0).</li>
-  <li id="ref-40">RouteMaker source: <a href="https://github.com/Macrophage87/RouteMaker/blob/v0.54.0/docs/stress/intersections.md">Junction costs</a> (docs/stress/intersections.md) (v0.54.0).</li>
+  <li id="ref-39">RouteMaker source: <a href="https://github.com/Macrophage87/RouteMaker/blob/v0.55.0/src/core/routing.py">Route planning and the calm search</a> (src/core/routing.py), <a href="https://github.com/Macrophage87/RouteMaker/blob/v0.55.0/src/core/refine.py">refine.py</a> (v0.55.0).</li>
+  <li id="ref-40">RouteMaker source: <a href="https://github.com/Macrophage87/RouteMaker/blob/v0.55.0/docs/stress/intersections.md">Junction costs</a> (docs/stress/intersections.md) (v0.55.0).</li>
   <li id="ref-41">U.S. National Park Service. <a href="https://www.law.cornell.edu/cfr/text/36/4.30">36 CFR 4.30, Bicycles</a>. Legal Information Institute, Cornell Law School. U.S. public domain.</li>
   <li id="ref-42">U.S. Congress. <a href="https://www.law.cornell.edu/uscode/text/16/1133">16 U.S.C. 1133, Use of wilderness areas (Wilderness Act)</a>. Legal Information Institute, Cornell Law School. U.S. public domain.</li>
   <li id="ref-43">NOAA Center for Operational Oceanographic Products and Services. <a href="https://api.tidesandcurrents.noaa.gov/api/prod/">CO-OPS Data Retrieval API (tide predictions)</a>. U.S. public domain.</li>
   <li id="ref-44">DC Department of Public Works. <a href="https://maps2.dcgis.dc.gov/dcgis/rest/services/DPW/SnowDashboardProduction/FeatureServer">Snow dashboard: storm events and plow route completion (SnowDashboardProduction)</a>. DC GIS map service. District Department of Transportation. <a href="https://maps2.dcgis.dc.gov/dcgis/rest/services/DDOT/SnowData/FeatureServer">Snow and ice condition assessments (SnowData)</a>. DC GIS map service.</li>
   <li id="ref-45">Florida Department of Transportation, District One. <a href="https://www.swflroads.com/roadwatch/County/Sarasota">RoadWatch: lane and road closures by county</a>. SWFLRoads.</li>
-  <li id="ref-46">RouteMaker source: <a href="https://github.com/Macrophage87/RouteMaker/blob/v0.54.0/src/core/closure_agent.py">Closure agent and its pages</a> (src/core/closure_agent.py) (v0.54.0).</li>
-  <li id="ref-47">RouteMaker source: <a href="https://github.com/Macrophage87/RouteMaker/blob/v0.54.0/src/routemaker/ice_spots.py">Ice and snow prices</a> (src/routemaker/ice_spots.py), <a href="https://github.com/Macrophage87/RouteMaker/blob/v0.54.0/src/routemaker/plowed.py">plowed.py</a>, <a href="https://github.com/Macrophage87/RouteMaker/blob/v0.54.0/frontend/src/lib/winterRoute.ts">winterRoute.ts</a> (v0.54.0).</li>
-  <li id="ref-48">RouteMaker source: <a href="https://github.com/Macrophage87/RouteMaker/blob/v0.54.0/docs/SCORECARD.md">Route scorecard: 38 test trips</a> (docs/SCORECARD.md) (v0.54.0).</li>
+  <li id="ref-46">RouteMaker source: <a href="https://github.com/Macrophage87/RouteMaker/blob/v0.55.0/src/core/closure_agent.py">Closure agent and its pages</a> (src/core/closure_agent.py) (v0.55.0).</li>
+  <li id="ref-47">RouteMaker source: <a href="https://github.com/Macrophage87/RouteMaker/blob/v0.55.0/src/routemaker/ice_spots.py">Ice and snow prices</a> (src/routemaker/ice_spots.py), <a href="https://github.com/Macrophage87/RouteMaker/blob/v0.55.0/src/routemaker/plowed.py">plowed.py</a>, <a href="https://github.com/Macrophage87/RouteMaker/blob/v0.55.0/frontend/src/lib/winterRoute.ts">winterRoute.ts</a> (v0.55.0).</li>
+  <li id="ref-48">RouteMaker source: <a href="https://github.com/Macrophage87/RouteMaker/blob/v0.55.0/docs/SCORECARD.md">Route scorecard: 38 test trips</a> (docs/SCORECARD.md) (v0.55.0).</li>
 </ol>
 <p class="next">Next: <a href="/about/trails.html">Mountain Bike, Mountain Goat and Gravel</a></p>
 </main>
 <footer>
-  <p>Part of RouteMaker's documentation. It describes version 0.54.0. The code is
+  <p>Part of RouteMaker's documentation. It describes version 0.55.0. The code is
   open source under the MIT license:
   <a href="https://github.com/Macrophage87/RouteMaker">github.com/Macrophage87/RouteMaker</a>.</p>
   <p><a href="/">Back to the map</a></p>

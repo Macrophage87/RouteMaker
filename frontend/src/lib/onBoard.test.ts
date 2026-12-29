@@ -162,6 +162,13 @@ test("no fix underground: the timetable, from the planned wait, places the train
   assert.equal(out2.state.done, true);
 });
 
+test("reached by the timetable, which live times then put back: left DWELL_S later as an estimate, never said as a fact", () => {
+  const start = onBoardStart(0);
+  const due = onBoardStep(LEG, start, 240_000 + 4 * 120_000);
+  const out = onBoardStep(LEG, { ...due.state, boardedAt: due.state.boardedAt! + 300_000, live: "RD" }, 240_000 + 4 * 120_000 + DWELL_S * 1000 + 1000);
+  assert.deepEqual(out.said, ["Next stop should be Union Station. Get off there."]);
+});
+
 test("boarding first seen two stops on: the time left, each stop's time and the timetable count from the first stop's departure", () => {
   const t0 = 1_000_000;
   // The train left Takoma at t0; the first fix on board is at Brookland-CUA (240 s on), and none after it (a tunnel).
@@ -1010,6 +1017,20 @@ test("off a bus, the walk's cues wait for walking pace at the stop, or a while a
   // Held at the light for half a minute; put down there, it is a minute.
   assert.equal(go([[7100, 6], [7160, 0], [7160, 0], [7160, 0], [7160, 0], [7160, 0], [7160, 0], [7185, 5]]).at(-1), false);
   assert.deepEqual(go(Array.from({ length: 14 }, (_, i): [number, number] => [7160 + i, 1])).map((on, i) => (on ? i : 0)).filter(Boolean), [12, 13]);
+});
+
+test("off a bus, the last walk only a few yards, to a dock or the finish: over as the bus slows to a walk by its stop; one to another bus is not", () => {
+  const walk = (m: number) => stepOf("walk", { coordinates: [north(7200), north(7200 + m)] });
+  const next = { ...BUS, stops: BUS.stops!.map((stop, i) => ({ ...stop, point: north(7212 + i * 400) })), coordinates: [north(7212), north(8012)] };
+  for (const [steps, over] of [[[walk(12)], true], [[walk(200)], false], [[walk(12), next], false]] as const) {
+    const parts = onwardOf([stepOf("walk", { route_line: true }), BUS, ...steps], 0);
+    let s: OnwardState = { ...onwardStart(parts, 0), index: 1, walk: walkStart() };
+    for (const [i, [m, speedMs]] of ([[7100, 10], [7185, 6], [7198, 2], [7200, 0], [7200, 0]] as const).entries()) {
+      if (i < 3) assert.equal(s.index, 1);
+      s = onwardStep(parts, s, (i + 1) * 3000, { ...fix(north(m), 5, (i + 1) * 3000), speedMs }, "full").state;
+    }
+    assert.equal(s.index, over ? 2 : 1);
+  }
 });
 
 test("off a train with a bus to walk to: a Wi-Fi fix on the platform ends no walk; at the stop, the bus is said", () => {

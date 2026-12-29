@@ -115,6 +115,7 @@ from . import (
     offline_places,
     parallel,
     plan_cancel,
+    plan_progress,
     presets,
     ratelimit,
     reach,
@@ -1684,6 +1685,9 @@ class RatedJunctionOut(Schema):
         description="The movement the route makes there."
     )
     level: float = Field(description="That movement's level: the marker's colour.")
+    estimated: bool = Field(
+        default=False, description="Our trained model gave the levels, not the raters."
+    )
     moves: list[RatedMoveOut] = Field(
         description="Every movement that can be made there, for the junction's panel."
     )
@@ -5335,6 +5339,9 @@ def route(request, body: RouteIn, response: HttpResponse):
     # Server-Timing header on every answer, and one log line with no location in it.
     timings = timing.Timings(started=timing.now() - _waited_s(request))
     timings.mark("wait")
+    progress = plan_progress.begin(request)
+    if progress is not None:
+        timings.passed = progress.passed
     token = timing.start(timings)
     # A plan that names itself can be cancelled (core.plan_cancel): its router calls ask.
     watch = plan_cancel.watch_for(request)
@@ -5582,6 +5589,28 @@ class CancelIn(Schema):
 def route_cancel(request, body: CancelIn):
     plan_cancel.record(request, body.plan_id)
     return Status(204, None)
+
+
+class PlanProgressOut(Schema):
+    step: Literal["route", "compare", "calm", "crossings", "answer"] | None = Field(
+        description="The step the plan is on, in this order; null where it is not known."
+    )
+
+
+@api.get(
+    "/route/progress/{plan_id}",
+    response={200: PlanProgressOut, 429: ErrorOut, 500: ErrorOut},
+    summary="Which step a plan of this client's is on",
+    description=(
+        "For a plan sent with this `X-Plan-Id` from the same address, while it runs:"
+        " `route` (finding a route), `compare` (weighing other ways), `calm` (looking for calmer"
+        " streets), `crossings` (looking for easier crossings), `answer` (reading the route's"
+        " stress). It takes no routing slot."
+    ),
+)
+@decorate_view(ratelimit.rate_limited(ratelimit.PLAN_PROGRESS), errors_as_json)
+def route_progress(request, plan_id: str):
+    return {"step": plan_progress.read(request, plan_id)}
 
 
 class CalmerLaterOut(Schema):
@@ -8128,6 +8157,10 @@ class LiveArrivalOut(Schema):
     times: list[str] = Field(description='The same arrivals as local clock times: "5:42 pm".')
     color: str | None = Field(default=None, description="A rail line's colour, as `lines` gives.")
     credit: str = Field(description='The feed\'s credit: "Data: Pittsburgh Regional Transit".')
+    rider_terms: str | None = Field(
+        default=None,
+        description="Our page of terms these times are used under, where the feed asks.",
+    )
 
 
 class StationTimesOut(Schema):
@@ -9622,6 +9655,13 @@ class PlaceOut(Schema):
             "Search: for an area (a park, refuge or campus), the name of the way in it was moved"
             " to (its visitor centre, entrance, parking, trailhead or boat launch), which"
             " lon and lat then are; null where the result is where it is."
+        ),
+    )
+    of_kind: bool = Field(
+        default=False,
+        description=(
+            "Search: it is one of the nearest of the kind of place asked for ('coffee',"
+            " 'pharmacy near me', 'library in Bethesda'). These lead, nearest first."
         ),
     )
 

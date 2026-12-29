@@ -7,6 +7,7 @@ import { renderToStaticMarkup } from "react-dom/server";
 import { foodHowFar, foodText } from "./food.ts";
 import { FoodFinder, type FoodFinderProps } from "./foodFinder.ts";
 import type { LonLat } from "./geo.ts";
+import list from "./place-kinds.json" with { type: "json" };
 import type { Place } from "./geocode.ts";
 import { GROCERY_HEADING, GROCERY_QUERY, groceryFoundSaid, groceryResults, isGroceryQuery } from "./grocery.ts";
 
@@ -26,11 +27,10 @@ const store = (name: string, lon: number, lat: number, id: number, value = "supe
 test("the chip's words, and the same words typed, are a grocery search; food words are not", () => {
   for (const q of ["grocery", "Groceries", " grocery store ", "Supermarket", "supermercado", "grocery near me", "supermercados cerca de mí"]) assert.ok(isGroceryQuery(q), q);
   for (const q of ["", "crab", "farm stands", "market", "grocery outlet bakery"]) assert.ok(!isGroceryQuery(q), q);
-  // One of the server's tag searches (src/core/geocode.py TAG_SEARCHES): supermarkets and small grocers near the bias point.
+  // A kind of place to the server (place-kinds.json): supermarkets and small grocers near the bias point.
   assert.equal(GROCERY_QUERY, "supermarket");
-  const tags = readFileSync(new URL("../../../src/core/geocode.py", import.meta.url), "utf8");
-  assert.match(tags, /GROCERY_TAGS = \("shop:supermarket", "shop:grocery", "shop:greengrocer"\)/);
-  assert.match(tags, /phrase: GROCERY_TAGS[\s\S]*?"supermarket",/);
+  assert.ok(list.kinds.grocery.en.includes(GROCERY_QUERY));
+  assert.deepEqual(list.kinds.grocery.tags, ["shop=supermarket", "shop=grocery", "shop=greengrocer"]);
 });
 
 test("the stores are listed nearest the start first, as food rows with their distance and no hours", () => {

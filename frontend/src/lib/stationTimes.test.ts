@@ -203,3 +203,16 @@ test("one end from both tracks reads as one row's end (2026-11-08: live trains n
   assert.equal(rows[0].shown.match(/to Glenmont/g)?.length, 1);
   assert.match(rows[0].shown, /to Glenmont 3 min, 9 min/);
 });
+
+test("a request that never answers is waited for half a minute, then asked again", async () => {
+  clearStationTimes();
+  const point: [number, number] = [-77.01, 38.91];
+  let asked = 0;
+  const hung = () => ((asked += 1), new Promise<never>(() => {}));
+  void requestStationTimes(point, { fetchImpl: hung, nowMs: 0 });
+  void requestStationTimes(point, { fetchImpl: hung, nowMs: TIMES_TTL_MS - 1 });
+  assert.equal(asked, 1, "shared");
+  void requestStationTimes(point, { fetchImpl: hung, nowMs: TIMES_TTL_MS });
+  assert.equal(asked, 2);
+  clearStationTimes();
+});

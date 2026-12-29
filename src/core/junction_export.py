@@ -36,6 +36,7 @@ import gzip
 import json
 import logging
 import math
+import zlib
 from collections.abc import Iterable, Iterator
 from dataclasses import dataclass, field
 from pathlib import Path
@@ -54,6 +55,9 @@ log = logging.getLogger(__name__)
 TILE_DEG = 0.05
 MARGIN_DEG = 0.003
 BEACON_M = 30.0
+# The rating model learns from the rated junctions of one tile in five: some 280,000 of 1.4 million,
+# twice what it first learned from. Our default, unmeasured.
+RATED, RATED_ONE_IN = "rated-junctions.jsonl.gz", 5
 # Car-only ways: in the map they are no network, but a rider crosses where they meet one.
 CAR_ONLY_CLASSES = {"motorway", "motorway_link", "trunk", "trunk_link"}
 # Nodes whose tags the raters read.
@@ -283,17 +287,23 @@ def _beacons(box) -> list[tuple[float, float]]:
         return [tuple(r) for r in cursor.fetchall()]
 
 
-def _rated_nodes(box) -> set[int]:
-    from .models import JunctionRater
+def _rated_nodes(box) -> dict[int, dict | None]:
+    """Each node the raters rated, with their levels; None where its roads' facts have changed
+    since. The rating model's own estimates are not ratings."""
+    from .models import JunctionRatedFacts, JunctionRater
 
-    w, s, e, n = box
     with connection.cursor() as cursor:
         cursor.execute(
-            f"SELECT node FROM {JunctionRater._meta.db_table} "  # noqa: S608 - fixed name
-            "WHERE location && ST_MakeEnvelope(%s, %s, %s, %s, 4326)",
-            [w, s, e, n],
+            f"SELECT t.node, t.cross_stress, t.left_stress, f.changed FROM "  # noqa: S608 - fixed names
+            f"{JunctionRater._meta.db_table} AS t LEFT JOIN {JunctionRatedFacts._meta.db_table} "
+            "AS f ON f.junction = t.junction "
+            "WHERE NOT t.by_model AND t.location && ST_MakeEnvelope(%s, %s, %s, %s, 4326)",
+            list(box),
         )
-        return {r[0] for r in cursor.fetchall()}
+        return {
+            node: None if changed else {"cross": cross, "left": left}
+            for node, cross, left, changed in cursor.fetchall()
+        }
 
 
 @dataclass
@@ -326,8 +336,10 @@ def tile_items(
     placer: Placer,
     unrated: bool = False,
     counts: dict | None = None,
+    answers: bool = False,
 ) -> Iterator[dict]:
-    """The items of the junctions whose smallest node lies in `tile`."""
+    """The items of the junctions whose smallest node lies in `tile`: with `unrated` only those
+    no rater has rated, with `answers` only those one has, each with its levels (`answer`)."""
     w, s, e, n = tile
     wide = (w - MARGIN_DEG, s - MARGIN_DEG, e + MARGIN_DEG, n + MARGIN_DEG)
     counts = counts if counts is not None else {}
@@ -358,9 +370,12 @@ def tile_items(
         lon, lat = way.coords[i]
         if w <= lon < e and s <= lat < n:
             groups.append(nodes)
-    rated = _rated_nodes(wide) if unrated else set()
-    if rated:
-        kept = [g for g in groups if not rated & set(g)]
+    rated = _rated_nodes(wide) if unrated or answers else {}
+    if answers:
+        # Every node of a junction carries its rating: the first one's.
+        groups = [g for g in groups if next((rated[x] for x in g if x in rated), None)]
+    elif rated:
+        kept = [g for g in groups if not rated.keys() & set(g)]
         counts["already rated"] = counts.get("already rated", 0) + len(groups) - len(kept)
         groups = kept
     wanted = []
@@ -385,6 +400,8 @@ def tile_items(
             banned_turns=banned,
             near=near,
         )
+        if answers:
+            item["answer"] = next(rated[x] for x in nodes if x in rated)
         item["node_places"] = {
             str(x): [round(p[0], 7), round(p[1], 7)] for x, p in zip(nodes, places, strict=True)
         }
@@ -433,6 +450,32 @@ def export(
             if k % 50 == 0:
                 say(f"  {k:,} of {len(every):,} tiles, {counts['junctions']:,} junctions")
     return counts
+
+
+def export_rated(out: Path, boxes: list[tuple[float, float, float, float]], say=print) -> int:
+    """Write `rated-junctions.jsonl.gz`: the junctions our raters rated in one tile in
+    RATED_ONE_IN, with their levels, for the rating model to learn from and never for a rater
+    (docs/stress/rating-model.md). The extract must be loaded first. How many."""
+    schema = stress_edits.live_schema()
+    out.mkdir(parents=True, exist_ok=True)
+    every = [
+        t for t in tiles(boxes) if zlib.crc32(f"{t[0]:.2f},{t[1]:.2f}".encode()) % RATED_ONE_IN == 0
+    ]
+    part, count = out / f"{RATED}.part", 0
+    try:
+        with gzip.open(part, "wt", encoding="utf-8") as items:
+            for k, tile in enumerate(every, 1):
+                for item in tile_items(schema, tile, Placer(), answers=True):
+                    del item["node_places"]
+                    items.write(json.dumps(item, separators=(",", ":")) + "\n")
+                    count += 1
+                if k % 50 == 0:
+                    say(f"  {k:,} of {len(every):,} tiles, {count:,} junctions")
+        if count:
+            part.replace(out / RATED)
+    finally:
+        part.unlink(missing_ok=True)
+    return count
 
 
 def blind_entries(items: Path, out: Path, say=print) -> dict:

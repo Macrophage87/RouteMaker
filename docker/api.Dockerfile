@@ -176,6 +176,10 @@ COPY --chown=root:root scripts/fetch_transit_gtfs.py scripts/build_transit_sched
 COPY --chown=root:root frontend/src/amenity-data/bike-parking.json ./frontend/src/amenity-data/bike-parking.json
 COPY --chown=root:root frontend/src/amenity-data/food.json ./frontend/src/amenity-data/food.json
 COPY --chown=root:root frontend/src/amenity-data/places.json ./frontend/src/amenity-data/places.json
+# The kinds of place a search can ask for, and the map's own restrooms, water and repair stands, which
+# Photon mostly lacks (src/core/place_kinds.py).
+COPY --chown=root:root frontend/src/lib/place-kinds.json ./frontend/src/lib/place-kinds.json
+COPY --chown=root:root frontend/src/amenity-data/water-restrooms.json ./frontend/src/amenity-data/water-restrooms.json
 # The trail mile lines a park closure given by milepost is placed on (routemaker.park_alerts).
 COPY --chown=root:root frontend/src/amenity-data/trail-miles.json ./frontend/src/amenity-data/trail-miles.json
 # The closed sites and their gates: a trip point inside one goes to its gate (routemaker.restricted_sites).
