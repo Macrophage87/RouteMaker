@@ -630,7 +630,12 @@ test("no fix after the last stop: the way out first, and in the end Ride the res
   }
 });
 
-const cardOf = (r: Awaited<ReturnType<typeof trainRide>>) => r.screen.container.querySelector(".cue-card")?.textContent ?? "";
+/** The card's text, less its line on sunrise, sunset and dusk, which is there or not by the hour the test runs. */
+const cardOf = (r: Awaited<ReturnType<typeof trainRide>>) => {
+  const card = r.screen.container.querySelector(".cue-card")?.cloneNode(true) as Element | undefined;
+  card?.querySelector(".ride-light-below")?.remove();
+  return card?.textContent ?? "";
+};
 
 test("Get off here is the card's first line from when it is said until the rider is off", async () => {
   for (const mode of ["rail", "bus"] as const) {
@@ -750,8 +755,7 @@ test("a door by the stop, the bus held at a light short of it: Get off here is t
       assert.equal(r.rests.length, begun);
       await r.go(spot(-short), spot(0), 6);
       for (let i = 0; i < 5; i += 1) await r.fix(spot(0), 0);
-      // Near sunset the ride's sunset line stands between.
-      assert.match(cardOf(r), /Go round(?:Sunset [^·]*· Dusk [\d:]+ [AP]M)?Get off here: Penn\./);
+      assert.match(cardOf(r), /Go roundGet off here: Penn\./);
       assert.equal(r.rests.length, 1);
     } finally {
       await r.done();
