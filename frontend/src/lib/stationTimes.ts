@@ -335,8 +335,8 @@ export function cachedStationTimes(point: LonLat, nowMs = Date.now(), bus = fals
   return hit && nowMs >= hit.atMs && nowMs - hit.atMs < ttl ? hit.value : undefined;
 }
 
-/** Those being fetched: the boarding card and the ride (lib/liveRide.ts) ask for the same ones at once. */
-const asking = new Map<string, Promise<StationTimes | null>>();
+/** Those being fetched: the boarding card and the ride (lib/liveRide.ts) ask for the same ones at once, and wait no longer than TIMES_TTL_MS for one that hangs. */
+const asking = new Map<string, { atMs: number; answer: Promise<StationTimes | null> }>();
 
 /**
  * A station's times now, or null when the server has none (no timetable installed, or no answer):
@@ -351,9 +351,12 @@ export async function requestStationTimes(
   const cached = cachedStationTimes(point, nowMs, options.bus, options.ferry);
   if (cached !== undefined) return cached;
   if (options.signal) return fetchTimes(url, nowMs, options);
-  const answer = asking.get(url) ?? fetchTimes(url, nowMs, options).finally(() => asking.delete(url));
-  asking.set(url, answer);
-  return answer;
+  const going = asking.get(url);
+  if (going && Math.abs(nowMs - going.atMs) < TIMES_TTL_MS) return going.answer;
+  const asked = { atMs: nowMs, answer: fetchTimes(url, nowMs, options) };
+  asking.set(url, asked);
+  void asked.answer.finally(() => asking.get(url) === asked && asking.delete(url));
+  return asked.answer;
 }
 
 async function fetchTimes(url: string, nowMs: number, options: { fetchImpl?: FetchLike; signal?: AbortSignal }): Promise<StationTimes | null> {
