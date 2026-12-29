@@ -102,8 +102,8 @@ class TestSearch:
         assert 0.88 * 20 * MILE <= best.metres <= 1.05 * 20 * MILE
         # Each hill is climbed from its south, so six of the eight fit: about 60 m each.
         assert best.climb_m >= 6 * 55
-        # No road ridden twice.
-        assert best.retrace_m == 0
+        # No road ridden twice, but for a crossing.
+        assert best.retrace_m <= 20
 
     def test_a_shorter_loop_rides_fewer_hills_and_stays_near_its_length(self) -> None:
         best = find(Plain(), HILLS, miles=9)[0]
@@ -164,6 +164,40 @@ class TestSearch:
 
         assert find(down, HILLS) == []
 
+    def test_a_loops_stress_is_read_as_one_line_and_leg_by_leg_where_that_fails(self) -> None:
+        asked: list[int] = []
+
+        def trace(parts, graph, cap_s):
+            asked.append(len(parts))
+            return {"1": 1.0}
+
+        assert find(Plain(), HILLS, trace=trace)[0].stress == {"1": 1.0}
+        assert set(asked) == {1}
+
+        def legs_only(parts, graph, cap_s):
+            return {"1": float(len(parts))} if len(parts) > 1 else None
+
+        assert find(Plain(), HILLS, trace=legs_only)[0].stress["1"] > 1
+
+    def test_a_stretchs_stress_is_read_only_when_asked_for(self) -> None:
+        router = bike_loop.Router(routing.clock() + 30, Plain(), lambda *a: {"4": 100.0})
+        finder = hill_loop.Finder(router, START, 20 * MILE, payload_of, HILLS)
+        key = (hill_loop.HOME, 0)
+        finder.learn([key])
+        way = finder.paper.known[key]
+        assert way.stress is None and way.unread
+        quiet = way.worth
+        finder.learn([], [key])
+        assert way.stress == {"4": 100.0} and not way.unread
+        assert way.worth == pytest.approx(quiet - hill_loop.VERY_BUSY_COST * 100)
+
+    def test_a_loop_ridden_twice_over_is_offered_only_where_it_is_the_best(
+        self, monkeypatch
+    ) -> None:
+        assert len(find(Plain(), HILLS, miles=9)) > 1
+        monkeypatch.setattr(hill_loop, "retraced", lambda line: 5000.0)
+        assert len(find(Plain(), HILLS, miles=9)) == 1
+
     def test_unread_stress_does_not_lose_the_loop(self) -> None:
         def broken(parts, graph, cap_s):
             raise routing.DeadlineExceeded("slow")
@@ -215,6 +249,20 @@ class TestDoublingBack:
         keys = hill_loop.keys_of([0])
         assert keys == [(hill_loop.HOME, 0), (0, 0), (0, hill_loop.HOME)]
         assert paper.twice_m(keys) == pytest.approx(climb.length_m, rel=0.1)
+
+    def test_a_climb_reached_only_by_riding_down_it_is_left_out(self) -> None:
+        # 60 m of climbing, 800 m of it ridden down first: not worth it.
+        climb = HILLS[0]
+        paper = hill_loop.Paper(START, [climb])
+        paper.add((0, 0), hill_loop.Stretch(list(climb.line), climb.length_m, climb.gain_m))
+        paper.add((0, hill_loop.HOME), hill_loop.Stretch([climb.summit, at(3000, 0)], 5000, 0))
+        down = [at(-3000, 0), *reversed(climb.line)]
+        paper.add((hill_loop.HOME, 0), hill_loop.Stretch(down, 5000, 0))
+        rng = random.Random(hill_loop.SEED)
+        assert hill_loop.solve(paper, 20 * MILE, 3, rng) == []
+        paper.add((hill_loop.HOME, 0), hill_loop.Stretch([at(-3000, 0), climb.foot], 5000, 0))
+        paper._shared.clear()
+        assert hill_loop.solve(paper, 20 * MILE, 3, rng) == [(0,)]
 
     def test_a_crossing_is_not_doubling_back(self) -> None:
         paper = hill_loop.Paper(START, HILLS[:2])
