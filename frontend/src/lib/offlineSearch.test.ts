@@ -105,6 +105,7 @@ test("a far gas station or the like named as a shop is does not come before the 
       ["Safeway Pharmacy", 5, ...at(-77.03, 38.93)],
       ["Mill College", 8, ...at(-77.02, 38.93)],
       ["Mill College Books", 5, ...at(-77.043, 38.9097)],
+      ["Mill College", 4, ...at(-76.9, 38.93)],
     ],
   };
   const found = (q: string) => packMatches(graph as never, words(q), near).sort((a, b) => a.rank - b.rank || a.distM - b.distM).map((f) => f.place);
@@ -113,7 +114,7 @@ test("a far gas station or the like named as a shop is does not come before the 
   assert.deepEqual(said(found("safeway")), [SHOP, PHARMACY, FAR]);
   // As the search box lists them.
   assert.deepEqual(said(nearestFirst(found("safeway"), near, "safeway")), [SHOP, PHARMACY, FAR]);
-  assert.deepEqual(nearestFirst(found("mill college"), near, "mill college").map((p) => p.name), ["Mill College", "Mill College Books"]);
+  assert.deepEqual(nearestFirst(found("mill college"), near, "mill college").map((p) => `${p.name} ${p.kind}`), ["Mill College place", "Mill College Books shop", "Mill College food"], "though a café far off has its name");
 });
 
 test("saved places: Home and Work by their words or names, then recent places", () => {
