@@ -2205,11 +2205,12 @@ class TestTimeBudget:
         assert len(call.timeouts) == 1, "no call is started once the budget is gone"
 
     def test_a_plan_past_its_budget_skips_the_joins_and_says_how_long_each_phase_took(
-        self, client, segments, router, clock, caplog
+        self, client, segments, router, clock, caplog, monkeypatch
     ) -> None:
         """Correctness review, 2026-09-28: one request took 49 s and nothing
-        after the router calls was bounded. Past the budget the joins are
-        skipped (stress unknown) and a warning names each phase."""
+        after the router calls was bounded. Past the budget and the answer's own
+        time the joins are skipped (stress unknown) and a warning names each phase."""
+        monkeypatch.setattr(routing, "ANSWER_READS_S", 0)
         fake = standard_router()
         # An adjustment on the route, so a join run past the budget would show.
         with connection.cursor() as cursor:

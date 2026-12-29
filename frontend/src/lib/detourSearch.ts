@@ -7,9 +7,8 @@
  * lib/food.ts), Repair (repair stands and bike shops, lib/repair.ts) and Campsite (lib/campsites.ts; the owner,
  * 2026-12-23: "I would ride on the C&O and camp when I feel tired", "Campsites should be it's own button"). Under them one search box takes anything
  * else: a cuisine or a food place's name ("pizza", "coffee"), which matches Find food's places as Find food does, and
- * any name or address, which goes to the place search (GET /api/geocode, as Where to? asks; "grocery" and "bike shop"
- * there find the nearest such shops, core/geocode.py TAG_SEARCHES). A word for one of the five ("water",
- * "bathroom", "pump") is that button. Both kinds of match are measured by bike together (POST /api/nearest) and the
+ * any kind of place, name or address, which goes to the place search (GET /api/geocode, as Where to? asks). A word for one
+ * of the five ("water", "bathroom", "pump"; lib/placeKinds.ts) is that button. Both kinds of match are measured by bike together (POST /api/nearest) and the
  * three nearest offered, so a rider choosing a lunch stop sees the nearest by riding, not by name.
  *
  * Privacy (the owner, 2026-10-22: nothing kept on the server): the rider's point goes in the riding-distance
@@ -22,6 +21,8 @@ import { foodTerms, matchesFood, normaliseQuery, type FoodPlace } from "./food.t
 import { ASK_TIME_LIMIT_MS, withTimeLimit } from "./api.ts";
 import { BIAS_ROUNDING_DEG, MIN_QUERY_CHARS, normalQuery, placeType, type GeoResult, type Place } from "./geocode.ts";
 import { haversineM, insideCoverage, type LonLat } from "./geo.ts";
+import { foodWords } from "./placeFood.ts";
+import { kindOf } from "./placeKinds.ts";
 import { CAMPSITES_UNAVAILABLE } from "./campsitesPref.ts";
 import { LOCATION_OUTSIDE } from "./geolocation.ts";
 import {
@@ -36,7 +37,7 @@ import {
   type NearestPlace,
   type NearestResult,
 } from "./nearest.ts";
-import { letterPlaces, placeLetter, type LetteredPlace } from "./letteredPlaces.ts";
+import { letterPlaces, type LetteredPlace } from "./letteredPlaces.ts";
 import { repairDetails, repairTitle, type RepairPlace } from "./repair.ts";
 import { foodNearestPlaces } from "./roam.ts";
 import type { WaterPoint } from "./waterRestrooms.ts";
@@ -72,57 +73,13 @@ export function detourHeading(kind: DetourKind | "search", query = ""): string {
   return t("Nearest matches for “{query}”", { query: normalQuery(query) });
 }
 
-/**
- * Words that ask for one of the buttons: typed in the box, they are that search (a "restroom" sent to the
- * place search would find places named Restroom, not the nearest one). Lower case, as normaliseQuery leaves them.
- */
-const KIND_WORDS: Readonly<Record<string, DetourKind>> = {
-  water: "water",
-  "drinking water": "water",
-  "water fountain": "water",
-  "drinking fountain": "water",
-  fountain: "water",
-  "bottle filler": "water",
-  "bottle refill": "water",
-  refill: "water",
-  restroom: "restroom",
-  restrooms: "restroom",
-  "rest room": "restroom",
-  bathroom: "restroom",
-  bathrooms: "restroom",
-  toilet: "restroom",
-  toilets: "restroom",
-  wc: "restroom",
-  loo: "restroom",
-  "porta potty": "restroom",
-  "porta-potty": "restroom",
-  repair: "repair",
-  "repair stand": "repair",
-  "repair stands": "repair",
-  "fix it stand": "repair",
-  "fix-it stand": "repair",
-  "bike repair": "repair",
-  "bicycle repair": "repair",
-  pump: "repair",
-  "air pump": "repair",
-  "bike pump": "repair",
-  tools: "repair",
-};
-
-/** The whole of a search for a campsite, "near me" or "nearest" with it or not: never a name ("Camp Springs", "Camping World"). */
-const CAMP_WORDS =
-  /^((the )?(nearest|closest) )?(camp(ing|sites?|grounds?| sites?| grounds?)?|tents?|hiker[- ]biker( camp ?(sites?|grounds?))?)( near ?(me|by))?$/;
-
-/** Find food's words for every place that mean more than food in a general search box: those go to the place search. */
-const NOT_ONLY_FOOD = new Set(["all", "any", "anything", "everything"]);
+/** The kinds of place (placeKinds.ts) that are a button: typed in the box, they are that search. */
+const KIND_BUTTON: Readonly<Record<string, DetourKind>> = { water: "water", restroom: "restroom", bike_repair: "repair", campsite: "camp" };
 
 /** The kind a typed word stands for, food's general words included ("lunch" is Food); null for anything else. */
 export function kindForQuery(query: string): DetourKind | null {
-  const q = normaliseQuery(query);
-  if (!q) return null;
-  if (KIND_WORDS[q]) return KIND_WORDS[q];
-  if (CAMP_WORDS.test(q)) return "camp";
-  return foodTerms(q).all && !NOT_ONLY_FOOD.has(q) ? "food" : null;
+  const eat = foodWords(query);
+  return KIND_BUTTON[kindOf(query) ?? ""] ?? (eat !== null && foodTerms(eat).all ? "food" : null);
 }
 
 /** The repair stands and bike shops as places to ride to, each with its kit or its hours now. */
@@ -143,7 +100,7 @@ export function searchedPlaces(found: readonly Place[]): NearestPlace[] {
   return found
     .filter((p) => insideCoverage([p.lon, p.lat]))
     .map((p) => {
-      const type = placeType(p);
+      const type = t(placeType(p));
       const where = p.label && p.label !== p.name ? p.label.replace(new RegExp(`^${escapeRegExp(p.name)},\\s*`), "") : "";
       return {
         id: p.osm_type && p.osm_id ? `geo-${p.osm_type}${p.osm_id}` : `geo-${p.lon.toFixed(5)},${p.lat.toFixed(5)}`,
@@ -151,7 +108,7 @@ export function searchedPlaces(found: readonly Place[]): NearestPlace[] {
         point: [p.lon, p.lat] as LonLat,
         title: p.name,
         name: p.name,
-        details: [`${type}.`, ...(where ? [`${where}.`] : [])],
+        details: [type, where].filter((said) => said && said !== p.name).map((said) => `${said}.`),
       };
     });
 }
@@ -356,14 +313,18 @@ export async function findDetour(deps: DetourDeps, ask: DetourAsk): Promise<Deto
     return rank(deps, "camp", places);
   }
   // The box's own words: Find food's matches and the place search's answers, measured together.
-  const terms = foodTerms(query);
+  const eat = foodWords(query);
+  const words = eat ?? query;
+  const terms = foodTerms(words);
   const [food, searched] = await Promise.all([
     // A word that means every place ("anything") is not a food search here: only the place search answers it.
-    terms.all ? null : inTime(() => deps.food(deps.here, query)).catch(() => null),
+    terms.all ? null : inTime(() => deps.food(deps.here, words)).catch(() => null),
     deps.geocode(query, roundedBias(deps.here)).catch((): GeoResult => ({ ok: false, status: 0 })),
   ]);
-  const foodMatches = food ? foodNearestPlaces(food.filter((p) => matchesFood(p, terms))) : [];
-  const found = searched.ok ? searchedPlaces(searched.places) : [];
+  // A kind of place ("pharmacy") is its nearest, not what has the word in its name; places to eat only for a food word.
+  const ofKind = searched.ok ? searched.places.filter((p) => p.of_kind) : [];
+  const foodMatches = food && (eat !== null || ofKind.length === 0) ? foodNearestPlaces(food.filter((p) => matchesFood(p, terms))) : [];
+  const found = ofKind.length > 0 ? searchedPlaces(ofKind) : searched.ok ? searchedPlaces(searched.places) : [];
   const places = mergeCandidates(foodMatches, found);
   // Neither answered: say why the place search did not, rather than that nothing matches.
   if (places.length === 0 && !searched.ok) return { said: geocodeFailed(searched) };
@@ -379,53 +340,4 @@ export async function findDetour(deps: DetourDeps, ask: DetourAsk): Promise<Deto
 export function detourLettered(found: DetourFound | null): LetteredPlace[] | null {
   if (!found || found.items.length === 0) return null;
   return letterPlaces(found.items, (item) => ({ point: item.place.point, title: item.place.title, metres: item.distanceM }));
-}
-
-/** A row's Show on map, named as Find food's is: "Show on map: Drinking water, marker B". */
-export function detourShowName(item: Nearby, index: number): string {
-  return t("Show on map: {place}, marker {letter}", { place: item.place.title, letter: placeLetter(index) });
-}
-
-/** Said as Show on map frames the place. */
-export function detourShownSaid(item: Nearby, index: number): string {
-  return t("Showing {place} on the map, marker {letter}.", { place: item.place.title, letter: placeLetter(index) });
-}
-
-/** A box on the screen, in CSS pixels (a getBoundingClientRect). */
-export interface ScreenBox {
-  top: number;
-  bottom: number;
-  left: number;
-  right: number;
-}
-
-/**
- * Show on map's padding in a ride: the map between the ride's card and its bottom panel (`middle`) and left of its
- * side buttons (`rail`), with room above the place for its pin, which stands 40 px over its point. Where the screen is
- * short (Large text's card), the paddings shrink together so at least 120 px of map stays each way.
- */
-export function rideOpenPadding(map: ScreenBox, middle: ScreenBox | null, rail: ScreenBox | null): ScreenBox {
-  const top = Math.max(0, (middle?.top ?? map.top) - map.top) + 60;
-  const bottom = Math.max(0, map.bottom - (middle?.bottom ?? map.bottom)) + 30;
-  const right = Math.max(0, map.right - (rail?.left ?? map.right)) + 30;
-  const left = 40;
-  const fit = (a: number, b: number, size: number): [number, number] => {
-    const room = Math.max(0, size - 120);
-    if (a + b <= room) return [a, b];
-    const k = room / (a + b);
-    return [Math.floor(a * k), Math.floor(b * k)];
-  };
-  const [t1, b1] = fit(top, bottom, map.bottom - map.top);
-  const [l1, r1] = fit(left, right, map.right - map.left);
-  return { top: t1, bottom: b1, left: l1, right: r1 };
-}
-
-/** The box that frames the place and the rider together, [west, south] and [east, north]: Show on map's view. */
-export function frameAround(points: readonly LonLat[]): [LonLat, LonLat] {
-  const lons = points.map((p) => p[0]);
-  const lats = points.map((p) => p[1]);
-  return [
-    [Math.min(...lons), Math.min(...lats)],
-    [Math.max(...lons), Math.max(...lats)],
-  ];
 }

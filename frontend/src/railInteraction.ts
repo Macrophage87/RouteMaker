@@ -59,6 +59,8 @@ export interface RailInteractionOptions {
    * is offered with no points, and App routes there from Go's start.
    */
   endFromHere?(): boolean;
+  /** A ride is on: a card then links no page of ours, which would replace the ride. */
+  riding?(): boolean;
   /** The ride reaches places on foot (presets.ts, endsOnFoot): its nearest entrance (walkEntrance), from `from`. */
   onFoot?(): boolean;
   from?(role: StationRole): LonLat | null;
@@ -96,7 +98,8 @@ const loadTimes = () => import("./lib/stationTimes.ts").then((m) => (timesModule
 /** The station's times in its list, named "Trains" (a bus stop's "Buses", a dock's "Ferries"). */
 function showTimes(m: TimesModule, list: HTMLElement, station: Station, options: RailInteractionOptions, times: StationTimes | null | undefined) {
   list.setAttribute("aria-label", m.timesLabel(station));
-  m.fillTimes(list, m.stationCardRows(times, options.visibility()));
+  const rows = m.stationCardRows(times, options.visibility());
+  m.fillTimes(list, options.riding?.() ? rows.map((row) => ({ ...row, terms: undefined })) : rows);
 }
 
 /** The card's Timetable button, after its times: today's trains, loaded and asked on its first press (lib/stationTimetable.ts). */
@@ -139,7 +142,8 @@ function summary(station: Station, options: RailInteractionOptions, elevatorTapp
     const times = document.createElement("ul");
     times.className = "station-times";
     times.hidden = true;
-    if (timesModule) showTimes(timesModule, times, station, options, timesModule.cachedStationTimes(station.point, undefined, station.bus, station.ferry));
+    // Those to hand: a hover asks for none, so it never says they are loading.
+    if (timesModule) showTimes(timesModule, times, station, options, timesModule.cachedStationTimes(station.point, undefined, station.bus, station.ferry) ?? null);
     root.append(times);
   }
   // The files list no ways in for another system's stop: nothing to say.
@@ -280,6 +284,11 @@ export function attachRailInteraction(map: MapLibreMap, options: RailInteraction
       let isClosed = false;
       if (times) {
         void loadTimes().then(async (m) => {
+          // Until they come, that they are loading.
+          if (!isClosed) {
+            showTimes(m, times, station, options, m.cachedStationTimes(station.point, undefined, station.bus, station.ferry));
+            fitCard(popup);
+          }
           const answer = await m.requestStationTimes(station.point, station);
           if (!(popup.isOpen() && times.isConnected)) return;
           // A commuter line's: the rest of today's trains, on press.

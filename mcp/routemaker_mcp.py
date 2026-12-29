@@ -46,7 +46,7 @@ from pathlib import Path
 from xml.sax.saxutils import escape
 
 SERVER_NAME = "routemaker"
-SERVER_VERSION = "0.54.0"
+SERVER_VERSION = "0.55.0"
 PROTOCOL_VERSIONS = ("2025-06-18", "2025-03-26", "2024-11-05")
 
 METRES_PER_MILE = 1609.344
@@ -6981,7 +6981,8 @@ TOOLS = [
             "Search RouteMaker's place search (DC, Maryland, Delaware, Virginia, West Virginia,"
             " most of Pennsylvania, South Jersey and Southwest Florida, where the site serves them)"
             " for a place,"
-            " address or street;"
+            " address or street, or a kind of place ('pharmacy', 'coffee in Bethesda'; nearest"
+            " first, with near or a place named);"
             " returns up to five matches with [lon, lat]. Give near (a point of the route) to"
             " search around it: a road name such as 'Moore Road' exists in several counties."
             " Each match's go_link opens Go with it as the destination, from where the rider is:"
@@ -7560,9 +7561,10 @@ TOOLS = [
         "description": (
             "The gaps that split the calm streets (LTS 2 or calmer) near a spot into islands: an "
             "intersection that is hard to cross (a busy road with no calm crossing rating, or a "
-            "junction of calm streets the raters found hard), or a busy stretch up to about a "
-            "third of a mile between two islands. Each gives its junctions as the raters read "
-            "them (control, and the level and wait to cross, turn left and go along); test a "
+            "junction of calm streets rated or estimated hard), or a busy stretch up to about a "
+            "third of a mile between two islands. Each gives its junctions as our raters "
+            "rated them (control, and the level and wait to cross, turn left and go along) or our "
+            "trained model estimated them (no waits, no along level); test a "
             "crossing with what_if's change.at. Ranked by the calm miles fixing each would join "
             "(the smaller island's) per mile of fix, best first, each with its busy roads and "
             "level, the line of the fix (pass it to what_if, new_link false, to test trips "

@@ -50,6 +50,7 @@ import contextvars
 import logging
 import threading
 import time
+from collections.abc import Callable
 
 logger = logging.getLogger("core.timing")
 
@@ -91,6 +92,8 @@ class Timings:
         # The named steps inside the phases (`step`), seconds, in the order first recorded.
         self.steps: dict[str, float] = {}
         self._step = self.started
+        # Told each mark and step as it ends (`core.plan_progress`); None: nobody asks.
+        self.passed: Callable[[str], None] | None = None
         self.notes: dict[str, str] = {}
         self.calls = 0
         self.call_s = 0.0
@@ -109,6 +112,8 @@ class Timings:
         self.add(name, at - self._mark)
         self._mark = at
         self._step = at
+        if self.passed is not None:
+            self.passed(name)
 
     def step(self, name: str) -> None:
         """The time since the last step or mark is step `name`'s, inside the phase running."""
@@ -116,6 +121,8 @@ class Timings:
         with self._lock:
             self.steps[name] = self.steps.get(name, 0.0) + max(0.0, at - self._step)
         self._step = at
+        if self.passed is not None:
+            self.passed(name)
 
     def restart(self) -> None:
         """Start the next phase from now, leaving the time since the last mark out."""

@@ -346,6 +346,64 @@ def _control(control: dict, text: str) -> int:
     return 1 if "give_way" in text else 0
 
 
+def _approaches(arms: list[dict]) -> list[bool]:
+    """Whether a stop sign, a signal or a give-way sign faces traffic on any of these roads."""
+    tags = [a.get("approach_tags") or {} for a in arms]
+    signs = {t.get("highway") for t in tags}
+    signal = "traffic_signals" in signs or any(t.get("crossing") == "traffic_signals" for t in tags)
+    return ["stop" in signs, signal, "give_way" in signs]
+
+
+def _lanes_crossed(arms: list[tuple[dict, dict]]) -> float:
+    """The lanes of the busiest road, both ways; a lane each way where none is recorded."""
+    only = [a for _, a in arms]
+    wide = max((_lanes(a) or 1) * (1 if a.get("oneway") else 2) for a in only)
+    if (
+        all(a.get("oneway") for a in only)
+        and len({a.get("direction") for a in only}) > 1
+        and any(leg.get("divided") for leg, _ in arms)
+    ):
+        wide = 2 * max(_lanes(a) or 1 for a in only)
+    return wide
+
+
+SHAPES = 20
+
+
+def _crossing(legs: dict, main: str | None) -> list[float]:
+    """Who must stop, how much there is to cross, and what the quieter roads are."""
+    if main is None:
+        return [NAN] * SHAPES
+    along = [a for _, a in legs[main]]
+    side = [a for k, arms in legs.items() if k != main for _, a in arms]
+    cars = [a for a in side if _group(a.get("class")) != "path"]
+    crossings = [a.get("approach_tags") or {} for a in along + side]
+    lanes = _lanes_crossed(legs[main])
+    count = max((a.get("aadt") or 0 for a in along), default=0)
+    levels = [a.get("level") or 0 for a in cars]
+    services = {a.get("service") for a in cars}
+    return [
+        lanes,
+        count / lanes / 1000 if count else NAN,
+        _log(max((a.get("aadt") or 0 for a in cars), default=0)),
+        *_approaches(along),
+        *_approaches(cars),
+        any(t.get("crossing:island") == "yes" for t in crossings),
+        any(t.get("crossing") == "uncontrolled" for t in crossings),
+        any(
+            t.get("crossing:markings") == "no" or t.get("crossing") == "unmarked" for t in crossings
+        ),
+        any(t.get("crossing:signals") == "yes" for t in crossings),
+        len({_group(a.get("class")) for a in cars}),
+        sum(level >= 3 for level in levels),
+        sum(level <= 1.5 for level in levels),
+        bool(services & {"driveway", "parking_aisle"}),
+        "alley" in services,
+        bool(cars) and all(a.get("class") == "service" for a in cars),
+        max((a.get("level") or 0 for a in along), default=0) - max(levels, default=0),
+    ]
+
+
 def _unlit(node):
     """A node's tags without the signal on one that only flashes: it stops no one."""
     if not isinstance(node, dict) or node.get("traffic_signals") != "blinker":
@@ -394,4 +452,5 @@ def junction(item: dict) -> list[float]:
         NAN if wait is None else wait,
         bool(item.get("blind_entry")),
         max(side or [0]),
+        *_crossing(legs, main),
     ]
