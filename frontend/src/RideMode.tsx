@@ -92,7 +92,7 @@ import { RestartStopsDialog } from "./RestartStopsDialog.tsx";
 import { RideStopCard } from "./RideStopCard.tsx";
 import { STOP_PIN_HINT } from "./rideStopPin.ts";
 import { STOP_DETAILS_REGION, firstLine, nextStopButtonName, skippedSaid, stopOfCount, stopsSkippedSaid } from "./lib/rideStopSpot.ts";
-import { StartFirstDialog } from "./StartFirstDialog.tsx";
+import { START_FIRST_SAID, START_REACHED_SAID, StartFirstDialog, startAsk as startAskWords, type AboardKind } from "./StartFirstDialog.tsx";
 import { SuddenClosureDialog, type SuddenAsk } from "./SuddenClosureDialog.tsx";
 import { REMIND_M, WATCH_MS, closedAheadSaid, closuresStamp, lineFromIndex, newWatchState, watchStep, watchedOf, type Watched } from "./lib/closureWatch.ts";
 import { checkClosures } from "./lib/closureCheck.ts";
@@ -152,13 +152,9 @@ import {
   rideModel,
   secondsBetween,
   startState,
-  startAsk as startAskWords,
   startsAway,
-  type AboardKind,
-  START_FIRST_SAID,
   START_M,
   START_NEAR_M,
-  START_REACHED_SAID,
   stopsAhead,
   stopPointIndex,
   toGo,

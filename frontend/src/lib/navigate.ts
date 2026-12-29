@@ -2441,27 +2441,6 @@ export function startsAway(model: Pick<RideModel, "coordinates" | "along">, fix:
   return on === null || on.offM > offThreshold(accuracy);
 }
 
-/** Said when a ride starts away from its start: the way there comes first. */
-export const START_FIRST_SAID = t("Not near the start: going there first.");
-/** Back within START_NEAR_M of the start on the way there (any entrance of a big place): the planned route from here. */
-export const START_REACHED_SAID = t("You are at the start of the ride.");
-/**
- * The question asked then (Stephen, 2026-11-06: "they should be given the option of going to the start or to reroute
- * from there, such as if they are already on the route"): StartFirstDialog's words, said as it opens.
- */
-export const START_ASK_HEADING = t("Not near the start");
-export const START_ASK_LEAD = t("Go to the start first, or join the route from here?");
-export const START_ASK_START = t("Go to the start");
-export const START_ASK_JOIN = t("Join from here");
-/** ...and where they are on the way of the trip's first train or bus, past its first stop (onBoardStep.ts maybeAboard). */
-export type AboardKind = "bus" | "train" | "ferry";
-const ABOARD_ASK: Record<AboardKind, string> = { bus: t("Are you on the bus?"), train: t("Are you on the train?"), ferry: t("Are you on the ferry?") };
-/** The question's title and words. With no start to ride to (`start` false), only whether they are aboard is asked. */
-export function startAsk(aboard: AboardKind | null, start: boolean): { heading: string; lead: string } {
-  const board = aboard ? ABOARD_ASK[aboard] : "";
-  return start || !board ? { heading: START_ASK_HEADING, lead: board ? `${START_ASK_LEAD} ${board}` : START_ASK_LEAD } : { heading: board, lead: "" };
-}
-
 /**
  * One fix into the ride: the new state and what to say. `replan` says whether a new way is looked for
  * automatically when the rider leaves the route (plan Q5: yes, after the gate), which only changes the

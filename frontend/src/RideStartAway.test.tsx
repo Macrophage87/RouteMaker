@@ -105,9 +105,19 @@ test("Are you on the bus? left unanswered by a rider who comes to its first stop
     assert.equal(heard(r, /^Get off here: Penn\./), 1, r.said.join(" | "));
   });
   await riding({ mode: "bus" }, async (r) => {
-    await r.fix(spot(-8800, 8), 11);
-    await r.go(spot(-8800, 8), spot(-8050), 11);
+    // 150 m from the stop as it is asked: near it, and not come to it.
+    await r.fix(spot(-8850, 8), 11);
+    await r.go(spot(-8850, 8), spot(-8100), 11);
     assert.equal(answers(r).length, 3, "750 m on");
+  });
+  // Or to the trip's start, round that stop.
+  await riding({ mode: "bus" }, async (r) => {
+    await r.fix(spot(-8600, 8), 5);
+    await r.go(spot(-8600, 8), spot(-8700, 300), 5);
+    await r.go(spot(-8700, 300), spot(-9200, 300), 5);
+    assert.equal(answers(r).length, 3);
+    await r.go(spot(-9200, 300), spot(-9320, 30), 5);
+    assert.deepEqual(answers(r), []);
   });
 });
 
