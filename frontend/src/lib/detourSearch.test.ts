@@ -167,6 +167,24 @@ test("a button's word typed in the box asks no place search", async () => {
   assert.equal(detourFindingSaid({ query: "tacos" }), "Searching for “tacos”.");
 });
 
+test("a kind of place is the server's nearest of it, by bike, with nothing only named for it", async () => {
+  const d = deps({
+    food: async () => [{ ...FOOD[0], name: "Barbara's" }],
+    geocode: async () => ({ ok: true, places: [geoPlace("Far Bar", 700, { of_kind: true }), geoPlace("Near Bar", 90, { of_kind: true }), geoPlace("Bar Street", 10)], attribution: [] }),
+  }).d;
+  assert.deepEqual((await findDetour(d, { query: "bar" })).found?.items.map((i) => i.place.title), ["Near Bar", "Far Bar"]);
+  // A food word keeps Find food's places beside them, "near me" or not.
+  const cafes = deps({ geocode: async () => ({ ok: true, places: [geoPlace("New Cafe", 200, { of_kind: true })], attribution: [] }) }).d;
+  assert.deepEqual((await findDetour(cafes, { query: "coffee near me" })).found?.items.map((i) => i.place.title), ["Bean", "New Cafe"]);
+});
+
+test("a button's words are read as every search box reads them", () => {
+  for (const [typed, kind] of [["nearest restroom", "restroom"], ["restroom near me", "restroom"], ["baño", "restroom"], ["water fountains", "water"], ["bike repair nearby", "repair"], ["lunch near me", "food"], ["closest campground", "camp"]] as const) {
+    assert.equal(kindForQuery(typed), kind, typed);
+  }
+  for (const typed of ["pharmacy", "restroom in Bethesda", "Water Street", "grocery"]) assert.equal(kindForQuery(typed), null, typed);
+});
+
 const camp = (id: string, miles: number, notTonight = false, hikerBiker = false): NearestPlace => ({
   id,
   kind: "water",

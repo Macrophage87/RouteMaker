@@ -34,9 +34,6 @@ import {
   nameFit,
   nearestFirst,
   hasStreetAddress,
-  KIND_SEARCHES,
-  isKindSearch,
-  kindPhrase,
   nothingFoundText,
   placeDistance,
   placeRowLine,
@@ -53,6 +50,7 @@ import {
 } from "./geocode.ts";
 import { COVERAGE_BBOX, MAX_POINTS, setCoverageAreas, type LonLat } from "./geo.ts";
 import { decodePlan, encodePlan } from "./planHash.ts";
+import { loadLanguage, setLanguageForTest, t } from "./i18n.ts";
 import { readFileSync } from "node:fs";
 
 class FakeTimers implements Timers {
@@ -1152,20 +1150,27 @@ test("nothing found says what to try, and the coverage when the query is a city 
   assert.equal(COVERS_LINE, "RouteMaker covers DC, Maryland, Delaware, Virginia, West Virginia, most of Pennsylvania, South Jersey and Southwest Florida.");
 });
 
-test('a kind of place (a grocery, a bike shop), "near me" or in Spanish, is nearest first, not names first (the 2026-10-29 review)', () => {
-  for (const q of ["grocery", "Grocery near me", "supermarket nearby", "supermercados cerca de mí", "bike shop close to me"]) assert.ok(isKindSearch(q), q);
-  for (const q of ["near me", "Safeway", "grocery outlet", "nearby bakery"]) assert.ok(!isKindSearch(q), q);
-  assert.equal(kindPhrase("  Grocery   store near me "), "grocery store");
-  // A store named for the word typed is not put ahead of a nearer one.
-  const named = at("Capitol Grocery", "Ward 6", -77.0, 38.89);
-  const near = at("Safeway", "Dupont Circle, Washington", -77.0416, 38.9105);
-  assert.deepEqual(nearestFirst([named, near], SCOTT_CIRCLE, "grocery near me"), [near, named]);
-  assert.deepEqual(nearestFirst([named, near], SCOTT_CIRCLE, "capitol"), [named, near], "a name still ranks first");
-  // The same words as the server's tag searches.
-  const server = readFileSync(new URL("../../../src/core/geocode.py", import.meta.url), "utf8");
-  const block = server.slice(server.indexOf("TAG_SEARCHES = {"), server.indexOf("TAG_SEARCH_RADIUS_KM ="));
-  const phrases = [...block.matchAll(/^\s+"([^"]+)",$/gm)].map((m) => m[1]);
-  assert.deepEqual([...KIND_SEARCHES].sort(), phrases.sort());
+test("the rows of a kind lead, nearest the start first; the names follow in their own order", () => {
+  const kind = { of_kind: true, osm_key: "shop", osm_value: "supermarket" };
+  const far = at("Capitol Grocery", "Ward 6", -77.0, 38.89, kind);
+  const near = at("Safeway", "Dupont Circle, Washington", -77.0416, 38.9105, kind);
+  const named = at("Grocery", "Downtown", -77.0366, 38.9073, { osm_key: "place", osm_value: "hamlet" });
+  assert.deepEqual(nearestFirst([far, near, named], SCOTT_CIRCLE, "grocery near me"), [near, far, named]);
+  // Near a place named, the server's order is nearest that place.
+  assert.deepEqual(nearestFirst([far, near, named], SCOTT_CIRCLE, "grocery in Eastern Market"), [far, near, named]);
+});
+
+test("a restroom with no name is called what it is, in the page's language; a named one keeps its name", async () => {
+  await loadLanguage("es");
+  setLanguageForTest("es");
+  try {
+    const row = { label: "", lon: -77, lat: 38.9, kind: "other", osm_key: "amenity", osm_value: "toilets", of_kind: true };
+    const answer = await fetchPlaces("/api/geocode?q=restroom", async () => Response.json({ results: [{ ...row, name: "Restroom" }, { ...row, name: "Lodge" }], attribution: [] }));
+    assert.deepEqual(answer.ok && answer.places.map((p) => p.name), [t("Restroom"), "Lodge"]);
+    assert.notEqual(t("Restroom"), "Restroom");
+  } finally {
+    setLanguageForTest("en");
+  }
 });
 
 test("a name with its address keeps the server's order, which puts the place at the address first", () => {

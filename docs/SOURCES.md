@@ -1213,6 +1213,14 @@ No credit: nothing from these is used.
 - Licence: Apache 2.0 (the software); the places are OpenStreetMap's, ODbL.
 - Records: docs/DEPLOYMENT.md, "Photon".
 
+## id-tagging-schema (the words for kinds of place)
+
+- What: some of the tags and words in `frontend/src/lib/place-kinds.json` ("drugstore", "gasolinera"), the rest
+  chosen by hand. Spanish only: its other languages are unreviewed and left out.
+- From: `@openstreetmap/id-tagging-schema` 7.4.0 (<https://github.com/openstreetmap/id-tagging-schema>, read 2026-12-29).
+- Licence: ISC, "Copyright (c) iD Contributors". Its notice is `frontend/notices/id-tagging-schema.txt`, served in
+  `/licenses.txt`.
+
 ## Capital Bikeshare
 
 - Credit: `Capital Bikeshare`

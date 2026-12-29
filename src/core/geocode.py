@@ -35,7 +35,7 @@ import urllib.request
 
 from django.conf import settings
 
-from core import boundary_stones
+from core import boundary_stones, place_kinds
 from routemaker import coverage
 from routemaker.describe import ROUTE_NUMBER
 from routemaker.geo import Point, haversine
@@ -390,65 +390,18 @@ def expand_abbreviations(query: str) -> str:
 # --- search ----------------------------------------------------------------------
 
 
-# Words that ask for a kind of place rather than a name (Stephen 2026-10-14: "Bike
-# shops should be searchable, like restaurants"). Typed with a bias point, they
-# list the nearest places with that OSM tag (Photon's /reverse with osm_tag,
-# docs/api-v1.md "Filter results by tags and values"), nearest first. Groceries
-# too (review SIMPLICITY-1: "grocery" found places named Grocery, not the nearest),
-# small grocers and greengrocers with the supermarkets (the 2026-10-29 review). Each
-# value is the osm_tag filters, any of which a place may match.
-GROCERY_TAGS = ("shop:supermarket", "shop:grocery", "shop:greengrocer")
-TAG_SEARCHES = {
-    phrase: ("shop:bicycle",)
-    for phrase in (
-        "bike shop",
-        "bike shops",
-        "bicycle shop",
-        "bicycle shops",
-        "bike store",
-        "bike stores",
-        "bicycle store",
-        "bicycle stores",
-        "bike repair",
-        "bicycle repair",
-    )
-} | {
-    phrase: GROCERY_TAGS
-    for phrase in (
-        "grocery",
-        "groceries",
-        "grocery store",
-        "grocery stores",
-        "supermarket",
-        "supermarkets",
-        # Spanish, as the Eat sheet takes them (frontend/src/lib/grocery.ts GROCERY_WORDS).
-        "supermercado",
-        "supermercados",
-    )
-}
-# How far a tag search looks around the bias point, in km (about 12 mi).
-TAG_SEARCH_RADIUS_KM = 20
-# Trailing words that only say "near where I am", which a tag search is anyway (the
-# 2026-10-29 review: "grocery near me" fell through to a name search). Longest first.
-NEAR_ME_TAILS = (
-    ("near", "me"),
-    ("close", "to", "me"),
-    ("near", "by"),
-    ("nearby",),
-    ("cerca", "de", "mí"),
-    ("cerca", "de", "mi"),
-    ("cerca",),
-)
-
-
-def tag_phrase(q: str) -> str:
-    """`q` as TAG_SEARCHES keys it: folded, single-spaced, a trailing "near me" dropped."""
-    words = q.casefold().split()
-    for tail in NEAR_ME_TAILS:
-        if len(words) > len(tail) and tuple(words[-len(tail) :]) == tail:
-            words = words[: -len(tail)]
-            break
-    return " ".join(words)
+# A kind of place (core.place_kinds) lists its nearest first, then what is named with its word
+# (Stephen 2026-10-14: "Bike shops should be searchable, like restaurants"; the owner, 2026-12-29:
+# "people often want categories not specific names"). Photon's /reverse with `include` answers it
+# (docs/api-v1.md, "Filter results by category"; every place has the category osm.<key>.<value>),
+# but for the kinds of the map's own file. Nothing typed ever goes in the filter.
+#
+# How far it looks, in km (about 37 mi): at 20 km the country had no bike shop at all
+# (Shepherdstown, measured 2026-12-29), and 60 km was no slower.
+KIND_RADIUS_KM = 60
+# How many lead a search box's rows; a longer ask (Detour and the Eat sheet's Grocery, which
+# measure what they get themselves) is all of the kind.
+KIND_ROWS = 5
 
 
 def search(
@@ -459,7 +412,10 @@ def search(
     what was typed: the Boundary Stone is a pub too."""
     stones = boundary_stones.asked(q)
     if stones is None:
-        return _search(q, lat=lat, lon=lon, limit=limit, lang=lang)
+        asked = place_kinds.asked(q)
+        if asked is None:
+            return _search(q, lat=lat, lon=lon, limit=limit, lang=lang)
+        return _by_kind(q, asked, lat=lat, lon=lon, limit=limit, lang=lang)
     near = (lon, lat) if lat is not None and lon is not None else None
     ours = boundary_stones.rows(stones, near)
     try:
@@ -471,21 +427,109 @@ def search(
     return (named + ours + [row for row in others if row not in named])[:limit]
 
 
-def _search(q: str, *, lat: float | None, lon: float | None, limit: int, lang: str) -> list[dict]:
-    tag = TAG_SEARCHES.get(tag_phrase(q))
-    if tag is not None and lat is not None and lon is not None:
+def _by_kind(
+    q: str,
+    asked: place_kinds.Asked,
+    *,
+    lat: float | None,
+    lon: float | None,
+    limit: int,
+    lang: str,
+) -> list[dict]:
+    """The nearest places of the kind asked for (each `of_kind`), near the place named with it
+    ("coffee in Bethesda") or the bias point, then the name search's rows; the name search alone
+    with nowhere to look near, or where the kind cannot be had."""
+
+    def named(words: str) -> list[dict]:
+        return _search(words, lat=lat, lon=lon, limit=limit, lang=lang)
+
+    names = None
+    at = (lon, lat) if lat is not None and lon is not None else None
+    if asked.place is not None:
+        names = named(q)
+        # "Museum in the Community" is a museum's own name.
+        whole = f" {plain_name(q)} "
+        if any(whole in f" {plain_name(row['name'])} " for row in names):
+            return names
+        at = _spot(asked.place, lat=lat, lon=lon, lang=lang)
+    if at is None:
+        return names if names is not None else named(q)
+    try:
+        kind = _nearest(asked.kind, at, limit if limit > DEFAULT_RESULTS else KIND_ROWS, lang)
+    except Unavailable:
+        kind = []
+    kind = kind[:limit]
+    if names is None and len(kind) < limit:
+        try:
+            names = named(asked.words)
+        except Unavailable:
+            if not kind:
+                raise
+    # A restroom the name search finds and our own file leaves out may be on private land.
+    own = place_kinds.TAGS[asked.kind] if asked.kind in place_kinds.OWN else ()
+    rest = [
+        row
+        for row in names or []
+        if f"{row['osm_key']}={row['osm_value']}" not in own
+        and not any(_same_place(k, row["name"], row, (row["lon"], row["lat"])) for k in kind)
+    ]
+    return (kind + rest)[:limit]
+
+
+def _nearest(kind: str, at: tuple[float, float], most: int, lang: str) -> list[dict]:
+    """Up to `most` places of a kind within KIND_RADIUS_KM of `at` (lon, lat), nearest first."""
+    lon, lat = at
+    found = place_kinds.nearest_own(kind, lat, lon, KIND_RADIUS_KM)
+    if found is None:
         answer = _get(
             "/reverse",
             {
                 "lat": lat,
                 "lon": lon,
-                "osm_tag": tag,
-                "radius": TAG_SEARCH_RADIUS_KM,
-                "limit": min(limit + OVERFETCH, PHOTON_MAX_RESULTS),
+                "include": ",".join(
+                    f"osm.{tag.replace('=', '.')}" for tag in place_kinds.TAGS[kind]
+                ),
+                "radius": KIND_RADIUS_KM,
+                "limit": min(most + OVERFETCH, PHOTON_MAX_RESULTS),
                 "lang": lang,
             },
         )
-        return results(answer, reverse=False, near=(lon, lat))[:limit]
+        # An area may have moved to its way in, so they are put in order again.
+        found = sorted(
+            results(answer, reverse=False, near=at),
+            key=lambda row: haversine(Point(*at), Point(row["lon"], row["lat"])),
+        )
+    rows: list[dict] = []
+    for row in found:
+        here = (row["lon"], row["lat"])
+        if inside(*here) and not any(_same_place(r, row["name"], row, here) for r in rows):
+            rows.append({**row, "of_kind": True})
+            if len(rows) == most:
+                break
+    return rows
+
+
+def _spot(
+    place: str, *, lat: float | None, lon: float | None, lang: str
+) -> tuple[float, float] | None:
+    """Where the place named with a kind is, (lon, lat): the first row of its own search with
+    every word of it in the name, else in the label ("Union Station Washington"); None where
+    none has, and for a state, which is nowhere to be near. DC is a city."""
+    if place == "dc":
+        place = "washington, dc"
+    if place in {*STATE_NAMES, *(name.casefold() for name in STATE_NAMES.values())}:
+        return None
+    rows = _search(place, lat=lat, lon=lon, limit=DEFAULT_RESULTS, lang=lang)
+    typed = set(plain_name(lead_name(place)).split()) - {"the"}
+    for text in ("name", "label"):
+        for row in rows:
+            own = set(plain_name(row[text]).split())
+            if typed and typed <= own or _named_station(row, place):
+                return row["lon"], row["lat"]
+    return None
+
+
+def _search(q: str, *, lat: float | None, lon: float | None, limit: int, lang: str) -> list[dict]:
     params: dict = {
         "q": expand_abbreviations(q),
         "limit": min(limit + OVERFETCH, PHOTON_MAX_RESULTS),

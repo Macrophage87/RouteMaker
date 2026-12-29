@@ -3,15 +3,16 @@
  * like "grocery stores" or "tacos"?"). The place search finds places by name, so "tacos" found only places named Taco;
  * the Eat sheet's places (amenity-data/food.json, lib/food.ts) know each one's cuisine. A query that is a word for food
  * ("tacos", "pizza", "coffee", "crab", "chinese food", "lunch") lists the places to eat that match it, nearest first,
- * ahead of the place search's own rows, as Ride's Detour box does (lib/detourSearch.ts). A name or an address
- * ("Safeway", "Satay Club") is a place search only, as before. Grocery stores stay the server's (core/geocode.py
- * TAG_SEARCHES). No new control: the same box, the same rows.
+ * ahead of the place search's rows by name, as Ride's Detour box does (lib/detourSearch.ts). A name or an address
+ * ("Safeway", "Satay Club") is a place search only, as before. Other kinds of place are the server's
+ * (src/core/place_kinds.py), which has no cuisines. No new control: the same box, the same rows.
  *
  * Plain data in, plain data out, so node --test runs all of it; the box is PlaceSearch.tsx.
  */
 import { ALL_FOOD_WORDS, CUISINE_WORDS, FOOD_SYNONYMS, foodKindText, singulars, foodTerms, matchesFood, normaliseQuery, type FoodKind, type FoodPlace } from "./food.ts";
 import { haversineM, type LonLat } from "./geo.ts";
-import { kindPhrase, type Place } from "./geocode.ts";
+import type { Place } from "./geocode.ts";
+import { kindPhrase } from "./placeKinds.ts";
 
 /** How many places to eat lead the list: the rest of the box's rows still show under them. */
 export const FOOD_ROWS = 5;
@@ -97,4 +98,14 @@ export function withoutFoodRows(found: readonly Place[], food: readonly Place[])
   const same = (a: Place, b: Place) =>
     normaliseQuery(a.name) === normaliseQuery(b.name) && haversineM([a.lon, a.lat], [b.lon, b.lat]) < 50;
   return found.filter((f) => !food.some((p) => same(p, f)));
+}
+
+/**
+ * The rows to list: the places to eat with the server's nearest of that kind (a bakery it has and food.json does not),
+ * nearest `near` first, then the rest as they come.
+ */
+export function withFoodRows(found: readonly Place[], food: readonly Place[], near: LonLat | undefined): Place[] {
+  if (food.length === 0 || !near) return [...food, ...found];
+  const away = (p: Place) => haversineM(near, [p.lon, p.lat]);
+  return [...[...food, ...found.filter((p) => p.of_kind)].sort((a, b) => away(a) - away(b)), ...found.filter((p) => !p.of_kind)];
 }
