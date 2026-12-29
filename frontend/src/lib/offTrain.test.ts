@@ -156,13 +156,12 @@ test("off a bus between tall buildings, on rough fixes: as soon", () => {
   assert.ok(ready !== null && ready <= 75, `${ready}`);
 });
 
-test("standing at the stop: the ride after it is ready and waits for them to set off, or for longer than a light holds a bus", () => {
+test("standing at the stop: the ride after it is ready and waits for them to set off, however long they stand", () => {
   for (const says of [true, false]) {
     const { ready, sure } = offBus([[0, 0, 10, 60], [0, 400, 4.9]], says);
     assert.ok(ready !== null && ready <= 72, `${ready}`);
     assert.ok(sure !== null && sure >= 100 && sure <= 108, `${sure}`);
-    const stood = offBus([[0, 0, 10, 200]], says).sure;
-    assert.ok(stood !== null && stood >= 155 && stood <= 170, `${stood}`);
+    assert.equal(offBus([[0, 0, 10, 200]], says).sure, null);
   }
   // Set off slowly, now at a walk, now a little faster: begun within 40 m, not only once they ride.
   const slow = offBus([[0, 0, 10, 60], ...Array.from({ length: 10 }, (_, i): [number, number, number] => [0, 9 * (i + 1), i % 2 ? 1.5 : 2.7])]).sure;
@@ -215,4 +214,57 @@ test("a bus still braking a few metres before its stop has not gone by it", () =
   assert.equal(offBus([[300, 0, 10]]).halted, "no");
   // At 17 mph with no speeds, on a rough fix each 5 s: told by the fixes past the stop, some way on too.
   assert.equal(offBus([[400, 0, 7.6]], false, 5, 20).halted, "no");
+});
+
+test("a bus on ordinary GPS, still coming to its stop after a halt: nobody is off it, whatever its place wanders", () => {
+  // In the queue at its bay, 45 m short, then up to it; after two lights short of it.
+  for (const path of [[[-45, 0, 8, 40], [0, 0, 4, 25]], [[-95, 0, 8, 25], [-48, 0, 5, 25], [0, 0, 4, 25]]] as [number, number, number, number][][])
+    assert.equal(offBus(path, true, 1, 15).sure, null, JSON.stringify(path));
+  // Its place 45 m out while it stands is no leaving: it does not go.
+  const leg = { bus: true, ferry: false, track: null, stops: [place(-400, 0), place(0, 0)].map((point, i) => ({ name: `${i}`, point, after_s: 60 * i })) };
+  let state = OFF_TRAIN_START;
+  for (let s = 1; s <= 80; s += 1) {
+    const east = s <= 40 ? -400 + 10 * s : s <= 60 ? 0 : 45;
+    state = offStep(leg, state, { point: place(east, 0), accuracyM: 15, speedMs: s <= 40 ? 10 : 0.3, headingDeg: null, at: s * 1000 }, true);
+  }
+  assert.equal(offForSure(leg, state), false);
+});
+
+test("gone by its stop to a light, and round to a bay beside it: nobody is off it 50 m on from the light; a rider let off there is, a little farther", () => {
+  assert.equal(offBus([[50, 0, 10, 20], [100, 0, 5]]).sure, null);
+  const { sure, ready } = offBus([[50, 0, 10, 20], [50, 200, 4.9]]);
+  assert.ok(sure !== null && ready !== null && sure > ready && sure <= 45 + 20 + 25, `${ready}, ${sure}`);
+  // Back by the stop from there, it is as from the stop itself.
+  const back = offBus([[50, 0, 10, 12], [-200, 0, 4.9]]).sure;
+  assert.ok(back !== null && back <= 45 + 12 + 10 + 12, `${back}`);
+});
+
+test("a rider who stood half a minute at the stop: begun 20 m on, not 40", () => {
+  assert.ok(offBus([[0, 0, 10, 40], [0, 25, 1.3]]).sure !== null);
+  assert.equal(offBus([[0, 0, 10, 8], [0, 25, 4.9]]).sure, null);
+});
+
+test("walked off between tall buildings, the speeds as rough as the places: a halt is still seen", () => {
+  const leg = { bus: true, ferry: false, track: null, stops: [place(-400, 0), place(0, 0)].map((point, i) => ({ name: `${i}`, point, after_s: 60 * i })) };
+  let state = OFF_TRAIN_START;
+  let sure: number | null = null;
+  for (let s = 1; s <= 200 && sure === null; s += 1) {
+    const walkedM = Math.max(0, s - 50) * 1.3;
+    const speedMs = s <= 40 ? 10 : 2.7;
+    state = offStep(leg, state, { point: s <= 40 ? place(-400 + 10 * s, 0) : place(0, walkedM), accuracyM: 35, speedMs, headingDeg: null, at: s * 1000 }, true);
+    if (offForSure(leg, state)) sure = s;
+  }
+  assert.ok(sure !== null && sure <= 125, `${sure}`);
+});
+
+test("far past the stop faster than most ride: begun, though never seen leaving a halt", () => {
+  // Downhill at 17 mph from a halt too short of the fixes to tell where; a bus's pace, that ends it.
+  const { sure } = offBus([[0, 0, 10, 8], [600, 0, 7.4]]);
+  assert.ok(sure !== null, `${sure}`);
+});
+
+test("on rough fixes leaving takes twice as far as they may be out by; a halt 28 m short of the stop is one at it", () => {
+  assert.equal(offBus([[0, 0, 10, 12], [0, 60, 4]], true, 1, 35).sure, null);
+  assert.ok(offBus([[0, 0, 10, 12], [0, 90, 4]], true, 1, 35).sure !== null);
+  assert.equal(offBus([[-28, 0, 10, 12]]).halted, "short");
 });
