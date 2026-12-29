@@ -7374,11 +7374,13 @@ export reads; where no ratings are loaded there it is left out, and the export s
      api python manage.py export_open_data --out /data/exports --racks /amenity/bike-parking.json
    ```
 
-   It reads the live table (about 1.4 million segments) and writes, for the day's date,
-   `routemaker-data-<date>/` (the GeoPackage, `csv/`, `geojson/`, README.md, LICENSE.md), three
-   zips (`-gpkg`, `-csv`, `-geojson`) and `-SHA256SUMS`. It writes nothing to the database.
-   Past 3 million road pieces (`ROADS_PER_FILE`), the roads are cut from west to east into
-   `roads-<n>-of-<N>`, each a GeoPackage zip and a CSV zip of its own.
+   It reads the live table and writes, for the day's date, `routemaker-data-<date>/` (README.md,
+   LICENSE.md and a folder for each metro area: its GeoPackage, `csv/` and `geojson/`), three zips an
+   area (`-<area>-gpkg`, `-<area>-csv`, `-<area>-geojson`) and `-SHA256SUMS`. It changes no table: the
+   areas are worked out in temporary ones. The areas (the owner, 2026-12-29: "Let's have the later data
+   releases split by metro area") are the planned build's pieces, whole counties
+   (`scripts/build_metro_areas.py`; run it again when docs/chunked-build/pieces.json changes). An area
+   with under 50,000 road pieces (`MIN_AREA_ROADS`) goes with its neighbors.
    It also reads Arlington's Bike Comfort Index from the county's ArcGIS service, for
    `agency-comparison.json` only (miles in each bucket, no Arlington data in the files; its
    comfort categories read as 1 to 4, the owner, 2026-11-05: "assuming that LTS1 is "most
@@ -12782,7 +12784,7 @@ from an open data download instead of a database:
 
     P=scripts/analysis/calm_routes
     python $P/area.py tl_2020_us_county.zip WORK --area 51510   # prints the Census files to fetch
-    python $P/from_export.py routemaker-data.gpkg WORK/meta.json MAP   # and any roads-*.gpkg after the first
+    python $P/from_export.py dc-baltimore.gpkg WORK/meta.json MAP   # or several areas' files
     python $P/run.py WORK CENSUS_DIR OUT MAP --extract area.osm.pbf
 
 Two runs of one map match exactly. A copy of the map whose rows come in another order can differ by

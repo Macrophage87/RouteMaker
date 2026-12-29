@@ -438,6 +438,15 @@ def rack_layer(point_id: str) -> str | None:
     return None
 
 
+LAYER_FIELDS: dict[str, tuple[tuple[str, str], ...]] = {
+    "roads": ROAD_FIELDS,
+    "rating_rows": OWNER_ROW_FIELDS,
+    "trails": TRAIL_FIELDS,
+    "junctions": JUNCTION_FIELDS,
+    **RACK_FIELDS,
+}
+
+
 def rack_rows(points: Iterable[Mapping]) -> dict[str, list[tuple[dict, float, float]]]:
     """The rack file's points by layer: (fields, lon, lat)."""
     out: dict[str, list[tuple[dict, float, float]]] = {name: [] for name in RACK_LAYERS}

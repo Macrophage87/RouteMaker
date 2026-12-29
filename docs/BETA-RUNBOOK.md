@@ -1318,7 +1318,7 @@ A tag is never moved or reused: a fix is the next patch number. The agent's scri
 ### What one pass does
 
 1. Nothing at all if the agent is paused, BROKEN (a rollback failed earlier), another pass is
-   still running (`flock`), or a setting makes no sense (`RM_CD_WINDOW` not `HH-HH`, or with the
+   still running after 3 minutes' wait (`flock`), or a setting makes no sense (`RM_CD_WINDOW` not `HH-HH`, or with the
    same hour twice: an `error` in `status`). If a pass was stopped mid-deploy (it left
    `$RM_STATE/cd/in-progress`, step 7), this pass first rolls that deploy back, if it had touched
    the stack (if not, it drops the record and goes on); while paused, not even that. A pass that would
