@@ -106,6 +106,12 @@ test("off a bus for sure: 40 m along the ride's line, or 150 m from the stop; no
   assert.equal(out.off, false);
   assert.equal(clearlyOff(stop, out, null, fix(160)).off, false);
   assert.equal(clearlyOff(stop, clearlyOff(stop, out, null, fix(160)), null, fix(201)).off, true);
+  // Two minutes in one place, a cafe by the stop; not a minute and a half, nor walking about.
+  const later = (s: number, northM: number) => ({ ...fix(northM), at: s * 1000 });
+  const sat = clearlyOff(stop, OFF_AT_START, null, later(0, 90));
+  assert.equal(clearlyOff(stop, sat, null, later(90, 95)).off, false);
+  assert.equal(clearlyOff(stop, sat, null, later(120, 95)).off, true);
+  assert.equal(clearlyOff(stop, clearlyOff(stop, sat, null, later(60, 50)), null, later(120, 90)).off, false);
   // No circle of quiet as round a train's station.
   assert.equal(stationQuietStart(stop).quiet, false);
 });

@@ -69,6 +69,8 @@ export interface TrainRideOptions {
   kept?: boolean;
   /** Ride the rest's answers, in order; once out, each is planned and ridden, as App does. */
   rest?: RestAnswer[];
+  /** Where the trip ends, for the ride after the train: elsewhere than GOAL. */
+  goal?: LonLat;
   /** Not on board: Start ride just pressed. */
   fresh?: boolean;
   /** Not on board: the trip opened again and resumed, no train taken yet as far as it knows. */
@@ -144,7 +146,7 @@ export async function trainRide(options: TrainRideOptions = {}) {
           rests.push(here);
           const answer = answers.shift();
           if (answer) return answer;
-          const points = [here ?? PENN, GOAL];
+          const points = [here ?? PENN, options.goal ?? GOAL];
           setRide({ n: ride.n + 1, route: straight(points), points, preset: "default", trip: null, past: null, fresh: false, station: rail ? { point: PENN, at } : (offAt ?? null) });
           return null;
         }}

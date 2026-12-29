@@ -703,3 +703,164 @@ test("off a bus and riding the ride's line: Get off here goes within 40 m of it"
     await r.done();
   }
 });
+
+/** Off the bus at Penn with a halt, and `north` metres away from it: the ride after it has begun. */
+async function offTheBus(r: Awaited<ReturnType<typeof trainRide>>, north = 45) {
+  await r.go(spot(-1500), spot(0), 11);
+  for (let i = 0; i < 12; i += 1) await r.fix(spot(0), 0);
+  await r.go(spot(0), spot(0, north), 4.5);
+}
+
+test("the ride after the bus is over in a few yards: Get off here goes as it arrives", async () => {
+  for (const goal of [spot(0, 60), spot(0, 100)]) {
+    const r = await trainRide({ mode: "bus", goal });
+    try {
+      await offTheBus(r);
+      assert.equal(r.rests.length, 1);
+      await r.go(spot(0, 45), goal, 4.5);
+      for (let i = 0; i < 5; i += 1) await r.fix(goal, 0);
+      assert.match(cardOf(r), /Arrived/);
+      assert.doesNotMatch(cardOf(r), /Get off here/);
+    } finally {
+      await r.done();
+    }
+  }
+});
+
+test("a stop left behind never takes the place of the next one to get off at", async () => {
+  const r = await trainRide({ over: { fromStation: { point: spot(-9000), at: Date.now(), getOff: ["Get off here: Elm St."] } } });
+  try {
+    await r.go(spot(-2900), spot(-100), 20);
+    assert.match(cardOf(r), /Get off here: Penn/);
+    assert.doesNotMatch(cardOf(r), /Elm St/);
+  } finally {
+    await r.done();
+  }
+  // Nor underground with no fix at all, by the timetable.
+  const under = await trainRide({ over: { fromStation: { point: spot(-9000), at: Date.now(), getOff: ["Get off here: Elm St."] } } });
+  try {
+    under.wait(150);
+    await act(async () => void (await new Promise((resolve) => setTimeout(resolve, 5300))));
+    assert.match(cardOf(under), /Penn/);
+    assert.doesNotMatch(cardOf(under), /Elm St/);
+  } finally {
+    await under.done();
+  }
+});
+
+test("round the block from the bus stop, still maybe on the bus: Get off here stays, and nothing is said of the route or the new one", async () => {
+  const r = await trainRide({ mode: "bus" });
+  try {
+    await offTheBus(r);
+    assert.equal(r.rests.length, 1);
+    const from = r.said.length;
+    await r.go(spot(0, 45), spot(100, 45), 5);
+    await r.go(spot(100, 45), spot(100, -45), 5);
+    await r.settle();
+    assert.ok(r.asked.length > 0, "planned again meanwhile");
+    // Along that new line, as a bus may go: no sign of being off it.
+    const again = r.asked.at(-1)![0];
+    await r.go(spot(100, -45), again, 5);
+    await r.go(again, [again[0], again[1] + 55 / 111_195], 5);
+    assert.match(cardOf(r), /Get off here: Penn/);
+    assert.match(cardOf(r), /Get off here: Penn/);
+    assert.doesNotMatch(r.said.slice(from).join(" | "), /Off the planned route|[Nn]ew (way|route)/);
+  } finally {
+    await r.done();
+  }
+});
+
+test("no signal as the ride after the bus is asked for: begun when it is back, Get off here kept and the route hushed", async () => {
+  const r = await trainRide({ mode: "bus", rest: [{ said: "Can't reach the planner.", retry: true }] });
+  try {
+    await offTheBus(r);
+    assert.equal(r.rests.length, 1);
+    assert.match(cardOf(r), /Get off here: Penn/);
+    await act(async () => void window.dispatchEvent(new Event("online")));
+    await r.fix(spot(0, 48), 2);
+    await r.settle();
+    assert.equal(r.rests.length, 2);
+    assert.match(cardOf(r), /Get off here: Penn/);
+    const from = r.said.length;
+    await r.go(spot(0, 48), spot(100, 48), 5);
+    await r.go(spot(100, 48), spot(100, -20), 5);
+    assert.doesNotMatch(r.said.slice(from).join(" | "), /Off the planned route/);
+    assert.match(cardOf(r), /Get off here: Penn/);
+  } finally {
+    await r.done();
+  }
+});
+
+test("Get off here gone while there was no signal, or by the rider's own press, does not come back with the ride", async () => {
+  for (const press of [false, true]) {
+    const r = await trainRide({ mode: "bus", rest: [{ said: "Can't reach the planner.", retry: true }] });
+    try {
+      await offTheBus(r);
+      if (press) await click(r.screen.button("Ride the rest"));
+      else {
+        await r.go(spot(0, 45), spot(0, 260), 4.5);
+        assert.doesNotMatch(cardOf(r), /Get off here/);
+        await act(async () => void window.dispatchEvent(new Event("online")));
+        await r.fix(spot(0, 264), 4);
+      }
+      await r.settle();
+      assert.equal(r.rests.length, 2);
+      assert.doesNotMatch(cardOf(r), /Get off here/);
+    } finally {
+      await r.done();
+    }
+  }
+});
+
+test("no signal as the ride after the bus is asked for, back a block on: how near the rider had come to the stop still counts, and Get off here goes 150 m from it", async () => {
+  const r = await trainRide({ mode: "bus", rest: [{ said: "Can't reach the planner.", retry: true }] });
+  try {
+    await offTheBus(r);
+    await r.go(spot(0, 45), spot(0, 135), 4.5);
+    await act(async () => void window.dispatchEvent(new Event("online")));
+    await r.fix(spot(0, 138), 3);
+    await r.settle();
+    assert.equal(r.rests.length, 2);
+    assert.match(cardOf(r), /Get off here: Penn/);
+    await r.go(spot(0, 138), spot(0, 160), 4.5);
+    assert.doesNotMatch(cardOf(r), /Get off here/);
+  } finally {
+    await r.done();
+  }
+});
+
+test("no GPS at the bus stop till Ride the rest is offered: Get off here does not come back with the fixes", async () => {
+  const r = await trainRide({ mode: "bus" });
+  try {
+    await r.go(spot(-1500), spot(0), 11);
+    assert.match(cardOf(r), /Get off here: Penn/);
+    r.wait(100);
+    await act(async () => void (await new Promise((resolve) => setTimeout(resolve, 5300))));
+    assert.ok(r.screen.all("button", "Ride the rest").length > 0);
+    assert.doesNotMatch(cardOf(r), /Get off here/);
+    for (let i = 0; i < 15; i += 1) await r.fix(spot(20, 60), 0);
+    for (let m = 60; m < 240; m += 4) {
+      await r.fix(spot(20, m), 4);
+      assert.doesNotMatch(cardOf(r), /Get off here/, `${m} m`);
+    }
+    assert.equal(r.rests.length, 1);
+  } finally {
+    await r.done();
+  }
+});
+
+test("off a train by a door on its track, the trip's end a few yards on: standing there, the last ride begins within a minute or so and arrives", async () => {
+  const goal = spot(-75);
+  const r = await trainRide({ track: true, goal });
+  try {
+    await r.go(spot(-2900), spot(0), 20);
+    await r.go(spot(-30), goal, 4);
+    for (let i = 0; i < 65 && r.rests.length === 0; i += 1) await r.fix(goal, 0);
+    await r.fix(goal, 0);
+    await r.fix(goal, 0);
+    assert.equal(r.rests.length, 1);
+    assert.match(cardOf(r), /Arrived/);
+  } finally {
+    await r.done();
+  }
+});
