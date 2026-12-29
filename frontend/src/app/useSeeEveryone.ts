@@ -5,7 +5,7 @@
 import { useCallback, useEffect, useReducer, useRef } from "react";
 import type { Map as MapLibreMap } from "maplibre-gl";
 import type { LonLat } from "../lib/geo.ts";
-import { frameAround, rideOpenPadding } from "../lib/detourSearch.ts";
+import { frameAround, rideOpenPadding } from "../lib/showOnMap.ts";
 import { dotsKey, dotsOffScreen, everyoneFrame, everyoneStep, openBox } from "../lib/seeEveryone.ts";
 
 /** How often the view checks the rider is still in it. */

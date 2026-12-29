@@ -968,8 +968,19 @@ class TestNodesAt:
         assert all(len({loc["radius"] for loc in p["locations"]}) == 1 for p in asked)
         assert [len(p["locations"]) for p in asked] == [50, 50, 20, 50, 50, 20]
         assert all(p["verbose"] and p["costing"] == "bicycle" for p in asked)
-        assert asked[0]["locations"][1] == {"lon": raws[1].lon, "lat": raws[1].lat, "radius": 1}
-        assert asked[3]["locations"][1] == {"lon": raws[1].lon, "lat": raws[1].lat, "radius": 30}
+        # With no reachability walk (`LOCATE_REACHABILITY`): most of a lookup's time.
+        assert asked[0]["locations"][1] == {
+            "lon": raws[1].lon,
+            "lat": raws[1].lat,
+            "radius": 1,
+            "minimum_reachability": 0,
+        }
+        assert asked[3]["locations"][1] == {
+            "lon": raws[1].lon,
+            "lat": raws[1].lat,
+            "radius": 30,
+            "minimum_reachability": 0,
+        }
         # One metre: with none, /locate answers the single nearest edge pair,
         # which at a node can be a service road a fraction of a metre nearer.
         assert junctions.LOCATE_RADIUS_M == 1

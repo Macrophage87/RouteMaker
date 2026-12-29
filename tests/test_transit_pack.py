@@ -90,6 +90,9 @@ def test_every_row_and_index_is_the_lists(pair) -> None:
             )
         assert packed.near(stop.point, 900) == listed.near(stop.point, 900)
         assert packed.near(stop.point, 9000, 400) == listed.near(stop.point, 9000, 400)
+    for system in packed.systems:
+        ours = [stop for stop in listed.stops if stop.system == system.index]
+        assert packed.stops_of(system.index) == listed.stops_of(system.index) == ours
     assert list(packed.rail_stops()) == list(listed.rail_stops())
     assert packed.stops[-1] == listed.stops[-1] and packed.stops[2:5] == listed.stops[2:5]
     with pytest.raises(IndexError):

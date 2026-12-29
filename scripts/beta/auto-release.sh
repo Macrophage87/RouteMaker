@@ -401,7 +401,17 @@ map_notes() { # alert
 			fi
 			cp "$RM_SRC/scripts/beta/data-release.sh" "$dr/run.sh" && cp "$notes" "$dr/notes.md" && chmod 700 "$dr/run.sh" || return 0
 			say "map $build: publishing its data release on GitHub (in the background: $dr/log)"
-			RM_VARS="$vars" setsid -f "$dr/run.sh" "$build" "$dr/notes.md" "$(deployed_tag)" </dev/null >>"$dr/log" 2>&1
+			# In a unit of its own: systemd kills what a pass leaves in the pass's own unit when it
+			# ends, setsid or not (2026-12-29: the export was cut off each time, with no failure).
+			if user_manager; then
+				systemd-run --user --quiet --collect --unit="routemaker-data-release-$(utc)" \
+					--setenv="PATH=$PATH" --setenv="RM_VARS=$vars" \
+					-p StandardOutput="append:$dr/log" -p StandardError="append:$dr/log" \
+					"$dr/run.sh" "$build" "$dr/notes.md" "$(deployed_tag)" </dev/null >>"$run_log" 2>&1 ||
+					say "map $build: its data release could not be started; tried again at the next pass"
+			else
+				RM_VARS="$vars" setsid -f "$dr/run.sh" "$build" "$dr/notes.md" "$(deployed_tag)" </dev/null >>"$dr/log" 2>&1
+			fi
 			return 0
 		fi
 		# Says so only after a failure was reported (alert.sh clear).
@@ -1547,7 +1557,9 @@ cmd_run() {
 	mkdir -p "$cd_dir/hold" "$cd_dir/failed" "$cd_dir/backups" "$cd_dir/runs" "$cd_dir/build" "$cd_dir/node_modules"
 	chmod 700 "$cd_dir/backups"
 	exec 9>"$cd_dir/lock"
-	flock -n 9 || { echo "auto-release: another pass is running; nothing to do"; return 0; }
+	# The alert check holds this lock for its whole run, every 10 minutes like this pass: the two can
+	# fall into step and every pass be skipped (likely 2026-12-29, 40 minutes). So it is waited out.
+	flock -w "${RM_CD_LOCK_WAIT_S:-180}" 9 || { echo "auto-release: another pass is running; nothing to do"; return 0; }
 	umask 022
 	stamp=$(utc)
 	run_log="$cd_dir/runs/$stamp.log"; : >"$run_log"
@@ -1569,6 +1581,12 @@ cmd_run() {
 	return "$rc"
 }
 
+# Whether systemd-run --user can hold a run of its own: a user manager that outlives the login
+# (without linger it stops at logout and would TERM the unit).
+user_manager() {
+	command -v systemd-run >/dev/null 2>&1 && systemctl --user show-environment >/dev/null 2>&1 \
+		&& [ "$(loginctl show-user "$(id -un)" -p Linger --value 2>/dev/null)" = yes ]
+}
 # --- the owner's stack-changing commands outlive his connection -----------------------------------
 # ship-held, rollback and rollback-map typed at a terminal run on the server by themselves: a
 # transient systemd --user unit (setsid where no user manager answers), output only to
@@ -1582,9 +1600,7 @@ detach() { # command args...
 	out="$cd_dir/runs/$(utc)-$1.out"; : >"$out" || die "cannot write $out"
 	# shellcheck disable=SC2016 # expanded by the detached bash: $0 is the output file
 	wrapper='echo $$ >"$0.pid"; "$@" </dev/null >>"$0" 2>&1; echo $? >"$0.rc.new" && mv -f "$0.rc.new" "$0.rc"'
-	# Without linger the user manager stops at logout and would TERM the unit: setsid instead.
-	if [ "$how" = auto ] && command -v systemd-run >/dev/null 2>&1 && systemctl --user show-environment >/dev/null 2>&1 \
-		&& [ "$(loginctl show-user "$(id -un)" -p Linger --value 2>/dev/null)" = yes ]; then
+	if [ "$how" = auto ] && user_manager; then
 		# systemd turns each $$ into $ (v0.52.0: the pid file held "$", read as a pass that had ended).
 		systemd-run --user --quiet --collect --unit="routemaker-$1-$(utc)" --setenv=RM_CD_DETACHED=1 \
 			--setenv="PATH=$PATH" --setenv="RM_VARS=$vars" "$(command -v bash)" -c "${wrapper//\$/\$\$}" "$out" bash "$self" "$@" \

@@ -783,3 +783,37 @@ def test_loading_the_same_ratings_twice_keeps_the_way_back(rated, tmp_path: Path
     assert junctions() == "j1,j2,j3"
     assert on_the_beta(tmp_path, "trade-junction-ratings").returncode == 0
     assert junctions() == "old1"
+
+
+def test_a_nightly_backup_restores_though_the_extensions_made_their_schemas(
+    beta, tmp_path: Path
+) -> None:
+    """A nightly backup is a dump of the whole database, so it creates the extensions' schemas
+    (topology; tiger on the server). The fresh database has them already: the restore stopped at
+    "schema already exists" and gave nothing back (found 2026-12-29 by a trial restore)."""
+    psql(BETA_DB, "create extension postgis; create extension postgis_topology")
+    nightly = tmp_path / "nightly.dump"
+    subprocess.run(["pg_dump", "-d", BETA_DB, "--format=custom", "-f", str(nightly)], check=True)
+    psql(BETA_DB, "insert into app_user (name) values ('after the backup')")
+    stub = tmp_path / "checkout" / "scripts" / "beta" / "beta-compose.sh"
+    stub.write_text(STUB.replace(r"postgis\napi\nworker\n", r"postgis\n"))  # the app is stopped
+    try:
+        done = subprocess.run(
+            ["bash", str(SCRIPT), "--env-file", str(tmp_path / "checkout" / ".env"),
+             "restore-dump", str(nightly)],
+            capture_output=True, text=True, check=False, timeout=300,
+            env={**os.environ, "RECEIVE_DATA_REPO": str(tmp_path / "checkout")},
+        )  # fmt: skip
+        assert done.returncode == 0, done.stderr
+        assert psql(BETA_DB, "select string_agg(name, ',' order by id) from app_user") == (
+            "beta rider,beta admin"
+        )
+        assert segments("live") == ["old road"]
+    finally:
+        kept = psql(
+            "postgres",
+            f"select datname from pg_database where datname like '{BETA_DB}\\_before\\_%'"
+            f" or datname = '{BETA_DB}_restore'",
+        )
+        for db in kept.split():
+            psql("postgres", f"drop database {db}")

@@ -152,8 +152,7 @@ def test_a_road_the_rider_marked_closed_stays_out_of_every_request(client, monke
     _store([wz.Zone("md-c", "md", wz.CLOSED, 0, across, "Main Road", None, None, until)])
     fake = FakeRouter(
         {
-            "route": [routing.RouterRefused(400, 442, "No path could be found for input")]
-            + [route_answer([(VERTICES, 2.2, [10.0] * 5)])] * 20,
+            "route": [route_answer([(VERTICES, 2.2, [10.0] * 5)])] * 20,
             "trace_attributes": trace_answer(VERTICES, [(101, 0, 4, 2.2)]),
         }
     )
@@ -161,6 +160,10 @@ def test_a_road_the_rider_marked_closed_stays_out_of_every_request(client, monke
 
     def transport(url, payload, timeout):
         sent.append({"url": url, **json.loads(json.dumps(payload))})
+        # No way round the feed's closure, whichever request asks (the middle check's goes out
+        # beside the first, `_ask_middle_early`).
+        if url.endswith("/route") and len(payload.get("exclude_polygons") or []) == 2:
+            raise routing.RouterRefused(400, 442, "No path could be found for input")
         return fake(url, payload, timeout)
 
     monkeypatch.setattr(routing, "_transport", transport)
@@ -168,11 +171,14 @@ def test_a_road_the_rider_marked_closed_stays_out_of_every_request(client, monke
     response = post(client, {**good_body(), "blocked_lines": [blocked]})
     assert response.status_code == 200, response.content
     routes = [p for p in sent if p["url"].endswith("/route")]
-    # The closure and the rider's road, then the rider's road alone.
-    assert len(routes[0]["exclude_polygons"]) == 2
-    assert len(routes[1]["exclude_polygons"]) == 1
-    # The rider's road trimmed 20 m at each end as a closure is (hunt K4/Q2, 2026-11-08).
-    assert routes[1]["exclude_polygons"][0] == wz.line_ring(blocked, wz.TRIM_M)
+    # The plan's own asks, which want alternates: the closure and the rider's road, then the
+    # rider's road alone.
+    asked = [p for p in routes if p.get("alternates")]
+    assert [len(p["exclude_polygons"]) for p in asked[:2]] == [2, 1]
+    # The rider's road trimmed 20 m at each end as a closure is (hunt K4/Q2, 2026-11-08), and
+    # in every request, whoever sent it.
+    ring = json.loads(json.dumps(wz.line_ring(blocked, wz.TRIM_M)))
+    assert all(ring in p["exclude_polygons"] for p in routes)
 
 
 @db

@@ -355,6 +355,29 @@ def test_two_stations_of_one_name_there_each_show_their_own_trains(world) -> Non
     assert card(world, web, "90810", SEPTA_NOW) == chestnut_hill
 
 
+def test_a_septa_card_never_reads_the_whole_timetable(world, monkeypatch) -> None:
+    # Packed, a loop over every agency's stops or patterns makes each one: Trenton's card took 14 s
+    # or more, and showed no times meanwhile (the try-out of v0.54.0).
+    schedule, _configs = world
+
+    class Kept(list):
+        def __iter__(self):
+            raise AssertionError("read whole")
+
+    before = card(world, Web({SEPTA_URL: JEFFERSON}), "90006", SEPTA_NOW)
+    point = next(s.point for s in schedule.stops if "90006" in s.ids)
+    system_ = next(s for s in schedule.systems if s.id == "septa")
+    stations = [s for s in schedule.stops if s.system == system_.index]
+    platforms = [s for s in stations if s.point == point]
+    board = live_readers.septa_board(JEFFERSON, SEPTA_NOW)
+    whole = live_readers._septa_calls(schedule, system_, platforms, board)
+    monkeypatch.setattr(schedule, "stops_of", lambda _system: stations, raising=False)
+    monkeypatch.setattr(schedule, "stops", Kept(schedule.stops))
+    monkeypatch.setattr(schedule, "patterns", Kept(schedule.patterns))
+    assert live_readers._septa_calls(schedule, system_, platforms, board) == whole
+    assert before and whole
+
+
 @pytest.mark.parametrize("status", ["Suspended", "Cancelled", "999 min", "", None, "3 min early"])
 def test_a_septa_status_that_is_no_number_of_minutes_is_no_prediction(world, status) -> None:
     assert card(world, Web({SEPTA_URL: septa_row()}), "90006", SEPTA_NOW) == {

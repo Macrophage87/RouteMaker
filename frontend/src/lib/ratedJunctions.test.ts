@@ -96,6 +96,10 @@ test("a rated junction is named by its level and movement, in the list and on it
   assert.equal(item.severityText, "Rated LTS 4 crossing");
   assert.ok(item.label.startsWith("Rated LTS 4 crossing: Crossing a 4-lane"));
   assert.equal(cardName(item), "Rated LTS 4 crossing, at 1.0 mi (1.6 km)");
+  // Our trained model's levels: the same card, called estimated.
+  const [guess] = junctionItems({ intersections: [{ ...junction, rated: { ...rated, estimated: true } }] });
+  assert.equal(cardName(guess), "Estimated LTS 4 or more, at 1.0 mi (1.6 km)");
+  assert.equal(ratedTitle({ ...rated, level: 3.5, estimated: true }), "Estimated LTS 3 to 3.5");
 });
 
 test("an older answer with no rated reading is worded as before", () => {
