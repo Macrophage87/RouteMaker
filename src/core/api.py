@@ -9654,6 +9654,13 @@ class PlaceOut(Schema):
             " lon and lat then are; null where the result is where it is."
         ),
     )
+    of_kind: bool = Field(
+        default=False,
+        description=(
+            "Search: it is one of the nearest of the kind of place asked for ('coffee',"
+            " 'pharmacy near me', 'library in Bethesda'). These lead, nearest first."
+        ),
+    )
 
 
 class PlacesOut(Schema):

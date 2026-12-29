@@ -18,6 +18,7 @@ import { ASK_TIME_LIMIT_MS, notOurs, parseRetryAfter, withTimeLimit } from "./ap
 import { OUT, answerOrOut } from "./plannerOut.ts";
 import { pointName } from "./summary.ts";
 import { namePoints, namingShown } from "./pointKinds.ts";
+import { namesSpot } from "./placeKinds.ts";
 
 export interface Place {
   name: string;
@@ -35,6 +36,8 @@ export interface Place {
   osm_id?: number | null;
   osm_key?: string | null;
   osm_value?: string | null;
+  /** One of the nearest of the kind of place asked for ("coffee", "library in Bethesda"): the API's word (src/core/geocode.py `_by_kind`). */
+  of_kind?: boolean;
 }
 
 export type GeoResult =
@@ -132,30 +135,6 @@ export function namesQuery(place: Pick<Place, "name" | "label">, query: string):
   const typed = searchWords(query).filter((w) => w.length >= 3 && !/^\p{N}+$/u.test(w));
   const own = searchWords(`${place.name} ${place.label}`);
   return typed.every((w) => own.some((o) => o.startsWith(w)));
-}
-
-/**
- * The words the server answers as a kind of place, nearest the bias point (src/core/geocode.py TAG_SEARCHES, which
- * a test keeps in step): bike shops and groceries, English and Spanish.
- */
-export const KIND_SEARCHES: ReadonlySet<string> = new Set([
-  ...["bike", "bicycle"].flatMap((bike) => [`${bike} shop`, `${bike} shops`, `${bike} store`, `${bike} stores`, `${bike} repair`]),
-  ...["grocery", "groceries", "grocery store", "grocery stores", "supermarket", "supermarkets", "supermercado", "supermercados"],
-]);
-
-/** Trailing words that only say "near where I am" (src/core/geocode.py NEAR_ME_TAILS), longest first. */
-const NEAR_ME_TAILS: readonly string[] = ["close to me", "near me", "near by", "nearby", "cerca de mí", "cerca de mi", "cerca"];
-
-/** The query folded and single-spaced, a trailing "near me" dropped (src/core/geocode.py tag_phrase). */
-export function kindPhrase(query: string): string {
-  const words = query.toLowerCase().split(/\s+/).filter((w) => w !== "").join(" ");
-  const tail = NEAR_ME_TAILS.find((t) => words.endsWith(` ${t}`));
-  return tail ? words.slice(0, -tail.length - 1) : words;
-}
-
-/** Whether the query asks for a kind of place (a grocery, a bike shop) rather than a name. */
-export function isKindSearch(query: string): boolean {
-  return KIND_SEARCHES.has(kindPhrase(query));
 }
 
 /** Words that end a street's name (src/core/geocode.py STREET_WORDS). */
@@ -267,6 +246,9 @@ function sortOfPlace(place: Place): string {
 }
 
 /**
+ * The nearest of the kind of place asked for lead (`of_kind`), nearest the start first, or as the server has them where
+ * the words say where to look ("coffee in Bethesda"). The rest, or all of a search for a name:
+ *
  * The places found, best first with the route's start known (P2: a rider who searched "grocery" was offered a store 66
  * minutes away first):
  * 1. the street or station the words ask for, then the places named just what was typed, then those the words begin
@@ -283,9 +265,8 @@ export function nearestFirst(places: readonly Place[], start: LonLat | null | un
   // A DC boundary stone from our own list leads only when it was asked for (core/boundary_stones.py).
   const stone = places[0]?.osm_value === "boundary_stone" && !places[0].osm_id;
   if (!start || stone || hasStreetAddress(query)) return [...places];
-  // A kind of place ("grocery") is nearest first only: a store named "… Grocery" is not put ahead of a nearer one.
-  const kind = isKindSearch(query);
-  const fits = places.map((place) => (kind ? null : nameFit(place, query)));
+  const spot = namesSpot(query);
+  const fits = places.map((place) => nameFit(place, query));
   const fitting = places.some((place, i) => fits[i] !== null && !isStreet(place));
   const leads = fits[places.findIndex((place) => !isStreet(place))] != null;
   const sorts = places.map(sortOfPlace);
@@ -293,10 +274,11 @@ export function nearestFirst(places: readonly Place[], start: LonLat | null | un
     const fit = fits[i];
     const street = isStreet(place);
     let rank = 6;
+    if (place.of_kind) return { place, i, rank: -1, sort: 0, m: spot ? 0 : haversineM(start, [place.lon, place.lat]) };
     if (fit === "asked") rank = 0;
     else if (fit === "equal" && street) rank = 2;
     else if (fit !== null && !street && leads && sorts[i] !== "business") rank = fit === "equal" ? 1 : 3;
-    else if (!kind && (fit !== null || namesQuery(place, query))) rank = street && fitting ? 5 : 4;
+    else if (fit !== null || namesQuery(place, query)) rank = street && fitting ? 5 : 4;
     return { place, i, rank, sort: rank === 1 ? sorts.indexOf(sorts[i]) : 0, m: haversineM(start, [place.lon, place.lat]) };
   });
   return ranked.sort((a, b) => a.rank - b.rank || a.sort - b.sort || a.m - b.m || a.i - b.i).map((r) => r.place);
@@ -405,6 +387,8 @@ async function fetchPlacesOnce(url: string, fetchImpl: FetchLike | undefined, si
     ok: true,
     places: b.results.filter(isPlace).map((p) => ({
       ...p,
+      // One of the map's own restrooms, taps or repair stands with no name is called what it is, and no more.
+      ...(p.of_kind && p.name === p.label && p.name === placeType(p) && { name: t(p.name), label: t(p.name) }),
       kind: typeof p.kind === "string" ? p.kind : "other",
       osm_type: p.osm_type === "N" || p.osm_type === "W" || p.osm_type === "R" ? p.osm_type : null,
       osm_id: typeof p.osm_id === "number" && Number.isInteger(p.osm_id) ? p.osm_id : null,
@@ -1036,6 +1020,8 @@ export function placeType(place: Pick<Place, "kind" | "osm_key" | "osm_value">):
   if (key === "shop" && value === "bicycle") return "Bike shop";
   if (key === "amenity" && value === "bicycle_rental") return "Bike share";
   if (key === "amenity" && value === "bicycle_parking") return "Bike parking";
+  if (key === "amenity" && value === "toilets") return "Restroom";
+  if (key === "amenity" && value === "bicycle_repair_station") return "Repair stand";
   if (key === "leisure" && (value === "park" || value === "nature_reserve" || value === "garden")) return "Park";
   if ((key === "highway" && TRAIL_VALUES.has(value)) || place.kind === "trail") return "Trail";
   if (key === "highway" || place.kind === "street") return "Street";

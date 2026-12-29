@@ -49,6 +49,7 @@ SHARED_LOADS = (
     ("core.hillseek", "load"),  # climbs.json: hill seek, climb guard, climbs_near
     ("core.intervals_near", "load"),  # intervals.json
     ("core.reach", "places"),
+    ("core.place_kinds", "own_places"),  # restrooms, water and repair stands, for place search
     ("core.survey_spots", "spots"),
     ("routemaker.deer_closures", "areas"),  # and ways()
     ("core.junction_raters", "medians"),  # every plan: three medians over the whole table

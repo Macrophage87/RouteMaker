@@ -50,7 +50,7 @@ import { watchKeyboard } from "./lib/keyboardLift.ts";
 import { t } from "./lib/i18n.ts";
 import { nativeBridge } from "./lib/nativeShell.ts";
 import { SAVED_KINDS, type SavedHits } from "./lib/savedPlaceSearch.ts";
-import { foodRows, foodWords, withoutFoodRows } from "./lib/placeFood.ts";
+import { foodRows, foodWords, withFoodRows } from "./lib/placeFood.ts";
 import type { FoodPlace } from "./lib/food.ts";
 import { foodNear } from "./app/foodData.ts";
 import {
@@ -381,7 +381,7 @@ export function PlaceSearch({
   // already lists is not listed twice.
   const ordered = nearestFirst(found, start, answered);
   const savedFound = ordered.filter((place) => SAVED_KINDS.has(place.kind));
-  const places = withoutFoodRows([...savedFound, ...ordered.filter((place) => !SAVED_KINDS.has(place.kind))], food).filter(
+  const places = withFoodRows([...savedFound, ...ordered.filter((place) => !SAVED_KINDS.has(place.kind))], food, foodFound?.near).filter(
     (place) => !SAVED_KINDS.has(place.kind) || !savedSpots.has(spot(place)),
   );
   // "Your location" leads the list while the box is empty or says so; it is never the Enter default.
@@ -395,10 +395,10 @@ export function PlaceSearch({
   // The empty box lists the last places picked (v0.6.1), under "Your location".
   const empty = query.trim() === "";
   // Rows listed beside the search's own, for the count said: saved places and places to eat, less the found ones folded into them.
-  const extraRows = (empty ? 0 : saved.length) + food.length - (found.length - places.length);
+  const extraRows = (empty ? 0 : saved.length) + places.length - found.length;
   // With places to eat listed, a place search that failed is not news: the count is of the rows shown.
   const statusResult: GeoResult | null = food.length > 0 && result?.ok === false ? { ok: true, places: [], attribution: [] } : result;
-  const offered: Place[] = [...sharedItems, ...(empty ? [...saved, ...recent.filter((place) => !savedSpots.has(spot(place)))] : [...saved, ...food, ...places])];
+  const offered: Place[] = [...sharedItems, ...(empty ? [...saved, ...recent.filter((place) => !savedSpots.has(spot(place)))] : [...saved, ...places])];
   // What Enter with nothing highlighted takes: the first place offered for the words typed; an empty box
   // takes nothing (a recent place is picked only by choosing it).
   const enterPlaces: Place[] = empty ? [] : offered;
@@ -738,7 +738,7 @@ export function PlaceSearch({
             >
               {lettered.length > 0 && <span className="row-letter">{rowLetter(lettered.indexOf(item))}<span className="visually-hidden">, </span></span>}
               <span className="place-name">
-                {item.name} <span className="place-type">{placeType(item)}</span>
+                {item.name} {item.name !== t(placeType(item)) && <span className="place-type">{placeType(item)}</span>}
               </span>
               {/* The last places picked (an empty box) show no distance: they are not answers to a search. */}
               <PlaceRowLine place={item} start={empty ? undefined : start} />

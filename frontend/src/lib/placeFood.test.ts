@@ -3,7 +3,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import type { FoodPlace } from "./food.ts";
 import type { Place } from "./geocode.ts";
-import { FOOD_ROWS, foodPlaceRow, foodRows, foodWords, withoutFoodRows } from "./placeFood.ts";
+import { FOOD_ROWS, foodPlaceRow, foodRows, foodWords, withFoodRows } from "./placeFood.ts";
 
 const HERE: [number, number] = [-77.0365, 38.9077];
 const eat = (id: string, name: string, lon: number, cuisine: string[], kind: FoodPlace["kind"] = "r"): FoodPlace => ({
@@ -67,5 +67,20 @@ test("a searched place that is a place to eat already listed is shown once", () 
     { name: "Taco Bamba", label: "Taco Bamba, Washington", lon: -77.0001, lat: 38.9077, kind: "house" },
     { name: "Taco Bell", label: "Taco Bell, Washington", lon: -77.02, lat: 38.9077, kind: "house" },
   ];
-  assert.deepEqual(withoutFoodRows(searched, food).map((p) => p.name), ["Taco Bell"]);
+  assert.deepEqual(withFoodRows(searched, food, HERE).map((p) => p.name), ["El Chucho", "Taco Bamba", "Far Taqueria", "Taco Bell"]);
+});
+
+test("the server's bakeries take their place among ours by distance, and names come last", () => {
+  const row = (name: string, lon: number, of_kind?: boolean): Place => ({ name, label: name, lon, lat: 38.9077, kind: "house", of_kind });
+  const found = [row("Near Bakery", -77.036, true), row("Bakery Lane", -77.0365)];
+  assert.deepEqual(withFoodRows(found, [row("Ours", -77.03)], HERE).map((r) => r.name), ["Near Bakery", "Ours", "Bakery Lane"]);
+  assert.deepEqual(withFoodRows(found, [], undefined), found);
+  // Five of the kind in all, however many each has.
+  const theirs = Array.from({ length: 5 }, (_, i) => row(`Theirs ${i}`, -77.036 + i / 1000, true));
+  const ours = Array.from({ length: 5 }, (_, i) => row(`Ours ${i}`, -77.0355 + i / 1000));
+  assert.deepEqual(withFoodRows([...theirs, found[1]], ours, HERE).map((r) => r.name), ["Theirs 0", "Ours 0", "Theirs 1", "Ours 1", "Theirs 2", "Bakery Lane"]);
+});
+
+test("food words are read without accents, plurals or 'nearest'", () => {
+  for (const q of ["Café", "nearest coffee", "coffee shops nearby", "closest pizza place to me", "tex-mex near me"]) assert.notEqual(foodWords(q), null, q);
 });
