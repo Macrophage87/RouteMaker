@@ -602,7 +602,8 @@ class _Through:
 class Schedule:
     """The timetables. The api's (`_read`) are packed: `stops` and `patterns` are then
     `transit_pack.Rows`, read like lists, each row made as it is asked for. A loop over all of
-    either makes them all: ask `near`, `at_stop`, `serves`, `stop_by_id` or `rail_stops` instead."""
+    either makes them all: ask `near`, `at_stop`, `serves`, `stop_by_id`, `stops_of` or `rail_stops`
+    instead."""
 
     systems: list[System]
     stops: list[Stop] | transit_pack.Rows
@@ -662,6 +663,16 @@ class Schedule:
             self._by_id = {(s.system, i): s.index for s in self.stops for i in s.ids}
         index = self._by_id.get((system, stop_id))
         return None if index is None else self.stops[index]
+
+    def stops_of(self, system: int) -> list[Stop]:
+        """A system's stops, in order."""
+        if self.packed is None:
+            return [stop for stop in self.stops if stop.system == system]
+        packed = self.packed.stops_of(system) if system < len(self.packed.kept) else ()
+        return [
+            *(self.stops[i] for i in packed),
+            *(stop for stop in self.stops.tail if stop.system == system),
+        ]
 
     def rail_stops(self) -> Iterable[Stop]:
         """The stations' stops, in order."""

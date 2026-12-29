@@ -81,6 +81,7 @@ const KIND_TAG: Record<string, [string, string]> = {
   food: ["amenity", "restaurant"],
   shop: ["shop", "yes"],
   bike: ["shop", "bicycle"],
+  fuel: ["amenity", "fuel"],
 };
 
 interface Found {
@@ -96,7 +97,25 @@ interface Found {
  */
 function packRank(place: Place, query: readonly string[], score: number): number {
   const fit = nameFit(place, query.join(" "));
-  return fit === "asked" || (fit === "equal" && !/^(street|food|shop|bike)$/.test(place.kind)) ? 2 : 5 - score;
+  return fit === "asked" || (fit === "equal" && !/^(street|food|shop|bike|fuel)$/.test(place.kind)) ? 2 : 5 - score;
+}
+
+/** A shop this far from a place whose name it begins with is not that place's own. Our default, unmeasured. */
+const OWN_SHOP_M = 8_000;
+
+/**
+ * A "place" may be a school or, in map squares from before the "fuel" kind (0.55; a phone can hold both), a gas
+ * station. One farther off than a shop of its name, or of a longer one far from it ("Giant", "Giant Food"), is taken as a
+ * branch, for the order here and the search box's own (geocode.ts nearestFirst). A college's own bookstore is near it.
+ */
+function asBranches(found: readonly Found[]): void {
+  const shops = found.filter(({ place }) => place.kind === "shop" || place.kind === "food").map((f) => ({ ...f, name: `${words(f.place.name).join(" ")} ` }));
+  for (const { place, distM } of found) {
+    if (place.kind !== "place") continue;
+    const name = `${words(place.name).join(" ")} `;
+    const branch = shops.some((s) => s.distM < distM && (s.name === name || (s.name.startsWith(name) && haversineM([s.place.lon, s.place.lat], [place.lon, place.lat]) > OWN_SHOP_M)));
+    if (branch) Object.assign(place, { kind: "shop", osm_key: "shop", osm_value: "yes" });
+  }
 }
 
 /** The places in an opened pack named by `query`: its named places, and its streets at the stretch nearest `near`. */
@@ -114,9 +133,11 @@ export function packMatches(graph: CorridorGraph & PackPlaces, query: readonly s
       const tag = KIND_TAG[kind];
       const osm = tag ? { osm_key: tag[0], osm_value: tag[1] } : {};
       const place: Place = { name: row[0], label: row[0], lon: point[0], lat: point[1], kind, ...osm };
-      found.push({ place, rank: packRank(place, query, score), distM: dist(point) });
+      found.push({ place, rank: score, distM: dist(point) });
     }
   }
+  asBranches(found);
+  for (const f of found) f.rank = packRank(f.place, query, f.rank);
   const streets = streetEdges(graph);
   graph.names.forEach((name, index) => {
     const score = matchScore(query, name);

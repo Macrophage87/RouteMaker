@@ -185,7 +185,8 @@ class Shared:
     """The packs in a folder of this container's (`folder` gives it, or an OSError), for each feed:
 
     - `NAME.pack`: its last good reading, put there whole by a rename;
-    - `NAME.tried`: when it was last fetched and whether that worked (`_TRIED`). The worker that
+    - `NAME.tried`: when it was last fetched, whether that worked and how long to wait before the
+      next fetch (`_TRIED`). The worker that
       fetches holds this file's lock, which the kernel lets go of if that worker dies.
     """
 
@@ -218,7 +219,7 @@ class Shared:
                         feed.forget()
 
 
-_TRIED = struct.Struct("=d?")
+_TRIED = struct.Struct("=d?d")
 
 
 class SharedFeed:
@@ -245,9 +246,9 @@ class SharedFeed:
                     return False
             time.sleep(_LOOK_S)
 
-    def tried(self) -> tuple[float, bool] | None:
+    def tried(self) -> tuple[float, bool, float] | None:
         """When it was last fetched (on the machine's clock since it started, `time.monotonic`,
-        which every worker shares), and whether that worked."""
+        which every worker shares), whether that worked, and the seconds to the next fetch."""
         kept = os.pread(self._file, _TRIED.size, 0)
         return _TRIED.unpack(kept) if len(kept) == _TRIED.size else None
 
@@ -269,14 +270,14 @@ class SharedFeed:
 
     # Below, with the lock held.
 
-    def keep(self, reading: Index, now: float) -> Index:
+    def keep(self, reading: Index, now: float, wait_s: float) -> Index:
         """Share a reading: it is then the mapped one. Where it cannot be written, the reading as it
         is, and the other workers fetch their own."""
         part = self._pack.with_suffix(".part")
         try:
             part.write_bytes(reading.data)
             part.replace(self._pack)
-            self._mark(now, True)
+            self._mark(now, True, wait_s)
         except OSError as error:
             logger.warning("a live reading is not shared: %s", type(error).__name__)
             with suppress(OSError):
@@ -284,14 +285,14 @@ class SharedFeed:
             return reading
         return self.reading() or reading
 
-    def failed(self, now: float) -> None:
+    def failed(self, now: float, wait_s: float) -> None:
         with suppress(OSError):
-            self._mark(now, False)
+            self._mark(now, False, wait_s)
 
     def forget(self) -> None:
         for path in (self._pack, self._pack.with_suffix(".part")):
             path.unlink(missing_ok=True)
         os.ftruncate(self._file, 0)
 
-    def _mark(self, now: float, worked: bool) -> None:
-        os.pwrite(self._file, _TRIED.pack(now, worked), 0)
+    def _mark(self, now: float, worked: bool, wait_s: float) -> None:
+        os.pwrite(self._file, _TRIED.pack(now, worked, wait_s), 0)

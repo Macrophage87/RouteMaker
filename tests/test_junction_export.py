@@ -334,6 +334,48 @@ def test_the_live_map_export_writes_items_and_nodes(segment_schemas, tmp_path):
     assert nodes[0] == "junction\tnode\tlon\tlat" and nodes[1].startswith("j2\t2\t")
 
 
+@db
+def test_the_rated_export_is_the_raters_own_junctions_with_their_levels(
+    segment_schemas, tmp_path, monkeypatch
+):
+    """What the rating model learns from: never its own estimates, nor a rating whose road facts
+    have changed since."""
+    from django.contrib.gis.geos import Point
+
+    from core.models import JunctionRatedFacts, JunctionRater
+
+    monkeypatch.setattr(je, "RATED_ONE_IN", 1)
+    schema, _ = segment_schemas
+    _offline(schema, 1, [1, 2, 3], [(-100, 0), (0, 0), (100, 0)], "Big Rd")
+    _offline(schema, 2, [4, 2, 5], [(0, -100), (0, 0), (0, 100)], "Elm St")
+    je.temp_tables()
+    box = (LON - 0.01, LAT - 0.01, LON + 0.01, LAT + 0.01)
+
+    def found() -> list[dict]:
+        out = tmp_path / "rated-junctions.jsonl.gz"
+        out.unlink(missing_ok=True)
+        if not je.export_rated(tmp_path, [box], say=lambda _: None):
+            assert not out.exists()
+            return []
+        with gzip.open(out, "rt") as lines:
+            return [json.loads(line) for line in lines]
+
+    def unrated() -> int:
+        return je.export(tmp_path, [box], je.Placer(), True, say=lambda _: None)["junctions"]
+
+    row = JunctionRater.objects.create(
+        junction="j2", node=2, location=Point(LON, LAT, srid=4326), cross_stress=3.5, by_model=True
+    )
+    assert found() == [] and unrated() == 1
+    row.by_model = False
+    row.save()
+    (item,) = found()
+    assert item["id"] == "j2" and item["answer"] == {"cross": 3.5, "left": None}
+    assert "node_places" not in item and unrated() == 0
+    JunctionRatedFacts.objects.create(junction="j2", facts={}, changed="speed 25 to 35")
+    assert found() == [] and unrated() == 0
+
+
 def test_tiles_cover_each_cell_once():
     tiles = je.tiles([(-77.06, 38.9, -77.0, 38.96), (-77.04, 38.9, -77.0, 38.94)])
     assert len(tiles) == len(set(tiles)) == 4

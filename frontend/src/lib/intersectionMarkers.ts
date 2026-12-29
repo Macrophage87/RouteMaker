@@ -396,8 +396,9 @@ export function movesList(lines: readonly RatedLine[]): HTMLUListElement {
   return list;
 }
 
-/** "Rated LTS 4 crossing": what a rated junction's marker and card are called. */
+/** "Rated LTS 4 crossing", or "Estimated LTS 4 or more" by our trained model: what a rated junction's marker and card are called. */
 export function ratedTitle(rated: RatedJunction): string {
+  if (rated.estimated) return rated.level >= 4 ? t("Estimated LTS 4 or more") : t("Estimated LTS 3 to 3.5");
   const level = ratedLevelText(rated.level);
   if (rated.move === "cross") return t("Rated {level} crossing", { level });
   if (rated.move === "left") return t("Rated {level} left turn", { level });

@@ -177,7 +177,7 @@ def test_the_rated_junction_tables_can_move_whole_and_name_nobody() -> None:
     moves = {f"{m}_{part}" for m in ("cross", "left", "along") for part in ("stress", "delay_s")}
     assert columns == moves | {
         "id", "junction", "node", "location", "control", "loaded_at", "all_way", "checked_at",
-        "facts", "rated", "source", "changed",
+        "facts", "rated", "source", "changed", "by_model",
     }  # fmt: skip
 
 

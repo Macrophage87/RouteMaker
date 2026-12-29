@@ -387,8 +387,9 @@ everyone else {c("rm_routing")}.</p>
 abuse; what binds a rider is the span below</td></tr>
 <tr><th scope="row">Span</th><td>124 mi [200 km] of straight lines between points; over 93 mi [150 km] asks to
 confirm when signed out</td><td>Our default</td></tr>
-<tr><th scope="row">Plan budget</th><td>40 s; 50 s past 93 mi [150 km]; 90 s for Trailmaxxing at the top of the
-traffic slider past 93 mi</td><td>40 s our default; 50 s owner's choice; 90 s our default, unmeasured</td></tr>
+<tr><th scope="row">Plan budget</th><td>40 s; 50 s past 93 mi [150 km] or for a calm ride searched leg by leg; 90 s for Trailmaxxing at the top of the
+traffic slider past 93 mi. A route already found gets up to 15 s more to be rated, never past 90 s in all</td><td>40 s our default; 50 s
+owner's choice; 90 s and the 15 s more our defaults, unmeasured</td></tr>
 <tr><th scope="row">One router call</th><td>35 s at most (45 s on a long ride)</td><td>Measured: a loaded host's
 longest calls took 21 to 44 s</td></tr>
 <tr><th scope="row">Server's hard stop</th><td>100 s (gunicorn), ten seconds past the longest budget</td><td>Our
@@ -522,7 +523,7 @@ LIVE = f"""<h2 id="live">Live data</h2>
 <tr><th scope="row">POGOH, Pittsburgh (GBFS) {c("pogoh_gbfs")}</th><td>About every minute, when used</td><td>Docks, bikes and e-bikes</td></tr>
 <tr><th scope="row">Indego, Philadelphia (GBFS) {c("indego_gbfs")}</th><td>About every minute, when used</td><td>Docks, bikes and e-bikes</td></tr>
 <tr><th scope="row">WMATA {c("wmata", "gtfs")}</th><td>Every 20 to 45 seconds, when asked</td><td>Live departures in transit plans and in checks of a trip being ridden; next trains and buses, incidents, elevator outages</td></tr>
-<tr><th scope="row">Transit agencies' live arrivals (GTFS-realtime, or the agency's own) {c("gtfs")}</th><td>At most every 30 seconds, only while a stop's card is open</td><td>Next arrivals on a stop's or station's card</td></tr>
+<tr><th scope="row">Transit agencies' live arrivals (GTFS-realtime, or the agency's own) {c("gtfs")}</th><td>At most every 30 seconds, only while a stop's card is open or a ride is on a train trip</td><td>Next arrivals on a stop's or station's card; which train a rider is waiting for or on</td></tr>
 <tr><th scope="row">Maryland, Virginia and Delaware work zones (WZDx) {c("md_wzdx")}</th><td>Every 5 minutes</td><td>Closures and lane closures</td></tr>
 <tr><th scope="row">Maryland Road Closure Reporter {c("mdclosures")}</th><td>Every 15 minutes</td><td>Closures posted by Maryland's counties and towns</td></tr>
 <tr><th scope="row">Montgomery County DOT road closures</th><td>Every 15 minutes</td><td>Closures on Montgomery County's roads, which it does not post to the state's Reporter</td></tr>

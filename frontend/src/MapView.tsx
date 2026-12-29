@@ -1918,6 +1918,7 @@ export function MapView(props: Props) {
         loop: () => callbacks.current.loopVias === true,
         onStationPoint: (role, point, place) => callbacks.current.onStationPoint(role, point, place),
         endFromHere: () => callbacks.current.stationEndFromHere === true,
+        riding: () => Boolean(callbacks.current.rideLabels),
         onFoot: () => callbacks.current.stationOnFoot === true,
         from: (role) => callbacks.current.stationFrom?.(role) ?? null,
         framePadding: () => callbacks.current.framePadding(),

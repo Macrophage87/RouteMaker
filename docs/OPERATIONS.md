@@ -385,6 +385,10 @@ the order a request meets it:
 | Time | 40 s for the whole request from its arrival, a long ride 50 s; the router calls get all but the last 3 s, at most 35 s per call (45 s on a long ride) | 502 if the router does not answer, 503 with `Retry-After: 30` if the budget runs out before `/route` answers (on a long ride with `"code": "long_ride_timed_out"`, which the planner shows at once instead of resending); a trace cut short leaves its legs' stress `unknown` |
 | A plan replaced (Go, v0.13.0) | A request with `X-Plan-Id` stops at its next router call once `POST /api/route/cancel {"plan_id"}` names it from the same address; one with `X-Plan-Replaces` cancels that plan itself and waits up to 1 s for its slots (at most 1 waiting across the api) | 409 `{"error", "code": "plan_cancelled"}`, no `Retry-After`; past the wait, the 429 or 503 above |
 
+`GET /api/route/progress/{plan_id}` says which step a plan with that `X-Plan-Id` is on, to the address
+that sent it (60 a minute; no routing slot). Plan asks every 2 s. The step's name is kept in memcached
+for 110 s under a keyed digest, and the id is left out of the logged path.
+
 `POST /api/route/cancel` (routing audit S7; the owner approved it on 2026-10-27) takes no
 routing slot, so the plan it stops never delays it. It is counted apart from routing: 60 per
 60 s per client (scope `plan-cancel-req`), 429 with `Retry-After`, and answers 204 whether or
@@ -507,7 +511,10 @@ for a long ride - runs from when it reaches the api (Django's first middleware,
 the count, the slots, the router calls, the stress join and the answer are all
 inside it; only gunicorn's reading of the request comes before it. The router
 calls get all of it but the last 3 s (`ANSWER_RESERVE_S` in
-`core/routing.py`), and one call at most 35 s (45 s on a long ride). A request
+`core/routing.py`), and one call at most 35 s (45 s on a long ride). The answer's
+own reads of the segment table get at least 15 s once the search has ended
+(`ANSWER_READS_S`, our default, unmeasured), so a route found is answered up to
+15 s past the budget rather than refused. A request
 whose `/route` has not answered by then is 503 with `Retry-After: 30`; on a
 long ride that 503 also carries `"code": "long_ride_timed_out"`, and the
 planner shows it at once rather than resending it after the Retry-After as it
@@ -2906,7 +2913,7 @@ the card says the next arrivals, "live"; a line with none keeps its timetable ti
   environment (the server's `.env`; the owner sets them, nobody else reads them; restart the api):
   - `WMATA_API_KEY`: Metrobus (the same key as above).
   - `SWIFTLY_API_KEY`: MDOT MTA's Light RailLink, Metro SubwayLink, LocalLink and Commuter Bus,
-    and RTA Central Maryland (Swiftly's API key; its license asks for end-user terms, docs/SOURCES.md).
+    and RTA Central Maryland (Swiftly's API key; its terms: docs/SOURCES.md).
   - `NJTRANSIT_USERNAME` and `NJTRANSIT_PASSWORD` (both, or it is off; v0.54.0): NJ TRANSIT's trains,
     Atlantic City Line and buses (its feeds have no River LINE). The buses' come on with the first
     timetable built by v0.54.0: run `refresh_transit_schedule` after that deploy, or wait up to three
@@ -2927,7 +2934,8 @@ the card says the next arrivals, "live"; a line with none keeps its timetable ti
 - **Cache and limits.** Each feed is fetched only while someone opens a card, at most once every
   30 s for all the api's workers (while one refreshes a feed, the others are answered from its last
   reading), within 3 s from connecting to the last byte and 8 MB; a failed fetch, whatever the
-  error, waits 30 s, and the card keeps its timetable. A feed whose own header time is more than
+  error, waits 30 s (3 min where the feed refuses our key: 401, 403 or 429), and the card keeps
+  its timetable. A feed whose own header time is more than
   3 min old is not shown live. A card waits at most 3.5 s for all its feeds, then shows what it
   has. An answer with live arrivals is kept 15 s (by the browser and by the page); each arrival
   carries its own time and the card counts the minutes when it draws them. Only the hosts and
@@ -3478,10 +3486,10 @@ archive exists only inside a throwaway container. Every few months, and after a 
    age -d -i <your backup key file> "$f" | docker exec -i rm-restore-test sh -c 'cat > /tmp/d.dump'
    ```
 
-3. Restore it into a fresh database, all or nothing (as `restore-dump` does on the beta):
+3. Restore it into a fresh database, all or nothing. (On the beta, `restore-dump` makes the extensions first.)
 
    ```sh
-   docker exec rm-restore-test sh -c 'until pg_isready -U postgres -q; do sleep 1; done; createdb -U postgres -T template_postgis rmtest && pg_restore --list /tmp/d.dump | sed "/ SCHEMA - public /d" > /tmp/use && pg_restore -U postgres -d rmtest --no-owner --no-privileges --single-transaction --exit-on-error -L /tmp/use /tmp/d.dump && echo RESTORED'
+   docker exec rm-restore-test sh -c 'until pg_isready -U postgres -q; do sleep 1; done; createdb -U postgres -T template0 rmtest && pg_restore --list /tmp/d.dump | sed "/ SCHEMA - public /d" > /tmp/use && pg_restore -U postgres -d rmtest --no-owner --no-privileges --single-transaction --exit-on-error -L /tmp/use /tmp/d.dump && echo RESTORED'
    ```
 
 4. Count rows: accounts, saved routes, migrations. Non-zero, and close to the beta's:
@@ -7373,9 +7381,13 @@ export reads; where no ratings are loaded there it is left out, and the export s
      api python manage.py export_open_data --out /data/exports --racks /amenity/bike-parking.json
    ```
 
-   It reads the live table (about 1.4 million segments) and writes, for the day's date,
-   `routemaker-data-<date>/` (the GeoPackage, `csv/`, `geojson/`, README.md, LICENSE.md), three
-   zips (`-gpkg`, `-csv`, `-geojson`) and `-SHA256SUMS`. It writes nothing to the database.
+   It reads the live table and writes, for the day's date, `routemaker-data-<date>/` (README.md,
+   LICENSE.md and a folder for each metro area: its GeoPackage, `csv/` and `geojson/`), three zips an
+   area (`-<area>-gpkg`, `-<area>-csv`, `-<area>-geojson`) and `-SHA256SUMS`. It changes no table: the
+   areas are worked out in temporary ones. The areas (the owner, 2026-12-29: "Let's have the later data
+   releases split by metro area") are the planned build's pieces, whole counties
+   (`scripts/build_metro_areas.py`; run it again when docs/chunked-build/pieces.json changes). An area
+   with under 50,000 road pieces (`MIN_AREA_ROADS`) goes with its neighbors.
    It also reads Arlington's Bike Comfort Index from the county's ArcGIS service, for
    `agency-comparison.json` only (miles in each bucket, no Arlington data in the files; its
    comfort categories read as 1 to 4, the owner, 2026-11-05: "assuming that LTS1 is "most
@@ -7390,7 +7402,7 @@ export reads; where no ratings are loaded there it is left out, and the export s
    <https://github.com/Macrophage87/RouteMaker/releases/new> (target `main`, "Set as the latest
    release" on, as for data-2026-11-11: GitHub's releases hold only the data downloads, so no app
    release is displaced; app versions are tags), paste README.md's first two sections as its
-   notes, and attach the three zips and the SHA256SUMS file. (The beta also zips and attaches
+   notes, and attach every zip and the SHA256SUMS file. (The beta also zips and attaches
    `scripts/rating_model`; by hand, do the same or leave it out.) Each zip must stay under GitHub's
    2 GiB limit per file.
 
@@ -12398,10 +12410,11 @@ the panel's facts and what its Why line says now (`noteless-ratings.jsonl.gz`, c
 `out/`. A failure is a warning. By hand: `./manage.py noteless_ratings --out <folder>`
 (`--pbf <extract>` adds the ways' names).
 
-### The rated streets from the box
+### The rated streets and junctions from the box
 
-Every run also sends `out/rated-roads.jsonl.gz` (`rating_export --rated`): the streets our AI raters have rated on
-this map, with their facts and levels, for the rating model to learn from. A failure is a warning. What to do with it:
+Every run also sends `out/rated-roads.jsonl.gz` (`rating_export --rated`) and `out/rated-junctions.jsonl.gz`
+(`junction_export --rated`): the streets, and a fifth of the junctions, our AI raters have rated on this map, with their facts
+and levels, for the rating model to learn from. A failure is a warning. What to do with it:
 docs/stress/rating-model.md, "Improve it after each map build".
 
 ### The change report from the box
@@ -12778,7 +12791,7 @@ from an open data download instead of a database:
 
     P=scripts/analysis/calm_routes
     python $P/area.py tl_2020_us_county.zip WORK --area 51510   # prints the Census files to fetch
-    python $P/from_export.py routemaker-data.gpkg WORK/meta.json MAP
+    python $P/from_export.py dc-baltimore.gpkg WORK/meta.json MAP   # or several areas' files
     python $P/run.py WORK CENSUS_DIR OUT MAP --extract area.osm.pbf
 
 Two runs of one map match exactly. A copy of the map whose rows come in another order can differ by

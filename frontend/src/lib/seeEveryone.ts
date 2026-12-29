@@ -7,7 +7,7 @@
  * Where am I?, or a move by hand goes back (the hand move to the idle recentre's 30 s). With no other dots, no button.
  */
 import type { LonLat } from "./geo.ts";
-import type { ScreenBox } from "./detourSearch.ts";
+import type { ScreenBox } from "./showOnMap.ts";
 
 /** A point on the screen, in the map's own pixels (MapLibre's `project`). */
 export interface ScreenPoint {
@@ -15,7 +15,7 @@ export interface ScreenPoint {
   y: number;
 }
 
-/** The open map within a map `width` by `height`, given the paddings the ride's panels leave (lib/detourSearch.ts rideOpenPadding). */
+/** The open map within a map `width` by `height`, given the paddings the ride's panels leave (lib/showOnMap.ts rideOpenPadding). */
 export function openBox(width: number, height: number, padding: ScreenBox): ScreenBox {
   return { left: padding.left, top: padding.top, right: width - padding.right, bottom: height - padding.bottom };
 }

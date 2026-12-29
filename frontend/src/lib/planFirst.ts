@@ -6,7 +6,7 @@
  * What the page shows and says, kept apart from App.tsx so it can be tested:
  * - the plan in plain sentences, each phrase pointing at its editor (planSentences);
  * - the Route button's label and why it is unavailable (routeButton);
- * - the step in words while routing (routingStep), and the elapsed seconds;
+ * - the step in words while routing (lib/planProgress.ts), and the elapsed seconds;
  * - the one-line summary of what an update changed (changeSummary);
  * - whether the plan changed since the route was drawn (planChanged), and why Reset is unavailable.
  */
@@ -200,17 +200,6 @@ export function routeButton(state: { points: number; drawn: boolean; changed: bo
   if (state.points < (state.fromStart ? 1 : 2)) return { label: ROUTE_LABEL, unavailable: state.loop ? ROUTE_NEEDS_STOP : ROUTE_NEEDS_POINTS };
   if (state.drawn && state.routeShown && !state.changed) return { label, unavailable: ROUTE_UP_TO_DATE };
   return { label, unavailable: null };
-}
-
-/**
- * The step shown while routing, by the time it has taken. The server answers in one piece, so the steps are
- * the planner's usual order paced by the clock, not reports from it (an open question for the owner).
- */
-export function routingStep(elapsedMs: number): string {
-  if (elapsedMs < 1500) return t("Finding routes");
-  if (elapsedMs < 4000) return t("Checking traffic stress");
-  if (elapsedMs < 9000) return t("Ranking");
-  return t("Drawing");
 }
 
 /** "3 s", the seconds elapsed while routing. */
