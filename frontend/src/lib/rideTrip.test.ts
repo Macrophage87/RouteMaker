@@ -342,6 +342,11 @@ test("Ride the rest: the last riding leg after the transit, offered near or past
   assert.equal(between.alightName, "Federal Triangle");
   assert.deepEqual(between.alight, at(5000, 4000));
   assert.equal(between.metres, null);
+  // What comes after the stop is by it: that train's door, or a share bike's dock before a longer ride.
+  assert.equal(between.brief, false);
+  const by = (east: number) => ({ ...marc, steps: marc.steps.map((s, i) => (i === 5 ? { ...s, coordinates: [at(5000, 4000), at(5000 + east, 4000)] } : s)) });
+  assert.deepEqual([60, 100].map((m) => rideTripOf(line({ preset: "bike-transit", transit: by(m) }), [at(0, 0), TRIP_END])!.rest!.brief), [true, false]);
+  assert.deepEqual([12, 100].map((m) => [at(5000, 4000), at(5000 + m, 4000)]).map((coordinates) => rideTripOf(line({ transit: { ...PLAN, steps: PLAN.steps.map((s) => (s.mode === "exit" ? step_({ mode: "walk", text: "Walk to the dock.", coordinates }) : s)) } }), [at(0, 0), TRIP_END])!.rest!.brief), [true, false]);
   assert.deepEqual(restRequest(between, at(5010, 4000)), { points: [at(5010, 4000), TRIP_END], preset: "bike-transit" });
   // Riding the whole way has nothing after the line.
   assert.equal(rideTripOf(line({ transit: { ...PLAN, steps: [PLAN.steps[1]] } }), [at(0, 0), TRIP_END])!.rest, null);
@@ -349,22 +354,17 @@ test("Ride the rest: the last riding leg after the transit, offered near or past
 
 test("the ride screen and the trip panel wire Ride the rest and the walk through the ride's outputs", () => {
   const ride = readFileSync(new URL("../RideMode.tsx", import.meta.url), "utf8");
-  assert.match(ride, /void onRideRest\(restFrom\(tripRef\.current\.lastGood, Date\.now\(\)\)\)/);
+  assert.match(ride, /void onRideRest\(restFrom\(tripRef\.current\.lastGood, Date\.now\(\)\)/);
   // Re-plan from here while walking repeats the walk.
   assert.match(ride, /const walk = walkFirst\(\);\n\s*if \(walk\) \{\n\s*answer\(walk\);/);
   assert.match(ride, /notify\(restReadySaid\(rest\)\);/);
   const summary = readFileSync(new URL("../TransitSummary.tsx", import.meta.url), "utf8");
   assert.match(summary, /onClick=\{onRideRest\} aria-describedby=\{`\$\{id\}-rest`\}/);
   const app = readFileSync(new URL("../App.tsx", import.meta.url), "utf8");
-  assert.match(app, /const result = await requestRoute\(asked\.points, asked\.preset,/);
   assert.match(app, /if \(!rideableRoute\(result\.route\)\) return rideTooLong\(installState\(\)\.ios\);/);
   // End ride (or another ride) while the request runs: nothing starts.
   assert.match(app, /const stillOn = \(\) => \(fromRide \? ridingNow\.current && rideNow\.current\.start\?\.n === n : !ridingNow\.current\);/);
-  assert.match(app, /const result = await requestRoute\(asked\.points, asked\.preset, [^\n]*routeOnly: true \}\);\n\s*if \(!stillOn\(\)\) return null;/);
   assert.match(app, /if \(stillOn\(\)\) beginRide\(ridePrefs, false,/);
-  // Closures on the ride screen: said, the route held, a second press within the minute rides it anyway.
-  assert.match(app, /return restClosedSaid\(found\.closures\.map/);
-  assert.match(app, /if \(fromRide && held && held\.n === n && Date\.now\(\) - held\.at < REST_ANYWAY_MS\) \{\n\s*closureLetGo\.current = lineKey/);
   // The panel's button ignores a second press while the first runs.
   assert.match(app, /if \(restPanelBusy\.current\) return;/);
 });

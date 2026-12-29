@@ -33,6 +33,10 @@ const AT_DOCK_S = 20;
 const WAY_OUT_S = 60;
 /** Standing on the street till the ride after the train or bus is planned: 15 s was too short after a bus (our default, unmeasured). */
 const ON_STREET_S = 30;
+/** Off a train longer: a street door on its track is waited at for a minute, as a train held at a signal is (lib/offTrain.ts offRule; our default). */
+const OFF_TRAIN_S = 70;
+/** Off a bus, this far toward the next ride's end: more than the ride screen waits for (lib/offBus.ts; our default). */
+const SETS_OFF_M = 60;
 /** A train is at the platform this long before it leaves (our default, unmeasured). */
 const TRAIN_IN_S = 5;
 /** A wait the plan does not time (our default, unmeasured). */
@@ -115,6 +119,13 @@ export function alongLeg(model: RideModel, ms: number, beforeEnd = true): Leg {
 
 /** A walk of the trip's: its turns, and the dock, stop or door it ends at. */
 const walked = (model: RideModel): Made => ({ worth: model.lengthM > ARRIVE_M, from: startOf(model), begin: () => alongLeg(model, WALK_MS, false) });
+
+/** Off a bus and away from its stop, toward `to`; its end is worth seeing: the next ride has started. */
+function setsOff(from: LonLat, to: LonLat): Made {
+  const headingDeg = bearingOf(from, to);
+  const seconds = SETS_OFF_M / RIDE_MS;
+  return { worth: true, from, begin: () => ({ seconds, at: (s) => ({ point: moved(from, headingDeg, s * RIDE_MS), headingDeg, speedMs: RIDE_MS }), next: (s) => (s < seconds ? seconds : null) }) };
+}
 
 /** Standing there; `worth`: its end is worth seeing. */
 function stand(point: LonLat, seconds: number, worth = false, under = false): Made {
@@ -278,8 +289,13 @@ export function legsOf({ model, trip, steps, run }: SimJourney, here: LonLat | n
   if (trip?.onward?.length || trip?.rest) {
     const parts = followed(trip.onward ?? [], end, steps, trip.departure, mishaps);
     after.push(stand(end, share ? AT_DOCK_S : AT_END_S), ...parts.legs);
-    // Off a train, up on the street where the next ride starts; off a bus, at its stop.
-    if (trip.rest) after.push(stand((trip.rest.rail ? trip.rest.from : null) ?? trip.rest.alight ?? parts.here, ON_STREET_S, true));
+    // Off a train, up on the street where the next ride starts; off a bus, at its stop, and away from it: the next ride starts then.
+    if (trip.rest) {
+      const { rail, from, alight, to } = trip.rest;
+      const off = (rail ? from : null) ?? alight ?? parts.here;
+      after.push(stand(off, rail ? OFF_TRAIN_S : ON_STREET_S, true));
+      if (!rail) after.push(setsOff(off, to));
+    }
   }
   const line: Made = { worth: model.lengthM > ARRIVE_M, from: startOf(model), begin: () => alongLeg(model, trip?.onFoot ? (run ? RUN_MS : WALK_MS) : RIDE_MS) };
   const legs: LegPlan[] = [...before.map((leg) => ({ ...leg, section: "before" as const })), { ...line, section: "line" }, ...after.map((leg) => ({ ...leg, section: "after" as const }))];

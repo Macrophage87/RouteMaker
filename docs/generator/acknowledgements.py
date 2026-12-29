@@ -2,7 +2,7 @@
 """
 
 import sources
-from common import VERSION, next_map, page
+from common import OPEN, VERSION, next_map, page
 from figures import acknowledgements as fig
 
 INTRO = f"""
@@ -27,6 +27,7 @@ The license texts of the software bundled into the app are in
 <li><a href="#data">Map and road data</a></li>
 <li><a href="#download">Download our data</a></li>
 <li><a href="#live">Live and transit data</a></li>
+<li><a href="#swiftly">Terms for Swiftly's live times</a></li>
 <li><a href="#software">Open source software</a></li>
 <li><a href="#research">Research</a></li>
 <li><a href="#notes">Notes</a></li>
@@ -93,7 +94,7 @@ map's edge</td><td>Public domain</td></tr>
 <tr><th scope="row"><a href="https://www.census.gov/geographies/mapping-files/time-series/geo/tiger-line-file.html">U.S. Census Bureau TIGER/Line</a></th><td>Urban areas (for default speeds), counties (for change reports), state and county lines (for the
 areas of the fallback maps, the maps saved for offline use), and 2020 blocks' people and homes (for the road panel's Setting line, how built up a place is)</td><td>U.S. public domain</td></tr>
 <tr><th scope="row"><a href="https://www2.census.gov/geo/tiger/GENZ2023/shp/">U.S. Census Bureau cartographic boundary file</a></th><td>Places and counties, 2023, 1:500,000, with the 2020 population: the limits of the major cities, where signals take the cities' shorter waits. Places and Pennsylvania's county subdivisions, 2023: the towns
-whose own 311 website takes a problem you log. Counties, 2023: the maps on <a href="/about/coverage.html">Where it works</a>. States, 2023: the shore past the map's edge</td><td>U.S. public domain</td></tr>
+whose own 311 website takes a problem you log. Counties, 2023: the maps on <a href="/about/coverage.html">Where it works</a>. States, 2023: the shore past the map's edge. Counties, 2024: the metro areas our data download is split by{next_map("0.55.0", ", from the next map update", "")}</td><td>U.S. public domain</td></tr>
 <tr><th scope="row"><a href="https://lehd.ces.census.gov/data/">U.S. Census Bureau LEHD Origin-Destination Employment Statistics (LODES)</a></th><td>Jobs per square mile, 2023, with homes per square mile from the 2020 Census: quoted in the Why line of a street with no traffic count, and, with the 2020 Census's people, the road panel's
 Setting line</td><td>U.S. public domain</td></tr>
 <tr><th scope="row"><a href="https://www.mapillary.com/">Mapillary</a></th><td>Street photos in the road panel</td><td>CC BY-SA 4.0</td></tr>
@@ -111,9 +112,11 @@ DOWNLOAD = f"""<h2 id="download">Download our data</h2>
 <li>A new set comes with each map update. The GeoPackage opens in QGIS and ArcGIS Pro; each CSV opens in a spreadsheet
 (its first line is the license, so skip one line); the GeoJSON files suit web maps (every layer but the roads, which
 are too large for it). The README in each download explains every field.</li>
+<li>{next_map("0.55.0", "From the next map update, there is", "There is")} one set of files for each metro area and the
+country around it.</li>
 <li>License: <a href="https://opendatacommons.org/licenses/odbl/1-0/">ODbL 1.0</a>, as it is built on OpenStreetMap:
 credit the sources and share what you derive from it under the same license.</li>
-<li>{next_map("0.54.0", "From the next map update, each", "Each")} set also has our trained rating models. They don't rate the map.</li>
+<li>Each set also has our trained rating models. They rate no street. They estimate junctions our raters have not reached.</li>
 <li>Every level is RouteMaker's own, reviewed across the whole map. Each road says how its level was set and
 whether each agency that rates it agrees (Maryland's State Highway Administration among them), and its Why note cites
 their figures where they differ.</li>
@@ -144,7 +147,7 @@ LIVE = f"""<h2 id="live">Live and transit data</h2>
 <tr><th scope="row"><a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a></th><td>Where RVA Bike Share's docks are in Richmond, without live counts</td><td><a href="https://opendatacommons.org/licenses/odbl/1-0/">ODbL 1.0</a></td></tr>
 <tr><th scope="row"><a href="https://data.bts.gov/d/7m5x-ubud">Bureau of Transportation Statistics</a></th><td>Where the docks are, without live counts, of Danville Rides, Chestertown Bike Share, SusqueCycle, Hershey Bike Share, Bike It Lancaster, WYOways and Meadville Bikeshare</td><td>Public domain</td></tr>
 <tr><th scope="row"><a href="https://developer.wmata.com/">WMATA</a></th><td>Metro and Metrobus timetables, arrivals, incidents, elevator outages</td><td><a href="https://developer.wmata.com/license">Transit Data Terms of Use</a></td></tr>
-<tr><th scope="row"><a href="https://www.mta.maryland.gov/developer-resources">Maryland Transit Administration</a></th><td>MARC, Light RailLink, Metro SubwayLink, LocalLink and Commuter Bus timetables; MARC's live arrivals</td><td><a href="https://www.mta.maryland.gov/terms-conditions">MTA terms</a></td></tr>
+<tr><th scope="row"><a href="https://www.mta.maryland.gov/developer-resources">Maryland Transit Administration</a></th><td>MARC, Light RailLink, Metro SubwayLink, LocalLink and Commuter Bus timetables; MARC's live arrivals; the others' where <a href="#swiftly">Swiftly</a> gives them to us</td><td><a href="https://www.mta.maryland.gov/terms-conditions">MTA terms</a></td></tr>
 <tr><th scope="row"><a href="https://www.vre.org/">Virginia Railway Express</a></th><td>VRE timetables and live arrivals</td><td>VRE developer terms</td></tr>
 <tr><th scope="row"><a href="https://www3.septa.org/developer/">SEPTA</a></th><td>Subway, trolley, bus and Regional Rail timetables, with live arrivals except on the L and B{next_map("0.53.0", ", once the Philadelphia area is on the map", "")}</td><td><a href="https://www3.septa.org/developer/">SEPTA's developer terms</a></td></tr>
 <tr><th scope="row"><a href="https://developer.njtransit.com/">NJ TRANSIT</a></th><td>Train, light rail and bus timetables, and live train and bus arrivals, obtained from NJ TRANSIT{next_map("0.53.0", ", once the Philadelphia area is on the map", "")}; may not be real time</td><td><a href="https://developer.njtransit.com/terms/">NJ TRANSIT's developer terms</a></td></tr>
@@ -213,6 +216,7 @@ SOFTWARE = """<h2 id="software">Open source software</h2>
 <tr><th scope="row"><a href="https://shapely.readthedocs.io/">Shapely</a></th><td>Geometry in the rebuild</td><td>BSD-3-Clause</td></tr>
 <tr><th scope="row"><a href="https://gdal.org/">GDAL</a></th><td>Elevation and contour lines</td><td>MIT</td></tr>
 <tr><th scope="row"><a href="https://github.com/komoot/photon">Photon</a></th><td>Place search</td><td>Apache 2.0</td></tr>
+<tr><th scope="row"><a href="https://github.com/openstreetmap/id-tagging-schema">iD tagging schema</a></th><td>Some of the words the search knows for kinds of place</td><td>ISC</td></tr>
 <tr><th scope="row"><a href="https://memcached.org/">memcached</a></th><td>The shared route-answer cache on the beta server</td><td>BSD-3-Clause</td></tr>
 <tr><th scope="row"><a href="https://caddyserver.com/">Caddy</a></th><td>Web server</td><td>Apache 2.0</td></tr>
 <tr><th scope="row"><a href="https://gunicorn.org/">Gunicorn</a></th><td>Runs the app server</td><td>MIT</td></tr>
@@ -233,6 +237,21 @@ SOFTWARE = """<h2 id="software">Open source software</h2>
 </div>
 <p>RouteMaker itself is open source under the MIT license:
 <a href="https://github.com/Macrophage87/RouteMaker">github.com/Macrophage87/RouteMaker</a>.</p>
+
+"""
+
+SWIFTLY = f"""<h2 id="swiftly">Terms for Swiftly's live times</h2>{OPEN}
+<p>Live times for Baltimore's Light RailLink, Metro SubwayLink, LocalLink and Commuter Bus, and for RTA Central
+Maryland, show where Swiftly, Inc. gives them to us; otherwise you see the schedule. By using them you agree to these terms:</p><ul>
+<li>Use them only in RouteMaker, for your own trips, and lawfully.</li>
+<li>Don't sell, lease, share, transfer, sublicense, copy, download, scrape, translate, change or reverse-engineer them,
+charge for them, remove their notices, combine them with Swiftly data from elsewhere, use them to compete with Swiftly,
+or disrupt its service.</li>
+<li>They come "as is" and may be wrong or late. There is no warranty of any kind, including of merchantability, fitness
+for a particular purpose or non-infringement.</li>
+<li>As far as the law allows, Swiftly, its licensors and RouteMaker are not liable for wrong or lost data, the cost of
+a substitute, indirect losses such as lost profits, or anything beyond their control, nor for more than $500 in all.</li>
+</ul>
 
 """
 
@@ -287,6 +306,7 @@ html = page(
         DATA,
         DOWNLOAD,
         LIVE,
+        SWIFTLY,
         SOFTWARE,
         RESEARCH,
         NOTES,

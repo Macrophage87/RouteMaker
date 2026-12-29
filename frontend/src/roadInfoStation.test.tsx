@@ -12,13 +12,13 @@ const UNION: Station = { id: "metro-A99", name: "Union Station", point: [-77.006
 const line = (system: string, mode: string, name: string, toward: string) => ({ system, mode, line: name, station: "Union Station", kind: "next", every_min: null, toward, time: "5:42 pm", at: null, today: true });
 const TIMES = { service_day: "2026-12-18", source: "scheduled", lines: [line("Metro", "metro", "Red Line", "Glenmont"), line("MARC", "rail", "Penn Line", "Perryville")] };
 
-async function panel(rail: RailVisibility, closed: string | null = null) {
+async function panel(rail: RailVisibility, closed: string | null = null, arrivals: unknown[] = []) {
   clearStationTimes();
   const asked: string[] = [];
   globalThis.fetch = (async (url: string) => {
     asked.push(String(url));
     // The station's times; the panel's other questions (the road, who is asking) have no answer here.
-    return String(url).includes("/station-times") ? new Response(JSON.stringify(TIMES), { status: 200 }) : new Response("{}", { status: 503 });
+    return String(url).includes("/station-times") ? new Response(JSON.stringify({ ...TIMES, arrivals }), { status: 200 }) : new Response("{}", { status: 503 });
   }) as typeof fetch;
   const screen = await render(
     <RoadInfoDialog request={{ point: UNION.point, origin: "centre" }} massRide={false} station={UNION} rail={rail} stationClosed={() => closed} plan={{ count: 0, loop: false }} onClose={() => {}} onPlace={() => {}} />,
@@ -35,6 +35,36 @@ test("the road panel's nearby station says its lines now, as its card does", asy
   const said = spokenText(screen.get("list", "Trains"));
   assert.match(said, /Red Line/);
   assert.match(said, /Penn Line/);
+});
+
+test("the panel links the terms its live times come with, as the card does", async () => {
+  const arrivals = [{ system: "Light RailLink", mode: "light-rail", line: "Light RailLink", toward: "Hunt Valley", minutes: [4], times: [], credit: "Data: MDOT MTA, Swiftly", rider_terms: "/about/acknowledgements.html#swiftly" }];
+  const { screen } = await panel({ metro: true, marc: true }, null, arrivals);
+  assert.match(spokenText(screen.get("list", "Trains")), /Data: MDOT MTA, Swiftly/);
+  assert.equal(screen.get("link", "Using these times means you agree to Swiftly's terms.").getAttribute("href"), "/about/acknowledgements.html#swiftly");
+});
+
+test("the panel says a station's times are loading until they come, and not where a card has just fetched them", async () => {
+  clearStationTimes();
+  let answer: (response: Response) => void = () => undefined;
+  globalThis.fetch = (async (url: string) => (String(url).includes("/station-times") ? new Promise<Response>((resolve) => (answer = resolve)) : new Response("{}", { status: 503 }))) as typeof fetch;
+  const dialog = <RoadInfoDialog request={{ point: UNION.point, origin: "centre" }} massRide={false} station={UNION} rail={{ metro: true, marc: true }} stationClosed={() => null} plan={{ count: 0, loop: false }} onClose={() => {}} onPlace={() => {}} />;
+  const screen = await render(dialog);
+  assert.equal(spokenText(screen.get("list", "Trains")), "Loading times…");
+  const { act } = await import("react");
+  await act(async () => {
+    answer(new Response(JSON.stringify(TIMES), { status: 200 }));
+    await new Promise((resolve) => setTimeout(resolve, 10));
+  });
+  assert.match(spokenText(screen.get("list", "Trains")), /Red Line/);
+  // Opened again: the list as first drawn already has the times.
+  const said: string[] = [];
+  const observer = new MutationObserver((records) => records.forEach((r) => r.addedNodes.forEach((n) => said.push(n.textContent ?? ""))));
+  observer.observe(document.body, { childList: true, subtree: true });
+  await render(dialog);
+  observer.disconnect();
+  assert.ok(said.some((words) => /Red Line/.test(words)));
+  assert.ok(!said.some((words) => /Loading times/.test(words)));
 });
 
 test("the panel's times are the systems the map's toggles show", async () => {

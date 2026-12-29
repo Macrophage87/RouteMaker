@@ -34,9 +34,6 @@ import {
   nameFit,
   nearestFirst,
   hasStreetAddress,
-  KIND_SEARCHES,
-  isKindSearch,
-  kindPhrase,
   nothingFoundText,
   placeDistance,
   placeRowLine,
@@ -53,6 +50,7 @@ import {
 } from "./geocode.ts";
 import { COVERAGE_BBOX, MAX_POINTS, setCoverageAreas, type LonLat } from "./geo.ts";
 import { decodePlan, encodePlan } from "./planHash.ts";
+import { loadLanguage, setLanguageForTest, t } from "./i18n.ts";
 import { readFileSync } from "node:fs";
 
 class FakeTimers implements Timers {
@@ -550,6 +548,9 @@ test("each result has a short type from its OSM tag", () => {
   assert.equal(type("tourism", "information_office"), "Information office");
   assert.equal(type(null, null), "Place");
   assert.equal(type("building", "yes"), "Building");
+  assert.equal(type(null, "intersection"), "Intersection");
+  assert.equal(type(null, "trail_mile"), "Trail mile");
+  assert.equal(type(null, "trail_place", "trail"), "Trail");
   const types = new Set([
     type("railway", "station"),
     type("railway", "subway_entrance"),
@@ -959,6 +960,59 @@ test("a boundary stone asked for by its name stays ahead of the nearer pub calle
   assert.deepEqual(nearestFirst([pub, se8], SCOTT_CIRCLE, "boundary stone"), [pub, se8]);
 });
 
+test("a crossing or a trail's mile, asked for by its name, stays ahead of nearer rows", () => {
+  const own = (name: string, osm_value: string): Place => ({ name, label: name, lon: -77.03195, lat: 38.91696, kind: "other", osm_key: null, osm_value, osm_id: null });
+  const near = at("14th & U Street Market", "Ward 2, Washington", -77.0365, 38.9073);
+  const corners = [own("14th Street Northwest & U Street Northwest", "intersection"), own("14th Street Southeast & U Street Southeast", "intersection"), near];
+  // No digit first, which would keep the server's order as an address does.
+  assert.deepEqual(nearestFirst(corners, SCOTT_CIRCLE, "U and 14th"), corners);
+  for (const [name, value] of [["Capital Crescent Trail mile 3", "trail_mile"], ["Capital Crescent Trail at Bethesda", "trail_place"]]) {
+    const rows = [own(name, value), near];
+    assert.deepEqual(nearestFirst(rows, SCOTT_CIRCLE, name), rows);
+  }
+});
+
+// The report of 2026-12-29: the box moved the server's best answer down.
+test("the server's first place stays first, but the nearest branch of a business leads", () => {
+  const NOMA: LonLat = [-77.0, 38.91];
+  const airport = at("Ronald Reagan Washington National Airport", "Arlington", -77.0403, 38.8528, { osm_key: "aeroway", osm_value: "aerodrome" });
+  const hotel = at("Embassy Suites Crystal City National Airport", "Arlington", -77.0515, 38.8556, { osm_key: "tourism", osm_value: "hotel" });
+  const lot = at("National Airport Parking", "Arlington", -77.045, 38.87, { osm_key: "amenity", osm_value: "parking" });
+  assert.deepEqual(nearestFirst([airport, hotel, lot], NOMA, "National Airport"), [airport, lot, hotel]);
+  const far = at("CVS", "Bethesda", -77.094, 38.984, { osm_key: "amenity", osm_value: "pharmacy" });
+  const branch = at("CVS Pharmacy", "NoMa", -77.004, 38.906, { osm_key: "amenity", osm_value: "pharmacy" });
+  assert.deepEqual(nearestFirst([far, branch], NOMA, "CVS"), [branch, far]);
+});
+
+// The server's rows on the trial index, 2026-12-29: a street stood first and stayed there.
+test("a street nobody asked for is behind the place with the name typed", () => {
+  const street = (name: string, lon: number, lat: number) => at(name, "", lon, lat, { kind: "street", osm_key: "highway", osm_value: "tertiary" });
+  const first = (rows: Place[], from: LonLat, query: string) => nearestFirst(rows, from, query)[0].name;
+  const NOMA: LonLat = [-77.0, 38.91];
+  const VIENNA: LonLat = [-77.265, 38.901];
+  const COLUMBIA: LonLat = [-76.861, 39.2037];
+  const park = at("Tenley Circle", "", -77.078943, 38.946187, { osm_key: "leisure", osm_value: "park" });
+  const circle = street("Tenley Circle Northwest", -77.079004, 38.945997);
+  assert.equal(first([circle, park], NOMA, "Tenley Circle"), "Tenley Circle");
+  assert.equal(first([circle, park], NOMA, "Tenley Circle NW"), "Tenley Circle Northwest");
+  // A bus stop named for the corner, nearer Vienna, comes before the landing in the server's order.
+  const landing = [
+    street("Ferry Landing Road", -77.109244, 38.704175),
+    at("Mt Vernon Hwy at Ferry Landing Rd", "", -77.117694, 38.707568, { osm_key: "highway", osm_value: "bus_stop" }),
+    at("Mt Vernon Ferry Landing", "", -77.088243, 38.705018, { osm_key: "amenity", osm_value: "ferry_terminal" }),
+  ];
+  for (const from of [NOMA, VIENNA]) assert.equal(first(landing, from, "Mt Vernon Ferry Landing"), "Mt Vernon Ferry Landing");
+  const parkway = street("Air and Space Museum Parkway", -77.42263, 38.919814);
+  const museum = at("National Air and Space Museum", "", -77.019815, 38.888135, { osm_key: "tourism", osm_value: "museum" });
+  // From Vienna the Parkway is the nearer.
+  for (const from of [COLUMBIA, VIENNA]) {
+    assert.equal(first([parkway, museum], from, "Air and Space Museum"), "National Air and Space Museum");
+    assert.equal(first([parkway, museum], from, "Air and Space Museum Pkwy"), "Air and Space Museum Parkway");
+  }
+  // With no place of the name, the server's street stays.
+  assert.equal(first([parkway, park], VIENNA, "Air and Space"), "Air and Space Museum Parkway");
+});
+
 // The site's own answers for public places, in its order (GET /api/geocode, searched from downtown Washington,
 // 2026-12-24): [name, OSM key, value, lon, lat].
 const ANSWERS: Record<string, [string, string, string, number, number][]> = {
@@ -1152,20 +1206,27 @@ test("nothing found says what to try, and the coverage when the query is a city 
   assert.equal(COVERS_LINE, "RouteMaker covers DC, Maryland, Delaware, Virginia, West Virginia, most of Pennsylvania, South Jersey and Southwest Florida.");
 });
 
-test('a kind of place (a grocery, a bike shop), "near me" or in Spanish, is nearest first, not names first (the 2026-10-29 review)', () => {
-  for (const q of ["grocery", "Grocery near me", "supermarket nearby", "supermercados cerca de mí", "bike shop close to me"]) assert.ok(isKindSearch(q), q);
-  for (const q of ["near me", "Safeway", "grocery outlet", "nearby bakery"]) assert.ok(!isKindSearch(q), q);
-  assert.equal(kindPhrase("  Grocery   store near me "), "grocery store");
-  // A store named for the word typed is not put ahead of a nearer one.
-  const named = at("Capitol Grocery", "Ward 6", -77.0, 38.89);
-  const near = at("Safeway", "Dupont Circle, Washington", -77.0416, 38.9105);
-  assert.deepEqual(nearestFirst([named, near], SCOTT_CIRCLE, "grocery near me"), [near, named]);
-  assert.deepEqual(nearestFirst([named, near], SCOTT_CIRCLE, "capitol"), [named, near], "a name still ranks first");
-  // The same words as the server's tag searches.
-  const server = readFileSync(new URL("../../../src/core/geocode.py", import.meta.url), "utf8");
-  const block = server.slice(server.indexOf("TAG_SEARCHES = {"), server.indexOf("TAG_SEARCH_RADIUS_KM ="));
-  const phrases = [...block.matchAll(/^\s+"([^"]+)",$/gm)].map((m) => m[1]);
-  assert.deepEqual([...KIND_SEARCHES].sort(), phrases.sort());
+test("the rows of a kind lead, nearest the start first; the names follow in their own order", () => {
+  const kind = { of_kind: true, osm_key: "shop", osm_value: "supermarket" };
+  const far = at("Capitol Grocery", "Ward 6", -77.0, 38.89, kind);
+  const near = at("Safeway", "Dupont Circle, Washington", -77.0416, 38.9105, kind);
+  const named = at("Grocery", "Downtown", -77.0366, 38.9073, { osm_key: "place", osm_value: "hamlet" });
+  assert.deepEqual(nearestFirst([far, near, named], SCOTT_CIRCLE, "grocery near me"), [near, far, named]);
+  // Near a place named, the server's order is nearest that place.
+  assert.deepEqual(nearestFirst([far, near, named], SCOTT_CIRCLE, "grocery in Eastern Market"), [far, near, named]);
+});
+
+test("a restroom with no name is called what it is, in the page's language; a named one keeps its name", async () => {
+  await loadLanguage("es");
+  setLanguageForTest("es");
+  try {
+    const row = { lon: -77, lat: 38.9, kind: "other", osm_key: "amenity", osm_value: "toilets", of_kind: true };
+    const answer = await fetchPlaces("/api/geocode?q=restroom", async () => Response.json({ results: [{ ...row, name: "Restroom", label: "Restroom" }, { ...row, name: "Lodge", label: "Lodge" }], attribution: [] }));
+    assert.deepEqual(answer.ok && answer.places.map((p) => [p.name, placeRowLine(p, null)]), [[t("Restroom"), ""], ["Lodge", ""]]);
+    assert.notEqual(t("Restroom"), "Restroom");
+  } finally {
+    setLanguageForTest("en");
+  }
 });
 
 test("a name with its address keeps the server's order, which puts the place at the address first", () => {

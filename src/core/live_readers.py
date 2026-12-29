@@ -162,7 +162,6 @@ class _Departures:
             for p, pos in schedule.at_stop.get(platform.index, ())
             if schedule.patterns[p].system == system.index and schedule.patterns[p].boards_at(pos)
         ]
-        self._system = system.index
         self._times: dict[tuple, list[float]] = {}
         self._before: dict[int, tuple[set[int], set[str]]] = {}
 
@@ -184,13 +183,13 @@ class _Departures:
             platforms = {pattern.stops[pos] for pattern, pos in self.here}
             found: set[int] = set()
             lines: set[str] = set()
-            for pattern in self.schedule.patterns:
-                if pattern.system == self._system and end in pattern.stops:
-                    lines.add(pattern.route)
-                    for stop in reversed(pattern.stops[: pattern.stops.index(end)]):
-                        if stop in platforms:
-                            break
-                        found.add(stop)
+            for index in {p for p, _pos in self.schedule.at_stop.get(end, ())}:
+                pattern = self.schedule.patterns[index]
+                lines.add(pattern.route)
+                for stop in reversed(pattern.stops[: pattern.stops.index(end)]):
+                    if stop in platforms:
+                        break
+                    found.add(stop)
             self._before[end] = (found, lines)
         return self._before[end]
 
@@ -251,12 +250,11 @@ def septa_board(body: bytes, read_at: float) -> Board:
     return Board(tuple(trains), read_at)
 
 
-def _septa_destination(schedule, system, words: str):
+def _septa_destination(schedule, system, stations, words: str):
     stop_id = DESTINATIONS.get(words)
     if stop_id is not None:
         return schedule.stop_by_id(system.index, stop_id)
-    ours = [stop for stop in schedule.stops if stop.system == system.index]
-    return next((s for s in ours if words in (s.name, _septa_name(s))), None)
+    return next((s for s in stations if words in (s.name, _septa_name(s))), None)
 
 
 def _septa_match(departures: _Departures, train: Train, end):
@@ -284,17 +282,17 @@ def _septa_match(departures: _Departures, train: Train, end):
 
 
 def _septa_calls(schedule, system, platforms, board: Board) -> list[Call]:
-    here = _Departures(schedule, system, platforms)
+    here, stations = _Departures(schedule, system, platforms), schedule.stops_of(system.index)
     asked, ours = _septa_name(platforms[0]), {p.index for p in platforms}
     # Another station the API gives the same name: its trains are in this answer too.
     others = [
         _Departures(schedule, system, [stop])
-        for stop in schedule.stops
-        if stop.system == system.index and stop.index not in ours and _septa_name(stop) == asked
+        for stop in stations
+        if stop.index not in ours and _septa_name(stop) == asked
     ]
     out = []
     for train in board.trains:
-        end = _septa_destination(schedule, system, train.toward)
+        end = _septa_destination(schedule, system, stations, train.toward)
         if end is None or end.index in ours:
             continue  # a place we do not know, or the train ends here
         found = _septa_match(here, train, end)

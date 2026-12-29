@@ -18,9 +18,11 @@
  * transitMarks.ts's, aria-hidden: a screen reader hears the words instead ("Red Line every 8
  * minutes, scheduled"). Where the server has no timetable, or does not answer, the card has no times.
  */
+import { t } from "./i18n.ts";
 import type { LiveArrival, StationLineTime, StationLive, StationTimes } from "./api.ts";
 import type { LonLat } from "./geo.ts";
 import type { RailVisibility } from "./railStations.ts";
+import { isPlainClick, rememberPlanForPage, tabSession } from "./signIn.ts";
 import { lineMark } from "./transitMarks.ts";
 
 /** The station card's button that opens today's trains (lib/stationTimetable.ts, loaded on its first press). */
@@ -30,6 +32,9 @@ export const TIMETABLE_WORD = "Timetable";
 export function hasTimetable(times: StationTimes | null | undefined, visibility: RailVisibility): boolean {
   return Boolean(times && shownLines(times.lines, visibility).some((line) => line.kind === "next" && (line.mode === "rail" || line.mode === "ferry")));
 }
+
+/** A card's one row while its times are asked for: live ones can take a few seconds. */
+const LOADING: TimesRow = { key: "loading", shown: "Loading times…", spoken: "Loading times…" };
 
 /** The word every timetable time carries. */
 export const SCHEDULED_WORD = "scheduled";
@@ -53,6 +58,18 @@ export interface TimesRow {
   spoken: string;
   /** A line's colour (the feed's, as the API gives it): a chip before `shown`, as Metro's line has its 🔴. */
   color?: string;
+  /** Our page of terms, which the whole row links to. */
+  terms?: string;
+}
+
+/** The link under live times that come with terms (Swiftly's, the only ones). */
+export function termsSaid(): string {
+  return t("Using these times means you agree to Swiftly's terms.");
+}
+
+/** The terms page opens in this tab: the plan is kept for its links back to the map, as for the other help pages. */
+export function keepPlanForTerms(event: Parameters<typeof isPlainClick>[0]): void {
+  if (isPlainClick(event)) rememberPlanForPage(tabSession(), window.location.hash);
 }
 
 /** The lines of the systems the map shows: Metro's with the Metro toggle, MARC's with the MARC one. */
@@ -249,9 +266,10 @@ function rowOrder(row: TimesRow): number {
 /**
  * A station card's rows: the timetable's lines of the systems shown, with a Metro line that has live trains
  * said live instead (the timetable is the fallback for every other line), then the live warnings and credit.
+ * `times` undefined: still asked for; null: none to be had.
  */
 export function stationCardRows(times: StationTimes | null | undefined, visibility: RailVisibility, nowMs = Date.now()): TimesRow[] {
-  if (!times) return [];
+  if (!times) return times === undefined ? [LOADING] : [];
   const live = visibility.metro ? times.live : null;
   const liveLines = new Set((live?.trains ?? []).map((t) => t.line));
   const shown = shownLines(times.lines, visibility);
@@ -274,7 +292,9 @@ export function stationCardRows(times: StationTimes | null | undefined, visibili
     ...arrivals.map((a) => a.credit).filter(Boolean),
     ...scheduled.filter((l) => l.system !== "Metro" && l.credit).map((l) => l.credit as string),
   ]);
-  const creditRows = [...credits].map((c) => ({ key: `credit|${c}`, shown: c, spoken: c }));
+  const creditRows: TimesRow[] = [...credits].map((c) => ({ key: `credit|${c}`, shown: c, spoken: c }));
+  const terms = arrivals.find((a) => a.rider_terms)?.rider_terms;
+  if (terms) creditRows.push({ key: "credit-terms", shown: termsSaid(), spoken: termsSaid(), terms });
   return [...liveRows(live), ...arrivalRows(arrivals), ...stationTimeRows(scheduled), ...creditRows].sort((a, b) => rowOrder(a) - rowOrder(b));
 }
 
@@ -316,7 +336,7 @@ function arrivalsOf(body: unknown): LiveArrival[] {
         numbers(a.minutes) &&
         typeof a.credit === "string",
     )
-    .map((a) => (a.at === undefined || numbers(a.at) ? a : { ...a, at: undefined }));
+    .map((a) => ({ ...a, at: numbers(a.at) ? a.at : undefined, rider_terms: a.rider_terms?.startsWith?.("/about/") ? a.rider_terms : null }));
 }
 
 const cache = new Map<string, { atMs: number; value: StationTimes | null }>();
@@ -335,6 +355,9 @@ export function cachedStationTimes(point: LonLat, nowMs = Date.now(), bus = fals
   return hit && nowMs >= hit.atMs && nowMs - hit.atMs < ttl ? hit.value : undefined;
 }
 
+/** Those being fetched: the boarding card and the ride (lib/liveRide.ts) ask for the same ones at once, and wait no longer than TIMES_TTL_MS for one that hangs. */
+const asking = new Map<string, { atMs: number; answer: Promise<StationTimes | null> }>();
+
 /**
  * A station's times now, or null when the server has none (no timetable installed, or no answer):
  * the card then shows no times. Kept for a minute, a failure too, so a card opened again asks once.
@@ -347,6 +370,16 @@ export async function requestStationTimes(
   const url = stationTimesUrl(point, options.bus, options.ferry);
   const cached = cachedStationTimes(point, nowMs, options.bus, options.ferry);
   if (cached !== undefined) return cached;
+  if (options.signal) return fetchTimes(url, nowMs, options);
+  const going = asking.get(url);
+  if (going && Math.abs(nowMs - going.atMs) < TIMES_TTL_MS) return going.answer;
+  const asked = { atMs: nowMs, answer: fetchTimes(url, nowMs, options) };
+  asking.set(url, asked);
+  void asked.answer.finally(() => asking.get(url) === asked && asking.delete(url));
+  return asked.answer;
+}
+
+async function fetchTimes(url: string, nowMs: number, options: { fetchImpl?: FetchLike; signal?: AbortSignal }): Promise<StationTimes | null> {
   const fetchImpl: FetchLike = options.fetchImpl ?? ((url, init) => fetch(url, init));
   let value: StationTimes | null = null;
   try {
@@ -366,6 +399,7 @@ export async function requestStationTimes(
 /** For tests: forget every answer. */
 export function clearStationTimes(): void {
   cache.clear();
+  asking.clear();
 }
 
 /**
@@ -379,6 +413,14 @@ export function fillTimes(list: HTMLElement, rows: readonly TimesRow[]): void {
       const item = document.createElement("li");
       // A credit (WMATA's live one, an agency's timetable credit) in small text, last.
       if (row.key.startsWith("credit")) item.className = "station-credit";
+      if (row.terms) {
+        const link = document.createElement("a");
+        link.href = row.terms;
+        link.textContent = row.shown;
+        link.addEventListener("click", keepPlanForTerms);
+        item.append(link);
+        return item;
+      }
       const shown = document.createElement("span");
       shown.setAttribute("aria-hidden", "true");
       shown.textContent = row.shown;
