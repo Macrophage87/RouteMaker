@@ -164,6 +164,9 @@ test("standing at the stop: the ride after it is ready and waits for them to set
     const stood = offBus([[0, 0, 10, 200]], says).sure;
     assert.ok(stood !== null && stood >= 155 && stood <= 170, `${stood}`);
   }
+  // Set off slowly, now at a walk, now a little faster: begun within 40 m, not only once they ride.
+  const slow = offBus([[0, 0, 10, 60], ...Array.from({ length: 10 }, (_, i): [number, number, number] => [0, 9 * (i + 1), i % 2 ? 1.5 : 2.7])]).sure;
+  assert.ok(slow !== null && slow <= 125, `${slow}`);
   // Pulled up to the stop from a light by it, or gone on from it: not started, and once at a bus's speed no longer ready.
   assert.equal(offBus([[-14, 0, 10, 55], [4, 0, 6, 15]]).sure, null);
   const gone = offBus([[-14, 0, 10, 55], [600, 0, 10]]);
