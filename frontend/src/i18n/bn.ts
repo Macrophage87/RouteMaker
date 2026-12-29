@@ -1732,6 +1732,7 @@ export const CATALOG: Readonly<Record<string, string>> = {
   "Finding the dock with room that adds least to the ride.": "জায়গা আছে এবং সফরে সবচেয়ে কম যোগ করে এমন ডক খোঁজা হচ্ছে।",
   "Route line": "পথের রেখা",
   "Found a better route{extra}.": "আরও ভালো রুট পাওয়া গেছে{extra}।",
+  "Couldn't finish looking for a calmer route. This is the first one found.": "আরও শান্ত রুট খোঁজা শেষ করা যায়নি। এটি প্রথম পাওয়া রুট।",
   "Found a calmer route{extra}.": "আরও শান্ত রুট পাওয়া গেছে{extra}।",
   "Found a quicker route{extra}.": "আরও দ্রুত রুট পাওয়া গেছে{extra}।",
   "High contrast and Large text during a ride, below, can also be set on their own.": "সফরের সময় উচ্চ কনট্রাস্ট ও বড় লেখা, নিচে, আলাদাভাবেও সেট করা যায়।",
@@ -3072,4 +3073,5 @@ export const CATALOG: Readonly<Record<string, string>> = {
   "In a private yard. Look from the street.": "ব্যক্তিগত উঠানে। রাস্তা থেকে দেখুন।",
   "In a private back yard. Ask first.": "বাড়ির ব্যক্তিগত পেছনের উঠানে। আগে অনুমতি নিন।",
   "Inside a federal fence. No visitors.": "ফেডারেল বেড়ার ভেতরে। দর্শনার্থী নিষেধ।",
+  "Using these times means you agree to Swiftly's terms.": "এই সময়গুলি ব্যবহার করলে আপনি Swiftly-এর শর্তাবলিতে সম্মত হচ্ছেন।",
 };

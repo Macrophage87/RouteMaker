@@ -29,6 +29,7 @@ Contents:
 - [Long calm trips, the target distance and the routes to choose from (FOLLOWUP-LONG-CALM, items 256 to 271)](#long-calm-trips-the-target-distance-and-the-routes-to-choose-from-followup-long-calm-items-256-to-271)
 - [Long rides get the calm search (backlog 2026-11-12, v0.27.0)](#long-rides-get-the-calm-search-backlog-2026-11-12-v0270)
 - [Fewer garbage collections during a plan (2026-12-27)](#fewer-garbage-collections-during-a-plan-2026-12-27)
+- [Faster router lookups, and a route never thrown away at the limit (2026-12-29)](#faster-router-lookups-and-a-route-never-thrown-away-at-the-limit-2026-12-29)
 - [No dodging through side streets (FOLLOWUP-DEDODGE, items 272, 273)](#no-dodging-through-side-streets-followup-dedodge-items-272-273)
 - [The rider and bike weight (OWNER-DECISIONS 313-318, 337-340, 352)](#the-rider-and-bike-weight-owner-decisions-313-318-337-340-352)
 - [Reversible lanes and the reference LTS 4 road (OWNER-DECISIONS 405, 408, 409, 411-414, 416, 419, 425)](#reversible-lanes-and-the-reference-lts-4-road-owner-decisions-405-408-409-411-414-416-419-425)
@@ -8012,6 +8013,20 @@ compared with it (`report --against`), listing no trip.
 Tried and left out: reading the 1 m `/locate` answer out of the 30 m one (197 of 1,058 junctions
 answered differently), and the guard's searches and readings side by side (about 4% on three heavy
 trips, also within the noise, for much more code).
+
+## Faster router lookups, and a route never thrown away at the limit (2026-12-29)
+
+- Junction and roadside lookups (`/locate`) and `exclude_locations` ask for `minimum_reachability` 0: the
+  router's default walks 50 nodes each way from every edge, about four fifths of a lookup.
+- The middle-of-the-hills route is asked beside the first route, and the direct guard's direct route as soon
+  as the first one is back.
+- On a Washington test bench 14 long trips took 13 to 14% less time, with the same answers. Beta not measured.
+- Tried and left out: ranking the guard's routes before reading their junctions, and asking the next ways round
+  a busy crossing ahead (no gain once lookups were cheap); fewer guard steps (changed 7 of 79 routes).
+- `routing.ANSWER_READS_S`: a search that used the whole budget left the answer's table reads no time, and the
+  route found became a 503.
+- `core/plan_progress.py`: the step Plan shows, from the plan's own timing marks. No time left is guessed: it
+  depends on how busy the planner is.
 
 ## No dodging through side streets (FOLLOWUP-DEDODGE, items 272, 273)
 

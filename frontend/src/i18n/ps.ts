@@ -1732,6 +1732,7 @@ export const CATALOG: Readonly<Record<string, string>> = {
   "Finding the dock with room that adds least to the ride.": "هغه سټېشن لټوو چې ځای ولري او سفر تر ټولو لږ اوږد کړي.",
   "Route line": "د لارې کرښه",
   "Found a better route{extra}.": "غوره لاره وموندل شوه{extra}.",
+  "Couldn't finish looking for a calmer route. This is the first one found.": "د لا ارامې لارې لټون بشپړ نه شو. دا لومړنۍ موندل شوې لاره ده.",
   "Found a calmer route{extra}.": "ارامه لاره وموندل شوه{extra}.",
   "Found a quicker route{extra}.": "چټکه لاره وموندل شوه{extra}.",
   "High contrast and Large text during a ride, below, can also be set on their own.": "د سفر پر مهال لوړ تضاد او لوی متن، لاندې، جلا هم ټاکل کېدای شي.",
@@ -3072,4 +3073,5 @@ export const CATALOG: Readonly<Record<string, string>> = {
   "In a private yard. Look from the street.": "په شخصي انګړ کې ده. له سړکه یې وګورئ.",
   "In a private back yard. Ask first.": "د کور په شخصي شاته انګړ کې ده. لومړی اجازه واخلئ.",
   "Inside a federal fence. No visitors.": "د فدرالي کټارې دننه ده. لیدونکي نه پرېښودل کېږي.",
+  "Using these times means you agree to Swiftly's terms.": "د دې وختونو کارول د دې مانا لري چې تاسو د Swiftly له شرایطو سره موافق یاست.",
 };

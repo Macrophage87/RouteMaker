@@ -11,6 +11,7 @@ import shutil
 import sqlite3
 import struct
 import subprocess
+import tracemalloc
 import zipfile
 from pathlib import Path
 
@@ -368,6 +369,38 @@ def test_wkb_to_wkt_and_geojson():
     assert files.to_wkt(multi) == "MULTILINESTRING ((-77 38.9, -76.99 38.91))"
 
 
+def test_rating_rows_over_many_ways_are_written_in_little_memory(tmp_path: Path):
+    """One row can cover 29,000 ways: map 20261227T015857Z ran the export out of its 256M."""
+    line = struct.pack("<BII", 1, 2, 15) + struct.pack("<30d", *([-77.0123457, 38.9123457] * 15))
+    wkb = struct.pack("<BII", 1, 5, 30_000) + line * 30_000  # 7 MB
+    row = {name: None for name, _type in open_data.OWNER_ROW_FIELDS}
+    gpkg = files.GeoPackage(tmp_path / "t.gpkg")
+    gpkg.layer("rating_rows", "MULTILINESTRING", open_data.OWNER_ROW_FIELDS, "x")
+    beside = [
+        files.CsvLayer(tmp_path / "r.csv", "rating_rows", open_data.OWNER_ROW_FIELDS),
+        files.GeoJsonLayer(tmp_path / "r.geojson", "rating_rows"),
+    ]
+
+    def rows():
+        for _ in range(4):
+            for table in beside:
+                table.add(((row, wkb),))
+            yield row, wkb
+
+    tracemalloc.start()
+    try:
+        gpkg.add("rating_rows", rows())
+        _now, peak = tracemalloc.get_traced_memory()
+    finally:
+        tracemalloc.stop()
+    for table in beside:
+        table.close()
+    gpkg.close()
+    assert peak < 60e6, f"{peak / 1e6:.0f} MB"  # 160 MB and up before it was written in parts
+    features = json.loads((tmp_path / "r.geojson").read_text())["features"]
+    assert [len(f["geometry"]["coordinates"]) for f in features] == [30_000] * 4
+
+
 def test_a_geopackage_that_gdal_and_sqlite_both_read(tmp_path: Path):
     path = tmp_path / "t.gpkg"
     gpkg = files.GeoPackage(path)
@@ -495,6 +528,46 @@ def test_the_export_end_to_end(segment_schemas, tmp_path: Path):
     assert "How our ratings compare" in (folder / "README.md").read_text()
     sums = (out / "routemaker-data-2026-11-05-SHA256SUMS").read_text().splitlines()
     assert len(sums) == 3
+
+
+@db
+def test_a_large_maps_roads_are_split_west_to_east(segment_schemas, tmp_path: Path, monkeypatch):
+    """GitHub takes less than 2 GiB a file: each road is in exactly one part, in its own zip."""
+    from core import open_data_export
+
+    live, _staging = segment_schemas
+    for way in range(1, 8):
+        _insert(live, way)
+        with connection.cursor() as cursor:
+            # Ways 1 to 7 from east to west, 3 and 4 starting at the same longitude.
+            cursor.execute(
+                f"UPDATE {live}.segment SET geometry = ST_Translate(geometry, %s, 0) "
+                "WHERE osm_way_id = %s",
+                [-0.1 * (3 if way == 4 else way), way],
+            )
+    monkeypatch.setattr(open_data_export, "ROADS_PER_FILE", 3)
+    result = open_data_export.export(tmp_path, "2026-11-05", None)
+    assert result.counts["roads"] == 7
+    folder = tmp_path / "routemaker-data-2026-11-05"
+    ways = []
+    for n in (1, 2, 3):
+        db = sqlite3.connect(folder / f"roads-{n}-of-3.gpkg")
+        ways.append([w for (w,) in db.execute("SELECT osm_way_id FROM roads")])
+        db.close()
+        rows = (folder / "csv" / f"roads-{n}-of-3.csv").read_text().splitlines()[2:]
+        assert [int(row.split(",")[0]) for row in rows] == ways[-1]
+    assert sorted(sum(ways, [])) == list(range(1, 8)) and all(ways)
+    assert min(ways[0]) > max(ways[1]) and min(ways[1]) > max(ways[2])  # west first
+    main = sqlite3.connect(folder / "routemaker-data.gpkg")
+    assert "roads" not in {n for (n,) in main.execute("SELECT table_name FROM gpkg_contents")}
+    main.close()
+    kinds = ["gpkg", "csv", "geojson"]
+    kinds += [f"roads-{n}-of-3-{kind}" for n in (1, 2, 3) for kind in ("gpkg", "csv")]
+    assert {z.name for z in result.zips} == {f"routemaker-data-2026-11-05-{k}.zip" for k in kinds}
+    with zipfile.ZipFile(tmp_path / "routemaker-data-2026-11-05-csv.zip") as archive:
+        assert not [name for name in archive.namelist() if "/roads" in name]
+    assert "`roads-1-of-3` to `roads-3-of-3`" in (folder / "README.md").read_text()
+    assert len((tmp_path / "routemaker-data-2026-11-05-SHA256SUMS").read_text().splitlines()) == 9
 
 
 def test_the_export_reads_only_the_map():

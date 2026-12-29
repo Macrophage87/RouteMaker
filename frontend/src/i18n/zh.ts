@@ -1732,6 +1732,7 @@ export const CATALOG: Readonly<Record<string, string>> = {
   "Finding the dock with room that adds least to the ride.": "正在查找有空位且对骑行增加最少的站点。",
   "Route line": "路线的线",
   "Found a better route{extra}.": "找到更好的路线{extra}。",
+  "Couldn't finish looking for a calmer route. This is the first one found.": "未能完成更安静路线的查找。这是最先找到的路线。",
   "Found a calmer route{extra}.": "找到更安静的路线{extra}。",
   "Found a quicker route{extra}.": "找到更快的路线{extra}。",
   "High contrast and Large text during a ride, below, can also be set on their own.": "骑行时的高对比度和大字（见下方）也可以单独设置。",
@@ -3072,4 +3073,5 @@ export const CATALOG: Readonly<Record<string, string>> = {
   "In a private yard. Look from the street.": "在私人院子里，请从街上看。",
   "In a private back yard. Ask first.": "在私人后院里，请先征得同意。",
   "Inside a federal fence. No visitors.": "在联邦围栏内，不接待访客。",
+  "Using these times means you agree to Swiftly's terms.": "使用这些时间即表示您同意Swiftly的条款。",
 };

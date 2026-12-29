@@ -71,7 +71,7 @@ def mismatches(gpkg: Path) -> list[dict]:
 
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__.split("\n")[0])
-    parser.add_argument("gpkg", type=Path, help="routemaker-data.gpkg from a data export")
+    parser.add_argument("gpkg", type=Path, help="a data export's GeoPackage with the roads")
     parser.add_argument("--out", type=Path, required=True, help="the TSV to write")
     args = parser.parse_args(argv)
     found = mismatches(args.gpkg)

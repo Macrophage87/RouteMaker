@@ -1732,6 +1732,7 @@ export const CATALOG: Readonly<Record<string, string>> = {
   "Finding the dock with room that adds least to the ride.": "Ищем станцию со свободным местом, которая меньше всего удлиняет поездку.",
   "Route line": "Линия маршрута",
   "Found a better route{extra}.": "Найден маршрут лучше{extra}.",
+  "Couldn't finish looking for a calmer route. This is the first one found.": "Не удалось завершить поиск более спокойного маршрута. Это первый найденный.",
   "Found a calmer route{extra}.": "Найден маршрут спокойнее{extra}.",
   "Found a quicker route{extra}.": "Найден маршрут быстрее{extra}.",
   "High contrast and Large text during a ride, below, can also be set on their own.": "Высокий контраст и Крупный текст во время поездки, ниже, можно включить и отдельно.",
@@ -3072,4 +3073,5 @@ export const CATALOG: Readonly<Record<string, string>> = {
   "In a private yard. Look from the street.": "В частном дворе. Смотрите с улицы.",
   "In a private back yard. Ask first.": "На частном заднем дворе. Сначала спросите.",
   "Inside a federal fence. No visitors.": "За федеральной оградой. Посетителей не пускают.",
+  "Using these times means you agree to Swiftly's terms.": "Используя эти данные о времени прибытия, вы соглашаетесь с условиями Swiftly.",
 };

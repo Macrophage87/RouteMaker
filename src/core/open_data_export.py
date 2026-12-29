@@ -16,6 +16,9 @@ Out, in one folder named for the build date:
         agency-comparison.json      our ratings against each agency's, miles (the docs' charts)
     routemaker-data-<date>-gpkg.zip, -csv.zip, -geojson.zip, SHA256SUMS
 
+Past ROADS_PER_FILE roads, the roads are cut from west to east into roads-<n>-of-<N>.gpkg and
+csv/roads-<n>-of-<N>.csv, each in a zip of its own, so that no zip nears GitHub's 2 GiB limit.
+
 The zips are what goes on the GitHub data release (the owner, 2026-11-05: "GitHub
 Releases"); uploading is the owner's step, after seeing the files.
 """
@@ -83,6 +86,11 @@ ROAD_COLUMNS = (
 )
 
 
+# Our default. 4.4 million roads with every other layer made a 1.72 GB zip (2026-12-29), so this
+# many leaves room to spare under GitHub's 2 GiB a file.
+ROADS_PER_FILE = 3_000_000
+
+
 def _schema() -> str:
     return settings.SEGMENT_SCHEMA_LIVE
 
@@ -113,17 +121,42 @@ def _stream(sql: str, size: int) -> Iterator[tuple]:
             yield from chunk
 
 
+def road_bands(schema: str | None = None) -> list[tuple[float | None, float | None]]:
+    """The roads in bands of longitude, west to east, about ROADS_PER_FILE or fewer in each:
+    (from, to) of a road's west end, None where a band is open. One open band when they fit."""
+    schema = schema or _schema()
+    with connection.cursor() as cursor:
+        cursor.execute(f"SELECT count(*) FROM {schema}.segment")
+        parts = -(-cursor.fetchone()[0] // ROADS_PER_FILE)
+        if parts < 2:
+            return [(None, None)]
+        cursor.execute(
+            "SELECT percentile_disc(%s::float8[]) WITHIN GROUP (ORDER BY ST_XMin(geometry)) "
+            f"FROM {schema}.segment",
+            [[n / parts for n in range(1, parts)]],
+        )
+        cuts = [None, *cursor.fetchone()[0], None]
+    return list(zip(cuts, cuts[1:], strict=False))
+
+
 def road_rows(
-    schema: str | None = None, comparison: open_data.Comparison | None = None
+    schema: str | None = None,
+    comparison: open_data.Comparison | None = None,
+    band: tuple[float | None, float | None] = (None, None),
 ) -> Iterator[tuple[dict, bytes]]:
-    """Every segment of the live table as the road layer carries it, streamed; each added
-    to `comparison` on the way past, where one is given."""
+    """Every segment of the live table (in `band`, see `road_bands`) as the road layer carries
+    it, streamed; each added to `comparison` on the way past, where one is given."""
     schema = schema or _schema()
     columns = live_columns(schema)
+    west, east = band
+    inside = [f"ST_XMin(s.geometry) >= {west!r}"] if west is not None else []
+    inside += [f"ST_XMin(s.geometry) < {east!r}"] if east is not None else []
     names = [*ROAD_COLUMNS, "length_m"]
     sql = (
         f"SELECT {_select(columns)}, ST_Length(s.geometry::geography), "
-        f"ST_AsBinary(s.geometry) FROM {schema}.segment s ORDER BY s.osm_way_id, s.ordinal"
+        f"ST_AsBinary(s.geometry) FROM {schema}.segment s "
+        + (f"WHERE {' AND '.join(inside)} " if inside else "")
+        + "ORDER BY s.osm_way_id, s.ordinal"
     )
     for record in _stream(sql, 2_000):
         row = dict(zip(names, record[:-1], strict=True))
@@ -153,7 +186,8 @@ def rating_rows(schema: str | None = None) -> Iterator[tuple[dict, bytes]]:
         "row_id", "tier", "half", "computed_tier", "direction", "category", "note",
         "display", "formula", "formula_half", "ways", "length_m",
     )  # fmt: skip
-    for record in _stream(sql, 1_000):
+    # A few at a time: one row can cover 29,000 ways (map 20261227T015857Z ran out of its 256M).
+    for record in _stream(sql, 5):
         yield open_data.owner_row(dict(zip(keys, record[:-1], strict=True))), bytes(record[-1])
 
 
@@ -316,6 +350,14 @@ class Result:
         return f"{self.folder}: {counts}; {index}; {len(self.zips)} zips"
 
 
+def _tee(rows: Iterator[tuple[dict, bytes]], beside: list) -> Iterator[tuple[dict, bytes]]:
+    """The rows, each added to every file in `beside` on the way past."""
+    for item in rows:
+        for table in beside:
+            table.add((item,))
+        yield item
+
+
 def export(
     out_dir: Path,
     built: str,
@@ -331,6 +373,26 @@ def export(
     result = Result(folder)
     comparison = open_data.Comparison()
     gpkg = files.GeoPackage(folder / "routemaker-data.gpkg")
+    bands = road_bands(schema)
+    split = len(bands) > 1
+    # (what the zip is called, its GeoPackage, its CSV), one for each band of a split.
+    road_files: list[tuple[str, Path, Path]] = []
+    if split:
+        result.counts["roads"] = 0
+        for n, band in enumerate(bands, 1):
+            part = f"roads-{n}-of-{len(bands)}"
+            table = files.GeoPackage(folder / f"{part}.gpkg")
+            text = folder / "csv" / f"{part}.csv"
+            fields = open_data.ROAD_FIELDS
+            table.layer("roads", "LINESTRING", fields, open_data.LAYER_DESCRIPTIONS["roads"])
+            beside = files.CsvLayer(text, "roads", fields)
+            rows = road_rows(schema, comparison, band)
+            result.counts["roads"] += table.add("roads", _tee(rows, [beside]))
+            beside.close()
+            table.about(files.about_rows(built))
+            table.close()
+            result.indexed += files.add_spatial_index(table.path, ["roads"])
+            road_files.append((part, table.path, text))
 
     layers: list[tuple[str, str, tuple, object]] = [
         ("roads", "LINESTRING", open_data.ROAD_FIELDS, lambda: road_rows(schema, comparison)),
@@ -350,24 +412,18 @@ def export(
     elif racks is not None:
         logger.warning("no bike-parking file at %s: the rack layers are left out", racks)
 
-    for name, geometry, fields, source in layers:
+    single = [layer for layer in layers if not (split and layer[0] == "roads")]
+    for name, geometry, fields, source in single:
         gpkg.layer(name, geometry, fields, open_data.LAYER_DESCRIPTIONS[name])
         beside = [files.CsvLayer(folder / "csv" / f"{name}.csv", name, fields)]
         if name != "roads":
             beside.append(files.GeoJsonLayer(folder / "geojson" / f"{name}.geojson", name))
-
-        def tee(rows_in, beside=beside):
-            for item in rows_in:
-                for table in beside:
-                    table.add((item,))
-                yield item
-
-        result.counts[name] = gpkg.add(name, tee(source()))
+        result.counts[name] = gpkg.add(name, _tee(source(), beside))
         for table in beside:
             table.close()
     gpkg.about(files.about_rows(built))
     gpkg.close()
-    result.indexed = files.add_spatial_index(gpkg.path, [n for n, *_ in layers])
+    result.indexed += files.add_spatial_index(gpkg.path, [n for n, *_ in single])
 
     if arlington:
         arlington_comparison(arlington, comparison, schema)
@@ -378,16 +434,19 @@ def export(
     )
     layer_fields = {name: (fields, result.counts[name]) for name, _g, fields, _s in layers}
     (folder / "README.md").write_text(
-        files.readme(built, layer_fields, result.comparison), encoding="utf-8"
+        files.readme(built, layer_fields, result.comparison, road_files=len(bands)),
+        encoding="utf-8",
     )
     (folder / "LICENSE.md").write_text(files.LICENSE_TEXT, encoding="utf-8")
 
     common = [folder / "README.md", folder / "LICENSE.md", folder / "agency-comparison.json"]
     bundles = {
         "gpkg": [folder / "routemaker-data.gpkg"],
-        "csv": sorted((folder / "csv").glob("*.csv")),
+        "csv": sorted(set((folder / "csv").glob("*.csv")) - {text for _p, _g, text in road_files}),
         "geojson": sorted((folder / "geojson").glob("*.geojson")),
     }
+    for part, table, text in road_files:
+        bundles |= {f"{part}-gpkg": [table], f"{part}-csv": [text]}
     for kind, members in bundles.items():
         target = out_dir / f"routemaker-data-{built}-{kind}.zip"
         with zipfile.ZipFile(target, "w", zipfile.ZIP_DEFLATED) as archive:

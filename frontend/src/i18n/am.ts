@@ -1732,6 +1732,7 @@ export const CATALOG: Readonly<Record<string, string>> = {
   "Finding the dock with room that adds least to the ride.": "ቦታ ያለውና ጉዞውን በትንሹ የሚያራዝም ጣቢያ እየተፈለገ ነው።",
   "Route line": "የመንገዱ መስመር",
   "Found a better route{extra}.": "የተሻለ መንገድ ተገኝቷል{extra}።",
+  "Couldn't finish looking for a calmer route. This is the first one found.": "የበለጠ ጸጥ ያለ መንገድ ፍለጋውን መጨረስ አልተቻለም። ይህ መጀመሪያ የተገኘው ነው።",
   "Found a calmer route{extra}.": "የበለጠ ጸጥ ያለ መንገድ ተገኝቷል{extra}።",
   "Found a quicker route{extra}.": "የበለጠ ፈጣን መንገድ ተገኝቷል{extra}።",
   "High contrast and Large text during a ride, below, can also be set on their own.": "በጉዞ ወቅት ከፍተኛ ንፅፅር እና ትልቅ ጽሑፍ፣ ከታች፣ ለየብቻም ሊቀናበሩ ይችላሉ።",
@@ -3072,4 +3073,5 @@ export const CATALOG: Readonly<Record<string, string>> = {
   "In a private yard. Look from the street.": "በግል ግቢ ውስጥ ነው። ከመንገድ ላይ ይመልከቱ።",
   "In a private back yard. Ask first.": "በግል የጓሮ ግቢ ውስጥ ነው። መጀመሪያ ያስፈቅዱ።",
   "Inside a federal fence. No visitors.": "በፌዴራል አጥር ውስጥ ነው። ጎብኚ አይፈቀድም።",
+  "Using these times means you agree to Swiftly's terms.": "እነዚህን ሰዓቶች መጠቀም በSwiftly ውሎች ተስማምተዋል ማለት ነው።",
 };

@@ -1732,6 +1732,7 @@ export const CATALOG: Readonly<Record<string, string>> = {
   "Finding the dock with room that adds least to the ride.": "자리가 있고 라이딩을 가장 적게 늘리는 거치대를 찾는 중입니다.",
   "Route line": "경로 선",
   "Found a better route{extra}.": "더 나은 경로를 찾았습니다{extra}.",
+  "Couldn't finish looking for a calmer route. This is the first one found.": "더 한적한 경로 찾기를 끝내지 못했습니다. 처음 찾은 경로입니다.",
   "Found a calmer route{extra}.": "더 한적한 경로를 찾았습니다{extra}.",
   "Found a quicker route{extra}.": "더 빠른 경로를 찾았습니다{extra}.",
   "High contrast and Large text during a ride, below, can also be set on their own.": "라이딩 중 고대비와 큰 글자(아래)는 따로 설정할 수도 있습니다.",
@@ -3072,4 +3073,5 @@ export const CATALOG: Readonly<Record<string, string>> = {
   "In a private yard. Look from the street.": "개인 마당에 있습니다. 길에서 보세요.",
   "In a private back yard. Ask first.": "개인 뒷마당에 있습니다. 먼저 허락을 받으세요.",
   "Inside a federal fence. No visitors.": "연방 시설 울타리 안입니다. 방문할 수 없습니다.",
+  "Using these times means you agree to Swiftly's terms.": "이 시간을 이용하면 Swiftly 약관에 동의하는 것입니다.",
 };

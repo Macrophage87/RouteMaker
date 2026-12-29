@@ -1732,6 +1732,7 @@ export const CATALOG: Readonly<Record<string, string>> = {
   "Finding the dock with room that adds least to the ride.": "Đang tìm trạm còn chỗ làm chuyến đi dài thêm ít nhất.",
   "Route line": "Đường của tuyến",
   "Found a better route{extra}.": "Đã tìm thấy lộ trình tốt hơn{extra}.",
+  "Couldn't finish looking for a calmer route. This is the first one found.": "Không thể tìm xong lộ trình yên tĩnh hơn. Đây là lộ trình đầu tiên tìm được.",
   "Found a calmer route{extra}.": "Đã tìm thấy lộ trình êm hơn{extra}.",
   "Found a quicker route{extra}.": "Đã tìm thấy lộ trình nhanh hơn{extra}.",
   "High contrast and Large text during a ride, below, can also be set on their own.": "Độ tương phản cao và Chữ lớn khi đạp xe, ở bên dưới, cũng có thể đặt riêng.",
@@ -3072,4 +3073,5 @@ export const CATALOG: Readonly<Record<string, string>> = {
   "In a private yard. Look from the street.": "Trong sân nhà riêng. Hãy nhìn từ đường.",
   "In a private back yard. Ask first.": "Trong sân sau nhà riêng. Hãy hỏi trước.",
   "Inside a federal fence. No visitors.": "Bên trong hàng rào liên bang. Không đón khách.",
+  "Using these times means you agree to Swiftly's terms.": "Khi dùng các giờ này, bạn đồng ý với điều khoản của Swiftly.",
 };

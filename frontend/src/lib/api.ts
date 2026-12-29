@@ -815,6 +815,8 @@ export interface LiveArrival {
   color?: string | null;
   /** "Data: Pittsburgh Regional Transit". */
   credit: string;
+  /** Our page of terms these times are used under, where the feed asks (Swiftly's). */
+  rider_terms?: string | null;
 }
 
 export interface StationTimes {
@@ -2098,6 +2100,21 @@ export function stopCalmerLater(token: string): void {
   const plan = laterPlans.get(token);
   laterPlans.delete(token);
   if (plan) cancelRoute(plan);
+}
+
+/** The steps of a plan, in order (core/plan_progress.py). */
+export type PlanStep = "route" | "compare" | "calm" | "crossings" | "answer";
+
+/** The step the plan `planId` is on (GET /api/route/progress/{plan_id}); null where the server does not say. */
+export async function requestPlanStep(planId: string, options: { fetchImpl?: FetchLike } = {}): Promise<PlanStep | null> {
+  const fetchImpl: FetchLike = options.fetchImpl ?? ((url, init) => fetch(url, init));
+  try {
+    const response = await fetchImpl(`/api/route/progress/${encodeURIComponent(planId)}`, { headers: { Accept: "application/json" } });
+    const body = response.ok ? ((await response.json()) as { step?: PlanStep | null }) : null;
+    return body?.step ?? null;
+  } catch {
+    return null;
+  }
 }
 
 /** What the server's later look for a calmer route has found (GET /api/route/calmer/{token}). */

@@ -1732,6 +1732,7 @@ export const CATALOG: Readonly<Record<string, string>> = {
   "Finding the dock with room that adds least to the ride.": "ቦታ ዘለዎን ነቲ ጉዕዞ ብዝወሓደ ዘንውሕን መዕሸጊ ይድለ ኣሎ።",
   "Route line": "መስመር መንገዲ",
   "Found a better route{extra}.": "ዝሓሸ መገዲ ተረኺቡ{extra}።",
+  "Couldn't finish looking for a calmer route. This is the first one found.": "ዝያዳ ህዱእ መንገዲ ምድላይ ክውዳእ ኣይከኣለን። እዚ እቲ መጀመርታ ዝተረኽበ እዩ።",
   "Found a calmer route{extra}.": "ዝያዳ ህዱእ መገዲ ተረኺቡ{extra}።",
   "Found a quicker route{extra}.": "ዝያዳ ቅልጡፍ መገዲ ተረኺቡ{extra}።",
   "High contrast and Large text during a ride, below, can also be set on their own.": "ኣብ ግዜ ጉዕዞ ልዑል ፍልልይ ሕብሪን ዓቢ ጽሑፍን፣ ኣብ ታሕቲ፣ በበይኖም እውን ክቕየሩ ይኽእሉ።",
@@ -3072,4 +3073,5 @@ export const CATALOG: Readonly<Record<string, string>> = {
   "In a private yard. Look from the street.": "ኣብ ናይ ውልቀ ቀጽሪ እዩ። ካብ ጎደና ርኣዩዎ።",
   "In a private back yard. Ask first.": "ኣብ ናይ ውልቀ ድሕሪት ቀጽሪ እዩ። ቅድም ፍቓድ ሕተቱ።",
   "Inside a federal fence. No visitors.": "ኣብ ውሽጢ ፌደራላዊ ሓጹር እዩ። በጻሒ ኣይፍቀድን።",
+  "Using these times means you agree to Swiftly's terms.": "ነዞም ግዝያት ምጥቃም ማለት ብውዕላት Swiftly ተሰማሚዕኩም ማለት እዩ።",
 };

@@ -24,7 +24,7 @@ pytestmark = pytest.mark.skipif(not shutil.which("flock"), reason="needs flock")
 # The export: writes what export_open_data writes into the folder mounted at /data/exports.
 STUB_COMPOSE = """#!/bin/sh
 echo "compose $*" >> "$STUB_LOG"
-[ -n "${STUB_EXPORT_FAIL:-}" ] && exit 1
+[ -n "${STUB_EXPORT_FAIL:-}" ] && exit "$STUB_EXPORT_FAIL"
 out=""
 while [ $# -gt 0 ]; do
   case "$1" in
@@ -37,6 +37,7 @@ mkdir -p "$d"
 printf '# RouteMaker open data, 2026-12-22\\n\\nRatings for every road.\\n\\n' > "$d/README.md"
 printf '## Files\\n\\n- the gpkg\\n\\n## Layers\\n\\nlots\\n' >> "$d/README.md"
 for k in gpkg csv geojson; do echo "$k" > "$out/routemaker-data-2026-12-22-$k.zip"; done
+for k in ${STUB_MORE_ZIPS:-}; do echo "$k" > "$out/routemaker-data-2026-12-22-$k.zip"; done
 echo sums > "$out/routemaker-data-2026-12-22-SHA256SUMS"
 [ -n "${STUB_SWAP_DURING:-}" ] && ln -sfn "$STUB_SWAP_DURING" "$STUB_TILES/current"
 exit 0
@@ -180,6 +181,13 @@ def test_it_exports_makes_the_release_with_the_notes_and_uploads_the_five_files(
     assert box.run().returncode == 0 and "curl" not in box.calls()
 
 
+def test_a_split_maps_road_zips_go_out_too(box) -> None:
+    done = box.run(STUB_MORE_ZIPS="roads-1-of-2-gpkg roads-2-of-2-gpkg")
+    assert done.returncode == 0, done.stdout
+    kept = {path.name for path in box.kept.iterdir()}
+    assert {f"routemaker-data-2026-12-22-roads-{n}-of-2-gpkg.zip" for n in (1, 2)} <= kept
+
+
 def test_the_rating_models_go_out_as_they_are_in_the_checkout_with_their_checksum(box) -> None:
     done = box.run()
     assert done.returncode == 0, done.stdout + done.stderr
@@ -247,6 +255,8 @@ def test_a_map_no_longer_served_or_a_failed_export_is_a_failure(box) -> None:
     (box.tiles / "current").symlink_to(BUILD)
     done = box.run(STUB_EXPORT_FAIL="1")
     assert done.returncode == 1 and "export_open_data failed" in done.stdout
+    done = box.run(STUB_EXPORT_FAIL="137")
+    assert done.returncode == 1 and "out of memory" in done.stdout
     assert "/releases" not in box.calls()
 
 

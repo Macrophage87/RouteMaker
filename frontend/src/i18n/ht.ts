@@ -1732,6 +1732,7 @@ export const CATALOG: Readonly<Record<string, string>> = {
   "Finding the dock with room that adds least to the ride.": "N ap chèche estasyon ki gen plas ki ajoute mwens nan woulib la.",
   "Route line": "Liy wout la",
   "Found a better route{extra}.": "Nou jwenn yon pi bon wout{extra}.",
+  "Couldn't finish looking for a calmer route. This is the first one found.": "Nou pa t ka fini chèche yon wout ki pi trankil. Sa a se premye nou jwenn.",
   "Found a calmer route{extra}.": "Nou jwenn yon wout ki pi kalm{extra}.",
   "Found a quicker route{extra}.": "Nou jwenn yon wout ki pi rapid{extra}.",
   "High contrast and Large text during a ride, below, can also be set on their own.": "Gwo kontras ak Gwo tèks pandan yon woulib, anba a, ka regle apa tou.",
@@ -3072,4 +3073,5 @@ export const CATALOG: Readonly<Record<string, string>> = {
   "In a private yard. Look from the street.": "Nan yon lakou prive. Gade l depi nan lari a.",
   "In a private back yard. Ask first.": "Nan yon lakou dèyè prive. Mande pèmisyon anvan.",
   "Inside a federal fence. No visitors.": "Andedan yon kloti federal. Pa gen vizitè.",
+  "Using these times means you agree to Swiftly's terms.": "Lè ou itilize orè sa yo, ou dakò ak kondisyon Swiftly yo.",
 };
