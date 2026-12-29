@@ -349,7 +349,7 @@ test("Ride the rest: the last riding leg after the transit, offered near or past
 
 test("the ride screen and the trip panel wire Ride the rest and the walk through the ride's outputs", () => {
   const ride = readFileSync(new URL("../RideMode.tsx", import.meta.url), "utf8");
-  assert.match(ride, /void onRideRest\(restFrom\(tripRef\.current\.lastGood, Date\.now\(\)\)\)/);
+  assert.match(ride, /void onRideRest\(restFrom\(tripRef\.current\.lastGood, Date\.now\(\)\)/);
   // Re-plan from here while walking repeats the walk.
   assert.match(ride, /const walk = walkFirst\(\);\n\s*if \(walk\) \{\n\s*answer\(walk\);/);
   assert.match(ride, /notify\(restReadySaid\(rest\)\);/);

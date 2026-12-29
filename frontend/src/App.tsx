@@ -373,7 +373,7 @@ import { firstTripOf, maxPointsFor, nextLegPoints, stopsAsTrips, stopsLeftOf, ty
 import { leftRideBike } from "./lib/rideResume.ts";
 import { backOnBike, movedPickup, nextDockSaid, pickupChangedSaid, type LeftBike, type WatchedDock } from "./lib/dockWatch.ts";
 import { TRIP_GONE_SAID, checkedTripOf, lateSaid, switchSaid, switchTo, tripChecked, tripVerdict, type CheckedTrip } from "./lib/tripCheck.ts";
-import { REST_ANYWAY_MS, RIDE_REST_FINDING, fixedRide, keepsLine, legDials, restClosedSaid, restRequest, rideLegOf, rideNowDials, shareBikeOf, rideTripOf, rideable as rideableRoute, walksLine, type RestAnswer, type RideTrip } from "./lib/rideTrip.ts";
+import { REST_ANYWAY_MS, REST_READY_MS, RIDE_REST_FINDING, fixedRide, keepsLine, legDials, restClosedSaid, restRequest, rideLegOf, rideNowDials, shareBikeOf, rideTripOf, rideable as rideableRoute, walksLine, type RestAnswer, type RideTrip } from "./lib/rideTrip.ts";
 import { FALLBACK_MODE, FALLBACK_OFF, rideTooLong } from "./lib/navigate.ts";
 import { installState } from "./lib/installOffer.ts";
 import { fetchMe, NO_ME, type Me } from "./lib/stressEditor.ts";
@@ -4879,7 +4879,7 @@ export function App() {
       // The destination's name kept too, so a Resume after a reload can name the ride (the UI review, 2026-10-28).
       const destination = leg.loop ? null : (namer.name(ridePoints[ridePoints.length - 1] ?? leg.points[leg.points.length - 1])?.name ?? null);
       keepLeftRide({ route, ...whole, dials: rideDialsNow, fixed, destination, passOn, follows, leads: ledLink, stopsLeft: tripStopsLeft.current }, VIA_MARKS, Date.now());
-      if (station) keepLeftRideStation(station);
+      if (station && !station.getOff) keepLeftRideStation(station);
     }
     else forgetLeftRide();
     // The installed app keeps the ride's route as the last ride (OWNER-DECISIONS 465a); End ride gives it
@@ -5552,16 +5552,23 @@ export function App() {
   // On the ride screen the closure dialog is out of view (the panel is hidden), so closures on the rest's
   // line are said instead, and the route held: a second press within REST_ANYWAY_MS rides it anyway.
   const restHeld = useRef<{ route: RouteResponse; points: LonLat[]; station: FromStation | null; n: number | undefined; at: number; ready?: boolean } | null>(null);
+  // The one planned early, while it runs: waited for, as the server plans one route at a time for an address.
+  const restEarly = useRef<Promise<unknown> | null>(null);
   // `ready`: only planned and held, for a rider who may still be on the bus (RideMode offReady); started from near there.
-  const rideRest = async (riderAt: LonLat | null, fromRide: boolean, ready = false): Promise<RestAnswer> => {
+  // `offAt`: the bus stop it starts from by itself (FromStation getOff).
+  const rideRest = async (riderAt: LonLat | null, fromRide: boolean, ready = false, offAt: FromStation | null = null): Promise<RestAnswer> => {
     // The ride pressed from is still on (End ride, or another ride, while the request runs: nothing starts).
     const n = rideNow.current.start?.n;
     const stillOn = () => (fromRide ? ridingNow.current && rideNow.current.start?.n === n : !ridingNow.current);
+    while (fromRide && !ready && restEarly.current) await restEarly.current;
+    if (!stillOn()) return null;
     const held = restHeld.current;
+    const holds = fromRide && held !== null && held.n === n && (held.ready ? !!riderAt && haversineM(held.points[0], riderAt) < 150 && Date.now() - held.at < REST_READY_MS : Date.now() - held.at < REST_ANYWAY_MS);
+    if (ready && holds) return null;
     restHeld.current = null;
-    if (fromRide && !ready && held && held.n === n && (held.ready ? !!riderAt && haversineM(held.points[0], riderAt) < 150 : Date.now() - held.at < REST_ANYWAY_MS)) {
+    if (held && holds) {
       if (!held.ready) closureLetGo.current = lineKey(held.route.geometry.coordinates);
-      beginRide(ridePrefs, false, held);
+      beginRide(ridePrefs, false, { ...held, station: held.station ?? offAt });
       return null;
     }
     // From the panel, a trip with stops: its first trip's rest, to the first stop, the stops after it kept for the ride
@@ -5584,7 +5591,7 @@ export function App() {
     }
     if (!rideableRoute(result.route)) return rideTooLong(installState().ios);
     const line = result.route.geometry.coordinates;
-    const station = rest.rail && rest.alight ? { point: rest.alight, at: Date.now(), ...(rest.alightName ? { name: rest.alightName } : {}) } : null;
+    const station = rest.rail && rest.alight ? { point: rest.alight, at: Date.now(), ...(rest.alightName ? { name: rest.alightName } : {}) } : offAt;
     const go = () => {
       if (stillOn()) beginRide(ridePrefs, false, { route: result.route, points: asked.points, station });
     };
@@ -5607,7 +5614,10 @@ export function App() {
     return null;
   };
   const restReady = async (riderAt: LonLat | null) => {
-    await rideRest(riderAt, true, true);
+    while (restEarly.current) await restEarly.current;
+    const early = rideRest(riderAt, true, true).finally(() => (restEarly.current = null));
+    restEarly.current = early;
+    await early;
     return restHeld.current?.ready ? restHeld.current : null;
   };
   // "Start the next leg" at a stop (lib/tripStops.ts, Stephen 2026-11-03: "Each stop starts a new trip"): the rest of
@@ -9186,7 +9196,7 @@ export function App() {
           resumedQuietly={rideStart.quiet === true}
           replans={rideStart.replans ?? null}
           knownClosures={rideStart.knownClosures}
-          onRideRest={(riderAt) => rideRest(riderAt, true)}
+          onRideRest={(riderAt, offAt) => rideRest(riderAt, true, false, offAt)}
           onRestReady={restReady}
           onTripCheck={tripCheck.current?.route === rideStart.route ? checkTrip : undefined}
           onNewPickup={newPickup}

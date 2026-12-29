@@ -644,8 +644,8 @@ test("Get off here is the card's first line from when it is said until the rider
       // Till the doors open, on a train still moving.
       await r.go(spot(-100), spot(0), 10);
       assert.match(cardOf(r), /Get off here: Penn\./);
-      // (A bus's doors may open late.)
-      await r.go(spot(0), spot(0, mode === "bus" ? 45 : 30), 1.3);
+      // (The bus may be going round to its stop, so off it only once well along the ride's way.)
+      await r.go(spot(0), spot(0, mode === "bus" ? 90 : 30), 1.3);
       assert.doesNotMatch(cardOf(r), /Get off here/);
     } finally {
       await r.done();
@@ -663,6 +663,42 @@ test("off the bus a stop early and riding on their own way: Ride the rest is the
     await r.go(spot(-1500), spot(-1500, 1900), 4);
     assert.ok(offered());
     assert.ok(!r.said.some((s) => s.startsWith("Near ")), r.said.join(" | "));
+  } finally {
+    await r.done();
+  }
+});
+
+test("the ride begun by itself off a bus: Get off here stays first on its card, nothing said of the route, till the rider is clearly off", async () => {
+  // Carried on by a bus that halted at a light past the stop: the ride has begun, and it is harmless.
+  const r = await trainRide({ mode: "bus" });
+  const card = () => r.screen.container.querySelector(".cue-card")?.textContent ?? "";
+  try {
+    await r.go(spot(-1500), spot(50), 11);
+    for (let i = 0; i < 20; i += 1) await r.fix(spot(50), 0);
+    await r.go(spot(50), spot(120), 5);
+    assert.equal(r.rests.length, 1);
+    assert.match(card(), /Get off here: Penn/);
+    await r.go(spot(120), spot(142), 5);
+    assert.match(card(), /Get off here: Penn/);
+    assert.equal(r.asked.length, 0);
+    assert.doesNotMatch(r.said.join("|"), /Off the planned route|New route/);
+    await r.go(spot(142), spot(170), 5);
+    assert.doesNotMatch(card(), /Get off here/);
+  } finally {
+    await r.done();
+  }
+});
+
+test("off a bus and riding the ride's line: Get off here goes within 40 m of it", async () => {
+  const r = await trainRide({ mode: "bus" });
+  const card = () => r.screen.container.querySelector(".cue-card")?.textContent ?? "";
+  try {
+    await r.go(spot(-1500), spot(0), 11);
+    for (let i = 0; i < 12; i += 1) await r.fix(spot(0), 0);
+    await r.go(spot(0), spot(0, 50), 4.5);
+    assert.equal(r.rests.length, 1);
+    await r.go(spot(0, 50), spot(0, 100), 4.5);
+    assert.doesNotMatch(card(), /Get off here/);
   } finally {
     await r.done();
   }

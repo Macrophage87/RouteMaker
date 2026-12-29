@@ -2,7 +2,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import type { LonLat } from "./geo.ts";
 import type { OnwardPart } from "./onward.ts";
-import { CARRIED_MS, stationOfParts, stationQuietStart, stationQuietStep, type StationQuiet } from "./stationQuiet.ts";
+import { CARRIED_MS, clearlyOff, stationOfParts, stationQuietStart, stationQuietStep, type StationQuiet } from "./stationQuiet.ts";
 
 const STOP: LonLat = [-77, 38.9];
 const north = (m: number): LonLat => [-77, 38.9 + m / 111_195];
@@ -86,4 +86,20 @@ test("a trip that starts with a train: its line begins at the train's last stop,
   assert.equal(stationOfParts(train(true), 7), null);
   assert.equal(stationOfParts([{ kind: "transit", leg: { bus: false, ferry: true, stops: [{ name: "Dock", point: STOP }] } }] as unknown as Parameters<typeof stationOfParts>[0], 7), null, "a dock has no exits to choose from");
   assert.equal(stationOfParts([], 7), null);
+});
+
+test("off a bus for sure: 40 m along the ride's line, or 150 m from the stop; not while about it, nor by a rough fix", () => {
+  const stop = { point: [-77, 38.9] as [number, number], at: 0, getOff: ["Get off here: K St."] };
+  const fix = (northM: number, accuracyM = 8) => ({ point: [-77, 38.9 + northM / 111_195] as [number, number], accuracyM, speedMs: 4, headingDeg: null, at: 0 });
+  const on = (progressM: number, off = false) => ({ off, progressM });
+  assert.deepEqual(clearlyOff(stop, null, on(30), fix(30)), { off: false, from: 30 });
+  assert.equal(clearlyOff(stop, 30, on(69), fix(69)).off, false);
+  assert.equal(clearlyOff(stop, 30, on(70), fix(70)).off, true);
+  // Off its line, or on one planned since: only by how far they are.
+  assert.equal(clearlyOff(stop, 30, on(100, true), fix(100)).off, false);
+  assert.equal(clearlyOff(stop, 30, null, fix(140)).off, false);
+  assert.equal(clearlyOff(stop, 30, null, fix(151)).off, true);
+  assert.equal(clearlyOff(stop, 30, on(400), fix(400, 200)).off, false);
+  // No circle of quiet as round a train's station.
+  assert.equal(stationQuietStart(stop).quiet, false);
 });

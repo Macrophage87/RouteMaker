@@ -140,12 +140,12 @@ export async function trainRide(options: TrainRideOptions = {}) {
           readied.push(here);
           return { route: withTurn(straight([here ?? PENN, spot(0, 400), GOAL]), 400, "Second Street") };
         }}
-        onRideRest={async (here) => {
+        onRideRest={async (here, offAt) => {
           rests.push(here);
           const answer = answers.shift();
           if (answer) return answer;
           const points = [here ?? PENN, GOAL];
-          setRide({ n: ride.n + 1, route: straight(points), points, preset: "default", trip: null, past: null, fresh: false, station: rail ? { point: PENN, at } : null });
+          setRide({ n: ride.n + 1, route: straight(points), points, preset: "default", trip: null, past: null, fresh: false, station: rail ? { point: PENN, at } : (offAt ?? null) });
           return null;
         }}
         {...options.over}

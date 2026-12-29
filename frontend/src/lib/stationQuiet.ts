@@ -38,6 +38,20 @@ export interface FromStation {
   at: number;
   left?: boolean;
   name?: string;
+  /** A bus's or ferry's stop, the ride begun by itself: its "Get off here", kept on the card till the rider is clearly off (`clearlyOff`). No quiet circle there. */
+  getOff?: string[];
+}
+
+/** Along the line the ride began with, or away from the stop, this far: a bus going round to its stop does neither. Our defaults, unmeasured. */
+const CLEAR_ALONG_M = 40;
+const CLEAR_AWAY_M = 150;
+
+/** One fix: whether a rider whose ride began by itself off a bus is clearly off it. `from`: where along the line it began with (`ride`; null: re-planned since) they were first on it. */
+export function clearlyOff(stop: FromStation, from: number | null, ride: Pick<RideState, "off" | "progressM"> | null, fix: RideFix): { off: boolean; from: number | null } {
+  if (!(fix.accuracyM <= POOR_FIX_M)) return { off: false, from };
+  const progressM = ride?.off ? null : (ride?.progressM ?? null);
+  const at = progressM === null ? null : Math.min(from ?? progressM, progressM);
+  return { off: (at !== null && progressM! - at >= CLEAR_ALONG_M) || haversineM(stop.point, fix.point) >= CLEAR_AWAY_M, from: at };
 }
 
 export interface StationQuiet {
@@ -54,6 +68,7 @@ export interface StationQuiet {
 }
 
 export function stationQuietStart(station: FromStation | null): StationQuiet {
+  if (station?.getOff) station = null;
   return { station, quiet: !!station && !station.left, aboard: station && !station.left ? station.point : null, run: null, carriedAt: null, from: null };
 }
 
@@ -115,8 +130,13 @@ export function quietly(out: { state: RideState; events: RideEvent[] }): { state
   const { backAtM: _back, unsure: _unsure, unsureSince: _since, alongside: _beside, ...state } = out.state;
   return {
     state: { ...state, off: false, offSince: null, offCount: 0 },
-    events: out.events.filter((e) => e.kind !== "off-route" && e.kind !== "back-on-route" && e.kind !== "alongside"),
+    events: hushed(out.events),
   };
+}
+
+/** Without a word of being off the route. */
+export function hushed(events: readonly RideEvent[]): RideEvent[] {
+  return events.filter((e) => e.kind !== "off-route" && e.kind !== "back-on-route" && e.kind !== "alongside");
 }
 
 /**

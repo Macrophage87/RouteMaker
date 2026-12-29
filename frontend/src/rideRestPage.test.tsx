@@ -19,7 +19,7 @@ after(() => {
 });
 
 /** On the bus to Penn, resumed in the page between its last two stops. `closed`: the road closed on the ride after it. */
-async function onTheBus(closed: string | null = null) {
+async function onTheBus(closed: string | null = null, plan: ((points: LonLat[]) => unknown) | null = null) {
   onComputer(false);
   let at = real.now();
   Date.now = () => at;
@@ -34,7 +34,8 @@ async function onTheBus(closed: string | null = null) {
     stored: { [RIDE_RESUME_KEY]: kept.get(RIDE_RESUME_KEY)! },
     answer: (path, body) => {
       if (path === "/api/closures/check") return { closures: closed ? [{ id: "c1", road: closed }] : [], unchecked: null, notices: [] };
-      return path === "/api/route" ? straight((body as { points: LonLat[] }).points) : null;
+      const points = (body as { points?: LonLat[] } | null)?.points;
+      return path === "/api/route" && points ? (plan ?? straight)(points) : null;
     },
   });
   const fix = async (point: LonLat, speed: number) => {
@@ -87,3 +88,38 @@ test("a closure on the ride after the bus: said, and ridden only when Ride the r
     await r.page.unmount();
   }
 });
+
+for (const how of ["rides off", "presses Ride the rest"])
+  for (const early of ["in late", "refused"])
+    test(`the ride after the bus still being planned as the rider ${how}, its answer ${early}: waited for, one plan at a time as the server has it`, async () => {
+      let running = 0;
+      let overlapped = 0;
+      let release: (() => void) | null = null;
+      const refused = (status: number) => new Response(JSON.stringify({ error: "Try again shortly." }), { status, headers: { "Content-Type": "application/json" } });
+      const r = await onTheBus(null, async (points) => {
+        if (running > 0) return (overlapped += 1), refused(429);
+        running += 1;
+        const first = !release;
+        if (first) await new Promise<void>((ok) => (release = ok));
+        running -= 1;
+        return first && early === "refused" ? refused(503) : straight(points);
+      });
+      try {
+        await r.go(spot(-1500), spot(0), 11);
+        for (let i = 0; i < 40; i += 1) await r.fix(spot(0), 0);
+        const pressed = how !== "rides off";
+        if (pressed) await click(await r.page.until(() => r.page.all("button", "Ride the rest")[0]));
+        else await r.go(spot(0), spot(0, 60), 4);
+        await r.page.wait(50);
+        assert.equal(r.planned(), 1);
+        release!();
+        await r.page.until(() => r.page.all("button", "Ride the rest").length === 0);
+        await r.go(spot(0, pressed ? 0 : 60), spot(0, 260), 4);
+        assert.doesNotMatch(r.card(), /Get off here/);
+        // Nothing was asked for while the first was being planned; planned afresh only where that failed (lib/api.ts tries a 503 once more itself).
+        assert.equal(overlapped, 0);
+        if (early === "in late") assert.equal(r.planned(), 1);
+      } finally {
+        await r.page.unmount();
+      }
+    });
