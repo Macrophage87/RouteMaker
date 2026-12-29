@@ -344,3 +344,16 @@ def test_an_export_folder_of_another_user_is_named(box) -> None:
     done = box.run()
     assert done.returncode == 1 and "cannot make or write" in done.stdout
     assert box.calls() == ""
+
+
+def test_a_run_stopped_from_outside_is_a_failure_and_leaves_no_token_behind(box) -> None:
+    # 2026-12-29: systemd ended the run with the pass that started it, and nothing said so.
+    left = box.state / "data-release" / "hdr.abc123"
+    left.parent.mkdir()
+    left.write_text(f"Authorization: Bearer {TOKEN}\n")
+    compose = box.src / "scripts" / "beta" / "beta-compose.sh"
+    compose.write_text("#!/bin/sh\nkill -TERM $PPID\n")
+    done = box.run()
+    assert done.returncode == 143 and "FAILED: stopped by a signal" in done.stdout
+    assert (box.state / "data-release" / "failed").read_text().startswith(f"{BUILD} ")
+    assert list((box.state / "data-release").glob("hdr.*")) == []
