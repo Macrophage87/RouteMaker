@@ -711,19 +711,65 @@ async function offTheBus(r: Awaited<ReturnType<typeof trainRide>>, north = 45) {
   await r.go(spot(0), spot(0, north), 4.5);
 }
 
-test("the ride after the bus is over in a few yards: Get off here goes as it arrives", async () => {
-  for (const goal of [spot(0, 60), spot(0, 100)]) {
+/** The ride screen's own clock seen to run, with no fix. */
+const clock = () => act(async () => void (await new Promise((resolve) => setTimeout(resolve, 5300))));
+
+test("the bus stop a few yards from the door: in there at once, however soon and however fast, the last ride has begun and arrives, Get off here on the card for a minute more with no fix to end it", async () => {
+  for (const [north, standS, speed] of [[10, 2, 3], [30, 1, 3], [30, 10, 1.3], [60, 1, 3]]) {
+    const goal = spot(0, north);
     const r = await trainRide({ mode: "bus", goal });
+    const how = `${north} m, ${standS} s, ${speed} m/s: ${r.said.join(" | ")}`;
     try {
-      await offTheBus(r);
-      assert.equal(r.rests.length, 1);
-      await r.go(spot(0, 45), goal, 4.5);
-      for (let i = 0; i < 5; i += 1) await r.fix(goal, 0);
+      await r.go(spot(-1500), spot(0), 11);
+      assert.equal(r.rests.length, 0, "not from the moving bus");
+      for (let i = 0; i < standS; i += 1) await r.fix(spot(0), 0);
+      await r.go(spot(0), goal, speed);
+      await r.fix(goal, 0);
+      assert.equal(r.rests.length, 1, how);
+      assert.match(cardOf(r), /Get off here: Penn.*Arrived/, how);
+      assert.ok(r.said.some((line) => /^You have arrived/.test(line)), how);
+      if (north !== 60) continue;
+      await clock();
+      assert.match(cardOf(r), /Get off here: Penn/);
+      r.wait(60);
+      await clock();
       assert.match(cardOf(r), /Arrived/);
       assert.doesNotMatch(cardOf(r), /Get off here/);
     } finally {
       await r.done();
     }
+  }
+});
+
+test("a door by the stop, the bus held at a light short of it: Get off here is the card's first line till it is at the stop", async () => {
+  for (const [short, begun] of [[25, 1], [45, 0]]) {
+    const r = await trainRide({ mode: "bus", goal: spot(0, 30) });
+    try {
+      await r.go(spot(-1500), spot(-short), 11);
+      for (let i = 0; i < 40; i += 1) await r.fix(spot(-short), 0);
+      assert.equal(r.rests.length, begun);
+      await r.go(spot(-short), spot(0), 6);
+      for (let i = 0; i < 5; i += 1) await r.fix(spot(0), 0);
+      assert.match(cardOf(r), /Go roundGet off here: Penn\./);
+      assert.equal(r.rests.length, 1);
+    } finally {
+      await r.done();
+    }
+  }
+});
+
+test("Get off here on a ride that begins with a walk to a dock goes after a minute, the rider still by the stop", async () => {
+  const approach = { at: spot(0, 80), name: "Penn Dock", metres: 80, extra: "", first: "", reached: "At Penn Dock." };
+  const r = await trainRide({ mode: "bus", after: {}, over: { trip: { approach, finish: null, departure: null, rest: null }, fromStation: { point: spot(0), at: Date.now(), getOff: ["Get off here: Penn."] } } });
+  try {
+    await r.fix(spot(0, 5), 0);
+    assert.match(cardOf(r), /Get off here: Penn/);
+    r.wait(60);
+    await clock();
+    assert.match(cardOf(r), /Penn Dock/);
+    assert.doesNotMatch(cardOf(r), /Get off here/);
+  } finally {
+    await r.done();
   }
 });
 
@@ -740,7 +786,7 @@ test("a stop left behind never takes the place of the next one to get off at", a
   const under = await trainRide({ over: { fromStation: { point: spot(-9000), at: Date.now(), getOff: ["Get off here: Elm St."] } } });
   try {
     under.wait(150);
-    await act(async () => void (await new Promise((resolve) => setTimeout(resolve, 5300))));
+    await clock();
     assert.match(cardOf(under), /Penn/);
     assert.doesNotMatch(cardOf(under), /Elm St/);
   } finally {

@@ -326,7 +326,7 @@ import {
   walkLineTurns,
 } from "./lib/rideTrip.ts";
 import { OFF_DOCK_M, WALKED_OFF_M, arrivedAt, dockLeaveStep, goneIn, tripRideStart, tripStep, type DockLeave } from "./lib/tripRide.ts";
-import { STATION_QUIET_MS, gettingOff, missedNow, missedSaid, onwardFrom, gpsQuietHere, walkLeft, walkOverdue, onwardActive, onwardResumed, onwardStart, onwardStep, onwardWhere, rideWhere } from "./lib/onwardFollow.ts";
+import { GET_OFF_SHOWN_MS, STATION_QUIET_MS, gettingOff, missedNow, missedSaid, onwardFrom, gpsQuietHere, walkLeft, walkOverdue, onwardActive, onwardResumed, onwardStart, onwardStep, onwardWhere, rideWhere } from "./lib/onwardFollow.ts";
 import type { OnwardPart, OnwardState } from "./lib/onward.ts";
 import { OFF_AT_START, arrivalLongPast, awayFromLine, clearlyOff, hushed, nextStopNow, startsPastTrains, quietly, stationOfParts, stationQuietStart, stationQuietStep, type FromStation, type OffAt } from "./lib/stationQuiet.ts";
 import { carriesOn, trainArrivesAt } from "./lib/carryOn.ts";
@@ -1326,7 +1326,7 @@ export function RideMode({
   const stationQuiet = useRef(stationQuietStart(fromStation));
   // The ride began by itself off a bus or ferry, maybe with the rider still on it: "Get off here" stays first on the card,
   // over the first turn, and of being off the route nothing is said, till they are clearly off (lib/stationQuiet.ts clearlyOff),
-  // that ride has arrived or its next part begins. Kept by the ride before it too while that one is asked for (restAuto,
+  // or GET_OFF_SHOWN_MS on where that ride is over by then, or begins with a walk or a train (everyTick). Kept by the ride before it too while that one is asked for (restAuto,
   // `line` null): the two share the stop, so once gone the line does not come back.
   const offAtRef = useRef(fromStation?.getOff?.length ? { stop: fromStation, line: plannedRoute as RouteResponse | null, was: { ...OFF_AT_START, nearM: fromStation.nearM ?? Infinity } as OffAt } : null);
   const [offAt, setOffAt] = useState(offAtRef.current?.stop.getOff ?? null);
@@ -2841,8 +2841,7 @@ export function RideMode({
       if (offAtRef.current) {
         const { stop, line, was } = offAtRef.current;
         const clear = clearlyOff(stop, was, routeRef.current === line ? out.state : null, fix);
-        const nextPart = line !== null && (out.state.arrived || (wasWalking && !stepped.state.walking) || tripRef.current.aboard || (onwardRef.current?.index ?? 0) > 0);
-        if (clear.off || nextPart) clearOffAt();
+        if (clear.off) clearOffAt();
         else {
           stop.nearM = clear.nearM;
           offAtRef.current = { stop, line, was: clear };
@@ -2937,7 +2936,7 @@ export function RideMode({
         // Away from the stop, or from every train and bus still to come (not taken): off them by a rider's pace for longer.
         const early = onwardRef.current.clearSince != null && onwardParts[onwardRef.current.index]?.kind === "transit";
         const away = trainBehind || early || offTrainRef.current.off || trains.every((p) => offLeg(p.leg, fix.point));
-        offTrainRef.current = offStep(train.leg, offTrainRef.current, fix, near, away);
+        offTrainRef.current = offStep(train.leg, offTrainRef.current, fix, near, away, trip.rest.brief);
         offSureRef.current = offForSure(train.leg, offTrainRef.current);
         setOffTrain(offSureRef.current);
         setOffReady(!offSureRef.current && !!offTrainRef.current.ready);
@@ -3191,6 +3190,9 @@ export function RideMode({
   // (NATIVE_DISTANCE_FILTER_M), so the last real one is given again, as a beat, never as a new place.
   everyTick.current = (now: number) => {
     if (ended.current || pausedRef.current) return;
+    // Its own clock: indoors no fix comes to clear it.
+    const off = offAtRef.current;
+    if (off?.line && now - off.stop.at >= GET_OFF_SHOWN_MS && (approach || rideRef.current.arrived)) clearOffAt();
     if (ridesHidden() && stopWatch.current) {
       const last = lastRealFix.current;
       const beat = heartbeatFix(last, last?.at ?? 0, now);

@@ -131,7 +131,7 @@ export function offTrainStep(state: OffTrain, fix: RideFix, near: boolean, { mos
   return { run: next, off };
 }
 
-/** One fix off a train, bus or ferry; `near` as in offTrainStep, `away`: off every train and bus still to come. */
-export function offStep(leg: Pick<OnBoardLeg, "bus" | "ferry" | "track" | "stops">, state: OffTrain, fix: RideFix, near: boolean, away = false): OffTrain {
-  return leg.bus || leg.ferry ? offBusStep(leg, state, fix, near, away) : offTrainStep(state, fix, near || away, near ? offRule(leg, fix) : { most: TRAIN_SPEED_MS, forMs: OFF_ROUGH_MS });
+/** One fix off a train, bus or ferry; `near` as in offTrainStep, `away`: off every train and bus still to come; `brief`: offBusStep. */
+export function offStep(leg: Pick<OnBoardLeg, "bus" | "ferry" | "track" | "stops">, state: OffTrain, fix: RideFix, near: boolean, away = false, brief = false): OffTrain {
+  return leg.bus || leg.ferry ? offBusStep(leg, state, fix, near, away, brief) : offTrainStep(state, fix, near || away, near ? offRule(leg, fix) : { most: TRAIN_SPEED_MS, forMs: OFF_ROUGH_MS });
 }

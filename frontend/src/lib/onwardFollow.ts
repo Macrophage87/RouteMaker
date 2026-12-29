@@ -13,7 +13,7 @@ import { CARRIED_SPEED_MS } from "./stationQuiet.ts";
 import { nextWalkTurn, walkAhead, walkStart, walkStep, walkTurnLine } from "./walkCues.ts";
 import { formatDistance, spokenDistance } from "./format.ts";
 import { arrivalClock } from "./arrival.ts";
-import { walkToText } from "./rideTrip.ts";
+import { BRIEF_M, walkToText } from "./rideTrip.ts";
 import { STATION_QUIET_M, WALK_DONE_M, type MissedStop, type OnwardPart, type OnwardState, type Stray } from "./onward.ts";
 
 /**
@@ -295,7 +295,7 @@ function followPart(
     if (parts[state.index - 1]?.kind === "transit" && !state.walk?.goodFix && (fix?.speedMs ?? 0) > TRAIN_SPEED_MS) return { state: { ...state, since: now, getOffAt: now }, events: [], said: [] };
     const last = parts[state.index - 1];
     if (last?.kind === "transit" && last.leg.bus && !state.walk?.goodFix && fix && fix.accuracyM <= POOR_FIX_M) {
-      const off = offStep(last.leg, state.off ?? OFF_TRAIN_START, fix, true);
+      const off = offStep(last.leg, state.off ?? OFF_TRAIN_START, fix, true, false, !following && part.model.lengthM <= BRIEF_M);
       if (!off.off) return { state: { ...state, since: off.slow?.at ?? now, off }, events: [], said: [] };
     }
     // From a train to a bus, not yet seen up on the street: a rough fix may be from the platform, or the next station's. One away

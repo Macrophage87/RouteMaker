@@ -342,6 +342,11 @@ test("Ride the rest: the last riding leg after the transit, offered near or past
   assert.equal(between.alightName, "Federal Triangle");
   assert.deepEqual(between.alight, at(5000, 4000));
   assert.equal(between.metres, null);
+  // What comes after the stop is by it: that train's door, or a share bike's dock before a longer ride.
+  assert.equal(between.brief, false);
+  const by = (east: number) => ({ ...marc, steps: marc.steps.map((s, i) => (i === 5 ? { ...s, coordinates: [at(5000, 4000), at(5000 + east, 4000)] } : s)) });
+  assert.deepEqual([60, 100].map((m) => rideTripOf(line({ preset: "bike-transit", transit: by(m) }), [at(0, 0), TRIP_END])!.rest!.brief), [true, false]);
+  assert.deepEqual([12, 100].map((m) => [at(5000, 4000), at(5000 + m, 4000)]).map((coordinates) => rideTripOf(line({ transit: { ...PLAN, steps: PLAN.steps.map((s) => (s.mode === "exit" ? step_({ mode: "walk", text: "Walk to the dock.", coordinates }) : s)) } }), [at(0, 0), TRIP_END])!.rest!.brief), [true, false]);
   assert.deepEqual(restRequest(between, at(5010, 4000)), { points: [at(5010, 4000), TRIP_END], preset: "bike-transit" });
   // Riding the whole way has nothing after the line.
   assert.equal(rideTripOf(line({ transit: { ...PLAN, steps: [PLAN.steps[1]] } }), [at(0, 0), TRIP_END])!.rest, null);

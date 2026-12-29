@@ -1012,6 +1012,20 @@ test("off a bus, the walk's cues wait for walking pace at the stop, or a while a
   assert.deepEqual(go(Array.from({ length: 14 }, (_, i): [number, number] => [7160 + i, 1])).map((on, i) => (on ? i : 0)).filter(Boolean), [12, 13]);
 });
 
+test("off a bus, the last walk only a few yards, to a dock or the finish: over as the bus slows to a walk by its stop; one to another bus is not", () => {
+  const walk = (m: number) => stepOf("walk", { coordinates: [north(7200), north(7200 + m)] });
+  const next = { ...BUS, stops: BUS.stops!.map((stop, i) => ({ ...stop, point: north(7212 + i * 400) })), coordinates: [north(7212), north(8012)] };
+  for (const [steps, over] of [[[walk(12)], true], [[walk(200)], false], [[walk(12), next], false]] as const) {
+    const parts = onwardOf([stepOf("walk", { route_line: true }), BUS, ...steps], 0);
+    let s: OnwardState = { ...onwardStart(parts, 0), index: 1, walk: walkStart() };
+    for (const [i, [m, speedMs]] of ([[7100, 10], [7185, 6], [7198, 2], [7200, 0], [7200, 0]] as const).entries()) {
+      if (i < 3) assert.equal(s.index, 1);
+      s = onwardStep(parts, s, (i + 1) * 3000, { ...fix(north(m), 5, (i + 1) * 3000), speedMs }, "full").state;
+    }
+    assert.equal(s.index, over ? 2 : 1);
+  }
+});
+
 test("off a train with a bus to walk to: a Wi-Fi fix on the platform ends no walk; at the stop, the bus is said", () => {
   // The bus stops 90 m from the station, within a rough fix's reach.
   const near = { ...BUS, text: "Board bus D80.", stops: BUS.stops!.map((stop, i) => ({ ...stop, point: north(6090 + i * 400) })), coordinates: [north(6090), north(6490), north(6890)] };
