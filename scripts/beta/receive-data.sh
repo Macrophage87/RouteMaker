@@ -557,7 +557,12 @@ if [ "$command_name" = restore-dump ]; then
 	note "restoring $dump_file into a fresh database ($fresh), in one transaction"
 	toc=$(mktemp)
 	bc exec -T postgis pg_restore --list <"$dump_file" >"$toc" || die "could not read the table of contents of $dump_file"
-	sed -i '/ SCHEMA - public /d' "$toc"
+	# The schemas already there: public, and those the extensions made (tiger, tiger_data, topology).
+	# A nightly backup is a dump of the whole database, so it creates them again, and would stop there.
+	for s in $(psql_on "$fresh" -c "select nspname from pg_namespace where nspname !~ '^pg_' and nspname <> 'information_schema'"); do
+		case "$s" in *[!a-z0-9_]*) die "odd schema name '$s'" ;; esac
+		sed -i "/ SCHEMA - $s /d" "$toc"
+	done
 	bc exec -T postgis sh -c 'cat > /tmp/beta.use' <"$toc"
 	rm -f "$toc"
 	if ! bc exec -T postgis pg_restore -U "$pguser" -d "$fresh" --no-owner --no-privileges --single-transaction --exit-on-error -L /tmp/beta.use <"$dump_file"; then
