@@ -2263,7 +2263,8 @@ app; where no terms are published, the agency publishes the feed openly for apps
   names its API License Agreement, <https://www.goswift.ly/api-license>, which bars charging for
   the data and, in section 6, asks for end-user terms. Ours are the Acknowledgements page's "Terms
   for Swiftly's live times" (sections 4, 12 and 13, from its September 22, 2025 text), linked
-  wherever a card shows these times (systems.json `rider_terms`).
+  from each card with these times (systems.json `rider_terms`); during a ride the card says so
+  without the link.
 - **VRE:** `https://gtfs.vre.org/containercdngtfsupload/TripUpdateFeed`, no key (VRE's own feed
   host, the same as its static GTFS). No published terms.
 - **Fairfax Connector:** `https://www.fairfaxcounty.gov/gtfsrt/trips`, no key. Fairfax County.

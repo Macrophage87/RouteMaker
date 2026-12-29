@@ -260,14 +260,8 @@ export function BoardingCard({
           </>
         )}
       </dl>
-      {/* In a new tab: the ride goes on. */}
-      {first && live.terms && (
-        <p className="station-credit boarding-terms">
-          <a href={live.terms} target="_blank" rel="noopener">
-            {termsSaid()}
-          </a>
-        </p>
-      )}
+      {/* No link: in the phone app a page of ours would replace the ride. */}
+      {first && live.terms && <p className="boarding-terms">{termsSaid()}</p>}
     </div>
   );
 }

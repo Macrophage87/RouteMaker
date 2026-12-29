@@ -92,14 +92,15 @@ test("a bus's live minutes the rider's way are its Next bus and After that; none
   }
 });
 
-test("live times that come with terms link them on the boarding card, and only while they show", async () => {
+test("live times that come with terms say so on the boarding card, and only while they show", async () => {
   const said = "Using these times means you agree to Swiftly's terms.";
   const rider_terms = "/about/acknowledgements.html#swiftly";
-  for (const [minutes, terms, linked] of [[[6], rider_terms, true], [[6], null, false], [[], rider_terms, false]] as const) {
+  for (const [minutes, terms, shown] of [[[6], rider_terms, true], [[6], null, false], [[], rider_terms, false]] as const) {
     const w = await waiting({ every_min: 12 }, { arrivals: minutes.length ? [{ ...arrival("Metrobus", "Bus 80", "Kennedy Center", [...minutes]), rider_terms: terms }] : [] });
     try {
-      assert.equal(w.screen.text().includes(said), linked);
-      if (linked) assert.equal(w.screen.get("link", said).getAttribute("href"), rider_terms);
+      assert.equal(w.screen.text().includes(said), shown);
+      // Never a link: opened mid-ride, the page would replace the ride in the phone app.
+      assert.equal(w.screen.container.querySelector("a"), null);
     } finally {
       w.done();
     }

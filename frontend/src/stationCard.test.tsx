@@ -308,6 +308,10 @@ test("live times that come with terms say so under them, with a link to the term
   const { screen } = await openCard(POLE, { ...times, lines: [], arrivals: [live("Data: MDOT MTA, Swiftly", "/about/acknowledgements.html#swiftly")] } as never);
   assert.match(spokenText(screen.get("list", "Buses")), /Data: MDOT MTA, Swiftly/);
   assert.equal(screen.get("link", "Using these times means you agree to Swiftly's terms.").getAttribute("href"), "/about/acknowledgements.html#swiftly");
+  // During a ride the words are not a link: the page would replace the ride.
+  const ride = await openCard(POLE, { ...times, lines: [], arrivals: [live("Data: MDOT MTA, Swiftly", "/about/acknowledgements.html#swiftly")] } as never, 200, () => null, { riding: () => true });
+  assert.match(ride.screen.text(), /agree to Swiftly's terms/);
+  assert.equal(ride.screen.container.querySelector(".station-credit a"), null);
   // Another agency's live times ask for nothing, and a link elsewhere is never drawn.
   for (const terms of [null, "https://example.com/"]) {
     const plain = await openCard(POLE, { ...times, lines: [], arrivals: [live("Data: Ride On", terms)] } as never);
