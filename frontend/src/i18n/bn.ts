@@ -1725,6 +1725,7 @@ export const CATALOG: Readonly<Record<string, string>> = {
   "Finding the dock with room that adds least to the ride.": "জায়গা আছে এবং সফরে সবচেয়ে কম যোগ করে এমন ডক খোঁজা হচ্ছে।",
   "Route line": "পথের রেখা",
   "Found a better route{extra}.": "আরও ভালো রুট পাওয়া গেছে{extra}।",
+  "Couldn't finish looking for a calmer route. This is the first one found.": "আরও শান্ত রুট খোঁজা শেষ করা যায়নি। এটি প্রথম পাওয়া রুট।",
   "Found a calmer route{extra}.": "আরও শান্ত রুট পাওয়া গেছে{extra}।",
   "Found a quicker route{extra}.": "আরও দ্রুত রুট পাওয়া গেছে{extra}।",
   "High contrast and Large text during a ride, below, can also be set on their own.": "সফরের সময় উচ্চ কনট্রাস্ট ও বড় লেখা, নিচে, আলাদাভাবেও সেট করা যায়।",

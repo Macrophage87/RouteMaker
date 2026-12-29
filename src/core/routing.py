@@ -207,6 +207,13 @@ PLAN_BUDGET_S = 40
 # traced pieces and the serialised answer. For a long route with the host
 # loaded the two together took about 3 s (review round 3).
 ANSWER_RESERVE_S = 3
+# What the answer's own reads of the segment table get once the search has ended, however little
+# of the budget is left: a search that used it all left them a few hundred milliseconds, and the
+# route found was thrown away for a 503 (Union Station to the Inner Harbor on beta, 2026-12-29,
+# half its tries). Never past the longest budget, which gunicorn's timeout allows for, nor for a
+# connector call past its own (`long_calm_capped`). Our default, unmeasured; the reads take 1.5
+# to 3 s on beta.
+ANSWER_READS_S = 15
 
 # How long one router call may take, at most, before the answer is 502; it is
 # also never more than what is left of the budget. The plan's latency target
@@ -909,10 +916,22 @@ def _skipped_for_time() -> None:
     timing.record_call(0.0, True)
 
 
+def _excludes_unwalked(endpoint: str, payload: dict) -> dict:
+    """A `/route` with no reachability asked of its `exclude_locations`: by default the router
+    walks the graph 50 nodes both ways from every edge near each of them, 60 to 100 ms a call
+    (measured 2026-12-29), to say whether a route could start there, which an exclusion never
+    needs. The points a route starts, stops and ends at keep the router's own."""
+    points = payload.get("exclude_locations")
+    if endpoint != "route" or not isinstance(points, list) or not points:
+        return payload
+    unwalked = [{"minimum_reachability": 0, **p} if isinstance(p, dict) else p for p in points]
+    return {**payload, "exclude_locations": unwalked}
+
+
 def _call(variant: str, endpoint: str, payload: dict, deadline: Deadline) -> dict:
     """One router call inside the request's budget."""
     url = f"{settings.VALHALLA_UPSTREAMS[variant]}/{endpoint}"
-    payload = _atv_closed(variant, endpoint, payload)
+    payload = _excludes_unwalked(endpoint, _atv_closed(variant, endpoint, payload))
     began = timing.now()
     failed = True
     try:
@@ -4351,6 +4370,41 @@ def calmer_or_own(
     return chosen
 
 
+def _middle_limits(variant: str, deadline: Deadline) -> tuple[Deadline, float]:
+    """The middle check's own deadline, and the longest its /route may take
+    (`no_busier_than_middle`)."""
+    step = Deadline(deadline.at - MIDDLE_TRACE_RESERVE_S, deadline.per_call_s)
+    limit = min(deadline.per_call_s, ALTERNATES_TIMEOUT_S, step.at - clock())
+    if variant in TWIN_VARIANTS:
+        limit = min(limit, WEEKEND_TIMEOUT_S)
+    return step, limit
+
+
+def _middle_request(request: dict, middle_costing: dict) -> dict:
+    return {key: value for key, value in request.items() if key != "alternates"} | {
+        "costing_options": middle_costing
+    }
+
+
+def _ask_middle_early(
+    request: dict, variant: str, middle_costing: dict, deadline: Deadline
+) -> tuple[str, dict, Future] | None:
+    """The middle check's /route (`no_busier_than_middle`) started on the pool beside the
+    first route: it depends on the request alone. Its graph, its request (a copy, so later
+    changes to the plan's own do not reach it) and the pending answer; None where the pool
+    is off or there is no time for it."""
+    if not parallel.enabled():
+        return None
+    step, limit = _middle_limits(variant, deadline)
+    if limit < MIDDLE_MIN_S:
+        return None
+    asked = copy.deepcopy(_middle_request(request, middle_costing))
+    future = parallel.submit(
+        _call, variant, "route", copy.deepcopy(asked), Deadline(step.at, limit)
+    )
+    return variant, asked, future
+
+
 def no_busier_than_middle(
     trip: dict,
     request: dict,
@@ -4361,6 +4415,7 @@ def no_busier_than_middle(
     deadline: Deadline,
     traces: dict | None = None,
     exposure: presets.Exposure = presets.EXPOSURE_STANDARD,
+    ahead: tuple[str, dict, Future] | None = None,
 ) -> tuple[dict, bool]:
     """The route to answer on the avoid half, and whether it is the middle's.
 
@@ -4381,21 +4436,23 @@ def no_busier_than_middle(
     answer's own traces' time, and none of it runs if that leaves the middle
     call less than MIDDLE_MIN_S; on the weekend graph the middle call is held
     to WEEKEND_TIMEOUT_S, as every call there is.
+
+    `ahead`: the middle's route already asked for beside the first (`_ask_middle_early`),
+    read where it is this very ask (the same graph and request); a fresh ask where not.
     """
-    step = Deadline(deadline.at - MIDDLE_TRACE_RESERVE_S, deadline.per_call_s)
-    limit = min(deadline.per_call_s, ALTERNATES_TIMEOUT_S, step.at - clock())
-    if variant in TWIN_VARIANTS:
-        limit = min(limit, WEEKEND_TIMEOUT_S)
+    step, limit = _middle_limits(variant, deadline)
     if limit < MIDDLE_MIN_S:
         _skipped_for_time()
         return trip, False
-    middle_request = {key: value for key, value in request.items() if key != "alternates"} | {
-        "costing_options": middle_costing
-    }
+    middle_request = _middle_request(request, middle_costing)
     # The hill-avoiding route's own trace runs beside the middle's /route (v0.7.0 step 3).
     prefetch_traces(variant, costing, [trip], step, traces, at_least=1)
     try:
-        answer = _call(variant, "route", middle_request, Deadline(step.at, limit))
+        answer = (
+            await_future(ahead[2])
+            if ahead is not None and ahead[:2] == (variant, middle_request)
+            else _call(variant, "route", middle_request, Deadline(step.at, limit))
+        )
         middle = answer.get("trip") or {}
         if not middle.get("legs"):
             return trip, False
@@ -7160,15 +7217,20 @@ def _ask_direct_early(
 ) -> dict[tuple[str, str], Future]:
     """The detour check's direct route started on the pool now, beside the search, where
     its answer will almost surely be wanted (audit S23, round 1's S6 without the
-    neighbours): above Default (where `_detour` asks for it), never on a Mass Ride, where
+    neighbours): above Default (where `_detour` asks for it), or past the direct guard's
+    ceiling over the straight line (where the guard does), never on a Mass Ride, where
     the router's first route (`first_m`) is already past the allowance (a calmer route is
     longer still), with EARLY_DIRECT_MIN_S to spare, on the pool only. {its key: the
     future}, for `_detour` to read; empty where not asked."""
     if (
         preset_name == "mass-ride"
         or not parallel.enabled()
-        or dials[0] <= presets.STRESS_DEFAULT_AT
         or not _beyond_allowance(first_m, straight_m)
+        # At or below Default only where the direct guard (`_direct_guard`) or `_detour` asks.
+        or (
+            dials[0] <= presets.STRESS_DEFAULT_AT
+            and first_m <= presets.direct_ceiling_m(straight_m)
+        )
         or deadline.at - clock() < EARLY_DIRECT_MIN_S
     ):
         return {}
@@ -11302,6 +11364,25 @@ def _plan(
         )
         if alternates_ahead is not None:
             early.append(alternates_ahead.future)
+    # The middle check's route (`no_busier_than_middle`) depends on the request alone too, and
+    # every plan that avoids hills asks for it: beside the first route, not after it.
+    middle_costing = None
+    middle_ahead = None
+    if avoiding and not quick and not fixed:
+        middle_costing = _same_pace(
+            presets.with_rider_choices(
+                presets.costing(preset_name, stress_dial, 0, assist=assist),
+                dials.fewer_turns,
+                dials.paved,
+            ),
+            request,
+        )
+        # Not on a Mass Ride, whose route is chosen by capacity, nor of a twin graph, which may
+        # be down and is then asked once.
+        if early is not None and preset_name != "mass-ride" and variant not in TWIN_VARIANTS:
+            middle_ahead = _ask_middle_early(request, variant, middle_costing, deadline)
+            if middle_ahead is not None:
+                early.append(middle_ahead[2])
     # How long the first router call took, fallbacks included: what one more ask of a route
     # this long and its trace are expected to take (`_sidewalks_router`'s budget). Timed on
     # `timing.now`, as `_call` times each call: a duration, not a read of the budget, so the
@@ -11908,18 +11989,11 @@ def _plan(
     trace_costing = costing
     # Not on a Mass Ride weighed by capacity: the middle's check is by LTS, which would undo
     # a wider road chosen for the group (OWNER-DECISIONS 125, 325).
-    if avoiding and not quick and not fixed and capacity_choice is None:
-        middle_costing = _same_pace(
-            presets.with_rider_choices(
-                presets.costing(preset_name, stress_dial, 0, assist=assist),
-                dials.fewer_turns,
-                dials.paved,
-            ),
-            request,
-        )
+    if middle_costing is not None and capacity_choice is None:
         trip, kept_middle = no_busier_than_middle(
-            trip, request, variant, costing, middle_costing, when, deadline, traces, exposure
-        )
+            trip, request, variant, costing, middle_costing, when, deadline, traces, exposure,
+            ahead=middle_ahead,
+        )  # fmt: skip
         if kept_middle:
             # Traced with the costing it was routed with, which the check
             # already did: the trace is reused, not asked for again.
@@ -12783,6 +12857,11 @@ def _plan(
     long_info = (refined or {}).get("long") or {}
     plan_groups = long_info.get("stops") if long_info.get("answered") == "legs" else None
     timing.mark("search")
+    reads_end = _plan_ends.get()
+    if reads_end is not None:
+        cap_s = _long_calm_cap_s.get()
+        latest_s = LONGEST_PLAN_BUDGET_S if cap_s is None else cap_s + ANSWER_READS_S
+        _plan_ends.set(max(reads_end, min(started + latest_s, clock() + ANSWER_READS_S)))
 
     # The walks the pass rules cut the ride for (`pass_walk_end`, `pass_walk_start`), set
     # before the plan's own route is read: its metres on foot count in the detour's length,
@@ -12917,8 +12996,9 @@ def _plan(
         # The joins over the traced pieces are the work after the routers, and the
         # budget's reserve is for them. Once the budget itself is gone they are
         # skipped - the route is answered with its stress unknown - rather than run
-        # past it (correctness review, 2026-09-28: one request took 49 s).
-        over_budget = traced_at >= started + budget_s
+        # past it (correctness review, 2026-09-28: one request took 49 s). The answer's own
+        # time (ANSWER_READS_S) counts as the budget here.
+        over_budget = traced_at >= max(started + budget_s, _plan_ends.get() or 0.0)
         effort_m = None
         hazard_kinds = None
         # The scenic roads as the stress query read them (audit S17), else read below.

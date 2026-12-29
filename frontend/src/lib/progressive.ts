@@ -64,6 +64,9 @@ export function betterRouteSaid(
   return t("Found a better route{extra}.", { extra });
 }
 
+/** Said when the full plan fails and Go's first route stays (Inner Harbor on beta, 2026-12-29: nothing was said). */
+export const FULL_PLAN_FAILED = t("Couldn't finish looking for a calmer route. This is the first one found.");
+
 /** Less climbing than this is not "flatter": 20 ft, or a tenth of the climb before, whichever is more. */
 export const FLATTER_BY_M = 6;
 

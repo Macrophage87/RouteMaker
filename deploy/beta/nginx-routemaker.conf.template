@@ -93,6 +93,7 @@ map $uri $rmbeta_logpath {
     "~^/embed/[^/]+(?<rmbeta_lp_rest>.*)$" /embed/:id$rmbeta_lp_rest;
     "~^/mcp/gpx/.*$" /mcp/gpx/:token;
     "~^/(?<rmbeta_lp_blog>routes|network)/[^/]+/(?<rmbeta_lp_what>photos|figures|files)/send/.*$" /$rmbeta_lp_blog/:slug/$rmbeta_lp_what/send/:token;
+    "~^/api/route/progress/.*$" /api/route/progress/:id;
     "~^/assets/cell-(?<rmbeta_lp_layer>.+)-[0-9]+-[0-9]+-[^/]+$" /assets/cell-$rmbeta_lp_layer/:xy;
     "~^/offline-packs/(?<rmbeta_lp_pack>[^/]+)/sq-.*$" /offline-packs/$rmbeta_lp_pack/sq-:xy;
     "~^/tiles/(?<rmbeta_lp_kind>[^/]+)/.*$" /tiles/$rmbeta_lp_kind/:zxy;

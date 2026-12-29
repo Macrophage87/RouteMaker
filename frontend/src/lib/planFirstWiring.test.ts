@@ -79,7 +79,7 @@ test("the change line's Details opens the per-leg changes, a disclosure for the 
   assert.match(app, /details=\{changeDetails\}/);
 });
 
-test("the panel: the plan in words as its description, Route with Enter or Ctrl+Enter, progress with its step, seconds and Cancel", () => {
+test("the panel: the plan in words as its description, Route with Enter or Ctrl+Enter", () => {
   // Plan streamline (2026-10-17): the sentences are out of sight, the panel's description; the points and the ride
   // chips show the plan.
   assert.match(panel, /<p id=\{planId\} className="visually-hidden plan-sentences">/);
@@ -98,7 +98,6 @@ test("the panel: the plan in words as its description, Route with Enter or Ctrl+
   assert.match(panel, /className="secondary plan-reset"/);
   assert.match(panel, /aria-keyshortcuts="Control\+Enter Meta\+Enter"/);
   assert.match(panel, /if \(!\(event\.ctrlKey \|\| event\.metaKey\) && event\.target !== event\.currentTarget\) return;/);
-  assert.match(panel, /<progress className="planning" aria-label=\{t\("Planning route: \{step\}", \{ step: routing\.step \}\)\} \/>/);
-  assert.match(panel, /Cancel/);
+  // The step, the bar and Cancel: PlanProgress.test.tsx renders them.
   // Where it stands among the points, the ride and the route: rideCard.test.tsx renders it.
 });
