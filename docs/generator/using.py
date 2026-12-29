@@ -776,13 +776,14 @@ are: Next moves on to stop 2, and once you leave the line the new route goes on 
 start; if no way is found, it says so
 and the ride goes on as with Join from here. <strong>Join
 from here</strong> rides on as any ride off its line does: it plans a way onto the route ahead, and Already done? asks
-about the stops behind. If you press Start ride already on the trip's first bus, train or ferry, past its first stop, there is one answer more:
-<strong>I'm on the bus</strong> (or the train, or the ferry). It is then followed from where you are to your stop, and you are not sent back.
+about the stops behind. If you press Start ride already on the trip's first bus, train or ferry, past its first stop, it also asks "Are you on the bus?" (or the train, or the ferry), with one answer more:
+<strong>I'm on the bus</strong>. It is then followed from where you are to your stop, and you are not sent back.
 Go 650 ft [200 m] on without answering and the question closes by itself, or 0.5 mi [800 m] where you may be on the bus, train or ferry: it goes to the start
 if you went toward it and are still away from it and off the line, otherwise it joins from where you are. You are never put on a bus
 without that answer. Nothing is asked at the start or
 on the line part way along, on a resumed ride, after Undo, on Ride the rest or
-on a Roam detour. A trip that begins with a walk to a dock or a stop, and Walk, ask only where you may be on the bus, train or ferry.</li>
+on a Roam detour. A trip that begins with a walk to a dock or a stop, and Walk, ask only "Are you on the bus?" (train, ferry), where you
+may be: <strong>I'm on the bus</strong> or <strong>No</strong>, which goes on as planned.</li>
 <li><strong>Already done?</strong> If the ride finds you already past one of its stops, as when you
 start again part way along or resume a ride, it lists the route's stops with the ones behind you checked ("Checked stops
 are skipped."). <strong>Continue</strong> rides the rest. Uncheck a stop and the ride plans

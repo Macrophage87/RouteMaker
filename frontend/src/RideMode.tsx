@@ -152,10 +152,9 @@ import {
   rideModel,
   secondsBetween,
   startState,
+  startAsk as startAskWords,
   startsAway,
   type AboardKind,
-  START_ASK_HEADING,
-  START_ASK_LEAD,
   START_FIRST_SAID,
   START_M,
   START_NEAR_M,
@@ -2250,7 +2249,8 @@ export function RideMode({
   // the starting point will be the first stop"): asked once, at the first good enough fix before the rider is placed on
   // the line. Not on a Bikeshare or transit trip (its walk to the dock comes first), on foot (Walk's turns are the planned
   // walk's own, lib/walkCues.ts), on a resumed ride or after Undo.
-  const startChecked = useRef(!startFirst || !!trip?.approach || !!trip?.onFoot || resumeStats !== null || resumedPast !== null);
+  const startToRide = !trip?.approach && !trip?.onFoot;
+  const startChecked = useRef(!startFirst || !startToRide || resumeStats !== null || resumedPast !== null);
   // And, on any trip, whether they may be on its first train or bus already.
   const aboardChecked = useRef(!startFirst || resumeStats !== null || resumedPast !== null);
   const askedAboard = useRef(false);
@@ -2344,7 +2344,7 @@ export function RideMode({
     startAskAt.current = null;
     setStartAsk(null);
     // On foot, or walked to a dock or a station first, the trip goes on as planned: nothing is planned to its start.
-    if (trip?.approach || trip?.onFoot) start = false;
+    if (!startToRide) start = false;
     // A rough fix since the ask (a Wi-Fi guess under trees) is not planned from: the ask's own fix is.
     const last = rideRef.current.fix;
     const here = at ?? (last && last.accuracyM <= POOR_FIX_M ? last.point : askedAt);
@@ -2374,7 +2374,7 @@ export function RideMode({
     if (!before) {
       const { ride: there } = arrivedAt(modelRef.current, rideRef.current);
       rideRef.current = there;
-      tripRef.current = { ...tripRef.current, ride: there, walking: false, walkSaid: true };
+      tripRef.current = { ...tripRef.current, ride: there, walking: false };
       setWalking(false);
       setRide(there);
     }
@@ -2733,7 +2733,8 @@ export function RideMode({
           startAskAt.current = fix.point;
           askedAboard.current = aboard !== null;
           setStartAsk({ aboard });
-          notify(`${START_ASK_HEADING}${fullStop()} ${START_ASK_LEAD}`);
+          const { heading, lead } = startAskWords(aboard, startToRide);
+          notify(lead ? `${heading}${fullStop()} ${lead}` : heading);
         }
       }
       // Left unanswered while the rider rides on (RESTART_AUTO_M, as Already done?): the start if they rode toward it and
@@ -6534,7 +6535,7 @@ export function RideMode({
         {cardShown && <PopupLiveRegions polite={polite} assertive={assertive} />}
       </RideStopCard>
       <RestartStopsDialog stops={restart} onContinue={continueRestart} />
-      <StartFirstDialog open={startAsk !== null} aboard={startAsk?.aboard ?? null} onChoose={(answer) => (answer === "aboard" ? alreadyAboard() : chooseStart(answer === "start"))} />
+      <StartFirstDialog open={startAsk !== null} aboard={startAsk?.aboard ?? null} start={startToRide} onChoose={(answer) => (answer === "aboard" ? alreadyAboard() : chooseStart(answer === "start"))} />
       <SuddenClosureDialog ask={suddenAsk} onReroute={suddenReroute} onKeep={() => setSuddenAsk(null)}>
         {/* The modal makes the ride's own regions inert: its cues go on being heard from in here, as in Ride settings. */}
         {suddenAsk && <PopupLiveRegions polite={polite} assertive={assertive} />}

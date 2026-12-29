@@ -285,6 +285,30 @@ const ACROSS = tripRoute("bikeshare-transit", at(0), at(400), [
   train("D80", "Friendship Heights", ["16th St", "18th St", "31st St"], at(400), at(2400), "Board bus D80 toward Friendship Heights; ride 4 min to 31st St.", { mode: "bus", system: "Metrobus" } as never),
 ]);
 
+test("a trip that walks to its bus first, started where the rider may be on it: only that is asked, On the bus or No", async () => {
+  for (const answer of ["I'm on the bus", "No", "Escape"]) {
+    const r = await rideTrip(ACROSS, [at(0), at(2400)], null, { startFirst: true });
+    try {
+      await r.fix(at(1100), 1, 8, 9);
+      const buttons = r.screen.all("button", /^(Go to the start|Join from here|I'm on the bus|No)$/);
+      assert.deepEqual(buttons.map((b) => b.textContent), ["I'm on the bus", "No"]);
+      assert.equal(document.activeElement, buttons[0]);
+      const dialog = buttons[0].closest("dialog")!;
+      assert.equal(dialog.querySelector("h2")?.textContent, "Are you on the bus?");
+      assert.equal(times(r.said, /^Are you on the bus\?$/), 1, r.said.join(" | "));
+      assert.equal(times(r.said, /Not near the start/), 0);
+      if (answer === "Escape") await act(async () => void dialog.dispatchEvent(new Event("cancel", { cancelable: true })));
+      else await click(r.screen.button(answer));
+      assert.equal(r.screen.all("button", /^(I'm on the bus|No)$/).length, 0);
+      await r.fix(at(1150), 5, 8, 9);
+      assert.equal(/Get off/.test(r.card()), answer === "I'm on the bus", `${answer}: ${r.card()}`);
+    } finally {
+      await r.screen.unmount();
+      r.done();
+    }
+  }
+});
+
 test("a bus stop across the road: the bus's card once over it, not from the near curb or with GPS gone", async () => {
   const r = await rideTrip(ACROSS, [at(0), at(2400)]);
   try {

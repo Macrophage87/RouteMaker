@@ -63,6 +63,7 @@ for (const [mode, words, speed] of [["bus", "I'm on the bus", 11], ["rail", "I'm
     riding({ mode }, async (r) => {
       await r.fix(spot(-5000, 12), speed);
       assert.deepEqual(answers(r), ["Go to the start", words, "Join from here"]);
+      assert.equal(heard(r, new RegExp(`^Not near the start\\. Go to the start first, or join the route from here\\? Are you on the ${mode === "bus" ? "bus" : "train"}\\?$`)), 1, r.said.join(" | "));
       await r.go(spot(-5000), spot(-4600), speed);
       await click(r.screen.button(words));
       assert.deepEqual(answers(r), []);

@@ -2455,6 +2455,12 @@ export const START_ASK_START = t("Go to the start");
 export const START_ASK_JOIN = t("Join from here");
 /** ...and where they are on the way of the trip's first train or bus, past its first stop (onBoardStep.ts maybeAboard). */
 export type AboardKind = "bus" | "train" | "ferry";
+const ABOARD_ASK: Record<AboardKind, string> = { bus: t("Are you on the bus?"), train: t("Are you on the train?"), ferry: t("Are you on the ferry?") };
+/** The question's title and words. With no start to ride to (`start` false), only whether they are aboard is asked. */
+export function startAsk(aboard: AboardKind | null, start: boolean): { heading: string; lead: string } {
+  const board = aboard ? ABOARD_ASK[aboard] : "";
+  return start || !board ? { heading: START_ASK_HEADING, lead: board ? `${START_ASK_LEAD} ${board}` : START_ASK_LEAD } : { heading: board, lead: "" };
+}
 
 /**
  * One fix into the ride: the new state and what to say. `replan` says whether a new way is looked for
