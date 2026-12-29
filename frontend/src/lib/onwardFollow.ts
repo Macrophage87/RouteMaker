@@ -179,7 +179,7 @@ export function onwardStep(
   const again = offAgain(parts, out.state.again ?? state.again ?? [], fix);
   const due = again.filter(({ at }) => at <= now);
   // Not a stop long past (the phone locked meanwhile).
-  out.said.push(...due.filter(({ at }) => now - at < STALE_MS).map(({ name }) => t("Get off at {name}.", { name })));
+  out.said.push(...due.filter(({ at }) => now - at < STALE_MS).map(({ name }) => t("If still on board, get off at {name}.", { name })));
   const settled = again.length === 0 && (out.state.getOffAt ?? 0) > now;
   const next = { ...out.state, again: again.filter(({ at }) => at > now), ...(settled ? { getOffAt: now } : {}), missedSaid: state.missedSaid, clearSince: out.state.index === state.index ? clearSince(parts, state, now, fix) : null, pace: fix ? paceStep(state.pace, fix) : state.pace };
   if (!fix || fix.accuracyM > ROUGH_FIX_M || next.index !== state.index) return { ...out, state: next };

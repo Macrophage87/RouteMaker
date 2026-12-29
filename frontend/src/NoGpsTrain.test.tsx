@@ -76,7 +76,7 @@ async function noFix(seconds: number, dueS: ((atS: number, stop: "board" | "off"
     for (let m = 0; m <= 400; m += 5) await pass(1, at(m));
     there = clock;
     await pass(seconds);
-    return { said: said.filter(({ t, text }) => t > 0 && /should be|^Get off at/.test(text)), cards, asked: asked.slice(1) };
+    return { said: said.filter(({ t, text }) => t > 0 && /should be|^If still on board/.test(text)), cards, asked: asked.slice(1) };
   } finally {
     await screen.unmount();
     globalThis.fetch = real.fetch;
@@ -109,7 +109,7 @@ test("no fix and no signal: by the timetable, and it says so", async () => {
 test("no fix, and slow on the way in: the stop stays first on the card and is said once more as the train after gets in", async () => {
   // Trains at 1.5 and 6.5 min: on the platform between 1 and 2.5 min, either may be theirs.
   const { said, cards } = await noFix(1000, (_, stop) => (stop === "board" ? [90, 390] : []));
-  const [first, again, ...more] = said.filter(({ text }) => /^(Metro Center should be about now|Get off at Metro Center\.)/.test(text));
+  const [first, again, ...more] = said.filter(({ text }) => /^(Metro Center should be about now|If still on board, get off at Metro Center\.)/.test(text));
   assert.ok(first && again && more.length === 0, JSON.stringify(said));
   near(first.t, 90 + 480);
   near(again.t, 390 + 480);

@@ -2108,6 +2108,7 @@ export const CATALOG: Readonly<Record<string, string>> = {
   // ---- Transit on the ride screen in whole sentences (review 2026-11-05) ----
   "{line} toward {place}.": "{line} د {place} په لور.",
   "Get off at {name}.": "په {name} کې کوز شئ.",
+  "If still on board, get off at {name}.": "که لا هم سپاره یاست، په {name} کې کوز شئ.",
   "{line}, get off at {name}.": "{line}، په {name} کې کوز شئ.",
   "{stops}, about {time}, arriving about {clock}.": "{stops}، شاوخوا {time}، رسېدل شاوخوا {clock}.",
   "1 more stop": "یو بل تمځای",

@@ -2108,6 +2108,7 @@ export const CATALOG: Readonly<Record<string, string>> = {
   // ---- Transit on the ride screen in whole sentences (review 2026-11-05) ----
   "{line} toward {place}.": "{line}, {place} की ओर।",
   "Get off at {name}.": "{name} पर उतरें।",
+  "If still on board, get off at {name}.": "अगर आप अभी भी सवार हैं, तो {name} पर उतरें।",
   "{line}, get off at {name}.": "{line}, {name} पर उतरें।",
   "{stops}, about {time}, arriving about {clock}.": "{stops}, लगभग {time}, पहुँचना लगभग {clock}।",
   "1 more stop": "1 और स्टॉप",

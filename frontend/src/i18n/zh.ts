@@ -2108,6 +2108,7 @@ export const CATALOG: Readonly<Record<string, string>> = {
   // ---- Transit on the ride screen in whole sentences (review 2026-11-05) ----
   "{line} toward {place}.": "{line} 开往 {place} 方向。",
   "Get off at {name}.": "在 {name} 下车。",
+  "If still on board, get off at {name}.": "如果还在车上，请在 {name} 下车。",
   "{line}, get off at {name}.": "{line}，在 {name} 下车。",
   "{stops}, about {time}, arriving about {clock}.": "{stops}，约{time}，到达约{clock}。",
   "1 more stop": "还有 1 站",

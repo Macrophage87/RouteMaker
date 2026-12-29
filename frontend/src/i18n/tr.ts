@@ -2108,6 +2108,7 @@ export const CATALOG: Readonly<Record<string, string>> = {
   // ---- Transit on the ride screen in whole sentences (review 2026-11-05) ----
   "{line} toward {place}.": "{line}, {place} yönü.",
   "Get off at {name}.": "{name} durağında inin.",
+  "If still on board, get off at {name}.": "Hâlâ içindeyseniz {name} durağında inin.",
   "{line}, get off at {name}.": "{line}, {name} durağında inin.",
   "{stops}, about {time}, arriving about {clock}.": "{stops}, yaklaşık {time}, varış yaklaşık {clock}.",
   "1 more stop": "1 durak daha",

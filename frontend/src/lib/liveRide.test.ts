@@ -99,7 +99,7 @@ test("the stop to get off is asked for only on board, on a train known, with no 
 // Which of two trains a slow rider caught is not known without a fix: the stop is said for the first, and stays the thing
 // to do on the card, said once more, till the second is in too.
 const CHANGE = { ...onBoardLeg(step({ stops: [6, 8, 10].map((km, i) => ({ name: ["Metro Center", "Gallery Place", "Judiciary Square"][i], point: at(km), after_s: i * 120 })), lines: ["Red Line"], towards: [{ line: "Red Line", toward: "Glenmont" }], toward: "Glenmont" }))!, waitS: 180 };
-const OFF = /^(Metro Center should be about now|Get off at Metro Center\.)/;
+const OFF = /^(Metro Center should be about now|If still on board, get off at Metro Center\.)/;
 /** The trip through the change with trains at these seconds, fixes by the second; the card's getting-off line, and what is said of Metro Center after the train is due. */
 function trip(due: number[], fixes: Record<number, LonLat> = {}, legs = [LEG, CHANGE], untilS = 2400) {
   const parts = legs.map((leg) => ({ kind: "transit", leg, said: "" })) as unknown as OnwardPart[];

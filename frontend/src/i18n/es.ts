@@ -2630,6 +2630,7 @@ export const ES: Readonly<Record<string, string>> = {
   // ---- Transit on the ride screen in whole sentences (review 2026-11-05) ----
   "{line} toward {place}.": "{line} en dirección a {place}.",
   "Get off at {name}.": "Bájese en {name}.",
+  "If still on board, get off at {name}.": "Si sigue a bordo, bájese en {name}.",
   "{line}, get off at {name}.": "{line}, bájese en {name}.",
   "{stops}, about {time}, arriving about {clock}.": "{stops}, unos {time}, llegada estimada {clock}.",
   "1 more stop": "1 parada más",

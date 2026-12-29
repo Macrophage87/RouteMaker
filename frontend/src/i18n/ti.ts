@@ -2108,6 +2108,7 @@ export const CATALOG: Readonly<Record<string, string>> = {
   // ---- Transit on the ride screen in whole sentences (review 2026-11-05) ----
   "{line} toward {place}.": "{line} ናብ {place}።",
   "Get off at {name}.": "ኣብ {name} ውረዱ።",
+  "If still on board, get off at {name}.": "ገና ኣብ ውሽጢ እንተሃሊኹም፡ ኣብ {name} ውረዱ።",
   "{line}, get off at {name}.": "{line}፣ ኣብ {name} ውረዱ።",
   "{stops}, about {time}, arriving about {clock}.": "{stops}፣ ኣስታት {time}፣ በጽሖ ኣስታት {clock}።",
   "1 more stop": "1 ተወሳኺ መዓርፎ",

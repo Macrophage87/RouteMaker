@@ -2108,6 +2108,7 @@ export const CATALOG: Readonly<Record<string, string>> = {
   // ---- Transit on the ride screen in whole sentences (review 2026-11-05) ----
   "{line} toward {place}.": "{line} nan direksyon {place}.",
   "Get off at {name}.": "Desann nan {name}.",
+  "If still on board, get off at {name}.": "Si ou toujou abò, desann nan {name}.",
   "{line}, get off at {name}.": "{line}, desann nan {name}.",
   "{stops}, about {time}, arriving about {clock}.": "{stops}, anviwon {time}, ap rive anviwon {clock}.",
   "1 more stop": "1 lòt arè",

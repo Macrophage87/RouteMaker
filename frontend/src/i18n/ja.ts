@@ -2108,6 +2108,7 @@ export const CATALOG: Readonly<Record<string, string>> = {
   // ---- Transit on the ride screen in whole sentences (review 2026-11-05) ----
   "{line} toward {place}.": "{line} {place} 方面。",
   "Get off at {name}.": "{name} で降ります。",
+  "If still on board, get off at {name}.": "まだ乗っている場合は、{name} で降ります。",
   "{line}, get off at {name}.": "{line}、{name} で降ります。",
   "{stops}, about {time}, arriving about {clock}.": "{stops}、約{time}、到着は約{clock}。",
   "1 more stop": "ほか 1 駅",
