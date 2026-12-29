@@ -48,7 +48,7 @@ def _version() -> tuple:
 _NEAR_SQL = """
 SELECT DISTINCT t.id, ST_X(t.location), ST_Y(t.location), t.control,
        t.cross_stress, t.left_stress, t.along_stress,
-       t.cross_delay_s, t.left_delay_s, t.along_delay_s
+       t.cross_delay_s, t.left_delay_s, t.along_delay_s, t.by_model
 FROM {table} AS t
 JOIN unnest(%s::float8[], %s::float8[]) AS p(lon, lat)
   ON ST_DWithin(t.location, ST_SetSRID(ST_MakePoint(p.lon, p.lat), 4326), %s)
@@ -75,7 +75,7 @@ def near(points: Sequence[tuple[float, float]]) -> tuple[RaterRating, ...]:
                 cursor.execute(sql, [[p[0] for p in chunk], [p[1] for p in chunk], _REACH_DEG])
                 for row in cursor.fetchall():
                     found[row[0]] = RaterRating(
-                        row[1], row[2], tuple(row[4:7]), tuple(row[7:10]), row[3] or ""
+                        row[1], row[2], tuple(row[4:7]), tuple(row[7:10]), row[3] or "", row[10]
                     )
     except DatabaseError:
         logger.warning("the junction ratings could not be read", exc_info=True)

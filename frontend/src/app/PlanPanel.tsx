@@ -19,8 +19,8 @@ export interface PlanPanelProps {
   /** The Route button's label, and why it does nothing now (null: it routes). The button is Plan's bar's. */
   button: { label: string; unavailable: string | null };
   onRoute: () => void;
-  /** While routing: the step in words and the seconds elapsed; null otherwise. */
-  routing: { step: string; elapsed: string } | null;
+  /** While routing: the step in words, the share of the steps done (undefined: not known) and the seconds elapsed; null otherwise. */
+  routing: { step: string; done?: number; elapsed: string } | null;
   onCancel: () => void;
   /** What the last update changed, until the next change or its close; null otherwise. */
   change: string | null;
@@ -114,7 +114,7 @@ export function PlanPanel(props: PlanPanelProps) {
       )}
       {routing ? (
         <div className="plan-routing" role="group" aria-label={t("Routing")}>
-          <progress className="planning" aria-label={t("Planning route: {step}", { step: routing.step })} />
+          <progress className="planning" value={routing.done} aria-label={t("Planning route: {step}", { step: routing.step })} />
           <span className="plan-step">
             {routing.step}… <span className="plan-elapsed">{routing.elapsed}</span>
           </span>

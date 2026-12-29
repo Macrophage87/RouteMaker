@@ -115,6 +115,17 @@ def test_with_raters_matches_the_node_only() -> None:
     assert m.with_raters([junction()], [beside])[0].rater is None
 
 
+def test_a_raters_rating_comes_before_the_models_estimate() -> None:
+    real = rater(cross=4.0)
+    guess = m.replace(rater(left=2.0, lat=38.9001), by_model=True)
+    near, far = junction(), junction(m=20.0, lat=38.9001)
+    assert [j.rater for j in m.with_raters([near, far], [real, guess])] == [real, real]
+    assert m.with_raters([near, far], [guess])[0].rater is None  # an estimate is not lent
+    assert m.with_raters([far], [guess])[0].rater == guess
+    here = m.replace(guess, lat=38.9)
+    assert m.rater_at(-77.0, 38.9, [real, here]) == m.rater_at(-77.0, 38.9, [here, real]) == real
+
+
 def test_a_divided_roads_far_carriageway_takes_the_near_nodes_rating() -> None:
     side = replace(BUSY, oneway=True, ways=frozenset({1}))
     other = replace(BUSY, oneway=True, ways=frozenset({2}))
@@ -394,12 +405,60 @@ def test_the_route_answer_says_the_rated_movements() -> None:
     assert rows[0]["rated"] == {
         "move": "cross",
         "level": 4.0,
+        "estimated": False,
         "moves": [
             {"move": "cross", "level": 4.0, "wait_s": 40},
             {"move": "along", "level": 1.5, "wait_s": None},
         ],
     }, "a movement that cannot be made (left) is left out"
     assert rows[1]["rated"] is None
+
+
+def test_the_trained_models_level_is_shown_as_estimated_at_the_same_cost() -> None:
+    # The chart's key: "Filled: rated by riders. Hollow: estimated." Our trained model's level
+    # sets the cost and the colour just as a rater's does, and is never shown as a rating.
+    from core.routing import _intersection_rows
+    from routemaker import calm
+    from routemaker.describe import _rated_level
+
+    spans = [{"from_m": 0, "to_m": 1000, "tier": 2, "facility": "none"}]
+    pricing = calm.Pricing(use_roads=0.2, quiet_cost_s=0.44)
+    for level in (2.5, 3.0, 3.5, 4.0, 5.0):
+        for when in (None, *ridetime.WHENS):
+            rated = m.assess(junction(m=300.0, rater=rater(cross=level)), when=when)
+            by_model = replace(rater(cross=level), by_model=True)
+            guess = m.assess(junction(m=300.0, rater=by_model), when=when)
+            assert rated is not None and guess is not None
+            assert "(rated LTS" in rated.reason and "rated" not in guess.reason
+            kept = replace(guess, reason=rated.reason, rater=rated.rater)
+            # Every other field, those left out of == too.
+            assert vars(kept) == vars(rated), (level, when)
+            assert _rated_level(guess) == {}
+            scores = [calm.score(spans, [e], pricing, [0]) for e in (rated, guess)]
+            assert scores[0]["total_calm_m"] == scores[1]["total_calm_m"]
+            assert all("rated_level" not in p for p in scores[1]["points"])
+            if guess.flagged:
+                assert scores[0]["points"][0]["rated_level"] == level
+                (was,), (row,) = _intersection_rows([rated]), _intersection_rows([guess])
+                # The card keeps the levels, marked estimated.
+                assert not was["rated"]["estimated"]
+                assert row["rated"] == {**was["rated"], "estimated": True}
+                assert {**row, "rated": 0, "reason": ""} == {**was, "rated": 0, "reason": ""}
+
+
+def test_a_divided_road_the_model_estimated_is_still_charged_once() -> None:
+    def crossing(at: float, by_model: bool) -> m.Event:
+        road = replace(BUSY, oneway=True, ways=frozenset({int(at) + 1}))
+        level = replace(rater(cross=4.0), by_model=by_model)
+        event = m.assess(junction(m=at, crossed=(road,), rater=level))
+        assert event is not None
+        return event
+
+    costs = [
+        [e.cost_ft for e in m.merge_nearby([crossing(0.0, guess), crossing(15.0, guess)])]
+        for guess in (False, True)
+    ]
+    assert costs[0] == costs[1] == [pytest.approx(4000.0)]
 
 
 def test_a_rated_turns_description_carries_its_level() -> None:
