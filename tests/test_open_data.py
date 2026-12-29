@@ -11,6 +11,7 @@ import shutil
 import sqlite3
 import struct
 import subprocess
+import tracemalloc
 import zipfile
 from pathlib import Path
 
@@ -366,6 +367,38 @@ def test_wkb_to_wkt_and_geojson():
     }
     multi = struct.pack("<BII", 1, 5, 1) + LINE
     assert files.to_wkt(multi) == "MULTILINESTRING ((-77 38.9, -76.99 38.91))"
+
+
+def test_rating_rows_over_many_ways_are_written_in_little_memory(tmp_path: Path):
+    """One row can cover 29,000 ways: map 20261227T015857Z ran the export out of its 256M."""
+    line = struct.pack("<BII", 1, 2, 15) + struct.pack("<30d", *([-77.0123457, 38.9123457] * 15))
+    wkb = struct.pack("<BII", 1, 5, 30_000) + line * 30_000  # 7 MB
+    row = {name: None for name, _type in open_data.OWNER_ROW_FIELDS}
+    gpkg = files.GeoPackage(tmp_path / "t.gpkg")
+    gpkg.layer("rating_rows", "MULTILINESTRING", open_data.OWNER_ROW_FIELDS, "x")
+    beside = [
+        files.CsvLayer(tmp_path / "r.csv", "rating_rows", open_data.OWNER_ROW_FIELDS),
+        files.GeoJsonLayer(tmp_path / "r.geojson", "rating_rows"),
+    ]
+
+    def rows():
+        for _ in range(4):
+            for table in beside:
+                table.add(((row, wkb),))
+            yield row, wkb
+
+    tracemalloc.start()
+    try:
+        gpkg.add("rating_rows", rows())
+        _now, peak = tracemalloc.get_traced_memory()
+    finally:
+        tracemalloc.stop()
+    for table in beside:
+        table.close()
+    gpkg.close()
+    assert peak < 60e6, f"{peak / 1e6:.0f} MB"  # 160 MB and up before it was written in parts
+    features = json.loads((tmp_path / "r.geojson").read_text())["features"]
+    assert [len(f["geometry"]["coordinates"]) for f in features] == [30_000] * 4
 
 
 def test_a_geopackage_that_gdal_and_sqlite_both_read(tmp_path: Path):
