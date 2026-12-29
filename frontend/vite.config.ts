@@ -5,6 +5,7 @@ import { licenceNotices } from "./src/licences/notices.mjs";
 import { railFixtures } from "./src/lib/railFixturesPlugin.mjs";
 import { appWorker } from "./src/sw/swPlugin.mjs";
 import { appPreload } from "./src/lib/appPreloadPlugin.mjs";
+import { placeKinds } from "./src/lib/placeKindsPlugin.mjs";
 import { sizeBudget } from "./src/lib/sizeBudgetPlugin.mjs";
 import { mapCells } from "./src/lib/mapCellsPlugin.mjs";
 
@@ -37,7 +38,8 @@ export default defineConfig({
   // railFixtures refuses rail fixtures that no longer fit (src/lib/railFixturesPlugin.mjs); appWorker
   // writes the installable app's service worker, sw.js and its kill switch sw-kill.js (src/sw/swPlugin.mjs); appPreload
   // has index.html preload App's chunks while the language loads (src/lib/appPreloadPlugin.mjs); sizeBudget fails the
-  // build when the first load grows past its limit (src/lib/sizeBudgetPlugin.mjs); mapCells writes the whole-map
+  // build when the first load grows past its limit (src/lib/sizeBudgetPlugin.mjs); placeKinds leaves
+  // the server's search words out (src/lib/placeKindsPlugin.mjs); mapCells writes the whole-map
   // data files cut into squares beside the bundle (src/lib/mapCellsPlugin.mjs).
   plugins: [
     react(),
@@ -45,6 +47,7 @@ export default defineConfig({
     railFixtures(`${frontendRoot}src/rail-data`),
     appWorker(),
     appPreload(),
+    placeKinds(),
     sizeBudget(),
     mapCells(`${frontendRoot}src`),
     { name: "app-version-title", transformIndexHtml: (html) => html.replace("<title>RouteMaker</title>", `<title>RouteMaker ${appVersion}</title>`) },

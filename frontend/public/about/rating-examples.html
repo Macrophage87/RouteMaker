@@ -198,8 +198,9 @@ three methods. But new faults come with every new state, and a rule only catches
 <p><strong>Where the figures come from.</strong> 274,000 miles [441,000 km] of streets rated in November and December 2026 in Maryland, Virginia,
 West Virginia, Delaware, Pennsylvania, South Jersey and Southwest Florida. A road with no recorded limit still has a legal
 default.</p>
-<p><strong>The trained model is kept as a check.</strong> It rates nothing on the map. Its code is
-<a href="https://github.com/Macrophage87/RouteMaker/tree/main/scripts/rating_model">public</a>. It can list the roads where it and
+<p><strong>How we use the trained models.</strong> They rate no street. They estimate junctions our raters have not reached. We also keep
+them as a check. The code is
+<a href="https://github.com/Macrophage87/RouteMaker/tree/main/scripts/rating_model">public</a>. It can list the roads where a model and
 the raters are a level or more apart, so those can get a second, more skeptical rating. We have not used it that way yet.</p>
 </div></details>
 <h2 id="rules">When the rule doesn't fit the road</h2>
@@ -580,7 +581,7 @@ On 110 street groups they sided with the raters 83 times and the model 9 times, 
 <p class="next">Next: <a href="/about/routing.html">Routing</a></p>
 </main>
 <footer>
-  <p>Part of RouteMaker's documentation. It describes version 0.54.0. The code is
+  <p>Part of RouteMaker's documentation. It describes version 0.55.0. The code is
   open source under the MIT license:
   <a href="https://github.com/Macrophage87/RouteMaker">github.com/Macrophage87/RouteMaker</a>.</p>
   <p><a href="/">Back to the map</a></p>

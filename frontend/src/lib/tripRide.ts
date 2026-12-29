@@ -3,8 +3,9 @@
  * said as the plan's finish. What the trip is comes from rideTrip.ts; this loads with Ride mode alone, not with the page.
  */
 import { haversineM, type LonLat } from "./geo.ts";
-import { ARRIVE_M, POOR_FIX_M, START_M, WINDOW_AHEAD_M, cueSpoken, offThreshold, snap, startState, step, type RideEvent, type RideFix, type RideModel, type RideState, type Verbosity } from "./navigate.ts";
+import { ARRIVE_M, END_HELD_MS, POOR_FIX_M, START_M, WINDOW_AHEAD_M, cueSpoken, offThreshold, snap, startState, step, type RideEvent, type RideFix, type RideModel, type RideState, type Verbosity } from "./navigate.ts";
 import { AT_STOP_M, ROUGH_FIX_M, type OnBoardLeg } from "./onBoard.ts";
+import { PAST_STOP_SPEED_MS } from "./offTrain.ts";
 import { pastBoarding } from "./onBoardStep.ts";
 import { STATION_QUIET_M, WALK_DONE_M } from "./onward.ts";
 import { boardSaid, finishSaid } from "./boardSaid.ts";
@@ -127,6 +128,8 @@ export interface TripRide {
   dockAt?: number;
   /** On foot, near the train's or bus's stop since then with a crossing still ahead (boardingStep). */
   heldSince?: number | null;
+  /** By the stop the line ends at: since when within reach of it (`waits`), and when last near it (`by`). */
+  atStop?: AtStop | null;
   /** The pace, for a share bike ridden off (atRidingPace). */
   pace?: RidingPace | null;
   walkSaid: boolean;
@@ -252,16 +255,16 @@ export function tripStep(
   if (trip?.onFoot) {
     // On foot the line is never off route nor re-planned (lib/walkCues.ts footStep's rule); its end is the trip's.
     const walked = footStep(model, s.ride, fix, level);
-    const { ride, events, heldSince } = boardingStep(model, trip, walked.state, walked.events, fix, s.heldSince ?? null);
-    return { state: { ride, walking: false, walkSaid, lastGood, walk: s.walk ?? null, heldSince }, events: withFinish(events, finishSaid(trip, fix.at)), notes };
+    const { ride, events, ...held } = boardingStep(model, trip, walked.state, walked.events, fix, s);
+    return { state: { ride, walking: false, walkSaid, lastGood, walk: s.walk ?? null, ...held }, events: withFinish(events, finishSaid(trip, fix.at)), notes };
   }
   let out = step(model, from, fix, level, replan);
   // Not off route while still at the start (START_M): the ride has not moved off yet.
   if (approach && out.state.off && (out.state.progressM ?? 0) <= START_M && haversineM(fix.point, approach.at) <= START_M) {
     out = { state: { ...out.state, off: false, offSince: null, offCount: 0 }, events: out.events.filter((e) => e.kind !== "off-route") };
   }
-  const { ride, events } = boardingStep(model, trip, out.state, out.events, fix, null);
-  return { state: { ride, walking: false, walkSaid, lastGood, walk: s.walk ?? null }, events: withFinish(events, finishSaid(trip, fix.at)), notes, undockAt };
+  const { ride, events, atStop } = boardingStep(model, trip, out.state, out.events, fix, { atStop: s.atStop });
+  return { state: { ride, walking: false, walkSaid, lastGood, walk: s.walk ?? null, atStop }, events: withFinish(events, finishSaid(trip, fix.at)), notes, undockAt };
 }
 
 /** A fix this good says whether the rider is at the stop. Our default, unmeasured. */
@@ -293,7 +296,7 @@ function crossingAhead(model: RideModel, ride: RideState): boolean {
 const endOf = (model: RideModel) => model.coordinates[model.coordinates.length - 1] as LonLat;
 
 /** The ride at the line's end, and its end cue said. */
-function arrivedAt(model: RideModel, ride: RideState): { ride: RideState; events: RideEvent[] } {
+export function arrivedAt(model: RideModel, ride: RideState): { ride: RideState; events: RideEvent[] } {
   const cue = model.cues.find((c) => c.kind === "end");
   const { alongside: _along, ...was } = ride;
   return {
@@ -302,28 +305,62 @@ function arrivedAt(model: RideModel, ride: RideState): { ride: RideState; events
   };
 }
 
+/** A stop may lie this far from where the line to it ends (a bend, a way that stops short). Our default, unmeasured. */
+const BY_STOP_M = 60;
+/** A rider last seen by the stop this long ago at most may be on the bus that called there. Our default, unmeasured. */
+const BY_STOP_MS = 300_000;
+interface AtStop {
+  waits: number | null;
+  by: number | null;
+}
+
+/**
+ * On rough fixes the last ARRIVE_M may never show: stayed for END_HELD_MS as near the line's end, or the stop itself, as
+ * the fixes tell places apart; or, seen by the stop, then faster than most ride along the way of what leaves there.
+ */
+function stopReached(model: RideModel, leg: OnBoardLeg, was: AtStop | null | undefined, fix: RideFix): AtStop & { reached: "waits" | "aboard" | null } {
+  const { waits = null, by = null } = was ?? {};
+  if (fix.accuracyM > POOR_FIX_M) return { waits, by, reached: null };
+  const m = Math.min(haversineM(fix.point, endOf(model)), haversineM(fix.point, leg.stops[0].point));
+  const reachM = Math.max(ARRIVE_M, fix.accuracyM);
+  // One stray fix does not begin the wait again.
+  const since = m <= reachM || (waits !== null && m <= reachM + ARRIVE_M) ? (waits ?? fix.at) : null;
+  const near = m <= BY_STOP_M + fix.accuracyM ? fix.at : by;
+  const aboard = near !== null && fix.at - near <= BY_STOP_MS && (fix.speedMs ?? 0) > PAST_STOP_SPEED_MS && onTrainFrom(model, leg, fix);
+  return { waits: since, by: near, reached: aboard ? "aboard" : since !== null && m <= reachM && fix.at - since >= END_HELD_MS ? "waits" : null };
+}
+
 /**
  * The line ends where a train, bus or ferry is boarded: a good fix within WALK_DONE_M of its end is there, a first fix
  * (Start pressed at the stop) or one off the line (another way in) included; on the line, only with ARRIVE_M of it left.
  * With a road still to cross on foot, later than navigate.ts has it (a later walk's end: onwardFollow.ts).
  */
-function boardingStep(model: RideModel, trip: RideTrip | null, ride: RideState, events: RideEvent[], fix: RideFix, held: number | null) {
-  if (trip?.onward?.[0]?.kind !== "transit" || fix.accuracyM > SURE_FIX_M) return { ride, events, heldSince: held };
+function boardingStep(model: RideModel, trip: RideTrip | null, ride: RideState, events: RideEvent[], fix: RideFix, was: Pick<TripRide, "heldSince" | "atStop">) {
+  const first = trip?.onward?.[0];
+  const held = was.heldSince ?? null;
+  if (first?.kind !== "transit") return { ride, events, heldSince: held };
+  const { reached, ...atStop } = stopReached(model, first.leg, was.atStop, fix);
+  const arriving = ride.arrived && events.some((e) => e.cue?.kind === "end" && e.phase === "arrive");
+  if (reached && !ride.arrived && (reached === "aboard" || !crossingAhead(model, ride))) {
+    const there = arrivedAt(model, ride);
+    // On it already: nothing is left to say of the stop.
+    return { ride: there.ride, events: reached === "aboard" ? [] : there.events, heldSince: null, atStop };
+  }
+  if (fix.accuracyM > SURE_FIX_M) return { ride, events, heldSince: held, atStop };
   const m = haversineM(fix.point, endOf(model));
   const near = m <= WALK_DONE_M && (ride.off || ride.progressM === null || model.lengthM - ride.progressM <= ARRIVE_M);
-  const arriving = ride.arrived && events.some((e) => e.cue?.kind === "end" && e.phase === "arrive");
-  if (ride.arrived ? !arriving : !near) return { ride, events, heldSince: null };
+  if (ride.arrived ? !arriving : !near) return { ride, events, heldSince: null, atStop };
   const since = held ?? fix.at;
   if (m > STOP_HERE_M && crossingAhead(model, ride) && fix.at - since < CROSSING_HOLD_MS) {
-    if (!arriving) return { ride, events, heldSince: since };
+    if (!arriving) return { ride, events, heldSince: since, atStop };
     const end = model.cues.find((c) => c.kind === "end");
     const said = { ...ride.said };
     if (end) delete said[end.index];
-    return { ride: { ...ride, arrived: false, said }, events: events.filter((e) => e.cue !== end), heldSince: since };
+    return { ride: { ...ride, arrived: false, said }, events: events.filter((e) => e.cue !== end), heldSince: since, atStop };
   }
-  if (arriving) return { ride, events, heldSince: null };
+  if (arriving) return { ride, events, heldSince: null, atStop };
   const there = arrivedAt(model, ride);
-  return { ride: there.ride, events: there.events, heldSince: null };
+  return { ride: there.ride, events: there.events, heldSince: null, atStop };
 }
 
 /** Off the line and on this train by a fix: past its first station, and not where the line goes or began. */

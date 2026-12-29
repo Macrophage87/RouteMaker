@@ -55,6 +55,9 @@ SQUARE, HIDDEN_IN, REACH, DRAW = 0.5, 10, 0.1, "1"
 # What it costs a model to say a move exists when raters say it doesn't, or the reverse, and how
 # many standard errors better a new model must be. Our defaults, unmeasured.
 WRONG_MOVE, SURE = 2.0, 2.0
+# How much worse a level too calm is than one too harsh, when a model is judged and when it picks a
+# junction's level (for streets it brought no gain overall): our default.
+TOO_CALM = 2.0
 MOVES = {"streets": ("level",), "junctions": ("cross", "left")}
 # Not tuned: the pilot's first settings (2026-12-28), our default.
 COMMON = {
@@ -141,14 +144,13 @@ def facts(kind: str, items: list[dict]) -> np.ndarray:
     return np.array([row(item) for item in items], dtype=np.float32)
 
 
-def load_pairs(kind: str, pairs: list[list[str]], every: bool = False) -> tuple[list[dict], list]:
-    """The rated items and their ratings; `every` keeps junctions naming no road, to train on."""
+def load_pairs(kind: str, pairs: list[list[str]]) -> tuple[list[dict], list]:
+    """The rated items the model can read, and their ratings."""
     items, ratings = [], []
     for items_path, ratings_path in pairs:
         rated = raters(kind, ratings_path)
         for item in read(items_path):
-            keep = item["id"] in rated and (usable(kind, item) or (every and kind == "junctions"))
-            if keep:
+            if item["id"] in rated and usable(kind, item):
                 items.append(item)
                 ratings.append(rated[item["id"]])
     if not items:
@@ -180,12 +182,15 @@ def load(kind: str, path: str | None = None) -> list:
 def predict(models: list, x: np.ndarray) -> list[tuple[np.ndarray, np.ndarray, np.ndarray]]:
     """For each move, the level of smallest expected miss (NaN: no such move), its chance, and how
     likely it is too calm: the expected miss that way, past the first half level."""
-    miss = np.abs(LEVELS[None, :] - LEVELS[:, None])
+    miss = LEVELS[None, :] - LEVELS[:, None]
     out = []
     for model in models:
-        chance = model.predict(x)
+        # New facts are added at the end, so an older model reads the ones it knows.
+        chance = model.predict(x[:, : model.num_feature()])
         present = chance[:, :ABSENT]
-        level = chosen = LEVELS[np.argmin(present @ miss.T, axis=1)]
+        lean = TOO_CALM if chance.shape[1] > ABSENT else 1
+        weighed = np.where(miss > 0, lean * miss, -miss)
+        level = chosen = LEVELS[np.argmin(present @ weighed.T, axis=1)]
         sure = present[np.arange(len(x)), np.searchsorted(LEVELS, level)]
         if chance.shape[1] > ABSENT:
             level = np.where(chance[:, ABSENT] < 0.5, level, np.nan)
@@ -271,7 +276,7 @@ def run_score(args) -> None:
 
 def learn(kind: str, pairs: list[list[str]]) -> tuple[list[str], int]:
     """A model from the ratings outside the hidden squares, and how many there were."""
-    items, ratings = load_pairs(kind, pairs, every=True)
+    items, ratings = load_pairs(kind, pairs)
     seen = [i for i, item in enumerate(items) if taught(item)]
     x = facts(kind, [items[i] for i in seen])
     ratings = [ratings[i] for i in seen]
@@ -279,9 +284,9 @@ def learn(kind: str, pairs: list[list[str]]) -> tuple[list[str], int]:
 
 
 def cost(rated: np.ndarray, model: np.ndarray) -> np.ndarray:
-    """Each miss past half a level, too calm counted twice (our default): lower is better."""
+    """Each miss past half a level, too calm counted TOO_CALM times: lower is better."""
     miss = np.nan_to_num(model - rated)
-    out = np.maximum(np.abs(miss) - 0.5, 0) * np.where(miss < 0, 2, 1)
+    out = np.maximum(np.abs(miss) - 0.5, 0) * np.where(miss < 0, TOO_CALM, 1)
     return np.where(np.isnan(rated) != np.isnan(model), WRONG_MOVE, out)
 
 

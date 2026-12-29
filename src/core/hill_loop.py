@@ -43,10 +43,10 @@ HOME = -1
 FAILED = object()
 
 # Climbing given up for a metre of LTS 3, of LTS 4 and Avoid, and of road ridden twice, in metres:
-# 0.1 mi of LTS 4 or of doubling back must earn about 50 ft more.
+# 0.1 mi of LTS 4 must earn about 50 ft more, and 0.1 mi of doubling back about 100 ft.
 BUSY_COST = 0.02
 VERY_BUSY_COST = 0.10
-RETRACE_COST = 0.10
+RETRACE_COST = 0.20
 # And for a turn, as the ranking weighs one (`refine.turn_load`: a sharp turn, a U-turn or a jog
 # counts for more), so a loop takes long climbs over a zigzag of short ones (the owner,
 # 2026-12-28, "yes" to charging for turns).
@@ -66,6 +66,8 @@ SAME_HILL_M = 40.0
 # The rounds of asking, and how many of a round's best loops have their stretches asked for.
 ROUNDS = 20
 ASKED_LOOPS = 8
+# And how many have their stress read, which takes the router about as long as the stretch did.
+READ_LOOPS = 3
 # The share of the time kept back for riding the best loops whole.
 WHOLE_SHARE = 0.25
 # The search on paper: tries a round, seeded so that a loop asked for twice is the same loop.
@@ -87,6 +89,8 @@ WHOLE_RIDES = 6
 KEEPS = 0.95
 # The loops ridden whole at most, those that came to nothing among them.
 MAX_WHOLE = 8
+# A second or third loop with more than this share of it ridden twice is not offered.
+TWICE_OK = 0.10
 
 
 def busy_cost(stress: dict | None) -> float:
@@ -98,6 +102,11 @@ def busy_cost(stress: dict | None) -> float:
 
 def metres_between(a: Sequence[float], b: Sequence[float]) -> float:
     return haversine(Point(a[0], a[1]), Point(b[0], b[1]))
+
+
+def joined(parts: Sequence[list[LonLat]]) -> list[LonLat]:
+    """A trip's legs as one line, each point where two meet once."""
+    return [p for k, part in enumerate(parts) for p in (part[1:] if k else part)]
 
 
 @dataclass
@@ -112,6 +121,8 @@ class Stretch:
     # Its cells and those beside them, for another stretch's to be found in.
     around: frozenset = frozenset()
     turns: float = 0.0
+    # As the router gave it, for its stress to be read; None once it has been.
+    unread: tuple[list, str | None] | None = None
 
     @property
     def worth(self) -> float:
@@ -133,7 +144,7 @@ class Ride:
 
     @property
     def line(self) -> list[LonLat]:
-        return [p for k, part in enumerate(self.parts) for p in (part[1:] if k else part)]
+        return joined(self.parts)
 
     @property
     def score(self) -> float:
@@ -304,6 +315,7 @@ def solve(
                 own_w -= twice((c, c))
                 if own_w <= 0:
                     continue
+                own = [*ridden, (c, c)] if (c, c) in known else ridden
                 for k, a, b in pairs:
                     m1, w1 = way[a, c]
                     m2, w2 = way[c, b]
@@ -315,7 +327,8 @@ def solve(
                     share = (1.0 + noise * (rng.random() - 0.5)) / max(more, 50.0)
                     if best is not None and earns * share <= best[0]:
                         continue
-                    earns -= twice((a, c)) + twice((c, b))
+                    # The loop so far, and the climb itself: down it to its foot is no way to it.
+                    earns -= twice((a, c), own) + twice((c, b), own)
                     rank = earns * share
                     if earns > 0 and (best is None or rank > best[0]):
                         best = (rank, c, k, more)
@@ -448,11 +461,17 @@ class Finder:
         return trip, parts, graph
 
     def stress_of(self, parts: list, graph: str | None) -> dict | None:
-        """Metres per stress key over `parts`, or None where they cannot be read."""
+        """Metres per stress key over `parts`, or None where they cannot be read. Read as one
+        line, not a call a part; part by part where that has no match."""
         if self.router.trace is None or self.router.low():
             return None
+        whole = [joined(parts)]
         try:
-            return self.router.trace(parts, graph, max(self.router.left(), 0.1))
+            for lines in (whole, parts) if len(parts) > 1 else (whole,):
+                stress = self.router.trace(lines, graph, max(self.router.left(), 0.1))
+                if stress is not None or self.router.low():
+                    return stress
+            return None
         except routing.PlanCancelled:
             raise
         except Exception:  # noqa: BLE001 - a ride with its levels unread is still a ride
@@ -483,13 +502,12 @@ class Finder:
             if got is None:
                 continue
             trip, parts, graph = got
-            line = [p for k, part in enumerate(parts) for p in (part[1:] if k else part)]
             return Stretch(
-                line=line,
+                line=joined(parts),
                 metres=routing._trip_length_m(trip),
                 climb_m=routing._climb_of(trip),
-                stress=self.stress_of(parts, graph),
                 turns=refine.turn_load(trip),
+                unread=(parts, graph),
             )
         return None
 
@@ -509,9 +527,19 @@ class Finder:
                 out.append(FAILED)
         return out
 
-    def learn(self, keys: Sequence[Key]) -> None:
+    def read(self, key: Key) -> None:
+        """A ridden stretch's stress, read only once a loop near the best wants it: until then
+        it is taken as quiet, so a busy one is found out before it is ridden."""
+        stretch = self.paper.known[key]
+        parts, graph = stretch.unread
+        stretch.unread = None
+        stretch.stress = self.stress_of(parts, graph)
+
+    def learn(self, keys: Sequence[Key], unread: Sequence[Key] = ()) -> None:
         self.asked.update(keys)
+        reads = [parallel.submit(self.read, key) for key in unread]
         found = self.results([parallel.submit(self.stretch, key) for key in keys])
+        self.results(reads)
         for key, stretch in zip(keys, found, strict=True):
             if stretch is FAILED:
                 if key not in self.failed:
@@ -534,20 +562,30 @@ class Finder:
         rng = random.Random(SEED)
         seen: dict[tuple[int, ...], None] = {}
         loops: list[tuple[int, ...]] = []
+        took = 0.0
         for _ in range(ROUNDS):
-            if self.router.left() < self.whole_s:
+            left = self.router.left()
+            # A round as long as the last must leave the whole loops their time.
+            if left - took < self.whole_s:
                 break
             loops = solve(self.paper, AIM * self.target_m, ASKED_LOOPS, rng, loops)
             wanted = dict.fromkeys(k for o in loops for k in keys_of(o) if k not in self.asked)
-            if wanted:
-                self.learn(list(wanted))
+            unread = self.unread(loops[:READ_LOOPS])
             seen.update(dict.fromkeys(loops))
-            if not wanted:
+            if not wanted and not unread:
                 break
+            self.learn(list(wanted), unread)
+            took = left - self.router.left()
         known = self.paper.known
         ridden = [o for o in seen if all(k in known for k in keys_of(o))]
         fits = [o for o in ridden if self.paper_m(o) <= OVER * self.target_m]
         return sorted(fits, key=self.paper_worth, reverse=True)
+
+    def unread(self, orders: Sequence) -> list[Key]:
+        """The stretches of `orders` ridden but with their stress not read."""
+        known = self.paper.known
+        keys = dict.fromkeys(k for o in orders for k in keys_of(o))
+        return [k for k in keys if k in known and known[k].unread]
 
     def paper_m(self, order: Sequence[int]) -> float:
         return sum(self.paper.known[k].metres for k in keys_of(order))
@@ -592,7 +630,9 @@ class Finder:
             ride = self.results([parallel.submit(self.whole, asked)])[0]
             if ride is None or ride is FAILED:
                 break
-            if self.near(ride) and (best is None or ride.score > best.score):
+            # One whose stress went unread for want of time only looks calmer.
+            blind = best is not None and best.stress is not None and ride.stress is None
+            if self.near(ride) and not blind and (best is None or ride.score > best.score):
                 best = ride
             if (best is ride and ride.score >= KEEPS * worth) or self.router.low():
                 break
@@ -613,23 +653,47 @@ def retraced(line: Sequence[LonLat]) -> float:
     return hillseek.retrace_m([line])
 
 
+def apart(orders: Sequence, taken: Sequence[set[int]], count: int) -> list[tuple[int, ...]]:
+    """The first `count` of `orders` with most of their climbs in no other and in none of
+    `taken`."""
+    out: list[tuple[int, ...]] = []
+    for order in orders:
+        mine = set(order)
+        others = [*taken, *map(set, out)]
+        if len(out) < count and all(len(mine & t) <= 0.5 * min(len(mine), len(t)) for t in others):
+            out.append(order)
+    return out
+
+
 def search(router, start, target_m: float, payload_of, climbs, count: int):
     """The finder after its search over `climbs` (`nearby`'s), and up to `count` loops ridden, best
     first, no two with most of their climbs the same. No loop: no hills to speak of here."""
     finder = Finder(router, start, target_m, payload_of, climbs)
     rides: list[Ride] = []
     taken: list[set[int]] = []
-    if climbs:
-        tried = 0
-        for order in finder.orders():
-            mine = set(order)
-            if any(len(mine & t) > 0.5 * min(len(mine), len(t)) for t in taken):
-                continue
-            if len(taken) == count or tried == MAX_WHOLE or router.left() <= 0:
-                break
-            tried += 1
-            ride = finder.ridden(order)
-            if ride is not None:
-                taken.append(mine)
+    orders = finder.orders() if climbs else []
+    tried = 0
+
+    def offered() -> list[Ride]:
+        rides.sort(key=lambda ride: -ride.score)
+        return rides[:1] + [r for r in rides[1:] if r.retrace_m <= TWICE_OK * r.metres]
+
+    while (more := count - len(offered())) > 0 and tried < MAX_WHOLE and router.left() > 0:
+        batch = apart(orders, taken, min(more, MAX_WHOLE - tried))
+        if not batch:
+            break
+        unread = finder.unread(batch)
+        if unread and not router.low():
+            # Taken as quiet so far: read, they may not be the best.
+            finder.learn([], unread)
+            orders.sort(key=finder.paper_worth, reverse=True)
+            continue
+        # The best few not yet tried, ridden side by side.
+        tried += len(batch)
+        orders = [o for o in orders if o not in batch]
+        futures = [parallel.submit(finder.ridden, order) for order in batch]
+        for order, ride in zip(batch, finder.results(futures), strict=True):
+            if ride is not None and ride is not FAILED:
+                taken.append(set(order))
                 rides.append(ride)
-    return finder, sorted(rides, key=lambda ride: -ride.score)
+    return finder, offered()

@@ -424,7 +424,7 @@ def delay_at(
         if out >= _NO_RANK and any(rank <= beside for rank in arms):
             return _stop(min(arms), rolls)
         if junction.movement is Movement.LEFT and out < _NO_RANK:
-            return _stop(min(out, *arms), rolls)
+            return _stop(min([out, *arms]), rolls)
     # A turn, or straight on onto another road: giving way where the road joined is as
     # busy as the rider's own or busier; turning off onto a quieter one costs nothing here.
     if out > own:
@@ -433,7 +433,7 @@ def delay_at(
         # Turning off a road that goes on ahead onto one no busier, with nothing else
         # as busy at the node (a T): the rider is on the through road and does not stop.
         return 0.0
-    return _stop(min(out, *arms), rolls)
+    return _stop(min([out, *arms]), rolls)
 
 
 def _crossed(junction: RawJunction, own: int) -> bool:

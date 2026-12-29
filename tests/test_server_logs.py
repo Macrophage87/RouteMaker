@@ -31,6 +31,7 @@ SHARE = "Xy3kQ9vLm2"
 
 # Each path a client asks for, and what the access logs write for it.
 LOGGED = {
+    "/api/route/progress/3f2a9c": "/api/route/progress/:id",
     f"/api/rides/{RIDE}": "/api/rides/:id",
     f"/api/rides/{RIDE}/here": "/api/rides/:id/here",
     f"/api/rides/{RIDE}/leave": "/api/rides/:id/leave",

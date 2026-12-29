@@ -2448,6 +2448,23 @@ def _hold_the_lock(beta: Beta, seconds: str) -> subprocess.Popen:
     pytest.fail("the lock was never taken")
 
 
+def test_a_pass_waits_out_a_short_hold_of_its_lock(beta: Beta) -> None:
+    """The alert check holds the lock for its whole run, as often as a pass comes (2026-12-29)."""
+    holder = _hold_the_lock(beta, "2")
+    try:
+        assert "another pass is running" not in beta.agent("run").stdout
+        assert beta.status()
+    finally:
+        holder.wait()
+    holder = _hold_the_lock(beta, "30")
+    try:
+        done = beta.agent("run", RM_CD_LOCK_WAIT_S="1")
+        assert done.returncode == 0 and "another pass is running" in done.stdout
+    finally:
+        holder.kill()
+        holder.wait()
+
+
 def test_pause_says_when_a_pass_is_running_and_wait_waits_for_it(beta: Beta) -> None:
     done = beta.agent("pause", "shipping")
     assert done.returncode == 0 and "no pass is running now" in done.stdout
@@ -4098,8 +4115,13 @@ STUB_SYSTEMD_RUN = """#!PYTHON
 import os, re, subprocess, sys
 args = sys.argv[1:]
 env = dict(os.environ)
-while args[0].startswith("--"):
+out = subprocess.DEVNULL
+while args[0].startswith("-"):
     option = args.pop(0)
+    if option == "-p":
+        name, _, value = args.pop(0).partition("=")
+        if name == "StandardOutput":
+            out = open(value.removeprefix("append:"), "a")
     if option.startswith("--setenv="):
         name, _, value = option[len("--setenv="):].partition("=")
         env[name] = value
@@ -4109,15 +4131,12 @@ def read(word):
     )
 subprocess.Popen(
     [read(a) for a in args], env=env, start_new_session=True,
-    stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
+    stdin=subprocess.DEVNULL, stdout=out, stderr=out,
 )
 """
 
 
-def test_the_view_follows_a_pass_systemd_runs_to_its_end(beta: Beta) -> None:
-    # v0.52.0: systemd made the wrapper's `$$` a `$`, so the pid file held "$" and the view said
-    # "FAILED: the pass ended without a result" while the pass went on.
-    _map_release(beta, MIG)
+def _user_manager(beta: Beta) -> None:
     stubs = {
         "systemd-run": STUB_SYSTEMD_RUN.replace("PYTHON", sys.executable),
         "systemctl": "#!/bin/sh\nexit 0\n",
@@ -4126,6 +4145,13 @@ def test_the_view_follows_a_pass_systemd_runs_to_its_end(beta: Beta) -> None:
     for name, text in stubs.items():
         (beta.bin / name).write_text(text)
         (beta.bin / name).chmod(0o755)
+
+
+def test_the_view_follows_a_pass_systemd_runs_to_its_end(beta: Beta) -> None:
+    # v0.52.0: systemd made the wrapper's `$$` a `$`, so the pid file held "$" and the view said
+    # "FAILED: the pass ended without a result" while the pass went on.
+    _map_release(beta, MIG)
+    _user_manager(beta)
     master, slave = os.openpty()
     view = subprocess.Popen(
         ["bash", str(AGENT), "ship-held", "v0.2.0", "--no-map"],
@@ -4502,6 +4528,21 @@ def test_with_a_token_the_data_release_goes_first_and_the_post_links_it(beta: Be
     (post,) = _map_posts(beta)
     assert post.endswith(f"--data {url}")
     assert (beta.tmp / "data-release.log").read_text() == started  # started once
+
+
+def test_the_data_release_runs_in_a_unit_of_its_own(beta: Beta) -> None:
+    # 2026-12-29: started inside the pass's unit, it was killed when the pass ended.
+    env = _map_notes_release(beta)
+    (beta.state / "github").mkdir()
+    (beta.state / "github" / "data-release-token").write_text("github_pat_x\n")
+    _map_live(beta)
+    _user_manager(beta)
+    (beta.bin / "setsid").write_text("#!/bin/sh\nexit 1\n")
+    (beta.bin / "setsid").chmod(0o755)
+    beta.agent("run", **env)
+    dr = beta.state / "data-release"
+    started = _wait_for(beta.tmp / "data-release.log")
+    assert started == f"{MAP_BUILD} {dr / 'notes.md'} v0.2.0\n"
 
 
 def test_a_failed_data_release_is_reported_and_tried_again_a_day_later(beta: Beta) -> None:

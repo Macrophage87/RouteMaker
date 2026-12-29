@@ -17,7 +17,7 @@ export type Answer = (path: string, body: unknown) => unknown;
 
 export interface Page extends Screen {
   /** Every request made: its path (with the query) and its JSON body. */
-  asked: { path: string; body: any }[];
+  asked: { path: string; body: any; headers?: Record<string, string> }[];
   /** The map made (fakeMap.mjs). */
   map: any;
   /** The map has loaded: done as the page opens, unless opened with `mapLate`. */
@@ -64,7 +64,7 @@ export async function openApp({ hash = "", stored = {}, mode, mapLate = false, h
     const url = new URL(String(input?.url ?? input), "http://localhost/");
     const path = `${url.pathname}${url.search}`;
     const body = typeof init?.body === "string" ? JSON.parse(init.body) : null;
-    asked.push({ path, body });
+    asked.push({ path, body, headers: init?.headers });
     const got = await answer(path, body);
     if (got instanceof Response) return got;
     return got === null || got === undefined ? new Response("{}", { status: 503 }) : new Response(JSON.stringify(got), { status: 200, headers: { "Content-Type": "application/json" } });
