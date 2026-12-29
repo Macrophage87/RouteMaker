@@ -66,6 +66,10 @@ on_exit() {
 	[ "$rc" = 0 ] || printf '%s %s\n' "$build" "$(date +%s)" >"$dir/failed"
 }
 trap on_exit EXIT
+# Stopped from outside (the unit it runs in, a reboot): a failure like any other, so it is told.
+trap 'note "FAILED: stopped by a signal"; exit 143' TERM INT HUP
+# A run killed outright leaves its header file, which holds the token.
+rm -f "$dir"/hdr.??????
 # A spot fixed copy of a map (<build>-1, manage.py spot_fix_routers) is that map.
 served() { basename "$(readlink "$RM_DATA/tiles/standard/current" 2>/dev/null)" 2>/dev/null | sed 's/-[0-9]*$//'; }
 
