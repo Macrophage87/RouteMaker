@@ -172,9 +172,16 @@ class TestSearch:
         monkeypatch.setattr(hill_loop, "SHORT_COST", 0.0)
         assert len(best(20 * MILE)) == 1
 
-    def test_of_two_rides_alike_the_one_nearer_the_length_is_worth_more(self) -> None:
-        full, short = (hill_loop.Ride([], 32_000, 500, 0, short_m=m) for m in (0.0, 3000.0))
-        assert full.score - short.score == pytest.approx(3000 * hill_loop.SHORT_COST)
+    def test_a_ride_is_charged_for_the_length_it_leaves(self) -> None:
+        router = bike_loop.Router(routing.clock() + 30, Plain(), None)
+        for left in (3000.0, -500.0):
+            finder = hill_loop.Finder(router, START, 8000.0 + left, payload_of, [])
+            ride = finder.whole([at(0, 4000)])
+            assert ride.short_m == pytest.approx(max(left, 0.0), abs=50)
+            given_up = hill_loop.RETRACE_COST * ride.retrace_m
+            left_out = hill_loop.SHORT_COST * ride.short_m
+            assert ride.score == pytest.approx(ride.climb_m - given_up - left_out)
+            assert left < 0 or left_out > 50
 
     def test_no_climbs_and_a_router_that_answers_nothing_are_no_loops(self) -> None:
         assert find(Plain(), []) == []

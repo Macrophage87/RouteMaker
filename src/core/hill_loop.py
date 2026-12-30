@@ -308,6 +308,8 @@ def solve(
             stops = [HOME, *order, HOME]
             pairs = [(k, a, b) for k, (a, b) in enumerate(zip(stops, stops[1:], strict=False))]
             ridden = [key for key in keys_of(order) if key in known] if order else []
+            # The first climb must be worth the ride for itself, not to use up the length.
+            unused = SHORT_COST if order else 0.0
 
             def twice(key: Key, ridden=ridden) -> float:
                 """The charge for riding `key` over what the loop rides already."""
@@ -326,7 +328,7 @@ def solve(
                     m2, w2 = way[c, b]
                     m0, w0 = way[a, b] if a != b else (0.0, 0.0)
                     more = m1 + own_m + m2 - m0
-                    earns = w1 + own_w + w2 - w0 + SHORT_COST * more
+                    earns = w1 + own_w + w2 - w0 + unused * more
                     if metres + more > limit_m or earns <= 0:
                         continue
                     share = (1.0 + noise * (rng.random() - 0.5)) / max(more, 50.0)
@@ -599,7 +601,7 @@ class Finder:
     def paper_worth(self, order: Sequence[int]) -> float:
         keys = keys_of(order)
         worth = sum(self.paper.known[k].worth for k in keys)
-        short = max(0.0, AIM * self.target_m - self.paper_m(order))
+        short = max(0.0, self.target_m - self.paper_m(order))
         return worth - RETRACE_COST * self.paper.twice_m(keys) - SHORT_COST * short
 
     def whole(self, points: list[LonLat]) -> Ride | None:
@@ -642,7 +644,9 @@ class Finder:
             blind = best is not None and best.stress is not None and ride.stress is None
             if self.near(ride) and not blind and (best is None or ride.score > best.score):
                 best = ride
-            if (best is ride and ride.score >= KEEPS * worth) or self.router.low():
+            if (
+                best is ride and ride.score >= worth - (1 - KEEPS) * abs(worth)
+            ) or self.router.low():
                 break
             _cells, rode = cells_of(ride.line, self.paper.plane)
             left = [(missed(self.paper.known[k], rode, self.paper.plane), k) for k in keys]
