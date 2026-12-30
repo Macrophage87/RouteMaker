@@ -1477,6 +1477,56 @@ def test_the_control_without_buses_is_still_a_path():
         assert facility(road) is P
 
 
+# --- So are trucks, and cars a more specific tag lets in (the owner, 2026-12-30) ---------
+
+# The two found on the beta: US 219 Truck at Ridgway PA (OSM way 11881279) and US 60 in
+# Huntington WV (way 120493845), both shown as traffic-free paths.
+US_219_TRUCK = {
+    "highway": "trunk",
+    "expressway": "yes",
+    "hgv": "designated",
+    "lanes": "1",
+    "maxspeed": "20 mph",
+    "motor_vehicle": "no",
+    "oneway": "yes",
+}
+US_60 = {"highway": "primary", "access": "no", "motor_vehicle": "yes", "bicycle": "yes"}
+
+
+@pytest.mark.parametrize(
+    "road",
+    [
+        US_219_TRUCK,
+        US_60,
+        {"highway": "service", "motorcar": "no", "hgv": "yes"},
+        {"highway": "service", "motor_vehicle": "no", "goods": "yes"},
+        {"highway": "service", "motor_vehicle": "no", "coach": "designated"},
+        {"highway": "service", "motor_vehicle": "no", "taxi": "yes"},
+        {"highway": "unclassified", "vehicle": "no", "motor_vehicle": "yes", "bicycle": "yes"},
+        {"highway": "residential", "motor_vehicle": "no", "motorcar": "yes"},
+        {"highway": "service", "access": "no", "vehicle": "yes", "bicycle": "yes"},
+    ],
+)
+def test_a_road_a_more_specific_tag_keeps_traffic_on_is_not_a_path(road):
+    assert not closed_to_motor_traffic(road)
+    assert facility(road) is N
+
+
+@pytest.mark.parametrize(
+    "road",
+    [
+        {"highway": "tertiary", "motor_vehicle": "no", "hgv": "no"},
+        {"highway": "tertiary", "motor_vehicle": "no", "hgv": "delivery"},
+        # Authorized vehicles only, and a road whose most specific tag shuts cars out.
+        {"highway": "track", "access": "no", "motor_vehicle": "official", "bicycle": "yes"},
+        {"highway": "unclassified", "motor_vehicle": "yes", "motorcar": "no"},
+    ],
+)
+def test_a_road_no_tag_keeps_traffic_on_is_still_a_path(road):
+    assert closed_to_motor_traffic(road)
+    assert facility(road) is P
+
+
 def test_a_bus_road_keeps_its_lane_class():
     assert facility({**BUS_ROAD, "cycleway:both": "lane"}) is L
 

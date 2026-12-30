@@ -7322,7 +7322,8 @@ word. A folder with no file is a warning.
 ### After the Track B rebuild: bus roads (FOLLOWUP-BUS-ROADS)
 
 A road closed to motor vehicles but open to buses (`motor_vehicle=no` with `bus`
-or `psv` `yes`/`designated`; `routemaker.tags.open_to_buses`) is no longer
+or `psv` `yes`/`designated`; since v0.56.0 trucks, coaches and taxis too,
+`routemaker.tags.open_to_commercial_traffic`) is no longer
 car-free: the first rebuild with this change rates it by its class and speed
 instead of "closed to motor traffic: an off-road path" or the 444 cap's "motor
 traffic restricted (...), LTS 1 at most", and gives it facility `none` (or its lane
@@ -7349,9 +7350,9 @@ docker compose exec -T postgis psql -U routemaker -d routemaker -c "
    ORDER BY n.stress_tier DESC, n.osm_way_id"
 ```
 
-Expect a short list (tens of ways, not hundreds), every row a road OSM tags open
-to buses; open two or three on openstreetmap.org to confirm. A row that is not a
-bus road moved for another reason (an OSM edit since the last extract): check its
+Expect a short list, every row a road OSM tags open to buses (from v0.56.0 also to trucks,
+or to cars by a narrower tag than the one that closes it: about 100 more); open two or
+three on openstreetmap.org to confirm. A row that is none of these moved for another reason (an OSM edit since the last extract): check its
 history there. The ways also drop out of the car-free path
 count on the map (fewer `facility = 'path'` roads, outside the trail classes).
 
