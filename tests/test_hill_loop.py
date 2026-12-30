@@ -156,6 +156,26 @@ class TestSearch:
         assert hill_loop.solve(paper, 20 * MILE, 3, rng) == []
         assert hill_loop.solve(paper, 20 * MILE, 3, rng, [loop])
 
+    def test_a_loop_with_room_left_takes_a_climb_that_costs_a_little_more_than_it_earns(
+        self, monkeypatch
+    ) -> None:
+        # Two climbs a mile or so apart; the way on to the second has more turns than it earns.
+        paper = hill_loop.Paper(START, HILLS[:2])
+        for (a, b), metres in paper.straight.items():
+            turns = 25.0 if hill_loop.HOME not in (a, b) else 0.0
+            paper.known[a, b] = hill_loop.Stretch([], metres, 0.0, turns=turns)
+
+        def best(limit_m: float) -> set[int]:
+            return set(hill_loop.solve(paper, limit_m, 1, random.Random(1))[0])
+
+        assert best(20 * MILE) == {0, 1}
+        monkeypatch.setattr(hill_loop, "SHORT_COST", 0.0)
+        assert len(best(20 * MILE)) == 1
+
+    def test_of_two_rides_alike_the_one_nearer_the_length_is_worth_more(self) -> None:
+        full, short = (hill_loop.Ride([], 32_000, 500, 0, short_m=m) for m in (0.0, 3000.0))
+        assert full.score - short.score == pytest.approx(3000 * hill_loop.SHORT_COST)
+
     def test_no_climbs_and_a_router_that_answers_nothing_are_no_loops(self) -> None:
         assert find(Plain(), []) == []
 
