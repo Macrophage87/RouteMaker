@@ -37,7 +37,7 @@ or Docker's daemon settings. If a step seems to need any of those, **stop and as
 The memory budget is hard: every container has a cap (`compose.beta.yaml`): 11628 MiB = 11.36 GiB
 resident, of which 1280 MiB is room for the standard router's map file, which the kernel takes back when
 the host is short; without it 10604 MiB = 10.36 GiB at the startup peak, of about 11.3 GiB available to
-this stack (measured 2026-11-14; 9234 MiB on 2026-12-30). The ceiling is 11.4 GiB (the owner, 2026-12-30,
+this stack (measured 2026-11-14; about 9234 MiB on 2026-12-30, so not every cap can fill at once). The ceiling is 11.4 GiB (the owner, 2026-12-30,
 for the standard router at 2560M); the history is in
 `compose.beta.yaml`. A spike restarts a
 RouteMaker container rather than starving another site. Every RouteMaker container also has
@@ -116,7 +116,7 @@ What to expect on this server (the owner's check, 2026-10-04); a check below tha
 
 ```sh
 . "$HOME/routemaker-beta-state/vars.sh"
-free -m; ids=$("$RM_SRC/scripts/beta/beta-compose.sh" ps -q); [ -z "$ids" ] || docker stats --no-stream --format '{{.Name}} {{.MemUsage}}' $ids   # "available" plus the usage of this project's containers listed must be at least 11004 MiB: the 10604 MiB startup peak plus the checker's 0.39 GiB margin (the caps total 11628 MiB, 1280 of it room for the standard router's map file)
+free -m; ids=$("$RM_SRC/scripts/beta/beta-compose.sh" ps -q); [ -z "$ids" ] || docker stats --no-stream --format '{{.Name}} {{.MemUsage}}' $ids   # "available" plus the usage of this project's containers listed must be at least 11004 MiB: the 10604 MiB startup peak plus the checker's 0.39 GiB margin (the caps total 11628 MiB, 1280 of it room for the standard router's map file). On 2026-12-30 it was 9234 MiB, less than that: running routers stay up, but a deploy leaves a stopped Road Bike router stopped
 uname -m; docker info -f '{{.Architecture}}'   # both x86_64: the api image is built at home on x86_64; anything else is a stop
 df -h /data /                            # /data: at least 25 GB free (bundle 4 GB, installed copy 4 GB, backups)
 findmnt -no SOURCE,FSTYPE,OPTIONS /data  # a filesystem of its own; nofail in the options is expected (see "Reboot and a late /data")

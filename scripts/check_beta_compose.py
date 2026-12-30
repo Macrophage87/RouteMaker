@@ -131,11 +131,14 @@ ONE_SHOT = {"migrate"}
 # memory and two fixes?"), for the standard router at 2560M: its 1940 MiB map file no longer fitted
 # beside its own memory, and it planned nothing for 12 minutes. So: 11628 MiB = 11.355 GiB resident.
 # The added 1280M is for the map file's pages, clean ones the kernel takes back before it kills
-# anything, so the startup peak leaves them out (`map_room_bytes`): still 10604 MiB.
+# anything, so the startup peak leaves them out (`map_room_bytes`): still 10604 MiB. Nothing
+# holds that room for the map: if the router's own memory (951 MiB on 2026-12-30) grew into it, the
+# host could run out, and `oom_score_adj` then makes a RouteMaker process the likely one to go.
 HOST_AVAILABLE_GB = 11.3
 MAX_RESIDENT_GB = 11.4
 # The standard router's cap without that room.
 STANDARD_WITHOUT_MAP_ROOM_MB = 1280
+MAX_MAP_ROOM_MB = 1280  # the most the check may leave out
 # The startup peak (resident plus the largest one-shot) must leave the host at least this much.
 PEAK_MARGIN_GB = 0.39
 
@@ -167,7 +170,7 @@ MIN_OOM_SCORE_ADJ = 500
 # the container for. 300 MB per worker is three times that, and two workers at
 # 300 MB fit a 768 MB cap with the archive's working set beside them. Unchanged for the
 # smaller worker set of 2026-12-13 (our default, unmeasured): the standard router's 3 workers
-# need 900 MB of its 2560M, Road Bike's 2 need 600 MB of its 600M, and each has a cpu a worker.
+# need 900 MB of its 2560M less the map's 1280M, Road Bike's 2 need 600 MB of its 600M, and each has a cpu a worker.
 BETA_VALHALLA_PER_WORKER_MEMORY_MB = 300
 
 # Photon: JVM heap, plus direct buffers (which must be capped with
@@ -333,7 +336,8 @@ def map_room_bytes(services: dict) -> int:
     cap = limits(services.get("valhalla-standard", {})).get("memory")
     if cap is None:
         return 0
-    return max(0, parse_bytes(cap) - STANDARD_WITHOUT_MAP_ROOM_MB * 1024**2)
+    over = parse_bytes(cap) - STANDARD_WITHOUT_MAP_ROOM_MB * 1024**2
+    return min(max(0, over), MAX_MAP_ROOM_MB * 1024**2)
 
 
 def check_budget(services: dict) -> list[str]:
@@ -433,14 +437,20 @@ def check_runtime_settings(services: dict) -> list[str]:
 
 def check_valhalla(services: dict) -> list[str]:
     """The production check's own function, fed the beta's limits as `NNNM` strings
-    and with the per-worker figure swapped for the measured one."""
+    and with the per-worker figure swapped for the measured one. The standard router's map
+    room is not the workers' to use."""
+
+    def own(name: str, service: dict) -> int:
+        room = map_room_bytes(services) if name == "valhalla-standard" else 0
+        return parse_bytes(limits(service)["memory"]) - room
+
     translated = {
         name: {
             "command": service.get("command"),
             "deploy": {
                 "resources": {
                     "limits": {
-                        "memory": f"{mib(parse_bytes(limits(service)['memory'])):.0f}M",
+                        "memory": f"{mib(own(name, service)):.0f}M",
                         "cpus": str(limits(service).get("cpus", "1")),
                     }
                 }

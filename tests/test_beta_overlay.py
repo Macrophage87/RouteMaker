@@ -466,6 +466,7 @@ def test_only_the_standard_routers_map_room_is_left_out_of_the_startup_peak() ->
     assert room("valhalla-standard", 1280) == 0
     assert room("valhalla-standard", 1024) == 0
     assert room("valhalla-standard", 2560) == 1280
+    assert room("valhalla-standard", 4000) == 1280, "no more than that is left out"
     assert room("valhalla-ebike", 2560) == 0, "any other cap counts whole"
     assert beta.map_room_bytes({}) == 0
 
@@ -480,6 +481,16 @@ def test_only_the_standard_routers_map_room_is_left_out_of_the_startup_peak() ->
     # The same total either way; only the standard router's part is left out.
     assert not peak_refused("valhalla-standard", 4000)
     assert peak_refused("valhalla-ebike", 4000)
+
+
+@pytest.mark.parametrize(("workers", "ok"), [(4, True), (5, False)])
+def test_the_map_room_is_not_counted_for_the_standard_routers_workers(workers, ok) -> None:
+    def change(s: dict) -> None:
+        s["valhalla-standard"]["command"][-1] = str(workers)
+        s["valhalla-standard"]["deploy"]["resources"]["limits"].update(memory="2560M", cpus="8")
+
+    found = [p for p in problems_for(change) if f"{workers} workers" in p]
+    assert (found == []) is ok, found
 
 
 def test_the_one_shot_migrate_may_have_restart_no() -> None:

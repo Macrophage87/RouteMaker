@@ -85,15 +85,17 @@
 #   migrate (one-shot)  256M    0.5   exits before api starts, not counted as resident
 #
 #   resident total: 1024 + 2048 + 1300 + 2560 + 1024 + 2*640 + 3*320 + 600 + 768 + 64
-#   = 11628 MiB = 11.36 GiB, under the 11.4 GiB ceiling (the owner's choice 2026-12-30, card "Ship a
-#   0.55.1 patch today with more router memory and two fixes?"). The standard router's 1280M more is
-#   room for pages of its map file, which the kernel takes back when the host is short, so the
+#   = 11628 MiB = 11.36 GiB, under the 11.4 GiB ceiling (the owner's choice 2026-12-30, card "Ship
+#   a 0.55.1 patch today with more router memory and two fixes?"). The standard router's 1280M more
+#   is room for pages of its map file, which the kernel takes back when the host is short, so the
 #   startup peak's check leaves it out (scripts/check_beta_compose.py, map_room_bytes). Measured
-#   2026-12-30: 5083 MiB available plus the 4150 MiB of working memory this stack held = 9234 MiB, so
-#   the caps together are more than the host has if every one filled at once. Until then it was 10348 MiB = 10.11 GiB, under 10.15 GiB (the owner's
-#   choice 2026-12-23, card "Raise ceiling to 10.15 GiB", for the worker at 768M after the backup was
-#   OOM-killed at 512M), against about 11.3 GiB available to this stack (measured 2026-11-14: 7133 MiB
-#   available plus the 4478 MiB the stack held). The startup peak adds the largest one-shot
+#   2026-12-30: 5083 MiB available plus the 4150 MiB of working memory this stack held = about 9234
+#   MiB, so the caps together are more than the host has if every one filled at once. Nothing holds
+#   the 1280M for the map: the router's own memory could grow into it, and that can't be taken
+#   back. Until then it was 10348 MiB = 10.11 GiB, under 10.15 GiB (the owner's choice 2026-12-23,
+#   card "Raise ceiling to 10.15 GiB", for the worker at 768M after the backup was OOM-killed at
+#   512M), against about 11.3 GiB available to this stack (measured 2026-11-14: 7133 MiB available
+#   plus the 4478 MiB the stack held). The startup peak adds the largest one-shot
 #   (migrate, 256M): 10604 MiB = 10.36 GiB, which leaves about 0.94 GiB. It was 10092 MiB =
 #   9.86 GiB under 9.9 GiB from 2026-12-13 (the owner's card "Raise to 9.9 GiB", for the
 #   smaller worker set: the standard router at 3 workers, 3 cpus and 1280M, Road Bike's at 2
