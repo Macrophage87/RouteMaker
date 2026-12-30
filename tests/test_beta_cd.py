@@ -740,6 +740,8 @@ case "$*" in
     # STUB_KILL_AT_*: the whole process group is signalled, as systemd stops a unit's cgroup
     [ -n "${STUB_KILL_AT_MIGRATE:-}" ] && kill -"$STUB_KILL_AT_MIGRATE" 0 ;;
   *sync_upstreams*) exit "${STUB_SYNC_RC:-0}" ;;
+  # STUB_INDEX_RC: ensure_live_indexes fails
+  *ensure_live_indexes*) exit "${STUB_INDEX_RC:-0}" ;;
   # the smoke test's one tile, warmed before it on a tile-format release
   *"predraw_stress_tiles --tile"*) ;;
   *predraw_stress_tiles*) [ -n "${STUB_KILL_AT_PREDRAW:-}" ] && kill -"$STUB_KILL_AT_PREDRAW" 0
@@ -2193,6 +2195,21 @@ def test_a_failing_row_sync_is_a_warning_not_a_rollback(beta: Beta) -> None:
     assert "WARNING: sync_upstreams failed" in done.stdout
     _order(
         beta.calls(), "up -d api worker", "exec -T api ./manage.py sync_upstreams", "smoke --local"
+    )
+
+
+def test_the_live_maps_missing_indexes_are_built_once_the_release_is_live(beta: Beta) -> None:
+    beta.release("v0.2.0", {"src/core/a.py": "x = 2\n"})
+    done = beta.agent("run", STUB_HAS_IMAGES="1", STUB_RUNNING="postgis", STUB_INDEX_RC="1")
+    # A failure is a warning, never a rollback.
+    assert done.returncode == 0, done.stdout + done.stderr
+    assert "deployed: v0.2.0" in beta.status()
+    assert "WARNING: ensure_live_indexes failed" in done.stdout
+    _order(
+        beta.calls(),
+        "up -d api worker",
+        "smoke --local",
+        "run --rm --no-deps migrate ./manage.py ensure_live_indexes",
     )
 
 
