@@ -169,7 +169,7 @@ load_vars() {
 	docker_free_gib=${RM_CD_DOCKER_FREE_GIB:-3}
 	case "$docker_free_gib" in '' | *[!0-9]*) die "RM_CD_DOCKER_FREE_GIB must be a whole number of GiB" ;; esac
 	# Road Bike's routers start only where available memory plus what this project's running
-	# containers already hold reaches the startup peak (10604 MiB, every cap) plus the 0.39 GiB
+	# containers already hold reaches the startup peak (10604 MiB, every cap less the standard router's map room) plus the 0.39 GiB
 	# margin of check_beta_compose.py: 11004 MiB. It was 10748 MiB (a 10348 MiB peak) until the
 	# worker went to 768M (the owner's choice 2026-12-23, "Raise ceiling to 10.15 GiB"),
 	# 10172 MiB (a 9772 MiB peak) until the

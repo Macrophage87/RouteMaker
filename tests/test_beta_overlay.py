@@ -113,7 +113,7 @@ def test_the_only_published_port_is_the_apis_on_loopback(rendered: dict) -> None
 
 
 @needs_docker
-def test_the_resident_total_is_about_10_11_gib_and_the_peak_counts_the_one_shot() -> None:
+def test_the_resident_total_is_about_11_36_gib_and_the_peak_counts_the_one_shot() -> None:
     # With the two trail routers (the owner, 2026-10-20: "Both, raise limit to 7.1 GB") and the
     # worker at 512M for the pre-draw (2026-10-25, ceiling 7.35 GiB), and the api workers'
     # shared answer cache at 24M (audit S14; the owner, 2026-10-27, "about 16 MB"), and the
@@ -123,13 +123,16 @@ def test_the_resident_total_is_about_10_11_gib_and_the_peak_counts_the_one_shot(
     # 2026-11-14 (the owner, "Raise memory caps"; about 11.3 GiB measured available that day),
     # and the smaller worker set under a 9.9 GiB ceiling (the owner's choice 2026-12-13, "Raise
     # to 9.9 GiB"): the standard router 1280M, Road Bike's 600M, memcached 64M; and the worker
-    # at 768M under 10.15 GiB (the owner's choice 2026-12-23, "Raise ceiling to 10.15 GiB").
+    # at 768M under 10.15 GiB (the owner's choice 2026-12-23, "Raise ceiling to 10.15 GiB"), and
+    # the standard router at 2560M under 11.4 GiB (his choice 2026-12-30), whose 1280M more is for
+    # its map file's pages and left out of the startup peak.
     services = beta.render(offroad=True)["services"]
-    assert beta.resident_bytes(services) == 10348 * 1024**2  # compose.beta.yaml's header
+    assert beta.resident_bytes(services) == 11628 * 1024**2  # compose.beta.yaml's header
     assert (
-        beta.peak_bytes(services) == (10348 + 256) * 1024**2
+        beta.peak_bytes(services) == (11628 + 256) * 1024**2
     )  # plus migrate, the largest one-shot
-    assert round(10348 / 1024, 2) == 10.11 and round(11.3 - 10604 / 1024, 2) == 0.94
+    assert beta.map_room_bytes(services) == 1280 * 1024**2
+    assert round(11628 / 1024, 2) == 11.36 and round(11.3 - 10604 / 1024, 2) == 0.94
     assert beta.resident_bytes(services) / 1024**3 <= beta.MAX_RESIDENT_GB
     assert not any(
         "resident total" in p or "startup peak" in p for p in beta.check({"services": services})
@@ -152,7 +155,7 @@ def test_the_trail_routers_start_only_when_named_and_fit_the_budget_at_one_worke
     assert services["valhalla-paved"]["command"][-1] == "2"
     assert beta.parse_bytes(services["valhalla-paved"]["memswap_limit"]) == 600 * 1024**2
     assert services["valhalla-standard"]["command"][-1] == "3"
-    for v, mb in (("standard", 1280), ("no-trail", 640), ("ebike", 640), ("weekend", 1024)):
+    for v, mb in (("standard", 2560), ("no-trail", 640), ("ebike", 640), ("weekend", 1024)):
         assert beta.parse_bytes(services[f"valhalla-{v}"]["memswap_limit"]) == mb * 1024**2
     # One more trail-router worker would not fit its cap: the gate stops it.
     services["valhalla-mtb"]["command"][-1] = "2"
@@ -171,7 +174,7 @@ def test_the_smaller_worker_set_fits_the_per_worker_rule_and_the_ceiling() -> No
         return beta.parse_bytes(limit["memory"]) // 1024**2, limit["cpus"]
 
     assert services["valhalla-standard"]["command"][-1] == "3"
-    assert cap("valhalla-standard") == (1280, "3")
+    assert cap("valhalla-standard") == (2560, "3")  # 1280M until 2026-12-30
     assert services["valhalla-paved"]["command"][-1] == "2"
     assert cap("valhalla-paved") == (600, "2")
     assert services["memcached"]["command"][:3] == ["memcached", "-m", "48"]
@@ -179,7 +182,7 @@ def test_the_smaller_worker_set_fits_the_per_worker_rule_and_the_ceiling() -> No
     assert not beta.check_valhalla(
         {n: dict(s) for n, s in services.items() if n in ("valhalla-standard", "valhalla-paved")}
     )
-    assert beta.MAX_RESIDENT_GB == 10.15
+    assert beta.MAX_RESIDENT_GB == 11.4
 
 
 @needs_docker
@@ -435,7 +438,7 @@ def test_the_synthetic_good_stack_passes() -> None:
             "valhalla-ebike: 8 workers",
         ),
         (
-            lambda s: s["api"]["deploy"]["resources"]["limits"].update(memory="5G"),
+            lambda s: s["api"]["deploy"]["resources"]["limits"].update(memory="6G"),
             "exceeds the beta's",
         ),
     ],
@@ -452,6 +455,31 @@ LONG_RUNNING = sorted(beta.EXPECTED_SERVICES - beta.ONE_SHOT)
 def test_the_checker_refuses_restart_no_on_every_long_running_service(name: str) -> None:
     found = problems_for(lambda s: s[name].update(restart="no"))
     assert f"{name}: restart is 'no', not 'unless-stopped'" in " ".join(found), found
+
+
+def test_only_the_standard_routers_map_room_is_left_out_of_the_startup_peak() -> None:
+    def room(name: str, mb: int) -> int:
+        services = good()["services"]
+        services[name]["deploy"]["resources"]["limits"]["memory"] = f"{mb}M"
+        return beta.map_room_bytes(services) // 1024**2
+
+    assert room("valhalla-standard", 1280) == 0
+    assert room("valhalla-standard", 1024) == 0
+    assert room("valhalla-standard", 2560) == 1280
+    assert room("valhalla-ebike", 2560) == 0, "any other cap counts whole"
+    assert beta.map_room_bytes({}) == 0
+
+    def peak_refused(name: str, api_mb: int) -> bool:
+        def change(s: dict) -> None:
+            s["api"]["deploy"]["resources"]["limits"]["memory"] = f"{api_mb}M"
+            for svc in (s[name],):
+                svc["deploy"]["resources"]["limits"]["memory"] = "2560M"
+
+        return any("startup peak" in p for p in problems_for(change))
+
+    # The same total either way; only the standard router's part is left out.
+    assert not peak_refused("valhalla-standard", 4000)
+    assert peak_refused("valhalla-ebike", 4000)
 
 
 def test_the_one_shot_migrate_may_have_restart_no() -> None:
@@ -491,8 +519,10 @@ def test_the_memory_constants_are_the_reviewed_figures() -> None:
     # Measured 2026-11-14: 7133 MiB available plus the 4478 MiB the stack held.
     assert beta.HOST_AVAILABLE_GB == 11.3
     # The owner's choice 2026-12-23, "Raise ceiling to 10.15 GiB" (9.9 GiB from 2026-12-13), for
-    # the worker at 768M: 10348 MiB = 10.105 GiB resident.
-    assert beta.MAX_RESIDENT_GB == 10.15
+    # the worker at 768M; then 11.4 GiB, his choice 2026-12-30, for the standard router at 2560M:
+    # 11628 MiB = 11.355 GiB resident.
+    assert beta.MAX_RESIDENT_GB == 11.4
+    assert beta.STANDARD_WITHOUT_MAP_ROOM_MB == 1280
     assert beta.PEAK_MARGIN_GB == 0.39
     assert beta.PHOTON_OTHER_NATIVE_MB == 192
     assert beta.POSTGRES_MAX_SHARED_BUFFERS_FRACTION == 0.30
@@ -505,9 +535,9 @@ def _cap(service: dict, mb: int) -> None:
     service["memswap_limit"] = f"{mb}M"
 
 
-@pytest.mark.parametrize(("api_mb", "ok"), [(4717, True), (4718, False)])
-def test_the_resident_ceiling_is_exactly_10_15_gib(api_mb: int, ok: bool) -> None:
-    # good() is 7126 MiB resident with a 1450M api; 10393.6 MiB is 10.15 GiB exactly
+@pytest.mark.parametrize(("api_mb", "ok"), [(5997, True), (5998, False)])
+def test_the_resident_ceiling_is_exactly_11_4_gib(api_mb: int, ok: bool) -> None:
+    # good() is 7126 MiB resident with a 1450M api; 11673.6 MiB is 11.4 GiB exactly
     found = problems_for(lambda s: _cap(s["api"], api_mb))
     assert (not any("resident total" in p for p in found)) is ok, found
 
@@ -3325,9 +3355,9 @@ def test_the_certificate_paths_and_the_checkout_come_from_the_vars_file() -> Non
 
 
 def test_the_runbook_states_the_budget_in_both_units() -> None:
-    """Re-check 2 ops NIT-5: 10348 MiB is 10.11 GiB, and the two are written together."""
-    assert round(10348 / 1024, 2) == 10.11 and round(10604 / 1024, 2) == 10.36
-    assert "10348 MiB = 10.11 GiB" in RUNBOOK and "10604 MiB = 10.36 GiB" in RUNBOOK
+    """Re-check 2 ops NIT-5: 11628 MiB is 11.36 GiB, and the two are written together."""
+    assert round(11628 / 1024, 2) == 11.36 and round(10604 / 1024, 2) == 10.36
+    assert "11628 MiB = 11.36 GiB" in RUNBOOK and "10604 MiB = 10.36 GiB" in RUNBOOK
 
 
 @needs_sh

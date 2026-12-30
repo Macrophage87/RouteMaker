@@ -34,9 +34,11 @@ already exists (`/data` included: it holds other people's data).
 It does not touch the other sites, `nginx.conf`, the firewall, the system packages' configuration,
 or Docker's daemon settings. If a step seems to need any of those, **stop and ask the owner**.
 
-The memory budget is hard: every container has a cap (`compose.beta.yaml`): 10348 MiB = 10.11 GiB
-resident, 10604 MiB = 10.36 GiB at the startup peak, of about 11.3 GiB available to this stack (measured
-2026-11-14). The ceiling is 10.15 GiB (the owner, 2026-12-23, for the 768M worker); the history is in
+The memory budget is hard: every container has a cap (`compose.beta.yaml`): 11628 MiB = 11.36 GiB
+resident, of which 1280 MiB is room for the standard router's map file, which the kernel takes back when
+the host is short; without it 10604 MiB = 10.36 GiB at the startup peak, of about 11.3 GiB available to
+this stack (measured 2026-11-14; 9234 MiB on 2026-12-30). The ceiling is 11.4 GiB (the owner, 2026-12-30,
+for the standard router at 2560M); the history is in
 `compose.beta.yaml`. A spike restarts a
 RouteMaker container rather than starving another site. Every RouteMaker container also has
 `cpu_shares: 512` and `oom_score_adj: 500`: under CPU contention the other sites win, and a
@@ -114,7 +116,7 @@ What to expect on this server (the owner's check, 2026-10-04); a check below tha
 
 ```sh
 . "$HOME/routemaker-beta-state/vars.sh"
-free -m; ids=$("$RM_SRC/scripts/beta/beta-compose.sh" ps -q); [ -z "$ids" ] || docker stats --no-stream --format '{{.Name}} {{.MemUsage}}' $ids   # "available" plus the usage of this project's containers listed must be at least 11004 MiB: the 10604 MiB startup peak plus the checker's 0.39 GiB margin (the caps total 10348 MiB = 10.11 GiB resident)
+free -m; ids=$("$RM_SRC/scripts/beta/beta-compose.sh" ps -q); [ -z "$ids" ] || docker stats --no-stream --format '{{.Name}} {{.MemUsage}}' $ids   # "available" plus the usage of this project's containers listed must be at least 11004 MiB: the 10604 MiB startup peak plus the checker's 0.39 GiB margin (the caps total 11628 MiB, 1280 of it room for the standard router's map file)
 uname -m; docker info -f '{{.Architecture}}'   # both x86_64: the api image is built at home on x86_64; anything else is a stop
 df -h /data /                            # /data: at least 25 GB free (bundle 4 GB, installed copy 4 GB, backups)
 findmnt -no SOURCE,FSTYPE,OPTIONS /data  # a filesystem of its own; nofail in the options is expected (see "Reboot and a late /data")
@@ -406,7 +408,7 @@ from `.env` (the rendered config holds every secret), only the table and any pro
 prints a problem, stop and report it. It checks: no caddy or rebuild; a memory cap, CPU cap and
 `memswap_limit` on every container; `cpu_shares` below 1024 and `oom_score_adj` at least 500 on
 every container; only the api publishing a port and only on `127.0.0.1`; the resident total under
-10.15 GiB (the owner's choice 2026-12-23; the four trail routers always counted) and the startup peak (plus the largest one-shot) leaving 0.39 GiB of the 11.3 GiB available to this stack; at most
+11.4 GiB (the owner's choice 2026-12-30; the four trail routers always counted) and the startup peak (less the standard router's map room, plus the largest one-shot) leaving 0.39 GiB of the 11.3 GiB available to this stack; at most
 six gunicorn workers with one left free beside the routing, geocoding and tile pools; Photon's heap
 plus capped direct buffers inside its cap; the weekly rebuild paused; every long-running service
 restarting `unless-stopped` and Django debug off; and in `.env`, no `COMPOSE_PROFILES` or

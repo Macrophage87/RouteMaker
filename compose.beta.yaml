@@ -50,11 +50,15 @@
 #                                                          + ~190M metaspace, code cache, threads, GC
 #                                                          = ~1280M; the 0.74 GB index is mmapped page
 #                                                          cache, reclaimable
-#   valhalla-standard  1280M    3.0   0.42-0.56 GB         the busiest (every place-name lookup too):
+#   valhalla-standard  2560M    3.0   0.95 GB + map pages  the busiest (every place-name lookup too):
 #                                                          3 workers (our default, unmeasured;
 #                                                          2 until 2026-12-13). OOM-killed at 640M
 #                                                          on 2026-11-14 under heavy plans; 1024M
-#                                                          until 2026-12-13
+#                                                          until 2026-12-13, 1280M until 2026-12-30:
+#                                                          its tiles.tar had grown to 1940 MiB, and
+#                                                          with 951 MiB of its own memory it read the
+#                                                          map from disk over and over, and planned
+#                                                          nothing for 12 minutes (inferred)
 #   valhalla-weekend   1024M    2.0   0.42-0.56 GB         2 workers
 #   valhalla x2         640M    2.0   0.04-0.67 GB each    no-trail and ebike. Working set is the
 #                                                          mmapped tiles.tar (0.4-0.5 GB) plus 2
@@ -80,10 +84,15 @@
 #                                                          20 MiB resident full, 2026-10-27)
 #   migrate (one-shot)  256M    0.5   exits before api starts, not counted as resident
 #
-#   resident total: 1024 + 2048 + 1300 + 1280 + 1024 + 2*640 + 3*320 + 600 + 768 + 64
-#   = 10348 MiB = 10.11 GiB, under the 10.15 GiB ceiling (the owner's choice 2026-12-23, card
-#   "Raise ceiling to 10.15 GiB", for the worker at 768M after the backup was OOM-killed at
-#   512M), against about 11.3 GiB available to this stack (measured 2026-11-14: 7133 MiB
+#   resident total: 1024 + 2048 + 1300 + 2560 + 1024 + 2*640 + 3*320 + 600 + 768 + 64
+#   = 11628 MiB = 11.36 GiB, under the 11.4 GiB ceiling (the owner's choice 2026-12-30, card "Ship a
+#   0.55.1 patch today with more router memory and two fixes?"). The standard router's 1280M more is
+#   room for pages of its map file, which the kernel takes back when the host is short, so the
+#   startup peak's check leaves it out (scripts/check_beta_compose.py, map_room_bytes). Measured
+#   2026-12-30: 5083 MiB available plus the 4150 MiB of working memory this stack held = 9234 MiB, so
+#   the caps together are more than the host has if every one filled at once. Until then it was 10348 MiB = 10.11 GiB, under 10.15 GiB (the owner's
+#   choice 2026-12-23, card "Raise ceiling to 10.15 GiB", for the worker at 768M after the backup was
+#   OOM-killed at 512M), against about 11.3 GiB available to this stack (measured 2026-11-14: 7133 MiB
 #   available plus the 4478 MiB the stack held). The startup peak adds the largest one-shot
 #   (migrate, 256M): 10604 MiB = 10.36 GiB, which leaves about 0.94 GiB. It was 10092 MiB =
 #   9.86 GiB under 9.9 GiB from 2026-12-13 (the owner's card "Raise to 9.9 GiB", for the
@@ -395,8 +404,8 @@ services:
   # (which goes to the standard router) must not queue behind each other. The standard router
   # has three (our default, unmeasured; the owner's choice 2026-12-13, "Raise to 9.9 GiB"): it
   # takes the place-name lookups and most plans, and each api worker's router pool sends up to
-  # ROUTER_PARALLEL_CALLS (3) calls at once. 3 cpus and 1280M (our default, unmeasured):
-  # the 300 MB per worker rule (scripts/check_beta_compose.py) and room for its tiles.tar.
+  # ROUTER_PARALLEL_CALLS (3) calls at once. 3 cpus and 2560M (the owner's choice
+  # 2026-12-30): the 300 MB per worker rule (scripts/check_beta_compose.py) and room for its tiles.tar.
   valhalla-standard:
     <<: *beta-yield
     command: ["valhalla_service", "/conf/valhalla-standard.json", "3"]
@@ -421,10 +430,10 @@ services:
         target: /conf/lua
         read_only: true
         bind: { create_host_path: false }
-    memswap_limit: 1280M
+    memswap_limit: 2560M
     deploy:
       resources:
-        limits: { memory: 1280M, cpus: "3" }
+        limits: { memory: 2560M, cpus: "3" }
   valhalla-no-trail:
     <<: *beta-yield
     volumes:
