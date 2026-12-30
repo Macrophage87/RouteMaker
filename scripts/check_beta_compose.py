@@ -170,7 +170,8 @@ MIN_OOM_SCORE_ADJ = 500
 # the container for. 300 MB per worker is three times that, and two workers at
 # 300 MB fit a 768 MB cap with the archive's working set beside them. Unchanged for the
 # smaller worker set of 2026-12-13 (our default, unmeasured): the standard router's 3 workers
-# need 900 MB of its 2560M less the map's 1280M, Road Bike's 2 need 600 MB of its 600M, and each has a cpu a worker.
+# need 900 MB of its 2560M less the map's 1280M, Road Bike's 2 need 600 MB of its 600M, and each
+# has a cpu a worker.
 BETA_VALHALLA_PER_WORKER_MEMORY_MB = 300
 
 # Photon: JVM heap, plus direct buffers (which must be capped with
