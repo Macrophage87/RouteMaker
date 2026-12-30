@@ -1504,6 +1504,7 @@ US_60 = {"highway": "primary", "access": "no", "motor_vehicle": "yes", "bicycle"
         {"highway": "service", "motor_vehicle": "no", "taxi": "yes"},
         {"highway": "unclassified", "vehicle": "no", "motor_vehicle": "yes", "bicycle": "yes"},
         {"highway": "residential", "motor_vehicle": "no", "motorcar": "yes"},
+        {"highway": "service", "access": "no", "vehicle": "yes", "bicycle": "yes"},
     ],
 )
 def test_a_road_a_more_specific_tag_keeps_traffic_on_is_not_a_path(road):

@@ -7350,9 +7350,9 @@ docker compose exec -T postgis psql -U routemaker -d routemaker -c "
    ORDER BY n.stress_tier DESC, n.osm_way_id"
 ```
 
-Expect a short list (tens of ways, not hundreds), every row a road OSM tags open
-to buses; open two or three on openstreetmap.org to confirm. A row that is not a
-bus road moved for another reason (an OSM edit since the last extract): check its
+Expect a short list, every row a road OSM tags open to buses (from v0.56.0 also to trucks,
+or to cars by a narrower tag than the one that closes it: about 100 more); open two or
+three on openstreetmap.org to confirm. A row that is none of these moved for another reason (an OSM edit since the last extract): check its
 history there. The ways also drop out of the car-free path
 count on the map (fewer `facility = 'path'` roads, outside the trail classes).
 

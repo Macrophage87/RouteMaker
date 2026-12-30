@@ -297,16 +297,20 @@ def open_to_commercial_traffic(tags: Mapping[str, str]) -> bool:
     return any(_every_part_in(tags.get(key), BUS_OPEN_VALUES) for key in COMMERCIAL_KEYS)
 
 
-# `motorcar` or `motor_vehicle` values that let the public drive a road whose broader tag is
-# `no`. Not `official`: authorized vehicles only.
+# `motorcar`, `motor_vehicle` or `vehicle` values that let the public drive a road
+# whose broader tag is `no`. Not `official`: authorized vehicles only.
 CAR_OPEN_VALUES = frozenset({"yes", "designated", "permissive"})
 
 
 def open_to_cars(tags: Mapping[str, str]) -> bool:
-    """Whether a way's own tags open it to cars by name: `motorcar`, else `motor_vehicle`, the
-    more specific key winning. `access=no` + `motor_vehicle=yes` + `bicycle=yes` (US 60 in
-    Huntington WV) is an ordinary road that only its walkers and horses are kept off."""
-    return _every_part_in(tags.get("motorcar", tags.get("motor_vehicle")), CAR_OPEN_VALUES)
+    """Whether a way's own tags open it to cars by name: `motorcar`, else `motor_vehicle`,
+    else `vehicle`, the most specific key winning. `access=no` + `motor_vehicle=yes` +
+    `bicycle=yes` (US 60 in Huntington WV) is an ordinary road that only its walkers and
+    horses are kept off."""
+    for key in ("motorcar", "motor_vehicle", "vehicle"):
+        if key in tags:
+            return _every_part_in(tags[key], CAR_OPEN_VALUES)
+    return False
 
 
 # `oneway` values that make a way one-way. Exactly these: `oneway=no` is a
