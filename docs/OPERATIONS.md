@@ -7322,7 +7322,8 @@ word. A folder with no file is a warning.
 ### After the Track B rebuild: bus roads (FOLLOWUP-BUS-ROADS)
 
 A road closed to motor vehicles but open to buses (`motor_vehicle=no` with `bus`
-or `psv` `yes`/`designated`; `routemaker.tags.open_to_buses`) is no longer
+or `psv` `yes`/`designated`; since v0.56.0 trucks, coaches and taxis too,
+`routemaker.tags.open_to_commercial_traffic`) is no longer
 car-free: the first rebuild with this change rates it by its class and speed
 instead of "closed to motor traffic: an off-road path" or the 444 cap's "motor
 traffic restricted (...), LTS 1 at most", and gives it facility `none` (or its lane

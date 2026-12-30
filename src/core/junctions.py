@@ -841,12 +841,13 @@ def _of_road(arm: Arm, entry: dict) -> bool:
 
 
 def _car(edge: dict) -> bool:
-    """Whether motor traffic drives the edge: cars, or buses alone. A road closed
-    to cars but open to buses (`motor_vehicle=no` + `bus=yes`: Exchange Ave and
-    Fayette St in Baltimore, Neabsco Stream Dr) is still a road a rider crosses
-    (FOLLOWUP-BUS-ROADS; `routemaker.tags.open_to_buses`)."""
+    """Whether motor traffic drives the edge: cars, or buses, trucks or taxis alone. A road
+    closed to cars but open to buses (`motor_vehicle=no` + `bus=yes`: Exchange Ave and
+    Fayette St in Baltimore, Neabsco Stream Dr) or to trucks (US 219 Truck at Ridgway PA)
+    is still a road a rider crosses (FOLLOWUP-BUS-ROADS;
+    `routemaker.tags.open_to_commercial_traffic`)."""
     access = (edge.get("edge") or {}).get("access") or {}
-    return bool(access.get("car") or access.get("bus"))
+    return any(access.get(kind) for kind in ("car", "bus", "truck", "taxi"))
 
 
 def _angle(a: float, b: float) -> float:

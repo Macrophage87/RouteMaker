@@ -60,7 +60,8 @@ from .tags import (
     cycleway_sides,
     is_oneway,
     narrow_access_lists,
-    open_to_buses,
+    open_to_cars,
+    open_to_commercial_traffic,
 )
 
 
@@ -201,9 +202,9 @@ def trail_open_to_bicycle(tags: dict[str, str]) -> bool:
 
 def closed_to_motor_traffic(tags: dict[str, str]) -> bool:
     """A road whose tags close it to motor vehicles for good, and open it to bicycles.
-    Never one open to buses (`tags.open_to_buses`, FOLLOWUP-BUS-ROADS): they are
-    motor traffic."""
-    if open_to_buses(tags):
+    Never one a more specific tag keeps open to buses, trucks or taxis
+    (`tags.open_to_commercial_traffic`) or to cars (`tags.open_to_cars`)."""
+    if open_to_commercial_traffic(tags) or open_to_cars(tags):
         return False
     bicycle = tags.get("bicycle")
     explicitly_open = bicycle in BICYCLE_ALLOWED
@@ -225,8 +226,8 @@ def car_free_when(tags: dict[str, str]) -> frozenset[str]:
         return frozenset()
     if tags.get("bicycle") is not None and tags["bicycle"] not in BICYCLE_ALLOWED:
         return frozenset()
-    # Buses keep running through a closure to cars (FOLLOWUP-BUS-ROADS).
-    if open_to_buses(tags):
+    # Buses and trucks keep running through a closure to cars (FOLLOWUP-BUS-ROADS).
+    if open_to_commercial_traffic(tags):
         return frozenset()
     closed: frozenset[str] = frozenset()
     for key in MOTOR_KEYS:
