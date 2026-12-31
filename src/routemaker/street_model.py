@@ -106,8 +106,11 @@ def model() -> StreetModel:
 
 
 class Roads:
-    """Each named road's stretches: one with no count or speed of its own is read with the others
-    within about 8 miles, as the model learned to (`features.add_other_stretches`)."""
+    """Each named road's stretches, to read each with the others within about 8 miles, as the model
+    learned to (`features.add_other_stretches`)."""
+
+    # What `features.what_they_say` reads: a new area has a great many stretches to hold.
+    KEPT = ("aadt", "speed_mph", "through_lanes_each_way", "miles")
 
     def __init__(self, names: Collection[str]) -> None:
         self.model, self.names, self.near = model(), names, defaultdict(list)
@@ -117,8 +120,9 @@ class Roads:
         unit = self.features.from_map(group)
         # Quiet streets that are one of many alike have no name there: they are no road's stretch.
         if unit.get("name") in self.names:
-            unit["way"], unit["at"] = way_id, (group["lat"], group["lon"])
-            self.near[unit["name"], *self._cell(group)].append(unit)
+            kept = {k: unit[k] for k in self.KEPT if k in unit}
+            kept["way"], kept["at"] = way_id, (group["lat"], group["lon"])
+            self.near[unit["name"], *self._cell(group)].append(kept)
 
     def _cell(self, group: dict) -> tuple[int, int]:
         reach = self.features.NEXT

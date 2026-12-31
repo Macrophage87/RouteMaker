@@ -138,6 +138,23 @@ def test_a_piece_with_no_count_is_read_with_its_roads_other_stretches() -> None:
     assert levels["Oak Road"] > levels["Elm Road"] == levels["far away"]
 
 
+def test_how_sure_it_is_with_a_traffic_estimate_reads_the_other_stretches_too() -> None:
+    from dataclasses import replace
+
+    misses = []
+    for other in ("Oak Road", "Elm Road"):
+        piece = {"highway": "tertiary", "name": "Oak Road"}
+        tags = {1: piece, 2: {**BUSY, "highway": "tertiary", "name": other}}
+        got = {i: classify(t, urban=True) for i, t in tags.items()}
+        got[2] = replace(got[2], volume_aadt=24000)
+        got[1] = replace(got[1], tier=Stress.LTS1, half=False, estimate_miss=0.1)
+        ways = [way(1, piece), way(2, tags[2])]
+        traffic = {1: {"aadt": 3000, "low": 1000, "high": 9000}}
+        street_estimates.with_traffic(ways, got, tags, {1, 2}, {}, traffic)
+        misses.append(got[1].estimate_miss)
+    assert misses[0] > misses[1]
+
+
 def test_the_rural_floor_stands_over_the_models_level(monkeypatch) -> None:
     monkeypatch.setattr(street_model, "best_level", lambda chances: 1.0)
     tags = {"highway": "secondary", "maxspeed": "50 mph", "lanes": "2"}

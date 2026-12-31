@@ -83,10 +83,15 @@ def likely_misses(schema: str, streets: Mapping[int, tuple[str, float]]) -> dict
     model = street_model.model()
     asked = [way for way, (highway, _) in streets.items() if model.reads(highway)]
     names, near = _same_roads(schema, asked, model.features.NEXT)
-    classes = {names[way]: streets[way][0] for way in asked if way in names}
+    # The map's tables hold no road class: the highest asked about of a name stands for them all.
+    size = model.features.ROAD_CLASS
+    classes: dict[str, str] = {}
+    for way in sorted(asked, key=lambda way: size[streets[way][0].removesuffix("_link")]):
+        if way in names:
+            classes[names[way]] = streets[way][0]
     roads = street_model.Roads(set(classes))
     for way, name, row in _facts(schema, near):
-        if row["map_class"] == "road":
+        if row["map_class"] == "road" and name in classes:
             roads.add(way, _group(row, classes[name], name))
     out = {}
     for way, _, row in _facts(schema, dict.fromkeys(asked)):
