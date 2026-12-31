@@ -638,6 +638,8 @@ class TestRouteAnswer:
         one_day = closure(22, 23)
         assert wz.when_text(one_day, now, True) == "Closed tomorrow"
         assert wz.citation(one_day).endswith(", through Oct 22.")
+        # On the day itself (the owner, 2026-12-31: "it's only for one day").
+        assert wz.when_text(closure(21, 22), now, False) == "Closed today"
         later = closure(24, 31)
         assert wz.when_text(later, now, True) == "Closed from Oct 24 through Oct 30"
         assert wz.when_text(closure(1, 31), now, False) == "Closed through Oct 30"

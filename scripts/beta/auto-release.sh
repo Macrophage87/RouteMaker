@@ -170,7 +170,7 @@ load_vars() {
 	docker_free_gib=${RM_CD_DOCKER_FREE_GIB:-3}
 	case "$docker_free_gib" in '' | *[!0-9]*) die "RM_CD_DOCKER_FREE_GIB must be a whole number of GiB" ;; esac
 	# Road Bike's routers start only where available memory plus what this project's running
-	# containers already hold reaches the startup peak (10604 MiB, every cap) plus the 0.39 GiB
+	# containers already hold reaches the startup peak (10604 MiB, every cap less the standard router's map room) plus the 0.39 GiB
 	# margin of check_beta_compose.py: 11004 MiB. It was 10748 MiB (a 10348 MiB peak) until the
 	# worker went to 768M (the owner's choice 2026-12-23, "Raise ceiling to 10.15 GiB"),
 	# 10172 MiB (a 9772 MiB peak) until the
@@ -1032,6 +1032,13 @@ sync_rows() {
 		say "WARNING: sync_upstreams failed (see the run log); run it by hand: scripts/beta/beta-compose.sh exec -T api ./manage.py sync_upstreams"
 }
 
+# The indexes this release reads the live map by, on a map built before them (nothing to do on most
+# deploys). Built with the api serving, and never a reason to roll back: without one a search is slow.
+live_indexes() {
+	step "build the live map's missing indexes" bc run --rm --no-deps migrate ./manage.py ensure_live_indexes </dev/null ||
+		say "WARNING: ensure_live_indexes failed (see the run log); run it by hand: scripts/beta/beta-compose.sh run --rm --no-deps migrate ./manage.py ensure_live_indexes"
+}
+
 # The api image, with pip's network: a failure is tried again twice (a pip index or network blip),
 # a minute apart, before the deploy fails.
 build_api() { # src-dir short-sha
@@ -1249,6 +1256,7 @@ deploy() { # tag new-sha gate-file
 	# leaves a deployed release, not a half-done one.
 	commit_release "$tag" "$new" || { say "FAILED: recording $tag as deployed in $cd_dir"; return 1; }
 	say "step: $tag recorded as deployed"
+	live_indexes
 	if [ "$(kv predraw "$gate_file")" = 1 ]; then
 		# A tile FORMAT_VERSION changed (OWNER-DECISIONS 436): the cache is keyed on it, so the
 		# new tiles are drawn now (step 8). A pre-draw that fails or runs out of budget is a

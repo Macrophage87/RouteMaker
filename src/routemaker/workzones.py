@@ -1928,6 +1928,9 @@ def when_text(zone: Zone, now: datetime | None, future: bool, possible: bool = F
             if _local(start).date() == _local(last).date():
                 return f"{verb} {day_text(start, now)}"
             return f"{verb} from {date_text(start, now)} through {date_text(last, now)}"
+        if start is not None and _local(start).date() == _local(last).date() and not possible:
+            # A one-day event on its day: "Closed today", not "through" a date (2026-12-31).
+            return f"{verb} {day_text(start, now)}"
         return f"{verb} through {date_text(last, now)}"
     if start is not None and _local(start).date() == _local(end).date():
         return f"{verb} {day_text(start, now)} {clock_text(start)} to {clock_text(end)}"

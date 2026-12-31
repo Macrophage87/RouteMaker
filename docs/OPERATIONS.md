@@ -2032,6 +2032,21 @@ smaller, took 1.6 s), with the same `indisvalid` check before and after as above
 
 Mountain Bike's trails need none: they are read through `segment_ride_geom_idx`.
 
+**The crossing search's indexes.** "14th and U" finds each street's ways by the start of its name and
+then by place, through `offline_way_corner_idx` and `offline_barred_corner_idx`
+(`pipeline.schema.CORNER_INDEXES`); the rebuild makes them in staging with the rest. **On a live map
+from before them** the search reads every road for miles, runs out of its 600 ms on a large map and
+leaves the answer to the name search. To add them in place (the release agent does so after each
+deploy; run it by hand on the first release that has it, whose deploy the agent before it runs, and
+after a map built by older code is swapped in):
+
+    scripts/beta/beta-compose.sh run --rm --no-deps migrate ./manage.py ensure_live_indexes
+
+It builds `CONCURRENTLY`, so plans and searches read on; a map swap, a vacuum or another index build
+of the same table waits for it, so do not start it just before a swap. On a synthetic 3,698,102 ways
+it took 7.4 s and 69 MB, and 0.3 s and 3 MB for the barred roads; not timed on beta. A build that
+failed is dropped and made again by the next run, and it says "is there" when there is nothing to do.
+
 **The covered area.** `GET /api/coverage` answers the area routes may be
 planned in as a GeoJSON polygon feature - `settings.COVERAGE_BBOX` with the joined areas'
 outlines, and each later area's box: what the route endpoint's validator enforces - with an hour's `Cache-Control`, limited
@@ -7943,7 +7958,7 @@ is more useful", then "Should we expand further than just those 3 agencies? ther
   3, ended 0; not placed 1; failed baltco (HTTPError), laurel (HTTPError)".
 - **Posting to Discord** (v0.34.0, `core/closure_feed.py`; the owner, 2026-12-03: "When a
   trail is automatically marked closed or open have it post in closure-feed on routemaker"): each
-  closure the agent enters posts "Closed" (its reason, days, the agency's notice and the spot on
+  closure the agent enters posts "Closed" (its reason, days, one day as its date alone, the agency's notice and the spot on
   the map) to the owner's #closure-feed, and each it ends because the page no longer lists it
   posts "Reopened", a page's changes of one run in one message. Moving one on a day, a person's
   closures, the end of a duplicate row and a dated closure reaching its own last day post
@@ -7962,17 +7977,28 @@ is more useful", then "Should we expand further than just those 3 agencies? ther
 - **Notices forwarded to Discord** (v0.56.0, `core/closure_discord.py`; the owner, 2026-12-31:
   "make it so the closure check will also check the closure notifications on Discord and add those
   forwarded into the map"): the agent reads the same channel each hour as one more page (`discord`
-  in the run line). It takes only the server owner's messages, forwarded or written there, and posts
-  of an announcement channel it follows: anyone can join the server, and a closure moves routes. A
-  notice needs one named way and two places on it (or one bridge or tunnel), as on any page; Claude
-  also names its county, which the search needs. A closure ends when its message is deleted, a newer
-  one says it is open, or its last day passes; with no last day, `UNDATED_DAYS` (14, our default) after it
-  was posted. One an agency's page closes, or closed since, along the same line is left to that
-  page. It links the notice's own web address where it has one. A picture without words is not
-  read. At most the newest `KEEP_MAX` (50) notices of the last `KEEP_DAYS` (180) are read, our
-  defaults; at 50, deleting a notice or saying the way is open ends nothing: its closure
-  runs out by itself. "failed discord (ValueError)" in the run line: the bot lacks Read Message History there, or the Message Content
-  intent.
+  in the run line). It takes only the server owner's messages, forwarded or written there, and
+  posts of an announcement channel it follows: anyone can join the server, and a closure moves
+  routes. A notice needs one named way and two places on it, or one street, park or landmark at or
+  near which it is blocked ("tree down on the W&OD near Hunter Mill Road"): that is drawn 75 m
+  either way (`osm_place.near`; our default, unmeasured). Riders' own words count where they say
+  people on bicycles can't get through, not glass or potholes. Claude also names the county, which
+  the search needs. The page a notice links to is read too (the owner, 2026-12-31: "It would also
+  likely include agency pages as well"): up to 3 links a notice, 10 in all (our defaults), once a
+  day each, opened by Anthropic's web fetch, so the worker needs no new host; each counts toward
+  the day's asks. A PDF is not read. Past 10 links, or 20,000 characters of a page, a closure is
+  ended early only where its own link is in no notice any more. A page that stops opening keeps its
+  last words for 3 days. "links not opened: HOST (WHY)" in the run line names those that failed (a
+  login, a site that bars it); the notice's own words still count. A closure ends when its message
+  is deleted, a newer one says it is open, or its last day passes; with no last day, `UNDATED_DAYS`
+  (14, our default) after it was posted, or through the next day (`BRIEF_DAYS`) for a downed tree,
+  ice, high water and the like (the owner, 2026-11-28: "downed trees usually last about a day").
+  One an agency's page closes, or closed since, along the same line is left to that page. It links
+  the notice's own web address where it has one. A picture without words is not read. At most the
+  newest `KEEP_MAX` (50) notices of the last `KEEP_DAYS` (180) are read, our defaults; at 50,
+  deleting a notice or saying the way is open ends nothing: its closure runs out by itself. "failed
+  discord (ValueError)" in the run line: the bot lacks Read Message History there, or the Message
+  Content intent.
 - **Brake and alert** (the owner, 2026-12-02: a daily cap with an alert, no tap): at most
   `NEW_PER_PAGE` (5) new closures from one page at a read and `NEW_PER_DAY` (12) a day; the
   rest wait for a later run. Every run fails after saving ("held N new closures") for
