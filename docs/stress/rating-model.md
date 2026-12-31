@@ -67,15 +67,16 @@ first part of the queue:
 | By the model, as the nightly job runs it | 90% | 95% |
 
 Both steps give the model what the road's other stretches nearby say (its count, speed and lanes), which matters most for
-a new piece with no count of its own. On 25,000 rated, named streets of the live map in the hidden squares, as the build
-gives them:
+a new piece with no count of its own. The state's traffic figures come later in a build, so they change only the
+expected miss. On 25,000 rated, named streets of the live map in the hidden squares, as the build
+gives them when it sets a level (third version of the model):
 
 | | Within half a level | A level or more too calm |
 | --- | --- | --- |
-| All, without the other stretches | 97.9% | 1.3% |
-| All, with them | 98.4% | 0.7% |
-| 7,063 with no count, without | 97.3% | 1.8% |
-| 7,063 with no count, with them | 98.2% | 0.8% |
+| All, without the other stretches | 97.8% | 1.4% |
+| All, with them | 98.4% | 0.8% |
+| 7,063 with no count, without | 96.9% | 2.5% |
+| 7,063 with no count, with them | 98.1% | 1.1% |
 
 The model learned streets only, so a path, sidewalk, service road or bike lane drawn apart from its road is not
 estimated. Both images carry the model and read it in plain Python (`routemaker.street_model`), about 1.5 ms a street, so

@@ -110,7 +110,7 @@ class Roads:
     learned to (`features.add_other_stretches`)."""
 
     # What `features.what_they_say` reads: a new area has a great many stretches to hold.
-    KEPT = ("aadt", "speed_mph", "through_lanes_each_way", "miles")
+    KEPT = ("aadt", "traffic_estimate", "speed_mph", "through_lanes_each_way", "miles")
 
     def __init__(self, names: Collection[str]) -> None:
         self.model, self.names, self.near = model(), names, defaultdict(list)

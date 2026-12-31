@@ -108,51 +108,63 @@ def test_a_way_whose_nodes_have_no_place_is_passed_over() -> None:
     assert street_estimates.apply([nowhere], got, {}, {1}, {}) == 0
 
 
-def test_a_traffic_estimate_changes_how_sure_the_model_is_and_never_the_level() -> None:
+def test_a_traffic_estimate_changes_how_sure_the_model_is_and_never_the_level(monkeypatch) -> None:
     got = {1: classify(BUSY, urban=True)}
     estimate(got, BUSY)
     before = got[1]
+    # A model sure of Avoid for a street with an estimate, whatever the trained one would say.
+    monkeypatch.setattr(
+        street_model.model(),
+        "chances",
+        lambda group, others=None: [0.0] * 8 + [float("count_estimate" in group)],
+        raising=False,
+    )
     traffic = {1: {"aadt": 24000, "low": 18000, "high": 30000}, 2: {"aadt": 5}}
     street_estimates.with_traffic([way(1, BUSY), way(2, BUSY)], got, {}, {1}, {}, traffic)
     assert (got[1].tier, got[1].half) == (before.tier, before.half)
-    assert got[1].estimate_miss != before.estimate_miss
+    assert got[1].estimate_miss == 5 - (int(before.tier) + 0.5 * before.half)
     assert 2 not in got
 
 
-def test_a_piece_with_no_count_is_read_with_its_roads_other_stretches() -> None:
+@pytest.fixture
+def read_with(monkeypatch):
+    """What the model is told of each street's other stretches, whatever it makes of them: its
+    answers move with each training."""
+    told, features = [], street_model.model().features
+    street = features.street
+    monkeypatch.setattr(
+        features, "street", lambda unit: told.append(unit.get("other_stretches")) or street(unit)
+    )
+    return told
+
+
+BUSY_SAYS = {"aadt": 24000, "speed_mph": 45, "lanes": 2}
+
+
+@pytest.mark.parametrize("again", [False, True], ids=["level", "with a traffic estimate"])
+def test_a_piece_with_no_count_is_read_with_its_roads_other_stretches(read_with, again) -> None:
     """A short new piece of a busy road says little itself. Another road's count is not its."""
     from dataclasses import replace
 
     piece = {"highway": "tertiary", "name": "Oak Road"}
-    miles = [(-77.0, 39.01), (-77.0, 39.03)]
-    levels = {}
-    for other in ("Oak Road", "Elm Road", "far away"):
-        name = "Oak Road" if other == "far away" else other
-        line = [(-77.0, 39.4), (-77.0, 39.42)] if other == "far away" else miles
+    for name, north, says in (
+        ("Oak Road", 39.01, BUSY_SAYS),
+        ("Elm Road", 39.01, None),
+        ("Oak Road", 39.4, None),  # too far away
+    ):
         tags = {1: piece, 2: {**BUSY, "highway": "tertiary", "name": name}}
+        line = [(-77.0, north), (-77.0, north + 0.02)]
         ways = [way(1, piece), SimpleNamespace(osm_id=2, tags=tags[2], coordinates=line)]
         got = {i: classify(t, urban=True) for i, t in tags.items()}
-        got[2] = replace(got[2], volume_aadt=24000)
-        street_estimates.apply(ways, got, tags, {1, 2}, {}, {2})
-        levels[other] = int(got[1].tier) + 0.5 * got[1].half
-    assert levels["Oak Road"] > levels["Elm Road"] == levels["far away"]
-
-
-def test_how_sure_it_is_with_a_traffic_estimate_reads_the_other_stretches_too() -> None:
-    from dataclasses import replace
-
-    misses = []
-    for other in ("Oak Road", "Elm Road"):
-        piece = {"highway": "tertiary", "name": "Oak Road"}
-        tags = {1: piece, 2: {**BUSY, "highway": "tertiary", "name": other}}
-        got = {i: classify(t, urban=True) for i, t in tags.items()}
-        got[2] = replace(got[2], volume_aadt=24000)
-        got[1] = replace(got[1], tier=Stress.LTS1, half=False, estimate_miss=0.1)
-        ways = [way(1, piece), way(2, tags[2])]
-        traffic = {1: {"aadt": 3000, "low": 1000, "high": 9000}}
-        street_estimates.with_traffic(ways, got, tags, {1, 2}, {}, traffic)
-        misses.append(got[1].estimate_miss)
-    assert misses[0] > misses[1]
+        read_with.clear()
+        if again:  # the busy stretch has the state's figure alone
+            got[1] = replace(got[1], estimate_miss=0.1)
+            traffic = {1: {"aadt": 3000}, 2: {"aadt": 24000, "source": "hpms"}}
+            street_estimates.with_traffic(ways, got, tags, {1, 2}, {}, traffic)
+        else:
+            got[2] = replace(got[2], volume_aadt=24000)
+            street_estimates.apply(ways, got, tags, {1, 2}, {}, {2})
+        assert read_with == [says]
 
 
 def test_the_rural_floor_stands_over_the_models_level(monkeypatch) -> None:
