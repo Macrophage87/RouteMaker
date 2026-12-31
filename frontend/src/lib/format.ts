@@ -12,7 +12,7 @@
  * Ride's voice says metres and kilometres. `both` is the one place the order is chosen.
  */
 
-import { locale, t } from "./i18n.ts";
+import { locale, t, tEs } from "./i18n.ts";
 import { metricFirst } from "./units.ts";
 
 const DASH = "–";
@@ -179,9 +179,9 @@ export function formatMileRange(fromM: number, toM: number): string {
     const length = toM - fromM;
     const feet = length * FEET_PER_METRE;
     const ft = feet >= 100 ? Math.round(feet / 10) * 10 : Math.round(feet);
-    return `${both(`${mi(fromM)} mi`, `${km(fromM)} km`)}, for ${both(`${ft} ft`, `${Math.round(length)} m`)}`;
+    return tEs("{at}, for {length}", { at: both(`${mi(fromM)} mi`, `${km(fromM)} km`), length: both(`${ft} ft`, `${Math.round(length)} m`) });
   }
-  return both(`${mi(fromM)} to ${mi(toM)} mi`, `${km(fromM)} to ${km(toM)} km`);
+  return both(tEs("{from} to {to} mi", { from: mi(fromM), to: mi(toM) }), tEs("{from} to {to} km", { from: km(fromM), to: km(toM) }));
 }
 
 /** "55 to 1,543 pounds (25 to 700 kg)": a weight range, pounds first. */
@@ -455,7 +455,8 @@ export function formatSpeedOneUnit(mph: number): string {
 /** A range of speeds from mph: "6 to 8 mph (10 to 13 km/h)", said as a range by a screen reader (not "6 minus 8"), miles first (the Mass Ride map's 6 to 8 mph, OWNER-DECISIONS 326). */
 export function formatSpeedRange(lowMph: number, highMph: number): string {
   if (!usable(lowMph) || !usable(highMph)) return DASH;
-  return both(`${Math.round(lowMph)} to ${Math.round(highMph)} mph`, `${Math.round(lowMph * KMH_PER_MPH)} to ${Math.round(highMph * KMH_PER_MPH)} km/h`);
+  const range = (perMph: number) => tEs("{from} to {to}", { from: Math.round(lowMph * perMph), to: Math.round(highMph * perMph) });
+  return both(`${range(1)} mph`, `${range(KMH_PER_MPH)} km/h`);
 }
 
 /** A whole number of seconds, for "trying again in ...": "1 second", "5 seconds". */
