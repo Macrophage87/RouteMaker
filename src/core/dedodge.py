@@ -357,8 +357,10 @@ def avoided_m(dodge: refine.Analysis, direct: refine.Analysis) -> float:
     """The higher-stress metres the dodge avoids: what the direct route has more of
     at the top figure (LTS 4, Avoid, red junction cost) plus at the second (LTS 3,
     orange junction cost). Never negative: a main road calmer than the side streets
-    is avoided nothing."""
-    return max(0.0, direct.top_m - dodge.top_m) + max(0.0, direct.second_m - dodge.second_m)
+    is avoided nothing. Metres, so LTS 4.5 and Avoid count once here, not at their weight in
+    the ranking (`Analysis.top_extra_m`)."""
+    direct_top, dodge_top = (r.top_m - r.top_extra_m for r in (direct, dodge))
+    return max(0.0, direct_top - dodge_top) + max(0.0, direct.second_m - dodge.second_m)
 
 
 def tie_rule() -> bool:

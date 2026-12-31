@@ -7909,6 +7909,7 @@ def _sidewalks_as_avoid(read):
         read,
         lts4_m=read.lts4_m + lts4,
         avoid_m=read.avoid_m + avoid,
+        sidewalk_avoid_m=read.sidewalk_avoid_m + avoid,
         **{name: max(0.0, getattr(read, name) - cut) for name, cut in less.items()},
     )
 
@@ -8260,6 +8261,11 @@ def _guard_verdict(shorter, longer, ctx, offroad: bool = False) -> str | None:
     a shorter route whose descent costs more than the metres it saves stays out."""
     from . import dirtseek, refine
 
+    # Before any credit changes a length: the detour limit reads real metres.
+    ctx = refine.lts45_held(ctx, shorter, longer)
+    first = refine.lts45_answers_to(longer, shorter, ctx)
+    if first is not None and (why := _guard_verdict(first, longer, ctx, offroad)):
+        return why
     # The runs are read before the sidewalks are moved: the pieces are the same either way.
     runs = (_run_parts_m(longer, ctx), _run_parts_m(shorter, ctx))
     run_m = sum(runs[1]) - sum(runs[0])
@@ -8302,8 +8308,14 @@ def _guard_verdict(shorter, longer, ctx, offroad: bool = False) -> str | None:
     base = refine.worth_ratio(ctx)
     run_len_m = run_m * ratio
     netted = False
+    # The worth rule at the guard's ratio: the calm rate that gives it (`refine.worth_ratio`).
+    # What is a price of its own (LTS 4.5's extra) counts once under it, not `ratio` times.
+    weighed = ctx
+    if ratio != base:
+        rate = (ratio - 1.0) / (refine.WORTH_DEFAULT - 1.0) * presets.CALM_RATE_MAX
+        weighed = dataclasses.replace(ctx, rate=rate)
     if run_m > 0.0 and refine.red_count(shorter) <= refine.red_count(longer):
-        by_metre_m = refine.stress_saved_m(shorter, longer, ctx)
+        by_metre_m = refine.stress_saved_m(shorter, longer, weighed)
         if by_metre_m < 0.0:
             junction_m = _guard_junction_m(shorter) - _guard_junction_m(longer)
             lost_m = ratio * by_metre_m - (ratio - base) * junction_m
@@ -8318,11 +8330,7 @@ def _guard_verdict(shorter, longer, ctx, offroad: bool = False) -> str | None:
         )
         # Nothing after this raises `longer` back to `shorter`'s length.
         floor_m = min(floor_m + max(0.0, run_len_m), longer.length_m)
-    # The worth rule at the guard's ratio: the calm rate that gives it (`refine.worth_ratio`).
-    weighed = ctx
     if ratio != base:
-        rate = (ratio - 1.0) / (refine.WORTH_DEFAULT - 1.0) * presets.CALM_RATE_MAX
-        weighed = dataclasses.replace(ctx, rate=rate)
         # The guard's ratio scales stress metres only. A red junction (and an Avoid-rated
         # one) has a price of its own, which counts once, at the worth rule's own ratio:
         # what the guard's ratio would add to it goes back on `longer`'s length (and comes
@@ -8720,6 +8728,7 @@ def _worth_first(
             if current is None:
                 figures["verdict"] = "shortest"
                 best, current = option, got
+                refine.hold_lts45(ctx, got)
             elif refine.charged_m(got, ctx) >= refine.charged_m(current, ctx):
                 why = _guard_verdict(current, got, ctx, offroad)
                 figures["verdict"] = why or "kept"
@@ -13114,6 +13123,7 @@ def _plan(
                 no_trail=variant == Variant.NO_TRAIL.value,
                 quiet_cost_s=refine_context.quiet_cost,
                 junction_weight=refine.intersection_weight(stress_dial),
+                lts45_extra=not exposure.lts4_as_avoid,
             ),
             events,
             None if mass_ride else _calm_pieces(leg_runs, pieces, classes),

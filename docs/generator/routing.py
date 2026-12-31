@@ -369,7 +369,11 @@ about 13 to 16.</p>
 more, up to the top of the range {c("rm_presets")}. A half step (LTS 2.5, 3.5) costs halfway between its two levels.</li>
 <li><strong>LTS 1 and 2</strong> cost 1 calm mile a mile, with a tiny tiebreak toward the calmer one on every ride
 type; Trailmaxxing and Calm lean further toward LTS 1.</li>
-<li><strong>Avoid.</strong> Each entry onto an Avoid road costs about 2.5 calm miles [4 km] on top of its miles.</li>
+<li><strong>Avoid</strong> costs at least as much a mile as LTS 4.5, plus about 2.5 calm miles [4 km] each time you
+enter one.</li>
+<li><strong>LTS 4.5</strong> costs about 5.7 calm miles a mile more than LTS 4 on most rides, with no entry charge
+(owner's choice). Below 100 on the slider, that extra adds at most a quarter to a route, or 1 mi [1.6 km] on a short
+one (our defaults, unmeasured).</li>
 <li><strong>The slider's two halves.</strong> From 0 to 80 the slider sets Valhalla's <code>use_roads</code> {c("valhalla")},
 from 1 at 0 down to 0.10 at 70 and 0 at 80. Past 80, RouteMaker's calm search accepts real extra distance for each
 mile of LTS 3 it avoids: 0.6 mi at 85, 1.8 at 90, 4.4 at 95 and 10 at 100 (our defaults, unmeasured).</li>

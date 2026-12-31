@@ -269,6 +269,22 @@ AVOID_ENTRY_PENALTY_S = 1800
 # graph, so the list needs no rebuild (`core.avoid_junctions`; restated as
 # `routemaker.avoid_junctions.AVOID_JUNCTION_PENALTY_S`, held equal by its tests).
 AVOID_JUNCTION_PENALTY_S = AVOID_ENTRY_PENALTY_S
+# LTS 4.5's price over LTS 4's, and what Avoid pays with it (the owner, 2026-12-31: "some
+# intermediate, like 20 or so, with the penalty only on avoid. Right now, if there's a 4 and a
+# 4.5 road, it will just pick the shorter one."). No entry charge on 4.5: Avoid alone has one.
+#
+# Below the top of the slider each metre ridden of either costs this many metres of quiet riding
+# more, on every ride type at every position: on Everyday 14.34 + 5.66 = 20 for 4.5. The router
+# prices all three levels alike by the metre, so it is added at plan time on whole routes
+# (`refine.busy_extra_m`), and Avoid pays it too so it is never cheaper than 4.5. Not on Novice
+# and Nervous, which price 4 and up as Avoid already (`Exposure.lts4_as_avoid`).
+LTS45_EXTRA_QUIET_M = 5.66
+# At the top of the slider, where the stress order ranks: a metre of 4.5 or Avoid counts as this
+# many of LTS 4 in the top figure (`refine.Analysis.top_m`; 20 / 14.34, the same step), and the
+# worth rule weighs a metre of 4.5 at this many of LTS 3 (LTS 4 is 2 and Avoid 3), so that it
+# reads 1 + 5 x 2.86 = 15.3 where LTS 4 reads 11 and Avoid 16.
+LTS45_TOP_WEIGHT = 1.4
+LTS45_WORTH_WEIGHT = 2.86
 
 # Valhalla's own default, and well below the 1.0 at which the surface exclusion
 # arms, so surface is a cost multiplier rather than a gate on all three.
