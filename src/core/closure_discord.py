@@ -26,6 +26,7 @@ import re
 import time
 import urllib.error
 from datetime import datetime, timedelta
+from urllib.parse import urlsplit
 
 from . import closure_feed
 from . import reviewed_closures as rc
@@ -40,9 +41,13 @@ KEEP_DAYS = 180
 KEEP_MAX = 50
 PAGE = 100  # Discord's limit on one read
 PAGES_MAX = 10
-# The newest links opened, once a day each, and how much of each page is kept.
-LINKS_MAX = 5
-LINK_CHARS_MAX = 10_000
+# The pages linked to: how many of one notice's and of all, how much of each is kept, how many
+# failed opens a day, and the days of them after which its old words are dropped.
+LINKS_PER_NOTICE = 3
+LINKS_MAX = 10
+LINK_CHARS_MAX = 20_000
+LINK_TRIES = 3
+LINK_GONE_DAYS = 3
 TRIES = 3
 WAIT_MAX_S = 5.0
 LINKED = "[linked page"
@@ -170,20 +175,42 @@ def read(state: dict, now: datetime) -> tuple[str, dict]:
 
 
 def links(text: str) -> list[str]:
-    """The web addresses in the notices, newest first, leaving out Discord's own."""
-    found = (u.rstrip(".,;:!?)]}*_'\"") for u in re.findall(r"https?://[^\s<>]+", text))
-    return [u for u in dict.fromkeys(found) if notice_link(u, text)][:LINKS_MAX]
+    """The web addresses in the notices, newest first, at most `LINKS_PER_NOTICE` of each: not
+    Discord's, our own site's, one to unsubscribe, or one in a post that a notice answers."""
+    ours = urlsplit(closure_feed._site()).hostname
+    out: dict[str, None] = {}
+    for one in re.split(
+        r"(?m)^(?=\[posted )", re.sub(r"(?s)\n\[in answer to:.*?(?=\n\n\[posted |\Z)", "", text)
+    ):
+        mine = []
+        for url in re.findall(r"https?://[^\s<>()\[\]\"]+", one):
+            url = url.rstrip(".,;:!?}*_'")
+            try:
+                host = urlsplit(url).hostname
+            except ValueError:
+                continue
+            if host and host != ours and "unsubscribe" not in url.lower() and notice_link(url, one):
+                mine.append(url)
+        out.update(dict.fromkeys(list(dict.fromkeys(mine))[:LINKS_PER_NOTICE]))
+    return list(out)
 
 
-def with_pages(text: str, opened: dict) -> str:
+def with_pages(text: str, pages: dict) -> str:
     """The notices, then the words of each page they link to that was opened."""
-    pages = [(u, (opened.get(u) or {}).get("text")) for u in links(text)]
-    return text + "".join(f"\n\n{LINKED} {u}]\n{words}" for u, words in pages if words)
+    return text + "".join(
+        f"\n\n{LINKED} {url}]\n{page['text']}" for url, page in pages.items() if page.get("text")
+    )
 
 
 def notices_of(text: str) -> str:
     """The notices alone, as before `with_pages`."""
     return text.split(f"\n\n{LINKED} ")[0]
+
+
+def posted_on(day: str, text: str) -> str:
+    """`day` where a notice was posted then, else the newest notice's: a linked page's words
+    can't keep a closure going."""
+    return day if day and f"\n[posted {day}]" in f"\n{text}" else newest(text)
 
 
 def newest(text: str) -> str:

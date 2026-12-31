@@ -69,7 +69,7 @@ from datetime import date, datetime, timedelta
 
 from django.utils import timezone
 
-from routemaker import coverage, dc_closures, nps_units, osm_place
+from routemaker import coverage, dc_closures, geo, nps_units, osm_place
 from routemaker import park_alerts as pa
 
 from . import closure_discord, closure_feed, closure_sources, feed_sense, stress_edits
@@ -102,6 +102,11 @@ MPD_CHARS_MAX = 120_000
 FETCH_TIMEOUT_S = 30
 # One ask waits at most this long, tried at most twice, so a pass fits its 15-minute deadline.
 ASK_TIMEOUT_S = 120.0
+# A page a forwarded notice links to: one open, and all of a run's. Our defaults, unmeasured.
+LINK_TIMEOUT_S = 30.0
+LINKS_BUDGET_S = 60.0
+# A forwarded closure this near an agency's own line all along is the agency's: our default.
+COVERED_M = 15.0
 # A page's text that failed this many asks is asked again only once the page changes.
 ASK_TRIES = 3
 # Tries counted from this release on (the state row keeps it): see run().
@@ -1023,7 +1028,7 @@ DISCORD_SYSTEM = (
 This page is a Discord channel of notices one person forwards from bike groups and agencies, newest
 first, each after its "[posted DATE]". Below them may come the pages they link to, each after its
 "[linked page ADDRESS]": use one for what its notice is about, or, where the notice is little more
-than the link, for each closure the page lists.
+than the link, for each closure the page lists. All below holds for these pages too.
 
 Riders write casually. List what they say blocks a way to people on bicycles ("tree down across the
 trail", "path is under water", "sheet of ice, had to turn back") as a closure too, but not what they
@@ -1032,7 +1037,9 @@ closure out where a newer message, or its linked page, says the way is open or c
 
 Here one place is enough: where a notice puts the closure at or near one street, park or landmark on
 a named way, from_place is that place's name alone ("Hunter Mill Road" for "just west of Hunter
-Mill") and to_place is "". Leave it out where it names no way, or no place on it.
+Mill") and to_place is "". That is for a blockage at one spot, not a longer closed stretch. A
+town, a neighborhood or a large park is no such place. Leave it out where it names no way, or no
+place on it.
 
 For each also give:
 - brief: true for what is mostly cleared or gone in a day or two (a downed tree or wires, ice, snow,
@@ -1409,7 +1416,11 @@ def ask(source: Source, text: str, today: date, client=None) -> list[dict]:
         text = closure_discord.notices_of(text)
         for item in found:  # only a link the notice itself holds
             item["link"] = closure_discord.notice_link(item.get("link"), text)
-            item["posted"] = _day(item.get("posted")) or closure_discord.newest(text)
+            item["posted"] = closure_discord.posted_on(_day(item.get("posted")), text)
+            if item.get("brief") is True and not _day(item.get("last_day")):
+                since = max(item["posted"], _day(item.get("first_day")))
+                over = date.fromisoformat(since) + timedelta(days=closure_discord.BRIEF_DAYS)
+                item["last_day"] = over.isoformat()
     return found
 
 
@@ -1419,6 +1430,7 @@ def open_page(url: str, client=None) -> str:
     response = _client(client).messages.create(
         model=SCREEN_MODEL,
         max_tokens=500,
+        timeout=LINK_TIMEOUT_S,
         tools=[
             {
                 "type": "web_fetch_20250910",
@@ -1435,30 +1447,44 @@ def open_page(url: str, client=None) -> str:
         if block.type == "web_fetch_tool_result":
             if block.content.type != "web_fetch_result":
                 raise ValueError(str(block.content.error_code))
-            source = block.content.content.source
-            if source.type != "text":
+            page = block.content.content.source
+            if page.type != "text":
                 raise ValueError("a PDF")
-            return " ".join(source.data.split())[: closure_discord.LINK_CHARS_MAX]
+            return " ".join(page.data.split())[: closure_discord.LINK_CHARS_MAX]
     raise ValueError("the page was not opened")
 
 
-def open_links(text: str, before: dict, today: date, client=None) -> tuple[dict, int, list[str]]:
-    """The pages the notices link to, each opened once a day (`before`: the last run's); how many
-    were opened, and why any was not. One that fails keeps its last words until it opens."""
-    opened: dict[str, dict] = {}
-    asked, failed = 0, []
-    for url in closure_discord.links(text):
-        opened[url] = kept = dict(before.get(url) or {})
-        if kept.get("on") == today.isoformat() or isinstance(client, _Unreachable):
-            continue
-        kept["on"] = today.isoformat()
-        asked += 1
-        try:
-            kept["text"] = open_page(url, client)
-        except Exception as error:  # noqa: BLE001 - the notice's own words still count
-            why = str(error) if isinstance(error, ValueError) else type(error).__name__
-            failed.append(f"{urllib.parse.urlsplit(url).hostname} ({why})")
-    return opened, asked, failed
+def open_links(text: str, before: dict, today: date, clock, client=None):
+    """The pages the notices link to (`before`: the last run's), each opened once a day within
+    `LINKS_BUDGET_S`; how many opens were tried, why any failed, and whether any page's words may
+    be missing. One that fails keeps its last words for `LINK_GONE_DAYS`."""
+    urls = closure_discord.links(text)
+    part = len(urls) > closure_discord.LINKS_MAX
+    pages: dict[str, dict] = {}
+    day, asked, failed, until = today.isoformat(), 0, [], clock() + LINKS_BUDGET_S
+    for url in urls[: closure_discord.LINKS_MAX]:
+        pages[url] = kept = dict(before.get(url) or {})
+        tries = kept.get("tries", 0) if kept.get("tried_on") == day else 0
+        if (
+            kept.get("on") != day
+            and tries < closure_discord.LINK_TRIES
+            and clock() < until
+            and not isinstance(client, _Unreachable)
+        ):
+            asked += 1
+            try:
+                words = open_page(url, client)
+                kept = {"on": day, "text": words}
+            except Exception as error:  # noqa: BLE001 - the notice's own words still count
+                why = str(error) if isinstance(error, ValueError) else type(error).__name__
+                failed.append(f"{urllib.parse.urlsplit(url).hostname} ({why})")
+                kept.update(tried_on=day, tries=tries + 1)
+                since = date.fromisoformat(kept.setdefault("failing_since", day))
+                if (today - since).days >= closure_discord.LINK_GONE_DAYS:
+                    kept.pop("text", None)
+            pages[url] = kept
+        part |= len(kept.get("text") or "") >= closure_discord.LINK_CHARS_MAX
+    return pages, asked, failed, part
 
 
 # --- Placing ------------------------------------------------------------------------------
@@ -1568,7 +1594,6 @@ def drawn(
         )
         if source.key == DISCORD.key:
             out[-1].update(url=item.get("link") or "", posted=_day(item.get("posted")))
-            out[-1]["brief"] = item.get("brief") is True
     return out, missed, unread
 
 
@@ -1597,16 +1622,25 @@ def _undated_over(item: dict, today: date) -> bool:
     if item["last_day"] or not item.get("posted"):
         return False
     age = today - max(date.fromisoformat(d) for d in (item["posted"], item["first_day"]) if d)
-    most = closure_discord.BRIEF_DAYS if item.get("brief") else closure_discord.UNDATED_DAYS
-    return age.days > most
+    return age.days > closure_discord.UNDATED_DAYS
 
 
-def _agency_has(source: Source, key: str, item: dict) -> bool:
+def _covers(lines: list, line: list) -> bool:
+    """Whether a closure's lines run along `line`: by its ends and its middle."""
+    roads = [[geo.Point(lat=p[1], lon=p[0]) for p in one] for one in lines]
+    line = [geo.Point(lat=p[1], lon=p[0]) for p in line]
+    return all(
+        any(geo.distance_to_line(point, one)[0] <= COVERED_M for one in roads)
+        for point in (line[0], line[len(line) // 2], line[-1])
+    )
+
+
+def _agency_has(source: Source, key: str, line: list, item: dict) -> bool:
     """Whether an agency's own page closes, or closed since the notice was forwarded, the same
     stretch: the page's word stands, also when it says the stretch is open again."""
     rows = ReviewedClosure.objects.filter(agent_key__startswith="a:", created_by__isnull=True)
     for row in rows.exclude(agent_key__startswith=f"a:{source.key}:"):
-        if row.lines and closure_key(source, _ends(row)) == key:
+        if row.lines and (closure_key(source, _ends(row)) == key or _covers(row.lines, line)):
             if row.ended_at is None and (row.end is None or row.end > timezone.now()):
                 return True
             # Reopened on or after the day the notice was forwarded; or run out after it (a notice
@@ -1663,7 +1697,7 @@ def apply(
             if key in keep:
                 continue  # two closures drawn as one stretch: one closure
             keep.add(key)
-            if ours and _agency_has(source, key, item):
+            if ours and _agency_has(source, key, line, item):
                 if key in live:  # the page's word from here on, so no "Reopened" post
                     rc.end_now(rc.WORKER, live[key].pk)
                     counts["ended"] += 1
@@ -1696,10 +1730,7 @@ def apply(
                         winter=bool(item.get("winter")),
                     )
                     counts["entered"] += 1
-                    undated: bool | str = not last
-                    if ours and not last:
-                        undated = "a day or two" if item.get("brief") else "up to two weeks"
-                    feed.append((closure, True, undated))
+                    feed.append((closure, True, not last))
             except stress_edits.EditRefused as why:
                 log.info("closure agent: %s %s refused: %s", source.key, key, why)
                 counts["refused"] += 1
@@ -1760,7 +1791,6 @@ def tell_unplaced(sources: list[Source], pages: dict, told: dict, today: date) -
             if item is None or key in same or key in on_map:
                 continue
             days = {name: _day(item.get(name)) for name in ("first_day", "last_day", "posted")}
-            days["brief"] = item.get("brief") is True
             first, last = days["first_day"], days["last_day"]
             if last and last < today.isoformat():
                 continue
@@ -1878,8 +1908,9 @@ def run(
                 before = (state.get("discord") or {}).get("pages") or {}
                 text, state["discord"] = closure_discord.read(state.get("discord") or {}, now)
                 if used < CALLS_PER_DAY:
-                    before, opened, unopened = open_links(text, before, today, client)
+                    before, opened, unopened, part = open_links(text, before, today, clock, client)
                     used += opened
+                    state["discord"]["full"] |= part
                 state["discord"]["pages"] = before
                 text = closure_discord.with_pages(text, before)
             else:
@@ -1890,7 +1921,7 @@ def run(
             pages[source.key] = kept
             continue
         read_ok += 1
-        limit = MPD_CHARS_MAX if source.key == "mpd" else PAGE_CHARS_MAX
+        limit = MPD_CHARS_MAX if source.key in ("mpd", DISCORD.key) else PAGE_CHARS_MAX
         if len(text) > limit:
             text = text[:limit]
             cut.append(source.key)

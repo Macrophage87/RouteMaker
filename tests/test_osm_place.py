@@ -209,6 +209,17 @@ def test_a_blockage_near_a_landmark_is_drawn_at_the_nearest_point_or_not_at_all(
         osm_place.near("Test Trail", "Mill Park", "", _answers(point, far))
 
 
+def test_a_town_or_a_large_park_is_not_one_place() -> None:
+    def get_json(url):
+        found = _answers({"type": "Point", "coordinates": HIT}, _crossing())(url)
+        if url.startswith(osm_place.NOMINATIM):
+            found[0]["boundingbox"] = ["38.90", "38.92", "-77.21", "-77.19"]
+        return found
+
+    with pytest.raises(osm_place.NotClear, match="large park"):
+        osm_place.near("Test Trail", "Big Park", "", get_json)
+
+
 def test_a_street_the_trail_meets_twice_or_never_is_not_clear() -> None:
     twice = _crossing()
     twice[-1]["nodes"] = [100, 10, 101, 15]

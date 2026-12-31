@@ -5,6 +5,7 @@ from __future__ import annotations
 
 import io
 import json
+import time
 import urllib.error
 from datetime import timedelta
 from types import SimpleNamespace as Block
@@ -235,9 +236,11 @@ def test_a_downed_tree_lapses_after_a_day_or_two(live, midday, discord) -> None:
     discord.add(forwarded=WORDS, days_ago=1)
     tree = dict(FOUND, brief=True)
     assert "entered 1" in agent.run(client=Claude([dict(tree, posted=today(-1))]))
-    assert "for a day or two: no last day given" in discord.posted[0]["content"]
+    assert last_day(ReviewedClosure.objects.get()) == today(0)  # the day after it was posted
+    agent.run(client=Claude([]))  # nothing new: not moved on
+    assert last_day(ReviewedClosure.objects.get()) == today(0)
     ReviewedClosure.objects.all().delete()
-    discord.add("And a tree on Trail P", days_ago=0.5)
+    discord.add(forwarded=WORDS, days_ago=2)
     line = agent.run(client=Claude([dict(tree, posted=today(-2))]))
     assert "entered 0" in line and "ended 0" in line, line
 
@@ -266,14 +269,68 @@ def test_the_page_a_notice_links_to_is_read_and_opened_again_each_day(
     discord.pages[LINK] = "Test Trail open"
     agent.run(client=claude)  # the same day: not opened again
     assert len(claude.asks) == 1
-    tomorrow, asks, why = agent.open_links(
-        f"See {LINK}", {LINK: {"on": today(-1), "text": "old"}}, timezone.localdate()
-    )
-    assert tomorrow[LINK]["text"] == "Test Trail open" and asks == 1 and not why
+
+    def opened(before):
+        return agent.open_links(
+            f"[posted {today(0)}]\nSee {LINK}", before, timezone.localdate(), clock
+        )
+
+    clock = time.monotonic
+    pages, asks, why, part = opened({LINK: {"on": today(-1), "text": "old"}})
+    assert pages[LINK]["text"] == "Test Trail open" and asks == 1 and not why and not part
     # One that cannot be opened keeps its last words, and the notice still counts.
     del discord.pages[LINK]
-    kept, _, why = agent.open_links(LINK, {LINK: {"text": "old"}}, timezone.localdate())
-    assert kept[LINK]["text"] == "old" and why == ["parks.example (KeyError)"]
+    pages, _, why, _ = opened({LINK: {"on": today(-1), "text": "old"}})
+    assert pages[LINK]["text"] == "old" and why == ["parks.example (KeyError)"]
+    # Tried again the same day, `LINK_TRIES` times; its words go once it has failed for days.
+    for _ in range(notices.LINK_TRIES - 1):
+        pages, asks, _, _ = opened(pages)
+        assert asks == 1
+    assert opened(pages)[1] == 0
+    gone = {LINK: {"text": "old", "failing_since": today(-notices.LINK_GONE_DAYS)}}
+    assert "text" not in opened(gone)[0][LINK]
+    # Slow pages: none is started past the time for them.
+    ticks = iter([0.0, agent.LINKS_BUDGET_S + 1])
+    clock = lambda: next(ticks)  # noqa: E731
+    assert opened({})[1] == 0
+
+
+@db
+def test_a_link_left_out_ends_nothing(live, midday, discord) -> None:
+    discord.add(f"See {LINK}", days_ago=1)
+    claude = Claude([dict(FOUND, posted=today(-1), last_day=today(9))])
+    agent.run(client=claude)
+    claude.closures = []
+    for i in range(4):
+        links = [f"https://parks.example/{i}/{n}" for n in range(3)]
+        discord.pages.update(dict.fromkeys(links, "News"))
+        discord.add(" ".join(links))
+    assert "ended 0" in agent.run(client=claude)
+
+
+def test_links_are_read_out_of_a_notice() -> None:
+    def links(words):
+        return notices.links(f"[posted 2026-12-01]\n{words}")
+
+    assert links("[https://x.org](https://x.org), (https://x.org/a).") == [
+        "https://x.org",
+        "https://x.org/a",
+    ]
+    assert links("https://[bad https://x.org/unsubscribe?u=1") == []
+    assert links(f"Clear now\n[in answer to: [posted 2026-11-30]\n{LINK}]") == []
+
+
+def test_a_date_no_notice_was_posted_on_is_not_taken() -> None:
+    text = "[posted 2026-12-05]\nTrail Q closed\n\n[posted 2026-12-01]\nTrail R closed"
+    assert notices.posted_on("2026-12-01", text) == "2026-12-01"
+    assert notices.posted_on("2099-01-01", text) == notices.posted_on("", text) == "2026-12-05"
+
+
+def test_an_agencys_longer_line_covers_a_spot_on_it() -> None:
+    lon, lat = LINE[0]
+    assert agent._covers([LINE], [LINE[1], LINE[2], LINE[3]])
+    assert not agent._covers([LINE], [LINE[3], LINE[4], [lon + 0.01, lat]])
+    assert not agent._covers([LINE], [[x, y + 0.001] for x, y in LINE])
 
 
 def test_a_page_is_opened_with_web_fetch() -> None:

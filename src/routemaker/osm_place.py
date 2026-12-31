@@ -236,8 +236,10 @@ def spot(structure: str, way: str, place: str, area: str, get_json: GetJson) -> 
     return line
 
 
-def _shapes(query: str, get_json: GetJson, box: list | None = None) -> list[tuple[bool, list]]:
-    """Each search hit as (whether it is a line, its points), within `box` where one is given."""
+def _shapes(
+    query: str, get_json: GetJson, box: list | None = None
+) -> list[tuple[bool, list, float]]:
+    """Each search hit as (whether it is a line, its points, how far across), within `box`."""
     params = {"q": query, "format": "json", "limit": "40", "dedupe": "0", "polygon_geojson": "1"}
     if box:
         params.update(viewbox=",".join(f"{v:.5f}" for v in box), bounded="1")
@@ -246,7 +248,9 @@ def _shapes(query: str, get_json: GetJson, box: list | None = None) -> list[tupl
         shape = hit.get("geojson") or {}
         line = shape.get("type") == "LineString"
         points = shape["coordinates"] if line else [(hit["lon"], hit["lat"])]
-        shapes.append((line, [(float(p[0]), float(p[1])) for p in points]))
+        south, north, west, east = map(float, hit.get("boundingbox") or [0] * 4)
+        across = pa._metres((west, south), (east, north))
+        shapes.append((line, [(float(p[0]), float(p[1])) for p in points], across))
     return shapes
 
 
@@ -255,12 +259,14 @@ def near(way: str, place: str, area: str, get_json: GetJson) -> list:
     not clear. A failed read raises the caller's error."""
     where = f", {area}" if area else ""
     shapes = _shapes(place + where, get_json)
-    if any(line for line, _ in shapes):
+    if any(s[0] for s in shapes):
         shapes = [s for s in shapes if s[0]]  # a street: not a bus stop or shop named for it
-    spots = [p for _, points in shapes for p in points]
+    spots = [p for _, points, _ in shapes for p in points]
     if not spots:
         raise NotClear(f"{place}: not found{where}")
     street = shapes[0][0]
+    if not street and any(across > 2 * NEAR_PLACE_M for _, _, across in shapes):
+        raise NotClear(f"{place}: a town or a large park is not one place{where}")
     if not street and any(pa._metres(p, spots[0]) > SPOT_HITS_APART_M for p in spots):
         raise NotClear(f"{place}: more than one place of that name{where}")
 
@@ -274,7 +280,7 @@ def near(way: str, place: str, area: str, get_json: GetJson) -> list:
         found = _shapes(way, get_json, round_(spots, SPOT_MARGIN_DEG))
         pairs = sorted(
             (pa._metres(a, b), a, b)
-            for line, points in found
+            for line, points, _ in found
             if line
             for b in points
             for a in spots
