@@ -12,7 +12,7 @@
  * Ride's voice says metres and kilometres. `both` is the one place the order is chosen.
  */
 
-import { locale, t } from "./i18n.ts";
+import { locale, t, tEs } from "./i18n.ts";
 import { metricFirst } from "./units.ts";
 
 const DASH = "–";
@@ -155,13 +155,16 @@ export function formatMilesCapped(metres: number): string {
   return metricFirst() ? `${kmFigure(metres)} km` : `${milesFigure(metres)} mi`;
 }
 
+/** "1.1 to 1.8": the two ends of a range, their unit after. */
+const rangeSaid = (low: string | number, high: string | number): string => tEs("{low} to {high}", { low, high });
+
 /**
  * What a rider may type, miles first, kilometres in brackets, as a rule says it:
  * "0.7 to 621 miles (1 to 1,000 km)" (the a11y review's N3).
  */
 export function milesRange(minMiles: number, maxMiles: number, minM: number, maxM: number): string {
   const km = (m: number) => Math.round(m / 1000).toLocaleString("en-US");
-  return both(`${minMiles} to ${maxMiles} ${MILES_WORD}`, `${km(minM)} to ${km(maxM)} km`);
+  return both(tEs("{range} miles", { range: rangeSaid(minMiles, maxMiles) }), `${rangeSaid(km(minM), km(maxM))} km`);
 }
 
 /**
@@ -186,7 +189,7 @@ export function formatMileRange(fromM: number, toM: number): string {
 
 /** "55 to 1,543 pounds (25 to 700 kg)": a weight range, pounds first. */
 export function poundsRange(minLb: number, maxLb: number, minKg: number, maxKg: number): string {
-  return `${minLb} to ${maxLb} ${POUNDS_WORD} (${minKg} to ${maxKg} kg)`;
+  return `${tEs("{range} pounds", { range: rangeSaid(minLb, maxLb) })} (${rangeSaid(minKg, maxKg)} kg)`;
 }
 
 /**
@@ -455,7 +458,7 @@ export function formatSpeedOneUnit(mph: number): string {
 /** A range of speeds from mph: "6 to 8 mph (10 to 13 km/h)", said as a range by a screen reader (not "6 minus 8"), miles first (the Mass Ride map's 6 to 8 mph, OWNER-DECISIONS 326). */
 export function formatSpeedRange(lowMph: number, highMph: number): string {
   if (!usable(lowMph) || !usable(highMph)) return DASH;
-  return both(`${Math.round(lowMph)} to ${Math.round(highMph)} mph`, `${Math.round(lowMph * KMH_PER_MPH)} to ${Math.round(highMph * KMH_PER_MPH)} km/h`);
+  return both(`${rangeSaid(Math.round(lowMph), Math.round(highMph))} mph`, `${rangeSaid(Math.round(lowMph * KMH_PER_MPH), Math.round(highMph * KMH_PER_MPH))} km/h`);
 }
 
 /** A whole number of seconds, for "trying again in ...": "1 second", "5 seconds". */

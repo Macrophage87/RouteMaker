@@ -10,13 +10,13 @@
  */
 import type { DescriptionCrossing, DescriptionEntry, RouteResponse } from "./api.ts";
 import { formatDistance, milesFigure } from "./format.ts";
-import { t } from "./i18n.ts";
+import { t, tEs } from "./i18n.ts";
 import { presetSaid, rideIdOf } from "./presets.ts";
 import { capacityDescription, capacitySummary } from "./massCapacity.ts";
 import { hazardLines } from "./massHazards.ts";
 import { HIGH_STRESS_LANE_MIN_TIER, highStressLanesOn } from "../stressStyle.js";
 
-export const DESCRIPTION_HEADING = "Route description";
+export const DESCRIPTION_HEADING = tEs("Route description");
 
 /**
  * The two views (OWNER-DECISIONS 226): the overview merges stretches under a
@@ -81,7 +81,7 @@ export function withoutHighStressLane(entry: DescriptionEntry): DescriptionEntry
  * painted lane in it (the a11y review's N9): otherwise the hiding is silent.
  */
 export const LANES_HIDDEN_NOTE =
-  "Painted lanes on heavy-traffic roads are not listed; turn on Show bike lanes on high-stress roads to include them.";
+  tEs("Painted lanes on heavy-traffic roads are not listed; turn on Show bike lanes on high-stress roads to include them.");
 
 /** LANES_HIDDEN_NOTE where some entry of the view was reworded by the switch, else null. */
 export function lanesHiddenNote(

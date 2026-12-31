@@ -17,7 +17,7 @@ import { MapTools } from "./MapTools.tsx";
 // The rings, on first use (the first-load budget); the sheet itself, below, opens at once.
 const ReachSheet = later(() => import("./ReachSheet.tsx").then((m) => m.ReachSheet));
 import { REACH_DEFAULT, reachFromHash, type ReachView } from "./lib/reach.ts";
-import { t } from "./lib/i18n.ts";
+import { t, tEs } from "./lib/i18n.ts";
 import { APP_VERSION, versionShort } from "./lib/appVersion.ts";
 import { ACCESS_LABEL, ACCESS_MODE_CLASS, accessModeParts, accessModeToggle, browserStore, readAccessMode, writeAccessMode } from "./lib/accessMode.ts";
 import { placeAtSpot, requestAfterClose, type InfoRequest, type TrailRider } from "./lib/roadInfo.ts";
@@ -129,6 +129,7 @@ import {
   kindSwitchedSaid,
   cleanStopName,
   namePoints,
+  namingSaid,
   middleCountSaid,
   stopAddedSaid,
   stopsOnly,
@@ -3019,7 +3020,7 @@ export function App() {
         moved[check.index] = VIA_MARKS.moved(point, [to[0], to[1]]);
         wayInKept.current.add(lonLatKey(point));
         namer.remember(moved[check.index], stationPlaceName(check.station), stationPlaceLabel(check.station, check.kind));
-        said.push({ pointName: naming[check.index]?.name ?? "A point", stationName: stationPlaceName(check.station), kind: check.kind });
+        said.push({ pointName: namingSaid(naming[check.index]), stationName: stationPlaceName(check.station), kind: check.kind });
       });
       if (said.length === 0) return;
       // A moved point is at its quickest way in from where its leg comes from: marked asked, so the move is not
@@ -3950,7 +3951,7 @@ export function App() {
     commit(next);
     if (by !== "drag") return;
     const moved = next.indexOf(current[from]);
-    const role = namePoints(next, VIA_MARKS.isVia, loopVias)[moved]?.name ?? "";
+    const role = namingSaid(namePoints(next, VIA_MARKS.isVia, loopVias)[moved]);
     const name = fromHere.includes(current[from]) ? YOUR_LOCATION : namer.name(current[from])?.name;
     announce(name ? t("{name} is now {role}.", { name, role }) : t("Moved to {role}.", { role }));
   };
@@ -4307,7 +4308,8 @@ export function App() {
         moved[move.index] = VIA_MARKS.moved(current[move.index], move.to);
         namer.remember(move.to, stationPlaceName(move.station), stationPlaceLabel(move.station, move.kind));
         // "End moved to Bethesda Metro station's nearest entrance."
-        said.push(`${naming[move.index]?.name ?? "A point"} moved to ${stationPlaceName(move.station)}'s ${move.kind === "elevator" || move.kind === "osm-elevator" ? "elevator" : "nearest entrance"}.`);
+        const moving = { point: namingSaid(naming[move.index]), station: stationPlaceName(move.station) };
+        said.push(move.kind === "elevator" || move.kind === "osm-elevator" ? tEs("{point} moved to {station}'s elevator.", moving) : tEs("{point} moved to {station}'s nearest entrance.", moving));
       }
       commit(moved, { ...rideRef.current, preset: id, dials: next });
       announce(said.join(" "));
@@ -8025,7 +8027,7 @@ export function App() {
         if (run) run.open = true;
         // Folded into the ride card, the row that opens the points stands for them.
         if (row && (row.closest("#points-body[hidden]") ? document.getElementById(CARD_POINTS_ID) : row)?.offsetParent) focusInPoints(row);
-        else announce(namePoints(points, VIA_MARKS.isVia, loopVias)[index]?.name ?? "");
+        else announce(namingSaid(namePoints(points, VIA_MARKS.isVia, loopVias)[index]));
         return;
       }
       case "remove":
