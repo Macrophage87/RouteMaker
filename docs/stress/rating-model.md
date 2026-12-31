@@ -116,7 +116,7 @@ and neither 18. So expect most second looks to confirm the rating.
   misses and no gain overall). A junction model can also say that a move doesn't exist. The settings are our default and
   were never tuned.
 - **Facts.** 50 for a street and 86 for a junction, in `features.py`, from the same records the raters read. Notes are not
-  read, and names only to find a road's other stretches within about 8 miles: their middle count, speed and lanes. So give
+  read, and names only to find a road's other stretches within about 8 miles: their middle count and speed, and most lanes. So give
   it every group of an area at once. A missing count or speed is filled from the local records the raters were shown.
 - **Trained on** ratings outside the hidden squares: 215,183 street groups (on file 2026-12-31) and 104,642 junctions (2026-12-28), in
   DC, Maryland, Virginia, West Virginia, Delaware, Pennsylvania, South Jersey and Southwest Florida. Some outer parts of
@@ -128,7 +128,7 @@ and neither 18. So expect most second looks to confirm the rating.
 - **The street model's second version** (2026-12-31) also learned from 2,539 street groups our raters read in northern Pennsylvania (the
   riskiest, and a random sample), and reads what a road's other stretches say. On the same 20,042 hidden groups, first version to second:
   97.7% to 98.2% within half a level, 79 to 43 stressful streets called calm. The gain is 6.4 standard errors; retraining alone
-  gave 2.4. Most of the stressful streets it now gets right are short stretches with no count of their own.
+  gave 2.4. (Earlier figures here used 24,476 hidden groups: they counted a second copy of eastern Pennsylvania, from the map.) Most of the stressful streets it now gets right are short stretches with no count of their own.
 - **Still weak:** a busy road's stretch with a count far too low for it. Of 123 rated 3 or more, 91.9% are within half a level (89.4%
   before). Raters set such counts aside.
 - **First pass on a new area, northern Pennsylvania:** before it learned from any of them, the first version was within half a level of

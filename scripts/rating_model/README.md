@@ -7,7 +7,8 @@ have not reached, and those say so.**
 - `models/streets.json.xz`: a street's level.
 - `models/junctions.json.xz`: the level of crossing a junction, and of turning left.
 - `rating_model.py` runs them (`python3 rating_model.py --help`; needs Python 3.10 or later, lightgbm and numpy). `features.py`
-  lists the facts they read. Our data downloads are not in the form it reads.
+  lists the facts they read. Our data downloads are not in the form it reads. Give it a whole area at once:
+  a street is judged partly by its road's other stretches.
 
 ## How far to trust them
 

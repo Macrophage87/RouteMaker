@@ -170,7 +170,8 @@ def add_other_stretches(units: list[dict]) -> None:
                     "aadt": _middle_count(others),
                     "speed_mph": speeds[len(speeds) // 2] if speeds else None,
                     "lanes": max(lanes, default=None),
-                    "groups": len(others),
+                    # The map splits a road's groups by level too, so there their number would tell.
+                    "groups": None if unit.get("kind") == FROM_MAP else len(others),
                 }
 
 
