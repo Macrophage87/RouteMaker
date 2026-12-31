@@ -38,8 +38,8 @@ export interface ClosureItem {
   severity: "red" | "amber";
   /** Closed only because it is winter (v0.51.0): its own sign, and off the map until zoomed in (`drawnAtZoom`). */
   winter?: boolean;
-  /** Open now, and closes later today or tomorrow: its own sign and color. Only in the view's closures. */
-  soon?: "today" | "tomorrow" | null;
+  /** Open now, and when it closes: "today 9 pm", "tomorrow". Its own sign and color. Only in the view's closures. */
+  soon?: string | null;
   title: string;
   road: string | null;
   when_text: string;
@@ -195,7 +195,10 @@ export async function loadAreaClosures(
 /** The closures to draw: the route's (with its delays and choices), then the view's that the route does not carry. */
 export function mergeClosures(route: readonly ClosureItem[], area: readonly ClosureItem[], permits = false): ClosureItem[] {
   const seen = new Set(route.map((item) => item.id));
-  return [...route, ...area.filter((item) => !seen.has(item.id) && (permits || item.effect !== "possible"))];
+  // One closure's nearer pieces may be the route's (a ride planned for its day): no second sign for the rest.
+  const whole = (id: string) => PIECE.exec(id)?.[1] ?? id;
+  const carried = new Set(route.map((item) => whole(item.id)));
+  return [...route, ...area.filter((item) => !seen.has(item.id) && !(item.soon && carried.has(whole(item.id))) && (permits || item.effect !== "possible"))];
 }
 
 /**
@@ -296,10 +299,12 @@ export function closureFeatures(items: readonly ClosureItem[]) {
 
 const WINTER_HEADING = "Closed for winter";
 
-/** "Road closes later today", "Bike lane blocked tomorrow": the card's heading and the sign's name. */
-const soonHeading = (item: ClosureItem): string => `${item.kind === "lane" ? "Bike lane blocked" : "Road closes"} ${item.soon === "today" ? "later today" : "tomorrow"}`;
+/** "Tomorrow 6:30 am", beside the sign (Stephen, 2026-12-31: "Put clearly on the map when that closure would start"). */
+export const soonLabel = (item: ClosureItem): string => (item.soon ? item.soon[0].toUpperCase() + item.soon.slice(1) : "");
+/** "Road closes tomorrow", "Bike lane blocked from later today" (the hour is in the next lines): the card's heading and the sign's name. */
+const soonHeading = (item: ClosureItem): string => `${item.kind === "lane" ? "Bike lane blocked from" : "Road closes"} ${item.soon?.startsWith("today") ? "later today" : "tomorrow"}`;
 /** Its hours or days, unless they are only the day the heading says. */
-const soonWhen = (item: ClosureItem): string => (/^(Closed|Bike lane blocked) (today|tomorrow)$/.test(item.when_text) ? "" : item.when_text);
+const soonWhen = (item: ClosureItem): string => (item.when_text.endsWith(` ${item.soon}`) ? "" : item.when_text);
 
 /** What the marker is called, to a screen reader: "Road closed: G St NW (permit PA261001). Detour adds about 4 min". */
 export function closureMarkerName(item: ClosureItem): string {
@@ -339,6 +344,8 @@ export interface ClosureCard {
   /** "" where the heading says it ("Road closed through Aug 31"): not drawn. */
   when: string;
   effect: string;
+  /** Not closed yet: the card's edge in its sign's color. */
+  soon?: true;
   /** An agency's own text (never bold, cut or folded). */
   notice?: true;
   /** The card's button, or null where it has none (a blocked lane is not routed round, so there is nothing to bypass). */
@@ -347,7 +354,7 @@ export interface ClosureCard {
 
 export function closureCard(item: ClosureItem): ClosureCard {
   if (item.soon)
-    return { heading: soonHeading(item), what: closedName(item.title), source: { name: `Source: ${item.source_name}`, url: item.url }, when: soonWhen(item), effect: item.effect_text, action: null };
+    return { heading: soonHeading(item), what: closedName(item.title), source: { name: `Source: ${item.source_name}`, url: item.url }, when: soonWhen(item), effect: item.effect_text, soon: true, action: null };
   const heading = item.bypassed
     ? "Closure you route through"
     : item.effect === "possible"

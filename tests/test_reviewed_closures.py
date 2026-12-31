@@ -338,7 +338,7 @@ class TestAgentClosures:
         from routemaker import ridetime
 
         assert row.end.astimezone(ridetime.ZONE).date().isoformat() == days(1)
-        assert [c["title"] for c in workzones.closures_on(ALONG)["closures"]] == ["Closed"]
+        assert [c["title"] for c in workzones.closures_on(ALONG)["closures"]] == ["Downed trees"]
         # A ride planned for tomorrow does not route round it...
         tomorrow = timezone.now() + timedelta(days=1)
         assert workzones.closures_on(ALONG, at=tomorrow)["closures"] == []
@@ -735,8 +735,8 @@ class TestAreaClosures:
         rows = workzones.area_rows(box, now=at(23, 12), soon=True, permits=True)
         assert {r["id"]: r.get("soon") for r in rows} == {
             "on": None,
-            "tonight": "today",
-            "nights": "today",
+            "tonight": "today 9 pm",
+            "nights": "today 9 pm",
             "event": "tomorrow",
             "lane": "tomorrow",
         }
@@ -748,7 +748,37 @@ class TestAreaClosures:
         nights = zones[2]
         assert wz.soon(nights, at(23, 22)) is None
         assert wz.soon(nights, at(30, 6)) is None
-        assert wz.soon(nights, at(19, 12)) == "tomorrow"
+        assert wz.soon(nights, at(19, 12)) == "tomorrow 9 pm"
+
+    def test_an_agents_closure_names_its_street_and_a_one_day_event_its_hours(self, live) -> None:
+        """The owner, 2026-12-31, of L Street NW: its card said "Road closed" and nothing more."""
+        from core import closure_agent
+
+        found = {"first_day": days(1), "last_day": days(1), "hours": "06:30-19:00"}
+        assert closure_agent._hours(found) == "06:30-19:00"
+        for odd in ({"hours": "6:30 am"}, {"hours": "19:00-06:30"}, {"last_day": days(2)}):
+            assert closure_agent._hours({**found, **odd}) == "", odd
+        row = reviewed_closures.create(
+            reviewed_closures.WORKER,
+            line=ALONG[4:9],
+            reason="L Street NW closed: Swearing-In Ceremony (DC Metropolitan Police Department)",
+            start=days(1),
+            end=days(1),
+            agent_key="a:mpd:1",
+            hours="06:30-19:00",
+        )
+        box = (LON - 0.01, LAT - 0.01, LON + 0.01, LAT + 0.01)
+        (sign,) = workzones.area_rows(box, soon=True)
+        assert sign["title"] == "L Street NW: Swearing-In Ceremony"
+        assert sign["soon"] == "tomorrow 6:30 am"
+        assert sign["when_text"] == "Closed tomorrow 6:30 am to 7 pm"
+        # Read again, it keeps them.
+        again = reviewed_closures.extend(
+            reviewed_closures.WORKER, row.pk, days(1), days(1), False, "06:30-19:00"
+        )
+        assert (again.start, again.end) == (row.start, row.end)
+        assert not reviewed_closures.over(days(1), "06:30-19:00")
+        assert reviewed_closures.over(days(-1), "06:30-19:00")
 
     def test_construction_is_orange_and_permits_only_when_asked(self, monkeypatch) -> None:
         from datetime import UTC, datetime

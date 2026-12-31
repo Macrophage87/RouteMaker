@@ -523,10 +523,11 @@ def active(zone: Zone, at: datetime) -> bool:
 
 
 def soon(zone: Zone, now: datetime) -> str | None:
-    """ "today" or "tomorrow" where a closure not in force now next starts later that day, in the
-    region's time (the owner, 2026-12-31: "a different icon and color for a closure that would be
-    either later that day or the next one"); None for any other. A daily one's hours count, so
-    tonight's of a week of nights is "today"."""
+    """ "today 9 pm" or "tomorrow 6:30 am" where a closure not in force now next starts then, in
+    the region's time; "tomorrow" alone from midnight, as whole days are given. None for any
+    other. The owner, 2026-12-31: "a different icon and color for a closure that would be either
+    later that day or the next one", "Put clearly on the map when that closure would start". A
+    daily one's hours count, so tonight's of a week of nights is "today 9 pm"."""
     if active(zone, now):
         return None
     today = _local(now).date()
@@ -539,7 +540,8 @@ def soon(zone: Zone, now: datetime) -> str | None:
         if opens is None:
             return None
         if opens > now and _local(opens).date() == day and active(zone, opens):
-            return word
+            hour = _local(opens).time() != time(0)
+            return f"{word} {clock_text(opens)}" if hour else word
     return None
 
 

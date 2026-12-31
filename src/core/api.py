@@ -3484,8 +3484,9 @@ class ClosureOut(Schema):
         )
     )
     winter: bool = Field(default=False, description="Closed only because it is winter.")
-    soon: Literal["today", "tomorrow"] | None = Field(
-        default=None, description="Open now, and closes later today or tomorrow (`soon` asked)."
+    soon: str | None = Field(
+        default=None,
+        description='Open now, and when it closes, today or tomorrow: "tomorrow 6:30 am".',
     )
     title: str = Field(
         description='What is closed: "Constitution Avenue NW closed, 14th St to 18th St".'

@@ -14,6 +14,7 @@ import {
   viewInside,
   mergeClosures,
   parseAreaClosures,
+  soonLabel,
   bypassFor,
   bypassPlanKey,
   closureCard,
@@ -156,9 +157,13 @@ test("a closure that starts later today or tomorrow says so, in its own color (S
   const card = closureCard(event);
   assert.deepEqual([card.heading, card.what, card.when, card.effect, card.action], ["Road closes tomorrow", "L Street NW", "", "Open until then.", null]);
   assert.equal(closureMarkerName(event), "Road closes tomorrow: L Street NW. Open until then");
-  const tonight = { ...event, soon: "today" as const, when_text: "Closed today 9 pm to 11 pm" };
+  const tonight = { ...event, soon: "today 9 pm", when_text: "Closed today 9 pm to 11 pm" };
   assert.deepEqual([closureCard(tonight).heading, closureCard(tonight).when], ["Road closes later today", "Closed today 9 pm to 11 pm"]);
-  assert.equal(closureCard({ ...event, kind: "lane", severity: "amber", when_text: "Bike lane blocked tomorrow" }).heading, "Bike lane blocked tomorrow");
+  assert.deepEqual([event, tonight, item()].map(soonLabel), ["Tomorrow", "Today 9 pm", ""]);
+  const pieces = [0, 1].map((n) => ({ ...event, id: `reviewer-57-${n}` }));
+  const planned = item({ id: "reviewer-57-0", effect: "routed_round" });
+  assert.deepEqual(mergeClosures([planned], pieces), [planned], "one sign, not two, on a ride planned for its day");
+  assert.equal(closureCard({ ...event, kind: "lane", severity: "amber", when_text: "Bike lane blocked tomorrow" }).heading, "Bike lane blocked from tomorrow");
   const drawn = closureFeatures([event]).features[0].properties;
   assert.deepEqual([drawn.severity, drawn.maybe], ["soon", 1], "violet and dashed: not closed yet");
   assert.notEqual(closuresKey([event]), closuresKey([{ ...event, soon: null }]), "once it closes it is drawn again");

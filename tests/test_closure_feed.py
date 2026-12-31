@@ -57,8 +57,10 @@ def test_a_one_day_event_is_not_construction_and_says_its_one_day() -> None:
     }.items():
         assert feed.entry(event, True, ZONE, now=now).startswith(lead), now
     event.start = datetime(2027, 1, 2, 9, tzinfo=ZONE)
+    event.end = datetime(2027, 1, 2, 19, tzinfo=ZONE)
     early = feed.entry(event, True, ZONE, now=datetime(2027, 1, 2, 7, tzinfo=ZONE))
-    assert early.startswith("🕒 **Closes later today**: ")
+    assert early.startswith("🕒 **Closes today 9 am**: ")
+    assert early.splitlines()[1] == "Sat Jan 2, 9 am to 7 pm"
     bare = feed.entry(closure(reason="Trail M closed (NPS)"), True, ZONE)
     assert bare.startswith("⛔ **Closed**: Trail M (NPS)\n")
 

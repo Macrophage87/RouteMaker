@@ -186,6 +186,7 @@ import { avoidMarkerSvg } from "./lib/avoidIcon.ts";
 import {
   CLOSED_RED,
   SOON_VIOLET,
+  soonLabel,
   WINTER_SLATE,
   CLOSURE_CARD_CLOSE,
   LANE_AMBER,
@@ -3071,6 +3072,14 @@ export function MapView(props: Props) {
           item.bypassed ? bypassedMarkSvg() : item.soon ? soonClosedSvg() : possible ? possibleBarrierSvg(item.severity) : item.winter ? winterClosedSvg() : barrierSvg(item.severity),
           group.length,
         );
+        if (item.soon && !item.bypassed) {
+          // In the button's name already.
+          const when = document.createElement("span");
+          when.className = "closure-when";
+          when.setAttribute("aria-hidden", "true");
+          when.textContent = soonLabel(item);
+          element.append(when);
+        }
         element.addEventListener("click", (event) => {
           // A click on a marker is not a click on the map: it must not add a point.
           event.stopPropagation();
@@ -3835,6 +3844,7 @@ function showClosureCard(map: MapLibreMap, at: LonLat, card: ClosureCard | Closu
     body.append(heading, list);
     named = card.heading;
   } else {
+    if (card.soon) body.classList.add("closure-card-soon");
     body.append(...closureCardParts(card, true, (bypass) => onAction(bypass, 0)));
     named = card.what ? `${card.heading}: ${card.what}` : card.heading;
   }

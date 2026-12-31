@@ -42,6 +42,7 @@ from __future__ import annotations
 
 import json
 import math
+import re
 from datetime import date, datetime, time, timedelta
 from urllib.parse import urlparse
 
@@ -155,15 +156,21 @@ def _day(value, field: str) -> date | None:
         raise stress_edits.Invalid("Give the date as YYYY-MM-DD.", field) from None
 
 
-def window(start_day, end_day, now: datetime | None = None) -> tuple[datetime, datetime | None]:
+def window(
+    start_day, end_day, now: datetime | None = None, hours: str = ""
+) -> tuple[datetime, datetime | None]:
     """The closure's window from its dates in the region's days: from the start of the first
-    (today where none is given) to the end of the last (None: until a reviewer ends it)."""
+    (today where none is given) to the end of the last (None: until a reviewer ends it). `hours`
+    ("06:30-19:00") are a one-day closure's own, where the agency gives them."""
     now = now or timezone.now()
     zone = _zone_info()
     first = _day(start_day, "start") or now.astimezone(zone).date()
     last = _day(end_day, "end")
     start = datetime.combine(first, time(0), zone)
     end = None if last is None else datetime.combine(last + timedelta(days=1), time(0), zone)
+    if hours and first == last:
+        opens, shuts = (time.fromisoformat(part) for part in hours.split("-"))
+        start, end = datetime.combine(first, opens, zone), datetime.combine(last, shuts, zone)
     if end is not None and end <= start:
         raise stress_edits.Invalid("The last day is before the first.", "end")
     if end is not None and end <= now:
@@ -171,6 +178,12 @@ def window(start_day, end_day, now: datetime | None = None) -> tuple[datetime, d
     if start > now + AHEAD_MAX or (end is not None and end > now + AHEAD_MAX):
         raise stress_edits.Invalid("A closure can be entered up to two years ahead.", "start")
     return start, end
+
+
+def over(day: str, hours: str) -> bool:
+    """Whether a one-day closure's hours (`window`) are past."""
+    shuts = time.fromisoformat(hours.split("-")[1])
+    return datetime.combine(date.fromisoformat(day), shuts, _zone_info()) <= timezone.now()
 
 
 def clean_reason(reason) -> str:
@@ -306,6 +319,7 @@ def _make(
     on_foot=True,
     agent_key="",
     winter=False,
+    hours="",
 ) -> ReviewedClosure:
     # on_foot=True: closed on foot unless the reviewer says otherwise - Claude's default, not
     # measured (C4-1). `create` and `confirm_report` pass the same default on.
@@ -332,7 +346,7 @@ def _make(
         end = (first + timedelta(days=days)).isoformat()
     if far:
         end, open_ended = soonest.isoformat(), True  # "at least through" it, moved on later
-    begins, ends = window(start, end)
+    begins, ends = window(start, end, hours=hours)
     if line is not None and way_ids:
         raise stress_edits.Invalid("Send the road pieces or a drawn line, not both.", "line")
     if line is not None:
@@ -394,8 +408,10 @@ def create(
     on_foot=True,
     agent_key="",
     winter=False,
+    hours="",
 ) -> ReviewedClosure:
-    """A closure a reviewer enters (an agent's with `agent_key`). Raises EditRefused."""
+    """A closure a reviewer enters (an agent's with `agent_key`). `hours`: `window`'s, the worker's
+    alone. Raises EditRefused."""
     _check(user)
     closure = _make(
         user,
@@ -408,6 +424,7 @@ def create(
         on_foot=on_foot,
         agent_key=agent_key,
         winter=winter,
+        hours=hours,
     )
     audit.record(
         _account(user), "closure_enter", "reviewed_closure", closure.pk,
@@ -498,15 +515,15 @@ def end_now(user, closure_id: int) -> ReviewedClosure:
 
 
 def extend(
-    user, closure_id: int, end_day=None, start_day=None, winter: bool | None = None
+    user, closure_id: int, end_day=None, start_day=None, winter: bool | None = None, hours=""
 ) -> ReviewedClosure:
     """Move a closure's last day on to `end_day`, the region's tomorrow where none is given (an
     agent's, while its alert is still up). A closure that lasts to that day already is left as
     it is, so the agent may ask at every check; to end one sooner, `end_now`. An open-ended one
     given a last day takes that day, even a sooner one, and reads "through" it from then on.
     The worker's takes the days its agency's page gives, sooner or later: the last (`end_day`),
-    and the first (`start_day`, the worker's alone). `winter`, where given, is whether the page
-    now says it is closed only for the winter."""
+    and the first (`start_day`, the worker's alone, as `hours`). `winter`, where given, is
+    whether the page now says it is closed only for the winter."""
     _check(user)
     today = timezone.now().astimezone(_zone_info()).date()
     first = _day(start_day, "start") if user is WORKER else None
@@ -521,7 +538,9 @@ def extend(
         far = user is WORKER and last > today + timedelta(AGENT_AHEAD_DAYS)
         if far:
             last = today + timedelta(AGENT_AHEAD_DAYS)
-        begins, ends = window(first and first.isoformat(), last.isoformat())
+        begins, ends = window(
+            first and first.isoformat(), last.isoformat(), hours=hours if first else ""
+        )
         before = (closure.start, closure.end, closure.open_ended, closure.winter)
         if winter is not None:
             closure.winter = winter
@@ -563,13 +582,25 @@ def live_rows(now: datetime | None = None):
     )
 
 
+def _title(closure: ReviewedClosure) -> str:
+    """What the card names. A drawn stretch has no road, so an agent's says what it closed and why,
+    from its reason: "L Street NW: swearing-in ceremony" of "L Street NW closed: swearing-in
+    ceremony (MPD)"; the card names the source itself."""
+    if closure.road:
+        return f"{closure.road}: closed"
+    if not closure.agent_key:
+        return "Closed"
+    said = re.sub(r" \([^()]*\)$", "", closure.reason)
+    return re.sub(r" closed(?=: |$)", "", said, count=1)[:200] or "Closed"
+
+
 def zones_of(closure: ReviewedClosure) -> list[rules.Zone]:
     """The closure's Zones. Closed to people on foot too unless the reviewer said the sidewalk
     stays open: a row with no say (null) is one from before C4-1, closed on foot."""
     road = closure.road or None
     # Null reads as closed on foot: Claude's default, not measured (C4-1).
     on_foot = closure.on_foot is not False
-    title = f"{road}: closed" if road else "Closed"
+    title = _title(closure)
     out = []
     for index, line in enumerate(closure.lines or []):
         if not isinstance(line, list) or len(line) < 2:

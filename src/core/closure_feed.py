@@ -26,9 +26,11 @@ import re
 import urllib.error
 import urllib.parse
 import urllib.request
-from datetime import UTC, date, datetime, timedelta
+from datetime import UTC, date, datetime, time, timedelta
 
 from django.conf import settings
+
+from routemaker.workzones import clock_text
 
 logger = logging.getLogger(__name__)
 
@@ -104,13 +106,19 @@ def _what(reason: str) -> str:
     return re.sub(r" closed(?=: | \()", "", reason, count=1)
 
 
+def _hour(moment, zone) -> str:
+    """ "6:30 am", or "" at midnight: a closure by whole days."""
+    return "" if moment.astimezone(zone).time() == time(0) else clock_text(moment)
+
+
 def _lead(start, zone, now: datetime) -> str:
-    """ "Closed", or for one that starts later today or tomorrow a clock, as its map sign has
-    (the owner, 2026-12-31: "a different icon and color")."""
+    """ "Closed", or for one that starts later today or tomorrow a clock and when, as its map sign
+    has (the owner, 2026-12-31: "a different icon and color")."""
     if start and start > now:
         days = (start.astimezone(zone).date() - now.astimezone(zone).date()).days
         if days < 2:
-            return "🕒 **Closes " + ("tomorrow" if days else "later today") + "**: "
+            when = " ".join(filter(None, ("tomorrow" if days else "today", _hour(start, zone))))
+            return f"🕒 **Closes {when}**: "
     return "⛔ **Closed**: "
 
 
@@ -144,7 +152,8 @@ def entry(
         through = "through at least" if closure.open_ended else "through"
         if first == last and not closure.open_ended:
             # One day, perhaps weeks off: "through" it read as closed from now on.
-            lines.append(last)
+            hours = [_hour(m, zone) for m in (closure.start, closure.end)]
+            lines.append(f"{last}, {hours[0]} to {hours[1]}" if all(hours) else last)
         else:
             lines.append(
                 f"{first} {through} {last}" if first and first != last else f"{through} {last}"

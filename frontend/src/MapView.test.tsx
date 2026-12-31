@@ -440,14 +440,16 @@ test("a winter closure has its own sign, there only zoomed in, and zooming out l
 });
 
 test("a closure starting tomorrow has a violet clock sign, not the red barrier (Stephen, 2026-12-31)", async () => {
-  const event = { id: "reviewer-57-0", source: "reviewer", source_name: "mpdc.dc.gov", url: null, kind: "closed", severity: "red", soon: "tomorrow", title: "L Street NW: closed", road: null, when_text: "Closed tomorrow", start: null, end: null,
+  const event = { id: "reviewer-57-0", source: "reviewer", source_name: "mpdc.dc.gov", url: null, kind: "closed", severity: "red", soon: "tomorrow 6:30 am", title: "L Street NW: Swearing-In Ceremony", road: null, when_text: "Closed tomorrow 6:30 am to 7 pm", start: null, end: null,
     effect: "none", delay_s: null, effect_text: "Open until then.", can_bypass: false, bypassed: false, from_m: null, to_m: null, point: [-77.023, 38.904], line: [] };
   const screen = await render(<MapView {...propsWith({ route: { ...ROUTE, bikeshare: null, transit: null, work_zones: { closures: [event] } } })} />);
   assert.equal(screen.container.querySelector("button.closure-red"), null);
   const sign = screen.container.querySelector<HTMLButtonElement>("button.closure-soon")!;
   assert.match(sign.innerHTML, /#6d28d9/);
+  assert.equal(sign.querySelector(".closure-when")!.textContent, "Tomorrow 6:30 am", "when it starts, on the map itself");
+  assert.match(sign.getAttribute("aria-label")!, /^Road closes tomorrow: L Street NW: Swearing-In Ceremony\. Closed tomorrow 6:30 am to 7 pm/);
   await click(sign);
-  assert.match([...document.querySelectorAll(".closure-card")].at(-1)!.textContent!, /^Road closes tomorrowL Street NWOpen until then\.Source/);
+  assert.match([...document.querySelectorAll(".closure-card")].at(-1)!.textContent!, /^Road closes tomorrowL Street NW: Swearing-In CeremonyClosed tomorrow 6:30 am to 7 pmOpen until then\.Source/);
 });
 
 test("a closed stretch's line has a white casing, and a winter one's line and casing come at the same zoom as its sign", async () => {
