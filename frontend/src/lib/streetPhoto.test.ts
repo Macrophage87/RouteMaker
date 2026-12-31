@@ -63,7 +63,7 @@ test("the panel shows the photo as a link to Mapillary in a new tab, the date un
   const view = src("StreetPhotoView.tsx");
   assert.match(view, /<img src=\{photo\.image_url\} alt=\{photoAlt\(title, photo\)\}/);
   assert.match(view, /<a href=\{photo\.viewer_url\} target="_blank" rel="noopener noreferrer">/);
-  assert.match(view, /\{photo\.date_words\}/);
+  assert.match(view, /\{photoDateWords\(photo\)\}/);
   assert.match(view, /\{NO_PHOTO_TEXT\}/);
   // No token in the front end, and no Mapillary script.
   assert.doesNotMatch(src("lib/streetPhoto.ts"), /MLY\||access_token|mapillary-js/i);

@@ -396,8 +396,10 @@ export function infoHelp(accessMode: boolean, go = false, touch = false): string
     touch && !accessMode
       ? []
       : [
-          `From the keyboard: with the map focused, press I for the road at the center of the map, or ${ways.roadAndAdd}.`,
-          `With NVDA or JAWS, I reaches the map only in focus mode (in browse mode it moves to the next list item); ${accessMode ? "" : "in accessibility mode, "}${MAP_TOOLS_LABEL} works in either.`,
+          tEs("From the keyboard: with the map focused, press I for the road at the center of the map, or {ways}.", { ways: ways.roadAndAdd }),
+          accessMode
+            ? tEs("With NVDA or JAWS, I reaches the map only in focus mode (in browse mode it moves to the next list item); {tools} works in either.", { tools: tEs("Map tools") })
+            : tEs("With NVDA or JAWS, I reaches the map only in focus mode (in browse mode it moves to the next list item); in accessibility mode, {tools} works in either.", { tools: tEs("Map tools") }),
         ];
   return [
     touch

@@ -17,7 +17,7 @@ import { MapTools } from "./MapTools.tsx";
 // The rings, on first use (the first-load budget); the sheet itself, below, opens at once.
 const ReachSheet = later(() => import("./ReachSheet.tsx").then((m) => m.ReachSheet));
 import { REACH_DEFAULT, reachFromHash, type ReachView } from "./lib/reach.ts";
-import { t } from "./lib/i18n.ts";
+import { t, tEs } from "./lib/i18n.ts";
 import { APP_VERSION, versionShort } from "./lib/appVersion.ts";
 import { ACCESS_LABEL, ACCESS_MODE_CLASS, accessModeParts, accessModeToggle, browserStore, readAccessMode, writeAccessMode } from "./lib/accessMode.ts";
 import { placeAtSpot, requestAfterClose, type InfoRequest, type TrailRider } from "./lib/roadInfo.ts";
@@ -7156,7 +7156,7 @@ export function App() {
   };
   const repairList = useMemo(() => {
     if (view !== "repair") return null;
-    if (repairData === null) return { items: [] as RepairNearby[], said: "Loading repair stands and bike shops…" };
+    if (repairData === null) return { items: [] as RepairNearby[], said: tEs("Loading repair stands and bike shops…") };
     if (repairData === "unavailable") return { items: [] as RepairNearby[], said: REPAIR_UNAVAILABLE };
     const from = placesOrigin();
     if (!from) return { items: [] as RepairNearby[], said: REPAIR_NO_ORIGIN };
@@ -8312,7 +8312,7 @@ export function App() {
           start={fromHere.includes(points[0]) ? YOUR_LOCATION : goPlaceName(namer.name(points[0])?.name, points[0])}
           destination={
             loopVias
-              ? "Back to the start"
+              ? tEs("Back to the start")
               : preset === "rebalance"
                 ? // No destination: the dock is chosen at the pick-up dock, from the counts then (lib/rebalanceDock.ts).
                   REBALANCE_ENDS_AT_DOCK

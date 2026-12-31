@@ -111,7 +111,7 @@ test("the closed icon's centre is the strike, its edge grey", () => {
 
 test("the station's card and the nearest list say 'closed' in words", () => {
   const card = src("railInteraction.ts");
-  assert.match(card, /name\.textContent = closed \? `\$\{station\.name\}, closed: \$\{closed\}` : station\.name;/);
+  assert.match(card, /name\.textContent = closed \? tEs\("\{station\}, closed: \{reason\}", \{ station: station\.name, reason: closed \}\) : station\.name;/);
   const places = metroPlaces([EASTERN], () => "no Metro service today");
   assert.equal(places[0].title, "Eastern Market Metro station, closed: no Metro service today");
   assert.equal(metroPlaces([EASTERN])[0].title, "Eastern Market Metro station");
@@ -174,7 +174,7 @@ test("tapping a Metro or rail station still asks for the status, in a ride too (
   const card = src("railInteraction.ts");
   const open = card.slice(card.indexOf("openCard({ hit, station })"));
   assert.match(open, /options\.statusNow\?\.\(\)\.then\(\(closedNow\) => \{/);
-  assert.match(open, /name\.textContent = closed \? `\$\{station\.name\}, closed: \$\{closed\}` : station\.name;/);
+  assert.match(open, /name\.textContent = closed \? tEs\("\{station\}, closed: \{reason\}", \{ station: station\.name, reason: closed \}\) : station\.name;/);
 });
 
 // --- WMATA's badges (the owner, 2026-10-18: "Put a little notice marker on all the stations that have

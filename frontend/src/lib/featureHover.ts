@@ -14,6 +14,7 @@ import { fetchSegmentInfo } from "./roadInfo.ts";
 import { TrailProfileChart, fetchTrailProfile, type TrailProfile } from "./trailProfile.ts";
 import { MTB_LEVEL_OPTIONS } from "./mtbMode.ts";
 import { MTB_LEVELS } from "../stressStyle.js";
+import { tEs } from "./i18n.ts";
 
 export interface HoverWords {
   /** Distinguishes one card from another, so the card is built only when it changes. */
@@ -45,12 +46,12 @@ export function trailHoverWords(properties: Record<string, unknown>, way = ""): 
   // Which scale set it, and both where both are mapped (the owner, 2026-10-28); tiles from before the scales were
   // kept carry neither, and the card says what the level means on either, as before.
   const set = mtbScaleWords(properties.mtb_scale, properties.mtb_imba);
-  const scale = level ? (set ?? `rated ${MTB_LEVELS.find((l: { level: number }) => l.level === level.level)?.scale}`) : undefined;
-  const title = named || "Mountain-bike trail";
-  const rated = level ? `${level.label}: ${scale} in OpenStreetMap` : "Not rated: no difficulty is mapped for this trail";
+  const scale = level ? (set ?? tEs("rated {scale}", { scale: tEs(MTB_LEVELS.find((l: { level: number }) => l.level === level.level)?.scale ?? "") })) : undefined;
+  const title = named || tEs("Mountain-bike trail");
+  const rated = level ? tEs("{level}: {scale} in OpenStreetMap", { level: level.label, scale: scale! }) : tEs("Not rated: no difficulty is mapped for this trail");
   // What its yellow edge on the map means (stressStyle.js MTB_ATV_EDGE).
   const atv = properties.atv === true;
-  return { key: `trail|${way}|${title}|${level?.level ?? ""}${atv ? "|atv" : ""}`, title, detail: atv ? `Shared with ATVs. ${rated}` : rated };
+  return { key: `trail|${way}|${title}|${level?.level ?? ""}${atv ? "|atv" : ""}`, title, detail: atv ? `${tEs("Shared with ATVs.")} ${rated}` : rated };
 }
 
 /** The highest grade a scale value names, held to the scale's `top` (`routemaker.singletrack.scale_grade`): `2+` 2, `1-2` 2. */
@@ -72,8 +73,8 @@ export function mtbScaleWords(sScale: unknown, imba: unknown): string | null {
   const iWords = `IMBA ${i}`;
   if (s !== null && i !== null) {
     const sLevel = Math.min(s, 4);
-    if (sLevel === i) return `${sWords} and ${iWords} (rated on both scales)`;
-    return sLevel > i ? `${sWords} (also rated ${iWords}, easier)` : `${iWords} (also rated ${sWords}, easier)`;
+    if (sLevel === i) return tEs("{s} and {imba} (rated on both scales)", { s: sWords, imba: iWords });
+    return tEs("{scale} (also rated {other}, easier)", sLevel > i ? { scale: sWords, other: iWords } : { scale: iWords, other: sWords });
   }
   if (s !== null) return sWords;
   if (i !== null) return iWords;

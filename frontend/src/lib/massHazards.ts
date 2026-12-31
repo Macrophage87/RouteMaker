@@ -209,7 +209,7 @@ export function hazardProblem(level: HazardLevel | null, reason: string): { fiel
 /** POST /api/mass-hazards. */
 export async function sendHazard(origin: string, request: HazardRequest, csrf: string | null, run: Fetch = fetch): Promise<HazardOutcome> {
   const r = await call<{ message: string }>(`${origin}/api/mass-hazards`, { method: "POST", body: JSON.stringify(request) }, csrf, run);
-  return r.ok ? { kind: "sent", message: r.body.message } : { kind: "refused", status: r.status, message: r.message, field: r.field };
+  return r.ok ? { kind: "sent", message: serverSaid(r.body.message) } : { kind: "refused", status: r.status, message: r.message, field: r.field };
 }
 
 // ---- The admin's review (SuggestionReview.tsx with HAZARD_REVIEW) ----

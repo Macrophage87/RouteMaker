@@ -20,8 +20,8 @@
 import { ACCESSIBILITY_PALETTE, currentPalette, currentTiers, halfStep } from "../stressStyle.js";
 import type { StressSpan } from "./api.ts";
 import { ROUTE_AVOID_HALO, ROUTE_AVOID_MAGENTA } from "./avoidColour.ts";
+import { STEP_WORDS, ratingWords } from "./stepWords.ts";
 import { tEs } from "./i18n.ts";
-import { STEP_WORDS } from "./stepWords.ts";
 
 export type StressKey = "1" | "2" | "3" | "4" | "5" | "unknown";
 export type StressMetres = Partial<Record<StressKey, number>>;
@@ -120,7 +120,7 @@ function halfRow(tier: Tier, tiers: Tier[]) {
   return {
     key: `${tier.tier}h` as HalfKey,
     short: `LTS ${step}`,
-    label: STEP_WORDS[step],
+    label: ratingWords(STEP_WORDS[step]),
     color: (half.solid ? half.color : tier.color) as string,
     casing: (half.solid ? half.outline : tier.casing) as string,
     ...(half.solid ? {} : { dash: half.color as string, ...(half.outline ? { dashOutline: half.outline as string } : {}) }),
@@ -141,7 +141,7 @@ export function stressSegments(stress: BarMetres, spans?: readonly BarSpan[] | n
       {
         key: String(t.tier) as BarKey,
         short: t.short,
-        label: t.label,
+        label: ratingWords(t.label),
         ...(t.tier === 5 && usesAvoid ? { color: ROUTE_AVOID_MAGENTA, casing: ROUTE_AVOID_HALO } : { color: t.color, casing: t.casing }),
       },
       ...(t.tier < 5 && metresOf(metres, `${t.tier}h` as HalfKey) > 0 ? [halfRow(t, tiers)] : []),
