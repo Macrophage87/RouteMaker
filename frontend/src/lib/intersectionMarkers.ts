@@ -12,7 +12,7 @@ import type { JunctionGroupSummary, JunctionWarning, ProfileCrossing, RatedJunct
 import { currentPalette, relativeLuminance } from "../stressStyle.js";
 import { ratedDotFill, ratedLevelText } from "./ratedDot.ts";
 import { FEET_PER_MILE, KM_PER_MILE, both, formatDistance } from "./format.ts";
-import { t } from "./i18n.ts";
+import { t, tEs } from "./i18n.ts";
 import { corkersFor } from "./profileChart.ts";
 
 export type Severity = JunctionWarning["severity"];
@@ -202,15 +202,15 @@ export function junctionCounts(items: readonly Pick<JunctionWarning, "severity">
 
 /** The list's heading: how many of each colour, red first. */
 export function junctionHeadline(counts: JunctionCounts): string {
-  if (counts.total === 0) return "No stressful junctions on this route";
+  if (counts.total === 0) return tEs("No stressful junctions on this route");
   const parts: string[] = [];
-  if (counts.red > 0) parts.push(`${counts.red} very high stress`);
-  if (counts.orange > 0) parts.push(`${counts.orange} higher stress`);
-  return `Junctions to watch: ${parts.join(", ")}`;
+  if (counts.red > 0) parts.push(tEs("{n} very high stress", { n: counts.red }));
+  if (counts.orange > 0) parts.push(tEs("{n} higher stress", { n: counts.orange }));
+  return tEs("Junctions to watch: {list}", { list: parts.join(", ") });
 }
 
 /** What the list says beside it: how to get away from one. */
-export const JUNCTION_HINT = "Drag the route away from a marker to avoid it.";
+export const JUNCTION_HINT = tEs("Drag the route away from a marker to avoid it.");
 
 /**
  * The two shapes: a warning triangle for orange, a diamond (the road-warning
