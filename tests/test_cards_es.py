@@ -10,6 +10,7 @@ import json
 import re
 
 import pytest
+from django.http import HttpResponse
 
 from core import api, cards_es, junction_facts, segment_info, stress_edits
 from routemaker import (
@@ -502,3 +503,27 @@ def test_the_apps_spanish_literals_are_these():
     assert ES_PLAN["Allowed"] == "Permitidas"
     assert ES_PLAN["Source: {who}"].startswith("Fuente: ")
     assert ES_PLAN[" (rated LTS {level})"] == " (calificado LTS {level})"
+
+
+def test_the_endpoints_take_the_language(monkeypatch):
+    seen = []
+
+    def road_answer(*_):
+        seen.append(lang.language())
+        return cards_es.road_card(segment_info.describe(road(), ROUTER))
+
+    monkeypatch.setattr(segment_info, "segment_info", road_answer)
+    monkeypatch.setattr(
+        junction_facts,
+        "junction_facts",
+        lambda *_: seen.append(lang.language()) or {"found": False, "roads": []},
+    )
+    for asked, view in (
+        (api.SegmentInfoIn, api.road_info),
+        (api.JunctionFactsIn, api.junction_facts),
+    ):
+        for language in ("es", "xx", None):
+            given = {"lang": language} if language else {}
+            # The view inside its rate limits, which need the database.
+            view(None, asked(lat=38.9, lon=-77.0, **given), HttpResponse())
+    assert seen == ["es", "en", "en"] * 2

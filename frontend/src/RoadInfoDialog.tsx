@@ -202,7 +202,7 @@ function SummaryLines({ rows, label, first = false }: { rows: SummaryRow[]; labe
             {row.label}
             <span className="visually-hidden">: </span>
           </span>
-          <span>
+          <span lang={row.lang}>
             {valueParts(row.value).map((part, n) => (
               <span key={n}>
                 {n > 0 && (
@@ -621,13 +621,13 @@ export function RoadInfoDialog({ request, hazards = null, massRide, station, rai
   const rating = (
     <>
       {ready && leadsWithLevel(ready) ? (
-        <LevelBox tier={ready.tier as number} half={(ready.step ?? 0) % 1 !== 0} badge={levelBadge(ready) as string} words={levelWords(ready)} narrative={ready.narrative as string} />
+        <LevelBox tier={ready.tier as number} half={(ready.step ?? 0) % 1 !== 0} badge={levelBadge(ready) as string} words={levelWords(ready)} narrative={ready.narrative as string} lang={ready.narrative_lang} />
       ) : (
         <SummaryLines rows={summary.filter((row) => row.id === "stress" || row.id === "why")} label={t("Summary")} />
       )}
-      {ready && <RoadFacts facts={closed ? [...cardFacts(ready), ...detailFacts(ready)] : cardFacts(ready)} marks={ready.evidence != null} label={t("What the level rests on")} uid={factsId} />}
+      {ready && <RoadFacts facts={closed ? [...cardFacts(ready), ...detailFacts(ready)] : cardFacts(ready)} marks={ready.evidence != null} label={t("What the level rests on")} uid={factsId} lang={ready.lang} />}
       <SummaryLines rows={lines.rest} label={t("More about this road")} />
-      {ready?.evidence && <EvidenceLine evidence={ready.evidence} />}
+      {ready?.evidence && <EvidenceLine evidence={ready.evidence} lang={ready.lang} />}
     </>
   );
   const links = station ? stationLinks(station, WMATA_SLUGS) : [];
@@ -845,7 +845,7 @@ export function RoadInfoDialog({ request, hazards = null, massRide, station, rai
           >
             <summary>{DETAILS_TEXT}</summary>
             {closed && rating}
-            {!closed && <RoadFacts facts={detailFacts(ready)} marks={ready.evidence != null} label={t("What the level rests on")} uid={factsId} />}
+            {!closed && <RoadFacts facts={detailFacts(ready)} marks={ready.evidence != null} label={t("What the level rests on")} uid={factsId} lang={ready.lang} />}
             {sections.map((section) => (
               <section key={section.id} className={`road-info-section road-info-${section.id}`} aria-labelledby={id(section.id)}>
                 <h3 id={id(section.id)}>{section.heading}</h3>
@@ -854,7 +854,7 @@ export function RoadInfoDialog({ request, hazards = null, massRide, station, rai
                     <div key={row.label} className="road-info-row">
                       <dt>{row.label}</dt>
                       <dd>
-                        {row.value}
+                        {row.lang ? <span lang={row.lang}>{row.value}</span> : row.value}
                         {row.source && <span className="road-info-source">{t("Source: {source}", { source: row.source })}</span>}
                       </dd>
                     </div>
