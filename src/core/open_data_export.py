@@ -40,7 +40,8 @@ from pathlib import Path
 from django.conf import settings
 from django.db import connection, transaction
 
-from routemaker import open_data
+from pipeline import source
+from routemaker import coverage, open_data
 from routemaker import open_data_files as files
 
 from .segment_info import ACCESS_WORDS
@@ -427,6 +428,12 @@ def _tee(rows: Iterator[tuple[dict, bytes]], beside: list) -> Iterator[tuple[dic
         yield item
 
 
+def map_states() -> list[str]:
+    """The states of the map's configured areas, the joined ones too."""
+    served = {coverage.HOME, *coverage.joined(), *coverage.areas()}
+    return sorted({state for area in served for state in source.AREA_STATES[area]})
+
+
 def export(
     out_dir: Path,
     built: str,
@@ -479,12 +486,21 @@ def export(
     metros = [(area.key, area.name, result.areas[area.name]) for area in areas]
     described = {name: (open_data.LAYER_FIELDS[name], result.counts[name]) for name in names}
     (folder / "README.md").write_text(
-        files.readme(built, described, result.comparison, metros=metros),
+        files.readme(built, described, result.comparison, metros=metros, states=map_states()),
         encoding="utf-8",
     )
     (folder / "LICENSE.md").write_text(files.LICENSE_TEXT, encoding="utf-8")
 
-    common = [folder / "README.md", folder / "LICENSE.md", folder / "agency-comparison.json"]
+    sources = files.sources_csv(map_states())
+    (folder / "sources.csv").write_text(sources, encoding="utf-8")
+    # Beside the zips too, so the release's page shows it without a download of the data.
+    beside = out_dir / f"routemaker-data-{built}-sources.csv"
+    beside.write_text(sources, encoding="utf-8")
+
+    common = [
+        folder / name
+        for name in ("README.md", "LICENSE.md", "sources.csv", "agency-comparison.json")
+    ]
     for key, kinds in members.items():
         for kind, paths in kinds.items():
             target = out_dir / f"routemaker-data-{built}-{key}-{kind}.zip"
@@ -492,7 +508,7 @@ def export(
                 for member in [*paths, *common]:
                     archive.write(member, member.relative_to(out_dir))
             result.zips.append(target)
-    sums = "".join(f"{_sha256(z)}  {z.name}\n" for z in result.zips)
+    sums = "".join(f"{_sha256(z)}  {z.name}\n" for z in (*result.zips, beside))
     (out_dir / f"routemaker-data-{built}-SHA256SUMS").write_text(sums, encoding="utf-8")
     return result
 
@@ -523,7 +539,7 @@ def _write_area(
         result.counts[name] += count
         if name == "roads":
             result.areas[area.name] = count
-    gpkg.about(files.about_rows(built))
+    gpkg.about(files.about_rows(built, map_states()))
     gpkg.close()
     result.indexed += files.add_spatial_index(gpkg.path, [name for name, *_ in layers])
     return out

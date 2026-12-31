@@ -110,10 +110,10 @@ day="${build:0:4}-${build:4:2}-${build:6:2}"
 	[ "$rc" != 137 ] || fail "export_open_data was killed, most likely out of memory (its limit is in compose.beta.yaml, migrate)"
 	fail "export_open_data failed (above)"
 }
-mapfile -t files < <(find "$out" -maxdepth 1 -type f \( -name 'routemaker-data-*.zip' -o -name 'routemaker-data-*-SHA256SUMS' \) | sort)
+mapfile -t files < <(find "$out" -maxdepth 1 -type f \( -name 'routemaker-data-*.zip' -o -name 'routemaker-data-*-sources.csv' -o -name 'routemaker-data-*-SHA256SUMS' \) | sort)
 # Three zips a metro area; SHA256SUMS is written last and names every zip.
 sums=$(find "$out" -maxdepth 1 -name 'routemaker-data-*-SHA256SUMS')
-[ -n "$sums" ] && [ "${#files[@]}" -ge 4 ] || fail "the export left ${#files[@]} files, not its zips and SHA256SUMS"
+[ -n "$sums" ] && [ "${#files[@]}" -ge 5 ] || fail "the export left ${#files[@]} files, not its zips, sources.csv and SHA256SUMS"
 models="$out/routemaker-rating-models-$day.zip"
 "$py" - "$RM_SRC" "$models" "$sums" <<'PY' || fail "could not zip the rating models (above)"
 import hashlib, sys, zipfile
@@ -163,11 +163,12 @@ lines = [line for line in lines if not re.match(r"^\s*!\[", line)]
 # The README's first two sections, as the release's words were by hand (OPERATIONS.md).
 parts = [p for p in re.split(r"(?m)^(?=## )", open(readme, encoding="utf-8").read()) if p.strip()]
 link = f"https://github.com/{repo}/blob/{tag}/docs/releases/maps/{build}.md"
+SOURCES = "`sources.csv` links every source, including those we may not pass on."
 MODELS = (
     "The `rating-models` zip holds our trained rating models. They rate no street. "
     "They estimate junctions our raters have not reached. See its README for their limits."
 )
-print("\n".join([*lines, "", f"Map notes: {link}", "", "".join(parts[:2]).strip(), "", MODELS]))
+print("\n".join([*lines, "", f"Map notes: {link}", "", "".join(parts[:2]).strip(), "", SOURCES, "", MODELS]))
 PY
 	)
 	# Back on an older map after a rollback: its release is not GitHub's "Latest".

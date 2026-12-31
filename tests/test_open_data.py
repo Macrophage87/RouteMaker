@@ -5,6 +5,7 @@ out ("For anything we don't hava license on, just link to it."), and that the fi
 from __future__ import annotations
 
 import csv
+import io
 import json
 import re
 import shutil
@@ -137,7 +138,9 @@ class TestRoadRow:
         assert (dc["aadt"], dc["aadt_year"], dc["aadt_source"]) == (12000, 2024, "ddot")
         assert dc["md_count_linked"] is False
 
-    @pytest.mark.parametrize("agency", ["penndot", "deldot", "wvdoh"])
+    @pytest.mark.parametrize(
+        "agency", ["penndot", "deldot", "wvdoh", "njdot", "ctdot", "a-new-agency"]
+    )
     def test_records_only_linked_are_left_blank(self, agency):
         held = {
             "volume_source": agency, "volume_aadt": 9123, "volume_year": 2025,
@@ -150,7 +153,6 @@ class TestRoadRow:
             assert out[name] is None, name
         assert out["rule"] is None and out["oneway"] is False
         assert out["lts"] == 3.0 and out["md_count_linked"] is False
-        assert agency in " ".join(n for n, *_ in open_data.LINKED_NOT_INCLUDED).lower()
         # Each value goes by its own source: OSM's speed and lanes stay beside their count.
         osm = {"maxspeed": "osm", "lanes": "osm", "aadt": agency}
         out = open_data.road_row(seg(**held, attr_sources=osm), ACCESS)
@@ -290,6 +292,47 @@ def test_the_readme_links_every_source_left_out_and_names_no_server():
     assert "ODbL" in text and "OpenStreetMap" in text
     assert "FDOT" in text and "DISCLAIMER OF LIABILITY" in text
     assert not re.search(r"routemakerdc|amazonaws", text, re.IGNORECASE)
+
+
+def test_a_count_with_no_source_named_stays_out():
+    out = open_data.road_row(seg(volume_source=None, volume_aadt=48236), ACCESS)
+    assert out["aadt"] is None and out["aadt_source"] is None
+
+
+def test_every_linked_agency_has_its_link():
+    from core.segment_info import ATTR_SOURCES, VOLUME_SOURCES
+
+    text = " ".join(n for n, *_ in open_data.LINKED_NOT_INCLUDED).lower()
+    with open_data.LINKED_SOURCES.open(encoding="utf-8") as file:
+        text += file.read().lower()
+    linked = {*ATTR_SOURCES, *VOLUME_SOURCES} - open_data.OPEN_ROAD_AGENCIES - {"osm"}
+    assert "njdot" in linked
+    for agency in linked:
+        assert {"mdot-sha": "mdot sha", "penndot-local": "penndot"}.get(agency, agency) in text
+
+
+def test_the_sources_file_links_the_included_and_the_maps_states_linked_ones():
+    rows = list(csv.DictReader(io.StringIO(files.sources_csv(["PA", "NJ"]))))
+    assert tuple(rows[0]) == open_data.SOURCE_COLUMNS
+    assert {r["state"] for r in rows} == {"", "NJ", "PA"}
+    assert all(r["link"].startswith("https://") for r in rows)
+    assert len({r["link"] for r in rows}) == len(rows)
+    yes = [r["publisher"] for r in rows if r["included"] == "yes"]
+    assert "VDOT" in yes and "Lee County, Florida" in yes and len(yes) == len(open_data.INCLUDED)
+    text = files.readme("2026-12-31", {}, states=["PA", "NJ"])
+    about = " ".join(value for _, value in files.about_rows("2026-12-31", ["PA", "NJ"]))
+    for row in rows:
+        assert row["link"] in text and row["link"] in about, row["link"]
+    assert "Charlottesville" not in text
+
+
+def test_the_maps_states_count_the_joined_areas(settings):
+    from core.open_data_export import map_states
+
+    settings.COVERAGE_JOINED = {}
+    assert map_states() == ["DC", "MD", "VA", "WV"]
+    settings.COVERAGE_JOINED = {"pennsylvania-south-jersey": {"boxes": [(-80, 39, -74, 41)]}}
+    assert map_states() == ["DC", "MD", "NJ", "PA", "VA", "WV"]
 
 
 def test_the_readme_names_the_areas_the_export_covers():
@@ -524,13 +567,15 @@ def test_the_export_end_to_end(segment_schemas, tmp_path: Path):
     }
     with zipfile.ZipFile(out / "routemaker-data-2026-11-05-dc-baltimore-csv.zip") as archive:
         assert "routemaker-data-2026-11-05/README.md" in archive.namelist()
+        assert "routemaker-data-2026-11-05/sources.csv" in archive.namelist()
+    assert "Charlottesville" in (out / "routemaker-data-2026-11-05-sources.csv").read_text()
     compared = json.loads((folder / "agency-comparison.json").read_text())
     assert set(compared["agencies"]) == {"moco", "ddot", "mdot-sha", "arlington"}
     arl = compared["agencies"]["arlington"]
     assert arl["buckets"]["ours_higher"]["percent"] == 100.0  # way 1 only, not 2 or 3
     assert "How our ratings compare" in (folder / "README.md").read_text()
     sums = (out / "routemaker-data-2026-11-05-SHA256SUMS").read_text().splitlines()
-    assert len(sums) == 3
+    assert len(sums) == 4
 
 
 @db

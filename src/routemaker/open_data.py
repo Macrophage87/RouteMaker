@@ -23,6 +23,11 @@ licence for. Kept out of the columns, and linked instead (`LINKED_NOT_INCLUDED`)
 - **PennDOT, DelDOT and WVDOH** (the owner, 2026-12-22: used and cited, a link only here): their
   traffic counts, speed limits and lanes (`speed_mph`, `lanes`, `lanes_fewer` and `aadt` are blank
   where theirs, and so is `rule`, which quotes them). VDOT's stay.
+- **Every other road agency not in `OPEN_ROAD_AGENCIES`**, New Jersey's counts among them, the same
+  way: a new agency's figures stay out until its license is read and it is added there.
+- **The state, county and city files in `linked_sources.csv`**, most read only by the raters (the
+  owner, 2026-12-31: "Having links to them and also the included sources should be in the data
+  releases"). Links only; a state's rows go out once the map covers it.
 - **Arlington County's Bike Comfort Index**: cited in the Why notes only.
 - **Capital Bikeshare** trip data (its licence agreement forbids handing it on as a
   dataset): the modelled trips and the popular-corridor class are not exported.
@@ -34,8 +39,10 @@ rack file, and `core.open_data_export` reads nothing else.
 
 from __future__ import annotations
 
+import csv
 import json
 from collections.abc import Iterable, Mapping
+from pathlib import Path
 
 from . import agency_lts
 
@@ -45,9 +52,26 @@ AVOID_LEVEL = 5.0
 # The agency whose layers stay out until Maryland's waiver (PLAN.md, "Licensing").
 MARYLAND = "mdot-sha"
 
-# The road agencies whose records are used and cited but only linked here, by their names in
-# `volume_source` and `attr_sources`.
-LINKED_ROAD_AGENCIES = frozenset({"penndot", "penndot-local", "deldot", "wvdoh"})
+# The road agencies whose figures go out, by their names in `volume_source` and `attr_sources`:
+# each has an open license, a public domain rule or, for VDOT, an open portal (docs/SOURCES.md),
+# and a line in `INCLUDED`. Any other agency's are used and cited, and only linked here.
+OPEN_ROAD_AGENCIES = frozenset(
+    {
+        "ddot",
+        "dc-roadway-block",
+        "baltimore-centerline",
+        "alexandria-transport-streets",
+        "vdot",
+        "fdot",
+        "fdot-rci",
+        "fl-lee",
+        "fl-sarasota",
+        "hpms",
+        "nps-ncr-roads",
+    }
+)
+# What `attr_sources` says where no agency gave the value.
+NOT_AN_AGENCY = frozenset({None, "osm", "default", "owner override"})
 
 # The open agencies whose own levels the download carries beside ours.
 AGENCY_COLUMNS = {"moco": "moco_lts", "ddot": "ddot_lts"}
@@ -258,14 +282,17 @@ def linked_attributes(row: Mapping) -> frozenset[str]:
     sources = row.get("attr_sources")
     sources = json.loads(sources) if isinstance(sources, str) else sources or {}
     return frozenset(
-        key for key in ("maxspeed", "lanes", "oneway") if sources.get(key) in LINKED_ROAD_AGENCIES
+        key
+        for key in ("maxspeed", "lanes", "oneway")
+        if sources.get(key) not in OPEN_ROAD_AGENCIES | NOT_AN_AGENCY
     )
 
 
 def road_row(row: Mapping, access: Mapping[str, tuple[bool, str]]) -> dict:
     """One segment row as the download carries it (`ROAD_FIELDS`, geometry aside)."""
     md_count = row.get("volume_source") == MARYLAND
-    no_count = md_count or row.get("volume_source") in LINKED_ROAD_AGENCIES
+    # A count with no source named is nobody's we can credit, so it stays out too.
+    no_count = row.get("volume_source") not in OPEN_ROAD_AGENCIES
     linked = linked_attributes(row)
     level = download_level(row)
     out = {
@@ -505,15 +532,15 @@ FIELD_NOTES = {
     "rough": "True where the surface is mapped as rough.",
     "lit": "Street lighting as mapped (blank where not mapped).",
     "speed_mph": "The speed limit read, mph (blank where none is on record, or where it is "
-    "PennDOT's, DelDOT's or WVDOH's, linked in the README).",
+    "from an agency only linked in the README).",
     "lanes": "Through lanes as read: in the busier direction of a two-way road (the same each "
     "way unless lanes_fewer says otherwise), or in the one direction of a one-way road "
-    "(blank where unknown, or where PennDOT's, DelDOT's or WVDOH's).",
+    "(blank where unknown, or from an agency only linked in the README).",
     "lanes_fewer": "Through lanes in the other direction of a two-way road, where it has fewer "
     "than lanes (blank where the two are the same, on a one-way road, or where lanes is left out).",
-    "oneway": "True for a one-way road (blank where only PennDOT, DelDOT or WVDOH says).",
+    "oneway": "True for a one-way road (blank where only a linked agency says).",
     "aadt": "Annual average daily traffic, both directions (blank where none, or where it is "
-    "Maryland's, PennDOT's, DelDOT's or WVDOH's, linked in the README).",
+    "from an agency only linked in the README).",
     "aadt_year": "The year of that count.",
     "aadt_source": "Who published the count: ddot, dc-roadway-block (DDOT's too), vdot or fdot.",
     "moco_lts": "Montgomery County Planning's own Bicycle LTS for the way, where it rates it.",
@@ -628,19 +655,124 @@ LINKED_NOT_INCLUDED: tuple[tuple[str, str, str], ...] = (
 )
 
 ODBL_URL = "https://opendatacommons.org/licenses/odbl/1-0/"
-CREDITS: tuple[str, ...] = (
-    "© OpenStreetMap contributors, ODbL 1.0 (https://www.openstreetmap.org/copyright)",
-    "DC Open Data: DDOT (CC BY 4.0, adapted): Roadway Block, 2024 Traffic Volume, Public "
-    "Bike Racks, DDOT Level of Traffic Stress 2020",
-    "City of Baltimore, Department of Transportation (open, Baltimore City Code Art. 1 §9-1(h))",
-    "Montgomery County Planning Department: Bicycle Level of Traffic Stress",
-    "VDOT: traffic volume and posted speed limits",
-    "City of Alexandria, VA (CC0): Transport Streets",
-    "FDOT: posted speed limits, lanes and traffic volume, Florida public records",
-    "Federal Highway Administration, HPMS 2024 (traffic estimates), U.S. public domain",
-    "U.S. Census Bureau (urban areas, homes and jobs) and USGS 3DEP (elevation), U.S. public "
-    "domain",
+# Every source whose data is in the files: (publisher, what of it, license, link).
+INCLUDED: tuple[tuple[str, str, str, str], ...] = (
+    (
+        "© OpenStreetMap contributors",
+        "every road and path",
+        "ODbL 1.0",
+        "https://www.openstreetmap.org/copyright",
+    ),
+    (
+        "DC Open Data: DDOT",
+        "Roadway Block, 2024 Traffic Volume, Public Bike Racks, DDOT Level of Traffic Stress 2020",
+        "CC BY 4.0, adapted",
+        "https://opendata.dc.gov/",
+    ),
+    (
+        "City of Baltimore, Department of Transportation",
+        "street centerline, bike facilities, bike racks",
+        "open, Baltimore City Code Art. 1 §9-1(h)",
+        "https://data.baltimorecity.gov/",
+    ),
+    (
+        "Montgomery County Planning Department",
+        "Bicycle Level of Traffic Stress",
+        "open, with attribution",
+        "https://www.arcgis.com/home/item.html?id=fb903d1ffbc84b219bdb47629bd02b82",
+    ),
+    (
+        "VDOT",
+        "traffic volume, posted speed limits and lanes",
+        "open portal, no restrictions stated",
+        "https://www.virginiaroads.org/",
+    ),
+    (
+        "City of Alexandria, VA",
+        "Transport Streets",
+        "CC0",
+        "https://www.alexandriava.gov/gis/open-data",
+    ),
+    (
+        "FDOT",
+        "posted speed limits, lanes and traffic volume",
+        "Florida public records",
+        "https://www.arcgis.com/home/item.html?id=4a61f17ab4784202ae10d7d5fb3bf9de",
+    ),
+    (
+        "Lee County, Florida",
+        "speed limits",
+        "Florida public records",
+        "https://www.arcgis.com/home/item.html?id=c0bbf975391043dc856b462088478f0e",
+    ),
+    (
+        "Sarasota County, Florida",
+        "speed limits",
+        "Florida public records",
+        "https://www.arcgis.com/home/item.html?id=aac0a6700a8f42398682e691de2f5348",
+    ),
+    (
+        "Florida DEP, Office of Greenways and Trails",
+        "which trails are paved and open to bikes",
+        "Florida public records",
+        "https://ca.dep.state.fl.us/arcgis/rest/services/OpenData/OGT/MapServer/3",
+    ),
+    (
+        "Federal Highway Administration, HPMS 2024",
+        "traffic estimates; speed limits and lanes in some states",
+        "U.S. public domain",
+        "https://data.transportation.gov/d/42um-tgh5",
+    ),
+    (
+        "National Park Service, National Capital Region",
+        "which park roads are open to cars",
+        "U.S. public domain",
+        "https://www.arcgis.com/home/item.html?id=b7f8cb2a84ee42c4bab76549a5d6ec86",
+    ),
+    (
+        "U.S. Census Bureau",
+        "urban areas and homes",
+        "U.S. public domain",
+        "https://www.census.gov/geographies/mapping-files/time-series/geo/tiger-line-file.html",
+    ),
+    (
+        "U.S. Census Bureau, LODES",
+        "jobs",
+        "U.S. public domain",
+        "https://lehd.ces.census.gov/data/",
+    ),
+    (
+        "USGS 3DEP",
+        "elevation",
+        "U.S. public domain",
+        "https://www.usgs.gov/3d-elevation-program",
+    ),
 )
+CREDITS: tuple[str, ...] = tuple(
+    f"{publisher}: {what} ({terms}), {url}" for publisher, what, terms, url in INCLUDED
+)
+
+# Files we have no license to pass on, by state: state,publisher,name,use,license,link.
+LINKED_SOURCES = Path(__file__).with_name("linked_sources.csv")
+
+
+def linked_sources(states: Iterable[str]) -> list[dict[str, str]]:
+    """`linked_sources.csv`'s rows for these states ("PA"), in the file's order."""
+    wanted = set(states)
+    with LINKED_SOURCES.open(encoding="utf-8", newline="") as file:
+        return [row for row in csv.DictReader(file) if row["state"] in wanted]
+
+
+SOURCE_COLUMNS = ("included", "state", "publisher", "name", "use", "license", "link")
+
+
+def source_rows(states: Iterable[str]) -> list[tuple[str, ...]]:
+    """Every source as `SOURCE_COLUMNS`: those in the files, then those only linked."""
+    rows = [("yes", "", who, what, "", terms, url) for who, what, terms, url in INCLUDED]
+    rows += [("no", "", "", name, why, "", url) for name, url, why in LINKED_NOT_INCLUDED]
+    rows += [("no", *(row[key] for key in SOURCE_COLUMNS[1:])) for row in linked_sources(states)]
+    return rows
+
 
 # FDOT's own words, kept beside its data (docs/SOURCES.md).
 FDOT_DISCLAIMER = (

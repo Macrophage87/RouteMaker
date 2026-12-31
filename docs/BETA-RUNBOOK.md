@@ -1901,7 +1901,7 @@ mkdir -p "$RM_STATE/discord"; printf '%s\n' 'CHANNEL_ID' >"$RM_STATE/discord/cha
 `docs/releases/maps/<build>.md`, the agent publishes the map's data release on GitHub
 (`data-<build day>`, by `scripts/beta/data-release.sh` in the 256M migrate container, log
 `$RM_STATE/data-release/log`; Arlington is left out of its comparison,
-and PennDOT's, DelDOT's and WVDOH's speeds, lanes and counts are blank and linked; the rating models go with it as `routemaker-rating-models-<day>.zip`), then the bot posts the
+and the speeds, lanes and counts of agencies with no open license are blank and linked in `sources.csv`; the rating models go with it as `routemaker-rating-models-<day>.zip`), then the bot posts the
 notes to the changelog ending with a link to it. The release links back to the notes file. With
 no token, the post has no link; once a token is stored, the live map's data still goes out, with
 no second post. A missing token, missing notes or a failure is reported once a day; a failed data
