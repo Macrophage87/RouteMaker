@@ -7924,7 +7924,7 @@ is more useful", then "Should we expand further than just those 3 agencies? ther
   not drawn. Its label names the structure ("Pimmit View Park bridge closed"). Known gaps, left
   out rather than guessed: a ford mapped as a node, an underpass where only the road above is
   tagged a bridge, and a structure far from the one search hit of a large park or long road.
-  Each page is read afresh once from the release in `READ_AFRESH_FROM` (v0.51.0), so notices read under
+  Each page is read afresh once from the release in `READ_AFRESH_FROM` (v0.56.0), so notices read under
   an older prompt are asked again; a page with more than `NEW_PER_PAGE` new closures then holds the
   rest as the brake does. A stretch with no two places ("portions of the trails along
   Pimmit Run", a map link) is still left out. A map answer is read whole up to `OSM_READ_MAX` (24 MB) and

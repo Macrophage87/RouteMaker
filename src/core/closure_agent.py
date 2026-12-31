@@ -110,8 +110,8 @@ TRIES_FROM = "0.31.2"
 # Each page is read afresh once from this release on (the state row keeps it): its last reading
 # was asked under an older prompt (v0.33.1: one-place structures were left out; v0.44.0: a road
 # closed to motor vehicles counts unless the page lets bicycles through; v0.45.0: the GAP's
-# mileposts and tunnels; v0.51.0: `winter`).
-READ_AFRESH_FROM = "0.51.0"
+# mileposts and tunnels; v0.51.0: `winter`; v0.56.0: `hours`).
+READ_AFRESH_FROM = "0.56.0"
 # Nominatim's usage policy: at most one search a second.
 SEARCH_GAP_S = 1.1
 USER_AGENT = "RouteMaker-closures"
@@ -960,9 +960,9 @@ For each closure give:
   otherwise [].
 - first_day and last_day: the days the page gives, as YYYY-MM-DD, or "" where it gives none;
   where it gives hours, the days they fall on.
+  Use today's date (given below) to place a day the page writes without a year.
 - hours: for a closure on one day only, the hours the page says the way itself is closed, as
   "06:30-19:00"; not the hours of a parking ban. "" where it gives none, or not both.
-  Use today's date (given below) to place a day the page writes without a year.
 - reason: why it is closed, in a few plain words ("tree down", "bridge repair").
 - winter: true only where the page says winter or the cold season is the whole reason, as for a
   tunnel or a forest road shut every winter. false where work, damage, a slide, a flood, wildlife
@@ -1609,8 +1609,7 @@ def apply(
         if last and date.fromisoformat(last) < today:
             continue
         first, hours = item["first_day"], item.get("hours") or ""
-        if hours and rc.over(last, hours):
-            continue
+        over = bool(hours) and rc.over(last, hours)
         if first and date.fromisoformat(first) > soonest:
             continue  # entered once it is within reach
         for line in item["lines"]:
@@ -1618,6 +1617,11 @@ def apply(
             if key in keep:
                 continue  # two closures drawn as one stretch: one closure
             keep.add(key)
+            if over:  # done for the day, though still listed: no "Reopened" post
+                if key in live:
+                    rc.end_now(rc.WORKER, live[key].pk)
+                    counts["ended"] += 1
+                continue
             if ours and _agency_has(source, key, item):
                 if key in live:  # the page's word from here on, so no "Reopened" post
                     rc.end_now(rc.WORKER, live[key].pk)

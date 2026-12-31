@@ -590,7 +590,9 @@ def _title(closure: ReviewedClosure) -> str:
         return f"{closure.road}: closed"
     if not closure.agent_key:
         return "Closed"
-    said = re.sub(r" \([^()]*\)$", "", closure.reason)
+    said = closure.reason
+    if closure.agent_key.startswith("a:"):  # the server's agent ends each with its source
+        said = re.sub(r" \([^()]*\)$", "", said)
     return re.sub(r" closed(?=: |$)", "", said, count=1)[:200] or "Closed"
 
 
