@@ -45,10 +45,22 @@ def test_a_one_day_event_is_not_construction_and_says_its_one_day() -> None:
         start=datetime(2027, 1, 2, tzinfo=ZONE),
         end=datetime(2027, 1, 3, tzinfo=ZONE),
     )
-    assert feed.entry(event, True, ZONE).splitlines()[:2] == [
+    far = datetime(2026, 12, 31, 16, tzinfo=ZONE)
+    assert feed.entry(event, True, ZONE, now=far).splitlines()[:2] == [
         "⛔ **Closed**: L Street NW: DC Government Swearing-In Ceremony (MPD)",
         "Sat Jan 2",
     ]
+    # The day before, and earlier that day, it is not closed yet: its own icon and word.
+    for now, lead in {
+        datetime(2027, 1, 1, 0, 5, tzinfo=ZONE): "🕒 **Closes tomorrow**: L Street NW: ",
+        datetime(2027, 1, 2, tzinfo=ZONE): "⛔ **Closed**: ",
+    }.items():
+        assert feed.entry(event, True, ZONE, now=now).startswith(lead), now
+    event.start = datetime(2027, 1, 2, 9, tzinfo=ZONE)
+    event.end = datetime(2027, 1, 2, 19, tzinfo=ZONE)
+    early = feed.entry(event, True, ZONE, now=datetime(2027, 1, 2, 7, tzinfo=ZONE))
+    assert early.startswith("🕒 **Closes today 9 am**: ")
+    assert early.splitlines()[1] == "Sat Jan 2, 9 am to 7 pm"
     bare = feed.entry(closure(reason="Trail M closed (NPS)"), True, ZONE)
     assert bare.startswith("⛔ **Closed**: Trail M (NPS)\n")
 

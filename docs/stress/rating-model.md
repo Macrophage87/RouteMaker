@@ -140,15 +140,24 @@ and neither 18. So expect most second looks to confirm the rating.
   miss is chosen, and for a junction a level too calm counts twice (our default; on streets that brought more harsh
   misses and no gain overall). A junction model can also say that a move doesn't exist. The settings are our default and
   were never tuned.
-- **Facts.** 45 for a street and 86 for a junction, in `features.py`, from the same records the raters read. Names and
-  notes are not read. A missing count or speed is filled from the local records the raters were shown.
-- **Trained on** ratings on file on 2026-12-28 outside the hidden squares: 212,644 street groups and 104,642 junctions, in
+- **Facts.** 50 for a street and 86 for a junction, in `features.py`, from the same records the raters read. Notes are not
+  read, and names only to find a road's other stretches within about 8 miles: their middle count and speed, and most lanes. So give
+  it every group of an area at once. A missing count or speed is filled from the local records the raters were shown.
+- **Trained on** ratings outside the hidden squares: 215,183 street groups (on file 2026-12-31) and 104,642 junctions (2026-12-28), in
   DC, Maryland, Virginia, West Virginia, Delaware, Pennsylvania, South Jersey and Southwest Florida. Some outer parts of
   Maryland and Virginia are not in it yet. The files in `models/` hold the trees, not the records. Some records came
   from agencies whose terms don't let us publish them, so the training rows stay out of the repository.
-- **The models kept here, in the hidden squares:** streets 98.2% within half a level of 24,476 groups, 0.8% a level or
-  more too calm, 74 of 7,514 stressful streets called calm. Crossing a junction 97.4% (8 of 1,042 hard ones called
+- **The models kept here, in the hidden squares:** streets 98.2% within half a level of 20,042 groups, 0.7% a level or
+  more too calm, 43 of 7,104 stressful streets called calm. Crossing a junction 97.4% (8 of 1,042 hard ones called
   easy), turning left 98.1% (11 of 3,285).
+- **The street model's second version** (2026-12-31) also learned from 2,539 street groups our raters read in northern Pennsylvania (the
+  riskiest, and a random sample), and reads what a road's other stretches say. On the same 20,042 hidden groups, first version to second:
+  97.7% to 98.2% within half a level, 79 to 43 stressful streets called calm. The gain is 6.4 standard errors; retraining alone
+  gave 2.4. (Earlier figures here used 24,476 hidden groups: they counted a second copy of eastern Pennsylvania, from the map.) Most of the stressful streets it now gets right are short stretches with no count of their own.
+- **Still weak:** a busy road's stretch with a count far too low for it. Of 123 rated 3 or more, 91.9% are within half a level (89.4%
+  before). Raters set such counts aside.
+- **First pass on a new area, northern Pennsylvania:** before it learned from any of them, the first version was within half a level of
+  the raters on 98.9% of the 700 random streets.
 - **First try of `improve`,** with the map's own copy of the eastern Pennsylvania and South Jersey ratings: no clear gain
   (stressful streets called calm 70, against 74), so the present model stayed. That copy held no new ratings.
 - **Hidden squares.** A tenth of the squares half a degree (about 30 miles) wide, always the same ones. They hold

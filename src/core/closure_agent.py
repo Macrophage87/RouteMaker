@@ -66,6 +66,7 @@ import urllib.parse
 import urllib.request
 from dataclasses import dataclass, replace
 from datetime import date, datetime, timedelta
+from datetime import time as time_of_day
 
 from django.utils import timezone
 
@@ -114,8 +115,8 @@ TRIES_FROM = "0.31.2"
 # Each page is read afresh once from this release on (the state row keeps it): its last reading
 # was asked under an older prompt (v0.33.1: one-place structures were left out; v0.44.0: a road
 # closed to motor vehicles counts unless the page lets bicycles through; v0.45.0: the GAP's
-# mileposts and tunnels; v0.51.0: `winter`).
-READ_AFRESH_FROM = "0.51.0"
+# mileposts and tunnels; v0.51.0: `winter`; v0.56.0: `hours`).
+READ_AFRESH_FROM = "0.56.0"
 # Nominatim's usage policy: at most one search a second.
 SEARCH_GAP_S = 1.1
 USER_AGENT = "RouteMaker-closures"
@@ -965,6 +966,8 @@ For each closure give:
 - first_day and last_day: the days the page gives, as YYYY-MM-DD, or "" where it gives none;
   where it gives hours, the days they fall on.
   Use today's date (given below) to place a day the page writes without a year.
+- hours: for a closure on one day only, the hours the page says the way itself is closed, as
+  "06:30-19:00"; not the hours of a parking ban. "" where it gives none, or not both.
 - reason: why it is closed, in a few plain words ("tree down", "bridge repair").
 - winter: true only where the page says winter or the cold season is the whole reason, as for a
   tunnel or a forest road shut every winter. false where work, damage, a slide, a flood, wildlife
@@ -997,6 +1000,7 @@ SCHEMA = {
                     },
                     "first_day": {"type": "string"},
                     "last_day": {"type": "string"},
+                    "hours": {"type": "string"},
                     "reason": {"type": "string"},
                     "winter": {"type": "boolean"},
                 },
@@ -1008,6 +1012,7 @@ SCHEMA = {
                     "structure",
                     "first_day",
                     "last_day",
+                    "hours",
                     "reason",
                     "winter",
                 ],
@@ -1499,6 +1504,19 @@ def _day(value) -> str:
         return ""
 
 
+def _hours(item: dict) -> str:
+    """A one-day closure's hours, "06:30-19:00"; "" for any other, or hours that are not that."""
+    day = _day(item.get("first_day"))
+    found = re.fullmatch(r"(\d\d:\d\d)-(\d\d:\d\d)", str(item.get("hours") or "").strip())
+    if not found or not day or day != _day(item.get("last_day")):
+        return ""
+    try:
+        opens, shuts = map(time_of_day.fromisoformat, found.groups())
+    except ValueError:
+        return ""
+    return found.group(0) if opens < shuts else ""
+
+
 def alert_key(source: Source, found: dict) -> str:
     """The closure as Claude named it: its source and a hash of its way and places. Only to find
     its last drawing while the map cannot be read; the closure itself is keyed by its line
@@ -1590,6 +1608,7 @@ def drawn(
                 "reason": f"{way} closed{': ' + why if why else ''} ({source.name})",
                 "first_day": _day(item.get("first_day")),
                 "last_day": _day(item.get("last_day")),
+                "hours": _hours(item),
                 "winter": item.get("winter") is True,
             }
         )
@@ -1697,7 +1716,8 @@ def apply(
         last = item["last_day"]
         if last and date.fromisoformat(last) < today:
             continue
-        first = item["first_day"]
+        first, hours = item["first_day"], item.get("hours") or ""
+        done = bool(hours) and rc.over(last, hours)
         if first and date.fromisoformat(first) > soonest:
             continue  # entered once it is within reach
         for line in item["lines"]:
@@ -1705,6 +1725,11 @@ def apply(
             if key in keep:
                 continue  # two closures drawn as one stretch: one closure
             keep.add(key)
+            if done:  # over for the day, though still listed: no "Reopened" post
+                if key in live:
+                    rc.end_now(rc.WORKER, live[key].pk)
+                    counts["ended"] += 1
+                continue
             if ours and _agency_has(source, key, line, item):
                 if key in live:  # the page's word from here on, so no "Reopened" post
                     rc.end_now(rc.WORKER, live[key].pk)
@@ -1719,7 +1744,9 @@ def apply(
                     before = live[key]
                     # None from a drawing kept from before v0.51.0: left as it is.
                     winter = item.get("winter")
-                    closure = rc.extend(rc.WORKER, before.pk, last or None, first or None, winter)
+                    closure = rc.extend(
+                        rc.WORKER, before.pk, last or None, first or None, winter, hours
+                    )
                     counts["extended"] += (closure.start, closure.end) != (before.start, before.end)
                 elif not all(coverage.inside(p[0], p[1]) for p in line):
                     # Off the map: refused, not held, so far closures don't trip the brake.
@@ -1736,6 +1763,7 @@ def apply(
                         url=item.get("url", source.page),
                         agent_key=key,
                         winter=bool(item.get("winter")),
+                        hours=hours,
                     )
                     counts["entered"] += 1
                     feed.append((closure, True, not last))

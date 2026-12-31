@@ -38,6 +38,8 @@ export interface ClosureItem {
   severity: "red" | "amber";
   /** Closed only because it is winter (v0.51.0): its own sign, and off the map until zoomed in (`drawnAtZoom`). */
   winter?: boolean;
+  /** Open now, and when it closes: "today 9 pm", "tomorrow". Its own sign and color. Only in the view's closures. */
+  soon?: string | null;
   title: string;
   road: string | null;
   when_text: string;
@@ -133,7 +135,7 @@ export function areaClosuresAsk(view: View, zoom: number, permits = false, km = 
   const r = (v: number) => Math.round(v * 1e4) / 1e4;
   const box = { west: r(cx - halfLon), south: r(cy - halfLat), east: r(cx + halfLon), north: r(cy + halfLat) };
   const bbox = [box.west, box.south, box.east, box.north].join(",");
-  return { path: `/api/closures/map?bbox=${encodeURIComponent(bbox)}${permits ? "&permits=true" : ""}`, box };
+  return { path: `/api/closures/map?bbox=${encodeURIComponent(bbox)}&soon=true${permits ? "&permits=true" : ""}`, box };
 }
 
 /** The request's path for the map's view (`areaClosuresAsk`); null when zoomed out. */
@@ -157,7 +159,7 @@ export function closuresNear(items: readonly ClosureItem[], box: View): ClosureI
 
 /** What tells two answers apart for the map: the same ids, ends and wording draw the same, so the map is left alone. */
 export function closuresKey(items: readonly ClosureItem[]): string {
-  return items.map((i) => `${i.id}|${i.end ?? ""}|${i.when_text}|${i.severity}|${i.winter ? 1 : 0}`).join("\n");
+  return items.map((i) => `${i.id}|${i.end ?? ""}|${i.when_text}|${i.severity}|${i.winter ? 1 : 0}|${i.soon ?? ""}`).join("\n");
 }
 
 /** The answer's closures, each checked; [] when it is not the answer's shape. */
@@ -193,7 +195,10 @@ export async function loadAreaClosures(
 /** The closures to draw: the route's (with its delays and choices), then the view's that the route does not carry. */
 export function mergeClosures(route: readonly ClosureItem[], area: readonly ClosureItem[], permits = false): ClosureItem[] {
   const seen = new Set(route.map((item) => item.id));
-  return [...route, ...area.filter((item) => !seen.has(item.id) && (permits || item.effect !== "possible"))];
+  // One closure's nearer pieces may be the route's (a ride planned for its day): no second sign for the rest.
+  const whole = (id: string) => PIECE.exec(id)?.[1] ?? id;
+  const carried = new Set(route.map((item) => whole(item.id)));
+  return [...route, ...area.filter((item) => !seen.has(item.id) && !(item.soon && carried.has(whole(item.id))) && (permits || item.effect !== "possible"))];
 }
 
 /**
@@ -241,6 +246,8 @@ export function parkNoticesOf(route: WithClosures | null | undefined): ClosureNo
 /** Line colours: the route's own red and an amber that both hold 3:1 against the basemap's light and dark greys. */
 export const CLOSED_RED = "#c62828";
 export const LANE_AMBER = "#b26a00";
+/** One that closes later today or tomorrow (Stephen, 2026-12-31): no color of a closure in force. */
+export const SOON_VIOLET = "#6d28d9";
 /** The winter closure's sign: no color of a closure in force or of a rider's snow report (lib/winterMarks.ts). */
 export const WINTER_SLATE = "#334155";
 
@@ -284,7 +291,7 @@ export function closureFeatures(items: readonly ClosureItem[]) {
       .filter((item) => item.line.length >= 2 && !item.bypassed)
       .map((item) => ({
         type: "Feature" as const,
-        properties: { id: item.id, severity: item.severity, maybe: item.effect === "may_still_apply" || item.effect === "possible" ? 1 : 0, near: zoomedInOnly(item) ? 1 : 0 },
+        properties: { id: item.id, severity: item.soon ? "soon" : item.severity, maybe: item.soon || item.effect === "may_still_apply" || item.effect === "possible" ? 1 : 0, near: zoomedInOnly(item) ? 1 : 0 },
         geometry: { type: "LineString" as const, coordinates: item.line },
       })),
   };
@@ -292,8 +299,16 @@ export function closureFeatures(items: readonly ClosureItem[]) {
 
 const WINTER_HEADING = "Closed for winter";
 
+/** "Tomorrow 6:30 am", beside the sign (Stephen, 2026-12-31: "Put clearly on the map when that closure would start"). */
+export const soonLabel = (item: ClosureItem): string => (item.soon ? item.soon[0].toUpperCase() + item.soon.slice(1) : "");
+/** "Road closes tomorrow", "Bike lane blocked from later today" (the hour is in the next lines): the card's heading and the sign's name. */
+const soonHeading = (item: ClosureItem): string => `${item.kind === "lane" ? "Bike lane blocked from" : "Road closes"} ${item.soon?.startsWith("today") ? "later today" : "tomorrow"}`;
+/** Its hours or days, unless they are only the day the heading says. */
+const soonWhen = (item: ClosureItem): string => (item.when_text.endsWith(` ${item.soon}`) ? "" : item.when_text);
+
 /** What the marker is called, to a screen reader: "Road closed: G St NW (permit PA261001). Detour adds about 4 min". */
 export function closureMarkerName(item: ClosureItem): string {
+  if (item.soon) return [`${soonHeading(item)}: ${closedName(item.title) || "closure"}`, soonWhen(item), item.effect_text.replace(/\.$/, "")].filter(Boolean).join(". ");
   const lead = item.bypassed
     ? "Routed through closure"
     : item.effect === "possible"
@@ -329,6 +344,8 @@ export interface ClosureCard {
   /** "" where the heading says it ("Road closed through Aug 31"): not drawn. */
   when: string;
   effect: string;
+  /** Not closed yet: the card's edge in its sign's color. */
+  soon?: true;
   /** An agency's own text (never bold, cut or folded). */
   notice?: true;
   /** The card's button, or null where it has none (a blocked lane is not routed round, so there is nothing to bypass). */
@@ -336,6 +353,8 @@ export interface ClosureCard {
 }
 
 export function closureCard(item: ClosureItem): ClosureCard {
+  if (item.soon)
+    return { heading: soonHeading(item), what: closedName(item.title), source: { name: `Source: ${item.source_name}`, url: item.url }, when: soonWhen(item), effect: item.effect_text, soon: true, action: null };
   const heading = item.bypassed
     ? "Closure you route through"
     : item.effect === "possible"
@@ -403,8 +422,8 @@ export const CLOSURE_JOIN_STRONG_PX = 44;
 /** The signs are grouped again once the zoom has changed this much, so a small zoom moves none of them. */
 export const CLOSURE_REGROUP_ZOOM = 0.25;
 
-/** The worst first: closed, closed for winter, blocked in part, a permit's perhaps, one routed through. */
-const closureRank = (i: ClosureItem) => (i.bypassed ? 4 : i.effect === "possible" ? 3 : i.severity === "amber" ? 2 : i.winter ? 1 : 0);
+/** The worst first: closed, closed for winter, blocked in part, closing soon, a permit's perhaps, one routed through. */
+const closureRank = (i: ClosureItem) => (i.bypassed ? 5 : i.effect === "possible" ? 4 : i.soon ? 3 : i.severity === "amber" ? 2 : i.winter ? 1 : 0);
 
 /**
  * The closures one sign stands for at this zoom, each group's worst first: the sign stands on that one. Each group

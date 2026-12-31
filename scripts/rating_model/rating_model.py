@@ -92,6 +92,13 @@ def read(path: str):
                     yield features.from_map(row) if "facts" in row else row
 
 
+def read_items(kind: str, path: str) -> list[dict]:
+    items = list(read(path))
+    if kind == "streets":
+        features.add_other_stretches(items)
+    return items
+
+
 def hidden(item: dict, reach: float = 0.0) -> bool:
     """In a square no model learns from (or within `reach` degrees), so all can be tested there."""
     lat, lon = map(float, item["near"].split(",") if "near" in item else (item["lat"], item["lon"]))
@@ -149,7 +156,7 @@ def load_pairs(kind: str, pairs: list[list[str]]) -> tuple[list[dict], list]:
     items, ratings = [], []
     for items_path, ratings_path in pairs:
         rated = raters(kind, ratings_path)
-        for item in read(items_path):
+        for item in read_items(kind, items_path):
             if item["id"] in rated and usable(kind, item):
                 items.append(item)
                 ratings.append(rated[item["id"]])
@@ -251,7 +258,7 @@ def run_differ(args) -> None:
 
 
 def run_rate(args) -> None:
-    items = [item for item in read(args.items) if usable(args.kind, item)]
+    items = [item for item in read_items(args.kind, args.items) if usable(args.kind, item)]
     if not items:
         raise SystemExit("FAILED: no item in that file that the model can read")
     predicted = predict(load(args.kind, args.model), facts(args.kind, items))
