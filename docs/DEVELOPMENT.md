@@ -2605,10 +2605,10 @@ half step reaches the transform as `rm:stress_half=yes` beside its lower `rm:str
 `use_sidepath` plus `maxspeed:practical` at the road's own speed but at least 90 and 11 lanes
 each way (0.8-1.2 of the midpoint between LTS 3 and LTS 4, modelled as for the table above); 2.5
 10 lanes each way and no `use_sidepath` (short of the midpoint, below LTS 3 except at
-`use_roads` 1.0); 1.5 nothing; 4.5 LTS 4's marks and never the alley mark. 4.5's entry charge,
-half of Avoid's, is added by the ranking at plan time, not by the graph
-(`presets.LTS45_ENTRY_PENALTY_S`, `refine.lts45_stretches`, `refine._off_lts45`;
-`tests/test_lts45_entry.py`). The rolling chart reads the same marks (`calm.road_multiplier`'s `half`, `HALF_GRADED_LANES`). docs/stress/
+`use_roads` 1.0); 1.5 nothing; 4.5 LTS 4's marks and never the alley mark. 4.5's price
+over LTS 4 is added by the ranking at plan time, not by the graph
+(`presets.LTS45_EXTRA_QUIET_M`, `refine.busy_extra_m`, `refine._off_lts45`;
+`tests/test_lts45_price.py`). The rolling chart reads the same marks (`calm.road_multiplier`'s `half`, `HALF_GRADED_LANES`). docs/stress/
 stress-number.md section 3 has the table, why 2.5 stops short, and the one exception;
 `tests/test_half_step_model.py` pins them.
 
@@ -9205,7 +9205,7 @@ target, the graph and `refine.quiet_cost_per_m`):
   "Graded stress" table above; linear between its columns), 2.2 is
   `refine.QUIET_COST_FACTOR`, and the calm-rate term is the score's above 80. Avoid is LTS
   4 per metre plus its 1,800 s entry charge, as quiet metres at the ride's speed, where the
-  route enters it; LTS 4.5 half of that charge, where the ranking counts an entry. On the no-trail graph LTS 4 costs what LTS 3 does (no grading). At the
+  route enters it; each meter of LTS 4.5 and of Avoid costs 5.66 over LTS 4's (`Pricing.lts45_extra`). On the no-trail graph LTS 4 costs what LTS 3 does (no grading). At the
   top of the slider the worth rule stands in: `1 + 5 x w` with no target, `1 + 10 x w`
   with one (`refine.WORTH_UP_TO_TARGET`, 435 "One rule": the answer is fitted to the
   target, so the price of the miles up to it stands) (1 / 2 / 3). At LTS 1-2 the facility class sets it: a path `(1.1 + 0.9u) / 2.2`,
@@ -10118,30 +10118,36 @@ restated as `routemaker.avoid_junctions.AVOID_JUNCTION_PENALTY_S` and held equal
   `bikeshare` (`alternate_block`: the same walks and docks, its own ride, total, ride step and
   summary) and the GBFS credit in its `attribution`, so it can be shown in place of the ride.
 
-### LTS 4.5's entry charge
+### LTS 4.5's price over LTS 4
 
-The owner, 2026-12-31: "Half steps cost halfway". A stretch of 4.5 costs 900 s to enter, half of
-an Avoid road's charge, on whole routes at plan time as an Avoid-rated junction's is (above). The
-rules are in docs/stress/stress-number.md, section 3. The search's own info (`refine.refine`,
-`off_lts45`, not in the answer) says how many entries its route had, how often the router was asked
-round them, and whether a way was taken.
+The owner, 2026-12-31: "some intermediate, like 20 or so, with the penalty only on avoid. Right now,
+if there's a 4 and a 4.5 road, it will just pick the shorter one." So 4.5 costs more than LTS 4 by
+the meter and has no entry charge. The rules are in docs/stress/stress-number.md, section 3. The
+search's own info (`refine.refine`, `off_lts45`, not in the answer) says how many stretches of 4.5
+its route rode, how often the router was asked round them, and whether a way was taken.
 
 Measured on beta's map of 2026-12-27, before and after, planned one at a time on 4 cores (six trips
-known to ride 4.5, `weekday_offpeak`; miles, minutes, then miles of LTS 3, 4 and 4.5). The five that
+known to ride 4.5, `weekday_offpeak`; miles, minutes, then miles of LTS 3, 4 and 4.5). The nine that
 changed of 18:
 
 | Trip | Ride | Before | After |
 |---|---|---|---|
+| Easton, MD to Cambridge | Everyday | 20.5 mi, 118 min; 2.64 / 0.12 / 5.13 | 36.0 mi, 207 min; 3.28 / 3.72 / 0 |
 | Elkton to Newark, DE | Everyday | 9.2 mi, 59 min; 0.78 / 0 / 0.29 | 10.2 mi, 64 min; 2.43 / 0 / 0 |
+| Newport News to Yorktown | Everyday | 17.9 mi, 117 min; 2.73 / 1.16 / 0.97 | 17.9 mi, 119 min; 3.43 / 1.16 / 0.29 |
 | Vineland to Millville | Road Bike | 7.7 mi, 37 min; 0.85 / 0 / 0.60 | 8.4 mi, 40 min; 0.57 / 0.66 / 0 |
-| Newport News to Yorktown | Road Bike | 16.3 mi, 81 min; 3.80 / 0.46 / 2.22 | 16.7 mi, 80 min; 5.71 / 0.74 / 1.52 |
+| Easton, MD to Cambridge | Road Bike | 35.9 mi, 155 min; 3.28 / 3.73 / 0 | 36.8 mi, 158 min; 3.28 / 3.73 / 0 |
+| Newport News to Yorktown | Road Bike | 16.3 mi, 81 min; 3.80 / 0.46 / 2.22, 2 red | 20.8 mi, 113 min; 2.51 / 1.57 / 0.15, 1 red |
+| Vineland to Millville | Direct | 6.4 mi, 38 min; 3.06 / 0 / 0.60 | 6.6 mi, 40 min; 2.85 / 1.21 / 0 |
 | Elkton to Newark, DE | Direct | 8.4 mi, 53 min; 0.83 / 0.09 / 0.66, 1 red | 9.2 mi, 55 min; 4.09 / 0.30 / 0, no red |
 | Virginia Beach to Norfolk | Direct | 22.3 mi, 142 min; 2.67 / 1.64 / 1.31, 2 red | 22.5 mi, 144 min; 2.88 / 1.71 / 1.16, 1 red |
 
-The other 13 kept their route: no way round was worth its miles, or a guard refused it (Direct's own
-time limit, most often). Eleven Everyday trips with no 4.5, and the six on Trailmaxxing and on Novice,
-did not change. Plans took 0 to 0.4 s longer on Everyday, and up to about 4 s on Direct, the longest
-of them (Virginia Beach to Norfolk, 14 to 15 s before, 18 to 19 s after).
+The other nine kept their route. So did the six on Trailmaxxing, Clarksburg to Bridgeport, WV on
+Trailmaxxing (0.08 mi of 4.5), and eleven other trips on Everyday and Direct. Of 23 ways round 4.5
+the router gave on Direct, its time limit refused 15.
+
+Easton to Cambridge leaves 5.1 mi of 4.5 for a way 15 mi longer. With an extra of 1.5 in place of
+5.66 it keeps its route; with 3 it already goes round.
 
 ### The answer
 

@@ -30,7 +30,8 @@ costs, at the rider's preset and slider position:
   it lies in, so a folded sliver is neither a rated island nor an unseen Avoid entry. Where
   the live tier and the graph disagree about grading (a stress edit since the last
   rebuild), the answer says `estimate`. Avoid pays its entry charge where the route enters
-  it, and LTS 4.5 half of it (`Pricing.lts45_entries`).
+  it. LTS 4.5 has no entry charge: a metre of it, and of Avoid, costs LTS45_EXTRA_M more than
+  the router's price (`Pricing.lts45_extra`).
 - **The tier's figure** (`multiplier`), where the trace gave no attributes (an older answer,
   a test double): `1 + added / 2.2` at LTS 3 and up, where `added` is the middle of the five
   modelled road types' range for the slider's `use_roads` (docs/DEVELOPMENT.md "Graded
@@ -62,7 +63,7 @@ from __future__ import annotations
 
 import bisect
 from collections.abc import Sequence
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 
 from .intersections import shown_level
 
@@ -98,8 +99,11 @@ WORTH_WEIGHTS = {3: 1.0, 4: 2.0, 5: 3.0}
 
 # Avoid's entry charge (presets.AVOID_ENTRY_PENALTY_S), cost seconds.
 AVOID_ENTRY_S = 1800.0
-# LTS 4.5's, half of it (presets.LTS45_ENTRY_PENALTY_S).
-LTS45_ENTRY_S = AVOID_ENTRY_S / 2
+# What a metre of LTS 4.5 or Avoid costs over LTS 4's price below the top of the slider
+# (presets.LTS45_EXTRA_QUIET_M), and LTS 4.5's worth-rule weight at the top
+# (presets.LTS45_WORTH_WEIGHT).
+LTS45_EXTRA_M = 5.66
+LTS45_WORTH_WEIGHT = 2.86
 
 
 @dataclass(frozen=True)
@@ -122,9 +126,9 @@ class Pricing:
     # How much of a junction's cost the ranking counts at this position
     # (refine.intersection_weight).
     junction_weight: float = 1.0
-    # Where the route enters an LTS 4.5 stretch the ranking charges it for, metres along it
-    # (refine.lts45_stretches), so the chart shows the same entries.
-    lts45_entries: tuple[float, ...] = ()
+    # Whether the ride prices LTS 4.5 above LTS 4 of itself (refine.busy_extra_m): every ride but
+    # Novice and Nervous, whose LTS 4 and up are Avoid already.
+    lts45_extra: bool = True
 
 
 def added_cost(use_roads: float) -> tuple[float, float]:
@@ -156,9 +160,16 @@ def multiplier(
     """Calm metres a metre of this stretch counts for; None where it is not rated.
 
     A half step (`half`, 1.5 to 4.5) counts the arithmetic midpoint of its two levels'
-    multipliers (OWNER-DECISIONS 461a; docs/stress/stress-number.md section 3)."""
+    multipliers (OWNER-DECISIONS 461a; docs/stress/stress-number.md section 3); 4.5, and Avoid,
+    the extra price of LTS 4.5 as well (`_extra`), or at the top its own worth-rule weight."""
     if tier is None:
         return None
+    if tier == 4 and half and pricing.lts45_extra:
+        if pricing.maxcalm:
+            worth = WORTH_UP_TO_TARGET if pricing.target else WORTH_DEFAULT
+            return 1.0 + worth * LTS45_WORTH_WEIGHT
+        plain = replace(pricing, lts45_extra=False)
+        return multiplier(tier, facility, plain, half) + LTS45_EXTRA_M
     if half and 1 <= tier <= 4:
         low = multiplier(tier, facility, pricing)
         high = multiplier(tier + 1, facility, pricing)
@@ -172,7 +183,13 @@ def multiplier(
     lts3, lts4 = added_cost(pricing.use_roads)
     added = lts3 if level == 3 or pricing.no_trail else lts4
     weight = pricing.weights[level - 3]
-    return 1.0 + added / QUIET_FACTOR + pricing.rate * weight
+    return 1.0 + added / QUIET_FACTOR + pricing.rate * weight + _extra(level, False, pricing)
+
+
+def _extra(level: int, half: bool, pricing: Pricing) -> float:
+    """What a metre of LTS 4.5 or Avoid costs over the router's price, which is LTS 4's."""
+    above = level == 5 or (level == 4 and half)
+    return LTS45_EXTRA_M if above and pricing.lts45_extra and not pricing.maxcalm else 0.0
 
 
 # --- The router's own cost of a road -------------------------------------------------------
@@ -520,7 +537,7 @@ def road_multiplier(
         return multiplier(tier, facility, pricing, half), False
     urban = road.density > MAX_RURAL_DENSITY
     own = edge_factor(road, level, pricing.use_roads) / quiet_factor(pricing.use_roads, urban)
-    own += _rate_term(level, half, pricing)
+    own += _rate_term(level, half, pricing) + _extra(level, half, pricing)
     return own, agreed
 
 
@@ -591,11 +608,11 @@ class Step:
 
 @dataclass(frozen=True)
 class Point:
-    """Calm metres counted at one place: a junction's cost, or Avoid's or LTS 4.5's entry charge."""
+    """Calm metres counted at one place: a junction's cost, or Avoid's entry charge."""
 
     m: float
     calm_m: float
-    kind: str  # "junction", "avoid_entry" or "lts45_entry"
+    kind: str  # "junction" or "avoid_entry"
     severity: str | None = None
     # The raters' level where a rating priced a flagged junction (the chart draws its dot).
     rated_level: float | None = None
@@ -698,9 +715,6 @@ def points_of(steps: Sequence[Step], events: Sequence | None, pricing: Pricing) 
         if step.tier == 5 and not joined and entry > 0:
             out.append(Point(step.from_m, entry, "avoid_entry"))
         previous = step
-    if entry > 0:
-        half = entry * LTS45_ENTRY_S / AVOID_ENTRY_S
-        out.extend(Point(m, half, "lts45_entry") for m in pricing.lts45_entries)
     return sorted(out, key=lambda p: p.m)
 
 

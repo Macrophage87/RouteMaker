@@ -2030,7 +2030,8 @@ class CalmSearchOut(Schema):
             " `ratio` (metres a route may add per metre of LTS 3 saved: 1 at Everyday's start and"
             " below, 2 at 80), `kept_at` (the traffic position kept; null: the ride type's own),"
             " `routes` (shortest first: `at`, `length_m`, `lts3_m`, `lts4_m`, `top_m`, `second_m`"
-            " (LTS 3 with the orange junctions' cost: what decides between equal top figures),"
+            " (LTS 3 with the orange junctions' cost: what decides between equal top figures;"
+            " in `top_m` a metre of LTS 4.5 or Avoid counts as 1.4 of LTS 4),"
             " `charged_m` (the distance the worth rule charges), `reds`,"
             " `longest_lts3_run_m`, `longest_lts4_run_m`, `longest_lts4_run_on` (that run's"
             " metres by kind of way, and its street), `run_weight_m` (the LTS 3 part of it"
@@ -2058,7 +2059,8 @@ class CalmSearchOut(Schema):
         default=None,
         description=(
             "Rides with the LTS 4 hold only (OWNER-DECISIONS 250): metres of LTS 4 and"
-            " Avoid on the router's own route, which the search never exceeds: the rated"
+            " Avoid on the router's own route, which the search exceeds only to take off a red"
+            " junction or LTS 4.5: the rated"
             " metres, not hill-weighted (OWNER-DECISIONS 409, `refine.rated_lts4_m`)."
         ),
     )
@@ -2547,12 +2549,12 @@ class ProfileCalmStepOut(Schema):
 
 
 class ProfileCalmPointOut(Schema):
-    """Calm metres counted at one place: a flagged junction, or an entry into Avoid or LTS 4.5.
-    Every other junction counts in `ratio` and the total but is not listed."""
+    """Calm metres counted at one place: a flagged junction, or an entry into Avoid. Every
+    other junction counts in `ratio` and the total but is not listed."""
 
     m: int
     calm_m: int = Field(description="The calm (quiet-street) metres it counts for.")
-    kind: Literal["junction", "avoid_entry", "lts45_entry"]
+    kind: Literal["junction", "avoid_entry"]
     severity: Literal["orange", "red"] | None = Field(
         default=None, description="A flagged junction's marker; null for the others."
     )

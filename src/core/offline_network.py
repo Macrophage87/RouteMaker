@@ -261,6 +261,7 @@ def _by_level(dial: int, exposure: presets.Exposure) -> list[float]:
         rate=presets.calm_rate_for(dial),
         weights=(exposure.lts3, exposure.lts4, exposure.avoid),
         maxcalm=presets.maxcalm_for(dial),
+        lts45_extra=not exposure.lts4_as_avoid,
     )
     factors = [1.0, 1.0]
     for level2 in range(2, AVOID_LEVEL2 + 1):

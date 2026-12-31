@@ -173,7 +173,7 @@ export interface ProfileCalm {
   /** Each stretch at its own multiplier: the faint step line. */
   steps: { from_m: number; to_m: number; ratio: number | null; tier: number | null }[];
   /** Calm metres counted at one place: a junction's own cost, or Avoid's entry charge. */
-  points: { m: number; calm_m: number; kind: "junction" | "avoid_entry" | "lts45_entry"; severity: "orange" | "red" | null; rated_level?: number | null }[];
+  points: { m: number; calm_m: number; kind: "junction" | "avoid_entry"; severity: "orange" | "red" | null; rated_level?: number | null }[];
   total_calm_m: number;
   rated_m: number;
   /** False where the junctions could not be read, so none are counted. */

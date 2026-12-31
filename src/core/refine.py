@@ -532,9 +532,9 @@ class Context:
     # counts the same way: a way round a red crossing is not "busier" for the LTS 3 it
     # rides in place of it.
     first_red_m: float = 0.0
-    # The router's first route's LTS 4.5 entry charge (`lts45_entry_m`, set by `refine` and
-    # `refine_ice`), which the guard counts the same way.
-    first_lts45_m: float = 0.0
+    # The router's first route's extra price for LTS 4.5 and Avoid (`busy_extra_m`, set by
+    # `refine` and `refine_ice`), which the guard counts the same way.
+    first_busy_extra_m: float = 0.0
     # The router's first route's snow as the Traffic-wins guards read it (`snow_exposure_m`,
     # set by `refine` and `refine_ice`): what a way round the ice may be busier by
     # (`snow_buys_busier`), whichever route the rounds have since moved to.
@@ -704,8 +704,12 @@ class Analysis:
     # Of `lts4_m`, the metres of Avoid (the diminishing-returns weights tell them apart).
     avoid_m: float = 0.0
     # Of `lts4_m`, the metres of 4.5 (a half step above LTS 4, never Avoid: 441k), which the
-    # worth rule counts at the midpoint of LTS 4's and Avoid's weights (461a).
+    # worth rule counts at the midpoint of LTS 4's and Avoid's weights (461a), and at
+    # `presets.LTS45_WORTH_WEIGHT` at the top of the slider.
     lts45_m: float = 0.0
+    # Of `avoid_m`, the metres of long sidewalk the direct guard weighs as Avoid
+    # (`routing._sidewalks_as_avoid`), which count once in the top figure (`top_m`).
+    sidewalk_avoid_m: float = 0.0
     # Of `lts4_m`, the half step's part: half of each metre of LTS 3.5 (`stress_totals`). Not
     # real LTS 4: the worth rule nets it against LTS 3 (`stress_saved_m`).
     half35_m: float = 0.0
@@ -893,8 +897,8 @@ class Analysis:
             # Each stretch of real LTS 4 ridden, entered at Avoid's entry charge, on a ride that
             # prices it as Avoid (Novice and Nervous; `presets.EXPOSURE_NOVICE`).
             + (presets.AVOID_ENTRY_PENALTY_S * self.lts4_entries if lts4_as_avoid(ctx) else 0.0)
-            # Each stretch of LTS 4.5 ridden, entered at half of it, on every other ride.
-            + lts45_entry_s(self, ctx)
+            # Each metre of LTS 4.5 and Avoid over LTS 4's price, on every other ride.
+            + ctx.quiet_cost * busy_extra_m(self, ctx)
         )
 
     @property
@@ -915,8 +919,19 @@ class Analysis:
         Avoid, plus the cost of the red junctions (OWNER-DECISIONS 259: "weight Very
         Stressful and LTS4 equally", in the junction's own cost), and the penalty of each
         Avoid-rated junction it passes (307: "kept in the stress order's top level ...
-        above red")."""
-        return self.lts4_m + self.red_m + self.avoid_junction_m
+        above red"). A metre of LTS 4.5 or Avoid counts as LTS45_TOP_WEIGHT of LTS 4
+        (`top_extra_m`), so this ranks routes and is not metres of road: `lts4_m` is."""
+        return self.lts4_m + self.top_extra_m + self.red_m + self.avoid_junction_m
+
+    @property
+    def top_extra_m(self) -> float:
+        """What the metres of LTS 4.5 and Avoid add to `top_m` over the same metres of LTS 4
+        (`presets.LTS45_TOP_WEIGHT`). 0 on a ride that reads every road a level up (Novice and
+        Nervous), whose "4.5" is a real 3.5 and whose LTS 4 and up are priced as Avoid."""
+        if self.shift:
+            return 0.0
+        above = self.lts45_m + self.avoid_m - self.sidewalk_avoid_m
+        return (presets.LTS45_TOP_WEIGHT - 1.0) * above
 
     @property
     def second_m(self) -> float:
@@ -990,76 +1005,62 @@ class Analysis:
         return count
 
     @functools.cached_property
-    def lts45_stretches(self) -> list[tuple[int, int]]:
-        """The stretches of LTS 4.5 that pay its entry charge (`lts45_stretches`)."""
-        return lts45_stretches(self.pieces, self.rated_classes)
+    def above_lts4_m(self) -> float:
+        """Rated metres of real LTS 4.5 and Avoid (`rated_classes`), not hill-weighted."""
+        return sum(
+            float(p.metres)
+            for p, c in zip(self.pieces, self.rated_classes, strict=False)
+            if c[0] == "5" or _is_lts45(c)
+        )
 
 
 def _is_lts45(cls) -> bool:
     return cls[0] == "4" and bool(getattr(cls, "half", False))
 
 
+def busy_extra_m(read: Analysis, ctx: Context) -> float:
+    """What the route's LTS 4.5 and Avoid cost over LTS 4's price, metres of quiet riding:
+    `presets.LTS45_EXTRA_QUIET_M` a metre, below the top of the slider. At the top the stress
+    order and the worth rule's own weight carry it (`Analysis.top_extra_m`,
+    `presets.LTS45_WORTH_WEIGHT`). Nothing on Novice and Nervous, which price LTS 4 and up as
+    Avoid already (`presets.Exposure.lts4_as_avoid`)."""
+    if ctx.maxcalm or read.shift or lts4_as_avoid(ctx):
+        return 0.0
+    return presets.LTS45_EXTRA_QUIET_M * read.above_lts4_m
+
+
 def lts45_stretches(pieces: Sequence, classes: Sequence) -> list[tuple[int, int]]:
-    """The stretches of real LTS 4.5 the route enters and rides, each (first piece, past the
-    last piece): each pays `presets.LTS45_ENTRY_PENALTY_S` once. Ridden, not crossed, as
+    """The stretches of real LTS 4.5 the route rides, each (first piece, past the last piece):
+    what the router is asked for a way round (`_off_lts45`). Ridden, not crossed, as
     `Analysis.lts4_entries` reads it. A break shorter than a crossing (`novice_walks.MIN_M`)
-    does not end a stretch, so a road that drops a level at a junction is entered once. Not
-    counted: a stretch joined to Avoid, which pays the router's own whole charge, and one at the
-    route's start, which is not entered."""
+    does not end a stretch."""
     found: list[tuple[int, int]] = []
-    # The stretch being read: its first piece, past its last, its LTS 4.5 metres and those of
-    # them along the road's own carriageway, whether Avoid is part of it, and the break since.
+    # The stretch being read: its first piece, past its last, its metres and those of them
+    # along the road's own carriageway, and the break since.
     first = last = -1
     metres = along = gap = 0.0
-    avoid = False
 
     def close() -> None:
-        ridden = metres >= novice_walks.MIN_M or (
+        if metres >= novice_walks.MIN_M or (
             along >= novice_walks.ALONG_MIN_M and along * 2 >= metres
-        )
-        if first > 0 and ridden and not avoid:
+        ):
             found.append((first, last))
 
     for i, (p, c) in enumerate(zip(pieces, classes, strict=False)):
-        own = _is_lts45(c)
-        if not own and c[0] != "5":
+        if not _is_lts45(c):
             gap += float(p.metres)
             continue
         if first < 0 or gap >= novice_walks.MIN_M:
             if first >= 0:
                 close()
-            first, metres, along, avoid = i, 0.0, 0.0, False
+            first, metres, along = i, 0.0, 0.0
         last, gap = i + 1, 0.0
-        if own:
-            metres += float(p.metres)
-            if getattr(p, "use", "") in novice_walks.ALONG_USES and getattr(p, "names", ()):
-                along += float(p.metres)
-        else:
-            avoid = True
+        metres += float(p.metres)
+        if getattr(p, "use", "") in novice_walks.ALONG_USES and getattr(p, "names", ()):
+            along += float(p.metres)
     if first >= 0:
         close()
     return found
-
-
-def lts45_entry_s(read: Analysis, ctx: Context) -> float:
-    """What the route's entries onto LTS 4.5 cost, cost seconds; nothing on Novice and Nervous,
-    which pays Avoid's whole charge for them (`Analysis.lts4_entries`)."""
-    if lts4_as_avoid(ctx):
-        return 0.0
-    return presets.LTS45_ENTRY_PENALTY_S * len(read.lts45_stretches)
-
-
-def lts45_entry_m(read: Analysis, ctx: Context) -> float:
-    """`lts45_entry_s` as metres of quiet riding."""
-    return lts45_entry_s(read, ctx) / ctx.quiet_cost if ctx.quiet_cost > 0 else 0.0
-
-
-def lts45_entry_saved_m(shorter: Analysis, longer: Analysis, ctx: Context) -> float:
-    """What the worth rule counts for the LTS 4.5 entries `longer` saves over `shorter`, metres
-    of LTS 3 (below nothing where it adds some): their charge as quiet riding over the slider's
-    `worth_ratio`, so an entry saved buys up to its price in riding, as a red junction's price
-    does (`red_price_saved_m`)."""
-    return (lts45_entry_m(shorter, ctx) - lts45_entry_m(longer, ctx)) / worth_ratio(ctx)
 
 
 # The real levels a ride that prices LTS 4 and up as Avoid (`presets.Exposure.lts4_as_avoid`,
@@ -1697,17 +1698,24 @@ def stress_weight_m(read: Analysis, ctx: Context) -> float:
     the owner's "Count it", 2026-10-11, on whether the hill counts when a longer route is
     worth its extra miles: "A longer route can win by avoiding a busy climb, so some plans
     get longer"), so a longer route can buy its miles by avoiding a busy climb."""
-    return _top_weight_m(read) + _second_weight_m(read)
+    return _top_weight_m(read, ctx) + _second_weight_m(read)
 
 
-def _top_weight_m(read: Analysis) -> float:
+def _top_weight_m(read: Analysis, ctx: Context) -> float:
     """The top figure's part of `stress_weight_m`: LTS 4, Avoid, red junctions and
-    Avoid-rated junctions."""
+    Avoid-rated junctions. LTS 4.5 weighs the midpoint of LTS 4 and Avoid (461a) and, with
+    Avoid, its extra price in quiet riding over the slider's `worth_ratio` (`busy_extra_m`),
+    so a metre of it saved buys that price in riding, as a red junction's does
+    (`red_price_saved_m`); at the top of the slider it weighs `presets.LTS45_WORTH_WEIGHT`."""
     w = WORTH_WEIGHTS
+    half = (w.lts4 + w.avoid) / 2
+    if ctx.maxcalm and not read.shift:
+        half = presets.LTS45_WORTH_WEIGHT
     return (
         w.lts4 * (read.lts4_m - read.avoid_m)
         + w.avoid * read.avoid_m
-        + (w.avoid - w.lts4) / 2 * read.lts45_m
+        + (half - w.lts4) * read.lts45_m
+        + busy_extra_m(read, ctx) / worth_ratio(ctx)
         + w.lts4 * read.red_m
         + read.avoid_junction_m
     )
@@ -1732,9 +1740,9 @@ def stress_saved_m(worse: Analysis, calmer_one: Analysis, ctx: Context) -> float
     a busy LTS 4 climb is a top-level saving.
 
     It errs the safe way (the release re-check's NT1, kept as it is): `Analysis.top_m`
-    counts Avoid metres as LTS 4's, but `_top_weight_m` weighs them 3 to 2, so a route
+    counts Avoid metres at 1.4 of LTS 4's, but `_top_weight_m` weighs them 3 to 2, so a route
     that trades LTS 4 for Avoid can rank calmer on `top_m` and still have a negative
-    saving here (1000 m of LTS 4 against 900 m all Avoid: -700). Such a route is never
+    saving here (1000 m of LTS 4 against 700 m all Avoid: -100). Such a route is never
     worth any extra distance, which is right, since Avoid is worse.
 
     A half step is not LTS 4 here (the r7 panel, 2026-12-11, E-bike 2: Laurel to College Park
@@ -1746,7 +1754,7 @@ def stress_saved_m(worse: Analysis, calmer_one: Analysis, ctx: Context) -> float
     netted against a loss at the second level and never falls below nothing, so more LTS 3
     can cancel a half-step saving and cannot touch a real one. And the top level pays on its
     own only where its real part improves by more than the tie step. No new number."""
-    top = _top_weight_m(worse) - _top_weight_m(calmer_one)
+    top = _top_weight_m(worse, ctx) - _top_weight_m(calmer_one, ctx)
     second = _second_weight_m(worse) - _second_weight_m(calmer_one)
     half = WORTH_WEIGHTS.lts4 * (worse.half35_m - calmer_one.half35_m)
     real_gain = (worse.top_m - worse.half35_m) - (calmer_one.top_m - calmer_one.half35_m)
@@ -1861,13 +1869,8 @@ def worth_it(
         charge += min(blended - at_par, 0.0) / worth_ratio(ctx)
     if charge <= 0.0:
         return True
-    # Each red junction taken off counts for its price at least (`red_price_saved_m`), and each
-    # entry onto LTS 4.5 for its charge.
-    saved = (
-        stress_saved_m(shorter, longer, ctx)
-        + red_price_saved_m(shorter, longer, ctx)
-        + lts45_entry_saved_m(shorter, longer, ctx)
-    )
+    # Each red junction taken off counts for its price at least (`red_price_saved_m`).
+    saved = stress_saved_m(shorter, longer, ctx) + red_price_saved_m(shorter, longer, ctx)
     return saved >= charge
 
 
@@ -2903,9 +2906,9 @@ def snow_buys_busier(read: Analysis, best: Analysis, first_exposure: float, ctx:
     r8 panel of 2026-12-11 (Road Bike, new 2): Kensington to Chevy Chase Circle at
     "expected" left 2,341 m of Rock Creek Trail for streets, and the way round the 10% and
     8% descents on those streets was then "busier" than the trail route by any metre."""
-    junctions_m = read.avoid_junction_m + read.red_m + lts45_entry_m(read, ctx)
+    junctions_m = read.avoid_junction_m + read.red_m + busy_extra_m(read, ctx)
     over = (read.rated_exposure_m + junctions_m) - (
-        _allowance(first_exposure) + ctx.first_avoid_m + ctx.first_red_m + ctx.first_lts45_m
+        _allowance(first_exposure) + ctx.first_avoid_m + ctx.first_red_m + ctx.first_busy_extra_m
     )
     left = max(snow_exposure_m(best, ctx), ctx.first_snow_m if ctx.snow and ctx.ice else 0.0)
     return over <= max(left - snow_exposure_m(read, ctx), 0.0)
@@ -3495,7 +3498,7 @@ def refine_ice(trip: dict, ctx: Context) -> tuple[dict, dict]:
     first_exposure = best.rated_exposure_m
     ctx.first_avoid_m = best.avoid_junction_m
     ctx.first_red_m = best.red_m
-    ctx.first_lts45_m = lts45_entry_m(best, ctx)
+    ctx.first_busy_extra_m = busy_extra_m(best, ctx)
     ctx.first_snow_m = snow_exposure_m(best, ctx)
     ctx.first_lts4 = top_by_leg(best)
     try:
@@ -3611,7 +3614,7 @@ def refine(trip: dict, ctx: Context) -> tuple[dict, dict]:
     first_exposure = best.rated_exposure_m
     ctx.first_avoid_m = best.avoid_junction_m
     ctx.first_red_m = best.red_m
-    ctx.first_lts45_m = lts45_entry_m(best, ctx)
+    ctx.first_busy_extra_m = busy_extra_m(best, ctx)
     ctx.first_snow_m = snow_exposure_m(best, ctx)
     original = best
     info["original_m"] = round(best.length_m, 1)
@@ -3986,9 +3989,10 @@ Spans = list[tuple[float, float, float]]
 def top_by_leg(analysis: Analysis) -> list[float]:
     """Each leg's top figure: LTS 4 and Avoid metres plus the cost of the red
     junctions in it (`Analysis.top_m`, but with the rated LTS 4 metres, `lts4_by_leg`),
-    by traced metres (`leg_bounds`)."""
+    by traced metres (`leg_bounds`). LTS 4.5 and Avoid count LTS45_TOP_WEIGHT times, as in
+    `top_m`, so the hold does not refuse a way round 4.5 that the ranking prefers."""
     bounds = leg_bounds(analysis)
-    out = lts4_by_leg(analysis)
+    out = lts4_by_leg(analysis, 1.0 if analysis.shift else presets.LTS45_TOP_WEIGHT)
     for event in analysis.events or ():
         if presets.shifted_severity(avoidance_severity(event), analysis.shift) != "red":
             continue
@@ -3999,10 +4003,10 @@ def top_by_leg(analysis: Analysis) -> list[float]:
     return out
 
 
-def lts4_by_leg(analysis: Analysis) -> list[float]:
+def lts4_by_leg(analysis: Analysis, above: float = 1.0) -> list[float]:
     """Each leg's LTS 4 and Avoid metres, in traced metres (`leg_bounds`): the rated metres,
     not hill-weighted (409), so the LTS 4 hold never lets a candidate buy more LTS 4 by
-    leaving out a hill."""
+    leaving out a hill. A metre of LTS 4.5 or Avoid counts `above` times (1: real metres)."""
     bounds = leg_bounds(analysis)
     out = [0.0] * len(bounds)
     along = 0.0
@@ -4015,6 +4019,8 @@ def lts4_by_leg(analysis: Analysis) -> list[float]:
         share = 1.0 if tier in LTS4_TIERS else 0.5 if tier == "3" and half else 0.0
         if not share:
             continue
+        if tier == "5" or _is_lts45(cls):
+            share *= above
         for k, (lo, hi) in enumerate(bounds):
             out[k] += share * max(0.0, min(b, hi) - max(a, lo))
     return out
@@ -4753,14 +4759,12 @@ def _busier(read: Analysis, first_exposure: float, ctx: Context) -> bool:
     exposure is the rated metres' (`Analysis.rated_exposure_m`, 409): hill avoidance never
     makes a route busier (61), so leaving out a busy climb does not excuse more busy road.
 
-    Each entry onto LTS 4.5 counts on both sides too, at its charge's quiet metres
-    (`lts45_entry_m`): a way round it may ride some LTS 3 in its place, as one round an
-    Avoid-rated junction may. The router weighs an Avoid road's charge before this guard sees
-    a route; LTS 4.5's is only known here."""
-    return (
-        read.rated_exposure_m + read.avoid_junction_m + read.red_m + lts45_entry_m(read, ctx)
-        > _allowance(first_exposure) + ctx.first_avoid_m + ctx.first_red_m + ctx.first_lts45_m
-    )
+    The extra price of LTS 4.5 and Avoid counts on both sides too (`busy_extra_m`): a way
+    round them may ride some LTS 3 in their place, as one round an Avoid-rated junction may.
+    The router does not know that price; it is only counted here."""
+    mine = read.avoid_junction_m + read.red_m + busy_extra_m(read, ctx)
+    theirs = ctx.first_avoid_m + ctx.first_red_m + ctx.first_busy_extra_m
+    return read.rated_exposure_m + mine > _allowance(first_exposure) + theirs
 
 
 # A seek candidate asked with the search's exclusions is asked again without
@@ -4973,18 +4977,24 @@ def _lts45_points(read: Analysis, stretches: Sequence[tuple[int, int]]) -> list:
 
 def _off_lts45(trip, best, began, first_exposure, stop_at, ctx: Context, info: dict):
     """`best` and its trip, or a way round the LTS 4.5 it rides, where that ranks better with
-    each entry charged (`lts45_entry_s`). The router prices LTS 4.5 as LTS 4 and does not know
-    the charge, so its own routes seldom leave the road for it: it is asked, LTS45_ASKS times
-    at most, with the charged stretches excluded. All of them first; then, where that way round
-    rides other LTS 4.5, that too; then, of several, each alone. Guarded as a round's route is.
-    Not above a calm rate of 0, whose rounds ask round every LTS 4 and 4.5 already (`_search`),
-    and nothing is asked for a route that pays no charge."""
-    if ctx.rate > 0 or not lts45_entry_s(best, ctx):
+    its extra price counted (`busy_extra_m`). The router prices LTS 4.5 as LTS 4 and does not
+    know that price, so of a 4 and a 4.5 road it takes the shorter: it is asked, LTS45_ASKS
+    times at most, with the ridden stretches excluded (`lts45_stretches`). All of them first;
+    then, where that way round rides other LTS 4.5, that too; then, of several, each alone.
+    Guarded as a round's route is, with Direct's time limit (`crossing_round_limit_s`) but not
+    the crossing rounds' bar on more LTS 4 (`CROSSING_ROUND_LTS4_SLACK_M`): LTS 4 ridden in place
+    of 4.5 is what the price is for, and the score charges every metre of it. Not above a calm
+    rate of 0, whose rounds ask round every LTS 4 and 4.5 already (`_search`), and nothing is
+    asked for a route that rides none."""
+    if ctx.rate > 0 or not busy_extra_m(best, ctx):
         return best, trip
-    found = info["off_lts45"] = {"entries": len(best.lts45_stretches), "asked": 0, "taken": False}
+    ridden = lts45_stretches(best.pieces, best.rated_classes)
+    if not ridden:
+        return best, trip
+    found = info["off_lts45"] = {"stretches": len(ridden), "asked": 0, "taken": False}
 
     def sets_of(read: Analysis, base: Sequence) -> list[list]:
-        stretches = read.lts45_stretches
+        stretches = lts45_stretches(read.pieces, read.rated_classes)
         groups = [stretches] + ([[s] for s in stretches] if len(stretches) > 1 else [])
         points = [_lts45_points(read, group) for group in groups]
         return [[*base, *(p for p in new if p not in base)] for new in points if new]
@@ -5023,7 +5033,7 @@ def _off_lts45(trip, best, began, first_exposure, stop_at, ctx: Context, info: d
         if (
             _busier(read, first_exposure, ctx)
             or more_lts4(read, ctx.first_lts4, ctx)
-            or crossing_round_refused(read, began, ctx)
+            or (ctx.time_first and door_s(read) > crossing_round_limit_s(began))
             or loop_refused(read, ctx)
             or too_long(read.length_m, ctx, read)
             or not better(read, best, ctx)

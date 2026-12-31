@@ -152,9 +152,10 @@ class TestTheOneFigure:
         assert up.exposure_m == pytest.approx(2 * up.lts4_m)
         # The climb adds about 1.28 mi (2,060 m) of LTS 3 in the worth rule over the same
         # road on the flat; avoiding the whole climb saves about 2.52 mi (4,060 m).
-        added = refine.stress_weight_m(up, None) - refine.stress_weight_m(flat, None)
+        ctx = test_refine.context(rate=0.0)
+        added = refine.stress_weight_m(up, ctx) - refine.stress_weight_m(flat, ctx)
         assert added == pytest.approx(2060, abs=40)
-        assert refine.stress_weight_m(up, None) == pytest.approx(4060, abs=40)
+        assert refine.stress_weight_m(up, ctx) == pytest.approx(4060, abs=40)
 
     def test_quiet_streets_stay_free(self, monkeypatch):
         calm = analysed(monkeypatch, [(1000.0, "1")], 0.06)
@@ -236,9 +237,10 @@ class TestEveryConsumerReadsTheOneFigure:
 
     def test_the_worth_rules_saving(self, up):
         quiet = dataclasses.replace(test_refine.analysis("q", "1" * 10), length_m=2000.0)
-        saved = refine.stress_saved_m(up, quiet, test_refine.context(rate=10.0))
+        ctx = test_refine.context(rate=10.0)
+        saved = refine.stress_saved_m(up, quiet, ctx)
         assert saved == pytest.approx(2 * self.weighted(), rel=0.01)
-        assert saved == pytest.approx(refine.stress_weight_m(up, None))
+        assert saved == pytest.approx(refine.stress_weight_m(up, ctx))
 
     def test_the_score_swaps_the_routers_climb_charge_for_the_riders(self, monkeypatch):
         priced = analysed(monkeypatch, [(1000.0, "4")], 0.06, climb_time=True)

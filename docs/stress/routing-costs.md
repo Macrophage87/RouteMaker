@@ -372,15 +372,17 @@ not at the top of the slider.
 | Where | What Avoid gets |
 |---|---|
 | Valhalla | LTS 4's per-meter price (graded, except on no-trail) plus 1,800 s on each entry, on every preset including Mass Ride |
+| RouteMaker's ranking, below 100 | 5.66 quiet meters a meter more than LTS 4, as LTS 4.5 (not on Novice and Nervous) |
 | Exposure | 3 (standard) or 16 (stress-averse) |
-| LTS 4 hold, strict order | Counted with LTS 4 in the top figure |
+| LTS 4 hold, strict order | Counted with LTS 4 in the top figure, at 1.4 a meter |
 | Worth rule | 3 |
 | Junctions | As LTS 4 |
 | Mass Ride capacity | "Not used by a mass ride" where no width is known (`src/core/segment_info.py:679`). Drawn as "AVOID" in its own style ([drawing.md](drawing.md)) |
 | Calm search | Excluded in the first round, with LTS 4 |
 
-LTS 4.5 pays half of that charge, 900 s, each time a route enters a stretch of it that it
-rides. The router does not know it: RouteMaker's own ranking adds it at plan time
+LTS 4.5 has no entry charge. Below the top of the slider each meter of 4.5, and of Avoid, costs
+5.66 quiet meters more than LTS 4's, and at the top both count 1.4 times LTS 4 in the strict
+order. The router does not know it: RouteMaker's own ranking adds it at plan time
 ([stress-number.md](stress-number.md), section 3).
 
 The 1,800 s entry charge is cost, not time. Since Valhalla's edge factor is never
