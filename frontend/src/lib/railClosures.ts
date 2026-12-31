@@ -13,6 +13,8 @@
  */
 import type { ClosedStation, StationAlert } from "./api.ts";
 import { haversineM } from "./geo.ts";
+import { tEs } from "./i18n.ts";
+import { serverSaid } from "./serverSaid.ts";
 import { visibleLines, type RailVisibility, type Station, type StationBadges } from "./railStations.ts";
 
 /** A closure further than this from every station of its system is not one the map draws. */
@@ -96,7 +98,7 @@ export function closedReason(station: Station, visibility: RailVisibility, closu
     if (!closure.marc) return null;
     reasons.push(closure.marc);
   }
-  return reasons.join(" and ");
+  return reasons.map(serverSaid).join(tEs(" and "));
 }
 
 /**
@@ -111,7 +113,7 @@ export function withMetroClosed(badges: StationBadges | null, station: Station, 
 
 /** The map's label for a closed station: words, so colour is not the only cue. */
 export function closedLabel(name: string): string {
-  return `${name} (closed)`;
+  return tEs("{name} (closed)", { name });
 }
 
 /**
