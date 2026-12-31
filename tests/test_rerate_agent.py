@@ -1454,11 +1454,39 @@ def test_a_batch_still_out_is_gone_on_with_the_next_night(changed) -> None:
     # Still out: no new road is taken.
     line = batch_night(claude, NOW + timedelta(days=1))
     assert "3 still being asked about" in line and len(claude.batches) == 1
+    assert "0 held for the caps; 1 held behind last night's roads" in line
     # Done: nothing is asked twice, and the new road follows.
     claude.looks = 0
     assert batch_night(claude, NOW + timedelta(days=2)).startswith("asked 4 of 4 roads: 4 agreed")
     rated = [kw for kw in claude.asked if "The rater's answer:" not in kw["messages"][0]["content"]]
     assert len(rated) == 4
+
+
+@db
+@pytest.mark.parametrize("says_whose", [True, False])
+def test_a_skeptics_batch_still_out_is_read_the_next_night(changed, says_whose) -> None:
+    """Its answers were thrown away and asked for again each night (beta, 2026-12-30 and 31)."""
+    three_roads(changed)
+    claude = Batches()
+    create = claude.create
+
+    def slow_skeptics(**kw):
+        if len(claude.batches) == 1 and "requests" in kw:
+            claude.looks = 1000
+        return create(**kw)
+
+    claude.messages.batches = SimpleNamespace(
+        create=slow_skeptics, retrieve=claude.retrieve, results=claude.results
+    )
+    line = batch_night(claude)
+    assert "1 agreed" in line and "2 still being asked about" in line
+    if not says_whose:  # as v0.53.0 to v0.55.1 saved it
+        row = BikeshareFeedCache.objects.get(key=agent.KEY)
+        del row.payload["job"]["batch"]["stage"]
+        row.save()
+    claude.looks = 0
+    assert "2 agreed" in batch_night(claude, NOW + timedelta(days=1))
+    assert len(claude.batches) == 2 and len(claude.asked) == 6  # nobody was asked twice
 
 
 @db
@@ -1599,6 +1627,9 @@ def test_a_road_ruled_on_while_its_batch_is_out_is_left_alone(changed) -> None:
     claude.looks = 0
     assert "2 agreed" in batch_night(claude, NOW + timedelta(days=1))
     assert not RerateDraft.objects.filter(osm_way_id=7002).exists()
+    # Its rater's answer was paid for, though nobody needs it.
+    kept = sum(float(d.cost_usd) for d in RerateDraft.objects.all())
+    assert saved()["spent_usd"] > kept + 0.005
 
 
 @db

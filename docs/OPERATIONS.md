@@ -7443,6 +7443,8 @@ The owner, 2026-12-23: numbered GitHub data releases are to become the master co
 junction ratings. **Nothing uses them yet**: the PC's database stays the master until this has
 been tested beside it. The command below (`core.ratings_set`) only makes and checks the files; it
 publishes nothing.
+Before a first set is published, withhold its agency speeds and lanes too: only counts are held back now,
+and the data releases only link PennDOT's, VDOT's and others' (`routemaker.open_data`).
 
 ```sh
 python manage.py ratings_set export --set 2 --from 1 --out /data/sets --private /data/sets-private
@@ -8151,7 +8153,8 @@ Claude credentials (Workload Identity Federation, above), and is off where the w
   batch's model declines. Each batch is looked at every 30 s (our default, unmeasured) until 40 min
   into the run (`BUDGET_S`). One still out then is kept in the agent's state row (`job`), the run
   line says "N still being asked about", and the next night goes on with it before it takes new
-  roads. A road ruled on in Review meanwhile is left out.
+  roads: "N held behind last night's roads". (Until v0.56.0 a skeptics' batch still out was thrown
+  away and asked again each night: 522 roads waited behind it on 2026-12-31.) A road ruled on in Review meanwhile is left out.
 - **Drafts.** Each answer is a `RerateDraft` row: `agreed` where the skeptic agrees, `disputed`
   where not, or where the answer could not be loaded (a closed road, or a note over 200
   characters or about a neighbourhood's people). A newer draft supersedes older open ones it

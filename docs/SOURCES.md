@@ -368,7 +368,8 @@ item metadata, the licence texts verbatim) are in the fixture READMEs named belo
   sha256 `732290d10d4dffbc9b5887565fbac693dadbe0acb969b814e267b90993679926`):
   <https://services.arcgis.com/p5v98VHDX9Atv3l7/arcgis/rest/services/VDOT_Bidirectional_Traffic_Volume_2025/FeatureServer/0> (item `558fde82244b440294d831a3f815338f`; 126,011 sections, 129 with
   no line). Its terms are VDOT's disclaimer, which also says the files "are for use in performing
-  the official business of the Commonwealth of Virginia".
+  the official business of the Commonwealth of Virginia". So the data release only links VDOT's
+  counts, speeds and lanes (the owner, 2026-12-31: "Link only"; `routemaker.open_data`).
 - Publisher: Virginia Department of Transportation.
 - Licence: an open portal with the disclaimer above (PLAN.md, "Licensing").
 - Records: docs/PLAYBOOK.md, "The three reference inputs"; docs/DEVELOPMENT.md,
