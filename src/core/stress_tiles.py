@@ -32,8 +32,9 @@ drawn, the busy ones and the quiet streets alike, and the ride layer is gone:
   or a long walking route (not a local one: OWNER-DECISIONS 377) or in a named
   run of trail long enough (`pipeline.schema.long_trails_predicate`), with a
   higher bar for an unpaved way and a higher bar again at z10 than at z11; a
-  road closed to cars at set times stays whatever its length (377). The rail
-  stations draw over them from the front end.
+  road closed to cars at set times stays whatever its length (377). Beside them come the
+  popular corridors, the long calm roads (`popular_and_calm`) and, at z10-11, the country
+  roads (`rural_roads`). The rail stations draw over them from the front end.
 - `STREETS`, z12 and z13 (QUIET_STREETS_MIN_ZOOM to SEGMENTS_MIN_ZOOM - 1): every
   segment FULL draws, the busy roads (faint there, in the front end: the owner,
   "Show them faintly", then "Make solid at 14"; OWNER-DECISIONS 76, 77), the quiet
@@ -112,12 +113,15 @@ from pipeline.schema import (
     OVERVIEW_COLUMN,
     OVERVIEW_CONNECTOR,
     OVERVIEW_ORPHAN,
+    OVERVIEW_SPUR,
     RIDE_ROAD_RUN_MI,
     ROAD_LINK_COLUMN,
+    ROAD_URBAN_COLUMN,
     ROADSIDE_COLUMN,
     ROUGH_COLUMN,
     SCENIC_COLUMN,
     SEPARATE_BIKEWAY_COLUMN,
+    SETTING_AREA_COLUMN,
     SIDEPATH_NAME_COLUMN,
     STRAY_ZOOM_COLUMN,
     STRESS_HALF_COLUMN,
@@ -136,7 +140,7 @@ from pipeline.schema import (
     trails_predicate,
     validate_schema_name,
 )
-from routemaker import coverage, flow, hazards, sidewalks, unnamed
+from routemaker import coverage, flow, hazards, setting, sidewalks, unnamed
 from routemaker.facility import SHARED_SIDEWALK_PREFIX
 
 from . import ratelimit, tile_cache
@@ -199,7 +203,8 @@ CONTENT_TYPE = "application/vnd.mapbox-vector-tile"
 # 18: a blazed way with no name carries "Unnamed Trail" and its blaze (`unnamed_blazed`).
 # 19: `car_free_only` no longer on a road the tile holds anyway (a popular one, a long calm run).
 # 20: a mountain-bike trail shared with ATVs carries `atv` (ATV_RULE).
-FORMAT_VERSION = 20
+# 21: z10-11 keep the country roads (`rural_roads`).
+FORMAT_VERSION = 21
 
 # Five minutes (OWNER-DECISIONS 460.6, "5 min sounds good"): an instance admin's change in
 # the road panel (core.stress_edits) is in the tiles at once (z7-11: core.far_tiles), and other
@@ -253,6 +258,9 @@ class Level:
     # trails (`popular_and_calm`); None keeps neither.
     popular_min: int | None = None
     calm_road_run_mi: float | None = None
+    # The country roads (`rural_roads`) up to this stress tier, from this zoom; None keeps none.
+    rural_max_tier: int | None = None
+    rural_min_zoom: int = MIN_ZOOM
 
 
 # THE POPULAR CORRIDORS AND THE LONG CALM ROADS ZOOMED OUT. The owner, 2026-10-21: "Are
@@ -298,6 +306,33 @@ def popular_and_calm(level: Level, optional: frozenset[str]) -> list[str]:
     return terms
 
 
+# THE COUNTRY ROADS. Stephen, 2026-12-31: "Often trails are shown at a further zoom than the
+# connecting fire roads" and "In rural areas with sparse roads, the roads aren't shown until
+# zoomed further in". From z12 every road is drawn; further out only a long calm one was, so a
+# forest showed bits of trail and none of the roads that join them. Where few people live
+# (outside a Census urban area, and under `setting.RURAL_BELOW` people and jobs a square mile
+# within half a mile), z11 keeps every road and z10 the calm ones, fire roads included, but for a
+# dead end, a scrap and a ramp. The bar is the road panel's own for "rural"; the two zooms are our
+# default, chosen on the Catoctin and Massanutten maps. Not wider than z10: there the roads run
+# together.
+RURAL_MIN_ZOOM = 10
+
+
+def rural_roads(level: Level, optional: frozenset[str]) -> str | None:
+    """The country roads a zoomed-out level keeps from its `rural_min_zoom`, over the segment
+    table as `s`; None on a level, or a table, with none."""
+    # The setting's columns came after the others the term reads.
+    if level.rural_max_tier is None or SETTING_AREA_COLUMN not in optional:
+        return None
+    return (
+        f"(NOT s.{ROAD_URBAN_COLUMN} AND NOT s.is_trail_class AND NOT s.{MTB_ONLY_COLUMN} "
+        f"AND NOT s.{ROAD_LINK_COLUMN} AND s.stress_tier <= {level.rural_max_tier} "
+        f"AND s.{OVERVIEW_COLUMN} NOT IN ({OVERVIEW_ORPHAN}, {OVERVIEW_SPUR}) "
+        f"AND COALESCE(s.setting_people + s.setting_jobs < {setting.RURAL_BELOW} * "
+        f"s.{SETTING_AREA_COLUMN}, true))"
+    )
+
+
 # The thresholds are the named constants in `pipeline.schema`, from
 # OWNER-DECISIONS 375, 377, 378 and 380.
 TRAILS = Level(
@@ -311,6 +346,8 @@ TRAILS = Level(
     long_trails=Z10_LONG_TRAILS,
     popular_min=Z10_POPULAR_MIN,
     calm_road_run_mi=Z10_CALM_ROAD_RUN_MI,
+    rural_max_tier=CALM_ROAD_MAX_TIER,
+    rural_min_zoom=RURAL_MIN_ZOOM,
 )
 TRAILS_NEAR = Level(
     "trails-near",
@@ -323,6 +360,8 @@ TRAILS_NEAR = Level(
     long_trails=Z11_LONG_TRAILS,
     popular_min=Z11_POPULAR_MIN,
     calm_road_run_mi=Z11_CALM_ROAD_RUN_MI,
+    rural_max_tier=5,
+    rural_min_zoom=TRAILS_NEAR_MIN_ZOOM,
 )
 # Every segment from z12 (the owner, 2026-10-17: "Both from 12"), merged into one feature
 # a class at z12-13, where one a segment is 1.33 MB a dense tile (the module's docstring).
@@ -851,11 +890,15 @@ def zoomed_out_where(level: Level, optional: frozenset[str]) -> tuple[str, list[
     return where, extra
 
 
-def drawn_where(level: Level, optional: frozenset[str]) -> str:
-    """The ways the level draws, over the segment table as `s`."""
+def drawn_where(level: Level, optional: frozenset[str], rural: str | None = None) -> str:
+    """The ways the level draws, over the segment table as `s`. `rural`: its country roads' term,
+    where the caller has one for a zoom (`tile_sql`); else `rural_roads`, at any zoom."""
     where = level.where or "true"
     if level.predicate is not None:
         where, _ = zoomed_out_where(level, optional)
+        rural = rural or rural_roads(level, optional)
+        if rural:
+            where = f"{where} OR {rural}"
         if STRAY_ZOOM_COLUMN in optional:
             # A stray bit of what this zoom draws ("These bits too": `pipeline.bike_network`).
             # One left out only further out than the level's nearest zoom: `tile_sql`.
@@ -929,9 +972,14 @@ def tile_sql(
         for name, key in MTB_SCALE_PROPERTIES.items():
             tag = f"s.{TRAIL_TAGS_COLUMN} ->> '{key}'"
             carried[name] = f"CASE WHEN s.{MTB_LEVEL_COLUMN} IS NOT NULL THEN {tag} END"
+    rural = rural_roads(level, optional)
+    if rural and level.rural_min_zoom > level.min_zoom:
+        rural = f"(%(z)s >= {level.rural_min_zoom} AND {rural})"
     if level.predicate is not None:
         if has_car_free:
             extra = popular_and_calm(level, optional)
+            if rural:
+                extra.append(rural)
             if MTB_ONLY_COLUMN in optional:
                 extra.append(ZOOMED_OUT_MTB)
             # A road closed to cars at set times is in a zoomed-out tile that
@@ -943,11 +991,11 @@ def tile_sql(
             carried["car_free"] = f"CASE WHEN {kept} THEN {expression} END"
             # IS NOT TRUE: a term is null where the road has no such figure (`calm_run_m`).
             carried["car_free_only"] = f"CASE WHEN ({kept}) IS NOT TRUE THEN {expression} END"
-    where = drawn_where(level, optional)
+    where = drawn_where(level, optional, rural)
     if level.predicate is not None and STRAY_ZOOM_COLUMN in optional:
         where = f"({where}) AND s.{STRAY_ZOOM_COLUMN} < %(z)s"
         if MTB_ONLY_COLUMN in optional:
-            where = f"({where} OR s.{MTB_ONLY_COLUMN} AND ({drawn_where(level, optional)}))"
+            where = f"({where} OR s.{MTB_ONLY_COLUMN} AND ({drawn_where(level, optional, rural)}))"
     carried.pop("map_class", None)
     if MAP_CLASS_COLUMN in optional and not level.merged:
         carried["alley"] = f"CASE WHEN s.{MAP_CLASS_COLUMN} = 'alley' THEN true END"
@@ -1071,6 +1119,7 @@ def live_state() -> tuple[int | None, frozenset[str], int]:
                     TRAIL_LINK_COLUMN,
                     TRAIL_BLAZE_COLUMN,
                     HAZARD_COLUMN,
+                    SETTING_AREA_COLUMN,
                 ],
                 _table(),
             ],
@@ -1130,6 +1179,8 @@ ETAG_LETTERS = {
     HAZARD_COLUMN: "q",
     # A capital from here, every small letter being taken: `M` for the network's main ways.
     MAIN_ZOOM_COLUMN: "M",
+    # `R` for the country roads (`rural_roads`).
+    SETTING_AREA_COLUMN: "R",
 }
 
 
@@ -1141,14 +1192,14 @@ def etag_for(oid: int, optional: frozenset[str] = frozenset(), generation: int =
     # optional columns are in it because a column added to the live table in
     # place (the facility, by hand) changes the tiles but not the table's oid.
     # Each column by a letter of its own, so the tag fits the cache's 64-character
-    # key with all of them (a `+` and one letter each, twenty-seven in all: `W/"stress-` and a
-    # ten-digit oid, `+` and twenty-seven letters, `-v20"`, 53 characters), in the order of the
+    # key with all of them (a `+` and one letter each, twenty-eight in all: `W/"stress-` and a
+    # ten-digit oid, `+` and twenty-eight letters, `-v21"`, 54 characters), in the order of the
     # column names.
     carried = "".join(ETAG_LETTERS[column] for column in sorted(optional))
     # And the table's edit generation (`core.stress_edits`), once it has had one: an edit
     # updates rows in place, which changes the tiles and not the oid, so without it a
     # browser's revalidation would be answered 304 for the old tile. `-e` and up to six
-    # digits makes the longest tag 61 characters, inside the cache's 64.
+    # digits makes the longest tag 62 characters, inside the cache's 64.
     edited = f"-e{generation}" if generation else ""
     return f'W/"stress-{oid}{"+" + carried if carried else ""}{edited}-v{FORMAT_VERSION}"'
 

@@ -517,7 +517,11 @@ ROAD_TRAIT_COLUMNS = ("road_speed_mph", "road_lanes", "road_oneway")
 # What the junction model prices an unposted road at, and whether the road lies in
 # a Census urban area (OWNER-DECISIONS 469, 469d-e); absent on a table built
 # before them, where `routemaker.intersections` falls back as it says.
-ROAD_COST_COLUMNS = ("road_default_speed_mph", "road_urban")
+ROAD_URBAN_COLUMN = "road_urban"
+ROAD_COST_COLUMNS = ("road_default_speed_mph", ROAD_URBAN_COLUMN)
+# The square miles the people and jobs near a way were counted over (`setting_people`,
+# `setting_jobs`; null where `setting.json` was not installed).
+SETTING_AREA_COLUMN = "setting_sq_mi"
 # The tier the junction model reads where AADT smoothing lowered the link's
 # (SEGMENT_DDL); absent on a table built before it.
 UNSMOOTHED_TIER_COLUMN = "stress_unsmoothed_tier"

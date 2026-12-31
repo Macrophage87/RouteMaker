@@ -125,7 +125,7 @@ test("App's legend passes the zoom and whether the overlay is on", () => {
 test("one phrase for what the map shows zoomed out, wherever the legend says it", () => {
   assert.equal(
     ZOOMED_OUT,
-    "Zoomed out, only long-distance trails show: regional or national bike routes, long named trails, and roads closed to cars at set times.",
+    "Zoomed out, only long-distance trails show: regional or national bike routes, long named trails, and roads closed to cars at set times. From zoom 10, country roads too.",
   );
   assert.ok(stressZoomNotice(11, true)!.endsWith(ZOOMED_OUT));
   assert.ok(stressZoomHint(11).startsWith(ZOOMED_OUT));

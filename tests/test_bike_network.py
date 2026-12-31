@@ -694,6 +694,22 @@ class TestMainThenStrays:
         bn.mark_strays(staging)
         assert [found(staging, column) for column in columns] == before
 
+    def test_country_roads_join_up_a_trail_and_their_scraps_are_strays(
+        self, segment_schemas
+    ) -> None:
+        _, staging = segment_schemas
+        country = {"road_urban": False, "setting_people": 1, "setting_jobs": 0, "setting_sq_mi": 1}
+        # 870 m of named trail on 1,740 m of fire road; the same trail alone; 870 m of road alone.
+        trail(staging, 1, (0, 0), (10, 0))
+        insert(staging, 2, (10, 0), (30, 0), tier=1, **country)
+        trail(staging, 3, (0, 50), (10, 50))
+        insert(staging, 4, (0, 90), (10, 90), tier=1, **country)
+        # A busy road joins one up at zoom 11, not at 10, where it is not drawn.
+        trail(staging, 5, (0, 130), (10, 130))
+        insert(staging, 6, (10, 130), (30, 130), tier=4, **country)
+        bn.mark_strays(staging)
+        assert found(staging, "stray_zoom") == {1: 9, 2: 0, 3: 11, 4: 11, 5: 10, 6: 0}
+
     def test_a_street_the_map_hides_does_not_stand_in_for_a_join(self, segment_schemas) -> None:
         """A class 2 painted-lane street is in the zoom 11 tiles, and the map hides it."""
         _, staging = segment_schemas

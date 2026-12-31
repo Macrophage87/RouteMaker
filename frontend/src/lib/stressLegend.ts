@@ -62,13 +62,14 @@ import { STEP_WORDS } from "./stepWords.ts";
  * it (review of round 1: it had three names for one thing). Since
  * OWNER-DECISIONS 375, 377 and 378 that is the long-distance ones only: the
  * paths on regional or national bike routes, the long named trails, and the
- * roads closed to cars at set times. It says which, because a rider who cannot
+ * roads closed to cars at set times; and, since 2026-12-31, the country roads (core/stress_tiles.py
+ * rural_roads). It says which, because a rider who cannot
  * see the map cannot tell a trail left out from a trail that is not there
  * (accessibility review SF3, spec review SF2 of ZOOMED-TRAILS).
  */
 export const ZOOMED_OUT =
   "Zoomed out, only long-distance trails show: regional or national bike routes, long named trails, " +
-  "and roads closed to cars at set times.";
+  "and roads closed to cars at set times. From zoom 10, country roads too.";
 
 /**
  * The run a named paved trail needs to show at z11 and at z10, in miles
