@@ -3828,4 +3828,16 @@ export const ES: Readonly<Record<string, string>> = {
   "Using these times means you agree to Swiftly's terms.": "Al usar estos horarios, acepta los términos de Swiftly.",
   "Intersection": "Cruce",
   "Trail mile": "Milla del sendero",
+  // ---- Plan: elevation, ride and Mass Ride charts, climbs (tEs, 2026-12-31) ----
+  // end charts
+  // ---- Plan: route, target, loop, order and GPX notes (tEs, 2026-12-31) ----
+  // end notes
+  // ---- Plan: map menus, legends, layers, search and suggestions (tEs, 2026-12-31) ----
+  // end map
+  // ---- Plan: road and junction cards (tEs, 2026-12-31) ----
+  // end cards
+  // ---- Plan: closures, bikeshare and transit notes, server messages (tEs, 2026-12-31) ----
+  // end closures
+  // ---- Plan: cue sheets, exports, sign-in and embeds (tEs, 2026-12-31) ----
+  // end exports
 };

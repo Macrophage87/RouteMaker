@@ -80,10 +80,14 @@ function phraseOf(m: RegExpMatchArray): string {
 function markedPhrases(): Map<string, string> {
   const found = new Map<string, string>();
   for (const path of sources(SRC)) {
-    for (const m of readFileSync(path, "utf8").matchAll(MARKED)) found.set(phraseOf(m), path);
+    const text = readFileSync(path, "utf8");
+    for (const m of [...text.matchAll(MARKED), ...text.matchAll(MARKED_ES)]) found.set(phraseOf(m), path);
   }
   return found;
 }
+
+/** Spanish covers the phrases marked tEs("...") too: Plan's and the cards', in English and Spanish only (lib/i18n.ts). */
+const MARKED_ES = /\btEs\(\s*(["'])((?:(?!\1)[^\\]|\\.)*)\1/g;
 
 const places = (text: string) => [...text.matchAll(/\{(\w+)\}/g)].map((m) => m[1]).sort();
 
