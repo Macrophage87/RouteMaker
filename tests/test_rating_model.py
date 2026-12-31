@@ -112,7 +112,7 @@ def test_a_stretch_with_no_count_is_judged_by_the_rest_of_its_road(tmp_path) -> 
         rating_model.main(["rate", "streets", "--items", str(items), "--out", str(out)])
         return json.loads(out.read_text().splitlines()[0])["level"]
 
-    assert rated([bare, *busy]) >= rated([bare, *far]) + 1
+    assert rated([bare, *busy]) > rated([bare, *far])
 
 
 def test_a_missing_fact_is_nan_not_zero() -> None:
