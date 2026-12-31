@@ -56,7 +56,8 @@ class Progress:
             return
         self._at = at
         try:
-            self._shared.set(self._name, step, KEEP_S)
+            # The shared cache keeps bytes only (`settings.BytesOnlySerde`).
+            self._shared.set(self._name, step.encode(), KEEP_S)
         except Exception:  # noqa: BLE001 - the plan goes on; the page says only "planning"
             logger.info("a plan's step could not be kept", exc_info=True)
 
@@ -74,7 +75,8 @@ def read(request, plan: str) -> str | None:
     if shared is None:
         return None
     try:
-        step = shared.get(_name(request, plan.strip()))
+        kept = shared.get(_name(request, plan.strip()))
+        step = kept.decode() if kept else None
     except Exception:  # noqa: BLE001
         logger.info("a plan's step could not be read", exc_info=True)
         return None
