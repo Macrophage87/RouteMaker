@@ -178,9 +178,18 @@ def what_they_say(others: list[dict]) -> dict:
     }
 
 
+def _traffic(unit: dict) -> int | None:
+    """The street's own count, else the state's figure, unless marked as an area's average."""
+    estimate = unit.get("traffic_estimate")
+    if unit.get("aadt") or not isinstance(estimate, dict) or estimate.get("source") != "hpms":
+        return unit.get("aadt")
+    marks = ("average", "area_average", "maybe_one_figure_for_many_roads")  # the map's, the raters'
+    return None if any(map(estimate.get, marks)) else estimate.get("aadt")
+
+
 def _middle_count(units: list[dict]) -> int | None:
     """The count half the counted miles are at or below."""
-    counts = sorted((u["aadt"], u["miles"]) for u in units if u.get("aadt"))
+    counts = sorted((c, u["miles"]) for u in units if (c := _traffic(u)))
     half, miles = sum(m for _, m in counts) / 2, 0.0
     for count, length in counts:
         miles += length
@@ -191,7 +200,7 @@ def _middle_count(units: list[dict]) -> int | None:
 
 def _others(unit: dict) -> list[float]:
     others = unit.get("other_stretches") or {}
-    own, count = unit.get("aadt"), others.get("aadt")
+    own, count = _traffic(unit), others.get("aadt")
     return [
         _log(count),
         _log(own) - _log(count) if own else NAN,
@@ -276,6 +285,8 @@ def street(unit: dict) -> list[float]:
         "name" in unit,
         _number(tags.get("width")),
         *others,
+        _log(_traffic(unit) or count),
+        {"roads": 0, "census": 0, "hpms": 1}.get(estimate.get("source"), NAN),
     ]
 
 

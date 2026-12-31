@@ -151,16 +151,37 @@ and neither 18. So expect most second looks to confirm the rating.
   miss is chosen, and for a junction a level too calm counts twice (our default; on streets that brought more harsh
   misses and no gain overall). A junction model can also say that a move doesn't exist. The settings are our default and
   were never tuned.
-- **Facts.** 50 for a street and 86 for a junction, in `features.py`, from the same records the raters read. Notes are not
+- **Facts.** 52 for a street and 86 for a junction, in `features.py`, from the same records the raters read. Notes are not
   read, and names only to find a road's other stretches within about 8 miles: their middle count and speed, and most lanes. So give
   it every group of an area at once. A missing count or speed is filled from the local records the raters were shown.
-- **Trained on** ratings outside the hidden squares: 215,183 street groups (on file 2026-12-31) and 104,642 junctions (2026-12-28), in
-  DC, Maryland, Virginia, West Virginia, Delaware, Pennsylvania, South Jersey and Southwest Florida. Some outer parts of
+- **Trained on** ratings outside the hidden squares: 222,196 street groups and 111,653 junctions (on file 2026-12-31), in
+  DC, Maryland, Virginia, West Virginia, Delaware, Pennsylvania, New Jersey, New York City's suburbs and Southwest Florida. Some outer parts of
   Maryland and Virginia are not in it yet. The files in `models/` hold the trees, not the records. Some records came
   from agencies whose terms don't let us publish them, so the training rows stay out of the repository.
-- **The models kept here, in the hidden squares:** streets 98.2% within half a level of 20,042 groups, 0.7% a level or
-  more too calm, 43 of 7,104 stressful streets called calm. Crossing a junction 97.4% (8 of 1,042 hard ones called
-  easy), turning left 98.1% (11 of 3,285).
+- **The models kept here, in the hidden squares:** streets 98.2% within half a level of 20,387 groups, 0.7% a level or
+  more too calm, 43 of 7,180 stressful streets called calm. Crossing a junction 97.7% of 4,732 (4 of 1,046 hard ones
+  called easy), turning left 98.2% of 9,236 (13 of 3,314).
+- **The third versions** (2026-12-31) also learned from what our raters read in New York City's suburbs (Long Island,
+  northern New Jersey, the lower Hudson) and from more junctions in northern Pennsylvania. Outside the hidden squares
+  that is 7,013 street groups and 7,011 junctions. For a street with no count, the state's traffic figure now stands in,
+  also when judging the road's other stretches, unless it is marked as an area's average (Pennsylvania's and South
+  Jersey's in the training records carry no such mark). **We kept these versions for the gain in the new areas.** Each
+  half of an area was tested by a model that had learned from the other half:
+
+  | Within half a level | Second version | Third version |
+  | --- | --- | --- |
+  | Risky streets, New York City's suburbs | 95.0% | 97.6% |
+  | Their stressful streets called calm | 75 of 1,179 | 25 of 1,179 |
+  | Crossing, New York City's suburbs | 90.1% | 95.3% |
+  | Turning left, New York City's suburbs | 88.5% | 96.8% |
+  | Crossing, northern Pennsylvania | 82.5% | 98.6% |
+  | Turning left, northern Pennsylvania | 80.5% | 98.7% |
+
+  In the older areas' hidden squares the gain is 1.6 standard errors for streets, -1.6 for crossing and -0.6 for turning
+  left. Our rule asks for two: streets fail it, and junctions pass only with the new areas' hidden squares (2.4 and 9.1).
+  The suburbs' own 345 hidden streets show no gain (96.5% both).
+- **First pass on New York City's suburbs:** before it learned from any of them, the second street version was within half
+  a level of the raters on 99.4% of 700 random streets.
 - **The street model's second version** (2026-12-31) also learned from 2,539 street groups our raters read in northern Pennsylvania (the
   riskiest, and a random sample), and reads what a road's other stretches say. On the same 20,042 hidden groups, first version to second:
   97.7% to 98.2% within half a level, 79 to 43 stressful streets called calm. The gain is 6.4 standard errors; retraining alone
