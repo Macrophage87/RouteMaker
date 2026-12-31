@@ -72,7 +72,7 @@ import re
 import time
 import urllib.parse
 from collections import Counter
-from collections.abc import Iterator
+from collections.abc import Collection, Iterator
 from dataclasses import dataclass, field
 from datetime import datetime, timedelta
 from pathlib import Path
@@ -617,9 +617,10 @@ def survey_roads(schema: str, today, done: set) -> list[Road]:
     return out
 
 
-def new_lanes(schema: str) -> list[Road]:
+def new_lanes(schema: str, asking: Collection[int] = ()) -> list[Road]:
     """The bike ways beside a busy road whose level is still the build's formula
-    (`stress.BESIDE_BUSY_ROAD_RULE`), with no rater's row and no draft: a lane's pieces near each
+    (`stress.BESIDE_BUSY_ROAD_RULE`), with no rater's row, no draft and
+    not being asked about (`asking`): a lane's pieces near each
     other are one item, by its name and the level of its road, a long lane several
     (`_lengths`). The highest levels first. A piece added to a lane already rated is an item of
     its own."""
@@ -659,7 +660,11 @@ def new_lanes(schema: str) -> list[Road]:
             superseded_by__isnull=True,
         ).values_list("osm_way_id", flat=True)
     )
-    drafted = RerateDraft.objects.filter(source=RerateDraft.Source.NEW_LANE)
+    held.update(asking)
+    # A replaced draft put nothing on the map: its pieces still unrated are asked about again.
+    drafted = RerateDraft.objects.filter(source=RerateDraft.Source.NEW_LANE).exclude(
+        status=RerateDraft.Status.REPLACED
+    )
     held.update(way for ways in drafted.values_list("ways", flat=True) for way in ways)
     out = []
     for (name, road, _n), every in found.items():
@@ -669,7 +674,7 @@ def new_lanes(schema: str) -> list[Road]:
             miles = sum(piece[2] for piece in pieces) / 1609.344
             out.append(
                 Road(
-                    key=f"n:{ways[0]}",
+                    key=f"n:{ways[0]}:{hashlib.sha256(str(ways).encode()).hexdigest()[:12]}",
                     source=RerateDraft.Source.NEW_LANE,
                     way=ways[0],
                     ways=ways,
@@ -706,9 +711,9 @@ def _lengths(pieces: list[tuple]) -> list[list[tuple]]:
 
 
 def road_beside(schema: str, ways: list[int], level: float) -> int | None:
-    """The road along a lane, within `LANE_ROAD_M` of it: of the level the build read for the
-    lane's road where there is one (so not a service road between them), else any; the one
-    along most of it. A road closed to bikes counts: its traffic is beside the lane all the same."""
+    """The road along a lane, within `LANE_ROAD_M` of it: the nearest in level to the
+    road the build read for the lane (so not a service road between them), then the one along
+    most of it. A road closed to bikes counts: its traffic is beside the lane all the same."""
     step = stress_review._step_sql(stress_review._columns(schema))
     with connection.cursor() as cursor:
         cursor.execute(
@@ -721,7 +726,7 @@ def road_beside(schema: str, ways: list[int], level: float) -> int | None:
                 ON ST_Intersects(s.geometry, lane.near)
             WHERE NOT s.is_trail_class AND s.map_class IN ('road', 'barred')
             GROUP BY s.osm_way_id
-            ORDER BY bool_or(COALESCE({step}, 5) = %s) DESC,
+            ORDER BY min(abs(COALESCE({step}, 5) - %s)),
                      sum(ST_Length(ST_Intersection(s.geometry, lane.near)::geography)) DESC,
                      s.osm_way_id
             LIMIT 1
@@ -907,13 +912,14 @@ def _run(client, get_json, now: datetime, clock, sleep, tally: Tally) -> str:
     ruled = ruled_on()  # since it was picked
     job["roads"] = [road for road in job["roads"] if road["key"] not in ruled]
     asking = {road["key"] for road in job["roads"]}
+    in_job = {way for road in job["roads"] for way in road["ways"]}
     done = asking | set(RerateDraft.objects.values_list("key", flat=True))
 
     def failing(road: Road) -> bool:
         return tries.get(_tries_key(road.key), 0) >= ASK_TRIES
 
     roads = survey_roads(schema, now.date(), done)
-    lanes = [road for road in new_lanes(schema) if road.key not in done]
+    lanes = [road for road in new_lanes(schema, in_job) if road.key not in done]
     # One still settling, or that keeps failing, holds no place.
     lanes.sort(key=lambda road: str(road.way) in until or failing(road))
     roads += lanes[:NEW_LANES_FIRST]

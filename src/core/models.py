@@ -3265,7 +3265,7 @@ class RerateDraft(models.Model):
         REPLACED = "replaced", "A later decision replaced it"
 
     # What was answered: `f:<way>:<the Review item's inputs>`, `s:<spot>:<newest day>:<answers>`
-    # or `n:<a new lane's first way>`.
+    # or `n:<a new lane's first way>:<its ways>`.
     key = models.CharField(max_length=120, unique=True)
     source = models.CharField(max_length=16, choices=Source.choices)
     osm_way_id = models.BigIntegerField(db_index=True)

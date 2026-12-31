@@ -375,7 +375,23 @@ def test_the_road_beside_a_lane_is_the_one_the_build_read(new_lane) -> None:
             f"UPDATE {new_lane}.segment SET map_class = 'barred' WHERE osm_way_id = 9100"
         )
     assert agent.road_beside(new_lane, [LANE, LANE + 1], 3) == 9100
-    assert agent.road_beside(new_lane, [LANE, LANE + 1], 4) == 9300  # its level moved since
+    assert agent.road_beside(new_lane, [LANE, LANE + 1], 4) == 9100  # its level moved since
+
+
+@db
+def test_the_rest_of_a_replaced_lane_is_asked_about_again(new_lane) -> None:
+    lane, _far = agent.new_lanes(new_lane)
+    RerateDraft.objects.create(
+        key=lane.key, source=lane.source, osm_way_id=LANE, ways=lane.ways, level="1.5", why="w",
+        status=RerateDraft.Status.REPLACED,
+    )  # fmt: skip
+    Override.objects.create(
+        kind=Override.Kind.STRESS, osm_way_id=LANE + 1, value=PINNED, reason="x", approved=True
+    )
+    rest, _far = agent.new_lanes(new_lane)
+    assert rest.ways == [LANE] and rest.key != lane.key
+    # One still being asked about is not listed under another key.
+    assert [road.ways for road in agent.new_lanes(new_lane, {LANE})] == [[LANE + 2]]
 
 
 @db
