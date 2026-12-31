@@ -14,7 +14,7 @@ import { KNOWN_OPERATORS, type OperatorInfo } from "./bikeshareDocks.ts";
 import type { Bike, Ending } from "./dials.ts";
 import { formatDistance, formatDuration } from "./format.ts";
 import type { LonLat } from "./geo.ts";
-import { t } from "./i18n.ts";
+import { t, tEs } from "./i18n.ts";
 
 /** The operator's page on e-bike fees and parking rules (OWNER-DECISIONS 305), linked and never copied. */
 export const EBIKE_PAGE = "https://capitalbikeshare.com/how-it-works/ebike";
@@ -37,7 +37,7 @@ export function bikeLabel(bike: Bike): string {
 
 /** The plan's heading: "Bikeshare plan: classic bike", or on a Rebalance Ride "Rebalance Ride: classic bike". */
 export function planHeading(plan: Pick<BikesharePlan, "bike" | "rebalance">): string {
-  return `${plan.rebalance ? "Rebalance Ride" : "Bikeshare plan"}: ${bikeLabel(plan.bike).toLowerCase()}`;
+  return `${plan.rebalance ? tEs("Rebalance Ride") : tEs("Bikeshare plan")}: ${bikeLabel(plan.bike).toLowerCase()}`;
 }
 
 export function bikeshareOf(route: Pick<RouteResponse, "bikeshare"> | null | undefined): BikesharePlan | null {
@@ -237,7 +237,7 @@ export function bikeshareNotes(plan: BikesharePlan): { shown: string[]; detail: 
       const minutes = (seconds: number) => Math.max(1, Math.round(seconds / 60));
       shown.push(minutes(plan.total_s) > minutes(duration_s) ? t("Walking is quicker: {time}", { time }) : t("Walking takes about as long: {time}", { time }));
     } else if (kind === "long_walk") {
-      const first = note.includes("from the start");
+      const first = note.includes("from the start") || note.includes("desde el inicio");
       const walk = first ? plan.walk_start : plan.walk_end;
       const distance = formatDistance(walk?.distance_m ?? 0);
       shown.push(first ? t("Long walk to the bike: {distance}", { distance }) : t("Long walk from the bike: {distance}", { distance }));

@@ -251,7 +251,7 @@ function StationTimesList({ station, rail, closed }: { station: Station; rail: R
     <>
       <ul className="station-times road-info-times" aria-label={timesLabel(station)}>
         {rows.map((row) => (
-          <li key={row.key} className={row.key.startsWith("credit") ? "station-credit" : undefined}>
+          <li key={row.key} className={row.key.startsWith("credit") ? "station-credit" : undefined} lang={row.lang}>
             {row.terms ? (
               <a href={row.terms} onClick={keepPlanForTerms}>
                 {row.shown}

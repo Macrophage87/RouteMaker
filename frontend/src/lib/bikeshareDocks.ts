@@ -34,7 +34,7 @@
  */
 import { CLIMB_FONT } from "./climbs.ts";
 import { arc, bikeGlyph, hexToRgb, inPolygon, nearPath, rasterise, signIcon, type Glyph, type Pt, type Raster, type Rgb } from "./stationIcons.ts";
-import { locale, t, type Language } from "./i18n.ts";
+import { locale, t, tEs, type Language } from "./i18n.ts";
 import { unitsFirstDeep } from "./format.ts";
 import { ASK_TIME_LIMIT_MS, withTimeLimit } from "./api.ts";
 import { OUT, answerOrOut } from "./plannerOut.ts";
@@ -200,7 +200,7 @@ export function parseDocks(value: unknown): DocksAnswer | null {
     docks.push({
       operator: typeof d.operator === "string" ? d.operator : "cabi",
       id: d.id,
-      name: typeof d.name === "string" && d.name.trim() ? d.name.trim() : "Bikeshare dock",
+      name: typeof d.name === "string" && d.name.trim() ? d.name.trim() : tEs("Bikeshare dock"),
       lon: d.lon,
       lat: d.lat,
       classic: count(d.classic),
@@ -366,7 +366,7 @@ function freshness(answer: Pick<DocksAnswer, "availability" | "as_of">): string[
   return [answer.availability === "stale" ? t("Counts may be out of date: as of {time}.", { time: at }) : t("As of {time}.", { time: at })];
 }
 
-const sourceLine = (credit: readonly string[]) => (credit.length ? [`Source: ${credit.join(" and ")} open data.`] : []);
+const sourceLine = (credit: readonly string[]) => (credit.length ? [tEs("Source: {source} open data.", { source: credit.join(tEs(" and ")) })] : []);
 
 /** A dock's card, in words; the operator's name on a line of its own where the source does not say it. */
 export function dockCard(dock: DockInfo, answer: Pick<DocksAnswer, "availability" | "as_of" | "credit">, operators: readonly OperatorInfo[] = KNOWN_OPERATORS): string[] {
@@ -376,8 +376,8 @@ export function dockCard(dock: DockInfo, answer: Pick<DocksAnswer, "availability
 
 /** A free e-bike's card, in words: the operator's name, never only its colour. */
 export function freeBikeCard(bike: FreeBike, operators: readonly OperatorInfo[], answer: Pick<DocksAnswer, "availability" | "as_of" | "credit">): string[] {
-  const name = operators.find((o) => o.id === bike.operator)?.name ?? "Shared";
-  return [`${name} e-bike`, "Not at a dock.", "Park only where the operator allows.", ...freshness(answer), ...sourceLine(answer.credit)];
+  const name = operators.find((o) => o.id === bike.operator)?.name ;
+  return [name ? tEs("{name} e-bike", { name }) : tEs("Shared e-bike"), tEs("Not at a dock."), tEs("Park only where the operator allows."), ...freshness(answer), ...sourceLine(answer.credit)];
 }
 
 export const DOCKS_UNAVAILABLE = t("Bikeshare docks are unavailable for now; the map tries again in a minute.");

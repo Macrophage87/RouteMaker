@@ -27,6 +27,7 @@ import { VIA_MARKS, viaIndices } from "./pointKinds.ts";
 import { PRESET_ALIASES, presetSaid, withMotor, type PresetId } from "./presets.ts";
 import type { ClosureAlert } from "./closureReview.ts";
 import { csrfFromCookie } from "./stressEditor.ts";
+import { serverSaid } from "./serverSaid.ts";
 
 export const MAX_SAVED = 200;
 export const NAME_MAX = 120;
@@ -407,7 +408,7 @@ export async function saveRoute(origin: string, body: SaveBody, post: Fetch = fe
       full: answer.code === "full",
       ...(answer.code === "not_found" ? { notFound: true } : {}),
       ...(answer.code === "full" && answer.propose && typeof answer.propose.id === "number" ? { propose: answer.propose } : {}),
-      message: answer.error || SAVE_FAILED(),
+      message: serverSaid(answer.error ?? "") || SAVE_FAILED(),
     };
   } catch {
     return { ok: false, full: false, message: SAVE_FAILED() };

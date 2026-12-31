@@ -25,6 +25,7 @@ import { haversineM, type LonLat } from "./geo.ts";
 import { t } from "./i18n.ts";
 import type { PresetId } from "./presets.ts";
 import { mergeAlerts, newRideSecret, openValue, rideSeal, sealValue, sendable, sendableLine, type MergedAlert, type OpenedAlert, type RideSeal } from "./rideSeal.ts";
+import { serverSaid } from "./serverSaid.ts";
 
 export const RIDE_LINK_TYPES: readonly PresetId[] = ["mass-ride", "group-ride"];
 export type RideLinkType = "mass-ride" | "group-ride";
@@ -1213,7 +1214,7 @@ export async function sendAlert(origin: string, ride: string, token: string, typ
     const alert = asRideAlert({ id: answer.body.id, kind, text: words, lon: spot[0], lat: spot[1], age_s: 0, mine: true, count: 1, ids: [answer.body.id] });
     return { ok: true, alert };
   }
-  return { ok: false, message: typeof answer.body.error === "string" ? answer.body.error : t("Alert not sent. Try again.") };
+  return { ok: false, message: typeof answer.body.error === "string" ? serverSaid(answer.body.error) : t("Alert not sent. Try again.") };
 }
 
 export async function clearAlert(origin: string, ride: string, token: string, id: string, send: Fetch = fetch): Promise<boolean> {
