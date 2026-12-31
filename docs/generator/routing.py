@@ -1190,7 +1190,9 @@ through" that day), and ends it once the alert is gone;</li>
 that page again each hour, so a fix to the map shows within the hour; a closure already drawn stays while the map is
 unclear;</li>
 <li>reads MPD's traffic advisories hourly too: a street open to local traffic, or only posted no parking, is not
-closed; a road closed to motor vehicles is, unless the page lets bikes through.</li>
+closed; a road closed to motor vehicles is, unless the page lets bikes through;</li>
+<li>also reads the notices RouteMaker's owner forwards to our Discord, and the pages they link to. With no last day, a
+downed tree, ice or high water lasts through the next day; anything else, up to two weeks.</li>
 </ul></li>
 <li><strong>Reviewed closures</strong>, entered or confirmed by a RouteMaker reviewer, are routed
 around and credited to the site their source link names, or to the reviewer without one. Routes saved to your account get an alert in My routes when one affects them.</li>
@@ -1209,7 +1211,8 @@ are never routed round, as for a ride.</li>
 <li><strong>On the map</strong>, from zoom 12, the closures in force now show even with no route (a
 route's own closures show at any zoom): red where a way is closed, orange where a bike lane is blocked or a work zone can be ridden past. Signs
 within 32 px of each other on the screen (44 px with High contrast; our defaults) join into one with a count. Each
-leaves the map once past its end. A way closed only for winter has a snowflake sign and
+leaves the map once past its end. One that starts later today or tomorrow has a violet clock sign, with the day and
+any hour the source gives, and a dashed line; routes go round it only if your ride is then. A way closed only for winter has a snowflake sign and
 shows from zoom 14 (our default, unmeasured), or at any zoom if it changes your route. Routes still go round it.</li>
 <li><strong>DDOT TOPS permits</strong> {c("tops")} are permission to occupy a street some time in the
 coming month. They never move a route, in Go, Plan or anywhere else, and they raise no warnings. Plan

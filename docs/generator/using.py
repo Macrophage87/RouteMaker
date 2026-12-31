@@ -1011,13 +1011,14 @@ ratings</a>. Bike facilities are lines along both sides of the stress line: soli
 path, blocks for a protected lane and dots for a painted lane. Sharrows count as no facility.
 These edges start at zoom 13.5. Farther out, main paths are solid violet, protected lanes thinner solid blue-green,
 and the rest thin. High contrast shows the edges at every zoom.
-Zoomed out, a protected lane in the roadway shows with its street. At zoom 11 and further out, the stress map draws only the long trails, such as
+Zoomed out, a protected lane in the roadway shows with its street. At zoom 11 and further out, the stress map draws the long trails, such as
 the Capital Crescent, the Metropolitan Branch Trail and the W&amp;OD, and roads closed to cars at set
 times. They show from the map's widest zoom, drawn above its main roads. The
 busiest bike corridors and long calm streets show there too, the long trails are named from zoom 10,
-and the well-known corridors at zoom 10 and 11. Further out than zoom 10, only named trails, the busiest
+and the well-known corridors at zoom 10 and 11. In the country, long calm roads show from zoom 10
+and the rest, fire roads too, from zoom 11. Further out than zoom 10, only named trails, the busiest
 corridors and roads closed to cars at set times are drawn. A busier bikeshare street that is not a path, a protected lane,
-a named corridor or a road closed to cars at set times waits for zoom 12, so the opening view stays clear. From zoom 12 the other paths and roads join them, with busy roads drawn faint until zoom 14 (one with its bike way mapped beside it waits for zoom 15 and stays faint).
+a named corridor or a road closed to cars at set times waits for zoom 12, so the opening view stays clear. From zoom 12 all other paths and roads join them, with busy roads drawn faint until zoom 14 (one with its bike way mapped beside it waits for zoom 15 and stays faint).
 In a city the map builds up as a road map does for cars. Off-road paths, protected lanes, the busier
 <a href="/about/stress.html#popular">popular bike corridors</a> and long calm streets come first, at zoom 12.
 Painted lanes and the other corridors follow at zoom 13. Every other street and busy road waits for
@@ -1099,7 +1100,7 @@ delays", "Open, with delays" or "Fully closed"); an admin confirms a "Fully clos
 <li><strong>Closures</strong> in force now show on the map from zoom 12 even with no route (a route's own
 closures show at any zoom): red where a road or path is closed, orange where a bike lane is blocked or construction can be ridden past. Signs that would
 overlap join into one with a count, the most serious on top; tap it for the list, or zoom in to part them. Each leaves the map
-once it ends. A snowflake marks one closed only for winter; zoom in to see it. DDOT's (the District Department of Transportation's) permits and planned work by DDOT, DC Water and WSSC Water
+once it ends. A violet clock and dashed line, with the day and any hour given, mark one that starts later today or tomorrow. A snowflake marks one closed only for winter; zoom in to see it. DDOT's (the District Department of Transportation's) permits and planned work by DDOT, DC Water and WSSC Water
 (the Washington Suburban Sanitary Commission) {c("protrack")} show only with
 Potential closures on, as a dashed line marked by a barrier on a dashed ring with a question mark. More:
 <a href="/about/routing.html#closures">Closures</a>.</li>
@@ -1322,12 +1323,13 @@ the link, the map opens near where you last were, rounded to about 0.6 mi [1 km]
 never sent; the first time, or with site data blocked, it opens on DC.</li>
 <li><strong>Riding</strong> and <strong>Display:</strong> cues, large text, rider and bike weight, high
 contrast and the rest, on <a href="/about/accessibility.html">Accessibility</a>.</li>
-<li><strong>Language</strong> (Display): <strong>Phone default</strong>, the default, or one of 21 languages, each named in its own words:
-English, Spanish (Español), and Amharic, Arabic, Bengali, Cantonese, Farsi, French, Haitian Creole, Hindi, Indonesian,
-Japanese, Korean, Mandarin, Pashto, Portuguese, Russian, Thai, Tigrinya, Turkish and Vietnamese. Kept on this device.
+<li><strong>Language</strong> (Display): <strong>Phone default</strong>, the default, or one of 27 languages, each named in its own words:
+English, Spanish (Español), and Amharic, Arabic, Bengali, Cantonese, Farsi, French, Gujarati, Haitian Creole, Hindi, Indonesian,
+Italian, Japanese, Korean, Mandarin, Nepali, Pashto, Polish, Portuguese, Russian, Tagalog, Thai, Tigrinya, Turkish, Urdu and
+Vietnamese. Kept on this device.
 With Phone default, a phone set to any of them opens Go and Ride in that language, drafts included; a language you
 choose here wins. Dates and times, such as when a route was saved, follow the app's language.
-Every language but English is a first draft, waiting for a native speaker's check. Arabic, Farsi and Pashto are
+Every language but English is a first draft, waiting for a native speaker's check. Arabic, Farsi, Pashto and Urdu are
 written right to left, and the page turns round for them.</li>
 <li><strong>Phone emoji on map signs</strong> (Display): off, note and stop signs show the app's Noto pictures
 (our default); on, your phone's own emoji. Kept on this device.</li>
@@ -1344,7 +1346,7 @@ notices. Street, trail and place names and agency notices stay as
 written, and miles stay first. Go, Ride, Roam, Settings, the place search, Plan and the route's summary (the elevation chart and
 its key, stress figures, junction lists and the directions' controls), Suggest, My routes and shared links are in
 Spanish. Ride type names and descriptions are in Spanish too; these guides are still in English. Choosing a different language reloads the page.</li>
-<li><strong>The other 19 languages</strong> cover Go, Ride, Roam and Settings; Plan stays in English. The route's
+<li><strong>The other 25 languages</strong> cover Go, Ride, Roam and Settings; Plan stays in English. The route's
 own sentences from the server, such as the Directions and the hazard, work zone and steep grade lines, come in the
 language too. Where the phone has no voice for the language (Amharic or Tigrinya on many phones), the cues are shown
 in the language and spoken in English. Spot a wrong word? The note under the language picker links to our Discord.</li>

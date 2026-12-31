@@ -2770,8 +2770,8 @@ when it finds none the answer is the name search's, unchanged. Its rows have no 
 `osm_value` of `intersection`, `trail_mile` or `trail_place`, and the page keeps them first.
 
 - **Crossings** (`core/street_corners.py`): "14th and U", "6th/C", two names joined by and, at, &,
-  @ or /. The streets are looked up in `offline_way` and `offline_barred` by those tables' geometry
-  indexes, near the bias point, or the town after a comma where one is found (a ZIP is dropped, and
+  @ or /. The streets are looked up in `offline_way` and `offline_barred` by the start of their name
+  (`pipeline.schema.CORNER_INDEXES`), near the bias point, or the town after a comma where one is found (a ZIP is dropped, and
   "14th and U, NW" is a quadrant). A quadrant on either street counts for both. A longer name than
   was typed counts only where both parts look like streets ("Black and White" is not Black Oak
   Court).
@@ -2785,7 +2785,25 @@ when it finds none the answer is the name search's, unchanged. Its rows have no 
   (155,402 ways): "14th and U" 33 ms; names cost what the name search does ("Busboys and Poets" 8 ms,
   "AT&T" 10) unless no place has the words ("Smith and Jones" 73 ms, 45 of them the name search).
   With the same roads scattered through 5.4 million ways: "14th and U" 140 ms, "Busboys and Poets"
-  8, "Smith and Jones" 170, and "Barnes and N", which reads both, 590 to 710. Not measured on beta.
+  8, "Smith and Jones" 170, and "Barnes and N", which reads both, 590 to 710. These are from before
+  the names' index, below.
+- **The names' index** (2026-12-30). On beta every crossing search ran out of its 600 ms: by the
+  geometry index, "14th and U" fetched all 65,118 roads within 6 km to keep 221, 6.7 s from disk. The
+  index is a B-tree on the name's first word (with a direction before it: "north 14th") and the
+  way's bounds in hundredths of a degree, so only the ways so named near the rider are fetched. A
+  bitmap of the names joined with the geometry index's would still read that index for the whole box
+  (about 850 pages at 12 km), so the read turns bitmap scans off. The pattern and the box are still
+  checked on each row, so the answers are the same with the index and without. Pages touched on a
+  synthetic 3,698,102 ways, with two to three times beta's ways of these names:
+
+  | "14th and U" | Ways fetched | Pages touched | At beta's 0.7 ms a page |
+  |---|---|---|---|
+  | 6 km, before | 70,057 | 63,668 | |
+  | 6 km, now | 477 | 513 | 0.36 s |
+  | 12 km, before | 168,706 | 149,269 | |
+  | 12 km, now | 690 | 697 | 0.49 s |
+
+  Two names borne by over a thousand ways nearby can still run out of time on a cold read.
 - **Trail miles** (`core/trail_places.py`): "C&O mile 14", "mile 7 Capital Crescent Trail". The
   post in `trail-miles.json`, else the place on its line (`park_alerts.trail_lines`). A mile past
   the end, or of a trail with two sections numbered alike (the WB&A), is a name search.
@@ -6775,7 +6793,9 @@ puts it, at most two presses away.
   stay short.
 - **Ghost bikes** (the owner, 2026-12-26: "Don't drop the ghost bikes, but they should be something other than
   siteseeing"; `lib/ghostBikes.ts`, `app/GhostBikesOverlay.ts`): `amenity-data/ghost-bikes.json`, fetched when the
-  map first reaches zoom 14, in every mode with no switch. The card's title is the person's name where it is known,
+  map first reaches zoom 16, a ride's own zoom, where they show with their names, in every mode with no switch (Stephen,
+  2026-12-31: "They are overpowering the map in many cases. Have them only show at the levels you'd see them labeled,
+  like you would on a ride."; the boundary stones too). The card's title is the person's name where it is known,
   then `a`, a short summary, and `l`, up to three news links (`u` address, `t` title, `p` publisher, `d` date), where
   the file has them; neither while riding, and never Ride here. The nearest two are in Go's tapped-spot list, for a
   screen reader and the keyboard.
@@ -6786,7 +6806,7 @@ puts it, at most two presses away.
   Never in Places to see. The lazy files take nothing from `places.ts` or `waterRestrooms.ts`: that would split App's
   chunk and add 4 KB to the first load.
 - **DC's boundary stones** (the owner, 2026-12-27: "Add all the DC boundary stones, with their own icon. People look
-  for these a lot."; `lib/boundaryStones.ts`, `app/BoundaryStonesOverlay.ts`): all 40 from zoom 12 (our default), in
+  for these a lot."; `lib/boundaryStones.ts`, `app/BoundaryStonesOverlay.ts`): all 40 from zoom 16, with their names, as the ghost bikes, in
   every mode with no switch. The list is kept by hand (docs/SOURCES.md). The card says what stands there, whether it is
   on private ground and where to look; NW 5, which nobody can reach or see, has no Ride here. The place
   search answers from the same list (`core/boundary_stones.py`), since
@@ -10940,7 +10960,7 @@ stops on the server reads `q=` as well: the assistant's `open_link` and a kept s
 
 The owner, 2026-10-27: "have this app compatible with multiple languages", Spanish first; then,
 2026-10-28, all the languages on DC's Language ID poster. English and Spanish cover the whole app.
-The other 19 cover Go and Ride only, and Plan (and Review) stay in English ("planning requires
+The other 25 cover Go and Ride only, and Plan (and Review) stay in English ("planning requires
 nuances that can't be easily done by automatic translation"). PLAN.md, Owner amendments, has the
 decisions.
 
@@ -10959,19 +10979,19 @@ written. Miles come first in every language.
   the first time a rider uses it.
 - The language a page opens in (`startLanguage`): the rider's choice (Settings > Display >
   Language, kept on this device), else the phone's first language the app has, drafts included,
-  else English. A phone in one of the 19 draft languages opens Go and Ride in it with no Settings
+  else English. A phone in one of the draft languages opens Go and Ride in it with no Settings
   step (the owner, 2026-10-29: "It should show it when they open it ... It's best to make things
   easy"); Plan stays in English. Choosing a language reloads the page, because many labels are
   module constants built once at load.
-- Right to left (Arabic, Farsi, Pashto): `markPageLanguage` sets the page's `lang` and `dir`, and
+- Right to left (Arabic, Farsi, Pashto, Urdu): `markPageLanguage` sets the page's `lang` and `dir`, and
   `planLanguageAttributes` marks Plan's containers English and left to right, so they are not
   mirrored. Turn sentences keep left and right as written. A test checks that no catalog swaps
   them.
 - The server's sentences (the route description, hazards, work zones, steep grades, climbs,
   signal cards) come in the request's `lang` (`RouteIn.lang`). `routemaker.lang` has the same `t`,
-  with a list per language: `routemaker.lang_es` and `routemaker.lang_<code>` for the other 19
+  with a list per language: `routemaker.lang_es` and `routemaker.lang_<code>` for the other 25
   (2026-11-18, backlog 2026-11-12 languages item 6; Claude drafts like the app's). A language with
-  no server catalog is answered wholly in English (`speaking`). Transit steps in the 19 are still
+  no server catalog is answered wholly in English (`speaking`). Transit steps in the drafts are still
   worded by the app from the step's fields (`lib/rideTrip.ts stepText`). The app keeps a copy of
   the server's lists (`frontend/src/i18n/server/<code>.ts`, written by `scripts/translation_sheet.py
   sync`, fetched with the catalog) only to read those sentences back to English for the voice on a
@@ -10983,11 +11003,11 @@ written. Miles come first in every language.
 
 **The checks.** `frontend/src/lib/i18n.test.ts`: every phrase the code marks has its Spanish with
 the same `{places}`, every language has every Go and Ride phrase and turn sentence, and Plan is
-marked English for the 19. `frontend/src/lib/i18nLint.test.ts` parses every `.tsx` file and fails
+marked English for the drafts. `frontend/src/lib/i18nLint.test.ts` parses every `.tsx` file and fails
 on English that does not go through `t()`: JSX text, a string child, `aria-label`, `title`,
 `placeholder` or `alt`, or a string passed to `announce`, `setNotice` and the other sayers.
 Something that must stay as written (a brand, a symbol) goes on its `ALLOWED` list with a reason.
-On the server, `tests/test_lang.py` checks the Spanish list, and each of the other 19, against
+On the server, `tests/test_lang.py` checks the Spanish list, and each of the other 25, against
 every phrase the code passes.
 
 **A native speaker's fixes.** `scripts/translation_sheet.py export <code>` writes one CSV per
@@ -11000,7 +11020,7 @@ phrases in `frontend/src/i18n/checked/<code>.json` (the next export marks them) 
 semicolon-separated save is read). Review the diff before committing; `tests/test_translation_sheet.py` covers the round trip.
 
 **Adding or changing a phrase.** Write the English through `t()`, add its Spanish to `es.ts`
-(and, for a server sentence, to `lang_es.py` and the other 19 `lang_<code>.py`, then run
+(and, for a server sentence, to `lang_es.py` and the other 25 `lang_<code>.py`, then run
 `scripts/translation_sheet.py sync`), then run the two front-end tests: for a Go or Ride
 phrase they name each catalog that still lacks it. Changing the English of a phrase orphans
 every translation of it, so change all the catalogs in the same commit.

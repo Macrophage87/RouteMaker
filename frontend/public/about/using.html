@@ -1503,13 +1503,14 @@ ratings</a>. Bike facilities are lines along both sides of the stress line: soli
 path, blocks for a protected lane and dots for a painted lane. Sharrows count as no facility.
 These edges start at zoom 13.5. Farther out, main paths are solid violet, protected lanes thinner solid blue-green,
 and the rest thin. High contrast shows the edges at every zoom.
-Zoomed out, a protected lane in the roadway shows with its street. At zoom 11 and further out, the stress map draws only the long trails, such as
+Zoomed out, a protected lane in the roadway shows with its street. At zoom 11 and further out, the stress map draws the long trails, such as
 the Capital Crescent, the Metropolitan Branch Trail and the W&amp;OD, and roads closed to cars at set
 times. They show from the map's widest zoom, drawn above its main roads. The
 busiest bike corridors and long calm streets show there too, the long trails are named from zoom 10,
-and the well-known corridors at zoom 10 and 11. Further out than zoom 10, only named trails, the busiest
+and the well-known corridors at zoom 10 and 11. In the country, long calm roads show from zoom 10
+and the rest, fire roads too, from zoom 11. Further out than zoom 10, only named trails, the busiest
 corridors and roads closed to cars at set times are drawn. A busier bikeshare street that is not a path, a protected lane,
-a named corridor or a road closed to cars at set times waits for zoom 12, so the opening view stays clear. From zoom 12 the other paths and roads join them, with busy roads drawn faint until zoom 14 (one with its bike way mapped beside it waits for zoom 15 and stays faint).
+a named corridor or a road closed to cars at set times waits for zoom 12, so the opening view stays clear. From zoom 12 all other paths and roads join them, with busy roads drawn faint until zoom 14 (one with its bike way mapped beside it waits for zoom 15 and stays faint).
 In a city the map builds up as a road map does for cars. Off-road paths, protected lanes, the busier
 <a href="/about/stress.html#popular">popular bike corridors</a> and long calm streets come first, at zoom 12.
 Painted lanes and the other corridors follow at zoom 13. Every other street and busy road waits for
@@ -1591,7 +1592,7 @@ delays", "Open, with delays" or "Fully closed"); an admin confirms a "Fully clos
 <li><strong>Closures</strong> in force now show on the map from zoom 12 even with no route (a route's own
 closures show at any zoom): red where a road or path is closed, orange where a bike lane is blocked or construction can be ridden past. Signs that would
 overlap join into one with a count, the most serious on top; tap it for the list, or zoom in to part them. Each leaves the map
-once it ends. A snowflake marks one closed only for winter; zoom in to see it. DDOT's (the District Department of Transportation's) permits and planned work by DDOT, DC Water and WSSC Water
+once it ends. A violet clock and dashed line, with the day and any hour given, mark one that starts later today or tomorrow. A snowflake marks one closed only for winter; zoom in to see it. DDOT's (the District Department of Transportation's) permits and planned work by DDOT, DC Water and WSSC Water
 (the Washington Suburban Sanitary Commission) <span class="cite">(<a href="#ref-14" aria-label="Source 14">14</a>)</span> show only with
 Potential closures on, as a dashed line marked by a barrier on a dashed ring with a question mark. More:
 <a href="/about/routing.html#closures">Closures</a>.</li>
@@ -1950,12 +1951,13 @@ the link, the map opens near where you last were, rounded to about 0.6 mi [1 km]
 never sent; the first time, or with site data blocked, it opens on DC.</li>
 <li><strong>Riding</strong> and <strong>Display:</strong> cues, large text, rider and bike weight, high
 contrast and the rest, on <a href="/about/accessibility.html">Accessibility</a>.</li>
-<li><strong>Language</strong> (Display): <strong>Phone default</strong>, the default, or one of 21 languages, each named in its own words:
-English, Spanish (Español), and Amharic, Arabic, Bengali, Cantonese, Farsi, French, Haitian Creole, Hindi, Indonesian,
-Japanese, Korean, Mandarin, Pashto, Portuguese, Russian, Thai, Tigrinya, Turkish and Vietnamese. Kept on this device.
+<li><strong>Language</strong> (Display): <strong>Phone default</strong>, the default, or one of 27 languages, each named in its own words:
+English, Spanish (Español), and Amharic, Arabic, Bengali, Cantonese, Farsi, French, Gujarati, Haitian Creole, Hindi, Indonesian,
+Italian, Japanese, Korean, Mandarin, Nepali, Pashto, Polish, Portuguese, Russian, Tagalog, Thai, Tigrinya, Turkish, Urdu and
+Vietnamese. Kept on this device.
 With Phone default, a phone set to any of them opens Go and Ride in that language, drafts included; a language you
 choose here wins. Dates and times, such as when a route was saved, follow the app's language.
-Every language but English is a first draft, waiting for a native speaker's check. Arabic, Farsi and Pashto are
+Every language but English is a first draft, waiting for a native speaker's check. Arabic, Farsi, Pashto and Urdu are
 written right to left, and the page turns round for them.</li>
 <li><strong>Phone emoji on map signs</strong> (Display): off, note and stop signs show the app's Noto pictures
 (our default); on, your phone's own emoji. Kept on this device.</li>
@@ -1972,7 +1974,7 @@ notices. Street, trail and place names and agency notices stay as
 written, and miles stay first. Go, Ride, Roam, Settings, the place search, Plan and the route's summary (the elevation chart and
 its key, stress figures, junction lists and the directions' controls), Suggest, My routes and shared links are in
 Spanish. Ride type names and descriptions are in Spanish too; these guides are still in English. Choosing a different language reloads the page.</li>
-<li><strong>The other 19 languages</strong> cover Go, Ride, Roam and Settings; Plan stays in English. The route's
+<li><strong>The other 25 languages</strong> cover Go, Ride, Roam and Settings; Plan stays in English. The route's
 own sentences from the server, such as the Directions and the hazard, work zone and steep grade lines, come in the
 language too. Where the phone has no voice for the language (Amharic or Tigrinya on many phones), the cues are shown
 in the language and spoken in English. Spot a wrong word? The note under the language picker links to our Discord.</li>
@@ -2314,17 +2316,17 @@ default).</li>
 </div></details>
 <h2 id="sources">Sources</h2>
 <ol class="refs">
-  <li id="ref-1">RouteMaker source: <a href="https://github.com/Macrophage87/RouteMaker/blob/v0.55.0/frontend/src/app/Go.tsx">Screens</a> (frontend/src/app/Go.tsx), <a href="https://github.com/Macrophage87/RouteMaker/blob/v0.55.0/frontend/src/app/Planner.tsx">Planner.tsx</a>, <a href="https://github.com/Macrophage87/RouteMaker/blob/v0.55.0/frontend/src/RideMode.tsx">RideMode.tsx</a>, <a href="https://github.com/Macrophage87/RouteMaker/blob/v0.55.0/frontend/src/GpxPanel.tsx">GpxPanel.tsx</a>, <a href="https://github.com/Macrophage87/RouteMaker/blob/v0.55.0/frontend/src/courseFiles.ts">courseFiles.ts</a>, <a href="https://github.com/Macrophage87/RouteMaker/blob/v0.55.0/frontend/src/app/Sheets.tsx">Sheets.tsx</a> (v0.55.0).</li>
+  <li id="ref-1">RouteMaker source: <a href="https://github.com/Macrophage87/RouteMaker/blob/v0.55.1/frontend/src/app/Go.tsx">Screens</a> (frontend/src/app/Go.tsx), <a href="https://github.com/Macrophage87/RouteMaker/blob/v0.55.1/frontend/src/app/Planner.tsx">Planner.tsx</a>, <a href="https://github.com/Macrophage87/RouteMaker/blob/v0.55.1/frontend/src/RideMode.tsx">RideMode.tsx</a>, <a href="https://github.com/Macrophage87/RouteMaker/blob/v0.55.1/frontend/src/GpxPanel.tsx">GpxPanel.tsx</a>, <a href="https://github.com/Macrophage87/RouteMaker/blob/v0.55.1/frontend/src/courseFiles.ts">courseFiles.ts</a>, <a href="https://github.com/Macrophage87/RouteMaker/blob/v0.55.1/frontend/src/app/Sheets.tsx">Sheets.tsx</a> (v0.55.1).</li>
   <li id="ref-2">NOAA Global Monitoring Laboratory. <a href="https://gml.noaa.gov/grad/solcalc/">Solar Calculator</a>. U.S. public domain.</li>
   <li id="ref-3">TopoGrafix. <a href="https://www.topografix.com/GPX/1/1/">GPX 1.1 schema</a> (1.1, 2004).</li>
   <li id="ref-4">Garmin. <a href="https://developer.garmin.com/fit/">FIT SDK: courses and course points</a>.</li>
   <li id="ref-5">District of Columbia. <a href="https://311.dc.gov/citizen/s/">DC 311 online</a>.</li>
-  <li id="ref-6">RouteMaker source: <a href="https://github.com/Macrophage87/RouteMaker/blob/v0.55.0/mobile/README.md">The Android app</a> (mobile/README.md) (v0.55.0).</li>
+  <li id="ref-6">RouteMaker source: <a href="https://github.com/Macrophage87/RouteMaker/blob/v0.55.1/mobile/README.md">The Android app</a> (mobile/README.md) (v0.55.1).</li>
   <li id="ref-7">Google. <a href="https://github.com/google/open-location-code/blob/main/Documentation/Specification/specification.md">Open Location Code Specification</a>.</li>
   <li id="ref-8">National Weather Service. <a href="https://www.weather.gov/documentation/services-web-api">API Web Service</a>. U.S. public domain.</li>
   <li id="ref-9">Open-Meteo. <a href="https://open-meteo.com/en/docs">Forecast API</a>. CC BY 4.0.</li>
-  <li id="ref-10">RouteMaker source: <a href="https://github.com/Macrophage87/RouteMaker/blob/v0.55.0/frontend/src/lib/geocode.ts">Search and weather rounding</a> (frontend/src/lib/geocode.ts), <a href="https://github.com/Macrophage87/RouteMaker/blob/v0.55.0/src/core/weather.py">src/core/weather.py</a> (v0.55.0).</li>
-  <li id="ref-11">RouteMaker source: <a href="https://github.com/Macrophage87/RouteMaker/blob/v0.55.0/src/core/calmer_later.py">The later calmer-route look and its corridors</a> (src/core/calmer_later.py) (v0.55.0).</li>
+  <li id="ref-10">RouteMaker source: <a href="https://github.com/Macrophage87/RouteMaker/blob/v0.55.1/frontend/src/lib/geocode.ts">Search and weather rounding</a> (frontend/src/lib/geocode.ts), <a href="https://github.com/Macrophage87/RouteMaker/blob/v0.55.1/src/core/weather.py">src/core/weather.py</a> (v0.55.1).</li>
+  <li id="ref-11">RouteMaker source: <a href="https://github.com/Macrophage87/RouteMaker/blob/v0.55.1/src/core/calmer_later.py">The later calmer-route look and its corridors</a> (src/core/calmer_later.py) (v0.55.1).</li>
   <li id="ref-12">U.S. Census Bureau. <a href="https://www.census.gov/geographies/mapping-files/time-series/geo/tiger-line-file.html">TIGER/Line Shapefiles, 2020 Urban Areas</a> (2024). U.S. public domain.</li>
   <li id="ref-13">Mapillary. <a href="https://www.mapillary.com/developer/api-documentation">API Documentation (API v4, images)</a>.</li>
   <li id="ref-14">District Department of Transportation. <a href="https://maps2.dcgis.dc.gov/dcgis/rest/services/DDOT/ProTrackPlusViews/MapServer/1">ProTrack+ capital projects</a>. DC GIS map service. CC BY 4.0. DC Water. <a href="https://geo.dcwater.com/arcgis/rest/services/Viewer/ActiveWorkZonesPublic/MapServer/0">Active work zones</a>. DC Water GIS map service. WSSC Water. <a href="https://gisportal.wsscwater.com/gis/rest/services/IYN/Water_Construction1/MapServer/0">Water main construction</a>. WSSC Water GIS map service.</li>
@@ -2336,13 +2338,13 @@ default).</li>
   <li id="ref-20">Fielding, Nottingham and Reschke. <a href="https://www.rfc-editor.org/rfc/rfc9110#section-7.1">HTTP Semantics</a> (RFC 9110, section 7.1, 2022). IETF.</li>
   <li id="ref-21">Morris Dworkin. <a href="https://csrc.nist.gov/pubs/sp/800/38/d/final">Recommendation for Block Cipher Modes of Operation: Galois/Counter Mode (GCM) and GMAC</a> (NIST SP 800-38D, 2007). National Institute of Standards and Technology.</li>
   <li id="ref-22">W3C Web Application Security Working Group. <a href="https://www.w3.org/TR/webcrypto/">Web Cryptography API Level 2</a> (Working Draft, AES-GCM and HKDF, 2026). W3C.</li>
-  <li id="ref-23">RouteMaker source: <a href="https://github.com/Macrophage87/RouteMaker/blob/v0.55.0/frontend/src/lib/rideSeal.ts">Ride link encryption</a> (frontend/src/lib/rideSeal.ts), <a href="https://github.com/Macrophage87/RouteMaker/blob/v0.55.0/src/core/ride_presence.py">server side, src/core/ride_presence.py</a> (v0.55.0).</li>
-  <li id="ref-24">RouteMaker source: <a href="https://github.com/Macrophage87/RouteMaker/blob/v0.55.0/src/core/feedback.py">Send feedback</a> (src/core/feedback.py) (v0.55.0).</li>
+  <li id="ref-23">RouteMaker source: <a href="https://github.com/Macrophage87/RouteMaker/blob/v0.55.1/frontend/src/lib/rideSeal.ts">Ride link encryption</a> (frontend/src/lib/rideSeal.ts), <a href="https://github.com/Macrophage87/RouteMaker/blob/v0.55.1/src/core/ride_presence.py">server side, src/core/ride_presence.py</a> (v0.55.1).</li>
+  <li id="ref-24">RouteMaker source: <a href="https://github.com/Macrophage87/RouteMaker/blob/v0.55.1/src/core/feedback.py">Send feedback</a> (src/core/feedback.py) (v0.55.1).</li>
 </ol>
 <p class="next">Next: <a href="/about/accessibility.html">Accessibility</a></p>
 </main>
 <footer>
-  <p>Part of RouteMaker's documentation. It describes version 0.55.0. The code is
+  <p>Part of RouteMaker's documentation. It describes version 0.55.1. The code is
   open source under the MIT license:
   <a href="https://github.com/Macrophage87/RouteMaker">github.com/Macrophage87/RouteMaker</a>.</p>
   <p><a href="/">Back to the map</a></p>

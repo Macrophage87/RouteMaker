@@ -740,6 +740,8 @@ case "$*" in
     # STUB_KILL_AT_*: the whole process group is signalled, as systemd stops a unit's cgroup
     [ -n "${STUB_KILL_AT_MIGRATE:-}" ] && kill -"$STUB_KILL_AT_MIGRATE" 0 ;;
   *sync_upstreams*) exit "${STUB_SYNC_RC:-0}" ;;
+  # STUB_INDEX_RC: ensure_live_indexes fails
+  *ensure_live_indexes*) exit "${STUB_INDEX_RC:-0}" ;;
   # the smoke test's one tile, warmed before it on a tile-format release
   *"predraw_stress_tiles --tile"*) ;;
   *predraw_stress_tiles*) [ -n "${STUB_KILL_AT_PREDRAW:-}" ] && kill -"$STUB_KILL_AT_PREDRAW" 0
@@ -2193,6 +2195,21 @@ def test_a_failing_row_sync_is_a_warning_not_a_rollback(beta: Beta) -> None:
     assert "WARNING: sync_upstreams failed" in done.stdout
     _order(
         beta.calls(), "up -d api worker", "exec -T api ./manage.py sync_upstreams", "smoke --local"
+    )
+
+
+def test_the_live_maps_missing_indexes_are_built_once_the_release_is_live(beta: Beta) -> None:
+    beta.release("v0.2.0", {"src/core/a.py": "x = 2\n"})
+    done = beta.agent("run", STUB_HAS_IMAGES="1", STUB_RUNNING="postgis", STUB_INDEX_RC="1")
+    # A failure is a warning, never a rollback.
+    assert done.returncode == 0, done.stdout + done.stderr
+    assert "deployed: v0.2.0" in beta.status()
+    assert "WARNING: ensure_live_indexes failed" in done.stdout
+    _order(
+        beta.calls(),
+        "up -d api worker",
+        "smoke --local",
+        "run --rm --no-deps migrate ./manage.py ensure_live_indexes",
     )
 
 
@@ -4561,6 +4578,64 @@ def test_a_failed_data_release_is_reported_and_tried_again_a_day_later(beta: Bet
     beta.agent("run", **env)
     _wait_for(beta.tmp / "data-release.log")
     assert _map_posts(beta) == []
+
+
+STUB_ZENODO = """import os, sys
+with open(os.environ["STUB_ZENODO"], "a") as log:
+    log.write(" ".join(sys.argv[1:]) + "\\n")
+"""
+
+
+def test_each_new_data_release_gets_its_doi_and_older_ones_are_left_alone(beta: Beta) -> None:
+    _alert_stub(beta)
+    dr, z = beta.state / "data-release", beta.state / "zenodo"
+    dr.mkdir()
+    old, new = "20261227T015857Z https://x/old\n", "20270105T010203Z"
+    (dr / "released").write_text(old)
+    beta.release("v0.2.0", {"scripts/beta/zenodo_release.py": STUB_ZENODO})
+    log = beta.tmp / "zenodo.log"
+    env = {"STUB_ALERTS": str(beta.tmp / "alerts.log"), "STUB_ZENODO": str(log)}
+    done = beta.agent("run", **DEPLOY, **env)
+    assert done.returncode == 0, done.stdout + done.stderr
+    assert not any("data-doi" in a for a in _alerts(beta) if a.startswith("send"))
+
+    # A new one, and no token yet: the owner is told.
+    (dr / "released").write_text(f"{old}{new} https://x/new\n")
+    beta.agent("run", **env)
+    assert any(a.startswith(f"send|data-doi|no-token {new}|") for a in _alerts(beta))
+    assert not log.exists()
+
+    z.mkdir()
+    (z / "token").write_text("t\n")
+    beta.agent("run", **env)
+    assert _wait_for(log) == f"publish {new} https://x/new\n"
+
+    # Failed an hour ago: told, and not tried yet. A day ago: tried again.
+    log.unlink()
+    (z / "failed").write_text(f"{new} {int(time.time()) - 3600}\n")
+    beta.agent("run", **env)
+    assert any(a.startswith(f"send|data-doi|{new}|") for a in _alerts(beta))
+    time.sleep(0.3)
+    assert not log.exists()
+    (z / "failed").write_text(f"{new} {int(time.time()) - 90000}\n")
+    beta.agent("run", **env)
+    _wait_for(log)
+
+    # Published: nothing more is started.
+    log.unlink()
+    (z / "published").write_text(f"{new} 100 10.5281/zenodo.100\n")
+    beta.agent("run", **env)
+    time.sleep(0.3)
+    assert not log.exists()
+    assert any(a.startswith("clear|data-doi|") for a in _alerts(beta))
+
+    # An older map released after a rollback, and one the owner skips, are left alone.
+    (z / "skip").write_text("20270110T010203Z\n")
+    with (dr / "released").open("a") as f:
+        f.write("20270101T010203Z https://x/older\n20270110T010203Z https://x/skipped\n")
+    beta.agent("run", **env)
+    time.sleep(0.3)
+    assert not log.exists()
 
 
 def test_the_first_pass_records_older_maps_and_posts_a_live_one_with_notes(beta: Beta) -> None:

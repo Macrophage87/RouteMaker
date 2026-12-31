@@ -60,7 +60,7 @@ const METRIC_UNIT = "km|m|km\\/h|metros?|calm km|كم|متر";
  */
 const pairRe = (first: string, second: string) => {
   const n = "[+-]?\\d[\\d.,]*";
-  return new RegExp(`((?:(\\p{L}+ ?)|(?<![\\w.,]))${n}(?:( ?[^\\s\\d().,:;]{1,6} ?)${n})?) ?(${first})( ?[(（])(\\2${n}(?:\\3${n})?) ?(${second})([)）])`, "gu");
+  return new RegExp(`((?:(\\p{L}+ ?)|(?<![\\w.,]))${n}(?:( ?[^\\s\\d().,:;]{1,8} ?)${n})?) ?(${first})( ?[(（])(\\2${n}(?:\\3${n})?) ?(${second})([)）])`, "gu");
 };
 const PAIR_RE = pairRe(US_UNIT, METRIC_UNIT);
 const METRIC_PAIR_RE = pairRe(METRIC_UNIT, US_UNIT);

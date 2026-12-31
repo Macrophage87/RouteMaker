@@ -92,7 +92,7 @@ A road not yet rated takes the level the LTS tables give it {c("mekuria", "furth
 <li>Montgomery County's, DDOT's and Maryland SHA's ratings (<a href="/about/acknowledgements.html#data">sources</a>)
 are shown beside ours on the road panel, but never used as the level, and the raters don't see them. One
 exception: a road Maryland SHA rates 5 (bicycles prohibited) stays closed to bikes.</li>
-<li>Each night a rater looks again at up to 150 roads whose facts changed (our default, unmeasured), likeliest to change level first, and a second rater
+<li>Each night a rater looks at up to 150 roads (our default, unmeasured): new bike lanes nobody has rated, and roads whose facts changed, likeliest to change level first. A second rater
 checks each answer. They are also shown what is along the road, such as a school or shops, which can explain a
 busy count. Where the two agree, the new level goes on the live map that night or the next, and into routes
 with the map's following update, and the change is logged. A road whose OpenStreetMap way was edited in the last 14 days waits, so a mistaken edit can be put

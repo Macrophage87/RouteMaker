@@ -10355,6 +10355,20 @@ details.fold > summary .icon {
   width: 18px;
   height: 18px;
 }
+/* When one not closed yet will close, under its sign: SOON_VIOLET (lib/closureMap.ts), white on it 7:1. */
+.closure-when {
+  position: absolute;
+  top: 100%;
+  left: 50%;
+  transform: translate(-50%, 2px);
+  padding: 2px 7px;
+  border: 1px solid #ffffff;
+  border-radius: 9px;
+  background: #6d28d9;
+  color: #ffffff;
+  font: 700 14px/1.2 "Atkinson Hyperlegible", sans-serif;
+  white-space: nowrap;
+}
 .closure-marker.closure-park {
   width: 26px;
   height: 26px;
@@ -10374,6 +10388,9 @@ details.fold > summary .icon {
   color: var(--text);
   box-shadow: var(--shadow);
   border-left: 4px solid #c62828;
+}
+.closure-popup .maplibregl-popup-content:has(.closure-card-soon) {
+  border-left-color: #6d28d9;
 }
 .closure-popup.maplibregl-popup-anchor-top .maplibregl-popup-tip,
 .closure-popup.maplibregl-popup-anchor-top-left .maplibregl-popup-tip,

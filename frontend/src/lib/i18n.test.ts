@@ -126,6 +126,10 @@ test("the language: the rider's choice, else the device's first language the app
   assert.equal(deviceLanguage(["yue-Hant-HK"]), "yue");
   assert.equal(deviceLanguage(["prs-AF"]), "fa");
   assert.equal(deviceLanguage(["am-ET"]), "am");
+  // Android names Tagalog "fil", older phones "tl".
+  assert.equal(deviceLanguage(["fil-PH"]), "tl");
+  assert.equal(deviceLanguage(["tl-PH"]), "tl");
+  assert.equal(deviceLanguage(["ur-PK"]), "ur");
   assert.equal(deviceLanguage(["ti-ER"]), "ti");
   assert.equal(deviceLanguage(undefined), "en");
   assert.equal(speechLang("es"), "es-US");
@@ -221,12 +225,12 @@ test("a narrow button's first word and the rest, in either language", () => {
 });
 
 test("DC's languages: each named in its own words, the right-to-left ones mirrored, each with its voice", () => {
-  assert.equal(LANGUAGES.length, 21);
+  assert.equal(LANGUAGES.length, 27);
   for (const lang of LANGUAGES) {
     assert.ok(LANGUAGE_NAME[lang], lang);
     assert.ok(speechLang(lang), lang);
   }
-  assert.deepEqual([...RIGHT_TO_LEFT].sort(), ["ar", "fa", "ps"]);
+  assert.deepEqual([...RIGHT_TO_LEFT].sort(), ["ar", "fa", "ps", "ur"]);
   assert.equal(rightToLeft("ar"), true);
   assert.equal(rightToLeft("am"), false, "Amharic's script reads left to right");
   assert.equal(locale("zh"), "zh-Hans-CN");
@@ -305,7 +309,7 @@ test("each of DC's languages has every turn sentence Ride says (the owner, 2026-
 });
 
 /**
- * Go and Ride, where the 19 languages apply (the owner, 2026-10-28): the screens, the lib modules they import, and the
+ * Go and Ride, where the draft languages apply (the owner, 2026-10-28): the screens, the lib modules they import, and the
  * modules whose words they show through App (route errors, the skip links, Go's re-plan lines, the offline line).
  */
 const GO_RIDE_SCREENS = ["app/Go.tsx", "RideMode.tsx", "RideGroup.tsx", "RoamMode.tsx", "app/Sheets.tsx"];
@@ -538,6 +542,12 @@ const LEFT_RIGHT: Record<Exclude<Language, "en">, readonly [RegExp, RegExp]> = {
   ti: [/ጸጋም/, /የማን/],
   tr: [/(^|\s)sol/i, /(^|\s)sağ/i],
   vi: [/trái/, /(rẽ|sang|bên) phải/i],
+  tl: [/kaliwa/i, /kanan/i],
+  gu: [/ડાબ/, /જમણ/],
+  pl: [/(^|\s)lew(o|a|ą|ej|y|ego)(?!\p{L})/iu, /(^|\s)praw(o|a|ą|ej|y|ego)(?!\p{L})/iu],
+  ne: [/बायाँ/, /दायाँ/],
+  it: [/sinistra/i, /destra/i],
+  ur: [/بائیں/, /دائیں/],
   yue: [/左/, /右/],
   zh: [/左/, /右/],
 };
@@ -617,13 +627,13 @@ test("Spanish shows the Spanish, and what is sent or kept stays English (P9)", (
   assert.equal(foodKindText(place), "Restaurant: italian, kosher");
 });
 
-test("Plan is marked English and left to right for the 19 languages, not for English or Spanish", () => {
+test("Plan is marked English and left to right for the draft languages, not for English or Spanish", () => {
   assert.deepEqual(planLanguageAttributes("en"), {});
   assert.deepEqual(planLanguageAttributes("es"), {});
   for (const lang of ["ar", "fa", "ps", "th", "zh"] as const) assert.deepEqual(planLanguageAttributes(lang), { lang: "en-US", dir: "ltr" });
 });
 
-test("inside Plan, the route's own sentences are marked back to the rider's language for the 19", () => {
+test("inside Plan, the route's own sentences are marked back to the rider's language for the drafts", () => {
   assert.deepEqual(serverTextAttributes("en"), {});
   assert.deepEqual(serverTextAttributes("es"), {});
   assert.deepEqual(serverTextAttributes("ar"), { lang: "ar", dir: "auto" });
@@ -671,7 +681,7 @@ test("a cue made of a turn inside a distance reads back whole, the turn lowered 
   assert.equal(englishOf(`${turn} ${turn}`, "ps"), "Continue on R Street NW. Continue on R Street NW.");
 });
 
-test("Plan's English: inside Plan a phrase is English in the 19 languages and stays Spanish in Spanish (A1)", async () => {
+test("Plan's English: inside Plan a phrase is English in the draft languages and stays Spanish in Spanish (A1)", async () => {
   setCatalogForTest("ar", { "Sharp turns": "المنعطفات الحادة" });
   await loadLanguage("es");
   assert.equal(inPlanEnglish(true, () => t("Sharp turns", undefined, "ar")), "Sharp turns");

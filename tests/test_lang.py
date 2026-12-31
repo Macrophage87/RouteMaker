@@ -136,7 +136,7 @@ WAY_KEYS = {
 @pytest.mark.parametrize("code", [c for c in lang.LANGUAGES if c not in ("en", "es")])
 def test_every_language_words_the_route(code):
     """The route's warnings in the rider's language (backlog 2026-11-12, languages item 6):
-    each of the 19 has every phrase the code passes, and none it no longer does."""
+    each of the drafts has every phrase the code passes, and none it no longer does."""
     needed = literal_keys() | built_keys() | WAY_KEYS
     have = set(lang.catalog(code))
     assert not needed - have, f"{code}: no translation for {sorted(needed - have)[:5]}"

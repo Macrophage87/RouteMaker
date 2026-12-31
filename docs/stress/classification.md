@@ -108,14 +108,8 @@ recorded in `assumed` (`stress.py:135-137`).
    (`facility.side_streets`, the same match that names it "path beside ...") and rated a
    flat LTS 1 takes a level from that street: 1.5 beside LTS 3 or 3.5, 2 beside LTS 4 or
    above (the street's busiest way that runs along at least 30% of the path,
-   `BESIDE_BUSY_ROAD_MIN_SHARE`). Then half a level more for every 20 points a mile of crossings along its run (its
-   ways along one street joined end to end, at least 0.1 mi [160 m]; each street, driveway or
-   service-road crossing scores the crossed way's own level, a slip lane 2 more, and a
-   crossing mapped as its own way scores the worst road it crosses: "it's not
-   always number of crossings, but also how bad they are"), and half a level more where the
-   way crosses a slip lane (a `*_link`; `facility.side_path_crossings`), with no cap of its
-   own but never past 4.5 ("no upper limit. There could be some really
-   terrible bike paths"). Our defaults, not measured. A named trail, a way an owner row set
+   `BESIDE_BUSY_ROAD_MIN_SHARE`). What the path crosses is not counted: junctions are rated on
+   their own (the owner, 2026-12-31). Our defaults, not measured. A named trail, a way an owner row set
    and a way already above 1 are left alone; the junctions are still priced by the road's
    own traffic (`intersections.traffic_level`). It runs after step 6 and after the ridden
    sidewalks are raised (`raise_ridden_sidewalks`), so a way either of those already moved

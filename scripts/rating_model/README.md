@@ -7,13 +7,14 @@ have not reached, and those say so.**
 - `models/streets.json.xz`: a street's level.
 - `models/junctions.json.xz`: the level of crossing a junction, and of turning left.
 - `rating_model.py` runs them (`python3 rating_model.py --help`; needs Python 3.10 or later, lightgbm and numpy). `features.py`
-  lists the facts they read. Our data downloads are not in the form it reads.
+  lists the facts they read. Our data downloads are not in the form it reads. Give it a whole area at once:
+  a street is judged partly by its road's other stretches.
 
 ## How far to trust them
 
 - They learned from our AI raters' levels, not from riders, and nobody checked the levels on the ground. They repeat the
   raters' mistakes.
-- In places kept hidden from them, 98.2% of streets came within half a level of our raters' ratings, but 74 of 7,514
+- In places kept hidden from them, 98.2% of streets came within half a level of our raters' ratings, but 43 of 7,104
   stressful streets were called calm. Junctions are less even, from state to state.
 - They learned from parts of the eastern United States only. Rate a sample yourself before using them anywhere else.
 - Don't use them alone to tell anyone a road is safe.
