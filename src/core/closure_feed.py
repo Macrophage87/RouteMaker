@@ -126,7 +126,7 @@ def entry(closure, opened: bool, zone, site: str = "", undated: bool = False) ->
         through = "through at least" if closure.open_ended else "through"
         if first == last and not closure.open_ended:
             # One day, perhaps weeks off: "through" it read as closed from now on.
-            lines.append(f"{last} only")
+            lines.append(last)
         else:
             lines.append(
                 f"{first} {through} {last}" if first and first != last else f"{through} {last}"
@@ -152,7 +152,7 @@ def unplaced_entry(text: str, first: str, last: str, url: str) -> str:
     if first and last and first != last:
         lines.append(f"{days[0]} through {days[1]}")
     elif last:
-        lines.append(f"{days[0]} only" if first else f"Through {days[0]}")
+        lines.append(days[0] if first else f"Through {days[0]}")
     elif first:
         lines.append(f"From {days[0]}, no last day given")
     if url:

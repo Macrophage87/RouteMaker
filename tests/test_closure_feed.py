@@ -47,7 +47,7 @@ def test_a_one_day_event_is_not_construction_and_says_its_one_day() -> None:
     )
     assert feed.entry(event, True, ZONE).splitlines()[:2] == [
         "⛔ **Closed**: L Street NW: DC Government Swearing-In Ceremony (MPD)",
-        "Sat Jan 2 only",
+        "Sat Jan 2",
     ]
     bare = feed.entry(closure(reason="Trail M closed (NPS)"), True, ZONE)
     assert bare.startswith("⛔ **Closed**: Trail M (NPS)\n")
@@ -144,7 +144,7 @@ def test_a_closure_not_on_the_map_says_what_when_and_its_notice() -> None:
     ]
     days = {
         ("2026-12-22", "2026-12-24"): "Tue Dec 22 through Thu Dec 24",
-        ("2026-12-22", "2026-12-22"): "Tue Dec 22 only",
+        ("2026-12-22", "2026-12-22"): "Tue Dec 22",
         ("", "2026-12-24"): "Through Thu Dec 24",
     }
     for (first, last), said in days.items():
