@@ -3491,6 +3491,9 @@ class ClosureOut(Schema):
     title: str = Field(
         description='What is closed: "Constitution Avenue NW closed, 14th St to 18th St".'
     )
+    title_lang: Literal["en"] | None = Field(
+        default=None, description="On a Spanish answer: the title is the agency's own English."
+    )
     road: str | None
     when_text: str = Field(
         description='"Closed today 4:30 am to 1:30 pm", "Permit: road closed until Oct 20".'
@@ -12493,6 +12496,9 @@ class AreaClosuresIn(Schema):
         default=False,
         description="Also closures that start later today or tomorrow, each marked `soon`.",
     )
+    lang: str = Field(
+        default="en", max_length=8, description="`es`: the cards' own words in Spanish."
+    )
 
 
 class AreaClosuresOut(Schema):
@@ -12516,9 +12522,9 @@ def closures_map(request, params: Query[AreaClosuresIn], response: HttpResponse)
         box = work_zones.parse_area(params.bbox)
     except ValueError as error:
         return Status(400, {"error": str(error)})
-    return Status(
-        200, {"closures": work_zones.area_rows(box, permits=params.permits, soon=params.soon)}
-    )
+    with lang.speaking(params.lang):
+        rows = work_zones.area_rows(box, permits=params.permits, soon=params.soon)
+    return Status(200, {"closures": rows})
 
 
 class RatedJunctionsIn(Schema):
@@ -12732,9 +12738,11 @@ def closures_check(request):
         problem = "now_only is true or false."
     if problem:
         return _error(400, problem)
-    return JsonResponse(
-        work_zones.closures_on(line, at=at, when=when, bypass=bypass, now_only=now_only)
-    )
+    # The dialog's own words in the rider's language (lib/closureCheck.ts sends it).
+    asked = extra.get("lang")
+    with lang.speaking(asked if isinstance(asked, str) else None):
+        found = work_zones.closures_on(line, at=at, when=when, bypass=bypass, now_only=now_only)
+    return JsonResponse(found)
 
 
 WEATHER_BODY_MAX_BYTES = 4096

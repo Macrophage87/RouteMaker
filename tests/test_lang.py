@@ -271,10 +271,12 @@ class TestWorkZones:
             assert wz.citation(zone).startswith("Fuente: Maryland DOT SHA work zones")
             assert wz.citation(zone).endswith(", hasta el 30 de nov.")
 
-    def test_the_cards_dates_stay_english(self):
-        # Only the citation is worded in Spanish; the closure cards' when-words are not.
+    def test_the_cards_dates(self):
+        # In Spanish since 2026-12-31 (the owner: all fixed wording a rider sees); no other language.
         wz, zone = self.zone()
         with lang.speaking("es"):
+            assert wz.date_text(zone.end) == "30 de nov"
+        with lang.speaking("fr"):
             assert wz.date_text(zone.end) == "Nov 30"
 
     def test_the_unread_feeds(self):
@@ -283,7 +285,8 @@ class TestWorkZones:
         with lang.speaking("es"):
             said = workzones.unchecked_text({"md": workzones.UNAVAILABLE})
         assert said == (
-            "No se pudieron revisar las zonas de obras de esta ruta: Maryland's feed no disponible."
+            "No se pudieron revisar las zonas de obras de esta ruta: la fuente de Maryland no"
+            " disponible."
         )
 
 
