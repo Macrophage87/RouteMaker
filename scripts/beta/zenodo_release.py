@@ -151,6 +151,9 @@ def metadata(build: str, release: dict) -> dict:
     about = found[1] if found else "Traffic stress (LTS) ratings and bike facilities."
     about = " ".join(about.split())
     url = html.escape(release["html_url"])
+    sources = "README.md in each data zip credits every source."
+    if any(asset["name"].endswith("-sources.csv") for asset in release["assets"]):
+        sources = "sources.csv links every source, including those we may not pass on."
     models = ""
     if any("rating-models" in asset["name"] for asset in release["assets"]):
         models = " The rating-models zip is under the MIT license."
@@ -164,7 +167,7 @@ def metadata(build: str, release: dict) -> dict:
             f"<p>{html.escape(about)}</p>"
             f'<p>Release notes and the same files: <a href="{url}">{url}</a></p>'
             "<p>License: ODbL 1.0. Contains information from OpenStreetMap, © OpenStreetMap "
-            f"contributors. LICENSE.md in each data zip credits every source.{models}</p>"
+            f"contributors. {sources}{models}</p>"
         ),
         "access_right": "open",
         "license": "odbl-1.0",

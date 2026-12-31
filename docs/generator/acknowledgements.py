@@ -127,7 +127,7 @@ their figures where they differ.</li>
 <a href="https://www.arcgis.com/home/item.html?id=fc3c7b650076475ba9a4b0232f6d8655">Maryland's stress ratings</a> and
 <a href="https://www.arcgis.com/home/item.html?id=dc571b56e48a4f4292986c97a119e88a">Maryland's scenic byways</a>, Arlington's
 <a href="https://services1.arcgis.com/JrtUzVcH8S2wnzVH/arcgis/rest/services/Bike_Comfort_Index/FeatureServer/0">Bike
-Comfort Index</a>, Capital Bikeshare's trip data
+Comfort Index</a>{next_map("0.56.0", "", ", state and local road records with no open license (each release's sources.csv lists them)")}, Capital Bikeshare's trip data
 (<a href="https://capitalbikeshare.com/data-license-agreement">its license</a> forbids it), and live closures, which
 change by the hour.</li>
 <li>Nothing from rides, riders or accounts is in it.</li>
