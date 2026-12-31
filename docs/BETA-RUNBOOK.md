@@ -1943,6 +1943,7 @@ waits (it is not echoed); the last line says PASSED or FAILED. It cannot see whe
 
 ```sh
 . "$HOME/routemaker-beta-state/vars.sh"
+cd "$RM_SRC"
 ( umask 077; RM_STATE="$RM_STATE" bash -c 'export RM_STATE; mkdir -p "$RM_STATE/zenodo" && read -rs -p "Paste the token, then press Enter: " t && echo && [ -n "$t" ] && cd "$RM_STATE/zenodo" && printf "%s\n" "$t" >token.new && mv token.new token && "$1" "$2" check || echo " FAILED: see above"' _ "${RM_PY:-python3}" "$RM_SRC/scripts/beta/zenodo_release.py" )
 ```
 
