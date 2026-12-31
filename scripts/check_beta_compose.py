@@ -127,8 +127,18 @@ ONE_SHOT = {"migrate"}
 # worker at 768M: at 512M it was OOM-killed during the nightly backup (2026-12-23). So: 10348 MiB
 # = 10.105 GiB resident, and the startup peak 10604 MiB = 10.355 GiB leaves about 0.94 GiB of the
 # 11.3; the 0.39 GiB margin is the floor, unchanged.
+# Then 11.4 GiB, the owner's choice 2026-12-30 (card "Ship a 0.55.1 patch today with more router
+# memory and two fixes?"), for the standard router at 2560M: its 1940 MiB map file no longer fitted
+# beside its own memory, and it planned nothing for 12 minutes. So: 11628 MiB = 11.355 GiB resident.
+# The added 1280M is for the map file's pages, clean ones the kernel takes back before it kills
+# anything, so the startup peak leaves them out (`map_room_bytes`): still 10604 MiB. Nothing
+# holds that room for the map: if the router's own memory (951 MiB on 2026-12-30) grew into it, the
+# host could run out, and `oom_score_adj` then makes a RouteMaker process the likely one to go.
 HOST_AVAILABLE_GB = 11.3
-MAX_RESIDENT_GB = 10.15
+MAX_RESIDENT_GB = 11.4
+# The standard router's cap without that room.
+STANDARD_WITHOUT_MAP_ROOM_MB = 1280
+MAX_MAP_ROOM_MB = 1280  # the most the check may leave out
 # The startup peak (resident plus the largest one-shot) must leave the host at least this much.
 PEAK_MARGIN_GB = 0.39
 
@@ -160,7 +170,8 @@ MIN_OOM_SCORE_ADJ = 500
 # the container for. 300 MB per worker is three times that, and two workers at
 # 300 MB fit a 768 MB cap with the archive's working set beside them. Unchanged for the
 # smaller worker set of 2026-12-13 (our default, unmeasured): the standard router's 3 workers
-# need 900 MB of its 1280M, Road Bike's 2 need 600 MB of its 600M, and each has a cpu a worker.
+# need 900 MB of its 2560M less the map's 1280M, Road Bike's 2 need 600 MB of its 600M, and each
+# has a cpu a worker.
 BETA_VALHALLA_PER_WORKER_MEMORY_MB = 300
 
 # Photon: JVM heap, plus direct buffers (which must be capped with
@@ -321,6 +332,15 @@ def peak_bytes(services: dict) -> int:
     return resident_bytes(services) + max(one_shots, default=0)
 
 
+def map_room_bytes(services: dict) -> int:
+    """What the standard router's cap holds beyond its old one: pages of its map file."""
+    cap = limits(services.get("valhalla-standard", {})).get("memory")
+    if cap is None:
+        return 0
+    over = parse_bytes(cap) - STANDARD_WITHOUT_MAP_ROOM_MB * 1024**2
+    return min(max(0, over), MAX_MAP_ROOM_MB * 1024**2)
+
+
 def check_budget(services: dict) -> list[str]:
     problems: list[str] = []
     resident_gb = resident_bytes(services) / 1024**3
@@ -330,11 +350,12 @@ def check_budget(services: dict) -> list[str]:
             f"{MAX_RESIDENT_GB:g} GiB ceiling (the host has about {HOST_AVAILABLE_GB} GiB "
             "available); lower another cap before adding a service"
         )
-    peak_gb = peak_bytes(services) / 1024**3
+    peak_gb = (peak_bytes(services) - map_room_bytes(services)) / 1024**3
     if peak_gb > HOST_AVAILABLE_GB - PEAK_MARGIN_GB:
         problems.append(
-            f"startup peak (resident plus the largest one-shot) {peak_gb:.2f} GiB leaves under "
-            f"{PEAK_MARGIN_GB:g} GiB of the host's {HOST_AVAILABLE_GB} GiB available"
+            "startup peak (resident less map pages, plus the largest one-shot) "
+            f"{peak_gb:.2f} GiB leaves under {PEAK_MARGIN_GB:g} GiB of the host's "
+            f"{HOST_AVAILABLE_GB} GiB available"
         )
     return problems
 
@@ -417,14 +438,20 @@ def check_runtime_settings(services: dict) -> list[str]:
 
 def check_valhalla(services: dict) -> list[str]:
     """The production check's own function, fed the beta's limits as `NNNM` strings
-    and with the per-worker figure swapped for the measured one."""
+    and with the per-worker figure swapped for the measured one. The standard router's map
+    room is not the workers' to use."""
+
+    def own(name: str, service: dict) -> int:
+        room = map_room_bytes(services) if name == "valhalla-standard" else 0
+        return parse_bytes(limits(service)["memory"]) - room
+
     translated = {
         name: {
             "command": service.get("command"),
             "deploy": {
                 "resources": {
                     "limits": {
-                        "memory": f"{mib(parse_bytes(limits(service)['memory'])):.0f}M",
+                        "memory": f"{mib(own(name, service)):.0f}M",
                         "cpus": str(limits(service).get("cpus", "1")),
                     }
                 }
@@ -680,10 +707,10 @@ def table(compose: dict) -> str:
         f"{'resident total':<{w}}{mib(total):>12.0f}   = {total / 1024**3:.2f} GiB "
         f"of about {HOST_AVAILABLE_GB} GiB available"
     )
-    peak = peak_bytes(services)
+    peak = peak_bytes(services) - map_room_bytes(services)
     rows.append(
         f"{'startup peak':<{w}}{mib(peak):>12.0f}   = {peak / 1024**3:.2f} GiB "
-        "(resident plus the largest one-shot)"
+        "(resident less map pages, plus the largest one-shot)"
     )
     return "\n".join(rows)
 
