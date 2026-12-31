@@ -12,6 +12,7 @@ from types import SimpleNamespace
 
 import pytest
 from django.core.management import call_command
+from django.db import connection
 from django.utils import timezone
 from test_stress_edits import LAT, LON, live_row, make_segment, make_user
 
@@ -303,7 +304,8 @@ def lane_osm(stamp=SETTLED):
         if url.startswith(agent.OVERPASS):
             return {"elements": []}
         tags = {"highway": "cycleway", "separation:left": "flex_post", "note": "hi"}
-        return {"elements": [{"timestamp": stamp, "tags": tags}]}
+        ways = url.removeprefix(agent.OSM_WAYS.format("")).split(",")
+        return {"elements": [{"id": int(w), "timestamp": stamp, "tags": tags} for w in ways]}
 
     return get_json
 
@@ -360,6 +362,57 @@ def test_a_lane_just_mapped_waits_and_a_rated_one_is_left(new_lane) -> None:
     fresh = (NOW - timedelta(days=2)).isoformat()
     line = agent.run(client=Claude(), get_json=lane_osm(fresh), now=NOW)
     assert "1 waiting for a settled edit" in line
+
+
+@db
+def test_the_road_beside_a_lane_is_the_one_the_build_read(new_lane) -> None:
+    """Not a service road that runs along more of it; a road closed to bikes counts."""
+    make_segment(new_lane, 9300, 1, lat=LAT - 0.0001)
+    make_segment(new_lane, 9300, 1, ordinal=1, lon=LON + 0.0021, lat=LAT - 0.0001)
+    assert agent.road_beside(new_lane, [LANE, LANE + 1], 3) == 9100
+    with connection.cursor() as cursor:
+        cursor.execute(
+            f"UPDATE {new_lane}.segment SET map_class = 'barred' WHERE osm_way_id = 9100"
+        )
+    assert agent.road_beside(new_lane, [LANE, LANE + 1], 3) == 9100
+    assert agent.road_beside(new_lane, [LANE, LANE + 1], 4) == 9300  # its level moved since
+
+
+@db
+def test_a_live_map_with_the_old_words_still_gives_one_lane(new_lane) -> None:
+    """The map built before v0.56.0 words each piece's crossings."""
+    with connection.cursor() as cursor:
+        cursor.execute(
+            f"UPDATE {new_lane}.segment SET stress_rule = %s WHERE osm_way_id = %s",
+            [LANE_RULE.replace("LTS 3", "LTS 3; crossings score 80 a mile"), LANE + 1],
+        )
+    lane, _far = agent.new_lanes(new_lane)
+    assert (lane.ways, lane.beside_level) == ([LANE, LANE + 1], 3)
+
+
+def test_a_long_lane_is_several_items_along_it() -> None:
+    every = [(n, 1.5, 200.0, LON + 0.002 * (n % 30), LAT) for n in range(60)]
+    runs = agent._lengths(every)
+    assert sorted(piece[0] for run in runs for piece in run) == list(range(60))
+    assert len(runs) == 3 and max(map(len, runs)) <= 20  # both sides of the street together
+    same_spot = [(n, 1.5, 1.0, LON, LAT) for n in range(250)]
+    assert [len(run) for run in agent._lengths(same_spot)] == [100, 100, 50]
+
+
+def test_what_a_lanes_ways_say_is_read_of_all_of_them() -> None:
+    def said(*ways):
+        return agent.osm_lane([1, 2], NOW, lambda url: {"elements": list(ways)})
+
+    posts = {"timestamp": SETTLED, "tags": {"oneway": "yes", "separation:left": "flex_post"}}
+    fresh = {"timestamp": "2026-12-01T00:00:00Z", "tags": {"oneway": "yes"}}
+    edited, words = said(posts, fresh)
+    assert edited.isoformat() == "2026-12-01T00:00:00+00:00"
+    assert words == "oneway=yes, separation:left=flex_post (on 1 of 2 pieces)"
+    gone = {"timestamp": SETTLED, "visible": False}
+    assert said(gone, posts)[1] == "oneway=yes, separation:left=flex_post"
+    # All of it deleted or redrawn: held as if edited today, and no place taken each night.
+    assert said(gone, gone) == (NOW, "")
+    assert agent.osm_lane([1], NOW, lambda url: 1 / 0) == (None, "")
 
 
 @db
@@ -705,7 +758,6 @@ def test_the_nightly_cap_holds_the_rest(changed, monkeypatch) -> None:
 
 def home_update(schema, value=PINNED) -> None:
     """What a beta map update does (scripts/beta/receive-data.sh): home's overrides and table."""
-    from django.db import connection
 
     with connection.cursor() as cursor:
         cursor.execute("DELETE FROM public.stress_edit; DELETE FROM public.override;")
@@ -880,7 +932,6 @@ def test_an_accept_keeps_the_road_from_the_beta_until_its_facts_move(changed) ->
 
 def drawn_at(schema, tier: int, way=WAY) -> None:
     """The live map draws the way at `tier` (the fixture's row is not at its pinned level)."""
-    from django.db import connection
 
     with connection.cursor() as cursor:
         cursor.execute(

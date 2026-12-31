@@ -8075,7 +8075,8 @@ Claude credentials (Workload Identity Federation, above), and is off where the w
   request; the checks print the count and an estimate from one timed request.
 - **Rating.** Claude Opus 5.5 gets the lean brief (docs/stress/briefs/RATER-BRIEF-LEAN.md, which
   the api image carries for this) and the road: its level and the reason it was given, what
-  changed, the road panel's facts from the live table, and riders' answers. A second ask, the
+  changed, the road panel's facts from the live table, and riders' answers. For a new
+  bike lane it is told the road beside it instead of a level. A second ask, the
   skeptic, checks the answer. Both are blind to agency ratings.
 - **Batches (v0.53.0).** The owner, 2026-12-27: "Also do a batch submission". A night's roads are
   asked as two batches (Message Batches API, half price; `core.rerate_batch`), one for the raters

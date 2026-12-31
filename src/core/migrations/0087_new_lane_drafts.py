@@ -17,7 +17,7 @@ class Migration(migrations.Migration):
                 choices=[
                     ("facts_changed", "Facts changed since rated"),
                     ("survey", "Riders' survey answers"),
-                    ("new_lane", "New bike lane, never rated"),
+                    ("new_lane", "New bike lane"),
                 ],
                 max_length=16,
             ),

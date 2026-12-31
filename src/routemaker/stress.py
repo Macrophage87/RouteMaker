@@ -1209,10 +1209,7 @@ BESIDE_BUSY_ROAD_STEPS = ((4.0, 2.0), (3.0, 1.5))
 # The share of a path's length beside one of the street's ways for that way's level to count,
 # so a few metres along a busier carriageway's end do not set the whole path. Our default.
 BESIDE_BUSY_ROAD_MIN_SHARE = 0.3
-# What the path crosses is not counted: a junction is rated on its own (docs/stress/briefs), and
-# counting it here too put a short new bike lane, 7th St SW between two junctions, at 4.5 (the
-# owner, 2026-12-31, "All three of them", to "Stop the formula counting crossings, which we
-# already rate separately"; until then half a level was added for every 20 crossing points a mile).
+# Crossings are not counted: junctions are rated on their own (the owner, 2026-12-31).
 
 
 def level_of(result) -> float:

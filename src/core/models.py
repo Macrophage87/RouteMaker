@@ -3253,7 +3253,7 @@ class RerateDraft(models.Model):
     class Source(models.TextChoices):
         FACTS_CHANGED = "facts_changed", "Facts changed since rated"
         SURVEY = "survey", "Riders' survey answers"
-        NEW_LANE = "new_lane", "New bike lane, never rated"
+        NEW_LANE = "new_lane", "New bike lane"
 
     class Status(models.TextChoices):
         AGREED = "agreed", "Rater and skeptic agree"
@@ -3264,7 +3264,7 @@ class RerateDraft(models.Model):
         # A person's or a rebuild's later level on the road won (`rerate_agent.apply_agreed`).
         REPLACED = "replaced", "A later decision replaced it"
 
-    # What was answered: `f:<way>:<the Review item's inputs>` `s:<spot>:<newest day>:<answers>`
+    # What was answered: `f:<way>:<the Review item's inputs>`, `s:<spot>:<newest day>:<answers>`
     # or `n:<a new lane's first way>`.
     key = models.CharField(max_length=120, unique=True)
     source = models.CharField(max_length=16, choices=Source.choices)

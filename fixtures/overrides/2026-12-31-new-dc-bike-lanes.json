@@ -14,7 +14,7 @@
     "category": "other",
     "visibility": "public",
     "annotation_status": "approved",
-    "public_note": "Buffered bike lane beside a 25 mph multilane street with about 10,100 cars a day; no curb or posts recorded, and no driveways mapped.",
+    "public_note": "Buffered lane, no known barrier; 25 mph multilane street, about 10,100 cars a day.",
     "adjustment_id": "rate-new-lanes-20261231-1"
    },
    "reason": "First rating, 2026-12-31, of a bike lane new in OpenStreetMap; lean rater brief, two raters blind to the level on the map. The two raters gave 2 and 2.5; the higher is used, as nothing shows a barrier and the painted lane it replaces on the map was 3 to 3.5.",
@@ -82,7 +82,7 @@
     "category": "other",
     "visibility": "public",
     "annotation_status": "approved",
-    "public_note": "One-way bike lane apart from a one-lane street, 20 to 25 mph, about 4,000 cars a day; what separates it is not recorded.",
+    "public_note": "Separate one-way lane, barrier unknown; one-lane street, 20 to 25 mph, about 4,000 cars a day.",
     "adjustment_id": "rate-new-lanes-20261231-2"
    },
    "reason": "First rating, 2026-12-31, of a bike lane new in OpenStreetMap; lean rater brief, two raters blind to the level on the map. Both raters gave 1.5.",
@@ -283,7 +283,7 @@
     "category": "other",
     "visibility": "public",
     "annotation_status": "approved",
-    "public_note": "Short links in a narrow one-way protected bike lane beside one lane each way with about 16,400 cars a day; the crossings are rated apart.",
+    "public_note": "Narrow one-way protected lane; street has one lane each way, about 16,400 cars a day.",
     "adjustment_id": "rate-new-lanes-20261231-3"
    },
    "reason": "First rating, 2026-12-31, of a bike lane new in OpenStreetMap; lean rater brief, two raters blind to the level on the map. The two raters gave 1.5 and 2; the lane's other pieces are rated 1.5.",
@@ -316,7 +316,7 @@
     "category": "other",
     "visibility": "public",
     "annotation_status": "approved",
-    "public_note": "Short pieces of a one-way protected bike lane beside three lanes posted 30 mph with about 24,000 cars a day; the crossings are rated apart.",
+    "public_note": "One-way protected lane; three lanes, 30 mph, about 24,000 cars a day.",
     "adjustment_id": "rate-new-lanes-20261231-4"
    },
    "reason": "First rating, 2026-12-31, of a bike lane new in OpenStreetMap; lean rater brief, two raters blind to the level on the map. The two raters gave 1.5 and 2.5; the lane's other pieces are rated 1.5.",
