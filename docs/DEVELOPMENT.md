@@ -6773,7 +6773,9 @@ puts it, at most two presses away.
   stay short.
 - **Ghost bikes** (the owner, 2026-12-26: "Don't drop the ghost bikes, but they should be something other than
   siteseeing"; `lib/ghostBikes.ts`, `app/GhostBikesOverlay.ts`): `amenity-data/ghost-bikes.json`, fetched when the
-  map first reaches zoom 14, in every mode with no switch. The card's title is the person's name where it is known,
+  map first reaches zoom 16, a ride's own zoom, where they show with their names, in every mode with no switch (Stephen,
+  2026-12-31: "They are overpowering the map in many cases. Have them only show at the levels you'd see them labeled,
+  like you would on a ride."; the boundary stones too). The card's title is the person's name where it is known,
   then `a`, a short summary, and `l`, up to three news links (`u` address, `t` title, `p` publisher, `d` date), where
   the file has them; neither while riding, and never Ride here. The nearest two are in Go's tapped-spot list, for a
   screen reader and the keyboard.
@@ -6784,7 +6786,7 @@ puts it, at most two presses away.
   Never in Places to see. The lazy files take nothing from `places.ts` or `waterRestrooms.ts`: that would split App's
   chunk and add 4 KB to the first load.
 - **DC's boundary stones** (the owner, 2026-12-27: "Add all the DC boundary stones, with their own icon. People look
-  for these a lot."; `lib/boundaryStones.ts`, `app/BoundaryStonesOverlay.ts`): all 40 from zoom 12 (our default), in
+  for these a lot."; `lib/boundaryStones.ts`, `app/BoundaryStonesOverlay.ts`): all 40 from zoom 16, with their names, as the ghost bikes, in
   every mode with no switch. The list is kept by hand (docs/SOURCES.md). The card says what stands there, whether it is
   on private ground and where to look; NW 5, which nobody can reach or see, has no Ride here. The place
   search answers from the same list (`core/boundary_stones.py`), since
