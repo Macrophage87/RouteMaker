@@ -357,8 +357,9 @@ export function t(english: string, vars?: Readonly<Record<string, string | numbe
   // numbers stay with it ("R Street NW." would otherwise show its full stop at the wrong end).
   const fill = RIGHT_TO_LEFT.has(lang) && text !== english ? (value: string) => `\u2068${value}\u2069` : (value: string) => value;
   const said = vars ? text.replace(/\{(\w+)\}/g, (all, key: string) => (key in vars ? fill(String(vars[key])) : all)) : text;
-  // A phrase that is its place alone ("the {trail}" with no article, "{road}。") is kept out: a name is no phrase.
-  if (translated !== undefined && lang !== "en" && /\p{L}/u.test(translated.replace(/\{\w+\}/g, ""))) {
+  // A phrase that is its place alone ("the {trail}" with no article, "{road}。") is kept out: a name is no phrase. One
+  // that joins two ("{cue}, {surface}.") is kept: read back by pattern, a longer phrase could claim its words.
+  if (translated !== undefined && lang !== "en" && (/\p{L}/u.test(translated.replace(/\{\w+\}/g, "")) || /\}.*\{/s.test(translated))) {
     remember(lang, said, { english, vars });
   }
   return said;

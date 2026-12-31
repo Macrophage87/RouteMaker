@@ -23,7 +23,7 @@ export function planScoped<P extends object>(render: (props: P) => ReactNode): (
 
 /**
  * For words made in an event handler, after the render: the same choice planScoped makes, kept from the render
- * ("Keeping the route…" said from Plan's Save is English for the 19, as the button it answers is).
+ * ("Keeping the route…" said from Plan's Save is English for the drafts, as the button it answers is).
  */
 export function usePlanWords(): <T>(words: () => T) => T {
   const plan = useContext(PlanEnglish);

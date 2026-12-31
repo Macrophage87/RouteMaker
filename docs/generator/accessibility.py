@@ -77,7 +77,7 @@ so set them once on each phone or computer you use. Units also goes with your ac
 sentences and the voice. The other 25: Go, Ride, Roam, Settings and the route's sentences, with Plan in English,
 and the cues spoken in English where the phone has no voice for the language; Arabic, Farsi, Pashto and Urdu read right to
 left. Street names and agency notices stay as written. Choosing a different language reloads the page. Phone default unless you choose: a phone set to any of the
-21 opens Go and Ride in it, drafts included.</td><td>On this device</td></tr>
+27 opens Go and Ride in it, drafts included.</td><td>On this device</td></tr>
 <tr><th scope="row">Units</th><td>Settings, Display; More, then the Settings gear, during a ride</td><td>Miles and feet, or Kilometers and meters: figures on screen metric first with US units in brackets (Ride's Next and To the end in the first unit
 only, both said), and the voice and screen-reader figures say meters and kilometers. Miles and feet unless you choose. Changing it reloads the page, except during a ride: there it changes at once
 and the ride carries on, and the page reloads when you press Done on the ride summary.</td><td>On this device; with your account when signed in</td></tr>
@@ -110,7 +110,7 @@ It turns on by itself when your device asks for more contrast {c("w3c_mq5")} and
 and then says so; you can turn it off there. It is in Settings, Display, under Accessibility mode.</li>
 <li><strong>Fonts.</strong> The app is set in Atkinson Hyperlegible, and the street names on the map in
 Atkinson Hyperlegible Next, typefaces designed by the Braille Institute for low-vision
-readers {c("atkinson")}. Vietnamese and Turkish use the device's own fonts, as
+readers {c("atkinson")}. Vietnamese, Turkish and Polish use the device's own fonts, as
 Atkinson Hyperlegible lacks some of their letters, and the other scripts (Arabic, Chinese, Ge'ez and the rest) take
 the device's fonts for their letters. Street names sit on a white outline (a dark one on the dark map) so they stay readable over the colored
 lines.</li>
