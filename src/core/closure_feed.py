@@ -101,7 +101,13 @@ def entry(closure, opened: bool, zone, site: str = "", undated: bool = False) ->
     the agency gave no last day."""
     lines = [("🚧 **Closed**: " if opened else "✅ **Reopened**: ") + closure.reason]
     first = _day(closure.start, zone) if closure.start else ""
-    if opened and undated:
+    # From a notice forwarded to the channel (core.closure_discord), not an agency's page.
+    ours = str(getattr(closure, "agent_key", "") or "").startswith("a:discord:")
+    if opened and undated and ours:
+        lines.append(
+            (f"From {first}, for" if first else "For") + " up to two weeks: no last day given"
+        )
+    elif opened and undated:
         lines.append((f"From {first} until" if first else "Until") + " the agency reopens it")
     elif opened and closure.end:
         # The end is the midnight after the last day, so the last day is a second before it. One
@@ -112,7 +118,9 @@ def entry(closure, opened: bool, zone, site: str = "", undated: bool = False) ->
             f"{first} {through} {last}" if first and first != last else f"{through} {last}"
         )
     elif not opened:
-        lines.append("No longer listed by the agency")
+        lines.append(
+            "Notice removed, or says it is open" if ours else "No longer listed by the agency"
+        )
     if closure.source_url:
         lines.append(f"Notice: <{closure.source_url}>")
     point = _middle(closure.lines)
