@@ -200,6 +200,27 @@ class TestTheAsk:
         kept, info = refine.refine(trip_of("o", 2.0), everyday())
         assert kept["legs"][0]["shape"] == "c" and info["off_lts45"]["taken"] is True
 
+    @pytest.mark.parametrize(("way_km", "kept_shape"), [(24.9, "c"), (25.1, "o")])
+    def test_a_way_round_is_at_most_a_quarter_longer(self, monkeypatch, way_km, kept_shape) -> None:
+        busy, calm_way = route("1" * 100 + HALF * 50 + "1" * 50), route("1" * round(way_km * 10))
+        World(monkeypatch, {"o": busy, "c": calm_way}, [trip_of("c", way_km)] * 5)
+        kept, info = refine.refine(trip_of("o", 20.0), everyday())
+        assert kept["legs"][0]["shape"] == kept_shape
+        assert bool(info["off_lts45"].get("too_long")) == (kept_shape == "o")
+
+    def test_past_the_limit_the_price_buys_no_miles_anywhere(self) -> None:
+        # Weighed by any step, not only the way-round asks: both routes' extra is left out.
+        busy, near, far = route("1" * 100 + HALF * 100), route("1" * 249), route("1" * 251)
+        ctx = everyday()
+        assert refine.lts45_extra_off_m(busy, near, ctx) == (0.0, 0.0)
+        assert refine.lts45_extra_off_m(busy, far, ctx) == (pytest.approx(EXTRA * 10000.0), 0.0)
+        assert refine.better(near, busy, ctx) and not refine.better(busy, near, ctx)
+        assert not refine.better(far, busy, ctx)
+
+    def test_a_short_route_may_add_a_mile(self) -> None:
+        assert refine.lts45_detour_limit_m(3000.0) == pytest.approx(3000.0 + 1609.344)
+        assert refine.lts45_detour_limit_m(20000.0) == pytest.approx(25000.0)
+
     @pytest.mark.parametrize(("added_s", "kept_shape"), [(50.0, "c"), (70.0, "o")])
     def test_direct_keeps_its_time_limit(self, monkeypatch, added_s, kept_shape) -> None:
         slow, quick = route(BUSY), route(AROUND)

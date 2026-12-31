@@ -1029,6 +1029,30 @@ def busy_extra_m(read: Analysis, ctx: Context) -> float:
     return presets.LTS45_EXTRA_QUIET_M * read.above_lts4_m
 
 
+# How much longer a way round LTS 4.5 may make the route (the owner, 2026-12-31, "Keep 20, limit
+# the detour": with none, Easton to Cambridge on Everyday went from 20.5 to 36 mi): a quarter
+# of its length, or a mile where that is more, so a short trip may still leave a bad road. The
+# figures are our defaults, unmeasured against riders.
+LTS45_DETOUR_SHARE = 0.25
+LTS45_DETOUR_FLOOR_M = 1609.344
+
+
+def lts45_detour_limit_m(length_m: float) -> float:
+    """The longest a way round LTS 4.5 may be, for a route of this length that rides it."""
+    return length_m + max(LTS45_DETOUR_SHARE * length_m, LTS45_DETOUR_FLOOR_M)
+
+
+def lts45_extra_off_m(one: Analysis, other: Analysis, ctx: Context) -> tuple[float, float]:
+    """What each of two routes' extra price for LTS 4.5 and Avoid (`busy_extra_m`) is left out
+    by when they are weighed against each other: all of it where the longer is past
+    `lts45_detour_limit_m` of the shorter, so that price never buys a detour past the limit.
+    The longer may still win as it did before 4.5 had a price of its own."""
+    lengths = sorted((one.length_m, other.length_m))
+    if lengths[1] <= lts45_detour_limit_m(lengths[0]):
+        return 0.0, 0.0
+    return busy_extra_m(one, ctx), busy_extra_m(other, ctx)
+
+
 def lts45_stretches(pieces: Sequence, classes: Sequence) -> list[tuple[int, int]]:
     """The stretches of real LTS 4.5 the route rides, each (first piece, past the last piece):
     what the router is asked for a way round (`_off_lts45`). Ridden, not crossed, as
@@ -1754,7 +1778,9 @@ def stress_saved_m(worse: Analysis, calmer_one: Analysis, ctx: Context) -> float
     netted against a loss at the second level and never falls below nothing, so more LTS 3
     can cancel a half-step saving and cannot touch a real one. And the top level pays on its
     own only where its real part improves by more than the tie step. No new number."""
+    worse_off, calmer_off = lts45_extra_off_m(worse, calmer_one, ctx)
     top = _top_weight_m(worse, ctx) - _top_weight_m(calmer_one, ctx)
+    top -= (worse_off - calmer_off) / worth_ratio(ctx)
     second = _second_weight_m(worse) - _second_weight_m(calmer_one)
     half = WORTH_WEIGHTS.lts4 * (worse.half35_m - calmer_one.half35_m)
     real_gain = (worse.top_m - worse.half35_m) - (calmer_one.top_m - calmer_one.half35_m)
@@ -2011,6 +2037,9 @@ def better(read: Analysis, best: Analysis, ctx: Context, rest_m: float = 0.0) ->
         # 435, "One rule"; `worth_ratio`), wherever the calm search runs.
         # The score, each route's snow left out against a busier one (`snow_waived_m`).
         ahead = ctx.quiet_cost * (snow_waived_m(best, read, ctx) - snow_waived_m(read, best, ctx))
+        # And their extra price for LTS 4.5 past the detour limit.
+        best_off, read_off = lts45_extra_off_m(best, read, ctx)
+        ahead += ctx.quiet_cost * (best_off - read_off)
         if read.score(ctx) + ahead >= best.score(ctx) - IMPROVEMENT_EPS_S:
             return False
         return read.length_m <= best.length_m or worth_it(best, read, ctx, rest_m)
@@ -2061,7 +2090,9 @@ def score_figures(read: Analysis, best: Analysis, ctx: Context, rest_m: float = 
 
     Reads only what the two readings hold: no router call."""
     ahead = ctx.quiet_cost * (snow_waived_m(best, read, ctx) - snow_waived_m(read, best, ctx))
-    kept_s, candidate_s = best.score(ctx), read.score(ctx) + ahead
+    best_off, read_off = lts45_extra_off_m(best, read, ctx)
+    kept_s = best.score(ctx)
+    candidate_s = read.score(ctx) + ahead + ctx.quiet_cost * (best_off - read_off)
     out: dict = {
         "kept_s": round(kept_s, 1),
         "candidate_s": round(candidate_s, 1),
@@ -4981,6 +5012,7 @@ def _off_lts45(trip, best, began, first_exposure, stop_at, ctx: Context, info: d
     know that price, so of a 4 and a 4.5 road it takes the shorter: it is asked, LTS45_ASKS
     times at most, with the ridden stretches excluded (`lts45_stretches`). All of them first;
     then, where that way round rides other LTS 4.5, that too; then, of several, each alone.
+    Never past `lts45_detour_limit_m` of the route it began with, all its ways round together.
     Guarded as a round's route is, with Direct's time limit (`crossing_round_limit_s`) but not
     the crossing rounds' bar on more LTS 4 (`CROSSING_ROUND_LTS4_SLACK_M`): LTS 4 ridden in place
     of 4.5 is what the price is for, and the score charges every metre of it. Not above a calm
@@ -4999,6 +5031,7 @@ def _off_lts45(trip, best, began, first_exposure, stop_at, ctx: Context, info: d
         points = [_lts45_points(read, group) for group in groups]
         return [[*base, *(p for p in new if p not in base)] for new in points if new]
 
+    longest_m = lts45_detour_limit_m(best.length_m)
     waiting = sets_of(best, ctx.kept_excludes)
     sent: set[frozenset] = set()
     while waiting and found["asked"] < LTS45_ASKS:
@@ -5018,6 +5051,9 @@ def _off_lts45(trip, best, began, first_exposure, stop_at, ctx: Context, info: d
             answer = routing._call(ctx.variant, "route", request, _round_deadline(stop_at, ctx))
             candidate = answer.get("trip") or {}
             if not candidate.get("legs") or past_ceiling(_trip_m(candidate), ctx):
+                continue
+            if _trip_m(candidate) > longest_m:
+                found["too_long"] = found.get("too_long", 0) + 1
                 continue
             # Too slow for Fast by its riding time alone (`crossing_round_refused`): not read.
             ride_s = float((candidate.get("summary") or {}).get("time") or 0.0)

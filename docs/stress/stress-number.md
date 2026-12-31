@@ -156,6 +156,11 @@ intermediate, like 20 or so, with the penalty only on avoid. Right now, if there
   price: only where the route rides a stretch of 4.5 (260 ft [80 m] or more, or 80 ft [25 m]
   along the road's own carriageway), at a calm rate of 0 (80 and below), and 3 asks at most.
   Above 80 the calm rounds already ask round every LTS 4 and 4.5.
+- **The detour is limited** (the owner, 2026-12-31, "Keep 20, limit the detour"). The extra
+  price never makes a route more than a quarter longer, or a mile [1.6 km] where that is more
+  (`refine.lts45_detour_limit_m`; our defaults, unmeasured). Two routes further apart than that
+  are weighed without it (`refine.lts45_extra_off_m`), as before 4.5 had a price. Without the
+  limit Easton to Cambridge on Everyday went from 20.5 to 36 mi [33 to 58 km].
 - **Novice and Nervous** is priced as before: LTS 4 and 4.5 count as Avoid there.
 - **Direct's own choice** between slider positions 10, 5 and 0 (`presets.fast_direct_reading`)
   still counts 4.5 as 1.25 of LTS 4.
