@@ -139,7 +139,7 @@ class TestRoadRow:
         assert dc["md_count_linked"] is False
 
     @pytest.mark.parametrize(
-        "agency", ["penndot", "deldot", "wvdoh", "njdot", "ctdot", "a-new-agency"]
+        "agency", ["penndot", "deldot", "wvdoh", "vdot", "njdot", "ctdot", "a-new-agency"]
     )
     def test_records_only_linked_are_left_blank(self, agency):
         held = {
@@ -159,8 +159,8 @@ class TestRoadRow:
         assert (out["speed_mph"], out["lanes"], out["aadt"]) == (35, 2, None)
         assert out["rule"] == "bike lane, 35 mph"
 
-    @pytest.mark.parametrize("agency", ["vdot", "fdot"])
-    def test_vdots_and_fdots_records_stay(self, agency):
+    @pytest.mark.parametrize("agency", ["ddot", "fdot"])
+    def test_open_agencies_records_stay(self, agency):
         row = seg(volume_source=agency, volume_aadt=9123, volume_year=2025, road_speed_mph=35,
                   road_lanes=2, attr_sources={"maxspeed": agency, "lanes": agency})  # fmt: skip
         out = open_data.road_row(row, ACCESS)
@@ -175,7 +175,7 @@ class TestRoadRow:
         assert (out["aadt_estimate_source"], out["aadt_estimate_average"]) == ("census", False)
         for row in (
             seg(volume_estimate={**estimate, "maryland": True}),
-            seg(volume_estimate=estimate, volume_aadt=900, volume_source="vdot"),
+            seg(volume_estimate=estimate, volume_aadt=900, volume_source="fdot"),
             seg(),
         ):
             out = open_data.road_row(row, ACCESS)
@@ -319,7 +319,9 @@ def test_the_sources_file_links_the_included_and_the_maps_states_linked_ones():
     assert all(r["link"].startswith("https://") for r in rows)
     assert len({r["link"] for r in rows}) == len(rows)
     yes = [r["publisher"] for r in rows if r["included"] == "yes"]
-    assert "VDOT" in yes and "Lee County, Florida" in yes and len(yes) == len(open_data.INCLUDED)
+    assert (
+        "VDOT" not in yes and "Lee County, Florida" in yes and len(yes) == len(open_data.INCLUDED)
+    )
     text = files.readme("2026-12-31", {}, states=["PA", "NJ"])
     about = " ".join(value for _, value in files.about_rows("2026-12-31", ["PA", "NJ"]))
     for row in rows:
