@@ -42,7 +42,7 @@ WHENS = [
     (zone(start=at(20), end=at(28, 6)), "Cerrada desde el 20 de oct hasta el 28 de oct"),
     (
         zone("reviewer", start=at(1)),
-        "Cerrada desde el jue 1 de oct medianoche hasta que un revisor la reabra",
+        "Cerrada desde el jue 1 de oct medianoche hasta que un revisor indique que terminó",
     ),
     (
         zone("reviewer", start=at(1), end=at(1, month=9, year=2027)),
@@ -122,7 +122,8 @@ def test_the_map_and_the_check(monkeypatch):
     assert (now["effect_text"], now["title"]) == ("Las rutas la rodean.", "G St NW: cerrada")
     assert (soon["soon"], soon["effect_text"]) == ("mañana", "Abierta hasta entonces.")
     assert checked["text"] == (
-        "G St NW, de 0.0 mi (0.0 km) a 0.7 mi (1.1 km) de la ruta, hasta el 20 de oct de 2026."
+        "G St NW, entre 0.0 mi (0.0 km) y 0.7 mi (1.1 km) desde el inicio de la ruta,"
+        " hasta el 20 de oct de 2026."
     )
 
 
@@ -171,8 +172,8 @@ def test_bikeshare_notes():
         walk = bikeshare._walk_note(bikeshare.WalkLeg([], 800.0, 480.0), 600.0)
     assert said == (
         "La estación más cercana con una bicicleta eléctrica, 11th & O St NW, está más cerca, a"
-        " 330 ft (100 m), pero suma 0.3 mi (0.5 km) en bicicleta; este plan empieza en Lamont & Mt"
-        " Pleasant NW, de camino, porque a pie y en bicicleta se tarda menos."
+        " 330 ft (100 m), pero agrega 0.3 mi (0.5 km) en bicicleta; este plan empieza en Lamont &"
+        " Mt Pleasant NW, de camino, porque a pie y en bicicleta se tarda menos."
     )
     assert option == (
         "Tome la bicicleta en A, a 330 ft (100 m) a pie, de camino. Devuélvala en B, a 0.2 mi"

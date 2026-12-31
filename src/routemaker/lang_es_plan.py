@@ -184,6 +184,8 @@ ES_PLAN: dict[str, str] = {
     "other": "otro",
     # agency ratings
     "not yet rated": "aún sin calificar",
+    "not yet rated; estimated by our trained model. Agency ratings are for comparison only.": "aún sin calificar; nivel estimado por nuestro modelo entrenado. Las calificaciones de agencias son solo para comparar.",
+    "RouteMaker's trained model": "Modelo entrenado de RouteMaker",
     "estimated from the LTS tables": "estimado con las tablas de LTS",
     "Agency ratings are for comparison only": "Las calificaciones de agencias son solo para comparar",
     "MDOT SHA's 5 means bikes are banned, not a stress level": "El 5 de MDOT SHA significa que las bicis están prohibidas, no un nivel de estrés",
