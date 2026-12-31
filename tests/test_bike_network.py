@@ -699,11 +699,12 @@ class TestMainThenStrays:
     ) -> None:
         _, staging = segment_schemas
         country = {"road_urban": False, "setting_people": 1, "setting_jobs": 0, "setting_sq_mi": 1}
+        run = {"calm_run_m": 4000}
         # 870 m of named trail on 1,740 m of fire road; the same trail alone; 870 m of road alone.
         trail(staging, 1, (0, 0), (10, 0))
-        insert(staging, 2, (10, 0), (30, 0), tier=1, **country)
+        insert(staging, 2, (10, 0), (30, 0), tier=1, **country, **run)
         trail(staging, 3, (0, 50), (10, 50))
-        insert(staging, 4, (0, 90), (10, 90), tier=1, **country)
+        insert(staging, 4, (0, 90), (10, 90), tier=1, **country, **run)
         # A busy road joins one up at zoom 11, not at 10, where it is not drawn.
         trail(staging, 5, (0, 130), (10, 130))
         insert(staging, 6, (10, 130), (30, 130), tier=4, **country)

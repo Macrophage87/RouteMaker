@@ -2863,11 +2863,11 @@ class TestPopularCorridors:
 class TestCountryRoads:
     """The country roads (`stress_tiles.rural_roads`; Stephen, 2026-12-31: "In rural areas with
     sparse roads, the roads aren't shown until zoomed further in"): z11 keeps every road where few
-    people live and z10 the calm ones, fire roads included."""
+    people live, fire roads included, and z10 the calm ones in a run of 2 miles."""
 
     FIRE_ROAD = {
         "stress_tier": 1, "is_unpaved": True, "road_urban": False,
-        "setting_people": 8, "setting_jobs": 2, "setting_sq_mi": 1,
+        "setting_people": 8, "setting_jobs": 2, "setting_sq_mi": 1, "calm_run_m": 3300,
     }  # fmt: skip
 
     def zooms(self, client, schema, **changes) -> list[int]:
@@ -2875,6 +2875,7 @@ class TestCountryRoads:
         facts = {**self.FIRE_ROAD, **changes}
         lon, lat = CENTRE[0] - 0.001, CENTRE[1]
         with connection.cursor() as cursor:
+            cursor.execute(f"ALTER TABLE {schema}.segment ADD COLUMN IF NOT EXISTS calm_run_m int")
             cursor.execute(
                 f"INSERT INTO {schema}.segment (osm_way_id, ordinal, geometry, stress_rule, "
                 f"{', '.join(facts)}) VALUES (9, 0, ST_MakeLine(ST_MakePoint(%s, %s), "
@@ -2889,6 +2890,8 @@ class TestCountryRoads:
             ({}, [10, 11, 12]),
             ({"stress_tier": 2, "is_unpaved": False}, [10, 11, 12]),
             ({"stress_tier": 3}, [11, 12]),
+            ({"calm_run_m": 3218}, [11, 12]),  # 2 miles is 3,219 m
+            ({"calm_run_m": None}, [11, 12]),
             ({"stress_tier": 5}, [11, 12]),
             # 500 people and jobs a square mile, and just under.
             ({"setting_people": 300, "setting_jobs": 200}, [12]),

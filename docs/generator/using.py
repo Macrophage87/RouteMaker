@@ -1015,8 +1015,8 @@ Zoomed out, a protected lane in the roadway shows with its street. At zoom 11 an
 the Capital Crescent, the Metropolitan Branch Trail and the W&amp;OD, and roads closed to cars at set
 times. They show from the map's widest zoom, drawn above its main roads. The
 busiest bike corridors and long calm streets show there too, the long trails are named from zoom 10,
-and the well-known corridors at zoom 10 and 11. Where few people live, calm roads and fire roads show from zoom 10
-and the other roads from zoom 11. Further out than zoom 10, only named trails, the busiest
+and the well-known corridors at zoom 10 and 11. Where few people live, long calm roads show from zoom 10
+and the other roads, fire roads too, from zoom 11. Further out than zoom 10, only named trails, the busiest
 corridors and roads closed to cars at set times are drawn. A busier bikeshare street that is not a path, a protected lane,
 a named corridor or a road closed to cars at set times waits for zoom 12, so the opening view stays clear. From zoom 12 all other paths and roads join them, with busy roads drawn faint until zoom 14 (one with its bike way mapped beside it waits for zoom 15 and stays faint).
 In a city the map builds up as a road map does for cars. Off-road paths, protected lanes, the busier

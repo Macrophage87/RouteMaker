@@ -69,7 +69,7 @@ import { STEP_WORDS } from "./stepWords.ts";
  */
 export const ZOOMED_OUT =
   "Zoomed out, only long-distance trails show: regional or national bike routes, long named trails, " +
-  "and roads closed to cars at set times. From zoom 10, country roads too.";
+  "and roads closed to cars at set times. From zoom 11, country roads too.";
 
 /**
  * The run a named paved trail needs to show at z11 and at z10, in miles

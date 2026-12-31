@@ -258,9 +258,10 @@ class Level:
     # trails (`popular_and_calm`); None keeps neither.
     popular_min: int | None = None
     calm_road_run_mi: float | None = None
-    # The country roads (`rural_roads`) up to this stress tier, from this zoom; None keeps none.
-    rural_max_tier: int | None = None
-    rural_min_zoom: int = MIN_ZOOM
+    # The country roads (`rural_roads`) from this zoom, None keeping none; and only the calm ones
+    # in a run of at least this many miles, None keeping every one.
+    rural_min_zoom: int | None = None
+    rural_run_mi: float | None = None
 
 
 # THE POPULAR CORRIDORS AND THE LONG CALM ROADS ZOOMED OUT. The owner, 2026-10-21: "Are
@@ -311,10 +312,10 @@ def popular_and_calm(level: Level, optional: frozenset[str]) -> list[str]:
 # zoomed further in". From z12 every road is drawn; further out only a long calm one was, so a
 # forest showed bits of trail and none of the roads that join them. Where few people live
 # (outside a Census urban area, and under `setting.RURAL_BELOW` people and jobs a square mile
-# within half a mile), z11 keeps every road and z10 the calm ones, fire roads included, but for a
-# dead end, a scrap and a ramp. The bar is the road panel's own for "rural"; the two zooms are our
-# default, chosen on the Catoctin and Massanutten maps. Not wider than z10: there the roads run
-# together.
+# within half a mile), z11 keeps every road, fire roads included, but for a dead end, a scrap and a
+# ramp. z10 keeps the calm ones in a run of RIDE_ROAD_RUN_MI: with every one it was a tangle. The
+# bar is the road panel's own for "rural"; the zooms and the run are our default, picked on maps of
+# Catoctin and Massanutten, unmeasured.
 RURAL_MIN_ZOOM = 10
 
 
@@ -322,11 +323,17 @@ def rural_roads(level: Level, optional: frozenset[str]) -> str | None:
     """The country roads a zoomed-out level keeps from its `rural_min_zoom`, over the segment
     table as `s`; None on a level, or a table, with none."""
     # The setting's columns came after the others the term reads.
-    if level.rural_max_tier is None or SETTING_AREA_COLUMN not in optional:
+    if level.rural_min_zoom is None or SETTING_AREA_COLUMN not in optional:
         return None
+    calm = ""
+    if level.rural_run_mi is not None:
+        if CALM_RUN_COLUMN not in optional:
+            return None
+        run_m = round(level.rural_run_mi * METRES_PER_MILE)
+        calm = f"AND s.stress_tier <= {CALM_ROAD_MAX_TIER} AND s.{CALM_RUN_COLUMN} >= {run_m} "
     return (
         f"(NOT s.{ROAD_URBAN_COLUMN} AND NOT s.is_trail_class AND NOT s.{MTB_ONLY_COLUMN} "
-        f"AND NOT s.{ROAD_LINK_COLUMN} AND s.stress_tier <= {level.rural_max_tier} "
+        f"AND NOT s.{ROAD_LINK_COLUMN} {calm}"
         f"AND s.{OVERVIEW_COLUMN} NOT IN ({OVERVIEW_ORPHAN}, {OVERVIEW_SPUR}) "
         f"AND COALESCE(s.setting_people + s.setting_jobs < {setting.RURAL_BELOW} * "
         f"s.{SETTING_AREA_COLUMN}, true))"
@@ -346,8 +353,8 @@ TRAILS = Level(
     long_trails=Z10_LONG_TRAILS,
     popular_min=Z10_POPULAR_MIN,
     calm_road_run_mi=Z10_CALM_ROAD_RUN_MI,
-    rural_max_tier=CALM_ROAD_MAX_TIER,
     rural_min_zoom=RURAL_MIN_ZOOM,
+    rural_run_mi=RIDE_ROAD_RUN_MI,
 )
 TRAILS_NEAR = Level(
     "trails-near",
@@ -360,7 +367,6 @@ TRAILS_NEAR = Level(
     long_trails=Z11_LONG_TRAILS,
     popular_min=Z11_POPULAR_MIN,
     calm_road_run_mi=Z11_CALM_ROAD_RUN_MI,
-    rural_max_tier=5,
     rural_min_zoom=TRAILS_NEAR_MIN_ZOOM,
 )
 # Every segment from z12 (the owner, 2026-10-17: "Both from 12"), merged into one feature
