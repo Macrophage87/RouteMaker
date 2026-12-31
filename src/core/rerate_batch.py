@@ -6,7 +6,9 @@ asked one at a time before; only the way they are sent changed (`core.rerate_age
 `ask_all` asks one question of every road of a job: the first road directly, so the brief is in the
 prompt cache (kept an hour) when the batch reads it, and the rest as one batch, looked at every
 `POLL_S`. A road the batch's model declined is asked again directly, where the server-side fallback
-can answer (a batch cannot carry one). The job is plain data the caller saves after each step, so a
+can answer (a batch cannot carry one). So is one whose batch expired (24 hours) or was stopped
+before it was asked: sent in another batch, 146 roads came back unasked night after night and no
+new road was taken (2026-12-30 and 31). The job is plain data the caller saves after each step, so a
 run that ends before its batch does goes on with it the next night.
 """
 
@@ -66,7 +68,7 @@ def ask_all(
     def keep(road: dict, message, batched: bool) -> None:
         road["usd"] = road.get("usd", 0.0) + spend.add(message.usage, batched)
         if batched and message.stop_reason == "refusal":
-            road["declined"] = stage
+            road["direct"] = stage
             return
         try:
             road[stage] = answer_of(message)
@@ -100,7 +102,9 @@ def ask_all(
                     keep(road, result.result.message, batched=True)
                 elif result.result.type == "errored":
                     drop(road, RuntimeError("the batch request errored"))
-                # Expired or canceled: not asked, not billed, so it is sent again.
+                else:  # expired or canceled: not asked, not billed
+                    road["direct"] = stage
+                    job["unasked"] = job.get("unasked", 0) + 1
             for road in by_key.values():
                 drop(road, RuntimeError("no answer in the batch"))
             save()
@@ -109,8 +113,8 @@ def ask_all(
             return True
         if late():
             return False
-        # Directly: the first of all, and those a batch's model declined.
-        road = next((r for r in todo if r.get("declined") == stage), None)
+        # Directly: the first of all, and those a batch did not answer.
+        road = next((r for r in todo if r.get("direct") == stage), None)
         if road is None and job.get("first") != stage:
             road, job["first"] = todo[0], stage
         try:
@@ -126,6 +130,14 @@ def ask_all(
                 raise Unreachable(f"{type(error).__name__}: {error}"[:300]) from error
             drop(road, error)
         save()
+
+
+def stop(batch: str, caller: Caller) -> None:
+    """Ends a batch still out from the night before: what it answered is kept."""
+    try:
+        caller.call(lambda c: c.messages.batches.cancel(batch))
+    except Exception as error:  # noqa: BLE001 - ended already, or looked at again below
+        log.info("re-rate agent: batch %s not stopped (%s)", batch, type(error).__name__)
 
 
 def _ended(batch: str, caller: Caller, late, sleep) -> bool:

@@ -38,7 +38,8 @@ read by hand.
 - **Batches.** The owner, 2026-12-27: "Also do a batch submission". A night's roads are asked as
   one batch for the rater and one for the skeptic, at half price (`core.rerate_batch`), waited for
   until `BUDGET_S`. A batch still out then is kept in the state and gone on with the next night,
-  before any new road is asked about.
+  before any new road is asked about: it is stopped, and the roads it did not answer are asked
+  directly, at full price.
 - **Drafts.** Each answer is a `RerateDraft`: `agreed` where the skeptic agrees, `disputed`
   where not or where the answer could not be a loadable row (a closed road, or a note the loader
   refuses: `note_problem`). A newer draft supersedes the older open ones it wholly covers, and
@@ -976,6 +977,7 @@ def _run(client, get_json, now: datetime, clock, sleep, tally: Tally) -> str:
     # still out.
     job: dict = state.get("job") or {"roads": []}
     job.pop("first", None)  # the brief is out of the cache by now
+    job.pop("unasked", None)
     ruled = ruled_on()  # since it was picked
     job["roads"] = [road for road in job["roads"] if road["key"] not in ruled]
     asking = {road["key"] for road in job["roads"]}
@@ -1061,12 +1063,18 @@ def _run(client, get_json, now: datetime, clock, sleep, tally: Tally) -> str:
             save()
         return over
 
-    # Last night's first; while its batch is still out no new road is taken.
+    # Last night's first; while any is unanswered no new road is taken.
+    if job.get("batch"):
+        rerate_batch.stop(job["batch"]["id"], caller)
     free = finish() if job["roads"] else True
+    unasked, behind = job.get("unasked", 0), 0
     room = min(ROADS_PER_NIGHT, int((MONTH_CAP_USD - spent - spend.usd) / ROAD_USD))
     picked: list[dict] = []
     for road in roads:
-        if not free or len(picked) >= room or asked_long_enough():
+        if not free:
+            behind += 1
+            continue
+        if len(picked) >= room or asked_long_enough():
             capped += 1
             continue
         new = road.source == RerateDraft.Source.NEW_LANE
@@ -1114,17 +1122,21 @@ def _run(client, get_json, now: datetime, clock, sleep, tally: Tally) -> str:
         asked += len(picked)
         job = {"roads": picked}
         finish()
+        unasked += job.get("unasked", 0)
     save()
     tally.left = {
         f"waiting out the {SETTLE_DAYS} days after a map edit": waiting,
         "over the nightly limits": capped,
+        "behind roads still being asked about": behind,
         "still being asked about": len(job["roads"]),
     }
     apply_agreed(schema, now, tally, late)
     week = f" | {week_line(now)}" if now.weekday() == 0 else ""
     often = sum(map(failing, roads))
     given_up = f" ({often} failed {ASK_TRIES} times or more)" if often else ""
-    still_out = f" {len(job['roads'])} still being asked about;" if job["roads"] else ""
+    still_out = f" {behind} held behind last night's roads;" if behind else ""
+    still_out += f" {len(job['roads'])} still being asked about;" if job["roads"] else ""
+    still_out += f" {unasked} came back unasked from a batch;" if unasked else ""
     return (
         f"asked {asked} of {listed} roads: {made['agreed']} agreed,"
         f" {made['disputed']} disputed,"
