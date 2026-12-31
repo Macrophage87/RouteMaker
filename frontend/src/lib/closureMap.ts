@@ -19,7 +19,7 @@
  * Pure, so it is tested without a map or a DOM.
  */
 import type { LonLat } from "./geo.ts";
-import { language, t, tEs } from "./i18n.ts";
+import { language, tEs } from "./i18n.ts";
 
 /**
  * "possible" (v0.9.1): a DDOT permit, which allows closing the road some time in its window. Flagged only: dashed on
@@ -366,7 +366,7 @@ export interface ClosureCard {
 
 export function closureCard(item: ClosureItem): ClosureCard {
   const whatLang = item.title_lang ? { whatLang: item.title_lang } : {};
-  const source = { name: t("Source: {source}", { source: item.source_name }), url: item.url };
+  const source = { name: tEs("Source: {source}", { source: item.source_name }), url: item.url };
   if (item.soon)
     return { heading: soonHeading(item), what: closedName(item.title), ...whatLang, source, when: soonWhen(item), effect: item.effect_text, soon: true, action: null };
   const heading = item.bypassed
@@ -403,7 +403,7 @@ export function noticeCard(notice: ClosureNotice): ClosureCard {
     heading: tEs("Check before you go: {park}", { park: parkOf(notice) }),
     what: notice.title,
     ...(language() === "es" ? { whatLang: "en" as const, effectLang: "en" as const } : {}),
-    source: { name: t("Source: {source}", { source: `${notice.source_name}${notice.category ? ` (${notice.category})` : ""}` }), url: notice.url },
+    source: { name: tEs("Source: {source}", { source: `${notice.source_name}${notice.category ? ` (${notice.category})` : ""}` }), url: notice.url },
     when: notice.when_text,
     effect: notice.text,
     notice: true,

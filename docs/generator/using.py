@@ -494,7 +494,7 @@ on your device.</p>
 bar, and the route's <strong>Turns</strong>, its <strong>Waiting at
 lights and stops</strong> (part of the moving time) and its <strong>Surface</strong>: "All paved", or the paved,
 gravel and dirt miles, from 0.05 mi [80 m] of unpaved riding, and the miles whose surface isn't mapped where they are
-a tenth or more of the route (our defaults). These figures and Other routes' lines are in English for now.</p>
+a tenth or more of the route (our defaults).</p>
 <p>Under the route are its folds: <strong>Elevation and climbs</strong> (its key behind <strong>Key</strong>), <strong>Stress and
 facilities</strong>, <strong>Directions</strong> (one line a step, with <strong>Full detail</strong> for the full sentences, a copy or
 download as text, and the route's notices in one closed line before step 1, such as "8 alerts on this

@@ -376,7 +376,7 @@ export function dockCard(dock: DockInfo, answer: Pick<DocksAnswer, "availability
 
 /** A free e-bike's card, in words: the operator's name, never only its colour. */
 export function freeBikeCard(bike: FreeBike, operators: readonly OperatorInfo[], answer: Pick<DocksAnswer, "availability" | "as_of" | "credit">): string[] {
-  const name = operators.find((o) => o.id === bike.operator)?.name ;
+  const name = operators.find((o) => o.id === bike.operator)?.name;
   return [name ? tEs("{name} e-bike", { name }) : tEs("Shared e-bike"), tEs("Not at a dock."), tEs("Park only where the operator allows."), ...freshness(answer), ...sourceLine(answer.credit)];
 }
 

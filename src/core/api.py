@@ -9780,12 +9780,12 @@ _CARD_LANG = Field(default=None, description="'en' on a value left in English in
 
 
 class CardOut(Schema):
-    """Leaves `lang` and `narrative_lang` out of an English answer, which stays as it was."""
+    """Leaves `lang`, `detail_lang` and `narrative_lang` out of an English answer, which stays as it was."""
 
     @model_serializer(mode="wrap")
     def _spanish_only(self, handler):
         said = handler(self)
-        for key in ("lang", "narrative_lang"):
+        for key in ("lang", "detail_lang", "narrative_lang"):
             if said.get(key, "") is None:
                 del said[key]
         return said
@@ -9841,6 +9841,7 @@ class RoadFactOut(CardOut):
     detail: str | None = Field(
         default=None, description="The full source and how the level uses it, behind (i)."
     )
+    detail_lang: str | None = _CARD_LANG
     input: bool = Field(description="Whether the stress level reads it (pavement does not).")
 
 
@@ -12525,7 +12526,7 @@ def my_shared_route_regenerate(request, route_id: str):
 # The closures a kept line runs along now (v0.7.0 plan, "GPX export as close to identical as
 # possible, closure warning first", with its correction: mainly when a kept route is opened or
 # ridden). Public, like planning; the line is only measured, never kept.
-class AreaClosuresIn(Schema):
+class AreaClosuresIn(CardIn):
     bbox: str = Field(
         max_length=120,
         description="The map's view: west,south,east,north in degrees, at most 0.4 by 0.3.",
@@ -12540,9 +12541,6 @@ class AreaClosuresIn(Schema):
     soon: bool = Field(
         default=False,
         description="Also closures that start later today or tomorrow, each marked `soon`.",
-    )
-    lang: str = Field(
-        default="en", max_length=8, description="`es`: the cards' own words in Spanish."
     )
 
 

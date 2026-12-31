@@ -1,7 +1,7 @@
 /**
  * The climb card (the owner, 2026-10-12: "You should be able to click on a climb to see more about that
  * climb, such as elevation profile, and add it to a destination"). Pressing a climb on the map, its summit
- * marker or its line, opens it (climbInteraction.ts); so does the road panel's tEs("Climb details") for the
+ * marker or its line, opens it (climbInteraction.ts); so does the road panel's "Climb details" for the
  * keyboard (RoadInfoDialog.tsx, the climb at the map's center).
  *
  * It says the climb: its name ("Foxville Road up Catoctin Mountain", else "Category 4 climb"), category, length (miles
@@ -12,7 +12,7 @@
  * (core.climbprofile), since the layer's file has no heights. The chart is a picture with a text
  * alternative ("Climbs 240 ft (73 m) over 0.8 mi (1.3 km), steepest 9%.").
  *
- * One action, tEs("Ride this climb") (the owner's rule: streamline over bloat). In Plan it puts the climb's
+ * One action, "Ride this climb" (the owner's rule: streamline over bloat). In Plan it puts the climb's
  * bottom and top into the plan as the next two stops, bottom first, before the destination (rideClimbEdit);
  * in Go it plans from Go's start to the climb's top through its bottom at once (App.tsx, routeGo).
  *
@@ -189,7 +189,7 @@ function pointSaid(index: number, count: number, loop: boolean): string {
 export type RideClimbEdit = { next: LonLat[]; said: string } | { refused: string };
 
 /**
- * Plan's tEs("Ride this climb"): the climb's bottom then its top as the next two stops before the destination,
+ * Plan's "Ride this climb": the climb's bottom then its top as the next two stops before the destination,
  * so the ride goes up it on the way. With no destination yet they follow the start (the top becomes the
  * end); with nothing planned the ride is the climb, bottom to top. In a loop, which has no destination,
  * they are the last two stops before the ride closes on its start. Refused past the 25-point cap.
@@ -392,7 +392,7 @@ export interface ClimbCardProps {
   /** Unique per card, for its ids. */
   uid: string;
   onRide: () => void;
-  /** Take the focus once mounted (the road panel's tEs("Climb details")), so the card's name is said first. */
+  /** Take the focus once mounted (the road panel's "Climb details"), so the card's name is said first. */
   focusOnMount?: boolean;
 }
 

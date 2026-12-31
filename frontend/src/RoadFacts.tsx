@@ -121,7 +121,7 @@ export function RoadFacts({ facts, marks, label, uid, lang = "en" }: { facts: Ro
               </button>
             )}
             {shown && (
-              <span className="road-facts-detail" id={noteId} lang={lang}>
+              <span className="road-facts-detail" id={noteId} lang={fact.detail_lang ?? lang}>
                 {note}
               </span>
             )}

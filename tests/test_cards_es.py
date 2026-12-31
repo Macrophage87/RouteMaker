@@ -527,3 +527,12 @@ def test_the_endpoints_take_the_language(monkeypatch):
             # The view inside its rate limits, which need the database.
             view(None, asked(lat=38.9, lon=-77.0, **given), HttpResponse())
     assert seen == ["es", "en", "en"] * 2
+
+
+def test_a_detail_with_no_spanish_is_marked_english():
+    fact = {"label": "Speed limit", "value": "Not posted", "source": None}
+    with lang.speaking("es"):
+        kept = cards_es._line({**fact, "detail": "Words nobody has put in Spanish."})
+        said = cards_es._line({**fact, "detail": "Not posted"})
+    assert (kept["detail"], kept["detail_lang"]) == ("Words nobody has put in Spanish.", "en")
+    assert "detail_lang" not in said

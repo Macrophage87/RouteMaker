@@ -60,6 +60,7 @@ export interface RoadFact {
   source: string | null;
   date: string | null;
   detail: string | null;
+  detail_lang?: string;
   input: boolean;
 }
 

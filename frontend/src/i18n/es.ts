@@ -4498,8 +4498,6 @@ export const ES: Readonly<Record<string, string>> = {
   "This device has a Home ({here}). Move it into your account, so it follows you to other devices?": "Este dispositivo tiene una Casa ({here}). ¿Pasarla a su cuenta para tenerla en otros dispositivos?",
   "Move Home to my account": "Pasar la Casa a mi cuenta",
   "No stressful junctions on this route": "No hay intersecciones estresantes en esta ruta",
-  "{n} very high stress": "{n} de estrés muy alto",
-  "{n} higher stress": "{n} de estrés más alto",
   "Drag the route away from a marker to avoid it.": "Arrastre la ruta lejos de un marcador para evitarlo.",
   "no marker on your route": "sin marcador en su ruta",
   "an orange marker, higher stress": "un marcador naranja, estrés más alto",

@@ -59,12 +59,7 @@ test("the server is asked for the point on the road and the way; 204 and failure
 test("the panel shows the photo as a link to Mapillary in a new tab, the date under it, and no new controls", () => {
   const panel = src("RoadInfoDialog.tsx");
   assert.match(panel, /<StreetPhotoView title=\{ready\.title\} point=\{streetViewPoint\(ready, request\.point\)\} wayId=\{ready\.osm_way_id\} \/>/);
-  // The photo itself is one component, the road panel's and Review's (StreetPhotoView.tsx).
-  const view = src("StreetPhotoView.tsx");
-  assert.match(view, /<img src=\{photo\.image_url\} alt=\{photoAlt\(title, photo\)\}/);
-  assert.match(view, /<a href=\{photo\.viewer_url\} target="_blank" rel="noopener noreferrer">/);
-  assert.match(view, /\{photoDateWords\(photo\)\}/);
-  assert.match(view, /\{NO_PHOTO_TEXT\}/);
+  // What it shows: streetPhotoView.test.tsx.
   // No token in the front end, and no Mapillary script.
   assert.doesNotMatch(src("lib/streetPhoto.ts"), /MLY\||access_token|mapillary-js/i);
 });
@@ -96,11 +91,4 @@ test("a road's photo is asked for once, however often its row or card is drawn",
   // At most `limit` kept: the oldest goes first.
   await memo.get(path, [-77.2, 38.9], 43, load("none"));
   assert.equal(memo.known(path, [-77.1, 38.9], 42), undefined);
-});
-
-test("the photo view reads the memo, so drawing a row or card again asks nothing", () => {
-  const view = src("StreetPhotoView.tsx");
-  assert.match(view, /const PHOTOS = makePhotoMemo\(\);/);
-  assert.match(view, /PHOTOS\.get\(path, \[lon, lat\], wayId, \(\) => fetchStreetPhoto\(/);
-  assert.doesNotMatch(view, /AbortController/);
 });

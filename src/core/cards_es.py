@@ -5,7 +5,8 @@ others back from what the rebuild stored, so a card is made in English, as ever,
 finished answer is worded here: every label, value and note is looked up in
 `routemaker.lang_es_plan` whole, else clause by clause ("Unpaved, rough", "Source: ...").
 A text is worded wholly or not at all. One that is not (a rater's own note above all) stays
-English and is marked so (`lang`, `narrative_lang`), for a screen reader's voice. The way's
+English and is marked so (`lang`, `detail_lang`, `narrative_lang`), for a screen reader's
+voice; a source is mostly an agency's name and is not marked. The way's
 name and an unnamed way's title stay as the API's own keys: the app words those
 (frontend/src/lib/roadInfo.ts `titleWords`).
 """
@@ -283,7 +284,10 @@ def _line(line: dict, plain: bool = False) -> dict:
             out["value"] = said
     for key in ("source", "detail"):
         if line.get(key):
-            out[key] = words(line[key]) or line[key]
+            said = words(line[key])
+            out[key] = said or line[key]
+            if said is None and key == "detail":
+                out["detail_lang"] = "en"
     return out
 
 

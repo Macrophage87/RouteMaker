@@ -109,7 +109,7 @@ export function ClimbsLegend(): ReactElement {
 export const CLIMBS_HIDE_BUSY_LABEL = tEs("Hide climbs on busy roads");
 export const CLIMBS_HIDE_BUSY_HINT = tEs("Climbs mostly on LTS 3 or higher roads.");
 
-/** tEs("Hide climbs on busy roads"), for a render to follow (lib/climbs.ts hideBusyClimbs). */
+/** "Hide climbs on busy roads", for a render to follow (lib/climbs.ts hideBusyClimbs). */
 export function useHideBusyClimbs(): boolean {
   return useSyncExternalStore(subscribeHideBusy, hideBusyClimbs, hideBusyClimbs);
 }
@@ -218,7 +218,7 @@ export function ClimbsSwitch({ on, onChange }: { on: boolean; onChange: (on: boo
 
 export const CLIMBS_FROM_LABEL = tEs("Show climbs from");
 
-/** tEs("Show climbs from")'s choices, easiest first; HC spelled out, as a screen reader would say "H C". */
+/** "Show climbs from"'s choices, easiest first; HC spelled out, as a screen reader would say "H C". */
 export const CLIMBS_FROM_OPTIONS: ReadonlyArray<{ value: ClimbCategory; text: string }> = [
   { value: "5", text: tEs("All (Category 5 and up)") },
   { value: "4", text: tEs("Category 4 and up") },
@@ -229,7 +229,7 @@ export const CLIMBS_FROM_OPTIONS: ReadonlyArray<{ value: ClimbCategory; text: st
 ];
 
 /**
- * tEs("Show climbs from") (the owner, 2026-10-12): one native select beside the switch, labelled, so a keyboard
+ * "Show climbs from" (the owner, 2026-10-12): one native select beside the switch, labelled, so a keyboard
  * and a screen reader reach it as any select; the map, the list and the road panel follow it. Nothing is
  * announced on a change, as for the other layer settings: the select says its own new value.
  */
@@ -255,7 +255,7 @@ interface SectionProps {
   onChange: (on: boolean) => void;
   status: ClimbsStatus;
   items: ClimbAlong[] | null;
-  /** tEs("Show climbs from"), shown while the layer is on; absent where the caller does not offer it. */
+  /** "Show climbs from", shown while the layer is on; absent where the caller does not offer it. */
   from?: ClimbCategory;
   onFromChange?: (from: ClimbCategory) => void;
 }

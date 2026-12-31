@@ -50,9 +50,9 @@ const served = [SERVER, ROUTEMAKER]
   .map((path) => readFileSync(path, "utf8").replace(/(["'])\s*\n\s*f?["']/g, ""))
   .join("\n");
 
-/** A server sentence with places, whatever the server fills them with: "at most {count} stops" for f"at most {MAX} stops" or "at most 8 stops". */
+/** A server phrase with places is one whole string there, whatever fills them: "at most {count} stops" is f"at most {MAX} stops" or "at most 8 stops". */
 const servedWith = (key: string): boolean =>
-  key.includes("{") && new RegExp(key.replace(/^\{\w+\}|\{\w+\}$/g, "").split(/\{\w+\}/).map((part) => part.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")).join('[^"\\n]{1,60}')).test(served);
+  key.includes("{") && new RegExp(`["'\`]${key.split(/\{\w+\}/).map((part) => part.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")).join('[^"\\n]{1,60}?')}["']`).test(served);
 
 test("every catalog phrase is still shown somewhere, or is built from parts (BUILT)", () => {
   const code = sources(SRC).map((path) => readFileSync(path, "utf8")).join("\n") + served;
