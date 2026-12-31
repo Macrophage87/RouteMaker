@@ -7443,6 +7443,8 @@ The owner, 2026-12-23: numbered GitHub data releases are to become the master co
 junction ratings. **Nothing uses them yet**: the PC's database stays the master until this has
 been tested beside it. The command below (`core.ratings_set`) only makes and checks the files; it
 publishes nothing.
+Before a first set is published, withhold its agency speeds and lanes too: only counts are held back now,
+and the data releases only link PennDOT's, VDOT's and others' (`routemaker.open_data`).
 
 ```sh
 python manage.py ratings_set export --set 2 --from 1 --out /data/sets --private /data/sets-private
