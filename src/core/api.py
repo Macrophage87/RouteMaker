@@ -9780,7 +9780,7 @@ _CARD_LANG = Field(default=None, description="'en' on a value left in English in
 
 
 class CardOut(Schema):
-    """Leaves `lang`, `detail_lang` and `narrative_lang` out of an English answer, which stays as it was."""
+    """Leaves the `lang` marks out of an English answer, which stays as it was."""
 
     @model_serializer(mode="wrap")
     def _spanish_only(self, handler):
