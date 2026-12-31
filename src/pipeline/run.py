@@ -2574,13 +2574,11 @@ def assert_mass_capacity(
         raise ValidationFailed("; ".join(found))
 
 
-def apply_beside_busy_road(
-    stress_by_way: dict, side_streets: dict, crossings: dict | None = None
-) -> int:
+def apply_beside_busy_road(stress_by_way: dict, side_streets: dict) -> int:
     """Rate each side path or protected lane from the street it runs beside
     (`stress.beside_busy_road_step`): the busiest level among the street's ways that carry at
-    least `BESIDE_BUSY_ROAD_MIN_SHARE` of the path's length found beside it, and what it
-    crosses (`facility.side_path_crossings`). Returns how many ways the step moved."""
+    least `BESIDE_BUSY_ROAD_MIN_SHARE` of the path's length found beside it. Returns how many
+    ways the step moved."""
     from routemaker.stress import BESIDE_BUSY_ROAD_MIN_SHARE, beside_busy_road_step
 
     moved = 0
@@ -2597,13 +2595,7 @@ def apply_beside_busy_road(
             and total > 0
             and metres >= BESIDE_BUSY_ROAD_MIN_SHARE * total
         ]
-        crossed = (crossings or {}).get(path_id)
-        stepped = beside_busy_road_step(
-            current,
-            max(levels, default=None),
-            crossing_score=crossed.score_per_mile if crossed else None,
-            slip_lane=crossed.slip_lane if crossed else False,
-        )
+        stepped = beside_busy_road_step(current, max(levels, default=None))
         if stepped is not current:
             stress_by_way[path_id] = stepped
             moved += 1
@@ -2613,9 +2605,9 @@ def apply_beside_busy_road(
 def rate_side_paths(ways, stress_by_way: dict) -> tuple[dict, int]:
     """The side paths and protected lanes beside busy roads (`stress.BESIDE_BUSY_ROAD_RULE`;
     the owner, 2026-11-12): each unnamed bike way's named street alongside
-    (`facility.side_streets`), what the path crosses (`facility.side_path_crossings`), and the
-    level it takes from them (`apply_beside_busy_road`). Returns the streets found, kept for
-    the side-path names (`write_segments`), and how many ways the step moved.
+    (`facility.side_streets`) and the level it takes from it (`apply_beside_busy_road`). Returns
+    the streets found, kept for the side-path names (`write_segments`), and how many ways the
+    step moved.
 
     Run once every street's level is final: after the rows (a row on the street sets the
     level the path reads, a row on the path stands), after the circle parks', Capitol
@@ -2623,16 +2615,7 @@ def rate_side_paths(ways, stress_by_way: dict) -> tuple[dict, int]:
     `raise_ridden_sidewalks` (`classify_facilities`), so a road closed to cars for good,
     lowered to LTS 1 there, never lifts the path beside it."""
     side_streets = facility.side_streets([(way.osm_id, way.tags, way.coordinates) for way in ways])
-    crossings = facility.side_path_crossings(
-        [(way.osm_id, way.tags, getattr(way, "node_ids", ()), way.coordinates) for way in ways],
-        side_streets,
-        lambda osm_id: (
-            level_of(stress_by_way[osm_id])
-            if osm_id in stress_by_way and stress_by_way[osm_id].tier is not None
-            else None
-        ),
-    )
-    return side_streets, apply_beside_busy_road(stress_by_way, side_streets, crossings)
+    return side_streets, apply_beside_busy_road(stress_by_way, side_streets)
 
 
 def volume_check(osm_id: int, stress, context) -> str | None:
