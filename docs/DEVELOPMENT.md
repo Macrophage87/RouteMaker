@@ -10146,28 +10146,29 @@ the meter and has no entry charge. The rules are in docs/stress/stress-number.md
 search's own info (`refine.refine`, `off_lts45`, not in the answer) says how many stretches of 4.5
 its route rode, how often the router was asked round them, and whether a way was taken.
 
-Measured on beta's map of 2026-12-27, before and after, planned one at a time on 4 cores (six trips
-known to ride 4.5, `weekday_offpeak`; miles, minutes, then miles of LTS 3, 4 and 4.5). The nine that
+The detour limit ("Keep 20, limit the detour") is measured from one route for the whole plan
+(`refine.hold_lts45`), not from each pair weighed: pair by pair, a search could add a quarter at
+every step.
+
+Measured on beta's map of 2026-12-27, before the price and with it and the limit (six trips known
+to ride 4.5, `weekday_offpeak`; miles, minutes, then miles of LTS 3, 4 and 4.5). The seven that
 changed of 18:
 
 | Trip | Ride | Before | After |
 |---|---|---|---|
-| Easton, MD to Cambridge | Everyday | 20.5 mi, 118 min; 2.64 / 0.12 / 5.13 | 36.0 mi, 207 min; 3.28 / 3.72 / 0 |
 | Elkton to Newark, DE | Everyday | 9.2 mi, 59 min; 0.78 / 0 / 0.29 | 10.2 mi, 64 min; 2.43 / 0 / 0 |
 | Newport News to Yorktown | Everyday | 17.9 mi, 117 min; 2.73 / 1.16 / 0.97 | 17.9 mi, 119 min; 3.43 / 1.16 / 0.29 |
 | Vineland to Millville | Road Bike | 7.7 mi, 37 min; 0.85 / 0 / 0.60 | 8.4 mi, 40 min; 0.57 / 0.66 / 0 |
-| Easton, MD to Cambridge | Road Bike | 35.9 mi, 155 min; 3.28 / 3.73 / 0 | 36.8 mi, 158 min; 3.28 / 3.73 / 0 |
-| Newport News to Yorktown | Road Bike | 16.3 mi, 81 min; 3.80 / 0.46 / 2.22, 2 red | 20.8 mi, 113 min; 2.51 / 1.57 / 0.15, 1 red |
+| Newport News to Yorktown | Road Bike | 16.3 mi, 81 min; 3.80 / 0.46 / 2.22, 2 red | 16.7 mi, 80 min; 5.71 / 0.74 / 1.52, 2 red |
 | Vineland to Millville | Direct | 6.4 mi, 38 min; 3.06 / 0 / 0.60 | 6.6 mi, 40 min; 2.85 / 1.21 / 0 |
 | Elkton to Newark, DE | Direct | 8.4 mi, 53 min; 0.83 / 0.09 / 0.66, 1 red | 9.2 mi, 55 min; 4.09 / 0.30 / 0, no red |
 | Virginia Beach to Norfolk | Direct | 22.3 mi, 142 min; 2.67 / 1.64 / 1.31, 2 red | 22.5 mi, 144 min; 2.88 / 1.71 / 1.16, 1 red |
 
-The other nine kept their route. So did the six on Trailmaxxing, Clarksburg to Bridgeport, WV on
-Trailmaxxing (0.08 mi of 4.5), and eleven other trips on Everyday and Direct. Of 23 ways round 4.5
-the router gave on Direct, its time limit refused 15.
+Eleven trips with no 4.5 kept their route on Everyday and Direct. Trailmaxxing kept all six too,
+measured before the limit, which does not touch it.
 
-Easton to Cambridge leaves 5.1 mi of 4.5 for a way 15 mi longer. With an extra of 1.5 in place of
-5.66 it keeps its route; with 3 it already goes round.
+With no limit, Easton to Cambridge on Everyday went from 20.5 to 36.0 mi to leave 5.1 mi of 4.5, and
+Newport News to Yorktown on Road Bike from 16.3 to 20.8 mi.
 
 ### The answer
 

@@ -1263,7 +1263,7 @@ PLANNED = f"""  <section>
     <h2 id="planned">Half steps</h2><p>Some roads fall between two levels, so they get a half step: 1.5, 2.5, 3.5 or 4.5. A half step counts
     as halfway between its two levels. On the map it gets its own color when you zoom in close.</p>{fig.HALF_STEPS}
     <p>Each road's level is a number, 1 to 5 (5 is Avoid). A half step costs halfway between its two levels,
-    in routing and in the stress chart, and 4.5 costs a little more than that. 4.5 is never treated as Avoid. The idea follows Montgomery County's
+    in routing and in the stress chart, and 4.5 costs more than that. 4.5 is never treated as Avoid. The idea follows Montgomery County's
     2.5 {c("moco_appd")}; the published LTS scale has no half steps.</p>
     <p>On the map, a half step looks like the level below it until zoom 15. From zoom 15 a paved half step has
     colors of its own over the lower level's pattern: 1.5 a bright mint green, 2.5 a yellow green, 3.5 orange on

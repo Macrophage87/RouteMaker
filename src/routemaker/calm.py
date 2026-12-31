@@ -695,7 +695,7 @@ def with_section_tiers(pieces: Sequence[Costed], sections: Sequence[Step]) -> li
 
 def points_of(steps: Sequence[Step], events: Sequence | None, pricing: Pricing) -> list[Point]:
     """The calm metres counted at a place, in route order: every junction the model
-    charges for (flagged or not), and each entry into Avoid, or into LTS 4.5 at half of it, in
+    charges for (flagged or not), and each entry into Avoid, in
     quiet metres one for one (461d)."""
     out: list[Point] = []
     starts = [s.from_m for s in steps]
@@ -876,7 +876,7 @@ def score(
             }
             for s in steps
         ],
-        # Only what the chart marks: the flagged junctions and the Avoid and 4.5 entries. Every
+        # Only what the chart marks: the flagged junctions and the Avoid entries. Every
         # junction is in `ratio` and the total (operations review: the answer's size).
         "points": [
             {

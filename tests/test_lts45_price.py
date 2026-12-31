@@ -26,6 +26,12 @@ def everyday(**changes):
     return dataclasses.replace(ctx, **changes)
 
 
+def _measured_from(tiers: str):
+    ctx = everyday()
+    refine.hold_lts45(ctx, route(tiers))
+    return ctx
+
+
 def route(tiers: str, **kwargs) -> refine.Analysis:
     return read(tiers, kwargs.pop("exposure", DEFAULT), **kwargs)
 
@@ -209,13 +215,79 @@ class TestTheAsk:
         assert bool(info["off_lts45"].get("too_long")) == (kept_shape == "o")
 
     def test_past_the_limit_the_price_buys_no_miles_anywhere(self) -> None:
-        # Weighed by any step, not only the way-round asks: both routes' extra is left out.
+        # Weighed by any step, not only the way-round asks.
         busy, near, far = route("1" * 100 + HALF * 100), route("1" * 249), route("1" * 251)
         ctx = everyday()
-        assert refine.lts45_extra_off_m(busy, near, ctx) == (0.0, 0.0)
-        assert refine.lts45_extra_off_m(busy, far, ctx) == (pytest.approx(EXTRA * 10000.0), 0.0)
+        refine.hold_lts45(ctx, busy)
+        assert far.score(ctx) - near.score(ctx) > QUIET_COST * EXTRA * 9990
         assert refine.better(near, busy, ctx) and not refine.better(busy, near, ctx)
         assert not refine.better(far, busy, ctx)
+        # Nor on a plan with no route to measure from yet: the shorter of the two is it.
+        assert refine.better(near, busy, everyday())
+        assert not refine.better(far, busy, everyday())
+
+    def test_steps_do_not_add_up_past_the_limit(self) -> None:
+        """Each within a quarter of the one before, and the last over half as long again."""
+        first = route("1" * 160 + HALF * 40)
+        second, third = route("1" * 228 + HALF * 20), route("1" * 308)
+        ctx = everyday()
+        refine.hold_lts45(ctx, first)
+        assert refine.better(second, first, ctx)
+        assert not refine.better(third, second, ctx)
+
+    def test_a_long_route_with_no_4_5_still_wins_where_it_did(self) -> None:
+        """Virginia Beach to Norfolk: long and clear of 4.5, it is not charged for the first's."""
+        first, some = route("1" * 140 + HALF * 60), route("1" * 160 + HALF * 50)
+        clear = route("1" * 255, cost_s=some.cost_s - 2000.0)
+        ctx = everyday()
+        refine.hold_lts45(ctx, first)
+        assert some.score(ctx) < clear.score(ctx)
+        assert refine.better(clear, some, ctx)
+
+    def test_the_first_route_stays_the_one_measured_from(self) -> None:
+        ctx = everyday()
+        refine.hold_lts45(ctx, route("1" * 100))
+        refine.hold_lts45(ctx, route("1" * 120))
+        assert ctx.lts45_first.ridden_m == pytest.approx(10000.0)
+
+    def test_a_way_round_past_it_is_as_busy_as_before(self) -> None:
+        busy, far = route("1" * 80 + HALF * 20), route("1" * 25 + "3" * 100)
+        ctx = everyday()
+        refine.hold_lts45(ctx, busy)
+        ctx.first_busy_extra_m = refine.busy_extra_m(busy, ctx)
+        plain = refine._busier(far, busy.rated_exposure_m, everyday())
+        assert refine._busier(route("1" * 26 + "3" * 100), busy.rated_exposure_m, ctx) == plain
+
+    def test_a_credited_length_does_not_move_the_limit(self) -> None:
+        busy, far = route("1" * 150 + HALF * 50), route("1" * 290)
+        far = dataclasses.replace(far, length_m=24500.0)
+        ctx = everyday()
+        refine.hold_lts45(ctx, busy)
+        assert far.ridden_m == pytest.approx(29000.0)
+        assert refine.stress_saved_m(busy, far, ctx) < refine.stress_saved_m(
+            busy, route("1" * 245), ctx
+        )
+
+    def test_past_the_limit_4_5_has_no_price_left_to_save(self, monkeypatch) -> None:
+        """The guard measured from a 20 km route, and the search starts past its limit."""
+        start = route("1" * 240 + HALF * 20)
+        for price, kept_shape in ((True, "o"), (False, "c")):
+            ctx = everyday()
+            refine.hold_lts45(ctx, route("1" * 195 + HALF * 5) if price else start)
+            clean = route("1" * (380 if price else 320))
+            World(monkeypatch, {"o": start, "c": clean}, [trip_of("c", clean.length_m / 1000)] * 5)
+            kept, _info = refine.refine(trip_of("o", 26.0), ctx)
+            assert kept["legs"][0]["shape"] == kept_shape
+        assert not refine.better(route("1" * 380), start, _measured_from("1" * 195 + HALF * 5))
+
+    def test_a_route_the_price_brought_in_lets_in_none_past_the_limit(self) -> None:
+        first, second = route("1" * 160 + HALF * 40), route("1" * 207 + "4" * 42)
+        third = route("1" * 330)
+        ctx = everyday()
+        refine.hold_lts45(ctx, first)
+        assert refine.better(second, first, ctx)
+        assert not refine.better(third, first, ctx)
+        assert not refine.better(third, second, ctx)
 
     def test_a_short_route_may_add_a_mile(self) -> None:
         assert refine.lts45_detour_limit_m(3000.0) == pytest.approx(3000.0 + 1609.344)
@@ -294,9 +366,11 @@ class TestTheChart:
         ]
         assert calm.score(spans, [], calm.Pricing(use_roads=0.1), [1000.0])["points"] == []
 
-    def test_a_phones_way_back_prices_it_above_lts_4_but_for_novice(self) -> None:
+    def test_a_phones_way_back_prices_it_above_lts_4_but_for_novice_and_mass_ride(self) -> None:
         # The index is twice the level: 8 is LTS 4, 9 is 4.5.
         everyday_at = offline_network.level_factors("default", 70)
         assert everyday_at[9] - everyday_at[8] == pytest.approx(EXTRA, abs=0.01)
         novice = offline_network.level_factors("novice", 70)
         assert novice[9] == novice[8]
+        mass = offline_network.level_factors("mass-ride")
+        assert mass[9] < mass[8] + 0.1
